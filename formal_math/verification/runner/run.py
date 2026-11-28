@@ -21,7 +21,6 @@ if not sys.flags.isolated:
 import codecs  # noqa: E402
 from collections import defaultdict, deque  # noqa: E402
 from contextlib import contextmanager  # noqa: E402
-import errno  # noqa: E402
 import hashlib  # noqa: E402
 import json  # noqa: E402
 import math  # noqa: E402
@@ -31,6 +30,7 @@ import resource  # noqa: E402
 import selectors  # noqa: E402
 import signal  # noqa: E402
 import stat  # noqa: E402
+import struct  # noqa: E402
 import subprocess  # noqa: E402
 import tempfile  # noqa: E402
 import time  # noqa: E402
@@ -76,6 +76,7 @@ BUILD_FILE_BYTES = 64 * 1024 * 1024
 PRLIMIT = b"/usr/bin/prlimit"
 SANDBOX_MAX_AS_BYTES = 64 * 1024**3  # Lean 编译 Chan.Smoke 时 32 GiB 的虚拟地址空间硬限仍不足。
 SANDBOX_MAX_NPROC = 1024
+SANDBOX_MAX_NOFILE = 4096
 SANDBOX_MAX_RSS_BYTES = 8 * 1024**3
 SANDBOX_MAX_PROCS = 256
 CLOSURE_MAX_STEPS = 2_000_000
@@ -188,48 +189,6 @@ class PipeOutput:
             self.data.clear()
 
 
-def check_disk_watch(path, max_bytes, max_inodes):
-    """从目录 fd 向下扫描，不跟随软链；并发消失的项由下一轮重新观测。"""
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    total, inodes = 0, 0
-
-    def account(st):
-        nonlocal total, inodes
-        total += max(st.st_size, st.st_blocks * 512)
-        inodes += 1  # 硬链接也各算一个条目，避免低估目录开销。
-        if total > max_bytes or inodes > max_inodes:
-            raise Fault("BUILD_DISK_LIMIT", path, ".lake 超限：%d/%d 字节，%d/%d inode" %
-                        (total, max_bytes, inodes, max_inodes))
-
-    def scan(fd):
-        with os.scandir(fd) as entries:
-            for entry in entries:
-                try:
-                    st = entry.stat(follow_symlinks=False)
-                    account(st)
-                    if not stat.S_ISDIR(st.st_mode):
-                        continue
-                    child = os.open(entry.name, flags, dir_fd=fd)
-                except OSError as e:
-                    if e.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP):
-                        continue
-                    raise
-                try:
-                    scan(child)
-                finally:
-                    os.close(child)
-
-    try:
-        root = os.open(path, flags)
-        try:
-            account(os.fstat(root))
-            scan(root)
-        finally:
-            os.close(root)
-    except (OSError, RecursionError) as e:
-        raise Fault("BUILD_DISK_LIMIT", path, "无法核对 .lake 用量：%s" % e) from None
-
-
 def check_proc_watch(p):
     """先取 PPid 快照，再只读本进程树的 RSS 与线程数。已退出的进程不再计费。"""
     try:
@@ -276,7 +235,7 @@ def check_proc_watch(p):
         raise Fault("SANDBOX", "/proc", "无法核对沙箱进程树：%s" % e) from None
 
 
-def call(argv, timeout, code, tag, merge=False, disk_watch=None, *, proc_watch=False, input=None, startup_fd=None, **kw):
+def call(argv, timeout, code, tag, merge=False, *, proc_watch=False, input=None, startup_fd=None, exporter=None, **kw):
     """并发读两路输出与喂入输入；超时或越限立即杀整个进程组。"""
     data = memoryview(input) if input is not None else None
     if merge and data is not None:
@@ -293,6 +252,9 @@ def call(argv, timeout, code, tag, merge=False, disk_watch=None, *, proc_watch=F
     out = PipeOutput(BUILD_LOG_LIMIT, "BUILD_OUTPUT_LIMIT", argv[0], tag, "构建合并输出") if merge else \
         PipeOutput(STDOUT_LIMIT, "OUTPUT_LIMIT", argv[0], tag, "stdout", capture=True)
     err = PipeOutput(STDERR_LIMIT, "OUTPUT_LIMIT", argv[0], tag, "stderr")
+    if exporter is not None:
+        out = exporter
+        err = PipeOutput(BUILD_LOG_LIMIT, "BUILD_OUTPUT_LIMIT", argv[0], tag, "构建合并输出")
     try:
         with selectors.DefaultSelector() as sel:
             for pipe, stream in ((p.stdout, out), (p.stderr, err), (p.stdin, None)):
@@ -302,18 +264,15 @@ def call(argv, timeout, code, tag, merge=False, disk_watch=None, *, proc_watch=F
             offset = 0
             while True:
                 now = time.monotonic()
-                if (proc_watch or disk_watch) and now >= next_scan:
-                    if proc_watch:
-                        check_proc_watch(p)
-                    if disk_watch:
-                        check_disk_watch(*disk_watch)
+                if proc_watch and now >= next_scan:
+                    check_proc_watch(p)
                     next_scan = time.monotonic() + DISK_POLL_SECONDS
                 left = deadline - time.monotonic()
                 if left <= 0:
                     raise Fault(code, argv[0], "超时（%g 秒）" % timeout)
                 if not sel.get_map() and p.poll() is not None:
                     break
-                delay = min(left, max(0, next_scan - time.monotonic())) if proc_watch or disk_watch else left
+                delay = min(left, max(0, next_scan - time.monotonic())) if proc_watch else left
                 if not sel.get_map():
                     try:
                         p.wait(timeout=delay)
@@ -336,8 +295,6 @@ def call(argv, timeout, code, tag, merge=False, disk_watch=None, *, proc_watch=F
                     if done:
                         sel.unregister(pipe)
                         pipe.close()
-            if disk_watch:
-                check_disk_watch(*disk_watch)  # 末次轮询和退出之间的写入同样计费。
     except BaseException:
         kill_group(p)
         p.wait()
@@ -347,7 +304,7 @@ def call(argv, timeout, code, tag, merge=False, disk_watch=None, *, proc_watch=F
             if pipe is not None:
                 pipe.close()
         STATE["child"] = None
-    return subprocess.CompletedProcess(argv, p.returncode, None if merge else out.data)
+    return subprocess.CompletedProcess(argv, p.returncode, None if merge or exporter is not None else out.data)
 
 
 # ---- git 对象 ----
@@ -631,9 +588,10 @@ def bad_search_path(path):
 # ---- 沙箱 ----
 
 def kernel_limit(option, kind, wanted):
-    _, hard = resource.getrlimit(kind)
-    effective = wanted if hard == resource.RLIM_INFINITY else min(wanted, hard)
-    return b"--%s=%d:%d" % (option, effective, effective)
+    cur_soft, cur_hard = resource.getrlimit(kind)
+    eff_hard = wanted if cur_hard == resource.RLIM_INFINITY else min(wanted, cur_hard)
+    eff_soft = eff_hard if cur_soft == resource.RLIM_INFINITY else min(eff_hard, cur_soft)
+    return b"--%s=%d:%d" % (option, eff_soft, eff_hard)
 
 
 def sandbox_mounts(ctx, binds):
@@ -649,8 +607,9 @@ def sandbox_mounts(ctx, binds):
         if os.path.exists(path):
             mounts.append(("--ro-bind", path, path))
     mounts += binds + [("--ro-bind", ctx.prefix, ctx.prefix)]
-    for kind, src, _ in mounts:
-        if kind != "--symlink":
+    for kind, *parts in mounts:
+        if kind in ("--bind", "--ro-bind"):
+            src = parts[0]
             real = os.path.realpath(src)
             if any(inside(g, real) or inside(real, g) for g in ctx.repo_paths):
                 raise Fault("SANDBOX", src, "沙箱挂载与仓库检出或 git 目录重叠")
@@ -660,7 +619,13 @@ def sandbox_mounts(ctx, binds):
             b"--remount-ro", b"/", b"--remount-ro", b"/dev"]
 
 
-def sandbox(ctx, argv, binds, env, cwd, timeout, code, tag, merge=False, disk_watch=None):
+def sandbox_limits():
+    return [kernel_limit(b"as", resource.RLIMIT_AS, SANDBOX_MAX_AS_BYTES),
+            kernel_limit(b"nproc", resource.RLIMIT_NPROC, SANDBOX_MAX_NPROC),
+            kernel_limit(b"fsize", resource.RLIMIT_FSIZE, BUILD_FILE_BYTES)]
+
+
+def sandbox(ctx, argv, binds, env, cwd, timeout, code, tag, merge=False, *, limits=None, exporter=None):
     """bwrap：最小挂载、断网、清环境；沙箱顶层进程被信号终止统一归入无法判定。"""
     fs = os.fsencode
     args = sandbox_mounts(ctx, binds)
@@ -670,15 +635,15 @@ def sandbox(ctx, argv, binds, env, cwd, timeout, code, tag, merge=False, disk_wa
             "PATH": os.path.join(ctx.prefix, "bin") + ":/usr/bin:/bin"}
     for key, value in {**base, **env}.items():
         args += [b"--setenv", fs(key), fs(value)]
-    limits = [kernel_limit(b"as", resource.RLIMIT_AS, SANDBOX_MAX_AS_BYTES),
-              kernel_limit(b"nproc", resource.RLIMIT_NPROC, SANDBOX_MAX_NPROC),
-              kernel_limit(b"fsize", resource.RLIMIT_FSIZE, BUILD_FILE_BYTES)]
+    limits = sandbox_limits() if limits is None else limits
     # prlimit 失败不会启动 bwrap；独立的 bwrap 回执区分启动故障和命令自身的退出码。
     info, writer = os.pipe2(os.O_CLOEXEC | os.O_NONBLOCK)
     try:
+        if exporter is not None:
+            args.append(b"--as-pid-1")
         args += [b"--info-fd", fs(str(writer)), b"--unshare-all", b"--die-with-parent", b"--new-session",
                  b"--chdir", fs(cwd), b"--", *(fs(a) for a in argv)]
-        p = call([PRLIMIT, *limits, b"--", *args], timeout, code, tag, merge=merge, disk_watch=disk_watch,
+        p = call([PRLIMIT, *limits, b"--", *args], timeout, code, tag, merge=merge, exporter=exporter,
                  proc_watch=True, startup_fd=info, pass_fds=(writer,), env={"PATH": GIT_ENV["PATH"]})
         os.close(writer)
         writer = None
@@ -1162,6 +1127,14 @@ def step_shape(ctx):
     """先由 shape-plan 按模块制的导入规则算出每个文件在真实构建里加载的库模块，按集合分组；每组一个沙箱进程，
     只加载这组库导入（被审产物目录不在搜索路径上），只解析不精化。派生目标类语法节点的位置写成派生证书，
     放在受信目录下交给第 7 步。"""
+    deadline = time.monotonic() + TIMEOUT["shape"]
+
+    def remaining():
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise Fault("AUDITOR", "shape", "第 5 步总耗时超过 %d 秒" % TIMEOUT["shape"])
+        return left
+
     sources = [os.path.join(ctx.packages, n) for n in ctx.package_names]
     search = [os.path.join(root, ".lake", "build", "lib", "lean") for root in sources]
     lean_src = os.path.join(ctx.prefix, "src", "lean")
@@ -1171,7 +1144,7 @@ def step_shape(ctx):
            "LEAN_SRC_PATH": ":".join([*sources, os.path.join(lean_src, "lake"), lean_src])}
     mod_of = dict(zip(ctx.content, ctx.modules))
     ctx.auditor_args = manifest_args(ctx, "shape-plan", [(mod, rel) for rel, mod in mod_of.items()])
-    findings, rows = run_auditor(ctx, "shape-plan", binds, env, TIMEOUT["shape"])
+    findings, rows = run_auditor(ctx, "shape-plan", binds, env, remaining())
     groups, planned = {}, set()
     for row in rows:
         if findings or not (isinstance(row, list) and len(row) == 4 and row[0] == "plan" and isinstance(row[1], str) and
@@ -1188,7 +1161,7 @@ def step_shape(ctx):
         files = {rel: mod_of[rel] for rel in paths}
         ctx.auditor_args = manifest_args(ctx, f"shape-group-{i}",
                                          {"libs": libs, "files": [(mod, rel) for rel, mod in files.items()]})
-        findings, rows = run_auditor(ctx, "shape", binds, env, TIMEOUT["shape"], expect=len(files))
+        findings, rows = run_auditor(ctx, "shape", binds, env, remaining(), expect=len(files))
         done = shape_rows([r for r in rows if r[:1] == ["file"]], "file", 1, files)
         if sorted(r[1] for r in done) != sorted(files) or any(f[2] not in files for f in findings):
             raise Fault("AUDITOR_OUTPUT", "shape", "文件行与本组请求的文件不一一对应")
@@ -1214,31 +1187,341 @@ CONFIG_DIR = re.compile(r"config/[0-9]+")
 CONFIG_FILE = re.compile(r"config/[0-9]+/lakefile\.olean(\.trace)?")
 
 
-def artifact_reds(ctx, lake_dir):
-    """被审构建可写的整个 .lake 逐项过形状表：用 lstat，不跟随符号链接，每个目录都要列得出。
-    - ARTIFACT_ROOT：build/lib/lean 顶层不是内容根（第 7 步的搜索路径上它排在工具链库之前，会遮住 Init 等）；
-    - ARTIFACT_FORM：不是普通文件或目录（符号链接、设备、管道、套接字），目录不是属主可读写进入或带特殊位，
-      文件带执行位或特殊位、属主不可读，目录列不出；
-    - EXTRA_ARTIFACT：形状表外的目录项（名字带多余的点、隐藏名、没有源码的模块、依赖挂载点下有东西等）；
-    - NO_ARTIFACT：内容模块缺 .olean。"""
+# 辅助器写自运行器本身（受信 blob），不挂载受信目录。
+# stdout 专用于导出，Lake 的两个标准输出都转至辅助器 stderr。
+STEP6_HELPER = r'''
+import ctypes
+
+PR_SET_DUMPABLE, PR_GET_DUMPABLE = 4, 3
+libc = ctypes.CDLL(None, use_errno=True)
+if libc.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0 or libc.prctl(PR_GET_DUMPABLE, 0, 0, 0, 0) != 0:
+    raise SystemExit(2)
+
+import errno
+from itertools import chain
+import os
+import re
+import resource
+import signal
+import stat
+import struct
+import subprocess
+import sys
+
+FRAME = struct.Struct("!IIBQ")  # 路径长度，含类型的 st_mode，帧类型，内容长度
+DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+CONFIG = re.compile(CONFIG)
+root = sys.argv[1]
+tmp, shm, byte_max, inode_max = map(int, sys.argv[2:6])
+args = sys.argv[6:]
+sep = args.index("--")
+limits, command = args[:sep], args[sep + 1:]
+
+
+def probe():
+    if os.getpid() != 1:  # 整个构建进程树由本 PID 命名空间收尾。
+        raise ValueError("不是沙箱 PID 1")
+    with open("/proc/self/mountinfo", "rb") as f:
+        mounts = {}
+        for line in f:
+            left, _, right = line.partition(b" - ")
+            mounts[left.split()[4]] = right.split()[0]
+    for path, size in (("/tmp", tmp), ("/dev/shm", shm), (root, byte_max)):
+        key = os.fsencode(path).replace(b"\\", b"\\134").replace(b" ", b"\\040").replace(b"\t", b"\\011")
+        vfs = os.statvfs(path)
+        if mounts.get(key) != b"tmpfs" or not 0 < vfs.f_blocks * vfs.f_frsize <= size:
+            raise ValueError(f"{path} 不是带容量上限的 tmpfs")
+    for path in ("/", "/dev", os.path.dirname(root), root + "/packages", "/fm_step6.py"):
+        if not os.statvfs(path).f_flag & os.ST_RDONLY:
+            raise ValueError(f"{path} 没有只读挂载")
+    expected = {}
+    for arg in limits:
+        key, value = arg.removeprefix("--").split("=")
+        expected[key] = tuple(map(int, value.split(":")))
+    for key in ("as", "nproc", "fsize", "nofile"):
+        if resource.getrlimit(getattr(resource, "RLIMIT_" + key.upper())) != expected[key]:
+            raise ValueError(f"{key} 限额未生效")
+    lean = subprocess.run(["lean", "--version"], stdout=subprocess.PIPE, close_fds=True, timeout=60)
+    if lean.returncode or not lean.stdout.startswith(b"Lean (version "):
+        raise ValueError("Lean 版本探针失败")
+    print("step6: tmpfs/prlimit 已核对；辅助器不可调试", file=sys.stderr, flush=True)
+
+
+def walk(fd, parent=""):
+    """用目录 fd 枚举，packages 只记沙箱里的挂载点，不读取依赖树。"""
+    try:
+        names = os.scandir(fd)
+    except OSError as exc:
+        if exc.errno != errno.EACCES:
+            raise
+        yield parent, os.fstat(fd), 3, fd, None
+        return
+    with names:
+        try:
+            first = next(names, None)  # scandir 可能到首次读取才检查权限。
+        except PermissionError:
+            yield parent, os.fstat(fd), 3, fd, None
+            return
+        yield parent, os.fstat(fd), 0, fd, None
+        if first is None:
+            return
+        for entry in chain((first,), names):
+            name = entry.name
+            rel = parent + "/" + name if parent else name
+            if rel == "packages":
+                continue
+            st = None
+            try:
+                st = entry.stat(follow_symlinks=False)
+                child = os.open(name, DIR, dir_fd=fd) if stat.S_ISDIR(st.st_mode) else None
+            except (FileNotFoundError, NotADirectoryError):
+                yield rel, None, 2, fd, name
+                continue
+            except OSError as exc:
+                if exc.errno == errno.ELOOP:
+                    yield rel, None, 2, fd, name
+                    continue
+                if exc.errno == errno.EACCES:
+                    yield rel, st, 3 if st is not None else 2, fd, name
+                    continue
+                raise
+            if child is None:
+                yield rel, st, 0, fd, name
+            else:
+                try:
+                    yield from walk(child, rel)
+                finally:
+                    os.close(child)
+
+
+class DiskLimit(Exception):
+    pass
+
+
+def watch(fd):
+    vfs = os.fstatvfs(fd)
+    if not vfs.f_bavail or vfs.f_files - vfs.f_ffree > inode_max:
+        raise DiskLimit()
+    total, inodes = 0, 1  # packages 挂载点
+    for _, st, _, _, _ in walk(fd):
+        inodes += 1
+        total += max(st.st_size, st.st_blocks * 512) if st is not None else 0
+        if total > byte_max or inodes > inode_max:
+            raise DiskLimit()
+    return vfs.f_bavail * vfs.f_frsize <= min(65536, byte_max // 64)
+
+
+def stop_build(p):
+    if p.poll() is None:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    # Lake 退出后，后台作业也不能继续修改 .lake。PID 1 收割所有后代再打包。
+    try:
+        os.kill(-1, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    p.wait()
+    while True:
+        try:
+            os.waitpid(-1, 0)
+        except ChildProcessError:
+            return
+
+
+def export(fd):
+    out = sys.stdout.buffer
+    def frame(rel, mode, flag, size=0):
+        path = os.fsencode(rel)
+        out.write(FRAME.pack(len(path), mode, flag, size))
+        out.write(path)
+    frame("packages", stat.S_IFDIR | 0o755, 0)
+    for rel, st, flag, parent, name in walk(fd):
+        mode = st.st_mode if st is not None else 0
+        if not (stat.S_ISREG(mode) and not (mode & 0o7111) and mode & 0o400 and
+                (rel in FILES or CONFIG.fullmatch(rel))):
+            frame(rel, mode, flag)
+        elif st.st_size > FILE_BYTES:
+            frame(rel, mode, 5)
+        else:
+            with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent), "rb") as f:
+                if os.fstat(f.fileno()) != st:
+                    raise ValueError("产物读取前的元信息不一致")
+                frame(rel, mode, 1, st.st_size)
+                left = st.st_size
+                while left:
+                    data = f.read(min(left, 65536))
+                    if not data:
+                        raise ValueError("产物提前结束")
+                    out.write(data)
+                    left -= len(data)
+    frame("", 0, 4)
+    out.flush()
+
+
+def main():
+    try:
+        probe()
+        fd = os.open(root, DIR)
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+        print("step6 probe:", exc, file=sys.stderr)
+        return 2
+    try:
+        near = watch(fd)
+        p = subprocess.Popen(["/usr/bin/prlimit", *limits, "--", *command],
+                             stdout=2, close_fds=True, start_new_session=True)
+        try:
+            while p.poll() is None:
+                near = watch(fd) or near
+                try:
+                    p.wait(timeout=0.2)
+                except subprocess.TimeoutExpired:
+                    continue
+            near = watch(fd) or near
+        finally:
+            stop_build(p)
+        if p.returncode < 0:
+            return 128 - p.returncode
+        if p.returncode:
+            if near:
+                return 120
+            print(f"lake build --wfail 退出 {p.returncode}", file=sys.stderr)
+            return 1
+        watch(fd)
+    except (DiskLimit, RecursionError):
+        return 120
+    except OSError as exc:
+        print("step6 build:", exc, file=sys.stderr)
+        return 121
+    try:
+        export(fd)
+    except (OSError, ValueError, RecursionError) as exc:
+        print("step6 export:", exc, file=sys.stderr)
+        return 121
+    return 0
+
+
+raise SystemExit(main())
+'''
+
+
+class BuildExport:
+    """在 selector 里增量解帧；计费先于保留文件字节。"""
+    FRAME = struct.Struct("!IIBQ")
+    PATH_MAX = 4096
+    KINDS = {stat.S_IFREG, stat.S_IFDIR, stat.S_IFLNK, stat.S_IFIFO, stat.S_IFSOCK, stat.S_IFBLK, stat.S_IFCHR}
+
+    def __init__(self, root):
+        self.root = root
+        self.entries = {}
+        self.buf = bytearray()
+        self.total = self.count = 0
+        self.pending = None
+        self.ended = False
+
+    def bad(self, detail):
+        raise Fault("BUILD_EXPORT", self.root, detail)
+
+    def disk_limit(self):
+        raise Fault("BUILD_DISK_LIMIT", self.root, "导出超过 .lake 的字节数或目录项上限")
+
+    def read(self, fd):
+        chunk = os.read(fd, PIPE_CHUNK_BYTES)
+        if not chunk:
+            if self.buf or self.pending is not None or self.entries and not self.ended:
+                self.bad("导出帧提前结束")
+            return False
+        self.buf.extend(chunk)
+        while self.buf:
+            if self.ended:
+                self.bad("结束帧后还有数据")
+            if self.pending is not None:
+                rel, mode, left, data = self.pending
+                n = min(left, len(self.buf))
+                data.extend(self.buf[:n])
+                del self.buf[:n]
+                if n < left:
+                    self.pending = (rel, mode, left - n, data)
+                else:
+                    self.entries[rel] = (mode, 1, data)
+                    self.pending = None
+                continue
+            if len(self.buf) < self.FRAME.size:
+                break
+            length, mode, flag, size = self.FRAME.unpack_from(self.buf)
+            if length > self.PATH_MAX or flag > 5 or flag != 1 and size:
+                self.bad("导出帧头非法")
+            end = self.FRAME.size + length
+            if len(self.buf) < end:
+                break
+            rel = os.fsdecode(bytes(self.buf[self.FRAME.size:end]))
+            del self.buf[:end]
+            if flag == 4:
+                if rel or mode:
+                    self.bad("结束帧非法")
+                self.ended = True
+                continue
+            kind = stat.S_IFMT(mode)
+            if (rel and any(p in ("", ".", "..") or "\0" in p for p in rel.split("/")) or rel in self.entries or
+                    mode > 0xFFFF or (mode != 0 if flag == 2 else kind not in self.KINDS) or
+                    flag in (1, 5) and kind != stat.S_IFREG or
+                    (flag == 3 or not rel or rel == "packages") and kind != stat.S_IFDIR):
+                self.bad("导出路径、模式或类型非法")
+            self.count += 1
+            self.total += size
+            if (flag == 5 or size > BUILD_FILE_BYTES or self.total > BUILD_LAKE_MAX_BYTES or
+                    self.count > BUILD_LAKE_MAX_INODES):
+                self.disk_limit()
+            if size:
+                self.pending = (rel, mode, size, bytearray())
+            else:
+                self.entries[rel] = (mode, flag, b"" if flag == 1 else None)
+        return True
+
+    def finish(self):
+        if not self.ended or "" not in self.entries or "packages" not in self.entries:
+            self.bad("导出缺根目录、packages 挂载点或结束帧")
+        for rel in self.entries:
+            if rel:
+                parent = self.entries.get(rel.rpartition("/")[0])
+                if parent is None or not stat.S_ISDIR(parent[0]) or parent[1] != 0 and rel != "packages":
+                    self.bad("导出缺少可读的父目录")
+        return self.entries
+
+
+def artifact_layout(ctx):
     mods = [m.split(".") for m in ctx.modules]
     prefixes = {"/".join(m[:i]) for m in mods for i in range(1, len(m))}
     dirs = {"build", "packages", "config", "build/lib", "build/lib/lean", "build/ir"}
     dirs |= {"build/lib/lean/" + d for d in prefixes} | {"build/ir/" + d for d in prefixes}
     files = {"build/lib/lean/" + "/".join(m) + s for m in mods for s in LIB_SUFFIXES}
     files |= {"build/ir/" + "/".join(m) + s for m in mods for s in IR_SUFFIXES}
+    return mods, dirs, files
+
+
+def artifact_reds(ctx, entries, layout):
+    """被审构建可写的整个 .lake 逐项过形状表：在导出的目录项表上检查，不读取宿主路径。
+    - ARTIFACT_ROOT：build/lib/lean 顶层不是内容根（第 7 步的搜索路径上它排在工具链库之前，会遮住 Init 等）；
+    - ARTIFACT_FORM：不是普通文件或目录（符号链接、设备、管道、套接字），目录不是属主可读写进入或带特殊位，
+      文件带执行位或特殊位、属主不可读，目录列不出；
+    - EXTRA_ARTIFACT：形状表外的目录项（名字带多余的点、隐藏名、没有源码的模块、依赖挂载点下有东西等）；
+    - NO_ARTIFACT：内容模块缺 .olean。"""
+    mods, dirs, files = layout
+    children = defaultdict(list)
+    for rel in sorted(entries):
+        if rel:
+            children[rel.rpartition("/")[0]].append(rel)
     reds, good = [], set()
 
     def red(code, rel, msg):
         reds.append((code, "formal_math/.lake/" + rel if rel else "formal_math/.lake", msg))
 
     def visit(rel):
-        path = os.path.join(lake_dir, rel) if rel else lake_dir
-        try:
-            st = os.lstat(path)
-        except OSError:
+        kind, flag, _ = entries[rel]
+        mode = stat.S_IMODE(kind)
+        if flag == 2:
             return red("ARTIFACT_FORM", rel, "读不到目录项")
-        kind, mode = st.st_mode, stat.S_IMODE(st.st_mode)
         if rel.startswith("build/lib/lean/") and rel.count("/") == 3 and \
                 rel.rsplit("/", 1)[1].split(".")[0] not in ROOT_NAMES:
             return red("ARTIFACT_ROOT", rel, "产物目录顶层只许内容根")
@@ -1254,12 +1537,10 @@ def artifact_reds(ctx, lake_dir):
             return
         if mode & 0o7000 or mode & 0o700 != 0o700:
             return red("ARTIFACT_FORM", rel, "目录模式 %o 不合（属主须可读写进入，不许特殊位）" % mode)
-        try:
-            names = sorted(os.listdir(path))
-        except OSError:
+        if flag == 3:
             return red("ARTIFACT_FORM", rel, "目录列不出")
-        for name in names:
-            visit(rel + "/" + name if rel else name)
+        for child in children[rel]:
+            visit(child)
 
     visit("")
     for m in mods:
@@ -1270,19 +1551,48 @@ def artifact_reds(ctx, lake_dir):
 
 def step_build(ctx):
     lake_dir = os.path.join(ctx.audited, ".lake")
-    mkdir(lake_dir, 0o755)
-    mkdir(os.path.join(lake_dir, "packages"), 0o755)
-    binds = [("--ro-bind", ctx.audited, ctx.audited), ("--bind", lake_dir, lake_dir),
-             ("--ro-bind", ctx.packages, os.path.join(lake_dir, "packages"))]
-    quota = (lake_dir, BUILD_LAKE_MAX_BYTES, BUILD_LAKE_MAX_INODES)
-    probe = sandbox(ctx, ["lean", "--version"], binds, {}, ctx.audited, 60, "SANDBOX", "probe", disk_watch=quota)
-    if probe.returncode or not probe.stdout.startswith(b"Lean (version "):
-        raise Fault("SANDBOX", b"bwrap", "沙箱探针失败（退出 %d）" % probe.returncode)
-    p = sandbox(ctx, ["lake", "build", "--wfail"], binds, {}, ctx.audited, TIMEOUT["build"], "BUILD", "build",
-                merge=True, disk_watch=quota)
+    mkdir(lake_dir, 0o755)  # 只给 bwrap 一个空挂载点；沙箱退出前不写任何产物。
+    step6 = os.path.join(ctx.workdir, "step6")
+    mkdir(step6, 0o700)
+    helper = os.path.join(step6, "helper.py")
+    layout = artifact_layout(ctx)
+    config = "FILES = set(%r)\nCONFIG = %r\nFILE_BYTES = %d\n" % (
+        sorted(layout[2]), CONFIG_FILE.pattern, BUILD_FILE_BYTES)
+    write_files(step6, [("helper.py", (config + STEP6_HELPER).encode())])
+    os.chmod(helper, 0o444)
+    packages = os.path.join(lake_dir, "packages")
+    binds = [("--ro-bind", ctx.audited, ctx.audited),
+             ("--size", str(BUILD_LAKE_MAX_BYTES), "--tmpfs", lake_dir),
+             ("--dir", packages), ("--ro-bind", ctx.packages, packages),
+             ("--ro-bind", helper, "/fm_step6.py")]
+    limits = [*sandbox_limits(), kernel_limit(b"nofile", resource.RLIMIT_NOFILE, SANDBOX_MAX_NOFILE)]
+    exporter = BuildExport(lake_dir)
+    p = sandbox(ctx, ["/usr/bin/python3", "-I", "/fm_step6.py", lake_dir,
+                      str(TMPFS_BYTES), str(SHM_BYTES), str(BUILD_LAKE_MAX_BYTES), str(BUILD_LAKE_MAX_INODES),
+                      *limits, "--", "lake", "build", "--wfail"], binds, {}, ctx.audited,
+                TIMEOUT["build"], "BUILD", "build", limits=limits, exporter=exporter)
+    if p.returncode == 2:
+        raise Fault("SANDBOX", "/fm_step6.py", "第 6 步探针无法确认隔离与限额；未启动构建")
+    if p.returncode == 120:
+        raise Fault("BUILD_DISK_LIMIT", lake_dir, ".lake 达到容量或目录项上限")
+    if p.returncode == 121:
+        raise Fault("BUILD_EXPORT", lake_dir, "沙箱内读取 .lake 失败")
+    if p.returncode == 1:
+        return [("BUILD_WFAIL", b"formal_math/lakefile.toml", "lake build --wfail 失败")], ""
     if p.returncode:
-        return [("BUILD_WFAIL", b"formal_math/lakefile.toml", "lake build --wfail 退出 %d" % p.returncode)], ""
-    reds = artifact_reds(ctx, lake_dir)
+        raise Fault("BUILD", lake_dir, "构建辅助器退出 %d" % p.returncode)
+    entries = exporter.finish()
+    reds = artifact_reds(ctx, entries, layout)
+    if not reds:
+        if any(stat.S_ISREG(mode) and flag != 1 for mode, flag, _ in entries.values()):
+            raise Fault("BUILD_EXPORT", lake_dir, "缺少通过验形的文件内容")
+        for rel, (mode, _, data) in sorted(entries.items()):
+            if not rel:
+                continue
+            if stat.S_ISDIR(mode):
+                mkdir(os.path.join(lake_dir, rel), 0o755)
+            else:
+                write_files(lake_dir, [(rel, (data,))])
     return reds, "" if reds else "%d 个模块都有产物，.lake 全部目录项合乎形状表" % len(ctx.content)
 
 
@@ -1367,6 +1677,18 @@ def prepare(argv):
     require_git()
     ctx = Run()
     ctx.repo, ctx.approved, ctx.until, ctx.branch = os.path.realpath(opts[b"--repo"]), approved, until, opts[b"--branch"]
+    _, is_bare = git(ctx, b"rev-parse", b"--is-bare-repository")
+    if is_bare not in (b"true\n", b"false\n"):
+        raise Fault("REPO", ctx.repo, "无法确定仓库是否为裸仓库")
+    ctx.repo_paths = [os.fsdecode(ctx.repo)]
+    if is_bare == b"false\n":
+        try:
+            _, top = git(ctx, b"rev-parse", b"--show-toplevel", ok=(0,))
+        except Fault as e:
+            if e.args[:2] != ("GIT", b"rev-parse"):
+                raise
+            raise Fault("REPO", ctx.repo, "非裸仓库无法确定工作树顶层；请传入工作树根目录") from None
+        ctx.repo_paths.append(os.path.realpath(os.path.join(os.fsdecode(ctx.repo), os.fsdecode(top.removesuffix(b"\n")))))
     ctx.base, ctx.head = commit(ctx, opts[b"--base"]), commit(ctx, opts[b"--head"])
     ctx.bootstrap = b"--bootstrap-trusted-from" in opts
     ctx.trusted = commit(ctx, opts[b"--bootstrap-trusted-from"]) if ctx.bootstrap else ctx.base
@@ -1375,12 +1697,9 @@ def prepare(argv):
         raise Fault("WORKDIR", ctx.workdir, "工作目录路径不得含冒号（Lean 搜索路径以冒号分隔）、换行或 NUL")
     if bad_search_path(ctx.packages):
         raise Fault("PACKAGES", ctx.packages, "依赖目录路径不得含冒号（Lean 搜索路径以冒号分隔）、换行或 NUL")
-    ctx.repo_paths = [os.fsdecode(ctx.repo)]
-    for flag, ok in ((b"--show-toplevel", (0, 128)), (b"--absolute-git-dir", (0,)), (b"--git-common-dir", (0,))):
-        rc, out = git(ctx, b"rev-parse", flag, ok=ok)
-        if rc == 0:
-            ctx.repo_paths.append(os.path.realpath(os.path.join(os.fsdecode(ctx.repo),
-                                                               os.fsdecode(out.removesuffix(b"\n")))))
+    for flag in (b"--absolute-git-dir", b"--git-common-dir"):
+        _, out = git(ctx, b"rev-parse", flag)
+        ctx.repo_paths.append(os.path.realpath(os.path.join(os.fsdecode(ctx.repo), os.fsdecode(out.removesuffix(b"\n")))))
     if any(inside(ctx.workdir, g) or inside(g, ctx.workdir) for g in ctx.repo_paths + [ctx.packages]):
         raise Fault("WORKDIR", ctx.workdir, "工作目录必须在仓库检出、git 目录与依赖目录之外，且互不包含")
     if not os.path.isdir(ctx.packages):

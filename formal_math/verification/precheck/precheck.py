@@ -76,13 +76,14 @@ def git(repo, *args, ok=(0,), data=b"", prefix=None):
     argv.extend(args)
     limited = sys.platform == "linux"
     if limited:
-        _, hard = resource.getrlimit(resource.RLIMIT_AS)
-        effective = GIT_MAX_AS_BYTES if hard == resource.RLIM_INFINITY else min(GIT_MAX_AS_BYTES, hard)
+        cur_soft, cur_hard = resource.getrlimit(resource.RLIMIT_AS)
+        eff_hard = GIT_MAX_AS_BYTES if cur_hard == resource.RLIM_INFINITY else min(GIT_MAX_AS_BYTES, cur_hard)
+        eff_soft = eff_hard if cur_soft == resource.RLIM_INFINITY else min(eff_hard, cur_soft)
         if 1 in ok:
             # prlimit 启动失败也退出 1；仅把已经执行的 Git 的退出 1 转为 42。
             argv = [b"/bin/sh", b"-c", b'"$@"; case $? in 1) exit 42;; 42) exit 125;; *) exit $?;; esac',
                     b"git-status", *argv]
-        argv = [PRLIMIT, b"--as=%d:%d" % (effective, effective), b"--", *argv]
+        argv = [PRLIMIT, b"--as=%d:%d" % (eff_soft, eff_hard), b"--", *argv]
     try:
         if prefix is None:
             p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE)

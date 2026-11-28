@@ -534,6 +534,13 @@ if args[:1] == ["rev-parse"] and (len(args) != 5 or
     sys.exit("rev-parse arguments outside the Git 2.30.0 whitelist: %r" % args)
 """
     repo.offline = git_fixture(tmp, "offline-git", offline)
+    if sys.platform == "linux":
+        repo.soft_as = git_fixture(tmp, "soft-as-git", """\
+import resource
+soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+if not 0 < soft <= 512 * 1024**2 < hard <= 4 * 1024**3:
+    sys.exit("Git raised the caller's address-space soft limit")
+""")
     repo.large_commit = {}
     for label, rev in (("base", base), ("head", green)):
         repo.large_commit[label] = git_fixture(tmp, "large-commit-" + label, f"""\
@@ -618,6 +625,17 @@ def special(script, repo, base, heads):
                2, {"GIT"})
     argv = [r, base, green, "proof/x"]
     expect("Git 2.30.0、离线策略与宿主 Git 内存限额", run(script, argv, env=repo.offline), 0, set())
+    if sys.platform == "linux":
+        low_as = """\
+import resource, runpy, sys
+kind = resource.RLIMIT_AS
+soft, hard = resource.getrlimit(kind)
+resource.setrlimit(kind, (min(soft, 512 * 1024**2) if soft >= 0 else 512 * 1024**2, hard))
+sys.argv.pop(0)
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+        expect("R9 预检 Git 继承 512 MiB 地址空间软限额", run(script, argv, env=repo.soft_as, py=("-c", low_as)),
+               0, set())
     for label, oid in (("base", base), ("head", green)):
         got = run(script, argv, env=repo.large_commit[label])
         expect(f"R8 {label} 超限：不遍历历史、不读正文", got, 2, {"COMMIT_LIMIT"}, oid.encode() in got[2])
@@ -803,6 +821,7 @@ MUTANTS = [
     ("R8 Git 不设 packedGitLimit", 'b"-c", b"core.packedGitLimit=256m", ', ""),
     ("R8 解析提交名时提前读正文", 'b"--end-of-options", rev, ok=(0, 1)', 'b"--end-of-options", rev + b"^{commit}", ok=(0, 1)'),
     *([("R8 Git 不经 prlimit", 'limited = sys.platform == "linux"', "limited = False")] if sys.platform == "linux" else []),
+    *([("R9 Git 软限额抬高到硬限额", "(eff_soft, eff_hard)", "(eff_hard, eff_hard)")] if sys.platform == "linux" else []),
 ]
 
 
