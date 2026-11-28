@@ -486,21 +486,59 @@ def _contains_surrogate(value: object) -> bool:
     return False
 
 
-def _output_item_has_failure(item: object, *, require_completed: bool = False) -> bool:
+_TOOL_STATUS_ALLOWED_TYPES: dict[str, tuple[str, ...]] = {
+    "searching": ("web_search_call", "file_search_call"),
+    "interpreting": ("code_interpreter_call",),
+    "generating": ("image_generation_call",),
+    "calling": ("mcp_call",),
+}
+_COMMON_OUTPUT_ITEM_STATUSES = frozenset(
+    ("in_progress", "completed", "incomplete", "failed", "cancelled", "canceled", "queued")
+)
+
+
+def _output_item_has_invalid_structure(item: object) -> bool:
     if not isinstance(item, dict):
-        return False
-    if item.get("error") is not None:
         return True
+    if "error" in item and item["error"] is not None:
+        if not isinstance(item["error"], dict) or not item["error"]:
+            return True
     if "status" not in item:
         return False
     status = item["status"]
     if not isinstance(status, str):
         return True
+    allowed_types = _TOOL_STATUS_ALLOWED_TYPES.get(status)
+    if allowed_types is not None:
+        return item.get("type") not in allowed_types
+    return status not in _COMMON_OUTPUT_ITEM_STATUSES
+
+
+def _output_item_has_failure(item: object, *, require_completed: bool = False) -> bool:
+    if _output_item_has_invalid_structure(item):
+        return True
+    assert isinstance(item, dict)
+    if item.get("error") is not None:
+        return True
+    if "status" not in item:
+        return False
+    status = item["status"]
     if require_completed:
         return status != "completed"
-    if status == "calling":
-        return item.get("type") != "mcp_call"
-    return status not in ("in_progress", "completed", "searching", "interpreting", "generating", "queued")
+    return status in ("failed", "cancelled", "canceled", "incomplete")
+
+
+def _valid_output_index(val: object) -> int | None:
+    if isinstance(val, int) and not isinstance(val, bool) and val >= 0:
+        return val
+    return None
+
+
+def _valid_item_id(item: dict) -> str | None:
+    iid = item.get("id")
+    if isinstance(iid, str) and iid.strip():
+        return iid
+    return None
 
 
 MAX_SSE_RESPONSE_BYTES = 4 * 1024 * 1024
@@ -1214,6 +1252,12 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             has_response_dict = False
             seen_response_id: str | None = None
             saw_failed_output_item = False
+            pending_item_ids: set[str] = set()
+            pending_item_indices: set[int] = set()
+            pending_unkeyed_items = 0
+            done_item_ids: set[str] = set()
+            done_item_indices: set[int] = set()
+            idx_to_item_id: dict[int, str] = {}
             data_lines: list[str] = []
             event_data_bytes = 0
             event_name: str | None = None
@@ -1316,8 +1360,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             detail = "response.incomplete 携带非法 incomplete_details.reason"
                                     if detail is None and "output" in inner and inner.get("output") is not None:
                                         raw_output = inner.get("output")
-                                        if not isinstance(raw_output, list) or any(not isinstance(it, dict) for it in raw_output):
-                                            detail = "response.incomplete.output 须为对象数组"
+                                        if not isinstance(raw_output, list) or any(
+                                            _output_item_has_invalid_structure(it) for it in raw_output
+                                        ):
+                                            detail = "response.incomplete.output 包含非法输出项结构"
                                 if detail is None and terminal == "response.completed":
                                     if saw_failed_output_item:
                                         detail = "SSE 流包含失败输出项"
@@ -1325,8 +1371,34 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         raw_output = inner.get("output")
                                         if not isinstance(raw_output, list):
                                             detail = "response.completed.output 须为数组"
-                                        elif any(not isinstance(it, dict) or _output_item_has_failure(it, require_completed=True) for it in raw_output):
+                                        elif any(
+                                            _output_item_has_failure(it, require_completed=True)
+                                            for it in raw_output
+                                        ):
                                             detail = "response.completed 包含失败或未完成输出项"
+                                        else:
+                                            unmatched_completed = 0
+                                            for pos, it in enumerate(raw_output):
+                                                assert isinstance(it, dict)
+                                                iid = _valid_item_id(it)
+                                                matched_known = False
+                                                if iid is not None:
+                                                    if iid in pending_item_ids or iid in done_item_ids:
+                                                        matched_known = True
+                                                    pending_item_ids.discard(iid)
+                                                if pos in pending_item_indices or pos in done_item_indices:
+                                                    matched_known = True
+                                                pending_item_indices.discard(pos)
+                                                if pos in idx_to_item_id:
+                                                    pending_item_ids.discard(idx_to_item_id[pos])
+                                                if not matched_known:
+                                                    unmatched_completed += 1
+                                            if pending_unkeyed_items > 0:
+                                                pending_unkeyed_items = max(0, pending_unkeyed_items - unmatched_completed)
+                                    if detail is None and (
+                                        pending_item_ids or pending_item_indices or pending_unkeyed_items > 0
+                                    ):
+                                        detail = "response.completed 存在未收尾的已开始输出项"
                                 # 终态数据不等于代理 lifecycle 已收尾；读到 EOF 才关闭连接。
                             else:
                                 ev_err = next(
@@ -1340,10 +1412,53 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     detail = "非终态事件携带非空 incomplete_details"
                                     break
                                 ev_type = event.get("type")
-                                if ev_type == "response.output_item.done" and _output_item_has_failure(event.get("item"), require_completed=True):
-                                    saw_failed_output_item = True
-                                elif ev_type == "response.output_item.added" and _output_item_has_failure(event.get("item")):
-                                    saw_failed_output_item = True
+                                if ev_type == "response.output_item.done":
+                                    ev_item = event.get("item")
+                                    if _output_item_has_invalid_structure(ev_item):
+                                        detail = "SSE 输出项结构非法"
+                                        break
+                                    if _output_item_has_failure(ev_item, require_completed=True):
+                                        saw_failed_output_item = True
+                                    else:
+                                        assert isinstance(ev_item, dict)
+                                        iid = _valid_item_id(ev_item)
+                                        idx = _valid_output_index(event.get("output_index"))
+                                        if iid is not None and idx is not None:
+                                            idx_to_item_id[idx] = iid
+                                        if iid is not None:
+                                            done_item_ids.add(iid)
+                                            pending_item_ids.discard(iid)
+                                        if idx is not None:
+                                            done_item_indices.add(idx)
+                                            pending_item_indices.discard(idx)
+                                            if idx in idx_to_item_id:
+                                                mapped_id = idx_to_item_id[idx]
+                                                done_item_ids.add(mapped_id)
+                                                pending_item_ids.discard(mapped_id)
+                                        if iid is None and idx is None and pending_unkeyed_items > 0:
+                                            pending_unkeyed_items -= 1
+                                elif ev_type == "response.output_item.added":
+                                    ev_item = event.get("item")
+                                    if _output_item_has_invalid_structure(ev_item):
+                                        detail = "SSE 输出项结构非法"
+                                        break
+                                    if _output_item_has_failure(ev_item):
+                                        saw_failed_output_item = True
+                                    else:
+                                        assert isinstance(ev_item, dict)
+                                        iid = _valid_item_id(ev_item)
+                                        idx = _valid_output_index(event.get("output_index"))
+                                        if iid is not None and idx is not None:
+                                            idx_to_item_id[idx] = iid
+                                        if ev_item.get("status") != "completed":
+                                            if iid is not None:
+                                                if iid not in done_item_ids:
+                                                    pending_item_ids.add(iid)
+                                            elif idx is not None:
+                                                if idx not in done_item_indices:
+                                                    pending_item_indices.add(idx)
+                                            else:
+                                                pending_unkeyed_items += 1
                                 elif isinstance(ev_type, str) and (
                                     ev_type.endswith(".failed")
                                     or ev_type.endswith(".cancelled")
@@ -1351,8 +1466,24 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                 ):
                                     saw_failed_output_item = True
                                 if isinstance(raw_inner, dict) and isinstance(raw_inner.get("output"), list):
-                                    if any(_output_item_has_failure(it) for it in raw_inner["output"]):
-                                        saw_failed_output_item = True
+                                    bad_snap = False
+                                    for pos, it in enumerate(raw_inner["output"]):
+                                        if _output_item_has_invalid_structure(it):
+                                            detail = "SSE 输出项结构非法"
+                                            bad_snap = True
+                                            break
+                                        if _output_item_has_failure(it):
+                                            saw_failed_output_item = True
+                                        elif "status" in it and it.get("status") != "completed":
+                                            iid = _valid_item_id(it)
+                                            if iid is not None:
+                                                idx_to_item_id[pos] = iid
+                                                if iid not in done_item_ids:
+                                                    pending_item_ids.add(iid)
+                                            elif pos not in done_item_indices:
+                                                pending_item_indices.add(pos)
+                                    if bad_snap:
+                                        break
                                 if ev_type in ("response.created", "response.queued", "response.in_progress") and not isinstance(raw_inner, dict):
                                     detail = "SSE 生命周期事件缺少合法 response 对象"
                                     break

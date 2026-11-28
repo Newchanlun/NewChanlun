@@ -2068,10 +2068,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..9d061f8 100644
+index e69de29..dedd91f 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,1775 @@
+@@ -0,0 +1,1790 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -3845,6 +3845,21 @@ index e69de29..9d061f8 100644
 +	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", readOnlyOwner)
 +	if err := srv.Start(); err == nil || !strings.Contains(err.Error(), "CLIPROXY_PREFLIGHT_RECEIPTS") {
 +		t.Fatalf("Server.Start with 0500 owner-readonly root = %v, want CLIPROXY_PREFLIGHT_RECEIPTS config error", err)
++	}
++
++	if os.Geteuid() != 0 {
++		roParent := filepath.Join(base, "readonly-parent-0500")
++		if err := os.Mkdir(roParent, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Chmod(roParent, 0500); err != nil {
++			t.Fatal(err)
++		}
++		t.Cleanup(func() { _ = os.Chmod(roParent, 0700) })
++		t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", filepath.Join(roParent, "missing-leaf"))
++		if err := srv.Start(); err == nil || !strings.Contains(err.Error(), "CLIPROXY_PREFLIGHT_RECEIPTS") {
++			t.Fatalf("Server.Start with 0500 unwritable parent and missing leaf = %v, want CLIPROXY_PREFLIGHT_RECEIPTS config error", err)
++		}
 +	}
 +}
 diff --git a/internal/api/server.go b/internal/api/server.go
@@ -10571,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..427fdc9 100644
+index e69de29..b52d33a 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15579 @@
+@@ -0,0 +1,15591 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14160,6 +14175,13 @@ index e69de29..427fdc9 100644
 +			if incDecode != nil || len(incObj) == 0 {
 +				c.taintStreamAnomaly()
 +				return out, false
++			}
++			if _, hasReason := incObj["reason"]; hasReason {
++				reasonStr, _, okReason := exactOptionalStringPresent(incObj, "reason")
++				if !okReason || strings.TrimSpace(reasonStr) == "" {
++					c.taintStreamAnomaly()
++					return out, false
++				}
 +			}
 +		}
 +		if rejectErrors && (respStatus == "failed" || respStatus == "cancelled" || respStatus == "canceled" || respStatus == "incomplete") {
@@ -21204,6 +21226,11 @@ index e69de29..427fdc9 100644
 +	fstatErr := unix.Fstatat(int(parentFD.Fd()), base, &childSt, unix.AT_SYMLINK_NOFOLLOW)
 +	runtime.KeepAlive(parentFD)
 +	if errors.Is(fstatErr, unix.ENOENT) {
++		accessErr := unix.Faccessat(int(parentFD.Fd()), ".", unix.W_OK|unix.X_OK, unix.AT_EACCESS)
++		runtime.KeepAlive(parentFD)
++		if accessErr != nil {
++			return fmt.Errorf("immediate parent directory %q is not writable by current user: %w", parentOfRoot, ErrUnavailable)
++		}
 +		return nil
 +	}
 +	if fstatErr != nil {
@@ -26155,10 +26182,10 @@ index e69de29..427fdc9 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..31eb736 100644
+index e69de29..1cc2bac 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,21209 @@
+@@ -0,0 +1,21369 @@
 +package preflightreceipt
 +
 +import (
@@ -26181,6 +26208,7 @@ index e69de29..31eb736 100644
 +	"net/http"
 +	"net/http/httptest"
 +	"os"
++	"os/exec"
 +	"path/filepath"
 +	"runtime"
 +	"strings"
@@ -47365,6 +47393,165 @@ index e69de29..31eb736 100644
 +			if _, _, err := BeginReview(context.Background(), dir, "review-e1060003-2222-4333-8444-555555550001", "11111111-2222-4333-8444-555555556201", "gpt-6.2-sol"); !errors.Is(err, ErrUnavailable) {
 +				t.Fatalf("%s BeginReview = %v, want ErrUnavailable", tc.name, err)
 +			}
++		}
++	})
++}
++
++func TestR107NonRootUnwritableParentHelper(t *testing.T) {
++	target := os.Getenv("CLIPROXY_R107_UNWRITABLE_ROOT")
++	if target == "" {
++		return
++	}
++	if os.Geteuid() == 0 {
++		t.Fatalf("helper must run as non-root UID, got euid=0")
++	}
++	if err := ValidateConfiguredRoot(target); !errors.Is(err, ErrUnavailable) {
++		t.Fatalf("non-root ValidateConfiguredRoot(%q) = %v, want ErrUnavailable", target, err)
++	}
++}
++
++func TestR107IncompleteDetailsReasonAndUnwritableParentStartup(t *testing.T) {
++	// 1. Astra P1 #1 (PR #2280 R107): Go must validate incomplete_details.reason as a non-empty
++	//    string (matching Python), tainting the launch on numeric/blank/null reason so a valid
++	//    subsequent retry still cannot seal.
++	t.Run("incomplete_details_reason_type_and_non_blank", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r107-inc-reason")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatal(err)
++		}
++		validRetrySSE := "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"msg_ok\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}}\n\n" +
++			"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r107_ok\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_ok\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++
++		cases := []struct {
++			name      string
++			frameJSON string
++			wantSeal  SealStatus
++		}{
++			{"reason_number", `{"type":"response.incomplete","response":{"id":"r_rn","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":123}}}`, SealRejected},
++			{"reason_bool", `{"type":"response.incomplete","response":{"id":"r_rb","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":true}}}`, SealRejected},
++			{"reason_null", `{"type":"response.incomplete","response":{"id":"r_rnull","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":null}}}`, SealRejected},
++			{"reason_empty", `{"type":"response.incomplete","response":{"id":"r_remp","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":""}}}`, SealRejected},
++			{"reason_blank", `{"type":"response.incomplete","response":{"id":"r_rblk","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"   "}}}`, SealRejected},
++			{"reason_valid", `{"type":"response.incomplete","response":{"id":"r_rok","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`, SealOK},
++		}
++		for i, tc := range cases {
++			launch := fmt.Sprintf("review-e1070001-2222-4333-8444-%012d", i+1)
++			sess := fmt.Sprintf("11111111-2222-4333-8444-%012d", i+7001)
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s BeginReview: %v", tc.name, err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s Start: %v", tc.name, err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("%s Do: %v", tc.name, err)
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			_ = resp.Body.Close()
++			if got := col.ValidateStrictEvent("response.incomplete", true, []byte(tc.frameJSON)); got != (tc.wantSeal == SealOK) {
++				t.Fatalf("%s ValidateStrictEvent = %v, want %v", tc.name, got, tc.wantSeal == SealOK)
++			}
++			ex.End()
++			col.Complete(false)
++			col.HandlerDone(false)
++
++			if tc.wantSeal == SealRejected {
++				if _, _, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol"); !errors.Is(err, ErrUnavailable) {
++					t.Fatalf("%s retry BeginReview = %v, want ErrUnavailable", tc.name, err)
++				}
++			} else {
++				ctx2, col2, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("%s retry BeginReview: %v", tc.name, err)
++				}
++				ctx2, ex2, err := col2.Start(ctx2, "codex", "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("%s retry Start: %v", tc.name, err)
++				}
++				cl2 := httptransport.Decorate(ctx2, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++					return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++				})})
++				req2, _ := http.NewRequestWithContext(ctx2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++				resp2, err := cl2.Do(req2)
++				if err != nil {
++					t.Fatalf("%s retry Do: %v", tc.name, err)
++				}
++				_, _ = io.Copy(io.Discard, resp2.Body)
++				_ = resp2.Body.Close()
++				observeStrictSSEForTest(col2, []byte(validRetrySSE))
++				ex2.End()
++				col2.Complete(true)
++				col2.HandlerDone(true)
++			}
++			if st := SealReview(root, launch, sess); st != tc.wantSeal {
++				t.Fatalf("%s SealReview = %v, want %v", tc.name, st, tc.wantSeal)
++			}
++		}
++	})
++
++	// 2. Sol P2 #2 (PR #2280 R107): ValidateConfiguredRoot must reject an unwritable immediate
++	//    parent (0500) when the leaf receipt root does not yet exist, verified under non-root UID
++	//    on both macOS and Linux (spawning a non-root UID 65534 subprocess when running as root).
++	t.Run("non_root_unwritable_parent_rejected_when_root_missing", func(t *testing.T) {
++		if os.Geteuid() != 0 {
++			roParent := filepath.Join(t.TempDir(), "ro-parent")
++			if err := os.Mkdir(roParent, 0700); err != nil {
++				t.Fatal(err)
++			}
++			if err := os.Chmod(roParent, 0500); err != nil {
++				t.Fatal(err)
++			}
++			t.Cleanup(func() { _ = os.Chmod(roParent, 0700) })
++			missingLeaf := filepath.Join(roParent, "receipts")
++			if err := ValidateConfiguredRoot(missingLeaf); !errors.Is(err, ErrUnavailable) {
++				t.Fatalf("ValidateConfiguredRoot under 0500 parent = %v, want ErrUnavailable", err)
++			}
++			return
++		}
++		// Running as root (e.g. Linux container verify stage): drop to UID/GID 65534 in helper subprocess.
++		base, err := os.MkdirTemp("", "r107-nonroot-*")
++		if err != nil {
++			t.Fatal(err)
++		}
++		t.Cleanup(func() { _ = os.RemoveAll(base) })
++		if err := os.Chmod(base, 0755); err != nil {
++			t.Fatal(err)
++		}
++		roParent := filepath.Join(base, "ro-parent")
++		if err := os.Mkdir(roParent, 0755); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Chown(roParent, 65534, 65534); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Chmod(roParent, 0500); err != nil {
++			t.Fatal(err)
++		}
++		t.Cleanup(func() { _ = os.Chmod(roParent, 0700) })
++		// Copy the compiled test binary into our 0755 temp dir so UID 65534 can exec it
++		// even when go's /tmp/go-build* directory is 0700 owned by root.
++		binBytes, rerr := os.ReadFile(os.Args[0])
++		if rerr != nil {
++			t.Fatalf("read test binary: %v", rerr)
++		}
++		helperBin := filepath.Join(base, "preflightreceipt-nonroot.test")
++		if werr := os.WriteFile(helperBin, binBytes, 0755); werr != nil {
++			t.Fatalf("write helper binary: %v", werr)
++		}
++		cmd := exec.Command(helperBin, "-test.run=^TestR107NonRootUnwritableParentHelper$")
++		cmd.Env = append(os.Environ(), "CLIPROXY_R107_UNWRITABLE_ROOT="+filepath.Join(roParent, "receipts"))
++		cmd.SysProcAttr = &syscall.SysProcAttr{
++			Credential: &syscall.Credential{Uid: 65534, Gid: 65534},
++		}
++		if out, runErr := cmd.CombinedOutput(); runErr != nil {
++			t.Fatalf("non-root helper failed: %v\n%s", runErr, string(out))
 +		}
 +	})
 +}
