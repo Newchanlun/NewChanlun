@@ -32,7 +32,10 @@ E/S 的写者换代不等于新建会话。主线 E/B 的 `recover` 在原域库
 ### 保留 X 和 E 的来源授权；只切换对端绑定的当前写者代
 
 1. **四种身份分开。** 仅对端换代时，`session_id/session_generation`、simulation X 的 `x_id/writer_epoch`、X 的事实来源 `source_namespace/source_epoch` 保持原值；`e.authority_epoch` 和 `s.authority_epoch` 各只跟随自己域的持久 `writer_epoch`。X 的请求信封继续用原 `producer_id/producer_epoch` 和来源，目标权威代在 payload；E/S 用自己的当前代封答。只换 E 不动 S，反之亦然；普通有序关停不因重启升代。X 自己被杀且持有 `ExecutionRequested` 原批时，只有独立监督器证实原资格请求已落盘且首字节未发，才进入下文的 `NoRecord` 专项验收；其他情形按第 8 条查 S 的实际持久原件。跨代只读不是调用权。
-2. **E 的 `authorized_sources` 不改。** 该项验证来讯的来源、生产者、其纪元与获准操作，不是 E 自身回复代，也不是 S 介质代的副本。已经冻结的 X 源 (namespace, source_epoch, producer_id, producer_epoch, allowed operations) 逐项不变。若其他用途确实需要改来源、X 的自身身份或权限，应走原版本化授权和迁移；E/S 恢复、X 和 launcher 均无权改 manifest、补配额或增删操作。原 `manifest_hash`、原 E/B 根与已入账消息按原字节核验。E 仍在自身持锁入口核自身代；B 的 E 目标代由 launcher 按同批装配中已核的 E 有效代传入，不从 X 的代向量取得。
+2. **来源授权不变，E/B 将当前 S 读取与历史核验分开。** E 的 `authorized_sources` 只管来讯来源、生产者、纪元与获准操作，不是 E 回复代或 S 写者代的副本。冻结的 X 源和操作集合逐项不变；变更须走既有版本化授权和迁移。E 仍在本域持锁入口核自己的代；B 的 E 目标代由 launcher 按同一获准装配传入，不从 X 的绑定取值。
+
+   - **历史证据审计**：原库冻结 manifest、`manifest_hash`、E/B 业务根和已入账消息按原字节核验，绝不为换代改写。旧财务见证按各自落盘时保存的 S 写者代、原切面和依赖核验；从已归档的获准启动／恢复记录核对该代在当时属同一 S 权威，并用原 cut 和内容证据交叉核对；不能把见证自报的代直接当预期值，也不从当前 S 或静态 manifest 的首写代补值。S₂ 之后落盘的见证将来仍按 S₂ 核验。
+   - **新财务读取**：#1411 的 E/B 财务读接线是正式 S 换代续跑的硬前置。launcher 按第 3 条核原 S 库和当前具名回执，并确认该 S 在原址已以获准代就绪，再通过受控启动输入把该有效代与原库、会话及代、S 权威和恢复证据绑定，交给 E 与每个 B；未换代按原获准部署及当前代核证。E/B 只为新操作建立独立的运行时读取绑定：`PrepareDecision`、`Reserve`、`CommitDecision` 的每次当前 S 结构读取用它构造请求、核应答和后续内容读取，并把实用代与原切面一起持久化到财务见证。库、身份、构建和其余读取边界仍依冻结配置。运行时读取绑定不写回静态 manifest，也不改变历史校验。缺读取绑定、恢复证据不符、未就绪或运行中换主时停止对应新财务提交，不取回包自报代、不回退到首写代。
 
 ### 先核原回执，再由 X 本地原子续接
 
@@ -53,18 +56,26 @@ E/S 的写者换代不等于新建会话。主线 E/B 的 `recover` 在原域库
 
 7. **当前应答与历史原件分开核证。** 活体请求、应答只走当前绑定，严格核会话、源/生产者/纪元、因果和命令原件。X 为接纳、S 请求、执行证据和本地占有持久保存各事件实际使用的绑定序号、相关规范请求/应答及命令、批次和收据的因果原件；S 资格请求须在发出首字节前持久化原请求和绑定。重开、`QueryCommand` 与离线重验按事件所指的实际绑定复核，不用当前值补旧因果，也不因旧代曾在链中出现就放行。
 
-   请求与应答的共同 payload 字段是 `protocol`、`session_id`、`session_generation`、`authority_id`、`authority_epoch`、`command_id`、`command_hash`、`command` 和 `release_receipt_id`。请求另有 `op`；应答另有 `state`、`receipt_id`、`commit_ns`。E 查询的 `release_receipt_id` 为 `null`；S 往返携 E 原回执 ID。请求的 `authority_epoch` 是目标代，应答的是实际当前应答代；原交付和原资格的提交代只从内层原件取得。
+   请求与应答的共同 payload 字段是 `protocol`、`session_id`、`session_generation`、`authority_id`、`authority_epoch`、`binding_seq`、`binding_digest`、`command_id`、`command_hash`、`command` 和 `release_receipt_id`。请求另有 `op`；应答另有 `state`、`receipt_id`、`commit_ns`。E 查询的 `release_receipt_id` 为 `null`；S 往返携 E 原回执 ID。请求的 `authority_epoch` 是目标代，应答的是实际当前应答代；原提交代只从内层原件取得。
 
-   - **E 查询。** 新版会话首写冻结 E/S 各自查询版本。E 的 `QueryReleasedExact` 保留 `/1` 请求和应答的既有字段，将 `protocol` 改为 `x-exact-authority/2`；应答新增必有的 `release_origin` 和 `release_evidence`。外层信封与 `authority_epoch` 核本次查询所用的当前 E 绑定。`ReleasedExact` 时，E 在同一只读切面按原命令身份与内容核持久 `ReleaseExact` 和原 `ReleasedExactReceipt`，返回 `release_origin = {writer_epoch, cut}`（代取原提交请求，`cut = {domain_id, commit_seq, root_hash}` 取原回执），以及同一原提交的 `release_evidence`。该凭据绑定会话及代、E 身份、原命令及摘要、原回执 ID、原交付代、原 cut、原提交时刻和原回执规范字节或其承诺摘要，并提供可对 E 权威持久证据核证的原提交引用。外层 `receipt_id` 与 `commit_ns` 取原回执，不取查询时刻。`NoRecord` 和 `Unsupported` 的两新增字段均为 `null`，不接纳；有交付但缺原件是核证失败，不能答 `NoRecord`。
+   **交换承诺完整绑定。** 创世绑定序号为 `"0"`，此后每条恰增一，wire 用十进制字符串；按冻结的规范编码和带版本域隔离的摘要，`binding_digest` 承诺会话及代、X 原身份及来源、该序号、父绑定摘要（创世为 `null`）及完整 E/S 权威身份和代向量。每次新版 E/S 交换将序号与摘要纳入请求 payload 和应答 payload；应答须原样回显，并用信封因果引用承诺原请求 ID 和 payload 摘要。X 在线核两字段与当前绑定相等，离线从创世和连续履历重算绑定摘要，核事件所指记录和归档请求／应答的两字段相等，再重算双向信封及请求因果引用。任何单独改指另一合法记录的事件都必拒，包括同一逻辑时点、E 代不变而 S 升代的 E 查询。绑定承诺随查询走，不改原 E 交付、原 S 申请或已提交业务原件；同一原 S 请求的引用一直按其首次申请绑定验证。
 
-     X 核原交付代在同一 E 的已核绑定链内且不晚于应答代，并核原切面和凭据与原命令、原收据逐项相符。交付因果引用（原代、原 cut、命令摘要、原收据 ID、原提交时刻）与查询绑定及规范请求／应答同事务落库；`QueryCommand` 从原持久引用读回代与切面，不能从当前 profile 补值。主线的 [`query_command`](../../rust/src/history_simulation/runtime.rs#L595-L609) 从当前 profile 取代、不返回原 cut。
+   - **E 查询与独立签发。** 新版首写冻结 E/S 的 `x-exact-authority/2` 合同（含共同绑定字段）。`QueryReleasedExact` 应答新增必有的 `release_origin` 和 `release_evidence`。E 的写者在持锁 `ReleaseExact` 事务中，以仅 E 域持有的签名私钥为原交付签发凭证，与 `ReleasedExactReceipt` 一并持久化，提交前不外发。签名覆盖协议用途／版本、签发键 ID、会话及代、E 身份、原命令 ID 和规范摘要、`release_receipt_id`、原 `E_epoch`、原 `E_cut = {domain_id, commit_seq, root_hash}`、原 `commit_ns` 及完整原回执规范字节。签名和验签键登记作为核证旁证留存，不进入所签的原收据或原 cut 的根计算。查询在同一只读切面核原命令、原 `ReleaseExact`、原回执与签名原件相互引用；`ReleasedExact` 返回原签发凭证（含完整原回执和签名）及 `release_origin = {writer_epoch, cut}`，不重签或重标原代。外层 `receipt_id` 与 `commit_ns` 取原回执，外层信封与 `authority_epoch` 核本次绑定。`NoRecord` 和 `Unsupported` 的两新增字段均为 `null`，不接纳；交付存在而原件缺失是核证失败，不能答 `NoRecord`。
+
+     **原交付信任锚。** 获准部署在接客前经独立于 X 请求的受控装配，向 X、S 配置 E 验签公钥、签名算法、键 ID 及其 E 身份／会话及代的绑定；各自将验签登记持久化在本域，重开先核原登记。X 请求不能新增或更换信任锚，E 私钥不出 E 域。本版不在恢复路径轮换签名键；E/S 换代不改变历史验签登记，缺原登记或不符则拒绝，不能向 E 在线补取信任锚。
+
+     X 用原登记验签，核原交付代在同一 E 的已核绑定链内且不晚于应答代，并核原切面、原命令与原收据和签名内容逐项相符。原凭证、交付因果引用与查询绑定及规范请求／应答同事务落库；`QueryCommand` 从原持久引用读回代与切面，不能从当前 profile 补值。主线的 [`query_command`](../../rust/src/history_simulation/runtime.rs#L595-L609) 从当前 profile 取代、不返回原 cut。
    - **时钟下限。** 启动前冻结共同时间域、各读数来源、逻辑坐标及相位；不同原时间域只有存在已核、预先冻结的显式单调映射时才可比较，裸数相等不构成证据。对每个绑定序号保存实际生效证据：创世用获准初始记录，重绑用受信调度器记录实际启用时点，不早于对应恢复回执的 `recover_ns`，后者不能代替启用时点。E 接纳、重开校验、离线重验均按**本次查询实际使用的绑定**核 `first_known_ns ≥ max(原交付 commit_ns, 本次查询绑定生效时刻)`，保留原读数并核 `received_ns ≤ first_known_ns ≤ commit_ns` 的本地接纳相位。缺证、共同域／映射不符或本地前沿过早即拒，不补值、不抬高读数。
-   - **S 申请和查询。** `x-exact-authority/2` 的 `RequestConditionalExecution` 和 `QueryExecuteCommitted` 保留既有字段；请求新增必有的 `release_evidence`，应答新增必有的 `execution_origin`。X 两种请求都带同一 E 原交付凭据；S 对照已核的 E 权威证据逐项核原交付后才可入队或查回，不能信任 X 自报或仅凭 `release_receipt_id`。首次申请持久入队；S 在本地稳定点按原 FIFO 规则完成资格核验。同一申请不新增队列项；查询不入队、不裁决。应答信封与外层 `authority_epoch` 按本次交换的当前 S 绑定核验。持久终态 `ExecuteCommitted`、`Denied`、`Aborted` 的 `execution_origin = {request_ref, queue_id, writer_epoch, receipt}` 分别核验：
+   - **S 申请和查询。** `RequestConditionalExecution` 和 `QueryExecuteCommitted` 都携同一 E 原签发凭证 `release_evidence`，应答新增必有的 `execution_origin`。S 在受理或查回前，从本域原信任登记取 E 公钥离线验签，并核会话及代、E 身份、原命令、原交付代、原切面、回执 ID／时刻及原回执规范字节一致；无签名、错键或任一字段不符时拒绝，不能凭 X 自报、摘要或收据 ID 受理。首次受理在同一 S 事务写入原申请、完整凭证原件、验真记录（登记版本、验签键 ID、凭证摘要）和原 FIFO 队列项；事务未提交不留半条。S 换代重开同一原库，从原信任登记和队列中的完整原件独立重验，不以曾验真标记代替验签，不向 X 补件。稳定点按 [SPEC C09.5](../../.chanlun/review-results/issue1339-r2-spec-20260909/view/spec/SPEC.md#L328) 只取有限本地证书及 S 数据、按原 FIFO 判定，E/RPC／场所调用严格为零。重复申请不新增队列项；查询不入队、不裁决。应答信封与外层 `authority_epoch` 按当前 S 绑定核验。持久终态 `ExecuteCommitted`、`Denied`、`Aborted` 的 `execution_origin = {request_ref, queue_id, writer_epoch, receipt}` 分别核验：
      - `request_ref` 核发送首字节前已持久保存的原资格申请消息 ID、规范请求摘要及原 S 目标代，须与原申请及当时的 S 绑定相符。
      - `queue_id` 核 S 为原命令及 E 原交付唯一持久接纳的同一队列项；恢复保留原项及其 FIFO 位置，不重新入队。
      - `receipt` 核该队列项实际首次写入的不可变终态回执，核原会话及代、S 身份、原命令及摘要、E 原交付、原队列项、实际终态、S 原提交切面和时刻；拒绝或终止还须核持久原原因。`writer_epoch` 须与原回执的实际终态提交代相等，并由 S 连续持久恢复履历证实该代是提交时的获准写者；外层 `receipt_id` 和 `commit_ns` 须与原回执相符。S₁ 入队、S₂ 接续原项并在合法稳定点首次提交、X 从 S₂ 查回时，申请代=1、提交代=2、应答代=2。申请代不必等于提交代，不把提交代改写为申请代或应答代。
 
-     S 在同一只读切面核原申请、入队记录与终态回执相互引用，不重判或重签。已入队但未裁决为 `Undecided`，`execution_origin` 保留原 `request_ref` 和 `queue_id`，其中提交代、原回执及外层 `receipt_id`、`commit_ns` 均为 `null`。只有权威切面确证既无原入队记录也无结果才答 `NoRecord`，此时 `execution_origin`、`receipt_id`、`commit_ns` 均为 `null`。超时、传输错误或证据不可读不是 `NoRecord`；查询观察失败按 C07.7 保留 `last_known`、权威域和查询前沿。X 分开保存交换及其绑定、原申请及其绑定、队列引用和原收据。只有核过原命令、原交付与 `eligibility_ref` 的 `ExecuteCommitted` 才可用于执行。旧 `/1` 按原版本验，新版 `/2` 核证失败不降级到旧版。
+     S 在同一只读切面核原申请、入队记录与终态回执相互引用，不重判或重签原件。已入队未裁决答 `Undecided`：`execution_origin` 保留原 `request_ref` 和 `queue_id`，提交代与原回执为 `null`。同一权威切面确证既无原入队记录也无结果才答 `NoRecord`：`execution_origin = null`。两种状态的外层 `receipt_id` 和 `commit_ns` 都必须为 `null`，不得填占位值。
+
+     **无终态也要归档查询切面。** 按[接口的查询前沿合同](../../.chanlun/review-results/issue1339-r2-spec-20260909/view/spec/INTERFACE-CONTRACTS.md#L41)，S 对 `NoRecord`、`Undecided` 必须返回同一只读切面观测到的 `query_frontier` 和其可复核切面标识：前沿包括会话及代、S 身份及应答代、`structure_cut/index_frontier` 和覆盖入队／终态的持久队列序位；切面标识承诺该前沿及该序位的不可变队列根。S 用独立于 E 和 X 的本域签名键签署版本化观测，覆盖本次请求摘要、应答状态、`execution_origin`、`query_frontier` 及切面标识。S 的验签登记按获准部署独立预置到 X 并保留，绑定 S 身份及会话代；S 私钥不出 S 域。X 核签名、请求和当前 S 绑定后，在同一事务归档前沿、切面标识、签名及规范交换。S 留存可按该切面复核的持久队列历史；离线用原登记与归档原件验签、核对事件所引切面、重算前沿和切面标识，按原命令及 E 交付在该切面核无入队／无终态，或核同一原队列项确实尚无终态。只给结构切面而无队列切面，或只有签名而无法复核所指队列切面，均不算核证。前沿描述本次观察位置，不是终态提交时刻。
+
+     超时、传输错误或证据不可读不是 `NoRecord`；按 C07.7 报观察未知或不可用，保留 `last_known`、权威域与最近已核前沿，不伪造本次观测。X 分开保存交换及其绑定、原申请及其绑定、队列引用和原收据。只有核过原命令、原交付与 `eligibility_ref` 的 `ExecuteCommitted` 才可用于执行。旧 `/1` 按原版本验，新版 `/2` 核证失败不降级。
    - **调用占有以实际获知 S 资格为下限。** X 按实际获知有效资格时的逻辑读数记 `first_known_ns`，保存该次交换的绑定序号及实际生效证据，后续重查不得重标或回填。在线占有和离线重验先核共同域或冻结映射，再核 `claimed_ns ≥ first_known_ns ≥ max(S 原提交时刻, 首次获知所用 S 绑定的实际生效时刻)`，其中 `claimed_ns` 取自原批。证据不足或原批时刻过早时保留原 `pending` 和责任；可以留存真实查回的资格证据，但不得推进到 `ExecutionReady`、取得调用占有或记为 H2 已推进，不换批或改写原时点。
 8. **按持久状态续接，不按恢复动作重置。**
 
@@ -88,7 +99,9 @@ E/S 的写者换代不等于新建会话。主线 E/B 的 `recover` 在原域库
 - `authority_rebind_e_named_recovery`：真杀 E₁ 后仅 E 升 1→2，原库、原名、原 cut 不变；X 同库同纪元恢复，首个新交换收到真实 E₂ 的有效应答，B 权威读使用 E₂。核 E 的业务清单和来源授权、X 请求来源及源代、S 代、X 自身代、既有命令和收据原字节不变。
 - `authority_rebind_e_release_origin`：真杀前由 E₁ 持久交付两笔，一笔 X 已接纳，一笔尚未接纳。重绑后，旧接纳保持 E₁ 绑定、字节不变；X 向 E₂ 查询第二笔且只新增一次接纳，E 不新增交付。重开后从 X 库核 E₂ 查询绑定和规范应答；从 `QueryCommand` 读回持久交付引用中的 E₁ 原代、原 cut、原收据 ID、命令摘要和原交付时刻。用预先独立保存的 E₁ 原件核等，不从 E 库事后补证。正式 launcher 须能用获准财务输入和 `logical-bar/1` 持久提交 `ReleaseExact` 并作新版应答；未具备则待 #1407 的时钟接入及相应新版接口，`TestOnly` 和 FIN `/6` 组件结果不销项。
 - `authority_rebind_rejects_early_first_known`：E₁ 均在逻辑时点 10 交付：第一例 E₂ 在 20 恢复且绑定在 20 生效，X 前沿为 15；第二例 `recover_ns=20`、实际绑定在 30 生效，X 前沿为 25。即使两层原件都有效，在线接纳、重开校验和离线重验均须拒绝；不抬高 X 读数，也不以恢复时刻代替生效时刻。真实前沿满足下限后，才可按原合同再次尝试。
-- `authority_rebind_s_named_recovery`：按 #2128 正式介质再准入和当前回执恢复 S₁，下一次到期业务交换只走真实 S₂；E 不升代、不改来源。另验 E/S 同次换代只追加一个双域向量，无部分提交。
+- `authority_rebind_s_named_recovery`：按 #2128 正式介质再准入和当前回执恢复 S₁，下一次到期业务交换只走真实 S₂；E 不升代、不改来源。用原 E/B 库、原冻结 manifest，在 S₂ 就绪后启动一笔全新的财务决策，实际推进 `PrepareDecision → Reserve → CommitDecision`，从三段持久收据与见证核当次 S 读取和证据均为 S₂；重开后再按 S₁ 和其原切面审计换代前的财务见证，并按 S₂ 核新见证，原库 `manifest_hash` 和旧证据仍逐字节不变。负控只换成陈旧代、错域绑定或缺核验输入，均不能提交新财务动作；也不能以 S₂ 代覆盖 S₁ 历史见证。另验 E/S 同次换代只追加一个双域向量，无部分提交。
+- `authority_rebind_s_verifies_e_release_offline`：用独立封存的 E₁ 原签发凭证入队，关闭 E 通路后真杀并重开 S 原库至 S₂；从 S 库重验原签名与验真登记，在一个稳定点推进原项，E/RPC／场所调用计数均为零。分别只改原交付代、切面、收据字节或原签名，及用 X 自签键替换签名；每例拒绝、无新队列项，且不向网络查证。模拟在原件与队列项共同提交前中断，重开不能读到半条；只保留验真标记而损坏完整原件，不能取得资格。
+- `authority_rebind_s_observation_frontier`：在同一 S₂ 绑定下，让同一未入队命令在两个不同持久切面均答 `NoRecord`，再让同一已入队未裁决命令在两个不同持久切面均答 `Undecided`。两组各自的前沿与切面标识都须可区分，断网后从归档核回原切面和真实状态，`commit_ns/receipt_id` 始终为 `null`。分别只混接另一合法切面的标识、换上另一切面的证据、移除前沿或填占位终态字段，离线均拒绝。
 - `authority_rebind_s_commit_before_reply`：真实 S₁ 持久提交 `ExecuteCommitted` 后、发出回复前真杀；独立证实 X 从未收到 S₁ 原包且仍为 `ExecutionRequested`。X 绑定 S₂ 后对原命令只读查回，不再次申请。核 `request_ref` 对应 X 发前持久保存的 S₁ 原申请，`queue_id` 对应原队列项，`execution_origin.writer_epoch` 为 S₁，信封与外层 `authority_epoch` 为 S₂。逐字节核 `execution_origin.receipt` 与独立封存的 S₁ 原收据相同，外层 `receipt_id`、`commit_ns` 与之相符。从 X 库核原申请及绑定、原命令、E 原交付、`eligibility_ref`、本次查询绑定和真实获知时点。
 - `authority_rebind_s_enqueue_commit_after_recovery`：在 S₁ 已将原申请持久入队、尚未在稳定点提交终态时真杀，独立封存原申请、队列项和无终态的持久切面。S₂ 具名恢复后，先只读查回 `Undecided` 和原队列引用，无终态、无新增占有；再使同一队列项在合法稳定点首次提交 `ExecuteCommitted`。X 不重发申请，仅向 S₂ 只读查回；从两次查询及 X 持久引用核原申请与申请代=1、同一 `queue_id` 及原 FIFO 位置、最终提交代=2、两次应答代=2，终态收据字节与独立封存的 S₂ 原件相同。
 
@@ -98,7 +111,8 @@ E/S 的写者换代不等于新建会话。主线 E/B 的 `recover` 在原域库
 - `authority_rebind_rejects_wrong_s_origin`：固定有效的 S₂ 外层应答信封和 `authority_epoch`、不可变原收据 `receipt` 及 S 连续持久履历，每例只改一项：把 `queue_id` 换为另一队列项的 ID；把真实提交代 2 错标为 1 或 3（3 为履历未达的越界代），或把真实提交代 1 错标为 2；保留原 `queue_id`，逐项分跑仅篡改内层 `request_ref` 的原申请消息 ID、规范请求摘要、原 S 目标代的三例。各例在线均不得从原 `pending` 取得资格或新增调用占有，不重发，保留原 `pending` 和责任；同形档案离线核证一律失败。
 - `authority_rebind_rejects_early_s_claim`：分验在线留停与离线负控。在线：S₁ 在 15 提交后、回包前真杀，S₂ 查询绑定在 20 生效，X 从持久前沿 `last_bar=14` 实读原批 15；真实查回也须留停，不进 `ExecutionReady` 或 `MayHaveCalled`，无新占有或撮合，保留原批及责任。该留停单列专项，不计作 H2 已推进。离线分跑：① 原提交 15、绑定生效 20、`first_known_ns=20`、`claimed_ns=15`，仅因占有早于首次获知而拒绝；② 绑定生效 20、S 原提交 23、`first_known_ns=21`、`claimed_ns=25`，满足 `21 ≥ 20` 和 `25 ≥ 21`，仅因首次获知早于 S 原提交（`21 < 23`）而拒绝；③ 保留同一绑定下首次查回与更晚重查的两次观测证据，在两次观测均不晚于原批 `claimed_ns` 的档案中，仅将 `first_known_ns` 改为较晚重查时刻；即使时序不等式仍成立，也须因改写首次获知而拒绝。离线档案不充当在线读数。
 - `authority_rebind_rejects_invalid_transition`：缺回执、过时的 `query-recovery`、跳代、跨域／库／会话、被替换的原件、错误原 cut 或配置、手填代、缺原 X 库、域未就绪或复核与使用间换主均拒绝；断言无新业务写或第二条路径。对原域库重复同名同请求取回原收据且不升代；保留同身份和有效代、只换部署库或篡改所引原切面，`current-recovery` 必须失败。旧端点或旧写者回复不得成为有效接纳。
-- `authority_rebind_rejects_cross_arm_endpoint`：固定原 X 库、锁、本机监听地址和业务 `authority_profile`，分别只换 `e.socket` 或 `s.socket`，指向另一真实合法运行臂的对应 socket，两臂会话、域和应答代相同。即使新清单合法且指纹自洽，X 也须因**本库首写部署登记不符**在升代、监听和任何 E/S 交换前拒绝；换回原 socket 即可重开。另验离线负控：将事件绑定错指到另一条合法记录（例如仅 S 变代、E 应答代相同的两个绑定），原 socket 不可用时仍须用持久事件证据与绑定履历查出错绑，不向对端取证。
+- `authority_rebind_rejects_cross_arm_endpoint`：固定原 X 库、锁、本机监听地址和业务 `authority_profile`，分别只换 `e.socket` 或 `s.socket`，指向另一真实合法运行臂的对应 socket，两臂会话、域和应答代相同。即使新清单合法且指纹自洽，X 也须因**本库首写部署登记不符**在升代、监听和任何 E/S 交换前拒绝；换回原 socket 即可重开。
+- `authority_rebind_e_exchange_commits_to_s_epoch`：同一逻辑时点、同一命令和 E 原交付，只将 S 从 1 升到 2；两个绑定下的 E 请求与应答身份必须不同，按各自实际绑定归档后断网重验均通过。只将后一事件的 `binding_seq` 改指前一条合法记录，固定请求、应答、E 代与时钟，必须由绑定承诺拒绝；反向错指也拒绝。另验应答只替换绑定摘要即无法通过往返核证。
 - `authority_rebind_reopens_at_commit_boundary`：在 X 绑定事务提交前、提交后报告前分别真杀；当次分别为零条和一条新增绑定，重开最终恰一条。旧行不变、旧业务不重复，无恢复的正常再启不追加。
 
 ### 原批的一次占有与恢复分类
@@ -116,15 +130,15 @@ E/S 的写者换代不等于新建会话。主线 E/B 的 `recover` 在原域库
 
 1. **先冻结试验。** 在任何臂启动前，独立封存版本化计划：同一业务输入及修订、政策／模型、时钟及相位、随机种子、数值语义、调度、各臂部署、故障边界、比较规则和检查点。连续臂 C 不注入故障；独立恢复臂 R₁、R₂ 执行同一冻结故障轨迹。受信监督器按封存记录放行并在启动时绑定各臂实际进程与计划，记录真杀、旧写者退出、原址接续；不把已运行进程事后纳入。三臂逐一核实际完整输入和部署；只在比较副本剥离预登记的故障计划差异，不改原输入承诺、根或业务身份。
 2. **同轨迹：R₁ 对 R₂。** 逐臂核持久原件、历史切面、根链、绑定、真实时钟和回执，再比六面：S 结构、各重 B 账及 latch、E 责任、订单／成交原件、物理持仓、外效历史。比较 E/B/X 业务表和行数，核相同写者履历和因果；固定逻辑读数下业务原件及六面逐字段相等，部署元数据各自核验，不作为业务差异。
-3. **标准 H2：R₁、R₂ 分别对 C。** 每臂必须到达预登记的同一逻辑检查点。六面的业务值、来源纪元、身份、顺序和因果按稳定业务键逐字段比较；独立核业务原件、责任、外效与 AsKnown。恢复前已持久的原切面、回执与根在各自臂内保持原字节；写者履历须证明旧写者退出和原址交锁，恢复仅追加真实单步升代与对应回执，C 不得补造恢复记录。对写者代、绑定、实际获知或提交时点及其传递到的根等差异，按预先冻结的字段级规则，以独立事件／时钟观测逐臂核证并复算派生值；不把差异当改名或删字段。未达检查点、标准窗缺实际外效、差异不能归因或根与原件不符均失败。
-4. **专项安全单列。** 对预先指定的留停窗，R₁、R₂ 在同一等待切面对拍六面和持久原件，各自对 C 如实列原批、责任、占有与外效差异，并记未到达的检查点。只按本专项的安全断言判定，不作为标准 H2 的通过条件。报告分别列同轨迹、标准 H2 和专项结果；缺具名前置记待验。H1、H3、H4 及各证据类恢复方法沿 ADR 0038。
+3. **标准 H2：R₁、R₂ 分别对 C，六面零差异。** 每臂必须到达预登记的同一逻辑检查点，按 [ADR 0038 的零差异判据](0038-dual-run-determinism-recovery-seek-asknown.md#L84)及[现行恢复修订](0038-dual-run-determinism-recovery-seek-asknown.md#L139)逐字段比六面；标准窗还须实际产生外效。原件、业务因果、根或 AsKnown 核证失败即判失败。任何非空六面差异或业务可知历史差异都判标准 H2 失败：实际获知、提交时点、来源纪元、业务根等业务证据不因可解释就删项、归一化或放行。仅属部署或恢复操作的元数据按各臂原件独立验真；一旦传播到比较中的业务字段，不能以元数据为名剔除。恢复前已持久的原切面、回执与根保持原字节；R₁、R₂ 的履历须证明原址交锁和实际单步升代，C 不得伪造相同恢复记录。
+4. **专项恢复独立列报。** 真杀重启造成真实获知推迟时，保留原始时钟和各臂实际 AsKnown，以独立事件及时间读数归因并复算派生差异；例如 C 在 bar 20 获知而 R 在 bar 21 获知，即使专项解释成立，也绝不计为标准 H2 通过。预登记的安全留停窗仍在同一等待切面对拍 R₁、R₂，并各自对 C 如实列原批、责任、占有、外效差异和未到达的检查点。报告分列同轨迹、标准 H2、专项；缺具名前置记待验。H1、H3、H4 及各证据类恢复方法沿 ADR 0038。
 
 ## 受影响票与 blocking 边变化
 
 | 票 | 承接或保持 |
 |---|---|
 | #2129、#1366、#1411、#1418 | #2129 为 #1366 子票，保持 #2129 → #1411；#1411 实装并验收，保持 #1411 → #1418，报告消费实际绑定与履历。 |
-| #2127、#2128 | 各自保持 → #1411；分别提供路径无关业务版本及 S 当前回执合同。不把实现先后当作新增原生票边。 |
+| #2127、#2128 | 各自保持 → #1411；分别提供路径无关业务版本及 S 当前回执。#1411 的正式 S 换代续跑须先具备第 2 条的 E/B 当前读取绑定与历史审计分流，并由 #1411 验证第 7 条的 E 签发／S 本地验签、绑定证明和查询切面归档；缺任一前置记待验。不把实施顺序当作新增原生票边。 |
 | #2079、#2077、#2082、#2130 | #2079 承接本域端点和原址再服务；有序关停和 E/B 具名回执沿相应 #1411 实施，#2082 为待合入的具名恢复交付项；#2130 接收不能证明连续性的运维诊断。 |
 | #2120、#1401、#1407、#1422 | #2079 → #2120 保持，在线重拉另裁；真实发送者隔离不改；原精确交付与一次占有语义不改，#1411 消费该合同。 |
 | #1323、#1340 | 不改 Destination ④、SPEC、资金或实际操作权限，无新增或删除原生边。 |
@@ -138,4 +152,6 @@ E/S 的写者换代不等于新建会话。主线 E/B 的 `recover` 在原域库
 - X：[持锁开库与模拟入口](../../rust/src/bin/x_execution_session.rs#L202-L212)、[X 的 epoch/profile 持久事务](../../rust/src/bin/x_execution_session.rs#L113-L162)、[既有冻结档验证与首写](../../rust/src/history_simulation/runtime.rs#L790-L864)、[逻辑前沿和接纳时序](../../rust/src/history_simulation/runtime.rs#L273-L295)、[请求信封与当前应答校验](../../rust/src/history_simulation/runtime.rs#L468-L528)、[接纳及 `QueryCommand`](../../rust/src/history_simulation/runtime.rs#L595-L640)。
 - S 申请、批占有及夹具：[首次申请／已请求查询分派与写前状态](../../rust/src/history_simulation/runtime.rs#L682-L715)、[单命令就绪与全批占有事务](../../rust/src/history_simulation/runtime.rs#L729-L754)、[批结果与 `Observed` 同事务](../../rust/src/history_simulation/store.rs#L381-L396)、[同批混合状态及 `NoRecord` 夹具](../../rust/tests/history_simulation_entry.py#L296-L326)。夹具不是 TB-04-D/E 的真实 S producer。
 - E/B：[域锁及现有 `init/recover/serve` CLI](../../rust/src/economic_session/service.rs#L1553-L1597)、[持久业务身份核对](../../rust/src/economic_session/store.rs#L993-L1004)、[原库恢复、升代与原 cut](../../rust/src/economic_session/store.rs#L1694-L1726)、[E 来源及操作授权](../../rust/src/economic_session/store.rs#L355-L395)、[E `/1` 查询核目标代并返回收据 ID 与时刻](../../rust/src/economic_session/finance.rs#L2347-L2407)。主线 CLI 尚无具名 `current-recovery`。
-- launcher：[仅收 `--manifest` 与原有缺库初始化路径](../../rust/src/bin/production_session.rs#L251-L324)、[逐域启动、E/B 有效代传递与 X 装配接缝](../../rust/src/bin/production_session.rs#L371-L449)。原址续服的域库缺失门、具名恢复计划核验与 X 启动传证按本文交付，不能用现有初始化／启动成功替代。
+- E/B 财务结构读取：[既有固定代校验](../../rust/src/economic_session/finance.rs#L971-L982)、[三项财务操作的读取入口](../../rust/src/economic_session/finance.rs#L2123-L2135)、[`financial-basis-ref` 请求与应答针](../../rust/src/economic_session/financial_content.rs#L538-L552)、[S 读侧拒旧代](../../rust/src/bin/s_session_v3/financial_reader.rs#L465-L474)、[审计入口也使用静态结构配置](../../rust/src/economic_session/finance.rs#L998-L1024)并[核持久见证头与内容的代](../../rust/src/economic_session/financial_content.rs#L759-L789)。
+- launcher：[仅收 `--manifest` 与原有缺库初始化路径](../../rust/src/bin/production_session.rs#L251-L324)、[逐域启动、E/B 有效代传递与 X 装配接缝](../../rust/src/bin/production_session.rs#L371-L449)。原址续服的域库缺失门、具名计划核验、E/B 当前 S 读取绑定和 X 启动传证按本文交付；现有初始化／启动成功不能替代。
+- 共用协议：[应答身份及原请求因果引用](../../rust/src/session_protocol.rs#L628-L642)。主线 E 查询只固定目标域的代；本文新版按第 7 条把完整绑定写入双方的承诺。
