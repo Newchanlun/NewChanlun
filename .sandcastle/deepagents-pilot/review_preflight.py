@@ -491,14 +491,14 @@ def _output_item_has_failure(item: object, *, require_completed: bool = False) -
         return False
     if item.get("error") is not None:
         return True
-    status = item.get("status")
-    if status is None:
+    if "status" not in item:
         return False
+    status = item["status"]
     if not isinstance(status, str):
         return True
     if require_completed:
         return status != "completed"
-    return status in ("failed", "cancelled", "canceled")
+    return status not in ("in_progress", "completed", "searching", "interpreting", "generating", "queued")
 
 
 MAX_SSE_RESPONSE_BYTES = 4 * 1024 * 1024

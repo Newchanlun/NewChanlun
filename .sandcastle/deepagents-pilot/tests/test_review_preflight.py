@@ -3202,6 +3202,40 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 True,
             ),
             (
+                "completed_with_omitted_item_status_allowed",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","content":[{"type":"output_text","text":"OK"}]}]}}\n\n',
+                True,
+            ),
+            (
+                "completed_with_explicit_null_item_status_rejected",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","status":null,"content":[{"type":"output_text","text":"OK"}]}]}}\n\n',
+                False,
+            ),
+            (
+                "streamed_output_item_done_explicit_null_status_rejected",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_1","type":"message","role":"assistant","status":null,"content":[{"type":"output_text","text":"OK"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "streamed_output_item_added_explicit_null_status_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_1","type":"message","role":"assistant","status":null,"content":[]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "streamed_output_item_added_bogus_status_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_1","type":"message","role":"assistant","status":"unknown_status","content":[]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
                 "completed_with_incomplete_output_item_rejected",
                 b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"partial"}]}]}}\n\n',
                 False,

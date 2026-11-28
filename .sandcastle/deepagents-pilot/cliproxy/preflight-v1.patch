@@ -1,5 +1,5 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..b005e3c 100644
+index e69de29..c059288 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
 @@ -0,0 +1,419 @@
@@ -217,7 +217,7 @@ index e69de29..b005e3c 100644
 +				defer res.Release()
 +				if launchDeadline := res.Deadline(); !launchDeadline.IsZero() {
 +					if !launchDeadline.After(time.Now()) {
-+						res.TaintContext(turnCtx)
++						res.TaintContext(preBodyCtx)
 +						abortClose(http.StatusServiceUnavailable)
 +						return
 +					}
@@ -240,7 +240,7 @@ index e69de29..b005e3c 100644
 +			}
 +			taintFailure := func() {
 +				if existed {
-+					res.TaintContext(turnCtx)
++					res.TaintContext(preBodyCtx)
 +				} else {
 +					preflightreceipt.TaintExistingReview(root, launch)
 +				}
@@ -424,10 +424,10 @@ index e69de29..b005e3c 100644
 +}
 diff --git a/internal/api/middleware/preflight_receipt_test.go b/internal/api/middleware/preflight_receipt_test.go
 new file mode 100644
-index 0000000..20bd268
+index 0000000..1d24f36
 --- /dev/null
 +++ b/internal/api/middleware/preflight_receipt_test.go
-@@ -0,0 +1,1425 @@
+@@ -0,0 +1,1468 @@
 +package middleware
 +
 +import (
@@ -1852,6 +1852,49 @@ index 0000000..20bd268
 +	if (spy2.Code != http.StatusServiceUnavailable && spy2.Code != http.StatusRequestTimeout) || handlerRan.Load() || elapsed > time.Second {
 +		t.Fatalf("expired preBodyCtx = code:%d handlerRan:%v elapsed:%v, want (503/408, false, <1s)", spy2.Code, handlerRan.Load(), elapsed)
 +	}
++
++	// 3. Astra P1 #2 (PR #2280 R105): existing launch body-read timeout uses preBodyCtx for
++	//    res.TaintContext so even if turnCtx is 5s, tainting returns promptly and taints launch.
++	preflightreceipt.ReviewBodyReadTimeout = 2 * time.Second
++	launch3 := "review-e1050009-2222-4333-8444-555555550003"
++	sess3 := "019d0000-0000-7000-8000-000000105003"
++	// Seed existing launch on disk via a fast valid turn 1.
++	seedEngine := gin.New()
++	seedEngine.Use(PreflightReceipt())
++	seedEngine.POST("/v1/responses", func(c *gin.Context) {
++		col := preflightreceipt.From(c.Request.Context())
++		if col != nil {
++			col.Complete(false)
++		}
++		c.Status(http.StatusBadGateway)
++	})
++	seedSpy := &writeDeadlineSpyRecorder{ResponseRecorder: httptest.NewRecorder()}
++	seedReq := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	seedReq.Header.Set("Content-Type", "application/json")
++	seedReq.Header.Set("Session-Id", sess3)
++	seedReq.Header.Set(preflightreceipt.ReviewHeader, launch3)
++	seedEngine.ServeHTTP(seedSpy, seedReq)
++	if seedSpy.Code != http.StatusBadGateway {
++		t.Fatalf("seed turn 1 HTTP %d, want 502", seedSpy.Code)
++	}
++	// Turn 2 on existing launch exceeds bodyDeadline while reading buffered body -> 408 promptly + tainted.
++	preflightreceipt.ReviewBodyReadTimeout = 80 * time.Millisecond
++	spy3 := &slowDeadlineSpyRecorder{
++		ResponseRecorder:  httptest.NewRecorder(),
++		readDeadlineDelay: 120 * time.Millisecond,
++	}
++	req3 := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	req3.Header.Set("Content-Type", "application/json")
++	req3.Header.Set("Session-Id", sess3)
++	req3.Header.Set(preflightreceipt.ReviewHeader, launch3)
++	t1 := time.Now()
++	engine.ServeHTTP(spy3, req3)
++	if spy3.Code != http.StatusRequestTimeout || handlerRan.Load() || time.Since(t1) > time.Second {
++		t.Fatalf("existing launch buffered body past bodyDeadline = code:%d handlerRan:%v elapsed:%v, want (408, false, <1s)", spy3.Code, handlerRan.Load(), time.Since(t1))
++	}
++	if st := preflightreceipt.SealReview(root, launch3, sess3); st != preflightreceipt.SealRejected {
++		t.Fatalf("SealReview after existing launch bodyDeadline expiry = %v, want SealRejected", st)
++	}
 +}
 diff --git a/internal/api/middleware/seal_hook_disabled.go b/internal/api/middleware/seal_hook_disabled.go
 new file mode 100644
@@ -2025,10 +2068,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..6aab24f 100644
+index e69de29..48d0485 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,1734 @@
+@@ -0,0 +1,1762 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -3763,11 +3806,47 @@ index e69de29..6aab24f 100644
 +		})
 +	}
 +}
++
++func TestPreflightReceiptServerStartRejectsInvalidConfiguredRoot(t *testing.T) {
++	// Sol P2 #1 (PR #2280 R105): Server.Start MUST fail fast at startup when
++	// CLIPROXY_PREFLIGHT_RECEIPTS points to a missing multi-level parent or invalid root.
++	base := t.TempDir()
++	missingMulti := filepath.Join(base, "missing-a", "missing-b", "receipts")
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", missingMulti)
++	srv := &Server{server: &http.Server{Addr: "127.0.0.1:0"}}
++	err := srv.Start()
++	if err == nil || !strings.Contains(err.Error(), "CLIPROXY_PREFLIGHT_RECEIPTS") {
++		t.Fatalf("Server.Start with missing multi-level parent = %v, want CLIPROXY_PREFLIGHT_RECEIPTS config error", err)
++	}
++	if _, statErr := os.Lstat(filepath.Join(base, "missing-a")); !os.IsNotExist(statErr) {
++		t.Fatalf("Server.Start unexpectedly created missing ancestor: %v", statErr)
++	}
++
++	badMode := filepath.Join(base, "world-readable-root")
++	if err := os.Mkdir(badMode, 0755); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.Chmod(badMode, 0755); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", badMode)
++	if err := srv.Start(); err == nil || !strings.Contains(err.Error(), "CLIPROXY_PREFLIGHT_RECEIPTS") {
++		t.Fatalf("Server.Start with 0755 root = %v, want CLIPROXY_PREFLIGHT_RECEIPTS config error", err)
++	}
++}
 diff --git a/internal/api/server.go b/internal/api/server.go
-index 099b5dd..94f957c 100644
+index 099b5dd..829b557 100644
 --- a/internal/api/server.go
 +++ b/internal/api/server.go
-@@ -198,6 +198,7 @@ func NewServer(cfg *config.Config, authManager *auth.Manager, accessManager *sdk
+@@ -31,6 +31,7 @@ import (
+ 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
+ 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers/openai"
+ 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
++	"github.com/router-for-me/CLIProxyAPI/v8/sdk/preflightreceipt"
+ 	log "github.com/sirupsen/logrus"
+ 	"golang.org/x/net/http2"
+ 	"gopkg.in/yaml.v3"
+@@ -198,6 +199,7 @@ func NewServer(cfg *config.Config, authManager *auth.Manager, accessManager *sdk
  		engine.Use(mw)
  	}
  
@@ -3775,7 +3854,7 @@ index 099b5dd..94f957c 100644
  	engine.Use(corsMiddleware())
  	engine.Use(s.responseCompressionMiddleware())
  	openai.SetResponsesWebsocketCompressionEnabled(cfg.Codex.WebsocketCompressionEnabled())
-@@ -267,9 +268,10 @@ func NewServer(cfg *config.Config, authManager *auth.Manager, accessManager *sdk
+@@ -267,9 +269,10 @@ func NewServer(cfg *config.Config, authManager *auth.Manager, accessManager *sdk
  
  	// Create HTTP server
  	s.server = &http.Server{
@@ -3789,6 +3868,18 @@ index 099b5dd..94f957c 100644
  	}
  
  	return s
+@@ -301,6 +304,11 @@ func (s *Server) Start() error {
+ 	if s == nil || s.server == nil {
+ 		return fmt.Errorf("failed to start HTTP server: server not initialized")
+ 	}
++	if root := os.Getenv("CLIPROXY_PREFLIGHT_RECEIPTS"); root != "" {
++		if err := preflightreceipt.ValidateConfiguredRoot(root); err != nil {
++			return fmt.Errorf("failed to start HTTP server: invalid CLIPROXY_PREFLIGHT_RECEIPTS %q: %w", root, err)
++		}
++	}
+ 
+ 	addr := s.server.Addr
+ 	listener, errListen := net.Listen("tcp", addr)
 diff --git a/internal/api/server_middleware.go b/internal/api/server_middleware.go
 index 9450038..f73cd1c 100644
 --- a/internal/api/server_middleware.go
@@ -10467,10 +10558,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..f5db9d9 100644
+index e69de29..65d9cce 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15513 @@
+@@ -0,0 +1,15562 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14032,9 +14123,27 @@ index e69de29..f5db9d9 100644
 +			c.taintStreamAnomaly()
 +			return out, false
 +		}
-+		if rejectErrors && hasResponseError(respErr) {
-+			c.taintStreamAnomaly()
-+			return out, false
++		if hasResponseError(respErr) {
++			if rejectErrors {
++				c.taintStreamAnomaly()
++				return out, false
++			}
++			errObj, errDecode := decodeExactJSONObject(respErr, nil)
++			if errDecode != nil || len(errObj) == 0 {
++				c.taintStreamAnomaly()
++				return out, false
++			}
++		}
++		if hasResponseError(respFields["incomplete_details"]) {
++			if rejectErrors || evType == "response.completed" {
++				c.taintStreamAnomaly()
++				return out, false
++			}
++			incObj, incDecode := decodeExactJSONObject(respFields["incomplete_details"], nil)
++			if incDecode != nil || len(incObj) == 0 {
++				c.taintStreamAnomaly()
++				return out, false
++			}
 +		}
 +		if rejectErrors && (respStatus == "failed" || respStatus == "cancelled" || respStatus == "canceled" || respStatus == "incomplete") {
 +			c.taintStreamAnomaly()
@@ -14042,7 +14151,7 @@ index e69de29..f5db9d9 100644
 +		}
 +		switch evType {
 +		case "response.completed":
-+			if (respStatus != "" && respStatus != "completed") || hasResponseError(respFields["incomplete_details"]) {
++			if respStatus != "" && respStatus != "completed" {
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
@@ -14065,13 +14174,6 @@ index e69de29..f5db9d9 100644
 +			if respStatus != "failed" {
 +				c.taintStreamAnomaly()
 +				return out, false
-+			}
-+			if hasResponseError(respErr) {
-+				errObj, errDecode := decodeExactJSONObject(respErr, nil)
-+				if errDecode != nil || len(errObj) == 0 {
-+					c.taintStreamAnomaly()
-+					return out, false
-+				}
 +			}
 +		case "response.incomplete":
 +			if respStatus != "incomplete" {
@@ -21045,6 +21147,44 @@ index e69de29..f5db9d9 100644
 +	return nil
 +}
 +
++// ValidateConfiguredRoot checks at proxy startup that a configured CLIPROXY_PREFLIGHT_RECEIPTS
++// path satisfies the deployment preconditions without creating directories on disk: the path must
++// be absolute without ".." segments, its immediate parent directory must already exist as a real
++// directory (no disallowed ancestor symlinks; missing multi-level ancestors are not auto-created),
++// and if the leaf directory already exists it must be a 0700 directory owned by the current user.
++func ValidateConfiguredRoot(root string) error {
++	if root == "" {
++		return nil
++	}
++	cleanRoot, ok := cleanPrivateRoot(root)
++	if !ok {
++		return fmt.Errorf("receipt root must be an absolute path without '..' segments: %w", ErrUnavailable)
++	}
++	parentOfRoot := filepath.Dir(cleanRoot)
++	base := filepath.Base(cleanRoot)
++	if parentOfRoot == "" || parentOfRoot == cleanRoot || !isSingleBaseName(base) {
++		return fmt.Errorf("receipt root %q has invalid parent or leaf name: %w", cleanRoot, ErrUnavailable)
++	}
++	parentFD, err := openPinnedDirNoFollow(parentOfRoot)
++	if err != nil {
++		return fmt.Errorf("immediate parent directory %q must pre-exist without disallowed symlinks (missing multi-level ancestors are not auto-created): %w", parentOfRoot, ErrUnavailable)
++	}
++	defer func() { _ = parentFD.Close() }()
++	var childSt unix.Stat_t
++	fstatErr := unix.Fstatat(int(parentFD.Fd()), base, &childSt, unix.AT_SYMLINK_NOFOLLOW)
++	runtime.KeepAlive(parentFD)
++	if errors.Is(fstatErr, unix.ENOENT) {
++		return nil
++	}
++	if fstatErr != nil {
++		return fmt.Errorf("cannot inspect receipt root %q: %w", cleanRoot, ErrUnavailable)
++	}
++	if childSt.Mode&unix.S_IFMT != unix.S_IFDIR || childSt.Mode&0077 != 0 || childSt.Uid != uint32(os.Geteuid()) {
++		return fmt.Errorf("existing receipt root %q must be a 0700 directory owned by current user: %w", cleanRoot, ErrUnavailable)
++	}
++	return nil
++}
++
 +func ensurePrivateRoot(root string) error {
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok || pathHasDisallowedSymlink(cleanRoot) {
@@ -25985,10 +26125,10 @@ index e69de29..f5db9d9 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..4480cdb 100644
+index e69de29..5bf1a7e 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,20934 @@
+@@ -0,0 +1,21077 @@
 +package preflightreceipt
 +
 +import (
@@ -46920,6 +47060,149 @@ index e69de29..4480cdb 100644
 +		col.HandlerDone(true)
 +		if st := SealReview(root, launch, sess); st != SealOK {
 +			t.Fatalf("SealReview under 0111 intermediate ancestor = %v, want SealOK", st)
++		}
++	})
++}
++
++func TestR105FailureInnerErrorValidationAndValidateConfiguredRoot(t *testing.T) {
++	// 1. Astra P1 #1 (PR #2280 R105): ALL explicit response-level failure events (not just
++	//    response.failed) must validate inner response.error and response.incomplete_details
++	//    as non-empty JSON objects so malformed frames permanently taint the launch.
++	t.Run("all_failure_events_validate_inner_error_and_incomplete_details", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r105-inner-err")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatalf("mkdir root: %v", err)
++		}
++		validRetrySSE := "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"msg_ok\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}}\n\n" +
++			"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r105_ok\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_ok\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++
++		runFailureTurn := func(launch, sess, evName, frameJSON string, wantStrictOK bool) {
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview(%s): %v", launch, err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("Start(%s): %v", launch, err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("Do(%s): %v", launch, err)
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			_ = resp.Body.Close()
++			if got := col.ValidateStrictEvent(evName, true, []byte(frameJSON)); got != wantStrictOK {
++				t.Fatalf("ValidateStrictEvent(%s, %s) = %v, want %v", evName, frameJSON, got, wantStrictOK)
++			}
++			ex.End()
++			col.Complete(false)
++			col.HandlerDone(false)
++		}
++
++		cases := []struct {
++			name      string
++			evName    string
++			frameJSON string
++			wantSeal  SealStatus
++		}{
++			{"incomplete_bool_inner_error", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_ib","model":"gpt-6.2-sol","status":"incomplete","error":true}}`, SealRejected},
++			{"incomplete_array_inner_error", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_ia","model":"gpt-6.2-sol","status":"incomplete","error":[]}}`, SealRejected},
++			{"incomplete_empty_inner_error", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_ie","model":"gpt-6.2-sol","status":"incomplete","error":{}}}`, SealRejected},
++			{"incomplete_bool_incomplete_details", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_idb","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":true}}`, SealRejected},
++			{"incomplete_array_incomplete_details", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_ida","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":[]}}`, SealRejected},
++			{"cancelled_bool_inner_error", "response.cancelled", `{"type":"response.cancelled","response":{"id":"r_cb","model":"gpt-6.2-sol","status":"cancelled","error":true}}`, SealRejected},
++			{"cancelled_array_inner_error", "response.cancelled", `{"type":"response.cancelled","response":{"id":"r_ca","model":"gpt-6.2-sol","status":"cancelled","error":[]}}`, SealRejected},
++			{"canceled_array_inner_error", "response.canceled", `{"type":"response.canceled","response":{"id":"r_c2a","model":"gpt-6.2-sol","status":"canceled","error":[]}}`, SealRejected},
++			{"error_event_array_inner_error", "error", `{"type":"error","message":"boom","response":{"id":"r_ea","model":"gpt-6.2-sol","status":"failed","error":[]}}`, SealRejected},
++			{"incomplete_valid_inner_error_and_details", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_iv","model":"gpt-6.2-sol","status":"incomplete","error":{"message":"cut"},"incomplete_details":{"reason":"max_output_tokens"}}}`, SealOK},
++			{"cancelled_valid_inner_error", "response.cancelled", `{"type":"response.cancelled","response":{"id":"r_cv","model":"gpt-6.2-sol","status":"cancelled","error":{"message":"aborted"}}}`, SealOK},
++		}
++		for i, tc := range cases {
++			launch := fmt.Sprintf("review-e1050001-2222-4333-8444-%012d", i+1)
++			sess := fmt.Sprintf("11111111-2222-4333-8444-%012d", i+3001)
++			runFailureTurn(launch, sess, tc.evName, tc.frameJSON, tc.wantSeal == SealOK)
++			if tc.wantSeal == SealRejected {
++				if _, _, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol"); !errors.Is(err, ErrUnavailable) {
++					t.Fatalf("case %s: retry BeginReview = %v, want ErrUnavailable", tc.name, err)
++				}
++			} else {
++				ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("case %s: retry BeginReview: %v", tc.name, err)
++				}
++				ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("case %s: retry Start: %v", tc.name, err)
++				}
++				cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++					return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++				})})
++				req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++				resp, err := cl.Do(req)
++				if err != nil {
++					t.Fatalf("case %s: retry Do: %v", tc.name, err)
++				}
++				_, _ = io.Copy(io.Discard, resp.Body)
++				_ = resp.Body.Close()
++				observeStrictSSEForTest(col, []byte(validRetrySSE))
++				ex.End()
++				col.Complete(true)
++				col.HandlerDone(true)
++			}
++			if st := SealReview(root, launch, sess); st != tc.wantSeal {
++				t.Fatalf("case %s: SealReview = %v, want %v", tc.name, st, tc.wantSeal)
++			}
++		}
++	})
++
++	// 2. Sol P2 #1 (PR #2280 R105): ValidateConfiguredRoot reports missing multi-level parent,
++	//    symlink ancestors, relative/.. paths, and overly permissive existing roots at startup
++	//    without mutating disk, while accepting pre-existing parents and 0111 intermediate ancestors.
++	t.Run("validate_configured_root_startup_preconditions", func(t *testing.T) {
++		if err := ValidateConfiguredRoot(""); err != nil {
++			t.Fatalf("empty root = %v, want nil", err)
++		}
++		if err := ValidateConfiguredRoot("relative/receipts"); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("relative root = %v, want ErrUnavailable", err)
++		}
++		base := t.TempDir()
++		if err := ValidateConfiguredRoot(base + "/../receipts"); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("dotdot root = %v, want ErrUnavailable", err)
++		}
++		missingMulti := filepath.Join(base, "lvl1", "lvl2", "receipts")
++		if err := ValidateConfiguredRoot(missingMulti); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("missing multi-level parent = %v, want ErrUnavailable", err)
++		}
++		if _, err := os.Lstat(filepath.Join(base, "lvl1")); !errors.Is(err, os.ErrNotExist) {
++			t.Fatalf("ValidateConfiguredRoot created lvl1: %v", err)
++		}
++		notYetLeaf := filepath.Join(base, "on-demand-leaf")
++		if err := ValidateConfiguredRoot(notYetLeaf); err != nil {
++			t.Fatalf("valid parent with nonexistent leaf = %v, want nil", err)
++		}
++		if _, err := os.Lstat(notYetLeaf); !errors.Is(err, os.ErrNotExist) {
++			t.Fatalf("ValidateConfiguredRoot unexpectedly created leaf: %v", err)
++		}
++		permBad := filepath.Join(base, "bad-mode")
++		if err := os.Mkdir(permBad, 0755); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Chmod(permBad, 0755); err != nil {
++			t.Fatal(err)
++		}
++		if err := ValidateConfiguredRoot(permBad); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("0755 existing root = %v, want ErrUnavailable", err)
++		}
++		permOK := filepath.Join(base, "good-mode")
++		if err := os.Mkdir(permOK, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := ValidateConfiguredRoot(permOK); err != nil {
++			t.Fatalf("0700 existing root = %v, want nil", err)
 +		}
 +	})
 +}
