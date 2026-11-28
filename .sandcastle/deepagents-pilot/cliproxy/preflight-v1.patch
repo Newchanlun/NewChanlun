@@ -10586,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..b52d33a 100644
+index e69de29..3876c3b 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15591 @@
+@@ -0,0 +1,15599 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14325,6 +14325,14 @@ index e69de29..b52d33a 100644
 +		if !okItems {
 +			c.taintStreamAnomaly()
 +			return out, false
++		}
++		if isExplicitFailureEventType(evType) {
++			for _, item := range respItems {
++				if strings.TrimSpace(item.Type) == "" || !isValidOutputItemStatus(item.Type, item.Role, item.Status, true) {
++					c.taintStreamAnomaly()
++					return out, false
++				}
++			}
 +		}
 +		if boundItemRespID != "" {
 +			conflict := false
@@ -26182,10 +26190,10 @@ index e69de29..b52d33a 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..1cc2bac 100644
+index e69de29..d7a29bd 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,21369 @@
+@@ -0,0 +1,21374 @@
 +package preflightreceipt
 +
 +import (
@@ -47424,15 +47432,20 @@ index e69de29..1cc2bac 100644
 +
 +		cases := []struct {
 +			name      string
++			evName    string
 +			frameJSON string
 +			wantSeal  SealStatus
 +		}{
-+			{"reason_number", `{"type":"response.incomplete","response":{"id":"r_rn","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":123}}}`, SealRejected},
-+			{"reason_bool", `{"type":"response.incomplete","response":{"id":"r_rb","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":true}}}`, SealRejected},
-+			{"reason_null", `{"type":"response.incomplete","response":{"id":"r_rnull","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":null}}}`, SealRejected},
-+			{"reason_empty", `{"type":"response.incomplete","response":{"id":"r_remp","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":""}}}`, SealRejected},
-+			{"reason_blank", `{"type":"response.incomplete","response":{"id":"r_rblk","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"   "}}}`, SealRejected},
-+			{"reason_valid", `{"type":"response.incomplete","response":{"id":"r_rok","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`, SealOK},
++			{"reason_number", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_rn","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":123}}}`, SealRejected},
++			{"reason_bool", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_rb","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":true}}}`, SealRejected},
++			{"reason_null", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_rnull","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":null}}}`, SealRejected},
++			{"reason_empty", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_remp","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":""}}}`, SealRejected},
++			{"reason_blank", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_rblk","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"   "}}}`, SealRejected},
++			{"incomplete_output_msg_searching", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_ims","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"msg_1","type":"message","role":"assistant","status":"searching","content":[]}]}}`, SealRejected},
++			{"failed_output_empty_type", "response.failed", `{"type":"response.failed","response":{"id":"r_fet","model":"gpt-6.2-sol","status":"failed","output":[{"id":"x1","status":"failed"}]}}`, SealRejected},
++			{"cancelled_output_fc_calling", "response.cancelled", `{"type":"response.cancelled","response":{"id":"r_cfc","model":"gpt-6.2-sol","status":"cancelled","output":[{"id":"fc_1","type":"function_call","status":"calling"}]}}`, SealRejected},
++			{"incomplete_output_valid_web_search_searching", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_iws","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"ws_1","type":"web_search_call","status":"searching"}]}}`, SealOK},
++			{"reason_valid", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_rok","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`, SealOK},
 +		}
 +		for i, tc := range cases {
 +			launch := fmt.Sprintf("review-e1070001-2222-4333-8444-%012d", i+1)
@@ -47455,7 +47468,7 @@ index e69de29..1cc2bac 100644
 +			}
 +			_, _ = io.Copy(io.Discard, resp.Body)
 +			_ = resp.Body.Close()
-+			if got := col.ValidateStrictEvent("response.incomplete", true, []byte(tc.frameJSON)); got != (tc.wantSeal == SealOK) {
++			if got := col.ValidateStrictEvent(tc.evName, true, []byte(tc.frameJSON)); got != (tc.wantSeal == SealOK) {
 +				t.Fatalf("%s ValidateStrictEvent = %v, want %v", tc.name, got, tc.wantSeal == SealOK)
 +			}
 +			ex.End()

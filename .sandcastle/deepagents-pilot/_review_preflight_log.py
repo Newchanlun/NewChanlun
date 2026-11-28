@@ -146,7 +146,8 @@ def _open_trusted_root_dir(root: Path) -> int | None:
                     return None
             os.close(cur_fd)
             cur_fd = next_fd
-        if _trusted_fd(cur_fd, is_dir=True) is None:
+        info = _trusted_fd(cur_fd, is_dir=True)
+        if info is None or stat.S_IMODE(info.st_mode) != 0o700:
             return None
         fd = cur_fd
         cur_fd = -1

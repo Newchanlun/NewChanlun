@@ -3344,6 +3344,33 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 True,
             ),
             (
+                "added_in_progress_pos0_different_id_in_completed_output_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_A","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_B","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"OK"}]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "added_in_progress_pos0_same_id_moved_to_pos1_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_A","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":1,"item":{"id":"msg_A","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"OK"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "completed_output_empty_object_missing_type_rejected",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{}]}}\n\n',
+                False,
+            ),
+            (
+                "incomplete_output_empty_object_missing_type_rejected",
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","output":[{}]}}\n\n',
+                False,
+            ),
+            (
                 "message_with_tool_specific_searching_status_rejected",
                 (
                     b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_s","type":"message","role":"assistant","status":"searching","content":[]}}\n\n'
@@ -3399,3 +3426,41 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_receipt_reader_requires_exact_0700_root_mode(tmp_path):
+    """Astra P2 #4 (R108): _review_preflight_log 读取器须与 Go 生产者一致，要求收据根目录精确 0700（拒绝 0500）。"""
+    import _review_preflight_log as rlog
+
+    root = tmp_path / "receipts"
+    root.mkdir(mode=0o700)
+    os.chmod(root, 0o700)
+    session = "preflight-12345678-1234-4234-8234-1234567890ab"
+    sess_dir = root / session
+    sess_dir.mkdir(mode=0o700)
+    os.chmod(sess_dir, 0o700)
+    now_ns = time.time_ns()
+    rec_path = sess_dir / "receipt.json"
+    rec_path.write_text(
+        json.dumps(
+            {
+                "schema": "cliproxy-preflight-v1",
+                "session": session,
+                "started_ns": now_ns,
+                "finished_ns": now_ns + 1000,
+                "complete": True,
+                "routes": ["codex:gpt-6.2-sol@chatgpt.com"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    os.chmod(rec_path, 0o600)
+
+    assert rlog.route_from_receipt(root, session, since=(now_ns / 1e9) - 1, wait=0) == [
+        ("codex:gpt-6.2-sol", "chatgpt.com")
+    ]
+    os.chmod(root, 0o500)
+    try:
+        assert rlog.route_from_receipt(root, session, since=(now_ns / 1e9) - 1, wait=0) is None
+    finally:
+        os.chmod(root, 0o700)
