@@ -82,11 +82,15 @@ class Host:
     def __init__(self, lane, *, run=True):
         self.lane, self.run, self.rows, self.spawned, self.next_pid = lane, run, [], [], 4000
 
-    def spawn(self, number, attempt, head, log, resume=False):
+    def spawn(self, number, attempt, head, log, resume=None):
         self.next_pid += 1
         self.spawned.append((number, attempt, head))
         if self.run:
-            self.lane.review_pr(number, attempt)
+            if resume is None:
+                self.lane.review_pr(number, attempt)
+            else:
+                self.lane.review_pr(number, attempt, expected_head_sha=head, expected_base_sha=resume.base_sha,
+                                    expected_run_id=resume.run_id, publish_only=resume.publish_only)
         else:
             self.rows.append((self.next_pid, self.next_pid, "S",
                               " ".join(module.run_review_command(number, attempt, head, "/k", resume=resume)[1:])))
@@ -415,17 +419,17 @@ def test_rejected_child_does_not_spend_resume_but_entered_child_does(
     else:
         child.open_pulls = _hang
     monkeypatch.setattr(module, "STATE_ROOT", lane.state_root)
-    entered, exits = [], []
+    exits = []
+    stub_review_app(lane, monkeypatch)
+    if execution_fails:
+        name = "_resume_publication" if work == "publish" else "run_reviewers"
 
-    def external(argv):
-        entered.append(argv)
-        if execution_fails:
-            return 2
-        return 0 if lane.review_pr(1810, 1)["verdict"] == "PASS" else 1
+        def failed(*args):
+            raise module.external_review.EffectPending("模拟执行中断")
 
-    monkeypatch.setattr(module.external_review, "main", external)
+        monkeypatch.setattr(lane, name, failed)
 
-    def spawn(number, attempt, head, log, resume=False):
+    def spawn(number, attempt, head, log, resume=None):
         cmd = module.run_review_command(number, attempt, head, "/k", resume=resume)
         exits.append(module.run_review(cmd[4:], child))
         return 4000 + len(exits)
@@ -433,11 +437,11 @@ def test_rejected_child_does_not_spend_resume_but_entered_child_does(
     sweep.spawn = spawn
     # 父进程见安全；子进程在正式入口前发现不安全，本轮拒跑但不消费唯一一次恢复。
     assert acts(sweep.tick()) == [f"resume-{work}"]
-    assert exits == [3] and entered == [] and not list(sweep.folder.glob("*.resumes"))
+    assert exits == [3] and not list(sweep.folder.glob("*.resumes"))
     child.open_pulls = FakeGitHub(lane).open_pulls
     child.states.clear()
     assert acts(sweep.tick()) == [f"resume-{work}"]
-    assert exits == [3, 2 if execution_fails else 0] and len(entered) == 1
+    assert exits == [3, 2 if execution_fails else 0]
     assert list(sweep.folder.glob("*.resumes"))
     if execution_fails:
         assert acts(sweep.tick()) == [exhausted]
@@ -448,8 +452,9 @@ def test_rejected_child_does_not_spend_resume_but_entered_child_does(
         assert acts(sweep.tick()) == ["done"]
     assert len(exits) == 2
     # 即使两个父进程均在标记落盘前派出了子进程，第二个子进程也不能重复执行。
-    cmd = module.run_review_command(1810, 1, original["head_sha"], "/k", resume=True)
-    assert module.run_review(cmd[4:], child) == 3 and len(entered) == 1
+    binding = module.ResumeRun(original["base_sha"], original["run_id"], work == "publish")
+    cmd = module.run_review_command(1810, 1, original["head_sha"], "/k", resume=binding)
+    assert module.run_review(cmd[4:], child) == module.external_review.RECONCILE_EXIT
 
 
 def test_behind_pr_is_reviewed_without_automatic_branch_update(lane):
@@ -1001,7 +1006,7 @@ def test_space_admission_refusal_holds_with_concurrency(lane, monkeypatch):
     host = Host(lane)
 
     def child(number, attempt, head, log, resume):  # 子进程：review-pr 失败即退出，sweep 只拿到 pid
-        assert resume is False
+        assert resume is None
         host.spawned.append((number, attempt, head))
         with pytest.raises(IdentityError):
             lane.review_pr(number, attempt)
@@ -1323,9 +1328,10 @@ def test_timeout_withdraws_native_auto_merge_and_merges_nothing(lane, capsys, wh
     assert ServeRound(sweep, clock=Clock())() is None
     lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
     assert lines[-1]["action"] == "round-skipped"
-    assert {"pr": 1810, "action": "native-auto-merge-withdrawal", "auto_merge_withdrawn": True}.items() <= next(
-        a for a in lines if a.get("pr") == 1810 and a["action"] == "native-auto-merge-withdrawal").items()
-    assert github.calls == [("disable", 1810)]
+    action = "fail-closed-withdraw" if where == "pr_files" else "native-auto-merge-withdrawal"
+    assert {"pr": 1810, "action": action, "auto_merge_withdrawn": True}.items() <= next(
+        a for a in lines if a.get("pr") == 1810 and a["action"] == action).items()
+    assert github.calls == [("disable", 1810)] * (2 if where == "pr_files" else 1)
 
 
 def test_auto_merge_state_missing_from_pull_list_counts_as_armed(lane):
@@ -1433,29 +1439,31 @@ def test_open_pull_pagination_drift_retries_and_never_dispatches_an_unverified_i
     first, shifted = github.extra_pulls
     shifted["auto_merge"] = {}
     target = lane.gateway.pr
-    # 读完第 1 页后首项关闭，第 2 页起点左移，漏掉挂载 PR；稳定清单必须把它读回来。
-    incomplete = [[first], [target]]
-    complete = [[shifted], [target]]
-    repeated = [[shifted], [shifted, target]]
-    scans = iter([incomplete, complete, complete] if stable else [incomplete, complete, repeated, incomplete])
+    fillers = [{**target, "number": i, "draft": True} for i in range(1, 100)]
+    # 首项关闭后第 2 页起点左移，漏掉挂载 PR；稳定清单必须把它读回来。
+    incomplete = [[*fillers, first], [target]]
+    complete = [[*fillers, shifted], [target]]
+    repeated = [[*fillers, shifted], [shifted, target]]
+    scans = [incomplete, complete, complete] if stable else [incomplete, complete, repeated, incomplete]
+    replies = iter((n, part) for scan in scans for n, part in enumerate(scan, 1))
     calls = []
     cli = module.GhCli(REPOSITORY)
 
     def gh(*args):
         calls.append(args)
-        assert args == ("api", "--paginate", "--slurp",
-                        f"repos/{REPOSITORY}/pulls?state=open&sort=created&direction=asc&per_page=100")
-        return json.dumps(next(scans))
+        page, data = next(replies)
+        assert args == ("api", f"repos/{REPOSITORY}/pulls?state=open&sort=created&direction=asc&per_page=100&page={page}")
+        return json.dumps(data)
 
     monkeypatch.setattr(cli, "_gh", gh)
     monkeypatch.setattr(github, "open_pulls", cli.open_pulls)
     if stable:
         assert launched(sweep.tick()) == [1810]
-        assert github.calls == [("disable", 1809)] and len(calls) == 3
+        assert github.calls == [("disable", 1809)] and len(calls) == 6
     else:
         with pytest.raises(SourceUnreadable, match="分页不稳定") as caught:
             sweep.tick()
-        assert host.spawned == [] and github.calls == [("disable", 1809)] and len(calls) == 4
+        assert host.spawned == [] and github.calls == [("disable", 1809)] and len(calls) == 8
         assert {"pr": 1809, "action": "native-auto-merge-withdrawal", "auto_merge_withdrawn": True}.items() <= next(
             a for a in caught.value.actions if a.get("pr") == 1809).items()
 
@@ -1473,7 +1481,7 @@ def test_unreadable_later_scan_withdraws_all_known_mounts_even_if_one_times_out(
         page = next(scans, None)
         if page is None:
             _hang()
-        return json.dumps([page])
+        return json.dumps(page)
 
     def withdraw(number):
         github.calls.append(("disable", number))
@@ -2217,3 +2225,150 @@ def test_manual_loop_logs_actions_taken_before_a_timeout(lane, monkeypatch, caps
     assert module.main(["--private-key", "/k"]) == 0
     lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [a["action"] for a in lines] == ["check-report", "round-skipped"]
+
+
+
+def stub_review_app(lane, monkeypatch, verify=lambda: None):
+    ext = module.external_review
+    monkeypatch.setattr(ext, "load_identity", lambda *a: None)
+    monkeypatch.setattr(ext, "GitHubAppClient", lambda *a, **k: nullcontext(SimpleNamespace(verify=verify)))
+    monkeypatch.setattr(ext, "RepoGateway", lambda _: lane.gateway)
+    monkeypatch.setattr(ext, "ExternalReview", lambda _: lane)
+    monkeypatch.setattr(module, "STATE_ROOT", lane.state_root)
+
+
+@pytest.mark.parametrize("fault", ["timeout", "invalid-json", "http-error"])
+def test_first_scan_second_page_failure_withdraws_first_page_mount_without_dispatch(lane, monkeypatch, fault):
+    _leave_unpublished_outcome(lane)
+    sweep, host, github = make(lane, run=False)
+    _more_pulls(lane, github, [1808, 1809])
+    fresh, mounted = github.extra_pulls
+    mounted["auto_merge"] = {}
+    first_page = [fresh, mounted, lane.gateway.pr, *(
+        {**fresh, "number": i, "draft": True} for i in range(1, 98))]
+    cli = module.GhCli(REPOSITORY)
+    pages = []
+
+    def gh(verb, path):
+        assert verb == "api"
+        pages.append(int(path.rsplit("=", 1)[1]))
+        if pages == [1]:
+            return json.dumps(first_page)
+        assert pages == [1, 2]
+        if fault == "timeout":
+            _hang()
+        if fault == "http-error":
+            _raise()
+        return "[{corrupt"
+
+    monkeypatch.setattr(cli, "_gh", gh)
+    monkeypatch.setattr(github, "open_pulls", cli.open_pulls)
+    with pytest.raises(SourceUnreadable) as caught:
+        sweep.tick()
+    assert pages == [1, 2] and github.calls == [("disable", 1809)] and host.spawned == []
+    assert caught.value.actions == [{"pr": 1809, "head": mounted["head"]["sha"],
+                                     "action": "native-auto-merge-withdrawal", "auto_merge_withdrawn": True}]
+
+
+def test_detail_remount_invalidates_successful_first_withdraw_before_evidence_timeout(lane, monkeypatch):
+    sweep, host, github = make(lane, run=False)
+    lane.gateway.pr["auto_merge"] = {}
+    github.states[1810] = {"auto_merge": True}
+
+    def unreadable(number):
+        assert github.calls == [("disable", number)]  # 初撤已成功，新详情随后仍报告挂载
+        _hang()
+
+    monkeypatch.setattr(github, "pr_files", unreadable)
+    with pytest.raises(SourceUnreadable) as caught:
+        sweep.tick()
+    assert github.calls == [("disable", 1810), ("disable", 1810)] and host.spawned == []
+    assert caught.value.actions[-1]["action"] == "fail-closed-withdraw"
+    assert caught.value.actions[-1]["auto_merge_withdrawn"] is True
+
+
+@pytest.mark.parametrize("fault", ["timeout", "http-error", "enabled", "unknown"])
+def test_final_setting_failure_withdraws_all_main_candidates_even_if_checked_unmounted(lane, monkeypatch, fault):
+    _leave_unpublished_outcome(lane)
+    sweep, host, github = make(lane, run=False)
+    _more_pulls(lane, github, [1807, 1808, 1809])
+    github._pr(1807)["base"]["ref"] = "other"
+    github._pr(1809)["auto_merge"] = {}
+    read = github.pr
+    observed = []
+
+    def detail(number):
+        observed.append(number)
+        return read(number)
+
+    def setting():
+        if not observed:
+            return False
+        assert set(observed) == {1808, 1809, 1810} and observed.count(1810) == 2
+        github.states[1810] = {"auto_merge": True}  # 检查窗口内重新挂载
+        if fault == "timeout":
+            _hang()
+        if fault == "http-error":
+            _raise()
+        return True if fault == "enabled" else None
+
+    def withdraw(number):
+        github.calls.append(("disable", number))
+        if number == 1808:  # 单笔撤销超时仍尝试其余 main PR
+            _hang()
+
+    monkeypatch.setattr(github, "pr", detail)
+    monkeypatch.setattr(github, "allow_auto_merge", setting)
+    monkeypatch.setattr(github, "disable_auto_merge", withdraw)
+    if fault == "timeout":
+        with pytest.raises(SourceUnreadable) as caught:
+            sweep.tick()
+        actions = caught.value.actions
+    else:
+        actions = sweep.tick()
+    assert host.spawned == [] and github.calls == [("disable", n) for n in (1809, 1808, 1809, 1810)]
+    outcomes = {a["pr"]: a["auto_merge_withdrawn"] for a in actions if a["action"] == "native-auto-merge-withdrawal"}
+    assert outcomes == {1808: False, 1809: True, 1810: True}
+
+
+@pytest.mark.parametrize("work", ["review", "publish"])
+def test_resume_handoff_refuses_main_advance_without_new_run_or_spent_marker(lane, monkeypatch, capsys, work):
+    if work == "publish":
+        lane.gateway.repository["allow_auto_merge"] = True
+        with pytest.raises(module.external_review.EffectPending):
+            lane.review_pr(1810)
+        lane.gateway.repository["allow_auto_merge"] = False
+    else:
+        lane.target(1810, 1)
+    old = lane.status(1810)
+    [row] = old
+    target = row["target"]
+    git(lane.source, "commit", "--allow-empty", "-qm", "advance main")
+    new_base = git(lane.source, "rev-parse", "HEAD")
+    assert new_base != target["base_sha"] and new_base != target["head_sha"]
+    git(lane.source, "cat-file", "-e", f"{new_base}^{{commit}}")
+    sweep, _, github = make(lane, run=False)
+    run_dirs = sorted(p.name for p in (lane.state_root / "runs").iterdir())
+    sent = list(lane.gateway.sent)
+    exits = []
+
+    def advance():
+        lane.gateway.pr["base"]["sha"] = new_base
+
+    stub_review_app(lane, monkeypatch, advance)
+    monkeypatch.setattr(lane, "run_reviewers", lambda *_: pytest.fail("不得启动模型"))
+
+    def spawn(number, attempt, head, log, resume):
+        assert head == target["head_sha"]
+        assert resume == module.ResumeRun(target["base_sha"], target["run_id"], work == "publish")
+        cmd = module.run_review_command(number, attempt, head, "/k", resume=resume)
+        exits.append(module.run_review(cmd[4:], github))
+        return 4000
+
+    sweep.spawn = spawn
+    assert acts(sweep.tick()) == [f"resume-{work}"]
+    assert exits == [module.external_review.RECONCILE_EXIT]
+    assert json.loads(capsys.readouterr().out)["action"] == "needs-reconcile"
+    assert sorted(p.name for p in (lane.state_root / "runs").iterdir()) == run_dirs
+    assert lane.status(1810) == old and lane.gateway.sent == sent
+    assert not list(sweep.folder.glob("*.resumes"))

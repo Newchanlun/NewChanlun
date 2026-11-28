@@ -37,6 +37,7 @@ from .delivery import EffectPending, Journal, RepoGateway, Stale
 from .domain import parse_sha
 from .github_app import (
     INSTALLATION_PERMISSIONS,
+    MAX_PAGES,
     AppIdentity,
     GitHubAppClient,
     IdentityError,
@@ -89,6 +90,17 @@ PROMPT = ("只审阅，不修改、提交、fetch 或运行候选脚本。候选
 REVIEW_CONTRACT = "sha256:" + hashlib.sha256(json.dumps([POLICY, MODELS, PROMPT]).encode()).hexdigest()
 
 
+RECONCILE_EXIT = 4
+
+
+class NeedsReconcile(IdentityError):
+    """续跑身份或既有终态不符；未取得执行权。"""
+
+
+def _run_key(repository_id: int, number: int, base: str, head: str, policy: str, attempt: int) -> str:
+    return f"r{repository_id}-p{number}-{base}-{head}-{policy}-a{attempt}"
+
+
 @dataclass(frozen=True)
 class ReviewTarget:
     repository_id: int
@@ -111,8 +123,8 @@ class ReviewTarget:
 
     @property
     def key(self) -> str:
-        return (f"r{self.repository_id}-p{self.pr_number}-{self.base_sha}-{self.head_sha}"
-                f"-{self.policy_version}-a{self.attempt}")
+        return _run_key(self.repository_id, self.pr_number, self.base_sha, self.head_sha,
+                        self.policy_version, self.attempt)
 
 
 @dataclass(frozen=True)
@@ -169,14 +181,20 @@ def _save(path: Path, value: dict) -> None:
 
 
 @contextmanager
-def _lock(folder: Path):
-    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+def _lock(folder: Path, *, create: bool = True):
+    if create:
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     if folder.is_symlink() or folder.resolve() != folder.absolute():
         raise IdentityError("宿主状态目录不能经过符号链接")
-    info = folder.stat()
-    if info.st_uid != os.getuid() or info.st_mode & 0o077:
-        raise IdentityError("宿主状态目录必须归当前用户且权限为 0700")
-    fd = os.open(folder / "owner.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        info = folder.stat()
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise IdentityError("宿主状态目录必须归当前用户且权限为 0700")
+        fd = os.open(folder / "owner.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    except FileNotFoundError as error:
+        if not create:
+            raise NeedsReconcile("既有 run 目录不存在") from error
+        raise
     try:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -444,7 +462,8 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         return failed("缺日志、解析失败或日志不符")
 
 
-OPEN_PULL_PARAMS = {"state": "open", "sort": "created", "direction": "asc"}
+OPEN_PULL_PAGE_SIZE = 100
+OPEN_PULL_PARAMS = {"state": "open", "sort": "created", "direction": "asc", "per_page": OPEN_PULL_PAGE_SIZE}
 
 
 def open_pull_head(pr: dict[str, Any]) -> str:
@@ -462,37 +481,47 @@ class OpenPullsUnverified(IdentityError):
         self.observed_mounts = observed_mounts
 
 
-def stable_open_pulls(read: Callable[[], list[Any]]) -> list[dict[str, Any]]:
-    """REST 分页不是快照；只接受连续两次一致的完整清单，遇到重复或漂移重新枚举。"""
-    previous: list[tuple[int, str, bool]] | None = None
+def stable_open_pulls(read_page: Callable[[int], tuple[Any, bool]]) -> list[dict[str, Any]]:
+    """只接受连续两次一致的完整清单；每页到手即保留撤销候选。"""
+    previous: list[tuple[int, str, str, bool]] | None = None
     observed_mounts: dict[int, str | None] = {}
     for _ in range(4):
+        pulls: list[dict[str, Any]] = []
+        rows: list[tuple[int, str, str, bool]] = []
         try:
-            pulls = read()
-            if not isinstance(pulls, list):
-                raise ValueError("开放 PR 清单不是列表")
-            for pr in pulls:
-                if not isinstance(pr, dict) or pr.get("state") != "open" or pr.get("auto_merge", True) is None:
-                    continue
-                number = pr.get("number")
-                if type(number) is int and number > 0:
-                    try:
-                        observed_mounts[number] = open_pull_head(pr)
-                    except (KeyError, TypeError, ValueError):
-                        observed_mounts.setdefault(number, None)
-            rows = [(pr["number"], open_pull_head(pr), pr.get("auto_merge", True) is None) for pr in pulls]
-            if (not all(type(n) is int and n > 0 for n, _, _ in rows)
-                    or len({n for n, _, _ in rows}) != len(rows)
-                    or any(pr["state"] != "open" for pr in pulls)):
-                raise ValueError("开放 PR 清单含不完整、重复或已关闭条目")
-        except (KeyError, TypeError, ValueError, AttributeError):
-            previous = None
-            continue
+            for page in range(1, MAX_PAGES + 1):
+                part, has_next = read_page(page)
+                if not isinstance(part, list) or len(part) > OPEN_PULL_PAGE_SIZE:
+                    raise ValueError("开放 PR 分页无效")
+                for pr in part:
+                    if not isinstance(pr, dict) or pr.get("state") != "open" or pr.get("auto_merge", True) is None:
+                        continue
+                    number = pr.get("number")
+                    if type(number) is int and number > 0:
+                        try:
+                            observed_mounts[number] = open_pull_head(pr)
+                        except (KeyError, TypeError, ValueError):
+                            observed_mounts.setdefault(number, None)
+                # 先记撤销候选，再核该页。损坏页使本轮作废，即使之后能重读。
+                for pr in part:
+                    number, base_ref = pr["number"], pr["base"]["ref"]
+                    if (type(number) is not int or number <= 0 or pr["state"] != "open"
+                            or not isinstance(base_ref, str) or not base_ref):
+                        raise ValueError("开放 PR 分页含不完整或已关闭条目")
+                    rows.append((number, open_pull_head(pr), base_ref, pr.get("auto_merge", True) is None))
+                pulls.extend(part)
+                if not has_next:
+                    break
+            else:
+                raise ValueError("开放 PR 分页超过上限")
         except Exception as error:
             raise OpenPullsUnverified(observed_mounts, f"开放 PR 清单读取失败：{error}") from error
-        if rows == previous:
+        if len({row[0] for row in rows}) != len(rows):
+            previous = None
+        elif rows == previous:
             return pulls
-        previous = rows
+        else:
+            previous = rows
     raise OpenPullsUnverified(observed_mounts, "开放 PR 清单分页不稳定，无法确认完整")
 
 
@@ -543,10 +572,14 @@ class StatusPublisher:
             if self.check_current().get("auto_merge", True) is not None:
                 raise IdentityError("目标 PR 有原生 auto_merge 挂载或其状态未知")
 
+        def read_page(page: int) -> tuple[Any, bool]:
+            response = client.api("GET", repo_path + "/pulls", params={**OPEN_PULL_PARAMS, "page": page})
+            return response.data, response.has_next
+
         try:
             # 不能用枚举之后的关闭读数倒证枚举期间已关闭。
             require_closed_setting()
-            pulls = stable_open_pulls(lambda: client.paginate(repo_path + "/pulls", OPEN_PULL_PARAMS))
+            pulls = stable_open_pulls(read_page)
             if same_head_mounts(pulls, target.pr_number, target.head_sha):
                 raise IdentityError("同 head 开放 PR 有原生 auto_merge 挂载或其状态未知")
             require_unmounted_target()
@@ -1167,16 +1200,63 @@ class ExternalReview:
             outcomes.append(future.result() if failure is None else ReviewOutcome(model, "FAILED", None, str(failure)))
         return outcomes
 
-    def review_pr(self, number: int, attempt: int = 1, expected_head_sha: str | None = None) -> dict:
-        target = self.target(number, attempt, expected_head_sha)
-        assert self.gateway is not None
-        folder = self.state_root / "runs" / target.key
-        with _lock(folder):
-            publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks")
+    def review_pr(self, number: int, attempt: int = 1, expected_head_sha: str | None = None, *,
+                  expected_base_sha: str | None = None, expected_run_id: str | None = None,
+                  publish_only: bool = False, claim_resume: Callable[[], None] | None = None) -> dict:
+        bound = expected_run_id is not None
+        if not bound and (expected_base_sha is not None or publish_only or claim_resume is not None):
+            raise ValueError("续跑须同时绑定 head、base 与 run ID")
+        if self.gateway is None:
+            raise IdentityError("在线独审需要宿主 App 客户端")
+        if bound:
+            if expected_head_sha is None or expected_base_sha is None:
+                raise ValueError("续跑须同时绑定 head、base 与 run ID")
+            raw = self.gateway.get_pr(number)
             try:
-                publisher.check_current()
-                if (folder / "outcome.json").exists():
-                    saved = _read(folder / "outcome.json")
+                binding = parse_target(self.gateway, raw, number)
+            except IdentityError as error:
+                raise NeedsReconcile(str(error)) from error
+            if (binding["head_sha"], binding["base_sha"]) != (expected_head_sha, expected_base_sha):
+                raise NeedsReconcile("PR 已离开续跑绑定的 head 或 base")
+            key = _run_key(binding["repository_id"], number, expected_base_sha, expected_head_sha, POLICY, attempt)
+        else:
+            target = self.target(number, attempt, expected_head_sha)
+            key = target.key
+        folder = self.state_root / "runs" / key
+        with _lock(folder, create=not bound):
+            if bound:
+                try:
+                    target = ReviewTarget(**_read(folder / "target.json"))
+                except (FileNotFoundError, IdentityError, ValueError, TypeError) as error:
+                    raise NeedsReconcile("既有 run 登记缺失或无效") from error
+                if (target.run_id != expected_run_id or target.key != key
+                        or any(getattr(target, k) != v for k, v in binding.items())):
+                    raise NeedsReconcile("既有 run 与续跑绑定不符")
+            publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks")
+            saved = None
+            if bound:
+                try:
+                    publisher.check_current()
+                except Stale as error:
+                    raise NeedsReconcile(str(error)) from error
+                if publish_only:
+                    try:
+                        saved = _read(folder / "outcome.json")
+                    except (FileNotFoundError, IdentityError, ValueError) as error:
+                        raise NeedsReconcile("仅补发要求既有 run 的完工结论") from error
+                    states = {"PASS": "success", "BLOCK": "failure", "FAILED": "error"}
+                    if (saved.get("run_id") != target.run_id or saved.get("target") != asdict(target)
+                            or saved.get("state") not in states.values()
+                            or states.get(str(saved.get("verdict"))) != saved["state"]):
+                        raise NeedsReconcile("仅补发的完工结论与既有 run 不符")
+                if claim_resume is not None:
+                    claim_resume()
+            try:
+                if not bound:
+                    publisher.check_current()
+                if saved is not None or (folder / "outcome.json").exists():
+                    if saved is None:
+                        saved = _read(folder / "outcome.json")
                     if saved["verdict"] == "STALE":
                         # 不看原因文案：recover_stale 重验目标、controller、取代关系与全部回执，任何一项不满足原样返回。
                         return self.recover_stale(target, folder, publisher, saved)
@@ -1367,13 +1447,16 @@ def _positive(value: str) -> int:
     return number
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, claim_resume: Callable[[], None] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="pilot1742.external_review")
     sub = parser.add_subparsers(dest="command", required=True)
     review = sub.add_parser("review-pr")
     review.add_argument("--pr", required=True, type=_positive)
     review.add_argument("--attempt", type=_positive, default=1)
     review.add_argument("--expect-head", help="可选：只登记、发布和审查这个完整 PR head SHA")
+    review.add_argument("--expect-base", help="续跑绑定的完整 base SHA，须与 --expect-head 和 --expect-run-id 同传")
+    review.add_argument("--expect-run-id", help="只续跑这个既有 run UUID；身份不符返回 4（needs-reconcile）")
+    review.add_argument("--publish-only", action="store_true", help="只补发所绑定 run 的既有完工结论，不派模型")
     review.add_argument("--private-key", required=True, type=Path)
     migrate = sub.add_parser("migrate-stale", help="新部署补发旧 controller 下双审完整却未发布终态的 STALE run")
     migrate.add_argument("--pr", required=True, type=_positive)
@@ -1392,7 +1475,9 @@ def main(argv: list[str] | None = None) -> int:
             with GitHubAppClient(identity, permissions=TOKEN_PERMISSIONS) as client:
                 client.verify()
                 lane = ExternalReview(RepoGateway(client))
-                result = (lane.review_pr(args.pr, args.attempt, expected_head_sha=args.expect_head)
+                result = (lane.review_pr(args.pr, args.attempt, expected_head_sha=args.expect_head,
+                                         expected_base_sha=args.expect_base, expected_run_id=args.expect_run_id,
+                                         publish_only=args.publish_only, claim_resume=claim_resume)
                           if args.command == "review-pr"
                           else lane.migrate_stale(args.pr, args.attempt))
         else:
@@ -1400,6 +1485,9 @@ def main(argv: list[str] | None = None) -> int:
             result = lane.status(args.pr) if args.command == "status" else lane.reconcile(args.run_id, args.note)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if not isinstance(result, dict) or result.get("verdict", "PASS") == "PASS" else 1
+    except NeedsReconcile as error:
+        print(json.dumps({"action": "needs-reconcile", "reason": str(error)}, ensure_ascii=False))
+        return RECONCILE_EXIT
     except (IdentityError, EffectPending, ValueError, OSError) as error:
         print(str(error), file=sys.stderr)
         return 2

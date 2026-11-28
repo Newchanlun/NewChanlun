@@ -42,7 +42,7 @@ class Gateway:
     bot = "newchanlun-deepagents-1742[bot]"
     def __init__(self, env):
         self.client = SimpleNamespace(identity=SimpleNamespace(repository_id=1150335160, repository=module.REPOSITORY),
-                                      paginate=self._open_pulls, _request=self._repo, _ensure_token=lambda: "fixture")
+                                      api=self._open_pulls, _request=self._repo, _ensure_token=lambda: "fixture")
         self.pr = {"number": 1810, "state": "open", "draft": False, "auto_merge": None,
                    "user": {"login": "business-owner"},
                    "base": {"repo": {"id": 1150335160}, "ref": "main", "sha": env.base},
@@ -51,9 +51,11 @@ class Gateway:
         self.repository = {"id": 1150335160, "allow_auto_merge": False}
         self.rows, self.sent = [], []
         self.fault, self.hide, self.after_write = False, False, None
-    def _open_pulls(self, path, params):
-        assert path == f"/repos/{module.REPOSITORY}/pulls" and params == module.OPEN_PULL_PARAMS
-        return copy.deepcopy([pr for pr in [self.pr, *self.other_pulls] if pr["state"] == "open"])
+    def _open_pulls(self, method, path, *, params):
+        assert (method, path, params) == ("GET", f"/repos/{module.REPOSITORY}/pulls",
+                                          {**module.OPEN_PULL_PARAMS, "page": 1})
+        return SimpleNamespace(data=copy.deepcopy([pr for pr in [self.pr, *self.other_pulls] if pr["state"] == "open"]),
+                               has_next=False)
     def _repo(self, method, path, token):
         assert (method, path, token) == ("GET", f"/repos/{module.REPOSITORY}", "fixture")
         return dict(self.repository)
@@ -2099,7 +2101,7 @@ def test_unsafe_auto_merge_preserves_pass_without_sending_success(lane, monkeypa
                 del other["auto_merge"]
             fault.setattr(gateway, "other_pulls", [other])
         else:
-            fault.setattr(gateway.client, "paginate" if obstacle == "list-unreadable" else "_request", unreadable)
+            fault.setattr(gateway.client, "api" if obstacle == "list-unreadable" else "_request", unreadable)
         with pytest.raises(EffectPending, match="保留 PASS 待补发"):
             lane.review_pr(1810)
         [path] = (lane.state_root / "runs").glob("*/outcome.json")
@@ -2132,7 +2134,7 @@ def test_app_success_gate_reads_all_pages_and_ignores_unrelated_mounts(lane, mou
         if path.endswith("/pulls/1810"):
             return httpx.Response(200, json=pr)
         if path.endswith("/pulls"):
-            assert all(request.url.params[k] == v for k, v in module.OPEN_PULL_PARAMS.items())
+            assert all(request.url.params[k] == str(v) for k, v in module.OPEN_PULL_PARAMS.items())
             page = request.url.params["page"]
             pages.append(page)
             if page == "1":
@@ -2178,7 +2180,7 @@ def test_auto_merge_guard_does_not_block_pending_or_failure(lane):
 def test_success_checks_setting_before_inventory_and_again_before_send(lane, monkeypatch, obstacle, trace):
     gateway = lane.gateway
     seen = []
-    get_pr, paginate, repo = gateway.get_pr, gateway.client.paginate, gateway.client._request
+    get_pr, api, repo = gateway.get_pr, gateway.client.api, gateway.client._request
     if obstacle == "enabled-before-list":
         gateway.repository["allow_auto_merge"] = True
     if obstacle == "residue":
@@ -2193,15 +2195,15 @@ def test_success_checks_setting_before_inventory_and_again_before_send(lane, mon
                 monkeypatch.setattr(gateway, "get_pr", lambda n: {**get_pr(n), "auto_merge": {}})
         return repo(*args)
 
-    def read_pulls(*args):
+    def read_pulls(*args, **kwargs):
         seen.append("pulls")
         if obstacle == "enabled-before-list":
             gateway.repository["allow_auto_merge"] = False
-        return paginate(*args)
+        return api(*args, **kwargs)
 
     with monkeypatch.context() as patch:
         patch.setattr(gateway.client, "_request", read_repo)
-        patch.setattr(gateway.client, "paginate", read_pulls)
+        patch.setattr(gateway.client, "api", read_pulls)
         # 即使仓库后来关闭或挂载后来撤除，本次也不能借后来读数补过准入。
         with pytest.raises(EffectPending, match="保留 PASS 待补发"):
             lane.review_pr(1810)
@@ -2536,3 +2538,25 @@ runpy.run_path({lane.launcher[1]!r}, run_name="__main__")
     assert bool(destructive) == (context != "missing-context")
     if destructive:
         assert [row["args"] for row in destructive] == [["rm", "-f", "a" * 64], ["volume", "rm", volume]]
+
+
+@pytest.mark.parametrize("fault", ["no-directory", "no-target", "different-id", "no-outcome"])
+def test_publish_only_requires_the_original_completed_run(lane, monkeypatch, fault):
+    import shutil
+
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    run_id = target.run_id
+    if fault == "no-directory":
+        shutil.rmtree(folder)
+    elif fault == "no-target":
+        (folder / "target.json").unlink()
+    elif fault == "different-id":
+        run_id = str(uuid.uuid4())
+    monkeypatch.setattr(lane, "run_reviewers", lambda *_: pytest.fail("仅补发不得启动审查"))
+    with pytest.raises(module.NeedsReconcile):
+        lane.review_pr(1810, expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                       expected_run_id=run_id, publish_only=True,
+                       claim_resume=lambda: pytest.fail("未准入不得消费续跑权"))
+    assert lane.gateway.sent == [] and not (folder / "outcome.json").exists()
+    assert folder.exists() is (fault != "no-directory")

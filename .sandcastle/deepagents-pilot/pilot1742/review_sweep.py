@@ -25,15 +25,17 @@ import subprocess
 import sys
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from . import external_review
 from .external_review import (
     DEFAULT_IDENTITY,
+    OPEN_PULL_PAGE_SIZE,
+    OPEN_PULL_PARAMS,
     STATE_ROOT,
     ExternalReview,
     OpenPullsUnverified,
@@ -47,8 +49,15 @@ from .github_app import IdentityError
 from .run import _ps_rows
 from .workunit import REPO
 
+
+class ResumeRun(NamedTuple):
+    base_sha: str
+    run_id: str
+    publish_only: bool
+
+
 Rows = list[tuple[int, int, str, str]]
-Spawn = Callable[[int, int, str, Path, bool], int]
+Spawn = Callable[[int, int, str, Path, ResumeRun | None], int]
 Sync = Callable[[int, str, str], None]
 LAUNCH_BACKOFF_SECONDS = 600
 # 限流退避：最近 RATE_LIMIT_RUNS 个已完结的审查 run 都有 reviewer 以 failure_code=rate_limited 失败时，自最后一个完结起
@@ -215,17 +224,15 @@ class GhCli:
             raise EvidenceInsufficient(f"读不全 GitHub 分页：{path.split('?')[0]}（{type(error).__name__}）") from error
 
     def open_pulls(self) -> list[dict[str, Any]]:
-        path = f"repos/{self.repository}/pulls?state=open&sort=created&direction=asc&per_page=100"
+        path = f"repos/{self.repository}/pulls?{urlencode(OPEN_PULL_PARAMS)}"
 
-        def read() -> list[Any]:
-            pages = json.loads(self._gh("api", "--paginate", "--slurp", path))
-            if not isinstance(pages, list) or not pages or not all(isinstance(page, list) for page in pages):
-                raise ValueError("开放 PR 分页不完整")
-            return [pr for page in pages for pr in page]
+        def read_page(page: int) -> tuple[Any, bool]:
+            part = json.loads(self._gh("api", f"{path}&page={page}"))
+            return part, isinstance(part, list) and len(part) == OPEN_PULL_PAGE_SIZE
 
         try:
-            return stable_open_pulls(read)
-        except (IdentityError, subprocess.CalledProcessError, OSError) as error:
+            return stable_open_pulls(read_page)
+        except OpenPullsUnverified as error:
             raise SourceUnreadable("github open pulls", error) from error
 
     def pr(self, number: int) -> dict[str, Any]:
@@ -436,17 +443,25 @@ class GhCli:
         self._gh("pr", "merge", str(number), "-R", self.repository, "--disable-auto")
 
 
-def run_review_command(number: int, attempt: int, head: str, private_key: Path, resume: bool = False) -> list[str]:
+def run_review_command(number: int, attempt: int, head: str, private_key: Path,
+                       resume: ResumeRun | None = None) -> list[str]:
     command = [sys.executable, "-m", "pilot1742.review_sweep", "run-review", "--pr", str(number),
                "--attempt", str(attempt), "--expect-head", head, "--private-key", str(private_key)]
-    return command + (["--resume-once"] if resume else [])
+    if resume is not None:
+        command += _resume_args(resume)
+    return command
+
+
+def _resume_args(resume: ResumeRun) -> list[str]:
+    return ["--expect-base", resume.base_sha, "--expect-run-id", resume.run_id] + (
+        ["--publish-only"] if resume.publish_only else [])
 
 
 def _resume_marker(folder: Path, number: int, head: str, attempt: int) -> Path:
     return folder / f"p{number}-{head}-a{attempt}.resumes"
 
 
-def _withdraw_known_mounts(github: GitHubPort, mounts: dict[int, str | None]) -> list[dict[str, Any]]:
+def _withdraw_known_mounts(github: GitHubPort, mounts: Mapping[int, str | None]) -> list[dict[str, Any]]:
     """清单不全时只撤已观察到的候选；单个失败不阻止其余尝试。"""
     actions: list[dict[str, Any]] = []
     for number, head in sorted(mounts.items()):
@@ -572,14 +587,16 @@ class Sweep:
             return False
         return True
 
-    def _launch(self, number: int, head: str, attempt: int, *, resume: bool = False) -> int:
+    def _launch(self, number: int, head: str, attempt: int, *, resume: ResumeRun | None = None) -> int:
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         return self.spawn(number, attempt, head, self.folder / "logs" / f"p{number}-{head[:12]}-a{attempt}.log", resume)
 
-    def _resume_once(self, number: int, head: str, attempt: int, action: str) -> tuple[str, dict | None]:
+    def _resume_once(self, number: int, head: str, target: dict, action: str) -> tuple[str, dict | None]:
+        attempt = target["attempt"]
         if _resume_marker(self.folder, number, head, attempt).exists():
             return ("needs-reconcile" if action == "publish" else "needs-operator"), None
-        return f"resume-{action}", {"pid": self._launch(number, head, attempt, resume=True), "attempt": attempt}
+        resume = ResumeRun(target["base_sha"], target["run_id"], action == "publish")
+        return f"resume-{action}", {"pid": self._launch(number, head, attempt, resume=resume), "attempt": attempt}
 
     def decide(self, pr: dict[str, Any], busy: set[int], running: int) -> tuple[str, dict | None]:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
@@ -595,7 +612,7 @@ class Sweep:
             row = max(final, key=lambda r: r["target"]["registered_at_ns"])
             if row["target"].get("base_sha") != base:
                 return "needs-reconcile", None
-            return self._resume_once(number, head, row["target"]["attempt"], "publish")
+            return self._resume_once(number, head, row["target"], "publish")
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
             return "review-backoff", None
         if not self._has_commits(base, head):
@@ -617,7 +634,8 @@ class Sweep:
         current = [r for r in runs if r["target"].get("base_sha") == base]
         live = [r for r in current if not r["outcome"]]
         if live:  # 中断：同一 attempt 续跑一次
-            return self._resume_once(number, head, max(r["target"]["attempt"] for r in live), "review")
+            target = max((row["target"] for row in live), key=lambda t: t["attempt"])
+            return self._resume_once(number, head, target, "review")
         attempt = max((r["target"]["attempt"] for r in current), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
@@ -706,15 +724,28 @@ class Sweep:
                 affected = number
                 mounted = number in withdrawals
                 armed = number in read_failed
-                observations: list[dict[str, Any]] = []
+                observed_mount = False
+
+                def observe(state: dict[str, Any], number: int = number) -> None:
+                    nonlocal observed_mount
+                    if state.get("auto_merge") is not False:
+                        observed_mount = True
+                        # 较新挂载推翻首撤成功；不要等后续必要证据读完才更新。
+                        if withdrawals.get(number, {}).get("auto_merge_withdrawn") is True:
+                            del withdrawals[number]
+                    try:
+                        observed_heads[number].add(str(external_review.parse_sha(state["head"])))
+                    except (KeyError, ValueError) as error:
+                        raise SourceUnreadable("github PR head", error) from error
+
                 try:
                     skip = self._eligible(pr)
                     if skip:
                         report: dict[str, Any] = {"action": skip}
                     else:
                         state = self.github.pr(number)
-                        observations.append(state)
-                        report = self._inspect(pr, state, bindings, publisher, observations)
+                        observe(state)
+                        report = self._inspect(pr, state, bindings, publisher, observe)
                         armed = report.pop("armed") or armed
                 except SourceUnreadable:
                     raise
@@ -722,12 +753,6 @@ class Sweep:
                     armed = True
                     kind = "evidence-insufficient" if isinstance(error, EvidenceInsufficient) else "error"
                     report = {"action": kind, "reason": str(error)}
-                for state in observations:
-                    try:
-                        observed_heads[number].add(str(external_review.parse_sha(state["head"])))
-                    except (KeyError, ValueError) as error:
-                        raise SourceUnreadable("github PR head", error) from error
-                observed_mount = any(state.get("auto_merge") is not False for state in observations)
                 mounted = mounted or observed_mount
                 can_review = report.pop("can_review", report["action"] in (
                     "check-report", "review-inspected", "needs-human-confirm"))
@@ -742,8 +767,6 @@ class Sweep:
                     withdrawal = withdraw(entry, report, armed)
                 inspected.append(InspectedPull(pr, entry, report, can_review and not mounted, armed, withdrawal))
                 remaining.pop(number)
-            if self._native_enabled(actions):
-                return actions + inspection_reports() + withdrawal_reports()
         except SourceUnreadable as error:
             actions.extend(inspection_reports())
             actions.extend(withdrawal_reports())
@@ -755,6 +778,18 @@ class Sweep:
                                   actions, error.pr_number or affected)
             error.actions = actions
             raise
+        # 最终设置未确认关闭时，所有本轮 main PR 都可能在检查窗口重新挂载，包括已成功撤过的。
+        def final_withdrawals() -> list[dict[str, Any]]:
+            mounts = {pr["number"]: open_pull_head(pr) for pr in pulls}
+            return inspection_reports() + withdrawal_reports() + _withdraw_known_mounts(self.github, mounts)
+
+        try:
+            native = self._native_enabled(actions)
+        except SourceUnreadable as error:
+            error.actions = actions + final_withdrawals()
+            raise
+        if native:
+            return actions + final_withdrawals()
         actions.extend(withdrawal_reports())  # 非 main PR 只撤销，不进入诊断或派审。
         # 完成所有 PR 的检查及撤销后才派审／续发；撤过挂载的 PR 要等下一轮确认。
         for pr, entry, report, can_review, armed, withdrawal in inspected:
@@ -857,7 +892,7 @@ class Sweep:
 
     def _inspect(self, pr: dict[str, Any], state: dict[str, Any],
                  bindings: dict[str, int | None] | None, publisher: tuple[int, str] | None,
-                 observations: list[dict[str, Any]]) -> dict[str, Any]:
+                 observe: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
         """核当前身份、人工确认类别与正式发布。诊断不产生合入或追平计划。"""
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if state["head"] != head:
@@ -891,7 +926,7 @@ class Sweep:
                     "can_review": isinstance(error, EvidenceInsufficient)}
         try:
             again = self.github.pr(number)
-            observations.append(again)
+            observe(again)
         except SourceUnreadable:
             raise
         except Exception as error:
@@ -1025,7 +1060,7 @@ def serve_round(private_key: Path, *, auto_merge: bool = False, max_running: int
 
 
 def spawner(private_key: Path) -> Spawn:
-    def spawn(number: int, attempt: int, head: str, log: Path, resume: bool) -> int:
+    def spawn(number: int, attempt: int, head: str, log: Path, resume: ResumeRun | None) -> int:
         log.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with open(log, "ab", opener=lambda p, f: os.open(p, f, 0o600)) as out:
             return subprocess.Popen(run_review_command(number, attempt, head, private_key, resume), stdin=subprocess.DEVNULL,
@@ -1041,8 +1076,12 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
     parser.add_argument("--attempt", required=True, type=int)
     parser.add_argument("--expect-head", required=True)
     parser.add_argument("--private-key", required=True, type=Path)
-    parser.add_argument("--resume-once", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--expect-base", help="续跑绑定的完整 base SHA")
+    parser.add_argument("--expect-run-id", help="续跑绑定的既有 run UUID")
+    parser.add_argument("--publish-only", action="store_true", help="只补发绑定 run 的完工结论")
     args = parser.parse_args(argv)
+    if bool(args.expect_base) != bool(args.expect_run_id) or (args.publish_only and not args.expect_run_id):
+        parser.error("续跑须同时绑定 --expect-base 与 --expect-run-id")
     github = github or GhCli()
     mounts: dict[int, str | None] = {args.pr: None}
     try:
@@ -1067,18 +1106,22 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
         report([{"pr": args.pr, "action": "native-auto-merge-not-reviewed", "reason": str(error)}])
         report(_withdraw_known_mounts(github, mounts))
         return 3
-    if args.resume_once:
+    command = ["review-pr", "--pr", str(args.pr), "--attempt", str(args.attempt),
+               "--expect-head", args.expect_head, "--private-key", str(args.private_key)]
+    if args.expect_run_id is None:
+        return external_review.main(command)
+
+    def claim_resume() -> None:
         folder = STATE_ROOT / "sweep"
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
-            # 排他创建：准入拒绝不消费；一旦取得续跑权，中断或执行失败也不重复自动续跑。
+            # 正式入口在 run 锁内完成身份和终态准入后才认领；实际执行中断不释放。
             _resume_marker(folder, args.pr, args.expect_head, args.attempt).touch(mode=0o600, exist_ok=False)
         except FileExistsError:
-            report([{"pr": args.pr, "action": "resume-already-consumed"}])
-            return 3
-    return external_review.main(["review-pr", "--pr", str(args.pr), "--attempt", str(args.attempt),
-                                 "--expect-head", args.expect_head,
-                                 "--private-key", str(args.private_key)])
+            raise external_review.NeedsReconcile("该 attempt 已消费一次性续跑机会") from None
+
+    resume = ResumeRun(args.expect_base, args.expect_run_id, args.publish_only)
+    return external_review.main(command + _resume_args(resume), claim_resume=claim_resume)
 
 
 def main(argv: list[str] | None = None) -> int:
