@@ -10,13 +10,13 @@ source scripts/fm_env.sh && (cd formal_math && lake exe cache get && lake build 
 
 ## PR 审阅：从独立的受信基线检出启动
 
-切到独立的受信基线检出，用受控环境和该检出里的运行器。候选仓库只作为 `--repo` 的输入：
+切到独立的受信基线检出，用受控环境和该检出里的运行器。`--repo` 必须指向评审方控制的只读镜像或受信本地对象库。预检与宿主 Git 命令在沙箱外读取对象库和仓库级配置，严禁使用候选方提供或可写的 `.git` 目录与配置：
 
 ```sh
 cd "$trusted_checkout" || exit 1
 env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
   python3 -I "$trusted_checkout/formal_math/verification/runner/run.py" \
-    --repo "$candidate_repo" --base "$base" --head "$head" --branch "$branch" \
+    --repo "$reviewer_repo" --base "$base" --head "$head" --branch "$branch" \
     --workdir "$workdir" --packages "$packages"
 ```
 

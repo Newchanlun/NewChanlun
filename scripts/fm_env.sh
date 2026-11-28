@@ -91,7 +91,7 @@ _fm_try_toolchain() {
 
 _fm_setup() {
   local script=$1 root lake store target actual version hash pin ver elan_home elan_bin tc_bin
-  local rest part physical new_path CDPATH=
+  local rest part physical new_path tmpdir private_tmp= CDPATH=
   local -a forbidden
   root=$(cd -P -- "$(/usr/bin/dirname -- "$script")/.." && pwd -P) || return 1
   forbidden=("$root")
@@ -175,8 +175,36 @@ _fm_setup() {
       fi
       ;;
     Linux)
-      export TMPDIR=/home/workspace/fm/tmp
-      /bin/mkdir -p -- "$TMPDIR" || return 1
+      if [ -n "${FM_TMPDIR:-}" ]; then
+        tmpdir=$FM_TMPDIR
+      elif [ -n "${TMPDIR:-}" ]; then
+        tmpdir=$TMPDIR
+      elif { [ -d /home/workspace/fm ] && [ -w /home/workspace/fm ]; } ||
+           [ -w /home/workspace ]; then
+        tmpdir=/home/workspace/fm/tmp
+      elif [ -n "${HOME:-}" ]; then
+        tmpdir=${XDG_CACHE_HOME:-$HOME/.cache}/newchanlun-fm/tmp
+      else
+        tmpdir=/tmp/fm-tmp-$(/usr/bin/id -u) || return 1
+        private_tmp=1
+      fi
+      if [ -n "$private_tmp" ]; then
+        # 公用 /tmp 下的固定名字只接受本用户的普通目录。
+        (umask 077; /bin/mkdir -p -- "$tmpdir") &&
+          [ ! -L "$tmpdir" ] && [ -d "$tmpdir" ] && [ -O "$tmpdir" ] &&
+          /bin/chmod 700 -- "$tmpdir" || {
+          printf 'FM: 无法建立私有临时目录：%s\n' "$tmpdir" >&2
+          return 1
+        }
+      elif ! /bin/mkdir -p -- "$tmpdir"; then
+        printf 'FM: 无法建立临时目录：%s\n' "$tmpdir" >&2
+        return 1
+      fi
+      if [ ! -d "$tmpdir" ] || [ ! -w "$tmpdir" ]; then
+        printf 'FM: 临时目录不可写：%s\n' "$tmpdir" >&2
+        return 1
+      fi
+      export TMPDIR=$tmpdir
       ;;
     *) printf '%s\n' 'FM: 仅支持 macOS 与 Linux。' >&2; return 1 ;;
   esac

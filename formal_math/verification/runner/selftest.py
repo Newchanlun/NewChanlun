@@ -43,6 +43,7 @@ M = "module\n\npublic section\n\n"
 
 DRIVER = r'''
 import importlib.util, json, os, re, resource, sys
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("fm_run", sys.argv[1])
 run = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(run)
@@ -76,16 +77,16 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         print("socket", e.errno)
 """
 
-def probe(ctx, step, binds, env, cwd):
+def probe(ctx, step, binds, env, cwd, premount):
     cfg = json.loads(os.environ["FM_SELFTEST_PROBE"])
     pkgs = ctx.audited + "/.lake/packages" if step == "build" else ctx.packages
     args = ["see", "trusted", ctx.trusted_dir + "/verification/runner/run.py",
             "write", "src", ctx.audited + "/probe-src", "write", "lake", ctx.audited + "/.lake/probe-lake",
             "write", "packages", pkgs + "/probe-pkg", "write", "trusted", ctx.trusted_dir + "/probe-trusted"]
-    p = orig(ctx, ["/bin/sh", "-c", PROBE, "probe", *args], binds, env, cwd, 60, "PROBE", "probe")
+    p = orig(ctx, ["/bin/sh", "-c", PROBE, "probe", *args], binds, env, cwd, 60, "PROBE", "probe", premount=premount)
     paths = orig(ctx, ["/usr/bin/python3", "-I", "-c", PROBE_PATHS,
                        *(cfg[key] for key in ("host", "repo", "git", "socket"))],
-                 binds, env, cwd, 60, "PROBE", "probe-paths")
+                 binds, env, cwd, 60, "PROBE", "probe-paths", premount=premount)
     p.check_returncode()
     paths.check_returncode()
     with open(cfg["out"], "a") as f:
@@ -94,6 +95,7 @@ def probe(ctx, step, binds, env, cwd):
 
 def patched(ctx, cmd, binds, env, cwd, *a, **k):
     build = cmd[2:3] == ["/fm_step6.py"]
+    premount = k.get("premount")
     def build_with(script, *args):
         return orig(ctx, [*cmd[:-3], "/usr/bin/python3", "-I", "-c", script, *args], binds, env, cwd, *a, **k)
 
@@ -111,7 +113,7 @@ def patched(ctx, cmd, binds, env, cwd, *a, **k):
             soft_limit = hard_limit if soft == resource.RLIM_INFINITY else min(soft, hard_limit)
             expected.append((kind, (soft_limit, hard_limit)))
         script = "import resource; print([resource.getrlimit(k) for k in %r])" % [k for k, _ in wanted]
-        observed = orig(ctx, ["/usr/bin/python3", "-I", "-c", script], binds, env, cwd, 10, "SANDBOX", "limits")
+        observed = orig(ctx, ["/usr/bin/python3", "-I", "-c", script], binds, env, cwd, 10, "SANDBOX", "limits", premount=premount)
         value = [pair for _, pair in expected]
         if observed.returncode or observed.stdout.strip().decode() != repr(value):
             raise run.Fault("PROBE", "limits", "内核限额实测不符：" + str(observed.stdout))
@@ -154,6 +156,30 @@ if stage == "build":
         if p.returncode:
             raise run.Fault("PROBE", "mount-limits", "沙箱挂载探针退出 %d" % p.returncode)
         run.log("mount-limits", bytes(p.stdout))
+    if mode == "kernel-inodes" and build:
+        # 同一启动链及挂载，不运行辅助器或它的 watch；只在封闭 tmpfs 创建有界数量的空文件。
+        script = """
+import errno, os, sys
+for path, cap in (("/tmp", int(sys.argv[1])), (".lake", int(sys.argv[2]))):
+    before = os.statvfs(path)
+    for i in range(cap + 1):
+        try:
+            open(f"{path}/fm-quota-{i}", "x").close()
+        except OSError as exc:
+            after = os.statvfs(path)
+            if exc.errno != errno.ENOSPC or i != before.f_ffree or after.f_ffree != 0 or not after.f_bavail:
+                raise
+            print(f"INODE_ENOSPC {path} cap={before.f_files} created={i} bytes_available={after.f_bavail > 0}")
+            break
+    else:
+        sys.exit(f"{path} 未在 inode 限额处返回 ENOSPC")
+"""
+        p = orig(ctx, ["/usr/bin/python3", "-I", "-c", script, str(run.TMPFS_MAX_INODES),
+                       str(run.BUILD_LAKE_MAX_INODES)], binds, env, cwd, 15, "PROBE", "kernel-inodes",
+                 premount=premount)
+        if p.returncode:
+            raise run.Fault("PROBE", "kernel-inodes", "内核 inode 限额实测失败")
+        run.log("kernel-inodes", bytes(p.stdout))
     if mode in ("lake-hidden", "lake-wrong-pin") and build:
         # 只替换构建沙箱的工具链，宿主解析和受信审计器构建仍用实际钉选版。
         real_prefix = ctx.prefix
@@ -173,7 +199,7 @@ if stage == "build":
                 f.write("#!/bin/sh\nprintf '%s\\n' 'Lake version 1 (Lean version " + ctx.toolchain_version + "0)'\n")
             os.chmod(bin_dir + "/lake", 0o755)
         argv = list(cmd)
-        argv[9] = bin_dir
+        argv[8] = bin_dir
         argv[-3] = bin_dir + "/lake"
         ctx.prefix = fake_prefix
         try:
@@ -259,7 +285,7 @@ with open(".lake/tick", "ab", buffering=0) as f:
         time.sleep(0.2)
         f.write(b"t\\n")
 """, cwd)
-    if mode.startswith("disk-") and build:
+    if mode.startswith("disk-") and not mode.startswith("disk-watch-") and build:
         script = """
 import errno, os, resource, sys, time
 vfs = os.statvfs("/tmp")
@@ -298,7 +324,7 @@ else:
         return orig(ctx, ["/bin/sh", "-c", script], binds, env, cwd, *a, **k)
     if mode == "probe" and (build or cmd[0] == getattr(ctx, "auditor", None) and
                             cmd[1] in ("env", "shape")):
-        probe(ctx, "build" if build else cmd[1], binds, env, cwd)
+        probe(ctx, "build" if build else cmd[1], binds, env, cwd, premount)
     if mode.startswith("sig-") and cmd[0] == getattr(ctx, "auditor", None) and cmd[1] == mode[4:]:
         return orig(ctx, ["/bin/sh", "-c", "kill -KILL $$"], binds, env, cwd, *a, **k)
     p = orig(ctx, cmd, binds, env, cwd, *a, **k)
@@ -405,6 +431,53 @@ if mode == "helper-import-error":
     run.STEP6_HELPER = 'raise ImportError("FM_SELFTEST_IMPORT_ERROR")\n' + run.STEP6_HELPER
 if mode == "helper-exit-121":
     run.STEP6_HELPER = "raise SystemExit(121)\n" + run.STEP6_HELPER
+if mode.startswith(("probe-inodes:", "disk-watch-", "probe-large-page")):
+    # 注入 statvfs 观测值，不更改挂载，也不调用候选程序模拟探针。
+    run.STEP6_HELPER = run.STEP6_HELPER.replace("def probe():", """
+from types import SimpleNamespace
+
+def observed_vfs(vfs, **changes):
+    values = {key: getattr(vfs, key) for key in dir(vfs) if key.startswith("f_")}
+    return SimpleNamespace(**{**values, **changes})
+
+def probe():
+""", 1)
+    if mode.startswith("probe-inodes:"):
+        _, path, value = mode.split(":")
+        target = 'root' if path == ".lake" else repr(path)
+        # 用量值保持在巡检范围内：单独验证 f_files 下界和上界是探针的硬要求。
+        fake = f"""
+        if path == {target}:
+            vfs = observed_vfs(vfs, f_files={value}, f_ffree=1)
+"""
+        run.STEP6_HELPER = run.STEP6_HELPER.replace("        vfs = os.statvfs(path)\n",
+                                                   "        vfs = os.statvfs(path)\n" + fake, 1)
+    elif mode == "probe-large-page":
+        fake = """
+    real_sysconf = os.sysconf
+    os.sysconf = lambda key: 65536 if key == "SC_PAGE_SIZE" else real_sysconf(key)
+    print("PROBE_PAGE_SIZE=65536", file=sys.stderr, flush=True)
+"""
+        run.STEP6_HELPER = run.STEP6_HELPER.replace("    probe_seccomp()\n", "    probe_seccomp()\n" + fake, 1)
+        run.STEP6_HELPER = run.STEP6_HELPER.replace("        vfs = os.statvfs(path)\n", """        vfs = os.statvfs(path)
+        if path == "/dev/shm":
+            vfs = observed_vfs(vfs, f_blocks=1, f_frsize=65536)
+""", 1)
+    else:
+        fake = ("""
+    real_statvfs = os.statvfs
+    def statvfs(path):
+        vfs = real_statvfs(path)
+        return observed_vfs(vfs, f_files=vfs.f_ffree + tmp_inodes + 1) if path == "/tmp" else vfs
+    os.statvfs = statvfs
+""" if mode == "disk-watch-tmp" else """
+    real_fstatvfs = os.fstatvfs
+    def fstatvfs(fd):
+        vfs = real_fstatvfs(fd)
+        return observed_vfs(vfs, f_files=vfs.f_ffree + inode_max + 1)
+    os.fstatvfs = fstatvfs
+""")
+        run.STEP6_HELPER = run.STEP6_HELPER.replace("def watch(fd):\n", "def watch(fd):\n" + fake, 1)
 if mode.startswith("disk-"):
     run.TIMEOUT["build"] = 10
     if mode in ("disk-bytes", "disk-unlinked"):
@@ -451,6 +524,41 @@ if mode.startswith("header-red-"):
     steps[3] = check_header_reds
 if mode == "shape-deadline":
     steps[4] = shape_deadline
+if mode.startswith("shape-budget:"):
+    kind = mode.split(":")[1]
+    run.SHAPE_MAX_RED_BYTES = 1700
+    run.SHAPE_MAX_CERT_ENTRIES = 1 if kind == "count" else 200_000
+    run.SHAPE_MAX_CERT_BYTES = 300 if kind == "bytes" else 16 * 1024**2
+    def shape_fixture(ctx, command, binds, env, timeout, expect=None):
+        if command == "shape-plan":
+            return [], [["plan", rel, mod, [f"Lib{-i}"]] for i, (rel, mod) in
+                        enumerate(zip(ctx.content, ctx.modules))]
+        run.emit(2, "LOG", "shape-budget", "组=" + os.path.basename(ctx.auditor_args[-1]))
+        [(mod, rel)] = json.loads(run.read(ctx.auditor_args[-1]))["files"]
+        findings = [["finding", "shape", rel, "1", "SHAPE_PARSE", "诊" * 1000]] if kind == "reds" else []
+        pos = 10**199 if kind == "bytes" else 1
+        return findings, [["file", rel, mod, 1], ["derive", rel, mod, pos, 0, 1, 0]]
+    def shape_budget_step(ctx):
+        real = run.run_auditor
+        run.run_auditor = shape_fixture
+        try:
+            return run.step_shape(ctx)
+        finally:
+            run.run_auditor = real
+    steps[4] = shape_budget_step
+if mode == "protect-system-path":
+    real_mkdir = run.mkdir
+    def guarded_mkdir(path, permission):
+        if path.startswith(("/usr/", "/etc/")):
+            raise run.Fault("PROBE", path, "不允许夹具写系统目录")
+        return real_mkdir(path, permission)
+    run.mkdir = guarded_mkdir
+if mode == "fetch-approved-infra":
+    # 非普通文件先会被预检判红；隔离测试取料的独立检查，直接给出已批准 infra 角色。
+    def fetch_approved(ctx):
+        ctx.prechecked_role = b"infra"
+        return run.step_fetch(ctx)
+    steps[1] = fetch_approved
 if mode == "manifest-large":
     def large_headers(ctx):
         prefix = "Chan/" + "/".join(["Long" + "x" * 96] * 4)
@@ -500,7 +608,7 @@ if mode.startswith("warm:"):
         shutil.copytree(mode[5:], ctx.trusted_dir + "/verification/auditor/.lake", symlinks=True)
         return real(ctx)
     steps[2] = warm
-sys.exit(run.main(argv, steps=steps, start=2 if mode == "bypass" else 1))
+sys.exit(run.main(argv, steps=steps, start=2 if mode in ("bypass", "fetch-approved-infra") else 1))
 '''
 
 
@@ -1764,12 +1872,13 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
         pairs = re.findall(r"^FM LOG (?:mount-limits|build) MOUNT (\S+) (\S+) (\d+) (\d+)$", r["err"], re.M)
         seen = {(stage, path): (int(error), int(size)) for stage, path, error, size in pairs}
         stages = ("headers", "shape-plan", "shape", "build", "env")
+        page = max(4096, os.sysconf("SC_PAGE_SIZE"))
         good = (r["rc"] == 0 and len(pairs) == len(seen) == 36 and
                 all(seen.get((stage, path), (-1, 0))[0] == errno.EROFS
                     for stage in stages for path in ("/", "/dev", "/proc", "/dev/pts")) and
                 all(seen.get((stage, "/dev/null")) == (0, 0) for stage in stages) and
-                all(seen.get((stage, "/dev/shm")) == (errno.EROFS, 4096) for stage in stages) and
-                all(seen.get((stage, "/tmp")) == ((0, 256 * 1024**2) if stage == "build" else (errno.EROFS, 4096))
+                all(seen.get((stage, "/dev/shm")) == (errno.EROFS, page) for stage in stages) and
+                all(seen.get((stage, "/tmp")) == ((0, 256 * 1024**2) if stage == "build" else (errno.EROFS, page))
                     for stage in stages) and seen.get(("build", ".lake")) == (0, 512 * 1024**2))
         mounts = check("S52 实测各步 /dev/shm 只读，第 4/5/7 步 /tmp 只读，第 6 步仅 /tmp、.lake 可写",
                        good, r, str(seen))
@@ -1867,6 +1976,114 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
                     reason in r["err"] and "step6: 内核已拒绝 unshare" not in r["err"])
             ok = check(f"S60 辅助器探针前退出 {rc}：SANDBOX 退 2，不报 BUILD_WFAIL", good, r) and ok
         return ok
+
+    @case("S61")
+    def _():
+        r = s.run("S61-kernel-inodes", lite_green, lite=True, mode="kernel-inodes", keep=True)
+        try:
+            evidence = re.findall(r"^FM LOG kernel-inodes INODE_ENOSPC (\S+) cap=(\d+) created=(\d+) "
+                                  r"bytes_available=True$", r["err"], re.M)
+            good = (r["rc"] == 0 and [(p, int(n)) for p, n, _ in evidence] == [("/tmp", 4096), (".lake", 20000)] and
+                    all(0 < int(count) < int(cap) for _, cap, count in evidence) and
+                    all(not os.listdir(os.path.join(r["work"], "step6", mount)) for mount in ("mnt-lake", "mnt-tmp")))
+            ok = check("S61 两处 tmpfs 实测 inode 耗尽即返回 ENOSPC，仍有数据块可用，私有挂载已回收",
+                       good, r, str(evidence))
+        finally:
+            rmtree(r["work"])
+        return ok
+
+    @case("S61b")
+    def _():
+        ok = True
+        for path, value in (("/tmp", 0), ("/tmp", 4097), (".lake", 0), (".lake", 20001)):
+            r = s.run("S61-probe-inode-cap", lite_green, lite=True, mode=f"probe-inodes:{path}:{value}")
+            good = (r["rc"] == 2 and r["faults"] == ["SANDBOX"] and last_step(r) == "build" and
+                    "没有生效的 tmpfs inode 硬限额" in r["err"] and "tmpfs/prlimit 已核对" not in r["err"])
+            ok = check(f"S61 {path} f_files={value}：探针阻止构建，SANDBOX 退 2", good, r) and ok
+        return ok
+
+    @case("S61c")
+    def _():
+        ok = True
+        for suffix in ("tmp", "lake"):
+            r = s.run("S61-watch-" + suffix, lite_green, lite=True, mode="disk-watch-" + suffix)
+            good = r["rc"] == 2 and r["faults"] == ["BUILD_DISK_LIMIT"] and "空间或 inode 耗尽／超限" in r["err"]
+            ok = check("S61 " + suffix + "：独立锁住构建巡检的 inode 兜底", good, r) and ok
+        return ok
+
+    @case("S62")
+    def _():
+        r = s.run("S62-seccomp", lite_green, lite=True)
+        good = (r["rc"] == 0 and "seccomp 已拒绝 memfd_create/shmget（EPERM）" in r["err"] and
+                "UID/GID 65534；辅助器不可调试" in r["err"])
+        return check("S62 沙箱内核以 EPERM 拒绝 memfd_create / shmget，随后非 root 构建并七步全绿", good, r)
+
+    @case("S63")
+    def _():
+        precheck = "formal_math/verification/precheck/precheck.py"
+        auditor_file = "formal_math/verification/auditor/lakefile.toml"
+        ok = True
+        for label, path in (("预检入口", precheck), ("审计器 Lake 入口", auditor_file)):
+            files = {name: data for name, data in s.lite_files.items() if name != path}
+            head = s.repo.commit(files, s.lite_base)
+            r = s.run("S63-entry-deleted", head, branch="infra/selftest", lite=True,
+                      extra=["--trusted-change-approved", "--until", "2"])
+            good = (r["rc"] == 1 and r["reds"] == {"TRUSTED_ENTRY_MISSING"} and last_step(r) == "fetch" and
+                    r["steps"][0] == ("1", "precheck", "GREEN") and f"TRUSTED_ENTRY_MISSING {path} " in r["out"])
+            ok = check(f"S63 已批准 infra 删除{label}，第 2 步静态判红", good, r) and ok
+        for label, mode in (("目录", b"40000"), ("符号链接", b"120000"), ("可执行文件", b"100755")):
+            folder, name = precheck.rsplit("/", 1)
+            tree = s.repo.git("rev-parse", s.lite_base + ":" + folder).strip()
+            raw = s.repo.git("cat-file", "tree", tree.decode())
+            original = s.repo.git("rev-parse", s.lite_base + ":" + precheck).strip()
+            oid = tree if mode == b"40000" else original
+            raw = raw.replace(entry(b"100644", name.encode(), original), entry(mode, name.encode(), oid), 1)
+            head = s.repo.commit(s.lite_files, s.lite_base, raw={folder: raw})
+            r = s.run("S63-entry-mode", head, branch="infra/selftest", lite=True, mode="fetch-approved-infra",
+                      extra=["--trusted-change-approved", "--until", "2"])
+            good = (r["rc"] == 1 and r["reds"] == {"TRUSTED_ENTRY_MISSING"} and last_step(r) == "fetch" and
+                    f"TRUSTED_ENTRY_MISSING {precheck} " in r["out"])
+            ok = check(f"S63 预检入口变为{label}，取料独立拒绝", good, r) and ok
+        return ok
+
+    @case("S64")
+    def _():
+        paths = ("/usr/local/fm-r12-workdir-rejected", "/etc/fm-r12-workdir-rejected")
+        ok = True
+        for path in paths:
+            r = s.run("S64-system-workdir", lite_green, lite=True, workdir=path, mode="protect-system-path",
+                      keep=True, extra=["--until", "1"])
+            good = (r["rc"] == 2 and r["faults"] == ["WORKDIR"] and not r["steps"] and
+                    "工作目录不得与沙箱系统挂载路径重叠" in r["err"])
+            ok = check(f"S64 {path} 在准备阶段即被拒绝，WORKDIR 退 2", good, r) and ok
+        return ok
+
+    @case("S65")
+    def _():
+        ok = True
+        for kind in ("reds", "count", "bytes", "fits"):
+            r = s.run("S65-shape-budget-" + kind, lite_green, lite=True, mode=f"shape-budget:{kind}",
+                      keep=True, extra=["--until", "5"])
+            try:
+                cert = os.path.join(r["work"], "trusted", "derived.json")
+                groups = r["err"].count("FM LOG shape-budget 组=")
+                if kind == "fits":
+                    records = json.loads(read(cert))
+                    good = (r["rc"] == 2 and not r["faults"] and groups > 2 and len(records) == groups and
+                            records == sorted(records) and "FM RESULT PARTIAL" in r["out"])
+                else:
+                    good = (r["rc"] == 2 and r["faults"] == ["SHAPE_LIMIT"] and last_step(r) == "shape" and
+                            groups == 2 and not os.path.exists(cert) and not r["reds"])
+                ok = check(f"S65 {kind}：跨组预算在追加前判定", good, r, f"已运行 {groups} 组") and ok
+            finally:
+                rmtree(r["work"])
+        return ok
+
+    @case("S66")
+    def _():
+        r = s.run("S66-probe-large-page", lite_green, lite=True, mode="probe-large-page")
+        return check("S66 第 6 步探针接受 64 KiB 页上的单页只读 /dev/shm",
+                     r["rc"] == 0 and "PROBE_PAGE_SIZE=65536" in r["err"], r)
 
     @case("S54")
     def _():
@@ -2587,6 +2804,123 @@ sys.exit(mod["main"](sys.argv[3:]))
         return ok
 
     cases.append(("U6", u6))
+
+    def u7():
+        runner = runpy.run_path(RUN)
+        watch = runner["check_proc_watch"]
+        watch.__globals__.update(proc_children=lambda pid: [61] if pid == 60 else [], SANDBOX_MAX_RSS_BYTES=6 * 1024)
+        fixture = {60: b"VmRSS:\t2 kB\nThreads:\t1\n", 61: b"VmRSS:\t2 kB\nThreads:\t1\n"}
+        def check_swap(swap):
+            watch.__globals__["read"] = lambda path: fixture[int(path.split("/")[2])] + (swap if "/61/" in path else b"")
+            try:
+                watch(SimpleNamespace(pid=60))
+            except runner["Fault"] as exc:
+                return exc.args[0]
+            return "GREEN"
+        actual = [check_swap(swap) for swap in (b"", b"VmSwap:\t2 kB\n", b"VmSwap:\t3 kB\n")]
+        good = actual == ["GREEN", "GREEN", "RESOURCE_LIMIT"]
+        os.write(1, ("%s\tU7 跨进程合计 VmRSS + VmSwap，等于配额放行，超过即拒绝：%s\n" %
+                     ("通过" if good else "失败", actual)).encode())
+        return good
+
+    cases.append(("U7", u7))
+
+    def u8():
+        from unittest.mock import patch
+        sysconf = os.sysconf
+        with patch.object(os, "sysconf", lambda name: 65536 if name == "SC_PAGE_SIZE" else sysconf(name)):
+            runner = runpy.run_path(RUN)
+        ctx = SimpleNamespace(prefix="/trusted-toolchain", repo_paths=[])
+        args = runner["sandbox_mounts"](ctx, [], build=False)
+        expected = [b"--size", b"65536", b"--tmpfs"]
+        good = runner["RO_TMPFS_BYTES"] == 65536 and all(
+            args[args.index(path) - 3:args.index(path)] == expected for path in (b"/tmp", b"/dev/shm", b"/dev/pts"))
+        os.write(1, ("%s\tU8 模拟 64 KiB 页：三处只读 tmpfs 挂载均按一页计算\n" %
+                     ("通过" if good else "失败")).encode())
+        return good
+
+    cases.append(("U8", u8))
+
+    def u9():
+        runner = runpy.run_path(RUN)
+        work = s.workdir("U9-binds")
+        trusted = os.path.join(work, "trusted")
+        os.makedirs(trusted)
+        alias = os.path.join(work, "alias")
+        os.symlink(trusted, alias)
+        try:
+            ctx = SimpleNamespace(workdir=work, trusted_dir=trusted, prefix="/trusted-toolchain", repo_paths=[])
+            mount = runner["sandbox_mounts"]
+            def outcome(build, extra):
+                try:
+                    mount(ctx, extra, build=build)
+                except runner["Fault"] as exc:
+                    return exc.args[0]
+                return "GREEN"
+            actual = [outcome(True, [("--ro-bind", src, "/test")])
+                      for src in (work, trusted, alias, alias + "/child")]
+            actual += [outcome(True, [("--ro-bind", work + "/audited", "/test")]),
+                       outcome(False, [("--ro-bind", trusted, "/test")])]
+            ctx.trusted_dir = "/usr/local/fm-trusted"
+            actual.append(outcome(True, []))
+            good = actual == ["SANDBOX"] * 4 + ["GREEN", "GREEN", "SANDBOX"]
+            os.write(1, ("%s\tU9 第 6 步拒绝间接暴露受信目录，包括系统挂载、祖先、别名与子目录：%s\n" %
+                         ("通过" if good else "失败", actual)).encode())
+            return good
+        finally:
+            rmtree(work)
+
+    cases.append(("U9", u9))
+
+    def u10():
+        import struct
+        runner = runpy.run_path(RUN)
+        select = runner["seccomp_policy"]
+        expected_numbers = {
+            "x86_64": (0xC000003E, [319, 447, 29, 425, 240, 248, 249, 250, 323, 321]),
+            "aarch64": (0xC00000B7, [279, 447, 194, 425, 180, 217, 218, 219, 282, 280]),
+        }
+        deny, allow = 0x00050000 | errno.EPERM, 0x7FFF0000
+        def evaluate(code, arch, nr):
+            instructions = list(struct.iter_unpack("=HBBI", code))
+            pc, value = 0, None
+            while pc < len(instructions):
+                op, yes, no, k = instructions[pc]
+                pc += 1
+                if op == 0x20:
+                    value = {0: nr, 4: arch}[k]
+                elif op == 0x15:
+                    pc += yes if value == k else no
+                elif op == 0x35:
+                    pc += yes if value >= k else no
+                elif op == 0x06:
+                    return k
+                else:
+                    raise AssertionError(op)
+            raise AssertionError("策略未返回")
+        good = True
+        for machine, (arch, numbers) in expected_numbers.items():
+            select.__globals__["os"] = SimpleNamespace(uname=lambda: SimpleNamespace(machine=machine))
+            policy = select()
+            code = runner["seccomp_bpf"](*policy)
+            good = (policy[0] == arch and sorted(policy[1].values()) == sorted(numbers) and
+                    all(evaluate(code, arch, nr) == deny for nr in numbers) and
+                    evaluate(code, arch, 1) == allow and evaluate(code, arch & ~(1 << 31), 1) == deny and
+                    (machine != "x86_64" or (
+                        all(evaluate(code, arch, nr) == deny for nr in (512, 547, 0x40000001)) and
+                        evaluate(code, arch, 548) == allow))) and good
+        select.__globals__["os"] = SimpleNamespace(uname=lambda: SimpleNamespace(machine="unsupported"))
+        try:
+            select()
+        except runner["Fault"] as exc:
+            good = exc.args[0] == "SANDBOX" and good
+        else:
+            good = False
+        os.write(1, ("%s\tU10 两种架构的 BPF 策略、拒绝兼容 ABI、拒绝未知架构\n" %
+                     ("通过" if good else "失败")).encode())
+        return good
+
+    cases.append(("U10", u10))
     return cases
 
 
@@ -2754,11 +3088,12 @@ MUTANTS = [
     ("判红后继续跑下一步", RUNNER, [("            if reds:\n                return 1 if finish(",
                               "            if reds and n == 7:\n                return 1 if finish(")], "S2,S6a"),
     ("第 6 步受信目录可见可写", RUNNER, [('("--ro-bind", helper, "/fm_step6.py")]',
-                                 '("--ro-bind", helper, "/fm_step6.py"), ("--bind", ctx.trusted_dir, ctx.trusted_dir)]')],
+       '("--ro-bind", helper, "/fm_step6.py"), ("--bind", ctx.trusted_dir, ctx.trusted_dir)]'),
+      ('if build and (inside(ctx.trusted_dir, real) or inside(real, ctx.trusted_dir)):', 'if False:')],
      "S22"),
     ("第 6 步被审工作区整个可写", RUNNER,
-     [('binds = [("--ro-bind", ctx.audited, ctx.audited),\n             ("--size"',
-       'binds = [("--bind", ctx.audited, ctx.audited),\n             ("--size"')],
+     [('binds = [("--ro-bind", ctx.audited, ctx.audited),\n             ("--bind"',
+       'binds = [("--bind", ctx.audited, ctx.audited),\n             ("--bind"')],
      "S7,S22"),
     ("第 7 步被审工作区可写", RUNNER,
      [('manifest_args(ctx, "env", ctx.modules)]\n    binds = [("--ro-bind", ctx.audited, ctx.audited),',
@@ -2767,12 +3102,10 @@ MUTANTS = [
                                               'b"--unshare-uts", b"--unshare-cgroup"')], "S22"),
     ("沙箱不清环境（去掉 --clearenv 且继承调用方环境）", RUNNER,
      [('args.append(b"--clearenv")', 'args += []'),
-      ('pass_fds=(writer,), env={"PATH": GIT_ENV["PATH"]})', 'pass_fds=(writer,), env=dict(os.environ))')],
+      ('pass_fds=(writer, policy), env={"PATH": GIT_ENV["PATH"]})', 'pass_fds=(writer, policy), env=dict(os.environ))')],
      "S22"),
     ("最小挂载退化为只读宿主根", RUNNER,
-     [('mounts += binds + [("--ro-bind", ctx.prefix, ctx.prefix)]',
-       'mounts = binds + [("--ro-bind", ctx.prefix, ctx.prefix)]'),
-      ('return [b"bwrap", b"--size"', 'return [b"bwrap", b"--ro-bind", b"/", b"/", b"--size"')], "S22"),
+     [('return [b"bwrap", *tmp_mount,', 'return [b"bwrap", b"--ro-bind", b"/", b"/", *tmp_mount,')], "S22"),
     ("去掉「产物目录顶层只许内容根」（R16）", RUNNER,
      [('rel.rsplit("/", 1)[1].split(".")[0] not in ROOT_NAMES:', "False:")], "S20"),
     ("去掉目录项类型检查：符号链接、管道等（R3、R15）", RUNNER,
@@ -2883,11 +3216,11 @@ MUTANTS = [
     ("允许 #guard_msgs 匹配告警或错误", SHAPE,
      [("if kind == `Lean.guardMsgsCmd && guardExpectsDiagnostic stx then", "if false then")], "H1"),
     ("不限制 .lake 可见逻辑字节数", RUNNER, [("total > byte_max or inodes > inode_max", "inodes > inode_max")], "S38"),
-    ("不限制 .lake inode 数", RUNNER, [('tmpfs_usage(root, os.fstatvfs(fd), byte_max, inode_max)',
+    ("构建不巡检 .lake inode", RUNNER, [('tmpfs_usage(root, os.fstatvfs(fd), byte_max, inode_max)',
                                          'tmpfs_usage(root, os.fstatvfs(fd), byte_max, 2**31)'),
-                                      ("total > byte_max or inodes > inode_max", "total > byte_max")], "S38"),
-    ("沙箱 /tmp 不设容量", RUNNER, [('b"--size", os.fsencode(str(tmp_bytes)), b"--tmpfs", b"/tmp"',
-                                      'b"--tmpfs", b"/tmp"')], "S38"),
+                                      ("total > byte_max or inodes > inode_max", "total > byte_max")], "S61c"),
+    ("沙箱 /tmp 不设容量", RUNNER, [('f"size={size},nr_inodes={inodes},mode=0755,nosuid,nodev"',
+        '(f"size={size}," if name != "mnt-tmp" else "") + f"nr_inodes={inodes},mode=0755,nosuid,nodev"')], "S38"),
     ("构建不设文件大小硬限", RUNNER,
      [(',\n            kernel_limit(b"fsize", resource.RLIMIT_FSIZE, BUILD_FILE_BYTES)', "")],
      "S38"),
@@ -2951,7 +3284,7 @@ MUTANTS = [
      [("if target_found is None and returns_to_source and dst != module:", "if False:")], "U3"),
     ("头部无宿主工作量上限", RUNNER, [("self.steps > CLOSURE_MAX_STEPS or ", "")], "S51"),
     ("共享内存 tmpfs 无容量上限", RUNNER,
-     [('b"--size", os.fsencode(str(READONLY_TMPFS_BYTES)), b"--tmpfs", b"/dev/shm",', 'b"--tmpfs", b"/dev/shm",')], "S52"),
+     [('b"--size", ro_size, b"--tmpfs", b"/dev/shm",', 'b"--tmpfs", b"/dev/shm",')], "S52"),
     ("沙箱根可写", RUNNER, [('b"--remount-ro", b"/", b"--remount-ro", b"/dev"', 'b"--remount-ro", b"/dev"')], "S52"),
     ("沙箱 /dev 可写", RUNNER, [('b"--remount-ro", b"/dev", ', '')], "S52"),
     ("宿主 Git 不设 packedGitLimit", RUNNER, [('b"-c", b"core.packedGitLimit=256m", ', '')], "S42"),
@@ -2964,9 +3297,11 @@ MUTANTS = [
      [("seen := seen.insert dep\n            libs := Std.TreeSet.union libs exportedLibs[dep]!",
        "seen := seen.insert dep")], "S54"),
     ("R9 第 6 步将宿主 .lake 直接绑定为可写", RUNNER,
-     [('--size", str(BUILD_LAKE_MAX_BYTES), "--tmpfs", lake_dir', '--bind", lake_dir, lake_dir')], "S38"),
+     [('("--bind", os.path.join(step6, "mnt-lake"), lake_dir)', '("--bind", lake_dir, lake_dir)'),
+      ('("--ro-bind", ctx.packages, packages),', '("--dir", packages), ("--ro-bind", ctx.packages, packages),')], "S38"),
     ("R9 第 6 步 .lake tmpfs 不设容量", RUNNER,
-     [('--size", str(BUILD_LAKE_MAX_BYTES), "--tmpfs", lake_dir', '--tmpfs", lake_dir')], "S38"),
+     [('f"size={size},nr_inodes={inodes},mode=0755,nosuid,nodev"',
+        '(f"size={size}," if name != "mnt-lake" else "") + f"nr_inodes={inodes},mode=0755,nosuid,nodev"')], "S38"),
     ("R9 构建辅助器仍可调试", RUNNER,
      [('if libc.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0 or libc.prctl(PR_GET_DUMPABLE, 0, 0, 0, 0) != 0:\n'
        '    raise SystemExit(2)\n', '')],
@@ -2989,12 +3324,12 @@ MUTANTS = [
      [('{header_fragment(dst, LIMIT - 5)}', '{dst}'),
       ('{header_fragment(dst, half)} 间接导入 {header_fragment(target_found, half)}', '{dst} 间接导入 {target_found}')], "S51"),
     ("R10 不限制头部诊断总字节", RUNNER, [("if self.red_bytes > HEADER_MAX_RED_BYTES:", "if False:")], "S51"),
-    ("R10 头部诊断按字符而非 UTF-8 字节计费", RUNNER, [('len(part.encode("utf-8")) for part in diagnostic',
-                                                        'len(part) for part in diagnostic')], "S51"),
+    ("R10 头部诊断按字符而非 UTF-8 字节计费", RUNNER, [('self.red_bytes += sum(len(part.encode("utf-8")) for part in diagnostic)',
+       'self.red_bytes += sum(len(part) for part in diagnostic)')], "S51"),
     ("R10 /dev/shm 可写", RUNNER, [('b"--remount-ro", b"/dev/shm",', '')], "S52"),
     ("R10 审计步骤 /tmp 可写", RUNNER, [('tmp_ro = [] if build else [b"--remount-ro", b"/tmp"]', 'tmp_ro = []')], "S52"),
     ("R10 第 6 步不巡检 /tmp inode", RUNNER,
-     [('tmpfs_usage("/tmp", os.statvfs("/tmp"), tmp, tmp_inodes)', 'tmpfs_usage("/tmp", os.statvfs("/tmp"), tmp, 2**31)')], "S38"),
+     [('tmpfs_usage("/tmp", os.statvfs("/tmp"), tmp, tmp_inodes)', 'tmpfs_usage("/tmp", os.statvfs("/tmp"), tmp, 2**31)')], "S61c"),
     ("R10 第 6 步不探测 Lake", RUNNER, [('for tool in ("lean", "lake"):', 'for tool in ("lean",):')], "S57"),
     ("R10 第 6 步探针只验退出码", RUNNER, [("if result.returncode or not matched:", "if result.returncode:")], "S57"),
     ("R10 prlimit 启动故障误判 BUILD_WFAIL", RUNNER,
@@ -3002,15 +3337,38 @@ MUTANTS = [
     ("R10 回退扫描不区分无关他用户进程", RUNNER, [('if owner == os.geteuid():', 'if True:')], "U6"),
     ("R10 回退扫描误放行同属主未知 PID", RUNNER, [('if owner == os.geteuid():', 'if False:')], "U6"),
     ("R10 略过不可读的进程树成员", RUNNER,
-     [('            if b"VmRSS" in status:', '            except PermissionError:\n                continue\n'
-       '            if b"VmRSS" in status:')], "U6"),
+     [('            for field in (b"VmRSS", b"VmSwap"):', '            except PermissionError:\n                continue\n'
+       '            for field in (b"VmRSS", b"VmSwap"):')], "U6"),
     ("R11 不禁止嵌套用户命名空间", RUNNER, [(' b"--disable-userns",', '')], "S58"),
     ("R11 第 6 步不核验嵌套命名空间", RUNNER, [("    probe_namespaces()\n", "")], "S58"),
     ("R11 在绑定挂载前把 /tmp 重挂为只读", RUNNER,
-     [('b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home",', 'b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home", *tmp_ro,'),
+     [('b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home"]', 'b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home", *tmp_ro]'),
       ('b"--remount-ro", b"/dev/shm", *tmp_ro]', 'b"--remount-ro", b"/dev/shm"]')], "S59"),
     ("R11 辅助器异常退出 1 误判 BUILD_WFAIL", RUNNER,
      [("if p.returncode == STEP6_BUILD_RED:", "if p.returncode in (1, STEP6_BUILD_RED):")], "S60"),
+    ("R12 两处可写 tmpfs 未设 nr_inodes", RUNNER, [(",nr_inodes={inodes}", "")], "S61"),
+    ("R12 探针不核对 f_files 硬限", RUNNER, [("if not 0 < vfs.f_files <= inodes:", "if False:")], "S61b"),
+    ("R12 不把 BPF 交给 bubblewrap", RUNNER, [('b"--add-seccomp-fd", fs(str(policy)), ', '')], "S62"),
+    ("R12 BPF 放行 memfd_create", RUNNER,
+     [("for nr in syscalls.values():", 'for nr in (nr for name, nr in syscalls.items() if name != "memfd_create"):')], "S62"),
+    ("R12 BPF 放行 shmget", RUNNER,
+     [("for nr in syscalls.values():", 'for nr in (nr for name, nr in syscalls.items() if name != "shmget"):')], "S62"),
+    ("R12 BPF 接受兼容 ABI", RUNNER, [("(eq, 1, 0, arch)", "(eq, 1, 1, arch)")], "U10"),
+    ("R12 宿主巡检不计 VmSwap", RUNNER, [('for field in (b"VmRSS", b"VmSwap"):', 'for field in (b"VmRSS",):')], "U7"),
+    ("R12 不查已批准候选的下一轮门禁入口", RUNNER, [("if missing:\n            return", "if False:\n            return")], "S63"),
+    ("R12 工作目录可与系统挂载重叠", RUNNER,
+     [('if any(inside(ctx.workdir, path) or inside(path, ctx.workdir) for path in system_paths):', 'if False:')], "S64"),
+    ("R12 第 6 步不检查绑定源与受信目录重叠", RUNNER,
+     [('if build and (inside(ctx.trusted_dir, real) or inside(real, ctx.trusted_dir)):', 'if False:')], "U9"),
+    ("R12 形状诊断不限制跨组总字节", RUNNER, [("if self.red_bytes > SHAPE_MAX_RED_BYTES:", "if False:")], "S65"),
+    ("R12 形状诊断不限长", RUNNER, [("diagnostic = source_diagnostic(code, path, line, detail)\n        self.red_bytes += sum(len(part.encode())",
+                                    'diagnostic = (code, path + ":" + str(line), detail)\n        self.red_bytes += sum(len(part.encode())')], "S65"),
+    ("R12 派生证书不限制跨组总条数", RUNNER, [("if len(self.cert) >= SHAPE_MAX_CERT_ENTRIES:", "if False:")], "S65"),
+    ("R12 派生证书不限制跨组总字节", RUNNER, [("if self.cert_bytes > SHAPE_MAX_CERT_BYTES:", "if False:")], "S65"),
+    ("R12 只读 tmpfs 容量固定 4 KiB", RUNNER, [('RO_TMPFS_BYTES = max(4096, os.sysconf("SC_PAGE_SIZE"))',
+                                            'RO_TMPFS_BYTES = 4096')], "U8"),
+    ("R12 第 6 步探针仍按 4 KiB 核对共享内存", RUNNER, [('shm = max(4096, os.sysconf("SC_PAGE_SIZE"))',
+                                                      'shm = 4096')], "S66"),
 ]
 
 
