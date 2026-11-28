@@ -130,6 +130,8 @@ class ReviewTarget:
     patch_id: str = ""
     review_contract: str = ""
     reuse_planned: bool = False  # 登记时判定可沿用（因而跳过总空间准入）；派发时只在此为真时才考虑沿用
+    registration_seq: int | None = None
+    prior_status_owner: str | None = None
 
     @property
     def key(self) -> str:
@@ -177,6 +179,19 @@ def _read(path: Path) -> dict:
     if not isinstance(value, dict):
         raise IdentityError("宿主回执不是对象")
     return value
+
+
+def registration_order(targets: list[dict], *, allow_single_legacy: bool = True) -> dict[str, int]:
+    """整个 PR 的登记必须形成全序，不能先按 base/head 筛掉含糊的历史。"""
+    ids = [target.get("run_id") for target in targets]
+    if any(not isinstance(run_id, str) or not run_id for run_id in ids) or len(set(ids)) != len(ids):
+        raise NeedsReconcile("PR 登记缺唯一 run 身份，无法确定最新登记轮")
+    if allow_single_legacy and len(targets) == 1 and "registration_seq" not in targets[0]:
+        return {targets[0]["run_id"]: 1}  # 单条旧记录可读；不据此给新登记编号。
+    seqs = [target["registration_seq"] for target in targets if type(target.get("registration_seq")) is int]
+    if sorted(seqs) != list(range(1, len(targets) + 1)):
+        raise NeedsReconcile("PR 登记序号缺失、重复或不连续，无法确定最新登记轮")
+    return {target["run_id"]: target["registration_seq"] for target in targets}
 
 
 def _save(path: Path, value: dict) -> None:
@@ -769,9 +784,43 @@ class StatusPublisher:
                 raise
             raise PublicationNeedsReconcile(f"success 已写入但写后复核失败，须对账：{error}") from error
 
+    def _require_pending(self, journal: Journal, description: str) -> None:
+        target = self.target
+        mark: dict[str, Any] = {"run_id": target.run_id, "effect": "status-pending"}
+        path = self.folder / "pending-publication-reconcile.json"
+        try:
+            pending = _read(journal.path("status-pending"))
+            result = pending["result"]
+            status_id = result["id"]
+            confirmed = (
+                pending["state"] == "done" and pending["what"]["target"]["run_id"] == target.run_id
+                and type(status_id) is int and status_id > 0
+                and result == {"id": status_id, "sha": target.head_sha, "state": "pending", "description": description}
+            )
+        except (IdentityError, OSError, ValueError, KeyError, TypeError):
+            confirmed = False
+        if not confirmed:
+            _save(path, {**mark, "precondition": "unconfirmed"})
+            raise PublicationNeedsReconcile("缺本轮已确认的 status-pending 回执，未发布终态")
+        current = latest_status(self.gateway, target.head_sha)
+        if (current is None or current["id"] != status_id
+                or not review_status_matches(current, bot=self.gateway.bot, sha=target.head_sha,
+                                             state="pending", description=description)):
+            _save(path, {**mark, "status_id": status_id})
+            raise PublicationNeedsReconcile("该 run 的状态已被覆盖，未发布终态")
+
+    def _may_take_pending(self, owner: dict) -> bool:
+        other, target = owner["target"], self.target
+        if other.get("pr_number") == target.pr_number:
+            seq = other.get("registration_seq")
+            return type(seq) is int and target.registration_seq is not None and 0 < seq < target.registration_seq
+        # 状态按仓库/head 共享；另一 PR 或执行器的拥有者不能与本 PR 序号比较。
+        return owner["run_id"] == target.prior_status_owner
+
     def publish(self, state: str, reused_from: str | None = None) -> dict:
         target = self.target
-        description = f"run={target.run_id} b={target.base_sha[:12]} h={target.head_sha[:12]} {state}"
+        prefix = f"run={target.run_id} b={target.base_sha[:12]} h={target.head_sha[:12]}"
+        description = f"{prefix} {state}"
         if reused_from:
             description += f" reuse={reused_from} p={target.patch_id[7:19]}"
         def probe() -> dict | None:
@@ -782,13 +831,7 @@ class StatusPublisher:
             return None
         def prepare() -> None:
             if state != "pending":
-                pending = journal.load("status-pending")
-                if pending is not None and pending["state"] == "done":
-                    current = latest_status(self.gateway, target.head_sha)
-                    if (current is None or current["id"] != pending["result"]["id"]
-                            or not review_status_matches(current, bot=self.gateway.bot, sha=target.head_sha,
-                                                        state="pending", description=pending["result"]["description"])):
-                        raise StatusReadbackSuperseded("status-pending", pending)
+                self._require_pending(journal, f"{prefix} pending")
             # 状态读回可能跨多页；最后一组远端读必须是发送准入。
             if state == "success":
                 self._prepare_success()
@@ -805,7 +848,7 @@ class StatusPublisher:
             owner = ownership.owner()
             if owner and owner["run_id"] != target.run_id:
                 if (state != "pending" or journal.load(effect) is not None
-                        or owner["target"]["registered_at_ns"] >= target.registered_at_ns):
+                        or not self._may_take_pending(owner)):
                     raise Stale("同一 head 已由更新的独审 run 接管，旧 run 不能覆盖其状态")
             if state == "pending" and (not owner or owner["run_id"] != target.run_id):
                 ownership.take(target.run_id, asdict(target))
@@ -871,8 +914,13 @@ class ExternalReview:
                 if (any(getattr(target, key) != value for key, value in current.items())
                         or self._merge_base(current) != target.merge_base_sha):
                     raise BindingDrift("冻结后 PR 坐标已漂移，未登记 attempt")
-                target = replace(target, registered_at_ns=time.time_ns())
-                _save(folder / "target.json", asdict(target))
+                order = registration_order(self._registered_targets(number), allow_single_legacy=False)
+                # target.json 本身是追加式登记账；序号和冻结目标同一次原子写入。
+                with head_status(self.state_root / "status-locks", target.repository_id, target.head_sha) as ownership:
+                    owner = ownership.owner()
+                    target = replace(target, registration_seq=len(order) + 1, registered_at_ns=time.time_ns(),
+                                     prior_status_owner=owner["run_id"] if owner else None)
+                    _save(folder / "target.json", asdict(target))
         return target
 
     def _merge_base(self, data: dict[str, Any]) -> str:
@@ -1066,8 +1114,10 @@ class ExternalReview:
             return None
         # 最新有效裁定：来源只能是同补丁最晚登记的那次真实双 PASS；在它之后登记的同补丁 run
         # （例如以 FAILED、STALE 收场的显式重审）只要不是 PASS，旧 PASS 就已被取代，不得复活。
+        order = registration_order([row["target"] for row in rows])
+
         def registered(row: dict) -> int:
-            return int(row["target"].get("registered_at_ns", 0))
+            return order[row["target"]["run_id"]]
         for row in sorted(rows, key=registered, reverse=True):
             saved, old = row["outcome"], row["target"]
             if (not saved or not self._settled(row) or old["run_id"] == target.run_id
@@ -1311,15 +1361,12 @@ class ExternalReview:
 
     def _superseded_on_head(self, target: ReviewTarget) -> bool:
         """同 head 上是否已有更晚登记的 attempt（显式重审）：有则本 run 的结论不再发布。"""
-        for path in (self.state_root / "runs").glob(f"r*-p{target.pr_number}-*/target.json"):
-            try:  # 只读 target.json；别的 run 的 outcome 损坏与此无关。读不了的无法证明同 head，跳过。
-                other = _read(path)
-                if (other.get("head_sha") == target.head_sha
-                        and int(other.get("registered_at_ns", 0)) > target.registered_at_ns):
-                    return True
-            except (OSError, ValueError, TypeError, IdentityError):
-                continue
-        return False
+        targets = self._registered_targets(target.pr_number)
+        order = registration_order(targets)
+        if target.run_id not in order:
+            raise NeedsReconcile("本轮不在 PR 登记账中")
+        return any(other["head_sha"] == target.head_sha and order[other["run_id"]] > order[target.run_id]
+                   for other in targets)
 
     def _publish_final(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher, result: dict) -> dict:
         """最终发布门（新审汇总、中断续发、STALE 恢复共用）：在 PR 锁内确认同 head 没有更晚登记的
@@ -1471,7 +1518,11 @@ class ExternalReview:
                     except (FileNotFoundError, IdentityError, ValueError) as error:
                         raise NeedsReconcile("仅补发要求既有 run 的完工结论") from error
                     states = {"PASS": "success", "BLOCK": "failure", "FAILED": "error"}
-                    if (saved.get("run_id") != target.run_id or saved.get("target") != asdict(target)
+                    try:
+                        saved_target = ReviewTarget(**saved["target"])
+                    except (KeyError, TypeError) as error:
+                        raise NeedsReconcile("仅补发的完工结论缺有效冻结目标") from error
+                    if (saved.get("run_id") != target.run_id or saved_target != target
                             or saved.get("state") not in states.values()
                             or states.get(str(saved.get("verdict"))) != saved["state"]):
                         raise NeedsReconcile("仅补发的完工结论与既有 run 不符")
@@ -1488,9 +1539,10 @@ class ExternalReview:
                 pending = Journal(folder / "effects").load("status-pending") if bound else None
                 recovering = pending is not None and pending["state"] in ("pending", "done")
                 if recovering:
-                    if self._superseded_on_head(target):
-                        raise Stale("同 head 已有更晚登记的 attempt，本 run 不再派发")
-                    publisher.publish("pending")  # 只读认回已有发送意图，不等资源准入、也不占续跑机会。
+                    with self._pr_lock(target.pr_number):
+                        if self._superseded_on_head(target):
+                            raise Stale("同 head 已有更晚登记的 attempt，本 run 不再派发")
+                        publisher.publish("pending")  # 只读认回已有发送意图，不等资源准入、也不占续跑机会。
                 reuse = self.reusable(target) if target.reuse_planned else None
                 if reuse is not None:
                     source, admission = reuse
@@ -1509,7 +1561,10 @@ class ExternalReview:
                     # 已派发的 reviewer 在自己的进程里照常跑到终态，额度回落后的重跑收养它。
                     self.admit_quota()
                 # publish 在写入前后重读冻结目标，head 变动则不会走到模型派发。
-                publisher.publish("pending")  # 已认回的 pending 在派工前也要复核仍是当前状态。
+                with self._pr_lock(target.pr_number):
+                    if self._superseded_on_head(target):
+                        raise Stale("同 head 已有更晚登记的 attempt，本 run 不再派发")
+                    publisher.publish("pending")  # 已认回的 pending 在派工前也要复核仍是当前状态。
                 claim_execution()  # pending 可能已经存在；启动/收养模型仍要认领一次。
                 outcomes = self.run_reviewers(target, folder)
                 if self._dispatched_unfinished(folder):  # 不变量：已派发 reviewer 全部到终态才汇总
@@ -1637,12 +1692,21 @@ class ExternalReview:
                 _save(folder / "outcome.json", refused)  # 已写下的迁移结论作废，磁盘回到 STALE
                 return refused
 
-    def status(self, number: int) -> list[dict]:
+    def _target_paths(self, number: int) -> list[Path]:
         if number <= 0:
             raise ValueError("PR 号必须是正整数")
+        return sorted((self.state_root / "runs").glob(f"r*-p{number}-*/target.json"))
+
+    def _registered_targets(self, number: int) -> list[dict]:
+        try:
+            return [_read(path) for path in self._target_paths(number)]
+        except (OSError, ValueError, IdentityError) as error:
+            raise NeedsReconcile("无法读全 PR 登记账") from error
+
+    def status(self, number: int) -> list[dict]:
         return [{"target": _read(p), "outcome": _read(p.with_name("outcome.json"))
                  if p.with_name("outcome.json").exists() else None}
-                for p in sorted((self.state_root / "runs").glob(f"r*-p{number}-*/target.json"))]
+                for p in self._target_paths(number)]
 
     def publication_needs_reconcile(self, registered: dict) -> bool:
         """检查当前 run 的同一笔挂起写或已确认后被覆盖的状态。"""
@@ -1654,6 +1718,8 @@ class ExternalReview:
             if (mark.get("run_id") != target.run_id
                     or effect not in ("status-pending", "status-success", "status-failure", "status-error")):
                 return False
+            if effect == "status-pending" and mark.get("precondition") == "unconfirmed":
+                return True
             pending = _read(Journal(folder / "effects").path(effect))
         except FileNotFoundError:
             return False

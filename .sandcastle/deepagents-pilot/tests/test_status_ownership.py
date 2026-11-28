@@ -47,9 +47,13 @@ class ExternalGateway:
 def external(v2, attempt):
     gateway = ExternalGateway(v2)
     (number,) = [n for n, pr in v2.github.pulls.items() if pr["state"] == "open"]
-    target = ReviewTarget(**load_target(gateway, number), merge_base_sha=v2.base, run_id=str(uuid.uuid4()),
-                          attempt=attempt, policy_version=POLICY, controller_code_head=check_controller(),
-                          registered_at_ns=time.time_ns())
+    data = load_target(gateway, number)
+    with external_review.head_status(v2.tmp / "status-locks", data["repository_id"], data["head_sha"]) as ownership:
+        owner = ownership.owner()
+        target = ReviewTarget(**data, merge_base_sha=v2.base, run_id=str(uuid.uuid4()), attempt=attempt,
+                              policy_version=POLICY, controller_code_head=check_controller(),
+                              registered_at_ns=time.time_ns(), registration_seq=attempt,
+                              prior_status_owner=owner["run_id"] if owner else None)
     return StatusPublisher(gateway, target, v2.tmp / "external" / target.key, v2.tmp / "status-locks")
 
 

@@ -156,20 +156,51 @@ def _numeric_id(item: dict) -> int:
     return value
 
 
-def _timeline_id(item: dict) -> str | int:
+def _github_object_ids(item: dict) -> tuple[int | str, ...]:
+    ids: list[int | str] = []
+    if item.get("id") is not None:
+        ids.append(_numeric_id(item))
+    if item.get("node_id") is not None:
+        node = item["node_id"]
+        if not isinstance(node, str) or not re.fullmatch(r"[A-Za-z0-9_+/\-]+={0,2}", node):
+            raise ValueError("GitHub node_id 无效")
+        ids.append(node)
+    if not ids:
+        raise ValueError("GitHub 对象缺身份")
+    return tuple(ids)
+
+
+def _timeline_ids(item: dict) -> tuple[object, ...]:
     event = item["event"]
-    if not isinstance(event, str) or not event:
+    if not isinstance(event, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*", event):
         raise ValueError("时间线缺事件类型")
-    if event != "committed":
-        return _numeric_id(item)
-    sha = item.get("sha")
-    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", sha):
-        raise ValueError("提交事件缺完整 SHA")
-    return sha.lower()
-
-
-def _latest_registration(rows: list[dict]) -> dict | None:
-    return max(rows, key=lambda row: row["target"]["registered_at_ns"], default=None)
+    if event == "committed":
+        sha = item.get("sha")
+        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", sha):
+            raise ValueError("提交事件缺完整 SHA")
+        return ((event, sha.lower()),)
+    if event == "cross-referenced":
+        # GitHub Timeline REST 不为交叉引用提供事件 ID；updated_at 可变，不作身份。
+        source, actor = item["source"], item.get("actor")
+        if source.get("type", "issue") != "issue":
+            raise ValueError("交叉引用缺 issue 来源")
+        issue_ids = _github_object_ids(source["issue"])
+        actor_ids = (None,) if actor is None else _github_object_ids(actor)
+        created = external_review.github_second(item["created_at"])
+        return tuple((event, created, issue, who) for issue in issue_ids for who in actor_ids)
+    if event in BASE_CHANGE_EVENTS:
+        _numeric_id(item)  # 改投必须保留正整数事件 ID；不能用 node_id 替代。
+    if event in ("line-commented", "commit-commented"):
+        # 这两种时间线对象可以只提供一组评论，而事件自身无 ID。
+        comments = item.get("comments")
+        if comments is not None:
+            if not isinstance(comments, list):
+                raise ValueError("时间线评论组无效")
+            nested = tuple((event, identifier) for comment in comments for identifier in _github_object_ids(comment))
+            if nested and item.get("id") is None and item.get("node_id") is None:
+                return nested
+            return (*_github_object_ids(item), *nested)
+    return _github_object_ids(item)  # 评论、审查等只读事件可用任一合法身份；有两种就验证两种。
 
 
 def human_gated(files: list[str]) -> dict[str, list[str]]:
@@ -242,7 +273,7 @@ class GhCli:
         return REPOSITORY_ID if self.repository.lower() == REPOSITORY.lower() else None
 
     def _inventory(self, path: str, key: str | None = None, *, capped: bool = False,
-                   identity: Callable[[dict], object] | None = None) -> list[dict]:
+                   identities: Callable[[dict], tuple[object, ...]] | None = None) -> list[dict]:
         """验页链、唯一身份、已声明总量；Actions 带查询条件时最多返回 1,000 条。"""
         resource, query = path.split("?", 1)
         endpoint = resource.removeprefix(f"repos/{self.repository}")
@@ -262,13 +293,14 @@ class GhCli:
                 raise ValueError("计数与分页不符")
             if capped and len(items) >= 1000:
                 raise ValueError("触及 Actions 查询上限")
-            ids = [(identity or _numeric_id)(item) for item in items]
+            ids = [identifier for item in items for identifier in (
+                identities(item) if identities is not None else (_numeric_id(item),))]
             if len(set(ids)) != len(ids):
                 raise ValueError("身份重复，分页不完整")
             return items
         except SourceUnreadable:
             raise
-        except (subprocess.CalledProcessError, KeyError, TypeError, ValueError) as error:
+        except (subprocess.CalledProcessError, AttributeError, KeyError, TypeError, ValueError) as error:
             raise EvidenceInsufficient(f"读不全 GitHub 分页：{resource}（{type(error).__name__}）") from error
 
     def open_pulls(self) -> OpenPullInventory:
@@ -305,9 +337,15 @@ class GhCli:
 
     def _review_check(self, number: int, state: dict[str, Any], statuses: list[dict],
                       review_runs: list[dict], publisher: tuple[int, str] = REVIEW_PUBLISHER) -> str | None:
-        frozen = {"pr_number": number, "repository_id": state["repository_id"], "head_sha": state["head"]}
-        rows = [row for row in review_runs if all(row["target"].get(k) == v for k, v in frozen.items())]
-        newest = _latest_registration(rows)
+        pr_binding = {"pr_number": number, "repository_id": state["repository_id"]}
+        registered_rows = [row for row in review_runs if all(row["target"].get(k) == v for k, v in pr_binding.items())]
+        try:
+            order = external_review.registration_order([row["target"] for row in registered_rows])
+        except external_review.NeedsReconcile:
+            return "superseded"
+        frozen = {**pr_binding, "head_sha": state["head"]}
+        rows = [row for row in registered_rows if row["target"].get("head_sha") == state["head"]]
+        newest = max(rows, key=lambda row: order[row["target"]["run_id"]], default=None)
         publications = {
             row["outcome"]["publication"]["id"]: row for row in rows
             if (row["outcome"] or {}).get("publication") and row["outcome"].get("verdict") != "STALE"
@@ -378,7 +416,7 @@ class GhCli:
             if (pr["base"]["ref"] != "main" or pr["base"]["repo"]["id"] != repository_id
                     or pr["head"]["repo"]["id"] != repository_id or pr["head"]["ref"] != ref):
                 raise EvidenceInsufficient(f"同源 PR #{pr['number']} 未始终指向本仓 main")
-            events = self._inventory(f"{prefix}/issues/{pr['number']}/timeline?per_page=100", identity=_timeline_id)
+            events = self._inventory(f"{prefix}/issues/{pr['number']}/timeline?per_page=100", identities=_timeline_ids)
             if any(event["event"] in BASE_CHANGE_EVENTS for event in events):
                 raise EvidenceInsufficient(f"同源 PR #{pr['number']} 有改投目标的历史事件")
 
@@ -492,7 +530,7 @@ class GhCli:
 
     def pr_files(self, number: int) -> list[dict[str, Any]]:
         return self._inventory(f"repos/{self.repository}/pulls/{number}/files?per_page=100",
-                               identity=lambda item: item["filename"])
+                               identities=lambda item: (item["filename"],))
 
     def disable_auto_merge(self, number: int) -> None:
         self._gh("pr", "merge", str(number), "-R", self.repository, "--disable-auto")
@@ -691,10 +729,19 @@ class Sweep:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy:
             return "running", None
-        runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
+        registered = self.lane.status(number)
+        try:
+            order = external_review.registration_order([row["target"] for row in registered])
+        except external_review.NeedsReconcile as error:
+            return "needs-reconcile", {"reason": str(error)}
+
+        def newest_registration(rows: list[dict]) -> dict | None:
+            return max(rows, key=lambda row: order[row["target"]["run_id"]], default=None)
+
+        runs = [row for row in registered if row["target"].get("head_sha") == head]
         current = [r for r in runs if r["target"].get("base_sha") == base]
-        row = _latest_registration(current)
-        latest = newest = _latest_registration(runs)
+        row = newest_registration(current)
+        latest = newest = newest_registration(runs)
         while newest is not None and newest is not row:
             run_id = newest["target"]["run_id"]
             # 旧 base 的无副作用 STALE 不占当前 base 的派审水位；不得遮掉更早但仍未决的轮次。
@@ -702,7 +749,7 @@ class Sweep:
                     or not self.lane.stale_without_publication(newest)):
                 break
             runs.remove(newest)
-            newest = _latest_registration(runs)
+            newest = newest_registration(runs)
         if newest is not row:
             return "needs-reconcile", {"run_id": newest["target"]["run_id"]} if newest else None
         if row is not None and self.lane.publication_needs_reconcile(row["target"]):
@@ -822,27 +869,28 @@ class Sweep:
                 armed = number in read_failed
                 observed_mount = False
 
-                def observe(state: dict[str, Any], number: int = number) -> None:
+                def mark_mount_unknown_or_present(number: int) -> None:
                     nonlocal observed_mount, repo_blocked
+                    observed_mount = repo_blocked = True
+                    if withdrawals.get(number, {}).get("auto_merge_withdrawn") is True:
+                        del withdrawals[number]
+
+                def observe(state: dict[str, Any], number: int = number) -> None:
                     if state.get("auto_merge") is not False:
-                        observed_mount = repo_blocked = True
-                        # 较新挂载推翻首撤成功；不要等后续必要证据读完才更新。
-                        if withdrawals.get(number, {}).get("auto_merge_withdrawn") is True:
-                            del withdrawals[number]
+                        mark_mount_unknown_or_present(number)
                     try:
                         external_review.parse_sha(state["head"])
                     except (KeyError, ValueError) as error:
                         raise SourceUnreadable("github PR head", error) from error
 
                 def read_mount_state(number: int = number) -> dict[str, Any]:
-                    nonlocal repo_blocked
                     try:
                         state = self.github.pr(number)
                         observe(state)
                         return state
                     except Exception:
                         # 失败的更新读数不能用初读或已成功的撤销倒证；本轮须停派，继续尽力撤销。
-                        repo_blocked = True
+                        mark_mount_unknown_or_present(number)
                         raise
 
                 try:

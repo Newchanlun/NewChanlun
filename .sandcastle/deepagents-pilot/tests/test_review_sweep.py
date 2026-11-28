@@ -224,10 +224,10 @@ def test_sweep_bypassing_late_stale_does_not_revive_superseded_current_base_run(
     folder = lane.state_root / "runs" / stale.key
     module._save(folder / "outcome.json", {"run_id": stale.run_id, "verdict": "STALE"})
     lane.gateway.pr["base"]["sha"] = new_base
-    assert stale.registered_at_ns > earlier.registered_at_ns
+    assert (earlier.registration_seq, stale.registration_seq) == (1, 2)
     assert acts(sweep.tick()) == ["launch"]
     assert host.spawned == [(1810, 2, earlier.head_sha)]
-    newest = max(lane.status(1810), key=lambda row: row["target"]["registered_at_ns"])
+    newest = max(lane.status(1810), key=lambda row: row["target"]["registration_seq"])
     assert newest["target"]["base_sha"] == new_base and newest["outcome"]["publication"]["state"] == "success"
 
 
@@ -1496,10 +1496,10 @@ def test_timeout_withdraws_native_auto_merge_and_merges_nothing(lane, capsys, wh
     assert ServeRound(sweep, clock=Clock())() is None
     lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
     assert lines[-1]["action"] == "round-skipped"
-    action = "fail-closed-withdraw" if where == "pr_files" else "native-auto-merge-withdrawal"
+    action = "fail-closed-withdraw"
     assert {"pr": 1810, "action": action, "auto_merge_withdrawn": True}.items() <= next(
         a for a in lines if a.get("pr") == 1810 and a["action"] == action).items()
-    assert github.calls == [("disable", 1810)] * (2 if where == "pr_files" else 1)
+    assert github.calls == [("disable", 1810)] * 2
 
 
 def test_auto_merge_state_missing_from_pull_list_counts_as_armed(lane):
@@ -1510,8 +1510,8 @@ def test_auto_merge_state_missing_from_pull_list_counts_as_armed(lane):
     github.pr = _hang
     with pytest.raises(SourceUnreadable) as caught:
         sweep.tick()
-    assert github.calls == [("disable", 1810)]
-    assert caught.value.actions[-1]["action"] == "native-auto-merge-withdrawal"
+    assert github.calls == [("disable", 1810)] * 2
+    assert caught.value.actions[-1]["action"] == "fail-closed-withdraw"
     assert caught.value.actions[-1]["auto_merge_withdrawn"] is True
 
 
@@ -2649,7 +2649,7 @@ def test_resume_limit_belongs_to_run_not_attempt_across_base_changes(lane, monke
             fault.setitem(lane.gateway.repository, "allow_auto_merge", True)
             with pytest.raises(module.external_review.EffectPending, match="保留 PASS 待补发"):
                 lane.review_pr(1810)
-        return max(lane.status(1810), key=lambda r: r["target"]["registered_at_ns"])["target"]["run_id"]
+        return max(lane.status(1810), key=lambda r: r["target"]["registration_seq"])["target"]["run_id"]
 
     sweep.spawn = spawn
     head = lane.gateway.pr["head"]["sha"]
@@ -3207,3 +3207,123 @@ def test_preclaim_app_error_cools_only_failed_run_and_preserves_resume(lane, mon
     now += module.timedelta(seconds=module.LAUNCH_BACKOFF_SECONDS)
     assert acts(sweep.tick()) == [f"resume-{work}"]
     assert exits[-1] == (1810, 0) and marker.exists()
+
+
+def test_clock_rollback_selects_quota_blocked_new_registration_not_old_pass(lane, monkeypatch):
+    with monkeypatch.context() as clock:
+        clock.setattr(module.external_review.time, "time_ns", lambda: 200)
+        first = lane.review_pr(1810)
+        clock.setattr(module.external_review.time, "time_ns", lambda: 100)
+        with monkeypatch.context() as quota:
+            def stopped():
+                raise module.external_review.EffectPending("额度已满")
+            quota.setattr(lane, "admit_quota", stopped)
+            with pytest.raises(module.external_review.EffectPending, match="额度已满"):
+                lane.review_pr(1810, 2)
+        second = next(r["target"] for r in lane.status(1810) if r["target"]["attempt"] == 2)
+        assert lane.gateway.sent == ["pending", "success"]
+        sweep, host, _ = make(lane, run=True)
+        assert acts(sweep.tick()) == ["resume-review"]
+        assert host.spawned == [(1810, 2, second["head_sha"])]
+        assert lane.gateway.sent == ["pending", "success", "pending", "success"]
+    assert [first["target"]["registration_seq"], second["registration_seq"]] == [1, 2]
+
+
+@pytest.mark.parametrize("history", ["mixed", "legacy", "tie", "gap", "boolean"])
+def test_ambiguous_registration_history_holds_pr_for_reconcile(lane, history):
+    # Geometry includes an older success and a newer registration without pending.
+    first = ReviewTarget(**lane.review_pr(1810)["target"])
+    second = lane.target(1810, 2)
+    paths = [lane.state_root / "runs" / t.key / "target.json" for t in (first, second)]
+    rows = [json.loads(p.read_text()) for p in paths]
+    if history in ("mixed", "legacy"):
+        rows[0].pop("registration_seq", None)
+    if history == "legacy":
+        rows[1].pop("registration_seq", None)
+    if history in ("tie", "gap", "boolean"):
+        rows[1]["registration_seq"] = {"tie": 1, "gap": 3, "boolean": True}[history]
+    for path, row in zip(paths, rows, strict=True):
+        path.write_text(json.dumps(row))
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    assert host.spawned == []
+    with pytest.raises(module.external_review.NeedsReconcile):
+        lane.target(1810, 3)
+    assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("fault", ["http", "timeout"])
+@pytest.mark.parametrize("failed_read", [1, 2])
+def test_latest_detail_failure_invalidates_successful_first_withdraw(lane, monkeypatch, fault, failed_read):
+    sweep, host, github = make(lane, run=False)
+    lane.gateway.pr["auto_merge"] = {}
+    real_pr = github.pr
+    reads = []
+
+    def read(number):
+        reads.append(number)
+        assert github.calls == [("disable", 1810)]
+        if len(reads) == failed_read:
+            lane.gateway.pr["auto_merge"] = {}  # A mount may reappear after the first withdrawal.
+            (_hang if fault == "timeout" else _raise)()
+        return real_pr(number)
+
+    monkeypatch.setattr(github, "pr", read)
+    if fault == "timeout":
+        with pytest.raises(SourceUnreadable) as caught:
+            sweep.tick()
+        actions = caught.value.actions
+    else:
+        actions = sweep.tick()
+    assert reads == [1810] * failed_read
+    assert github.calls == [("disable", 1810), ("disable", 1810)] and host.spawned == []
+    assert any(a.get("auto_merge_withdrawn") is True for a in actions)
+
+
+@pytest.mark.parametrize("defect", [None, "retarget", "retarget-node-only", "cross-no-issue-id",
+                                    "node-only-missing-id", "duplicate-cross", "duplicate-node",
+                                    "node-alias", "automatic-retarget"])
+def test_paginated_timeline_cross_reference_and_retarget_are_distinct(transition, monkeypatch, defect):
+    sweep, state, status, _, checks, puts = transition
+    timeline = f"repos/{REPOSITORY}/issues/1810/timeline"
+    cross = {"event": "cross-referenced", "created_at": "2026-11-27T00:00:00Z",
+             "source": {"type": "issue", "issue": {"id": 701, "node_id": "I_source"}},
+             "actor": {"id": 17, "node_id": "U_actor"}}
+    node_only = {"event": "line-commented", "node_id": "PRRC_thread"}
+    pages = [[{"event": "committed", "sha": "a" * 40}, cross, node_only],
+             [{"event": "commented", "id": 42, "node_id": "IC_comment"},
+              {"event": "reviewed", "node_id": "PRR_review"},
+              {"event": "subscribed", "id": 88},
+              {"event": "commit-commented", "comments": [{"id": 550, "node_id": "CC_comment"}]}]]
+    if defect in ("retarget", "retarget-node-only", "automatic-retarget"):
+        kind = "automatic_base_change_failed" if defect == "automatic-retarget" else "base_ref_changed"
+        pages[1].append({"event": kind, "node_id": "BRC_change",
+                         **({} if defect == "retarget-node-only" else {"id": 99})})
+    if defect == "cross-no-issue-id":
+        cross["source"]["issue"] = {"number": 42}
+    if defect == "node-only-missing-id":
+        node_only.pop("node_id")
+    if defect == "duplicate-cross":
+        pages[1].append({**cross, "updated_at": "2026-11-28T00:00:00Z"})
+    if defect == "duplicate-node":
+        pages[1].append(dict(node_only))
+    if defect == "node-alias":
+        pages[1].append({**node_only, "id": 43})
+    original = _gh_fake([status], checks, state=state, puts=puts, overrides={timeline: pages})
+    calls = []
+
+    def read(*args):
+        calls.append(args[-1])
+        return original(*args)
+
+    monkeypatch.setattr(sweep.github.checks.__self__, "_gh", read)
+    actions = sweep.tick()
+    assert sum(p.startswith(timeline) for p in calls) == 2 and puts == []
+    if defect is None:
+        report = next(a for a in actions if a["action"] == "check-report")
+        assert report["checks"]["ci-ok"] == report["checks"]["DevSkim"] == "success"
+    else:
+        report = next(a for a in actions if a["action"] == "evidence-insufficient")
+        if defect in ("retarget", "automatic-retarget"):
+            assert "改投" in report["reason"]
+        assert not any("/actions/" in p for p in calls)

@@ -158,11 +158,12 @@ def test_drift_prevents_publish_even_if_done(lane, field):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "locks")
+    publisher.publish("pending")
     publisher.publish("success")
     lane.gateway.pr[field]["sha"] = "e" * 40
     with pytest.raises(Stale):
         publisher.publish("success")
-    assert lane.gateway.sent == ["success"]
+    assert lane.gateway.sent == ["pending", "success"]
 
 
 def test_post_write_drift_is_stale_not_success(lane):
@@ -2204,7 +2205,7 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
         if "/commits/" in path and path.endswith("/statuses"):
             return httpx.Response(200, json=rows)
         assert request.method == "POST" and path == f"{repo_path}/statuses/{target.head_sha}"
-        rows.append({**json.loads(request.content), "id": 1, "sha": target.head_sha,
+        rows.insert(0, {**json.loads(request.content), "id": len(rows) + 1, "sha": target.head_sha,
                      "creator": {"login": identity.app_slug + "[bot]", "type": "Bot"},
                      "created_at": STATUS_TIME, "updated_at": STATUS_TIME, "target_url": None})
         return httpx.Response(201, json=rows[0])
@@ -2213,6 +2214,7 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
         client._token = "fixture"
         client._expires_at = 99999999999
         publisher = StatusPublisher(ReviewGateway(client), target, lane.state_root / "test", lane.state_root / "locks")
+        publisher.publish("pending")
         if other_mount not in ("clear", "clear-three-pages"):
             bad_last = other_mount in ("last-without-next", "truncated-after-first", "changed-last")
             reason = ("不是本仓紧邻页" if other_mount in rejected_links else
@@ -2230,7 +2232,8 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
         assert pages == ["1", "2", "3"] * 4  # 发送前与写后各取两遍稳定清单。
     else:
         assert pages == ["1", "2"] * (4 if other_mount == "clear" else 3 if other_mount.endswith("-then-clear") else 2)
-    assert [r["state"] for r in rows] == (["success"] if other_mount in ("clear", "clear-three-pages") else [])
+    assert [r["state"] for r in rows] == (["success", "pending"] if other_mount in ("clear", "clear-three-pages")
+                                         else ["pending"])
 
 
 def _change_success_admission(gateway, change):
@@ -2281,7 +2284,8 @@ def test_success_gates_after_latest_pending_status_pagination(lane, monkeypatch,
     monkeypatch.setattr(gateway.client, "_send", send)
     monkeypatch.setattr(gateway, "statuses", lambda sha: ReviewGateway.statuses(gateway, sha))
     if change is not None:
-        with pytest.raises(EffectPending):
+        error = module.PublicationNeedsReconcile if change == "superseded-pending" else EffectPending
+        with pytest.raises(error):
             publisher.publish("success")
         assert gateway.sent == ["pending"] and claims == []
         assert not (publisher.folder / "effects/status-success.json").exists()
@@ -2785,3 +2789,52 @@ def test_bound_resume_checks_latest_pending_without_falling_back(lane, monkeypat
     else:
         assert lane.review_pr(1810, **kwargs)["publication"]["state"] == "success"
         assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("receipt", ["missing", "pending", "reconciled_not_applied", "wrong-run"])
+def test_new_terminal_write_requires_own_confirmed_pending_receipt(lane, monkeypatch, receipt):
+    monkeypatch.setitem(lane.gateway.repository, "allow_auto_merge", True)
+    with pytest.raises(EffectPending, match="保留 PASS 待补发"):
+        lane.review_pr(1810)
+    monkeypatch.setitem(lane.gateway.repository, "allow_auto_merge", False)
+    [row] = lane.status(1810)
+    target = ReviewTarget(**row["target"])
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "effects" / "status-pending.json"
+    saved = json.loads(path.read_text())
+    if receipt == "missing":
+        path.unlink()
+    elif receipt == "wrong-run":
+        saved["what"]["target"]["run_id"] = str(uuid.uuid4())
+        path.write_text(json.dumps(saved))
+    else:
+        path.write_text(json.dumps({**saved, "state": receipt}))
+    # Even leaving the matching remote pending visible cannot replace the local receipt.
+    with pytest.raises(module.PublicationNeedsReconcile, match="pending"):
+        lane.review_pr(1810, expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                       expected_run_id=target.run_id, publish_only=True,
+                       claim_resume=lambda: pytest.fail("未取得发布准入不得认领"))
+    assert lane.gateway.sent == ["pending"]
+    assert not (folder / "effects" / "status-success.json").exists()
+    assert lane.publication_needs_reconcile(row["target"])
+    assert (folder / "pending-publication-reconcile.json").is_file()
+
+
+def test_legacy_single_registration_can_read_back_existing_terminal_without_pending(lane):
+    result = lane.review_pr(1810)
+    target = ReviewTarget(**result["target"])
+    folder = lane.state_root / "runs" / target.key
+    for name in ("target", "outcome"):
+        path = folder / f"{name}.json"
+        record = json.loads(path.read_text())
+        binding = record if name == "target" else record["target"]
+        binding.pop("registration_seq")
+        binding.pop("prior_status_owner")
+        path.write_text(json.dumps(record))
+    (folder / "effects" / "status-pending.json").unlink()
+
+    recovered = lane.review_pr(1810, expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                               expected_run_id=target.run_id, publish_only=True,
+                               claim_resume=lambda: pytest.fail("只读认回不得认领"))
+    assert recovered["publication"] == result["publication"]
+    assert lane.gateway.sent == ["pending", "success"]
