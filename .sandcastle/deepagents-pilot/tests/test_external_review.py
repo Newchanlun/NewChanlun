@@ -1,6 +1,7 @@
 import copy
 import hashlib
 import json
+import os
 import shlex
 import subprocess
 import sys
@@ -73,10 +74,12 @@ class Gateway:
         self.sent.append(state)
         if self.fault:
             raise OutcomeUnknown("已发送结果不明")
-        self.rows.insert(0, {"id": len(self.rows) + 1, "sha": sha, "context": context, "state": state,
-                             "description": description, "creator": {"login": self.bot, "type": "Bot"}})
+        row = {"id": len(self.rows) + 1, "sha": sha, "context": context, "state": state,
+               "description": description, "creator": {"login": self.bot, "type": "Bot"}}
+        self.rows.insert(0, row)
         if self.after_write:
             self.after_write()
+        return row
 
 
 @pytest.fixture(autouse=True)
@@ -293,7 +296,7 @@ def test_status_pagination_error_cannot_mean_absent_or_publish(lane):
 def test_set_status_retains_old_success_api():
     requests = []
     client = SimpleNamespace(identity=SimpleNamespace(repository="owner/repo"), bot_login="app[bot]",
-                             api=lambda method, path, **kw: requests.append((method, path, kw)))
+                             api=lambda method, path, **kw: requests.append((method, path, kw)) or SimpleNamespace(data={}))
     gateway = RepoGateway(client)
     gateway.create_status("a" * 40, "old", "description")
     gateway.set_status("b" * 40, CONTEXT, "error", "review failed")
@@ -1468,6 +1471,7 @@ def test_block_on_legacy_run_without_patch_id_still_vetoes_reuse(lane, env, monk
     legacy = json.loads(path.read_text())
     legacy.pop("patch_id"), legacy.pop("review_contract")
     path.write_text(json.dumps(legacy))
+    lane._registration_path(1810).unlink()  # 旧补丁身份原件来自尚无独立账本的部署。
     result = lane.review_pr(1810)
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
 
@@ -1607,8 +1611,9 @@ def test_block_run_with_unknown_patch_vetoes_reuse(lane, env, monkeypatch):
     path = lane.state_root / "runs" / ReviewTarget(**second["target"]).key / "target.json"
     legacy = json.loads(path.read_text())
     legacy.pop("patch_id"), legacy.pop("review_contract")
-    legacy["head_sha"] = "e" * 40                                   # 冻结 head 已不在对象库
+    legacy["merge_base_sha"] = "e" * 40  # 冻结 merge-base 已不在对象库，但目录身份未变。
     path.write_text(json.dumps(legacy))
+    lane._registration_path(1810).unlink()
     result = lane.review_pr(1810)
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
 
@@ -1891,6 +1896,7 @@ def _legacy_auth_stale(lane):
     (folder / "outcome.json").chmod(0o600)
     lane.gateway.rows = [r for r in lane.gateway.rows if r["state"] != "success"]
     (folder / "effects" / "status-success.json").unlink()  # 原件 effects 只有 status-pending
+    (folder / "status-success-response.json").unlink()
     return folder
 
 
@@ -2277,7 +2283,7 @@ def test_success_gates_after_latest_pending_status_pagination(lane, monkeypatch,
                 latest = statuses(target.head_sha)[0]
                 return httpx.Response(200, json=[{**latest, "id": latest["id"] + 1, "context": "DeepAgents/Review"}])
             _change_success_admission(gateway, change)
-        return httpx.Response(200, json=[])
+        return httpx.Response(200, json=statuses(target.head_sha)[1:])
 
     gateway.repo = module.REPOSITORY
     monkeypatch.setattr(gateway.client, "_request", read_setting)
@@ -2824,6 +2830,7 @@ def test_legacy_single_registration_can_read_back_existing_terminal_without_pend
     result = lane.review_pr(1810)
     target = ReviewTarget(**result["target"])
     folder = lane.state_root / "runs" / target.key
+    lane._registration_path(1810).unlink()  # 构造升级前没有独立账本的宿主。
     for name in ("target", "outcome"):
         path = folder / f"{name}.json"
         record = json.loads(path.read_text())
@@ -2838,3 +2845,158 @@ def test_legacy_single_registration_can_read_back_existing_terminal_without_pend
                                claim_resume=lambda: pytest.fail("只读认回不得认领"))
     assert recovered["publication"] == result["publication"]
     assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("contexts", [
+    ("deepagents/review",),
+    ("DeepAgents/ReView", "DEEPAGENTS/REVIEW"),
+    ("other/check",),
+])
+def test_success_requires_direct_pending_predecessor_across_pages(lane, monkeypatch, contexts):
+    gateway = lane.gateway
+    head = gateway.pr["head"]["sha"]
+    endpoint = f"/repos/{module.REPOSITORY}/commits/{head}/statuses"
+    read_pulls, statuses = gateway.client._send, gateway.statuses
+    injected_ids, post_pages = [], []
+
+    def read_page(method, path, token, *, params):
+        page = params["page"]
+        if path == endpoint:
+            # 每页一条，写后的第一页只有本轮 success，覆盖写只能在后续页发现。
+            rows = statuses(head)
+            if gateway.sent[-1:] == ["success"]:
+                post_pages.append(page)
+            link = f'<https://api.github.com{endpoint}?page={page + 1}>; rel="next"'
+            return httpx.Response(200, json=rows[page - 1:page], headers={"Link": link} if page < len(rows) else {})
+        if gateway.sent == ["pending"] and not injected_ids:
+            for context in contexts:
+                status_id = len(gateway.rows) + 1
+                gateway.rows.insert(0, {**gateway.rows[0], "id": status_id, "context": context, "state": "failure",
+                                        "description": "foreign", "creator": {"login": "another-app[bot]", "type": "Bot"}})
+                injected_ids.append(status_id)
+        return read_pulls(method, path, token, params=params)
+
+    gateway.repo = module.REPOSITORY
+    monkeypatch.setattr(gateway.client, "_send", read_page)
+    monkeypatch.setattr(gateway, "statuses", lambda sha: ReviewGateway.statuses(gateway, sha))
+    if contexts == ("other/check",):
+        assert lane.review_pr(1810)["publication"]["id"] == gateway.rows[0]["id"]
+    else:
+        with pytest.raises(module.PublicationNeedsReconcile, match="直接前驱"):
+            lane.review_pr(1810)
+        [row] = lane.status(1810)
+        target = ReviewTarget(**row["target"])
+        mark = module._read(lane.state_root / "runs" / target.key / "pending-publication-reconcile.json")
+        assert (mark["run_id"], mark["pending_status_id"], mark["status_id"]) == (
+            target.run_id, 1, gateway.rows[0]["id"])
+        assert mark["intervening_status_ids"] == injected_ids and mark["predecessor_status_id"] == injected_ids[-1]
+        assert lane.publication_needs_reconcile(row["target"]) and "publication" not in row["outcome"]
+        with pytest.raises(module.PublicationNeedsReconcile, match="写后复核已失败"):
+            lane.review_pr(1810)
+    assert post_pages[:len(gateway.rows)] == list(range(1, len(gateway.rows) + 1))
+    assert gateway.sent == ["pending", "success"]
+
+
+def test_success_does_not_claim_a_newer_duplicate_of_post_response(lane, monkeypatch):
+    gateway = lane.gateway
+
+    def duplicate():
+        if gateway.sent[-1] == "success":
+            gateway.rows.insert(0, {**gateway.rows[0], "id": 3})
+
+    monkeypatch.setattr(gateway, "after_write", duplicate)
+    with pytest.raises(module.PublicationNeedsReconcile, match="success 仍是最新"):
+        lane.review_pr(1810)
+    [row] = lane.status(1810)
+    target = ReviewTarget(**row["target"])
+    mark = module._read(lane.state_root / "runs" / target.key / "pending-publication-reconcile.json")
+    assert (mark["status_id"], mark["latest_status_id"]) == (2, 3)
+    assert "publication" not in row["outcome"]
+
+
+def test_success_resume_keeps_response_id_when_initial_readback_was_unavailable(lane, monkeypatch):
+    gateway = lane.gateway
+    read = gateway.statuses
+
+    def unreadable_after_success(sha):
+        if gateway.sent[-1:] == ["success"]:
+            raise IdentityError("write returned, readback unavailable")
+        return read(sha)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(gateway, "statuses", unreadable_after_success)
+        with pytest.raises(IdentityError, match="readback unavailable"):
+            lane.review_pr(1810)
+    [row] = lane.status(1810)
+    target = ReviewTarget(**row["target"])
+    folder = lane.state_root / "runs" / target.key
+    assert module._read(folder / "status-success-response.json") == {"run_id": target.run_id, "status_id": 2}
+    with pytest.raises(EffectPending, match="不能对账为未生效"):
+        lane.reconcile(target.run_id, "重复发送不应获准")
+    gateway.rows.insert(0, {**gateway.rows[0], "id": 3})
+    with pytest.raises(module.PublicationNeedsReconcile, match="success 仍是最新"):
+        lane.review_pr(1810)
+    path = folder / "pending-publication-reconcile.json"
+    raw = path.read_bytes()
+    assert (module._read(path)["status_id"], module._read(path)["latest_status_id"]) == (2, 3)
+    monkeypatch.setattr(gateway, "statuses", lambda sha: pytest.fail("已标记写后失败，不再读回"))
+    with pytest.raises(module.PublicationNeedsReconcile, match="写后复核已失败"):
+        lane.review_pr(1810)
+    assert path.read_bytes() == raw and gateway.sent == ["pending", "success"]
+
+
+def _track_fsync(monkeypatch):
+    calls = []
+    real_fsync = os.fsync
+
+    def record(fd):
+        info = os.fstat(fd)
+        calls.append((info.st_dev, info.st_ino))
+        real_fsync(fd)
+
+    monkeypatch.setattr(module.os, "fsync", record)
+    return calls
+
+
+def _inode(path):
+    info = path.stat()
+    return info.st_dev, info.st_ino
+
+
+def test_save_syncs_new_directory_entries_and_final_rename(tmp_path, monkeypatch):
+    calls = _track_fsync(monkeypatch)
+    file = tmp_path / "new" / "nested" / "record.json"
+    module._save(file, {"value": 1})
+    assert calls == [_inode(tmp_path), _inode(file.parent.parent), _inode(file), _inode(file.parent)]
+    assert json.loads(file.read_bytes()) == {"value": 1}
+
+
+def test_registration_syncs_ledger_before_run_directory_failure_and_never_reuses_slot(lane, monkeypatch):
+    calls = _track_fsync(monkeypatch)
+    mkdir = module._mkdir_durable
+    ledger = lane._registration_path(1810)
+
+    def interrupted(path):
+        if path.parent == lane.state_root / "runs":
+            assert not path.exists()
+            ledger_sync = [_inode(ledger), _inode(ledger.parent)]
+            assert any(calls[i:i + 2] == ledger_sync for i in range(len(calls) - 1))
+            assert module._read(ledger)["reservations"][0]["registration_seq"] == 1
+            raise OSError("injected run mkdir failure")
+        return mkdir(path)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(module, "_mkdir_durable", interrupted)
+        with pytest.raises(OSError, match="run mkdir"):
+            lane.target(1810, 1)
+    assert lane.status(1810) == [] and not lane.gateway.sent
+    assert (lane.state_root / "runs").is_dir() and not list((lane.state_root / "runs").iterdir())
+    assert _inode(lane.state_root) in calls
+    restarted = ExternalReview(lane.gateway, state_root=lane.state_root, checkout_root=lane.checkout_root, source=lane.source)
+    target = restarted.target(1810, 1)
+    path = restarted.state_root / "runs" / target.key / "target.json"
+    assert target.registration_seq == 2
+    assert calls[-6:] == [_inode(ledger), _inode(ledger.parent), _inode(restarted.state_root),
+                          _inode(path.parent.parent), _inode(path), _inode(path.parent)]
+    assert restarted.registration_status(1810)[1] == {target.run_id: 2}
+    assert restarted.target(1810, 2).registration_seq == 3

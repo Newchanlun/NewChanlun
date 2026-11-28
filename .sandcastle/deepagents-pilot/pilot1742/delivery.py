@@ -250,7 +250,7 @@ class RepoGateway:
         self.set_status(sha, context, "success", description)
 
     def set_status(self, sha: str, context: str, state: str, description: str,
-                   target_url: str | None = None) -> None:
+                   target_url: str | None = None) -> Any:
         if state not in ("pending", "success", "failure", "error"):
             raise ValueError("commit status state 无效")
         payload = {"state": state, "context": context, "description": description[:140]}
@@ -258,7 +258,7 @@ class RepoGateway:
             if not target_url.startswith("https://"):
                 raise ValueError("target_url 必须是可访问的 HTTPS URL")
             payload["target_url"] = target_url
-        self.client.api("POST", self._p(f"/statuses/{sha}"), json=payload)
+        return self.client.api("POST", self._p(f"/statuses/{sha}"), json=payload).data
 
 
 def _git_bytes(checkout: Path, *args: str) -> bytes:

@@ -2098,7 +2098,8 @@ def transition(lane, monkeypatch):
     records = [record]
     monkeypatch.setattr(github, "pr", cli.pr)
     monkeypatch.setattr(github, "checks", cli.checks)
-    monkeypatch.setattr(lane, "status", lambda number: records)
+    monkeypatch.setattr(lane, "registration_status", lambda number: (
+        records, module.external_review.registration_order([r["target"] for r in records])))
     monkeypatch.setattr(cli, "_gh", _gh_fake([status], checks, puts=puts, state=state))
     return sweep, state, status, records, checks, puts
 
@@ -3250,6 +3251,108 @@ def test_ambiguous_registration_history_holds_pr_for_reconcile(lane, history):
     with pytest.raises(module.external_review.NeedsReconcile):
         lane.target(1810, 3)
     assert lane.gateway.sent == ["pending", "success"]
+
+
+def _legacy_registrations(lane, rounds):
+    targets = [ReviewTarget(**lane.review_pr(1810, attempt)["target"]) for attempt in range(1, rounds + 1)]
+    lane._registration_path(1810).unlink()
+    paths = {}
+    for target in targets:
+        path = lane.state_root / "runs" / target.key / "target.json"
+        record = json.loads(path.read_bytes())
+        record.pop("registration_seq")
+        record.pop("prior_status_owner")
+        # 不按目录名、mtime 或 registered_at_ns 为旧轮补序。
+        record["registered_at_ns"] = 1000 - target.attempt
+        path.write_text(json.dumps(record, indent=3) + "\n")
+        paths[path] = path.read_bytes()
+    return paths
+
+
+@pytest.mark.parametrize("rounds", [1, 2])
+def test_old_registration_blocks_new_head_until_explicit_seal(lane, monkeypatch, capsys, rounds):
+    originals = _legacy_registrations(lane, rounds)
+    before = list(lane.gateway.sent)
+    git(lane.source, "commit", "--allow-empty", "-qm", "new head after upgrade")
+    head = lane.gateway.pr["head"]["sha"] = git(lane.source, "rev-parse", "HEAD")
+    sweep, host, _ = make(lane)
+    action, detail = sweep.decide(lane.gateway.pr, set(), 0)
+    assert action == "needs-reconcile" and "seal-legacy" in detail["reason"]
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    assert host.spawned == [] and lane.gateway.sent == before
+    with pytest.raises(module.external_review.NeedsReconcile, match="seal-legacy"):
+        lane.target(1810, 1)
+
+    # CLI 无凭据预览，再明确确认完整集合。
+    ext = module.external_review
+    monkeypatch.setattr(ext, "ExternalReview", lambda gateway: lane if gateway is None else pytest.fail("unexpected API"))
+    command = ["seal-legacy", "--pr", "1810"]
+    assert ext.main(command) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert preview["sealed"] is False and len(preview["originals"]) == rounds
+    assert not lane._registration_path(1810).exists()
+    assert ext.main([*command, "--expect-digest", preview["digest"]]) == 0
+    seal = json.loads(capsys.readouterr().out)
+    assert seal == {**preview, "sealed": True}
+    assert lane.seal_legacy(1810, preview["digest"]) == seal
+    assert ext._read(lane._registration_path(1810))["reservations"] == []
+    monkeypatch.setattr(ext.time, "time_ns", lambda: 1)
+    assert acts(sweep.tick()) == ["launch"]
+    assert host.spawned == [(1810, 1, head)] and lane.gateway.sent == before + ["pending", "success"]
+    rows, order = lane.registration_status(1810)
+    [new] = [row for row in rows if row["target"]["run_id"] in order]
+    assert new["target"]["registration_seq"] == 1 and new["outcome"]["publication"]["sha"] == head
+    assert acts(sweep.tick()) == ["done"]
+    assert {path: path.read_bytes() for path in originals} == originals
+
+
+@pytest.mark.parametrize("change", ["bytes", "missing"])
+def test_legacy_seal_binds_entire_original_inventory(lane, change):
+    originals = _legacy_registrations(lane, 2)
+    path = next(iter(originals))
+    preview = lane.seal_legacy(1810)
+
+    def change_original():
+        if change == "missing":
+            path.unlink()
+        else:
+            path.write_bytes(originals[path] + b"\n")
+
+    change_original()
+    with pytest.raises(module.external_review.NeedsReconcile, match="摘要"):
+        lane.seal_legacy(1810, preview["digest"])
+    assert not lane._registration_path(1810).exists()
+    path.write_bytes(originals[path])
+    assert lane.seal_legacy(1810, preview["digest"])["sealed"]
+    change_original()
+    sweep, host, _ = make(lane)
+    assert sweep.decide(lane.gateway.pr, set(), 0)[0] == "needs-reconcile"
+    assert acts(sweep.tick()) == ["needs-reconcile"] and host.spawned == []
+    with pytest.raises(module.external_review.NeedsReconcile, match="封存基线"):
+        lane.target(1810, 3)
+
+
+def test_sealed_old_round_is_read_only_and_fresh_attempt_can_take_same_head(lane):
+    [path] = _legacy_registrations(lane, 1)
+    raw = path.read_bytes()
+    legacy = json.loads(raw)
+    # 模拟旧部署留下的同 head owner（可能没有序号，也可能在 asdict 中为 null）。
+    owner = lane.state_root / "status-locks" / f'r{legacy["repository_id"]}-{legacy["head_sha"]}' / "publisher.json"
+    module.external_review._save(owner, {"target": legacy, "run_id": legacy["run_id"]})
+    expected = lane.seal_legacy(1810)["digest"]
+    with module.external_review._lock(path.parent, create=False):
+        with pytest.raises(module.external_review.EffectPending, match="持锁"):
+            lane.seal_legacy(1810, expected)
+    lane.seal_legacy(1810, expected)
+    with pytest.raises(module.external_review.NeedsReconcile, match="仅供读取"):
+        lane.review_pr(1810, 1)
+    with pytest.raises(module.external_review.NeedsReconcile, match="仅供读取"):
+        lane.reconcile(legacy["run_id"], "核验原件")
+    sweep, host, _ = make(lane)
+    assert acts(sweep.tick()) == ["launch"]
+    assert host.spawned == [(1810, 2, legacy["head_sha"])]
+    assert lane.gateway.sent == ["pending", "success", "pending", "success"]
+    assert path.read_bytes() == raw
 
 
 @pytest.mark.parametrize("fault", ["http", "timeout"])

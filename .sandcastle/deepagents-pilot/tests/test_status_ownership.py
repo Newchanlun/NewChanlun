@@ -41,7 +41,7 @@ class ExternalGateway:
         return self.inner.statuses(sha)
 
     def set_status(self, sha, context, state, description):
-        self.inner.set_status(sha, context, state, description)
+        return self.inner.set_status(sha, context, state, description)
 
 
 def external(v2, attempt):
@@ -173,3 +173,18 @@ def test_newer_external_success_keeps_delivered_executor_replay_quiet(v2):
     sent = posts(v2, rf".*/statuses/{head}")
     assert run.publish_candidate()["ok"]
     assert posts(v2, rf".*/statuses/{head}") == sent and states(v2, head) == ["success", "pending", "success"]
+
+
+def test_executor_and_external_publisher_share_same_head_write_lock(v2):
+    unit, head = interrupted(v2, "after_pr_before_receipt")
+    review = external(v2, 1)
+    locks = v2.tmp / "status-locks"
+    repository_id = review.target.repository_id
+    with external_review.head_status(locks, repository_id, head):
+        with pytest.raises(EffectPending, match="持锁"):
+            review.publish("pending")
+        with pytest.raises(EffectPending, match="持锁"):
+            v2.run(unit).publish_candidate()
+    assert posts(v2, rf".*/statuses/{head}") == 0
+    review.publish("pending")
+    assert states(v2, head) == ["pending"]

@@ -340,7 +340,8 @@ class GhCli:
         pr_binding = {"pr_number": number, "repository_id": state["repository_id"]}
         registered_rows = [row for row in review_runs if all(row["target"].get(k) == v for k, v in pr_binding.items())]
         try:
-            order = external_review.registration_order([row["target"] for row in registered_rows])
+            order = external_review.registration_order([row["target"] for row in registered_rows],
+                                                       allow_reserved_gaps=True)  # 调度器已核持久账本。
         except external_review.NeedsReconcile:
             return "superseded"
         frozen = {**pr_binding, "head_sha": state["head"]}
@@ -729,16 +730,16 @@ class Sweep:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy:
             return "running", None
-        registered = self.lane.status(number)
         try:
-            order = external_review.registration_order([row["target"] for row in registered])
+            registered, order = self.lane.registration_status(number)
         except external_review.NeedsReconcile as error:
             return "needs-reconcile", {"reason": str(error)}
 
         def newest_registration(rows: list[dict]) -> dict | None:
             return max(rows, key=lambda row: order[row["target"]["run_id"]], default=None)
 
-        runs = [row for row in registered if row["target"].get("head_sha") == head]
+        matching = [row for row in registered if row["target"].get("head_sha") == head]
+        runs = [row for row in matching if row["target"]["run_id"] in order]
         current = [r for r in runs if r["target"].get("base_sha") == base]
         row = newest_registration(current)
         latest = newest = newest_registration(runs)
@@ -756,6 +757,9 @@ class Sweep:
             return "needs-reconcile", {"run_id": row["target"]["run_id"]}
         if row is not None and (latest is not row or (row["outcome"] or {}).get("verdict") == "STALE"):
             row = None  # 不复活已被取代的登记；须为当前 base 新建最高水位的 attempt。
+        if row is None and any("registration_seq" not in old["target"] and old["target"]["run_id"] in order
+                               for old in registered):
+            return "needs-reconcile", {"reason": "PR 有未封存的旧登记；须先运行 seal-legacy，禁止新登记"}
         if row is not None and (row["outcome"] or {}).get("publication"):
             return "done", None
         if running >= self.max_running:
@@ -782,7 +786,7 @@ class Sweep:
                 return "needs-source-sync", None
         if row is not None:  # 中断：最新有效 run 只续跑一次
             return self._resume_once(number, head, row["target"], "review")
-        attempt = max((r["target"]["attempt"] for r in current), default=0) + 1
+        attempt = max((r["target"]["attempt"] for r in matching if r["target"].get("base_sha") == base), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
         marker = self.folder / f"p{number}-{head}-{base}-a{attempt}.launched"
@@ -1049,7 +1053,11 @@ class Sweep:
             return {"action": "head-moved", "now": state["head"], "armed": True}
         if state["base"] != base:
             return {"action": "base-moved", "armed": True}
-        runs = self.lane.status(number)
+        try:
+            rows, order = self.lane.registration_status(number)
+        except external_review.NeedsReconcile as error:
+            return {"action": "needs-reconcile", "reason": str(error), "armed": True}
+        runs = [row for row in rows if row["target"]["run_id"] in order]
         # 对账按实际发布者，独立于保护绑定和文件分类。
         published = any(row["target"].get("head_sha") == head and (row["outcome"] or {}).get("publication")
                         and row["outcome"].get("verdict") != "STALE" for row in runs)

@@ -14,9 +14,9 @@ export PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot
 
 发布 `deepagents/review` 用哪个 App 由 `IDENTITY_CONFIG` 文件决定（见「换用审查专用 App」），`--private-key` 必须是该 App 的私钥。本文其余命令示例同理。
 
-入口读取固定仓库 `Newchanlun/NewChanlun` 的 PR 身份，接受以 main 为目标的同仓库 open PR，包括 draft 和非 App 作者。fork 返回 `unsupported_head_repository`。可用 `--expect-head <完整 PR head SHA>` 约束登记、发布及派审；sweep 始终传入子进程准入的 head 和 `--require-non-draft`；App 侧不确认该 head 及非 draft 时，不登记新 run、不发 pending、不派模型，也不消费续跑机会。手动审查不传该开关仍可审阅 draft，但正式 success 只对非 draft 发布。续跑须同时传 `--expect-head`、`--expect-base <完整 base SHA>` 和 `--expect-run-id <既有 run UUID>`；续发再加 `--publish-only`，仅补发绑定 run 的既有完工结论。身份漂移、run 不存在或缺可补发的结论时返回 4（`needs-reconcile`），不新建 run、不发 pending、不派模型，也不消耗 sweep 按 run UUID 隔离的一次性续跑机会。sweep 子进程按该 run 与原 controller 身份原子登记绑定拒绝，调度器跳过该 run。既有 pending 发布日志先只读认回；远端仍不可见时返回 4 并保存绑定同一 run 和发送意图的对账记录，不消费续跑机会，调度器跳过该意图并把名额留给后续 PR。远端稍后可见时，运维用上述绑定参数直接重跑 `review-pr`（补发仍带 `--publish-only`）只读认回；核实请求确未生效时走 `reconcile`，该笔日志变更后旧对账记录不再阻挡。准入 API 暂时失败或 controller SHA 未变但工作区不洁，可重试，不记确定性拒绝。新发终态（含补发）须有本轮已确认的 `status-pending` 日志，且 Commit Status 完整分页按 context 归组后的最新状态与该 pending 一致；缺证或被覆盖即留对账记录，不认领、不发状态。只读认回已发终态无需该前置。新发正式 `success` 还要用绑定 App 紧前复核 `allow_auto_merge=false`、全仓完整稳定清单零挂载（含未知）及目标 PR 开放、非 draft、无挂载且冻结坐标一致。通过才认领补发标记并落盘发送意图；准入失败零 success，仍有效的 PASS 可按同 attempt 补发，不消费标记。写后读回同一状态并重过准入；不符或不可读时保留原状态 ID 与对账记录，不认作正式 PASS，也不重发状态。GitHub 读和写不是一个事务：运维须将仓库 auto-merge 设置、全仓原生挂载和目标 PR 就绪状态的变更入口与发布隔离（含 UI、API、自动化和 PR 作者）；维护这些入口前先暂停全部审查发布（含手动、sweep、沿用、补发），排空已发或结果未知的请求，复核关闭设置及全仓零挂载后才恢复。不能证明互斥或发现写后失配，暂停合入并对账；本入口不自动修改仓库设置。
+入口读取固定仓库 `Newchanlun/NewChanlun` 的 PR 身份，接受以 main 为目标的同仓库 open PR，包括 draft 和非 App 作者。fork 返回 `unsupported_head_repository`。可用 `--expect-head <完整 PR head SHA>` 约束登记、发布及派审；sweep 始终传入子进程准入的 head 和 `--require-non-draft`；App 侧不确认该 head 及非 draft 时，不登记新 run、不发 pending、不派模型，也不消费续跑机会。手动审查不传该开关仍可审阅 draft，但正式 success 只对非 draft 发布。续跑须同时传 `--expect-head`、`--expect-base <完整 base SHA>` 和 `--expect-run-id <既有 run UUID>`；续发再加 `--publish-only`，仅补发绑定 run 的既有完工结论。身份漂移、run 不存在或缺可补发的结论时返回 4（`needs-reconcile`），不新建 run、不发 pending、不派模型，也不消耗 sweep 按 run UUID 隔离的一次性续跑机会。sweep 子进程按该 run 与原 controller 身份原子登记绑定拒绝，调度器跳过该 run。既有 pending 发布日志先只读认回；远端仍不可见时返回 4 并保存绑定同一 run 和发送意图的对账记录，不消费续跑机会，调度器跳过该意图并把名额留给后续 PR。远端稍后可见时，运维用上述绑定参数直接重跑 `review-pr`（补发仍带 `--publish-only`）只读认回；核实请求确未生效时走 `reconcile`，该笔日志变更后旧对账记录不再阻挡。准入 API 暂时失败或 controller SHA 未变但工作区不洁，可重试，不记确定性拒绝。新发终态（含补发）须有本轮已确认的 `status-pending` 日志，且 Commit Status 完整分页按 context 归组后的最新状态与该 pending 一致；缺证或被覆盖即留对账记录，不认领、不发状态。只读认回已发终态不重跑发前门；未确认的 success 仍须证明写后顺序。新发正式 `success` 还要用绑定 App 紧前复核 `allow_auto_merge=false`、全仓完整稳定清单零挂载（含未知）及目标 PR 开放、非 draft、无挂载且冻结坐标一致。通过才认领补发标记并落盘发送意图；准入失败零 success，仍有效的 PASS 可按同 attempt 补发，不消费标记。写后读取全分页 Commit Status：同一 context 按 ASCII 不区分大小写归组，按创建秒和数值 ID 排序；刚写的 success 必须是最新一条，且直接前驱必须是本轮已确认的 pending。夹在两者间的任何同名状态都会连同刚写的 ID 落对账记录；写后顺序或准入不符，不确认正式 PASS，也不重发。本机执行器与手动、sweep、沿用、补发共用同仓同 head 的状态写锁；远端写入者不受此锁约束。GitHub 读和写不是一个事务：运维须将仓库 auto-merge 设置、全仓原生挂载和目标 PR 就绪状态的变更入口与发布隔离（含 UI、API、自动化和 PR 作者）；维护这些入口前先暂停全部审查发布（含手动、sweep、沿用、补发），排空已发或结果未知的请求，复核关闭设置及全仓零挂载后才恢复。不能证明互斥或发现写后失配，暂停合入并对账；本入口不自动修改仓库设置。
 
-登记锁内重读全部冻结坐标（含 base、head 和 merge-base），漂移即不写 `target.json`；通过后与 `registration_seq` 同次原子登记。每个 PR 从 1 起跨 base、head 和 attempt 递增；墙钟只作记录。重复、缺失或不连续的序号转 `needs-reconcile`。可读取单条旧登记和认回既有发布；继续登记前须先对账旧记录，不以墙钟补排。旧 base 的 STALE 仅在无状态发送或已证未生效、且无未决对账时不挡新 base，原登记保留。审阅范围为 `merge_base..head` 的完整修改，不只审最后一次提交。对象必须已在当前 controller 的本地对象库；缺失时返回 `needs_source_sync`，由原 owner 按其既有同步授权补齐。入口和 reviewer 都不 fetch。
+登记锁内重读冻结坐标（含 base、head 和 merge-base），漂移即不登记。通过后先在宿主状态根 `registration/p<PR号>.json` 持久预留下一序号，再落 `target.json`；文件和目录项均同步落盘。序号从 1 起跨 base、head 和 attempt 递增，预留后即使 run 目录未建也不回收；墙钟只作记录。重复、无账本证明的缺号或原件不符转 `needs-reconcile`。旧 base 的 STALE 仅在无状态发送或已证未生效、且无未决对账时不挡新 base。审阅范围为 `merge_base..head` 的完整修改；本地对象缺失时返回 `needs_source_sync`，由原 owner 按既有同步授权补齐，入口与 reviewer 都不 fetch。
 
 两位 reviewer 固定请求 `external_review.MODELS` 中的两个模型（常规为 `gpt-6.1-sol`、`claude-opus-5-5`；当前是下节的临时组合 `kimi-k3.1-pro`、`claude-opus-5-5`），各自独立 checkout、进程和新 session，不要求作者自报模型。模型字段记录 launcher 所选路由；实际上游模型身份仍须由独立路由证据确认。
 
@@ -134,7 +134,7 @@ HOST 切换步骤：
   --run-id <宿主生成的UUID> --note "<已核实的远端未生效事实>"
 ```
 
-`reconcile` 只变更本地待对账记录，不发布状态，也不接受 PASS 文件。
+`reconcile` 只变更本地待对账记录，不发布状态，也不接受 PASS 文件。 升级时先暂停并排空旧 controller。遇无序号旧登记，在当前部署运行 `"$VENV/bin/python" -m pilot1742.external_review seal-legacy --pr <PR号>` 预览完整 `target.json` 原件清单及摘要；核对后用同一命令加 `--expect-digest <预览的digest>` 确认。无需 App 凭据。封存保留旧文件字节不变，不按时间补序，封存轮转为只读档案，不能续跑或作为沿用来源；同补丁旧轮的未完结和 BLOCK 仍否决沿用。旧轮未封存且需要新登记时，sweep 返回 `needs-reconcile`，不派子进程。
 
 ## 查证据
 
@@ -148,7 +148,7 @@ HOST 切换步骤：
 | `<model>/supervisor.json`、`receipt.json` | 监督阶段、容器、物理隔离探针及终态 |
 | `<model>/events.jsonl`、`session.jsonl` | 实际 stdout 事件与独立 session 日志 |
 | `<model>/supervisor.log`、`stderr.log` | 宿主入口和模型诊断；SDK 异常仅记类别与阶段 |
-| `outcome.json`、`effects/*.json` | 双审结论与状态写入、读回、对账证据 |
+| `outcome.json`、`effects/*.json`、`status-success-response.json` | 双审结论与状态写入、读回、对账证据 |
 | `<model>/vm-trim.json` | 监督删卷后对 VM 跑 fstrim 的结果（trimmed / throttled / busy / skipped / failed），不进回执 |
 | `volume-reaper.jsonl`（state_root 下） | 派发前回收孤儿审阅卷与容器的记录；删了卷时含一行 `vm_trim` |
 
