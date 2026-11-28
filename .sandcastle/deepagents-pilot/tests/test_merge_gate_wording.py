@@ -104,3 +104,12 @@ def test_phase_a_checks_latest_registration_and_seals_cutoff_before_thaw():
                 < phase_a.index("全作者 Commit Status") < phase_a.index("才解冻"))
         for term in ("merge_intent", "send_grant"):
             assert term in text, term
+
+
+def test_phase_a_review_app_rollback_preserves_required_binding_and_pauses_merge():
+    lines = (REPO / ".sandcastle/deepagents-pilot/EXTERNAL-REVIEW.md").read_text().splitlines()
+    initial = next(line for line in lines if line.startswith("main 的 D5 检查"))
+    rollback = next(line for line in lines if line.startswith("回退："))
+    assert "只绑定专用审查 App `5664795`" in initial and "5486877" not in initial
+    assert "保留" in rollback and "专用审查 App `5664795`" in rollback
+    assert "暂停合入" in rollback and "不得将必需检查来源改回执行器 App `5486877`" in rollback

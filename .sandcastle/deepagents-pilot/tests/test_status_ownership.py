@@ -159,9 +159,13 @@ def test_newer_external_success_keeps_delivered_executor_replay_quiet(v2):
     run = v2.run(unit)
     head = v2.to_pass(run)
     assert run.publish_candidate()["ok"]
+    (number,) = v2.github.pulls
+    v2.github.pulls[number]["draft"] = False
     review = external(v2, 1)
     review.publish("pending")
     review.publish("success")
+    # 重新转回 draft 时执行器重验可过，但不能用自己的结果覆盖更新的审查状态。
+    v2.github.pulls[number]["draft"] = True
     sent = posts(v2, rf".*/statuses/{head}")
     assert run.publish_candidate()["ok"]
     assert posts(v2, rf".*/statuses/{head}") == sent and states(v2, head) == ["success", "pending", "success"]

@@ -14,9 +14,9 @@ export PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot
 
 发布 `deepagents/review` 用哪个 App 由 `IDENTITY_CONFIG` 文件决定（见「换用审查专用 App」），`--private-key` 必须是该 App 的私钥。本文其余命令示例同理。
 
-入口读取固定仓库 `Newchanlun/NewChanlun` 的 PR 身份，接受以 main 为目标的同仓库 open PR，包括 draft 和非 App 作者。fork 返回 `unsupported_head_repository`。可用 `--expect-head <完整 PR head SHA>` 约束登记、发布及派审；sweep 始终传入子进程准入的 head 和 `--require-non-draft`；App 侧不确认该 head 及非 draft 时，不登记新 run、不发 pending、不派模型，也不消费续跑机会。手动审查不传该开关仍接受 draft。续跑须同时传 `--expect-head`、`--expect-base <完整 base SHA>` 和 `--expect-run-id <既有 run UUID>`；续发再加 `--publish-only`，仅补发绑定 run 的既有完工结论。身份漂移、run 不存在或缺可补发的结论时返回 4（`needs-reconcile`），不新建 run、不发 pending、不派模型，也不消耗 sweep 按 run UUID 隔离的一次性续跑机会。sweep 子进程按该 run 与原 controller 身份原子登记绑定拒绝，调度器跳过该 run。既有 pending 发布日志先只读认回；远端仍不可见时返回 4 并保存绑定同一 run 和发送意图的对账记录，不消费续跑机会，调度器跳过该意图并把名额留给后续 PR。远端稍后可见时，运维用上述绑定参数直接重跑 `review-pr`（补发仍带 `--publish-only`）只读认回；核实请求确未生效时走 `reconcile`，该笔日志变更后旧对账记录不再阻挡。准入 API 暂时失败或 controller SHA 未变但工作区不洁，可重试，不记确定性拒绝。发布正式 `success` 前先用绑定 App 确认 `allow_auto_merge=false`，沿服务端 Link 完整枚举，确认全仓清单稳定且各遍均未见已知或未知挂载，最后再核设置与目标 PR。仅补发通过所有安全准入后才认领一次性标记并落盘发送意图；准入失败时保留本地 PASS 待同 attempt 补发，不消耗标记，也不写发送意图。
+入口读取固定仓库 `Newchanlun/NewChanlun` 的 PR 身份，接受以 main 为目标的同仓库 open PR，包括 draft 和非 App 作者。fork 返回 `unsupported_head_repository`。可用 `--expect-head <完整 PR head SHA>` 约束登记、发布及派审；sweep 始终传入子进程准入的 head 和 `--require-non-draft`；App 侧不确认该 head 及非 draft 时，不登记新 run、不发 pending、不派模型，也不消费续跑机会。手动审查不传该开关仍可审阅 draft，但正式 success 只对非 draft 发布。续跑须同时传 `--expect-head`、`--expect-base <完整 base SHA>` 和 `--expect-run-id <既有 run UUID>`；续发再加 `--publish-only`，仅补发绑定 run 的既有完工结论。身份漂移、run 不存在或缺可补发的结论时返回 4（`needs-reconcile`），不新建 run、不发 pending、不派模型，也不消耗 sweep 按 run UUID 隔离的一次性续跑机会。sweep 子进程按该 run 与原 controller 身份原子登记绑定拒绝，调度器跳过该 run。既有 pending 发布日志先只读认回；远端仍不可见时返回 4 并保存绑定同一 run 和发送意图的对账记录，不消费续跑机会，调度器跳过该意图并把名额留给后续 PR。远端稍后可见时，运维用上述绑定参数直接重跑 `review-pr`（补发仍带 `--publish-only`）只读认回；核实请求确未生效时走 `reconcile`，该笔日志变更后旧对账记录不再阻挡。准入 API 暂时失败或 controller SHA 未变但工作区不洁，可重试，不记确定性拒绝。发布正式 `success` 须先完成 Commit Status 分页、按 context 归组选最新并核对本轮 pending，再用绑定 App 紧前复核 `allow_auto_merge=false`、全仓完整稳定清单零挂载（含未知）及目标 PR 开放、非 draft、无挂载且冻结坐标一致。通过才认领补发标记并落盘发送意图；准入失败零 success，仍有效的 PASS 可按同 attempt 补发，不消费标记。写后读回同一状态并重过准入；不符或不可读时保留原状态 ID 与对账记录，不认作正式 PASS，也不重发状态。GitHub 读和写不是一个事务：运维须将仓库 auto-merge 设置、全仓原生挂载和目标 PR 就绪状态的变更入口与发布隔离（含 UI、API、自动化和 PR 作者）；维护这些入口前先暂停全部审查发布（含手动、sweep、沿用、补发），排空已发或结果未知的请求，复核关闭设置及全仓零挂载后才恢复。不能证明互斥或发现写后失配，暂停合入并对账；本入口不自动修改仓库设置。
 
-审阅冻结 base、head 和 merge-base，范围为 `merge_base..head` 的完整修改，不只审最后一次提交。对象必须已在当前 controller 的本地对象库；缺失时返回 `needs_source_sync`，由原 owner 按其既有同步授权补齐。入口和 reviewer 都不 fetch。
+登记锁内重读全部冻结坐标（含 base、head 和 merge-base），漂移即不写 `target.json`；旧 base 的 STALE 仅在无状态发送或已证未生效、且无未决对账时不挡新 base，原登记保留。审阅范围为 `merge_base..head` 的完整修改，不只审最后一次提交。对象必须已在当前 controller 的本地对象库；缺失时返回 `needs_source_sync`，由原 owner 按其既有同步授权补齐。入口和 reviewer 都不 fetch。
 
 两位 reviewer 固定请求 `external_review.MODELS` 中的两个模型（常规为 `gpt-6.1-sol`、`claude-opus-5-5`；当前是下节的临时组合 `kimi-k3.1-pro`、`claude-opus-5-5`），各自独立 checkout、进程和新 session，不要求作者自报模型。模型字段记录 launcher 所选路由；实际上游模型身份仍须由独立路由证据确认。
 
@@ -59,11 +59,11 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 - 一个非执行器拥有的 PR 走通双 PASS、同 head 的 App success 和读回。
 - 在隔离临时分支验证普通用户同名 success 不能满足 App 来源绑定，App 正控及新 head 负控成立。
 
-main 的 D5 检查启用由主控另行执行，保留已有保护。所需来源绑定为 `deepagents/review` 与发布它的 App id（缺省 `5486877`；换用审查专用 App 后为该 App 的 id，见下节），并保留 strict、enforce_admins；本 CLI 不修改 branch protection。首版仅接 main 目标，临时目标分支的来源测试需要主控独立受控测试工具。
+main 的 D5 检查启用由主控另行执行，保留已有保护。阶段 A 的必需检查 `deepagents/review` 只绑定专用审查 App `5664795`，并保留 strict、enforce_admins；本 CLI 不修改 branch protection。首版仅接 main 目标，临时目标分支的来源测试需要主控独立受控测试工具。
 
 ## 换用审查专用 App
 
-缺省时入口用执行器同一个 App（`newchanlun-deepagents-1742`，app_id `5486877`，installation `179444545`）发布 `deepagents/review`，执行器因此也持有能写这个必需状态的身份。审查专用 App `newchanlun-review-gate` 只给审查入口用，安装权限恰为 `TOKEN_PERMISSIONS`：metadata/read、contents/read、pull_requests/read、statuses/write。
+缺省时入口用执行器同一个 App（`newchanlun-deepagents-1742`，app_id `5486877`，installation `179444545`）发布 `deepagents/review`，这是历史兼容发布身份，不满足阶段 A 必需检查的来源绑定。审查专用 App `newchanlun-review-gate` 只给审查入口用，安装权限恰为 `TOKEN_PERMISSIONS`：metadata/read、contents/read、pull_requests/read、statuses/write。
 
 发布身份只有一个来源：固定文件 `external_review.IDENTITY_CONFIG`，即 `/Volumes/AgentStorage/issue1742-deepagents-pilot-20261027/external-review/app-identity.json`。没有命令行开关可以覆盖或漏传。凡是走 `review-pr` 的路径都读这个文件：手动 `review-pr`、`migrate-stale`，以及 `review_sweep` 派出的审查（它的 `run-review` 子进程在同一进程里调用 `external_review.main(["review-pr", ...])`）。`executor serve --review-sweep`（#2000）走的也是这一条。文件不存在时用执行器 App，行为与之前完全相同。文件存在但读不了（含悬空符号链接）、字段不合格或在 Git 检出内，入口一律以退出码 2 拒绝，不回退到执行器 App。执行器、Studio、`github_app` 核验 CLI 和 `deepagents-remote-facts.py` 不读这个文件，仍用执行器 App。
 
@@ -94,11 +94,11 @@ HOST 切换步骤：
    ```
 
    入口先核验身份再做任何事：app_id、slug、installation、仓库范围或权限集任一不符即退出码 2，不发状态。成功后在该 head 上读回 `deepagents/review`，`creator.login` 应为 `newchanlun-review-gate[bot]`。然后重启 `review_sweep` 循环，确认它派出的下一次审查发出的状态也是这个 bot。
-6. HOST 部署完成、并用新 App 发出至少一个真实状态之后，再由主控把 main 必需检查 `deepagents/review` 的来源 App 改为 `5664795`。顺序不能反：先改保护会让所有 PR 都卡在这项检查上。改的时候保留 strict 与 enforce_admins。改完后执行器 App 写的 `deepagents/review`（包括 `publish_candidate` 写的）不再满足必需检查，这正是切换的目的。改 branch protection 不由本 CLI 做。
+6. HOST 部署完成、并用新 App 发出至少一个真实状态之后，再由主控把 main 必需检查 `deepagents/review` 的来源 App 改为 `5664795`。切换期间暂停合入，直到专用 App 发布和必需检查来源均已验实。改的时候保留 strict 与 enforce_admins。改完后执行器 App 写的 `deepagents/review`（包括 `publish_candidate` 写的）不再满足必需检查，这正是切换的目的。改 branch protection 不由本 CLI 做。
 
 已沿用、已发布的旧 PASS 记录仍在本地历史里；同补丁新 head 沿用时以新 App 在新 head 上发布，不读旧状态的发布者。
 
-回退：删掉 `IDENTITY_CONFIG` 文件，审查入口的 `--private-key` 换回执行器私钥，并把必需检查来源改回 `5486877`。
+回退：保留 `main` 必需检查 `deepagents/review` 对专用审查 App `5664795` 的绑定及原分支保护；无法发布正式审查就暂停合入，修复专用 App 发布并验证后再恢复。不得将必需检查来源改回执行器 App `5486877`，也不得取消来源绑定。
 
 ## 看结果与恢复
 

@@ -126,6 +126,111 @@ def test_new_head_is_reviewed_without_operator(lane):
     assert len(host.spawned) == 1
 
 
+def _next_base_same_head(lane):
+    head, base = (lane.gateway.pr[side]["sha"] for side in ("head", "base"))
+    git(lane.source, "checkout", "-q", "--detach", base)
+    git(lane.source, "commit", "--allow-empty", "-qm", "advance main")
+    new_base = git(lane.source, "rev-parse", "HEAD")
+    git(lane.source, "checkout", "-q", "--detach", head)
+    return new_base
+
+
+def test_sweep_freeze_drift_only_on_main_leaves_no_stale_registration_and_launches_new_base(lane, monkeypatch):
+    sweep, _, github = make(lane, max_running=1)
+    new_base = _next_base_same_head(lane)
+    head, old_base = (lane.gateway.pr[side]["sha"] for side in ("head", "base"))
+    stub_review_app(lane, monkeypatch)
+    freeze = lane._frozen
+    exits = []
+
+    def spawn(number, attempt, expected, log, resume):
+        assert expected == head and resume is None
+        cmd = module.run_review_command(number, attempt, expected, "/k", resume)
+        exits.append(module.run_review(cmd[4:], github))
+        return 4000
+
+    def advance_during_freeze(data, attempt):
+        target = freeze(data, attempt)
+        if attempt > 0:
+            assert target.base_sha == old_base and target.head_sha == head
+            lane.gateway.pr["base"]["sha"] = new_base
+        return target
+
+    sweep.spawn = spawn
+    with monkeypatch.context() as patch:
+        patch.setattr(lane, "_frozen", advance_during_freeze)
+        assert acts(sweep.tick()) == ["launch"]
+    assert exits == [2] and lane.status(1810) == [] and lane.gateway.sent == []
+    assert not list((lane.state_root / "runs").glob("*/target.json"))
+    assert acts(sweep.tick()) == ["launch"]
+    [row] = lane.status(1810)
+    assert exits == [2, 0] and (row["target"]["base_sha"], row["target"]["head_sha"]) == (new_base, head)
+    assert row["target"]["merge_base_sha"] == old_base
+    assert row["outcome"]["publication"]["state"] == "success" and lane.gateway.sent == ["pending", "success"]
+    assert acts(sweep.tick()) == ["done"]
+
+
+@pytest.mark.parametrize("evidence", ["none", "done-pending", "ambiguous", "published", "binding-reconcile"])
+def test_sweep_old_base_stale_bypasses_only_runs_without_remote_effects_or_reconcile(lane, evidence):
+    sweep, host, _ = make(lane)
+    old = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / old.key
+    publisher = module.external_review.StatusPublisher(lane.gateway, old, folder, lane.state_root / "status-locks")
+    outcome = {"run_id": old.run_id, "verdict": "STALE"}
+    if evidence in ("done-pending", "published"):
+        publisher.publish("pending")
+        if evidence == "published":
+            outcome["publication"] = publisher.publish("success")
+    elif evidence == "ambiguous":
+        lane.gateway.fault = True
+        with pytest.raises(module.external_review.EffectPending):
+            publisher.publish("pending")
+        lane.gateway.fault = False
+    elif evidence == "binding-reconcile":
+        marker = module._run_state_path(sweep.folder, old.run_id, "reconcile.json")
+        module._save(marker, {"run_id": old.run_id})
+    module._save(folder / "outcome.json", outcome)
+    before = lane.status(1810)[0]
+    new_base = _next_base_same_head(lane)
+    lane.gateway.pr["base"]["sha"] = new_base
+
+    if evidence == "none":
+        assert acts(sweep.tick()) == ["launch"]
+        assert host.spawned == [(1810, 1, old.head_sha)]
+        new = next(row for row in lane.status(1810) if row["target"]["base_sha"] == new_base)
+        assert new["outcome"]["publication"]["state"] == "success"
+    else:
+        # 更晚的无副作用 STALE 也不能掩盖前轮已有状态或未决对账。
+        later = lane.target(1810, 2)
+        later_folder = lane.state_root / "runs" / later.key
+        module._save(later_folder / "outcome.json", {"run_id": later.run_id, "verdict": "STALE"})
+        lane.gateway.pr["base"]["sha"] = _next_base_same_head(lane)
+        sent = lane.gateway.sent[:]
+        [action] = sweep.tick()
+        assert action["action"] == "needs-reconcile" and action["run_id"] == old.run_id
+        assert host.spawned == [] and lane.gateway.sent == sent
+    assert next(row for row in lane.status(1810) if row["target"]["run_id"] == old.run_id) == before
+
+
+def test_sweep_bypassing_late_stale_does_not_revive_superseded_current_base_run(lane):
+    sweep, host, _ = make(lane)
+    old_base = lane.gateway.pr["base"]["sha"]
+    new_base = _next_base_same_head(lane)
+    lane.gateway.pr["base"]["sha"] = new_base
+    earlier = lane.target(1810, 1)
+    # 历史故障：B1 已冻结，B2 先登记，B1 随后落盘并记 STALE。不得续跑已被取代的 B2。
+    lane.gateway.pr["base"]["sha"] = old_base
+    stale = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / stale.key
+    module._save(folder / "outcome.json", {"run_id": stale.run_id, "verdict": "STALE"})
+    lane.gateway.pr["base"]["sha"] = new_base
+    assert stale.registered_at_ns > earlier.registered_at_ns
+    assert acts(sweep.tick()) == ["launch"]
+    assert host.spawned == [(1810, 2, earlier.head_sha)]
+    newest = max(lane.status(1810), key=lambda row: row["target"]["registered_at_ns"])
+    assert newest["target"]["base_sha"] == new_base and newest["outcome"]["publication"]["state"] == "success"
+
+
 def test_one_live_reviewer_per_pr_regardless_of_head(lane):
     """F5：同一 PR 已有审查进程在跑（不论它审哪个 head）就不再派发，免得重复派发撞 run 锁、误报 needs-operator。"""
     sweep, host, _ = make(lane, run=False)
@@ -400,9 +505,17 @@ def test_draft_at_app_handoff_refuses_sweep_without_spending_resume(lane, monkey
     assert not list((lane.state_root / "sweep").glob("*.resumes"))
     assert not list((lane.state_root / "sweep").glob("*.reconcile.json"))
     if work == "launch":
-        # 同一真实 CLI，操作员不传该开关仍可审 draft。
-        assert module.external_review.main(["review-pr", "--pr", "1810", "--private-key", "/k"]) == 0
+        # 手动仍可审 draft 并保留双 PASS；正式 success 须等 PR ready。
+        command = ["review-pr", "--pr", "1810", "--private-key", "/k"]
+        assert module.external_review.main(command) == 2
+        [row] = lane.status(1810)
+        assert row["outcome"]["verdict"] == "PASS" and "publication" not in row["outcome"]
+        assert len(row["outcome"]["reviews"]) == 2 and lane.gateway.sent == ["pending"]
+        stub_review_app(lane, monkeypatch)
+        lane.gateway.pr["draft"] = False
+        assert module.external_review.main(command) == 0
         assert lane.gateway.sent == ["pending", "success"]
+        assert lane.status(1810)[0]["target"]["run_id"] == row["target"]["run_id"]
 
 
 @pytest.mark.parametrize("obstacle", ["target-mounted", "other-head-mounted", "other-head-unknown",

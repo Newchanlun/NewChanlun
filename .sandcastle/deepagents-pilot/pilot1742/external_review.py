@@ -716,33 +716,58 @@ class StatusPublisher:
         require_ready(pr, self.require_non_draft)
         return pr
 
-    def _prepare_success(self) -> None:
+    def _check_success(self) -> None:
         target, client = self.target, self.gateway.client
         # 和 verify() 一样从已绑定安装的仓库根读取元数据；不另取凭据，也不扩大 token 权限。
         repo_path = f"/repos/{client.identity.repository}"
 
         def require_closed_setting() -> None:
             repository = client._request("GET", repo_path, client._ensure_token())
-            if repository.get("id") != target.repository_id or repository.get("allow_auto_merge") is not False:
+            if (not isinstance(repository, dict) or repository.get("id") != target.repository_id
+                    or repository.get("allow_auto_merge") is not False):
                 raise IdentityError("仓库 allow_auto_merge 未确认关闭")
 
         def require_unmounted_target() -> None:
-            if self.check_current().get("auto_merge", True) is not None:
+            pr = self.check_current()
+            require_ready(pr, True)
+            if pr.get("auto_merge", True) is not None:
                 raise IdentityError("目标 PR 有原生 auto_merge 挂载或其状态未知")
 
+        # 不能用枚举之后的关闭读数倒证枚举期间已关闭。
+        require_closed_setting()
+        inventory = stable_open_pulls(lambda page: _app_page(client, "/pulls", OPEN_PULL_PARAMS, page),
+                                      client.identity.repository, target.repository_id)
+        if inventory.observed_mounts:
+            raise IdentityError("全仓开放 PR 有原生 auto_merge 挂载或其状态未知")
+        require_unmounted_target()
+        require_listed_target(inventory.pulls, target.pr_number, target.head_sha)
+        require_closed_setting()
+        require_unmounted_target()
+
+    def _prepare_success(self) -> None:
         try:
-            # 不能用枚举之后的关闭读数倒证枚举期间已关闭。
-            require_closed_setting()
-            inventory = stable_open_pulls(lambda page: _app_page(client, "/pulls", OPEN_PULL_PARAMS, page),
-                                          client.identity.repository, target.repository_id)
-            if inventory.observed_mounts:
-                raise IdentityError("全仓开放 PR 有原生 auto_merge 挂载或其状态未知")
-            require_listed_target(inventory.pulls, target.pr_number, target.head_sha)
-            require_unmounted_target()
-            require_closed_setting()
-            require_unmounted_target()
+            self._check_success()
         except IdentityError as error:
             raise EffectPending(f"未发布 success；保留 PASS 待补发：{error}") from error
+
+    def _confirm_success(self, result: dict) -> None:
+        receipt = self.folder / "pending-publication-reconcile.json"
+        binding = {"run_id": self.target.run_id, "effect": "status-success", "status_id": result["id"]}
+        if receipt.exists():
+            mark = _read(receipt)
+            if "postcheck_error" in mark and all(mark.get(k) == v for k, v in binding.items()):
+                raise PublicationNeedsReconcile(f"success 写后复核已失败，须对账：{receipt}")
+        outcome = self.folder / "outcome.json"
+        if outcome.exists() and _read(outcome).get("publication") == result:
+            self.check_current()  # 完结回执只读核对，不用后来的仓库设置倒判历史发布。
+            return
+        try:
+            self._check_success()
+        except (IdentityError, EffectPending, Stale, ValueError, OSError) as error:
+            _save(receipt, {**binding, "postcheck_error": str(error)})
+            if isinstance(error, Stale):
+                raise
+            raise PublicationNeedsReconcile(f"success 已写入但写后复核失败，须对账：{error}") from error
 
     def publish(self, state: str, reused_from: str | None = None) -> dict:
         target = self.target
@@ -756,10 +781,6 @@ class StatusPublisher:
                 return {"id": latest["id"], "sha": target.head_sha, "state": state, "description": description}
             return None
         def prepare() -> None:
-            if state == "success":
-                self._prepare_success()
-            elif self.require_non_draft:
-                self.check_current()  # 只读状态探测之后、发送前再过 sweep 的 draft 门。
             if state != "pending":
                 pending = journal.load("status-pending")
                 if pending is not None and pending["state"] == "done":
@@ -768,6 +789,11 @@ class StatusPublisher:
                             or not review_status_matches(current, bot=self.gateway.bot, sha=target.head_sha,
                                                         state="pending", description=pending["result"]["description"])):
                         raise StatusReadbackSuperseded("status-pending", pending)
+            # 状态读回可能跨多页；最后一组远端读必须是发送准入。
+            if state == "success":
+                self._prepare_success()
+            elif self.require_non_draft:
+                self.check_current()
             # 只在 Journal 真要落盘发送意图时认领；只读认回及安全门失败都不耗机会。
             if self.claim_send is not None:
                 self.claim_send()
@@ -794,7 +820,10 @@ class StatusPublisher:
                     lambda: self.gateway.set_status(target.head_sha, CONTEXT, state, description),
                     prepare=prepare,
                     idempotent=False, what={"target": asdict(target), "context": CONTEXT, "state": state})
-            self.check_current()
+            if state == "success":
+                self._confirm_success(result)
+            else:
+                self.check_current()
             return result
 
 
@@ -838,24 +867,33 @@ class ExternalReview:
                     raise IdentityError("已有登记与预期 head 不符")
                 return previous
             with self._pr_lock(target.pr_number):
-                if expected_head_sha is not None or require_non_draft:
-                    load_target(self.gateway, number, expected_head_sha, require_non_draft=require_non_draft)
+                current = load_target(self.gateway, number, expected_head_sha, require_non_draft=require_non_draft)
+                if (any(getattr(target, key) != value for key, value in current.items())
+                        or self._merge_base(current) != target.merge_base_sha):
+                    raise BindingDrift("冻结后 PR 坐标已漂移，未登记 attempt")
                 target = replace(target, registered_at_ns=time.time_ns())
                 _save(folder / "target.json", asdict(target))
         return target
 
-    def _frozen(self, data: dict[str, Any], attempt: int) -> ReviewTarget:
-        """按 load_target 的结果冻结出 ReviewTarget（merge-base、补丁身份、controller 身份），不登记。"""
+    def _merge_base(self, data: dict[str, Any]) -> str:
         try:
             merge_base = _git(self.source, "merge-base", "--all", data["base_sha"], data["head_sha"]).decode().splitlines()
-            if len(merge_base) != 1:
-                raise IdentityError("merge-base 不唯一")
+        except subprocess.CalledProcessError:
+            raise IdentityError("needs_source_sync") from None
+        if len(merge_base) != 1:
+            raise IdentityError("merge-base 不唯一")
+        return str(parse_sha(merge_base[0]))
+
+    def _frozen(self, data: dict[str, Any], attempt: int) -> ReviewTarget:
+        """按 load_target 的结果冻结出 ReviewTarget（merge-base、补丁身份、controller 身份），不登记。"""
+        merge_base = self._merge_base(data)
+        try:
             _git(self.source, "cat-file", "-e", f'{data["head_sha"]}^{{commit}}')
-            patch = patch_identity(self.source, merge_base[0], data["head_sha"])
+            patch = patch_identity(self.source, merge_base, data["head_sha"])
         except subprocess.CalledProcessError:
             raise IdentityError("needs_source_sync") from None
         head = check_controller()
-        return ReviewTarget(**data, merge_base_sha=str(parse_sha(merge_base[0])), run_id=str(uuid.uuid4()),
+        return ReviewTarget(**data, merge_base_sha=merge_base, run_id=str(uuid.uuid4()),
                             attempt=attempt, policy_version=POLICY, controller_code_head=head,
                             registered_at_ns=time.time_ns(), patch_id=patch, review_contract=REVIEW_CONTRACT)
 
@@ -1625,6 +1663,18 @@ class ExternalReview:
             return "status_id" in mark and pending["result"]["id"] == mark["status_id"]
         return (pending["state"] == "pending" and pending["sent_at"] == mark.get("sent_at")
                 and pending["pid"] == mark.get("pid"))
+
+    def stale_without_publication(self, row: dict) -> bool:
+        """只放行有证据未发送状态且无未决对账的旧 base STALE；原件保留。"""
+        outcome = row["outcome"] or {}
+        if outcome.get("verdict") != "STALE" or "publication" in outcome:
+            return False
+        target = ReviewTarget(**row["target"])
+        if self.publication_needs_reconcile(row["target"]):
+            return False
+        journal = Journal(self.state_root / "runs" / target.key / "effects")
+        records = (journal.load(effect) for effect in ("status-pending", "status-success", "status-failure", "status-error"))
+        return all(record is None or record.get("state") == "reconciled_not_applied" for record in records)
 
     def reconcile(self, run_id: str, note: str) -> dict:
         if not note.strip() or not re.fullmatch(r"[a-f0-9-]{36}", run_id):

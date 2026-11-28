@@ -2227,10 +2227,99 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
     elif other_mount in ("truncated-after-first", "changed-last"):
         assert pages == ["1", "2"]
     elif other_mount == "clear-three-pages":
-        assert pages == ["1", "2", "3"] * 2
+        assert pages == ["1", "2", "3"] * 4  # 发送前与写后各取两遍稳定清单。
     else:
-        assert pages == ["1", "2"] * (3 if other_mount.endswith("-then-clear") else 2)
+        assert pages == ["1", "2"] * (4 if other_mount == "clear" else 3 if other_mount.endswith("-then-clear") else 2)
     assert [r["state"] for r in rows] == (["success"] if other_mount in ("clear", "clear-three-pages") else [])
+
+
+def _change_success_admission(gateway, change):
+    if change == "repository":
+        gateway.repository["allow_auto_merge"] = True
+    elif change == "same-head":
+        gateway.other_pulls.append({**gateway.pr, "number": 1811, "auto_merge": {}})
+    elif change == "draft":
+        gateway.pr["draft"] = True
+
+
+@pytest.mark.parametrize("change", ["repository", "same-head", "draft", "superseded-pending", None])
+def test_success_gates_after_latest_pending_status_pagination(lane, monkeypatch, change):
+    gateway = lane.gateway
+    target = lane.target(1810, 1)
+    publisher = StatusPublisher(gateway, target, lane.state_root / "runs" / target.key, lane.state_root / "status-locks")
+    publisher.publish("pending")
+    claims = []
+    publisher.claim_send = lambda: claims.append(True)
+    repo_calls, status_pages = [], []
+    endpoint = f"/repos/{module.REPOSITORY}/commits/{target.head_sha}/statuses"
+    read_repo, read_page, statuses = gateway.client._request, gateway.client._send, gateway.statuses
+
+    def read_setting(*args):
+        repo_calls.append(len(status_pages))
+        return read_repo(*args)
+
+    def send(method, path, token, *, params):
+        if path != endpoint:
+            return read_page(method, path, token, params=params)
+        assert (method, token, params["per_page"]) == ("GET", "fixture", 100)
+        page = params["page"]
+        status_pages.append(page)
+        if page == 1:
+            link = f'<https://api.github.com{endpoint}?page=2>; rel="next last"'
+            return httpx.Response(200, json=statuses(target.head_sha)[:1], headers={"Link": link})
+        assert page == 2
+        if len(status_pages) == 4:  # 第二次分页才是最终 pending 验证，不是终态认回探测。
+            assert not repo_calls
+            if change == "superseded-pending":
+                latest = statuses(target.head_sha)[0]
+                return httpx.Response(200, json=[{**latest, "id": latest["id"] + 1, "context": "DeepAgents/Review"}])
+            _change_success_admission(gateway, change)
+        return httpx.Response(200, json=[])
+
+    gateway.repo = module.REPOSITORY
+    monkeypatch.setattr(gateway.client, "_request", read_setting)
+    monkeypatch.setattr(gateway.client, "_send", send)
+    monkeypatch.setattr(gateway, "statuses", lambda sha: ReviewGateway.statuses(gateway, sha))
+    if change is not None:
+        with pytest.raises(EffectPending):
+            publisher.publish("success")
+        assert gateway.sent == ["pending"] and claims == []
+        assert not (publisher.folder / "effects/status-success.json").exists()
+        assert status_pages == [1, 2, 1, 2]
+        assert bool(repo_calls) == (change != "superseded-pending")
+    else:
+        assert publisher.publish("success")["state"] == "success"
+        assert gateway.sent == ["pending", "success"] and claims == [True]
+        assert status_pages == [1, 2, 1, 2, 1, 2]
+        assert repo_calls == [4, 4, 6, 6]
+
+
+@pytest.mark.parametrize("change", ["repository", "same-head", "draft"])
+def test_success_postcheck_failure_is_durable_and_never_claimed_as_pass(lane, monkeypatch, change):
+    gateway = lane.gateway
+
+    def after_write():
+        if gateway.sent[-1] == "success":
+            _change_success_admission(gateway, change)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(gateway, "after_write", after_write)
+        with pytest.raises(module.PublicationNeedsReconcile, match="已写入但写后复核失败"):
+            lane.review_pr(1810)
+    [row] = lane.status(1810)
+    target = ReviewTarget(**row["target"])
+    folder = lane.state_root / "runs" / target.key
+    event = json.loads((folder / "pending-publication-reconcile.json").read_text())
+    assert event["run_id"] == target.run_id and event["status_id"] == gateway.rows[0]["id"]
+    assert event["effect"] == "status-success" and event["postcheck_error"]
+    assert lane.publication_needs_reconcile(row["target"]) and "publication" not in row["outcome"]
+    gateway.repository["allow_auto_merge"] = False
+    gateway.other_pulls.clear()
+    gateway.pr["draft"] = False
+    with pytest.raises(module.PublicationNeedsReconcile, match="写后复核已失败"):
+        lane.review_pr(1810)
+    assert gateway.sent == ["pending", "success"]
+    assert lane.status(1810) == [row]
 
 
 @pytest.mark.parametrize(("link", "page", "next_page"), [
@@ -2324,6 +2413,24 @@ def test_expected_head_is_rechecked_after_freeze_before_registering(lane, monkey
         lane.review_pr(1810, expected_head_sha=expected)
     assert lane.status(1810) == [] and lane.gateway.sent == []
     assert not (lane.state_root / "runs/launches").exists()
+
+
+@pytest.mark.parametrize("field", ["head_ref", "merge_base_sha"])
+def test_register_requires_full_frozen_coordinates_even_for_manual_review(lane, monkeypatch, field):
+    freeze = lane._frozen
+
+    def change_during_freeze(*args):
+        target = freeze(*args)
+        if field == "head_ref":
+            lane.gateway.pr["head"]["ref"] = "other-label-for-same-head"
+        else:
+            monkeypatch.setattr(lane, "_merge_base", lambda _: target.head_sha)
+        return target
+
+    monkeypatch.setattr(lane, "_frozen", change_during_freeze)
+    with pytest.raises(module.BindingDrift, match="坐标已漂移，未登记"):
+        lane.target(1810, 1)
+    assert lane.status(1810) == [] and lane.gateway.sent == []
 
 
 def test_superseded_old_run_does_not_dispatch_models(lane):
