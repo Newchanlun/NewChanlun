@@ -10586,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..3876c3b 100644
+index e69de29..c202e86 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15599 @@
+@@ -0,0 +1,15635 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13799,13 +13799,14 @@ index e69de29..3876c3b 100644
 +		if err != nil {
 +			return false
 +		}
-+		itemID, okID := exactOptionalString(fields, "id")
++		itemID, hasItemID, okID := exactOptionalStringPresent(fields, "id")
 +		typ, ok1 := exactOptionalString(fields, "type")
 +		role, ok2 := exactOptionalString(fields, "role")
 +		phase, ok3 := exactOptionalString(fields, "phase")
 +		status, hasStatus, ok4 := exactOptionalStringPresent(fields, "status")
 +		itemRespID, hasItemRespID, okRespID := exactOptionalStringPresent(fields, "response_id")
 +		if !okID || !ok1 || !ok2 || !ok3 || !ok4 || !okRespID ||
++			(hasItemID && (itemID == "" || strings.TrimSpace(itemID) != itemID)) ||
 +			(hasStatus && (status == "" || strings.TrimSpace(status) != status)) ||
 +			strings.TrimSpace(typ) == "" ||
 +			len(itemID) > maxStrictIdentityBytes || len(itemRespID) > maxStrictIdentityBytes ||
@@ -13917,14 +13918,14 @@ index e69de29..3876c3b 100644
 +
 +func extractStrictItemIdentity(evFields, itemFields map[string]json.RawMessage) (itemKey, itemID string, outputIndex int64, hasOutputIndex bool, ok bool) {
 +	if itemFields != nil {
-+		idVal, okID := exactOptionalString(itemFields, "id")
-+		if !okID {
++		idVal, hasID, okID := exactOptionalStringPresent(itemFields, "id")
++		if !okID || (hasID && (idVal == "" || strings.TrimSpace(idVal) != idVal)) {
 +			return "", "", 0, false, false
 +		}
 +		itemID = idVal
 +	}
-+	evItemID, okEvItemID := exactOptionalString(evFields, "item_id")
-+	if !okEvItemID {
++	evItemID, hasEvItemID, okEvItemID := exactOptionalStringPresent(evFields, "item_id")
++	if !okEvItemID || (hasEvItemID && (evItemID == "" || strings.TrimSpace(evItemID) != evItemID)) {
 +		return "", "", 0, false, false
 +	}
 +	if itemID == "" {
@@ -17217,6 +17218,16 @@ index e69de29..3876c3b 100644
 +		c.taintStreamAnomaly()
 +		return
 +	case "response.failed", "response.incomplete", "response.cancelled", "response.canceled", "error":
++		if frame.hasRespOutput {
++			for idx, item := range frame.respItems {
++				canonKey, _, _, _, okBind := t.bindIdentity(item.ID, int64(idx), true)
++				if !okBind || !t.recordItemType(canonKey, item.Type) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++			}
++		}
 +		t.sawFailure = true
 +		t.resetTracking()
 +		if isConsumer {
@@ -17948,11 +17959,13 @@ index e69de29..3876c3b 100644
 +}
 +
 +func isExactPrivateRootStat(st unix.Stat_t) bool {
-+	return st.Mode&unix.S_IFMT == unix.S_IFDIR && st.Mode&0777 == 0700 && st.Uid == uint32(os.Geteuid())
++	return st.Mode&unix.S_IFMT == unix.S_IFDIR && st.Mode&07777 == 0700 && st.Uid == uint32(os.Geteuid())
 +}
 +
 +func isExactPrivateRootFileInfo(fi os.FileInfo) bool {
-+	return fi != nil && fi.IsDir() && fi.Mode()&os.ModeSymlink == 0 && fi.Mode().Perm() == 0700 && ownedByCurrentUser(fi)
++	return fi != nil && fi.IsDir() && fi.Mode()&os.ModeSymlink == 0 &&
++		fi.Mode()&(os.ModePerm|os.ModeSetuid|os.ModeSetgid|os.ModeSticky) == 0700 &&
++		ownedByCurrentUser(fi)
 +}
 +
 +func openVerifiedPrivateRoot(root string) (*os.Root, uint64, uint64, error) {
@@ -21319,7 +21332,30 @@ index e69de29..3876c3b 100644
 +	var createdSt unix.Stat_t
 +	cStatErr := unix.Fstatat(int(parentFD.Fd()), base, &createdSt, unix.AT_SYMLINK_NOFOLLOW)
 +	runtime.KeepAlive(parentFD)
-+	if cStatErr != nil || !isExactPrivateRootStat(createdSt) {
++	if cStatErr != nil {
++		return nil, 0, 0, 0, 0, ErrUnavailable
++	}
++	// On Linux, mkdirat inside a setgid parent inherits S_ISGID (yielding 02700). Strip any
++	// inherited special bits via Fchmod on the pinned newly-created dir fd so Go and Python
++	// agree on exact 0700 (zero special bits, owner rwx, zero group/other).
++	if createdRoot && createdSt.Mode&unix.S_IFMT == unix.S_IFDIR &&
++		createdSt.Uid == uint32(os.Geteuid()) &&
++		createdSt.Mode&0777 == 0700 && createdSt.Mode&07777 != 0700 {
++		childFD, openErr := unix.Openat(int(parentFD.Fd()), base, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
++		runtime.KeepAlive(parentFD)
++		if openErr != nil {
++			return nil, 0, 0, 0, 0, ErrUnavailable
++		}
++		var fdSt unix.Stat_t
++		if unix.Fstat(childFD, &fdSt) != nil || fdSt.Dev != createdSt.Dev || fdSt.Ino != createdSt.Ino ||
++			fdSt.Mode&unix.S_IFMT != unix.S_IFDIR || fdSt.Uid != uint32(os.Geteuid()) ||
++			unix.Fchmod(childFD, 0700) != nil || unix.Fstat(childFD, &createdSt) != nil {
++			_ = unix.Close(childFD)
++			return nil, 0, 0, 0, 0, ErrUnavailable
++		}
++		_ = unix.Close(childFD)
++	}
++	if !isExactPrivateRootStat(createdSt) {
 +		return nil, 0, 0, 0, 0, ErrUnavailable
 +	}
 +	if err := syncPinnedParentFD(parentFD, parentOfRoot); err != nil {
@@ -26190,10 +26226,10 @@ index e69de29..3876c3b 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..d7a29bd 100644
+index e69de29..39a5b9d 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,21374 @@
+@@ -0,0 +1,21564 @@
 +package preflightreceipt
 +
 +import (
@@ -47565,6 +47601,196 @@ index e69de29..d7a29bd 100644
 +		}
 +		if out, runErr := cmd.CombinedOutput(); runErr != nil {
 +			t.Fatalf("non-root helper failed: %v\n%s", runErr, string(out))
++		}
++	})
++}
++
++func TestR109FailureOutputConflictExplicitNullIDAndSetgid0700(t *testing.T) {
++	validRetrySSE := "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"msg_ok\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}}\n\n" +
++		"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r109_ok\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_ok\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++
++	// 1. Astra P1 #1 (PR #2280 R109): failure frames with response.output MUST validate existing
++	//    id/index/type bindings before resetting tracker state; conflicts taint the launch.
++	t.Run("failure_frame_output_id_and_type_conflicts_taint_launch", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r109-fail-conflict")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatal(err)
++		}
++		cases := []struct {
++			name        string
++			failFrame   string
++			wantValid   bool
++			wantSeal    SealStatus
++		}{
++			{
++				name:      "pos0_different_id_on_incomplete",
++				failFrame: `{"type":"response.incomplete","response":{"id":"r_fc1","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"msg_B","type":"message","role":"assistant","status":"incomplete","content":[]}]}}`,
++				wantValid: false,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "same_id_different_type_on_incomplete",
++				failFrame: `{"type":"response.incomplete","response":{"id":"r_fc2","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"msg_A","type":"web_search_call","status":"incomplete"}]}}`,
++				wantValid: false,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "matching_id_and_type_on_incomplete_retryable",
++				failFrame: `{"type":"response.incomplete","response":{"id":"r_fc3","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"msg_A","type":"message","role":"assistant","status":"incomplete","content":[]}]}}`,
++				wantValid: true,
++				wantSeal:  SealOK,
++			},
++		}
++		for i, tc := range cases {
++			launch := fmt.Sprintf("review-e1090001-2222-4333-8444-%012d", i+1)
++			sess := fmt.Sprintf("11111111-2222-4333-8444-%012d", i+9001)
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s BeginReview: %v", tc.name, err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s Start: %v", tc.name, err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("%s Do: %v", tc.name, err)
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			_ = resp.Body.Close()
++			if !col.ValidateStrictEvent("response.output_item.added", true, []byte(`{"type":"response.output_item.added","output_index":0,"item":{"id":"msg_A","type":"message","role":"assistant","status":"in_progress","content":[]}}`)) {
++				t.Fatalf("%s added frame unexpectedly failed", tc.name)
++			}
++			if got := col.ValidateStrictEvent("response.incomplete", true, []byte(tc.failFrame)); got != tc.wantValid {
++				t.Fatalf("%s ValidateStrictEvent(incomplete) = %v, want %v", tc.name, got, tc.wantValid)
++			}
++			ex.End()
++			col.Complete(false)
++			col.HandlerDone(false)
++
++			if tc.wantSeal == SealRejected {
++				if _, _, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol"); !errors.Is(err, ErrUnavailable) {
++					t.Fatalf("%s retry BeginReview = %v, want ErrUnavailable", tc.name, err)
++				}
++			} else {
++				ctx2, col2, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("%s retry BeginReview: %v", tc.name, err)
++				}
++				ctx2, ex2, err := col2.Start(ctx2, "codex", "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("%s retry Start: %v", tc.name, err)
++				}
++				cl2 := httptransport.Decorate(ctx2, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++					return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++				})})
++				req2, _ := http.NewRequestWithContext(ctx2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++				resp2, err := cl2.Do(req2)
++				if err != nil {
++					t.Fatalf("%s retry Do: %v", tc.name, err)
++				}
++				_, _ = io.Copy(io.Discard, resp2.Body)
++				_ = resp2.Body.Close()
++				observeStrictSSEForTest(col2, []byte(validRetrySSE))
++				ex2.End()
++				col2.Complete(true)
++				col2.HandlerDone(true)
++			}
++			if st := SealReview(root, launch, sess); st != tc.wantSeal {
++				t.Fatalf("%s SealReview = %v, want %v", tc.name, st, tc.wantSeal)
++			}
++		}
++	})
++
++	// 2. Astra P2 #2 (PR #2280 R109): explicit null or empty item id / item_id MUST be rejected,
++	//    while omitted id remains allowed.
++	t.Run("explicit_null_or_empty_item_id_rejected", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r109-null-id")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatal(err)
++		}
++		runCase := func(name, sse string) SealStatus {
++			launch := "review-e1090002-2222-4333-8444-" + name
++			sess := "11111111-2222-4333-8444-" + name
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s BeginReview: %v", name, err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s Start: %v", name, err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("%s Do: %v", name, err)
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			_ = resp.Body.Close()
++			observeStrictSSEForTest(col, []byte(sse))
++			ex.End()
++			col.Complete(true)
++			col.HandlerDone(true)
++			return SealReview(root, launch, sess)
++		}
++		if st := runCase("555555559101", "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r_id1\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":null,\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"); st != SealRejected {
++			t.Fatalf("explicit null id in response.completed = %v, want SealRejected", st)
++		}
++		if st := runCase("555555559102", "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r_id2\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"); st != SealRejected {
++			t.Fatalf("explicit empty id in response.completed = %v, want SealRejected", st)
++		}
++		if st := runCase("555555559103", "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":null,\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r_id3\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"); st != SealRejected {
++			t.Fatalf("explicit null id in output_item.done = %v, want SealRejected", st)
++		}
++		if st := runCase("555555559104", "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r_id4\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"); st != SealOK {
++			t.Fatalf("omitted id in response.completed = %v, want SealOK", st)
++		}
++	})
++
++	// 3. Sol P2 #2 + Astra P2 #4 (PR #2280 R109): reject existing setgid (02700) root dir, and
++	//    strip inherited setgid bit when creating a new root inside a setgid parent directory.
++	t.Run("setgid_existing_root_rejected_and_new_root_under_setgid_parent_stripped", func(t *testing.T) {
++		base := t.TempDir()
++		existingSGID := filepath.Join(base, "existing-sgid")
++		if err := os.Mkdir(existingSGID, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Chmod(existingSGID, 0700|os.ModeSetgid); err != nil {
++			t.Fatal(err)
++		}
++		if fi, err := os.Lstat(existingSGID); err == nil && fi.Mode()&os.ModeSetgid != 0 {
++			if err := ValidateConfiguredRoot(existingSGID); !errors.Is(err, ErrUnavailable) {
++				t.Fatalf("ValidateConfiguredRoot on existing 02700 root = %v, want ErrUnavailable", err)
++			}
++			if err := ensurePrivateRoot(existingSGID); !errors.Is(err, ErrUnavailable) {
++				t.Fatalf("ensurePrivateRoot on existing 02700 root = %v, want ErrUnavailable", err)
++			}
++		}
++
++		sgidParent := filepath.Join(base, "sgid-parent")
++		if err := os.Mkdir(sgidParent, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Chmod(sgidParent, 0700|os.ModeSetgid); err != nil {
++			t.Fatal(err)
++		}
++		newRoot := filepath.Join(sgidParent, "receipts")
++		if err := ensurePrivateRoot(newRoot); err != nil {
++			t.Fatalf("ensurePrivateRoot under setgid parent failed: %v", err)
++		}
++		fi, err := os.Lstat(newRoot)
++		if err != nil {
++			t.Fatalf("Lstat newRoot: %v", err)
++		}
++		if got := fi.Mode() & (os.ModePerm | os.ModeSetuid | os.ModeSetgid | os.ModeSticky); got != 0700 {
++			t.Fatalf("newRoot under setgid parent mode = %#o, want exact 0700", got)
 +		}
 +	})
 +}

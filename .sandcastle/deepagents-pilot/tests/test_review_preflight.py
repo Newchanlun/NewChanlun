@@ -3371,6 +3371,41 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 False,
             ),
             (
+                "added_message_mutated_to_web_search_in_done_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"it_t1","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"it_t1","type":"web_search_call","status":"completed"}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "added_message_mutated_to_web_search_in_completed_output_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"it_t2","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"it_t2","type":"web_search_call","status":"completed"}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "done_completed_regressing_to_in_progress_snapshot_rejected",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"m_reg","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"OK"}]}}\n\n'
+                    b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"m_reg","type":"message","role":"assistant","status":"in_progress","content":[]}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "done_completed_re_added_rejected",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"m_readd","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"OK"}]}}\n\n'
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"m_readd","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
                 "message_with_tool_specific_searching_status_rejected",
                 (
                     b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_s","type":"message","role":"assistant","status":"searching","content":[]}}\n\n'
@@ -3462,5 +3497,11 @@ def test_receipt_reader_requires_exact_0700_root_mode(tmp_path):
     os.chmod(root, 0o500)
     try:
         assert rlog.route_from_receipt(root, session, since=(now_ns / 1e9) - 1, wait=0) is None
+    finally:
+        os.chmod(root, 0o700)
+    os.chmod(root, 0o2700)
+    try:
+        if os.stat(root).st_mode & 0o2000:
+            assert rlog.route_from_receipt(root, session, since=(now_ns / 1e9) - 1, wait=0) is None
     finally:
         os.chmod(root, 0o700)

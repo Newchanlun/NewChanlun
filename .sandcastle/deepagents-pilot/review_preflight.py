@@ -527,8 +527,11 @@ def _output_item_has_invalid_structure(item: object) -> bool:
 def _bind_output_item(
     iid: str | None,
     idx: int | None,
+    item_type: str,
     item_id_to_idx: dict[str, int],
     idx_to_item_id: dict[int, str],
+    item_type_by_id: dict[str, str],
+    item_type_by_idx: dict[int, str],
 ) -> bool:
     if iid is not None and idx is not None:
         if iid in item_id_to_idx and item_id_to_idx[iid] != idx:
@@ -537,6 +540,18 @@ def _bind_output_item(
             return False
         item_id_to_idx[iid] = idx
         idx_to_item_id[idx] = iid
+    eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
+    eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
+    if eff_id is not None:
+        prev_t = item_type_by_id.get(eff_id)
+        if prev_t is not None and prev_t != item_type:
+            return False
+        item_type_by_id[eff_id] = item_type
+    if eff_idx is not None:
+        prev_t = item_type_by_idx.get(eff_idx)
+        if prev_t is not None and prev_t != item_type:
+            return False
+        item_type_by_idx[eff_idx] = item_type
     return True
 
 
@@ -1285,6 +1300,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             done_item_indices: set[int] = set()
             item_id_to_idx: dict[str, int] = {}
             idx_to_item_id: dict[int, str] = {}
+            item_type_by_id: dict[str, str] = {}
+            item_type_by_idx: dict[int, str] = {}
             data_lines: list[str] = []
             event_data_bytes = 0
             event_name: str | None = None
@@ -1395,9 +1412,15 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             for pos, it in enumerate(raw_output):
                                                 assert isinstance(it, dict)
                                                 if not _bind_output_item(
-                                                    _valid_item_id(it), pos, item_id_to_idx, idx_to_item_id
+                                                    _valid_item_id(it),
+                                                    pos,
+                                                    it["type"],
+                                                    item_id_to_idx,
+                                                    idx_to_item_id,
+                                                    item_type_by_id,
+                                                    item_type_by_idx,
                                                 ):
-                                                    detail = "response.incomplete 输出项 ID 与 output_index 冲突"
+                                                    detail = "response.incomplete 输出项身份或类型冲突"
                                                     break
                                 if detail is None and terminal == "response.completed":
                                     if saw_failed_output_item:
@@ -1416,8 +1439,16 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             for pos, it in enumerate(raw_output):
                                                 assert isinstance(it, dict)
                                                 iid = _valid_item_id(it)
-                                                if not _bind_output_item(iid, pos, item_id_to_idx, idx_to_item_id):
-                                                    detail = "response.completed 输出项 ID 与 output_index 冲突"
+                                                if not _bind_output_item(
+                                                    iid,
+                                                    pos,
+                                                    it["type"],
+                                                    item_id_to_idx,
+                                                    idx_to_item_id,
+                                                    item_type_by_id,
+                                                    item_type_by_idx,
+                                                ):
+                                                    detail = "response.completed 输出项身份或类型冲突"
                                                     break
                                                 matched_known = False
                                                 if iid is not None:
@@ -1464,22 +1495,34 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     assert isinstance(ev_item, dict)
                                     iid = _valid_item_id(ev_item)
                                     idx = _valid_output_index(event.get("output_index"))
-                                    if not _bind_output_item(iid, idx, item_id_to_idx, idx_to_item_id):
-                                        detail = "SSE 输出项 ID 与 output_index 冲突"
+                                    if not _bind_output_item(
+                                        iid,
+                                        idx,
+                                        ev_item["type"],
+                                        item_id_to_idx,
+                                        idx_to_item_id,
+                                        item_type_by_id,
+                                        item_type_by_idx,
+                                    ):
+                                        detail = "SSE 输出项身份或类型冲突"
                                         break
+                                    eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
+                                    eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
+                                    already_done = (eff_id is not None and eff_id in done_item_ids) or (
+                                        eff_idx is not None and eff_idx in done_item_indices
+                                    )
                                     if _output_item_has_failure(ev_item, require_completed=True):
+                                        if already_done and ev_item.get("status") not in ("failed", "cancelled", "canceled", "incomplete"):
+                                            detail = "已完成输出项状态回退"
+                                            break
                                         saw_failed_output_item = True
                                     else:
-                                        if iid is not None:
-                                            done_item_ids.add(iid)
-                                            pending_item_ids.discard(iid)
-                                        if idx is not None:
-                                            done_item_indices.add(idx)
-                                            pending_item_indices.discard(idx)
-                                            if iid is None and idx in idx_to_item_id:
-                                                mapped_id = idx_to_item_id[idx]
-                                                done_item_ids.add(mapped_id)
-                                                pending_item_ids.discard(mapped_id)
+                                        if eff_id is not None:
+                                            done_item_ids.add(eff_id)
+                                            pending_item_ids.discard(eff_id)
+                                        if eff_idx is not None:
+                                            done_item_indices.add(eff_idx)
+                                            pending_item_indices.discard(eff_idx)
                                         if iid is None and idx is None and pending_unkeyed_items > 0:
                                             pending_unkeyed_items -= 1
                                 elif ev_type == "response.output_item.added":
@@ -1493,19 +1536,32 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     assert isinstance(ev_item, dict)
                                     iid = _valid_item_id(ev_item)
                                     idx = _valid_output_index(event.get("output_index"))
-                                    if not _bind_output_item(iid, idx, item_id_to_idx, idx_to_item_id):
-                                        detail = "SSE 输出项 ID 与 output_index 冲突"
+                                    if not _bind_output_item(
+                                        iid,
+                                        idx,
+                                        ev_item["type"],
+                                        item_id_to_idx,
+                                        idx_to_item_id,
+                                        item_type_by_id,
+                                        item_type_by_idx,
+                                    ):
+                                        detail = "SSE 输出项身份或类型冲突"
+                                        break
+                                    eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
+                                    eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
+                                    if (eff_id is not None and eff_id in done_item_ids) or (
+                                        eff_idx is not None and eff_idx in done_item_indices
+                                    ):
+                                        detail = "已完成输出项重复出现 added 或状态回退"
                                         break
                                     if _output_item_has_failure(ev_item):
                                         saw_failed_output_item = True
                                     else:
                                         if ev_item.get("status") != "completed":
-                                            if iid is not None:
-                                                if iid not in done_item_ids:
-                                                    pending_item_ids.add(iid)
-                                            elif idx is not None:
-                                                if idx not in done_item_indices:
-                                                    pending_item_indices.add(idx)
+                                            if eff_id is not None:
+                                                pending_item_ids.add(eff_id)
+                                            elif eff_idx is not None:
+                                                pending_item_indices.add(eff_idx)
                                             else:
                                                 pending_unkeyed_items += 1
                                 elif isinstance(ev_type, str) and (
@@ -1523,17 +1579,38 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             break
                                         assert isinstance(it, dict)
                                         iid = _valid_item_id(it)
-                                        if not _bind_output_item(iid, pos, item_id_to_idx, idx_to_item_id):
-                                            detail = "SSE 输出项 ID 与 output_index 冲突"
+                                        if not _bind_output_item(
+                                            iid,
+                                            pos,
+                                            it["type"],
+                                            item_id_to_idx,
+                                            idx_to_item_id,
+                                            item_type_by_id,
+                                            item_type_by_idx,
+                                        ):
+                                            detail = "SSE 输出项身份或类型冲突"
+                                            bad_snap = True
+                                            break
+                                        eff_id = iid if iid is not None else idx_to_item_id.get(pos)
+                                        already_done = (eff_id is not None and eff_id in done_item_ids) or (
+                                            pos in done_item_indices
+                                        )
+                                        if already_done and "status" in it and it.get("status") != "completed":
+                                            detail = "已完成输出项状态回退"
                                             bad_snap = True
                                             break
                                         if _output_item_has_failure(it):
                                             saw_failed_output_item = True
-                                        elif "status" in it and it.get("status") != "completed":
-                                            if iid is not None:
-                                                if iid not in done_item_ids:
-                                                    pending_item_ids.add(iid)
-                                            elif pos not in done_item_indices:
+                                        elif it.get("status") == "completed":
+                                            if eff_id is not None:
+                                                done_item_ids.add(eff_id)
+                                                pending_item_ids.discard(eff_id)
+                                            done_item_indices.add(pos)
+                                            pending_item_indices.discard(pos)
+                                        elif "status" in it:
+                                            if eff_id is not None:
+                                                pending_item_ids.add(eff_id)
+                                            else:
                                                 pending_item_indices.add(pos)
                                     if bad_snap:
                                         break
