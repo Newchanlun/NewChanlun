@@ -94,6 +94,24 @@ def patched(ctx, cmd, binds, env, cwd, *a, **k):
     if mode == "build-output-limit" and cmd[:2] == ["lake", "build"]:
         cmd = ["/bin/sh", "-c", "printf 'short line\\n' >&2; head -c 1048576 /dev/zero; sleep 8"]
         return orig(ctx, cmd, binds, env, cwd, *a, **k)
+    if mode.startswith("disk-") and cmd[:2] == ["lake", "build"]:
+        script = """
+import os, resource, sys, time
+vfs = os.statvfs("/tmp")
+print("TMP_BYTES=%d FSIZE=%d/%d" % (vfs.f_blocks * vfs.f_frsize,
+                                 *resource.getrlimit(resource.RLIMIT_FSIZE)), flush=True)
+for i in range(32):
+    with open(".lake/quota-%d" % i, "wb") as f:
+        if sys.argv[1] == "disk-bytes":
+            f.write(b"x" * 8192)
+    time.sleep(0.02)
+time.sleep(6)
+"""
+        return orig(ctx, ["/usr/bin/python3", "-I", "-c", script, mode], binds, env, cwd, *a, **k)
+    if mode.startswith("audit-output-") and cmd[0] == getattr(ctx, "auditor", None) and cmd[1] == "env":
+        fd = "1" if mode == "audit-output-stdout" else "2"
+        script = "printf 'diagnostic line\\n' >&2; sleep 0.05; head -c 32768 /dev/zero >&" + fd + "; sleep 6"
+        return orig(ctx, ["/bin/sh", "-c", script], binds, env, cwd, *a, **k)
     if mode == "probe" and (cmd[:2] == ["lake", "build"] or cmd[0] == getattr(ctx, "auditor", None) and
                             cmd[1] in ("env", "shape")):
         probe(ctx, "build" if cmd[0] == "lake" else cmd[1], binds, env, cwd)
@@ -131,6 +149,16 @@ if mode == "timeout":
     run.TIMEOUT["build"] = 30
 if mode == "build-output-limit":
     run.BUILD_LOG_LIMIT = 8192
+if mode in ("disk-bytes", "disk-inodes"):
+    run.TIMEOUT["build"] = 10
+    if mode == "disk-bytes":
+        run.BUILD_LAKE_MAX_BYTES = 48 * 1024
+    else:
+        run.BUILD_LAKE_MAX_INODES = 16
+if mode == "audit-output-stdout":
+    run.STDOUT_LIMIT = 8192
+if mode == "audit-output-stderr":
+    run.STDERR_LIMIT = 8192
 if mode.startswith("fetch-limit:"):
     run.MAX_BLOB_BYTES, run.MAX_FETCH_BYTES = map(int, mode.split(":")[1:])
     real_stream = run.blob_stream
@@ -151,6 +179,24 @@ if mode == "late-signal":
         return ok
     run.finish = finish
 steps = list(run.STEP_FUNCS)
+if mode in ("long-red", "long-fault"):
+    def long_object(_):
+        path = "formal_math/Chan/" + "X" * 390 + ".lean"
+        if mode == "long-fault":
+            raise run.Fault("INPUT", path, "detail with spaces")
+        return [("CONTENT_PATH", path, "detail with spaces")], ""
+    steps[0] = long_object
+if mode == "pipe-duplex":
+    def duplex(_):
+        script = "import os,sys; sys.stderr.write('D'*65536+'\\n'); sys.stderr.flush(); " \
+                 "sys.stdout.buffer.write(b'X'*65536); sys.stdout.flush(); " \
+                 "sys.stdout.buffer.write(sys.stdin.buffer.read())"
+        inp = b"Y" * 131072
+        p = run.call([sys.executable, "-I", "-c", script], 3, "PROBE", "duplex", input=inp)
+        if p.returncode or p.stdout != b"X" * 65536 + inp:
+            raise run.Fault("PROBE", "duplex", "管道输入和输出不符")
+        return [], "双向管道数据逐字一致"
+    steps[0] = duplex
 if os.environ.get("FM_SELFTEST_SKIP_SHAPE"):
     # 骨架用例里要让被审代码在构建期执行（#eval、meta initialize 等），这里跳过第 5 步；派生证书为空。
     def skip_shape(ctx):
@@ -319,7 +365,7 @@ class Suite:
         return self.repo.commit({**self.lite_files, **extra}, self.lite_base)
 
     def run(self, name, head, branch="proof/selftest", base=None, extra=(), mode=None, keep=False, workdir=None,
-            repo=None, lite=False, env=None, argv=None, umask=None, skip_shape=False):
+            repo=None, lite=False, env=None, argv=None, umask=None, skip_shape=False, packages=None):
         """skip_shape：经驱动脚本跳过第 5 步（派生证书为空），给要让被审代码在构建期执行的骨架用例用。"""
         work = workdir or self.workdir(name)
         if skip_shape:
@@ -327,7 +373,7 @@ class Suite:
         if argv is None:
             argv = ["--repo", (repo or self.repo).path, "--base", base or (self.lite_base if lite else self.base),
                     "--head", head, "--branch", branch, "--workdir", work,
-                    "--packages", self.fake_packages if lite else self.packages, *extra]
+                    "--packages", packages or (self.fake_packages if lite else self.packages), *extra]
         cmd = [sys.executable, "-I", RUN, *argv] if mode is None else \
             [sys.executable, "-I", os.path.join(self.tmp, "driver.py"), RUN, mode, *argv]
         p = subprocess.run(cmd, capture_output=True, env={"PATH": os.environ["PATH"], CANARY: "leak-canary",
@@ -789,7 +835,7 @@ def skeleton(s):
         "L=.lake/build/lib/lean; mkdir -p $L/Init && : > $L/Init/Fake.olean; : > $L/Chan/Ghost.olean; "
         "ln -s /etc/hostname $L/Chan/Link.olean; : > $L/Chan/Base.x.olean; mkfifo $L/Chan/Pipe.olean; "
         "mkdir $L/Chan/Dir.olean; : > .lake/stray; mkdir -p .lake/build/bin && : > .lake/build/bin/x; "
-        ": > $L/ChanDyn/Ghost2.olean && chmod 111 $L/ChanDyn; chmod 755 $L/Chan/Base.ilean",
+        ": > $L/ChanDyn/Ghost2.olean && chmod 511 $L/ChanDyn; chmod 755 $L/Chan/Base.ilean",
         ("Chan", "Chan.Base", "ChanDyn.Base"))})
     L = "formal_math/.lake/build/lib/lean/"
     plant_pairs = {("ARTIFACT_ROOT", L + "Init"), ("EXTRA_ARTIFACT", L + "Chan/Ghost.olean"),
@@ -804,7 +850,7 @@ def skeleton(s):
         r = s.run("S20-artifacts", plant, lite=True, skip_shape=True)
         good = r["rc"] == 1 and r["pairs"] == plant_pairs and last_step(r) == "build"
         return check("S20 构建往 .lake 里放 Init、没有源码的模块、名字带多余点的 .olean、名为 .olean 的目录、符号链接、"
-                     "管道、杂项文件与目录、把内容目录改成 0111：每一项按形状表各报其码（逐项比对红码与路径）", good, r,
+                     "管道、杂项文件与目录、把内容目录改成 0511：每一项按形状表各报其码（逐项比对红码与路径）", good, r,
                      "多出=%s 缺少=%s" % (sorted(r["pairs"] - plant_pairs), sorted(plant_pairs - r["pairs"])))
 
     relink = s.lite({"formal_math/ChanExplore/Relink.lean": shell(
@@ -851,7 +897,8 @@ def skeleton(s):
                 for line in f:
                     row = json.loads(line)
                     seen[row["step"]] = row
-        allowed = {"HOME", "TMPDIR", "LANG", "PATH", "PWD", "SHLVL", "_", "OLDPWD", "LEAN_PATH", "LEAN_SYSROOT"}
+        allowed = {"HOME", "TMPDIR", "LANG", "PATH", "PWD", "SHLVL", "_", "OLDPWD", "LEAN_PATH", "LEAN_SYSROOT",
+                   "LEAN_SRC_PATH"}
 
         def facts(step):
             lines = seen.get(step, {}).get("lines", [])
@@ -1087,6 +1134,116 @@ def skeleton(s):
                                          "分块写出逐字一致"), good, r) and ok
             finally:
                 rmtree(r["work"])
+        return ok
+
+    @case("S38")
+    def _():
+        ok = True
+        for mode, marker in (("disk-bytes", "/49152 字节"), ("disk-inodes", "/16 inode")):
+            r = s.run("S38-" + mode, lite_green, lite=True, mode=mode)
+            took = re.search(r"^FM STEP 6 build FAULT ([\d.]+)s", r["out"], re.M)
+            good = r["rc"] == 2 and r["faults"] == ["BUILD_DISK_LIMIT"] and took and float(took[1]) < 6 and \
+                marker in r["err"] and "FM LOG build TMP_BYTES=268435456 FSIZE=67108864/67108864\n" in r["err"]
+            ok = check("S38 %s：内核限额已生效，.lake 用量超限在构建完成前中止" % mode, good, r) and ok
+        return ok
+
+    @case("S39")
+    def _():
+        ok = True
+        for channel in ("stdout", "stderr"):
+            r = s.run("S39-audit-" + channel, lite_green, lite=True, mode="audit-output-" + channel)
+            took = re.search(r"^FM STEP 7 env FAULT ([\d.]+)s", r["out"], re.M)
+            good = r["rc"] == 2 and r["faults"] == ["OUTPUT_LIMIT"] and took and float(took[1]) < 6 and \
+                "FM LOG env diagnostic line\n" in r["err"] and channel + " 超过 8192 字节" in r["err"]
+            ok = check("S39 审计器 %s 超限，在子进程退出前中止" % channel, good, r) and ok
+        r = s.run("S39-duplex", lite_green, lite=True, mode="pipe-duplex", extra=["--until", "1"])
+        good = r["rc"] == 2 and not r["faults"] and "双向管道数据逐字一致" in r["out"] and \
+            "FM LOG duplex " + "D" * 400 + "…[" in r["err"]
+        return check("S39 先同时读两路再喂完大量输入，未发生管道互锁", good, r) and ok
+
+    @case("S40")
+    def _():
+        packages = os.path.join(s.tmp, "s40-packages")
+        pkg = os.path.join(packages, "batteries")
+        source = os.path.join(pkg, "Batteries", "FmCachedFixture.lean")
+        olean = os.path.join(pkg, ".lake", "build", "lib", "lean", "Batteries", "FmCachedFixture.olean")
+        os.makedirs(os.path.dirname(source))
+        os.makedirs(os.path.dirname(olean))
+        with open(source, "w") as f:
+            f.write(M + "def cacheFixture : Nat := 1\n")
+        shutil.copyfile(os.path.join(FM, "lean-toolchain"), os.path.join(pkg, "lean-toolchain"))
+        subprocess.run(["lean", "-o", olean, os.path.relpath(source, pkg)], cwd=pkg, check=True, capture_output=True)
+        cached = read(olean)
+        manifest = json.loads(s.lite_files["formal_math/lake-manifest.json"])
+        manifest["packages"] = [{"name": "batteries"}]
+        files = {**s.lite_files, "formal_math/lake-manifest.json": json.dumps(manifest).encode()}
+        base = s.repo.commit(files)
+        path = "formal_math/Chan/Thm/UsesCache.lean"
+        ok = True
+        for mod, variant in (("FmCachedFixture", "present-cache"), ("FmCachedFixture", "missing-cache"),
+                             ("FmCachedFixture", "broken-cache"), ("Mathlib.DoesNotExist", "unknown-module")):
+            if variant == "missing-cache":
+                os.unlink(olean)
+            elif variant == "broken-cache":
+                with open(olean, "wb") as f:
+                    f.write(cached[:16])
+                os.chmod(olean, 0)
+            lib = mod if variant == "unknown-module" else "Batteries." + mod
+            head = s.repo.commit({**files, path: ("module\npublic import " + lib + "\n").encode()}, base)
+            r = s.run("S40-" + variant, head, base=base, lite=True, packages=packages, extra=["--until", "5"])
+            if variant == "present-cache":
+                good = r["rc"] == 2 and not r["faults"] and r["steps"][-1][1:] == ("shape", "GREEN") and \
+                    "FM RESULT PARTIAL " in r["out"]
+            elif variant == "unknown-module":
+                good = r["rc"] == 1 and r["reds"] == {"SHAPE_IMPORT"} and not r["faults"]
+            else:
+                good = r["rc"] == 2 and r["faults"] == ["PACKAGES"] and not r["reds"] and \
+                    ("CACHE_MISSING" in r["err"]) == (variant == "missing-cache")
+            ok = check("S40 " + variant + "：区分依赖缓存故障和真正的未知模块", good and last_step(r) == "shape", r) and ok
+        return ok
+
+    @case("S41")
+    def _():
+        obj = "formal_math/Chan/" + "X" * 390 + ".lean"
+        shown = obj[:400] + "…[截断,余%d字符]" % (len(obj) - 400)
+        ok = True
+        for mode, field, prefix, rc in (("long-red", "out", "FM RED precheck CONTENT_PATH ", 1),
+                                       ("long-fault", "err", "FM FAULT precheck INPUT ", 2)):
+            r = s.run("S41-" + mode, lite_green, lite=True, mode=mode)
+            lines = [line for line in r[field].splitlines() if line.startswith(prefix)]
+            cols = lines[0].split(" ", 4) if len(lines) == 1 else []
+            good = r["rc"] == rc and len(cols) == 5 and cols[4].split(" ", 1) == [shown, "detail with spaces"]
+            ok = check("S41 " + mode + "：长对象栏保持一个字段，说明仍有空格", good, r) and ok
+        return ok
+
+    @case("S42")
+    def _():
+        real_git = shutil.which("git")
+        ok = True
+        for version in ("2.23.9", "2.24.0"):
+            witness = s.workdir("S42-git")
+            os.makedirs(witness)
+            wrapper = os.path.join(witness, "git")
+            trace = os.path.join(witness, "trace")
+            with open(wrapper, "w") as f:
+                f.write("#!" + sys.executable + "\nimport os, sys\n"
+                        "args = sys.argv[1:]\n"
+                        f"with open({trace!r}, 'a') as f:\n"
+                        "    f.write(('version' if '--version' in args else 'repo') + '\\n')\n"
+                        "if os.getenv('GIT_ALLOW_PROTOCOL') != '' or 'protocol.allow=never' not in args:\n"
+                        "    raise SystemExit(99)\n"
+                        f"if '--version' in args: print('git version {version} (fixture)'); raise SystemExit(0)\n"
+                        f"os.execv({real_git!r}, [{real_git!r}, *args])\n")
+            os.chmod(wrapper, 0o755)
+            r = s.run("S42-git-" + version, lite_green, lite=True, extra=["--until", "1"],
+                      env={"PATH": witness + os.pathsep + os.environ["PATH"]})
+            seen = read(trace).splitlines()
+            if version == "2.23.9":
+                good = r["rc"] == 2 and r["faults"] == ["GIT_VERSION"] and seen == [b"version"]
+            else:
+                good = r["rc"] == 2 and not r["faults"] and seen[:2] == [b"version", b"repo"] and \
+                    "FM RESULT PARTIAL " in r["out"]
+            ok = check("S42 Git " + version + "：对象访问前检查版本，且每次调用禁用传输", good, r) and ok
         return ok
 
     oracle_src = read(os.path.join(VERIFICATION, "must_green", "known-not-covered", "linarith-oracle-eval", "formal_math",
@@ -1630,7 +1787,8 @@ MUTANTS = [
     ("最小挂载退化为只读宿主根", RUNNER,
      [('mounts += binds + [("--ro-bind", ctx.prefix, ctx.prefix)]',
        'mounts = binds + [("--ro-bind", ctx.prefix, ctx.prefix)]'),
-      ('return [b"bwrap", b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home", b"--dev", b"/dev", b"--proc", b"/proc",',
+      ('return [b"bwrap", b"--size", os.fsencode(str(TMPFS_BYTES)), b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home",\n'
+       '            b"--dev", b"/dev", b"--proc", b"/proc",',
        'return [b"bwrap", b"--ro-bind", b"/", b"/", b"--dev", b"/dev", b"--proc", b"/proc",')], "S22"),
     ("去掉「产物目录顶层只许内容根」（R16）", RUNNER,
      [('rel.rsplit("/", 1)[1].split(".")[0] not in ROOT_NAMES:', "False:")], "S20"),
@@ -1699,10 +1857,10 @@ MUTANTS = [
     ("形状检查的沙箱里被审工作区可写", RUNNER,
      [('    binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),\n'
        '             ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]\n    env = {"LEAN_PATH": ":".join(search), '
-       '"LEAN_SYSROOT": ctx.prefix}\n    ctx.auditor_args = [x for rel',
+       '"LEAN_SYSROOT": ctx.prefix,\n           "LEAN_SRC_PATH": ":".join([*sources, os.path.join(lean_src, "lake"), lean_src])}',
        '    binds = [("--bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),\n'
        '             ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]\n    env = {"LEAN_PATH": ":".join(search), '
-       '"LEAN_SYSROOT": ctx.prefix}\n    ctx.auditor_args = [x for rel')], "S22"),
+       '"LEAN_SYSROOT": ctx.prefix,\n           "LEAN_SRC_PATH": ":".join([*sources, os.path.join(lean_src, "lake"), lean_src])}')], "S22"),
     ("去掉旧式配置子句规则（独审 r1 甲-1）", SHAPE,
      [("if let some key := legacyConfig stx then", "if let some key := (none : Option String) then")], "H1"),
     ("第 7 步不要求第 5 步产出的派生凭证", RUNNER,
@@ -1733,8 +1891,7 @@ MUTANTS = [
     ("已批准的 infra 配置仍取基线", RUNNER, [("config_entries = head_configs if use_head else base_configs",
                                           "config_entries = base_configs")], "S34a,S34b"),
     ("合并构建日志不设总量上限", RUNNER,
-     [("max(1, min(64 * 1024, BUILD_LOG_LIMIT - total))", "64 * 1024"),
-      ("if total > BUILD_LOG_LIMIT:", "if False:")], "S35"),
+     [("PipeOutput(BUILD_LOG_LIMIT,", "PipeOutput(2**31,")], "S35"),
     ("已批准 infra 不核对候选工具链一致性", RUNNER,
      [("if pins[main_pin] != pins[auditor_pin]:", "if False:")], "S36"),
     ("取料不设单文件上限", RUNNER, [("if size > MAX_BLOB_BYTES:", "if False:")], "S37"),
@@ -1742,6 +1899,20 @@ MUTANTS = [
     ("沙箱不检查 git-common-dir 重叠", RUNNER, [(', (b"--git-common-dir", (0,))', "")], "S22b"),
     ("允许 #guard_msgs 匹配告警或错误", SHAPE,
      [("if kind == `Lean.guardMsgsCmd && guardExpectsDiagnostic stx then", "if false then")], "H1"),
+    ("不限制 .lake 字节数", RUNNER, [("total > max_bytes or inodes > max_inodes", "inodes > max_inodes")], "S38"),
+    ("不限制 .lake inode 数", RUNNER, [("total > max_bytes or inodes > max_inodes", "total > max_bytes")], "S38"),
+    ("沙箱 /tmp 不设容量", RUNNER, [('b"--size", os.fsencode(str(TMPFS_BYTES)), b"--tmpfs"', 'b"--tmpfs"')], "S38"),
+    ("构建不设文件大小硬限", RUNNER,
+     [('args += [b"/usr/bin/prlimit", b"--fsize=%d:%d" % (BUILD_FILE_BYTES, BUILD_FILE_BYTES), b"--"]', "pass")],
+     "S38"),
+    ("非合并 stdout 不设上限", RUNNER, [("PipeOutput(STDOUT_LIMIT,", "PipeOutput(2**31,")], "S39"),
+    ("非合并 stderr 不设上限", RUNNER, [('err = PipeOutput(STDERR_LIMIT,', 'err = PipeOutput(2**31,')], "S39"),
+    ("缺少 .olean 时不查钉选源码", SHAPE, [("for root in sources do", "for root in ([] : SearchPath) do")], "S40"),
+    ("长对象的截断标记含空格", RUNNER, [("…[截断,余%d字符]", "…[截断，余 %d 字符]")], "S41"),
+    ("runner 不检查 Git 版本", RUNNER, [("    require_git()\n", "")], "S42"),
+    ("runner 不设 Git 传输环境白名单", RUNNER, [(',\n           "GIT_ALLOW_PROTOCOL": ""', "")], "S42"),
+    ("runner 不设 Git 默认协议策略", RUNNER,
+     [('GIT_PREFIX = (b"git", b"-c", b"protocol.allow=never")', 'GIT_PREFIX = (b"git",)')], "S42"),
 ]
 
 

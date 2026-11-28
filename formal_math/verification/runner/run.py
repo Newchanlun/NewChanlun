@@ -20,6 +20,7 @@ if not sys.flags.isolated:
 
 import codecs  # noqa: E402
 from contextlib import contextmanager  # noqa: E402
+import errno  # noqa: E402
 import hashlib  # noqa: E402
 import json  # noqa: E402
 import os  # noqa: E402
@@ -52,11 +53,21 @@ TREE_ENTRY = re.compile(rb"([0-7]{6}) (blob|tree|commit) ([0-9a-f]{40}|[0-9a-f]{
 PRECHECK_RED = re.compile(rb"PRECHECK RED ([A-Z_]+) (\S+) (.+)")
 GIT_ENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "GIT_NO_REPLACE_OBJECTS": "1",
            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_GRAFT_FILE": os.devnull,
-           "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1"}
+           "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1",
+           "GIT_ALLOW_PROTOCOL": ""}
+GIT_PREFIX = (b"git", b"-c", b"protocol.allow=never")
 TIMEOUT = {"git": 600, "precheck": 600, "auditor": 3600, "headers": 600, "shape": 3600, "build": 4 * 3600,
            "env": 3600}
 LIMIT = 400
 BUILD_LOG_LIMIT = 64 * 1024 * 1024
+STDOUT_LIMIT = 64 * 1024 * 1024
+STDERR_LIMIT = 64 * 1024 * 1024
+PIPE_CHUNK_BYTES = 64 * 1024
+TMPFS_BYTES = 256 * 1024 * 1024
+BUILD_FILE_BYTES = 64 * 1024 * 1024
+BUILD_LAKE_MAX_BYTES = 512 * 1024 * 1024
+BUILD_LAKE_MAX_INODES = 20_000
+DISK_POLL_SECONDS = 0.2
 MAX_BLOB_BYTES = 16 * 1024 * 1024
 MAX_FETCH_BYTES = 128 * 1024 * 1024
 BLOB_CHUNK_BYTES = 64 * 1024
@@ -90,7 +101,7 @@ def safe(x, spaces=False, limit=LIMIT):
     out = []
     for i, ch in enumerate(x):
         if i >= limit:
-            out.append("…[截断，余 %d 字符]" % (len(x) - i))
+            out.append("…[截断,余%d字符]" % (len(x) - i))
             break
         c = ord(ch)
         if 0x21 <= c < 0x7F and c != 0x5C or (spaces and c == 0x20):
@@ -130,94 +141,172 @@ def kill_group(p):
         pass
 
 
-def stream_build_log(p, timeout, code, prog, tag):
-    """分块读合并管道；长行只保留开头，原始字节仍全部计入上限。"""
-    deadline = time.monotonic() + timeout
-    total, line = 0, bytearray()
-    # safe() 最多展示 LIMIT 个字符，UTF-8 每字符最多 4 个字节。
-    line_cap = 4 * (LIMIT + 1)
+class PipeOutput:
+    """按原始字节计费；保留 stdout，或只保留当前日志行的前缀。"""
+    def __init__(self, limit, code, prog, tag, channel, *, capture=False):
+        self.limit, self.code, self.prog = limit, code, prog
+        self.tag, self.channel, self.capture = tag, channel, capture
+        self.total, self.data = 0, bytearray()
 
-    def remaining():
-        left = deadline - time.monotonic()
-        if left <= 0:
-            raise Fault(code, prog, "超时（%d 秒）" % timeout)
-        return left
+    def read(self, fd):
+        left = self.limit - self.total
+        chunk = os.read(fd, min(PIPE_CHUNK_BYTES, left + 1))
+        self.total += len(chunk)
+        if self.capture:
+            self.data.extend(chunk[:left])
+        elif chunk:
+            # safe() 只显示 LIMIT 个字符；留足 UTF-8 跨块边界与截断提示所需的字节。
+            cap = 4 * (LIMIT + 1)
+            parts = chunk[:left].split(b"\n")
+            for i, part in enumerate(parts):
+                self.data.extend(part[:cap - len(self.data)])
+                if i < len(parts) - 1:
+                    self.flush()
+        else:
+            self.flush()
+        if self.total > self.limit:
+            raise Fault(self.code, self.prog, "%s 超过 %d 字节" % (self.channel, self.limit))
+        return bool(chunk)
 
-    with p.stdout as pipe, selectors.DefaultSelector() as sel:
-        fd = pipe.fileno()
-        sel.register(fd, selectors.EVENT_READ)
-        while True:
-            if not sel.select(remaining()):
-                raise Fault(code, prog, "超时（%d 秒）" % timeout)
-            chunk = os.read(fd, max(1, min(64 * 1024, BUILD_LOG_LIMIT - total)))
-            if not chunk:
-                break
-            total += len(chunk)
-            if total > BUILD_LOG_LIMIT:
-                raise Fault("BUILD_OUTPUT_LIMIT", prog, "构建合并输出超过 %d 字节" % BUILD_LOG_LIMIT)
-            parts = chunk.split(b"\n")
-            for part in parts[:-1]:
-                line.extend(part[:line_cap - len(line)])
-                log(tag, bytes(line))
-                line.clear()
-            line.extend(parts[-1][:line_cap - len(line)])
-        if line:
-            log(tag, bytes(line))
+    def flush(self):
+        if self.data:
+            log(self.tag, bytes(self.data))
+            self.data.clear()
+
+
+def check_disk_watch(path, max_bytes, max_inodes):
+    """从目录 fd 向下扫描，不跟随软链；并发消失的项由下一轮重新观测。"""
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    total, inodes = 0, 0
+
+    def account(st):
+        nonlocal total, inodes
+        total += max(st.st_size, st.st_blocks * 512)
+        inodes += 1  # 硬链接也各算一个条目，避免低估目录开销。
+        if total > max_bytes or inodes > max_inodes:
+            raise Fault("BUILD_DISK_LIMIT", path, ".lake 超限：%d/%d 字节，%d/%d inode" %
+                        (total, max_bytes, inodes, max_inodes))
+
+    def scan(fd):
+        with os.scandir(fd) as entries:
+            for entry in entries:
+                try:
+                    st = entry.stat(follow_symlinks=False)
+                    account(st)
+                    if not stat.S_ISDIR(st.st_mode):
+                        continue
+                    child = os.open(entry.name, flags, dir_fd=fd)
+                except OSError as e:
+                    if e.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP):
+                        continue
+                    raise
+                try:
+                    scan(child)
+                finally:
+                    os.close(child)
+
     try:
-        p.wait(timeout=remaining())
-    except subprocess.TimeoutExpired:
-        raise Fault(code, prog, "超时（%d 秒）" % timeout) from None
+        root = os.open(path, flags)
+        try:
+            account(os.fstat(root))
+            scan(root)
+        finally:
+            os.close(root)
+    except (OSError, RecursionError) as e:
+        raise Fault("BUILD_DISK_LIMIT", path, "无法核对 .lake 用量：%s" % e) from None
 
 
-def call(argv, timeout, code, tag, merge=False, **kw):
-    """起子进程（独立进程组），标准错误（merge 时连同标准输出）捕获后经 log() 写出；子进程从不继承本进程的
-    标准输出与标准错误。超时则杀掉整个进程组；超时、起不来都是 Fault。"""
-    data = kw.pop("input", None)
+def call(argv, timeout, code, tag, merge=False, disk_watch=None, *, input=None, **kw):
+    """并发读两路输出与喂入输入；超时、输出越限或磁盘越限立即杀整个进程组。"""
+    data = memoryview(input) if input is not None else None
     if merge and data is not None:
         raise ValueError("合并构建日志的子进程不接受标准输入")
-    kw["stdin"] = subprocess.PIPE if data is not None else subprocess.DEVNULL
-    kw["stderr"] = subprocess.STDOUT if merge else subprocess.PIPE
-    if merge or kw.get("stdout") is None:
-        kw["stdout"] = subprocess.PIPE
     try:
-        p = subprocess.Popen(argv, start_new_session=True, **kw)
+        p = subprocess.Popen(argv, start_new_session=True, stdin=subprocess.PIPE if data else subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else subprocess.PIPE, **kw)
     except OSError as e:
         raise Fault(code, argv[0], "%s: %s" % (type(e).__name__, e.strerror or e))
     STATE["child"] = p
+    deadline = time.monotonic() + timeout
+    next_scan = 0.0
+    out = PipeOutput(BUILD_LOG_LIMIT, "BUILD_OUTPUT_LIMIT", argv[0], tag, "构建合并输出") if merge else \
+        PipeOutput(STDOUT_LIMIT, "OUTPUT_LIMIT", argv[0], tag, "stdout", capture=True)
+    err = PipeOutput(STDERR_LIMIT, "OUTPUT_LIMIT", argv[0], tag, "stderr")
     try:
-        if merge:
-            try:
-                stream_build_log(p, timeout, code, argv[0], tag)
-            finally:
-                if p.returncode is None:
-                    kill_group(p)
-                    p.wait()
-            return subprocess.CompletedProcess(argv, p.returncode)
-        out, err = p.communicate(data, timeout=timeout)
-    except subprocess.TimeoutExpired:
+        with selectors.DefaultSelector() as sel:
+            for pipe, stream in ((p.stdout, out), (p.stderr, err), (p.stdin, None)):
+                if pipe is not None:
+                    os.set_blocking(pipe.fileno(), False)
+                    sel.register(pipe, selectors.EVENT_WRITE if stream is None else selectors.EVENT_READ, stream)
+            offset = 0
+            while True:
+                now = time.monotonic()
+                if disk_watch and now >= next_scan:
+                    check_disk_watch(*disk_watch)
+                    next_scan = time.monotonic() + DISK_POLL_SECONDS
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise Fault(code, argv[0], "超时（%d 秒）" % timeout)
+                if not sel.get_map() and p.poll() is not None:
+                    break
+                delay = min(left, max(0, next_scan - time.monotonic())) if disk_watch else left
+                if not sel.get_map():
+                    try:
+                        p.wait(timeout=delay)
+                    except subprocess.TimeoutExpired:
+                        pass
+                    continue
+                for key, _ in sel.select(delay):
+                    pipe, stream = key.fileobj, key.data
+                    try:
+                        if stream is None:
+                            try:
+                                offset += os.write(key.fd, data[offset:offset + PIPE_CHUNK_BYTES])
+                            except BrokenPipeError:
+                                offset = len(data)
+                            done = offset == len(data)
+                        else:
+                            done = not stream.read(key.fd)
+                    except BlockingIOError:
+                        continue
+                    if done:
+                        sel.unregister(pipe)
+                        pipe.close()
+            if disk_watch:
+                check_disk_watch(*disk_watch)  # 末次轮询和退出之间的写入同样计费。
+    except BaseException:
         kill_group(p)
-        out, err = p.communicate()
-        log(tag, err)
-        raise Fault(code, argv[0], "超时（%d 秒）" % timeout)
+        p.wait()
+        raise
     finally:
+        for pipe in (p.stdin, p.stdout, p.stderr):
+            if pipe is not None:
+                pipe.close()
         STATE["child"] = None
-    log(tag, err)
-    return subprocess.CompletedProcess(argv, p.returncode, out, err)
+    return subprocess.CompletedProcess(argv, p.returncode, None if merge else out.data)
 
 
 # ---- git 对象 ----
 
 def git_argv(ctx, *args):
-    return [b"git", b"-C", ctx.repo, b"-c", b"advice.graftFileDeprecated=false", *args]
+    return [*GIT_PREFIX, b"-C", ctx.repo, b"-c", b"advice.graftFileDeprecated=false", *args]
+
+
+def require_git():
+    p = call([*GIT_PREFIX, b"--version"], 60, "GIT_VERSION", "git", env=GIT_ENV)
+    m = re.fullmatch(rb"git version ([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6})(?:[ .-][^\r\n]*)?",
+                     p.stdout.strip())
+    if p.returncode or not m or tuple(map(int, m.groups())) < (2, 24, 0):
+        raise Fault("GIT_VERSION", "git", "只读离线验证需要 Git >= 2.24.0")
 
 
 def git(ctx, *args, data=None, ok=(0,)):
     argv = git_argv(ctx, *args)
     kw = {"input": data} if data is not None else {}
-    p = call(argv, TIMEOUT["git"], "GIT", "git", env=GIT_ENV, stdout=subprocess.PIPE, **kw)
+    p = call(argv, TIMEOUT["git"], "GIT", "git", env=GIT_ENV, **kw)
     if p.returncode not in ok:
         raise Fault("GIT", args[0], "git 退出 %d" % p.returncode)
-    return p.returncode, p.stdout
+    return p.returncode, bytes(p.stdout)
 
 
 def commit(ctx, rev):
@@ -287,19 +376,37 @@ def blob_stream(ctx, oids, sizes):
         request.seek(0)
         try:
             p = subprocess.Popen(git_argv(ctx, b"cat-file", b"--batch"), env=GIT_ENV, stdin=request,
-                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
         except OSError as e:
             raise Fault("GIT", b"cat-file", e.strerror) from e
         STATE["child"] = p
         try:
-            with p.stdout as pipe, selectors.DefaultSelector() as sel:
+            with p.stdout as pipe, p.stderr as err, selectors.DefaultSelector() as sel:
                 fd = pipe.fileno()
-                sel.register(fd, selectors.EVENT_READ)
+                diagnostics = PipeOutput(STDERR_LIMIT, "OUTPUT_LIMIT", b"git", "git", "stderr")
+                for stream in (pipe, err):
+                    os.set_blocking(stream.fileno(), False)
+                    sel.register(stream, selectors.EVENT_READ)
 
                 def take(n):
-                    if not sel.select(remaining()):
-                        raise Fault("GIT", b"cat-file", "读取对象超时")
-                    return os.read(fd, n)
+                    while sel.get_map():
+                        events = sel.select(remaining())
+                        if not events:
+                            raise Fault("GIT", b"cat-file", "读取对象超时")
+                        chunk = None
+                        for key, _ in events:
+                            try:
+                                if key.fd == fd:
+                                    chunk = os.read(fd, n)
+                                    if not chunk:
+                                        sel.unregister(pipe)
+                                elif not diagnostics.read(key.fd):
+                                    sel.unregister(err)
+                            except BlockingIOError:
+                                continue
+                        if chunk:
+                            return chunk
+                    return b""
 
                 def expect(want, oid):
                     # 头行和尾换行长度已知；不允许元数据与实际响应不符。
@@ -435,11 +542,12 @@ def sandbox_mounts(ctx, binds):
             real = os.path.realpath(src)
             if any(inside(g, real) or inside(real, g) for g in ctx.repo_paths):
                 raise Fault("SANDBOX", src, "沙箱挂载与仓库检出或 git 目录重叠")
-    return [b"bwrap", b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home", b"--dev", b"/dev", b"--proc", b"/proc",
+    return [b"bwrap", b"--size", os.fsencode(str(TMPFS_BYTES)), b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home",
+            b"--dev", b"/dev", b"--proc", b"/proc",
             *(os.fsencode(a) for mount in mounts for a in mount)]
 
 
-def sandbox(ctx, argv, binds, env, cwd, timeout, code, tag, merge=False):
+def sandbox(ctx, argv, binds, env, cwd, timeout, code, tag, merge=False, disk_watch=None):
     """bwrap：最小挂载、断网、清环境；沙箱顶层进程被信号终止统一归入无法判定。"""
     fs = os.fsencode
     args = sandbox_mounts(ctx, binds)
@@ -448,9 +556,11 @@ def sandbox(ctx, argv, binds, env, cwd, timeout, code, tag, merge=False):
             "PATH": os.path.join(ctx.prefix, "bin") + ":/usr/bin:/bin"}
     for key, value in {**base, **env}.items():
         args += [b"--setenv", fs(key), fs(value)]
-    args += [b"--unshare-all", b"--die-with-parent", b"--new-session", b"--chdir", fs(cwd), b"--",
-             *(a if isinstance(a, bytes) else fs(a) for a in argv)]
-    p = call(args, timeout, code, tag, merge=merge, stdout=None if merge else subprocess.PIPE,
+    args += [b"--unshare-all", b"--die-with-parent", b"--new-session", b"--chdir", fs(cwd), b"--"]
+    if disk_watch is not None:
+        args += [b"/usr/bin/prlimit", b"--fsize=%d:%d" % (BUILD_FILE_BYTES, BUILD_FILE_BYTES), b"--"]
+    args += [fs(a) for a in argv]
+    p = call(args, timeout, code, tag, merge=merge, disk_watch=disk_watch,
              env={"PATH": GIT_ENV["PATH"]})
     if p.returncode >= 128 or p.returncode < 0:
         raise Fault("SIGNAL", argv[0], "沙箱内进程被信号终止（退出 %d）" % p.returncode)
@@ -471,9 +581,9 @@ def step_precheck(ctx):
     write_files(path, [("precheck.py", blobs(ctx, [oid])[oid])])
     argv = [sys.executable, "-I", os.path.join(path, "precheck.py"), *([FLAG] if ctx.approved else []),
             ctx.repo, ctx.base, ctx.head, ctx.branch]
-    p = call(argv, TIMEOUT["precheck"], "PRECHECK", "precheck", stdout=subprocess.PIPE,
+    p = call(argv, TIMEOUT["precheck"], "PRECHECK", "precheck",
              env={"PATH": GIT_ENV["PATH"]})
-    lines = p.stdout.split(b"\n")
+    lines = bytes(p.stdout).split(b"\n")
     if lines[-1] != b"":
         raise Fault("PRECHECK_OUTPUT", b"stdout", "预检输出没有以换行结尾")
     lines = lines[:-1]
@@ -597,11 +707,11 @@ def step_auditor(ctx):
     m = re.fullmatch(rb"leanprover/lean4:v([0-9][0-9A-Za-z.-]*)\n?", toolchain)
     if not m:
         raise Fault("TOOLCHAIN", b"formal_math/lean-toolchain", "工具链文件不合 leanprover/lean4:v<版本>")
-    p = call(["lean", "--print-prefix"], 60, "TOOLCHAIN", "toolchain", cwd=pkg, stdout=subprocess.PIPE,
+    p = call(["lean", "--print-prefix"], 60, "TOOLCHAIN", "toolchain", cwd=pkg,
              env={k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "ELAN_HOME")})
-    ctx.prefix = os.path.realpath(os.fsdecode(p.stdout.strip())) if p.returncode == 0 else ""
+    ctx.prefix = os.path.realpath(os.fsdecode(bytes(p.stdout.strip()))) if p.returncode == 0 else ""
     lean, lake = os.path.join(ctx.prefix, "bin", "lean"), os.path.join(ctx.prefix, "bin", "lake")
-    v = call([lean, "--version"], 60, "TOOLCHAIN", "toolchain", stdout=subprocess.PIPE) \
+    v = call([lean, "--version"], 60, "TOOLCHAIN", "toolchain") \
         if ctx.prefix and os.path.isfile(lean) else None
     if v is None or not v.stdout.startswith(b"Lean (version " + m[1] + b","):
         raise Fault("TOOLCHAIN", ctx.prefix or "lean", "运行中的 Lean 与工具链文件 v%s 不符" % m[1].decode())
@@ -623,19 +733,31 @@ def run_auditor(ctx, command, binds, env, timeout, expect=None):
                 "AUDITOR", command)
     if not p.stdout.endswith(b"\n"):
         raise Fault("AUDITOR_OUTPUT", command, "审计程序输出没有以换行结尾（退出 %d）" % p.returncode)
-    rows = [strict_json(line, "AUDITOR_OUTPUT", command) for line in p.stdout[:-1].split(b"\n")]
-    result = rows.pop() if rows else None
+    rows, findings, result, start = [], [], None, 0
+    while start < len(p.stdout):
+        end = p.stdout.index(b"\n", start)
+        row = strict_json(p.stdout[start:end], "AUDITOR_OUTPUT", command)
+        start = end + 1
+        if start == len(p.stdout):
+            result = row
+        elif isinstance(row, list) and row[:1] == ["finding"]:
+            findings.append(row)
+        else:
+            rows.append(row)
+    if command == "shape" and p.returncode == 2 and not (rows or findings) and \
+            isinstance(result, list) and len(result) == 4 and result[:3] == ["fault", "shape", "PACKAGES"] and \
+            isinstance(result[3], str):
+        raise Fault("PACKAGES", "shape", result[3])
     if not (isinstance(result, list) and len(result) == 4 and result[:2] == ["result", command] and
             result[2] in ("red", "green") and type(result[3]) is int):
         raise Fault("AUDITOR_OUTPUT", command, "缺少结果行（退出 %d）" % p.returncode)
-    findings = [r for r in rows if isinstance(r, list) and r[:1] == ["finding"]]
     if any(len(f) != 6 or not all(isinstance(x, str) for x in f) for f in findings) or \
             (result[2] == "red") != bool(findings) or p.returncode != (1 if findings else 0):
         raise Fault("AUDITOR_OUTPUT", command, "判定、发现与退出码 %d 不一致" % p.returncode)
     want = len(ctx.modules) if expect is None else expect
     if result[3] != want:
         raise Fault("MODULE_COUNT", command, "审计程序审过 %d 个模块，应为 %d 个" % (result[3], want))
-    return findings, [r for r in rows if not (isinstance(r, list) and r[:1] == ["finding"])]
+    return findings, rows
 
 
 # ---- 第 4 步：头部规则 ----
@@ -759,10 +881,13 @@ def step_shape(ctx):
     """先由 shape-plan 按模块制的导入规则算出每个文件在真实构建里加载的库模块，按集合分组；每组一个沙箱进程，
     只加载这组库导入（被审产物目录不在搜索路径上），只解析不精化。派生目标类语法节点的位置写成派生证书，
     放在受信目录下交给第 7 步。"""
-    search = [os.path.join(ctx.packages, n, ".lake", "build", "lib", "lean") for n in ctx.package_names]
+    sources = [os.path.join(ctx.packages, n) for n in ctx.package_names]
+    search = [os.path.join(root, ".lake", "build", "lib", "lean") for root in sources]
+    lean_src = os.path.join(ctx.prefix, "src", "lean")
     binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
-    env = {"LEAN_PATH": ":".join(search), "LEAN_SYSROOT": ctx.prefix}
+    env = {"LEAN_PATH": ":".join(search), "LEAN_SYSROOT": ctx.prefix,
+           "LEAN_SRC_PATH": ":".join([*sources, os.path.join(lean_src, "lake"), lean_src])}
     ctx.auditor_args = [x for rel, mod in zip(ctx.content, ctx.modules) for x in (mod, rel)]
     findings, rows = run_auditor(ctx, "shape-plan", binds, env, TIMEOUT["shape"])
     groups, planned = {}, set()
@@ -865,11 +990,12 @@ def step_build(ctx):
     mkdir(os.path.join(lake_dir, "packages"), 0o755)
     binds = [("--ro-bind", ctx.audited, ctx.audited), ("--bind", lake_dir, lake_dir),
              ("--ro-bind", ctx.packages, os.path.join(lake_dir, "packages"))]
-    probe = sandbox(ctx, ["lean", "--version"], binds, {}, ctx.audited, 60, "SANDBOX", "probe")
+    quota = (lake_dir, BUILD_LAKE_MAX_BYTES, BUILD_LAKE_MAX_INODES)
+    probe = sandbox(ctx, ["lean", "--version"], binds, {}, ctx.audited, 60, "SANDBOX", "probe", disk_watch=quota)
     if probe.returncode or not probe.stdout.startswith(b"Lean (version "):
         raise Fault("SANDBOX", b"bwrap", "沙箱探针失败（退出 %d）" % probe.returncode)
     p = sandbox(ctx, ["lake", "build", "--wfail"], binds, {}, ctx.audited, TIMEOUT["build"], "BUILD", "build",
-                merge=True)
+                merge=True, disk_watch=quota)
     if p.returncode:
         return [("BUILD_WFAIL", b"formal_math/lakefile.toml", "lake build --wfail 退出 %d" % p.returncode)], ""
     reds = artifact_reds(ctx, lake_dir)
@@ -917,16 +1043,16 @@ def step_env(ctx):
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
     env = {"LEAN_PATH": ":".join(search), "LEAN_SYSROOT": ctx.prefix}
     findings, rows = run_auditor(ctx, "env", binds, env, TIMEOUT["env"])
-    locks = []
-    for row in rows:
-        if not (isinstance(row, list) and len(row) == 4 and row[0] == "lock" and isinstance(row[1], str) and
-                row[2] in ctx.modules):
-            raise Fault("AUDITOR_OUTPUT", "env", "锁行无法解读")
-        locks.append(row[1:])
+    def locks():
+        for row in rows:
+            if not (isinstance(row, list) and len(row) == 4 and row[0] == "lock" and isinstance(row[1], str) and
+                    row[2] in ctx.modules):
+                raise Fault("AUDITOR_OUTPUT", "env", "锁行无法解读")
+            yield row[1], row[2], row[3]
     if any(f[1] not in ("3", "15") for f in findings):
         raise Fault("AUDITOR_OUTPUT", "env", "发现行的门号无法解读")
-    reds = [(f[4], "%s:%s" % (f[2], f[3]), f[5]) for f in findings] + compare_lock(expect, locks)
-    return reds, "%d 个模块，%d 条锁行" % (len(ctx.modules), len(locks))
+    reds = [(f[4], "%s:%s" % (f[2], f[3]), f[5]) for f in findings] + compare_lock(expect, locks())
+    return reds, "%d 个模块，%d 条锁行" % (len(ctx.modules), len(rows))
 
 
 STEP_FUNCS = (step_precheck, step_fetch, step_auditor, step_headers, step_shape, step_build, step_env)
@@ -954,6 +1080,7 @@ def parse(argv):
 
 def prepare(argv):
     opts, approved, until = parse(argv)
+    require_git()
     ctx = Run()
     ctx.repo, ctx.approved, ctx.until, ctx.branch = os.path.realpath(opts[b"--repo"]), approved, until, opts[b"--branch"]
     ctx.base, ctx.head = commit(ctx, opts[b"--base"]), commit(ctx, opts[b"--head"])
@@ -962,9 +1089,10 @@ def prepare(argv):
     ctx.workdir, ctx.packages = (os.path.realpath(os.fsdecode(opts[k])) for k in (b"--workdir", b"--packages"))
     ctx.repo_paths = [os.fsdecode(ctx.repo)]
     for flag, ok in ((b"--show-toplevel", (0, 128)), (b"--absolute-git-dir", (0,)), (b"--git-common-dir", (0,))):
-        rc, out = git(ctx, b"rev-parse", b"--path-format=absolute", flag, ok=ok)
+        rc, out = git(ctx, b"rev-parse", flag, ok=ok)
         if rc == 0:
-            ctx.repo_paths.append(os.path.realpath(os.fsdecode(out.removesuffix(b"\n"))))
+            ctx.repo_paths.append(os.path.realpath(os.path.join(os.fsdecode(ctx.repo),
+                                                               os.fsdecode(out.removesuffix(b"\n")))))
     if any(inside(ctx.workdir, g) or inside(g, ctx.workdir) for g in ctx.repo_paths + [ctx.packages]):
         raise Fault("WORKDIR", ctx.workdir, "工作目录必须在仓库检出、git 目录与依赖目录之外，且互不包含")
     if not os.path.isdir(ctx.packages):

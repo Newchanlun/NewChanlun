@@ -442,6 +442,20 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
     return p.returncode, p.stdout, p.stderr
 
 
+def git_fixture(tmp, name, code):
+    """把自测的 git 调用约束在指定行为上，其余请求转交真实 git。"""
+    d = os.path.join(tmp, name)
+    os.makedirs(d)
+    script = "import os, subprocess, sys\ngit = %r\nargv = sys.argv[1:]\n%s\nos.execv(git, [git, *argv])" % (
+        shutil.which("git"), code)
+    path = os.path.join(d, "git")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("#!/bin/sh\nexec %s -I -c %s \"$@\"\n" %
+                (shlex.quote(sys.executable), shlex.quote(script)))
+    os.chmod(path, 0o755)
+    return {**RUN_ENV, "PATH": d + os.pathsep + RUN_ENV["PATH"]}
+
+
 def codes(stdout, stderr):
     """规则码集合。标准输出只许绿行与红行且每行都是 PRECHECK 行，标准错误里的 PRECHECK 行只许故障行；错位返回 None。"""
     outs, errs = LINE.findall(stdout), LINE.findall(stderr)
@@ -490,9 +504,52 @@ def build(tmp):
         d = repo.wrapped[flag] = os.path.join(os.fsdecode(os.path.dirname(repo.path)), "wrapped-git" + flag)
         os.makedirs(d)
         with open(os.path.join(d, "git"), "w", encoding="utf-8") as f:
-            f.write('#!/bin/sh\nfor a in "$@"; do [ "$a" = %s ] && { %s "$@"; s=$?; printf x; exit $s; }; done\n'
-                    'exec %s "$@"\n' % ((flag,) + (shlex.quote(shutil.which("git")),) * 2))
+            f.write('#!/bin/sh\nfor a in "$@"; do case "$a" in %s|%s=*) %s "$@"; s=$?; printf x; exit $s;; esac; done\n'
+                    'exec %s "$@"\n' % ((flag,) * 2 + (shlex.quote(shutil.which("git")),) * 2))
         os.chmod(os.path.join(d, "git"), 0o755)
+    tmp = os.fsdecode(os.path.dirname(repo.path))
+    offline = """\
+if os.environ.get("GIT_ALLOW_PROTOCOL") != "" or "protocol.allow=never" not in argv:
+    sys.exit("missing offline Git policy")
+if "--version" in argv:
+    print("git version 2.24.0 (Fixture Git)")
+    sys.exit(0)
+"""
+    repo.offline = git_fixture(tmp, "offline-git", offline)
+    repo.old_git = git_fixture(tmp, "old-git", """\
+if "--version" in argv:
+    print("git version 2.23.9")
+    sys.exit(0)
+sys.exit("old Git must not read repository objects")
+""")
+    wrong = heads["目录条目指向内容恰似树的 blob"]
+    blob = git(repo.path, "rev-parse", wrong + ":" + FM + "Chan/Thm/Sub").strip()
+    repo.blob_metadata = git_fixture(tmp, "blob-metadata-git", f"""\
+if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
+    data = sys.stdin.buffer.read()
+    oid = {blob!r}
+    if "--batch" in argv and oid in data.splitlines():
+        sys.exit("blob body must not be requested")
+    p = subprocess.run([git, *argv], input=data, stdout=subprocess.PIPE)
+    body = p.stdout
+    if "--batch" not in argv:
+        body = b"".join(oid + b" blob 16777217\\n" if line.startswith(oid + b" ") else line
+                        for line in body.splitlines(keepends=True))
+    sys.stdout.buffer.write(body)
+    sys.exit(p.returncode)
+""")
+    root = git(repo.path, "rev-parse", green + "^{tree}").strip()
+    repo.root_size = int(git(repo.path, "cat-file", "-s", root))
+    for name, allowed in (("no-tree-body", []), ("root-only", [root])):
+        repo.wrapped[name] = git_fixture(tmp, name, f"""\
+if any(a.endswith("^{{tree}}") for a in argv):
+    sys.exit("root tree must not be peeled before the metadata check")
+if "--batch" in argv:
+    data = sys.stdin.buffer.read()
+    if not set(data.splitlines()).issubset({allowed!r}):
+        sys.exit("tree body must not be requested after the limit")
+    sys.exit(subprocess.run([git, *argv], input=data).returncode)
+""")
     return repo, base, heads, parents
 
 
@@ -525,6 +582,23 @@ def special(script, repo, base, heads):
         wrapped_env = {**RUN_ENV, "PATH": repo.wrapped[flag] + os.pathsep + RUN_ENV["PATH"]}
         expect("%s cat-file %s 输出尾随多余字节" % (label, flag), run(script, [r, base, green, "proof/x"], env=wrapped_env),
                2, {"GIT"})
+    argv = [r, base, green, "proof/x"]
+    expect("R4 Git 2.24.0 与双重离线限制", run(script, argv, env=repo.offline), 0, set())
+    got = run(script, argv, env=repo.old_git)
+    expect("R4 旧版 Git 拒绝且不读取对象", got, 2, {"GIT_VERSION"}, b"old Git" not in got[2])
+    wrong = heads["目录条目指向内容恰似树的 blob"]
+    expect("R4 超限 blob 冒充目录：只读元数据", run(script, [r, base, wrong, "proof/x"], env=repo.blob_metadata),
+           1, {"TREE_FORM", "EMPTY_TREE"})
+    for label, limit, value, wrapper in (
+        ("单树字节", "MAX_TREE_BYTES", repo.root_size - 1, "no-tree-body"),
+        ("累计树字节", "MAX_TOTAL_TREE_BYTES", repo.root_size, "root-only"),
+        ("树条目", "MAX_TREE_ENTRIES", 1, "root-only"),
+        ("累计路径字节", "MAX_TOTAL_PATH_BYTES", 1, "root-only"),
+    ):
+        harness = ("import runpy, sys; main = runpy.run_path(sys.argv[1])['main']; "
+                   "main.__globals__[%r] = %r; raise SystemExit(main(sys.argv[1:]))" % (limit, value))
+        got = run(script, argv, env=repo.wrapped[wrapper], py=("-c", harness))
+        expect("R4 %s超限退 2" % label, got, 2, {"TREE_LIMIT"}, label.encode() in got[2])
     expect("仓库不存在", run(script, [r + b"/nope", base, green, "proof/x"]), 2, {"GIT"})
     rd, wr = os.pipe()
     os.close(rd)
@@ -602,14 +676,14 @@ def suite(script, tmp, verbose, fixture=None):
     return len(results), len(failed)
 
 
-HEAD_PART = "    new = normative(repo, head, red, with_shape=True)\n"
-BASE_PART = ('    base_form = []\n    old = normative(repo, base, lambda *r: base_form.append(r))\n'
+HEAD_PART = "    new = normative(repo, head, red, budget, with_shape=True)\n"
+BASE_PART = ('    base_form = []\n    old = normative(repo, base, lambda *r: base_form.append(r), budget)\n'
              '    if base_form:\n        raise Fault("BASE_FORM", base_form[0][1], "基线树不规范：" + base_form[0][2])\n')
 MUTANTS = [
     ("去掉第 7 步", 'if old.get(path) != new.get(path):\n                red("TRUSTED_DRIFT"',
      'if False:\n                red("TRUSTED_DRIFT"'),
     ("去掉模式判断", "if mode != want and (want or mode not in (FILE_MODE, TREE_MODE)):", "if False:"),
-    ("去掉目录节点核对（空目录）", "dirs = {p for p, (mode, _) in tree.items()", "dirs = set() & {p for p, (mode, _) in tree.items()"),
+    ("去掉目录节点核对（空目录）", "for path in sorted(dirs - nonempty):", "for path in ():"),
     ("目录节点的改动不过路径权限", "return within(path + b\"/\", rules) or any(", "return True or any("),
     ("角色表前缀放宽一项：infra 的门禁目录放宽为 formal_math/", 'TRUSTED_SURFACE = TRUSTED_FILES + (GATE_DIR + b"/",)',
      "TRUSTED_SURFACE = TRUSTED_FILES + (FM,)"),
@@ -625,16 +699,15 @@ MUTANTS = [
     ("去掉大小写冲突判断（审阅 M1）", 'if twin != rel:\n            red("PATH_GRAMMAR"', 'if False:\n            red("PATH_GRAMMAR"'),
     ("祖先检查恒真（审阅 M3）", 'if git(repo, b"merge-base", b"--is-ancestor", base, head, ok=(0, 1))[0]:', "if False:"),
     ("分支名文法放宽（审阅 M4）", 'WORD = rb"[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*"', 'WORD = rb"[A-Za-z0-9._-]+"'),
-    ("目录条目不核对对象类型", "if kind != TREE:\n                red(", "if False:\n                red("),
+    ("目录条目不核对对象类型", "if kind != TREE:\n                if not path:", "if False:\n                if not path:"),
     ("去掉对象名截断检查（审阅 R2-M2）", "if not m or m.end() + hash_len > len(body):", "if not m:"),
     ("去掉 cat-file 输出多余字节检查（审阅 R2-M4）", "if pos != len(data):", "if False:"),
     ("TRUST_UNAPPROVED 漏掉门禁目录节点自身（审阅 R2-M10）", "any(p == GATE_DIR or within(p, TRUSTED_SURFACE)",
      "any(within(p, TRUSTED_SURFACE)"),
     ("形状检查只在清单有变化时做（审阅 R2-B1）",
-     "    new = normative(repo, head, red, with_shape=True)\n    base_form = []\n"
-     "    old = normative(repo, base, lambda *r: base_form.append(r))\n",
-     "    new = normative(repo, head, red)\n    base_form = []\n"
-     "    old = normative(repo, base, lambda *r: base_form.append(r))\n    shape(new, red) if old != new else None\n"),
+     HEAD_PART + "    base_form = []\n    old = normative(repo, base, lambda *r: base_form.append(r), budget)\n",
+     "    new = normative(repo, head, red, budget)\n    base_form = []\n"
+     "    old = normative(repo, base, lambda *r: base_form.append(r), budget)\n    shape(new, red) if old != new else None\n"),
     ("对象类型核对先于形状检查（审阅 R3 探针 FILE-OBJ）", "    if with_shape:\n        shape(tree, red)\n    file_objects(repo, tree, red)\n",
      "    file_objects(repo, tree, red)\n    if with_shape:\n        shape(tree, red)\n"),
     ("祖先目录的出现与消失进改动集合（审阅 R3-B2）", "if p not in ANCESTORS and old.get(p) != new.get(p)",
@@ -644,6 +717,17 @@ MUTANTS = [
     ("--batch-check 不核尾随多余字节（审阅 R3-M8）", "if pos != len(data):", "if body and pos != len(data):"),
     ("去掉文件条目的 blob 类型核对", "if kinds[oid][0] != BLOB:", "if False:"),
     ("Lake 配置名例外不分文件与目录", "(kind != BLOB or path not in LAKE_ALLOWED)", "(path not in LAKE_ALLOWED)"),
+    ("R4 类型不符也请求正文", 'red("TREE_FORM", path, "目录条目指向的不是树对象")',
+     'objects(repo, [oid], sizes={oid: size})'),
+    ("R4 解析根树对象名时提前读取正文", "root_tree(repo, commit))]",
+     'git(repo, b"rev-parse", commit + b"^{tree}")[1].strip())]'),
+    ("R4 去掉单树字节上限", "if size > MAX_TREE_BYTES:", "if False:"),
+    ("R4 去掉累计树字节上限", "if self.tree_bytes > MAX_TOTAL_TREE_BYTES:", "if False:"),
+    ("R4 去掉树条目上限", "if self.entries > MAX_TREE_ENTRIES:", "if False:"),
+    ("R4 去掉累计路径字节上限", "if self.path_bytes > MAX_TOTAL_PATH_BYTES:", "if False:"),
+    ("R4 不检查 Git 版本", "    require_git()\n", ""),
+    ("R4 去掉 Git 传输协议环境白名单", ',\n           "GIT_ALLOW_PROTOCOL": ""', ""),
+    ("R4 去掉 Git 协议配置封锁", ', b"-c", b"protocol.allow=never"', ""),
 ]
 
 

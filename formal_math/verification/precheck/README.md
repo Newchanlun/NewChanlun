@@ -12,8 +12,8 @@ python3 -I precheck.py [--trusted-change-approved] <仓库> <基线提交> <被�
 
 - 只认这一种写法。放行开关只能是第一个参数且逐字相等；缩写、`--x=y`、重复、放在后面都算用法错误。仓库、基线、被审三个参数不得为空或以 `-` 开头，分支名不得以 `-` 开头。
 - 放行开关只对 `infra` 角色有意义，其它角色给了也不起作用（有用例）。
-- 不读暂存区与工作树，不检出，不写任何文件。用到的 git 命令只有三个：`rev-parse --verify --quiet --end-of-options`（把参数解析成提交与根树）、`merge-base --is-ancestor`、`cat-file --batch` 与 `cat-file --batch-check`（读树对象原始字节、核文件条目的对象类型）。
-- git 子进程的环境从零构造：`LC_ALL=C`、`GIT_NO_REPLACE_OBJECTS=1`、`GIT_GRAFT_FILE` 指向空设备、不读系统与全局配置；`GIT_NO_LAZY_FETCH=1` 禁止按需拉取对象，缺对象时退 2；`PATH` 沿用调用方。
+- 需要 Git 2.24.0 或更新版本。先用 `git --version` 核验，再用 `rev-parse --verify --quiet --end-of-options` 与 `merge-base --is-ancestor` 解析提交并核对祖先关系。不读暂存区或工作树，不检出，不写文件。
+- 每条 Git 命令都设置 `GIT_ALLOW_PROTOCOL=""` 和 `-c protocol.allow=never`，禁用所有传输协议。支持 `GIT_NO_LAZY_FETCH=1` 的版本还会在尝试传输前短路；本地缺对象时退 2。子进程不读系统与全局配置，屏蔽替换对象和 grafts，沿用调用方的 `PATH` 并设置 `LC_ALL=C`。
 
 ## 输出与退出码
 
@@ -21,7 +21,7 @@ python3 -I precheck.py [--trusted-change-approved] <仓库> <基线提交> <被�
 |---|---|
 | 0 | 判定为绿，且绿行 `PRECHECK GREEN OK <被审提交> role=<角色或->` 已完整写到标准输出 |
 | 1 | 判红。每条红行写到标准输出；红行写不出不改变结论 |
-| 2 | 无法判定：参数无效、提交解析不出、基线不是祖先、基线树不规范、git 失败或输出无法解读、对象缺失、意外异常、绿行写不出。已查出的红行照样先写，再写一行 `PRECHECK FAULT` 到标准错误 |
+| 2 | 无法判定：参数无效、Git 版本不足、提交解析不出、基线不是祖先、基线树不规范、git 失败或输出无法解读、对象缺失、树遍历超限、意外异常、绿行写不出。已查出的红行照样先写，再写一行 `PRECHECK FAULT` 到标准错误 |
 
 - 行格式固定，一行一条：`PRECHECK RED <规则码> <路径或对象> <说明>`，`PRECHECK FAULT <故障码> <对象> <说明>`。根树本身的问题，对象一栏写 `-`。
 - 路径或对象一栏按字节输出，空白、反斜杠、控制字符与非 ASCII 字节一律转义为 `\xNN`，所以一条一定只占一行。
@@ -32,7 +32,8 @@ python3 -I precheck.py [--trusted-change-approved] <仓库> <基线提交> <被�
 预检对基线与被审提交各取一份**受管清单**，此后所有判定只读这两份清单与它们的集合差。
 
 - **范围**：`formal_math` 根节点及其下全部条目（文件与目录节点都在内），加两个受信入口：`scripts/fm_env.sh` 和 #2315 预留在 `.github/workflows/` 下的 `formal-math.yml`；也检查它们的祖先目录节点。
-- **读法**：从提交的根树起逐层读树对象，每层一次 `git cat-file --batch`，按树对象的原始字节逐条解析「模式 空格 名字 NUL 对象名」。每条记下（路径、原始模式串、对象名）。只沿受管范围往下读，受管范围以外的子树不读。
+- **读法**：用 `git cat-file commit` 取提交首行里的根树对象名，不解引用根树。逐层走访时每批最多 512 个对象，先用 `git cat-file --batch-check` 核对对象类型与字节数。目录条目若指向非树对象，报 `TREE_FORM`，不请求正文。树正文用 `git cat-file --batch` 读，每批不超过 16 MiB，再按原始字节逐条解析「模式 空格 名字 NUL 对象名」。只沿受管范围往下读，不读取其它子树或任何 blob 正文。
+- **预算**：单树至多 16 MiB，基线与被审提交共用 64 MiB 树字节、200,000 条树条目和 64 MiB 展开路径字节预算（重复树引用按路径计）。字节预算在请求树正文前核对，条目和展开路径预算随解析记账；任一超限立即报 `TREE_LIMIT`，退出 2。
 - **为什么不用 `ls-tree`**：`ls-tree` 与 `cat-file -p` 会把模式规范化后再显示。实测（git 2.53）：一棵原始字节为 `100664 a` 的树，`ls-tree` 与 `cat-file -p` 都显示成 `100644`；审阅报告实测 `diff-tree` 同样如此，`040755` 显示成 `040000`。`cat-file --batch` 输出的是对象的原始内容，同一棵树在其输出里仍是 `100664 a\0…`，所以预检看到的模式就是对象里记录的模式。读取处逐个核对头行（对象名、类型、长度）、内容长度与结尾换行，并核对整段输出没有多余字节。
 - **改动集合**：一条路径在两份清单里的（原始模式、对象名）不同，或只在一边出现，就是一条改动；目录节点的增删改同样算。仓库根下受信文件的三个祖先目录 `scripts`、`.github`、`.github/workflows` 除外：它们只受第 6 条形状约束，不进改动集合，也不过路径权限，因为它们的出现、消失与对象名变化都可能只是受管范围外的兄弟文件（如第一个 `ci.yml`）造成的。可检验的说法是：这三个条目的出现、消失、对象名变化，不会单独让任何分支变红；它们只要存在而原始模式不是 `40000`，任何分支都判 `MODE`；受信文件的增、删、改、换类型由受信文件自身那一条体现，祖先被换成非目录时，其下的受信文件随之从清单里消失，体现为受信文件被删。
 
@@ -56,7 +57,7 @@ python3 -I precheck.py [--trusted-change-approved] <仓库> <基线提交> <被�
 | `LAKE_FILE` | 6 | `formal_math/` 下任何层级出现名为 `lakefile.toml`、`lakefile.lean`、`lake-manifest.json`、`lean-toolchain`、`.lake` 的条目（按 ASCII 小写比较），例外只有六个逐字写死的路径，且只放行其为 `100644` 文件：根上的 `lakefile.toml`、`lake-manifest.json`、`lean-toolchain`，以及 `verification/auditor/` 下同名的三个。例外路径若是目录也红 | 被审清单 |
 | `TRUSTED_DRIFT` | 7 | 非 `infra` 角色下，某个受信文件或门禁目录节点在两份清单里的（原始模式、对象名）不同，缺失也算 | 两份清单逐路径比对。与 `PATH_SCOPE` 互为冗余，不依赖角色表写对 |
 
-其它故障码：`USAGE`（参数）、`BAD_REV`（解析不出提交）、`GIT`（git 启动失败、非预期退出码、对象缺失、`cat-file` 输出与请求对不上）、`OUTPUT`（绿行写不出）、`INTERNAL`（意外异常）。
+其它故障码：`USAGE`（参数）、`BAD_REV`（解析不出提交）、`GIT_VERSION`（版本不足或无法识别）、`GIT`（git 启动失败、非预期退出码、对象缺失、`cat-file` 输出与请求对不上）、`TREE_LIMIT`（树遍历超限）、`OUTPUT`（绿行写不出）、`INTERNAL`（意外异常）。
 
 一份被审清单出现重复条目时，预检报 `TREE_FORM`，并以先出现的那一条为准继续判定其余规则；结论已经是红，后续红行只供参考。
 
@@ -92,7 +93,6 @@ python3 -I precheck.py [--trusted-change-approved] <仓库> <基线提交> <被�
 - **基线由调用方给出**，应当是合入目标 `main` 的当前提交。基线本身的形状问题（如现有的 `formal_math/.gitignore`）不阻止判定；基线的树对象不规范则退 2。
 - git 可执行文件、仓库的 `.git` 目录（对象库、仓库级配置、shallow 信息）可信。预检屏蔽了替换对象、grafts、系统与全局配置，但仓库级配置仍由 git 读取。
 - **受管范围以外的文件由 #2315 负责不被门禁流水线读取。** 仓库根的 `lakefile.toml`、`lakefile.lean`、`lean-toolchain`，`.github/workflows/` 下除 `formal-math.yml` 之外的工作流，`scripts/` 下除 `fm_env.sh` 之外的脚本，都不在预检的受管范围内，任何分支改它们（包括新增第一个、删除最后一个）预检都不因此判红；预检只要求 `scripts`、`.github`、`.github/workflows` 存在时是原始模式 `40000` 的目录。它们是否会被门禁流水线读取或执行，由 #2315 的工作流设计负责保证不读。
-- git 须支持 `rev-parse --end-of-options`（本机实测 git 2.53，审阅者实测 2.50.1）；不支持时 git 报错，预检退 2。
 
 ## 不防什么
 

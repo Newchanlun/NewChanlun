@@ -315,10 +315,49 @@ public def plan (args : List String) : IO UInt32 := do
     toJson files.length]).compress
   return 0
 
+-- Lean 的 pathExists/isDir 会把所有 I/O 错误折成 false；仅 ENOENT 表示可以继续查找。
+private def metadataIfPresent (path : System.FilePath) : IO (Option IO.FS.Metadata) := do
+  match ← path.metadata.toBaseIO with
+  | .ok metadata => return some metadata
+  | .error (.noFileOrDirectory ..) =>
+    -- 悬空链接也是坏缓存，不是一个从未存在的模块。
+    match ← path.symlinkMetadata.toBaseIO with
+    | .error (.noFileOrDirectory ..) => return none
+    | .error err => throw err
+    | .ok _ => throw (IO.userError s!"缓存路径不可达：{path}")
+  | .error err => throw err
+
+/-- 与 Lean 的 .olean 查找顺序相同，保留实际的 I/O 错误。 -/
+private def cachedOLean (search : SearchPath) (mod : Name) : IO (Option System.FilePath) := do
+  for dir in search do
+    let root := dir / mod.getRoot.toString (escape := false)
+    if (← metadataIfPresent root).any (·.type == .dir) ||
+        (← metadataIfPresent (root.addExtension "olean")).isSome then
+      let path := modToFilePath dir mod "olean"
+      if let some metadata ← metadataIfPresent path then
+        unless metadata.type == .file do
+          throw (IO.userError s!"预编译文件不是普通文件：{path}")
+        let _ ← IO.FS.Handle.mk path .read
+        return some path
+      return none
+  return none
+
+private def libraryMissing (search sources : SearchPath) (mod : Name) : IO Bool := do
+  if (← cachedOLean search mod).isSome then return false
+  for root in sources do
+    let path := modToFilePath root mod "lean"
+    if (← metadataIfPresent path).isSome then
+      throw (IO.userError s!"CACHE_MISSING: {mod} 有源码 {path}，缺少预编译 .olean")
+  return true
+
+private def packagesFault (err : IO.Error) : IO UInt32 := do
+  IO.println <| (Json.arr #[toJson "fault", toJson "shape", toJson "PACKAGES", toJson err.toString]).compress
+  return 2
+
 /--
 `shape <库模块>... -- <模块> <路径> ...`：每个文件一行 `["file", 路径, 模块, 命令数]`；每个派生目标类语法节点
 一行 `["derive", 路径, 模块, 起行, 起列, 止行, 止列]`；发现一行 `["finding", "shape", 路径, 行号, 红码, 说明]`；
-最后 `["result", "shape", 判定, 文件数]`。
+最后 `["result", "shape", 判定, 文件数]`。依赖缓存故障只写 `["fault", "shape", "PACKAGES", 说明]` 并退 2。
 -/
 public unsafe def shape (args : List String) : IO UInt32 := do
   let (libs, rest) := args.span (· != "--")
@@ -327,11 +366,12 @@ public unsafe def shape (args : List String) : IO UInt32 := do
   -- 与 `HeaderSyntax.imports` 给非 prelude 文件补的隐式导入相同。
   let imports := #[({ module := `Init } : Import), { module := `Init, isMeta := true }] ++
     libs.toArray.map fun l => { module := l.toName }
-  -- 库里没有的模块是被审文件写错了导入，判红；其余加载失败归无法判定。
-  let missing ← libs.filterM fun l => do
-    match ← (findOLean l.toName).toBaseIO with
-    | .ok path => return !(← path.pathExists)
-    | .error _ => return true
+  -- 编译缓存与钉选源码都不存在才是写错导入；缓存缺件或读失败归环境故障。
+  let search ← searchPathRef.get
+  let sources := ((← IO.getEnv "LEAN_SRC_PATH").map System.SearchPath.parse).getD []
+  let missingResult ← (libs.filterM fun l => libraryMissing search sources l.toName).toBaseIO
+  if let .error err := missingResult then return ← packagesFault err
+  let missing := missingResult.toOption.getD []
   unless missing.isEmpty do
     for (mod, path) in files do
       IO.println <| (Json.arr #[toJson "file", toJson path, toJson mod, toJson (0 : Nat)]).compress
@@ -339,7 +379,9 @@ public unsafe def shape (args : List String) : IO UInt32 := do
     IO.println <| (Json.arr #[toJson "result", toJson "shape", toJson "red", toJson files.length]).compress
     return 1
   enableInitializersExecution
-  let env ← importModules imports {} (loadExts := true) (level := .exported)
+  let loadResult ← (importModules imports {} (loadExts := true) (level := .exported)).toBaseIO
+  if let .error err := loadResult then return ← packagesFault err
+  let .ok env := loadResult | return 2
   let mut red := false
   for (mod, path) in files do
     let (ctx, _, ps, _) ← readHeader path
