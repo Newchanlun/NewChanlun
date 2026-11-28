@@ -32,6 +32,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 from .delivery import EffectPending, Journal, RepoGateway, Stale
 from .domain import parse_sha
@@ -95,6 +96,10 @@ RECONCILE_EXIT = 4
 
 class NeedsReconcile(IdentityError):
     """续跑身份或既有终态不符；未取得执行权。"""
+
+
+class BindingDrift(IdentityError):
+    """已经读到、且明确不符的冻结身份。"""
 
 
 def _run_key(repository_id: int, number: int, base: str, head: str, policy: str, attempt: int) -> str:
@@ -244,10 +249,10 @@ def _git(root: Path, *args: str, data: bytes | None = None) -> bytes:
 def check_controller(expected: str | None = None) -> str:
     """正在执行的 controller 代码身份：本模块所在仓库的 HEAD，且 .sandcastle 干净。不可由参数替换。"""
     head = _git(SOURCE_REPO, "rev-parse", "HEAD").decode().strip()
+    if expected is not None and head != expected:
+        raise BindingDrift("controller 代码 head 已漂移")
     if _git(SOURCE_REPO, "status", "--porcelain", "--", ".sandcastle").strip():
         raise IdentityError("controller .sandcastle 有未提交改动")
-    if expected is not None and head != expected:
-        raise IdentityError("controller 代码 head 已漂移")
     return head
 
 
@@ -265,17 +270,22 @@ def parse_target(gateway: RepoGateway, pr: dict[str, Any], pr_number: int) -> di
     try:
         base, head = pr["base"], pr["head"]
         repository_id = gateway.client.identity.repository_id
-        if pr["number"] != pr_number or pr["state"] != "open":
-            raise IdentityError("PR 必须仍然 open 且号码相符")
-        if base["repo"]["id"] != repository_id or base["ref"] != "main":
-            raise IdentityError("PR 目标必须是本仓库 main")
-        if head["repo"]["id"] != repository_id:
-            raise IdentityError("unsupported_head_repository")
-        if type(pr["draft"]) is not bool or not all(isinstance(x, str) and x for x in (base["ref"], head["ref"])):
+        number, state = pr["number"], pr["state"]
+        base_id, head_id = base["repo"]["id"], head["repo"]["id"]
+        base_ref, head_ref = base["ref"], head["ref"]
+        if (type(pr["draft"]) is not bool or state not in ("open", "closed")
+                or any(type(i) is not int or i <= 0 for i in (number, base_id, head_id))
+                or not all(isinstance(ref, str) and ref for ref in (base_ref, head_ref))):
             raise IdentityError("PR 字段不完整")
-        return dict(repository_id=repository_id, pr_number=pr_number,
-                    base_repository_id=repository_id, base_ref=base["ref"], base_sha=str(parse_sha(base["sha"])),
-                    head_repository_id=repository_id, head_ref=head["ref"], head_sha=str(parse_sha(head["sha"])))
+        base_sha, head_sha = str(parse_sha(base["sha"])), str(parse_sha(head["sha"]))
+        if number != pr_number or state != "open":
+            raise BindingDrift("PR 必须仍然 open 且号码相符")
+        if base_id != repository_id or base_ref != "main":
+            raise BindingDrift("PR 目标必须是本仓库 main")
+        if head_id != repository_id:
+            raise BindingDrift("unsupported_head_repository")
+        return dict(repository_id=repository_id, pr_number=pr_number, base_repository_id=base_id,
+                    base_ref=base_ref, base_sha=base_sha, head_repository_id=head_id, head_ref=head_ref, head_sha=head_sha)
     except (KeyError, TypeError, ValueError):
         raise IdentityError("PR 身份、分支或 SHA 字段不完整") from None
 
@@ -466,6 +476,47 @@ OPEN_PULL_PAGE_SIZE = 100
 OPEN_PULL_PARAMS = {"state": "open", "sort": "created", "direction": "asc", "per_page": OPEN_PULL_PAGE_SIZE}
 
 
+# Link 语法允许 URI 及带引号参数值含逗号，不能用 split(",") 拆页链。
+_LINK_TOKEN = r"[!#$%&'*+.^_`|~0-9A-Za-z-]+"
+_LINK_PARAM = re.compile(rf'\s*;\s*({_LINK_TOKEN})(?:\s*=\s*("(?:[^"\\]|\\.)*"|{_LINK_TOKEN}))?')
+_LINK_VALUE = re.compile(rf"\s*<(?P<uri>[^<>]*)>(?P<params>(?:{_LINK_PARAM.pattern})*)\s*(?P<comma>,|$)")
+
+
+def open_pull_next(link: str | None, repository: str, repository_id: int | None, page: int) -> bool:
+    """按 Link 的 next 遍历固定查询；只接受同一可信 GitHub API、同仓和紧邻页，绝不向原始 URL 发请求。"""
+    if link is None:
+        return False
+    offset, next_url = 0, None
+    while True:
+        match = _LINK_VALUE.match(link, offset)
+        if match is None:
+            raise ValueError("开放 PR Link 页链格式无效")
+        uri, params, separator = match.group("uri", "params", "comma")
+        relations = [value for name, value in _LINK_PARAM.findall(params) if name.lower() == "rel"]
+        if len(relations) > 1:
+            raise ValueError("开放 PR Link 重复 rel")
+        if relations and "next" in relations[0].strip('"').lower().split():
+            if next_url is not None:
+                raise ValueError("开放 PR Link 有多个 next")
+            next_url = uri
+        if not separator:
+            break
+        offset = match.end()
+    if next_url is None:
+        return False
+    url = urlsplit(next_url)
+    paths = {f"/repos/{repository.lower()}/pulls"}
+    if repository_id is not None:
+        paths.add(f"/repositories/{repository_id}/pulls")  # GitHub REST 的数值仓库地址
+    query = parse_qs(url.query, keep_blank_values=True, strict_parsing=True)
+    pinned = {**OPEN_PULL_PARAMS, "page": page + 1}
+    if (url.scheme != "https" or url.netloc.lower() != "api.github.com" or url.path.lower() not in paths
+            or url.fragment or query.get("page") != [str(page + 1)]
+            or any(k not in pinned or v != [str(pinned[k])] for k, v in query.items())):
+        raise ValueError("开放 PR Link next 不是本仓紧邻页")
+    return True
+
+
 def open_pull_head(pr: dict[str, Any]) -> str:
     head = pr["head"]["sha"]
     if not isinstance(head, str) or not re.fullmatch(r"[0-9a-f]{40}", head):
@@ -481,8 +532,15 @@ class OpenPullsUnverified(IdentityError):
         self.observed_mounts = observed_mounts
 
 
-def stable_open_pulls(read_page: Callable[[int], tuple[Any, bool]]) -> list[dict[str, Any]]:
-    """只接受连续两次一致的完整清单；每页到手即保留撤销候选。"""
+@dataclass(frozen=True)
+class OpenPullInventory:
+    pulls: list[dict[str, Any]]
+    observed_mounts: dict[int, str | None]
+
+
+def stable_open_pulls(read_page: Callable[[int], tuple[Any, str | None]], repository: str,
+                      repository_id: int | None) -> OpenPullInventory:
+    """只接受连续两次一致的完整清单；任何一遍的挂载都留到本轮决策。"""
     previous: list[tuple[int, str, str, bool]] | None = None
     observed_mounts: dict[int, str | None] = {}
     for _ in range(4):
@@ -490,7 +548,7 @@ def stable_open_pulls(read_page: Callable[[int], tuple[Any, bool]]) -> list[dict
         rows: list[tuple[int, str, str, bool]] = []
         try:
             for page in range(1, MAX_PAGES + 1):
-                part, has_next = read_page(page)
+                part, link = read_page(page)
                 if not isinstance(part, list) or len(part) > OPEN_PULL_PAGE_SIZE:
                     raise ValueError("开放 PR 分页无效")
                 for pr in part:
@@ -510,7 +568,7 @@ def stable_open_pulls(read_page: Callable[[int], tuple[Any, bool]]) -> list[dict
                         raise ValueError("开放 PR 分页含不完整或已关闭条目")
                     rows.append((number, open_pull_head(pr), base_ref, pr.get("auto_merge", True) is None))
                 pulls.extend(part)
-                if not has_next:
+                if not open_pull_next(link, repository, repository_id, page):
                     break
             else:
                 raise ValueError("开放 PR 分页超过上限")
@@ -519,14 +577,10 @@ def stable_open_pulls(read_page: Callable[[int], tuple[Any, bool]]) -> list[dict
         if len({row[0] for row in rows}) != len(rows):
             previous = None
         elif rows == previous:
-            return pulls
+            return OpenPullInventory(pulls, observed_mounts)
         else:
             previous = rows
     raise OpenPullsUnverified(observed_mounts, "开放 PR 清单分页不稳定，无法确认完整")
-
-
-def open_pull_mounts(pulls: list[dict[str, Any]]) -> dict[int, str]:
-    return {pr["number"]: open_pull_head(pr) for pr in pulls if pr.get("auto_merge", True) is not None}
 
 
 def require_listed_target(pulls: list[dict[str, Any]], number: int, head: str) -> None:
@@ -536,17 +590,20 @@ def require_listed_target(pulls: list[dict[str, Any]], number: int, head: str) -
 
 class StatusPublisher:
     def __init__(self, gateway: RepoGateway, target: ReviewTarget, folder: Path, locks: Path,
-                 controller: str | None = None):
+                 controller: str | None = None, *, claim_send: Callable[[], None] | None = None):
         """controller：发布者（正在执行的代码）应有的身份，默认就是本 run 登记时的 controller；
         受管迁移由新部署补发旧 run 时，传入已准入的当前 controller。"""
         self.gateway, self.target, self.folder, self.locks = gateway, target, folder, locks
         self.controller = controller or target.controller_code_head
+        self.claim_send = claim_send
 
     def check_current(self) -> dict[str, Any]:
         try:
             check_controller(self.controller)
-        except IdentityError as error:
+        except BindingDrift as error:
             raise Stale(str(error)) from error
+        except (IdentityError, OSError, subprocess.CalledProcessError) as error:
+            raise EffectPending(f"controller 暂不可准入，恢复后可按同一 attempt 重试：{error}") from error
         try:
             pr = self.gateway.get_pr(self.target.pr_number)
         except IdentityError as error:
@@ -554,8 +611,10 @@ class StatusPublisher:
             raise EffectPending(f"{error}；读取 PR 失败，未判定漂移，恢复后用同一 attempt 重跑以重验并补发") from error
         try:
             current = parse_target(self.gateway, pr, self.target.pr_number)
-        except IdentityError as error:
+        except BindingDrift as error:
             raise Stale(str(error)) from error
+        except IdentityError as error:
+            raise EffectPending(f"PR 身份证据暂不完整，恢复后可按同一 attempt 重试：{error}") from error
         if any(getattr(self.target, key) != value for key, value in current.items()):
             raise Stale("PR base、head 或目标已漂移")
         return pr
@@ -574,17 +633,17 @@ class StatusPublisher:
             if self.check_current().get("auto_merge", True) is not None:
                 raise IdentityError("目标 PR 有原生 auto_merge 挂载或其状态未知")
 
-        def read_page(page: int) -> tuple[Any, bool]:
+        def read_page(page: int) -> tuple[Any, str | None]:
             response = client.api("GET", repo_path + "/pulls", params={**OPEN_PULL_PARAMS, "page": page})
-            return response.data, response.has_next
+            return response.data, response.link
 
         try:
             # 不能用枚举之后的关闭读数倒证枚举期间已关闭。
             require_closed_setting()
-            pulls = stable_open_pulls(read_page)
-            require_listed_target(pulls, target.pr_number, target.head_sha)
-            if open_pull_mounts(pulls):
+            inventory = stable_open_pulls(read_page, client.identity.repository, target.repository_id)
+            if inventory.observed_mounts:
                 raise IdentityError("全仓开放 PR 有原生 auto_merge 挂载或其状态未知")
+            require_listed_target(inventory.pulls, target.pr_number, target.head_sha)
             require_unmounted_target()
             require_closed_setting()
             require_unmounted_target()
@@ -604,6 +663,13 @@ class StatusPublisher:
                     and latest.get("sha", target.head_sha) == target.head_sha):
                 return {"id": latest["id"], "sha": target.head_sha, "state": state, "description": description}
             return None
+        def prepare() -> None:
+            if state == "success":
+                self._prepare_success()
+            # 只在 Journal 真要落盘发送意图时认领；只读认回及安全门失败都不耗机会。
+            if self.claim_send is not None:
+                self.claim_send()
+
         with head_status(self.locks, target.repository_id, target.head_sha) as ownership:
             self.check_current()
             journal = Journal(self.folder / "effects")
@@ -623,7 +689,7 @@ class StatusPublisher:
             else:
                 result = journal.converge(effect, probe,
                     lambda: self.gateway.set_status(target.head_sha, CONTEXT, state, description),
-                    prepare=self._prepare_success if state == "success" else None,
+                    prepare=prepare,
                     idempotent=False, what={"target": asdict(target), "context": CONTEXT, "state": state})
             self.check_current()
             return result
@@ -1217,7 +1283,7 @@ class ExternalReview:
             raw = self.gateway.get_pr(number)
             try:
                 binding = parse_target(self.gateway, raw, number)
-            except IdentityError as error:
+            except BindingDrift as error:
                 raise NeedsReconcile(str(error)) from error
             if (binding["head_sha"], binding["base_sha"]) != (expected_head_sha, expected_base_sha):
                 raise NeedsReconcile("PR 已离开续跑绑定的 head 或 base")
@@ -1233,9 +1299,19 @@ class ExternalReview:
                 except (FileNotFoundError, IdentityError, ValueError, TypeError) as error:
                     raise NeedsReconcile("既有 run 登记缺失或无效") from error
                 if (target.run_id != expected_run_id or target.key != key
+                        or target.review_contract not in ("", REVIEW_CONTRACT)
                         or any(getattr(target, k) != v for k, v in binding.items())):
                     raise NeedsReconcile("既有 run 与续跑绑定不符")
-            publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks")
+            claimed = False
+
+            def claim_execution() -> None:
+                nonlocal claimed
+                if claim_resume is not None and not claimed:
+                    claim_resume()
+                    claimed = True
+
+            publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks",
+                                        claim_send=claim_execution if claim_resume is not None else None)
             saved = None
             if bound:
                 try:
@@ -1252,8 +1328,6 @@ class ExternalReview:
                             or saved.get("state") not in states.values()
                             or states.get(str(saved.get("verdict"))) != saved["state"]):
                         raise NeedsReconcile("仅补发的完工结论与既有 run 不符")
-                if claim_resume is not None:
-                    claim_resume()
             try:
                 if not bound:
                     publisher.check_current()
@@ -1283,6 +1357,7 @@ class ExternalReview:
                     self.admit_quota()
                 # publish 在写入前后重读冻结目标，head 变动则不会走到模型派发。
                 publisher.publish("pending")
+                claim_execution()  # pending 可能已经存在；启动/收养模型仍要认领一次。
                 outcomes = self.run_reviewers(target, folder)
                 if self._dispatched_unfinished(folder):  # 不变量：已派发 reviewer 全部到终态才汇总
                     raise EffectPending("仍有已派发 reviewer 未到终态，不汇总")
@@ -1297,6 +1372,8 @@ class ExternalReview:
                 _save(folder / "outcome.json", result)
                 return self._publish_final(target, folder, publisher, result)
             except Stale as error:
+                if bound:
+                    raise NeedsReconcile(str(error)) from error
                 result = _read(folder / "outcome.json") if (folder / "outcome.json").exists() else {}
                 result.update(run_id=target.run_id, verdict="STALE", reason=str(error), target=asdict(target))
                 _save(folder / "outcome.json", result)

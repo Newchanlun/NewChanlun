@@ -34,17 +34,18 @@ from urllib.parse import quote, urlencode
 from . import external_review
 from .external_review import (
     DEFAULT_IDENTITY,
-    OPEN_PULL_PAGE_SIZE,
     OPEN_PULL_PARAMS,
+    REPOSITORY,
+    REPOSITORY_ID,
     STATE_ROOT,
     ExternalReview,
+    OpenPullInventory,
     OpenPullsUnverified,
     _git,
     _read,
     _save,
     git_environment,
     open_pull_head,
-    open_pull_mounts,
     require_listed_target,
     stable_open_pulls,
 )
@@ -156,7 +157,7 @@ def human_gated(files: list[str]) -> dict[str, list[str]]:
 
 class GitHubPort(Protocol):
     """GitHub 端口（宿主 gh 凭据）。唯一的写操作是撤销原生 auto-merge。"""
-    def open_pulls(self) -> list[dict[str, Any]]: ...
+    def open_pulls(self) -> OpenPullInventory: ...
     def committed_at(self, head: str) -> str: ...
     def pr(self, number: int) -> dict[str, Any]: ...
     def review_status(self, number: int, state: dict[str, Any], runs: list[dict],
@@ -227,15 +228,22 @@ class GhCli:
         except (subprocess.CalledProcessError, KeyError, TypeError, ValueError) as error:
             raise EvidenceInsufficient(f"读不全 GitHub 分页：{path.split('?')[0]}（{type(error).__name__}）") from error
 
-    def open_pulls(self) -> list[dict[str, Any]]:
+    def open_pulls(self) -> OpenPullInventory:
         path = f"repos/{self.repository}/pulls?{urlencode(OPEN_PULL_PARAMS)}"
 
-        def read_page(page: int) -> tuple[Any, bool]:
-            part = json.loads(self._gh("api", f"{path}&page={page}"))
-            return part, isinstance(part, list) and len(part) == OPEN_PULL_PAGE_SIZE
+        def read_page(page: int) -> tuple[Any, str | None]:
+            raw = self._gh("api", "-i", "--hostname", "github.com", f"{path}&page={page}")
+            headers, separator, body = raw.replace("\r\n", "\n").partition("\n\n")
+            status, *fields = headers.splitlines()
+            if not separator or not re.fullmatch(r"HTTP/\d+(?:\.\d+)? 200(?: .*)?", status):
+                raise ValueError("开放 PR 未取得完整的 HTTP 200 分页")
+            links = [value.strip() for field in fields for name, _, value in [field.partition(":")]
+                     if name.lower() == "link"]
+            return json.loads(body), ", ".join(links) if links else None
 
+        repository_id = REPOSITORY_ID if self.repository.lower() == REPOSITORY.lower() else None
         try:
-            return stable_open_pulls(read_page)
+            return stable_open_pulls(read_page, self.repository, repository_id)
         except OpenPullsUnverified as error:
             raise SourceUnreadable("github open pulls", error) from error
 
@@ -522,7 +530,7 @@ class Sweep:
         self._backoff: dict[str, Any] | None = None
         self.max_running, self.auto_merge, self.max_age, self.now = max_running, auto_merge, max_age, now
 
-    def open_pulls(self) -> list[dict[str, Any]]:
+    def open_pulls(self) -> OpenPullInventory:
         return self.github.open_pulls()
 
     def _eligible(self, pr: dict[str, Any]) -> str | None:
@@ -682,8 +690,9 @@ class Sweep:
         except SourceUnreadable as error:
             native, first_setting_error = True, error
         try:
-            all_pulls = sorted(self.open_pulls(), key=lambda pr: pr["number"])
-            listed_mounts = open_pull_mounts(all_pulls)
+            inventory = self.open_pulls()
+            all_pulls = sorted(inventory.pulls, key=lambda pr: pr["number"])
+            listed_mounts = inventory.observed_mounts
         except Exception as error:
             failure = error if isinstance(error, SourceUnreadable) else SourceUnreadable("github open pulls", error)
             failure.actions = actions + _withdraw_known_mounts(self.github, failure.observed_mounts)
@@ -698,6 +707,9 @@ class Sweep:
         inspected: list[InspectedPull] = []
         # 即使撤销返回成功，也要等下一轮的完整清单确认全仓无残留。
         repo_blocked = bool(listed_mounts)
+        # 清单后来不再包含该 PR，也不能抹去这一轮已经见到的挂载。
+        actions.extend(_withdraw_known_mounts(self.github, {n: head for n, head in listed_mounts.items()
+                                                            if n not in remaining}))
 
         def withdrawal_reports() -> list[dict[str, Any]]:
             return [{"pr": pr["number"], "head": pr["head"]["sha"], "action": "native-auto-merge-withdrawal",
@@ -763,14 +775,24 @@ class Sweep:
                     except (KeyError, ValueError) as error:
                         raise SourceUnreadable("github PR head", error) from error
 
+                def read_mount_state(number: int = number) -> dict[str, Any]:
+                    nonlocal repo_blocked
+                    try:
+                        state = self.github.pr(number)
+                        observe(state)
+                        return state
+                    except Exception:
+                        # 失败的更新读数不能用初读或已成功的撤销倒证；本轮须停派，继续尽力撤销。
+                        repo_blocked = True
+                        raise
+
                 try:
                     skip = self._eligible(pr)
                     if skip:
                         report: dict[str, Any] = {"action": skip}
                     else:
-                        state = self.github.pr(number)
-                        observe(state)
-                        report = self._inspect(pr, state, bindings, publisher, observe)
+                        state = read_mount_state()
+                        report = self._inspect(pr, state, bindings, publisher, read_mount_state)
                         armed = report.pop("armed") or armed
                 except SourceUnreadable:
                     raise
@@ -916,7 +938,7 @@ class Sweep:
 
     def _inspect(self, pr: dict[str, Any], state: dict[str, Any],
                  bindings: dict[str, int | None] | None, publisher: tuple[int, str] | None,
-                 observe: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+                 read_mount_state: Callable[[], dict[str, Any]]) -> dict[str, Any]:
         """核当前身份、人工确认类别与正式发布。诊断不产生合入或追平计划。"""
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if state["head"] != head:
@@ -949,8 +971,7 @@ class Sweep:
             return {"action": "evidence-insufficient", "reason": str(error), "armed": True,
                     "can_review": isinstance(error, EvidenceInsufficient)}
         try:
-            again = self.github.pr(number)
-            observe(again)
+            again = read_mount_state()
         except SourceUnreadable:
             raise
         except Exception as error:
@@ -1123,8 +1144,8 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
     mounts: dict[int, str | None] = {args.pr: None}
     try:
         native = github.allow_auto_merge() is not False
-        pulls = github.open_pulls()
-        listed_mounts = open_pull_mounts(pulls)
+        inventory = github.open_pulls()
+        listed_mounts = inventory.observed_mounts
         mounts.update(listed_mounts)  # 下一次读取详情可能失败；不能丢掉已见的撤销候选。
         state = github.pr(args.pr)
         mounts[args.pr] = state["head"]
@@ -1132,7 +1153,7 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
                 and not listed_mounts and not native):
             print(json.dumps({"pr": args.pr, "action": "head-moved-not-reviewed", "expected": args.expect_head}))
             return 3
-        require_listed_target(pulls, args.pr, state["head"])
+        require_listed_target(inventory.pulls, args.pr, state["head"])
         if native or listed_mounts or state.get("auto_merge") is not False or github.allow_auto_merge() is not False:
             raise EvidenceInsufficient("仓库设置或全仓开放 PR 的原生 auto_merge 未确认关闭")
         again = github.pr(args.pr)
@@ -1150,13 +1171,18 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
     if args.expect_run_id is None:
         return external_review.main(command)
 
+    if marker.exists():
+        print(json.dumps({"action": "needs-reconcile", "reason": "该 attempt 已消费一次性续跑机会"},
+                         ensure_ascii=False))
+        return external_review.RECONCILE_EXIT
+
     already_claimed = False
 
     def claim_resume() -> None:
         nonlocal already_claimed
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
-            # 正式入口在 run 锁内完成身份和终态准入后才认领；实际执行中断不释放。
+            # 正式入口在 run 锁内即将发送或运行模型才认领；实际执行中断不释放。
             marker.touch(mode=0o600, exist_ok=False)
         except FileExistsError:
             already_claimed = True

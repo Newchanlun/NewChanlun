@@ -55,7 +55,7 @@ class Gateway:
         assert (method, path, params) == ("GET", f"/repos/{module.REPOSITORY}/pulls",
                                           {**module.OPEN_PULL_PARAMS, "page": 1})
         return SimpleNamespace(data=copy.deepcopy([pr for pr in [self.pr, *self.other_pulls] if pr["state"] == "open"]),
-                               has_next=False)
+                               link=None)
     def _repo(self, method, path, token):
         assert (method, path, token) == ("GET", f"/repos/{module.REPOSITORY}", "fixture")
         return dict(self.repository)
@@ -2119,12 +2119,12 @@ def test_unsafe_auto_merge_preserves_pass_without_sending_success(lane, monkeypa
     assert (lane.state_root / "runs" / "launches").read_text() == launches
 
 
-@pytest.mark.parametrize("other_mount", ["clear", "mounted", "unknown"])
+@pytest.mark.parametrize("other_mount", ["clear", "mounted", "unknown", "mounted-then-clear", "unknown-then-clear"])
 def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lane, other_mount):
     pr = lane.gateway.pr
     other = {**pr, "number": 1811, "head": {**pr["head"], "sha": "a" * 40},
-             "auto_merge": {} if other_mount == "mounted" else None}
-    if other_mount == "unknown":
+             "auto_merge": {} if other_mount.startswith("mounted") else None}
+    if other_mount.startswith("unknown"):
         del other["auto_merge"]
     target = lane.target(1810, 1)
     identity = AppIdentity(5486877, 179444545, target.repository_id, module.REPOSITORY,
@@ -2143,9 +2143,11 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
             page = request.url.params["page"]
             pages.append(page)
             if page == "1":
-                return httpx.Response(200, json=[pr], headers={"Link": '<https://api.github.com/x?page=2>; rel="next"'})
+                return httpx.Response(200, json=[pr], headers={
+                    "Link": f'<https://api.github.com{repo_path}/pulls?page=2>; rel="next"'})
             assert page == "2"
-            return httpx.Response(200, json=[other])
+            current = {**other, "auto_merge": None} if other_mount.endswith("-then-clear") and len(pages) > 2 else other
+            return httpx.Response(200, json=[current])
         if "/commits/" in path and path.endswith("/statuses"):
             return httpx.Response(200, json=rows)
         assert request.method == "POST" and path == f"{repo_path}/statuses/{target.head_sha}"
@@ -2160,9 +2162,10 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
         if other_mount != "clear":
             with pytest.raises(EffectPending, match="原生 auto_merge 挂载"):
                 publisher.publish("success")
+            assert not (publisher.folder / "effects/status-success.json").exists()
         else:
             assert publisher.publish("success")["state"] == "success"
-    assert pages == ["1", "2", "1", "2"]
+    assert pages == ["1", "2"] * (3 if other_mount.endswith("-then-clear") else 2)
     assert [r["state"] for r in rows] == (["success"] if other_mount == "clear" else [])
 
 

@@ -14,7 +14,7 @@ export PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot
 
 发布 `deepagents/review` 用哪个 App 由 `IDENTITY_CONFIG` 文件决定（见「换用审查专用 App」），`--private-key` 必须是该 App 的私钥。本文其余命令示例同理。
 
-入口读取固定仓库 `Newchanlun/NewChanlun` 的 PR 身份，接受以 main 为目标的同仓库 open PR，包括 draft 和非 App 作者。fork 返回 `unsupported_head_repository`。可用 `--expect-head <完整 PR head SHA>` 约束登记、发布及派审；sweep 始终传入子进程准入的 head，不匹配时不登记新 run、不发 pending、不派模型。续跑须同时传 `--expect-head`、`--expect-base <完整 base SHA>` 和 `--expect-run-id <既有 run UUID>`；续发再加 `--publish-only`，仅补发绑定 run 的既有完工结论。身份漂移、run 不存在或缺可补发的结论时返回 4（`needs-reconcile`），不新建 run、不发 pending、不派模型，也不消耗 sweep 按 run UUID 隔离的一次性续跑机会。sweep 子进程按该 run 与原 controller 身份原子登记确定性拒绝，调度器跳过该 run；准入 API 暂时失败不记确定性拒绝，可重试。发布正式 `success` 前先用绑定 App 确认 `allow_auto_merge=false`，以完整稳定清单确认全仓每个开放 PR 都明确无原生挂载，最后再核设置与目标 PR；任何已知或未知挂载均保留本地 PASS 待同 attempt 补发，不写发布意图。
+入口读取固定仓库 `Newchanlun/NewChanlun` 的 PR 身份，接受以 main 为目标的同仓库 open PR，包括 draft 和非 App 作者。fork 返回 `unsupported_head_repository`。可用 `--expect-head <完整 PR head SHA>` 约束登记、发布及派审；sweep 始终传入子进程准入的 head，不匹配时不登记新 run、不发 pending、不派模型。续跑须同时传 `--expect-head`、`--expect-base <完整 base SHA>` 和 `--expect-run-id <既有 run UUID>`；续发再加 `--publish-only`，仅补发绑定 run 的既有完工结论。身份漂移、run 不存在或缺可补发的结论时返回 4（`needs-reconcile`），不新建 run、不发 pending、不派模型，也不消耗 sweep 按 run UUID 隔离的一次性续跑机会。sweep 子进程按该 run 与原 controller 身份原子登记确定性拒绝，调度器跳过该 run；准入 API 暂时失败或 controller SHA 未变但工作区不洁，可重试，不记确定性拒绝。发布正式 `success` 前先用绑定 App 确认 `allow_auto_merge=false`，沿服务端 Link 完整枚举，确认全仓清单稳定且各遍均未见已知或未知挂载，最后再核设置与目标 PR。仅补发通过所有安全准入后才认领一次性标记并落盘发送意图；准入失败时保留本地 PASS 待同 attempt 补发，不消耗标记，也不写发送意图。
 
 审阅冻结 base、head 和 merge-base，范围为 `merge_base..head` 的完整修改，不只审最后一次提交。对象必须已在当前 controller 的本地对象库；缺失时返回 `needs_source_sync`，由原 owner 按其既有同步授权补齐。入口和 reviewer 都不 fetch。
 

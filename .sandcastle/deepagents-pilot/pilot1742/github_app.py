@@ -59,6 +59,7 @@ class ApiResponse:
     status: int
     data: Any
     has_next: bool
+    link: str | None = None
 
 
 def _require_fields(label: str, checks: dict[str, bool]) -> None:
@@ -243,7 +244,7 @@ class GitHubAppClient:
             if writes:
                 raise OutcomeUnknown("GitHub 接受了写请求但返回了非 JSON 内容") from None
             raise IdentityError("GitHub 返回了非 JSON 内容") from None
-        return ApiResponse(response.status_code, data, "next" in response.links)
+        return ApiResponse(response.status_code, data, "next" in response.links, response.headers.get("link"))
 
     def paginate(self, path: str, params: dict[str, Any] | None = None) -> list[Any]:
         """读完全部分页；任何一页失败或超过上限都抛错，调用方不能把缺页当成空集。"""

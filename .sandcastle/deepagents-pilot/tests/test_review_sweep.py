@@ -1,6 +1,7 @@
 import copy
 import json
 import os
+import subprocess
 from contextlib import nullcontext
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -35,7 +36,9 @@ class FakeGitHub:
         self.pushed = datetime.now(timezone.utc).isoformat()
 
     def open_pulls(self):
-        return copy.deepcopy([self.lane.gateway.pr, *self.extra_pulls])
+        pulls = copy.deepcopy([self.lane.gateway.pr, *self.extra_pulls])
+        return module.OpenPullInventory(pulls, {p["number"]: p["head"]["sha"] for p in pulls
+                                               if p.get("auto_merge", True) is not None})
 
     def committed_at(self, head):
         return self.committed.get(head, self.pushed)
@@ -345,7 +348,7 @@ def test_run_review_refuses_when_head_moved(monkeypatch):
         def pr(self, number):
             return {"head": "b" * 40, "auto_merge": False}
         def open_pulls(self):
-            return [{"number": 5, "head": {"sha": "b" * 40}, "auto_merge": None}]
+            return module.OpenPullInventory([{"number": 5, "head": {"sha": "b" * 40}, "auto_merge": None}], {})
         def allow_auto_merge(self):
             return False
     assert module.run_review(["--pr", "5", "--attempt", "1", "--expect-head", "a" * 40, "--private-key", "/k"],
@@ -441,12 +444,12 @@ def test_rejected_child_does_not_spend_resume_but_entered_child_does(
     exits = []
     stub_review_app(lane, monkeypatch)
     if execution_fails:
-        name = "_resume_publication" if work == "publish" else "run_reviewers"
+        owner, name = (lane.gateway, "set_status") if work == "publish" else (lane, "run_reviewers")
 
         def failed(*args):
             raise module.external_review.EffectPending("模拟执行中断")
 
-        monkeypatch.setattr(lane, name, failed)
+        monkeypatch.setattr(owner, name, failed)
 
     def spawn(number, attempt, head, log, resume=None):
         cmd = module.run_review_command(number, attempt, head, "/k", resume=resume)
@@ -575,8 +578,8 @@ def test_incomplete_file_list_without_local_objects_is_evidence_insufficient(lan
     assert github.calls == [("disable", 1810)]  # 不合入；挂着的 auto-merge 撤掉；不升级成人工确认
 
 
-def test_one_prs_failure_does_not_stop_others(lane):
-    """F1：单个 PR 的异常隔离，不中止其他 PR 的处理。"""
+def test_pr_detail_failure_preserves_other_diagnostics_without_dispatch(lane):
+    """必要详情读取失败时仍报告其他诊断，但不派审。"""
     github = FakeGitHub(lane)
     other = copy.deepcopy(lane.gateway.pr)
     other["number"] = 1805
@@ -588,7 +591,8 @@ def test_one_prs_failure_does_not_stop_others(lane):
     actions = sweep.tick()
     assert acts(actions, 1805) == ["error"]   # 状态读不到：失败关闭
     assert ("disable", 1805) in github.calls
-    assert "launch" in acts(actions, 1810) and "check-report" in acts(actions, 1810)
+    assert acts(actions, 1810) == ["native-auto-merge-repo-blocked", "check-report"]
+    assert not lane.gateway.sent
 
 
 def test_main_loop_survives_tick_errors(monkeypatch, capsys):
@@ -1452,6 +1456,14 @@ def test_unconfirmed_native_withdrawal_blocks_the_entire_repo(lane, monkeypatch,
     assert launched(actions) == [] and host.spawned == []
 
 
+def _http_page(data, *, next_page=None, link=None):
+    if next_page is not None:
+        link = (f'<https://api.github.com/repositories/{module.REPOSITORY_ID}/pulls?'
+                f'state=open&sort=created&direction=asc&per_page=100&page={next_page}>; rel="next"')
+    header = f"lInK: {link}\r\n" if link is not None else ""
+    return f"HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n{header}\r\n{json.dumps(data)}"
+
+
 @pytest.mark.parametrize("stable", [False, True])
 def test_open_pull_pagination_drift_retries_and_never_dispatches_an_unverified_inventory(lane, monkeypatch, stable):
     sweep, host, github = make(lane, run=False)
@@ -1472,8 +1484,9 @@ def test_open_pull_pagination_drift_retries_and_never_dispatches_an_unverified_i
     def gh(*args):
         calls.append(args)
         page, data = next(replies)
-        assert args == ("api", f"repos/{REPOSITORY}/pulls?state=open&sort=created&direction=asc&per_page=100&page={page}")
-        return json.dumps(data)
+        assert args == ("api", "-i", "--hostname", "github.com",
+                        f"repos/{REPOSITORY}/pulls?state=open&sort=created&direction=asc&per_page=100&page={page}")
+        return _http_page(data, next_page=2 if page == 1 else None)
 
     monkeypatch.setattr(cli, "_gh", gh)
     monkeypatch.setattr(github, "open_pulls", cli.open_pulls)
@@ -1501,7 +1514,7 @@ def test_unreadable_later_scan_withdraws_all_known_mounts_even_if_one_times_out(
         page = next(scans, None)
         if page is None:
             _hang()
-        return json.dumps(page)
+        return _http_page(page)
 
     def withdraw(number):
         github.calls.append(("disable", number))
@@ -2264,24 +2277,23 @@ def test_first_scan_second_page_failure_withdraws_first_page_mount_without_dispa
     _leave_unpublished_outcome(lane)
     sweep, host, github = make(lane, run=False)
     _more_pulls(lane, github, [1808, 1809])
-    fresh, mounted = github.extra_pulls
+    _, mounted = github.extra_pulls
     mounted["auto_merge"] = {}
-    first_page = [fresh, mounted, lane.gateway.pr, *(
-        {**fresh, "number": i, "draft": True} for i in range(1, 98))]
+    first_page = [mounted]  # 短页仍有服务端 next；下一页失败不能丢掉本页挂载。
     cli = module.GhCli(REPOSITORY)
     pages = []
 
-    def gh(verb, path):
-        assert verb == "api"
-        pages.append(int(path.rsplit("=", 1)[1]))
+    def gh(*args):
+        assert args[:4] == ("api", "-i", "--hostname", "github.com")
+        pages.append(int(args[-1].rsplit("=", 1)[1]))
         if pages == [1]:
-            return json.dumps(first_page)
+            return _http_page(first_page, next_page=2)
         assert pages == [1, 2]
         if fault == "timeout":
             _hang()
         if fault == "http-error":
             _raise()
-        return "[{corrupt"
+        return "HTTP/2.0 200 OK\r\n\r\n[{corrupt"
 
     monkeypatch.setattr(cli, "_gh", gh)
     monkeypatch.setattr(github, "open_pulls", cli.open_pulls)
@@ -2409,8 +2421,8 @@ def test_resume_limit_belongs_to_run_not_attempt_across_base_changes(lane, monke
     def spawn(number, attempt, head, log, resume):
         cmd = module.run_review_command(number, attempt, head, "/k", resume)
         with monkeypatch.context() as fault:
-            name = "_resume_publication" if work == "publish" else "run_reviewers"
-            fault.setattr(lane, name, interrupted)
+            owner, name = (lane.gateway, "set_status") if work == "publish" else (lane, "run_reviewers")
+            fault.setattr(owner, name, interrupted)
             assert module.run_review(cmd[4:], github) == 2
         seen.append((number, attempt, head, resume.base_sha, resume.run_id))
         return 4000
@@ -2501,3 +2513,176 @@ def test_resume_state_path_refuses_path_traversal_and_symlink(tmp_path):
     link.symlink_to(tmp_path, target_is_directory=True)
     with pytest.raises(module.IdentityError, match="符号链接"):
         module._resume_marker(link, RUN_UUID)
+
+
+def _leave_unsent_pass(lane, monkeypatch):
+    """已完成 PASS，尚未落盘发送意图；区别于已有远端状态但未落盘 publication。"""
+    with monkeypatch.context() as fault:
+        fault.setitem(lane.gateway.repository, "allow_auto_merge", True)
+        with pytest.raises(module.external_review.EffectPending, match="保留 PASS 待补发"):
+            lane.review_pr(1810)
+    assert lane.gateway.sent == ["pending"]
+
+
+@pytest.mark.parametrize("first_mount", ["known", "unknown", "closed-between-scans"])
+@pytest.mark.parametrize("consumer", ["sweep", "child"])
+def test_earlier_open_pull_mount_blocks_even_after_two_clear_scans(lane, monkeypatch, first_mount, consumer):
+    _leave_unsent_pass(lane, monkeypatch)
+    target = lane.status(1810)[0]["target"]
+    sweep, host, github = make(lane, run=False)
+    _more_pulls(lane, github, [1811, 1812])
+    github.extra_pulls[1]["head"]["sha"] = target["base_sha"]  # 还有另一张确实能派审的 PR
+    clear = github.open_pulls().pulls
+    first = copy.deepcopy(clear)
+    if first_mount == "unknown":
+        del first[1]["auto_merge"]
+    else:
+        first[1]["auto_merge"] = {}
+    if first_mount == "closed-between-scans":
+        clear.pop(1)
+    replies = iter([first, clear, clear])
+    cli = module.GhCli(REPOSITORY)
+    monkeypatch.setattr(cli, "_gh", lambda *_: _http_page(next(replies)))
+    monkeypatch.setattr(github, "open_pulls", cli.open_pulls)
+    if consumer == "sweep":
+        actions = sweep.tick()
+        assert acts(actions, 1810) == acts(actions, 1812) == ["native-auto-merge-repo-blocked"]
+        assert host.spawned == []
+        assert github.calls == [("disable", 1811)]
+    else:
+        monkeypatch.setattr(module.external_review, "main", lambda *_a, **_k: pytest.fail("本轮不得进入正式审查"))
+        resume = module.ResumeRun(target["base_sha"], target["run_id"], True)
+        cmd = module.run_review_command(1810, 1, target["head_sha"], "/k", resume)
+        assert module.run_review(cmd[4:], github) == 3
+        assert github.calls == [("disable", 1810), ("disable", 1811)]
+    assert next(replies, None) is None
+    assert lane.gateway.sent == ["pending"]
+
+
+def test_gh_short_page_uses_server_link_and_withdraws_second_page_mount(lane, monkeypatch):
+    _leave_unsent_pass(lane, monkeypatch)
+    sweep, host, github = make(lane, run=False)
+    _more_pulls(lane, github, [1811])
+    github.extra_pulls[0]["auto_merge"] = {}
+    cli = module.GhCli(REPOSITORY)
+    pages = []
+
+    def run(command, **kwargs):
+        assert command[:5] == ["gh", "api", "-i", "--hostname", "github.com"]
+        assert kwargs["timeout"] == cli.timeout and kwargs["check"] is True
+        page = int(command[5].rsplit("=", 1)[1])
+        pages.append(page)
+        if page == 1:
+            raw = _http_page([lane.gateway.pr], link=(
+                f'<https://api.github.com/repositories/{module.REPOSITORY_ID}/pulls?page=2>; rel="next"; title="page, 2", '
+                f'<https://api.github.com/repositories/{module.REPOSITORY_ID}/pulls?page=2>; rel="last"'))
+        else:
+            assert page == 2
+            raw = _http_page(github.extra_pulls)
+        return subprocess.CompletedProcess(command, 0, raw, "")
+
+    monkeypatch.setattr(module, "subprocess", SimpleNamespace(run=run))
+    monkeypatch.setattr(github, "open_pulls", cli.open_pulls)
+    assert acts(sweep.tick()) == ["native-auto-merge-repo-blocked"]
+    assert pages == [1, 2, 1, 2] and github.calls == [("disable", 1811)] and host.spawned == []
+
+
+@pytest.mark.parametrize("url", [
+    "https://example.invalid/repos/Newchanlun/NewChanlun/pulls?page=2",
+    "https://api.github.com@elsewhere.invalid/repos/Newchanlun/NewChanlun/pulls?page=2",
+    "https://api.github.com/repos/other/repo/pulls?page=2",
+    "https://api.github.com/repositories/998/pulls?page=2",
+    "https://api.github.com/repositories/1150335160/pulls?page=1",
+    "https://api.github.com/repositories/1150335160/pulls?page=3",
+    "https://api.github.com/repositories/1150335160/pulls?page=2&state=closed",
+])
+def test_gh_never_follows_invalid_open_pull_next_link(lane, monkeypatch, url):
+    cli = module.GhCli(REPOSITORY)
+    calls = []
+
+    def gh(*args):
+        calls.append(args[-1])
+        return _http_page([{**lane.gateway.pr, "auto_merge": {}}], link=f'<{url}>; rel="next"')
+
+    monkeypatch.setattr(cli, "_gh", gh)
+    with pytest.raises(SourceUnreadable, match="不是本仓紧邻页") as caught:
+        cli.open_pulls()
+    assert len(calls) == 1 and calls[0].endswith("&page=1")
+    assert caught.value.observed_mounts == {1810: lane.gateway.pr["head"]["sha"]}
+
+
+@pytest.mark.parametrize("failed_read", [1, 2])
+def test_pr_detail_http_502_blocks_entire_repo_even_if_withdrawal_succeeds(lane, monkeypatch, failed_read):
+    _leave_unsent_pass(lane, monkeypatch)
+    sweep, host, github = make(lane, run=False)
+    _more_pulls(lane, github, [1811, 1812])
+    github.extra_pulls[1]["head"]["sha"] = lane.gateway.pr["base"]["sha"]
+    original, reads = github.pr, 0
+
+    def read(number):
+        nonlocal reads
+        if number == 1811:
+            reads += 1
+            if reads == failed_read:
+                raise subprocess.CalledProcessError(1, ["gh", "api"], stderr="HTTP 502")
+        return original(number)
+
+    monkeypatch.setattr(github, "pr", read)
+    actions = sweep.tick()
+    assert acts(actions, 1810) == acts(actions, 1812) == ["native-auto-merge-repo-blocked"]
+    assert next(a for a in actions if a.get("pr") == 1811)["auto_merge_withdrawn"] is True
+    assert github.calls == [("disable", 1811)] and host.spawned == []
+    assert lane.gateway.sent == ["pending"]
+
+
+@pytest.mark.parametrize("fault", ["app-502", "app-mount", "dirty-publish", "dirty-review", "app-incomplete-pr"])
+def test_transient_app_admission_preserves_one_shot_resume_for_same_run(lane, monkeypatch, fault):
+    work = "review" if fault == "dirty-review" else "publish"
+    if work == "review":
+        lane.target(1810, 1)
+    else:
+        _leave_unsent_pass(lane, monkeypatch)
+        monkeypatch.setattr(lane, "run_reviewers", lambda *_: pytest.fail("补发不得启动模型"))
+    [before] = lane.status(1810)
+    target = before["target"]
+    folder = next((lane.state_root / "runs").glob("*/target.json")).parent
+    success = folder / "effects/status-success.json"
+    sweep, _, github = make(lane)
+    stub_review_app(lane, monkeypatch)
+    exits = []
+
+    def spawn(number, attempt, head, log, resume):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+        exits.append(module.run_review(cmd[4:], github))
+        return 4000
+
+    sweep.spawn = spawn
+    with monkeypatch.context() as fail:
+        if fault == "app-502":
+            def fail_list(*_a, **_k):
+                raise module.IdentityError("GitHub 返回 HTTP 502")
+            fail.setattr(lane.gateway.client, "api", fail_list)
+        elif fault == "app-mount":
+            fail.setattr(lane.gateway, "other_pulls", [{**lane.gateway.pr, "number": 1811, "auto_merge": {}}])
+        elif fault == "app-incomplete-pr":
+            fail.setattr(lane.gateway, "get_pr", lambda _: {})
+        else:
+            dirty_dir = lane.source / ".sandcastle"
+            dirty_dir.mkdir(exist_ok=True)
+            dirty = dirty_dir / "dirty-fixture"
+            dirty.write_text("controller SHA 未变")
+            assert git(lane.source, "rev-parse", "HEAD") == target["controller_code_head"]
+        try:
+            assert acts(sweep.tick()) == [f"resume-{work}"]
+        finally:
+            if fault.startswith("dirty-"):
+                dirty.unlink()
+    marker = sweep.folder / f"{target['run_id']}.resumes"
+    assert exits == [2] and not success.exists() and not marker.exists()
+    assert not list(sweep.folder.glob("*.reconcile.json"))
+    assert lane.status(1810) == [before]
+    assert acts(sweep.tick()) == [f"resume-{work}"]
+    assert exits == [2, 0] and marker.exists()
+    [after] = lane.status(1810)
+    assert after["target"] == target and after["outcome"]["publication"]["state"] == "success"
+    assert lane.gateway.sent == ["pending", "success"]
