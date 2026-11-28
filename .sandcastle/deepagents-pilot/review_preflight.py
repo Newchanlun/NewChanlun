@@ -625,6 +625,20 @@ class _StrictHTTPResponse:
         except Exception:
             pass
 
+    def _verify_clean_eof(self, deadline: Deadline | None) -> None:
+        """单响应 Connection: close 连接在消息定界结束后必须干净 EOF，禁止尾随走私字节或拒绝关闭。"""
+        try:
+            if deadline is not None:
+                rem = deadline.work_left()
+                if rem <= 0:
+                    raise TimeoutError("HTTP 响应收尾超时，未观测到连接关闭")
+                self._sock.settimeout(rem)
+            extra = self._fp.read(1)
+            if extra:
+                raise http.client.HTTPException("unexpected trailing bytes after HTTP message")
+        finally:
+            self.close()
+
     def iter_body(
         self,
         deadline: Deadline | None,
@@ -685,7 +699,7 @@ class _StrictHTTPResponse:
                         trailer_name = tline[:-2].split(b":", 1)[0].lower()
                         if trailer_name in (b"content-length", b"transfer-encoding"):
                             raise http.client.HTTPException("forbidden framing trailer")
-                    self.close()
+                    self._verify_clean_eof(deadline)
                     return
                 chunk_rem = chunk_size
                 while chunk_rem > 0:
@@ -723,7 +737,7 @@ class _StrictHTTPResponse:
                 if total_bytes > max_total_bytes:
                     raise _SSEReadLimitError("SSE 响应超过大小上限")
                 yield data
-            self.close()
+            self._verify_clean_eof(deadline)
             return
 
         while True:

@@ -9348,10 +9348,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..3c253b3
+index 0000000..1c60955
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,762 @@
+@@ -0,0 +1,845 @@
 +package preflightreceipt
 +
 +import (
@@ -9606,18 +9606,18 @@ index 0000000..3c253b3
 +	}
 +}
 +
-+func validateRawHTTP1HeaderBlock(block []byte) (statusCode int, chunked bool, ok bool) {
++func validateRawHTTP1HeaderBlock(block []byte) (statusCode int, chunked bool, contentLength int64, ok bool) {
 +	if len(block) == 0 || len(block) > maxRawHTTP1HeaderBytes {
-+		return 0, false, false
++		return 0, false, -1, false
 +	}
 +	lines := bytes.Split(block, []byte("\r\n"))
 +	if len(lines) == 0 || len(lines)-1 > maxRawHTTP1HeaderCount {
-+		return 0, false, false
++		return 0, false, -1, false
 +	}
 +	// Parse status line: HTTP/1.0 SP 3DIGIT SP [reason] | HTTP/1.1 SP 3DIGIT SP [reason]
 +	statusLine := lines[0]
 +	if bytes.IndexByte(statusLine, '\r') >= 0 || bytes.IndexByte(statusLine, '\n') >= 0 {
-+		return 0, false, false
++		return 0, false, -1, false
 +	}
 +	var isHTTP10 bool
 +	switch {
@@ -9626,17 +9626,17 @@ index 0000000..3c253b3
 +	case bytes.HasPrefix(statusLine, []byte("HTTP/1.0 ")):
 +		isHTTP10 = true
 +	default:
-+		return 0, false, false
++		return 0, false, -1, false
 +	}
 +	rest := statusLine[len("HTTP/1.1 "):]
 +	if len(rest) < 4 || rest[3] != ' ' {
-+		return 0, false, false
++		return 0, false, -1, false
 +	}
 +	if rest[0] < '1' || rest[0] > '5' || rest[1] < '0' || rest[1] > '9' || rest[2] < '0' || rest[2] > '9' {
-+		return 0, false, false
++		return 0, false, -1, false
 +	}
 +	if len(rest) > 4 && !isValidHTTP1HeaderValueBytes(rest[4:]) {
-+		return 0, false, false
++		return 0, false, -1, false
 +	}
 +	code := int(rest[0]-'0')*100 + int(rest[1]-'0')*10 + int(rest[2]-'0')
 +
@@ -9644,21 +9644,21 @@ index 0000000..3c253b3
 +	var clVals []string
 +	for _, line := range lines[1:] {
 +		if len(line) == 0 || bytes.IndexByte(line, '\r') >= 0 || bytes.IndexByte(line, '\n') >= 0 {
-+			return 0, false, false
++			return 0, false, -1, false
 +		}
 +		colon := bytes.IndexByte(line, ':')
 +		if colon <= 0 {
-+			return 0, false, false
++			return 0, false, -1, false
 +		}
 +		nameBytes := line[:colon]
 +		for _, b := range nameBytes {
 +			if !isRFC9110TokenChar(b) {
-+				return 0, false, false
++				return 0, false, -1, false
 +			}
 +		}
 +		valBytes := line[colon+1:]
 +		if !isValidHTTP1HeaderValueBytes(valBytes) {
-+			return 0, false, false
++			return 0, false, -1, false
 +		}
 +		lowerName := strings.ToLower(string(nameBytes))
 +		val := strings.Trim(string(valBytes), " \t")
@@ -9672,17 +9672,17 @@ index 0000000..3c253b3
 +
 +	if code >= 100 && code < 200 {
 +		if isHTTP10 || code == 101 || len(teVals) > 0 || len(clVals) > 0 {
-+			return 0, false, false
++			return 0, false, -1, false
 +		}
-+		return code, false, true
++		return code, false, -1, true
 +	}
 +	if isHTTP10 && len(teVals) > 0 {
-+		return 0, false, false
++		return 0, false, -1, false
 +	}
 +	// RFC 9112 §6.3: reject any response carrying BOTH Transfer-Encoding and Content-Length
 +	// BEFORE net/http can strip Content-Length and hide the framing conflict.
 +	if len(teVals) > 0 && len(clVals) > 0 {
-+		return 0, false, false
++		return 0, false, -1, false
 +	}
 +	isChunked := false
 +	if len(teVals) > 0 {
@@ -9691,43 +9691,46 @@ index 0000000..3c253b3
 +			for _, tok := range strings.Split(raw, ",") {
 +				c := strings.ToLower(strings.Trim(tok, " \t"))
 +				if c == "" {
-+					return 0, false, false
++					return 0, false, -1, false
 +				}
 +				codings = append(codings, c)
 +			}
 +		}
 +		if len(codings) != 1 || codings[0] != "chunked" {
-+			return 0, false, false
++			return 0, false, -1, false
 +		}
 +		isChunked = true
 +	}
++	var parsed int64 = -1
 +	if len(clVals) > 0 {
-+		var parsed int64 = -1
 +		for _, raw := range clVals {
 +			parts := strings.Split(raw, ",")
 +			for _, part := range parts {
 +				tok := strings.Trim(part, " \t")
 +				if len(tok) == 0 {
-+					return 0, false, false
++					return 0, false, -1, false
 +				}
 +				for i := 0; i < len(tok); i++ {
 +					if tok[i] < '0' || tok[i] > '9' {
-+						return 0, false, false
++						return 0, false, -1, false
 +					}
 +				}
 +				v, err := strconv.ParseInt(tok, 10, 64)
 +				if err != nil || v < 0 {
-+					return 0, false, false
++					return 0, false, -1, false
 +				}
 +				if parsed < 0 {
 +					parsed = v
 +				} else if parsed != v {
-+					return 0, false, false
++					return 0, false, -1, false
 +				}
 +			}
 +		}
 +	}
-+	return code, isChunked, true
++	if code == 204 || code == 304 {
++		return code, false, 0, true
++	}
++	return code, isChunked, parsed, true
 +}
 +
 +type chunkBodyState uint8
@@ -9749,19 +9752,24 @@ index 0000000..3c253b3
 +// before forwarding bytes to net/http; non-chunked bodies stream straight through without extra buffering.
 +type strictHTTP1FramingConn struct {
 +	net.Conn
-+	rawBuf        []byte
-+	scanPos       int
-+	ready         []byte
-+	pendingErr    error
-+	infoCount     int
-+	done          bool
-+	chunked       bool
-+	chunkState    chunkBodyState
-+	chunkRem      uint64
-+	heldFinalCRLF bool
-+	trailerBytes  int
-+	trailerCount  int
-+	failed        error
++	rawBuf          []byte
++	scanPos         int
++	ready           []byte
++	pendingErr      error
++	infoCount       int
++	done            bool
++	chunked         bool
++	chunkState      chunkBodyState
++	chunkRem        uint64
++	fixedLen        bool
++	fixedRem        int64
++	fixedDone       bool
++	heldLastByte    byte
++	hasHeldLastByte bool
++	heldFinalCRLF   bool
++	trailerBytes    int
++	trailerCount    int
++	failed          error
 +}
 +
 +type strictHTTP1FramingTLSConn struct {
@@ -9830,13 +9838,13 @@ index 0000000..3c253b3
 +				}
 +				if j >= 3 && c.rawBuf[j-3] == '\r' && c.rawBuf[j-2] == '\n' {
 +					block := c.rawBuf[:j-3]
-+					code, isChunked, ok := validateRawHTTP1HeaderBlock(block)
++					code, isChunked, contentLength, ok := validateRawHTTP1HeaderBlock(block)
 +					if !ok {
 +						return c.failClosed()
 +					}
-+					c.ready = append(c.ready, c.rawBuf[:j+1]...)
 +					rem := c.rawBuf[j+1:]
 +					if code >= 100 && code < 200 {
++						c.ready = append(c.ready, c.rawBuf[:j+1]...)
 +						c.infoCount++
 +						if c.infoCount > maxRawHTTP1InfoCount {
 +							return c.failClosed()
@@ -9850,11 +9858,31 @@ index 0000000..3c253b3
 +					c.done = true
 +					c.scanPos = 0
 +					if isChunked && code != 204 && code != 304 {
++						c.ready = append(c.ready, c.rawBuf[:j+1]...)
 +						c.chunked = true
 +						c.chunkState = chunkStateSizeLine
 +						c.rawBuf = append(c.rawBuf[:0], rem...)
 +						return c.processChunkedBody()
 +					}
++					if !isChunked && (code == 204 || code == 304 || contentLength == 0) {
++						// Zero-body single-response message: hold the final header CRLF until clean
++						// connection io.EOF so trailing smuggled bytes cannot slip past net/http.
++						c.ready = append(c.ready, c.rawBuf[:j-1]...)
++						c.heldFinalCRLF = true
++						c.fixedLen = true
++						c.fixedRem = 0
++						c.fixedDone = true
++						c.rawBuf = append(c.rawBuf[:0], rem...)
++						return c.processFixedLenBody()
++					}
++					if !isChunked && contentLength > 0 {
++						c.ready = append(c.ready, c.rawBuf[:j+1]...)
++						c.fixedLen = true
++						c.fixedRem = contentLength
++						c.rawBuf = append(c.rawBuf[:0], rem...)
++						return c.processFixedLenBody()
++					}
++					c.ready = append(c.ready, c.rawBuf[:j+1]...)
 +					if len(rem) > 0 {
 +						c.ready = append(c.ready, rem...)
 +					}
@@ -10018,6 +10046,65 @@ index 0000000..3c253b3
 +	return nil
 +}
 +
++func (c *strictHTTP1FramingConn) processFixedLenBody() error {
++	if len(c.rawBuf) == 0 {
++		return nil
++	}
++	if c.fixedDone {
++		// Trailing bytes beyond Content-Length (or 0-length body) on a single-response connection fail closed.
++		return c.failClosed()
++	}
++	if int64(len(c.rawBuf)) > c.fixedRem {
++		return c.failClosed()
++	}
++	if int64(len(c.rawBuf)) == c.fixedRem {
++		// Forward all bytes except the final byte; hold that final byte until clean connection
++		// io.EOF confirms zero trailing bytes regardless of TCP segmentation.
++		n := len(c.rawBuf)
++		if n > 1 {
++			c.ready = append(c.ready, c.rawBuf[:n-1]...)
++		}
++		c.heldLastByte = c.rawBuf[n-1]
++		c.hasHeldLastByte = true
++		c.rawBuf = c.rawBuf[:0]
++		c.fixedRem = 0
++		c.fixedDone = true
++		return nil
++	}
++	c.ready = append(c.ready, c.rawBuf...)
++	c.fixedRem -= int64(len(c.rawBuf))
++	c.rawBuf = c.rawBuf[:0]
++	return nil
++}
++
++func (c *strictHTTP1FramingConn) releaseHeldTailOnEOF(err error) error {
++	if c.chunked {
++		if c.chunkState != chunkStateDone || !errors.Is(err, io.EOF) {
++			return c.failClosed()
++		}
++		if c.heldFinalCRLF {
++			c.ready = append(c.ready, '\r', '\n')
++			c.heldFinalCRLF = false
++		}
++		return nil
++	}
++	if c.fixedLen {
++		if !c.fixedDone || !errors.Is(err, io.EOF) {
++			return c.failClosed()
++		}
++		if c.heldFinalCRLF {
++			c.ready = append(c.ready, '\r', '\n')
++			c.heldFinalCRLF = false
++		}
++		if c.hasHeldLastByte {
++			c.ready = append(c.ready, c.heldLastByte)
++			c.hasHeldLastByte = false
++		}
++		return nil
++	}
++	return nil
++}
++
 +func (c *strictHTTP1FramingConn) Read(p []byte) (int, error) {
 +	if c.failed != nil {
 +		return 0, c.failed
@@ -10035,7 +10122,7 @@ index 0000000..3c253b3
 +		c.pendingErr = nil
 +		return 0, err
 +	}
-+	if c.done && !c.chunked {
++	if c.done && !c.chunked && !c.fixedLen {
 +		return c.Conn.Read(p)
 +	}
 +	var tmp [4096]byte
@@ -10051,6 +10138,10 @@ index 0000000..3c253b3
 +				if ferr := c.processChunkedBody(); ferr != nil {
 +					return 0, ferr
 +				}
++			} else if c.fixedLen {
++				if ferr := c.processFixedLenBody(); ferr != nil {
++					return 0, ferr
++				}
 +			}
 +			if len(c.ready) > 0 {
 +				if !c.done && len(c.rawBuf) > 0 && err == nil {
@@ -10063,13 +10154,9 @@ index 0000000..3c253b3
 +							}
 +							return 0, c.failClosed()
 +						}
-+						if c.chunked {
-+							if c.chunkState != chunkStateDone || !errors.Is(err, io.EOF) {
-+								return 0, c.failClosed()
-+							}
-+							if c.heldFinalCRLF {
-+								c.ready = append(c.ready, '\r', '\n')
-+								c.heldFinalCRLF = false
++						if c.chunked || c.fixedLen {
++							if rerr := c.releaseHeldTailOnEOF(err); rerr != nil {
++								return 0, rerr
 +							}
 +						}
 +						c.pendingErr = err
@@ -10091,13 +10178,9 @@ index 0000000..3c253b3
 +				// EOF or read error after partial headers / 1xx before a valid final header block closed.
 +				return 0, c.failClosed()
 +			}
-+			if c.chunked {
-+				if c.chunkState != chunkStateDone || !errors.Is(err, io.EOF) {
-+					return 0, c.failClosed()
-+				}
-+				if c.heldFinalCRLF {
-+					c.ready = append(c.ready, '\r', '\n')
-+					c.heldFinalCRLF = false
++			if c.chunked || c.fixedLen {
++				if rerr := c.releaseHeldTailOnEOF(err); rerr != nil {
++					return 0, rerr
 +				}
 +				if len(c.ready) > 0 {
 +					c.pendingErr = io.EOF
@@ -10115,10 +10198,10 @@ index 0000000..3c253b3
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..697ba21 100644
+index e69de29..a84f17e 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15220 @@
+@@ -0,0 +1,15222 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12490,7 +12573,7 @@ index e69de29..697ba21 100644
 +	}
 +	for _, item := range output {
 +		if item.Type == "message" {
-+			if item.Role != "assistant" || !item.HasContent || !isTerminalAssistantItemStatus(item.Status) {
++			if item.Role != "assistant" || !item.HasContent || !isTerminalAssistantItemStatus(item.Status) || item.HasError {
 +				return false
 +			}
 +		} else if !isCompletedNonMessageItemStatus(item.Status) ||
@@ -15687,7 +15770,8 @@ index e69de29..697ba21 100644
 +				return
 +			}
 +			if isMsg {
-+				if (item.Status == "completed" || item.Status == "incomplete") && (!isAssistantMsg || !item.HasContent) {
++				if (item.HasError && !isIrreversibleFailureItemStatus(item.Status)) ||
++					((item.Status == "completed" || item.Status == "incomplete") && (!isAssistantMsg || !item.HasContent)) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
@@ -16163,12 +16247,12 @@ index e69de29..697ba21 100644
 +			c.taintStreamAnomaly()
 +			return
 +		}
++		if addedMeta.hasError && !isIrreversibleFailureItemStatus(itemStatus) {
++			c.mu.Unlock()
++			c.taintStreamAnomaly()
++			return
++		}
 +		if addedKind == itemKindNonMessage || addedKind == itemKindUnknown {
-+			if addedMeta.hasError && !isIrreversibleFailureItemStatus(itemStatus) {
-+				c.mu.Unlock()
-+				c.taintStreamAnomaly()
-+				return
-+			}
 +			if !t.recordToolMeta(canonKey, addedMeta) ||
 +				!t.recordToolPayloadInitial(canonKey, "arguments", addedArgs) ||
 +				!t.recordToolPayloadInitial(canonKey, "input", addedInput) ||
@@ -16268,7 +16352,7 @@ index e69de29..697ba21 100644
 +		doneKind := classifyOutputItemKind(itemType, itemRole, itemPhase, true)
 +		isAssistantMsg := itemType == "message" && itemRole == "assistant"
 +		if itemType == "message" {
-+			if !isAssistantMsg || !isTerminalAssistantItemStatus(itemStatus) {
++			if !isAssistantMsg || !isTerminalAssistantItemStatus(itemStatus) || doneMeta.hasError {
 +				c.taintStreamAnomaly()
 +				return
 +			}
@@ -16529,6 +16613,7 @@ index e69de29..697ba21 100644
 +				callID:           doneMeta.callID,
 +				name:             doneMeta.name,
 +				serverLabel:      doneMeta.serverLabel,
++				containerID:      doneMeta.containerID,
 +				argsSHA:          doneArgs.sha,
 +				inputSHA:         doneInput.sha,
 +				codeSHA:          doneCode.sha,
@@ -25340,10 +25425,10 @@ index e69de29..697ba21 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..97965e5 100644
+index e69de29..283b3ed 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,19396 @@
+@@ -0,0 +1,19555 @@
 +package preflightreceipt
 +
 +import (
@@ -44738,6 +44823,165 @@ index e69de29..97965e5 100644
 +	}
 +	if st := runSegmentedFormal("clean_fin", ""); st != SealOK {
 +		t.Fatalf("formal review with segmented clean FIN after chunked 0\\r\\n\\r\\n = %v, want SealOK", st)
++	}
++
++	// 5. Sol P2 #2 (PR #2280 R99): Unkeyed code_interpreter_call (no item.id, no output_index)
++	//    across output_item.done -> response.completed MUST preserve containerID and SealOK when
++	//    matching, and SealRejected when mismatched.
++	unkeyedCIOK := fmt.Sprintf(
++		"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"code_interpreter_call\",\"status\":\"completed\",\"container_id\":\"cntr_unkeyed\",\"code\":\"print(1)\"}}\n\n"+
++			"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}}\n\n"+
++			"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_uci_ok\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"type\":\"code_interpreter_call\",\"status\":\"completed\",\"container_id\":\"cntr_unkeyed\",\"code\":\"print(1)\"},{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n",
++	)
++	if st := runStrictSSECase("unkeyed_ci_ok", unkeyedCIOK); st != SealOK {
++		t.Fatalf("unkeyed code_interpreter_call with matching container_id = %v, want SealOK", st)
++	}
++	unkeyedCIBad := fmt.Sprintf(
++		"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"code_interpreter_call\",\"status\":\"completed\",\"container_id\":\"cntr_unkeyed_a\",\"code\":\"print(1)\"}}\n\n"+
++			"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}}\n\n"+
++			"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_uci_bad\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"type\":\"code_interpreter_call\",\"status\":\"completed\",\"container_id\":\"cntr_unkeyed_b\",\"code\":\"print(1)\"},{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n",
++	)
++	if st := runStrictSSECase("unkeyed_ci_bad", unkeyedCIBad); st != SealRejected {
++		t.Fatalf("unkeyed code_interpreter_call with mismatched container_id = %v, want SealRejected", st)
++	}
++
++	// 6. Astra P1 #1 (PR #2280 R99): Final assistant message carrying a non-null error field MUST
++	//    be rejected on completed-only, output_item.done, and output_item.added paths, while
++	//    explicit "error": null remains allowed.
++	okMsgNullErr := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_msg_nullerr\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"error\":null,\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++	if st := runStrictSSECase("msg_null_err_ok", okMsgNullErr); st != SealOK {
++		t.Fatalf("assistant message with error:null = %v, want SealOK", st)
++	}
++	for _, tc := range []struct {
++		name string
++		sse  string
++	}{
++		{
++			"msg_completed_err_str",
++			"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_me1\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"error\":\"interrupted\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n",
++		},
++		{
++			"msg_done_err_obj",
++			"event: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"in_progress\",\"content\":[]}}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"error\":{\"code\":\"err\"},\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_me2\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n",
++		},
++		{
++			"msg_added_err_str",
++			"event: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"in_progress\",\"error\":\"early\",\"content\":[]}}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_me3\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n",
++		},
++	} {
++		if st := runStrictSSECase(tc.name, tc.sse); st != SealRejected {
++			t.Fatalf("case %s = %v, want SealRejected", tc.name, st)
++		}
++	}
++
++	// 7. Sol P1 #1 + Astra P1 #2 (PR #2280 R99): Fixed Content-Length responses MUST also verify
++	//    clean connection io.EOF with zero trailing bytes across both single-packet and segmented
++	//    arrivals (both Content-Length > 0 and Content-Length == 0).
++	clSeg1 := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")
++	if body, err := sendSegmentedChunked(clSeg1+"SMUGGLED", ""); !errors.Is(err, ErrHTTP1FramingViolation) {
++		t.Fatalf("fixed CL same-packet trailing bytes = (%q, %v), want ErrHTTP1FramingViolation", body, err)
++	}
++	if body, err := sendSegmentedChunked(clSeg1, "SMUGGLED"); !errors.Is(err, ErrHTTP1FramingViolation) {
++		t.Fatalf("fixed CL segmented trailing bytes = (%q, %v), want ErrHTTP1FramingViolation", body, err)
++	}
++	if body, err := sendSegmentedChunked(clSeg1, ""); err != nil || body != "hello" {
++		t.Fatalf("fixed CL segmented clean FIN = (%q, %v), want (\"hello\", nil)", body, err)
++	}
++	clZero := "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"
++	if body, err := sendSegmentedChunked(clZero+"EXTRA", ""); !errors.Is(err, ErrHTTP1FramingViolation) {
++		t.Fatalf("fixed CL=0 same-packet trailing bytes = (%q, %v), want ErrHTTP1FramingViolation", body, err)
++	}
++	if body, err := sendSegmentedChunked(clZero, "EXTRA"); !errors.Is(err, ErrHTTP1FramingViolation) {
++		t.Fatalf("fixed CL=0 segmented trailing bytes = (%q, %v), want ErrHTTP1FramingViolation", body, err)
++	}
++	if body, err := sendSegmentedChunked(clZero, ""); err != nil || body != "" {
++		t.Fatalf("fixed CL=0 segmented clean FIN = (%q, %v), want (\"\", nil)", body, err)
++	}
++
++	// End-to-end formal review taint proof for fixed Content-Length with segmented trailing bytes.
++	runSegmentedFixedFormal := func(name, seg2 string, samePacket bool) SealStatus {
++		t.Helper()
++		seg1 := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: %d\r\n\r\n%s", len(cleanSSE), cleanSSE)
++		ln, err := net.Listen("tcp", "127.0.0.1:0")
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer ln.Close()
++		go func() {
++			conn, aerr := ln.Accept()
++			if aerr != nil {
++				return
++			}
++			defer conn.Close()
++			buf := make([]byte, 2048)
++			_, _ = conn.Read(buf)
++			if samePacket {
++				_, _ = io.WriteString(conn, seg1+seg2)
++				return
++			}
++			_, _ = io.WriteString(conn, seg1)
++			time.Sleep(40 * time.Millisecond)
++			if seg2 != "" {
++				_, _ = io.WriteString(conn, seg2)
++			}
++		}()
++		dialer := &net.Dialer{Timeout: 5 * time.Second}
++		tr := &http.Transport{
++			DisableKeepAlives: true,
++			DialTLSContext: func(dctx context.Context, _, _ string) (net.Conn, error) {
++				c, derr := dialer.DialContext(dctx, "tcp", ln.Addr().String())
++				if derr != nil {
++					return nil, derr
++				}
++				return NewStrictHTTP1FramingConn(c), nil
++			},
++		}
++		rootSeg := filepath.Join(t.TempDir(), "r99-cl-seg-"+name)
++		launchSeg := "review-e9900001-2222-4333-8444-555555550001"
++		sessSeg := "11111111-2222-4333-8444-555555559901"
++		ctxSeg, colSeg, err := BeginReview(context.Background(), rootSeg, launchSeg, sessSeg, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("%s BeginReview: %v", name, err)
++		}
++		ctxSeg, exSeg, err := colSeg.Start(ctxSeg, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("%s Start: %v", name, err)
++		}
++		clSeg := httptransport.Decorate(ctxSeg, &http.Client{
++			Transport: fakeTransport(func(req *http.Request) (*http.Response, error) {
++				resp, rerr := tr.RoundTrip(req)
++				if rerr == nil && resp != nil {
++					resp.TLS = verifiedTLSState("chatgpt.com")
++				}
++				return resp, rerr
++			}),
++		})
++		reqSeg, _ := http.NewRequestWithContext(ctxSeg, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		respSeg, doErr := clSeg.Do(reqSeg)
++		if doErr != nil {
++			exSeg.End()
++			colSeg.Complete(false)
++			colSeg.HandlerDone(false)
++			return SealReview(rootSeg, launchSeg, sessSeg)
++		}
++		rawSeg, readErr := io.ReadAll(respSeg.Body)
++		_ = respSeg.Body.Close()
++		if len(rawSeg) > 0 {
++			observeStrictSSEForTest(colSeg, rawSeg)
++		}
++		exSeg.End()
++		colSeg.Complete(readErr == nil)
++		colSeg.HandlerDone(readErr == nil)
++		return SealReview(rootSeg, launchSeg, sessSeg)
++	}
++	if st := runSegmentedFixedFormal("cl_same_smuggle", "SMUGGLED", true); st != SealRejected {
++		t.Fatalf("formal review fixed CL same-packet smuggle = %v, want SealRejected", st)
++	}
++	if st := runSegmentedFixedFormal("cl_delayed_smuggle", "SMUGGLED", false); st != SealRejected {
++		t.Fatalf("formal review fixed CL delayed-segment smuggle = %v, want SealRejected", st)
++	}
++	if st := runSegmentedFixedFormal("cl_clean_fin", "", false); st != SealOK {
++		t.Fatalf("formal review fixed CL clean delayed FIN = %v, want SealOK", st)
 +	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go

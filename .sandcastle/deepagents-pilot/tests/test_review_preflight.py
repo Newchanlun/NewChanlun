@@ -2963,3 +2963,88 @@ def test_round_trip_rejects_forbidden_chunked_framing_trailers():
             assert res["ok"] is want_ok, (trailer_line, res)
         finally:
             t.join(timeout=3)
+
+
+def test_round_trip_verifies_clean_connection_eof_for_chunked_and_content_length():
+    """Sol P1 #1 + Astra P2 #3 (R99): 单响应 Connection: close 连接在 chunked 结束空行或
+    Content-Length 读满后，必须核对干净连接 EOF；同包/分段尾随字节与拒不关闭连接一律判失败。"""
+    import socket
+
+    sse_payload = b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+    chunked_head = (
+        b"HTTP/1.1 200 OK\r\n"
+        b"Content-Type: text/event-stream\r\n"
+        b"Transfer-Encoding: chunked\r\n"
+        b"Connection: close\r\n\r\n"
+        + f"{len(sse_payload):x}\r\n".encode("ascii")
+        + sse_payload
+        + b"\r\n0\r\n\r\n"
+    )
+    cl_head = (
+        b"HTTP/1.1 200 OK\r\n"
+        b"Content-Type: text/event-stream\r\n"
+        + f"Content-Length: {len(sse_payload)}\r\n".encode("ascii")
+        + b"Connection: close\r\n\r\n"
+        + sse_payload
+    )
+
+    for label, seg1, seg2, hold_open, want_ok in (
+        ("chunked_clean_delayed_fin", chunked_head, b"", False, True),
+        ("chunked_same_packet_trailing", chunked_head + b"EXTRA", b"", False, False),
+        ("chunked_segmented_trailing", chunked_head, b"EXTRA", False, False),
+        ("chunked_refuses_close", chunked_head, b"", True, False),
+        ("cl_clean_delayed_fin", cl_head, b"", False, True),
+        ("cl_same_packet_trailing", cl_head + b"EXTRA", b"", False, False),
+        ("cl_segmented_trailing", cl_head, b"EXTRA", False, False),
+        ("cl_refuses_close", cl_head, b"", True, False),
+    ):
+        release_open = threading.Event()
+        srv_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv_sock.bind(("127.0.0.1", 0))
+        srv_sock.listen(1)
+        port = srv_sock.getsockname()[1]
+
+        def _serve(sock=srv_sock, p1=seg1, p2=seg2, stall=hold_open, ev=release_open):
+            try:
+                conn, _ = sock.accept()
+                with conn:
+                    conn.settimeout(2.0)
+                    buf = b""
+                    while b"\r\n\r\n" not in buf:
+                        part = conn.recv(4096)
+                        if not part:
+                            break
+                        buf += part
+                    head_raw, _, body_buf = buf.partition(b"\r\n\r\n")
+                    req_cl = 0
+                    for hline in head_raw.split(b"\r\n")[1:]:
+                        if hline.lower().startswith(b"content-length:"):
+                            req_cl = int(hline.split(b":", 1)[1].strip())
+                    while len(body_buf) < req_cl:
+                        part = conn.recv(4096)
+                        if not part:
+                            break
+                        body_buf += part
+                    conn.sendall(p1)
+                    if p2:
+                        time.sleep(0.04)
+                        conn.sendall(p2)
+                        conn.shutdown(socket.SHUT_WR)
+                    elif stall:
+                        ev.wait(timeout=3.0)
+                    else:
+                        time.sleep(0.04)
+                        conn.shutdown(socket.SHUT_WR)
+            finally:
+                sock.close()
+
+        t = threading.Thread(target=_serve, daemon=True)
+        t.start()
+        try:
+            url = f"http://127.0.0.1:{port}"  # DevSkim: ignore DS162092 connection EOF 回归
+            dl = preflight.Deadline(0.45 if hold_open else 3.0)
+            res = preflight._round_trip_http(url, KEY, OPUS, f"preflight-eof-{label}", dl)
+            assert res["ok"] is want_ok, (label, res)
+        finally:
+            release_open.set()
+            t.join(timeout=3)
