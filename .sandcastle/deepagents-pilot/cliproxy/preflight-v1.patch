@@ -10586,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..ff81a71 100644
+index e69de29..24e14a2 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15828 @@
+@@ -0,0 +1,15861 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12713,6 +12713,26 @@ index e69de29..ff81a71 100644
 +	return status == "" || status == "completed" || status == "incomplete"
 +}
 +
++func isValidSnapshotOutputItem(item responseOutputItem) bool {
++	if strings.TrimSpace(item.Type) == "" || !isValidOutputItemStatus(item.Type, item.Role, item.Status, true) {
++		return false
++	}
++	isMsg := item.Type == "message"
++	isAssistantMsg := isMsg && item.Role == "assistant"
++	if isMsg {
++		if (item.HasError && !isIrreversibleFailureItemStatus(item.Status)) ||
++			((item.Status == "completed" || item.Status == "incomplete") && (!isAssistantMsg || !item.HasContent)) {
++			return false
++		}
++		return true
++	}
++	if (item.HasError && !isIrreversibleFailureItemStatus(item.Status)) ||
++		(item.Status == "completed" && !isValidCompletedToolItem(item.Type, item.CallID, item.Name, item.ServerLabel, item.ContainerID, item.ArgsIsStr, item.InputIsStr, item.CodeIsStr, item.HasValidAction, item.HasValidQueries, item.HasValidResult, item.HasError)) {
++		return false
++	}
++	return true
++}
++
 +func isIrreversibleFailureItemStatus(status string) bool {
 +	return status == "failed" || status == "cancelled" || status == "canceled"
 +}
@@ -14334,7 +14354,7 @@ index e69de29..ff81a71 100644
 +		}
 +		if isExplicitFailureEventType(evType) {
 +			for _, item := range respItems {
-+				if strings.TrimSpace(item.Type) == "" || !isValidOutputItemStatus(item.Type, item.Role, item.Status, true) {
++				if !isValidSnapshotOutputItem(item) {
 +					c.taintStreamAnomaly()
 +					return out, false
 +				}
@@ -16281,20 +16301,7 @@ index e69de29..ff81a71 100644
 +			}
 +			isMsg := item.Type == "message"
 +			isAssistantMsg := isMsg && item.Role == "assistant"
-+			if !isValidOutputItemStatus(item.Type, item.Role, item.Status, true) {
-+				c.mu.Unlock()
-+				c.taintStreamAnomaly()
-+				return
-+			}
-+			if isMsg {
-+				if (item.HasError && !isIrreversibleFailureItemStatus(item.Status)) ||
-+					((item.Status == "completed" || item.Status == "incomplete") && (!isAssistantMsg || !item.HasContent)) {
-+					c.mu.Unlock()
-+					c.taintStreamAnomaly()
-+					return
-+				}
-+			} else if (item.HasError && !isIrreversibleFailureItemStatus(item.Status)) ||
-+				(item.Status == "completed" && !isValidCompletedToolItem(item.Type, item.CallID, item.Name, item.ServerLabel, item.ContainerID, item.ArgsIsStr, item.InputIsStr, item.CodeIsStr, item.HasValidAction, item.HasValidQueries, item.HasValidResult, item.HasError)) {
++			if !isValidSnapshotOutputItem(item) {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
@@ -16919,6 +16926,11 @@ index e69de29..ff81a71 100644
 +				c.taintStreamAnomaly()
 +				return
 +			}
++		} else if itemStatus == "incomplete" {
++			if doneMeta.hasError {
++				c.taintStreamAnomaly()
++				return
++			}
 +		} else if !isCompletedNonMessageItemStatus(itemStatus) ||
 +			!isValidCompletedToolItem(itemType, doneMeta.callID, doneMeta.name, doneMeta.serverLabel, doneMeta.containerID, doneArgs.isStr, doneInput.isStr, doneCode.isStr, doneMeta.hasValidAction, doneMeta.hasValidQueries, doneMeta.hasValidResult, doneMeta.hasError) {
 +			c.taintStreamAnomaly()
@@ -16960,6 +16972,11 @@ index e69de29..ff81a71 100644
 +		}
 +		if canonKey != "" {
 +			if _, failed := t.failedItemKeys[canonKey]; failed {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++			if _, alreadyCompSub := t.completedSubItemKeys[canonKey]; alreadyCompSub && itemStatus == "incomplete" {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
@@ -17285,15 +17302,17 @@ index e69de29..ff81a71 100644
 +		if frame.hasRespOutput {
 +			matchedDoneKeys := make(map[string]struct{}, len(t.doneItems))
 +			matchedCompSubKeys := make(map[string]struct{}, len(t.completedSubItemKeys))
++			matchedFailedKeys := make(map[string]struct{}, len(t.failedItemKeys))
++			matchedIncompleteKeys := make(map[string]struct{}, len(t.incompleteItemKeys))
 +			matchedOutputIdx := make([]bool, len(frame.respItems))
 +			for idx, item := range frame.respItems {
-+				canonKey, okBind := t.bindCompletedItemIdentity(item.ID, int64(idx))
-+				if !okBind || !t.recordItemType(canonKey, item.Type) {
++				if !isValidSnapshotOutputItem(item) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
 +				}
-+				if item.HasError && !isIrreversibleFailureItemStatus(item.Status) {
++				canonKey, okBind := t.bindCompletedItemIdentity(item.ID, int64(idx))
++				if !okBind || !t.recordItemType(canonKey, item.Type) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
@@ -17317,19 +17336,28 @@ index e69de29..ff81a71 100644
 +						}
 +						matchedCompSubKeys[canonKey] = struct{}{}
 +					}
-+					if _, wasFailed := t.failedItemKeys[canonKey]; wasFailed && !isIrreversibleFailureItemStatus(item.Status) {
-+						c.mu.Unlock()
-+						c.taintStreamAnomaly()
-+						return
++					if _, wasFailed := t.failedItemKeys[canonKey]; wasFailed {
++						if !isIrreversibleFailureItemStatus(item.Status) {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++						matchedFailedKeys[canonKey] = struct{}{}
 +					}
-+					if _, wasIncomplete := t.incompleteItemKeys[canonKey]; wasIncomplete && item.Status != "incomplete" {
-+						c.mu.Unlock()
-+						c.taintStreamAnomaly()
-+						return
++					if _, wasIncomplete := t.incompleteItemKeys[canonKey]; wasIncomplete {
++						if item.Status != "incomplete" {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++						matchedIncompleteKeys[canonKey] = struct{}{}
 +					}
 +				}
 +			}
-+			if len(matchedDoneKeys) < len(t.doneItems) || len(matchedCompSubKeys) < len(t.completedSubItemKeys) {
++			if len(matchedDoneKeys) < len(t.doneItems) ||
++				len(matchedCompSubKeys) < len(t.completedSubItemKeys) ||
++				len(matchedFailedKeys) < len(t.failedItemKeys) ||
++				len(matchedIncompleteKeys) < len(t.incompleteItemKeys) {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
@@ -17419,6 +17447,11 @@ index e69de29..ff81a71 100644
 +				return
 +			}
 +			if _, alreadyFailed := t.failedItemKeys[canonKey]; alreadyFailed {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++			if _, alreadyIncomplete := t.incompleteItemKeys[canonKey]; alreadyIncomplete {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
@@ -26419,10 +26452,10 @@ index e69de29..ff81a71 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..611d0d8 100644
+index e69de29..d339e04 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22116 @@
+@@ -0,0 +1,22144 @@
 +package preflightreceipt
 +
 +import (
@@ -48223,7 +48256,7 @@ index e69de29..611d0d8 100644
 +		runTwoStep(t, root, "review-e1110003-2222-4333-8444-555555550002", "11111111-2222-4333-8444-555555559622", [][2]string{
 +			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"ws_2","type":"web_search_call","status":"searching"}}`},
 +			{"response.web_search_call.completed", `{"type":"response.web_search_call.completed","item_id":"ws_2","output_index":0}`},
-+			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_ws_ok","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"ws_2","type":"web_search_call","status":"completed"}]}}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_ws_ok","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"ws_2","type":"web_search_call","status":"completed","action":{"type":"search","query":"chanlun"}}]}}`},
 +		}, true, SealOK)
 +	})
 +}
@@ -48536,6 +48569,34 @@ index e69de29..611d0d8 100644
 +		runCase(t, "review-e1120001-2222-4333-8444-555555550009", "11111111-2222-4333-8444-555555559709", [][2]string{
 +			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_e9","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"ws_inc2","type":"web_search_call","status":"incomplete"}]}}`},
 +			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e9","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"ws_inc2","type":"web_search_call","status":"completed"}]}}`},
++		}, false, SealRejected)
++		// Sol P2 (PR #2280 R114): tool marked incomplete MUST NOT accept a later .completed sub-event.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550010", "11111111-2222-4333-8444-555555559710", [][2]string{
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_e10","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"ws_rev","type":"web_search_call","status":"incomplete"}]}}`},
++			{"response.web_search_call.completed", `{"type":"response.web_search_call.completed","item_id":"ws_rev","output_index":0}`},
++		}, false, SealRejected)
++		// Astra P1 (PR #2280 R114): failure snapshot with malformed completed tool item (missing call_id/name/arguments)
++		// MUST taint the launch instead of being treated as a retryable failure.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550011", "11111111-2222-4333-8444-555555559711", [][2]string{
++			{"response.failed", `{"type":"response.failed","response":{"id":"r_e11","model":"gpt-6.2-sol","status":"failed","error":{"message":"upstream"},"output":[{"id":"fc_bad","type":"function_call","status":"completed"}]}}`},
++		}, false, SealRejected)
++		// Astra P2 #2 (PR #2280 R114): non-message tool output_item.done with status="incomplete" followed by
++		// matching response.incomplete MUST remain retryable (not tainted), while response.completed or tampered
++		// response.incomplete MUST taint.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550012", "11111111-2222-4333-8444-555555559712", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc_inc","type":"function_call","call_id":"call_1","name":"sh","arguments":"","status":"in_progress"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"id":"fc_inc","type":"function_call","call_id":"call_1","name":"sh","arguments":"{\"cmd\":\"ls","status":"incomplete"}}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e12","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[{"id":"fc_inc","type":"function_call","call_id":"call_1","name":"sh","arguments":"{\"cmd\":\"ls","status":"incomplete"}]}}`},
++		}, true, SealOK)
++		runCase(t, "review-e1120001-2222-4333-8444-555555550013", "11111111-2222-4333-8444-555555559713", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc_inc2","type":"function_call","call_id":"call_2","name":"sh","arguments":"","status":"in_progress"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"id":"fc_inc2","type":"function_call","call_id":"call_2","name":"sh","arguments":"{\"cmd\":\"ls","status":"incomplete"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_e13","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc_inc2","type":"function_call","call_id":"call_2","name":"sh","arguments":"{\"cmd\":\"ls","status":"incomplete"}]}}`},
++		}, false, SealRejected)
++		// Dropping an incomplete tool item via explicit empty output:[] MUST taint.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550014", "11111111-2222-4333-8444-555555559714", [][2]string{
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"id":"fc_inc3","type":"function_call","call_id":"call_3","name":"sh","arguments":"{","status":"incomplete"}}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e14","model":"gpt-6.2-sol","status":"incomplete","output":[]}}`},
 +		}, false, SealRejected)
 +	})
 +}
