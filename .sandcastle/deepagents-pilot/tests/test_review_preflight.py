@@ -3112,6 +3112,39 @@ def test_round_trip_rejects_completed_with_non_null_incomplete_details_but_allow
                 b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n',
                 True,
             ),
+            (
+                "incomplete_with_incomplete_details_null",
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":null}}\n\n',
+                True,
+            ),
+            (
+                "incomplete_with_incomplete_details_bool_rejected",
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":true}}\n\n',
+                False,
+            ),
+            (
+                "incomplete_with_incomplete_details_list_rejected",
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":[]}}\n\n',
+                False,
+            ),
+            (
+                "incomplete_with_incomplete_details_empty_obj_rejected",
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{}}}\n\n',
+                False,
+            ),
+            (
+                "incomplete_with_incomplete_details_bad_reason_rejected",
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":123}}}\n\n',
+                False,
+            ),
+            (
+                "in_progress_with_incomplete_details_rejected",
+                (
+                    b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
         ):
             current["body"] = payload
             res = preflight._round_trip_http(url, KEY, OPUS, f"preflight-incdet-{label}", preflight.Deadline(3))
@@ -3262,6 +3295,29 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                     b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"OK"}]}]}}\n\n'
                 ),
                 True,
+            ),
+            (
+                "mcp_call_calling_to_completed_allowed",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"mcp_1","type":"mcp_call","server_label":"git","name":"diff","arguments":"{}","status":"calling"}}\n\n'
+                    b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"mcp_1","type":"mcp_call","server_label":"git","name":"diff","arguments":"{}","status":"calling"}]}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"mcp_1","type":"mcp_call","server_label":"git","name":"diff","arguments":"{}","status":"completed"}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"mcp_1","type":"mcp_call","server_label":"git","name":"diff","arguments":"{}","status":"completed"}]}}\n\n'
+                ),
+                True,
+            ),
+            (
+                "non_mcp_call_calling_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"fc_1","type":"function_call","name":"sh","arguments":"{}","status":"calling"}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "mcp_call_still_calling_in_completed_rejected",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"mcp_1","type":"mcp_call","server_label":"git","name":"diff","arguments":"{}","status":"calling"}]}}\n\n',
+                False,
             ),
             (
                 "incomplete_with_incomplete_output_item_done_allowed",

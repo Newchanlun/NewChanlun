@@ -498,6 +498,8 @@ def _output_item_has_failure(item: object, *, require_completed: bool = False) -
         return True
     if require_completed:
         return status != "completed"
+    if status == "calling":
+        return item.get("type") != "mcp_call"
     return status not in ("in_progress", "completed", "searching", "interpreting", "generating", "queued")
 
 
@@ -1302,6 +1304,20 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     and inner.get("incomplete_details") is not None
                                 ):
                                     detail = "response.completed 携带非空 incomplete_details"
+                                elif detail is None and terminal == "response.incomplete":
+                                    inc_details = inner.get("incomplete_details")
+                                    if inc_details is not None:
+                                        if not isinstance(inc_details, dict) or not inc_details:
+                                            detail = "response.incomplete 携带非法 incomplete_details"
+                                        elif "reason" in inc_details and (
+                                            not isinstance(inc_details["reason"], str)
+                                            or not inc_details["reason"].strip()
+                                        ):
+                                            detail = "response.incomplete 携带非法 incomplete_details.reason"
+                                    if detail is None and "output" in inner and inner.get("output") is not None:
+                                        raw_output = inner.get("output")
+                                        if not isinstance(raw_output, list) or any(not isinstance(it, dict) for it in raw_output):
+                                            detail = "response.incomplete.output 须为对象数组"
                                 if detail is None and terminal == "response.completed":
                                     if saw_failed_output_item:
                                         detail = "SSE 流包含失败输出项"
@@ -1319,6 +1335,9 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                 )
                                 if ev_err is not None:
                                     detail = ev_err
+                                    break
+                                if inner.get("incomplete_details") is not None:
+                                    detail = "非终态事件携带非空 incomplete_details"
                                     break
                                 ev_type = event.get("type")
                                 if ev_type == "response.output_item.done" and _output_item_has_failure(event.get("item"), require_completed=True):

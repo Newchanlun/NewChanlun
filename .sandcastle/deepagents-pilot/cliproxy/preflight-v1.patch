@@ -2068,10 +2068,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..48d0485 100644
+index e69de29..9d061f8 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,1762 @@
+@@ -0,0 +1,1775 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -3832,6 +3832,19 @@ index e69de29..48d0485 100644
 +	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", badMode)
 +	if err := srv.Start(); err == nil || !strings.Contains(err.Error(), "CLIPROXY_PREFLIGHT_RECEIPTS") {
 +		t.Fatalf("Server.Start with 0755 root = %v, want CLIPROXY_PREFLIGHT_RECEIPTS config error", err)
++	}
++
++	readOnlyOwner := filepath.Join(base, "readonly-owner-0500")
++	if err := os.Mkdir(readOnlyOwner, 0700); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.Chmod(readOnlyOwner, 0500); err != nil {
++		t.Fatal(err)
++	}
++	t.Cleanup(func() { _ = os.Chmod(readOnlyOwner, 0700) })
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", readOnlyOwner)
++	if err := srv.Start(); err == nil || !strings.Contains(err.Error(), "CLIPROXY_PREFLIGHT_RECEIPTS") {
++		t.Fatalf("Server.Start with 0500 owner-readonly root = %v, want CLIPROXY_PREFLIGHT_RECEIPTS config error", err)
 +	}
 +}
 diff --git a/internal/api/server.go b/internal/api/server.go
@@ -10558,10 +10571,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..65d9cce 100644
+index e69de29..427fdc9 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15562 @@
+@@ -0,0 +1,15579 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12206,6 +12219,7 @@ index e69de29..65d9cce 100644
 +	failedItemKeys            map[string]struct{}
 +	completedSubItemKeys      map[string]struct{}
 +	incompleteItemKeys        map[string]struct{}
++	sawIncompleteItem         bool
 +	itemIndexByID             map[string]int64
 +	itemIDByIndex             map[int64]string
 +	itemKindByKey             map[string]strictItemKind
@@ -12251,6 +12265,7 @@ index e69de29..65d9cce 100644
 +	t.failedItemKeys = nil
 +	t.completedSubItemKeys = nil
 +	t.incompleteItemKeys = nil
++	t.sawIncompleteItem = false
 +	t.itemIndexByID = nil
 +	t.itemIDByIndex = nil
 +	t.itemKindByKey = nil
@@ -12675,7 +12690,7 @@ index e69de29..65d9cce 100644
 +}
 +
 +func isTerminalAssistantItemStatus(status string) bool {
-+	return status == "" || status == "completed" || status == "incomplete"
++	return status == "" || status == "completed"
 +}
 +
 +func isIrreversibleFailureItemStatus(status string) bool {
@@ -12700,6 +12715,8 @@ index e69de29..65d9cce 100644
 +		return itemType == "code_interpreter_call"
 +	case "generating":
 +		return itemType == "image_generation_call"
++	case "calling":
++		return itemType == "mcp_call"
 +	default:
 +		return false
 +	}
@@ -12953,7 +12970,7 @@ index e69de29..65d9cce 100644
 +}
 +
 +func (t *strictStreamTracker) verifyCompletedOutput(respID string, output []responseOutputItem, completedSHA string) bool {
-+	if len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 || len(t.failedItemKeys) > 0 {
++	if len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 || len(t.failedItemKeys) > 0 || len(t.incompleteItemKeys) > 0 || t.sawIncompleteItem {
 +		return false
 +	}
 +	for _, item := range output {
@@ -16268,6 +16285,7 @@ index e69de29..65d9cce 100644
 +				}
 +				t.failedItemKeys[canonKey] = struct{}{}
 +			} else if item.Status == "incomplete" {
++				t.sawIncompleteItem = true
 +				if canonKey == "" {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
@@ -16677,6 +16695,7 @@ index e69de29..65d9cce 100644
 +			}
 +			t.failedItemKeys[canonKey] = struct{}{}
 +		} else if itemStatus == "incomplete" {
++			t.sawIncompleteItem = true
 +			if canonKey == "" {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
@@ -16856,6 +16875,9 @@ index e69de29..65d9cce 100644
 +			c.mu.Unlock()
 +			c.taintStreamAnomaly()
 +			return
++		}
++		if itemStatus == "incomplete" {
++			t.sawIncompleteItem = true
 +		}
 +		if canonKey != "" {
 +			if _, failed := t.failedItemKeys[canonKey]; failed {
@@ -17895,6 +17917,14 @@ index e69de29..65d9cce 100644
 +	return true
 +}
 +
++func isExactPrivateRootStat(st unix.Stat_t) bool {
++	return st.Mode&unix.S_IFMT == unix.S_IFDIR && st.Mode&0777 == 0700 && st.Uid == uint32(os.Geteuid())
++}
++
++func isExactPrivateRootFileInfo(fi os.FileInfo) bool {
++	return fi != nil && fi.IsDir() && fi.Mode()&os.ModeSymlink == 0 && fi.Mode().Perm() == 0700 && ownedByCurrentUser(fi)
++}
++
 +func openVerifiedPrivateRoot(root string) (*os.Root, uint64, uint64, error) {
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok || pathHasDisallowedSymlink(cleanRoot) {
@@ -17911,7 +17941,7 @@ index e69de29..65d9cce 100644
 +	}
 +	fi, err := df.Stat()
 +	_ = df.Close()
-+	if err != nil || !fi.IsDir() || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
++	if err != nil || !isExactPrivateRootFileInfo(fi) {
 +		_ = r.Close()
 +		return nil, 0, 0, ErrUnavailable
 +	}
@@ -17921,7 +17951,7 @@ index e69de29..65d9cce 100644
 +		return nil, 0, 0, ErrUnavailable
 +	}
 +	lfi, err := os.Lstat(cleanRoot)
-+	if err != nil || !lfi.IsDir() || lfi.Mode()&os.ModeSymlink != 0 || lfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(lfi) {
++	if err != nil || !isExactPrivateRootFileInfo(lfi) {
 +		_ = r.Close()
 +		return nil, 0, 0, ErrUnavailable
 +	}
@@ -19621,7 +19651,7 @@ index e69de29..65d9cce 100644
 +	var childSt unix.Stat_t
 +	fstatErr := unix.Fstatat(int(lock.parentFD.Fd()), base, &childSt, unix.AT_SYMLINK_NOFOLLOW)
 +	runtime.KeepAlive(lock.parentFD)
-+	if fstatErr != nil || childSt.Mode&unix.S_IFMT != unix.S_IFDIR || childSt.Mode&0077 != 0 || childSt.Uid != uint32(os.Geteuid()) {
++	if fstatErr != nil || !isExactPrivateRootStat(childSt) {
 +		return ErrUnavailable
 +	}
 +	if uint64(childSt.Dev) != lock.rootDev || uint64(childSt.Ino) != lock.rootIno {
@@ -19639,7 +19669,7 @@ index e69de29..65d9cce 100644
 +		return ErrUnavailable
 +	}
 +	rfi, rerr := os.Lstat(root)
-+	if rerr != nil || !rfi.IsDir() || rfi.Mode()&os.ModeSymlink != 0 || rfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(rfi) {
++	if rerr != nil || !isExactPrivateRootFileInfo(rfi) {
 +		return ErrUnavailable
 +	}
 +	if curRDev, curRIno, okR := statDevIno(rfi); okR && (curRDev != lock.rootDev || curRIno != lock.rootIno) {
@@ -21056,8 +21086,8 @@ index e69de29..65d9cce 100644
 +	var pinnedChildSt unix.Stat_t
 +	pinnedStatErr := unix.Fstatat(int(parentFD.Fd()), filepath.Base(root), &pinnedChildSt, unix.AT_SYMLINK_NOFOLLOW)
 +	runtime.KeepAlive(parentFD)
-+	if pinnedStatErr != nil || pinnedChildSt.Mode&unix.S_IFMT != unix.S_IFDIR || pinnedChildSt.Mode&0077 != 0 ||
-+		pinnedChildSt.Uid != uint32(os.Geteuid()) || uint64(pinnedChildSt.Dev) != rDev || uint64(pinnedChildSt.Ino) != rIno {
++	if pinnedStatErr != nil || !isExactPrivateRootStat(pinnedChildSt) ||
++		uint64(pinnedChildSt.Dev) != rDev || uint64(pinnedChildSt.Ino) != rIno {
 +		unlockInit()
 +		_ = parentFD.Close()
 +		_ = candRoot.Close()
@@ -21179,7 +21209,7 @@ index e69de29..65d9cce 100644
 +	if fstatErr != nil {
 +		return fmt.Errorf("cannot inspect receipt root %q: %w", cleanRoot, ErrUnavailable)
 +	}
-+	if childSt.Mode&unix.S_IFMT != unix.S_IFDIR || childSt.Mode&0077 != 0 || childSt.Uid != uint32(os.Geteuid()) {
++	if !isExactPrivateRootStat(childSt) {
 +		return fmt.Errorf("existing receipt root %q must be a 0700 directory owned by current user: %w", cleanRoot, ErrUnavailable)
 +	}
 +	return nil
@@ -21232,7 +21262,7 @@ index e69de29..65d9cce 100644
 +	fstatErr := unix.Fstatat(int(parentFD.Fd()), base, &childSt, unix.AT_SYMLINK_NOFOLLOW)
 +	runtime.KeepAlive(parentFD)
 +	if fstatErr == nil {
-+		if childSt.Mode&unix.S_IFMT != unix.S_IFDIR || childSt.Mode&0077 != 0 || childSt.Uid != uint32(os.Geteuid()) {
++		if !isExactPrivateRootStat(childSt) {
 +			return nil, 0, 0, 0, 0, ErrUnavailable
 +		}
 +		if err := syncPinnedParentFD(parentFD, parentOfRoot); err != nil {
@@ -21254,7 +21284,7 @@ index e69de29..65d9cce 100644
 +	var createdSt unix.Stat_t
 +	cStatErr := unix.Fstatat(int(parentFD.Fd()), base, &createdSt, unix.AT_SYMLINK_NOFOLLOW)
 +	runtime.KeepAlive(parentFD)
-+	if cStatErr != nil || createdSt.Mode&unix.S_IFMT != unix.S_IFDIR || createdSt.Mode&0077 != 0 || createdSt.Uid != uint32(os.Geteuid()) {
++	if cStatErr != nil || !isExactPrivateRootStat(createdSt) {
 +		return nil, 0, 0, 0, 0, ErrUnavailable
 +	}
 +	if err := syncPinnedParentFD(parentFD, parentOfRoot); err != nil {
@@ -21262,8 +21292,8 @@ index e69de29..65d9cce 100644
 +		if createdRoot {
 +			var curSt unix.Stat_t
 +			curErr := unix.Fstatat(int(parentFD.Fd()), base, &curSt, unix.AT_SYMLINK_NOFOLLOW)
-+			if curErr == nil && curSt.Mode&unix.S_IFMT == unix.S_IFDIR && curSt.Mode&0077 == 0 &&
-+				curSt.Uid == uint32(os.Geteuid()) && curSt.Dev == createdSt.Dev && curSt.Ino == createdSt.Ino {
++			if curErr == nil && isExactPrivateRootStat(curSt) &&
++				curSt.Dev == createdSt.Dev && curSt.Ino == createdSt.Ino {
 +				_ = unix.Unlinkat(int(parentFD.Fd()), base, unix.AT_REMOVEDIR)
 +			}
 +			runtime.KeepAlive(parentFD)
@@ -26125,10 +26155,10 @@ index e69de29..65d9cce 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..5bf1a7e 100644
+index e69de29..31eb736 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,21077 @@
+@@ -0,0 +1,21209 @@
 +package preflightreceipt
 +
 +import (
@@ -29283,16 +29313,13 @@ index e69de29..5bf1a7e 100644
 +		t.Fatalf("SealReviewWithDigest recreated deleted root directory: %v", statErr)
 +	}
 +
-+	// 5. Explicitly incomplete/in_progress assistant message status MUST NOT populate last_output_sha256
-+	//    on either response.completed or response.output_item.done (Astra P1 #2, PR #2280 R7).
++	// 5. Explicitly incomplete assistant message status on response.completed or response.output_item.done
++	//    contradicts a completed terminal response and MUST be rejected (Sol P1 #1, PR #2280 R106).
 +	lInc1 := "review-c1111111-2222-4333-8444-555555555505"
 +	sInc1 := "019d0000-0000-7000-8000-777777777105"
 +	sseIncompleteCompleted := "data: " + `{"type":"response.completed","response":{"id":"resp_inc1","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"earlier"}]},{"type":"message","role":"assistant","phase":"final_answer","status":"incomplete","content":[{"type":"output_text","text":"partial"}]}]}}` + "\n\n"
-+	if stInc1, _ := runSSE(t, root, lInc1, sInc1, sseIncompleteCompleted); stInc1 != SealOK {
-+		t.Fatalf("incomplete assistant message on response.completed seal = %v, want SealOK", stInc1)
-+	}
-+	if r := readReviewReceiptFile(t, root, lInc1); r.LastOutputSHA256 != "" {
-+		t.Fatalf("incomplete assistant message populated last_output_sha256 = %q, want empty", r.LastOutputSHA256)
++	if stInc1, _ := runSSE(t, root, lInc1, sInc1, sseIncompleteCompleted); stInc1 != SealRejected {
++		t.Fatalf("incomplete assistant message on response.completed seal = %v, want SealRejected", stInc1)
 +	}
 +
 +	lInc2 := "review-c1111111-2222-4333-8444-555555555506"
@@ -29300,11 +29327,8 @@ index e69de29..5bf1a7e 100644
 +	sseIncompleteStreamed := "data: " + `{"type":"response.created","response":{"id":"resp_inc2","status":"in_progress","model":"gpt-6.2-sol"}}` + "\n\n" +
 +		"data: " + `{"type":"response.output_item.done","item":{"type":"message","role":"assistant","phase":"final_answer","status":"incomplete","content":[{"type":"output_text","text":"partial streamed"}]}}` + "\n\n" +
 +		"data: " + `{"type":"response.completed","response":{"id":"resp_inc2","status":"completed","model":"gpt-6.2-sol","output":[]}}` + "\n\n"
-+	if stInc2, _ := runSSE(t, root, lInc2, sInc2, sseIncompleteStreamed); stInc2 != SealOK {
-+		t.Fatalf("incomplete output_item.done seal = %v, want SealOK", stInc2)
-+	}
-+	if r := readReviewReceiptFile(t, root, lInc2); r.LastOutputSHA256 != "" {
-+		t.Fatalf("incomplete output_item.done populated last_output_sha256 = %q, want empty", r.LastOutputSHA256)
++	if stInc2, _ := runSSE(t, root, lInc2, sInc2, sseIncompleteStreamed); stInc2 != SealRejected {
++		t.Fatalf("incomplete output_item.done before response.completed seal = %v, want SealRejected", stInc2)
 +	}
 +}
 +
@@ -47203,6 +47227,144 @@ index e69de29..5bf1a7e 100644
 +		}
 +		if err := ValidateConfiguredRoot(permOK); err != nil {
 +			t.Fatalf("0700 existing root = %v, want nil", err)
++		}
++	})
++}
++
++func TestR106IncompleteItemRejectionMCPCallingAndExact0700Root(t *testing.T) {
++	runSingleTurn := func(t *testing.T, root, launch, sess, sse string) SealStatus {
++		t.Helper()
++		ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview(%s): %v", launch, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start(%s): %v", launch, err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do(%s): %v", launch, err)
++		}
++		_, _ = io.Copy(io.Discard, resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, []byte(sse))
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++		return SealReview(root, launch, sess)
++	}
++
++	// 1. Sol P1 #1 (PR #2280 R106): response.completed containing an incomplete assistant item
++	//    BEFORE a completed final_answer item MUST reject rather than seal with the later digest.
++	t.Run("incomplete_item_before_completed_final_answer_rejected", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r106-inc-before-final")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatal(err)
++		}
++		incMsg := `{"id":"msg_inc","type":"message","role":"assistant","phase":"commentary","status":"incomplete","content":[{"type":"output_text","text":"truncated"}]}`
++		finalMsg := `{"id":"msg_fin","type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}`
++		sseCompleted := fmt.Sprintf(
++			"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r106_1\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[%s,%s]}}\n\n",
++			incMsg, finalMsg,
++		)
++		if st := runSingleTurn(t, root, "review-e1060001-2222-4333-8444-555555550001", "11111111-2222-4333-8444-555555556001", sseCompleted); st != SealRejected {
++			t.Fatalf("incomplete item preceding final_answer in response.completed = %v, want SealRejected", st)
++		}
++
++		sseStreamed := fmt.Sprintf(
++			"event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_r106_2\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\"}}\n\n"+
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":%s}\n\n"+
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":%s}\n\n"+
++				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r106_2\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[%s,%s]}}\n\n",
++			incMsg, finalMsg, incMsg, finalMsg,
++		)
++		if st := runSingleTurn(t, root, "review-e1060001-2222-4333-8444-555555550002", "11111111-2222-4333-8444-555555556002", sseStreamed); st != SealRejected {
++			t.Fatalf("streamed incomplete item preceding final_answer = %v, want SealRejected", st)
++		}
++	})
++
++	// 2. Astra P1 #1 (PR #2280 R106): mcp_call non-terminal status "calling" MUST be allowed
++	//    on output_item.added and response.in_progress snapshots before transitioning to completed,
++	//    while non-mcp_call "calling" and terminal "calling" MUST still be rejected.
++	t.Run("mcp_call_calling_to_completed_allowed_and_misuse_rejected", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r106-mcp-calling")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatal(err)
++		}
++		mcpCalling := `{"id":"mcp_1","type":"mcp_call","server_label":"git","name":"diff","arguments":"{}","status":"calling"}`
++		mcpDone := `{"id":"mcp_1","type":"mcp_call","server_label":"git","name":"diff","arguments":"{}","status":"completed"}`
++		finalMsg := `{"id":"msg_mcp_fin","type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}`
++
++		sseValidMCP := fmt.Sprintf(
++			"event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_mcp_1\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\"}}\n\n"+
++				"event: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":%s}\n\n"+
++				"event: response.in_progress\ndata: {\"type\":\"response.in_progress\",\"response\":{\"id\":\"resp_mcp_1\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\",\"output\":[%s]}}\n\n"+
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":%s}\n\n"+
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":%s}\n\n"+
++				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_mcp_1\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[%s,%s]}}\n\n",
++			mcpCalling, mcpCalling, mcpDone, finalMsg, mcpDone, finalMsg,
++		)
++		if st := runSingleTurn(t, root, "review-e1060002-2222-4333-8444-555555550001", "11111111-2222-4333-8444-555555556101", sseValidMCP); st != SealOK {
++			t.Fatalf("valid mcp_call calling->completed sequence = %v, want SealOK", st)
++		}
++
++		// Non-mcp_call with status "calling" MUST be rejected.
++		sseBadType := fmt.Sprintf(
++			"event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_mcp_2\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\"}}\n\n"+
++				"event: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"id\":\"fc_1\",\"type\":\"function_call\",\"call_id\":\"c1\",\"name\":\"sh\",\"arguments\":\"{}\",\"status\":\"calling\"}}\n\n"+
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"fc_1\",\"type\":\"function_call\",\"call_id\":\"c1\",\"name\":\"sh\",\"arguments\":\"{}\",\"status\":\"completed\"}}\n\n"+
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":%s}\n\n"+
++				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_mcp_2\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"call_id\":\"c1\",\"name\":\"sh\",\"arguments\":\"{}\",\"status\":\"completed\"},%s]}}\n\n",
++			finalMsg, finalMsg,
++		)
++		if st := runSingleTurn(t, root, "review-e1060002-2222-4333-8444-555555550002", "11111111-2222-4333-8444-555555556102", sseBadType); st != SealRejected {
++			t.Fatalf("function_call with calling status = %v, want SealRejected", st)
++		}
++
++		// mcp_call remaining "calling" in response.completed MUST be rejected.
++		sseStillCalling := fmt.Sprintf(
++			"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_mcp_3\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[%s,%s]}}\n\n",
++			mcpCalling, finalMsg,
++		)
++		if st := runSingleTurn(t, root, "review-e1060002-2222-4333-8444-555555550003", "11111111-2222-4333-8444-555555556103", sseStillCalling); st != SealRejected {
++			t.Fatalf("mcp_call still calling in response.completed = %v, want SealRejected", st)
++		}
++	})
++
++	// 3. Sol P2 #3 + Astra P2 #3 (PR #2280 R106): existing root dir MUST have exact 0700 perms
++	//    (owner rwx, no group/other) in both startup ValidateConfiguredRoot and runtime use.
++	t.Run("existing_root_requires_exact_0700_owner_rwx", func(t *testing.T) {
++		base := t.TempDir()
++		for _, tc := range []struct {
++			name string
++			mode os.FileMode
++		}{
++			{"readonly_0500", 0500},
++			{"noexec_0600", 0600},
++			{"group_read_0750", 0750},
++		} {
++			dir := filepath.Join(base, tc.name)
++			if err := os.Mkdir(dir, 0700); err != nil {
++				t.Fatal(err)
++			}
++			if err := os.Chmod(dir, tc.mode); err != nil {
++				t.Fatal(err)
++			}
++			t.Cleanup(func() { _ = os.Chmod(dir, 0700) })
++			if err := ValidateConfiguredRoot(dir); !errors.Is(err, ErrUnavailable) {
++				t.Fatalf("%s ValidateConfiguredRoot = %v, want ErrUnavailable", tc.name, err)
++			}
++			if err := ensurePrivateRoot(dir); !errors.Is(err, ErrUnavailable) {
++				t.Fatalf("%s ensurePrivateRoot = %v, want ErrUnavailable", tc.name, err)
++			}
++			if _, _, err := BeginReview(context.Background(), dir, "review-e1060003-2222-4333-8444-555555550001", "11111111-2222-4333-8444-555555556201", "gpt-6.2-sol"); !errors.Is(err, ErrUnavailable) {
++				t.Fatalf("%s BeginReview = %v, want ErrUnavailable", tc.name, err)
++			}
 +		}
 +	})
 +}
