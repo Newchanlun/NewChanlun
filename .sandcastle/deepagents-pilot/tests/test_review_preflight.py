@@ -3202,6 +3202,42 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 True,
             ),
             (
+                "completed_with_incomplete_output_item_rejected",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"partial"}]}]}}\n\n',
+                False,
+            ),
+            (
+                "completed_with_in_progress_output_item_rejected",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","status":"in_progress","content":[]}]}}\n\n',
+                False,
+            ),
+            (
+                "streamed_incomplete_output_item_done_before_completed_rejected",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"partial"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "normal_in_progress_added_then_completed_done_allowed",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_1","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_1","type":"message","role":"assistant","status":"in_progress","content":[]}]}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"OK"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"OK"}]}]}}\n\n'
+                ),
+                True,
+            ),
+            (
+                "incomplete_with_incomplete_output_item_done_allowed",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"partial"}]}}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[{"id":"msg_1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"partial"}]}]}}\n\n'
+                ),
+                True,
+            ),
+            (
                 "incomplete_with_failed_item_allowed",
                 (
                     b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_1","type":"message","role":"assistant","status":"failed","error":{"message":"cut"}}}\n\n'

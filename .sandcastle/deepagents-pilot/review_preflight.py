@@ -486,13 +486,19 @@ def _contains_surrogate(value: object) -> bool:
     return False
 
 
-def _output_item_has_failure(item: object) -> bool:
+def _output_item_has_failure(item: object, *, require_completed: bool = False) -> bool:
     if not isinstance(item, dict):
         return False
     if item.get("error") is not None:
         return True
     status = item.get("status")
-    return isinstance(status, str) and status in ("failed", "cancelled", "canceled")
+    if status is None:
+        return False
+    if not isinstance(status, str):
+        return True
+    if require_completed:
+        return status != "completed"
+    return status in ("failed", "cancelled", "canceled")
 
 
 MAX_SSE_RESPONSE_BYTES = 4 * 1024 * 1024
@@ -1303,8 +1309,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         raw_output = inner.get("output")
                                         if not isinstance(raw_output, list):
                                             detail = "response.completed.output 须为数组"
-                                        elif any(not isinstance(it, dict) or _output_item_has_failure(it) for it in raw_output):
-                                            detail = "response.completed 包含失败输出项"
+                                        elif any(not isinstance(it, dict) or _output_item_has_failure(it, require_completed=True) for it in raw_output):
+                                            detail = "response.completed 包含失败或未完成输出项"
                                 # 终态数据不等于代理 lifecycle 已收尾；读到 EOF 才关闭连接。
                             else:
                                 ev_err = next(
@@ -1315,7 +1321,9 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     detail = ev_err
                                     break
                                 ev_type = event.get("type")
-                                if ev_type in ("response.output_item.added", "response.output_item.done") and _output_item_has_failure(event.get("item")):
+                                if ev_type == "response.output_item.done" and _output_item_has_failure(event.get("item"), require_completed=True):
+                                    saw_failed_output_item = True
+                                elif ev_type == "response.output_item.added" and _output_item_has_failure(event.get("item")):
                                     saw_failed_output_item = True
                                 elif isinstance(ev_type, str) and (
                                     ev_type.endswith(".failed")
