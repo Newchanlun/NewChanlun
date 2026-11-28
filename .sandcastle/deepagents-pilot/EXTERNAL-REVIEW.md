@@ -1,6 +1,6 @@
 # #1742：审阅已有 PR 并发布 App 状态
 
-原业务、harvest 或人工创建 PR 后，用此入口审阅整个 PR。原 owner 继续拥有代码、分支和 PR；入口不认领票、不提交、不 push、不改 PR，也不合入 main。审查状态只覆盖三门中的 `deepagents/review`；其余两门为 `ci-ok` 和 `DevSkim`。合入按 [graph-engineering.md](../docs/graph-engineering.md)「main 的合入」 分阶段执行。
+原业务、harvest 或人工创建 PR 后，用此入口审阅整个 PR。原 owner 继续拥有代码、分支和 PR；入口不认领票、不提交、不 push、不改 PR，也不合入 main。审查状态只覆盖三门中的 `deepagents/review`；其余两门为 `ci-ok` 和 `DevSkim`。合入按 [graph-engineering.md](../docs/graph-engineering.md)「main 的合入」分阶段执行。阶段 A 写入前盘点、排空并冻结所有 PR 改投入口（含 `pull_requests:write` 和 PR 作者）、CI／DevSkim 重跑及 PR 事件触发源、Commit Status 发布主体；无法证明冻结覆盖全部入口即拒合。冻结下紧前重验三项原始 `success`、`main` 禁删及 `base.ref == "main"`，保持冻结至合入终态与写后回读明确：主线落地、恰有双父且第二父是所审 head、落地树与所审 head 同树、全分页零改投且三项仍为原始 `success`。阶段 B 接入 GitHub 触发时不可变的 `(pr_number, base_ref, head_sha)` 归属原件后，所有合入只走 R09 的 `merge_intent`／`send_grant` 受控入口。
 
 ## 部署后审一张 PR
 
@@ -14,7 +14,7 @@ export PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot
 
 发布 `deepagents/review` 用哪个 App 由 `IDENTITY_CONFIG` 文件决定（见「换用审查专用 App」），`--private-key` 必须是该 App 的私钥。本文其余命令示例同理。
 
-入口读取固定仓库 `Newchanlun/NewChanlun` 的 PR 身份，接受以 main 为目标的同仓库 open PR，包括 draft 和非 App 作者。fork 返回 `unsupported_head_repository`。可用 `--expect-head <完整 PR head SHA>` 约束登记、发布及派审；sweep 始终传入子进程准入的 head，不匹配时不登记新 run、不发 pending、不派模型。续跑须同时传 `--expect-head`、`--expect-base <完整 base SHA>` 和 `--expect-run-id <既有 run UUID>`；续发再加 `--publish-only`，仅补发绑定 run 的既有完工结论。身份漂移、run 不存在或缺可补发的结论时返回 4（`needs-reconcile`），不新建 run、不发 pending、不派模型，也不消耗 sweep 的一次性续跑标记。
+入口读取固定仓库 `Newchanlun/NewChanlun` 的 PR 身份，接受以 main 为目标的同仓库 open PR，包括 draft 和非 App 作者。fork 返回 `unsupported_head_repository`。可用 `--expect-head <完整 PR head SHA>` 约束登记、发布及派审；sweep 始终传入子进程准入的 head，不匹配时不登记新 run、不发 pending、不派模型。续跑须同时传 `--expect-head`、`--expect-base <完整 base SHA>` 和 `--expect-run-id <既有 run UUID>`；续发再加 `--publish-only`，仅补发绑定 run 的既有完工结论。身份漂移、run 不存在或缺可补发的结论时返回 4（`needs-reconcile`），不新建 run、不发 pending、不派模型，也不消耗 sweep 按 run UUID 隔离的一次性续跑机会。sweep 子进程按该 run 与原 controller 身份原子登记确定性拒绝，调度器跳过该 run；准入 API 暂时失败不记确定性拒绝，可重试。发布正式 `success` 前先用绑定 App 确认 `allow_auto_merge=false`，以完整稳定清单确认全仓每个开放 PR 都明确无原生挂载，最后再核设置与目标 PR；任何已知或未知挂载均保留本地 PASS 待同 attempt 补发，不写发布意图。
 
 审阅冻结 base、head 和 merge-base，范围为 `merge_base..head` 的完整修改，不只审最后一次提交。对象必须已在当前 controller 的本地对象库；缺失时返回 `needs_source_sync`，由原 owner 按其既有同步授权补齐。入口和 reviewer 都不 fetch。
 

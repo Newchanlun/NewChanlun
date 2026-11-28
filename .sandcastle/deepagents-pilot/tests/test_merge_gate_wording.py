@@ -79,3 +79,21 @@ def test_merge_gate_constant_points_to_phased_three_gate_rule():
     assert "「.sandcastle/docs/graph-engineering.md」的「main 的合入」分阶段规程" in MERGE_GATE
     assert "涉及实盘下单/资金或密钥/凭证的改动仍须人确认" in MERGE_GATE
     assert not human_merge_lines(MERGE_GATE)
+
+
+def test_phase_a_freezes_all_three_sources_through_writeback():
+    from pilot1742.domain import MERGE_GATE
+
+    texts = [
+        MERGE_GATE,
+        (REPO / "AGENTS.md").read_text().splitlines()[17],
+        (REPO / ".sandcastle/README.md").read_text().splitlines()[70],
+        (REPO / ".sandcastle/deepagents-pilot/EXECUTOR.md").read_text().splitlines()[213],
+        (REPO / ".sandcastle/deepagents-pilot/EXTERNAL-REVIEW.md").read_text().splitlines()[2],
+        (REPO / ".sandcastle/docs/graph-engineering.md").read_text().splitlines()[14],
+    ]
+    for text in texts:
+        for term in ("pull_requests:write", "PR 作者", "CI／DevSkim 重跑", "PR 事件触发源",
+                     "Commit Status 发布主体", "排空", "无法证明", "拒合", "紧前重验",
+                     "base.ref", "写后回读明确", "原始", "success", "同树", "merge_intent", "send_grant"):
+            assert term in text, term

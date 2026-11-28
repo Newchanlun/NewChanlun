@@ -11,7 +11,7 @@
 切换后合入只走 R09 受控入口，sweep 不持合入凭据。
 
 先撤销仓库所有开放 PR 的已知或未知挂载，再诊断和派审；仓库设置非明确关闭时整轮不派审／续发。
-挂载过的 PR 本轮不派审／续发；撤销未确认时，同 head 也停派。原生挂载等必要证据读超时中止本轮并尝试撤销；
+本轮见到任一已知或未知挂载，整仓等下一轮确认无挂载才派审／续发。原生挂载等必要证据读超时中止本轮并尝试撤销；
 撤销也超时则记录未确认并中止余下操作，下轮重试。
 """
 from __future__ import annotations
@@ -40,9 +40,12 @@ from .external_review import (
     ExternalReview,
     OpenPullsUnverified,
     _git,
+    _read,
+    _save,
     git_environment,
     open_pull_head,
-    same_head_mounts,
+    open_pull_mounts,
+    require_listed_target,
     stable_open_pulls,
 )
 from .github_app import IdentityError
@@ -54,6 +57,7 @@ class ResumeRun(NamedTuple):
     base_sha: str
     run_id: str
     publish_only: bool
+    controller_code_head: str | None = None
 
 
 Rows = list[tuple[int, int, str, str]]
@@ -449,6 +453,8 @@ def run_review_command(number: int, attempt: int, head: str, private_key: Path,
                "--attempt", str(attempt), "--expect-head", head, "--private-key", str(private_key)]
     if resume is not None:
         command += _resume_args(resume)
+        if resume.controller_code_head is not None:
+            command += ["--registered-controller", resume.controller_code_head]
     return command
 
 
@@ -457,8 +463,21 @@ def _resume_args(resume: ResumeRun) -> list[str]:
         ["--publish-only"] if resume.publish_only else [])
 
 
-def _resume_marker(folder: Path, number: int, head: str, attempt: int) -> Path:
-    return folder / f"p{number}-{head}-a{attempt}.resumes"
+def _run_state_path(folder: Path, run_id: str, suffix: str) -> Path:
+    if not isinstance(run_id, str) or not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", run_id):
+        raise ValueError("续跑须使用规范的 run UUID")
+    if folder.resolve() != folder.absolute():
+        raise IdentityError("续跑状态目录不能经过符号链接")
+    return folder / f"{run_id}.{suffix}"
+
+
+def _resume_marker(folder: Path, run_id: str) -> Path:
+    return _run_state_path(folder, run_id, "resumes")
+
+
+def _reconcile_record(number: int, head: str, attempt: int, resume: ResumeRun) -> dict:
+    return {"run_id": resume.run_id, "pr": number, "base": resume.base_sha, "head": head,
+            "attempt": attempt, "controller_code_head": resume.controller_code_head, "reason": "needs-reconcile"}
 
 
 def _withdraw_known_mounts(github: GitHubPort, mounts: Mapping[int, str | None]) -> list[dict[str, Any]]:
@@ -593,9 +612,16 @@ class Sweep:
 
     def _resume_once(self, number: int, head: str, target: dict, action: str) -> tuple[str, dict | None]:
         attempt = target["attempt"]
-        if _resume_marker(self.folder, number, head, attempt).exists():
+        resume = ResumeRun(target["base_sha"], target["run_id"], action == "publish", target["controller_code_head"])
+        try:
+            rejected = _read(_run_state_path(self.folder, resume.run_id, "reconcile.json"))
+        except FileNotFoundError:
+            pass
+        else:
+            if rejected == _reconcile_record(number, head, attempt, resume):
+                return "needs-reconcile", {"run_id": resume.run_id}
+        if _resume_marker(self.folder, resume.run_id).exists():
             return ("needs-reconcile" if action == "publish" else "needs-operator"), None
-        resume = ResumeRun(target["base_sha"], target["run_id"], action == "publish")
         return f"resume-{action}", {"pid": self._launch(number, head, attempt, resume=resume), "attempt": attempt}
 
     def decide(self, pr: dict[str, Any], busy: set[int], running: int) -> tuple[str, dict | None]:
@@ -608,11 +634,13 @@ class Sweep:
             return "done", None
         if running >= self.max_running:
             return "queued", None
-        if final:  # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
-            row = max(final, key=lambda r: r["target"]["registered_at_ns"])
-            if row["target"].get("base_sha") != base:
-                return "needs-reconcile", None
+        current = [r for r in runs if r["target"].get("base_sha") == base]
+        unfinished = [r for r in current if not r["outcome"] or r["outcome"].get("verdict") != "STALE"]
+        row = max(unfinished, key=lambda r: r["target"]["attempt"], default=None)
+        if row is not None and row["outcome"]:  # 有结论没发布：只补发当前 base 的最新有效 run
             return self._resume_once(number, head, row["target"], "publish")
+        if final and not current:
+            return "needs-reconcile", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
             return "review-backoff", None
         if not self._has_commits(base, head):
@@ -631,11 +659,8 @@ class Sweep:
                                              "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
             if not self._has_commits(base, head):
                 return "needs-source-sync", None
-        current = [r for r in runs if r["target"].get("base_sha") == base]
-        live = [r for r in current if not r["outcome"]]
-        if live:  # 中断：同一 attempt 续跑一次
-            target = max((row["target"] for row in live), key=lambda t: t["attempt"])
-            return self._resume_once(number, head, target, "review")
+        if row is not None:  # 中断：最新有效 run 只续跑一次
+            return self._resume_once(number, head, row["target"], "review")
         attempt = max((r["target"]["attempt"] for r in current), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
@@ -658,7 +683,7 @@ class Sweep:
             native, first_setting_error = True, error
         try:
             all_pulls = sorted(self.open_pulls(), key=lambda pr: pr["number"])
-            observed_heads = {pr["number"]: {open_pull_head(pr)} for pr in all_pulls}
+            listed_mounts = open_pull_mounts(all_pulls)
         except Exception as error:
             failure = error if isinstance(error, SourceUnreadable) else SourceUnreadable("github open pulls", error)
             failure.actions = actions + _withdraw_known_mounts(self.github, failure.observed_mounts)
@@ -671,8 +696,8 @@ class Sweep:
         affected: int | None = None
         withdrawals: dict[int, dict[str, Any]] = {}
         inspected: list[InspectedPull] = []
-        # 一个 Sweep 端口只读一个仓库；同仓的 Commit Status 按完整 head 共享，不按 PR 号隔离。
-        blocked_heads: set[str] = set()
+        # 即使撤销返回成功，也要等下一轮的完整清单确认全仓无残留。
+        repo_blocked = bool(listed_mounts)
 
         def withdrawal_reports() -> list[dict[str, Any]]:
             return [{"pr": pr["number"], "head": pr["head"]["sha"], "action": "native-auto-merge-withdrawal",
@@ -683,7 +708,7 @@ class Sweep:
                     if report["action"] != "review-inspected" or withdrawal]
 
         def withdraw(entry: dict[str, Any], report: dict[str, Any], armed: bool) -> dict[str, Any]:
-            nonlocal timeout_in_withdrawal
+            nonlocal timeout_in_withdrawal, repo_blocked
             try:
                 result = self._withdraw(entry["pr"], armed)
             except SourceUnreadable as error:
@@ -691,7 +716,7 @@ class Sweep:
                 actions.append({**entry, **report, "auto_merge_withdrawn": False, "withdraw_error": str(error)})
                 raise
             if result.get("auto_merge_withdrawn") is False:
-                blocked_heads.update(observed_heads[entry["pr"]])
+                repo_blocked = True
             return result
 
         try:
@@ -699,7 +724,7 @@ class Sweep:
                 raise first_setting_error
             # 先处理全仓挂载（包括 draft、外仓及非 main PR）；缺字段不等于未挂载。
             for pr in sorted(all_pulls, key=lambda pr: "auto_merge" not in pr):
-                if pr.get("auto_merge", True) is not None:
+                if pr["number"] in listed_mounts:
                     number = pr["number"]
                     entry = {"pr": number, "head": pr["head"]["sha"]}
                     withdrawals[number] = withdraw(entry, {"action": "native-auto-merge-withdrawal"}, True)
@@ -727,14 +752,14 @@ class Sweep:
                 observed_mount = False
 
                 def observe(state: dict[str, Any], number: int = number) -> None:
-                    nonlocal observed_mount
+                    nonlocal observed_mount, repo_blocked
                     if state.get("auto_merge") is not False:
-                        observed_mount = True
+                        observed_mount = repo_blocked = True
                         # 较新挂载推翻首撤成功；不要等后续必要证据读完才更新。
                         if withdrawals.get(number, {}).get("auto_merge_withdrawn") is True:
                             del withdrawals[number]
                     try:
-                        observed_heads[number].add(str(external_review.parse_sha(state["head"])))
+                        external_review.parse_sha(state["head"])
                     except (KeyError, ValueError) as error:
                         raise SourceUnreadable("github PR head", error) from error
 
@@ -760,7 +785,6 @@ class Sweep:
                 prior = withdrawals.pop(number, None)
                 if prior is not None and prior.get("auto_merge_withdrawn") is False:
                     withdrawal = prior
-                    blocked_heads.update(observed_heads[number])
                 elif prior is not None and not observed_mount:
                     withdrawal = prior
                 else:
@@ -795,8 +819,8 @@ class Sweep:
         for pr, entry, report, can_review, armed, withdrawal in inspected:
             number = entry["pr"]
             try:
-                if can_review and entry["head"] in blocked_heads:
-                    actions.append({**entry, "action": "native-auto-merge-head-blocked"})
+                if can_review and repo_blocked:
+                    actions.append({**entry, "action": "native-auto-merge-repo-blocked"})
                 elif can_review and withdrawal.get("auto_merge_withdrawn") is not False:
                     try:
                         action, details = self.decide(pr, busy, running)
@@ -1078,24 +1102,39 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
     parser.add_argument("--private-key", required=True, type=Path)
     parser.add_argument("--expect-base", help="续跑绑定的完整 base SHA")
     parser.add_argument("--expect-run-id", help="续跑绑定的既有 run UUID")
+    parser.add_argument("--registered-controller", help="调度器登记的原 controller SHA，用于绑定确定性拒绝记录")
     parser.add_argument("--publish-only", action="store_true", help="只补发绑定 run 的完工结论")
     args = parser.parse_args(argv)
     if bool(args.expect_base) != bool(args.expect_run_id) or (args.publish_only and not args.expect_run_id):
         parser.error("续跑须同时绑定 --expect-base 与 --expect-run-id")
+    if args.registered_controller is not None and not args.expect_run_id:
+        parser.error("--registered-controller 只用于绑定 run 的续跑")
+    if args.expect_run_id is not None:
+        try:
+            folder = STATE_ROOT / "sweep"
+            marker = _resume_marker(folder, args.expect_run_id)
+            external_review.parse_sha(args.expect_head)
+            external_review.parse_sha(args.expect_base)
+            if args.registered_controller is not None:
+                external_review.parse_sha(args.registered_controller)
+        except (IdentityError, ValueError) as error:
+            parser.error(str(error))
     github = github or GhCli()
     mounts: dict[int, str | None] = {args.pr: None}
     try:
         native = github.allow_auto_merge() is not False
         pulls = github.open_pulls()
+        listed_mounts = open_pull_mounts(pulls)
+        mounts.update(listed_mounts)  # 下一次读取详情可能失败；不能丢掉已见的撤销候选。
         state = github.pr(args.pr)
         mounts[args.pr] = state["head"]
-        if state["head"] != args.expect_head and state.get("auto_merge") is False:
+        if (state["head"] != args.expect_head and state.get("auto_merge") is False
+                and not listed_mounts and not native):
             print(json.dumps({"pr": args.pr, "action": "head-moved-not-reviewed", "expected": args.expect_head}))
             return 3
-        same_head = same_head_mounts(pulls, args.pr, state["head"])
-        mounts.update({n: state["head"] for n in same_head})
-        if native or same_head or state.get("auto_merge") is not False or github.allow_auto_merge() is not False:
-            raise EvidenceInsufficient("仓库或同 head 的原生 auto_merge 未确认关闭")
+        require_listed_target(pulls, args.pr, state["head"])
+        if native or listed_mounts or state.get("auto_merge") is not False or github.allow_auto_merge() is not False:
+            raise EvidenceInsufficient("仓库设置或全仓开放 PR 的原生 auto_merge 未确认关闭")
         again = github.pr(args.pr)
         if again["head"] != args.expect_head or again.get("auto_merge") is not False:
             raise EvidenceInsufficient("复核时目标 PR 的 head 或原生 auto_merge 已漂移")
@@ -1111,17 +1150,24 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
     if args.expect_run_id is None:
         return external_review.main(command)
 
+    already_claimed = False
+
     def claim_resume() -> None:
-        folder = STATE_ROOT / "sweep"
+        nonlocal already_claimed
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             # 正式入口在 run 锁内完成身份和终态准入后才认领；实际执行中断不释放。
-            _resume_marker(folder, args.pr, args.expect_head, args.attempt).touch(mode=0o600, exist_ok=False)
+            marker.touch(mode=0o600, exist_ok=False)
         except FileExistsError:
+            already_claimed = True
             raise external_review.NeedsReconcile("该 attempt 已消费一次性续跑机会") from None
 
-    resume = ResumeRun(args.expect_base, args.expect_run_id, args.publish_only)
-    return external_review.main(command + _resume_args(resume), claim_resume=claim_resume)
+    resume = ResumeRun(args.expect_base, args.expect_run_id, args.publish_only, args.registered_controller)
+    result = external_review.main(command + _resume_args(resume), claim_resume=claim_resume)
+    if result == external_review.RECONCILE_EXIT and not already_claimed and resume.controller_code_head is not None:
+        path = _run_state_path(folder, resume.run_id, "reconcile.json")
+        _save(path, _reconcile_record(args.pr, args.expect_head, args.attempt, resume))
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:

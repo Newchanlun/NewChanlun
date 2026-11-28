@@ -82,8 +82,8 @@ DEEPAGENTS_OUTPUT_PROTOCOL = "deepagents-self-report-v1"
 # agent 的 publish_candidate 工具描述、v2 系统提示、执行器写的 draft PR 正文和票面交付评论共用这一句，避免各写各的。
 # 仓内其它文件的合入口径由 tests/test_merge_gate_wording.py 锁住。
 MERGE_GATE = ("派票 run（含执行器交付）只开 draft PR，验收后标为 ready for review；切换前 review_sweep 只派正式审查、诊断并撤原生 auto_merge，即使传旧参数也不合入、不追平。"
-              "切换前由获准人工合入者依三门保护、strict、enforce_admins 与 sha=<head> 合入；核精确 head 的 deepagents/review、ci-ok、DevSkim 原始 success、来源与跨秒，人工入口无并发冻结。"
-              "#2131 切换后只走 R09 受控入口，核触发时不可变服务端 PR 归属、冻结排空、发布互斥、同锁分类与版本绑定授权。遵循「.sandcastle/docs/graph-engineering.md」的「main 的合入」分阶段规程；涉及实盘下单/资金或密钥/凭证的改动仍须人确认。")
+              "阶段 A 由获准人工合入者依三门保护、strict、enforce_admins 与 sha=<head> 合入。写入前盘点、排空并冻结所有 PR 改投入口（含 pull_requests:write 和 PR 作者）、CI／DevSkim 重跑及 PR 事件触发源、Commit Status 发布主体；无法证明冻结覆盖全部入口即拒合。冻结下紧前重验精确 head 的 deepagents/review、ci-ok、DevSkim 三项原始 success、来源和服务端跨秒、main 禁删及 base.ref == \"main\"；保持冻结至合入终态与写后回读明确：主线落地、恰有双父且第二父是所审 head、落地树与所审 head 同树、全分页零改投且三项仍为原始 success。"
+              "#2131 切换后只走 R09 的 merge_intent／send_grant 受控入口，核触发时不可变 (pr_number, base_ref, head_sha) 服务端 PR 归属、冻结排空、发布互斥、同锁分类与版本绑定授权。遵循「.sandcastle/docs/graph-engineering.md」的「main 的合入」分阶段规程；涉及实盘下单/资金或密钥/凭证的改动仍须人确认。")
 LEGACY_CAVEAT = "旧工蜂协议未单独采集 confidence 与 caveats；low 是适配器保守标记，不是模型自报。"
 Confidence = Literal["high", "medium", "low"]
 

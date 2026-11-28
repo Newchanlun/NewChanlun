@@ -172,10 +172,10 @@ def test_only_stale_on_head_is_reviewed_again_with_next_attempt(lane):
 def test_interrupted_review_resumes_same_attempt_once_then_needs_operator(lane):
     sweep, host, _ = make(lane, run=False)
     sweep.tick()
-    lane.target(1810, 1)              # 子进程已登记 attempt 1……
+    target = lane.target(1810, 1)     # 子进程已登记 attempt 1……
     host.rows.clear()                 # ……然后中断，没有结论
     assert acts(sweep.tick()) == ["resume-review"]
-    module._resume_marker(sweep.folder, 1810, lane.gateway.pr["head"]["sha"], 1).touch()
+    module._resume_marker(sweep.folder, target.run_id).touch()
     host.rows.clear()
     assert acts(sweep.tick()) == ["needs-operator"]
     assert [s[1] for s in host.spawned] == [1, 1]
@@ -186,7 +186,7 @@ def test_unpublished_outcome_is_resumed_once_then_needs_reconcile(lane):
     sweep, host, _ = make(lane, run=False)
     _leave_unpublished_outcome(lane)
     assert acts(sweep.tick()) == ["resume-publish"]
-    module._resume_marker(sweep.folder, 1810, lane.gateway.pr["head"]["sha"], 1).touch()
+    module._resume_marker(sweep.folder, lane.status(1810)[0]["target"]["run_id"]).touch()
     host.rows.clear()
     assert acts(sweep.tick()) == ["needs-reconcile"]
 
@@ -374,15 +374,20 @@ def test_head_advance_between_child_admission_and_external_review_does_not_regis
     assert not (lane.state_root / "runs/launches").exists()
 
 
-@pytest.mark.parametrize("obstacle", ["target-mounted", "same-head-mounted", "repo-enabled", "list-unreadable",
-                                      "repo-reenabled"])
+@pytest.mark.parametrize("obstacle", ["target-mounted", "other-head-mounted", "other-head-unknown",
+                                      "repo-enabled", "list-unreadable", "repo-reenabled"])
 def test_run_review_rechecks_native_auto_merge_before_review_or_resume(lane, monkeypatch, obstacle):
     github = FakeGitHub(lane)
     if obstacle == "target-mounted":
         github.states[1810] = {"auto_merge": True}
-    elif obstacle == "same-head-mounted":
-        _same_head_pulls(lane, github, [1811])
-        github.extra_pulls[0]["auto_merge"] = {}
+    elif obstacle.startswith("other-head"):
+        _more_pulls(lane, github, [1811])
+        other = github.extra_pulls[0]
+        other["head"]["sha"] = lane.gateway.pr["base"]["sha"]
+        if obstacle == "other-head-mounted":
+            other["auto_merge"] = {}
+        else:
+            del other["auto_merge"]
     elif obstacle == "repo-enabled":
         github.allow_auto_merge = lambda: True
     elif obstacle == "repo-reenabled":
@@ -394,7 +399,21 @@ def test_run_review_rechecks_native_auto_merge_before_review_or_resume(lane, mon
     assert module.run_review(["--pr", "1810", "--attempt", "2", "--expect-head", lane.gateway.pr["head"]["sha"],
                               "--private-key", "/k"], github) == 3
     assert called == [] and github.calls == (
-        [("disable", 1810), ("disable", 1811)] if obstacle == "same-head-mounted" else [("disable", 1810)])
+        [("disable", 1810), ("disable", 1811)] if obstacle.startswith("other-head") else [("disable", 1810)])
+
+
+def test_child_withdraws_listed_mounts_on_target_detail_timeout(lane, monkeypatch):
+    github = FakeGitHub(lane)
+    _more_pulls(lane, github, [1811, 1812])
+    other, unknown = github.extra_pulls
+    other["head"]["sha"] = lane.gateway.pr["base"]["sha"]
+    other["auto_merge"] = {}
+    del unknown["auto_merge"]
+    github.pr = _hang
+    monkeypatch.setattr(module.external_review, "main", lambda *_: pytest.fail("不得进入正式入口"))
+    cmd = module.run_review_command(1810, 1, lane.gateway.pr["head"]["sha"], "/k")
+    assert module.run_review(cmd[4:], github) == 3
+    assert github.calls == [("disable", 1810), ("disable", 1811), ("disable", 1812)]
 
 
 @pytest.mark.parametrize("obstacle", ["mount", "pagination"])
@@ -438,6 +457,7 @@ def test_rejected_child_does_not_spend_resume_but_entered_child_does(
     # 父进程见安全；子进程在正式入口前发现不安全，本轮拒跑但不消费唯一一次恢复。
     assert acts(sweep.tick()) == [f"resume-{work}"]
     assert exits == [3] and not list(sweep.folder.glob("*.resumes"))
+    assert not list(sweep.folder.glob("*.reconcile.json"))
     child.open_pulls = FakeGitHub(lane).open_pulls
     child.states.clear()
     assert acts(sweep.tick()) == [f"resume-{work}"]
@@ -1408,7 +1428,7 @@ def test_stale_pr_with_native_auto_merge_is_not_reviewed_but_withdrawal_is_logge
 
 @pytest.mark.parametrize("blocked_work", ["launch", "resume"])
 @pytest.mark.parametrize("source", ["detail-mounted", "list-unknown", "detail-unreadable", "non-main-mounted"])
-def test_unconfirmed_native_withdrawal_blocks_shared_head_only(lane, monkeypatch, blocked_work, source):
+def test_unconfirmed_native_withdrawal_blocks_the_entire_repo(lane, monkeypatch, blocked_work, source):
     if blocked_work == "resume":
         _leave_unpublished_outcome(lane)
     sweep, host, github = make(lane, run=False)
@@ -1427,9 +1447,9 @@ def test_unconfirmed_native_withdrawal_blocks_shared_head_only(lane, monkeypatch
     monkeypatch.setattr(github, "disable_auto_merge", _raise)
     actions = sweep.tick()
     assert next(a for a in actions if a.get("pr") == 1811)["auto_merge_withdrawn"] is False
-    assert acts(actions, 1810) == ["native-auto-merge-head-blocked"]
+    assert acts(actions, 1810) == acts(actions, 1812) == ["native-auto-merge-repo-blocked"]
     assert not list(sweep.folder.glob("*.resumes"))
-    assert launched(actions) == [1812] and [s[0] for s in host.spawned] == [1812]
+    assert launched(actions) == [] and host.spawned == []
 
 
 @pytest.mark.parametrize("stable", [False, True])
@@ -1458,7 +1478,7 @@ def test_open_pull_pagination_drift_retries_and_never_dispatches_an_unverified_i
     monkeypatch.setattr(cli, "_gh", gh)
     monkeypatch.setattr(github, "open_pulls", cli.open_pulls)
     if stable:
-        assert launched(sweep.tick()) == [1810]
+        assert launched(sweep.tick()) == [] and host.spawned == []
         assert github.calls == [("disable", 1809)] and len(calls) == 6
     else:
         with pytest.raises(SourceUnreadable, match="分页不稳定") as caught:
@@ -1642,10 +1662,10 @@ def test_native_auto_merge_setting_blocks_all_review_work_after_prioritized_with
 
 
 @pytest.mark.parametrize("source", ["list", "detail", "unknown-list", "unknown-detail"])
-def test_native_auto_merge_residue_is_withdrawn_before_other_launch_and_its_publication_waits(lane, source):
+def test_native_auto_merge_residue_blocks_new_review_and_publication_until_next_clear_round(lane, source):
     _leave_unpublished_outcome(lane)
     sweep, host, github = make(lane, run=False)
-    _same_head_pulls(lane, github, [1805])  # 排在 1810 前，有足够名额且本可派审
+    _pull_pushed(lane, github, 1804, 0)  # 不同 head、排在 1810 前，本可派审
     if source == "list":
         lane.gateway.pr["auto_merge"] = {}
     elif source == "unknown-list":
@@ -1656,12 +1676,14 @@ def test_native_auto_merge_residue_is_withdrawn_before_other_launch_and_its_publ
         github.calls.append(("spawn", number))
         return host.spawn(number, *args)
     sweep.spawn = spawn
-    assert launched(sweep.tick()) == [1805]
-    assert github.calls == [("disable", 1810), ("spawn", 1805)]
+    assert launched(sweep.tick()) == [] and host.spawned == []
+    assert github.calls == [("disable", 1810)]
     assert not list(sweep.folder.glob("*.resumes"))
     lane.gateway.pr["auto_merge"] = None
     github.states[1810] = {"auto_merge": False}
-    assert "resume-publish" in acts(sweep.tick())
+    actions = sweep.tick()
+    assert "resume-publish" in acts(actions)
+    assert launched(actions) == [1804]
 
 
 @pytest.mark.parametrize(("payload", "allowed"), [({"allow_auto_merge": False}, False), ({"allow_auto_merge": True}, True),
@@ -2360,7 +2382,8 @@ def test_resume_handoff_refuses_main_advance_without_new_run_or_spent_marker(lan
 
     def spawn(number, attempt, head, log, resume):
         assert head == target["head_sha"]
-        assert resume == module.ResumeRun(target["base_sha"], target["run_id"], work == "publish")
+        assert resume == module.ResumeRun(target["base_sha"], target["run_id"], work == "publish",
+                                          target["controller_code_head"])
         cmd = module.run_review_command(number, attempt, head, "/k", resume=resume)
         exits.append(module.run_review(cmd[4:], github))
         return 4000
@@ -2372,3 +2395,109 @@ def test_resume_handoff_refuses_main_advance_without_new_run_or_spent_marker(lan
     assert sorted(p.name for p in (lane.state_root / "runs").iterdir()) == run_dirs
     assert lane.status(1810) == old and lane.gateway.sent == sent
     assert not list(sweep.folder.glob("*.resumes"))
+
+
+@pytest.mark.parametrize(("work", "exhausted"), [("review", "needs-operator"), ("publish", "needs-reconcile")])
+def test_resume_limit_belongs_to_run_not_attempt_across_base_changes(lane, monkeypatch, work, exhausted):
+    sweep, _, github = make(lane, run=False)
+    stub_review_app(lane, monkeypatch)
+    seen = []
+
+    def interrupted(*_):
+        raise module.external_review.EffectPending("模拟认领后再次中断")
+
+    def spawn(number, attempt, head, log, resume):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+        with monkeypatch.context() as fault:
+            name = "_resume_publication" if work == "publish" else "run_reviewers"
+            fault.setattr(lane, name, interrupted)
+            assert module.run_review(cmd[4:], github) == 2
+        seen.append((number, attempt, head, resume.base_sha, resume.run_id))
+        return 4000
+
+    def register():
+        if work == "review":
+            return lane.target(1810, 1).run_id
+        with monkeypatch.context() as fault:
+            fault.setitem(lane.gateway.repository, "allow_auto_merge", True)
+            with pytest.raises(module.external_review.EffectPending, match="保留 PASS 待补发"):
+                lane.review_pr(1810)
+        return max(lane.status(1810), key=lambda r: r["target"]["registered_at_ns"])["target"]["run_id"]
+
+    sweep.spawn = spawn
+    head = lane.gateway.pr["head"]["sha"]
+    old_base = lane.gateway.pr["base"]["sha"]
+    first = register()
+    assert acts(sweep.tick()) == [f"resume-{work}"]
+    assert acts(sweep.tick()) == [exhausted]
+
+    git(lane.source, "checkout", "-q", "--detach", old_base)
+    git(lane.source, "commit", "--allow-empty", "-qm", "advance main")
+    new_base = git(lane.source, "rev-parse", "HEAD")
+    git(lane.source, "checkout", "-q", "--detach", head)
+    lane.gateway.pr["base"]["sha"] = new_base
+    second = register()
+    assert first != second and old_base != new_base
+    assert acts(sweep.tick()) == [f"resume-{work}"]
+    assert acts(sweep.tick()) == [exhausted]
+    assert seen == [(1810, 1, head, old_base, first), (1810, 1, head, new_base, second)]
+    assert {p.name for p in sweep.folder.glob("*.resumes")} == {f"{first}.resumes", f"{second}.resumes"}
+
+
+@pytest.mark.parametrize("work", ["review", "publish"])
+def test_child_controller_drift_holds_only_that_run_and_frees_single_slot(lane, monkeypatch, work):
+    if work == "review":
+        lane.target(1810, 1)
+    else:
+        with monkeypatch.context() as fault:
+            fault.setitem(lane.gateway.repository, "allow_auto_merge", True)
+            with pytest.raises(module.external_review.EffectPending, match="保留 PASS 待补发"):
+                lane.review_pr(1810)
+    [row] = lane.status(1810)
+    target = row["target"]
+    sweep, _, github = make(lane, max_running=1)
+    next_head = _pull_pushed(lane, github, 1811, 1)
+    next_pr = github.extra_pulls[0]
+    lane.gateway.other_pulls.append(next_pr)
+    get_pr = lane.gateway.get_pr
+    monkeypatch.setattr(lane.gateway, "get_pr", lambda n: copy.deepcopy(next_pr) if n == 1811 else get_pr(n))
+    git(lane.source, "commit", "--allow-empty", "-qm", "deploy new controller")
+    assert git(lane.source, "rev-parse", "HEAD") != target["controller_code_head"]
+    stub_review_app(lane, monkeypatch)
+    exits = []
+
+    def spawn(number, attempt, head, log, resume):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+        exits.append((number, module.run_review(cmd[4:], github)))
+        return 4000
+
+    sweep.spawn = spawn
+    first = sweep.tick()
+    assert acts(first) == [f"resume-{work}"] and acts(first, 1811) == ["queued"]
+    assert exits == [(1810, 4)] and not list(sweep.folder.glob("*.resumes"))
+    record = sweep.folder / f"{target['run_id']}.reconcile.json"
+    assert json.loads(record.read_text()) == {"run_id": target["run_id"], "pr": 1810,
+        "base": target["base_sha"], "head": target["head_sha"], "attempt": 1,
+        "controller_code_head": target["controller_code_head"], "reason": "needs-reconcile"}
+
+    second = sweep.tick()
+    assert acts(second) == ["needs-reconcile"] and launched(second) == [1811]
+    assert exits == [(1810, 4), (1811, 0)]
+    [healthy] = lane.status(1811)
+    assert healthy["target"]["head_sha"] == next_head and healthy["outcome"]["publication"]["state"] == "success"
+    assert lane.status(1810) == [row]
+
+    # 原拒绝仅阻断那个 run；本 PR 同 base/head 下由操作员登记的新 run 仍可恢复。
+    new = lane.target(1810, 2)
+    assert new.run_id != target["run_id"]
+    assert acts(sweep.tick()) == ["resume-review"]
+    assert exits[-1] == (1810, 0)
+
+
+def test_resume_state_path_refuses_path_traversal_and_symlink(tmp_path):
+    with pytest.raises(ValueError, match="run UUID"):
+        module._resume_marker(tmp_path, "../escaped")
+    link = tmp_path / "link"
+    link.symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(module.IdentityError, match="符号链接"):
+        module._resume_marker(link, RUN_UUID)

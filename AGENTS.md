@@ -15,7 +15,7 @@ NewChanlun 是以缠论为核心的量化交易系统。四大支柱与里程碑
 ## 合入与人工确认
 
 - 普通 T/P 决策与 SPEC 均经起草、非作者独审 PASS 后由代理裁定并记账。BLOCK 返修，缺有效独审不放行，不设人工批准门。
-- 合入 main 按 [graph-engineering.md](.sandcastle/docs/graph-engineering.md)「main 的合入」分阶段执行。#2131 切换前，sweep 优先撤除开放 PR 的已知或未知原生 `auto_merge` 挂载；仓库未确认 `allow_auto_merge=false` 整轮不派审、不续发，残留挂载的 PR 等确认清除。旧参数只增加只读诊断，零合入或追平 PUT。获准人工合入者按手册核仓库禁用原生 auto-merge、`main` 保护、精确 head 的三门原始 `success`（含 `DevSkim`）、唯一 PR 归属、两类确认和服务端跨秒，紧前核验前按手册盘点并冻结改投入口、核 `main` 禁删；不可证至写入期间 `base.ref == "main"` 不可变即拒合。普通 merge 命令显式绑定仓库、PR 号和完整 head，写入后立即回读主线落地及全分页无改投。#2131 先导 PR 接入触发时不可变服务端 PR 归属并通过独立验收后，所有 main 合入只走 [ADR 0064](docs/adr/0064-at18-whole-graph-acceptance-and-closeout.md) R09 的唯一受控入口，须核该归属、冻结／排空、状态发布互斥、同锁改动分类及版本绑定用户授权。工蜂和执行器派票 run 只开 PR，draft 须验收后标 ready for review 才进入 sweep。
+- 合入 main 按 [graph-engineering.md](.sandcastle/docs/graph-engineering.md)「main 的合入」分阶段执行。#2131 切换前，sweep 优先撤除开放 PR 的已知或未知原生 `auto_merge` 挂载；仓库未确认 `allow_auto_merge=false` 或全仓开放 PR 未确认零挂载，整轮不派审、不续发。旧参数只增加只读诊断，零合入或追平 PUT。获准人工合入者按手册核仓库禁用原生 auto-merge、`main` 保护、精确 head 的三门原始 `success`（含 `DevSkim`）、唯一 PR 归属、两类确认和服务端跨秒。写入前盘点、排空并冻结所有 PR 改投入口（含 `pull_requests:write` 和 PR 作者）、CI／DevSkim 重跑及 PR 事件触发源、Commit Status 发布主体；无法证明冻结覆盖全部入口即拒合。冻结下紧前重验三项原始 `success`、`main` 禁删及 `base.ref == "main"`，保持冻结至合入终态与写后回读明确：主线落地、恰有双父且第二父是所审 head、落地树与所审 head 同树、全分页零改投且三项仍为原始 `success`。普通 merge 命令显式绑定仓库、PR 号和完整 head。#2131 先导 PR 接入触发时不可变服务端 PR 归属并通过独立验收后，所有 main 合入只走 [ADR 0064](docs/adr/0064-at18-whole-graph-acceptance-and-closeout.md) R09 的唯一 `merge_intent`／`send_grant` 受控入口，须核该归属、冻结／排空、状态发布互斥、同锁改动分类及版本绑定用户授权。工蜂和执行器派票 run 只开 PR，draft 须验收后标 ready for review 才进入 sweep。
 - 人工确认仅保留实盘下单与资金、密钥与凭证，硬门签署见 graph-engineering「2. 考古」。代理可改 CI 和分支保护配置并报告，但不得放宽必需检查、取消 strict 或绕过保护。
 
 ## 底线

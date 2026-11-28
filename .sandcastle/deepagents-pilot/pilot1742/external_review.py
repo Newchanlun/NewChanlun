@@ -525,11 +525,13 @@ def stable_open_pulls(read_page: Callable[[int], tuple[Any, bool]]) -> list[dict
     raise OpenPullsUnverified(observed_mounts, "开放 PR 清单分页不稳定，无法确认完整")
 
 
-def same_head_mounts(pulls: list[dict[str, Any]], number: int, head: str) -> list[int]:
-    same_head = {pr["number"]: pr for pr in pulls if open_pull_head(pr) == head}
-    if number not in same_head:
+def open_pull_mounts(pulls: list[dict[str, Any]]) -> dict[int, str]:
+    return {pr["number"]: open_pull_head(pr) for pr in pulls if pr.get("auto_merge", True) is not None}
+
+
+def require_listed_target(pulls: list[dict[str, Any]], number: int, head: str) -> None:
+    if not any(pr["number"] == number and open_pull_head(pr) == head for pr in pulls):
         raise IdentityError("目标 PR 未出现在同 head 开放清单中")
-    return [n for n, pr in same_head.items() if pr.get("auto_merge", True) is not None]
 
 
 class StatusPublisher:
@@ -580,8 +582,9 @@ class StatusPublisher:
             # 不能用枚举之后的关闭读数倒证枚举期间已关闭。
             require_closed_setting()
             pulls = stable_open_pulls(read_page)
-            if same_head_mounts(pulls, target.pr_number, target.head_sha):
-                raise IdentityError("同 head 开放 PR 有原生 auto_merge 挂载或其状态未知")
+            require_listed_target(pulls, target.pr_number, target.head_sha)
+            if open_pull_mounts(pulls):
+                raise IdentityError("全仓开放 PR 有原生 auto_merge 挂载或其状态未知")
             require_unmounted_target()
             require_closed_setting()
             require_unmounted_target()

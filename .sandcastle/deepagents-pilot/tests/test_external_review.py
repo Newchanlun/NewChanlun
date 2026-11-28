@@ -2079,7 +2079,8 @@ def test_any_pr_read_failure_at_final_publish_is_pending_not_stale(lane, monkeyp
 
 
 @pytest.mark.parametrize("obstacle", ["repo-enabled", "repo-unknown", "target-mounted", "same-head-mounted",
-                                      "same-head-unknown", "list-unreadable", "repo-unreadable"])
+                                      "same-head-unknown", "other-head-mounted", "other-head-unknown",
+                                      "list-unreadable", "repo-unreadable"])
 def test_unsafe_auto_merge_preserves_pass_without_sending_success(lane, monkeypatch, obstacle):
     gateway = lane.gateway
     original_get = gateway.get_pr
@@ -2093,9 +2094,11 @@ def test_unsafe_auto_merge_preserves_pass_without_sending_success(lane, monkeypa
         elif obstacle == "target-mounted":
             # 清单仍显示无挂载；目标 PR 详情的更新状态优先。
             fault.setattr(gateway, "get_pr", lambda n: {**original_get(n), "auto_merge": {}})
-        elif obstacle.startswith("same-head"):
+        elif obstacle.startswith(("same-head", "other-head")):
             other = {**gateway.pr, "number": 1811}
-            if obstacle == "same-head-mounted":
+            if obstacle.startswith("other-head"):
+                other["head"] = {**gateway.pr["head"], "sha": "a" * 40}
+            if obstacle.endswith("-mounted"):
                 other["auto_merge"] = {}
             else:
                 del other["auto_merge"]
@@ -2116,11 +2119,13 @@ def test_unsafe_auto_merge_preserves_pass_without_sending_success(lane, monkeypa
     assert (lane.state_root / "runs" / "launches").read_text() == launches
 
 
-@pytest.mark.parametrize("mount_second_page", [False, True])
-def test_app_success_gate_reads_all_pages_and_ignores_unrelated_mounts(lane, mount_second_page):
+@pytest.mark.parametrize("other_mount", ["clear", "mounted", "unknown"])
+def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lane, other_mount):
     pr = lane.gateway.pr
-    other = {**pr, "number": 1811, "head": {**pr["head"],
-             "sha": pr["head"]["sha"] if mount_second_page else "a" * 40}, "auto_merge": {}}
+    other = {**pr, "number": 1811, "head": {**pr["head"], "sha": "a" * 40},
+             "auto_merge": {} if other_mount == "mounted" else None}
+    if other_mount == "unknown":
+        del other["auto_merge"]
     target = lane.target(1810, 1)
     identity = AppIdentity(5486877, 179444545, target.repository_id, module.REPOSITORY,
                            "newchanlun-deepagents-1742", Path("/unused-fixture.pem"))
@@ -2152,13 +2157,13 @@ def test_app_success_gate_reads_all_pages_and_ignores_unrelated_mounts(lane, mou
         client._token = "fixture"
         client._expires_at = 99999999999
         publisher = StatusPublisher(RepoGateway(client), target, lane.state_root / "test", lane.state_root / "locks")
-        if mount_second_page:
+        if other_mount != "clear":
             with pytest.raises(EffectPending, match="原生 auto_merge 挂载"):
                 publisher.publish("success")
         else:
             assert publisher.publish("success")["state"] == "success"
     assert pages == ["1", "2", "1", "2"]
-    assert [r["state"] for r in rows] == ([] if mount_second_page else ["success"])
+    assert [r["state"] for r in rows] == (["success"] if other_mount == "clear" else [])
 
 
 def test_auto_merge_guard_does_not_block_pending_or_failure(lane):
