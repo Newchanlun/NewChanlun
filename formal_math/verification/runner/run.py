@@ -670,12 +670,11 @@ def sandbox_mounts(ctx, binds, *, build):
     tmp_bytes = TMPFS_BYTES if build else READONLY_TMPFS_BYTES
     tmp_ro = [] if build else [b"--remount-ro", b"/tmp"]
     return [b"bwrap", b"--size", os.fsencode(str(tmp_bytes)), b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home",
-            *tmp_ro, b"--dev", b"/dev", b"--size", os.fsencode(str(READONLY_TMPFS_BYTES)), b"--tmpfs", b"/dev/shm",
-            b"--remount-ro", b"/dev/shm",
+            b"--dev", b"/dev", b"--size", os.fsencode(str(READONLY_TMPFS_BYTES)), b"--tmpfs", b"/dev/shm",
             # 不暴露可分配伪终端的 devpts；保留 /dev/null 等独立设备。
             b"--size", os.fsencode(str(READONLY_TMPFS_BYTES)), b"--tmpfs", b"/dev/pts", b"--remount-ro", b"/dev/pts",
             b"--proc", b"/proc", b"--remount-ro", b"/proc", *(os.fsencode(a) for mount in mounts for a in mount),
-            b"--remount-ro", b"/", b"--remount-ro", b"/dev"]
+            b"--remount-ro", b"/", b"--remount-ro", b"/dev", b"--remount-ro", b"/dev/shm", *tmp_ro]
 
 
 def sandbox_limits():
@@ -700,7 +699,8 @@ def sandbox(ctx, argv, binds, env, cwd, timeout, code, tag, merge=False, *, limi
     try:
         if exporter is not None:
             args.append(b"--as-pid-1")
-        args += [b"--info-fd", fs(str(writer)), b"--unshare-all", b"--die-with-parent", b"--new-session",
+        args += [b"--info-fd", fs(str(writer)), b"--unshare-all", b"--unshare-user", b"--disable-userns",
+                 b"--die-with-parent", b"--new-session",
                  b"--chdir", fs(cwd), b"--", *(fs(a) for a in argv)]
         p = call([PRLIMIT, *limits, b"--", *args], timeout, code, tag, merge=merge, exporter=exporter,
                  proc_watch=True, startup_fd=info, pass_fds=(writer,), env={"PATH": GIT_ENV["PATH"]})
@@ -1270,6 +1270,9 @@ CONFIG_DIR = re.compile(r"config/[0-9]+")
 CONFIG_FILE = re.compile(r"config/[0-9]+/lakefile\.olean(\.trace)?")
 
 
+STEP6_BUILD_RED = 122
+
+
 # 辅助器写自运行器本身（受信 blob），不挂载受信目录。
 # stdout 专用于导出，Lake 的两个标准输出都转至辅助器 stderr。
 STEP6_HELPER = r'''
@@ -1314,9 +1317,22 @@ def tmpfs_usage(path, vfs, byte_cap, inode_cap):
     return vfs.f_bavail * vfs.f_frsize <= min(65536, byte_cap // 64)
 
 
+def probe_namespaces():
+    denied = []
+    for name, flag in (("CLONE_NEWUSER", 0x10000000), ("CLONE_NEWNS", 0x00020000)):
+        ctypes.set_errno(0)
+        rc = libc.unshare(flag)
+        error = ctypes.get_errno()
+        if rc != -1 or error not in (errno.ENOSPC, errno.EPERM, errno.EUSERS, errno.EACCES):
+            raise ValueError(f"unshare({name}) 未被内核拒绝（退出 {rc}，errno={error}）")
+        denied.append(f"{name}={error}")
+    print("step6: 内核已拒绝 unshare：" + " ".join(denied), file=sys.stderr, flush=True)
+
+
 def probe():
     if os.getpid() != 1:  # 整个构建进程树由本 PID 命名空间收尾。
         raise ValueError("不是沙箱 PID 1")
+    probe_namespaces()
     with open("/proc/self/mountinfo", "rb") as f:
         mounts = {}
         for line in f:
@@ -1492,7 +1508,7 @@ def main():
             if near:
                 return 120
             print(f"lake build --wfail 退出 {p.returncode}", file=sys.stderr)
-            return 1
+            return STEP6_BUILD_RED
         watch(fd)
     except (DiskLimit, RecursionError):
         return 120
@@ -1661,8 +1677,8 @@ def step_build(ctx):
     mkdir(step6, 0o700)
     helper = os.path.join(step6, "helper.py")
     layout = artifact_layout(ctx)
-    config = "FILES = set(%r)\nCONFIG = %r\nFILE_BYTES = %d\n" % (
-        sorted(layout[2]), CONFIG_FILE.pattern, BUILD_FILE_BYTES)
+    config = "FILES = set(%r)\nCONFIG = %r\nFILE_BYTES = %d\nSTEP6_BUILD_RED = %d\n" % (
+        sorted(layout[2]), CONFIG_FILE.pattern, BUILD_FILE_BYTES, STEP6_BUILD_RED)
     write_files(step6, [("helper.py", (config + STEP6_HELPER).encode())])
     os.chmod(helper, 0o444)
     packages = os.path.join(lake_dir, "packages")
@@ -1678,16 +1694,12 @@ def step_build(ctx):
                       str(BUILD_LAKE_MAX_BYTES), str(BUILD_LAKE_MAX_INODES), bin_dir, ctx.toolchain_version,
                       *limits, "--", os.path.join(bin_dir, "lake"), "build", "--wfail"], binds, {}, ctx.audited,
                 TIMEOUT["build"], "BUILD", "build", limits=limits, exporter=exporter)
-    if p.returncode == 2:
-        raise Fault("SANDBOX", "/fm_step6.py", "第 6 步环境探针或 Lake 启动失败")
     if p.returncode == 120:
         raise Fault("BUILD_DISK_LIMIT", lake_dir, "/tmp 或 .lake 达到容量或 inode 上限")
-    if p.returncode == 121:
-        raise Fault("BUILD_EXPORT", lake_dir, "沙箱内读取 .lake 失败")
-    if p.returncode == 1:
+    if p.returncode == STEP6_BUILD_RED:
         return [("BUILD_WFAIL", b"formal_math/lakefile.toml", "lake build --wfail 失败")], ""
     if p.returncode:
-        raise Fault("BUILD", lake_dir, "构建辅助器退出 %d" % p.returncode)
+        raise Fault("SANDBOX", "/fm_step6.py", "第 6 步辅助器退出 %d，未确认构建结果" % p.returncode)
     entries = exporter.finish()
     reds = artifact_reds(ctx, entries, layout)
     if not reds:

@@ -18,6 +18,7 @@ TRUSTED = TRUSTED_FILES + (GATE_DIR,)
 TRUSTED_SURFACE = TRUSTED_FILES + (GATE_DIR + b"/",)
 OUTSIDE = tuple(p for p in TRUSTED_FILES if not p.startswith(FM))
 ANCESTORS = {p[:i] for p in OUTSIDE for i in range(len(p)) if p[i:i + 1] == b"/"}
+MANAGED_CASE = {p.lower(): p for p in (FM_ROOT, *OUTSIDE, *ANCESTORS)}
 ROLES = {
     b"decl": tuple(FM + p for p in (
         b"Chan/Defs/", b"Chan/Hypotheses/", b"Chan/Audit/Literal/", b"Chan/Proxy/", b"ChanChallenge/", b"ChanDyn/",
@@ -253,6 +254,9 @@ def inventory(repo, commit, red, budget):
                     red("TREE_FORM", sub, "同一目录里条目名重复或未按 git 顺序排列")
                 names.add(name)
                 last = max(last, key)
+                exact = MANAGED_CASE.get(sub.lower())
+                if exact is not None and sub != exact:
+                    red("PATH_GRAMMAR", sub, "与受管路径 %s 只差大小写" % exact.decode())
                 if managed(sub) and sub not in found:
                     found[sub] = (mode, child)
                     if is_tree(mode):
@@ -340,11 +344,18 @@ def check(repo, base, head, branch, approved, red):
         raise Fault("NOT_ANCESTOR", base, "基线不是被审提交的祖先")
     m = BRANCH.fullmatch(branch)
     role = m.group(1) if m else None
+
+    def base_red(code, path, detail):
+        if code == "PATH_GRAMMAR":
+            red(code, path, detail)
+        else:
+            base_form.append((code, path, detail))
+
     # 被审清单的第 2、6 条无条件执行，并在读基线清单之前做完：基线不规范退 2 时，被审提交的红项已先报出。
     budget = TreeBudget()
     new = normative(repo, head, red, budget, with_shape=True)
     base_form = []
-    old = normative(repo, base, lambda *r: base_form.append(r), budget)
+    old = normative(repo, base, base_red, budget)
     if base_form:
         raise Fault("BASE_FORM", base_form[0][1], "基线树不规范：" + base_form[0][2])
     # 第 3 条：受信文件的祖先目录只受形状约束，不进改动集合；受管文件的增删改由其自身条目体现。

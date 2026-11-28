@@ -194,10 +194,30 @@ def b1a(value):
     return {F + b"Chan/Thm/B.lean": None, F + b"Chan/Thm": [(n, value if v is None else v) for n, v in SUB_DUP]}
 
 
+NO_WORKFLOWS = {**NO_WF, b".github/workflows/ci.yml": None}
+ENTRY_CASES = (
+    (b"Formal_Math/x.txt", NO_FM),
+    (b"SCRIPTS/fm_env.sh", NO_ENV),
+    (b"scripts/FM_ENV.SH", NO_ENV),
+    (b".GitHub/workflows/formal-math.yml", NO_WORKFLOWS),
+    (b".github/WORKFLOWS/formal-math.yml", NO_WORKFLOWS),
+    (b".github/workflows/FORMAL-MATH.YML", NO_WF),
+)
+
+
 # (名字, 改动, 分支, 放行, 期望退出码, 期望规则码[, 基线相对 BASE 的改动])。改动里 None 表示删除。
 CASES = [
     ("对照：无改动", {}, "proof/x", False, 0, set()),
     ("对照：无改动，无角色分支名", {}, "main", False, 0, set()),
+    *(
+        (f"R11 {label}：{path.decode()}", head, "infra/x", True, 1, {"PATH_GRAMMAR"}, base)
+        for path, without in ENTRY_CASES
+        for label, head, base in (
+            ("候选大小写变体与规范入口并存", {path: X}, {}),
+            ("候选只有大小写变体", {**without, path: X}, without),
+            ("仅基线有大小写变体", without, {**without, path: X}),
+        )
+    ),
     # 规则 2：分支名文法
     ("proof 改 Thm", {F + b"Chan/Thm/B.lean": X}, "proof/x", False, 0, set()),
     ("proof 多级后缀", {F + b"Chan/Thm/B.lean": X}, "proof/2312-a.b/c_d", False, 0, set()),
@@ -763,7 +783,7 @@ def suite(script, tmp, verbose, fixture=None):
 
 
 HEAD_PART = "    new = normative(repo, head, red, budget, with_shape=True)\n"
-BASE_PART = ('    base_form = []\n    old = normative(repo, base, lambda *r: base_form.append(r), budget)\n'
+BASE_PART = ('    base_form = []\n    old = normative(repo, base, base_red, budget)\n'
              '    if base_form:\n        raise Fault("BASE_FORM", base_form[0][1], "基线树不规范：" + base_form[0][2])\n')
 MUTANTS = [
     ("去掉第 7 步", 'if old.get(path) != new.get(path):\n                red("TRUSTED_DRIFT"',
@@ -791,9 +811,9 @@ MUTANTS = [
     ("TRUST_UNAPPROVED 漏掉门禁目录节点自身（审阅 R2-M10）", "any(p == GATE_DIR or within(p, TRUSTED_SURFACE)",
      "any(within(p, TRUSTED_SURFACE)"),
     ("形状检查只在清单有变化时做（审阅 R2-B1）",
-     HEAD_PART + "    base_form = []\n    old = normative(repo, base, lambda *r: base_form.append(r), budget)\n",
+     HEAD_PART + "    base_form = []\n    old = normative(repo, base, base_red, budget)\n",
      "    new = normative(repo, head, red, budget)\n    base_form = []\n"
-     "    old = normative(repo, base, lambda *r: base_form.append(r), budget)\n    shape(new, red) if old != new else None\n"),
+     "    old = normative(repo, base, base_red, budget)\n    shape(new, red) if old != new else None\n"),
     ("对象类型核对先于形状检查（审阅 R3 探针 FILE-OBJ）", "    if with_shape:\n        shape(tree, red)\n    file_objects(repo, tree, red)\n",
      "    file_objects(repo, tree, red)\n    if with_shape:\n        shape(tree, red)\n"),
     ("祖先目录的出现与消失进改动集合（审阅 R3-B2）", "if p not in ANCESTORS and old.get(p) != new.get(p)",
@@ -822,6 +842,9 @@ MUTANTS = [
     ("R8 解析提交名时提前读正文", 'b"--end-of-options", rev, ok=(0, 1)', 'b"--end-of-options", rev + b"^{commit}", ok=(0, 1)'),
     *([("R8 Git 不经 prlimit", 'limited = sys.platform == "linux"', "limited = False")] if sys.platform == "linux" else []),
     *([("R9 Git 软限额抬高到硬限额", "(eff_soft, eff_hard)", "(eff_hard, eff_hard)")] if sys.platform == "linux" else []),
+    ("R11 受管入口及祖先的大小写变体直接被过滤", "if exact is not None and sub != exact:", "if False:"),
+    ("R11 基线受管入口的大小写变体不判红", 'if code == "PATH_GRAMMAR":\n            red(code, path, detail)',
+     'if code == "PATH_GRAMMAR":\n            return'),
 ]
 
 

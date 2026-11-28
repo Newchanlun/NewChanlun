@@ -394,6 +394,17 @@ if mode == "shape-deadline":
             return run.step_shape(ctx)
         finally:
             run.time, run.run_auditor = real_time, real_auditor
+if mode.startswith("namespace-accepted:"):
+    # 保留内核隔离，只伪造一次 unshare 的返回值，验证真实探针能阻止后续构建。
+    flag = int(mode.split(":", 1)[1])
+    run.STEP6_HELPER = run.STEP6_HELPER.replace("def probe_namespaces():", f"""
+_real_unshare = libc.unshare
+libc.unshare = lambda flag: 0 if flag == {flag} else _real_unshare(flag)
+def probe_namespaces():""", 1)
+if mode == "helper-import-error":
+    run.STEP6_HELPER = 'raise ImportError("FM_SELFTEST_IMPORT_ERROR")\n' + run.STEP6_HELPER
+if mode == "helper-exit-121":
+    run.STEP6_HELPER = "raise SystemExit(121)\n" + run.STEP6_HELPER
 if mode.startswith("disk-"):
     run.TIMEOUT["build"] = 10
     if mode in ("disk-bytes", "disk-unlinked"):
@@ -1816,6 +1827,47 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             ok = check("S57 " + mode + "：Lake 启动故障报 SANDBOX，不报 BUILD_WFAIL", good, r) and ok
         return ok
 
+    @case("S58")
+    def _():
+        r = s.run("S58-namespaces", lite_green, lite=True)
+        seen = re.search(r"^FM LOG build step6: 内核已拒绝 unshare：CLONE_NEWUSER=(\d+) CLONE_NEWNS=(\d+)$",
+                         r["err"], re.M)
+        denied = {errno.ENOSPC, errno.EPERM, errno.EUSERS, errno.EACCES}
+        ok = check("S58 内核拒绝创建嵌套用户与挂载命名空间，七步全绿",
+                   r["rc"] == 0 and seen and all(int(n) in denied for n in seen.groups()),
+                   r, seen[0] if seen else "")
+        for name, flag in (("CLONE_NEWUSER", 0x10000000), ("CLONE_NEWNS", 0x00020000)):
+            r = s.run("S58-" + name, lite_green, lite=True, mode=f"namespace-accepted:{flag}")
+            good = (r["rc"] == 2 and r["faults"] == ["SANDBOX"] and last_step(r) == "build" and not r["reds"] and
+                    f"unshare({name}) 未被内核拒绝（退出 0" in r["err"] and
+                    "step6: tmpfs/prlimit 已核对" not in r["err"])
+            ok = check(f"S58 模拟 {name} 被允许：探针阻止构建，SANDBOX 退 2", good, r) and ok
+        return ok
+
+    @case("S59")
+    def _():
+        # TMPDIR 仍在专用目录中；仅本用例的 --workdir 必须真正在宿主 /tmp 下。
+        with tempfile.TemporaryDirectory(prefix="fm-selftest-tmp-", dir="/tmp") as tmp:
+            r = s.run("S59-tmp-workdir", lite_green, lite=True, mode="mount-limits",
+                      workdir=os.path.join(tmp, "work"))
+        readonly = re.findall(r"^FM LOG mount-limits MOUNT (\S+) /tmp (\d+) \d+$", r["err"], re.M)
+        good = (r["rc"] == 0 and len(r["steps"]) == 7 and all(status == "GREEN" for _, _, status in r["steps"]) and
+                readonly == [(stage, str(errno.EROFS)) for stage in ("headers", "shape-plan", "shape", "env")] and
+                not os.path.lexists(tmp))
+        return check("S59 /tmp 下的工作目录七步全绿，第 4/5/7 步的 /tmp 仍为只读，临时目录已清理",
+                     good, r, str(readonly))
+
+    @case("S60")
+    def _():
+        ok = True
+        for mode, rc, reason in (("helper-import-error", 1, "ImportError: FM_SELFTEST_IMPORT_ERROR"),
+                                 ("helper-exit-121", 121, "第 6 步辅助器退出 121")):
+            r = s.run("S60-" + mode, lite_green, lite=True, mode=mode)
+            good = (r["rc"] == 2 and r["faults"] == ["SANDBOX"] and last_step(r) == "build" and not r["reds"] and
+                    reason in r["err"] and "step6: 内核已拒绝 unshare" not in r["err"])
+            ok = check(f"S60 辅助器探针前退出 {rc}：SANDBOX 退 2，不报 BUILD_WFAIL", good, r) and ok
+        return ok
+
     @case("S54")
     def _():
         r = s.run("S54-shape-plan", lite_green, lite=True, extra=["--until", "3"], keep=True)
@@ -2901,7 +2953,7 @@ MUTANTS = [
     ("共享内存 tmpfs 无容量上限", RUNNER,
      [('b"--size", os.fsencode(str(READONLY_TMPFS_BYTES)), b"--tmpfs", b"/dev/shm",', 'b"--tmpfs", b"/dev/shm",')], "S52"),
     ("沙箱根可写", RUNNER, [('b"--remount-ro", b"/", b"--remount-ro", b"/dev"', 'b"--remount-ro", b"/dev"')], "S52"),
-    ("沙箱 /dev 可写", RUNNER, [('b"--remount-ro", b"/dev"]', ']')], "S52"),
+    ("沙箱 /dev 可写", RUNNER, [('b"--remount-ro", b"/dev", ', '')], "S52"),
     ("宿主 Git 不设 packedGitLimit", RUNNER, [('b"-c", b"core.packedGitLimit=256m", ', '')], "S42"),
     ("宿主 Git 不经 prlimit", RUNNER,
      [('return [PRLIMIT, kernel_limit(b"as", resource.RLIMIT_AS, GIT_MAX_AS_BYTES), b"--", *argv]', 'return argv')], "S42,S53"),
@@ -2952,6 +3004,13 @@ MUTANTS = [
     ("R10 略过不可读的进程树成员", RUNNER,
      [('            if b"VmRSS" in status:', '            except PermissionError:\n                continue\n'
        '            if b"VmRSS" in status:')], "U6"),
+    ("R11 不禁止嵌套用户命名空间", RUNNER, [(' b"--disable-userns",', '')], "S58"),
+    ("R11 第 6 步不核验嵌套命名空间", RUNNER, [("    probe_namespaces()\n", "")], "S58"),
+    ("R11 在绑定挂载前把 /tmp 重挂为只读", RUNNER,
+     [('b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home",', 'b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home", *tmp_ro,'),
+      ('b"--remount-ro", b"/dev/shm", *tmp_ro]', 'b"--remount-ro", b"/dev/shm"]')], "S59"),
+    ("R11 辅助器异常退出 1 误判 BUILD_WFAIL", RUNNER,
+     [("if p.returncode == STEP6_BUILD_RED:", "if p.returncode in (1, STEP6_BUILD_RED):")], "S60"),
 ]
 
 

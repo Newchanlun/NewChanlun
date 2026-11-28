@@ -1,13 +1,28 @@
 # 独立纯数学包
 
-从仓库根目录加载环境、取预编译缓存，再构建和跑门禁：
+## 本地开发：仅限已受信工作树
+
+在已受信的仓库根目录取预编译缓存并构建；不要在未受信的候选 PR 检出里执行：
 
 ```sh
 source scripts/fm_env.sh && (cd formal_math && lake exe cache get && lake build --wfail)
 ```
 
-门禁（七步，前一步不绿即停）与自测的调用见 [verification/runner/README.md](verification/runner/README.md)：
-`python3 -I formal_math/verification/runner/run.py …` 审一对提交，`runner/selftest.py` 是自测入口。
+## PR 审阅：从独立的受信基线检出启动
+
+切到独立的受信基线检出，用受控环境和该检出里的运行器。候选仓库只作为 `--repo` 的输入：
+
+```sh
+cd "$trusted_checkout" || exit 1
+env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
+  python3 -I "$trusted_checkout/formal_math/verification/runner/run.py" \
+    --repo "$candidate_repo" --base "$base" --head "$head" --branch "$branch" \
+    --workdir "$workdir" --packages "$packages"
+```
+
+审阅前不要 `source scripts/fm_env.sh`，也不要在候选检出里执行 `lake build` 或运行候选的 `run.py`。完整参数、宿主要求和自测入口见 [verification/runner/README.md](verification/runner/README.md)。
+
+## 包结构
 
 - `Chan/` 是主库，现有 `Chan/Smoke.lean` 检查工具链与 Mathlib 名称。后续可信定义在 `Chan/Defs/`，命名假设在 `Chan/Hypotheses/`；定理、证明、审计和可执行纯函数分别进 `Thm/`、`Proofs/`、`Audit/`、`Exec/`。
 - `ChanTest/` 是随全包构建的见证与反例库。小判例用 `decide`，不借助原生执行证明。研究库、陈述镜像和可运行小模型分别预留给 `ChanDyn/`、`ChanChallenge/` 和 `ChanExplore/`。
