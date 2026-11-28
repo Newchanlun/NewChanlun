@@ -42,7 +42,7 @@ class Gateway:
     bot = "newchanlun-deepagents-1742[bot]"
     def __init__(self, env):
         self.client = SimpleNamespace(identity=SimpleNamespace(repository_id=1150335160, repository=module.REPOSITORY),
-                                      api=self._open_pulls, _request=self._repo, _ensure_token=lambda: "fixture")
+                                      _send=self._open_pulls, _request=self._repo, _ensure_token=lambda: "fixture")
         self.pr = {"number": 1810, "state": "open", "draft": False, "auto_merge": None,
                    "user": {"login": "business-owner"},
                    "base": {"repo": {"id": 1150335160}, "ref": "main", "sha": env.base},
@@ -51,11 +51,10 @@ class Gateway:
         self.repository = {"id": 1150335160, "allow_auto_merge": False}
         self.rows, self.sent = [], []
         self.fault, self.hide, self.after_write = False, False, None
-    def _open_pulls(self, method, path, *, params):
-        assert (method, path, params) == ("GET", f"/repos/{module.REPOSITORY}/pulls",
-                                          {**module.OPEN_PULL_PARAMS, "page": 1})
-        return SimpleNamespace(data=copy.deepcopy([pr for pr in [self.pr, *self.other_pulls] if pr["state"] == "open"]),
-                               link=None)
+    def _open_pulls(self, method, path, token, *, params):
+        assert (method, path, token, params) == ("GET", f"/repos/{module.REPOSITORY}/pulls", "fixture",
+                                                 {**module.OPEN_PULL_PARAMS, "page": 1})
+        return httpx.Response(200, json=[pr for pr in [self.pr, *self.other_pulls] if pr["state"] == "open"])
     def _repo(self, method, path, token):
         assert (method, path, token) == ("GET", f"/repos/{module.REPOSITORY}", "fixture")
         return dict(self.repository)
@@ -2104,7 +2103,7 @@ def test_unsafe_auto_merge_preserves_pass_without_sending_success(lane, monkeypa
                 del other["auto_merge"]
             fault.setattr(gateway, "other_pulls", [other])
         else:
-            fault.setattr(gateway.client, "api" if obstacle == "list-unreadable" else "_request", unreadable)
+            fault.setattr(gateway.client, "_send" if obstacle == "list-unreadable" else "_request", unreadable)
         with pytest.raises(EffectPending, match="保留 PASS 待补发"):
             lane.review_pr(1810)
         [path] = (lane.state_root / "runs").glob("*/outcome.json")
@@ -2119,7 +2118,8 @@ def test_unsafe_auto_merge_preserves_pass_without_sending_success(lane, monkeypa
     assert (lane.state_root / "runs" / "launches").read_text() == launches
 
 
-@pytest.mark.parametrize("other_mount", ["clear", "mounted", "unknown", "mounted-then-clear", "unknown-then-clear"])
+@pytest.mark.parametrize("other_mount", ["clear", "mounted", "unknown", "mounted-then-clear", "unknown-then-clear",
+                                         "wrong-host", "wrong-repo", "page-loop"])
 def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lane, other_mount):
     pr = lane.gateway.pr
     other = {**pr, "number": 1811, "head": {**pr["head"], "sha": "a" * 40},
@@ -2131,6 +2131,12 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
                            "newchanlun-deepagents-1742", Path("/unused-fixture.pem"))
     pages, rows = [], []
     repo_path = f"/repos/{module.REPOSITORY}"
+    rejected_links = {
+        "wrong-host": f"https://example.invalid{repo_path}/pulls?page=2",
+        "wrong-repo": "https://api.github.com/repos/other/repo/pulls?page=2",
+        "page-loop": f"https://api.github.com{repo_path}/pulls?page=1",
+    }
+    next_url = rejected_links.get(other_mount, f"https://api.github.com{repo_path}/pulls?page=2")
 
     def transport(request):
         path = request.url.path
@@ -2144,7 +2150,7 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
             pages.append(page)
             if page == "1":
                 return httpx.Response(200, json=[pr], headers={
-                    "Link": f'<https://api.github.com{repo_path}/pulls?page=2>; rel="next"'})
+                    "Link": f'<{next_url}>; rel="next"'})
             assert page == "2"
             current = {**other, "auto_merge": None} if other_mount.endswith("-then-clear") and len(pages) > 2 else other
             return httpx.Response(200, json=[current])
@@ -2160,12 +2166,14 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
         client._expires_at = 99999999999
         publisher = StatusPublisher(RepoGateway(client), target, lane.state_root / "test", lane.state_root / "locks")
         if other_mount != "clear":
-            with pytest.raises(EffectPending, match="原生 auto_merge 挂载"):
+            reason = "不是本仓紧邻页" if other_mount in rejected_links else "原生 auto_merge 挂载"
+            with pytest.raises(EffectPending, match=reason):
                 publisher.publish("success")
             assert not (publisher.folder / "effects/status-success.json").exists()
         else:
             assert publisher.publish("success")["state"] == "success"
-    assert pages == ["1", "2"] * (3 if other_mount.endswith("-then-clear") else 2)
+    assert pages == (["1"] if other_mount in rejected_links
+                     else ["1", "2"] * (3 if other_mount.endswith("-then-clear") else 2))
     assert [r["state"] for r in rows] == (["success"] if other_mount == "clear" else [])
 
 
@@ -2188,7 +2196,7 @@ def test_auto_merge_guard_does_not_block_pending_or_failure(lane):
 def test_success_checks_setting_before_inventory_and_again_before_send(lane, monkeypatch, obstacle, trace):
     gateway = lane.gateway
     seen = []
-    get_pr, api, repo = gateway.get_pr, gateway.client.api, gateway.client._request
+    get_pr, send, repo = gateway.get_pr, gateway.client._send, gateway.client._request
     if obstacle == "enabled-before-list":
         gateway.repository["allow_auto_merge"] = True
     if obstacle == "residue":
@@ -2207,11 +2215,11 @@ def test_success_checks_setting_before_inventory_and_again_before_send(lane, mon
         seen.append("pulls")
         if obstacle == "enabled-before-list":
             gateway.repository["allow_auto_merge"] = False
-        return api(*args, **kwargs)
+        return send(*args, **kwargs)
 
     with monkeypatch.context() as patch:
         patch.setattr(gateway.client, "_request", read_repo)
-        patch.setattr(gateway.client, "api", read_pulls)
+        patch.setattr(gateway.client, "_send", read_pulls)
         # 即使仓库后来关闭或挂载后来撤除，本次也不能借后来读数补过准入。
         with pytest.raises(EffectPending, match="保留 PASS 待补发"):
             lane.review_pr(1810)

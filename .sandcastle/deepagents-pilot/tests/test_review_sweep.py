@@ -2661,7 +2661,7 @@ def test_transient_app_admission_preserves_one_shot_resume_for_same_run(lane, mo
         if fault == "app-502":
             def fail_list(*_a, **_k):
                 raise module.IdentityError("GitHub 返回 HTTP 502")
-            fail.setattr(lane.gateway.client, "api", fail_list)
+            fail.setattr(lane.gateway.client, "_send", fail_list)
         elif fault == "app-mount":
             fail.setattr(lane.gateway, "other_pulls", [{**lane.gateway.pr, "number": 1811, "auto_merge": {}}])
         elif fault == "app-incomplete-pr":

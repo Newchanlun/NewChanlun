@@ -634,8 +634,15 @@ class StatusPublisher:
                 raise IdentityError("目标 PR 有原生 auto_merge 挂载或其状态未知")
 
         def read_page(page: int) -> tuple[Any, str | None]:
-            response = client.api("GET", repo_path + "/pulls", params={**OPEN_PULL_PARAMS, "page": page})
-            return response.data, response.link
+            # api() 只保留 has_next；用同一个 App 传输和只读路径取得原始 Link，页链交给共用校验器。
+            response = client._send("GET", repo_path + "/pulls", client._ensure_token(),
+                                    params={**OPEN_PULL_PARAMS, "page": page})
+            if response.status_code not in (200, 201, 204):
+                raise IdentityError(f"GitHub 返回 HTTP {response.status_code}，未切换凭据来源")
+            try:
+                return (response.json() if response.content else None), response.headers.get("link")
+            except ValueError:
+                raise IdentityError("GitHub 返回了非 JSON 内容") from None
 
         try:
             # 不能用枚举之后的关闭读数倒证枚举期间已关闭。
