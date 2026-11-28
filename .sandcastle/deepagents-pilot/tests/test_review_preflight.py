@@ -3119,3 +3119,100 @@ def test_round_trip_rejects_completed_with_non_null_incomplete_details_but_allow
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_allows_incomplete():
+    """Astra P1 #2 (R103): response.completed 若携带失败/取消/含 error 的输出项（含前置流式事件）须拒绝；
+    正常 completed 输出项与合法 response.incomplete 仍通过。"""
+    current: dict[str, bytes] = {"body": b""}
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            body = current["body"]
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)  # DevSkim: ignore DS162092 failed output item 回归
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{srv.server_port}"  # DevSkim: ignore DS162092 failed output item 回归
+        for label, payload, want_ok in (
+            (
+                "completed_with_failed_msg_and_error",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","status":"failed","error":{"message":"upstream err"},"content":[]}]}}\n\n',
+                False,
+            ),
+            (
+                "completed_with_failed_msg_status_only",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","status":"failed","content":[]}]}}\n\n',
+                False,
+            ),
+            (
+                "completed_with_cancelled_tool_item",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"fc_1","type":"function_call","status":"cancelled"}]}}\n\n',
+                False,
+            ),
+            (
+                "completed_with_completed_status_and_non_null_error",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","error":{"code":"server_error"},"content":[{"type":"output_text","text":"hi"}]}]}}\n\n',
+                False,
+            ),
+            (
+                "streamed_failed_output_item_before_completed",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_1","type":"message","role":"assistant","status":"failed","error":{"message":"boom"}}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "streamed_subitem_failed_event_before_completed",
+                (
+                    b'event: response.mcp_call.failed\ndata: {"type":"response.mcp_call.failed","item_id":"mcp_1","output_index":0}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "in_progress_snapshot_failed_item_before_completed",
+                (
+                    b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_1","type":"message","status":"failed"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "completed_with_non_list_output",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":{"id":"msg_1"}}}\n\n',
+                False,
+            ),
+            (
+                "completed_with_valid_output_and_null_error",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","error":null,"content":[{"type":"output_text","text":"OK"}]}]}}\n\n',
+                True,
+            ),
+            (
+                "incomplete_with_failed_item_allowed",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_1","type":"message","role":"assistant","status":"failed","error":{"message":"cut"}}}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[{"id":"msg_1","type":"message","role":"assistant","status":"failed","error":{"message":"cut"}}]}}\n\n'
+                ),
+                True,
+            ),
+        ):
+            current["body"] = payload
+            res = preflight._round_trip_http(url, KEY, OPUS, f"preflight-outfail-{label}", preflight.Deadline(3))
+            assert res["ok"] is want_ok, (label, res)
+    finally:
+        srv.shutdown()
+        srv.server_close()

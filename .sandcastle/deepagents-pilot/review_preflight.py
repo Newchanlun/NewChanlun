@@ -486,6 +486,15 @@ def _contains_surrogate(value: object) -> bool:
     return False
 
 
+def _output_item_has_failure(item: object) -> bool:
+    if not isinstance(item, dict):
+        return False
+    if item.get("error") is not None:
+        return True
+    status = item.get("status")
+    return isinstance(status, str) and status in ("failed", "cancelled", "canceled")
+
+
 MAX_SSE_RESPONSE_BYTES = 4 * 1024 * 1024
 MAX_SSE_EVENT_BYTES = 256 * 1024
 SSE_READ_CHUNK_BYTES = 8192
@@ -1196,6 +1205,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             terminal, detail, status = None, "流在终态事件前结束", None
             has_response_dict = False
             seen_response_id: str | None = None
+            saw_failed_output_item = False
             data_lines: list[str] = []
             event_data_bytes = 0
             event_name: str | None = None
@@ -1286,6 +1296,15 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     and inner.get("incomplete_details") is not None
                                 ):
                                     detail = "response.completed 携带非空 incomplete_details"
+                                if detail is None and terminal == "response.completed":
+                                    if saw_failed_output_item:
+                                        detail = "SSE 流包含失败输出项"
+                                    elif "output" in inner and inner.get("output") is not None:
+                                        raw_output = inner.get("output")
+                                        if not isinstance(raw_output, list):
+                                            detail = "response.completed.output 须为数组"
+                                        elif any(not isinstance(it, dict) or _output_item_has_failure(it) for it in raw_output):
+                                            detail = "response.completed 包含失败输出项"
                                 # 终态数据不等于代理 lifecycle 已收尾；读到 EOF 才关闭连接。
                             else:
                                 ev_err = next(
@@ -1296,6 +1315,17 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     detail = ev_err
                                     break
                                 ev_type = event.get("type")
+                                if ev_type in ("response.output_item.added", "response.output_item.done") and _output_item_has_failure(event.get("item")):
+                                    saw_failed_output_item = True
+                                elif isinstance(ev_type, str) and (
+                                    ev_type.endswith(".failed")
+                                    or ev_type.endswith(".cancelled")
+                                    or ev_type.endswith(".canceled")
+                                ):
+                                    saw_failed_output_item = True
+                                if isinstance(raw_inner, dict) and isinstance(raw_inner.get("output"), list):
+                                    if any(_output_item_has_failure(it) for it in raw_inner["output"]):
+                                        saw_failed_output_item = True
                                 if ev_type in ("response.created", "response.queued", "response.in_progress") and not isinstance(raw_inner, dict):
                                     detail = "SSE 生命周期事件缺少合法 response 对象"
                                     break

@@ -10331,10 +10331,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..eea0209 100644
+index e69de29..76f755a 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15378 @@
+@@ -0,0 +1,15456 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13817,7 +13817,13 @@ index e69de29..eea0209 100644
 +	var respID, respModel, respStatus string
 +	var hasRespID, hasRespModel, hasRespOutput bool
 +	var respErr, respOutput json.RawMessage
-+	if (evType == "response.created" || evType == "response.queued" || evType == "response.in_progress") && !hasResponseError(evFields["response"]) {
++	if (evType == "response.created" || evType == "response.queued" || evType == "response.in_progress" ||
++		evType == "response.completed" || evType == "response.failed" || evType == "response.incomplete" ||
++		evType == "response.cancelled" || evType == "response.canceled") && !hasResponseError(evFields["response"]) {
++		c.taintStreamAnomaly()
++		return out, false
++	}
++	if evType == "error" && !hasResponseError(evFields["error"]) && !hasResponseError(evFields["message"]) {
 +		c.taintStreamAnomaly()
 +		return out, false
 +	}
@@ -13883,17 +13889,17 @@ index e69de29..eea0209 100644
 +				return out, false
 +			}
 +		case "response.failed":
-+			if respStatus != "" && respStatus != "failed" {
++			if respStatus != "failed" {
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
 +		case "response.incomplete":
-+			if respStatus != "" && respStatus != "incomplete" {
++			if respStatus != "incomplete" {
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
 +		case "response.cancelled", "response.canceled":
-+			if respStatus != "" && respStatus != "cancelled" && respStatus != "canceled" {
++			if respStatus != "cancelled" && respStatus != "canceled" {
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
@@ -16903,6 +16909,15 @@ index e69de29..eea0209 100644
 +		c.mu.Unlock()
 +		return
 +	default:
++		prevIdxByIDLen := len(t.itemIndexByID)
++		prevIDByIdxLen := len(t.itemIDByIndex)
++		prevPendingLen := len(t.pendingItems)
++		prevPendingUnkeyed := t.pendingUnkeyed
++		prevMaxItemSeq := t.maxItemSeq
++		prevItemSeqLen := len(t.itemSeqByKey)
++		prevMaxNonFinalSeq := t.maxNonFinalSeq
++		prevNonFinalKeysLen := len(t.streamedNonFinalKeys)
++		prevNonFinalUnkeyed := t.streamedNonFinalUnkeyed
 +		deltaKind, deltaItemType := classifyDeltaFrame(frame)
 +		canonKey, effItemID, effIdx, effHasIdx, okBind := t.bindIdentity(frame.itemID, frame.outputIndex, frame.hasOutputIndex)
 +		if !okBind || !t.recordItemKind(canonKey, deltaKind) || !t.recordItemType(canonKey, deltaItemType) {
@@ -17147,7 +17162,17 @@ index e69de29..eea0209 100644
 +				t.pendingUnkeyed++
 +			}
 +		}
-+		t.recomputeLastItemOutput()
++		if len(t.itemIndexByID) != prevIdxByIDLen ||
++			len(t.itemIDByIndex) != prevIDByIdxLen ||
++			len(t.pendingItems) != prevPendingLen ||
++			t.pendingUnkeyed != prevPendingUnkeyed ||
++			t.maxItemSeq != prevMaxItemSeq ||
++			len(t.itemSeqByKey) != prevItemSeqLen ||
++			t.maxNonFinalSeq != prevMaxNonFinalSeq ||
++			len(t.streamedNonFinalKeys) != prevNonFinalKeysLen ||
++			t.streamedNonFinalUnkeyed != prevNonFinalUnkeyed {
++			t.recomputeLastItemOutput()
++		}
 +		c.mu.Unlock()
 +		return
 +	}
@@ -19194,47 +19219,81 @@ index e69de29..eea0209 100644
 +	}
 +}
 +
-+func openVerifiedRootParent(root string, rDev, rIno uint64) (*os.File, uint64, uint64, error) {
-+	parent := filepath.Dir(root)
-+	base := filepath.Base(root)
-+	if parent == "" || parent == root || !isSingleBaseName(base) || pathHasDisallowedSymlink(root) {
-+		return nil, 0, 0, ErrUnavailable
++// openPinnedDirNoFollow walks absPath segment-by-segment from "/" using openat with
++// O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC, allowing ONLY macOS's fixed OS-level
++// /var, /tmp, /etc -> private/* links (verified via Readlinkat on the pinned "/" fd and then
++// stepped directly into "private" and the target segment with O_NOFOLLOW).
++func openPinnedDirNoFollow(absPath string) (*os.File, error) {
++	if absPath == "" || !filepath.IsAbs(absPath) || hasDotDotSegment(absPath) {
++		return nil, ErrUnavailable
 +	}
-+	pf, err := os.OpenFile(parent, os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NONBLOCK, 0)
++	cleaned := filepath.Clean(absPath)
++	if cleaned == "" || !filepath.IsAbs(cleaned) {
++		return nil, ErrUnavailable
++	}
++	curFD, err := unix.Open("/", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
 +	if err != nil {
-+		return nil, 0, 0, ErrUnavailable
++		return nil, ErrUnavailable
 +	}
-+	pfi, statErr := pf.Stat()
-+	if statErr != nil || !pfi.IsDir() {
-+		_ = pf.Close()
-+		return nil, 0, 0, ErrUnavailable
++	closeCur := true
++	defer func() {
++		if closeCur && curFD >= 0 {
++			_ = unix.Close(curFD)
++		}
++	}()
++	if cleaned == "/" {
++		closeCur = false
++		return os.NewFile(uintptr(curFD), "/"), nil
 +	}
-+	pDev, pIno, _ := statDevIno(pfi)
-+	var childSt unix.Stat_t
-+	fstatErr := unix.Fstatat(int(pf.Fd()), base, &childSt, unix.AT_SYMLINK_NOFOLLOW)
-+	runtime.KeepAlive(pf)
-+	if fstatErr != nil || childSt.Mode&unix.S_IFMT != unix.S_IFDIR || childSt.Mode&0077 != 0 || childSt.Uid != uint32(os.Geteuid()) {
-+		_ = pf.Close()
-+		return nil, 0, 0, ErrUnavailable
++	parts := strings.Split(strings.TrimPrefix(cleaned, "/"), "/")
++	stepNoFollow := func(name string) error {
++		nextFD, oerr := unix.Openat(curFD, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
++		if oerr != nil {
++			return oerr
++		}
++		_ = unix.Close(curFD)
++		curFD = nextFD
++		return nil
 +	}
-+	if uint64(childSt.Dev) != rDev || uint64(childSt.Ino) != rIno {
-+		_ = pf.Close()
-+		return nil, 0, 0, ErrUnavailable
++	for i, part := range parts {
++		if part == "" || part == "." || part == ".." {
++			return nil, ErrUnavailable
++		}
++		if i == 0 && runtime.GOOS == "darwin" && (part == "var" || part == "tmp" || part == "etc") {
++			var st unix.Stat_t
++			if ferr := unix.Fstatat(curFD, part, &st, unix.AT_SYMLINK_NOFOLLOW); ferr != nil {
++				return nil, ErrUnavailable
++			}
++			if st.Mode&unix.S_IFMT == unix.S_IFLNK {
++				var linkBuf [128]byte
++				n, rerr := unix.Readlinkat(curFD, part, linkBuf[:])
++				if rerr != nil || n <= 0 || n >= len(linkBuf) {
++					return nil, ErrUnavailable
++				}
++				target := string(linkBuf[:n])
++				want := "private/" + part
++				if target != want && target != "/"+want {
++					return nil, ErrUnavailable
++				}
++				if serr := stepNoFollow("private"); serr != nil {
++					return nil, ErrUnavailable
++				}
++				if serr := stepNoFollow(part); serr != nil {
++					return nil, ErrUnavailable
++				}
++				continue
++			}
++		}
++		if serr := stepNoFollow(part); serr != nil {
++			return nil, ErrUnavailable
++		}
 +	}
-+	if pathHasDisallowedSymlink(root) {
-+		_ = pf.Close()
-+		return nil, 0, 0, ErrUnavailable
++	var finalSt unix.Stat_t
++	if ferr := unix.Fstat(curFD, &finalSt); ferr != nil || finalSt.Mode&unix.S_IFMT != unix.S_IFDIR {
++		return nil, ErrUnavailable
 +	}
-+	lfi, lerr := os.Lstat(root)
-+	if lerr != nil || !lfi.IsDir() || lfi.Mode()&os.ModeSymlink != 0 || lfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(lfi) {
-+		_ = pf.Close()
-+		return nil, 0, 0, ErrUnavailable
-+	}
-+	if lDev, lIno, okL := statDevIno(lfi); okL && (lDev != rDev || lIno != rIno) {
-+		_ = pf.Close()
-+		return nil, 0, 0, ErrUnavailable
-+	}
-+	return pf, pDev, pIno, nil
++	closeCur = false
++	return os.NewFile(uintptr(curFD), cleaned), nil
 +}
 +
 +func syncPinnedParentFD(parentFD *os.File, parentPath string) error {
@@ -20556,13 +20615,6 @@ index e69de29..eea0209 100644
 +// unit tests may assign it temporarily to observe or inject directory fsync failures.
 +var syncDirFn func(string) error
 +
-+func syncPathDir(dir string) error {
-+	if syncDirFn != nil {
-+		return syncDirFn(dir)
-+	}
-+	return defaultSyncDir(dir)
-+}
-+
 +func defaultSyncDir(dir string) error {
 +	f, err := os.OpenFile(dir, os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NONBLOCK, 0)
 +	if err != nil {
@@ -20691,18 +20743,28 @@ index e69de29..eea0209 100644
 +	rootLockMu.Unlock()
 +	closeHeldRootLock(staleToClose)
 +
-+	if err := ensurePrivateRootLocked(root); err != nil {
-+		unlockInit()
-+		return nil, ErrUnavailable
-+	}
-+	candRoot, rDev, rIno, err := openVerifiedPrivateRoot(root)
++	parentFD, pDev, pIno, rDev, rIno, err := ensurePrivateRootAndPinLocked(root)
 +	if err != nil {
 +		unlockInit()
 +		return nil, ErrUnavailable
 +	}
-+	parentFD, pDev, pIno, err := openVerifiedRootParent(root, rDev, rIno)
-+	if err != nil {
++	candRoot, openDev, openIno, err := openVerifiedPrivateRoot(root)
++	if err != nil || openDev != rDev || openIno != rIno {
 +		unlockInit()
++		_ = parentFD.Close()
++		if candRoot != nil {
++			_ = candRoot.Close()
++		}
++		return nil, ErrUnavailable
++	}
++	// Re-verify base(root) inside our pinned parentFD still matches candRoot's exact inode.
++	var pinnedChildSt unix.Stat_t
++	pinnedStatErr := unix.Fstatat(int(parentFD.Fd()), filepath.Base(root), &pinnedChildSt, unix.AT_SYMLINK_NOFOLLOW)
++	runtime.KeepAlive(parentFD)
++	if pinnedStatErr != nil || pinnedChildSt.Mode&unix.S_IFMT != unix.S_IFDIR || pinnedChildSt.Mode&0077 != 0 ||
++		pinnedChildSt.Uid != uint32(os.Geteuid()) || uint64(pinnedChildSt.Dev) != rDev || uint64(pinnedChildSt.Ino) != rIno {
++		unlockInit()
++		_ = parentFD.Close()
 +		_ = candRoot.Close()
 +		return nil, ErrUnavailable
 +	}
@@ -20801,66 +20863,82 @@ index e69de29..eea0209 100644
 +}
 +
 +func ensurePrivateRootLocked(root string) error {
++	parentFD, _, _, _, _, err := ensurePrivateRootAndPinLocked(root)
++	if parentFD != nil {
++		_ = parentFD.Close()
++	}
++	return err
++}
++
++// ensurePrivateRootAndPinLocked pins the immediate parent of root segment-by-segment with O_NOFOLLOW
++// BEFORE any existence check, creation, verification, sync, or rollback so an ancestor symlink swap
++// can never redirect mkdir or fsync outside the configured path.
++func ensurePrivateRootAndPinLocked(root string) (*os.File, uint64, uint64, uint64, uint64, error) {
 +	parentOfRoot := filepath.Dir(root)
-+	if parentOfRoot == "" || parentOfRoot == root {
-+		return ErrUnavailable
++	base := filepath.Base(root)
++	if parentOfRoot == "" || parentOfRoot == root || !isSingleBaseName(base) {
++		return nil, 0, 0, 0, 0, ErrUnavailable
 +	}
-+	// Require the immediate parent directory of <receipt-root> to ALREADY exist as a real directory
-+	// (allowing fixed OS symlinks such as /tmp -> private/tmp on macOS via isAllowedOSSymlink, while
-+	// rejecting arbitrary symlinks and missing multi-level ancestors). Caller holds per-root init lock.
-+	pfi, perr := os.Lstat(parentOfRoot)
-+	if perr != nil {
-+		return ErrUnavailable
++	parentFD, err := openPinnedDirNoFollow(parentOfRoot)
++	if err != nil {
++		return nil, 0, 0, 0, 0, ErrUnavailable
 +	}
-+	if pfi.Mode()&os.ModeSymlink != 0 {
-+		if !isAllowedOSSymlink(parentOfRoot) {
-+			return ErrUnavailable
++	closeParent := true
++	defer func() {
++		if closeParent {
++			_ = parentFD.Close()
 +		}
-+		pfi, perr = os.Stat(parentOfRoot)
-+		if perr != nil {
-+			return ErrUnavailable
-+		}
++	}()
++	pfi, pStatErr := parentFD.Stat()
++	if pStatErr != nil || !pfi.IsDir() {
++		return nil, 0, 0, 0, 0, ErrUnavailable
 +	}
-+	if !pfi.IsDir() {
-+		return ErrUnavailable
-+	}
-+	if _, err := os.Lstat(root); err == nil {
-+		if _, err := checkPrivateDir(root, false); err != nil {
-+			return ErrUnavailable
++	pDev, pIno, _ := statDevIno(pfi)
++
++	var childSt unix.Stat_t
++	fstatErr := unix.Fstatat(int(parentFD.Fd()), base, &childSt, unix.AT_SYMLINK_NOFOLLOW)
++	runtime.KeepAlive(parentFD)
++	if fstatErr == nil {
++		if childSt.Mode&unix.S_IFMT != unix.S_IFDIR || childSt.Mode&0077 != 0 || childSt.Uid != uint32(os.Geteuid()) {
++			return nil, 0, 0, 0, 0, ErrUnavailable
 +		}
-+		if err := syncPathDir(parentOfRoot); err != nil {
-+			return ErrUnavailable
++		if err := syncPinnedParentFD(parentFD, parentOfRoot); err != nil {
++			return nil, 0, 0, 0, 0, ErrUnavailable
 +		}
-+		return nil
-+	} else if !os.IsNotExist(err) {
-+		return ErrUnavailable
++		closeParent = false
++		return parentFD, pDev, pIno, uint64(childSt.Dev), uint64(childSt.Ino), nil
 +	}
-+	mkdirErr := os.Mkdir(root, 0700)
++	if !errors.Is(fstatErr, unix.ENOENT) {
++		return nil, 0, 0, 0, 0, ErrUnavailable
++	}
++
++	mkdirErr := unix.Mkdirat(int(parentFD.Fd()), base, 0700)
++	runtime.KeepAlive(parentFD)
 +	createdRoot := mkdirErr == nil
-+	if mkdirErr != nil && !os.IsExist(mkdirErr) {
-+		return mkdirErr
++	if mkdirErr != nil && !errors.Is(mkdirErr, unix.EEXIST) {
++		return nil, 0, 0, 0, 0, mkdirErr
 +	}
-+	var createdDev, createdIno uint64
-+	var hasCreatedID bool
-+	if createdRoot {
-+		if cfi, serr := os.Lstat(root); serr == nil && cfi.IsDir() && cfi.Mode()&os.ModeSymlink == 0 {
-+			createdDev, createdIno, hasCreatedID = statDevIno(cfi)
-+		}
++	var createdSt unix.Stat_t
++	cStatErr := unix.Fstatat(int(parentFD.Fd()), base, &createdSt, unix.AT_SYMLINK_NOFOLLOW)
++	runtime.KeepAlive(parentFD)
++	if cStatErr != nil || createdSt.Mode&unix.S_IFMT != unix.S_IFDIR || createdSt.Mode&0077 != 0 || createdSt.Uid != uint32(os.Geteuid()) {
++		return nil, 0, 0, 0, 0, ErrUnavailable
 +	}
-+	if err := syncPathDir(parentOfRoot); err != nil {
-+		// Roll back ONLY if THIS call created root AND its (dev, ino) still matches.
-+		if createdRoot && hasCreatedID {
-+			if pRoot, pOpenErr := os.OpenRoot(parentOfRoot); pOpenErr == nil {
-+				removeVerifiedEmptySubdir(pRoot, filepath.Base(root), createdDev, createdIno, true)
-+				_ = pRoot.Close()
++	if err := syncPinnedParentFD(parentFD, parentOfRoot); err != nil {
++		// Roll back ONLY via the exact same pinned parentFD if THIS call created root and its (dev, ino) still matches.
++		if createdRoot {
++			var curSt unix.Stat_t
++			curErr := unix.Fstatat(int(parentFD.Fd()), base, &curSt, unix.AT_SYMLINK_NOFOLLOW)
++			if curErr == nil && curSt.Mode&unix.S_IFMT == unix.S_IFDIR && curSt.Mode&0077 == 0 &&
++				curSt.Uid == uint32(os.Geteuid()) && curSt.Dev == createdSt.Dev && curSt.Ino == createdSt.Ino {
++				_ = unix.Unlinkat(int(parentFD.Fd()), base, unix.AT_REMOVEDIR)
 +			}
++			runtime.KeepAlive(parentFD)
 +		}
-+		return err
++		return nil, 0, 0, 0, 0, err
 +	}
-+	if _, err := checkPrivateDir(root, false); err != nil {
-+		return ErrUnavailable
-+	}
-+	return nil
++	closeParent = false
++	return parentFD, pDev, pIno, uint64(createdSt.Dev), uint64(createdSt.Ino), nil
 +}
 +
 +type expiredDiskCandidate struct {
@@ -25714,10 +25792,10 @@ index e69de29..eea0209 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..fadb263 100644
+index e69de29..18c149c 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,20449 @@
+@@ -0,0 +1,20785 @@
 +package preflightreceipt
 +
 +import (
@@ -46164,6 +46242,342 @@ index e69de29..fadb263 100644
 +		)
 +		if st := runSnapCase("snap_to_snap_mismatch", snapToSnapMismatch); st != SealRejected {
 +			t.Fatalf("snapshot->snapshot mismatched container_id = %v, want SealRejected", st)
++		}
++	})
++}
++
++func TestR103PinnedRootInitFailureResponseValidationAndDeltaO1Recompute(t *testing.T) {
++	// 1. Sol P1 (PR #2280 R103): ensurePrivateRootAndPinLocked pins the immediate parent
++	// segment-by-segment with O_NOFOLLOW before existence check, Mkdirat, sync, or rollback.
++	t.Run("pinned_root_create_rollback_and_symlink_ancestor_rejection", func(t *testing.T) {
++		base := t.TempDir()
++		newRoot := filepath.Join(base, "r103-pinned-root")
++
++		origSync := syncDirFn
++		syncDirFn = func(path string) error {
++			return errors.New("injected parent sync failure")
++		}
++		err := ensurePrivateRoot(newRoot)
++		syncDirFn = origSync
++		if err == nil {
++			t.Fatal("expected ensurePrivateRoot to fail on injected parent sync failure")
++		}
++		if _, statErr := os.Lstat(newRoot); !errors.Is(statErr, os.ErrNotExist) {
++			t.Fatalf("expected rollback via pinned parentFD to remove %s, Lstat err = %v", newRoot, statErr)
++		}
++
++		// After restoring syncDirFn, normal initialization succeeds with 0700 perms.
++		if err := ensurePrivateRoot(newRoot); err != nil {
++			t.Fatalf("ensurePrivateRoot after recovery failed: %v", err)
++		}
++		fi, statErr := os.Lstat(newRoot)
++		if statErr != nil || !fi.IsDir() || fi.Mode().Perm() != 0700 {
++			t.Fatalf("expected 0700 dir at %s, got fi=%v err=%v", newRoot, fi, statErr)
++		}
++
++		// Immediate parent symlink MUST be rejected without creating target outside base.
++		outside := t.TempDir()
++		linkParent := filepath.Join(base, "sym-parent")
++		if err := os.Symlink(outside, linkParent); err != nil {
++			t.Fatalf("symlink: %v", err)
++		}
++		if err := ensurePrivateRoot(filepath.Join(linkParent, "escaped-root")); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("expected ErrUnavailable for symlink parent, got %v", err)
++		}
++		if _, statErr := os.Lstat(filepath.Join(outside, "escaped-root")); !errors.Is(statErr, os.ErrNotExist) {
++			t.Fatalf("mkdir leaked through symlink parent into outside dir: err=%v", statErr)
++		}
++
++		// Mid-level ancestor symlink MUST also be rejected without creating target.
++		outsideSub := filepath.Join(outside, "sub")
++		if err := os.Mkdir(outsideSub, 0700); err != nil {
++			t.Fatalf("mkdir outsideSub: %v", err)
++		}
++		midLink := filepath.Join(base, "mid-link")
++		if err := os.Symlink(outside, midLink); err != nil {
++			t.Fatalf("mid symlink: %v", err)
++		}
++		if err := ensurePrivateRoot(filepath.Join(midLink, "sub", "escaped-mid")); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("expected ErrUnavailable for mid-level symlink ancestor, got %v", err)
++		}
++		if _, statErr := os.Lstat(filepath.Join(outsideSub, "escaped-mid")); !errors.Is(statErr, os.ErrNotExist) {
++			t.Fatalf("mkdir leaked through mid-level symlink ancestor: err=%v", statErr)
++		}
++	})
++
++	// 2. Astra P1 #1 (PR #2280 R103): malformed response-level failure events and bare error
++	// frames MUST taint the launch instead of leaving it retryable; valid ones remain retryable.
++	t.Run("failure_events_require_valid_response_or_error_payload", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r103-fail-events")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatalf("mkdir root: %v", err)
++		}
++		validRetrySSE := "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"msg_ok\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}}\n\n" +
++			"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_retry_ok\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_ok\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++
++		runFailureTurn := func(launch, sess, evName, frameJSON string, wantStrictOK bool) {
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview(%s): %v", launch, err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("Start(%s): %v", launch, err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("Do(%s): %v", launch, err)
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			_ = resp.Body.Close()
++			if got := col.ValidateStrictEvent(evName, true, []byte(frameJSON)); got != wantStrictOK {
++				t.Fatalf("ValidateStrictEvent(%s, %s) = %v, want %v", evName, frameJSON, got, wantStrictOK)
++			}
++			ex.End()
++			col.Complete(false)
++			col.HandlerDone(false)
++		}
++
++		runValidRetryTurn := func(launch, sess string) {
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("retry BeginReview(%s): %v", launch, err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("retry Start(%s): %v", launch, err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("retry Do(%s): %v", launch, err)
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			_ = resp.Body.Close()
++			observeStrictSSEForTest(col, []byte(validRetrySSE))
++			ex.End()
++			col.Complete(true)
++			col.HandlerDone(true)
++		}
++
++		cases := []struct {
++			name      string
++			evName    string
++			frameJSON string
++			wantSeal  SealStatus
++		}{
++			{
++				name:      "failed_missing_response",
++				evName:    "response.failed",
++				frameJSON: `{"type":"response.failed"}`,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "failed_null_response",
++				evName:    "response.failed",
++				frameJSON: `{"type":"response.failed","response":null}`,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "failed_missing_status",
++				evName:    "response.failed",
++				frameJSON: `{"type":"response.failed","response":{"id":"r_f1","model":"gpt-6.2-sol"}}`,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "failed_wrong_status",
++				evName:    "response.failed",
++				frameJSON: `{"type":"response.failed","response":{"id":"r_f2","model":"gpt-6.2-sol","status":"completed"}}`,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "incomplete_missing_response",
++				evName:    "response.incomplete",
++				frameJSON: `{"type":"response.incomplete"}`,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "incomplete_missing_status",
++				evName:    "response.incomplete",
++				frameJSON: `{"type":"response.incomplete","response":{"id":"r_i1","model":"gpt-6.2-sol"}}`,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "cancelled_missing_response",
++				evName:    "response.cancelled",
++				frameJSON: `{"type":"response.cancelled"}`,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "cancelled_wrong_status",
++				evName:    "response.cancelled",
++				frameJSON: `{"type":"response.cancelled","response":{"id":"r_c1","model":"gpt-6.2-sol","status":"failed"}}`,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "standalone_error_empty",
++				evName:    "error",
++				frameJSON: `{"type":"error"}`,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "standalone_error_null_error",
++				evName:    "error",
++				frameJSON: `{"type":"error","error":null}`,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "valid_response_failed_retryable",
++				evName:    "response.failed",
++				frameJSON: `{"type":"response.failed","response":{"id":"r_vf1","model":"gpt-6.2-sol","status":"failed","error":{"message":"upstream"}}}`,
++				wantSeal:  SealOK,
++			},
++			{
++				name:      "valid_response_incomplete_retryable",
++				evName:    "response.incomplete",
++				frameJSON: `{"type":"response.incomplete","response":{"id":"r_vi1","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`,
++				wantSeal:  SealOK,
++			},
++			{
++				name:      "valid_response_cancelled_retryable",
++				evName:    "response.cancelled",
++				frameJSON: `{"type":"response.cancelled","response":{"id":"r_vc1","model":"gpt-6.2-sol","status":"cancelled"}}`,
++				wantSeal:  SealOK,
++			},
++			{
++				name:      "valid_standalone_error_with_error_obj_retryable",
++				evName:    "error",
++				frameJSON: `{"type":"error","error":{"type":"server_error","message":"transient"}}`,
++				wantSeal:  SealOK,
++			},
++			{
++				name:      "valid_standalone_error_with_message_retryable",
++				evName:    "error",
++				frameJSON: `{"type":"error","message":"transient"}`,
++				wantSeal:  SealOK,
++			},
++		}
++		for i, tc := range cases {
++			launch := fmt.Sprintf("review-e1030001-2222-4333-8444-%012d", i+1)
++			sess := fmt.Sprintf("11111111-2222-4333-8444-%012d", i+1001)
++			runFailureTurn(launch, sess, tc.evName, tc.frameJSON, tc.wantSeal == SealOK)
++			if tc.wantSeal == SealRejected {
++				if _, _, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol"); !errors.Is(err, ErrUnavailable) {
++					t.Fatalf("case %s: retry BeginReview after malformed failure = %v, want ErrUnavailable", tc.name, err)
++				}
++			} else {
++				runValidRetryTurn(launch, sess)
++			}
++			if st := SealReview(root, launch, sess); st != tc.wantSeal {
++				t.Fatalf("case %s: SealReview = %v, want %v", tc.name, st, tc.wantSeal)
++			}
++		}
++	})
++
++	// 3. Astra P2 #3 (PR #2280 R103): steady-state deltas skip O(items) recompute while
++	// state-changing deltas (e.g., new item after a completed assistant message) still invalidate.
++	t.Run("many_tools_plus_many_deltas_and_post_done_delta_invalidation", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r103-delta-o1")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatalf("mkdir root: %v", err)
++		}
++		const toolCount = 120
++		const deltaCount = 1000
++		var sse strings.Builder
++		var compOutput strings.Builder
++		sse.WriteString("event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_o1\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\"}}\n\n")
++		for i := 0; i < toolCount; i++ {
++			itemJSON := fmt.Sprintf(`{"id":"fc_%d","type":"function_call","call_id":"call_%d","name":"shell","arguments":"{}","status":"completed"}`, i, i)
++			fmt.Fprintf(&sse, "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":%d,\"item\":%s}\n\n", i, itemJSON)
++			if i > 0 {
++				compOutput.WriteByte(',')
++			}
++			compOutput.WriteString(itemJSON)
++		}
++		msgIdx := toolCount
++		fmt.Fprintf(&sse, "event: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":%d,\"item\":{\"id\":\"msg_o1\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"in_progress\",\"content\":[]}}\n\n", msgIdx)
++		var fullText strings.Builder
++		for d := 0; d < deltaCount; d++ {
++			chunk := "x"
++			if d == deltaCount-1 {
++				chunk = " VERDICT: PASS"
++			}
++			fullText.WriteString(chunk)
++			fmt.Fprintf(&sse, "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"item_id\":\"msg_o1\",\"output_index\":%d,\"content_index\":0,\"delta\":%q}\n\n", msgIdx, chunk)
++		}
++		msgItemJSON := fmt.Sprintf(`{"id":"msg_o1","type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":%q}]}`, fullText.String())
++		fmt.Fprintf(&sse, "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":%d,\"item\":%s}\n\n", msgIdx, msgItemJSON)
++		compOutput.WriteByte(',')
++		compOutput.WriteString(msgItemJSON)
++		fmt.Fprintf(&sse, "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_o1\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[%s]}}\n\n", compOutput.String())
++
++		launch := "review-e1030002-2222-4333-8444-555555550001"
++		sess := "11111111-2222-4333-8444-555555552001"
++		ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview: %v", err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start: %v", err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do: %v", err)
++		}
++		_, _ = io.Copy(io.Discard, resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, []byte(sse.String()))
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++		if st := SealReview(root, launch, sess); st != SealOK {
++			t.Fatalf("many tools + many deltas SealReview = %v, want SealOK", st)
++		}
++
++		// Also verify a new item delta arriving AFTER a completed assistant message clears
++		// lastItemOutputSHA immediately (guard does not miss pending/non-final state changes).
++		launchInv := "review-e1030002-2222-4333-8444-555555550002"
++		sessInv := "11111111-2222-4333-8444-555555552002"
++		ctx2, col2, err := BeginReview(context.Background(), root, launchInv, sessInv, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview2: %v", err)
++		}
++		ctx2, ex2, err := col2.Start(ctx2, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start2: %v", err)
++		}
++		cl2 := httptransport.Decorate(ctx2, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++		})})
++		req2, _ := http.NewRequestWithContext(ctx2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp2, err := cl2.Do(req2)
++		if err != nil {
++			t.Fatalf("Do2: %v", err)
++		}
++		_, _ = io.Copy(io.Discard, resp2.Body)
++		_ = resp2.Body.Close()
++		invSSE := "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_inv\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\"}}\n\n" +
++			"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"msg_0\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}}\n\n" +
++			"event: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"item_id\":\"fc_late\",\"output_index\":1,\"delta\":\"{\"}\n\n" +
++			"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_inv\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_0\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++		observeStrictSSEForTest(col2, []byte(invSSE))
++		ex2.End()
++		col2.Complete(true)
++		col2.HandlerDone(true)
++		if st := SealReview(root, launchInv, sessInv); st != SealRejected {
++			t.Fatalf("post-done new item delta SealReview = %v, want SealRejected", st)
 +		}
 +	})
 +}
