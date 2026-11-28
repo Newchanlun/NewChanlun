@@ -3916,10 +3916,10 @@ index 85ae6d6..69a1d19 100644
 +}
 diff --git a/internal/runtime/executor/codex_executor_preflight_test.go b/internal/runtime/executor/codex_executor_preflight_test.go
 new file mode 100644
-index 0000000..cdddd73
+index 0000000..9d9d801
 --- /dev/null
 +++ b/internal/runtime/executor/codex_executor_preflight_test.go
-@@ -0,0 +1,1613 @@
+@@ -0,0 +1,1622 @@
 +package executor
 +
 +import (
@@ -4231,7 +4231,16 @@ index 0000000..cdddd73
 +			c2.Complete(false)
 +			c2.HandlerDone(false)
 +
-+			if st := preflightreceipt.SealReview(root, tc.launch, tc.session); st != preflightreceipt.SealRejected {
++			var st preflightreceipt.SealStatus
++			sealWait := time.Now().Add(2 * time.Second)
++			for {
++				st = preflightreceipt.SealReview(root, tc.launch, tc.session)
++				if st != preflightreceipt.SealInFlight || time.Now().After(sealWait) {
++					break
++				}
++				time.Sleep(5 * time.Millisecond)
++			}
++			if st != preflightreceipt.SealRejected {
 +				t.Fatalf("SealReview after canceled wrong-model turn 2 = %v, want SealRejected", st)
 +			}
 +		})
@@ -10322,10 +10331,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..f8fcf3c 100644
+index e69de29..bdcd48d 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15325 @@
+@@ -0,0 +1,15376 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -10339,6 +10348,7 @@ index e69de29..f8fcf3c 100644
 +	"crypto/sha256"
 +	"crypto/tls"
 +	"crypto/x509"
++	"encoding/base64"
 +	"encoding/hex"
 +	"encoding/json"
 +	"errors"
@@ -10497,6 +10507,7 @@ index e69de29..f8fcf3c 100644
 +	hasBoundDirID         bool
 +	boundDirFD            *os.File
 +	lastPersistedSHA      string
++	rollbackExpectedSHA   string
 +	markerOnlyInvalidated bool
 +	markerOnlySynced      bool
 +	tainted               bool
@@ -13407,6 +13418,20 @@ index e69de29..f8fcf3c 100644
 +	}
 +}
 +
++func isValidBase64ImageResult(s string) bool {
++	if len(s) == 0 || len(s) > maxSSEEventBytes || len(s)%4 != 0 {
++		return false
++	}
++	for i := 0; i < len(s); i++ {
++		switch s[i] {
++		case ' ', '\t', '\r', '\n':
++			return false
++		}
++	}
++	decoded, err := base64.StdEncoding.Strict().DecodeString(s)
++	return err == nil && len(decoded) > 0
++}
++
 +func extractItemToolFields(fields map[string]json.RawMessage) (meta toolItemMeta, args, input, code toolPayloadField, ok bool) {
 +	callID, ok1 := exactOptionalString(fields, "call_id")
 +	name, ok2 := exactOptionalString(fields, "name")
@@ -13447,7 +13472,7 @@ index e69de29..f8fcf3c 100644
 +		}
 +	}
 +	hasValidResult := false
-+	if resStr, hasRes, okRes := exactOptionalStringPresent(fields, "result"); okRes && hasRes && strings.TrimSpace(resStr) != "" {
++	if resStr, hasRes, okRes := exactOptionalStringPresent(fields, "result"); okRes && hasRes && isValidBase64ImageResult(resStr) {
 +		hasValidResult = true
 +	}
 +	hasItemError := hasResponseError(fields["error"])
@@ -24661,7 +24686,15 @@ index e69de29..f8fcf3c 100644
 +		return diskReceiptPreserveUntouched
 +	}
 +	if disk.Requests > e.requests {
-+		return diskReceiptPreserveUntouched
++		// Permit rolling back ONLY the exact speculative turn digest we just persisted
++		// (requests == e.requests+1 and SHA == e.rollbackExpectedSHA == e.lastPersistedSHA);
++		// any foreign or unexpected higher-request file is still preserved untouched.
++		if !(e.rollbackExpectedSHA != "" &&
++			e.rollbackExpectedSHA == e.lastPersistedSHA &&
++			sha256Hex(string(raw)) == e.rollbackExpectedSHA &&
++			disk.Requests == e.requests+1) {
++			return diskReceiptPreserveUntouched
++		}
 +	}
 +	if disk.Tainted {
 +		return diskReceiptAlreadyTainted
@@ -25192,10 +25225,10 @@ index e69de29..f8fcf3c 100644
 +			finalizeQueueMu.Unlock()
 +
 +			executeReviewFinalizeJob(job)
-+			close(job.done)
 +			if job.refs.Add(-1) == 0 {
 +				releaseReview(entry)
 +			}
++			close(job.done)
 +		}
 +	}
 +}
@@ -25292,6 +25325,7 @@ index e69de29..f8fcf3c 100644
 +			// and successful turn publication are strictly mutually exclusive.
 +			if job.expired() || !job.state.CompareAndSwap(finalizeJobPending, finalizeJobCommitted) {
 +				job.state.CompareAndSwap(finalizeJobPending, finalizeJobAborted)
++				entry.rollbackExpectedSHA = entry.lastPersistedSHA
 +				entry.publishedTurns = prevTurns
 +				entry.responseIDSHAs = prevRespIDs
 +				entry.requests = prevRequests
@@ -25322,11 +25356,14 @@ index e69de29..f8fcf3c 100644
 +			}
 +			entry.lastTurnFailed = entry.failedTurnSeq > latestPubSeq
 +			if rolledBack || entry.lastTurnFailed {
-+				if err := entry.persistLocked(); err != nil {
++				err := entry.persistLocked()
++				entry.rollbackExpectedSHA = ""
++				if err != nil {
 +					entry.taintAndPersistLocked()
 +				}
 +			}
 +		}
++		entry.rollbackExpectedSHA = ""
 +	}
 +}
 +
@@ -25379,16 +25416,34 @@ index e69de29..f8fcf3c 100644
 +	}
 +	job := fw.job
 +	entry := job.entry
++	effectiveDeadline := fw.deadline
++	if fw.turnCtx != nil {
++		if ctxDL, ok := fw.turnCtx.Deadline(); ok && (effectiveDeadline.IsZero() || ctxDL.Before(effectiveDeadline)) {
++			effectiveDeadline = ctxDL
++		}
++	}
 +	releaseBothOrSlot := func(nonBlocking bool) {
 +		var releaseEntry *reviewEntry
 +		if job.refs.Add(-1) == 0 {
 +			releaseEntry = entry
 +		}
-+		if nonBlocking {
-+			releaseReviewWithSlotNonBlocking(releaseEntry, fw.holdsSlot)
-+		} else {
-+			releaseReviewWithSlot(releaseEntry, fw.holdsSlot)
++		if !nonBlocking && (releaseEntry != nil || fw.holdsSlot) {
++			lockCtx := fw.turnCtx
++			if lockCtx == nil {
++				lockCtx = context.Background()
++			}
++			var cancelLock context.CancelFunc
++			if !effectiveDeadline.IsZero() {
++				lockCtx, cancelLock = context.WithDeadline(lockCtx, effectiveDeadline)
++				defer cancelLock()
++			}
++			if reviewMu.LockContext(lockCtx) {
++				releaseReviewWithSlotLocked(releaseEntry, fw.holdsSlot)
++				reviewMu.Unlock()
++				return
++			}
 +		}
++		releaseReviewWithSlotNonBlocking(releaseEntry, fw.holdsSlot)
 +	}
 +	abortOrTaintCommitted := func() {
 +		if !job.state.CompareAndSwap(finalizeJobPending, finalizeJobAborted) {
@@ -25396,24 +25451,6 @@ index e69de29..f8fcf3c 100644
 +				recordEntryFailureNonBlocking(entry, 0, true)
 +			}
 +		}
-+	}
-+	hasDeadline := false
-+	if fw.turnCtx != nil {
-+		_, hasDeadline = fw.turnCtx.Deadline()
-+	}
-+	effectiveDeadline := fw.deadline
-+	if fw.turnCtx != nil {
-+		if ctxDL, ok := fw.turnCtx.Deadline(); ok && (effectiveDeadline.IsZero() || ctxDL.Before(effectiveDeadline)) {
-+			effectiveDeadline = ctxDL
-+		}
-+	}
-+	if !hasDeadline {
-+		<-job.done
-+		if job.state.Load() == finalizeJobCommitted && job.expired() && entry != nil {
-+			recordEntryFailureNonBlocking(entry, 0, true)
-+		}
-+		releaseBothOrSlot(false)
-+		return
 +	}
 +	if job.expired() {
 +		abortOrTaintCommitted()
@@ -25433,15 +25470,38 @@ index e69de29..f8fcf3c 100644
 +		defer timer.Stop()
 +		timerCh = timer.C
 +	}
++	var ctxDone <-chan struct{}
++	if fw.turnCtx != nil {
++		ctxDone = fw.turnCtx.Done()
++	}
++	if ctxDone != nil {
++		select {
++		case <-ctxDone:
++			if job.expired() {
++				abortOrTaintCommitted()
++			}
++			releaseBothOrSlot(true)
++			return
++		default:
++		}
++	}
++	timedOutOrCanceled := false
 +	select {
 +	case <-job.done:
++		if job.expired() {
++			timedOutOrCanceled = true
++			abortOrTaintCommitted()
++		}
++	case <-ctxDone:
++		timedOutOrCanceled = true
 +		if job.expired() {
 +			abortOrTaintCommitted()
 +		}
 +	case <-timerCh:
++		timedOutOrCanceled = true
 +		abortOrTaintCommitted()
 +	}
-+	releaseBothOrSlot(true)
++	releaseBothOrSlot(timedOutOrCanceled)
 +}
 +
 +func (c *Collector) prepareReleaseReviewLocked() *finalizeWait {
@@ -25652,10 +25712,10 @@ index e69de29..f8fcf3c 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..65ecddd 100644
+index e69de29..80da900 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,20027 @@
+@@ -0,0 +1,20354 @@
 +package preflightreceipt
 +
 +import (
@@ -45234,21 +45294,15 @@ index e69de29..65ecddd 100644
 +	//    or seal SealOK (and the client sees an unterminated/failed HTTP/1.1 finish), while a
 +	//    non-timed-out turn flushes clean HTTP/1.1 chunked 0\r\n\r\n and seals SealOK.
 +	t.Run("real-http-handler-done-timeout-mutually-exclusive-with-seal-ok", func(t *testing.T) {
-+		runHTTPFinalization := func(stallPastDeadline bool) (bool, SealStatus) {
-+			root := filepath.Join(t.TempDir(), fmt.Sprintf("r100-http-%v", stallPastDeadline))
-+			launch := "review-e1000001-2222-4333-8444-555555550001"
-+			if stallPastDeadline {
-+				launch = "review-e1000002-2222-4333-8444-555555550002"
-+			}
-+			sess := "11111111-2222-4333-8444-555555550100"
-+
++		runHTTPFinalization := func(root, launch, sess string, stallPastDeadline, forceWriteTimeout bool) (bool, SealStatus) {
 +			enteredSync := make(chan struct{}, 1)
 +			releaseSync := make(chan struct{})
 +			oldSync := syncDirFn
++			var armStall atomic.Bool
 +			var stalledOnce atomic.Bool
 +			if stallPastDeadline {
 +				syncDirFn = func(path string) error {
-+					if strings.Contains(path, launch) && stalledOnce.CompareAndSwap(false, true) {
++					if armStall.Load() && strings.Contains(path, launch) && stalledOnce.CompareAndSwap(false, true) {
 +						select {
 +						case enteredSync <- struct{}{}:
 +						default:
@@ -45283,14 +45337,20 @@ index e69de29..65ecddd 100644
 +			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 +				turnTimeout := 2 * time.Second
 +				if stallPastDeadline {
-+					turnTimeout = 70 * time.Millisecond
++					turnTimeout = 120 * time.Millisecond
 +				}
 +				turnDeadline := time.Now().Add(turnTimeout)
 +				turnCtx, cancel := context.WithDeadline(r.Context(), turnDeadline)
 +				defer cancel()
 +
 +				rc := http.NewResponseController(w)
-+				if err := rc.SetWriteDeadline(turnDeadline); err != nil {
++				writeDL := turnDeadline
++				if forceWriteTimeout {
++					// Expire the connection write deadline deterministically before HandlerDone returns
++					// so net/http's post-handler 0\r\n\r\n chunked flush always fails without timer-heap race.
++					writeDL = turnDeadline.Add(-20 * time.Millisecond)
++				}
++				if err := rc.SetWriteDeadline(writeDL); err != nil {
 +					http.Error(w, "no write deadline", http.StatusServiceUnavailable)
 +					return
 +				}
@@ -45341,7 +45401,6 @@ index e69de29..65ecddd 100644
 +				sse := "event: response.completed\ndata: " + `{"type":"response.completed","response":{"id":"resp_r100_http","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
 +				observeStrictSSEForTest(col, []byte(sse))
 +				w.Header().Set("Content-Type", "text/event-stream")
-+				w.Header().Set("Connection", "close")
 +				w.WriteHeader(http.StatusOK)
 +				_, _ = io.WriteString(w, sse)
 +				if fl, ok := w.(http.Flusher); ok {
@@ -45349,16 +45408,26 @@ index e69de29..65ecddd 100644
 +				}
 +				ex.End()
 +				col.Complete(true)
++				// Arm the syncDirFn stall ONLY after reservation and downstream SSE delivery
++				// so the stall deterministically hits HandlerDone's speculative final persist.
++				if stallPastDeadline {
++					armStall.Store(true)
++				}
 +				col.HandlerDone(true)
 +			}))
 +			defer srv.Close()
 +
-+			tr := &http.Transport{DisableKeepAlives: true}
++			// Use HTTP/1.1 keep-alive so httptest.Server MUST use Transfer-Encoding: chunked
++			// and write the final 0\r\n\r\n terminator AFTER HandlerDone returns.
++			tr := &http.Transport{DisableKeepAlives: false}
 +			defer tr.CloseIdleConnections()
 +			req, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/responses", strings.NewReader(`{}`))
 +			resp, err := tr.RoundTrip(req)
 +			clientCleanEOF := false
 +			if err == nil && resp != nil {
++				if len(resp.TransferEncoding) != 1 || resp.TransferEncoding[0] != "chunked" {
++					t.Fatalf("expected chunked HTTP/1.1 response from test server, got TE=%v", resp.TransferEncoding)
++				}
 +				_, rerr := io.ReadAll(resp.Body)
 +				_ = resp.Body.Close()
 +				clientCleanEOF = (resp.StatusCode == http.StatusOK && rerr == nil)
@@ -45367,7 +45436,7 @@ index e69de29..65ecddd 100644
 +				select {
 +				case <-enteredSync:
 +				case <-time.After(2 * time.Second):
-+					t.Fatalf("stalled persist never entered syncDirFn")
++					t.Fatalf("stalled HandlerDone persist never entered syncDirFn")
 +				}
 +				if st := SealReview(root, launch, sess); st != SealInFlight {
 +					t.Fatalf("SealReview while timed-out persist stalled = %v, want SealInFlight", st)
@@ -45386,11 +45455,45 @@ index e69de29..65ecddd 100644
 +			return clientCleanEOF, finalSt
 +		}
 +
-+		if cleanOK, st := runHTTPFinalization(false); !cleanOK || st != SealOK {
++		rootClean := filepath.Join(t.TempDir(), "r100-http-clean")
++		if cleanOK, st := runHTTPFinalization(rootClean, "review-e1000001-2222-4333-8444-555555550001", "11111111-2222-4333-8444-555555550100", false, false); !cleanOK || st != SealOK {
 +			t.Fatalf("non-timed-out real HTTP turn = (cleanEOF=%v, seal=%v), want (true, SealOK)", cleanOK, st)
 +		}
-+		if cleanStall, st := runHTTPFinalization(true); cleanStall || st != SealRejected {
-+			t.Fatalf("timed-out real HTTP turn = (cleanEOF=%v, seal=%v), want (false, SealRejected)", cleanStall, st)
++
++		// Timed-out HandlerDone persist MUST roll back on disk (requests=0, complete=false, tainted=false),
++		// reject sealing for that turn even when WriteDeadline expired before chunked 0\r\n\r\n flush,
++		// AND allow a subsequent clean retry on the SAME launch to seal SealOK.
++		rootStall := filepath.Join(t.TempDir(), "r100-http-stall")
++		launchStall := "review-e1000002-2222-4333-8444-555555550002"
++		sessStall := "11111111-2222-4333-8444-555555550102"
++		if cleanStall, st := runHTTPFinalization(rootStall, launchStall, sessStall, true, true); cleanStall || st != SealRejected {
++			t.Fatalf("timed-out real HTTP turn (expired write deadline) = (cleanEOF=%v, seal=%v), want (false, SealRejected)", cleanStall, st)
++		}
++		rawDisk, rerr := os.ReadFile(filepath.Join(rootStall, launchStall, "receipt.json"))
++		if rerr != nil {
++			t.Fatalf("read rolled-back receipt.json: %v", rerr)
++		}
++		var diskRec ReviewReceipt
++		if uerr := json.Unmarshal(rawDisk, &diskRec); uerr != nil {
++			t.Fatalf("unmarshal rolled-back receipt.json: %v", uerr)
++		}
++		if diskRec.Requests != 0 || diskRec.Complete || diskRec.Tainted || diskRec.Sealed {
++			t.Fatalf("rolled-back disk receipt = %+v, want requests=0 complete=false tainted=false sealed=false", diskRec)
++		}
++		if retryClean, retrySt := runHTTPFinalization(rootStall, launchStall, sessStall, false, false); !retryClean || retrySt != SealOK {
++			t.Fatalf("clean retry on same launch after timeout rollback = (cleanEOF=%v, seal=%v), want (true, SealOK)", retryClean, retrySt)
++		}
++
++		// Also exercise exact production deadline parity (writeDL == turnDeadline): regardless of
++		// timer-heap ordering on the final flush, the timed-out turn MUST roll back and reject sealing.
++		rootEq := filepath.Join(t.TempDir(), "r100-http-stall-eq")
++		launchEq := "review-e1000003-2222-4333-8444-555555550003"
++		sessEq := "11111111-2222-4333-8444-555555550103"
++		if _, st := runHTTPFinalization(rootEq, launchEq, sessEq, true, false); st != SealRejected {
++			t.Fatalf("timed-out real HTTP turn (exact turnDeadline) seal = %v, want SealRejected", st)
++		}
++		if retryClean, retrySt := runHTTPFinalization(rootEq, launchEq, sessEq, false, false); !retryClean || retrySt != SealOK {
++			t.Fatalf("clean retry after exact-deadline rollback = (cleanEOF=%v, seal=%v), want (true, SealOK)", retryClean, retrySt)
 +		}
 +	})
 +
@@ -45679,6 +45782,290 @@ index e69de29..65ecddd 100644
 +			}
 +			if _, okInsp := inspectProducerReceiptDir(filepath.Join(root, launch2), launch2, true); !okInsp {
 +				t.Fatalf("retained directory %s failed inspectProducerReceiptDir (not reclaimable!)", launch2)
++			}
++		}
++	})
++}
++
++func TestR101CancelSlotReleaseCollectorDeadlineBoundAndImageResultBase64(t *testing.T) {
++	// 1. Astra P1 #1 (PR #2280 R101): Explicit turnCtx cancellation while final disk persist is
++	//    stalled MUST release HandlerDone and the concurrency slot immediately (never waiting 30m),
++	//    keep SealInFlight while the background job runs, and finish accounting once disk unblocks.
++	t.Run("turn-ctx-cancel-releases-slot-immediately-while-background-completes", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r101-cancel")
++		launch := "review-e1010001-2222-4333-8444-555555550001"
++		sess := "11111111-2222-4333-8444-555555551011"
++
++		pend, err := BeginPendingReviewContext(context.Background(), root, launch)
++		if err != nil {
++			t.Fatalf("BeginPendingReviewContext: %v", err)
++		}
++		res, err := ReserveReviewContext(context.Background(), root, launch, pend.TurnSeq())
++		if err != nil {
++			pend.Release()
++			t.Fatalf("ReserveReviewContext: %v", err)
++		}
++		res.AttachPendingSlot(pend)
++		pend.Release()
++
++		turnCtx, cancelTurn := context.WithCancel(context.Background())
++		defer cancelTurn()
++		ctx, col, err := BeginReviewReserved(turnCtx, res, sess, "gpt-6.2-sol")
++		if err != nil {
++			res.Release()
++			t.Fatalf("BeginReviewReserved: %v", err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start: %v", err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do: %v", err)
++		}
++		_, _ = io.Copy(io.Discard, resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, []byte("event: response.completed\ndata: "+`{"type":"response.completed","response":{"id":"resp_r101_cancel","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`+"\n\n"))
++		ex.End()
++		col.Complete(true)
++
++		enteredSync := make(chan struct{}, 1)
++		releaseSync := make(chan struct{})
++		oldSync := syncDirFn
++		var stalledOnce atomic.Bool
++		syncDirFn = func(path string) error {
++			if strings.Contains(path, launch) && stalledOnce.CompareAndSwap(false, true) {
++				select {
++				case enteredSync <- struct{}{}:
++				default:
++				}
++				<-releaseSync
++			}
++			if oldSync != nil {
++				return oldSync(path)
++			}
++			return nil
++		}
++		defer func() {
++			select {
++			case <-releaseSync:
++			default:
++				close(releaseSync)
++			}
++			deadline := time.Now().Add(2 * time.Second)
++			for {
++				reviewMu.Lock()
++				busy := int(finalizeWorkers.Load()) + failurePersistWorkers
++				reviewMu.Unlock()
++				if busy == 0 || time.Now().After(deadline) {
++					break
++				}
++				time.Sleep(5 * time.Millisecond)
++			}
++			syncDirFn = oldSync
++		}()
++
++		handlerDoneCh := make(chan struct{})
++		go func() {
++			col.HandlerDone(true)
++			close(handlerDoneCh)
++		}()
++		select {
++		case <-enteredSync:
++		case <-time.After(2 * time.Second):
++			t.Fatalf("HandlerDone persist never entered syncDirFn")
++		}
++		// Cancel inbound request context while disk is stalled -> HandlerDone MUST return promptly.
++		cancelTurn()
++		select {
++		case <-handlerDoneCh:
++		case <-time.After(2 * time.Second):
++			t.Fatalf("HandlerDone remained blocked after inbound turnCtx cancellation")
++		}
++		reviewMu.Lock()
++		drainCancelFailLocked()
++		gotPending := pendingReviewTotal
++		reviewMu.Unlock()
++		if gotPending != 0 {
++			t.Fatalf("pendingReviewTotal after canceled HandlerDone = %d, want 0", gotPending)
++		}
++		if st := SealReview(root, launch, sess); st != SealInFlight {
++			t.Fatalf("SealReview while background finalize stalled = %v, want SealInFlight", st)
++		}
++		close(releaseSync)
++		waitEnd := time.Now().Add(2 * time.Second)
++		for {
++			st := SealReview(root, launch, sess)
++			if st == SealOK {
++				break
++			}
++			if st != SealInFlight || time.Now().After(waitEnd) {
++				t.Fatalf("SealReview after background finalize unblocked = %v, want SealOK", st)
++			}
++			time.Sleep(10 * time.Millisecond)
++		}
++	})
++
++	// 2. Astra P2 #2 (PR #2280 R101): BeginReview(context.Background(), ...) has no ctx deadline
++	//    but still carries Collector.Deadline(); waitAndReleaseSlot MUST enforce effectiveDeadline
++	//    instead of blocking unboundedly on <-job.done.
++	t.Run("background-ctx-enforces-collector-deadline-and-rolls-back", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r101-bg-deadline")
++		launch := "review-e1010002-2222-4333-8444-555555550002"
++		sess := "11111111-2222-4333-8444-555555551012"
++
++		ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview: %v", err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start: %v", err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do: %v", err)
++		}
++		_, _ = io.Copy(io.Discard, resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, []byte("event: response.completed\ndata: "+`{"type":"response.completed","response":{"id":"resp_r101_bgdl","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`+"\n\n"))
++		ex.End()
++		col.Complete(true)
++
++		// Shorten Collector.deadline directly while keeping turnCtx = context.Background() (no ctx deadline).
++		col.mu.Lock()
++		col.deadline = time.Now().Add(80 * time.Millisecond)
++		col.mu.Unlock()
++
++		enteredSync := make(chan struct{}, 1)
++		releaseSync := make(chan struct{})
++		oldSync := syncDirFn
++		var stalledOnce atomic.Bool
++		syncDirFn = func(path string) error {
++			if strings.Contains(path, launch) && stalledOnce.CompareAndSwap(false, true) {
++				select {
++				case enteredSync <- struct{}{}:
++				default:
++				}
++				<-releaseSync
++			}
++			if oldSync != nil {
++				return oldSync(path)
++			}
++			return nil
++		}
++		defer func() {
++			select {
++			case <-releaseSync:
++			default:
++				close(releaseSync)
++			}
++			deadline := time.Now().Add(2 * time.Second)
++			for {
++				reviewMu.Lock()
++				busy := int(finalizeWorkers.Load()) + failurePersistWorkers
++				reviewMu.Unlock()
++				if busy == 0 || time.Now().After(deadline) {
++					break
++				}
++				time.Sleep(5 * time.Millisecond)
++			}
++			syncDirFn = oldSync
++		}()
++
++		t0 := time.Now()
++		col.HandlerDone(true)
++		if elapsed := time.Since(t0); elapsed > 2*time.Second {
++			t.Fatalf("HandlerDone with background ctx blocked %v past Collector.deadline", elapsed)
++		}
++		select {
++		case <-enteredSync:
++		case <-time.After(2 * time.Second):
++			t.Fatalf("stalled persist never entered syncDirFn")
++		}
++		close(releaseSync)
++		waitEnd := time.Now().Add(2 * time.Second)
++		for {
++			st := SealReview(root, launch, sess)
++			if st == SealRejected {
++				break
++			}
++			if st != SealInFlight || time.Now().After(waitEnd) {
++				t.Fatalf("SealReview after collector-deadline rollback = %v, want SealRejected", st)
++			}
++			time.Sleep(10 * time.Millisecond)
++		}
++	})
++
++	// 3. Astra P2 #3 (PR #2280 R101): image_generation_call.result MUST be valid strict RFC 4648
++	//    Base64 across both response.completed-only and output_item.done paths.
++	t.Run("image-generation-call-result-requires-strict-base64", func(t *testing.T) {
++		runImgCase := func(name, sse string) SealStatus {
++			root := filepath.Join(t.TempDir(), "r101-img-"+name)
++			launch := "review-e1010010-2222-4333-8444-555555550010"
++			sess := "11111111-2222-4333-8444-555555551019"
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s BeginReview: %v", name, err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s Start: %v", name, err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("%s Do: %v", name, err)
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			_ = resp.Body.Close()
++			observeStrictSSEForTest(col, []byte(sse))
++			ex.End()
++			col.Complete(true)
++			col.HandlerDone(true)
++			return SealReview(root, launch, sess)
++		}
++
++		finalMsg := `{"id":"msg_img","type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}`
++		for _, tc := range []struct {
++			name   string
++			result string
++			want   SealStatus
++		}{
++			{"invalid_chars", "not-base64!", SealRejected},
++			{"bad_len", "abc", SealRejected},
++			{"whitespace", "aGVsbG8= ", SealRejected},
++			{"non_canonical_pad", "aGVsbG9=", SealRejected},
++			{"valid_base64", "aGVsbG8=", SealOK},
++		} {
++			// Path A: response.completed-only
++			compOnly := fmt.Sprintf(
++				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_img_a\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"ig_1\",\"type\":\"image_generation_call\",\"status\":\"completed\",\"result\":%q},%s]}}\n\n",
++				tc.result, finalMsg,
++			)
++			if st := runImgCase("comp_"+tc.name, compOnly); st != tc.want {
++				t.Fatalf("completed-only image_generation_call result %q = %v, want %v", tc.result, st, tc.want)
++			}
++			// Path B: output_item.done + response.completed
++			doneThenComp := fmt.Sprintf(
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"ig_1\",\"type\":\"image_generation_call\",\"status\":\"completed\",\"result\":%q}}\n\n"+
++					"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":%s}\n\n"+
++					"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_img_b\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"ig_1\",\"type\":\"image_generation_call\",\"status\":\"completed\",\"result\":%q},%s]}}\n\n",
++				tc.result, finalMsg, tc.result, finalMsg,
++			)
++			if st := runImgCase("done_"+tc.name, doneThenComp); st != tc.want {
++				t.Fatalf("output_item.done image_generation_call result %q = %v, want %v", tc.result, st, tc.want)
 +			}
 +		}
 +	})
