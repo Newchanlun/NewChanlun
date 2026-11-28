@@ -10586,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..4fe392d 100644
+index e69de29..4929ce1 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15736 @@
+@@ -0,0 +1,15783 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -10611,6 +10611,7 @@ index e69de29..4fe392d 100644
 +	"hash"
 +	"io"
 +	"net/http"
++	"net/http/httptrace"
 +	"net/url"
 +	"os"
 +	"path/filepath"
@@ -15077,6 +15078,10 @@ index e69de29..4fe392d 100644
 +						delete(t.completedSubItemKeys, idxKey)
 +						t.completedSubItemKeys[idKey] = struct{}{}
 +					}
++					if _, ok := t.failedItemKeys[idxKey]; ok {
++						delete(t.failedItemKeys, idxKey)
++						t.failedItemKeys[idKey] = struct{}{}
++					}
 +					if _, ok := t.incompleteItemKeys[idxKey]; ok {
 +						delete(t.incompleteItemKeys, idxKey)
 +						t.incompleteItemKeys[idKey] = struct{}{}
@@ -17235,11 +17240,11 @@ index e69de29..4fe392d 100644
 +		c.taintStreamAnomaly()
 +		return
 +	case "response.failed", "response.incomplete", "response.cancelled", "response.canceled", "error":
-+		if frame.hasRespOutput && len(frame.respItems) > 0 {
++		if frame.hasRespOutput {
 +			matchedDoneKeys := make(map[string]struct{}, len(t.doneItems))
 +			matchedOutputIdx := make([]bool, len(frame.respItems))
 +			for idx, item := range frame.respItems {
-+				canonKey, _, _, _, okBind := t.bindIdentity(item.ID, int64(idx), true)
++				canonKey, okBind := t.bindCompletedItemIdentity(item.ID, int64(idx))
 +				if !okBind || !t.recordItemType(canonKey, item.Type) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
@@ -25035,21 +25040,63 @@ index e69de29..4fe392d 100644
 +	slot := len(c.receipt.Routes)
 +	c.receipt.Routes = append(c.receipt.Routes, "other")
 +	c.mu.Unlock()
-+	outReq := req
-+	if req.Header.Get("Accept-Encoding") == "" {
++	rtCtx, rtCancel := context.WithCancel(req.Context())
++	var gotConnCount atomic.Int32
++	var wroteHeadersCount atomic.Int32
++	var wroteRequestCount atomic.Int32
++	var transparentRetry atomic.Bool
++	markTransparentRetry := func() {
++		transparentRetry.Store(true)
++		rtCancel()
++	}
++	traceCtx := httptrace.WithClientTrace(rtCtx, &httptrace.ClientTrace{
++		GotConn: func(_ httptrace.GotConnInfo) {
++			if gotConnCount.Add(1) > 1 {
++				markTransparentRetry()
++			}
++		},
++		WroteHeaders: func() {
++			if wroteHeadersCount.Add(1) > 1 {
++				markTransparentRetry()
++			}
++		},
++		WroteRequest: func(_ httptrace.WroteRequestInfo) {
++			if wroteRequestCount.Add(1) > 1 {
++				markTransparentRetry()
++			}
++		},
++	})
++	// Always clone onto traceCtx and clear GetBody so Go's HTTP/1.x and HTTP/2 transports
++	// cannot transparently replay a body-bearing request (e.g. on REFUSED_STREAM/GOAWAY)
++	// inside a single RoundTrip without incrementing c.attempts / c.receipt.Routes.
++	outReq := req.Clone(traceCtx)
++	outReq.GetBody = nil
++	if outReq.Header.Get("Accept-Encoding") == "" {
 +		// Prevent Go's net/http.Transport from transparently negotiating gzip and stripping the
 +		// wire Content-Length to -1 before our framing check runs. Callers that explicitly manage
 +		// compression (e.g. codex_executor) already set Accept-Encoding and preserve wire Content-Length.
-+		outReq = req.Clone(req.Context())
 +		outReq.Header.Set("Accept-Encoding", "identity")
 +	}
 +	resp, err := t.next.RoundTrip(outReq)
 +	finish := func() {
++		rtCancel()
 +		c.mu.Lock()
 +		c.bodies--
 +		fw := c.publishLocked()
 +		c.mu.Unlock()
 +		fw.waitAndReleaseSlot()
++	}
++	if transparentRetry.Load() {
++		if resp != nil && resp.Body != nil {
++			_ = resp.Body.Close()
++		}
++		if strict {
++			c.Taint()
++		} else {
++			c.Reject()
++		}
++		finish()
++		return nil, ErrUnavailable
 +	}
 +	if err != nil {
 +		if strict {
@@ -26327,10 +26374,10 @@ index e69de29..4fe392d 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..ae562d6 100644
+index e69de29..1d07ee9 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,21803 @@
+@@ -0,0 +1,22093 @@
 +package preflightreceipt
 +
 +import (
@@ -26344,6 +26391,7 @@ index e69de29..ae562d6 100644
 +	"crypto/tls"
 +	"crypto/x509"
 +	"crypto/x509/pkix"
++	"encoding/binary"
 +	"encoding/json"
 +	"errors"
 +	"fmt"
@@ -48132,6 +48180,295 @@ index e69de29..ae562d6 100644
 +			{"response.web_search_call.completed", `{"type":"response.web_search_call.completed","item_id":"ws_2","output_index":0}`},
 +			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_ws_ok","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"ws_2","type":"web_search_call","status":"completed"}]}}`},
 +		}, true, SealOK)
++	})
++}
++
++func TestR112HTTP2RetryAndFailureSnapshotFixes(t *testing.T) {
++	// 1. Astra P1 #1 (PR #2280 R112): real loopback TLS HTTP/2 server returning REFUSED_STREAM on
++	//    the first stream and 200 OK on any subsequent stream MUST NOT allow transparent retries
++	//    inside a single transport.RoundTrip without accounting for attempts/routes.
++	t.Run("http2_refused_stream_blocks_transparent_retry_for_post_and_get", func(t *testing.T) {
++		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++		if err != nil {
++			t.Fatal(err)
++		}
++		tmpl := &x509.Certificate{
++			SerialNumber: big.NewInt(112),
++			Subject:      pkix.Name{CommonName: "127.0.0.1"},
++			IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
++			DNSNames:     []string{"localhost"},
++			NotBefore:    time.Now().Add(-time.Hour),
++			NotAfter:     time.Now().Add(time.Hour),
++			KeyUsage:     x509.KeyUsageDigitalSignature,
++			ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
++		}
++		der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
++		if err != nil {
++			t.Fatal(err)
++		}
++		leaf, err := x509.ParseCertificate(der)
++		if err != nil {
++			t.Fatal(err)
++		}
++		pool := x509.NewCertPool()
++		pool.AddCert(leaf)
++		srvTLS := &tls.Config{
++			Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
++			NextProtos:   []string{"h2"},
++		}
++		startH2RefuseFirstServer := func(t *testing.T) (string, *atomic.Int32, func()) {
++			t.Helper()
++			ln, err := tls.Listen("tcp", "127.0.0.1:0", srvTLS)
++			if err != nil {
++				t.Fatal(err)
++			}
++			var streamsSeen atomic.Int32
++			var wg sync.WaitGroup
++			wg.Add(1)
++			go func() {
++				defer wg.Done()
++				for {
++					conn, err := ln.Accept()
++					if err != nil {
++						return
++					}
++					wg.Add(1)
++					go func(c net.Conn) {
++						defer wg.Done()
++						defer c.Close()
++						_ = c.SetDeadline(time.Now().Add(5 * time.Second))
++						preface := make([]byte, 24)
++						if _, err := io.ReadFull(c, preface); err != nil {
++							return
++						}
++						// Server empty SETTINGS frame.
++						if _, err := c.Write([]byte{0, 0, 0, 4, 0, 0, 0, 0, 0}); err != nil {
++							return
++						}
++						hdr := make([]byte, 9)
++						for {
++							if _, err := io.ReadFull(c, hdr); err != nil {
++								return
++							}
++							length := int(hdr[0])<<16 | int(hdr[1])<<8 | int(hdr[2])
++							frameType := hdr[3]
++							flags := hdr[4]
++							streamID := binary.BigEndian.Uint32(hdr[5:9]) & 0x7fffffff
++							if length > 0 {
++								if _, err := io.CopyN(io.Discard, c, int64(length)); err != nil {
++									return
++								}
++							}
++							if frameType == 4 && (flags&0x1) == 0 {
++								// ACK client SETTINGS.
++								_, _ = c.Write([]byte{0, 0, 0, 4, 1, 0, 0, 0, 0})
++							} else if frameType == 1 {
++								n := streamsSeen.Add(1)
++								if n == 1 {
++									// RST_STREAM with REFUSED_STREAM (0x7).
++									var rst [13]byte
++									rst[2] = 4
++									rst[3] = 3
++									binary.BigEndian.PutUint32(rst[5:9], streamID)
++									binary.BigEndian.PutUint32(rst[9:13], 7)
++									_, _ = c.Write(rst[:])
++								} else {
++									// HEADERS (:status 200 = HPACK 0x88) with END_STREAM|END_HEADERS (0x5).
++									var respFrame [10]byte
++									respFrame[2] = 1
++									respFrame[3] = 1
++									respFrame[4] = 0x5
++									binary.BigEndian.PutUint32(respFrame[5:9], streamID)
++									respFrame[9] = 0x88
++									_, _ = c.Write(respFrame[:])
++								}
++							}
++						}
++					}(conn)
++				}
++			}()
++			return "https://" + ln.Addr().String(), &streamsSeen, func() {
++				_ = ln.Close()
++				wg.Wait()
++			}
++		}
++
++		// (a) Replayable POST (req.GetBody != nil): outReq.GetBody=nil prevents hidden HTTP/2 retry.
++		urlPost, postStreams, closePost := startH2RefuseFirstServer(t)
++		defer closePost()
++		root := filepath.Join(t.TempDir(), "r112-h2-retry")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatal(err)
++		}
++		ctx, col, err := Begin(context.Background(), root, "preflight-11200001-2222-4333-8444-555555550001")
++		if err != nil {
++			t.Fatal(err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		trPost := &http.Transport{
++			ForceAttemptHTTP2: true,
++			TLSClientConfig:   &tls.Config{RootCAs: pool, NextProtos: []string{"h2"}},
++		}
++		defer trPost.CloseIdleConnections()
++		clPost := httptransport.Decorate(ctx, &http.Client{Transport: trPost})
++		reqPost, err := http.NewRequestWithContext(ctx, http.MethodPost, urlPost+"/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol"}`))
++		if err != nil {
++			t.Fatal(err)
++		}
++		if reqPost.GetBody == nil {
++			t.Fatal("expected http.NewRequestWithContext(strings.NewReader) to populate req.GetBody")
++		}
++		if resp, err := clPost.Do(reqPost); err == nil {
++			_ = resp.Body.Close()
++			t.Fatalf("replayable POST transparently retried across HTTP/2 REFUSED_STREAM (streamsSeen=%d)", postStreams.Load())
++		}
++		if got := postStreams.Load(); got != 1 {
++			t.Fatalf("POST streamsSeen = %d, want 1 (no hidden retry)", got)
++		}
++		ex.End()
++		col.Complete(false)
++		col.HandlerDone(false)
++
++		// (b) Bodyless GET (req.Body == nil): Go http2 attempts retry on REFUSED_STREAM, and
++		//     httptrace MUST cancel/reject it so a single RoundTrip cannot hide a 2nd wire attempt.
++		urlGet, _, closeGet := startH2RefuseFirstServer(t)
++		defer closeGet()
++		ctxG, colG, err := Begin(context.Background(), root, "preflight-11200001-2222-4333-8444-555555550002")
++		if err != nil {
++			t.Fatal(err)
++		}
++		ctxG, exG, err := colG.Start(ctxG, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		trGet := &http.Transport{
++			ForceAttemptHTTP2: true,
++			TLSClientConfig:   &tls.Config{RootCAs: pool, NextProtos: []string{"h2"}},
++		}
++		defer trGet.CloseIdleConnections()
++		clGet := httptransport.Decorate(ctxG, &http.Client{Transport: trGet})
++		reqGet, err := http.NewRequestWithContext(ctxG, http.MethodGet, urlGet+"/v1/models", nil)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if resp, err := clGet.Do(reqGet); err == nil {
++			_ = resp.Body.Close()
++			t.Fatal("bodyless GET transparently succeeded across HTTP/2 REFUSED_STREAM")
++		} else if !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("bodyless GET err = %v, want ErrUnavailable", err)
++		}
++		exG.End()
++		colG.Complete(true)
++		colG.HandlerDone(true)
++		if _, err := os.Stat(filepath.Join(root, "preflight-11200001-2222-4333-8444-555555550002", "receipt.json")); !os.IsNotExist(err) {
++			t.Fatalf("rejected transparent-retry GET unexpectedly published receipt.json: %v", err)
++		}
++	})
++
++	// 2. Sol P1 #1 (Go) + Astra P2 #1 (PR #2280 R112): explicit empty output:[] on failure snapshot
++	//    after output_item.done MUST taint (while omitted output remains retryable), and index-only
++	//    output_item.done receiving a matching late ID in response.incomplete MUST remain retryable.
++	t.Run("failure_snapshot_explicit_empty_output_and_late_id_binding", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r112-fail-snap")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatal(err)
++		}
++		validRetrySSE := "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_r112_retry\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\"}}\n\n" +
++			"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r112_retry\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_ok\",\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++		runCase := func(t *testing.T, launch, sess string, frames [][2]string, wantLastValid bool, wantSeal SealStatus) {
++			t.Helper()
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview: %v", err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("Start: %v", err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("Do: %v", err)
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			_ = resp.Body.Close()
++			for i, f := range frames {
++				got := col.ValidateStrictEvent(f[0], true, []byte(f[1]))
++				if i < len(frames)-1 {
++					if !got {
++						t.Fatalf("frame[%d] (%s) unexpectedly invalid", i, f[0])
++					}
++				} else if got != wantLastValid {
++					t.Fatalf("last frame (%s) ValidateStrictEvent = %v, want %v", f[0], got, wantLastValid)
++				}
++			}
++			ex.End()
++			col.Complete(false)
++			col.HandlerDone(false)
++			if wantSeal == SealRejected {
++				if _, _, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol"); !errors.Is(err, ErrUnavailable) {
++					t.Fatalf("retry BeginReview = %v, want ErrUnavailable", err)
++				}
++			} else {
++				ctx2, col2, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("retry BeginReview: %v", err)
++				}
++				ctx2, ex2, err := col2.Start(ctx2, "codex", "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("retry Start: %v", err)
++				}
++				cl2 := httptransport.Decorate(ctx2, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++					return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++				})})
++				req2, _ := http.NewRequestWithContext(ctx2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++				resp2, err := cl2.Do(req2)
++				if err != nil {
++					t.Fatalf("retry Do: %v", err)
++				}
++				_, _ = io.Copy(io.Discard, resp2.Body)
++				_ = resp2.Body.Close()
++				observeStrictSSEForTest(col2, []byte(validRetrySSE))
++				ex2.End()
++				col2.Complete(true)
++				col2.HandlerDone(true)
++			}
++			if st := SealReview(root, launch, sess); st != wantSeal {
++				t.Fatalf("SealReview = %v, want %v", st, wantSeal)
++			}
++		}
++
++		// Explicit empty output:[] after keyed output_item.done -> tainted.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550001", "11111111-2222-4333-8444-555555559701", [][2]string{
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"id":"msg_k","type":"message","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"step1"}]}}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e1","model":"gpt-6.2-sol","status":"incomplete","output":[]}}`},
++		}, false, SealRejected)
++		// Explicit empty output:[] after unkeyed output_item.done -> tainted.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550002", "11111111-2222-4333-8444-555555559702", [][2]string{
++			{"response.output_item.done", `{"type":"response.output_item.done","item":{"type":"message","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"step-u"}]}}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e2","model":"gpt-6.2-sol","status":"incomplete","output":[]}}`},
++		}, false, SealRejected)
++		// Omitted output field after keyed output_item.done -> retryable.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550003", "11111111-2222-4333-8444-555555559703", [][2]string{
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"id":"msg_ok","type":"message","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"step1"}]}}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e3","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`},
++		}, true, SealOK)
++		// Index-only output_item.done receiving late ID in response.incomplete with matching content -> retryable.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550004", "11111111-2222-4333-8444-555555559704", [][2]string{
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"type":"message","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"step1"}]}}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e4","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"msg_late_0","type":"message","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"step1"}]}]}}`},
++		}, true, SealOK)
++		// Index-only output_item.done receiving late ID in response.incomplete with tampered content -> tainted.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550005", "11111111-2222-4333-8444-555555559705", [][2]string{
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"type":"message","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"step1"}]}}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e5","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"msg_late_0","type":"message","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"tampered"}]}]}}`},
++		}, false, SealRejected)
 +	})
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
