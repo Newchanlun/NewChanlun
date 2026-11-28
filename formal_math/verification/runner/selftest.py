@@ -5,7 +5,8 @@
       selftest.py --packages <依赖目录> --mutants [--jobs N]
 - 骨架用例（S*、E*、H*、D*、A*）：见 README「自测」。每次运行都另核对输出协议（`protocol()`）。
 - 单元自测（U1）：第 4 类豁免的判定函数，测试设施自建最小 Lean 包，不经过流水线；与流水线自测分开报数。
-- 语料用例：`fixtures.tsv` 里每个标了期望的旧夹具。`--discover` 只打印实测结果（同表格式），不断言。
+- 语料用例：`fixtures.tsv` 里每个标了期望的旧夹具。`--discover` 不断言实测结果是否符合表格，只报告观测结果；
+  无法观测的夹具记为失败。
 - `--mutants`：在临时副本里逐一改弱运行脚本或审计程序，每种弱化都必须让骨架自测失败；先断言未改弱的副本全过。
 共享依赖目录只读使用：凡是要验证「依赖目录写不进」的用例都用临时目录里自建的假依赖目录（lite 基线，无依赖包）。
 须先 `source scripts/fm_env.sh`，并整体包在 `flock <lean.lock> guard.sh` 里跑。"""
@@ -345,13 +346,14 @@ class Suite:
         self.counter = 0
         self.warm = None
         # run_path 会临时改 sys 模块状态；在启动用例线程前只加载一次。
-        self.sandbox = runpy.run_path(RUN)["sandbox"]
+        runner = runpy.run_path(RUN)
+        self.sandbox, self.resolve_toolchain = runner["sandbox"], runner["resolve_toolchain"]
 
     def warm_auditor(self):
         """语料用例共用的审计程序预编译产物；骨架用例每次都在受信目录里从头构建。"""
         pkg = os.path.join(self.tmp, "warm-auditor")
         shutil.copytree(os.path.join(VERIFICATION, "auditor"), pkg, ignore=shutil.ignore_patterns(".lake"))
-        prefix = subprocess.run(["lean", "--print-prefix"], cwd=pkg, capture_output=True, text=True).stdout.strip()
+        prefix = self.resolve_toolchain(read(os.path.join(pkg, "lean-toolchain")))
         build = subprocess.run([os.path.join(prefix, "bin", "lake"), "build"], cwd=pkg, capture_output=True)
         if build.returncode:
             raise RuntimeError("预编译审计程序失败：" + build.stdout.decode(errors="replace"))
@@ -376,8 +378,8 @@ class Suite:
                     "--packages", packages or (self.fake_packages if lite else self.packages), *extra]
         cmd = [sys.executable, "-I", RUN, *argv] if mode is None else \
             [sys.executable, "-I", os.path.join(self.tmp, "driver.py"), RUN, mode, *argv]
-        p = subprocess.run(cmd, capture_output=True, env={"PATH": os.environ["PATH"], CANARY: "leak-canary",
-                                                          "HOME": os.environ.get("HOME", "/"), **(env or {})},
+        child_env = {k: os.environ[k] for k in ("PATH", "HOME", "ELAN_HOME") if k in os.environ}
+        p = subprocess.run(cmd, capture_output=True, env={**child_env, CANARY: "leak-canary", **(env or {})},
                            umask=umask if umask is not None else -1)
         res = parse_result(p)
         res["work"] = work
@@ -1220,31 +1222,71 @@ def skeleton(s):
     def _():
         real_git = shutil.which("git")
         ok = True
-        for version in ("2.23.9", "2.24.0"):
+        for version in ("2.29.9", "2.30.0"):
             witness = s.workdir("S42-git")
             os.makedirs(witness)
             wrapper = os.path.join(witness, "git")
             trace = os.path.join(witness, "trace")
             with open(wrapper, "w") as f:
-                f.write("#!" + sys.executable + "\nimport os, sys\n"
-                        "args = sys.argv[1:]\n"
-                        f"with open({trace!r}, 'a') as f:\n"
-                        "    f.write(('version' if '--version' in args else 'repo') + '\\n')\n"
-                        "if os.getenv('GIT_ALLOW_PROTOCOL') != '' or 'protocol.allow=never' not in args:\n"
-                        "    raise SystemExit(99)\n"
-                        f"if '--version' in args: print('git version {version} (fixture)'); raise SystemExit(0)\n"
-                        f"os.execv({real_git!r}, [{real_git!r}, *args])\n")
+                f.write("#!" + sys.executable + "\n" + rf"""
+import os, sys
+argv = sys.argv[1:]
+args = argv[:]
+while args and args[0] in ("-c", "-C"):
+    args = args[2:]
+cmd, *opts = args
+with open({trace!r}, "a") as f:
+    f.write(cmd + "\n")
+if os.getenv("GIT_ALLOW_PROTOCOL") != "" or "protocol.allow=never" not in argv:
+    sys.exit("missing offline Git policy")
+if args == ["--version"]:
+    print("git version {version} (fixture)")
+    sys.exit(0)
+if {version!r} == "2.29.9":
+    sys.exit("old Git must not read repository objects")
+if cmd == "rev-parse" and opts not in (["--show-toplevel"], ["--absolute-git-dir"], ["--git-common-dir"]):
+    if len(opts) != 4 or opts[:3] != ["--verify", "--quiet", "--end-of-options"] or opts[3].startswith("-"):
+        sys.exit("rev-parse arguments outside the Git 2.30.0 whitelist: %r" % opts)
+if cmd == "ls-tree" and (len(opts) != 4 or opts[:3] != ["-r", "-z", "--end-of-options"] or opts[3].startswith("-")):
+    sys.exit("ls-tree arguments outside the Git 2.30.0 whitelist: %r" % opts)
+os.execv({real_git!r}, [{real_git!r}, *argv])
+""")
             os.chmod(wrapper, 0o755)
-            r = s.run("S42-git-" + version, lite_green, lite=True, extra=["--until", "1"],
+            r = s.run("S42-git-" + version, lite_green, lite=True, extra=["--until", "2"],
                       env={"PATH": witness + os.pathsep + os.environ["PATH"]})
             seen = read(trace).splitlines()
-            if version == "2.23.9":
-                good = r["rc"] == 2 and r["faults"] == ["GIT_VERSION"] and seen == [b"version"]
+            if version == "2.29.9":
+                good = r["rc"] == 2 and r["faults"] == ["GIT_VERSION"] and seen == [b"--version"]
             else:
-                good = r["rc"] == 2 and not r["faults"] and seen[:2] == [b"version", b"repo"] and \
-                    "FM RESULT PARTIAL " in r["out"]
-            ok = check("S42 Git " + version + "：对象访问前检查版本，且每次调用禁用传输", good, r) and ok
+                good = r["rc"] == 2 and not r["faults"] and seen[:2] == [b"--version", b"rev-parse"] and \
+                    b"ls-tree" in seen and r["steps"][-1:] == [("2", "fetch", "GREEN")] and "FM RESULT PARTIAL " in r["out"]
+            ok = check("S42 Git " + version + "：检查版本边界、离线策略与读树选项白名单", good, r) and ok
         return ok
+
+    @case("S43")
+    def _():
+        pin = read(os.path.join(FM, "lean-toolchain"))
+        prefix = s.resolve_toolchain(pin)
+        elan_home = s.workdir("S43-elan")
+        bin_dir, installs = (os.path.join(elan_home, d) for d in ("bin", "toolchains"))
+        os.makedirs(bin_dir)
+        os.makedirs(installs)
+        marker = os.path.join(elan_home, "proxy-ran")
+        for name in ("elan", "lean", "lake"):
+            proxy = os.path.join(bin_dir, name)
+            with open(proxy, "w") as f:
+                f.write("#!/bin/sh\nprintf ran > \"$ELAN_HOME/proxy-ran\"\nexit 99\n")
+            os.chmod(proxy, 0o755)
+        env = {"ELAN_HOME": elan_home, "PATH": bin_dir + ":/usr/bin:/bin"}
+        missing = s.run("S43-missing-pin", lite_green, lite=True, env=env)
+        ok = check("S43 未安装钉选工具链：报 TOOLCHAIN 且未调用代理",
+                   missing["rc"] == 2 and missing["faults"] == ["TOOLCHAIN"] and
+                   missing["steps"][-1] == ("3", "auditor", "FAULT") and not os.path.exists(marker), missing)
+        os.symlink(prefix, os.path.join(installs, "leanprover--lean4---" + pin.decode().strip().split(":")[1]))
+        installed = s.run("S43-installed-pin", lite_green, lite=True, env=env)
+        return check("S43 已安装钉选工具链：代理在 PATH 首位，仍离线七步全绿",
+                     installed["rc"] == 0 and ("3", "auditor", "GREEN") in installed["steps"] and
+                     not os.path.exists(marker), installed) and ok
 
     oracle_src = read(os.path.join(VERIFICATION, "must_green", "known-not-covered", "linarith-oracle-eval", "formal_math",
                                    "Chan", "Thm", "LinarithOracle.lean"))
@@ -1567,8 +1609,7 @@ UNIT_REJECTED = {
 
 
 def unit(s):
-    """测试设施，不是被审内容，不经过流水线：在临时目录起一个最小 Lean 包（只依赖工具链自带的 Lean），
-    用 addDecl 造常量，调用审计程序库里的 FM.autoParamCarriers，断言每个候选常量的判定。"""
+    """独立验证自动参数判定和夹具发现协议。"""
     cases = []
     cases_dir = os.path.join(HERE, "selftest-cases", "autoparam")
 
@@ -1580,7 +1621,7 @@ def unit(s):
             f.write('name = "fmunit"\ndefaultTargets = ["U"]\n\n[[lean_lib]]\nname = "U"\n')
         shutil.copy(os.path.join(FM, "lean-toolchain"), os.path.join(pkg, "lean-toolchain"))
         shutil.copy(os.path.join(cases_dir, "Forge.lean"), os.path.join(pkg, "U.lean"))
-        prefix = subprocess.run(["lean", "--print-prefix"], cwd=pkg, capture_output=True, text=True).stdout.strip()
+        prefix = s.resolve_toolchain(read(os.path.join(pkg, "lean-toolchain")))
         if s.warm:
             lib = os.path.join(s.warm, "build", "lib", "lean")
         else:
@@ -1616,6 +1657,63 @@ def unit(s):
         return all(oks) and not extra
 
     cases.append(("U1", u1))
+
+    def u2():
+        top = os.path.join(s.tmp, "unit-U2")
+        for kind in ("must_green", "must_red", "must_unknown"):
+            path = os.path.join(top, kind, "g", "normal", "formal_math")
+            os.makedirs(path)
+            with open(os.path.join(path, "Chan.lean"), "w") as f:
+                f.write("module\n")
+
+        # 用固定门禁输出替代 Lean 构建，真实执行发现入口、目录遍历、协议校验和退出码处理。
+        driver = r'''
+import runpy, subprocess, sys
+from types import SimpleNamespace
+
+mod = runpy.run_path(sys.argv[1])
+def run(fixture, *_args, **_kwargs):
+    rc, out, err = {
+        "must_green": (0, b"FM STEP 7 env GREEN\nFM RESULT GREEN done\n", b""),
+        "must_red": (1, b"FM RED headers TEST test red\nFM STEP 4 headers RED\nFM RESULT RED headers\n", b""),
+        "must_unknown": (2, b"FM RESULT FAULT prepare TEST\n", b"FM FAULT prepare TEST test fault\n"),
+    }[fixture.split("/")[0]]
+    return mod["parse_result"](subprocess.CompletedProcess([], rc, out, err))
+
+mod["main"].__globals__.update(
+    VERIFICATION=sys.argv[2], load_table=lambda: [], template=lambda *_a, **_k: {},
+    Suite=lambda *_a: SimpleNamespace(warm=None, warm_auditor=lambda: None, run=run,
+                                     repo=SimpleNamespace(commit=lambda *_a: "commit")))
+sys.exit(mod["main"](sys.argv[3:]))
+'''
+        cmd = [sys.executable, "-I", "-c", driver, __file__, top,
+               "--packages", s.fake_packages, "--discover", "--jobs", "2"]
+
+        def invoke(*extra):
+            return subprocess.run([*cmd, *extra], capture_output=True, text=True)
+
+        clean = invoke()
+        rows = [row.split("\t") for row in clean.stdout.splitlines()]
+        observed = sorted((row[0], row[2:5]) for row in rows if len(row) == 6)
+        good = clean.returncode == 0 and not clean.stderr and len(rows) == 3 and observed == [
+            ("must_green/g/normal", ["0", "-", "-"]),
+            ("must_red/g/normal", ["1", "headers", "TEST"]),
+            ("must_unknown/g/normal", ["2", "-", "-"]),
+        ]
+        os.makedirs(os.path.join(top, "must_red", "g", "empty", "formal_math"))
+        broken = invoke()
+        good = good and broken.returncode == 1 and sorted(broken.stdout.splitlines()) == sorted(clean.stdout.splitlines()) and \
+            "must_red/g/empty" in broken.stderr and "1/4" in broken.stderr
+        for args in (("--skip-corpus",), ("--only", "no-such-fixture")):
+            skipped = invoke(*args)
+            good = good and skipped.returncode == 2 and not skipped.stdout and bool(skipped.stderr)
+        os.write(1, ("%s\tU2 --discover：红／绿／故障行是有效 TSV；空夹具诊断只写 stderr 并退 1；未选中夹具退 2\n"
+                     % ("通过" if good else "失败")).encode())
+        if not good:
+            os.write(2, repr((clean, broken, skipped)).encode() + b"\n")
+        return good
+
+    cases.append(("U2", u2))
     return cases
 
 
@@ -1633,8 +1731,7 @@ def elab_consistency(s, work):
     audited = os.path.join(work, "audited")
     pkg = os.path.join(work, "trusted", "verification", "auditor")
     auditor = os.path.join(pkg, ".lake", "build", "bin", "fm_audit")
-    prefix = os.path.realpath(subprocess.run(["lean", "--print-prefix"], cwd=pkg, check=True,
-                                             capture_output=True, text=True).stdout.strip())
+    prefix = s.resolve_toolchain(read(os.path.join(pkg, "lean-toolchain")))
     ctx = SimpleNamespace(prefix=prefix, repo_paths=[os.path.realpath(p) for p in (s.repo.path, os.path.dirname(FM))])
     binds = [("--ro-bind", audited, audited), ("--ro-bind", s.packages, s.packages),
              ("--ro-bind", auditor, auditor)]
@@ -1703,7 +1800,11 @@ SKIP_SHAPE_OWNERS = ("环境层", "声明锁")
 def corpus_case(s, fixture, keep=False, skip_shape=False):
     src = os.path.join(VERIFICATION, fixture, "formal_math")
     overlay = {}
-    for d, _, names in os.walk(src):
+
+    def walk_error(exc):
+        raise exc
+
+    for d, _, names in os.walk(src, onerror=walk_error):
         for n in names:
             full = os.path.join(d, n)
             overlay["formal_math/" + os.path.relpath(full, src)] = read(full)
@@ -1724,12 +1825,12 @@ def corpus_case(s, fixture, keep=False, skip_shape=False):
 
 def corpus(s, discover, only):
     if discover:
-        fixtures = sorted(os.path.relpath(os.path.join(VERIFICATION, c, g, f), VERIFICATION)
-                          for c in ("must_red", "must_green", "must_unknown")
-                          for g in sorted(os.listdir(os.path.join(VERIFICATION, c))) if g != "g6b"
-                          for f in sorted(os.listdir(os.path.join(VERIFICATION, c, g))))
-        owners = {r["fixture"]: r["owner"] for r in load_table()}
-        rows = [dict(fixture=f, owner=owners.get(f, "?")) for f in fixtures]
+        table = {r["fixture"]: r for r in load_table()}
+        fixtures = {os.path.join(c, g, f) for c in ("must_red", "must_green", "must_unknown")
+                    for g in os.listdir(os.path.join(VERIFICATION, c)) if g != "g6b"
+                    for f in os.listdir(os.path.join(VERIFICATION, c, g))}
+        fixtures.update(f for f, row in table.items() if row["rc"] != "-" and f.split("/")[1] != "g6b")
+        rows = [dict(fixture=f, owner=table.get(f, {}).get("owner", "?")) for f in sorted(fixtures)]
     else:
         rows = [r for r in load_table() if r["rc"] != "-"]
     rows = [r for r in rows if only is None or only in r["fixture"]]
@@ -1743,6 +1844,8 @@ def corpus(s, discover, only):
         step = last_step(res) if res["rc"] == 1 else "-"
         counts = count_if_green(s, res) if consistency else None
         if discover:
+            if problem := protocol(res):
+                raise RuntimeError("未得到有效门禁结果：" + problem)
             line = "%s\t?\t%s\t%s\t%s\t%s\n" % (row["fixture"], res["rc"], step,
                                                 ",".join(sorted(res["reds"])) or "-", how)
             os.write(1, line.encode())
@@ -1753,7 +1856,13 @@ def corpus(s, discover, only):
                      "期望 rc=%s 步=%s 码=%s%s" % (row["rc"], row["step"], ",".join(sorted(row["codes"])) or "—",
                                                  "" if counts is None else "；命令数 解析=精化 %d 个文件 %d 条，不一致 %s"
                                                  % (counts["files"], counts["commands"], counts["mismatch"] or "无")))
-    return [lambda row=row: one(row) for row in rows]
+    def case(row):
+        def run():
+            return one(row)
+        run.__name__ = row["fixture"]
+        return run
+
+    return [case(row) for row in rows]
 
 
 # ---- 弱化自测 ----
@@ -1909,7 +2018,16 @@ MUTANTS = [
     ("非合并 stderr 不设上限", RUNNER, [('err = PipeOutput(STDERR_LIMIT,', 'err = PipeOutput(2**31,')], "S39"),
     ("缺少 .olean 时不查钉选源码", SHAPE, [("for root in sources do", "for root in ([] : SearchPath) do")], "S40"),
     ("长对象的截断标记含空格", RUNNER, [("…[截断,余%d字符]", "…[截断，余 %d 字符]")], "S41"),
+    ("经 PATH 询问 Lean prefix，可能启动 Elan 代理", RUNNER,
+     [("    ctx.prefix = resolve_toolchain(toolchain)",
+       '    probe = call(["lean", "--print-prefix"], 60, "TOOLCHAIN", "toolchain", cwd=pkg)\n'
+       '    if probe.returncode:\n'
+       '        raise Fault("TOOLCHAIN", "lean", "定位失败")\n'
+       '    ctx.prefix = os.fsdecode(bytes(probe.stdout.strip()))')], "S43"),
+    ("发现模式吞掉夹具观测失败", "verification/runner/selftest.py",
+     [("\n            return 1 if failed else 0\n", "\n            return 0\n")], "U2"),
     ("runner 不检查 Git 版本", RUNNER, [("    require_git()\n", "")], "S42"),
+    ("runner 放行低于 Git 2.30.0 的版本", RUNNER, [("< (2, 30, 0)", "< (2, 29, 9)")], "S42"),
     ("runner 不设 Git 传输环境白名单", RUNNER, [(',\n           "GIT_ALLOW_PROTOCOL": ""', "")], "S42"),
     ("runner 不设 Git 默认协议策略", RUNNER,
      [('GIT_PREFIX = (b"git", b"-c", b"protocol.allow=never")', 'GIT_PREFIX = (b"git",)')], "S42"),
@@ -1998,6 +2116,9 @@ def main(argv):
     if packages is None or not os.path.isdir(packages) or "TMPDIR" not in os.environ:
         os.write(2, "需要 --packages 与 TMPDIR（先 source scripts/fm_env.sh）\n".encode())
         return 2
+    if discover and (skip_corpus or cases_filter is not None or mutate):
+        os.write(2, "--discover 不与 --skip-corpus、--cases 或 --mutants 同用\n".encode())
+        return 2
     if mutate:
         return mutants(packages, jobs)
     tmp = tempfile.mkdtemp(prefix="fm-runner-selftest-", dir=os.environ["TMPDIR"])
@@ -2011,10 +2132,20 @@ def main(argv):
             fn for cid, fn in unit(s) if cases_filter is None or cid in cases_filter
         ]
         if not skip_corpus and cases_filter is None:
-            fixtures = corpus(s, discover, only)
-            if fixtures:
-                s.warm = s.warm_auditor()
-                cases += fixtures
+            try:
+                fixtures = corpus(s, discover, only)
+                if fixtures:
+                    s.warm = s.warm_auditor()
+                    cases += fixtures
+            except Exception as e:  # noqa: BLE001  发现模式的准备错误也只写 stderr
+                if not discover:
+                    raise
+                os.write(2, ("发现失败，无法准备夹具：%s: %s\n" % (type(e).__name__, e))
+                         .encode("utf-8", "backslashreplace"))
+                return 1
+        if discover and not cases:
+            os.write(2, "没有可发现的夹具；请检查 --only 与夹具目录\n".encode())
+            return 2
         if (only is not None or cases_filter is not None) and not cases and not units:
             os.write(2, "筛选没有匹配任何自测用例；请检查 --only 或 --cases\n".encode())
             return 2
@@ -2023,13 +2154,17 @@ def main(argv):
             try:
                 return c()
             except Exception as e:  # noqa: BLE001  用例自身出错算失败，不中断其它用例
-                os.write(1, ("失败\t%s\t用例自身出错：%s: %s\n" % (getattr(c, "__name__", "?"), type(e).__name__, e))
+                os.write(2 if discover else 1,
+                         ("失败\t%s\t用例自身出错：%s: %s\n" % (getattr(c, "__name__", "?"), type(e).__name__, e))
                          .encode("utf-8", "backslashreplace"))
                 return False
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             results = list(pool.map(guarded, cases + units))
         if discover:
-            return 0
+            failed = results.count(False)
+            if failed:
+                os.write(2, ("发现失败：%d/%d 个夹具未能观测\n" % (failed, len(results))).encode())
+            return 1 if failed else 0
         results, unit_results = results[:len(cases)], results[len(cases):]
         os.write(1, ("自测：%d/%d 通过（%.0fs）\n" % (sum(results), len(results), time.monotonic() - began)).encode())
         os.write(1, ("单元自测：%d/%d 通过\n" % (sum(unit_results), len(unit_results))).encode())

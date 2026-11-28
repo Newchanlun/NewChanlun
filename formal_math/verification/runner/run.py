@@ -296,8 +296,8 @@ def require_git():
     p = call([*GIT_PREFIX, b"--version"], 60, "GIT_VERSION", "git", env=GIT_ENV)
     m = re.fullmatch(rb"git version ([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6})(?:[ .-][^\r\n]*)?",
                      p.stdout.strip())
-    if p.returncode or not m or tuple(map(int, m.groups())) < (2, 24, 0):
-        raise Fault("GIT_VERSION", "git", "只读离线验证需要 Git >= 2.24.0")
+    if p.returncode or not m or tuple(map(int, m.groups())) < (2, 30, 0):
+        raise Fault("GIT_VERSION", "git", "只读离线验证需要 Git >= 2.30.0")
 
 
 def git(ctx, *args, data=None, ok=(0,)):
@@ -694,6 +694,53 @@ def utf8_chunks(chunks, rel, reds):
 
 # ---- 第 3 步：构建审计程序（受信目录，来源与配置都取自受信提交） ----
 
+def resolve_toolchain(pin):
+    """只查已安装目录；不向 PATH 里的 Elan 代理询问 prefix。"""
+    m = re.fullmatch(rb"leanprover/lean4:v([0-9][0-9A-Za-z.-]*)\n?", pin)
+    if not m:
+        raise Fault("TOOLCHAIN", b"formal_math/lean-toolchain", "工具链文件不合 leanprover/lean4:v<版本>")
+    version = m[1].decode()
+    home = os.environ.get("HOME")
+    elan_home = os.environ.get("ELAN_HOME") or (os.path.join(home, ".elan") if home else "")
+    elan_bin = os.path.join(os.path.realpath(elan_home), "bin") if elan_home else None
+
+    def is_proxy(path):
+        real = os.path.realpath(path)
+        return (elan_bin is not None and inside(real, elan_bin)) or any(
+            os.path.lexists(os.path.join(os.path.dirname(p), "elan")) for p in (path, real))
+
+    def matches(prefix):
+        lean, lake = (os.path.join(prefix, "bin", name) for name in ("lean", "lake"))
+        if not os.path.isdir(os.path.join(prefix, "lib", "lean")) or not all(
+                os.path.isfile(p) and os.access(p, os.X_OK) and not is_proxy(p) for p in (lean, lake)):
+            return False
+        env = {"PATH": os.path.join(prefix, "bin") + ":/usr/bin:/bin", "LANG": "C.UTF-8"}
+        try:
+            v = call([lean, "--version"], 60, "TOOLCHAIN", "toolchain", env=env)
+            if v.returncode or not v.stdout.startswith(b"Lean (version " + m[1] + b","):
+                return False
+            v = call([lake, "--version"], 60, "TOOLCHAIN", "toolchain", env=env)
+            return v.returncode == 0 and re.search(rb"Lean version " + re.escape(m[1]) + rb"(?=[\s,)]|$)",
+                                                   bytes(v.stdout)) is not None
+        except Fault as e:
+            if e.args[0] != "TOOLCHAIN":
+                raise
+            return False
+
+    if elan_home:
+        prefix = os.path.realpath(os.path.join(elan_home, "toolchains", "leanprover--lean4---v" + version))
+        if os.path.isdir(prefix) and matches(prefix):
+            return prefix
+    for folder in os.get_exec_path():
+        candidate = os.path.join(folder, "lean")
+        if not os.path.isfile(candidate) or not os.access(candidate, os.X_OK) or is_proxy(candidate):
+            continue
+        prefix = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(candidate)), ".."))
+        if matches(prefix):
+            return prefix
+    raise Fault("TOOLCHAIN", "lean", "没有找到本地已安装且版本匹配的 Lean/Lake 工具链 v" + version)
+
+
 def step_auditor(ctx):
     if ctx.approved and ctx.prechecked_role == b"infra":
         main_pin, auditor_pin = ctx.head_toolchains
@@ -704,17 +751,8 @@ def step_auditor(ctx):
     toolchain = read(os.path.join(ctx.audited, "lean-toolchain"))
     if not os.path.isfile(os.path.join(pkg, "lean-toolchain")) or read(os.path.join(pkg, "lean-toolchain")) != toolchain:
         raise Fault("TOOLCHAIN_MISMATCH", b"auditor/lean-toolchain", "审计程序与被审包的工具链文件不同")
-    m = re.fullmatch(rb"leanprover/lean4:v([0-9][0-9A-Za-z.-]*)\n?", toolchain)
-    if not m:
-        raise Fault("TOOLCHAIN", b"formal_math/lean-toolchain", "工具链文件不合 leanprover/lean4:v<版本>")
-    p = call(["lean", "--print-prefix"], 60, "TOOLCHAIN", "toolchain", cwd=pkg,
-             env={k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "ELAN_HOME")})
-    ctx.prefix = os.path.realpath(os.fsdecode(bytes(p.stdout.strip()))) if p.returncode == 0 else ""
-    lean, lake = os.path.join(ctx.prefix, "bin", "lean"), os.path.join(ctx.prefix, "bin", "lake")
-    v = call([lean, "--version"], 60, "TOOLCHAIN", "toolchain") \
-        if ctx.prefix and os.path.isfile(lean) else None
-    if v is None or not v.stdout.startswith(b"Lean (version " + m[1] + b","):
-        raise Fault("TOOLCHAIN", ctx.prefix or "lean", "运行中的 Lean 与工具链文件 v%s 不符" % m[1].decode())
+    ctx.prefix = resolve_toolchain(toolchain)
+    lake = os.path.join(ctx.prefix, "bin", "lake")
     home = os.path.join(ctx.workdir, "home")
     mkdir(home, 0o700)
     env = {"PATH": os.path.join(ctx.prefix, "bin") + ":/usr/bin:/bin", "HOME": home, "LANG": "C.UTF-8"}

@@ -511,14 +511,20 @@ def build(tmp):
     offline = """\
 if os.environ.get("GIT_ALLOW_PROTOCOL") != "" or "protocol.allow=never" not in argv:
     sys.exit("missing offline Git policy")
-if "--version" in argv:
-    print("git version 2.24.0 (Fixture Git)")
+args = argv[:]
+while args and args[0] in ("-c", "-C"):
+    args = args[2:]
+if args == ["--version"]:
+    print("git version 2.30.0 (Fixture Git)")
     sys.exit(0)
+if args[:1] == ["rev-parse"] and (len(args) != 5 or
+        args[1:4] != ["--verify", "--quiet", "--end-of-options"] or args[4].startswith("-")):
+    sys.exit("rev-parse arguments outside the Git 2.30.0 whitelist: %r" % args)
 """
     repo.offline = git_fixture(tmp, "offline-git", offline)
     repo.old_git = git_fixture(tmp, "old-git", """\
-if "--version" in argv:
-    print("git version 2.23.9")
+if argv[-1:] == ["--version"] and "-C" not in argv:
+    print("git version 2.29.9")
     sys.exit(0)
 sys.exit("old Git must not read repository objects")
 """)
@@ -583,9 +589,9 @@ def special(script, repo, base, heads):
         expect("%s cat-file %s 输出尾随多余字节" % (label, flag), run(script, [r, base, green, "proof/x"], env=wrapped_env),
                2, {"GIT"})
     argv = [r, base, green, "proof/x"]
-    expect("R4 Git 2.24.0 与双重离线限制", run(script, argv, env=repo.offline), 0, set())
+    expect("R5 Git 2.30.0 与双重离线限制、rev-parse 选项白名单", run(script, argv, env=repo.offline), 0, set())
     got = run(script, argv, env=repo.old_git)
-    expect("R4 旧版 Git 拒绝且不读取对象", got, 2, {"GIT_VERSION"}, b"old Git" not in got[2])
+    expect("R5 Git 2.29.9 被拒且不读取对象", got, 2, {"GIT_VERSION"}, b"old Git" not in got[2])
     wrong = heads["目录条目指向内容恰似树的 blob"]
     expect("R4 超限 blob 冒充目录：只读元数据", run(script, [r, base, wrong, "proof/x"], env=repo.blob_metadata),
            1, {"TREE_FORM", "EMPTY_TREE"})
@@ -726,6 +732,7 @@ MUTANTS = [
     ("R4 去掉树条目上限", "if self.entries > MAX_TREE_ENTRIES:", "if False:"),
     ("R4 去掉累计路径字节上限", "if self.path_bytes > MAX_TOTAL_PATH_BYTES:", "if False:"),
     ("R4 不检查 Git 版本", "    require_git()\n", ""),
+    ("R5 放行低于 Git 2.30.0 的版本", "< (2, 30, 0)", "< (2, 29, 9)"),
     ("R4 去掉 Git 传输协议环境白名单", ',\n           "GIT_ALLOW_PROTOCOL": ""', ""),
     ("R4 去掉 Git 协议配置封锁", ', b"-c", b"protocol.allow=never"', ""),
 ]

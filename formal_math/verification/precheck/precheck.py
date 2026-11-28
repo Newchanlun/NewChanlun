@@ -87,8 +87,8 @@ def git(repo, *args, ok=(0,), data=b"", prefix=None):
 
 def require_git():
     version = GIT_VERSION.fullmatch(git(None, b"--version")[1].strip())
-    if not version or tuple(map(int, version.groups())) < (2, 24, 0):
-        raise Fault("GIT_VERSION", b"git", "预检要求 Git 2.24.0 或更新版本")
+    if not version or tuple(map(int, version.groups())) < (2, 30, 0):
+        raise Fault("GIT_VERSION", b"git", "预检要求 Git 2.30.0 或更新版本")
 
 
 def resolve(repo, rev):
