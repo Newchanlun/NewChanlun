@@ -109,6 +109,37 @@ def patched(ctx, cmd, binds, env, cwd, *a, **k):
         if observed.returncode or observed.stdout.strip().decode() != repr(value):
             raise run.Fault("PROBE", "limits", "内核限额实测不符：" + str(observed.stdout))
         run.emit(2, "LOG", "limits", (cmd[1] if cmd[0] == ctx.auditor else cmd[0]) + ": " + repr(value))
+    if mode in ("prlimit-missing", "prlimit-failed"):
+        # 只改变第 4 步起的沙箱启动；宿主 Git 也用 prlimit，须正常跑过。
+        if mode == "prlimit-missing":
+            run.PRLIMIT = b"/no-such-fm-prlimit"
+        else:
+            real_limit = run.kernel_limit
+            run.kernel_limit = lambda option, *args: b"--invalid-limit" if option == b"as" else real_limit(option, *args)
+    if mode == "mount-limits" and cmd[:2] == ["lake", "build"]:
+        script = """
+import os, tempfile
+for p in ("/", "/dev"):
+    try:
+        with tempfile.NamedTemporaryFile(dir=p):
+            pass
+    except OSError as e:
+        print(p, e.errno)
+    else:
+        print(p, 0)
+for p in ("/tmp", "/dev/shm"):
+    with tempfile.NamedTemporaryFile(dir=p) as f:
+        f.write(b"writable")
+    vfs = os.statvfs(p)
+    print(p, vfs.f_blocks * vfs.f_frsize)
+with open("/dev/null", "wb") as f:
+    f.write(b"writable")
+print("/dev/null", 0)
+"""
+        p = orig(ctx, ["/usr/bin/python3", "-I", "-c", script], binds, env, cwd, 10, "PROBE", "mount-limits")
+        if p.returncode:
+            raise run.Fault("PROBE", "mount-limits", "沙箱挂载探针退出 %d" % p.returncode)
+        run.log("mount-limits", bytes(p.stdout))
     if mode in ("proc-rss", "proc-threads") and cmd[:2] == ["lake", "build"]:
         child = """import sys, threading, time
 memory = bytearray(24 * 1024**2) if sys.argv[1] == "proc-rss" else None
@@ -208,12 +239,22 @@ if mode == "proc-rss":
     run.SANDBOX_MAX_RSS_BYTES = 64 * 1024**2
 if mode == "proc-threads":
     run.SANDBOX_MAX_PROCS = 16
-if mode.startswith("prlimit-"):
-    if mode == "prlimit-missing":
-        run.PRLIMIT = b"/no-such-fm-prlimit"
-    else:
-        real_limit = run.kernel_limit
-        run.kernel_limit = lambda option, *args: b"--invalid-limit" if option == b"as" else real_limit(option, *args)
+if mode == "git-limit-host":
+    _, hard = resource.getrlimit(resource.RLIMIT_AS)
+    ceiling = 3 * 1024**3
+    effective = ceiling if hard == resource.RLIM_INFINITY else min(ceiling, hard)
+    resource.setrlimit(resource.RLIMIT_AS, (effective * 3 // 4, effective))
+if mode == "git-prlimit-missing":
+    run.PRLIMIT = b"/no-such-fm-prlimit"
+if mode == "git-prlimit-failed":
+    git_argv = run.git_argv
+    def fail_launch(ctx, *args, **kwargs):
+        wrapped = git_argv(ctx, *args, **kwargs)
+        if args[:1] == (b"rev-parse",):
+            assert wrapped[0] == b"/usr/bin/prlimit" and wrapped[1].startswith(b"--as=") and wrapped[2] == b"--"
+            wrapped[1] = b"--invalid-limit"
+        return wrapped
+    run.git_argv = fail_launch
 if mode == "proc-unreadable":
     real_read = run.read
     def blocked(path):
@@ -1328,7 +1369,7 @@ def skeleton(s):
             trace = os.path.join(witness, "trace")
             with open(wrapper, "w") as f:
                 f.write("#!" + sys.executable + "\n" + rf"""
-import os, sys
+import os, resource, sys
 argv = sys.argv[1:]
 args = argv[:]
 while args and args[0] in ("-c", "-C"):
@@ -1338,6 +1379,12 @@ with open({trace!r}, "a") as f:
     f.write(cmd + "\n")
 if os.getenv("GIT_ALLOW_PROTOCOL") != "" or "protocol.allow=never" not in argv:
     sys.exit("missing offline Git policy")
+for setting in ("core.packedGitLimit=256m", "pack.windowMemory=128m", "core.deltaBaseCacheLimit=64m"):
+    if not any(a == "-c" and b == setting for a, b in zip(argv, argv[1:])):
+        sys.exit("missing Git memory config: " + setting)
+soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+if not 0 < soft == hard <= 3 * 1024**3:
+    sys.exit("Git address space is not capped by the caller's hard limit")
 if args == ["--version"]:
     print("git version {version} (fixture)")
     sys.exit(0)
@@ -1346,20 +1393,22 @@ if {version!r} == "2.29.9":
 if cmd == "rev-parse" and opts not in (["--show-toplevel"], ["--absolute-git-dir"], ["--git-common-dir"]):
     if len(opts) != 4 or opts[:3] != ["--verify", "--quiet", "--end-of-options"] or opts[3].startswith("-"):
         sys.exit("rev-parse arguments outside the Git 2.30.0 whitelist: %r" % opts)
+    if "^" in opts[3] or "~" in opts[3] or "@{{" in opts[3] or ".." in opts[3]:
+        sys.exit("rev-parse must not read commit contents before metadata")
 if cmd == "ls-tree" and (len(opts) != 4 or opts[:3] != ["-r", "-z", "--end-of-options"] or opts[3].startswith("-")):
     sys.exit("ls-tree arguments outside the Git 2.30.0 whitelist: %r" % opts)
 os.execv({real_git!r}, [{real_git!r}, *argv])
 """)
             os.chmod(wrapper, 0o755)
             r = s.run("S42-git-" + version, lite_green, lite=True, extra=["--until", "2"],
-                      env={"PATH": witness + os.pathsep + os.environ["PATH"]})
+                      mode="git-limit-host", env={"PATH": witness + os.pathsep + os.environ["PATH"]})
             seen = read(trace).splitlines()
             if version == "2.29.9":
                 good = r["rc"] == 2 and r["faults"] == ["GIT_VERSION"] and seen == [b"--version"]
             else:
                 good = r["rc"] == 2 and not r["faults"] and seen[:2] == [b"--version", b"rev-parse"] and \
                     b"ls-tree" in seen and r["steps"][-1:] == [("2", "fetch", "GREEN")] and "FM RESULT PARTIAL " in r["out"]
-            ok = check("S42 Git " + version + "：检查版本边界、离线策略与读树选项白名单", good, r) and ok
+            ok = check("S42 Git " + version + "：版本边界、离线策略、内存限额与命令选项白名单", good, r) and ok
         return ok
 
     @case("S43")
@@ -1543,6 +1592,109 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
         r = s.run("S51-budget", head, base=head, lite=True, mode="closure-budget")
         return check("S51 宿主头部超工作量：第 4 步 HEADER_LIMIT 退 2",
                      r["rc"] == 2 and r["faults"] == ["HEADER_LIMIT"] and last_step(r) == "headers" and not r["reds"], r)
+
+    @case("S52")
+    def _():
+        r = s.run("S52-mount-limits", lite_green, lite=True, mode="mount-limits")
+        pairs = re.findall(r"^FM LOG mount-limits (\S+) (\d+)$", r["err"], re.M)
+        seen = {name: int(n) for name, n in pairs}
+        good = (r["rc"] == 0 and len(pairs) == len(seen) == 5 and seen.get("/") == errno.EROFS and
+                seen.get("/dev") == errno.EROFS and seen.get("/dev/null") == 0 and
+                0 < seen.get("/tmp", 0) <= 256 * 1024**2 and 0 < seen.get("/dev/shm", 0) <= 16 * 1024**2)
+        return check("S52 实测根与 /dev 只读、/dev/null 可写、两处可写 tmpfs 封顶", good, r, str(seen))
+
+    @case("S53")
+    def _():
+        witness = s.workdir("S53-git")
+        os.makedirs(witness)
+        wrapper = os.path.join(witness, "git")
+        real_git = shutil.which("git")
+        with open(wrapper, "w") as f:
+            f.write("#!" + sys.executable + "\n" + f"""
+import os, subprocess, sys
+argv = sys.argv[1:]
+if any(arg.startswith("--batch-check=") for arg in argv):
+    data = sys.stdin.buffer.read()
+    oid = {lite_green.encode()!r}
+    result = subprocess.run([{real_git!r}, *argv], input=data, stdout=subprocess.PIPE)
+    for line in result.stdout.splitlines(keepends=True):
+        sys.stdout.buffer.write(oid + b" commit 1048577\\n" if line.startswith(oid + b" ") else line)
+    sys.exit(result.returncode)
+if "merge-base" in argv or "ls-tree" in argv or "commit" in argv:
+    sys.exit("oversized commit reached history or body read")
+os.execv({real_git!r}, [{real_git!r}, *argv])
+""")
+        os.chmod(wrapper, 0o755)
+        r = s.run("S53-commit-limit", lite_green, lite=True, env={"PATH": witness + os.pathsep + os.environ["PATH"]})
+        good = (r["rc"] == 2 and r["faults"] == ["COMMIT_LIMIT"] and not r["steps"] and
+                f"FM FAULT prepare COMMIT_LIMIT {lite_green} " in r["err"])
+        ok = check("S53 提交元数据超限：准备阶段 COMMIT_LIMIT 退 2", good, r)
+        for mode in ("git-prlimit-missing", "git-prlimit-failed"):
+            r = s.run("S53-" + mode, lite_green, lite=True, mode=mode)
+            good = r["rc"] == 2 and r["faults"] == ["GIT"] and not r["steps"]
+            ok = check("S53 " + mode + "：Git 限额不可用时不降级", good, r) and ok
+        return ok
+
+    @case("S54")
+    def _():
+        r = s.run("S54-shape-plan", lite_green, lite=True, extra=["--until", "3"], keep=True)
+        try:
+            if r["rc"] != 2 or r["faults"] or r["steps"][-1:] != [("3", "auditor", "GREEN")]:
+                return check("S54 形状计划：准备审计程序", False, r)
+            trusted = os.path.join(r["work"], "trusted")
+            fixture = os.path.join(trusted, "shape-plan-graph")
+            os.mkdir(fixture)
+            prefix = s.resolve_toolchain(read(os.path.join(FM, "lean-toolchain")))
+            ctx = SimpleNamespace(prefix=prefix, trusted_dir=trusted,
+                                  repo_paths=[s.repo.path, os.path.realpath(os.path.dirname(FM))])
+            auditor = os.path.join(trusted, "verification/auditor/.lake/build/bin/fm_audit")
+            chain = [f"Chain{i}" for i in range(500)]
+            graph = {a: [(b, True)] for a, b in zip(chain, chain[1:])}
+            graph[chain[-1]] = [("Lib.Z", True), ("Lib.Private", False)]
+            graph[chain[1]].append(("Lib.A", True))
+            graph.update({
+                "A": [("B", True), ("Lib.PrivateA", False)],
+                "B": [("C", True), ("Lib.B", True)],
+                "C": [("A", True), ("D", True)],
+                "D": [("D", True), (chain[0], True), ("A", False), ("Lib.B", True)],
+                "E": [("A", False), ("B", False), ("Lib.DirectE", False)],
+                "F": [("D", True), ("E", True)],
+                "G": [("G", False), ("Lib.G", True), ("Lib.PrivateG", False)],
+            })
+
+            def reference(root):
+                todo, seen, libs = [(root, True)], set(), set()
+                while todo:
+                    mod, direct = todo.pop()
+                    for dep, exported in graph[mod]:
+                        if not (direct or exported):
+                            continue
+                        if dep not in graph:
+                            libs.add(dep)
+                        elif dep not in seen:
+                            seen.add(dep)
+                            todo.append((dep, False))
+                return sorted(libs)
+
+            files, expected = [], []
+            for mod, imports in graph.items():
+                path = os.path.join(fixture, mod + ".lean")
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write("module\n" + "".join(("public " if export else "") + f"import {name}\n"
+                                                 for name, export in imports))
+                files.append((mod, path))
+                expected.append(["plan", path, mod, reference(mod)])
+            expected.append(["result", "shape-plan", "green", len(files)])
+            args = s.manifest_args(ctx, "s54-shape-plan", files)
+            start = time.monotonic()
+            p = s.sandbox(ctx, [auditor, "shape-plan", *args], [("--ro-bind", trusted, trusted)], {}, fixture,
+                          15, "PROBE", "shape-plan")
+            elapsed = time.monotonic() - start
+            actual = [json.loads(line) for line in p.stdout.splitlines()]
+            return check("S54 形状计划：500 模块公开链、含环与私有边逐模块等价",
+                         p.returncode == 0 and actual == expected, r, f"{len(files)} 模块，{elapsed:.3f}s")
+        finally:
+            rmtree(r["work"])
 
     oracle_src = read(os.path.join(VERIFICATION, "must_green", "known-not-covered", "linarith-oracle-eval", "formal_math",
                                    "Chan", "Thm", "LinarithOracle.lean"))
@@ -2226,9 +2378,7 @@ MUTANTS = [
     ("最小挂载退化为只读宿主根", RUNNER,
      [('mounts += binds + [("--ro-bind", ctx.prefix, ctx.prefix)]',
        'mounts = binds + [("--ro-bind", ctx.prefix, ctx.prefix)]'),
-      ('return [b"bwrap", b"--size", os.fsencode(str(TMPFS_BYTES)), b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home",\n'
-       '            b"--dev", b"/dev", b"--proc", b"/proc",',
-       'return [b"bwrap", b"--ro-bind", b"/", b"/", b"--dev", b"/dev", b"--proc", b"/proc",')], "S22"),
+      ('return [b"bwrap", b"--size"', 'return [b"bwrap", b"--ro-bind", b"/", b"/", b"--size"')], "S22"),
     ("去掉「产物目录顶层只许内容根」（R16）", RUNNER,
      [('rel.rsplit("/", 1)[1].split(".")[0] not in ROOT_NAMES:', "False:")], "S20"),
     ("去掉目录项类型检查：符号链接、管道等（R3、R15）", RUNNER,
@@ -2403,6 +2553,19 @@ MUTANTS = [
     ("传递闭包漏查回到源模块之后的真实可达目标", RUNNER,
      [("if target_found is None and returns_to_source and dst != module:", "if False:")], "U3"),
     ("头部无宿主工作量上限", RUNNER, [("self.steps > CLOSURE_MAX_STEPS or ", "")], "S51"),
+    ("共享内存 tmpfs 无容量上限", RUNNER,
+     [('b"--size", os.fsencode(str(SHM_BYTES)), b"--tmpfs", b"/dev/shm",', 'b"--tmpfs", b"/dev/shm",')], "S52"),
+    ("沙箱根可写", RUNNER, [('b"--remount-ro", b"/", b"--remount-ro", b"/dev"', 'b"--remount-ro", b"/dev"')], "S52"),
+    ("沙箱 /dev 可写", RUNNER, [('b"--remount-ro", b"/dev"]', ']')], "S52"),
+    ("宿主 Git 不设 packedGitLimit", RUNNER, [('b"-c", b"core.packedGitLimit=256m", ', '')], "S42"),
+    ("宿主 Git 不经 prlimit", RUNNER,
+     [('return [PRLIMIT, kernel_limit(b"as", resource.RLIMIT_AS, GIT_MAX_AS_BYTES), b"--", *argv]', 'return argv')], "S42,S53"),
+    ("运行器不限制提交字节数", RUNNER, [("if size > MAX_COMMIT_BYTES:", "if False:")], "S53"),
+    ("运行器解析提交名时提前读正文", RUNNER,
+     [('b"--end-of-options", rev, ok=(0, 1)', 'b"--end-of-options", rev + b"^{commit}", ok=(0, 1)')], "S42"),
+    ("形状计划不继承下游分量的公开库", SHAPE,
+     [("seen := seen.insert dep\n            libs := Std.TreeSet.union libs exportedLibs[dep]!",
+       "seen := seen.insert dep")], "S54"),
 ]
 
 

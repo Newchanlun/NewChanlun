@@ -59,6 +59,10 @@ GIT_ENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "GIT_NO_RE
            "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1",
            "GIT_ALLOW_PROTOCOL": ""}
 GIT_PREFIX = (b"git", b"-c", b"protocol.allow=never")
+GIT_MEMORY_CONFIG = (b"-c", b"core.packedGitLimit=256m", b"-c", b"pack.windowMemory=128m",
+                     b"-c", b"core.deltaBaseCacheLimit=64m")
+GIT_MAX_AS_BYTES = 4 * 1024 * 1024 * 1024
+MAX_COMMIT_BYTES = 1 * 1024 * 1024
 TIMEOUT = {"git": 600, "precheck": 600, "auditor": 3600, "headers": 600, "shape": 3600, "build": 4 * 3600,
            "env": 3600}
 LIMIT = 400
@@ -67,6 +71,7 @@ STDOUT_LIMIT = 64 * 1024 * 1024
 STDERR_LIMIT = 64 * 1024 * 1024
 PIPE_CHUNK_BYTES = 64 * 1024
 TMPFS_BYTES = 256 * 1024 * 1024
+SHM_BYTES = 16 * 1024 * 1024
 BUILD_FILE_BYTES = 64 * 1024 * 1024
 PRLIMIT = b"/usr/bin/prlimit"
 SANDBOX_MAX_AS_BYTES = 64 * 1024**3  # Lean 编译 Chan.Smoke 时 32 GiB 的虚拟地址空间硬限仍不足。
@@ -347,32 +352,54 @@ def call(argv, timeout, code, tag, merge=False, disk_watch=None, *, proc_watch=F
 
 # ---- git 对象 ----
 
-def git_argv(ctx, *args):
-    return [*GIT_PREFIX, b"-C", ctx.repo, b"-c", b"advice.graftFileDeprecated=false", *args]
+def git_argv(ctx, *args, allow_one=False):
+    argv = [*GIT_PREFIX, *GIT_MEMORY_CONFIG]
+    if ctx is not None:
+        argv += [b"-C", ctx.repo, b"-c", b"advice.graftFileDeprecated=false"]
+    argv.extend(args)
+    if sys.platform == "linux":
+        if allow_one:
+            # prlimit 启动失败也退出 1；仅把已经执行的 Git 的退出 1 转为 42。
+            argv = [b"/bin/sh", b"-c", b'"$@"; case $? in 1) exit 42;; 42) exit 125;; *) exit $?;; esac',
+                    b"git-status", *argv]
+        return [PRLIMIT, kernel_limit(b"as", resource.RLIMIT_AS, GIT_MAX_AS_BYTES), b"--", *argv]
+    return argv
 
 
 def require_git():
-    p = call([*GIT_PREFIX, b"--version"], 60, "GIT_VERSION", "git", env=GIT_ENV)
+    p = call(git_argv(None, b"--version"), 60, "GIT", "git", env=GIT_ENV)
+    if p.returncode:
+        raise Fault("GIT", b"git", "git --version 退出 %d" % p.returncode)
     m = re.fullmatch(rb"git version ([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6})(?:[ .-][^\r\n]*)?",
                      p.stdout.strip())
-    if p.returncode or not m or tuple(map(int, m.groups())) < (2, 30, 0):
+    if not m or tuple(map(int, m.groups())) < (2, 30, 0):
         raise Fault("GIT_VERSION", "git", "只读离线验证需要 Git >= 2.30.0")
 
 
 def git(ctx, *args, data=None, ok=(0,)):
-    argv = git_argv(ctx, *args)
+    argv = git_argv(ctx, *args, allow_one=1 in ok)
     kw = {"input": data} if data is not None else {}
     p = call(argv, TIMEOUT["git"], "GIT", "git", env=GIT_ENV, **kw)
-    if p.returncode not in ok:
+    if sys.platform == "linux" and p.returncode == 1:
+        raise Fault("GIT", args[0], "Git 或 prlimit 退出 1")
+    rc = 1 if sys.platform == "linux" and 1 in ok and p.returncode == 42 else p.returncode
+    if rc not in ok:
         raise Fault("GIT", args[0], "git 退出 %d" % p.returncode)
-    return p.returncode, bytes(p.stdout)
+    return rc, bytes(p.stdout)
 
 
 def commit(ctx, rev):
-    rc, out = git(ctx, b"rev-parse", b"--verify", b"--quiet", b"--end-of-options", rev + b"^{commit}", ok=(0, 1))
+    # 解引用表达式（包括 Git ^{commit}）会读取对象正文或走历史；此处只解析名字。
+    if re.search(rb"[\^~:\x00-\x20\x7f]|@\{|\.\.", rev):
+        raise Fault("BAD_REV", rev, "要求直接指向提交的引用或对象名")
+    rc, out = git(ctx, b"rev-parse", b"--verify", b"--quiet", b"--end-of-options", rev, ok=(0, 1))
     if rc or not OID.fullmatch(out.strip()):
         raise Fault("BAD_REV", rev, "解析不出提交")
-    return out.strip()
+    oid = out.strip()
+    size = object_sizes(ctx, [oid], b"commit", bad_kind="BAD_REV")[oid]
+    if size > MAX_COMMIT_BYTES:
+        raise Fault("COMMIT_LIMIT", oid, "提交 %d 字节，超过 %d 字节上限" % (size, MAX_COMMIT_BYTES))
+    return oid
 
 
 def object_at(ctx, rev, path):
@@ -393,8 +420,8 @@ def tree(ctx, rev, path):
     return entries
 
 
-def blob_sizes(ctx, oids):
-    """先只读对象元数据；总量按写出的文件计，同一个 blob 写两次也计两次。"""
+def object_sizes(ctx, oids, kind, *, bad_kind="GIT"):
+    """仅仅读对象元数据，逐项核对对象名、类型和字节数。"""
     uniq = sorted(set(oids))
     if not all(OID.fullmatch(oid) for oid in uniq):
         raise Fault("GIT", b"cat-file", "对象名不合法")
@@ -405,12 +432,20 @@ def blob_sizes(ctx, oids):
     sizes = {}
     for oid, line in zip(uniq, out):
         head = line.split(b" ")
-        if len(head) != 3 or head[:2] != [oid, b"blob"] or not re.fullmatch(rb"[0-9]{1,20}", head[2]):
-            raise Fault("GIT", oid, "对象元数据无法解读或对象不是 blob")
-        size = int(head[2])
+        if len(head) != 3 or head[0] != oid or not re.fullmatch(rb"[0-9]{1,20}", head[2]):
+            raise Fault("GIT", oid, "对象元数据无法解读或对象缺失")
+        if head[1] != kind:
+            raise Fault(bad_kind, oid, "对象不是 " + kind.decode())
+        sizes[oid] = int(head[2])
+    return sizes
+
+
+def blob_sizes(ctx, oids):
+    """总量按写出的文件计，同一个 blob 写两次也计两次。"""
+    sizes = object_sizes(ctx, oids, b"blob")
+    for oid, size in sizes.items():
         if size > MAX_BLOB_BYTES:
             raise Fault("FETCH_LIMIT", oid, "单文件 %d 字节，超过 %d 字节上限" % (size, MAX_BLOB_BYTES))
-        sizes[oid] = size
     total = sum(sizes[oid] for oid in oids)
     if total > MAX_FETCH_BYTES:
         raise Fault("FETCH_LIMIT", b"cat-file", "待取文件共 %d 字节，超过 %d 字节上限" % (total, MAX_FETCH_BYTES))
@@ -620,8 +655,9 @@ def sandbox_mounts(ctx, binds):
             if any(inside(g, real) or inside(real, g) for g in ctx.repo_paths):
                 raise Fault("SANDBOX", src, "沙箱挂载与仓库检出或 git 目录重叠")
     return [b"bwrap", b"--size", os.fsencode(str(TMPFS_BYTES)), b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home",
-            b"--dev", b"/dev", b"--proc", b"/proc",
-            *(os.fsencode(a) for mount in mounts for a in mount)]
+            b"--dev", b"/dev", b"--size", os.fsencode(str(SHM_BYTES)), b"--tmpfs", b"/dev/shm",
+            b"--proc", b"/proc", *(os.fsencode(a) for mount in mounts for a in mount),
+            b"--remount-ro", b"/", b"--remount-ro", b"/dev"]
 
 
 def sandbox(ctx, argv, binds, env, cwd, timeout, code, tag, merge=False, disk_watch=None):

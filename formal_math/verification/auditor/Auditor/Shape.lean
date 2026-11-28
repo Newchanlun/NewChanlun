@@ -276,24 +276,86 @@ private def readHeader (path : String) :
   if msgs.hasErrors then throw (IO.userError s!"{path}: 文件头解析失败（第 4 步应已判红）")
   return (ctx, header, ps, msgs)
 
+/-- 两趟非递归 Kosaraju，只遍历被审模块之间的公开导入边；分量按拓扑序编号。 -/
+private def publicComponents (headers : Std.HashMap Name (Array Import)) :
+    Array (Array Name) × Std.HashMap Name Nat := Id.run do
+  let mut reverseEdges : Std.HashMap Name (List Name) := {}
+  for (mod, imports) in headers do
+    for imp in imports do
+      if imp.isExported && headers.contains imp.module then
+        reverseEdges := reverseEdges.insert imp.module (mod :: reverseEdges.getD imp.module [])
+  let mut seen : NameHashSet := {}
+  let mut finished : Array Name := #[]
+  for (mod, _) in headers do
+    if seen.contains mod then continue
+    let mut todo := #[(mod, false)]
+    while h : todo.size > 0 do
+      let (cur, leaving) := todo.back
+      todo := todo.pop
+      if leaving then
+        finished := finished.push cur
+      else if !seen.contains cur then
+        seen := seen.insert cur
+        todo := todo.push (cur, true)
+        for imp in headers.getD cur #[] do
+          if imp.isExported && headers.contains imp.module then
+            todo := todo.push (imp.module, false)
+
+  let mut components := #[]
+  let mut componentOf : Std.HashMap Name Nat := {}
+  for mod in finished.reverse do
+    if componentOf.contains mod then continue
+    let id := components.size
+    let mut members := #[]
+    let mut todo := #[mod]
+    componentOf := componentOf.insert mod id
+    while h : todo.size > 0 do
+      let cur := todo.back
+      todo := todo.pop
+      members := members.push cur
+      for next in reverseEdges.getD cur [] do
+        unless componentOf.contains next do
+          componentOf := componentOf.insert next id
+          todo := todo.push next
+    components := components.push members
+  return (components, componentOf)
+
+/-- 一个分量整体缓存公开传递库；外部库没有被审文件头，因此是叶节点。 -/
+private def publicLibraries (headers : Std.HashMap Name (Array Import))
+    (components : Array (Array Name)) (componentOf : Std.HashMap Name Nat) :
+    Array NameSet := Id.run do
+  let mut exportedLibs := Array.replicate components.size ({} : NameSet)
+  for offset in [:components.size] do
+    let id := components.size - 1 - offset
+    let mut libs : NameSet := {}
+    let mut seen : Std.HashSet Nat := {}
+    for mod in components[id]! do
+      for imp in headers.getD mod #[] do
+        unless imp.isExported do continue
+        match componentOf[imp.module]? with
+        | none => libs := libs.insert imp.module
+        | some dep =>
+          if dep != id && !seen.contains dep then
+            seen := seen.insert dep
+            libs := Std.TreeSet.union libs exportedLibs[dep]!
+    exportedLibs := exportedLibs.set! id libs
+  return exportedLibs
+
 /--
 一个文件在真实构建里会加载的库模块（不含 `Init`）。真实构建按模块制加载（`Lean.importModulesCore`）：
 文件自己的直接导入全部加载；被审模块 `B` 只以「私有」级别被加载，它的导入里只有 `public import` 继续往下传。
 -/
-private partial def libraries (headers : Std.HashMap Name (Array Import)) (mod : Name) : Array Name := Id.run do
+private def libraries (imports : Array Import) (componentOf : Std.HashMap Name Nat)
+    (exportedLibs : Array NameSet) : Array Name := Id.run do
   let mut libs : NameSet := {}
-  let mut seen : NameSet := {}
-  let mut todo : Array (Name × Bool) := #[(mod, true)]
-  while h : todo.size > 0 do
-    let (cur, root) := todo.back
-    todo := todo.pop
-    for imp in headers.getD cur #[] do
-      unless root || imp.isExported do continue
-      if headers.contains imp.module then
-        unless seen.contains imp.module do
-          seen := seen.insert imp.module
-          todo := todo.push (imp.module, false)
-      else libs := libs.insert imp.module
+  let mut seen : Std.HashSet Nat := {}
+  for imp in imports do
+    match componentOf[imp.module]? with
+    | none => libs := libs.insert imp.module
+    | some dep =>
+      unless seen.contains dep do
+        seen := seen.insert dep
+        libs := Std.TreeSet.union libs exportedLibs[dep]!
   return libs.toArray.qsort Name.lt
 
 /-- `shape-plan <模块> <路径> ...`：每个文件一行 `["plan", 路径, 模块, [库模块, ...]]`。 -/
@@ -303,8 +365,10 @@ public def plan (args : List String) : IO UInt32 := do
   for (mod, path) in files do
     let (_, header, _, _) ← readHeader path
     headers := headers.insert mod.toName (header.imports false)
+  let (components, componentOf) := publicComponents headers
+  let exportedLibs := publicLibraries headers components componentOf
   for (mod, path) in files do
-    let libs := libraries headers mod.toName
+    let libs := libraries (headers.getD mod.toName #[]) componentOf exportedLibs
     IO.println <| (Json.arr #[toJson "plan", toJson path, toJson mod,
       toJson (libs.map (·.toString))]).compress
   IO.println <| (Json.arr #[toJson "result", toJson "shape-plan", toJson "green",

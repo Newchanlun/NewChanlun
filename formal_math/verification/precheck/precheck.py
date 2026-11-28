@@ -3,6 +3,7 @@
 用法：precheck.py [--trusted-change-approved] <仓库> <基线提交> <被审提交> <分支名>；退出码 0 绿、1 红、2 无法判定。"""
 import os
 import re
+import resource
 import subprocess
 import sys
 from itertools import islice
@@ -50,6 +51,9 @@ GIT_ENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "GIT_NO_RE
            "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1",
            "GIT_ALLOW_PROTOCOL": ""}
 GIT_VERSION = re.compile(rb"git version ([0-9]+)\.([0-9]+)\.([0-9]+)(?:[ .-][^\r\n]*)?")
+PRLIMIT = b"/usr/bin/prlimit"
+GIT_MAX_AS_BYTES = 4 * 1024 * 1024 * 1024
+MAX_COMMIT_BYTES = 1 * 1024 * 1024
 MAX_TREE_BYTES = 16 * 1024 * 1024
 MAX_TOTAL_TREE_BYTES = 64 * 1024 * 1024
 MAX_TREE_ENTRIES = 200_000
@@ -64,10 +68,21 @@ class Fault(Exception):
 
 def git(repo, *args, ok=(0,), data=b"", prefix=None):
     """git 的标准错误原样透传；退出码不在 ok 内即运行故障。"""
-    argv = [b"git", b"-c", b"protocol.allow=never", b"-c", b"advice.graftFileDeprecated=false"]
+    argv = [b"git", b"-c", b"protocol.allow=never", b"-c", b"advice.graftFileDeprecated=false",
+            b"-c", b"core.packedGitLimit=256m", b"-c", b"pack.windowMemory=128m",
+            b"-c", b"core.deltaBaseCacheLimit=64m"]
     if repo is not None:
         argv.extend((b"-C", repo))
     argv.extend(args)
+    limited = sys.platform == "linux"
+    if limited:
+        _, hard = resource.getrlimit(resource.RLIMIT_AS)
+        effective = GIT_MAX_AS_BYTES if hard == resource.RLIM_INFINITY else min(GIT_MAX_AS_BYTES, hard)
+        if 1 in ok:
+            # prlimit 启动失败也退出 1；仅把已经执行的 Git 的退出 1 转为 42。
+            argv = [b"/bin/sh", b"-c", b'"$@"; case $? in 1) exit 42;; 42) exit 125;; *) exit $?;; esac',
+                    b"git-status", *argv]
+        argv = [PRLIMIT, b"--as=%d:%d" % (effective, effective), b"--", *argv]
     try:
         if prefix is None:
             p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE)
@@ -80,9 +95,12 @@ def git(repo, *args, ok=(0,), data=b"", prefix=None):
                     pass
     except OSError as e:
         raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
-    if p.returncode not in ok:
+    if limited and p.returncode == 1:
+        raise Fault("GIT", args[0], "Git 或 prlimit 退出 1")
+    rc = 1 if limited and 1 in ok and p.returncode == 42 else p.returncode
+    if rc not in ok:
         raise Fault("GIT", args[0], "git 退出 %d" % p.returncode)
-    return p.returncode, out
+    return rc, out
 
 
 def require_git():
@@ -92,7 +110,10 @@ def require_git():
 
 
 def resolve(repo, rev):
-    rc, out = git(repo, b"rev-parse", b"--verify", b"--quiet", b"--end-of-options", rev + b"^{commit}", ok=(0, 1))
+    # 解引用表达式（包括 Git ^{commit}）会读取对象正文或走历史；此处只解析名字。
+    if re.search(rb"[\^~:\x00-\x20\x7f]|@\{|\.\.", rev):
+        raise Fault("BAD_REV", rev, "要求直接指向提交的引用或对象名")
+    rc, out = git(repo, b"rev-parse", b"--verify", b"--quiet", b"--end-of-options", rev, ok=(0, 1))
     if rc or not OID.fullmatch(out.strip()):
         raise Fault("BAD_REV", rev, "解析不出提交")
     return out.strip()
@@ -100,6 +121,7 @@ def resolve(repo, rev):
 
 def root_tree(repo, commit):
     # ^{tree} 解引用会读取根树正文。直接从提交的首行取树对象名。
+    check_commits(repo, [commit])
     _, header = git(repo, b"cat-file", b"commit", commit, prefix=len(commit) + 6)
     oid = header[5:-1]
     if not header.startswith(b"tree ") or not header.endswith(b"\n") or len(oid) != len(commit) or not OID.fullmatch(oid):
@@ -131,6 +153,14 @@ def objects(repo, oids, sizes=None):
     if pos != len(data):
         raise Fault("GIT", b"cat-file", "cat-file 输出有多余字节")
     return found
+
+
+def check_commits(repo, oids, *, bad_kind="GIT"):
+    for oid, (kind, size) in objects(repo, oids).items():
+        if kind != b"commit":
+            raise Fault(bad_kind, oid, "对象不是提交")
+        if size > MAX_COMMIT_BYTES:
+            raise Fault("COMMIT_LIMIT", oid, "提交 %d 字节，超过 %d 字节上限" % (size, MAX_COMMIT_BYTES))
 
 
 def batches(items):
@@ -304,6 +334,7 @@ def shape(tree, red):
 def check(repo, base, head, branch, approved, red):
     require_git()
     base, head = resolve(repo, base), resolve(repo, head)
+    check_commits(repo, [base, head], bad_kind="BAD_REV")
     if git(repo, b"merge-base", b"--is-ancestor", base, head, ok=(0, 1))[0]:
         raise Fault("NOT_ANCESTOR", base, "基线不是被审提交的祖先")
     m = BRANCH.fullmatch(branch)

@@ -494,6 +494,9 @@ def build(tmp):
         f.write(b"module\n")
     # 缺失对象：整仓复制一份（测试仓库的对象都是松散对象），删掉绿例被审提交的根树对象。
     green = heads["proof 改 Thm"]
+    git(repo.path, "update-ref", "refs/heads/test-base", base)
+    git(repo.path, "update-ref", "HEAD", green)
+    git(repo.path, "tag", "-a", "-m", "test", "annotated", green)
     repo.corrupt = os.path.join(os.path.dirname(repo.path), b"corrupt")
     shutil.copytree(repo.path, repo.corrupt)
     tree = git(repo.corrupt, "rev-parse", green + "^{tree}").strip().decode()
@@ -511,6 +514,14 @@ def build(tmp):
     offline = """\
 if os.environ.get("GIT_ALLOW_PROTOCOL") != "" or "protocol.allow=never" not in argv:
     sys.exit("missing offline Git policy")
+for setting in ("core.packedGitLimit=256m", "pack.windowMemory=128m", "core.deltaBaseCacheLimit=64m"):
+    if not any(a == "-c" and b == setting for a, b in zip(argv, argv[1:])):
+        sys.exit("missing Git memory config: " + setting)
+if sys.platform == "linux":
+    import resource
+    soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+    if not 0 < soft == hard <= 4 * 1024**3:
+        sys.exit("Git address space is not capped")
 args = argv[:]
 while args and args[0] in ("-c", "-C"):
     args = args[2:]
@@ -518,10 +529,27 @@ if args == ["--version"]:
     print("git version 2.30.0 (Fixture Git)")
     sys.exit(0)
 if args[:1] == ["rev-parse"] and (len(args) != 5 or
-        args[1:4] != ["--verify", "--quiet", "--end-of-options"] or args[4].startswith("-")):
+        args[1:4] != ["--verify", "--quiet", "--end-of-options"] or args[4].startswith("-") or
+        any(token in args[4] for token in ("^", "~", ":", "@{", ".."))):
     sys.exit("rev-parse arguments outside the Git 2.30.0 whitelist: %r" % args)
 """
     repo.offline = git_fixture(tmp, "offline-git", offline)
+    repo.large_commit = {}
+    for label, rev in (("base", base), ("head", green)):
+        repo.large_commit[label] = git_fixture(tmp, "large-commit-" + label, f"""\
+args = argv[:]
+while args and args[0] in ("-c", "-C"):
+    args = args[2:]
+if args[:1] == ["merge-base"] or args[:2] == ["cat-file", "commit"]:
+    sys.exit("oversized commit reached history or body read")
+if args[:1] == ["cat-file"] and args[1].startswith("--batch-check"):
+    data = sys.stdin.buffer.read()
+    oid = {rev.encode()!r}
+    p = subprocess.run([git, *argv], input=data, stdout=subprocess.PIPE)
+    sys.stdout.buffer.write(b"".join(oid + b" commit 1048577\\n" if line.startswith(oid + b" ") else line
+                                    for line in p.stdout.splitlines(keepends=True)))
+    sys.exit(p.returncode)
+""")
     repo.old_git = git_fixture(tmp, "old-git", """\
 if argv[-1:] == ["--version"] and "-C" not in argv:
     print("git version 2.29.9")
@@ -589,9 +617,43 @@ def special(script, repo, base, heads):
         expect("%s cat-file %s 输出尾随多余字节" % (label, flag), run(script, [r, base, green, "proof/x"], env=wrapped_env),
                2, {"GIT"})
     argv = [r, base, green, "proof/x"]
-    expect("R5 Git 2.30.0 与双重离线限制、rev-parse 选项白名单", run(script, argv, env=repo.offline), 0, set())
+    expect("Git 2.30.0、离线策略与宿主 Git 内存限额", run(script, argv, env=repo.offline), 0, set())
+    for label, oid in (("base", base), ("head", green)):
+        got = run(script, argv, env=repo.large_commit[label])
+        expect(f"R8 {label} 超限：不遍历历史、不读正文", got, 2, {"COMMIT_LIMIT"}, oid.encode() in got[2])
+    root_guard = """\
+import os, runpy, sys
+m = runpy.run_path(sys.argv[1])
+try:
+    m["root_tree"](os.fsencode(sys.argv[2]), os.fsencode(sys.argv[3]))
+except m["Fault"] as f:
+    m["emit"](2, b"FAULT", *f.args)
+    raise SystemExit(2)
+"""
+    expect("R8 单独读取根树前仍拒绝超大提交", run(script, [r, green], env=repo.large_commit["head"],
+           py=("-c", root_guard)), 2, {"COMMIT_LIMIT"})
+    if sys.platform == "linux":
+        for name, executable in (("missing", b"/no-such-fm-prlimit"), ("failed", b"/usr/bin/false")):
+            # 专门检查 prlimit 退出 1 不会被解释为一次有效的祖先检查。
+            fail_launch = """\
+import runpy, sys
+main = runpy.run_path(sys.argv[1])["main"]
+g = main.__globals__
+real_run = g["subprocess"].run
+def launch(argv, **kw):
+    if b"merge-base" in argv:
+        assert argv[0] == b"/usr/bin/prlimit" and argv[1].startswith(b"--as=") and argv[2] == b"--"
+        argv = [%r, *argv[1:]]
+    return real_run(argv, **kw)
+g["subprocess"].run = launch
+raise SystemExit(main(sys.argv[1:]))
+""" % executable
+            expect(f"R8 Git 限额 {name}：中止，不降级", run(script, argv, py=("-c", fail_launch)), 2, {"GIT"})
     got = run(script, argv, env=repo.old_git)
     expect("R5 Git 2.29.9 被拒且不读取对象", got, 2, {"GIT_VERSION"}, b"old Git" not in got[2])
+    expect("R8 直接引用可用", run(script, [r, "refs/heads/test-base", "HEAD", "proof/x"], env=repo.offline), 0, set())
+    expect("R8 不解引用附注标签", run(script, [r, base, "annotated", "proof/x"]), 2, {"BAD_REV"})
+    expect("R8 解析前拒绝历史表达式", run(script, [r, base, "HEAD~1", "proof/x"], env=repo.offline), 2, {"BAD_REV"})
     wrong = heads["目录条目指向内容恰似树的 blob"]
     expect("R4 超限 blob 冒充目录：只读元数据", run(script, [r, base, wrong, "proof/x"], env=repo.blob_metadata),
            1, {"TREE_FORM", "EMPTY_TREE"})
@@ -735,6 +797,12 @@ MUTANTS = [
     ("R5 放行低于 Git 2.30.0 的版本", "< (2, 30, 0)", "< (2, 29, 9)"),
     ("R4 去掉 Git 传输协议环境白名单", ',\n           "GIT_ALLOW_PROTOCOL": ""', ""),
     ("R4 去掉 Git 协议配置封锁", ', b"-c", b"protocol.allow=never"', ""),
+    ("R8 先遍历历史、后检查提交大小", '    check_commits(repo, [base, head], bad_kind="BAD_REV")\n', ""),
+    ("R8 读提交正文前不检查提交大小", "    check_commits(repo, [commit])\n", ""),
+    ("R8 去掉提交大小上限", "if size > MAX_COMMIT_BYTES:", "if False:"),
+    ("R8 Git 不设 packedGitLimit", 'b"-c", b"core.packedGitLimit=256m", ', ""),
+    ("R8 解析提交名时提前读正文", 'b"--end-of-options", rev, ok=(0, 1)', 'b"--end-of-options", rev + b"^{commit}", ok=(0, 1)'),
+    *([("R8 Git 不经 prlimit", 'limited = sys.platform == "linux"', "limited = False")] if sys.platform == "linux" else []),
 ]
 
 
