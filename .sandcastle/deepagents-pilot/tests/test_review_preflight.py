@@ -3406,6 +3406,51 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 False,
             ),
             (
+                "unkeyed_added_message_not_cancelled_by_unrelated_done_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","item":{"type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"type":"function_call","name":"sh","arguments":"{}","status":"completed"}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "done_completed_regressing_in_incomplete_terminal_rejected",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"m_done_inc","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"step1"}]}}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","output":[{"id":"m_done_inc","type":"message","role":"assistant","status":"in_progress","content":[]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "done_completed_preserved_while_second_item_incomplete_allowed",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"m_done_ok","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"step1"}]}}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","output":[{"id":"m_done_ok","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"step1"}]},{"id":"m_cut","type":"message","role":"assistant","status":"incomplete","content":[]}]}}\n\n'
+                ),
+                True,
+            ),
+            (
+                "delta_conflicting_item_id_at_bound_output_index_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_d1","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"msg_other","output_index":0,"delta":"hi"}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_d1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hi"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_d1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hi"}]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "delta_matching_item_id_and_output_index_allowed",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_d2","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"msg_d2","output_index":0,"delta":"hi"}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_d2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hi"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_d2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hi"}]}]}}\n\n'
+                ),
+                True,
+            ),
+            (
                 "message_with_tool_specific_searching_status_rejected",
                 (
                     b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_s","type":"message","role":"assistant","status":"searching","content":[]}}\n\n'

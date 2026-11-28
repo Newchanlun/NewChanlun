@@ -10586,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..c202e86 100644
+index e69de29..605b727 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15635 @@
+@@ -0,0 +1,15668 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -17226,6 +17226,25 @@ index e69de29..c202e86 100644
 +					c.taintStreamAnomaly()
 +					return
 +				}
++				if canonKey != "" {
++					if doneRec, wasDone := t.doneItems[canonKey]; wasDone {
++						if !doneItemMatchesOutputItem(doneRec, item) {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++					}
++					if _, wasFailed := t.failedItemKeys[canonKey]; wasFailed && !isIrreversibleFailureItemStatus(item.Status) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++					if _, wasIncomplete := t.incompleteItemKeys[canonKey]; wasIncomplete && item.Status != "incomplete" {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
 +			}
 +		}
 +		t.sawFailure = true
@@ -21259,6 +21278,20 @@ index e69de29..c202e86 100644
 +	}
 +	if !isExactPrivateRootStat(childSt) {
 +		return fmt.Errorf("existing receipt root %q must be a 0700 directory owned by current user: %w", cleanRoot, ErrUnavailable)
++	}
++	rootFD, openRootErr := unix.Openat(int(parentFD.Fd()), base, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
++	runtime.KeepAlive(parentFD)
++	if openRootErr != nil {
++		return fmt.Errorf("cannot open existing receipt root %q: %w", cleanRoot, ErrUnavailable)
++	}
++	defer func() { _ = unix.Close(rootFD) }()
++	var pinnedRootSt unix.Stat_t
++	if unix.Fstat(rootFD, &pinnedRootSt) != nil || !isExactPrivateRootStat(pinnedRootSt) ||
++		pinnedRootSt.Dev != childSt.Dev || pinnedRootSt.Ino != childSt.Ino {
++		return fmt.Errorf("existing receipt root %q changed or failed 0700 verification: %w", cleanRoot, ErrUnavailable)
++	}
++	if accessErr := unix.Faccessat(rootFD, ".", unix.W_OK|unix.X_OK, unix.AT_EACCESS); accessErr != nil {
++		return fmt.Errorf("existing receipt root %q is not writable by current user: %w", cleanRoot, ErrUnavailable)
 +	}
 +	return nil
 +}
@@ -26226,10 +26259,10 @@ index e69de29..c202e86 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..39a5b9d 100644
+index e69de29..6ae804b 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,21564 @@
+@@ -0,0 +1,21664 @@
 +package preflightreceipt
 +
 +import (
@@ -47791,6 +47824,106 @@ index e69de29..39a5b9d 100644
 +		}
 +		if got := fi.Mode() & (os.ModePerm | os.ModeSetuid | os.ModeSetgid | os.ModeSticky); got != 0700 {
 +			t.Fatalf("newRoot under setgid parent mode = %#o, want exact 0700", got)
++		}
++	})
++
++	// 4. Astra P1 #1 (PR #2280 R110): if an item was already completed via output_item.done,
++	//    a subsequent failure snapshot (e.g. response.incomplete) regressing that item back to
++	//    in_progress or mutating its content digest MUST taint the launch so a retry cannot seal,
++	//    whereas preserving the completed item while a second item is incomplete remains retryable.
++	t.Run("failure_snapshot_regressing_or_mutating_completed_item_taints_launch", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r110-fail-done-regress")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatal(err)
++		}
++		doneItem := `{"id":"msg_done_0","type":"message","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"step-1"}]}`
++		cases := []struct {
++			name      string
++			failFrame string
++			wantValid bool
++			wantSeal  SealStatus
++		}{
++			{
++				name:      "completed_item_regressed_to_in_progress",
++				failFrame: `{"type":"response.incomplete","response":{"id":"r_dr1","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"msg_done_0","type":"message","role":"assistant","phase":"commentary","status":"in_progress","content":[]}]}}`,
++				wantValid: false,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "completed_item_mutated_content_digest",
++				failFrame: `{"type":"response.incomplete","response":{"id":"r_dr2","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"msg_done_0","type":"message","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"tampered"}]}]}}`,
++				wantValid: false,
++				wantSeal:  SealRejected,
++			},
++			{
++				name:      "completed_item_preserved_while_second_item_incomplete_retryable",
++				failFrame: fmt.Sprintf(`{"type":"response.incomplete","response":{"id":"r_dr3","model":"gpt-6.2-sol","status":"incomplete","output":[%s,{"id":"msg_inc_1","type":"message","role":"assistant","phase":"final_answer","status":"incomplete","content":[{"type":"output_text","text":"cut"}]}]}}`, doneItem),
++				wantValid: true,
++				wantSeal:  SealOK,
++			},
++		}
++		for i, tc := range cases {
++			launch := fmt.Sprintf("review-e1100001-2222-4333-8444-%012d", i+1)
++			sess := fmt.Sprintf("11111111-2222-4333-8444-%012d", i+9501)
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s BeginReview: %v", tc.name, err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s Start: %v", tc.name, err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("%s Do: %v", tc.name, err)
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			_ = resp.Body.Close()
++			if !col.ValidateStrictEvent("response.output_item.done", true, []byte(`{"type":"response.output_item.done","output_index":0,"item":`+doneItem+`}`)) {
++				t.Fatalf("%s done frame failed", tc.name)
++			}
++			if got := col.ValidateStrictEvent("response.incomplete", true, []byte(tc.failFrame)); got != tc.wantValid {
++				t.Fatalf("%s ValidateStrictEvent(incomplete) = %v, want %v", tc.name, got, tc.wantValid)
++			}
++			ex.End()
++			col.Complete(false)
++			col.HandlerDone(false)
++
++			if tc.wantSeal == SealRejected {
++				if _, _, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol"); !errors.Is(err, ErrUnavailable) {
++					t.Fatalf("%s retry BeginReview = %v, want ErrUnavailable", tc.name, err)
++				}
++			} else {
++				ctx2, col2, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("%s retry BeginReview: %v", tc.name, err)
++				}
++				ctx2, ex2, err := col2.Start(ctx2, "codex", "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("%s retry Start: %v", tc.name, err)
++				}
++				cl2 := httptransport.Decorate(ctx2, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++					return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++				})})
++				req2, _ := http.NewRequestWithContext(ctx2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++				resp2, err := cl2.Do(req2)
++				if err != nil {
++					t.Fatalf("%s retry Do: %v", tc.name, err)
++				}
++				_, _ = io.Copy(io.Discard, resp2.Body)
++				_ = resp2.Body.Close()
++				observeStrictSSEForTest(col2, []byte(validRetrySSE))
++				ex2.End()
++				col2.Complete(true)
++				col2.HandlerDone(true)
++			}
++			if st := SealReview(root, launch, sess); st != tc.wantSeal {
++				t.Fatalf("%s SealReview = %v, want %v", tc.name, st, tc.wantSeal)
++			}
 +		}
 +	})
 +}

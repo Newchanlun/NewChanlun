@@ -527,7 +527,7 @@ def _output_item_has_invalid_structure(item: object) -> bool:
 def _bind_output_item(
     iid: str | None,
     idx: int | None,
-    item_type: str,
+    item_type: str | None,
     item_id_to_idx: dict[str, int],
     idx_to_item_id: dict[int, str],
     item_type_by_id: dict[str, str],
@@ -542,16 +542,26 @@ def _bind_output_item(
         idx_to_item_id[idx] = iid
     eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
     eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
-    if eff_id is not None:
-        prev_t = item_type_by_id.get(eff_id)
-        if prev_t is not None and prev_t != item_type:
+    if item_type is not None:
+        if eff_id is not None:
+            prev_t = item_type_by_id.get(eff_id)
+            if prev_t is not None and prev_t != item_type:
+                return False
+            item_type_by_id[eff_id] = item_type
+        if eff_idx is not None:
+            prev_t = item_type_by_idx.get(eff_idx)
+            if prev_t is not None and prev_t != item_type:
+                return False
+            item_type_by_idx[eff_idx] = item_type
+    elif eff_id is not None and eff_idx is not None:
+        prev_id_t = item_type_by_id.get(eff_id)
+        prev_idx_t = item_type_by_idx.get(eff_idx)
+        if prev_id_t is not None and prev_idx_t is not None and prev_id_t != prev_idx_t:
             return False
-        item_type_by_id[eff_id] = item_type
-    if eff_idx is not None:
-        prev_t = item_type_by_idx.get(eff_idx)
-        if prev_t is not None and prev_t != item_type:
-            return False
-        item_type_by_idx[eff_idx] = item_type
+        if prev_id_t is not None:
+            item_type_by_idx[eff_idx] = prev_id_t
+        elif prev_idx_t is not None:
+            item_type_by_id[eff_id] = prev_idx_t
     return True
 
 
@@ -1293,9 +1303,9 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             has_response_dict = False
             seen_response_id: str | None = None
             saw_failed_output_item = False
+            saw_unkeyed_pending_item = False
             pending_item_ids: set[str] = set()
             pending_item_indices: set[int] = set()
-            pending_unkeyed_items = 0
             done_item_ids: set[str] = set()
             done_item_indices: set[int] = set()
             item_id_to_idx: dict[str, int] = {}
@@ -1411,8 +1421,9 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         else:
                                             for pos, it in enumerate(raw_output):
                                                 assert isinstance(it, dict)
+                                                iid = _valid_item_id(it)
                                                 if not _bind_output_item(
-                                                    _valid_item_id(it),
+                                                    iid,
                                                     pos,
                                                     it["type"],
                                                     item_id_to_idx,
@@ -1421,6 +1432,13 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     item_type_by_idx,
                                                 ):
                                                     detail = "response.incomplete 输出项身份或类型冲突"
+                                                    break
+                                                eff_id = iid if iid is not None else idx_to_item_id.get(pos)
+                                                already_done = (eff_id is not None and eff_id in done_item_ids) or (
+                                                    pos in done_item_indices
+                                                )
+                                                if already_done and "status" in it and it.get("status") != "completed":
+                                                    detail = "response.incomplete 已完成输出项状态回退"
                                                     break
                                 if detail is None and terminal == "response.completed":
                                     if saw_failed_output_item:
@@ -1435,7 +1453,6 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         ):
                                             detail = "response.completed 包含失败或未完成输出项"
                                         else:
-                                            unmatched_completed = 0
                                             for pos, it in enumerate(raw_output):
                                                 assert isinstance(it, dict)
                                                 iid = _valid_item_id(it)
@@ -1450,25 +1467,13 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 ):
                                                     detail = "response.completed 输出项身份或类型冲突"
                                                     break
-                                                matched_known = False
                                                 if iid is not None:
-                                                    if iid in pending_item_ids or iid in done_item_ids:
-                                                        matched_known = True
                                                     pending_item_ids.discard(iid)
-                                                if pos in pending_item_indices or pos in done_item_indices:
-                                                    matched_known = True
                                                 pending_item_indices.discard(pos)
                                                 if iid is None and pos in idx_to_item_id:
-                                                    mapped_id = idx_to_item_id[pos]
-                                                    if mapped_id in pending_item_ids or mapped_id in done_item_ids:
-                                                        matched_known = True
-                                                    pending_item_ids.discard(mapped_id)
-                                                if not matched_known:
-                                                    unmatched_completed += 1
-                                            if detail is None and pending_unkeyed_items > 0:
-                                                pending_unkeyed_items = max(0, pending_unkeyed_items - unmatched_completed)
+                                                    pending_item_ids.discard(idx_to_item_id[pos])
                                     if detail is None and (
-                                        pending_item_ids or pending_item_indices or pending_unkeyed_items > 0
+                                        pending_item_ids or pending_item_indices or saw_unkeyed_pending_item
                                     ):
                                         detail = "response.completed 存在未收尾的已开始输出项"
                                 # 终态数据不等于代理 lifecycle 已收尾；读到 EOF 才关闭连接。
@@ -1523,8 +1528,6 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         if eff_idx is not None:
                                             done_item_indices.add(eff_idx)
                                             pending_item_indices.discard(eff_idx)
-                                        if iid is None and idx is None and pending_unkeyed_items > 0:
-                                            pending_unkeyed_items -= 1
                                 elif ev_type == "response.output_item.added":
                                     ev_item = event.get("item")
                                     if _output_item_has_invalid_structure(ev_item):
@@ -1563,13 +1566,56 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             elif eff_idx is not None:
                                                 pending_item_indices.add(eff_idx)
                                             else:
-                                                pending_unkeyed_items += 1
-                                elif isinstance(ev_type, str) and (
-                                    ev_type.endswith(".failed")
-                                    or ev_type.endswith(".cancelled")
-                                    or ev_type.endswith(".canceled")
-                                ):
-                                    saw_failed_output_item = True
+                                                saw_unkeyed_pending_item = True
+                                else:
+                                    if isinstance(ev_type, str) and (
+                                        ev_type.endswith(".failed")
+                                        or ev_type.endswith(".cancelled")
+                                        or ev_type.endswith(".canceled")
+                                    ):
+                                        saw_failed_output_item = True
+                                    if "item_id" in event:
+                                        raw_ev_iid = event["item_id"]
+                                        if not isinstance(raw_ev_iid, str) or not raw_ev_iid.strip():
+                                            detail = "SSE 增量事件 item_id 非法"
+                                            break
+                                        ev_iid: str | None = raw_ev_iid
+                                    else:
+                                        ev_iid = None
+                                    if "output_index" in event:
+                                        ev_idx = _valid_output_index(event["output_index"])
+                                        if ev_idx is None:
+                                            detail = "SSE 增量事件 output_index 非法"
+                                            break
+                                    else:
+                                        ev_idx = None
+                                    if ev_iid is not None or ev_idx is not None:
+                                        if not _bind_output_item(
+                                            ev_iid,
+                                            ev_idx,
+                                            None,
+                                            item_id_to_idx,
+                                            idx_to_item_id,
+                                            item_type_by_id,
+                                            item_type_by_idx,
+                                        ):
+                                            detail = "SSE 增量事件身份与 output_index 冲突"
+                                            break
+                                        eff_id = ev_iid if ev_iid is not None else (
+                                            idx_to_item_id.get(ev_idx) if ev_idx is not None else None
+                                        )
+                                        eff_idx = ev_idx if ev_idx is not None else (
+                                            item_id_to_idx.get(ev_iid) if ev_iid is not None else None
+                                        )
+                                        if (eff_id is not None and eff_id in done_item_ids) or (
+                                            eff_idx is not None and eff_idx in done_item_indices
+                                        ):
+                                            detail = "已完成输出项后出现多余增量事件"
+                                            break
+                                        if eff_id is not None:
+                                            pending_item_ids.add(eff_id)
+                                        elif eff_idx is not None:
+                                            pending_item_indices.add(eff_idx)
                                 if isinstance(raw_inner, dict) and isinstance(raw_inner.get("output"), list):
                                     bad_snap = False
                                     for pos, it in enumerate(raw_inner["output"]):
