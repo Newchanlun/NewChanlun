@@ -146,7 +146,7 @@ def test_new_head_after_push_gets_its_own_review(lane):
 
 
 def test_main_advance_does_not_rereview_the_same_head(lane):
-    """F4：「已审完」按 head 判定；main 前进不把同一 head 拉回 pending、不重开双审。"""
+    """main 前进不重开同 head 双审，但旧 base 的完成不能代表当前坐标已审完。"""
     sweep, host, _ = make(lane)
     sweep.tick()
     git(lane.source, "checkout", "-q", "-b", "main-next", lane.gateway.pr["base"]["sha"])
@@ -155,7 +155,7 @@ def test_main_advance_does_not_rereview_the_same_head(lane):
     git(lane.source, "commit", "-qm", "main moved")
     lane.gateway.pr["base"]["sha"] = git(lane.source, "rev-parse", "HEAD")
     git(lane.source, "checkout", "-q", lane.gateway.pr["head"]["sha"])
-    assert acts(sweep.tick()) == ["done"]
+    assert acts(sweep.tick()) == ["needs-reconcile"]
     assert len(host.spawned) == 1 and lane.gateway.sent == ["pending", "success"]
 
 
@@ -370,7 +370,7 @@ def test_head_advance_between_child_admission_and_external_review_does_not_regis
 
     monkeypatch.setattr(ext, "load_identity", lambda *a: None)
     monkeypatch.setattr(ext, "GitHubAppClient", lambda *a, **k: nullcontext(SimpleNamespace(verify=advance_on_app_verify)))
-    monkeypatch.setattr(ext, "RepoGateway", lambda _: lane.gateway)
+    monkeypatch.setattr(ext, "ReviewGateway", lambda _: lane.gateway)
     monkeypatch.setattr(ext, "ExternalReview", lambda _: lane)
     assert module.run_review(["--pr", "1810", "--attempt", "1", "--expect-head", expected, "--private-key", "/k"],
                              github) == 2
@@ -491,6 +491,9 @@ def test_rejected_child_does_not_spend_resume_but_entered_child_does(
     assert not list(sweep.folder.glob("*.reconcile.json"))
     child.open_pulls = FakeGitHub(lane).open_pulls
     child.states.clear()
+    assert acts(sweep.tick()) == ["resume-dispatch-backoff"]
+    retry_at = sweep.now() + module.timedelta(seconds=module.LAUNCH_BACKOFF_SECONDS)
+    sweep.now = lambda: retry_at
     assert acts(sweep.tick()) == [f"resume-{work}"]
     assert exits == [3, 2 if execution_fails else 0]
     assert list(sweep.folder.glob("*.resumes"))
@@ -665,7 +668,7 @@ def test_main_advance_then_catch_up_costs_no_extra_model_calls(lane, env):
     lane.gateway.pr["head"]["sha"] = first               # update 落地前：PR 仍是旧 head，落后
     github.states[1810] = {"mergeable_state": "behind"}
     actions = sweep.tick()
-    assert acts(actions) == ["done", "check-report"] and github.calls == []
+    assert acts(actions) == ["needs-reconcile", "check-report"] and github.calls == []
     lane.gateway.pr["head"]["sha"] = caught_up
     github.states[1810] = {"mergeable_state": "clean"}
     actions = sweep.tick()
@@ -1837,32 +1840,39 @@ def _gh_fake(statuses, checks, *, apps=None, puts=None, state=CHECK_STATE, overr
             return "{}"
         if path.endswith("/pulls/1810"):
             return json.dumps(_pull_original(state))
+
+        def page_response(pages):
+            assert args[:4] == ("api", "-i", "--hostname", "github.com")
+            request, page_arg = path.rsplit("&page=", 1)
+            page = int(page_arg)
+            url = f"https://api.github.com/{request}"
+            link = (f'<{url}&page={page + 1}>; rel="next", <{url}&page={len(pages)}>; rel="last"'
+                    if page < len(pages) else None)
+            return _http_page(pages[page - 1], link=link)
+
         if "/statuses?" in path:
-            return "\n".join(json.dumps(x) for x in statuses)
+            return page_response([statuses])
         verb = path.partition("?")[0]
         if verb in overrides:
-            assert "--paginate" in args and "--slurp" in args
-            return json.dumps(overrides[verb])
+            return page_response(overrides[verb])
         if "/pulls?" in path:
-            assert "--paginate" in args and "--slurp" in args and "state=all" in path and "%2F" in path
-            return json.dumps([[_pull_original(state)]])
+            assert "state=all" in path and "%2F" in path
+            return page_response([[_pull_original(state)]])
         if "/timeline?" in path:
-            assert "--paginate" in args and "--slurp" in args
-            return "[[]]"
+            return page_response([[{"event": "committed", "sha": state["head"]}]])
         if "/actions/workflows/" in path:
-            assert "--paginate" in args and "--slurp" in args and f"head_sha={state['head']}" in path
+            assert f"head_sha={state['head']}" in path
             workflow = path.split("/workflows/")[1].partition("/")[0]
             runs = [run for _, run, _ in checks if (run.get("path") or "").endswith(f"/{workflow}")]
             # 每页只放一个 run，防止读取器只看第一页。
-            return json.dumps([{"workflow_runs": [run], "total_count": len(runs)} for run in runs]
-                              or [{"workflow_runs": [], "total_count": 0}])
+            return page_response([{"workflow_runs": [run], "total_count": len(runs)} for run in runs]
+                                 or [{"workflow_runs": [], "total_count": 0}])
         if "/actions/runs/" in path:
             suffix = path.split("/actions/runs/")[1].partition("?")[0]
             run_id, _, rest = suffix.partition("/")
             if rest:
-                assert "--paginate" in args and "--slurp" in args
                 jobs = [job for _, run, job in checks if str(run["id"]) == run_id]
-                return json.dumps([{"jobs": jobs, "total_count": len(jobs)}])
+                return page_response([{"jobs": jobs, "total_count": len(jobs)}])
             return json.dumps(next(run for _, run, _ in checks if str(run["id"]) == run_id))
         if "/check-runs/" in path:
             return json.dumps(next(check for check, _, _ in checks if str(check["id"]) == path.rsplit("/", 1)[1]))
@@ -1874,7 +1884,7 @@ def _gh_fake(statuses, checks, *, apps=None, puts=None, state=CHECK_STATE, overr
 def _review_record(state=CHECK_STATE, number=1810):
     description = f"run={RUN_UUID} b={state['base'][:12]} h={state['head'][:12]} success"
     target = {"run_id": RUN_UUID, "repository_id": state["repository_id"], "pr_number": number,
-              "base_sha": state["base"], "head_sha": state["head"]}
+              "base_sha": state["base"], "head_sha": state["head"], "registered_at_ns": 1}
     status = {"id": 60106514448, "context": "deepagents/review", "state": "success",
               "description": description, "creator": {"login": REVIEW_BOT, "type": "Bot"},
               "created_at": "2026-11-28T13:03:35Z", "updated_at": "2026-11-28T13:03:38Z"}
@@ -2089,7 +2099,7 @@ def test_target_history_does_not_read_legacy_events_endpoint(transition, monkeyp
     monkeypatch.setattr(sweep.github.checks.__self__, "_gh", read)
     report = next(a for a in sweep.tick() if a["action"] == "check-report")
     assert report["checks"]["ci-ok"] == report["checks"]["DevSkim"] == "success"
-    assert calls == [f"repos/{REPOSITORY}/issues/1810/timeline?per_page=100"] and puts == []
+    assert calls == [f"repos/{REPOSITORY}/issues/1810/timeline?per_page=100&page=1"] and puts == []
 
 
 def test_same_ref_closed_pr_targeting_other_base_refuses_actions_evidence(transition, monkeypatch):
@@ -2353,7 +2363,7 @@ def stub_review_app(lane, monkeypatch, verify=lambda: None):
     ext = module.external_review
     monkeypatch.setattr(ext, "load_identity", lambda *a: None)
     monkeypatch.setattr(ext, "GitHubAppClient", lambda *a, **k: nullcontext(SimpleNamespace(verify=verify)))
-    monkeypatch.setattr(ext, "RepoGateway", lambda _: lane.gateway)
+    monkeypatch.setattr(ext, "ReviewGateway", lambda _: lane.gateway)
     monkeypatch.setattr(ext, "ExternalReview", lambda _: lane)
     monkeypatch.setattr(module, "STATE_ROOT", lane.state_root)
 
@@ -2875,8 +2885,212 @@ def test_transient_app_admission_preserves_one_shot_resume_for_same_run(lane, mo
     assert exits == [2] and not success.exists() and not marker.exists()
     assert not list(sweep.folder.glob("*.reconcile.json"))
     assert lane.status(1810) == [before]
+    assert acts(sweep.tick()) == ["resume-dispatch-backoff"]
+    retry_at = sweep.now() + module.timedelta(seconds=module.LAUNCH_BACKOFF_SECONDS)
+    sweep.now = lambda: retry_at
     assert acts(sweep.tick()) == [f"resume-{work}"]
     assert exits == [2, 0] and marker.exists()
     [after] = lane.status(1810)
     assert after["target"] == target and after["outcome"]["publication"]["state"] == "success"
     assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("new_state", ["not-yet-pending", "visible-pending", "finished-without-receipt"])
+def test_old_pass_never_finishes_a_newer_registration(lane, monkeypatch, new_state):
+    # attempt 编号不是登记水位；较晚登记的合法重审可以用较低的号码。
+    lane.review_pr(1810, 12)
+    with monkeypatch.context() as fault:
+        if new_state == "not-yet-pending":
+            def quota():
+                raise _external_review.EffectPending("额度不足")
+            fault.setattr(lane, "admit_quota", quota)
+        elif new_state == "visible-pending":
+            def interrupted(*_):
+                raise _external_review.EffectPending("pending 已确认，尚无结论")
+            fault.setattr(lane, "run_reviewers", interrupted)
+        else:
+            def after_write():
+                if lane.gateway.sent[-1] == "success":
+                    raise _external_review.OutcomeUnknown("终态已到达，尚未写收据")
+            fault.setattr(lane.gateway, "after_write", after_write)
+            def only_first_status():
+                return lane.gateway.rows[0]["state"] == "success"
+            statuses = lane.gateway.statuses
+            fault.setattr(lane.gateway, "statuses", lambda sha: statuses(sha)[1:] if only_first_status() else statuses(sha))
+        with pytest.raises(_external_review.EffectPending):
+            lane.review_pr(1810, 2)
+    sweep, host, github = make(lane, auto_merge=True)
+    cli = module.GhCli(REPOSITORY)
+    state = {**CHECK_STATE, **github.pr(1810)}
+    checks = [_run("DevSkim", state, check_id=1), _run("ci-ok", state, check_id=2)]
+    def read(*args):
+        statuses = [{**row, "creator": {"login": REVIEW_BOT, "type": "Bot"}}
+                    for row in lane.gateway.statuses(state["head"])]
+        return _gh_fake(statuses, checks, state=state, apps={"newchanlun-review-gate": 5664795})(*args)
+    monkeypatch.setattr(cli, "_gh", read)
+    _wire_status(monkeypatch, github, cli)
+    monkeypatch.setattr(github, "checks", lambda n, st, b, runs: cli.checks(n, {**state, **st}, b, runs))
+    actions = sweep.tick()
+    expected = "resume-publish" if new_state == "finished-without-receipt" else "resume-review"
+    assert acts(actions) == [expected, "check-report"]
+    assert next(a["checks"]["deepagents/review"] for a in actions if a["action"] == "check-report") == "pending"
+    assert host.spawned == [(1810, 2, state["head"])]
+    after = sweep.tick()
+    assert acts(after) == ["done", "check-report"]
+    assert next(a["checks"]["deepagents/review"] for a in after if a["action"] == "check-report") == "success"
+
+
+@pytest.mark.parametrize("truncated", [False, True])
+def test_sweep_retains_first_page_last_even_without_second_page_link(lane, monkeypatch, truncated):
+    sweep, host, github = make(lane, run=False)
+    _more_pulls(lane, github, [1811, 1812])
+    known, mounted = github.extra_pulls
+    mounted["auto_merge"] = {}
+    if truncated:
+        known["auto_merge"] = {}  # 已看到的挂载仍要撤销。
+    cli = module.GhCli(REPOSITORY)
+    pages = []
+    url = f"https://api.github.com/repositories/{module.REPOSITORY_ID}/pulls"
+    def read(*args):
+        page = int(args[-1].rsplit("=", 1)[1])
+        pages.append(page)
+        if page == 1:
+            return _http_page([lane.gateway.pr], link=f'<{url}?page=2>; rel="next", <{url}?page=3>; rel="last"')
+        if page == 2:
+            return _http_page([known], next_page=None if truncated else 3)
+        assert not truncated and page == 3
+        return _http_page([mounted])
+    monkeypatch.setattr(cli, "_gh", read)
+    monkeypatch.setattr(github, "open_pulls", cli.open_pulls)
+    if truncated:
+        with pytest.raises(SourceUnreadable, match="分页矛盾"):
+            sweep.tick()
+        assert pages == [1, 2] and github.calls == [("disable", 1811)]
+    else:
+        assert acts(sweep.tick()) == ["native-auto-merge-repo-blocked"]
+        assert pages == [1, 2, 3] * 2 and github.calls == [("disable", 1812)]
+    assert host.spawned == []
+
+
+@pytest.mark.parametrize("defect", [None, "retarget", "duplicate-sha", "duplicate-id", "invalid-sha", "invalid-id",
+                                    "truncated"])
+def test_timeline_accepts_commit_sha_and_event_ids_across_verified_pages(transition, monkeypatch, defect):
+    sweep, state, status, _, checks, puts = transition
+    timeline = f"repos/{REPOSITORY}/issues/1810/timeline"
+    good = {"event": "committed", "sha": "a" * 40, "node_id": "C_example"}
+    pages = [[good, {"id": 10, "event": "head_ref_force_pushed"}],
+             [{"event": "committed", "sha": "b" * 40}, {"id": 11, "event": "head_ref_force_pushed"}]]
+    if defect == "retarget":
+        pages[1][-1]["event"] = "base_ref_changed"
+    elif defect == "duplicate-sha":
+        pages[1][0]["sha"] = good["sha"].upper()
+    elif defect == "duplicate-id":
+        pages[1][-1]["id"] = 10
+    elif defect == "invalid-sha":
+        pages[1][0].update(sha="bad", id=14)  # committed 不能拿数字 ID 代替 SHA。
+    elif defect == "invalid-id":
+        pages[1][-1]["id"] = True
+    original = _gh_fake([status], checks, state=state, puts=puts, overrides={timeline: pages})
+    calls = []
+    def read(*args):
+        path = args[-1]
+        calls.append(path)
+        if defect == "truncated" and path.startswith(timeline):
+            url = f"https://api.github.com/{timeline}?per_page=100"
+            if path.endswith("&page=1"):
+                return _http_page(pages[0], link=f'<{url}&page=2>; rel="next", <{url}&page=3>; rel="last"')
+            return _http_page(pages[1])
+        return original(*args)
+    monkeypatch.setattr(sweep.github.checks.__self__, "_gh", read)
+    actions = sweep.tick()
+    assert sum(p.startswith(timeline) for p in calls) == 2 and puts == []
+    if defect is None:
+        report = next(a for a in actions if a["action"] == "check-report")
+        assert report["checks"]["ci-ok"] == report["checks"]["DevSkim"] == "success"
+    else:
+        assert any(a["action"] == "evidence-insufficient" for a in actions)
+        assert not any("/actions/" in p for p in calls)
+
+
+@pytest.mark.parametrize("work", ["review", "publish"])
+@pytest.mark.parametrize("context", ["deepagents/review", "DeepAgents/Review"])
+def test_overwritten_done_pending_is_held_by_run_and_frees_next_sweep(lane, monkeypatch, work, context):
+    sweep, _, github = make(lane, max_running=1)
+    next_head = _pull_pushed(lane, github, 1811, 1)
+    next_pr = github.extra_pulls[0]
+    lane.gateway.other_pulls.append(next_pr)
+    get_pr = lane.gateway.get_pr
+    monkeypatch.setattr(lane.gateway, "get_pr", lambda n: copy.deepcopy(next_pr) if n == 1811 else get_pr(n))
+    if work == "review":
+        target = lane.target(1810, 1)
+        publisher = module.external_review.StatusPublisher(lane.gateway, target, lane.state_root / "runs" / target.key,
+                                                           lane.state_root / "status-locks")
+        publisher.publish("pending")
+    else:
+        _leave_unsent_pass(lane, monkeypatch)
+        target = ReviewTarget(**lane.status(1810)[0]["target"])
+    folder = lane.state_root / "runs" / target.key
+    journal = folder / "effects" / "status-pending.json"
+    before = journal.read_bytes()
+    pending = lane.gateway.rows[0]
+    # 同秒较大 ID 才是最新；故意把它放在较旧行之后。
+    lane.gateway.rows.append({**pending, "id": pending["id"] + 1, "context": context, "state": "failure"})
+    stub_review_app(lane, monkeypatch)
+    exits = []
+    def spawn(number, attempt, head, log, resume):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+        exits.append((number, module.run_review(cmd[4:], github)))
+        return 4000
+    sweep.spawn = spawn
+
+    actions = sweep.tick()
+    assert acts(actions) == [f"resume-{work}"] and acts(actions, 1811) == ["queued"]
+    mark = json.loads((folder / "pending-publication-reconcile.json").read_text())
+    assert mark == {"run_id": target.run_id, "effect": "status-pending", "status_id": pending["id"]}
+    assert exits == [(1810, 4)] and journal.read_bytes() == before
+    assert lane.gateway.sent == ["pending"] and not module._resume_marker(sweep.folder, target.run_id).exists()
+    actions = sweep.tick()
+    assert acts(actions) == ["needs-reconcile"] and launched(actions) == [1811]
+    assert exits == [(1810, 4), (1811, 0)]
+    assert lane.status(1811)[0]["outcome"]["publication"]["sha"] == next_head
+
+
+@pytest.mark.parametrize("work", ["review", "publish"])
+def test_preclaim_app_error_cools_only_failed_run_and_preserves_resume(lane, monkeypatch, work):
+    sweep, _, github = make(lane, max_running=1)
+    next_head = _pull_pushed(lane, github, 1811, 1)
+    next_pr = github.extra_pulls[0]
+    lane.gateway.other_pulls.append(next_pr)
+    original = lane.gateway.get_pr
+    if work == "review":
+        lane.target(1810, 1)
+    else:
+        _leave_unsent_pass(lane, monkeypatch)
+    target = lane.status(1810)[0]["target"]
+    broken = True
+    def read_pr(n):
+        if n == 1810 and broken:
+            raise _external_review.IdentityError("App PR 详情暂不可读")
+        return copy.deepcopy(next_pr) if n == 1811 else original(n)
+    monkeypatch.setattr(lane.gateway, "get_pr", read_pr)
+    stub_review_app(lane, monkeypatch)
+    exits = []
+    def spawn(number, attempt, head, log, resume):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+        exits.append((number, module.run_review(cmd[4:], github)))
+        return 4000
+    sweep.spawn = spawn
+    now = datetime.now(timezone.utc)
+    sweep.now = lambda: now
+    first = sweep.tick()
+    assert acts(first) == [f"resume-{work}"] and acts(first, 1811) == ["queued"] and exits == [(1810, 2)]
+    marker = module._resume_marker(sweep.folder, target["run_id"])
+    assert not marker.exists()
+    second = sweep.tick()
+    assert acts(second) == ["resume-dispatch-backoff"] and launched(second) == [1811]
+    assert exits == [(1810, 2), (1811, 0)] and not marker.exists()
+    assert lane.status(1811)[0]["outcome"]["publication"]["sha"] == next_head
+    broken = False
+    now += module.timedelta(seconds=module.LAUNCH_BACKOFF_SECONDS)
+    assert acts(sweep.tick()) == [f"resume-{work}"]
+    assert exits[-1] == (1810, 0) and marker.exists()

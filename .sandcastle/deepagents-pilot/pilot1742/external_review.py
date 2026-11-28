@@ -26,10 +26,11 @@ import tempfile
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -232,9 +233,49 @@ def head_status(locks: Path, repository_id: int, head_sha: str) -> Iterator[Head
         yield HeadOwnership(folder / "publisher.json")
 
 
+def github_second(stamp: object) -> int:
+    if not isinstance(stamp, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", stamp):
+        raise ValueError("GitHub 检查时刻不是 UTC 秒")
+    return int(datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
+
+
+def latest_review_status(statuses: list[dict]) -> dict | None:
+    """先按 GitHub 的 context 语义归组，再按创建秒和 ID 定序；不能先筛作者或精确拼写。"""
+    latest: tuple[int, int] | None = None
+    selected: dict | None = None
+    seen: set[int] = set()
+    for item in statuses:
+        context = item["context"]
+        if not isinstance(context, str):
+            raise ValueError("状态缺有效 context")
+        if not context.isascii() or context.lower() != CONTEXT:
+            continue
+        created, updated = (github_second(item.get(key)) for key in ("created_at", "updated_at"))
+        status_id = item.get("id")
+        if type(status_id) is not int or status_id <= 0 or status_id in seen or created > updated:
+            raise ValueError("正式审查状态缺可比顺序")
+        seen.add(status_id)
+        order = (created, status_id)
+        if latest is None or order > latest:
+            latest, selected = order, item
+    return selected
+
+
 def latest_status(gateway: RepoGateway, sha: str) -> dict | None:
-    """GitHub 返回最新在前。"""
-    return next((s for s in gateway.statuses(sha) if s.get("context") == CONTEXT), None)
+    return latest_review_status(gateway.statuses(sha))
+
+
+def review_status_matches(item: dict, *, bot: str, sha: str, state: str, description: str) -> bool:
+    creator = item.get("creator") or {}
+    return (item.get("context") == CONTEXT and creator.get("login") == bot and creator.get("type") == "Bot"
+            and item.get("sha", sha) == sha and item.get("state") == state
+            and item.get("description") == description and item.get("target_url") is None)
+
+
+class StatusReadbackSuperseded(EffectPending):
+    def __init__(self, effect: str, record: dict):
+        super().__init__("该 run 的状态已被覆盖，不能复用旧 done 或重写")
+        self.effect, self.record = effect, record
 
 
 def git_environment() -> dict[str, str]:
@@ -494,32 +535,31 @@ _LINK_PARAM = re.compile(rf'\s*;\s*({_LINK_TOKEN})(?:\s*=\s*("(?:[^"\\]|\\.)*"|{
 _LINK_VALUE = re.compile(rf"\s*<(?P<uri>[^<>]*)>(?P<params>(?:{_LINK_PARAM.pattern})*)\s*(?P<comma>,|$)")
 
 
-def open_pull_next(link: str | None, repository: str, repository_id: int | None, page: int) -> bool:
-    """校验开放 PR 的 next/last；只遍历同仓固定查询，绝不向 Link 给出的 URL 发请求。"""
-    if link is None:
-        return False
+def page_links(link: str | None, repository: str, repository_id: int | None, endpoint: str,
+               params: Mapping[str, Any], page: int, known_last: int | None) -> tuple[bool, int | None]:
+    """校验 next/last，跨页保留末页承诺；调用方始终用自己的路径和参数发请求。"""
     offset = 0
     links: dict[str, str] = {}
-    while True:
+    while link is not None:
         match = _LINK_VALUE.match(link, offset)
         if match is None:
-            raise ValueError("开放 PR Link 页链格式无效")
-        uri, params, separator = match.group("uri", "params", "comma")
-        relations = [value for name, value in _LINK_PARAM.findall(params) if name.lower() == "rel"]
+            raise ValueError("GitHub Link 页链格式无效")
+        uri, link_params, separator = match.group("uri", "params", "comma")
+        relations = [value for name, value in _LINK_PARAM.findall(link_params) if name.lower() == "rel"]
         if len(relations) > 1:
-            raise ValueError("开放 PR Link 重复 rel")
+            raise ValueError("GitHub Link 重复 rel")
         if relations:
             for relation in relations[0].strip('"').lower().split():
                 if relation in ("next", "last"):
                     if relation in links:
-                        raise ValueError(f"开放 PR Link 有多个 {relation}")
+                        raise ValueError(f"GitHub Link 有多个 {relation}")
                     links[relation] = uri
         if not separator:
             break
         offset = match.end()
-    paths = {f"/repos/{repository.lower()}/pulls"}
+    paths = {f"/repos/{repository.lower()}{endpoint.lower()}"}
     if repository_id is not None:
-        paths.add(f"/repositories/{repository_id}/pulls")  # GitHub REST 的数值仓库地址
+        paths.add(f"/repositories/{repository_id}{endpoint.lower()}")  # GitHub REST 的数值仓库地址
     pages: dict[str, int] = {}
     for relation, uri in links.items():
         url = urlsplit(uri)
@@ -527,15 +567,53 @@ def open_pull_next(link: str | None, repository: str, repository_id: int | None,
         number = query.pop("page", [])
         if (url.scheme != "https" or url.netloc.lower() != "api.github.com" or url.path.lower() not in paths
                 or url.fragment or len(number) != 1 or not re.fullmatch(r"[1-9][0-9]*", number[0])
-                or any(k not in OPEN_PULL_PARAMS or v != [str(OPEN_PULL_PARAMS[k])] for k, v in query.items())
+                or any(k not in params or v != [str(params[k])] for k, v in query.items())
                 or (relation == "next" and number[0] != str(page + 1))):
-            raise ValueError("开放 PR Link next 不是本仓紧邻页" if relation == "next"
-                             else "开放 PR Link last 不是本仓有效页")
+            raise ValueError("GitHub Link next 不是本仓紧邻页" if relation == "next"
+                             else "GitHub Link last 不是本仓有效页")
         pages[relation] = int(number[0])
     has_next = "next" in pages
-    if "last" in pages and (pages["last"] < page or (pages["last"] > page) != has_next):
-        raise ValueError("开放 PR Link next 与 last 分页矛盾")
-    return has_next
+    last = pages.get("last", known_last)
+    if (known_last is not None and last != known_last
+            or last is not None and (last > MAX_PAGES or last < page or (last > page) != has_next)):
+        raise ValueError("GitHub Link next 与 last 分页矛盾")
+    return has_next, last
+
+
+def verified_pages(read_page: Callable[[int], tuple[Any, str | None]], repository: str,
+                   repository_id: int | None, endpoint: str, params: Mapping[str, Any]) -> Iterator[Any]:
+    known_last = None
+    for page in range(1, MAX_PAGES + 1):
+        part, link = read_page(page)
+        yield part  # 先保留该页已见挂载；页链校验失败仍作废整遍。
+        has_next, known_last = page_links(link, repository, repository_id, endpoint, params, page, known_last)
+        if not has_next:
+            return
+    raise ValueError("GitHub 分页超过上限")
+
+
+def _app_page(client: GitHubAppClient, endpoint: str, params: Mapping[str, Any], page: int) -> tuple[Any, str | None]:
+    path = f"/repos/{client.identity.repository}{endpoint}"
+    response = client._send("GET", path, client._ensure_token(), params={**params, "page": page})
+    if response.status_code != 200:
+        raise IdentityError(f"GitHub 返回 HTTP {response.status_code}，未切换凭据来源")
+    try:
+        return response.json(), response.headers.get("link")
+    except ValueError:
+        raise IdentityError("GitHub 返回了非 JSON 内容") from None
+
+
+class ReviewGateway(RepoGateway):
+    def statuses(self, sha: str) -> list[dict[str, Any]]:
+        endpoint = f"/commits/{parse_sha(sha)}/statuses"
+        params = {"per_page": 100}
+        items: list[dict[str, Any]] = []
+        for part in verified_pages(lambda page: _app_page(self.client, endpoint, params, page),
+                                   self.repo, self.client.identity.repository_id, endpoint, params):
+            if not isinstance(part, list) or not all(isinstance(item, dict) for item in part):
+                raise IdentityError("GitHub 状态分页不是对象列表")
+            items.extend(part)
+        return items
 
 
 def open_pull_head(pr: dict[str, Any]) -> str:
@@ -568,8 +646,7 @@ def stable_open_pulls(read_page: Callable[[int], tuple[Any, str | None]], reposi
         pulls: list[dict[str, Any]] = []
         rows: list[tuple[int, str, str, bool]] = []
         try:
-            for page in range(1, MAX_PAGES + 1):
-                part, link = read_page(page)
+            for part in verified_pages(read_page, repository, repository_id, "/pulls", OPEN_PULL_PARAMS):
                 if not isinstance(part, list) or len(part) > OPEN_PULL_PAGE_SIZE:
                     raise ValueError("开放 PR 分页无效")
                 for pr in part:
@@ -589,10 +666,6 @@ def stable_open_pulls(read_page: Callable[[int], tuple[Any, str | None]], reposi
                         raise ValueError("开放 PR 分页含不完整或已关闭条目")
                     rows.append((number, open_pull_head(pr), base_ref, pr.get("auto_merge", True) is None))
                 pulls.extend(part)
-                if not open_pull_next(link, repository, repository_id, page):
-                    break
-            else:
-                raise ValueError("开放 PR 分页超过上限")
         except Exception as error:
             raise OpenPullsUnverified(observed_mounts, f"开放 PR 清单读取失败：{error}") from error
         if len({row[0] for row in rows}) != len(rows):
@@ -657,21 +730,11 @@ class StatusPublisher:
             if self.check_current().get("auto_merge", True) is not None:
                 raise IdentityError("目标 PR 有原生 auto_merge 挂载或其状态未知")
 
-        def read_page(page: int) -> tuple[Any, str | None]:
-            # api() 只保留 has_next；用同一个 App 传输和只读路径取得原始 Link，页链交给共用校验器。
-            response = client._send("GET", repo_path + "/pulls", client._ensure_token(),
-                                    params={**OPEN_PULL_PARAMS, "page": page})
-            if response.status_code not in (200, 201, 204):
-                raise IdentityError(f"GitHub 返回 HTTP {response.status_code}，未切换凭据来源")
-            try:
-                return (response.json() if response.content else None), response.headers.get("link")
-            except ValueError:
-                raise IdentityError("GitHub 返回了非 JSON 内容") from None
-
         try:
             # 不能用枚举之后的关闭读数倒证枚举期间已关闭。
             require_closed_setting()
-            inventory = stable_open_pulls(read_page, client.identity.repository, target.repository_id)
+            inventory = stable_open_pulls(lambda page: _app_page(client, "/pulls", OPEN_PULL_PARAMS, page),
+                                          client.identity.repository, target.repository_id)
             if inventory.observed_mounts:
                 raise IdentityError("全仓开放 PR 有原生 auto_merge 挂载或其状态未知")
             require_listed_target(inventory.pulls, target.pr_number, target.head_sha)
@@ -688,10 +751,8 @@ class StatusPublisher:
             description += f" reuse={reused_from} p={target.patch_id[7:19]}"
         def probe() -> dict | None:
             latest = latest_status(self.gateway, target.head_sha)
-            if (latest and latest.get("state") == state and latest.get("description") == description
-                    and (latest.get("creator") or {}).get("login") == self.gateway.bot
-                    and (latest.get("creator") or {}).get("type") == "Bot"
-                    and latest.get("sha", target.head_sha) == target.head_sha):
+            if latest and review_status_matches(latest, bot=self.gateway.bot, sha=target.head_sha,
+                                                state=state, description=description):
                 return {"id": latest["id"], "sha": target.head_sha, "state": state, "description": description}
             return None
         def prepare() -> None:
@@ -699,6 +760,14 @@ class StatusPublisher:
                 self._prepare_success()
             elif self.require_non_draft:
                 self.check_current()  # 只读状态探测之后、发送前再过 sweep 的 draft 门。
+            if state != "pending":
+                pending = journal.load("status-pending")
+                if pending is not None and pending["state"] == "done":
+                    current = latest_status(self.gateway, target.head_sha)
+                    if (current is None or current["id"] != pending["result"]["id"]
+                            or not review_status_matches(current, bot=self.gateway.bot, sha=target.head_sha,
+                                                        state="pending", description=pending["result"]["description"])):
+                        raise StatusReadbackSuperseded("status-pending", pending)
             # 只在 Journal 真要落盘发送意图时认领；只读认回及安全门失败都不耗机会。
             if self.claim_send is not None:
                 self.claim_send()
@@ -714,10 +783,11 @@ class StatusPublisher:
                     raise Stale("同一 head 已由更新的独审 run 接管，旧 run 不能覆盖其状态")
             if state == "pending" and (not owner or owner["run_id"] != target.run_id):
                 ownership.take(target.run_id, asdict(target))
-            if journal.done(effect):
+            record = journal.load(effect)
+            if record is not None and record["state"] == "done":
                 found = probe()
-                if found is None:
-                    raise EffectPending("该 run 的状态已被覆盖，不能复用旧 done 或重写")
+                if found is None or found != record["result"]:
+                    raise StatusReadbackSuperseded(effect, record)
                 result = found
             else:
                 result = journal.converge(effect, probe,
@@ -770,6 +840,7 @@ class ExternalReview:
             with self._pr_lock(target.pr_number):
                 if expected_head_sha is not None or require_non_draft:
                     load_target(self.gateway, number, expected_head_sha, require_non_draft=require_non_draft)
+                target = replace(target, registered_at_ns=time.time_ns())
                 _save(folder / "target.json", asdict(target))
         return target
 
@@ -1377,7 +1448,7 @@ class ExternalReview:
                         return self.recover_stale(target, folder, publisher, saved)
                     return self._resume_publication(target, folder, publisher, saved)
                 pending = Journal(folder / "effects").load("status-pending") if bound else None
-                recovering = pending is not None and pending["state"] == "pending"
+                recovering = pending is not None and pending["state"] in ("pending", "done")
                 if recovering:
                     if self._superseded_on_head(target):
                         raise Stale("同 head 已有更晚登记的 attempt，本 run 不再派发")
@@ -1415,12 +1486,13 @@ class ExternalReview:
                           "target": asdict(target), "reviews": [asdict(o) for o in outcomes]}
                 _save(folder / "outcome.json", result)
                 return self._publish_final(target, folder, publisher, result)
-            except PendingReadbackMissing as error:
+            except (PendingReadbackMissing, StatusReadbackSuperseded) as error:
                 if not bound:
                     raise
+                evidence = ({"status_id": error.record["result"]["id"]} if isinstance(error, StatusReadbackSuperseded)
+                            else {"sent_at": error.record["sent_at"], "pid": error.record["pid"]})
                 _save(folder / "pending-publication-reconcile.json",
-                      {"run_id": target.run_id, "effect": error.effect,
-                       "sent_at": error.record["sent_at"], "pid": error.record["pid"]})
+                      {"run_id": target.run_id, "effect": error.effect, **evidence})
                 raise PublicationNeedsReconcile(str(error)) from error
             except Stale as error:
                 if bound:
@@ -1535,7 +1607,7 @@ class ExternalReview:
                 for p in sorted((self.state_root / "runs").glob(f"r*-p{number}-*/target.json"))]
 
     def publication_needs_reconcile(self, registered: dict) -> bool:
-        """只跳过当前 run 的同一笔挂起写；日志认回或人工对账后，旧记录不再生效。"""
+        """检查当前 run 的同一笔挂起写或已确认后被覆盖的状态。"""
         target = ReviewTarget(**registered)
         folder = self.state_root / "runs" / target.key
         try:
@@ -1547,8 +1619,12 @@ class ExternalReview:
             pending = _read(Journal(folder / "effects").path(effect))
         except FileNotFoundError:
             return False
-        return (pending.get("state") == "pending" and pending["what"]["target"]["run_id"] == target.run_id
-                and pending["sent_at"] == mark["sent_at"] and pending["pid"] == mark["pid"])
+        if pending["what"]["target"]["run_id"] != target.run_id:
+            return False
+        if pending["state"] == "done":
+            return "status_id" in mark and pending["result"]["id"] == mark["status_id"]
+        return (pending["state"] == "pending" and pending["sent_at"] == mark.get("sent_at")
+                and pending["pid"] == mark.get("pid"))
 
     def reconcile(self, run_id: str, note: str) -> dict:
         if not note.strip() or not re.fullmatch(r"[a-f0-9-]{36}", run_id):
@@ -1623,7 +1699,7 @@ def main(argv: list[str] | None = None, *, claim_resume: Callable[[], None] | No
             identity = load_identity(IDENTITY_CONFIG, args.private_key)
             with GitHubAppClient(identity, permissions=TOKEN_PERMISSIONS) as client:
                 client.verify()
-                lane = ExternalReview(RepoGateway(client))
+                lane = ExternalReview(ReviewGateway(client))
                 result = (lane.review_pr(args.pr, args.attempt, expected_head_sha=args.expect_head,
                                          expected_base_sha=args.expect_base, expected_run_id=args.expect_run_id,
                                          publish_only=args.publish_only, claim_resume=claim_resume,

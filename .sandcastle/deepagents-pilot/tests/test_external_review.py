@@ -21,6 +21,7 @@ from pilot1742.external_review import (
     MODELS,
     TOKEN_PERMISSIONS,
     ExternalReview,
+    ReviewGateway,
     ReviewTarget,
     StatusPublisher,
     load_target,
@@ -36,6 +37,8 @@ from pilot1742.github_app import (
     OutcomeUnknown,
 )
 from pilot1742.patch_read import WHOLE_PATCH, FrozenPatch, reads_candidate_patch
+
+STATUS_TIME = "2026-11-28T13:03:48Z"
 
 
 class Gateway:
@@ -64,7 +67,8 @@ class Gateway:
     def statuses(self, sha):
         if self.hide:
             return []
-        return copy.deepcopy([r for r in self.rows if r["sha"] == sha])
+        return copy.deepcopy([{"created_at": STATUS_TIME, "updated_at": STATUS_TIME, "target_url": None, **r}
+                              for r in self.rows if r["sha"] == sha])
     def set_status(self, sha, context, state, description):
         self.sent.append(state)
         if self.fault:
@@ -201,7 +205,7 @@ def test_recovered_pending_must_still_be_current_when_quota_check_finishes(lane,
 
     monkeypatch.setattr(lane, "admit_quota", supersede_during_quota)
     monkeypatch.setattr(lane, "run_reviewers", lambda *_: pytest.fail("已认回的 pending 失效后不得启动模型"))
-    with pytest.raises(EffectPending, match="状态已被覆盖"):
+    with pytest.raises(module.PublicationNeedsReconcile, match="状态已被覆盖"):
         lane.review_pr(1810, expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
                        expected_run_id=target.run_id,
                        claim_resume=lambda: pytest.fail("状态失效不得消费续跑机会"))
@@ -366,12 +370,13 @@ def test_status_transport_pages_are_complete_and_failure_does_not_publish(lane):
             return httpx.Response(200, json=pr)
         page = int(request.url.params.get("page", "1"))
         if page == 1:
-            return httpx.Response(200, json=[], headers={"Link": '<https://api.github.com/x?page=2>; rel="next"'})
+            url = f"https://api.github.com{request.url.path}?page=2"
+            return httpx.Response(200, json=[], headers={"Link": f'<{url}>; rel="next last"'})
         return httpx.Response(500, json={"error": "fixture"})
     with GitHubAppClient(identity, permissions=TOKEN_PERMISSIONS, transport=httpx.MockTransport(transport)) as client:
         client._token = "fixture"
         client._expires_at = 99999999999
-        lane.gateway = RepoGateway(client)
+        lane.gateway = ReviewGateway(client)
         with pytest.raises(IdentityError):
             lane.review_pr(1810)
     assert len([r for r in requests if r.url.path.endswith("/statuses")]) == 2
@@ -2146,7 +2151,8 @@ def test_unsafe_auto_merge_preserves_pass_without_sending_success(lane, monkeypa
 
 
 @pytest.mark.parametrize("other_mount", ["clear", "mounted", "unknown", "mounted-then-clear", "unknown-then-clear",
-                                         "wrong-host", "wrong-repo", "page-loop", "last-without-next"])
+                                         "wrong-host", "wrong-repo", "page-loop", "last-without-next",
+                                         "truncated-after-first", "changed-last", "clear-three-pages"])
 def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lane, other_mount):
     pr = lane.gateway.pr
     other = {**pr, "number": 1811, "head": {**pr["head"], "sha": "a" * 40},
@@ -2164,6 +2170,9 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
         "page-loop": f"https://api.github.com{repo_path}/pulls?page=1",
     }
     next_url = rejected_links.get(other_mount, f"https://api.github.com{repo_path}/pulls?page=2")
+    third_url = f"https://api.github.com{repo_path}/pulls?page=3"
+    fourth_url = f"https://api.github.com{repo_path}/pulls?page=4"
+    three_pages = other_mount in ("truncated-after-first", "changed-last", "clear-three-pages")
 
     def transport(request):
         path = request.url.path
@@ -2177,32 +2186,51 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
             pages.append(page)
             if page == "1":
                 relation = "last" if other_mount == "last-without-next" else "next"
-                return httpx.Response(200, json=[pr], headers={"Link": f'<{next_url}>; rel="{relation}"'})
+                link = f'<{next_url}>; rel="{relation}"'
+                if three_pages:
+                    link += f', <{third_url}>; rel="last"'
+                return httpx.Response(200, json=[pr], headers={"Link": link})
+            if page == "3":
+                assert other_mount == "clear-three-pages"
+                return httpx.Response(200, json=[{**other, "number": 1812}])
             assert page == "2"
+            if other_mount == "changed-last":
+                link = f'<{third_url}>; rel="next", <{fourth_url}>; rel="last"'
+                return httpx.Response(200, json=[other], headers={"Link": link})
+            if other_mount == "clear-three-pages":
+                return httpx.Response(200, json=[other], headers={"Link": f'<{third_url}>; rel="next"'})
             current = {**other, "auto_merge": None} if other_mount.endswith("-then-clear") and len(pages) > 2 else other
             return httpx.Response(200, json=[current])
         if "/commits/" in path and path.endswith("/statuses"):
             return httpx.Response(200, json=rows)
         assert request.method == "POST" and path == f"{repo_path}/statuses/{target.head_sha}"
         rows.append({**json.loads(request.content), "id": 1, "sha": target.head_sha,
-                     "creator": {"login": identity.app_slug + "[bot]", "type": "Bot"}})
+                     "creator": {"login": identity.app_slug + "[bot]", "type": "Bot"},
+                     "created_at": STATUS_TIME, "updated_at": STATUS_TIME, "target_url": None})
         return httpx.Response(201, json=rows[0])
 
     with GitHubAppClient(identity, permissions=TOKEN_PERMISSIONS, transport=httpx.MockTransport(transport)) as client:
         client._token = "fixture"
         client._expires_at = 99999999999
-        publisher = StatusPublisher(RepoGateway(client), target, lane.state_root / "test", lane.state_root / "locks")
-        if other_mount != "clear":
+        publisher = StatusPublisher(ReviewGateway(client), target, lane.state_root / "test", lane.state_root / "locks")
+        if other_mount not in ("clear", "clear-three-pages"):
+            bad_last = other_mount in ("last-without-next", "truncated-after-first", "changed-last")
             reason = ("不是本仓紧邻页" if other_mount in rejected_links else
-                      "分页矛盾" if other_mount == "last-without-next" else "原生 auto_merge 挂载")
+                      "分页矛盾" if bad_last else "原生 auto_merge 挂载")
             with pytest.raises(EffectPending, match=reason):
                 publisher.publish("success")
             assert not (publisher.folder / "effects/status-success.json").exists()
         else:
             assert publisher.publish("success")["state"] == "success"
-    assert pages == (["1"] if other_mount in rejected_links or other_mount == "last-without-next"
-                     else ["1", "2"] * (3 if other_mount.endswith("-then-clear") else 2))
-    assert [r["state"] for r in rows] == (["success"] if other_mount == "clear" else [])
+    if other_mount in rejected_links or other_mount == "last-without-next":
+        assert pages == ["1"]
+    elif other_mount in ("truncated-after-first", "changed-last"):
+        assert pages == ["1", "2"]
+    elif other_mount == "clear-three-pages":
+        assert pages == ["1", "2", "3"] * 2
+    else:
+        assert pages == ["1", "2"] * (3 if other_mount.endswith("-then-clear") else 2)
+    assert [r["state"] for r in rows] == (["success"] if other_mount in ("clear", "clear-three-pages") else [])
 
 
 @pytest.mark.parametrize(("link", "page", "next_page"), [
@@ -2215,9 +2243,9 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
 def test_open_pulls_validates_last_even_on_terminal_page(link, page, next_page):
     if next_page is None:
         with pytest.raises(ValueError, match=r"last 不是本仓有效页|分页矛盾"):
-            module.open_pull_next(link, module.REPOSITORY, module.REPOSITORY_ID, page)
+            module.page_links(link, module.REPOSITORY, module.REPOSITORY_ID, "/pulls", module.OPEN_PULL_PARAMS, page, None)[0]
     else:
-        assert module.open_pull_next(link, module.REPOSITORY, module.REPOSITORY_ID, page) is next_page
+        assert module.page_links(link, module.REPOSITORY, module.REPOSITORY_ID, "/pulls", module.OPEN_PULL_PARAMS, page, None)[0] is next_page
 
 
 def test_auto_merge_guard_does_not_block_pending_or_failure(lane):
@@ -2619,3 +2647,34 @@ def test_publish_only_requires_the_original_completed_run(lane, monkeypatch, fau
                        claim_resume=lambda: pytest.fail("未准入不得消费续跑权"))
     assert lane.gateway.sent == [] and not (folder / "outcome.json").exists()
     assert folder.exists() is (fault != "no-directory")
+
+
+@pytest.mark.parametrize("field,value", [
+    ("context", "DeepAgents/Review"),
+    ("creator", {"login": "another[bot]", "type": "Bot"}),
+    ("state", "failure"),
+    ("target_url", "https://example.invalid/other"),
+    ("description", "其他轮的 pending"),
+    (None, None),
+])
+def test_bound_resume_checks_latest_pending_without_falling_back(lane, monkeypatch, field, value):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    old = publisher.publish("pending")
+    if field:
+        lane.gateway.rows.append({**lane.gateway.rows[0], "id": old["id"] + 1, field: value})
+    else:
+        # Context 不同的最新状态不属于同一组，不能盖住本轮 pending。
+        lane.gateway.rows.append({**lane.gateway.rows[0], "id": old["id"] + 1, "context": "unrelated"})
+    kwargs = {"expected_head_sha": target.head_sha, "expected_base_sha": target.base_sha,
+              "expected_run_id": target.run_id}
+    if field:
+        monkeypatch.setattr(lane, "run_reviewers", lambda *_: pytest.fail("被覆盖的 pending 不得派模型"))
+        with pytest.raises(module.PublicationNeedsReconcile, match="状态已被覆盖"):
+            lane.review_pr(1810, **kwargs, claim_resume=lambda: pytest.fail("不得认领"))
+        assert lane.gateway.sent == ["pending"]
+        assert lane.publication_needs_reconcile(asdict(target))
+    else:
+        assert lane.review_pr(1810, **kwargs)["publication"]["state"] == "success"
+        assert lane.gateway.sent == ["pending", "success"]

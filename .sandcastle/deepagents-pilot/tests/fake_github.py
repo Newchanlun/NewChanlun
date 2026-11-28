@@ -346,8 +346,10 @@ class FakeGitHub:
         return httpx.Response(200, json=self._pr_json(self.pulls[int(number)]))
 
     def _create_status(self, request, body, sha):
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         status = {"id": self._id(), "state": body["state"], "context": body["context"],
-                  "description": body["description"], "creator": {"login": self.bot, "type": "Bot"}}
+                  "description": body["description"], "creator": {"login": self.bot, "type": "Bot"},
+                  "target_url": body.get("target_url"), "created_at": stamp, "updated_at": stamp}
         self.statuses.setdefault(sha, []).insert(0, status)
         return httpx.Response(201, json=status)
 

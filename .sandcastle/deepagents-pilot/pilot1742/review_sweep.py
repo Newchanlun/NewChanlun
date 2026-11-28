@@ -2,8 +2,8 @@
 
 常驻入口是 executor serve 的每轮钩子（ServeRound）；本模块的 main 供手动运行。
 同仓、非草稿、活动窗内的开放 main PR 按可沿用 PASS、再按 head 提交时间派审。
-同一 PR 同时只派一次；已有发布不重复审，被覆盖报 needs-reconcile，不阻挡其他 PR。
-中断或发布未完成的同一 attempt 只续跑一次；登记前退出的 attempt 退避 10 分钟。
+同一 PR 同时只派一次；只认当前坐标的最新登记轮，被覆盖报 needs-reconcile，不阻挡其他 PR。
+中断或发布未完成的同一登记轮只认领一次；子进程登记或认领前退出，短期派发冷却不耗续跑机会。
 限流退避只延后新审查与审查续跑，不影响发布续跑、对账与撤销。
 
 #2131 R09 切换前无自动合入、无自动追平。兼容 --review-sweep-auto-merge / --auto-merge，
@@ -29,7 +29,7 @@ from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
-from urllib.parse import quote, urlencode
+from urllib.parse import parse_qs, quote, urlencode
 
 from . import external_review
 from .external_review import (
@@ -45,9 +45,12 @@ from .external_review import (
     _read,
     _save,
     git_environment,
+    latest_review_status,
     open_pull_head,
     require_listed_target,
+    review_status_matches,
     stable_open_pulls,
+    verified_pages,
 )
 from .github_app import IdentityError
 from .run import _ps_rows
@@ -140,9 +143,33 @@ class SourceUnreadable(RuntimeError):
 
 
 def _github_second(stamp: str) -> int:
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", stamp):
-        raise EvidenceInsufficient("GitHub 检查时刻不是 UTC 秒")
-    return int(datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
+    try:
+        return external_review.github_second(stamp)
+    except ValueError as error:
+        raise EvidenceInsufficient(str(error)) from error
+
+
+def _numeric_id(item: dict) -> int:
+    value = item.get("id")
+    if type(value) is not int or value <= 0:
+        raise ValueError("缺正整数 ID")
+    return value
+
+
+def _timeline_id(item: dict) -> str | int:
+    event = item["event"]
+    if not isinstance(event, str) or not event:
+        raise ValueError("时间线缺事件类型")
+    if event != "committed":
+        return _numeric_id(item)
+    sha = item.get("sha")
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", sha):
+        raise ValueError("提交事件缺完整 SHA")
+    return sha.lower()
+
+
+def _latest_registration(rows: list[dict]) -> dict | None:
+    return max(rows, key=lambda row: row["target"]["registered_at_ns"], default=None)
 
 
 def human_gated(files: list[str]) -> dict[str, list[str]]:
@@ -200,50 +227,54 @@ class GhCli:
             target = next((a for a in args if a.startswith("repos/")), " ".join(args[:2]))
             raise SourceUnreadable(f"github ({target.split('?')[0]}) timed out after {self.timeout:g}s", error) from None
 
-    def _json_lines(self, *args: str) -> list[Any]:
-        return [json.loads(line) for line in self._gh(*args).splitlines() if line.strip()]
+    def _read_page(self, path: str, page: int) -> tuple[Any, str | None]:
+        raw = self._gh("api", "-i", "--hostname", "github.com", f"{path}&page={page}")
+        headers, separator, body = raw.replace("\r\n", "\n").partition("\n\n")
+        status, *fields = headers.splitlines() or [""]
+        if not separator or not re.fullmatch(r"HTTP/\d+(?:\.\d+)? 200(?: .*)?", status):
+            raise ValueError("GitHub 未取得完整的 HTTP 200 分页")
+        links = [value.strip() for field in fields for name, _, value in [field.partition(":")]
+                 if name.lower() == "link"]
+        return json.loads(body), ", ".join(links) if links else None
 
-    def _inventory(self, path: str, key: str | None = None, *, capped: bool = False) -> list[dict]:
-        """保留分页外层，核计数和唯一 ID；Actions 带查询条件时最多返回 1,000 条。"""
+    @property
+    def repository_id(self) -> int | None:
+        return REPOSITORY_ID if self.repository.lower() == REPOSITORY.lower() else None
+
+    def _inventory(self, path: str, key: str | None = None, *, capped: bool = False,
+                   identity: Callable[[dict], object] | None = None) -> list[dict]:
+        """验页链、唯一身份、已声明总量；Actions 带查询条件时最多返回 1,000 条。"""
+        resource, query = path.split("?", 1)
+        endpoint = resource.removeprefix(f"repos/{self.repository}")
+        params = {name: values[0] for name, values in parse_qs(query).items()}
         try:
-            pages = json.loads(self._gh("api", "--paginate", "--slurp", path))
-            if not isinstance(pages, list) or not pages:
-                raise ValueError("缺分页响应")
             items: list[dict] = []
-            for page in pages:
+            counts = []
+            for page in verified_pages(lambda p: self._read_page(path, p), self.repository, self.repository_id,
+                                       endpoint, params):
                 part = page if key is None else page[key]
-                if not isinstance(part, list):
-                    raise ValueError("分页不是列表")
+                if not isinstance(part, list) or len(part) > 100 or not all(isinstance(item, dict) for item in part):
+                    raise ValueError("分页不是有效对象列表")
                 items.extend(part)
-            if key is not None and any(type(p["total_count"]) is not int or p["total_count"] != len(items) for p in pages):
+                if key is not None:
+                    counts.append(page["total_count"])
+            if any(type(count) is not int or count != len(items) for count in counts):
                 raise ValueError("计数与分页不符")
             if capped and len(items) >= 1000:
                 raise ValueError("触及 Actions 查询上限")
-            ids = [item["id"] for item in items]
-            if any(type(i) is not int or i <= 0 for i in ids) or len(set(ids)) != len(ids):
-                raise ValueError("ID 缺失或重复，分页不完整")
+            ids = [(identity or _numeric_id)(item) for item in items]
+            if len(set(ids)) != len(ids):
+                raise ValueError("身份重复，分页不完整")
             return items
         except SourceUnreadable:
             raise
         except (subprocess.CalledProcessError, KeyError, TypeError, ValueError) as error:
-            raise EvidenceInsufficient(f"读不全 GitHub 分页：{path.split('?')[0]}（{type(error).__name__}）") from error
+            raise EvidenceInsufficient(f"读不全 GitHub 分页：{resource}（{type(error).__name__}）") from error
 
     def open_pulls(self) -> OpenPullInventory:
         path = f"repos/{self.repository}/pulls?{urlencode(OPEN_PULL_PARAMS)}"
-
-        def read_page(page: int) -> tuple[Any, str | None]:
-            raw = self._gh("api", "-i", "--hostname", "github.com", f"{path}&page={page}")
-            headers, separator, body = raw.replace("\r\n", "\n").partition("\n\n")
-            status, *fields = headers.splitlines()
-            if not separator or not re.fullmatch(r"HTTP/\d+(?:\.\d+)? 200(?: .*)?", status):
-                raise ValueError("开放 PR 未取得完整的 HTTP 200 分页")
-            links = [value.strip() for field in fields for name, _, value in [field.partition(":")]
-                     if name.lower() == "link"]
-            return json.loads(body), ", ".join(links) if links else None
-
-        repository_id = REPOSITORY_ID if self.repository.lower() == REPOSITORY.lower() else None
         try:
-            return stable_open_pulls(read_page, self.repository, repository_id)
+            return stable_open_pulls(lambda page: self._read_page(path, page), self.repository, self.repository_id)
         except OpenPullsUnverified as error:
             raise SourceUnreadable("github open pulls", error) from error
 
@@ -270,34 +301,42 @@ class GhCli:
     def review_status(self, number: int, state: dict[str, Any], runs: list[dict],
                       publisher: tuple[int, str]) -> str | None:
         path = f"repos/{self.repository}/commits/{state['head']}/statuses?per_page=100"
-        statuses = self._json_lines("api", "--paginate", path, "--jq", ".[] | @json")
-        return self._review_check(number, state, statuses, runs, publisher)
+        return self._review_check(number, state, self._inventory(path), runs, publisher)
 
     def _review_check(self, number: int, state: dict[str, Any], statuses: list[dict],
                       review_runs: list[dict], publisher: tuple[int, str] = REVIEW_PUBLISHER) -> str | None:
         frozen = {"pr_number": number, "repository_id": state["repository_id"], "head_sha": state["head"]}
+        rows = [row for row in review_runs if all(row["target"].get(k) == v for k, v in frozen.items())]
+        newest = _latest_registration(rows)
         publications = {
-            row["outcome"]["publication"]["id"]: row for row in review_runs
+            row["outcome"]["publication"]["id"]: row for row in rows
             if (row["outcome"] or {}).get("publication") and row["outcome"].get("verdict") != "STALE"
-            and all(row["target"].get(k) == v for k, v in frozen.items())
         }
-        group = []
-        for item in statuses:
-            context = item["context"]
-            if not context.isascii() or context.lower() != "deepagents/review":
-                continue
-            created, updated = (_github_second(item.get(key) or "") for key in ("created_at", "updated_at"))
-            if type(item.get("id")) is not int or item["id"] <= 0 or created > updated:
-                raise EvidenceInsufficient("正式审查状态缺可比顺序")
-            group.append((created, item["id"], item))
-        if not group:
+        try:
+            item = latest_review_status(statuses)
+        except (KeyError, ValueError) as error:
+            raise EvidenceInsufficient(str(error)) from error
+        if item is None:
             return "superseded" if publications else None
-        # 先定序再验作者与发布；任何覆盖都不得回退读取上一条正式状态。
-        _, status_id, item = max(group, key=lambda row: row[:2])
-        row = publications.get(status_id)
-        creator = item.get("creator") or {}
-        bot = self._bot(publisher) if row is not None else None
-        if row is None or not bot or creator.get("login") != bot or creator.get("type") != "Bot":
+        row = publications.get(item["id"])
+        if row is None:
+            if newest is not None:
+                target, outcome = newest["target"], newest["outcome"] or {}
+                if (target["base_sha"] == state["base"] and not outcome.get("publication")
+                        and (bot := self._bot(publisher))):
+                    prefix = f"run={target['run_id']} b={target['base_sha'][:12]} h={state['head'][:12]}"
+                    expected = {"pending": f"{prefix} pending"}
+                    verdict = outcome.get("verdict")
+                    final_state = {"PASS": "success", "BLOCK": "failure", "FAILED": "error"}.get(str(verdict))
+                    if final_state is not None and outcome.get("state") == final_state:
+                        description = f"{prefix} {final_state}"
+                        source = (outcome.get("reused_from") or {}).get("run_id")
+                        if source is not None:
+                            description += f" reuse={source} p={target['patch_id'][7:19]}"
+                        expected[final_state] = description
+                    if any(review_status_matches(item, bot=bot, sha=state["head"], state=kind, description=desc)
+                           for kind, desc in expected.items()):
+                        return "pending"  # 允许受绑定的续跑自行认回，磁盘终态仍未发布。
             return "superseded" if publications else "pending"
         registered, outcome = row["target"], row["outcome"]
         publication = outcome["publication"]
@@ -306,18 +345,22 @@ class GhCli:
         run_id = registered.get("run_id")
         identity = {**frozen, "base_sha": base, "run_id": run_id}
         reused = outcome.get("reused_from") or {}
-        if (not match or (match[1], match[2], match[3], match[4]) != (run_id, base[:12], state["head"][:12], item["state"])
+        bot = self._bot(publisher)
+        if (not bot or not review_status_matches(item, bot=bot, sha=state["head"], state=publication["state"],
+                                                 description=publication["description"])
+                or not match or (match[1], match[2], match[3], match[4]) != (run_id, base[:12], state["head"][:12], item["state"])
                 or outcome.get("run_id") != run_id
                 or any((outcome.get("target") or {}).get(k) != v for k, v in identity.items())
-                or publication.get("state") != item["state"] or publication.get("sha") != state["head"]
-                or publication.get("description") != item["description"] or reused.get("run_id") != match[5]
+                or publication.get("sha") != state["head"] or reused.get("run_id") != match[5]
                 or (match[5] is not None and (registered.get("patch_id") or "")[7:19] != match[6])):
             return "superseded"
+        if row is not newest or base != state["base"]:
+            return "pending"  # 旧轮确实发布过，但并非当前登记水位；允许续跑，不给诊断绿灯。
         if item["state"] in ("failure", "error"):
             return "failure"
-        if base == state["base"] and item["state"] == "success" and outcome.get("verdict") == "PASS":
+        if item["state"] == "success" and outcome.get("verdict") == "PASS":
             return "success"
-        return "pending"  # 同 PR/head 的合法旧 base 发布仍属于该 PR，不能算当前 base 的通过。
+        return "pending"
 
     def _target_history(self, number: int, state: dict[str, Any]) -> None:
         """按同仓 head ref 查全部 PR（包括已关闭）；现算的 run.pull_requests 不能证明历史目标。"""
@@ -335,7 +378,7 @@ class GhCli:
             if (pr["base"]["ref"] != "main" or pr["base"]["repo"]["id"] != repository_id
                     or pr["head"]["repo"]["id"] != repository_id or pr["head"]["ref"] != ref):
                 raise EvidenceInsufficient(f"同源 PR #{pr['number']} 未始终指向本仓 main")
-            events = self._inventory(f"{prefix}/issues/{pr['number']}/timeline?per_page=100")
+            events = self._inventory(f"{prefix}/issues/{pr['number']}/timeline?per_page=100", identity=_timeline_id)
             if any(event["event"] in BASE_CHANGE_EVENTS for event in events):
                 raise EvidenceInsufficient(f"同源 PR #{pr['number']} 有改投目标的历史事件")
 
@@ -448,8 +491,8 @@ class GhCli:
         return value is not False
 
     def pr_files(self, number: int) -> list[dict[str, Any]]:
-        return self._json_lines("api", "--paginate", f"repos/{self.repository}/pulls/{number}/files?per_page=100",
-                                "--jq", ".[] | {filename, previous_filename, status, changes} | @json")
+        return self._inventory(f"repos/{self.repository}/pulls/{number}/files?per_page=100",
+                               identity=lambda item: item["filename"])
 
     def disable_auto_merge(self, number: int) -> None:
         self._gh("pr", "merge", str(number), "-R", self.repository, "--disable-auto")
@@ -630,6 +673,18 @@ class Sweep:
                 return "needs-reconcile", {"run_id": resume.run_id}
         if _resume_marker(self.folder, resume.run_id).exists():
             return ("needs-reconcile" if action == "publish" else "needs-operator"), None
+        dispatch = _run_state_path(self.folder, resume.run_id, "dispatched.json")
+        try:
+            retry_at = _read(dispatch)["retry_at"]
+        except FileNotFoundError:
+            pass
+        else:
+            if self.now().timestamp() < retry_at:
+                return "resume-dispatch-backoff", {"run_id": resume.run_id,
+                    "until": datetime.fromtimestamp(retry_at, timezone.utc).isoformat()}
+        self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        # 派发先登记冷却，覆盖子进程认领前异常退出和被杀；这不是 .resumes 的执行认领。
+        _save(dispatch, {"retry_at": self.now().timestamp() + LAUNCH_BACKOFF_SECONDS})
         return f"resume-{action}", {"pid": self._launch(number, head, attempt, resume=resume), "attempt": attempt}
 
     def decide(self, pr: dict[str, Any], busy: set[int], running: int) -> tuple[str, dict | None]:
@@ -637,20 +692,21 @@ class Sweep:
         if number in busy:
             return "running", None
         runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
-        final = [r for r in runs if r["outcome"] and r["outcome"].get("verdict") != "STALE"]
-        if any("publication" in r["outcome"] for r in final):
-            return "done", None
         current = [r for r in runs if r["target"].get("base_sha") == base]
-        unfinished = [r for r in current if not r["outcome"] or r["outcome"].get("verdict") != "STALE"]
-        row = max(unfinished, key=lambda r: r["target"]["attempt"], default=None)
+        row = _latest_registration(current)
+        newest = _latest_registration(runs)
+        if newest is not row:
+            return "needs-reconcile", {"run_id": newest["target"]["run_id"]} if newest else None
         if row is not None and self.lane.publication_needs_reconcile(row["target"]):
             return "needs-reconcile", {"run_id": row["target"]["run_id"]}
+        if row is not None and (row["outcome"] or {}).get("verdict") == "STALE":
+            row = None  # 不认回旧发布；同一 base 下须另登记新 attempt。
+        if row is not None and (row["outcome"] or {}).get("publication"):
+            return "done", None
         if running >= self.max_running:
             return "queued", None
-        if row is not None and row["outcome"]:  # 有结论没发布：只补发当前 base 的最新有效 run
+        if row is not None and row["outcome"]:
             return self._resume_once(number, head, row["target"], "publish")
-        if final and not current:
-            return "needs-reconcile", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
             return "review-backoff", None
         if not self._has_commits(base, head):
@@ -1180,8 +1236,12 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
             path = _run_state_path(folder, resume.run_id, "reconcile.json")
             _save(path, _reconcile_record(args.pr, args.expect_head, args.attempt, resume))
 
-    return external_review.main(command + _resume_args(resume), claim_resume=claim_resume,
-                                on_binding_reconcile=record_binding_refusal)
+    result = external_review.main(command + _resume_args(resume), claim_resume=claim_resume,
+                                  on_binding_reconcile=record_binding_refusal)
+    if result in (0, external_review.RECONCILE_EXIT):
+        # 已推进或已有明确对账分派。对账解除后不再被原派发的临时冷却阻挡。
+        _run_state_path(folder, resume.run_id, "dispatched.json").unlink(missing_ok=True)
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -16,6 +16,7 @@ from typing import Any
 
 from approval_signing.protocol import CommitTarget, Scope, spec_target
 
+from . import external_review
 from .approval import (
     ApprovalDesk,
     Approved,
@@ -67,7 +68,6 @@ from .domain import (
     parse_key_name,
     parse_sha,
 )
-from .external_review import STATUS_LOCKS, head_status, latest_status
 from .github_app import (
     WRITE_PERMISSIONS,
     AppIdentity,
@@ -206,7 +206,7 @@ class TicketExecutor:
 
     def __init__(self, unit: WorkUnit, gateway: RepoGateway, *, claims: ClaimStore, workers_log: Path = WORKERS_LOG,
                  approvals: SignedApprovals | None = None, crash: Callable[[str], None] = _no_crash,
-                 cutover: CutoverStore | None = None, status_locks: Path = STATUS_LOCKS):
+                 cutover: CutoverStore | None = None, status_locks: Path = external_review.STATUS_LOCKS):
         self.unit = unit
         self.gateway = gateway
         self.claims = claims
@@ -548,16 +548,16 @@ class TicketExecutor:
             os.close(fd)
 
     def _own_success(self, latest: dict[str, Any] | None, head: Sha, description: str) -> dict[str, Any] | None:
-        if (latest is not None and latest.get("state") == "success" and latest.get("description") == description[:140]
-                and (latest.get("creator") or {}).get("login") == self.gateway.bot):
+        if latest is not None and external_review.review_status_matches(
+                latest, bot=self.gateway.bot, sha=head, state="success", description=description[:140]):
             return {"id": latest.get("id"), "context": STATUS_CONTEXT, "sha": head}
         return None
 
     def _publish_status(self, journal: Journal, head: Sha, description: str) -> None:
         effect = f"status-{head}"
-        with head_status(self.status_locks, self.gateway.client.identity.repository_id, head) as ownership:
+        with external_review.head_status(self.status_locks, self.gateway.client.identity.repository_id, head) as ownership:
             owner = ownership.owner()
-            latest = latest_status(self.gateway, head)
+            latest = external_review.latest_status(self.gateway, head)
             if latest is not None and latest.get("state") != "success":
                 raise Stale(f"status_latest:{latest.get('state')}")
             if owner is not None and owner["run_id"] != self.unit.run_id:
@@ -570,7 +570,7 @@ class TicketExecutor:
                 ownership.take(self.unit.run_id, {"ticket": self.unit.ticket, "head_sha": head,
                                                   "registered_at_ns": time.time_ns()})
             journal.converge(
-                effect, lambda: self._own_success(latest_status(self.gateway, head), head, description),
+                effect, lambda: self._own_success(external_review.latest_status(self.gateway, head), head, description),
                 lambda: self.gateway.create_status(head, STATUS_CONTEXT, description),
                 idempotent=False, what={"kind": "status", "sha": head, "context": STATUS_CONTEXT}, crash=self.crash)
 
