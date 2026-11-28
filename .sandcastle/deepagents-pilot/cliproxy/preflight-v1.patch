@@ -10586,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..4929ce1 100644
+index e69de29..ff81a71 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15783 @@
+@@ -0,0 +1,15828 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -16299,7 +16299,7 @@ index e69de29..4929ce1 100644
 +				c.taintStreamAnomaly()
 +				return
 +			}
-+			if isIrreversibleFailureItemStatus(item.Status) || (!isAssistantMsg && item.Status == "incomplete") {
++			if isIrreversibleFailureItemStatus(item.Status) {
 +				if canonKey == "" {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
@@ -16311,6 +16311,11 @@ index e69de29..4929ce1 100644
 +					return
 +				}
 +				if _, alreadyCompSub := t.completedSubItemKeys[canonKey]; alreadyCompSub {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++				if _, alreadyInc := t.incompleteItemKeys[canonKey]; alreadyInc {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
@@ -16327,6 +16332,21 @@ index e69de29..4929ce1 100644
 +			} else if item.Status == "incomplete" {
 +				t.sawIncompleteItem = true
 +				if canonKey == "" {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++				if prevRec, alreadyDone := t.doneItems[canonKey]; alreadyDone && prevRec.itemStatus != "incomplete" {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++				if _, alreadyCompSub := t.completedSubItemKeys[canonKey]; alreadyCompSub {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++				if _, alreadyFailed := t.failedItemKeys[canonKey]; alreadyFailed {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
@@ -16670,6 +16690,13 @@ index e69de29..4929ce1 100644
 +					return
 +				}
 +			}
++			for k := range t.completedSubItemKeys {
++				if _, ok := seenSnapKeys[k]; !ok {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++			}
 +		}
 +		t.recomputeLastItemOutput()
 +		c.mu.Unlock()
@@ -16714,13 +16741,18 @@ index e69de29..4929ce1 100644
 +			c.taintStreamAnomaly()
 +			return
 +		}
-+		if isIrreversibleFailureItemStatus(itemStatus) || (!(itemType == "message" && itemRole == "assistant") && itemStatus == "incomplete") {
++		if isIrreversibleFailureItemStatus(itemStatus) {
 +			if canonKey == "" {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
 +			}
 +			if _, alreadyCompSub := t.completedSubItemKeys[canonKey]; alreadyCompSub {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++			if _, alreadyInc := t.incompleteItemKeys[canonKey]; alreadyInc {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
@@ -16737,6 +16769,16 @@ index e69de29..4929ce1 100644
 +		} else if itemStatus == "incomplete" {
 +			t.sawIncompleteItem = true
 +			if canonKey == "" {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++			if _, alreadyCompSub := t.completedSubItemKeys[canonKey]; alreadyCompSub {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++			if _, alreadyFailed := t.failedItemKeys[canonKey]; alreadyFailed {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
@@ -17242,6 +17284,7 @@ index e69de29..4929ce1 100644
 +	case "response.failed", "response.incomplete", "response.cancelled", "response.canceled", "error":
 +		if frame.hasRespOutput {
 +			matchedDoneKeys := make(map[string]struct{}, len(t.doneItems))
++			matchedCompSubKeys := make(map[string]struct{}, len(t.completedSubItemKeys))
 +			matchedOutputIdx := make([]bool, len(frame.respItems))
 +			for idx, item := range frame.respItems {
 +				canonKey, okBind := t.bindCompletedItemIdentity(item.ID, int64(idx))
@@ -17266,11 +17309,13 @@ index e69de29..4929ce1 100644
 +						matchedDoneKeys[canonKey] = struct{}{}
 +						matchedOutputIdx[idx] = true
 +					}
-+					if _, alreadyCompSub := t.completedSubItemKeys[canonKey]; alreadyCompSub &&
-+						(item.HasError || (item.Status != "" && item.Status != "completed")) {
-+						c.mu.Unlock()
-+						c.taintStreamAnomaly()
-+						return
++					if _, alreadyCompSub := t.completedSubItemKeys[canonKey]; alreadyCompSub {
++						if item.HasError || (item.Status != "" && item.Status != "completed") {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++						matchedCompSubKeys[canonKey] = struct{}{}
 +					}
 +					if _, wasFailed := t.failedItemKeys[canonKey]; wasFailed && !isIrreversibleFailureItemStatus(item.Status) {
 +						c.mu.Unlock()
@@ -17284,7 +17329,7 @@ index e69de29..4929ce1 100644
 +					}
 +				}
 +			}
-+			if len(matchedDoneKeys) < len(t.doneItems) {
++			if len(matchedDoneKeys) < len(t.doneItems) || len(matchedCompSubKeys) < len(t.completedSubItemKeys) {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
@@ -26374,10 +26419,10 @@ index e69de29..4929ce1 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..1d07ee9 100644
+index e69de29..611d0d8 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22093 @@
+@@ -0,0 +1,22116 @@
 +package preflightreceipt
 +
 +import (
@@ -48468,6 +48513,29 @@ index e69de29..1d07ee9 100644
 +		runCase(t, "review-e1120001-2222-4333-8444-555555550005", "11111111-2222-4333-8444-555555559705", [][2]string{
 +			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"type":"message","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"step1"}]}}`},
 +			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e5","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"msg_late_0","type":"message","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"tampered"}]}]}}`},
++		}, false, SealRejected)
++		// Astra P1 (PR #2280 R113): tool .completed sub-event omitted by explicit output:[] or different item -> tainted,
++		// while omitted output field remains retryable.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550006", "11111111-2222-4333-8444-555555559706", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"ws_drop","type":"web_search_call","status":"searching"}}`},
++			{"response.web_search_call.completed", `{"type":"response.web_search_call.completed","item_id":"ws_drop","output_index":0}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e6","model":"gpt-6.2-sol","status":"incomplete","output":[]}}`},
++		}, false, SealRejected)
++		runCase(t, "review-e1120001-2222-4333-8444-555555550007", "11111111-2222-4333-8444-555555559707", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"ws_omit","type":"web_search_call","status":"searching"}}`},
++			{"response.web_search_call.completed", `{"type":"response.web_search_call.completed","item_id":"ws_omit","output_index":0}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e7","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`},
++		}, true, SealOK)
++		// Astra P2 #1 (PR #2280 R113): non-message tool marked status="incomplete" in response.in_progress
++		// and preserved as status="incomplete" in response.incomplete MUST remain retryable (not tainted),
++		// while flipping it to completed in response.incomplete or emitting response.completed MUST taint.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550008", "11111111-2222-4333-8444-555555559708", [][2]string{
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_e8","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"ws_inc","type":"web_search_call","status":"incomplete"}]}}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e8","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"ws_inc","type":"web_search_call","status":"incomplete"}]}}`},
++		}, true, SealOK)
++		runCase(t, "review-e1120001-2222-4333-8444-555555550009", "11111111-2222-4333-8444-555555559709", [][2]string{
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_e9","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"ws_inc2","type":"web_search_call","status":"incomplete"}]}}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e9","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"ws_inc2","type":"web_search_call","status":"completed"}]}}`},
 +		}, false, SealRejected)
 +	})
 +}

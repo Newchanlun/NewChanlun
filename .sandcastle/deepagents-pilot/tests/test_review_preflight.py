@@ -3659,6 +3659,49 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 ),
                 True,
             ),
+            (
+                "in_progress_snapshot_first_completed_item_allowed",
+                (
+                    b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_first_done","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_first_done","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+                ),
+                True,
+            ),
+            (
+                "unkeyed_done_message_replaced_by_tool_in_completed_output_rejected",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"type":"web_search_call","status":"completed"}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "unkeyed_done_message_preserved_through_in_progress_and_completed_allowed",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}}\n\n'
+                    b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_p","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_p","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}]}}\n\n'
+                ),
+                True,
+            ),
+            (
+                "output_text_delta_bound_to_function_call_done_rejected",
+                (
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"fc_bad","output_index":0,"delta":"hi"}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"fc_bad","type":"function_call","name":"sh","arguments":"{}","status":"completed"}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"fc_bad","type":"function_call","name":"sh","arguments":"{}","status":"completed"}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "tool_sub_completed_omitted_by_explicit_empty_incomplete_output_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"ws_drop_py","type":"web_search_call","status":"searching"}}\n\n'
+                    b'event: response.web_search_call.completed\ndata: {"type":"response.web_search_call.completed","item_id":"ws_drop_py","output_index":0}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","output":[]}}\n\n'
+                ),
+                False,
+            ),
         ):
             current["body"] = payload
             res = preflight._round_trip_http(url, KEY, OPUS, f"preflight-outfail-{label}", preflight.Deadline(3))
