@@ -495,6 +495,12 @@ _TOOL_STATUS_ALLOWED_TYPES: dict[str, tuple[str, ...]] = {
 _COMMON_OUTPUT_ITEM_STATUSES = frozenset(
     ("in_progress", "completed", "incomplete", "failed", "cancelled", "canceled", "queued")
 )
+_DONE_OUTPUT_ITEM_STATUSES = frozenset(("completed", "incomplete", "failed", "cancelled", "canceled"))
+_RESPONSE_LIFECYCLE_EVENTS = frozenset(("response.created", "response.queued", "response.in_progress"))
+_TELEMETRY_EVENTS = frozenset(("codex.rate_limits", "codex.response.metadata", "response.metadata", "keepalive"))
+_TELEMETRY_FORBIDDEN_KEYS = frozenset(
+    ("item", "item_id", "output_index", "part", "delta", "text", "arguments", "input", "code")
+)
 
 
 def _output_item_has_invalid_structure(item: object) -> bool:
@@ -1308,6 +1314,12 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             pending_item_indices: set[int] = set()
             done_item_ids: set[str] = set()
             done_item_indices: set[int] = set()
+            failed_item_ids: set[str] = set()
+            failed_item_indices: set[int] = set()
+            incomplete_item_ids: set[str] = set()
+            incomplete_item_indices: set[int] = set()
+            completed_sub_item_ids: set[str] = set()
+            completed_sub_item_indices: set[int] = set()
             item_id_to_idx: dict[str, int] = {}
             idx_to_item_id: dict[int, str] = {}
             item_type_by_id: dict[str, str] = {}
@@ -1437,8 +1449,31 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 already_done = (eff_id is not None and eff_id in done_item_ids) or (
                                                     pos in done_item_indices
                                                 )
-                                                if already_done and "status" in it and it.get("status") != "completed":
+                                                already_comp_sub = (
+                                                    eff_id is not None and eff_id in completed_sub_item_ids
+                                                ) or (pos in completed_sub_item_indices)
+                                                already_failed = (eff_id is not None and eff_id in failed_item_ids) or (
+                                                    pos in failed_item_indices
+                                                )
+                                                already_incomplete = (
+                                                    eff_id is not None and eff_id in incomplete_item_ids
+                                                ) or (pos in incomplete_item_indices)
+                                                if (already_done or already_comp_sub) and _output_item_has_failure(
+                                                    it, require_completed=True
+                                                ):
                                                     detail = "response.incomplete 已完成输出项状态回退"
+                                                    break
+                                                if (
+                                                    already_failed
+                                                    and it.get("status") not in ("failed", "cancelled", "canceled")
+                                                    and it.get("error") is None
+                                                ):
+                                                    detail = "response.incomplete 已失败输出项状态冲突"
+                                                    break
+                                                if already_incomplete and (
+                                                    it.get("status") != "incomplete" or it.get("error") is not None
+                                                ):
+                                                    detail = "response.incomplete 未完成输出项状态冲突"
                                                     break
                                 if detail is None and terminal == "response.completed":
                                     if saw_failed_output_item:
@@ -1498,6 +1533,9 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         detail = "SSE 输出项 output_index 非法"
                                         break
                                     assert isinstance(ev_item, dict)
+                                    if "status" in ev_item and ev_item["status"] not in _DONE_OUTPUT_ITEM_STATUSES:
+                                        detail = "SSE 输出项 done 状态非法"
+                                        break
                                     iid = _valid_item_id(ev_item)
                                     idx = _valid_output_index(event.get("output_index"))
                                     if not _bind_output_item(
@@ -1516,12 +1554,50 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     already_done = (eff_id is not None and eff_id in done_item_ids) or (
                                         eff_idx is not None and eff_idx in done_item_indices
                                     )
+                                    already_comp_sub = (
+                                        eff_id is not None and eff_id in completed_sub_item_ids
+                                    ) or (eff_idx is not None and eff_idx in completed_sub_item_indices)
+                                    already_failed = (eff_id is not None and eff_id in failed_item_ids) or (
+                                        eff_idx is not None and eff_idx in failed_item_indices
+                                    )
+                                    already_incomplete = (
+                                        eff_id is not None and eff_id in incomplete_item_ids
+                                    ) or (eff_idx is not None and eff_idx in incomplete_item_indices)
                                     if _output_item_has_failure(ev_item, require_completed=True):
-                                        if already_done and ev_item.get("status") not in ("failed", "cancelled", "canceled", "incomplete"):
+                                        if already_done or already_comp_sub:
                                             detail = "已完成输出项状态回退"
                                             break
+                                        if (
+                                            already_failed
+                                            and ev_item.get("status") not in ("failed", "cancelled", "canceled")
+                                            and ev_item.get("error") is None
+                                        ):
+                                            detail = "已失败输出项状态冲突"
+                                            break
+                                        if already_incomplete and (
+                                            ev_item.get("status") != "incomplete" or ev_item.get("error") is not None
+                                        ):
+                                            detail = "未完成输出项状态冲突"
+                                            break
                                         saw_failed_output_item = True
+                                        if eff_id is not None:
+                                            pending_item_ids.discard(eff_id)
+                                        if eff_idx is not None:
+                                            pending_item_indices.discard(eff_idx)
+                                        if ev_item.get("status") == "incomplete" and ev_item.get("error") is None:
+                                            if eff_id is not None:
+                                                incomplete_item_ids.add(eff_id)
+                                            if eff_idx is not None:
+                                                incomplete_item_indices.add(eff_idx)
+                                        else:
+                                            if eff_id is not None:
+                                                failed_item_ids.add(eff_id)
+                                            if eff_idx is not None:
+                                                failed_item_indices.add(eff_idx)
                                     else:
+                                        if already_failed or already_incomplete:
+                                            detail = "异常输出项状态回退为 completed"
+                                            break
                                         if eff_id is not None:
                                             done_item_ids.add(eff_id)
                                             pending_item_ids.discard(eff_id)
@@ -1537,6 +1613,9 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         detail = "SSE 输出项 output_index 非法"
                                         break
                                     assert isinstance(ev_item, dict)
+                                    if ev_item.get("status") == "completed":
+                                        detail = "SSE output_item.added 不得携带 completed 状态"
+                                        break
                                     iid = _valid_item_id(ev_item)
                                     idx = _valid_output_index(event.get("output_index"))
                                     if not _bind_output_item(
@@ -1552,21 +1631,45 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         break
                                     eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
                                     eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
-                                    if (eff_id is not None and eff_id in done_item_ids) or (
-                                        eff_idx is not None and eff_idx in done_item_indices
+                                    if (
+                                        (eff_id is not None and (
+                                            eff_id in done_item_ids
+                                            or eff_id in failed_item_ids
+                                            or eff_id in incomplete_item_ids
+                                            or eff_id in completed_sub_item_ids
+                                        ))
+                                        or (eff_idx is not None and (
+                                            eff_idx in done_item_indices
+                                            or eff_idx in failed_item_indices
+                                            or eff_idx in incomplete_item_indices
+                                            or eff_idx in completed_sub_item_indices
+                                        ))
                                     ):
                                         detail = "已完成输出项重复出现 added 或状态回退"
                                         break
                                     if _output_item_has_failure(ev_item):
                                         saw_failed_output_item = True
-                                    else:
-                                        if ev_item.get("status") != "completed":
+                                        if ev_item.get("status") == "incomplete" and ev_item.get("error") is None:
                                             if eff_id is not None:
-                                                pending_item_ids.add(eff_id)
-                                            elif eff_idx is not None:
-                                                pending_item_indices.add(eff_idx)
-                                            else:
-                                                saw_unkeyed_pending_item = True
+                                                incomplete_item_ids.add(eff_id)
+                                            if eff_idx is not None:
+                                                incomplete_item_indices.add(eff_idx)
+                                        else:
+                                            if eff_id is not None:
+                                                failed_item_ids.add(eff_id)
+                                            if eff_idx is not None:
+                                                failed_item_indices.add(eff_idx)
+                                    else:
+                                        if eff_id is not None:
+                                            pending_item_ids.add(eff_id)
+                                        elif eff_idx is not None:
+                                            pending_item_indices.add(eff_idx)
+                                        else:
+                                            saw_unkeyed_pending_item = True
+                                elif ev_type in _TELEMETRY_EVENTS:
+                                    if any(k in event for k in _TELEMETRY_FORBIDDEN_KEYS):
+                                        detail = "SSE 元数据事件不得携带输出项或增量字段"
+                                        break
                                 else:
                                     if isinstance(ev_type, str) and (
                                         ev_type.endswith(".failed")
@@ -1607,15 +1710,45 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         eff_idx = ev_idx if ev_idx is not None else (
                                             item_id_to_idx.get(ev_iid) if ev_iid is not None else None
                                         )
-                                        if (eff_id is not None and eff_id in done_item_ids) or (
-                                            eff_idx is not None and eff_idx in done_item_indices
+                                        if (
+                                            (eff_id is not None and (
+                                                eff_id in done_item_ids
+                                                or eff_id in failed_item_ids
+                                                or eff_id in incomplete_item_ids
+                                                or eff_id in completed_sub_item_ids
+                                            ))
+                                            or (eff_idx is not None and (
+                                                eff_idx in done_item_indices
+                                                or eff_idx in failed_item_indices
+                                                or eff_idx in incomplete_item_indices
+                                                or eff_idx in completed_sub_item_indices
+                                            ))
                                         ):
                                             detail = "已完成输出项后出现多余增量事件"
                                             break
-                                        if eff_id is not None:
-                                            pending_item_ids.add(eff_id)
-                                        elif eff_idx is not None:
-                                            pending_item_indices.add(eff_idx)
+                                        if isinstance(ev_type, str) and (
+                                            ev_type.endswith(".failed")
+                                            or ev_type.endswith(".cancelled")
+                                            or ev_type.endswith(".canceled")
+                                        ):
+                                            if eff_id is not None:
+                                                failed_item_ids.add(eff_id)
+                                                pending_item_ids.discard(eff_id)
+                                            if eff_idx is not None:
+                                                failed_item_indices.add(eff_idx)
+                                                pending_item_indices.discard(eff_idx)
+                                        else:
+                                            if isinstance(ev_type, str) and ev_type.endswith(".completed"):
+                                                if eff_id is not None:
+                                                    completed_sub_item_ids.add(eff_id)
+                                                if eff_idx is not None:
+                                                    completed_sub_item_indices.add(eff_idx)
+                                            if eff_id is not None:
+                                                pending_item_ids.add(eff_id)
+                                            elif eff_idx is not None:
+                                                pending_item_indices.add(eff_idx)
+                                    elif ev_type not in _RESPONSE_LIFECYCLE_EVENTS:
+                                        saw_unkeyed_pending_item = True
                                 if isinstance(raw_inner, dict) and isinstance(raw_inner.get("output"), list):
                                     bad_snap = False
                                     for pos, it in enumerate(raw_inner["output"]):
@@ -1641,12 +1774,48 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         already_done = (eff_id is not None and eff_id in done_item_ids) or (
                                             pos in done_item_indices
                                         )
-                                        if already_done and "status" in it and it.get("status") != "completed":
+                                        already_comp_sub = (
+                                            eff_id is not None and eff_id in completed_sub_item_ids
+                                        ) or (pos in completed_sub_item_indices)
+                                        already_failed = (eff_id is not None and eff_id in failed_item_ids) or (
+                                            pos in failed_item_indices
+                                        )
+                                        already_incomplete = (
+                                            eff_id is not None and eff_id in incomplete_item_ids
+                                        ) or (pos in incomplete_item_indices)
+                                        if (already_done or already_comp_sub) and _output_item_has_failure(
+                                            it, require_completed=True
+                                        ):
                                             detail = "已完成输出项状态回退"
+                                            bad_snap = True
+                                            break
+                                        if (
+                                            already_failed
+                                            and it.get("status") not in ("failed", "cancelled", "canceled")
+                                            and it.get("error") is None
+                                        ):
+                                            detail = "已失败输出项状态冲突"
+                                            bad_snap = True
+                                            break
+                                        if already_incomplete and (
+                                            it.get("status") != "incomplete" or it.get("error") is not None
+                                        ):
+                                            detail = "未完成输出项状态冲突"
                                             bad_snap = True
                                             break
                                         if _output_item_has_failure(it):
                                             saw_failed_output_item = True
+                                            if eff_id is not None:
+                                                pending_item_ids.discard(eff_id)
+                                            pending_item_indices.discard(pos)
+                                            if it.get("status") == "incomplete" and it.get("error") is None:
+                                                if eff_id is not None:
+                                                    incomplete_item_ids.add(eff_id)
+                                                incomplete_item_indices.add(pos)
+                                            else:
+                                                if eff_id is not None:
+                                                    failed_item_ids.add(eff_id)
+                                                failed_item_indices.add(pos)
                                         elif it.get("status") == "completed":
                                             if eff_id is not None:
                                                 done_item_ids.add(eff_id)

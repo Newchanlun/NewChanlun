@@ -3499,6 +3499,76 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 ),
                 True,
             ),
+            (
+                "completed_item_re_done_as_failed_before_incomplete_rejected",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_c1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_c1","type":"message","role":"assistant","status":"failed","error":{"message":"boom"}}}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","output":[{"id":"msg_c1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "completed_item_re_done_as_incomplete_before_empty_incomplete_rejected",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_c2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_c2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"cut"}]}}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","output":[]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "failed_item_re_done_as_completed_before_incomplete_rejected",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_f1","type":"message","role":"assistant","status":"failed","error":{"message":"boom"}}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_f1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","output":[]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "completed_first_item_and_incomplete_second_item_allowed",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_ok0","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"step1"}]}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":1,"item":{"id":"msg_inc1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"partial"}]}}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[{"id":"msg_ok0","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"step1"}]},{"id":"msg_inc1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"partial"}]}]}}\n\n'
+                ),
+                True,
+            ),
+            (
+                "tool_sub_completed_regressing_to_searching_in_incomplete_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"ws_sub","type":"web_search_call","status":"searching"}}\n\n'
+                    b'event: response.web_search_call.completed\ndata: {"type":"response.web_search_call.completed","item_id":"ws_sub","output_index":0}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","output":[{"id":"ws_sub","type":"web_search_call","status":"searching"}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "unkeyed_output_text_delta_before_completed_rejected",
+                (
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"orphan"}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "unkeyed_output_text_delta_not_cleared_by_other_done_rejected",
+                (
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"orphan"}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_other","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_other","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "unkeyed_output_text_delta_before_incomplete_allowed",
+                (
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"partial"}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+                ),
+                True,
+            ),
         ):
             current["body"] = payload
             res = preflight._round_trip_http(url, KEY, OPUS, f"preflight-outfail-{label}", preflight.Deadline(3))
