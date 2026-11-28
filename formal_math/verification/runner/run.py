@@ -71,7 +71,8 @@ STDOUT_LIMIT = 64 * 1024 * 1024
 STDERR_LIMIT = 64 * 1024 * 1024
 PIPE_CHUNK_BYTES = 64 * 1024
 TMPFS_BYTES = 256 * 1024 * 1024
-SHM_BYTES = 16 * 1024 * 1024
+TMPFS_MAX_INODES = 4096
+READONLY_TMPFS_BYTES = 4096
 BUILD_FILE_BYTES = 64 * 1024 * 1024
 PRLIMIT = b"/usr/bin/prlimit"
 SANDBOX_MAX_AS_BYTES = 64 * 1024**3  # Lean 编译 Chan.Smoke 时 32 GiB 的虚拟地址空间硬限仍不足。
@@ -80,6 +81,7 @@ SANDBOX_MAX_NOFILE = 4096
 SANDBOX_MAX_RSS_BYTES = 8 * 1024**3
 SANDBOX_MAX_PROCS = 256
 CLOSURE_MAX_STEPS = 2_000_000
+HEADER_MAX_RED_BYTES = 16 * 1024 * 1024
 BUILD_LAKE_MAX_BYTES = 512 * 1024 * 1024
 BUILD_LAKE_MAX_INODES = 20_000
 DISK_POLL_SECONDS = 0.2
@@ -87,6 +89,7 @@ MAX_BLOB_BYTES = 16 * 1024 * 1024
 MAX_FETCH_BYTES = 128 * 1024 * 1024
 BLOB_CHUNK_BYTES = 64 * 1024
 HEAD_TOOLCHAINS = (b"lean-toolchain", b"verification/auditor/lean-toolchain")
+TOOLCHAIN_PIN = re.compile(rb"leanprover/lean4:v([0-9][0-9A-Za-z.-]*)\n?")
 
 
 # 一次运行的全局状态：当前步骤、标准输出是否写失败过、结果行是否已写过、正在运行的子进程。
@@ -189,25 +192,76 @@ class PipeOutput:
             self.data.clear()
 
 
-def check_proc_watch(p):
-    """先取 PPid 快照，再只读本进程树的 RSS 与线程数。已退出的进程不再计费。"""
+def proc_children(pid):
+    """读取各线程的直接子进程；内核不提供 children 文件时，由调用方回退到 PPid 快照。"""
+    children = []
     try:
-        children = defaultdict(list)
-        with os.scandir("/proc") as entries:
-            for entry in entries:
-                if not entry.name.isdecimal():
-                    continue
+        with os.scandir(f"/proc/{pid}/task") as tasks:
+            for task in tasks:
                 try:
-                    # comm 可含空格、换行和右括号；最后一个右括号才结束该字段。
-                    child_stat = read(entry.path + "/stat").rsplit(b")", 1)[1].split()
+                    children.extend(map(int, read(task.path + "/children").split()))
+                except FileNotFoundError:
+                    # 线程消失与 CONFIG_PROC_CHILDREN 未启用都会返回 ENOENT。
+                    try:
+                        os.stat(task.path)
+                    except (FileNotFoundError, ProcessLookupError):
+                        continue
+                    return None
+                except ProcessLookupError:
+                    continue
+    except (FileNotFoundError, ProcessLookupError):
+        pass
+    return children
+
+
+def proc_parents(known):
+    children = defaultdict(list)
+    with os.scandir("/proc") as entries:
+        for entry in entries:
+            if not entry.name.isdecimal():
+                continue
+            pid = int(entry.name)
+            try:
+                # comm 可含空格、换行和右括号；最后一个右括号才结束该字段。
+                child_stat = read(entry.path + "/stat").rsplit(b")", 1)[1].split()
+            except PermissionError:
+                # hidepid=1：只略过确认不属于当前用户、也不在已知进程树里的进程。
+                if pid in known:
+                    raise
+                try:
+                    owner = entry.stat(follow_symlinks=False).st_uid
                 except (FileNotFoundError, ProcessLookupError):
                     continue
-                children[int(child_stat[1])].append(int(entry.name))
+                if owner == os.geteuid():
+                    raise
+                continue
+            except (FileNotFoundError, ProcessLookupError):
+                continue
+            children[int(child_stat[1])].append(pid)
+    return children
+
+
+def check_proc_watch(p):
+    """优先只读本进程树的 RSS 与线程数。已退出的进程不再计费。"""
+    try:
+        pending, known = [p.pid], {p.pid}
+        for pid in pending:
+            children = proc_children(pid)
+            if children is None:
+                parents = proc_parents(known)
+                # 保留直接遍历已确认的后代，再用 PPid 快照补齐其各自子树。
+                for parent in pending:
+                    for child in parents.get(parent, ()):
+                        if child not in known:
+                            known.add(child)
+                            pending.append(child)
+                break
+            for child in children:
+                if child not in known:
+                    known.add(child)
+                    pending.append(child)
         rss, threads = 0, 0
-        pending = [p.pid]
-        while pending:
-            pid = pending.pop()
-            pending.extend(children.get(pid, ()))
+        for pid in pending:
             try:
                 status = dict(line.split(b":", 1) for line in read(f"/proc/{pid}/status").split(b"\n")
                               if b":" in line)
@@ -594,7 +648,7 @@ def kernel_limit(option, kind, wanted):
     return b"--%s=%d:%d" % (option, eff_soft, eff_hard)
 
 
-def sandbox_mounts(ctx, binds):
+def sandbox_mounts(ctx, binds, *, build):
     """空根只挂系统运行所需路径和当前步骤的输入；不从宿主机根目录继承任何东西。"""
     mounts = [("--ro-bind", "/usr", "/usr")]
     for path in ("/bin", "/lib", "/lib64", "/lib32", "/sbin"):
@@ -613,9 +667,14 @@ def sandbox_mounts(ctx, binds):
             real = os.path.realpath(src)
             if any(inside(g, real) or inside(real, g) for g in ctx.repo_paths):
                 raise Fault("SANDBOX", src, "沙箱挂载与仓库检出或 git 目录重叠")
-    return [b"bwrap", b"--size", os.fsencode(str(TMPFS_BYTES)), b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home",
-            b"--dev", b"/dev", b"--size", os.fsencode(str(SHM_BYTES)), b"--tmpfs", b"/dev/shm",
-            b"--proc", b"/proc", *(os.fsencode(a) for mount in mounts for a in mount),
+    tmp_bytes = TMPFS_BYTES if build else READONLY_TMPFS_BYTES
+    tmp_ro = [] if build else [b"--remount-ro", b"/tmp"]
+    return [b"bwrap", b"--size", os.fsencode(str(tmp_bytes)), b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home",
+            *tmp_ro, b"--dev", b"/dev", b"--size", os.fsencode(str(READONLY_TMPFS_BYTES)), b"--tmpfs", b"/dev/shm",
+            b"--remount-ro", b"/dev/shm",
+            # 不暴露可分配伪终端的 devpts；保留 /dev/null 等独立设备。
+            b"--size", os.fsencode(str(READONLY_TMPFS_BYTES)), b"--tmpfs", b"/dev/pts", b"--remount-ro", b"/dev/pts",
+            b"--proc", b"/proc", b"--remount-ro", b"/proc", *(os.fsencode(a) for mount in mounts for a in mount),
             b"--remount-ro", b"/", b"--remount-ro", b"/dev"]
 
 
@@ -628,7 +687,7 @@ def sandbox_limits():
 def sandbox(ctx, argv, binds, env, cwd, timeout, code, tag, merge=False, *, limits=None, exporter=None):
     """bwrap：最小挂载、断网、清环境；沙箱顶层进程被信号终止统一归入无法判定。"""
     fs = os.fsencode
-    args = sandbox_mounts(ctx, binds)
+    args = sandbox_mounts(ctx, binds, build=exporter is not None)
     args.append(b"--clearenv")
     base = {"HOME": "/tmp/home", "TMPDIR": "/tmp", "LANG": "C.UTF-8",
             "LEAN_NUM_THREADS": "4",
@@ -791,7 +850,7 @@ def utf8_chunks(chunks, rel, reds):
 
 def resolve_toolchain(pin, repo_paths=()):
     """只查已安装目录；不向 PATH 里的 Elan 代理询问 prefix。"""
-    m = re.fullmatch(rb"leanprover/lean4:v([0-9][0-9A-Za-z.-]*)\n?", pin)
+    m = TOOLCHAIN_PIN.fullmatch(pin)
     if not m:
         raise Fault("TOOLCHAIN", b"formal_math/lean-toolchain", "工具链文件不合 leanprover/lean4:v<版本>")
     version = m[1].decode()
@@ -856,6 +915,7 @@ def step_auditor(ctx):
     if not os.path.isfile(os.path.join(pkg, "lean-toolchain")) or read(os.path.join(pkg, "lean-toolchain")) != toolchain:
         raise Fault("TOOLCHAIN_MISMATCH", b"auditor/lean-toolchain", "审计程序与被审包的工具链文件不同")
     ctx.prefix = resolve_toolchain(toolchain, ctx.repo_paths)
+    ctx.toolchain_version = TOOLCHAIN_PIN.fullmatch(toolchain)[1].decode()
     lake = os.path.join(ctx.prefix, "bin", "lake")
     home = os.path.join(ctx.workdir, "home")
     mkdir(home, 0o700)
@@ -896,7 +956,15 @@ def run_auditor(ctx, command, binds, env, timeout, expect=None, header_budget=No
         if start == len(p.stdout):
             result = row
         elif isinstance(row, list) and row[:1] == ["finding"]:
-            findings.append(row)
+            if header_budget is None:
+                findings.append(row)
+            else:
+                if len(row) != 6 or not all(isinstance(x, str) for x in row):
+                    raise Fault("AUDITOR_OUTPUT", command, "头部发现行无法解读")
+                _, _, path, line, code, detail = row
+                header_budget.red(findings, code, path, line, detail)
+                if code == "HEADER_PARSE":
+                    header_budget.unparsed.add(path)
         else:
             rows.append(row)
     if command == "shape" and p.returncode == 2 and not (rows or findings) and \
@@ -906,7 +974,7 @@ def run_auditor(ctx, command, binds, env, timeout, expect=None, header_budget=No
     if not (isinstance(result, list) and len(result) == 4 and result[:2] == ["result", command] and
             result[2] in ("red", "green") and type(result[3]) is int):
         raise Fault("AUDITOR_OUTPUT", command, "缺少结果行（退出 %d）" % p.returncode)
-    if any(len(f) != 6 or not all(isinstance(x, str) for x in f) for f in findings) or \
+    if (header_budget is None and any(len(f) != 6 or not all(isinstance(x, str) for x in f) for f in findings)) or \
             (result[2] == "red") != bool(findings) or p.returncode != (1 if findings else 0):
         raise Fault("AUDITOR_OUTPUT", command, "判定、发现与退出码 %d 不一致" % p.returncode)
     want = len(ctx.modules) if expect is None else expect
@@ -972,13 +1040,30 @@ def allowed_edge(src, dst, local, transitive=False):
 class HeaderBudget:
     def __init__(self):
         self.deadline = time.monotonic() + TIMEOUT["headers"]
-        self.steps = 0
+        self.steps = self.red_bytes = 0
+        self.unparsed = set()
 
     def spend(self, count=1):
         self.steps += count
         if self.steps > CLOSURE_MAX_STEPS or time.monotonic() >= self.deadline:
             raise Fault("HEADER_LIMIT", "headers", "头部检查工作量或时限超出（%d/%d 步）" %
                         (self.steps, CLOSURE_MAX_STEPS))
+
+    def red(self, reds, code, path, line, detail):
+        self.spend(0)
+        prefix, suffix = "formal_math/", ":" + header_fragment(str(line), 32)
+        diagnostic = (header_fragment(code),
+                      prefix + header_fragment(path, LIMIT - len(prefix) - len(suffix)) + suffix,
+                      header_fragment(detail))
+        self.red_bytes += sum(len(part.encode("utf-8")) for part in diagnostic)
+        if self.red_bytes > HEADER_MAX_RED_BYTES:
+            raise Fault("HEADER_LIMIT", "headers", "头部诊断超过 %d 字节" % HEADER_MAX_RED_BYTES)
+        reds.append(diagnostic)
+
+
+def header_fragment(value, limit=LIMIT):
+    # 先截原字符串再拼接；最终 emit() 仍负责转义，不在这里预转义。
+    return value if len(value) <= limit else value[:limit - 1] + "…"
 
 
 def import_closure(graph, mod_of, local, budget):
@@ -1062,8 +1147,9 @@ def import_closure(graph, mod_of, local, budget):
                                     queue.append(importer)
                     target_found = without_source.get(dst)
                 if target_found is not None:
-                    reds.append(("IMPORT_CLOSURE", "formal_math/%s:%d" % (path, line),
-                                 f"经 {dst} 间接导入 {target_found}"))
+                    half = (LIMIT - 16) // 2  # 给两段模块名和连接词留位置。
+                    budget.red(reds, "IMPORT_CLOSURE", path, line,
+                               f"经 {header_fragment(dst, half)} 间接导入 {header_fragment(target_found, half)}")
     return reds
 
 
@@ -1072,7 +1158,7 @@ def step_headers(ctx):
     mod_of = dict(zip(ctx.content, ctx.modules))
     ctx.auditor_args = manifest_args(ctx, "headers", [(mod, rel) for rel, mod in mod_of.items()])
     binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
-    findings, rows = run_auditor(ctx, "headers", binds, {}, TIMEOUT["headers"], header_budget=budget)
+    reds, rows = run_auditor(ctx, "headers", binds, {}, TIMEOUT["headers"], header_budget=budget)
     source = {}
     for row in rows:
         budget.spend()
@@ -1084,10 +1170,8 @@ def step_headers(ctx):
             raise Fault("AUDITOR_OUTPUT", "headers", "头部记录无法解读")
         budget.spend(len(row[4]))
         source[row[1]] = (row[3], [(dst, line, import_all) for dst, line, import_all, _ in row[4]])
-    unparsed = {f[2] for f in findings if f[4] == "HEADER_PARSE"}
-    if source.keys() | unparsed != set(ctx.content) or source.keys() & unparsed:
+    if source.keys() | budget.unparsed != set(ctx.content) or source.keys() & budget.unparsed:
         raise Fault("AUDITOR_OUTPUT", "headers", "头部记录与请求的文件不一一对应")
-    reds = [(f[4], "formal_math/%s:%s" % (f[2], f[3]), f[5]) for f in findings]
     local = set(ctx.modules)
     graph = {}
     for path, (is_module, imports) in source.items():
@@ -1098,11 +1182,10 @@ def step_headers(ctx):
         for dst, line, _ in imports:
             budget.spend()
             graph[module].append((dst, line))
-            where = "formal_math/%s:%d" % (path, line)
             if dst == "Mathlib":
-                reds.append(("WHOLE_MATHLIB", where, "请只导入所需的 Mathlib 子模块"))
+                budget.red(reds, "WHOLE_MATHLIB", path, line, "请只导入所需的 Mathlib 子模块")
             elif not allowed_edge(module, dst, local):
-                reds.append(("IMPORT_EDGE", where, f"禁止导入 {dst}"))
+                budget.red(reds, "IMPORT_EDGE", path, line, f"禁止导入 {header_fragment(dst, LIMIT - 5)}")
     if reds:
         budget.spend(0)
         return reds, ""
@@ -1212,10 +1295,23 @@ FRAME = struct.Struct("!IIBQ")  # 路径长度，含类型的 st_mode，帧类�
 DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 CONFIG = re.compile(CONFIG)
 root = sys.argv[1]
-tmp, shm, byte_max, inode_max = map(int, sys.argv[2:6])
-args = sys.argv[6:]
+tmp, tmp_inodes, shm, byte_max, inode_max = map(int, sys.argv[2:7])
+bin_dir, version = sys.argv[7:9]
+args = sys.argv[9:]
 sep = args.index("--")
 limits, command = args[:sep], args[sep + 1:]
+prlimit = ["/usr/bin/prlimit", *limits, "--"]
+
+
+class DiskLimit(Exception):
+    pass
+
+
+def tmpfs_usage(path, vfs, byte_cap, inode_cap):
+    if not vfs.f_bavail or not vfs.f_ffree or vfs.f_files - vfs.f_ffree > inode_cap:
+        print(f"step6: {path} 的 tmpfs 空间或 inode 耗尽／超限", file=sys.stderr)
+        raise DiskLimit()
+    return vfs.f_bavail * vfs.f_frsize <= min(65536, byte_cap // 64)
 
 
 def probe():
@@ -1231,7 +1327,12 @@ def probe():
         vfs = os.statvfs(path)
         if mounts.get(key) != b"tmpfs" or not 0 < vfs.f_blocks * vfs.f_frsize <= size:
             raise ValueError(f"{path} 不是带容量上限的 tmpfs")
-    for path in ("/", "/dev", os.path.dirname(root), root + "/packages", "/fm_step6.py"):
+        if path != "/dev/shm":
+            if vfs.f_flag & os.ST_RDONLY:
+                raise ValueError(f"{path} 没有可写挂载")
+            tmpfs_usage(path, vfs, size, tmp_inodes if path == "/tmp" else inode_max)
+    for path in ("/", "/dev", "/dev/shm", "/dev/pts", "/proc", os.path.dirname(root),
+                 root + "/packages", "/fm_step6.py"):
         if not os.statvfs(path).f_flag & os.ST_RDONLY:
             raise ValueError(f"{path} 没有只读挂载")
     expected = {}
@@ -1241,10 +1342,15 @@ def probe():
     for key in ("as", "nproc", "fsize", "nofile"):
         if resource.getrlimit(getattr(resource, "RLIMIT_" + key.upper())) != expected[key]:
             raise ValueError(f"{key} 限额未生效")
-    lean = subprocess.run(["lean", "--version"], stdout=subprocess.PIPE, close_fds=True, timeout=60)
-    if lean.returncode or not lean.stdout.startswith(b"Lean (version "):
-        raise ValueError("Lean 版本探针失败")
-    print("step6: tmpfs/prlimit 已核对；辅助器不可调试", file=sys.stderr, flush=True)
+    pin = version.encode()
+    for tool in ("lean", "lake"):
+        result = subprocess.run([*prlimit, os.path.join(bin_dir, tool), "--version"],
+                                stdout=subprocess.PIPE, close_fds=True, timeout=60)
+        matched = (result.stdout.startswith(b"Lean (version " + pin + b",") if tool == "lean" else
+                   re.search(rb"Lean version " + re.escape(pin) + rb"(?=[\s,)]|$)", result.stdout) is not None)
+        if result.returncode or not matched:
+            raise ValueError(f"{tool} --version 启动失败或与钉选版本 {version} 不符（退出 {result.returncode}）")
+    print(f"step6: tmpfs/prlimit 已核对；Lean/Lake {version}；辅助器不可调试", file=sys.stderr, flush=True)
 
 
 def walk(fd, parent=""):
@@ -1294,21 +1400,16 @@ def walk(fd, parent=""):
                     os.close(child)
 
 
-class DiskLimit(Exception):
-    pass
-
-
 def watch(fd):
-    vfs = os.fstatvfs(fd)
-    if not vfs.f_bavail or vfs.f_files - vfs.f_ffree > inode_max:
-        raise DiskLimit()
+    tmp_near = tmpfs_usage("/tmp", os.statvfs("/tmp"), tmp, tmp_inodes)
+    lake_near = tmpfs_usage(root, os.fstatvfs(fd), byte_max, inode_max)
     total, inodes = 0, 1  # packages 挂载点
     for _, st, _, _, _ in walk(fd):
         inodes += 1
         total += max(st.st_size, st.st_blocks * 512) if st is not None else 0
         if total > byte_max or inodes > inode_max:
             raise DiskLimit()
-    return vfs.f_bavail * vfs.f_frsize <= min(65536, byte_max // 64)
+    return tmp_near or lake_near
 
 
 def stop_build(p):
@@ -1364,13 +1465,14 @@ def main():
     try:
         probe()
         fd = os.open(root, DIR)
+    except DiskLimit:
+        return 120
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
         print("step6 probe:", exc, file=sys.stderr)
         return 2
     try:
         near = watch(fd)
-        p = subprocess.Popen(["/usr/bin/prlimit", *limits, "--", *command],
-                             stdout=2, close_fds=True, start_new_session=True)
+        p = subprocess.Popen([*prlimit, *command], stdout=2, close_fds=True, start_new_session=True)
         try:
             while p.poll() is None:
                 near = watch(fd) or near
@@ -1383,6 +1485,9 @@ def main():
             stop_build(p)
         if p.returncode < 0:
             return 128 - p.returncode
+        if p.returncode in (126, 127):
+            print(f"lake build --wfail 无法启动（退出 {p.returncode}）", file=sys.stderr)
+            return 2
         if p.returncode:
             if near:
                 return 120
@@ -1567,14 +1672,16 @@ def step_build(ctx):
              ("--ro-bind", helper, "/fm_step6.py")]
     limits = [*sandbox_limits(), kernel_limit(b"nofile", resource.RLIMIT_NOFILE, SANDBOX_MAX_NOFILE)]
     exporter = BuildExport(lake_dir)
+    bin_dir = os.path.join(ctx.prefix, "bin")
     p = sandbox(ctx, ["/usr/bin/python3", "-I", "/fm_step6.py", lake_dir,
-                      str(TMPFS_BYTES), str(SHM_BYTES), str(BUILD_LAKE_MAX_BYTES), str(BUILD_LAKE_MAX_INODES),
-                      *limits, "--", "lake", "build", "--wfail"], binds, {}, ctx.audited,
+                      str(TMPFS_BYTES), str(TMPFS_MAX_INODES), str(READONLY_TMPFS_BYTES),
+                      str(BUILD_LAKE_MAX_BYTES), str(BUILD_LAKE_MAX_INODES), bin_dir, ctx.toolchain_version,
+                      *limits, "--", os.path.join(bin_dir, "lake"), "build", "--wfail"], binds, {}, ctx.audited,
                 TIMEOUT["build"], "BUILD", "build", limits=limits, exporter=exporter)
     if p.returncode == 2:
-        raise Fault("SANDBOX", "/fm_step6.py", "第 6 步探针无法确认隔离与限额；未启动构建")
+        raise Fault("SANDBOX", "/fm_step6.py", "第 6 步环境探针或 Lake 启动失败")
     if p.returncode == 120:
-        raise Fault("BUILD_DISK_LIMIT", lake_dir, ".lake 达到容量或目录项上限")
+        raise Fault("BUILD_DISK_LIMIT", lake_dir, "/tmp 或 .lake 达到容量或 inode 上限")
     if p.returncode == 121:
         raise Fault("BUILD_EXPORT", lake_dir, "沙箱内读取 .lake 失败")
     if p.returncode == 1:

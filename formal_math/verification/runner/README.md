@@ -94,7 +94,7 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 
 ### 沙箱布局（第 4–7 步）
 
-`bwrap` 从空根开始。系统路径只读挂载 `/usr`，按宿主实际形态还原 `/bin`、`/lib`、`/lib64`、`/lib32`、`/sbin` 的符号链接或目录，并按存在性挂载 `/etc/ld.so.cache`、`/etc/ld.so.conf`、`/etc/ld.so.conf.d`、`/etc/alternatives`、`/etc/passwd`、`/etc/group`。不挂宿主根、整棵 `/etc` 或宿主的 `/home`、`/root`、`/run`、`/var`、`/Volumes`；工作目录也只挂表中列出的输入和输出。沙箱另建 `/tmp`（含空的 `/tmp/home`）、`/dev`、`/proc`，再用有容量上限的 tmpfs 覆盖 `/dev/shm`。挂载全部就位后，单独把 `/` 和 `/dev` 重挂为只读；`/dev/null` 等独立设备绑定仍可写。挂载源与解析后的仓库工作树、Git 目录和 git-common-dir 互不重叠；工作树、`.git` 与挂载白名单以外的宿主机 Unix 套接字均不可达。S22 用真实仓库哨兵与真实监听套接字逐步验证 `ENOENT`。
+`bwrap` 从空根开始。系统路径只读挂载 `/usr`，按宿主实际形态还原 `/bin`、`/lib`、`/lib64`、`/lib32`、`/sbin` 的符号链接或目录，并按存在性挂载 `/etc/ld.so.cache`、`/etc/ld.so.conf`、`/etc/ld.so.conf.d`、`/etc/alternatives`、`/etc/passwd`、`/etc/group`。不挂宿主根、整棵 `/etc` 或宿主的 `/home`、`/root`、`/run`、`/var`、`/Volumes`；工作目录也只挂表中列出的输入和输出。根、`/dev` 和 `/proc` 均重挂为只读；`/dev/null` 等独立设备仍可用。`/dev/shm` 始终是 4 KiB 只读 tmpfs；`/dev/pts` 由只读空 tmpfs 覆盖，不分配伪终端。第 4、5、7 步的 `/tmp` 是 4 KiB tmpfs，先建空的 `/tmp/home` 再重挂为只读，因此审计步骤没有可创建文件的挂载。挂载源与解析后的仓库工作树、Git 目录和 git-common-dir 互不重叠；工作树、`.git` 与挂载白名单以外的宿主机 Unix 套接字均不可达。S22 用真实仓库哨兵与真实监听套接字逐步验证 `ENOENT`。
 
 `--clearenv` 后只放回 `HOME=/tmp/home`、`TMPDIR=/tmp`、`LANG=C.UTF-8`、`PATH=<工具链>/bin:/usr/bin:/bin`、`LEAN_NUM_THREADS=4`（限制 Lean/Lake 各进程的工作线程数；第 5、7 步另加 `LEAN_PATH`、`LEAN_SYSROOT`；第 5 步的 `LEAN_PATH` 只有依赖包的 `.lake/build/lib/lean`，没有被审产物，并通过 `LEAN_SRC_PATH` 只查钉选依赖及工具链源码）；`--unshare-all`（断网）、`--die-with-parent`、`--new-session`。`bwrap` 进程本身也只拿到 `PATH` 一个环境变量（两层：调用 `bwrap` 时的环境与 `--clearenv`）。**信号**：第 4、5、7 步的审计程序或第 6 步的 Lake 进程被信号终止时，报 `SIGNAL` 退 2（S18、S27）。若 Lake 仍正常退出、但因 Lean 工作进程被杀而报告构建失败，则按 `BUILD_WFAIL` 退 1。超时由宿主杀掉整个 `bwrap` 进程组，PID 命名空间退出时清理所有进程（S19）。
 
@@ -107,19 +107,19 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 
 审计二进制永远是第 3 步在受信目录里构建的那一个，运行脚本按绝对路径执行它，不对被审包调用 `lake exe`。第 7 步的搜索路径由运行脚本按所选构建清单拼出：依赖包的 `.lake/build/lib/lean` 在前，被审产物在后，工具链自带的库由 Lean 追加在最后；第 6 步因此逐项核对 `.lake`（见下）；第 7 步的搜索路径里被审方的部分只有 `.lake/build/lib/lean`，它是核对过的那一部分，审计程序也只经搜索路径读产物。
 
-**资源限制。** 所有沙箱命令都经 `/usr/bin/prlimit` 启动：每进程虚拟地址空间 64 GiB、内核 `RLIMIT_NPROC` 1,024、单文件 64 MiB；第 6 步另限制每进程最多打开 4,096 个文件描述符。设限不抬高调用方已有软限额或硬限额。虚拟地址空间不等于物理内存；实测 32 GiB 会导致 Lean 构建 `Chan.Smoke` 时创建线程失败。缺少工具或未取得 bubblewrap 启动回执时报 `SANDBOX`。两处可写 tmpfs 各自封顶：`/tmp` 256 MiB、`/dev/shm` 16 MiB。
+**资源限制。** 所有沙箱命令都经 `/usr/bin/prlimit` 启动：每进程虚拟地址空间 64 GiB、内核 `RLIMIT_NPROC` 1,024、单文件 64 MiB；第 6 步另限制每进程最多打开 4,096 个文件描述符。设限不抬高调用方已有软限额或硬限额。虚拟地址空间不等于物理内存；实测 32 GiB 会导致 Lean 构建 `Chan.Smoke` 时创建线程失败。缺少工具或未取得 bubblewrap 启动回执时报 `SANDBOX`。
 
-运行脚本约每 0.2 秒在宿主 `/proc` 按父子关系巡检沙箱整棵进程树。累加各进程的 `VmRSS` 和 `Threads`（内存字段消失时用 `statm` 核对驻留页），超过 8 GiB 或 256 线程即杀进程组；PID 命名空间内的进程随之清理（`RESOURCE_LIMIT`，退 2）。读不到用于核对的 `/proc` 时同样中止（`SANDBOX`，退 2）。RSS 含各进程映射的共享页；这是采样，不能保证发现两次巡检之间已经消失的瞬时峰值。
+运行脚本约每 0.2 秒在宿主 `/proc` 巡检沙箱整棵进程树，优先读取各线程的 `children`。内核不提供该文件时，扫描 `/proc` 取得 PPid 快照；遇到拒绝访问，只跳过经属主确认的无关他用户进程（兼容 `hidepid=1`）。本进程树的读取错误或同属主进程不可读仍报 `SANDBOX` 退 2，正常退出的进程不再计费。累加各进程的 `VmRSS` 和 `Threads`（内存字段消失时用 `statm` 核对驻留页），超过 8 GiB 或 256 线程即杀进程组；PID 命名空间内的进程随之清理（`RESOURCE_LIMIT`，退 2）。RSS 含共享页；两次巡检之间已经消失的瞬时峰值可能不被观测到。
 
 **审计清单。** 运行脚本把 JSON 写入受信目录，各自以只读方式挂载。第 4 步与第 5 步的 `shape-plan` 读 `[[模块, 路径], …]`；每次 `shape` 读 `{"libs":[…],"files":[[模块, 路径], …]}`；第 7 步读模块字符串数组（派生证书仍单独传递）。调用参数的个数不随模块数增长。手工调试仍可用原位置参数；清单 JSON 结构不符时审计程序退 2。
 
-**头部闭包。** 直连规则通过后，按实际出现的源车道从禁止目标沿反向边传播，每个节点最多保留两个不同见证。普通导入图的每条直接边常数时间查表。若见证路径经环回到源模块，去掉源模块补算，并在该源的回边之间复用，避免把只从源的另一条边可达的目标错归给这条边。宿主侧最多 2,000,000 步，解析和遍历共用第 4 步从开始计算的 600 秒；达到上限时以 `HEADER_LIMIT` 退 2。
+**头部闭包。** 直连规则通过后，按实际出现的源车道从禁止目标沿反向边传播，每个节点最多保留两个不同见证。普通导入图的每条直接边常数时间查表。若见证路径经环回到源模块，去掉源模块补算，并在该源的回边之间复用，避免把只从源的另一条边可达的目标错归给这条边。宿主侧最多 2,000,000 步，解析和遍历共用第 4 步从开始计算的 600 秒。诊断在拼接前截短名称，每个保存的字段最多 400 字符；全部诊断共用 16 MiB UTF-8 字节预算，追加前计费。任一预算耗尽时报 `HEADER_LIMIT` 退 2。
 
 ### 产物形状表（第 6 步，`artifact_reds()`）
 
-构建期间**没有可写的宿主机目录**。沙箱内只有三个可写 tmpfs：`/tmp`（含 `HOME=/tmp/home`）、`/dev/shm` 和 `.lake`。辅助器先在同一个沙箱内核对三处挂载确为 tmpfs 且容量不超过 256 MiB、16 MiB、512 MiB，并核对进程限额；探针不通过即报 `SANDBOX` 退 2，不启动 Lake。
+构建期间**没有可写的宿主机目录**。只有 `/tmp`（含 `HOME=/tmp/home`，256 MiB、4,096 inode）和 `.lake`（512 MiB、20,000 inode）可写。辅助器先核对挂载和进程限额，再用与构建相同的 `prlimit` 参数运行 `lean --version` 和 `lake --version`；两者都须退 0、匹配工具链钉选版本。探针无法确认环境时不启动构建；构建命令退出 126 或 127 也按启动故障处理。两者均报 `SANDBOX` 退 2。
 
-即使文件已 unlink、但仍有打开的描述符，也占用 `.lake` 配额，写满时由内核直接返回 `ENOSPC`。辅助器每约 0.2 秒核对 `statvfs` 与目录项（跳过只读依赖），按逻辑大小和已分配块大小的较大值计费；耗尽空间或超过 512 MiB／20,000 项即终止构建，报 `BUILD_DISK_LIMIT` 退 2。构建非零且已观测到空间接近耗尽，也按磁盘限额退 2；其他正常构建失败报 `BUILD_WFAIL` 退 1。
+探针和约每 0.2 秒的构建巡检都用 `statvfs` 核对两处 tmpfs 的剩余块数与已用 inode（`f_files - f_ffree`）。已 unlink 但仍打开的文件也计入。对 `.lake` 另查可见目录项（跳过只读依赖），按逻辑大小和已分配块大小的较大值计费。空间耗尽或超出相应配额即终止构建，报 `BUILD_DISK_LIMIT` 退 2；已观测到空间接近耗尽且构建失败也退 2。其余 Lake 已启动的正常构建失败报 `BUILD_WFAIL` 退 1。
 
 受信辅助器 `<工作目录>/step6/helper.py` 只读挂到 `/fm_step6.py`。启动后先设置并核对 `PR_SET_DUMPABLE=0`，阻止构建子进程调试辅助器或打开它的导出 fd。Lake 不继承导出 fd；构建日志另走 stderr。Lake 成功且未超限后，辅助器先清理构建子进程，再无跟随地遍历 `.lake`，通过专用管道逐帧发送元信息和合法普通文件内容。
 
@@ -446,7 +446,7 @@ flock /home/workspace/fm/lean.lock /home/workspace/fm/guard.sh \
 | S35 | 第 6 步合并输出越过测试上限，已读的短行照常写出；进程组立即中止，报 `BUILD_OUTPUT_LIMIT` 退 2 |
 | S36 | 已批准的 `infra` 候选只改审计器工具链文件：第 3 步在构建审计器前报 `TOOLCHAIN_MISMATCH` 退 2 |
 | S37 | 单文件超限、重复 blob 写成两文件导致总量超限：第 2 步报 `FETCH_LIMIT` 退 2，未启动内容流；恰等于上限时分块写出逐字一致 |
-| S38 | 实测 `RLIMIT_FSIZE`、`RLIMIT_NOFILE`、可见逻辑字节和 inode 上限；在收紧的 `.lake` tmpfs 中写入已 unlink 的打开文件，内核返回 `ENOSPC`，报 `BUILD_DISK_LIMIT` 退 2，宿主挂载点为空 |
+| S38 | 实测 `RLIMIT_FSIZE`、`RLIMIT_NOFILE`、`.lake` 的逻辑字节与 inode 限额，以及 `/tmp` 超 4,096 inode；已 unlink 的打开文件写满时实测 `ENOSPC`。超限报 `BUILD_DISK_LIMIT` 退 2，宿主挂载点为空 |
 | S39 | 第 7 步 stdout、stderr 分别越限，均提前报 `OUTPUT_LIMIT`；同时读写超过管道容量的数据时不互锁 |
 | S40 | 临时依赖保留源码：缺失或不可读的 `.olean` 报 `PACKAGES`；源码和缓存都没有的模块仍报 `SHAPE_IMPORT` |
 | S41 | 长对象进入 `FM RED`、`FM FAULT` 时，截断标记留在对象栏，说明栏里的空格不变 |
@@ -460,12 +460,14 @@ flock /home/workspace/fm/lean.lock /home/workspace/fm/guard.sh \
 | S48 | 工作、依赖路径含冒号或换行：启动时退 `WORKDIR`、`PACKAGES` |
 | S49 | 四个审计命令使用只读清单、拒绝畸形结构；超过 `ARG_MAX` 仍查出末尾模块的违规导入 |
 | S50 | PATH、Elan 安装或软链接指向仓库内（含仅 Lake 重叠），以及真实前缀含冒号：版本探针不执行 |
-| S51、U3 | 头部工作量或时间越限退 `HEADER_LIMIT`；密集共享 DAG 和回边与旧 DFS 对照 |
-| S52 | 实测根与 `/dev` 只读、`/dev/null` 可写，三处 tmpfs 均限容量；构建子进程不继承导出管道，且内核拒绝打开辅助器导出 fd 和 ptrace |
+| S51、U3 | 多条直连或闭包边共用长模块名，验证诊断生成时的限长和 UTF-8 总字节上限；工作量、时间或字节越限退 `HEADER_LIMIT`；密集共享 DAG 和回边与旧 DFS 对照 |
+| S52 | 实测各步 `/dev/shm` 只读，审计步骤 `/tmp` 只读，构建的两处可写 tmpfs 均限容量；构建子进程不继承导出管道，且内核拒绝打开辅助器导出 fd 和 ptrace |
 | S53 | 提交超过 1 MiB 在准备阶段退 `COMMIT_LIMIT`；Git 限额缺失或启动失败退 `GIT` |
 | S54 | 500 模块公开链加含环与私有边的图；逐模块与朴素遍历结果比对 |
 | S55 | 普通检出的 `.git` 在准备阶段报 `REPO`，工作树版本探针零执行；真正的裸仓库七步全绿 |
 | S56 | 用同一个假钟验证形状计划及多个分组的剩余预算，耗尽时报 `AUDITOR` 并且不启动下一组 |
+| S57 | Lake 在宿主能启动、沙箱内看不到符号链接目标，探针版本不匹配，或构建命令退 126/127：报 `SANDBOX` 退 2 |
+| U6 | 模拟 `hidepid=1`：优先只巡检进程树，回退时跳过无关他用户 PID；本进程树或同属主 PID 不可读时退 `SANDBOX` |
 | S24 | 把 `run.py` 复制到一个放了 `re`、`json`、`os`、`sitecustomize`、`traceback`、`posix`、`sys`、`signal`、`stat`、`time` 十个冒名模块的目录，不带 `-I` 运行，两路正常、标准输出关闭、标准错误关闭、两路都关闭、标准输出写满、标准错误写满各一次：都退 2，冒名模块一个都没有被执行 |
 | S25 | 标准输出是满的非阻塞管道，0.6 秒后读端才开始读（开头几行因 `EAGAIN` 写不出，后来又写得出）：退 2，至多一行结果行，没有绿结果行 |
 | S26a–b | 收到测试构建进程已写入 tmpfs 的见证后，给运行脚本发 SIGINT、SIGTERM：最后一行是 `FM RESULT FAULT build SIGNAL`，退 2，宿主挂载点为空且沙箱进程无残留 |

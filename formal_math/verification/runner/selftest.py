@@ -25,6 +25,7 @@ import tempfile
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -122,30 +123,66 @@ def patched(ctx, cmd, binds, env, cwd, *a, **k):
         else:
             real_limit = run.kernel_limit
             run.kernel_limit = lambda option, *args: b"--invalid-limit" if option == b"as" else real_limit(option, *args)
-    if mode == "mount-limits" and build:
+    if mode == "mount-limits" and (build or cmd[0] == getattr(ctx, "auditor", None)):
         script = """
-import os, tempfile
-for p in ("/", "/dev"):
-    try:
-        with tempfile.NamedTemporaryFile(dir=p):
-            pass
-    except OSError as e:
-        print(p, e.errno)
-    else:
-        print(p, 0)
-for p in ("/tmp", "/dev/shm", ".lake"):
-    with tempfile.NamedTemporaryFile(dir=p) as f:
-        f.write(b"writable")
+import errno, os, sys, tempfile
+stage = sys.argv[1]
+for p in (("/", "/dev", "/proc", "/dev/pts", "/tmp", "/dev/shm") +
+          ((".lake",) if stage == "build" else ())):
     vfs = os.statvfs(p)
-    print(p, vfs.f_blocks * vfs.f_frsize)
+    if p == "/proc":
+        # procfs 对尝试创建的任意文件都返回 ENOENT，以挂载标志确认是否只读。
+        error = errno.EROFS if vfs.f_flag & os.ST_RDONLY else 0
+    else:
+        try:
+            with tempfile.NamedTemporaryFile(dir=p):
+                pass
+        except OSError as e:
+            error = e.errno
+        else:
+            error = 0
+    print("MOUNT", stage, p, error, vfs.f_blocks * vfs.f_frsize, flush=True)
 with open("/dev/null", "wb") as f:
     f.write(b"writable")
-print("/dev/null", 0)
+print("MOUNT", stage, "/dev/null", 0, 0, flush=True)
+if stage == "build":
+    os.execlp("lake", "lake", "build", "--wfail")
 """
-        p = orig(ctx, ["/usr/bin/python3", "-I", "-c", script], binds, env, cwd, 10, "PROBE", "mount-limits")
+        if build:
+            return build_with(script, "build")
+        p = orig(ctx, ["/usr/bin/python3", "-I", "-c", script, cmd[1]], binds, env, cwd, 10, "PROBE", "mount-limits")
         if p.returncode:
             raise run.Fault("PROBE", "mount-limits", "沙箱挂载探针退出 %d" % p.returncode)
         run.log("mount-limits", bytes(p.stdout))
+    if mode in ("lake-hidden", "lake-wrong-pin") and build:
+        # 只替换构建沙箱的工具链，宿主解析和受信审计器构建仍用实际钉选版。
+        real_prefix = ctx.prefix
+        fake_prefix = os.path.join(ctx.workdir, "probe-toolchain")
+        bin_dir = fake_prefix + "/bin"
+        target = os.path.join(ctx.workdir, "host-lake")
+        os.makedirs(bin_dir)
+        os.symlink(real_prefix + "/bin/lean", bin_dir + "/lean")
+        if mode == "lake-hidden":
+            os.symlink(real_prefix + "/bin/lake", target)
+            os.symlink(target, bin_dir + "/lake")
+            import subprocess
+            subprocess.run([bin_dir + "/lake", "--version"], stdout=subprocess.PIPE, check=True)
+            run.emit(2, "LOG", "selftest", "Lake 在宿主可启动")
+        else:
+            with open(bin_dir + "/lake", "w") as f:
+                f.write("#!/bin/sh\nprintf '%s\\n' 'Lake version 1 (Lean version " + ctx.toolchain_version + "0)'\n")
+            os.chmod(bin_dir + "/lake", 0o755)
+        argv = list(cmd)
+        argv[9] = bin_dir
+        argv[-3] = bin_dir + "/lake"
+        ctx.prefix = fake_prefix
+        try:
+            return orig(ctx, argv, [*binds, ("--ro-bind", real_prefix, real_prefix)], env, cwd, *a, **k)
+        finally:
+            ctx.prefix = real_prefix
+    if mode.startswith("lake-exit-") and build:
+        # 版本探针已通过，单独核对 prlimit 报出的启动退出码。
+        return build_with("import sys; sys.exit(int(sys.argv[1]))", mode.removeprefix("lake-exit-"))
     if mode == "helper-protected" and build:
         # 断言真实内核权限；只打开本测试的空导出管道，成功时也立即关闭，不传输数据。
         script = """
@@ -229,7 +266,11 @@ vfs = os.statvfs("/tmp")
 print("TMP_BYTES=%d FSIZE=%d/%d NOFILE=%d/%d" % (vfs.f_blocks * vfs.f_frsize,
       *resource.getrlimit(resource.RLIMIT_FSIZE), *resource.getrlimit(resource.RLIMIT_NOFILE)), flush=True)
 mode = sys.argv[1]
-if mode == "disk-unlinked":
+if mode == "disk-tmp-inodes":
+    for i in range(4128):
+        open("/tmp/fm-quota-%d" % i, "w").close()
+    time.sleep(1)
+elif mode == "disk-unlinked":
     # 只写受测 tmpfs，测试最多尝试 64 KiB；保留句柄供巡检观察内核占用。
     with open(".lake/local-quota-probe", "wb", buffering=0) as handle:
         os.unlink(handle.name)
@@ -355,9 +396,9 @@ if mode == "shape-deadline":
             run.time, run.run_auditor = real_time, real_auditor
 if mode.startswith("disk-"):
     run.TIMEOUT["build"] = 10
-    if mode != "disk-inodes":
+    if mode in ("disk-bytes", "disk-unlinked"):
         run.BUILD_LAKE_MAX_BYTES = 48 * 1024
-    else:
+    elif mode == "disk-inodes":
         run.BUILD_LAKE_MAX_INODES = 16
 if mode == "audit-output-stdout":
     run.STDOUT_LIMIT = 8192
@@ -383,6 +424,20 @@ if mode == "late-signal":
         return ok
     run.finish = finish
 steps = list(run.STEP_FUNCS)
+if mode.startswith("header-red-"):
+    if mode == "header-red-budget":
+        run.HEADER_MAX_RED_BYTES = 7000
+    def check_header_reds(ctx):
+        red = run.HeaderBudget.red
+        def bounded(budget, reds, code, path, line, detail):
+            if code in ("IMPORT_EDGE", "WHOLE_MATHLIB", "IMPORT_CLOSURE") and len(detail) > run.LIMIT:
+                raise run.Fault("PROBE", "headers", "构造诊断时未限长")
+            red(budget, reds, code, path, line, detail)
+            if any(len(part.encode()) > 4 * run.LIMIT for part in reds[-1]):
+                raise run.Fault("PROBE", "headers", "保留了超长诊断")
+        run.HeaderBudget.red = bounded
+        return run.step_headers(ctx)
+    steps[3] = check_header_reds
 if mode == "shape-deadline":
     steps[4] = shape_deadline
 if mode == "manifest-large":
@@ -1353,7 +1408,7 @@ def skeleton(s):
     @case("S38")
     def _():
         ok = True
-        for mode in ("disk-bytes", "disk-inodes", "disk-unlinked"):
+        for mode in ("disk-bytes", "disk-inodes", "disk-unlinked", "disk-tmp-inodes"):
             r = s.run("S38-" + mode, lite_green, lite=True, mode=mode, keep=True)
             try:
                 took = re.search(r"^FM STEP 6 build FAULT ([\d.]+)s", r["out"], re.M)
@@ -1361,6 +1416,8 @@ def skeleton(s):
                     "FM LOG build TMP_BYTES=268435456 FSIZE=67108864/67108864 NOFILE=4096/4096\n" in r["err"] and \
                     os.listdir(os.path.join(r["work"], "audited", ".lake")) == [] and \
                     ("FM LOG build UNLINKED_ENOSPC\n" in r["err"]) == (mode == "disk-unlinked")
+                if mode == "disk-tmp-inodes":
+                    good = good and "step6: /tmp 的 tmpfs 空间或 inode 耗尽／超限" in r["err"]
                 ok = check("S38 %s：构建超限退 2，宿主 .lake 无残余；已 unlink 用例实测 ENOSPC" % mode, good, r) and ok
             finally:
                 rmtree(r["work"])
@@ -1667,19 +1724,44 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             extra[f"formal_math/Chan/Defs/Fan{i}.lean"] = b"module\nimport Chan.Defs.Common\n"
         head = s.lite(extra)
         r = s.run("S51-budget", head, base=head, lite=True, mode="closure-budget")
-        return check("S51 宿主头部超工作量：第 4 步 HEADER_LIMIT 退 2",
-                     r["rc"] == 2 and r["faults"] == ["HEADER_LIMIT"] and last_step(r) == "headers" and not r["reds"], r)
+        ok = check("S51 宿主头部超工作量：第 4 步 HEADER_LIMIT 退 2",
+                   r["rc"] == 2 and r["faults"] == ["HEADER_LIMIT"] and last_step(r) == "headers" and not r["reds"], r)
+        name = "«" + "长" * 4096 + "»"
+        direct = {f"formal_math/Chan/Thm/Diag{i}.lean":
+                  f"module\nimport Outside.{name}\nimport Mathlib\n".encode() for i in range(12)}
+        via = ["Long" + ch * 100 for ch in "ABC"]
+        indirect = {f"formal_math/ChanChallenge/Diag{i}.lean":
+                    f"module\nimport Chan.Defs.{'.'.join(via)}\n".encode() for i in range(12)}
+        indirect["formal_math/Chan/Defs/" + "/".join(via) + ".lean"] = f"module\nimport Std.{name}\n".encode()
+        for label, tree, code in (("直连", direct, "IMPORT_EDGE"), ("闭包", indirect, "IMPORT_CLOSURE")):
+            head = s.lite(tree)
+            for mode in ("header-red-inspect", "header-red-budget"):
+                r = s.run("S51-" + mode + "-" + code, head, lite=True, mode=mode, base=head)
+                if mode == "header-red-inspect":
+                    good = r["rc"] == 1 and sum(c == code for c, _ in r["pairs"]) == 12 and \
+                        (code != "IMPORT_EDGE" or sum(c == "WHOLE_MATHLIB" for c, _ in r["pairs"]) == 12)
+                else:
+                    good = r["rc"] == 2 and r["faults"] == ["HEADER_LIMIT"] and not r["reds"] and \
+                        "头部诊断超过 7000 字节" in r["err"]
+                ok = check(f"S51 {label} {mode}：多条边共用长模块名，诊断限长并按 UTF-8 字节计费",
+                           good and last_step(r) == "headers", r) and ok
+        return ok
 
     @case("S52")
     def _():
         r = s.run("S52-mount-limits", lite_green, lite=True, mode="mount-limits")
-        pairs = re.findall(r"^FM LOG mount-limits (\S+) (\d+)$", r["err"], re.M)
-        seen = {name: int(n) for name, n in pairs}
-        good = (r["rc"] == 0 and len(pairs) == len(seen) == 6 and seen.get("/") == errno.EROFS and
-                seen.get("/dev") == errno.EROFS and seen.get("/dev/null") == 0 and
-                0 < seen.get("/tmp", 0) <= 256 * 1024**2 and 0 < seen.get("/dev/shm", 0) <= 16 * 1024**2 and
-                0 < seen.get(".lake", 0) <= 512 * 1024**2)
-        mounts = check("S52 实测根与 /dev 只读、/dev/null 可写、三处 tmpfs 封顶", good, r, str(seen))
+        pairs = re.findall(r"^FM LOG (?:mount-limits|build) MOUNT (\S+) (\S+) (\d+) (\d+)$", r["err"], re.M)
+        seen = {(stage, path): (int(error), int(size)) for stage, path, error, size in pairs}
+        stages = ("headers", "shape-plan", "shape", "build", "env")
+        good = (r["rc"] == 0 and len(pairs) == len(seen) == 36 and
+                all(seen.get((stage, path), (-1, 0))[0] == errno.EROFS
+                    for stage in stages for path in ("/", "/dev", "/proc", "/dev/pts")) and
+                all(seen.get((stage, "/dev/null")) == (0, 0) for stage in stages) and
+                all(seen.get((stage, "/dev/shm")) == (errno.EROFS, 4096) for stage in stages) and
+                all(seen.get((stage, "/tmp")) == ((0, 256 * 1024**2) if stage == "build" else (errno.EROFS, 4096))
+                    for stage in stages) and seen.get(("build", ".lake")) == (0, 512 * 1024**2))
+        mounts = check("S52 实测各步 /dev/shm 只读，第 4/5/7 步 /tmp 只读，第 6 步仅 /tmp、.lake 可写",
+                       good, r, str(seen))
         r = s.run("S52-helper", lite_green, lite=True, mode="helper-protected")
         good = r["rc"] == 0 and all(mark in r["err"] for mark in (
             "EXPORT_FD_ERRNO=%d" % errno.EACCES, "PTRACE=-1 ERRNO=%d" % errno.EPERM,
@@ -1717,6 +1799,21 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             r = s.run("S53-" + mode, lite_green, lite=True, mode=mode)
             good = r["rc"] == 2 and r["faults"] == ["GIT"] and not r["steps"]
             ok = check("S53 " + mode + "：Git 限额不可用时不降级", good, r) and ok
+        return ok
+
+    @case("S57")
+    def _():
+        ok = True
+        version = read(os.path.join(FM, "lean-toolchain")).decode().strip().split(":v", 1)[1]
+        for mode, reason in (("lake-hidden", "lake --version 启动失败"),
+                             ("lake-wrong-pin", f"与钉选版本 {version} 不符（退出 0）"),
+                             ("lake-exit-126", "lake build --wfail 无法启动（退出 126）"),
+                             ("lake-exit-127", "lake build --wfail 无法启动（退出 127）")):
+            r = s.run("S57-" + mode, lite_green, lite=True, mode=mode)
+            good = r["rc"] == 2 and r["faults"] == ["SANDBOX"] and last_step(r) == "build" and not r["reds"] and \
+                reason in r["err"] and (mode != "lake-hidden" or
+                ("Lake 在宿主可启动" in r["err"] and "step6: tmpfs/prlimit 已核对" not in r["err"]))
+            ok = check("S57 " + mode + "：Lake 启动故障报 SANDBOX，不报 BUILD_WFAIL", good, r) and ok
         return ok
 
     @case("S54")
@@ -2369,6 +2466,75 @@ sys.exit(mod["main"](sys.argv[3:]))
         return good
 
     cases.append(("U5", u5))
+
+    def u6():
+        runner = runpy.run_path(RUN)
+        watch = runner["check_proc_watch"]
+        root, child, grandchild, outsider = 100, 101, 102, 200
+        p = SimpleNamespace(pid=root, poll=lambda: None)
+        def simulate(native, failures, *, owner=502):
+            def entry(base, pid):
+                return SimpleNamespace(name=str(pid), path=f"{base}/{pid}",
+                                       stat=lambda **_: SimpleNamespace(st_uid=owner if pid == outsider else 501))
+
+            def scan(path):
+                if path == "/proc":
+                    if native:
+                        raise AssertionError("children 可用时不应扫描无关进程")
+                    return nullcontext(iter([entry(path, pid) for pid in (outsider, grandchild, child, root)]))
+                pid = int(path.split("/")[2])
+                return nullcontext(iter([entry(path, tid) for tid in ((pid, 150) if pid == root else (pid,))]))
+
+            reads = []
+            def read_proc(path):
+                reads.append(path)
+                _, _, pid, *leaf = path.split("/")
+                pid = int(pid)
+                if (pid, leaf[-1]) in failures:
+                    raise failures[pid, leaf[-1]]
+                if leaf[-1] == "children":
+                    if not native:
+                        raise FileNotFoundError(path)
+                    # 后代由根的非主线程创建；孙进程由子进程创建。
+                    return {150: b"101", child: b"102"}.get(int(leaf[1]), b"")
+                if leaf == ["stat"]:
+                    parent = {root: 1, child: root, grandchild: child}[pid]
+                    return f"{pid} (test) S {parent}".encode()
+                if leaf == ["status"]:
+                    return b"Threads:\t1\n" if (pid, "statm") in failures else b"VmRSS:\t2 kB\nThreads:\t1\n"
+                raise AssertionError(path)
+
+            watch.__globals__.update(
+                os=SimpleNamespace(scandir=scan, stat=lambda path: None, geteuid=lambda: 501),
+                read=read_proc)
+            try:
+                watch(p)
+            except runner["Fault"] as exc:
+                return exc.args[0]
+            return "green" if f"/proc/{grandchild}/status" in reads else "未巡检孙进程"
+
+        foreign = {(outsider, "stat"): PermissionError(errno.EACCES, "他用户进程")}
+        scenarios = [
+            ("children 可用，只遍历本进程树", True, foreign, 502, "green"),
+            ("回退跳过他用户进程", False, foreign, 502, "green"),
+            ("同属主未知 PID 不可读", False, foreign, 501, "SANDBOX"),
+            ("根进程 stat 不可读", False, {**foreign, (root, "stat"): PermissionError()}, 502, "SANDBOX"),
+        ]
+        for native in (True, False):
+            for pid, field, exc in ((root, "status", PermissionError()), (child, "status", PermissionError()),
+                                    (grandchild, "statm", PermissionError()), (child, "statm", OSError(errno.EIO, "I/O"))):
+                scenarios.append((f"pid={pid} {field} {type(exc).__name__}", native,
+                                  {**foreign, (pid, field): exc}, 502, "SANDBOX"))
+        ok = True
+        for label, native, failures, owner, expected in scenarios:
+            actual = simulate(native, failures, owner=owner)
+            good = actual == expected
+            os.write(1, ("%s\tU6 %s（%s）：%s\n" % ("通过" if good else "失败", label,
+                         "children" if native else "PPid", actual)).encode())
+            ok = good and ok
+        return ok
+
+    cases.append(("U6", u6))
     return cases
 
 
@@ -2421,14 +2587,13 @@ def elab_consistency(s, work):
             if row[0] == "file":
                 parsed[row[1]] = row[3]
     env["LEAN_PATH"] = ":".join(libs + [os.path.join(audited, ".lake", "build", "lib", "lean")])
-    # 自测夹具也先取到仓库外；沙箱只读挂这个文件，不挂运行自测的检出。
+    # 自测夹具从已有的只读受信目录读取，不在沙箱 /tmp 下创建挂载点。
     counter = os.path.join(work, "trusted", "ElabCount.lean")
     shutil.copyfile(os.path.join(HERE, "selftest-cases", "shape", "ElabCount.lean"), counter)
-    elab_binds = binds + [("--ro-bind", counter, "/tmp/ElabCount.lean")]
     # 一个进程只精化一个文件：同一进程里第二次带初始化器加载另一组导入时，作用域记号等扩展状态不可靠。
     elab = {}
     for m, p in mods:
-        out = rows(["lean", "--run", "/tmp/ElabCount.lean", m, p], "elab-count", elab_binds)
+        out = rows(["lean", "--run", counter, m, p], "elab-count", binds)
         elab.update({row[1]: row[2] for row in out if row[0] == "elab" and not row[3]})
     mismatch = [(os.path.relpath(p, audited), parsed.get(p), elab.get(p)) for _, p in mods
                 if parsed.get(p) is None or parsed.get(p) != elab.get(p)]
@@ -2666,9 +2831,11 @@ MUTANTS = [
     ("允许 #guard_msgs 匹配告警或错误", SHAPE,
      [("if kind == `Lean.guardMsgsCmd && guardExpectsDiagnostic stx then", "if false then")], "H1"),
     ("不限制 .lake 可见逻辑字节数", RUNNER, [("total > byte_max or inodes > inode_max", "inodes > inode_max")], "S38"),
-    ("不限制 .lake inode 数", RUNNER, [(" or vfs.f_files - vfs.f_ffree > inode_max", ""),
+    ("不限制 .lake inode 数", RUNNER, [('tmpfs_usage(root, os.fstatvfs(fd), byte_max, inode_max)',
+                                         'tmpfs_usage(root, os.fstatvfs(fd), byte_max, 2**31)'),
                                       ("total > byte_max or inodes > inode_max", "total > byte_max")], "S38"),
-    ("沙箱 /tmp 不设容量", RUNNER, [('b"--size", os.fsencode(str(TMPFS_BYTES)), b"--tmpfs"', 'b"--tmpfs"')], "S38"),
+    ("沙箱 /tmp 不设容量", RUNNER, [('b"--size", os.fsencode(str(tmp_bytes)), b"--tmpfs", b"/tmp"',
+                                      'b"--tmpfs", b"/tmp"')], "S38"),
     ("构建不设文件大小硬限", RUNNER,
      [(',\n            kernel_limit(b"fsize", resource.RLIMIT_FSIZE, BUILD_FILE_BYTES)', "")],
      "S38"),
@@ -2732,7 +2899,7 @@ MUTANTS = [
      [("if target_found is None and returns_to_source and dst != module:", "if False:")], "U3"),
     ("头部无宿主工作量上限", RUNNER, [("self.steps > CLOSURE_MAX_STEPS or ", "")], "S51"),
     ("共享内存 tmpfs 无容量上限", RUNNER,
-     [('b"--size", os.fsencode(str(SHM_BYTES)), b"--tmpfs", b"/dev/shm",', 'b"--tmpfs", b"/dev/shm",')], "S52"),
+     [('b"--size", os.fsencode(str(READONLY_TMPFS_BYTES)), b"--tmpfs", b"/dev/shm",', 'b"--tmpfs", b"/dev/shm",')], "S52"),
     ("沙箱根可写", RUNNER, [('b"--remount-ro", b"/", b"--remount-ro", b"/dev"', 'b"--remount-ro", b"/dev"')], "S52"),
     ("沙箱 /dev 可写", RUNNER, [('b"--remount-ro", b"/dev"]', ']')], "S52"),
     ("宿主 Git 不设 packedGitLimit", RUNNER, [('b"-c", b"core.packedGitLimit=256m", ', '')], "S42"),
@@ -2766,6 +2933,25 @@ MUTANTS = [
      "U4"),
     ("R9 宿主不限制导出总字节", RUNNER, [(' or self.total > BUILD_LAKE_MAX_BYTES', '')], "U5"),
     ("R9 宿主不限制导出目录项数", RUNNER, [('self.count > BUILD_LAKE_MAX_INODES', 'False')], "U5"),
+    ("R10 拼接头部诊断前不限长", RUNNER,
+     [('{header_fragment(dst, LIMIT - 5)}', '{dst}'),
+      ('{header_fragment(dst, half)} 间接导入 {header_fragment(target_found, half)}', '{dst} 间接导入 {target_found}')], "S51"),
+    ("R10 不限制头部诊断总字节", RUNNER, [("if self.red_bytes > HEADER_MAX_RED_BYTES:", "if False:")], "S51"),
+    ("R10 头部诊断按字符而非 UTF-8 字节计费", RUNNER, [('len(part.encode("utf-8")) for part in diagnostic',
+                                                        'len(part) for part in diagnostic')], "S51"),
+    ("R10 /dev/shm 可写", RUNNER, [('b"--remount-ro", b"/dev/shm",', '')], "S52"),
+    ("R10 审计步骤 /tmp 可写", RUNNER, [('tmp_ro = [] if build else [b"--remount-ro", b"/tmp"]', 'tmp_ro = []')], "S52"),
+    ("R10 第 6 步不巡检 /tmp inode", RUNNER,
+     [('tmpfs_usage("/tmp", os.statvfs("/tmp"), tmp, tmp_inodes)', 'tmpfs_usage("/tmp", os.statvfs("/tmp"), tmp, 2**31)')], "S38"),
+    ("R10 第 6 步不探测 Lake", RUNNER, [('for tool in ("lean", "lake"):', 'for tool in ("lean",):')], "S57"),
+    ("R10 第 6 步探针只验退出码", RUNNER, [("if result.returncode or not matched:", "if result.returncode:")], "S57"),
+    ("R10 prlimit 启动故障误判 BUILD_WFAIL", RUNNER,
+     [('if p.returncode in (126, 127):', 'if False:')], "S57"),
+    ("R10 回退扫描不区分无关他用户进程", RUNNER, [('if owner == os.geteuid():', 'if True:')], "U6"),
+    ("R10 回退扫描误放行同属主未知 PID", RUNNER, [('if owner == os.geteuid():', 'if False:')], "U6"),
+    ("R10 略过不可读的进程树成员", RUNNER,
+     [('            if b"VmRSS" in status:', '            except PermissionError:\n                continue\n'
+       '            if b"VmRSS" in status:')], "U6"),
 ]
 
 
