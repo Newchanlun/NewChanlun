@@ -3,8 +3,7 @@
 从仓库根目录加载环境、取预编译缓存，再构建和跑门禁：
 
 ```sh
-source scripts/fm_env.sh
-(cd formal_math && lake exe cache get && lake build --wfail)
+source scripts/fm_env.sh && (cd formal_math && lake exe cache get && lake build --wfail)
 ```
 
 门禁（七步，前一步不绿即停）与自测的调用见 [verification/runner/README.md](verification/runner/README.md)：

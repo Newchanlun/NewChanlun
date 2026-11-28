@@ -27,49 +27,46 @@ _fm_setup() {
       return 1
       ;;
   esac
-  if [ -z "${ELAN_HOME:-}" ] && [ -z "${HOME:-}" ]; then
-    printf '%s\n' 'FM: 未设置 ELAN_HOME 或 HOME。' >&2
+  elan_home=${ELAN_HOME:-}
+  if [ -z "$elan_home" ] && [ -n "${HOME:-}" ]; then
+    elan_home=$HOME/.elan
+  fi
+  elan_bin= tc_bin=
+  if [ -n "$elan_home" ]; then
+    case "$elan_home" in /*) ;; *) elan_home=$PWD/$elan_home ;; esac
+    elan_bin=$elan_home/bin
+  fi
+  lean_cmd= lake_cmd=
+  if [ ! -d "$elan_bin" ]; then
+    lean_cmd=$(command -v lean) && lake_cmd=$(command -v lake) || {
+      printf '%s\n' 'FM: PATH 中必须同时有 lean 和 lake。' >&2
+      return 1
+    }
+  fi
+  # 避开 Elan 代理及其版本覆盖，只校验并使用已安装的真实钉选程序。
+  if [ -d "$elan_bin" ] || [ -e "${lean_cmd%/*}/elan" ] || [ -e "${lake_cmd%/*}/elan" ]; then
+    if [ -z "$elan_home" ]; then
+      printf '%s\n' 'FM: 使用 Elan 时须设置 ELAN_HOME 或 HOME。' >&2
+      return 1
+    fi
+    tc_bin=$elan_home/toolchains/leanprover--lean4---v$ver/bin
+    lean_cmd=$tc_bin/lean
+    lake_cmd=$tc_bin/lake
+    if [ ! -x "$lean_cmd" ] || [ ! -x "$lake_cmd" ]; then
+      printf 'FM: 本地未安装钉选工具链 v%s（需要 %s 下的 lean 和 lake）。\n' "$ver" "$tc_bin" >&2
+      return 1
+    fi
+  fi
+  if ! version=$(command "$lean_cmd" --version) || [[ "$version" != "Lean (version $ver,"* ]]; then
+    printf 'FM: Lean 版本与钉选 v%s 不符：%s\n' "$ver" "$version" >&2
     return 1
   fi
-  elan_home=${ELAN_HOME:-$HOME/.elan}
-  elan_bin=$elan_home/bin
-  tc_bin=$elan_home/toolchains/leanprover--lean4---v$ver/bin
-  version=$(
-    cd -- "$root/formal_math" || exit 1
-    if [ -d "$elan_bin" ]; then
-      lean_cmd=$elan_bin/lean
-      lake_cmd=$elan_bin/lake
-    else
-      lean_cmd=$(command -v lean) && lake_cmd=$(command -v lake) || {
-        printf '%s\n' 'FM: PATH 中必须同时有 lean 和 lake。' >&2
-        exit 1
-      }
-    fi
-    # Elan 代理（包括 Homebrew 等装在其它目录的代理）可能触发下载；只检查已安装的真实程序。
-    if [ -d "$elan_bin" ] || [ -e "${lean_cmd%/*}/elan" ] || [ -e "${lake_cmd%/*}/elan" ]; then
-      if [ ! -x "$tc_bin/lean" ] || [ ! -x "$tc_bin/lake" ]; then
-        printf 'FM: 本地未安装钉选工具链 v%s（需要 %s 下的 lean 和 lake）。\n' "$ver" "$tc_bin" >&2
-        exit 1
-      fi
-      if [ ! -x "$lean_cmd" ] || [ ! -x "$lake_cmd" ]; then
-        printf '%s\n' 'FM: Elan 代理目录缺少可执行的 lean 或 lake。' >&2
-        exit 1
-      fi
-      if [ -d "$elan_bin" ] || [ -e "${lean_cmd%/*}/elan" ]; then lean_cmd=$tc_bin/lean; fi
-      if [ -d "$elan_bin" ] || [ -e "${lake_cmd%/*}/elan" ]; then lake_cmd=$tc_bin/lake; fi
-    fi
-    if ! version=$(command "$lean_cmd" --version) || [[ "$version" != "Lean (version $ver,"* ]]; then
-      printf 'FM: Lean 版本与钉选 v%s 不符：%s\n' "$ver" "$version" >&2
-      exit 1
-    fi
-    if ! lake_version=$(command "$lake_cmd" --version) ||
-       [[ "$lake_version" != *"(Lean version $ver)"* && "$lake_version" != *"(Lean version $ver,"* &&
-          "$lake_version" != *"(Lean version $ver "* ]]; then
-      printf 'FM: Lake 使用的 Lean 版本与钉选 v%s 不符：%s\n' "$ver" "$lake_version" >&2
-      exit 1
-    fi
-    printf '%s\n' "$version"
-  ) || return 1
+  if ! lake_version=$(command "$lake_cmd" --version) ||
+     [[ "$lake_version" != *"(Lean version $ver)"* && "$lake_version" != *"(Lean version $ver,"* &&
+        "$lake_version" != *"(Lean version $ver "* ]]; then
+    printf 'FM: Lake 使用的 Lean 版本与钉选 v%s 不符：%s\n' "$ver" "$lake_version" >&2
+    return 1
+  fi
   lake=$root/formal_math/.lake
   case $(uname -s) in
     Darwin)
@@ -97,17 +94,18 @@ _fm_setup() {
       ;;
     *) printf '%s\n' 'FM: 仅支持 macOS 与 Linux。' >&2; return 1 ;;
   esac
-  if [ -d "$elan_bin" ]; then
-    new_path=$elan_bin
+  if [ -n "$tc_bin" ]; then
+    new_path=$tc_bin
     if [ "${PATH+x}" ]; then
       rest=$PATH:
       while [ -n "$rest" ]; do
         part=${rest%%:*}
         rest=${rest#*:}
-        if [ "$part" != "$elan_bin" ]; then new_path=$new_path:$part; fi
+        if [ "$part" != "$tc_bin" ]; then new_path=$new_path:$part; fi
       done
     fi
     export PATH=$new_path
+    hash -r 2>/dev/null || true
   fi
   actual=$lake
   if [ -d "$lake" ]; then

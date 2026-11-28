@@ -53,7 +53,7 @@ private def expectedCtorIdx (ind : InductiveVal) : MetaM (Option (Expr × Expr �
     return some (declType, declValue, implValue)
 
 /--
-豁免 1：`decl` 是归纳类型 `T` 的 `T.ctorIdx`，`impl` 是 `T.ctorIdx._impl`；两者的类型与定义体
+`decl` 是归纳类型 `T` 的 `T.ctorIdx`，`impl` 是 `T.ctorIdx._impl`；两者的类型与定义体
 与上面重算的结果逐字相同（`==`），安全性、宇宙参数与 `implemented_by` 指向也一致。
 手写声明若要命中，必须与 Lean 生成的那一份逐字相同。
 -/
@@ -70,37 +70,29 @@ private def ctorIdxImpl (decl impl : Name) : MetaM Bool := do
   let some (ty, value, implValue) ← expectedCtorIdx ind | return false
   return d.type == ty && i.type == ty && d.value == value && i.value == implValue
 
-/--
-生成来源判据：常量带 `unsafe`、`partial`、`implemented_by` 时，只有能机械复核为下列三类
-Lean 自动生成的辅助项才豁免（`extern` 不在任何豁免之内；`meta` 只豁免自动参数的战术载体，见 `FM.autoParamCarriers`）：
-1. 归纳类型的 `ctorIdx` 与其运行期实现：按生成器重算后逐字相同（见 `ctorIdxImpl`）。
-2. 结构递归或良基递归定义的编译影子：`Compiler.isUnsafeRecName?` 指向的源定义是同模块、
-   内核检查过的安全 `def`，且 `isRecursiveDefinition` 登记为结构／良基递归，类型逐字相同。
-3. 派生处理器的辅助函数：源定义是同模块的 `opaque`，且**在本轮源码层审计的派生证书里**——
-   源码层逐命令观察到它由行内 `deriving` 或 `deriving instance` 生成（声明范围落在派生目标类的
-   语法节点内）。证书由运行脚本以 `--derived <受信目录下的文件>` 给出；没给证书时第 3 类不豁免。
--/
-private def generatedBy (name : Name) (info : ConstantInfo) (implTargets : NameMap Name)
-    (derived : NameSet) : MetaM (Option String) := do
+/-- 归纳类型的 `ctorIdx` 运行期实现只豁免 `ENV_UNSAFE`。 -/
+private def exemptUnsafe (name : Name) (implTargets : NameMap Name) : MetaM Bool := do
+  let some decl := implTargets.find? name | return false
+  ctorIdxImpl decl name
+
+/-- 只豁免同模块的安全递归定义的同签名编译影子，以及本轮派生证书中的安全 `opaque` 的辅助函数。 -/
+private def exemptPartial (name : Name) (info : ConstantInfo) (derived : NameSet) : MetaM Bool := do
   let env ← getEnv
-  if let some decl := implTargets.find? name then
-    if ← ctorIdxImpl decl name then return some "ctorIdx 运行期实现"
-  if let some impl := Compiler.getImplementedBy? env name then
-    if ← ctorIdxImpl name impl then return some "ctorIdx"
-  let .defnInfo d := info | return none
-  let some source := Compiler.isUnsafeRecName? name | return none
-  unless d.safety == .partial && sameModule env name source do return none
+  let .defnInfo d := info | return false
+  let some source := Compiler.isUnsafeRecName? name | return false
+  unless d.safety == .partial && sameModule env name source do return false
   match env.find? source with
   | some (.defnInfo s) =>
-    if s.safety == .safe && s.type == d.type && s.levelParams == d.levelParams &&
-        (← isRecursiveDefinition source) then
-      return some "递归定义的编译影子"
-    return none
+    return s.safety == .safe && s.type == d.type && s.levelParams == d.levelParams &&
+      (← isRecursiveDefinition source)
   | some (.opaqueInfo s) =>
-    if !s.isUnsafe && s.type == d.type && derived.contains source then
-      return some "派生处理器辅助函数（源码层派生证书）"
-    return none
-  | _ => return none
+    return !s.isUnsafe && s.type == d.type && derived.contains source
+  | _ => return false
+
+/-- 归纳类型的 `ctorIdx` 本体只豁免 `ENV_IMPLEMENTED_BY`。 -/
+private def exemptImplementedBy (name : Name) : MetaM Bool := do
+  let some impl := Compiler.getImplementedBy? (← getEnv) name | return false
+  ctorIdxImpl name impl
 
 /-- 派生证书 `[[模块, 起行, 起列, 止行, 止列], …]`：形状门在解析时记下的派生目标类语法节点范围。 -/
 private def certificate (file : String) : IO (Array (Name × Position × Position)) := do
@@ -147,18 +139,16 @@ private def gate3 (entries : Array FM.Entry) (derived : NameSet) : MetaM UInt32 
       issues := issues.push ("ENV_AXIOM", "包内声明是公理")
     if isMarkedMeta env name && !carriers.contains name then
       issues := issues.push ("ENV_META", "声明是 meta 元程序")
-    -- 全部常量都查；只有能复核生成来源的辅助项豁免，不看有无声明范围、不按名字后缀匹配。
+    -- 全部常量逐属性检查；生成来源只豁免对应属性，不豁免附加属性。
     if isExtern env name then
       issues := issues.push ("ENV_EXTERN", "声明具有 extern 属性")
-    let flagged := info.isUnsafe || info.isPartial || (Compiler.getImplementedBy? env name).isSome
-    if flagged && (← generatedBy name info implTargets derived).isNone then
-      if info.isUnsafe then
-        issues := issues.push ("ENV_UNSAFE", "声明不受内核安全性保证")
-      if info.isPartial then
-        let source := (Compiler.isUnsafeRecName? name).getD name
-        issues := issues.push ("ENV_PARTIAL", s!"部分定义（源定义 {source} 不是结构／良基递归，也不在派生证书里）")
-      if (Compiler.getImplementedBy? env name).isSome then
-        issues := issues.push ("ENV_IMPLEMENTED_BY", "声明具有 implemented_by 属性")
+    if info.isUnsafe && !(← exemptUnsafe name implTargets) then
+      issues := issues.push ("ENV_UNSAFE", "声明不受内核安全性保证")
+    if info.isPartial && !(← exemptPartial name info derived) then
+      let source := (Compiler.isUnsafeRecName? name).getD name
+      issues := issues.push ("ENV_PARTIAL", s!"部分定义（源定义 {source} 不是结构／良基递归，也不在派生证书里）")
+    if (Compiler.getImplementedBy? env name).isSome && !(← exemptImplementedBy name) then
+      issues := issues.push ("ENV_IMPLEMENTED_BY", "声明具有 implemented_by 属性")
     for ax in axioms do
       unless allowedAxioms.contains ax do
         let code := if ax == `sorryAx then "ENV_SORRY" else "ENV_AXIOM_DEP"
@@ -194,9 +184,11 @@ public unsafe def main (args : List String) : IO UInt32 := do
   -- 加载同一轮构建的私有分片，保留私有声明与证明体。
   let env := (← Lean.importModules (mods.map fun m => { module := m }) {}
     (level := .private)).setExporting false
-  if !((env.checked.get.find? probeName >>= (·.value? true)).any
-        (fun body => !body.getUsedConstants.isEmpty)) then
-    IO.eprintln s!"GATE{gate}: 无法读取 {probeName} 的证明体"
+  let probeOk := match env.checked.get.find? probeName with
+    | some (.thmInfo t) => !t.value.getUsedConstants.isEmpty
+    | _ => false
+  if !probeOk then
+    IO.eprintln s!"GATE{gate}: 无法读取私有定理 {probeName} 的证明体"
     return 2
   let entries : Array FM.Entry := (env.constants.toList.filterMap fun (name, info) => do
     let idx ← env.getModuleIdxFor? name

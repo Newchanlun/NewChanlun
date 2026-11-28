@@ -23,6 +23,7 @@ from contextlib import contextmanager  # noqa: E402
 import errno  # noqa: E402
 import hashlib  # noqa: E402
 import json  # noqa: E402
+import math  # noqa: E402
 import os  # noqa: E402
 import re  # noqa: E402
 import selectors  # noqa: E402
@@ -464,6 +465,13 @@ def reject_constant(name):
     raise ValueError("非有限数 %s" % name)
 
 
+def finite_float(token):
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("non-finite float")
+    return value
+
+
 def no_surrogates(value):
     if isinstance(value, str):
         return not any(0xD800 <= ord(c) <= 0xDFFF for c in value)
@@ -476,7 +484,8 @@ def no_surrogates(value):
 
 def strict_json(data, code, what):
     try:
-        value = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object, parse_constant=reject_constant)
+        value = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object,
+                           parse_constant=reject_constant, parse_float=finite_float)
     except (UnicodeDecodeError, ValueError, RecursionError) as e:
         raise Fault(code, what, "JSON 无法解读：%s" % type(e).__name__)
     if not no_surrogates(value):

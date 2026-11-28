@@ -1288,6 +1288,42 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
                      installed["rc"] == 0 and ("3", "auditor", "GREEN") in installed["steps"] and
                      not os.path.exists(marker), installed) and ok
 
+    @case("S44")
+    def _():
+        path = "formal_math/Chan/Thm/RecursiveShadow.lean"
+        head = s.lite({path: (M +
+            "def shadowCount : Nat → Nat\n"
+            "  | 0 => 0\n"
+            "  | n + 1 => shadowCount n + 1\n"
+            "termination_by structural n => n\n\n"
+            "def shadowImpl (n : Nat) : Nat := n\n"
+            "attribute [implemented_by shadowImpl] shadowCount._unsafe_rec\n").encode()})
+        r = s.run("S44-shadow-implemented-by", head, lite=True, skip_shape=True)
+        good = (r["rc"] == 1 and r["steps"][-1:] == [("7", "env", "RED")] and
+                r["pairs"] == {("ENV_IMPLEMENTED_BY", path + ":shadowCount._unsafe_rec")})
+        return check("S44 合法递归影子只豁免 partial，额外的 implemented_by 在第 7 步判红", good, r)
+
+    @case("S45")
+    def _():
+        head = s.lite({"formal_math/ChanTest/Probe.lean":
+                       b"module\n\nprivate def gateProofProbe : Nat := Nat.succ 0\n"})
+        r = s.run("S45-probe-def", head, lite=True)
+        good = (r["rc"] == 2 and r["steps"][-1:] == [("7", "env", "FAULT")] and
+                r["faults"] == ["AUDITOR_OUTPUT"] and
+                "GATEenv: 无法读取" in r["err"] and "_private.ChanTest.Probe.0.gateProofProbe" in r["err"])
+        return check("S45 同名私有 def 有定义体但不是定理：第 7 步故障退 2", good, r)
+
+    @case("S46")
+    def _():
+        ok = True
+        for token in (b"1e309", b"-1e309"):
+            head = s.lite({"formal_math/statement-lock.json": b'{"x": ' + token + b'}\n'})
+            r = s.run("S46-lock-" + token.decode(), head, branch="decl/lock", lite=True)
+            good = (r["rc"] == 2 and r["steps"][-1:] == [("7", "env", "FAULT")] and
+                    r["faults"] == ["INPUT"] and not r["reds"])
+            ok = check("S46 锁文件数字 " + token.decode() + " 溢出：第 7 步 INPUT 退 2", good, r) and ok
+        return ok
+
     oracle_src = read(os.path.join(VERIFICATION, "must_green", "known-not-covered", "linarith-oracle-eval", "formal_math",
                                    "Chan", "Thm", "LinarithOracle.lean"))
     oracle_head = s.repo.commit({**s.base_files, "formal_math/Chan/Thm/LinarithOracle.lean": oracle_src}, s.base)
@@ -1868,6 +1904,7 @@ def corpus(s, discover, only):
 # ---- 弱化自测 ----
 
 RUNNER = "verification/runner/run.py"
+AUDITOR = "verification/auditor/Main.lean"
 SHAPE = "verification/auditor/Auditor/Shape.lean"
 ENVG = "verification/auditor/Auditor/EnvGates.lean"
 MUTANTS = [
@@ -2031,6 +2068,22 @@ MUTANTS = [
     ("runner 不设 Git 传输环境白名单", RUNNER, [(',\n           "GIT_ALLOW_PROTOCOL": ""', "")], "S42"),
     ("runner 不设 Git 默认协议策略", RUNNER,
      [('GIT_PREFIX = (b"git", b"-c", b"protocol.allow=never")', 'GIT_PREFIX = (b"git",)')], "S42"),
+    ("三个环境属性共享任一个豁免", AUDITOR,
+     [("    if info.isUnsafe && !(← exemptUnsafe name implTargets) then",
+       "    let exempt ← (do\n"
+       "      if ← exemptUnsafe name implTargets then return true\n"
+       "      if ← exemptPartial name info derived then return true\n"
+       "      exemptImplementedBy name)\n"
+       "    if info.isUnsafe && !exempt then"),
+      ("!(← exemptPartial name info derived)", "!exempt"),
+      ("!(← exemptImplementedBy name)", "!exempt")], "S44"),
+    ("私有探针只要求有值，不要求是定理", AUDITOR,
+     [("  let probeOk := match env.checked.get.find? probeName with\n"
+       "    | some (.thmInfo t) => !t.value.getUsedConstants.isEmpty\n"
+       "    | _ => false",
+       "  let probeOk := (env.checked.get.find? probeName >>= (·.value? true)).any\n"
+       "    (fun body => !body.getUsedConstants.isEmpty)")], "S45"),
+    ("JSON 数字溢出后接受非有限值", RUNNER, [(", parse_float=finite_float", "")], "S46"),
 ]
 
 
