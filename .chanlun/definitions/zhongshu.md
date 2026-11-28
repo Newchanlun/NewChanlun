@@ -229,7 +229,7 @@ ZD < ZG（严格，Z-2）
 
 **`G`/`D` 不逼三侧补字段**：三方（博文、chan99、《市场天道》）均为「定义后零使用」的死符号（[#824](https://github.com/xy7365527-lang/NewChanlun/issues/824) 查实）；本仓仅 `a_center_v0.py` 一处在算，Rust `Center`（`types.rs:122-133`，仅 zd/zg/dd/gg）与 Lean `CenterFull`（`CenterFull.lean:53-59`，仅 core/dd/gg）均无该两字段。**正本与原文完备对齐**（避免日后有人翻到第 20 课问「为什么漏了两个符号」），同时不为无消费者的量付实现成本。**⟹ [#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478) 订正（2026-10-13）**：「无消费者」已不成立——SPEC [#1340](https://github.com/xy7365527-lang/NewChanlun/issues/1340) CC-017 要求 S 事实层发布 G/D，故 G/D 由 S 事实层按 `Zn` 计算（[#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419)）；「不逼三侧补字段」的结论不变：`Center`（`types.rs:125`，main `465174240b`）与 `CenterFull` 仍不加字段，G/D 只活在 S 事实层。
 
-**落码补齐（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478) 裁定一，2026-10-13）**：GG/DD 的「n 遍历所有 Zn」此前只落在正本；生产塔（`recursive_tower.rs:524-527`）、旧线（`rust/src/zhongshu.rs:72-87`、`src/newchan/a_zhongshu_v1.py:100-101`／`:108-109`）与 Lean（`CenterConstruct.lean:408-417` `extendWeak`、`:442-443` seed）都对**全部**成员单元取极值，seed 三段同样全取（`center.rs:170`／`:176` `compute_gg`／`compute_dd`）。仅对端点相连、方向交替、完整区间由两端价决定的原子段，内部反向段的价域才必被相邻 `Zn` 覆盖，末非 `Zn` 成员的远端不入外缘。上级复合成枢按 `zoushi.md:226` 并入成枢三段各自的完整价域（含反向中段）；不改中段的 `Zn` 身份、冻结核心或延伸成员归属。按 #793 这是 #812 受影响代码清单的缺项，不是新分歧；本轮没有生产实测读数反对 `Zn` 口径，生产代码不行使否决权。**落地**：塔与 Lean 并入 [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) 的共用扫描（R8）批次，同拍改、同一次基线重生成；**不允许出现「S 发 `Zn` 外缘、塔留全单元外缘」的中间态**（同一量两种值，#804）。`Zn` 判别：按实际技术方向取与 seed 第一单元同向的成员；延伸只用这些 `Zn` 的完整价域更新外缘，不用序号代替方向。清单见 §9 R21–R27、L9–L11、P14–P16。元教训同 Z-6 订正：承重的是「数哪些段」。
+**落码补齐（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478) 裁定一，2026-10-13）**：原文的「n 遍历所有 Zn」此前只落在正本；生产塔（`recursive_tower.rs:524-527`）、旧线（`rust/src/zhongshu.rs:72-87`、`src/newchan/a_zhongshu_v1.py:100-101`／`:108-109`）与 Lean（`CenterConstruct.lean:408-417` `extendWeak`、`:442-443` seed）都对**全部**成员单元取极值，seed 三段同样全取（`center.rs:170`／`:176` `compute_gg`／`compute_dd`）。仅对端点相连、方向交替、完整区间由两端价决定的原子段，内部反向段的价域才必被相邻 `Zn` 覆盖，末非 `Zn` 成员的远端不入外缘。统一公式为 `GG=max(high)`、`DD=min(low)`，遍历已归属同向 `Zn` 的完整价域；上级复合成枢按 `zoushi.md:226` 并入成枢三段各自的完整价域（含反向中段）；不改中段的 `Zn` 身份、冻结核心或延伸成员归属。按 #793 这是 #812 受影响代码清单的缺项，不是新分歧；本轮没有生产实测读数反对 `Zn` 口径，生产代码不行使否决权。**落地**：塔与 Lean 并入 [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) 的共用扫描（R8）批次，同拍改、同一次基线重生成；**不允许出现「S 发 §3 统一外缘、塔留全单元外缘」的中间态**（同一量两种值，#804）。`Zn` 判别：按实际技术方向取与 seed 第一单元同向的成员；延伸只用这些 `Zn` 的完整价域更新外缘，不用序号代替方向。清单见 §9 R21–R27、L9–L11、P14–P16。元教训同 Z-6 订正：承重的是「数哪些段」。
 
 ---
 
@@ -582,11 +582,11 @@ R5 见证同时给出该次中枢结算和第三类点的中枢身份，发布�
 | R19 | `rust/src/theta_v0/classifier/decompose.rs:56` `fold_rel` | 「不允许盘整+盘整」 | **不在本票**——归 [#827](https://github.com/xy7365527-lang/NewChanlun/issues/827) 裁属构造还是读法 | S-6 | |
 | R20 | `rust/src/theta_v0/parser/segment.rs:442-445` / `:737-741`、`parser/stroke.rs:457`、`types.rs:30` | 方向无条件交替的地基 | **不动**（Z-3 可达性论证的承重点） | Z-3 | |
 | R21 | `rust/src/theta_v0/classifier/recursive_tower.rs:525-527`（延伸循环体，`while` 在 `:524`） | `c.dd`／`c.gg` 对全部延伸单元取极值 | **改**：按实际技术方向选取已归属且与 seed 首单元同向的 `Zn`，聚合其完整价域；不改成员扫描 | S-7（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478)） | 并入 [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) R8 批次，与 L9 同拍 |
-| R22 | `rust/src/theta_v0/classifier/recursive_tower.rs:553-578` | ≥9 段升级子窗 dd/gg 对子窗全部单元取极值 | **改**：仅 `Zn` | S-7（#1478） | 归 [#1429](https://github.com/xy7365527-lang/NewChanlun/issues/1429)（≥9 段，#1419 显式延后）；过渡态见 §9.5 |
+| R22 | `rust/src/theta_v0/classifier/recursive_tower.rs:553-578` | ≥9 段升级子窗 dd/gg 对子窗全部单元取极值 | **改**：按子窗自身种子及实际方向计算 §3 的外缘（复合成枢含反向中段的完整价域） | S-7（#1478） | 归 [#1429](https://github.com/xy7365527-lang/NewChanlun/issues/1429)（≥9 段，#1419 显式延后）；过渡态见 §9.5 |
 | R23 | `rust/src/theta_v0/classifier/center.rs:170`／`:176` `compute_gg`／`compute_dd`（调用点 `:257-258` `center_from_segments`、`:294-295` `center_from_window`） | seed 外缘三段全取 | **改**：按 §3 取同向 `Zn` 的完整价域；上级复合成枢三段须并入反向中段的完整价域，不改 `Zn` 身份或冻结核心 | S-7（#1478） | #1419 |
 | R24 | `rust/src/zhongshu.rs:72-87` | 旧线「max(所有段)」 | 随 TB-10 收编或退役；不参准入 | S-7（#1478） | TB-10 |
 | R25 | `rust/src/theta_v0/classifier/ref_v1.rs:150-151`（seed `max3`／`min3`）、`:157-158`（延伸聚合） | Lean 参考实现的 Rust 镜像，全单元 | **改**：与 L9／L10 同拍（parity 契约） | S-7（#1478） | #1419 同拍；**★清单新增**（工位草稿漏列） |
-| R26 | `rust/src/theta_v0/classifier/center.rs:312` `classify_relation` | 中心定理二消费 dd/gg | 以 `Zn` 外缘为输入；`Zn` 外缘落地前 [#1424](https://github.com/xy7365527-lang/NewChanlun/issues/1424) 不得验收 | S-7（#1478） | [#1424](https://github.com/xy7365527-lang/NewChanlun/issues/1424) |
+| R26 | `rust/src/theta_v0/classifier/center.rs:312` `classify_relation` | 中心定理二消费 dd/gg | 以 §3 统一外缘为输入；该外缘落地前 [#1424](https://github.com/xy7365527-lang/NewChanlun/issues/1424) 不得验收 | S-7（#1478） | [#1424](https://github.com/xy7365527-lang/NewChanlun/issues/1424) |
 | R27 | `rust/tests/fixtures/theta_v0_center_parity.json` | 机器导出 fixture | 与 R8 同一次 regen | S-7（#1478） | #1419 |
 
 ### 9.2 Lean
@@ -633,9 +633,9 @@ R5 见证同时给出该次中枢结算和第三类点的中枢身份，发布�
 | [#485](https://github.com/xy7365527-lang/NewChanlun/issues/485) 高级别三类点产出链修复 | **下游实施落点**，已接 `blocked_by #812`；其三段修复只覆盖三类点产出链，**范围需扩到塔侧中枢结算判据**（R5），否则收敛后仍是两份实现 |
 | [#827](https://github.com/xy7365527-lang/NewChanlun/issues/827) 操作分解层在架构里的位置 | 同级别分解、升级的跨层结构、`fold_rel`（R19） |
 | PH-中枢改名票（待开） | P10–P12，排在本正本落盘之后 |
-| [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) TB-02-E 中枢事实 | [#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478) 裁定一：R21／R23／R25／R27／L9／L10／L11 与 R8 同批、Lean 同拍、同一次基线重生成；对拍锁加「`Zn` 外缘」；E2 期待值 DD=10；u8 记 CONNECTOR、右端 pending（PREP D9） |
-| [#1424](https://github.com/xy7365527-lang/NewChanlun/issues/1424) TB-02-F 中枢关系 | `classify_relation` 以 `Zn` 外缘为输入；`Zn` 外缘落地前不得验收（R26） |
-| [#1429](https://github.com/xy7365527-lang/NewChanlun/issues/1429) TB-02-H | ≥9 段子窗 `Zn` 聚合（R22）；§4.1 端点条款退场条件②（上级单元） |
+| [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) TB-02-E 中枢事实 | [#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478) 裁定一：R21／R23／R25／R27／L9／L10／L11 与 R8 同批、Lean 同拍、同一次基线重生成；对拍锁加 §3 外缘（含上级复合成枢的反向中段）；E2 期待值 DD=10；u8 记 CONNECTOR、右端 pending（PREP D9） |
+| [#1424](https://github.com/xy7365527-lang/NewChanlun/issues/1424) TB-02-F 中枢关系 | `classify_relation` 以 §3 统一外缘为输入；该外缘落地前不得验收（R26） |
+| [#1429](https://github.com/xy7365527-lang/NewChanlun/issues/1429) TB-02-H | ≥9 段子窗按 §3 聚合（R22）；§4.1 端点条款退场条件②（上级单元） |
 | [#1434](https://github.com/xy7365527-lang/NewChanlun/issues/1434) 三类点 | §4.1 端点条款退场条件①的实测入口 |
 | TB-10 旧入口收编／退役 | R24、P14 |
 
@@ -646,11 +646,11 @@ R5 见证同时给出该次中枢结算和第三类点的中枢身份，发布�
 
 ### 9.5 #804 例外：≥9 段子窗外缘的过渡态（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478)，2026-10-13）
 
-[#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) 落地后到 [#1429](https://github.com/xy7365527-lang/NewChanlun/issues/1429) 落 R22 之前，塔内同一个量（中枢外缘 `GG`/`DD`）有两种取法：不足 9 段的中枢按 `Zn`，≥9 段重切出的子中枢仍按全单元。这是总缝规则（[#804](https://github.com/xy7365527-lang/NewChanlun/issues/804)）下的一条例外，按举证门登记：
+[#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) 落地后到 [#1429](https://github.com/xy7365527-lang/NewChanlun/issues/1429) 落 R22 之前，塔内同一个量（中枢外缘 `GG`/`DD`）有两种取法：不足 9 段的中枢按 §3 取外缘，≥9 段重切出的子中枢仍按全单元。这是总缝规则（[#804](https://github.com/xy7365527-lang/NewChanlun/issues/804)）下的一条例外，按举证门登记：
 
 - **实质**：≥9 段升级子窗按每 3 段重切，奇数号子窗的首单元与父 seed 反向，「子窗的 `Zn` 以谁为参照」原文未讲、Lean 未定，须由 #1429 裁定后才有可落的单一口径；
 - **范围**：S 事实层不发布 ≥9 段的子中枢（#1419 D5），过渡态只存在于塔内，不进入 S 发布、不参与 R2 生产准入；
-- **退场条件**：#1429 落 R22（子窗 `Zn` 聚合）时消失，同拍改 Lean；
+- **退场条件**：#1429 落 R22（子窗按 §3 取外缘）时消失，同拍改 Lean；
 - **配额**：占全仓 #804 例外配额 1/3。
 
 ### 9.6 #1627 受影响代码清单（基线 main `02b5b571eb`）
