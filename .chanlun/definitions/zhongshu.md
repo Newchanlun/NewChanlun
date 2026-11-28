@@ -217,7 +217,7 @@ ZD < ZG（严格，Z-2）
 
 | 符号 | 语义 | 遍历范围 | 本仓地位 |
 |---|---|---|---|
-| `GG` / `DD` | 最高的高 / 最低的低 = **外缘** | 所有 `Zn`（随延伸更新） | **中枢的组成部分**——中心定理二全靠它俩 |
+| `GG` / `DD` | 最高的高 / 最低的低 = **外缘** | 所有 `Zn` 的完整价域（随延伸更新）；上级复合成枢三段另并入反向中段的完整价域，详见下文 | **中枢的组成部分**——中心定理二全靠它俩 |
 | `G` / `D` | 最低的高 / 最高的低 = **随延伸更新的核心** | 所有 `Zn` | ~~原文定义后零使用；本仓不实现，将来出现消费者再补~~ **消费者已由 SPEC [#1340](https://github.com/xy7365527-lang/NewChanlun/issues/1340) CC-017 出现：在 S 事实层按 `Zn` 计算并发布（[#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419)）；Rust `Center`（R18）与 Lean `CenterFull`（L8）不加字段**（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478) 裁定三） |
 | `ZG` / `ZD` | **冻结在最初两段的核心** | 只有最初两个 `Zn` | 中枢本体，**冻结不随延伸变**（[#819](https://github.com/xy7365527-lang/NewChanlun/issues/819)） |
 
@@ -229,7 +229,7 @@ ZD < ZG（严格，Z-2）
 
 **`G`/`D` 不逼三侧补字段**：三方（博文、chan99、《市场天道》）均为「定义后零使用」的死符号（[#824](https://github.com/xy7365527-lang/NewChanlun/issues/824) 查实）；本仓仅 `a_center_v0.py` 一处在算，Rust `Center`（`types.rs:122-133`，仅 zd/zg/dd/gg）与 Lean `CenterFull`（`CenterFull.lean:53-59`，仅 core/dd/gg）均无该两字段。**正本与原文完备对齐**（避免日后有人翻到第 20 课问「为什么漏了两个符号」），同时不为无消费者的量付实现成本。**⟹ [#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478) 订正（2026-10-13）**：「无消费者」已不成立——SPEC [#1340](https://github.com/xy7365527-lang/NewChanlun/issues/1340) CC-017 要求 S 事实层发布 G/D，故 G/D 由 S 事实层按 `Zn` 计算（[#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419)）；「不逼三侧补字段」的结论不变：`Center`（`types.rs:125`，main `465174240b`）与 `CenterFull` 仍不加字段，G/D 只活在 S 事实层。
 
-**落码补齐（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478) 裁定一，2026-10-13）**：GG/DD 的「n 遍历所有 Zn」此前只落在正本；生产塔（`recursive_tower.rs:524-527`）、旧线（`rust/src/zhongshu.rs:72-87`、`src/newchan/a_zhongshu_v1.py:100-101`／`:108-109`）与 Lean（`CenterConstruct.lean:408-417` `extendWeak`、`:442-443` seed）都对**全部**成员单元取极值，seed 三段同样全取（`center.rs:170`／`:176` `compute_gg`／`compute_dd`）。分歧只出现在末成员为非 `Zn` 单元时：端点相连、方向交替的序列里，内部非 `Zn` 单元的两端是相邻 `Zn` 的端点，被覆盖；只有末非 `Zn` 成员的远端不属任何 `Zn`。按 #793 这是 #812 受影响代码清单的缺项，不是新分歧；本轮没有生产实测读数反对 `Zn` 口径，生产代码不行使否决权。**落地**：塔与 Lean 并入 [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) 的共用扫描（R8）批次，同拍改、同一次基线重生成；**不允许出现「S 发 `Zn` 外缘、塔留全单元外缘」的中间态**（同一量两种值，#804）。`Zn` 判别：与 seed 第一单元同向的成员；仅在方向交替的序列中才等价于与第一单元的序号差 `(j−i)` 为偶数。清单见 §9 R21–R27、L9–L11、P14–P16。元教训同 Z-6 订正：承重的是「数哪些段」。
+**落码补齐（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478) 裁定一，2026-10-13）**：GG/DD 的「n 遍历所有 Zn」此前只落在正本；生产塔（`recursive_tower.rs:524-527`）、旧线（`rust/src/zhongshu.rs:72-87`、`src/newchan/a_zhongshu_v1.py:100-101`／`:108-109`）与 Lean（`CenterConstruct.lean:408-417` `extendWeak`、`:442-443` seed）都对**全部**成员单元取极值，seed 三段同样全取（`center.rs:170`／`:176` `compute_gg`／`compute_dd`）。仅对端点相连、方向交替、完整区间由两端价决定的原子段，内部反向段的价域才必被相邻 `Zn` 覆盖，末非 `Zn` 成员的远端不入外缘。上级复合成枢按 `zoushi.md:226` 并入成枢三段各自的完整价域（含反向中段）；不改中段的 `Zn` 身份、冻结核心或延伸成员归属。按 #793 这是 #812 受影响代码清单的缺项，不是新分歧；本轮没有生产实测读数反对 `Zn` 口径，生产代码不行使否决权。**落地**：塔与 Lean 并入 [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) 的共用扫描（R8）批次，同拍改、同一次基线重生成；**不允许出现「S 发 `Zn` 外缘、塔留全单元外缘」的中间态**（同一量两种值，#804）。`Zn` 判别：按实际技术方向取与 seed 第一单元同向的成员；延伸只用这些 `Zn` 的完整价域更新外缘，不用序号代替方向。清单见 §9 R21–R27、L9–L11、P14–P16。元教训同 Z-6 订正：承重的是「数哪些段」。
 
 ---
 
@@ -369,7 +369,7 @@ ZD < ZG（严格，Z-2）
 
 **上级首回抽回核心：R5 反例。** 上级已完成单元依次为 `100→110、110→104、104→112、115→120、120→108、108→118、118→114`。第 3、4 段连续向上且端点不相连；夹具另证第 4 段为 A 的离开、第 5 段为首次回抽。两种扫描的 A 核心均为 `[104,110]`。第 5 段最低 108，已回到核心：A 保持 R5 开放，不结算、不发三类点。R5 判否不改写任一口径所得的几何成员和 `GG/DD`。
 
-**独立的上级几何分歧对照。** 同一构造、同一读法下，依原始源序取六个已有完成和归属见证、无遗漏的次级别单元：`100→110、110→104、104→112、108→114、114→113、109→118`，各段区间取两端价的最小、最大值。相邻单元的价格端点不必相连，属 §4.1 的上级输入域。前三段冻结核心为 `[104,110]`，`Z1` 向上；第 4 段向上且 `[108,114]` 与核心相交，第 5 段向下且 `[113,114]` 不交核心，紧接的第 6 段向上且 `[109,118]` 与核心相交。全单元扫描在第 5 段停止，A 的成员为 1–4；按 §3 的实际方向只检查同向 `Zn`，略过第 5 段的检查，吸收第 6 段，A 的成员为 1–6（`Zn` 为 1、3、4、6）。两种成员集不同，触发 §4.1 退场条件②；本例只验几何，不由几何推断 R5。 以段号核 Z-5：全单元口径的 `last=4`、连接段为第 5 段、从第 6 段起续扫；`Zn` 口径在已知前缀中末成员已到第 6 段，尚无几何停止见证，不得把第 5 段作连接段，也不得把第 6 段交给后枢。
+**独立的上级几何分歧对照。** 同一构造、同一读法下，依原始源序取六个已有完成和归属见证、无遗漏的次级别单元：`100→110、110→104、104→112、108→114、114→113、109→118`，各段区间取两端价的最小、最大值。相邻单元的价格端点不必相连，属 §4.1 的上级输入域。前三段冻结核心为 `[104,110]`，`Z1` 向上；第 4 段向上且 `[108,114]` 与核心相交，第 5 段向下且 `[113,114]` 不交核心，紧接的第 6 段向上且 `[109,118]` 与核心相交。全单元扫描在第 5 段停止，A 的成员为 1–4；按 §3 的实际方向只检查同向 `Zn`，略过第 5 段的检查，吸收第 6 段，A 的成员为 1–6（`Zn` 为 1、3、4、6）。两种成员集不同，触发 §4.1 退场条件②；本例只验几何，不由几何推断 R5。 以段号核 Z-5：全单元口径的 `last=4`、连接段为第 5 段、从第 6 段起续扫；`Zn` 口径在已知前缀中末成员已到第 6 段，尚无几何停止见证，不得把第 5 段作连接段，也不得把第 6 段交给后枢。 **外缘对拍另取该序列前四段**：两种扫描都保留第 4 段，实际同向的 `Zn` 为 1、3、4，故 `GG=114`；漏计第 4 段会误得 `112`。
 
 R5 见证同时给出该次中枢结算和第三类点的中枢身份，发布按[买卖点正本 B-3](maimai.md#b-3三类点第一次回抽在判据且显式)。第 5 段例发本枢三卖，第 6 段例发本枢三买，不能因离开段被旧扫描记成末成员而改归前枢。第三类点不代替[走势实例的完成见证](qushi.md#走势实例的完成与递归准入)。扫描角色、§4.1 的成员归属及退场条件不因 R5 改写。
 
@@ -383,7 +383,7 @@ R5 见证同时给出该次中枢结算和第三类点的中枢身份，发布�
 
 ### 5.4 「冲出去又回来」的那一段算中枢成员
 
-这里指几何停止前的成员段，按 §4.1 计入外缘 `GG`/`DD`，**不动核心 `[ZD, ZG]`**。依据：第 20 课定义 `GG`/`DD` 时逐字写「n 遍历中枢中所有 Zn」，外缘本就要吃掉延伸期内所有波动极值；`030-第30课.md:150` 是 `ZG/ZD` 与 `GG/DD` 的分工声明。（#1478 按 `Zn` 落码后结论不变：内部回抽单元的极值就是相邻 `Zn` 的端点，仍进外缘。）
+这里指按 §4.1 纳入几何成员的段；依 §3 汇总外缘 `GG`/`DD`，**不动核心 `[ZD, ZG]`**。依据：第 20 课定义 `GG`/`DD` 时逐字写「n 遍历中枢中所有 Zn」，故对几何成员中的同向 `Zn` 取完整价域；上级成枢另按 §3 取复合三段的完整价域；`030-第30课.md:150` 是 `ZG/ZD` 与 `GG/DD` 的分工声明。（#1478 按 `Zn` 落码后结论不变：只有端点相连、方向交替且完整价域由端价决定的原子序列，内部回抽价域才必被相邻 `Zn` 覆盖。）
 
 ### 5.5 一类点与三类点的分工
 
@@ -581,9 +581,9 @@ R5 见证同时给出该次中枢结算和第三类点的中枢身份，发布�
 | R18 | `rust/src/theta_v0/types.rs:122-133` `struct Center` | 仅 `zd/zg/dd/gg`，无 `G`/`D` | **不动**（不逼补字段） | S-7 ③ | |
 | R19 | `rust/src/theta_v0/classifier/decompose.rs:56` `fold_rel` | 「不允许盘整+盘整」 | **不在本票**——归 [#827](https://github.com/xy7365527-lang/NewChanlun/issues/827) 裁属构造还是读法 | S-6 | |
 | R20 | `rust/src/theta_v0/parser/segment.rs:442-445` / `:737-741`、`parser/stroke.rs:457`、`types.rs:30` | 方向无条件交替的地基 | **不动**（Z-3 可达性论证的承重点） | Z-3 | |
-| R21 | `rust/src/theta_v0/classifier/recursive_tower.rs:525-527`（延伸循环体，`while` 在 `:524`） | `c.dd`／`c.gg` 对全部延伸单元取极值 | **改**：仅 `Zn`（`(j−i)` 偶数位）参与 | S-7（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478)） | 并入 [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) R8 批次，与 L9 同拍 |
+| R21 | `rust/src/theta_v0/classifier/recursive_tower.rs:525-527`（延伸循环体，`while` 在 `:524`） | `c.dd`／`c.gg` 对全部延伸单元取极值 | **改**：按实际技术方向选取已归属且与 seed 首单元同向的 `Zn`，聚合其完整价域；不改成员扫描 | S-7（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478)） | 并入 [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) R8 批次，与 L9 同拍 |
 | R22 | `rust/src/theta_v0/classifier/recursive_tower.rs:553-578` | ≥9 段升级子窗 dd/gg 对子窗全部单元取极值 | **改**：仅 `Zn` | S-7（#1478） | 归 [#1429](https://github.com/xy7365527-lang/NewChanlun/issues/1429)（≥9 段，#1419 显式延后）；过渡态见 §9.5 |
-| R23 | `rust/src/theta_v0/classifier/center.rs:170`／`:176` `compute_gg`／`compute_dd`（调用点 `:257-258` `center_from_segments`、`:294-295` `center_from_window`） | seed 外缘三段全取 | **改**：取第 1、3 段；端点相连时值不变，仍须改，以免上级输入不相连时出错 | S-7（#1478） | #1419 |
+| R23 | `rust/src/theta_v0/classifier/center.rs:170`／`:176` `compute_gg`／`compute_dd`（调用点 `:257-258` `center_from_segments`、`:294-295` `center_from_window`） | seed 外缘三段全取 | **改**：按 §3 取同向 `Zn` 的完整价域；上级复合成枢三段须并入反向中段的完整价域，不改 `Zn` 身份或冻结核心 | S-7（#1478） | #1419 |
 | R24 | `rust/src/zhongshu.rs:72-87` | 旧线「max(所有段)」 | 随 TB-10 收编或退役；不参准入 | S-7（#1478） | TB-10 |
 | R25 | `rust/src/theta_v0/classifier/ref_v1.rs:150-151`（seed `max3`／`min3`）、`:157-158`（延伸聚合） | Lean 参考实现的 Rust 镜像，全单元 | **改**：与 L9／L10 同拍（parity 契约） | S-7（#1478） | #1419 同拍；**★清单新增**（工位草稿漏列） |
 | R26 | `rust/src/theta_v0/classifier/center.rs:312` `classify_relation` | 中心定理二消费 dd/gg | 以 `Zn` 外缘为输入；`Zn` 外缘落地前 [#1424](https://github.com/xy7365527-lang/NewChanlun/issues/1424) 不得验收 | S-7（#1478） | [#1424](https://github.com/xy7365527-lang/NewChanlun/issues/1424) |
@@ -601,9 +601,9 @@ R5 见证同时给出该次中枢结算和第三类点的中枢身份，发布�
 | L6 | `formal/Origin/CenterConstruct.lean:429` / `:459` 续扫锚 `i = endE + 2`（原 A 口径 `max(jOut-2, end)`） | A 口径 | **改为 C**。**已落地 = [#1296](https://github.com/xy7365527-lang/NewChanlun/issues/1296)**（`refStep` 结算后续扫锚 `endE + 2` 跳过突破段；Rust `ref_v1.rs`/`zhongshu.rs` 与 Python `a_zhongshu_v1.py` 同拍归后续票） | Z-5 | **★清单新增**——裁定只写「Lean 族」，此处点名到行；[#1296](https://github.com/xy7365527-lang/NewChanlun/issues/1296) 落地后原 `:419`/`:448` 漂到 `:429`/`:459` |
 | L7 | `formal/Origin/CenterConstruct.lean:408-417` `extendWeak` | 延伸**无段数上限** | **补 ≥9 段升级重切**（三侧同步，否则 parity 断言必红）。**登记不可行 = [#1296](https://github.com/xy7365527-lang/NewChanlun/issues/1296)**（三侧同步硬前置未满足：Rust R6/R7/R8 与 Python P13 未落本票，Lean 单侧实装会使 `theta_v0_center_parity` bit-exact 契约在 9+ 段输入上红；已在本文件 `extendWeak` doc 显式登记，待三侧同步批次） | S-4 / Z-4 | [#1296](https://github.com/xy7365527-lang/NewChanlun/issues/1296) 落地后原 `:398-407` 漂到 `:408-417` |
 | L8 | `formal/Origin/CenterFull.lean:53-59` `CenterFull` | 字段 `core/dd/gg`，无 `G`/`D` | **不动** | S-7 ③ | |
-| L9 | `formal/Origin/CenterConstruct.lean:408-417` `extendWeak`（聚合在 `:417`） | 对每个重叠 comp 聚合 gg/dd | **改**：仅 `Zn`（奇偶位） | S-7（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478)） | 与 R21 同拍（[#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419)） |
-| L10 | `formal/Origin/CenterConstruct.lean:442-443`（`refStep` 的 `gg0 := max3 h1 h2 h3`／`dd0 := min3 l1 l2 l3`） | seed 外缘三段全取 | **改**：`max(g₁,g₃)`／`min(d₁,d₃)`；`:70-71` 的 doc 注释同步 | S-7（#1478） | #1419 同拍；**★行号订正**：工位草稿记 `:70-71`，那两行是 doc 注释，代码在 `:442-443` |
-| L11 | `formal/Origin/CenterConstruction.lean:104`／`:108` `computeGG`／`computeDD` | 三段全取 | **改**：取第 1、3 段（与 R23 对应） | S-7（#1478） | #1419 同拍；**★清单新增** |
+| L9 | `formal/Origin/CenterConstruct.lean:408-417` `extendWeak`（聚合在 `:417`） | 对每个重叠 comp 聚合 gg/dd | **改**：按实际技术方向选取已归属且与 seed 首单元同向的 `Zn`，聚合其完整价域；不改成员扫描 | S-7（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478)） | 与 R21 同拍（[#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419)） |
+| L10 | `formal/Origin/CenterConstruct.lean:442-443`（`refStep` 的 `gg0 := max3 h1 h2 h3`／`dd0 := min3 l1 l2 l3`） | seed 外缘三段全取 | **改**：按 §3 取同向 `Zn` 的完整价域；上级复合成枢三段须并入反向中段的完整价域，不改 `Zn` 身份或冻结核心；`:70-71` 的 doc 注释同步 | S-7（#1478） | #1419 同拍；**★行号订正**：工位草稿记 `:70-71`，那两行是 doc 注释，代码在 `:442-443` |
+| L11 | `formal/Origin/CenterConstruction.lean:104`／`:108` `computeGG`／`computeDD` | 三段全取 | **改**：按 §3 取同向 `Zn` 的完整价域；上级复合成枢三段须并入反向中段的完整价域，不改 `Zn` 身份或冻结核心（与 R23 对应） | S-7（#1478） | #1419 同拍；**★清单新增** |
 
 ### 9.3 Python
 
@@ -624,7 +624,7 @@ R5 见证同时给出该次中枢结算和第三类点的中枢身份，发布�
 | P13 | ≥9 段升级重切的 Python 实现 | **未找到**（[#823](https://github.com/xy7365527-lang/NewChanlun/issues/823) 查实关键词全域零命中） | 三侧同步落地时须新增，否则同一段行情三侧数出不同个数的中枢 | S-4 / Z-4 | |
 | P14 | `src/newchan/a_zhongshu_v1.py:79-80`（字段注释「max(所有段的 high)」）、`:100-101`（seed）、`:108-109`（延伸聚合） | 全段聚合 | 随 TB-10 收编或退役 | S-7（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478)） | TB-10；**★行号订正**：工位草稿记 `:79-100` |
 | P15 | `src/newchan/a_center_v0.py:78-80`／`:159` | **唯一按 `Zn` 算的实现**（死码） | 登记；不升正本 | S-7（#1478） | — |
-| P16 | `s_session/s_tb02_contract.py`（新增 `validate_center_payload`） | 无 | 校验 GG/DD/G/D 与 `Zn` 成员一致 | S-7（#1478） | [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) |
+| P16 | `s_session/s_tb02_contract.py`（新增 `validate_center_payload`） | 无 | G/D 按实际同向 `Zn` 校验；GG/DD 按 §3 校验，含上级复合成枢中段的完整价域 | S-7（#1478） | [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) |
 
 ### 9.4 下游实施票
 
