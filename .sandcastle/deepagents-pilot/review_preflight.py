@@ -364,7 +364,7 @@ _SSE_EVENT_SCHEMA_KEYS = frozenset({
     "item", "item_id", "output_index", "content_index", "text", "delta", "refusal", "part",
     "arguments", "input", "code", "name", "call_id",
 })
-_SSE_RESPONSE_SCHEMA_KEYS = frozenset({"id", "model", "status", "error", "output"})
+_SSE_RESPONSE_SCHEMA_KEYS = frozenset({"id", "model", "status", "error", "incomplete_details", "output"})
 _SSE_ITEM_SCHEMA_KEYS = frozenset({
     "id", "type", "role", "phase", "status", "content", "response_id",
     "call_id", "name", "server_label", "container_id", "arguments", "input", "code", "action", "queries", "result", "error",
@@ -1280,6 +1280,12 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                      if val is not None),
                                     None,
                                 )
+                                if (
+                                    detail is None
+                                    and terminal == "response.completed"
+                                    and inner.get("incomplete_details") is not None
+                                ):
+                                    detail = "response.completed 携带非空 incomplete_details"
                                 # 终态数据不等于代理 lifecycle 已收尾；读到 EOF 才关闭连接。
                             else:
                                 ev_err = next(

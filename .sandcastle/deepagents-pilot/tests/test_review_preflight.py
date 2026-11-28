@@ -2936,7 +2936,7 @@ def test_round_trip_rejects_forbidden_chunked_framing_trailers():
             + trailer_line
         )
         srv_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        srv_sock.bind(("127.0.0.1", 0))
+        srv_sock.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 chunked trailer 本地回环测试
         srv_sock.listen(1)
         port = srv_sock.getsockname()[1]
 
@@ -2951,7 +2951,18 @@ def test_round_trip_rejects_forbidden_chunked_framing_trailers():
                         if not part:
                             break
                         buf += part
+                    head_raw, _, body_buf = buf.partition(b"\r\n\r\n")
+                    req_cl = 0
+                    for hline in head_raw.split(b"\r\n")[1:]:
+                        if hline.lower().startswith(b"content-length:"):
+                            req_cl = int(hline.split(b":", 1)[1].strip())
+                    while len(body_buf) < req_cl:
+                        part = conn.recv(4096)
+                        if not part:
+                            break
+                        body_buf += part
                     conn.sendall(payload)
+                    conn.shutdown(socket.SHUT_WR)
             finally:
                 sock.close()
 
@@ -3000,7 +3011,7 @@ def test_round_trip_verifies_clean_connection_eof_for_chunked_and_content_length
     ):
         release_open = threading.Event()
         srv_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        srv_sock.bind(("127.0.0.1", 0))
+        srv_sock.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 connection EOF 本地回环测试
         srv_sock.listen(1)
         port = srv_sock.getsockname()[1]
 
@@ -3048,3 +3059,63 @@ def test_round_trip_verifies_clean_connection_eof_for_chunked_and_content_length
         finally:
             release_open.set()
             t.join(timeout=3)
+
+
+def test_round_trip_rejects_completed_with_non_null_incomplete_details_but_allows_incomplete():
+    """Astra P1 #2 (R100): response.completed 若携带非空 response.incomplete_details 须拒绝；
+    显式 null 或省略仍通过，且 response.incomplete 保留对非空 incomplete_details 的支持。"""
+    current: dict[str, bytes] = {"body": b""}
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            body = current["body"]
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)  # DevSkim: ignore DS162092 incomplete_details 回归
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{srv.server_port}"  # DevSkim: ignore DS162092 incomplete_details 回归
+        for label, payload, want_ok in (
+            (
+                "completed_with_incomplete_details_obj",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","incomplete_details":{"reason":"max_output_tokens"}}}\n\n',
+                False,
+            ),
+            (
+                "completed_with_incomplete_details_empty_obj",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","incomplete_details":{}}}\n\n',
+                False,
+            ),
+            (
+                "completed_with_incomplete_details_case_alias",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","INCOMPLETE_DETAILS":null}}\n\n',
+                False,
+            ),
+            (
+                "completed_with_incomplete_details_null",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","incomplete_details":null}}\n\n',
+                True,
+            ),
+            (
+                "incomplete_with_incomplete_details_obj",
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n',
+                True,
+            ),
+        ):
+            current["body"] = payload
+            res = preflight._round_trip_http(url, KEY, OPUS, f"preflight-incdet-{label}", preflight.Deadline(3))
+            assert res["ok"] is want_ok, (label, res)
+    finally:
+        srv.shutdown()
+        srv.server_close()

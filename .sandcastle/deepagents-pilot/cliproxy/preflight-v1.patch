@@ -8408,10 +8408,10 @@ index 0000000..6420b64
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport.go b/sdk/cliproxy/auth/preflight_transport.go
 new file mode 100644
-index 0000000..4f7eb35
+index 0000000..08a8335
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport.go
-@@ -0,0 +1,493 @@
+@@ -0,0 +1,494 @@
 +package auth
 +
 +import (
@@ -8710,7 +8710,8 @@ index 0000000..4f7eb35
 +		if h2Enabled {
 +			nextProtos = []string{"h2", "http/1.1"}
 +		}
-+		tlsConn := tls.Client(rawConn, &tls.Config{
++		trackedRaw, rawTLSEOF := preflightreceipt.NewRawTLSEOFTrackingConn(rawConn)
++		tlsConn := tls.Client(trackedRaw, &tls.Config{
 +			ServerName: host,
 +			RootCAs:    controlledTransportRootCAs(),
 +			MinVersion: tls.VersionTLS12,
@@ -8730,7 +8731,7 @@ index 0000000..4f7eb35
 +		if h2Enabled && cs.NegotiatedProtocol == "h2" {
 +			return tlsConn, nil
 +		}
-+		return preflightreceipt.NewStrictHTTP1FramingTLSConn(tlsConn), nil
++		return preflightreceipt.NewStrictHTTP1FramingTLSConnWithRawEOF(tlsConn, rawTLSEOF), nil
 +	}
 +	protocols := new(http.Protocols)
 +	protocols.SetHTTP1(true)
@@ -8907,10 +8908,10 @@ index 0000000..4f7eb35
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport_tls_test.go b/sdk/cliproxy/auth/preflight_transport_tls_test.go
 new file mode 100644
-index 0000000..e97198b
+index 0000000..d67c598
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport_tls_test.go
-@@ -0,0 +1,323 @@
+@@ -0,0 +1,388 @@
 +//go:build preflight_test_roots
 +
 +package auth
@@ -9233,6 +9234,71 @@ index 0000000..e97198b
 +	if coldH1Resp.ProtoMajor != 1 || coldH1Resp.TLS == nil || coldH1Resp.TLS.NegotiatedProtocol != "http/1.1" {
 +		t.Fatalf("cold h1 transport = proto:%d.%d tls=%+v, want http/1.1", coldH1Resp.ProtoMajor, coldH1Resp.ProtoMinor, coldH1Resp.TLS)
 +	}
++
++	// 5. Astra P1 #1 (PR #2280 R100): Production ControlledTransportForProxy HTTP/1.1 TLS MUST
++	//    distinguish genuine TLS close_notify from raw TCP FIN at a TLS record boundary for BOTH
++	//    Transfer-Encoding: chunked and Content-Length framing.
++	for _, tc := range []struct {
++		name        string
++		rawPayload  string
++		closeNotify bool
++	}{
++		{"chunked_ragged_eof", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n", false},
++		{"chunked_close_notify", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n", true},
++		{"cl_ragged_eof", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello", false},
++		{"cl_close_notify", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello", true},
++	} {
++		ln, lerr := net.Listen("tcp", "127.0.0.1:0")
++		if lerr != nil {
++			t.Fatalf("%s listen: %v", tc.name, lerr)
++		}
++		go func(payload string, cleanClose bool, listener net.Listener) {
++			defer listener.Close()
++			rawC, aerr := listener.Accept()
++			if aerr != nil {
++				return
++			}
++			srvTLS := tls.Server(rawC, &tls.Config{
++				Certificates: []tls.Certificate{cert},
++				NextProtos:   []string{"http/1.1"},
++			})
++			if herr := srvTLS.Handshake(); herr != nil {
++				_ = rawC.Close()
++				return
++			}
++			if rreq, rerr := http.ReadRequest(bufio.NewReader(srvTLS)); rerr == nil && rreq != nil && rreq.Body != nil {
++				_, _ = io.Copy(io.Discard, rreq.Body)
++				_ = rreq.Body.Close()
++			}
++			_, _ = io.WriteString(srvTLS, payload)
++			if cleanClose {
++				_ = srvTLS.CloseWrite()
++				_ = srvTLS.SetReadDeadline(time.Now().Add(2 * time.Second))
++				_, _ = io.Copy(io.Discard, srvTLS)
++				_ = srvTLS.Close()
++			} else {
++				_ = rawC.Close()
++			}
++		}(tc.rawPayload, tc.closeNotify, ln)
++
++		tReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://"+ln.Addr().String()+"/v1/responses", nil)
++		tResp, doErr := coldH1RT.RoundTrip(tReq)
++		var readErr error
++		var gotBody []byte
++		if doErr == nil && tResp != nil {
++			gotBody, readErr = io.ReadAll(tResp.Body)
++			_ = tResp.Body.Close()
++		}
++		if tc.closeNotify {
++			if doErr != nil || readErr != nil || string(gotBody) != "hello" {
++				t.Fatalf("case %s: clean TLS close_notify failed: doErr=%v readErr=%v body=%q", tc.name, doErr, readErr, string(gotBody))
++			}
++		} else {
++			if doErr == nil && readErr == nil {
++				t.Fatalf("case %s: ragged TCP EOF without TLS close_notify unexpectedly succeeded (body=%q)", tc.name, string(gotBody))
++			}
++		}
++	}
 +}
 diff --git a/sdk/cliproxy/rtprovider.go b/sdk/cliproxy/rtprovider.go
 index ddbd342..bc1efb8 100644
@@ -9348,10 +9414,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..1c60955
+index 0000000..755970d
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,845 @@
+@@ -0,0 +1,903 @@
 +package preflightreceipt
 +
 +import (
@@ -9362,6 +9428,7 @@ index 0000000..1c60955
 +	"net"
 +	"strconv"
 +	"strings"
++	"sync/atomic"
 +)
 +
 +const (
@@ -9743,6 +9810,44 @@ index 0000000..1c60955
 +	chunkStateDone
 +)
 +
++type rawTLSEOFTrackingConn struct {
++	net.Conn
++	rawEOF     *atomic.Bool
++	pendingEOF bool
++}
++
++func (c *rawTLSEOFTrackingConn) Read(p []byte) (int, error) {
++	if c.pendingEOF {
++		c.pendingEOF = false
++		c.rawEOF.Store(true)
++		return 0, io.EOF
++	}
++	n, err := c.Conn.Read(p)
++	if errors.Is(err, io.EOF) {
++		if n > 0 {
++			// Deliver final ciphertext bytes first so crypto/tls can decrypt a trailing
++			// close_notify alert before observing the underlying transport FIN.
++			c.pendingEOF = true
++			return n, nil
++		}
++		c.rawEOF.Store(true)
++	}
++	return n, err
++}
++
++// NewRawTLSEOFTrackingConn wraps an underlying transport net.Conn passed into tls.Client,
++// returning the wrapped conn and an atomic flag set true ONLY when the raw transport reaches
++// io.EOF before TLS close_notify terminates reading. Go's crypto/tls silently maps a ragged
++// TCP FIN at a TLS record boundary from io.ErrUnexpectedEOF to io.EOF in (*Conn).readRecordOrCCS;
++// this flag lets strictHTTP1FramingConn distinguish genuine TLS close_notify from raw TCP EOF.
++func NewRawTLSEOFTrackingConn(conn net.Conn) (net.Conn, *atomic.Bool) {
++	if conn == nil {
++		return nil, nil
++	}
++	flag := &atomic.Bool{}
++	return &rawTLSEOFTrackingConn{Conn: conn, rawEOF: flag}, flag
++}
++
 +// strictHTTP1FramingConn wraps a single-response (DisableKeepAlives) HTTP/1.x connection.
 +// It buffers and strictly validates every complete response header block (rejecting bare LF,
 +// bare CR, truncated/unclosed headers at EOF, conflicting Transfer-Encoding + Content-Length,
@@ -9752,6 +9857,7 @@ index 0000000..1c60955
 +// before forwarding bytes to net/http; non-chunked bodies stream straight through without extra buffering.
 +type strictHTTP1FramingConn struct {
 +	net.Conn
++	rawTLSEOF       *atomic.Bool
 +	rawBuf          []byte
 +	scanPos         int
 +	ready           []byte
@@ -9791,11 +9897,18 @@ index 0000000..1c60955
 +
 +// NewStrictHTTP1FramingTLSConn wraps a non-keep-alive HTTP/1.x *tls.Conn while preserving ConnectionState().
 +func NewStrictHTTP1FramingTLSConn(conn *tls.Conn) net.Conn {
++	return NewStrictHTTP1FramingTLSConnWithRawEOF(conn, nil)
++}
++
++// NewStrictHTTP1FramingTLSConnWithRawEOF wraps a non-keep-alive HTTP/1.x *tls.Conn together with
++// the raw-transport EOF flag returned by NewRawTLSEOFTrackingConn so ragged TCP FINs without TLS
++// close_notify at record boundaries are rejected fail-closed instead of accepted as clean io.EOF.
++func NewStrictHTTP1FramingTLSConnWithRawEOF(conn *tls.Conn, rawTLSEOF *atomic.Bool) net.Conn {
 +	if conn == nil {
 +		return nil
 +	}
 +	return &strictHTTP1FramingTLSConn{
-+		strictHTTP1FramingConn: &strictHTTP1FramingConn{Conn: conn},
++		strictHTTP1FramingConn: &strictHTTP1FramingConn{Conn: conn, rawTLSEOF: rawTLSEOF},
 +		tlsConn:                conn,
 +	}
 +}
@@ -10077,7 +10190,14 @@ index 0000000..1c60955
 +	return nil
 +}
 +
++func (c *strictHTTP1FramingConn) isRaggedTLSEOF(err error) bool {
++	return errors.Is(err, io.EOF) && c.rawTLSEOF != nil && c.rawTLSEOF.Load()
++}
++
 +func (c *strictHTTP1FramingConn) releaseHeldTailOnEOF(err error) error {
++	if c.isRaggedTLSEOF(err) {
++		return c.failClosed()
++	}
 +	if c.chunked {
 +		if c.chunkState != chunkStateDone || !errors.Is(err, io.EOF) {
 +			return c.failClosed()
@@ -10123,7 +10243,11 @@ index 0000000..1c60955
 +		return 0, err
 +	}
 +	if c.done && !c.chunked && !c.fixedLen {
-+		return c.Conn.Read(p)
++		n, err := c.Conn.Read(p)
++		if c.isRaggedTLSEOF(err) {
++			return n, c.failClosed()
++		}
++		return n, err
 +	}
 +	var tmp [4096]byte
 +	for {
@@ -10198,10 +10322,10 @@ index 0000000..1c60955
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..a84f17e 100644
+index e69de29..f8fcf3c 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15222 @@
+@@ -0,0 +1,15325 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -10691,6 +10815,12 @@ index e69de29..a84f17e 100644
 +	uncertain bool
 +}
 +
++const (
++	finalizeJobPending int32 = iota
++	finalizeJobCommitted
++	finalizeJobAborted
++)
++
 +type reviewFinalizeJob struct {
 +	entry         *reviewEntry
 +	turnSeq       uint64
@@ -10701,7 +10831,24 @@ index e69de29..a84f17e 100644
 +	lastResp      string
 +	lastOut       string
 +	finished      int64
++	turnCtx       context.Context
++	deadline      time.Time
++	state         atomic.Int32
++	refs          atomic.Int32
 +	done          chan struct{}
++}
++
++func (j *reviewFinalizeJob) expired() bool {
++	if j == nil {
++		return false
++	}
++	if !j.deadline.IsZero() && !time.Now().Before(j.deadline) {
++		return true
++	}
++	if j.turnCtx != nil && errors.Is(j.turnCtx.Err(), context.DeadlineExceeded) {
++		return true
++	}
++	return false
 +}
 +
 +type legacyPublishJob struct {
@@ -12828,7 +12975,7 @@ index e69de29..a84f17e 100644
 +		"arguments": {}, "input": {}, "code": {}, "name": {}, "call_id": {},
 +	}
 +	sseResponseSchemaKeys = map[string]struct{}{
-+		"id": {}, "model": {}, "status": {}, "error": {}, "output": {},
++		"id": {}, "model": {}, "status": {}, "error": {}, "incomplete_details": {}, "output": {},
 +	}
 +	sseItemSchemaKeys = map[string]struct{}{
 +		"id": {}, "type": {}, "role": {}, "phase": {}, "status": {}, "content": {}, "response_id": {},
@@ -13691,7 +13838,7 @@ index e69de29..a84f17e 100644
 +		}
 +		switch evType {
 +		case "response.completed":
-+			if respStatus != "" && respStatus != "completed" {
++			if (respStatus != "" && respStatus != "completed") || hasResponseError(respFields["incomplete_details"]) {
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
@@ -23545,9 +23692,10 @@ index e69de29..a84f17e 100644
 +		return nil, nil, false, 0, 0, false, "", pubErr
 +	}
 +	if err := syncPinnedDir(rootHandle, root); err != nil {
-+		removeVerifiedMarkerInSubdir(stageSubRoot, mDev, mIno, hasMID, mSHA)
 +		_ = stageSubRoot.Close()
-+		removeVerifiedEmptySubdir(rootHandle, name, subDev, subIno, hasSubID)
++		// Atomically quarantine the still-marked directory back into .staging BEFORE unlinking
++		// producer.json so a crash or failed unlink can never leave an unmarked empty bucket dir.
++		_ = removeVerifiedLeafSubdir(rootHandle, root, name, reviewBucket, subDev, subIno, hasSubID, 0, false, "")
 +		return nil, nil, false, 0, 0, false, "", err
 +	}
 +	return stageSubRoot, subFI, true, mDev, mIno, hasMID, mSHA, nil
@@ -24623,18 +24771,20 @@ index e69de29..a84f17e 100644
 +	invalidateOnFail := false
 +	createdDir := false
 +	createdMarker := false
-+	var markerDev, markerIno uint64
-+	var markerHasID bool
-+	var markerSHA string
 +	fail := func(renamed bool, err error) (bool, error) {
 +		if invalidateOnFail && e.tainted && !e.foreignDisk {
 +			e.invalidateDiskReceiptInRootLocked(launchRoot)
 +		}
 +		if createdDir && !renamed && !e.markerPersisted && e.lastPersistedSHA == "" {
-+			if createdMarker {
-+				removeVerifiedMarkerInSubdir(launchRoot, markerDev, markerIno, markerHasID, markerSHA)
++			if launchRoot != nil {
++				_ = launchRoot.Close()
++				launchRoot = nil
 +			}
-+			removeVerifiedEmptySubdir(rootHandle, e.launch, launchDev, launchIno, hasLaunchID)
++			if createdMarker {
++				// Quarantine the marked directory back into .staging BEFORE unlinking producer.json
++				// so a crash or deletion failure can never leave an unreclaimable unmarked empty dir.
++				_ = removeVerifiedLeafSubdir(rootHandle, root, e.launch, true, launchDev, launchIno, hasLaunchID, 0, false, "")
++			}
 +			closeBudgetedPinnedDirFD(e.boundDirFD)
 +			e.boundDirFD = nil
 +			e.reserved = false
@@ -24643,17 +24793,20 @@ index e69de29..a84f17e 100644
 +		return renamed, err
 +	}
 +	if !e.reserved {
-+		sub, subFI, created, mDev, mIno, hasMID, mSHA, rerr := reserveStagedSubdirWithMarker(rootHandle, root, e.launch, true, e.started)
++		sub, subFI, created, _, _, _, _, rerr := reserveStagedSubdirWithMarker(rootHandle, root, e.launch, true, e.started)
 +		if rerr != nil {
 +			return fail(false, rerr)
 +		}
 +		launchRoot = sub
-+		defer launchRoot.Close()
++		defer func() {
++			if launchRoot != nil {
++				_ = launchRoot.Close()
++			}
++		}()
 +		launchDev, launchIno, hasLaunchID = statDevIno(subFI)
 +		createdDir = created
 +		if created {
 +			createdMarker = true
-+			markerDev, markerIno, markerHasID, markerSHA = mDev, mIno, hasMID, mSHA
 +		}
 +		if e.hasBoundDirID {
 +			if rootLease.lock == nil || rootLease.lock.rootDev != e.boundRootDev || rootLease.lock.rootIno != e.boundRootIno || !hasLaunchID || launchDev != e.boundDirDev || launchIno != e.boundDirIno {
@@ -25039,8 +25192,10 @@ index e69de29..a84f17e 100644
 +			finalizeQueueMu.Unlock()
 +
 +			executeReviewFinalizeJob(job)
-+			releaseReview(entry)
 +			close(job.done)
++			if job.refs.Add(-1) == 0 {
++				releaseReview(entry)
++			}
 +		}
 +	}
 +}
@@ -25051,9 +25206,10 @@ index e69de29..a84f17e 100644
 +		return
 +	}
 +	published := false
++	rolledBack := false
 +	entry.mu.Lock()
 +	defer entry.mu.Unlock()
-+	if job.publish {
++	if job.publish && job.state.Load() == finalizeJobPending && !job.expired() {
 +		for {
 +			if entry.sealed {
 +				break
@@ -25092,6 +25248,15 @@ index e69de29..a84f17e 100644
 +				entry.taintAndPersistLocked()
 +				break
 +			}
++			prevTurns := append([]reviewPublishedTurn(nil), entry.publishedTurns...)
++			prevRespIDs := append([]string(nil), entry.responseIDSHAs...)
++			prevRequests := entry.requests
++			prevLastResp := entry.lastResponseIDSHA
++			prevLastOut := entry.lastOutputSHA
++			prevFailedSeq := entry.failedTurnSeq
++			prevLastTurnFailed := entry.lastTurnFailed
++			prevFinished := entry.finished
++
 +			turnRec := reviewPublishedTurn{
 +				seq:        job.turnSeq,
 +				responseID: job.lastResp,
@@ -25123,25 +25288,43 @@ index e69de29..a84f17e 100644
 +				entry.taintAndPersistLocked()
 +				break
 +			}
++			// Re-verify deadline and atomically claim commit so HandlerDone timeout/cancel
++			// and successful turn publication are strictly mutually exclusive.
++			if job.expired() || !job.state.CompareAndSwap(finalizeJobPending, finalizeJobCommitted) {
++				job.state.CompareAndSwap(finalizeJobPending, finalizeJobAborted)
++				entry.publishedTurns = prevTurns
++				entry.responseIDSHAs = prevRespIDs
++				entry.requests = prevRequests
++				entry.lastResponseIDSHA = prevLastResp
++				entry.lastOutputSHA = prevLastOut
++				entry.failedTurnSeq = prevFailedSeq
++				entry.lastTurnFailed = prevLastTurnFailed
++				entry.finished = prevFinished
++				rolledBack = true
++				break
++			}
 +			published = true
 +			break
 +		}
 +	}
-+	if !published && !entry.sealed && !entry.tainted {
-+		if pf := entry.pendingFailedTurnSeq.Load(); pf > entry.failedTurnSeq {
-+			entry.failedTurnSeq = pf
-+		}
-+		if job.turnSeq > entry.failedTurnSeq {
-+			entry.failedTurnSeq = job.turnSeq
-+		}
-+		latestPubSeq := uint64(0)
-+		if len(entry.publishedTurns) > 0 {
-+			latestPubSeq = entry.publishedTurns[len(entry.publishedTurns)-1].seq
-+		}
-+		entry.lastTurnFailed = entry.failedTurnSeq > latestPubSeq
-+		if entry.lastTurnFailed {
-+			if err := entry.persistLocked(); err != nil {
-+				entry.taintAndPersistLocked()
++	if !published {
++		job.state.CompareAndSwap(finalizeJobPending, finalizeJobAborted)
++		if !entry.sealed && !entry.tainted {
++			if pf := entry.pendingFailedTurnSeq.Load(); pf > entry.failedTurnSeq {
++				entry.failedTurnSeq = pf
++			}
++			if job.turnSeq > entry.failedTurnSeq {
++				entry.failedTurnSeq = job.turnSeq
++			}
++			latestPubSeq := uint64(0)
++			if len(entry.publishedTurns) > 0 {
++				latestPubSeq = entry.publishedTurns[len(entry.publishedTurns)-1].seq
++			}
++			entry.lastTurnFailed = entry.failedTurnSeq > latestPubSeq
++			if rolledBack || entry.lastTurnFailed {
++				if err := entry.persistLocked(); err != nil {
++					entry.taintAndPersistLocked()
++				}
 +			}
 +		}
 +	}
@@ -25194,21 +25377,56 @@ index e69de29..a84f17e 100644
 +		}
 +		return
 +	}
++	job := fw.job
++	entry := job.entry
++	releaseBothOrSlot := func(nonBlocking bool) {
++		var releaseEntry *reviewEntry
++		if job.refs.Add(-1) == 0 {
++			releaseEntry = entry
++		}
++		if nonBlocking {
++			releaseReviewWithSlotNonBlocking(releaseEntry, fw.holdsSlot)
++		} else {
++			releaseReviewWithSlot(releaseEntry, fw.holdsSlot)
++		}
++	}
++	abortOrTaintCommitted := func() {
++		if !job.state.CompareAndSwap(finalizeJobPending, finalizeJobAborted) {
++			if job.state.Load() == finalizeJobCommitted && entry != nil {
++				recordEntryFailureNonBlocking(entry, 0, true)
++			}
++		}
++	}
 +	hasDeadline := false
 +	if fw.turnCtx != nil {
 +		_, hasDeadline = fw.turnCtx.Deadline()
 +	}
++	effectiveDeadline := fw.deadline
++	if fw.turnCtx != nil {
++		if ctxDL, ok := fw.turnCtx.Deadline(); ok && (effectiveDeadline.IsZero() || ctxDL.Before(effectiveDeadline)) {
++			effectiveDeadline = ctxDL
++		}
++	}
 +	if !hasDeadline {
-+		<-fw.job.done
-+		releaseReviewWithSlot(nil, fw.holdsSlot)
++		<-job.done
++		if job.state.Load() == finalizeJobCommitted && job.expired() && entry != nil {
++			recordEntryFailureNonBlocking(entry, 0, true)
++		}
++		releaseBothOrSlot(false)
++		return
++	}
++	if job.expired() {
++		abortOrTaintCommitted()
++		releaseBothOrSlot(true)
 +		return
 +	}
 +	var timer *time.Timer
 +	var timerCh <-chan time.Time
-+	if !fw.deadline.IsZero() {
-+		rem := time.Until(fw.deadline)
++	if !effectiveDeadline.IsZero() {
++		rem := time.Until(effectiveDeadline)
 +		if rem <= 0 {
-+			releaseReviewWithSlotNonBlocking(nil, fw.holdsSlot)
++			abortOrTaintCommitted()
++			releaseBothOrSlot(true)
 +			return
 +		}
 +		timer = time.NewTimer(rem)
@@ -25216,11 +25434,14 @@ index e69de29..a84f17e 100644
 +		timerCh = timer.C
 +	}
 +	select {
-+	case <-fw.job.done:
-+	case <-fw.turnCtx.Done():
++	case <-job.done:
++		if job.expired() {
++			abortOrTaintCommitted()
++		}
 +	case <-timerCh:
++		abortOrTaintCommitted()
 +	}
-+	releaseReviewWithSlotNonBlocking(nil, fw.holdsSlot)
++	releaseBothOrSlot(true)
 +}
 +
 +func (c *Collector) prepareReleaseReviewLocked() *finalizeWait {
@@ -25229,11 +25450,14 @@ index e69de29..a84f17e 100644
 +		holdsSlot := c.holdsConcurrencySlot
 +		c.holdsConcurrencySlot = false
 +		job := &reviewFinalizeJob{
-+			entry:   c.review,
-+			turnSeq: c.reviewTurnSeq,
-+			publish: false,
-+			done:    make(chan struct{}),
++			entry:    c.review,
++			turnSeq:  c.reviewTurnSeq,
++			publish:  false,
++			turnCtx:  c.turnCtx,
++			deadline: c.deadline,
++			done:     make(chan struct{}),
 +		}
++		job.refs.Store(2)
 +		enqueueReviewFinalize(job)
 +		return &finalizeWait{
 +			job:       job,
@@ -25249,7 +25473,7 @@ index e69de29..a84f17e 100644
 +	if c.review != nil {
 +		canPublish := !c.invalid && !c.attemptFailed && !c.sealed && c.handlerDone && c.lifecycleDone && c.active == 0 && c.bodies == 0 && c.executions > 0 && len(c.receipt.Routes) > 0
 +		if canPublish {
-+			if time.Now().After(c.deadline) || (c.turnCtx != nil && errors.Is(c.turnCtx.Err(), context.DeadlineExceeded)) {
++			if (!c.deadline.IsZero() && !time.Now().Before(c.deadline)) || (c.turnCtx != nil && errors.Is(c.turnCtx.Err(), context.DeadlineExceeded)) {
 +				c.invalid = true
 +				canPublish = false
 +			} else {
@@ -25261,11 +25485,14 @@ index e69de29..a84f17e 100644
 +			holdsSlot := c.holdsConcurrencySlot
 +			c.holdsConcurrencySlot = false
 +			job := &reviewFinalizeJob{
-+				entry:   c.review,
-+				turnSeq: c.reviewTurnSeq,
-+				publish: canPublish,
-+				done:    make(chan struct{}),
++				entry:    c.review,
++				turnSeq:  c.reviewTurnSeq,
++				publish:  canPublish,
++				turnCtx:  c.turnCtx,
++				deadline: c.deadline,
++				done:     make(chan struct{}),
 +			}
++			job.refs.Store(2)
 +			if canPublish {
 +				job.routes = append([]string(nil), c.receipt.Routes...)
 +				job.observedComp = c.observedCompleted
@@ -25425,13 +25652,14 @@ index e69de29..a84f17e 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..283b3ed 100644
+index e69de29..65ecddd 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,19555 @@
+@@ -0,0 +1,20027 @@
 +package preflightreceipt
 +
 +import (
++	"bufio"
 +	"bytes"
 +	"compress/gzip"
 +	"context"
@@ -40984,16 +41212,18 @@ index e69de29..283b3ed 100644
 +			t.Fatalf("SealReviewWithDigest while final persist is stalled = %v, want SealInFlight", st)
 +		}
 +
-+		// Once disk sync unblocks, finalization completes and SealReviewWithDigest succeeds with SealOK.
++		// Once disk sync unblocks past the expired HandlerDone deadline, the timed-out turn MUST
++		// be rolled back as failed (never SealOK) so an HTTP turn whose write deadline expired
++		// cannot seal as a successful review.
 +		close(releaseSync)
 +		waitFinal := time.Now().Add(2 * time.Second)
 +		for {
 +			st, dig := SealReviewWithDigest(root, launch, sess)
-+			if st == SealOK && isSHA256Hex(dig) {
++			if st == SealRejected && dig == "" {
 +				break
 +			}
 +			if st != SealInFlight || time.Now().After(waitFinal) {
-+				t.Fatalf("SealReviewWithDigest after final persist unblocked = (%v, %q), want SealOK", st, dig)
++				t.Fatalf("SealReviewWithDigest after timed-out final persist unblocked = (%v, %q), want SealRejected", st, dig)
 +			}
 +			time.Sleep(10 * time.Millisecond)
 +		}
@@ -44409,7 +44639,7 @@ index e69de29..283b3ed 100644
 +	case <-enteredBeforeLink:
 +	case <-time.After(2 * time.Second):
 +		close(releaseBeforeLink)
-+		<-doneBeforeLink
++		waitPreflightSemDrain()
 +		onBeforeLegacyLinkFn = origBeforeLink
 +		t.Fatalf("publishLegacyReceiptToDisk never reached post-marker pre-link check")
 +	}
@@ -44418,19 +44648,30 @@ index e69de29..283b3ed 100644
 +	case <-doneHandlerLate:
 +	case <-time.After(2 * time.Second):
 +		close(releaseBeforeLink)
-+		<-doneBeforeLink
++		select {
++		case <-doneBeforeLink:
++		case <-time.After(2 * time.Second):
++		}
 +		onBeforeLegacyLinkFn = origBeforeLink
 +		t.Fatalf("HandlerDone did not return at deadline when stalled after marker verification")
 +	}
 +	if time.Since(tLate) > 2*time.Second {
 +		close(releaseBeforeLink)
-+		<-doneBeforeLink
++		select {
++		case <-doneBeforeLink:
++		case <-time.After(2 * time.Second):
++		}
 +		onBeforeLegacyLinkFn = origBeforeLink
 +		t.Fatalf("HandlerDone exceeded deadline: %v", time.Since(tLate))
 +	}
 +	time.Sleep(40 * time.Millisecond)
 +	close(releaseBeforeLink)
-+	<-doneBeforeLink
++	select {
++	case <-doneBeforeLink:
++	case <-time.After(2 * time.Second):
++		onBeforeLegacyLinkFn = origBeforeLink
++		t.Fatalf("post-marker pre-link hook did not exit after release")
++	}
 +	waitPreflightSemDrain()
 +	onBeforeLegacyLinkFn = origBeforeLink
 +	if _, serr := os.Stat(filepath.Join(rootLate, sessLate, "receipt.json")); !os.IsNotExist(serr) {
@@ -44913,8 +45154,10 @@ index e69de29..283b3ed 100644
 +				return
 +			}
 +			defer conn.Close()
-+			buf := make([]byte, 2048)
-+			_, _ = conn.Read(buf)
++			if rreq, rerr := http.ReadRequest(bufio.NewReader(conn)); rerr == nil && rreq != nil && rreq.Body != nil {
++				_, _ = io.Copy(io.Discard, rreq.Body)
++				_ = rreq.Body.Close()
++			}
 +			if samePacket {
 +				_, _ = io.WriteString(conn, seg1+seg2)
 +				return
@@ -44983,6 +45226,462 @@ index e69de29..283b3ed 100644
 +	if st := runSegmentedFixedFormal("cl_clean_fin", "", false); st != SealOK {
 +		t.Fatalf("formal review fixed CL clean delayed FIN = %v, want SealOK", st)
 +	}
++}
++
++func TestR100HandlerDoneMutualExclusionTLSRaggedEOFIncompleteDetailsAndQuarantineRollback(t *testing.T) {
++	// 1. Sol P1 (PR #2280 R100): Real HTTP/1.1 round-trip regression proving that when HandlerDone
++	//    times out on a stalled disk persist past WriteDeadline, the timed-out turn cannot publish
++	//    or seal SealOK (and the client sees an unterminated/failed HTTP/1.1 finish), while a
++	//    non-timed-out turn flushes clean HTTP/1.1 chunked 0\r\n\r\n and seals SealOK.
++	t.Run("real-http-handler-done-timeout-mutually-exclusive-with-seal-ok", func(t *testing.T) {
++		runHTTPFinalization := func(stallPastDeadline bool) (bool, SealStatus) {
++			root := filepath.Join(t.TempDir(), fmt.Sprintf("r100-http-%v", stallPastDeadline))
++			launch := "review-e1000001-2222-4333-8444-555555550001"
++			if stallPastDeadline {
++				launch = "review-e1000002-2222-4333-8444-555555550002"
++			}
++			sess := "11111111-2222-4333-8444-555555550100"
++
++			enteredSync := make(chan struct{}, 1)
++			releaseSync := make(chan struct{})
++			oldSync := syncDirFn
++			var stalledOnce atomic.Bool
++			if stallPastDeadline {
++				syncDirFn = func(path string) error {
++					if strings.Contains(path, launch) && stalledOnce.CompareAndSwap(false, true) {
++						select {
++						case enteredSync <- struct{}{}:
++						default:
++						}
++						<-releaseSync
++					}
++					if oldSync != nil {
++						return oldSync(path)
++					}
++					return nil
++				}
++			}
++			defer func() {
++				select {
++				case <-releaseSync:
++				default:
++					close(releaseSync)
++				}
++				deadline := time.Now().Add(2 * time.Second)
++				for {
++					reviewMu.Lock()
++					busy := int(finalizeWorkers.Load()) + failurePersistWorkers
++					reviewMu.Unlock()
++					if busy == 0 || time.Now().After(deadline) {
++						break
++					}
++					time.Sleep(5 * time.Millisecond)
++				}
++				syncDirFn = oldSync
++			}()
++
++			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++				turnTimeout := 2 * time.Second
++				if stallPastDeadline {
++					turnTimeout = 70 * time.Millisecond
++				}
++				turnDeadline := time.Now().Add(turnTimeout)
++				turnCtx, cancel := context.WithDeadline(r.Context(), turnDeadline)
++				defer cancel()
++
++				rc := http.NewResponseController(w)
++				if err := rc.SetWriteDeadline(turnDeadline); err != nil {
++					http.Error(w, "no write deadline", http.StatusServiceUnavailable)
++					return
++				}
++				pend, err := BeginPendingReviewContext(turnCtx, root, launch)
++				if err != nil {
++					http.Error(w, "pending failed", http.StatusServiceUnavailable)
++					return
++				}
++				res, err := ReserveReviewContext(turnCtx, root, launch, pend.TurnSeq())
++				if err != nil {
++					pend.Release()
++					http.Error(w, "reserve failed", http.StatusServiceUnavailable)
++					return
++				}
++				res.AttachPendingSlot(pend)
++				pend.Release()
++				ctx, col, err := BeginReviewReserved(turnCtx, res, sess, "gpt-6.2-sol")
++				if err != nil {
++					res.Release()
++					http.Error(w, "begin failed", http.StatusServiceUnavailable)
++					return
++				}
++				ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++				if err != nil {
++					col.HandlerDone(false)
++					http.Error(w, "start failed", http.StatusServiceUnavailable)
++					return
++				}
++				cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++					return &http.Response{
++						StatusCode: http.StatusOK,
++						Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++						Body:       io.NopCloser(strings.NewReader("")),
++						TLS:        verifiedTLSState("chatgpt.com"),
++					}, nil
++				})})
++				upReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++				upResp, err := cl.Do(upReq)
++				if err != nil {
++					ex.End()
++					col.Complete(false)
++					col.HandlerDone(false)
++					http.Error(w, "upstream failed", http.StatusBadGateway)
++					return
++				}
++				_, _ = io.Copy(io.Discard, upResp.Body)
++				_ = upResp.Body.Close()
++				sse := "event: response.completed\ndata: " + `{"type":"response.completed","response":{"id":"resp_r100_http","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++				observeStrictSSEForTest(col, []byte(sse))
++				w.Header().Set("Content-Type", "text/event-stream")
++				w.Header().Set("Connection", "close")
++				w.WriteHeader(http.StatusOK)
++				_, _ = io.WriteString(w, sse)
++				if fl, ok := w.(http.Flusher); ok {
++					fl.Flush()
++				}
++				ex.End()
++				col.Complete(true)
++				col.HandlerDone(true)
++			}))
++			defer srv.Close()
++
++			tr := &http.Transport{DisableKeepAlives: true}
++			defer tr.CloseIdleConnections()
++			req, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/responses", strings.NewReader(`{}`))
++			resp, err := tr.RoundTrip(req)
++			clientCleanEOF := false
++			if err == nil && resp != nil {
++				_, rerr := io.ReadAll(resp.Body)
++				_ = resp.Body.Close()
++				clientCleanEOF = (resp.StatusCode == http.StatusOK && rerr == nil)
++			}
++			if stallPastDeadline {
++				select {
++				case <-enteredSync:
++				case <-time.After(2 * time.Second):
++					t.Fatalf("stalled persist never entered syncDirFn")
++				}
++				if st := SealReview(root, launch, sess); st != SealInFlight {
++					t.Fatalf("SealReview while timed-out persist stalled = %v, want SealInFlight", st)
++				}
++				close(releaseSync)
++			}
++			var finalSt SealStatus
++			waitEnd := time.Now().Add(2 * time.Second)
++			for {
++				finalSt = SealReview(root, launch, sess)
++				if finalSt != SealInFlight || time.Now().After(waitEnd) {
++					break
++				}
++				time.Sleep(10 * time.Millisecond)
++			}
++			return clientCleanEOF, finalSt
++		}
++
++		if cleanOK, st := runHTTPFinalization(false); !cleanOK || st != SealOK {
++			t.Fatalf("non-timed-out real HTTP turn = (cleanEOF=%v, seal=%v), want (true, SealOK)", cleanOK, st)
++		}
++		if cleanStall, st := runHTTPFinalization(true); cleanStall || st != SealRejected {
++			t.Fatalf("timed-out real HTTP turn = (cleanEOF=%v, seal=%v), want (false, SealRejected)", cleanStall, st)
++		}
++	})
++
++	// 2. Astra P1 #1 (PR #2280 R100): Distinguish genuine TLS close_notify from raw TCP FIN at a
++	//    TLS record boundary across BOTH TLS 1.2 and TLS 1.3 and BOTH chunked and Content-Length framing.
++	t.Run("tls-ragged-eof-rejected-vs-close-notify-accepted-for-chunked-and-content-length", func(t *testing.T) {
++		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++		if err != nil {
++			t.Fatal(err)
++		}
++		tmpl := &x509.Certificate{
++			SerialNumber:          big.NewInt(100),
++			Subject:               pkix.Name{CommonName: "chatgpt.com"},
++			NotBefore:             time.Now().Add(-time.Hour),
++			NotAfter:              time.Now().Add(time.Hour),
++			KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
++			ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
++			BasicConstraintsValid: true,
++			IsCA:                  true,
++			DNSNames:              []string{"chatgpt.com"},
++			IPAddresses:           []net.IP{net.ParseIP("127.0.0.1")},
++		}
++		der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
++		if err != nil {
++			t.Fatal(err)
++		}
++		leaf, err := x509.ParseCertificate(der)
++		if err != nil {
++			t.Fatal(err)
++		}
++		cert := tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key, Leaf: leaf}
++		pool := x509.NewCertPool()
++		pool.AddCert(leaf)
++
++		sse := "event: response.completed\ndata: " + `{"type":"response.completed","response":{"id":"resp_r100_tls","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++		chunkedResp := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n%x\r\n%s\r\n0\r\n\r\n", len(sse), sse)
++		fixedResp := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", len(sse), sse)
++
++		for _, ver := range []struct {
++			name string
++			v    uint16
++		}{
++			{"tls12", tls.VersionTLS12},
++			{"tls13", tls.VersionTLS13},
++		} {
++			for _, framing := range []struct {
++				name string
++				raw  string
++			}{
++				{"chunked", chunkedResp},
++				{"content_length", fixedResp},
++			} {
++				for _, sendCloseNotify := range []bool{false, true} {
++					caseName := fmt.Sprintf("%s_%s_closeNotify_%v", ver.name, framing.name, sendCloseNotify)
++					ln, lerr := net.Listen("tcp", "127.0.0.1:0")
++					if lerr != nil {
++						t.Fatalf("%s listen: %v", caseName, lerr)
++					}
++					go func(rawPayload string, tlsVer uint16, cleanClose bool, listener net.Listener) {
++						defer listener.Close()
++						rawConn, aerr := listener.Accept()
++						if aerr != nil {
++							return
++						}
++						srvTLS := tls.Server(rawConn, &tls.Config{
++							Certificates: []tls.Certificate{cert},
++							MinVersion:   tlsVer,
++							MaxVersion:   tlsVer,
++							NextProtos:   []string{"http/1.1"},
++						})
++						if herr := srvTLS.Handshake(); herr != nil {
++							_ = rawConn.Close()
++							return
++						}
++						if rreq, rerr := http.ReadRequest(bufio.NewReader(srvTLS)); rerr == nil && rreq != nil && rreq.Body != nil {
++							_, _ = io.Copy(io.Discard, rreq.Body)
++							_ = rreq.Body.Close()
++						}
++						_, _ = io.WriteString(srvTLS, rawPayload)
++						if cleanClose {
++							_ = srvTLS.CloseWrite()
++							_ = srvTLS.SetReadDeadline(time.Now().Add(2 * time.Second))
++							_, _ = io.Copy(io.Discard, srvTLS)
++							_ = srvTLS.Close()
++						} else {
++							// Close ONLY the underlying TCP socket without emitting TLS close_notify.
++							_ = rawConn.Close()
++						}
++					}(framing.raw, ver.v, sendCloseNotify, ln)
++
++					dialer := &net.Dialer{Timeout: 5 * time.Second}
++					var handshookTLS atomic.Pointer[tls.ConnectionState]
++					tr := &http.Transport{
++						DisableKeepAlives: true,
++						DialTLSContext: func(dctx context.Context, _, _ string) (net.Conn, error) {
++							rawC, derr := dialer.DialContext(dctx, "tcp", ln.Addr().String())
++							if derr != nil {
++								return nil, derr
++							}
++							tracked, rawEOF := NewRawTLSEOFTrackingConn(rawC)
++							tc := tls.Client(tracked, &tls.Config{
++								ServerName: "chatgpt.com",
++								RootCAs:    pool,
++								MinVersion: ver.v,
++								MaxVersion: ver.v,
++								NextProtos: []string{"http/1.1"},
++							})
++							if herr := tc.HandshakeContext(dctx); herr != nil {
++								_ = tc.Close()
++								return nil, herr
++							}
++							cs := tc.ConnectionState()
++							handshookTLS.Store(&cs)
++							return NewStrictHTTP1FramingTLSConnWithRawEOF(tc, rawEOF), nil
++						},
++					}
++					rootTLS := filepath.Join(t.TempDir(), "r100-tls-"+caseName)
++					launchTLS := "review-e1000010-2222-4333-8444-555555550010"
++					sessTLS := "11111111-2222-4333-8444-555555550110"
++					ctxTLS, colTLS, berr := BeginReview(context.Background(), rootTLS, launchTLS, sessTLS, "gpt-6.2-sol")
++					if berr != nil {
++						t.Fatalf("%s BeginReview: %v", caseName, berr)
++					}
++					ctxTLS, exTLS, serr := colTLS.Start(ctxTLS, "codex", "gpt-6.2-sol")
++					if serr != nil {
++						t.Fatalf("%s Start: %v", caseName, serr)
++					}
++					clTLS := httptransport.Decorate(ctxTLS, &http.Client{Transport: fakeTransport(func(req *http.Request) (*http.Response, error) {
++						resp, rerr := tr.RoundTrip(req)
++						if rerr == nil && resp != nil && resp.TLS == nil {
++							if cs := handshookTLS.Load(); cs != nil {
++								copyCS := *cs
++								resp.TLS = &copyCS
++							}
++						}
++						return resp, rerr
++					})})
++					reqTLS, _ := http.NewRequestWithContext(ctxTLS, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++					respTLS, doErr := clTLS.Do(reqTLS)
++					var readErr error
++					var bodyBytes []byte
++					if doErr == nil && respTLS != nil {
++						bodyBytes, readErr = io.ReadAll(respTLS.Body)
++						_ = respTLS.Body.Close()
++					}
++					if len(bodyBytes) > 0 {
++						observeStrictSSEForTest(colTLS, bodyBytes)
++					}
++					exTLS.End()
++					okTurn := doErr == nil && readErr == nil
++					colTLS.Complete(okTurn)
++					colTLS.HandlerDone(okTurn)
++					st := SealReview(rootTLS, launchTLS, sessTLS)
++					wantSt := SealRejected
++					if sendCloseNotify {
++						wantSt = SealOK
++					}
++					if st != wantSt {
++						t.Fatalf("case %s: doErr=%v readErr=%v seal=%v, want %v", caseName, doErr, readErr, st, wantSt)
++					}
++				}
++			}
++		}
++	})
++
++	// 3. Astra P1 #2 (PR #2280 R100): response.completed with non-null response.incomplete_details
++	//    (or case-variant key) MUST be rejected/tainted; explicit null remains valid.
++	t.Run("completed-rejects-non-null-incomplete-details", func(t *testing.T) {
++		runCase := func(name, payload string) SealStatus {
++			root := filepath.Join(t.TempDir(), "r100-incdet-"+name)
++			launch := "review-e1000020-2222-4333-8444-555555550020"
++			sess := "11111111-2222-4333-8444-555555550120"
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s BeginReview: %v", name, err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s Start: %v", name, err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("%s Do: %v", name, err)
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			_ = resp.Body.Close()
++			observeStrictSSEForTest(col, []byte("event: response.completed\ndata: "+payload+"\n\n"))
++			ex.End()
++			col.Complete(true)
++			col.HandlerDone(true)
++			return SealReview(root, launch, sess)
++		}
++		if st := runCase("non_null_obj", `{"type":"response.completed","response":{"id":"resp_inc1","status":"completed","model":"gpt-6.2-sol","incomplete_details":{"reason":"max_output_tokens"},"output":[{"type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`); st != SealRejected {
++			t.Fatalf("completed with non-null incomplete_details = %v, want SealRejected", st)
++		}
++		if st := runCase("empty_obj", `{"type":"response.completed","response":{"id":"resp_inc2","status":"completed","model":"gpt-6.2-sol","incomplete_details":{},"output":[{"type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`); st != SealRejected {
++			t.Fatalf("completed with empty object incomplete_details = %v, want SealRejected", st)
++		}
++		if st := runCase("case_alias", `{"type":"response.completed","response":{"id":"resp_inc3","status":"completed","model":"gpt-6.2-sol","INCOMPLETE_DETAILS":null,"output":[{"type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`); st != SealRejected {
++			t.Fatalf("completed with INCOMPLETE_DETAILS case alias = %v, want SealRejected", st)
++		}
++		if st := runCase("explicit_null", `{"type":"response.completed","response":{"id":"resp_inc4","status":"completed","model":"gpt-6.2-sol","incomplete_details":null,"output":[{"type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`); st != SealOK {
++			t.Fatalf("completed with explicit null incomplete_details = %v, want SealOK", st)
++		}
++	})
++
++	// 4. Astra P2 #3 (PR #2280 R100): Root-sync rollback in reserveStagedSubdirWithMarker and
++	//    initial persistWithStatusInRootLocked rollback MUST atomically quarantine the marked
++	//    directory into .staging BEFORE unlinking producer.json, never leaving an unmarked empty dir.
++	t.Run("rollback-quarantines-before-delete-and-never-strips-marker-in-root", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r100-rollback")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatalf("acquirePrivateRootLease: %v", err)
++		}
++		defer lease.Close()
++
++		// 4a. Normal root-sync failure after rename into <root>/<launch>: directory is quarantined
++		//     into .staging and cleaned up completely (zero entries left in <root>).
++		launch1 := "review-e1000030-2222-4333-8444-555555550030"
++		oldSync := syncDirFn
++		var failNextRootSync atomic.Bool
++		syncDirFn = func(path string) error {
++			if filepath.Clean(path) == filepath.Clean(root) && failNextRootSync.CompareAndSwap(true, false) {
++				return errors.New("injected root sync failure")
++			}
++			if oldSync != nil {
++				return oldSync(path)
++			}
++			return nil
++		}
++		defer func() { syncDirFn = oldSync }()
++
++		// Pre-initialize .staging so the injected root sync error hits right after renameatNoReplacePinned.
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatalf("ensureStagingDir: %v", err)
++		}
++		_ = stRoot.Close()
++
++		failNextRootSync.Store(true)
++		sub, _, _, _, _, _, _, rerr := reserveStagedSubdirWithMarker(lease.dir, root, launch1, true, time.Now().UnixNano())
++		if sub != nil {
++			_ = sub.Close()
++		}
++		if rerr == nil {
++			t.Fatalf("expected injected root sync failure from reserveStagedSubdirWithMarker")
++		}
++		if _, statErr := os.Stat(filepath.Join(root, launch1)); !os.IsNotExist(statErr) {
++			t.Fatalf("quarantine rollback left %s behind: statErr=%v", launch1, statErr)
++		}
++
++		// 4b. When quarantine itself cannot move the directory (simulate missing .staging-key
++		//     during root-sync failure), producer.json MUST remain intact inside <root>/<launch2>
++		//     so the directory stays producer-owned and reclaimable (never an unmarked empty dir).
++		launch2 := "review-e1000031-2222-4333-8444-555555550031"
++		var stripKeyOnce atomic.Bool
++		stripKeyOnce.Store(true)
++		syncDirFn = func(path string) error {
++			if filepath.Clean(path) == filepath.Clean(root) && stripKeyOnce.CompareAndSwap(true, false) {
++				// Remove .staging-key right before rollback runs so quarantine fails safely.
++				_ = lease.dir.Remove(".staging-key")
++				return errors.New("injected root sync failure with blocked quarantine")
++			}
++			if oldSync != nil {
++				return oldSync(path)
++			}
++			return nil
++		}
++		sub2, _, _, _, _, _, _, rerr2 := reserveStagedSubdirWithMarker(lease.dir, root, launch2, true, time.Now().UnixNano())
++		if sub2 != nil {
++			_ = sub2.Close()
++		}
++		if rerr2 == nil {
++			t.Fatalf("expected injected root sync failure for launch2")
++		}
++		// Because rollback could not quarantine, launch2 may still exist in <root>, and if it does
++		// it MUST still contain a valid producer.json (never an unmarked empty directory!).
++		if _, serr := os.Stat(filepath.Join(root, launch2)); serr == nil {
++			if _, merr := os.Stat(filepath.Join(root, launch2, "producer.json")); merr != nil {
++				t.Fatalf("rollback stripped producer.json while directory %s remained in root: %v", launch2, merr)
++			}
++			if _, okInsp := inspectProducerReceiptDir(filepath.Join(root, launch2), launch2, true); !okInsp {
++				t.Fatalf("retained directory %s failed inspectProducerReceiptDir (not reclaimable!)", launch2)
++			}
++		}
++	})
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
