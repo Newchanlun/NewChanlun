@@ -233,10 +233,13 @@ def check_controller(expected: str | None = None) -> str:
     return head
 
 
-def load_target(gateway: RepoGateway, pr_number: int) -> dict[str, Any]:
+def load_target(gateway: RepoGateway, pr_number: int, expected_head_sha: str | None = None) -> dict[str, Any]:
     if type(pr_number) is not int or pr_number <= 0:
         raise ValueError("PR 号必须是正整数")
-    return parse_target(gateway, gateway.get_pr(pr_number), pr_number)
+    target = parse_target(gateway, gateway.get_pr(pr_number), pr_number)
+    if expected_head_sha is not None and target["head_sha"] != expected_head_sha:
+        raise IdentityError("PR 已离开预期 head，未登记或发布")
+    return target
 
 
 def parse_target(gateway: RepoGateway, pr: dict[str, Any], pr_number: int) -> dict[str, Any]:
@@ -451,14 +454,32 @@ def open_pull_head(pr: dict[str, Any]) -> str:
     return head
 
 
+class OpenPullsUnverified(IdentityError):
+    """不能用于准入的清单；只保留可用于尽力撤销的 PR 号及最近已知 head。"""
+
+    def __init__(self, observed_mounts: dict[int, str | None], reason: str):
+        super().__init__(reason)
+        self.observed_mounts = observed_mounts
+
+
 def stable_open_pulls(read: Callable[[], list[Any]]) -> list[dict[str, Any]]:
     """REST 分页不是快照；只接受连续两次一致的完整清单，遇到重复或漂移重新枚举。"""
     previous: list[tuple[int, str, bool]] | None = None
+    observed_mounts: dict[int, str | None] = {}
     for _ in range(4):
         try:
             pulls = read()
             if not isinstance(pulls, list):
                 raise ValueError("开放 PR 清单不是列表")
+            for pr in pulls:
+                if not isinstance(pr, dict) or pr.get("state") != "open" or pr.get("auto_merge", True) is None:
+                    continue
+                number = pr.get("number")
+                if type(number) is int and number > 0:
+                    try:
+                        observed_mounts[number] = open_pull_head(pr)
+                    except (KeyError, TypeError, ValueError):
+                        observed_mounts.setdefault(number, None)
             rows = [(pr["number"], open_pull_head(pr), pr.get("auto_merge", True) is None) for pr in pulls]
             if (not all(type(n) is int and n > 0 for n, _, _ in rows)
                     or len({n for n, _, _ in rows}) != len(rows)
@@ -467,10 +488,12 @@ def stable_open_pulls(read: Callable[[], list[Any]]) -> list[dict[str, Any]]:
         except (KeyError, TypeError, ValueError, AttributeError):
             previous = None
             continue
+        except Exception as error:
+            raise OpenPullsUnverified(observed_mounts, f"开放 PR 清单读取失败：{error}") from error
         if rows == previous:
             return pulls
         previous = rows
-    raise IdentityError("开放 PR 清单分页不稳定，无法确认完整")
+    raise OpenPullsUnverified(observed_mounts, "开放 PR 清单分页不稳定，无法确认完整")
 
 
 def same_head_mounts(pulls: list[dict[str, Any]], number: int, head: str) -> list[int]:
@@ -510,14 +533,25 @@ class StatusPublisher:
         target, client = self.target, self.gateway.client
         # 和 verify() 一样从已绑定安装的仓库根读取元数据；不另取凭据，也不扩大 token 权限。
         repo_path = f"/repos/{client.identity.repository}"
-        try:
-            pulls = stable_open_pulls(lambda: client.paginate(repo_path + "/pulls", OPEN_PULL_PARAMS))
-            if (same_head_mounts(pulls, target.pr_number, target.head_sha)
-                    or self.check_current().get("auto_merge", True) is not None):
-                raise IdentityError("目标 PR 或同 head 开放 PR 有原生 auto_merge 挂载或其状态未知")
+
+        def require_closed_setting() -> None:
             repository = client._request("GET", repo_path, client._ensure_token())
             if repository.get("id") != target.repository_id or repository.get("allow_auto_merge") is not False:
                 raise IdentityError("仓库 allow_auto_merge 未确认关闭")
+
+        def require_unmounted_target() -> None:
+            if self.check_current().get("auto_merge", True) is not None:
+                raise IdentityError("目标 PR 有原生 auto_merge 挂载或其状态未知")
+
+        try:
+            # 不能用枚举之后的关闭读数倒证枚举期间已关闭。
+            require_closed_setting()
+            pulls = stable_open_pulls(lambda: client.paginate(repo_path + "/pulls", OPEN_PULL_PARAMS))
+            if same_head_mounts(pulls, target.pr_number, target.head_sha):
+                raise IdentityError("同 head 开放 PR 有原生 auto_merge 挂载或其状态未知")
+            require_unmounted_target()
+            require_closed_setting()
+            require_unmounted_target()
         except IdentityError as error:
             raise EffectPending(f"未发布 success；保留 PASS 待补发：{error}") from error
 
@@ -575,12 +609,12 @@ class ExternalReview:
         self.poll_seconds = poll_seconds
         self._stop = threading.Event()
 
-    def target(self, number: int, attempt: int) -> ReviewTarget:
+    def target(self, number: int, attempt: int, expected_head_sha: str | None = None) -> ReviewTarget:
         if type(attempt) is not int or attempt <= 0:
             raise ValueError("attempt 必须为正整数")
         if self.gateway is None:
             raise IdentityError("在线独审需要宿主 App 客户端")
-        target = self._frozen(load_target(self.gateway, number), attempt)
+        target = self._frozen(load_target(self.gateway, number, expected_head_sha), attempt)
         folder = self.state_root / "runs" / target.key
         # 以有效 target.json 判断是否已登记：_lock 会先建目录，建目录后、写 target.json 前中断时仍须准入。
         if not (folder / "target.json").exists():
@@ -593,8 +627,12 @@ class ExternalReview:
                 previous = ReviewTarget(**_read(folder / "target.json"))
                 if previous.controller_code_head != target.controller_code_head:
                     raise IdentityError("controller 已变更，请用新 attempt 保留旧证据")
+                if expected_head_sha is not None and previous.head_sha != expected_head_sha:
+                    raise IdentityError("已有登记与预期 head 不符")
                 return previous
             with self._pr_lock(target.pr_number):
+                if expected_head_sha is not None:
+                    load_target(self.gateway, number, expected_head_sha)
                 _save(folder / "target.json", asdict(target))
         return target
 
@@ -1129,8 +1167,8 @@ class ExternalReview:
             outcomes.append(future.result() if failure is None else ReviewOutcome(model, "FAILED", None, str(failure)))
         return outcomes
 
-    def review_pr(self, number: int, attempt: int = 1) -> dict:
-        target = self.target(number, attempt)
+    def review_pr(self, number: int, attempt: int = 1, expected_head_sha: str | None = None) -> dict:
+        target = self.target(number, attempt, expected_head_sha)
         assert self.gateway is not None
         folder = self.state_root / "runs" / target.key
         with _lock(folder):
@@ -1160,6 +1198,7 @@ class ExternalReview:
                     # 不按 worker 目录判断：目录在不等于已派发（prepare 中断时目录在、launch 不在）。
                     # 已派发的 reviewer 在自己的进程里照常跑到终态，额度回落后的重跑收养它。
                     self.admit_quota()
+                # publish 在写入前后重读冻结目标，head 变动则不会走到模型派发。
                 publisher.publish("pending")
                 outcomes = self.run_reviewers(target, folder)
                 if self._dispatched_unfinished(folder):  # 不变量：已派发 reviewer 全部到终态才汇总
@@ -1334,6 +1373,7 @@ def main(argv: list[str] | None = None) -> int:
     review = sub.add_parser("review-pr")
     review.add_argument("--pr", required=True, type=_positive)
     review.add_argument("--attempt", type=_positive, default=1)
+    review.add_argument("--expect-head", help="可选：只登记、发布和审查这个完整 PR head SHA")
     review.add_argument("--private-key", required=True, type=Path)
     migrate = sub.add_parser("migrate-stale", help="新部署补发旧 controller 下双审完整却未发布终态的 STALE run")
     migrate.add_argument("--pr", required=True, type=_positive)
@@ -1352,7 +1392,8 @@ def main(argv: list[str] | None = None) -> int:
             with GitHubAppClient(identity, permissions=TOKEN_PERMISSIONS) as client:
                 client.verify()
                 lane = ExternalReview(RepoGateway(client))
-                result = (lane.review_pr(args.pr, args.attempt) if args.command == "review-pr"
+                result = (lane.review_pr(args.pr, args.attempt, expected_head_sha=args.expect_head)
+                          if args.command == "review-pr"
                           else lane.migrate_stale(args.pr, args.attempt))
         else:
             lane = ExternalReview(None)  # 本地 status、对账不获取或读取任何凭据。

@@ -1,7 +1,9 @@
 import copy
 import json
 import os
+from contextlib import nullcontext
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pytest
 import test_external_review as _external_review
@@ -80,14 +82,14 @@ class Host:
     def __init__(self, lane, *, run=True):
         self.lane, self.run, self.rows, self.spawned, self.next_pid = lane, run, [], [], 4000
 
-    def spawn(self, number, attempt, head, log):
+    def spawn(self, number, attempt, head, log, resume=False):
         self.next_pid += 1
         self.spawned.append((number, attempt, head))
         if self.run:
             self.lane.review_pr(number, attempt)
         else:
             self.rows.append((self.next_pid, self.next_pid, "S",
-                              " ".join(module.run_review_command(number, attempt, head, "/k")[1:])))
+                              " ".join(module.run_review_command(number, attempt, head, "/k", resume=resume)[1:])))
         return self.next_pid
 
 
@@ -169,6 +171,7 @@ def test_interrupted_review_resumes_same_attempt_once_then_needs_operator(lane):
     lane.target(1810, 1)              # 子进程已登记 attempt 1……
     host.rows.clear()                 # ……然后中断，没有结论
     assert acts(sweep.tick()) == ["resume-review"]
+    module._resume_marker(sweep.folder, 1810, lane.gateway.pr["head"]["sha"], 1).touch()
     host.rows.clear()
     assert acts(sweep.tick()) == ["needs-operator"]
     assert [s[1] for s in host.spawned] == [1, 1]
@@ -179,6 +182,7 @@ def test_unpublished_outcome_is_resumed_once_then_needs_reconcile(lane):
     sweep, host, _ = make(lane, run=False)
     _leave_unpublished_outcome(lane)
     assert acts(sweep.tick()) == ["resume-publish"]
+    module._resume_marker(sweep.folder, 1810, lane.gateway.pr["head"]["sha"], 1).touch()
     host.rows.clear()
     assert acts(sweep.tick()) == ["needs-reconcile"]
 
@@ -345,10 +349,29 @@ def test_run_review_refuses_when_head_moved(monkeypatch):
     assert called == []
     assert module.run_review(["--pr", "5", "--attempt", "1", "--expect-head", "b" * 40, "--private-key", "/k"],
                              GitHub()) == 0
-    assert called == [["review-pr", "--pr", "5", "--attempt", "1", "--private-key", "/k"]]
+    assert called == [["review-pr", "--pr", "5", "--attempt", "1", "--expect-head", "b" * 40, "--private-key", "/k"]]
 
 
-@pytest.mark.parametrize("obstacle", ["target-mounted", "same-head-mounted", "repo-enabled", "list-unreadable"])
+def test_head_advance_between_child_admission_and_external_review_does_not_register(lane, monkeypatch):
+    github = FakeGitHub(lane)
+    expected = lane.gateway.pr["head"]["sha"]
+    ext = module.external_review
+
+    def advance_on_app_verify():
+        lane.gateway.pr["head"]["sha"] = lane.gateway.pr["base"]["sha"]
+
+    monkeypatch.setattr(ext, "load_identity", lambda *a: None)
+    monkeypatch.setattr(ext, "GitHubAppClient", lambda *a, **k: nullcontext(SimpleNamespace(verify=advance_on_app_verify)))
+    monkeypatch.setattr(ext, "RepoGateway", lambda _: lane.gateway)
+    monkeypatch.setattr(ext, "ExternalReview", lambda _: lane)
+    assert module.run_review(["--pr", "1810", "--attempt", "1", "--expect-head", expected, "--private-key", "/k"],
+                             github) == 2
+    assert lane.status(1810) == [] and lane.gateway.sent == []
+    assert not (lane.state_root / "runs/launches").exists()
+
+
+@pytest.mark.parametrize("obstacle", ["target-mounted", "same-head-mounted", "repo-enabled", "list-unreadable",
+                                      "repo-reenabled"])
 def test_run_review_rechecks_native_auto_merge_before_review_or_resume(lane, monkeypatch, obstacle):
     github = FakeGitHub(lane)
     if obstacle == "target-mounted":
@@ -358,6 +381,8 @@ def test_run_review_rechecks_native_auto_merge_before_review_or_resume(lane, mon
         github.extra_pulls[0]["auto_merge"] = {}
     elif obstacle == "repo-enabled":
         github.allow_auto_merge = lambda: True
+    elif obstacle == "repo-reenabled":
+        github.allow_auto_merge = iter([False, True]).__next__
     else:
         github.open_pulls = _hang
     called = []
@@ -366,6 +391,65 @@ def test_run_review_rechecks_native_auto_merge_before_review_or_resume(lane, mon
                               "--private-key", "/k"], github) == 3
     assert called == [] and github.calls == (
         [("disable", 1810), ("disable", 1811)] if obstacle == "same-head-mounted" else [("disable", 1810)])
+
+
+@pytest.mark.parametrize("obstacle", ["mount", "pagination"])
+@pytest.mark.parametrize(("work", "exhausted"), [("publish", "needs-reconcile"), ("review", "needs-operator")])
+@pytest.mark.parametrize("execution_fails", [False, True])
+def test_rejected_child_does_not_spend_resume_but_entered_child_does(
+    lane, monkeypatch, obstacle, work, exhausted, execution_fails
+):
+    if work == "publish":
+        lane.gateway.repository["allow_auto_merge"] = True
+        with pytest.raises(module.external_review.EffectPending, match="保留 PASS 待补发"):
+            lane.review_pr(1810)
+        lane.gateway.repository["allow_auto_merge"] = False
+        assert lane.gateway.sent == ["pending"]
+    else:
+        lane.target(1810, 1)
+    original = lane.status(1810)[0]["target"]
+    sweep, _, github = make(lane)
+    child = FakeGitHub(lane)
+    if obstacle == "mount":
+        child.states[1810] = {"auto_merge": True}
+    else:
+        child.open_pulls = _hang
+    monkeypatch.setattr(module, "STATE_ROOT", lane.state_root)
+    entered, exits = [], []
+
+    def external(argv):
+        entered.append(argv)
+        if execution_fails:
+            return 2
+        return 0 if lane.review_pr(1810, 1)["verdict"] == "PASS" else 1
+
+    monkeypatch.setattr(module.external_review, "main", external)
+
+    def spawn(number, attempt, head, log, resume=False):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume=resume)
+        exits.append(module.run_review(cmd[4:], child))
+        return 4000 + len(exits)
+
+    sweep.spawn = spawn
+    # 父进程见安全；子进程在正式入口前发现不安全，本轮拒跑但不消费唯一一次恢复。
+    assert acts(sweep.tick()) == [f"resume-{work}"]
+    assert exits == [3] and entered == [] and not list(sweep.folder.glob("*.resumes"))
+    child.open_pulls = FakeGitHub(lane).open_pulls
+    child.states.clear()
+    assert acts(sweep.tick()) == [f"resume-{work}"]
+    assert exits == [3, 2 if execution_fails else 0] and len(entered) == 1
+    assert list(sweep.folder.glob("*.resumes"))
+    if execution_fails:
+        assert acts(sweep.tick()) == [exhausted]
+    else:
+        [result] = lane.status(1810)
+        assert result["target"] == original and result["outcome"]["publication"]["state"] == "success"
+        assert lane.gateway.sent == ["pending", "success"]
+        assert acts(sweep.tick()) == ["done"]
+    assert len(exits) == 2
+    # 即使两个父进程均在标记落盘前派出了子进程，第二个子进程也不能重复执行。
+    cmd = module.run_review_command(1810, 1, original["head_sha"], "/k", resume=True)
+    assert module.run_review(cmd[4:], child) == 3 and len(entered) == 1
 
 
 def test_behind_pr_is_reviewed_without_automatic_branch_update(lane):
@@ -916,7 +1000,8 @@ def test_space_admission_refusal_holds_with_concurrency(lane, monkeypatch):
     monkeypatch.setattr(lane, "admit_space", no_space)
     host = Host(lane)
 
-    def child(number, attempt, head, log):  # 子进程：review-pr 失败即退出，sweep 只拿到 pid
+    def child(number, attempt, head, log, resume):  # 子进程：review-pr 失败即退出，sweep 只拿到 pid
+        assert resume is False
         host.spawned.append((number, attempt, head))
         with pytest.raises(IdentityError):
             lane.review_pr(number, attempt)
@@ -1115,19 +1200,20 @@ def test_evidence_read_failure_withdraws_native_auto_merge(lane, broken):
     assert github.calls == [("disable", 1810)]
 
 
-def test_required_checks_read_failure_still_withdraws_and_never_merges_or_updates(lane):
-    """kimi 高 1 后半：main 必需检查读不到时不再直接返回；照常逐个 PR 判人工确认类并撤原生 auto-merge，
-    但谁都不合入、不追平。"""
+@pytest.mark.parametrize("failure", ["http", "timeout"])
+def test_optional_branch_protection_failure_preserves_launch_and_resume(lane, failure):
+    _leave_unpublished_outcome(lane)
     github = FakeGitHub(lane)
-    _sensitive_armed(lane, github)
-    _more_pulls(lane, github, [1811, 1812])
-    github.states[1811] = {"mergeable_state": "behind"}
-    green(github, f"{1812:040d}")
-    github.required_checks = _raise
-    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    _more_pulls(lane, github, [1811])
+    fresh_head = github.extra_pulls[0]["head"]["sha"] = lane.gateway.pr["base"]["sha"]
+    github.required_checks = _hang if failure == "timeout" else _raise
+    sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
     actions = sweep.tick()
-    assert any(a["action"] == "evidence-insufficient" and "必需检查" in a["reason"] for a in actions)
-    assert set(github.calls) == {("disable", n) for n in (1810, 1811, 1812)}
+    assert any(a["action"] == "evidence-insufficient" and a.get("scope") == "diagnostic-only"
+               and "必需检查" in a["reason"] for a in actions)
+    assert acts(actions, 1810) == ["resume-publish"] and acts(actions, 1811) == ["launch"]
+    assert host.spawned == [(1810, 1, lane.gateway.pr["head"]["sha"]), (1811, 1, fresh_head)]
+    assert github.calls == []
 
 
 def test_gh_calls_have_a_timeout_and_a_timeout_is_an_unreadable_source(monkeypatch):
@@ -1149,7 +1235,7 @@ def test_gh_calls_have_a_timeout_and_a_timeout_is_an_unreadable_source(monkeypat
     assert module.GhCli().timeout == module.GH_TIMEOUT_SECONDS > 0
 
 
-@pytest.mark.parametrize("where", ["pr", "required_checks"])
+@pytest.mark.parametrize("where", ["pr", "pr_files"])
 def test_timeout_mid_round_skips_the_round_without_merging(lane, capsys, where):
     """超时发生在本轮中途：整轮作废、记一行写明哪个源，不合入；serve 钩子不抛出，下一轮照常。"""
     clock = Clock()
@@ -1225,25 +1311,21 @@ def _armed_sensitive_and_green_neighbour(lane, github):
     green(github, f"{1805:040d}")
 
 
-@pytest.mark.parametrize("where", ["pr", "pr_files", "required_checks"])
+@pytest.mark.parametrize("where", ["pr", "pr_files"])
 def test_timeout_withdraws_native_auto_merge_and_merges_nothing(lane, capsys, where):
     """kimi 阻断：gh 超时也不能留下原生 auto-merge 的旁路。超时后凡没能确认不触及两类、又挂着（或不知道挂没挂）
     auto-merge 的 PR 都尽力撤掉并记一行；本轮一个 PR 也不合入（读阶段超时发生在任何写之前）。"""
     github = FakeGitHub(lane)
     _armed_sensitive_and_green_neighbour(lane, github)
-    if where == "required_checks":
-        setattr(github, where, _hang)
-    else:
-        original = getattr(github, where)
-        setattr(github, where, lambda number, *a: _hang() if number == 1810 else original(number, *a))
+    original = getattr(github, where)
+    setattr(github, where, lambda number, *a: _hang() if number == 1810 else original(number, *a))
     sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
     assert ServeRound(sweep, clock=Clock())() is None
     lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
     assert lines[-1]["action"] == "round-skipped"
     assert {"pr": 1810, "action": "native-auto-merge-withdrawal", "auto_merge_withdrawn": True}.items() <= next(
         a for a in lines if a.get("pr") == 1810 and a["action"] == "native-auto-merge-withdrawal").items()
-    attempted = {1810, 1805} if where == "required_checks" else {1810}
-    assert set(github.calls) == {("disable", n) for n in attempted}
+    assert github.calls == [("disable", 1810)]
 
 
 def test_auto_merge_state_missing_from_pull_list_counts_as_armed(lane):
@@ -1263,7 +1345,7 @@ def test_withdraw_timeout_stops_the_fail_closed_sweep(lane):
     github = FakeGitHub(lane)
     _armed_sensitive_and_green_neighbour(lane, github)
     lane.gateway.pr["auto_merge"] = None  # 让读取先超时，进入失败关闭撤销分支
-    github.required_checks = _hang
+    github.pr = _hang
     github.disable_auto_merge = _hang
     sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
     with pytest.raises(SourceUnreadable) as caught:
@@ -1371,9 +1453,40 @@ def test_open_pull_pagination_drift_retries_and_never_dispatches_an_unverified_i
         assert launched(sweep.tick()) == [1810]
         assert github.calls == [("disable", 1809)] and len(calls) == 3
     else:
-        with pytest.raises(SourceUnreadable, match="分页不稳定"):
+        with pytest.raises(SourceUnreadable, match="分页不稳定") as caught:
             sweep.tick()
-        assert host.spawned == github.calls == [] and len(calls) == 4
+        assert host.spawned == [] and github.calls == [("disable", 1809)] and len(calls) == 4
+        assert {"pr": 1809, "action": "native-auto-merge-withdrawal", "auto_merge_withdrawn": True}.items() <= next(
+            a for a in caught.value.actions if a.get("pr") == 1809).items()
+
+
+def test_unreadable_later_scan_withdraws_all_known_mounts_even_if_one_times_out(lane, monkeypatch):
+    sweep, host, github = make(lane, run=False)
+    _more_pulls(lane, github, [1808, 1809])
+    first, second = github.extra_pulls
+    first["auto_merge"] = {}
+    del second["auto_merge"]
+    scans = iter([[first], [second]])
+    cli = module.GhCli(REPOSITORY)
+
+    def gh(*args):
+        page = next(scans, None)
+        if page is None:
+            _hang()
+        return json.dumps([page])
+
+    def withdraw(number):
+        github.calls.append(("disable", number))
+        if number == 1808:
+            _hang()
+
+    monkeypatch.setattr(cli, "_gh", gh)
+    monkeypatch.setattr(github, "open_pulls", cli.open_pulls)
+    monkeypatch.setattr(github, "disable_auto_merge", withdraw)
+    with pytest.raises(SourceUnreadable) as caught:
+        sweep.tick()
+    assert host.spawned == [] and github.calls == [("disable", 1808), ("disable", 1809)]
+    assert [(a["pr"], a["auto_merge_withdrawn"]) for a in caught.value.actions] == [(1808, False), (1809, True)]
 
 
 def test_actions_done_before_a_timeout_are_still_logged(lane, capsys):
@@ -1561,6 +1674,22 @@ def test_allow_auto_merge_timeout_skips_the_round(lane):
         sweep.tick()
     assert github.calls == [("disable", 1810)]                     # 超时：整轮作废，失败关闭照撤
     assert caught.value.actions[-1]["action"] == "fail-closed-withdraw"
+
+
+@pytest.mark.parametrize(("settings", "expected"), [
+    ([True, False], ["setting", "pulls"]),
+    ([False, True], ["setting", "pulls", "setting"]),
+    ([False, False], ["setting", "pulls", "setting", "spawn"]),
+])
+def test_sweep_requires_setting_closed_on_both_sides_of_inventory(lane, settings, expected):
+    sweep, host, github = make(lane, run=False)
+    seen, values = [], iter(settings)
+    read, spawn = github.open_pulls, host.spawn
+    github.allow_auto_merge = lambda: seen.append("setting") or next(values)
+    github.open_pulls = lambda: seen.append("pulls") or read()
+    sweep.spawn = lambda *args: seen.append("spawn") or spawn(*args)
+    sweep.tick()
+    assert seen == expected
 
 
 # ---- 第六轮（1354bc7c，run cfbc868b）：检查结论绑定来源 App；serve 的审查私钥单独给 ----

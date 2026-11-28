@@ -36,6 +36,7 @@ from .external_review import (
     DEFAULT_IDENTITY,
     STATE_ROOT,
     ExternalReview,
+    OpenPullsUnverified,
     _git,
     git_environment,
     open_pull_head,
@@ -47,7 +48,7 @@ from .run import _ps_rows
 from .workunit import REPO
 
 Rows = list[tuple[int, int, str, str]]
-Spawn = Callable[[int, int, str, Path], int]
+Spawn = Callable[[int, int, str, Path, bool], int]
 Sync = Callable[[int, str, str], None]
 LAUNCH_BACKOFF_SECONDS = 600
 # 限流退避：最近 RATE_LIMIT_RUNS 个已完结的审查 run 都有 reviewer 以 failure_code=rate_limited 失败时，自最后一个完结起
@@ -121,6 +122,7 @@ class SourceUnreadable(RuntimeError):
         self.source = source
         self.actions: list[dict[str, Any]] = []  # 本轮中止前已经做过的动作，照常写日志
         self.pr_number: int | None = None
+        self.observed_mounts = error.observed_mounts if isinstance(error, OpenPullsUnverified) else {}
 
 
 def _github_second(stamp: str) -> int:
@@ -434,9 +436,29 @@ class GhCli:
         self._gh("pr", "merge", str(number), "-R", self.repository, "--disable-auto")
 
 
-def run_review_command(number: int, attempt: int, head: str, private_key: Path) -> list[str]:
-    return [sys.executable, "-m", "pilot1742.review_sweep", "run-review", "--pr", str(number),
-            "--attempt", str(attempt), "--expect-head", head, "--private-key", str(private_key)]
+def run_review_command(number: int, attempt: int, head: str, private_key: Path, resume: bool = False) -> list[str]:
+    command = [sys.executable, "-m", "pilot1742.review_sweep", "run-review", "--pr", str(number),
+               "--attempt", str(attempt), "--expect-head", head, "--private-key", str(private_key)]
+    return command + (["--resume-once"] if resume else [])
+
+
+def _resume_marker(folder: Path, number: int, head: str, attempt: int) -> Path:
+    return folder / f"p{number}-{head}-a{attempt}.resumes"
+
+
+def _withdraw_known_mounts(github: GitHubPort, mounts: dict[int, str | None]) -> list[dict[str, Any]]:
+    """清单不全时只撤已观察到的候选；单个失败不阻止其余尝试。"""
+    actions: list[dict[str, Any]] = []
+    for number, head in sorted(mounts.items()):
+        entry = {"pr": number, "action": "native-auto-merge-withdrawal", "auto_merge_withdrawn": True}
+        if head is not None:
+            entry["head"] = head
+        try:
+            github.disable_auto_merge(number)
+        except Exception as error:
+            entry.update(auto_merge_withdrawn=False, withdraw_error=str(error))
+        actions.append(entry)
+    return actions
 
 
 _REVIEWER = re.compile(r"pilot1742\.(review_sweep run-review|external_review review-pr) --pr (\d+) ")
@@ -542,9 +564,6 @@ class Sweep:
         return {"action": "rate-limit-backoff", "runs": [run for _, run, _ in found],
                 "until": datetime.fromtimestamp(until, timezone.utc).isoformat()}
 
-    def _resumes(self, number: int, head: str, attempt: int) -> Path:
-        return self.folder / f"p{number}-{head}-a{attempt}.resumes"
-
     def _has_commits(self, *shas: str) -> bool:
         try:
             for sha in shas:
@@ -553,17 +572,14 @@ class Sweep:
             return False
         return True
 
-    def _launch(self, number: int, head: str, attempt: int) -> int:
+    def _launch(self, number: int, head: str, attempt: int, *, resume: bool = False) -> int:
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-        return self.spawn(number, attempt, head, self.folder / "logs" / f"p{number}-{head[:12]}-a{attempt}.log")
+        return self.spawn(number, attempt, head, self.folder / "logs" / f"p{number}-{head[:12]}-a{attempt}.log", resume)
 
     def _resume_once(self, number: int, head: str, attempt: int, action: str) -> tuple[str, dict | None]:
-        marker = self._resumes(number, head, attempt)
-        if marker.exists():
+        if _resume_marker(self.folder, number, head, attempt).exists():
             return ("needs-reconcile" if action == "publish" else "needs-operator"), None
-        self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-        marker.write_text(str(time.time()))
-        return f"resume-{action}", {"pid": self._launch(number, head, attempt), "attempt": attempt}
+        return f"resume-{action}", {"pid": self._launch(number, head, attempt, resume=True), "attempt": attempt}
 
     def decide(self, pr: dict[str, Any], busy: set[int], running: int) -> tuple[str, dict | None]:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
@@ -617,12 +633,19 @@ class Sweep:
         if self.auto_merge:
             actions.append({"action": "auto-merge-disabled-pre-cutover",
                             "reason": "切换前停用自动合入与追平；#2131 R09 冻结、排空、发布互斥及触发时 PR 归属上线后，合入只走统一入口"})
+        first_setting_error: SourceUnreadable | None = None
+        try:
+            native = self._native_enabled(actions)
+        except SourceUnreadable as error:
+            native, first_setting_error = True, error
         try:
             all_pulls = sorted(self.open_pulls(), key=lambda pr: pr["number"])
             observed_heads = {pr["number"]: {open_pull_head(pr)} for pr in all_pulls}
         except Exception as error:
-            failure = SourceUnreadable("github open pulls", error)
-            failure.actions = actions
+            failure = error if isinstance(error, SourceUnreadable) else SourceUnreadable("github open pulls", error)
+            failure.actions = actions + _withdraw_known_mounts(self.github, failure.observed_mounts)
+            if failure is error:
+                raise
             raise failure from error
         remaining = {pr["number"]: pr for pr in all_pulls}
         self._sync_failed = False
@@ -637,6 +660,10 @@ class Sweep:
             return [{"pr": pr["number"], "head": pr["head"]["sha"], "action": "native-auto-merge-withdrawal",
                      **withdrawals[pr["number"]]} for pr in all_pulls if pr["number"] in withdrawals]
 
+        def inspection_reports() -> list[dict[str, Any]]:
+            return [{**entry, **report, **withdrawal} for _, entry, report, _, _, withdrawal in inspected
+                    if report["action"] != "review-inspected" or withdrawal]
+
         def withdraw(entry: dict[str, Any], report: dict[str, Any], armed: bool) -> dict[str, Any]:
             nonlocal timeout_in_withdrawal
             try:
@@ -650,7 +677,8 @@ class Sweep:
             return result
 
         try:
-            native = self._native_enabled(actions)
+            if first_setting_error is not None:
+                raise first_setting_error
             # 先处理全仓挂载（包括 draft、外仓及非 main PR）；缺字段不等于未挂载。
             for pr in sorted(all_pulls, key=lambda pr: "auto_merge" not in pr):
                 if pr.get("auto_merge", True) is not None:
@@ -670,15 +698,14 @@ class Sweep:
             self._backoff = self.rate_limit_backoff()
             held: list[int] = []
             publisher = self.publisher()
-            bindings, protection_unreadable = self._diagnostic_bindings(
-                actions, publisher) if self.auto_merge else ({}, False)
+            bindings = self._diagnostic_bindings(actions, publisher) if self.auto_merge else None
             read_failed: set[int] = set()
             for pr in self.launch_order(pulls, busy, read_failed):
                 number, head = pr["number"], pr["head"]["sha"]
                 entry = {"pr": number, "head": head}
                 affected = number
                 mounted = number in withdrawals
-                armed = protection_unreadable or number in read_failed
+                armed = number in read_failed
                 observations: list[dict[str, Any]] = []
                 try:
                     skip = self._eligible(pr)
@@ -715,9 +742,10 @@ class Sweep:
                     withdrawal = withdraw(entry, report, armed)
                 inspected.append(InspectedPull(pr, entry, report, can_review and not mounted, armed, withdrawal))
                 remaining.pop(number)
+            if self._native_enabled(actions):
+                return actions + inspection_reports() + withdrawal_reports()
         except SourceUnreadable as error:
-            actions.extend({**entry, **report, **withdrawal} for _, entry, report, _, _, withdrawal in inspected
-                           if report["action"] != "review-inspected" or withdrawal)
+            actions.extend(inspection_reports())
             actions.extend(withdrawal_reports())
             actions.extend(error.actions)
             if not timeout_in_withdrawal:
@@ -772,17 +800,16 @@ class Sweep:
         return native
 
     def _diagnostic_bindings(self, actions: list[dict[str, Any]],
-                             publisher: tuple[int, str] | None) -> tuple[dict[str, int | None], bool]:
+                             publisher: tuple[int, str] | None) -> dict[str, int | None] | None:
         try:
             bindings, unsafe = self._merge_bindings(publisher)
-        except SourceUnreadable:
-            raise
         except Exception as error:
-            actions.append({"action": "evidence-insufficient", "reason": f"读取 main 必需检查失败：{error}"})
-            return {}, True
+            actions.append({"action": "evidence-insufficient", "scope": "diagnostic-only",
+                            "reason": f"读取 main 必需检查失败：{error}"})
+            return None
         if unsafe:
             actions.append({"action": "merge-protection-mismatch", "reason": unsafe})
-        return bindings, False
+        return bindings
 
     def _review_binding_unsafe(self, bound: int | None, publisher: tuple[int, str] | None) -> str | None:
         """必需检查 deepagents/review 须绑定审查专用 App（IDENTITY_CONFIG 配的那个），且它不是执行器 App。
@@ -829,7 +856,7 @@ class Sweep:
         return sorted(p for p in raw.decode().split("\0") if p)
 
     def _inspect(self, pr: dict[str, Any], state: dict[str, Any],
-                 bindings: dict[str, int | None], publisher: tuple[int, str] | None,
+                 bindings: dict[str, int | None] | None, publisher: tuple[int, str] | None,
                  observations: list[dict[str, Any]]) -> dict[str, Any]:
         """核当前身份、人工确认类别与正式发布。诊断不产生合入或追平计划。"""
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
@@ -880,7 +907,7 @@ class Sweep:
             return reconcile
         if gated:
             return {"action": "needs-human-confirm", "gated": gated, "armed": True}
-        if self.auto_merge:
+        if bindings is not None:
             try:
                 # 已对账的结果只有来自专用 App 且保护绑定正确时才可出现在三门诊断。
                 diagnostic = {k: v for k, v in bindings.items() if k != "deepagents/review" or not published}
@@ -998,10 +1025,10 @@ def serve_round(private_key: Path, *, auto_merge: bool = False, max_running: int
 
 
 def spawner(private_key: Path) -> Spawn:
-    def spawn(number: int, attempt: int, head: str, log: Path) -> int:
+    def spawn(number: int, attempt: int, head: str, log: Path, resume: bool) -> int:
         log.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with open(log, "ab", opener=lambda p, f: os.open(p, f, 0o600)) as out:
-            return subprocess.Popen(run_review_command(number, attempt, head, private_key), stdin=subprocess.DEVNULL,
+            return subprocess.Popen(run_review_command(number, attempt, head, private_key, resume), stdin=subprocess.DEVNULL,
                                     stdout=out, stderr=out, start_new_session=True,
                                     cwd=Path(__file__).resolve().parents[1]).pid
     return spawn
@@ -1014,30 +1041,43 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
     parser.add_argument("--attempt", required=True, type=int)
     parser.add_argument("--expect-head", required=True)
     parser.add_argument("--private-key", required=True, type=Path)
+    parser.add_argument("--resume-once", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     github = github or GhCli()
-    mounts: list[int] = []
+    mounts: dict[int, str | None] = {args.pr: None}
     try:
+        native = github.allow_auto_merge() is not False
         pulls = github.open_pulls()
         state = github.pr(args.pr)
+        mounts[args.pr] = state["head"]
         if state["head"] != args.expect_head and state.get("auto_merge") is False:
             print(json.dumps({"pr": args.pr, "action": "head-moved-not-reviewed", "expected": args.expect_head}))
             return 3
-        mounts = same_head_mounts(pulls, args.pr, state["head"])
-        if mounts or state.get("auto_merge") is not False or github.allow_auto_merge() is not False:
+        same_head = same_head_mounts(pulls, args.pr, state["head"])
+        mounts.update({n: state["head"] for n in same_head})
+        if native or same_head or state.get("auto_merge") is not False or github.allow_auto_merge() is not False:
             raise EvidenceInsufficient("仓库或同 head 的原生 auto_merge 未确认关闭")
+        again = github.pr(args.pr)
+        if again["head"] != args.expect_head or again.get("auto_merge") is not False:
+            raise EvidenceInsufficient("复核时目标 PR 的 head 或原生 auto_merge 已漂移")
     except Exception as error:
-        # 只撤目标和本次读到的同 head 挂载。仓外的 PASS 结果不动，留待下一次安全准入。
+        if isinstance(error, (SourceUnreadable, OpenPullsUnverified)):
+            mounts.update(error.observed_mounts)
+        # PASS 收据不动，下次通过安全准入后可以用同一 attempt 续发。
         report([{"pr": args.pr, "action": "native-auto-merge-not-reviewed", "reason": str(error)}])
-        for number in sorted({args.pr, *mounts}):
-            withdrawal = {"pr": number, "action": "native-auto-merge-withdrawal", "auto_merge_withdrawn": True}
-            try:
-                github.disable_auto_merge(number)
-            except Exception as withdraw_error:
-                withdrawal.update(auto_merge_withdrawn=False, withdraw_error=str(withdraw_error))
-            report([withdrawal])
+        report(_withdraw_known_mounts(github, mounts))
         return 3
+    if args.resume_once:
+        folder = STATE_ROOT / "sweep"
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        try:
+            # 排他创建：准入拒绝不消费；一旦取得续跑权，中断或执行失败也不重复自动续跑。
+            _resume_marker(folder, args.pr, args.expect_head, args.attempt).touch(mode=0o600, exist_ok=False)
+        except FileExistsError:
+            report([{"pr": args.pr, "action": "resume-already-consumed"}])
+            return 3
     return external_review.main(["review-pr", "--pr", str(args.pr), "--attempt", str(args.attempt),
+                                 "--expect-head", args.expect_head,
                                  "--private-key", str(args.private_key)])
 
 

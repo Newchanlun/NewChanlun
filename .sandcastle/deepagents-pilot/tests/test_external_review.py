@@ -2169,6 +2169,74 @@ def test_auto_merge_guard_does_not_block_pending_or_failure(lane):
     assert lane.gateway.sent == ["pending", "failure"]
 
 
+@pytest.mark.parametrize(("obstacle", "trace"), [
+    ("enabled-before-list", ["setting"]),
+    ("residue", ["setting", "pulls", "pulls"]),
+    ("enabled-after-list", ["setting", "pulls", "pulls", "setting"]),
+    ("target-remounted", ["setting", "pulls", "pulls", "setting"]),
+])
+def test_success_checks_setting_before_inventory_and_again_before_send(lane, monkeypatch, obstacle, trace):
+    gateway = lane.gateway
+    seen = []
+    get_pr, paginate, repo = gateway.get_pr, gateway.client.paginate, gateway.client._request
+    if obstacle == "enabled-before-list":
+        gateway.repository["allow_auto_merge"] = True
+    if obstacle == "residue":
+        gateway.other_pulls = [{**gateway.pr, "number": 1811, "auto_merge": {}}]
+
+    def read_repo(*args):
+        seen.append("setting")
+        if seen.count("setting") == 2:
+            if obstacle == "enabled-after-list":
+                gateway.repository["allow_auto_merge"] = True
+            if obstacle == "target-remounted":
+                monkeypatch.setattr(gateway, "get_pr", lambda n: {**get_pr(n), "auto_merge": {}})
+        return repo(*args)
+
+    def read_pulls(*args):
+        seen.append("pulls")
+        if obstacle == "enabled-before-list":
+            gateway.repository["allow_auto_merge"] = False
+        return paginate(*args)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(gateway.client, "_request", read_repo)
+        patch.setattr(gateway.client, "paginate", read_pulls)
+        # 即使仓库后来关闭或挂载后来撤除，本次也不能借后来读数补过准入。
+        with pytest.raises(EffectPending, match="保留 PASS 待补发"):
+            lane.review_pr(1810)
+    [run] = lane.status(1810)
+    folder = lane.state_root / "runs" / ReviewTarget(**run["target"]).key
+    assert seen == trace and gateway.sent == ["pending"]
+    assert run["outcome"]["verdict"] == "PASS" and "publication" not in run["outcome"]
+    assert not (folder / "effects/status-success.json").exists()
+
+    gateway.repository["allow_auto_merge"] = False
+    gateway.other_pulls = []
+    monkeypatch.setattr(gateway, "get_pr", get_pr)
+    launches = (lane.state_root / "runs/launches").read_text()
+    result = lane.review_pr(1810)
+    assert result["run_id"] == run["target"]["run_id"] and result["publication"]["state"] == "success"
+    assert gateway.sent == ["pending", "success"]
+    assert (lane.state_root / "runs/launches").read_text() == launches
+
+
+def test_expected_head_is_rechecked_after_freeze_before_registering(lane, monkeypatch):
+    expected = lane.gateway.pr["head"]["sha"]
+    freeze = lane._frozen
+
+    def advance_during_freeze(*args):
+        target = freeze(*args)
+        lane.gateway.pr["head"]["sha"] = "a" * 40
+        return target
+
+    monkeypatch.setattr(lane, "_frozen", advance_during_freeze)
+    with pytest.raises(IdentityError, match="预期 head"):
+        lane.review_pr(1810, expected_head_sha=expected)
+    assert lane.status(1810) == [] and lane.gateway.sent == []
+    assert not (lane.state_root / "runs/launches").exists()
+
+
 def test_superseded_old_run_does_not_dispatch_models(lane):
     """D5 外独审 N3：同 head 更晚的 attempt 已登记时，旧 attempt 不发 pending、不派模型。"""
     lane.target(1810, 1)
