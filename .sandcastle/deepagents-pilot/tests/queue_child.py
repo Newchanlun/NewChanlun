@@ -39,15 +39,16 @@ executor = TicketExecutor(unit, gateway, claims=ClaimStore(Path(config['claims']
                           approvals=SignedApprovals(authority_root=Path(config['authority'])),
                           cutover=CutoverStore(home, Path(config['drain']), Path(config['workers'])),
                           crash=_sigkill_at(config['crash']), status_locks=home / 'status-locks')
-with (patch('pilot1742.run.new_execution', return_value=HistoricalLocal('test-launcher')),
-      patch('pilot1742.run.DISPATCH_FREE_BYTES', 0)):
-    run = open_v2_run(home, unit, task, executor, MODELS, launcher=FAKE, source_repo=Path(config['source']))
-try:
-    if not run.facts().commits:
-        run.run_worker('author', '实现')
-        run.commit_candidate()
-        run.run_worker('review', '审')
-    assert run.publish_candidate()['phase'] == 'awaiting_merge'
-finally:
-    run.release()
-    channel.close()
+# 本测试验证 SIGKILL 与交付恢复；隔离磁盘门槛直到实际派工，不依赖 pytest 临时盘余量。
+with patch('pilot1742.run.DISPATCH_FREE_BYTES', 0):
+    with patch('pilot1742.run.new_execution', return_value=HistoricalLocal('test-launcher')):
+        run = open_v2_run(home, unit, task, executor, MODELS, launcher=FAKE, source_repo=Path(config['source']))
+    try:
+        if not run.facts().commits:
+            run.run_worker('author', '实现')
+            run.commit_candidate()
+            run.run_worker('review', '审')
+        assert run.publish_candidate()['phase'] == 'awaiting_merge'
+    finally:
+        run.release()
+        channel.close()

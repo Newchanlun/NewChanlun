@@ -32,6 +32,14 @@ class EffectPending(Exception):
     """一次外部写的结果不明，读回也没看到它生效。待认回记录保留，不自动重发，等读回确证或主控对账。"""
 
 
+class PendingReadbackMissing(EffectPending):
+    """既有非幂等发送意图只读认回无果；与本次写后尚未看到结果区分。"""
+
+    def __init__(self, effect: str, record: dict[str, Any], path: Path):
+        super().__init__(f"{effect} 上次请求结果不明，读回未见生效；不自动重发，等读回确证或主控对账：{path}")
+        self.effect, self.record = effect, record
+
+
 class Stale(Exception):
     def __init__(self, observed: str):
         super().__init__(observed)
@@ -99,7 +107,7 @@ class Journal:
             self._save(effect, {"state": "done", "result": found, "recovered": record is not None, "what": what})
             return found
         if record is not None and record["state"] == "pending" and not idempotent:
-            raise EffectPending(f"{effect} 上次请求结果不明，读回未见生效；不自动重发，等读回确证或主控对账：{self.path(effect)}")
+            raise PendingReadbackMissing(effect, record, self.path(effect))
         if prepare is not None:
             prepare()
         history = (record or {}).get("history", []) + ([record] if record is not None else [])

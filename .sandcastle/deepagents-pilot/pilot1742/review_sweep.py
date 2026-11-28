@@ -12,7 +12,7 @@
 
 先撤销仓库所有开放 PR 的已知或未知挂载，再诊断和派审；仓库设置非明确关闭时整轮不派审／续发。
 本轮见到任一已知或未知挂载，整仓等下一轮确认无挂载才派审／续发。原生挂载等必要证据读超时中止本轮并尝试撤销；
-撤销也超时则记录未确认并中止余下操作，下轮重试。
+单笔撤销失败或超时记未确认，继续逐个尝试撤销其余候选，本轮仍不派审、不续发。
 """
 from __future__ import annotations
 
@@ -335,7 +335,7 @@ class GhCli:
             if (pr["base"]["ref"] != "main" or pr["base"]["repo"]["id"] != repository_id
                     or pr["head"]["repo"]["id"] != repository_id or pr["head"]["ref"] != ref):
                 raise EvidenceInsufficient(f"同源 PR #{pr['number']} 未始终指向本仓 main")
-            events = self._inventory(f"{prefix}/issues/{pr['number']}/events?per_page=100")
+            events = self._inventory(f"{prefix}/issues/{pr['number']}/timeline?per_page=100")
             if any(event["event"] in BASE_CHANGE_EVENTS for event in events):
                 raise EvidenceInsufficient(f"同源 PR #{pr['number']} 有改投目标的历史事件")
 
@@ -640,11 +640,13 @@ class Sweep:
         final = [r for r in runs if r["outcome"] and r["outcome"].get("verdict") != "STALE"]
         if any("publication" in r["outcome"] for r in final):
             return "done", None
-        if running >= self.max_running:
-            return "queued", None
         current = [r for r in runs if r["target"].get("base_sha") == base]
         unfinished = [r for r in current if not r["outcome"] or r["outcome"].get("verdict") != "STALE"]
         row = max(unfinished, key=lambda r: r["target"]["attempt"], default=None)
+        if row is not None and self.lane.publication_needs_reconcile(row["target"]):
+            return "needs-reconcile", {"run_id": row["target"]["run_id"]}
+        if running >= self.max_running:
+            return "queued", None
         if row is not None and row["outcome"]:  # 有结论没发布：只补发当前 base 的最新有效 run
             return self._resume_once(number, head, row["target"], "publish")
         if final and not current:
@@ -701,7 +703,6 @@ class Sweep:
             raise failure from error
         remaining = {pr["number"]: pr for pr in all_pulls}
         self._sync_failed = False
-        timeout_in_withdrawal = False
         affected: int | None = None
         withdrawals: dict[int, dict[str, Any]] = {}
         inspected: list[InspectedPull] = []
@@ -719,14 +720,9 @@ class Sweep:
             return [{**entry, **report, **withdrawal} for _, entry, report, _, _, withdrawal in inspected
                     if report["action"] != "review-inspected" or withdrawal]
 
-        def withdraw(entry: dict[str, Any], report: dict[str, Any], armed: bool) -> dict[str, Any]:
-            nonlocal timeout_in_withdrawal, repo_blocked
-            try:
-                result = self._withdraw(entry["pr"], armed)
-            except SourceUnreadable as error:
-                timeout_in_withdrawal = True
-                actions.append({**entry, **report, "auto_merge_withdrawn": False, "withdraw_error": str(error)})
-                raise
+        def withdraw(number: int, armed: bool) -> dict[str, Any]:
+            nonlocal repo_blocked
+            result = self._withdraw(number, armed)
             if result.get("auto_merge_withdrawn") is False:
                 repo_blocked = True
             return result
@@ -738,8 +734,7 @@ class Sweep:
             for pr in sorted(all_pulls, key=lambda pr: "auto_merge" not in pr):
                 if pr["number"] in listed_mounts:
                     number = pr["number"]
-                    entry = {"pr": number, "head": pr["head"]["sha"]}
-                    withdrawals[number] = withdraw(entry, {"action": "native-auto-merge-withdrawal"}, True)
+                    withdrawals[number] = withdraw(number, True)
 
             if native:
                 return actions + withdrawal_reports()
@@ -810,18 +805,16 @@ class Sweep:
                 elif prior is not None and not observed_mount:
                     withdrawal = prior
                 else:
-                    withdrawal = withdraw(entry, report, armed)
+                    withdrawal = withdraw(number, armed)
                 inspected.append(InspectedPull(pr, entry, report, can_review and not mounted, armed, withdrawal))
                 remaining.pop(number)
         except SourceUnreadable as error:
             actions.extend(inspection_reports())
             actions.extend(withdrawal_reports())
             actions.extend(error.actions)
-            if not timeout_in_withdrawal:
-                # 初读未挂载不排除超时后的挂载；本轮已成功撤除的无需重复调用。
-                self._fail_closed({n: pr for n, pr in remaining.items()
-                                   if not withdrawals.get(n, {}).get("auto_merge_withdrawn")},
-                                  actions, error.pr_number or affected)
+            # 初读未挂载不排除超时后的挂载；本轮已尝试的结果单列，不重复请求。
+            self._fail_closed({n: pr for n, pr in remaining.items() if n not in withdrawals},
+                              actions, error.pr_number or affected)
             error.actions = actions
             raise
         # 最终设置未确认关闭时，所有本轮 main PR 都可能在检查窗口重新挂载，包括已成功撤过的。
@@ -855,12 +848,11 @@ class Sweep:
                     running += action in ("launch", "resume-review", "resume-publish")
                     actions.append({**entry, "action": action, **(details or {})})
                     if action in ("error", "source-unreadable") and not armed:
-                        withdrawal = withdraw(entry, report, True)
+                        withdrawal = withdraw(number, True)
                 if report["action"] != "review-inspected" or withdrawal:
                     actions.append({**entry, **report, **withdrawal})
             except SourceUnreadable as error:
-                if not timeout_in_withdrawal:
-                    self._fail_closed({number: pr}, actions, number)
+                self._fail_closed({number: pr}, actions, number)
                 error.actions = actions
                 raise
         if self._backoff is not None:
@@ -1007,8 +999,6 @@ class Sweep:
             return {}
         try:
             self.github.disable_auto_merge(number)
-        except SourceUnreadable:
-            raise
         except Exception as error:
             return {"auto_merge_withdrawn": False, "withdraw_error": f"{type(error).__name__}: {error}"}
         return {"auto_merge_withdrawn": True}
@@ -1019,12 +1009,7 @@ class Sweep:
                 n != affected, remaining[n].get("auto_merge", True) is None, "auto_merge" not in remaining[n], n)):
             pr = remaining[number]
             entry = {"pr": number, "head": pr["head"]["sha"], "action": "fail-closed-withdraw"}
-            try:
-                actions.append({**entry, **self._withdraw(number, True)})
-            except SourceUnreadable as error:
-                actions.append({**entry, "auto_merge_withdrawn": False, "withdraw_error": str(error)})
-                actions.append({"action": "fail-closed-aborted", "reason": "撤销也超时，余下的下轮再撤"})
-                break
+            actions.append({**entry, **self._withdraw(number, True)})
 
 
 def report(actions: list[dict[str, Any]], prefix: str = "") -> None:
@@ -1167,7 +1152,7 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
         report(_withdraw_known_mounts(github, mounts))
         return 3
     command = ["review-pr", "--pr", str(args.pr), "--attempt", str(args.attempt),
-               "--expect-head", args.expect_head, "--private-key", str(args.private_key)]
+               "--expect-head", args.expect_head, "--private-key", str(args.private_key), "--require-non-draft"]
     if args.expect_run_id is None:
         return external_review.main(command)
 
@@ -1189,11 +1174,14 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
             raise external_review.NeedsReconcile("该 attempt 已消费一次性续跑机会") from None
 
     resume = ResumeRun(args.expect_base, args.expect_run_id, args.publish_only, args.registered_controller)
-    result = external_review.main(command + _resume_args(resume), claim_resume=claim_resume)
-    if result == external_review.RECONCILE_EXIT and not already_claimed and resume.controller_code_head is not None:
-        path = _run_state_path(folder, resume.run_id, "reconcile.json")
-        _save(path, _reconcile_record(args.pr, args.expect_head, args.attempt, resume))
-    return result
+
+    def record_binding_refusal() -> None:
+        if not already_claimed and resume.controller_code_head is not None:
+            path = _run_state_path(folder, resume.run_id, "reconcile.json")
+            _save(path, _reconcile_record(args.pr, args.expect_head, args.attempt, resume))
+
+    return external_review.main(command + _resume_args(resume), claim_resume=claim_resume,
+                                on_binding_reconcile=record_binding_refusal)
 
 
 def main(argv: list[str] | None = None) -> int:

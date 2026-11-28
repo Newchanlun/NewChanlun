@@ -81,7 +81,7 @@ def test_merge_gate_constant_points_to_phased_three_gate_rule():
     assert not human_merge_lines(MERGE_GATE)
 
 
-def test_phase_a_freezes_all_three_sources_through_writeback():
+def test_phase_a_checks_latest_registration_and_seals_cutoff_before_thaw():
     from pilot1742.domain import MERGE_GATE
 
     texts = [
@@ -93,7 +93,14 @@ def test_phase_a_freezes_all_three_sources_through_writeback():
         (REPO / ".sandcastle/docs/graph-engineering.md").read_text().splitlines()[14],
     ]
     for text in texts:
+        phase_a = text.split("merge_intent", 1)[0]
         for term in ("pull_requests:write", "PR 作者", "CI／DevSkim 重跑", "PR 事件触发源",
-                     "Commit Status 发布主体", "排空", "无法证明", "拒合", "紧前重验",
-                     "base.ref", "写后回读明确", "原始", "success", "同树", "merge_intent", "send_grant"):
+                     "审查登记入口", "Commit Status 发布主体", "排空", "无法证明", "拒合", "紧前重验",
+                     "(PR, head) 的最新登记轮已完结", "PASS", "base.ref", "写后回读明确", "原始", "success", "同树",
+                     "全作者 Commit Status", "GitHub 服务端时间", "Check Runs", "runs／attempts",
+                     "App 发布", "落盘", "才解冻"):
+            assert term in phase_a, term
+        assert (phase_a.index("审查登记入口") < phase_a.index("最新登记轮") < phase_a.index("写后回读明确")
+                < phase_a.index("全作者 Commit Status") < phase_a.index("才解冻"))
+        for term in ("merge_intent", "send_grant"):
             assert term in text, term

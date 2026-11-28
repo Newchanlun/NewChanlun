@@ -105,13 +105,14 @@ class FakeGitHub:
                 "base": {"ref": pr["base"]}}
 
     def add_pull(self, branch: str, head: str, *, state: str = "closed", body: str = "", base: str = "main",
-                 draft: bool = True, user: dict[str, str] | None = None) -> int:
+                 draft: bool = True, user: dict[str, str] | None = None,
+                 timeline: list[dict[str, Any]] | None = None) -> int:
         number = self.next_number = self.next_number + 1
         self.pulls[number] = {"number": number, "branch": branch, "base": base, "state": state, "merged": False,
                               "draft": draft, "title": "旧 PR", "body": body, "frozen_head": head,
                               "user": user or {"login": "xy7365527-lang", "type": "User"}}
         self.issues[number] = {"number": number, "state": state, "title": "旧 PR", "body": body, "labels": [],
-                               "comments": [], "timeline": [], "parent": None, "is_pr": True}
+                               "comments": [], "timeline": list(timeline or []), "parent": None, "is_pr": True}
         return number
 
     def merge_pull(self, number: int) -> None:

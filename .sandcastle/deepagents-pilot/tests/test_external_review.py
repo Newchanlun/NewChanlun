@@ -181,6 +181,33 @@ def test_unknown_write_only_reconciles_without_republish(lane):
     assert lane.gateway.sent == ["pending", "pending", "success"]
 
 
+def test_recovered_pending_must_still_be_current_when_quota_check_finishes(lane, monkeypatch):
+    target = lane.target(1810, 1)
+    write = lane.gateway.set_status
+
+    def delivered_but_unconfirmed(*args):
+        write(*args)
+        lane.gateway.hide = True
+        raise OutcomeUnknown("请求已到达，暂不可读")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(lane.gateway, "set_status", delivered_but_unconfirmed)
+        with pytest.raises(EffectPending):
+            lane.review_pr(1810)
+    lane.gateway.hide = False
+
+    def supersede_during_quota():
+        lane.gateway.rows.insert(0, {**lane.gateway.rows[0], "id": 999, "description": "其他发布覆盖"})
+
+    monkeypatch.setattr(lane, "admit_quota", supersede_during_quota)
+    monkeypatch.setattr(lane, "run_reviewers", lambda *_: pytest.fail("已认回的 pending 失效后不得启动模型"))
+    with pytest.raises(EffectPending, match="状态已被覆盖"):
+        lane.review_pr(1810, expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                       expected_run_id=target.run_id,
+                       claim_resume=lambda: pytest.fail("状态失效不得消费续跑机会"))
+    assert lane.gateway.sent == ["pending"]
+
+
 def test_newer_failure_blocks_old_success_and_done(lane):
     lane.review_pr(1810)
     lane.gateway.rows.insert(0, {**lane.gateway.rows[0], "id": 999, "state": "failure"})
@@ -2119,7 +2146,7 @@ def test_unsafe_auto_merge_preserves_pass_without_sending_success(lane, monkeypa
 
 
 @pytest.mark.parametrize("other_mount", ["clear", "mounted", "unknown", "mounted-then-clear", "unknown-then-clear",
-                                         "wrong-host", "wrong-repo", "page-loop"])
+                                         "wrong-host", "wrong-repo", "page-loop", "last-without-next"])
 def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lane, other_mount):
     pr = lane.gateway.pr
     other = {**pr, "number": 1811, "head": {**pr["head"], "sha": "a" * 40},
@@ -2149,8 +2176,8 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
             page = request.url.params["page"]
             pages.append(page)
             if page == "1":
-                return httpx.Response(200, json=[pr], headers={
-                    "Link": f'<{next_url}>; rel="next"'})
+                relation = "last" if other_mount == "last-without-next" else "next"
+                return httpx.Response(200, json=[pr], headers={"Link": f'<{next_url}>; rel="{relation}"'})
             assert page == "2"
             current = {**other, "auto_merge": None} if other_mount.endswith("-then-clear") and len(pages) > 2 else other
             return httpx.Response(200, json=[current])
@@ -2166,15 +2193,31 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
         client._expires_at = 99999999999
         publisher = StatusPublisher(RepoGateway(client), target, lane.state_root / "test", lane.state_root / "locks")
         if other_mount != "clear":
-            reason = "不是本仓紧邻页" if other_mount in rejected_links else "原生 auto_merge 挂载"
+            reason = ("不是本仓紧邻页" if other_mount in rejected_links else
+                      "分页矛盾" if other_mount == "last-without-next" else "原生 auto_merge 挂载")
             with pytest.raises(EffectPending, match=reason):
                 publisher.publish("success")
             assert not (publisher.folder / "effects/status-success.json").exists()
         else:
             assert publisher.publish("success")["state"] == "success"
-    assert pages == (["1"] if other_mount in rejected_links
+    assert pages == (["1"] if other_mount in rejected_links or other_mount == "last-without-next"
                      else ["1", "2"] * (3 if other_mount.endswith("-then-clear") else 2))
     assert [r["state"] for r in rows] == (["success"] if other_mount == "clear" else [])
+
+
+@pytest.mark.parametrize(("link", "page", "next_page"), [
+    ('<https://api.github.com/repositories/1150335160/pulls?page=2>; rel="next last"', 1, True),
+    ('<https://api.github.com/repos/Newchanlun/NewChanlun/pulls?page=2>; rel="last"', 2, False),
+    ('<https://api.github.com/repos/Newchanlun/NewChanlun/pulls?page=1>; rel="last"', 2, None),
+    ('<https://api.github.com/repos/other/repo/pulls?page=2>; rel="last"', 2, None),
+    ('<https://elsewhere.invalid/repositories/1150335160/pulls?page=2>; rel="last"', 2, None),
+])
+def test_open_pulls_validates_last_even_on_terminal_page(link, page, next_page):
+    if next_page is None:
+        with pytest.raises(ValueError, match=r"last 不是本仓有效页|分页矛盾"):
+            module.open_pull_next(link, module.REPOSITORY, module.REPOSITORY_ID, page)
+    else:
+        assert module.open_pull_next(link, module.REPOSITORY, module.REPOSITORY_ID, page) is next_page
 
 
 def test_auto_merge_guard_does_not_block_pending_or_failure(lane):

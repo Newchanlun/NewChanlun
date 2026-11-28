@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from .delivery import EffectPending, Journal, RepoGateway, Stale
+from .delivery import EffectPending, Journal, PendingReadbackMissing, RepoGateway, Stale
 from .domain import parse_sha
 from .github_app import (
     INSTALLATION_PERMISSIONS,
@@ -96,6 +96,10 @@ RECONCILE_EXIT = 4
 
 class NeedsReconcile(IdentityError):
     """续跑身份或既有终态不符；未取得执行权。"""
+
+
+class PublicationNeedsReconcile(NeedsReconcile):
+    """既有发布意图待对账；只抑制与该 pending 日志匹配的自动续跑。"""
 
 
 class BindingDrift(IdentityError):
@@ -256,10 +260,18 @@ def check_controller(expected: str | None = None) -> str:
     return head
 
 
-def load_target(gateway: RepoGateway, pr_number: int, expected_head_sha: str | None = None) -> dict[str, Any]:
+def require_ready(pr: dict[str, Any], required: bool) -> None:
+    if required and pr.get("draft") is not False:
+        raise IdentityError("PR 已转回 draft 或尚未确认非 draft，不派正式审查或续发")
+
+
+def load_target(gateway: RepoGateway, pr_number: int, expected_head_sha: str | None = None, *,
+                require_non_draft: bool = False) -> dict[str, Any]:
     if type(pr_number) is not int or pr_number <= 0:
         raise ValueError("PR 号必须是正整数")
-    target = parse_target(gateway, gateway.get_pr(pr_number), pr_number)
+    pr = gateway.get_pr(pr_number)
+    target = parse_target(gateway, pr, pr_number)
+    require_ready(pr, require_non_draft)
     if expected_head_sha is not None and target["head_sha"] != expected_head_sha:
         raise IdentityError("PR 已离开预期 head，未登记或发布")
     return target
@@ -483,10 +495,11 @@ _LINK_VALUE = re.compile(rf"\s*<(?P<uri>[^<>]*)>(?P<params>(?:{_LINK_PARAM.patte
 
 
 def open_pull_next(link: str | None, repository: str, repository_id: int | None, page: int) -> bool:
-    """按 Link 的 next 遍历固定查询；只接受同一可信 GitHub API、同仓和紧邻页，绝不向原始 URL 发请求。"""
+    """校验开放 PR 的 next/last；只遍历同仓固定查询，绝不向 Link 给出的 URL 发请求。"""
     if link is None:
         return False
-    offset, next_url = 0, None
+    offset = 0
+    links: dict[str, str] = {}
     while True:
         match = _LINK_VALUE.match(link, offset)
         if match is None:
@@ -495,26 +508,34 @@ def open_pull_next(link: str | None, repository: str, repository_id: int | None,
         relations = [value for name, value in _LINK_PARAM.findall(params) if name.lower() == "rel"]
         if len(relations) > 1:
             raise ValueError("开放 PR Link 重复 rel")
-        if relations and "next" in relations[0].strip('"').lower().split():
-            if next_url is not None:
-                raise ValueError("开放 PR Link 有多个 next")
-            next_url = uri
+        if relations:
+            for relation in relations[0].strip('"').lower().split():
+                if relation in ("next", "last"):
+                    if relation in links:
+                        raise ValueError(f"开放 PR Link 有多个 {relation}")
+                    links[relation] = uri
         if not separator:
             break
         offset = match.end()
-    if next_url is None:
-        return False
-    url = urlsplit(next_url)
     paths = {f"/repos/{repository.lower()}/pulls"}
     if repository_id is not None:
         paths.add(f"/repositories/{repository_id}/pulls")  # GitHub REST 的数值仓库地址
-    query = parse_qs(url.query, keep_blank_values=True, strict_parsing=True)
-    pinned = {**OPEN_PULL_PARAMS, "page": page + 1}
-    if (url.scheme != "https" or url.netloc.lower() != "api.github.com" or url.path.lower() not in paths
-            or url.fragment or query.get("page") != [str(page + 1)]
-            or any(k not in pinned or v != [str(pinned[k])] for k, v in query.items())):
-        raise ValueError("开放 PR Link next 不是本仓紧邻页")
-    return True
+    pages: dict[str, int] = {}
+    for relation, uri in links.items():
+        url = urlsplit(uri)
+        query = parse_qs(url.query, keep_blank_values=True, strict_parsing=True)
+        number = query.pop("page", [])
+        if (url.scheme != "https" or url.netloc.lower() != "api.github.com" or url.path.lower() not in paths
+                or url.fragment or len(number) != 1 or not re.fullmatch(r"[1-9][0-9]*", number[0])
+                or any(k not in OPEN_PULL_PARAMS or v != [str(OPEN_PULL_PARAMS[k])] for k, v in query.items())
+                or (relation == "next" and number[0] != str(page + 1))):
+            raise ValueError("开放 PR Link next 不是本仓紧邻页" if relation == "next"
+                             else "开放 PR Link last 不是本仓有效页")
+        pages[relation] = int(number[0])
+    has_next = "next" in pages
+    if "last" in pages and (pages["last"] < page or (pages["last"] > page) != has_next):
+        raise ValueError("开放 PR Link next 与 last 分页矛盾")
+    return has_next
 
 
 def open_pull_head(pr: dict[str, Any]) -> str:
@@ -590,12 +611,14 @@ def require_listed_target(pulls: list[dict[str, Any]], number: int, head: str) -
 
 class StatusPublisher:
     def __init__(self, gateway: RepoGateway, target: ReviewTarget, folder: Path, locks: Path,
-                 controller: str | None = None, *, claim_send: Callable[[], None] | None = None):
+                 controller: str | None = None, *, claim_send: Callable[[], None] | None = None,
+                 require_non_draft: bool = False):
         """controller：发布者（正在执行的代码）应有的身份，默认就是本 run 登记时的 controller；
         受管迁移由新部署补发旧 run 时，传入已准入的当前 controller。"""
         self.gateway, self.target, self.folder, self.locks = gateway, target, folder, locks
         self.controller = controller or target.controller_code_head
         self.claim_send = claim_send
+        self.require_non_draft = require_non_draft
 
     def check_current(self) -> dict[str, Any]:
         try:
@@ -617,6 +640,7 @@ class StatusPublisher:
             raise EffectPending(f"PR 身份证据暂不完整，恢复后可按同一 attempt 重试：{error}") from error
         if any(getattr(self.target, key) != value for key, value in current.items()):
             raise Stale("PR base、head 或目标已漂移")
+        require_ready(pr, self.require_non_draft)
         return pr
 
     def _prepare_success(self) -> None:
@@ -673,6 +697,8 @@ class StatusPublisher:
         def prepare() -> None:
             if state == "success":
                 self._prepare_success()
+            elif self.require_non_draft:
+                self.check_current()  # 只读状态探测之后、发送前再过 sweep 的 draft 门。
             # 只在 Journal 真要落盘发送意图时认领；只读认回及安全门失败都不耗机会。
             if self.claim_send is not None:
                 self.claim_send()
@@ -718,12 +744,14 @@ class ExternalReview:
         self.poll_seconds = poll_seconds
         self._stop = threading.Event()
 
-    def target(self, number: int, attempt: int, expected_head_sha: str | None = None) -> ReviewTarget:
+    def target(self, number: int, attempt: int, expected_head_sha: str | None = None, *,
+               require_non_draft: bool = False) -> ReviewTarget:
         if type(attempt) is not int or attempt <= 0:
             raise ValueError("attempt 必须为正整数")
         if self.gateway is None:
             raise IdentityError("在线独审需要宿主 App 客户端")
-        target = self._frozen(load_target(self.gateway, number, expected_head_sha), attempt)
+        target = self._frozen(load_target(self.gateway, number, expected_head_sha,
+                                          require_non_draft=require_non_draft), attempt)
         folder = self.state_root / "runs" / target.key
         # 以有效 target.json 判断是否已登记：_lock 会先建目录，建目录后、写 target.json 前中断时仍须准入。
         if not (folder / "target.json").exists():
@@ -740,8 +768,8 @@ class ExternalReview:
                     raise IdentityError("已有登记与预期 head 不符")
                 return previous
             with self._pr_lock(target.pr_number):
-                if expected_head_sha is not None:
-                    load_target(self.gateway, number, expected_head_sha)
+                if expected_head_sha is not None or require_non_draft:
+                    load_target(self.gateway, number, expected_head_sha, require_non_draft=require_non_draft)
                 _save(folder / "target.json", asdict(target))
         return target
 
@@ -1278,7 +1306,8 @@ class ExternalReview:
 
     def review_pr(self, number: int, attempt: int = 1, expected_head_sha: str | None = None, *,
                   expected_base_sha: str | None = None, expected_run_id: str | None = None,
-                  publish_only: bool = False, claim_resume: Callable[[], None] | None = None) -> dict:
+                  publish_only: bool = False, claim_resume: Callable[[], None] | None = None,
+                  require_non_draft: bool = False) -> dict:
         bound = expected_run_id is not None
         if not bound and (expected_base_sha is not None or publish_only or claim_resume is not None):
             raise ValueError("续跑须同时绑定 head、base 与 run ID")
@@ -1292,11 +1321,12 @@ class ExternalReview:
                 binding = parse_target(self.gateway, raw, number)
             except BindingDrift as error:
                 raise NeedsReconcile(str(error)) from error
+            require_ready(raw, require_non_draft)
             if (binding["head_sha"], binding["base_sha"]) != (expected_head_sha, expected_base_sha):
                 raise NeedsReconcile("PR 已离开续跑绑定的 head 或 base")
             key = _run_key(binding["repository_id"], number, expected_base_sha, expected_head_sha, POLICY, attempt)
         else:
-            target = self.target(number, attempt, expected_head_sha)
+            target = self.target(number, attempt, expected_head_sha, require_non_draft=require_non_draft)
             key = target.key
         folder = self.state_root / "runs" / key
         with _lock(folder, create=not bound):
@@ -1318,7 +1348,8 @@ class ExternalReview:
                     claimed = True
 
             publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks",
-                                        claim_send=claim_execution if claim_resume is not None else None)
+                                        claim_send=claim_execution if claim_resume is not None else None,
+                                        require_non_draft=require_non_draft)
             saved = None
             if bound:
                 try:
@@ -1345,6 +1376,12 @@ class ExternalReview:
                         # 不看原因文案：recover_stale 重验目标、controller、取代关系与全部回执，任何一项不满足原样返回。
                         return self.recover_stale(target, folder, publisher, saved)
                     return self._resume_publication(target, folder, publisher, saved)
+                pending = Journal(folder / "effects").load("status-pending") if bound else None
+                recovering = pending is not None and pending["state"] == "pending"
+                if recovering:
+                    if self._superseded_on_head(target):
+                        raise Stale("同 head 已有更晚登记的 attempt，本 run 不再派发")
+                    publisher.publish("pending")  # 只读认回已有发送意图，不等资源准入、也不占续跑机会。
                 reuse = self.reusable(target) if target.reuse_planned else None
                 if reuse is not None:
                     source, admission = reuse
@@ -1363,7 +1400,7 @@ class ExternalReview:
                     # 已派发的 reviewer 在自己的进程里照常跑到终态，额度回落后的重跑收养它。
                     self.admit_quota()
                 # publish 在写入前后重读冻结目标，head 变动则不会走到模型派发。
-                publisher.publish("pending")
+                publisher.publish("pending")  # 已认回的 pending 在派工前也要复核仍是当前状态。
                 claim_execution()  # pending 可能已经存在；启动/收养模型仍要认领一次。
                 outcomes = self.run_reviewers(target, folder)
                 if self._dispatched_unfinished(folder):  # 不变量：已派发 reviewer 全部到终态才汇总
@@ -1378,6 +1415,13 @@ class ExternalReview:
                           "target": asdict(target), "reviews": [asdict(o) for o in outcomes]}
                 _save(folder / "outcome.json", result)
                 return self._publish_final(target, folder, publisher, result)
+            except PendingReadbackMissing as error:
+                if not bound:
+                    raise
+                _save(folder / "pending-publication-reconcile.json",
+                      {"run_id": target.run_id, "effect": error.effect,
+                       "sent_at": error.record["sent_at"], "pid": error.record["pid"]})
+                raise PublicationNeedsReconcile(str(error)) from error
             except Stale as error:
                 if bound:
                     raise NeedsReconcile(str(error)) from error
@@ -1490,6 +1534,22 @@ class ExternalReview:
                  if p.with_name("outcome.json").exists() else None}
                 for p in sorted((self.state_root / "runs").glob(f"r*-p{number}-*/target.json"))]
 
+    def publication_needs_reconcile(self, registered: dict) -> bool:
+        """只跳过当前 run 的同一笔挂起写；日志认回或人工对账后，旧记录不再生效。"""
+        target = ReviewTarget(**registered)
+        folder = self.state_root / "runs" / target.key
+        try:
+            mark = _read(folder / "pending-publication-reconcile.json")
+            effect = mark.get("effect")
+            if (mark.get("run_id") != target.run_id
+                    or effect not in ("status-pending", "status-success", "status-failure", "status-error")):
+                return False
+            pending = _read(Journal(folder / "effects").path(effect))
+        except FileNotFoundError:
+            return False
+        return (pending.get("state") == "pending" and pending["what"]["target"]["run_id"] == target.run_id
+                and pending["sent_at"] == mark["sent_at"] and pending["pid"] == mark["pid"])
+
     def reconcile(self, run_id: str, note: str) -> dict:
         if not note.strip() or not re.fullmatch(r"[a-f0-9-]{36}", run_id):
             raise ValueError("需精确 run-id 和已核实的对账事实")
@@ -1534,7 +1594,8 @@ def _positive(value: str) -> int:
     return number
 
 
-def main(argv: list[str] | None = None, *, claim_resume: Callable[[], None] | None = None) -> int:
+def main(argv: list[str] | None = None, *, claim_resume: Callable[[], None] | None = None,
+         on_binding_reconcile: Callable[[], None] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="pilot1742.external_review")
     sub = parser.add_subparsers(dest="command", required=True)
     review = sub.add_parser("review-pr")
@@ -1544,6 +1605,7 @@ def main(argv: list[str] | None = None, *, claim_resume: Callable[[], None] | No
     review.add_argument("--expect-base", help="续跑绑定的完整 base SHA，须与 --expect-head 和 --expect-run-id 同传")
     review.add_argument("--expect-run-id", help="只续跑这个既有 run UUID；身份不符返回 4（needs-reconcile）")
     review.add_argument("--publish-only", action="store_true", help="只补发所绑定 run 的既有完工结论，不派模型")
+    review.add_argument("--require-non-draft", action="store_true", help="要求 App 侧确认非 draft；sweep 始终传入")
     review.add_argument("--private-key", required=True, type=Path)
     migrate = sub.add_parser("migrate-stale", help="新部署补发旧 controller 下双审完整却未发布终态的 STALE run")
     migrate.add_argument("--pr", required=True, type=_positive)
@@ -1564,7 +1626,8 @@ def main(argv: list[str] | None = None, *, claim_resume: Callable[[], None] | No
                 lane = ExternalReview(RepoGateway(client))
                 result = (lane.review_pr(args.pr, args.attempt, expected_head_sha=args.expect_head,
                                          expected_base_sha=args.expect_base, expected_run_id=args.expect_run_id,
-                                         publish_only=args.publish_only, claim_resume=claim_resume)
+                                         publish_only=args.publish_only, claim_resume=claim_resume,
+                                         require_non_draft=args.require_non_draft)
                           if args.command == "review-pr"
                           else lane.migrate_stale(args.pr, args.attempt))
         else:
@@ -1573,6 +1636,8 @@ def main(argv: list[str] | None = None, *, claim_resume: Callable[[], None] | No
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if not isinstance(result, dict) or result.get("verdict", "PASS") == "PASS" else 1
     except NeedsReconcile as error:
+        if on_binding_reconcile is not None and not isinstance(error, PublicationNeedsReconcile):
+            on_binding_reconcile()
         print(json.dumps({"action": "needs-reconcile", "reason": str(error)}, ensure_ascii=False))
         return RECONCILE_EXIT
     except (IdentityError, EffectPending, ValueError, OSError) as error:
