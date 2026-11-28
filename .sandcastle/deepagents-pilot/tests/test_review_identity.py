@@ -185,7 +185,11 @@ def test_sweep_review_uses_configured_reviewer_identity(tmp_path, monkeypatch):
     seen = capture_clients(monkeypatch)
     class GitHub:
         def pr(self, number):
-            return {"head": "a" * 40}
+            return {"head": "a" * 40, "auto_merge": False}
+        def open_pulls(self):
+            return [{"number": 1810, "head": {"sha": "a" * 40}, "auto_merge": None}]
+        def allow_auto_merge(self):
+            return False
     argv = ["--pr", "1810", "--attempt", "1", "--expect-head", "a" * 40, "--private-key", str(KEY)]
     assert review_sweep.run_review(argv, GitHub()) == 2
     monkeypatch.setattr(module, "IDENTITY_CONFIG", write(tmp_path, REVIEWER))

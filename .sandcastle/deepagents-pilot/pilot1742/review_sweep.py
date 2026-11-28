@@ -11,7 +11,7 @@
 切换后合入只走 R09 受控入口，sweep 不持合入凭据。
 
 先撤销仓库所有开放 PR 的已知或未知挂载，再诊断和派审；仓库设置非明确关闭时整轮不派审／续发。
-挂载过的 PR 本轮不派审／续发；命中人工确认或读取／核验失败时仍尝试撤销。gh 读超时中止本轮并尝试撤销；
+挂载过的 PR 本轮不派审／续发；撤销未确认时，同 head 也停派。原生挂载等必要证据读超时中止本轮并尝试撤销；
 撤销也超时则记录未确认并中止余下操作，下轮重试。
 """
 from __future__ import annotations
@@ -38,6 +38,9 @@ from .external_review import (
     ExternalReview,
     _git,
     git_environment,
+    open_pull_head,
+    same_head_mounts,
+    stable_open_pulls,
 )
 from .github_app import IdentityError
 from .run import _ps_rows
@@ -210,9 +213,18 @@ class GhCli:
             raise EvidenceInsufficient(f"读不全 GitHub 分页：{path.split('?')[0]}（{type(error).__name__}）") from error
 
     def open_pulls(self) -> list[dict[str, Any]]:
-        pulls = self._json_lines("api", "--paginate", f"repos/{self.repository}/pulls?state=open&per_page=100",
-                                 "--jq", ".[] | @json")
-        return list({pr["number"]: pr for pr in pulls}.values())  # 翻页期间变化可能重复，按号码去重
+        path = f"repos/{self.repository}/pulls?state=open&sort=created&direction=asc&per_page=100"
+
+        def read() -> list[Any]:
+            pages = json.loads(self._gh("api", "--paginate", "--slurp", path))
+            if not isinstance(pages, list) or not pages or not all(isinstance(page, list) for page in pages):
+                raise ValueError("开放 PR 分页不完整")
+            return [pr for page in pages for pr in page]
+
+        try:
+            return stable_open_pulls(read)
+        except (IdentityError, subprocess.CalledProcessError, OSError) as error:
+            raise SourceUnreadable("github open pulls", error) from error
 
     def pr(self, number: int) -> dict[str, Any]:
         data = json.loads(self._gh("api", f"repos/{self.repository}/pulls/{number}"))
@@ -607,6 +619,7 @@ class Sweep:
                             "reason": "切换前停用自动合入与追平；#2131 R09 冻结、排空、发布互斥及触发时 PR 归属上线后，合入只走统一入口"})
         try:
             all_pulls = sorted(self.open_pulls(), key=lambda pr: pr["number"])
+            observed_heads = {pr["number"]: {open_pull_head(pr)} for pr in all_pulls}
         except Exception as error:
             failure = SourceUnreadable("github open pulls", error)
             failure.actions = actions
@@ -617,6 +630,8 @@ class Sweep:
         affected: int | None = None
         withdrawals: dict[int, dict[str, Any]] = {}
         inspected: list[InspectedPull] = []
+        # 一个 Sweep 端口只读一个仓库；同仓的 Commit Status 按完整 head 共享，不按 PR 号隔离。
+        blocked_heads: set[str] = set()
 
         def withdrawal_reports() -> list[dict[str, Any]]:
             return [{"pr": pr["number"], "head": pr["head"]["sha"], "action": "native-auto-merge-withdrawal",
@@ -625,11 +640,14 @@ class Sweep:
         def withdraw(entry: dict[str, Any], report: dict[str, Any], armed: bool) -> dict[str, Any]:
             nonlocal timeout_in_withdrawal
             try:
-                return self._withdraw(entry["pr"], armed)
+                result = self._withdraw(entry["pr"], armed)
             except SourceUnreadable as error:
                 timeout_in_withdrawal = True
                 actions.append({**entry, **report, "auto_merge_withdrawn": False, "withdraw_error": str(error)})
                 raise
+            if result.get("auto_merge_withdrawn") is False:
+                blocked_heads.update(observed_heads[entry["pr"]])
+            return result
 
         try:
             native = self._native_enabled(actions)
@@ -661,15 +679,15 @@ class Sweep:
                 affected = number
                 mounted = number in withdrawals
                 armed = protection_unreadable or number in read_failed
+                observations: list[dict[str, Any]] = []
                 try:
                     skip = self._eligible(pr)
                     if skip:
                         report: dict[str, Any] = {"action": skip}
                     else:
                         state = self.github.pr(number)
-                        mounted = mounted or state.get("auto_merge") is not False
-                        report = self._inspect(pr, state, bindings, publisher)
-                        mounted = report.pop("mounted", False) or mounted
+                        observations.append(state)
+                        report = self._inspect(pr, state, bindings, publisher, observations)
                         armed = report.pop("armed") or armed
                 except SourceUnreadable:
                     raise
@@ -677,11 +695,22 @@ class Sweep:
                     armed = True
                     kind = "evidence-insufficient" if isinstance(error, EvidenceInsufficient) else "error"
                     report = {"action": kind, "reason": str(error)}
+                for state in observations:
+                    try:
+                        observed_heads[number].add(str(external_review.parse_sha(state["head"])))
+                    except (KeyError, ValueError) as error:
+                        raise SourceUnreadable("github PR head", error) from error
+                observed_mount = any(state.get("auto_merge") is not False for state in observations)
+                mounted = mounted or observed_mount
                 can_review = report.pop("can_review", report["action"] in (
                     "check-report", "review-inspected", "needs-human-confirm"))
                 armed = mounted or armed
-                if number in withdrawals:
-                    withdrawal = withdrawals.pop(number)
+                prior = withdrawals.pop(number, None)
+                if prior is not None and prior.get("auto_merge_withdrawn") is False:
+                    withdrawal = prior
+                    blocked_heads.update(observed_heads[number])
+                elif prior is not None and not observed_mount:
+                    withdrawal = prior
                 else:
                     withdrawal = withdraw(entry, report, armed)
                 inspected.append(InspectedPull(pr, entry, report, can_review and not mounted, armed, withdrawal))
@@ -703,7 +732,9 @@ class Sweep:
         for pr, entry, report, can_review, armed, withdrawal in inspected:
             number = entry["pr"]
             try:
-                if can_review and withdrawal.get("auto_merge_withdrawn") is not False:
+                if can_review and entry["head"] in blocked_heads:
+                    actions.append({**entry, "action": "native-auto-merge-head-blocked"})
+                elif can_review and withdrawal.get("auto_merge_withdrawn") is not False:
                     try:
                         action, details = self.decide(pr, busy, running)
                     except SourceUnreadable:
@@ -798,14 +829,14 @@ class Sweep:
         return sorted(p for p in raw.decode().split("\0") if p)
 
     def _inspect(self, pr: dict[str, Any], state: dict[str, Any],
-                 bindings: dict[str, int | None], publisher: tuple[int, str] | None) -> dict[str, Any]:
+                 bindings: dict[str, int | None], publisher: tuple[int, str] | None,
+                 observations: list[dict[str, Any]]) -> dict[str, Any]:
         """核当前身份、人工确认类别与正式发布。诊断不产生合入或追平计划。"""
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if state["head"] != head:
             return {"action": "head-moved", "now": state["head"], "armed": True}
         if state["base"] != base:
             return {"action": "base-moved", "armed": True}
-        mounted = state.get("auto_merge") is not False
         runs = self.lane.status(number)
         # 对账按实际发布者，独立于保护绑定和文件分类。
         published = any(row["target"].get("head_sha") == head and (row["outcome"] or {}).get("publication")
@@ -833,6 +864,7 @@ class Sweep:
                     "can_review": isinstance(error, EvidenceInsufficient)}
         try:
             again = self.github.pr(number)
+            observations.append(again)
         except SourceUnreadable:
             raise
         except Exception as error:
@@ -843,12 +875,11 @@ class Sweep:
             return {"action": "base-moved", "armed": True}
         if again["changed_files"] != state["changed_files"]:
             raise EvidenceInsufficient("复核时改动文件数变化")
-        mounted = mounted or again.get("auto_merge") is not False
         gated = human_gated(files)
         if review == "superseded":
             return reconcile
         if gated:
-            return {"action": "needs-human-confirm", "gated": gated, "armed": True, "mounted": mounted}
+            return {"action": "needs-human-confirm", "gated": gated, "armed": True}
         if self.auto_merge:
             try:
                 # 已对账的结果只有来自专用 App 且保护绑定正确时才可出现在三门诊断。
@@ -856,15 +887,13 @@ class Sweep:
                 checks = self.github.checks(number, again, diagnostic, runs)
                 if published and review is not None and "deepagents/review" in bindings:
                     checks["deepagents/review"] = review
-            except SourceUnreadable:
-                raise
             except Exception as error:
                 return {"action": "evidence-insufficient", "reason": f"读取 {head[:12]} 的检查失败：{error}",
-                        "armed": True, "can_review": True, "mounted": mounted}
+                        "armed": False, "can_review": True}
             return {"action": "check-report", "checks": {name: checks.get(name) for name in MERGE_CHECKS},
                     "mergeable_state": again["mergeable_state"], "scope": "diagnostic-only",
-                    "armed": mounted, "mounted": mounted}
-        return {"action": "review-inspected", "armed": mounted, "mounted": mounted}
+                    "armed": False}
+        return {"action": "review-inspected", "armed": False}
 
     def _withdraw(self, number: int, armed: bool) -> dict[str, Any]:
         if not armed:
@@ -979,15 +1008,34 @@ def spawner(private_key: Path) -> Spawn:
 
 
 def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
-    """子进程入口：先核对 PR 仍是决策时的 head，再交给 external_review review-pr（身份由它负责）。"""
+    """子进程入口：复核冻结 head 和原生 auto-merge，未确认安全时不登记也不续发。"""
     parser = argparse.ArgumentParser(prog="pilot1742.review_sweep run-review")
     parser.add_argument("--pr", required=True, type=int)
     parser.add_argument("--attempt", required=True, type=int)
     parser.add_argument("--expect-head", required=True)
     parser.add_argument("--private-key", required=True, type=Path)
     args = parser.parse_args(argv)
-    if (github or GhCli()).pr(args.pr)["head"] != args.expect_head:
-        print(json.dumps({"pr": args.pr, "action": "head-moved-not-reviewed", "expected": args.expect_head}))
+    github = github or GhCli()
+    mounts: list[int] = []
+    try:
+        pulls = github.open_pulls()
+        state = github.pr(args.pr)
+        if state["head"] != args.expect_head and state.get("auto_merge") is False:
+            print(json.dumps({"pr": args.pr, "action": "head-moved-not-reviewed", "expected": args.expect_head}))
+            return 3
+        mounts = same_head_mounts(pulls, args.pr, state["head"])
+        if mounts or state.get("auto_merge") is not False or github.allow_auto_merge() is not False:
+            raise EvidenceInsufficient("仓库或同 head 的原生 auto_merge 未确认关闭")
+    except Exception as error:
+        # 只撤目标和本次读到的同 head 挂载。仓外的 PASS 结果不动，留待下一次安全准入。
+        report([{"pr": args.pr, "action": "native-auto-merge-not-reviewed", "reason": str(error)}])
+        for number in sorted({args.pr, *mounts}):
+            withdrawal = {"pr": number, "action": "native-auto-merge-withdrawal", "auto_merge_withdrawn": True}
+            try:
+                github.disable_auto_merge(number)
+            except Exception as withdraw_error:
+                withdrawal.update(auto_merge_withdrawn=False, withdraw_error=str(withdraw_error))
+            report([withdrawal])
         return 3
     return external_review.main(["review-pr", "--pr", str(args.pr), "--attempt", str(args.attempt),
                                  "--private-key", str(args.private_key)])

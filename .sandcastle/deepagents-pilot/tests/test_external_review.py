@@ -41,12 +41,22 @@ from pilot1742.patch_read import WHOLE_PATCH, FrozenPatch, reads_candidate_patch
 class Gateway:
     bot = "newchanlun-deepagents-1742[bot]"
     def __init__(self, env):
-        self.client = SimpleNamespace(identity=SimpleNamespace(repository_id=1150335160))
-        self.pr = {"number": 1810, "state": "open", "draft": False, "user": {"login": "business-owner"},
+        self.client = SimpleNamespace(identity=SimpleNamespace(repository_id=1150335160, repository=module.REPOSITORY),
+                                      paginate=self._open_pulls, _request=self._repo, _ensure_token=lambda: "fixture")
+        self.pr = {"number": 1810, "state": "open", "draft": False, "auto_merge": None,
+                   "user": {"login": "business-owner"},
                    "base": {"repo": {"id": 1150335160}, "ref": "main", "sha": env.base},
                    "head": {"repo": {"id": 1150335160}, "ref": "feature/business", "sha": git(env.source, "rev-parse", "HEAD")}}
+        self.other_pulls = []
+        self.repository = {"id": 1150335160, "allow_auto_merge": False}
         self.rows, self.sent = [], []
         self.fault, self.hide, self.after_write = False, False, None
+    def _open_pulls(self, path, params):
+        assert path == f"/repos/{module.REPOSITORY}/pulls" and params == module.OPEN_PULL_PARAMS
+        return copy.deepcopy([pr for pr in [self.pr, *self.other_pulls] if pr["state"] == "open"])
+    def _repo(self, method, path, token):
+        assert (method, path, token) == ("GET", f"/repos/{module.REPOSITORY}", "fixture")
+        return dict(self.repository)
     def get_pr(self, number):
         assert number == 1810
         return copy.deepcopy(self.pr)
@@ -2064,6 +2074,99 @@ def test_any_pr_read_failure_at_final_publish_is_pending_not_stale(lane, monkeyp
     result = lane.review_pr(1810)
     assert result["verdict"] == "PASS" and result["publication"]["state"] == "success"
     assert (lane.state_root / "runs" / "launches").read_text() == launches
+
+
+@pytest.mark.parametrize("obstacle", ["repo-enabled", "repo-unknown", "target-mounted", "same-head-mounted",
+                                      "same-head-unknown", "list-unreadable", "repo-unreadable"])
+def test_unsafe_auto_merge_preserves_pass_without_sending_success(lane, monkeypatch, obstacle):
+    gateway = lane.gateway
+    original_get = gateway.get_pr
+
+    def unreadable(*args):
+        raise IdentityError("GitHub 查询失败")
+
+    with monkeypatch.context() as fault:
+        if obstacle.startswith("repo-") and obstacle != "repo-unreadable":
+            fault.setitem(gateway.repository, "allow_auto_merge", True if obstacle == "repo-enabled" else None)
+        elif obstacle == "target-mounted":
+            # 清单仍显示无挂载；目标 PR 详情的更新状态优先。
+            fault.setattr(gateway, "get_pr", lambda n: {**original_get(n), "auto_merge": {}})
+        elif obstacle.startswith("same-head"):
+            other = {**gateway.pr, "number": 1811}
+            if obstacle == "same-head-mounted":
+                other["auto_merge"] = {}
+            else:
+                del other["auto_merge"]
+            fault.setattr(gateway, "other_pulls", [other])
+        else:
+            fault.setattr(gateway.client, "paginate" if obstacle == "list-unreadable" else "_request", unreadable)
+        with pytest.raises(EffectPending, match="保留 PASS 待补发"):
+            lane.review_pr(1810)
+        [path] = (lane.state_root / "runs").glob("*/outcome.json")
+        saved = json.loads(path.read_text())
+        assert saved["verdict"] == "PASS" and len(saved["reviews"]) == 2 and "publication" not in saved
+        assert gateway.sent == ["pending"] and not (path.parent / "effects/status-success.json").exists()
+
+    launches = (lane.state_root / "runs" / "launches").read_text()
+    result = lane.review_pr(1810)
+    assert result["run_id"] == saved["run_id"] and result["publication"]["state"] == "success"
+    assert gateway.sent == ["pending", "success"]
+    assert (lane.state_root / "runs" / "launches").read_text() == launches
+
+
+@pytest.mark.parametrize("mount_second_page", [False, True])
+def test_app_success_gate_reads_all_pages_and_ignores_unrelated_mounts(lane, mount_second_page):
+    pr = lane.gateway.pr
+    other = {**pr, "number": 1811, "head": {**pr["head"],
+             "sha": pr["head"]["sha"] if mount_second_page else "a" * 40}, "auto_merge": {}}
+    target = lane.target(1810, 1)
+    identity = AppIdentity(5486877, 179444545, target.repository_id, module.REPOSITORY,
+                           "newchanlun-deepagents-1742", Path("/unused-fixture.pem"))
+    pages, rows = [], []
+    repo_path = f"/repos/{module.REPOSITORY}"
+
+    def transport(request):
+        path = request.url.path
+        if path == repo_path:
+            return httpx.Response(200, json={"id": target.repository_id, "allow_auto_merge": False})
+        if path.endswith("/pulls/1810"):
+            return httpx.Response(200, json=pr)
+        if path.endswith("/pulls"):
+            assert all(request.url.params[k] == v for k, v in module.OPEN_PULL_PARAMS.items())
+            page = request.url.params["page"]
+            pages.append(page)
+            if page == "1":
+                return httpx.Response(200, json=[pr], headers={"Link": '<https://api.github.com/x?page=2>; rel="next"'})
+            assert page == "2"
+            return httpx.Response(200, json=[other])
+        if "/commits/" in path and path.endswith("/statuses"):
+            return httpx.Response(200, json=rows)
+        assert request.method == "POST" and path == f"{repo_path}/statuses/{target.head_sha}"
+        rows.append({**json.loads(request.content), "id": 1, "sha": target.head_sha,
+                     "creator": {"login": identity.app_slug + "[bot]", "type": "Bot"}})
+        return httpx.Response(201, json=rows[0])
+
+    with GitHubAppClient(identity, permissions=TOKEN_PERMISSIONS, transport=httpx.MockTransport(transport)) as client:
+        client._token = "fixture"
+        client._expires_at = 99999999999
+        publisher = StatusPublisher(RepoGateway(client), target, lane.state_root / "test", lane.state_root / "locks")
+        if mount_second_page:
+            with pytest.raises(EffectPending, match="原生 auto_merge 挂载"):
+                publisher.publish("success")
+        else:
+            assert publisher.publish("success")["state"] == "success"
+    assert pages == ["1", "2", "1", "2"]
+    assert [r["state"] for r in rows] == ([] if mount_second_page else ["success"])
+
+
+def test_auto_merge_guard_does_not_block_pending_or_failure(lane):
+    lane.gateway.pr["auto_merge"] = {}
+    lane.gateway.repository["allow_auto_merge"] = True
+    target = lane.target(1810, 1)
+    publisher = StatusPublisher(lane.gateway, target, lane.state_root / "test", lane.state_root / "locks")
+    assert publisher.publish("pending")["state"] == "pending"
+    assert publisher.publish("failure")["state"] == "failure"
+    assert lane.gateway.sent == ["pending", "failure"]
 
 
 def test_superseded_old_run_does_not_dispatch_models(lane):

@@ -98,7 +98,7 @@ class FakeGitHub:
 
     def _pr_json(self, pr: dict[str, Any]) -> dict[str, Any]:
         head = self.ref(pr["branch"]) if pr["state"] == "open" else pr["frozen_head"]
-        return {"number": pr["number"], "state": pr["state"], "merged": pr["merged"], "draft": pr["draft"],
+        return {"number": pr["number"], "state": pr["state"], "merged": pr["merged"], "draft": pr["draft"], "auto_merge": None,
                 "html_url": f"https://github.com/{self.repo}/pull/{pr['number']}", "title": pr["title"],
                 "body": pr["body"], "user": pr["user"], "head": {"ref": pr["branch"], "sha": head,
                                                                  "repo": {"full_name": self.repo}},
@@ -191,7 +191,7 @@ class FakeGitHub:
                 {"id": ident.repository_id, "full_name": self.repo}]})
         prefix = f"/repos/{self.repo}"
         if path == prefix:
-            return httpx.Response(200, json={"id": ident.repository_id, "full_name": self.repo})
+            return httpx.Response(200, json={"id": ident.repository_id, "full_name": self.repo, "allow_auto_merge": False})
         rel = path.removeprefix(prefix)
         for pattern, handler in self._routes():
             match = re.fullmatch(pattern, f"{method} {rel}")
@@ -323,6 +323,8 @@ class FakeGitHub:
         return httpx.Response(201, json={"ref": ref, "object": {"sha": sha, "type": "commit"}})
 
     def _list_pulls(self, request, body):
+        if request.url.params.get("state") == "open":
+            return self._paged(request, [self._pr_json(p) for p in self.pulls.values() if p["state"] == "open"])
         owner, _, branch = request.url.params["head"].partition(":")
         assert owner == self.repo.split("/")[0] and request.url.params["state"] == "all"
         return self._paged(request, [self._pr_json(p) for p in self.pulls.values() if p["branch"] == branch])

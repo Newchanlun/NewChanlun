@@ -441,6 +441,45 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         return failed("缺日志、解析失败或日志不符")
 
 
+OPEN_PULL_PARAMS = {"state": "open", "sort": "created", "direction": "asc"}
+
+
+def open_pull_head(pr: dict[str, Any]) -> str:
+    head = pr["head"]["sha"]
+    if not isinstance(head, str) or not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise ValueError("开放 PR 缺完整 head SHA")
+    return head
+
+
+def stable_open_pulls(read: Callable[[], list[Any]]) -> list[dict[str, Any]]:
+    """REST 分页不是快照；只接受连续两次一致的完整清单，遇到重复或漂移重新枚举。"""
+    previous: list[tuple[int, str, bool]] | None = None
+    for _ in range(4):
+        try:
+            pulls = read()
+            if not isinstance(pulls, list):
+                raise ValueError("开放 PR 清单不是列表")
+            rows = [(pr["number"], open_pull_head(pr), pr.get("auto_merge", True) is None) for pr in pulls]
+            if (not all(type(n) is int and n > 0 for n, _, _ in rows)
+                    or len({n for n, _, _ in rows}) != len(rows)
+                    or any(pr["state"] != "open" for pr in pulls)):
+                raise ValueError("开放 PR 清单含不完整、重复或已关闭条目")
+        except (KeyError, TypeError, ValueError, AttributeError):
+            previous = None
+            continue
+        if rows == previous:
+            return pulls
+        previous = rows
+    raise IdentityError("开放 PR 清单分页不稳定，无法确认完整")
+
+
+def same_head_mounts(pulls: list[dict[str, Any]], number: int, head: str) -> list[int]:
+    same_head = {pr["number"]: pr for pr in pulls if open_pull_head(pr) == head}
+    if number not in same_head:
+        raise IdentityError("目标 PR 未出现在同 head 开放清单中")
+    return [n for n, pr in same_head.items() if pr.get("auto_merge", True) is not None]
+
+
 class StatusPublisher:
     def __init__(self, gateway: RepoGateway, target: ReviewTarget, folder: Path, locks: Path,
                  controller: str | None = None):
@@ -449,7 +488,7 @@ class StatusPublisher:
         self.gateway, self.target, self.folder, self.locks = gateway, target, folder, locks
         self.controller = controller or target.controller_code_head
 
-    def check_current(self) -> None:
+    def check_current(self) -> dict[str, Any]:
         try:
             check_controller(self.controller)
         except IdentityError as error:
@@ -465,6 +504,22 @@ class StatusPublisher:
             raise Stale(str(error)) from error
         if any(getattr(self.target, key) != value for key, value in current.items()):
             raise Stale("PR base、head 或目标已漂移")
+        return pr
+
+    def _prepare_success(self) -> None:
+        target, client = self.target, self.gateway.client
+        # 和 verify() 一样从已绑定安装的仓库根读取元数据；不另取凭据，也不扩大 token 权限。
+        repo_path = f"/repos/{client.identity.repository}"
+        try:
+            pulls = stable_open_pulls(lambda: client.paginate(repo_path + "/pulls", OPEN_PULL_PARAMS))
+            if (same_head_mounts(pulls, target.pr_number, target.head_sha)
+                    or self.check_current().get("auto_merge", True) is not None):
+                raise IdentityError("目标 PR 或同 head 开放 PR 有原生 auto_merge 挂载或其状态未知")
+            repository = client._request("GET", repo_path, client._ensure_token())
+            if repository.get("id") != target.repository_id or repository.get("allow_auto_merge") is not False:
+                raise IdentityError("仓库 allow_auto_merge 未确认关闭")
+        except IdentityError as error:
+            raise EffectPending(f"未发布 success；保留 PASS 待补发：{error}") from error
 
     def publish(self, state: str, reused_from: str | None = None) -> dict:
         target = self.target
@@ -498,6 +553,7 @@ class StatusPublisher:
             else:
                 result = journal.converge(effect, probe,
                     lambda: self.gateway.set_status(target.head_sha, CONTEXT, state, description),
+                    prepare=self._prepare_success if state == "success" else None,
                     idempotent=False, what={"target": asdict(target), "context": CONTEXT, "state": state})
             self.check_current()
             return result
