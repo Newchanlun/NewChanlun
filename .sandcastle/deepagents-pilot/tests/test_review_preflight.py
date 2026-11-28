@@ -2901,7 +2901,7 @@ def test_item_schema_key_case_aliases_match_go_producer():
         current["body"] = (
             'event: response.completed\ndata: {"type":"response.completed","response":{"id":"resp_p3","status":"completed","output":['
             '{"id":"ci_1","type":"code_interpreter_call","status":"completed","container_id":"cntr_1","code":"print(1)"},'
-            '{"id":"img_1","type":"image_generation_call","status":"completed","result":"base64data"},'
+            '{"id":"img_1","type":"image_generation_call","status":"completed","result":"iVBORw0K"},'
             '{"id":"mcp_1","type":"mcp_call","status":"completed","name":"read","server_label":"s","arguments":"{}","error":null},'
             '{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
         ).encode()
@@ -3748,6 +3748,76 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                     b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","output":[{"id":"fc_bad","type":"function_call","status":"completed"}]}}\n\n'
                 ),
                 False,
+            ),
+            (
+                "reasoning_summary_empty_list_vs_omitted_allowed",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"rs_1","type":"reasoning","status":"completed","summary":[]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"rs_1","type":"reasoning","status":"completed"}]}}\n\n'
+                ),
+                True,
+            ),
+            (
+                "reasoning_summary_null_vs_empty_list_allowed",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"rs_2","type":"reasoning","status":"completed","summary":null}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"rs_2","type":"reasoning","status":"completed","summary":[]}]}}\n\n'
+                ),
+                True,
+            ),
+            (
+                "output_text_delta_contradicting_output_text_done_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_dt1","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"msg_dt1","output_index":0,"content_index":0,"delta":"hello "}\n\n'
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"msg_dt1","output_index":0,"content_index":0,"delta":"world"}\n\n'
+                    b'event: response.output_text.done\ndata: {"type":"response.output_text.done","item_id":"msg_dt1","output_index":0,"content_index":0,"text":"goodbye"}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_dt1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"goodbye"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_dt1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"goodbye"}]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "output_text_delta_contradicting_output_item_done_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_dt2","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"msg_dt2","output_index":0,"content_index":0,"delta":"alpha"}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_dt2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"beta"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_dt2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"beta"}]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "output_text_delta_matching_output_text_done_and_completed_allowed",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_dt3","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"msg_dt3","output_index":0,"content_index":0,"delta":"hello "}\n\n'
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"msg_dt3","output_index":0,"content_index":0,"delta":"world"}\n\n'
+                    b'event: response.output_text.done\ndata: {"type":"response.output_text.done","item_id":"msg_dt3","output_index":0,"content_index":0,"text":"hello world"}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_dt3","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello world"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_dt3","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello world"}]}]}}\n\n'
+                ),
+                True,
+            ),
+            (
+                "web_search_open_page_missing_url_rejected",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"ws_u","type":"web_search_call","status":"completed","action":{"type":"open_page"}}]}}\n\n',
+                False,
+            ),
+            (
+                "web_search_open_page_valid_url_allowed",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"ws_uok","type":"web_search_call","status":"completed","action":{"type":"open_page","url":"https://example.com/doc"}}]}}\n\n',
+                True,
+            ),
+            (
+                "image_generation_non_base64_result_rejected",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"img_bad","type":"image_generation_call","status":"completed","result":"not-base64!"}]}}\n\n',
+                False,
+            ),
+            (
+                "image_generation_valid_base64_result_allowed",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"img_ok","type":"image_generation_call","status":"completed","result":"iVBORw0K"}]}}\n\n',
+                True,
             ),
         ):
             current["body"] = payload

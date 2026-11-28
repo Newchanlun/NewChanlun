@@ -10586,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..24e14a2 100644
+index e69de29..1c1c839 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15861 @@
+@@ -0,0 +1,15864 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -16381,11 +16381,13 @@ index e69de29..24e14a2 100644
 +					c.taintStreamAnomaly()
 +					return
 +				}
-+			} else if !isDone && canonKey != "" && item.Status != "" {
++			} else if !isDone && canonKey != "" {
 +				if _, alreadyCompSub := t.completedSubItemKeys[canonKey]; alreadyCompSub {
-+					c.mu.Unlock()
-+					c.taintStreamAnomaly()
-+					return
++					if item.Status != "" || !isValidCompletedToolItem(item.Type, item.CallID, item.Name, item.ServerLabel, item.ContainerID, item.ArgsIsStr, item.InputIsStr, item.CodeIsStr, item.HasValidAction, item.HasValidQueries, item.HasValidResult, item.HasError) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
 +				}
 +			}
 +			snapKind := classifyOutputItemKind(item.Type, item.Role, item.Phase, isDone)
@@ -17329,7 +17331,8 @@ index e69de29..24e14a2 100644
 +						matchedOutputIdx[idx] = true
 +					}
 +					if _, alreadyCompSub := t.completedSubItemKeys[canonKey]; alreadyCompSub {
-+						if item.HasError || (item.Status != "" && item.Status != "completed") {
++						if item.HasError || (item.Status != "" && item.Status != "completed") ||
++							!isValidCompletedToolItem(item.Type, item.CallID, item.Name, item.ServerLabel, item.ContainerID, item.ArgsIsStr, item.InputIsStr, item.CodeIsStr, item.HasValidAction, item.HasValidQueries, item.HasValidResult, item.HasError) {
 +							c.mu.Unlock()
 +							c.taintStreamAnomaly()
 +							return
@@ -26452,10 +26455,10 @@ index e69de29..24e14a2 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..d339e04 100644
+index e69de29..1c3303e 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22144 @@
+@@ -0,0 +1,22156 @@
 +package preflightreceipt
 +
 +import (
@@ -48598,6 +48601,18 @@ index e69de29..d339e04 100644
 +			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"id":"fc_inc3","type":"function_call","call_id":"call_3","name":"sh","arguments":"{","status":"incomplete"}}`},
 +			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e14","model":"gpt-6.2-sol","status":"incomplete","output":[]}}`},
 +		}, false, SealRejected)
++		// Astra P1 (PR #2280 R115): tool that emitted .completed sub-event MUST satisfy full completed
++		// tool fields even when the failure snapshot omits status (e.g. web_search_call without action).
++		runCase(t, "review-e1120001-2222-4333-8444-555555550015", "11111111-2222-4333-8444-555555559715", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"ws_nostat","type":"web_search_call","status":"searching"}}`},
++			{"response.web_search_call.completed", `{"type":"response.web_search_call.completed","item_id":"ws_nostat","output_index":0}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e15","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"ws_nostat","type":"web_search_call"}]}}`},
++		}, false, SealRejected)
++		runCase(t, "review-e1120001-2222-4333-8444-555555550016", "11111111-2222-4333-8444-555555559716", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"ws_nostat_ok","type":"web_search_call","status":"searching"}}`},
++			{"response.web_search_call.completed", `{"type":"response.web_search_call.completed","item_id":"ws_nostat_ok","output_index":0}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e16","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"ws_nostat_ok","type":"web_search_call","action":{"type":"search","query":"chanlun"}}]}}`},
++		}, true, SealOK)
 +	})
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go

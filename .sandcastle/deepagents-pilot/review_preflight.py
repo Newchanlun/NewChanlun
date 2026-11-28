@@ -8,6 +8,7 @@
   credential:codex-host          #1323：宿主进程缺 CLIPROXY_LOCAL_KEY
 """
 import argparse
+import base64
 import hashlib
 import http.client
 import importlib.util
@@ -523,6 +524,56 @@ def _has_valid_message_content(content: object) -> bool:
     return True
 
 
+def _is_valid_web_search_http_url(raw: object) -> bool:
+    if not isinstance(raw, str) or not raw or raw.strip() != raw or len(raw) > 8192:
+        return False
+    try:
+        parsed = urllib.parse.urlsplit(raw)
+    except ValueError:
+        return False
+    return parsed.scheme.lower() in ("http", "https") and bool((parsed.hostname or "").strip())
+
+
+def _is_valid_web_search_action(action: object) -> bool:
+    if not isinstance(action, dict):
+        return False
+    atype = action.get("type")
+    if not _is_non_blank_trimmed(atype) or len(atype) > 256:
+        return False
+    if atype == "search":
+        has_q = False
+        if "query" in action and action["query"] is not None:
+            q = action["query"]
+            if not isinstance(q, str) or not q.strip():
+                return False
+            has_q = True
+        has_qs = False
+        if "queries" in action and action["queries"] is not None:
+            qs = action["queries"]
+            if not isinstance(qs, list) or not qs or any(not isinstance(x, str) or not x.strip() for x in qs):
+                return False
+            has_qs = True
+        return has_q or has_qs
+    if atype == "open_page":
+        return _is_valid_web_search_http_url(action.get("url"))
+    if atype in ("find", "find_in_page"):
+        pat = action.get("pattern")
+        return _is_valid_web_search_http_url(action.get("url")) and isinstance(pat, str) and bool(pat.strip())
+    return False
+
+
+def _is_valid_base64_image_result(val: object) -> bool:
+    if not isinstance(val, str) or not val or len(val) > MAX_SSE_EVENT_BYTES or len(val) % 4 != 0:
+        return False
+    if any(ch in val for ch in (" ", "\t", "\r", "\n")):
+        return False
+    try:
+        decoded = base64.b64decode(val.encode("ascii"), validate=True)
+    except Exception:
+        return False
+    return len(decoded) > 0
+
+
 def _is_valid_completed_item(item: dict) -> bool:
     if item.get("error") is not None:
         return False
@@ -548,16 +599,14 @@ def _is_valid_completed_item(item: dict) -> bool:
             and isinstance(item.get("arguments"), str)
         )
     if item_type == "web_search_call":
-        action = item.get("action")
-        return isinstance(action, dict) and _is_non_blank_trimmed(action.get("type"))
+        return _is_valid_web_search_action(item.get("action"))
     if item_type == "file_search_call":
         queries = item.get("queries")
         return isinstance(queries, list) and all(isinstance(q, str) for q in queries)
     if item_type == "code_interpreter_call":
         return _is_non_blank_trimmed(item.get("container_id")) and isinstance(item.get("code"), str)
     if item_type == "image_generation_call":
-        res = item.get("result")
-        return isinstance(res, str) and bool(res.strip())
+        return _is_valid_base64_image_result(item.get("result"))
     if item_type == "reasoning":
         return True
     return False
@@ -727,8 +776,85 @@ def _inferred_delta_item_type(ev_type: object, event: dict) -> str | None:
 
 
 def _unkeyed_done_fingerprint(item: dict) -> str:
-    norm = {k: v for k, v in item.items() if k not in ("id", "status", "response_id")}
+    item_type = item.get("type")
+    norm: dict[str, object] = {}
+    for k, v in item.items():
+        if k in ("id", "status", "response_id"):
+            continue
+        if item_type == "reasoning" and k == "summary" and (v is None or v == []):
+            continue
+        norm[k] = v
     return json.dumps(norm, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _canon_stream_key(eff_id: str | None, eff_idx: int | None) -> str | None:
+    if eff_id is not None:
+        return f"id:{eff_id}"
+    if eff_idx is not None:
+        return f"idx:{eff_idx}"
+    return None
+
+
+def _migrate_stream_content_key(eff_id: str | None, eff_idx: int | None, *maps: dict) -> bool:
+    if eff_id is None or eff_idx is None:
+        return True
+    old_k, new_k = f"idx:{eff_idx}", f"id:{eff_id}"
+    for m in maps:
+        if old_k in m:
+            old_val = m.pop(old_k)
+            if new_k not in m:
+                m[new_k] = old_val
+            else:
+                return False
+    return True
+
+
+def _item_matches_streamed_content(
+    item_key: str | None,
+    item: dict,
+    text_deltas: dict[str, dict[int, list[str]]],
+    text_done: dict[str, dict[int, str]],
+    refusal_deltas: dict[str, dict[int, list[str]]],
+    refusal_done: dict[str, dict[int, str]],
+    tool_deltas: dict[str, dict[str, list[str]]],
+    tool_done: dict[str, dict[str, str]],
+) -> bool:
+    if item_key is None:
+        return True
+    item_type = item.get("type")
+    status = item.get("status")
+    is_completed = status in (None, "completed")
+    is_incomplete = status == "incomplete"
+    if item_type == "message":
+        if tool_deltas.get(item_key) or tool_done.get(item_key):
+            return False
+        content = item.get("content")
+        if is_completed or (is_incomplete and isinstance(content, list)):
+            if not isinstance(content, list):
+                return False
+            for c_idx, chunks in text_deltas.get(item_key, {}).items():
+                if c_idx >= len(content) or content[c_idx].get("type") != "output_text" or content[c_idx].get("text") != "".join(chunks):
+                    return False
+            for c_idx, final_t in text_done.get(item_key, {}).items():
+                if c_idx >= len(content) or content[c_idx].get("type") != "output_text" or content[c_idx].get("text") != final_t:
+                    return False
+            for c_idx, chunks in refusal_deltas.get(item_key, {}).items():
+                if c_idx >= len(content) or content[c_idx].get("type") != "refusal" or content[c_idx].get("refusal") != "".join(chunks):
+                    return False
+            for c_idx, final_r in refusal_done.get(item_key, {}).items():
+                if c_idx >= len(content) or content[c_idx].get("type") != "refusal" or content[c_idx].get("refusal") != final_r:
+                    return False
+        return True
+    if text_deltas.get(item_key) or text_done.get(item_key) or refusal_deltas.get(item_key) or refusal_done.get(item_key):
+        return False
+    if is_completed or is_incomplete:
+        for field, chunks in tool_deltas.get(item_key, {}).items():
+            if item.get(field) != "".join(chunks):
+                return False
+        for field, final_v in tool_done.get(item_key, {}).items():
+            if item.get(field) != final_v:
+                return False
+    return True
 
 
 def _done_status_compatible(done_status: str | None, next_status: object) -> bool:
@@ -1533,6 +1659,12 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             finalized_item_indices: set[int] = set()
             finalized_fp_by_id: dict[str, tuple[str, str | None]] = {}
             finalized_fp_by_idx: dict[int, tuple[str, str | None]] = {}
+            text_deltas_by_key: dict[str, dict[int, list[str]]] = {}
+            text_done_by_key: dict[str, dict[int, str]] = {}
+            refusal_deltas_by_key: dict[str, dict[int, list[str]]] = {}
+            refusal_done_by_key: dict[str, dict[int, str]] = {}
+            tool_deltas_by_key: dict[str, dict[str, list[str]]] = {}
+            tool_done_by_key: dict[str, dict[str, str]] = {}
             failed_item_ids: set[str] = set()
             failed_item_indices: set[int] = set()
             incomplete_item_ids: set[str] = set()
@@ -1674,6 +1806,30 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     detail = "response.incomplete 输出项身份或类型冲突"
                                                     break
                                                 eff_id = iid if iid is not None else idx_to_item_id.get(pos)
+                                                if not _migrate_stream_content_key(
+                                                    eff_id,
+                                                    pos,
+                                                    text_deltas_by_key,
+                                                    text_done_by_key,
+                                                    refusal_deltas_by_key,
+                                                    refusal_done_by_key,
+                                                    tool_deltas_by_key,
+                                                    tool_done_by_key,
+                                                ):
+                                                    detail = "response.incomplete 输出项增量归属冲突"
+                                                    break
+                                                if not _item_matches_streamed_content(
+                                                    _canon_stream_key(eff_id, pos),
+                                                    it,
+                                                    text_deltas_by_key,
+                                                    text_done_by_key,
+                                                    refusal_deltas_by_key,
+                                                    refusal_done_by_key,
+                                                    tool_deltas_by_key,
+                                                    tool_done_by_key,
+                                                ):
+                                                    detail = "response.incomplete 输出项与流式增量内容不一致"
+                                                    break
                                                 already_done = (eff_id is not None and eff_id in done_item_ids) or (
                                                     pos in done_item_indices
                                                 )
@@ -1776,6 +1932,30 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     detail = "response.completed 输出项身份或类型冲突"
                                                     break
                                                 eff_id = iid if iid is not None else idx_to_item_id.get(pos)
+                                                if not _migrate_stream_content_key(
+                                                    eff_id,
+                                                    pos,
+                                                    text_deltas_by_key,
+                                                    text_done_by_key,
+                                                    refusal_deltas_by_key,
+                                                    refusal_done_by_key,
+                                                    tool_deltas_by_key,
+                                                    tool_done_by_key,
+                                                ):
+                                                    detail = "response.completed 输出项增量归属冲突"
+                                                    break
+                                                if not _item_matches_streamed_content(
+                                                    _canon_stream_key(eff_id, pos),
+                                                    it,
+                                                    text_deltas_by_key,
+                                                    text_done_by_key,
+                                                    refusal_deltas_by_key,
+                                                    refusal_done_by_key,
+                                                    tool_deltas_by_key,
+                                                    tool_done_by_key,
+                                                ):
+                                                    detail = "response.completed 输出项与流式增量内容不一致"
+                                                    break
                                                 already_finalized = (
                                                     eff_id is not None and eff_id in finalized_item_ids
                                                 ) or (pos in finalized_item_indices)
@@ -1874,6 +2054,30 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         break
                                     eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
                                     eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
+                                    if not _migrate_stream_content_key(
+                                        eff_id,
+                                        eff_idx,
+                                        text_deltas_by_key,
+                                        text_done_by_key,
+                                        refusal_deltas_by_key,
+                                        refusal_done_by_key,
+                                        tool_deltas_by_key,
+                                        tool_done_by_key,
+                                    ):
+                                        detail = "SSE 输出项 done 增量归属冲突"
+                                        break
+                                    if not _item_matches_streamed_content(
+                                        _canon_stream_key(eff_id, eff_idx),
+                                        ev_item,
+                                        text_deltas_by_key,
+                                        text_done_by_key,
+                                        refusal_deltas_by_key,
+                                        refusal_done_by_key,
+                                        tool_deltas_by_key,
+                                        tool_done_by_key,
+                                    ):
+                                        detail = "SSE 输出项 done 内容与流式增量不一致"
+                                        break
                                     already_done = (eff_id is not None and eff_id in done_item_ids) or (
                                         eff_idx is not None and eff_idx in done_item_indices
                                     )
@@ -2066,6 +2270,18 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         eff_idx = ev_idx if ev_idx is not None else (
                                             item_id_to_idx.get(ev_iid) if ev_iid is not None else None
                                         )
+                                        if not _migrate_stream_content_key(
+                                            eff_id,
+                                            eff_idx,
+                                            text_deltas_by_key,
+                                            text_done_by_key,
+                                            refusal_deltas_by_key,
+                                            refusal_done_by_key,
+                                            tool_deltas_by_key,
+                                            tool_done_by_key,
+                                        ):
+                                            detail = "SSE 增量事件归属冲突"
+                                            break
                                         if (
                                             (eff_id is not None and (
                                                 eff_id in done_item_ids
@@ -2082,6 +2298,95 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         ):
                                             detail = "已完成输出项后出现多余增量事件"
                                             break
+                                        if "content_index" in event:
+                                            ev_cidx = _valid_output_index(event["content_index"])
+                                            if ev_cidx is None:
+                                                detail = "SSE 增量事件 content_index 非法"
+                                                break
+                                        else:
+                                            ev_cidx = 0
+                                        skey = _canon_stream_key(eff_id, eff_idx)
+                                        if skey is not None:
+                                            if ev_type == "response.output_text.delta":
+                                                raw_d = event.get("delta")
+                                                if not isinstance(raw_d, str) or ev_cidx in text_done_by_key.get(skey, {}):
+                                                    detail = "SSE output_text.delta 非法或出现在 done 之后"
+                                                    break
+                                                text_deltas_by_key.setdefault(skey, {}).setdefault(ev_cidx, []).append(raw_d)
+                                            elif ev_type == "response.output_text.done":
+                                                raw_t = event.get("text")
+                                                if not isinstance(raw_t, str):
+                                                    detail = "SSE output_text.done 缺少合法 text"
+                                                    break
+                                                d_chunks = text_deltas_by_key.get(skey, {}).get(ev_cidx)
+                                                if d_chunks is not None and "".join(d_chunks) != raw_t:
+                                                    detail = "SSE output_text.done 与增量文本不一致"
+                                                    break
+                                                prev_t = text_done_by_key.get(skey, {}).get(ev_cidx)
+                                                if prev_t is not None and prev_t != raw_t:
+                                                    detail = "SSE output_text.done 文本冲突"
+                                                    break
+                                                text_done_by_key.setdefault(skey, {})[ev_cidx] = raw_t
+                                            elif ev_type == "response.refusal.delta":
+                                                raw_d = event.get("delta")
+                                                if not isinstance(raw_d, str) or ev_cidx in refusal_done_by_key.get(skey, {}):
+                                                    detail = "SSE refusal.delta 非法或出现在 done 之后"
+                                                    break
+                                                refusal_deltas_by_key.setdefault(skey, {}).setdefault(ev_cidx, []).append(raw_d)
+                                            elif ev_type == "response.refusal.done":
+                                                raw_r = event.get("refusal")
+                                                if not isinstance(raw_r, str):
+                                                    detail = "SSE refusal.done 缺少合法 refusal"
+                                                    break
+                                                d_chunks = refusal_deltas_by_key.get(skey, {}).get(ev_cidx)
+                                                if d_chunks is not None and "".join(d_chunks) != raw_r:
+                                                    detail = "SSE refusal.done 与增量内容不一致"
+                                                    break
+                                                prev_r = refusal_done_by_key.get(skey, {}).get(ev_cidx)
+                                                if prev_r is not None and prev_r != raw_r:
+                                                    detail = "SSE refusal.done 内容冲突"
+                                                    break
+                                                refusal_done_by_key.setdefault(skey, {})[ev_cidx] = raw_r
+                                            elif ev_type in (
+                                                "response.function_call_arguments.delta",
+                                                "response.mcp_call_arguments.delta",
+                                                "response.custom_tool_call_input.delta",
+                                                "response.code_interpreter_call_code.delta",
+                                            ):
+                                                t_field = (
+                                                    "arguments"
+                                                    if ev_type.endswith("_arguments.delta")
+                                                    else ("input" if ev_type.endswith("_input.delta") else "code")
+                                                )
+                                                raw_d = event.get("delta")
+                                                if not isinstance(raw_d, str) or t_field in tool_done_by_key.get(skey, {}):
+                                                    detail = "SSE 工具增量事件非法或出现在 done 之后"
+                                                    break
+                                                tool_deltas_by_key.setdefault(skey, {}).setdefault(t_field, []).append(raw_d)
+                                            elif ev_type in (
+                                                "response.function_call_arguments.done",
+                                                "response.mcp_call_arguments.done",
+                                                "response.custom_tool_call_input.done",
+                                                "response.code_interpreter_call_code.done",
+                                            ):
+                                                t_field = (
+                                                    "arguments"
+                                                    if ev_type.endswith("_arguments.done")
+                                                    else ("input" if ev_type.endswith("_input.done") else "code")
+                                                )
+                                                raw_v = event.get(t_field)
+                                                if not isinstance(raw_v, str):
+                                                    detail = f"SSE 工具 done 缺少合法 {t_field}"
+                                                    break
+                                                d_chunks = tool_deltas_by_key.get(skey, {}).get(t_field)
+                                                if d_chunks is not None and "".join(d_chunks) != raw_v:
+                                                    detail = f"SSE 工具 done 与增量 {t_field} 不一致"
+                                                    break
+                                                prev_v = tool_done_by_key.get(skey, {}).get(t_field)
+                                                if prev_v is not None and prev_v != raw_v:
+                                                    detail = f"SSE 工具 done {t_field} 冲突"
+                                                    break
+                                                tool_done_by_key.setdefault(skey, {})[t_field] = raw_v
                                         if isinstance(ev_type, str) and (
                                             ev_type.endswith(".failed")
                                             or ev_type.endswith(".cancelled")
@@ -2140,12 +2445,38 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             bad_snap = True
                                             break
                                         eff_id = iid if iid is not None else idx_to_item_id.get(pos)
+                                        if not _migrate_stream_content_key(
+                                            eff_id,
+                                            pos,
+                                            text_deltas_by_key,
+                                            text_done_by_key,
+                                            refusal_deltas_by_key,
+                                            refusal_done_by_key,
+                                            tool_deltas_by_key,
+                                            tool_done_by_key,
+                                        ):
+                                            detail = "非终态快照输出项增量归属冲突"
+                                            bad_snap = True
+                                            break
                                         already_done = (eff_id is not None and eff_id in prev_done_ids) or (
                                             pos in prev_done_indices
                                         )
                                         already_finalized = (
                                             eff_id is not None and eff_id in prev_finalized_ids
                                         ) or (pos in prev_finalized_indices)
+                                        if (already_finalized or it.get("status") == "completed") and not _item_matches_streamed_content(
+                                            _canon_stream_key(eff_id, pos),
+                                            it,
+                                            text_deltas_by_key,
+                                            text_done_by_key,
+                                            refusal_deltas_by_key,
+                                            refusal_done_by_key,
+                                            tool_deltas_by_key,
+                                            tool_done_by_key,
+                                        ):
+                                            detail = "非终态快照已完成输出项与流式增量不一致"
+                                            bad_snap = True
+                                            break
                                         already_comp_sub = (
                                             eff_id is not None and eff_id in completed_sub_item_ids
                                         ) or (pos in completed_sub_item_indices)
