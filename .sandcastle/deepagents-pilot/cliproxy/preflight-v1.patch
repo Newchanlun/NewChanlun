@@ -10331,10 +10331,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..bdcd48d 100644
+index e69de29..eea0209 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15376 @@
+@@ -0,0 +1,15378 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -16209,6 +16209,7 @@ index e69de29..bdcd48d 100644
 +					if prevRec.itemType != item.Type || prevRec.itemRole != item.Role || prevRec.itemPhase != item.Phase ||
 +						!doneItemStatusCompatible(prevRec.itemStatus, item.Status) ||
 +						prevRec.callID != item.CallID || prevRec.name != item.Name || prevRec.serverLabel != item.ServerLabel ||
++						prevRec.containerID != item.ContainerID ||
 +						prevRec.argsSHA != item.ArgsSHA || prevRec.inputSHA != item.InputSHA || prevRec.codeSHA != item.CodeSHA ||
 +						(prevRec.canonicalItemSHA != "" && item.CanonicalItemSHA != "" && prevRec.canonicalItemSHA != item.CanonicalItemSHA) ||
 +						prevRec.isFinal != isFinalCandidate || prevRec.isAssistantMsg != isAssistantMsg ||
@@ -16256,6 +16257,7 @@ index e69de29..bdcd48d 100644
 +					callID:           item.CallID,
 +					name:             item.Name,
 +					serverLabel:      item.ServerLabel,
++					containerID:      item.ContainerID,
 +					argsSHA:          item.ArgsSHA,
 +					inputSHA:         item.InputSHA,
 +					codeSHA:          item.CodeSHA,
@@ -25712,10 +25714,10 @@ index e69de29..bdcd48d 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..80da900 100644
+index e69de29..fadb263 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,20354 @@
+@@ -0,0 +1,20449 @@
 +package preflightreceipt
 +
 +import (
@@ -46067,6 +46069,101 @@ index e69de29..80da900 100644
 +			if st := runImgCase("done_"+tc.name, doneThenComp); st != tc.want {
 +				t.Fatalf("output_item.done image_generation_call result %q = %v, want %v", tc.result, st, tc.want)
 +			}
++		}
++	})
++
++	// 4. Astra P1 #1 (PR #2280 R102): response.in_progress snapshot recording a completed
++	//    code_interpreter_call MUST store containerID in doneItemSummary so subsequent
++	//    response.completed and response.output_item.done frames accept matching container_id
++	//    (SealOK) and reject mismatched container_id (SealRejected).
++	t.Run("snapshot-completed-code-interpreter-call-preserves-container-id", func(t *testing.T) {
++		runSnapCase := func(name, sse string) SealStatus {
++			root := filepath.Join(t.TempDir(), "r102-snap-ci-"+name)
++			launch := "review-e1020001-2222-4333-8444-555555550001"
++			sess := "11111111-2222-4333-8444-555555551021"
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s BeginReview: %v", name, err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("%s Start: %v", name, err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("%s Do: %v", name, err)
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			_ = resp.Body.Close()
++			observeStrictSSEForTest(col, []byte(sse))
++			ex.End()
++			col.Complete(true)
++			col.HandlerDone(true)
++			return SealReview(root, launch, sess)
++		}
++
++		ciItem := func(cntr string) string {
++			return fmt.Sprintf(`{"id":"ci_snap_1","type":"code_interpreter_call","status":"completed","container_id":%q,"code":"print(1)"}`, cntr)
++		}
++		finalMsg := `{"id":"msg_snap_1","type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}`
++
++		// Path A: ci_snap_1 enters doneItems ONLY via response.in_progress snapshot (no output_item.done
++		// for ci_snap_1), then finalMsg completes via output_item.done and response.completed verifies
++		// ci_snap_1 directly against doneItems.containerID (doneItemMatchesOutputItem).
++		snapToCompMatch := fmt.Sprintf(
++			"event: response.in_progress\ndata: {\"type\":\"response.in_progress\",\"response\":{\"id\":\"resp_snap_a1\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\",\"output\":[%s]}}\n\n"+
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":%s}\n\n"+
++				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_snap_a1\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[%s,%s]}}\n\n",
++			ciItem("cntr_snap_1"), finalMsg, ciItem("cntr_snap_1"), finalMsg,
++		)
++		if st := runSnapCase("snap_to_comp_match", snapToCompMatch); st != SealOK {
++			t.Fatalf("snapshot->completed matching container_id = %v, want SealOK", st)
++		}
++		snapToCompMismatch := fmt.Sprintf(
++			"event: response.in_progress\ndata: {\"type\":\"response.in_progress\",\"response\":{\"id\":\"resp_snap_a2\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\",\"output\":[%s]}}\n\n"+
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":%s}\n\n"+
++				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_snap_a2\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[%s,%s]}}\n\n",
++			ciItem("cntr_snap_1"), finalMsg, ciItem("cntr_snap_2"), finalMsg,
++		)
++		if st := runSnapCase("snap_to_comp_mismatch", snapToCompMismatch); st != SealRejected {
++			t.Fatalf("snapshot->completed mismatched container_id = %v, want SealRejected", st)
++		}
++
++		// Path B: response.in_progress snapshot -> response.output_item.done for ci_snap_1 -> response.completed.
++		snapToDoneMatch := fmt.Sprintf(
++			"event: response.in_progress\ndata: {\"type\":\"response.in_progress\",\"response\":{\"id\":\"resp_snap_b1\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\",\"output\":[%s]}}\n\n"+
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":%s}\n\n"+
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":%s}\n\n"+
++				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_snap_b1\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[%s,%s]}}\n\n",
++			ciItem("cntr_snap_1"), ciItem("cntr_snap_1"), finalMsg, ciItem("cntr_snap_1"), finalMsg,
++		)
++		if st := runSnapCase("snap_to_done_match", snapToDoneMatch); st != SealOK {
++			t.Fatalf("snapshot->output_item.done matching container_id = %v, want SealOK", st)
++		}
++		snapToDoneMismatch := fmt.Sprintf(
++			"event: response.in_progress\ndata: {\"type\":\"response.in_progress\",\"response\":{\"id\":\"resp_snap_b2\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\",\"output\":[%s]}}\n\n"+
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":%s}\n\n"+
++				"event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":%s}\n\n"+
++				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_snap_b2\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[%s,%s]}}\n\n",
++			ciItem("cntr_snap_1"), ciItem("cntr_snap_2"), finalMsg, ciItem("cntr_snap_2"), finalMsg,
++		)
++		if st := runSnapCase("snap_to_done_mismatch", snapToDoneMismatch); st != SealRejected {
++			t.Fatalf("snapshot->output_item.done mismatched container_id = %v, want SealRejected", st)
++		}
++
++		// Path C: consecutive response.in_progress snapshots MUST also reject container_id mutation.
++		snapToSnapMismatch := fmt.Sprintf(
++			"event: response.in_progress\ndata: {\"type\":\"response.in_progress\",\"response\":{\"id\":\"resp_snap_c1\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\",\"output\":[%s]}}\n\n"+
++				"event: response.in_progress\ndata: {\"type\":\"response.in_progress\",\"response\":{\"id\":\"resp_snap_c1\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\",\"output\":[%s,%s]}}\n\n"+
++				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_snap_c1\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[%s,%s]}}\n\n",
++			ciItem("cntr_snap_1"), ciItem("cntr_snap_2"), finalMsg, ciItem("cntr_snap_2"), finalMsg,
++		)
++		if st := runSnapCase("snap_to_snap_mismatch", snapToSnapMismatch); st != SealRejected {
++			t.Fatalf("snapshot->snapshot mismatched container_id = %v, want SealRejected", st)
 +		}
 +	})
 +}
