@@ -61,13 +61,39 @@ private def pairs : List String → Option (List (String × String))
   | mod :: path :: rest => ((mod, path) :: ·) <$> pairs rest
   | [_] => none
 
+def readManifest (file : String) : IO Json := do
+  let .ok value := Json.parse (← IO.FS.readFile file)
+    | throw (IO.userError "清单不是有效 JSON")
+  return value
+
+def manifestStrings (value : Json) : IO (Array String) := do
+  let .ok (items : Array String) := fromJson? value
+    | throw (IO.userError "清单需要字符串数组")
+  return items
+
+def manifestFiles (value : Json) : IO (List (String × String)) := do
+  let bad := IO.userError "文件清单需要 [模块, 路径] 二元字符串数组"
+  let .ok rows := value.getArr? | throw bad
+  let files ← rows.mapM fun row => do
+    let .ok #[.str mod, .str path] := row.getArr? | throw bad
+    return (mod, path)
+  return files.toList
+
+def fileArgs (args : List String) : IO (List (String × String)) := do
+  match args with
+  | ["--manifest", file] => manifestFiles (← readManifest file)
+  | _ =>
+    if args.contains "--manifest" then throw (IO.userError "--manifest 只接受一个文件")
+    let some files := pairs args | throw (IO.userError "需要成对的模块名与路径")
+    return files
+
 /--
 `headers <模块> <路径> ...`：逐个解析文件头，不加载导入、不精化。每个文件一行
 `["header", 路径, 模块, isModule, [[导入, 行, importAll, isMeta], ...]]`；头部白名单的发现一行
 `["finding", "headers", 路径, 行号, 红码, 说明]`；最后一行 `["result", "headers", 判定, 文件数]`。
 -/
 def headers (args : List String) : IO UInt32 := do
-  let some files := pairs args | throw (IO.userError "headers 需要成对的模块名与路径")
+  let files ← fileArgs args
   let mut red := false
   for (mod, path) in files do
     let some (ctx, header) ← readHeader path

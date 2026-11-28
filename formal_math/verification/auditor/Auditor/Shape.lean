@@ -2,6 +2,7 @@ module
 
 public import Lean
 public import Auditor.EnvGates
+import Auditor.Headers
 
 /-!
 源码形状门（#2312 第四片）：只解析、不精化。诚实作者断言，规则与「不防什么」见 `runner/README.md`。
@@ -275,11 +276,6 @@ private def readHeader (path : String) :
   if msgs.hasErrors then throw (IO.userError s!"{path}: 文件头解析失败（第 4 步应已判红）")
   return (ctx, header, ps, msgs)
 
-private def pairs : List String → Option (List (String × String))
-  | [] => some []
-  | mod :: path :: rest => ((mod, path) :: ·) <$> pairs rest
-  | [_] => none
-
 /--
 一个文件在真实构建里会加载的库模块（不含 `Init`）。真实构建按模块制加载（`Lean.importModulesCore`）：
 文件自己的直接导入全部加载；被审模块 `B` 只以「私有」级别被加载，它的导入里只有 `public import` 继续往下传。
@@ -302,7 +298,7 @@ private partial def libraries (headers : Std.HashMap Name (Array Import)) (mod :
 
 /-- `shape-plan <模块> <路径> ...`：每个文件一行 `["plan", 路径, 模块, [库模块, ...]]`。 -/
 public def plan (args : List String) : IO UInt32 := do
-  let some files := pairs args | throw (IO.userError "shape-plan 需要成对的模块名与路径")
+  let files ← FM.fileArgs args
   let mut headers : Std.HashMap Name (Array Import) := {}
   for (mod, path) in files do
     let (_, header, _, _) ← readHeader path
@@ -360,9 +356,20 @@ private def packagesFault (err : IO.Error) : IO UInt32 := do
 最后 `["result", "shape", 判定, 文件数]`。依赖缓存故障只写 `["fault", "shape", "PACKAGES", 说明]` 并退 2。
 -/
 public unsafe def shape (args : List String) : IO UInt32 := do
-  let (libs, rest) := args.span (· != "--")
-  let some files := pairs (rest.drop 1) | throw (IO.userError "shape 需要 <库模块>... -- <模块> <路径> ...")
-  if rest.isEmpty then throw (IO.userError "shape 缺少 --")
+  let (libs, files) ← match args with
+    | ["--manifest", file] => do
+      let value ← FM.readManifest file
+      let bad := IO.userError "形状清单需要 libs 与 files 两个字段"
+      let .ok obj := value.getObj? | throw bad
+      let .ok libs := value.getObjVal? "libs" | throw bad
+      let .ok files := value.getObjVal? "files" | throw bad
+      unless obj.toList.length == 2 do throw bad
+      pure ((← FM.manifestStrings libs).toList, ← FM.manifestFiles files)
+    | _ => do
+      if args.contains "--manifest" then throw (IO.userError "--manifest 只接受一个文件")
+      let (libs, rest) := args.span (· != "--")
+      if rest.isEmpty then throw (IO.userError "shape 缺少 --")
+      pure (libs, ← FM.fileArgs (rest.drop 1))
   -- 与 `HeaderSyntax.imports` 给非 prelude 文件补的隐式导入相同。
   let imports := #[({ module := `Init } : Import), { module := `Init, isMeta := true }] ++
     libs.toArray.map fun l => { module := l.toName }

@@ -5,9 +5,54 @@ else
   _fm_script=${BASH_SOURCE[0]}
 fi
 
+_fm_real_executable() {
+  local path=$1 dir next hops=0 CDPATH=
+  while [ "$hops" -lt 40 ]; do
+    dir=$(cd -P -- "${path%/*}" && pwd) || return 1
+    path=$dir/${path##*/}
+    if [ ! -L "$path" ]; then
+      [ -f "$path" ] && [ -x "$path" ] || return 1
+      printf '%s\n' "$path"
+      return
+    fi
+    next=$(readlink "$path") || return 1
+    case "$next" in /*) path=$next ;; *) path=$dir/$next ;; esac
+    hops=$((hops + 1))
+  done
+  return 1
+}
+
+_fm_real_tool() {
+  local path=$1 real dir
+  real=$(_fm_real_executable "$path") || return 1
+  for dir in "${path%/*}" "${real%/*}"; do
+    if [ "$dir" = "$elan_bin" ] || [ -e "$dir/elan" ] || [ -L "$dir/elan" ]; then
+      return 1
+    fi
+  done
+  printf '%s\n' "$real"
+}
+
+_fm_try_toolchain() {
+  local bin=$1 lean_real lean_version lake_version
+  bin=$(cd -P -- "$bin" 2>/dev/null && pwd) || return 1
+  lean_real=$(_fm_real_tool "$bin/lean") || return 1
+  # PATH 项可通过链接指向真实 lean；用真实目录里的成套工具。
+  if [ "$2" = path ]; then bin=${lean_real%/*}; fi
+  case "$bin" in *:*|*$'\n'*|*$'\r'*) return 1 ;; esac
+  [ -d "$bin/../lib/lean" ] &&
+    _fm_real_tool "$bin/lean" >/dev/null && _fm_real_tool "$bin/lake" >/dev/null || return 1
+  lean_version=$(command "$bin/lean" --version) && [[ "$lean_version" = "Lean (version $ver,"* ]] || return 1
+  lake_version=$(command "$bin/lake" --version) &&
+    [[ "$lake_version" = *"(Lean version $ver)"* || "$lake_version" = *"(Lean version $ver,"* ||
+       "$lake_version" = *"(Lean version $ver "* ]] || return 1
+  tc_bin=$bin
+  version=$lean_version
+}
+
 _fm_setup() {
   local script=$1 root lake store target actual version hash pin ver elan_home elan_bin tc_bin
-  local lean_cmd lake_cmd lake_version rest part new_path
+  local rest part physical new_path CDPATH=
   root=$(cd -P -- "$(dirname -- "$script")/.." && pwd) || return 1
   if [ ! -f "$root/formal_math/lean-toolchain" ] || [ ! -r "$root/formal_math/lean-toolchain" ]; then
     printf '%s\n' 'FM: 无法读取 formal_math/lean-toolchain。' >&2
@@ -34,37 +79,19 @@ _fm_setup() {
   elan_bin= tc_bin=
   if [ -n "$elan_home" ]; then
     case "$elan_home" in /*) ;; *) elan_home=$PWD/$elan_home ;; esac
-    elan_bin=$elan_home/bin
+    elan_bin=$(cd -P -- "$elan_home/bin" 2>/dev/null && pwd) || elan_bin=$elan_home/bin
+    _fm_try_toolchain "$elan_home/toolchains/leanprover--lean4---v$ver/bin" pinned || :
   fi
-  lean_cmd= lake_cmd=
-  if [ ! -d "$elan_bin" ]; then
-    lean_cmd=$(command -v lean) && lake_cmd=$(command -v lake) || {
-      printf '%s\n' 'FM: PATH 中必须同时有 lean 和 lake。' >&2
-      return 1
-    }
+  if [ -z "$tc_bin" ] && [ "${PATH+x}" ]; then
+    rest=$PATH:
+    while [ -n "$rest" ]; do
+      part=${rest%%:*}
+      rest=${rest#*:}
+      _fm_try_toolchain "${part:-.}" path && break
+    done
   fi
-  # 避开 Elan 代理及其版本覆盖，只校验并使用已安装的真实钉选程序。
-  if [ -d "$elan_bin" ] || [ -e "${lean_cmd%/*}/elan" ] || [ -e "${lake_cmd%/*}/elan" ]; then
-    if [ -z "$elan_home" ]; then
-      printf '%s\n' 'FM: 使用 Elan 时须设置 ELAN_HOME 或 HOME。' >&2
-      return 1
-    fi
-    tc_bin=$elan_home/toolchains/leanprover--lean4---v$ver/bin
-    lean_cmd=$tc_bin/lean
-    lake_cmd=$tc_bin/lake
-    if [ ! -x "$lean_cmd" ] || [ ! -x "$lake_cmd" ]; then
-      printf 'FM: 本地未安装钉选工具链 v%s（需要 %s 下的 lean 和 lake）。\n' "$ver" "$tc_bin" >&2
-      return 1
-    fi
-  fi
-  if ! version=$(command "$lean_cmd" --version) || [[ "$version" != "Lean (version $ver,"* ]]; then
-    printf 'FM: Lean 版本与钉选 v%s 不符：%s\n' "$ver" "$version" >&2
-    return 1
-  fi
-  if ! lake_version=$(command "$lake_cmd" --version) ||
-     [[ "$lake_version" != *"(Lean version $ver)"* && "$lake_version" != *"(Lean version $ver,"* &&
-        "$lake_version" != *"(Lean version $ver "* ]]; then
-    printf 'FM: Lake 使用的 Lean 版本与钉选 v%s 不符：%s\n' "$ver" "$lake_version" >&2
+  if [ -z "$tc_bin" ]; then
+    printf 'FM: 本地未安装钉选工具链 v%s：Elan 安装目录和 PATH 中均未找到匹配的真实 Lean/Lake。\n' "$ver" >&2
     return 1
   fi
   lake=$root/formal_math/.lake
@@ -101,7 +128,8 @@ _fm_setup() {
       while [ -n "$rest" ]; do
         part=${rest%%:*}
         rest=${rest#*:}
-        if [ "$part" != "$tc_bin" ]; then new_path=$new_path:$part; fi
+        physical=$(cd -P -- "${part:-.}" 2>/dev/null && pwd) || physical=
+        if [ "$physical" != "$tc_bin" ]; then new_path=$new_path:$part; fi
       done
     fi
     export PATH=$new_path
@@ -115,10 +143,10 @@ _fm_setup() {
 }
 
 if _fm_setup "$_fm_script"; then
-  unset -f _fm_setup
+  unset -f _fm_setup _fm_try_toolchain _fm_real_tool _fm_real_executable
   unset _fm_script
 else
-  unset -f _fm_setup
+  unset -f _fm_setup _fm_try_toolchain _fm_real_tool _fm_real_executable
   unset _fm_script
   return 1
 fi

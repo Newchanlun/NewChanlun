@@ -180,7 +180,16 @@ public unsafe def main (args : List String) : IO UInt32 := do
   let (spans, modules) ← match modules with
     | "--derived" :: file :: rest => do pure (← certificate file, rest)
     | _ => pure (#[], modules)
-  let mods := modules.toArray.map String.toName
+  let mods ← try
+    match modules with
+    | ["--manifest", file] =>
+      pure <| (← FM.manifestStrings (← FM.readManifest file)).map String.toName
+    | _ =>
+      if modules.contains "--manifest" then throw (IO.userError "--manifest 只接受一个文件")
+      pure <| modules.toArray.map String.toName
+  catch err =>
+    IO.eprintln err.toString
+    return 2
   -- 加载同一轮构建的私有分片，保留私有声明与证明体。
   let env := (← Lean.importModules (mods.map fun m => { module := m }) {}
     (level := .private)).setExporting false

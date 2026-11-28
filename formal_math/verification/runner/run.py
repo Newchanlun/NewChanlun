@@ -19,6 +19,7 @@ if not sys.flags.isolated:
     posix._exit(2)
 
 import codecs  # noqa: E402
+from collections import defaultdict, deque  # noqa: E402
 from contextlib import contextmanager  # noqa: E402
 import errno  # noqa: E402
 import hashlib  # noqa: E402
@@ -26,6 +27,7 @@ import json  # noqa: E402
 import math  # noqa: E402
 import os  # noqa: E402
 import re  # noqa: E402
+import resource  # noqa: E402
 import selectors  # noqa: E402
 import signal  # noqa: E402
 import stat  # noqa: E402
@@ -66,6 +68,12 @@ STDERR_LIMIT = 64 * 1024 * 1024
 PIPE_CHUNK_BYTES = 64 * 1024
 TMPFS_BYTES = 256 * 1024 * 1024
 BUILD_FILE_BYTES = 64 * 1024 * 1024
+PRLIMIT = b"/usr/bin/prlimit"
+SANDBOX_MAX_AS_BYTES = 64 * 1024**3  # Lean 编译 Chan.Smoke 时 32 GiB 的虚拟地址空间硬限仍不足。
+SANDBOX_MAX_NPROC = 1024
+SANDBOX_MAX_RSS_BYTES = 8 * 1024**3
+SANDBOX_MAX_PROCS = 256
+CLOSURE_MAX_STEPS = 2_000_000
 BUILD_LAKE_MAX_BYTES = 512 * 1024 * 1024
 BUILD_LAKE_MAX_INODES = 20_000
 DISK_POLL_SECONDS = 0.2
@@ -217,8 +225,54 @@ def check_disk_watch(path, max_bytes, max_inodes):
         raise Fault("BUILD_DISK_LIMIT", path, "无法核对 .lake 用量：%s" % e) from None
 
 
-def call(argv, timeout, code, tag, merge=False, disk_watch=None, *, input=None, **kw):
-    """并发读两路输出与喂入输入；超时、输出越限或磁盘越限立即杀整个进程组。"""
+def check_proc_watch(p):
+    """先取 PPid 快照，再只读本进程树的 RSS 与线程数。已退出的进程不再计费。"""
+    try:
+        children = defaultdict(list)
+        with os.scandir("/proc") as entries:
+            for entry in entries:
+                if not entry.name.isdecimal():
+                    continue
+                try:
+                    # comm 可含空格、换行和右括号；最后一个右括号才结束该字段。
+                    child_stat = read(entry.path + "/stat").rsplit(b")", 1)[1].split()
+                except (FileNotFoundError, ProcessLookupError):
+                    continue
+                children[int(child_stat[1])].append(int(entry.name))
+        rss, threads = 0, 0
+        pending = [p.pid]
+        while pending:
+            pid = pending.pop()
+            pending.extend(children.get(pid, ()))
+            try:
+                status = dict(line.split(b":", 1) for line in read(f"/proc/{pid}/status").split(b"\n")
+                              if b":" in line)
+                if b"VmRSS" not in status:
+                    # status 的 State 与内存字段并非一个快照：进程可在读取时释放地址空间。
+                    # statm 总是给出驻留页数；地址空间已释放时为零。
+                    pages = read(f"/proc/{pid}/statm").split()
+                    if len(pages) != 7:
+                        raise ValueError("statm 字段不完整")
+                    rss += int(pages[1]) * os.sysconf("SC_PAGE_SIZE")
+            except (FileNotFoundError, ProcessLookupError):
+                if pid == p.pid and p.poll() is None:
+                    raise Fault("SANDBOX", "/proc", "读不到仍在运行的沙箱根进程")
+                continue
+            if b"VmRSS" in status:
+                value, unit = status[b"VmRSS"].split()
+                if unit != b"kB":
+                    raise ValueError("VmRSS 单位不是 kB")
+                rss += int(value) * 1024
+            threads += int(status[b"Threads"])
+            if rss > SANDBOX_MAX_RSS_BYTES or threads > SANDBOX_MAX_PROCS:
+                raise Fault("RESOURCE_LIMIT", p.pid, "沙箱进程树超限：RSS %d/%d 字节，线程 %d/%d" %
+                            (rss, SANDBOX_MAX_RSS_BYTES, threads, SANDBOX_MAX_PROCS))
+    except (OSError, IndexError, KeyError, ValueError) as e:
+        raise Fault("SANDBOX", "/proc", "无法核对沙箱进程树：%s" % e) from None
+
+
+def call(argv, timeout, code, tag, merge=False, disk_watch=None, *, proc_watch=False, input=None, startup_fd=None, **kw):
+    """并发读两路输出与喂入输入；超时或越限立即杀整个进程组。"""
     data = memoryview(input) if input is not None else None
     if merge and data is not None:
         raise ValueError("合并构建日志的子进程不接受标准输入")
@@ -226,7 +280,8 @@ def call(argv, timeout, code, tag, merge=False, disk_watch=None, *, input=None, 
         p = subprocess.Popen(argv, start_new_session=True, stdin=subprocess.PIPE if data else subprocess.DEVNULL,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else subprocess.PIPE, **kw)
     except OSError as e:
-        raise Fault(code, argv[0], "%s: %s" % (type(e).__name__, e.strerror or e))
+        raise Fault("SANDBOX" if startup_fd is not None else code, argv[0],
+                    "%s: %s" % (type(e).__name__, e.strerror or e))
     STATE["child"] = p
     deadline = time.monotonic() + timeout
     next_scan = 0.0
@@ -242,15 +297,18 @@ def call(argv, timeout, code, tag, merge=False, disk_watch=None, *, input=None, 
             offset = 0
             while True:
                 now = time.monotonic()
-                if disk_watch and now >= next_scan:
-                    check_disk_watch(*disk_watch)
+                if (proc_watch or disk_watch) and now >= next_scan:
+                    if proc_watch:
+                        check_proc_watch(p)
+                    if disk_watch:
+                        check_disk_watch(*disk_watch)
                     next_scan = time.monotonic() + DISK_POLL_SECONDS
                 left = deadline - time.monotonic()
                 if left <= 0:
-                    raise Fault(code, argv[0], "超时（%d 秒）" % timeout)
+                    raise Fault(code, argv[0], "超时（%g 秒）" % timeout)
                 if not sel.get_map() and p.poll() is not None:
                     break
-                delay = min(left, max(0, next_scan - time.monotonic())) if disk_watch else left
+                delay = min(left, max(0, next_scan - time.monotonic())) if proc_watch or disk_watch else left
                 if not sel.get_map():
                     try:
                         p.wait(timeout=delay)
@@ -531,7 +589,17 @@ def inside(a, b):
     return a == b or a.startswith(b.rstrip(os.sep) + os.sep)
 
 
+def bad_search_path(path):
+    return any(ch in path for ch in ":\r\n\0")
+
+
 # ---- 沙箱 ----
+
+def kernel_limit(option, kind, wanted):
+    _, hard = resource.getrlimit(kind)
+    effective = wanted if hard == resource.RLIM_INFINITY else min(wanted, hard)
+    return b"--%s=%d:%d" % (option, effective, effective)
+
 
 def sandbox_mounts(ctx, binds):
     """空根只挂系统运行所需路径和当前步骤的输入；不从宿主机根目录继承任何东西。"""
@@ -562,15 +630,32 @@ def sandbox(ctx, argv, binds, env, cwd, timeout, code, tag, merge=False, disk_wa
     args = sandbox_mounts(ctx, binds)
     args.append(b"--clearenv")
     base = {"HOME": "/tmp/home", "TMPDIR": "/tmp", "LANG": "C.UTF-8",
+            "LEAN_NUM_THREADS": "4",
             "PATH": os.path.join(ctx.prefix, "bin") + ":/usr/bin:/bin"}
     for key, value in {**base, **env}.items():
         args += [b"--setenv", fs(key), fs(value)]
-    args += [b"--unshare-all", b"--die-with-parent", b"--new-session", b"--chdir", fs(cwd), b"--"]
-    if disk_watch is not None:
-        args += [b"/usr/bin/prlimit", b"--fsize=%d:%d" % (BUILD_FILE_BYTES, BUILD_FILE_BYTES), b"--"]
-    args += [fs(a) for a in argv]
-    p = call(args, timeout, code, tag, merge=merge, disk_watch=disk_watch,
-             env={"PATH": GIT_ENV["PATH"]})
+    limits = [kernel_limit(b"as", resource.RLIMIT_AS, SANDBOX_MAX_AS_BYTES),
+              kernel_limit(b"nproc", resource.RLIMIT_NPROC, SANDBOX_MAX_NPROC),
+              kernel_limit(b"fsize", resource.RLIMIT_FSIZE, BUILD_FILE_BYTES)]
+    # prlimit 失败不会启动 bwrap；独立的 bwrap 回执区分启动故障和命令自身的退出码。
+    info, writer = os.pipe2(os.O_CLOEXEC | os.O_NONBLOCK)
+    try:
+        args += [b"--info-fd", fs(str(writer)), b"--unshare-all", b"--die-with-parent", b"--new-session",
+                 b"--chdir", fs(cwd), b"--", *(fs(a) for a in argv)]
+        p = call([PRLIMIT, *limits, b"--", *args], timeout, code, tag, merge=merge, disk_watch=disk_watch,
+                 proc_watch=True, startup_fd=info, pass_fds=(writer,), env={"PATH": GIT_ENV["PATH"]})
+        os.close(writer)
+        writer = None
+        try:
+            started = bool(os.read(info, 4096))
+        except BlockingIOError:
+            started = False
+        if not started:
+            raise Fault("SANDBOX", argv[0], "prlimit 或 bwrap 未完成启动（退出 %d）" % p.returncode)
+    finally:
+        if writer is not None:
+            os.close(writer)
+        os.close(info)
     if p.returncode >= 128 or p.returncode < 0:
         raise Fault("SIGNAL", argv[0], "沙箱内进程被信号终止（退出 %d）" % p.returncode)
     return p
@@ -703,7 +788,7 @@ def utf8_chunks(chunks, rel, reds):
 
 # ---- 第 3 步：构建审计程序（受信目录，来源与配置都取自受信提交） ----
 
-def resolve_toolchain(pin):
+def resolve_toolchain(pin, repo_paths=()):
     """只查已安装目录；不向 PATH 里的 Elan 代理询问 prefix。"""
     m = re.fullmatch(rb"leanprover/lean4:v([0-9][0-9A-Za-z.-]*)\n?", pin)
     if not m:
@@ -715,10 +800,18 @@ def resolve_toolchain(pin):
 
     def is_proxy(path):
         real = os.path.realpath(path)
-        return (elan_bin is not None and inside(real, elan_bin)) or any(
+        return (elan_bin is not None and any(inside(p, elan_bin) for p in (os.path.abspath(path), real))) or any(
             os.path.lexists(os.path.join(os.path.dirname(p), "elan")) for p in (path, real))
 
+    def overlaps_repo(*paths):
+        return any(inside(p, g) or inside(g, p) for path in paths
+                   for p in (os.path.abspath(path), os.path.realpath(path)) for g in repo_paths)
+
     def matches(prefix):
+        lean, lake = (os.path.join(prefix, "bin", name) for name in ("lean", "lake"))
+        if overlaps_repo(prefix, lean, lake) or bad_search_path(os.path.realpath(prefix)):
+            return False
+        prefix = os.path.realpath(prefix)
         lean, lake = (os.path.join(prefix, "bin", name) for name in ("lean", "lake"))
         if not os.path.isdir(os.path.join(prefix, "lib", "lean")) or not all(
                 os.path.isfile(p) and os.access(p, os.X_OK) and not is_proxy(p) for p in (lean, lake)):
@@ -737,12 +830,13 @@ def resolve_toolchain(pin):
             return False
 
     if elan_home:
-        prefix = os.path.realpath(os.path.join(elan_home, "toolchains", "leanprover--lean4---v" + version))
-        if os.path.isdir(prefix) and matches(prefix):
-            return prefix
+        prefix = os.path.join(elan_home, "toolchains", "leanprover--lean4---v" + version)
+        if matches(prefix):
+            return os.path.realpath(prefix)
     for folder in os.get_exec_path():
         candidate = os.path.join(folder, "lean")
-        if not os.path.isfile(candidate) or not os.access(candidate, os.X_OK) or is_proxy(candidate):
+        if overlaps_repo(candidate, os.path.join(folder, "lake")) or not os.path.isfile(candidate) or \
+                not os.access(candidate, os.X_OK) or is_proxy(candidate):
             continue
         prefix = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(candidate)), ".."))
         if matches(prefix):
@@ -760,7 +854,7 @@ def step_auditor(ctx):
     toolchain = read(os.path.join(ctx.audited, "lean-toolchain"))
     if not os.path.isfile(os.path.join(pkg, "lean-toolchain")) or read(os.path.join(pkg, "lean-toolchain")) != toolchain:
         raise Fault("TOOLCHAIN_MISMATCH", b"auditor/lean-toolchain", "审计程序与被审包的工具链文件不同")
-    ctx.prefix = resolve_toolchain(toolchain)
+    ctx.prefix = resolve_toolchain(toolchain, ctx.repo_paths)
     lake = os.path.join(ctx.prefix, "bin", "lake")
     home = os.path.join(ctx.workdir, "home")
     mkdir(home, 0o700)
@@ -773,15 +867,28 @@ def step_auditor(ctx):
     return [], "binary=%s sha256=%s" % (ctx.auditor, digest)
 
 
-def run_auditor(ctx, command, binds, env, timeout, expect=None):
+def manifest_args(ctx, name, value):
+    filename = name + "-manifest.json"
+    write_files(ctx.trusted_dir, [(filename, json.dumps(value, separators=(",", ":")).encode())])
+    path = os.path.join(ctx.trusted_dir, filename)
+    os.chmod(path, 0o444)
+    return ["--manifest", path]
+
+
+def run_auditor(ctx, command, binds, env, timeout, expect=None, header_budget=None):
     """在沙箱里跑受信审计程序，逐行严格解析 JSON；退出码只用于核对，不用于下结论。
     expect：这次调用应审过的模块数，缺省为 git 树里的全部内容文件数（第 5 步每组只审一部分）。"""
+    if header_budget is not None:
+        header_budget.spend()
+        timeout = header_budget.deadline - time.monotonic()
     p = sandbox(ctx, [ctx.auditor, command, *ctx.auditor_args], binds, env, ctx.audited, timeout,
-                "AUDITOR", command)
+                "HEADER_LIMIT" if header_budget is not None else "AUDITOR", command)
     if not p.stdout.endswith(b"\n"):
         raise Fault("AUDITOR_OUTPUT", command, "审计程序输出没有以换行结尾（退出 %d）" % p.returncode)
     rows, findings, result, start = [], [], None, 0
     while start < len(p.stdout):
+        if header_budget is not None:
+            header_budget.spend()
         end = p.stdout.index(b"\n", start)
         row = strict_json(p.stdout[start:end], "AUDITOR_OUTPUT", command)
         start = end + 1
@@ -861,18 +968,120 @@ def allowed_edge(src, dst, local, transitive=False):
     return b not in {"ChanChallenge", "ChanDyn", "ChanTest"}
 
 
+class HeaderBudget:
+    def __init__(self):
+        self.deadline = time.monotonic() + TIMEOUT["headers"]
+        self.steps = 0
+
+    def spend(self, count=1):
+        self.steps += count
+        if self.steps > CLOSURE_MAX_STEPS or time.monotonic() >= self.deadline:
+            raise Fault("HEADER_LIMIT", "headers", "头部检查工作量或时限超出（%d/%d 步）" %
+                        (self.steps, CLOSURE_MAX_STEPS))
+
+
+def import_closure(graph, mod_of, local, budget):
+    rev_graph = {m: [] for m in graph}
+    lanes = defaultdict(list)
+    for path, module in mod_of.items():
+        budget.spend()
+        lanes[lane(module)].append((path, module))
+        for dst, _ in graph.get(module, ()):
+            budget.spend()
+            rev_graph.setdefault(dst, []).append(module)
+
+    reds = []
+    for sources in lanes.values():
+        rep = sources[0][1]
+        witnesses = {}
+        routes = defaultdict(list)
+        pending = deque()
+
+        def remember(node, target, via):
+            seen = witnesses.setdefault(node, [])
+            if len(seen) < 2 and target not in seen:
+                seen.append(target)
+                routes[via].append((node, target))
+                pending.append((node, target))
+
+        for target in rev_graph:
+            budget.spend()
+            if not allowed_edge(rep, target, local, transitive=True):
+                remember(target, target, None)
+        # 每点至多传播两个不同见证，保留见证路径以区分经过源模块的回边。
+        while pending:
+            node, target = pending.popleft()
+            for importer in rev_graph[node]:
+                budget.spend()
+                remember(importer, target, (node, target))
+
+        entered, exited = {}, {}
+        walk = [(root, False) for root in routes.get(None, ())]
+        while walk:
+            budget.spend()
+            node, leaving = walk.pop()
+            if leaving:
+                exited[node] = len(entered)
+            else:
+                entered[node] = len(entered)
+                walk.append((node, True))
+                walk.extend((child, False) for child in routes.get(node, ()))
+
+        for path, module in sources:
+            without_source = None
+            for dst, line in graph.get(module, ()):
+                budget.spend()
+                target_found = None
+                returns_to_source = False
+                for target in witnesses.get(dst, ()):
+                    root = (module, target)
+                    if target == module or (root in entered and
+                            entered[root] <= entered[dst, target] < exited[root]):
+                        returns_to_source = True
+                    else:
+                        target_found = target
+                        break
+                # 只有见证路径构成环时，才为这个源补算一次去掉它的传播；
+                # 同一源的全部回边复用结果，并仍受同一工作量限制。
+                if target_found is None and returns_to_source and dst != module:
+                    if without_source is None:
+                        without_source = {}
+                        queue = deque()
+                        for seed, _ in routes[None]:
+                            budget.spend()
+                            if seed != module:
+                                without_source[seed] = seed
+                                queue.append(seed)
+                        while queue:
+                            node = queue.popleft()
+                            for importer in rev_graph[node]:
+                                budget.spend()
+                                if importer != module and importer not in without_source:
+                                    without_source[importer] = without_source[node]
+                                    queue.append(importer)
+                    target_found = without_source.get(dst)
+                if target_found is not None:
+                    reds.append(("IMPORT_CLOSURE", "formal_math/%s:%d" % (path, line),
+                                 f"经 {dst} 间接导入 {target_found}"))
+    return reds
+
+
 def step_headers(ctx):
-    ctx.auditor_args = [x for rel, mod in zip(ctx.content, ctx.modules) for x in (mod, rel)]
-    binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.auditor, ctx.auditor)]
-    findings, rows = run_auditor(ctx, "headers", binds, {}, TIMEOUT["headers"])
+    budget = HeaderBudget()
+    mod_of = dict(zip(ctx.content, ctx.modules))
+    ctx.auditor_args = manifest_args(ctx, "headers", [(mod, rel) for rel, mod in mod_of.items()])
+    binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
+    findings, rows = run_auditor(ctx, "headers", binds, {}, TIMEOUT["headers"], header_budget=budget)
     source = {}
     for row in rows:
-        if not (isinstance(row, list) and len(row) == 5 and row[0] == "header" and row[1] in ctx.content and
-                row[1] not in source and row[2] == ctx.modules[ctx.content.index(row[1])] and
+        budget.spend()
+        if not (isinstance(row, list) and len(row) == 5 and row[0] == "header" and isinstance(row[1], str) and
+                row[1] in mod_of and row[1] not in source and row[2] == mod_of[row[1]] and
                 isinstance(row[3], bool) and isinstance(row[4], list) and
                 all(isinstance(i, list) and len(i) == 4 and isinstance(i[0], str) and type(i[1]) is int and
                     isinstance(i[2], bool) and isinstance(i[3], bool) for i in row[4])):
             raise Fault("AUDITOR_OUTPUT", "headers", "头部记录无法解读")
+        budget.spend(len(row[4]))
         source[row[1]] = (row[3], [(dst, line, import_all) for dst, line, import_all, _ in row[4]])
     unparsed = {f[2] for f in findings if f[4] == "HEADER_PARSE"}
     if source.keys() | unparsed != set(ctx.content) or source.keys() & unparsed:
@@ -881,11 +1090,12 @@ def step_headers(ctx):
     local = set(ctx.modules)
     graph = {}
     for path, (is_module, imports) in source.items():
-        module = ctx.modules[ctx.content.index(path)]
+        module = mod_of[path]
         graph[module] = []
         if not is_module:
             continue  # MODULE_FIRST 已由审计程序报出。
         for dst, line, _ in imports:
+            budget.spend()
             graph[module].append((dst, line))
             where = "formal_math/%s:%d" % (path, line)
             if dst == "Mathlib":
@@ -893,31 +1103,19 @@ def step_headers(ctx):
             elif not allowed_edge(module, dst, local):
                 reds.append(("IMPORT_EDGE", where, f"禁止导入 {dst}"))
     if reds:
+        budget.spend(0)
         return reds, ""
-    for path in ctx.content:
-        module = ctx.modules[ctx.content.index(path)]
-        for dst, line in graph.get(module, ()):
-            pending, seen = [dst], {module}
-            while pending:
-                target = pending.pop()
-                if target in seen:
-                    continue
-                seen.add(target)
-                if not allowed_edge(module, target, local, transitive=True):
-                    reds.append(("IMPORT_CLOSURE", "formal_math/%s:%d" % (path, line), f"经 {dst} 间接导入 {target}"))
-                    break
-                pending.extend(imported for imported, _ in graph.get(target, ()))
-    return reds, "%d 个文件头" % len(source)
+    return import_closure(graph, mod_of, local, budget), "%d 个文件头" % len(source)
 
 
 # ---- 第 5 步：源码形状（第四片） ----
 
-def shape_rows(rows, kind, width, files, ctx):
+def shape_rows(rows, kind, width, files):
     """第 5 步审计程序的非发现行：标签、路径（本组请求的文件）、模块（与路径对应）、width 个非负整数。"""
     out = []
     for row in rows:
-        if not (isinstance(row, list) and len(row) == 3 + width and row[0] == kind and row[1] in files and
-                row[2] == ctx.modules[ctx.content.index(row[1])] and
+        if not (isinstance(row, list) and len(row) == 3 + width and row[0] == kind and isinstance(row[1], str) and
+                row[1] in files and row[2] == files[row[1]] and
                 all(type(x) is int and x >= 0 for x in row[3:])):
             raise Fault("AUDITOR_OUTPUT", "shape", "%s 行无法解读" % kind)
         out.append(row)
@@ -935,12 +1133,13 @@ def step_shape(ctx):
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
     env = {"LEAN_PATH": ":".join(search), "LEAN_SYSROOT": ctx.prefix,
            "LEAN_SRC_PATH": ":".join([*sources, os.path.join(lean_src, "lake"), lean_src])}
-    ctx.auditor_args = [x for rel, mod in zip(ctx.content, ctx.modules) for x in (mod, rel)]
+    mod_of = dict(zip(ctx.content, ctx.modules))
+    ctx.auditor_args = manifest_args(ctx, "shape-plan", [(mod, rel) for rel, mod in mod_of.items()])
     findings, rows = run_auditor(ctx, "shape-plan", binds, env, TIMEOUT["shape"])
     groups, planned = {}, set()
     for row in rows:
-        if findings or not (isinstance(row, list) and len(row) == 4 and row[0] == "plan" and row[1] in ctx.content and
-                            row[1] not in planned and row[2] == ctx.modules[ctx.content.index(row[1])] and
+        if findings or not (isinstance(row, list) and len(row) == 4 and row[0] == "plan" and isinstance(row[1], str) and
+                            row[1] in mod_of and row[1] not in planned and row[2] == mod_of[row[1]] and
                             isinstance(row[3], list) and all(isinstance(x, str) and x and "\0" not in x and
                                                              not x.startswith("-") for x in row[3])):
             raise Fault("AUDITOR_OUTPUT", "shape-plan", "分组行无法解读")
@@ -949,13 +1148,15 @@ def step_shape(ctx):
     if planned != set(ctx.content):
         raise Fault("AUDITOR_OUTPUT", "shape-plan", "分组行与请求的文件不一一对应")
     reds, seen, commands, cert = [], set(), 0, []
-    for libs, files in sorted(groups.items()):
-        ctx.auditor_args = [*libs, "--", *(x for rel in files for x in (ctx.modules[ctx.content.index(rel)], rel))]
+    for i, (libs, paths) in enumerate(sorted(groups.items())):
+        files = {rel: mod_of[rel] for rel in paths}
+        ctx.auditor_args = manifest_args(ctx, f"shape-group-{i}",
+                                         {"libs": libs, "files": [(mod, rel) for rel, mod in files.items()]})
         findings, rows = run_auditor(ctx, "shape", binds, env, TIMEOUT["shape"], expect=len(files))
-        done = shape_rows([r for r in rows if r[:1] == ["file"]], "file", 1, files, ctx)
+        done = shape_rows([r for r in rows if r[:1] == ["file"]], "file", 1, files)
         if sorted(r[1] for r in done) != sorted(files) or any(f[2] not in files for f in findings):
             raise Fault("AUDITOR_OUTPUT", "shape", "文件行与本组请求的文件不一一对应")
-        cert += [[r[2], *r[3:]] for r in shape_rows([r for r in rows if r[:1] != ["file"]], "derive", 4, files, ctx)]
+        cert += [[r[2], *r[3:]] for r in shape_rows([r for r in rows if r[:1] != ["file"]], "derive", 4, files)]
         commands += sum(r[3] for r in done)
         seen.update(files)
         reds += [(f[4], "formal_math/%s:%s" % (f[2], f[3]), f[5]) for f in findings]
@@ -1085,7 +1286,7 @@ def step_env(ctx):
         raise Fault("CERTIFICATE", certificate, "派生证书必须在受信目录下")
     search = [os.path.join(ctx.packages, n, ".lake", "build", "lib", "lean") for n in ctx.package_names]
     search.append(os.path.join(ctx.audited, ".lake", "build", "lib", "lean"))
-    ctx.auditor_args = (["--derived", certificate] if certificate else []) + ctx.modules
+    ctx.auditor_args = ["--derived", certificate, *manifest_args(ctx, "env", ctx.modules)]
     binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
     env = {"LEAN_PATH": ":".join(search), "LEAN_SYSROOT": ctx.prefix}
@@ -1134,6 +1335,10 @@ def prepare(argv):
     ctx.bootstrap = b"--bootstrap-trusted-from" in opts
     ctx.trusted = commit(ctx, opts[b"--bootstrap-trusted-from"]) if ctx.bootstrap else ctx.base
     ctx.workdir, ctx.packages = (os.path.realpath(os.fsdecode(opts[k])) for k in (b"--workdir", b"--packages"))
+    if bad_search_path(ctx.workdir):
+        raise Fault("WORKDIR", ctx.workdir, "工作目录路径不得含冒号（Lean 搜索路径以冒号分隔）、换行或 NUL")
+    if bad_search_path(ctx.packages):
+        raise Fault("PACKAGES", ctx.packages, "依赖目录路径不得含冒号（Lean 搜索路径以冒号分隔）、换行或 NUL")
     ctx.repo_paths = [os.fsdecode(ctx.repo)]
     for flag, ok in ((b"--show-toplevel", (0, 128)), (b"--absolute-git-dir", (0,)), (b"--git-common-dir", (0,))):
         rc, out = git(ctx, b"rev-parse", flag, ok=ok)

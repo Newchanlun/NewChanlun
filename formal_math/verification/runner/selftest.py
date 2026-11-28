@@ -41,7 +41,7 @@ GIT_ID = {"GIT_AUTHOR_NAME": "FM 自测", "GIT_AUTHOR_EMAIL": "fm-fixture@exampl
 M = "module\n\npublic section\n\n"
 
 DRIVER = r'''
-import importlib.util, json, os, re, sys
+import importlib.util, json, os, re, resource, sys
 spec = importlib.util.spec_from_file_location("fm_run", sys.argv[1])
 run = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(run)
@@ -92,6 +92,60 @@ def probe(ctx, step, binds, env, cwd):
                             "paths": dict(line.split() for line in paths.stdout.decode().splitlines())}) + "\n")
 
 def patched(ctx, cmd, binds, env, cwd, *a, **k):
+    if mode in ("limits", "limits-host"):
+        wanted = ((resource.RLIMIT_AS, 64 * 1024**3), (resource.RLIMIT_NPROC, 1024),
+                  (resource.RLIMIT_FSIZE, 64 * 1024**2))
+        expected = []
+        for kind, ceiling in wanted:
+            _, hard = resource.getrlimit(kind)
+            value = ceiling if hard == resource.RLIM_INFINITY else min(hard, ceiling)
+            if mode == "limits-host":
+                value = min(value, ceiling * 3 // 4)
+                resource.setrlimit(kind, (value, value))
+            expected.append((kind, value))
+        script = "import resource; print([resource.getrlimit(k) for k in %r])" % [k for k, _ in wanted]
+        observed = orig(ctx, ["/usr/bin/python3", "-I", "-c", script], binds, env, cwd, 10, "SANDBOX", "limits")
+        value = [(n, n) for _, n in expected]
+        if observed.returncode or observed.stdout.strip().decode() != repr(value):
+            raise run.Fault("PROBE", "limits", "内核限额实测不符：" + str(observed.stdout))
+        run.emit(2, "LOG", "limits", (cmd[1] if cmd[0] == ctx.auditor else cmd[0]) + ": " + repr(value))
+    if mode in ("proc-rss", "proc-threads") and cmd[:2] == ["lake", "build"]:
+        child = """import sys, threading, time
+memory = bytearray(24 * 1024**2) if sys.argv[1] == "proc-rss" else None
+if memory is None:
+    for _ in range(8):
+        threading.Thread(target=time.sleep, args=(4,), daemon=True).start()
+print("descendant-ready", flush=True)
+time.sleep(1.5)
+open(".lake/descendant-survived", "w").close()
+"""
+        script = ("import subprocess, sys\nchild = %r\n" % child +
+                  "workers = [subprocess.Popen([sys.executable, '-I', '-c', child, sys.argv[1]]) for _ in range(3)]\n"
+                  "for worker in workers: worker.wait()\n")
+        return orig(ctx, ["/usr/bin/python3", "-I", "-c", script, mode], binds, env, cwd, *a, **k)
+    if mode in ("manifest", "manifest-large") and cmd[0] == ctx.auditor:
+        suffix = ["--derived", ctx.certificate] if cmd[1] == "env" else []
+        path = cmd[-1]
+        if len(cmd) != 4 + len(suffix) or cmd[2:-1] != [*suffix, "--manifest"] or \
+                os.path.dirname(path) != ctx.trusted_dir or os.stat(path).st_mode & 0o222 or \
+                ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir) not in binds:
+            raise run.Fault("PROBE", "manifest", "审计命令未使用只读清单或 argv 不是常数长度")
+        value = json.loads(run.read(path))
+        expected = {"headers": list(zip(ctx.modules, ctx.content)), "shape-plan": list(zip(ctx.modules, ctx.content)),
+                    "env": ctx.modules}
+        if cmd[1] != "shape" and value != json.loads(json.dumps(expected[cmd[1]])):
+            raise run.Fault("PROBE", "manifest", "清单没有涵盖全部模块")
+        if mode == "manifest-large" and sum(len(x) + 1 for row in value for x in row) <= os.sysconf("SC_ARG_MAX"):
+            raise run.Fault("PROBE", "manifest", "大清单没有超过 ARG_MAX")
+        if mode == "manifest":
+            malformed = {"headers": '[["Mod", "Path", "extra"]]', "shape-plan": '[["Mod", 7]]',
+                         "shape": '{"libs":[],"files":[],"extra":[]}', "env": '["Mod", false]'}
+            bad = path + ".bad"
+            run.write_files(ctx.trusted_dir, [(os.path.basename(bad), malformed[cmd[1]].encode())])
+            invalid = orig(ctx, [*cmd[:-1], bad], binds, env, cwd, *a, **k)
+            if invalid.returncode != 2 or invalid.stdout:
+                raise run.Fault("PROBE", "manifest", "畸形清单没有退 2：" + cmd[1])
+        run.emit(2, "LOG", "selftest", cmd[1] + " manifest argv=" + str(len(cmd)))
     if mode == "build-output-limit" and cmd[:2] == ["lake", "build"]:
         cmd = ["/bin/sh", "-c", "printf 'short line\\n' >&2; head -c 1048576 /dev/zero; sleep 8"]
         return orig(ctx, cmd, binds, env, cwd, *a, **k)
@@ -150,6 +204,38 @@ if mode == "timeout":
     run.TIMEOUT["build"] = 30
 if mode == "build-output-limit":
     run.BUILD_LOG_LIMIT = 8192
+if mode == "proc-rss":
+    run.SANDBOX_MAX_RSS_BYTES = 64 * 1024**2
+if mode == "proc-threads":
+    run.SANDBOX_MAX_PROCS = 16
+if mode.startswith("prlimit-"):
+    if mode == "prlimit-missing":
+        run.PRLIMIT = b"/no-such-fm-prlimit"
+    else:
+        real_limit = run.kernel_limit
+        run.kernel_limit = lambda option, *args: b"--invalid-limit" if option == b"as" else real_limit(option, *args)
+if mode == "proc-unreadable":
+    real_read = run.read
+    def blocked(path):
+        if str(path).startswith("/proc/"):
+            raise PermissionError("测试：宿主 /proc 不可读")
+        return real_read(path)
+    run.read = blocked
+if mode == "proc-status-race":
+    real_read = run.read
+    observed = []
+    def racing(path):
+        data = real_read(path)
+        if str(path).startswith("/proc/"):
+            if path.endswith("/status"):
+                return b"\n".join(line for line in data.split(b"\n") if not line.startswith(b"VmRSS:"))
+            if path.endswith("/statm") and not observed:
+                observed.append(True)
+                run.emit(2, "LOG", "selftest", "已核对 statm 驻留页")
+        return data
+    run.read = racing
+if mode == "closure-budget":
+    run.CLOSURE_MAX_STEPS = 160
 if mode in ("disk-bytes", "disk-inodes"):
     run.TIMEOUT["build"] = 10
     if mode == "disk-bytes":
@@ -180,6 +266,18 @@ if mode == "late-signal":
         return ok
     run.finish = finish
 steps = list(run.STEP_FUNCS)
+if mode == "manifest-large":
+    def large_headers(ctx):
+        prefix = "Chan/" + "/".join(["Long" + "x" * 96] * 4)
+        count = os.sysconf("SC_ARG_MAX") // (2 * len(prefix)) + 1
+        files = {f"{prefix}/M{i}.lean": b"module\n" for i in range(count)}
+        files["ChanChallenge/Last.lean"] = b"module\nimport Chan.Defs.Deep\n"
+        files["Chan/Defs/Deep.lean"] = b"module\nimport Std.Data\n"
+        run.write_files(ctx.audited, files.items())
+        ctx.content = list(files)
+        ctx.modules = [p[:-5].replace("/", ".") for p in files]
+        return run.step_headers(ctx)
+    steps[3] = large_headers
 if mode in ("long-red", "long-fault"):
     def long_object(_):
         path = "formal_math/Chan/" + "X" * 390 + ".lean"
@@ -348,6 +446,7 @@ class Suite:
         # run_path 会临时改 sys 模块状态；在启动用例线程前只加载一次。
         runner = runpy.run_path(RUN)
         self.sandbox, self.resolve_toolchain = runner["sandbox"], runner["resolve_toolchain"]
+        self.manifest_args = runner["manifest_args"]
 
     def warm_auditor(self):
         """语料用例共用的审计程序预编译产物；骨架用例每次都在受信目录里从头构建。"""
@@ -900,7 +999,7 @@ def skeleton(s):
                     row = json.loads(line)
                     seen[row["step"]] = row
         allowed = {"HOME", "TMPDIR", "LANG", "PATH", "PWD", "SHLVL", "_", "OLDPWD", "LEAN_PATH", "LEAN_SYSROOT",
-                   "LEAN_SRC_PATH"}
+                   "LEAN_SRC_PATH", "LEAN_NUM_THREADS"}
 
         def facts(step):
             lines = seen.get(step, {}).get("lines", [])
@@ -1324,6 +1423,127 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             ok = check("S46 锁文件数字 " + token.decode() + " 溢出：第 7 步 INPUT 退 2", good, r) and ok
         return ok
 
+    @case("S47")
+    def _():
+        ok = True
+        for mode in ("limits", "limits-host"):
+            strict_host = mode == "limits-host"
+            r = s.run("S47-" + mode, lite_green, lite=True, mode=mode,
+                      extra=["--until", "4"] if strict_host else [])
+            seen = re.findall(r"^FM LOG limits (\S+): (.+)$", r["err"], re.M)
+            if strict_host:
+                good = r["rc"] == 2 and not r["faults"] and "FM RESULT PARTIAL " in r["out"] and len(seen) == 1
+            else:
+                good = r["rc"] == 0 and {name for name, _ in seen} == {"headers", "shape-plan", "shape", "lean", "lake", "env"}
+            ok = check("S47 " + mode + "：实读 AS/NPROC/FSIZE 软硬限制", good, r,
+                       seen[0][1] if seen else "") and ok
+        for mode in ("prlimit-missing", "prlimit-failed", "proc-unreadable"):
+            r = s.run("S47-" + mode, lite_green, lite=True, mode=mode)
+            good = r["rc"] == 2 and r["faults"] == ["SANDBOX"] and r["steps"][-1:] == [("4", "headers", "FAULT")]
+            ok = check("S47 " + mode + "：沙箱无法确认资源限制，停止流水线", good, r) and ok
+        for mode in ("proc-rss", "proc-threads"):
+            r = s.run("S47-" + mode, lite_green, lite=True, mode=mode, keep=True)
+            try:
+                took = re.search(r"^FM STEP 6 build FAULT ([\d.]+)s", r["out"], re.M)
+                if took:
+                    time.sleep(max(0, 1.6 - float(took[1])))
+                good = r["rc"] == 2 and r["faults"] == ["RESOURCE_LIMIT"] and took and float(took[1]) < 1.5 and \
+                    "descendant-ready" in r["err"] and \
+                    not os.path.exists(os.path.join(r["work"], "audited/.lake/descendant-survived"))
+                detail = next((line for line in r["err"].splitlines() if " RESOURCE_LIMIT " in line), "")
+                ok = check("S47 " + mode + "：聚合超限立刻清空沙箱进程树", good, r, detail) and ok
+            finally:
+                rmtree(r["work"])
+        return ok
+
+    @case("S48")
+    def _():
+        ok = True
+        for sep, name in ((":", "冒号"), ("\n", "换行")):
+            work = s.workdir("S48-work") + sep + "invalid"
+            packages = s.workdir("S48-packages") + sep + "invalid"
+            os.mkdir(packages)
+            for field, kw in (("WORKDIR", {"workdir": work}), ("PACKAGES", {"packages": packages})):
+                r = s.run("S48-" + field, lite_green, lite=True, **kw)
+                good = r["rc"] == 2 and r["faults"] == [field] and not r["steps"] and "FM RESULT FAULT prepare " in r["out"]
+                ok = check(f"S48 {field} 含{name}：启动阶段拒绝", good, r) and ok
+        return ok
+
+    @case("S47b")
+    def _():
+        r = s.run("S47b-proc-status-race", lite_green, lite=True, mode="proc-status-race")
+        return check("S47b status 读取期间 VmRSS 消失：以 statm 补核，不误报 SANDBOX",
+                     r["rc"] == 0 and "已核对 statm 驻留页" in r["err"], r)
+
+    @case("S49")
+    def _():
+        r = s.run("S49-all-commands", lite_green, lite=True, mode="manifest")
+        seen = dict(re.findall(r"^FM LOG selftest (\S+) manifest argv=(\d+)$", r["err"], re.M))
+        ok = check("S49 四个审计入口 argv 恒短、拒绝畸形清单", r["rc"] == 0 and
+                   seen == {"headers": "4", "shape-plan": "4", "shape": "4", "env": "6"}, r)
+        r = s.run("S49-over-argmax", lite_green, lite=True, mode="manifest-large")
+        good = r["rc"] == 1 and r["pairs"] == {("IMPORT_CLOSURE", "formal_math/ChanChallenge/Last.lean:2")} and \
+            "经 Chan.Defs.Deep 间接导入 Std.Data" in r["out"] and last_step(r) == "headers"
+        return check("S49 清单超过 ARG_MAX：仍查出末尾模块的传递导入违规", good, r) and ok
+
+    @case("S50")
+    def _():
+        pin = read(os.path.join(FM, "lean-toolchain"))
+        real = s.resolve_toolchain(pin)
+        repo = Repo(s.workdir("S50-repo"))
+        head = repo.commit(s.lite_files)
+        elan = os.path.join(repo.path, "elan")
+        planted = os.path.join(elan, "toolchains", "leanprover--lean4---" + pin.decode().strip().split(":")[1])
+        marker = os.path.join(repo.path, "version-ran")
+
+        def install_fake(prefix):
+            os.makedirs(os.path.join(prefix, "lib", "lean"))
+            os.makedirs(os.path.join(prefix, "bin"))
+            for name in ("lean", "lake"):
+                path = os.path.join(prefix, "bin", name)
+                with open(path, "w") as f:
+                    f.write("#!/bin/sh\nprintf ran > " + repr(marker) + "\nexit 99\n")
+                os.chmod(path, 0o755)
+
+        other = s.workdir("S50-symlinks")
+        only_lake = s.workdir("S50-lake-symlink")
+        colon = s.workdir("S50-prefix") + ":invalid"
+        install_fake(planted)
+        install_fake(colon)
+        os.makedirs(os.path.join(other, "bin"))
+        os.makedirs(os.path.join(other, "lib", "lean"))
+        for name in ("lean", "lake"):
+            os.symlink(os.path.join(planted, "bin", name), os.path.join(other, "bin", name))
+        install_fake(only_lake)
+        os.unlink(os.path.join(only_lake, "bin", "lake"))
+        os.symlink(os.path.join(planted, "bin", "lake"), os.path.join(only_lake, "bin", "lake"))
+        ok = True
+        for label, env, fallback in (
+                ("PATH", {"ELAN_HOME": s.tmp, "PATH": planted + "/bin:/usr/bin:/bin"}, False),
+                ("ELAN_HOME", {"ELAN_HOME": elan, "PATH": "/usr/bin:/bin"}, False),
+                ("软链接", {"ELAN_HOME": s.tmp, "PATH": other + "/bin:/usr/bin:/bin"}, False),
+                ("仅 Lake 指向仓库", {"ELAN_HOME": s.tmp, "PATH": only_lake + "/bin:/usr/bin:/bin"}, False),
+                ("工具链前缀含冒号", {"ELAN_HOME": s.tmp + "/empty-elan", "PATH": s.tmp + "/bin:/usr/bin:/bin"}, False),
+                ("真实后备", {"ELAN_HOME": elan, "PATH": planted + "/bin:" + real + "/bin:/usr/bin:/bin"}, True)):
+            if label == "工具链前缀含冒号":
+                # PATH 不能直接表达冒号目录，用安全拼写的软链接交给 realpath。
+                os.symlink(colon + "/bin", os.path.join(s.tmp, "bin"))
+            r = s.run("S50-" + label, head, base=head, lite=True, repo=repo, env=env)
+            good = r["rc"] == 0 if fallback else (r["rc"] == 2 and r["faults"] == ["TOOLCHAIN"] and
+                                                   r["steps"][-1:] == [("3", "auditor", "FAULT")])
+            ok = check("S50 " + label + "：仓库内或不可编码版本探针零执行", good and not os.path.exists(marker), r) and ok
+        return ok
+
+    @case("S51")
+    def _():
+        extra = {"formal_math/Chan/Defs/Common.lean": b"module\n"}
+        for i in range(20):
+            extra[f"formal_math/Chan/Defs/Fan{i}.lean"] = b"module\nimport Chan.Defs.Common\n"
+        head = s.lite(extra)
+        r = s.run("S51-budget", head, base=head, lite=True, mode="closure-budget")
+        return check("S51 宿主头部超工作量：第 4 步 HEADER_LIMIT 退 2",
+                     r["rc"] == 2 and r["faults"] == ["HEADER_LIMIT"] and last_step(r) == "headers" and not r["reds"], r)
+
     oracle_src = read(os.path.join(VERIFICATION, "must_green", "known-not-covered", "linarith-oracle-eval", "formal_math",
                                    "Chan", "Thm", "LinarithOracle.lean"))
     oracle_head = s.repo.commit({**s.base_files, "formal_math/Chan/Thm/LinarithOracle.lean": oracle_src}, s.base)
@@ -1442,13 +1662,16 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
     def _():
         bad_dir = os.path.join(s.tmp, "\udcff\nFM RESULT GREEN").encode("utf-8", "surrogateescape")
         res = []
-        for label, wd, pk, want in (("工作目录父目录不存在", bad_dir + b"/missing/w", s.fake_packages.encode(), "INTERNAL"),
-                                    ("依赖目录不存在", (s.workdir("E13") + "-w").encode(), bad_dir, "PACKAGES")):
+        for label, wd, pk, want in (("工作目录含换行", bad_dir + b"/missing/w", s.fake_packages.encode(), "WORKDIR"),
+                                    ("依赖目录含换行", (s.workdir("E13") + "-w").encode(), bad_dir, "PACKAGES"),
+                                    ("工作目录父目录不存在", bad_dir.replace(b"\n", b"-") + b"/missing/w",
+                                     s.fake_packages.encode(), "INTERNAL")):
             argv = [b"--repo", s.repo.path.encode(), b"--base", s.lite_base.encode(), b"--head", lite_green.encode(),
                     b"--branch", b"proof/x", b"--workdir", wd, b"--packages", pk]
             r = parse_result(subprocess.run([sys.executable, "-I", RUN, *argv], capture_output=True))
-            res.append(check("E13 调用方路径参数非 UTF-8 且带换行（%s）：异常消息转义，退 2" % label,
-                             r["rc"] == 2 and r["faults"] == [want], r))
+            escaped = r"\xff\x0a" in r["err"] if want != "INTERNAL" else r"\x5cudcff" in r["err"]
+            res.append(check("E13 路径含非 UTF-8（%s）：故障信息转义，退 2" % label,
+                             r["rc"] == 2 and r["faults"] == [want] and escaped, r))
         return all(res)
 
     # ---- 第 5 步：源码形状（第四片） ----
@@ -1645,7 +1868,7 @@ UNIT_REJECTED = {
 
 
 def unit(s):
-    """独立验证自动参数判定和夹具发现协议。"""
+    """独立验证自动参数、夹具发现与头部闭包。"""
     cases = []
     cases_dir = os.path.join(HERE, "selftest-cases", "autoparam")
 
@@ -1750,6 +1973,74 @@ sys.exit(mod["main"](sys.argv[3:]))
         return good
 
     cases.append(("U2", u2))
+
+    def u3():
+        runner = runpy.run_path(RUN)
+        allowed, closure = runner["allowed_edge"], runner["import_closure"]
+
+        def reference(graph, local):
+            reds = set()
+            for mod, edges in graph.items():
+                for dst, line in edges:
+                    seen, todo = {mod}, [dst]
+                    while todo:
+                        cur = todo.pop()
+                        if cur in seen:
+                            continue
+                        seen.add(cur)
+                        if not allowed(mod, cur, local, transitive=True):
+                            reds.add((mod, line))
+                            break
+                        todo.extend(other for other, _ in graph.get(cur, ()))
+            return reds
+
+        def check_graph(graph, expected):
+            start = time.monotonic()
+            findings = closure(graph, {m: m for m in graph}, set(graph), runner["HeaderBudget"]())
+            elapsed = 1000 * (time.monotonic() - start)
+            actual = {(obj.split("/", 1)[1].rsplit(":", 1)[0], int(obj.rsplit(":", 1)[1]))
+                      for code, obj, _ in findings if code == "IMPORT_CLOSURE"}
+            return actual == expected and len(findings) == len(expected), elapsed
+
+        layers = [[f"Chan.Defs.N{i}_{j}" for j in range(12)] for i in range(40)]
+        graph = {m: [] for layer in layers for m in layer}
+        for parents, children in zip(layers, layers[1:]):
+            for m in parents:
+                graph[m] = [(n, i) for i, n in enumerate(children, 1)]
+        graph["ChanChallenge.Main"] = [(layers[0][0], 2)]
+        green, green_ms = check_graph(graph, reference(graph, set(graph)))
+        graph[layers[-1][-1]] = [("Std.Data", 2)]
+        expected = reference(graph, set(graph))
+        red, red_ms = check_graph(graph, expected)
+        a, b, c = ("Chan.Audit.Literal." + name for name in ("A", "B", "C"))
+        cycle = {a: [(b, 2), ("Chan.Defs.X", 3)], b: [(a, 2)], "Chan.Defs.X": [("Std.Data", 2)]}
+        exact_cycle, _ = check_graph(cycle, reference(cycle, set(cycle)))
+        cycle[b].append((c, 3))
+        cycle[c] = [("Chan.Defs.Y", 2)]
+        cycle["Chan.Defs.Y"] = [("Chan.Defs.X", 2)]
+        alternate, _ = check_graph(cycle, reference(cycle, set(cycle)))
+        # 合成被直连检查拦下的回边：源本身不能当见证；第二个可达禁止目标不能漏。
+        x = "ChanChallenge.Source"
+        self_only = {x: [(a, 2)], a: [(x, 2)]}
+        own, _ = check_graph(self_only, reference(self_only, set(self_only)))
+        self_only[a].append((c, 3))
+        self_only[c] = [("Std.Data", 2)]
+        other, _ = check_graph(self_only, reference(self_only, set(self_only)))
+        budget = runner["HeaderBudget"]()
+        budget.deadline = time.monotonic() - 1
+        try:
+            closure(graph, {m: m for m in graph}, set(graph), budget)
+        except runner["Fault"] as e:
+            deadline = e.args[0] == "HEADER_LIMIT"
+        else:
+            deadline = False
+        good = (green and red and expected == {("ChanChallenge.Main", 2)} and exact_cycle and alternate and
+                own and other and deadline)
+        os.write(1, ("%s\tU3 闭包与旧 DFS 对照：%d 节点共享 DAG 绿 %.1fms / 红 %.1fms；环、源自身排除、截止时间\n" %
+                     ("通过" if good else "失败", len(graph), green_ms, red_ms)).encode())
+        return good
+
+    cases.append(("U3", u3))
     return cases
 
 
@@ -1768,9 +2059,10 @@ def elab_consistency(s, work):
     pkg = os.path.join(work, "trusted", "verification", "auditor")
     auditor = os.path.join(pkg, ".lake", "build", "bin", "fm_audit")
     prefix = s.resolve_toolchain(read(os.path.join(pkg, "lean-toolchain")))
-    ctx = SimpleNamespace(prefix=prefix, repo_paths=[os.path.realpath(p) for p in (s.repo.path, os.path.dirname(FM))])
+    ctx = SimpleNamespace(prefix=prefix, trusted_dir=os.path.join(work, "trusted"),
+                          repo_paths=[os.path.realpath(p) for p in (s.repo.path, os.path.dirname(FM))])
     binds = [("--ro-bind", audited, audited), ("--ro-bind", s.packages, s.packages),
-             ("--ro-bind", auditor, auditor)]
+             ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
     mods = []
     for d, _, names in os.walk(audited):
         if ".lake" in d.split(os.sep):
@@ -1788,14 +2080,15 @@ def elab_consistency(s, work):
         p.check_returncode()
         return [json.loads(line) for line in p.stdout.decode().split("\n") if line]
 
-    args = [x for m, p in mods for x in (m, p)]
     groups = {}
+    args = s.manifest_args(ctx, "count-shape-plan", mods)
     for row in rows([auditor, "shape-plan", *args], "shape-plan", binds):
         if row[0] == "plan":
             groups.setdefault(tuple(row[3]), []).append((row[2], row[1]))
     parsed = {}
-    for libs_, items in groups.items():
-        argv = [auditor, "shape", *libs_, "--", *(x for m, p in items for x in (m, p))]
+    for i, (libs_, items) in enumerate(groups.items()):
+        args = s.manifest_args(ctx, f"count-shape-{i}", {"libs": libs_, "files": items})
+        argv = [auditor, "shape", *args]
         for row in rows(argv, "shape", binds):
             if row[0] == "file":
                 parsed[row[1]] = row[3]
@@ -1922,13 +2215,13 @@ MUTANTS = [
                                    'binds = [("--bind", ctx.audited, ctx.audited), ("--bind", lake_dir, lake_dir),')],
      "S7,S22"),
     ("第 7 步被审工作区可写", RUNNER,
-     [('ctx.modules\n    binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),',
-       'ctx.modules\n    binds = [("--bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),')], "S22"),
+     [('manifest_args(ctx, "env", ctx.modules)]\n    binds = [("--ro-bind", ctx.audited, ctx.audited),',
+       'manifest_args(ctx, "env", ctx.modules)]\n    binds = [("--bind", ctx.audited, ctx.audited),')], "S22"),
     ("沙箱不断网", RUNNER, [('b"--unshare-all"', 'b"--unshare-user", b"--unshare-pid", b"--unshare-ipc", '
                                               'b"--unshare-uts", b"--unshare-cgroup"')], "S22"),
     ("沙箱不清环境（去掉 --clearenv 且继承调用方环境）", RUNNER,
      [('args.append(b"--clearenv")', 'args += []'),
-      ('env={"PATH": GIT_ENV["PATH"]})\n    if p.returncode >= 128', 'env=dict(os.environ))\n    if p.returncode >= 128')],
+      ('pass_fds=(writer,), env={"PATH": GIT_ENV["PATH"]})', 'pass_fds=(writer,), env=dict(os.environ))')],
      "S22"),
     ("最小挂载退化为只读宿主根", RUNNER,
      [('mounts += binds + [("--ro-bind", ctx.prefix, ctx.prefix)]',
@@ -2049,14 +2342,14 @@ MUTANTS = [
     ("不限制 .lake inode 数", RUNNER, [("total > max_bytes or inodes > max_inodes", "total > max_bytes")], "S38"),
     ("沙箱 /tmp 不设容量", RUNNER, [('b"--size", os.fsencode(str(TMPFS_BYTES)), b"--tmpfs"', 'b"--tmpfs"')], "S38"),
     ("构建不设文件大小硬限", RUNNER,
-     [('args += [b"/usr/bin/prlimit", b"--fsize=%d:%d" % (BUILD_FILE_BYTES, BUILD_FILE_BYTES), b"--"]', "pass")],
+     [(',\n              kernel_limit(b"fsize", resource.RLIMIT_FSIZE, BUILD_FILE_BYTES)', "")],
      "S38"),
     ("非合并 stdout 不设上限", RUNNER, [("PipeOutput(STDOUT_LIMIT,", "PipeOutput(2**31,")], "S39"),
     ("非合并 stderr 不设上限", RUNNER, [('err = PipeOutput(STDERR_LIMIT,', 'err = PipeOutput(2**31,')], "S39"),
     ("缺少 .olean 时不查钉选源码", SHAPE, [("for root in sources do", "for root in ([] : SearchPath) do")], "S40"),
     ("长对象的截断标记含空格", RUNNER, [("…[截断,余%d字符]", "…[截断，余 %d 字符]")], "S41"),
     ("经 PATH 询问 Lean prefix，可能启动 Elan 代理", RUNNER,
-     [("    ctx.prefix = resolve_toolchain(toolchain)",
+     [("    ctx.prefix = resolve_toolchain(toolchain, ctx.repo_paths)",
        '    probe = call(["lean", "--print-prefix"], 60, "TOOLCHAIN", "toolchain", cwd=pkg)\n'
        '    if probe.returncode:\n'
        '        raise Fault("TOOLCHAIN", "lean", "定位失败")\n'
@@ -2084,6 +2377,32 @@ MUTANTS = [
        "  let probeOk := (env.checked.get.find? probeName >>= (·.value? true)).any\n"
        "    (fun body => !body.getUsedConstants.isEmpty)")], "S45"),
     ("JSON 数字溢出后接受非有限值", RUNNER, [(", parse_float=finite_float", "")], "S46"),
+    ("沙箱不设地址空间硬限", RUNNER,
+     [('kernel_limit(b"as", resource.RLIMIT_AS, SANDBOX_MAX_AS_BYTES),\n              ', "")], "S47"),
+    ("沙箱不设进程数硬限", RUNNER,
+     [('kernel_limit(b"nproc", resource.RLIMIT_NPROC, SANDBOX_MAX_NPROC),\n              ', "")], "S47"),
+    ("沙箱跳过宿主进程树巡检", RUNNER, [("proc_watch=True, startup_fd=info", "proc_watch=False, startup_fd=info")], "S47"),
+    ("status 无 VmRSS 就误报，未核对 statm", RUNNER,
+     [('pages = read(f"/proc/{pid}/statm").split()', 'raise ValueError("缺少 VmRSS")')], "S47b"),
+    ("接受含冒号的工作目录", RUNNER, [("if bad_search_path(ctx.workdir):", "if False:")], "S48"),
+    ("接受含冒号的依赖目录", RUNNER, [("if bad_search_path(ctx.packages):", "if False:")], "S48"),
+    ("头部把模块和文件放回 argv", RUNNER,
+     [('manifest_args(ctx, "headers", [(mod, rel) for rel, mod in mod_of.items()])',
+       '[x for rel, mod in mod_of.items() for x in (mod, rel)]')], "S49"),
+    ("形状计划把模块和文件放回 argv", RUNNER,
+     [('manifest_args(ctx, "shape-plan", [(mod, rel) for rel, mod in mod_of.items()])',
+       '[x for rel, mod in mod_of.items() for x in (mod, rel)]')], "S49"),
+    ("分组形状把库模块和文件放回 argv", RUNNER,
+     [('manifest_args(ctx, f"shape-group-{i}",\n                                         {"libs": libs, "files": [(mod, rel) for rel, mod in files.items()]})',
+       '[*libs, "--", *(x for rel, mod in files.items() for x in (mod, rel))]')], "S49"),
+    ("环境层把模块放回 argv", RUNNER, [('*manifest_args(ctx, "env", ctx.modules)', '*ctx.modules')], "S49"),
+    ("版本探针执行前不检查仓库重叠", RUNNER,
+     [("overlaps_repo(prefix, lean, lake) or ", ""), ('overlaps_repo(candidate, os.path.join(folder, "lake")) or ', "")],
+     "S50"),
+    ("接受不可编码的工具链前缀", RUNNER, [(" or bad_search_path(os.path.realpath(prefix))", "")], "S50"),
+    ("传递闭包漏查回到源模块之后的真实可达目标", RUNNER,
+     [("if target_found is None and returns_to_source and dst != module:", "if False:")], "U3"),
+    ("头部无宿主工作量上限", RUNNER, [("self.steps > CLOSURE_MAX_STEPS or ", "")], "S51"),
 ]
 
 
