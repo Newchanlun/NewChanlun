@@ -1433,10 +1433,15 @@ def skeleton(s):
                 out, _ = p.communicate()
                 log.seek(0)
                 err = log.read()
-            time.sleep(2)
             lake = os.path.join(work, "audited", ".lake")
             empty = os.path.isdir(lake) and not os.listdir(lake)
-            left = subprocess.run(["pgrep", "-f", re.escape(work)], capture_output=True).stdout.strip()
+            # 等待内核收尾，避免把并发负载下的一次取样当成进程泄漏。
+            deadline = time.monotonic() + 5
+            while True:
+                left = subprocess.run(["pgrep", "-f", re.escape(work)], capture_output=True).stdout.strip()
+                if not left or time.monotonic() >= deadline:
+                    break
+                time.sleep(0.1)
             rmtree(work)
             res = parse_result(subprocess.CompletedProcess(argv, p.returncode, out, err))
             good = res["rc"] == 2 and res["out"].endswith("FM RESULT FAULT build SIGNAL\n") and started and empty and not left
@@ -2207,6 +2212,76 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
                     "FM RESULT FAULT fetch PACKAGES" in r["out"])
             ok = check(f"S69 {label}：第 2 步 PACKAGES 退 2，不进入审计器构建", good, r) and ok
         return ok
+
+    @case("S70")
+    def _():
+        manifest = json.loads(LITE_MANIFEST)
+        manifest["packages"] = [{"name": "fixture"}]
+        head = s.lite({"formal_math/lake-manifest.json": json.dumps(manifest).encode()})
+        packages = s.workdir("S70-pkgs")
+        pkg = os.path.join(packages, "fixture")
+        lib = os.path.join(pkg, ".lake", "build", "lib", "lean")
+        os.makedirs(os.path.join(lib, "Chan"))
+        for path in (os.path.join(pkg, "lakefile.toml"), os.path.join(pkg, "Fixture.lean"),
+                     os.path.join(lib, "Chan", "Smoke.olean")):
+            open(path, "wb").close()
+        ok = True
+        for variant in ("Chan/Smoke.olean", "ChanExplore.olean.private"):
+            if variant != "Chan/Smoke.olean":
+                rmtree(os.path.join(lib, "Chan"))
+                open(os.path.join(lib, variant), "wb").close()
+            r = s.run("S70-cache-root", head, base=head, packages=packages, extra=["--until", "2"])
+            good = (r["rc"] == 2 and r["faults"] == ["PACKAGES"] and
+                    r["steps"] == [("1", "precheck", "GREEN"), ("2", "fetch", "FAULT")] and
+                    "依赖缓存含与内容根重名的模块" in r["err"])
+            ok = check(f"S70 依赖缓存含 {variant}：取料 PACKAGES 退 2", good, r) and ok
+        return ok
+
+    @case("S71")
+    def _():
+        gate = "formal_math/verification/"
+        fixture = gate + "r14-fixtures/candidate.dat"
+        approved = ["--trusted-change-approved", "--until", "2"]
+        base_bytes = sum(len(data) for path, data in s.lite_files.items()
+                         if path.startswith(gate) or path.rsplit("/", 1)[-1] in CONFIG_NAMES or path.endswith(".lean"))
+        single = max(map(len, s.lite_files.values()))
+        same = b"next gate fixture\n"
+        oversized = s.lite({fixture: b"x" * (single + 1)})
+        repeated = s.lite({fixture: same, fixture + ".copy": same})
+        forbidden_path = s.lite({fixture + " bad": same})
+        oid = s.repo.git("hash-object", "-w", "--stdin", data=same).strip()
+        forbidden_mode = s.repo.commit({**s.lite_files, fixture: same}, s.lite_base, raw={
+            os.path.dirname(fixture): entry(b"120000", b"candidate.dat", oid),
+        })
+        variants = (
+            ("单文件超限", oversized, f"fetch-limit:{single}:{base_bytes + single + 1}", "TRUSTED_FETCH_LIMIT",
+             "下一轮单文件"),
+            ("累计超限（含配置、内容与两条同 blob 的路径）", repeated,
+             f"fetch-limit:{single}:{base_bytes + 2 * len(same) - 1}", "TRUSTED_FETCH_LIMIT", "下一轮取料共"),
+            ("非法路径段", forbidden_path, "fetch-approved-infra", "TRUSTED_TREE_FORM", "路径合规"),
+            ("符号链接", forbidden_mode, "fetch-approved-infra", "TRUSTED_TREE_FORM", "100644"),
+        )
+        ok = True
+        for label, head, mode, code, detail in variants:
+            r = s.run("S71-next-gate-red", head, branch="infra/selftest", lite=True, mode=mode, extra=approved, keep=True)
+            try:
+                good = (r["rc"] == 1 and r["reds"] == {code} and last_step(r) == "fetch" and
+                        detail in r["out"] and "已启动内容流" not in r["err"] and
+                        not os.path.exists(os.path.join(r["work"], "trusted")))
+                if mode.startswith("fetch-limit:"):
+                    good = good and r["steps"][0] == ("1", "precheck", "GREEN")
+                ok = check(f"S71 已批准 infra 候选 {label}：静态判红，未取料", good, r) and ok
+            finally:
+                rmtree(r["work"])
+        r = s.run("S71-budget-equal", repeated, branch="infra/selftest", lite=True,
+                  mode=f"fetch-limit:{single}:{base_bytes + 2 * len(same)}", extra=approved, keep=True)
+        try:
+            good = (r["rc"] == 2 and not r["faults"] and not r["reds"] and
+                    r["steps"][-1] == ("2", "fetch", "GREEN") and "FM RESULT PARTIAL" in r["out"] and
+                    not os.path.lexists(os.path.join(r["work"], "trusted", fixture.removeprefix("formal_math/"))))
+            return check("S71 刚好达到预算：取料绿，候选门禁文件不落盘", good, r) and ok
+        finally:
+            rmtree(r["work"])
 
     @case("S54")
     def _():
@@ -3044,6 +3119,126 @@ sys.exit(mod["main"](sys.argv[3:]))
         return good
 
     cases.append(("U10", u10))
+
+    def u11():
+        work = s.workdir("U11-env-path")
+        ctx = SimpleNamespace(trusted_dir=os.path.join(work, "trusted"), audited=os.path.join(work, "audited"),
+                              packages=os.path.join(work, "packages"), package_names=["fixture"],
+                              checked_package_names=("fixture",), lock="lock", prefix="/lean", modules=["Chan.Smoke"])
+        os.makedirs(ctx.trusted_dir)
+        ctx.certificate = os.path.join(ctx.trusted_dir, "derived.json")
+        build = os.path.join(ctx.audited, ".lake", "build", "lib", "lean")
+        dep = os.path.join(ctx.packages, "fixture", ".lake", "build", "lib", "lean")
+        os.makedirs(build)
+        os.makedirs(dep)
+        step = runpy.run_path(RUN)["step_env"]
+        gl = step.__globals__
+        search = []
+
+        def auditor(_ctx, _command, _binds, env, _timeout):
+            search.append(env["LEAN_PATH"].split(":"))
+            return [], []
+
+        gl.update(blobs=lambda *_: {"lock": b"{}"}, manifest_args=lambda *_: [], run_auditor=auditor)
+        try:
+            reds, _ = step(ctx)
+            shadow = os.path.join(dep, "Chan", "Smoke.olean")
+            os.makedirs(os.path.dirname(shadow))
+            open(shadow, "wb").close()
+            try:
+                step(ctx)
+            except gl["Fault"] as f:
+                fault = f.args[0] == "PACKAGES" and "依赖缓存含与内容根重名的模块" in f.args[2]
+            else:
+                fault = False
+            good = not reds and fault and search == [[build, dep]]
+            os.write(1, ("%s\tU11 环境审计 LEAN_PATH 以本轮产物为首；复查发现缓存冲突时不调用审计器\n" %
+                         ("通过" if good else "失败")).encode())
+            return good
+        finally:
+            rmtree(work)
+
+    cases.append(("U11", u11))
+
+    def u12():
+        check_value = runpy.run_path(RUN)["no_surrogates"]
+        depth = max(2500, sys.getrecursionlimit() + 1)
+        good_value, bad_value, bad_key = "合法字符串", json.loads(r'"\ud800"'), {chr(0xDFFF): "合法值"}
+        for _ in range(depth):
+            good_value, bad_value, bad_key = [good_value], [bad_value], [bad_key]
+        try:
+            good = [check_value(v) for v in (good_value, bad_value, bad_key)] == [True, False, False]
+        except RecursionError:
+            good = False
+        os.write(1, ("%s\tU12 深度 %d 的 JSON 数组：正常值通过，孤立代理项值或键拒绝，无递归溢出\n" %
+                     ("通过" if good else "失败", depth)).encode())
+        return good
+
+    cases.append(("U12", u12))
+
+    def u13():
+        # Popen 真正启动一个无副作用的进程组，返回给 runner 前同步触发已安装的信号处理器。
+        driver = r'''
+import os, runpy, signal, subprocess, sys
+from types import SimpleNamespace
+run, mode, marker = sys.argv[1:]
+mod = runpy.run_path(run)
+handler = mod["on_signal"]
+handler.__globals__["git_argv"] = lambda *_: []
+sig = signal.SIGTERM if mode == "call" else signal.SIGINT
+signal.signal(sig, handler)
+real_popen = subprocess.Popen
+def notify_before_registration(argv, **kw):
+    p = real_popen(["/bin/sleep", "30"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL, start_new_session=kw["start_new_session"])
+    if os.getpgid(p.pid) != p.pid:
+        p.kill()
+        p.wait()
+        raise AssertionError("子进程不在独立进程组")
+    with open(marker, "w") as f:
+        f.write(str(p.pid))
+    os.kill(os.getpid(), sig)
+    return p
+subprocess.Popen = notify_before_registration
+if mode == "call":
+    mod["call"]([], 5, "TEST", "spawn")
+else:
+    with mod["blob_stream"](SimpleNamespace(workdir=os.path.dirname(marker)), [], {}):
+        pass
+'''
+        def alive(pid):
+            try:
+                with open("/proc/%d/stat" % pid) as f:
+                    return f.read().rsplit(") ", 1)[1][0] != "Z"
+            except (FileNotFoundError, ProcessLookupError):
+                return False
+
+        ok = True
+        for mode, sig in (("call", signal.SIGTERM), ("blob_stream", signal.SIGINT)):
+            marker = s.workdir("U13-pid-" + mode)
+            p = subprocess.run([sys.executable, "-I", "-c", driver, RUN, mode, marker], capture_output=True, timeout=10)
+            pid = int(read(marker)) if os.path.exists(marker) else None
+            if pid is not None:
+                try:
+                    deadline = time.monotonic() + 2
+                    while alive(pid) and time.monotonic() < deadline:
+                        time.sleep(0.01)
+                    gone = not alive(pid)
+                finally:
+                    if alive(pid):
+                        try:
+                            os.killpg(pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+            else:
+                gone = False
+            r = parse_result(p)
+            good = (gone and p.returncode == 2 and r["faults"] == ["SIGNAL"] and
+                    f"收到信号 {sig.value}" in r["err"])
+            ok = check(f"U13 {mode} 在登记前收到 {sig.name}：退出 2，无存活子进程", good, r) and ok
+        return ok
+
+    cases.append(("U13", u13))
     return cases
 
 
@@ -3249,7 +3444,7 @@ MUTANTS = [
     ("JSON 不要求合法 UTF-8（R7）", RUNNER, [('json.loads(data.decode("utf-8"),', 'json.loads(data.decode("utf-8", "ignore"),')],
      "E15"),
     ("不核对依赖目录里有没有基线清单的包（R8）", RUNNER,
-     [("    check_packages(ctx, names)\n", "")], "S29"),
+     [("    ctx.checked_package_names = check_packages(ctx, names)", "    ctx.checked_package_names = tuple(names)")], "S29"),
     ("建目录后不 chmod（R14）", RUNNER, [("    os.mkdir(path, mode)\n    os.chmod(path, mode)", "    os.mkdir(path, mode)")],
      "S30"),
     ("绿的结论不再要求标准输出都写出去了（R4）", RUNNER,
@@ -3516,6 +3711,22 @@ MUTANTS = [
     ("R13 不核对直接依赖的 .olean", RUNNER, [('if not has_package_file(path, ".olean"):', "if False:")], "S69"),
     ("R13 接受符号链接包目录", RUNNER, [('if not os.path.isdir(path) or os.path.islink(path):',
                                         'if not os.path.isdir(path):')], "S69"),
+    ("R14 取料不查内容根与依赖缓存重名", RUNNER, [('    check_package_roots(ctx, checked_names)\n', "")], "S70"),
+    ("R14 环境审计不复查依赖缓存", RUNNER, [('    check_package_roots(ctx, ctx.checked_package_names)\n', "")], "U11"),
+    ("R14 环境审计优先依赖缓存", RUNNER,
+     [('    search.extend(os.path.join(ctx.packages, n, ".lake", "build", "lib", "lean") for n in ctx.package_names)',
+       '    search[:0] = [os.path.join(ctx.packages, n, ".lake", "build", "lib", "lean") for n in ctx.package_names]')], "U11"),
+    ("R14 不查候选门禁树形状", RUNNER, [('for rel, mode, kind, _ in files if not trusted_file(rel, mode, kind)',
+                                      "for rel, mode, kind, _ in files if False")], "S71"),
+    ("R14 候选门禁树不查单文件上限", RUNNER, [('if sizes[oid] > MAX_BLOB_BYTES:', "if False:")], "S71"),
+    ("R14 候选门禁树不查累计上限", RUNNER,
+     [('    total = content_bytes + sum(sizes[oid] for _, _, _, oid in files)\n    if total > MAX_FETCH_BYTES:',
+       '    total = content_bytes + sum(sizes[oid] for _, _, _, oid in files)\n    if False:')], "S71"),
+    ("R14 深层数组递归检查代理项", RUNNER,
+     [('def no_surrogates(value):\n    stack = [value]',
+       'def no_surrogates(value):\n    if isinstance(value, list):\n'
+       '        return all(no_surrogates(v) for v in value)\n    stack = [value]')], "U12"),
+    ("R14 创建子进程时不延迟取消", RUNNER, [('    if STATE["spawning"]:', "    if False:")], "U13"),
 ]
 
 

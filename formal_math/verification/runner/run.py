@@ -112,8 +112,9 @@ HEAD_TOOLCHAINS = (b"lean-toolchain", b"verification/auditor/lean-toolchain")
 TOOLCHAIN_PIN = re.compile(rb"leanprover/lean4:v([0-9][0-9A-Za-z.-]*)\n?")
 
 
-# 一次运行的全局状态：当前步骤、标准输出是否写失败过、结果行是否已写过、正在运行的子进程。
-STATE = {"step": "prepare", "output": None, "result": False, "child": None}
+# 子进程的启动与登记之间只记录取消，登记后再处理。
+STATE = {"step": "prepare", "output": None, "result": False, "child": None,
+         "spawning": False, "pending_signal": None}
 
 
 class Fault(Exception):
@@ -177,6 +178,19 @@ def kill_group(p):
         os.killpg(p.pid, signal.SIGKILL)
     except OSError:
         pass
+
+
+def spawn_child(argv, **kw):
+    STATE["spawning"] = True
+    try:
+        p = subprocess.Popen(argv, start_new_session=True, **kw)
+        STATE["child"] = p
+    finally:
+        STATE["spawning"] = False
+        sig, STATE["pending_signal"] = STATE["pending_signal"], None
+        if sig is not None:
+            on_signal(sig, None)
+    return p
 
 
 class PipeOutput:
@@ -316,12 +330,11 @@ def call(argv, timeout, code, tag, merge=False, *, proc_watch=False, input=None,
     if merge and data is not None:
         raise ValueError("合并构建日志的子进程不接受标准输入")
     try:
-        p = subprocess.Popen(argv, start_new_session=True, stdin=subprocess.PIPE if data else subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else subprocess.PIPE, **kw)
+        p = spawn_child(argv, stdin=subprocess.PIPE if data else subprocess.DEVNULL,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else subprocess.PIPE, **kw)
     except OSError as e:
         raise Fault("SANDBOX" if startup_fd is not None else code, argv[0],
                     "%s: %s" % (type(e).__name__, e.strerror or e))
-    STATE["child"] = p
     deadline = time.monotonic() + timeout
     next_scan = 0.0
     out = PipeOutput(BUILD_LOG_LIMIT, "BUILD_OUTPUT_LIMIT", argv[0], tag, "构建合并输出") if merge else \
@@ -501,11 +514,10 @@ def blob_stream(ctx, oids, sizes):
             request.write(oid + b"\n")
         request.seek(0)
         try:
-            p = subprocess.Popen(git_argv(ctx, b"cat-file", b"--batch"), env=GIT_ENV, stdin=request,
-                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+            p = spawn_child(git_argv(ctx, b"cat-file", b"--batch"), env=GIT_ENV, stdin=request,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         except OSError as e:
             raise Fault("GIT", b"cat-file", e.strerror) from e
-        STATE["child"] = p
         try:
             with p.stdout as pipe, p.stderr as err, selectors.DefaultSelector() as sel:
                 fd = pipe.fileno()
@@ -598,12 +610,17 @@ def finite_float(token):
 
 
 def no_surrogates(value):
-    if isinstance(value, str):
-        return not any(0xD800 <= ord(c) <= 0xDFFF for c in value)
-    if isinstance(value, list):
-        return all(no_surrogates(v) for v in value)
-    if isinstance(value, dict):
-        return all(no_surrogates(k) and no_surrogates(v) for k, v in value.items())
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            if any(0xD800 <= ord(c) <= 0xDFFF for c in item):
+                return False
+        elif isinstance(item, list):
+            stack.extend(item)
+        elif isinstance(item, dict):
+            stack.extend(item.keys())
+            stack.extend(item.values())
     return True
 
 
@@ -845,9 +862,24 @@ def has_package_file(root, suffix, *, source=False):
     return False
 
 
+def check_package_roots(ctx, names):
+    for name in names:
+        path = os.path.join(ctx.packages, name, ".lake", "build", "lib", "lean")
+        try:
+            with os.scandir(path) as entries:
+                for entry in entries:
+                    if entry.name.partition(".")[0] in ROOT_NAMES:
+                        raise Fault("PACKAGES", entry.path, "依赖缓存含与内容根重名的模块")
+        except FileNotFoundError:
+            continue  # 间接依赖可没有预编译目录；直接依赖的完整性在取料时另查。
+        except OSError as e:
+            raise Fault("PACKAGES", path, "无法检查依赖缓存顶层：%s" % type(e).__name__) from e
+
+
 def check_packages(ctx, names):
     direct = direct_packages(os.path.join(ctx.audited, "lakefile.toml"))
-    for name in dict.fromkeys([*names, *direct]):
+    checked_names = tuple(dict.fromkeys([*names, *direct]))
+    for name in checked_names:
         path = os.path.join(ctx.packages, name)
         if not os.path.isdir(path) or os.path.islink(path):
             raise Fault("PACKAGES", path, "依赖包必须是真实目录")
@@ -859,12 +891,41 @@ def check_packages(ctx, names):
         path = os.path.join(ctx.packages, name, ".lake", "build", "lib", "lean")
         if not has_package_file(path, ".olean"):
             raise Fault("PACKAGES", path, "直接依赖包缺预编译 .olean")
+    check_package_roots(ctx, checked_names)
+    return checked_names
+
+
+def trusted_file(rel, mode, kind):
+    return mode == b"100644" and kind == b"blob" and all(SEGMENT.fullmatch(s) for s in rel.split(b"/"))
+
+
+def next_gate_reds(ctx, head_tree, content_bytes):
+    """只看候选门禁的 Git 元数据，不取料、不执行。预算按最终写出的路径计数。"""
+    files = [(rel, mode, kind, oid) for rel, mode, kind, oid in head_tree if rel.startswith(b"verification/")]
+    reds = [("TRUSTED_TREE_FORM", b"formal_math/" + rel, "下一轮门禁目录只接受路径合规的 100644 普通 blob")
+            for rel, mode, kind, _ in files if not trusted_file(rel, mode, kind)]
+    if reds:
+        return reds
+    try:
+        sizes = object_sizes(ctx, [oid for _, _, _, oid in files], b"blob", bad_kind="TRUSTED_TREE_FORM")
+    except Fault as f:
+        if f.args[0] == "TRUSTED_TREE_FORM":
+            return [f.args]
+        raise
+    for rel, _, _, oid in files:
+        if sizes[oid] > MAX_BLOB_BYTES:
+            reds.append(("TRUSTED_FETCH_LIMIT", b"formal_math/" + rel,
+                         "下一轮单文件 %d 字节，超过 %d 字节上限" % (sizes[oid], MAX_BLOB_BYTES)))
+    total = content_bytes + sum(sizes[oid] for _, _, _, oid in files)
+    if total > MAX_FETCH_BYTES:
+        reds.append(("TRUSTED_FETCH_LIMIT", GATE, "下一轮取料共 %d 字节，超过 %d 字节上限" % (total, MAX_FETCH_BYTES)))
+    return reds
 
 
 def step_fetch(ctx):
     trusted_files = []
     for rel, mode, kind, oid in tree(ctx, ctx.trusted, GATE):
-        if mode != b"100644" or kind != b"blob" or not all(SEGMENT.fullmatch(s) for s in rel.split(b"/")):
+        if not trusted_file(rel, mode, kind):
             raise Fault("TRUSTED_TREE", GATE + b"/" + rel, "受信提交的门禁目录里有非常规条目")
         trusted_files.append((rel.decode("ascii"), oid))
     if object_at(ctx, ctx.head, b"formal_math") is None:
@@ -906,7 +967,13 @@ def step_fetch(ctx):
         return reds, ""
     if not content:
         raise Fault("NO_CONTENT", ctx.head, "被审提交没有内容文件")
-    oids = [oid for _, oid in trusted_files + configs + content]
+    input_oids = [oid for _, oid in configs + content]
+    if approved_infra:
+        input_sizes = object_sizes(ctx, input_oids, b"blob")
+        reds = next_gate_reds(ctx, head_tree, sum(input_sizes[oid] for oid in input_oids))
+        if reds:
+            return reds, ""
+    oids = [oid for _, oid in trusted_files] + input_oids
     sizes = blob_sizes(ctx, oids)
     ctx.trusted_dir, ctx.audited = os.path.join(ctx.workdir, "trusted"), os.path.join(ctx.workdir, "audited")
     mkdir(ctx.trusted_dir, 0o700)
@@ -926,7 +993,7 @@ def step_fetch(ctx):
         raise Fault("INPUT", "formal_math/lake-manifest.json", "包清单格式不合")
     if not all(isinstance(n, str) and PACKAGE.fullmatch(n) for n in names):
         raise Fault("INPUT", "formal_math/lake-manifest.json", "包名不合文法")
-    check_packages(ctx, names)
+    ctx.checked_package_names = check_packages(ctx, names)
     ctx.package_names = names
     ctx.content = sorted(rel for rel, _ in content)
     ctx.modules = [rel[:-5].replace("/", ".") for rel in ctx.content]
@@ -1939,8 +2006,10 @@ def step_env(ctx):
         raise Fault("INPUT", "formal_math/statement-lock.json", "锁文件须是对象")
     if certificate is not None and not inside(os.path.realpath(certificate), ctx.trusted_dir):
         raise Fault("CERTIFICATE", certificate, "派生证书必须在受信目录下")
-    search = [os.path.join(ctx.packages, n, ".lake", "build", "lib", "lean") for n in ctx.package_names]
-    search.append(os.path.join(ctx.audited, ".lake", "build", "lib", "lean"))
+    check_package_roots(ctx, ctx.checked_package_names)
+    # 第 6 步已按 ARTIFACT_ROOT 验形，不会遮住依赖库或工具链。
+    search = [os.path.join(ctx.audited, ".lake", "build", "lib", "lean")]
+    search.extend(os.path.join(ctx.packages, n, ".lake", "build", "lib", "lean") for n in ctx.package_names)
     ctx.auditor_args = ["--derived", certificate, *manifest_args(ctx, "env", ctx.modules)]
     binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
@@ -2081,6 +2150,9 @@ def finish(status, *fields):
 
 def on_signal(signum, frame):
     """SIGINT、SIGTERM：杀掉正在运行的子进程组，尽力写一行 FAULT 与结果行，立即以 2 退出。"""
+    if STATE["spawning"]:
+        STATE["pending_signal"] = signum
+        return
     if STATE["child"] is not None:
         kill_group(STATE["child"])
     emit(2, "FAULT", STATE["step"], "SIGNAL", "-", "运行脚本收到信号 %d，中止" % signum)
@@ -2091,7 +2163,7 @@ def on_signal(signum, frame):
 def main(argv, steps=STEP_FUNCS, start=1):
     """start 只给自测的旁路用例用（从第 2 步直接起跑）；命令行入口恒从第 1 步开始。
     标准输出至多一行结果行；有绿结果行则退出码为 0；退出码为 0 则恰有一行绿结果行且它是标准输出最后一行。"""
-    STATE.update(step="prepare", output=None, result=False, child=None)
+    STATE.update(step="prepare", output=None, result=False, child=None, spawning=False, pending_signal=None)
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, on_signal)
 

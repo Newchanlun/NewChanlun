@@ -32,8 +32,9 @@ TOOL
 done
 export FM_TOOLCHAIN_PREFIX=$temp/toolchain
 script=$project/scripts/fm_env.sh
+platform=$(uname -s)
 
-case $(uname -s) in
+case $platform in
     Linux)
         (
             export FM_TMPDIR="$temp/fm override" TMPDIR="$temp/previous"
@@ -88,3 +89,41 @@ case $(uname -s) in
         done
         ;;
 esac
+
+fail_without_env_changes() (
+    export TMPDIR="$temp/caller tmp" PATH="$temp/caller-bin:$PATH"
+    local before_tmp=$TMPDIR before_path=$PATH rc=0
+    source "$1" >"$temp/failure.out" 2>"$temp/failure.err" || rc=$?
+    cat "$temp/failure.err" >&2
+    [[ $rc == 1 && $TMPDIR == "$before_tmp" && $PATH == "$before_path" ]] &&
+        grep -Fq -- "$2" "$temp/failure.err"
+)
+
+# 只改夹具副本的存储位置；Linux 另模拟 Darwin 的平台选择与独立卷前提。
+darwin_project=$temp/darwin-project
+darwin_script=$darwin_project/scripts/fm_env.sh
+export FM_TEST_STORE=$temp/darwin-store
+mkdir -p "$darwin_project/scripts" "$darwin_project/formal_math" "$FM_TEST_STORE/tmp"
+cp "$project/formal_math/lean-toolchain" "$darwin_project/formal_math/"
+store_edit='s|^      store=/Volumes/AgentStorage/fm$|      store=$FM_TEST_STORE|'
+if [[ $platform == Linux ]]; then
+    sed -e "$store_edit" -e 's|^  case $(/usr/bin/uname -s) in$|  case Darwin in|' \
+        -e '/^      if \[ ! -d \/Volumes\/AgentStorage \]/,/^      fi$/d' "$script" > "$darwin_script"
+    mkdir "$temp/readonly"
+    chmod 0555 "$temp/readonly"
+    [[ ! -w "$temp/readonly" ]]
+    FM_TMPDIR="$temp/readonly" fail_without_env_changes "$script" '临时目录不可写'
+else
+    sed -e "$store_edit" "$script" > "$darwin_script"
+    chmod 0555 "$FM_TEST_STORE/tmp"
+    [[ ! -w "$FM_TEST_STORE/tmp" ]]
+    fail_without_env_changes "$darwin_script" '临时目录不可写'
+    chmod 0755 "$FM_TEST_STORE/tmp"
+fi
+printf 'PASS %s：已有只读临时目录退 1，调用者 TMPDIR/PATH 未改变。\n' "$platform"
+
+bad_lake=$darwin_project/formal_math/.lake
+ln -s "$temp/wrong-cache" "$bad_lake"
+fail_without_env_changes "$darwin_script" '必须是指向'
+[[ $(/usr/bin/readlink "$bad_lake") == "$temp/wrong-cache" ]]
+printf 'PASS %s：Darwin .lake 链接校验失败退 1，原链接和调用者 TMPDIR/PATH 未改变。\n' "$platform"

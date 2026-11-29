@@ -91,7 +91,7 @@ _fm_try_toolchain() {
 
 _fm_setup() {
   local script=$1 root lake store target actual version hash pin ver elan_home elan_bin tc_bin
-  local rest part physical new_path tmpdir private_tmp= CDPATH=
+  local rest part physical new_path tmp_dir private_tmp= CDPATH=
   local -a forbidden
   root=$(cd -P -- "$(/usr/bin/dirname -- "$script")/.." && pwd -P) || return 1
   forbidden=("$root")
@@ -154,6 +154,7 @@ _fm_setup() {
     fi
   fi
   lake=$root/formal_math/.lake
+  target=
   case $(/usr/bin/uname -s) in
     Darwin)
       store=/Volumes/AgentStorage/fm
@@ -164,70 +165,69 @@ _fm_setup() {
       fi
       hash=$(printf '%s' "$root" | PATH=/usr/bin:/bin /usr/bin/shasum -a 256 | /usr/bin/cut -c1-16) || return 1
       target=$store/lake/${root##*/}-$hash
-      export TMPDIR=$store/tmp
-      /bin/mkdir -p -- "$TMPDIR" "$target" || return 1
-      if [ ! -L "$lake" ] && [ ! -e "$lake" ]; then
-        /bin/ln -s -- "$target" "$lake" || return 1
-      fi
-      if [ ! -L "$lake" ] || [ "$(/usr/bin/readlink "$lake")" != "$target" ]; then
-        printf 'FM: %s 必须是指向 %s 的符号链接；原件未修改。\n' "$lake" "$target" >&2
-        return 1
-      fi
+      tmp_dir=$store/tmp
       ;;
     Linux)
       if [ -n "${FM_TMPDIR:-}" ]; then
-        tmpdir=$FM_TMPDIR
+        tmp_dir=$FM_TMPDIR
       elif [ -n "${TMPDIR:-}" ]; then
-        tmpdir=$TMPDIR
+        tmp_dir=$TMPDIR
       elif { [ -d /home/workspace/fm ] && [ -w /home/workspace/fm ]; } ||
            [ -w /home/workspace ]; then
-        tmpdir=/home/workspace/fm/tmp
+        tmp_dir=/home/workspace/fm/tmp
       elif [ -n "${HOME:-}" ]; then
-        tmpdir=${XDG_CACHE_HOME:-$HOME/.cache}/newchanlun-fm/tmp
+        tmp_dir=${XDG_CACHE_HOME:-$HOME/.cache}/newchanlun-fm/tmp
       else
-        tmpdir=/tmp/fm-tmp-$(/usr/bin/id -u) || return 1
+        tmp_dir=/tmp/fm-tmp-$(/usr/bin/id -u) || return 1
         private_tmp=1
       fi
-      if [ -n "$private_tmp" ]; then
-        # 公用 /tmp 下的固定名字只接受本用户的普通目录。
-        (umask 077; /bin/mkdir -p -- "$tmpdir") &&
-          [ ! -L "$tmpdir" ] && [ -d "$tmpdir" ] && [ -O "$tmpdir" ] &&
-          /bin/chmod 700 -- "$tmpdir" || {
-          printf 'FM: 无法建立私有临时目录：%s\n' "$tmpdir" >&2
-          return 1
-        }
-      elif ! /bin/mkdir -p -- "$tmpdir"; then
-        printf 'FM: 无法建立临时目录：%s\n' "$tmpdir" >&2
-        return 1
-      fi
-      tmpdir=$(cd -P -- "$tmpdir" && pwd) || return 1
-      if [ ! -d "$tmpdir" ] || [ ! -w "$tmpdir" ]; then
-        printf 'FM: 临时目录不可写：%s\n' "$tmpdir" >&2
-        return 1
-      fi
-      export TMPDIR=$tmpdir
       ;;
     *) printf '%s\n' 'FM: 仅支持 macOS 与 Linux。' >&2; return 1 ;;
   esac
-  if [ -n "$tc_bin" ]; then
-    new_path=$tc_bin
-    if [ "${PATH+x}" ]; then
-      rest=$PATH:
-      while [ -n "$rest" ]; do
-        part=${rest%%:*}
-        rest=${rest#*:}
-        physical=$(cd -P -- "${part:-.}" 2>/dev/null && pwd) || physical=
-        if [ "$physical" != "$tc_bin" ]; then new_path=$new_path:$part; fi
-      done
+  if [ -n "$private_tmp" ]; then
+    # 公用 /tmp 下的固定名字只接受本用户的普通目录。
+    (umask 077; /bin/mkdir -p -- "$tmp_dir") &&
+      [ ! -L "$tmp_dir" ] && [ -d "$tmp_dir" ] && [ -O "$tmp_dir" ] &&
+      /bin/chmod 700 -- "$tmp_dir" || {
+      printf 'FM: 无法建立私有临时目录：%s\n' "$tmp_dir" >&2
+      return 1
+    }
+  elif ! /bin/mkdir -p -- "$tmp_dir"; then
+    printf 'FM: 无法建立临时目录：%s\n' "$tmp_dir" >&2
+    return 1
+  fi
+  if [ ! -d "$tmp_dir" ] || [ ! -w "$tmp_dir" ]; then
+    printf 'FM: 临时目录不可写：%s\n' "$tmp_dir" >&2
+    return 1
+  fi
+  tmp_dir=$(cd -P -- "$tmp_dir" && pwd -P) || return 1
+  if [ -n "$target" ]; then
+    /bin/mkdir -p -- "$target" || return 1
+    if [ ! -L "$lake" ] && [ ! -e "$lake" ]; then
+      /bin/ln -s -- "$target" "$lake" || return 1
     fi
-    export PATH=$new_path
-    hash -r 2>/dev/null || true
+    if [ ! -L "$lake" ] || [ "$(/usr/bin/readlink "$lake")" != "$target" ]; then
+      printf 'FM: %s 必须是指向 %s 的符号链接；原件未修改。\n' "$lake" "$target" >&2
+      return 1
+    fi
   fi
   actual=$lake
   if [ -d "$lake" ]; then
-    actual=$(cd -P -- "$lake" && pwd) || return 1
+    actual=$(cd -P -- "$lake" && pwd -P) || return 1
   fi
-  printf 'TMPDIR=%s\n.lake=%s\n%s\n' "$TMPDIR" "$actual" "$version"
+  new_path=$tc_bin
+  if [ "${PATH+x}" ]; then
+    rest=$PATH:
+    while [ -n "$rest" ]; do
+      part=${rest%%:*}
+      rest=${rest#*:}
+      physical=$(cd -P -- "${part:-.}" 2>/dev/null && pwd -P) || physical=
+      if [ "$physical" != "$tc_bin" ]; then new_path=$new_path:$part; fi
+    done
+  fi
+  printf 'TMPDIR=%s\n.lake=%s\n%s\n' "$tmp_dir" "$actual" "$version" || return 1
+  export TMPDIR="$tmp_dir" PATH="$new_path"
+  hash -r 2>/dev/null || true
 }
 
 if _fm_setup "$_fm_script"; then
