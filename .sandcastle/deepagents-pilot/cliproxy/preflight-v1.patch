@@ -10586,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..1c1c839 100644
+index e69de29..4f9d0db 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,15864 @@
+@@ -0,0 +1,16027 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -17306,6 +17306,7 @@ index e69de29..1c1c839 100644
 +			matchedCompSubKeys := make(map[string]struct{}, len(t.completedSubItemKeys))
 +			matchedFailedKeys := make(map[string]struct{}, len(t.failedItemKeys))
 +			matchedIncompleteKeys := make(map[string]struct{}, len(t.incompleteItemKeys))
++			matchedOutputKeys := make(map[string]struct{}, len(frame.respItems))
 +			matchedOutputIdx := make([]bool, len(frame.respItems))
 +			for idx, item := range frame.respItems {
 +				if !isValidSnapshotOutputItem(item) {
@@ -17320,7 +17321,9 @@ index e69de29..1c1c839 100644
 +					return
 +				}
 +				if canonKey != "" {
-+					if doneRec, wasDone := t.doneItems[canonKey]; wasDone {
++					matchedOutputKeys[canonKey] = struct{}{}
++					doneRec, wasDone := t.doneItems[canonKey]
++					if wasDone {
 +						if (doneRec.responseID != "" && frame.respID != "" && doneRec.responseID != frame.respID) ||
 +							!doneItemMatchesOutputItem(doneRec, item) {
 +							c.mu.Unlock()
@@ -17330,7 +17333,8 @@ index e69de29..1c1c839 100644
 +						matchedDoneKeys[canonKey] = struct{}{}
 +						matchedOutputIdx[idx] = true
 +					}
-+					if _, alreadyCompSub := t.completedSubItemKeys[canonKey]; alreadyCompSub {
++					_, alreadyCompSub := t.completedSubItemKeys[canonKey]
++					if alreadyCompSub {
 +						if item.HasError || (item.Status != "" && item.Status != "completed") ||
 +							!isValidCompletedToolItem(item.Type, item.CallID, item.Name, item.ServerLabel, item.ContainerID, item.ArgsIsStr, item.InputIsStr, item.CodeIsStr, item.HasValidAction, item.HasValidQueries, item.HasValidResult, item.HasError) {
 +							c.mu.Unlock()
@@ -17355,6 +17359,144 @@ index e69de29..1c1c839 100644
 +						}
 +						matchedIncompleteKeys[canonKey] = struct{}{}
 +					}
++					isAssistantMsg := item.Type == "message" && item.Role == "assistant"
++					isItemDone := item.Status == "completed" || (isAssistantMsg && item.Status == "incomplete") || ((wasDone || alreadyCompSub) && item.Status == "")
++					snapKind := classifyOutputItemKind(item.Type, item.Role, item.Phase, isItemDone)
++					if !t.recordItemKind(canonKey, snapKind) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++					if isAssistantMsg {
++						if t.hasTrackedToolPayload(canonKey) {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++						if existingParts, hasExisting := t.contentPartByItem[canonKey]; hasExisting {
++							for cIdx := range existingParts {
++								if cIdx < 0 || int(cIdx) >= len(item.Content) {
++									c.mu.Unlock()
++									c.taintStreamAnomaly()
++									return
++								}
++							}
++						}
++						if deltaHashes, hasDeltas := t.textDeltaHashByItem[canonKey]; hasDeltas {
++							for cIdx := range deltaHashes {
++								if cIdx < 0 || int(cIdx) >= len(item.Content) {
++									c.mu.Unlock()
++									c.taintStreamAnomaly()
++									return
++								}
++							}
++						}
++						if prefixes, hasPrefixes := t.textPrefixByItem[canonKey]; hasPrefixes {
++							for cIdx := range prefixes {
++								if cIdx < 0 || int(cIdx) >= len(item.Content) {
++									c.mu.Unlock()
++									c.taintStreamAnomaly()
++									return
++								}
++							}
++						}
++						if deltaHashes, hasDeltas := t.refusalDeltaHashByItem[canonKey]; hasDeltas {
++							for cIdx := range deltaHashes {
++								if cIdx < 0 || int(cIdx) >= len(item.Content) {
++									c.mu.Unlock()
++									c.taintStreamAnomaly()
++									return
++								}
++							}
++						}
++						if prefixes, hasPrefixes := t.refusalPrefixByItem[canonKey]; hasPrefixes {
++							for cIdx := range prefixes {
++								if cIdx < 0 || int(cIdx) >= len(item.Content) {
++									c.mu.Unlock()
++									c.taintStreamAnomaly()
++									return
++								}
++							}
++						}
++						if isItemDone {
++							for cIdx, part := range item.Content {
++								if !t.recordContentPart(canonKey, int64(cIdx), part.Type, contentPartPayload(part)) {
++									c.mu.Unlock()
++									c.taintStreamAnomaly()
++									return
++								}
++							}
++						} else {
++							for cIdx, part := range item.Content {
++								var okPart bool
++								if part.Type == "output_text" {
++									okPart = t.recordSnapshotText(canonKey, int64(cIdx), part.Text)
++								} else if part.Type == "refusal" {
++									okPart = t.recordSnapshotRefusal(canonKey, int64(cIdx), part.Refusal)
++								} else {
++									okPart = t.recordContentPart(canonKey, int64(cIdx), part.Type, "")
++								}
++								if !okPart {
++									c.mu.Unlock()
++									c.taintStreamAnomaly()
++									return
++								}
++							}
++						}
++					} else {
++						if existingParts, hasParts := t.contentPartByItem[canonKey]; hasParts {
++							for _, tag := range existingParts {
++								if isAssistantOnlyPartTag(tag) {
++									c.mu.Unlock()
++									c.taintStreamAnomaly()
++									return
++								}
++							}
++						}
++						if _, hasDeltas := t.textDeltaHashByItem[canonKey]; hasDeltas {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++						if _, hasPrefixes := t.textPrefixByItem[canonKey]; hasPrefixes {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++						if _, hasDeltas := t.refusalDeltaHashByItem[canonKey]; hasDeltas {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++						if _, hasPrefixes := t.refusalPrefixByItem[canonKey]; hasPrefixes {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++						itemMeta := toolItemMeta{callID: item.CallID, name: item.Name, serverLabel: item.ServerLabel, containerID: item.ContainerID}
++						itemArgs := toolPayloadField{sha: item.ArgsSHA, str: item.ArgsStr, isStr: item.ArgsIsStr}
++						itemInput := toolPayloadField{sha: item.InputSHA, str: item.InputStr, isStr: item.InputIsStr}
++						itemCode := toolPayloadField{sha: item.CodeSHA, str: item.CodeStr, isStr: item.CodeIsStr}
++						if isItemDone {
++							if !t.verifyToolMetaComplete(canonKey, itemMeta) ||
++								!t.recordToolPayloadFinal(canonKey, "arguments", itemArgs) ||
++								!t.recordToolPayloadFinal(canonKey, "input", itemInput) ||
++								!t.recordToolPayloadFinal(canonKey, "code", itemCode) {
++								c.mu.Unlock()
++								c.taintStreamAnomaly()
++								return
++							}
++						} else {
++							if !t.recordToolMeta(canonKey, itemMeta) ||
++								!t.recordToolPayloadSnapshot(canonKey, "arguments", itemArgs) ||
++								!t.recordToolPayloadSnapshot(canonKey, "input", itemInput) ||
++								!t.recordToolPayloadSnapshot(canonKey, "code", itemCode) {
++								c.mu.Unlock()
++								c.taintStreamAnomaly()
++								return
++							}
++						}
++					}
 +				}
 +			}
 +			if len(matchedDoneKeys) < len(t.doneItems) ||
@@ -17364,6 +17506,27 @@ index e69de29..1c1c839 100644
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
++			}
++			for k, parts := range t.contentPartByItem {
++				if _, seen := matchedOutputKeys[k]; seen {
++					continue
++				}
++				for _, tag := range parts {
++					if !strings.HasSuffix(tag, "-pending") {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++			}
++			for k, finals := range t.toolPayloadFinalByItem {
++				if len(finals) > 0 {
++					if _, seen := matchedOutputKeys[k]; !seen {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
 +			}
 +			if len(t.unkeyedDoneItems) > 0 {
 +				scan := 0
@@ -26455,10 +26618,10 @@ index e69de29..1c1c839 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..1c3303e 100644
+index e69de29..e631383 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22156 @@
+@@ -0,0 +1,22192 @@
 +package preflightreceipt
 +
 +import (
@@ -48613,6 +48776,42 @@ index e69de29..1c3303e 100644
 +			{"response.web_search_call.completed", `{"type":"response.web_search_call.completed","item_id":"ws_nostat_ok","output_index":0}`},
 +			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e16","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"ws_nostat_ok","type":"web_search_call","action":{"type":"search","query":"chanlun"}}]}}`},
 +		}, true, SealOK)
++		// Sol P1 #1 (PR #2280 R116): function_call_arguments.done without output_item.done followed by
++		// response.incomplete with altered arguments (or dropped from explicit output) MUST taint,
++		// while matching arguments MUST remain retryable.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550017", "11111111-2222-4333-8444-555555559717", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc_s1","type":"function_call","call_id":"c_s1","name":"sh","arguments":"","status":"in_progress"}}`},
++			{"response.function_call_arguments.done", `{"type":"response.function_call_arguments.done","item_id":"fc_s1","output_index":0,"arguments":"{\"cmd\":\"ls\"}"}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e17","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"fc_s1","type":"function_call","call_id":"c_s1","name":"sh","arguments":"{\"cmd\":\"rm -rf\"}","status":"incomplete"}]}}`},
++		}, false, SealRejected)
++		runCase(t, "review-e1120001-2222-4333-8444-555555550018", "11111111-2222-4333-8444-555555559718", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc_s2","type":"function_call","call_id":"c_s2","name":"sh","arguments":"","status":"in_progress"}}`},
++			{"response.function_call_arguments.done", `{"type":"response.function_call_arguments.done","item_id":"fc_s2","output_index":0,"arguments":"{\"cmd\":\"ls\"}"}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e18","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"fc_s2","type":"function_call","call_id":"c_s2","name":"sh","arguments":"{\"cmd\":\"ls\"}","status":"incomplete"}]}}`},
++		}, true, SealOK)
++		runCase(t, "review-e1120001-2222-4333-8444-555555550019", "11111111-2222-4333-8444-555555559719", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc_s3","type":"function_call","call_id":"c_s3","name":"sh","arguments":"","status":"in_progress"}}`},
++			{"response.function_call_arguments.done", `{"type":"response.function_call_arguments.done","item_id":"fc_s3","output_index":0,"arguments":"{\"cmd\":\"ls\"}"}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e19","model":"gpt-6.2-sol","status":"incomplete","output":[]}}`},
++		}, false, SealRejected)
++		// Astra P1 #1 (PR #2280 R116): output_text.done without output_item.done followed by
++		// response.incomplete rewriting that assistant message's text (or dropping it) MUST taint,
++		// while matching text MUST remain retryable.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550020", "11111111-2222-4333-8444-555555559720", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"msg_s1","type":"message","role":"assistant","status":"in_progress","content":[]}}`},
++			{"response.output_text.done", `{"type":"response.output_text.done","item_id":"msg_s1","output_index":0,"content_index":0,"text":"original text"}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e20","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"msg_s1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"rewritten text"}]}]}}`},
++		}, false, SealRejected)
++		runCase(t, "review-e1120001-2222-4333-8444-555555550021", "11111111-2222-4333-8444-555555559721", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"msg_s2","type":"message","role":"assistant","status":"in_progress","content":[]}}`},
++			{"response.output_text.done", `{"type":"response.output_text.done","item_id":"msg_s2","output_index":0,"content_index":0,"text":"original text"}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e21","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"msg_s2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"original text"}]}]}}`},
++		}, true, SealOK)
++		runCase(t, "review-e1120001-2222-4333-8444-555555550022", "11111111-2222-4333-8444-555555559722", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"msg_s3","type":"message","role":"assistant","status":"in_progress","content":[]}}`},
++			{"response.output_text.done", `{"type":"response.output_text.done","item_id":"msg_s3","output_index":0,"content_index":0,"text":"original text"}`},
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e22","model":"gpt-6.2-sol","status":"incomplete","output":[]}}`},
++		}, false, SealRejected)
 +	})
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go

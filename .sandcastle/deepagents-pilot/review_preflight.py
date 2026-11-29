@@ -500,7 +500,22 @@ _DONE_OUTPUT_ITEM_STATUSES = frozenset(("completed", "incomplete", "failed", "ca
 _RESPONSE_LIFECYCLE_EVENTS = frozenset(("response.created", "response.queued", "response.in_progress"))
 _TELEMETRY_EVENTS = frozenset(("codex.rate_limits", "codex.response.metadata", "response.metadata", "keepalive"))
 _TELEMETRY_FORBIDDEN_KEYS = frozenset(
-    ("item", "item_id", "output_index", "part", "delta", "text", "arguments", "input", "code")
+    (
+        "response",
+        "error",
+        "item",
+        "item_id",
+        "output_index",
+        "content_index",
+        "text",
+        "delta",
+        "refusal",
+        "part",
+        "arguments",
+        "input",
+        "code",
+        "call_id",
+    )
 )
 
 
@@ -527,8 +542,11 @@ def _has_valid_message_content(content: object) -> bool:
 def _is_valid_web_search_http_url(raw: object) -> bool:
     if not isinstance(raw, str) or not raw or raw.strip() != raw or len(raw) > 8192:
         return False
+    if any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in raw):
+        return False
     try:
         parsed = urllib.parse.urlsplit(raw)
+        _ = parsed.port
     except ValueError:
         return False
     return parsed.scheme.lower() in ("http", "https") and bool((parsed.hostname or "").strip())
@@ -571,7 +589,7 @@ def _is_valid_base64_image_result(val: object) -> bool:
         decoded = base64.b64decode(val.encode("ascii"), validate=True)
     except Exception:
         return False
-    return len(decoded) > 0
+    return len(decoded) > 0 and base64.b64encode(decoded).decode("ascii") == val
 
 
 def _is_valid_completed_item(item: dict) -> bool:
@@ -829,7 +847,9 @@ def _item_matches_streamed_content(
         if tool_deltas.get(item_key) or tool_done.get(item_key):
             return False
         content = item.get("content")
-        if is_completed or (is_incomplete and isinstance(content, list)):
+        has_done_parts = bool(text_done.get(item_key) or refusal_done.get(item_key))
+        has_delta_parts = bool(text_deltas.get(item_key) or refusal_deltas.get(item_key))
+        if is_completed or has_done_parts or ((is_incomplete or isinstance(content, list)) and has_delta_parts):
             if not isinstance(content, list):
                 return False
             for c_idx, chunks in text_deltas.get(item_key, {}).items():
@@ -847,12 +867,12 @@ def _item_matches_streamed_content(
         return True
     if text_deltas.get(item_key) or text_done.get(item_key) or refusal_deltas.get(item_key) or refusal_done.get(item_key):
         return False
-    if is_completed or is_incomplete:
-        for field, chunks in tool_deltas.get(item_key, {}).items():
+    for field, final_v in tool_done.get(item_key, {}).items():
+        if item.get(field) != final_v:
+            return False
+    for field, chunks in tool_deltas.get(item_key, {}).items():
+        if is_completed or is_incomplete or (field in item and item[field] is not None):
             if item.get(field) != "".join(chunks):
-                return False
-        for field, final_v in tool_done.get(item_key, {}).items():
-            if item.get(field) != final_v:
                 return False
     return True
 
@@ -1660,9 +1680,12 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             finalized_fp_by_id: dict[str, tuple[str, str | None]] = {}
             finalized_fp_by_idx: dict[int, tuple[str, str | None]] = {}
             text_deltas_by_key: dict[str, dict[int, list[str]]] = {}
+            text_seed_by_key: dict[str, dict[int, str]] = {}
             text_done_by_key: dict[str, dict[int, str]] = {}
             refusal_deltas_by_key: dict[str, dict[int, list[str]]] = {}
+            refusal_seed_by_key: dict[str, dict[int, str]] = {}
             refusal_done_by_key: dict[str, dict[int, str]] = {}
+            part_type_by_key: dict[str, dict[int, str]] = {}
             tool_deltas_by_key: dict[str, dict[str, list[str]]] = {}
             tool_done_by_key: dict[str, dict[str, str]] = {}
             failed_item_ids: set[str] = set()
@@ -1786,6 +1809,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             seen_finalized_indices: set[int] = set()
                                             seen_comp_sub_ids: set[str] = set()
                                             seen_comp_sub_indices: set[int] = set()
+                                            seen_stream_keys: set[str] = set()
                                             unmatched_items: list[tuple[int, str | None, dict]] = []
                                             req_final_ids = finalized_item_ids | failed_item_ids | incomplete_item_ids
                                             req_final_indices = (
@@ -1810,16 +1834,22 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     eff_id,
                                                     pos,
                                                     text_deltas_by_key,
+                                                    text_seed_by_key,
                                                     text_done_by_key,
                                                     refusal_deltas_by_key,
+                                                    refusal_seed_by_key,
                                                     refusal_done_by_key,
+                                                    part_type_by_key,
                                                     tool_deltas_by_key,
                                                     tool_done_by_key,
                                                 ):
                                                     detail = "response.incomplete 输出项增量归属冲突"
                                                     break
+                                                skey_inc = _canon_stream_key(eff_id, pos)
+                                                if skey_inc is not None:
+                                                    seen_stream_keys.add(skey_inc)
                                                 if not _item_matches_streamed_content(
-                                                    _canon_stream_key(eff_id, pos),
+                                                    skey_inc,
                                                     it,
                                                     text_deltas_by_key,
                                                     text_done_by_key,
@@ -1899,6 +1929,14 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 idx_to_item_id,
                                             ) is None:
                                                 detail = "response.incomplete.output 遗漏已收尾输出项"
+                                            if detail is None:
+                                                req_stream_keys = (
+                                                    {k for k, v in text_done_by_key.items() if v}
+                                                    | {k for k, v in refusal_done_by_key.items() if v}
+                                                    | {k for k, v in tool_done_by_key.items() if v}
+                                                )
+                                                if req_stream_keys - seen_stream_keys:
+                                                    detail = "response.incomplete.output 遗漏已定稿内容项"
                                 if detail is None and terminal == "response.completed":
                                     if saw_failed_output_item:
                                         detail = "SSE 流包含失败输出项"
@@ -1936,9 +1974,12 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     eff_id,
                                                     pos,
                                                     text_deltas_by_key,
+                                                    text_seed_by_key,
                                                     text_done_by_key,
                                                     refusal_deltas_by_key,
+                                                    refusal_seed_by_key,
                                                     refusal_done_by_key,
+                                                    part_type_by_key,
                                                     tool_deltas_by_key,
                                                     tool_done_by_key,
                                                 ):
@@ -2058,9 +2099,12 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         eff_id,
                                         eff_idx,
                                         text_deltas_by_key,
+                                        text_seed_by_key,
                                         text_done_by_key,
                                         refusal_deltas_by_key,
+                                        refusal_seed_by_key,
                                         refusal_done_by_key,
+                                        part_type_by_key,
                                         tool_deltas_by_key,
                                         tool_done_by_key,
                                     ):
@@ -2191,6 +2235,21 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         break
                                     eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
                                     eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
+                                    if not _migrate_stream_content_key(
+                                        eff_id,
+                                        eff_idx,
+                                        text_deltas_by_key,
+                                        text_seed_by_key,
+                                        text_done_by_key,
+                                        refusal_deltas_by_key,
+                                        refusal_seed_by_key,
+                                        refusal_done_by_key,
+                                        part_type_by_key,
+                                        tool_deltas_by_key,
+                                        tool_done_by_key,
+                                    ):
+                                        detail = "SSE output_item.added 增量归属冲突"
+                                        break
                                     if (
                                         (eff_id is not None and (
                                             eff_id in done_item_ids
@@ -2207,6 +2266,73 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     ):
                                         detail = "已完成输出项重复出现 added 或状态回退"
                                         break
+                                    skey_add = _canon_stream_key(eff_id, eff_idx)
+                                    if skey_add is not None:
+                                        bad_seed = False
+                                        if ev_item["type"] == "message" and isinstance(ev_item.get("content"), list):
+                                            for c_idx, part in enumerate(ev_item["content"]):
+                                                ptype = part.get("type")
+                                                prev_pt = part_type_by_key.get(skey_add, {}).get(c_idx)
+                                                if prev_pt is not None and prev_pt != ptype:
+                                                    detail = "SSE output_item.added 内容分片类型冲突"
+                                                    bad_seed = True
+                                                    break
+                                                part_type_by_key.setdefault(skey_add, {})[c_idx] = ptype
+                                                if ptype == "output_text":
+                                                    if c_idx in text_done_by_key.get(skey_add, {}) or c_idx in refusal_deltas_by_key.get(skey_add, {}) or c_idx in refusal_done_by_key.get(skey_add, {}):
+                                                        detail = "SSE output_item.added 文本分片状态冲突"
+                                                        bad_seed = True
+                                                        break
+                                                    init_t = part["text"]
+                                                    existing_d = text_deltas_by_key.get(skey_add, {}).get(c_idx)
+                                                    if init_t != "":
+                                                        if existing_d is None:
+                                                            text_deltas_by_key.setdefault(skey_add, {})[c_idx] = [init_t]
+                                                            text_seed_by_key.setdefault(skey_add, {})[c_idx] = init_t
+                                                        elif text_seed_by_key.get(skey_add, {}).get(c_idx) != init_t:
+                                                            detail = "SSE output_item.added 初始文本冲突"
+                                                            bad_seed = True
+                                                            break
+                                                    elif existing_d is not None and "".join(existing_d) != "":
+                                                        detail = "SSE output_item.added 清空已有文本"
+                                                        bad_seed = True
+                                                        break
+                                                elif ptype == "refusal":
+                                                    if c_idx in refusal_done_by_key.get(skey_add, {}) or c_idx in text_deltas_by_key.get(skey_add, {}) or c_idx in text_done_by_key.get(skey_add, {}):
+                                                        detail = "SSE output_item.added refusal 分片状态冲突"
+                                                        bad_seed = True
+                                                        break
+                                                    init_r = part["refusal"]
+                                                    existing_d = refusal_deltas_by_key.get(skey_add, {}).get(c_idx)
+                                                    if init_r != "":
+                                                        if existing_d is None:
+                                                            refusal_deltas_by_key.setdefault(skey_add, {})[c_idx] = [init_r]
+                                                            refusal_seed_by_key.setdefault(skey_add, {})[c_idx] = init_r
+                                                        elif refusal_seed_by_key.get(skey_add, {}).get(c_idx) != init_r:
+                                                            detail = "SSE output_item.added 初始 refusal 冲突"
+                                                            bad_seed = True
+                                                            break
+                                                    elif existing_d is not None and "".join(existing_d) != "":
+                                                        detail = "SSE output_item.added 清空已有 refusal"
+                                                        bad_seed = True
+                                                        break
+                                        elif ev_item["type"] != "message":
+                                            for t_field in ("arguments", "input", "code"):
+                                                init_v = ev_item.get(t_field)
+                                                if isinstance(init_v, str) and init_v != "":
+                                                    if t_field in tool_done_by_key.get(skey_add, {}):
+                                                        detail = f"SSE output_item.added {t_field} 出现在 done 之后"
+                                                        bad_seed = True
+                                                        break
+                                                    existing_td = tool_deltas_by_key.get(skey_add, {}).get(t_field)
+                                                    if existing_td is None:
+                                                        tool_deltas_by_key.setdefault(skey_add, {})[t_field] = [init_v]
+                                                    elif "".join(existing_td) != init_v:
+                                                        detail = f"SSE output_item.added 初始 {t_field} 冲突"
+                                                        bad_seed = True
+                                                        break
+                                        if bad_seed:
+                                            break
                                     if _output_item_has_failure(ev_item):
                                         saw_failed_output_item = True
                                         if ev_item.get("status") == "incomplete" and ev_item.get("error") is None:
@@ -2231,6 +2357,17 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         detail = "SSE 元数据事件不得携带输出项或增量字段"
                                         break
                                 else:
+                                    if ev_type in ("response.content_part.added", "response.content_part.done"):
+                                        raw_part = event.get("part")
+                                        if not isinstance(raw_part, dict) or not _is_non_blank_trimmed(raw_part.get("type")):
+                                            detail = f"SSE {ev_type} 缺少合法 part"
+                                            break
+                                        if raw_part["type"] == "output_text" and not isinstance(raw_part.get("text"), str):
+                                            detail = f"SSE {ev_type} output_text 缺少合法 text"
+                                            break
+                                        if raw_part["type"] == "refusal" and not isinstance(raw_part.get("refusal"), str):
+                                            detail = f"SSE {ev_type} refusal 缺少合法 refusal"
+                                            break
                                     if isinstance(ev_type, str) and (
                                         ev_type.endswith(".failed")
                                         or ev_type.endswith(".cancelled")
@@ -2274,9 +2411,12 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             eff_id,
                                             eff_idx,
                                             text_deltas_by_key,
+                                            text_seed_by_key,
                                             text_done_by_key,
                                             refusal_deltas_by_key,
+                                            refusal_seed_by_key,
                                             refusal_done_by_key,
+                                            part_type_by_key,
                                             tool_deltas_by_key,
                                             tool_done_by_key,
                                         ):
@@ -2307,15 +2447,95 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             ev_cidx = 0
                                         skey = _canon_stream_key(eff_id, eff_idx)
                                         if skey is not None:
-                                            if ev_type == "response.output_text.delta":
+                                            if ev_type == "response.content_part.added":
+                                                part = event["part"]
+                                                ptype = part["type"]
+                                                prev_pt = part_type_by_key.get(skey, {}).get(ev_cidx)
+                                                if prev_pt is not None and prev_pt != ptype:
+                                                    detail = "SSE content_part.added 分片类型冲突"
+                                                    break
+                                                part_type_by_key.setdefault(skey, {})[ev_cidx] = ptype
+                                                if ptype == "output_text":
+                                                    if ev_cidx in text_done_by_key.get(skey, {}) or ev_cidx in refusal_deltas_by_key.get(skey, {}) or ev_cidx in refusal_done_by_key.get(skey, {}):
+                                                        detail = "SSE content_part.added 文本分片状态冲突"
+                                                        break
+                                                    init_t = part["text"]
+                                                    existing_d = text_deltas_by_key.get(skey, {}).get(ev_cidx)
+                                                    if init_t != "":
+                                                        if existing_d is None:
+                                                            text_deltas_by_key.setdefault(skey, {})[ev_cidx] = [init_t]
+                                                            text_seed_by_key.setdefault(skey, {})[ev_cidx] = init_t
+                                                        elif text_seed_by_key.get(skey, {}).get(ev_cidx) != init_t:
+                                                            detail = "SSE content_part.added 初始文本冲突"
+                                                            break
+                                                    elif existing_d is not None and "".join(existing_d) != "":
+                                                        detail = "SSE content_part.added 清空已有文本"
+                                                        break
+                                                elif ptype == "refusal":
+                                                    if ev_cidx in refusal_done_by_key.get(skey, {}) or ev_cidx in text_deltas_by_key.get(skey, {}) or ev_cidx in text_done_by_key.get(skey, {}):
+                                                        detail = "SSE content_part.added refusal 分片状态冲突"
+                                                        break
+                                                    init_r = part["refusal"]
+                                                    existing_d = refusal_deltas_by_key.get(skey, {}).get(ev_cidx)
+                                                    if init_r != "":
+                                                        if existing_d is None:
+                                                            refusal_deltas_by_key.setdefault(skey, {})[ev_cidx] = [init_r]
+                                                            refusal_seed_by_key.setdefault(skey, {})[ev_cidx] = init_r
+                                                        elif refusal_seed_by_key.get(skey, {}).get(ev_cidx) != init_r:
+                                                            detail = "SSE content_part.added 初始 refusal 冲突"
+                                                            break
+                                                    elif existing_d is not None and "".join(existing_d) != "":
+                                                        detail = "SSE content_part.added 清空已有 refusal"
+                                                        break
+                                            elif ev_type == "response.content_part.done":
+                                                part = event["part"]
+                                                ptype = part["type"]
+                                                prev_pt = part_type_by_key.get(skey, {}).get(ev_cidx)
+                                                if prev_pt is not None and prev_pt != ptype:
+                                                    detail = "SSE content_part.done 分片类型冲突"
+                                                    break
+                                                part_type_by_key.setdefault(skey, {})[ev_cidx] = ptype
+                                                if ptype == "output_text":
+                                                    if ev_cidx in refusal_deltas_by_key.get(skey, {}) or ev_cidx in refusal_done_by_key.get(skey, {}):
+                                                        detail = "SSE content_part.done 与 refusal 分片冲突"
+                                                        break
+                                                    raw_t = part["text"]
+                                                    d_chunks = text_deltas_by_key.get(skey, {}).get(ev_cidx)
+                                                    if d_chunks is not None and "".join(d_chunks) != raw_t:
+                                                        detail = "SSE content_part.done 与增量文本不一致"
+                                                        break
+                                                    prev_t = text_done_by_key.get(skey, {}).get(ev_cidx)
+                                                    if prev_t is not None and prev_t != raw_t:
+                                                        detail = "SSE content_part.done 文本冲突"
+                                                        break
+                                                    text_done_by_key.setdefault(skey, {})[ev_cidx] = raw_t
+                                                elif ptype == "refusal":
+                                                    if ev_cidx in text_deltas_by_key.get(skey, {}) or ev_cidx in text_done_by_key.get(skey, {}):
+                                                        detail = "SSE content_part.done 与文本分片冲突"
+                                                        break
+                                                    raw_r = part["refusal"]
+                                                    d_chunks = refusal_deltas_by_key.get(skey, {}).get(ev_cidx)
+                                                    if d_chunks is not None and "".join(d_chunks) != raw_r:
+                                                        detail = "SSE content_part.done 与增量 refusal 不一致"
+                                                        break
+                                                    prev_r = refusal_done_by_key.get(skey, {}).get(ev_cidx)
+                                                    if prev_r is not None and prev_r != raw_r:
+                                                        detail = "SSE content_part.done refusal 冲突"
+                                                        break
+                                                    refusal_done_by_key.setdefault(skey, {})[ev_cidx] = raw_r
+                                            elif ev_type == "response.output_text.delta":
                                                 raw_d = event.get("delta")
-                                                if not isinstance(raw_d, str) or ev_cidx in text_done_by_key.get(skey, {}):
+                                                prev_pt = part_type_by_key.get(skey, {}).get(ev_cidx)
+                                                if not isinstance(raw_d, str) or ev_cidx in text_done_by_key.get(skey, {}) or (prev_pt is not None and prev_pt != "output_text"):
                                                     detail = "SSE output_text.delta 非法或出现在 done 之后"
                                                     break
+                                                part_type_by_key.setdefault(skey, {})[ev_cidx] = "output_text"
+                                                text_seed_by_key.get(skey, {}).pop(ev_cidx, None)
                                                 text_deltas_by_key.setdefault(skey, {}).setdefault(ev_cidx, []).append(raw_d)
                                             elif ev_type == "response.output_text.done":
                                                 raw_t = event.get("text")
-                                                if not isinstance(raw_t, str):
+                                                prev_pt = part_type_by_key.get(skey, {}).get(ev_cidx)
+                                                if not isinstance(raw_t, str) or (prev_pt is not None and prev_pt != "output_text"):
                                                     detail = "SSE output_text.done 缺少合法 text"
                                                     break
                                                 d_chunks = text_deltas_by_key.get(skey, {}).get(ev_cidx)
@@ -2326,16 +2546,21 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 if prev_t is not None and prev_t != raw_t:
                                                     detail = "SSE output_text.done 文本冲突"
                                                     break
+                                                part_type_by_key.setdefault(skey, {})[ev_cidx] = "output_text"
                                                 text_done_by_key.setdefault(skey, {})[ev_cidx] = raw_t
                                             elif ev_type == "response.refusal.delta":
                                                 raw_d = event.get("delta")
-                                                if not isinstance(raw_d, str) or ev_cidx in refusal_done_by_key.get(skey, {}):
+                                                prev_pt = part_type_by_key.get(skey, {}).get(ev_cidx)
+                                                if not isinstance(raw_d, str) or ev_cidx in refusal_done_by_key.get(skey, {}) or (prev_pt is not None and prev_pt != "refusal"):
                                                     detail = "SSE refusal.delta 非法或出现在 done 之后"
                                                     break
+                                                part_type_by_key.setdefault(skey, {})[ev_cidx] = "refusal"
+                                                refusal_seed_by_key.get(skey, {}).pop(ev_cidx, None)
                                                 refusal_deltas_by_key.setdefault(skey, {}).setdefault(ev_cidx, []).append(raw_d)
                                             elif ev_type == "response.refusal.done":
                                                 raw_r = event.get("refusal")
-                                                if not isinstance(raw_r, str):
+                                                prev_pt = part_type_by_key.get(skey, {}).get(ev_cidx)
+                                                if not isinstance(raw_r, str) or (prev_pt is not None and prev_pt != "refusal"):
                                                     detail = "SSE refusal.done 缺少合法 refusal"
                                                     break
                                                 d_chunks = refusal_deltas_by_key.get(skey, {}).get(ev_cidx)
@@ -2346,6 +2571,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 if prev_r is not None and prev_r != raw_r:
                                                     detail = "SSE refusal.done 内容冲突"
                                                     break
+                                                part_type_by_key.setdefault(skey, {})[ev_cidx] = "refusal"
                                                 refusal_done_by_key.setdefault(skey, {})[ev_cidx] = raw_r
                                             elif ev_type in (
                                                 "response.function_call_arguments.delta",
@@ -2449,9 +2675,12 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             eff_id,
                                             pos,
                                             text_deltas_by_key,
+                                            text_seed_by_key,
                                             text_done_by_key,
                                             refusal_deltas_by_key,
+                                            refusal_seed_by_key,
                                             refusal_done_by_key,
+                                            part_type_by_key,
                                             tool_deltas_by_key,
                                             tool_done_by_key,
                                         ):
@@ -2464,7 +2693,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         already_finalized = (
                                             eff_id is not None and eff_id in prev_finalized_ids
                                         ) or (pos in prev_finalized_indices)
-                                        if (already_finalized or it.get("status") == "completed") and not _item_matches_streamed_content(
+                                        if not _item_matches_streamed_content(
                                             _canon_stream_key(eff_id, pos),
                                             it,
                                             text_deltas_by_key,
@@ -2474,7 +2703,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             tool_deltas_by_key,
                                             tool_done_by_key,
                                         ):
-                                            detail = "非终态快照已完成输出项与流式增量不一致"
+                                            detail = "非终态快照输出项与流式增量不一致"
                                             bad_snap = True
                                             break
                                         already_comp_sub = (
