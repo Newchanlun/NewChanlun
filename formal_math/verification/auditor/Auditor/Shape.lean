@@ -402,12 +402,19 @@ private def cachedOLean (search : SearchPath) (mod : Name) : IO (Option System.F
       return none
   return none
 
-private def libraryMissing (search sources : SearchPath) (mod : Name) : IO Bool := do
+private def libraryMissing (search sources : SearchPath) (dynamicLayout : Bool) (mod : Name) : IO Bool := do
   if (← cachedOLean search mod).isSome then return false
+  let mut knownRoot := false
   for root in sources do
     let path := modToFilePath root mod "lean"
     if (← metadataIfPresent path).isSome then
       throw (IO.userError s!"CACHE_MISSING: {mod} 有源码 {path}，缺少预编译 .olean")
+    if dynamicLayout && !knownRoot then
+      let top := root / mod.getRoot.toString (escape := false)
+      knownRoot := (← metadataIfPresent top).any (·.type == .dir) ||
+        (← metadataIfPresent (top.addExtension "lean")).any (·.type == .file)
+  if dynamicLayout && !knownRoot then
+    throw (IO.userError s!"CACHE_LAYOUT: 无法确定 {mod.getRoot} 的钉选源码根，不能判定 {mod} 是否存在")
   return true
 
 private def packagesFault (err : IO.Error) : IO UInt32 := do
@@ -440,7 +447,8 @@ public unsafe def shape (args : List String) : IO UInt32 := do
   -- 编译缓存与钉选源码都不存在才是写错导入；缓存缺件或读失败归环境故障。
   let search ← searchPathRef.get
   let sources := ((← IO.getEnv "LEAN_SRC_PATH").map System.SearchPath.parse).getD []
-  let missingResult ← (libs.filterM fun l => libraryMissing search sources l.toName).toBaseIO
+  let dynamicLayout := (← IO.getEnv "FM_SHAPE_DYNAMIC_LAYOUT") == some "1"
+  let missingResult ← (libs.filterM fun l => libraryMissing search sources dynamicLayout l.toName).toBaseIO
   if let .error err := missingResult then return ← packagesFault err
   let missing := missingResult.toOption.getD []
   unless missing.isEmpty do

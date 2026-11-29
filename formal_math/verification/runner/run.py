@@ -855,21 +855,111 @@ def direct_packages(path):
     return [dep["name"] for dep in requires]
 
 
-def has_package_file(root, suffix, *, source=False):
-    for directory, dirs, files in os.walk(root):
-        if source:
-            dirs[:] = [d for d in dirs if d != ".lake"]
+def valid_git_pin(kind, rev):
+    return (kind == "git" and isinstance(rev, str) and rev.isascii() and
+            OID.fullmatch(rev.lower().encode("ascii")) is not None)
+
+
+def manifest_packages(manifest):
+    """返回清单顺序中的包元数据。直接依赖也必须有清单版本，不能检查未钉选的缓存。"""
+    obj = "formal_math/lake-manifest.json"
+    entries = manifest.get("packages") if isinstance(manifest, dict) else None
+    if not isinstance(entries, list):
+        raise Fault("PACKAGES", obj, "包清单必须含 packages 数组")
+    packages = {}
+    for item in entries:
+        name = item.get("name") if isinstance(item, dict) else None
+        if not isinstance(name, str) or not PACKAGE.fullmatch(name) or name in packages:
+            raise Fault("PACKAGES", obj, "包名不合文法或重复")
+        rev, config = item.get("rev"), item.get("configFile")
+        if not valid_git_pin(item.get("type"), rev):
+            raise Fault("PACKAGES", name, "依赖包必须是 git 类型且 rev 为 40 或 64 位十六进制 OID")
+        if not isinstance(config, str) or not config.endswith((".toml", ".lean")):
+            raise Fault("PACKAGES", name, "依赖包 configFile 必须指向 Lake TOML 或 Lean 配置")
+        packages[name] = (rev.lower().encode("ascii"), item.get("subDir"), config)
+    return packages
+
+
+def package_path(root, base, rel, field, *, no_links=False):
+    if (not isinstance(rel, str) or not rel or bad_search_path(rel) or os.path.isabs(rel) or
+            ".." in rel.split("/")):
+        raise Fault("PACKAGES", base, f"{field} 必须是包内的相对路径，不能有 ..")
+    path = os.path.join(base, rel)
+    real = os.path.realpath(path, strict=True)
+    if not inside(real, root) or bad_search_path(real):
+        raise Fault("PACKAGES", path, f"{field} 解析到包外或不能加入 Lean 搜索路径")
+    if no_links:
+        current = base
+        for part in rel.split("/"):
+            current = os.path.join(current, part)
+            if stat.S_ISLNK(os.lstat(current).st_mode):
+                raise Fault("PACKAGES", current, f"{field} 不允许符号链接")
+    return real
+
+
+def check_package_revision(path, rev):
+    entry = os.path.join(path, ".git")
+    if not inside(os.path.realpath(entry, strict=True), path):
+        raise Fault("PACKAGES", entry, ".git 入口解析到包外")
+    try:
+        git_at = (b"-C", os.fsencode(path), b"rev-parse")
+        _, locations = git(None, *git_at, b"--path-format=absolute", b"--show-toplevel",
+                           b"--absolute-git-dir", b"--git-common-dir")
+    except Fault as e:
+        raise Fault("PACKAGES", path, "不能读取依赖包 Git 工作树") from e
+    paths = locations.removesuffix(b"\n").split(b"\n")
+    if len(paths) != 3 or paths[0] != os.fsencode(path) or not all(
+            inside(os.path.realpath(os.fsdecode(p), strict=True), path) for p in paths[1:]):
+        raise Fault("PACKAGES", path, "Git 工作树顶层不等于包根或 Git 元数据解析到包外")
+    try:
+        _, head = git(None, *git_at, b"--verify", b"--quiet", b"HEAD")
+    except Fault as e:
+        raise Fault("PACKAGES", path, "不能读取依赖包 Git HEAD") from e
+    if head.removesuffix(b"\n").lower() != rev:
+        raise Fault("PACKAGES", path, "依赖缓存 HEAD 与清单 rev 不匹配")
+
+
+def toml_source_dirs(path, config):
+    try:
+        parsed = tomllib.loads(read(config).decode("utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+        raise Fault("PACKAGES", config, "依赖包 TOML 无法解读") from e
+    libs = parsed.get("lean_lib", [])
+    if not isinstance(libs, list) or not all(isinstance(lib, dict) for lib in libs):
+        raise Fault("PACKAGES", config, "依赖包 lean_lib 必须是表数组")
+
+    def src_dir(base, table):
+        directory = package_path(path, base, table.get("srcDir", "."), "srcDir")
+        if not stat.S_ISDIR(os.stat(directory).st_mode):
+            raise Fault("PACKAGES", directory, "srcDir 必须指向目录")
+        return directory
+
+    package_src = src_dir(path, parsed)
+    return [path, package_src, *(src_dir(package_src, lib) for lib in libs)]
+
+
+def raise_scan_error(error):
+    raise error
+
+
+def has_package_file(root, suffix, *, config=None):
+    for directory, dirs, files in os.walk(root, onerror=raise_scan_error if config is not None else None):
+        if config is not None:
+            dirs[:] = [d for d in dirs if d not in (".lake", ".git")]
         for name in files:
-            if source and directory == root and name == "lakefile.lean":
-                continue
-            if name.endswith(suffix) and os.path.isfile(os.path.join(directory, name)):
+            path = os.path.join(directory, name)
+            if (name.endswith(suffix) and os.path.isfile(path) and
+                    (config is None or os.path.realpath(path) != config)):
                 return True
     return False
 
 
-def check_package_roots(ctx, names):
-    for name in names:
-        path = os.path.join(ctx.packages, name, ".lake", "build", "lib", "lean")
+def package_cache(path):
+    return os.path.join(path, ".lake", "build", "lib", "lean")
+
+
+def check_package_roots(caches):
+    for path in caches:
         try:
             with os.scandir(path) as entries:
                 for entry in entries:
@@ -881,23 +971,40 @@ def check_package_roots(ctx, names):
             raise Fault("PACKAGES", path, "无法检查依赖缓存顶层：%s" % type(e).__name__) from e
 
 
-def check_packages(ctx, names):
+def check_packages(ctx, packages):
     direct = direct_packages(os.path.join(ctx.audited, "lakefile.toml"))
-    checked_names = tuple(dict.fromkeys([*names, *direct]))
-    for name in checked_names:
+    for name in direct:
+        if name not in packages:
+            raise Fault("PACKAGES", name, "直接依赖缺少清单版本")
+    caches, sources, dynamic = [], [], []
+    for name, (rev, subdir, config_file) in packages.items():
         path = os.path.join(ctx.packages, name)
         if not os.path.isdir(path) or os.path.islink(path):
             raise Fault("PACKAGES", path, "依赖包必须是真实目录")
-        if not any(os.path.isfile(os.path.join(path, name)) for name in ("lakefile.toml", "lakefile.lean")):
-            raise Fault("PACKAGES", path, "依赖包缺 lakefile.toml 或 lakefile.lean")
-        if not has_package_file(path, ".lean", source=True):
-            raise Fault("PACKAGES", path, "依赖包在 .lake 之外没有 Lean 源码")
-    for name in direct:
-        path = os.path.join(ctx.packages, name, ".lake", "build", "lib", "lean")
-        if not has_package_file(path, ".olean"):
-            raise Fault("PACKAGES", path, "直接依赖包缺预编译 .olean")
-    check_package_roots(ctx, checked_names)
-    return checked_names
+        try:
+            check_package_revision(path, rev)
+            if subdir is not None:
+                path = package_path(path, path, subdir, "subDir", no_links=True)
+            try:
+                config = package_path(path, path, config_file, "configFile")
+            except FileNotFoundError as e:
+                raise Fault("PACKAGES", os.path.join(path, config_file), "依赖包缺 lakefile 配置") from e
+            if not os.path.isfile(config):
+                raise Fault("PACKAGES", config, "依赖包缺 lakefile 配置")
+            if not has_package_file(path, ".lean", config=config):
+                raise Fault("PACKAGES", path, "依赖包在 .lake 之外没有 Lean 源码")
+            if config_file.endswith(".toml"):
+                sources.extend(toml_source_dirs(path, config))
+            else:
+                dynamic.append(path)
+        except OSError as e:
+            raise Fault("PACKAGES", path, "无法读取依赖包：%s" % type(e).__name__) from e
+        cache = package_cache(path)
+        if name in direct and not has_package_file(cache, ".olean"):
+            raise Fault("PACKAGES", cache, "直接依赖包缺预编译 .olean")
+        caches.append(cache)
+    check_package_roots(caches)
+    return caches, tuple(dict.fromkeys(sources)), dynamic
 
 
 def trusted_file(rel, mode, kind):
@@ -917,6 +1024,15 @@ def material_path_ok(path, target, limits):
     path_max, name_max = limits
     return (len(path) <= MAX_REL_PATH_BYTES and len(target) < path_max and
             all(len(seg) <= MAX_SEGMENT_BYTES and len(seg) <= name_max for seg in path.split(b"/")))
+
+
+def artifact_path_overflow(rel, audited_root, limits):
+    # 同一目录下只需检查最长后缀；和导出验形共用产物表。
+    for prefix, suffix in LONGEST_ARTIFACT_SUFFIXES:
+        artifact = b".lake/" + prefix + rel[:-5] + suffix
+        if not material_path_ok(artifact, os.path.join(audited_root, artifact), limits):
+            return artifact
+    return None
 
 
 def next_gate_reds(ctx, head_tree, content_bytes, trusted_root, limits):
@@ -997,6 +1113,9 @@ def step_fetch(ctx):
             reds.append(("TRUSTED_TREE_FORM" if approved_infra else "CONTENT_PATH", path,
                          "内容路径超出仓库或物化目标长度上限"))
             continue
+        if overflow := artifact_path_overflow(rel, audited_root, limits):
+            reds.append(("CONTENT_PATH", path, "该模块的物化产物路径超出长度上限：" + overflow.decode("ascii")))
+            continue
         content.append((rel.decode("ascii"), oid))
     if reds:
         return reds, ""
@@ -1018,21 +1137,16 @@ def step_fetch(ctx):
         write_files(ctx.audited, ((rel, utf8_chunks(chunks(oid), rel, reds)) for rel, oid in content))
     if reds:
         return reds, ""
-    # 第 7 步的搜索路径从本次配置的清单对象定下来，不读构建后的工作区来决定输入。
-    manifest = strict_json(read(os.path.join(ctx.audited, "lake-manifest.json")), "INPUT",
+    # 第 5、7 步只用这里钉选的缓存与源码布局，不从候选构建后的目录读取配置。
+    manifest = strict_json(read(os.path.join(ctx.audited, "lake-manifest.json")), "PACKAGES",
                            "formal_math/lake-manifest.json")
-    try:
-        names = [p["name"] for p in manifest["packages"]]
-    except (KeyError, TypeError):
-        raise Fault("INPUT", "formal_math/lake-manifest.json", "包清单格式不合")
-    if not all(isinstance(n, str) and PACKAGE.fullmatch(n) for n in names):
-        raise Fault("INPUT", "formal_math/lake-manifest.json", "包名不合文法")
-    ctx.checked_package_names = check_packages(ctx, names)
-    ctx.package_names = names
+    packages = manifest_packages(manifest)
+    ctx.package_caches, ctx.package_sources, ctx.package_dynamic = check_packages(ctx, packages)
     ctx.content = sorted(rel for rel, _ in content)
     ctx.modules = [rel[:-5].replace("/", ".") for rel in ctx.content]
     ctx.lock = object_at(ctx, ctx.head, b"formal_math/statement-lock.json")
-    return [], "受信 %d 个文件，内容 %d 个模块，配置取自%s" % (len(trusted_files), len(content), source)
+    return [], "受信 %d 个文件，内容 %d 个模块，配置取自%s，%d 个依赖缓存 HEAD 匹配清单" % (
+        len(trusted_files), len(content), source, len(packages))
 
 
 def utf8_chunks(chunks, rel, reds):
@@ -1471,6 +1585,41 @@ def check_shape_row(row, kind, width, files):
         raise Fault("AUDITOR_OUTPUT", "shape", "%s 行无法解读" % kind)
 
 
+def discover_source_dirs(package, roots, remaining):
+    """Lean 配置不执行；遍历可见源码树，找包含所需顶层模块名的目录。"""
+    found = defaultdict(set)
+    stack = [package]
+    try:
+        while stack:
+            directory = stack.pop()
+            remaining()
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    if entry.name in (".lake", ".git"):
+                        continue
+                    link = entry.is_symlink()
+                    if link:
+                        real = os.path.realpath(entry.path, strict=True)
+                        if not inside(real, package) or {".lake", ".git"}.intersection(
+                                os.path.relpath(real, package).split(os.sep)):
+                            raise Fault("PACKAGES", entry.path, "源码树符号链接解析到包外或缓存元数据")
+                    if entry.is_dir():
+                        if not link:  # 包内别名的实际目录会遍历，不沿链接递归。
+                            stack.append(entry.path)
+                        root = entry.name
+                    elif entry.name.endswith(".lean") and entry.is_file():
+                        root = entry.name[:-5]
+                    else:
+                        continue
+                    if root in roots:
+                        if bad_search_path(directory):
+                            raise Fault("PACKAGES", directory, "源码目录不能加入 Lean 搜索路径")
+                        found[root].add(directory)
+    except OSError as e:
+        raise Fault("PACKAGES", package, "无法扫描依赖源码树：%s" % type(e).__name__) from e
+    return found
+
+
 def step_shape(ctx):
     """先由 shape-plan 按模块制的导入规则算出每个文件在真实构建里加载的库模块，按集合分组；每组一个沙箱进程，
     只加载这组库导入（被审产物目录不在搜索路径上），只解析不精化。派生目标类语法节点的位置写成派生证书，
@@ -1483,13 +1632,10 @@ def step_shape(ctx):
             raise Fault("AUDITOR", "shape", "第 5 步总耗时超过 %d 秒" % TIMEOUT["shape"])
         return left
 
-    sources = [os.path.join(ctx.packages, n) for n in ctx.package_names]
-    search = [os.path.join(root, ".lake", "build", "lib", "lean") for root in sources]
     lean_src = os.path.join(ctx.prefix, "src", "lean")
     binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
-    env = {"LEAN_PATH": ":".join(search), "LEAN_SYSROOT": ctx.prefix,
-           "LEAN_SRC_PATH": ":".join([*sources, os.path.join(lean_src, "lake"), lean_src])}
+    env = {"LEAN_PATH": ":".join(ctx.package_caches), "LEAN_SYSROOT": ctx.prefix}
     mod_of = dict(zip(ctx.content, ctx.modules))
     ctx.auditor_args = manifest_args(ctx, "shape-plan", [(mod, rel) for rel, mod in mod_of.items()])
     findings, rows = run_auditor(ctx, "shape-plan", binds, env, remaining())
@@ -1506,8 +1652,19 @@ def step_shape(ctx):
         groups.setdefault(tuple(sorted(set(row[3]))), []).append(row[1])
     if planned != set(ctx.content):
         raise Fault("AUDITOR_OUTPUT", "shape-plan", "分组行与请求的文件不一一对应")
+    roots = {lib.partition(".")[0] for libs in groups for lib in libs}
+    discovered = defaultdict(set)
+    for package in ctx.package_dynamic:
+        for root, dirs in discover_source_dirs(package, roots, remaining).items():
+            discovered[root].update(dirs)
+    if ctx.package_dynamic:
+        env["FM_SHAPE_DYNAMIC_LAYOUT"] = "1"
     budget, reds, seen, commands = ShapeBudget(), [], set(), 0
     for i, (libs, paths) in enumerate(sorted(groups.items())):
+        group_roots = {lib.partition(".")[0] for lib in libs}
+        extra_sources = sorted({d for root in group_roots for d in discovered[root]})
+        sources = dict.fromkeys([*ctx.package_sources, *extra_sources, os.path.join(lean_src, "lake"), lean_src])
+        env["LEAN_SRC_PATH"] = ":".join(sources)
         files = {rel: mod_of[rel] for rel in paths}
         ctx.auditor_args = manifest_args(ctx, f"shape-group-{i}",
                                          {"libs": libs, "files": [(mod, rel) for rel, mod in files.items()]})
@@ -1534,6 +1691,8 @@ LIB_SUFFIXES = (".olean", ".olean.hash", ".olean.private", ".olean.private.hash"
                 ".olean.server.hash", ".ilean", ".ilean.hash", ".ir", ".ir.hash", ".ir.sig", ".ir.sig.hash", ".trace")
 IR_SUFFIXES = (".c", ".c.hash", ".setup.json")
 ARTIFACT_SUFFIXES = (("build/lib/lean/", frozenset(LIB_SUFFIXES)), ("build/ir/", frozenset(IR_SUFFIXES)))
+LONGEST_ARTIFACT_SUFFIXES = tuple((p.encode("ascii"), max(s, key=len).encode("ascii"))
+                                  for p, s in ARTIFACT_SUFFIXES)
 CONFIG_DIR = re.compile(r"config/[0-9]+")
 CONFIG_FILE = re.compile(r"config/[0-9]+/lakefile\.olean(\.trace)?")
 
@@ -2131,10 +2290,10 @@ def step_env(ctx):
         raise Fault("ENV_LIMIT", "formal_math/statement-lock.json", "候选锁条目超过 %d 条" % ENV_MAX_LOCK_ROWS)
     if certificate is not None and not inside(os.path.realpath(certificate), ctx.trusted_dir):
         raise Fault("CERTIFICATE", certificate, "派生证书必须在受信目录下")
-    check_package_roots(ctx, ctx.checked_package_names)
+    check_package_roots(ctx.package_caches)
     # 第 6 步已按 ARTIFACT_ROOT 验形，不会遮住依赖库或工具链。
     search = [os.path.join(ctx.audited, ".lake", "build", "lib", "lean")]
-    search.extend(os.path.join(ctx.packages, n, ".lake", "build", "lib", "lean") for n in ctx.package_names)
+    search.extend(ctx.package_caches)
     ctx.auditor_args = ["--derived", certificate, *manifest_args(ctx, "env", ctx.modules)]
     binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]

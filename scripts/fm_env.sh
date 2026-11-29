@@ -180,7 +180,8 @@ _fm_setup() {
       target=$store/lake/${root##*/}-$hash
       tmp_dir=$store/tmp
       # 任何写入之前，逐级核对已有路径；-L 单独挡住悬空链接。
-      for entry in "$store" "$tmp_dir" "$store/lake" "$target"; do
+      for entry in "$store" "$tmp_dir" "$store/lake" "$target" "$target/packages" "$target/config" \
+                   "$target/build" "$target/build/lib" "$target/build/lib/lean" "$target/build/ir" "$target/build/bin"; do
         if [ -L "$entry" ] || { [ -e "$entry" ] && ! _fm_on_store "$entry"; }; then
           printf 'FM: AgentStorage 写入目录必须是独立卷内的真实目录：%s\n' "$entry" >&2
           return 1
@@ -203,8 +204,10 @@ _fm_setup() {
         tmp_dir=$FM_TMPDIR
       elif [ -n "${TMPDIR:-}" ]; then
         tmp_dir=$TMPDIR
-      elif { [ -d /home/workspace/fm ] && [ -w /home/workspace/fm ]; } ||
-           [ -w /home/workspace ]; then
+      elif { [ ! -e /home/workspace/fm ] && [ ! -L /home/workspace/fm ] && [ -w /home/workspace ]; } ||
+           { [ -d /home/workspace/fm ] && [ -w /home/workspace/fm ] &&
+             { { [ ! -e /home/workspace/fm/tmp ] && [ ! -L /home/workspace/fm/tmp ]; } ||
+               { [ -d /home/workspace/fm/tmp ] && [ -w /home/workspace/fm/tmp ]; }; }; }; then
         tmp_dir=/home/workspace/fm/tmp
       elif [ -n "${HOME:-}" ]; then
         tmp_dir=${XDG_CACHE_HOME:-$HOME/.cache}/newchanlun-fm/tmp

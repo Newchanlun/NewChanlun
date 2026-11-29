@@ -93,6 +93,35 @@ case $platform in
         ;;
 esac
 
+# 不依赖宿主 /home/workspace：把 Linux 分支的固定路径改写到夹具，使用真实权限检查。
+linux_script=$project/scripts/fm_env_linux_fixture.sh
+sed -e 's|^  case $(/usr/bin/uname -s) in$|  case Linux in|' \
+    -e 's|/home/workspace|"$FM_TEST_WORKSPACE"|g' "$script" > "$linux_script"
+for variant in readonly-fm readonly-tmp dangling-fm absent-fm writable-fm; do
+    (
+        unset FM_TMPDIR TMPDIR
+        export FM_TEST_WORKSPACE="$temp/workspace-$variant" XDG_CACHE_HOME="$temp/cache-$variant"
+        mkdir "$FM_TEST_WORKSPACE"
+        [[ -w $FM_TEST_WORKSPACE ]]
+        fm=$FM_TEST_WORKSPACE/fm
+        case "$variant" in
+            readonly-fm) mkdir "$fm"; chmod 0555 "$fm"; [[ ! -w $fm ]];;
+            readonly-tmp) mkdir -p "$fm/tmp"; chmod 0555 "$fm/tmp"; [[ ! -w $fm/tmp ]];;
+            dangling-fm) ln -s "$temp/not-found" "$fm";;
+            writable-fm) mkdir -p "$fm/tmp";;
+        esac
+        expected=$XDG_CACHE_HOME/newchanlun-fm/tmp
+        case "$variant" in absent-fm|writable-fm) expected=$fm/tmp ;; esac
+        source "$linux_script"
+        [[ $TMPDIR == "$expected" && -w $TMPDIR ]]
+        case "$variant" in
+            readonly-fm) [[ ! -e $fm/tmp ]];;
+            dangling-fm) [[ -L $fm && ! -e $fm ]];;
+        esac
+    )
+    printf 'PASS Linux 临时目录选择：%s。\n' "$variant"
+done
+
 fail_without_env_changes() (
     export TMPDIR="$temp/caller tmp" PATH="$temp/caller-bin:$PATH"
     local before_tmp=$TMPDIR before_path=$PATH rc=0
@@ -149,12 +178,16 @@ if [[ $platform == Darwin ]]; then
     target_name=${darwin_project##*/}-$hash
     mkdir "$temp/outside"
     for shell in /bin/bash /bin/zsh; do
-        for component in fm fm/tmp fm/lake "fm/lake/$target_name" cross-tmp cross-target; do
+        for component in fm fm/tmp fm/lake "fm/lake/$target_name" cross-tmp cross-target \
+                         cross-build cross-packages cross-build-lib; do
             FM_TEST_VOLUME=$(mktemp -d "$fixture_volume/volume.XXXXXX")
             expected_lake=$FM_TEST_VOLUME/fm/lake/$target_name
             case $component in
                 cross-tmp) entry=$FM_TEST_VOLUME/fm/tmp; outside=/System/Volumes/Data ;;
                 cross-target) entry=$expected_lake; outside=/System/Volumes/Data ;;
+                cross-build) entry=$expected_lake/build; outside=/System/Volumes/Data ;;
+                cross-packages) entry=$expected_lake/packages; outside=/System/Volumes/Data ;;
+                cross-build-lib) entry=$expected_lake/build/lib; outside=/System/Volumes/Data ;;
                 *) entry=$FM_TEST_VOLUME/$component; outside=$temp/outside ;;
             esac
             mkdir -p "${entry%/*}"
