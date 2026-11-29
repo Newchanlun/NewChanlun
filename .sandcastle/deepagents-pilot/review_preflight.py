@@ -370,7 +370,7 @@ def _utf8_len_exceeds(val: str, limit: int = _MAX_STRICT_IDENTITY_BYTES) -> bool
 
 _SSE_EVENT_SCHEMA_KEYS = frozenset({
     "type", "sequence_number", "response_id", "model", "error", "response", "message",
-    "item", "item_id", "output_index", "content_index", "annotation", "annotation_index",
+    "item", "item_id", "output_index", "content_index", "summary_index", "annotation", "annotation_index",
     "text", "delta", "refusal", "part",
     "arguments", "input", "code", "name", "call_id",
 })
@@ -1039,27 +1039,37 @@ def _verify_part_annotations(
     c_idx: int,
     part: dict,
     annotations_by_key: dict[str, dict[tuple[int, int], str]],
+    annotations_done_by_key: dict[str, dict[int, tuple[str, ...]]],
     *,
     record: bool = True,
+    freeze: bool = False,
 ) -> bool:
     if item_key is None:
         return True
     raw_anns = part.get("annotations")
     anns: list[dict] = raw_anns if isinstance(raw_anns, list) else []
+    canon_anns = tuple(_canonical_json(ann) for ann in anns)
+    frozen = annotations_done_by_key.get(item_key, {}).get(c_idx)
+    if frozen is not None and canon_anns != frozen:
+        return False
     tracked = annotations_by_key.get(item_key, {})
     for (t_cidx, a_idx), want_canon in tracked.items():
         if t_cidx != c_idx:
             continue
-        if a_idx >= len(anns) or _canonical_json(anns[a_idx]) != want_canon:
+        if a_idx >= len(canon_anns) or canon_anns[a_idx] != want_canon:
             return False
-    if record and anns:
+    if record and canon_anns:
         bucket = annotations_by_key.setdefault(item_key, {})
-        for a_idx, ann in enumerate(anns):
-            canon = _canonical_json(ann)
+        for a_idx, canon in enumerate(canon_anns):
             prev = bucket.get((c_idx, a_idx))
             if prev is not None and prev != canon:
                 return False
             bucket[(c_idx, a_idx)] = canon
+    if freeze:
+        done_bucket = annotations_done_by_key.setdefault(item_key, {})
+        if c_idx in done_bucket and done_bucket[c_idx] != canon_anns:
+            return False
+        done_bucket[c_idx] = canon_anns
     return True
 
 
@@ -1080,6 +1090,7 @@ def _item_matches_streamed_content(
     refusal_seed: dict[str, dict[int, tuple[bool, str]]],
     tool_seed: dict[str, dict[str, tuple[bool, str]]],
     annotations_by_key: dict[str, dict[tuple[int, int], str]],
+    annotations_done_by_key: dict[str, dict[int, tuple[str, ...]]],
     *,
     allow_snapshot_growth: bool = False,
 ) -> bool:
@@ -1090,11 +1101,12 @@ def _item_matches_streamed_content(
     is_completed = status == "completed" or (status is None and not allow_snapshot_growth)
     recorded_parts = part_types.get(item_key, {})
     recorded_anns = annotations_by_key.get(item_key, {})
+    recorded_ann_done = annotations_done_by_key.get(item_key, {})
     if item_type == "message":
         if tool_deltas.get(item_key) or tool_done.get(item_key) or tool_prefix.get(item_key) or tool_seed.get(item_key):
             return False
         content = item.get("content")
-        has_done_parts = bool(text_done.get(item_key) or refusal_done.get(item_key))
+        has_done_parts = bool(text_done.get(item_key) or refusal_done.get(item_key) or recorded_ann_done)
         has_tracked_parts = bool(
             recorded_parts
             or recorded_anns
@@ -1117,9 +1129,24 @@ def _item_matches_streamed_content(
                 anns = content[c_idx].get("annotations")
                 if not isinstance(anns, list) or a_idx >= len(anns) or _canonical_json(anns[a_idx]) != want_canon:
                     return False
+            for c_idx, frozen in recorded_ann_done.items():
+                if c_idx >= len(content) or content[c_idx].get("type") != "output_text":
+                    return False
+                raw_anns = content[c_idx].get("annotations")
+                actual = tuple(_canonical_json(a) for a in raw_anns) if isinstance(raw_anns, list) else ()
+                if actual != frozen:
+                    return False
             for c_idx, part in enumerate(content):
-                if part.get("type") == "output_text" and isinstance(part.get("annotations"), list):
-                    if not _verify_part_annotations(item_key, c_idx, part, annotations_by_key, record=True):
+                if part.get("type") == "output_text":
+                    if not _verify_part_annotations(
+                        item_key,
+                        c_idx,
+                        part,
+                        annotations_by_key,
+                        annotations_done_by_key,
+                        record=True,
+                        freeze=is_completed,
+                    ):
                         return False
             for c_idx, chunks in text_deltas.get(item_key, {}).items():
                 if c_idx >= len(content) or content[c_idx].get("type") != "output_text" or content[c_idx].get("text") != "".join(chunks):
@@ -1150,10 +1177,18 @@ def _item_matches_streamed_content(
         elif isinstance(content, list):
             for c_idx, part in enumerate(content):
                 if part.get("type") == "output_text" and isinstance(part.get("annotations"), list):
-                    if not _verify_part_annotations(item_key, c_idx, part, annotations_by_key, record=True):
+                    if not _verify_part_annotations(
+                        item_key,
+                        c_idx,
+                        part,
+                        annotations_by_key,
+                        annotations_done_by_key,
+                        record=True,
+                        freeze=False,
+                    ):
                         return False
         return True
-    if recorded_anns or any(pt in ("output_text", "refusal", "output_audio") for pt in recorded_parts.values()):
+    if recorded_anns or recorded_ann_done or any(pt in ("output_text", "refusal", "output_audio") for pt in recorded_parts.values()):
         return False
     if (
         text_deltas.get(item_key)
@@ -1996,6 +2031,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             refusal_done_by_key: dict[str, dict[int, str]] = {}
             part_type_by_key: dict[str, dict[int, str]] = {}
             annotations_by_key: dict[str, dict[tuple[int, int], str]] = {}
+            annotations_done_by_key: dict[str, dict[int, tuple[str, ...]]] = {}
             message_kind_by_key: dict[str, str] = {}
             tool_meta_by_key: dict[str, dict[str, str]] = {}
             tool_deltas_by_key: dict[str, dict[str, list[str]]] = {}
@@ -2014,6 +2050,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                 refusal_done_by_key,
                 part_type_by_key,
                 annotations_by_key,
+                annotations_done_by_key,
                 message_kind_by_key,
                 tool_meta_by_key,
                 tool_deltas_by_key,
@@ -2212,6 +2249,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     refusal_seed_by_key,
                                                     tool_seed_by_key,
                                                     annotations_by_key,
+                                                    annotations_done_by_key,
                                                 ):
                                                     detail = "response.incomplete 输出项与流式增量内容不一致"
                                                     break
@@ -2292,6 +2330,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     {k for k, v in text_done_by_key.items() if v}
                                                     | {k for k, v in refusal_done_by_key.items() if v}
                                                     | {k for k, v in tool_done_by_key.items() if v}
+                                                    | {k for k, v in annotations_by_key.items() if v}
+                                                    | {k for k, v in annotations_done_by_key.items() if v}
                                                 )
                                                 if req_stream_keys - seen_stream_keys:
                                                     detail = "response.incomplete.output 遗漏已定稿内容项"
@@ -2379,6 +2419,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     refusal_seed_by_key,
                                                     tool_seed_by_key,
                                                     annotations_by_key,
+                                                    annotations_done_by_key,
                                                 ):
                                                     detail = "response.completed 输出项与流式增量内容不一致"
                                                     break
@@ -2522,6 +2563,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         refusal_seed_by_key,
                                         tool_seed_by_key,
                                         annotations_by_key,
+                                        annotations_done_by_key,
                                     ):
                                         detail = "SSE 输出项 done 内容与流式增量不一致"
                                         break
@@ -2683,6 +2725,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             tracked_cidxs = (
                                                 set(part_type_by_key.get(skey_add, ()))
                                                 | {c_i for c_i, _ in annotations_by_key.get(skey_add, ())}
+                                                | set(annotations_done_by_key.get(skey_add, ()))
                                                 | set(text_deltas_by_key.get(skey_add, ()))
                                                 | set(text_prefix_by_key.get(skey_add, ()))
                                                 | set(text_seed_by_key.get(skey_add, ()))
@@ -2741,7 +2784,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                         detail = "SSE output_item.added 清空已有文本"
                                                         bad_seed = True
                                                         break
-                                                    if not _verify_part_annotations(skey_add, c_idx, part, annotations_by_key, record=True):
+                                                    if not _verify_part_annotations(skey_add, c_idx, part, annotations_by_key, annotations_done_by_key, record=True):
                                                         detail = "SSE output_item.added 注解冲突或遗漏"
                                                         bad_seed = True
                                                         break
@@ -2875,6 +2918,15 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         if raw_part["type"] == "refusal" and not isinstance(raw_part.get("refusal"), str):
                                             detail = f"SSE {ev_type} refusal 缺少合法 refusal"
                                             break
+                                    elif ev_type in ("response.reasoning_summary_part.added", "response.reasoning_summary_part.done"):
+                                        raw_part = event.get("part")
+                                        if (
+                                            not isinstance(raw_part, dict)
+                                            or raw_part.get("type") != "summary_text"
+                                            or not isinstance(raw_part.get("text"), str)
+                                        ):
+                                            detail = f"SSE {ev_type} 缺少合法 summary_text part"
+                                            break
                                     elif ev_type == "response.output_text.annotation.added":
                                         raw_ann = event.get("annotation")
                                         raw_ann_idx = _valid_output_index(event.get("annotation_index"))
@@ -2891,6 +2943,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         "response.refusal.delta",
                                         "response.audio.delta",
                                         "response.audio.transcript.delta",
+                                        "response.reasoning_summary_text.delta",
+                                        "response.reasoning_text.delta",
+                                        "response.reasoning_summary.delta",
+                                        "response.reasoning.delta",
                                         "response.function_call_arguments.delta",
                                         "response.mcp_call_arguments.delta",
                                         "response.custom_tool_call_input.delta",
@@ -2899,9 +2955,15 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         if not isinstance(event.get("delta"), str):
                                             detail = f"SSE {ev_type} 缺少合法 delta"
                                             break
-                                    elif ev_type == "response.output_text.done":
+                                    elif ev_type in (
+                                        "response.output_text.done",
+                                        "response.reasoning_summary_text.done",
+                                        "response.reasoning_text.done",
+                                        "response.reasoning_summary.done",
+                                        "response.reasoning.done",
+                                    ):
                                         if not isinstance(event.get("text"), str):
-                                            detail = "SSE output_text.done 缺少合法 text"
+                                            detail = f"SSE {ev_type} 缺少合法 text"
                                             break
                                     elif ev_type == "response.refusal.done":
                                         if not isinstance(event.get("refusal"), str):
@@ -2935,6 +2997,11 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         pre_cidx = _valid_output_index(event["content_index"])
                                         if pre_cidx is None or pre_cidx >= _MAX_TRACKED_CONTENT_PARTS:
                                             detail = "SSE 增量事件 content_index 非法"
+                                            break
+                                    if "summary_index" in event:
+                                        pre_sidx = _valid_output_index(event["summary_index"])
+                                        if pre_sidx is None or pre_sidx >= _MAX_TRACKED_CONTENT_PARTS:
+                                            detail = "SSE 增量事件 summary_index 非法"
                                             break
                                     if _is_failure_sub_event(ev_type):
                                         saw_failed_output_item = True
@@ -3038,7 +3105,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     elif (existing_d is not None and "".join(existing_d) != "") or existing_s is not None or prev_pref is not None:
                                                         detail = "SSE content_part.added 清空已有文本"
                                                         break
-                                                    if not _verify_part_annotations(skey, ev_cidx, part, annotations_by_key, record=True):
+                                                    if not _verify_part_annotations(skey, ev_cidx, part, annotations_by_key, annotations_done_by_key, record=True):
                                                         detail = "SSE content_part.added 注解冲突或遗漏"
                                                         break
                                                 elif ptype == "refusal":
@@ -3096,7 +3163,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     if prev_t is not None and prev_t != raw_t:
                                                         detail = "SSE content_part.done 文本冲突"
                                                         break
-                                                    if not _verify_part_annotations(skey, ev_cidx, part, annotations_by_key, record=True):
+                                                    if not _verify_part_annotations(skey, ev_cidx, part, annotations_by_key, annotations_done_by_key, record=True, freeze=True):
                                                         detail = "SSE content_part.done 注解冲突或遗漏"
                                                         break
                                                     text_done_by_key.setdefault(skey, {})[ev_cidx] = raw_t
@@ -3204,6 +3271,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 part_type_by_key.setdefault(skey, {})[ev_cidx] = "output_text"
                                                 ann_idx = event["annotation_index"]
                                                 ann_canon = _canonical_json(event["annotation"])
+                                                frozen_anns = annotations_done_by_key.get(skey, {}).get(ev_cidx)
+                                                if frozen_anns is not None and (ann_idx >= len(frozen_anns) or frozen_anns[ann_idx] != ann_canon):
+                                                    detail = "SSE output_text.annotation.added 违反已定稿注解列表"
+                                                    break
                                                 ann_bucket = annotations_by_key.setdefault(skey, {})
                                                 prev_ann = ann_bucket.get((ev_cidx, ann_idx))
                                                 if prev_ann is not None and prev_ann != ann_canon:
@@ -3423,6 +3494,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             refusal_seed_by_key,
                                             tool_seed_by_key,
                                             annotations_by_key,
+                                            annotations_done_by_key,
                                             allow_snapshot_growth=(not already_finalized and it.get("status") != "completed"),
                                         ):
                                             detail = "非终态快照输出项与流式增量不一致"

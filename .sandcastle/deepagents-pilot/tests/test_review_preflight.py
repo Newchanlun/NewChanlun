@@ -4516,6 +4516,67 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
             ).encode("utf-8"),
             False,
         ),
+        (
+            "content_part_done_empty_annotations_grows_in_completed_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_f1","status":"in_progress"}}\n\n'
+            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","item_id":"m_f1","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_f1","status":"completed","output":[{"id":"m_f1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}\n\n',
+            False,
+        ),
+        (
+            "content_part_done_empty_annotations_then_late_annotation_added_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_f2","status":"in_progress"}}\n\n'
+            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","item_id":"m_f2","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[]}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_f2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_f2","status":"completed","output":[{"id":"m_f2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}\n\n',
+            False,
+        ),
+        (
+            "content_part_done_one_annotation_grows_in_completed_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_f3","status":"in_progress"}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_f3","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://a.example"}}\n\n'
+            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","item_id":"m_f3","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://a.example"}]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_f3","status":"completed","output":[{"id":"m_f3","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://a.example"},{"type":"url_citation","url":"https://b.example"}]}]}]}}\n\n',
+            False,
+        ),
+        (
+            "reasoning_summary_text_delta_missing_delta_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_rs1","status":"in_progress"}}\n\n'
+            b'event: response.reasoning_summary_text.delta\ndata: {"type":"response.reasoning_summary_text.delta","item_id":"rs1","output_index":0,"summary_index":0}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_rs1","status":"completed","output":[{"id":"rs1","type":"reasoning","status":"completed"},{"id":"m_rs1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "reasoning_summary_text_delta_non_string_delta_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_rs2","status":"in_progress"}}\n\n'
+            b'event: response.reasoning_summary_text.delta\ndata: {"type":"response.reasoning_summary_text.delta","item_id":"rs2","output_index":0,"summary_index":0,"delta":123}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_rs2","status":"completed","output":[{"id":"rs2","type":"reasoning","status":"completed"},{"id":"m_rs2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "reasoning_summary_text_done_missing_text_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_rs3","status":"in_progress"}}\n\n'
+            b'event: response.reasoning_summary_text.done\ndata: {"type":"response.reasoning_summary_text.done","item_id":"rs3","output_index":0,"summary_index":0}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_rs3","status":"completed","output":[{"id":"rs3","type":"reasoning","status":"completed"},{"id":"m_rs3","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "reasoning_summary_part_added_missing_part_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_rs4","status":"in_progress"}}\n\n'
+            b'event: response.reasoning_summary_part.added\ndata: {"type":"response.reasoning_summary_part.added","item_id":"rs4","output_index":0,"summary_index":0}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_rs4","status":"completed","output":[{"id":"rs4","type":"reasoning","status":"completed"},{"id":"m_rs4","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "reasoning_summary_events_valid_allowed",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_rs5","status":"in_progress"}}\n\n'
+            b'event: response.reasoning_summary_part.added\ndata: {"type":"response.reasoning_summary_part.added","item_id":"rs5","output_index":0,"summary_index":0,"part":{"type":"summary_text","text":""}}\n\n'
+            b'event: response.reasoning_summary_text.delta\ndata: {"type":"response.reasoning_summary_text.delta","item_id":"rs5","output_index":0,"summary_index":0,"delta":"thinking"}\n\n'
+            b'event: response.reasoning_summary_text.done\ndata: {"type":"response.reasoning_summary_text.done","item_id":"rs5","output_index":0,"summary_index":0,"text":"thinking"}\n\n'
+            b'event: response.reasoning_summary_part.done\ndata: {"type":"response.reasoning_summary_part.done","item_id":"rs5","output_index":0,"summary_index":0,"part":{"type":"summary_text","text":"thinking"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_rs5","status":"completed","output":[{"id":"rs5","type":"reasoning","status":"completed"},{"id":"m_rs5","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n',
+            True,
+        ),
     )
     for label, payload, want_ok in cases:
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))
@@ -4556,3 +4617,31 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
         and res_ann_inc["error"]["sha256_12"]
         == hashlib.sha256("response.incomplete 输出项与流式增量内容不一致".encode()).hexdigest()[:12]
     ), res_ann_inc
+
+    # Sol P1 + Astra P1 #2 (PR #2280 R131): explicit response.incomplete.output=[] omitting annotated item
+    # MUST reject, while response.incomplete omitting "output" entirely remains allowed.
+    ann_omit_item_inc = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a7","status":"in_progress"}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_a7","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+        b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_a7","status":"incomplete","output":[]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=ann_omit_item_inc, **kw: _Resp(_p))
+    res_ann_omit_item = preflight._round_trip_http(
+        "https://proxy.invalid", "k", OPUS, "preflight-r132-ann-omit-item-inc", preflight.Deadline(5)
+    )
+    assert (
+        res_ann_omit_item["ok"] is False
+        and res_ann_omit_item["error"]["sha256_12"]
+        == hashlib.sha256("response.incomplete.output 遗漏已定稿内容项".encode()).hexdigest()[:12]
+    ), res_ann_omit_item
+
+    ann_no_output_inc = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a8","status":"in_progress"}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_a8","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+        b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_a8","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=ann_no_output_inc, **kw: _Resp(_p))
+    res_ann_no_output = preflight._round_trip_http(
+        "https://proxy.invalid", "k", OPUS, "preflight-r132-ann-no-output-inc", preflight.Deadline(5)
+    )
+    assert res_ann_no_output["ok"] is True and res_ann_no_output["terminal"] == "response.incomplete", res_ann_no_output

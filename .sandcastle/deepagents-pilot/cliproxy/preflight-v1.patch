@@ -10688,10 +10688,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..b17f61a 100644
+index e69de29..13b6ada 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,16621 @@
+@@ -0,0 +1,16803 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12361,6 +12361,7 @@ index e69de29..b17f61a 100644
 +	toolPayloadPrefixByItem   map[string]map[string]textPrefixCheck
 +	contentPartByItem         map[string]map[int64]string
 +	annotationsByPart         map[string]map[partAnnotationKey]string
++	annotationsFinalByPart    map[string]map[int64][]string
 +	textDeltaHashByItem       map[string]map[int64]*textDeltaState
 +	textPrefixByItem          map[string]map[int64]textPrefixCheck
 +	refusalDeltaHashByItem    map[string]map[int64]*textDeltaState
@@ -12408,6 +12409,7 @@ index e69de29..b17f61a 100644
 +	t.toolPayloadPrefixByItem = nil
 +	t.contentPartByItem = nil
 +	t.annotationsByPart = nil
++	t.annotationsFinalByPart = nil
 +	t.textDeltaHashByItem = nil
 +	t.textPrefixByItem = nil
 +	t.refusalDeltaHashByItem = nil
@@ -13310,8 +13312,15 @@ index e69de29..b17f61a 100644
 +					}
 +				}
 +			}
++			if finalAnns := t.annotationsFinalByPart[canonKey]; len(finalAnns) > 0 {
++				for cIdx := range finalAnns {
++					if cIdx < 0 || int(cIdx) >= len(item.Content) || item.Content[cIdx].Type != "output_text" {
++						return false
++					}
++				}
++			}
 +		} else {
-+			if len(t.annotationsByPart[canonKey]) > 0 {
++			if len(t.annotationsByPart[canonKey]) > 0 || len(t.annotationsFinalByPart[canonKey]) > 0 {
 +				return false
 +			}
 +			if !t.checkToolMetaComplete(canonKey, itemMeta) ||
@@ -13423,7 +13432,7 @@ index e69de29..b17f61a 100644
 +var (
 +	sseEventSchemaKeys = map[string]struct{}{
 +		"type": {}, "sequence_number": {}, "response_id": {}, "model": {}, "error": {}, "response": {}, "message": {},
-+		"item": {}, "item_id": {}, "output_index": {}, "content_index": {}, "annotation": {}, "annotation_index": {},
++		"item": {}, "item_id": {}, "output_index": {}, "content_index": {}, "summary_index": {}, "annotation": {}, "annotation_index": {},
 +		"text": {}, "delta": {}, "refusal": {}, "part": {},
 +		"arguments": {}, "input": {}, "code": {}, "name": {}, "call_id": {},
 +	}
@@ -14651,6 +14660,15 @@ index e69de29..b17f61a 100644
 +		contentIndex = cIdx
 +		hasContentIndex = true
 +	}
++	if rawSIdx, exists := evFields["summary_index"]; exists {
++		trimmedSIdx := trimJSONSpace(rawSIdx)
++		var sIdx int64
++		if len(trimmedSIdx) == 0 || bytes.Equal(trimmedSIdx, []byte("null")) ||
++			json.Unmarshal(trimmedSIdx, &sIdx) != nil || sIdx < 0 || sIdx >= int64(maxTrackedContentParts) {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++	}
 +	var seqNum int64
 +	hasSeqNum := false
 +	if rawSeqNum, exists := evFields["sequence_number"]; exists {
@@ -14666,7 +14684,11 @@ index e69de29..b17f61a 100644
 +	}
 +	var evText string
 +	var hasEvText bool
-+	if evType == "response.output_text.done" {
++	if evType == "response.output_text.done" ||
++		evType == "response.reasoning_summary_text.done" ||
++		evType == "response.reasoning_text.done" ||
++		evType == "response.reasoning_summary.done" ||
++		evType == "response.reasoning.done" {
 +		var okText bool
 +		evText, hasEvText, okText = exactOptionalStringPresent(evFields, "text")
 +		if !okText || !hasEvText {
@@ -14680,6 +14702,10 @@ index e69de29..b17f61a 100644
 +		evType == "response.refusal.delta" ||
 +		evType == "response.audio.delta" ||
 +		evType == "response.audio.transcript.delta" ||
++		evType == "response.reasoning_summary_text.delta" ||
++		evType == "response.reasoning_text.delta" ||
++		evType == "response.reasoning_summary.delta" ||
++		evType == "response.reasoning.delta" ||
 +		evType == "response.function_call_arguments.delta" ||
 +		evType == "response.mcp_call_arguments.delta" ||
 +		evType == "response.custom_tool_call_input.delta" ||
@@ -14847,6 +14873,23 @@ index e69de29..b17f61a 100644
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
++		}
++	} else if evType == "response.reasoning_summary_part.added" || evType == "response.reasoning_summary_part.done" {
++		if !hasResponseError(evFields["part"]) {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++		var partErr error
++		partFields, partErr = decodeExactJSONObject(evFields["part"], sseContentPartSchemaKeys)
++		if partErr != nil {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++		pType, hasPType, ok1 := exactOptionalStringPresent(partFields, "type")
++		_, hasPText, ok2 := exactOptionalStringPresent(partFields, "text")
++		if !ok1 || !ok2 || !hasPType || !hasPText || pType != "summary_text" {
++			c.taintStreamAnomaly()
++			return out, false
 +		}
 +	}
 +	out = parsedStrictFrame{
@@ -15244,6 +15287,23 @@ index e69de29..b17f61a 100644
 +						}
 +					}
 +				}
++				if prevFinals, hasFinals := t.annotationsFinalByPart[idxKey]; hasFinals {
++					delete(t.annotationsFinalByPart, idxKey)
++					curFinals := t.annotationsFinalByPart[canonKey]
++					if curFinals == nil {
++						t.annotationsFinalByPart[canonKey] = prevFinals
++					} else {
++						for cIdx, anns := range prevFinals {
++							if existing, dup := curFinals[cIdx]; dup && !annotationsEqual(existing, anns) {
++								return "", "", 0, false, false
++							}
++							if len(curFinals) >= maxTrackedContentParts {
++								return "", "", 0, false, false
++							}
++							curFinals[cIdx] = anns
++						}
++					}
++				}
 +				if prevDeltas, hasDeltas := t.textDeltaHashByItem[idxKey]; hasDeltas {
 +					delete(t.textDeltaHashByItem, idxKey)
 +					curDeltas := t.textDeltaHashByItem[canonKey]
@@ -15395,6 +15455,9 @@ index e69de29..b17f61a 100644
 +	if _, ok := t.annotationsByPart[key]; ok {
 +		return true
 +	}
++	if _, ok := t.annotationsFinalByPart[key]; ok {
++		return true
++	}
 +	if _, ok := t.textDeltaHashByItem[key]; ok {
 +		return true
 +	}
@@ -15484,6 +15547,10 @@ index e69de29..b17f61a 100644
 +					if v, ok := t.annotationsByPart[idxKey]; ok {
 +						delete(t.annotationsByPart, idxKey)
 +						t.annotationsByPart[idKey] = v
++					}
++					if v, ok := t.annotationsFinalByPart[idxKey]; ok {
++						delete(t.annotationsFinalByPart, idxKey)
++						t.annotationsFinalByPart[idKey] = v
 +					}
 +					if v, ok := t.textDeltaHashByItem[idxKey]; ok {
 +						delete(t.textDeltaHashByItem, idxKey)
@@ -16364,6 +16431,18 @@ index e69de29..b17f61a 100644
 +	return t.recordPendingPart(canonKey, contentIdx, "text-pending", "text:", t.refusalDeltaHashByItem, t.refusalPrefixByItem)
 +}
 +
++func annotationsEqual(a, b []string) bool {
++	if len(a) != len(b) {
++		return false
++	}
++	for i := range a {
++		if a[i] != b[i] {
++			return false
++		}
++	}
++	return true
++}
++
 +func (t *strictStreamTracker) recordPartAnnotation(canonKey string, contentIdx, annIdx int64, digest string) bool {
 +	if !t.recordPendingTextPart(canonKey, contentIdx) {
 +		return false
@@ -16373,6 +16452,13 @@ index e69de29..b17f61a 100644
 +	}
 +	if annIdx < 0 || annIdx >= int64(maxTrackedContentParts) || digest == "" {
 +		return false
++	}
++	if finals := t.annotationsFinalByPart[canonKey]; finals != nil {
++		if frozen, isFinal := finals[contentIdx]; isFinal {
++			if int(annIdx) >= len(frozen) || frozen[annIdx] != digest {
++				return false
++			}
++		}
 +	}
 +	anns := t.annotationsByPart[canonKey]
 +	if anns == nil {
@@ -16401,6 +16487,11 @@ index e69de29..b17f61a 100644
 +	if canonKey == "" {
 +		return true
 +	}
++	if finals := t.annotationsFinalByPart[canonKey]; finals != nil {
++		if frozen, isFinal := finals[contentIdx]; isFinal && !annotationsEqual(frozen, anns) {
++			return false
++		}
++	}
 +	for ak, wantDigest := range t.annotationsByPart[canonKey] {
 +		if ak.contentIdx != contentIdx {
 +			continue
@@ -16427,6 +16518,44 @@ index e69de29..b17f61a 100644
 +			return false
 +		}
 +	}
++	return true
++}
++
++func (t *strictStreamTracker) freezeContentPartAnnotations(canonKey string, contentIdx int64, anns []string) bool {
++	if !t.recordContentPartAnnotations(canonKey, contentIdx, anns, true) {
++		return false
++	}
++	if canonKey == "" {
++		return true
++	}
++	if contentIdx < 0 || contentIdx >= int64(maxTrackedContentParts) {
++		return false
++	}
++	finals := t.annotationsFinalByPart[canonKey]
++	if finals != nil {
++		if prev, exists := finals[contentIdx]; exists {
++			return annotationsEqual(prev, anns)
++		}
++		if len(finals) >= maxTrackedContentParts {
++			return false
++		}
++	} else {
++		if len(t.annotationsFinalByPart) >= maxTrackedOutputItems {
++			return false
++		}
++		if t.annotationsFinalByPart == nil {
++			t.annotationsFinalByPart = make(map[string]map[int64][]string)
++		}
++		finals = make(map[int64][]string)
++		t.annotationsFinalByPart[canonKey] = finals
++	}
++	if t.totalPartEntries >= maxTrackedTotalPartEntries {
++		return false
++	}
++	copied := make([]string, len(anns))
++	copy(copied, anns)
++	finals[contentIdx] = copied
++	t.totalPartEntries++
 +	return true
 +}
 +
@@ -16930,10 +17059,19 @@ index e69de29..b17f61a 100644
 +						}
 +					}
 +				}
++				if finalAnns := t.annotationsFinalByPart[canonKey]; len(finalAnns) > 0 {
++					for cIdx := range finalAnns {
++						if cIdx < 0 || int(cIdx) >= len(item.Content) || item.Content[cIdx].Type != "output_text" {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++					}
++				}
 +				if isDone {
 +					for cIdx, part := range item.Content {
 +						if !t.recordContentPart(canonKey, int64(cIdx), part.Type, contentPartPayload(part)) ||
-+							(part.Type == "output_text" && !t.recordContentPartAnnotations(canonKey, int64(cIdx), part.Annotations, true)) {
++							(part.Type == "output_text" && !t.freezeContentPartAnnotations(canonKey, int64(cIdx), part.Annotations)) {
 +							c.mu.Unlock()
 +							c.taintStreamAnomaly()
 +							return
@@ -16958,7 +17096,7 @@ index e69de29..b17f61a 100644
 +					}
 +				}
 +			} else {
-+				if len(t.annotationsByPart[canonKey]) > 0 {
++				if len(t.annotationsByPart[canonKey]) > 0 || len(t.annotationsFinalByPart[canonKey]) > 0 {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
@@ -17362,6 +17500,7 @@ index e69de29..b17f61a 100644
 +		if hasNullContent && canonKey != "" {
 +			if len(t.contentPartByItem[canonKey]) > 0 ||
 +				len(t.annotationsByPart[canonKey]) > 0 ||
++				len(t.annotationsFinalByPart[canonKey]) > 0 ||
 +				len(t.textDeltaHashByItem[canonKey]) > 0 ||
 +				len(t.textPrefixByItem[canonKey]) > 0 ||
 +				len(t.refusalDeltaHashByItem[canonKey]) > 0 ||
@@ -17387,6 +17526,13 @@ index e69de29..b17f61a 100644
 +				}
 +				for ak := range t.annotationsByPart[canonKey] {
 +					if ak.contentIdx < 0 || int(ak.contentIdx) >= len(addedParts) || addedParts[ak.contentIdx].Type != "output_text" {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++				for cIdx := range t.annotationsFinalByPart[canonKey] {
++					if cIdx < 0 || int(cIdx) >= len(addedParts) || addedParts[cIdx].Type != "output_text" {
 +						c.mu.Unlock()
 +						c.taintStreamAnomaly()
 +						return
@@ -17640,16 +17786,25 @@ index e69de29..b17f61a 100644
 +						}
 +					}
 +				}
++				if finalAnns := t.annotationsFinalByPart[canonKey]; len(finalAnns) > 0 {
++					for cIdx := range finalAnns {
++						if cIdx < 0 || int(cIdx) >= len(parts) || parts[cIdx].Type != "output_text" {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++					}
++				}
 +				for i, part := range parts {
 +					if !t.recordContentPart(canonKey, int64(i), part.Type, contentPartPayload(part)) ||
-+						(part.Type == "output_text" && !t.recordContentPartAnnotations(canonKey, int64(i), part.Annotations, true)) {
++						(part.Type == "output_text" && !t.freezeContentPartAnnotations(canonKey, int64(i), part.Annotations)) {
 +						c.mu.Unlock()
 +						c.taintStreamAnomaly()
 +						return
 +					}
 +				}
 +			} else {
-+				if len(t.annotationsByPart[canonKey]) > 0 {
++				if len(t.annotationsByPart[canonKey]) > 0 || len(t.annotationsFinalByPart[canonKey]) > 0 {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
@@ -18025,10 +18180,19 @@ index e69de29..b17f61a 100644
 +								}
 +							}
 +						}
++						if finalAnns := t.annotationsFinalByPart[canonKey]; len(finalAnns) > 0 {
++							for cIdx := range finalAnns {
++								if cIdx < 0 || int(cIdx) >= len(item.Content) || item.Content[cIdx].Type != "output_text" {
++									c.mu.Unlock()
++									c.taintStreamAnomaly()
++									return
++								}
++							}
++						}
 +						if isItemDone {
 +							for cIdx, part := range item.Content {
 +								if !t.recordContentPart(canonKey, int64(cIdx), part.Type, contentPartPayload(part)) ||
-+									(part.Type == "output_text" && !t.recordContentPartAnnotations(canonKey, int64(cIdx), part.Annotations, true)) {
++									(part.Type == "output_text" && !t.freezeContentPartAnnotations(canonKey, int64(cIdx), part.Annotations)) {
 +									c.mu.Unlock()
 +									c.taintStreamAnomaly()
 +									return
@@ -18053,7 +18217,7 @@ index e69de29..b17f61a 100644
 +							}
 +						}
 +					} else {
-+						if len(t.annotationsByPart[canonKey]) > 0 {
++						if len(t.annotationsByPart[canonKey]) > 0 || len(t.annotationsFinalByPart[canonKey]) > 0 {
 +							c.mu.Unlock()
 +							c.taintStreamAnomaly()
 +							return
@@ -18139,6 +18303,24 @@ index e69de29..b17f61a 100644
 +				}
 +			}
 +			for k, finals := range t.toolPayloadFinalByItem {
++				if len(finals) > 0 {
++					if _, seen := matchedOutputKeys[k]; !seen {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++			}
++			for k, anns := range t.annotationsByPart {
++				if len(anns) > 0 {
++					if _, seen := matchedOutputKeys[k]; !seen {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++			}
++			for k, finals := range t.annotationsFinalByPart {
 +				if len(finals) > 0 {
 +					if _, seen := matchedOutputKeys[k]; !seen {
 +						c.mu.Unlock()
@@ -18382,7 +18564,7 @@ index e69de29..b17f61a 100644
 +					return
 +				}
 +			} else if pType == "output_text" {
-+				if !t.recordContentPart(canonKey, cIdx, pType, pText) || !t.recordContentPartAnnotations(canonKey, cIdx, frame.partAnnotations, true) {
++				if !t.recordContentPart(canonKey, cIdx, pType, pText) || !t.freezeContentPartAnnotations(canonKey, cIdx, frame.partAnnotations) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
@@ -27314,10 +27496,10 @@ index e69de29..b17f61a 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..5f9b449 100644
+index e69de29..b4edf54 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22741 @@
+@@ -0,0 +1,22801 @@
 +package preflightreceipt
 +
 +import (
@@ -50056,6 +50238,66 @@ index e69de29..5f9b449 100644
 +		})
 +		if st25FailCJK != SealRejected {
 +			t.Fatalf("513-byte CJK call_id = %v, want SealRejected", st25FailCJK)
++		}
++
++		// Astra P1 #1 (PR #2280 R131): content_part.done MUST freeze exact annotations list (including []).
++		st26GrowFromEmpty, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550045", "11111111-2222-4333-8444-555555559845", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_45","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.content_part.done", `{"type":"response.content_part.done","item_id":"m45","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_45","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m45","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}`},
++		})
++		if st26GrowFromEmpty != SealRejected {
++			t.Fatalf("content_part.done annotations=[] growing in completed = %v, want SealRejected", st26GrowFromEmpty)
++		}
++		st26LateAdd, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550046", "11111111-2222-4333-8444-555555559846", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_46","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.content_part.done", `{"type":"response.content_part.done","item_id":"m46","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[]}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m46","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_46","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m46","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}`},
++		})
++		if st26LateAdd != SealRejected {
++			t.Fatalf("late annotation.added after content_part.done annotations=[] = %v, want SealRejected", st26LateAdd)
++		}
++		st26GrowOneToTwo, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550047", "11111111-2222-4333-8444-555555559847", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_47","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m47","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://a.example"}}`},
++			{"response.content_part.done", `{"type":"response.content_part.done","item_id":"m47","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://a.example"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_47","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m47","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://a.example"},{"type":"url_citation","url":"https://b.example"}]}]}]}}`},
++		})
++		if st26GrowOneToTwo != SealRejected {
++			t.Fatalf("content_part.done annotations=[a] growing to [a,b] = %v, want SealRejected", st26GrowOneToTwo)
++		}
++
++		// Astra P2 (PR #2280 R131): reasoning_summary_text.delta / done / part MUST validate required payloads.
++		st27ReasonMissDelta, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550048", "11111111-2222-4333-8444-555555559848", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_48","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.reasoning_summary_text.delta", `{"type":"response.reasoning_summary_text.delta","item_id":"rs48","output_index":0,"summary_index":0}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":1,"item":{"id":"m48","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_48","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs48","type":"reasoning","status":"completed"},{"id":"m48","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st27ReasonMissDelta != SealRejected {
++			t.Fatalf("reasoning_summary_text.delta missing delta = %v, want SealRejected", st27ReasonMissDelta)
++		}
++		st27ReasonBadDelta, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550049", "11111111-2222-4333-8444-555555559849", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_49","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.reasoning_summary_text.delta", `{"type":"response.reasoning_summary_text.delta","item_id":"rs49","output_index":0,"summary_index":0,"delta":123}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":1,"item":{"id":"m49","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_49","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs49","type":"reasoning","status":"completed"},{"id":"m49","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st27ReasonBadDelta != SealRejected {
++			t.Fatalf("reasoning_summary_text.delta non-string delta = %v, want SealRejected", st27ReasonBadDelta)
++		}
++		st27ReasonOK, rec27 := runDone(t, "review-e1200001-2222-4333-8444-555555550050", "11111111-2222-4333-8444-555555559850", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_50","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.reasoning_summary_part.added", `{"type":"response.reasoning_summary_part.added","item_id":"rs50","output_index":0,"summary_index":0,"part":{"type":"summary_text","text":""}}`},
++			{"response.reasoning_summary_text.delta", `{"type":"response.reasoning_summary_text.delta","item_id":"rs50","output_index":0,"summary_index":0,"delta":"thinking"}`},
++			{"response.reasoning_summary_text.done", `{"type":"response.reasoning_summary_text.done","item_id":"rs50","output_index":0,"summary_index":0,"text":"thinking"}`},
++			{"response.reasoning_summary_part.done", `{"type":"response.reasoning_summary_part.done","item_id":"rs50","output_index":0,"summary_index":0,"part":{"type":"summary_text","text":"thinking"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":1,"item":{"id":"m50","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_50","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs50","type":"reasoning","status":"completed"},{"id":"m50","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st27ReasonOK != SealOK || rec27.LastOutputSHA256 != sha256Hex("ok") {
++			t.Fatalf("valid reasoning_summary events = (%v, %q), want (SealOK, %q)", st27ReasonOK, rec27.LastOutputSHA256, sha256Hex("ok"))
 +		}
 +	})
 +}
