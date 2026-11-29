@@ -209,6 +209,8 @@ def test_sweep_old_base_stale_bypasses_only_runs_without_remote_effects_or_recon
         marker = module._run_state_path(sweep.folder, old.run_id, "reconcile.json")
         module._save(marker, {"run_id": old.run_id})
     module._save(folder / "outcome.json", outcome)
+    if evidence == "none":
+        _external_review._seal_stale_history(lane, folder)
     before = lane.status(1810)[0]
     new_base = _next_base_same_head(lane)
     lane.gateway.pr["base"]["sha"] = new_base
@@ -238,6 +240,7 @@ def test_sweep_old_base_stale_bypasses_only_runs_without_remote_effects_or_recon
         later = lane.target(1810, 2)
         later_folder = lane.state_root / "runs" / later.key
         module._save(later_folder / "outcome.json", {"run_id": later.run_id, "verdict": "STALE", "target": dataclasses.asdict(later)})
+        _external_review._seal_stale_history(lane, later_folder)
         lane.gateway.pr["base"]["sha"] = _next_base_same_head(lane)
         sent = lane.gateway.sent[:]
         [action] = sweep.tick()
@@ -258,6 +261,7 @@ def test_sweep_bypassing_late_stale_does_not_revive_superseded_current_base_run(
     stale = lane.target(1810, 1)
     folder = lane.state_root / "runs" / stale.key
     module._save(folder / "outcome.json", {"run_id": stale.run_id, "verdict": "STALE", "target": dataclasses.asdict(stale)})
+    _external_review._seal_stale_history(lane, folder)
     lane.gateway.pr["base"]["sha"] = new_base
     assert (earlier.registration_seq, stale.registration_seq) == (1, 2)
     assert acts(sweep.tick()) == ["launch"]
@@ -506,7 +510,7 @@ def test_run_review_refuses_when_head_moved(monkeypatch):
     assert module.run_review(["--pr", "5", "--attempt", "1", "--expect-head", "b" * 40, "--private-key", "/k"],
                              GitHub()) == 0
     assert called == [["review-pr", "--pr", "5", "--attempt", "1", "--expect-head", "b" * 40, "--private-key", "/k",
-                       "--require-non-draft"]]
+                       "--require-non-draft", "--create-only"]]
 
 
 def test_head_advance_between_child_admission_and_external_review_does_not_register(lane, monkeypatch):
@@ -4439,3 +4443,122 @@ def test_r50_published_reuse_old_status_timeout_blocks_only_its_pr(lane, env, mo
     assert not list((lane.state_root / "runs").glob("*/outcome-reconcile.json"))
     assert next(row["outcome"] for row in lane.status(1810)
                 if row["target"]["run_id"] == published["run_id"]) == published
+
+
+@pytest.mark.parametrize("mounted", [False, True], ids=["zero-visible-mounts", "withdraw-visible-mount"])
+def test_r51_empty_middle_page_blocks_sweep_and_retains_observed_mounts(lane, monkeypatch, mounted):
+    sweep, host, github = make(lane, run=False)
+    _more_pulls(lane, github, [1811, 1812])
+    other, last = github.extra_pulls
+    other["auto_merge"] = {} if mounted else None
+    replies = {
+        1: _http_page([lane.gateway.pr, other], next_page=2),
+        2: _http_page([], next_page=3),
+        3: _http_page([last]),
+    }  # 两遍若均收到这个空洞，也不算稳定。
+    cli = module.GhCli(REPOSITORY)
+    pages = []
+
+    def gh(*args):
+        page = int(args[-1].rsplit("=", 1)[1])
+        pages.append(page)
+        return replies[page]
+
+    monkeypatch.setattr(cli, "_gh", gh)
+    monkeypatch.setattr(github, "open_pulls", cli.open_pulls)
+    with pytest.raises(SourceUnreadable, match="空页"):
+        sweep.tick()
+    assert pages == [1, 2] and not host.spawned and not lane.gateway.sent
+    assert github.calls == ([("disable", 1811)] if mounted else [])
+
+
+@pytest.mark.parametrize("window", ["missing", "expired", "invalid", "sealed", "sealed-pending"])
+def test_r51_old_base_stale_empty_history_requires_covering_seal(lane, monkeypatch, window):
+    review = module.external_review
+    sweep, host, github = make(lane, run=False)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    review._save(folder / "outcome.json", {"run_id": target.run_id, "verdict": "STALE",
+                                          "target": dataclasses.asdict(target)})
+    if window != "sealed":
+        publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+        publisher.publish("pending")
+        (folder / "effects" / "status-pending.json").unlink()
+    if window == "sealed-pending":
+        _external_review._seal_stale_history(lane, folder)
+    lane.gateway.rows.clear()  # 现在稳定零读回；不能倒证从未发布。
+    if window in ("sealed", "expired", "invalid"):
+        _external_review._seal_stale_history(lane, folder, window=window)
+    lane.gateway.pr["base"]["sha"] = _next_base_same_head(lane)
+    reads = []
+
+    def history(head):
+        reads.append(head)
+        return lane.gateway.statuses(head)
+
+    monkeypatch.setattr(github, "status_history", history)
+    writes = lane.gateway.sent[:]
+    [action] = sweep.tick()
+    assert target.head_sha in reads and lane.gateway.sent == writes
+    if window == "sealed":
+        assert action["action"] == "launch" and host.spawned == [(1810, 1, target.head_sha)]
+    else:
+        assert action["action"] == "needs-reconcile" and action["run_id"] == target.run_id
+        assert not host.spawned
+
+
+@pytest.mark.parametrize("damage", ["unknown", "missing", "null", "non-scalar"])
+def test_r51_direct_resume_invalid_final_journal_never_sends(lane, monkeypatch, damage):
+    review = module.external_review
+    _leave_unsent_pass(lane, monkeypatch)
+    registered = lane.status(1810)[0]["target"]
+    target = ReviewTarget(**registered)
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "effects" / "status-success.json"
+    record = {"what": {"target": registered, "context": review.CONTEXT, "state": "success",
+                       "publisher": review._publisher(lane.gateway)}, "pid": 123, "sent_at": 1}
+    if damage != "missing":
+        record["state"] = {"unknown": "unknown", "null": None, "non-scalar": ["pending"]}[damage]
+    review._save(path, record)
+    saved = (folder / "outcome.json").read_bytes()
+    claimed = []
+    with pytest.raises(review.NeedsReconcile):
+        lane.review_pr(1810, expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                       expected_run_id=target.run_id, publish_only=True, claim_resume=lambda: claimed.append(True))
+    assert lane.gateway.sent == ["pending"] and not claimed
+    assert review._read(path) == record and (folder / "outcome.json").read_bytes() == saved
+    assert lane.publication_needs_reconcile(registered)
+
+
+def test_r51_new_sweep_child_does_not_resume_registration_race(lane, monkeypatch, capsys):
+    review = module.external_review
+    sweep, _, github = make(lane, run=False)
+    winner = []
+    exits = []
+    calls = []
+
+    def interleave():
+        if not winner:
+            # sweep 已决定新派发；子进程进入登记前，另一写者先完成登记后退出。
+            winner.append(lane.target(1810, 1))
+
+    def spawn(number, attempt, head, log, resume):
+        calls.append(resume)
+        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+        exits.append(module.run_review(cmd[4:], github))
+        return 4000
+
+    stub_review_app(lane, monkeypatch, interleave)
+    sweep.spawn = spawn
+    assert acts(sweep.tick()) == ["launch"] and calls == [None]
+    original, = winner
+    marker = module._resume_marker(sweep.folder, original.run_id)
+    assert not lane.gateway.sent and not marker.exists()
+    assert not (lane.state_root / "runs/launches").exists()
+    assert exits == [review.REGISTRATION_CONFLICT_EXIT]
+    assert json.loads(capsys.readouterr().out)["action"] == "registration-conflict"
+    assert acts(sweep.tick()) == ["resume-review"]
+    assert calls[1].run_id == original.run_id and marker.read_text().strip() == original.run_id
+    assert exits == [review.REGISTRATION_CONFLICT_EXIT, 0] and lane.gateway.sent == ["pending", "success"]
+    assert lane.status(1810)[0]["outcome"]["run_id"] == original.run_id
+    assert acts(sweep.tick()) == ["done"] and len(calls) == 2

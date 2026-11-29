@@ -1372,7 +1372,7 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
     command = ["review-pr", "--pr", str(args.pr), "--attempt", str(args.attempt),
                "--expect-head", args.expect_head, "--private-key", str(args.private_key), "--require-non-draft"]
     if args.expect_run_id is None:
-        return external_review.main(command)
+        return external_review.main([*command, "--create-only"])
 
     resume = ResumeRun(args.expect_base, args.expect_run_id, args.publish_only, args.registered_controller)
     already_claimed = marker.exists()

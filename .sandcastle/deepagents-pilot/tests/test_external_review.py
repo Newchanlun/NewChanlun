@@ -4231,3 +4231,84 @@ def test_r50_success_postcheck_retry_cannot_send_without_original_done(lane, mon
     with pytest.raises(module.PublicationNeedsReconcile, match="写后重验的状态 ID 或发送日志不符"):
         publisher.publish("success")
     assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("when", ["precheck", "postcheck"])
+def test_r51_success_rejects_same_empty_middle_page_before_or_after_send(lane, monkeypatch, when):
+    gateway = lane.gateway
+    original = gateway.client._send
+    pages = []
+
+    def inventory(method, path, token, *, params):
+        inject = when == "precheck" or gateway.sent[-1:] == ["success"]
+        if not inject:
+            return original(method, path, token, params=params)
+        page = params["page"]
+        pages.append(page)
+        rows = [gateway.pr] if page == 1 else [] if page == 2 else [{**gateway.pr, "number": 1811}]
+        link = ({"Link": f'<https://api.github.com{path}?page={page + 1}>; rel="next"'}
+                if page < 3 else {})
+        return httpx.Response(200, json=rows, headers=link)
+
+    monkeypatch.setattr(gateway.client, "_send", inventory)
+    error = EffectPending if when == "precheck" else module.PublicationNeedsReconcile
+    with pytest.raises(error, match="空页"):
+        lane.review_pr(1810)
+    assert pages == [1, 2]
+    [row] = lane.status(1810)
+    assert row["outcome"]["verdict"] == "PASS" and "publication" not in row["outcome"]
+    folder = lane.state_root / "runs" / ReviewTarget(**row["target"]).key
+    if when == "precheck":
+        assert gateway.sent == ["pending"] and not (folder / "effects/status-success.json").exists()
+    else:
+        mark = module._read(folder / "pending-publication-reconcile.json")
+        assert mark["status_id"] == gateway.rows[0]["id"] and "postcheck_error" in mark
+        assert lane.publication_needs_reconcile(row["target"])
+        with pytest.raises(module.PublicationNeedsReconcile):
+            lane.review_pr(1810)
+        assert gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("fault", ["503", "503-under-lock", "timeout", "source-unreadable", "invalidated"])
+def test_r51_unsent_reuse_pass_survives_temporary_origin_failure(lane, env, monkeypatch, fault):
+    folder = _interrupt_before_reuse_success(lane, env, monkeypatch)
+    registered = module._read(folder / "target.json")
+    outcome = folder / "outcome.json"
+    saved = outcome.read_bytes()
+    original = module._read(outcome)["reused_from"]
+    statuses = lane.gateway.statuses
+    sent, launches = lane.gateway.sent[:], _launches(lane)
+    claimed, reads = [], []
+    binding = dict(expected_head_sha=registered["head_sha"], expected_base_sha=registered["base_sha"],
+                   expected_run_id=registered["run_id"], publish_only=True,
+                   claim_resume=lambda: claimed.append(True))
+
+    def fetch(head):
+        if head != original["head_sha"]:
+            return statuses(head)
+        reads.append(head)
+        if fault == "503" or fault == "503-under-lock" and len(reads) == 2:
+            raise OutcomeUnknown("GitHub 返回 HTTP 503")
+        if fault == "timeout":
+            raise TimeoutError("fixture")
+        if fault == "source-unreadable":
+            raise module.SourceUnreadable("old head statuses", TimeoutError("fixture"))
+        if fault == "invalidated":
+            return [{**row, "state": "failure"} if row["id"] == original["publication"]["id"] else row
+                    for row in statuses(head)]
+        return statuses(head)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(lane.gateway, "statuses", fetch)
+        if fault == "invalidated":
+            assert lane.review_pr(1810, **binding)["verdict"] == "STALE"
+        else:
+            with pytest.raises(EffectPending, match="沿用来源"):
+                lane.review_pr(1810, **binding)
+            assert outcome.read_bytes() == saved and not list(folder.glob("outcome.reuse-invalidated-*.json"))
+        assert len(reads) == (2 if fault == "503-under-lock" else 1)
+        assert lane.gateway.sent == sent and not claimed and not (folder / "effects/status-success.json").exists()
+    if fault != "invalidated":
+        result = lane.review_pr(1810, **binding)
+        assert result["run_id"] == registered["run_id"] and result["publication"]["state"] == "success"
+        assert lane.gateway.sent == [*sent, "success"] and claimed == [True] and _launches(lane) == launches

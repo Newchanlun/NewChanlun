@@ -96,6 +96,11 @@ REVIEW_CONTRACT = "sha256:" + hashlib.sha256(json.dumps([POLICY, MODELS, PROMPT]
 
 
 RECONCILE_EXIT = 4
+REGISTRATION_CONFLICT_EXIT = 5
+
+
+class RegistrationConflict(IdentityError):
+    """仅创建的子进程碰到已登记轮；下一轮按原 UUID 认领。"""
 
 
 class NeedsReconcile(IdentityError):
@@ -837,12 +842,15 @@ def page_links(link: str | None, repository: str, repository_id: int | None, end
 
 
 def verified_pages(read_page: Callable[[int], tuple[Any, str | None]], repository: str,
-                   repository_id: int | None, endpoint: str, params: Mapping[str, Any]) -> Iterator[Any]:
+                   repository_id: int | None, endpoint: str, params: Mapping[str, Any], *,
+                   reject_empty_next: bool = False) -> Iterator[Any]:
     known_last = None
     for page in range(1, MAX_PAGES + 1):
         part, link = read_page(page)
         yield part  # 先保留该页已见挂载；页链校验失败仍作废整遍。
         has_next, known_last = page_links(link, repository, repository_id, endpoint, params, page, known_last)
+        if reject_empty_next and has_next and part == []:
+            raise ValueError("开放 PR 分页有 next 的空页，清单不完整")
         if not has_next:
             return
     raise ValueError("GitHub 分页超过上限")
@@ -921,7 +929,8 @@ def stable_open_pulls(read_page: Callable[[int], tuple[Any, str | None]], reposi
         pulls: list[dict[str, Any]] = []
         rows: list[tuple[int, str, str, bool]] = []
         try:
-            for part in verified_pages(read_page, repository, repository_id, "/pulls", OPEN_PULL_PARAMS):
+            for part in verified_pages(read_page, repository, repository_id, "/pulls", OPEN_PULL_PARAMS,
+                                       reject_empty_next=True):
                 if not isinstance(part, list):
                     raise ValueError("开放 PR 分页无效")
                 for pr in part:
@@ -1319,7 +1328,7 @@ class ExternalReview:
         self._pr_locks_held = threading.local()
 
     def target(self, number: int, attempt: int, expected_head_sha: str | None = None, *,
-               require_non_draft: bool = False) -> ReviewTarget:
+               require_non_draft: bool = False, create_only: bool = False) -> ReviewTarget:
         if type(attempt) is not int or attempt <= 0:
             raise ValueError("attempt 必须为正整数")
         if self.gateway is None:
@@ -1333,6 +1342,10 @@ class ExternalReview:
             target = replace(target, reuse_planned=planned)
         with self._pr_lock(target.pr_number):
             registration = self._registration(number, repair_reservation=True)
+            if create_only and any(
+                    (old["base_sha"], old["head_sha"], old["attempt"]) == (target.base_sha, target.head_sha, attempt)
+                    for old in registration.targets.values()):
+                raise RegistrationConflict("本轮已登记；下轮 sweep 须按原 run UUID 认领")
             saved = registration.targets.get(folder / "target.json")
             if saved is not None:
                 previous = ReviewTarget(**saved)
@@ -1557,17 +1570,23 @@ class ExternalReview:
                 raise ReviewEvidenceUnavailable("暂缺冻结 Git 证据，无法复验旧竞争轮的补丁") from error
             return None
 
-    def reuse_source(self, target: ReviewTarget, *, repair_reservation: bool = False) -> ReuseSource | None:
-        """登记账不完整须对账；仅审查或发布证据不完整则照常重新双审。"""
+    def reuse_source(self, target: ReviewTarget, *, repair_reservation: bool = False,
+                     revalidating: bool = False) -> ReuseSource | None:
+        """新审可退回双审；已有沿用 PASS 时，暂时读不到来源不是失效。"""
         try:
-            return self._reuse_source(target, repair_reservation=repair_reservation)
+            return self._reuse_source(target, repair_reservation=repair_reservation, revalidating=revalidating)
         except NeedsReconcile:
             raise
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, IdentityError, subprocess.CalledProcessError,
-                ReviewEvidenceUnavailable):
+        except ReviewEvidenceUnavailable:
+            if revalidating:
+                raise
+            return None
+        except (OSError, ValueError, KeyError, TypeError, AttributeError,
+                IdentityError, subprocess.CalledProcessError):
             return None
 
-    def _reuse_source(self, target: ReviewTarget, *, repair_reservation: bool = False) -> ReuseSource | None:
+    def _reuse_source(self, target: ReviewTarget, *, repair_reservation: bool = False,
+                      revalidating: bool = False) -> ReuseSource | None:
         registration = self._registration(target.pr_number, repair_reservation=repair_reservation)
         if registration.anchor is None or not target.patch_id or target.review_contract != REVIEW_CONTRACT:
             return None
@@ -1601,7 +1620,7 @@ class ExternalReview:
                 return None
             original = ReviewTarget(**old)
             folder = self.state_root / "runs" / original.key  # 只能从已校验的登记派生路径
-            status = self._reusable_publication(original, folder, saved)
+            status = self._reusable_publication(original, folder, saved, revalidating=revalidating)
             if status is None:
                 return None
             if "reused_from" in saved:
@@ -1692,7 +1711,8 @@ class ExternalReview:
             raise ValueError("竞争轮 STALE 的旧 head 留有该轮远端终态，不能沿用")
 
     @staticmethod
-    def _stale_status_history_seal(target: ReviewTarget, registered: dict, folder: Path, outcome: dict) -> str:
+    def _stale_status_history_seal(target: ReviewTarget, registered: dict, folder: Path, outcome: dict, *,
+                                   include_pending: bool = False) -> str:
         """只接受受信宿主在有效保留窗内、覆盖已结束旧轮的双遍分页封存。"""
         seal = _read_optional(folder / "status-history-seal.json")
         if seal is None:
@@ -1737,8 +1757,8 @@ class ExternalReview:
                 raise ValueError("封存状态超出旧 head 或观测时间")
         except (ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
             raise ReviewEvidenceUnavailable("竞争轮 STALE 缺可核验的有效保留期封存") from error
-        if _has_run_status(history, target.run_id, include_pending=False):
-            raise ValueError("竞争轮 STALE 的封存状态历史留有该轮终态，不能沿用")
+        if _has_run_status(history, target.run_id, include_pending=include_pending):
+            raise ValueError("旧轮 STALE 的封存状态历史留有该轮发布痕迹")
         return _evidence_digest(seal)
 
     @staticmethod
@@ -1941,6 +1961,9 @@ class ExternalReview:
                     return self._load_outcome(path.with_name(history), registered)
                 raise ValueError("迁移历史汇总路径无效")
             target = ReviewTarget(**registered)
+            journal = _read_optional(Journal(path.parent / "effects").path(f"status-{saved['state']}"))
+            if journal is not None and journal.get("state") not in ("pending", "done", "reconciled_not_applied"):
+                raise ValueError("终态发送日志状态无效")
             if "reused_from" in saved:
                 if direct_only:
                     return None
@@ -1949,7 +1972,6 @@ class ExternalReview:
                 self._reuse_evidence(target, path.parent, saved)
             else:
                 self._direct_evidence(path.parent, registered, saved)
-            journal = _read_optional(Journal(path.parent / "effects").path(f"status-{saved['state']}"))
             if journal is not None:
                 what = journal["what"]
                 if (not self._outcome_target_matches(what["target"], registered)
@@ -2273,7 +2295,7 @@ class ExternalReview:
     def _resume_publication(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher, saved: dict) -> dict:
         """outcome 已存在时：终态已发布的只对账（不重新判定、不改写）；尚未发布的按来源分别过门——
         真实双审走 _publish_final；沿用结果重新做部署准入，并在 PR 锁内重读历史、确认来源未变，任何一项
-        失效都不发布 success，记 STALE（原 outcome 另存为历史），由新 attempt 接手。"""
+        失效都不发布 success，记 STALE（原 outcome 另存为历史）；暂时不可读则保留 PASS 重试。"""
         reused = saved.get("reused_from") or {}
         if reused:
             publisher.bind_reuse_evidence(saved["registration_evidence"])
@@ -2290,17 +2312,15 @@ class ExternalReview:
             return saved
         if not reused:
             return self._publish_final(target, folder, publisher, saved)
-        if record is not None and record["state"] != "reconciled_not_applied":
-            raise publisher._refuse_unbound_reuse("沿用发送意图状态无效，须对账")
         if self.publication_needs_reconcile(asdict(target)):
             raise PublicationNeedsReconcile("沿用发布已隔离，须对账")
         publisher.require_unsent_reuse()
-        source = self.reuse_source(target)
+        source = self.reuse_source(target, revalidating=True)
         admission = self.reuse_admission(target, source) if source is not None else None
         valid = source is not None and admission is not None and source.target.run_id == reused.get("run_id")
         if valid:
             with self._pr_lock(target.pr_number):
-                current = self.reuse_source(target, repair_reservation=True)
+                current = self.reuse_source(target, repair_reservation=True, revalidating=True)
                 if current is not None and current == source:
                     saved = {**saved, "registration_evidence": current.enumeration}
                     publisher.bind_reuse_evidence(current.enumeration)
@@ -2379,8 +2399,10 @@ class ExternalReview:
     def review_pr(self, number: int, attempt: int = 1, expected_head_sha: str | None = None, *,
                   expected_base_sha: str | None = None, expected_run_id: str | None = None,
                   publish_only: bool = False, claim_resume: Callable[[], None] | None = None,
-                  require_non_draft: bool = False) -> dict:
+                  require_non_draft: bool = False, create_only: bool = False) -> dict:
         bound = expected_run_id is not None
+        if bound and create_only:
+            raise ValueError("仅创建不能与既有 run 续跑并用")
         if not bound and (expected_base_sha is not None or publish_only or claim_resume is not None):
             raise ValueError("续跑须同时绑定 head、base 与 run ID")
         if self.gateway is None:
@@ -2398,7 +2420,8 @@ class ExternalReview:
                 raise NeedsReconcile("PR 已离开续跑绑定的 head 或 base")
             key = _run_key(binding["repository_id"], number, expected_base_sha, expected_head_sha, POLICY, attempt)
         else:
-            target = self.target(number, attempt, expected_head_sha, require_non_draft=require_non_draft)
+            target = self.target(number, attempt, expected_head_sha, require_non_draft=require_non_draft,
+                                 create_only=create_only)
             key = target.key
         folder = self.state_root / "runs" / key
         with _lock(folder, create=not bound):
@@ -2938,13 +2961,19 @@ class ExternalReview:
         try:
             pending = _read(Journal(folder / "effects").path("status-pending"))
         except FileNotFoundError:
-            pass
-        else:
-            if (pending.get("state") != "reconciled_not_applied"
-                    or not self._outcome_target_matches(pending["what"]["target"], row["target"])):
-                return False
-        return not _has_run_status(
-            review_status_history(read_statuses(target.head_sha)), target.run_id, include_pending=True)
+            pending = None
+        if pending is not None and (pending.get("state") != "reconciled_not_applied"
+                                    or not self._outcome_target_matches(pending["what"]["target"], row["target"])):
+            return False
+        if _has_run_status(review_status_history(read_statuses(target.head_sha)), target.run_id, include_pending=True):
+            return False
+        if pending is None:
+            # 状态清单不提供可信登记下界与同期保留设置；不能用当前零读回倒证从未发过。
+            try:
+                self._stale_status_history_seal(target, row["target"], folder, outcome, include_pending=True)
+            except ReviewEvidenceUnavailable as error:
+                raise NeedsReconcile(str(error)) from error
+        return True
 
     def reconcile(self, run_id: str, note: str) -> dict:
         if not note.strip() or not re.fullmatch(r"[a-f0-9-]{36}", run_id):
@@ -3054,6 +3083,7 @@ def main(argv: list[str] | None = None, *, claim_resume: Callable[[], None] | No
     review.add_argument("--expect-base", help="续跑绑定的完整 base SHA，须与 --expect-head 和 --expect-run-id 同传")
     review.add_argument("--expect-run-id", help="只续跑这个既有 run UUID；身份不符返回 4（needs-reconcile）")
     review.add_argument("--publish-only", action="store_true", help="只补发所绑定 run 的既有完工结论，不派模型")
+    review.add_argument("--create-only", action="store_true", help="只创建新登记；已有相同轮次返回 5，不续跑")
     review.add_argument("--require-non-draft", action="store_true", help="要求 App 侧确认非 draft；sweep 始终传入")
     review.add_argument("--private-key", required=True, type=Path)
     migrate = sub.add_parser("migrate-stale", help="新部署补发旧 controller 下双审完整却未发布终态的 STALE run")
@@ -3084,7 +3114,7 @@ def main(argv: list[str] | None = None, *, claim_resume: Callable[[], None] | No
                     result = (lane.review_pr(args.pr, args.attempt, expected_head_sha=args.expect_head,
                                          expected_base_sha=args.expect_base, expected_run_id=args.expect_run_id,
                                          publish_only=args.publish_only, claim_resume=claim_resume,
-                                         require_non_draft=args.require_non_draft)
+                                         require_non_draft=args.require_non_draft, create_only=args.create_only)
                               if args.command == "review-pr"
                               else lane.migrate_stale(args.pr, args.attempt))
         else:
@@ -3097,6 +3127,9 @@ def main(argv: list[str] | None = None, *, claim_resume: Callable[[], None] | No
                 result = lane.reconcile(args.run_id, args.note)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if not isinstance(result, dict) or result.get("verdict", "PASS") == "PASS" else 1
+    except RegistrationConflict as error:
+        print(json.dumps({"action": "registration-conflict", "reason": str(error)}, ensure_ascii=False))
+        return REGISTRATION_CONFLICT_EXIT
     except NeedsReconcile as error:
         if on_binding_reconcile is not None and not isinstance(error, (OutcomeNeedsReconcile, PublicationNeedsReconcile)):
             on_binding_reconcile()
