@@ -865,9 +865,66 @@ class _ExactJSONNumber:
         self.raw = raw
 
 
+def _canonical_json_number(raw: str) -> str:
+    """无损、不转浮点的精确十进制规范化，与 Go canonicalJSONNumber 逐字节一致。"""
+    s = raw
+    neg = False
+    if s.startswith("-"):
+        neg = True
+        s = s[1:]
+    e_idx = s.find("e")
+    if e_idx < 0:
+        e_idx = s.find("E")
+    if e_idx >= 0:
+        mantissa = s[:e_idx]
+        exp_str = s[e_idx + 1:]
+    else:
+        mantissa = s
+        exp_str = ""
+    if "." in mantissa:
+        int_part, frac_part = mantissa.split(".", 1)
+    else:
+        int_part, frac_part = mantissa, ""
+    digits = (int_part + frac_part).lstrip("0")
+    if not digits:
+        return "0"
+    trimmed = digits.rstrip("0")
+    trailing_zeros = len(digits) - len(trimmed)
+    digits = trimmed
+    delta_exp = trailing_zeros - len(frac_part)
+    if not exp_str:
+        exp_val_str = "" if delta_exp == 0 else str(delta_exp)
+    else:
+        exp_neg = exp_str.startswith("-")
+        exp_mag = exp_str[1:] if exp_str[0] in ("+", "-") else exp_str
+        exp_mag = exp_mag.lstrip("0") or "0"
+        if len(exp_mag) <= 4000:
+            exp_int = (-int(exp_mag) if exp_neg else int(exp_mag)) + delta_exp
+            exp_val_str = "" if exp_int == 0 else str(exp_int)
+        else:
+            # 极端超长指数（>4000 位）避免触发 CPython int_max_str_digits，按纯字符串十进制加减 delta_exp。
+            sign = -1 if exp_neg else 1
+            step = delta_exp * sign
+            arr = [int(ch) for ch in exp_mag]
+            carry = step
+            for i in range(len(arr) - 1, -1, -1):
+                cur = arr[i] + carry
+                arr[i] = cur % 10
+                carry = cur // 10
+            while carry > 0:
+                arr.insert(0, carry % 10)
+                carry //= 10
+            mag_str = "".join(str(d) for d in arr).lstrip("0") or "0"
+            exp_val_str = "" if mag_str == "0" else (f"-{mag_str}" if exp_neg else mag_str)
+    prefix = "-" if neg else ""
+    return f"{prefix}{digits}e{exp_val_str}" if exp_val_str else f"{prefix}{digits}"
+
+
 def _canonical_json(obj: object) -> str:
     if isinstance(obj, _ExactJSONNumber):
-        return obj.raw
+        return _canonical_json_number(obj.raw)
+    if isinstance(obj, int) and not isinstance(obj, bool):
+        return _canonical_json_number(str(obj))
     if isinstance(obj, dict):
         return "{" + ",".join(
             f"{json.dumps(k, ensure_ascii=False)}:{_canonical_json(v)}"
@@ -991,6 +1048,10 @@ def _record_and_check_tool_meta(
             elif present or require_match_complete:
                 return False
         elif has_val:
+            if field == "call_id":
+                for other_k, other_meta in tool_meta.items():
+                    if other_k != item_key and other_meta.get("call_id") == val:
+                        return False
             meta[field] = val
     return True
 
@@ -1519,6 +1580,14 @@ class _SSEReadLimitError(Exception):
     pass
 
 
+class _HTTPStatusFramingError(http.client.HTTPException):
+    """已解析最终非 200 状态码后在定界/编码响应头处检出的协议错误，保留 status_code 以便报告。"""
+
+    def __init__(self, status_code: int, message: str):
+        super().__init__(message)
+        self.code = status_code
+
+
 def _is_valid_chunk_ext(raw: bytes) -> bool:
     """按 RFC 9112 §7.1.1 线性校验首分号后的 chunk-ext 语法，无回溯风险。"""
     n = len(raw)
@@ -1911,39 +1980,53 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
                 continue
             break
 
+        def _framing_err(msg: str) -> http.client.HTTPException:
+            return _HTTPStatusFramingError(status_code, msg) if status_code != 200 else http.client.HTTPException(msg)
+
         if http_minor == b"0" and te_headers:
-            raise http.client.HTTPException("HTTP/1.0 forbids Transfer-Encoding")
+            raise _framing_err("HTTP/1.0 forbids Transfer-Encoding")
 
         if ce_headers:
             ce_codings = [tok.strip(" \t").lower() for hdr in ce_headers for tok in hdr.split(",")]
             if not ce_codings or any(c != "identity" for c in ce_codings):
-                raise http.client.HTTPException("unsupported Content-Encoding")
-        if status_code in (204, 205, 304):
+                raise _framing_err("unsupported Content-Encoding")
+        if te_headers and cl_headers:
+            raise _framing_err("conflicting Transfer-Encoding and Content-Length")
+        chunked = False
+        content_length: int | None = None
+        if te_headers:
+            codings = [tok.strip(" \t").lower() for hdr in te_headers for tok in hdr.split(",")]
+            if codings != ["chunked"]:
+                raise _framing_err("unsupported Transfer-Encoding")
+            chunked = True
+        elif cl_headers:
+            parsed_lengths: set[int] = set()
+            for hdr in cl_headers:
+                for part in hdr.split(","):
+                    tok = part.strip(" \t")
+                    if not _CONTENT_LENGTH_RE.fullmatch(tok):
+                        raise _framing_err("invalid Content-Length")
+                    parsed_lengths.add(int(tok))
+            if len(parsed_lengths) != 1:
+                raise _framing_err("conflicting Content-Length")
+            content_length = next(iter(parsed_lengths))
+        if status_code == 204:
+            if te_headers or cl_headers:
+                raise _framing_err("forbidden framing header in 204 response")
             chunked = False
-            content_length: int | None = 0
-        else:
-            if te_headers and cl_headers:
-                raise http.client.HTTPException("conflicting Transfer-Encoding and Content-Length")
+            content_length = 0
+        elif status_code == 205:
+            if te_headers or (content_length is not None and content_length != 0):
+                raise _framing_err("forbidden framing header in 205 response")
             chunked = False
-            content_length = None
+            content_length = 0
+        elif status_code == 304:
             if te_headers:
-                codings = [tok.strip(" \t").lower() for hdr in te_headers for tok in hdr.split(",")]
-                if codings != ["chunked"]:
-                    raise http.client.HTTPException("unsupported Transfer-Encoding")
-                chunked = True
-            elif cl_headers:
-                parsed_lengths: set[int] = set()
-                for hdr in cl_headers:
-                    for part in hdr.split(","):
-                        tok = part.strip(" \t")
-                        if not _CONTENT_LENGTH_RE.fullmatch(tok):
-                            raise http.client.HTTPException("invalid Content-Length")
-                        parsed_lengths.add(int(tok))
-                if len(parsed_lengths) != 1:
-                    raise http.client.HTTPException("conflicting Content-Length")
-                content_length = next(iter(parsed_lengths))
-            if status_code == 200 and scheme == "http" and not chunked and content_length is None:
-                raise http.client.HTTPException("plaintext HTTP 200 requires Content-Length or chunked framing")
+                raise _framing_err("forbidden Transfer-Encoding in 304 response")
+            chunked = False
+            content_length = 0
+        elif status_code == 200 and scheme == "http" and not chunked and content_length is None:
+            raise http.client.HTTPException("plaintext HTTP 200 requires Content-Length or chunked framing")
     except Exception:
         if fp is not None:
             try:
@@ -4183,6 +4266,18 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             )
             return {"http_status": response.status, "terminal": terminal, "status": status, "ok": ok,
                     "error": None if ok else _error_info(text)}
+    except _HTTPStatusFramingError as error:
+        return {
+            "http_status": error.code,
+            "terminal": None,
+            "ok": False,
+            "error": {
+                "class": "http_error_body_protocol_error",
+                "length": 0,
+                "exception": "HTTPException",
+                "errno": None,
+            },
+        }
     except urllib.error.HTTPError as error:
         try:
             err_body, body_err = _read_bounded_error_body(error, deadline=deadline, max_bytes=MAX_HTTP_ERROR_BYTES)

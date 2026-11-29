@@ -9780,10 +9780,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..755970d
+index 0000000..efd5f03
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,903 @@
+@@ -0,0 +1,918 @@
 +package preflightreceipt
 +
 +import (
@@ -10160,7 +10160,22 @@ index 0000000..755970d
 +			}
 +		}
 +	}
-+	if code == 204 || code == 304 {
++	if code == 204 {
++		if len(teVals) > 0 || len(clVals) > 0 {
++			return 0, false, -1, false
++		}
++		return code, false, 0, true
++	}
++	if code == 205 {
++		if len(teVals) > 0 || (len(clVals) > 0 && parsed != 0) {
++			return 0, false, -1, false
++		}
++		return code, false, 0, true
++	}
++	if code == 304 {
++		if len(teVals) > 0 {
++			return 0, false, -1, false
++		}
 +		return code, false, 0, true
 +	}
 +	return code, isChunked, parsed, true
@@ -10336,14 +10351,14 @@ index 0000000..755970d
 +					// Final non-1xx response header block passed strict validation.
 +					c.done = true
 +					c.scanPos = 0
-+					if isChunked && code != 204 && code != 304 {
++					if isChunked && code != 204 && code != 205 && code != 304 {
 +						c.ready = append(c.ready, c.rawBuf[:j+1]...)
 +						c.chunked = true
 +						c.chunkState = chunkStateSizeLine
 +						c.rawBuf = append(c.rawBuf[:0], rem...)
 +						return c.processChunkedBody()
 +					}
-+					if !isChunked && (code == 204 || code == 304 || contentLength == 0) {
++					if !isChunked && (code == 204 || code == 205 || code == 304 || contentLength == 0) {
 +						// Zero-body single-response message: hold the final header CRLF until clean
 +						// connection io.EOF so trailing smuggled bytes cannot slip past net/http.
 +						c.ready = append(c.ready, c.rawBuf[:j-1]...)
@@ -10688,10 +10703,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..322219e 100644
+index e69de29..0ed3aaa 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,17831 @@
+@@ -0,0 +1,17942 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -10712,6 +10727,7 @@ index e69de29..322219e 100644
 +	"fmt"
 +	"hash"
 +	"io"
++	"math/big"
 +	"net/http"
 +	"net/http/httptrace"
 +	"net/url"
@@ -12472,6 +12488,7 @@ index e69de29..322219e 100644
 +	itemKindByKey             map[string]strictItemKind
 +	itemTypeByKey             map[string]string
 +	toolMetaByKey             map[string]toolItemMeta
++	callIDToKey               map[string]string
 +	toolPayloadFinalByItem    map[string]map[string]string
 +	toolPayloadDeltaByItem    map[string]map[string]*textDeltaState
 +	toolPayloadPrefixByItem   map[string]map[string]textPrefixCheck
@@ -12523,6 +12540,7 @@ index e69de29..322219e 100644
 +	t.itemKindByKey = nil
 +	t.itemTypeByKey = nil
 +	t.toolMetaByKey = nil
++	t.callIDToKey = nil
 +	t.toolPayloadFinalByItem = nil
 +	t.toolPayloadDeltaByItem = nil
 +	t.toolPayloadPrefixByItem = nil
@@ -13460,7 +13478,7 @@ index e69de29..322219e 100644
 +			} else if t.reasoningSummary.hasKey(canonKey) || t.reasoningContent.hasKey(canonKey) {
 +				return false
 +			}
-+			if !t.checkToolMetaComplete(canonKey, itemMeta) ||
++			if !t.verifyToolMetaComplete(canonKey, itemMeta) ||
 +				!t.checkToolPayloadFinal(canonKey, "arguments", itemArgs) ||
 +				!t.checkToolPayloadFinal(canonKey, "input", itemInput) ||
 +				!t.checkToolPayloadFinal(canonKey, "code", itemCode) {
@@ -14240,7 +14258,11 @@ index e69de29..322219e 100644
 +				continue
 +			}
 +		}
-+		norm[k] = v
++		cv, okNorm := canonicalizeJSONValue(v)
++		if !okNorm {
++			return "", false
++		}
++		norm[k] = cv
 +	}
 +	canon, err := json.Marshal(norm)
 +	if err != nil {
@@ -14257,6 +14279,7 @@ index e69de29..322219e 100644
 +	boundID := expectedRespID
 +	var items []responseOutputItem
 +	seenIDs := make(map[string]struct{})
++	seenCallIDs := make(map[string]struct{})
 +	ok := forEachJSONArrayElement(trimmed, maxTrackedOutputItems, func(ri json.RawMessage) bool {
 +		fields, err := decodeExactJSONObject(ri, sseItemSchemaKeys)
 +		if err != nil {
@@ -14295,6 +14318,12 @@ index e69de29..322219e 100644
 +		meta, argsField, inputField, codeField, okTool := extractItemToolFields(fields)
 +		if !okTool {
 +			return false
++		}
++		if meta.callID != "" {
++			if _, dup := seenCallIDs[meta.callID]; dup {
++				return false
++			}
++			seenCallIDs[meta.callID] = struct{}{}
 +		}
 +		canonItemSHA, okCanonItem := canonicalCompletedItemDigest(fields)
 +		if !okCanonItem {
@@ -15425,6 +15454,9 @@ index e69de29..322219e 100644
 +				}
 +				if prevMeta, hasMeta := t.toolMetaByKey[idxKey]; hasMeta {
 +					delete(t.toolMetaByKey, idxKey)
++					if prevMeta.callID != "" && t.callIDToKey[prevMeta.callID] == idxKey {
++						t.callIDToKey[prevMeta.callID] = canonKey
++					}
 +					if !t.recordToolMeta(canonKey, prevMeta) {
 +						return "", "", 0, false, false
 +					}
@@ -15840,6 +15872,9 @@ index e69de29..322219e 100644
 +					}
 +					if v, ok := t.toolMetaByKey[idxKey]; ok {
 +						delete(t.toolMetaByKey, idxKey)
++						if v.callID != "" && t.callIDToKey[v.callID] == idxKey {
++							t.callIDToKey[v.callID] = idKey
++						}
 +						t.toolMetaByKey[idKey] = v
 +					}
 +					if v, ok := t.toolPayloadFinalByItem[idxKey]; ok {
@@ -15969,6 +16004,16 @@ index e69de29..322219e 100644
 +		return false
 +	}
 +	if meta.callID != "" {
++		if ownerKey, bound := t.callIDToKey[meta.callID]; bound && ownerKey != canonKey {
++			return false
++		}
++		if t.callIDToKey == nil {
++			t.callIDToKey = make(map[string]string)
++		}
++		if _, bound := t.callIDToKey[meta.callID]; !bound && len(t.callIDToKey) >= maxTrackedOutputItems {
++			return false
++		}
++		t.callIDToKey[meta.callID] = canonKey
 +		prev.callID = meta.callID
 +	}
 +	if meta.name != "" {
@@ -16399,6 +16444,83 @@ index e69de29..322219e 100644
 +	return t.recordPartPrefix(canonKey, contentIdx, refusal, "refusal-pending", "refusal:", &t.refusalPrefixByItem, t.textDeltaHashByItem, t.textPrefixByItem)
 +}
 +
++func canonicalJSONNumber(raw string) (json.Number, bool) {
++	if len(raw) == 0 {
++		return "", false
++	}
++	s := raw
++	neg := false
++	if s[0] == '-' {
++		neg = true
++		s = s[1:]
++	}
++	mantissa := s
++	expStr := ""
++	if eIdx := strings.IndexAny(s, "eE"); eIdx >= 0 {
++		mantissa = s[:eIdx]
++		expStr = s[eIdx+1:]
++	}
++	intPart := mantissa
++	fracPart := ""
++	if dotIdx := strings.IndexByte(mantissa, '.'); dotIdx >= 0 {
++		intPart = mantissa[:dotIdx]
++		fracPart = mantissa[dotIdx+1:]
++	}
++	digits := strings.TrimLeft(intPart+fracPart, "0")
++	if len(digits) == 0 {
++		return json.Number("0"), true
++	}
++	trimmed := strings.TrimRight(digits, "0")
++	trailingZeros := len(digits) - len(trimmed)
++	digits = trimmed
++	exp := new(big.Int)
++	if expStr != "" {
++		if _, ok := exp.SetString(expStr, 10); !ok {
++			return "", false
++		}
++	}
++	exp.Add(exp, big.NewInt(int64(trailingZeros-len(fracPart))))
++	var b strings.Builder
++	if neg {
++		b.WriteByte('-')
++	}
++	b.WriteString(digits)
++	if exp.Sign() != 0 {
++		b.WriteByte('e')
++		b.WriteString(exp.String())
++	}
++	return json.Number(b.String()), true
++}
++
++func canonicalizeJSONValue(v any) (any, bool) {
++	switch val := v.(type) {
++	case json.Number:
++		return canonicalJSONNumber(string(val))
++	case []any:
++		out := make([]any, len(val))
++		for i, elem := range val {
++			ce, ok := canonicalizeJSONValue(elem)
++			if !ok {
++				return nil, false
++			}
++			out[i] = ce
++		}
++		return out, true
++	case map[string]any:
++		out := make(map[string]any, len(val))
++		for k, elem := range val {
++			ce, ok := canonicalizeJSONValue(elem)
++			if !ok {
++				return nil, false
++			}
++			out[k] = ce
++		}
++		return out, true
++	default:
++		return v, true
++	}
++}
++
 +func canonicalJSONDigest(raw []byte) (string, bool) {
 +	if !utf8.Valid(raw) || !hasNoUnpairedJSONSurrogates(raw) {
 +		return "", false
@@ -16413,7 +16535,11 @@ index e69de29..322219e 100644
 +	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
 +		return "", false
 +	}
-+	canon, err := json.Marshal(v)
++	cv, ok := canonicalizeJSONValue(v)
++	if !ok {
++		return "", false
++	}
++	canon, err := json.Marshal(cv)
 +	if err != nil {
 +		return "", false
 +	}
@@ -28524,10 +28650,10 @@ index e69de29..322219e 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..238550c 100644
+index e69de29..b3c727a 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,23045 @@
+@@ -0,0 +1,23121 @@
 +package preflightreceipt
 +
 +import (
@@ -51570,6 +51696,82 @@ index e69de29..238550c 100644
 +		})
 +		if st35HugeNumMismatch != SealRejected {
 +			t.Fatalf("mismatched huge JSON number 1e400 vs 1e401 in annotation = %v, want SealRejected", st35HugeNumMismatch)
++		}
++
++		// Sol P2 #2 (PR #2280 R136): 204/205/304 framing header validation MUST reject forbidden
++		// Content-Length / Transfer-Encoding headers before treating responses as zero-body.
++		for _, tc := range []struct {
++			name string
++			raw  string
++			want bool
++		}{
++			{"204_clean", "HTTP/1.1 204 No Content\r\nConnection: close", true},
++			{"204_with_cl_0", "HTTP/1.1 204 No Content\r\nContent-Length: 0", false},
++			{"204_with_cl_5", "HTTP/1.1 204 No Content\r\nContent-Length: 5", false},
++			{"204_with_te", "HTTP/1.1 204 No Content\r\nTransfer-Encoding: chunked", false},
++			{"204_with_te_and_cl", "HTTP/1.1 204 No Content\r\nTransfer-Encoding: chunked\r\nContent-Length: 0", false},
++			{"205_clean", "HTTP/1.1 205 Reset Content\r\nConnection: close", true},
++			{"205_with_cl_0", "HTTP/1.1 205 Reset Content\r\nContent-Length: 0", true},
++			{"205_with_cl_5", "HTTP/1.1 205 Reset Content\r\nContent-Length: 5", false},
++			{"205_with_te", "HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked", false},
++			{"304_clean", "HTTP/1.1 304 Not Modified\r\nConnection: close", true},
++			{"304_with_valid_cl", "HTTP/1.1 304 Not Modified\r\nContent-Length: 123", true},
++			{"304_with_bad_cl", "HTTP/1.1 304 Not Modified\r\nContent-Length: nope", false},
++			{"304_with_te", "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked", false},
++			{"304_with_te_and_cl", "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nContent-Length: 123", false},
++		} {
++			_, _, _, ok := validateRawHTTP1HeaderBlock([]byte(tc.raw))
++			if ok != tc.want {
++				t.Fatalf("validateRawHTTP1HeaderBlock(%s) = %v, want %v", tc.name, ok, tc.want)
++			}
++		}
++
++		// Astra P1 (PR #2280 R136): distinct tool items in the same response MUST NOT share call_id,
++		// while the same item repeating its call_id across index->id migration & completed seals cleanly.
++		st36DupCallCompletedOnly, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550073", "11111111-2222-4333-8444-555555559873", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_73","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_73","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc73a","type":"function_call","status":"completed","call_id":"call_dup","name":"a","arguments":"{}"},{"id":"fc73b","type":"function_call","status":"completed","call_id":"call_dup","name":"b","arguments":"{}"},{"id":"m73","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st36DupCallCompletedOnly != SealRejected {
++			t.Fatalf("duplicate call_id in response.completed = %v, want SealRejected", st36DupCallCompletedOnly)
++		}
++		st36DupCallStreamed, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550074", "11111111-2222-4333-8444-555555559874", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_74","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc74a","type":"function_call","status":"in_progress","call_id":"call_dup2","name":"a","arguments":""}}`},
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":1,"item":{"id":"fc74b","type":"function_call","status":"in_progress","call_id":"call_dup2","name":"b","arguments":""}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_74","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc74a","type":"function_call","status":"completed","call_id":"call_dup2","name":"a","arguments":"{}"},{"id":"fc74b","type":"function_call","status":"completed","call_id":"call_dup2","name":"b","arguments":"{}"},{"id":"m74","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st36DupCallStreamed != SealRejected {
++			t.Fatalf("duplicate call_id across output_item.added = %v, want SealRejected", st36DupCallStreamed)
++		}
++		st36SameCallMigrateOK, rec36 := runDone(t, "review-e1200001-2222-4333-8444-555555550075", "11111111-2222-4333-8444-555555559875", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_75","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","status":"in_progress","call_id":"call_same","name":"a","arguments":""}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"id":"fc75","type":"function_call","status":"completed","call_id":"call_same","name":"a","arguments":"{}"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_75","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc75","type":"function_call","status":"completed","call_id":"call_same","name":"a","arguments":"{}"},{"id":"m75","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st36SameCallMigrateOK != SealOK || rec36.LastOutputSHA256 != sha256Hex("ok") {
++			t.Fatalf("same item repeating call_id across idx->id migration = (%v, %q), want (SealOK, %q)", st36SameCallMigrateOK, rec36.LastOutputSHA256, sha256Hex("ok"))
++		}
++
++		// Astra P2 #2 (PR #2280 R136): equivalent JSON number spellings (1.0 vs 1e0, 100 vs 1e2, -0 vs 0.0,
++		// 1e400 vs 1.0e+400) MUST canonicalize identically without float64 loss, while distinct high-precision
++		// numbers (1.0 vs 1.00000000000000000000000001) MUST remain distinct and reject.
++		st37EquivNumOK, rec37 := runDone(t, "review-e1200001-2222-4333-8444-555555550076", "11111111-2222-4333-8444-555555559876", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_76","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m76","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1.0,"count":100,"zero":-0.0,"huge":1.0e+400}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_76","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m76","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1e0,"count":1e2,"zero":0,"huge":10e399}]}]}]}}`},
++		})
++		if st37EquivNumOK != SealOK || rec37.LastOutputSHA256 != sha256Hex("ok") {
++			t.Fatalf("equivalent JSON number spellings in annotation = (%v, %q), want (SealOK, %q)", st37EquivNumOK, rec37.LastOutputSHA256, sha256Hex("ok"))
++		}
++		st37HighPrecDiff, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550077", "11111111-2222-4333-8444-555555559877", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_77","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m77","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1.0}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_77","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m77","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1.00000000000000000000000001}]}]}]}}`},
++		})
++		if st37HighPrecDiff != SealRejected {
++			t.Fatalf("distinct high-precision JSON numbers 1.0 vs 1.00000000000000000000000001 = %v, want SealRejected", st37HighPrecDiff)
 +		}
 +	})
 +}
