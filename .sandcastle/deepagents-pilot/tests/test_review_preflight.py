@@ -3698,6 +3698,39 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 True,
             ),
             (
+                "added_initial_text_growing_in_in_progress_snapshot_before_delta_allowed",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_grow1","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"A"}]}}\n\n'
+                    b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_grow1","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"AB"}]}]}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_grow1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ABC"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_grow1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ABC"}]}]}}\n\n'
+                ),
+                True,
+            ),
+            (
+                "added_initial_text_rewritten_in_in_progress_snapshot_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_grow2","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"A"}]}}\n\n'
+                    b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_grow2","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"XB"}]}]}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_grow2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"XBC"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_grow2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"XBC"}]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "item_id_with_trailing_space_rejected",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_space ","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n',
+                False,
+            ),
+            (
+                "event_item_id_with_leading_space_rejected",
+                (
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":" msg_sp2","output_index":0,"content_index":0,"delta":"ok"}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_sp2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
                 "in_progress_snapshot_omitted_status_unclosed_at_completed_rejected",
                 (
                     b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_nostat","type":"message","role":"assistant","content":[]}]}}\n\n'
