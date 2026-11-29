@@ -50,6 +50,22 @@ class Unpublishable(Exception):
     """本地对象无法经 GitHub git 数据 API 原样重建，或远端缺基线；没有创建任何 ref。"""
 
 
+def _fsync_dir(path: Path) -> None:
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _mkdir_durable(path: Path) -> None:
+    if path.is_dir():
+        return
+    _mkdir_durable(path.parent)
+    path.mkdir(mode=0o700, exist_ok=True)
+    _fsync_dir(path.parent)
+
+
 class Journal:
     """外部副作用的待认回记录。
 
@@ -84,15 +100,23 @@ class Journal:
         return record is not None and record["state"] == "done"
 
     def _save(self, effect: str, record: dict[str, Any]) -> None:
-        self.folder.mkdir(parents=True, exist_ok=True)
+        _mkdir_durable(self.folder)
+        # 既有目录也可能是同一进程上次 mkdir 后、同步前出错留下的。
+        _fsync_dir(self.folder.parent)
         path = self.path(effect)
         tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n")
+        with open(tmp, "w", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW, 0o600)) as stream:
+            json.dump(record, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(tmp, path)
+        _fsync_dir(path.parent)
 
     def _restore(self, effect: str, previous: dict[str, Any] | None) -> None:
         if previous is None:
             self.path(effect).unlink(missing_ok=True)
+            _fsync_dir(self.folder)
         else:
             self._save(effect, previous)
 

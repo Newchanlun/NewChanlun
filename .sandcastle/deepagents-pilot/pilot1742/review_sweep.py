@@ -350,8 +350,21 @@ class GhCli:
 
     def review_status(self, number: int, state: dict[str, Any], runs: list[dict],
                       publisher: tuple[int, str]) -> str | None:
-        path = f"repos/{self.repository}/commits/{state['head']}/statuses?per_page=100"
-        return self._review_check(number, state, self._inventory(path), runs, publisher)
+        return self._review_check(number, state, self._statuses(state["head"]), runs, publisher)
+
+    def _statuses(self, sha: str) -> list[dict]:
+        # _inventory 验全部 context 的 ID；不能在分页验证前缩成正式审查状态。
+        return self._inventory(f"repos/{self.repository}/commits/{external_review.parse_sha(sha)}/statuses?per_page=100")
+
+    def reuse_readback(self, sha: str) -> tuple[int, str, list[dict]] | None:
+        """仅用于排序的只读快照；实际沿用由 App 子进程重新核对。"""
+        publisher = configured_publisher()
+        if publisher is None or (bot := self._bot(publisher)) is None:
+            return None
+        try:
+            return publisher[0], bot, self._statuses(sha)
+        except EvidenceInsufficient:
+            return None
 
     def _review_check(self, number: int, state: dict[str, Any], statuses: list[dict],
                       review_runs: list[dict], publisher: tuple[int, str] = REVIEW_PUBLISHER) -> str | None:
@@ -1235,8 +1248,9 @@ def serve_round(private_key: Path, *, auto_merge: bool = False, max_running: int
     风险：两道准入都按单个 run 算，不是总量。空间准入只看本 run 的快照，不给同时在跑、还没铺开快照的 run 预留；
     额度准入只统计已结束 run 的回执。上限 N 时最多 N 个 run（每个 2 个模型）同时铺快照、同时耗额度，
     可能集体超占外盘或超出每日上限。调高 N 前先查外盘剩余空间（df -h /Volumes/AgentStorage）。"""
-    lane = ExternalReview(None)
-    return ServeRound(Sweep(GhCli(), lane, spawner(private_key), max_running=max_running, auto_merge=auto_merge,
+    github = GhCli()
+    lane = ExternalReview(None, reuse_readback=github.reuse_readback)
+    return ServeRound(Sweep(github, lane, spawner(private_key), max_running=max_running, auto_merge=auto_merge,
                             sync=fetcher(lane.source)))
 
 
@@ -1353,7 +1367,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not math.isfinite(args.loop) or not (args.loop == 0 or args.loop >= MIN_LOOP_SECONDS):  # 挡住负数、nan、inf
         parser.error(f"--loop 须为 0 或至少 {MIN_LOOP_SECONDS:g} 秒")
-    sweep = Sweep(GhCli(), ExternalReview(None), spawner(args.private_key), max_running=args.max_running,
+    github = GhCli()
+    sweep = Sweep(github, ExternalReview(None, reuse_readback=github.reuse_readback), spawner(args.private_key),
+                  max_running=args.max_running,
                   auto_merge=args.auto_merge)
     while True:
         try:

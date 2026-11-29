@@ -43,6 +43,9 @@ class FakeGitHub:
     def committed_at(self, head):
         return self.committed.get(head, self.pushed)
 
+    def reuse_readback(self, head):
+        return None
+
     def _pr(self, number):
         return next(p for p in [self.lane.gateway.pr, *self.extra_pulls] if p["number"] == number)
 
@@ -1311,7 +1314,12 @@ def test_plist_flags_withdraw_then_dispatch_on_next_clean_round_without_put(lane
     monkeypatch.setattr(api, "_gh", lambda *args: wire.append(args) or "")
     monkeypatch.setattr(github, "disable_auto_merge", api.disable_auto_merge)
     monkeypatch.setattr(module, "GhCli", lambda: github)
-    monkeypatch.setattr(module, "ExternalReview", lambda _: lane)
+
+    def local_lane(gateway, *, reuse_readback):
+        assert gateway is None and reuse_readback == github.reuse_readback
+        return lane
+
+    monkeypatch.setattr(module, "ExternalReview", local_lane)
     monkeypatch.setattr(module, "spawner", lambda key: host.spawn)
     monkeypatch.setattr(module, "STATE_ROOT", lane.state_root)
     monkeypatch.setattr(external_review, "IDENTITY_CONFIG", tmp_path / "absent.json")
@@ -3259,6 +3267,22 @@ def test_ambiguous_registration_history_holds_pr_for_reconcile(lane, history):
     with pytest.raises(module.external_review.NeedsReconcile):
         lane.target(1810, 3)
     assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("damage", ["missing-ledger", "uncommitted-target"])
+def test_r42_sweep_holds_pr_without_complete_registration(lane, damage):
+    lane.review_pr(1810)
+    lane.target(1810, 2)
+    ledger = lane._registration_path(1810)
+    if damage == "missing-ledger":
+        ledger.unlink()
+    else:
+        record = module._read(ledger)
+        record["commits"].pop()
+        module._save(ledger, record)
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    assert host.spawned == [] and lane.gateway.sent == ["pending", "success"]
 
 
 def _legacy_registrations(lane, rounds):

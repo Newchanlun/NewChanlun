@@ -45,7 +45,8 @@ STATUS_TIME = "2026-11-28T13:03:48Z"
 class Gateway:
     bot = "newchanlun-deepagents-1742[bot]"
     def __init__(self, env):
-        self.client = SimpleNamespace(identity=SimpleNamespace(repository_id=1150335160, repository=module.REPOSITORY),
+        self.client = SimpleNamespace(identity=SimpleNamespace(repository_id=1150335160, repository=module.REPOSITORY,
+                                                               app_id=5486877),
                                       _send=self._open_pulls, _request=self._repo, _ensure_token=lambda: "fixture")
         self.pr = {"number": 1810, "state": "open", "draft": False, "auto_merge": None,
                    "user": {"login": "business-owner"},
@@ -1465,13 +1466,23 @@ def test_reviewer_block_hidden_by_stale_run_still_vetoes_reuse(lane, env, monkey
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
 
 
+def _historical_target(lane, path, record):
+    """模拟旧两阶段账本下的原件，不把丢账本当作兼容路径。"""
+    ledger = lane._registration_path(record["pr_number"])
+    saved = module._read(ledger)
+    module._save(path, record)
+    i = record["registration_seq"] - 1
+    saved["reservations"][i] = module._compact_reservation(record)
+    saved["commits"][i] = module._registration_commit(record, path.read_bytes())
+    module._save(ledger, saved)
+
+
 def test_block_on_legacy_run_without_patch_id_still_vetoes_reuse(lane, env, monkeypatch):
     _, second = _second_opinion(lane, env, monkeypatch, ["BLOCK", "BLOCK"])
     path = lane.state_root / "runs" / ReviewTarget(**second["target"]).key / "target.json"
     legacy = json.loads(path.read_text())
     legacy.pop("patch_id"), legacy.pop("review_contract")
-    path.write_text(json.dumps(legacy))
-    lane._registration_path(1810).unlink()  # 旧补丁身份原件来自尚无独立账本的部署。
+    _historical_target(lane, path, legacy)
     result = lane.review_pr(1810)
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
 
@@ -1621,8 +1632,7 @@ def test_block_run_with_unknown_patch_vetoes_reuse(lane, env, monkeypatch):
     legacy = json.loads(path.read_text())
     legacy.pop("patch_id"), legacy.pop("review_contract")
     legacy["merge_base_sha"] = "e" * 40  # 冻结 merge-base 已不在对象库，但目录身份未变。
-    path.write_text(json.dumps(legacy))
-    lane._registration_path(1810).unlink()
+    _historical_target(lane, path, legacy)
     result = lane.review_pr(1810)
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
 
@@ -1810,8 +1820,15 @@ def test_pass_message_quoting_block_is_not_block_evidence(lane, env):
     worker = lane.state_root / "runs" / ReviewTarget(**first["target"]).key / MODELS[0]
     text = json.dumps({"status": "completed", "summary": "VERDICT: PASS\n未发现会导致 VERDICT: BLOCK 的问题",
                        "findings": [], "validation": ["检查过 VERDICT: BLOCK 的触发条件"]})
-    (worker / "events.jsonl").write_text(json.dumps({"type": "item.completed",
-                                                     "item": {"type": "agent_message", "text": text}}) + "\n")
+    trace = worker / "events.jsonl"
+    events = [json.loads(line) for line in trace.read_text().splitlines()]
+    next(e for e in events if e.get("item", {}).get("type") == "agent_message")["item"]["text"] = text
+    trace.write_text("".join(json.dumps(e) + "\n" for e in events))
+    receipt = module._read(worker / "receipt.json")
+    receipt["result"] = json.loads(text)
+    module._save(worker / "receipt.json", receipt)
+    first["reviews"][0]["reason"] = receipt["result"]["summary"]
+    module._save(worker.parent / "outcome.json", first)
     _advance_main(lane, env)
     assert lane.review_pr(1810)["reused_from"]["run_id"] == first["run_id"]
 
@@ -2556,8 +2573,7 @@ def test_migration_of_contractless_legacy_target_checks_dispatched_prompt(lane, 
     folder = _legacy_auth_stale(lane)
     target = json.loads((folder / "target.json").read_text())
     target["review_contract"] = ""
-    (folder / "target.json").write_text(json.dumps(target))
-    lane._registration_path(1810).unlink()  # 模拟旧 controller，而不是改写已提交摘要所绑定的原件。
+    _historical_target(lane, folder / "target.json", target)
     git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")
     original = module.PROMPT
     monkeypatch.setattr(module, "PROMPT", original + "\n新增一条审查要求")
@@ -2848,6 +2864,8 @@ def test_legacy_single_registration_can_read_back_existing_terminal_without_pend
         binding.pop("registration_seq")
         binding.pop("prior_status_owner")
         path.write_text(json.dumps(record))
+    module._save(folder / "status-success-response.json",
+                 {"run_id": target.run_id, "status_id": result["publication"]["id"]})
     (folder / "effects" / "status-pending.json").unlink()
 
     recovered = lane.review_pr(1810, expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
@@ -2940,7 +2958,10 @@ def test_success_resume_keeps_response_id_when_initial_readback_was_unavailable(
     [row] = lane.status(1810)
     target = ReviewTarget(**row["target"])
     folder = lane.state_root / "runs" / target.key
-    assert module._read(folder / "status-success-response.json") == {"run_id": target.run_id, "status_id": 2}
+    assert module._read(folder / "status-success-response.json") == {
+        "run_id": target.run_id, "status_id": 2, "target": asdict(target),
+        "publisher": {"app_id": 5486877, "creator": gateway.bot},
+    }
     with pytest.raises(EffectPending, match="不能对账为未生效"):
         lane.reconcile(target.run_id, "重复发送不应获准")
     gateway.rows.insert(0, {**gateway.rows[0], "id": 3})
@@ -3032,7 +3053,8 @@ def test_lost_target_with_block_receipt_never_reuses_previous_pass(lane, env, le
     _advance_main(lane, env)
     target = lane._frozen(module.load_target(lane.gateway, 1810), 1)
     assert target.patch_id == first["target"]["patch_id"]
-    assert lane.reuse_source(target) is None
+    with pytest.raises(module.NeedsReconcile):
+        lane.reuse_source(target)
     with pytest.raises(module.NeedsReconcile):
         lane.review_pr(1810)
     assert lane.gateway.sent == ["pending", "success"]
@@ -3071,3 +3093,220 @@ def test_complete_single_phase_ledger_migrates_without_rewriting_original(lane):
     assert path.read_bytes() == original
     assert module._read(ledger)["commits"][0] == module._registration_commit(asdict(first), original)
     assert lane.registration_status(1810)[1] == {first.run_id: 1, second.run_id: 2}
+
+
+@pytest.mark.parametrize("damage", ["missing", "empty", "broken"])
+def test_r42_lost_ledger_does_not_reconstruct_from_surviving_sequence(lane, monkeypatch, damage):
+    first = lane.target(1810, 1)
+    mkdir = module._mkdir_durable
+
+    def interrupt_run_creation(path):
+        if path.parent == lane.state_root / "runs":
+            raise OSError("run mkdir interrupted")
+        return mkdir(path)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(module, "_mkdir_durable", interrupt_run_creation)
+        with pytest.raises(OSError, match="run mkdir interrupted"):
+            lane.target(1810, 2)
+    path = lane._registration_path(1810)
+    assert [v["registration_seq"] for v in module._read(path)["reservations"]] == [1, 2]
+    if damage == "missing":
+        path.unlink()
+    else:
+        path.write_text("" if damage == "empty" else "{")
+    before = path.read_bytes() if path.exists() else None
+    with pytest.raises(module.NeedsReconcile):
+        lane.review_pr(1810, 2)
+    with pytest.raises(module.NeedsReconcile):
+        lane.registration_status(1810)
+    with pytest.raises(module.NeedsReconcile):
+        lane.would_reuse(module.load_target(lane.gateway, 1810))
+    assert (path.read_bytes() if path.exists() else None) == before
+    assert [p.name for p in (lane.state_root / "runs").iterdir()] == [first.key]
+    assert not lane.gateway.sent
+
+
+def _r42_registration_crash(lane, monkeypatch):
+    first = lane.target(1810, 1)
+    assert first.registration_seq == 1
+    save = lane._save_registration
+    crashed = []
+
+    def crash(number, registration):
+        if len(registration.commits) == 2:
+            crashed.append(registration.commits[-1])
+            raise KeyboardInterrupt("target durable, commit absent")
+        save(number, registration)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(lane, "_save_registration", crash)
+        with pytest.raises(KeyboardInterrupt, match="target durable"):
+            lane.review_pr(1810, 2)
+    ledger = lane._registration_path(1810)
+    new = module._read(ledger)["reservations"][1]["target"]
+    target = ReviewTarget(**new)
+    path = lane.state_root / "runs" / target.key / "target.json"
+    assert crashed == [module._registration_commit(new, path.read_bytes())]
+    assert [entry["run_id"] for entry in module._read(ledger)["commits"]] == [first.run_id]
+    return first, target, ledger, path, crashed[0]
+
+
+def test_r42_reconcile_commits_exact_durable_target_and_resumes(lane, monkeypatch):
+    first, target, ledger, path, commit = _r42_registration_crash(lane, monkeypatch)
+    raw = path.read_bytes()
+    for action in (
+        lambda: lane.registration_status(1810),
+        lambda: lane.reuse_source(target),
+        lambda: lane.review_pr(1810, 2),
+        lambda: lane.review_pr(1810, 2, expected_head_sha=target.head_sha,
+                               expected_base_sha=target.base_sha, expected_run_id=target.run_id),
+    ):
+        with pytest.raises(module.NeedsReconcile):
+            action()
+    offline = ExternalReview(None, state_root=lane.state_root)
+    with pytest.raises(module.NeedsReconcile, match="--private-key"):
+        offline.reconcile(target.run_id, "未发送")
+    result = lane.reconcile(target.run_id, "核对本轮未发送")
+    assert result == {"action": "registration-committed", **commit}
+    assert path.read_bytes() == raw and module._read(ledger)["commits"][-1] == commit
+    assert lane.registration_status(1810)[1] == {first.run_id: 1, target.run_id: 2}
+    assert not lane.gateway.sent
+    assert lane.review_pr(1810, 2)["run_id"] == target.run_id
+    assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("damage", ["unreserved", "compact", "wrong-fields", "conflicting-commit",
+                                    "prior-target-missing", "local-effect", "head-owner", "remote-effect", "unreadable"])
+def test_r42_reconcile_quarantines_unproven_registration(lane, monkeypatch, damage):
+    first, target, ledger, path, commit = _r42_registration_crash(lane, monkeypatch)
+    saved = module._read(ledger)
+    if damage == "unreserved":
+        saved["reservations"].pop()
+    elif damage == "compact":
+        saved["reservations"][-1].pop("target")
+    elif damage == "wrong-fields":
+        module._save(path, {**asdict(target), "controller_code_head": "f" * 40})
+    elif damage == "conflicting-commit":
+        saved["commits"].append({**commit, "target_digest": "sha256:" + "f" * 64})
+    elif damage == "prior-target-missing":
+        (path.parents[1] / first.key / path.name).unlink()
+    elif damage == "local-effect":
+        module._save(path.parent / "effects" / "status-pending.json", {})
+    elif damage == "head-owner":
+        with module.head_status(lane.state_root / "status-locks", target.repository_id, target.head_sha) as owner:
+            owner.take(target.run_id, asdict(target))
+    elif damage == "remote-effect":
+        lane.gateway.set_status(target.head_sha, CONTEXT, "pending", module._status_description(target, "pending"))
+    elif damage == "unreadable":
+        def unreadable(_sha):
+            raise IdentityError("远端不可读")
+        monkeypatch.setattr(lane.gateway, "statuses", unreadable)
+    module._save(ledger, saved)
+    initial = ledger.read_bytes(), list(lane.gateway.sent)
+    with pytest.raises(module.NeedsReconcile):
+        lane.reconcile(target.run_id, "尝试核实")
+    assert (ledger.read_bytes(), lane.gateway.sent) == initial
+    with pytest.raises(module.NeedsReconcile):
+        lane.registration_status(1810)
+
+
+@pytest.mark.parametrize("proof", ["same-app", "other-app", "missing-identity", "remote-creator",
+                                  "remote-app-id", "remote-status-missing", "remote-unreadable"])
+def test_r42_reuse_requires_same_app_and_exact_original_status(lane, env, monkeypatch, proof):
+    first = lane.review_pr(1810)
+    old = ReviewTarget(**first["target"])
+    row = next(r for r in lane.gateway.rows if r["id"] == first["publication"]["id"])
+    row["app_id"] = 5486877
+    if proof == "other-app":
+        lane.gateway.client.identity.app_id = 5664795
+        lane.gateway.bot = "newchanlun-review-gate[bot]"
+    elif proof == "missing-identity":
+        path = lane.state_root / "runs" / old.key / "status-success-response.json"
+        module._save(path, {"run_id": old.run_id, "status_id": row["id"]})
+    elif proof == "remote-creator":
+        row["creator"] = {"login": "newchanlun-review-gate[bot]", "type": "Bot"}
+    elif proof == "remote-app-id":
+        row["app_id"] = 5664795
+    elif proof == "remote-status-missing":
+        lane.gateway.rows.remove(row)
+    elif proof == "remote-unreadable":
+        statuses = lane.gateway.statuses
+
+        def read(sha):
+            if sha == old.head_sha:
+                raise IdentityError("旧 head 认证失败")
+            return statuses(sha)
+
+        monkeypatch.setattr(lane.gateway, "statuses", read)
+
+    _advance_main(lane, env)
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS"
+    if proof == "same-app":
+        assert result["reused_from"]["run_id"] == old.run_id
+        assert not result["reviews"]
+    else:
+        assert "reused_from" not in result
+        assert [r["model"] for r in result["reviews"]] == list(MODELS)
+    assert lane.gateway.sent == ["pending", "success", "pending", "success"]
+
+
+@pytest.mark.parametrize("artifact", ["outcome", "receipt", "launch", "journal", "response"])
+def test_r42_reuse_rejects_mixed_or_unbound_artifacts(lane, env, monkeypatch, artifact):
+    first = lane.review_pr(1810)
+    old = ReviewTarget(**first["target"])
+    folder = lane.state_root / "runs" / old.key
+    if artifact == "outcome":
+        _advance_main(lane, env)
+        # 同库另一 PR 的 B 轮获真实双审；其完整原件和远端状态均存在，但不属于 A 的登记。
+        with monkeypatch.context() as other:
+            other.setitem(lane.gateway.pr, "number", 1811)
+            other.setattr(lane.gateway, "get_pr", lambda number: copy.deepcopy(lane.gateway.pr))
+            second = lane.review_pr(1811)
+        assert second["reviews"]
+        module._save(folder / "outcome.json", second)
+    else:
+        paths = {"receipt": folder / MODELS[0] / "receipt.json", "launch": folder / MODELS[1] / "launch.json",
+                 "journal": folder / "effects" / "status-success.json",
+                 "response": folder / "status-success-response.json"}
+        path = paths[artifact]
+        record = module._read(path)
+        binding = record["what"] if artifact == "journal" else record
+        binding["target"]["merge_base_sha"] = "f" * 40
+        module._save(path, record)
+    _advance_main(lane, env)
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS" and "reused_from" not in result
+    assert [r["model"] for r in result["reviews"]] == list(MODELS)
+
+
+def test_r42_status_pagination_detects_drift_before_context_filter(lane, monkeypatch):
+    result = lane.review_pr(1810)
+    target = ReviewTarget(**result["target"])
+    gateway = lane.gateway
+    endpoint = f"/repos/{module.REPOSITORY}/commits/{target.head_sha}/statuses"
+    prior = gateway.statuses(target.head_sha)
+    other = {"id": 100, "context": "ci-ok", "state": "success"}
+    history = [*prior, *[{**other, "id": i} for i in range(3, 100)], other]
+    pages = []
+
+    def send(method, path, token, *, params):
+        assert (method, path, token) == ("GET", endpoint, "fixture")
+        page = params["page"]
+        pages.append(page)
+        if page == 1:
+            first = history[:100]
+            assert first[-1] == other
+            history.insert(0, {**prior[0], "id": 101, "state": "failure"})
+            return httpx.Response(200, json=first, headers={
+                "Link": f'<https://api.github.com{endpoint}?per_page=100&page=2>; rel="next last"'})
+        assert page == 2 and history[100:] == [other]
+        return httpx.Response(200, json=history[100:])
+
+    gateway.repo = module.REPOSITORY
+    monkeypatch.setattr(gateway.client, "_send", send)
+    monkeypatch.setattr(gateway, "statuses", lambda sha: ReviewGateway.statuses(gateway, sha))
+    with pytest.raises(module.PublicationNeedsReconcile, match="重复 ID"):
+        lane.review_pr(1810)
+    assert pages == [1, 2] and gateway.sent == ["pending", "success"]
