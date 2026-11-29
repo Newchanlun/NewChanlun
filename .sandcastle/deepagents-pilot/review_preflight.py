@@ -652,6 +652,12 @@ def _output_item_has_invalid_structure(item: object) -> bool:
             return True
         if "content" in item and item["content"] is not None and not _has_valid_message_content(item["content"]):
             return True
+    else:
+        for t_meta_field in ("call_id", "name", "server_label", "container_id"):
+            if t_meta_field in item and item[t_meta_field] is not None:
+                mv = item[t_meta_field]
+                if not isinstance(mv, str) or len(mv) > 256 or (mv != "" and not _is_non_blank_trimmed(mv)):
+                    return True
     if "error" in item and item["error"] is not None:
         if not isinstance(item["error"], dict) or not item["error"]:
             return True
@@ -914,10 +920,18 @@ def _record_and_check_tool_meta(
     *,
     require_match_complete: bool = False,
 ) -> bool:
-    if item_key is None or item.get("type") == "message":
+    if item.get("type") == "message":
+        return True
+    for field in ("call_id", "name", "server_label", "container_id"):
+        if field in item and item[field] is not None:
+            val = item[field]
+            if not isinstance(val, str) or len(val) > 256 or (val != "" and not _is_non_blank_trimmed(val)):
+                return False
+    if item_key is None:
         return True
     meta = tool_meta.setdefault(item_key, {})
     for field in ("call_id", "name", "server_label", "container_id"):
+        present = field in item
         val = item.get(field)
         has_val = isinstance(val, str) and bool(val.strip())
         prev = meta.get(field)
@@ -925,7 +939,7 @@ def _record_and_check_tool_meta(
             if has_val:
                 if val != prev:
                     return False
-            elif require_match_complete:
+            elif present or require_match_complete:
                 return False
         elif has_val:
             meta[field] = val
@@ -2831,12 +2845,28 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         break
                                     if _is_failure_sub_event(ev_type):
                                         saw_failed_output_item = True
-                                    if "item_id" in event:
+                                    if "item" in event and event["item"] is not None:
+                                        raw_delta_item = event["item"]
+                                        if not isinstance(raw_delta_item, dict):
+                                            detail = "SSE 增量事件 item 字段非法"
+                                            break
+                                        if (
+                                            "id" in raw_delta_item
+                                            and raw_delta_item["id"] is not None
+                                            and not _is_non_blank_trimmed(raw_delta_item["id"])
+                                        ):
+                                            detail = "SSE 增量事件 item.id 非法"
+                                            break
+                                        ev_iid, ok_delta_iid = _extract_output_item_id(event, raw_delta_item)
+                                        if not ok_delta_iid:
+                                            detail = "SSE 增量事件 item_id 与 item.id 冲突或非法"
+                                            break
+                                    elif "item_id" in event:
                                         raw_ev_iid = event["item_id"]
                                         if not _is_non_blank_trimmed(raw_ev_iid):
                                             detail = "SSE 增量事件 item_id 非法"
                                             break
-                                        ev_iid: str | None = raw_ev_iid
+                                        ev_iid = raw_ev_iid
                                     else:
                                         ev_iid = None
                                     if "output_index" in event:
@@ -3172,7 +3202,13 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 pending_item_indices.add(eff_idx)
                                     elif ev_type not in _RESPONSE_LIFECYCLE_EVENTS:
                                         saw_unkeyed_pending_item = True
-                                if isinstance(raw_inner, dict) and isinstance(raw_inner.get("output"), list):
+                                if isinstance(raw_inner, dict) and "output" in raw_inner:
+                                    if ev_type not in _RESPONSE_LIFECYCLE_EVENTS:
+                                        detail = "非生命周期事件不得携带 response.output 快照"
+                                        break
+                                    if not isinstance(raw_inner["output"], list):
+                                        detail = "SSE 响应快照 output 须为数组"
+                                        break
                                     bad_snap = False
                                     prev_done_ids = set(done_item_ids)
                                     prev_done_indices = set(done_item_indices)
