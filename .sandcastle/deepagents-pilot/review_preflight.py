@@ -463,17 +463,19 @@ def _validate_sse_protocol_key_casing(event: object) -> None:
             for item in output:
                 if isinstance(item, dict):
                     _check_canonical_schema_keys(item, _SSE_ITEM_SCHEMA_KEYS)
-                    content = item.get("content")
-                    if isinstance(content, list):
-                        for part in content:
-                            _check_canonical_schema_keys(part, _SSE_CONTENT_PART_SCHEMA_KEYS)
+                    for parts_key in ("content", "summary"):
+                        parts = item.get(parts_key)
+                        if isinstance(parts, list):
+                            for part in parts:
+                                _check_canonical_schema_keys(part, _SSE_CONTENT_PART_SCHEMA_KEYS)
     item = event.get("item")
     if isinstance(item, dict):
         _check_canonical_schema_keys(item, _SSE_ITEM_SCHEMA_KEYS)
-        content = item.get("content")
-        if isinstance(content, list):
-            for part in content:
-                _check_canonical_schema_keys(part, _SSE_CONTENT_PART_SCHEMA_KEYS)
+        for parts_key in ("content", "summary"):
+            parts = item.get(parts_key)
+            if isinstance(parts, list):
+                for part in parts:
+                    _check_canonical_schema_keys(part, _SSE_CONTENT_PART_SCHEMA_KEYS)
     part = event.get("part")
     if isinstance(part, dict):
         _check_canonical_schema_keys(part, _SSE_CONTENT_PART_SCHEMA_KEYS)
@@ -1064,6 +1066,7 @@ def _record_reasoning_part_stream(
     seed_map: dict[str, dict[int, tuple[bool, str]]],
     prefix_map: dict[str, dict[int, str]],
     done_map: dict[str, dict[int, str]],
+    declared_map: dict[str, dict[int, bool]],
 ) -> bool:
     if kind == "initial":
         if idx in done_map.get(skey, {}):
@@ -1076,17 +1079,23 @@ def _record_reasoning_part_stream(
                 return False
             prefix_map.setdefault(skey, {})[idx] = text
             if existing_d is not None:
-                return "".join(existing_d) == text
-            if existing_s is not None:
-                return existing_s[1] == text
-            seed_map.setdefault(skey, {})[idx] = (False, text)
+                if "".join(existing_d) != text:
+                    return False
+            elif existing_s is not None:
+                if existing_s[1] != text:
+                    return False
+            else:
+                seed_map.setdefault(skey, {})[idx] = (False, text)
+            declared_map.setdefault(skey, {})[idx] = True
             return True
         if (existing_d is not None and "".join(existing_d) != "") or existing_s is not None or prev_pref is not None:
             return False
+        declared_map.setdefault(skey, {})[idx] = True
         return True
     if kind == "delta":
         if idx in done_map.get(skey, {}):
             return False
+        declared_map.setdefault(skey, {})[idx] = True
         if idx not in deltas_map.get(skey, {}) and idx in seed_map.get(skey, {}):
             deltas_map.setdefault(skey, {})[idx] = [seed_map[skey].pop(idx)[1]]
         deltas_map.setdefault(skey, {}).setdefault(idx, []).append(text)
@@ -1104,6 +1113,7 @@ def _record_reasoning_part_stream(
         prev_done = done_map.get(skey, {}).get(idx)
         if prev_done is not None and prev_done != text:
             return False
+        declared_map.setdefault(skey, {})[idx] = True
         done_map.setdefault(skey, {})[idx] = text
         return True
     if kind == "snapshot":
@@ -1121,6 +1131,7 @@ def _record_reasoning_part_stream(
             existing_d = deltas_map.get(skey, {}).get(idx)
             if (existing_d is not None and "".join(existing_d) != "") or prev_pref is not None:
                 return False
+        declared_map.setdefault(skey, {})[idx] = True
         return True
     return False
 
@@ -1132,6 +1143,7 @@ def _reasoning_maps_have_key(
         dict[str, dict[int, tuple[bool, str]]],
         dict[str, dict[int, str]],
         dict[str, dict[int, str]],
+        dict[str, dict[int, bool]],
     ],
 ) -> bool:
     return any(bool(m.get(item_key)) for m in maps)
@@ -1147,13 +1159,17 @@ def _item_matches_reasoning_parts(
         dict[str, dict[int, tuple[bool, str]]],
         dict[str, dict[int, str]],
         dict[str, dict[int, str]],
+        dict[str, dict[int, bool]],
     ],
     *,
     allow_snapshot_growth: bool = False,
 ) -> bool:
-    deltas_map, seed_map, prefix_map, done_map = maps
+    deltas_map, seed_map, prefix_map, done_map, declared_map = maps
     raw_parts = item.get(field)
     parts: list[dict] = raw_parts if isinstance(raw_parts, list) else []
+    for idx in declared_map.get(item_key, {}):
+        if idx >= len(parts) or parts[idx].get("type") != expected_type:
+            return False
     for idx, chunks in deltas_map.get(item_key, {}).items():
         if idx >= len(parts) or parts[idx].get("type") != expected_type or parts[idx].get("text") != "".join(chunks):
             return False
@@ -1232,12 +1248,14 @@ def _item_matches_streamed_content(
         dict[str, dict[int, tuple[bool, str]]],
         dict[str, dict[int, str]],
         dict[str, dict[int, str]],
+        dict[str, dict[int, bool]],
     ],
     reasoning_content_maps: tuple[
         dict[str, dict[int, list[str]]],
         dict[str, dict[int, tuple[bool, str]]],
         dict[str, dict[int, str]],
         dict[str, dict[int, str]],
+        dict[str, dict[int, bool]],
     ],
     *,
     allow_snapshot_growth: bool = False,
@@ -2212,21 +2230,25 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             reasoning_summary_seed_by_key: dict[str, dict[int, tuple[bool, str]]] = {}
             reasoning_summary_prefix_by_key: dict[str, dict[int, str]] = {}
             reasoning_summary_done_by_key: dict[str, dict[int, str]] = {}
+            reasoning_summary_declared_by_key: dict[str, dict[int, bool]] = {}
             reasoning_content_deltas_by_key: dict[str, dict[int, list[str]]] = {}
             reasoning_content_seed_by_key: dict[str, dict[int, tuple[bool, str]]] = {}
             reasoning_content_prefix_by_key: dict[str, dict[int, str]] = {}
             reasoning_content_done_by_key: dict[str, dict[int, str]] = {}
+            reasoning_content_declared_by_key: dict[str, dict[int, bool]] = {}
             reasoning_summary_maps = (
                 reasoning_summary_deltas_by_key,
                 reasoning_summary_seed_by_key,
                 reasoning_summary_prefix_by_key,
                 reasoning_summary_done_by_key,
+                reasoning_summary_declared_by_key,
             )
             reasoning_content_maps = (
                 reasoning_content_deltas_by_key,
                 reasoning_content_seed_by_key,
                 reasoning_content_prefix_by_key,
                 reasoning_content_done_by_key,
+                reasoning_content_declared_by_key,
             )
             message_kind_by_key: dict[str, str] = {}
             tool_meta_by_key: dict[str, dict[str, str]] = {}
@@ -2252,10 +2274,12 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                 reasoning_summary_seed_by_key,
                 reasoning_summary_prefix_by_key,
                 reasoning_summary_done_by_key,
+                reasoning_summary_declared_by_key,
                 reasoning_content_deltas_by_key,
                 reasoning_content_seed_by_key,
                 reasoning_content_prefix_by_key,
                 reasoning_content_done_by_key,
+                reasoning_content_declared_by_key,
                 message_kind_by_key,
                 tool_meta_by_key,
                 tool_deltas_by_key,
@@ -3046,6 +3070,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     | set(r_maps[1].get(skey_add, ()))
                                                     | set(r_maps[2].get(skey_add, ()))
                                                     | set(r_maps[3].get(skey_add, ()))
+                                                    | set(r_maps[4].get(skey_add, ()))
                                                 )
                                                 if raw_rp is None:
                                                     if tracked_ridxs:
@@ -3389,6 +3414,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     elif (existing_d is not None and "".join(existing_d) != "") or existing_s is not None or prev_pref is not None:
                                                         detail = "SSE content_part.added 清空已有 refusal"
                                                         break
+                                                elif ptype == "output_audio":
+                                                    if (ev_cidx, "part") in audio_done_by_key.get(skey, {}):
+                                                        detail = "SSE content_part.added 出现在音频 part done 之后"
+                                                        break
                                                 elif ptype == "reasoning_text":
                                                     if not _record_reasoning_part_stream(skey, ev_cidx, "initial", part["text"], *reasoning_content_maps):
                                                         detail = "SSE content_part.added reasoning_text 冲突"
@@ -3599,6 +3628,22 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     or ev_cidx in refusal_prefix_by_key.get(skey, {})
                                                 ):
                                                     detail = "SSE audio 事件与已有分片类型冲突"
+                                                    break
+                                                audio_closed = audio_done_by_key.get(skey, {})
+                                                if ev_type == "response.audio.delta" and (
+                                                    (ev_cidx, "audio") in audio_closed or (ev_cidx, "part") in audio_closed
+                                                ):
+                                                    detail = "SSE audio.delta 出现在 done 之后"
+                                                    break
+                                                if ev_type == "response.audio.transcript.delta" and (
+                                                    (ev_cidx, "transcript") in audio_closed or (ev_cidx, "part") in audio_closed
+                                                ):
+                                                    detail = "SSE audio.transcript.delta 出现在 done 之后"
+                                                    break
+                                                if ev_type in ("response.audio.done", "response.audio.transcript.done") and (
+                                                    (ev_cidx, "part") in audio_closed
+                                                ):
+                                                    detail = f"SSE {ev_type} 出现在 content_part.done 之后"
                                                     break
                                                 part_type_by_key.setdefault(skey, {})[ev_cidx] = "output_audio"
                                                 if ev_type == "response.audio.done":

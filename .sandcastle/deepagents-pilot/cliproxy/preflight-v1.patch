@@ -10688,10 +10688,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..49b4707 100644
+index e69de29..2784b4a 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,17529 @@
+@@ -0,0 +1,17794 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12328,19 +12328,29 @@ index e69de29..49b4707 100644
 +	annIdx     int64
 +}
 +
++type audioChannelKey struct {
++	contentIdx int64
++	channel    string
++}
++
 +type reasoningTextTracker struct {
-+	doneByItem   map[string]map[int64]string
-+	deltaByItem  map[string]map[int64]*textDeltaState
-+	prefixByItem map[string]map[int64]textPrefixCheck
++	declaredByItem map[string]map[int64]struct{}
++	doneByItem     map[string]map[int64]string
++	deltaByItem    map[string]map[int64]*textDeltaState
++	prefixByItem   map[string]map[int64]textPrefixCheck
 +}
 +
 +func (rt *reasoningTextTracker) reset() {
++	rt.declaredByItem = nil
 +	rt.doneByItem = nil
 +	rt.deltaByItem = nil
 +	rt.prefixByItem = nil
 +}
 +
 +func (rt *reasoningTextTracker) hasKey(key string) bool {
++	if _, ok := rt.declaredByItem[key]; ok {
++		return true
++	}
 +	if _, ok := rt.doneByItem[key]; ok {
 +		return true
 +	}
@@ -12354,6 +12364,23 @@ index e69de29..49b4707 100644
 +}
 +
 +func (rt *reasoningTextTracker) migrate(idxKey, canonKey string, allowMerge bool) bool {
++	if prevDecl, ok := rt.declaredByItem[idxKey]; ok {
++		delete(rt.declaredByItem, idxKey)
++		cur := rt.declaredByItem[canonKey]
++		if cur == nil {
++			rt.declaredByItem[canonKey] = prevDecl
++		} else {
++			if !allowMerge {
++				return false
++			}
++			for idx := range prevDecl {
++				if _, dup := cur[idx]; !dup && len(cur) >= maxTrackedContentParts {
++					return false
++				}
++				cur[idx] = struct{}{}
++			}
++		}
++	}
 +	if prevDone, ok := rt.doneByItem[idxKey]; ok {
 +		delete(rt.doneByItem, idxKey)
 +		cur := rt.doneByItem[canonKey]
@@ -12449,6 +12476,7 @@ index e69de29..49b4707 100644
 +	toolPayloadDeltaByItem    map[string]map[string]*textDeltaState
 +	toolPayloadPrefixByItem   map[string]map[string]textPrefixCheck
 +	contentPartByItem         map[string]map[int64]string
++	audioDoneByPart           map[string]map[audioChannelKey]struct{}
 +	annotationsByPart         map[string]map[partAnnotationKey]string
 +	annotationsFinalByPart    map[string]map[int64][]string
 +	textDeltaHashByItem       map[string]map[int64]*textDeltaState
@@ -12499,6 +12527,7 @@ index e69de29..49b4707 100644
 +	t.toolPayloadDeltaByItem = nil
 +	t.toolPayloadPrefixByItem = nil
 +	t.contentPartByItem = nil
++	t.audioDoneByPart = nil
 +	t.annotationsByPart = nil
 +	t.annotationsFinalByPart = nil
 +	t.textDeltaHashByItem = nil
@@ -13117,6 +13146,7 @@ index e69de29..49b4707 100644
 +func isAssistantOnlyPartTag(tag string) bool {
 +	return tag == "text-pending" ||
 +		tag == "refusal-pending" ||
++		tag == "audio-pending" ||
 +		strings.HasPrefix(tag, "text:") ||
 +		strings.HasPrefix(tag, "refusal:") ||
 +		tag == contentPartTag("output_audio", "")
@@ -13318,6 +13348,10 @@ index e69de29..49b4707 100644
 +						}
 +					} else if wantTag == "refusal-pending" {
 +						if part.Type != "refusal" {
++							return false
++						}
++					} else if wantTag == "audio-pending" {
++						if part.Type != "output_audio" {
 +							return false
 +						}
 +					} else if contentPartTag(part.Type, contentPartPayload(part)) != wantTag {
@@ -15426,6 +15460,14 @@ index e69de29..49b4707 100644
 +								if tag == "refusal-pending" && strings.HasPrefix(existingTag, "refusal:") {
 +									continue
 +								}
++								audioTag := contentPartTag("output_audio", "")
++								if existingTag == "audio-pending" && tag == audioTag {
++									curParts[cIdx] = tag
++									continue
++								}
++								if tag == "audio-pending" && existingTag == audioTag {
++									continue
++								}
 +								if existingTag != tag {
 +									return "", "", 0, false, false
 +								}
@@ -15435,6 +15477,20 @@ index e69de29..49b4707 100644
 +								return "", "", 0, false, false
 +							}
 +							curParts[cIdx] = tag
++						}
++					}
++				}
++				if prevAudioDone, hasAudioDone := t.audioDoneByPart[idxKey]; hasAudioDone {
++					delete(t.audioDoneByPart, idxKey)
++					curAudioDone := t.audioDoneByPart[canonKey]
++					if curAudioDone == nil {
++						t.audioDoneByPart[canonKey] = prevAudioDone
++					} else {
++						for ak := range prevAudioDone {
++							if _, dup := curAudioDone[ak]; !dup && len(curAudioDone) >= maxTrackedTotalPartEntries {
++								return "", "", 0, false, false
++							}
++							curAudioDone[ak] = struct{}{}
 +						}
 +					}
 +				}
@@ -15623,6 +15679,9 @@ index e69de29..49b4707 100644
 +	if _, ok := t.contentPartByItem[key]; ok {
 +		return true
 +	}
++	if _, ok := t.audioDoneByPart[key]; ok {
++		return true
++	}
 +	if _, ok := t.annotationsByPart[key]; ok {
 +		return true
 +	}
@@ -15717,6 +15776,10 @@ index e69de29..49b4707 100644
 +					if v, ok := t.contentPartByItem[idxKey]; ok {
 +						delete(t.contentPartByItem, idxKey)
 +						t.contentPartByItem[idKey] = v
++					}
++					if v, ok := t.audioDoneByPart[idxKey]; ok {
++						delete(t.audioDoneByPart, idxKey)
++						t.audioDoneByPart[idKey] = v
 +					}
 +					if v, ok := t.annotationsByPart[idxKey]; ok {
 +						delete(t.annotationsByPart, idxKey)
@@ -16770,6 +16833,39 @@ index e69de29..49b4707 100644
 +	return true
 +}
 +
++func (t *strictStreamTracker) markReasoningDeclared(rt *reasoningTextTracker, canonKey string, idx int64) bool {
++	if canonKey == "" {
++		return true
++	}
++	if idx < 0 || idx >= int64(maxTrackedContentParts) {
++		return false
++	}
++	decls := rt.declaredByItem[canonKey]
++	if decls != nil {
++		if _, exists := decls[idx]; exists {
++			return true
++		}
++		if len(decls) >= maxTrackedContentParts {
++			return false
++		}
++	} else {
++		if len(rt.declaredByItem) >= maxTrackedOutputItems {
++			return false
++		}
++		if rt.declaredByItem == nil {
++			rt.declaredByItem = make(map[string]map[int64]struct{})
++		}
++		decls = make(map[int64]struct{})
++		rt.declaredByItem[canonKey] = decls
++	}
++	if t.totalPartEntries >= maxTrackedTotalPartEntries {
++		return false
++	}
++	decls[idx] = struct{}{}
++	t.totalPartEntries++
++	return true
++}
++
 +func (t *strictStreamTracker) recordReasoningInitial(rt *reasoningTextTracker, canonKey string, idx int64, initText string) bool {
 +	if canonKey == "" {
 +		return true
@@ -16781,6 +16877,9 @@ index e69de29..49b4707 100644
 +		if _, isDone := dones[idx]; isDone {
 +			return false
 +		}
++	}
++	if !t.markReasoningDeclared(rt, canonKey, idx) {
++		return false
 +	}
 +	if initText == "" {
 +		if prefixes := rt.prefixByItem[canonKey]; prefixes != nil {
@@ -16838,6 +16937,9 @@ index e69de29..49b4707 100644
 +			return false
 +		}
 +	}
++	if !t.markReasoningDeclared(rt, canonKey, idx) {
++		return false
++	}
 +	deltas := rt.deltaByItem[canonKey]
 +	if deltas == nil {
 +		if len(rt.deltaByItem) >= maxTrackedOutputItems {
@@ -16874,6 +16976,9 @@ index e69de29..49b4707 100644
 +		if prevSHA, isDone := dones[idx]; isDone && sha256Hex(snapText) != prevSHA {
 +			return false
 +		}
++	}
++	if !t.markReasoningDeclared(rt, canonKey, idx) {
++		return false
 +	}
 +	if snapText == "" {
 +		if prefixes := rt.prefixByItem[canonKey]; prefixes != nil {
@@ -16962,6 +17067,9 @@ index e69de29..49b4707 100644
 +	if canonKey == "" {
 +		return true
 +	}
++	if !t.markReasoningDeclared(rt, canonKey, idx) {
++		return false
++	}
 +	dones := rt.doneByItem[canonKey]
 +	if dones == nil {
 +		if len(rt.doneByItem) >= maxTrackedOutputItems {
@@ -16986,6 +17094,11 @@ index e69de29..49b4707 100644
 +func (t *strictStreamTracker) checkReasoningSlice(rt *reasoningTextTracker, canonKey string, parts []string, record, isDone bool) bool {
 +	if canonKey == "" {
 +		return true
++	}
++	for idx := range rt.declaredByItem[canonKey] {
++		if idx < 0 || int(idx) >= len(parts) {
++			return false
++		}
 +	}
 +	for idx := range rt.doneByItem[canonKey] {
 +		if idx < 0 || int(idx) >= len(parts) {
@@ -17022,6 +17135,107 @@ index e69de29..49b4707 100644
 +
 +func (t *strictStreamTracker) recordPendingRefusal(canonKey string, contentIdx int64) bool {
 +	return t.recordPendingPart(canonKey, contentIdx, "refusal-pending", "refusal:", t.textDeltaHashByItem, t.textPrefixByItem)
++}
++
++func (t *strictStreamTracker) isAudioChannelDone(canonKey string, contentIdx int64, channel string) bool {
++	if canonKey == "" {
++		return false
++	}
++	done := t.audioDoneByPart[canonKey]
++	if done == nil {
++		return false
++	}
++	if _, closedPart := done[audioChannelKey{contentIdx: contentIdx, channel: "part"}]; closedPart {
++		return true
++	}
++	if channel != "" {
++		_, closedChan := done[audioChannelKey{contentIdx: contentIdx, channel: channel}]
++		return closedChan
++	}
++	return false
++}
++
++func (t *strictStreamTracker) recordPendingAudioPart(canonKey string, contentIdx int64) bool {
++	if canonKey == "" {
++		return true
++	}
++	if contentIdx < 0 || contentIdx >= int64(maxTrackedContentParts) {
++		return false
++	}
++	if t.textDeltaHashByItem[canonKey][contentIdx] != nil ||
++		t.refusalDeltaHashByItem[canonKey][contentIdx] != nil {
++		return false
++	}
++	if _, ok := t.textPrefixByItem[canonKey][contentIdx]; ok {
++		return false
++	}
++	if _, ok := t.refusalPrefixByItem[canonKey][contentIdx]; ok {
++		return false
++	}
++	audioTag := contentPartTag("output_audio", "")
++	parts := t.contentPartByItem[canonKey]
++	if parts != nil {
++		if prevTag, exists := parts[contentIdx]; exists {
++			return prevTag == "audio-pending" || prevTag == audioTag
++		}
++		if len(parts) >= maxTrackedContentParts {
++			return false
++		}
++	} else {
++		if len(t.contentPartByItem) >= maxTrackedOutputItems {
++			return false
++		}
++		if t.contentPartByItem == nil {
++			t.contentPartByItem = make(map[string]map[int64]string)
++		}
++		parts = make(map[int64]string)
++		t.contentPartByItem[canonKey] = parts
++	}
++	if t.totalPartEntries >= maxTrackedTotalPartEntries {
++		return false
++	}
++	parts[contentIdx] = "audio-pending"
++	t.totalPartEntries++
++	return true
++}
++
++func (t *strictStreamTracker) recordAudioDelta(canonKey string, contentIdx int64, channel string) bool {
++	if t.isAudioChannelDone(canonKey, contentIdx, channel) {
++		return false
++	}
++	return t.recordPendingAudioPart(canonKey, contentIdx)
++}
++
++func (t *strictStreamTracker) recordAudioDone(canonKey string, contentIdx int64, channel string) bool {
++	if channel != "part" && t.isAudioChannelDone(canonKey, contentIdx, "part") {
++		return false
++	}
++	if !t.recordContentPart(canonKey, contentIdx, "output_audio", "") {
++		return false
++	}
++	if canonKey == "" {
++		return true
++	}
++	done := t.audioDoneByPart[canonKey]
++	if done == nil {
++		if len(t.audioDoneByPart) >= maxTrackedOutputItems {
++			return false
++		}
++		if t.audioDoneByPart == nil {
++			t.audioDoneByPart = make(map[string]map[audioChannelKey]struct{})
++		}
++		done = make(map[audioChannelKey]struct{})
++		t.audioDoneByPart[canonKey] = done
++	}
++	ak := audioChannelKey{contentIdx: contentIdx, channel: channel}
++	if _, exists := done[ak]; !exists {
++		if t.totalPartEntries >= maxTrackedTotalPartEntries {
++			return false
++		}
++		done[ak] = struct{}{}
++		t.totalPartEntries++
++	}
++	return true
 +}
 +
 +func (t *strictStreamTracker) recordContentPart(canonKey string, contentIdx int64, partType, text string) bool {
@@ -17072,6 +17286,13 @@ index e69de29..49b4707 100644
 +			}
 +			if prevTag == "refusal-pending" {
 +				if partType != "refusal" {
++					return false
++				}
++				parts[contentIdx] = tag
++				return true
++			}
++			if prevTag == "audio-pending" {
++				if partType != "output_audio" {
 +					return false
 +				}
 +				parts[contentIdx] = tag
@@ -17546,6 +17767,8 @@ index e69de29..49b4707 100644
 +								t.recordContentPartAnnotations(canonKey, int64(cIdx), part.Annotations, true)
 +						} else if part.Type == "refusal" {
 +							okPart = t.recordSnapshotRefusal(canonKey, int64(cIdx), part.Refusal)
++						} else if part.Type == "output_audio" {
++							okPart = t.recordPendingAudioPart(canonKey, int64(cIdx))
 +						} else {
 +							okPart = t.recordContentPart(canonKey, int64(cIdx), part.Type, "")
 +						}
@@ -18080,6 +18303,8 @@ index e69de29..49b4707 100644
 +						t.recordContentPartAnnotations(canonKey, int64(i), part.Annotations, true)
 +				} else if part.Type == "refusal" {
 +					okPart = t.recordInitialRefusal(canonKey, int64(i), part.Refusal)
++				} else if part.Type == "output_audio" {
++					okPart = t.recordPendingAudioPart(canonKey, int64(i))
 +				} else {
 +					okPart = t.recordContentPart(canonKey, int64(i), part.Type, part.Text)
 +				}
@@ -18102,6 +18327,13 @@ index e69de29..49b4707 100644
 +				return
 +			}
 +			if hasExplicitSummary {
++				for idx := range t.reasoningSummary.declaredByItem[canonKey] {
++					if idx < 0 || int(idx) >= len(addedSummary) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
 +				for idx := range t.reasoningSummary.doneByItem[canonKey] {
 +					if idx < 0 || int(idx) >= len(addedSummary) {
 +						c.mu.Unlock()
@@ -18132,6 +18364,13 @@ index e69de29..49b4707 100644
 +				}
 +			}
 +			if hasExplicitReasonContent {
++				for idx := range t.reasoningContent.declaredByItem[canonKey] {
++					if idx < 0 || int(idx) >= len(addedReasonContent) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
 +				for idx := range t.reasoningContent.doneByItem[canonKey] {
 +					if idx < 0 || int(idx) >= len(addedReasonContent) {
 +						c.mu.Unlock()
@@ -18820,6 +19059,8 @@ index e69de29..49b4707 100644
 +										t.recordContentPartAnnotations(canonKey, int64(cIdx), part.Annotations, true)
 +								} else if part.Type == "refusal" {
 +									okPart = t.recordSnapshotRefusal(canonKey, int64(cIdx), part.Refusal)
++								} else if part.Type == "output_audio" {
++									okPart = t.recordPendingAudioPart(canonKey, int64(cIdx))
 +								} else {
 +									okPart = t.recordContentPart(canonKey, int64(cIdx), part.Type, "")
 +								}
@@ -19143,14 +19384,26 @@ index e69de29..49b4707 100644
 +				c.taintStreamAnomaly()
 +				return
 +			}
-+		case "response.audio.delta", "response.audio.transcript.delta":
-+			if !frame.hasEvDelta || !t.recordContentPart(canonKey, cIdx, "output_audio", "") {
++		case "response.audio.delta":
++			if !frame.hasEvDelta || !t.recordAudioDelta(canonKey, cIdx, "audio") {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
 +			}
-+		case "response.audio.done", "response.audio.transcript.done":
-+			if !t.recordContentPart(canonKey, cIdx, "output_audio", "") {
++		case "response.audio.transcript.delta":
++			if !frame.hasEvDelta || !t.recordAudioDelta(canonKey, cIdx, "transcript") {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++		case "response.audio.done":
++			if !t.recordAudioDone(canonKey, cIdx, "audio") {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++		case "response.audio.transcript.done":
++			if !t.recordAudioDone(canonKey, cIdx, "transcript") {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
@@ -19251,7 +19504,13 @@ index e69de29..49b4707 100644
 +					c.taintStreamAnomaly()
 +					return
 +				}
-+			} else if pType == "output_audio" || t.itemKindByKey[canonKey] != itemKindNonMessage {
++			} else if pType == "output_audio" {
++				if t.isAudioChannelDone(canonKey, cIdx, "part") || !t.recordPendingAudioPart(canonKey, cIdx) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++			} else if t.itemKindByKey[canonKey] != itemKindNonMessage {
 +				if !t.recordContentPart(canonKey, cIdx, pType, "") {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
@@ -19295,7 +19554,13 @@ index e69de29..49b4707 100644
 +					c.taintStreamAnomaly()
 +					return
 +				}
-+			} else if pType == "output_audio" || t.itemKindByKey[canonKey] != itemKindNonMessage {
++			} else if pType == "output_audio" {
++				if !t.recordAudioDone(canonKey, cIdx, "part") {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++			} else if t.itemKindByKey[canonKey] != itemKindNonMessage {
 +				if !t.recordContentPart(canonKey, cIdx, pType, pText) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
@@ -28222,10 +28487,10 @@ index e69de29..49b4707 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..5f170fa 100644
+index e69de29..9d7f30f 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22853 @@
+@@ -0,0 +1,22928 @@
 +package preflightreceipt
 +
 +import (
@@ -51076,6 +51341,81 @@ index e69de29..5f170fa 100644
 +		})
 +		if st29SumDroppedInCompleted != SealRejected {
 +			t.Fatalf("reasoning_summary dropped in completed = %v, want SealRejected", st29SumDroppedInCompleted)
++		}
++
++		// Sol #1 + Astra P1 (PR #2280 R133): audio.delta after audio.done (and transcript.delta after transcript.done)
++		// MUST reject; interleaved transcript.delta after audio.done MUST allow; pending audio.delta omitted from
++		// response.incomplete.output MUST NOT taint the collector.
++		st30AudioAfterDone, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550056", "11111111-2222-4333-8444-555555559856", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_56","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.done", `{"type":"response.audio.done","item_id":"m56","output_index":0,"content_index":0}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","item_id":"m56","output_index":0,"content_index":0,"delta":"AAAA"}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_56","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m56","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"}]}]}}`},
++		})
++		if st30AudioAfterDone != SealRejected {
++			t.Fatalf("audio.delta after audio.done = %v, want SealRejected", st30AudioAfterDone)
++		}
++		st30TransAfterDone, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550057", "11111111-2222-4333-8444-555555559857", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_57","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","item_id":"m57","output_index":0,"content_index":0}`},
++			{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","item_id":"m57","output_index":0,"content_index":0,"delta":"hi"}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_57","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m57","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"}]}]}}`},
++		})
++		if st30TransAfterDone != SealRejected {
++			t.Fatalf("audio.transcript.delta after audio.transcript.done = %v, want SealRejected", st30TransAfterDone)
++		}
++		st30InterleaveOK, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550058", "11111111-2222-4333-8444-555555559858", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_58","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.done", `{"type":"response.audio.done","item_id":"m58","output_index":0,"content_index":0}`},
++			{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","item_id":"m58","output_index":0,"content_index":0,"delta":"hi"}`},
++			{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","item_id":"m58","output_index":0,"content_index":0}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_58","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m58","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"}]}]}}`},
++		})
++		if st30InterleaveOK != SealOK {
++			t.Fatalf("interleaved transcript.delta after audio.done = %v, want SealOK", st30InterleaveOK)
++		}
++		// Direction B (Sol #1): audio.delta only (unfinished) followed by response.incomplete with output:[] MUST NOT taint collector.
++		{
++			launch := "review-e1200001-2222-4333-8444-555555550059"
++			session := "11111111-2222-4333-8444-555555559859"
++			_, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview audio pending incomplete: %v", err)
++			}
++			col.ValidateStrictEvent("response.created", true, []byte(`{"type":"response.created","response":{"id":"r_120_59","model":"gpt-6.2-sol","status":"in_progress"}}`))
++			col.ValidateStrictEvent("response.audio.delta", true, []byte(`{"type":"response.audio.delta","item_id":"m59","output_index":0,"content_index":0,"delta":"AAAA"}`))
++			okInc := col.ValidateStrictEvent("response.incomplete", true, []byte(`{"type":"response.incomplete","response":{"id":"r_120_59","model":"gpt-6.2-sol","status":"incomplete","output":[]}}`))
++			if !okInc {
++				t.Fatalf("unfinished audio.delta omitted from response.incomplete.output unexpectedly tainted collector")
++			}
++			col.Complete(false)
++			col.HandlerDone(true)
++			stAfter := SealReview(root, launch, session)
++			recAfter := readReviewReceiptFile(t, root, launch)
++			if recAfter.Tainted || stAfter == SealOK {
++				t.Fatalf("unfinished audio.delta + response.incomplete = (st=%v, tainted=%v), want untainted non-OK", stAfter, recAfter.Tainted)
++			}
++		}
++
++		// Sol #2 (PR #2280 R133): empty reasoning_summary_part.added MUST record declared index so omitting it in completed rejects.
++		st31EmptySumOmit, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550060", "11111111-2222-4333-8444-555555559860", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_60","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.reasoning_summary_part.added", `{"type":"response.reasoning_summary_part.added","item_id":"rs60","output_index":0,"summary_index":0,"part":{"type":"summary_text","text":""}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":1,"item":{"id":"m60","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_60","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs60","type":"reasoning","status":"completed","summary":[]},{"id":"m60","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st31EmptySumOmit != SealRejected {
++			t.Fatalf("empty reasoning_summary_part.added omitted in completed = %v, want SealRejected", st31EmptySumOmit)
++		}
++
++		// Astra P2 (PR #2280 R133): reasoning.summary part with case-ambiguous Text/text key MUST reject.
++		st32CaseDupSum, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550061", "11111111-2222-4333-8444-555555559861", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_61","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":1,"item":{"id":"m61","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_61","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs61","type":"reasoning","status":"completed","summary":[{"type":"summary_text","text":"a","Text":"b"}]},{"id":"m61","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st32CaseDupSum != SealRejected {
++			t.Fatalf("reasoning summary part with duplicate-case Text key = %v, want SealRejected", st32CaseDupSum)
 +		}
 +	})
 +}
