@@ -624,7 +624,7 @@ R5 见证同时给出该次中枢结算和第三类点的中枢身份，发布�
 | P13 | ≥9 段升级重切的 Python 实现 | **未找到**（[#823](https://github.com/xy7365527-lang/NewChanlun/issues/823) 查实关键词全域零命中） | 三侧同步落地时须新增，否则同一段行情三侧数出不同个数的中枢 | S-4 / Z-4 | |
 | P14 | `src/newchan/a_zhongshu_v1.py:79-80`（字段注释「max(所有段的 high)」）、`:100-101`（seed）、`:108-109`（延伸聚合） | 全段聚合 | 随 TB-10 收编或退役 | S-7（[#1478](https://github.com/xy7365527-lang/NewChanlun/issues/1478)） | TB-10；**★行号订正**：工位草稿记 `:79-100` |
 | P15 | `src/newchan/a_center_v0.py:78-80`／`:159` | **唯一按 `Zn` 算的实现**（死码） | 登记；不升正本 | S-7（#1478） | — |
-| P16 | `s_session/s_tb02_contract.py`（新增 `validate_center_payload`） | 无 | G/D 按实际同向 `Zn` 校验；GG/DD 按 §3 校验，含上级复合成枢中段的完整价域 | S-7（#1478） | [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) |
+| P16 | `s_session/s_tb02_contract.py`（新增 `validate_center_payload`） | 无 | G/D、GG/DD 均只聚合实际同向 `Zn` 的完整价域 `[dn, gn]`（§3、总缝规则 #804）；已证反向中段只参与冻结核心 `[ZD, ZG]` 的三段交集，不入外缘。Python 校验器与 Rust 共用 `zoushi.md:226` 对拍：反向中段高 150、同向最高 140、后枢 `DD=145`，均得 `GG=140 < 145`，判向上新生而非扩展 | S-7（#1478） | [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) |
 
 ### 9.4 下游实施票
 
@@ -648,7 +648,7 @@ R5 见证同时给出该次中枢结算和第三类点的中枢身份，发布�
 
 [#1419](https://github.com/xy7365527-lang/NewChanlun/issues/1419) 落地后到 [#1429](https://github.com/xy7365527-lang/NewChanlun/issues/1429) 落 R22 之前，塔内同一个量（中枢外缘 `GG`/`DD`）有两种取法：不足 9 段的中枢按 §3 取外缘，≥9 段重切出的子中枢仍按全单元。这是总缝规则（[#804](https://github.com/xy7365527-lang/NewChanlun/issues/804)）下的一条例外，按举证门登记：
 
-- **实质**：≥9 段升级子窗按每 3 段重切，奇数号子窗的首单元与父 seed 反向，「子窗的 `Zn` 以谁为参照」原文未讲、Lean 未定，须由 #1429 裁定后才有可落的单一口径；
+- **实质**：≥9 段升级子窗按每 3 段重切，子窗首段可能与父 seed 反向，方向参照已裁（见本文件第 585 行 R22）：九段重切的各子窗均以自身首段为参照，不沿用父 seed；#1429 负责实施，将 `rust/src/theta_v0/classifier/recursive_tower.rs:562` 起的全成员聚合（:567–568）对齐到该规则；
 - **范围**：S 事实层不发布 ≥9 段的子中枢（#1419 D5），过渡态只存在于塔内，不进入 S 发布、不参与 R2 生产准入；
 - **退场条件**：#1429 落 R22（子窗按 §3 取外缘）时消失，同拍改 Lean；
 - **配额**：占全仓 #804 例外配额 1/3。
