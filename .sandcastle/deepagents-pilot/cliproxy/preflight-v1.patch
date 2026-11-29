@@ -10688,10 +10688,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..13b6ada 100644
+index e69de29..49b4707 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,16803 @@
+@@ -0,0 +1,17529 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12328,6 +12328,95 @@ index e69de29..13b6ada 100644
 +	annIdx     int64
 +}
 +
++type reasoningTextTracker struct {
++	doneByItem   map[string]map[int64]string
++	deltaByItem  map[string]map[int64]*textDeltaState
++	prefixByItem map[string]map[int64]textPrefixCheck
++}
++
++func (rt *reasoningTextTracker) reset() {
++	rt.doneByItem = nil
++	rt.deltaByItem = nil
++	rt.prefixByItem = nil
++}
++
++func (rt *reasoningTextTracker) hasKey(key string) bool {
++	if _, ok := rt.doneByItem[key]; ok {
++		return true
++	}
++	if _, ok := rt.deltaByItem[key]; ok {
++		return true
++	}
++	if _, ok := rt.prefixByItem[key]; ok {
++		return true
++	}
++	return false
++}
++
++func (rt *reasoningTextTracker) migrate(idxKey, canonKey string, allowMerge bool) bool {
++	if prevDone, ok := rt.doneByItem[idxKey]; ok {
++		delete(rt.doneByItem, idxKey)
++		cur := rt.doneByItem[canonKey]
++		if cur == nil {
++			rt.doneByItem[canonKey] = prevDone
++		} else {
++			if !allowMerge {
++				return false
++			}
++			for idx, sha := range prevDone {
++				if existing, dup := cur[idx]; dup && existing != sha {
++					return false
++				}
++				if len(cur) >= maxTrackedContentParts {
++					return false
++				}
++				cur[idx] = sha
++			}
++		}
++	}
++	if prevDeltas, ok := rt.deltaByItem[idxKey]; ok {
++		delete(rt.deltaByItem, idxKey)
++		cur := rt.deltaByItem[canonKey]
++		if cur == nil {
++			rt.deltaByItem[canonKey] = prevDeltas
++		} else {
++			if !allowMerge {
++				return false
++			}
++			for idx, st := range prevDeltas {
++				if _, dup := cur[idx]; dup {
++					return false
++				}
++				if len(cur) >= maxTrackedContentParts {
++					return false
++				}
++				cur[idx] = st
++			}
++		}
++	}
++	if prevPrefixes, ok := rt.prefixByItem[idxKey]; ok {
++		delete(rt.prefixByItem, idxKey)
++		cur := rt.prefixByItem[canonKey]
++		if cur == nil {
++			rt.prefixByItem[canonKey] = prevPrefixes
++		} else {
++			if !allowMerge {
++				return false
++			}
++			for idx, pref := range prevPrefixes {
++				if existing, dup := cur[idx]; dup && existing != pref {
++					return false
++				}
++				if len(cur) >= maxTrackedContentParts {
++					return false
++				}
++				cur[idx] = pref
++			}
++		}
++	}
++	return true
++}
++
 +type strictStreamTracker struct {
 +	responseID                string
 +	sawAnyFrame               bool
@@ -12366,6 +12455,8 @@ index e69de29..13b6ada 100644
 +	textPrefixByItem          map[string]map[int64]textPrefixCheck
 +	refusalDeltaHashByItem    map[string]map[int64]*textDeltaState
 +	refusalPrefixByItem       map[string]map[int64]textPrefixCheck
++	reasoningSummary          reasoningTextTracker
++	reasoningContent          reasoningTextTracker
 +	totalHashStates           int
 +	totalPartEntries          int
 +	pendingUnkeyed            int
@@ -12414,6 +12505,8 @@ index e69de29..13b6ada 100644
 +	t.textPrefixByItem = nil
 +	t.refusalDeltaHashByItem = nil
 +	t.refusalPrefixByItem = nil
++	t.reasoningSummary.reset()
++	t.reasoningContent.reset()
 +	t.totalHashStates = 0
 +	t.totalPartEntries = 0
 +	t.pendingUnkeyed = 0
@@ -12782,6 +12875,8 @@ index e69de29..13b6ada 100644
 +	HasError         bool                        `json:"-"`
 +	CanonicalItemSHA string                      `json:"-"`
 +	Content          []responseOutputContentPart `json:"content"`
++	ReasoningSummary []string                    `json:"-"`
++	ReasoningContent []string                    `json:"-"`
 +}
 +
 +func isCompletedNonMessageItemStatus(status string) bool {
@@ -13297,7 +13392,7 @@ index e69de29..13b6ada 100644
 +		itemInput := toolPayloadField{sha: item.InputSHA, str: item.InputStr, isStr: item.InputIsStr}
 +		itemCode := toolPayloadField{sha: item.CodeSHA, str: item.CodeStr, isStr: item.CodeIsStr}
 +		if item.Type == "message" && item.Role == "assistant" {
-+			if t.hasTrackedToolPayload(canonKey) {
++			if t.hasTrackedToolPayload(canonKey) || t.reasoningSummary.hasKey(canonKey) || t.reasoningContent.hasKey(canonKey) {
 +				return false
 +			}
 +			for cIdx, part := range item.Content {
@@ -13321,6 +13416,14 @@ index e69de29..13b6ada 100644
 +			}
 +		} else {
 +			if len(t.annotationsByPart[canonKey]) > 0 || len(t.annotationsFinalByPart[canonKey]) > 0 {
++				return false
++			}
++			if item.Type == "reasoning" {
++				if !t.checkReasoningSlice(&t.reasoningSummary, canonKey, item.ReasoningSummary, false, true) ||
++					!t.checkReasoningSlice(&t.reasoningContent, canonKey, item.ReasoningContent, false, true) {
++					return false
++				}
++			} else if t.reasoningSummary.hasKey(canonKey) || t.reasoningContent.hasKey(canonKey) {
 +				return false
 +			}
 +			if !t.checkToolMetaComplete(canonKey, itemMeta) ||
@@ -13440,7 +13543,7 @@ index e69de29..13b6ada 100644
 +		"id": {}, "model": {}, "status": {}, "error": {}, "incomplete_details": {}, "output": {},
 +	}
 +	sseItemSchemaKeys = map[string]struct{}{
-+		"id": {}, "type": {}, "role": {}, "phase": {}, "status": {}, "content": {}, "response_id": {},
++		"id": {}, "type": {}, "role": {}, "phase": {}, "status": {}, "content": {}, "summary": {}, "response_id": {},
 +		"call_id": {}, "name": {}, "server_label": {}, "container_id": {}, "arguments": {}, "input": {}, "code": {}, "action": {}, "queries": {}, "result": {}, "error": {},
 +	}
 +	sseContentPartSchemaKeys = map[string]struct{}{
@@ -13724,6 +13827,38 @@ index e69de29..13b6ada 100644
 +	}
 +	_, err = dec.Token()
 +	return err == io.EOF
++}
++
++func decodeExactReasoningParts(raw json.RawMessage, wantType string, allowString bool) ([]string, bool) {
++	trimmed := trimJSONSpace(raw)
++	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
++		return nil, true
++	}
++	if allowString && trimmed[0] == '"' {
++		var opaque string
++		if json.Unmarshal(trimmed, &opaque) != nil {
++			return nil, false
++		}
++		return nil, true
++	}
++	var texts []string
++	ok := forEachJSONArrayElement(trimmed, maxTrackedContentParts, func(elem json.RawMessage) bool {
++		fields, err := decodeExactJSONObject(elem, sseContentPartSchemaKeys)
++		if err != nil {
++			return false
++		}
++		pType, hasType, ok1 := exactOptionalStringPresent(fields, "type")
++		pText, hasText, ok2 := exactOptionalStringPresent(fields, "text")
++		if !ok1 || !ok2 || !hasType || !hasText || pType != wantType {
++			return false
++		}
++		texts = append(texts, pText)
++		return true
++	})
++	if !ok {
++		return nil, false
++	}
++	return texts, true
 +}
 +
 +func decodeExactAnnotations(raw json.RawMessage) ([]string, bool) {
@@ -14138,6 +14273,21 @@ index e69de29..13b6ada 100644
 +			}
 +			item.Content = parts
 +			item.HasContent = hasContent && hasResponseError(rawContent)
++		} else if typ == "reasoning" {
++			if rawSum, hasSum := fields["summary"]; hasSum {
++				sumParts, okSum := decodeExactReasoningParts(rawSum, "summary_text", false)
++				if !okSum {
++					return false
++				}
++				item.ReasoningSummary = sumParts
++			}
++			if rawRC, hasRC := fields["content"]; hasRC {
++				rcParts, okRC := decodeExactReasoningParts(rawRC, "reasoning_text", true)
++				if !okRC {
++					return false
++				}
++				item.ReasoningContent = rcParts
++			}
 +		}
 +		items = append(items, item)
 +		return true
@@ -14167,6 +14317,8 @@ index e69de29..13b6ada 100644
 +	hasOutputIndex  bool
 +	contentIndex    int64
 +	hasContentIndex bool
++	summaryIndex    int64
++	hasSummaryIndex bool
 +	evText          string
 +	hasEvText       bool
 +	evDelta         string
@@ -14660,6 +14812,8 @@ index e69de29..13b6ada 100644
 +		contentIndex = cIdx
 +		hasContentIndex = true
 +	}
++	var summaryIndex int64
++	hasSummaryIndex := false
 +	if rawSIdx, exists := evFields["summary_index"]; exists {
 +		trimmedSIdx := trimJSONSpace(rawSIdx)
 +		var sIdx int64
@@ -14668,6 +14822,8 @@ index e69de29..13b6ada 100644
 +			c.taintStreamAnomaly()
 +			return out, false
 +		}
++		summaryIndex = sIdx
++		hasSummaryIndex = true
 +	}
 +	var seqNum int64
 +	hasSeqNum := false
@@ -14836,6 +14992,11 @@ index e69de29..13b6ada 100644
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
++		} else if pType == "reasoning_text" || pType == "summary_text" {
++			if _, hasPText, okPText := exactOptionalStringPresent(partFields, "text"); !okPText || !hasPText {
++				c.taintStreamAnomaly()
++				return out, false
++			}
 +		}
 +	} else if evType == "response.content_part.added" {
 +		if !hasResponseError(evFields["part"]) {
@@ -14870,6 +15031,11 @@ index e69de29..13b6ada 100644
 +			}
 +		} else if pType == "refusal" {
 +			if _, hasPRef, okPRef := exactOptionalStringPresent(partFields, "refusal"); !okPRef || !hasPRef {
++				c.taintStreamAnomaly()
++				return out, false
++			}
++		} else if pType == "reasoning_text" || pType == "summary_text" {
++			if _, hasPText, okPText := exactOptionalStringPresent(partFields, "text"); !okPText || !hasPText {
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
@@ -14911,6 +15077,8 @@ index e69de29..13b6ada 100644
 +		hasOutputIndex:  hasOutputIndex,
 +		contentIndex:    contentIndex,
 +		hasContentIndex: hasContentIndex,
++		summaryIndex:    summaryIndex,
++		hasSummaryIndex: hasSummaryIndex,
 +		evText:          evText,
 +		hasEvText:       hasEvText,
 +		evDelta:         evDelta,
@@ -15372,6 +15540,9 @@ index e69de29..13b6ada 100644
 +						}
 +					}
 +				}
++				if !t.reasoningSummary.migrate(idxKey, canonKey, true) || !t.reasoningContent.migrate(idxKey, canonKey, true) {
++					return "", "", 0, false, false
++				}
 +				if seq, hasSeq := t.itemSeqByKey[idxKey]; hasSeq {
 +					if idSeq, hasIDSeq := t.itemSeqByKey[canonKey]; !hasIDSeq || seq < idSeq {
 +						t.itemSeqByKey[canonKey] = seq
@@ -15482,6 +15653,9 @@ index e69de29..13b6ada 100644
 +	if _, ok := t.toolPayloadPrefixByItem[key]; ok {
 +		return true
 +	}
++	if t.reasoningSummary.hasKey(key) || t.reasoningContent.hasKey(key) {
++		return true
++	}
 +	return false
 +}
 +
@@ -15584,6 +15758,8 @@ index e69de29..13b6ada 100644
 +						delete(t.toolPayloadPrefixByItem, idxKey)
 +						t.toolPayloadPrefixByItem[idKey] = v
 +					}
++					_ = t.reasoningSummary.migrate(idxKey, idKey, false)
++					_ = t.reasoningContent.migrate(idxKey, idKey, false)
 +					if t.itemIndexByID == nil {
 +						t.itemIndexByID = make(map[string]int64)
 +					}
@@ -16559,6 +16735,291 @@ index e69de29..13b6ada 100644
 +	return true
 +}
 +
++func (t *strictStreamTracker) recordReasoningPrefix(rt *reasoningTextTracker, canonKey string, idx int64, text string) bool {
++	if canonKey == "" || text == "" {
++		return true
++	}
++	if idx < 0 || idx >= int64(maxTrackedContentParts) {
++		return false
++	}
++	prefixes := rt.prefixByItem[canonKey]
++	if prefixes == nil {
++		if len(rt.prefixByItem) >= maxTrackedOutputItems {
++			return false
++		}
++		if rt.prefixByItem == nil {
++			rt.prefixByItem = make(map[string]map[int64]textPrefixCheck)
++		}
++		prefixes = make(map[int64]textPrefixCheck)
++		rt.prefixByItem[canonKey] = prefixes
++	}
++	if prev, exists := prefixes[idx]; exists {
++		if len(text) < prev.byteLen || sha256Hex(text[:prev.byteLen]) != prev.sha256 {
++			return false
++		}
++		if len(text) == prev.byteLen {
++			return true
++		}
++	} else {
++		if len(prefixes) >= maxTrackedContentParts || t.totalPartEntries >= maxTrackedTotalPartEntries {
++			return false
++		}
++		t.totalPartEntries++
++	}
++	prefixes[idx] = textPrefixCheck{byteLen: len(text), sha256: sha256Hex(text)}
++	return true
++}
++
++func (t *strictStreamTracker) recordReasoningInitial(rt *reasoningTextTracker, canonKey string, idx int64, initText string) bool {
++	if canonKey == "" {
++		return true
++	}
++	if idx < 0 || idx >= int64(maxTrackedContentParts) {
++		return false
++	}
++	if dones := rt.doneByItem[canonKey]; dones != nil {
++		if _, isDone := dones[idx]; isDone {
++			return false
++		}
++	}
++	if initText == "" {
++		if prefixes := rt.prefixByItem[canonKey]; prefixes != nil {
++			if pref, exists := prefixes[idx]; exists && pref.byteLen > 0 {
++				return false
++			}
++		}
++		if deltas := rt.deltaByItem[canonKey]; deltas != nil {
++			if st := deltas[idx]; st != nil && hex.EncodeToString(st.h.Sum(nil)) != sha256Hex("") {
++				return false
++			}
++		}
++		return true
++	}
++	if !t.recordReasoningPrefix(rt, canonKey, idx, initText) {
++		return false
++	}
++	deltas := rt.deltaByItem[canonKey]
++	if deltas == nil {
++		if len(rt.deltaByItem) >= maxTrackedOutputItems {
++			return false
++		}
++		if rt.deltaByItem == nil {
++			rt.deltaByItem = make(map[string]map[int64]*textDeltaState)
++		}
++		deltas = make(map[int64]*textDeltaState)
++		rt.deltaByItem[canonKey] = deltas
++	}
++	initSHA := sha256Hex(initText)
++	if st := deltas[idx]; st != nil {
++		if !st.hasDelta && st.hasSeed {
++			return st.seedSHA == initSHA
++		}
++		return hex.EncodeToString(st.h.Sum(nil)) == initSHA
++	}
++	if len(deltas) >= maxTrackedContentParts || t.totalHashStates >= maxTrackedTotalHashStates {
++		return false
++	}
++	h := sha256.New()
++	_, _ = h.Write([]byte(initText))
++	deltas[idx] = &textDeltaState{h: h, hasSeed: true, seedSHA: initSHA}
++	t.totalHashStates++
++	return true
++}
++
++func (t *strictStreamTracker) recordReasoningDelta(rt *reasoningTextTracker, canonKey string, idx int64, delta string) bool {
++	if canonKey == "" {
++		return true
++	}
++	if idx < 0 || idx >= int64(maxTrackedContentParts) {
++		return false
++	}
++	if dones := rt.doneByItem[canonKey]; dones != nil {
++		if _, isDone := dones[idx]; isDone {
++			return false
++		}
++	}
++	deltas := rt.deltaByItem[canonKey]
++	if deltas == nil {
++		if len(rt.deltaByItem) >= maxTrackedOutputItems {
++			return false
++		}
++		if rt.deltaByItem == nil {
++			rt.deltaByItem = make(map[string]map[int64]*textDeltaState)
++		}
++		deltas = make(map[int64]*textDeltaState)
++		rt.deltaByItem[canonKey] = deltas
++	}
++	st := deltas[idx]
++	if st == nil {
++		if len(deltas) >= maxTrackedContentParts || t.totalHashStates >= maxTrackedTotalHashStates {
++			return false
++		}
++		st = &textDeltaState{h: sha256.New()}
++		deltas[idx] = st
++		t.totalHashStates++
++	}
++	_, _ = st.h.Write([]byte(delta))
++	st.hasDelta = true
++	return true
++}
++
++func (t *strictStreamTracker) recordReasoningSnapshot(rt *reasoningTextTracker, canonKey string, idx int64, snapText string) bool {
++	if canonKey == "" {
++		return true
++	}
++	if idx < 0 || idx >= int64(maxTrackedContentParts) {
++		return false
++	}
++	if dones := rt.doneByItem[canonKey]; dones != nil {
++		if prevSHA, isDone := dones[idx]; isDone && sha256Hex(snapText) != prevSHA {
++			return false
++		}
++	}
++	if snapText == "" {
++		if prefixes := rt.prefixByItem[canonKey]; prefixes != nil {
++			if pref, exists := prefixes[idx]; exists && pref.byteLen > 0 {
++				return false
++			}
++		}
++		if deltas := rt.deltaByItem[canonKey]; deltas != nil {
++			if st := deltas[idx]; st != nil && hex.EncodeToString(st.h.Sum(nil)) != sha256Hex("") {
++				return false
++			}
++		}
++		return true
++	}
++	if !t.recordReasoningPrefix(rt, canonKey, idx, snapText) {
++		return false
++	}
++	deltas := rt.deltaByItem[canonKey]
++	if deltas == nil {
++		if len(rt.deltaByItem) >= maxTrackedOutputItems {
++			return false
++		}
++		if rt.deltaByItem == nil {
++			rt.deltaByItem = make(map[string]map[int64]*textDeltaState)
++		}
++		deltas = make(map[int64]*textDeltaState)
++		rt.deltaByItem[canonKey] = deltas
++	}
++	snapSHA := sha256Hex(snapText)
++	if st := deltas[idx]; st != nil {
++		if st.hasDelta {
++			return hex.EncodeToString(st.h.Sum(nil)) == snapSHA
++		}
++		h := sha256.New()
++		_, _ = h.Write([]byte(snapText))
++		st.h = h
++		st.hasSeed = true
++		st.fromSnapshot = true
++		st.seedSHA = snapSHA
++		return true
++	}
++	if len(deltas) >= maxTrackedContentParts || t.totalHashStates >= maxTrackedTotalHashStates {
++		return false
++	}
++	h := sha256.New()
++	_, _ = h.Write([]byte(snapText))
++	deltas[idx] = &textDeltaState{h: h, hasSeed: true, fromSnapshot: true, seedSHA: snapSHA}
++	t.totalHashStates++
++	return true
++}
++
++func (t *strictStreamTracker) checkReasoningFinalText(rt *reasoningTextTracker, canonKey string, idx int64, text string) bool {
++	if canonKey == "" {
++		return true
++	}
++	if idx < 0 || idx >= int64(maxTrackedContentParts) {
++		return false
++	}
++	textSHA := sha256Hex(text)
++	if deltas := rt.deltaByItem[canonKey]; deltas != nil {
++		if st := deltas[idx]; st != nil && (!st.fromSnapshot || st.hasDelta) {
++			if hex.EncodeToString(st.h.Sum(nil)) != textSHA {
++				return false
++			}
++		}
++	}
++	if prefixes := rt.prefixByItem[canonKey]; prefixes != nil {
++		if pref, exists := prefixes[idx]; exists {
++			if len(text) < pref.byteLen || sha256Hex(text[:pref.byteLen]) != pref.sha256 {
++				return false
++			}
++		}
++	}
++	if dones := rt.doneByItem[canonKey]; dones != nil {
++		if prevSHA, exists := dones[idx]; exists && prevSHA != textSHA {
++			return false
++		}
++	}
++	return true
++}
++
++func (t *strictStreamTracker) recordReasoningFinal(rt *reasoningTextTracker, canonKey string, idx int64, text string) bool {
++	if !t.checkReasoningFinalText(rt, canonKey, idx, text) {
++		return false
++	}
++	if canonKey == "" {
++		return true
++	}
++	dones := rt.doneByItem[canonKey]
++	if dones == nil {
++		if len(rt.doneByItem) >= maxTrackedOutputItems {
++			return false
++		}
++		if rt.doneByItem == nil {
++			rt.doneByItem = make(map[string]map[int64]string)
++		}
++		dones = make(map[int64]string)
++		rt.doneByItem[canonKey] = dones
++	}
++	if _, exists := dones[idx]; !exists {
++		if len(dones) >= maxTrackedContentParts || t.totalPartEntries >= maxTrackedTotalPartEntries {
++			return false
++		}
++		t.totalPartEntries++
++	}
++	dones[idx] = sha256Hex(text)
++	return true
++}
++
++func (t *strictStreamTracker) checkReasoningSlice(rt *reasoningTextTracker, canonKey string, parts []string, record, isDone bool) bool {
++	if canonKey == "" {
++		return true
++	}
++	for idx := range rt.doneByItem[canonKey] {
++		if idx < 0 || int(idx) >= len(parts) {
++			return false
++		}
++	}
++	for idx := range rt.deltaByItem[canonKey] {
++		if idx < 0 || int(idx) >= len(parts) {
++			return false
++		}
++	}
++	for idx := range rt.prefixByItem[canonKey] {
++		if idx < 0 || int(idx) >= len(parts) {
++			return false
++		}
++	}
++	for i, txt := range parts {
++		if isDone {
++			if record {
++				if !t.recordReasoningFinal(rt, canonKey, int64(i), txt) {
++					return false
++				}
++			} else if !t.checkReasoningFinalText(rt, canonKey, int64(i), txt) {
++				return false
++			}
++		} else if record {
++			if !t.recordReasoningSnapshot(rt, canonKey, int64(i), txt) {
++				return false
++			}
++		}
++	}
++	return true
++}
++
 +func (t *strictStreamTracker) recordPendingRefusal(canonKey string, contentIdx int64) bool {
 +	return t.recordPendingPart(canonKey, contentIdx, "refusal-pending", "refusal:", t.textDeltaHashByItem, t.textPrefixByItem)
 +}
@@ -17000,7 +17461,7 @@ index e69de29..13b6ada 100644
 +				return
 +			}
 +			if isMsg {
-+				if t.hasTrackedToolPayload(canonKey) {
++				if t.hasTrackedToolPayload(canonKey) || t.reasoningSummary.hasKey(canonKey) || t.reasoningContent.hasKey(canonKey) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
@@ -17097,6 +17558,18 @@ index e69de29..13b6ada 100644
 +				}
 +			} else {
 +				if len(t.annotationsByPart[canonKey]) > 0 || len(t.annotationsFinalByPart[canonKey]) > 0 {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++				if item.Type == "reasoning" {
++					if !t.checkReasoningSlice(&t.reasoningSummary, canonKey, item.ReasoningSummary, true, isDone) ||
++						!t.checkReasoningSlice(&t.reasoningContent, canonKey, item.ReasoningContent, true, isDone) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				} else if t.reasoningSummary.hasKey(canonKey) || t.reasoningContent.hasKey(canonKey) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
@@ -17386,6 +17859,12 @@ index e69de29..13b6ada 100644
 +		var addedParts []responseOutputContentPart
 +		hasExplicitContent := false
 +		hasNullContent := false
++		var addedSummary []string
++		hasExplicitSummary := false
++		hasNullSummary := false
++		var addedReasonContent []string
++		hasExplicitReasonContent := false
++		hasNullReasonContent := false
 +		if (itemType == "" || itemType == "message") && (itemRole == "" || itemRole == "assistant") {
 +			if rawContent, hasContent := frame.itemFields["content"]; hasContent {
 +				if hasResponseError(rawContent) {
@@ -17398,6 +17877,33 @@ index e69de29..13b6ada 100644
 +					hasExplicitContent = true
 +				} else {
 +					hasNullContent = true
++				}
++			}
++		} else if itemType == "reasoning" {
++			if rawSum, hasSum := frame.itemFields["summary"]; hasSum {
++				if hasResponseError(rawSum) {
++					var okSum bool
++					addedSummary, okSum = decodeExactReasoningParts(rawSum, "summary_text", false)
++					if !okSum {
++						c.taintStreamAnomaly()
++						return
++					}
++					hasExplicitSummary = true
++				} else {
++					hasNullSummary = true
++				}
++			}
++			if rawRC, hasRC := frame.itemFields["content"]; hasRC {
++				if hasResponseError(rawRC) {
++					var okRC bool
++					addedReasonContent, okRC = decodeExactReasoningParts(rawRC, "reasoning_text", true)
++					if !okRC {
++						c.taintStreamAnomaly()
++						return
++					}
++					hasExplicitReasonContent = true
++				} else {
++					hasNullReasonContent = true
 +				}
 +			}
 +		}
@@ -17584,6 +18090,83 @@ index e69de29..13b6ada 100644
 +				}
 +			}
 +		}
++		if itemType == "reasoning" && canonKey != "" {
++			if hasNullSummary && t.reasoningSummary.hasKey(canonKey) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++			if hasNullReasonContent && t.reasoningContent.hasKey(canonKey) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++			if hasExplicitSummary {
++				for idx := range t.reasoningSummary.doneByItem[canonKey] {
++					if idx < 0 || int(idx) >= len(addedSummary) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++				for idx := range t.reasoningSummary.deltaByItem[canonKey] {
++					if idx < 0 || int(idx) >= len(addedSummary) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++				for idx := range t.reasoningSummary.prefixByItem[canonKey] {
++					if idx < 0 || int(idx) >= len(addedSummary) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++				for i, txt := range addedSummary {
++					if !t.recordReasoningInitial(&t.reasoningSummary, canonKey, int64(i), txt) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++			}
++			if hasExplicitReasonContent {
++				for idx := range t.reasoningContent.doneByItem[canonKey] {
++					if idx < 0 || int(idx) >= len(addedReasonContent) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++				for idx := range t.reasoningContent.deltaByItem[canonKey] {
++					if idx < 0 || int(idx) >= len(addedReasonContent) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++				for idx := range t.reasoningContent.prefixByItem[canonKey] {
++					if idx < 0 || int(idx) >= len(addedReasonContent) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++				for i, txt := range addedReasonContent {
++					if !t.recordReasoningInitial(&t.reasoningContent, canonKey, int64(i), txt) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++			}
++		} else if itemType != "" && itemType != "reasoning" && canonKey != "" &&
++			(t.reasoningSummary.hasKey(canonKey) || t.reasoningContent.hasKey(canonKey)) {
++			c.mu.Unlock()
++			c.taintStreamAnomaly()
++			return
++		}
 +		t.sawStreamedOutputItem = true
 +		seq, okSeq := t.assignSeq(canonKey)
 +		if !okSeq {
@@ -17671,6 +18254,8 @@ index e69de29..13b6ada 100644
 +			(itemStatus == "" || itemStatus == "completed")
 +		var parts []responseOutputContentPart
 +		var outTextSHA string
++		var doneSummary []string
++		var doneReasonContent []string
 +		if isAssistantMsg {
 +			var okParts bool
 +			parts, okParts = decodeExactAssistantContentParts(frame.itemFields["content"])
@@ -17680,6 +18265,23 @@ index e69de29..13b6ada 100644
 +			}
 +			if txt := extractSingleAssistantText(responseOutputItem{Content: parts}); txt != "" {
 +				outTextSHA = sha256Hex(txt)
++			}
++		} else if itemType == "reasoning" {
++			if rawSum, hasSum := frame.itemFields["summary"]; hasSum {
++				var okSum bool
++				doneSummary, okSum = decodeExactReasoningParts(rawSum, "summary_text", false)
++				if !okSum {
++					c.taintStreamAnomaly()
++					return
++				}
++			}
++			if rawRC, hasRC := frame.itemFields["content"]; hasRC {
++				var okRC bool
++				doneReasonContent, okRC = decodeExactReasoningParts(rawRC, "reasoning_text", true)
++				if !okRC {
++					c.taintStreamAnomaly()
++					return
++				}
 +			}
 +		}
 +		c.mu.Lock()
@@ -17727,7 +18329,7 @@ index e69de29..13b6ada 100644
 +		}
 +		if canonKey != "" {
 +			if isAssistantMsg {
-+				if t.hasTrackedToolPayload(canonKey) {
++				if t.hasTrackedToolPayload(canonKey) || t.reasoningSummary.hasKey(canonKey) || t.reasoningContent.hasKey(canonKey) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
@@ -17842,6 +18444,18 @@ index e69de29..13b6ada 100644
 +					!t.recordToolPayloadFinal(canonKey, "arguments", doneArgs) ||
 +					!t.recordToolPayloadFinal(canonKey, "input", doneInput) ||
 +					!t.recordToolPayloadFinal(canonKey, "code", doneCode) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++				if itemType == "reasoning" {
++					if !t.checkReasoningSlice(&t.reasoningSummary, canonKey, doneSummary, true, true) ||
++						!t.checkReasoningSlice(&t.reasoningContent, canonKey, doneReasonContent, true, true) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				} else if t.reasoningSummary.hasKey(canonKey) || t.reasoningContent.hasKey(canonKey) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
@@ -18121,7 +18735,7 @@ index e69de29..13b6ada 100644
 +						return
 +					}
 +					if isMsg {
-+						if t.hasTrackedToolPayload(canonKey) {
++						if t.hasTrackedToolPayload(canonKey) || t.reasoningSummary.hasKey(canonKey) || t.reasoningContent.hasKey(canonKey) {
 +							c.mu.Unlock()
 +							c.taintStreamAnomaly()
 +							return
@@ -18218,6 +18832,18 @@ index e69de29..13b6ada 100644
 +						}
 +					} else {
 +						if len(t.annotationsByPart[canonKey]) > 0 || len(t.annotationsFinalByPart[canonKey]) > 0 {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++						if item.Type == "reasoning" {
++							if !t.checkReasoningSlice(&t.reasoningSummary, canonKey, item.ReasoningSummary, true, isItemDone) ||
++								!t.checkReasoningSlice(&t.reasoningContent, canonKey, item.ReasoningContent, true, isItemDone) {
++								c.mu.Unlock()
++								c.taintStreamAnomaly()
++								return
++							}
++						} else if t.reasoningSummary.hasKey(canonKey) || t.reasoningContent.hasKey(canonKey) {
 +							c.mu.Unlock()
 +							c.taintStreamAnomaly()
 +							return
@@ -18322,6 +18948,24 @@ index e69de29..13b6ada 100644
 +			}
 +			for k, finals := range t.annotationsFinalByPart {
 +				if len(finals) > 0 {
++					if _, seen := matchedOutputKeys[k]; !seen {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++			}
++			for k, dones := range t.reasoningSummary.doneByItem {
++				if len(dones) > 0 {
++					if _, seen := matchedOutputKeys[k]; !seen {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++			}
++			for k, dones := range t.reasoningContent.doneByItem {
++				if len(dones) > 0 {
 +					if _, seen := matchedOutputKeys[k]; !seen {
 +						c.mu.Unlock()
 +						c.taintStreamAnomaly()
@@ -18511,6 +19155,60 @@ index e69de29..13b6ada 100644
 +				c.taintStreamAnomaly()
 +				return
 +			}
++		case "response.reasoning_summary_part.added":
++			sIdx := int64(0)
++			if frame.hasSummaryIndex {
++				sIdx = frame.summaryIndex
++			}
++			pText, _ := exactOptionalString(frame.partFields, "text")
++			if frame.partFields == nil || !t.recordReasoningInitial(&t.reasoningSummary, canonKey, sIdx, pText) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++		case "response.reasoning_summary_text.delta", "response.reasoning_summary.delta":
++			sIdx := int64(0)
++			if frame.hasSummaryIndex {
++				sIdx = frame.summaryIndex
++			}
++			if !frame.hasEvDelta || !t.recordReasoningDelta(&t.reasoningSummary, canonKey, sIdx, frame.evDelta) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++		case "response.reasoning_summary_text.done", "response.reasoning_summary.done":
++			sIdx := int64(0)
++			if frame.hasSummaryIndex {
++				sIdx = frame.summaryIndex
++			}
++			if !frame.hasEvText || !t.recordReasoningFinal(&t.reasoningSummary, canonKey, sIdx, frame.evText) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++		case "response.reasoning_summary_part.done":
++			sIdx := int64(0)
++			if frame.hasSummaryIndex {
++				sIdx = frame.summaryIndex
++			}
++			pText, _ := exactOptionalString(frame.partFields, "text")
++			if frame.partFields == nil || !t.recordReasoningFinal(&t.reasoningSummary, canonKey, sIdx, pText) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++		case "response.reasoning_text.delta", "response.reasoning.delta":
++			if !frame.hasEvDelta || !t.recordReasoningDelta(&t.reasoningContent, canonKey, cIdx, frame.evDelta) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++		case "response.reasoning_text.done", "response.reasoning.done":
++			if !frame.hasEvText || !t.recordReasoningFinal(&t.reasoningContent, canonKey, cIdx, frame.evText) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
 +		case "response.content_part.added":
 +			if frame.partFields == nil {
 +				c.mu.Unlock()
@@ -18525,8 +19223,22 @@ index e69de29..13b6ada 100644
 +				c.taintStreamAnomaly()
 +				return
 +			}
-+			if pType == "reasoning_text" || pType == "summary_text" {
-+				// Non-assistant reasoning content part already bound to itemKindNonMessage/"reasoning".
++			if pType == "reasoning_text" {
++				if !t.recordReasoningInitial(&t.reasoningContent, canonKey, cIdx, pText) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++			} else if pType == "summary_text" {
++				sIdx := cIdx
++				if frame.hasSummaryIndex {
++					sIdx = frame.summaryIndex
++				}
++				if !t.recordReasoningInitial(&t.reasoningSummary, canonKey, sIdx, pText) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
 +			} else if pType == "output_text" {
 +				if !t.recordInitialText(canonKey, cIdx, pText) || !t.recordContentPartAnnotations(canonKey, cIdx, frame.partAnnotations, true) {
 +					c.mu.Unlock()
@@ -18555,8 +19267,22 @@ index e69de29..13b6ada 100644
 +				c.taintStreamAnomaly()
 +				return
 +			}
-+			if pType == "reasoning_text" || pType == "summary_text" {
-+				// Non-assistant reasoning content part already bound to itemKindNonMessage/"reasoning".
++			if pType == "reasoning_text" {
++				if !t.recordReasoningFinal(&t.reasoningContent, canonKey, cIdx, pText) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++			} else if pType == "summary_text" {
++				sIdx := cIdx
++				if frame.hasSummaryIndex {
++					sIdx = frame.summaryIndex
++				}
++				if !t.recordReasoningFinal(&t.reasoningSummary, canonKey, sIdx, pText) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
 +			} else if pType == "refusal" {
 +				if !t.recordContentPart(canonKey, cIdx, "refusal", pRef) {
 +					c.mu.Unlock()
@@ -27496,10 +28222,10 @@ index e69de29..13b6ada 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..b4edf54 100644
+index e69de29..5f170fa 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22801 @@
+@@ -0,0 +1,22853 @@
 +package preflightreceipt
 +
 +import (
@@ -50294,10 +51020,62 @@ index e69de29..b4edf54 100644
 +			{"response.reasoning_summary_text.done", `{"type":"response.reasoning_summary_text.done","item_id":"rs50","output_index":0,"summary_index":0,"text":"thinking"}`},
 +			{"response.reasoning_summary_part.done", `{"type":"response.reasoning_summary_part.done","item_id":"rs50","output_index":0,"summary_index":0,"part":{"type":"summary_text","text":"thinking"}}`},
 +			{"response.output_item.done", `{"type":"response.output_item.done","output_index":1,"item":{"id":"m50","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_50","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs50","type":"reasoning","status":"completed"},{"id":"m50","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_50","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs50","type":"reasoning","status":"completed","summary":[{"type":"summary_text","text":"thinking"}]},{"id":"m50","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
 +		})
 +		if st27ReasonOK != SealOK || rec27.LastOutputSHA256 != sha256Hex("ok") {
 +			t.Fatalf("valid reasoning_summary events = (%v, %q), want (SealOK, %q)", st27ReasonOK, rec27.LastOutputSHA256, sha256Hex("ok"))
++		}
++
++		// Sol P1 (PR #2280 R132): reasoning item with malformed summary (string or invalid part) MUST reject,
++		// while omitted/null/empty summary remains valid.
++		st28BadSumStr, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550051", "11111111-2222-4333-8444-555555559851", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_51","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":1,"item":{"id":"m51","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_51","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs51","type":"reasoning","status":"completed","summary":"not-a-list"},{"id":"m51","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st28BadSumStr != SealRejected {
++			t.Fatalf("reasoning item with string summary = %v, want SealRejected", st28BadSumStr)
++		}
++		st28BadSumElem, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550052", "11111111-2222-4333-8444-555555559852", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_52","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":1,"item":{"id":"m52","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_52","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs52","type":"reasoning","status":"completed","summary":[{"type":"output_text","text":"wrong-type"}]},{"id":"m52","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st28BadSumElem != SealRejected {
++			t.Fatalf("reasoning item with invalid summary part type = %v, want SealRejected", st28BadSumElem)
++		}
++
++		// Astra P1 (PR #2280 R132): reasoning_summary_text.done / part.done / completed mismatch MUST reject.
++		st29SumDeltaMismatch, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550053", "11111111-2222-4333-8444-555555559853", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_53","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.reasoning_summary_text.delta", `{"type":"response.reasoning_summary_text.delta","item_id":"rs53","output_index":0,"summary_index":0,"delta":"alpha"}`},
++			{"response.reasoning_summary_text.done", `{"type":"response.reasoning_summary_text.done","item_id":"rs53","output_index":0,"summary_index":0,"text":"beta"}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":1,"item":{"id":"m53","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_53","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs53","type":"reasoning","status":"completed","summary":[{"type":"summary_text","text":"beta"}]},{"id":"m53","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st29SumDeltaMismatch != SealRejected {
++			t.Fatalf("reasoning_summary_text.done conflicting with delta = %v, want SealRejected", st29SumDeltaMismatch)
++		}
++		st29SumPartDoneMismatch, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550054", "11111111-2222-4333-8444-555555559854", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_54","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.reasoning_summary_text.delta", `{"type":"response.reasoning_summary_text.delta","item_id":"rs54","output_index":0,"summary_index":0,"delta":"alpha"}`},
++			{"response.reasoning_summary_text.done", `{"type":"response.reasoning_summary_text.done","item_id":"rs54","output_index":0,"summary_index":0,"text":"alpha"}`},
++			{"response.reasoning_summary_part.done", `{"type":"response.reasoning_summary_part.done","item_id":"rs54","output_index":0,"summary_index":0,"part":{"type":"summary_text","text":"tampered"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":1,"item":{"id":"m54","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_54","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs54","type":"reasoning","status":"completed","summary":[{"type":"summary_text","text":"alpha"}]},{"id":"m54","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st29SumPartDoneMismatch != SealRejected {
++			t.Fatalf("reasoning_summary_part.done conflicting with text.done = %v, want SealRejected", st29SumPartDoneMismatch)
++		}
++		st29SumDroppedInCompleted, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550055", "11111111-2222-4333-8444-555555559855", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_55","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.reasoning_summary_text.delta", `{"type":"response.reasoning_summary_text.delta","item_id":"rs55","output_index":0,"summary_index":0,"delta":"alpha"}`},
++			{"response.reasoning_summary_text.done", `{"type":"response.reasoning_summary_text.done","item_id":"rs55","output_index":0,"summary_index":0,"text":"alpha"}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":1,"item":{"id":"m55","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_55","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs55","type":"reasoning","status":"completed","summary":[]},{"id":"m55","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st29SumDroppedInCompleted != SealRejected {
++			t.Fatalf("reasoning_summary dropped in completed = %v, want SealRejected", st29SumDroppedInCompleted)
 +		}
 +	})
 +}

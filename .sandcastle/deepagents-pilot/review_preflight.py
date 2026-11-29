@@ -376,7 +376,7 @@ _SSE_EVENT_SCHEMA_KEYS = frozenset({
 })
 _SSE_RESPONSE_SCHEMA_KEYS = frozenset({"id", "model", "status", "error", "incomplete_details", "output"})
 _SSE_ITEM_SCHEMA_KEYS = frozenset({
-    "id", "type", "role", "phase", "status", "content", "response_id",
+    "id", "type", "role", "phase", "status", "content", "summary", "response_id",
     "call_id", "name", "server_label", "container_id", "arguments", "input", "code", "action", "queries", "result", "error",
 })
 _SSE_CONTENT_PART_SCHEMA_KEYS = frozenset({"type", "text", "refusal", "annotations"})
@@ -536,6 +536,19 @@ def _is_non_blank_trimmed(val: object) -> bool:
     return isinstance(val, str) and bool(val) and val.strip() == val
 
 
+def _has_valid_reasoning_parts(parts: object, expected_type: str, *, allow_string: bool = False) -> bool:
+    if parts is None:
+        return True
+    if allow_string and isinstance(parts, str):
+        return True
+    if not isinstance(parts, list) or len(parts) > _MAX_TRACKED_CONTENT_PARTS:
+        return False
+    return all(
+        isinstance(part, dict) and part.get("type") == expected_type and isinstance(part.get("text"), str)
+        for part in parts
+    )
+
+
 def _has_valid_annotations(raw_anns: object) -> bool:
     if raw_anns is None:
         return True
@@ -650,7 +663,10 @@ def _is_valid_completed_item(item: dict) -> bool:
     if item_type == "image_generation_call":
         return _is_valid_base64_image_result(item.get("result"))
     if item_type == "reasoning":
-        return True
+        return (
+            ("summary" not in item or _has_valid_reasoning_parts(item["summary"], "summary_text"))
+            and ("content" not in item or _has_valid_reasoning_parts(item["content"], "reasoning_text", allow_string=True))
+        )
     return False
 
 
@@ -670,6 +686,11 @@ def _output_item_has_invalid_structure(item: object) -> bool:
         if "content" in item and item["content"] is not None and not _has_valid_message_content(item["content"]):
             return True
     else:
+        if item_type == "reasoning":
+            if "summary" in item and not _has_valid_reasoning_parts(item["summary"], "summary_text"):
+                return True
+            if "content" in item and not _has_valid_reasoning_parts(item["content"], "reasoning_text", allow_string=True):
+                return True
         for t_meta_field in ("call_id", "name", "server_label", "container_id"):
             if t_meta_field in item and item[t_meta_field] is not None:
                 mv = item[t_meta_field]
@@ -1034,6 +1055,121 @@ def _record_snapshot_prefixes(
     return True
 
 
+def _record_reasoning_part_stream(
+    skey: str,
+    idx: int,
+    kind: str,
+    text: str,
+    deltas_map: dict[str, dict[int, list[str]]],
+    seed_map: dict[str, dict[int, tuple[bool, str]]],
+    prefix_map: dict[str, dict[int, str]],
+    done_map: dict[str, dict[int, str]],
+) -> bool:
+    if kind == "initial":
+        if idx in done_map.get(skey, {}):
+            return False
+        prev_pref = prefix_map.get(skey, {}).get(idx)
+        existing_d = deltas_map.get(skey, {}).get(idx)
+        existing_s = seed_map.get(skey, {}).get(idx)
+        if text != "":
+            if prev_pref is not None and not text.startswith(prev_pref):
+                return False
+            prefix_map.setdefault(skey, {})[idx] = text
+            if existing_d is not None:
+                return "".join(existing_d) == text
+            if existing_s is not None:
+                return existing_s[1] == text
+            seed_map.setdefault(skey, {})[idx] = (False, text)
+            return True
+        if (existing_d is not None and "".join(existing_d) != "") or existing_s is not None or prev_pref is not None:
+            return False
+        return True
+    if kind == "delta":
+        if idx in done_map.get(skey, {}):
+            return False
+        if idx not in deltas_map.get(skey, {}) and idx in seed_map.get(skey, {}):
+            deltas_map.setdefault(skey, {})[idx] = [seed_map[skey].pop(idx)[1]]
+        deltas_map.setdefault(skey, {}).setdefault(idx, []).append(text)
+        return True
+    if kind == "done":
+        d_chunks = deltas_map.get(skey, {}).get(idx)
+        if d_chunks is not None and "".join(d_chunks) != text:
+            return False
+        s_entry = seed_map.get(skey, {}).get(idx)
+        if s_entry is not None and not s_entry[0] and s_entry[1] != text:
+            return False
+        prev_pref = prefix_map.get(skey, {}).get(idx)
+        if prev_pref is not None and not text.startswith(prev_pref):
+            return False
+        prev_done = done_map.get(skey, {}).get(idx)
+        if prev_done is not None and prev_done != text:
+            return False
+        done_map.setdefault(skey, {})[idx] = text
+        return True
+    if kind == "snapshot":
+        prev_done = done_map.get(skey, {}).get(idx)
+        if prev_done is not None and prev_done != text:
+            return False
+        prev_pref = prefix_map.get(skey, {}).get(idx)
+        if prev_pref is not None and not text.startswith(prev_pref):
+            return False
+        if text != "":
+            prefix_map.setdefault(skey, {})[idx] = text
+            if idx not in deltas_map.get(skey, {}):
+                seed_map.setdefault(skey, {})[idx] = (True, text)
+        else:
+            existing_d = deltas_map.get(skey, {}).get(idx)
+            if (existing_d is not None and "".join(existing_d) != "") or prev_pref is not None:
+                return False
+        return True
+    return False
+
+
+def _reasoning_maps_have_key(
+    item_key: str,
+    maps: tuple[
+        dict[str, dict[int, list[str]]],
+        dict[str, dict[int, tuple[bool, str]]],
+        dict[str, dict[int, str]],
+        dict[str, dict[int, str]],
+    ],
+) -> bool:
+    return any(bool(m.get(item_key)) for m in maps)
+
+
+def _item_matches_reasoning_parts(
+    item_key: str,
+    item: dict,
+    field: str,
+    expected_type: str,
+    maps: tuple[
+        dict[str, dict[int, list[str]]],
+        dict[str, dict[int, tuple[bool, str]]],
+        dict[str, dict[int, str]],
+        dict[str, dict[int, str]],
+    ],
+    *,
+    allow_snapshot_growth: bool = False,
+) -> bool:
+    deltas_map, seed_map, prefix_map, done_map = maps
+    raw_parts = item.get(field)
+    parts: list[dict] = raw_parts if isinstance(raw_parts, list) else []
+    for idx, chunks in deltas_map.get(item_key, {}).items():
+        if idx >= len(parts) or parts[idx].get("type") != expected_type or parts[idx].get("text") != "".join(chunks):
+            return False
+    for idx, final_t in done_map.get(item_key, {}).items():
+        if idx >= len(parts) or parts[idx].get("type") != expected_type or parts[idx].get("text") != final_t:
+            return False
+    for idx, pref in prefix_map.get(item_key, {}).items():
+        if idx >= len(parts) or parts[idx].get("type") != expected_type or not parts[idx].get("text", "").startswith(pref):
+            return False
+    if not allow_snapshot_growth:
+        for idx, (from_snap, seed_str) in seed_map.get(item_key, {}).items():
+            if not from_snap and (idx >= len(parts) or parts[idx].get("type") != expected_type or parts[idx].get("text") != seed_str):
+                return False
+    return True
+
+
 def _verify_part_annotations(
     item_key: str | None,
     c_idx: int,
@@ -1091,6 +1227,18 @@ def _item_matches_streamed_content(
     tool_seed: dict[str, dict[str, tuple[bool, str]]],
     annotations_by_key: dict[str, dict[tuple[int, int], str]],
     annotations_done_by_key: dict[str, dict[int, tuple[str, ...]]],
+    reasoning_summary_maps: tuple[
+        dict[str, dict[int, list[str]]],
+        dict[str, dict[int, tuple[bool, str]]],
+        dict[str, dict[int, str]],
+        dict[str, dict[int, str]],
+    ],
+    reasoning_content_maps: tuple[
+        dict[str, dict[int, list[str]]],
+        dict[str, dict[int, tuple[bool, str]]],
+        dict[str, dict[int, str]],
+        dict[str, dict[int, str]],
+    ],
     *,
     allow_snapshot_growth: bool = False,
 ) -> bool:
@@ -1103,7 +1251,14 @@ def _item_matches_streamed_content(
     recorded_anns = annotations_by_key.get(item_key, {})
     recorded_ann_done = annotations_done_by_key.get(item_key, {})
     if item_type == "message":
-        if tool_deltas.get(item_key) or tool_done.get(item_key) or tool_prefix.get(item_key) or tool_seed.get(item_key):
+        if (
+            tool_deltas.get(item_key)
+            or tool_done.get(item_key)
+            or tool_prefix.get(item_key)
+            or tool_seed.get(item_key)
+            or _reasoning_maps_have_key(item_key, reasoning_summary_maps)
+            or _reasoning_maps_have_key(item_key, reasoning_content_maps)
+        ):
             return False
         content = item.get("content")
         has_done_parts = bool(text_done.get(item_key) or refusal_done.get(item_key) or recorded_ann_done)
@@ -1215,6 +1370,26 @@ def _item_matches_streamed_content(
         for field, (from_snap, seed_str) in tool_seed.get(item_key, {}).items():
             if not from_snap and item.get(field) != seed_str:
                 return False
+    if item_type == "reasoning":
+        if not _item_matches_reasoning_parts(
+            item_key, item, "summary", "summary_text", reasoning_summary_maps, allow_snapshot_growth=allow_snapshot_growth
+        ):
+            return False
+        if not _item_matches_reasoning_parts(
+            item_key, item, "content", "reasoning_text", reasoning_content_maps, allow_snapshot_growth=allow_snapshot_growth
+        ):
+            return False
+        if not allow_snapshot_growth:
+            for field, r_maps in (("summary", reasoning_summary_maps), ("content", reasoning_content_maps)):
+                raw_rp = item.get(field)
+                if isinstance(raw_rp, list):
+                    for idx, rp in enumerate(raw_rp):
+                        if not _record_reasoning_part_stream(item_key, idx, "done", rp["text"], *r_maps):
+                            return False
+    elif _reasoning_maps_have_key(item_key, reasoning_summary_maps) or _reasoning_maps_have_key(
+        item_key, reasoning_content_maps
+    ):
+        return False
     return True
 
 
@@ -2030,8 +2205,29 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             refusal_prefix_by_key: dict[str, dict[int, str]] = {}
             refusal_done_by_key: dict[str, dict[int, str]] = {}
             part_type_by_key: dict[str, dict[int, str]] = {}
+            audio_done_by_key: dict[str, dict[tuple[int, str], bool]] = {}
             annotations_by_key: dict[str, dict[tuple[int, int], str]] = {}
             annotations_done_by_key: dict[str, dict[int, tuple[str, ...]]] = {}
+            reasoning_summary_deltas_by_key: dict[str, dict[int, list[str]]] = {}
+            reasoning_summary_seed_by_key: dict[str, dict[int, tuple[bool, str]]] = {}
+            reasoning_summary_prefix_by_key: dict[str, dict[int, str]] = {}
+            reasoning_summary_done_by_key: dict[str, dict[int, str]] = {}
+            reasoning_content_deltas_by_key: dict[str, dict[int, list[str]]] = {}
+            reasoning_content_seed_by_key: dict[str, dict[int, tuple[bool, str]]] = {}
+            reasoning_content_prefix_by_key: dict[str, dict[int, str]] = {}
+            reasoning_content_done_by_key: dict[str, dict[int, str]] = {}
+            reasoning_summary_maps = (
+                reasoning_summary_deltas_by_key,
+                reasoning_summary_seed_by_key,
+                reasoning_summary_prefix_by_key,
+                reasoning_summary_done_by_key,
+            )
+            reasoning_content_maps = (
+                reasoning_content_deltas_by_key,
+                reasoning_content_seed_by_key,
+                reasoning_content_prefix_by_key,
+                reasoning_content_done_by_key,
+            )
             message_kind_by_key: dict[str, str] = {}
             tool_meta_by_key: dict[str, dict[str, str]] = {}
             tool_deltas_by_key: dict[str, dict[str, list[str]]] = {}
@@ -2049,8 +2245,17 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                 refusal_prefix_by_key,
                 refusal_done_by_key,
                 part_type_by_key,
+                audio_done_by_key,
                 annotations_by_key,
                 annotations_done_by_key,
+                reasoning_summary_deltas_by_key,
+                reasoning_summary_seed_by_key,
+                reasoning_summary_prefix_by_key,
+                reasoning_summary_done_by_key,
+                reasoning_content_deltas_by_key,
+                reasoning_content_seed_by_key,
+                reasoning_content_prefix_by_key,
+                reasoning_content_done_by_key,
                 message_kind_by_key,
                 tool_meta_by_key,
                 tool_deltas_by_key,
@@ -2250,6 +2455,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     tool_seed_by_key,
                                                     annotations_by_key,
                                                     annotations_done_by_key,
+                                                    reasoning_summary_maps,
+                                                    reasoning_content_maps,
                                                 ):
                                                     detail = "response.incomplete 输出项与流式增量内容不一致"
                                                     break
@@ -2330,8 +2537,11 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     {k for k, v in text_done_by_key.items() if v}
                                                     | {k for k, v in refusal_done_by_key.items() if v}
                                                     | {k for k, v in tool_done_by_key.items() if v}
+                                                    | {k for k, v in audio_done_by_key.items() if v}
                                                     | {k for k, v in annotations_by_key.items() if v}
                                                     | {k for k, v in annotations_done_by_key.items() if v}
+                                                    | {k for k, v in reasoning_summary_done_by_key.items() if v}
+                                                    | {k for k, v in reasoning_content_done_by_key.items() if v}
                                                 )
                                                 if req_stream_keys - seen_stream_keys:
                                                     detail = "response.incomplete.output 遗漏已定稿内容项"
@@ -2420,6 +2630,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     tool_seed_by_key,
                                                     annotations_by_key,
                                                     annotations_done_by_key,
+                                                    reasoning_summary_maps,
+                                                    reasoning_content_maps,
                                                 ):
                                                     detail = "response.completed 输出项与流式增量内容不一致"
                                                     break
@@ -2564,6 +2776,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         tool_seed_by_key,
                                         annotations_by_key,
                                         annotations_done_by_key,
+                                        reasoning_summary_maps,
+                                        reasoning_content_maps,
                                     ):
                                         detail = "SSE 输出项 done 内容与流式增量不一致"
                                         break
@@ -2819,6 +3033,37 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                         detail = "SSE output_item.added 清空已有 refusal"
                                                         bad_seed = True
                                                         break
+                                        elif ev_item["type"] == "reasoning":
+                                            for r_field, r_maps in (
+                                                ("summary", reasoning_summary_maps),
+                                                ("content", reasoning_content_maps),
+                                            ):
+                                                if r_field not in ev_item:
+                                                    continue
+                                                raw_rp = ev_item[r_field]
+                                                tracked_ridxs = (
+                                                    set(r_maps[0].get(skey_add, ()))
+                                                    | set(r_maps[1].get(skey_add, ()))
+                                                    | set(r_maps[2].get(skey_add, ()))
+                                                    | set(r_maps[3].get(skey_add, ()))
+                                                )
+                                                if raw_rp is None:
+                                                    if tracked_ridxs:
+                                                        detail = f"SSE output_item.added 以 null 清空已有 reasoning {r_field}"
+                                                        bad_seed = True
+                                                        break
+                                                elif isinstance(raw_rp, list):
+                                                    if any(r_idx >= len(raw_rp) for r_idx in tracked_ridxs):
+                                                        detail = f"SSE output_item.added 截断已有 reasoning {r_field}"
+                                                        bad_seed = True
+                                                        break
+                                                    for r_idx, rp in enumerate(raw_rp):
+                                                        if not _record_reasoning_part_stream(skey_add, r_idx, "initial", rp["text"], *r_maps):
+                                                            detail = f"SSE output_item.added 初始 reasoning {r_field} 冲突"
+                                                            bad_seed = True
+                                                            break
+                                                    if bad_seed:
+                                                        break
                                         elif ev_item["type"] != "message":
                                             for t_field in ("arguments", "input", "code"):
                                                 if t_field not in ev_item:
@@ -2917,6 +3162,9 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 break
                                         if raw_part["type"] == "refusal" and not isinstance(raw_part.get("refusal"), str):
                                             detail = f"SSE {ev_type} refusal 缺少合法 refusal"
+                                            break
+                                        if raw_part["type"] in ("reasoning_text", "summary_text") and not isinstance(raw_part.get("text"), str):
+                                            detail = f"SSE {ev_type} {raw_part['type']} 缺少合法 text"
                                             break
                                     elif ev_type in ("response.reasoning_summary_part.added", "response.reasoning_summary_part.done"):
                                         raw_part = event.get("part")
@@ -3069,6 +3317,13 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 break
                                         else:
                                             ev_cidx = 0
+                                        if "summary_index" in event:
+                                            ev_sidx = _valid_output_index(event["summary_index"])
+                                            if ev_sidx is None:
+                                                detail = "SSE 增量事件 summary_index 非法"
+                                                break
+                                        else:
+                                            ev_sidx = 0
                                         skey = _canon_stream_key(eff_id, eff_idx)
                                         if skey is not None:
                                             if ev_type == "response.content_part.added":
@@ -3134,6 +3389,15 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     elif (existing_d is not None and "".join(existing_d) != "") or existing_s is not None or prev_pref is not None:
                                                         detail = "SSE content_part.added 清空已有 refusal"
                                                         break
+                                                elif ptype == "reasoning_text":
+                                                    if not _record_reasoning_part_stream(skey, ev_cidx, "initial", part["text"], *reasoning_content_maps):
+                                                        detail = "SSE content_part.added reasoning_text 冲突"
+                                                        break
+                                                elif ptype == "summary_text":
+                                                    s_idx = ev_sidx if "summary_index" in event else ev_cidx
+                                                    if not _record_reasoning_part_stream(skey, s_idx, "initial", part["text"], *reasoning_summary_maps):
+                                                        detail = "SSE content_part.added summary_text 冲突"
+                                                        break
                                             elif ev_type == "response.content_part.done":
                                                 part = event["part"]
                                                 ptype = part["type"]
@@ -3189,6 +3453,41 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                         detail = "SSE content_part.done refusal 冲突"
                                                         break
                                                     refusal_done_by_key.setdefault(skey, {})[ev_cidx] = raw_r
+                                                elif ptype == "output_audio":
+                                                    audio_done_by_key.setdefault(skey, {})[(ev_cidx, "part")] = True
+                                                elif ptype == "reasoning_text":
+                                                    if not _record_reasoning_part_stream(skey, ev_cidx, "done", part["text"], *reasoning_content_maps):
+                                                        detail = "SSE content_part.done reasoning_text 冲突"
+                                                        break
+                                                elif ptype == "summary_text":
+                                                    s_idx = ev_sidx if "summary_index" in event else ev_cidx
+                                                    if not _record_reasoning_part_stream(skey, s_idx, "done", part["text"], *reasoning_summary_maps):
+                                                        detail = "SSE content_part.done summary_text 冲突"
+                                                        break
+                                            elif ev_type == "response.reasoning_summary_part.added":
+                                                if not _record_reasoning_part_stream(skey, ev_sidx, "initial", event["part"]["text"], *reasoning_summary_maps):
+                                                    detail = "SSE reasoning_summary_part.added 冲突"
+                                                    break
+                                            elif ev_type in ("response.reasoning_summary_text.delta", "response.reasoning_summary.delta"):
+                                                if not _record_reasoning_part_stream(skey, ev_sidx, "delta", event["delta"], *reasoning_summary_maps):
+                                                    detail = f"SSE {ev_type} 出现在 done 之后"
+                                                    break
+                                            elif ev_type in ("response.reasoning_summary_text.done", "response.reasoning_summary.done"):
+                                                if not _record_reasoning_part_stream(skey, ev_sidx, "done", event["text"], *reasoning_summary_maps):
+                                                    detail = f"SSE {ev_type} 与增量推理摘要不一致"
+                                                    break
+                                            elif ev_type == "response.reasoning_summary_part.done":
+                                                if not _record_reasoning_part_stream(skey, ev_sidx, "done", event["part"]["text"], *reasoning_summary_maps):
+                                                    detail = "SSE reasoning_summary_part.done 与推理摘要不一致"
+                                                    break
+                                            elif ev_type in ("response.reasoning_text.delta", "response.reasoning.delta"):
+                                                if not _record_reasoning_part_stream(skey, ev_cidx, "delta", event["delta"], *reasoning_content_maps):
+                                                    detail = f"SSE {ev_type} 出现在 done 之后"
+                                                    break
+                                            elif ev_type in ("response.reasoning_text.done", "response.reasoning.done"):
+                                                if not _record_reasoning_part_stream(skey, ev_cidx, "done", event["text"], *reasoning_content_maps):
+                                                    detail = f"SSE {ev_type} 与增量推理正文不一致"
+                                                    break
                                             elif ev_type == "response.output_text.delta":
                                                 raw_d = event.get("delta")
                                                 prev_pt = part_type_by_key.get(skey, {}).get(ev_cidx)
@@ -3302,6 +3601,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     detail = "SSE audio 事件与已有分片类型冲突"
                                                     break
                                                 part_type_by_key.setdefault(skey, {})[ev_cidx] = "output_audio"
+                                                if ev_type == "response.audio.done":
+                                                    audio_done_by_key.setdefault(skey, {})[(ev_cidx, "audio")] = True
+                                                elif ev_type == "response.audio.transcript.done":
+                                                    audio_done_by_key.setdefault(skey, {})[(ev_cidx, "transcript")] = True
                                             elif ev_type in (
                                                 "response.function_call_arguments.delta",
                                                 "response.mcp_call_arguments.delta",
@@ -3495,12 +3798,30 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             tool_seed_by_key,
                                             annotations_by_key,
                                             annotations_done_by_key,
+                                            reasoning_summary_maps,
+                                            reasoning_content_maps,
                                             allow_snapshot_growth=(not already_finalized and it.get("status") != "completed"),
                                         ):
                                             detail = "非终态快照输出项与流式增量不一致"
                                             bad_snap = True
                                             break
                                         if not already_done and it.get("status") != "completed":
+                                            if it.get("type") == "reasoning" and skey_snap is not None:
+                                                for r_field, r_maps in (
+                                                    ("summary", reasoning_summary_maps),
+                                                    ("content", reasoning_content_maps),
+                                                ):
+                                                    raw_rp = it.get(r_field)
+                                                    if isinstance(raw_rp, list):
+                                                        for r_idx, rp in enumerate(raw_rp):
+                                                            if not _record_reasoning_part_stream(skey_snap, r_idx, "snapshot", rp["text"], *r_maps):
+                                                                detail = f"非终态快照 reasoning {r_field} 前缀回退或冲突"
+                                                                bad_snap = True
+                                                                break
+                                                    if bad_snap:
+                                                        break
+                                                if bad_snap:
+                                                    break
                                             if not _record_snapshot_prefixes(
                                                 skey_snap,
                                                 it,
