@@ -88,7 +88,7 @@
 
 **★ 该条在 L0 恒真**（只读源码实测链）：`mod.rs:460` L0 的 `units` 来自 `l0.segments` 经 `segment_to_unit`（`mod.rs:208`）逐字段透传 → `Segment.direction` 源头 `parser/segment.rs:442-445` 每发射一段后**无条件** `seg_dir = opposite`（不在任何 `if` 里），增量路径 `:737-741` 镜像 → 地基是笔严格交替（性质测试 `parser/stroke.rs:457`）→ `Direction` 枚举**只有 `Up`/`Down`**（`types.rs:30`）。
 
-⟹ `dir_alternates` 在 L0 生产输入上恒真；`center_from_segments` 与 `center_from_window` 除这一句外逐字相同 ⟹ 两函数在 L0 输出恒等。反向佐证：`recursive_tower.rs:772` 自陈上级「方向交替均无保证」，正是上级改用 `center_from_window` 的原因。`a_center_v0.py:252` 的「只查 s1/s3 同向」在交替序列上同样恒真。**三种口径在笔段序列上全部塌成同一个。**
+⟹ `dir_alternates` 在 L0 生产输入上恒真；`center_from_segments` 与 `center_from_window` 除这一句外逐字相同 ⟹ 两函数在 L0 输出恒等。反向佐证：`recursive_tower.rs:772` 自陈上级「方向交替均无保证」，正是上级改用 `center_from_window` 的原因。`a_center_v0.py:252` 的「只查 s1/s3 同向」在交替序列上同样恒真。**三种口径在笔段序列上全部塌成同一个。** **#812 Z-3 的伪分歧撤销仅限基线 L0 可达域。** 上级输入方向不天然交替，正因此须查证，不能把旧几何路径当成绕门授权。#1429 全量、增量在任一级种子中枢成立前统一核有证技术方向严格交替；`Up/Up/Down` 即使价域严格相交也拒成枢，见 `qushi.md:295`。
 
 ⟹ **E1（`compose_level` 的 `is_l0` 分派）判为伪分歧、撤销**，不占总缝规则例外配额；**全仓配额回到「用 0 剩 3」**。
 
@@ -569,7 +569,7 @@ R5 见证同时给出该次中枢结算和第三类点的中枢身份，发布�
 | R6 | `rust/src/theta_v0/classifier/recursive_tower.rs:739-756` 延伸计数循环 | 一字板/零幅段与正常段一视同仁 | **改**：计数前加「该 unit 须有波动」前置 | S-4 ③ | 裁定记 `:739-760`；`:757` 起已是升级分支 |
 | R7 | `rust/src/theta_v0/classifier/recursive_tower.rs:757-804` 升级重切 + 上级涌现 | 两段式（本级重切 + compose 涌现，零跨级注入 `:775`） | **形态不推翻**；子中枢核心改**重算** | Z-4 | |
 | R8 | `rust/src/theta_v0/classifier/recursive_tower.rs:804` `i = j` | 续扫锚 = **突破段本身**（B 口径） | **改为 C 口径**（跳过突破段） | Z-5 | **★清单新增**——裁定只点了 `zhongshu.rs`/`a_zhongshu_v1.py`/Lean（A 口径），塔在 **B 口径**上，同样要改 |
-| R9 | `rust/src/theta_v0/classifier/recursive_tower.rs:772` | 自陈上级「方向交替均无保证」 | **不动**（Z-3 可达性论证的反向佐证） | Z-3 | |
+| R9 | `rust/src/theta_v0/classifier/recursive_tower.rs:772` | 自陈上级「方向交替均无保证」 | **只作历史基线说明**；上级无天然交替保证，#1429 须统一查证，见 §1.4 | Z-3 | |
 | R10 | `rust/src/theta_v0/classifier/mod.rs:527-532` `compose_level` + `debug_assert_eq!(centers, centers_w)` | 上级走势序列与中枢**一一对应** ⟹ 窗口之间的**连接段丢失** | **改**：上级单元序列须含连接段（路径①） | Z-8 | 裁定记 `:527`；断言实体在 `:529-532`。**只读源码得出，未跑测试** |
 | R11 | `rust/src/theta_v0/classifier/mod.rs:521-522` `is_l0` 分派 | `classify_level(&units, is_l0)` | **不动**（E1 判为伪分歧，已撤销） | Z-3 | 裁定记 `mod.rs:522` 为 units 来源；units 实际构造在 **`mod.rs:460`** ★行号订正 |
 | R12 | `rust/src/theta_v0/classifier/mod.rs:461` / `:623` anchor provenance | L0 不消费，L≥1 派生，`None`=fallback | **不动**；anchor 门降为实现注记 | S-3 ⑥ | |
