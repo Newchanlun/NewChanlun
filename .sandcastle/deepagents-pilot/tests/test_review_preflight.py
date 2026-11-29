@@ -5100,3 +5100,159 @@ def test_r137_non200_header_framing_preserves_status_and_204_205_304_and_call_id
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=high_prec_diff, **kw: _Resp(_p))
     assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r137-num-diff", preflight.Deadline(5))["ok"] is False
+
+
+def test_r138_unkeyed_call_id_and_non200_header_errors_and_huge_json_int(monkeypatch):
+    """PR #2280 R137 双审回归：
+    1. 无标识工具项（output_item.done / output_item.added）同样强制执行 call_id 唯一性（含终态省略 output），单个匿名 done 被终态 output 匹配仍放行；
+    2. 读到非 200 最终状态行后，响应头截断、单行超长、总头区超限、缺 CRLF、缺冒号或头数超限均保留 http_status 并报 http_error_body_protocol_error；
+    3. 超过 Python 4300 位默认 int 转换上限的纯 JSON 整数在扩展字段中与科学计数法规范化一致，在协议索引字段中仍干净拒收。"""
+    import io
+    import socket
+
+    # 1. 非 200 状态行之后头部截断 / 超限 / 语法错误保留 http_status。
+    huge_line = b"X-Long: " + (b"a" * (preflight.http.client._MAXLINE + 16)) + b"\r\n\r\n"
+    huge_section = (b"X-Pad: " + (b"b" * 1000) + b"\r\n") * 70 + b"\r\n"
+    too_many_hdrs = b"".join(f"X-H-{i}: v\r\n".encode() for i in range(preflight.MAX_HTTP_HEADERS + 2)) + b"\r\n"
+    hdr_cases = [
+        ("429_truncated_hdr_eof", b"HTTP/1.1 429 Too Many Requests\r\nX-Part: 1\r\n", 429, "IncompleteRead"),
+        ("429_truncated_hdr_midline", b"HTTP/1.1 429 Too Many Requests\r\nX-Part: 1", 429, "HTTPException"),
+        ("429_bare_lf_hdr", b"HTTP/1.1 429 Too Many Requests\r\nX-Bad: 1\n\r\n", 429, "HTTPException"),
+        ("502_missing_colon_hdr", b"HTTP/1.1 502 Bad Gateway\r\nNotAHeader\r\n\r\n", 502, "HTTPException"),
+        ("429_header_line_too_long", b"HTTP/1.1 429 Too Many Requests\r\n" + huge_line, 429, "LineTooLong"),
+        ("401_header_section_too_large", b"HTTP/1.1 401 Unauthorized\r\n" + huge_section, 401, "LineTooLong"),
+        ("429_too_many_headers", b"HTTP/1.1 429 Too Many Requests\r\n" + too_many_hdrs, 429, "HTTPException"),
+    ]
+    for name, raw_resp, want_status, want_exc in hdr_cases:
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 本地非200头部截断超限回归
+        srv.listen(1)
+        port = srv.getsockname()[1]
+
+        def _serve(s=srv, payload=raw_resp):
+            try:
+                conn, _ = s.accept()
+                try:
+                    conn.settimeout(2)
+                    buf = b""
+                    while b"\r\n\r\n" not in buf:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        buf += chunk
+                    head, _, rest = buf.partition(b"\r\n\r\n")
+                    req_cl = 0
+                    for hline in head.split(b"\r\n")[1:]:
+                        hname, _, hval = hline.partition(b":")
+                        if hname.strip().lower() == b"content-length":
+                            req_cl = int(hval.strip())
+                            break
+                    while len(rest) < req_cl:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        rest += chunk
+                    try:
+                        conn.sendall(payload)
+                        conn.shutdown(socket.SHUT_WR)
+                    except OSError:
+                        pass
+                finally:
+                    conn.close()
+            finally:
+                s.close()
+
+        th = threading.Thread(target=_serve, daemon=True)
+        th.start()
+        res = preflight._round_trip_http(
+            f"http://127.0.0.1:{port}",  # DevSkim: ignore DS162092 本地非200头部截断超限回归
+            KEY,
+            OPUS,
+            f"preflight-r138-hdr-{name}",
+            preflight.Deadline(3),
+        )
+        th.join(timeout=3)
+        assert res["ok"] is False and res["http_status"] == want_status, (name, res)
+        assert res["error"]["class"] == "http_error_body_protocol_error", (name, res)
+        assert res["error"]["exception"] == want_exc, (name, res)
+        assert res["error"]["class"] in preflight.PROTOCOL_VALUES, (name, res)
+
+    class _Resp:
+        status = 200
+        headers = [("Content-Type", "text/event-stream")]
+
+        def __init__(self, data: bytes):
+            self._buf = io.BytesIO(data)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            return self._buf.read(n)
+
+    # 2. 无标识工具项 call_id 唯一性校验（含终态省略 output）。
+    unkeyed_dup_omit = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u1","status":"in_progress"}}\n\n'
+        b'event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"type":"function_call","status":"completed","call_id":"call_u_dup","name":"a","arguments":"{}"}}\n\n'
+        b'event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"type":"function_call","status":"completed","call_id":"call_u_dup","name":"b","arguments":"{}"}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_u1","status":"completed"}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=unkeyed_dup_omit, **kw: _Resp(_p))
+    assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r138-u1", preflight.Deadline(5))["ok"] is False
+
+    keyed_plus_unkeyed_omit = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u2","status":"in_progress"}}\n\n'
+        b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"fc_k","type":"function_call","status":"completed","call_id":"call_mix","name":"a","arguments":"{}"}}\n\n'
+        b'event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"type":"function_call","status":"completed","call_id":"call_mix","name":"b","arguments":"{}"}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_u2","status":"completed"}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=keyed_plus_unkeyed_omit, **kw: _Resp(_p))
+    assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r138-u2", preflight.Deadline(5))["ok"] is False
+
+    unkeyed_added_dup_inc = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u3","status":"in_progress"}}\n\n'
+        b'event: response.output_item.added\ndata: {"type":"response.output_item.added","item":{"type":"function_call","status":"in_progress","call_id":"call_u_add","name":"a","arguments":""}}\n\n'
+        b'event: response.output_item.added\ndata: {"type":"response.output_item.added","item":{"type":"function_call","status":"in_progress","call_id":"call_u_add","name":"b","arguments":""}}\n\n'
+        b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_u3","status":"incomplete"}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=unkeyed_added_dup_inc, **kw: _Resp(_p))
+    assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r138-u3", preflight.Deadline(5))["ok"] is False
+
+    unkeyed_promote_ok = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u4","status":"in_progress"}}\n\n'
+        b'event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"type":"function_call","status":"completed","call_id":"call_u_ok","name":"a","arguments":"{}"}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_u4","status":"completed","output":[{"id":"fc_u4","type":"function_call","status":"completed","call_id":"call_u_ok","name":"a","arguments":"{}"}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=unkeyed_promote_ok, **kw: _Resp(_p))
+    assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r138-u4", preflight.Deadline(5))["ok"] is True
+
+    # 3. 超过 4300 位的纯 JSON 整数（与 Go UseNumber 一致）。
+    big_int = ("1" + "0" * 4500).encode()
+    big_int_diff = ("1" + "0" * 4499 + "1").encode()
+    huge_int_ok = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_bi1","status":"in_progress"}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_bi1","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","huge":' + big_int + b'}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_bi1","status":"completed","output":[{"id":"m_bi1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","huge":1e4500}]}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_int_ok, **kw: _Resp(_p))
+    assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r138-bi1", preflight.Deadline(5))["ok"] is True
+
+    huge_int_diff = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_bi2","status":"in_progress"}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_bi2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","huge":' + big_int + b'}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_bi2","status":"completed","output":[{"id":"m_bi2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","huge":' + big_int_diff + b'}]}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_int_diff, **kw: _Resp(_p))
+    assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r138-bi2", preflight.Deadline(5))["ok"] is False
+
+    huge_idx_bad = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_bi3","status":"in_progress"}}\n\n'
+        b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":' + big_int + b',"item":{"id":"m_bi3","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_bi3","status":"completed","output":[{"id":"m_bi3","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_idx_bad, **kw: _Resp(_p))
+    assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r138-bi3", preflight.Deadline(5))["ok"] is False

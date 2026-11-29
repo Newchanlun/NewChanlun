@@ -10703,10 +10703,10 @@ index 0000000..efd5f03
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..0ed3aaa 100644
+index e69de29..efa2b62 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,17942 @@
+@@ -0,0 +1,18011 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12489,6 +12489,8 @@ index e69de29..0ed3aaa 100644
 +	itemTypeByKey             map[string]string
 +	toolMetaByKey             map[string]toolItemMeta
 +	callIDToKey               map[string]string
++	unkeyedDoneCallIDs        map[string]struct{}
++	unkeyedPendingCallIDs     map[string]struct{}
 +	toolPayloadFinalByItem    map[string]map[string]string
 +	toolPayloadDeltaByItem    map[string]map[string]*textDeltaState
 +	toolPayloadPrefixByItem   map[string]map[string]textPrefixCheck
@@ -12541,6 +12543,8 @@ index e69de29..0ed3aaa 100644
 +	t.itemTypeByKey = nil
 +	t.toolMetaByKey = nil
 +	t.callIDToKey = nil
++	t.unkeyedDoneCallIDs = nil
++	t.unkeyedPendingCallIDs = nil
 +	t.toolPayloadFinalByItem = nil
 +	t.toolPayloadDeltaByItem = nil
 +	t.toolPayloadPrefixByItem = nil
@@ -13478,7 +13482,10 @@ index e69de29..0ed3aaa 100644
 +			} else if t.reasoningSummary.hasKey(canonKey) || t.reasoningContent.hasKey(canonKey) {
 +				return false
 +			}
-+			if !t.verifyToolMetaComplete(canonKey, itemMeta) ||
++			_, alreadyDoneComp := t.doneItems[canonKey]
++			_, wasPendingComp := t.pendingItems[canonKey]
++			_, alreadyCompSubComp := t.completedSubItemKeys[canonKey]
++			if !t.verifyToolMetaCompleteSnapshot(canonKey, itemMeta, !alreadyDoneComp && !wasPendingComp && !alreadyCompSubComp) ||
 +				!t.checkToolPayloadFinal(canonKey, "arguments", itemArgs) ||
 +				!t.checkToolPayloadFinal(canonKey, "input", itemInput) ||
 +				!t.checkToolPayloadFinal(canonKey, "code", itemCode) {
@@ -15980,8 +15987,44 @@ index e69de29..0ed3aaa 100644
 +}
 +
 +func (t *strictStreamTracker) recordToolMeta(canonKey string, meta toolItemMeta) bool {
-+	if canonKey == "" || (!meta.callIDPresent && !meta.namePresent && !meta.serverLabelPresent && !meta.containerIDPresent &&
-+		meta.callID == "" && meta.name == "" && meta.serverLabel == "" && meta.containerID == "") {
++	return t.recordToolMetaWithMode(canonKey, meta, false, false)
++}
++
++func (t *strictStreamTracker) recordToolMetaWithMode(canonKey string, meta toolItemMeta, isUnkeyedDone bool, allowUnkeyedDonePromote bool) bool {
++	if canonKey == "" {
++		if meta.callID == "" {
++			return true
++		}
++		if _, bound := t.callIDToKey[meta.callID]; bound {
++			return false
++		}
++		if _, bound := t.unkeyedDoneCallIDs[meta.callID]; bound {
++			return false
++		}
++		if _, bound := t.unkeyedPendingCallIDs[meta.callID]; bound {
++			return false
++		}
++		if isUnkeyedDone {
++			if len(t.unkeyedDoneCallIDs) >= maxTrackedOutputItems {
++				return false
++			}
++			if t.unkeyedDoneCallIDs == nil {
++				t.unkeyedDoneCallIDs = make(map[string]struct{})
++			}
++			t.unkeyedDoneCallIDs[meta.callID] = struct{}{}
++		} else {
++			if len(t.unkeyedPendingCallIDs) >= maxTrackedOutputItems {
++				return false
++			}
++			if t.unkeyedPendingCallIDs == nil {
++				t.unkeyedPendingCallIDs = make(map[string]struct{})
++			}
++			t.unkeyedPendingCallIDs[meta.callID] = struct{}{}
++		}
++		return true
++	}
++	if !meta.callIDPresent && !meta.namePresent && !meta.serverLabelPresent && !meta.containerIDPresent &&
++		meta.callID == "" && meta.name == "" && meta.serverLabel == "" && meta.containerID == "" {
 +		return true
 +	}
 +	prev, exists := t.toolMetaByKey[canonKey]
@@ -16006,6 +16049,14 @@ index e69de29..0ed3aaa 100644
 +	if meta.callID != "" {
 +		if ownerKey, bound := t.callIDToKey[meta.callID]; bound && ownerKey != canonKey {
 +			return false
++		}
++		if _, pendingUnkeyed := t.unkeyedPendingCallIDs[meta.callID]; pendingUnkeyed {
++			return false
++		}
++		if !allowUnkeyedDonePromote {
++			if _, doneUnkeyed := t.unkeyedDoneCallIDs[meta.callID]; doneUnkeyed {
++				return false
++			}
 +		}
 +		if t.callIDToKey == nil {
 +			t.callIDToKey = make(map[string]string)
@@ -16057,6 +16108,10 @@ index e69de29..0ed3aaa 100644
 +
 +func (t *strictStreamTracker) verifyToolMetaComplete(canonKey string, meta toolItemMeta) bool {
 +	return t.checkToolMetaComplete(canonKey, meta) && t.recordToolMeta(canonKey, meta)
++}
++
++func (t *strictStreamTracker) verifyToolMetaCompleteSnapshot(canonKey string, meta toolItemMeta, allowUnkeyedDonePromote bool) bool {
++	return t.checkToolMetaComplete(canonKey, meta) && t.recordToolMetaWithMode(canonKey, meta, false, allowUnkeyedDonePromote)
 +}
 +
 +func (t *strictStreamTracker) recordToolPayloadPrefix(canonKey, field, text string) bool {
@@ -17995,7 +18050,10 @@ index e69de29..0ed3aaa 100644
 +				itemInput := toolPayloadField{sha: item.InputSHA, str: item.InputStr, isStr: item.InputIsStr}
 +				itemCode := toolPayloadField{sha: item.CodeSHA, str: item.CodeStr, isStr: item.CodeIsStr}
 +				if isDone {
-+					if !t.verifyToolMetaComplete(canonKey, itemMeta) ||
++					promotesUnkeyedHead := !alreadyDoneSnap && !wasPendingSnap && len(t.unkeyedDoneItems) > 0 &&
++						(t.unkeyedDoneItems[0].responseID == "" || t.responseID == "" || t.unkeyedDoneItems[0].responseID == t.responseID) &&
++						doneItemMatchesOutputItem(t.unkeyedDoneItems[0], item)
++					if !t.verifyToolMetaCompleteSnapshot(canonKey, itemMeta, promotesUnkeyedHead) ||
 +						!t.recordToolPayloadFinal(canonKey, "arguments", itemArgs) ||
 +						!t.recordToolPayloadFinal(canonKey, "input", itemInput) ||
 +						!t.recordToolPayloadFinal(canonKey, "code", itemCode) {
@@ -18111,6 +18169,9 @@ index e69de29..0ed3aaa 100644
 +						}
 +						if !uRec.isFinal && t.streamedNonFinalUnkeyed > 0 {
 +							t.streamedNonFinalUnkeyed--
++						}
++						if uRec.callID != "" {
++							delete(t.unkeyedDoneCallIDs, uRec.callID)
 +						}
 +						t.unkeyedDoneItems = t.unkeyedDoneItems[1:]
 +					}
@@ -18949,6 +19010,11 @@ index e69de29..0ed3aaa 100644
 +			c.mu.Unlock()
 +			return
 +		} else {
++			if !isAssistantMsg && !t.recordToolMetaWithMode("", doneMeta, true, false) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
 +			if len(t.unkeyedDoneItems) >= maxTrackedOutputItems {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
@@ -19287,7 +19353,10 @@ index e69de29..0ed3aaa 100644
 +						itemInput := toolPayloadField{sha: item.InputSHA, str: item.InputStr, isStr: item.InputIsStr}
 +						itemCode := toolPayloadField{sha: item.CodeSHA, str: item.CodeStr, isStr: item.CodeIsStr}
 +						if isItemDone {
-+							if !t.verifyToolMetaComplete(canonKey, itemMeta) ||
++							_, alreadyDoneInc := t.doneItems[canonKey]
++							_, wasPendingInc := t.pendingItems[canonKey]
++							_, alreadyCompSubInc := t.completedSubItemKeys[canonKey]
++							if !t.verifyToolMetaCompleteSnapshot(canonKey, itemMeta, !alreadyDoneInc && !wasPendingInc && !alreadyCompSubInc) ||
 +								!t.recordToolPayloadFinal(canonKey, "arguments", itemArgs) ||
 +								!t.recordToolPayloadFinal(canonKey, "input", itemInput) ||
 +								!t.recordToolPayloadFinal(canonKey, "code", itemCode) {
@@ -28650,10 +28719,10 @@ index e69de29..0ed3aaa 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..b3c727a 100644
+index e69de29..15e77c9 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,23121 @@
+@@ -0,0 +1,23162 @@
 +package preflightreceipt
 +
 +import (
@@ -51772,6 +51841,47 @@ index e69de29..b3c727a 100644
 +		})
 +		if st37HighPrecDiff != SealRejected {
 +			t.Fatalf("distinct high-precision JSON numbers 1.0 vs 1.00000000000000000000000001 = %v, want SealRejected", st37HighPrecDiff)
++		}
++
++		// PR #2280 R137 dual-review P1: unkeyed tool output_item.done MUST enforce call_id uniqueness
++		// even when response.completed omits output, while a single unkeyed output_item.done promoted
++		// into response.completed.output still seals cleanly.
++		st38UnkeyedDupOmitOutput, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550078", "11111111-2222-4333-8444-555555559878", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_78","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","item":{"type":"function_call","status":"completed","call_id":"call_unkeyed_dup","name":"a","arguments":"{}"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","item":{"type":"function_call","status":"completed","call_id":"call_unkeyed_dup","name":"b","arguments":"{}"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","item":{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_78","model":"gpt-6.2-sol","status":"completed"}}`},
++		})
++		if st38UnkeyedDupOmitOutput != SealRejected {
++			t.Fatalf("duplicate call_id across two unkeyed output_item.done = %v, want SealRejected", st38UnkeyedDupOmitOutput)
++		}
++		st38KeyedAndUnkeyedDup, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550079", "11111111-2222-4333-8444-555555559879", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_79","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"id":"fc79","type":"function_call","status":"completed","call_id":"call_mix_dup","name":"a","arguments":"{}"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","item":{"type":"function_call","status":"completed","call_id":"call_mix_dup","name":"b","arguments":"{}"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":1,"item":{"id":"m79","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_79","model":"gpt-6.2-sol","status":"completed"}}`},
++		})
++		if st38KeyedAndUnkeyedDup != SealRejected {
++			t.Fatalf("duplicate call_id across keyed+unkeyed output_item.done = %v, want SealRejected", st38KeyedAndUnkeyedDup)
++		}
++		st38UnkeyedPromoteOK, rec38 := runDone(t, "review-e1200001-2222-4333-8444-555555550080", "11111111-2222-4333-8444-555555559880", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_80","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","item":{"type":"function_call","status":"completed","call_id":"call_uok","name":"a","arguments":"{}"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_80","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc80","type":"function_call","status":"completed","call_id":"call_uok","name":"a","arguments":"{}"},{"id":"m80","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st38UnkeyedPromoteOK != SealOK || rec38.LastOutputSHA256 != sha256Hex("ok") {
++			t.Fatalf("single unkeyed output_item.done promoted into response.completed.output = (%v, %q), want (SealOK, %q)", st38UnkeyedPromoteOK, rec38.LastOutputSHA256, sha256Hex("ok"))
++		}
++		bigInt4500 := "1" + strings.Repeat("0", 4500)
++		st38HugeIntOK, rec38Big := runDone(t, "review-e1200001-2222-4333-8444-555555550081", "11111111-2222-4333-8444-555555559881", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_81","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m81","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","huge":` + bigInt4500 + `}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_81","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m81","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","huge":1e4500}]}]}]}}`},
++		})
++		if st38HugeIntOK != SealOK || rec38Big.LastOutputSHA256 != sha256Hex("ok") {
++			t.Fatalf("4501-digit pure JSON int vs 1e4500 = (%v, %q), want (SealOK, %q)", st38HugeIntOK, rec38Big.LastOutputSHA256, sha256Hex("ok"))
 +		}
 +	})
 +}

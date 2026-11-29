@@ -865,6 +865,13 @@ class _ExactJSONNumber:
         self.raw = raw
 
 
+def _parse_exact_json_int(raw: str) -> int | _ExactJSONNumber:
+    """小整数保留为 int 供协议索引字段校验，超长十进制整数保留原始文本避免 CPython 4300 位限制与 Go 分歧。"""
+    if len(raw) <= 100:
+        return int(raw)
+    return _ExactJSONNumber(raw)
+
+
 def _canonical_json_number(raw: str) -> str:
     """无损、不转浮点的精确十进制规范化，与 Go canonicalJSONNumber 逐字节一致。"""
     s = raw
@@ -1025,6 +1032,10 @@ def _record_and_check_tool_meta(
     tool_meta: dict[str, dict[str, str]],
     *,
     require_match_complete: bool = False,
+    unkeyed_done_call_ids: set[str] | None = None,
+    unkeyed_pending_call_ids: set[str] | None = None,
+    is_unkeyed_done: bool = False,
+    allow_unkeyed_done_promote: bool = False,
 ) -> bool:
     if item.get("type") == "message":
         return True
@@ -1033,7 +1044,21 @@ def _record_and_check_tool_meta(
             val = item[field]
             if not isinstance(val, str) or _utf8_len_exceeds(val) or (val != "" and not _is_non_blank_trimmed(val)):
                 return False
+    raw_cid = item.get("call_id")
+    has_cid = isinstance(raw_cid, str) and bool(raw_cid.strip())
     if item_key is None:
+        if has_cid:
+            if any(other_meta.get("call_id") == raw_cid for other_meta in tool_meta.values()):
+                return False
+            if unkeyed_done_call_ids is not None and raw_cid in unkeyed_done_call_ids:
+                return False
+            if unkeyed_pending_call_ids is not None and raw_cid in unkeyed_pending_call_ids:
+                return False
+            if is_unkeyed_done:
+                if unkeyed_done_call_ids is not None:
+                    unkeyed_done_call_ids.add(raw_cid)
+            elif unkeyed_pending_call_ids is not None:
+                unkeyed_pending_call_ids.add(raw_cid)
         return True
     meta = tool_meta.setdefault(item_key, {})
     for field in ("call_id", "name", "server_label", "container_id"):
@@ -1052,6 +1077,14 @@ def _record_and_check_tool_meta(
                 for other_k, other_meta in tool_meta.items():
                     if other_k != item_key and other_meta.get("call_id") == val:
                         return False
+                if unkeyed_pending_call_ids is not None and val in unkeyed_pending_call_ids:
+                    return False
+                if (
+                    not allow_unkeyed_done_promote
+                    and unkeyed_done_call_ids is not None
+                    and val in unkeyed_done_call_ids
+                ):
+                    return False
             meta[field] = val
     return True
 
@@ -1581,11 +1614,20 @@ class _SSEReadLimitError(Exception):
 
 
 class _HTTPStatusFramingError(http.client.HTTPException):
-    """已解析最终非 200 状态码后在定界/编码响应头处检出的协议错误，保留 status_code 以便报告。"""
+    """已解析最终非 200 状态码后在响应头读取或定界/编码校验处检出的协议错误，保留 status_code 以便报告。"""
 
-    def __init__(self, status_code: int, message: str):
+    def __init__(
+        self,
+        status_code: int,
+        message: str,
+        *,
+        exc_name: str = "HTTPException",
+        errno: int | None = None,
+    ):
         super().__init__(message)
         self.code = status_code
+        self.exc_name = exc_name
+        self.errno = errno
 
 
 def _is_valid_chunk_ext(raw: bytes) -> bool:
@@ -1934,29 +1976,59 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
             if status_code == 101:
                 raise http.client.HTTPException("unsupported 101 Switching Protocols")
 
+            is_final_non200 = status_code < 100 or status_code > 200
+
+            def _framing_err(
+                msg: str,
+                *,
+                exc_name: str = "HTTPException",
+                errno: int | None = None,
+                _code: int = status_code,
+                _non200: bool = is_final_non200,
+            ) -> http.client.HTTPException:
+                if _non200:
+                    return _HTTPStatusFramingError(_code, msg, exc_name=exc_name, errno=errno)
+                return http.client.HTTPException(msg)
+
             raw_headers: list[tuple[str, str]] = []
             te_headers: list[str] = []
             cl_headers: list[str] = []
             ce_headers: list[str] = []
             while True:
-                hline = fp.readline(http.client._MAXLINE + 1)
+                try:
+                    hline = fp.readline(http.client._MAXLINE + 1)
+                except (OSError, TimeoutError) as exc:
+                    if is_final_non200:
+                        raise _HTTPStatusFramingError(
+                            status_code,
+                            "error reading HTTP response headers",
+                            exc_name=type(exc).__name__,
+                            errno=getattr(exc, "errno", None),
+                        ) from exc
+                    raise
                 if len(hline) > http.client._MAXLINE:
+                    if is_final_non200:
+                        raise _HTTPStatusFramingError(status_code, "header line", exc_name="LineTooLong")
                     raise http.client.LineTooLong("header line")
                 if not hline:
+                    if is_final_non200:
+                        raise _HTTPStatusFramingError(status_code, "truncated HTTP response headers", exc_name="IncompleteRead")
                     raise http.client.IncompleteRead(b"")
                 total_hdr_bytes += len(hline)
                 if total_hdr_bytes > MAX_HTTP_HEADER_BYTES:
+                    if is_final_non200:
+                        raise _HTTPStatusFramingError(status_code, "header section", exc_name="LineTooLong")
                     raise http.client.LineTooLong("header section")
                 if hline == b"\r\n":
                     break
                 if not hline.endswith(b"\r\n"):
-                    raise http.client.HTTPException("malformed HTTP response header line ending")
+                    raise _framing_err("malformed HTTP response header line ending")
                 line = hline[:-2]
                 if not _TRAILER_FIELD_RE.fullmatch(line):
-                    raise http.client.HTTPException("malformed HTTP response header")
+                    raise _framing_err("malformed HTTP response header")
                 total_hdr_count += 1
                 if total_hdr_count > MAX_HTTP_HEADERS:
-                    raise http.client.HTTPException("too many HTTP response headers")
+                    raise _framing_err("too many HTTP response headers")
                 raw_name, raw_val = line.split(b":", 1)
                 hname = raw_name.decode("ascii")
                 hval = raw_val.decode("latin-1").strip(" \t")
@@ -1979,9 +2051,6 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
                     raise http.client.HTTPException("too many 1xx responses")
                 continue
             break
-
-        def _framing_err(msg: str) -> http.client.HTTPException:
-            return _HTTPStatusFramingError(status_code, msg) if status_code != 200 else http.client.HTTPException(msg)
 
         if http_minor == b"0" and te_headers:
             raise _framing_err("HTTP/1.0 forbids Transfer-Encoding")
@@ -2369,6 +2438,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             saw_failed_output_item = False
             saw_unkeyed_pending_item = False
             unkeyed_finalized_items: list[tuple[str, str | None]] = []
+            unkeyed_done_call_ids: set[str] = set()
+            unkeyed_pending_call_ids: set[str] = set()
             pending_item_ids: set[str] = set()
             pending_item_indices: set[int] = set()
             done_item_ids: set[str] = set()
@@ -2501,6 +2572,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     joined,
                                     object_pairs_hook=_no_duplicate_keys,
                                     parse_float=_ExactJSONNumber,
+                                    parse_int=_parse_exact_json_int,
                                     parse_constant=_reject_json_constant,
                                 )
                                 if _contains_surrogate(event):
@@ -2608,11 +2680,28 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 skey_inc = _canon_stream_key(eff_id, pos)
                                                 if skey_inc is not None:
                                                     seen_stream_keys.add(skey_inc)
+                                                allow_inc_promote = not (
+                                                    (eff_id is not None and (
+                                                        eff_id in finalized_item_ids
+                                                        or eff_id in failed_item_ids
+                                                        or eff_id in incomplete_item_ids
+                                                        or eff_id in completed_sub_item_ids
+                                                        or eff_id in pending_item_ids
+                                                    ))
+                                                    or pos in finalized_item_indices
+                                                    or pos in failed_item_indices
+                                                    or pos in incomplete_item_indices
+                                                    or pos in completed_sub_item_indices
+                                                    or pos in pending_item_indices
+                                                )
                                                 if not _record_and_check_tool_meta(
                                                     skey_inc,
                                                     it,
                                                     tool_meta_by_key,
                                                     require_match_complete=(it.get("status") in (None, "completed")),
+                                                    unkeyed_done_call_ids=unkeyed_done_call_ids,
+                                                    unkeyed_pending_call_ids=unkeyed_pending_call_ids,
+                                                    allow_unkeyed_done_promote=allow_inc_promote,
                                                 ):
                                                     detail = "response.incomplete 工具元数据冲突"
                                                     break
@@ -2783,11 +2872,24 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     detail = "response.completed 输出项增量归属冲突"
                                                     break
                                                 skey_comp = _canon_stream_key(eff_id, pos)
+                                                allow_comp_promote = not (
+                                                    (eff_id is not None and (
+                                                        eff_id in finalized_item_ids
+                                                        or eff_id in completed_sub_item_ids
+                                                        or eff_id in pending_item_ids
+                                                    ))
+                                                    or pos in finalized_item_indices
+                                                    or pos in completed_sub_item_indices
+                                                    or pos in pending_item_indices
+                                                )
                                                 if not _record_and_check_tool_meta(
                                                     skey_comp,
                                                     it,
                                                     tool_meta_by_key,
                                                     require_match_complete=True,
+                                                    unkeyed_done_call_ids=unkeyed_done_call_ids,
+                                                    unkeyed_pending_call_ids=unkeyed_pending_call_ids,
+                                                    allow_unkeyed_done_promote=allow_comp_promote,
                                                 ):
                                                     detail = "response.completed 工具元数据冲突"
                                                     break
@@ -2934,6 +3036,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         ev_item,
                                         tool_meta_by_key,
                                         require_match_complete=(ev_item.get("status") in (None, "completed")),
+                                        unkeyed_done_call_ids=unkeyed_done_call_ids,
+                                        unkeyed_pending_call_ids=unkeyed_pending_call_ids,
+                                        is_unkeyed_done=(skey_done is None),
+                                        allow_unkeyed_done_promote=False,
                                     ):
                                         detail = "SSE 输出项 done 工具元数据冲突"
                                         break
@@ -3103,15 +3209,19 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         detail = "已完成输出项重复出现 added 或状态回退"
                                         break
                                     skey_add = _canon_stream_key(eff_id, eff_idx)
+                                    if not _record_and_check_tool_meta(
+                                        skey_add,
+                                        ev_item,
+                                        tool_meta_by_key,
+                                        require_match_complete=False,
+                                        unkeyed_done_call_ids=unkeyed_done_call_ids,
+                                        unkeyed_pending_call_ids=unkeyed_pending_call_ids,
+                                        is_unkeyed_done=False,
+                                        allow_unkeyed_done_promote=False,
+                                    ):
+                                        detail = "SSE output_item.added 工具元数据冲突"
+                                        break
                                     if skey_add is not None:
-                                        if not _record_and_check_tool_meta(
-                                            skey_add,
-                                            ev_item,
-                                            tool_meta_by_key,
-                                            require_match_complete=False,
-                                        ):
-                                            detail = "SSE output_item.added 工具元数据冲突"
-                                            break
                                         if not _record_and_check_message_phase(
                                             skey_add,
                                             ev_item,
@@ -3871,6 +3981,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                         {"type": "function_call", "name": raw_name},
                                                         tool_meta_by_key,
                                                         require_match_complete=False,
+                                                        unkeyed_done_call_ids=unkeyed_done_call_ids,
+                                                        unkeyed_pending_call_ids=unkeyed_pending_call_ids,
                                                     ):
                                                         detail = "SSE 工具参数 done name 与已声明工具名冲突"
                                                         break
@@ -3977,12 +4089,23 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         already_finalized = (
                                             eff_id is not None and eff_id in prev_finalized_ids
                                         ) or (pos in prev_finalized_indices)
+                                        already_comp_sub_snap = (
+                                            eff_id is not None and eff_id in completed_sub_item_ids
+                                        ) or (pos in completed_sub_item_indices)
+                                        already_pending_snap = (
+                                            eff_id is not None and eff_id in prev_pending_ids
+                                        ) or (pos in prev_pending_indices)
                                         skey_snap = _canon_stream_key(eff_id, pos)
                                         if not _record_and_check_tool_meta(
                                             skey_snap,
                                             it,
                                             tool_meta_by_key,
                                             require_match_complete=(it.get("status") == "completed"),
+                                            unkeyed_done_call_ids=unkeyed_done_call_ids,
+                                            unkeyed_pending_call_ids=unkeyed_pending_call_ids,
+                                            allow_unkeyed_done_promote=not (
+                                                already_finalized or already_comp_sub_snap or already_pending_snap
+                                            ),
                                         ):
                                             detail = "非终态快照工具元数据冲突"
                                             bad_snap = True
@@ -4198,6 +4321,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     if p_id is not None:
                                                         done_item_ids.add(p_id)
                                             unkeyed_finalized_items.clear()
+                                            unkeyed_done_call_ids.clear()
                                     if bad_snap:
                                         break
                                 if ev_type in ("response.created", "response.queued", "response.in_progress") and not isinstance(raw_inner, dict):
@@ -4274,8 +4398,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             "error": {
                 "class": "http_error_body_protocol_error",
                 "length": 0,
-                "exception": "HTTPException",
-                "errno": None,
+                "exception": error.exc_name,
+                "errno": error.errno,
             },
         }
     except urllib.error.HTTPError as error:
