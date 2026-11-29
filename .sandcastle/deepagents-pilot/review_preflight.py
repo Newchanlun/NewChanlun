@@ -793,6 +793,26 @@ def _inferred_delta_item_type(ev_type: object, event: dict) -> str | None:
     return None
 
 
+class _ExactJSONNumber:
+    __slots__ = ("raw",)
+
+    def __init__(self, raw: str) -> None:
+        self.raw = raw
+
+
+def _canonical_json(obj: object) -> str:
+    if isinstance(obj, _ExactJSONNumber):
+        return obj.raw
+    if isinstance(obj, dict):
+        return "{" + ",".join(
+            f"{json.dumps(k, ensure_ascii=False)}:{_canonical_json(v)}"
+            for k, v in sorted(obj.items())
+        ) + "}"
+    if isinstance(obj, list):
+        return "[" + ",".join(_canonical_json(x) for x in obj) + "]"
+    return json.dumps(obj, ensure_ascii=False)
+
+
 def _unkeyed_done_fingerprint(item: dict) -> str:
     item_type = item.get("type")
     norm: dict[str, object] = {}
@@ -802,7 +822,43 @@ def _unkeyed_done_fingerprint(item: dict) -> str:
         if item_type == "reasoning" and k == "summary" and (v is None or v == []):
             continue
         norm[k] = v
-    return json.dumps(norm, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return _canonical_json(norm)
+
+
+def _record_and_check_message_phase(
+    item_key: str | None,
+    item: dict,
+    message_kind_by_key: dict[str, str],
+    *,
+    is_done: bool,
+) -> bool:
+    if item_key is None or item.get("type") != "message":
+        return True
+    raw_phase = item.get("phase")
+    if raw_phase is not None and not isinstance(raw_phase, str):
+        return False
+    phase = raw_phase or ""
+    role = item.get("role")
+    if role == "assistant":
+        if phase == "final_answer":
+            next_kind = "final_answer"
+        elif phase != "":
+            next_kind = "commentary"
+        elif is_done:
+            next_kind = "final_answer"
+        else:
+            next_kind = "any"
+    elif role is None and not is_done:
+        next_kind = "any"
+    else:
+        return True
+    prev_kind = message_kind_by_key.get(item_key)
+    if prev_kind is None or prev_kind == "any":
+        message_kind_by_key[item_key] = next_kind
+        return True
+    if next_kind == "any" or next_kind == prev_kind:
+        return True
+    return False
 
 
 def _canon_stream_key(eff_id: str | None, eff_idx: int | None) -> str | None:
@@ -1806,11 +1862,13 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             refusal_snap_seed_by_key: dict[str, dict[int, str]] = {}
             refusal_done_by_key: dict[str, dict[int, str]] = {}
             part_type_by_key: dict[str, dict[int, str]] = {}
+            message_kind_by_key: dict[str, str] = {}
             tool_meta_by_key: dict[str, dict[str, str]] = {}
             tool_deltas_by_key: dict[str, dict[str, list[str]]] = {}
             tool_prefix_by_key: dict[str, dict[str, str]] = {}
             tool_snap_seed_by_key: dict[str, dict[str, str]] = {}
             tool_done_by_key: dict[str, dict[str, str]] = {}
+            max_output_index: int | None = None
             stream_content_maps = (
                 text_deltas_by_key,
                 text_seed_by_key,
@@ -1823,6 +1881,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                 refusal_snap_seed_by_key,
                 refusal_done_by_key,
                 part_type_by_key,
+                message_kind_by_key,
                 tool_meta_by_key,
                 tool_deltas_by_key,
                 tool_prefix_by_key,
@@ -1879,6 +1938,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                 event = json.loads(
                                     joined,
                                     object_pairs_hook=_no_duplicate_keys,
+                                    parse_float=_ExactJSONNumber,
                                     parse_constant=_reject_json_constant,
                                 )
                                 if _contains_surrogate(event):
@@ -1985,6 +2045,14 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 ):
                                                     detail = "response.incomplete 工具元数据冲突"
                                                     break
+                                                if not _record_and_check_message_phase(
+                                                    skey_inc,
+                                                    it,
+                                                    message_kind_by_key,
+                                                    is_done=(it.get("status") in (None, "completed", "incomplete")),
+                                                ):
+                                                    detail = "response.incomplete 消息 phase 冲突"
+                                                    break
                                                 if not _item_matches_streamed_content(
                                                     skey_inc,
                                                     it,
@@ -2090,6 +2158,20 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             for it in raw_output
                                         ):
                                             detail = "response.completed 包含失败或未完成输出项"
+                                        elif len(raw_output) == 0:
+                                            if max_output_index is not None:
+                                                seen_done_idx = set(done_item_indices) | {
+                                                    item_id_to_idx[did]
+                                                    for did in done_item_ids
+                                                    if did in item_id_to_idx
+                                                }
+                                                if (
+                                                    any(i < 0 or i > max_output_index for i in seen_done_idx)
+                                                    or len(seen_done_idx) != max_output_index + 1
+                                                ):
+                                                    detail = "response.completed 空 output 存在索引缺口或未交付项"
+                                        elif max_output_index is not None and len(raw_output) <= max_output_index:
+                                            detail = "response.completed.output 长度小于已见最大 output_index"
                                         else:
                                             seen_finalized_ids = set()
                                             seen_finalized_indices = set()
@@ -2122,6 +2204,14 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     require_match_complete=True,
                                                 ):
                                                     detail = "response.completed 工具元数据冲突"
+                                                    break
+                                                if not _record_and_check_message_phase(
+                                                    skey_comp,
+                                                    it,
+                                                    message_kind_by_key,
+                                                    is_done=True,
+                                                ):
+                                                    detail = "response.completed 消息 phase 冲突"
                                                     break
                                                 if not _item_matches_streamed_content(
                                                     skey_comp,
@@ -2237,6 +2327,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         break
                                     eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
                                     eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
+                                    if eff_idx is not None:
+                                        max_output_index = eff_idx if max_output_index is None else max(max_output_index, eff_idx)
                                     if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps):
                                         detail = "SSE 输出项 done 增量归属冲突"
                                         break
@@ -2248,6 +2340,14 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         require_match_complete=(ev_item.get("status") in (None, "completed")),
                                     ):
                                         detail = "SSE 输出项 done 工具元数据冲突"
+                                        break
+                                    if not _record_and_check_message_phase(
+                                        skey_done,
+                                        ev_item,
+                                        message_kind_by_key,
+                                        is_done=(ev_item.get("status") in (None, "completed", "incomplete")),
+                                    ):
+                                        detail = "SSE 输出项 done 消息 phase 冲突"
                                         break
                                     if not _item_matches_streamed_content(
                                         skey_done,
@@ -2378,6 +2478,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         break
                                     eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
                                     eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
+                                    if eff_idx is not None:
+                                        max_output_index = eff_idx if max_output_index is None else max(max_output_index, eff_idx)
                                     if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps):
                                         detail = "SSE output_item.added 增量归属冲突"
                                         break
@@ -2406,6 +2508,14 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             require_match_complete=False,
                                         ):
                                             detail = "SSE output_item.added 工具元数据冲突"
+                                            break
+                                        if not _record_and_check_message_phase(
+                                            skey_add,
+                                            ev_item,
+                                            message_kind_by_key,
+                                            is_done=False,
+                                        ):
+                                            detail = "SSE output_item.added 消息 phase 冲突"
                                             break
                                         bad_seed = False
                                         if ev_item["type"] == "message" and isinstance(ev_item.get("content"), list):
@@ -2546,6 +2656,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         eff_idx = ev_idx if ev_idx is not None else (
                                             item_id_to_idx.get(ev_iid) if ev_iid is not None else None
                                         )
+                                        if eff_idx is not None:
+                                            max_output_index = eff_idx if max_output_index is None else max(max_output_index, eff_idx)
                                         if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps):
                                             detail = "SSE 增量事件归属冲突"
                                             break
@@ -2761,6 +2873,27 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 if not isinstance(raw_v, str):
                                                     detail = f"SSE 工具 done 缺少合法 {t_field}"
                                                     break
+                                                if (
+                                                    ev_type in ("response.function_call_arguments.done", "response.mcp_call_arguments.done")
+                                                    and "name" in event
+                                                    and event["name"] is not None
+                                                ):
+                                                    raw_name = event["name"]
+                                                    if (
+                                                        not isinstance(raw_name, str)
+                                                        or len(raw_name) > 256
+                                                        or (raw_name != "" and not _is_non_blank_trimmed(raw_name))
+                                                    ):
+                                                        detail = "SSE 工具参数 done name 非法"
+                                                        break
+                                                    if raw_name and not _record_and_check_tool_meta(
+                                                        skey,
+                                                        {"type": "function_call", "name": raw_name},
+                                                        tool_meta_by_key,
+                                                        require_match_complete=False,
+                                                    ):
+                                                        detail = "SSE 工具参数 done name 与已声明工具名冲突"
+                                                        break
                                                 d_chunks = tool_deltas_by_key.get(skey, {}).get(t_field)
                                                 if d_chunks is not None and "".join(d_chunks) != raw_v:
                                                     detail = f"SSE 工具 done 与增量 {t_field} 不一致"
@@ -2801,12 +2934,16 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     bad_snap = False
                                     prev_done_ids = set(done_item_ids)
                                     prev_done_indices = set(done_item_indices)
+                                    prev_pending_ids = set(pending_item_ids)
+                                    prev_pending_indices = set(pending_item_indices)
                                     prev_finalized_ids = set(finalized_item_ids)
                                     prev_finalized_indices = set(finalized_item_indices)
                                     prev_req_final_ids = prev_finalized_ids | set(failed_item_ids) | set(incomplete_item_ids)
                                     prev_req_final_indices = (
                                         prev_finalized_indices | set(failed_item_indices) | set(incomplete_item_indices)
                                     )
+                                    snap_seen_ids: set[str] = set()
+                                    snap_seen_indices: set[int] = set()
                                     snap_seen_final_ids: set[str] = set()
                                     snap_seen_final_indices: set[int] = set()
                                     snap_seen_comp_sub_ids: set[str] = set()
@@ -2832,6 +2969,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             bad_snap = True
                                             break
                                         eff_id = iid if iid is not None else idx_to_item_id.get(pos)
+                                        max_output_index = pos if max_output_index is None else max(max_output_index, pos)
+                                        if eff_id is not None:
+                                            snap_seen_ids.add(eff_id)
+                                        snap_seen_indices.add(pos)
                                         if not _migrate_stream_content_key(eff_id, pos, *stream_content_maps):
                                             detail = "非终态快照输出项增量归属冲突"
                                             bad_snap = True
@@ -2850,6 +2991,15 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             require_match_complete=(it.get("status") == "completed"),
                                         ):
                                             detail = "非终态快照工具元数据冲突"
+                                            bad_snap = True
+                                            break
+                                        if not _record_and_check_message_phase(
+                                            skey_snap,
+                                            it,
+                                            message_kind_by_key,
+                                            is_done=(it.get("status") in ("completed", "incomplete")),
+                                        ):
+                                            detail = "非终态快照消息 phase 冲突"
                                             bad_snap = True
                                             break
                                         if not _item_matches_streamed_content(
@@ -2976,6 +3126,20 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             else:
                                                 pending_item_indices.add(pos)
                                     if not bad_snap:
+                                        for pid in prev_pending_ids:
+                                            b_idx = item_id_to_idx.get(pid)
+                                            if pid not in snap_seen_ids and (b_idx is None or b_idx not in snap_seen_indices):
+                                                detail = "非终态响应快照遗漏进行中输出项"
+                                                bad_snap = True
+                                                break
+                                    if not bad_snap:
+                                        for pidx in prev_pending_indices:
+                                            b_id = idx_to_item_id.get(pidx)
+                                            if pidx not in snap_seen_indices and (b_id is None or b_id not in snap_seen_ids):
+                                                detail = "非终态响应快照遗漏进行中输出项"
+                                                bad_snap = True
+                                                break
+                                    if not bad_snap:
                                         promoted = _snapshot_covers_done_items(
                                             prev_req_final_ids,
                                             prev_req_final_indices,
@@ -3068,7 +3232,17 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                 (terminal == "response.completed" and status == "completed")
                 or (terminal == "response.incomplete" and status == "incomplete")
             ))
-            text = detail if isinstance(detail, str) else json.dumps(detail, ensure_ascii=False) if detail is not None else ""
+            text = (
+                detail
+                if isinstance(detail, str)
+                else json.dumps(
+                    detail,
+                    ensure_ascii=False,
+                    default=lambda o: o.raw if isinstance(o, _ExactJSONNumber) else str(o),
+                )
+                if detail is not None
+                else ""
+            )
             return {"http_status": response.status, "terminal": terminal, "status": status, "ok": ok,
                     "error": None if ok else _error_info(text)}
     except urllib.error.HTTPError as error:
