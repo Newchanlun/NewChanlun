@@ -56,6 +56,7 @@ NEXT_GATE_ENTRIES = (b"verification/runner/run.py", b"verification/precheck/prec
 CONTENT_ROOTS = (b"Chan", b"ChanTest", b"ChanChallenge", b"ChanDyn", b"ChanExplore")
 CONTENT_TOP = (b"Chan.lean", b"ChanExplore.lean")
 ROOT_NAMES = {r.decode() for r in CONTENT_ROOTS}
+TOOLCHAIN_ROOTS = {"Init", "Std", "Lean", "Lake"}
 SEGMENT = re.compile(rb"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 MODULE = re.compile(rb"[A-Za-z][A-Za-z0-9_]*")
 PACKAGE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
@@ -882,20 +883,43 @@ def manifest_packages(manifest):
     return packages
 
 
+def package_link(root, path):
+    target = os.readlink(path)
+    if os.path.isabs(target):
+        raise Fault("PACKAGES", path, "依赖包不允许绝对符号链接")
+    if (not inside(os.path.normpath(os.path.join(os.path.dirname(path), target)), root) or
+            not inside(os.path.realpath(path, strict=True), root)):
+        raise Fault("PACKAGES", path, "依赖包符号链接解析到包外")
+
+
+def check_package_links(path):
+    # 先于 Git 和 Lake 检查整个包（含 .git、源码、.lake），不跟随目录链接。
+    stack = [path]
+    while stack:
+        with os.scandir(stack.pop()) as entries:
+            for entry in entries:
+                if entry.is_symlink():
+                    package_link(path, entry.path)
+                elif entry.is_dir(follow_symlinks=False):
+                    stack.append(entry.path)
+
+
 def package_path(root, base, rel, field, *, no_links=False):
     if (not isinstance(rel, str) or not rel or bad_search_path(rel) or os.path.isabs(rel) or
             ".." in rel.split("/")):
         raise Fault("PACKAGES", base, f"{field} 必须是包内的相对路径，不能有 ..")
     path = os.path.join(base, rel)
+    current = base
+    for part in rel.split("/"):
+        current = os.path.join(current, part)
+        if stat.S_ISLNK(os.lstat(current).st_mode):
+            if no_links:
+                raise Fault("PACKAGES", current, f"{field} 不允许符号链接")
+            if os.path.isabs(os.readlink(current)):
+                raise Fault("PACKAGES", current, f"{field} 不允许绝对符号链接")
     real = os.path.realpath(path, strict=True)
     if not inside(real, root) or bad_search_path(real):
         raise Fault("PACKAGES", path, f"{field} 解析到包外或不能加入 Lean 搜索路径")
-    if no_links:
-        current = base
-        for part in rel.split("/"):
-            current = os.path.join(current, part)
-            if stat.S_ISLNK(os.lstat(current).st_mode):
-                raise Fault("PACKAGES", current, f"{field} 不允许符号链接")
     return real
 
 
@@ -904,8 +928,8 @@ def check_package_revision(path, rev):
     if not inside(os.path.realpath(entry, strict=True), path):
         raise Fault("PACKAGES", entry, ".git 入口解析到包外")
     try:
-        git_at = (b"-C", os.fsencode(path), b"rev-parse")
-        _, locations = git(None, *git_at, b"--show-toplevel",
+        git_at = (b"-C", os.fsencode(path), b"-c", b"advice.graftFileDeprecated=false")
+        _, locations = git(None, *git_at, b"rev-parse", b"--show-toplevel",
                            b"--absolute-git-dir", b"--git-common-dir")
     except Fault as e:
         raise Fault("PACKAGES", path, "不能读取依赖包 Git 工作树") from e
@@ -917,11 +941,25 @@ def check_package_revision(path, rev):
                        for p in paths[1:])):
         raise Fault("PACKAGES", path, "Git 工作树顶层不等于包根或 Git 元数据解析到包外")
     try:
-        _, head = git(None, *git_at, b"--verify", b"--quiet", b"HEAD")
+        _, kind = git(None, *git_at, b"cat-file", b"-t", rev)
+    except Fault as e:
+        raise Fault("PACKAGES", path, "不能读取依赖清单 rev") from e
+    if kind != b"commit\n":
+        raise Fault("PACKAGES", path, "依赖清单 rev 不是提交")
+    try:
+        _, head = git(None, *git_at, b"rev-parse", b"--verify", b"--quiet", b"HEAD")
     except Fault as e:
         raise Fault("PACKAGES", path, "不能读取依赖包 Git HEAD") from e
     if head.removesuffix(b"\n").lower() != rev:
         raise Fault("PACKAGES", path, "依赖缓存 HEAD 与清单 rev 不匹配")
+
+    try:
+        _, changes = git(None, b"--no-optional-locks", *git_at, b"-c", b"core.fsmonitor=false",
+                         b"status", b"--porcelain", b"--untracked-files=all", b"--", b".", b":!.lake")
+    except Fault as e:
+        raise Fault("PACKAGES", path, "不能核对依赖包 Git 工作树状态") from e
+    if changes:
+        raise Fault("PACKAGES", path, "依赖包 Git 工作树在 .lake 之外有修改或未跟踪文件")
 
 
 def toml_source_dirs(path, config):
@@ -940,7 +978,7 @@ def toml_source_dirs(path, config):
         return directory
 
     package_src = src_dir(path, parsed)
-    return [path, package_src, *(src_dir(package_src, lib) for lib in libs)]
+    return list(dict.fromkeys(src_dir(package_src, lib) for lib in libs)) if libs else [package_src]
 
 
 def raise_scan_error(error):
@@ -968,8 +1006,11 @@ def check_package_roots(caches):
         try:
             with os.scandir(path) as entries:
                 for entry in entries:
-                    if entry.name.partition(".")[0] in ROOT_NAMES:
+                    root = entry.name.partition(".")[0]
+                    if root in ROOT_NAMES:
                         raise Fault("PACKAGES", entry.path, "依赖缓存含与内容根重名的模块")
+                    if root in TOOLCHAIN_ROOTS:
+                        raise Fault("PACKAGES", entry.path, "依赖缓存含与工具链根重名的模块")
         except FileNotFoundError:
             continue  # 间接依赖可没有预编译目录；直接依赖的完整性在取料时另查。
         except OSError as e:
@@ -981,12 +1022,13 @@ def check_packages(ctx, packages):
     for name in direct:
         if name not in packages:
             raise Fault("PACKAGES", name, "直接依赖缺少清单版本")
-    caches, sources, dynamic = [], [], []
+    caches, sources, dynamic = {}, [], []
     for name, (rev, subdir, config_file) in packages.items():
         path = os.path.join(ctx.packages, name)
         if not os.path.isdir(path) or os.path.islink(path):
             raise Fault("PACKAGES", path, "依赖包必须是真实目录")
         try:
+            check_package_links(path)
             check_package_revision(path, rev)
             if subdir is not None:
                 path = package_path(path, path, subdir, "subDir", no_links=True)
@@ -1002,12 +1044,12 @@ def check_packages(ctx, packages):
                 sources.extend(toml_source_dirs(path, config))
             else:
                 dynamic.append(path)
+            cache = package_cache(path)
+            if name in direct and not has_package_file(cache, ".olean"):
+                raise Fault("PACKAGES", cache, "直接依赖包缺预编译 .olean")
+            caches[cache] = name
         except OSError as e:
             raise Fault("PACKAGES", path, "无法读取依赖包：%s" % type(e).__name__) from e
-        cache = package_cache(path)
-        if name in direct and not has_package_file(cache, ".olean"):
-            raise Fault("PACKAGES", cache, "直接依赖包缺预编译 .olean")
-        caches.append(cache)
     check_package_roots(caches)
     return caches, tuple(dict.fromkeys(sources)), dynamic
 
@@ -1150,7 +1192,7 @@ def step_fetch(ctx):
     ctx.content = sorted(rel for rel, _ in content)
     ctx.modules = [rel[:-5].replace("/", ".") for rel in ctx.content]
     ctx.lock = object_at(ctx, ctx.head, b"formal_math/statement-lock.json")
-    return [], "受信 %d 个文件，内容 %d 个模块，配置取自%s，%d 个依赖缓存 HEAD 匹配清单" % (
+    return [], "受信 %d 个文件，内容 %d 个模块，配置取自%s，%d 个依赖缓存 HEAD 匹配清单且工作树干净" % (
         len(trusted_files), len(content), source, len(packages))
 
 
@@ -1625,6 +1667,87 @@ def discover_source_dirs(package, roots, remaining):
     return found
 
 
+OLEAN_MAGIC = b"olean\x02\x01"
+OLEAN_VERSION_BYTES = 33
+OLEAN_GITHASH_BYTES = 41
+LEAN_NAME_PART = re.compile(r"«[^»]*»|[^.«]+")
+
+
+def cached_dependency_modules(caches, modules):
+    """与 Lean 按顶层名字选第一个缓存根的顺序一致，不把缺少的模块交给 Lake。"""
+    def metadata(path):
+        try:
+            return os.stat(path).st_mode
+        except FileNotFoundError:
+            if os.path.islink(path):
+                raise Fault("PACKAGES", path, "预编译路径的符号链接不可达")
+            return 0
+        except OSError as e:
+            raise Fault("PACKAGES", path, "不能读取预编译文件元数据") from e
+
+    for module in sorted(modules):
+        # Shape.lean 用 String.toName：引号内的点不是层级分隔符。
+        encoded = LEAN_NAME_PART.findall(module)
+        parts = [part[1:-1] if part.startswith("«") else part for part in encoded]
+        if (".".join(encoded) != module or not all(parts) or
+                any(part in {".", ".."} or "/" in part for part in parts)):
+            raise Fault("PACKAGES", module, "导入名不能安全映射到预编译模块路径")
+        root = parts[0]
+        if root in TOOLCHAIN_ROOTS:
+            continue
+        for cache, package in caches.items():
+            if not (stat.S_ISDIR(metadata(os.path.join(cache, root))) or
+                    metadata(os.path.join(cache, root + ".olean"))):
+                continue
+            path = os.path.join(cache, *parts) + ".olean"
+            mode = metadata(path)
+            if mode:
+                if not stat.S_ISREG(mode) or ":" in module:
+                    raise Fault("PACKAGES", path, "预编译文件不是普通文件或模块名不能用作 Lake 目标")
+                yield f"@{package}/+{module}", path
+            break
+
+
+def check_olean_header(path, version, githash):
+    # Lean 4.36 的固定头：7 字节标识、33 字节以 NUL 填充的版本、41 字节 Git 哈希字段。
+    expected = OLEAN_MAGIC + version.ljust(OLEAN_VERSION_BYTES, b"\0") + githash.ljust(OLEAN_GITHASH_BYTES, b"\0")
+    try:
+        with open(path, "rb") as stream:
+            header = stream.read(len(expected))
+    except OSError as e:
+        raise Fault("PACKAGES", path, "无法读取预编译 .olean 文件头") from e
+    if header != expected:
+        raise Fault("PACKAGES", path, "预编译 .olean 魔数、Lean 版本或 githash 与工具链不符")
+
+
+def verify_shape_cache(ctx, modules, remaining):
+    targets = dict(cached_dependency_modules(ctx.package_caches, modules))
+    if not targets:
+        return 0
+    bin_dir = os.path.join(ctx.prefix, "bin")
+    lean = os.path.join(bin_dir, "lean")
+    lake = os.path.join(bin_dir, "lake")
+    env = {"PATH": bin_dir + ":/usr/bin:/bin", "LANG": "C.UTF-8"}
+    p = call([lean, "--githash"], min(60, remaining()), "PACKAGES", "shape-cache", env=env)
+    githash = bytes(p.stdout).removesuffix(b"\n")
+    if p.returncode or not re.fullmatch(rb"[0-9a-f]{40}", githash):
+        raise Fault("PACKAGES", lean, "无法读取受信 Lean 的 githash")
+    for path in targets.values():
+        check_olean_header(path, ctx.toolchain_version.encode("ascii"), githash)
+
+    # 只给 Lake 三份已选配置，绝不挂载供形状审计读取的候选源码。
+    project = "/fm_cache_check"
+    lake_dir = project + "/.lake"
+    binds = [("--ro-bind", os.path.join(ctx.audited, name), project + "/" + name) for name in map(os.fsdecode, CONFIGS)]
+    binds += [("--size", str(TMPFS_BYTES)), ("--tmpfs", lake_dir),
+              ("--ro-bind", ctx.packages, lake_dir + "/packages")]
+    result = sandbox(ctx, [lake, "--no-build", "--no-cache", "build", *targets], binds, {}, project,
+                     remaining(), "PACKAGES", "shape-cache")
+    if result.returncode:
+        raise Fault("PACKAGES", ctx.packages, "Lake 预编译 trace 核验失败（退出 %d）" % result.returncode)
+    return len(targets)
+
+
 def step_shape(ctx):
     """先由 shape-plan 按模块制的导入规则算出每个文件在真实构建里加载的库模块，按集合分组；每组一个沙箱进程，
     只加载这组库导入（被审产物目录不在搜索路径上），只解析不精化。派生目标类语法节点的位置写成派生证书，
@@ -1657,7 +1780,9 @@ def step_shape(ctx):
         groups.setdefault(tuple(sorted(set(row[3]))), []).append(row[1])
     if planned != set(ctx.content):
         raise Fault("AUDITOR_OUTPUT", "shape-plan", "分组行与请求的文件不一一对应")
-    roots = {lib.partition(".")[0] for libs in groups for lib in libs}
+    libraries = {lib for libs in groups for lib in libs}
+    verified = verify_shape_cache(ctx, libraries, remaining)
+    roots = {lib.partition(".")[0] for lib in libraries}
     discovered = defaultdict(set)
     for package in ctx.package_dynamic:
         for root, dirs in discover_source_dirs(package, roots, remaining).items():
@@ -1685,8 +1810,11 @@ def step_shape(ctx):
         raise Fault("AUDITOR_OUTPUT", "shape", "有文件没有被任何一组审过")
     ctx.certificate = os.path.join(ctx.trusted_dir, "derived.json")
     write_files(ctx.trusted_dir, [("derived.json", budget.encoded_cert())])
-    return reds, "%d 个文件分 %d 组库导入，%d 条命令，%d 个派生目标类节点" % (
+    detail = "%d 个文件分 %d 组库导入，%d 条命令，%d 个派生目标类节点" % (
         len(ctx.content), len(groups), commands, len(budget.cert))
+    if verified:
+        detail += "；%d 个外部模块通过 Lake 只读缓存核验" % verified
+    return reds, detail
 
 
 # ---- 第 6 步：沙箱构建 ----

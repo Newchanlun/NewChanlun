@@ -194,18 +194,24 @@ def is_ancestor(repo, base, head):
             first = raw.find(b"\n")
             if first < 0 or not raw.startswith(b"tree "):
                 raise Fault("GIT", oid, "提交缺少 tree 首行")
+            tree_oid = raw[5:first]
+            if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):
+                raise Fault("GIT", oid, "提交的 tree 行无法解读")
+            parents = []
             pos = first + 1
             while raw.startswith(b"parent ", pos):
                 end = raw.find(b"\n", pos)
                 parent = raw[pos + 7:end]
                 if end < 0 or len(parent) != len(oid) or not OID.fullmatch(parent):
                     raise Fault("GIT", oid, "提交的 parent 行无法解读")
-                if parent == base:
-                    return True
+                parents.append(parent)
+                pos = end + 1
+            if base in parents:
+                return True
+            for parent in parents:
                 if parent not in seen:
                     seen.add(parent)
                     pending.append(parent)
-                pos = end + 1
     return False
 
 

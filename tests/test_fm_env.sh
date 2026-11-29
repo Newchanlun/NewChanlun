@@ -37,6 +37,44 @@ export FM_TOOLCHAIN_PREFIX=$temp/toolchain
 script=$project/scripts/fm_env.sh
 platform=$(uname -s)
 
+# 两个工具目标只差一个换行字节；哪一个被探测都会留下标记。
+bad_toolchain=$temp/bad-toolchain
+newline_dir=$temp/line$'\n'
+cr_dir=$temp/cr$'\r'
+mkdir -p "$bad_toolchain/bin" "$bad_toolchain/lib/lean" "$bad_toolchain/real" "$temp/line" "$newline_dir" "$cr_dir"
+for tool in "$bad_toolchain/real/lean" "$bad_toolchain/real/lean"$'\n'; do
+    cat > "$tool" <<'TOOL'
+#!/bin/sh
+printf '%s\n' "$0" >> "$FM_TEST_TOOL_MARKER"
+echo 'Lean (version 4.36.0, fixture)'
+TOOL
+    chmod +x "$tool"
+done
+ln -s ../real/lean$'\n' "$bad_toolchain/bin/lean"
+cp "$temp/toolchain/bin/lake" "$bad_toolchain/bin/lake"
+ln -s "$newline_dir" "$temp/temp-alias"
+shells=(/bin/bash)
+if [[ $platform == Darwin ]]; then shells+=(/bin/zsh); fi
+for shell in "${shells[@]}"; do
+    for variant in tool FM_TMPDIR TMPDIR cr; do
+        "$shell" -c '
+            unset FM_TMPDIR
+            export PATH="$2/caller-bin:$PATH" TMPDIR="$2" FM_TEST_TOOL_MARKER="$2/probed"
+            case "$3" in
+                tool) export FM_TOOLCHAIN_PREFIX="$2/bad-toolchain" ;;
+                FM_TMPDIR) export FM_TMPDIR="$4" ;;
+                TMPDIR) export TMPDIR="$4" ;;
+                cr) export FM_TMPDIR="$5" ;;
+            esac
+            before_tmp=$TMPDIR before_path=$PATH rc=0
+            source "$1" || rc=$?
+            [ "$rc" = 1 ] && [ "$TMPDIR" = "$before_tmp" ] && [ "$PATH" = "$before_path" ] &&
+                [ ! -e "$FM_TEST_TOOL_MARKER" ]
+        ' fm-test "$script" "$temp" "$variant" "$newline_dir" "$cr_dir"
+        printf 'PASS %s %s：拒绝 %s 路径，两个探针候选均未运行，TMPDIR/PATH 未改。\n' "$platform" "$shell" "$variant"
+    done
+done
+
 case $platform in
     Linux)
         (
@@ -97,6 +135,14 @@ esac
 linux_script=$project/scripts/fm_env_linux_fixture.sh
 sed -e 's|^  case $(/usr/bin/uname -s) in$|  case Linux in|' \
     -e 's|/home/workspace|"$FM_TEST_WORKSPACE"|g' "$script" > "$linux_script"
+# TMPDIR 表面没有换行，但最近现存祖先的物理路径含换行；不能先 mkdir。
+(
+    export FM_TMPDIR="$temp/temp-alias/never-created" FM_TEST_TOOL_MARKER="$temp/probed"
+    before_tmp=${TMPDIR-} before_path=$PATH rc=0
+    source "$linux_script" || rc=$?
+    [[ $rc == 1 && ${TMPDIR-} == "$before_tmp" && $PATH == "$before_path" && ! -e "$newline_dir/never-created" ]]
+)
+printf 'PASS %s：拒绝 TMPDIR 的物理换行路径，不创建目录或修改环境。\n' "$platform"
 for variant in readonly-fm readonly-tmp dangling-fm absent-fm writable-fm; do
     (
         unset FM_TMPDIR TMPDIR

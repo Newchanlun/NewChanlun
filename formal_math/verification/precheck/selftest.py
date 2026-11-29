@@ -616,6 +616,19 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
     repo.merge = git(repo.path, "commit-tree", root, "-p", sibling, "-p", green, "-m", "merge").strip().decode()
     repo.huge_mid = git(repo.path, "commit-tree", root, "-p", base, "-F", "-", data=b"x" * (1024 * 1024)).strip().decode()
     repo.huge_head = git(repo.path, "commit-tree", root, "-p", repo.huge_mid, "-m", "head").strip().decode()
+    repo.bad_ancestor = {}
+    for label, tree_line, extra_parent in (
+            ("tree OID 太短", b"bad", b""),
+            ("tree OID 不是十六进制", b"g" * len(root), b""),
+            ("命中基线后仍有畸形 parent", root, b"parent bad\n")):
+        body = b"tree " + tree_line + b"\nparent " + base.encode() + b"\n" + extra_parent + b"\nfixture\n"
+        mid = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally", "--stdin", data=body).strip().decode()
+        # commit-tree 会解读父对象；只替换合法头中的父提交，保证畸形对象只出现在中间。
+        good_body = git(repo.path, "cat-file", "commit", green)
+        bad_head = good_body.replace(b"\nparent " + base.encode() + b"\n", b"\nparent " + mid.encode() + b"\n", 1)
+        assert bad_head != good_body
+        repo.bad_ancestor[label] = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
+                                       "--stdin", data=bad_head).strip().decode()
     repo.merge_bytes = int(git(repo.path, "cat-file", "-s", repo.merge)) + max(
         int(git(repo.path, "cat-file", "-s", parent)) for parent in (sibling, green))
 
@@ -658,6 +671,9 @@ def special(script, repo, base, heads):
     expect("规则 1：基线不是祖先", run(script, [r, green, sibling, "proof/x"]), 2, {"NOT_ANCESTOR"})
     expect("规则 1：基线是后代", run(script, [r, green, base, "proof/x"]), 2, {"NOT_ANCESTOR"})
     expect("规则 1：基线等于被审", run(script, [r, base, base, "proof/x"]), 0, set())
+    for name, head in repo.bad_ancestor.items():
+        got = run(script, [r, base, head, "proof/x"])
+        expect("R19 祖先头：" + name, got, 2, {"GIT"}, not got[1])
     expect("无参数", run(script, []), 2, {"USAGE"})
     expect("多余参数", run(script, [r, base, green, "proof/x", "y"]), 2, {"USAGE"})
     expect("选项缩写", run(script, ["--trusted", r, base, green, "infra/x"]), 2, {"USAGE"})
@@ -887,6 +903,12 @@ MUTANTS = [
     ("R8 先遍历历史、后检查提交大小", '    check_commits(repo, [base, head], bad_kind="BAD_REV")\n', ""),
     ("R8 读提交正文前不检查提交大小", "    check_commits(repo, [commit])\n", ""),
     ("R8 去掉提交大小上限", "if size > MAX_COMMIT_BYTES:", "if False:"),
+    ("R19 祖先 tree 不查 OID 长度", "if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):",
+     r'if not re.fullmatch(rb"[0-9a-f]+", tree_oid):'),
+    ("R19 祖先 tree 不查十六进制", "if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):",
+     "if len(tree_oid) != len(oid):"),
+    ("R19 遇到基线父提交立即放行", "                parents.append(parent)\n",
+     "                if parent == base:\n                    return True\n                parents.append(parent)\n"),
     ("R18 中间提交没有单对象大小预检", "sizes = check_commits(repo, batch)",
      "sizes = {oid: size for oid, (_, size) in objects(repo, batch).items()}"),
     ("R18 去掉累计祖先提交数上限", "if total_commits > MAX_ANCESTOR_COMMITS:", "if False:"),
