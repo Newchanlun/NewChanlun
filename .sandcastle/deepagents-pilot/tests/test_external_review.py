@@ -3604,6 +3604,45 @@ def test_r45_proven_unsent_reuse_can_still_publish(lane, env, monkeypatch):
     assert lane.gateway.sent == ["pending", "success"] * 2
 
 
+@pytest.mark.parametrize(("state", "mode"), [("success", None), ("failure", "BLOCK"), ("error", "failed")])
+def test_r47_direct_terminal_without_intent_or_response_is_quarantined(lane, monkeypatch, state, mode):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    if mode is not None:
+        (folder.parent / "fake-mode").write_text(mode)
+    path = folder / "outcome.json"
+    effect = folder / "effects" / f"status-{state}.json"
+    response = folder / "status-success-response.json"
+    read_statuses = lane.gateway.statuses
+
+    def interrupt_readback(sha):
+        if lane.gateway.sent[-1:] == [state]:
+            raise KeyboardInterrupt
+        return read_statuses(sha)
+
+    with monkeypatch.context() as crash:
+        crash.setattr(lane.gateway, "statuses", interrupt_readback)
+        with pytest.raises(KeyboardInterrupt):
+            lane.review_pr(1810)
+    before = path.read_bytes()
+    assert "publication" not in module._read(path)
+    assert module._read(effect)["state"] == "pending"
+    assert response.exists() == (state == "success")
+    effect.unlink()
+    response.unlink(missing_ok=True)
+    assert read_statuses(target.head_sha)[0]["state"] == state
+    resume = dict(expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                  expected_run_id=target.run_id, publish_only=True)
+
+    for _ in range(2):
+        with pytest.raises(module.PublicationNeedsReconcile, match="须对账"):
+            lane.review_pr(1810, **resume)
+    assert lane.publication_needs_reconcile(asdict(target))
+    assert module._read(folder / "pending-publication-reconcile.json")["effect"] == f"status-{state}"
+    assert path.read_bytes() == before and not effect.exists() and not response.exists()
+    assert lane.gateway.sent == ["pending", state]
+
+
 @pytest.mark.parametrize("entry", ["initial", "resume"])
 @pytest.mark.parametrize("damage", ["pr_number", "target", "model"])
 def test_r45_direct_aggregate_requires_both_worker_bindings(lane, monkeypatch, entry, damage):

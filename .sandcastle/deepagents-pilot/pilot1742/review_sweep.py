@@ -220,6 +220,7 @@ class GitHubPort(Protocol):
     def open_pulls(self) -> OpenPullInventory: ...
     def committed_at(self, head: str) -> str: ...
     def pr(self, number: int) -> dict[str, Any]: ...
+    def status_history(self, sha: str) -> list[dict]: ...
     def review_status(self, number: int, state: dict[str, Any], runs: list[dict],
                       publisher: tuple[int, str]) -> str | None: ...
     def checks(self, number: int, state: dict[str, Any], bindings: dict[str, int | None],
@@ -350,9 +351,9 @@ class GhCli:
 
     def review_status(self, number: int, state: dict[str, Any], runs: list[dict],
                       publisher: tuple[int, str]) -> str | None:
-        return self._review_check(number, state, self._statuses(state["head"]), runs, publisher)
+        return self._review_check(number, state, self.status_history(state["head"]), runs, publisher)
 
-    def _statuses(self, sha: str) -> list[dict]:
+    def status_history(self, sha: str) -> list[dict]:
         endpoint = f"/commits/{external_review.parse_sha(sha)}/statuses"
         path = f"repos/{self.repository}{endpoint}?{urlencode(external_review.STATUS_PAGE_PARAMS)}"
         try:
@@ -367,7 +368,7 @@ class GhCli:
         if publisher is None or (bot := self._bot(publisher)) is None:
             return None
         try:
-            return publisher[0], bot, self._statuses(sha)
+            return publisher[0], bot, self.status_history(sha)
         except EvidenceInsufficient:
             return None
 
@@ -803,8 +804,13 @@ class Sweep:
         while newest is not None and newest is not row:
             run_id = newest["target"]["run_id"]
             # 旧 base 的无副作用 STALE 不占当前 base 的派审水位；不得遮掉更早但仍未决的轮次。
-            if (_run_state_path(self.folder, run_id, "reconcile.json").exists()
-                    or not self.lane.stale_without_publication(newest)):
+            if _run_state_path(self.folder, run_id, "reconcile.json").exists():
+                break
+            try:
+                if not self.lane.stale_without_publication(newest, self.github.status_history):
+                    break
+            except (EvidenceInsufficient, SourceUnreadable, IdentityError, OSError, ValueError, KeyError, TypeError):
+                # 历史不全也不能判定该轮无副作用；只阻断这个 PR，不占派发名额。
                 break
             runs.remove(newest)
             newest = newest_registration(runs)
@@ -1130,6 +1136,7 @@ class Sweep:
                 return {"action": "base-moved"}
             # 仍由执行决策区分暂缺证据与确证矛盾；不让旧轮发布遮蔽本轮。
             return {"action": "review-inspected"}
+        # 这里认回有收据的正式发布；旧 base STALE 即使没有收据，也由 decide 另核完整状态历史。
         published = any(_publication_binding(row) and row["outcome"].get("verdict") != "STALE" for row in head_runs)
         if published and publisher is None:
             raise EvidenceInsufficient("无法识别正式审查的发布身份")
@@ -1291,6 +1298,22 @@ def spawner(private_key: Path) -> Spawn:
     return spawn
 
 
+def _durable_resume_reconcile(folder: Path, number: int, head: str, attempt: int, resume: ResumeRun) -> bool:
+    try:
+        refusal = _run_state_path(folder, resume.run_id, "reconcile.json")
+        if refusal.exists() and _read(refusal) == _reconcile_record(number, head, attempt, resume):
+            return True
+        lane = ExternalReview(None, state_root=folder.parent)
+        key = external_review._run_key(REPOSITORY_ID, number, resume.base_sha, head, external_review.POLICY, attempt)
+        registered = _read(folder.parent / "runs" / key / "target.json")
+        target = external_review.ReviewTarget(**registered)
+        return (target.key == key and target.run_id == resume.run_id
+                and (resume.controller_code_head is None or target.controller_code_head == resume.controller_code_head)
+                and lane.publication_needs_reconcile(registered))
+    except (IdentityError, OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
     """子进程入口：复核冻结 head 和原生 auto-merge，未确认安全时不登记也不续发。"""
     parser = argparse.ArgumentParser(prog="pilot1742.review_sweep run-review")
@@ -1380,8 +1403,9 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
 
     result = external_review.main(command + _resume_args(resume), claim_resume=claim_resume,
                                   on_binding_reconcile=record_binding_refusal)
-    if result in (0, external_review.RECONCILE_EXIT):
-        # 已推进或已有明确对账分派。对账解除后不再被原派发的临时冷却阻挡。
+    if result == 0 or (result == external_review.RECONCILE_EXIT
+                       and _durable_resume_reconcile(folder, args.pr, args.expect_head, args.attempt, resume)):
+        # 只有完成或已有持久阻断才清冷却；暂态取证失败不让队首立即重派。
         _run_state_path(folder, resume.run_id, "dispatched.json").unlink(missing_ok=True)
     return result
 

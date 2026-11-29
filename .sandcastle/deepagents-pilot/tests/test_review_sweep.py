@@ -47,6 +47,9 @@ class FakeGitHub:
     def reuse_readback(self, head):
         return None
 
+    def status_history(self, head):
+        return self.lane.gateway.statuses(head)
+
     def _pr(self, number):
         return next(p for p in [self.lane.gateway.pr, *self.extra_pulls] if p["number"] == number)
 
@@ -180,17 +183,23 @@ def test_sweep_freeze_drift_only_on_main_leaves_no_stale_registration_and_launch
     assert acts(sweep.tick()) == ["done"]
 
 
-@pytest.mark.parametrize("evidence", ["none", "done-pending", "ambiguous", "published", "binding-reconcile"])
-def test_sweep_old_base_stale_bypasses_only_runs_without_remote_effects_or_reconcile(lane, evidence):
-    sweep, host, _ = make(lane)
+@pytest.mark.parametrize("evidence", ["none", "done-pending", "ambiguous", "published", "binding-reconcile",
+                                      "remote-only-pending", "history-unreadable", "unstable-history"])
+def test_sweep_old_base_stale_bypasses_only_runs_without_remote_effects_or_reconcile(lane, monkeypatch, evidence):
+    sweep, host, github = make(lane)
     old = lane.target(1810, 1)
     folder = lane.state_root / "runs" / old.key
     publisher = module.external_review.StatusPublisher(lane.gateway, old, folder, lane.state_root / "status-locks")
     outcome = {"run_id": old.run_id, "verdict": "STALE", "target": dataclasses.asdict(old)}
-    if evidence in ("done-pending", "published"):
+    if evidence in ("done-pending", "published", "remote-only-pending"):
         publisher.publish("pending")
         if evidence == "published":
             outcome["publication"] = publisher.publish("success")
+        if evidence == "remote-only-pending":
+            (folder / "effects" / "status-pending.json").unlink()
+            remote = lane.gateway.rows[0]
+            # 该轮只在旧记录中出现；读最新状态不够。
+            lane.gateway.rows.insert(0, {**remote, "id": remote["id"] + 1, "description": "另一轮"})
     elif evidence == "ambiguous":
         lane.gateway.fault = True
         with pytest.raises(module.external_review.EffectPending):
@@ -203,12 +212,27 @@ def test_sweep_old_base_stale_bypasses_only_runs_without_remote_effects_or_recon
     before = lane.status(1810)[0]
     new_base = _next_base_same_head(lane)
     lane.gateway.pr["base"]["sha"] = new_base
+    reads = []
+
+    def status_history(head):
+        reads.append(head)
+        if evidence == "history-unreadable":
+            raise module.EvidenceInsufficient("GitHub 状态暂不可读")
+        if evidence == "unstable-history":
+            raise module.external_review.StatusPaginationDrift("GitHub 状态分页不稳定")
+        return lane.gateway.statuses(head)
+
+    monkeypatch.setattr(github, "status_history", status_history)
 
     if evidence == "none":
         assert acts(sweep.tick()) == ["launch"]
         assert host.spawned == [(1810, 1, old.head_sha)]
         new = next(row for row in lane.status(1810) if row["target"]["base_sha"] == new_base)
         assert new["outcome"]["publication"]["state"] == "success"
+    elif evidence in ("history-unreadable", "unstable-history"):
+        [action] = sweep.tick()
+        assert action["action"] == "needs-reconcile" and action["run_id"] == old.run_id
+        assert not host.spawned and not lane.gateway.sent
     else:
         # 更晚的无副作用 STALE 也不能掩盖前轮已有状态或未决对账。
         later = lane.target(1810, 2)
@@ -219,6 +243,7 @@ def test_sweep_old_base_stale_bypasses_only_runs_without_remote_effects_or_recon
         [action] = sweep.tick()
         assert action["action"] == "needs-reconcile" and action["run_id"] == old.run_id
         assert host.spawned == [] and lane.gateway.sent == sent
+    assert reads and set(reads) == {old.head_sha}
     assert next(row for row in lane.status(1810) if row["target"]["run_id"] == old.run_id) == before
 
 
@@ -3189,13 +3214,14 @@ def test_overwritten_done_pending_is_held_by_run_and_frees_next_sweep(lane, monk
     assert mark == {"run_id": target.run_id, "effect": "status-pending", "status_id": pending["id"]}
     assert exits == [(1810, 4)] and journal.read_bytes() == before
     assert lane.gateway.sent == ["pending"] and not module._resume_marker(sweep.folder, target.run_id).exists()
+    assert not module._run_state_path(sweep.folder, target.run_id, "dispatched.json").exists()
     actions = sweep.tick()
     assert acts(actions) == ["needs-reconcile"] and launched(actions) == [1811]
     assert exits == [(1810, 4), (1811, 0)]
     assert lane.status(1811)[0]["outcome"]["publication"]["sha"] == next_head
 
 
-@pytest.mark.parametrize("work", ["review", "publish"])
+@pytest.mark.parametrize("work", ["review", "publish", "unstable-pagination"])
 def test_preclaim_app_error_cools_only_failed_run_and_preserves_resume(lane, monkeypatch, work):
     sweep, _, github = make(lane, max_running=1)
     next_head = _pull_pushed(lane, github, 1811, 1)
@@ -3208,11 +3234,22 @@ def test_preclaim_app_error_cools_only_failed_run_and_preserves_resume(lane, mon
         _leave_unsent_pass(lane, monkeypatch)
     target = lane.status(1810)[0]["target"]
     broken = True
+
     def read_pr(n):
-        if n == 1810 and broken:
+        if n == 1810 and broken and work != "unstable-pagination":
             raise _external_review.IdentityError("App PR 详情暂不可读")
         return copy.deepcopy(next_pr) if n == 1811 else original(n)
+
+    statuses = lane.gateway.statuses
+
+    def read_statuses(sha):
+        rows = statuses(sha)
+        if broken and work == "unstable-pagination" and sha == target["head_sha"]:
+            return rows + rows  # 跨页重复 ID；真实发布读端返回 4，不持久隔离。
+        return rows
+
     monkeypatch.setattr(lane.gateway, "get_pr", read_pr)
+    monkeypatch.setattr(lane.gateway, "statuses", read_statuses)
     stub_review_app(lane, monkeypatch)
     exits = []
     def spawn(number, attempt, head, log, resume):
@@ -3222,17 +3259,22 @@ def test_preclaim_app_error_cools_only_failed_run_and_preserves_resume(lane, mon
     sweep.spawn = spawn
     now = datetime.now(timezone.utc)
     sweep.now = lambda: now
+    action = "resume-review" if work == "review" else "resume-publish"
+    exit_code = module.external_review.RECONCILE_EXIT if work == "unstable-pagination" else 2
     first = sweep.tick()
-    assert acts(first) == [f"resume-{work}"] and acts(first, 1811) == ["queued"] and exits == [(1810, 2)]
+    assert acts(first) == [action] and acts(first, 1811) == ["queued"] and exits == [(1810, exit_code)]
     marker = module._resume_marker(sweep.folder, target["run_id"])
     assert not marker.exists()
+    assert not lane.publication_needs_reconcile(target)
+    assert not module._run_state_path(sweep.folder, target["run_id"], "reconcile.json").exists()
+    assert module._run_state_path(sweep.folder, target["run_id"], "dispatched.json").exists()
     second = sweep.tick()
     assert acts(second) == ["resume-dispatch-backoff"] and launched(second) == [1811]
-    assert exits == [(1810, 2), (1811, 0)] and not marker.exists()
+    assert exits == [(1810, exit_code), (1811, 0)] and not marker.exists()
     assert lane.status(1811)[0]["outcome"]["publication"]["sha"] == next_head
     broken = False
     now += module.timedelta(seconds=module.LAUNCH_BACKOFF_SECONDS)
-    assert acts(sweep.tick()) == [f"resume-{work}"]
+    assert acts(sweep.tick()) == [action]
     assert exits[-1] == (1810, 0) and marker.exists()
 
 
@@ -3373,6 +3415,50 @@ def test_legacy_seal_binds_entire_original_inventory(lane, change):
     assert acts(sweep.tick()) == ["needs-reconcile"] and host.spawned == []
     with pytest.raises(module.external_review.NeedsReconcile, match="封存基线|缺少登记原件"):
         lane.target(1810, 3)
+
+
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_r47_seal_only_waterline_prevents_legacy_reactivation_after_ledger_loss(lane, monkeypatch, capsys,
+                                                                               interrupted):
+    ext = module.external_review
+    target = lane.target(1810, 1)
+    path = lane.state_root / "runs" / target.key / "target.json"
+    legacy = module._read(path)
+    del legacy["registration_seq"]
+    module._save(path, legacy)
+    ledger, anchor = lane._registration_path(1810), lane._waterline_path(1810)
+    ledger.unlink()
+    anchor.unlink()  # 模拟升级前只有一份无序号原件，尚无封存。
+    assert lane._require_active(ReviewTarget(**legacy), lane._registration(1810)) == {target.run_id: 1}
+    preview = lane.seal_legacy(1810)
+    if interrupted:
+        save = ext._save
+
+        def interrupt_ledger_write(path, record):
+            if path == ledger:
+                raise OSError("登记账尚未写入")
+            save(path, record)
+
+        with monkeypatch.context() as crash:
+            crash.setattr(ext, "_save", interrupt_ledger_write)
+            with pytest.raises(OSError, match="登记账尚未写入"):
+                lane.seal_legacy(1810, preview["digest"])
+    else:
+        assert lane.seal_legacy(1810, preview["digest"]) == {**preview, "sealed": True}
+        assert module._read(ledger)["waterline"] == module._read(anchor)
+        ledger.unlink()
+    assert module._read(anchor)["legacy_seal"] == {k: v for k, v in preview.items() if k != "sealed"}
+    assert module._read(anchor)["max_reserved_seq"] == 0
+
+    with pytest.raises(ext.NeedsReconcile, match="登记账缺失"):
+        lane._require_active(ReviewTarget(**legacy), lane._registration(1810))
+    stub_review_app(lane, monkeypatch)
+    assert ext.main(["status", "--pr", "1810"]) == ext.RECONCILE_EXIT
+    assert json.loads(capsys.readouterr().out)["action"] == "needs-reconcile"
+    assert ext.main(["review-pr", "--pr", "1810", "--private-key", "/k", "--expect-head", target.head_sha,
+                     "--expect-base", target.base_sha, "--expect-run-id", target.run_id]) == ext.RECONCILE_EXIT
+    assert json.loads(capsys.readouterr().out)["action"] == "needs-reconcile"
+    assert module._read(path) == legacy and not lane.gateway.sent and not ledger.exists()
 
 
 def test_sealed_old_round_is_read_only_and_fresh_attempt_can_take_same_head(lane):
