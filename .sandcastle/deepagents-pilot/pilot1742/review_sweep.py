@@ -353,8 +353,13 @@ class GhCli:
         return self._review_check(number, state, self._statuses(state["head"]), runs, publisher)
 
     def _statuses(self, sha: str) -> list[dict]:
-        # _inventory 验全部 context 的 ID；不能在分页验证前缩成正式审查状态。
-        return self._inventory(f"repos/{self.repository}/commits/{external_review.parse_sha(sha)}/statuses?per_page=100")
+        endpoint = f"/commits/{external_review.parse_sha(sha)}/statuses"
+        path = f"repos/{self.repository}{endpoint}?{urlencode(external_review.STATUS_PAGE_PARAMS)}"
+        try:
+            return external_review.stable_status_pages(lambda page: self._read_page(path, page),
+                                                       self.repository, self.repository_id, endpoint)
+        except (subprocess.CalledProcessError, AttributeError, KeyError, TypeError, ValueError, IdentityError) as error:
+            raise EvidenceInsufficient(f"读不全 GitHub 分页：{endpoint}（{type(error).__name__}）") from error
 
     def reuse_readback(self, sha: str) -> tuple[int, str, list[dict]] | None:
         """仅用于排序的只读快照；实际沿用由 App 子进程重新核对。"""

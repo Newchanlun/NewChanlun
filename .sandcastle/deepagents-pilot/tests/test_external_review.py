@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import uuid
@@ -2359,6 +2360,7 @@ def _change_success_admission(gateway, change):
 
 @pytest.mark.parametrize("change", ["repository", "same-head", "draft", "superseded-pending", None])
 def test_success_gates_after_latest_pending_status_pagination(lane, monkeypatch, change):
+    monkeypatch.setitem(module.STATUS_PAGE_PARAMS, "per_page", 1)
     gateway = lane.gateway
     target = lane.target(1810, 1)
     publisher = StatusPublisher(gateway, target, lane.state_root / "runs" / target.key, lane.state_root / "status-locks")
@@ -2376,20 +2378,22 @@ def test_success_gates_after_latest_pending_status_pagination(lane, monkeypatch,
     def send(method, path, token, *, params):
         if path != endpoint:
             return read_page(method, path, token, params=params)
-        assert (method, token, params["per_page"]) == ("GET", "fixture", 100)
+        assert (method, token, params["per_page"]) == ("GET", "fixture", 1)
         page = params["page"]
         status_pages.append(page)
+        rows = statuses(target.head_sha)
+        if len(rows) == 1:
+            rows.append({**rows[0], "id": 100, "context": "ci-ok"})
         if page == 1:
             link = f'<https://api.github.com{endpoint}?page=2>; rel="next last"'
-            return httpx.Response(200, json=statuses(target.head_sha)[:1], headers={"Link": link})
+            return httpx.Response(200, json=rows[:1], headers={"Link": link})
         assert page == 2
-        if len(status_pages) == 4:  # 第二次分页才是最终 pending 验证，不是终态认回探测。
+        if len(status_pages) == 8:  # 第二组双遍分页才是最终 pending 验证。
             assert not repo_calls
-            if change == "superseded-pending":
-                latest = statuses(target.head_sha)[0]
-                return httpx.Response(200, json=[{**latest, "id": latest["id"] + 1, "context": "DeepAgents/Review"}])
             _change_success_admission(gateway, change)
-        return httpx.Response(200, json=statuses(target.head_sha)[1:])
+        if len(status_pages) in (6, 8) and change == "superseded-pending":
+            rows[1]["context"] = "DeepAgents/Review"
+        return httpx.Response(200, json=rows[1:])
 
     gateway.repo = module.REPOSITORY
     monkeypatch.setattr(gateway.client, "_request", read_setting)
@@ -2401,13 +2405,13 @@ def test_success_gates_after_latest_pending_status_pagination(lane, monkeypatch,
             publisher.publish("success")
         assert gateway.sent == ["pending"] and claims == []
         assert not (publisher.folder / "effects/status-success.json").exists()
-        assert status_pages == [1, 2, 1, 2]
+        assert status_pages == [1, 2] * 4
         assert bool(repo_calls) == (change != "superseded-pending")
     else:
         assert publisher.publish("success")["state"] == "success"
         assert gateway.sent == ["pending", "success"] and claims == [True]
-        assert status_pages == [1, 2, 1, 2, 1, 2]
-        assert repo_calls == [4, 4, 6, 6]
+        assert status_pages == [1, 2] * 6
+        assert repo_calls == [8, 8, 12, 12]
 
 
 @pytest.mark.parametrize("change", ["repository", "same-head", "draft"])
@@ -2998,6 +3002,7 @@ def test_legacy_single_registration_can_read_back_existing_terminal_without_pend
     ("other/check",),
 ])
 def test_success_requires_direct_pending_predecessor_across_pages(lane, monkeypatch, contexts):
+    monkeypatch.setitem(module.STATUS_PAGE_PARAMS, "per_page", 1)
     gateway = lane.gateway
     head = gateway.pr["head"]["sha"]
     endpoint = f"/repos/{module.REPOSITORY}/commits/{head}/statuses"
@@ -3146,7 +3151,8 @@ def test_registration_syncs_ledger_before_run_directory_failure_and_never_reuses
     path = restarted.state_root / "runs" / target.key / "target.json"
     assert target.registration_seq == 2
     anchor = restarted._waterline_path(1810)
-    assert calls[-10:] == [_inode(restarted.state_root), _inode(path.parent.parent), _inode(path), _inode(path.parent),
+    assert calls[-11:] == [_inode(restarted.state_root), _inode(path.parent.parent), _inode(path), _inode(path.parent),
+                           _inode(path.parent.parent),
                            _inode(restarted.state_root.parent), _inode(restarted.state_root), _inode(anchor),
                            _inode(anchor.parent), _inode(ledger), _inode(ledger.parent)]
     assert module._read(ledger)["commits"] == [module._registration_commit(asdict(target), path.read_bytes())]
@@ -3718,3 +3724,184 @@ def test_r45_registration_commit_anchor_ahead_requires_explicit_reconcile(lane, 
     assert module._read(anchor) == before
     assert lane.registration_status(1810)[1] == {first.run_id: 1, last: 2}
     assert not lane.gateway.sent
+
+
+def test_r46_status_page_shift_cannot_hide_the_intervening_status_after_success(lane, monkeypatch):
+    gateway = lane.gateway
+    head = gateway.pr["head"]["sha"]
+    endpoint = f"/repos/{module.REPOSITORY}/commits/{head}/statuses"
+    single_page, read_pulls = gateway.statuses, gateway.client._send
+    source, first_pass, pages = [], [], []
+    intervening_id = 999
+
+    def read_page(method, path, token, *, params):
+        if path != endpoint:
+            return read_pulls(method, path, token, params=params)
+        page = params["page"]
+        if gateway.sent[-1:] != ["success"]:
+            assert page == 1
+            return httpx.Response(200, json=single_page(head))
+        if not pages:
+            success, pending = single_page(head)
+            source.extend([{**success, "created_at": NEXT_STATUS_TIME, "updated_at": NEXT_STATUS_TIME},
+                           *[{"id": i, "context": "ci-ok"} for i in range(10, 109)],
+                           {**pending, "id": intervening_id, "state": "failure"}, pending])
+        part = source[(page - 1) * 100:page * 100]
+        pages.append(page)
+        if len(pages) <= 2:
+            first_pass.extend(part)
+        if len(pages) == 1:
+            source.pop(1)  # 首次跨页时，第二页首条失败状态移入已读的第一页。
+        headers = {"Link": f'<https://api.github.com{endpoint}?page=2>; rel="next last"'} if page == 1 else {}
+        return httpx.Response(200, json=part, headers=headers)
+
+    gateway.repo = module.REPOSITORY
+    monkeypatch.setattr(gateway.client, "_send", read_page)
+    monkeypatch.setattr(gateway, "statuses", lambda sha: ReviewGateway.statuses(gateway, sha))
+    with pytest.raises(module.PublicationNeedsReconcile, match="直接前驱"):
+        lane.review_pr(1810)
+    assert [r["state"] for r in module.review_status_history(first_pass)] == ["pending", "success"]
+    assert pages == [1, 2] * 3
+    [row] = lane.status(1810)
+    target = ReviewTarget(**row["target"])
+    mark = module._read(lane.state_root / "runs" / target.key / "pending-publication-reconcile.json")
+    assert mark["intervening_status_ids"] == [intervening_id]
+    assert "publication" not in row["outcome"] and lane.publication_needs_reconcile(row["target"])
+    assert gateway.sent == ["pending", "success"]
+
+
+def test_r46_status_page_stability_compares_full_rows_and_is_bounded(monkeypatch):
+    monkeypatch.setitem(module.STATUS_PAGE_PARAMS, "per_page", 1)
+    endpoint, calls = "/commits/fixture/statuses", []
+
+    def read_page(page):
+        calls.append(page)
+        if page == 1:
+            return [{"id": 2, "description": str(len(calls))}], (
+                f'<https://api.github.com/repos/{module.REPOSITORY}{endpoint}?page=2>; rel="next last"')
+        return [{"id": 1}], None
+
+    with pytest.raises(module.StatusPaginationDrift, match="连续两遍"):
+        module.stable_status_pages(read_page, module.REPOSITORY, module.REPOSITORY_ID, endpoint)
+    assert calls == [1, 2] * 4
+    calls.clear()
+    assert module.stable_status_pages(lambda p: (calls.append(p) or [{"id": 1}], None),
+                                      module.REPOSITORY, module.REPOSITORY_ID, endpoint) == [{"id": 1}]
+    assert calls == [1]
+
+
+def test_r46_registration_retry_syncs_existing_run_parent_before_committing(lane, monkeypatch):
+    runs = lane.state_root / "runs"
+    ledger, anchor = lane._registration_path(1810), lane._waterline_path(1810)
+    sync = module._fsync_dir
+
+    def fail_after_mkdir(path):
+        if path == runs:
+            [folder] = runs.iterdir()
+            assert folder.is_dir() and not list(folder.iterdir())
+            raise OSError("runs fsync failed")
+        sync(path)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(module, "_fsync_dir", fail_after_mkdir)
+        with pytest.raises(OSError, match="runs fsync failed"):
+            lane.target(1810, 1)
+    [folder] = runs.iterdir()
+    path = folder / "target.json"
+    assert not path.exists() and module._read(anchor)["committed_count"] == 0
+    assert module._read(ledger)["commits"] == []
+    calls = _track_fsync(monkeypatch)
+
+    target = lane.target(1810, 1)
+    assert target.key == folder.name and target.registration_seq == 2
+    assert calls[-9:] == [_inode(path), _inode(folder), _inode(runs), _inode(lane.state_root.parent),
+                          _inode(lane.state_root), _inode(anchor), _inode(anchor.parent),
+                          _inode(ledger), _inode(ledger.parent)]
+    assert module._read(anchor)["committed_count"] == 1
+    assert module._read(ledger)["commits"] == [module._registration_commit(asdict(target), path.read_bytes())]
+    assert not lane.gateway.sent
+
+
+@pytest.mark.parametrize("trace", ["process", "outcome", "empty-worker", "never-dispatched"])
+def test_r46_stale_reviewer_traces_require_original_launch_and_receipt(lane, env, trace):
+    stale = _legacy_auth_stale(lane)
+    worker = stale / MODELS[0]
+    path = stale / "outcome.json"
+    saved = module._read(path)
+    if trace != "outcome":
+        saved["reviews"] = saved["reviews"][1:]
+    else:
+        saved["reviews"][0]["model"] = "retired-reviewer"
+    module._save(path, saved)
+    if trace == "process":
+        assert (worker / "process.json").is_file()
+        (worker / "launch.json").unlink()
+        (worker / "receipt.json").unlink()
+    else:
+        shutil.rmtree(worker)
+        if trace == "empty-worker":
+            worker.mkdir()
+    _advance_main(lane, env)
+    original = lane.review_pr(1810)
+    assert len(original["reviews"]) == 2
+    _advance_main(lane, env)
+
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS"
+    if trace == "never-dispatched":
+        assert result["reused_from"]["run_id"] == original["run_id"]
+    else:
+        assert "reused_from" not in result and len(result["reviews"]) == 2
+
+
+@pytest.mark.parametrize("remote", ["success", "failure", "error", "unreadable", "incomplete", "unstable", "clean"])
+def test_r46_stale_requires_complete_remote_history_of_its_exact_old_run(lane, env, monkeypatch, remote):
+    stale = _legacy_auth_stale(lane)
+    outcome = module._read(stale / "outcome.json")
+    older = ReviewTarget(**outcome["target"])
+    assert not lane._has_terminal_publication_trace(stale, outcome)
+    _advance_main(lane, env)
+    original = lane.review_pr(1810)
+    assert len(original["reviews"]) == 2
+    _advance_main(lane, env)
+    gateway = lane.gateway
+    read, read_pulls = gateway.statuses, gateway.client._send
+    old_endpoint = f"/repos/{module.REPOSITORY}/commits/{older.head_sha}/statuses"
+    old_pages = []
+    [pending] = read(older.head_sha)
+    terminal = remote in ("success", "failure", "error")
+    status = remote if terminal else "failure"
+    description = module._status_description(older, status)
+    if not terminal:
+        description = description.replace(f"run={older.run_id} ", f"run={older.run_id}-other ")
+    historical = [*[{"id": i, "context": "ci-ok"} for i in range(10, 110)],
+                  {**pending, "id": 999, "state": status, "description": description}, pending]
+
+    def read_page(method, path, token, *, params):
+        if "/statuses" not in path:
+            return read_pulls(method, path, token, params=params)
+        page = params["page"]
+        if path != old_endpoint:
+            assert page == 1
+            return httpx.Response(200, json=read(path.split("/")[-2]))
+        old_pages.append(page)
+        if page == 1:
+            return httpx.Response(200, json=historical[:100], headers={
+                "Link": f'<https://api.github.com{old_endpoint}?page=2>; rel="next last"'})
+        if remote == "unreadable":
+            return httpx.Response(503)
+        if remote == "incomplete":
+            return httpx.Response(200, json=[])
+        if remote == "unstable":
+            return httpx.Response(200, json=[{**pending, "description": str(len(old_pages))}])
+        return httpx.Response(200, json=historical[100:])
+
+    gateway.repo = module.REPOSITORY
+    monkeypatch.setattr(gateway.client, "_send", read_page)
+    monkeypatch.setattr(gateway, "statuses", lambda sha: ReviewGateway.statuses(gateway, sha))
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS" and old_pages[:2] == [1, 2]
+    if remote == "clean":
+        assert result["reused_from"]["run_id"] == original["run_id"]
+    else:
+        assert "reused_from" not in result and len(result["reviews"]) == 2

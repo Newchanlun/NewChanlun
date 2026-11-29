@@ -3761,6 +3761,45 @@ def test_r43_sweep_quarantines_mixed_outcome_before_dispatch(lane):
     assert module._read(folder / "outcome-reconcile.json")["run_id"] == target.run_id
 
 
+def test_r46_restored_valid_outcome_stays_quarantined_in_sweep_and_manual_publish(lane, monkeypatch, capsys):
+    review = _external_review.module
+    with monkeypatch.context() as fault:
+        def interrupt(target, folder, publisher, result):
+            raise KeyboardInterrupt("valid outcome saved before publication")
+
+        fault.setattr(lane, "_publish_final", interrupt)
+        with pytest.raises(KeyboardInterrupt, match="valid outcome saved"):
+            lane.review_pr(1810)
+    [row] = lane.status(1810)
+    target = ReviewTarget(**row["target"])
+    folder = lane.state_root / "runs" / target.key
+    outcome = folder / "outcome.json"
+    saved = row["outcome"]
+    assert saved["verdict"] == "PASS" and "publication" not in saved
+    sweep, host, github = make(lane, run=False)
+    module._save(outcome, {**saved, "run_id": "not-this-run"})
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    marker = folder / "outcome-reconcile.json"
+    original_marker = marker.read_bytes()
+    module._save(outcome, saved)
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+
+    monkeypatch.setattr(review, "load_identity", lambda *args: None)
+    monkeypatch.setattr(review, "GitHubAppClient", lambda *args, **kwargs: nullcontext(
+        SimpleNamespace(verify=lambda: None)))
+    monkeypatch.setattr(review, "ReviewGateway", lambda client: lane.gateway)
+    monkeypatch.setattr(review, "ExternalReview", lambda gateway: lane)
+    assert review.main(["review-pr", "--pr", "1810", "--private-key", "/unused-fixture.pem", "--publish-only",
+                        "--expect-head", target.head_sha, "--expect-base", target.base_sha,
+                        "--expect-run-id", target.run_id]) == review.RECONCILE_EXIT
+    assert json.loads(capsys.readouterr().out)["action"] == "needs-reconcile"
+    with pytest.raises(review.OutcomeNeedsReconcile, match="已隔离"):
+        lane._publish_final(target, folder, SimpleNamespace(publish=lambda _: pytest.fail("publish called")), saved)
+    assert marker.read_bytes() == original_marker
+    assert module._read(outcome) == saved and not (folder / "effects" / "status-success.json").exists()
+    assert lane.gateway.sent == ["pending"] and not host.spawned and not github.calls
+
+
 def test_r44_missing_state_does_not_erase_observed_mount(lane, monkeypatch):
     github = FakeGitHub(lane)
     _more_pulls(lane, github, [1811])

@@ -209,6 +209,19 @@ def _read(path: Path) -> dict:
     return _parse_record(_read_bytes(path))
 
 
+def _outcome_quarantined(folder: Path) -> bool:
+    try:
+        (folder / "outcome-reconcile.json").lstat()
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def _require_unquarantined_outcome(folder: Path) -> None:
+    if _outcome_quarantined(folder):
+        raise OutcomeNeedsReconcile("本轮汇总已隔离，须对账")
+
+
 def _same_target(candidate: object, target: dict) -> bool:
     return (isinstance(candidate, dict) and candidate == target
             and all(type(candidate[key]) is type(value) for key, value in target.items()))
@@ -780,18 +793,36 @@ def _app_page(client: GitHubAppClient, endpoint: str, params: Mapping[str, Any],
         raise IdentityError("GitHub 返回了非 JSON 内容") from None
 
 
+STATUS_PAGE_PARAMS = {"per_page": 100}
+
+
+def stable_status_pages(read_page: Callable[[int], tuple[Any, str | None]], repository: str,
+                        repository_id: int | None, endpoint: str) -> list[dict[str, Any]]:
+    """跨页前移不一定产生重复 ID；多页须连续两遍完整有序内容一致。"""
+    previous: list[dict[str, Any]] | None = None
+    page_size = STATUS_PAGE_PARAMS["per_page"]
+    for _ in range(4):
+        items: list[dict[str, Any]] = []
+        pages = 0
+        for pages, part in enumerate(verified_pages(read_page, repository, repository_id, endpoint,
+                                                    STATUS_PAGE_PARAMS), 1):
+            if not isinstance(part, list) or len(part) > page_size or not all(isinstance(item, dict) for item in part):
+                raise IdentityError("GitHub 状态分页不是对象列表")
+            if pages > 1 and (len(items) != (pages - 1) * page_size or not part):
+                raise StatusPaginationDrift("GitHub 状态分页缺页内记录，整遍作废")
+            items.extend(part)
+        _require_unique_status_ids(items)
+        if (pages == 1 and previous is None) or items == previous:
+            return items
+        previous = items
+    raise StatusPaginationDrift("GitHub 状态分页未取得连续两遍一致的完整历史")
+
+
 class ReviewGateway(RepoGateway):
     def statuses(self, sha: str) -> list[dict[str, Any]]:
         endpoint = f"/commits/{parse_sha(sha)}/statuses"
-        params = {"per_page": 100}
-        items: list[dict[str, Any]] = []
-        for part in verified_pages(lambda page: _app_page(self.client, endpoint, params, page),
-                                   self.repo, self.client.identity.repository_id, endpoint, params):
-            if not isinstance(part, list) or not all(isinstance(item, dict) for item in part):
-                raise IdentityError("GitHub 状态分页不是对象列表")
-            items.extend(part)
-        _require_unique_status_ids(items)
-        return items
+        return stable_status_pages(lambda page: _app_page(self.client, endpoint, STATUS_PAGE_PARAMS, page),
+                                   self.repo, self.client.identity.repository_id, endpoint)
 
 
 def open_pull_head(pr: dict[str, Any]) -> str:
@@ -1067,6 +1098,7 @@ class StatusPublisher:
         def send() -> None:
             nonlocal check_unsent, written_id
             check_unsent = False  # Journal 已落发送意图，之后按原意图只读认回。
+            _require_unquarantined_outcome(self.folder)
             response = self.gateway.set_status(target.head_sha, CONTEXT, state, description)
             if state == "success":
                 status_id = response.get("id") if isinstance(response, dict) else None
@@ -1226,6 +1258,7 @@ class ExternalReview:
                 with _lock(folder):
                     path = folder / "target.json"
                     _save(path, asdict(target))
+                    _fsync_dir(folder.parent)  # 已存在的 run 目录可能来自上次未同步成功的 mkdir。
                     registration.commits.append(_registration_commit(asdict(target), _read_bytes(path)))
                     self._save_registration(number, registration)  # target 与父目录已同步，才提交登记。
         return target
@@ -1488,7 +1521,7 @@ class ExternalReview:
                 "entries": entries}
 
     def _competition_evidence(self, target: ReviewTarget, registered: dict, folder: Path, outcome: dict) -> dict:
-        """同补丁竞争轮从磁盘重取完结原件；已冻结摘要也不能代替存在性和绑定检查。"""
+        """同补丁竞争轮重验完结原件；STALE 还须核对旧 head 的远端历史。"""
         if (not _same_target(_read(folder / "target.json"), registered)
                 or outcome["run_id"] != target.run_id
                 or not self._outcome_target_matches(outcome.get("target"), registered)
@@ -1496,17 +1529,48 @@ class ExternalReview:
                 or self.publication_needs_reconcile(registered)
                 or self._reviewer_blocked({"target": registered, "outcome": outcome})):
             raise ValueError("竞争轮完结原件或绑定无效")
-        if outcome["verdict"] == "STALE" and self._has_terminal_publication_trace(folder, outcome):
+        stale = outcome["verdict"] == "STALE"
+        if stale and self._has_terminal_publication_trace(folder, outcome):
             raise ValueError("竞争轮 STALE 已有终态发布或发送痕迹，不能沿用")
+        reviewers = set(self._reviewers(folder))
+        recorded = {r["model"] for r in outcome.get("reviews", [])} if stale else set()
+        if any(not isinstance(m, str) or not re.fullmatch(r"[\w.-]+", m) or m in (".", "..") for m in recorded):
+            raise ValueError("竞争轮 STALE 的逐位裁定身份无效")
         receipts = {}
-        for model in self._reviewers(folder):
-            launch, receipt = (folder / model / name for name in ("launch.json", "receipt.json"))
-            if os.path.lexists(launch) or os.path.lexists(receipt):
+        for model in sorted(reviewers | recorded):
+            worker = folder / model
+            launch, receipt = worker / "launch.json", worker / "receipt.json"
+            if (os.path.lexists(launch) or os.path.lexists(receipt)
+                    or stale and (model in recorded or os.path.lexists(worker))):
                 raw = _read_bytes(receipt)
                 self._require_review_binding(target, registered, model, _read(launch), _parse_record(raw))
                 receipts[model] = _evidence_digest(raw)
+        if stale:
+            self._require_stale_without_remote_terminal(target)
         return {"completion": outcome["verdict"], "outcome_digest": _evidence_digest(outcome),
                 "publication": outcome.get("publication"), "receipts": receipts}
+
+    def _require_stale_without_remote_terminal(self, target: ReviewTarget) -> None:
+        try:
+            if self.gateway is not None:
+                statuses = self.gateway.statuses(target.head_sha)
+            else:
+                readback = self.reuse_readback(target.head_sha) if self.reuse_readback is not None else None
+                if readback is None:
+                    raise ValueError("缺正式 App 的历史读回")
+                statuses = readback[2]
+            terminal = False
+            for row in review_status_history(statuses):
+                state, description = row["state"], row["description"]
+                if (state not in ("pending", "success", "failure", "error")
+                        or description is not None and not isinstance(description, str)):
+                    raise ValueError("审查状态字段无效")
+                if state != "pending" and description and description.split(maxsplit=1)[:1] == [f"run={target.run_id}"]:
+                    terminal = True
+        except (IdentityError, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            raise ReviewEvidenceUnavailable("竞争轮 STALE 的远端状态历史不可核，不能沿用") from error
+        if terminal:
+            raise ValueError("竞争轮 STALE 的旧 head 留有该轮远端终态，不能沿用")
 
     @staticmethod
     def _has_terminal_publication_trace(folder: Path, outcome: dict) -> bool:
@@ -1668,9 +1732,8 @@ class ExternalReview:
         """只在执行入口持久记录确证的原件矛盾；暂缺证据与只读复验不改磁盘。"""
         run_id = registered["run_id"]
         marker = path.with_name("outcome-reconcile.json")
+        _require_unquarantined_outcome(path.parent)
         if not os.path.lexists(path):
-            if os.path.lexists(marker):
-                raise OutcomeNeedsReconcile("本轮缺少可核验汇总，须对账")
             return None
         try:
             saved = _read(path)
@@ -1995,6 +2058,7 @@ class ExternalReview:
         """最终发布门（新审汇总、中断续发、STALE 恢复共用）：在 PR 锁内确认同 head 没有更晚登记的
         attempt 再发布终态；有就记 STALE（原审查明细保留），由新 attempt 接手。"""
         with self._pr_lock(target.pr_number):
+            _require_unquarantined_outcome(folder)
             if self._superseded_on_head(target):
                 raise Stale("同 head 已有更晚登记的 attempt，本 run 结论不再发布")
             result["publication"] = publisher.publish(result["state"])
@@ -2531,26 +2595,17 @@ class ExternalReview:
             return {"target": target, "outcome": None, "needs_reconcile": True}
         except ReviewEvidenceUnavailable as error:
             return {"target": target, "outcome": None, "evidence_unavailable": str(error)}
-        if self._outcome_needs_reconcile(path.parent, target["run_id"]):
-            return {"target": target, "outcome": None, "needs_reconcile": True}
         return {"target": target, "outcome": outcome}
 
     def status(self, number: int) -> list[dict]:
         registration = self._registration(number)
         return [self._status_row(p, target, persist_reconcile=False) for p, target in registration.targets.items()]
 
-    @staticmethod
-    def _outcome_needs_reconcile(folder: Path, run_id: str) -> bool:
-        try:
-            return _read(folder / "outcome-reconcile.json").get("run_id") == run_id
-        except FileNotFoundError:
-            return False
-
     def publication_needs_reconcile(self, registered: dict) -> bool:
         """检查当前 run 的汇总绑定、挂起写或已确认后被覆盖的状态。"""
         target = ReviewTarget(**registered)
         folder = self.state_root / "runs" / target.key
-        if self._outcome_needs_reconcile(folder, target.run_id):
+        if _outcome_quarantined(folder):
             return True
         try:
             mark = _read(folder / "pending-publication-reconcile.json")
