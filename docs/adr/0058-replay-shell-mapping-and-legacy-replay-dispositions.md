@@ -2,7 +2,7 @@
 
 > #1742 迁移说明：本文对三份历史纪律的引用已退役，原文及当时行号按 `.chanlun/review-results/ARCHIVE-INDEX.md`「三份历史纪律」恢复。现行产品名分见 ADR 0004「现行名分与现役线」；通用交付见 `.sandcastle/docs/graph-engineering.md`「交付与关票」及 `.sandcastle/CODEX-CHILD.md`。历史取证文字保留，不作为要求新报告入 Git 的现役入口。 本次保留 AT-14 的具名 schema、报告路径、绑定 #1304 与全部产品验收义务；更改该专用报告合同需要 #1304/#1418 的消费者迁移依据，本批不据通用归档规则改写它。
 
-> 正本：本文件是 #1550（FU-19）#1304 回放外壳与唯一 launcher `production_session` 之间的 seam、外壳输出合同映射、旧回放件终态表、#1528/#1607 处置与 AT-14 实体报告（`at14-report/1`）载体、路径和判定口径的正本。
+> 正本：本文件是 #1550（FU-19）#1304 回放外壳与唯一 launcher `production_session` 之间的 seam、外壳输出合同映射、旧回放件终态表、#1528/#1607 处置与 AT-14 实体报告（`at14-report/1`）载体、路径和判定口径的正本；#2127 的现行正式多臂合同见裁定五，采用 `at14-report/2`。
 > 最后裁定：#1550（FU-19，2026-10-31，#1323 Notes N-1 预授权 T 类判定）
 > 受影响代码清单：见本文「受影响票与 blocking 边变化」节（`rust/src/bin/production_session.rs:25-26`、`rust/src/bin/x_execution_session.rs:22/:55`、`rust/src/bin/replay_compare.rs:94`、`rust/src/trading/replay_comparator.rs:151`、`rust/src/trading/replay.rs`、`rust/tests/replay_compare_test.rs`、`scripts/replay_compare.sh`、`.github/workflows/ci.yml:516-523`；实施归 #1769、#1381、#1411、#1413、#1418）
 
@@ -44,7 +44,7 @@
 **输出合同（A）**
 - `docs/adr/0038-dual-run-determinism-recovery-seek-asknown.md:49-54` 定六面：1 S 结构快照；2 各重 B 账（Voice、TStage latch 值与转换历史、筹码、毛账、cost_remaining）；3 E 责任；4 订单/成交原件（epoch、身份、前后状态、cause 链）；5 物理持仓（场所回报与内部投影对账）；6 外效历史。
   - `:56`：「checkpoint 取每 bar 收盘后、下一 bar 开盘前」，批内顺序为 `Unknown`。
-  - `:60`：「launcher 启动时检测上次 checkpoint，从该点加载六面快照并重放至当前 bar；杀停等同未完成 bar 的全部外效未发生，S/B/E 回退到上一 checkpoint。」
+  - `:60`：「launcher 启动时检测上次 checkpoint，从该点加载六面快照并重放至当前 bar；杀停等同未完成 bar 的全部外效未发生，S/B/E 回退到上一 checkpoint。」这是原裁定的恢复口径；现行仅 `simulation` 沿用未完成 bar 的解释，非模拟按 ADR 0038:138。
   - `:74`：evidence_class 三值；「simulation 产出不进 TStage 触闸计数」。
 - #1340 body `:323`（C08.6）：「AsKnown 使用实际 S/E/B/X 记录和依赖向量；恢复的晚到应用不能回填为故障当时已处理。RecomputedWithRevision 独立命名并绑定输入/规则，不冒充当时可知。」`:338`（C09.9）：「B 恢复重放原归属应用，不从场所净仓重建成本」。`:347`（C10.4）：「比较完整结构关系、逐重状态/毛账、责任、命令/回报/分配和 AsKnown……禁止只比较最终净仓。」
 - `docs/adr/0056-three-mode-shared-core-adapter-boundary.md:70`：「比较面与时点：ADR 0038:49-54 六面全部字段……各面导出按（域, `event_id`）排序」。`:59`：「一个会话只有一个 `evidence_class`，也只有一个外部事实源」。
@@ -52,7 +52,7 @@
 - `CONTEXT.md:451`：「`TStage` latch 只投影 campaign 内达标事件史（AsKnown 不回填）」。
 
 **判定口径与报告（A / B）**
-- ADR 0038 `:84`：「任一 H1–H4 的 diff 非空 ⟹ FAIL 并留档……四项全空 ⟹ PASS。」`:88-91` 是四个 cargo test 名：`dual_run_determinism_h1`、`recovery_after_kill_h2`、`seek_no_future_leak_h3`、`asknown_evidence_segregation_h4`。`:94`：「TB-11 整图验收包含 H1–H4 四项 oracle 的实际运行证据」。
+- ADR 0038 `:84`：「任一 H1–H4 的 diff 非空 ⟹ FAIL 并留档……四项全空 ⟹ PASS。」此为原报告判据，正式多臂按裁定五第 5 条。`:88-91` 是四个 cargo test 名：`dual_run_determinism_h1`、`recovery_after_kill_h2`、`seek_no_future_leak_h3`、`asknown_evidence_segregation_h4`。`:94`：「TB-11 整图验收包含 H1–H4 四项 oracle 的实际运行证据」。
 - ADR 0052 `:288-291`：FU-14 判据 (a)–(d)，四条都是二值。
 - #1340 body `:434`：「现有对拍仅信号面硬断言、PASS 可含 inconclusive、同进程第二实例恢复、忽略测试或缺依赖跳过，都不能计作本 SPEC 通过」。`:436`：「新增一个从正式 launcher 启动的完整会话测试夹具……使用两个独立新进程双跑及真正杀进程/重启……不继承旧 expected/advisory 规则掩盖差异」。`:438`：「运行报告保存输入/schema/构建/政策/能力 hash、实际负载、故障与调度序列、完整输出、未执行项以及独评绑定面」。`:426` 是 AT-14 行。
 - #1418 body :11：「报告至少含输入/schema/构建/规则/模型/政策/能力hash、实际负载、故障与调度、三面及完整域差异、未跑项、证据与独评绑定，不能只输出信号计数」。:12：「验收报告器和生产改动触发的回归锁有真实代码/CI或项目既定载体及失败负对照」。:13：「报告明确只证明有界受测域」。
@@ -107,7 +107,7 @@
 4. `theta_accept.rs:27` 的「`<SYMBOL>.md + summary.md`」只借「人读 md + 机器数据」的双形式，不借它的比较面。
 
 ### Q5 判定口径（A，沿用）
-沿用 ADR 0038:84、ADR 0052:288-291 (a)–(d)、#1340 :434/:436。详见裁定五第 5 条。
+沿用 ADR 0038:84、ADR 0052:288-291 (a)–(d)、#1340 :434/:436。此为 #1550 原口径；现行正式多臂以裁定五第 5 条为准。
 
 ### Q6 实施归属（A，沿用）
 #1381 负责输入与 profile 装载，#1399 负责 seek/AsKnown，#1411 负责双进程与恢复，#1418 负责报告器与回归锁（#1304 评论 5596451156 / 6245981746）。本票只裁映射。
@@ -146,24 +146,24 @@
 ### 一、#1304 外壳的 seam：包括什么、不包括什么 `[新缠论:推论]`（ADR 0039 裁定三与 ADR 0052 裁定三的组合）
 
 1. **#1304 外壳由三件非主干物组成**：
-   - (a) 只限 `simulation` 臂（H1–H3 的模拟臂与 H4 的模拟臂）：一份 `production-session-manifest/1`（`production_session.rs:25`）和一份 `history-input-profile/1` 的静态输入段（ADR 0052:271，两份的 `evidence_class` 均固定为 `simulation`）；
+   - (a) 只限 `simulation` 臂（H1–H3 的模拟臂与 H4 的模拟臂）：一份 `production-session-manifest/1`（`production_session.rs:24`）和一份 `history-input-profile/1` 的静态输入段（ADR 0052:271，两份的 `evidence_class` 均固定为 `simulation`）；
    - (b) #1340 :436 要求的「从正式 launcher 启动的完整会话测试夹具」（两个独立新进程，真杀进程、真重启）；
    - (c) 供 #1418 报告器汇总的 `simulation` 臂取证接口。
    三件都只调用 `production_session`，不包含任何 `main`、runner、引擎、分类或账本代码。
 2. **外壳不是**：不是新 bin；不是 `*_launcher.py` 或 shell 包装里的判定逻辑；也不是 `theta_replay`、`theta_accept`、`replay_compare`、`MinimalEngine`、`ThetaPiStream`、`run_theta_v0_pi` 中的任何一个（ADR 0039:276；chong-traceability.md:11）。允许存在的 shell/CI 包装只做 exec 转发，不读结果，也不判定。
-3. **调用形式**：#1304 夹具只走 `simulation`，由 `production_session` 加载第 1 条 (a) 的 manifest 与 profile 的启动快照。由此装配受控撮合 adapter（ADR 0039:280）、`logical-bar/1` 时钟（ADR 0056:52）、`fault_schedule`（ADR 0052:300）和 `launcher-sched/sequential/1`（ADR 0052:301）；时钟与 evidence_class 不符时，在拉起任何域之前以 `InvalidDomain` 退出（ADR 0056:53）。`dry-run` 不是 evidence_class，回放/AT-14 路径不得出现它；报告器遇到即拒收。它在 launcher 里的存废不在本票裁，作冲突登记转 #1769。H4 的 `experiment` 臂及本类 H2 连续臂／恢复臂另走独立的正式 `experiment` 会话入口；`production` 类 H2 连续臂／恢复臂另走独立的正式 `production` 会话入口。两类仍由 `production_session` 启动但不经 #1304 夹具；由独立监督器按 ADR 0038:202–206 放行、签认并归档该臂实有的进程树和启动前输入／配置承诺，核到实际消费字节和逐域启动回执。
-4. **输入协议**：#1304 夹具只接第 1 条 (a) 的两份 `simulation` 输入，运行后才封存含轨迹的终态 `history-input-profile/1`。两类独立入口各自加载获准的正式 manifest 和配置、场所连接及账户边界（ADR 0039:280-282），不装历史撮合器、不伪造或加载 `history-input-profile/1`；运行后将实际场所原件、账户状态及调用绑定与独立监督签认一并封存为该臂证据；H2 另核其外部验收计划及独立记录的真实故障触发和恢复，连续臂声明空计划、实测 0 故障。p123 列式 dump、replay CLI 对象数组、`scripts/replay_compare.sh` 的协议断裂（#1304 评论 6245981746）不修复，标「协议已断、仅诊断」。
+3. **调用形式**：#1304 夹具只走 `simulation`，由 `production_session` 加载第 1 条 (a) 的 manifest 与 profile 的启动快照。由此装配受控撮合 adapter（ADR 0039:282）、`logical-bar/1` 时钟（ADR 0056:52）、`fault_schedule`（ADR 0052:300）和 `launcher-sched/sequential/1`（ADR 0052:301）；时钟与 evidence_class 不符时，在拉起任何域之前以 `InvalidDomain` 退出（ADR 0056:53）。`dry-run` 不是 evidence_class，回放/AT-14 路径不得出现它；报告器遇到即拒收。它在 launcher 里的存废不在本票裁，作冲突登记转 #1769。H4 的 `experiment` 臂及本类 H1 连续双臂、H2 连续臂／恢复臂另走独立的正式 `experiment` 会话入口；`production` 类 H1 连续双臂、H2 连续臂／恢复臂另走独立的正式 `production` 会话入口。两类仍由 `production_session` 启动但不经 #1304 夹具；由独立监督器按 ADR 0038:202–206 放行、签认并归档该臂实有的进程树和启动前输入／配置承诺，核到实际消费字节和逐域启动回执。
+4. **输入协议**：#1304 夹具只接第 1 条 (a) 的两份 `simulation` 输入，运行后才封存含轨迹的终态 `history-input-profile/1`。两类独立入口各自加载获准的正式 manifest 和配置、场所连接及账户边界（ADR 0039:280-282），不装历史撮合器、不伪造或加载 `history-input-profile/1`；运行后将实际场所原件、账户状态及调用绑定与独立监督签认一并封存为该臂证据；H1 双臂和 H2 连续参照各自绑定空的外部验收故障计划，监督器核实 0 故障；H2 恢复臂另核其外部验收计划及独立记录的真实故障触发和恢复。p123 列式 dump、replay CLI 对象数组、`scripts/replay_compare.sh` 的协议断裂（#1304 评论 6245981746）不修复，标「协议已断、仅诊断」。
 
 ### 二、输出合同：票面五个词对应的已裁对象（沿用 A，不新立对象）
 
 | 票面词 | 对应的正本对象 | 出处 |
 |---|---|---|
-| 逐重状态 | ADR 0038 面 2：Voice、TStage latch 值与转换历史、筹码、cost_remaining（逐重） | ADR 0038:50；CONTEXT.md:451 |
+| 逐重状态 | ADR 0038 面 2：Voice、TStage latch 值与转换历史、筹码、cost_remaining（逐重） | ADR 0038:50；CONTEXT.md:467 |
 | 毛账 | ADR 0038 面 2「毛账」 | ADR 0038:50 |
 | 订单/成交 | ADR 0038 面 4：订单/成交原件（epoch、身份、前后状态、cause 链），含 `ModelOrderUnspecified` 终态事件 | ADR 0038:52；ADR 0052:280 |
 | 持仓 | ADR 0038 面 5：物理持仓（场所回报与内部投影对账） | ADR 0038:53 |
-| 恢复 | ADR 0038 checkpoint 语义（每 bar 收盘后；杀停等于未完成 bar 的外效未发生）加 C09.9 各域恢复次序；用 H2 oracle 验 | ADR 0038:56/:60；#1340 :338 |
-| AsKnown | ADR 0038:74 分证（simulation 产出不进 TStage 触闸计数）、latch 不回填，加 C08.6（`RecomputedWithRevision` 独立命名、另列）；用 H3/H4 oracle 验 | ADR 0038:74；CONTEXT.md:451；#1340 :323 |
+| 恢复 | 每 bar 收盘后作 checkpoint，按 C09.9 各域次序恢复，用 H2 oracle 核验。`simulation` 按现行修订以未完成 bar 外效未发生重跑，`unexplained_diff == []` 才能通过，已核证恢复差异归 `certified_recovery_diff`。非模拟（`experiment`／`production`）不得把杀停等同于未完成 bar 外效未发生：保留 checkpoint 后全部已提交事实、应用、调用占有和外部责任，核真实已提交外效及恢复对账；未知按最大责任保留，丢失已提交外效一律 FAIL | ADR 0038:56/:60（checkpoint／模拟旧文）；ADR 0038:136–139（现行恢复，非模拟见 ADR 0038:138）；#1340 :338 |
+| AsKnown | ADR 0038:74 分证（simulation 产出不进 TStage 触闸计数）、latch 不回填，加 C08.6（`RecomputedWithRevision` 独立命名、另列）；用 H3/H4 oracle 验 | ADR 0038:74；CONTEXT.md:467；#1340 :323 |
 
 补充约束：面 1、3、6 也不得缺（ADR 0056:70「六面全部字段」）；各面导出按（域, `event_id`）排序，批内顺序不比（ADR 0038:56）；禁止只比最终净仓（#1340 :347）。序列化载体格式归 #1411/#1418 实施，本票不裁。
 
@@ -189,15 +189,15 @@
 
 ### 五、AT-14 实体报告 `[新缠论:选择]`
 
-1. **产出者**：#1418 报告器在正式报告汇总层写出报告。原格式报告仍在第一条第 1 项 (b) 的夹具会话结束时写出；正式 `at14-report/2` 分别接纳 #1304 夹具的 `simulation` 臂产物、H4 独立正式 `experiment` 入口的证据，以及 `experiment`、`production` 各自 H2 连续臂／恢复臂的证据；所有非模拟臂证据均由各类独立正式入口产生并经外部监督签认。报告器按冻结计划逐臂绑定并核验，不得用另一臂的产物补缺。`TestOnly` 会话、诊断夹具和 `backtest_bin` 影子的产出不得写入报告目录。
+1. **产出者**：#1418 报告器在正式报告汇总层写出报告。原格式报告仍在第一条第 1 项 (b) 的夹具会话结束时写出；正式 `at14-report/2` 分别接纳 #1304 夹具的 `simulation` 臂产物、H4 独立正式 `experiment` 入口的证据，以及 `experiment`、`production` 各自 H2 连续臂／恢复臂的证据；正式 H1 则分别接纳并要求 `simulation`（只经 #1304）、`experiment`、`production`（各经本类独立正式入口）的连续双臂；所有非模拟臂证据均由各类独立正式入口产生并经外部监督签认。报告器按冻结计划逐臂绑定并核验，不得用另一臂的产物补缺。`TestOnly` 会话、诊断夹具和 `backtest_bin` 影子的产出不得写入报告目录。
 2. **载体**：具名版本化记录（JSON，JCS 规范化后取 `content_hash`）；`at14-report/1` 为原字段，正式多臂报告用 `at14-report/2`，每臂按冻结的 `evidence_class` 选择相应事实原件与故障字段，不得混源，字段如下：
    - `profile`/`manifest` 回显与 hash（含 `evidence_class`、`clock.kind`、`scheduler`）；`at14-report/2` 中移入每条独立臂记录，按证据类分别回显实际加载的 manifest 静态字段及静态业务输入、运行后封存件及各自摘要；`experiment`、`production` 不填历史 profile。另绑定该臂的封存计划臂标识、实际正式 launcher 启动回执及逐域启动回执、部署证据、放行前及运行后两阶段承诺（ADR 0038:202–206）；
    - 构建指纹（commit、lockfile hash、features）；
    - 规则/政策/模型版本集；
    - 能力 manifest hash；
    - 实际负载（`input_range`、bar 数、checkpoint 数）；
-   - `fault_schedule` 与调度轨迹的实际值；`at14-report/2` 中`simulation` 各臂分别记录声明的 `fault_schedule`、实际调度轨迹及实测 `fault_trace` 并绑定本臂原件；`experiment` 臂的模拟故障字段标不适用，`production` 臂亦同；两类绑定实际场所原件及外部监督、账户记录，H2 另记外部计划与实测触发、退出和恢复接续证据；
-   - `h1`..`h4`，原版各为 `{result: PASS|FAIL, diff_summary}`；`at14-report/2` 各为 `{result: PASS|FAIL, unexplained_diff, arms}`，`arms` 按冻结计划逐一绑定该 H 项全部参与臂的独立记录，H2 另含 `certified_recovery_diff`；
+   - `fault_schedule` 与调度轨迹的实际值；`at14-report/2` 中`simulation` 各臂分别记录声明的 `fault_schedule`、实际调度轨迹及实测 `fault_trace` 并绑定本臂原件；`experiment` 臂的模拟故障字段标不适用，`production` 臂亦同；两类绑定实际场所原件及外部监督、账户记录，H2 另记外部计划与实测触发、退出和恢复接续证据；H1 各连续臂另记空外部计划与 0 故障监督实录；
+   - `h1`..`h4`，原版各为 `{result: PASS|FAIL, diff_summary}`；`at14-report/2` 各为 `{result: PASS|FAIL, unexplained_diff, arms}`，`arms` 按冻结计划逐一绑定该 H 项全部参与臂的独立记录；H1 的 `arms` 必须各按 `simulation`、`experiment`、`production` 列全 C₁/C₂，不得从 H2 借记录；H2 另含 `certified_recovery_diff`；
    - 六面逐面行数与 diff 摘要；
    - `model_order_unspecified_count`、`diagnostic_not_production_count`、`input_source_unavailable_count` 和「校验源」标注（ADR 0052:280/:350）；
    - `unexecuted[]`；
@@ -207,8 +207,8 @@
 
    人读的 `summary.md` 从同一份数据渲染，不含独立判定。改字段即升为 `at14-report/2`。
 3. **路径**：`.chanlun/review-results/issue1304-at14-<YYYYMMDD>-<short-sha>/{at14-report.json, summary.md}`，用仓内相对路径引用。#1304、#1279、#1369 的评论只引这个相对路径和 commit。另一种合法取值 `issue1366-…` 留在字段说明里，代价是 #1366 先于 TB-11 关闭就会被归档。
-4. **CI 载体**：ADR 0038:88-91 的四个具名测试进 `ci.yml` 的 `production_session` feature 段（ci.yml:516-523 已有该段）。回归锁就是生产改动 PR 触发同一段。报告不是第二个判据，只是测试的产物。
-5. **判定口径**（#2127，见 ADR 0038:246 对 ADR 0038:84 的修订）：AT-14 PASS 当且仅当全部参与臂逐臂通过正式会话门、原具名测试均通过，且 H1–H4 的未解释差异均为空；任一不成立即 FAIL 并留档。正式多臂一律使用 `at14-report/2`：H1–H4 每项按冻结计划绑定其每一条参与臂的独立记录，含各自的正式 launcher 启动证据、逐域启动回执和实际加载的 `pre_launch_input_snapshot`（含 manifest 静态字段和本类输入）与 `evidence_class`、运行后 `post_run_sealed_profile`、放行前的 `pre_launch_input_digest` 和运行后的 `post_run_evidence_digest`；逐臂核启动、输入、部署、两个承诺与实测记录同属本臂，并核 E、每个 Bᵢ、S、X 的逐域启动回执绑定同一 `pre_launch_input_digest`、本臂和各自实际启动身份，禁止跨证据类混用事实源，不得缺项、替代或以恢复臂代表连续臂。逐臂分派 ADR 0052:288-291 (a)–(d)：(a) 逐臂核 `production_session` 为进程树根，S/E/各 Bᵢ/X 均为其子进程；(b) 逐臂核输入非空且实际产生结构对象、资金引用解析结果、命令、持仓投影，再按 `evidence_class` 验外部事实：`simulation` 臂（H1–H3 的模拟臂与 H4 的模拟臂）只经 #1304 正式模拟入口接纳，须有实际模拟 fill 原件；按本臂声明的 `fault_schedule` 判：H1 两条连续臂、H2 连续参照臂及其他连续臂的计划为空，实测 `fault_trace` 必须为 0 条注入故障；指定恢复／故障臂的计划非空，每一项须实际触发并记录，实测 `fault_trace` 与本臂计划逐项、同序吻合，不得缺报或多报。`experiment` 臂（H4 实验臂及本类 H2 连续臂／恢复臂）和 `production` 臂（本类 H2 连续臂／恢复臂）分别须来自第一节的独立正式入口、按本节第 1 条单独接纳，不经 #1304 夹具；逐臂使用受控场所与外部进程监督器，核实际场所原件回报及外部监督、账户记录与本臂调用的绑定；不要求模拟 fill，严禁模拟 fill、装载历史撮合器或使用会话内模拟故障计划（ADR 0056:54、ADR 0056:59；`rust/src/bin/x_execution_session.rs:73-78`），相应模拟故障字段标不适用。两类 H2 分别按本类外部验收计划取证：连续臂声明空计划且实测 0 故障；每条恢复臂按非空计划逐项真杀，由外部监督器记录实际触发、退出及正式恢复接续并与计划同序核等；(c) 逐臂核域外请求（本项适用于 `simulation`）按 ADR 0052 裁定二得到 `Unsupported{reason: ModelOrderUnspecified}`，旧臂调用为 0，不让未指定序进入撮合；(d) `theta_backtest`/`replay_compare`/`theta_replay` 仅是组件证据，不计入正式判据。`at14-report/1` 四项全空 diff 的旧记录仍按原格式解读，不作为正式多臂通过凭据。`at14-report/2` 各 H 项以 `unexplained_diff` 取代 `diff_summary` 供判定，H2 另用 `certified_recovery_diff` 如实留档（无则为空）。只有按 ADR 0038 逐项核证的恢复差异可列入后者；未核证或只有声明的仍是未解释差异。专项安全结果独立留档，不得用来抵消未解释差异或替代标准 H2。旧的 `expected/advisory`、`inconclusive`、同进程第二实例恢复、降级、忽略或跳过的测试，一律不计 PASS（#1340 :434/:436）。(a)–(d) 判「跑的是不是正式对象」，H1–H4 判「行为对不对」，两者是不同判断，不是宽严两档。
+4. **CI 载体**：ADR 0038:88-91 的四个具名测试进 `ci.yml` 的 `production_session` feature 段（.github/workflows/ci.yml:830–841 已有该段）。回归锁就是生产改动 PR 触发同一段。报告不是第二个判据，只是测试的产物。
+5. **判定口径**（#2127，见 ADR 0038:246 对 ADR 0038:84 的修订）：AT-14 PASS 当且仅当全部参与臂逐臂通过正式会话门、原具名测试均通过，且 H1–H4 的未解释差异均为空；任一不成立即 FAIL 并留档。正式多臂一律使用 `at14-report/2`：H1 必须为 `simulation`、`experiment`、`production` 分别入表完整且独立的 C₁/C₂ 连续双臂（含本类时钟比较证据）；即使计划漏列，也不得 PASS，不得以 H2 连续臂替代 H1。H1–H4 每项按冻结计划绑定其每一条参与臂的独立记录，含各自的正式 launcher 启动证据、逐域启动回执和实际加载的 `pre_launch_input_snapshot`（含 manifest 静态字段和本类输入）与 `evidence_class`、运行后 `post_run_sealed_profile`、放行前的 `pre_launch_input_digest` 和运行后的 `post_run_evidence_digest`；逐臂核启动、输入、部署、两个承诺与实测记录同属本臂，并核 E、每个 Bᵢ、S、X 的逐域启动回执绑定同一 `pre_launch_input_digest`、本臂和各自实际启动身份，禁止跨证据类混用事实源，不得缺项、替代或以恢复臂代表连续臂。逐臂分派 ADR 0052:288-291 (a)–(d)：(a) 逐臂核 `production_session` 为进程树根，S/E/各 Bᵢ/X 均为其子进程；(b) 逐臂核输入非空且实际产生结构对象、资金引用解析结果、命令、持仓投影，再按 `evidence_class` 验外部事实：`simulation` 臂（H1–H3 的模拟臂与 H4 的模拟臂）只经 #1304 正式模拟入口接纳，须有实际模拟 fill 原件；按本臂声明的 `fault_schedule` 判：H1 两条连续臂、H2 连续参照臂及其他连续臂的计划为空，实测 `fault_trace` 必须为 0 条注入故障；指定恢复／故障臂的计划非空，每一项须实际触发并记录，实测 `fault_trace` 与本臂计划逐项、同序吻合，不得缺报或多报。`experiment` 臂（H4 实验臂及本类 H1 连续双臂、H2 连续臂／恢复臂）和 `production` 臂（本类 H1 连续双臂、H2 连续臂／恢复臂）分别须来自第一节的独立正式入口、按本节第 1 条单独接纳，不经 #1304 夹具；逐臂使用受控场所与外部进程监督器，核实际场所原件回报及外部监督、账户记录与本臂调用的绑定；不要求模拟 fill，严禁模拟 fill、装载历史撮合器或使用会话内模拟故障计划（ADR 0056:54、ADR 0056:59；`rust/src/bin/x_execution_session.rs:73-78`），相应模拟故障字段标不适用。两类 H1 双臂及 H2 连续参照均分别按本类外部验收计划取证：每条连续臂声明空计划且实测 0 故障；H2 的每条恢复臂按非空计划逐项真杀，由外部监督器记录实际触发、退出及正式恢复接续并与计划同序核等；(c) 逐臂核域外请求（本项适用于 `simulation`）按 ADR 0052 裁定二得到 `Unsupported{reason: ModelOrderUnspecified}`，旧臂调用为 0，不让未指定序进入撮合；(d) `theta_backtest`/`replay_compare`/`theta_replay` 仅是组件证据，不计入正式判据。各类 H1/H2 均须核等各臂实际加载的阶段 1 业务 `manifest` 及本类输入；非模拟 H2 如丢失已提交外效即 FAIL，不得列为已核证差异。分别按 ADR 0038:204 与 ADR 0038:138 核验。`at14-report/1` 四项全空 diff 的旧记录仍按原格式解读，不作为正式多臂通过凭据。`at14-report/2` 各 H 项以 `unexplained_diff` 取代 `diff_summary` 供判定，H2 另用 `certified_recovery_diff` 如实留档（无则为空）。只有按 ADR 0038 逐项核证的恢复差异可列入后者；未核证或只有声明的仍是未解释差异。专项安全结果独立留档，不得用来抵消未解释差异或替代标准 H2。旧的 `expected/advisory`、`inconclusive`、同进程第二实例恢复、降级、忽略或跳过的测试，一律不计 PASS（#1340 :434/:436）。(a)–(d) 判「跑的是不是正式对象」，H1–H4 判「行为对不对」，两者是不同判断，不是宽严两档。
 
 ### 六、不裁的事项与指针
 
@@ -249,7 +249,7 @@
 | #1769 | OPEN | 承接登记：`dry-run` 与 evidence_class 三值冲突，回放路径只接 `simulation` | **加** #1769 → #1381（#1769 无 blocker，不成环） |
 | #1381 | OPEN | 承接：外壳输入 = `production-session-manifest/1` + `history-input-profile/1`（`evidence_class=simulation`） | 新增被 #1769 阻塞；原 blocked-by 1364/1353/1481/1443 不动 |
 | #1411 | OPEN | 承接：四个具名测试（ADR 0038:88-91）与六面导出；并入 #1528 的需求 | 无 |
-| #1418 | OPEN | 承接：`at14-report/1` schema、`issue1304-at14-*` 路径、ci.yml `production_session` 段回归锁 | 无（blocked-by #1411 不动） |
+| #1418 | OPEN | 承接：`at14-report/1` 旧版解读和 `at14-report/2` 正式多臂 schema、`issue1304-at14-*` 路径、ci.yml `production_session` 段回归锁 | 无（blocked-by #1411 不动） |
 | #1413 | OPEN | 承接：`replay_comparator.rs:151` 的 TODO/DevSkim 抑制过渡改为带 #1607 票号的指路注释（不替代 #1607 退场删除） | 无 |
 | #1304 | OPEN 保持 | 发承接登记（外壳 seam、终态表、报告路径、#1607 去向；去向登记不等于 #1607 完成）；不关票 | 无（blocked-by #1333 不动） |
 | #1366 / #1369 / #1551 | OPEN | 被本票阻塞，本票关闭后解锁；TB-11 消费裁定五的判定口径 | 无新增 |
