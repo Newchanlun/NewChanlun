@@ -2124,7 +2124,7 @@ def transition(lane, monkeypatch):
     monkeypatch.setattr(github, "pr", cli.pr)
     monkeypatch.setattr(github, "checks", cli.checks)
     _wire_status(monkeypatch, github, cli)
-    monkeypatch.setattr(lane, "registration_status", lambda number: (
+    monkeypatch.setattr(lane, "registration_status", lambda number, **kwargs: (
         records, module.external_review.registration_order([r["target"] for r in records])))
     monkeypatch.setattr(cli, "_gh", _gh_fake([status], checks, puts=puts, state=state))
     return sweep, state, status, records, checks, puts
@@ -3752,8 +3752,143 @@ def test_r43_sweep_quarantines_mixed_outcome_before_dispatch(lane):
     sweep, host, github = make(lane, run=False, max_running=1)
     _pull_pushed(lane, github, 1811, 1)
     sent = lane.gateway.sent[:]
+    assert next(row for row in lane.status(1810) if row["target"]["run_id"] == target.run_id)["needs_reconcile"]
+    assert not (folder / "outcome-reconcile.json").exists()  # 只读诊断不持久隔离。
 
     actions = sweep.tick()
     assert acts(actions) == ["needs-reconcile"] and acts(actions, 1811) == ["launch"]
     assert [p[0] for p in host.spawned] == [1811] and lane.gateway.sent == sent
     assert module._read(folder / "outcome-reconcile.json")["run_id"] == target.run_id
+
+
+def test_r44_missing_state_does_not_erase_observed_mount(lane, monkeypatch):
+    github = FakeGitHub(lane)
+    _more_pulls(lane, github, [1811])
+    mounted = github.extra_pulls[0]
+    del mounted["state"]
+    mounted["auto_merge"] = {"merge_method": "merge"}
+    monkeypatch.setattr(github, "open_pulls", lambda: module.stable_open_pulls(
+        lambda page: ([lane.gateway.pr, mounted], None), module.REPOSITORY, module.REPOSITORY_ID))
+    sweep, host, _ = make(lane, github=github, run=False)
+    with pytest.raises(SourceUnreadable) as failed:
+        sweep.tick()
+    assert failed.value.observed_mounts == {1811: mounted["head"]["sha"]}
+    assert github.calls == [("disable", 1811)]
+    assert not host.spawned and not lane.gateway.sent
+
+
+def test_r44_status_missing_git_object_is_readonly_and_recovers(lane, tmp_path, monkeypatch, capsys):
+    published = lane.review_pr(1810)
+    target = ReviewTarget(**published["target"])
+    folder = lane.state_root / "runs" / target.key
+    obj = lane.source / ".git" / "objects" / target.head_sha[:2] / target.head_sha[2:]
+    quarantine = tmp_path / "missing-object"
+    obj.rename(quarantine)
+    monkeypatch.setattr(module.external_review, "ExternalReview", lambda gateway: lane)
+
+    def snapshot():
+        return {path.relative_to(lane.state_root): (path.stat().st_mtime_ns, path.read_bytes() if path.is_file() else None)
+                for path in lane.state_root.rglob("*")}
+
+    before = snapshot()
+    try:
+        with monkeypatch.context() as readonly:
+            fsync_calls = _external_review._track_fsync(readonly)
+            assert module.external_review.main(["status", "--pr", "1810"]) == 0
+            [row] = json.loads(capsys.readouterr().out)
+            assert "暂缺冻结 Git 证据" in row["evidence_unavailable"]
+            assert row["outcome"] is None and not row.get("needs_reconcile")
+            assert not fsync_calls and snapshot() == before
+        sweep, host, _ = make(lane, run=False)
+        assert acts(sweep.tick()) == ["needs-source-sync"]
+        assert not host.spawned and not (folder / "outcome-reconcile.json").exists()
+    finally:
+        quarantine.rename(obj)
+    assert module.external_review.main(["status", "--pr", "1810"]) == 0
+    [restored] = json.loads(capsys.readouterr().out)
+    assert restored["outcome"] == published
+    assert acts(sweep.tick()) == ["done"] and not host.spawned
+    assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("damage", ["missing-outcome", "changed-outcome", "missing-receipt", "changed-receipt"])
+def test_r44_sweep_rechecks_frozen_stale_competitor_after_reuse_success(lane, env, damage):
+    stale = _external_review._legacy_auth_stale(lane)
+    _external_review._advance_main(lane, env)
+    first = lane.review_pr(1810)
+    _external_review._advance_main(lane, env)
+    reused = lane.review_pr(1810)
+    assert reused["reused_from"]["run_id"] == first["run_id"]
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["done"]
+
+    path = stale / "outcome.json" if damage.endswith("outcome") else stale / MODELS[0] / "receipt.json"
+    if damage.startswith("missing"):
+        path.unlink()
+    else:
+        module._save(path, {**module._read(path), "reason": "changed after proof was frozen"})
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    target = ReviewTarget(**reused["target"])
+    marker = lane.state_root / "runs" / target.key / "outcome-reconcile.json"
+    assert module._read(marker)["run_id"] == reused["run_id"]
+    assert not host.spawned and lane.gateway.sent == ["pending", "success"] * 3
+
+
+def test_r44_sweep_refuses_same_second_reused_publication_on_readback(lane, env):
+    lane.review_pr(1810)
+    _external_review._advance_main(lane, env)
+    published = lane.review_pr(1810)
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["done"]
+    row = next(row for row in lane.gateway.rows if row["id"] == published["publication"]["id"])
+    row.update(created_at=_external_review.STATUS_TIME, updated_at=_external_review.STATUS_TIME)
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    assert not host.spawned
+
+
+@pytest.mark.parametrize("fault_at", [None, "file", "directory"])
+def test_r44_resume_claim_is_durable_before_any_external_effect(lane, monkeypatch, fault_at):
+    target = lane.target(1810, 1)
+    _, _, github = make(lane, run=False)
+    stub_review_app(lane, monkeypatch)
+    marker = lane.state_root / "sweep" / f"{target.run_id}.resumes"
+    fsync = os.fsync
+    events = []
+
+    def sync(fd):
+        info = os.fstat(fd)
+        for phase, path in (("file", marker), ("directory", marker.parent)):
+            if path.exists() and (info.st_dev, info.st_ino) == _external_review._inode(path):
+                assert marker.read_text() == f"{target.run_id}\n"
+                events.append(phase)
+                if fault_at == phase:
+                    raise OSError("续跑认领同步失败")
+        fsync(fd)
+
+    sent = lane.gateway.set_status
+
+    def send(*args):
+        assert events[:2] == ["file", "directory"] and fault_at is None
+        events.append("send")
+        return sent(*args)
+
+    run = lane.run_reviewers
+
+    def review(*args):
+        assert events[:2] == ["file", "directory"] and fault_at is None
+        events.append("review")
+        return run(*args)
+
+    monkeypatch.setattr(os, "fsync", sync)
+    monkeypatch.setattr(lane.gateway, "set_status", send)
+    monkeypatch.setattr(lane, "run_reviewers", review)
+    command = module.run_review_command(1810, 1, target.head_sha, "/k",
+                                        module.ResumeRun(target.base_sha, target.run_id, False))
+    assert module.run_review(command[4:], github) == (2 if fault_at else 0)
+    if fault_at:
+        assert events == (["file"] if fault_at == "file" else ["file", "directory"])
+        assert not lane.gateway.sent and not _external_review._launches(lane)
+        assert module.run_review(command[4:], github) == module.external_review.RECONCILE_EXIT
+    else:
+        assert events == ["file", "directory", "send", "review", "send"]
+        assert lane.gateway.sent == ["pending", "success"]

@@ -48,6 +48,7 @@ from .external_review import (
     latest_review_status,
     open_pull_head,
     require_listed_target,
+    reuse_status_is_later,
     review_status_matches,
     stable_open_pulls,
     verified_pages,
@@ -431,6 +432,12 @@ class GhCli:
         if item["state"] in ("failure", "error"):
             return "failure"
         if item["state"] == "success" and outcome.get("verdict") == "PASS":
+            if reused:
+                try:
+                    if not reuse_status_is_later(outcome["registration_evidence"]["original_status_updated_at"], item):
+                        return "superseded"
+                except (KeyError, ValueError):
+                    return "superseded"
             return "success"
         return "superseded"
 
@@ -775,7 +782,7 @@ class Sweep:
         if number in busy:
             return "running", None
         try:
-            registered, order = self.lane.registration_status(number)
+            registered, order = self.lane.registration_status(number, persist_reconcile=True)
         except external_review.NeedsReconcile as error:
             return "needs-reconcile", {"reason": str(error)}
 
@@ -797,8 +804,10 @@ class Sweep:
             newest = newest_registration(runs)
         if newest is not row:
             return "needs-reconcile", {"run_id": newest["target"]["run_id"]} if newest else None
-        if row is not None and self.lane.publication_needs_reconcile(row["target"]):
+        if row is not None and (row.get("needs_reconcile") or self.lane.publication_needs_reconcile(row["target"])):
             return "needs-reconcile", {"run_id": row["target"]["run_id"]}
+        if row is not None and row.get("evidence_unavailable"):
+            return "needs-source-sync", {"run_id": row["target"]["run_id"], "reason": row["evidence_unavailable"]}
         if row is not None and (latest is not row or (row["outcome"] or {}).get("verdict") == "STALE"):
             row = None  # 不复活已被取代的登记；须为当前 base 新建最高水位的 attempt。
         if row is None and any("registration_seq" not in old["target"] and old["target"]["run_id"] in order
@@ -1105,6 +1114,15 @@ class Sweep:
         # 对账按实际发布者，独立于保护绑定和文件分类。
         head_runs = [row for row in runs if row["target"].get("head_sha") == head]
         newest = max(head_runs, key=lambda row: order[row["target"]["run_id"]], default=None)
+        if (newest is not None and newest["target"].get("base_sha") == base
+                and (newest.get("needs_reconcile") or newest.get("evidence_unavailable"))):
+            again = read_mount_state()
+            if again["head"] != head:
+                return {"action": "head-moved", "classified": head, "now": again["head"]}
+            if again["base"] != base:
+                return {"action": "base-moved"}
+            # 仍由执行决策区分暂缺证据与确证矛盾；不让旧轮发布遮蔽本轮。
+            return {"action": "review-inspected"}
         published = any(_publication_binding(row) and row["outcome"].get("verdict") != "STALE" for row in head_runs)
         if published and publisher is None:
             raise EvidenceInsufficient("无法识别正式审查的发布身份")
@@ -1335,10 +1353,16 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             # 正式入口在 run 锁内即将发送或运行模型才认领；实际执行中断不释放。
-            marker.touch(mode=0o600, exist_ok=False)
+            fd = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         except FileExistsError:
             already_claimed = True
             raise external_review.NeedsReconcile("该 attempt 已消费一次性续跑机会") from None
+        with os.fdopen(fd, "w") as stream:
+            stream.write(f"{args.expect_run_id}\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        external_review._fsync_dir(folder)
+        external_review._fsync_dir(folder.parent)  # 首次创建 sweep 目录也须持久。
 
     resume = ResumeRun(args.expect_base, args.expect_run_id, args.publish_only, args.registered_controller)
 

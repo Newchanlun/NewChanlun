@@ -40,6 +40,7 @@ from pilot1742.github_app import (
 from pilot1742.patch_read import WHOLE_PATCH, FrozenPatch, reads_candidate_patch
 
 STATUS_TIME = "2026-11-28T13:03:48Z"
+NEXT_STATUS_TIME = "2026-11-28T13:03:49Z"
 
 
 class Gateway:
@@ -56,6 +57,7 @@ class Gateway:
         self.repository = {"id": 1150335160, "allow_auto_merge": False}
         self.rows, self.sent = [], []
         self.fault, self.hide, self.after_write = False, False, None
+        self.reuse_status_time = NEXT_STATUS_TIME
     def _open_pulls(self, method, path, token, *, params):
         assert (method, path, token, params) == ("GET", f"/repos/{module.REPOSITORY}/pulls", "fixture",
                                                  {**module.OPEN_PULL_PARAMS, "page": 1})
@@ -77,6 +79,12 @@ class Gateway:
             raise OutcomeUnknown("已发送结果不明")
         row = {"id": len(self.rows) + 1, "sha": sha, "context": context, "state": state,
                "description": description, "creator": {"login": self.bot, "type": "Bot"}}
+        if " reuse=" in description:
+            row.update(created_at=self.reuse_status_time, updated_at=self.reuse_status_time)
+        else:
+            # 同一 SHA 显式重审时，后续状态不会倒退到前一次沿用的创建秒之前。
+            stamp = next((r["created_at"] for r in self.rows if r["sha"] == sha and "created_at" in r), STATUS_TIME)
+            row.update(created_at=stamp, updated_at=stamp)
         self.rows.insert(0, row)
         if self.after_write:
             self.after_write()
@@ -815,14 +823,14 @@ def _launches(lane):
 
 def _advance_main(lane, env, *, conflict=False, rewrite=None):
     """main 前进后把 main 合进 PR head，模拟 strict 下的追平。"""
-    src, head = lane.source, git(lane.source, "rev-parse", "HEAD")
-    git(src, "checkout", "-q", "-b", f"main-{len(lane.gateway.rows)}", str(env.base))
-    # 每次前进写不同内容，免得同一秒内两次前进生成同一个提交（head 不变就测不到「新 head」）。
+    src = env.source
+    controller = git(src, "rev-parse", "HEAD")
+    git(src, "checkout", "-q", lane.gateway.pr["base"]["sha"])
     (src / ("changed-0" if conflict else "unrelated")).write_text("main side\n" if conflict else f"main side {len(lane.gateway.rows)}\n")
     git(src, "add", ".")
-    git(src, "commit", "-qm", "main advances")
+    git(src, "commit", "--allow-empty", "-qm", "main advances")
     base = git(src, "rev-parse", "HEAD")
-    git(src, "checkout", "-q", head)
+    git(src, "checkout", "-q", lane.gateway.pr["head"]["sha"])
     if conflict:
         assert subprocess.run(["git", "-C", str(src), "merge", "-q", "--no-edit", base],
                               capture_output=True).returncode != 0
@@ -835,7 +843,7 @@ def _advance_main(lane, env, *, conflict=False, rewrite=None):
         (src / "changed-1").write_text(rewrite)
         git(src, "commit", "-qam", "patch changes")
     lane.gateway.pr["base"]["sha"], lane.gateway.pr["head"]["sha"] = base, git(src, "rev-parse", "HEAD")
-    git(src, "checkout", "-q", head)  # 宿主 controller 不随 PR 追平而变，只在部署时变
+    git(src, "checkout", "-q", controller)  # 宿主 controller 不随 PR 追平而变，只在部署时变
 
 
 def test_same_patch_on_new_base_reuses_pass_without_model(lane, env):
@@ -849,11 +857,75 @@ def test_same_patch_on_new_base_reuses_pass_without_model(lane, env):
     assert _launches(lane) == len(MODELS)
     assert lane.gateway.sent == ["pending", "success", "pending", "success"]
     row = lane.gateway.rows[0]
+    assert result["registration_evidence"]["original_status_updated_at"] == STATUS_TIME
+    assert module.github_second(row["created_at"]) - module.github_second(STATUS_TIME) == 1
     assert row["sha"] == lane.gateway.pr["head"]["sha"]
     assert f"reuse={first['run_id']} p={first['target']['patch_id'][7:19]}" in row["description"]
     assert len(row["description"]) <= 140
     assert lane.review_pr(1810)["publication"]["id"] == row["id"]  # 重跑只读回，不重发
     assert lane.gateway.sent == ["pending", "success", "pending", "success"]
+
+
+@pytest.mark.parametrize("history", ["touch-and-revert", "second-parent-only"])
+def test_r44_same_patch_without_clean_first_parent_history_gets_full_review(lane, env, history):
+    original = ReviewTarget(**lane.review_pr(1810)["target"])
+    src = env.source
+    git(src, "checkout", "-q", original.base_sha)
+    if history == "touch-and-revert":
+        (src / "changed-0").write_text("main temporarily touches a patch path")
+        git(src, "add", "changed-0")
+        git(src, "commit", "-qm", "touch patch path")
+        git(src, "revert", "--no-edit", "HEAD")
+    else:
+        # 原 base 仅为第二父；两父的树相同也不能当作第一父链上的原 base。
+        tree = git(src, "rev-parse", f"{original.base_sha}^{{tree}}")
+        side = git(src, "commit-tree", tree, "-m", "different first parent")
+        tip = git(src, "commit-tree", tree, "-p", side, "-p", original.base_sha, "-m", "merge old base as side")
+        git(src, "checkout", "-q", tip)
+    base = git(src, "rev-parse", "HEAD")
+    git(src, "checkout", "-q", original.head_sha)
+    git(src, "merge", "-q", "--no-edit", base)
+    lane.gateway.pr["base"]["sha"] = base
+    lane.gateway.pr["head"]["sha"] = git(src, "rev-parse", "HEAD")
+    git(src, "checkout", "-q", original.controller_code_head)
+
+    result = lane.review_pr(1810)
+    assert result["target"]["patch_id"] == original.patch_id
+    assert not result["target"]["reuse_planned"] and "reused_from" not in result
+    assert [review["model"] for review in result["reviews"]] == list(MODELS)
+    assert _launches(lane) == 2 * len(MODELS)
+
+
+@pytest.mark.parametrize("created", [STATUS_TIME, NEXT_STATUS_TIME])
+def test_r44_reused_success_must_follow_original_update_not_creation(lane, env, created):
+    first = lane.review_pr(1810)
+    old = next(row for row in lane.gateway.rows if row["id"] == first["publication"]["id"])
+    old["updated_at"] = NEXT_STATUS_TIME
+    lane.gateway.reuse_status_time = created
+    _advance_main(lane, env)
+    target = lane.target(1810, 1)
+    with pytest.raises(module.PublicationNeedsReconcile, match="严格晚于"):
+        lane.review_pr(1810)
+    folder = lane.state_root / "runs" / target.key
+    saved = module._read(folder / "outcome.json")
+    assert saved["registration_evidence"]["original_status_updated_at"] == NEXT_STATUS_TIME
+    assert "publication" not in saved
+    assert lane.publication_needs_reconcile(asdict(target))
+    with pytest.raises(module.PublicationNeedsReconcile):
+        lane.review_pr(1810)
+    assert lane.gateway.sent == ["pending", "success", "pending", "success"]
+
+
+def test_r44_reuse_does_not_send_success_in_original_update_second(lane, env, monkeypatch):
+    lane.review_pr(1810)
+    _advance_main(lane, env)
+    with monkeypatch.context() as same_second:
+        same_second.setattr(module.time, "time", lambda: module.github_second(STATUS_TIME))
+        with pytest.raises(EffectPending, match="未发送沿用 success"):
+            lane.review_pr(1810)
+    assert lane.gateway.sent == ["pending", "success", "pending"]
+    assert lane.review_pr(1810)["publication"]["state"] == "success"
+    assert _launches(lane) == len(MODELS)
 
 
 def test_success_recovered_by_same_attempt_records_publication_and_is_reusable(lane, env, monkeypatch):
@@ -2574,11 +2646,11 @@ def test_migration_of_contractless_legacy_target_checks_dispatched_prompt(lane, 
     target = json.loads((folder / "target.json").read_text())
     target["review_contract"] = ""
     _historical_target(lane, folder / "target.json", target)
-    for path in [folder / "outcome.json", folder / "effects" / "status-pending.json",
-                 *(folder / model / name for model in MODELS for name in ("launch.json", "receipt.json"))]:
+    for path in [folder / "outcome.json", folder / "effects" / "status-pending.json"]:
         record = module._read(path)
         (record["what"] if path.name == "status-pending.json" else record)["target"]["review_contract"] = ""
         module._save(path, record)
+    _legacy_worker_records(folder)
     git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")
     original = module.PROMPT
     monkeypatch.setattr(module, "PROMPT", original + "\n新增一条审查要求")
@@ -2586,6 +2658,34 @@ def test_migration_of_contractless_legacy_target_checks_dispatched_prompt(lane, 
         lane.migrate_stale(1810, 1)
     monkeypatch.setattr(module, "PROMPT", original)
     assert lane.migrate_stale(1810, 1)["publication"]["state"] == "success"
+
+
+def _legacy_worker_records(folder):
+    # origin/main 的 launch 只有顶层绑定；worker 原样复制除 prompt 外的 launch 字段。
+    for model in MODELS:
+        for name in ("launch.json", "receipt.json"):
+            path = folder / model / name
+            row = module._read(path)
+            row.pop("target")
+            module._save(path, row)
+
+
+@pytest.mark.parametrize("field", ["run_id", "pr_number", "base_sha", "head_sha", "merge_base_sha",
+                                  "controller_code_head", "launch_id", "target"])
+@pytest.mark.parametrize("artifact", ["launch.json", "receipt.json"])
+def test_r44_migration_refuses_tampered_legacy_binding(lane, artifact, field):
+    folder = _legacy_auth_stale(lane)
+    _legacy_worker_records(folder)
+    path = folder / MODELS[0] / artifact
+    row = module._read(path)
+    row[field] = {**module._read(folder / "target.json"), "pr_number": 1} if field == "target" else "wrong"
+    module._save(path, row)
+    git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")
+    sent = lane.gateway.sent[:]
+    with pytest.raises(module.OutcomeNeedsReconcile):
+        lane.migrate_stale(1810, 1)
+    assert lane.gateway.sent == sent
+    assert module._read(folder / "outcome-reconcile.json")["run_id"] == module._read(folder / "target.json")["run_id"]
 
 
 def test_nb_residual_retry_early_return_leaves_disk_pass(lane, monkeypatch):
@@ -2864,9 +2964,7 @@ def test_legacy_single_registration_can_read_back_existing_terminal_without_pend
     lane._registration_path(1810).unlink()
     lane._waterline_path(1810).unlink()  # 全套原件模拟升级前的无序号登记，不是丢账事故。
     for path, field in [(folder / "target.json", ()), (folder / "outcome.json", ("target",)),
-                        (folder / "effects" / "status-success.json", ("what", "target")),
-                        *((folder / model / name, ("target",)) for model in MODELS
-                          for name in ("launch.json", "receipt.json"))]:
+                        (folder / "effects" / "status-success.json", ("what", "target"))]:
         record = module._read(path)
         binding = record
         for key in field:
@@ -2874,6 +2972,7 @@ def test_legacy_single_registration_can_read_back_existing_terminal_without_pend
         binding.pop("registration_seq")
         binding.pop("prior_status_owner")
         module._save(path, record)
+    _legacy_worker_records(folder)
     module._save(folder / "status-success-response.json",
                  {"run_id": target.run_id, "status_id": result["publication"]["id"]})
     (folder / "effects" / "status-pending.json").unlink()
