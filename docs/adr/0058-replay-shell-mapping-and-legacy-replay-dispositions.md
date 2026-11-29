@@ -190,13 +190,13 @@
 ### 五、AT-14 实体报告 `[新缠论:选择]`
 
 1. **产出者**：#1418 报告器，在第一条第 1 项 (b) 的夹具会话结束时写出。`TestOnly` 会话、诊断夹具和 `backtest_bin` 影子的产出不得写入报告目录。
-2. **载体**：具名版本化记录（JSON，JCS 规范化后取 `content_hash`）；`at14-report/1` 为原字段，正式多臂报告用 `at14-report/2`，字段如下：
-   - `profile`/`manifest` 回显与 hash（含 `evidence_class`、`clock.kind`、`scheduler`）；`at14-report/2` 中移入每条独立臂记录，另绑定该臂的封存计划臂标识、实际正式 launcher 启动回执及部署证据；
+2. **载体**：具名版本化记录（JSON，JCS 规范化后取 `content_hash`）；`at14-report/1` 为原字段，正式多臂报告用 `at14-report/2`，每臂按冻结的 `evidence_class` 选择相应事实原件与故障字段，不得混源，字段如下：
+   - `profile`/`manifest` 回显与 hash（含 `evidence_class`、`clock.kind`、`scheduler`）；`at14-report/2` 中移入每条独立臂记录，另绑定该臂的封存计划臂标识、实际正式 launcher 启动回执、部署证据、放行前及运行后两阶段承诺（ADR 0038:202–206）；
    - 构建指纹（commit、lockfile hash、features）；
    - 规则/政策/模型版本集；
    - 能力 manifest hash；
    - 实际负载（`input_range`、bar 数、checkpoint 数）；
-   - `fault_schedule` 与调度轨迹的实际值；`at14-report/2` 中各臂分别记录声明的 `fault_schedule`、实际调度轨迹及实测 `fault_trace`，并绑定本臂原件；
+   - `fault_schedule` 与调度轨迹的实际值；`at14-report/2` 中`simulation` 各臂分别记录声明的 `fault_schedule`、实际调度轨迹及实测 `fault_trace` 并绑定本臂原件；`experiment` 臂的模拟故障字段标不适用，绑定实际场所原件及外部监督、账户记录；
    - `h1`..`h4`，原版各为 `{result: PASS|FAIL, diff_summary}`；`at14-report/2` 各为 `{result: PASS|FAIL, unexplained_diff, arms}`，`arms` 按冻结计划逐一绑定该 H 项全部参与臂的独立记录，H2 另含 `certified_recovery_diff`；
    - 六面逐面行数与 diff 摘要；
    - `model_order_unspecified_count`、`diagnostic_not_production_count`、`input_source_unavailable_count` 和「校验源」标注（ADR 0052:280/:350）；
@@ -208,7 +208,7 @@
    人读的 `summary.md` 从同一份数据渲染，不含独立判定。改字段即升为 `at14-report/2`。
 3. **路径**：`.chanlun/review-results/issue1304-at14-<YYYYMMDD>-<short-sha>/{at14-report.json, summary.md}`，用仓内相对路径引用。#1304、#1279、#1369 的评论只引这个相对路径和 commit。另一种合法取值 `issue1366-…` 留在字段说明里，代价是 #1366 先于 TB-11 关闭就会被归档。
 4. **CI 载体**：ADR 0038:88-91 的四个具名测试进 `ci.yml` 的 `production_session` feature 段（ci.yml:516-523 已有该段）。回归锁就是生产改动 PR 触发同一段。报告不是第二个判据，只是测试的产物。
-5. **判定口径**（#2127，见 ADR 0038:246 对 ADR 0038:84 的修订）：AT-14 PASS 当且仅当全部参与臂逐臂通过正式会话门、原具名测试均通过，且 H1–H4 的未解释差异均为空；任一不成立即 FAIL 并留档。正式多臂一律使用 `at14-report/2`：H1–H4 每项按冻结计划绑定其每一条参与臂的独立记录，含正式 launcher 启动证据、实际加载的 `profile`/`manifest` 及其承诺、声明的 `fault_schedule` 和实测 `fault_trace`；逐臂核启动、输入、部署与实测记录同属本臂，不得缺项、替代或以恢复臂代表连续臂。逐臂分派 ADR 0052:288-291 (a)–(d)：(a) 逐臂核 `production_session` 为进程树根，S/E/各 Bᵢ/X 均为其子进程；(b) 逐臂核输入非空且实际产生结构对象、资金引用解析结果、命令、模拟 fill 原件、持仓投影，故障域则按该臂声明的 `fault_schedule` 判：H1 两条连续臂、H2 连续参照臂及其他连续臂的计划为空，实测 `fault_trace` 必须为 0 条注入故障；指定恢复／故障臂的计划非空，每一项须实际触发并记录，实测 `fault_trace` 与本臂计划逐项、同序吻合，不得缺报或多报；(c) 逐臂核域外请求按 ADR 0052 裁定二得到 `Unsupported{reason: ModelOrderUnspecified}`，旧臂调用为 0，不让未指定序进入撮合；(d) `theta_backtest`/`replay_compare`/`theta_replay` 仅是组件证据，不计入正式判据。`at14-report/1` 四项全空 diff 的旧记录仍按原格式解读，不作为正式多臂通过凭据。`at14-report/2` 各 H 项以 `unexplained_diff` 取代 `diff_summary` 供判定，H2 另用 `certified_recovery_diff` 如实留档（无则为空）。只有按 ADR 0038 逐项核证的恢复差异可列入后者；未核证或只有声明的仍是未解释差异。专项安全结果独立留档，不得用来抵消未解释差异或替代标准 H2。旧的 `expected/advisory`、`inconclusive`、同进程第二实例恢复、降级、忽略或跳过的测试，一律不计 PASS（#1340 :434/:436）。(a)–(d) 判「跑的是不是正式对象」，H1–H4 判「行为对不对」，两者是不同判断，不是宽严两档。
+5. **判定口径**（#2127，见 ADR 0038:246 对 ADR 0038:84 的修订）：AT-14 PASS 当且仅当全部参与臂逐臂通过正式会话门、原具名测试均通过，且 H1–H4 的未解释差异均为空；任一不成立即 FAIL 并留档。正式多臂一律使用 `at14-report/2`：H1–H4 每项按冻结计划绑定其每一条参与臂的独立记录，含各自的正式 launcher 启动证据、实际加载的 `profile`/`manifest` 与 `evidence_class`、放行前的 `pre_launch_input_digest` 和运行后的 `post_run_evidence_digest`；逐臂核启动、输入、部署、两个承诺与实测记录同属本臂，禁止跨证据类混用事实源，不得缺项、替代或以恢复臂代表连续臂。逐臂分派 ADR 0052:288-291 (a)–(d)：(a) 逐臂核 `production_session` 为进程树根，S/E/各 Bᵢ/X 均为其子进程；(b) 逐臂核输入非空且实际产生结构对象、资金引用解析结果、命令、持仓投影，再按 `evidence_class` 验外部事实：`simulation` 臂（本报告 H1–H3 各臂及 H4 的 `simulation` 臂）须有实际模拟 fill 原件；按本臂声明的 `fault_schedule` 判：H1 两条连续臂、H2 连续参照臂及其他连续臂的计划为空，实测 `fault_trace` 必须为 0 条注入故障；指定恢复／故障臂的计划非空，每一项须实际触发并记录，实测 `fault_trace` 与本臂计划逐项、同序吻合，不得缺报或多报。H4 的 `experiment` 臂核实际场所原件回报及外部监督、账户记录与本臂调用的绑定；不要求模拟 fill，严禁模拟 fill、装载历史撮合器或使用会话内模拟故障计划（ADR 0056:54、ADR 0056:59；`rust/src/bin/x_execution_session.rs:73-78`），相应计划及注入记录标不适用；(c) 逐臂核域外请求（本项适用于 `simulation`）按 ADR 0052 裁定二得到 `Unsupported{reason: ModelOrderUnspecified}`，旧臂调用为 0，不让未指定序进入撮合；(d) `theta_backtest`/`replay_compare`/`theta_replay` 仅是组件证据，不计入正式判据。`at14-report/1` 四项全空 diff 的旧记录仍按原格式解读，不作为正式多臂通过凭据。`at14-report/2` 各 H 项以 `unexplained_diff` 取代 `diff_summary` 供判定，H2 另用 `certified_recovery_diff` 如实留档（无则为空）。只有按 ADR 0038 逐项核证的恢复差异可列入后者；未核证或只有声明的仍是未解释差异。专项安全结果独立留档，不得用来抵消未解释差异或替代标准 H2。旧的 `expected/advisory`、`inconclusive`、同进程第二实例恢复、降级、忽略或跳过的测试，一律不计 PASS（#1340 :434/:436）。(a)–(d) 判「跑的是不是正式对象」，H1–H4 判「行为对不对」，两者是不同判断，不是宽严两档。
 
 ### 六、不裁的事项与指针
 
