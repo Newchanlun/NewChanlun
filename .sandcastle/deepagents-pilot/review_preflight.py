@@ -360,9 +360,18 @@ def round_trip(url: str, key: str, model: str, session: str, deadline: Deadline)
                 "error": {"exception": type(error).__name__, "errno": None}}
 
 
+_MAX_STRICT_IDENTITY_BYTES = 512
+_MAX_TRACKED_CONTENT_PARTS = 512
+
+
+def _utf8_len_exceeds(val: str, limit: int = _MAX_STRICT_IDENTITY_BYTES) -> bool:
+    return len(val.encode("utf-8")) > limit
+
+
 _SSE_EVENT_SCHEMA_KEYS = frozenset({
     "type", "sequence_number", "response_id", "model", "error", "response", "message",
-    "item", "item_id", "output_index", "content_index", "text", "delta", "refusal", "part",
+    "item", "item_id", "output_index", "content_index", "annotation", "annotation_index",
+    "text", "delta", "refusal", "part",
     "arguments", "input", "code", "name", "call_id",
 })
 _SSE_RESPONSE_SCHEMA_KEYS = frozenset({"id", "model", "status", "error", "incomplete_details", "output"})
@@ -370,7 +379,7 @@ _SSE_ITEM_SCHEMA_KEYS = frozenset({
     "id", "type", "role", "phase", "status", "content", "response_id",
     "call_id", "name", "server_label", "container_id", "arguments", "input", "code", "action", "queries", "result", "error",
 })
-_SSE_CONTENT_PART_SCHEMA_KEYS = frozenset({"type", "text", "refusal"})
+_SSE_CONTENT_PART_SCHEMA_KEYS = frozenset({"type", "text", "refusal", "annotations"})
 
 
 def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -431,15 +440,12 @@ def _extract_explicit_response_ids(event: dict, raw_inner: object) -> tuple[list
             return [], False
         containers.append((event["item"], "response_id"))
     elif "item" in event:
-        raw_item = event["item"]
-        if not isinstance(raw_item, dict):
-            return [], False
-        containers.append((raw_item, "response_id"))
+        return [], False
     for obj, key in containers:
         if key not in obj:
             continue
         val = obj[key]
-        if not isinstance(val, str) or not val or val.strip() != val:
+        if not isinstance(val, str) or not val or val.strip() != val or _utf8_len_exceeds(val):
             return [], False
         found.append(val)
     return found, True
@@ -530,17 +536,28 @@ def _is_non_blank_trimmed(val: object) -> bool:
     return isinstance(val, str) and bool(val) and val.strip() == val
 
 
+def _has_valid_annotations(raw_anns: object) -> bool:
+    if raw_anns is None:
+        return True
+    if not isinstance(raw_anns, list) or len(raw_anns) > _MAX_TRACKED_CONTENT_PARTS:
+        return False
+    return all(isinstance(ann, dict) and bool(ann) for ann in raw_anns)
+
+
 def _has_valid_message_content(content: object) -> bool:
-    if not isinstance(content, list):
+    if not isinstance(content, list) or len(content) > _MAX_TRACKED_CONTENT_PARTS:
         return False
     for part in content:
         if not isinstance(part, dict):
             return False
         ptype = part.get("type")
-        if not isinstance(ptype, str) or not ptype.strip():
+        if not isinstance(ptype, str) or not ptype.strip() or _utf8_len_exceeds(ptype):
             return False
-        if ptype == "output_text" and not isinstance(part.get("text"), str):
-            return False
+        if ptype == "output_text":
+            if not isinstance(part.get("text"), str):
+                return False
+            if "annotations" in part and not _has_valid_annotations(part["annotations"]):
+                return False
         if ptype == "refusal" and not isinstance(part.get("refusal"), str):
             return False
     return True
@@ -563,7 +580,7 @@ def _is_valid_web_search_action(action: object) -> bool:
     if not isinstance(action, dict):
         return False
     atype = action.get("type")
-    if not _is_non_blank_trimmed(atype) or len(atype) > 256:
+    if not _is_non_blank_trimmed(atype) or _utf8_len_exceeds(atype):
         return False
     if atype == "search":
         has_q = False
@@ -641,11 +658,11 @@ def _output_item_has_invalid_structure(item: object) -> bool:
     if not isinstance(item, dict):
         return True
     item_type = item.get("type")
-    if not isinstance(item_type, str) or not item_type.strip():
+    if not isinstance(item_type, str) or not item_type.strip() or _utf8_len_exceeds(item_type):
         return True
     if "id" in item:
         iid = item["id"]
-        if not _is_non_blank_trimmed(iid):
+        if not _is_non_blank_trimmed(iid) or _utf8_len_exceeds(iid):
             return True
     if item_type == "message":
         if "role" in item and item["role"] != "assistant":
@@ -656,7 +673,7 @@ def _output_item_has_invalid_structure(item: object) -> bool:
         for t_meta_field in ("call_id", "name", "server_label", "container_id"):
             if t_meta_field in item and item[t_meta_field] is not None:
                 mv = item[t_meta_field]
-                if not isinstance(mv, str) or len(mv) > 256 or (mv != "" and not _is_non_blank_trimmed(mv)):
+                if not isinstance(mv, str) or _utf8_len_exceeds(mv) or (mv != "" and not _is_non_blank_trimmed(mv)):
                     return True
     if "error" in item and item["error"] is not None:
         if not isinstance(item["error"], dict) or not item["error"]:
@@ -749,7 +766,7 @@ def _valid_output_index(val: object) -> int | None:
 
 def _valid_item_id(item: dict) -> str | None:
     iid = item.get("id")
-    if _is_non_blank_trimmed(iid):
+    if _is_non_blank_trimmed(iid) and not _utf8_len_exceeds(iid):
         return iid
     return None
 
@@ -759,7 +776,7 @@ def _extract_output_item_id(event: dict, ev_item: dict) -> tuple[str | None, boo
     if "item_id" not in event:
         return inner_id, True
     raw_ev_iid = event["item_id"]
-    if not _is_non_blank_trimmed(raw_ev_iid):
+    if not _is_non_blank_trimmed(raw_ev_iid) or _utf8_len_exceeds(raw_ev_iid):
         return None, False
     if inner_id is not None and raw_ev_iid != inner_id:
         return None, False
@@ -925,7 +942,7 @@ def _record_and_check_tool_meta(
     for field in ("call_id", "name", "server_label", "container_id"):
         if field in item and item[field] is not None:
             val = item[field]
-            if not isinstance(val, str) or len(val) > 256 or (val != "" and not _is_non_blank_trimmed(val)):
+            if not isinstance(val, str) or _utf8_len_exceeds(val) or (val != "" and not _is_non_blank_trimmed(val)):
                 return False
     if item_key is None:
         return True
@@ -1017,6 +1034,35 @@ def _record_snapshot_prefixes(
     return True
 
 
+def _verify_part_annotations(
+    item_key: str | None,
+    c_idx: int,
+    part: dict,
+    annotations_by_key: dict[str, dict[tuple[int, int], str]],
+    *,
+    record: bool = True,
+) -> bool:
+    if item_key is None:
+        return True
+    raw_anns = part.get("annotations")
+    anns: list[dict] = raw_anns if isinstance(raw_anns, list) else []
+    tracked = annotations_by_key.get(item_key, {})
+    for (t_cidx, a_idx), want_canon in tracked.items():
+        if t_cidx != c_idx:
+            continue
+        if a_idx >= len(anns) or _canonical_json(anns[a_idx]) != want_canon:
+            return False
+    if record and anns:
+        bucket = annotations_by_key.setdefault(item_key, {})
+        for a_idx, ann in enumerate(anns):
+            canon = _canonical_json(ann)
+            prev = bucket.get((c_idx, a_idx))
+            if prev is not None and prev != canon:
+                return False
+            bucket[(c_idx, a_idx)] = canon
+    return True
+
+
 def _item_matches_streamed_content(
     item_key: str | None,
     item: dict,
@@ -1033,6 +1079,7 @@ def _item_matches_streamed_content(
     text_seed: dict[str, dict[int, tuple[bool, str]]],
     refusal_seed: dict[str, dict[int, tuple[bool, str]]],
     tool_seed: dict[str, dict[str, tuple[bool, str]]],
+    annotations_by_key: dict[str, dict[tuple[int, int], str]],
     *,
     allow_snapshot_growth: bool = False,
 ) -> bool:
@@ -1042,6 +1089,7 @@ def _item_matches_streamed_content(
     status = item.get("status")
     is_completed = status == "completed" or (status is None and not allow_snapshot_growth)
     recorded_parts = part_types.get(item_key, {})
+    recorded_anns = annotations_by_key.get(item_key, {})
     if item_type == "message":
         if tool_deltas.get(item_key) or tool_done.get(item_key) or tool_prefix.get(item_key) or tool_seed.get(item_key):
             return False
@@ -1049,6 +1097,7 @@ def _item_matches_streamed_content(
         has_done_parts = bool(text_done.get(item_key) or refusal_done.get(item_key))
         has_tracked_parts = bool(
             recorded_parts
+            or recorded_anns
             or text_deltas.get(item_key)
             or text_prefix.get(item_key)
             or text_seed.get(item_key)
@@ -1062,6 +1111,16 @@ def _item_matches_streamed_content(
             for c_idx, exp_pt in recorded_parts.items():
                 if c_idx >= len(content) or content[c_idx].get("type") != exp_pt:
                     return False
+            for (c_idx, a_idx), want_canon in recorded_anns.items():
+                if c_idx >= len(content) or content[c_idx].get("type") != "output_text":
+                    return False
+                anns = content[c_idx].get("annotations")
+                if not isinstance(anns, list) or a_idx >= len(anns) or _canonical_json(anns[a_idx]) != want_canon:
+                    return False
+            for c_idx, part in enumerate(content):
+                if part.get("type") == "output_text" and isinstance(part.get("annotations"), list):
+                    if not _verify_part_annotations(item_key, c_idx, part, annotations_by_key, record=True):
+                        return False
             for c_idx, chunks in text_deltas.get(item_key, {}).items():
                 if c_idx >= len(content) or content[c_idx].get("type") != "output_text" or content[c_idx].get("text") != "".join(chunks):
                     return False
@@ -1088,8 +1147,13 @@ def _item_matches_streamed_content(
                 for c_idx, (from_snap, seed_str) in refusal_seed.get(item_key, {}).items():
                     if not from_snap and (c_idx >= len(content) or content[c_idx].get("type") != "refusal" or content[c_idx].get("refusal") != seed_str):
                         return False
+        elif isinstance(content, list):
+            for c_idx, part in enumerate(content):
+                if part.get("type") == "output_text" and isinstance(part.get("annotations"), list):
+                    if not _verify_part_annotations(item_key, c_idx, part, annotations_by_key, record=True):
+                        return False
         return True
-    if any(pt in ("output_text", "refusal", "output_audio") for pt in recorded_parts.values()):
+    if recorded_anns or any(pt in ("output_text", "refusal", "output_audio") for pt in recorded_parts.values()):
         return False
     if (
         text_deltas.get(item_key)
@@ -1931,6 +1995,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             refusal_prefix_by_key: dict[str, dict[int, str]] = {}
             refusal_done_by_key: dict[str, dict[int, str]] = {}
             part_type_by_key: dict[str, dict[int, str]] = {}
+            annotations_by_key: dict[str, dict[tuple[int, int], str]] = {}
             message_kind_by_key: dict[str, str] = {}
             tool_meta_by_key: dict[str, dict[str, str]] = {}
             tool_deltas_by_key: dict[str, dict[str, list[str]]] = {}
@@ -1948,6 +2013,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                 refusal_prefix_by_key,
                 refusal_done_by_key,
                 part_type_by_key,
+                annotations_by_key,
                 message_kind_by_key,
                 tool_meta_by_key,
                 tool_deltas_by_key,
@@ -2145,6 +2211,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     text_seed_by_key,
                                                     refusal_seed_by_key,
                                                     tool_seed_by_key,
+                                                    annotations_by_key,
                                                 ):
                                                     detail = "response.incomplete 输出项与流式增量内容不一致"
                                                     break
@@ -2311,6 +2378,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     text_seed_by_key,
                                                     refusal_seed_by_key,
                                                     tool_seed_by_key,
+                                                    annotations_by_key,
                                                 ):
                                                     detail = "response.completed 输出项与流式增量内容不一致"
                                                     break
@@ -2453,6 +2521,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         text_seed_by_key,
                                         refusal_seed_by_key,
                                         tool_seed_by_key,
+                                        annotations_by_key,
                                     ):
                                         detail = "SSE 输出项 done 内容与流式增量不一致"
                                         break
@@ -2613,6 +2682,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             raw_add_content = ev_item["content"]
                                             tracked_cidxs = (
                                                 set(part_type_by_key.get(skey_add, ()))
+                                                | {c_i for c_i, _ in annotations_by_key.get(skey_add, ())}
                                                 | set(text_deltas_by_key.get(skey_add, ()))
                                                 | set(text_prefix_by_key.get(skey_add, ()))
                                                 | set(text_seed_by_key.get(skey_add, ()))
@@ -2669,6 +2739,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                             text_seed_by_key.setdefault(skey_add, {})[c_idx] = (False, init_t)
                                                     elif (existing_d is not None and "".join(existing_d) != "") or existing_s is not None or prev_pref is not None:
                                                         detail = "SSE output_item.added 清空已有文本"
+                                                        bad_seed = True
+                                                        break
+                                                    if not _verify_part_annotations(skey_add, c_idx, part, annotations_by_key, record=True):
+                                                        detail = "SSE output_item.added 注解冲突或遗漏"
                                                         bad_seed = True
                                                         break
                                                 elif ptype == "refusal":
@@ -2788,14 +2862,29 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                 else:
                                     if ev_type in ("response.content_part.added", "response.content_part.done"):
                                         raw_part = event.get("part")
-                                        if not isinstance(raw_part, dict) or not _is_non_blank_trimmed(raw_part.get("type")):
+                                        if not isinstance(raw_part, dict) or not _is_non_blank_trimmed(raw_part.get("type")) or _utf8_len_exceeds(raw_part["type"]):
                                             detail = f"SSE {ev_type} 缺少合法 part"
                                             break
-                                        if raw_part["type"] == "output_text" and not isinstance(raw_part.get("text"), str):
-                                            detail = f"SSE {ev_type} output_text 缺少合法 text"
-                                            break
+                                        if raw_part["type"] == "output_text":
+                                            if not isinstance(raw_part.get("text"), str):
+                                                detail = f"SSE {ev_type} output_text 缺少合法 text"
+                                                break
+                                            if "annotations" in raw_part and not _has_valid_annotations(raw_part["annotations"]):
+                                                detail = f"SSE {ev_type} output_text annotations 非法"
+                                                break
                                         if raw_part["type"] == "refusal" and not isinstance(raw_part.get("refusal"), str):
                                             detail = f"SSE {ev_type} refusal 缺少合法 refusal"
+                                            break
+                                    elif ev_type == "response.output_text.annotation.added":
+                                        raw_ann = event.get("annotation")
+                                        raw_ann_idx = _valid_output_index(event.get("annotation_index"))
+                                        if (
+                                            not isinstance(raw_ann, dict)
+                                            or not raw_ann
+                                            or raw_ann_idx is None
+                                            or raw_ann_idx >= _MAX_TRACKED_CONTENT_PARTS
+                                        ):
+                                            detail = "SSE output_text.annotation.added 缺少合法 annotation 或 annotation_index"
                                             break
                                     elif ev_type in (
                                         "response.output_text.delta",
@@ -2829,7 +2918,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             raw_ev_name = event["name"]
                                             if (
                                                 not isinstance(raw_ev_name, str)
-                                                or len(raw_ev_name) > 256
+                                                or _utf8_len_exceeds(raw_ev_name)
                                                 or (raw_ev_name != "" and not _is_non_blank_trimmed(raw_ev_name))
                                             ):
                                                 detail = "SSE 工具参数 done name 非法"
@@ -2842,30 +2931,19 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         if not isinstance(event.get("code"), str):
                                             detail = "SSE 工具 done 缺少合法 code"
                                             break
-                                    if "content_index" in event and _valid_output_index(event["content_index"]) is None:
-                                        detail = "SSE 增量事件 content_index 非法"
-                                        break
+                                    if "content_index" in event:
+                                        pre_cidx = _valid_output_index(event["content_index"])
+                                        if pre_cidx is None or pre_cidx >= _MAX_TRACKED_CONTENT_PARTS:
+                                            detail = "SSE 增量事件 content_index 非法"
+                                            break
                                     if _is_failure_sub_event(ev_type):
                                         saw_failed_output_item = True
-                                    if "item" in event and event["item"] is not None:
-                                        raw_delta_item = event["item"]
-                                        if not isinstance(raw_delta_item, dict):
-                                            detail = "SSE 增量事件 item 字段非法"
-                                            break
-                                        if (
-                                            "id" in raw_delta_item
-                                            and raw_delta_item["id"] is not None
-                                            and not _is_non_blank_trimmed(raw_delta_item["id"])
-                                        ):
-                                            detail = "SSE 增量事件 item.id 非法"
-                                            break
-                                        ev_iid, ok_delta_iid = _extract_output_item_id(event, raw_delta_item)
-                                        if not ok_delta_iid:
-                                            detail = "SSE 增量事件 item_id 与 item.id 冲突或非法"
-                                            break
-                                    elif "item_id" in event:
+                                    if "item" in event:
+                                        detail = "SSE 增量事件不得携带 item 字段"
+                                        break
+                                    if "item_id" in event:
                                         raw_ev_iid = event["item_id"]
-                                        if not _is_non_blank_trimmed(raw_ev_iid):
+                                        if not _is_non_blank_trimmed(raw_ev_iid) or _utf8_len_exceeds(raw_ev_iid):
                                             detail = "SSE 增量事件 item_id 非法"
                                             break
                                         ev_iid = raw_ev_iid
@@ -2960,6 +3038,9 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     elif (existing_d is not None and "".join(existing_d) != "") or existing_s is not None or prev_pref is not None:
                                                         detail = "SSE content_part.added 清空已有文本"
                                                         break
+                                                    if not _verify_part_annotations(skey, ev_cidx, part, annotations_by_key, record=True):
+                                                        detail = "SSE content_part.added 注解冲突或遗漏"
+                                                        break
                                                 elif ptype == "refusal":
                                                     if ev_cidx in refusal_done_by_key.get(skey, {}) or ev_cidx in text_deltas_by_key.get(skey, {}) or ev_cidx in text_done_by_key.get(skey, {}) or ev_cidx in text_seed_by_key.get(skey, {}):
                                                         detail = "SSE content_part.added refusal 分片状态冲突"
@@ -3014,6 +3095,9 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     prev_t = text_done_by_key.get(skey, {}).get(ev_cidx)
                                                     if prev_t is not None and prev_t != raw_t:
                                                         detail = "SSE content_part.done 文本冲突"
+                                                        break
+                                                    if not _verify_part_annotations(skey, ev_cidx, part, annotations_by_key, record=True):
+                                                        detail = "SSE content_part.done 注解冲突或遗漏"
                                                         break
                                                     text_done_by_key.setdefault(skey, {})[ev_cidx] = raw_t
                                                 elif ptype == "refusal":
@@ -3118,15 +3202,20 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     detail = "SSE output_text.annotation.added 与已有分片类型冲突"
                                                     break
                                                 part_type_by_key.setdefault(skey, {})[ev_cidx] = "output_text"
+                                                ann_idx = event["annotation_index"]
+                                                ann_canon = _canonical_json(event["annotation"])
+                                                ann_bucket = annotations_by_key.setdefault(skey, {})
+                                                prev_ann = ann_bucket.get((ev_cidx, ann_idx))
+                                                if prev_ann is not None and prev_ann != ann_canon:
+                                                    detail = "SSE output_text.annotation.added 注解冲突"
+                                                    break
+                                                ann_bucket[(ev_cidx, ann_idx)] = ann_canon
                                             elif ev_type in (
                                                 "response.audio.delta",
                                                 "response.audio.done",
                                                 "response.audio.transcript.delta",
                                                 "response.audio.transcript.done",
                                             ):
-                                                if ev_type in ("response.audio.delta", "response.audio.transcript.delta") and not isinstance(event.get("delta"), str):
-                                                    detail = f"SSE {ev_type} 缺少合法 delta"
-                                                    break
                                                 prev_pt = part_type_by_key.get(skey, {}).get(ev_cidx)
                                                 if (
                                                     (prev_pt is not None and prev_pt != "output_audio")
@@ -3182,7 +3271,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     raw_name = event["name"]
                                                     if raw_name is not None and (
                                                         not isinstance(raw_name, str)
-                                                        or len(raw_name) > 256
+                                                        or _utf8_len_exceeds(raw_name)
                                                         or (raw_name != "" and not _is_non_blank_trimmed(raw_name))
                                                     ):
                                                         detail = "SSE 工具参数 done name 非法"
@@ -3333,6 +3422,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             text_seed_by_key,
                                             refusal_seed_by_key,
                                             tool_seed_by_key,
+                                            annotations_by_key,
                                             allow_snapshot_growth=(not already_finalized and it.get("status") != "completed"),
                                         ):
                                             detail = "非终态快照输出项与流式增量不一致"

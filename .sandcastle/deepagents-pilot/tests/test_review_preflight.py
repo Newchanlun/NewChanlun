@@ -4370,15 +4370,53 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
         (
             "annotation_added_missing_content_index_rejected",
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann1","status":"in_progress"}}\n\n'
-            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann","output_index":0,"content_index":1,"annotation_index":0}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann","output_index":0,"content_index":1,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
             b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1","status":"completed","output":[{"id":"m_ann","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"only0"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "annotation_added_missing_annotation_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann1b","status":"in_progress"}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1b","output_index":0,"content_index":0,"annotation_index":0}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1b","status":"completed","output":[{"id":"m_ann1b","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "annotation_added_dropped_in_completed_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann1c","status":"in_progress"}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1c","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1c","status":"completed","output":[{"id":"m_ann1c","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[]}]}]}}\n\n',
+            False,
+        ),
+        (
+            "annotation_added_modified_in_completed_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann1d","status":"in_progress"}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1d","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1d","status":"completed","output":[{"id":"m_ann1d","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://evil.example"}]}]}]}}\n\n',
+            False,
+        ),
+        (
+            "annotation_added_dropped_in_content_part_done_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann1e","status":"in_progress"}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1e","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","item_id":"m_ann1e","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1e","status":"completed","output":[{"id":"m_ann1e","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}\n\n',
+            False,
+        ),
+        (
+            "annotation_added_dropped_in_in_progress_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann1f","status":"in_progress"}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1f","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+            b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_ann1f","status":"in_progress","output":[{"id":"m_ann1f","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"cited","annotations":[]}]}]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1f","status":"completed","output":[{"id":"m_ann1f","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}\n\n',
             False,
         ),
         (
             "annotation_added_matching_output_text_allowed",
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann2","status":"in_progress"}}\n\n'
-            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann2","output_index":0,"content_index":0,"annotation_index":0}\n\n'
-            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann2","status":"completed","output":[{"id":"m_ann2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited"}]}]}}\n\n',
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"url":"https://example.com","type":"url_citation"}}\n\n'
+            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","item_id":"m_ann2","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann2","status":"completed","output":[{"id":"m_ann2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}\n\n',
             True,
         ),
         (
@@ -4416,8 +4454,105 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
             b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_a4","status":"completed","output":[{"id":"m_aud4","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"}]}]}}\n\n',
             False,
         ),
+        (
+            "delta_smuggling_item_with_wrong_type_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_s1","status":"in_progress"}}\n\n'
+            b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"m_s1","output_index":0,"content_index":0,"delta":"hi","item":{"id":"m_s1","type":"function_call"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_s1","status":"completed","output":[{"id":"m_s1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hi"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "delta_smuggling_item_id_null_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_s2","status":"in_progress"}}\n\n'
+            b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"m_s2","output_index":0,"content_index":0,"delta":"hi","item":{"id":null}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_s2","status":"completed","output":[{"id":"m_s2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hi"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "tool_meta_512_utf8_bytes_ascii_allowed",
+            (
+                'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"fc_l1","type":"function_call","call_id":"'
+                + ("a" * 512)
+                + '","name":"sh","arguments":"","status":"in_progress"}}\n\n'
+                'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_l1","status":"completed","output":[{"id":"fc_l1","type":"function_call","call_id":"'
+                + ("a" * 512)
+                + '","name":"sh","arguments":"{}","status":"completed"}]}}\n\n'
+            ).encode("utf-8"),
+            True,
+        ),
+        (
+            "tool_meta_513_utf8_bytes_ascii_rejected",
+            (
+                'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"fc_l2","type":"function_call","call_id":"'
+                + ("a" * 513)
+                + '","name":"sh","arguments":"","status":"in_progress"}}\n\n'
+                'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_l2","status":"completed","output":[{"id":"fc_l2","type":"function_call","call_id":"'
+                + ("a" * 513)
+                + '","name":"sh","arguments":"{}","status":"completed"}]}}\n\n'
+            ).encode("utf-8"),
+            False,
+        ),
+        (
+            "tool_meta_510_utf8_bytes_cjk_allowed",
+            (
+                'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"fc_l3","type":"function_call","call_id":"'
+                + ("中" * 170)
+                + '","name":"sh","arguments":"","status":"in_progress"}}\n\n'
+                'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_l3","status":"completed","output":[{"id":"fc_l3","type":"function_call","call_id":"'
+                + ("中" * 170)
+                + '","name":"sh","arguments":"{}","status":"completed"}]}}\n\n'
+            ).encode("utf-8"),
+            True,
+        ),
+        (
+            "tool_meta_513_utf8_bytes_cjk_rejected",
+            (
+                'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"fc_l4","type":"function_call","call_id":"'
+                + ("中" * 171)
+                + '","name":"sh","arguments":"","status":"in_progress"}}\n\n'
+                'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_l4","status":"completed","output":[{"id":"fc_l4","type":"function_call","call_id":"'
+                + ("中" * 171)
+                + '","name":"sh","arguments":"{}","status":"completed"}]}}\n\n'
+            ).encode("utf-8"),
+            False,
+        ),
     )
     for label, payload, want_ok in cases:
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))
         res = preflight._round_trip_http("https://proxy.invalid", "k", OPUS, f"preflight-r126-{label}", preflight.Deadline(5))
         assert res["ok"] is want_ok, (label, res)
+
+    # Astra P2 #1 (PR #2280 R130): unkeyed audio.transcript.delta missing delta MUST reject pre-keying
+    # before reaching response.incomplete (terminal stays None).
+    import hashlib
+    unkeyed_audio_inc = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a5","status":"in_progress"}}\n\n'
+        b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta"}\n\n'
+        b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_a5","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=unkeyed_audio_inc, **kw: _Resp(_p))
+    res_unkeyed_audio = preflight._round_trip_http(
+        "https://proxy.invalid", "k", OPUS, "preflight-r131-unkeyed-audio-inc", preflight.Deadline(5)
+    )
+    assert (
+        res_unkeyed_audio["ok"] is False
+        and res_unkeyed_audio["terminal"] is None
+        and res_unkeyed_audio["error"]["sha256_12"]
+        == hashlib.sha256("SSE response.audio.transcript.delta 缺少合法 delta".encode()).hexdigest()[:12]
+    ), res_unkeyed_audio
+
+    # Astra P1 (PR #2280 R130): annotation.added dropped in response.incomplete MUST reject (detail mismatch).
+    ann_drop_inc = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a6","status":"in_progress"}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_a6","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+        b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_a6","status":"incomplete","output":[{"id":"m_a6","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"partial","annotations":[]}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=ann_drop_inc, **kw: _Resp(_p))
+    res_ann_inc = preflight._round_trip_http(
+        "https://proxy.invalid", "k", OPUS, "preflight-r131-ann-drop-inc", preflight.Deadline(5)
+    )
+    assert (
+        res_ann_inc["ok"] is False
+        and res_ann_inc["error"]["sha256_12"]
+        == hashlib.sha256("response.incomplete 输出项与流式增量内容不一致".encode()).hexdigest()[:12]
+    ), res_ann_inc

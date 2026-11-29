@@ -10688,10 +10688,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..3f8d567 100644
+index e69de29..b17f61a 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,16347 @@
+@@ -0,0 +1,16621 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12323,6 +12323,11 @@ index e69de29..3f8d567 100644
 +	sha256  string
 +}
 +
++type partAnnotationKey struct {
++	contentIdx int64
++	annIdx     int64
++}
++
 +type strictStreamTracker struct {
 +	responseID                string
 +	sawAnyFrame               bool
@@ -12355,6 +12360,7 @@ index e69de29..3f8d567 100644
 +	toolPayloadDeltaByItem    map[string]map[string]*textDeltaState
 +	toolPayloadPrefixByItem   map[string]map[string]textPrefixCheck
 +	contentPartByItem         map[string]map[int64]string
++	annotationsByPart         map[string]map[partAnnotationKey]string
 +	textDeltaHashByItem       map[string]map[int64]*textDeltaState
 +	textPrefixByItem          map[string]map[int64]textPrefixCheck
 +	refusalDeltaHashByItem    map[string]map[int64]*textDeltaState
@@ -12401,6 +12407,7 @@ index e69de29..3f8d567 100644
 +	t.toolPayloadDeltaByItem = nil
 +	t.toolPayloadPrefixByItem = nil
 +	t.contentPartByItem = nil
++	t.annotationsByPart = nil
 +	t.textDeltaHashByItem = nil
 +	t.textPrefixByItem = nil
 +	t.refusalDeltaHashByItem = nil
@@ -12737,9 +12744,10 @@ index e69de29..3f8d567 100644
 +}
 +
 +type responseOutputContentPart struct {
-+	Type    string `json:"type"`
-+	Text    string `json:"text"`
-+	Refusal string `json:"refusal"`
++	Type        string   `json:"type"`
++	Text        string   `json:"text"`
++	Refusal     string   `json:"refusal"`
++	Annotations []string `json:"-"`
 +}
 +
 +type responseOutputItem struct {
@@ -13290,7 +13298,22 @@ index e69de29..3f8d567 100644
 +			if t.hasTrackedToolPayload(canonKey) {
 +				return false
 +			}
++			for cIdx, part := range item.Content {
++				if part.Type == "output_text" && !t.verifyContentPartAnnotations(canonKey, int64(cIdx), part.Annotations, true) {
++					return false
++				}
++			}
++			if trackedAnns := t.annotationsByPart[canonKey]; len(trackedAnns) > 0 {
++				for ak := range trackedAnns {
++					if ak.contentIdx < 0 || int(ak.contentIdx) >= len(item.Content) || item.Content[ak.contentIdx].Type != "output_text" {
++						return false
++					}
++				}
++			}
 +		} else {
++			if len(t.annotationsByPart[canonKey]) > 0 {
++				return false
++			}
 +			if !t.checkToolMetaComplete(canonKey, itemMeta) ||
 +				!t.checkToolPayloadFinal(canonKey, "arguments", itemArgs) ||
 +				!t.checkToolPayloadFinal(canonKey, "input", itemInput) ||
@@ -13400,7 +13423,8 @@ index e69de29..3f8d567 100644
 +var (
 +	sseEventSchemaKeys = map[string]struct{}{
 +		"type": {}, "sequence_number": {}, "response_id": {}, "model": {}, "error": {}, "response": {}, "message": {},
-+		"item": {}, "item_id": {}, "output_index": {}, "content_index": {}, "text": {}, "delta": {}, "refusal": {}, "part": {},
++		"item": {}, "item_id": {}, "output_index": {}, "content_index": {}, "annotation": {}, "annotation_index": {},
++		"text": {}, "delta": {}, "refusal": {}, "part": {},
 +		"arguments": {}, "input": {}, "code": {}, "name": {}, "call_id": {},
 +	}
 +	sseResponseSchemaKeys = map[string]struct{}{
@@ -13411,7 +13435,7 @@ index e69de29..3f8d567 100644
 +		"call_id": {}, "name": {}, "server_label": {}, "container_id": {}, "arguments": {}, "input": {}, "code": {}, "action": {}, "queries": {}, "result": {}, "error": {},
 +	}
 +	sseContentPartSchemaKeys = map[string]struct{}{
-+		"type": {}, "text": {}, "refusal": {},
++		"type": {}, "text": {}, "refusal": {}, "annotations": {},
 +	}
 +)
 +
@@ -13693,6 +13717,30 @@ index e69de29..3f8d567 100644
 +	return err == io.EOF
 +}
 +
++func decodeExactAnnotations(raw json.RawMessage) ([]string, bool) {
++	trimmed := trimJSONSpace(raw)
++	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
++		return nil, true
++	}
++	var anns []string
++	ok := forEachJSONArrayElement(trimmed, maxTrackedContentParts, func(elem json.RawMessage) bool {
++		obj, err := decodeExactJSONObject(elem, nil)
++		if err != nil || len(obj) == 0 {
++			return false
++		}
++		canon, okCanon := canonicalJSONDigest(elem)
++		if !okCanon {
++			return false
++		}
++		anns = append(anns, canon)
++		return true
++	})
++	if !ok {
++		return nil, false
++	}
++	return anns, true
++}
++
 +func decodeExactAssistantContentParts(raw json.RawMessage) ([]responseOutputContentPart, bool) {
 +	trimmed := trimJSONSpace(raw)
 +	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
@@ -13710,6 +13758,7 @@ index e69de29..3f8d567 100644
 +		}
 +		var txt string
 +		var ref string
++		var anns []string
 +		if typ == "output_text" {
 +			var hasTxt, ok2 bool
 +			txt, hasTxt, ok2 = exactOptionalStringPresent(fields, "text")
@@ -13720,6 +13769,13 @@ index e69de29..3f8d567 100644
 +			ref, okRef = exactOptionalString(fields, "refusal")
 +			if !okRef {
 +				return false
++			}
++			if rawAnns, hasAnns := fields["annotations"]; hasAnns {
++				var okAnns bool
++				anns, okAnns = decodeExactAnnotations(rawAnns)
++				if !okAnns {
++					return false
++				}
 +			}
 +		} else if typ == "refusal" {
 +			var hasRef, okRef bool
@@ -13740,7 +13796,7 @@ index e69de29..3f8d567 100644
 +				return false
 +			}
 +		}
-+		parts = append(parts, responseOutputContentPart{Type: typ, Text: txt, Refusal: ref})
++		parts = append(parts, responseOutputContentPart{Type: typ, Text: txt, Refusal: ref, Annotations: anns})
 +		return true
 +	})
 +	if !ok {
@@ -14116,7 +14172,11 @@ index e69de29..3f8d567 100644
 +	hasEvRefusal    bool
 +	evName          string
 +	hasEvName       bool
++	evAnnDigest     string
++	annIndex        int64
++	hasAnnIndex     bool
 +	partFields      map[string]json.RawMessage
++	partAnnotations []string
 +}
 +
 +func extractStrictItemIdentity(evFields, itemFields map[string]json.RawMessage) (itemKey, itemID string, outputIndex int64, hasOutputIndex bool, ok bool) {
@@ -14476,6 +14536,12 @@ index e69de29..3f8d567 100644
 +	var itemFields map[string]json.RawMessage
 +	var itemRespID string
 +	var hasItemRespID bool
++	if _, hasItemField := evFields["item"]; hasItemField {
++		if evType != "response.output_item.added" && evType != "response.output_item.done" {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++	}
 +	if hasResponseError(evFields["item"]) {
 +		var itemErr error
 +		itemFields, itemErr = decodeExactJSONObject(evFields["item"], sseItemSchemaKeys)
@@ -14671,7 +14737,43 @@ index e69de29..3f8d567 100644
 +			return out, false
 +		}
 +	}
++	var evAnnDigest string
++	var annIndex int64
++	var hasAnnIndex bool
++	if evType == "response.output_text.annotation.added" {
++		rawAnn, hasAnn := evFields["annotation"]
++		if !hasAnn || !hasResponseError(rawAnn) {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++		annObj, errAnn := decodeExactJSONObject(rawAnn, nil)
++		if errAnn != nil || len(annObj) == 0 {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++		var okCanonAnn bool
++		evAnnDigest, okCanonAnn = canonicalJSONDigest(rawAnn)
++		if !okCanonAnn {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++		rawAnnIdx, existsAnnIdx := evFields["annotation_index"]
++		if !existsAnnIdx {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++		trimmedAnnIdx := trimJSONSpace(rawAnnIdx)
++		var aIdx int64
++		if len(trimmedAnnIdx) == 0 || bytes.Equal(trimmedAnnIdx, []byte("null")) ||
++			json.Unmarshal(trimmedAnnIdx, &aIdx) != nil || aIdx < 0 || aIdx >= int64(maxTrackedContentParts) {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++		annIndex = aIdx
++		hasAnnIndex = true
++	}
 +	var partFields map[string]json.RawMessage
++	var partAnnotations []string
 +	if evType == "response.content_part.done" {
 +		if !hasResponseError(evFields["part"]) {
 +			c.taintStreamAnomaly()
@@ -14694,6 +14796,14 @@ index e69de29..3f8d567 100644
 +			if _, hasPText, okPText := exactOptionalStringPresent(partFields, "text"); !okPText || !hasPText {
 +				c.taintStreamAnomaly()
 +				return out, false
++			}
++			if rawPAnns, hasPAnns := partFields["annotations"]; hasPAnns {
++				var okPAnns bool
++				partAnnotations, okPAnns = decodeExactAnnotations(rawPAnns)
++				if !okPAnns {
++					c.taintStreamAnomaly()
++					return out, false
++				}
 +			}
 +		} else if pType == "refusal" {
 +			if _, hasPRef, okPRef := exactOptionalStringPresent(partFields, "refusal"); !okPRef || !hasPRef {
@@ -14723,6 +14833,14 @@ index e69de29..3f8d567 100644
 +			if _, hasPText, okPText := exactOptionalStringPresent(partFields, "text"); !okPText || !hasPText {
 +				c.taintStreamAnomaly()
 +				return out, false
++			}
++			if rawPAnns, hasPAnns := partFields["annotations"]; hasPAnns {
++				var okPAnns bool
++				partAnnotations, okPAnns = decodeExactAnnotations(rawPAnns)
++				if !okPAnns {
++					c.taintStreamAnomaly()
++					return out, false
++				}
 +			}
 +		} else if pType == "refusal" {
 +			if _, hasPRef, okPRef := exactOptionalStringPresent(partFields, "refusal"); !okPRef || !hasPRef {
@@ -14764,7 +14882,11 @@ index e69de29..3f8d567 100644
 +		hasEvRefusal:    hasEvRefusal,
 +		evName:          evName,
 +		hasEvName:       hasEvName,
++		evAnnDigest:     evAnnDigest,
++		annIndex:        annIndex,
++		hasAnnIndex:     hasAnnIndex,
 +		partFields:      partFields,
++		partAnnotations: partAnnotations,
 +	}
 +	return out, true
 +}
@@ -15105,6 +15227,23 @@ index e69de29..3f8d567 100644
 +						}
 +					}
 +				}
++				if prevAnns, hasAnns := t.annotationsByPart[idxKey]; hasAnns {
++					delete(t.annotationsByPart, idxKey)
++					curAnns := t.annotationsByPart[canonKey]
++					if curAnns == nil {
++						t.annotationsByPart[canonKey] = prevAnns
++					} else {
++						for ak, digest := range prevAnns {
++							if existing, dup := curAnns[ak]; dup && existing != digest {
++								return "", "", 0, false, false
++							}
++							if len(curAnns) >= maxTrackedTotalPartEntries {
++								return "", "", 0, false, false
++							}
++							curAnns[ak] = digest
++						}
++					}
++				}
 +				if prevDeltas, hasDeltas := t.textDeltaHashByItem[idxKey]; hasDeltas {
 +					delete(t.textDeltaHashByItem, idxKey)
 +					curDeltas := t.textDeltaHashByItem[canonKey]
@@ -15253,6 +15392,9 @@ index e69de29..3f8d567 100644
 +	if _, ok := t.contentPartByItem[key]; ok {
 +		return true
 +	}
++	if _, ok := t.annotationsByPart[key]; ok {
++		return true
++	}
 +	if _, ok := t.textDeltaHashByItem[key]; ok {
 +		return true
 +	}
@@ -15338,6 +15480,10 @@ index e69de29..3f8d567 100644
 +					if v, ok := t.contentPartByItem[idxKey]; ok {
 +						delete(t.contentPartByItem, idxKey)
 +						t.contentPartByItem[idKey] = v
++					}
++					if v, ok := t.annotationsByPart[idxKey]; ok {
++						delete(t.annotationsByPart, idxKey)
++						t.annotationsByPart[idKey] = v
 +					}
 +					if v, ok := t.textDeltaHashByItem[idxKey]; ok {
 +						delete(t.textDeltaHashByItem, idxKey)
@@ -16218,6 +16364,72 @@ index e69de29..3f8d567 100644
 +	return t.recordPendingPart(canonKey, contentIdx, "text-pending", "text:", t.refusalDeltaHashByItem, t.refusalPrefixByItem)
 +}
 +
++func (t *strictStreamTracker) recordPartAnnotation(canonKey string, contentIdx, annIdx int64, digest string) bool {
++	if !t.recordPendingTextPart(canonKey, contentIdx) {
++		return false
++	}
++	if canonKey == "" {
++		return true
++	}
++	if annIdx < 0 || annIdx >= int64(maxTrackedContentParts) || digest == "" {
++		return false
++	}
++	anns := t.annotationsByPart[canonKey]
++	if anns == nil {
++		if len(t.annotationsByPart) >= maxTrackedOutputItems {
++			return false
++		}
++		if t.annotationsByPart == nil {
++			t.annotationsByPart = make(map[string]map[partAnnotationKey]string)
++		}
++		anns = make(map[partAnnotationKey]string)
++		t.annotationsByPart[canonKey] = anns
++	}
++	ak := partAnnotationKey{contentIdx: contentIdx, annIdx: annIdx}
++	if prev, exists := anns[ak]; exists {
++		return prev == digest
++	}
++	if t.totalPartEntries >= maxTrackedTotalPartEntries {
++		return false
++	}
++	anns[ak] = digest
++	t.totalPartEntries++
++	return true
++}
++
++func (t *strictStreamTracker) verifyContentPartAnnotations(canonKey string, contentIdx int64, anns []string, requireAll bool) bool {
++	if canonKey == "" {
++		return true
++	}
++	for ak, wantDigest := range t.annotationsByPart[canonKey] {
++		if ak.contentIdx != contentIdx {
++			continue
++		}
++		if int(ak.annIdx) >= len(anns) {
++			if requireAll {
++				return false
++			}
++			continue
++		}
++		if anns[ak.annIdx] != wantDigest {
++			return false
++		}
++	}
++	return true
++}
++
++func (t *strictStreamTracker) recordContentPartAnnotations(canonKey string, contentIdx int64, anns []string, requireAll bool) bool {
++	if !t.verifyContentPartAnnotations(canonKey, contentIdx, anns, requireAll) {
++		return false
++	}
++	for aIdx, digest := range anns {
++		if !t.recordPartAnnotation(canonKey, contentIdx, int64(aIdx), digest) {
++			return false
++		}
++	}
++	return true
++}
++
 +func (t *strictStreamTracker) recordPendingRefusal(canonKey string, contentIdx int64) bool {
 +	return t.recordPendingPart(canonKey, contentIdx, "refusal-pending", "refusal:", t.textDeltaHashByItem, t.textPrefixByItem)
 +}
@@ -16709,9 +16921,19 @@ index e69de29..3f8d567 100644
 +						}
 +					}
 +				}
++				if trackedAnns := t.annotationsByPart[canonKey]; len(trackedAnns) > 0 {
++					for ak := range trackedAnns {
++						if ak.contentIdx < 0 || int(ak.contentIdx) >= len(item.Content) || item.Content[ak.contentIdx].Type != "output_text" {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++					}
++				}
 +				if isDone {
 +					for cIdx, part := range item.Content {
-+						if !t.recordContentPart(canonKey, int64(cIdx), part.Type, contentPartPayload(part)) {
++						if !t.recordContentPart(canonKey, int64(cIdx), part.Type, contentPartPayload(part)) ||
++							(part.Type == "output_text" && !t.recordContentPartAnnotations(canonKey, int64(cIdx), part.Annotations, true)) {
 +							c.mu.Unlock()
 +							c.taintStreamAnomaly()
 +							return
@@ -16721,7 +16943,8 @@ index e69de29..3f8d567 100644
 +					for cIdx, part := range item.Content {
 +						var okPart bool
 +						if part.Type == "output_text" {
-+							okPart = t.recordSnapshotText(canonKey, int64(cIdx), part.Text)
++							okPart = t.recordSnapshotText(canonKey, int64(cIdx), part.Text) &&
++								t.recordContentPartAnnotations(canonKey, int64(cIdx), part.Annotations, true)
 +						} else if part.Type == "refusal" {
 +							okPart = t.recordSnapshotRefusal(canonKey, int64(cIdx), part.Refusal)
 +						} else {
@@ -16735,6 +16958,11 @@ index e69de29..3f8d567 100644
 +					}
 +				}
 +			} else {
++				if len(t.annotationsByPart[canonKey]) > 0 {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
 +				if existingParts, hasParts := t.contentPartByItem[canonKey]; hasParts {
 +					for _, tag := range existingParts {
 +						if isAssistantOnlyPartTag(tag) {
@@ -17133,6 +17361,7 @@ index e69de29..3f8d567 100644
 +		}
 +		if hasNullContent && canonKey != "" {
 +			if len(t.contentPartByItem[canonKey]) > 0 ||
++				len(t.annotationsByPart[canonKey]) > 0 ||
 +				len(t.textDeltaHashByItem[canonKey]) > 0 ||
 +				len(t.textPrefixByItem[canonKey]) > 0 ||
 +				len(t.refusalDeltaHashByItem[canonKey]) > 0 ||
@@ -17151,6 +17380,13 @@ index e69de29..3f8d567 100644
 +			if canonKey != "" {
 +				for cIdx := range t.contentPartByItem[canonKey] {
 +					if cIdx < 0 || int(cIdx) >= len(addedParts) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++				for ak := range t.annotationsByPart[canonKey] {
++					if ak.contentIdx < 0 || int(ak.contentIdx) >= len(addedParts) || addedParts[ak.contentIdx].Type != "output_text" {
 +						c.mu.Unlock()
 +						c.taintStreamAnomaly()
 +						return
@@ -17188,7 +17424,8 @@ index e69de29..3f8d567 100644
 +			for i, part := range addedParts {
 +				var okPart bool
 +				if part.Type == "output_text" {
-+					okPart = t.recordInitialText(canonKey, int64(i), part.Text)
++					okPart = t.recordInitialText(canonKey, int64(i), part.Text) &&
++						t.recordContentPartAnnotations(canonKey, int64(i), part.Annotations, true)
 +				} else if part.Type == "refusal" {
 +					okPart = t.recordInitialRefusal(canonKey, int64(i), part.Refusal)
 +				} else {
@@ -17394,14 +17631,29 @@ index e69de29..3f8d567 100644
 +						}
 +					}
 +				}
++				if trackedAnns := t.annotationsByPart[canonKey]; len(trackedAnns) > 0 {
++					for ak := range trackedAnns {
++						if ak.contentIdx < 0 || int(ak.contentIdx) >= len(parts) || parts[ak.contentIdx].Type != "output_text" {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++					}
++				}
 +				for i, part := range parts {
-+					if !t.recordContentPart(canonKey, int64(i), part.Type, contentPartPayload(part)) {
++					if !t.recordContentPart(canonKey, int64(i), part.Type, contentPartPayload(part)) ||
++						(part.Type == "output_text" && !t.recordContentPartAnnotations(canonKey, int64(i), part.Annotations, true)) {
 +						c.mu.Unlock()
 +						c.taintStreamAnomaly()
 +						return
 +					}
 +				}
 +			} else {
++				if len(t.annotationsByPart[canonKey]) > 0 {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
 +				if existingParts, hasParts := t.contentPartByItem[canonKey]; hasParts {
 +					for _, tag := range existingParts {
 +						if isAssistantOnlyPartTag(tag) {
@@ -17764,9 +18016,19 @@ index e69de29..3f8d567 100644
 +								}
 +							}
 +						}
++						if trackedAnns := t.annotationsByPart[canonKey]; len(trackedAnns) > 0 {
++							for ak := range trackedAnns {
++								if ak.contentIdx < 0 || int(ak.contentIdx) >= len(item.Content) || item.Content[ak.contentIdx].Type != "output_text" {
++									c.mu.Unlock()
++									c.taintStreamAnomaly()
++									return
++								}
++							}
++						}
 +						if isItemDone {
 +							for cIdx, part := range item.Content {
-+								if !t.recordContentPart(canonKey, int64(cIdx), part.Type, contentPartPayload(part)) {
++								if !t.recordContentPart(canonKey, int64(cIdx), part.Type, contentPartPayload(part)) ||
++									(part.Type == "output_text" && !t.recordContentPartAnnotations(canonKey, int64(cIdx), part.Annotations, true)) {
 +									c.mu.Unlock()
 +									c.taintStreamAnomaly()
 +									return
@@ -17776,7 +18038,8 @@ index e69de29..3f8d567 100644
 +							for cIdx, part := range item.Content {
 +								var okPart bool
 +								if part.Type == "output_text" {
-+									okPart = t.recordSnapshotText(canonKey, int64(cIdx), part.Text)
++									okPart = t.recordSnapshotText(canonKey, int64(cIdx), part.Text) &&
++										t.recordContentPartAnnotations(canonKey, int64(cIdx), part.Annotations, true)
 +								} else if part.Type == "refusal" {
 +									okPart = t.recordSnapshotRefusal(canonKey, int64(cIdx), part.Refusal)
 +								} else {
@@ -17790,6 +18053,11 @@ index e69de29..3f8d567 100644
 +							}
 +						}
 +					} else {
++						if len(t.annotationsByPart[canonKey]) > 0 {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
 +						if existingParts, hasParts := t.contentPartByItem[canonKey]; hasParts {
 +							for _, tag := range existingParts {
 +								if isAssistantOnlyPartTag(tag) {
@@ -18044,7 +18312,7 @@ index e69de29..3f8d567 100644
 +				return
 +			}
 +		case "response.output_text.annotation.added":
-+			if !t.recordPendingTextPart(canonKey, cIdx) {
++			if !frame.hasAnnIndex || frame.evAnnDigest == "" || !t.recordPartAnnotation(canonKey, cIdx, frame.annIndex, frame.evAnnDigest) {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
@@ -18078,7 +18346,7 @@ index e69de29..3f8d567 100644
 +			if pType == "reasoning_text" || pType == "summary_text" {
 +				// Non-assistant reasoning content part already bound to itemKindNonMessage/"reasoning".
 +			} else if pType == "output_text" {
-+				if !t.recordInitialText(canonKey, cIdx, pText) {
++				if !t.recordInitialText(canonKey, cIdx, pText) || !t.recordContentPartAnnotations(canonKey, cIdx, frame.partAnnotations, true) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
 +					return
@@ -18113,7 +18381,13 @@ index e69de29..3f8d567 100644
 +					c.taintStreamAnomaly()
 +					return
 +				}
-+			} else if pType == "output_text" || pType == "output_audio" || t.itemKindByKey[canonKey] != itemKindNonMessage {
++			} else if pType == "output_text" {
++				if !t.recordContentPart(canonKey, cIdx, pType, pText) || !t.recordContentPartAnnotations(canonKey, cIdx, frame.partAnnotations, true) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++			} else if pType == "output_audio" || t.itemKindByKey[canonKey] != itemKindNonMessage {
 +				if !t.recordContentPart(canonKey, cIdx, pType, pText) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
@@ -27040,10 +27314,10 @@ index e69de29..3f8d567 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..9ba9733 100644
+index e69de29..5f9b449 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22654 @@
+@@ -0,0 +1,22741 @@
 +package preflightreceipt
 +
 +import (
@@ -49633,20 +49907,54 @@ index e69de29..9ba9733 100644
 +			t.Fatalf("audio delta rewritten as output_text = %v, want SealRejected", st20AudioText)
 +		}
 +
-+		// Astra P1 #1 (PR #2280 R129): output_text.annotation.added MUST bind content_index to output_text
-+		// so omitting that content part (or replacing it with refusal) in response.completed rejects, while matching seals.
++		// Astra P1 #1 (PR #2280 R129/R130): output_text.annotation.added MUST validate annotation & annotation_index,
++		// bind content_index to output_text, and verify canonical preservation at part.annotations[annotation_index].
 +		st21Miss, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550028", "11111111-2222-4333-8444-555555559828", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_28","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann","output_index":0,"content_index":1,"annotation_index":0}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann","output_index":0,"content_index":1,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}`},
 +			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_28","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"only0"}]}]}}`},
 +		})
 +		if st21Miss != SealRejected {
 +			t.Fatalf("annotation.added referencing missing content_index = %v, want SealRejected", st21Miss)
 +		}
++		st21NoAnn, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550035", "11111111-2222-4333-8444-555555559835", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_35","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann35","output_index":0,"content_index":0,"annotation_index":0}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_35","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann35","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited"}]}]}}`},
++		})
++		if st21NoAnn != SealRejected {
++			t.Fatalf("annotation.added missing annotation = %v, want SealRejected", st21NoAnn)
++		}
++		st21DropAnn, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550036", "11111111-2222-4333-8444-555555559836", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_36","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann36","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_36","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann36","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[]}]}]}}`},
++		})
++		if st21DropAnn != SealRejected {
++			t.Fatalf("annotation.added dropped in completed = %v, want SealRejected", st21DropAnn)
++		}
++		st21MutAnn, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550037", "11111111-2222-4333-8444-555555559837", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_37","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann37","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_37","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann37","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://evil.example"}]}]}]}}`},
++		})
++		if st21MutAnn != SealRejected {
++			t.Fatalf("annotation.added modified in completed = %v, want SealRejected", st21MutAnn)
++		}
++		st21PartDoneDrop, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550038", "11111111-2222-4333-8444-555555559838", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_38","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann38","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}`},
++			{"response.content_part.done", `{"type":"response.content_part.done","item_id":"m_ann38","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_38","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann38","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}`},
++		})
++		if st21PartDoneDrop != SealRejected {
++			t.Fatalf("annotation.added dropped in content_part.done = %v, want SealRejected", st21PartDoneDrop)
++		}
 +		st21OK, rec21 := runDone(t, "review-e1200001-2222-4333-8444-555555550029", "11111111-2222-4333-8444-555555559829", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_29","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann2","output_index":0,"content_index":0,"annotation_index":0}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_29","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited"}]}]}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"url":"https://example.com","type":"url_citation"}}`},
++			{"response.content_part.done", `{"type":"response.content_part.done","item_id":"m_ann2","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_29","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}`},
 +		})
 +		if st21OK != SealOK || rec21.LastOutputSHA256 != sha256Hex("cited") {
 +			t.Fatalf("annotation.added matching output_text = (%v, %q), want (SealOK, %q)", st21OK, rec21.LastOutputSHA256, sha256Hex("cited"))
@@ -49695,6 +50003,59 @@ index e69de29..9ba9733 100644
 +		})
 +		if st23Type != SealRejected {
 +			t.Fatalf("audio.delta non-string delta = %v, want SealRejected", st23Type)
++		}
++
++		// Sol P1 + Sol P2 (PR #2280 R130): non-output_item.{added,done} events MUST reject "item" field
++		// (prevents smuggling conflicting item.type or item.id:null on delta frames).
++		st24Smuggle, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550039", "11111111-2222-4333-8444-555555559839", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_39","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.delta", `{"type":"response.output_text.delta","item_id":"m39","output_index":0,"content_index":0,"delta":"hi","item":{"id":"m39","type":"function_call"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_39","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m39","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hi"}]}]}}`},
++		})
++		if st24Smuggle != SealRejected {
++			t.Fatalf("delta smuggling item object = %v, want SealRejected", st24Smuggle)
++		}
++		st24NullID, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550040", "11111111-2222-4333-8444-555555559840", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_40","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.delta", `{"type":"response.output_text.delta","item_id":"m40","output_index":0,"content_index":0,"delta":"hi","item":{"id":null}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_40","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m40","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hi"}]}]}}`},
++		})
++		if st24NullID != SealRejected {
++			t.Fatalf("delta carrying item.id=null = %v, want SealRejected", st24NullID)
++		}
++
++		// Astra P2 #2 (PR #2280 R130): 512 vs 513 UTF-8 byte boundary on tool metadata (ASCII & multi-byte).
++		id512 := strings.Repeat("a", 512)
++		id513 := strings.Repeat("a", 513)
++		cjk510 := strings.Repeat("中", 170) // 510 UTF-8 bytes
++		cjk513 := strings.Repeat("中", 171) // 513 UTF-8 bytes
++		st25OK512, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550041", "11111111-2222-4333-8444-555555559841", [][2]string{
++			{"response.output_item.added", fmt.Sprintf(`{"type":"response.output_item.added","output_index":0,"item":{"id":"fc41","type":"function_call","call_id":%q,"name":"sh","arguments":"","status":"in_progress"}}`, id512)},
++			{"response.completed", fmt.Sprintf(`{"type":"response.completed","response":{"id":"r_120_41","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc41","type":"function_call","call_id":%q,"name":"sh","arguments":"{}","status":"completed"}]}}`, id512)},
++		})
++		if st25OK512 != SealOK {
++			t.Fatalf("512-byte ASCII call_id = %v, want SealOK", st25OK512)
++		}
++		st25Fail513, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550042", "11111111-2222-4333-8444-555555559842", [][2]string{
++			{"response.output_item.added", fmt.Sprintf(`{"type":"response.output_item.added","output_index":0,"item":{"id":"fc42","type":"function_call","call_id":%q,"name":"sh","arguments":"","status":"in_progress"}}`, id513)},
++			{"response.completed", fmt.Sprintf(`{"type":"response.completed","response":{"id":"r_120_42","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc42","type":"function_call","call_id":%q,"name":"sh","arguments":"{}","status":"completed"}]}}`, id513)},
++		})
++		if st25Fail513 != SealRejected {
++			t.Fatalf("513-byte ASCII call_id = %v, want SealRejected", st25Fail513)
++		}
++		st25OKCJK, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550043", "11111111-2222-4333-8444-555555559843", [][2]string{
++			{"response.output_item.added", fmt.Sprintf(`{"type":"response.output_item.added","output_index":0,"item":{"id":"fc43","type":"function_call","call_id":%q,"name":"sh","arguments":"","status":"in_progress"}}`, cjk510)},
++			{"response.completed", fmt.Sprintf(`{"type":"response.completed","response":{"id":"r_120_43","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc43","type":"function_call","call_id":%q,"name":"sh","arguments":"{}","status":"completed"}]}}`, cjk510)},
++		})
++		if st25OKCJK != SealOK {
++			t.Fatalf("510-byte CJK call_id = %v, want SealOK", st25OKCJK)
++		}
++		st25FailCJK, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550044", "11111111-2222-4333-8444-555555559844", [][2]string{
++			{"response.output_item.added", fmt.Sprintf(`{"type":"response.output_item.added","output_index":0,"item":{"id":"fc44","type":"function_call","call_id":%q,"name":"sh","arguments":"","status":"in_progress"}}`, cjk513)},
++			{"response.completed", fmt.Sprintf(`{"type":"response.completed","response":{"id":"r_120_44","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc44","type":"function_call","call_id":%q,"name":"sh","arguments":"{}","status":"completed"}]}}`, cjk513)},
++		})
++		if st25FailCJK != SealRejected {
++			t.Fatalf("513-byte CJK call_id = %v, want SealRejected", st25FailCJK)
 +		}
 +	})
 +}
