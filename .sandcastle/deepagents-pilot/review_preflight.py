@@ -2149,16 +2149,11 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                 if detail is None and terminal == "response.completed":
                                     if saw_failed_output_item:
                                         detail = "SSE 流包含失败输出项"
-                                    elif "output" in inner and inner.get("output") is not None:
-                                        raw_output = inner.get("output")
-                                        if not isinstance(raw_output, list):
+                                    else:
+                                        raw_output = inner.get("output") if "output" in inner else None
+                                        if raw_output is not None and not isinstance(raw_output, list):
                                             detail = "response.completed.output 须为数组"
-                                        elif any(
-                                            _output_item_has_failure(it, require_completed=True)
-                                            for it in raw_output
-                                        ):
-                                            detail = "response.completed 包含失败或未完成输出项"
-                                        elif len(raw_output) == 0:
+                                        elif raw_output is None or len(raw_output) == 0:
                                             if max_output_index is not None:
                                                 seen_done_idx = set(done_item_indices) | {
                                                     item_id_to_idx[did]
@@ -2169,7 +2164,12 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     any(i < 0 or i > max_output_index for i in seen_done_idx)
                                                     or len(seen_done_idx) != max_output_index + 1
                                                 ):
-                                                    detail = "response.completed 空 output 存在索引缺口或未交付项"
+                                                    detail = "response.completed 空或缺失 output 存在索引缺口或未交付项"
+                                        elif any(
+                                            _output_item_has_failure(it, require_completed=True)
+                                            for it in raw_output
+                                        ):
+                                            detail = "response.completed 包含失败或未完成输出项"
                                         elif max_output_index is not None and len(raw_output) <= max_output_index:
                                             detail = "response.completed.output 长度小于已见最大 output_index"
                                         else:
