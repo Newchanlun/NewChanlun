@@ -121,7 +121,7 @@ HOST 切换步骤：
 
 新 run 接管同 head 状态后，旧 run 不能覆盖它。BLOCK 不会自动重试到 PASS。已记录且确认退出的监督进程缺终态时记为 FAILED。launch 后尚无进程记录且未见终态，或 PID 身份不明时保留待处理状态，不自动重派；先核对本次 launch，再决定新 attempt。
 
-以下命令只读本机历史，不联网、不读凭据、不写任何状态文件；其输出不代表当前远端 PR head。暂缺冻结 Git 对象、宿主原件暂时不可读或须在线核对远端状态历史时，标记 `evidence_unavailable`；补齐证据后重验。只读发现原件矛盾时报告 `needs_reconcile`；执行或 sweep 只有在持同一 run 锁重读汇总与发送日志、确证矛盾后才持久隔离。锁忙则 sweep 留待后续轮，临时 I/O 错误不隔离；独立水位的已提交前缀不符则直接返回 4：
+以下命令只读本机历史，不联网、不读凭据、不写任何状态文件；其输出不代表当前远端 PR head。暂缺冻结 Git 对象、宿主原件暂时不可读或须在线核对远端状态历史时，标记 `evidence_unavailable`；补齐证据后重验。只读发现原件矛盾时报告 `needs_reconcile`；执行或 sweep 只有在持同一 run 锁重读汇总与发送日志、确证矛盾后才持久隔离。锁忙或登记账、水位、登记原件及已结束审查员原件发生暂态 I/O 故障时，下轮重试，不写永久拒绝或隔离；续跑先重验已结束回执再认领。确证独立水位的已提交前缀不符则直接返回 4：
 
 ```sh
 "$VENV/bin/python" -m pilot1742.external_review status --pr <PR号>
@@ -138,11 +138,11 @@ HOST 切换步骤：
 
 ## 查证据
 
-固定宿主状态根为 `/Volumes/AgentStorage/issue1742-deepagents-pilot-20261027/external-review`。每个 `runs/<运行键>/` 保存：
+固定宿主状态根为 `/Volumes/AgentStorage/issue1742-deepagents-pilot-20261027/external-review`。同补丁旧 STALE 的实时空页不证明从未发布；只有受信宿主可用同期原件在该 run 目录原子封存 `status-history-seal.json`：`target` 为完整登记对象，`outcome_digest` 为 STALE 汇总的规范 JSON SHA-256；`registered_not_before`／`completed_not_after` 为可信服务端 UTC 秒的登记下界／完结上界；`retention_days` 取窗口内实际适用的统一保留期下界；`passes` 为两遍同一旧 head 的全量 REST 页链，各页含 `rows`、原 `link`（最后一页为 null）和从 HTTP Date 转为 UTC 秒的 `date`。仅在已证完结后、距最早可能过期严格超过 24 小时且无采集缺口时封存并保留同期原件，候选及工蜂不可写。缺有效封存则重新双审，不以默认值、当前设置、文件时间或旧 pending 倒推。每个 `runs/<运行键>/` 保存：
 
 | 文件 | 用途 |
 |---|---|
-| `target.json` | 冻结 PR 身份、SHA、attempt、controller head、注册顺序 |
+| `target.json` | 冻结 PR 身份、SHA、attempt、controller head、注册顺序；排除同补丁旧 STALE 另需下面说明的 `status-history-seal.json` |
 | `<model>/prepare.json`、`launch.json`、`process.json` | 宿主 checkout 所有权、派工意图与进程 |
 | `<model>/checkout-cleanup.json` | checkout 已回收或因活动与容器状态不明而保留 |
 | `<model>/supervisor.json`、`receipt.json` | 监督阶段、容器、物理隔离探针及终态 |

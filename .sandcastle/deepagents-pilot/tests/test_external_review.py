@@ -3468,6 +3468,7 @@ def test_r43_reuse_freezes_locked_waterline_and_stale_competitor(lane, env, monk
         fault.setattr(StatusPublisher, "check_current", stale)
         assert lane.review_pr(1810)["verdict"] == "STALE"
     stale_path = lane.state_root / "runs" / older.key / "outcome.json"
+    _seal_stale_history(lane, stale_path.parent)
     assert not lane.gateway.sent
     _advance_main(lane, env)
     assert lane.review_pr(1810)["verdict"] == "PASS"
@@ -3502,7 +3503,9 @@ def test_r43_reuse_freezes_locked_waterline_and_stale_competitor(lane, env, monk
             entry = next(row for row in proof["entries"] if row["run_id"] == older.run_id)
             assert entry == {"registration_seq": 1, "run_id": older.run_id, "patch_id": target.patch_id,
                 "head_sha": older.head_sha, "completion": "STALE", "publication": None, "receipts": {},
-                "outcome_digest": module._evidence_digest(module._read(stale_path))}
+                "outcome_digest": module._evidence_digest(module._read(stale_path)),
+                "status_history_seal_digest": module._evidence_digest(
+                    module._read(stale_path.with_name("status-history-seal.json")))}
             assert any(calls[i:i + 2] == [_inode(outcome_path), _inode(folder)] for i in range(len(calls) - 1))
             checked.append(True)
         return send(sha, context, state, description)
@@ -3691,6 +3694,7 @@ def test_r45_earlier_same_patch_stale_requires_zero_terminal_traces(lane, env, t
     path = stale / "outcome.json"
     outcome = module._read(path)
     assert outcome["verdict"] == "STALE" and "publication" not in outcome
+    _seal_stale_history(lane, stale)
     if trace == "publication":
         module._save(path, {**outcome, "publication": {"state": "success", "id": 4}})
     elif trace.startswith("intent-"):
@@ -3880,6 +3884,7 @@ def test_r46_stale_reviewer_traces_require_original_launch_and_receipt(lane, env
         shutil.rmtree(worker)
         if trace == "empty-worker":
             worker.mkdir()
+    _seal_stale_history(lane, stale)
     _advance_main(lane, env)
     original = lane.review_pr(1810)
     assert len(original["reviews"]) == 2
@@ -3899,6 +3904,7 @@ def test_r46_stale_requires_complete_remote_history_of_its_exact_old_run(lane, e
     outcome = module._read(stale / "outcome.json")
     older = ReviewTarget(**outcome["target"])
     assert not lane._has_terminal_publication_trace(stale, outcome)
+    _seal_stale_history(lane, stale)
     _advance_main(lane, env)
     original = lane.review_pr(1810)
     assert len(original["reviews"]) == 2
@@ -4062,6 +4068,7 @@ def test_r48_stale_failed_receipt_requires_worker_events_to_exclude_block(lane, 
             return read(path, **kwargs)
 
         monkeypatch.setattr(module, "_read_bytes", unreadable)
+    _seal_stale_history(lane, stale)
     _advance_main(lane, env)
     original = lane.review_pr(1810)
     assert len(original["reviews"]) == 2
@@ -4072,3 +4079,122 @@ def test_r48_stale_failed_receipt_requires_worker_events_to_exclude_block(lane, 
         assert result["reused_from"]["run_id"] == original["run_id"]
     else:
         assert "reused_from" not in result and len(result["reviews"]) == 2
+
+
+@pytest.mark.parametrize("route", ["adopt", "recover"])
+@pytest.mark.parametrize("record", ["target", "launch", "receipt"])
+@pytest.mark.parametrize("failure", [5, 24, "binding"], ids=["EIO", "EMFILE", "binding"])
+def test_r49_finished_reviewer_read_retries_without_outcome_quarantine(lane, monkeypatch, route, record, failure):
+    if route == "adopt":
+        real = _interrupt_before_aggregation(lane, monkeypatch)
+        with pytest.raises(KeyboardInterrupt):
+            lane.review_pr(1810)
+        monkeypatch.setattr(lane, "run_reviewers", real)
+        folder = next((lane.state_root / "runs").glob("*/target.json")).parent
+    else:
+        folder = _legacy_auth_stale(lane)
+    path = (folder if record == "target" else folder / MODELS[0]) / f"{record}.json"
+    # 在绑定点（而非最初的账本或 target 读取）注入故障。
+    name = "check_current" if route == "adopt" else "recover_stale"
+    owner = StatusPublisher if route == "adopt" else lane
+    execute, read = getattr(owner, name), module._read
+    injected = False
+    sent, launches = lane.gateway.sent[:], _launches(lane)
+    registered = read(folder / "target.json")
+    claimed = []
+
+    def once(p):
+        nonlocal injected
+        value = read(p)
+        if p == path and not injected:
+            injected = True
+            if failure == "binding":
+                return {**value, "run_id": "mismatch"}
+            raise OSError(failure, "temporary reviewer evidence read failure")
+        return value
+
+
+    binding = dict(expected_head_sha=registered["head_sha"], expected_base_sha=registered["base_sha"],
+                   expected_run_id=registered["run_id"], claim_resume=lambda: claimed.append(True))
+    marker = folder / "outcome-reconcile.json"
+    with monkeypatch.context() as fault:
+        def execute_with_fault(*args, **kwargs):
+            fault.setattr(module, "_read", once)
+            return execute(*args, **kwargs)
+
+        fault.setattr(owner, name, execute_with_fault)
+        error = module.OutcomeNeedsReconcile if failure == "binding" else EffectPending
+        with pytest.raises(error):
+            lane.review_pr(1810, **binding)
+
+    assert injected and lane.gateway.sent == sent
+    if failure == "binding":
+        assert read(marker)["run_id"] == registered["run_id"]
+    else:
+        assert not marker.exists() and not claimed
+        result = lane.review_pr(1810, **binding)
+        assert result["publication"]["state"] == "success" and claimed == [True]
+        assert _launches(lane) == launches
+
+
+@pytest.mark.parametrize("window", ["expired", "missing", "invalid", "sealed"])
+def test_r49_old_stale_needs_retention_or_seal_even_when_remote_is_empty(lane, env, window):
+    stale = _legacy_auth_stale(lane)
+    older = ReviewTarget(**module._read(stale / "target.json"))
+    if window != "missing":
+        _seal_stale_history(lane, stale, window=window)
+    lane.gateway.rows = [r for r in lane.gateway.rows if r["sha"] != older.head_sha]
+    assert lane.gateway.statuses(older.head_sha) == []
+    _advance_main(lane, env)
+    original = lane.review_pr(1810)
+    _advance_main(lane, env)
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS"
+    if window == "sealed":
+        assert result["reused_from"]["run_id"] == original["run_id"]
+    else:
+        assert "reused_from" not in result and len(result["reviews"]) == 2
+
+
+def _seal_stale_history(lane, folder, *, window="sealed"):
+    target = module._read(folder / "target.json")
+    outcome = module._read(folder / "outcome.json")
+    page = {"rows": lane.gateway.statuses(target["head_sha"]), "link": None, "date": NEXT_STATUS_TIME}
+    module._save(folder / "status-history-seal.json", {
+        "target": target, "outcome_digest": module._evidence_digest(outcome),
+        "registered_not_before": "unknown" if window == "invalid" else "2026-11-27T00:00:00Z",
+        "completed_not_after": STATUS_TIME, "retention_days": 1 if window == "expired" else 90,
+        "passes": [[page], [page]],
+    })
+
+
+@pytest.mark.parametrize("record", ["pending", "success-response"])
+def test_r49_publication_receipt_transient_read_does_not_record_refusal(lane, monkeypatch, record):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    publisher.publish("pending")
+    if record == "success-response":
+        publisher.publish("success")
+        path = folder / "status-success-response.json"
+    else:
+        path = folder / "effects" / "status-pending.json"
+    read = module._read
+    injected = False
+
+    def once(p):
+        nonlocal injected
+        if p == path and not injected:
+            injected = True
+            raise OSError(5, "temporary publication receipt read failure")
+        return read(p)
+
+    before = lane.gateway.sent[:]
+    with monkeypatch.context() as fault:
+        fault.setattr(module, "_read", once)
+        with pytest.raises(EffectPending):
+            publisher.publish("success")
+    assert injected and lane.gateway.sent == before
+    assert not (folder / "pending-publication-reconcile.json").exists()
+    assert publisher.publish("success")["state"] == "success"
+    assert lane.gateway.sent == ["pending", "success"]

@@ -723,7 +723,8 @@ class Sweep:
                 target = _read(target_path)
                 if external_review.ReviewTarget(**target).key != path.parent.name:
                     continue
-                outcome = self.lane._status_row(target_path, target)["outcome"]
+                # 只统计实际派过模型的本地汇总；沿用标记不触发原 head 的远端复验。
+                outcome = self.lane._status_row(target_path, target, direct_only=True)["outcome"]
                 if not outcome or outcome.get("verdict") not in ("PASS", "BLOCK", "FAILED") or not outcome.get("reviews"):
                     continue
                 limited = False
@@ -732,7 +733,7 @@ class Sweep:
                         limited = limited or json.loads(receipt.read_text()).get("failure_code") == "rate_limited"
                     except (OSError, ValueError, AttributeError):
                         continue
-            except (OSError, ValueError, AttributeError, KeyError, TypeError, IdentityError):
+            except (OSError, ValueError, AttributeError, KeyError, TypeError, IdentityError, SourceUnreadable):
                 continue
             found.append((mtime, str(outcome.get("run_id")), limited))
             if len(found) == RATE_LIMIT_RUNS:
@@ -790,6 +791,8 @@ class Sweep:
             return "running", None
         try:
             registered, order = self.lane.registration_status(number, persist_reconcile=True)
+        except external_review.ReviewEvidenceUnavailable as error:
+            return "needs-source-sync", {"reason": str(error)}
         except external_review.NeedsReconcile as error:
             return "needs-reconcile", {"reason": str(error)}
 
@@ -1123,6 +1126,8 @@ class Sweep:
             return {"action": "base-moved"}
         try:
             rows, order = self.lane.registration_status(number)
+        except external_review.ReviewEvidenceUnavailable as error:
+            return {"action": "needs-source-sync", "reason": str(error)}
         except external_review.NeedsReconcile as error:
             return {"action": "needs-reconcile", "reason": str(error)}
         runs = [row for row in rows if row["target"]["run_id"] in order]

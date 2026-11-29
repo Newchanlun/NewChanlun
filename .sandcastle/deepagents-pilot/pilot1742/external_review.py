@@ -222,6 +222,18 @@ def _require_readable(error: OSError) -> None:
         raise ReviewEvidenceUnavailable("宿主审查原件暂不可读，须重试") from error
 
 
+@contextmanager
+def _review_binding_read() -> Iterator[None]:
+    reason = "逐位裁定与本轮 launch/receipt 绑定不符，须对账"
+    try:
+        yield
+    except OSError as error:
+        _require_readable(error)
+        raise OutcomeNeedsReconcile(reason) from error
+    except (IdentityError, ValueError, TypeError) as error:
+        raise OutcomeNeedsReconcile(reason) from error
+
+
 def _outcome_quarantined(folder: Path) -> bool:
     try:
         (folder / "outcome-reconcile.json").lstat()
@@ -1054,7 +1066,9 @@ class StatusPublisher:
                     and type(status_id) is int and status_id > 0
                     and result == {"id": status_id, "sha": target.head_sha, "state": "pending", "description": description}):
                 return status_id
-        except (IdentityError, OSError, ValueError, KeyError, TypeError):
+        except OSError as error:
+            _require_readable(error)
+        except (IdentityError, ValueError, KeyError, TypeError):
             pass
         raise ValueError("缺本轮已确认的 status-pending 回执")
 
@@ -1194,7 +1208,10 @@ class StatusPublisher:
                 if os.path.lexists(response_path):
                     try:
                         response = _read(response_path)
-                    except (OSError, ValueError, IdentityError) as error:
+                    except OSError as error:
+                        _require_readable(error)
+                        raise refuse("success 写入回执不可核验，须对账") from error
+                    except (ValueError, IdentityError) as error:
                         raise refuse("success 写入回执不可核验，须对账") from error
                     written_id = response.get("status_id")
                     if response.get("run_id") != target.run_id or type(written_id) is not int or written_id <= 0:
@@ -1607,10 +1624,12 @@ class ExternalReview:
                 raw = _read_bytes(receipt)
                 self._require_review_binding(target, registered, model, _read(launch), _parse_record(raw))
                 receipts[model] = _evidence_digest(raw)
+        history = {}
         if stale:
             self._require_stale_without_remote_terminal(target)
+            history["status_history_seal_digest"] = self._stale_status_history_seal(target, registered, folder, outcome)
         return {"completion": outcome["verdict"], "outcome_digest": _evidence_digest(outcome),
-                "publication": outcome.get("publication"), "receipts": receipts}
+                "publication": outcome.get("publication"), "receipts": receipts, **history}
 
     def _require_stale_without_remote_terminal(self, target: ReviewTarget) -> None:
         try:
@@ -1626,6 +1645,56 @@ class ExternalReview:
             raise ReviewEvidenceUnavailable("竞争轮 STALE 的远端状态历史不可核，不能沿用") from error
         if terminal:
             raise ValueError("竞争轮 STALE 的旧 head 留有该轮远端终态，不能沿用")
+
+    @staticmethod
+    def _stale_status_history_seal(target: ReviewTarget, registered: dict, folder: Path, outcome: dict) -> str:
+        """只接受受信宿主在有效保留窗内、覆盖已结束旧轮的双遍分页封存。"""
+        seal = _read_optional(folder / "status-history-seal.json")
+        if seal is None:
+            raise ReviewEvidenceUnavailable("竞争轮 STALE 缺同期状态封存；实时零记录不能证明未发布")
+        if (not _same_target(seal["target"], registered)
+                or seal["outcome_digest"] != _evidence_digest(outcome)):
+            raise ValueError("竞争轮 STALE 状态封存与登记或完结原件不符")
+        try:
+            lower = github_second(seal["registered_not_before"])
+            upper = github_second(seal["completed_not_after"])
+            days = seal["retention_days"]
+            if type(days) is not int or days <= 0 or lower >= upper:
+                raise ValueError("登记下界、完结上界或同期保留期无效")
+            first, second = seal["passes"]
+            times: list[int] = []
+            endpoint = f"/commits/{target.head_sha}/statuses"
+
+            def read_pass(pages: list[dict]) -> list[dict]:
+                def page_at(index: int) -> tuple[list[dict], str | None]:
+                    page = pages[index - 1]
+                    if not isinstance(page["rows"], list):
+                        raise ValueError("封存状态页不是列表")
+                    times.append(github_second(page["date"]))
+                    return page["rows"], page["link"]
+
+                pages_read = list(verified_pages(page_at, REPOSITORY, target.repository_id, endpoint,
+                                                 STATUS_PAGE_PARAMS))
+                size = STATUS_PAGE_PARAMS["per_page"]
+                if (len(pages_read) != len(pages) or any(len(p) != size for p in pages_read[:-1])
+                        or len(pages_read[-1]) > size
+                        or len(pages_read) > 1 and not pages_read[-1]):
+                    raise ValueError("封存缺完整状态页")
+                return [row for page in pages_read for row in page]
+
+            a, b = read_pass(first), read_pass(second)
+            if (a != b or times != sorted(times) or times[0] <= upper
+                    or times[-1] >= lower + (days - 1) * 86400):
+                raise ValueError("封存不稳定、未覆盖完结，或已进入保留期末 24 小时")
+            history = review_status_history(b)
+            if any(github_second(row["updated_at"]) > times[0]
+                   or row.get("sha", target.head_sha) != target.head_sha for row in history):
+                raise ValueError("封存状态超出旧 head 或观测时间")
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
+            raise ReviewEvidenceUnavailable("竞争轮 STALE 缺可核验的有效保留期封存") from error
+        if _has_run_status(history, target.run_id, include_pending=False):
+            raise ValueError("竞争轮 STALE 的封存状态历史留有该轮终态，不能沿用")
+        return _evidence_digest(seal)
 
     @staticmethod
     def _has_terminal_publication_trace(folder: Path, outcome: dict) -> bool:
@@ -1707,6 +1776,16 @@ class ExternalReview:
         launch, receipt = (_read(worker / name) for name in ("launch.json", "receipt.json"))
         self._require_review_binding(target, registered, model, launch, receipt)
         return launch, receipt
+
+    def _adopt_review(self, target: ReviewTarget, folder: Path, model: str, *,
+                      revalidating: bool) -> ReviewOutcome:
+        worker = folder / model
+        with _review_binding_read():
+            registered = _read(folder / "target.json")
+            if not self._outcome_target_matches(asdict(target), registered):
+                raise ValueError("审查员所在轮的登记原件与冻结目标不符")
+            launch, receipt = self._bound_review(target, registered, worker, model)
+        return validate_review(target, launch, receipt, worker, self.source, revalidating=revalidating)
 
     def _require_review_binding(self, target: ReviewTarget, registered: dict, model: str, launch: dict,
                                 receipt: dict) -> None:
@@ -2101,7 +2180,6 @@ class ExternalReview:
             _save(worker / "process.json", {"pid": process.pid, "launch_id": launch["launch_id"]})
         else:
             process = None
-        launch = _read(worker / "launch.json")
         while not (worker / "receipt.json").exists():
             if self._stop.is_set():
                 raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
@@ -2116,6 +2194,8 @@ class ExternalReview:
                 exited = process is not None and process.returncode is not None
                 if exited or (recorded and not any(p == recorded["pid"] and not state.startswith("Z")
                                                   for p, _, state, _ in rows)):
+                    with _review_binding_read():
+                        launch = _read(worker / "launch.json")
                     _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
                           "failure_reason": "SupervisorExitedWithoutReceipt", "container_closed": False})
                     break
@@ -2123,11 +2203,7 @@ class ExternalReview:
             time.sleep(self.poll_seconds)
         if process is not None:
             process.wait()
-        try:
-            launch, receipt = self._bound_review(target, _read(folder / "target.json"), worker, model)
-        except (OSError, ValueError, IdentityError) as error:
-            raise OutcomeNeedsReconcile("逐位裁定与本轮 launch/receipt 绑定不符，须对账") from error
-        outcome = validate_review(target, launch, receipt, worker, self.source)
+        outcome = self._adopt_review(target, folder, model, revalidating=process is None)
         self.cleanup_checkout(target, model, folder)
         return outcome
 
@@ -2215,7 +2291,8 @@ class ExternalReview:
         _save(folder / "outcome.json", result)
         return result
 
-    def run_reviewers(self, target: ReviewTarget, folder: Path) -> list[ReviewOutcome]:
+    def run_reviewers(self, target: ReviewTarget, folder: Path,
+                      completed: Mapping[str, ReviewOutcome] | None = None) -> list[ReviewOutcome]:
         """全新派发时各 reviewer 并发（各用自己的 worker 目录和 checkout），全部结束后再汇总。
         已有任何 worker 状态即为恢复，按原顺序串行：第一位 FAILED 后不再派发新的 reviewer，但已派发的照样收养到终态
         （否则会在另一位仍在运行时写出 outcome）；待对账立即上抛。"""
@@ -2224,6 +2301,10 @@ class ExternalReview:
             outcomes: list[ReviewOutcome] = []
             for model in MODELS:
                 if any(o.verdict == "FAILED" for o in outcomes) and not (folder / model / "launch.json").exists():
+                    continue
+                if completed is not None and model in completed:
+                    outcomes.append(completed[model])
+                    self.cleanup_checkout(target, model, folder)
                     continue
                 try:
                     outcomes.append(self.run_review(target, model, folder))
@@ -2339,13 +2420,17 @@ class ExternalReview:
                     # 不按 worker 目录判断：目录在不等于已派发（prepare 中断时目录在、launch 不在）。
                     # 已派发的 reviewer 在自己的进程里照常跑到终态，额度回落后的重跑收养它。
                     self.admit_quota()
+                # 已结束回执先读后认领；瞬态故障既不隔离，也不消耗一次性续跑。
+                completed = {model: self._adopt_review(target, folder, model, revalidating=True)
+                             for model in MODELS if (folder / model / "receipt.json").exists()} if bound else {}
                 # publish 在写入前后重读冻结目标，head 变动则不会走到模型派发。
                 with self._pr_lock(target.pr_number):
                     if self._superseded_on_head(target):
                         raise Stale("同 head 已有更晚登记的 attempt，本 run 不再派发")
                     publisher.publish("pending")  # 已认回的 pending 在派工前也要复核仍是当前状态。
                 claim_execution()  # pending 可能已经存在；启动/收养模型仍要认领一次。
-                outcomes = self.run_reviewers(target, folder)
+                outcomes = (self.run_reviewers(target, folder, completed) if completed
+                            else self.run_reviewers(target, folder))
                 if self._dispatched_unfinished(folder):  # 不变量：已派发 reviewer 全部到终态才汇总
                     raise EffectPending("仍有已派发 reviewer 未到终态，不汇总")
                 sessions = [o.session_id for o in outcomes if o.session_id]
@@ -2406,18 +2491,16 @@ class ExternalReview:
         except Stale as error:
             return refuse(str(error))
         recorded = [(r.get("model"), r.get("verdict")) for r in saved.get("reviews", [])]
-        registered = _read(folder / "target.json")
         outcomes = []
         for model in MODELS:
             worker = folder / model
             if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
                 return refuse(f"{model} 缺少 launch.json 或 receipt.json，无法重验")
             try:
-                launch, receipt = self._bound_review(target, registered, worker, model)
-            except (ValueError, OSError, IdentityError):
+                outcomes.append(self._adopt_review(target, folder, model, revalidating=True))
+            except OutcomeNeedsReconcile:
                 _save(folder / "outcome-reconcile.json", {"run_id": target.run_id, "reason": "STALE 的原审回执绑定不符"})
                 raise OutcomeNeedsReconcile("STALE 的原审回执绑定不符，须对账") from None
-            outcomes.append(validate_review(target, launch, receipt, worker, self.source, revalidating=True))
         if [(o.model, o.verdict) for o in outcomes] != recorded:
             return refuse("重验结果与原记录不一致")
         sessions = [o.session_id for o in outcomes if o.session_id]
@@ -2541,10 +2624,12 @@ class ExternalReview:
                 if folder.is_symlink() or not folder.is_dir():
                     raise NeedsReconcile("PR 登记目录身份无效")
                 path = folder / "target.json"
-                if not os.path.lexists(path):
+                try:
+                    path.lstat()
+                except FileNotFoundError as error:
                     # mkdir/取锁后中断可留空壳；其余任何痕迹（含未完成的 target 临时文件）均须对账。
                     if any(p.name != "owner.lock" or p.is_symlink() or not p.is_file() for p in folder.iterdir()):
-                        raise NeedsReconcile("PR run 留有痕迹却缺少登记原件")
+                        raise NeedsReconcile("PR run 留有痕迹却缺少登记原件") from error
                     continue
                 raw = _read_bytes(path)
                 target = _parse_record(raw)
@@ -2651,7 +2736,10 @@ class ExternalReview:
                 _save(ledger_path, ledger)  # 即使能读到已改名的账本，也须确认目录项耐久后才清除重放凭据。
                 _save(self._waterline_path(number), anchor)  # 账本已落盘；后续丢账必须拒绝，不能再视为中断。
             return Registration(targets, legacy, seal, reservations, commits, anchor=anchor)
-        except (OSError, ValueError, KeyError, TypeError, IndexError, IdentityError) as error:
+        except OSError as error:
+            _require_readable(error)
+            raise NeedsReconcile("无法读全 PR 登记账") from error
+        except (ValueError, KeyError, TypeError, IndexError, IdentityError) as error:
             if isinstance(error, NeedsReconcile):
                 raise
             raise NeedsReconcile("无法读全 PR 登记账") from error
@@ -2723,14 +2811,16 @@ class ExternalReview:
         return [self._status_row(p, target, persist_reconcile=persist_reconcile)
                 for p, target in registration.targets.items()], order
 
-    def _status_row(self, path: Path, target: dict, *, persist_reconcile: bool = False) -> dict:
+    def _status_row(self, path: Path, target: dict, *, persist_reconcile: bool = False,
+                    direct_only: bool = False) -> dict:
         try:
             if persist_reconcile:
                 # 与 review_pr / migrate-stale 持同一 run 锁。扫到正在写的轮次则跳过，不用进程表猜测。
                 with _lock(path.parent, create=False):
-                    outcome = self._load_outcome(path.with_name("outcome.json"), target, persist_reconcile=True)
+                    outcome = self._load_outcome(path.with_name("outcome.json"), target, direct_only=direct_only,
+                                                 persist_reconcile=True)
             else:
-                outcome = self._load_outcome(path.with_name("outcome.json"), target)
+                outcome = self._load_outcome(path.with_name("outcome.json"), target, direct_only=direct_only)
         except OutcomeNeedsReconcile:
             return {"target": target, "outcome": None, "needs_reconcile": True}
         except EffectPending as error:

@@ -3939,6 +3939,7 @@ def test_r44_status_missing_git_object_is_readonly_and_recovers(lane, tmp_path, 
 @pytest.mark.parametrize("damage", ["missing-outcome", "changed-outcome", "missing-receipt", "changed-receipt"])
 def test_r44_sweep_rechecks_frozen_stale_competitor_after_reuse_success(lane, env, damage):
     stale = _external_review._legacy_auth_stale(lane)
+    _external_review._seal_stale_history(lane, stale)
     _external_review._advance_main(lane, env)
     first = lane.review_pr(1810)
     _external_review._advance_main(lane, env)
@@ -4160,3 +4161,97 @@ def test_r48_sweep_retries_transient_outcome_read_without_quarantine(lane, monke
     assert failed and action == "needs-source-sync"
     assert not (folder / "outcome-reconcile.json").exists()
     assert acts(sweep.tick()) == ["done"] and not host.spawned
+
+
+@pytest.mark.parametrize("record", ["ledger", "waterline", "target"])
+@pytest.mark.parametrize("failure", [5, 24, "corrupt"], ids=["EIO", "EMFILE", "corrupt"])
+def test_r49_resume_registration_read_does_not_persist_transient_refusal(lane, monkeypatch, record, failure):
+    review = _external_review.module
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    path = {"ledger": lane._registration_path(1810), "waterline": lane._waterline_path(1810),
+            "target": folder / "target.json"}[record]
+    sweep, _, github = make(lane, run=False)
+    stub_review_app(lane, monkeypatch)
+    read_bytes = review._read_bytes
+    exits = []
+    injected = False
+
+    def once(p, **kw):
+        nonlocal injected
+        if p == path and not injected:
+            injected = True
+            assert isinstance(failure, int)
+            raise OSError(failure, "temporary registration read failure")
+        return read_bytes(p, **kw)
+
+    def spawn(number, attempt, head, log, resume):
+        command = module.run_review_command(number, attempt, head, "/k", resume)
+        if failure == "corrupt":
+            path.write_bytes(b"{bad")
+        with monkeypatch.context() as fault:
+            if not exits and failure != "corrupt":
+                fault.setattr(review, "_read_bytes", once)
+                if record == "target":
+                    # 第二次读取才是 PR 登记账按字节复验原件，非最早的本轮绑定读取。
+                    original = lane._registration
+                    def registration(*args, **kwargs):
+                        fault.setattr(review, "_read_bytes", once)
+                        return original(*args, **kwargs)
+                    fault.setattr(review, "_read_bytes", read_bytes)
+                    fault.setattr(lane, "_registration", registration)
+            exits.append(module.run_review(command[4:], github))
+        return 4000
+
+    sweep.spawn = spawn
+    before = path.read_bytes()
+    assert acts(sweep.tick()) == ["resume-review"]
+    assert not list(sweep.folder.glob("*.resumes")) and not lane.gateway.sent
+    if failure == "corrupt":
+        assert exits == [review.RECONCILE_EXIT]
+        [refusal] = sweep.folder.glob("*.reconcile.json")
+        assert module._read(refusal)["run_id"] == target.run_id
+        path.write_bytes(before)
+        assert acts(sweep.tick()) == ["needs-reconcile"]
+    else:
+        assert injected and exits == [2]
+        assert not list(sweep.folder.glob("*.reconcile.json"))
+        assert acts(sweep.tick()) == ["resume-dispatch-backoff"]
+        next_tick = sweep.now() + module.timedelta(seconds=module.LAUNCH_BACKOFF_SECONDS)
+        sweep.now = lambda: next_tick
+        assert acts(sweep.tick()) == ["resume-review"]
+        assert exits == [2, 0] and lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("other_unreadable", [False, True])
+def test_r49_rate_limit_scan_skips_published_reuse_without_remote_recheck(lane, env, monkeypatch, other_unreadable):
+    original = lane.review_pr(1810)
+    _external_review._advance_main(lane, env)
+    published = lane.review_pr(1810)
+    assert published["reused_from"]["run_id"] == original["run_id"]
+    # 已关闭 PR 的真实沿用只留在全仓限流统计里；同一轮的开放 PR 没有这段历史。
+    github = FakeGitHub(lane)
+    _pull_pushed(lane, github, 1811, 1)
+    lane.gateway.pr["state"] = "closed"
+    offline = copy.copy(lane)
+    offline.gateway = None
+    sweep, host, _ = make(offline, github=github, run=False)
+    calls = []
+
+    def timeout(sha):
+        calls.append(sha)
+        raise SourceUnreadable("old head statuses", TimeoutError("fixture"))
+
+    if other_unreadable:
+        original_status_row = offline._status_row
+        def status_row(path, target, **kwargs):
+            if target["run_id"] == original["run_id"]:
+                raise SourceUnreadable("other historical source", TimeoutError("fixture"))
+            return original_status_row(path, target, **kwargs)
+        monkeypatch.setattr(offline, "_status_row", status_row)
+
+    monkeypatch.setattr(offline, "reuse_readback", timeout)
+    monkeypatch.setattr(github, "open_pulls", lambda: module.OpenPullInventory(github.extra_pulls, {}))
+    assert launched(sweep.tick()) == [1811]
+    assert [p[0] for p in host.spawned] == [1811]
+    assert not calls
