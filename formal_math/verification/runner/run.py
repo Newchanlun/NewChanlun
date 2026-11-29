@@ -175,7 +175,9 @@ def log(tag, data):
     """子进程的输出不直接透传：逐行经 safe() 写成 `FM LOG <来源> <行>`。"""
     for line in (data or b"").split(b"\n"):
         if line.strip():
-            emit(2, "LOG", tag, line)
+            err = emit(2, "LOG", tag, line)
+            if err is not None and STATE["output"] is None:
+                STATE["output"] = (2, err)
 
 
 def kill_group(p):
@@ -903,13 +905,16 @@ def check_package_revision(path, rev):
         raise Fault("PACKAGES", entry, ".git 入口解析到包外")
     try:
         git_at = (b"-C", os.fsencode(path), b"rev-parse")
-        _, locations = git(None, *git_at, b"--path-format=absolute", b"--show-toplevel",
+        _, locations = git(None, *git_at, b"--show-toplevel",
                            b"--absolute-git-dir", b"--git-common-dir")
     except Fault as e:
         raise Fault("PACKAGES", path, "不能读取依赖包 Git 工作树") from e
     paths = locations.removesuffix(b"\n").split(b"\n")
-    if len(paths) != 3 or paths[0] != os.fsencode(path) or not all(
-            inside(os.path.realpath(os.fsdecode(p), strict=True), path) for p in paths[1:]):
+    # Git 2.30 的 --git-common-dir 可相对于 -C 指定的包根；其余两项必须是绝对路径。
+    if (len(paths) != 3 or not all(os.path.isabs(p) for p in paths[:2])
+            or os.path.realpath(os.fsdecode(paths[0]), strict=True) != path
+            or not all(p and inside(os.path.realpath(os.path.join(path, os.fsdecode(p)), strict=True), path)
+                       for p in paths[1:])):
         raise Fault("PACKAGES", path, "Git 工作树顶层不等于包根或 Git 元数据解析到包外")
     try:
         _, head = git(None, *git_at, b"--verify", b"--quiet", b"HEAD")
@@ -2447,7 +2452,7 @@ def main(argv, steps=STEP_FUNCS, start=1):
     def out(kind, *fields):
         err = emit(1, kind, *fields)
         if err is not None and STATE["output"] is None:
-            STATE["output"] = err
+            STATE["output"] = (1, err)
 
     def fault(f):
         code, obj, msg = (tuple(f.args) + ("-", "-", "-"))[:3]
@@ -2490,7 +2495,9 @@ def main(argv, steps=STEP_FUNCS, start=1):
                 return 1 if finish("RED", "第 %d 步 %s 判红，后面的步骤没有跑" % (n, name)) else lost()
         if STATE["output"] is not None:
             STATE["step"] = "output"
-            return fault(Fault("OUTPUT", "stdout", "前面有输出行写不出：%s" % type(STATE["output"]).__name__))
+            fd, err = STATE["output"]
+            return fault(Fault("OUTPUT", "stdout" if fd == 1 else "stderr",
+                               "前面有输出行写不出：%s" % type(err).__name__))
         return 0 if finish("GREEN", "七步全绿") else lost()
     except Fault as f:
         return fault(f)

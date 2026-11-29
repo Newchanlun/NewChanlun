@@ -6,6 +6,7 @@ import re
 import resource
 import subprocess
 import sys
+from collections import deque
 from itertools import islice
 
 FLAG = b"--trusted-change-approved"
@@ -55,6 +56,8 @@ GIT_VERSION = re.compile(rb"git version ([0-9]+)\.([0-9]+)\.([0-9]+)(?:[ .-][^\r
 PRLIMIT = b"/usr/bin/prlimit"
 GIT_MAX_AS_BYTES = 4 * 1024 * 1024 * 1024
 MAX_COMMIT_BYTES = 1 * 1024 * 1024
+MAX_ANCESTOR_COMMITS = 100_000
+MAX_ANCESTOR_BYTES = 64 * 1024 * 1024
 MAX_SEGMENT_BYTES = 255
 MAX_REL_PATH_BYTES = 1024
 MAX_TREE_BYTES = 16 * 1024 * 1024
@@ -137,8 +140,8 @@ def is_tree(mode):
     return int(mode, 8) & 0o170000 == 0o040000
 
 
-def objects(repo, oids, sizes=None):
-    """默认仅取 {对象: (类型, 字节数)}；给出已核准的树大小时才读取正文。"""
+def objects(repo, oids, sizes=None, *, want_kind=TREE):
+    """默认仅取 {对象: (类型, 字节数)}；给出已核准的大小时才读取指定类型的正文。"""
     body = sizes is not None
     oids, found, pos = sorted(set(oids)), {}, 0
     mode = b"--batch" if body else OBJECT_METADATA
@@ -151,7 +154,7 @@ def objects(repo, oids, sizes=None):
             raise Fault("GIT", oid, "cat-file 输出无法解读或对象缺失")
         kind, size = head[1], int(head[2])
         end = nl + 1 + size if body else nl
-        if body and (kind != TREE or size != sizes[oid] or data[end:end + 1] != b"\n"):
+        if body and (kind != want_kind or size != sizes[oid] or data[end:end + 1] != b"\n"):
             raise Fault("GIT", oid, "cat-file 正文与已核对的元数据不符")
         found[oid], pos = (kind, view[nl + 1:end] if body else size), end + 1
     if pos != len(data):
@@ -160,11 +163,50 @@ def objects(repo, oids, sizes=None):
 
 
 def check_commits(repo, oids, *, bad_kind="GIT"):
+    sizes = {}
     for oid, (kind, size) in objects(repo, oids).items():
         if kind != b"commit":
             raise Fault(bad_kind, oid, "对象不是提交")
         if size > MAX_COMMIT_BYTES:
             raise Fault("COMMIT_LIMIT", oid, "提交 %d 字节，超过 %d 字节上限" % (size, MAX_COMMIT_BYTES))
+        sizes[oid] = size
+    return sizes
+
+
+def is_ancestor(repo, base, head):
+    """从被审提交沿原始 parent 头遍历；每批在读取正文前验明类型、大小与累计预算。"""
+    if base == head:
+        return True
+    pending, seen = deque([head]), {head}
+    total_commits = total_bytes = 0
+    while pending:
+        batch = [pending.popleft() for _ in range(min(len(pending), OBJECT_BATCH_COUNT))]
+        sizes = check_commits(repo, batch)
+        total_commits += len(batch)
+        total_bytes += sum(sizes.values())
+        if total_commits > MAX_ANCESTOR_COMMITS:
+            raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交数超限（%d）" % MAX_ANCESTOR_COMMITS)
+        if total_bytes > MAX_ANCESTOR_BYTES:
+            raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交字节超限（%d）" % MAX_ANCESTOR_BYTES)
+        for oid, (_, body) in objects(repo, batch, sizes=sizes, want_kind=b"commit").items():
+            raw = body.tobytes()
+            # Git 的 parent 行连续紧跟 tree 行；不把后续头字段或提交消息误认作父提交。
+            first = raw.find(b"\n")
+            if first < 0 or not raw.startswith(b"tree "):
+                raise Fault("GIT", oid, "提交缺少 tree 首行")
+            pos = first + 1
+            while raw.startswith(b"parent ", pos):
+                end = raw.find(b"\n", pos)
+                parent = raw[pos + 7:end]
+                if end < 0 or len(parent) != len(oid) or not OID.fullmatch(parent):
+                    raise Fault("GIT", oid, "提交的 parent 行无法解读")
+                if parent == base:
+                    return True
+                if parent not in seen:
+                    seen.add(parent)
+                    pending.append(parent)
+                pos = end + 1
+    return False
 
 
 def batches(items):
@@ -346,7 +388,7 @@ def check(repo, base, head, branch, approved, red):
     require_git()
     base, head = resolve(repo, base), resolve(repo, head)
     check_commits(repo, [base, head], bad_kind="BAD_REV")
-    if git(repo, b"merge-base", b"--is-ancestor", base, head, ok=(0, 1))[0]:
+    if not is_ancestor(repo, base, head):
         raise Fault("NOT_ANCESTOR", base, "基线不是被审提交的祖先")
     m = BRANCH.fullmatch(branch)
     role = m.group(1) if m else None

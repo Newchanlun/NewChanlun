@@ -13,14 +13,17 @@ _fm_real_entry() {
       (cd -P -- "$target_path" && pwd -P)
       return
     fi
-    dir=$(cd -P -- "${target_path%/*}/" && pwd -P) || return 1
+    # 命令替换会裁掉结尾换行；保留路径本身的换行以免检查到另一个同名条目。
+    dir=$(cd -P -- "${target_path%/*}/" && pwd -P && printf '.') || return 1
+    dir=${dir%$'\n.'}
     target_path=${dir%/}/${target_path##*/}
     if [ ! -L "$target_path" ]; then
       [ -e "$target_path" ] || return 1
       printf '%s\n' "$target_path"
       return
     fi
-    next=$(/usr/bin/readlink "$target_path") || return 1
+    next=$(/usr/bin/readlink -n "$target_path" && printf '.') || return 1
+    next=${next%.}
     case "$next" in /*) target_path=$next ;; *) target_path=$dir/$next ;; esac
     hops=$((hops + 1))
   done
@@ -91,11 +94,35 @@ _fm_try_toolchain() {
 
 _fm_on_store() {
   local entry=$1 physical device
-  physical=$(cd -P -- "$entry" 2>/dev/null && pwd -P) || return 1
+  if [ "${2:-}" = link ]; then
+    physical=$(_fm_real_entry "$entry" 2>/dev/null && printf '.') || return 1
+  else
+    physical=$(cd -P -- "$entry" 2>/dev/null && pwd -P && printf '.') || return 1
+  fi
+  physical=${physical%$'\n.'}
   case "$physical" in "$store_real"/*) ;; *) return 1 ;; esac
   device=$(/usr/bin/stat -f %d "$physical") || return 1
   [ "$device" = "$store_dev" ]
 }
+
+_fm_check_lake_links() (
+  # 不跟随 find 遇到的链接；逐个核对其物理目标，遍历失败也不放行。
+  set -o pipefail
+  local link
+  /usr/bin/find "$target" -type l -print0 |
+    while IFS= read -r -d '' link; do
+      case "$link" in
+        "$target"/[Bb][Uu][Ii][Ll][Dd]|"$target"/[Bb][Uu][Ii][Ll][Dd]/*)
+          printf 'FM: AgentStorage 构建目录不允许符号链接：%s\n' "$link" >&2
+          return 1
+          ;;
+      esac
+      if ! _fm_on_store "$link" link; then
+        printf 'FM: AgentStorage 缓存内符号链接悬空或目标不在独立卷内：%s\n' "$link" >&2
+        return 1
+      fi
+    done
+)
 
 _fm_setup() {
   local script=$1 root lake store target actual version hash pin ver elan_home elan_bin tc_bin
@@ -187,8 +214,12 @@ _fm_setup() {
           return 1
         fi
       done
+      if [ -e "$target" ] && ! _fm_check_lake_links; then
+        return 1
+      fi
       if [ -L "$lake" ] || [ -e "$lake" ]; then
-        if [ ! -L "$lake" ] || [ "$(/usr/bin/readlink "$lake")" != "$target" ]; then
+        if [ ! -L "$lake" ] || ! actual=$(/usr/bin/readlink -n "$lake" && printf '.') ||
+           [ "$actual" != "$target." ]; then
           printf 'FM: %s 必须是指向 %s 的符号链接；原件未修改。\n' "$lake" "$target" >&2
           return 1
         fi
@@ -269,10 +300,10 @@ _fm_setup() {
 }
 
 if _fm_setup "$_fm_script"; then
-  unset -f _fm_setup _fm_on_store _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_entry
+  unset -f _fm_setup _fm_check_lake_links _fm_on_store _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_entry
   unset _fm_script
 else
-  unset -f _fm_setup _fm_on_store _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_entry
+  unset -f _fm_setup _fm_check_lake_links _fm_on_store _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_entry
   unset _fm_script
   return 1
 fi

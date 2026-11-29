@@ -1545,8 +1545,23 @@ def skeleton(s):
         good = rc == 2 and len(results) <= 1 and not any(l.startswith("FM RESULT GREEN") for l in lines)
         res = dict(rc=rc, reds=set(), faults=re.findall(r"^FM FAULT \S+ (\S+)", err.decode("utf-8", "replace"), re.M),
                    out="\n".join(lines), err=err.decode("utf-8", "replace"))
-        return check("S25 标准输出一度写不出（满的非阻塞管道）、后来又写得出：退 2，至多一行结果行，没有绿结果行", good, res,
-                     "结果行=%s" % results)
+        ok = check("S25 标准输出一度写不出（满的非阻塞管道）、后来又写得出：退 2，至多一行结果行，没有绿结果行",
+                   good, res, "结果行=%s" % results)
+
+        work = s.workdir("S25-stderr-full")
+        argv[argv.index("--workdir") + 1] = work
+        try:
+            with open("/dev/full", "wb") as full:
+                p = subprocess.run(argv, stdout=subprocess.PIPE, stderr=full, env={
+                    k: os.environ[k] for k in ("PATH", "HOME", "ELAN_HOME") if k in os.environ})
+            p.stderr = b""
+            r = parse_result(p)
+            good = (r["rc"] == 2 and r["steps"][-1:] == [("7", "env", "GREEN")]
+                    and r["out"].splitlines()[-1:] == ["FM RESULT FAULT output OUTPUT"]
+                    and "FM RESULT GREEN" not in r["out"])
+            return check("S25 仅标准错误写不出（/dev/full）：七步都完成但 OUTPUT 退 2，不写绿结果行", good, r) and ok
+        finally:
+            rmtree(work)
 
     for cid, sig in (("S26a", signal.SIGINT), ("S26b", signal.SIGTERM)):
         @case(cid)
@@ -1783,6 +1798,12 @@ def skeleton(s):
     @case("S42")
     def _():
         real_git = shutil.which("git")
+        packages = s.workdir("S42-packages")
+        pkg = os.path.join(packages, "pinned")
+        pin = dependency_fixture(pkg, {"lakefile.toml": b'name = "pinned"\n', "Pinned.lean": b"module\n"})
+        pinned_files = {**s.lite_files, "formal_math/lake-manifest.json": dependency_manifest(pin)}
+        pinned_base = s.repo.commit(pinned_files)
+        pinned_head = s.repo.commit(pinned_files, pinned_base)
         ok = True
         for version in ("2.29.9", "2.30.0"):
             witness = s.workdir("S42-git")
@@ -1791,8 +1812,9 @@ def skeleton(s):
             trace = os.path.join(witness, "trace")
             with open(wrapper, "w") as f:
                 f.write("#!" + sys.executable + "\n" + rf"""
-import os, resource, sys
+import os, resource, subprocess, sys
 argv = sys.argv[1:]
+cwd = next((b for a, b in zip(argv, argv[1:]) if a == "-C"), None)
 args = argv[:]
 while args and args[0] in ("-c", "-C"):
     args = args[2:]
@@ -1812,6 +1834,20 @@ if args == ["--version"]:
     sys.exit(0)
 if {version!r} == "2.29.9":
     sys.exit("old Git must not read repository objects")
+if any(opt == "--path-format" or opt.startswith("--path-format=") for opt in opts):
+    sys.exit("--path-format is not supported by Git 2.30.0")
+if cwd == {pkg!r} and cmd == "rev-parse":
+    if opts == ["--show-toplevel", "--absolute-git-dir", "--git-common-dir"]:
+        top, git_dir, common = subprocess.check_output([{real_git!r}, *argv]).decode().splitlines()
+        with open({trace!r}, "a") as f:
+            f.write("package-relative-common-dir\n")
+        print(top, git_dir, os.path.relpath(os.path.join(cwd, common), cwd), sep="\n")
+        sys.exit(0)
+    if opts == ["--verify", "--quiet", "HEAD"]:
+        with open({trace!r}, "a") as f:
+            f.write("package-head\n")
+        os.execv({real_git!r}, [{real_git!r}, *argv])
+    sys.exit("unexpected package rev-parse options: %r" % opts)
 if cmd == "rev-parse" and opts not in (["--is-bare-repository"], ["--show-toplevel"], ["--absolute-git-dir"], ["--git-common-dir"]):
     if len(opts) != 4 or opts[:3] != ["--verify", "--quiet", "--end-of-options"] or opts[3].startswith("-"):
         sys.exit("rev-parse arguments outside the Git 2.30.0 whitelist: %r" % opts)
@@ -1822,14 +1858,17 @@ if cmd == "ls-tree" and (len(opts) != 4 or opts[:3] != ["-r", "-z", "--end-of-op
 os.execv({real_git!r}, [{real_git!r}, *argv])
 """)
             os.chmod(wrapper, 0o755)
-            r = s.run("S42-git-" + version, lite_green, lite=True, extra=["--until", "2"],
+            r = s.run("S42-git-" + version, pinned_head, base=pinned_base, packages=packages, extra=["--until", "2"],
                       mode="git-limit-host", env={"PATH": witness + os.pathsep + os.environ["PATH"]})
             seen = read(trace).splitlines()
             if version == "2.29.9":
                 good = r["rc"] == 2 and r["faults"] == ["GIT_VERSION"] and seen == [b"--version"]
             else:
-                good = r["rc"] == 2 and not r["faults"] and seen[:2] == [b"--version", b"rev-parse"] and \
-                    b"ls-tree" in seen and r["steps"][-1:] == [("2", "fetch", "GREEN")] and "FM RESULT PARTIAL " in r["out"]
+                package_calls = [call for call in seen if call.startswith(b"package-")]
+                good = (r["rc"] == 2 and not r["faults"] and seen[:2] == [b"--version", b"rev-parse"]
+                        and b"ls-tree" in seen and r["steps"][-1:] == [("2", "fetch", "GREEN")]
+                        and "FM RESULT PARTIAL " in r["out"] and "1 个依赖缓存 HEAD 匹配清单" in r["out"]
+                        and package_calls == [b"package-relative-common-dir", b"package-head"])
             ok = check("S42 Git " + version + "：版本边界、离线策略、内存限额与命令选项白名单", good, r) and ok
         return ok
 
@@ -4031,6 +4070,9 @@ MUTANTS = [
     ("绿的结论不再要求标准输出都写出去了（R4）", RUNNER,
      [('        if STATE["output"] is not None:\n            STATE["step"] = "output"',
        '        if False:\n            STATE["step"] = "output"')], "S25"),
+    ("R18 忽略标准错误日志写入失败", RUNNER,
+     [('            if err is not None and STATE["output"] is None:\n                STATE["output"] = (2, err)',
+       '            pass')], "S25"),
     ("不装 SIGINT、SIGTERM 处理函数", RUNNER, [("        signal.signal(sig, on_signal)", "        pass")], "S26a,S26b"),
     ("去掉产物文件模式检查：执行位、特殊位、属主可读（骨架复审 r3 Q2）", RUNNER,
      [("            if mode & 0o7111 or not mode & 0o400:", "            if False:")], "S20"),
@@ -4131,6 +4173,9 @@ MUTANTS = [
        '    ctx.prefix = os.fsdecode(bytes(probe.stdout.strip()))')], "S43"),
     ("发现模式吞掉夹具观测失败", "verification/runner/selftest.py",
      [("\n            return 1 if failed else 0\n", "\n            return 0\n")], "U2"),
+    ("R18 校验依赖 Git 路径仍用 2.31 选项", RUNNER,
+     [('git(None, *git_at, b"--show-toplevel",', 'git(None, *git_at, b"--path-format=absolute", b"--show-toplevel",')],
+     "S42"),
     ("runner 不检查 Git 版本", RUNNER, [("    require_git()\n", "")], "S42"),
     ("runner 放行低于 Git 2.30.0 的版本", RUNNER, [("< (2, 30, 0)", "< (2, 29, 9)")], "S42"),
     ("runner 不设 Git 传输环境白名单", RUNNER, [(',\n           "GIT_ALLOW_PROTOCOL": ""', "")], "S42"),

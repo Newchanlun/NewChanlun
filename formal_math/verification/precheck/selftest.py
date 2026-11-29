@@ -578,7 +578,7 @@ if not 0 < soft <= 512 * 1024**2 < hard <= 4 * 1024**3:
 args = argv[:]
 while args and args[0] in ("-c", "-C"):
     args = args[2:]
-if args[:1] == ["merge-base"] or args[:2] == ["cat-file", "commit"]:
+if args[:1] == ["merge-base"] or args[:2] in (["cat-file", "commit"], ["cat-file", "--batch"]):
     sys.exit("oversized commit reached history or body read")
 if args[:1] == ["cat-file"] and args[1].startswith("--batch-check"):
     data = sys.stdin.buffer.read()
@@ -612,7 +612,27 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
 """)
     root = git(repo.path, "rev-parse", green + "^{tree}").strip()
     repo.root_size = int(git(repo.path, "cat-file", "-s", root))
-    for name, allowed in (("no-tree-body", []), ("root-only", [root])):
+    sibling = heads["proof 改 decl 的路径"]
+    repo.merge = git(repo.path, "commit-tree", root, "-p", sibling, "-p", green, "-m", "merge").strip().decode()
+    repo.huge_mid = git(repo.path, "commit-tree", root, "-p", base, "-F", "-", data=b"x" * (1024 * 1024)).strip().decode()
+    repo.huge_head = git(repo.path, "commit-tree", root, "-p", repo.huge_mid, "-m", "head").strip().decode()
+    repo.merge_bytes = int(git(repo.path, "cat-file", "-s", repo.merge)) + max(
+        int(git(repo.path, "cat-file", "-s", parent)) for parent in (sibling, green))
+
+    def forbid_bodies(name, forbidden):
+        return git_fixture(tmp, name, f"""\
+if "--batch" in argv:
+    data = sys.stdin.buffer.read()
+    if set(data.splitlines()).intersection({[o.encode() for o in forbidden]!r}):
+        sys.exit("ancestor body was requested after the limit")
+    sys.exit(subprocess.run([git, *argv], input=data).returncode)
+if "merge-base" in argv:
+    sys.exit("unbounded ancestry walk")
+""")
+
+    repo.huge_mid_guard = forbid_bodies("huge-intermediate", [repo.huge_mid])
+    repo.merge_guard = forbid_bodies("merge-budget", [sibling, green])
+    for name, allowed in (("no-tree-body", [green.encode()]), ("root-only", [green.encode(), root])):
         repo.wrapped[name] = git_fixture(tmp, name, f"""\
 if any(a.endswith("^{{tree}}") for a in argv):
     sys.exit("root tree must not be peeled before the metadata check")
@@ -670,6 +690,16 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     for label, oid in (("base", base), ("head", green)):
         got = run(script, argv, env=repo.large_commit[label])
         expect(f"R8 {label} 超限：不遍历历史、不读正文", got, 2, {"COMMIT_LIMIT"}, oid.encode() in got[2])
+    expect("R18 多跳祖先", run(script, [r, base, repo.merge, "proof/x"]), 0, set())
+    expect("R18 合并提交的第二个 parent 是基线", run(script, [r, green, repo.merge, "proof/x"]), 0, set())
+    got = run(script, [r, base, repo.huge_head, "proof/x"], env=repo.huge_mid_guard)
+    expect("R18 超大中间提交只读元数据", got, 2, {"COMMIT_LIMIT"}, repo.huge_mid.encode() in got[2])
+    for limit, value, label in (("MAX_ANCESTOR_COMMITS", 2, "累计提交数"),
+                                ("MAX_ANCESTOR_BYTES", repo.merge_bytes, "累计提交字节")):
+        harness = ("import runpy, sys; main = runpy.run_path(sys.argv[1])['main']; "
+                   "main.__globals__[%r] = %r; raise SystemExit(main(sys.argv[1:]))" % (limit, value))
+        got = run(script, [r, base, repo.merge, "proof/x"], env=repo.merge_guard, py=("-c", harness))
+        expect(f"R18 {label}超限，整批父提交不读正文", got, 2, {"COMMIT_LIMIT"}, label.encode() in got[2])
     root_guard = """\
 import os, runpy, sys
 m = runpy.run_path(sys.argv[1])
@@ -683,14 +713,14 @@ except m["Fault"] as f:
            py=("-c", root_guard)), 2, {"COMMIT_LIMIT"})
     if sys.platform == "linux":
         for name, executable in (("missing", b"/no-such-fm-prlimit"), ("failed", b"/usr/bin/false")):
-            # 专门检查 prlimit 退出 1 不会被解释为一次有效的祖先检查。
+            # 专门检查祖先正文读取的 prlimit 启动失败不会被解释为一次有效的祖先检查。
             fail_launch = """\
 import runpy, sys
 main = runpy.run_path(sys.argv[1])["main"]
 g = main.__globals__
 real_run = g["subprocess"].run
 def launch(argv, **kw):
-    if b"merge-base" in argv:
+    if b"--batch" in argv:
         assert argv[0] == b"/usr/bin/prlimit" and argv[1].startswith(b"--as=") and argv[2] == b"--"
         argv = [%r, *argv[1:]]
     return real_run(argv, **kw)
@@ -822,7 +852,7 @@ MUTANTS = [
     ("去掉树条目次序检查", "if name in names or key <= last:", "if name in names:"),
     ("Lake 配置名只查顶层", "if parts[-1].lower() in LAKE_NAMES", "if len(parts) == 1 and parts[-1].lower() in LAKE_NAMES"),
     ("去掉大小写冲突判断（审阅 M1）", 'if twin != rel:\n            red("PATH_GRAMMAR"', 'if False:\n            red("PATH_GRAMMAR"'),
-    ("祖先检查恒真（审阅 M3）", 'if git(repo, b"merge-base", b"--is-ancestor", base, head, ok=(0, 1))[0]:', "if False:"),
+    ("祖先检查恒真（审阅 M3）", 'if not is_ancestor(repo, base, head):', "if False:"),
     ("分支名文法放宽（审阅 M4）", 'WORD = rb"[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*"', 'WORD = rb"[A-Za-z0-9._-]+"'),
     ("目录条目不核对对象类型", "if kind != TREE:\n                if not path:", "if False:\n                if not path:"),
     ("去掉对象名截断检查（审阅 R2-M2）", "if not m or m.end() + hash_len > len(body):", "if not m:"),
@@ -857,6 +887,10 @@ MUTANTS = [
     ("R8 先遍历历史、后检查提交大小", '    check_commits(repo, [base, head], bad_kind="BAD_REV")\n', ""),
     ("R8 读提交正文前不检查提交大小", "    check_commits(repo, [commit])\n", ""),
     ("R8 去掉提交大小上限", "if size > MAX_COMMIT_BYTES:", "if False:"),
+    ("R18 中间提交没有单对象大小预检", "sizes = check_commits(repo, batch)",
+     "sizes = {oid: size for oid, (_, size) in objects(repo, batch).items()}"),
+    ("R18 去掉累计祖先提交数上限", "if total_commits > MAX_ANCESTOR_COMMITS:", "if False:"),
+    ("R18 去掉累计祖先提交字节上限", "if total_bytes > MAX_ANCESTOR_BYTES:", "if False:"),
     ("R8 Git 不设 packedGitLimit", 'b"-c", b"core.packedGitLimit=256m", ', ""),
     ("R8 解析提交名时提前读正文", 'b"--end-of-options", rev, ok=(0, 1)', 'b"--end-of-options", rev + b"^{commit}", ok=(0, 1)'),
     *([("R8 Git 不经 prlimit", 'limited = sys.platform == "linux"', "limited = False")] if sys.platform == "linux" else []),

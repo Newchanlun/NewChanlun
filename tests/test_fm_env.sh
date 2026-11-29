@@ -179,15 +179,43 @@ if [[ $platform == Darwin ]]; then
     mkdir "$temp/outside"
     for shell in /bin/bash /bin/zsh; do
         for component in fm fm/tmp fm/lake "fm/lake/$target_name" cross-tmp cross-target \
-                         cross-build cross-packages cross-build-lib; do
+                         cross-build cross-packages cross-build-lib cross-build-module dangling-build-module \
+                         store-build-module cross-package-sub dangling-package-sub escape-package-sub \
+                         escape-package-file-newline; do
             FM_TEST_VOLUME=$(mktemp -d "$fixture_volume/volume.XXXXXX")
             expected_lake=$FM_TEST_VOLUME/fm/lake/$target_name
+            reason='写入目录必须是独立卷内的真实目录'
             case $component in
                 cross-tmp) entry=$FM_TEST_VOLUME/fm/tmp; outside=/System/Volumes/Data ;;
                 cross-target) entry=$expected_lake; outside=/System/Volumes/Data ;;
                 cross-build) entry=$expected_lake/build; outside=/System/Volumes/Data ;;
                 cross-packages) entry=$expected_lake/packages; outside=/System/Volumes/Data ;;
                 cross-build-lib) entry=$expected_lake/build/lib; outside=/System/Volumes/Data ;;
+                cross-build-module|dangling-build-module|store-build-module)
+                    entry=$expected_lake/build/lib/lean/Chan
+                    reason='构建目录不允许符号链接'
+                    case $component in
+                        cross-build-module) outside=/System/Volumes/Data ;;
+                        dangling-build-module) outside=/System/Volumes/Data/./fm-no-such-${temp##*/} ;;
+                        store-build-module) outside=$FM_TEST_VOLUME; [[ -d $outside ]] ;;
+                    esac
+                    ;;
+                cross-package-sub|dangling-package-sub|escape-package-sub)
+                    entry=$expected_lake/packages/pkg/sub
+                    reason='缓存内符号链接悬空或目标不在独立卷内'
+                    case $component in
+                        cross-package-sub) outside=/System/Volumes/Data ;;
+                        dangling-package-sub) outside=$FM_TEST_VOLUME/absent ;;
+                        escape-package-sub) outside=$fixture_volume ;;
+                    esac
+                    ;;
+                escape-package-file-newline)
+                    entry=$expected_lake/packages/pkg/README.md
+                    outside=$FM_TEST_VOLUME$'\n'/README.md
+                    mkdir -p "${outside%/*}" "$FM_TEST_VOLUME/fm"
+                    touch "$outside" "$FM_TEST_VOLUME/README.md"
+                    reason='缓存内符号链接悬空或目标不在独立卷内'
+                    ;;
                 *) entry=$FM_TEST_VOLUME/$component; outside=$temp/outside ;;
             esac
             mkdir -p "${entry%/*}"
@@ -201,13 +229,37 @@ if [[ $platform == Darwin ]]; then
                 source "$1" >"$2/failure.out" 2>"$2/failure.err" || rc=$?
                 cat "$2/failure.err" >&2
                 [ "$rc" = 1 ] && [ "$TMPDIR" = "$before_tmp" ] && [ "$PATH" = "$before_path" ] &&
-                    grep -Fq -- "写入目录必须是独立卷内的真实目录：$3" "$2/failure.err"
-            ' fm-test "$darwin_script" "$temp" "$entry"
+                    grep -Fq -- "$4：$3" "$2/failure.err"
+            ' fm-test "$darwin_script" "$temp" "$entry" "$reason"
             [[ $(/usr/bin/readlink "$bad_lake") == "$expected_lake" ]]
             [[ $(/usr/bin/readlink "$entry") == "$outside" ]]
             [[ -L "$FM_TEST_VOLUME/fm/tmp" || ! -e "$FM_TEST_VOLUME/fm/tmp" ]]
             [[ -z $(ls -A "$temp/outside") ]]
             printf 'PASS macOS %s：拒绝 %s 链接，不创建临时目录、不改 .lake 或调用者环境。\n' "$shell" "$component"
         done
+        FM_TEST_VOLUME=$(mktemp -d "$fixture_volume/volume.XXXXXX")
+        expected_lake=$FM_TEST_VOLUME/fm/lake/$target_name
+        batteries=$expected_lake/packages/batteries
+        mkdir -p "$batteries/docs"
+        printf 'Batteries\n' > "$batteries/README.md"
+        ln -s ../README.md "$batteries/docs/README.md"
+        rm -- "$bad_lake"
+        "$shell" -c 'source "$1" && [ "$TMPDIR" = "$FM_TEST_VOLUME/fm/tmp" ]' fm-test "$darwin_script"
+        [[ $(/usr/bin/readlink "$bad_lake") == "$expected_lake" ]]
+        [[ $(/usr/bin/readlink "$batteries/docs/README.md") == ../README.md ]]
+        printf 'PASS macOS %s：放行独立卷内 Batteries README 相对文件链接。\n' "$shell"
+        alternate_lake=$expected_lake$'\n'
+        mkdir "$alternate_lake"
+        rm -- "$bad_lake"
+        ln -s "$alternate_lake" "$bad_lake"
+        "$shell" -c '
+            export TMPDIR="$2/caller tmp" PATH="$2/caller-bin:$PATH"
+            before_tmp=$TMPDIR before_path=$PATH rc=0
+            source "$1" >"$2/failure.out" 2>"$2/failure.err" || rc=$?
+            [ "$rc" = 1 ] && [ "$TMPDIR" = "$before_tmp" ] && [ "$PATH" = "$before_path" ] &&
+                grep -Fq -- "必须是指向" "$2/failure.err"
+        ' fm-test "$darwin_script" "$temp"
+        [[ $(/usr/bin/readlink -n "$bad_lake" && printf '.') == "$alternate_lake." ]]
+        printf 'PASS macOS %s：拒绝换行后缀导致的另一处 .lake 目标，不修改既有链接或环境。\n' "$shell"
     done
 fi
