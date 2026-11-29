@@ -3731,6 +3731,41 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 False,
             ),
             (
+                "disjoint_content_index_deltas_idx_and_id_merged_on_done_allowed",
+                (
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","output_index":0,"content_index":0,"delta":"hello "}\n\n'
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"msg_merge","content_index":1,"delta":"world"}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_merge","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello "},{"type":"output_text","text":"world"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_merge","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello "},{"type":"output_text","text":"world"}]}]}}\n\n'
+                ),
+                True,
+            ),
+            (
+                "unkeyed_done_and_new_pending_item_not_double_counted_in_completed_rejected",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}\n\n'
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_new","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_new","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "unkeyed_output_text_delta_with_non_string_delta_before_incomplete_rejected",
+                (
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":123}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "unkeyed_output_text_delta_valid_string_before_incomplete_allowed",
+                (
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"partial"}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+                ),
+                True,
+            ),
+            (
                 "in_progress_snapshot_omitted_status_unclosed_at_completed_rejected",
                 (
                     b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_nostat","type":"message","role":"assistant","content":[]}]}}\n\n'

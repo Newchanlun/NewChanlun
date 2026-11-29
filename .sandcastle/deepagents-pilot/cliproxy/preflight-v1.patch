@@ -10586,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..fddb5b1 100644
+index e69de29..3476f1b 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,16054 @@
+@@ -0,0 +1,16061 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13792,7 +13792,14 @@ index e69de29..fddb5b1 100644
 +	if resStr, hasRes, okRes := exactOptionalStringPresent(fields, "result"); okRes && hasRes && isValidBase64ImageResult(resStr) {
 +		hasValidResult = true
 +	}
-+	hasItemError := hasResponseError(fields["error"])
++	hasItemError := false
++	if rawErr, exists := fields["error"]; exists && hasResponseError(rawErr) {
++		errFields, err := decodeExactJSONObject(rawErr, nil)
++		if err != nil || len(errFields) == 0 {
++			return toolItemMeta{}, toolPayloadField{}, toolPayloadField{}, toolPayloadField{}, false
++		}
++		hasItemError = true
++	}
 +	return toolItemMeta{
 +		callID:          callID,
 +		name:            name,
@@ -26645,10 +26652,10 @@ index e69de29..fddb5b1 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..30fbb76 100644
+index e69de29..a6b92b2 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22296 @@
+@@ -0,0 +1,22321 @@
 +package preflightreceipt
 +
 +import (
@@ -48848,6 +48855,18 @@ index e69de29..30fbb76 100644
 +		runCase(t, "review-e1120001-2222-4333-8444-555555550024", "11111111-2222-4333-8444-555555559724", [][2]string{
 +			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e24","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"ws_okport","type":"web_search_call","status":"completed","action":{"type":"open_page","url":"https://example.com:65535/doc"}}]}}`},
 +		}, true, SealOK)
++		// Astra P1 #1 (PR #2280 R121): failure snapshot output item carrying non-object or empty
++		// error (e.g. error:false or error:{}) MUST taint so a subsequent retry cannot seal,
++		// while a non-empty JSON object error on status="failed" remains retryable.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550025", "11111111-2222-4333-8444-555555559725", [][2]string{
++			{"response.failed", `{"type":"response.failed","response":{"id":"r_e25","model":"gpt-6.2-sol","status":"failed","error":{"message":"upstream"},"output":[{"id":"fc_ebad","type":"function_call","status":"failed","error":false}]}}`},
++		}, false, SealRejected)
++		runCase(t, "review-e1120001-2222-4333-8444-555555550026", "11111111-2222-4333-8444-555555559726", [][2]string{
++			{"response.failed", `{"type":"response.failed","response":{"id":"r_e26","model":"gpt-6.2-sol","status":"failed","error":{"message":"upstream"},"output":[{"id":"fc_eempty","type":"function_call","status":"failed","error":{}}]}}`},
++		}, false, SealRejected)
++		runCase(t, "review-e1120001-2222-4333-8444-555555550027", "11111111-2222-4333-8444-555555559727", [][2]string{
++			{"response.failed", `{"type":"response.failed","response":{"id":"r_e27","model":"gpt-6.2-sol","status":"failed","error":{"message":"upstream"},"output":[{"id":"fc_eok","type":"function_call","status":"failed","error":{"code":"tool_failed"}}]}}`},
++		}, true, SealOK)
 +	})
 +
 +	// Astra P1 #1 + Sol P2 #2 (PR #2280 R120):
@@ -48942,6 +48961,19 @@ index e69de29..30fbb76 100644
 +		})
 +		if st4 != SealOK || rec4.LastOutputSHA256 != sha256Hex(rawAns) {
 +			t.Fatalf("raw whitespace-padded answer = (%v, %q), want (SealOK, %q)", st4, rec4.LastOutputSHA256, sha256Hex(rawAns))
++		}
++
++		// Sol P2 #1 (PR #2280 R121): disjoint content_index deltas (cIdx=0 by output_index only,
++		// cIdx=1 by item_id only) merged when output_item.done binds both MUST seal cleanly.
++		st5, rec5 := runDone(t, "review-e1200001-2222-4333-8444-555555550005", "11111111-2222-4333-8444-555555559805", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_5","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.delta", `{"type":"response.output_text.delta","output_index":0,"content_index":0,"delta":"hello "}`},
++			{"response.output_text.delta", `{"type":"response.output_text.delta","item_id":"msg_merge","content_index":1,"delta":"world"}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"id":"msg_merge","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello "},{"type":"output_text","text":"world"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_5","model":"gpt-6.2-sol","status":"completed","output":[{"id":"msg_merge","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello "},{"type":"output_text","text":"world"}]}]}}`},
++		})
++		if st5 != SealOK || rec5.LastOutputSHA256 != sha256Hex("hello world") {
++			t.Fatalf("disjoint content_index merge = (%v, %q), want (SealOK, %q)", st5, rec5.LastOutputSHA256, sha256Hex("hello world"))
 +		}
 +	})
 +}

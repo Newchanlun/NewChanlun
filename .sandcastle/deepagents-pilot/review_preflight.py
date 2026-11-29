@@ -874,12 +874,28 @@ def _migrate_stream_content_key(eff_id: str | None, eff_idx: int | None, *maps: 
         return True
     old_k, new_k = f"idx:{eff_idx}", f"id:{eff_id}"
     for m in maps:
-        if old_k in m:
-            old_val = m.pop(old_k)
-            if new_k not in m:
+        if old_k not in m:
+            continue
+        old_val = m.pop(old_k)
+        if new_k not in m:
+            m[new_k] = old_val
+            continue
+        cur_val = m[new_k]
+        if isinstance(old_val, dict) and isinstance(cur_val, dict):
+            for sub_k, sub_v in old_val.items():
+                if sub_k not in cur_val:
+                    cur_val[sub_k] = sub_v
+                elif isinstance(sub_v, list) or cur_val[sub_k] != sub_v:
+                    return False
+        elif isinstance(old_val, str) and isinstance(cur_val, str):
+            if old_val == "any" or old_val == cur_val:
+                continue
+            if cur_val == "any":
                 m[new_k] = old_val
-            else:
-                return False
+                continue
+            return False
+        else:
+            return False
     return True
 
 
@@ -2138,11 +2154,14 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 in_req_final = (
                                                     already_finalized or already_failed or already_incomplete
                                                 )
+                                                already_pending_inc = (
+                                                    eff_id is not None and eff_id in pending_item_ids
+                                                ) or (pos in pending_item_indices)
                                                 if in_req_final:
                                                     if eff_id is not None:
                                                         seen_finalized_ids.add(eff_id)
                                                     seen_finalized_indices.add(pos)
-                                                elif not already_comp_sub:
+                                                elif not already_comp_sub and not already_pending_inc:
                                                     unmatched_items.append((pos, eff_id, it))
                                             if detail is None and _snapshot_covers_done_items(
                                                 req_final_ids,
@@ -2272,11 +2291,14 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     if eff_id is not None:
                                                         seen_comp_sub_ids.add(eff_id)
                                                     seen_comp_sub_indices.add(pos)
+                                                already_pending_comp = (
+                                                    eff_id is not None and eff_id in pending_item_ids
+                                                ) or (pos in pending_item_indices)
                                                 if already_finalized:
                                                     if eff_id is not None:
                                                         seen_finalized_ids.add(eff_id)
                                                     seen_finalized_indices.add(pos)
-                                                elif not already_comp_sub:
+                                                elif not already_comp_sub and not already_pending_comp:
                                                     unmatched_items.append((pos, eff_id, it))
                                                 if iid is not None:
                                                     pending_item_ids.discard(iid)
@@ -2681,6 +2703,52 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         if raw_part["type"] == "refusal" and not isinstance(raw_part.get("refusal"), str):
                                             detail = f"SSE {ev_type} refusal 缺少合法 refusal"
                                             break
+                                    elif ev_type in (
+                                        "response.output_text.delta",
+                                        "response.refusal.delta",
+                                        "response.function_call_arguments.delta",
+                                        "response.mcp_call_arguments.delta",
+                                        "response.custom_tool_call_input.delta",
+                                        "response.code_interpreter_call_code.delta",
+                                    ):
+                                        if not isinstance(event.get("delta"), str):
+                                            detail = f"SSE {ev_type} 缺少合法 delta"
+                                            break
+                                    elif ev_type == "response.output_text.done":
+                                        if not isinstance(event.get("text"), str):
+                                            detail = "SSE output_text.done 缺少合法 text"
+                                            break
+                                    elif ev_type == "response.refusal.done":
+                                        if not isinstance(event.get("refusal"), str):
+                                            detail = "SSE refusal.done 缺少合法 refusal"
+                                            break
+                                    elif ev_type in (
+                                        "response.function_call_arguments.done",
+                                        "response.mcp_call_arguments.done",
+                                    ):
+                                        if not isinstance(event.get("arguments"), str):
+                                            detail = "SSE 工具 done 缺少合法 arguments"
+                                            break
+                                        if "name" in event and event["name"] is not None:
+                                            raw_ev_name = event["name"]
+                                            if (
+                                                not isinstance(raw_ev_name, str)
+                                                or len(raw_ev_name) > 256
+                                                or (raw_ev_name != "" and not _is_non_blank_trimmed(raw_ev_name))
+                                            ):
+                                                detail = "SSE 工具参数 done name 非法"
+                                                break
+                                    elif ev_type == "response.custom_tool_call_input.done":
+                                        if not isinstance(event.get("input"), str):
+                                            detail = "SSE 工具 done 缺少合法 input"
+                                            break
+                                    elif ev_type == "response.code_interpreter_call_code.done":
+                                        if not isinstance(event.get("code"), str):
+                                            detail = "SSE 工具 done 缺少合法 code"
+                                            break
+                                    if "content_index" in event and _valid_output_index(event["content_index"]) is None:
+                                        detail = "SSE 增量事件 content_index 非法"
+                                        break
                                     if isinstance(ev_type, str) and (
                                         ev_type.endswith(".failed")
                                         or ev_type.endswith(".cancelled")
@@ -3181,11 +3249,14 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         in_prev_req = (
                                             already_finalized or already_failed or already_incomplete
                                         )
+                                        already_pending_snap = (
+                                            eff_id is not None and eff_id in prev_pending_ids
+                                        ) or (pos in prev_pending_indices)
                                         if in_prev_req:
                                             if eff_id is not None:
                                                 snap_seen_final_ids.add(eff_id)
                                             snap_seen_final_indices.add(pos)
-                                        elif not already_comp_sub:
+                                        elif not already_comp_sub and not already_pending_snap:
                                             snap_unmatched_items.append((pos, eff_id, it))
                                         if _output_item_has_failure(it):
                                             saw_failed_output_item = True
