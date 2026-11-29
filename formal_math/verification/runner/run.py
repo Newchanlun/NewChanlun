@@ -35,6 +35,7 @@ import struct  # noqa: E402
 import subprocess  # noqa: E402
 import tempfile  # noqa: E402
 import time  # noqa: E402
+import tomllib  # noqa: E402
 import unicodedata  # noqa: E402
 
 USAGE = ("[--trusted-change-approved] [--bootstrap-trusted-from <提交>] [--until <1-7>] --repo <仓库> "
@@ -48,6 +49,9 @@ TRUSTED_CODE = (GATE + b"/runner/run.py", GATE + b"/precheck/precheck.py", GATE 
 CONFIGS = (b"lakefile.toml", b"lake-manifest.json", b"lean-toolchain")
 NEXT_GATE_ENTRIES = (b"verification/runner/run.py", b"verification/precheck/precheck.py",
                      b"verification/auditor/Main.lean",
+                     b"verification/auditor/Auditor/EnvGates.lean",
+                     b"verification/auditor/Auditor/Headers.lean",
+                     b"verification/auditor/Auditor/Shape.lean",
                      *(b"verification/auditor/" + name for name in CONFIGS), *CONFIGS)
 CONTENT_ROOTS = (b"Chan", b"ChanTest", b"ChanChallenge", b"ChanDyn", b"ChanExplore")
 CONTENT_TOP = (b"Chan.lean", b"ChanExplore.lean")
@@ -815,6 +819,48 @@ def step_precheck(ctx):
 
 # ---- 第 2 步：取料 ----
 
+def direct_packages(path):
+    try:
+        config = tomllib.loads(read(path).decode("utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        # 无效构建配置仍由第 6 步的 Lake 诊断判 BUILD_WFAIL。
+        return []
+    requires = config.get("require", [])
+    if not isinstance(requires, list) or not all(
+            isinstance(dep, dict) and isinstance(dep.get("name"), str) and PACKAGE.fullmatch(dep["name"])
+            for dep in requires):
+        raise Fault("INPUT", "formal_math/lakefile.toml", "直接依赖的包名或格式不合")
+    return [dep["name"] for dep in requires]
+
+
+def has_package_file(root, suffix, *, source=False):
+    for directory, dirs, files in os.walk(root):
+        if source:
+            dirs[:] = [d for d in dirs if d != ".lake"]
+        for name in files:
+            if source and directory == root and name == "lakefile.lean":
+                continue
+            if name.endswith(suffix) and os.path.isfile(os.path.join(directory, name)):
+                return True
+    return False
+
+
+def check_packages(ctx, names):
+    direct = direct_packages(os.path.join(ctx.audited, "lakefile.toml"))
+    for name in dict.fromkeys([*names, *direct]):
+        path = os.path.join(ctx.packages, name)
+        if not os.path.isdir(path) or os.path.islink(path):
+            raise Fault("PACKAGES", path, "依赖包必须是真实目录")
+        if not any(os.path.isfile(os.path.join(path, name)) for name in ("lakefile.toml", "lakefile.lean")):
+            raise Fault("PACKAGES", path, "依赖包缺 lakefile.toml 或 lakefile.lean")
+        if not has_package_file(path, ".lean", source=True):
+            raise Fault("PACKAGES", path, "依赖包在 .lake 之外没有 Lean 源码")
+    for name in direct:
+        path = os.path.join(ctx.packages, name, ".lake", "build", "lib", "lean")
+        if not has_package_file(path, ".olean"):
+            raise Fault("PACKAGES", path, "直接依赖包缺预编译 .olean")
+
+
 def step_fetch(ctx):
     trusted_files = []
     for rel, mode, kind, oid in tree(ctx, ctx.trusted, GATE):
@@ -880,9 +926,7 @@ def step_fetch(ctx):
         raise Fault("INPUT", "formal_math/lake-manifest.json", "包清单格式不合")
     if not all(isinstance(n, str) and PACKAGE.fullmatch(n) for n in names):
         raise Fault("INPUT", "formal_math/lake-manifest.json", "包名不合文法")
-    missing = [n for n in names if not os.path.isdir(os.path.join(ctx.packages, n))]
-    if missing:
-        raise Fault("PACKAGES", os.path.join(ctx.packages, missing[0]), "依赖目录缺构建清单里的包")
+    check_packages(ctx, names)
     ctx.package_names = names
     ctx.content = sorted(rel for rel, _ in content)
     ctx.modules = [rel[:-5].replace("/", ".") for rel in ctx.content]
@@ -999,9 +1043,9 @@ def manifest_args(ctx, name, value):
     return ["--manifest", path]
 
 
-def run_auditor(ctx, command, binds, env, timeout, expect=None, header_budget=None):
+def run_auditor(ctx, command, binds, env, timeout, *, header_budget=None, shape_budget=None, shape_files=None):
     """在沙箱里跑受信审计程序，逐行严格解析 JSON；退出码只用于核对，不用于下结论。
-    expect：这次调用应审过的模块数，缺省为 git 树里的全部内容文件数（第 5 步每组只审一部分）。"""
+    第 5 步传入本组文件与跨组预算；解码后先核对并计费，再保留诊断或派生证书。"""
     if header_budget is not None:
         header_budget.spend()
         timeout = header_budget.deadline - time.monotonic()
@@ -1019,15 +1063,22 @@ def run_auditor(ctx, command, binds, env, timeout, expect=None, header_budget=No
         if start == len(p.stdout):
             result = row
         elif isinstance(row, list) and row[:1] == ["finding"]:
-            if header_budget is None:
-                findings.append(row)
-            else:
-                if len(row) != 6 or not all(isinstance(x, str) for x in row):
-                    raise Fault("AUDITOR_OUTPUT", command, "头部发现行无法解读")
-                _, _, path, line, code, detail = row
+            if len(row) != 6 or not all(isinstance(x, str) for x in row):
+                raise Fault("AUDITOR_OUTPUT", command, "发现行无法解读")
+            _, _, path, line, code, detail = row
+            if header_budget is not None:
                 header_budget.red(findings, code, path, line, detail)
                 if code == "HEADER_PARSE":
                     header_budget.unparsed.add(path)
+            elif shape_budget is not None:
+                if path not in shape_files:
+                    raise Fault("AUDITOR_OUTPUT", command, "发现行不属于本组请求的文件")
+                shape_budget.red(findings, code, path, line, detail)
+            else:
+                findings.append(row)
+        elif shape_budget is not None and not (isinstance(row, list) and row[:1] == ["file"]):
+            check_shape_row(row, "derive", 4, shape_files)
+            shape_budget.derive([row[2], *row[3:]])
         else:
             rows.append(row)
     if command == "shape" and p.returncode == 2 and not (rows or findings) and \
@@ -1037,10 +1088,9 @@ def run_auditor(ctx, command, binds, env, timeout, expect=None, header_budget=No
     if not (isinstance(result, list) and len(result) == 4 and result[:2] == ["result", command] and
             result[2] in ("red", "green") and type(result[3]) is int):
         raise Fault("AUDITOR_OUTPUT", command, "缺少结果行（退出 %d）" % p.returncode)
-    if (header_budget is None and any(len(f) != 6 or not all(isinstance(x, str) for x in f) for f in findings)) or \
-            (result[2] == "red") != bool(findings) or p.returncode != (1 if findings else 0):
+    if (result[2] == "red") != bool(findings) or p.returncode != (1 if findings else 0):
         raise Fault("AUDITOR_OUTPUT", command, "判定、发现与退出码 %d 不一致" % p.returncode)
-    want = len(ctx.modules) if expect is None else expect
+    want = len(ctx.modules) if shape_files is None else len(shape_files)
     if result[3] != want:
         raise Fault("MODULE_COUNT", command, "审计程序审过 %d 个模块，应为 %d 个" % (result[3], want))
     return findings, rows
@@ -1263,15 +1313,15 @@ def step_headers(ctx):
 
 class ShapeBudget:
     def __init__(self):
-        self.reds, self.cert = [], []
+        self.cert = []
         self.red_bytes, self.cert_bytes = 0, 2  # 证书最外层的方括号。
 
-    def red(self, code, path, line, detail):
+    def red(self, reds, code, path, line, detail):
         diagnostic = source_diagnostic(code, path, line, detail)
         self.red_bytes += sum(len(part.encode()) for part in diagnostic)
         if self.red_bytes > SHAPE_MAX_RED_BYTES:
             raise Fault("SHAPE_LIMIT", "shape", "形状诊断共超过 %d 字节" % SHAPE_MAX_RED_BYTES)
-        self.reds.append(diagnostic)
+        reds.append(diagnostic)
 
     def derive(self, record):
         if len(self.cert) >= SHAPE_MAX_CERT_ENTRIES:
@@ -1292,14 +1342,12 @@ class ShapeBudget:
         yield b"]"
 
 
-def shape_rows(rows, kind, width, files):
-    """第 5 步审计程序的非发现行：标签、路径（本组请求的文件）、模块（与路径对应）、width 个非负整数。"""
-    for row in rows:
-        if not (isinstance(row, list) and len(row) == 3 + width and row[0] == kind and isinstance(row[1], str) and
-                row[1] in files and row[2] == files[row[1]] and
-                all(type(x) is int and x >= 0 for x in row[3:])):
-            raise Fault("AUDITOR_OUTPUT", "shape", "%s 行无法解读" % kind)
-        yield row
+def check_shape_row(row, kind, width, files):
+    """核对标签、本组文件、对应模块与 width 个非负整数。"""
+    if not (isinstance(row, list) and len(row) == 3 + width and row[0] == kind and isinstance(row[1], str) and
+            row[1] in files and row[2] == files[row[1]] and
+            all(type(x) is int and x >= 0 for x in row[3:])):
+        raise Fault("AUDITOR_OUTPUT", "shape", "%s 行无法解读" % kind)
 
 
 def step_shape(ctx):
@@ -1337,26 +1385,24 @@ def step_shape(ctx):
         groups.setdefault(tuple(sorted(set(row[3]))), []).append(row[1])
     if planned != set(ctx.content):
         raise Fault("AUDITOR_OUTPUT", "shape-plan", "分组行与请求的文件不一一对应")
-    budget, seen, commands = ShapeBudget(), set(), 0
+    budget, reds, seen, commands = ShapeBudget(), [], set(), 0
     for i, (libs, paths) in enumerate(sorted(groups.items())):
         files = {rel: mod_of[rel] for rel in paths}
         ctx.auditor_args = manifest_args(ctx, f"shape-group-{i}",
                                          {"libs": libs, "files": [(mod, rel) for rel, mod in files.items()]})
-        findings, rows = run_auditor(ctx, "shape", binds, env, remaining(), expect=len(files))
-        done = list(shape_rows((r for r in rows if r[:1] == ["file"]), "file", 1, files))
-        if sorted(r[1] for r in done) != sorted(files) or any(f[2] not in files for f in findings):
+        findings, rows = run_auditor(ctx, "shape", binds, env, remaining(), shape_budget=budget, shape_files=files)
+        for row in rows:
+            check_shape_row(row, "file", 1, files)
+        if sorted(r[1] for r in rows) != sorted(files):
             raise Fault("AUDITOR_OUTPUT", "shape", "文件行与本组请求的文件不一一对应")
-        for f in findings:
-            budget.red(f[4], f[2], f[3], f[5])
-        for row in shape_rows((r for r in rows if r[:1] != ["file"]), "derive", 4, files):
-            budget.derive([row[2], *row[3:]])
-        commands += sum(r[3] for r in done)
+        reds.extend(findings)
+        commands += sum(r[3] for r in rows)
         seen.update(files)
     if seen != set(ctx.content):
         raise Fault("AUDITOR_OUTPUT", "shape", "有文件没有被任何一组审过")
     ctx.certificate = os.path.join(ctx.trusted_dir, "derived.json")
     write_files(ctx.trusted_dir, [("derived.json", budget.encoded_cert())])
-    return budget.reds, "%d 个文件分 %d 组库导入，%d 条命令，%d 个派生目标类节点" % (
+    return reds, "%d 个文件分 %d 组库导入，%d 条命令，%d 个派生目标类节点" % (
         len(ctx.content), len(groups), commands, len(budget.cert))
 
 
@@ -1935,6 +1981,48 @@ def parse(argv):
     return opts, approved, int(until)
 
 
+def prepare_workdir(path):
+    uid, ancestors = os.geteuid(), []
+    parent = os.path.dirname(path)
+    while True:
+        ancestors.append(parent)
+        above = os.path.dirname(parent)
+        if above == parent:
+            break
+        parent = above
+    # 从根向下核对：确认父目录保护了目录项后，再信任该目录项。
+    for parent in reversed(ancestors):
+        try:
+            st = os.lstat(parent)
+        except OSError as e:
+            raise Fault("WORKDIR", parent, "无法核对工作目录祖先：%s" % e.strerror) from None
+        sticky_root = st.st_uid == 0 and (st.st_mode & stat.S_ISVTX) != 0
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid not in (0, uid) or (st.st_mode & 0o022 and not sticky_root):
+            raise Fault("WORKDIR", parent, "工作目录祖先须为 root 或当前用户拥有的真实目录，且不得供其他用户写入"
+                        "（root 所有且带粘滞位的目录除外）")
+    try:
+        try:
+            os.mkdir(path, 0o700)
+            created = True
+        except FileExistsError:
+            created = False
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            st = os.fstat(fd)
+            if st.st_uid != uid:
+                raise Fault("WORKDIR", path, "工作目录必须由当前有效用户拥有")
+            if created:
+                os.fchmod(fd, 0o700)
+            elif st.st_mode & 0o077:
+                raise Fault("WORKDIR", path, "已有工作目录不得给组或其他用户访问权限")
+            if os.listdir(fd):
+                raise Fault("WORKDIR", path, "工作目录必须为空")
+        finally:
+            os.close(fd)
+    except OSError as e:
+        raise Fault("WORKDIR", path, "无法创建或打开私有工作目录：%s" % e.strerror) from None
+
+
 def prepare(argv):
     opts, approved, until = parse(argv)
     require_git()
@@ -1955,7 +2043,10 @@ def prepare(argv):
     ctx.base, ctx.head = commit(ctx, opts[b"--base"]), commit(ctx, opts[b"--head"])
     ctx.bootstrap = b"--bootstrap-trusted-from" in opts
     ctx.trusted = commit(ctx, opts[b"--bootstrap-trusted-from"]) if ctx.bootstrap else ctx.base
-    ctx.workdir, ctx.packages = (os.path.realpath(os.fsdecode(opts[k])) for k in (b"--workdir", b"--packages"))
+    workdir = os.path.join(os.getcwd(), os.fsdecode(opts[b"--workdir"])).rstrip("/") or "/"
+    # 保留原路径供 lstat 逐级检查；只对用于后续步骤的路径做词法规范化。
+    ctx.workdir = "/" + os.path.abspath(workdir).lstrip("/")
+    ctx.packages = os.path.realpath(os.fsdecode(opts[b"--packages"]))
     if bad_search_path(ctx.workdir):
         raise Fault("WORKDIR", ctx.workdir, "工作目录路径不得含冒号（Lean 搜索路径以冒号分隔）、换行或 NUL")
     system_paths = {*SYSTEM_MOUNT_ROOTS, *(os.path.realpath(path) for path in SYSTEM_MOUNT_ROOTS)}
@@ -1970,11 +2061,7 @@ def prepare(argv):
         raise Fault("WORKDIR", ctx.workdir, "工作目录必须在仓库检出、git 目录与依赖目录之外，且互不包含")
     if not os.path.isdir(ctx.packages):
         raise Fault("PACKAGES", ctx.packages, "依赖目录不存在")
-    if os.path.lexists(ctx.workdir):
-        if os.path.islink(opts[b"--workdir"]) or not os.path.isdir(ctx.workdir) or os.listdir(ctx.workdir):
-            raise Fault("WORKDIR", ctx.workdir, "工作目录须不存在或为空目录")
-    else:
-        mkdir(ctx.workdir, 0o700)
+    prepare_workdir(workdir)
     return ctx
 
 

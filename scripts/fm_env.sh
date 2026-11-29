@@ -200,6 +200,7 @@ _fm_setup() {
         printf 'FM: 无法建立临时目录：%s\n' "$tmpdir" >&2
         return 1
       fi
+      tmpdir=$(cd -P -- "$tmpdir" && pwd) || return 1
       if [ ! -d "$tmpdir" ] || [ ! -w "$tmpdir" ]; then
         printf 'FM: 临时目录不可写：%s\n' "$tmpdir" >&2
         return 1

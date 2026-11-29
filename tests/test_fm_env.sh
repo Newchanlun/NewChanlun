@@ -46,6 +46,14 @@ case $(uname -s) in
             source "$script"
             [[ $TMPDIR == "$temp/previous" && -w $TMPDIR ]]
         )
+        (
+            cd "$project"
+            export FM_TMPDIR=.rel_tmp
+            source "$script"
+            [[ $TMPDIR == /* && $TMPDIR -ef .rel_tmp && -w $TMPDIR ]]
+            cd formal_math
+            [[ $TMPDIR -ef ../.rel_tmp && -w $TMPDIR ]]
+        )
         if [[ ( -d /home/workspace/fm && -w /home/workspace/fm ) || -w /home/workspace ]]; then
             printf '%s\n' '回归测试须在 /home/workspace/fm 与 /home/workspace 均不可写的普通 Linux 用户下运行。' >&2
             exit 2
@@ -69,7 +77,7 @@ case $(uname -s) in
             source "$script" || rc=$?
             [[ $rc == 1 ]]
         )
-        printf '%s\n' 'PASS Linux Bash：FM_TMPDIR、TMPDIR、普通用户 HOME / XDG 回退与目录失败。'
+        printf '%s\n' 'PASS Linux Bash：FM_TMPDIR（含相对路径）、TMPDIR、普通用户 HOME / XDG 回退与目录失败。'
         ;;
     Darwin)
         for shell in /bin/bash /bin/zsh; do

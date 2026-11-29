@@ -405,7 +405,7 @@ if mode == "shape-deadline":
         real_time, real_auditor = run.time, run.run_auditor
         run.TIMEOUT["shape"] = 10
         run.time = SimpleNamespace(monotonic=lambda: now)
-        def fake(ctx, command, binds, env, timeout, expect=None):
+        def fake(ctx, command, binds, env, timeout, **_kwargs):
             nonlocal now
             run.emit(2, "LOG", "shape-deadline", "%s:%g" % (command, timeout))
             if command == "shape-plan":
@@ -524,35 +524,61 @@ if mode.startswith("header-red-"):
     steps[3] = check_header_reds
 if mode == "shape-deadline":
     steps[4] = shape_deadline
-if mode.startswith("shape-budget:"):
+if mode.startswith(("shape-budget:", "shape-inline:")):
+    from types import SimpleNamespace
     kind = mode.split(":")[1]
+    inline = mode.startswith("shape-inline:")
     run.SHAPE_MAX_RED_BYTES = 1700
     run.SHAPE_MAX_CERT_ENTRIES = 1 if kind == "count" else 200_000
     run.SHAPE_MAX_CERT_BYTES = 300 if kind == "bytes" else 16 * 1024**2
-    def shape_fixture(ctx, command, binds, env, timeout, expect=None):
+    def shape_fixture(ctx, cmd, binds, env, cwd, *a, **k):
+        command = cmd[1]
         if command == "shape-plan":
-            return [], [["plan", rel, mod, [f"Lib{-i}"]] for i, (rel, mod) in
-                        enumerate(zip(ctx.content, ctx.modules))]
-        run.emit(2, "LOG", "shape-budget", "组=" + os.path.basename(ctx.auditor_args[-1]))
-        [(mod, rel)] = json.loads(run.read(ctx.auditor_args[-1]))["files"]
-        findings = [["finding", "shape", rel, "1", "SHAPE_PARSE", "诊" * 1000]] if kind == "reds" else []
-        pos = 10**199 if kind == "bytes" else 1
-        return findings, [["file", rel, mod, 1], ["derive", rel, mod, pos, 0, 1, 0]]
+            rows = [["plan", rel, mod, [] if inline else [f"Lib{-i}"]] for i, (rel, mod) in
+                    enumerate(zip(ctx.content, ctx.modules))]
+            rows.append(["result", command, "green", len(rows)])
+            rc = 0
+        else:
+            run.emit(2, "LOG", "shape-budget", "组=" + os.path.basename(ctx.auditor_args[-1]))
+            files = json.loads(run.read(ctx.auditor_args[-1]))["files"]
+            mod, rel = files[0]
+            rows = [["file", rel, mod, 1] for mod, rel in files]
+            rc = int(kind == "reds")
+            if rc:
+                record = ["finding", "shape", rel, "1", "SHAPE_PARSE", "诊" * 1000]
+            else:
+                pos = 10**199 if kind == "bytes" else 1
+                record = ["derive", rel, mod, pos, 0, 1, 0]
+            rows += [record] * (2 if inline else 1)
+            if not inline:
+                rows.append(["result", command, "red" if rc else "green", len(files)])
+        out = b"".join(json.dumps(row).encode() + b"\n" for row in rows)
+        if inline and command == "shape":
+            # 越限行之后的无效 JSON 若被解码，故障就会变成 AUDITOR_OUTPUT。
+            out += b"not-json\n"
+        return SimpleNamespace(returncode=rc, stdout=out)
     def shape_budget_step(ctx):
-        real = run.run_auditor
-        run.run_auditor = shape_fixture
+        real = run.sandbox
+        run.sandbox = shape_fixture
         try:
             return run.step_shape(ctx)
         finally:
-            run.run_auditor = real
+            run.sandbox = real
     steps[4] = shape_budget_step
+    if inline:
+        def synthetic_auditor(ctx):
+            ctx.auditor = "selftest"
+            ctx.prefix = ""
+            return [], "自测使用模拟审计输出"
+        steps[2] = synthetic_auditor
+        steps[3] = lambda ctx: ([], "自测只检查形状输出")
 if mode == "protect-system-path":
-    real_mkdir = run.mkdir
-    def guarded_mkdir(path, permission):
+    real_prepare_workdir = run.prepare_workdir
+    def guarded_workdir(path):
         if path.startswith(("/usr/", "/etc/")):
             raise run.Fault("PROBE", path, "不允许夹具写系统目录")
-        return real_mkdir(path, permission)
-    run.mkdir = guarded_mkdir
+        return real_prepare_workdir(path)
+    run.prepare_workdir = guarded_workdir
 if mode == "fetch-approved-infra":
     # 非普通文件先会被预检判红；隔离测试取料的独立检查，直接给出已批准 infra 角色。
     def fetch_approved(ctx):
@@ -1098,7 +1124,7 @@ def skeleton(s):
             res = parse_result(subprocess.run([sys.executable, "-I", RUN, *argv], capture_output=True))
             results.append(res["rc"] == 2 and not res["steps"])
             problems.append(protocol(res))
-        os.makedirs(w)
+        os.mkdir(w, 0o700)
         open(os.path.join(w, "x"), "w").close()
         res = parse_result(subprocess.run([sys.executable, "-I", RUN, *base_args], capture_output=True))
         results.append(res["rc"] == 2 and res["faults"] == ["WORKDIR"])
@@ -1567,6 +1593,8 @@ def skeleton(s):
         with open(source, "w") as f:
             f.write(M + "def cacheFixture : Nat := 1\n")
         shutil.copyfile(os.path.join(FM, "lean-toolchain"), os.path.join(pkg, "lean-toolchain"))
+        with open(os.path.join(pkg, "lakefile.toml"), "w", encoding="utf-8") as config:
+            config.write('name = "batteries"\n')
         subprocess.run(["lean", "-o", olean, os.path.relpath(source, pkg)], cwd=pkg, check=True, capture_output=True)
         cached = read(olean)
         manifest = json.loads(s.lite_files["formal_math/lake-manifest.json"])
@@ -2023,7 +2051,9 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
         precheck = "formal_math/verification/precheck/precheck.py"
         auditor_file = "formal_math/verification/auditor/lakefile.toml"
         ok = True
-        for label, path in (("预检入口", precheck), ("审计器 Lake 入口", auditor_file)):
+        modules = ("EnvGates", "Headers", "Shape")
+        for label, path in (("预检入口", precheck), ("审计器 Lake 入口", auditor_file), *(
+                (module, f"formal_math/verification/auditor/Auditor/{module}.lean") for module in modules)):
             files = {name: data for name, data in s.lite_files.items() if name != path}
             head = s.repo.commit(files, s.lite_base)
             r = s.run("S63-entry-deleted", head, branch="infra/selftest", lite=True,
@@ -2084,6 +2114,99 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
         r = s.run("S66-probe-large-page", lite_green, lite=True, mode="probe-large-page")
         return check("S66 第 6 步探针接受 64 KiB 页上的单页只读 /dev/shm",
                      r["rc"] == 0 and "PROBE_PAGE_SIZE=65536" in r["err"], r)
+
+    @case("S67")
+    def _():
+        shared, public = (s.workdir("S67-" + name) for name in ("shared", "public"))
+        os.mkdir(shared, 0o700)
+        os.chmod(shared, 0o777)
+        os.mkdir(public, 0o755)
+        os.chmod(public, 0o755)
+        alias = s.workdir("S67-alias")
+        os.symlink(public, alias)
+        ok = True
+        for label, path in (("已有 0755 目录", public), ("非粘滞 0777 祖先", os.path.join(shared, "work")),
+                            ("符号链接祖先", os.path.join(alias, "work")), ("符号链接工作目录", alias)):
+            r = s.run("S67-unsafe", lite_green, lite=True, workdir=path, keep=True, extra=["--until", "1"])
+            good = (r["rc"] == 2 and r["faults"] == ["WORKDIR"] and not r["steps"] and
+                    "FM RESULT FAULT prepare WORKDIR" in r["out"] and
+                    stat.S_IMODE(os.stat(public).st_mode) == 0o755 and not os.listdir(public) and
+                    not os.path.exists(os.path.join(shared, "work")))
+            ok = check(f"S67 拒绝{label}，WORKDIR 退 2，未改变目录状态", good, r) and ok
+        with tempfile.TemporaryDirectory(prefix="fm-selftest-private-", dir="/tmp") as tmp:
+            for label, path in (("新建", os.path.join(tmp, "work")), ("已有 0700 空目录", tmp)):
+                r = s.run("S67-private", lite_green, lite=True, workdir=path, keep=True, extra=["--until", "1"])
+                good = (r["rc"] == 2 and not r["faults"] and r["steps"] == [("1", "precheck", "GREEN")] and
+                        "FM RESULT PARTIAL" in r["out"] and stat.S_IMODE(os.stat(path).st_mode) == 0o700)
+                ok = check(f"S67 粘滞 /tmp 下{label}通过准备和预检，目录权限为 0700", good, r) and ok
+                if path != tmp:
+                    rmtree(path)
+        return ok
+
+    @case("S68")
+    def _():
+        ok = True
+        for kind, detail in (("reds", "形状诊断共超过"), ("count", "派生证书超过 1 条"),
+                             ("bytes", "派生证书超过 300 字节")):
+            r = s.run("S68-shape-inline-" + kind, lite_green, lite=True, mode=f"shape-inline:{kind}",
+                      keep=True, extra=["--until", "5"])
+            try:
+                good = (r["rc"] == 2 and r["faults"] == ["SHAPE_LIMIT"] and
+                        r["steps"][-1][1:] == ("shape", "FAULT") and not r["reds"] and detail in r["err"] and
+                        r["err"].count("FM LOG shape-budget 组=") == 1 and
+                        not os.path.exists(os.path.join(r["work"], "trusted", "derived.json")))
+                ok = check(f"S68 单组 {kind} 越限立即停止解码，未读后续无效 JSON，SHAPE_LIMIT 退 2", good, r) and ok
+            finally:
+                rmtree(r["work"])
+        return ok
+
+    @case("S69")
+    def _():
+        path = "formal_math/Chan/Thm/UsesMathlib.lean"
+        src = b"module\npublic import Mathlib.Data.Nat.Basic\n"
+        head = s.repo.commit({**s.base_files, path: src}, s.base)
+        manifest = json.loads(LITE_MANIFEST)
+        manifest["packages"] = [{"name": "mathlib"}]
+        files = {**s.lite_files, path: src, "formal_math/lake-manifest.json": json.dumps(manifest).encode()}
+        files["formal_math/lakefile.toml"] = lakefile(files)
+        direct = s.repo.commit(files)
+        variants = (("空 mathlib（真实清单）", "empty", "依赖包缺 lakefile"),
+                    ("符号链接包", "symlink", "依赖包必须是真实目录"),
+                    ("缺 Lake 配置", "no-config", "依赖包缺 lakefile"),
+                    ("只有 Lake 配置和 .lake 中的源码", "no-source", "没有 Lean 源码"),
+                    ("直接依赖缺 .olean（同名目录不算）", "no-olean", "缺预编译 .olean"))
+        ok = True
+        for label, variant, detail in variants:
+            packages = s.workdir("S69-pkgs-" + variant)
+            pkg = os.path.join(packages, "mathlib")
+            os.makedirs(pkg)
+            if variant != "empty":
+                if variant != "no-config":
+                    with open(os.path.join(pkg, "lakefile.lean"), "wb") as f:
+                        f.write(b"import Lake\n")
+                if variant != "no-source":
+                    with open(os.path.join(pkg, "Mathlib.lean"), "wb") as f:
+                        f.write(b"module\n")
+                lib = os.path.join(pkg, ".lake", "build", "lib", "lean")
+                os.makedirs(lib)
+                if variant == "no-olean":
+                    os.mkdir(os.path.join(lib, "Fake.olean"))
+                else:
+                    open(os.path.join(lib, "Mathlib.olean"), "wb").close()
+                if variant == "no-source":
+                    open(os.path.join(lib, "Build.lean"), "wb").close()
+                if variant == "symlink":
+                    # 用完整的本地夹具，确认仅入口为链接就被拒绝；不触碰共享缓存。
+                    real = pkg + "-real"
+                    os.rename(pkg, real)
+                    os.symlink(real, pkg)
+            base, candidate = (s.base, head) if variant == "empty" else (direct, direct)
+            r = s.run("S69-" + variant, candidate, base=base, packages=packages)
+            good = (r["rc"] == 2 and r["faults"] == ["PACKAGES"] and not r["reds"] and
+                    r["steps"] == [("1", "precheck", "GREEN"), ("2", "fetch", "FAULT")] and detail in r["err"] and
+                    "FM RESULT FAULT fetch PACKAGES" in r["out"])
+            ok = check(f"S69 {label}：第 2 步 PACKAGES 退 2，不进入审计器构建", good, r) and ok
+        return ok
 
     @case("S54")
     def _():
@@ -2302,11 +2425,11 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
         for label, wd, pk, want in (("工作目录含换行", bad_dir + b"/missing/w", s.fake_packages.encode(), "WORKDIR"),
                                     ("依赖目录含换行", (s.workdir("E13") + "-w").encode(), bad_dir, "PACKAGES"),
                                     ("工作目录父目录不存在", bad_dir.replace(b"\n", b"-") + b"/missing/w",
-                                     s.fake_packages.encode(), "INTERNAL")):
+                                     s.fake_packages.encode(), "WORKDIR")):
             argv = [b"--repo", s.repo.path.encode(), b"--base", s.lite_base.encode(), b"--head", lite_green.encode(),
                     b"--branch", b"proof/x", b"--workdir", wd, b"--packages", pk]
             r = parse_result(subprocess.run([sys.executable, "-I", RUN, *argv], capture_output=True))
-            escaped = r"\xff\x0a" in r["err"] if want != "INTERNAL" else r"\x5cudcff" in r["err"]
+            escaped = (r"\xff\x0a" if b"\n" in wd + pk else r"\xff-") in r["err"]
             res.append(check("E13 路径含非 UTF-8（%s）：故障信息转义，退 2" % label,
                              r["rc"] == 2 and r["faults"] == [want] and escaped, r))
         return all(res)
@@ -3126,7 +3249,7 @@ MUTANTS = [
     ("JSON 不要求合法 UTF-8（R7）", RUNNER, [('json.loads(data.decode("utf-8"),', 'json.loads(data.decode("utf-8", "ignore"),')],
      "E15"),
     ("不核对依赖目录里有没有基线清单的包（R8）", RUNNER,
-     [("missing = [n for n in names if not os.path.isdir(os.path.join(ctx.packages, n))]", "missing = []")], "S29"),
+     [("    check_packages(ctx, names)\n", "")], "S29"),
     ("建目录后不 chmod（R14）", RUNNER, [("    os.mkdir(path, mode)\n    os.chmod(path, mode)", "    os.mkdir(path, mode)")],
      "S30"),
     ("绿的结论不再要求标准输出都写出去了（R4）", RUNNER,
@@ -3202,7 +3325,7 @@ MUTANTS = [
        "    unless ← (try pure ((← Elab.Term.quoteAutoTactic stx) == d.value) catch _ => pure false) do return s\n", "")],
      "U1"),
     ("形状检查不核对每组文件行", RUNNER,
-     [("if sorted(r[1] for r in done) != sorted(files) or any(f[2] not in files for f in findings):", "if False:")],
+     [("if sorted(r[1] for r in rows) != sorted(files):", "if False:")],
      "S5g"),
     ("已批准的 infra 配置仍取基线", RUNNER, [("config_entries = head_configs if use_head else base_configs",
                                           "config_entries = base_configs")], "S34a,S34b"),
@@ -3369,6 +3492,30 @@ MUTANTS = [
                                             'RO_TMPFS_BYTES = 4096')], "U8"),
     ("R12 第 6 步探针仍按 4 KiB 核对共享内存", RUNNER, [('shm = max(4096, os.sysconf("SC_PAGE_SIZE"))',
                                                       'shm = 4096')], "S66"),
+    *[(f"R13 下一轮入口漏掉 {module}", RUNNER,
+       [(f'                     b"verification/auditor/Auditor/{module}.lean",\n', "")], "S63")
+      for module in ("EnvGates", "Headers", "Shape")],
+    ("R13 已有工作目录允许组或其他用户访问", RUNNER, [("elif st.st_mode & 0o077:", "elif False:")], "S67"),
+    ("R13 允许非粘滞可写祖先", RUNNER, [(" or (st.st_mode & 0o022 and not sticky_root)", "")], "S67"),
+    ("R13 无条件拒绝 root 粘滞目录", RUNNER, [(" and not sticky_root", "")], "S67"),
+    *[(f"R13 单组 {label} 延后到解码完才计费", RUNNER,
+       [(call, f"pending.append({callback})"),
+        ("    rows, findings, result, start = [], [], None, 0\n",
+         "    rows, findings, result, start, pending = [], [], None, 0, []\n"),
+        ('    if command == "shape" and p.returncode == 2', '    for charge in pending:\n        charge()\n'
+         '    if command == "shape" and p.returncode == 2')], "S68")
+      for label, call, callback in (
+          ("诊断", "shape_budget.red(findings, code, path, line, detail)",
+           "lambda code=code, path=path, line=line, detail=detail: shape_budget.red(findings, code, path, line, detail)"),
+          ("派生证书", "shape_budget.derive([row[2], *row[3:]])",
+           "lambda row=row: shape_budget.derive([row[2], *row[3:]])"))],
+    ("R13 接受缺 Lake 配置的包", RUNNER,
+     [('if not any(os.path.isfile(os.path.join(path, name)) for name in ("lakefile.toml", "lakefile.lean")):', 'if False:')],
+     "S69"),
+    ("R13 接受没有源码的包", RUNNER, [('if not has_package_file(path, ".lean", source=True):', "if False:")], "S69"),
+    ("R13 不核对直接依赖的 .olean", RUNNER, [('if not has_package_file(path, ".olean"):', "if False:")], "S69"),
+    ("R13 接受符号链接包目录", RUNNER, [('if not os.path.isdir(path) or os.path.islink(path):',
+                                        'if not os.path.isdir(path):')], "S69"),
 ]
 
 
