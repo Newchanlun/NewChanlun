@@ -4198,3 +4198,36 @@ def test_r49_publication_receipt_transient_read_does_not_record_refusal(lane, mo
     assert not (folder / "pending-publication-reconcile.json").exists()
     assert publisher.publish("success")["state"] == "success"
     assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("damage", ["journal-lost", "wrong-status-id"])
+def test_r50_success_postcheck_retry_cannot_send_without_original_done(lane, monkeypatch, damage):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    journal = module.Journal(folder / "effects")
+    read = module._read
+
+    def temporarily_unreadable(path):
+        if path == journal.path("status-pending") and journal.done("status-success"):
+            raise OSError(5, "temporary read after success")
+        return read(path)
+
+    publisher.publish("pending")
+    with monkeypatch.context() as fault:
+        fault.setattr(module, "_read", temporarily_unreadable)
+        with pytest.raises(module.ReviewEvidenceUnavailable):
+            publisher.publish("success")
+    assert lane.retry_success_postcheck(target)
+    if damage == "journal-lost":
+        journal.path("status-success").unlink()
+        (folder / "status-success-response.json").unlink()
+    else:
+        journal_path = journal.path("status-success")
+        record = read(journal_path)
+        record["result"]["id"] += 1
+        module._save(journal_path, record)
+    assert not lane.retry_success_postcheck(target)
+    with pytest.raises(module.PublicationNeedsReconcile, match="写后重验的状态 ID 或发送日志不符"):
+        publisher.publish("success")
+    assert lane.gateway.sent == ["pending", "success"]

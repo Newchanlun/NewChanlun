@@ -41,6 +41,7 @@ from .external_review import (
     ExternalReview,
     OpenPullInventory,
     OpenPullsUnverified,
+    SourceUnreadable,
     _git,
     _read,
     _save,
@@ -131,17 +132,6 @@ QUIET = frozenset({"done", "draft", "stale-pr", "review-backoff"})
 
 class EvidenceInsufficient(RuntimeError):
     """证据不足：清单、检查或必需检查读不全，撤原生 auto-merge，不升级成人工确认。"""
-
-
-class SourceUnreadable(RuntimeError):
-    """输入源读不到，中止本轮余下派审，下轮重试；source 写明读不到的源。"""
-
-    def __init__(self, source: str, error: BaseException):
-        super().__init__(f"{source}: {type(error).__name__}: {error}")
-        self.source = source
-        self.actions: list[dict[str, Any]] = []  # 本轮中止前已经做过的动作，照常写日志
-        self.pr_number: int | None = None
-        self.observed_mounts = error.observed_mounts if isinstance(error, OpenPullsUnverified) else {}
 
 
 def _github_second(stamp: str) -> int:
@@ -768,7 +758,8 @@ class Sweep:
         else:
             if rejected == _reconcile_record(number, head, attempt, resume):
                 return "needs-reconcile", {"run_id": resume.run_id}
-        if _resume_marker(self.folder, resume.run_id).exists():
+        if _resume_marker(self.folder, resume.run_id).exists() and not (
+                resume.publish_only and self.lane.retry_success_postcheck(external_review.ReviewTarget(**target))):
             return ("needs-reconcile" if action == "publish" else "needs-operator"), None
         dispatch = _run_state_path(self.folder, resume.run_id, "dispatched.json")
         try:
@@ -1305,18 +1296,23 @@ def spawner(private_key: Path) -> Spawn:
     return spawn
 
 
+def _registered_resume_target(folder: Path, number: int, head: str, attempt: int, resume: ResumeRun) -> dict:
+    key = external_review._run_key(REPOSITORY_ID, number, resume.base_sha, head, external_review.POLICY, attempt)
+    registered = _read(folder.parent / "runs" / key / "target.json")
+    target = external_review.ReviewTarget(**registered)
+    if (target.key != key or target.run_id != resume.run_id
+            or (resume.controller_code_head is not None and target.controller_code_head != resume.controller_code_head)):
+        raise IdentityError("登记原件与续跑绑定不符")
+    return registered
+
+
 def _durable_resume_reconcile(folder: Path, number: int, head: str, attempt: int, resume: ResumeRun) -> bool:
     try:
         refusal = _run_state_path(folder, resume.run_id, "reconcile.json")
         if refusal.exists() and _read(refusal) == _reconcile_record(number, head, attempt, resume):
             return True
         lane = ExternalReview(None, state_root=folder.parent)
-        key = external_review._run_key(REPOSITORY_ID, number, resume.base_sha, head, external_review.POLICY, attempt)
-        registered = _read(folder.parent / "runs" / key / "target.json")
-        target = external_review.ReviewTarget(**registered)
-        return (target.key == key and target.run_id == resume.run_id
-                and (resume.controller_code_head is None or target.controller_code_head == resume.controller_code_head)
-                and lane.publication_needs_reconcile(registered))
+        return lane.publication_needs_reconcile(_registered_resume_target(folder, number, head, attempt, resume))
     except (IdentityError, OSError, ValueError, KeyError, TypeError):
         return False
 
@@ -1378,15 +1374,26 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
     if args.expect_run_id is None:
         return external_review.main(command)
 
-    if marker.exists():
-        print(json.dumps({"action": "needs-reconcile", "reason": "该 attempt 已消费一次性续跑机会"},
-                         ensure_ascii=False))
-        return external_review.RECONCILE_EXIT
-
-    already_claimed = False
+    resume = ResumeRun(args.expect_base, args.expect_run_id, args.publish_only, args.registered_controller)
+    already_claimed = marker.exists()
+    if already_claimed:
+        retry_postcheck = False
+        try:
+            if resume.publish_only:
+                registered = _registered_resume_target(folder, args.pr, args.expect_head, args.attempt, resume)
+                retry_postcheck = ExternalReview(None, state_root=folder.parent).retry_success_postcheck(
+                    external_review.ReviewTarget(**registered))
+        except (OSError, ValueError, KeyError, TypeError, IdentityError):
+            pass
+        if not retry_postcheck:
+            print(json.dumps({"action": "needs-reconcile", "reason": "该 attempt 已消费一次性续跑机会"},
+                             ensure_ascii=False))
+            return external_review.RECONCILE_EXIT
 
     def claim_resume() -> None:
         nonlocal already_claimed
+        if already_claimed:
+            raise external_review.NeedsReconcile("已消费的一次性续跑只准重验，禁止再次发送")
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             # 正式入口在 run 锁内即将发送或运行模型才认领；实际执行中断不释放。
@@ -1400,8 +1407,6 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
             os.fsync(stream.fileno())
         external_review._fsync_dir(folder)
         external_review._fsync_dir(folder.parent)  # 首次创建 sweep 目录也须持久。
-
-    resume = ResumeRun(args.expect_base, args.expect_run_id, args.publish_only, args.registered_controller)
 
     def record_binding_refusal() -> None:
         if not already_claimed and resume.controller_code_head is not None:

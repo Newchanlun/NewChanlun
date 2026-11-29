@@ -114,6 +114,17 @@ class ReviewEvidenceUnavailable(EffectPending):
     """冻结证据暂不可读；恢复后可重验，不判原件矛盾。"""
 
 
+class SourceUnreadable(RuntimeError):
+    """调度输入不可读；是否中止整轮取决于该输入的用途。"""
+
+    def __init__(self, source: str, error: BaseException):
+        super().__init__(f"{source}: {type(error).__name__}: {error}")
+        self.source = source
+        self.actions: list[dict[str, Any]] = []
+        self.pr_number: int | None = None
+        self.observed_mounts = error.observed_mounts if isinstance(error, OpenPullsUnverified) else {}
+
+
 class BindingDrift(IdentityError):
     """已经读到、且明确不符的冻结身份。"""
 
@@ -948,6 +959,24 @@ def require_listed_target(pulls: list[dict[str, Any]], number: int, head: str) -
         raise IdentityError("目标 PR 未出现在同 head 开放清单中")
 
 
+def _postcheck_retry_matches(target: ReviewTarget, mark: dict, record: dict | None) -> bool:
+    if record is None or record.get("state") != "done":
+        return False
+    what, result = record.get("what"), record.get("result")
+    if not isinstance(what, dict) or not isinstance(result, dict) or not isinstance(what.get("target"), dict):
+        return False
+    try:
+        recorded = asdict(ReviewTarget(**what["target"]))
+    except TypeError:
+        return False
+    status_id = result.get("id")
+    return (_same_target(recorded, asdict(target)) and what.get("context") == CONTEXT
+            and what.get("state") == result.get("state") == "success" and result.get("sha") == target.head_sha
+            and type(status_id) is int and status_id > 0
+            and _same_target(mark, {"run_id": target.run_id, "effect": "status-success", "status_id": status_id,
+                                    "postcheck_retry": True}))
+
+
 class StatusPublisher:
     def __init__(self, gateway: RepoGateway, target: ReviewTarget, folder: Path, locks: Path,
                  controller: str | None = None, *, claim_send: Callable[[], None] | None = None,
@@ -1050,6 +1079,10 @@ class StatusPublisher:
                                intervening_status_ids=ids[ids.index(pending_id) + 1:index] if pending_id in ids else [])
                 raise ValueError("完整状态历史未证明本轮 pending 是 success 的直接前驱且 success 仍是最新")
             self._check_success()
+        except ReviewEvidenceUnavailable:
+            # success 已有 done 日志。后续只读重验，不取代已消费的发送认领。
+            _save(receipt, {**binding, "postcheck_retry": True})
+            raise
         except (IdentityError, EffectPending, Stale, ValueError, OSError) as error:
             _save(receipt, {**binding, "postcheck_error": str(error)})
             if isinstance(error, Stale):
@@ -1204,6 +1237,9 @@ class StatusPublisher:
                             raise PublicationNeedsReconcile(f"success 写后复核已失败，须对账：{receipt}")
                         if "publication_refused" in mark:
                             raise PublicationNeedsReconcile(f"终态发布已隔离，须对账：{receipt}")
+                        if "postcheck_retry" in mark:
+                            if not _postcheck_retry_matches(target, mark, _read_optional(journal.path(effect))):
+                                raise PublicationNeedsReconcile("success 写后重验的状态 ID 或发送日志不符，须对账")
             if state == "success":
                 if os.path.lexists(response_path):
                     try:
@@ -1280,6 +1316,7 @@ class ExternalReview:
                                      str(SOURCE_REPO / ".sandcastle" / "external-review-worker.mts")]
         self.poll_seconds = poll_seconds
         self._stop = threading.Event()
+        self._pr_locks_held = threading.local()
 
     def target(self, number: int, attempt: int, expected_head_sha: str | None = None, *,
                require_non_draft: bool = False) -> ReviewTarget:
@@ -1368,17 +1405,25 @@ class ExternalReview:
             return False
 
     @contextmanager
-    def _pr_lock(self, number: int) -> Iterator[None]:
+    def _pr_lock(self, number: int, *, wait: bool = True) -> Iterator[None]:
         """同一 PR 的登记与沿用发布串行化（跨进程、跨 head、阻塞等待）。
-        合同：发布沿用 success 时，所依据的历史读于本锁内，读后到发布前不可能再有同 PR 的新登记。"""
+        发布沿用时在锁内读历史直到发布；登记读者遇到矛盾时只非阻塞地取锁重验。"""
         if type(number) is not int or number <= 0:
             raise ValueError("PR 号必须是正整数")
         folder = self.state_root / "pr-locks"
         _mkdir_durable(folder)
         fd = os.open(folder / f"p{number}.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-            yield
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ReviewEvidenceUnavailable("PR 登记正在写入，须重试") from None
+            held: frozenset[int] = getattr(self._pr_locks_held, "numbers", frozenset())
+            self._pr_locks_held.numbers = held | {number}
+            try:
+                yield
+            finally:
+                self._pr_locks_held.numbers = held
         finally:
             os.close(fd)
 
@@ -1641,7 +1686,7 @@ class ExternalReview:
                     raise ValueError("缺正式 App 的历史读回")
                 statuses = readback[2]
             terminal = _has_run_status(review_status_history(statuses), target.run_id, include_pending=False)
-        except (IdentityError, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        except (IdentityError, OSError, ValueError, KeyError, TypeError, AttributeError, SourceUnreadable) as error:
             raise ReviewEvidenceUnavailable("竞争轮 STALE 的远端状态历史不可核，不能沿用") from error
         if terminal:
             raise ValueError("竞争轮 STALE 的旧 head 留有该轮远端终态，不能沿用")
@@ -1977,7 +2022,7 @@ class ExternalReview:
                 if publisher != {"app_id": app_id, "creator": bot}:
                     return None
             history = review_status_history(statuses)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, IdentityError) as error:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, IdentityError, SourceUnreadable) as error:
             if revalidating:
                 raise ReviewEvidenceUnavailable("沿用来源的正式 App 状态历史暂不可读") from error
             raise
@@ -2605,6 +2650,17 @@ class ExternalReview:
     def _registration(self, number: int, *, recover_run: str | None = None,
                       repair_reservation: bool = False) -> Registration:
         try:
+            return self._read_registration(number, recover_run=recover_run, repair_reservation=repair_reservation)
+        except NeedsReconcile:
+            if number <= 0 or number in getattr(self._pr_locks_held, "numbers", ()):
+                raise
+        # 快照可能撕裂。这里可能已有 run 锁；不等待 PR 锁，避免逆序等待。
+        with self._pr_lock(number, wait=False):
+            return self._read_registration(number, recover_run=recover_run, repair_reservation=repair_reservation)
+
+    def _read_registration(self, number: int, *, recover_run: str | None = None,
+                           repair_reservation: bool = False) -> Registration:
+        try:
             if number <= 0:
                 raise ValueError("PR 号必须是正整数")
             ledger_path = self._registration_path(number)
@@ -2831,6 +2887,15 @@ class ExternalReview:
         registration = self._registration(number)
         return [self._status_row(p, target, persist_reconcile=False) for p, target in registration.targets.items()]
 
+    def retry_success_postcheck(self, target: ReviewTarget) -> bool:
+        """已认领的续跑只准重验写后暂态失败，且须有同一状态的 done 日志。"""
+        folder = self.state_root / "runs" / target.key
+        effect = "status-success"
+        mark = _read_optional(folder / "pending-publication-reconcile.json")
+        if not mark or mark.get("postcheck_retry") is not True:
+            return False
+        return _postcheck_retry_matches(target, mark, _read_optional(Journal(folder / "effects").path(effect)))
+
     def publication_needs_reconcile(self, registered: dict) -> bool:
         """检查当前 run 的汇总绑定、挂起写或已确认后被覆盖的状态。"""
         target = ReviewTarget(**registered)
@@ -2849,6 +2914,8 @@ class ExternalReview:
                 return True
             if effect == "status-success" and "postcheck_error" in mark and type(mark.get("status_id")) is int:
                 return True  # 已知远端写入，不因本地发送日志缺失而自动续发。
+            if effect == "status-success" and mark.get("postcheck_retry") is True:
+                return not _postcheck_retry_matches(target, mark, _read_optional(Journal(folder / "effects").path(effect)))
             pending = _read(Journal(folder / "effects").path(effect))
         except FileNotFoundError:
             return False

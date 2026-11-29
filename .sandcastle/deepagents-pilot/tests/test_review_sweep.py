@@ -4255,3 +4255,187 @@ def test_r49_rate_limit_scan_skips_published_reuse_without_remote_recheck(lane, 
     assert launched(sweep.tick()) == [1811]
     assert [p[0] for p in host.spawned] == [1811]
     assert not calls
+
+
+@pytest.mark.parametrize("interleaving", ["reservation", "lock-busy", "corrupt"])
+def test_r50_resume_checks_registration_conflict_under_pr_lock(lane, monkeypatch, interleaving):
+    from contextlib import ExitStack, contextmanager
+
+    review = _external_review.module
+    target = lane.target(1810, 1)
+    ledger = lane._registration_path(1810)
+    waterline = lane._waterline_path(1810)
+    registration = lane._registration(1810)
+    abandoned = dataclasses.replace(target, run_id="971c7f74-f96e-4b91-b686-ecfb4cd80153",
+                                    attempt=2, registration_seq=2)
+    registration.reservations.append(review._reservation(dataclasses.asdict(abandoned)))
+    writer = review.ExternalReview(None, state_root=lane.state_root)
+    sweep, _, github = make(lane, run=False)
+    stub_review_app(lane, monkeypatch)
+    read_optional = review._read_optional
+    pr_lock = lane._pr_lock
+    injected = False
+    reader_locked = False
+    corrupt_reads = []
+
+    @contextmanager
+    def track_lock(*args, **kwargs):
+        nonlocal reader_locked
+        with pr_lock(*args, **kwargs):
+            reader_locked = True
+            try:
+                yield
+            finally:
+                reader_locked = False
+
+    exits = []
+
+    def spawn(number, attempt, head, log, resume):
+        with monkeypatch.context() as fault, ExitStack() as writer_lock:
+            def interleave(path):
+                nonlocal injected
+                if path == waterline and interleaving == "corrupt" and injected:
+                    corrupt_reads.append(reader_locked)
+                value = read_optional(path)
+                if path == ledger and not injected:
+                    injected = True
+                    assert not reader_locked
+                    with writer._pr_lock(number):
+                        if interleaving == "corrupt":
+                            bad = read_optional(waterline)
+                            bad["max_reserved_seq"] += 1
+                            review._save(waterline, bad)
+                        else:
+                            # 完成预留并清掉重放标记，模拟新 run 提交前进程中断。
+                            writer._save_registration(number, registration, reserve=True)
+                            assert "reservation_redo" not in read_optional(waterline)
+                    if interleaving == "lock-busy":
+                        writer_lock.enter_context(writer._pr_lock(number))
+                return value
+
+            fault.setattr(review, "_read_optional", interleave)
+            fault.setattr(lane, "_pr_lock", track_lock)
+            command = module.run_review_command(number, attempt, head, "/k", resume)
+            exits.append(module.run_review(command[4:], github))
+        return 4000
+
+    sweep.spawn = spawn
+    assert acts(sweep.tick()) == ["resume-review"] and injected
+    refusal = list(sweep.folder.glob("*.reconcile.json"))
+    if interleaving == "corrupt":
+        assert exits == [review.RECONCILE_EXIT] and len(refusal) == 1
+        assert corrupt_reads == [False, True]
+        assert module._read(refusal[0])["run_id"] == target.run_id
+        assert not lane.gateway.sent
+    else:
+        assert not refusal
+        if interleaving == "lock-busy":
+            assert exits == [2] and not lane.gateway.sent
+            assert not module._resume_marker(sweep.folder, target.run_id).exists()
+            retry_at = sweep.now() + module.timedelta(seconds=module.LAUNCH_BACKOFF_SECONDS)
+            sweep.now = lambda: retry_at
+            assert acts(sweep.tick()) == ["resume-review"] and exits == [2, 0]
+        else:
+            assert exits == [0]
+        assert lane.gateway.sent == ["pending", "success"]
+        assert lane.status(1810)[0]["target"]["run_id"] == target.run_id
+
+
+@pytest.mark.parametrize("failure", [5, 24, "mismatch"], ids=["EIO", "EMFILE", "mismatch"])
+def test_r50_success_postcheck_retries_after_claim_without_second_status(lane, monkeypatch, failure):
+    review = _external_review.module
+    with monkeypatch.context() as fault:
+        fault.setitem(lane.gateway.repository, "allow_auto_merge", True)
+        with pytest.raises(review.EffectPending, match="保留 PASS 待补发"):
+            lane.review_pr(1810)
+    [before] = lane.status(1810)
+    target = ReviewTarget(**before["target"])
+    folder = lane.state_root / "runs" / target.key
+    journal = review.Journal(folder / "effects")
+    read = review._read
+    postchecks = []
+    exits = []
+    sweep, _, github = make(lane, run=False)
+    stub_review_app(lane, monkeypatch)
+
+    def pending_receipt(path):
+        data = read(path)
+        if path == journal.path("status-pending") and lane.gateway.sent == ["pending", "success"]:
+            assert journal.load("status-success")["state"] == "done"
+            postchecks.append(path)
+            if len(postchecks) == 1:
+                if failure == "mismatch":
+                    review._save(path, {**data, "state": "pending"})
+                    return read(path)
+                raise OSError(failure, "one postwrite read failure")
+        return data
+
+    def spawn(number, attempt, head, log, resume):
+        assert resume.publish_only
+        command = module.run_review_command(number, attempt, head, "/k", resume)
+        exits.append(module.run_review(command[4:], github))
+        return 4000
+
+    sweep.spawn = spawn
+    monkeypatch.setattr(review, "_read", pending_receipt)
+    assert acts(sweep.tick()) == ["resume-publish"]
+    assert len(postchecks) == 1 and module._resume_marker(sweep.folder, target.run_id).exists()
+    done = journal.load("status-success")
+    success_id = lane.gateway.rows[0]["id"]
+    assert done["state"] == "done" and done["result"]["id"] == success_id
+    assert read(folder / "status-success-response.json")["status_id"] == success_id
+    assert "publication" not in read(folder / "outcome.json")
+    if failure == "mismatch":
+        assert exits == [review.RECONCILE_EXIT]
+        mark = read(folder / "pending-publication-reconcile.json")
+        assert mark["postcheck_error"] and mark["status_id"] == success_id
+        assert acts(sweep.tick()) == ["needs-reconcile"]
+    else:
+        assert exits == [2] and not lane.publication_needs_reconcile(before["target"])
+        assert acts(sweep.tick()) == ["resume-dispatch-backoff"]
+        retry_at = sweep.now() + module.timedelta(seconds=module.LAUNCH_BACKOFF_SECONDS)
+        sweep.now = lambda: retry_at
+        assert acts(sweep.tick()) == ["resume-publish"]
+        assert exits == [2, 0] and len(postchecks) == 2
+        assert journal.load("status-success") == done
+        assert read(folder / "outcome.json")["publication"] == done["result"]
+        assert acts(sweep.tick()) == ["done"]
+    assert lane.gateway.sent == ["pending", "success"]
+
+
+def test_r50_published_reuse_old_status_timeout_blocks_only_its_pr(lane, env, monkeypatch):
+    original = lane.review_pr(1810)
+    old_head = original["target"]["head_sha"]
+    _external_review._advance_main(lane, env)
+    published = lane.review_pr(1810)
+    assert published["reused_from"]["run_id"] == original["run_id"]
+    github = FakeGitHub(lane)
+    new_head = published["target"]["head_sha"]
+    other_head = _pull_pushed(lane, github, 1811, 2)
+    github.committed[new_head] = _ago(1)  # A 先查，B 尚未检查挂载。
+    offline = copy.copy(lane)
+    offline.gateway = None
+    sweep, host, _ = make(offline, github=github, run=False, max_running=1)
+    reads = []
+    checked = []
+    pr = github.pr
+
+    def timeout(sha):
+        reads.append(sha)
+        assert sha == old_head
+        raise SourceUnreadable("old head statuses", TimeoutError("fixture"))
+
+    def read_pr(number):
+        checked.append(number)
+        return pr(number)
+
+    monkeypatch.setattr(offline, "reuse_readback", timeout)
+    monkeypatch.setattr(github, "pr", read_pr)
+    actions = sweep.tick()
+    held = [a for a in actions if a["action"] == "needs-source-sync"]
+    assert len(held) == 1 and held[0]["pr"] == 1810 and held[0]["run_id"] == published["run_id"]
+    assert launched(actions) == [1811] and host.spawned == [(1811, 1, other_head)]
+    assert 1810 in checked and 1811 in checked and reads and not github.calls
+    assert not list((lane.state_root / "runs").glob("*/outcome-reconcile.json"))
+    assert next(row["outcome"] for row in lane.status(1810)
+                if row["target"]["run_id"] == published["run_id"]) == published
