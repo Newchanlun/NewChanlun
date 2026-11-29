@@ -78,6 +78,7 @@ LIMIT = 400
 BUILD_LOG_LIMIT = 64 * 1024 * 1024
 STDOUT_LIMIT = 64 * 1024 * 1024
 STDERR_LIMIT = 64 * 1024 * 1024
+LAKE_QUERY_ARG_BYTES = 32 * 1024
 MAX_SEGMENT_BYTES = 255
 MAX_REL_PATH_BYTES = 1024
 PIPE_CHUNK_BYTES = 64 * 1024
@@ -904,20 +905,28 @@ def check_package_links(path):
                     stack.append(entry.path)
 
 
-def package_path(root, base, rel, field, *, no_links=False):
+def package_path(root, base, rel, field, *, no_links=False, allow_missing=False):
     if (not isinstance(rel, str) or not rel or bad_search_path(rel) or os.path.isabs(rel) or
             ".." in rel.split("/")):
         raise Fault("PACKAGES", base, f"{field} 必须是包内的相对路径，不能有 ..")
     path = os.path.join(base, rel)
     current = base
+    missing = False
     for part in rel.split("/"):
         current = os.path.join(current, part)
-        if stat.S_ISLNK(os.lstat(current).st_mode):
+        try:
+            mode = os.lstat(current).st_mode
+        except FileNotFoundError:
+            if not allow_missing:
+                raise
+            missing = True
+            break
+        if stat.S_ISLNK(mode):
             if no_links:
                 raise Fault("PACKAGES", current, f"{field} 不允许符号链接")
             if os.path.isabs(os.readlink(current)):
                 raise Fault("PACKAGES", current, f"{field} 不允许绝对符号链接")
-    real = os.path.realpath(path, strict=True)
+    real = os.path.realpath(path, strict=not missing)
     if not inside(real, root) or bad_search_path(real):
         raise Fault("PACKAGES", path, f"{field} 解析到包外或不能加入 Lean 搜索路径")
     return real
@@ -953,11 +962,21 @@ def check_package_revision(path, rev):
     if head.removesuffix(b"\n").lower() != rev:
         raise Fault("PACKAGES", path, "依赖缓存 HEAD 与清单 rev 不匹配")
 
+    readonly = (b"--no-optional-locks", *git_at, b"-c", b"core.fsmonitor=false", b"-c", b"core.ignoreStat=false")
     try:
-        _, changes = git(None, b"--no-optional-locks", *git_at, b"-c", b"core.fsmonitor=false",
-                         b"status", b"--porcelain", b"--untracked-files=all", b"--", b".", b":!.lake")
+        _, entries = git(None, *readonly, b"ls-files", b"-v", b"-z")
+        staged, _ = git(None, *readonly, b"diff-index", b"--cached", b"--quiet", b"--ignore-submodules=none",
+                        b"HEAD", b"--", ok=(0, 1))
+        _, changes = git(None, *readonly, b"status", b"--porcelain", b"--untracked-files=all",
+                         b"--ignore-submodules=none", b"--", b".", b":!.lake")
     except Fault as e:
-        raise Fault("PACKAGES", path, "不能核对依赖包 Git 工作树状态") from e
+        raise Fault("PACKAGES", path, "不能核对依赖包 Git 索引和工作树状态") from e
+    # git() 有 64 MiB stdout 硬限；逐条读取 NUL 记录，不按文件名里的换行切分。
+    if entries and (not entries.endswith(b"\0") or
+                    re.search(rb"(?:\A|\0)(?!H |\Z)", entries)):
+        raise Fault("PACKAGES", path, "依赖包 Git 索引含稀疏检出或被忽略的跟踪项（标记不是 H）")
+    if staged:
+        raise Fault("PACKAGES", path, "依赖包 Git 索引与 HEAD 树不一致")
     if changes:
         raise Fault("PACKAGES", path, "依赖包 Git 工作树在 .lake 之外有修改或未跟踪文件")
 
@@ -997,10 +1016,6 @@ def has_package_file(root, suffix, *, config=None):
     return False
 
 
-def package_cache(path):
-    return os.path.join(path, ".lake", "build", "lib", "lean")
-
-
 def check_package_roots(caches):
     for path in caches:
         try:
@@ -1012,7 +1027,7 @@ def check_package_roots(caches):
                     if root in TOOLCHAIN_ROOTS:
                         raise Fault("PACKAGES", entry.path, "依赖缓存含与工具链根重名的模块")
         except FileNotFoundError:
-            continue  # 间接依赖可没有预编译目录；直接依赖的完整性在取料时另查。
+            continue  # 间接依赖可没有预编译目录；直接依赖另查 .olean。
         except OSError as e:
             raise Fault("PACKAGES", path, "无法检查依赖缓存顶层：%s" % type(e).__name__) from e
 
@@ -1022,7 +1037,7 @@ def check_packages(ctx, packages):
     for name in direct:
         if name not in packages:
             raise Fault("PACKAGES", name, "直接依赖缺少清单版本")
-    caches, sources, dynamic = {}, [], []
+    sources, dynamic = [], []
     for name, (rev, subdir, config_file) in packages.items():
         path = os.path.join(ctx.packages, name)
         if not os.path.isdir(path) or os.path.islink(path):
@@ -1044,14 +1059,9 @@ def check_packages(ctx, packages):
                 sources.extend(toml_source_dirs(path, config))
             else:
                 dynamic.append(path)
-            cache = package_cache(path)
-            if name in direct and not has_package_file(cache, ".olean"):
-                raise Fault("PACKAGES", cache, "直接依赖包缺预编译 .olean")
-            caches[cache] = name
         except OSError as e:
             raise Fault("PACKAGES", path, "无法读取依赖包：%s" % type(e).__name__) from e
-    check_package_roots(caches)
-    return caches, tuple(dict.fromkeys(sources)), dynamic
+    return direct, tuple(dict.fromkeys(sources)), dynamic
 
 
 def trusted_file(rel, mode, kind):
@@ -1184,11 +1194,11 @@ def step_fetch(ctx):
         write_files(ctx.audited, ((rel, utf8_chunks(chunks(oid), rel, reds)) for rel, oid in content))
     if reds:
         return reds, ""
-    # 第 5、7 步只用这里钉选的缓存与源码布局，不从候选构建后的目录读取配置。
+    # 钉选依赖和源码布局；第 5 步用所选配置解析缓存路径，第 7 步复用。
     manifest = strict_json(read(os.path.join(ctx.audited, "lake-manifest.json")), "PACKAGES",
                            "formal_math/lake-manifest.json")
-    packages = manifest_packages(manifest)
-    ctx.package_caches, ctx.package_sources, ctx.package_dynamic = check_packages(ctx, packages)
+    ctx.manifest_packages = packages = manifest_packages(manifest)
+    ctx.direct_packages, ctx.package_sources, ctx.package_dynamic = check_packages(ctx, packages)
     ctx.content = sorted(rel for rel, _ in content)
     ctx.modules = [rel[:-5].replace("/", ".") for rel in ctx.content]
     ctx.lock = object_at(ctx, ctx.head, b"formal_math/statement-lock.json")
@@ -1704,7 +1714,7 @@ def cached_dependency_modules(caches, modules):
             if mode:
                 if not stat.S_ISREG(mode) or ":" in module:
                     raise Fault("PACKAGES", path, "预编译文件不是普通文件或模块名不能用作 Lake 目标")
-                yield f"@{package}/+{module}", path
+                yield f"@{package}/+{module}:olean", path
             break
 
 
@@ -1720,33 +1730,119 @@ def check_olean_header(path, version, githash):
         raise Fault("PACKAGES", path, "预编译 .olean 魔数、Lean 版本或 githash 与工具链不符")
 
 
+CACHE_PROJECT = "/fm_cache_check"
+CACHE_LAKE_DIR = CACHE_PROJECT + "/.lake"
+CACHE_PACKAGES_DIR = CACHE_LAKE_DIR + "/packages"
+
+
+def shape_cache_lake(ctx, args, remaining):
+    # 只给 Lake 三份已选配置，不挂载供形状审计读取的候选源码。
+    binds = [("--ro-bind", os.path.join(ctx.audited, name), CACHE_PROJECT + "/" + name)
+             for name in map(os.fsdecode, CONFIGS)]
+    binds += [("--size", str(TMPFS_BYTES)), ("--tmpfs", CACHE_LAKE_DIR),
+              ("--ro-bind", ctx.packages, CACHE_PACKAGES_DIR)]
+    lake = os.path.join(ctx.prefix, "bin", "lake")
+    return sandbox(ctx, [lake, "--no-build", "--no-cache", *args], binds, {}, CACHE_PROJECT,
+                   remaining(), "PACKAGES", "shape-cache")
+
+
+def cache_host_path(ctx, path, *, directory=False):
+    """将 Lake 的绝对路径映射回同一个钉选包。只有搜索目录可以尚未物化。"""
+    prefix = CACHE_PACKAGES_DIR + "/"
+    name, sep, rel = path.removeprefix(prefix).partition("/")
+    if not (path.startswith(prefix) and name in ctx.manifest_packages and sep and rel):
+        raise Fault("PACKAGES", path, "Lake 缓存路径不在清单包目录内")
+    root = os.path.join(ctx.packages, name)
+    try:
+        real = package_path(root, root, rel, "Lake 缓存路径", allow_missing=directory)
+        if real == root:
+            raise Fault("PACKAGES", path, "Lake 缓存路径不能指向包根")
+        if directory:
+            try:
+                mode = os.stat(real).st_mode
+            except FileNotFoundError:
+                return real, name
+            if not stat.S_ISDIR(mode):
+                raise Fault("PACKAGES", real, "Lake 的 LEAN_PATH 条目不是目录")
+    except OSError as e:
+        raise Fault("PACKAGES", path, "无法读取 Lake 缓存路径：%s" % type(e).__name__) from e
+    return real, name
+
+
+def resolve_package_caches(ctx, remaining):
+    caches = {}
+    if not ctx.manifest_packages:
+        return caches
+    result = shape_cache_lake(ctx, ["env", "printenv", "LEAN_PATH"], remaining)
+    output = os.fsdecode(bytes(result.stdout))
+    if result.returncode or not output.endswith("\n") or any(ch in output[:-1] for ch in "\r\n\0"):
+        raise Fault("PACKAGES", ctx.packages, "无法从 Lake 取得单行 LEAN_PATH（退出 %d）" % result.returncode)
+    for path in output[:-1].split(":"):
+        if not path.startswith("/") or ".." in path.split("/"):
+            raise Fault("PACKAGES", path, "Lake 的 LEAN_PATH 条目必须是绝对路径且不能含 ..")
+        path = os.path.normpath(path)
+        if path == CACHE_LAKE_DIR + "/build/lib/lean" or inside(path, ctx.prefix):
+            continue
+        real, name = cache_host_path(ctx, path, directory=True)
+        caches[real] = name
+    check_package_roots(caches)
+    for name in ctx.direct_packages:
+        remaining()
+        try:
+            if any(pkg == name and has_package_file(cache, ".olean") for cache, pkg in caches.items()):
+                continue
+        except OSError as e:
+            raise Fault("PACKAGES", name, "无法扫描直接依赖缓存：%s" % type(e).__name__) from e
+        raise Fault("PACKAGES", name, "Lake 解析的直接依赖缓存缺预编译 .olean")
+    return caches
+
+
+def lake_query_batches(targets, limit):
+    batch, size = [], 0
+    for target in targets:
+        cost = len(target.encode("utf-8")) + 1 + struct.calcsize("P")
+        if cost > limit:
+            raise Fault("PACKAGES", target, "单个 Lake query 目标超过 %d 字节的参数预算" % limit)
+        if size + cost > limit:
+            yield batch
+            batch, size = [], 0
+        batch.append(target)
+        size += cost
+    if batch:
+        yield batch
+
+
 def verify_shape_cache(ctx, modules, remaining):
     targets = dict(cached_dependency_modules(ctx.package_caches, modules))
     if not targets:
         return 0
     bin_dir = os.path.join(ctx.prefix, "bin")
     lean = os.path.join(bin_dir, "lean")
-    lake = os.path.join(bin_dir, "lake")
     env = {"PATH": bin_dir + ":/usr/bin:/bin", "LANG": "C.UTF-8"}
     p = call([lean, "--githash"], min(60, remaining()), "PACKAGES", "shape-cache", env=env)
     githash = bytes(p.stdout).removesuffix(b"\n")
     if p.returncode or not re.fullmatch(rb"[0-9a-f]{40}", githash):
         raise Fault("PACKAGES", lean, "无法读取受信 Lean 的 githash")
-    for path in targets.values():
-        check_olean_header(path, ctx.toolchain_version.encode("ascii"), githash)
+    for target, path in targets.items():
+        try:
+            real = os.path.realpath(path, strict=True)
+        except OSError as e:
+            raise Fault("PACKAGES", path, "无法解析预编译 .olean 路径") from e
+        targets[target] = real
+        check_olean_header(real, ctx.toolchain_version.encode("ascii"), githash)
 
-    # 只给 Lake 三份已选配置，绝不挂载供形状审计读取的候选源码。
-    project = "/fm_cache_check"
-    lake_dir = project + "/.lake"
-    binds = [("--ro-bind", os.path.join(ctx.audited, name), project + "/" + name) for name in map(os.fsdecode, CONFIGS)]
-    binds += [("--size", str(TMPFS_BYTES)), ("--tmpfs", lake_dir),
-              ("--ro-bind", ctx.packages, lake_dir + "/packages")]
-    result = sandbox(ctx, [lake, "--no-build", "--no-cache", "build", *targets], binds, {}, project,
-                     remaining(), "PACKAGES", "shape-cache")
-    if result.returncode:
-        raise Fault("PACKAGES", ctx.packages, "Lake 预编译 trace 核验失败（退出 %d）" % result.returncode)
+    for batch in lake_query_batches(targets, LAKE_QUERY_ARG_BYTES):
+        result = shape_cache_lake(ctx, ["query", *batch], remaining)
+        if result.returncode:
+            raise Fault("PACKAGES", ctx.packages, "Lake 预编译 trace 核验失败（退出 %d）" % result.returncode)
+        output = bytes(result.stdout).split(b"\n")
+        if output[-1] != b"" or len(output) != len(batch) + 1:
+            raise Fault("PACKAGES", ctx.packages, "Lake query 返回路径行数与目标数不一致")
+        for target, line in zip(batch, output[:-1]):
+            real, _ = cache_host_path(ctx, os.fsdecode(line))
+            if real != targets[target]:
+                raise Fault("PACKAGES", line, "Lake query 与形状审计选中的 .olean 不是同一文件")
     return len(targets)
-
 
 def step_shape(ctx):
     """先由 shape-plan 按模块制的导入规则算出每个文件在真实构建里加载的库模块，按集合分组；每组一个沙箱进程，
@@ -1763,6 +1859,7 @@ def step_shape(ctx):
     lean_src = os.path.join(ctx.prefix, "src", "lean")
     binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
+    ctx.package_caches = resolve_package_caches(ctx, remaining)
     env = {"LEAN_PATH": ":".join(ctx.package_caches), "LEAN_SYSROOT": ctx.prefix}
     mod_of = dict(zip(ctx.content, ctx.modules))
     ctx.auditor_args = manifest_args(ctx, "shape-plan", [(mod, rel) for rel, mod in mod_of.items()])
