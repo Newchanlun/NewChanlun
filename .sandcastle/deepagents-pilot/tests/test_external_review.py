@@ -1744,13 +1744,13 @@ def test_interleave_outcome_with_unfinished_dispatched_reviewer_never_counts_as_
 
 
 def test_prepared_but_never_dispatched_reviewer_does_not_keep_run_unsettled(lane):
-    first = lane.review_pr(1810)
+    lane.review_pr(1810)
     second = lane.target(1810, 2)
     folder = lane.state_root / "runs" / second.key
     (folder / MODELS[0]).mkdir(parents=True)
     (folder / MODELS[0] / "prepare.json").write_text(json.dumps({"run_id": second.run_id}))
     (folder / "outcome.json").write_text(json.dumps({"run_id": second.run_id, "verdict": "FAILED", "state": "error",
-        "target": first["target"], "reviews": [{"model": MODELS[0], "verdict": "FAILED"}]}))
+        "target": asdict(second), "reviews": [asdict(module.ReviewOutcome(MODELS[0], "FAILED", None, "prepare failed"))]}))
     row = next(r for r in lane.status(1810) if r["target"]["run_id"] == second.run_id)
     assert lane._settled(row)  # 未派发的 prepare 不让 run 永远处于未完结
     _dispatched_without_receipt(folder, MODELS[1], second.run_id)
@@ -2574,6 +2574,11 @@ def test_migration_of_contractless_legacy_target_checks_dispatched_prompt(lane, 
     target = json.loads((folder / "target.json").read_text())
     target["review_contract"] = ""
     _historical_target(lane, folder / "target.json", target)
+    for path in [folder / "outcome.json", folder / "effects" / "status-pending.json",
+                 *(folder / model / name for model in MODELS for name in ("launch.json", "receipt.json"))]:
+        record = module._read(path)
+        (record["what"] if path.name == "status-pending.json" else record)["target"]["review_contract"] = ""
+        module._save(path, record)
     git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")
     original = module.PROMPT
     monkeypatch.setattr(module, "PROMPT", original + "\n新增一条审查要求")
@@ -2856,14 +2861,19 @@ def test_legacy_single_registration_can_read_back_existing_terminal_without_pend
     result = lane.review_pr(1810)
     target = ReviewTarget(**result["target"])
     folder = lane.state_root / "runs" / target.key
-    lane._registration_path(1810).unlink()  # 构造升级前没有独立账本的宿主。
-    for name in ("target", "outcome"):
-        path = folder / f"{name}.json"
-        record = json.loads(path.read_text())
-        binding = record if name == "target" else record["target"]
+    lane._registration_path(1810).unlink()
+    lane._waterline_path(1810).unlink()  # 全套原件模拟升级前的无序号登记，不是丢账事故。
+    for path, field in [(folder / "target.json", ()), (folder / "outcome.json", ("target",)),
+                        (folder / "effects" / "status-success.json", ("what", "target")),
+                        *((folder / model / name, ("target",)) for model in MODELS
+                          for name in ("launch.json", "receipt.json"))]:
+        record = module._read(path)
+        binding = record
+        for key in field:
+            binding = binding[key]
         binding.pop("registration_seq")
         binding.pop("prior_status_owner")
-        path.write_text(json.dumps(record))
+        module._save(path, record)
     module._save(folder / "status-success-response.json",
                  {"run_id": target.run_id, "status_id": result["publication"]["id"]})
     (folder / "effects" / "status-pending.json").unlink()
@@ -3310,3 +3320,79 @@ def test_r42_status_pagination_detects_drift_before_context_filter(lane, monkeyp
     with pytest.raises(module.PublicationNeedsReconcile, match="重复 ID"):
         lane.review_pr(1810)
     assert pages == [1, 2] and gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("entry", ["manual", "publish-only", "bound-review"])
+@pytest.mark.parametrize("substitution", ["foreign-outcome", "relabelled-reviews"])
+def test_r43_recovered_pass_requires_local_evidence(lane, entry, substitution):
+    foreign = lane.review_pr(1810, 1)
+    current = lane.target(1810, 2)
+    folder = lane.state_root / "runs" / current.key
+    StatusPublisher(lane.gateway, current, folder, lane.state_root / "status-locks").publish("pending")
+    foreign.pop("publication")
+    if substitution == "relabelled-reviews":
+        foreign.update(run_id=current.run_id, target=asdict(current))
+    module._save(folder / "outcome.json", foreign)
+    sent = lane.gateway.sent[:]
+    kwargs = {} if entry == "manual" else dict(expected_head_sha=current.head_sha,
+        expected_base_sha=current.base_sha, expected_run_id=current.run_id, publish_only=entry == "publish-only")
+    with pytest.raises(module.OutcomeNeedsReconcile):
+        lane.review_pr(1810, 2, **kwargs)
+    assert module._read(folder / "outcome-reconcile.json")["run_id"] == current.run_id
+    assert lane.publication_needs_reconcile(asdict(current))
+    assert lane.gateway.sent == sent and not (folder / "effects" / "status-success.json").exists()
+
+
+@pytest.mark.parametrize("loss", ["none", "anchor", "competitor-outcome"])
+def test_r43_reuse_freezes_locked_waterline_and_stale_competitor(lane, env, monkeypatch, loss):
+    older = lane.target(1810, 1)
+    with monkeypatch.context() as fault:
+        def stale(_self):
+            raise Stale("PR 在 pending 前漂移")
+        fault.setattr(StatusPublisher, "check_current", stale)
+        assert lane.review_pr(1810)["verdict"] == "STALE"
+    stale_path = lane.state_root / "runs" / older.key / "outcome.json"
+    assert not lane.gateway.sent
+    _advance_main(lane, env)
+    assert lane.review_pr(1810)["verdict"] == "PASS"
+    _advance_main(lane, env)
+
+    if loss == "anchor":
+        # 升级前的完整双阶段账，没有独立水位，不能作为沿用依据。
+        ledger_path = lane._registration_path(1810)
+        ledger = module._read(ledger_path)
+        del ledger["waterline"]
+        module._save(ledger_path, ledger)
+        lane._waterline_path(1810).unlink()
+    target = lane.target(1810, 1)
+    assert target.reuse_planned is (loss != "anchor")
+    if loss == "competitor-outcome":
+        stale_path.unlink()  # 已登记、原先证成可沿用，锁内重验时无法再证明旧轮完结。
+    folder = lane.state_root / "runs" / target.key
+    calls = _track_fsync(monkeypatch)
+    send = lane.gateway.set_status
+    checked = []
+
+    def inspect_send(sha, context, state, description):
+        if state == "success" and loss == "none":
+            with open(lane.state_root / "pr-locks" / "p1810.lock", "rb+") as lock:
+                with pytest.raises(BlockingIOError):
+                    module.fcntl.flock(lock, module.fcntl.LOCK_EX | module.fcntl.LOCK_NB)
+            outcome_path = folder / "outcome.json"
+            proof = module._read(outcome_path)["registration_evidence"]
+            assert proof["run_id"] == target.run_id and proof["max_reserved_seq"] == target.registration_seq == 3
+            assert proof["ledger_digest"] == module._evidence_digest(lane._registration(1810).ledger())
+            assert proof["latest_run_id"] == target.run_id
+            entry = next(row for row in proof["entries"] if row["run_id"] == older.run_id)
+            assert entry == {"registration_seq": 1, "run_id": older.run_id, "patch_id": target.patch_id,
+                "head_sha": older.head_sha, "completion": "STALE", "publication": None, "receipts": {},
+                "outcome_digest": module._evidence_digest(module._read(stale_path))}
+            assert any(calls[i:i + 2] == [_inode(outcome_path), _inode(folder)] for i in range(len(calls) - 1))
+            checked.append(True)
+        return send(sha, context, state, description)
+
+    monkeypatch.setattr(lane.gateway, "set_status", inspect_send)
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS"
+    assert ("reused_from" in result, bool(checked)) == (loss == "none", loss == "none")
+    assert len(result["reviews"]) == (0 if loss == "none" else 2)

@@ -1,4 +1,5 @@
 import copy
+import dataclasses
 import json
 import os
 import subprocess
@@ -185,7 +186,7 @@ def test_sweep_old_base_stale_bypasses_only_runs_without_remote_effects_or_recon
     old = lane.target(1810, 1)
     folder = lane.state_root / "runs" / old.key
     publisher = module.external_review.StatusPublisher(lane.gateway, old, folder, lane.state_root / "status-locks")
-    outcome = {"run_id": old.run_id, "verdict": "STALE"}
+    outcome = {"run_id": old.run_id, "verdict": "STALE", "target": dataclasses.asdict(old)}
     if evidence in ("done-pending", "published"):
         publisher.publish("pending")
         if evidence == "published":
@@ -212,7 +213,7 @@ def test_sweep_old_base_stale_bypasses_only_runs_without_remote_effects_or_recon
         # 更晚的无副作用 STALE 也不能掩盖前轮已有状态或未决对账。
         later = lane.target(1810, 2)
         later_folder = lane.state_root / "runs" / later.key
-        module._save(later_folder / "outcome.json", {"run_id": later.run_id, "verdict": "STALE"})
+        module._save(later_folder / "outcome.json", {"run_id": later.run_id, "verdict": "STALE", "target": dataclasses.asdict(later)})
         lane.gateway.pr["base"]["sha"] = _next_base_same_head(lane)
         sent = lane.gateway.sent[:]
         [action] = sweep.tick()
@@ -231,7 +232,7 @@ def test_sweep_bypassing_late_stale_does_not_revive_superseded_current_base_run(
     lane.gateway.pr["base"]["sha"] = old_base
     stale = lane.target(1810, 1)
     folder = lane.state_root / "runs" / stale.key
-    module._save(folder / "outcome.json", {"run_id": stale.run_id, "verdict": "STALE"})
+    module._save(folder / "outcome.json", {"run_id": stale.run_id, "verdict": "STALE", "target": dataclasses.asdict(stale)})
     lane.gateway.pr["base"]["sha"] = new_base
     assert (earlier.registration_seq, stale.registration_seq) == (1, 2)
     assert acts(sweep.tick()) == ["launch"]
@@ -342,17 +343,26 @@ T0 = datetime(2026, 11, 9, 4, 30, tzinfo=timezone.utc).timestamp()
 
 def finished_run(lane, name, ended, *, rate_limited=True, verdict=None, reviews=True):
     """另一个 PR 的已完结审查 run（不与 1810 的 status 混淆）：opus 回执按需记 failure_code=rate_limited。"""
-    folder = lane.state_root / "runs" / f"r1150335160-p9{name}-x-a1"
+    coords = _external_review.load_target(lane.gateway, 1810)
+    target = lane._frozen({**coords, "pr_number": int(f"9{name}")}, 1)
+    folder = lane.state_root / "runs" / target.key
+    binding = dataclasses.asdict(target)
+    module._save(folder / "target.json", binding)
+    results = []
     for model in MODELS:
-        (folder / model).mkdir(parents=True)
+        dispatch = {"target": binding, "mode": "review", "model": model, "launch_id": model,
+                    **{k: binding[k] for k in ("run_id", "pr_number", "head_sha", "base_sha",
+                                                "merge_base_sha", "controller_code_head")}}
         limited = rate_limited and model == MODELS[-1]
-        (folder / model / "receipt.json").write_text(json.dumps(
-            {"status": "failed" if limited else "completed", **({"failure_code": "rate_limited"} if limited else {})}))
-    verdict = verdict or ("FAILED" if rate_limited else "PASS")
+        module._save(folder / model / "launch.json", dispatch)
+        module._save(folder / model / "receipt.json", {**dispatch, "status": "failed",
+                     **({"failure_code": "rate_limited"} if limited else {})})
+        results.append(dataclasses.asdict(module.external_review.ReviewOutcome(model, "FAILED", None, "fixture")))
     outcome = folder / "outcome.json"
-    outcome.write_text(json.dumps({"run_id": f"run-{name}", "verdict": verdict,
-                                   "reviews": [{"model": m} for m in MODELS] if reviews else []}))
+    module._save(outcome, {"run_id": target.run_id, "target": binding, "verdict": verdict or "FAILED",
+                 "state": "success" if verdict == "PASS" else "error", "reviews": results if reviews else []})
     os.utime(outcome, (ended, ended))
+    return target.run_id
 
 
 def test_two_rate_limited_runs_hold_new_reviews_for_30_minutes_with_one_log_line(lane, capsys):
@@ -362,15 +372,15 @@ def test_two_rate_limited_runs_hold_new_reviews_for_30_minutes_with_one_log_line
     github.extra_pulls = [second]
     clock = {"t": T0}
     sweep, host, _ = make(lane, run=False, github=github, now=lambda: datetime.fromtimestamp(clock["t"], timezone.utc))
-    finished_run(lane, "01", T0 - 600)
-    finished_run(lane, "02", T0 - 300)
+    older = finished_run(lane, "01", T0 - 600)
+    newer = finished_run(lane, "02", T0 - 300)
     actions = sweep.tick()
     assert acts(actions, 1810) == acts(actions, 1811) == ["review-backoff"] and host.spawned == []
     module.report(actions, "review-sweep ")
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == 1 and lines[0].startswith('review-sweep {"action": "rate-limit-backoff"')
     logged = json.loads(lines[0].removeprefix("review-sweep "))
-    assert logged["runs"] == ["run-02", "run-01"] and logged["held"] == [1810, 1811]
+    assert logged["runs"] == [newer, older] and logged["held"] == [1810, 1811]
     assert logged["until"] == datetime.fromtimestamp(T0 - 300 + 1800, timezone.utc).isoformat()
     clock["t"] = T0 - 300 + 1799
     assert acts(sweep.tick(), 1810) == ["review-backoff"] and host.spawned == []
@@ -665,7 +675,7 @@ def test_moved_head_is_not_merged(lane):
     github.states[1810] = {"head": "0" * 40}
     green(github, "0" * 40)
     sweep, _, _ = make(lane, github=github, auto_merge=True)
-    assert acts(sweep.tick()) == ["head-moved"] and github.calls == [("disable", 1810)]
+    assert acts(sweep.tick()) == ["head-moved"] and github.calls == []
 
 
 @pytest.mark.parametrize(("path", "category"), [
@@ -1373,7 +1383,7 @@ def test_evidence_read_failure_withdraws_native_auto_merge(lane, broken):
     不合入、不追平，并撤掉 auto-merge（PR 状态读不到、不知道挂没挂时照撤）。"""
     github = FakeGitHub(lane)
     _sensitive_armed(lane, github)
-    github.states[1810]["auto_merge"] = False
+    github.states[1810]["auto_merge"] = broken == "pr_files"
     if broken == "pr":
         github.fail[1810] = {"pr"}
     else:
@@ -1815,7 +1825,7 @@ def test_fetch_failure_is_an_unreadable_source_and_never_reviewed(lane, tmp_path
     result = next(a for a in sweep.tick() if a.get("pr") == 1810)
     assert result["action"] == "source-unreadable" and result["unreadable"].endswith("pull/1810/head")
     assert "CalledProcessError" in result["reason"] and host.spawned == []
-    assert ("disable", 1810) in sweep.github.calls
+    assert sweep.github.calls == []
 
 
 def test_fetch_authenticates_with_the_hosts_gh_credential_helper(monkeypatch, tmp_path):
@@ -2293,7 +2303,7 @@ def test_closed_pr_shared_head_supersedes_publication_and_frees_queue(lane, monk
     blocked = next(a for a in actions if a.get("pr") == 1810 and a["action"] == "needs-reconcile")
     assert blocked["review"] == "superseded" and blocked["queue_head"] is False
     assert launched(actions) == [1812] and [s[0] for s in host.spawned] == [1812]
-    assert github.calls == [("disable", 1810)]
+    assert github.calls == []
     pending = {**statuses[0], "state": "pending", "id": statuses[0]["id"] + 1,
                "description": statuses[0]["description"].replace("success", "pending")}
     state = {**CHECK_STATE, **github.pr(1810)}
@@ -2350,7 +2360,7 @@ def test_fallback_publication_is_reconciled_but_never_a_merge_gate(lane, monkeyp
     assert any(a["action"] == "merge-protection-mismatch" for a in actions)
     assert host.spawned == []
     if overwrite:
-        assert acts(actions) == ["needs-reconcile"] and github.calls == [("disable", 1810)]
+        assert acts(actions) == ["needs-reconcile"] and github.calls == []
     else:
         assert acts(actions) == ["done", "check-report"] and github.calls == []
         assert next(a for a in actions if a["action"] == "check-report")["checks"]["deepagents/review"] is None
@@ -2376,7 +2386,7 @@ def test_overwritten_publication_still_needs_reconciliation_when_file_inventory_
     assert "done" not in acts(actions)
     report = next(a for a in actions if a["action"] == "needs-reconcile")
     assert report["review"] == "superseded" and report["file_evidence_error"]
-    assert host.spawned == [] and github.calls == [("disable", 1810)]
+    assert host.spawned == [] and github.calls == ([("disable", 1810)] if file_error is _hang else [])
 
 
 @pytest.mark.parametrize("missing", ["enforce_admins", "strict", "binding"])
@@ -3288,6 +3298,7 @@ def test_r42_sweep_holds_pr_without_complete_registration(lane, damage):
 def _legacy_registrations(lane, rounds):
     targets = [ReviewTarget(**lane.review_pr(1810, attempt)["target"]) for attempt in range(1, rounds + 1)]
     lane._registration_path(1810).unlink()
+    lane._waterline_path(1810).unlink()  # 旧格式，不模拟新锚点丢失
     paths = {}
     for target in targets:
         path = lane.state_root / "runs" / target.key / "target.json"
@@ -3605,3 +3616,144 @@ def test_dispatch_does_not_reuse_reconciliation_for_a_different_receipt(lane, mo
     actions = sweep.tick()
     assert acts(actions) == ["needs-reconcile"] and host.spawned == []
     assert "未经本轮远端对账" in actions[-1]["reason"]
+
+
+def test_r43_publisher_change_persists_refusal_and_frees_the_single_slot(lane, monkeypatch):
+    sweep, host, github = make(lane, run=False, max_running=1)
+    _pull_pushed(lane, github, 1811, 1)
+    confirm = _external_review.StatusPublisher._confirm_success
+
+    def interrupt(*args):
+        raise KeyboardInterrupt("GitHub 已回 ID，outcome 尚未写 publication")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(_external_review.StatusPublisher, "_confirm_success", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            lane.review_pr(1810)
+    [row] = lane.status(1810)
+    assert "publication" not in row["outcome"]
+    target = ReviewTarget(**row["target"])
+    folder = lane.state_root / "runs" / target.key
+    response = module._read(folder / "status-success-response.json")
+    assert response["status_id"] == 2
+    lane.gateway.client.identity.app_id = 5664795
+    lane.gateway.bot = "review-app[bot]"
+    stub_review_app(lane, monkeypatch)
+    calls = _external_review._track_fsync(monkeypatch)
+    sent = lane.gateway.sent[:]
+    exits = []
+
+    def spawn(number, attempt, head, log, resume):
+        if number == 1810:
+            cmd = module.run_review_command(number, attempt, head, "/k", resume)
+            exits.append(module.run_review(cmd[4:], github))
+            return 4242
+        return host.spawn(number, attempt, head, log, resume)
+
+    sweep.spawn = spawn
+    assert _external_review.StatusPublisher._confirm_success is confirm
+    first = sweep.tick()
+    assert acts(first) == ["resume-publish"] and acts(first, 1811) == ["queued"]
+    assert exits == [4] and lane.gateway.sent == sent
+    marker = folder / "pending-publication-reconcile.json"
+    saved = module._read(marker)
+    assert saved["run_id"] == target.run_id and saved["effect"] == "status-success"
+    assert saved["status_id"] == response["status_id"] and saved["publisher"] == response["publisher"]
+    assert "发布者" in saved["publication_refused"]
+    inodes = [_external_review._inode(marker), _external_review._inode(folder)]
+    assert any(calls[i:i + 2] == inodes for i in range(len(calls) - 1))
+    second = sweep.tick()
+    assert acts(second) == ["needs-reconcile"] and acts(second, 1811) == ["launch"]
+    assert exits == [4] and [s[0] for s in host.spawned] == [1811]
+
+
+@pytest.mark.parametrize("damage", ["missing", "empty"])
+def test_r43_first_reservation_survives_loss_of_its_ledger(lane, monkeypatch, damage):
+    mkdir = module.external_review._mkdir_durable
+    ledger = lane._registration_path(1810)
+    anchor = lane._waterline_path(1810)
+    calls = _external_review._track_fsync(monkeypatch)
+
+    def interrupt(path):
+        if path.parent == lane.state_root / "runs":
+            reserved, = module._read(ledger)["reservations"]
+            assert module._read(anchor)["latest_run_id"] == reserved["run_id"]
+            assert module._read(anchor)["max_reserved_seq"] == reserved["registration_seq"] == 1
+            inodes = [_external_review._inode(anchor), _external_review._inode(anchor.parent)]
+            assert any(calls[i:i + 2] == inodes for i in range(len(calls) - 1))
+            raise KeyboardInterrupt("seq 1 已同步，尚未创建 run 目录")
+        mkdir(path)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(module.external_review, "_mkdir_durable", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            lane.target(1810, 1)
+    if damage == "missing":
+        ledger.unlink()
+    else:
+        module._save(ledger, {"legacy_seal": None, "reservations": [], "commits": []})
+    saved_anchor = anchor.read_bytes()
+    assert not list((lane.state_root / "runs").iterdir())
+    with pytest.raises(module.external_review.NeedsReconcile, match="水位"):
+        lane.review_pr(1810)
+    coords = _external_review.load_target(lane.gateway, 1810)
+    with pytest.raises(module.external_review.NeedsReconcile, match="水位"):
+        lane.would_reuse(coords)
+    sweep, host, github = make(lane, run=False, max_running=1)
+    _pull_pushed(lane, github, 1811, 1)
+    actions = sweep.tick()
+    assert acts(actions) == ["needs-reconcile"] and acts(actions, 1811) == ["launch"]
+    assert [s[0] for s in host.spawned] == [1811] and lane.gateway.sent == []
+    assert anchor.read_bytes() == saved_anchor and not list((lane.state_root / "runs").iterdir())
+
+
+@pytest.mark.parametrize("native", ["unmounted", "mounted", "unknown"])
+def test_r43_human_gate_does_not_impersonate_native_mount(lane, monkeypatch, native):
+    github = FakeGitHub(lane)
+    github.files[1810] = [{"filename": "rust/src/trading/order.rs", "status": "modified", "changes": 1}]
+    _pull_pushed(lane, github, 1811, 1)
+    _pull_pushed(lane, github, 1812, 2)
+    lane.gateway.other_pulls.extend(github.extra_pulls)
+    get_pr = lane.gateway.get_pr
+    monkeypatch.setattr(lane.gateway, "get_pr",
+                        lambda n: copy.deepcopy(github._pr(n)) if n in (1811, 1812) else get_pr(n))
+    with monkeypatch.context() as fault:
+        fault.setitem(lane.gateway.repository, "allow_auto_merge", True)
+        with pytest.raises(_external_review.EffectPending, match="待补发"):
+            lane.review_pr(1812)
+    if native == "mounted":
+        github.states[1810] = {"auto_merge": True}
+    elif native == "unknown":
+        github.fail[1810] = {"pr"}
+
+    def denied(number):
+        github.calls.append(("disable", number))
+        raise TimeoutError("撤销不可用")
+
+    monkeypatch.setattr(github, "disable_auto_merge", denied)
+    sweep, host, _ = make(lane, run=False, github=github, max_running=3, auto_merge=True)
+    result = sweep.tick()
+    if native == "unmounted":
+        assert github.calls == []
+        assert next(a for a in result if a["action"] == "needs-human-confirm")["human_gated"] is True
+        assert "launch" in acts(result, 1811) and "resume-publish" in acts(result, 1812)
+    else:
+        assert github.calls == [("disable", 1810)] and host.spawned == []
+        assert "native-auto-merge-repo-blocked" in acts(result, 1811)
+        assert "native-auto-merge-repo-blocked" in acts(result, 1812)
+
+
+def test_r43_sweep_quarantines_mixed_outcome_before_dispatch(lane):
+    original = lane.review_pr(1810)
+    target = lane.target(1810, 2)
+    folder = lane.state_root / "runs" / target.key
+    _external_review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks").publish("pending")
+    module._save(folder / "outcome.json", original)
+    sweep, host, github = make(lane, run=False, max_running=1)
+    _pull_pushed(lane, github, 1811, 1)
+    sent = lane.gateway.sent[:]
+
+    actions = sweep.tick()
+    assert acts(actions) == ["needs-reconcile"] and acts(actions, 1811) == ["launch"]
+    assert [p[0] for p in host.spawned] == [1811] and lane.gateway.sent == sent
+    assert module._read(folder / "outcome-reconcile.json")["run_id"] == target.run_id

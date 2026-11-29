@@ -234,7 +234,6 @@ class InspectedPull(NamedTuple):
     entry: dict[str, Any]
     report: dict[str, Any]
     can_review: bool
-    armed: bool
     withdrawal: dict[str, Any]
     confirmed_publication: tuple[str, int, str] | None
 
@@ -660,7 +659,7 @@ class Sweep:
             return "stale-pr"
         return None
 
-    def launch_order(self, pulls: list[dict[str, Any]], busy: set[int], read_failed: set[int]) -> list[dict[str, Any]]:
+    def launch_order(self, pulls: list[dict[str, Any]], busy: set[int]) -> list[dict[str, Any]]:
         """审查派发的先后（并发上限内谁先拿到名额）。只改先后，不改每个 PR 派不派、怎么审。
         1. 当前 head 能沿用同 patch_id/policy/contract 的已发布 PASS 的（ExternalReview.would_reuse，约 1 分钟、不调模型）；
         2. 其余按 head 提交的 committer 时间从新到旧；
@@ -673,6 +672,12 @@ class Sweep:
                 if self._eligible(pr):
                     return 3, 0.0, number
                 pushed = datetime.fromisoformat(self.github.committed_at(pr["head"]["sha"]).replace("Z", "+00:00"))
+            except SourceUnreadable as error:
+                error.pr_number = number
+                raise
+            except Exception:
+                return 2, 0.0, number
+            try:
                 if number not in busy and self.lane.would_reuse({
                         "repository_id": pr["base"]["repo"]["id"], "pr_number": number,
                         "base_repository_id": pr["base"]["repo"]["id"], "base_ref": pr["base"]["ref"],
@@ -682,9 +687,8 @@ class Sweep:
             except SourceUnreadable as error:
                 error.pr_number = number
                 raise
-            except Exception:  # 排序证据失败不决定派不派，但原生 auto-merge 按未知处理。
-                read_failed.add(number)
-                return 2, 0.0, number
+            except Exception:  # 本地沿用证据只决定优先级；不能被当成远端挂载证据。
+                pass
             return (2 if pushed < self.now() - STALE_PUSH else 1), -pushed.timestamp(), number
         return sorted(pulls, key=key)
 
@@ -701,8 +705,12 @@ class Sweep:
                 continue
         for mtime, path in sorted(stamped, reverse=True):
             try:
-                outcome = json.loads(path.read_text())
-                if outcome.get("verdict") not in ("PASS", "BLOCK", "FAILED") or not outcome.get("reviews"):
+                target_path = path.with_name("target.json")
+                target = _read(target_path)
+                if external_review.ReviewTarget(**target).key != path.parent.name:
+                    continue
+                outcome = self.lane._status_row(target_path, target)["outcome"]
+                if not outcome or outcome.get("verdict") not in ("PASS", "BLOCK", "FAILED") or not outcome.get("reviews"):
                     continue
                 limited = False
                 for receipt in path.parent.glob("*/receipt.json"):
@@ -710,7 +718,7 @@ class Sweep:
                         limited = limited or json.loads(receipt.read_text()).get("failure_code") == "rate_limited"
                     except (OSError, ValueError, AttributeError):
                         continue
-            except (OSError, ValueError, AttributeError):
+            except (OSError, ValueError, AttributeError, KeyError, TypeError, IdentityError):
                 continue
             found.append((mtime, str(outcome.get("run_id")), limited))
             if len(found) == RATE_LIMIT_RUNS:
@@ -874,9 +882,9 @@ class Sweep:
             return [{**item.entry, **item.report, **item.withdrawal} for item in inspected
                     if item.report["action"] != "review-inspected" or item.withdrawal]
 
-        def withdraw(number: int, armed: bool) -> dict[str, Any]:
+        def withdraw(number: int, native_auto_merge_armed: bool) -> dict[str, Any]:
             nonlocal repo_blocked
-            result = self._withdraw(number, armed)
+            result = self._withdraw(number, native_auto_merge_armed)
             if result.get("auto_merge_withdrawn") is False:
                 repo_blocked = True
             return result
@@ -903,13 +911,11 @@ class Sweep:
             held: list[int] = []
             publisher = self.publisher()
             bindings = self._diagnostic_bindings(actions, publisher) if self.auto_merge else None
-            read_failed: set[int] = set()
-            for pr in self.launch_order(pulls, busy, read_failed):
+            for pr in self.launch_order(pulls, busy):
                 number, head = pr["number"], pr["head"]["sha"]
                 entry = {"pr": number, "head": head}
                 affected = number
-                mounted = number in withdrawals
-                armed = number in read_failed
+                native_auto_merge_armed = number in withdrawals
                 observed_mount = False
 
                 def mark_mount_unknown_or_present(number: int) -> None:
@@ -943,26 +949,25 @@ class Sweep:
                     else:
                         state = read_mount_state()
                         report = self._inspect(pr, state, bindings, publisher, read_mount_state)
-                        armed = report.pop("armed") or armed
                 except SourceUnreadable:
                     raise
                 except Exception as error:
-                    armed = True
                     kind = "evidence-insufficient" if isinstance(error, EvidenceInsufficient) else "error"
                     report = {"action": kind, "reason": str(error)}
-                mounted = mounted or observed_mount
+                native_auto_merge_armed = native_auto_merge_armed or observed_mount
                 can_review = report.pop("can_review", report["action"] in (
                     "check-report", "review-inspected", "needs-human-confirm"))
                 confirmed_publication = report.pop("confirmed_publication", None)
-                armed = mounted or armed
                 prior = withdrawals.pop(number, None)
                 if prior is not None and prior.get("auto_merge_withdrawn") is False:
                     withdrawal = prior
                 elif prior is not None and not observed_mount:
                     withdrawal = prior
                 else:
-                    withdrawal = withdraw(number, armed)
-                inspected.append(InspectedPull(pr, entry, report, can_review and not mounted, armed, withdrawal,
+                    withdrawal = withdraw(number, native_auto_merge_armed)
+                if report.get("human_gated"):
+                    report["native_auto_merge_armed"] = native_auto_merge_armed
+                inspected.append(InspectedPull(pr, entry, report, can_review and not native_auto_merge_armed, withdrawal,
                                                confirmed_publication))
                 remaining.pop(number)
         except SourceUnreadable as error:
@@ -988,7 +993,7 @@ class Sweep:
             return actions + final_withdrawals()
         actions.extend(withdrawal_reports())  # 非 main PR 只撤销，不进入诊断或派审。
         # 完成所有 PR 的检查及撤销后才派审／续发；撤过挂载的 PR 要等下一轮确认。
-        for pr, entry, report, can_review, armed, withdrawal, confirmed_publication in inspected:
+        for pr, entry, report, can_review, withdrawal, confirmed_publication in inspected:
             number = entry["pr"]
             try:
                 if can_review and repo_blocked:
@@ -1004,8 +1009,6 @@ class Sweep:
                         held.append(number)
                     running += action in ("launch", "resume-review", "resume-publish")
                     actions.append({**entry, "action": action, **(details or {})})
-                    if action in ("error", "source-unreadable") and not armed:
-                        withdrawal = withdraw(number, True)
                 if report["action"] != "review-inspected" or withdrawal:
                     actions.append({**entry, **report, **withdrawal})
             except SourceUnreadable as error:
@@ -1091,13 +1094,13 @@ class Sweep:
         """核当前身份、人工确认类别与正式发布。诊断不产生合入或追平计划。"""
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if state["head"] != head:
-            return {"action": "head-moved", "now": state["head"], "armed": True}
+            return {"action": "head-moved", "now": state["head"]}
         if state["base"] != base:
-            return {"action": "base-moved", "armed": True}
+            return {"action": "base-moved"}
         try:
             rows, order = self.lane.registration_status(number)
         except external_review.NeedsReconcile as error:
-            return {"action": "needs-reconcile", "reason": str(error), "armed": True}
+            return {"action": "needs-reconcile", "reason": str(error)}
         runs = [row for row in rows if row["target"]["run_id"] in order]
         # 对账按实际发布者，独立于保护绑定和文件分类。
         head_runs = [row for row in runs if row["target"].get("head_sha") == head]
@@ -1111,7 +1114,7 @@ class Sweep:
             raise
         except Exception as error:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的正式发布失败：{error}") from error
-        reconcile = {"action": "needs-reconcile", "review": "superseded", "queue_head": False, "armed": True,
+        reconcile = {"action": "needs-reconcile", "review": "superseded", "queue_head": False,
                      "reason": "正式状态已被取代，须核对后为当前 PR/base/head 重新审查"}
         proof = {"confirmed_publication": _publication_binding(newest) if newest is not None
                  and review in ("success", "failure") else None}
@@ -1124,7 +1127,7 @@ class Sweep:
         except Exception as error:
             if review == "superseded":
                 return {**reconcile, "file_evidence_error": str(error)}
-            return {"action": "evidence-insufficient", "reason": str(error), "armed": True,
+            return {"action": "evidence-insufficient", "reason": str(error),
                     "can_review": isinstance(error, EvidenceInsufficient), **proof}
         try:
             again = read_mount_state()
@@ -1133,16 +1136,16 @@ class Sweep:
         except Exception as error:
             raise EvidenceInsufficient(f"复核 head 失败：{error}") from error
         if again["head"] != head:
-            return {"action": "head-moved", "classified": head, "now": again["head"], "armed": True}
+            return {"action": "head-moved", "classified": head, "now": again["head"]}
         if again["base"] != base:
-            return {"action": "base-moved", "armed": True}
+            return {"action": "base-moved"}
         if self.auto_merge and again["changed_files"] != state["changed_files"]:
             raise EvidenceInsufficient("复核时改动文件数变化")
         gated = human_gated(files)
         if review == "superseded":
             return reconcile
         if gated:
-            return {"action": "needs-human-confirm", "gated": gated, "armed": True, **proof}
+            return {"action": "needs-human-confirm", "gated": gated, "human_gated": True, **proof}
         if bindings is not None:
             try:
                 # 已对账的结果只有来自专用 App 且保护绑定正确时才可出现在三门诊断。
@@ -1152,14 +1155,13 @@ class Sweep:
                     checks["deepagents/review"] = review
             except Exception as error:
                 return {"action": "evidence-insufficient", "reason": f"读取 {head[:12]} 的检查失败：{error}",
-                        "armed": False, "can_review": True, **proof}
+                        "can_review": True, **proof}
             return {"action": "check-report", "checks": {name: checks.get(name) for name in MERGE_CHECKS},
-                    "mergeable_state": again["mergeable_state"], "scope": "diagnostic-only",
-                    "armed": False, **proof}
-        return {"action": "review-inspected", "armed": False, **proof}
+                    "mergeable_state": again["mergeable_state"], "scope": "diagnostic-only", **proof}
+        return {"action": "review-inspected", **proof}
 
-    def _withdraw(self, number: int, armed: bool) -> dict[str, Any]:
-        if not armed:
+    def _withdraw(self, number: int, native_auto_merge_armed: bool) -> dict[str, Any]:
+        if not native_auto_merge_armed:
             return {}
         try:
             self.github.disable_auto_merge(number)
