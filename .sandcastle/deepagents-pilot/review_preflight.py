@@ -361,7 +361,7 @@ def round_trip(url: str, key: str, model: str, session: str, deadline: Deadline)
 
 
 _SSE_EVENT_SCHEMA_KEYS = frozenset({
-    "type", "response_id", "model", "error", "response", "message",
+    "type", "sequence_number", "response_id", "model", "error", "response", "message",
     "item", "item_id", "output_index", "content_index", "text", "delta", "refusal", "part",
     "arguments", "input", "code", "name", "call_id",
 })
@@ -1882,6 +1882,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             terminal, detail, status = None, "流在终态事件前结束", None
             has_response_dict = False
             seen_response_id: str | None = None
+            last_sequence_number: int | None = None
             saw_failed_output_item = False
             saw_unkeyed_pending_item = False
             unkeyed_finalized_items: list[tuple[str, str | None]] = []
@@ -1991,6 +1992,15 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                             if ev_name is not None and event.get("type") != ev_name:
                                 detail = "SSE 事件名与数据 type 不一致"
                                 break
+                            if "sequence_number" in event:
+                                seq_num = _valid_output_index(event["sequence_number"])
+                                if seq_num is None:
+                                    detail = "SSE 事件 sequence_number 非法"
+                                    break
+                                if last_sequence_number is not None and seq_num <= last_sequence_number:
+                                    detail = "SSE 事件 sequence_number 未严格递增"
+                                    break
+                                last_sequence_number = seq_num
                             raw_inner = event.get("response")
                             if raw_inner is not None and not isinstance(raw_inner, dict):
                                 detail = "SSE 响应字段须为 JSON 对象"
@@ -2644,20 +2654,24 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                         break
                                         elif ev_item["type"] != "message":
                                             for t_field in ("arguments", "input", "code"):
-                                                init_v = ev_item.get(t_field)
-                                                if isinstance(init_v, str) and init_v != "":
+                                                if t_field not in ev_item:
+                                                    continue
+                                                init_v = ev_item[t_field]
+                                                if not isinstance(init_v, str):
+                                                    continue
+                                                prev_pref = tool_prefix_by_key.get(skey_add, {}).get(t_field)
+                                                existing_td = tool_deltas_by_key.get(skey_add, {}).get(t_field)
+                                                existing_ts = tool_seed_by_key.get(skey_add, {}).get(t_field)
+                                                if init_v != "":
                                                     if t_field in tool_done_by_key.get(skey_add, {}):
                                                         detail = f"SSE output_item.added {t_field} 出现在 done 之后"
                                                         bad_seed = True
                                                         break
-                                                    prev_pref = tool_prefix_by_key.get(skey_add, {}).get(t_field)
                                                     if prev_pref is not None and not init_v.startswith(prev_pref):
                                                         detail = f"SSE output_item.added 初始 {t_field} 与前缀冲突"
                                                         bad_seed = True
                                                         break
                                                     tool_prefix_by_key.setdefault(skey_add, {})[t_field] = init_v
-                                                    existing_td = tool_deltas_by_key.get(skey_add, {}).get(t_field)
-                                                    existing_ts = tool_seed_by_key.get(skey_add, {}).get(t_field)
                                                     if existing_td is not None:
                                                         if "".join(existing_td) != init_v:
                                                             detail = f"SSE output_item.added 初始 {t_field} 与增量冲突"
@@ -2670,6 +2684,19 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                             break
                                                     else:
                                                         tool_seed_by_key.setdefault(skey_add, {})[t_field] = (False, init_v)
+                                                else:
+                                                    if t_field in tool_done_by_key.get(skey_add, {}) and tool_done_by_key[skey_add][t_field] != "":
+                                                        detail = f"SSE output_item.added 空 {t_field} 与终态冲突"
+                                                        bad_seed = True
+                                                        break
+                                                    if (
+                                                        (prev_pref is not None and prev_pref != "")
+                                                        or (existing_td is not None and "".join(existing_td) != "")
+                                                        or (existing_ts is not None and existing_ts[1] != "")
+                                                    ):
+                                                        detail = f"SSE output_item.added 清空已有 {t_field}"
+                                                        bad_seed = True
+                                                        break
                                         if bad_seed:
                                             break
                                     if _output_item_has_failure(ev_item):

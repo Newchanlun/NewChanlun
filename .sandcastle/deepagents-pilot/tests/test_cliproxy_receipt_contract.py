@@ -1025,3 +1025,74 @@ def test_review_preflight_requires_matching_response_status_on_terminal_events(m
         res = preflight._round_trip_http("https://proxy.invalid", "k", SOL, "preflight-status-parity", preflight.Deadline(5))
         assert res["ok"] is expected_ok, (payload, res)
         assert res["status"] == expected_status, (payload, res)
+
+
+def test_review_receipt_rejects_duplicate_response_id_sha256s(tmp_path: Path):
+    """Astra P1 (PR #2280 R125): response_id_sha256s 中包含重复响应 ID 时，即使 requests==2 且末项一致也须拒收。"""
+    root = tmp_path / "receipts"
+    root.mkdir(mode=0o700)
+    os.chmod(root, 0o700)
+    launch = "review-dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeee1"
+    session = "11111111-2222-4333-8444-555555551251"
+    now_ns = time.time_ns()
+    since = (now_ns / 1e9) - 2
+    rid = hashlib.sha256(b"resp_dup").hexdigest()
+    out_sha = hashlib.sha256(b"final-answer").hexdigest()
+    ldir = root / launch
+    ldir.mkdir(mode=0o700)
+    os.chmod(ldir, 0o700)
+    raw = json.dumps({
+        "schema": "cliproxy-review-v1",
+        "launch": launch,
+        "session": session,
+        "started_ns": now_ns - 5000,
+        "finished_ns": now_ns - 2000,
+        "sealed_at_ns": now_ns - 1000,
+        "complete": True,
+        "sealed": True,
+        "tainted": False,
+        "requests": 2,
+        "routes": ["codex:gpt-6.2-sol@chatgpt.com"],
+        "response_id_sha256s": [rid, rid],
+        "last_response_id_sha256": rid,
+        "last_output_sha256": out_sha,
+    }).encode("utf-8")
+    rpath = ldir / "receipt.json"
+    rpath.write_bytes(raw)
+    os.chmod(rpath, 0o600)
+    rsha = hashlib.sha256(raw).hexdigest()
+    assert log_mod.review_from_receipt(
+        root, launch, session, since, 0,
+        expected_receipt_sha256=rsha,
+        expected_response_id_sha256=rid,
+        expected_output_sha256=out_sha,
+        min_requests=2,
+    ) is None
+    rid_other = hashlib.sha256(b"resp_first").hexdigest()
+    raw_ok = json.dumps({
+        "schema": "cliproxy-review-v1",
+        "launch": launch,
+        "session": session,
+        "started_ns": now_ns - 5000,
+        "finished_ns": now_ns - 2000,
+        "sealed_at_ns": now_ns - 1000,
+        "complete": True,
+        "sealed": True,
+        "tainted": False,
+        "requests": 2,
+        "routes": ["codex:gpt-6.2-sol@chatgpt.com"],
+        "response_id_sha256s": [rid_other, rid],
+        "last_response_id_sha256": rid,
+        "last_output_sha256": out_sha,
+    }).encode("utf-8")
+    rpath.write_bytes(raw_ok)
+    os.chmod(rpath, 0o600)
+    rsha_ok = hashlib.sha256(raw_ok).hexdigest()
+    got_ok = log_mod.review_from_receipt(
+        root, launch, session, since, 0,
+        expected_receipt_sha256=rsha_ok,
+        expected_response_id_sha256=rid,
+        expected_output_sha256=out_sha,
+        min_requests=2,
+    )
+    assert got_ok is not None and got_ok["requests"] == 2 and got_ok["response_id_sha256s"] == [rid_other, rid]

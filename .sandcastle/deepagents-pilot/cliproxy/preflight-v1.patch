@@ -10586,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..cc9840f 100644
+index e69de29..37cbab6 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,16132 @@
+@@ -0,0 +1,16180 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12218,6 +12218,8 @@ index e69de29..cc9840f 100644
 +type strictStreamTracker struct {
 +	responseID                string
 +	sawAnyFrame               bool
++	hasLastEventSeqNum        bool
++	lastEventSeqNum           int64
 +	sawCompleted              bool
 +	sawFailure                bool
 +	completedOutputSHA        string
@@ -13280,7 +13282,7 @@ index e69de29..cc9840f 100644
 +
 +var (
 +	sseEventSchemaKeys = map[string]struct{}{
-+		"type": {}, "response_id": {}, "model": {}, "error": {}, "response": {}, "message": {},
++		"type": {}, "sequence_number": {}, "response_id": {}, "model": {}, "error": {}, "response": {}, "message": {},
 +		"item": {}, "item_id": {}, "output_index": {}, "content_index": {}, "text": {}, "delta": {}, "refusal": {}, "part": {},
 +		"arguments": {}, "input": {}, "code": {}, "name": {}, "call_id": {},
 +	}
@@ -13947,6 +13949,8 @@ index e69de29..cc9840f 100644
 +
 +type parsedStrictFrame struct {
 +	evType          string
++	seqNum          int64
++	hasSeqNum       bool
 +	respID          string
 +	respModel       string
 +	respStatus      string
@@ -14434,6 +14438,19 @@ index e69de29..cc9840f 100644
 +		contentIndex = cIdx
 +		hasContentIndex = true
 +	}
++	var seqNum int64
++	hasSeqNum := false
++	if rawSeqNum, exists := evFields["sequence_number"]; exists {
++		trimmedSeqNum := trimJSONSpace(rawSeqNum)
++		var sn int64
++		if len(trimmedSeqNum) == 0 || bytes.Equal(trimmedSeqNum, []byte("null")) ||
++			json.Unmarshal(trimmedSeqNum, &sn) != nil || sn < 0 {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++		seqNum = sn
++		hasSeqNum = true
++	}
 +	var evText string
 +	var hasEvText bool
 +	if evType == "response.output_text.done" {
@@ -14564,6 +14581,8 @@ index e69de29..cc9840f 100644
 +	}
 +	out = parsedStrictFrame{
 +		evType:          evType,
++		seqNum:          seqNum,
++		hasSeqNum:       hasSeqNum,
 +		respID:          respID,
 +		respModel:       respModel,
 +		respStatus:      respStatus,
@@ -16311,6 +16330,15 @@ index e69de29..cc9840f 100644
 +		return
 +	}
 +	t.sawAnyFrame = true
++	if frame.hasSeqNum {
++		if t.hasLastEventSeqNum && frame.seqNum <= t.lastEventSeqNum {
++			c.mu.Unlock()
++			c.taintStreamAnomaly()
++			return
++		}
++		t.lastEventSeqNum = frame.seqNum
++		t.hasLastEventSeqNum = true
++	}
 +	switch frame.evType {
 +	case "response.created", "response.queued", "response.in_progress":
 +		var seenSnapKeys map[string]struct{}
@@ -16413,17 +16441,21 @@ index e69de29..cc9840f 100644
 +				}
 +				t.incompleteItemKeys[canonKey] = struct{}{}
 +			}
-+			_, alreadyDoneSnap := t.doneItems[canonKey]
++			prevDoneSnap, alreadyDoneSnap := t.doneItems[canonKey]
 +			_, wasPendingSnap := t.pendingItems[canonKey]
 +			matchesUnkeyedHead := false
-+			if !alreadyDoneSnap && !wasPendingSnap && item.Status == "" && len(t.unkeyedDoneItems) > 0 {
++			if !alreadyDoneSnap && !wasPendingSnap && (item.Status == "" || item.Status == "incomplete") && len(t.unkeyedDoneItems) > 0 {
 +				uRec := t.unkeyedDoneItems[0]
 +				if (uRec.responseID == "" || t.responseID == "" || uRec.responseID == t.responseID) &&
 +					doneItemMatchesOutputItem(uRec, item) {
 +					matchesUnkeyedHead = true
 +				}
 +			}
-+			isDone := item.Status == "completed" || (isAssistantMsg && item.Status == "incomplete") || ((alreadyDoneSnap || matchesUnkeyedHead) && item.Status == "")
++			isDone := item.Status == "completed" ||
++				(isAssistantMsg && item.Status == "incomplete") ||
++				(alreadyDoneSnap && item.Status == "incomplete" && prevDoneSnap.itemStatus == "incomplete") ||
++				(matchesUnkeyedHead && (item.Status == "" || item.Status == "incomplete")) ||
++				(alreadyDoneSnap && item.Status == "")
 +			if _, mustBeIncomplete := t.incompleteItemKeys[canonKey]; mustBeIncomplete && item.Status != "incomplete" {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
@@ -18327,10 +18359,15 @@ index e69de29..cc9840f 100644
 +	if count < 1 || count > maxReviewResponseIDs || len(ids) != count || ids[len(ids)-1] != last {
 +		return false
 +	}
++	seen := make(map[string]struct{}, len(ids))
 +	for _, id := range ids {
 +		if !isSHA256Hex(id) {
 +			return false
 +		}
++		if _, dup := seen[id]; dup {
++			return false
++		}
++		seen[id] = struct{}{}
 +	}
 +	return true
 +}
@@ -20925,7 +20962,7 @@ index e69de29..cc9840f 100644
 +			entry.lastTurnFailed = entry.failedTurnSeq > latestPubSeq
 +		}
 +		if entry.tainted || entry.lastTurnFailed || entry.requests < 1 || entry.route == "" || !isSHA256Hex(entry.lastResponseIDSHA) ||
-+			len(entry.responseIDSHAs) != entry.requests || entry.responseIDSHAs[len(entry.responseIDSHAs)-1] != entry.lastResponseIDSHA {
++			!isValidReviewResponseIDs(entry.responseIDSHAs, entry.requests, entry.lastResponseIDSHA) {
 +			if entry.pendingTaint.Load() && !entry.tainted {
 +				entry.taintAndPersistLocked()
 +			}
@@ -26292,6 +26329,17 @@ index e69de29..cc9840f 100644
 +				entry.taintAndPersistLocked()
 +				break
 +			}
++			dupRespID := false
++			for _, pt := range entry.publishedTurns {
++				if pt.responseID == job.lastResp {
++					dupRespID = true
++					break
++				}
++			}
++			if dupRespID {
++				entry.taintAndPersistLocked()
++				break
++			}
 +			prevTurns := append([]reviewPublishedTurn(nil), entry.publishedTurns...)
 +			prevRespIDs := append([]string(nil), entry.responseIDSHAs...)
 +			prevRequests := entry.requests
@@ -26723,10 +26771,10 @@ index e69de29..cc9840f 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..bc81108 100644
+index e69de29..c03073a 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22414 @@
+@@ -0,0 +1,22487 @@
 +package preflightreceipt
 +
 +import (
@@ -48851,14 +48899,20 @@ index e69de29..bc81108 100644
 +		runCase(t, "review-e1120001-2222-4333-8444-555555550011", "11111111-2222-4333-8444-555555559711", [][2]string{
 +			{"response.failed", `{"type":"response.failed","response":{"id":"r_e11","model":"gpt-6.2-sol","status":"failed","error":{"message":"upstream"},"output":[{"id":"fc_bad","type":"function_call","status":"completed"}]}}`},
 +		}, false, SealRejected)
-+		// Astra P2 #2 (PR #2280 R114): non-message tool output_item.done with status="incomplete" followed by
-+		// matching response.incomplete MUST remain retryable (not tainted), while response.completed or tampered
-+		// response.incomplete MUST taint.
++		// Astra P2 #2 (PR #2280 R114) + Sol P2 (PR #2280 R125): non-message tool output_item.done with
++		// status="incomplete" followed by matching response.in_progress snapshot and response.incomplete
++		// MUST remain retryable (not tainted), while tampered snapshot or response.completed MUST taint.
 +		runCase(t, "review-e1120001-2222-4333-8444-555555550012", "11111111-2222-4333-8444-555555559712", [][2]string{
 +			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc_inc","type":"function_call","call_id":"call_1","name":"sh","arguments":"","status":"in_progress"}}`},
 +			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"id":"fc_inc","type":"function_call","call_id":"call_1","name":"sh","arguments":"{\"cmd\":\"ls","status":"incomplete"}}`},
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_e12","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"fc_inc","type":"function_call","call_id":"call_1","name":"sh","arguments":"{\"cmd\":\"ls","status":"incomplete"}]}}`},
 +			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e12","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[{"id":"fc_inc","type":"function_call","call_id":"call_1","name":"sh","arguments":"{\"cmd\":\"ls","status":"incomplete"}]}}`},
 +		}, true, SealOK)
++		runCase(t, "review-e1120001-2222-4333-8444-555555550092", "11111111-2222-4333-8444-555555559792", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc_inc_bad","type":"function_call","call_id":"call_1b","name":"sh","arguments":"","status":"in_progress"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"id":"fc_inc_bad","type":"function_call","call_id":"call_1b","name":"sh","arguments":"{\"cmd\":\"ls","status":"incomplete"}}`},
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_e12b","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"fc_inc_bad","type":"function_call","call_id":"call_1b","name":"sh","arguments":"{\"cmd\":\"rm","status":"incomplete"}]}}`},
++		}, false, SealRejected)
 +		runCase(t, "review-e1120001-2222-4333-8444-555555550013", "11111111-2222-4333-8444-555555559713", [][2]string{
 +			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc_inc2","type":"function_call","call_id":"call_2","name":"sh","arguments":"","status":"in_progress"}}`},
 +			{"response.output_item.done", `{"type":"response.output_item.done","output_index":0,"item":{"id":"fc_inc2","type":"function_call","call_id":"call_2","name":"sh","arguments":"{\"cmd\":\"ls","status":"incomplete"}}`},
@@ -49138,6 +49192,73 @@ index e69de29..bc81108 100644
 +		})
 +		if st12 != SealOK || rec12.LastOutputSHA256 != sha256Hex("hello") {
 +			t.Fatalf("unkeyed done promoted by statusless in_progress = (%v, %q), want (SealOK, %q)", st12, rec12.LastOutputSHA256, sha256Hex("hello"))
++		}
++
++		// Astra P2 #1 (PR #2280 R125): explicit SSE sequence_number MUST strictly increase within an
++		// upstream attempt (descending or equal MUST reject; strictly increasing MUST seal).
++		st13BadDesc, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550013", "11111111-2222-4333-8444-555555559813", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":2,"response":{"id":"r_120_13","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.completed", `{"type":"response.completed","sequence_number":1,"response":{"id":"r_120_13","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m13","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"bad-order"}]}]}}`},
++		})
++		if st13BadDesc != SealRejected {
++			t.Fatalf("descending sequence_number = %v, want SealRejected", st13BadDesc)
++		}
++		st13BadEq, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550014", "11111111-2222-4333-8444-555555559814", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":2,"response":{"id":"r_120_14","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.completed", `{"type":"response.completed","sequence_number":2,"response":{"id":"r_120_14","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m14","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"dup-seq"}]}]}}`},
++		})
++		if st13BadEq != SealRejected {
++			t.Fatalf("equal sequence_number = %v, want SealRejected", st13BadEq)
++		}
++		st13OK, rec13 := runDone(t, "review-e1200001-2222-4333-8444-555555550015", "11111111-2222-4333-8444-555555559815", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_120_15","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","sequence_number":1,"output_index":0,"item":{"id":"m15","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"good-order"}]}}`},
++			{"response.completed", `{"type":"response.completed","sequence_number":2,"response":{"id":"r_120_15","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m15","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"good-order"}]}]}}`},
++		})
++		if st13OK != SealOK || rec13.LastOutputSHA256 != sha256Hex("good-order") {
++			t.Fatalf("strictly increasing sequence_number = (%v, %q), want (SealOK, %q)", st13OK, rec13.LastOutputSHA256, sha256Hex("good-order"))
++		}
++
++		// Astra P1 (PR #2280 R125): two published turns in the same launch sharing the same response_id
++		// (with different or identical outputs) MUST taint and reject sealing instead of publishing requests=2.
++		for _, tc := range []struct {
++			name   string
++			launch string
++			sess   string
++			out1   string
++			out2   string
++		}{
++			{"different_output", "review-e1200001-2222-4333-8444-555555550016", "11111111-2222-4333-8444-555555559816", "first-answer", "second-answer"},
++			{"same_output", "review-e1200001-2222-4333-8444-555555550017", "11111111-2222-4333-8444-555555559817", "same-answer", "same-answer"},
++		} {
++			for _, outText := range []string{tc.out1, tc.out2} {
++				ctx, col, err := BeginReview(context.Background(), root, tc.launch, tc.sess, "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("%s BeginReview: %v", tc.name, err)
++				}
++				ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("%s Start: %v", tc.name, err)
++				}
++				raw := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_dup_same\",\"model\":\"gpt-6.2-sol\",\"status\":\"completed\",\"output\":[{\"id\":\"m1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"" + outText + "\"}]}]}}\n\n"
++				cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++					return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(raw)), TLS: verifiedTLSState("chatgpt.com")}, nil
++				})})
++				req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++				resp, err := cl.Do(req)
++				if err != nil {
++					t.Fatalf("%s Do: %v", tc.name, err)
++				}
++				bodyBytes, _ := io.ReadAll(resp.Body)
++				_ = resp.Body.Close()
++				observeStrictSSEForTest(col, bodyBytes)
++				ex.End()
++				col.Complete(true)
++				col.HandlerDone(true)
++			}
++			if st := SealReview(root, tc.launch, tc.sess); st != SealRejected {
++				t.Fatalf("%s duplicate response_id across turns = %v, want SealRejected", tc.name, st)
++			}
 +		}
 +	})
 +}

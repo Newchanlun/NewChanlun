@@ -319,6 +319,7 @@ def review_from_receipt(
                     or len(payload["response_id_sha256s"]) != payload["requests"]
                     or any(not isinstance(item, str) or not SHA256_HEX.fullmatch(item)
                            for item in payload["response_id_sha256s"])
+                    or len(set(payload["response_id_sha256s"])) != len(payload["response_id_sha256s"])
                     or not isinstance(payload["last_response_id_sha256"], str)
                     or not SHA256_HEX.fullmatch(payload["last_response_id_sha256"])
                     or payload["response_id_sha256s"][-1] != payload["last_response_id_sha256"]

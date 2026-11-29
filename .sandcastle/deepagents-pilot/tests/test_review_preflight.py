@@ -4193,3 +4193,97 @@ def test_receipt_reader_requires_exact_0700_root_mode(tmp_path):
             assert rlog.route_from_receipt(root, session, since=(now_ns / 1e9) - 1, wait=0) is None
     finally:
         os.chmod(root, 0o700)
+
+
+def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(monkeypatch):
+    """Astra P2 #1 & #2 (PR #2280 R125): sequence_number 须在单次尝试内严格递增且合法；
+    output_item.added 显式空字符串 "" 不得回退先前非空 arguments/input/code（字段缺省仍放行）。"""
+    import io
+
+    class _Resp:
+        status = 200
+        headers = [("Content-Type", "text/event-stream")]
+
+        def __init__(self, raw: bytes):
+            self._buf = io.BytesIO(raw)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            return self._buf.read(n)
+
+    cases = (
+        (
+            "seq_increasing_ok",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_s1","status":"in_progress"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":2,"response":{"id":"r_s1","status":"completed","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n',
+            True,
+        ),
+        (
+            "seq_descending_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":2,"response":{"id":"r_s2","status":"in_progress"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":1,"response":{"id":"r_s2","status":"completed","output":[{"id":"m2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"bad"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "seq_equal_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":1,"response":{"id":"r_s3","status":"in_progress"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":1,"response":{"id":"r_s3","status":"completed","output":[{"id":"m3","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"bad"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "seq_negative_rejected",
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":-1,"response":{"id":"r_s4","status":"completed"}}\n\n',
+            False,
+        ),
+        (
+            "seq_float_rejected",
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":1.0,"response":{"id":"r_s5","status":"completed"}}\n\n',
+            False,
+        ),
+        (
+            "seq_non_canonical_case_rejected",
+            b'event: response.completed\ndata: {"type":"response.completed","Sequence_Number":1,"response":{"id":"r_s6","status":"completed"}}\n\n',
+            False,
+        ),
+        (
+            "tool_added_clears_prior_arguments_rejected",
+            b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_t1","status":"in_progress","output":[{"id":"fc_1","type":"function_call","call_id":"c1","name":"sh","arguments":"{\\"cmd\\":\\"ls\\"}","status":"in_progress"}]}}\n\n'
+            b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"fc_1","type":"function_call","call_id":"c1","name":"sh","arguments":"","status":"in_progress"}}\n\n'
+            b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"fc_1","type":"function_call","call_id":"c1","name":"sh","arguments":"{\\"cmd\\":\\"ls\\"}","status":"completed"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_t1","status":"completed","output":[{"id":"fc_1","type":"function_call","call_id":"c1","name":"sh","arguments":"{\\"cmd\\":\\"ls\\"}","status":"completed"}]}}\n\n',
+            False,
+        ),
+        (
+            "tool_added_clears_prior_input_rejected",
+            b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_t2","status":"in_progress","output":[{"id":"ct_1","type":"custom_tool_call","call_id":"c2","name":"patch","input":"diff","status":"in_progress"}]}}\n\n'
+            b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"ct_1","type":"custom_tool_call","call_id":"c2","name":"patch","input":"","status":"in_progress"}}\n\n'
+            b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"ct_1","type":"custom_tool_call","call_id":"c2","name":"patch","input":"diff","status":"completed"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_t2","status":"completed","output":[{"id":"ct_1","type":"custom_tool_call","call_id":"c2","name":"patch","input":"diff","status":"completed"}]}}\n\n',
+            False,
+        ),
+        (
+            "tool_added_clears_prior_code_rejected",
+            b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_t3","status":"in_progress","output":[{"id":"ci_1","type":"code_interpreter_call","container_id":"ctr_1","code":"print(1)","status":"in_progress"}]}}\n\n'
+            b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"ci_1","type":"code_interpreter_call","container_id":"ctr_1","code":"","status":"in_progress"}}\n\n'
+            b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"ci_1","type":"code_interpreter_call","container_id":"ctr_1","code":"print(1)","status":"completed"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_t3","status":"completed","output":[{"id":"ci_1","type":"code_interpreter_call","container_id":"ctr_1","code":"print(1)","status":"completed"}]}}\n\n',
+            False,
+        ),
+        (
+            "tool_added_omitting_arguments_allowed",
+            b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_t4","status":"in_progress","output":[{"id":"fc_4","type":"function_call","call_id":"c4","name":"sh","arguments":"{\\"cmd\\":\\"ls\\"}","status":"in_progress"}]}}\n\n'
+            b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"fc_4","type":"function_call","call_id":"c4","name":"sh","status":"in_progress"}}\n\n'
+            b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"fc_4","type":"function_call","call_id":"c4","name":"sh","arguments":"{\\"cmd\\":\\"ls\\"}","status":"completed"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_t4","status":"completed","output":[{"id":"fc_4","type":"function_call","call_id":"c4","name":"sh","arguments":"{\\"cmd\\":\\"ls\\"}","status":"completed"}]}}\n\n',
+            True,
+        ),
+    )
+    for label, payload, want_ok in cases:
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))
+        res = preflight._round_trip_http("https://proxy.invalid", "k", OPUS, f"preflight-r126-{label}", preflight.Deadline(5))
+        assert res["ok"] is want_ok, (label, res)
