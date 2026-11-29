@@ -4346,6 +4346,27 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
             b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_t7","status":"completed","output":[{"id":"fc_7","type":"function_call","call_id":"c7","name":"sh","arguments":"{}","status":"completed"}]}}\n\n',
             False,
         ),
+        (
+            "audio_delta_rewritten_as_output_text_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a1","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","item_id":"m_aud","output_index":0,"content_index":0,"delta":"AAAA"}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_a1","status":"completed","output":[{"id":"m_aud","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"rewritten"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "audio_transcript_delta_matching_output_audio_allowed",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a2","status":"in_progress"}}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","item_id":"m_aud2","output_index":0,"content_index":0,"delta":"hi"}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_a2","status":"completed","output":[{"id":"m_aud2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"}]}]}}\n\n',
+            True,
+        ),
+        (
+            "tool_added_clearing_bound_call_id_with_empty_or_null_rejected",
+            b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_c1","status":"in_progress","output":[{"id":"fc_c1","type":"function_call","call_id":"c1","name":"sh","arguments":"{}","status":"in_progress"}]}}\n\n'
+            b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"fc_c1","type":"function_call","call_id":"","name":"sh","status":"in_progress"}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_c1","status":"completed","output":[{"id":"fc_c1","type":"function_call","call_id":"c1","name":"sh","arguments":"{}","status":"completed"}]}}\n\n',
+            False,
+        ),
     )
     for label, payload, want_ok in cases:
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))

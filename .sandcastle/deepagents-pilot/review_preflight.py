@@ -3105,6 +3105,27 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 part_type_by_key.setdefault(skey, {})[ev_cidx] = "refusal"
                                                 refusal_done_by_key.setdefault(skey, {})[ev_cidx] = raw_r
                                             elif ev_type in (
+                                                "response.audio.delta",
+                                                "response.audio.done",
+                                                "response.audio.transcript.delta",
+                                                "response.audio.transcript.done",
+                                            ):
+                                                prev_pt = part_type_by_key.get(skey, {}).get(ev_cidx)
+                                                if (
+                                                    (prev_pt is not None and prev_pt != "output_audio")
+                                                    or ev_cidx in text_deltas_by_key.get(skey, {})
+                                                    or ev_cidx in text_done_by_key.get(skey, {})
+                                                    or ev_cidx in text_seed_by_key.get(skey, {})
+                                                    or ev_cidx in text_prefix_by_key.get(skey, {})
+                                                    or ev_cidx in refusal_deltas_by_key.get(skey, {})
+                                                    or ev_cidx in refusal_done_by_key.get(skey, {})
+                                                    or ev_cidx in refusal_seed_by_key.get(skey, {})
+                                                    or ev_cidx in refusal_prefix_by_key.get(skey, {})
+                                                ):
+                                                    detail = "SSE audio 事件与已有分片类型冲突"
+                                                    break
+                                                part_type_by_key.setdefault(skey, {})[ev_cidx] = "output_audio"
+                                            elif ev_type in (
                                                 "response.function_call_arguments.delta",
                                                 "response.mcp_call_arguments.delta",
                                                 "response.custom_tool_call_input.delta",

@@ -10638,10 +10638,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..664969f 100644
+index e69de29..d95bd10 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,16285 @@
+@@ -0,0 +1,16328 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12238,14 +12238,18 @@ index e69de29..664969f 100644
 +}
 +
 +type toolItemMeta struct {
-+	callID          string
-+	name            string
-+	serverLabel     string
-+	containerID     string
-+	hasValidAction  bool
-+	hasValidQueries bool
-+	hasValidResult  bool
-+	hasError        bool
++	callID             string
++	callIDPresent      bool
++	name               string
++	namePresent        bool
++	serverLabel        string
++	serverLabelPresent bool
++	containerID        string
++	containerIDPresent bool
++	hasValidAction     bool
++	hasValidQueries    bool
++	hasValidResult     bool
++	hasError           bool
 +}
 +
 +type toolPayloadField struct {
@@ -12695,9 +12699,13 @@ index e69de29..664969f 100644
 +	Phase            string                      `json:"phase"`
 +	Status           string                      `json:"status"`
 +	CallID           string                      `json:"call_id"`
++	CallIDPresent    bool                        `json:"-"`
 +	Name             string                      `json:"name"`
++	NamePresent      bool                        `json:"-"`
 +	ServerLabel      string                      `json:"server_label"`
++	ServerLabelPres  bool                        `json:"-"`
 +	ContainerID      string                      `json:"container_id"`
++	ContainerIDPres  bool                        `json:"-"`
 +	ArgsSHA          string                      `json:"-"`
 +	ArgsStr          string                      `json:"-"`
 +	ArgsIsStr        bool                        `json:"-"`
@@ -13219,7 +13227,12 @@ index e69de29..664969f 100644
 +				}
 +			}
 +		}
-+		itemMeta := toolItemMeta{callID: item.CallID, name: item.Name, serverLabel: item.ServerLabel, containerID: item.ContainerID}
++		itemMeta := toolItemMeta{
++			callID: item.CallID, callIDPresent: item.CallIDPresent,
++			name: item.Name, namePresent: item.NamePresent,
++			serverLabel: item.ServerLabel, serverLabelPresent: item.ServerLabelPres,
++			containerID: item.ContainerID, containerIDPresent: item.ContainerIDPres,
++		}
 +		itemArgs := toolPayloadField{sha: item.ArgsSHA, str: item.ArgsStr, isStr: item.ArgsIsStr}
 +		itemInput := toolPayloadField{sha: item.InputSHA, str: item.InputStr, isStr: item.InputIsStr}
 +		itemCode := toolPayloadField{sha: item.CodeSHA, str: item.CodeStr, isStr: item.CodeIsStr}
@@ -13806,13 +13819,21 @@ index e69de29..664969f 100644
 +}
 +
 +func extractItemToolFields(fields map[string]json.RawMessage) (meta toolItemMeta, args, input, code toolPayloadField, ok bool) {
++	_, callIDPresent := fields["call_id"]
++	_, namePresent := fields["name"]
++	_, serverLabelPresent := fields["server_label"]
++	_, containerIDPresent := fields["container_id"]
 +	callID, ok1 := exactOptionalString(fields, "call_id")
 +	name, ok2 := exactOptionalString(fields, "name")
 +	serverLabel, ok3 := exactOptionalString(fields, "server_label")
 +	containerID, ok4 := exactOptionalString(fields, "container_id")
 +	if !ok1 || !ok2 || !ok3 || !ok4 ||
 +		len(callID) > maxStrictIdentityBytes || len(name) > maxStrictIdentityBytes ||
-+		len(serverLabel) > maxStrictIdentityBytes || len(containerID) > maxStrictIdentityBytes {
++		len(serverLabel) > maxStrictIdentityBytes || len(containerID) > maxStrictIdentityBytes ||
++		(callID != "" && strings.TrimSpace(callID) != callID) ||
++		(name != "" && strings.TrimSpace(name) != name) ||
++		(serverLabel != "" && strings.TrimSpace(serverLabel) != serverLabel) ||
++		(containerID != "" && strings.TrimSpace(containerID) != containerID) {
 +		return toolItemMeta{}, toolPayloadField{}, toolPayloadField{}, toolPayloadField{}, false
 +	}
 +	args, okArgs := extractToolPayloadField(fields, "arguments")
@@ -13857,14 +13878,18 @@ index e69de29..664969f 100644
 +		hasItemError = true
 +	}
 +	return toolItemMeta{
-+		callID:          callID,
-+		name:            name,
-+		serverLabel:     serverLabel,
-+		containerID:     containerID,
-+		hasValidAction:  hasValidAction,
-+		hasValidQueries: hasValidQueries,
-+		hasValidResult:  hasValidResult,
-+		hasError:        hasItemError,
++		callID:             callID,
++		callIDPresent:      callIDPresent,
++		name:               name,
++		namePresent:        namePresent,
++		serverLabel:        serverLabel,
++		serverLabelPresent: serverLabelPresent,
++		containerID:        containerID,
++		containerIDPresent: containerIDPresent,
++		hasValidAction:     hasValidAction,
++		hasValidQueries:    hasValidQueries,
++		hasValidResult:     hasValidResult,
++		hasError:           hasItemError,
 +	}, args, input, code, true
 +}
 +
@@ -13965,9 +13990,13 @@ index e69de29..664969f 100644
 +			Phase:            phase,
 +			Status:           status,
 +			CallID:           meta.callID,
++			CallIDPresent:    meta.callIDPresent,
 +			Name:             meta.name,
++			NamePresent:      meta.namePresent,
 +			ServerLabel:      meta.serverLabel,
++			ServerLabelPres:  meta.serverLabelPresent,
 +			ContainerID:      meta.containerID,
++			ContainerIDPres:  meta.containerIDPresent,
 +			ArgsSHA:          argsField.sha,
 +			ArgsStr:          argsField.str,
 +			ArgsIsStr:        argsField.isStr,
@@ -15374,23 +15403,27 @@ index e69de29..664969f 100644
 +}
 +
 +func (t *strictStreamTracker) recordToolMeta(canonKey string, meta toolItemMeta) bool {
-+	if canonKey == "" || (meta.callID == "" && meta.name == "" && meta.serverLabel == "" && meta.containerID == "") {
++	if canonKey == "" || (!meta.callIDPresent && !meta.namePresent && !meta.serverLabelPresent && !meta.containerIDPresent &&
++		meta.callID == "" && meta.name == "" && meta.serverLabel == "" && meta.containerID == "") {
 +		return true
 +	}
 +	prev, exists := t.toolMetaByKey[canonKey]
++	if prev.callID != "" && (meta.callIDPresent || meta.callID != "") && prev.callID != meta.callID {
++		return false
++	}
++	if prev.name != "" && (meta.namePresent || meta.name != "") && prev.name != meta.name {
++		return false
++	}
++	if prev.serverLabel != "" && (meta.serverLabelPresent || meta.serverLabel != "") && prev.serverLabel != meta.serverLabel {
++		return false
++	}
++	if prev.containerID != "" && (meta.containerIDPresent || meta.containerID != "") && prev.containerID != meta.containerID {
++		return false
++	}
++	if meta.callID == "" && meta.name == "" && meta.serverLabel == "" && meta.containerID == "" {
++		return true
++	}
 +	if !exists && len(t.toolMetaByKey) >= maxTrackedOutputItems {
-+		return false
-+	}
-+	if prev.callID != "" && meta.callID != "" && prev.callID != meta.callID {
-+		return false
-+	}
-+	if prev.name != "" && meta.name != "" && prev.name != meta.name {
-+		return false
-+	}
-+	if prev.serverLabel != "" && meta.serverLabel != "" && prev.serverLabel != meta.serverLabel {
-+		return false
-+	}
-+	if prev.containerID != "" && meta.containerID != "" && prev.containerID != meta.containerID {
 +		return false
 +	}
 +	if meta.callID != "" {
@@ -16674,7 +16707,12 @@ index e69de29..664969f 100644
 +					c.taintStreamAnomaly()
 +					return
 +				}
-+				itemMeta := toolItemMeta{callID: item.CallID, name: item.Name, serverLabel: item.ServerLabel, containerID: item.ContainerID}
++				itemMeta := toolItemMeta{
++			callID: item.CallID, callIDPresent: item.CallIDPresent,
++			name: item.Name, namePresent: item.NamePresent,
++			serverLabel: item.ServerLabel, serverLabelPresent: item.ServerLabelPres,
++			containerID: item.ContainerID, containerIDPresent: item.ContainerIDPres,
++		}
 +				itemArgs := toolPayloadField{sha: item.ArgsSHA, str: item.ArgsStr, isStr: item.ArgsIsStr}
 +				itemInput := toolPayloadField{sha: item.InputSHA, str: item.InputStr, isStr: item.InputIsStr}
 +				itemCode := toolPayloadField{sha: item.CodeSHA, str: item.CodeStr, isStr: item.CodeIsStr}
@@ -17724,7 +17762,12 @@ index e69de29..664969f 100644
 +							c.taintStreamAnomaly()
 +							return
 +						}
-+						itemMeta := toolItemMeta{callID: item.CallID, name: item.Name, serverLabel: item.ServerLabel, containerID: item.ContainerID}
++						itemMeta := toolItemMeta{
++			callID: item.CallID, callIDPresent: item.CallIDPresent,
++			name: item.Name, namePresent: item.NamePresent,
++			serverLabel: item.ServerLabel, serverLabelPresent: item.ServerLabelPres,
++			containerID: item.ContainerID, containerIDPresent: item.ContainerIDPres,
++		}
 +						itemArgs := toolPayloadField{sha: item.ArgsSHA, str: item.ArgsStr, isStr: item.ArgsIsStr}
 +						itemInput := toolPayloadField{sha: item.InputSHA, str: item.InputStr, isStr: item.InputIsStr}
 +						itemCode := toolPayloadField{sha: item.CodeSHA, str: item.CodeStr, isStr: item.CodeIsStr}
@@ -17893,7 +17936,7 @@ index e69de29..664969f 100644
 +			}
 +		case "response.function_call_arguments.done", "response.mcp_call_arguments.done":
 +			if !frame.hasEvArgs ||
-+				(frame.evName != "" && !t.recordToolMeta(canonKey, toolItemMeta{name: frame.evName})) ||
++				(frame.evName != "" && !t.recordToolMeta(canonKey, toolItemMeta{name: frame.evName, namePresent: true})) ||
 +				!t.recordToolPayloadFinal(canonKey, "arguments", toolPayloadField{sha: "str:" + sha256Hex(frame.evArgs), str: frame.evArgs, isStr: true}) {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
@@ -26928,10 +26971,10 @@ index e69de29..664969f 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..6443050 100644
+index e69de29..54127a7 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22552 @@
+@@ -0,0 +1,22590 @@
 +package preflightreceipt
 +
 +import (
@@ -49481,6 +49524,44 @@ index e69de29..6443050 100644
 +		}
 +		if !ValidateLegacySSEEvent("response.completed", true, []byte(`{"type":"response.completed","sequence_number":9223372036854775807}`)) {
 +			t.Fatalf("ValidateLegacySSEEvent rejected valid int64 max sequence_number")
++		}
++
++		// Astra P1 (PR #2280 R128): explicit empty/null tool metadata (call_id/name) in output_item.added
++		// after an in_progress snapshot already bound it MUST taint/reject, while omitting the field remains allowed.
++		st19Empty, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550024", "11111111-2222-4333-8444-555555559824", [][2]string{
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_120_24","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"fc24","type":"function_call","call_id":"c24","name":"sh","arguments":"{}","status":"in_progress"}]}}`},
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc24","type":"function_call","call_id":"","name":"sh","status":"in_progress"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_24","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc24","type":"function_call","call_id":"c24","name":"sh","arguments":"{}","status":"completed"}]}}`},
++		})
++		if st19Empty != SealRejected {
++			t.Fatalf("added clearing bound call_id with empty string = %v, want SealRejected", st19Empty)
++		}
++		st19Null, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550025", "11111111-2222-4333-8444-555555559825", [][2]string{
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_120_25","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"fc25","type":"function_call","call_id":"c25","name":"sh","arguments":"{}","status":"in_progress"}]}}`},
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc25","type":"function_call","call_id":null,"name":"sh","status":"in_progress"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_25","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc25","type":"function_call","call_id":"c25","name":"sh","arguments":"{}","status":"completed"}]}}`},
++		})
++		if st19Null != SealRejected {
++			t.Fatalf("added clearing bound call_id with null = %v, want SealRejected", st19Null)
++		}
++		st19Omit, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550026", "11111111-2222-4333-8444-555555559826", [][2]string{
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_120_26","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"fc26","type":"function_call","call_id":"c26","name":"sh","arguments":"{}","status":"in_progress"}]}}`},
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc26","type":"function_call","name":"sh","status":"in_progress"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_26","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc26","type":"function_call","call_id":"c26","name":"sh","arguments":"{}","status":"completed"}]}}`},
++		})
++		if st19Omit != SealOK {
++			t.Fatalf("added omitting bound call_id = %v, want SealOK", st19Omit)
++		}
++
++		// Astra P2 (PR #2280 R128): audio delta at content_index 0 rewritten as output_text in response.completed
++		// MUST reject on both Go and Python.
++		st20AudioText, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550027", "11111111-2222-4333-8444-555555559827", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_27","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","item_id":"m_aud","output_index":0,"content_index":0,"delta":"AAAA"}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_27","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_aud","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"rewritten"}]}]}}`},
++		})
++		if st20AudioText != SealRejected {
++			t.Fatalf("audio delta rewritten as output_text = %v, want SealRejected", st20AudioText)
 +		}
 +	})
 +}
