@@ -169,9 +169,9 @@ private def gate3 (entries : Array FM.Entry) (derived : NameSet) : MetaM UInt32 
 public unsafe def main (args : List String) : IO UInt32 := do
   let gate :: modules := args | return 2
   Lean.initSearchPath (← Lean.findSysroot)
-  if gate == "headers" || gate == "shape" || gate == "shape-plan" then
+  if gate == "headers" || gate == "shape" || gate == "shape-plan" || gate == "shape-closure" then
     try return ← (if gate == "headers" then FM.headers else if gate == "shape" then FM.Shape.shape
-        else FM.Shape.plan) modules
+        else if gate == "shape-plan" then FM.Shape.plan else FM.Shape.closure) modules
     catch err =>
       IO.eprintln err.toString
       return 2

@@ -389,6 +389,10 @@ private def metadataIfPresent (path : System.FilePath) : IO (Option IO.FS.Metada
 
 /-- 与 Lean 的 .olean 查找顺序相同，保留实际的 I/O 错误。 -/
 private def cachedOLean (search : SearchPath) (mod : Name) : IO (Option System.FilePath) := do
+  if mod.isAnonymous || mod.components.any (fun n =>
+      let part := n.toString (escape := false)
+      part.isEmpty || part == "." || part == ".." || part.contains '/' || part.contains '\x00') then
+    throw (IO.userError s!"缓存中的导入名不能映射为模块路径：{mod}")
   for dir in search do
     let root := dir / mod.getRoot.toString (escape := false)
     if (← metadataIfPresent root).any (·.type == .dir) ||
@@ -404,16 +408,58 @@ private def cachedOLean (search : SearchPath) (mod : Name) : IO (Option System.F
 
 private def toolchainRoots : List Name := [`Init, `Std, `Lean, `Lake]
 
+private def checkResolved (sysroot : String) (checkExternal : String → String → IO Unit)
+    (mod : Name) (path : System.FilePath) : IO String := do
+  let real := (← IO.FS.realPath path).toString
+  if toolchainRoots.contains mod.getRoot then
+    unless real.startsWith (sysroot ++ "/") do
+      throw (IO.userError s!"工具链模块 {mod} 的缓存不在 LEAN_SYSROOT：{real}")
+  else
+    checkExternal mod.toString real
+  return real
+
+private def expectVerified (verified : Std.HashMap String String) (lib real : String) : IO Unit := do
+  unless verified[lib]? == some real do
+    throw (IO.userError s!"非工具链模块 {lib} 的缓存未经本轮 Lake 核验：{real}")
+
+private def oleanHeader : ByteArray := Id.run do
+  let padded (s : String) (width : Nat) :=
+    s.toUTF8 ++ ByteArray.mk (Array.replicate (width - s.utf8ByteSize) 0)
+  return ("olean".toUTF8.push 2 |>.push 1) ++ padded Lean.versionString 33 ++ padded Lean.githash 41
+
+private def checkModuleHeader (path : System.FilePath) : IO Unit := do
+  let handle ← IO.FS.Handle.mk path .read
+  unless (← handle.read oleanHeader.size.toUSize).data == oleanHeader.data do
+    throw (IO.userError s!"预编译 .olean 魔数、Lean 版本或 githash 与工具链不符：{path}")
+
+/-- 只读取主 .olean 的导入表；不导入环境、不读伴生部件、不运行初始化器。
+    传递层保守遍历所有公开、私有与 meta 边，覆盖形状解析及后续构建的加载级别。 -/
+private def walkClosure (search : SearchPath) (sysroot : String)
+    (checkExternal : String → String → IO Unit) (libs : List String) (allowMissingEntry : Bool)
+    (visit : Name → System.FilePath → String → IO Unit) : IO Unit := do
+  let mut todo := #[((`Init : Name), true)] ++ libs.toArray.map (fun lib => (lib.toName, !allowMissingEntry))
+  let mut seen : NameHashSet := {}
+  let mut cursor := 0
+  while h : cursor < todo.size do
+    let (mod, required) := todo[cursor]
+    cursor := cursor + 1
+    if seen.contains mod then continue
+    let some path ← cachedOLean search mod
+      | if required then throw (IO.userError s!"传递导入 {mod} 缺少预编译 .olean") else continue
+    let real ← checkResolved sysroot checkExternal mod path
+    visit mod path real
+    checkModuleHeader path
+    let (data, _) ← Lean.readModuleData path
+    seen := seen.insert mod
+    for imp in data.imports do
+      unless seen.contains imp.module do
+        todo := todo.push (imp.module, true)
+
 private def libraryMissing (search sources : SearchPath) (dynamicLayout : Bool) (sysroot : String)
     (verified : Std.HashMap String String) (lib : String) : IO Bool := do
   let mod := lib.toName
   if let some path ← cachedOLean search mod then
-    let real := (← IO.FS.realPath path).toString
-    if toolchainRoots.contains mod.getRoot then
-      unless real.startsWith (sysroot ++ "/") do
-        throw (IO.userError s!"工具链模块 {lib} 的缓存不在 LEAN_SYSROOT：{real}")
-    else unless verified[lib]? == some real do
-      throw (IO.userError s!"非工具链模块 {lib} 的缓存未经本轮 Lake 核验：{real}")
+    let _ ← checkResolved sysroot (expectVerified verified) mod path
     return false
   if verified.contains lib then
     throw (IO.userError s!"本轮 Lake 已核验的模块 {lib} 不在形状搜索路径中")
@@ -430,9 +476,31 @@ private def libraryMissing (search sources : SearchPath) (dynamicLayout : Bool) 
     throw (IO.userError s!"CACHE_LAYOUT: 无法确定 {mod.getRoot} 的钉选源码根，不能判定 {mod} 是否存在")
   return true
 
-private def packagesFault (err : IO.Error) : IO UInt32 := do
-  IO.println <| (Json.arr #[toJson "fault", toJson "shape", toJson "PACKAGES", toJson err.toString]).compress
+private def packagesFault (err : IO.Error) (command : String := "shape") : IO UInt32 := do
+  IO.println <| (Json.arr #[toJson "fault", toJson command, toJson "PACKAGES", toJson err.toString]).compress
   return 2
+
+public def closure (args : List String) : IO UInt32 := do
+  let ["--manifest", file] := args | throw (IO.userError "形状闭包需要一份清单")
+  let value ← FM.readManifest file
+  let .ok libs := value.getObjVal? "libs" | throw (IO.userError "形状闭包缺 libs")
+  let .ok caches := value.getObjVal? "caches" | throw (IO.userError "形状闭包缺 caches")
+  let libs := (← FM.manifestStrings libs).toList
+  let caches ← FM.manifestStrings caches
+  let rows ← IO.mkRef (#[] : Array Json)
+  let result ← (do
+    let search ← searchPathRef.get
+    let sysroot := (← IO.FS.realPath (← Lean.findSysroot)).toString
+    walkClosure search sysroot (fun lib real =>
+      unless caches.any (fun root => real.startsWith (root ++ "/")) do
+        throw (IO.userError s!"非工具链模块 {lib} 的缓存不在 Lake 缓存目录：{real}"))
+      libs true (fun mod path real => rows.modify (·.push (Json.arr #[
+        toJson "module", toJson mod.toString, toJson path.toString, toJson real])))).toBaseIO
+  if let .error err := result then return ← packagesFault err "shape-closure"
+  for row in ← rows.get do
+    IO.println row.compress
+  IO.println <| (Json.arr #[toJson "result", toJson "shape-closure", toJson "green", toJson libs.length]).compress
+  return 0
 
 /--
 `shape <库模块>... -- <模块> <路径> ...`：每个文件一行 `["file", 路径, 模块, 命令数]`；每个派生目标类语法节点
@@ -453,7 +521,7 @@ public unsafe def shape (args : List String) : IO UInt32 := do
       let mut verified : Std.HashMap String String := {}
       for (name, json) in paths.toList do
         let .ok path := json.getStr? | throw bad
-        unless libs.contains name && path.startsWith "/" do throw bad
+        unless !name.isEmpty && path.startsWith "/" do throw bad
         verified := verified.insert name path
       pure (libs, ← FM.manifestFiles files, verified)
     | _ => do
@@ -481,6 +549,10 @@ public unsafe def shape (args : List String) : IO UInt32 := do
       emitFinding "shape" path "1" "SHAPE_IMPORT" s!"钉选库里没有这些模块：{missing}"
     IO.println <| (Json.arr #[toJson "result", toJson "shape", toJson "red", toJson files.length]).compress
     return 1
+  let closureResult ← (do
+    let sysroot := (← IO.FS.realPath (← Lean.findSysroot)).toString
+    walkClosure search sysroot (expectVerified verified) libs false (fun _ _ _ => pure ())).toBaseIO
+  if let .error err := closureResult then return ← packagesFault err
   enableInitializersExecution
   let loadResult ← (importModules imports {} (loadExts := true) (level := .exported)).toBaseIO
   if let .error err := loadResult then return ← packagesFault err
