@@ -204,10 +204,18 @@ def registration_order(targets: list[dict], *, allow_reserved_gaps: bool = False
     return {target["run_id"]: target["registration_seq"] for target in targets}
 
 
-def _reservation(target: dict) -> dict:
+def _single_phase_reservation(target: dict) -> dict:
     return {key: target[key] for key in ("repository_id", "pr_number", "run_id", "registration_seq")} | {
         "patch_id": target.get("patch_id", ""),
     }
+
+
+def _reservation(target: dict) -> dict:
+    return {**_single_phase_reservation(target), "base_sha": target["base_sha"], "head_sha": target["head_sha"]}
+
+
+def _registration_commit(target: dict, raw: bytes) -> dict:
+    return {**_reservation(target), "target_digest": "sha256:" + hashlib.sha256(raw).hexdigest()}
 
 
 def _legacy_seal(number: int, originals: dict[str, str]) -> dict:
@@ -222,6 +230,7 @@ class Registration:
     legacy: dict[str, str]
     seal: dict | None
     reservations: list[dict]
+    commits: list[dict]
 
     def order(self) -> dict[str, int]:
         if self.seal is None and self.legacy and len(self.targets) != 1:
@@ -1006,11 +1015,9 @@ class ExternalReview:
         target = self._frozen(load_target(self.gateway, number, expected_head_sha,
                                           require_non_draft=require_non_draft), attempt)
         folder = self.state_root / "runs" / target.key
-        # 以有效 target.json 判断是否已登记；只有账本预留、尚未落下 target.json 时仍须准入。
+        # 部署准入可能耗时，放在锁外；是否已正式登记，仍由锁内账本和原件共同决定。
         if not (folder / "target.json").exists():
             planned = self.reusable(target) is not None
-            if not planned:
-                self.admit_space(target)
             target = replace(target, reuse_planned=planned)
         with self._pr_lock(target.pr_number):
             registration = self._registration(number)
@@ -1024,6 +1031,8 @@ class ExternalReview:
                     raise IdentityError("已有登记与预期 head 不符")
                 return previous
             self._require_sealed(registration)
+            if not target.reuse_planned:
+                self.admit_space(target)
             current = load_target(self.gateway, number, expected_head_sha, require_non_draft=require_non_draft)
             if (any(getattr(target, key) != value for key, value in current.items())
                     or self._merge_base(current) != target.merge_base_sha):
@@ -1042,7 +1051,10 @@ class ExternalReview:
                 _mkdir_durable(folder.parent)
                 _fsync_dir(self.state_root)  # runs 可能由另一 PR 刚创建。
                 with _lock(folder):
-                    _save(folder / "target.json", asdict(target))
+                    path = folder / "target.json"
+                    _save(path, asdict(target))
+                    registration.commits.append(_registration_commit(asdict(target), _read_bytes(path)))
+                    self._save_registration(number, registration)  # target 与父目录已同步，才提交登记。
         return target
 
     def _merge_base(self, data: dict[str, Any]) -> str:
@@ -1824,10 +1836,26 @@ class ExternalReview:
 
     def _registration(self, number: int) -> Registration:
         try:
+            if number <= 0:
+                raise ValueError("PR 号必须是正整数")
             path = self._registration_path(number)
             ledger = _read(path) if os.path.lexists(path) else None
             targets, legacy = {}, {}
-            for path in self._target_paths(number):
+            originals = {}
+            root = self.state_root / "runs"
+            try:
+                folders = sorted(p for p in root.iterdir() if p.match(f"r*-p{number}-*"))
+            except FileNotFoundError:
+                folders = []
+            for folder in folders:
+                if folder.is_symlink() or not folder.is_dir():
+                    raise NeedsReconcile("PR 登记目录身份无效")
+                path = folder / "target.json"
+                if not os.path.lexists(path):
+                    # mkdir/取锁后中断可留空壳；其余任何痕迹（含未完成的 target 临时文件）均须对账。
+                    if any(p.name != "owner.lock" or p.is_symlink() or not p.is_file() for p in folder.iterdir()):
+                        raise NeedsReconcile("PR run 留有痕迹却缺少登记原件")
+                    continue
                 raw = _read_bytes(path)
                 target = _parse_record(raw)
                 binding = ReviewTarget(**target)
@@ -1837,34 +1865,54 @@ class ExternalReview:
                 targets[path] = target
                 if "registration_seq" not in target:
                     legacy[path.parent.name] = hashlib.sha256(raw).hexdigest()
+                else:
+                    originals[binding.run_id] = raw
             ids = [target["run_id"] for target in targets.values()]
             if len(ids) != len(set(ids)):
                 raise NeedsReconcile("PR 登记缺唯一 run 身份")
             numbered = [target for target in targets.values() if "registration_seq" in target]
+            registration_order(numbered, allow_reserved_gaps=ledger is not None)
+            numbered.sort(key=lambda t: t["registration_seq"])
+            commits = [_registration_commit(t, originals[t["run_id"]]) for t in numbered]
             if ledger is None:
                 # 兼容已上线的有序登记；只在首次写账前从可证连续的原件建立水位。
-                registration_order(numbered)
-                reservations = [_reservation(t) for t in sorted(numbered, key=lambda t: t["registration_seq"])]
-                return Registration(targets, legacy, None, reservations)
+                return Registration(targets, legacy, None, [_reservation(t) for t in numbered], commits)
             seal = ledger["legacy_seal"]
             if seal != (_legacy_seal(number, legacy) if legacy else None):
                 raise NeedsReconcile("旧登记原件集合与封存基线不符")
             reservations = ledger["reservations"]
             if not isinstance(reservations, list):
                 raise NeedsReconcile("PR 登记账本水位无效")
+            two_phase = "commits" in ledger
+            shape = _reservation if two_phase else _single_phase_reservation
             index = {}
             for seq, entry in enumerate(reservations, 1):
-                if (not isinstance(entry, dict) or entry != _reservation(entry)
+                if (not isinstance(entry, dict) or entry != shape(entry)
                         or type(entry["registration_seq"]) is not int or entry["registration_seq"] != seq
-                        or type(entry["repository_id"]) is not int or entry["pr_number"] != number
+                        or type(entry["repository_id"]) is not int or type(entry["pr_number"]) is not int
+                        or entry["pr_number"] != number
                         or not isinstance(entry["patch_id"], str) or not isinstance(entry["run_id"], str)
                         or not entry["run_id"] or entry["run_id"] in index):
                     raise NeedsReconcile("PR 登记账本身份或水位无效")
+                if two_phase:
+                    parse_sha(entry["base_sha"])
+                    parse_sha(entry["head_sha"])
                 index[entry["run_id"]] = entry
+            if not two_phase:
+                # 单阶段旧账的空号无法证明从未登记；只接受每个预留都有原件的完整旧账，
+                # 下一次锁内写账时原样保序并固化这些原件的摘要。
+                registration_order(numbered)
+                if reservations != [_single_phase_reservation(t) for t in numbered]:
+                    raise NeedsReconcile("单阶段 PR 登记账的原件不完整")
+                return Registration(targets, legacy, seal, [_reservation(t) for t in numbered], commits)
             for target in numbered:
-                if type(target["registration_seq"]) is not int or index.get(target["run_id"]) != _reservation(target):
+                if index.get(target["run_id"]) != _reservation(target):
                     raise NeedsReconcile("PR 登记序号或原件与预留不符")
-            return Registration(targets, legacy, seal, reservations)
+            if ledger["commits"] != commits or any(
+                    type(entry[key]) is not int for entry in ledger["commits"]
+                    for key in ("registration_seq", "repository_id", "pr_number")):
+                raise NeedsReconcile("PR 登记提交与原件集合或摘要不符")
+            return Registration(targets, legacy, seal, reservations, commits)
         except (OSError, ValueError, KeyError, TypeError, IdentityError) as error:
             if isinstance(error, NeedsReconcile):
                 raise
@@ -1876,7 +1924,8 @@ class ExternalReview:
         # 外层目录可能刚由另一 PR 建立；本次水位提交也要保证这条目录链存在。
         _fsync_dir(self.state_root.parent)
         _fsync_dir(self.state_root)
-        _save(path, {"legacy_seal": registration.seal, "reservations": registration.reservations})
+        _save(path, {"legacy_seal": registration.seal, "reservations": registration.reservations,
+                     "commits": registration.commits})
 
     @staticmethod
     def _require_sealed(registration: Registration) -> None:

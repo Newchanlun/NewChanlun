@@ -1477,9 +1477,18 @@ def test_block_on_legacy_run_without_patch_id_still_vetoes_reuse(lane, env, monk
 
 
 def test_interrupted_registration_without_target_json_is_still_admitted(lane, monkeypatch):
-    target = lane.target(1810, 1)
+    save = module._save
+    def interrupted(path, value):
+        if path.name == "target.json":
+            raise OSError("before target write")
+        save(path, value)
+    with monkeypatch.context() as fault:
+        fault.setattr(module, "_save", interrupted)
+        with pytest.raises(OSError, match="before target write"):
+            lane.target(1810, 1)
+    target = lane._frozen(module.load_target(lane.gateway, 1810), 1)
     folder = lane.state_root / "runs" / target.key
-    (folder / "target.json").unlink()  # _lock 已建目录、target.json 未写时中断
+    assert {p.name for p in folder.iterdir()} == {"owner.lock"}
     monkeypatch.setattr(module.shutil, "disk_usage", lambda path: SimpleNamespace(free=1))
     with pytest.raises(IdentityError, match="未登记 attempt"):
         lane.review_pr(1810)
@@ -2548,6 +2557,7 @@ def test_migration_of_contractless_legacy_target_checks_dispatched_prompt(lane, 
     target = json.loads((folder / "target.json").read_text())
     target["review_contract"] = ""
     (folder / "target.json").write_text(json.dumps(target))
+    lane._registration_path(1810).unlink()  # 模拟旧 controller，而不是改写已提交摘要所绑定的原件。
     git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")
     original = module.PROMPT
     monkeypatch.setattr(module, "PROMPT", original + "\n新增一条审查要求")
@@ -2982,6 +2992,7 @@ def test_registration_syncs_ledger_before_run_directory_failure_and_never_reuses
             ledger_sync = [_inode(ledger), _inode(ledger.parent)]
             assert any(calls[i:i + 2] == ledger_sync for i in range(len(calls) - 1))
             assert module._read(ledger)["reservations"][0]["registration_seq"] == 1
+            assert module._read(ledger)["commits"] == []
             raise OSError("injected run mkdir failure")
         return mkdir(path)
 
@@ -2996,7 +3007,67 @@ def test_registration_syncs_ledger_before_run_directory_failure_and_never_reuses
     target = restarted.target(1810, 1)
     path = restarted.state_root / "runs" / target.key / "target.json"
     assert target.registration_seq == 2
-    assert calls[-6:] == [_inode(ledger), _inode(ledger.parent), _inode(restarted.state_root),
-                          _inode(path.parent.parent), _inode(path), _inode(path.parent)]
+    assert calls[-8:] == [_inode(restarted.state_root), _inode(path.parent.parent), _inode(path), _inode(path.parent),
+                          _inode(restarted.state_root.parent), _inode(restarted.state_root), _inode(ledger), _inode(ledger.parent)]
+    assert module._read(ledger)["commits"] == [module._registration_commit(asdict(target), path.read_bytes())]
     assert restarted.registration_status(1810)[1] == {target.run_id: 2}
     assert restarted.target(1810, 2).registration_seq == 3
+
+
+@pytest.mark.parametrize("ledger_format", ["committed", "reserved", "no-ledger"])
+def test_lost_target_with_block_receipt_never_reuses_previous_pass(lane, env, ledger_format):
+    first = lane.review_pr(1810)
+    second = lane.target(1810, 2)
+    worker = lane.state_root / "runs" / second.key / MODELS[0]
+    worker.mkdir()
+    module._save(worker / "receipt.json", {"result": {"status": "blocked", "summary": "VERDICT: BLOCK"}})
+    ledger = lane._registration_path(1810)
+    if ledger_format == "reserved":
+        record = module._read(ledger)
+        record["commits"].pop()
+        module._save(ledger, record)
+    elif ledger_format == "no-ledger":
+        ledger.unlink()
+    (worker.parent / "target.json").unlink()
+    _advance_main(lane, env)
+    target = lane._frozen(module.load_target(lane.gateway, 1810), 1)
+    assert target.patch_id == first["target"]["patch_id"]
+    assert lane.reuse_source(target) is None
+    with pytest.raises(module.NeedsReconcile):
+        lane.review_pr(1810)
+    assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("damage", ["invalid-json", "digest-mismatch", "missing-commit", "old-ledger-gap"])
+def test_committed_target_needs_exact_original(lane, damage):
+    target = lane.target(1810, 1)
+    path = lane.state_root / "runs" / target.key / "target.json"
+    ledger = lane._registration_path(1810)
+    if damage == "invalid-json":
+        path.write_text("{")
+    elif damage == "digest-mismatch":
+        path.write_bytes(path.read_bytes() + b"\n")
+    elif damage == "missing-commit":
+        record = module._read(ledger)
+        record["commits"].clear()
+        module._save(ledger, record)
+    elif damage == "old-ledger-gap":
+        old = {k: getattr(target, k) for k in ("repository_id", "pr_number", "run_id", "registration_seq", "patch_id")}
+        module._save(ledger, {"legacy_seal": None, "reservations": [old]})
+        path.unlink()
+    with pytest.raises(module.NeedsReconcile):
+        lane.registration_status(1810)
+    assert lane.gateway.sent == []
+
+
+def test_complete_single_phase_ledger_migrates_without_rewriting_original(lane):
+    first = lane.target(1810, 1)
+    path = lane.state_root / "runs" / first.key / "target.json"
+    original = path.read_bytes()
+    ledger = lane._registration_path(1810)
+    module._save(ledger, {"legacy_seal": None, "reservations": [module._single_phase_reservation(asdict(first))]})
+    assert lane.registration_status(1810)[1] == {first.run_id: 1}
+    second = lane.target(1810, 2)
+    assert path.read_bytes() == original
+    assert module._read(ledger)["commits"][0] == module._registration_commit(asdict(first), original)
+    assert lane.registration_status(1810)[1] == {first.run_id: 1, second.run_id: 2}

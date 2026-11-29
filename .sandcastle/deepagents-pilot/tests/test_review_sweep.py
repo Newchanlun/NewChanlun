@@ -59,7 +59,13 @@ class FakeGitHub:
         return {k: v for k, v in self.checks_by_head.get(state["head"], {}).items() if bindings.get(k)}
 
     def review_status(self, number, state, runs, publisher):
-        return self.checks(number, state, {"deepagents/review": publisher[0]}, runs).get("deepagents/review")
+        configured = self.checks_by_head.get(state["head"], {})
+        if "deepagents/review" in configured:
+            return configured["deepagents/review"]
+        cli = module.GhCli()
+        cli._bots[publisher] = self.lane.gateway.bot
+        return cli._review_check(number, {"repository_id": module.REPOSITORY_ID, **state},
+                                 self.lane.gateway.statuses(state["head"]), runs, publisher)
 
     def required_checks(self):
         return dict(self.required)
@@ -1317,7 +1323,7 @@ def test_plist_flags_withdraw_then_dispatch_on_next_clean_round_without_put(lane
         cli.main(argv + flags)
     assert lane.gateway.sent == [] and host.spawned == []
     assert "auto-merge-disabled-pre-cutover" in capsys.readouterr().out
-    assert wire == [("pr", "merge", "1810", "-R", api.repository, "--disable-auto")]
+    assert wire == [("pr", "merge", "1810", "-R", f"github.com/{api.repository}", "--disable-auto")]
     github.states[1810] = {"auto_merge": False}
     (lane.state_root / "sweep" / "serve-round.last").unlink()
     with pytest.raises(_StopServe):
@@ -1571,7 +1577,8 @@ def test_second_pr_read_timeout_withdraws_even_when_first_read_was_unarmed(lane,
 def test_native_auto_merge_is_withdrawn_for_sensitive_pr_even_without_legacy_flag(lane):
     sweep, _, github = make(lane)
     github.files[1810] = [{"filename": ".env"}]
-    assert any(a["action"] == "needs-human-confirm" for a in sweep.tick())
+    github.states[1810] = {"auto_merge": True}
+    assert all(a["action"] != "needs-human-confirm" for a in sweep.tick())
     assert github.calls == [("disable", 1810)]
 
 
@@ -1790,7 +1797,7 @@ def test_ghcli_has_only_auto_merge_withdrawal_write():
     cli._gh = lambda *args: sent.append(args) or ""
     assert not hasattr(cli, "merge") and not hasattr(cli, "update_branch")
     cli.disable_auto_merge(5)
-    assert sent == [("pr", "merge", "5", "-R", cli.repository, "--disable-auto")]
+    assert sent == [("pr", "merge", "5", "-R", f"github.com/{cli.repository}", "--disable-auto")]
 
 
 def test_fetch_failure_is_an_unreadable_source_and_never_reviewed(lane, tmp_path):
@@ -1888,7 +1895,7 @@ def test_native_auto_merge_residue_blocks_new_review_and_publication_until_next_
 def test_gh_reads_allow_auto_merge_and_only_trusts_explicit_false(monkeypatch, payload, allowed):
     cli = module.GhCli("Newchanlun/NewChanlun")
     calls = []
-    monkeypatch.setattr(cli, "_gh", lambda *args: calls.append(args) or json.dumps(payload))
+    monkeypatch.setattr(cli, "_gh", lambda *args: calls.append(args) or json.dumps({"id": module.REPOSITORY_ID, **payload}))
     assert cli.allow_auto_merge() is allowed and calls == [("api", "repos/Newchanlun/NewChanlun")]
 
 
@@ -2098,6 +2105,7 @@ def transition(lane, monkeypatch):
     records = [record]
     monkeypatch.setattr(github, "pr", cli.pr)
     monkeypatch.setattr(github, "checks", cli.checks)
+    _wire_status(monkeypatch, github, cli)
     monkeypatch.setattr(lane, "registration_status", lambda number: (
         records, module.external_review.registration_order([r["target"] for r in records])))
     monkeypatch.setattr(cli, "_gh", _gh_fake([status], checks, puts=puts, state=state))
@@ -2343,7 +2351,7 @@ def test_fallback_publication_is_reconciled_but_never_a_merge_gate(lane, monkeyp
 @pytest.mark.parametrize("file_error", [_raise, _hang])
 def test_overwritten_publication_still_needs_reconciliation_when_file_inventory_fails(lane, monkeypatch, file_error):
     lane.review_pr(1810)
-    sweep, host, github = make(lane, run=False)
+    sweep, host, github = make(lane, run=False, auto_merge=True)
     originals = [{**row, "creator": {"login": REVIEW_BOT, "type": "Bot"},
                   "created_at": STAMP, "updated_at": STAMP} for row in lane.gateway.rows]
     overwritten = {**originals[0], "id": originals[0]["id"] + 1, "creator": {"login": "other[bot]", "type": "Bot"}}
@@ -2521,7 +2529,7 @@ def test_first_scan_second_page_failure_withdraws_first_page_mount_without_dispa
 
 
 def test_detail_remount_invalidates_successful_first_withdraw_before_evidence_timeout(lane, monkeypatch):
-    sweep, host, github = make(lane, run=False)
+    sweep, host, github = make(lane, run=False, auto_merge=True)
     lane.gateway.pr["auto_merge"] = {}
     github.states[1810] = {"auto_merge": True}
 
@@ -3319,7 +3327,7 @@ def test_legacy_seal_binds_entire_original_inventory(lane, change):
             path.write_bytes(originals[path] + b"\n")
 
     change_original()
-    with pytest.raises(module.external_review.NeedsReconcile, match="摘要"):
+    with pytest.raises(module.external_review.NeedsReconcile, match="摘要|缺少登记原件"):
         lane.seal_legacy(1810, preview["digest"])
     assert not lane._registration_path(1810).exists()
     path.write_bytes(originals[path])
@@ -3328,7 +3336,7 @@ def test_legacy_seal_binds_entire_original_inventory(lane, change):
     sweep, host, _ = make(lane)
     assert sweep.decide(lane.gateway.pr, set(), 0)[0] == "needs-reconcile"
     assert acts(sweep.tick()) == ["needs-reconcile"] and host.spawned == []
-    with pytest.raises(module.external_review.NeedsReconcile, match="封存基线"):
+    with pytest.raises(module.external_review.NeedsReconcile, match="封存基线|缺少登记原件"):
         lane.target(1810, 3)
 
 
@@ -3430,3 +3438,146 @@ def test_paginated_timeline_cross_reference_and_retarget_are_distinct(transition
         if defect in ("retarget", "automatic-retarget"):
             assert "改投" in report["reason"]
         assert not any("/actions/" in p for p in calls)
+
+
+def test_lost_quota_blocked_registration_never_revives_previous_pass(lane, monkeypatch):
+    first = ReviewTarget(**lane.review_pr(1810)["target"])
+    with monkeypatch.context() as fault:
+        def quota():
+            raise module.external_review.EffectPending("额度已满")
+        fault.setattr(lane, "admit_quota", quota)
+        with pytest.raises(module.external_review.EffectPending, match="额度已满"):
+            lane.review_pr(1810, 2)
+    second = ReviewTarget(**next(row["target"] for row in lane.status(1810) if row["target"]["attempt"] == 2))
+    assert second.patch_id == first.patch_id and second.registration_seq == 2
+    (lane.state_root / "runs" / second.key / "target.json").unlink()
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["needs-reconcile"] and host.spawned == []
+    assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("second_published", [True, False])
+def test_old_remote_status_compared_to_newest_local_publication(lane, monkeypatch, second_published):
+    first = lane.review_pr(1810)
+    remote = [{**lane.gateway.statuses(first["target"]["head_sha"])[0], "creator": {"login": REVIEW_BOT, "type": "Bot"}}]
+    assert remote[0]["id"] == first["publication"]["id"]
+    if second_published:
+        second = ReviewTarget(**lane.review_pr(1810, 2)["target"])
+    else:
+        second = lane.target(1810, 2)
+    sweep, host, github = make(lane, run=False)
+    cli = module.GhCli()
+    monkeypatch.setattr(cli, "_gh", _gh_fake(remote, []))
+    _wire_status(monkeypatch, github, cli)
+    if second_published:
+        assert acts(sweep.tick()) == ["needs-reconcile"] and host.spawned == []
+    else:
+        assert acts(sweep.tick()) == ["resume-review"]
+        assert host.spawned == [(1810, 2, second.head_sha)]
+
+
+def test_gh_routes_settings_inventory_detail_and_withdrawal_to_same_host(monkeypatch):
+    monkeypatch.setenv("GH_HOST", "ghe.example.test")
+    seen = []
+    repository = REPOSITORY.lower()
+
+    def run(command, **kw):
+        args = command[1:]
+        host = args[args.index("--hostname") + 1] if "--hostname" in args else kw.get("env", os.environ)["GH_HOST"]
+        if args[0] == "pr":
+            target = args[args.index("-R") + 1].lower()
+            if target.count("/") == 2:
+                host, target = target.split("/", 1)
+            seen.append(("withdraw", host, target))
+            return SimpleNamespace(stdout="")
+        path = next(a for a in args if a.startswith("repos/"))
+        kind = "inventory" if "?" in path else "detail" if path.endswith("/pulls/1810") else "setting"
+        seen.append((kind, host, "/".join(path.lower().split("/")[1:3])))
+        payload = {"id": module.REPOSITORY_ID, "full_name": REPOSITORY, "allow_auto_merge": False}
+        return SimpleNamespace(stdout={
+            "setting": json.dumps(payload),
+            "inventory": _http_page([_pull_original(CHECK_STATE)]),
+            "detail": json.dumps(_pull_original(CHECK_STATE)),
+        }[kind])
+
+    monkeypatch.setattr(module.subprocess, "run", run)
+    cli = module.GhCli()
+    assert cli.allow_auto_merge() is False and cli.open_pulls().pulls[0]["number"] == 1810
+    assert cli.pr(1810)["repository_id"] == module.REPOSITORY_ID
+    cli.disable_auto_merge(1810)
+    assert seen and {"setting", "inventory", "detail", "withdraw"} == {call[0] for call in seen}
+    assert all((host, repo) == ("github.com", repository) for _, host, repo in seen)
+
+
+@pytest.mark.parametrize("source", ["setting", "detail"])
+def test_gh_rejects_a_different_repository_id(monkeypatch, source):
+    cli = module.GhCli()
+    state = {**CHECK_STATE, "repository_id": 998}
+    payload = ({"id": 998, "full_name": REPOSITORY, "allow_auto_merge": False}
+               if source == "setting" else _pull_original(state))
+    monkeypatch.setattr(cli, "_gh", lambda *args: json.dumps(payload))
+    with pytest.raises(module.EvidenceInsufficient, match="仓库"):
+        (cli.allow_auto_merge if source == "setting" else lambda: cli.pr(1810))()
+
+
+def test_disabled_file_diagnostics_never_reads_files_but_rechecks_mounts_and_dispatches(lane, monkeypatch):
+    _leave_unpublished_outcome(lane)
+    github = FakeGitHub(lane)
+    _more_pulls(lane, github, [1811])
+    github.extra_pulls[0]["head"]["sha"] = lane.gateway.pr["base"]["sha"]
+    github.states[1811] = {"auto_merge": True}
+    details, files = [], []
+    pr = github.pr
+
+    def detail(number):
+        details.append(number)
+        return pr(number)
+
+    def timeout(number):
+        files.append(number)
+        _hang()
+
+    monkeypatch.setattr(github, "pr", detail)
+    monkeypatch.setattr(github, "pr_files", timeout)
+    sweep, host, _ = make(lane, github=github, run=False, auto_merge=False)
+    assert "native-auto-merge-repo-blocked" in acts(sweep.tick(), 1810)
+    assert sorted(details) == [1810, 1810, 1811, 1811]
+    assert not files and github.calls == [("disable", 1811)] and host.spawned == []
+    github.states[1811]["auto_merge"] = False
+    actions = sweep.tick()
+    assert acts(actions, 1810) == ["resume-publish"] and acts(actions, 1811) == ["launch"]
+    assert not files and github.calls == [("disable", 1811)]
+
+
+def test_empty_reserved_slot_does_not_supersede_previous_pass(lane, monkeypatch):
+    first = lane.review_pr(1810)
+    mkdir = module.external_review._mkdir_durable
+
+    def interrupted(path):
+        if path.parent == lane.state_root / "runs":
+            raise OSError("run mkdir interrupted")
+        mkdir(path)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(module.external_review, "_mkdir_durable", interrupted)
+        with pytest.raises(OSError, match="run mkdir"):
+            lane.target(1810, 2)
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["done"] and host.spawned == []
+    assert lane.registration_status(1810)[1] == {first["run_id"]: 1}
+
+
+def test_dispatch_does_not_reuse_reconciliation_for_a_different_receipt(lane, monkeypatch):
+    lane.review_pr(1810)
+    sweep, host, github = make(lane, run=False)
+    read = github.review_status
+
+    def replaced(number, state, runs, publisher):
+        assert read(number, state, runs, publisher) == "success"
+        lane.review_pr(1810, 2)  # 检查与决定之间，新登记轮已发布；本轮读回的仍只是 A。
+        return "success"
+
+    monkeypatch.setattr(github, "review_status", replaced)
+    actions = sweep.tick()
+    assert acts(actions) == ["needs-reconcile"] and host.spawned == []
+    assert "未经本轮远端对账" in actions[-1]["reason"]
