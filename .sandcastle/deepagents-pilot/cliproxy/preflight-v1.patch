@@ -2068,10 +2068,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..dedd91f 100644
+index e69de29..9597877 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,1790 @@
+@@ -0,0 +1,1842 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -2572,6 +2572,7 @@ index e69de29..dedd91f 100644
 +	var responseModelOverride atomic.Value
 +	responseModelOverride.Store("")
 +	var toolOnlyMode atomic.Bool
++	var trailingToolMode atomic.Bool
 +	upstream, transport := newHostTLSServer(t, "chatgpt.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 +		if r.Host != "chatgpt.com" || r.URL.Path != "/backend-api/codex/responses" {
 +			t.Errorf("unexpected upstream %s%s", r.Host, r.URL.Path)
@@ -2592,6 +2593,15 @@ index e69de29..dedd91f 100644
 +		output := []map[string]any{}
 +		if toolOnlyMode.Load() {
 +			output = append(output, map[string]any{"type": "function_call", "call_id": "call_shell_1", "name": "shell", "arguments": "{}"})
++		} else if trailingToolMode.Load() {
++			outText := fmt.Sprintf(`{"status":"completed","summary":"VERDICT: PASS","model":%q,"turn":%d}`, request.Model, n)
++			output = append(output,
++				map[string]any{
++					"type": "message", "role": "assistant", "phase": "final_answer", "status": "completed",
++					"content": []map[string]any{{"type": "output_text", "text": outText}},
++				},
++				map[string]any{"type": "function_call", "call_id": "call_shell_trail", "name": "shell", "arguments": "{}"},
++			)
 +		} else {
 +			outText := fmt.Sprintf(`{"status":"completed","summary":"VERDICT: PASS","model":%q,"turn":%d}`, request.Model, n)
 +			output = append(output,
@@ -2987,6 +2997,48 @@ index e69de29..dedd91f 100644
 +		wantID := shaHex(fmt.Sprintf("resp_gpt-6.2-sol_%d", turn2Seq))
 +		if r.LastResponseID != wantID || r.LastOutputSHA256 != "" {
 +			t.Fatalf("tool-only turn kept stale output hash: %+v", r)
++		}
++	})
++
++	t.Run("trailing-tool-after-final-message-clears-output-hash", func(t *testing.T) {
++		const launch = "review-12345678-1234-4234-8234-123456789aa8"
++		const session = "019d0000-0000-7000-8000-000000000aa8"
++		trailingToolMode.Store(true)
++		defer trailingToolMode.Store(false)
++		res := post("/v1/responses", "gpt-6.2-sol", launch, session)
++		if res.Code != http.StatusOK {
++			t.Fatalf("trailing-tool turn HTTP %d: %s", res.Code, res.Body.String())
++		}
++		<-models
++		turnSeq := seq.Load()
++		wantID := shaHex(fmt.Sprintf("resp_gpt-6.2-sol_%d", turnSeq))
++		waitReceipt(t, launch, func(r preflightreceipt.ReviewReceipt) bool { return r.Requests == 1 && r.Complete && !r.Sealed && !r.Tainted })
++		var sealBody []byte
++		deadline := time.Now().Add(2 * time.Second)
++		for {
++			sres := seal(launch, session)
++			if sres.Code == http.StatusOK {
++				sealBody = append([]byte(nil), sres.Body.Bytes()...)
++				break
++			}
++			if sres.Code == http.StatusConflict && strings.Contains(sres.Body.String(), "in_flight") && time.Now().Before(deadline) {
++				time.Sleep(2 * time.Millisecond)
++				continue
++			}
++			t.Fatalf("seal trailing-tool failed HTTP %d: %s", sres.Code, sres.Body.String())
++		}
++		raw, r := waitReceipt(t, launch, func(r preflightreceipt.ReviewReceipt) bool { return r.Requests == 1 && r.Sealed && !r.Tainted })
++		if r.LastResponseID != wantID || r.LastOutputSHA256 != "" {
++			t.Fatalf("trailing-tool turn produced non-empty output hash: %+v", r)
++		}
++		exportFixture(t, "review-codex-sol-trailing-tool", launch, raw)
++		if export := os.Getenv("PREFLIGHT_FIXTURES"); export != "" {
++			if err := os.WriteFile(filepath.Join(export, "review-codex-sol-trailing-tool", launch, "seal-response.json"), sealBody, 0600); err != nil {
++				t.Fatal(err)
++			}
++			if err := os.WriteFile(filepath.Join(export, "review-codex-sol-trailing-tool", launch, "client-sse.txt"), res.Body.Bytes(), 0600); err != nil {
++				t.Fatal(err)
++			}
 +		}
 +	})
 +
@@ -10586,10 +10638,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..37cbab6 100644
+index e69de29..664969f 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,16180 @@
+@@ -0,0 +1,16285 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12197,9 +12249,11 @@ index e69de29..37cbab6 100644
 +}
 +
 +type toolPayloadField struct {
-+	sha   string
-+	str   string
-+	isStr bool
++	sha     string
++	str     string
++	isStr   bool
++	present bool
++	isNull  bool
 +}
 +
 +type textDeltaState struct {
@@ -13634,22 +13688,25 @@ index e69de29..37cbab6 100644
 +
 +func extractToolPayloadField(fields map[string]json.RawMessage, key string) (toolPayloadField, bool) {
 +	raw, exists := fields[key]
-+	if !exists || !hasResponseError(raw) {
++	if !exists {
 +		return toolPayloadField{}, true
 +	}
 +	trimmed := trimJSONSpace(raw)
-+	if len(trimmed) > 0 && trimmed[0] == '"' {
++	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
++		return toolPayloadField{present: true, isNull: true}, true
++	}
++	if trimmed[0] == '"' {
 +		var s string
 +		if err := json.Unmarshal(trimmed, &s); err != nil {
 +			return toolPayloadField{}, false
 +		}
-+		return toolPayloadField{sha: "str:" + sha256Hex(s), str: s, isStr: true}, true
++		return toolPayloadField{sha: "str:" + sha256Hex(s), str: s, isStr: true, present: true}, true
 +	}
 +	canon, okCanon := canonicalJSONDigest(trimmed)
 +	if !okCanon {
 +		return toolPayloadField{}, false
 +	}
-+	return toolPayloadField{sha: "json:" + canon}, true
++	return toolPayloadField{sha: "json:" + canon, present: true}, true
 +}
 +
 +func isValidWebSearchHTTPURL(raw string) bool {
@@ -14221,6 +14278,16 @@ index e69de29..37cbab6 100644
 +		if hasRespOutput && !hasResponseError(respOutput) {
 +			c.taintStreamAnomaly()
 +			return out, false
++		}
++		if hasRespOutput {
++			switch evType {
++			case "response.created", "response.queued", "response.in_progress",
++				"response.completed", "response.failed", "response.incomplete",
++				"response.cancelled", "response.canceled", "error":
++			default:
++				c.taintStreamAnomaly()
++				return out, false
++			}
 +		}
 +		if hasResponseError(respErr) {
 +			if rejectErrors {
@@ -15405,7 +15472,26 @@ index e69de29..37cbab6 100644
 +}
 +
 +func (t *strictStreamTracker) recordToolPayloadInitial(canonKey, field string, val toolPayloadField) bool {
-+	if canonKey == "" || val.sha == "" {
++	if canonKey == "" || !val.present {
++		return true
++	}
++	if val.isNull {
++		if finals := t.toolPayloadFinalByItem[canonKey]; finals != nil {
++			if _, exists := finals[field]; exists {
++				return false
++			}
++		}
++		if deltas := t.toolPayloadDeltaByItem[canonKey]; deltas != nil && deltas[field] != nil {
++			return false
++		}
++		if prefixes := t.toolPayloadPrefixByItem[canonKey]; prefixes != nil {
++			if _, exists := prefixes[field]; exists {
++				return false
++			}
++		}
++		return true
++	}
++	if val.sha == "" {
 +		return true
 +	}
 +	if !val.isStr {
@@ -16837,13 +16923,20 @@ index e69de29..37cbab6 100644
 +		addedKind := classifyOutputItemKind(itemType, itemRole, itemPhase, false)
 +		isExplicitNonFinal := addedKind == itemKindCommentary || addedKind == itemKindNonMessage
 +		var addedParts []responseOutputContentPart
++		hasExplicitContent := false
++		hasNullContent := false
 +		if (itemType == "" || itemType == "message") && (itemRole == "" || itemRole == "assistant") {
-+			if rawContent, hasContent := frame.itemFields["content"]; hasContent && hasResponseError(rawContent) {
-+				var okParts bool
-+				addedParts, okParts = decodeExactAssistantContentParts(rawContent)
-+				if !okParts {
-+					c.taintStreamAnomaly()
-+					return
++			if rawContent, hasContent := frame.itemFields["content"]; hasContent {
++				if hasResponseError(rawContent) {
++					var okParts bool
++					addedParts, okParts = decodeExactAssistantContentParts(rawContent)
++					if !okParts {
++						c.taintStreamAnomaly()
++						return
++					}
++					hasExplicitContent = true
++				} else {
++					hasNullContent = true
 +				}
 +			}
 +		}
@@ -16943,11 +17036,59 @@ index e69de29..37cbab6 100644
 +				return
 +			}
 +		}
-+		if len(addedParts) > 0 {
++		if hasNullContent && canonKey != "" {
++			if len(t.contentPartByItem[canonKey]) > 0 ||
++				len(t.textDeltaHashByItem[canonKey]) > 0 ||
++				len(t.textPrefixByItem[canonKey]) > 0 ||
++				len(t.refusalDeltaHashByItem[canonKey]) > 0 ||
++				len(t.refusalPrefixByItem[canonKey]) > 0 {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++		}
++		if hasExplicitContent {
 +			if !t.recordItemKind(canonKey, itemKindMessageAny) {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
++			}
++			if canonKey != "" {
++				for cIdx := range t.contentPartByItem[canonKey] {
++					if cIdx < 0 || int(cIdx) >= len(addedParts) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++				for cIdx := range t.textDeltaHashByItem[canonKey] {
++					if cIdx < 0 || int(cIdx) >= len(addedParts) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++				for cIdx := range t.textPrefixByItem[canonKey] {
++					if cIdx < 0 || int(cIdx) >= len(addedParts) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++				for cIdx := range t.refusalDeltaHashByItem[canonKey] {
++					if cIdx < 0 || int(cIdx) >= len(addedParts) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++				for cIdx := range t.refusalPrefixByItem[canonKey] {
++					if cIdx < 0 || int(cIdx) >= len(addedParts) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
 +			}
 +			for i, part := range addedParts {
 +				var okPart bool
@@ -25112,6 +25253,7 @@ index e69de29..37cbab6 100644
 +		return false
 +	}
 +	seenType := false
++	seenSeqNum := false
 +	evType := ""
 +	for dec.More() {
 +		keyTok, err := dec.Token()
@@ -25132,6 +25274,21 @@ index e69de29..37cbab6 100644
 +				return false
 +			}
 +			evType = val
++		} else if strings.EqualFold(key, "sequence_number") {
++			if key != "sequence_number" || seenSeqNum {
++				return false
++			}
++			seenSeqNum = true
++			var rawSeq json.RawMessage
++			if err := dec.Decode(&rawSeq); err != nil {
++				return false
++			}
++			trimmedSeq := trimJSONSpace(rawSeq)
++			var sn int64
++			if len(trimmedSeq) == 0 || bytes.Equal(trimmedSeq, []byte("null")) ||
++				json.Unmarshal(trimmedSeq, &sn) != nil || sn < 0 {
++				return false
++			}
 +		} else {
 +			var skip json.RawMessage
 +			if err := dec.Decode(&skip); err != nil {
@@ -26771,10 +26928,10 @@ index e69de29..37cbab6 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..c03073a 100644
+index e69de29..6443050 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22487 @@
+@@ -0,0 +1,22552 @@
 +package preflightreceipt
 +
 +import (
@@ -49259,6 +49416,71 @@ index e69de29..c03073a 100644
 +			if st := SealReview(root, tc.launch, tc.sess); st != SealRejected {
 +				t.Fatalf("%s duplicate response_id across turns = %v, want SealRejected", tc.name, st)
 +			}
++		}
++
++		// Astra P1 #1 (PR #2280 R126): delta event smuggling response.output snapshot (e.g. failed item)
++		// MUST be rejected immediately instead of being ignored.
++		st15, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550018", "11111111-2222-4333-8444-555555559818", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_18","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.delta", `{"type":"response.output_text.delta","item_id":"m18","output_index":0,"content_index":0,"delta":"ok","response":{"id":"r_120_18","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"fc_fail","type":"function_call","status":"failed"}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_18","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m18","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st15 != SealRejected {
++			t.Fatalf("delta carrying response.output snapshot = %v, want SealRejected", st15)
++		}
++
++		// Astra P1 #2 (PR #2280 R126): output_item.added with explicit content:[] or content:null after
++		// previously recorded message parts MUST reject, while omitting content remains allowed.
++		st16Empty, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550019", "11111111-2222-4333-8444-555555559819", [][2]string{
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_120_19","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m19","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"hello"}]}]}}`},
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"m19","type":"message","role":"assistant","status":"in_progress","content":[]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_19","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m19","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}]}}`},
++		})
++		if st16Empty != SealRejected {
++			t.Fatalf("added with explicit content:[] after tracked text = %v, want SealRejected", st16Empty)
++		}
++		st16Null, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550020", "11111111-2222-4333-8444-555555559820", [][2]string{
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_120_20","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m20","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"hello"}]}]}}`},
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"m20","type":"message","role":"assistant","status":"in_progress","content":null}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_20","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m20","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}]}}`},
++		})
++		if st16Null != SealRejected {
++			t.Fatalf("added with explicit content:null after tracked text = %v, want SealRejected", st16Null)
++		}
++		st16Omit, rec16Omit := runDone(t, "review-e1200001-2222-4333-8444-555555550021", "11111111-2222-4333-8444-555555559821", [][2]string{
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_120_21","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m21","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"hello"}]}]}}`},
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"m21","type":"message","role":"assistant","status":"in_progress"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_21","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m21","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}]}}`},
++		})
++		if st16Omit != SealOK || rec16Omit.LastOutputSHA256 != sha256Hex("hello") {
++			t.Fatalf("added omitting content after tracked text = (%v, %q), want (SealOK, %q)", st16Omit, rec16Omit.LastOutputSHA256, sha256Hex("hello"))
++		}
++
++		// Astra P2 (PR #2280 R126): output_item.added with explicit null arguments/input/code after
++		// prior non-empty value MUST reject, while omitting the field remains allowed.
++		st17Null, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550022", "11111111-2222-4333-8444-555555559822", [][2]string{
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_120_22","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"fc22","type":"function_call","call_id":"c22","name":"sh","arguments":"{\"cmd\":\"ls\"}","status":"in_progress"}]}}`},
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc22","type":"function_call","call_id":"c22","name":"sh","arguments":null,"status":"in_progress"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_22","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc22","type":"function_call","call_id":"c22","name":"sh","arguments":"{\"cmd\":\"ls\"}","status":"completed"}]}}`},
++		})
++		if st17Null != SealRejected {
++			t.Fatalf("added with explicit arguments:null after tracked payload = %v, want SealRejected", st17Null)
++		}
++		st17Omit, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550023", "11111111-2222-4333-8444-555555559823", [][2]string{
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_120_23","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"fc23","type":"function_call","call_id":"c23","name":"sh","arguments":"{\"cmd\":\"ls\"}","status":"in_progress"}]}}`},
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc23","type":"function_call","call_id":"c23","name":"sh","status":"in_progress"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_23","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc23","type":"function_call","call_id":"c23","name":"sh","arguments":"{\"cmd\":\"ls\"}","status":"completed"}]}}`},
++		})
++		if st17Omit != SealOK {
++			t.Fatalf("added omitting arguments after tracked payload = %v, want SealOK", st17Omit)
++		}
++
++		// Sol #1 (PR #2280 R126): sequence_number > int64 max MUST be rejected by ValidateLegacySSEEvent as well.
++		if ValidateLegacySSEEvent("response.completed", true, []byte(`{"type":"response.completed","sequence_number":9223372036854775808}`)) {
++			t.Fatalf("ValidateLegacySSEEvent accepted sequence_number > int64 max")
++		}
++		if !ValidateLegacySSEEvent("response.completed", true, []byte(`{"type":"response.completed","sequence_number":9223372036854775807}`)) {
++			t.Fatalf("ValidateLegacySSEEvent rejected valid int64 max sequence_number")
 +		}
 +	})
 +}

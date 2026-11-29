@@ -452,18 +452,23 @@ def test_generated_go_codex_and_review_receipts_consumed_by_python():
             for part in item.get("content", [])
             if part.get("type") == "output_text"
         ]
-        final_items = [
-            item
-            for item in client_resp["output"]
-            if item.get("type") == "message" and item.get("role") == "assistant" and item.get("phase") != "commentary"
-        ]
-        assert final_items
-        final_out_parts = [
+        output_items = client_resp["output"]
+        assert output_items, "fixture SSE must include at least one output item"
+        last_item = output_items[-1]
+        is_final_last = (
+            last_item.get("type") == "message"
+            and last_item.get("role") == "assistant"
+            and last_item.get("phase") in (None, "", "final_answer")
+            and last_item.get("status") in (None, "", "completed")
+        )
+        assert is_final_last, f"fixture last item must be final assistant message: {last_item}"
+        final_out_text = "".join(
             part["text"]
-            for part in final_items[-1].get("content", [])
+            for part in last_item.get("content", [])
             if part.get("type") == "output_text"
-        ]
-        client_out_sha = hashlib.sha256("".join(final_out_parts).encode("utf-8")).hexdigest()
+        )
+        assert final_out_text.strip()
+        client_out_sha = hashlib.sha256(final_out_text.encode("utf-8")).hexdigest()
         all_out_sha = hashlib.sha256("".join(all_out_parts).encode("utf-8")).hexdigest()
         assert client_out_sha != all_out_sha
         assert payload["sealed"] is True
@@ -527,6 +532,47 @@ def test_generated_go_codex_and_review_receipts_consumed_by_python():
         expected_receipt_sha256=hashlib.sha256(tainted_raw).hexdigest(),
         expected_response_id_sha256="a" * 64,
         expected_output_sha256="b" * 64,
+    ) is None
+
+    # Sol #2 (PR #2280 R126): when a trailing tool call follows a final_answer assistant message,
+    # Go MUST clear last_output_sha256 (""), and hashing the earlier assistant message MUST NOT match.
+    trail_dir = root / "review-codex-sol-trailing-tool"
+    trail_launch = "review-12345678-1234-4234-8234-123456789aa8"
+    trail_session = "019d0000-0000-7000-8000-000000000aa8"
+    trail_raw = (trail_dir / trail_launch / "receipt.json").read_bytes()
+    trail_payload = json.loads(trail_raw)
+    trail_seal = json.loads((trail_dir / trail_launch / "seal-response.json").read_text(encoding="utf-8"))
+    trail_sse = (trail_dir / trail_launch / "client-sse.txt").read_text(encoding="utf-8")
+    trail_comp = next(
+        json.loads(line[6:])
+        for line in trail_sse.splitlines()
+        if line.startswith("data: ") and json.loads(line[6:]).get("type") == "response.completed"
+    )
+    trail_out = trail_comp["response"]["output"]
+    assert len(trail_out) >= 2 and trail_out[0]["type"] == "message" and trail_out[-1]["type"] == "function_call"
+    earlier_text = "".join(p["text"] for p in trail_out[0]["content"] if p.get("type") == "output_text")
+    earlier_sha = hashlib.sha256(earlier_text.encode("utf-8")).hexdigest()
+    trail_rid_sha = hashlib.sha256(trail_comp["response"]["id"].encode("utf-8")).hexdigest()
+    assert trail_payload["sealed"] is True
+    assert trail_seal["receipt_sha256"] == hashlib.sha256(trail_raw).hexdigest()
+    assert trail_payload["last_response_id_sha256"] == trail_rid_sha
+    assert trail_payload["last_output_sha256"] == ""
+    trail_since = trail_payload["started_ns"] / 1e9
+    # A formal launch whose last output item is a trailing tool call clears last_output_sha256 ("")
+    # and MUST NOT pass formal review acceptance under either empty output or the earlier assistant text.
+    assert log_mod.review_from_receipt(
+        trail_dir, trail_launch, trail_session, trail_since, 0,
+        expected_receipt_sha256=trail_seal["receipt_sha256"],
+        expected_response_id_sha256=trail_rid_sha,
+        expected_output_sha256="",
+        min_requests=1,
+    ) is None
+    assert log_mod.review_from_receipt(
+        trail_dir, trail_launch, trail_session, trail_since, 0,
+        expected_receipt_sha256=trail_seal["receipt_sha256"],
+        expected_response_id_sha256=trail_rid_sha,
+        expected_output_sha256=earlier_sha,
+        min_requests=1,
     ) is None
 
 

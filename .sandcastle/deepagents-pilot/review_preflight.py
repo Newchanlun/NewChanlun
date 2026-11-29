@@ -732,8 +732,11 @@ def _output_item_has_failure(item: object, *, require_completed: bool = False) -
     return item["status"] in ("failed", "cancelled", "canceled", "incomplete")
 
 
+_MAX_INT64 = (1 << 63) - 1
+
+
 def _valid_output_index(val: object) -> int | None:
-    if isinstance(val, int) and not isinstance(val, bool) and val >= 0:
+    if isinstance(val, int) and not isinstance(val, bool) and 0 <= val <= _MAX_INT64:
         return val
     return None
 
@@ -976,16 +979,27 @@ def _record_snapshot_prefixes(
                             item_seeds[c_idx] = (True, snap_r)
         return True
     for t_field in ("arguments", "input", "code"):
-        snap_v = item.get(t_field)
-        if isinstance(snap_v, str):
-            prev_pref = tool_prefix.get(item_key, {}).get(t_field)
-            if prev_pref is not None and not snap_v.startswith(prev_pref):
+        if t_field not in item:
+            continue
+        snap_v = item[t_field]
+        if snap_v is None:
+            if (
+                t_field in tool_prefix.get(item_key, {})
+                or t_field in tool_deltas.get(item_key, {})
+                or t_field in tool_seed.get(item_key, {})
+            ):
                 return False
-            if snap_v != "":
-                tool_prefix.setdefault(item_key, {})[t_field] = snap_v
-                if t_field not in tool_deltas.get(item_key, {}):
-                    item_seeds = tool_seed.setdefault(item_key, {})
-                    item_seeds[t_field] = (True, snap_v)
+            continue
+        if not isinstance(snap_v, str):
+            return False
+        prev_pref = tool_prefix.get(item_key, {}).get(t_field)
+        if prev_pref is not None and not snap_v.startswith(prev_pref):
+            return False
+        if snap_v != "":
+            tool_prefix.setdefault(item_key, {})[t_field] = snap_v
+            if t_field not in tool_deltas.get(item_key, {}):
+                item_seeds = tool_seed.setdefault(item_key, {})
+                item_seeds[t_field] = (True, snap_v)
     return True
 
 
@@ -2581,8 +2595,30 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             detail = "SSE output_item.added 消息 phase 冲突"
                                             break
                                         bad_seed = False
-                                        if ev_item["type"] == "message" and isinstance(ev_item.get("content"), list):
-                                            for c_idx, part in enumerate(ev_item["content"]):
+                                        if ev_item["type"] == "message" and "content" in ev_item:
+                                            raw_add_content = ev_item["content"]
+                                            tracked_cidxs = (
+                                                set(part_type_by_key.get(skey_add, ()))
+                                                | set(text_deltas_by_key.get(skey_add, ()))
+                                                | set(text_prefix_by_key.get(skey_add, ()))
+                                                | set(text_seed_by_key.get(skey_add, ()))
+                                                | set(text_done_by_key.get(skey_add, ()))
+                                                | set(refusal_deltas_by_key.get(skey_add, ()))
+                                                | set(refusal_prefix_by_key.get(skey_add, ()))
+                                                | set(refusal_seed_by_key.get(skey_add, ()))
+                                                | set(refusal_done_by_key.get(skey_add, ()))
+                                            )
+                                            if raw_add_content is None:
+                                                if tracked_cidxs:
+                                                    detail = "SSE output_item.added 以 null 清空已有消息分片"
+                                                    bad_seed = True
+                                            elif isinstance(raw_add_content, list):
+                                                if any(c_idx >= len(raw_add_content) for c_idx in tracked_cidxs):
+                                                    detail = "SSE output_item.added 截断已有消息分片"
+                                                    bad_seed = True
+                                            for c_idx, part in enumerate(
+                                                raw_add_content if (not bad_seed and isinstance(raw_add_content, list)) else ()
+                                            ):
                                                 ptype = part.get("type")
                                                 prev_pt = part_type_by_key.get(skey_add, {}).get(c_idx)
                                                 if prev_pt is not None and prev_pt != ptype:
@@ -2657,11 +2693,24 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 if t_field not in ev_item:
                                                     continue
                                                 init_v = ev_item[t_field]
-                                                if not isinstance(init_v, str):
-                                                    continue
                                                 prev_pref = tool_prefix_by_key.get(skey_add, {}).get(t_field)
                                                 existing_td = tool_deltas_by_key.get(skey_add, {}).get(t_field)
                                                 existing_ts = tool_seed_by_key.get(skey_add, {}).get(t_field)
+                                                if init_v is None:
+                                                    if (
+                                                        t_field in tool_done_by_key.get(skey_add, {})
+                                                        or prev_pref is not None
+                                                        or existing_td is not None
+                                                        or existing_ts is not None
+                                                    ):
+                                                        detail = f"SSE output_item.added 以 null 清空已有 {t_field}"
+                                                        bad_seed = True
+                                                        break
+                                                    continue
+                                                if not isinstance(init_v, str):
+                                                    detail = f"SSE output_item.added {t_field} 类型非法"
+                                                    bad_seed = True
+                                                    break
                                                 if init_v != "":
                                                     if t_field in tool_done_by_key.get(skey_add, {}):
                                                         detail = f"SSE output_item.added {t_field} 出现在 done 之后"
