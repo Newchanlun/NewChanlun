@@ -55,6 +55,8 @@ GIT_VERSION = re.compile(rb"git version ([0-9]+)\.([0-9]+)\.([0-9]+)(?:[ .-][^\r
 PRLIMIT = b"/usr/bin/prlimit"
 GIT_MAX_AS_BYTES = 4 * 1024 * 1024 * 1024
 MAX_COMMIT_BYTES = 1 * 1024 * 1024
+MAX_SEGMENT_BYTES = 255
+MAX_REL_PATH_BYTES = 1024
 MAX_TREE_BYTES = 16 * 1024 * 1024
 MAX_TOTAL_TREE_BYTES = 64 * 1024 * 1024
 MAX_TREE_ENTRIES = 200_000
@@ -172,7 +174,7 @@ def batches(items):
 
 
 class TreeBudget:
-    """基线与被审提交共用；重复引用按遍历的每条路径记账。"""
+    """每份提交清单独立计费；重复引用按遍历的每条路径记账。"""
 
     def __init__(self):
         self.tree_bytes = self.entries = self.path_bytes = 0
@@ -320,6 +322,10 @@ def shape(tree, red):
         parts, kind = rel.split(b"/"), TREE if mode == TREE_MODE else BLOB
         if parts[-1].lower() in LAKE_NAMES and (kind != BLOB or path not in LAKE_ALLOWED):
             red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")
+        if len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts):
+            red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %
+                (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))
+            continue
         if not all(SEGMENT.fullmatch(s) for s in parts):
             red("PATH_GRAMMAR", path, "路径段不合 ASCII 白名单文法")
             continue
@@ -352,10 +358,9 @@ def check(repo, base, head, branch, approved, red):
             base_form.append((code, path, detail))
 
     # 被审清单的第 2、6 条无条件执行，并在读基线清单之前做完：基线不规范退 2 时，被审提交的红项已先报出。
-    budget = TreeBudget()
-    new = normative(repo, head, red, budget, with_shape=True)
+    new = normative(repo, head, red, TreeBudget(), with_shape=True)
     base_form = []
-    old = normative(repo, base, base_red, budget)
+    old = normative(repo, base, base_red, TreeBudget())
     if base_form:
         raise Fault("BASE_FORM", base_form[0][1], "基线树不规范：" + base_form[0][2])
     # 第 3 条：受信文件的祖先目录只受形状约束，不进改动集合；受管文件的增删改由其自身条目体现。

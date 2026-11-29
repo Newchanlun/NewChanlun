@@ -206,8 +206,37 @@ for path, cap in (("/tmp", int(sys.argv[1])), (".lake", int(sys.argv[2]))):
             return orig(ctx, argv, [*binds, ("--ro-bind", real_prefix, real_prefix)], env, cwd, *a, **k)
         finally:
             ctx.prefix = real_prefix
+    if mode == "build-prlimit-exit-1" and build:
+        # 版本探针使用正常参数；实际构建用同一个 prlimit，但让它在 exec 前退出 1。
+        helper = next(src for kind, src, dst in binds if dst == "/fm_step6.py")
+        with open(helper, encoding="utf-8") as f:
+            text = f.read()
+        anchor = "        near = watch(fd)\n"
+        assert text.count(anchor) == 1
+        os.chmod(helper, 0o644)
+        with open(helper, "w", encoding="utf-8") as f:
+            f.write(text.replace(anchor, anchor + '        prlimit.insert(-1, "--invalid-limit")\n'))
+        os.chmod(helper, 0o444)
+        return build_with("print('R15 build command ran', flush=True)")
+    if mode == "lake-exec-missing" and build:
+        return orig(ctx, [*cmd[:-3], "/no-such-fm-lake"], binds, env, cwd, *a, **k)
+    if mode == "lake-check-fds" and build:
+        return build_with("""
+import os
+for entry in os.listdir("/proc/self/fd"):
+    fd = int(entry)
+    if fd < 3:
+        continue
+    try:
+        os.fstat(fd)
+    except OSError:
+        continue
+    print("R15 launch fd leaked", flush=True)
+    raise SystemExit(99)
+print("R15 no launch fd inherited", flush=True)
+raise SystemExit(42)
+""")
     if mode.startswith("lake-exit-") and build:
-        # 版本探针已通过，单独核对 prlimit 报出的启动退出码。
         return build_with("import sys; sys.exit(int(sys.argv[1]))", mode.removeprefix("lake-exit-"))
     if mode == "helper-protected" and build:
         # 断言真实内核权限；只打开本测试的空导出管道，成功时也立即关闭，不传输数据。
@@ -331,7 +360,12 @@ else:
     if cmd[0] != getattr(ctx, "auditor", None):
         return p
     lines = p.stdout.split(b"\n")[:-1]
-    if mode == "env-count" and cmd[1] == "env":
+    if mode == "env-lock-limit" and cmd[1] == "env":
+        assert not p.returncode and lines == [b'["result","env","green",%d]' % len(ctx.modules)]
+        run.ENV_MAX_LOCK_ROWS = 1
+        locks = [["lock", name, ctx.modules[0], ["FM-lock-v3"]] for name in ("x", "y")]
+        lines = [json.dumps(row).encode() for row in locks] + [b"{not json}", lines[-1]]
+    elif mode == "env-count" and cmd[1] == "env":
         lines[-1] = lines[-1].replace(b",%d]" % len(ctx.modules), b",%d]" % (len(ctx.modules) + 1))
     elif mode == "headers-garbage" and cmd[1] == "headers":
         lines.insert(0, b"GATE15 RED forged")
@@ -579,10 +613,23 @@ if mode == "protect-system-path":
             raise run.Fault("PROBE", path, "不允许夹具写系统目录")
         return real_prepare_workdir(path)
     run.prepare_workdir = guarded_workdir
-if mode == "fetch-approved-infra":
+fetch_only = mode == "fetch-approved-infra" or mode.startswith("fetch-fs-")
+if fetch_only:
     # 非普通文件先会被预检判红；隔离测试取料的独立检查，直接给出已批准 infra 角色。
     def fetch_approved(ctx):
         ctx.prechecked_role = b"infra"
+        os_pathconf = run.os.pathconf
+        def pathconf(path, key):
+            if path == ctx.workdir:
+                if mode == "fetch-fs-path-limit" and key == "PC_PATH_MAX":
+                    return len(os.fsencode(ctx.workdir + "/trusted/verification/r15-fixtures/" + "x" * 80))
+                if key == "PC_NAME_MAX":
+                    if mode == "fetch-fs-name-limit":
+                        return 79
+                    if mode == "fetch-fs-name-wide":
+                        return 512
+            return os_pathconf(path, key)
+        run.os.pathconf = pathconf
         return run.step_fetch(ctx)
     steps[1] = fetch_approved
 if mode == "manifest-large":
@@ -634,7 +681,7 @@ if mode.startswith("warm:"):
         shutil.copytree(mode[5:], ctx.trusted_dir + "/verification/auditor/.lake", symlinks=True)
         return real(ctx)
     steps[2] = warm
-sys.exit(run.main(argv, steps=steps, start=2 if mode in ("bypass", "fetch-approved-infra") else 1))
+sys.exit(run.main(argv, steps=steps, start=2 if fetch_only or mode == "bypass" else 1))
 '''
 
 
@@ -1264,7 +1311,8 @@ def skeleton(s):
                      "多出=%s 缺少=%s" % (sorted(r["pairs"] - plant_pairs), sorted(plant_pairs - r["pairs"])))
 
     relink = s.lite({"formal_math/ChanExplore/Relink.lean": shell(
-        "mv .lake/build/lib/lean .lake/build/lib/real && ln -s real .lake/build/lib/lean", ("Chan", "Chan.Base"))})
+        "mv .lake/build/lib/lean .lake/build/lib/real && ln -s real .lake/build/lib/lean",
+        ("Chan", "Chan.Base", "ChanTest.Probe", "ChanChallenge.Base", "ChanDyn.Base", "ChanExplore.Base"))})
 
     @case("S28")
     def _():
@@ -1960,14 +2008,24 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
         version = read(os.path.join(FM, "lean-toolchain")).decode().strip().split(":v", 1)[1]
         for mode, reason in (("lake-hidden", "lake --version 启动失败"),
                              ("lake-wrong-pin", f"与钉选版本 {version} 不符（退出 0）"),
-                             ("lake-exit-126", "lake build --wfail 无法启动（退出 126）"),
-                             ("lake-exit-127", "lake build --wfail 无法启动（退出 127）")):
+                             ("lake-exec-missing", "lake exec 失败"),
+                             ("build-prlimit-exit-1", "未进入启动器（退出 1）")):
             r = s.run("S57-" + mode, lite_green, lite=True, mode=mode)
             good = r["rc"] == 2 and r["faults"] == ["SANDBOX"] and last_step(r) == "build" and not r["reds"] and \
                 reason in r["err"] and (mode != "lake-hidden" or
-                ("Lake 在宿主可启动" in r["err"] and "step6: tmpfs/prlimit 已核对" not in r["err"]))
-            ok = check("S57 " + mode + "：Lake 启动故障报 SANDBOX，不报 BUILD_WFAIL", good, r) and ok
-        return ok
+                ("Lake 在宿主可启动" in r["err"] and "step6: tmpfs/prlimit 已核对" not in r["err"])) and \
+                "R15 build command ran" not in r["err"]
+            ok = check("S57 " + mode + "：启动故障报 SANDBOX，不报 BUILD_WFAIL", good, r) and ok
+        for rc in (1, 126, 127):
+            r = s.run(f"S57-lake-exit-{rc}", lite_green, lite=True, mode=f"lake-exit-{rc}")
+            good = (r["rc"] == 1 and r["reds"] == {"BUILD_WFAIL"} and not r["faults"] and
+                    last_step(r) == "build" and f"lake build --wfail 退出 {rc}" in r["err"])
+            ok = check(f"S57 已成功 exec 的构建命令退出 {rc}：BUILD_WFAIL 退 1", good, r) and ok
+        r = s.run("S57-lake-check-fds", lite_green, lite=True, mode="lake-check-fds")
+        good = (r["rc"] == 1 and r["reds"] == {"BUILD_WFAIL"} and
+                "R15 no launch fd inherited" in r["err"] and "R15 launch fd leaked" not in r["err"])
+        return check("S57 已成功 exec 的构建命令没有继承回执描述符", good, r) and ok
+
 
     @case("S58")
     def _():
@@ -2282,6 +2340,45 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             return check("S71 刚好达到预算：取料绿，候选门禁文件不落盘", good, r) and ok
         finally:
             rmtree(r["work"])
+
+    @case("S72")
+    def _():
+        gate = "formal_math/verification/r15-fixtures/"
+        approved = ["--trusted-change-approved", "--until", "2"]
+        variants = (
+            ("单段 256 字节", gate + "a" * 256, "fetch-fs-name-wide", True),
+            ("全长 1025 字节", gate + "/".join(["a" * 250] * 3 + ["b" * (1025 - len(gate) - 753)]),
+             "fetch-approved-infra", True),
+            ("物化目标刚好达到 PC_PATH_MAX", gate + "x" * 80, "fetch-fs-path-limit", True),
+            ("单段超过 PC_NAME_MAX", gate + "x" * 80, "fetch-fs-name-limit", True),
+            ("内容文件单段 256 字节", "formal_math/Chan/" + "a" * 251 + ".lean", "fetch-approved-infra", True),
+            ("单段 255 字节", gate + "a" * 255, "fetch-approved-infra", False),
+            ("全长 1024 字节", gate + "/".join(["a" * 250] * 3 + ["b" * (1024 - len(gate) - 753)]),
+             "fetch-approved-infra", False),
+        )
+        ok = True
+        for label, path, mode, too_long in variants:
+            r = s.run("S72-next-gate-path", s.lite({path: b"fixture\n"}), branch="infra/selftest", lite=True,
+                      mode=mode, extra=approved, keep=True)
+            try:
+                if too_long:
+                    good = (r["rc"] == 1 and r["reds"] == {"TRUSTED_TREE_FORM"} and
+                            r["steps"] == [("2", "fetch", "RED")] and
+                            not os.path.exists(os.path.join(r["work"], "trusted")))
+                else:
+                    good = (r["rc"] == 2 and not r["reds"] and not r["faults"] and
+                            r["steps"] == [("2", "fetch", "GREEN")] and "FM RESULT PARTIAL" in r["out"])
+                ok = check(f"S72 已批准 infra 候选路径：{label}", good, r) and ok
+            finally:
+                rmtree(r["work"])
+        return ok
+
+    @case("S73")
+    def _():
+        r = s.run("S73-env-lock-limit", lite_green, lite=True, mode="env-lock-limit")
+        good = (r["rc"] == 2 and r["faults"] == ["ENV_LIMIT"] and not r["reds"] and
+                r["steps"][-1:] == [("7", "env", "FAULT")] and "锁行超过 1 条" in r["err"])
+        return check("S73 第 7 步锁行超条数：ENV_LIMIT 退 2，未读后续非法 JSON", good, r)
 
     @case("S54")
     def _():
@@ -3137,7 +3234,7 @@ sys.exit(mod["main"](sys.argv[3:]))
 
         def auditor(_ctx, _command, _binds, env, _timeout):
             search.append(env["LEAN_PATH"].split(":"))
-            return [], []
+            return [], {}
 
         gl.update(blobs=lambda *_: {"lock": b"{}"}, manifest_args=lambda *_: [], run_auditor=auditor)
         try:
@@ -3239,6 +3336,65 @@ else:
         return ok
 
     cases.append(("U13", u13))
+
+    def u14():
+        # 无效记录之后放一行无法解码的 JSON：检查故障发生在该记录，而不是解完所有行才发现。
+        audit = runpy.run_path(RUN)["run_auditor"]
+        gl = audit.__globals__
+        ctx = SimpleNamespace(auditor="audit", auditor_args=[], audited="/audited", modules=["Chan.Defs.X"])
+        result = ["result", "env", "green", 1]
+        statement = ["FM-lock-v3", "缠", [0, True]]
+        lock = ["lock", "x", "Chan.Defs.X", statement]
+        following = b"{not json}"
+        decoded = []
+        strict_json = gl["strict_json"]
+        gl["strict_json"] = lambda data, *args: (decoded.append(data), strict_json(data, *args))[1]
+
+        def run(rows, rc=0):
+            decoded.clear()
+            data = b"\n".join(row if isinstance(row, bytes) else json.dumps(row).encode() for row in rows) + b"\n"
+            gl["sandbox"] = lambda *_: SimpleNamespace(stdout=data, returncode=rc)
+            try:
+                return audit(ctx, "env", [], {}, 1)
+            except gl["Fault"] as f:
+                return f.args
+
+        def check(label, good):
+            os.write(1, ("%s\tU14 %s\n" % ("通过" if good else "失败", label)).encode())
+            return good
+
+        # 既有 UTF-8 紧凑 JSON 序列化的固定摘要，不依赖被测函数计算期望值。
+        digest = bytes.fromhex("c2caa00b e3aa64a5 dc698940 75e0798e 3df85ca7 d4d10336 6cd95515 d1675292").hex()
+        good = check("合法锁行只保留模块与既有格式的 SHA-256",
+                     run([lock, result]) == ([], {"x": ("Chan.Defs.X", digest)}))
+        for label, row in (("非法非发现行", ["other", "x"]),
+                           ("错误声明名类型", ["lock", 1, "Chan.Defs.X", statement]),
+                           ("未知模块", ["lock", "x", "Chan.Defs.Y", statement]),
+                           ("错误模块类型", ["lock", "x", [], statement]),
+                           ("错误声明类型", ["lock", "x", "Chan.Defs.X", None])):
+            got = run([row, following, result])
+            good = check(label + "立即拒绝", got == ("AUDITOR_OUTPUT", "env", "锁行无法解读") and
+                         following not in decoded) and good
+
+        find = ["finding", "3", "formal_math/Chan/Defs/X.lean", "x", "ENV_TEST", "缠" * 900]
+        got = run([[find[0], "7", *find[2:]], following, result])
+        good = check("未知门号立即拒绝", got[:2] == ("AUDITOR_OUTPUT", "env") and following not in decoded) and good
+        got = run([lock, lock, following, result])
+        good = check("重复声明立即拒绝", got[:2] == ("AUDITOR_OUTPUT", "env") and following not in decoded) and good
+
+        gl["ENV_MAX_LOCK_ROWS"] = 1
+        got = run([lock, ["lock", "y", *lock[2:]], following, result])
+        good = check("锁行超条数立即报 ENV_LIMIT", got[:2] == ("ENV_LIMIT", "env") and following not in decoded) and good
+        got = run([find, ["finding", "15", *find[2:]], ["result", "env", "red", 1]], 1)
+        good = check("门 3/15 发现先限长再保留",
+                     got == ([("ENV_TEST", "formal_math/Chan/Defs/X.lean:x", "缠" * 399 + "…")] * 2, {})) and good
+        gl["ENV_MAX_RED_BYTES"] = 1600
+        got = run([find, find, following, result])
+        good = check("诊断超 UTF-8 字节预算立即报 ENV_LIMIT",
+                     got[:2] == ("ENV_LIMIT", "env") and following not in decoded) and good
+        return good
+
+    cases.append(("U14", u14))
     return cases
 
 
@@ -3405,8 +3561,8 @@ MUTANTS = [
      [("(result[2] == \"red\") != bool(findings) or p.returncode != (1 if findings else 0)", "False")], "S5d,S5e"),
     ("判红后继续跑下一步", RUNNER, [("            if reds:\n                return 1 if finish(",
                               "            if reds and n == 7:\n                return 1 if finish(")], "S2,S6a"),
-    ("第 6 步受信目录可见可写", RUNNER, [('("--ro-bind", helper, "/fm_step6.py")]',
-       '("--ro-bind", helper, "/fm_step6.py"), ("--bind", ctx.trusted_dir, ctx.trusted_dir)]'),
+    ("第 6 步受信目录可见可写", RUNNER, [('("--ro-bind", launcher, "/fm_step6_exec.py")]',
+       '("--ro-bind", launcher, "/fm_step6_exec.py"), ("--bind", ctx.trusted_dir, ctx.trusted_dir)]'),
       ('if build and (inside(ctx.trusted_dir, real) or inside(real, ctx.trusted_dir)):', 'if False:')],
      "S22"),
     ("第 6 步被审工作区整个可写", RUNNER,
@@ -3650,8 +3806,6 @@ MUTANTS = [
      [('tmpfs_usage("/tmp", os.statvfs("/tmp"), tmp, tmp_inodes)', 'tmpfs_usage("/tmp", os.statvfs("/tmp"), tmp, 2**31)')], "S61c"),
     ("R10 第 6 步不探测 Lake", RUNNER, [('for tool in ("lean", "lake"):', 'for tool in ("lean",):')], "S57"),
     ("R10 第 6 步探针只验退出码", RUNNER, [("if result.returncode or not matched:", "if result.returncode:")], "S57"),
-    ("R10 prlimit 启动故障误判 BUILD_WFAIL", RUNNER,
-     [('if p.returncode in (126, 127):', 'if False:')], "S57"),
     ("R10 回退扫描不区分无关他用户进程", RUNNER, [('if owner == os.geteuid():', 'if True:')], "U6"),
     ("R10 回退扫描误放行同属主未知 PID", RUNNER, [('if owner == os.geteuid():', 'if False:')], "U6"),
     ("R10 略过不可读的进程树成员", RUNNER,
@@ -3727,6 +3881,24 @@ MUTANTS = [
        'def no_surrogates(value):\n    if isinstance(value, list):\n'
        '        return all(no_surrogates(v) for v in value)\n    stack = [value]')], "U12"),
     ("R14 创建子进程时不延迟取消", RUNNER, [('    if STATE["spawning"]:', "    if False:")], "U13"),
+    ("R15 取料不查单段 255 字节上限", RUNNER,
+     [("len(seg) <= MAX_SEGMENT_BYTES and len(seg) <= name_max", "len(seg) <= name_max")], "S72"),
+    ("R15 取料不查全长 1024 字节上限", RUNNER,
+     [("len(path) <= MAX_REL_PATH_BYTES and ", "")], "S72"),
+    ("R15 取料不查实际目标 PC_PATH_MAX", RUNNER,
+     [("len(target) < path_max and", "True and")], "S72"),
+    ("R15 取料不查实际目标 PC_NAME_MAX", RUNNER,
+     [(" and len(seg) <= name_max", "")], "S72"),
+    ("R15 环境层不立即拒绝非法锁行", RUNNER,
+     [('                raise Fault("AUDITOR_OUTPUT", "env", "锁行无法解读")', '                continue')], "U14"),
+    ("R15 环境层不拒绝重复声明", RUNNER, [("if name in locks:", "if False:")], "U14"),
+    ("R15 环境层不限制锁条数", RUNNER, [("if len(locks) >= ENV_MAX_LOCK_ROWS:", "if False:")], "U14"),
+    ("R15 环境层不限制诊断字节", RUNNER, [("if red_bytes > ENV_MAX_RED_BYTES:", "if False:")], "U14"),
+    ("R15 环境层保留原始声明而不是摘要", RUNNER,
+     [('locks[name] = (mod, hashlib.sha256(payload).hexdigest())', 'locks[name] = (mod, row[3])')], "U14"),
+    ("R15 prlimit 未交接或 exec 失败仍按构建退出码判定", RUNNER, [('if ack != b"P":', "if False:")], "S57"),
+    ("R15 启动回执描述符未设 FD_CLOEXEC", RUNNER, [('os.set_inheritable(fd, False)', 'os.set_inheritable(fd, True)')],
+     "S57"),
 ]
 
 

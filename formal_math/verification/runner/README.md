@@ -86,6 +86,7 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 - 受信目录里每条路径段须合 `[A-Za-z0-9_][A-Za-z0-9_.-]*` 且是 100644 普通文件，否则退 2。内容文件的每个路径段（去掉 `.lean`）须合模块名文法 `[A-Za-z][A-Za-z0-9_]*`。
 - 写文件用 `O_CREAT|O_EXCL|O_NOFOLLOW`，模式固定 0644，目录 0755（建好后再 `chmod`，不受 umask 影响）；已存在或遇到符号链接即失败。
 - 默认三份构建配置都取自基线。只有第 1 步实跑判绿、绿行确认 `role=infra`、调用方传入 `--trusted-change-approved`，且三份配置中至少一份实际变化时，才全部取自候选提交。第 2 步摘要写明「配置取自已批准的 infra 候选提交」；候选缺普通配置入口判红（`TRUSTED_ENTRY_MISSING`），无效配置不得按旧配置放行。内容角色与未获放行的运行不使用候选配置；审计程序始终取自受信提交。
+- 取料前检查内容路径及获批候选的下一轮门禁路径：仓库相对路径（含 `formal_math/`）至多 1,024 字节、每段至多 255 字节且不超过 `PC_NAME_MAX`；按当前 `--workdir` 拼出的绝对目标必须短于 `PC_PATH_MAX`（含结尾 NUL 的限额）。宿主未提供限额时分别按 255、4,096 字节核对。获批候选越限在第 2 步报 `TRUSTED_TREE_FORM` 退 1，不物化文件。
 - 所选清单从 git 对象严格解析，定下第 5、7 步搜索路径用的包名。清单中的每个包须是真实目录（拒绝符号链接），有 `lakefile.toml` 或 `lakefile.lean`，并至少有一份 `.lake` 之外的 Lean 源码（包根的 `lakefile.lean` 是配置，不算包源码）。所选 `lakefile.toml` 中 `[[require]]` 声明的直接依赖另须在 `.lake/build/lib/lean/` 下至少有一个 `.olean` 文件；只作间接依赖的包不要求预编译产物。依赖缺失或不完整在第 2 步报 `PACKAGES` 退 2。无效 TOML 的语法错误仍由第 6 步的 Lake 判 `BUILD_WFAIL`。第 3 步在被审代码运行前读取取料写出的 `lean-toolchain`，须与受信审计程序的工具链文件一致。第 6 步之后不再读被审工作区里的配置来决定输入。
 - 第 2 步枚举清单和直接依赖的每个包缓存 `.lake/build/lib/lean/` 顶层，拒绝 `Chan`、`ChanTest`、`ChanChallenge`、`ChanDyn`、`ChanExplore` 及带点后缀的同名条目（如 `Chan.olean.private`），报 `PACKAGES` 退 2。第 7 步在审计前复查；`LEAN_PATH` 首项是第 6 步通过形状检查的本轮产物目录，再接依赖缓存。产物顶层只准内容根，不能抢占 `Init`、`Mathlib` 等库模块。
 - 第 2 步从候选 Git 树静态核对已批准的 `infra` 保留十二个下一轮核心入口，全部须为 `100644` 普通 blob：`verification/runner/run.py`、`verification/precheck/precheck.py`、审计器的 `Main.lean` 与 `Auditor/{EnvGates,Headers,Shape}.lean`，以及 `formal_math/` 与 `formal_math/verification/auditor/` 各自的 `lakefile.toml`、`lake-manifest.json`、`lean-toolchain`（覆盖审计器的全部七个文件）。缺失、目录、链接或其他模式报 `TRUSTED_ENTRY_MISSING`，退 1；不执行候选入口。
@@ -105,10 +106,10 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 |---|---|---|---|---|---|
 | 4 | 只读 | — | 不挂 | 只读 | 只读 |
 | 5 | 只读（此时还没有 `.lake`） | — | 只读，挂在原路径 | 只读 | 只读 |
-| 6 | 只读 | 可写 tmpfs，内核限 512 MiB、20,000 inode，不挂宿主 `.lake` | 只读挂到 `.lake/packages` | 不挂（单独只读挂载 `/fm_step6.py`） | 只读 |
+| 6 | 只读 | 可写 tmpfs，内核限 512 MiB、20,000 inode，不挂宿主 `.lake` | 只读挂到 `.lake/packages` | 不挂（单独只读挂载 `/fm_step6.py` 和 `/fm_step6_exec.py`） | 只读 |
 | 7 | 只读（含产物） | 只读 | 只读，挂在原路径 | 只读 | 只读 |
 
-审计二进制永远是第 3 步在受信目录里构建的那一个，运行脚本按绝对路径执行它，不对被审包调用 `lake exe`。第 7 步的搜索路径由运行脚本按所选构建清单拼出：依赖包的 `.lake/build/lib/lean` 在前，被审产物在后，工具链自带的库由 Lean 追加在最后；第 6 步因此逐项核对 `.lake`（见下）；第 7 步的搜索路径里被审方的部分只有 `.lake/build/lib/lean`，它是核对过的那一部分，审计程序也只经搜索路径读产物。
+审计二进制永远是第 3 步在受信目录里构建的那一个，运行脚本按绝对路径执行它，不对被审包调用 `lake exe`。第 7 步的搜索路径由运行脚本按所选构建清单拼出：先查第 6 步验形通过的本轮产物 `.lake/build/lib/lean`，再查依赖缓存；工具链自带的库由 Lean 追加在最后。第 2、7 步都拒绝依赖缓存顶层出现与内容根重名的模块。
 
 **资源限制。** 无 root 权限或无 cgroup v2 委托时，门禁组合使用 BPF seccomp、禁用嵌套用户命名空间、可写 tmpfs 的字节与 inode 硬限、`prlimit` 以及宿主 `VmRSS + VmSwap` 巡检。所有沙箱步骤通过只读管道给 bubblewrap 传递标准库生成的 classic BPF：仅原生 ABI 可用，内核以 `EPERM` 拒绝 `memfd_create`、`memfd_secret`、`shmget`、`io_uring_setup`、`mq_open`、`add_key`、`request_key`、`keyctl`、`userfaultfd`、`bpf`，堵住这组未映射内核内存分配入口。共享多租户宿主应另由外层 `guard.sh` 用 cgroup v2 `memory.max` 限住整个任务。所有沙箱命令都经 `/usr/bin/prlimit` 启动：每进程虚拟地址空间 64 GiB、内核 `RLIMIT_NPROC` 1,024、单文件 64 MiB；第 6 步另限制每进程最多打开 4,096 个文件描述符。设限不抬高调用方已有软限额或硬限额。虚拟地址空间不等于物理内存；实测 32 GiB 会导致 Lean 构建 `Chan.Smoke` 时创建线程失败。缺少工具或未取得 bubblewrap 启动回执时报 `SANDBOX`。
 
@@ -118,6 +119,8 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 
 **形状检查。** 第 5 步各组共用预算：诊断各字段先截为最多 400 字符，再按 UTF-8 字节计费（总上限 16 MiB）；派生证书按条数（最多 200,000 条）和 JSON 字节（最多 16 MiB）计费。解码每条发现或派生记录后，立即校验、计费，再保留格式化诊断或证书条目；任一超限立即报 `SHAPE_LIMIT` 退 2，不解码本组剩余行、不运行余下分组、不写证书。子进程原始 stdout 仍由独立的字节上限约束。
 
+**环境审计。** 第 7 步逐行校验审计输出。门 3、15 的诊断先将各字段截为最多 400 字符，再按 UTF-8 字节计入 16 MiB 总预算。锁行须含唯一声明名、本轮模块名和声明序列化数组；最多 200,000 条。每条锁行解码后立即以原有的紧凑 UTF-8 JSON 格式计算 SHA-256，只保留声明名、模块、摘要。非法记录报 `AUDITOR_OUTPUT`，超限报 `ENV_LIMIT`，均立即退 2，不再解码后续行。
+
 **头部闭包。** 直连规则通过后，按实际出现的源车道从禁止目标沿反向边传播，每个节点最多保留两个不同见证。普通导入图的每条直接边常数时间查表。若见证路径经环回到源模块，去掉源模块补算，并在该源的回边之间复用，避免把只从源的另一条边可达的目标错归给这条边。宿主侧最多 2,000,000 步，解析和遍历共用第 4 步从开始计算的 600 秒。诊断在拼接前截短名称，每个保存的字段最多 400 字符；全部诊断共用 16 MiB UTF-8 字节预算，追加前计费。任一预算耗尽时报 `HEADER_LIMIT` 退 2。
 
 ### 产物形状表（第 6 步，`artifact_reds()`）
@@ -126,7 +129,7 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 
 启动构建前，辅助器核对 UID/GID、内核对两类命名空间调用的拒绝、`memfd_create` 与 `shmget` 的 `EPERM`、两处可写 tmpfs 的字节容量与 `0 < f_files <= nr_inodes`、只读挂载和进程限额。它以相同 `prlimit` 运行 `lean --version` 与 `lake --version`；两者都须退 0 且匹配钉选版本。探针失败报 `SANDBOX` 退 2，不启动构建。
 
-另保留约每 0.2 秒的构建巡检，用 `statvfs`／`fstatvfs` 核对两处 tmpfs 的剩余块数与已用 inode（`f_files - f_ffree`）。已 unlink 但仍打开的文件也计入。对 `.lake` 另查可见目录项（跳过只读依赖），按逻辑大小和已分配块大小的较大值计费。空间耗尽或超出相应配额即终止构建，报 `BUILD_DISK_LIMIT` 退 2；已观测到空间接近耗尽且构建失败也退 2。只有辅助器确认 `lake build --wfail` 已启动并正常失败（排除 126、127 启动失败及磁盘触顶），才返回专用码 122，由宿主报 `BUILD_WFAIL` 退 1。120 映射为 `BUILD_DISK_LIMIT`；信号单独处理，其余收到的非零辅助器状态（包括 Python 异常退出 1、导出异常退出 121）均报 `SANDBOX` 退 2。
+另保留约每 0.2 秒的构建巡检，用 `statvfs`／`fstatvfs` 核对两处 tmpfs 的剩余块数与已用 inode（`f_files - f_ffree`）。已 unlink 但仍打开的文件也计入。对 `.lake` 另查可见目录项（跳过只读依赖），按逻辑大小和已分配块大小的较大值计费。空间耗尽或超出相应配额即终止构建，报 `BUILD_DISK_LIMIT` 退 2；已观测到空间接近耗尽且构建失败也退 2。受信启动器在 `prlimit` 交接后向回执管道写 `P`，以 `FD_CLOEXEC` 在 Lake 启动成功时关闭写端；若 `execv` 失败则补写 `E`。只有恰好收到 `P`，且 Lake 正常非零退出、未触发磁盘限额，才返回专用码 122，由宿主报 `BUILD_WFAIL` 退 1。空回执、`PE` 或其他回执均报 `SANDBOX` 退 2。120 映射为 `BUILD_DISK_LIMIT`；信号单独处理，其余收到的非零辅助器状态（包括 Python 异常退出 1、导出异常退出 121）均报 `SANDBOX` 退 2。
 
 受信辅助器 `<工作目录>/step6/helper.py` 只读挂到 `/fm_step6.py`。启动后先设置并核对 `PR_SET_DUMPABLE=0`，阻止构建子进程调试辅助器或打开它的导出 fd。Lake 不继承导出 fd；构建日志另走 stderr。Lake 成功且未超限后，辅助器先清理构建子进程，再无跟随地遍历 `.lake`，通过专用管道逐帧发送元信息和合法普通文件内容。
 
@@ -151,7 +154,7 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 | `EXTRA_ARTIFACT` | 不在上表里：名字带多余的点（`Chan/Thm.Ok.olean` 是另一个模块 `Chan.«Thm.Ok»`）、隐藏名、没有源码的模块、名字合法但类型不对（名为 `X.olean` 的目录）、`.lake` 或 `build` 下多出的东西、依赖挂载点下有东西。表外的目录不再往下走 |
 | `NO_ARTIFACT` | 某个内容模块的 `build/lib/lean/A/B/C.olean` 不存在或没有通过上面的检查 |
 
-真实仓库（3 个内容模块）一次完整构建后 `.lake` 共 64 个目录项，全部在表内：目录 12 个（`build`；`build/lib`、`build/lib/lean`、`lib/lean/Chan`、`lib/lean/ChanTest`；`build/ir`、`ir/Chan`、`ir/ChanTest`；`config`、`config/1`、`config/5`；`packages`），`build/lib/lean` 下文件 39 个（13 个后缀各 3 个），`build/ir` 下文件 9 个（3 个后缀各 3 个），`config` 下文件 4 个；没有符号链接、管道或套接字。
+真实包的默认构建会产出五个锚点模块（`Chan.Smoke`、`ChanTest.Probe` 及三个 `BuildAnchor`）的 `.olean`；锚点不会生成声明锁条目。Mathlib 从只读缓存加载。
 
 ## 输出与退出码
 
@@ -489,6 +492,8 @@ flock /home/workspace/fm/lean.lock /home/workspace/fm/guard.sh \
 | S69 | 空 Mathlib 包、链接包、不完整的配置／源码／直接依赖产物均在第 2 步报 `PACKAGES` 退 2 |
 | S70 | 临时依赖缓存含 `Chan/Smoke.olean` 或 `ChanExplore.olean.private`，第 2 步 `PACKAGES` 退 2 |
 | S71 | 已批准 `infra` 候选的门禁树单文件超限、累计超限（含重复 blob、内容与配置）、路径非法、链接：第 2 步静态判红；总量恰到上限时取料绿，候选门禁文件不落盘 |
+| S72 | 仅隔离测试第 2 步：获批候选门禁路径的静态上限、宿主物化长度上限以及恰到上限的对照 |
+| S73、U14 | 第 7 步逐行拒绝非法、重复或超额记录，不读后续行；合法锁沿用原摘要格式，只保留模块与摘要 |
 | U11 | 第 7 步的 `LEAN_PATH` 首项为本轮产物；模拟缓存新增内容根后，复查报 `PACKAGES`，不启动审计 |
 | U12 | 2500 层数组中的合法字符串正常通过，孤立代理项的键和值正常拒绝 |
 | U13 | 普通调用与流式取料在进程组创建后、登记前收到取消：退出 2，无存活子进程 |
@@ -612,5 +617,5 @@ U4 检查混合合法、未知和空编号的命令行；U5 逐块送入导出�
 ## 待后续片
 
 - 审阅报告（S、7a、7b、8a、8b、9、10）**没有搬**：旧入口 `run_gates.py --report` 已删除，报告暂时不可用。它不阻断，由第五片决定搬去哪里；回归样本 `../report_cases/` 按用户裁定（评论 7164343103）保留。
-- 真实被审包的 `lakefile.toml` 已包含 `Chan`、`ChanTest`、`ChanDyn` 三个库（`ChanDyn/` 附最小占位模块 `BuildAnchor.lean` 供空树期扫描）：`ChanChallenge/`、`ChanExplore/` 一旦有文件，第 6 步会因 `NO_ARTIFACT` 判红，需要 `infra` 先补库。
+- 真实被审包的 `lakefile.toml` 已为 `Chan`、`ChanTest`、`ChanDyn`、`ChanChallenge`、`ChanExplore` 五棵内容根配置默认目标。`Chan.Smoke` 和 `ChanTest.Probe` 分别验证依赖导入和私有证明体，其余三根各有零声明的 `BuildAnchor.lean` 供 Lake 扫描。后续 `decl`／`proof` 可在角色许可内直接新增首个业务模块，不必先等 `infra` 补目标。
 - #2315：由主干版本工作流触发并设为必需检查；CI 上依赖目录的准备与只读挂载；调用一律 `python3 -I <路径>/run.py`；**持续读取运行脚本的标准错误（或重定向到文件），并给整次运行设总超时、超时按失败处理**（两路输出都是阻塞写，标准错误没人读时运行可能挂起而不退出，见「输出与退出码」）；以退出码为准，不以看到的结果行为准。

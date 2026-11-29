@@ -1,6 +1,6 @@
 name = "chan"
 version = "0.1.0"
-defaultTargets = ["Chan", "ChanTest", "ChanDyn"]
+defaultTargets = ["Chan", "ChanTest", "ChanDyn", "ChanChallenge", "ChanExplore"]
 
 [leanOptions]
 autoImplicit = false
@@ -24,3 +24,11 @@ globs = ["ChanTest.+"]
 [[lean_lib]]
 name = "ChanDyn"
 globs = ["ChanDyn.+"]
+
+[[lean_lib]]
+name = "ChanChallenge"
+globs = ["ChanChallenge.+"]
+
+[[lean_lib]]
+name = "ChanExplore"
+globs = ["ChanExplore.+"]

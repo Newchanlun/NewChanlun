@@ -77,6 +77,8 @@ LIMIT = 400
 BUILD_LOG_LIMIT = 64 * 1024 * 1024
 STDOUT_LIMIT = 64 * 1024 * 1024
 STDERR_LIMIT = 64 * 1024 * 1024
+MAX_SEGMENT_BYTES = 255
+MAX_REL_PATH_BYTES = 1024
 PIPE_CHUNK_BYTES = 64 * 1024
 TMPFS_BYTES = 256 * 1024 * 1024
 TMPFS_MAX_INODES = 4096
@@ -102,6 +104,8 @@ HEADER_MAX_RED_BYTES = 16 * 1024 * 1024
 SHAPE_MAX_RED_BYTES = 16 * 1024 * 1024
 SHAPE_MAX_CERT_ENTRIES = 200_000
 SHAPE_MAX_CERT_BYTES = 16 * 1024 * 1024
+ENV_MAX_LOCK_ROWS = 200_000
+ENV_MAX_RED_BYTES = 16 * 1024 * 1024
 BUILD_LAKE_MAX_BYTES = 512 * 1024 * 1024
 BUILD_LAKE_MAX_INODES = 20_000
 DISK_POLL_SECONDS = 0.2
@@ -899,11 +903,30 @@ def trusted_file(rel, mode, kind):
     return mode == b"100644" and kind == b"blob" and all(SEGMENT.fullmatch(s) for s in rel.split(b"/"))
 
 
-def next_gate_reds(ctx, head_tree, content_bytes):
+def fs_limit(workdir, name, fallback):
+    try:
+        value = os.pathconf(workdir, name)
+    except (OSError, ValueError):
+        return fallback
+    return value if value > 0 else fallback
+
+
+def material_path_ok(path, target, limits):
+    """Git 路径与当前宿主上的绝对目标都按字节计；PC_PATH_MAX 含末尾 NUL。"""
+    path_max, name_max = limits
+    return (len(path) <= MAX_REL_PATH_BYTES and len(target) < path_max and
+            all(len(seg) <= MAX_SEGMENT_BYTES and len(seg) <= name_max for seg in path.split(b"/")))
+
+
+def next_gate_reds(ctx, head_tree, content_bytes, trusted_root, limits):
     """只看候选门禁的 Git 元数据，不取料、不执行。预算按最终写出的路径计数。"""
     files = [(rel, mode, kind, oid) for rel, mode, kind, oid in head_tree if rel.startswith(b"verification/")]
     reds = [("TRUSTED_TREE_FORM", b"formal_math/" + rel, "下一轮门禁目录只接受路径合规的 100644 普通 blob")
             for rel, mode, kind, _ in files if not trusted_file(rel, mode, kind)]
+    for rel, _, _, _ in files:
+        path = b"formal_math/" + rel
+        if not material_path_ok(path, os.path.join(trusted_root, rel), limits):
+            reds.append(("TRUSTED_TREE_FORM", path, "下一轮门禁路径超出仓库或物化目标长度上限"))
     if reds:
         return reds
     try:
@@ -923,10 +946,16 @@ def next_gate_reds(ctx, head_tree, content_bytes):
 
 
 def step_fetch(ctx):
+    ctx.trusted_dir, ctx.audited = os.path.join(ctx.workdir, "trusted"), os.path.join(ctx.workdir, "audited")
+    trusted_root, audited_root = os.fsencode(ctx.trusted_dir), os.fsencode(ctx.audited)
+    limits = (fs_limit(ctx.workdir, "PC_PATH_MAX", 4096),
+              fs_limit(ctx.workdir, "PC_NAME_MAX", MAX_SEGMENT_BYTES))
     trusted_files = []
     for rel, mode, kind, oid in tree(ctx, ctx.trusted, GATE):
         if not trusted_file(rel, mode, kind):
             raise Fault("TRUSTED_TREE", GATE + b"/" + rel, "受信提交的门禁目录里有非常规条目")
+        if not material_path_ok(GATE + b"/" + rel, os.path.join(trusted_root, b"verification", rel), limits):
+            raise Fault("TRUSTED_TREE", GATE + b"/" + rel, "受信门禁路径超出仓库或物化目标长度上限")
         trusted_files.append((rel.decode("ascii"), oid))
     if object_at(ctx, ctx.head, b"formal_math") is None:
         raise Fault("NO_PACKAGE", ctx.head, "被审提交没有 formal_math/")
@@ -962,6 +991,11 @@ def step_fetch(ctx):
                 len(parts) == 1 and rel not in CONTENT_TOP:
             reds.append(("CONTENT_PATH", b"formal_math/" + rel, "内容文件须是模块名文法的 100644 .lean 普通文件"))
             continue
+        path = b"formal_math/" + rel
+        if not material_path_ok(path, os.path.join(audited_root, rel), limits):
+            reds.append(("TRUSTED_TREE_FORM" if approved_infra else "CONTENT_PATH", path,
+                         "内容路径超出仓库或物化目标长度上限"))
+            continue
         content.append((rel.decode("ascii"), oid))
     if reds:
         return reds, ""
@@ -970,12 +1004,11 @@ def step_fetch(ctx):
     input_oids = [oid for _, oid in configs + content]
     if approved_infra:
         input_sizes = object_sizes(ctx, input_oids, b"blob")
-        reds = next_gate_reds(ctx, head_tree, sum(input_sizes[oid] for oid in input_oids))
+        reds = next_gate_reds(ctx, head_tree, sum(input_sizes[oid] for oid in input_oids), trusted_root, limits)
         if reds:
             return reds, ""
     oids = [oid for _, oid in trusted_files] + input_oids
     sizes = blob_sizes(ctx, oids)
-    ctx.trusted_dir, ctx.audited = os.path.join(ctx.workdir, "trusted"), os.path.join(ctx.workdir, "audited")
     mkdir(ctx.trusted_dir, 0o700)
     mkdir(ctx.audited, 0o700)
     with blob_stream(ctx, oids, sizes) as chunks:
@@ -1112,7 +1145,7 @@ def manifest_args(ctx, name, value):
 
 def run_auditor(ctx, command, binds, env, timeout, *, header_budget=None, shape_budget=None, shape_files=None):
     """在沙箱里跑受信审计程序，逐行严格解析 JSON；退出码只用于核对，不用于下结论。
-    第 5 步传入本组文件与跨组预算；解码后先核对并计费，再保留诊断或派生证书。"""
+    第 5 步传入本组文件与跨组预算。第 7 步只保留限长诊断与声明摘要。"""
     if header_budget is not None:
         header_budget.spend()
         timeout = header_budget.deadline - time.monotonic()
@@ -1121,6 +1154,8 @@ def run_auditor(ctx, command, binds, env, timeout, *, header_budget=None, shape_
     if not p.stdout.endswith(b"\n"):
         raise Fault("AUDITOR_OUTPUT", command, "审计程序输出没有以换行结尾（退出 %d）" % p.returncode)
     rows, findings, result, start = [], [], None, 0
+    env_modules = set(ctx.modules) if command == "env" else None
+    locks, red_bytes = {}, 0
     while start < len(p.stdout):
         if header_budget is not None:
             header_budget.spend()
@@ -1132,6 +1167,14 @@ def run_auditor(ctx, command, binds, env, timeout, *, header_budget=None, shape_
         elif isinstance(row, list) and row[:1] == ["finding"]:
             if len(row) != 6 or not all(isinstance(x, str) for x in row):
                 raise Fault("AUDITOR_OUTPUT", command, "发现行无法解读")
+            if env_modules is not None:
+                diagnostic = env_diagnostic(row)
+                red_bytes += sum(len(part.encode("utf-8")) for part in diagnostic)
+                if red_bytes > ENV_MAX_RED_BYTES:
+                    raise Fault("ENV_LIMIT", "env", "环境诊断共超过 %d 字节" % ENV_MAX_RED_BYTES)
+                findings.append(diagnostic)
+                del row
+                continue
             _, _, path, line, code, detail = row
             if header_budget is not None:
                 header_budget.red(findings, code, path, line, detail)
@@ -1143,6 +1186,19 @@ def run_auditor(ctx, command, binds, env, timeout, *, header_budget=None, shape_
                 shape_budget.red(findings, code, path, line, detail)
             else:
                 findings.append(row)
+        elif env_modules is not None:
+            if not (isinstance(row, list) and len(row) == 4 and row[0] == "lock" and
+                    isinstance(row[1], str) and isinstance(row[2], str) and row[2] in env_modules and
+                    isinstance(row[3], list)):
+                raise Fault("AUDITOR_OUTPUT", "env", "锁行无法解读")
+            name, mod = row[1:3]
+            if name in locks:
+                raise Fault("AUDITOR_OUTPUT", "env", f"声明名重复：{header_fragment(name)}")
+            if len(locks) >= ENV_MAX_LOCK_ROWS:
+                raise Fault("ENV_LIMIT", "env", "锁行超过 %d 条" % ENV_MAX_LOCK_ROWS)
+            payload = json.dumps(row[3], ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            locks[name] = (mod, hashlib.sha256(payload).hexdigest())
+            del row, payload
         elif shape_budget is not None and not (isinstance(row, list) and row[:1] == ["file"]):
             check_shape_row(row, "derive", 4, shape_files)
             shape_budget.derive([row[2], *row[3:]])
@@ -1160,7 +1216,7 @@ def run_auditor(ctx, command, binds, env, timeout, *, header_budget=None, shape_
     want = len(ctx.modules) if shape_files is None else len(shape_files)
     if result[3] != want:
         raise Fault("MODULE_COUNT", command, "审计程序审过 %d 个模块，应为 %d 个" % (result[3], want))
-    return findings, rows
+    return findings, locks if env_modules is not None else rows
 
 
 # ---- 第 4 步：头部规则 ----
@@ -1504,6 +1560,14 @@ os.execv("/usr/bin/bwrap", sys.argv[1:])
 '''
 
 
+STEP6_EXEC = '''import os, sys
+fd, cmd = int(sys.argv[1]), sys.argv[2:]
+os.write(fd, b"P"); os.set_inheritable(fd, False)
+try: os.execv(cmd[0], cmd)
+except OSError: os.write(fd, b"E"); os._exit(126)
+'''
+
+
 # 辅助器写自运行器本身（受信 blob），不挂载受信目录。
 # stdout 专用于导出，Lake 的两个标准输出都转至辅助器 stderr。
 STEP6_HELPER = r'''
@@ -1597,7 +1661,7 @@ def probe():
             tmpfs_usage(path, vfs, size, inodes)
             caps.append(vfs.f_files)
     for path in ("/", "/dev", "/dev/shm", "/dev/pts", "/proc", os.path.dirname(root),
-                 root + "/packages", "/fm_step6.py"):
+                 root + "/packages", "/fm_step6.py", "/fm_step6_exec.py"):
         if not os.statvfs(path).f_flag & os.ST_RDONLY:
             raise ValueError(f"{path} 没有只读挂载")
     expected = {}
@@ -1739,22 +1803,31 @@ def main():
         return 2
     try:
         near = watch(fd)
-        p = subprocess.Popen([*prlimit, *command], stdout=2, close_fds=True, start_new_session=True)
-        try:
-            while p.poll() is None:
+        r_fd, w_fd = os.pipe()
+        with os.fdopen(r_fd, "rb") as receipt:
+            try:
+                os.set_inheritable(w_fd, True)
+                p = subprocess.Popen([*prlimit, sys.executable, "-I", "/fm_step6_exec.py", str(w_fd), *command],
+                                     pass_fds=(w_fd,), stdout=2, close_fds=True, start_new_session=True)
+            finally:
+                os.close(w_fd)
+            try:
+                while p.poll() is None:
+                    near = watch(fd) or near
+                    try:
+                        p.wait(timeout=0.2)
+                    except subprocess.TimeoutExpired:
+                        continue
                 near = watch(fd) or near
-                try:
-                    p.wait(timeout=0.2)
-                except subprocess.TimeoutExpired:
-                    continue
-            near = watch(fd) or near
-        finally:
-            stop_build(p)
+            finally:
+                stop_build(p)
+            ack = receipt.read(3)  # 已无写端；最多只需三字节即可拒绝任何超长回执。
+        if ack != b"P":
+            reason = {b"": "未进入启动器", b"PE": "lake exec 失败"}.get(ack, "启动回执不合")
+            print(f"step6: {reason}（退出 {p.returncode}）", file=sys.stderr)
+            return 2
         if p.returncode < 0:
             return 128 - p.returncode
-        if p.returncode in (126, 127):
-            print(f"lake build --wfail 无法启动（退出 {p.returncode}）", file=sys.stderr)
-            return 2
         if p.returncode:
             if near:
                 return 120
@@ -1927,6 +2000,7 @@ def step_build(ctx):
     step6 = os.path.join(ctx.workdir, "step6")
     mkdir(step6, 0o700)
     helper = os.path.join(step6, "helper.py")
+    launcher = os.path.join(step6, "exec.py")
     layout = artifact_layout(ctx)
     config = "FILES = set(%r)\nCONFIG = %r\nFILE_BYTES = %d\nSTEP6_BUILD_RED = %d\nSYSCALLS = %r\n" % (
         sorted(layout[2]), CONFIG_FILE.pattern, BUILD_FILE_BYTES, STEP6_BUILD_RED, seccomp_policy()[1])
@@ -1935,14 +2009,15 @@ def step_build(ctx):
     for name, *_ in mounts:
         mkdir(os.path.join(step6, name), 0o700)
     premount = os.path.join(step6, "premount.py")
-    write_files(step6, [("helper.py", (config + STEP6_HELPER).encode()),
+    write_files(step6, [("helper.py", (config + STEP6_HELPER).encode()), ("exec.py", STEP6_EXEC.encode()),
                         ("premount.py", ("MOUNTS = %r\n" % mounts + PREMOUNT_HELPER).encode())])
     os.chmod(helper, 0o444)
+    os.chmod(launcher, 0o444)
     packages = os.path.join(lake_dir, "packages")
     binds = [("--ro-bind", ctx.audited, ctx.audited),
              ("--bind", os.path.join(step6, "mnt-lake"), lake_dir),
              ("--ro-bind", ctx.packages, packages),
-             ("--ro-bind", helper, "/fm_step6.py")]
+             ("--ro-bind", helper, "/fm_step6.py"), ("--ro-bind", launcher, "/fm_step6_exec.py")]
     limits = [*sandbox_limits(), kernel_limit(b"nofile", resource.RLIMIT_NOFILE, SANDBOX_MAX_NOFILE)]
     exporter = BuildExport(lake_dir)
     bin_dir = os.path.join(ctx.prefix, "bin")
@@ -1974,13 +2049,15 @@ def step_build(ctx):
 
 # ---- 第 7 步：环境层与声明锁 ----
 
-def compare_lock(expect, rows):
-    actual = {}
-    for name, mod, statement in rows:
-        payload = json.dumps(statement, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        if name in actual:
-            raise Fault("AUDITOR_OUTPUT", "env", f"声明名重复：{name}")
-        actual[name] = (mod, hashlib.sha256(payload).hexdigest())
+def env_diagnostic(row):
+    _, gate, path, declaration, code, detail = row
+    if gate not in ("3", "15"):
+        raise Fault("AUDITOR_OUTPUT", "env", "发现行的门号无法解读")
+    obj = header_fragment(header_fragment(path) + ":" + header_fragment(declaration))
+    return header_fragment(code), obj, header_fragment(detail)
+
+
+def compare_lock(expect, actual):
     reds = []
     for name in sorted(actual.keys() | expect.keys()):
         if name not in actual:
@@ -2014,17 +2091,9 @@ def step_env(ctx):
     binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
     env = {"LEAN_PATH": ":".join(search), "LEAN_SYSROOT": ctx.prefix}
-    findings, rows = run_auditor(ctx, "env", binds, env, TIMEOUT["env"])
-    def locks():
-        for row in rows:
-            if not (isinstance(row, list) and len(row) == 4 and row[0] == "lock" and isinstance(row[1], str) and
-                    row[2] in ctx.modules):
-                raise Fault("AUDITOR_OUTPUT", "env", "锁行无法解读")
-            yield row[1], row[2], row[3]
-    if any(f[1] not in ("3", "15") for f in findings):
-        raise Fault("AUDITOR_OUTPUT", "env", "发现行的门号无法解读")
-    reds = [(f[4], "%s:%s" % (f[2], f[3]), f[5]) for f in findings] + compare_lock(expect, locks())
-    return reds, "%d 个模块，%d 条锁行" % (len(ctx.modules), len(rows))
+    findings, locks = run_auditor(ctx, "env", binds, env, TIMEOUT["env"])
+    return findings + compare_lock(expect, locks), "%d 个模块，%d 条锁行" % (len(ctx.modules), len(locks))
+
 
 
 STEP_FUNCS = (step_precheck, step_fetch, step_auditor, step_headers, step_shape, step_build, step_env)

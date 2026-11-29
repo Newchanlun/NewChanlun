@@ -207,6 +207,13 @@ ENTRY_CASES = (
 
 # (名字, 改动, 分支, 放行, 期望退出码, 期望规则码[, 基线相对 BASE 的改动])。改动里 None 表示删除。
 CASES = [
+    *(("R15 受管路径 " + label, {F + path: X}, "infra/x", True, rc, {"PATH_GRAMMAR"} if rc else set())
+      for label, path, rc in (
+          ("单段 255 字节", b"verification/" + b"a" * 255, 0),
+          ("单段 256 字节", b"verification/" + b"a" * 256, 1),
+          ("全长 1024 字节", b"verification/" + b"/".join([b"a" * 250] * 3 + [b"b" * 246]), 0),
+          ("全长 1025 字节", b"verification/" + b"/".join([b"a" * 250] * 3 + [b"b" * 247]), 1),
+      )),
     ("对照：无改动", {}, "proof/x", False, 0, set()),
     ("对照：无改动，无角色分支名", {}, "main", False, 0, set()),
     *(
@@ -504,6 +511,10 @@ def build(tmp):
         name, edits = case[:2]
         parents[name] = repo.commit(apply(BASE, case[6])) if len(case) > 6 else base
         heads[name] = repo.commit(apply(BASE, edits), parents[name])
+    # 两次遍历同一树都要计费；固定小预算模拟超过单份预算一半的真实 Git 树。
+    budget_tree = apply(BASE, {F + f"verification/budget/F{i:03d}".encode(): X for i in range(100)})
+    repo.budget_base = repo.commit(budget_tree)
+    repo.budget_head = repo.commit(budget_tree, repo.budget_base)
     # 第 3 条：暂存区与工作树里放上会被判红的东西，并用普通文件掩盖提交里的符号链接（R5-B6）。
     git(repo.path, "read-tree", base)
     for path in ("lakefile.lean", "Chan/Thm/link.lean"):
@@ -705,6 +716,10 @@ raise SystemExit(main(sys.argv[1:]))
                    "main.__globals__[%r] = %r; raise SystemExit(main(sys.argv[1:]))" % (limit, value))
         got = run(script, argv, env=repo.wrapped[wrapper], py=("-c", harness))
         expect("R4 %s超限退 2" % label, got, 2, {"TREE_LIMIT"}, label.encode() in got[2])
+    budget = ("import runpy, sys; main = runpy.run_path(sys.argv[1])['main']; "
+              "main.__globals__['MAX_TREE_ENTRIES'] = 200; raise SystemExit(main(sys.argv[1:]))")
+    expect("R15 超过半额的树同时作为基线和候选：各用一份预算",
+           run(script, [r, repo.budget_base, repo.budget_head, "infra/x"], py=("-c", budget)), 0, set())
     expect("仓库不存在", run(script, [r + b"/nope", base, green, "proof/x"]), 2, {"GIT"})
     rd, wr = os.pipe()
     os.close(rd)
@@ -782,10 +797,14 @@ def suite(script, tmp, verbose, fixture=None):
     return len(results), len(failed)
 
 
-HEAD_PART = "    new = normative(repo, head, red, budget, with_shape=True)\n"
-BASE_PART = ('    base_form = []\n    old = normative(repo, base, base_red, budget)\n'
+HEAD_PART = "    new = normative(repo, head, red, TreeBudget(), with_shape=True)\n"
+BASE_PART = ('    base_form = []\n    old = normative(repo, base, base_red, TreeBudget())\n'
              '    if base_form:\n        raise Fault("BASE_FORM", base_form[0][1], "基线树不规范：" + base_form[0][2])\n')
 MUTANTS = [
+    ("R15 不查单段 255 字节上限", "or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts)", ""),
+    ("R15 不查全长 1024 字节上限", "len(path) > MAX_REL_PATH_BYTES or ", ""),
+    ("R15 基线与候选共用预算", HEAD_PART + BASE_PART,
+     "    budget = TreeBudget()\n" + (HEAD_PART + BASE_PART).replace("TreeBudget()", "budget")),
     ("去掉第 7 步", 'if old.get(path) != new.get(path):\n                red("TRUSTED_DRIFT"',
      'if False:\n                red("TRUSTED_DRIFT"'),
     ("去掉模式判断", "if mode != want and (want or mode not in (FILE_MODE, TREE_MODE)):", "if False:"),
@@ -811,9 +830,9 @@ MUTANTS = [
     ("TRUST_UNAPPROVED 漏掉门禁目录节点自身（审阅 R2-M10）", "any(p == GATE_DIR or within(p, TRUSTED_SURFACE)",
      "any(within(p, TRUSTED_SURFACE)"),
     ("形状检查只在清单有变化时做（审阅 R2-B1）",
-     HEAD_PART + "    base_form = []\n    old = normative(repo, base, base_red, budget)\n",
-     "    new = normative(repo, head, red, budget)\n    base_form = []\n"
-     "    old = normative(repo, base, base_red, budget)\n    shape(new, red) if old != new else None\n"),
+     HEAD_PART + "    base_form = []\n    old = normative(repo, base, base_red, TreeBudget())\n",
+     "    new = normative(repo, head, red, TreeBudget())\n    base_form = []\n"
+     "    old = normative(repo, base, base_red, TreeBudget())\n    shape(new, red) if old != new else None\n"),
     ("对象类型核对先于形状检查（审阅 R3 探针 FILE-OBJ）", "    if with_shape:\n        shape(tree, red)\n    file_objects(repo, tree, red)\n",
      "    file_objects(repo, tree, red)\n    if with_shape:\n        shape(tree, red)\n"),
     ("祖先目录的出现与消失进改动集合（审阅 R3-B2）", "if p not in ANCESTORS and old.get(p) != new.get(p)",
