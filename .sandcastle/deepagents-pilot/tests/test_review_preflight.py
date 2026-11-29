@@ -3766,6 +3766,35 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 True,
             ),
             (
+                "tool_sub_incomplete_then_completed_in_response_completed_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"ws_inc_sub","type":"web_search_call","status":"searching"}}\n\n'
+                    b'event: response.web_search_call.incomplete\ndata: {"type":"response.web_search_call.incomplete","item_id":"ws_inc_sub","output_index":0}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"ws_inc_sub","type":"web_search_call","status":"completed","action":{"type":"search","query":"chanlun"}}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "in_progress_snapshot_omitting_content_after_text_delta_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_drop_c","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"msg_drop_c","output_index":0,"content_index":0,"delta":"hello"}\n\n'
+                    b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_drop_c","type":"message","role":"assistant","status":"in_progress"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_drop_c","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
+                "in_progress_snapshot_null_content_after_text_delta_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_null_c","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                    b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","item_id":"msg_null_c","output_index":0,"content_index":0,"delta":"hello"}\n\n'
+                    b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_null_c","type":"message","role":"assistant","status":"in_progress","content":null}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_null_c","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
                 "in_progress_snapshot_omitted_status_unclosed_at_completed_rejected",
                 (
                     b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_nostat","type":"message","role":"assistant","content":[]}]}}\n\n'

@@ -519,6 +519,13 @@ _TELEMETRY_FORBIDDEN_KEYS = frozenset(
 )
 
 
+_FAILURE_SUB_EVENT_SUFFIXES = (".failed", ".cancelled", ".canceled", ".incomplete")
+
+
+def _is_failure_sub_event(ev_type: object) -> bool:
+    return isinstance(ev_type, str) and ev_type.endswith(_FAILURE_SUB_EVENT_SUFFIXES)
+
+
 def _is_non_blank_trimmed(val: object) -> bool:
     return isinstance(val, str) and bool(val) and val.strip() == val
 
@@ -1005,7 +1012,6 @@ def _item_matches_streamed_content(
     item_type = item.get("type")
     status = item.get("status")
     is_completed = status in (None, "completed")
-    is_incomplete = status == "incomplete"
     recorded_parts = part_types.get(item_key, {})
     if item_type == "message":
         if tool_deltas.get(item_key) or tool_done.get(item_key) or tool_prefix.get(item_key) or tool_seed.get(item_key):
@@ -1021,7 +1027,7 @@ def _item_matches_streamed_content(
             or refusal_prefix.get(item_key)
             or refusal_seed.get(item_key)
         )
-        if is_completed or has_done_parts or ((is_incomplete or isinstance(content, list)) and has_tracked_parts):
+        if is_completed or has_done_parts or has_tracked_parts:
             if not isinstance(content, list):
                 return False
             for c_idx, exp_pt in recorded_parts.items():
@@ -1071,19 +1077,16 @@ def _item_matches_streamed_content(
         if item.get(field) != final_v:
             return False
     for field, chunks in tool_deltas.get(item_key, {}).items():
-        if is_completed or is_incomplete or (field in item and item[field] is not None):
-            if item.get(field) != "".join(chunks):
-                return False
+        if item.get(field) != "".join(chunks):
+            return False
     for field, pref in tool_prefix.get(item_key, {}).items():
-        if is_completed or is_incomplete or (field in item and item[field] is not None):
-            val = item.get(field)
-            if not isinstance(val, str) or not val.startswith(pref):
-                return False
+        val = item.get(field)
+        if not isinstance(val, str) or not val.startswith(pref):
+            return False
     if not allow_snapshot_growth:
         for field, (from_snap, seed_str) in tool_seed.get(item_key, {}).items():
-            if not from_snap and (is_completed or is_incomplete or (field in item and item[field] is not None)):
-                if item.get(field) != seed_str:
-                    return False
+            if not from_snap and item.get(field) != seed_str:
+                return False
     return True
 
 
@@ -2749,11 +2752,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     if "content_index" in event and _valid_output_index(event["content_index"]) is None:
                                         detail = "SSE 增量事件 content_index 非法"
                                         break
-                                    if isinstance(ev_type, str) and (
-                                        ev_type.endswith(".failed")
-                                        or ev_type.endswith(".cancelled")
-                                        or ev_type.endswith(".canceled")
-                                    ):
+                                    if _is_failure_sub_event(ev_type):
                                         saw_failed_output_item = True
                                     if "item_id" in event:
                                         raw_ev_iid = event["item_id"]
@@ -3069,17 +3068,21 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     detail = f"SSE 工具 done {t_field} 冲突"
                                                     break
                                                 tool_done_by_key.setdefault(skey, {})[t_field] = raw_v
-                                        if isinstance(ev_type, str) and (
-                                            ev_type.endswith(".failed")
-                                            or ev_type.endswith(".cancelled")
-                                            or ev_type.endswith(".canceled")
-                                        ):
-                                            if eff_id is not None:
-                                                failed_item_ids.add(eff_id)
-                                                pending_item_ids.discard(eff_id)
-                                            if eff_idx is not None:
-                                                failed_item_indices.add(eff_idx)
-                                                pending_item_indices.discard(eff_idx)
+                                        if _is_failure_sub_event(ev_type):
+                                            if isinstance(ev_type, str) and ev_type.endswith(".incomplete"):
+                                                if eff_id is not None:
+                                                    incomplete_item_ids.add(eff_id)
+                                                    pending_item_ids.discard(eff_id)
+                                                if eff_idx is not None:
+                                                    incomplete_item_indices.add(eff_idx)
+                                                    pending_item_indices.discard(eff_idx)
+                                            else:
+                                                if eff_id is not None:
+                                                    failed_item_ids.add(eff_id)
+                                                    pending_item_ids.discard(eff_id)
+                                                if eff_idx is not None:
+                                                    failed_item_indices.add(eff_idx)
+                                                    pending_item_indices.discard(eff_idx)
                                         else:
                                             if isinstance(ev_type, str) and ev_type.endswith(".completed"):
                                                 if eff_id is not None:

@@ -10586,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..3476f1b 100644
+index e69de29..8391ddb 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,16061 @@
+@@ -0,0 +1,16114 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -16649,7 +16649,27 @@ index e69de29..3476f1b 100644
 +					c.taintStreamAnomaly()
 +					return
 +				}
++				_, wasPending := t.pendingItems[canonKey]
 +				delete(t.pendingItems, canonKey)
++				var promotedDoneDigest string
++				promotedRespID := t.responseID
++				if !wasPending && len(t.unkeyedDoneItems) > 0 {
++					for uIdx := range t.unkeyedDoneItems {
++						uRec := t.unkeyedDoneItems[uIdx]
++						if (uRec.responseID == "" || t.responseID == "" || uRec.responseID == t.responseID) &&
++							doneItemMatchesOutputItem(uRec, item) {
++							promotedDoneDigest = uRec.doneDigest
++							if promotedRespID == "" {
++								promotedRespID = uRec.responseID
++							}
++							if !uRec.isFinal && t.streamedNonFinalUnkeyed > 0 {
++								t.streamedNonFinalUnkeyed--
++							}
++							t.unkeyedDoneItems = append(t.unkeyedDoneItems[:uIdx], t.unkeyedDoneItems[uIdx+1:]...)
++							break
++						}
++					}
++				}
 +				if t.doneItemKeys == nil {
 +					t.doneItemKeys = make(map[string]struct{})
 +				}
@@ -16683,7 +16703,8 @@ index e69de29..3476f1b 100644
 +					isFinal:          isFinalCandidate,
 +					isAssistantMsg:   isAssistantMsg,
 +					outputTextSHA:    outTextSHA,
-+					responseID:       t.responseID,
++					doneDigest:       promotedDoneDigest,
++					responseID:       promotedRespID,
 +				}
 +				if seq > t.maxItemSeq {
 +					t.maxItemSeq = seq
@@ -16745,6 +16766,11 @@ index e69de29..3476f1b 100644
 +					c.taintStreamAnomaly()
 +					return
 +				}
++			}
++			if len(t.unkeyedDoneItems) > 0 {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
 +			}
 +		}
 +		t.recomputeLastItemOutput()
@@ -17792,10 +17818,7 @@ index e69de29..3476f1b 100644
 +				}
 +			}
 +		default:
-+			if strings.HasSuffix(frame.evType, ".failed") ||
-+				strings.HasSuffix(frame.evType, ".cancelled") ||
-+				strings.HasSuffix(frame.evType, ".canceled") ||
-+				strings.HasSuffix(frame.evType, ".incomplete") {
++			if strings.HasSuffix(frame.evType, ".incomplete") {
 +				if canonKey == "" {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
@@ -17806,6 +17829,36 @@ index e69de29..3476f1b 100644
 +					c.taintStreamAnomaly()
 +					return
 +				}
++				if _, alreadyFailed := t.failedItemKeys[canonKey]; alreadyFailed {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++				t.sawIncompleteItem = true
++				delete(t.pendingItems, canonKey)
++				if _, exists := t.incompleteItemKeys[canonKey]; !exists && len(t.incompleteItemKeys) >= maxTrackedOutputItems {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++				if t.incompleteItemKeys == nil {
++					t.incompleteItemKeys = make(map[string]struct{})
++				}
++				t.incompleteItemKeys[canonKey] = struct{}{}
++			} else if strings.HasSuffix(frame.evType, ".failed") ||
++				strings.HasSuffix(frame.evType, ".cancelled") ||
++				strings.HasSuffix(frame.evType, ".canceled") {
++				if canonKey == "" {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++				if _, alreadyCompletedSub := t.completedSubItemKeys[canonKey]; alreadyCompletedSub {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++				delete(t.pendingItems, canonKey)
 +				if _, exists := t.failedItemKeys[canonKey]; !exists && len(t.failedItemKeys) >= maxTrackedOutputItems {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
@@ -26652,10 +26705,10 @@ index e69de29..3476f1b 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..a6b92b2 100644
+index e69de29..eb6d348 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22321 @@
+@@ -0,0 +1,22333 @@
 +package preflightreceipt
 +
 +import (
@@ -48974,6 +49027,18 @@ index e69de29..a6b92b2 100644
 +		})
 +		if st5 != SealOK || rec5.LastOutputSHA256 != sha256Hex("hello world") {
 +			t.Fatalf("disjoint content_index merge = (%v, %q), want (SealOK, %q)", st5, rec5.LastOutputSHA256, sha256Hex("hello world"))
++		}
++
++		// Astra P2 #3 (PR #2280 R122): unkeyed output_item.done promoted when response.in_progress
++		// supplies its ID/index MUST NOT be double-counted on response.completed.
++		st6, rec6 := runDone(t, "review-e1200001-2222-4333-8444-555555550006", "11111111-2222-4333-8444-555555559806", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_6","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","item":{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}}`},
++			{"response.in_progress", `{"type":"response.in_progress","response":{"id":"r_120_6","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"msg_p","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_6","model":"gpt-6.2-sol","status":"completed","output":[{"id":"msg_p","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}]}}`},
++		})
++		if st6 != SealOK || rec6.LastOutputSHA256 != sha256Hex("hello") {
++			t.Fatalf("unkeyed done promoted via in_progress = (%v, %q), want (SealOK, %q)", st6, rec6.LastOutputSHA256, sha256Hex("hello"))
 +		}
 +	})
 +}
