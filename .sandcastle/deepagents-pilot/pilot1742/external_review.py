@@ -233,6 +233,13 @@ def _read_optional(path: Path) -> dict | None:
         return None
 
 
+def _read_terminal_journal(path: Path) -> dict | None:
+    record = _read_optional(path)
+    if record is not None and record.get("state") not in ("pending", "done", "reconciled_not_applied"):
+        raise ValueError("终态发送日志状态无效")
+    return record
+
+
 def _require_readable(error: OSError) -> None:
     if error.errno not in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP) and not isinstance(error, FileNotFoundError):
         raise ReviewEvidenceUnavailable("宿主审查原件暂不可读，须重试") from error
@@ -573,6 +580,17 @@ def patch_identity(source: Path, merge_base: str, head: str) -> str:
     return "sha256:" + hashlib.sha256(raw).hexdigest()
 
 
+def _same_reuse_contract(original: ReviewTarget, target: ReviewTarget) -> bool:
+    return all(getattr(original, key) == getattr(target, key) for key in (
+        "repository_id", "patch_id", "policy_version", "review_contract", "controller_code_head"))
+
+
+def _eligible_reuse_origin(original: ReviewTarget, target: ReviewTarget, waterline: int) -> bool:
+    seq = original.registration_seq
+    return (original.run_id != target.run_id and seq is not None and 0 < seq < waterline
+            and _same_reuse_contract(original, target))
+
+
 def _reuse_history_matches(source: Path, original: ReviewTarget, target: ReviewTarget) -> bool:
     """逐笔比第一父树，不能用首尾净差抹掉改后回退，也不把侧枝祖先当成主线。"""
     chain = _git(source, "rev-list", "--first-parent", target.base_sha).splitlines()
@@ -843,14 +861,14 @@ def page_links(link: str | None, repository: str, repository_id: int | None, end
 
 def verified_pages(read_page: Callable[[int], tuple[Any, str | None]], repository: str,
                    repository_id: int | None, endpoint: str, params: Mapping[str, Any], *,
-                   reject_empty_next: bool = False) -> Iterator[Any]:
+                   reject_empty_linked: bool = False) -> Iterator[Any]:
     known_last = None
     for page in range(1, MAX_PAGES + 1):
         part, link = read_page(page)
         yield part  # 先保留该页已见挂载；页链校验失败仍作废整遍。
         has_next, known_last = page_links(link, repository, repository_id, endpoint, params, page, known_last)
-        if reject_empty_next and has_next and part == []:
-            raise ValueError("开放 PR 分页有 next 的空页，清单不完整")
+        if reject_empty_linked and (page > 1 or has_next) and part == []:
+            raise ValueError("开放 PR 分页有 next 链接的空页，清单不完整")
         if not has_next:
             return
     raise ValueError("GitHub 分页超过上限")
@@ -930,7 +948,7 @@ def stable_open_pulls(read_page: Callable[[int], tuple[Any, str | None]], reposi
         rows: list[tuple[int, str, str, bool]] = []
         try:
             for part in verified_pages(read_page, repository, repository_id, "/pulls", OPEN_PULL_PARAMS,
-                                       reject_empty_next=True):
+                                       reject_empty_linked=True):
                 if not isinstance(part, list):
                     raise ValueError("开放 PR 分页无效")
                 for pr in part:
@@ -1272,7 +1290,16 @@ class StatusPublisher:
                     raise Stale("同一 head 已由更新的独审 run 接管，旧 run 不能覆盖其状态")
             if state == "pending" and (not owner or owner["run_id"] != target.run_id):
                 ownership.take(target.run_id, asdict(target))
-            record = journal.load(effect)
+            if state == "pending":
+                record = journal.load(effect)
+            else:
+                try:
+                    record = _read_terminal_journal(journal.path(effect))
+                except OSError as error:
+                    _require_readable(error)
+                    raise refuse("终态发送日志不可核验，须对账") from error
+                except (ValueError, IdentityError) as error:
+                    raise refuse("终态发送日志不可核验，须对账") from error
             if state == "success" and record is not None:
                 recorded_publisher = record["what"].get("publisher")
                 if recorded_publisher is not None and recorded_publisher != publisher:
@@ -1605,25 +1632,31 @@ class ExternalReview:
         # 可读回执才算，不看 outcome 是否存在），或任一 reviewer 留下过 BLOCK 证据，就不沿用（fail closed）。
         same = [row for row in rows if row["target"].get("run_id") != target.run_id
                 and self._patch_of(row["target"]) in (target.patch_id, None)]
+        if revalidating and any("evidence_unavailable" in row for row in same):
+            raise ReviewEvidenceUnavailable("同补丁竞争轮的证据暂不可读")
         if any(not self._settled(row) or self.publication_needs_reconcile(row["target"])
                or self._reviewer_blocked(row) for row in same):
             return None
         # 只考察最新的直接双审。更新轮证据不全、或更新的沿用轮并非从该来源产生时，不能回退到旧 PASS。
         active = [row for row in same if row["target"]["run_id"] in committed]
+        # 未登记只探测下一个号；已登记（含旧轮续跑）必须用当前实际水位。
+        waterline = registration.anchor["max_reserved_seq"] + (target.registration_seq is None)
         derived = []
         for row in sorted(active, key=lambda r: r["target"]["registration_seq"], reverse=True):
             saved, old = row["outcome"], row["target"]
-            if (saved.get("run_id") != old["run_id"] or not _same_target(saved.get("target"), old)
-                    or saved.get("verdict") != "PASS" or saved.get("state") != "success" or "migrated" in saved
-                    or any(old.get(key) != getattr(target, key) for key in (
-                        "repository_id", "policy_version", "review_contract", "controller_code_head", "patch_id"))):
-                return None
             original = ReviewTarget(**old)
+            if (saved.get("run_id") != old["run_id"] or not _same_target(saved.get("target"), old)
+                    or saved.get("verdict") != "PASS" or saved.get("state") != "success" or "migrated" in saved):
+                return None
+            is_reuse = "reused_from" in saved
+            if not (_same_reuse_contract(original, target) if is_reuse
+                    else _eligible_reuse_origin(original, target, waterline)):
+                return None
             folder = self.state_root / "runs" / original.key  # 只能从已校验的登记派生路径
             status = self._reusable_publication(original, folder, saved, revalidating=revalidating)
             if status is None:
                 return None
-            if "reused_from" in saved:
+            if is_reuse:
                 derived.append(saved["reused_from"]["run_id"])
                 continue
             if any(run_id != original.run_id for run_id in derived):
@@ -1903,9 +1936,7 @@ class ExternalReview:
                 raise ValueError("竞争轮完结原件与沿用枚举不符")
         old = by_id[reused["run_id"]]["target"]
         original = ReviewTarget(**old)
-        if (original.run_id == target.run_id or not original.registration_seq or original.registration_seq >= waterline
-                or any(old[k] != getattr(target, k) for k in (
-                    "patch_id", "policy_version", "review_contract", "controller_code_head"))):
+        if not _eligible_reuse_origin(original, target, waterline):
             raise ValueError("沿用来源与本轮不符")
         try:
             if (patch_identity(self.source, original.merge_base_sha, original.head_sha) != target.patch_id
@@ -1961,9 +1992,7 @@ class ExternalReview:
                     return self._load_outcome(path.with_name(history), registered)
                 raise ValueError("迁移历史汇总路径无效")
             target = ReviewTarget(**registered)
-            journal = _read_optional(Journal(path.parent / "effects").path(f"status-{saved['state']}"))
-            if journal is not None and journal.get("state") not in ("pending", "done", "reconciled_not_applied"):
-                raise ValueError("终态发送日志状态无效")
+            journal = _read_terminal_journal(Journal(path.parent / "effects").path(f"status-{saved['state']}"))
             if "reused_from" in saved:
                 if direct_only:
                     return None

@@ -4562,3 +4562,29 @@ def test_r51_new_sweep_child_does_not_resume_registration_race(lane, monkeypatch
     assert exits == [review.REGISTRATION_CONFLICT_EXIT, 0] and lane.gateway.sent == ["pending", "success"]
     assert lane.status(1810)[0]["outcome"]["run_id"] == original.run_id
     assert acts(sweep.tick()) == ["done"] and len(calls) == 2
+
+
+@pytest.mark.parametrize("mounted", [False, True], ids=["zero-visible-mounts", "withdraw-visible-mount"])
+def test_r52_linked_empty_last_page_blocks_sweep_and_retains_observed_mounts(lane, monkeypatch, mounted):
+    sweep, host, github = make(lane, run=False)
+    _more_pulls(lane, github, [1811])
+    [other] = github.extra_pulls
+    other["auto_merge"] = {} if mounted else None
+    replies = {
+        1: _http_page([lane.gateway.pr, other], next_page=2),
+        2: _http_page([]),
+    }
+    cli = module.GhCli(REPOSITORY)
+    pages = []
+
+    def gh(*args):
+        page = int(args[-1].rsplit("=", 1)[1])
+        pages.append(page)
+        return replies[page]
+
+    monkeypatch.setattr(cli, "_gh", gh)
+    monkeypatch.setattr(github, "open_pulls", cli.open_pulls)
+    with pytest.raises(SourceUnreadable, match="空页"):
+        sweep.tick()
+    assert pages == [1, 2] and not host.spawned and not lane.gateway.sent
+    assert github.calls == ([("disable", 1811)] if mounted else [])
