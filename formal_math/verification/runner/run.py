@@ -20,6 +20,7 @@ if not sys.flags.isolated:
 
 import codecs  # noqa: E402
 import errno  # noqa: E402
+import fcntl  # noqa: E402
 from collections import defaultdict, deque  # noqa: E402
 from contextlib import contextmanager  # noqa: E402
 import hashlib  # noqa: E402
@@ -30,6 +31,7 @@ import re  # noqa: E402
 import resource  # noqa: E402
 import selectors  # noqa: E402
 import signal  # noqa: E402
+import shutil  # noqa: E402
 import stat  # noqa: E402
 import struct  # noqa: E402
 import subprocess  # noqa: E402
@@ -131,6 +133,7 @@ class Fault(Exception):
 class Run:
     """一次运行的输入与中间产物；字段在各步里依次填上。"""
     certificate = None  # 第 5 步写出的派生凭证路径；第 7 步要求它就是第 5 步写的那一份
+    package_fds = ()
     prechecked_role = None  # 只有第 1 步的绿行能确认角色
 
 
@@ -231,7 +234,8 @@ class PipeOutput:
 
     def flush(self):
         if self.data:
-            log(self.tag, bytes(self.data))
+            if self.tag is not None:
+                log(self.tag, bytes(self.data))
             self.data.clear()
 
 
@@ -746,7 +750,9 @@ def sandbox_mounts(ctx, binds, *, build):
                  "/etc/alternatives", "/etc/passwd", "/etc/group"):
         if os.path.exists(path):
             mounts.append(("--ro-bind", path, path))
-    mounts += binds + [("--ro-bind", ctx.prefix, ctx.prefix)]
+    mounts += binds
+    if prefix := getattr(ctx, "prefix", None):
+        mounts.append(("--ro-bind", prefix, prefix))
     for kind, *parts in mounts:
         if kind in ("--bind", "--ro-bind"):
             src = parts[0]
@@ -777,8 +783,9 @@ def sandbox(ctx, argv, binds, env, cwd, timeout, code, tag, merge=False, *, limi
     args = sandbox_mounts(ctx, binds, build=premount is not None or exporter is not None)
     args.append(b"--clearenv")
     base = {"HOME": "/tmp/home", "TMPDIR": "/tmp", "LANG": "C.UTF-8",
-            "LEAN_NUM_THREADS": "4",
-            "PATH": os.path.join(ctx.prefix, "bin") + ":/usr/bin:/bin"}
+            "LEAN_NUM_THREADS": "4", "PATH": "/usr/bin:/bin"}
+    if prefix := getattr(ctx, "prefix", None):
+        base["PATH"] = os.path.join(prefix, "bin") + ":" + base["PATH"]
     for key, value in {**base, **env}.items():
         args += [b"--setenv", fs(key), fs(value)]
     limits = sandbox_limits() if limits is None else limits
@@ -875,12 +882,14 @@ def manifest_packages(manifest):
         name = item.get("name") if isinstance(item, dict) else None
         if not isinstance(name, str) or not PACKAGE.fullmatch(name) or name in packages:
             raise Fault("PACKAGES", obj, "包名不合文法或重复")
-        rev, config = item.get("rev"), item.get("configFile")
+        rev, config, url = item.get("rev"), item.get("configFile"), item.get("url")
         if not valid_git_pin(item.get("type"), rev):
             raise Fault("PACKAGES", name, "依赖包必须是 git 类型且 rev 为 40 或 64 位十六进制 OID")
         if not isinstance(config, str) or not config.endswith((".toml", ".lean")):
             raise Fault("PACKAGES", name, "依赖包 configFile 必须指向 Lake TOML 或 Lean 配置")
-        packages[name] = (rev.lower().encode("ascii"), item.get("subDir"), config)
+        if not isinstance(url, str) or not url or any(unicodedata.category(c) == "Cc" for c in url):
+            raise Fault("PACKAGES", name, "依赖包 URL 缺失或含控制字符")
+        packages[name] = (rev.lower().encode("ascii"), item.get("subDir"), config, url)
     return packages
 
 
@@ -895,6 +904,7 @@ def package_link(root, path):
 
 def check_package_links(path):
     # 先于 Git 和 Lake 检查整个包（含 .git、源码、.lake），不跟随目录链接。
+    ignores = []
     stack = [path]
     while stack:
         with os.scandir(stack.pop()) as entries:
@@ -903,6 +913,11 @@ def check_package_links(path):
                     package_link(path, entry.path)
                 elif entry.is_dir(follow_symlinks=False):
                     stack.append(entry.path)
+                elif not entry.is_file(follow_symlinks=False):
+                    raise Fault("PACKAGES", entry.path, "依赖缓存不能包含设备、管道或套接字")
+                elif entry.name == ".gitignore" and not inside(entry.path, os.path.join(path, ".git")):
+                    ignores.append(os.fsencode(os.path.relpath(entry.path, path)))
+    return ignores
 
 
 def package_path(root, base, rel, field, *, no_links=False, allow_missing=False):
@@ -932,53 +947,234 @@ def package_path(root, base, rel, field, *, no_links=False, allow_missing=False)
     return real
 
 
-def check_package_revision(path, rev):
-    entry = os.path.join(path, ".git")
-    if not inside(os.path.realpath(entry, strict=True), path):
-        raise Fault("PACKAGES", entry, ".git 入口解析到包外")
+def open_package_snapshot(ctx, packages):
+    """一直持有目录锁与目录 fd；所有后续阶段都按同一根和包目录复核。"""
+    if any(inside(g, ctx.packages) or inside(ctx.packages, g) for g in ctx.repo_paths):
+        raise Fault("SANDBOX", ctx.packages, "依赖目录与仓库检出或 git 目录重叠")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    ctx.package_fds, ctx.package_dirs, ctx.package_files = [], {}, {}
+    path = ctx.packages
     try:
-        git_at = (b"-C", os.fsencode(path), b"-c", b"advice.graftFileDeprecated=false")
-        _, locations = git(None, *git_at, b"rev-parse", b"--show-toplevel",
-                           b"--absolute-git-dir", b"--git-common-dir")
-    except Fault as e:
-        raise Fault("PACKAGES", path, "不能读取依赖包 Git 工作树") from e
+        root = os.open(path, flags)
+        ctx.package_fds.append(root)
+        fcntl.flock(root, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        ctx.package_dirs[path] = root
+        for name in packages:
+            path = os.path.join(ctx.packages, name)
+            if not os.path.isdir(path) or os.path.islink(path):
+                raise Fault("PACKAGES", path, "依赖包必须是真实目录")
+            fd = os.open(name, flags, dir_fd=root)
+            ctx.package_fds.append(fd)
+            ctx.package_dirs[path] = fd
+    except BlockingIOError as e:
+        raise Fault("PACKAGES", path, "依赖缓存正被独占，无法取得共享锁") from e
+    except OSError as e:
+        raise Fault("PACKAGES", path, "无法固定依赖缓存目录：%s" % type(e).__name__) from e
+
+
+def file_stamp(st):
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns
+
+
+def cache_fingerprint(path, boundary, *, optional=False):
+    try:
+        try:
+            real = os.path.realpath(path, strict=True)
+        except FileNotFoundError:
+            if optional and not os.path.lexists(path):
+                return None
+            raise
+        if not inside(real, boundary):
+            raise Fault("PACKAGES", path, "缓存文件解析到包外")
+        with os.fdopen(os.open(real, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+            st = os.fstat(stream.fileno())
+            if not stat.S_ISREG(st.st_mode):
+                raise Fault("PACKAGES", path, "缓存指纹只接受普通文件")
+            digest = hashlib.file_digest(stream, "sha256").digest()
+            if file_stamp(st) != file_stamp(os.stat(path)):
+                raise Fault("PACKAGES", path, "读取时缓存文件发生变化")
+        return real, file_stamp(st), digest
+    except OSError as e:
+        raise Fault("PACKAGES", path, "无法读取缓存文件指纹：%s" % type(e).__name__) from e
+
+
+def pin_package_file(ctx, path, boundary, *, optional=False):
+    fingerprint = cache_fingerprint(path, boundary, optional=optional)
+    entry = boundary, optional, fingerprint
+    if ctx.package_files.setdefault(path, entry) != entry:
+        raise Fault("PACKAGES", path, "依赖缓存文件在审阅期间发生变化")
+    return fingerprint
+
+
+def check_package_snapshot(ctx):
+    for path, fd in ctx.package_dirs.items():
+        try:
+            current, pinned = os.lstat(path), os.fstat(fd)
+        except OSError as e:
+            raise Fault("PACKAGES", path, "依赖缓存目录已不可达") from e
+        if not stat.S_ISDIR(current.st_mode) or (current.st_dev, current.st_ino) != (pinned.st_dev, pinned.st_ino):
+            raise Fault("PACKAGES", path, "依赖缓存目录在审阅期间被替换")
+    for path, (boundary, optional, expected) in ctx.package_files.items():
+        if cache_fingerprint(path, boundary, optional=optional) != expected:
+            raise Fault("PACKAGES", path, "依赖缓存文件在审阅期间发生变化")
+
+
+def package_git_layout(path):
+    gitdir = os.path.join(path, ".git")
+    objects, index = (os.path.join(gitdir, name) for name in ("objects", "index"))
+    for entry, kind in ((gitdir, stat.S_ISDIR), (objects, stat.S_ISDIR), (index, stat.S_ISREG)):
+        try:
+            mode = os.lstat(entry).st_mode
+        except OSError as e:
+            raise Fault("PACKAGES", entry, "无法读取依赖包 Git 元数据") from e
+        if not kind(mode):
+            raise Fault("PACKAGES", entry, "依赖包须有真实的 .git、objects 目录和普通 index 文件")
+    for name in ("commondir", "objects/info/alternates", "objects/info/http-alternates"):
+        if os.path.lexists(os.path.join(gitdir, name)):
+            raise Fault("PACKAGES", gitdir, "依赖包不能引用其他 Git 元数据或对象库")
+    return objects, index
+
+
+PACKAGE_GIT_ROOT = "/fm_package_check"
+
+
+def package_git(ctx, path, *args, overlays=(), ok=(0,)):
+    # PATH 是调用方给的受信输入；非系统 Git（包括 S42 的见证器）只挂载可执行文件。
+    binary = shutil.which("git", path=GIT_ENV["PATH"])
+    if binary is None:
+        raise Fault("PACKAGES", path, "未找到 Git")
+    binary = os.path.realpath(binary)
+    binds = [("--ro-bind", path, PACKAGE_GIT_ROOT), *overlays]
+    if not inside(binary, "/usr"):
+        binds.append(("--ro-bind", binary, "/fm_package_git"))
+        binary = "/fm_package_git"
+    argv = [binary, *GIT_PREFIX[1:], *GIT_MEMORY_CONFIG, b"--no-optional-locks", b"-C",
+            PACKAGE_GIT_ROOT, b"-c", b"advice.graftFileDeprecated=false", b"-c", b"core.fsmonitor=false",
+            b"-c", b"core.hooksPath=/dev/null", b"-c", b"core.ignoreStat=false", *args]
+    limit = kernel_limit(b"as", resource.RLIMIT_AS, GIT_MAX_AS_BYTES)
+    # Git 配置语法错误可能附带凭据原文；stderr 计费但不进入日志。
+    p = sandbox(ctx, argv, binds, {**GIT_ENV, "PATH": "/usr/bin:/bin"}, PACKAGE_GIT_ROOT,
+                TIMEOUT["git"], "PACKAGES", None, limits=[limit])
+    if p.returncode not in ok:
+        raise Fault("PACKAGES", path, "依赖包 Git %s 查验失败（退出 %d）" % (os.fsdecode(args[0]), p.returncode))
+    return p.returncode, bytes(p.stdout)
+
+
+def check_package_blob(root, name, mode, oid):
+    path = os.path.join(os.fsencode(root), name)
+    if any(part in (b"", b".", b"..", b".git") for part in name.split(b"/")):
+        raise Fault("PACKAGES", name, "Git 跟踪路径不是包内工作树路径")
+    if os.path.realpath(os.path.dirname(path), strict=True) != os.path.dirname(path):
+        raise Fault("PACKAGES", path, "Git 跟踪文件的父目录不是实际目录")
+    st = os.lstat(path)
+    algorithm = "sha256" if len(oid) == 64 else "sha1"  # DevSkim: ignore DS126858 复现 Git blob 对象格式
+    digest = hashlib.new(algorithm, usedforsecurity=False)
+    if mode == b"120000" and stat.S_ISLNK(st.st_mode):
+        data = os.readlink(path)
+        digest.update(b"blob %d\0" % len(data))
+        digest.update(data)
+    elif mode in (b"100644", b"100755") and stat.S_ISREG(st.st_mode):
+        if bool(st.st_mode & stat.S_IXUSR) != (mode == b"100755"):
+            raise Fault("PACKAGES", path, "Git 跟踪文件的可执行位漂移")
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if file_stamp(opened) != file_stamp(st) or not stat.S_ISREG(opened.st_mode):
+                raise Fault("PACKAGES", path, "Git 跟踪文件在读取前发生变化")
+            digest.update(b"blob %d\0" % st.st_size)
+            for chunk in iter(lambda: stream.read(BLOB_CHUNK_BYTES), b""):
+                digest.update(chunk)
+    else:
+        raise Fault("PACKAGES", path, "Git 跟踪条目类型不受支持或工作树类型漂移")
+    if digest.hexdigest().encode("ascii") != oid or file_stamp(os.lstat(path)) != file_stamp(st):
+        raise Fault("PACKAGES", path, "Git 跟踪文件内容与清单 rev 不一致")
+
+
+def check_package_revision(ctx, path, rev, ignores):
+    def inspect(*args, **kwargs):
+        return package_git(ctx, path, *args, **kwargs)
+
+    _, locations = inspect(b"rev-parse", b"--show-toplevel", b"--absolute-git-dir", b"--git-common-dir")
     paths = locations.removesuffix(b"\n").split(b"\n")
-    # Git 2.30 的 --git-common-dir 可相对于 -C 指定的包根；其余两项必须是绝对路径。
-    if (len(paths) != 3 or not all(os.path.isabs(p) for p in paths[:2])
-            or os.path.realpath(os.fsdecode(paths[0]), strict=True) != path
-            or not all(p and inside(os.path.realpath(os.path.join(path, os.fsdecode(p)), strict=True), path)
-                       for p in paths[1:])):
-        raise Fault("PACKAGES", path, "Git 工作树顶层不等于包根或 Git 元数据解析到包外")
-    try:
-        _, kind = git(None, *git_at, b"cat-file", b"-t", rev)
-    except Fault as e:
-        raise Fault("PACKAGES", path, "不能读取依赖清单 rev") from e
+    pkg = os.fsencode(PACKAGE_GIT_ROOT)
+    # Git 2.30 的 --git-common-dir 可以相对于 -C 的包根。
+    if (len(paths) != 3 or paths[:2] != [pkg, pkg + b"/.git"]
+            or os.path.normpath(os.path.join(pkg, paths[2])) != pkg + b"/.git"):
+        raise Fault("PACKAGES", path, "Git 工作树顶层不等于包根或 Git 元数据不在 .git 内")
+    _, kind = inspect(b"cat-file", b"-t", rev)
     if kind != b"commit\n":
         raise Fault("PACKAGES", path, "依赖清单 rev 不是提交")
-    try:
-        _, head = git(None, *git_at, b"rev-parse", b"--verify", b"--quiet", b"HEAD")
-    except Fault as e:
-        raise Fault("PACKAGES", path, "不能读取依赖包 Git HEAD") from e
+    _, head = inspect(b"rev-parse", b"--verify", b"--quiet", b"HEAD")
     if head.removesuffix(b"\n").lower() != rev:
         raise Fault("PACKAGES", path, "依赖缓存 HEAD 与清单 rev 不匹配")
-
-    readonly = (b"--no-optional-locks", *git_at, b"-c", b"core.fsmonitor=false", b"-c", b"core.ignoreStat=false")
-    try:
-        _, entries = git(None, *readonly, b"ls-files", b"-v", b"-z")
-        staged, _ = git(None, *readonly, b"diff-index", b"--cached", b"--quiet", b"--ignore-submodules=none",
-                        b"HEAD", b"--", ok=(0, 1))
-        _, changes = git(None, *readonly, b"status", b"--porcelain", b"--untracked-files=all",
-                         b"--ignore-submodules=none", b"--", b".", b":!.lake")
-    except Fault as e:
-        raise Fault("PACKAGES", path, "不能核对依赖包 Git 索引和工作树状态") from e
-    # git() 有 64 MiB stdout 硬限；逐条读取 NUL 记录，不按文件名里的换行切分。
-    if entries and (not entries.endswith(b"\0") or
-                    re.search(rb"(?:\A|\0)(?!H |\Z)", entries)):
+    _, entries = inspect(b"ls-files", b"-v", b"-z")
+    if entries and (not entries.endswith(b"\0") or re.search(rb"(?:\A|\0)(?!H |\Z)", entries)):
         raise Fault("PACKAGES", path, "依赖包 Git 索引含稀疏检出或被忽略的跟踪项（标记不是 H）")
+    staged, _ = inspect(b"diff-index", b"--cached", b"--quiet", b"--ignore-submodules=none", b"HEAD", b"--", ok=(0, 1))
     if staged:
         raise Fault("PACKAGES", path, "依赖包 Git 索引与 HEAD 树不一致")
+
+    _, tree = inspect(b"ls-tree", b"-r", b"-z", b"--end-of-options", rev)
+    rows = tree.split(b"\0")
+    if rows.pop():
+        raise Fault("PACKAGES", path, "Git 树没有以 NUL 结尾")
+    tracked = set()
+    for row in rows:
+        match = TREE_ENTRY.fullmatch(row)
+        if not match or match[2] != b"blob" or match[1] not in (b"100644", b"100755", b"120000"):
+            raise Fault("PACKAGES", path, "Git 树含不支持的条目")
+        check_package_blob(path, match[4], match[1], match[3])
+        tracked.add(match[4])
+
+    # 只信任上面已比对 blob 的 .gitignore；不读 info/exclude 或 core.excludesFile。
+    # 未跟踪的 .gitignore 仍在工作树枚举内，但不能用自己的规则把自己或其他项藏起来。
+    overlays = [("--ro-bind", "/dev/null", os.path.join(PACKAGE_GIT_ROOT, os.fsdecode(rel))) for rel in ignores if rel not in tracked]
+    _, changes = inspect(b"ls-files", b"--others", b"--exclude-per-directory=.gitignore",
+                         b"-z", b"--", b".", b":!.lake", overlays=overlays)
     if changes:
-        raise Fault("PACKAGES", path, "依赖包 Git 工作树在 .lake 之外有修改或未跟踪文件")
+        raise Fault("PACKAGES", path, "依赖包 Git 工作树在 .lake 之外有未跟踪文件")
+
+
+PACKAGE_MOUNT_ROOT = "/fm_packages"
+
+
+def write_package_stub(ctx, name, rev, url):
+    root = os.path.join(ctx.workdir, "package-git")
+    stub = os.path.join(root, name)
+    mkdir(stub, 0o755)
+    # 双引号和反斜杠按 Git config 文法转义；清单解析已拒绝控制字符。
+    quoted = url.replace("\\", "\\\\").replace('"', '\\"')
+    sha256 = len(rev) == 64
+    config = (f"[core]\n\trepositoryformatversion = {int(sha256)}\n\tfilemode = true\n\tbare = false\n"
+              f'[remote "origin"]\n\turl = "{quoted}"\n')
+    if sha256:
+        config += "[extensions]\n\tobjectFormat = sha256\n"
+    write_files(stub, [("HEAD", rev + b"\n"), ("config", config.encode()), ("index", b"")])
+    for subdir in ("objects", "refs"):
+        mkdir(os.path.join(stub, subdir), 0o555)
+    for rel in ("HEAD", "config", "index"):
+        os.chmod(os.path.join(stub, rel), 0o444)
+    os.chmod(stub, 0o555)
+
+
+def package_binds(ctx, mount_root):
+    binds = [("--size", str(RO_TMPFS_BYTES)), ("--tmpfs", mount_root)]
+    for name in ctx.manifest_packages:
+        host = os.path.join(ctx.packages, name)
+        mount = os.path.join(mount_root, name)
+        stub = os.path.join(ctx.workdir, "package-git", name)
+        objects, index = package_git_layout(host)
+        binds.extend([("--ro-bind", host, mount), ("--ro-bind", stub, mount + "/.git"),
+                      ("--ro-bind", objects, mount + "/.git/objects"),
+                      ("--ro-bind", index, mount + "/.git/index")])
+    return binds + [("--remount-ro", mount_root)]
+
+
+def package_sandbox_path(ctx, path):
+    rel = os.path.relpath(path, ctx.packages)
+    name, _, rest = rel.partition(os.sep)
+    if name not in ctx.manifest_packages or ".git" in rest.split(os.sep):
+        raise Fault("PACKAGES", path, "路径不在沙箱可见的清单包工作树中")
+    return os.path.join(PACKAGE_MOUNT_ROOT, rel)
 
 
 def toml_source_dirs(path, config):
@@ -1000,19 +1196,37 @@ def toml_source_dirs(path, config):
     return list(dict.fromkeys(src_dir(package_src, lib) for lib in libs)) if libs else [package_src]
 
 
-def raise_scan_error(error):
-    raise error
-
-
-def has_package_file(root, suffix, *, config=None):
-    for directory, dirs, files in os.walk(root, onerror=raise_scan_error if config is not None else None):
-        if config is not None:
-            dirs[:] = [d for d in dirs if d not in (".lake", ".git")]
-        for name in files:
-            path = os.path.join(directory, name)
-            if (name.endswith(suffix) and os.path.isfile(path) and
-                    (config is None or os.path.realpath(path) != config)):
-                return True
+def has_package_file(root, suffix, *, config=None, boundary=None):
+    boundary = root if boundary is None else boundary
+    stack, seen = [root], set()
+    while stack:
+        directory = stack.pop()
+        try:
+            real = os.path.realpath(directory, strict=True)
+        except FileNotFoundError:
+            if directory == root and not os.path.lexists(root):
+                continue  # Lake 可返回尚未物化的缓存目录。
+            raise
+        if not inside(real, boundary):
+            raise Fault("PACKAGES", directory, "目录符号链接解析到包外")
+        st = os.stat(real)
+        ident = st.st_dev, st.st_ino
+        if ident in seen:
+            continue
+        seen.add(ident)
+        with os.scandir(real) as entries:
+            for entry in entries:
+                if config is not None and entry.name in (".lake", ".git"):
+                    continue
+                target = os.path.realpath(entry.path, strict=True) if entry.is_symlink() else entry.path
+                if not inside(target, boundary):
+                    raise Fault("PACKAGES", entry.path, "符号链接解析到包外")
+                if config is not None and {".lake", ".git"}.intersection(os.path.relpath(target, boundary).split(os.sep)):
+                    continue
+                if entry.is_dir():
+                    stack.append(target)
+                elif entry.name.endswith(suffix) and target != config and entry.is_file():
+                    return True
     return False
 
 
@@ -1032,33 +1246,39 @@ def check_package_roots(caches):
             raise Fault("PACKAGES", path, "无法检查依赖缓存顶层：%s" % type(e).__name__) from e
 
 
+def package_source_layout(ctx, name, subdir, config_file):
+    boundary = os.path.join(ctx.packages, name)
+    path = boundary if subdir is None else package_path(boundary, boundary, subdir, "subDir", no_links=True)
+    try:
+        config = package_path(path, path, config_file, "configFile")
+    except FileNotFoundError as e:
+        raise Fault("PACKAGES", os.path.join(path, config_file), "依赖包缺 lakefile 配置") from e
+    if not os.path.isfile(config):
+        raise Fault("PACKAGES", config, "依赖包缺 lakefile 配置")
+    pin_package_file(ctx, os.path.join(path, config_file), boundary)
+    if not has_package_file(path, ".lean", config=config, boundary=boundary):
+        raise Fault("PACKAGES", path, "依赖包在 .lake 之外没有 Lean 源码")
+    return (toml_source_dirs(path, config), []) if config_file.endswith(".toml") else ([], [path])
+
+
 def check_packages(ctx, packages):
     direct = direct_packages(os.path.join(ctx.audited, "lakefile.toml"))
     for name in direct:
         if name not in packages:
             raise Fault("PACKAGES", name, "直接依赖缺少清单版本")
     sources, dynamic = [], []
-    for name, (rev, subdir, config_file) in packages.items():
+    if packages:
+        mkdir(os.path.join(ctx.workdir, "package-git"), 0o700)
+    for name, (rev, subdir, config_file, url) in packages.items():
         path = os.path.join(ctx.packages, name)
-        if not os.path.isdir(path) or os.path.islink(path):
-            raise Fault("PACKAGES", path, "依赖包必须是真实目录")
         try:
-            check_package_links(path)
-            check_package_revision(path, rev)
-            if subdir is not None:
-                path = package_path(path, path, subdir, "subDir", no_links=True)
-            try:
-                config = package_path(path, path, config_file, "configFile")
-            except FileNotFoundError as e:
-                raise Fault("PACKAGES", os.path.join(path, config_file), "依赖包缺 lakefile 配置") from e
-            if not os.path.isfile(config):
-                raise Fault("PACKAGES", config, "依赖包缺 lakefile 配置")
-            if not has_package_file(path, ".lean", config=config):
-                raise Fault("PACKAGES", path, "依赖包在 .lake 之外没有 Lean 源码")
-            if config_file.endswith(".toml"):
-                sources.extend(toml_source_dirs(path, config))
-            else:
-                dynamic.append(path)
+            ignores = check_package_links(path)
+            package_git_layout(path)
+            check_package_revision(ctx, path, rev, ignores)
+            dirs, scanned = package_source_layout(ctx, name, subdir, config_file)
+            sources.extend(dirs)
+            dynamic.extend(scanned)
+            write_package_stub(ctx, name, rev, url)
         except OSError as e:
             raise Fault("PACKAGES", path, "无法读取依赖包：%s" % type(e).__name__) from e
     return direct, tuple(dict.fromkeys(sources)), dynamic
@@ -1198,7 +1418,9 @@ def step_fetch(ctx):
     manifest = strict_json(read(os.path.join(ctx.audited, "lake-manifest.json")), "PACKAGES",
                            "formal_math/lake-manifest.json")
     ctx.manifest_packages = packages = manifest_packages(manifest)
+    open_package_snapshot(ctx, packages)
     ctx.direct_packages, ctx.package_sources, ctx.package_dynamic = check_packages(ctx, packages)
+    check_package_snapshot(ctx)
     ctx.content = sorted(rel for rel, _ in content)
     ctx.modules = [rel[:-5].replace("/", ".") for rel in ctx.content]
     ctx.lock = object_at(ctx, ctx.head, b"formal_math/statement-lock.json")
@@ -1739,8 +1961,7 @@ def shape_cache_lake(ctx, args, remaining):
     # 只给 Lake 三份已选配置，不挂载供形状审计读取的候选源码。
     binds = [("--ro-bind", os.path.join(ctx.audited, name), CACHE_PROJECT + "/" + name)
              for name in map(os.fsdecode, CONFIGS)]
-    binds += [("--size", str(TMPFS_BYTES)), ("--tmpfs", CACHE_LAKE_DIR),
-              ("--ro-bind", ctx.packages, CACHE_PACKAGES_DIR)]
+    binds += [("--size", str(TMPFS_BYTES)), ("--tmpfs", CACHE_LAKE_DIR), *package_binds(ctx, CACHE_PACKAGES_DIR)]
     lake = os.path.join(ctx.prefix, "bin", "lake")
     return sandbox(ctx, [lake, "--no-build", "--no-cache", *args], binds, {}, CACHE_PROJECT,
                    remaining(), "PACKAGES", "shape-cache")
@@ -1755,8 +1976,8 @@ def cache_host_path(ctx, path, *, directory=False):
     root = os.path.join(ctx.packages, name)
     try:
         real = package_path(root, root, rel, "Lake 缓存路径", allow_missing=directory)
-        if real == root:
-            raise Fault("PACKAGES", path, "Lake 缓存路径不能指向包根")
+        if real == root or inside(real, os.path.join(root, ".git")):
+            raise Fault("PACKAGES", path, "Lake 缓存路径不能指向包根或 Git 元数据")
         if directory:
             try:
                 mode = os.stat(real).st_mode
@@ -1789,7 +2010,8 @@ def resolve_package_caches(ctx, remaining):
     for name in ctx.direct_packages:
         remaining()
         try:
-            if any(pkg == name and has_package_file(cache, ".olean") for cache, pkg in caches.items()):
+            if any(pkg == name and has_package_file(cache, ".olean", boundary=os.path.join(ctx.packages, name))
+                   for cache, pkg in caches.items()):
                 continue
         except OSError as e:
             raise Fault("PACKAGES", name, "无法扫描直接依赖缓存：%s" % type(e).__name__) from e
@@ -1815,7 +2037,7 @@ def lake_query_batches(targets, limit):
 def verify_shape_cache(ctx, modules, remaining):
     targets = dict(cached_dependency_modules(ctx.package_caches, modules))
     if not targets:
-        return 0
+        return {}
     bin_dir = os.path.join(ctx.prefix, "bin")
     lean = os.path.join(bin_dir, "lean")
     env = {"PATH": bin_dir + ":/usr/bin:/bin", "LANG": "C.UTF-8"}
@@ -1823,13 +2045,17 @@ def verify_shape_cache(ctx, modules, remaining):
     githash = bytes(p.stdout).removesuffix(b"\n")
     if p.returncode or not re.fullmatch(rb"[0-9a-f]{40}", githash):
         raise Fault("PACKAGES", lean, "无法读取受信 Lean 的 githash")
+    verified = {}
     for target, path in targets.items():
-        try:
-            real = os.path.realpath(path, strict=True)
-        except OSError as e:
-            raise Fault("PACKAGES", path, "无法解析预编译 .olean 路径") from e
+        owner, module = target[1:].split("/+", 1)
+        boundary = os.path.join(ctx.packages, owner)
+        real, _, _ = pin_package_file(ctx, path, boundary)
+        for suffix in (".trace", ".olean.private", ".olean.server", ".ir"):
+            for stem in {path.removesuffix(".olean"), real.removesuffix(".olean")}:
+                pin_package_file(ctx, stem + suffix, boundary, optional=True)
         targets[target] = real
         check_olean_header(real, ctx.toolchain_version.encode("ascii"), githash)
+        verified[module.removesuffix(":olean")] = package_sandbox_path(ctx, real)
 
     for batch in lake_query_batches(targets, LAKE_QUERY_ARG_BYTES):
         result = shape_cache_lake(ctx, ["query", *batch], remaining)
@@ -1842,7 +2068,37 @@ def verify_shape_cache(ctx, modules, remaining):
             real, _ = cache_host_path(ctx, os.fsdecode(line))
             if real != targets[target]:
                 raise Fault("PACKAGES", line, "Lake query 与形状审计选中的 .olean 不是同一文件")
-    return len(targets)
+    return verified
+
+
+def package_cache_search(ctx):
+    return [package_sandbox_path(ctx, path) for path in ctx.package_caches]
+
+
+def shape_source_paths(ctx, libraries, remaining):
+    roots = {lib.partition(".")[0] for lib in libraries}
+    discovered = defaultdict(set)
+    for package in ctx.package_dynamic:
+        for root, dirs in discover_source_dirs(package, roots, remaining).items():
+            discovered[root].update(dirs)
+    return discovered
+
+
+def shape_source_env(ctx, libs, discovered):
+    roots = {lib.partition(".")[0] for lib in libs}
+    extra = sorted({d for root in roots for d in discovered[root]})
+    lean_src = os.path.join(ctx.prefix, "src", "lean")
+    sources = dict.fromkeys([*(package_sandbox_path(ctx, p) for p in (*ctx.package_sources, *extra)),
+                             os.path.join(lean_src, "lake"), lean_src])
+    env = {"LEAN_SRC_PATH": ":".join(sources)}
+    if ctx.package_dynamic:
+        env["FM_SHAPE_DYNAMIC_LAYOUT"] = "1"
+    return env
+
+
+def shape_manifest(libs, files, verified):
+    return {"libs": libs, "files": files, "verified": {lib: verified[lib] for lib in libs if lib in verified}}
+
 
 def step_shape(ctx):
     """先由 shape-plan 按模块制的导入规则算出每个文件在真实构建里加载的库模块，按集合分组；每组一个沙箱进程，
@@ -1856,11 +2112,11 @@ def step_shape(ctx):
             raise Fault("AUDITOR", "shape", "第 5 步总耗时超过 %d 秒" % TIMEOUT["shape"])
         return left
 
-    lean_src = os.path.join(ctx.prefix, "src", "lean")
-    binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),
+    check_package_snapshot(ctx)
+    binds = [("--ro-bind", ctx.audited, ctx.audited), *package_binds(ctx, PACKAGE_MOUNT_ROOT),
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
     ctx.package_caches = resolve_package_caches(ctx, remaining)
-    env = {"LEAN_PATH": ":".join(ctx.package_caches), "LEAN_SYSROOT": ctx.prefix}
+    env = {"LEAN_PATH": ":".join(package_cache_search(ctx)), "LEAN_SYSROOT": ctx.prefix}
     mod_of = dict(zip(ctx.content, ctx.modules))
     ctx.auditor_args = manifest_args(ctx, "shape-plan", [(mod, rel) for rel, mod in mod_of.items()])
     findings, rows = run_auditor(ctx, "shape-plan", binds, env, remaining())
@@ -1879,23 +2135,19 @@ def step_shape(ctx):
         raise Fault("AUDITOR_OUTPUT", "shape-plan", "分组行与请求的文件不一一对应")
     libraries = {lib for libs in groups for lib in libs}
     verified = verify_shape_cache(ctx, libraries, remaining)
-    roots = {lib.partition(".")[0] for lib in libraries}
-    discovered = defaultdict(set)
-    for package in ctx.package_dynamic:
-        for root, dirs in discover_source_dirs(package, roots, remaining).items():
-            discovered[root].update(dirs)
-    if ctx.package_dynamic:
-        env["FM_SHAPE_DYNAMIC_LAYOUT"] = "1"
+    check_package_snapshot(ctx)
+    discovered = shape_source_paths(ctx, libraries, remaining)
     budget, reds, seen, commands = ShapeBudget(), [], set(), 0
     for i, (libs, paths) in enumerate(sorted(groups.items())):
-        group_roots = {lib.partition(".")[0] for lib in libs}
-        extra_sources = sorted({d for root in group_roots for d in discovered[root]})
-        sources = dict.fromkeys([*ctx.package_sources, *extra_sources, os.path.join(lean_src, "lake"), lean_src])
-        env["LEAN_SRC_PATH"] = ":".join(sources)
+        env.update(shape_source_env(ctx, libs, discovered))
         files = {rel: mod_of[rel] for rel in paths}
         ctx.auditor_args = manifest_args(ctx, f"shape-group-{i}",
-                                         {"libs": libs, "files": [(mod, rel) for rel, mod in files.items()]})
-        findings, rows = run_auditor(ctx, "shape", binds, env, remaining(), shape_budget=budget, shape_files=files)
+                                         shape_manifest(libs, [(mod, rel) for rel, mod in files.items()], verified))
+        try:
+            findings, rows = run_auditor(ctx, "shape", binds, env, remaining(), shape_budget=budget, shape_files=files)
+        except Fault:
+            check_package_snapshot(ctx)
+            raise
         for row in rows:
             check_shape_row(row, "file", 1, files)
         if sorted(r[1] for r in rows) != sorted(files):
@@ -1905,12 +2157,13 @@ def step_shape(ctx):
         seen.update(files)
     if seen != set(ctx.content):
         raise Fault("AUDITOR_OUTPUT", "shape", "有文件没有被任何一组审过")
+    check_package_snapshot(ctx)
     ctx.certificate = os.path.join(ctx.trusted_dir, "derived.json")
     write_files(ctx.trusted_dir, [("derived.json", budget.encoded_cert())])
     detail = "%d 个文件分 %d 组库导入，%d 条命令，%d 个派生目标类节点" % (
         len(ctx.content), len(groups), commands, len(budget.cert))
     if verified:
-        detail += "；%d 个外部模块通过 Lake 只读缓存核验" % verified
+        detail += "；%d 个外部模块通过 Lake 只读缓存核验" % len(verified)
     return reds, detail
 
 
@@ -2404,6 +2657,7 @@ def artifact_reds(ctx, entries, layout):
 
 
 def step_build(ctx):
+    check_package_snapshot(ctx)
     lake_dir = os.path.join(ctx.audited, ".lake")
     if len(ctx.modules) > BUILD_LAKE_MAX_INODES:
         raise Fault("BUILD_DISK_LIMIT", lake_dir, "模块数 %d 超过 .lake inode 上限 %d" %
@@ -2433,17 +2687,20 @@ def step_build(ctx):
     packages = os.path.join(lake_dir, "packages")
     binds = [("--ro-bind", ctx.audited, ctx.audited),
              ("--bind", os.path.join(step6, "mnt-lake"), lake_dir),
-             ("--ro-bind", ctx.packages, packages),
+             *package_binds(ctx, packages),
              ("--ro-bind", mods_file, "/fm_step6_mods.txt"),
              ("--ro-bind", helper, "/fm_step6.py"), ("--ro-bind", launcher, "/fm_step6_exec.py")]
     limits = [*sandbox_limits(), kernel_limit(b"nofile", resource.RLIMIT_NOFILE, SANDBOX_MAX_NOFILE)]
     exporter = BuildExport(lake_dir)
     bin_dir = os.path.join(ctx.prefix, "bin")
-    p = sandbox(ctx, ["/usr/bin/python3", "-I", "/fm_step6.py", lake_dir,
-                      str(TMPFS_BYTES), str(TMPFS_MAX_INODES),
-                      str(BUILD_LAKE_MAX_BYTES), str(BUILD_LAKE_MAX_INODES), bin_dir, ctx.toolchain_version,
-                      *limits, "--", os.path.join(bin_dir, "lake"), "build", "--wfail"], binds, {}, ctx.audited,
-                TIMEOUT["build"], "BUILD", "build", limits=limits, exporter=exporter, premount=premount)
+    try:
+        p = sandbox(ctx, ["/usr/bin/python3", "-I", "/fm_step6.py", lake_dir,
+                          str(TMPFS_BYTES), str(TMPFS_MAX_INODES),
+                          str(BUILD_LAKE_MAX_BYTES), str(BUILD_LAKE_MAX_INODES), bin_dir, ctx.toolchain_version,
+                          *limits, "--", os.path.join(bin_dir, "lake"), "build", "--wfail"], binds, {}, ctx.audited,
+                    TIMEOUT["build"], "BUILD", "build", limits=limits, exporter=exporter, premount=premount)
+    finally:
+        check_package_snapshot(ctx)
     if p.returncode == 120:
         raise Fault("BUILD_DISK_LIMIT", lake_dir, "/tmp 或 .lake 达到容量或 inode 上限")
     if p.returncode == STEP6_BUILD_RED:
@@ -2520,16 +2777,20 @@ def step_env(ctx):
         raise Fault("ENV_LIMIT", "formal_math/statement-lock.json", "候选锁条目超过 %d 条" % ENV_MAX_LOCK_ROWS)
     if certificate is not None and not inside(os.path.realpath(certificate), ctx.trusted_dir):
         raise Fault("CERTIFICATE", certificate, "派生证书必须在受信目录下")
+    check_package_snapshot(ctx)
     check_package_roots(ctx.package_caches)
     # 第 6 步已按 ARTIFACT_ROOT 验形，不会遮住依赖库或工具链。
     search = [os.path.join(ctx.audited, ".lake", "build", "lib", "lean")]
-    search.extend(ctx.package_caches)
+    search.extend(package_cache_search(ctx))
     ctx.auditor_args = ["--derived", certificate, *manifest_args(ctx, "env", ctx.modules)]
-    binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),
+    binds = [("--ro-bind", ctx.audited, ctx.audited), *package_binds(ctx, PACKAGE_MOUNT_ROOT),
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
     env = {"LEAN_PATH": ":".join(search), "LEAN_SYSROOT": ctx.prefix}
     budget = EnvBudget()
-    findings, locks = run_auditor(ctx, "env", binds, env, TIMEOUT["env"], env_budget=budget)
+    try:
+        findings, locks = run_auditor(ctx, "env", binds, env, TIMEOUT["env"], env_budget=budget)
+    finally:
+        check_package_snapshot(ctx)
     return findings + compare_lock(expect, locks, budget), "%d 个模块，%d 条锁行" % (len(ctx.modules), len(locks))
 
 
@@ -2622,7 +2883,8 @@ def prepare(argv):
     workdir = os.path.join(os.getcwd(), os.fsdecode(opts[b"--workdir"])).rstrip("/") or "/"
     # 保留原路径供 lstat 逐级检查；只对用于后续步骤的路径做词法规范化。
     ctx.workdir = "/" + os.path.abspath(workdir).lstrip("/")
-    ctx.packages = os.path.realpath(os.fsdecode(opts[b"--packages"]))
+    packages = os.path.abspath(os.fsdecode(opts[b"--packages"]))
+    ctx.packages = os.path.join(os.path.realpath(os.path.dirname(packages)), os.path.basename(packages)).rstrip("/") or "/"
     if bad_search_path(ctx.workdir):
         raise Fault("WORKDIR", ctx.workdir, "工作目录路径不得含冒号（Lean 搜索路径以冒号分隔）、换行或 NUL")
     system_paths = {*SYSTEM_MOUNT_ROOTS, *(os.path.realpath(path) for path in SYSTEM_MOUNT_ROOTS)}
@@ -2635,7 +2897,7 @@ def prepare(argv):
         ctx.repo_paths.append(os.path.realpath(os.path.join(os.fsdecode(ctx.repo), os.fsdecode(out.removesuffix(b"\n")))))
     if any(inside(ctx.workdir, g) or inside(g, ctx.workdir) for g in ctx.repo_paths + [ctx.packages]):
         raise Fault("WORKDIR", ctx.workdir, "工作目录必须在仓库检出、git 目录与依赖目录之外，且互不包含")
-    if not os.path.isdir(ctx.packages):
+    if not os.path.isdir(ctx.packages) or os.path.islink(ctx.packages):
         raise Fault("PACKAGES", ctx.packages, "依赖目录不存在")
     prepare_workdir(workdir)
     return ctx
@@ -2689,6 +2951,7 @@ def main(argv, steps=STEP_FUNCS, start=1):
         emit(2, "FAULT", "output", "OUTPUT", "stdout", "结果行写不出")
         return 2
 
+    ctx = None
     try:
         ctx = prepare(argv)
         mode = "bootstrap" if ctx.bootstrap else "baseline"
@@ -2728,6 +2991,10 @@ def main(argv, steps=STEP_FUNCS, start=1):
         return fault(f)
     except Exception as e:  # noqa: BLE001  意外一律归入无法判定
         return fault(Fault("INTERNAL", "-", "%s: %s" % (type(e).__name__, e)))
+    finally:
+        if ctx is not None:
+            for fd in reversed(ctx.package_fds):
+                os.close(fd)
 
 
 if __name__ == "__main__":

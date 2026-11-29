@@ -29,7 +29,7 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 - 参数自己解析，不用 `argparse`：选项只认全名，每个最多一次，取值不得为空或以 `-` 开头；`--x=y`、缩写、未知开关、缺项都退 2。没有任何参数组合能在没做完整判定时退 0：`--until <n>`（n<7）跑完前 n 步且全绿时退 2（`FM RESULT PARTIAL`），遇红仍退 1。
 - `--repo`：传工作树根目录或真正的裸仓库。非裸仓库不能解析出工作树顶层（例如误传普通检出的 `.git` 目录）时，准备阶段报 `REPO` 退 2，不探测工具链。
 - `--workdir`：调用方给，必须不存在，或是当前有效用户拥有、组和其他用户无任何权限的空目录。新目录以 `0700` 创建；已有目录不改权限。每一级祖先（含 `/`）必须是真实目录，属主为 root 或当前有效用户，且组和其他用户不可写；唯一例外是 root 拥有且带粘滞位的目录（如 `01777` 的 `/tmp`）。工作目录与仓库检出目录、Git 目录、依赖目录及系统挂载根须互不包含。系统根按原路径与真实路径检查：`/usr`、`/bin`、`/lib`、`/lib64`、`/lib32`、`/sbin`、`/etc`、`/dev`、`/proc`；以上条件不满足时在准备阶段报 `WORKDIR` 退 2。运行脚本不删除工作目录。
-- `--packages`：依赖目录（Mathlib 等，按本次采用的 `lake-manifest.json` 的包名逐个取 `<依赖目录>/<包名>`）。由调用方准备好（直接依赖的包须预编译）；运行脚本不联网、不下载。SafeCode 上是 `/home/workspace/.t3/worktrees/NewChanlun/t3-f01a145b-83fe37a7a2bbcc16/formal_math/.lake/packages`。
+- `--packages`：依赖目录（Mathlib 等，按本次采用的 `lake-manifest.json` 的包名逐个取 `<依赖目录>/<包名>`）。由调用方准备好（目录本身不能是符号链接，直接依赖的包须预编译），发布者须遵守下文「缓存发布协议」。运行脚本不联网、不下载。SafeCode 上是 `/home/workspace/.t3/worktrees/NewChanlun/t3-f01a145b-83fe37a7a2bbcc16/formal_math/.lake/packages`。
 - `--workdir`、`--packages` 的真实路径不得含冒号、换行或 NUL：Lean 以冒号分隔搜索路径。
 - `--base`、`--head` 和 `--bootstrap-trusted-from` 只接收直接指向提交的引用（例如 `HEAD`、分支名、轻量标签）或提交对象名；不接收附注标签、`HEAD~1` 等解引用或走历史的表达式。调用前先从受信来源确定这些提交的对象名。
 - `--trusted-change-approved`：原样转给预检。预检放行 `infra` 提交后，第 2 步静态检查候选树保留下一轮门禁核心入口，并满足下一轮取料的形状与字节预算；三份构建配置有改动时，再用候选配置实测。
@@ -71,10 +71,10 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 | 3 | `auditor` | 已批准的 `infra` 先静态核对候选的两份工具链文件；再核对受信 `auditor/lean-toolchain` 与被审工作区的工具链文件逐字节相同；离线查找已安装的真实工具链：先查 Elan 安装目录，再按 PATH 顺序跳过所有 Elan 代理；版本探针执行前排除路径不可编码、工具链或其程序与被审仓库目录重叠的候选。核对 Lean 与 Lake 的版本都匹配钉选后，在受信目录里用真实的 `lake build`。缺少匹配的本地工具链时退 2，不启动代理或下载。输出审计二进制的路径与 sha256 | — | `TOOLCHAIN_MISMATCH`、`TOOLCHAIN`、`AUDITOR_BUILD`、`BUILD_OUTPUT_LIMIT` |
 | 4 | `headers` | 沙箱里跑 `fm_audit headers --manifest <清单>`：审计程序只解析文件头，不加载任何导入。头部白名单的发现由审计程序给出；目录方向表、传递闭包、整库导入 Mathlib 由运行脚本按审计程序给的导入列表判定 | `MODULE_FIRST`、`PRELUDE`、`IMPORT_ALL`、`META_IMPORT`、`IMPORT_PINNED`、`IMPORT_SOURCE`、`HEADER_PARSE`（审计程序）；`WHOLE_MATHLIB`、`IMPORT_EDGE`、`IMPORT_CLOSURE`（运行脚本） | `AUDITOR_OUTPUT`、`MODULE_COUNT`、`HEADER_LIMIT`、`SIGNAL` |
 | 5 | `shape` | 沙箱里先跑 `fm_audit shape-plan --manifest <清单>`（只解析文件头，按模块制的导入规则算出每个文件在真实构建里加载的库模块），按库模块集合分组，先在独立只读沙箱核验所有分组会加载的外部缓存，再每组一个沙箱进程跑 `fm_audit shape --manifest <分组清单>`：只加载这组钉选库，逐条**解析**命令、不精化，过白名单与禁用清单。派生目标类语法节点的位置写成派生证书 `<工作目录>/trusted/derived.json`，交第 7 步。见「第 5 步：源码形状门」 | `SHAPE_PARSE`、`SHAPE_COMMAND`、`SHAPE_DECL`、`SHAPE_MODIFIER`、`SHAPE_ATTRIBUTE`、`SHAPE_DERIVING`、`SHAPE_GUARD_MSGS`、`SHAPE_OPTION`、`SHAPE_OPTION_CONTROLLED`、`SHAPE_FORBIDDEN`、`SHAPE_EXPOSE`、`SHAPE_IMPORT` | `PACKAGES`（依赖缓存缺失、不可读、与工具链或 Lake 记录不符）、`AUDITOR_OUTPUT`、`MODULE_COUNT`、`AUDITOR`、`SHAPE_LIMIT`、`SIGNAL` |
-| 6 | `build` | 辅助器在同一沙箱先核对命名空间隔离、seccomp 拒绝、tmpfs 字节与 inode 硬限、进程限额和 Lean/Lake 版本，再用 `lake build --wfail` 构建默认目标；构建通过后导出 `.lake`，宿主验形，见「产物形状表」 | `BUILD_WFAIL`、`NO_ARTIFACT`、`EXTRA_ARTIFACT`、`ARTIFACT_ROOT`、`ARTIFACT_FORM` | `SANDBOX`、`BUILD`（超时）、`BUILD_OUTPUT_LIMIT`、`BUILD_DISK_LIMIT`、`BUILD_EXPORT`（导出协议不合）、`SIGNAL`（沙箱顶层进程被信号终止，见「沙箱布局」） |
-| 7 | `env` | 另起沙箱，只读挂载被审工作区（含构建产物）、依赖目录与受信目录，跑 `fm_audit env --derived <派生证书> --manifest <清单>`：门 3 环境层、门 15 暴露检查、门 6a 声明锁的规范序列化。运行脚本对锁行求 sha256，与**被审提交**的 `formal_math/statement-lock.json` 逐项比对 | `ENV_AXIOM`、`ENV_AXIOM_DEP`、`ENV_SORRY`、`ENV_META`、`ENV_EXTERN`、`ENV_UNSAFE`、`ENV_PARTIAL`、`ENV_IMPLEMENTED_BY`、`EXPOSE_SECTION`、`LOCK_CHANGED`、`LOCK_REMOVED`、`LOCK_UNLISTED` | `AUDITOR_OUTPUT`、`MODULE_COUNT`、`INPUT`（锁文件缺失或不是严格 JSON 对象）、`ENV_LIMIT`（锁条数或诊断预算超限）、`NO_CERTIFICATE`（上下文里没有第 5 步写出的那份派生凭证）、`CERTIFICATE`、`PACKAGES`（复查发现依赖缓存与内容根重名或无法列出缓存）、`AUDITOR`、`SIGNAL` |
+| 6 | `build` | 辅助器在同一沙箱先核对命名空间隔离、seccomp 拒绝、tmpfs 字节与 inode 硬限、进程限额和 Lean/Lake 版本，再用 `lake build --wfail` 构建默认目标；构建通过后导出 `.lake`，宿主验形，见「产物形状表」 | `BUILD_WFAIL`、`NO_ARTIFACT`、`EXTRA_ARTIFACT`、`ARTIFACT_ROOT`、`ARTIFACT_FORM` | `SANDBOX`、`BUILD`（超时）、`BUILD_OUTPUT_LIMIT`、`BUILD_DISK_LIMIT`、`BUILD_EXPORT`（导出协议不合）、`PACKAGES`（依赖快照变化）、`SIGNAL`（沙箱顶层进程被信号终止，见「沙箱布局」） |
+| 7 | `env` | 另起沙箱，只读挂载被审工作区（含构建产物）、清单依赖与受信目录，跑 `fm_audit env --derived <派生证书> --manifest <清单>`：门 3 环境层、门 15 暴露检查、门 6a 声明锁的规范序列化。运行脚本对锁行求 sha256，与**被审提交**的 `formal_math/statement-lock.json` 逐项比对 | `ENV_AXIOM`、`ENV_AXIOM_DEP`、`ENV_SORRY`、`ENV_META`、`ENV_EXTERN`、`ENV_UNSAFE`、`ENV_PARTIAL`、`ENV_IMPLEMENTED_BY`、`EXPOSE_SECTION`、`LOCK_CHANGED`、`LOCK_REMOVED`、`LOCK_UNLISTED` | `AUDITOR_OUTPUT`、`MODULE_COUNT`、`INPUT`（锁文件缺失或不是严格 JSON 对象）、`ENV_LIMIT`（锁条数或诊断预算超限）、`NO_CERTIFICATE`（上下文里没有第 5 步写出的那份派生凭证）、`CERTIFICATE`、`PACKAGES`（依赖快照变化、缓存无法列出或与内容根／工具链根重名）、`AUDITOR`、`SIGNAL` |
 
-第 4–7 步统一报告沙箱启动或巡检故障 `SANDBOX`、进程树资源越界 `RESOURCE_LIMIT`。
+第 2 步依赖 Git 查验与第 4–7 步的沙箱统一报告启动或巡检故障 `SANDBOX`、进程树资源越界 `RESOURCE_LIMIT`。
 
 标准输出或标准错误超出单路读取限额时，所在步骤报 `OUTPUT_LIMIT`（合并构建日志沿用 `BUILD_OUTPUT_LIMIT`）。
 
@@ -87,7 +87,9 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 - 写文件用 `O_CREAT|O_EXCL|O_NOFOLLOW`，模式固定 0644，目录 0755（建好后再 `chmod`，不受 umask 影响）；已存在或遇到符号链接即失败。
 - 默认三份构建配置都取自基线。只有第 1 步实跑判绿、绿行确认 `role=infra`、调用方传入 `--trusted-change-approved`，且三份配置中至少一份实际变化时，才全部取自候选提交。第 2 步摘要写明「配置取自已批准的 infra 候选提交」；候选缺普通配置入口判红（`TRUSTED_ENTRY_MISSING`），无效配置不得按旧配置放行。内容角色与未获放行的运行不使用候选配置；审计程序始终取自受信提交。
 - 取料前检查内容路径及获批候选的下一轮门禁路径：仓库相对路径（含 `formal_math/`）至多 1,024 字节、每段至多 255 字节且不超过 `PC_NAME_MAX`；按当前 `--workdir` 拼出的绝对目标必须短于 `PC_PATH_MAX`（含结尾 NUL 的限额）。宿主未提供限额时分别按 255、4,096 字节核对。获批候选的下一轮门禁路径越限报 `TRUSTED_TREE_FORM`。每个内容模块还按同一限额检查实际 `audited/.lake/build/lib/lean/` 与 `audited/.lake/build/ir/` 产物路径，使用各自允许的最长后缀（如 `.olean.private.hash`、`.setup.json`）。产物路径超限在第 2 步报 `CONTENT_PATH` 退 1，不物化文件。
-- 依赖清单中的包名须唯一且合文法，包须是 Git 类型，具备 40 或 64 位十六进制 `rev` 和指向包内的 `configFile`。包内拒绝绝对符号链接，相对链接不得越出包根。断网、限额的 Git 要求工作树顶层就是包根，元数据在包内，`rev` 是提交且等于 `HEAD`。关闭可选锁、fsmonitor 和 ignoreStat：`ls-files -v -z` 只接受 `H ` 记录，拒绝稀疏检出、skip-worktree 和 assume-unchanged；`diff-index --cached --quiet HEAD --` 要求索引与 HEAD 树一致（含 `.lake`）；`status --porcelain` 要求 `.lake` 之外无未忽略的额外文件或改动，不忽略子模块。检查不写索引。
+- 依赖包名须唯一且合文法；包须是 Git 类型，具有 40 或 64 位十六进制的提交 `rev` 与包内 `configFile`。URL 不得含控制字符。包内拒绝绝对符号链接，相对链接不得越出包根；拒绝设备、管道和套接字。每个包必须有真实的 `.git` 和 `.git/objects` 目录及普通 `.git/index` 文件，不接受外部对象库或共用 Git 元数据。
+- 依赖 Git 查验全部在只挂该包的只读、断网、清环境沙箱内运行，仍经 `prlimit` 限额。核对工作树顶层、元数据位置及 `HEAD` 等于清单 `rev`；关闭可选锁、fsmonitor、hooks 和 ignoreStat。`ls-files -v -z` 只接受 `H ` 记录；`diff-index --cached --quiet --ignore-submodules=none HEAD --` 要求索引与提交树一致（含 `.lake`）。依赖 Git 的标准错误只计费，不写入日志。
+- Python 对 `ls-tree` 返回的每条记录逐项检查：只接受普通文件与符号链接，检查类型、可执行位，并用磁盘原始字节重算 Git blob 哈希（符号链接按目标的原始字节计算）。不调用 `git status`，不走 clean／smudge 过滤器。未跟踪文件检查只读取已核验的受跟踪 `.gitignore`；不读取宿主 Git 的 `info/exclude` 或 `core.excludesFile`，未跟踪的 `.gitignore` 不能隐藏文件。`.lake` 之外有未忽略的额外文件，或任一跟踪项缺失、漂移，报 `PACKAGES` 退 2。
 - 清单中的 `subDir` 须是无符号链接的包内相对路径；包须有 Lake 配置和至少一份配置以外的 Lean 源码，直接依赖须有清单版本。这些条件不符在第 2 步报 `PACKAGES` 退 2。预编译缓存的实际位置与直接依赖的 `.olean` 由第 5 步用已核验的 Lake 检查。清单为空时不为此启动 Lake，被审包的 TOML 语法错误仍在第 6 步判 `BUILD_WFAIL`；非空清单的解析命令失败在第 5 步报 `PACKAGES`。
 - 第 2 步从候选 Git 树静态核对已批准的 `infra` 保留十二个下一轮核心入口，全部须为 `100644` 普通 blob：`verification/runner/run.py`、`verification/precheck/precheck.py`、审计器的 `Main.lean` 与 `Auditor/{EnvGates,Headers,Shape}.lean`，以及 `formal_math/` 与 `formal_math/verification/auditor/` 各自的 `lakefile.toml`、`lake-manifest.json`、`lean-toolchain`（覆盖审计器的全部七个文件）。缺失、目录、链接或其他模式报 `TRUSTED_ENTRY_MISSING`，退 1；不执行候选入口。
 - 对同一候选，`ls-tree` 和 `cat-file --batch-check` 只读 `formal_math/verification/` 的 Git 元数据，不取出候选门禁文件的内容。目录下每条文件必须是路径段合文法的 `100644` 普通 blob，否则报 `TRUSTED_TREE_FORM`。单文件不得超过 16 MiB；候选门禁文件总量加本轮实际取用的内容与三份配置不得超过 128 MiB（同一 blob 按路径计数），否则报 `TRUSTED_FETCH_LIMIT`。两者均在第 2 步判红退 1，不写取料目录。
@@ -96,7 +98,13 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 - 第 1 步只接受两种预检输出：退 0 且恰好一行绿行；退 1 且每行都是 `PRECHECK RED <码> <对象> <说明>`。红码按 `[A-Z_]+` 原样转出，预检新增的码（`LAKE_FILE`、`TREE_FORM` 等）不需要改运行脚本；其它任何输出（未知格式、退 2 的 `BASE_FORM`、`NOT_ANCESTOR` 等，此时预检已写到标准输出的红行不转出）一律退 2。
 - 被审提交里 `formal_math/` 下的其它文件（README、台账等）不进被审工作区。锁文件由运行脚本在第 7 步直接从被审提交的 git 对象读。
 
-### 沙箱布局（第 4–7 步）
+### 缓存发布协议
+
+发布者优先发布到新的不可变版本目录，再把下一次运行的 `--packages` 指向该版本。必须原地更新时，发布者在打开 `--packages` 根目录的描述符上持 `flock(LOCK_EX)`，直到全部更新完成。运行器在第 2 步读取包之前以 `LOCK_SH | LOCK_NB` 锁定同一个目录，直到本次运行退出；遇独占锁立即报 `PACKAGES` 退 2，不排队。根与每个清单包的目录描述符全程保持打开。
+
+第 2 步钉选每个 `configFile`，第 5 步钉选 Lake 查询核验的 `.olean` 与同目录的 `.trace`、`.olean.private`、`.olean.server`、`.ir`（记录缺失项以检测中途新增）。第 5、6、7 步完成前，运行器复核目录设备号与 inode、文件设备号与 inode、尺寸、纳秒 mtime 及 SHA-256。快照漂移报 `PACKAGES` 退 2。复核能发现未遵守锁的写入在检查点留下的变化；需要避免检查点之间的瞬时写入，仍应使用不可变发布或遵守独占锁。
+
+### 沙箱布局（依赖取料及第 4–7 步）
 
 `bwrap` 从空根开始。系统路径只读挂载 `/usr`，按宿主实际形态还原 `/bin`、`/lib`、`/lib64`、`/lib32`、`/sbin` 的符号链接或目录，并按存在性挂载 `/etc/ld.so.cache`、`/etc/ld.so.conf`、`/etc/ld.so.conf.d`、`/etc/alternatives`、`/etc/passwd`、`/etc/group`。不挂宿主根、整棵 `/etc` 或宿主的 `/home`、`/root`、`/run`、`/var`、`/Volumes`；工作目录也只挂表中列出的输入和输出。根、`/dev` 和 `/proc` 均重挂为只读；`/dev/null` 等独立设备仍可用。`/dev/shm` 始终是只读 tmpfs；`/dev/pts` 由只读空 tmpfs 覆盖，不分配伪终端。它们与第 4、5、7 步只读 `/tmp` 的容量均为宿主页大小（至少 4 KiB）。对于只读 `/tmp`，先建 `/tmp/home` 并完成全部绑定挂载，再重挂为只读。这样 `--workdir /tmp/…` 可创建挂载点，审计步骤仍不能向 `/tmp` 写文件（S59）。挂载源与解析后的仓库工作树、Git 目录和 git-common-dir 互不重叠；工作树、`.git` 与挂载白名单以外的宿主机 Unix 套接字均不可达。S22 用真实仓库哨兵与真实监听套接字逐步验证 `ENOENT`。第 6 步每个绑定源的真实路径另与 `trusted/` 双向核对，重叠报 `SANDBOX` 退 2，防止通过父目录或别名间接暴露受信目录。
 
@@ -104,19 +112,22 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 
 | 步 | 被审工作区 | `.lake` | 依赖目录 | 受信目录 | 工具链 |
 |---|---|---|---|---|---|
+| 2（依赖 Git） | 不挂 | — | 单包真实工作树与 Git 元数据，只读 | 不挂 | 不挂 |
 | 4 | 只读 | — | 不挂 | 只读 | 只读 |
-| 5（Lake 缓存核验） | 不挂；只读挂载所选三份构建配置到独立临时项目 | 仅临时项目的 `.lake` 可写 tmpfs（256 MiB） | 只读挂到临时项目的 `.lake/packages` | 不挂 | 只读 |
-| 5（计划与形状解析） | 只读（此时还没有 `.lake`） | — | 只读，挂在原路径 | 只读 | 只读 |
-| 6 | 只读 | 可写 tmpfs，内核限 512 MiB、20,000 inode，不挂宿主 `.lake` | 只读挂到 `.lake/packages` | 不挂（单独只读挂载 `/fm_step6.py`、`/fm_step6_exec.py` 和 `/fm_step6_mods.txt`） | 只读 |
-| 7 | 只读（含产物） | 只读 | 只读，挂在原路径 | 只读 | 只读 |
+| 5（Lake 缓存核验） | 不挂；只读挂载所选三份构建配置到独立临时项目 | 仅临时项目的 `.lake` 可写 tmpfs（256 MiB） | 清单包逐个只读挂载到临时项目的 `.lake/packages` | 不挂 | 只读 |
+| 5（计划与形状解析） | 只读（此时还没有 `.lake`） | — | 清单包逐个只读挂载到 `/fm_packages` | 只读 | 只读 |
+| 6 | 只读 | 可写 tmpfs，内核限 512 MiB、20,000 inode，不挂宿主 `.lake` | 清单包逐个只读挂载到 `.lake/packages` | 不挂（单独只读挂载 `/fm_step6.py`、`/fm_step6_exec.py` 和 `/fm_step6_mods.txt`） | 只读 |
+| 7 | 只读（含产物） | 只读 | 清单包逐个只读挂载到 `/fm_packages` | 只读 | 只读 |
+
+第 5、6、7 步不挂载宿主的依赖根目录。空挂载根中只放清单包：每包只读挂载工作树，以合成 `.git` 覆盖宿主 `.git`，再将真实 `objects` 和 `index` 分别只读挂入。合成目录只包含钉选 `HEAD`、含核心项与清单 origin URL 的 `config`、空 `refs`，以及 `objects` 和 `index` 的挂载点；SHA-256 仓库另设 Git 所需的对象格式。宿主配置（含 HTTP 头）、`FETCH_HEAD`、日志、钩子、其他引用和清单外兄弟目录均不挂载。
 
 审计二进制永远是第 3 步在受信目录里构建的那一个，运行脚本按绝对路径执行它，不对被审包调用 `lake exe`。第 7 步先查第 6 步验形通过的本轮产物 `.lake/build/lib/lean`，再按第 5 步的顺序查依赖缓存；工具链自带的库由 Lean 追加在最后。第 7 步复查缓存顶层，拒绝与内容根或工具链根重名。
 
-**资源限制。** 无 root 权限或无 cgroup v2 委托时，门禁组合使用 BPF seccomp、禁用嵌套用户命名空间、可写 tmpfs 的字节与 inode 硬限、`prlimit` 以及宿主 `VmRSS + VmSwap` 巡检。所有沙箱步骤通过只读管道给 bubblewrap 传递标准库生成的 classic BPF：仅原生 ABI 可用，内核以 `EPERM` 拒绝 `memfd_create`、`memfd_secret`、`shmget`、`io_uring_setup`、`mq_open`、`add_key`、`request_key`、`keyctl`、`userfaultfd`、`bpf`，堵住这组未映射内核内存分配入口。共享多租户宿主应另由外层 `guard.sh` 用 cgroup v2 `memory.max` 限住整个任务。所有沙箱命令都经 `/usr/bin/prlimit` 启动：每进程虚拟地址空间 64 GiB、内核 `RLIMIT_NPROC` 1,024、单文件 64 MiB；第 6 步另限制每进程最多打开 4,096 个文件描述符。设限不抬高调用方已有软限额或硬限额。虚拟地址空间不等于物理内存；实测 32 GiB 会导致 Lean 构建 `Chan.Smoke` 时创建线程失败。缺少工具或未取得 bubblewrap 启动回执时报 `SANDBOX`。
+**资源限制。** 无 root 权限或无 cgroup v2 委托时，门禁组合使用 BPF seccomp、禁用嵌套用户命名空间、可写 tmpfs 的字节与 inode 硬限、`prlimit` 以及宿主 `VmRSS + VmSwap` 巡检。所有沙箱步骤通过只读管道给 bubblewrap 传递标准库生成的 classic BPF：仅原生 ABI 可用，内核以 `EPERM` 拒绝 `memfd_create`、`memfd_secret`、`shmget`、`io_uring_setup`、`mq_open`、`add_key`、`request_key`、`keyctl`、`userfaultfd`、`bpf`，堵住这组未映射内核内存分配入口。共享多租户宿主应另由外层 `guard.sh` 用 cgroup v2 `memory.max` 限住整个任务。所有沙箱命令都经 `/usr/bin/prlimit` 启动：第 2 步依赖 Git 的每进程虚拟地址空间不超过 4 GiB；第 4–7 步每进程虚拟地址空间 64 GiB、内核 `RLIMIT_NPROC` 1,024、单文件 64 MiB；第 6 步另限制每进程最多打开 4,096 个文件描述符。设限不抬高调用方已有软限额或硬限额。虚拟地址空间不等于物理内存；实测 32 GiB 会导致 Lean 构建 `Chan.Smoke` 时创建线程失败。缺少工具或未取得 bubblewrap 启动回执时报 `SANDBOX`。
 
 运行脚本约每 0.2 秒在宿主 `/proc` 巡检沙箱整棵进程树，优先读取各线程的 `children`。内核不提供该文件时，扫描 `/proc` 取得 PPid 快照；遇到拒绝访问，只跳过经属主确认的无关他用户进程（兼容 `hidepid=1`）。本进程树的读取错误或同属主进程不可读仍报 `SANDBOX` 退 2，正常退出的进程不再计费。分别累加各进程的 `VmRSS + VmSwap`（缺 `VmRSS` 时用 `statm` 核对驻留页；存在的 `VmSwap` 仍计入）与 `Threads`，超过 8 GiB 或 256 线程即杀进程组；PID 命名空间内的进程随之清理（`RESOURCE_LIMIT`，退 2）。RSS 含共享页；两次巡检之间已经消失的瞬时峰值可能不被观测到。
 
-**审计清单。** 运行脚本把 JSON 写入受信目录，各自以只读方式挂载。第 4 步与第 5 步的 `shape-plan` 读 `[[模块, 路径], …]`；每次 `shape` 读 `{"libs":[…],"files":[[模块, 路径], …]}`；第 7 步读模块字符串数组（派生证书仍单独传递）。调用参数的个数不随模块数增长。手工调试仍可用原位置参数；清单 JSON 结构不符时审计程序退 2。
+**审计清单。** 运行脚本把 JSON 写入受信目录，各自以只读方式挂载。第 4 步与第 5 步的 `shape-plan` 读 `[[模块, 路径], …]`；每次 `shape` 读 `{"libs":[…],"files":[[模块, 路径], …],"verified":{"非工具链模块":"沙箱内 .olean 的真实路径"}}`；第 7 步读模块字符串数组（派生证书仍单独传递）。调用参数的个数不随模块数增长。只有工具链导入的手工调试仍可用原位置参数；清单 JSON 结构不符时审计程序退 2。
 
 **形状检查。** 第 5 步各组共用预算：诊断各字段先截为最多 400 字符，再按 UTF-8 字节计费（总上限 16 MiB）；派生证书按条数（最多 200,000 条）和 JSON 字节（最多 16 MiB）计费。解码每条发现或派生记录后，立即校验、计费，再保留格式化诊断或证书条目；任一超限立即报 `SHAPE_LIMIT` 退 2，不解码本组剩余行、不运行余下分组、不写证书。子进程原始 stdout 仍由独立的字节上限约束。
 
@@ -186,11 +197,11 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 ### 怎么做（备忘 3.5「为什么只解析就够」）
 
 1. `fm_audit shape-plan` 只解析文件头，按 Lean 4.36.0 模块制的加载规则（`Lean.importModulesCore`）算出每个文件在真实构建里会加载的**库**模块：文件自己的直接导入全部算；经被审模块传下来的只算 `public import`（被审模块只以私有级别被加载，它的非公开导入不往下传）。被审模块本身不算。公开导入图只做一次强连通分量缩点；按逆拓扑序缓存每个分量的公开库集合。各文件只从自己的直接导入查表合并，去重排序；遇到环也不会重复走图。
-   加载任何外部模块前，先在独立断网沙箱用 `lake --no-build --no-cache env printenv LEAN_PATH` 得到缓存目录及顺序。只挂所选三份构建配置与只读依赖，不挂候选源码。跳过被审根包默认产物目录与工具链目录，其他路径须映射到清单包内部。拒绝缓存顶层与内容根或工具链根重名（含 `Chan.olean.private` 等带后缀条目）；每个直接依赖至少有一份 `.olean`，间接依赖可无产物。路径或产物不合要求报 `PACKAGES` 退 2。
+   加载任何外部模块前，先在独立断网沙箱用 `lake --no-build --no-cache env printenv LEAN_PATH` 得到缓存目录及顺序。只挂所选三份构建配置与只读依赖，不挂候选源码。跳过被审根包默认产物目录与工具链目录，其他路径须映射到清单包内部。拒绝缓存顶层与内容根或工具链根重名（含 `Chan.olean.private` 等带后缀条目）；每个直接依赖至少有一份 `.olean`，间接依赖可无产物。扫描允许包内相对目录链接，按设备号与 inode 防止重复遍历。路径或产物不合要求报 `PACKAGES` 退 2。
 
    按同一顺序选出各分组所需的缓存模块，并用这些目录设置审计器的 `LEAN_PATH`。工具链模块不计入；没有 `.olean` 的模块不交给 Lake，由形状审计区分 `SHAPE_IMPORT` 和 `CACHE_MISSING`。检查选中 `.olean` 的魔数、Lean 版本和受信 `lean --githash`；再用 `lake --no-build --no-cache query @包名/+模块名:olean` 分批校验 trace。每批目标按 UTF-8 字节数加 NUL 和指针开销计费，最多 32 KiB；Lake 须为每个目标按顺序返回一行，映射后须是同一真实 `.olean`。头、trace 或返回路径不符，报 `PACKAGES` 退 2，不启动分组审计。路径解析、计划、各批核验与分组共用 3,600 秒，不用会写缓存的 `--rehash`。
 
-2. 运行脚本按库模块集合分组（集合完全相同才同组，不用并集环境），每组一个沙箱进程。进程只加载这一组钉选库（`importModules … (loadExts := true) (level := .exported)`，与真实构建的级别相同；隐式的 `Init` 照 `HeaderSyntax.imports` 补上）。加载会运行钉选库的初始化器，它们是受信代码；**被审模块一个都不加载，搜索路径上没有被审产物**（此时 `.lake` 还不存在）。编译搜索路径缺 `.olean` 时，再查 `LEAN_SRC_PATH` 对应的 `.lean`。TOML 依赖由标准库静态读取：有库声明时只搜各库实际的「包目录 / 包级 `srcDir` / 库级 `srcDir`」，去重保序；没有库声明时只搜包级源码目录。两层 `srcDir` 缺省均为 `.`；不额外搜索被覆盖的包根。无效 TOML、非字符串或越界路径在取料时报 `PACKAGES`。Lean 配置的源码目录不从 Lake 执行结果推断：计划给出外部库根后，扫描包内实际包含 `<Root>.lean` 或 `<Root>/` 的目录，跳过 `.lake`、`.git`。发现源码却缺产物（`CACHE_MISSING`）、无法确定库根（`CACHE_LAYOUT`）、源码树不可读或符号链接异常、缓存读取或加载失败，报 `FM FAULT shape PACKAGES` 退 2。已确定库根且确无该模块，才判 `SHAPE_IMPORT`（如 `Mathlib.FmDoesNotExist`）。
+2. 运行脚本按库模块集合分组（集合完全相同才同组，不用并集环境），每组一个沙箱进程。进程只加载这一组钉选库（`importModules … (loadExts := true) (level := .exported)`，与真实构建的级别相同；隐式的 `Init` 照 `HeaderSyntax.imports` 补上）。加载会运行钉选库的初始化器，它们是受信代码；**被审模块一个都不加载，搜索路径上没有被审产物**（此时 `.lake` 还不存在）。加载前逐个比对导入解析出的真实路径：`Init`、`Std`、`Lean`、`Lake` 必须位于 `LEAN_SYSROOT` 之下，其他模块必须与本轮清单 `verified` 记录完全一致；已核验的模块若从搜索路径消失，同样报 `PACKAGES`。其余编译搜索路径缺 `.olean` 时，再查 `LEAN_SRC_PATH` 对应的 `.lean`。TOML 依赖由标准库静态读取：有库声明时只搜各库实际的「包目录 / 包级 `srcDir` / 库级 `srcDir`」，去重保序；没有库声明时只搜包级源码目录。两层 `srcDir` 缺省均为 `.`；不额外搜索被覆盖的包根。无效 TOML、非字符串或越界路径在取料时报 `PACKAGES`。Lean 配置的源码目录不从 Lake 执行结果推断：计划给出外部库根后，扫描包内实际包含 `<Root>.lean` 或 `<Root>/` 的目录，跳过 `.lake`、`.git`。发现源码却缺产物（`CACHE_MISSING`）、无法确定库根（`CACHE_LAYOUT`）、源码树不可读或符号链接异常、缓存读取或加载失败，报 `FM FAULT shape PACKAGES` 退 2。已确定库根且确无该模块，才判 `SHAPE_IMPORT`（如 `Mathlib.FmDoesNotExist`）。
 3. 逐条 `Parser.parseCommand`。只有作用域命令 `namespace`、`section`（含 `public section`、`@[expose] public section`、`noncomputable section`）、`end`、`open` 交给 Lean 处理，以维持当前命名空间、`open` 声明与作用域内的语法扩展；`open` 整条失败时（被审命名空间在库环境里不存在）逐个名字重试，其余失败忽略，真实构建会在同一处报错。声明、项、战术一律不精化。`#exit` 与文件头之后的 `import` 是终止命令，判红后停。解析失败即红（`SHAPE_PARSE`），报第一条错误后停。
 4. 每条命令的语法树过下表的规则；每个派生目标类语法节点（`Lean.Parser.Command.derivingClass`，行内 `deriving` 与 `deriving instance` 都在内）记下文件与起止位置。
 
@@ -394,7 +405,7 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 - **构建产物与源码是否对应、产物里的常量有没有经过内核**：第 6 步执行了被审代码，它能改写自己 `.lake` 里的任何产物；第 7 步对「这批产物」如实，诚实作者断言（备忘 3.6）。蓄意对手由 `lake check` 与 `lake comparator` 接（#2315）。
 - **伪造 `.olean` 骗到派生豁免**（独审 r1 乙条件项 1）：派生凭证比对的声明范围读自被审构建的产物。能伪造 `.olean` 的一方可以把手写常量的声明范围安排进某个 `deriving` 区间，骗到第 3 类豁免（只掩盖一个 `partial` 标记，不涉及陈述）。前提是产物被伪造，归 #2315 的内核重放与 `lake comparator`。
 - **畸形 `.olean` 对审计进程本身的影响**：审计程序把产物映射进内存（备忘 3.6 第 5 条，未核实）。沙箱把后果限制在只读视图与标准输出里；输出被伪造成什么样，运行脚本都只认合规的结构化结果。
-- **依赖目录的内容**：调用方给的依赖目录被信任；本片核对缓存版本指针和目录，不核验每个源码或预编译产物的完整性；只读挂载依赖并拒绝缓存占用内容根。依赖内容的真实性归 `lake check`（#2315）。
+- **依赖目录的内容**：调用方负责发布可信缓存；第 2 步逐文件核对 Git 内容和模式，第 5 步核验实际形状导入所用缓存的 Lake trace 并钉选产物快照。依赖证明的内核重放归 `lake check`（#2315）。
 - **调用方**：工作目录、依赖目录、git 可执行文件与对象库、`bwrap`、工具链由调用方提供并被信任。由主干版本工作流触发、设为必需检查归 #2315。
 - **构建日志的内容**：被审代码能在第 6 步往构建日志里写任何文字，运行脚本只保证它们以转义后的 `FM LOG build …` 行出现在标准错误。给 #2315：不要把两路输出合流后再按行解读；沙箱里只读可见的宿主机路径（`/etc`、`/opt` 等）上的东西可以经构建日志带出，CI 上凡是运行用户可读的凭据必须落在被遮住的 `/home`、`/root`、`/run`、`/var`、`/tmp` 之内。
 - **源码形状**：第 5 步是诚实作者断言，逐条的「不防什么、谁接」见「第 5 步：源码形状门」。
@@ -544,6 +555,11 @@ flock /home/workspace/fm/lean.lock /home/workspace/fm/guard.sh \
 | E13 | 含非 UTF-8 字节与换行的实路径在启动时报 `WORKDIR`、`PACKAGES`；工作目录的父目录缺失也报 `WORKDIR`。故障信息均经转义 |
 | A2 | 第 4 类豁免的冒用形态（`must_red/autoparam/spoofs`，跳过第 5 步）：逐声明比对第 7 步红行，恰为「为什么冒用不了」表里的 18 条，合法载体不在其中 |
 | A3 | `variable` 绑定器上的自动参数（`must_green/known-issue/autoparam-variable-binder`，完整流水线）：第 7 步只有 `ENV_META`，红行对象都是 `_private.Chan.Thm.Var.0._auto_<N>` |
+| S88 | 只读 Git 不触发 clean 过滤器；缺失文件、执行位漂移、未跟踪文件、宿主排除规则和外部对象库受检 |
+| S89 | Lake 核验、形状计划／解析、构建与环境审计实际挂载只见清单包和合成 Git 仓；清单 URL 拒绝换行 |
+| S90 | 独占锁立即拒绝；全程保留共享锁；分别在形状、构建、环境审计后查出 trace、目录 inode、配置漂移 |
+| S91 | 工具链里的非工具链产物不得回落加载；已核验模块在形状搜索路径中消失时报 PACKAGES |
+| S92、U20 | 缓存仅经包内相对目录链接可达时通过；没有产物的目录环也会结束 |
 
 `--cases` 只认骨架与单元用例编号；只要有未知编号或空段，先列出所有问题编号，再退 2，不运行任何用例。
 
@@ -551,13 +567,13 @@ flock /home/workspace/fm/lean.lock /home/workspace/fm/guard.sh \
 
 U4 检查混合合法、未知和空编号的命令行；U5 逐块送入导出帧，检查帧形状、总字节与目录项限额。
 
-**弱化自测**（`--mutants`；加 `--cases S74,S75,S76,S77,U15,U16` 只跑关联的 R16 弱化与对照）：把 `runner/`、`precheck/`、`auditor/` 与骨架用例依赖的夹具目录（`SKELETON_FIXTURES`）复制到临时目录，先断言未改弱的副本在选中用例上全过（未筛选时跑骨架全量），再逐一在副本里改弱一处、用副本自己的自测跑相关骨架用例，每种弱化都必须使至少一个目标用例输出断言失败 `失败\t<编号>`；两路输出若有 `异常\t` 或 traceback，不计为抓到弱化。改弱点在源码里找不到或不唯一时也判失败。R20 的十种弱化覆盖 S85–S87、U18–U19：索引、Lake 路径、文件身份、批处理及总时限。R19 的七种弱化覆盖 S82a–d、S83、S84，可用对应 `--cases` 定向跑。R18 新增两种弱化：忽略标准错误写入失败（S25）、核验依赖路径使用 Git 2.31 选项（S42）。R17 的 12 种新增弱化覆盖 S78a–S81、U17。第四片另加 18 种（见下），自动参数片另加 7 种（见下），本轮另加两种（S34a/S34b 抓到仍取基线配置，S35 抓到取消构建日志上限），R3 加入候选工具链、单文件上限、总量重复计数、告警与错误文档串、git-common-dir 重叠五种，并把宿主目录弱化改为只读挂载宿主根（S22）；R4 再加 11 种（S38–S42），R5 再加三种（S42、S43、U2），R6 再加三种（S44–S46），R7 再加 14 种（S47–S51、U3），R8 再加 8 种（S42、S52–S54），R9 再加 10 种（S38、S42、S47、S52、S55、S56、U4、U5）；R10 覆盖头部诊断、挂载布局、构建探针与宿主进程扫描；R11 再加四种（S58–S60）。R12 覆盖内核硬限、探针、seccomp、换页计量、入口完整性、跨组预算、页大小与路径重叠（S61–S66、U7–U10）。R13 锁住三个审计器模块、工作目录独占条件、单组预算计费顺序与依赖完整性（S63、S67–S69）。R14 再加八种，分别锁住依赖缓存检查与搜索顺序、候选门禁的树形与两项取料预算、代理项遍历和启动期取消（S70–S71、U11–U13）。完整清单见 `selftest.py` 的 `MUTANTS`。骨架片的 28 种：上一轮的 18 种（其中三种产物核对的改弱点随形状表改写）；独审 r2 另做而自测没抓到的 10 种，除不再适用的一种外都已收进来，共 7 个新改弱点——JSON 接受重复键（R2）、去掉目录项类型检查（R3 产物目录本身是符号链接与 R15 任意层级符号链接是同一处）、绿的结论不再要求标准输出都写出去了（R4）、信号判定只对第 6 步生效（R5b）、JSON 不要求合法 UTF-8（R7）、不核对依赖目录里的包（R8）、建目录后不 `chmod`（R14），R16「去掉顶层只许内容根」与上一轮的「去掉 ARTIFACT_ROOT」是同一处；本轮另加 3 种：目录模式异常或列不出时跳过、不装 SIGINT 与 SIGTERM 处理函数、隔离检查失败时的诊断经 `sys` 的流写且不兜异常（N-1 的旧形）。r2 的「`.olean` 不要求是文件」不再适用：形状表按目录项类型分别查目录表与文件表，名为 `X.olean` 的目录从来查不到文件表，没有单独的「须是文件」一步可改弱（S20 的 `Chan/Dir.olean` 覆盖这个形状）。沙箱不清环境一种同时去掉 `--clearenv` 与「调用 `bwrap` 时只给 `PATH`」两层，只去掉一层时另一层仍挡住、观察不到。
+**弱化自测**（`--mutants`；加 `--cases S74,S75,S76,S77,U15,U16` 只跑关联的 R16 弱化与对照）：把 `runner/`、`precheck/`、`auditor/` 与骨架用例依赖的夹具目录（`SKELETON_FIXTURES`）复制到临时目录，先断言未改弱的副本在选中用例上全过（未筛选时跑骨架全量），再逐一在副本里改弱一处、用副本自己的自测跑相关骨架用例，每种弱化都必须使至少一个目标用例输出断言失败 `失败\t<编号>`；两路输出若有 `异常\t` 或 traceback，不计为抓到弱化。改弱点在源码里找不到或不唯一时也判失败。R21 覆盖 S86、S88–S92、U20：过滤器、工作树查验、白名单挂载、共享锁与快照、缓存路径绑定、目录链接与精化复核。R20 的十种弱化覆盖 S85–S87、U18–U19：索引、Lake 路径、文件身份、批处理及总时限。R19 的七种弱化覆盖 S82a–d、S83、S84，可用对应 `--cases` 定向跑。R18 新增两种弱化：忽略标准错误写入失败（S25）、核验依赖路径使用 Git 2.31 选项（S42）。R17 的 12 种新增弱化覆盖 S78a–S81、U17。第四片另加 18 种（见下），自动参数片另加 7 种（见下），本轮另加两种（S34a/S34b 抓到仍取基线配置，S35 抓到取消构建日志上限），R3 加入候选工具链、单文件上限、总量重复计数、告警与错误文档串、git-common-dir 重叠五种，并把宿主目录弱化改为只读挂载宿主根（S22）；R4 再加 11 种（S38–S42），R5 再加三种（S42、S43、U2），R6 再加三种（S44–S46），R7 再加 14 种（S47–S51、U3），R8 再加 8 种（S42、S52–S54），R9 再加 10 种（S38、S42、S47、S52、S55、S56、U4、U5）；R10 覆盖头部诊断、挂载布局、构建探针与宿主进程扫描；R11 再加四种（S58–S60）。R12 覆盖内核硬限、探针、seccomp、换页计量、入口完整性、跨组预算、页大小与路径重叠（S61–S66、U7–U10）。R13 锁住三个审计器模块、工作目录独占条件、单组预算计费顺序与依赖完整性（S63、S67–S69）。R14 再加八种，分别锁住依赖缓存检查与搜索顺序、候选门禁的树形与两项取料预算、代理项遍历和启动期取消（S70–S71、U11–U13）。完整清单见 `selftest.py` 的 `MUTANTS`。骨架片的 28 种：上一轮的 18 种（其中三种产物核对的改弱点随形状表改写）；独审 r2 另做而自测没抓到的 10 种，除不再适用的一种外都已收进来，共 7 个新改弱点——JSON 接受重复键（R2）、去掉目录项类型检查（R3 产物目录本身是符号链接与 R15 任意层级符号链接是同一处）、绿的结论不再要求标准输出都写出去了（R4）、信号判定只对第 6 步生效（R5b）、JSON 不要求合法 UTF-8（R7）、不核对依赖目录里的包（R8）、建目录后不 `chmod`（R14），R16「去掉顶层只许内容根」与上一轮的「去掉 ARTIFACT_ROOT」是同一处；本轮另加 3 种：目录模式异常或列不出时跳过、不装 SIGINT 与 SIGTERM 处理函数、隔离检查失败时的诊断经 `sys` 的流写且不兜异常（N-1 的旧形）。r2 的「`.olean` 不要求是文件」不再适用：形状表按目录项类型分别查目录表与文件表，名为 `X.olean` 的目录从来查不到文件表，没有单独的「须是文件」一步可改弱（S20 的 `Chan/Dir.olean` 覆盖这个形状）。沙箱不清环境一种同时去掉 `--clearenv` 与「调用 `bwrap` 时只给 `PATH`」两层，只去掉一层时另一层仍挡住、观察不到。
 
 第四片的 18 种（括号里是抓它的用例）。独审 r2 后加的一种：`NO_CERTIFICATE` 只查为空不比路径（S33）；「`legacyConfig` 不要求第三个子节点是 `:=`」与原规则等价、抓不到，没有加，原因见「按形状判的代价」后一段。独审 r1 后加的两种：去掉旧式配置子句规则（H1）、第 7 步不要求第 5 步产出的派生凭证（S32）。骨架复审 r3 指出的两个自测缺口：去掉产物文件模式检查（S20 的 0755 文件）、`finish()` 去掉「至多写一次」的守卫（S31）。形状门的 13 种：去掉命令白名单、声明白名单、修饰符白名单、属性白名单、派生目标类白名单、`#guard_msgs` 规格限制（H1）；禁用清单去掉 `native_decide`（H1）；`set_option` 只查命令位置（H1 的项、战术、`grind` 三例）；解析失败不判红（H1、H2）；去掉 `Chan/Defs` 规则（H1b）；派生证书不比对位置、同模块即豁免（D2）；形状检查的沙箱里被审工作区可写（S22）；不核对每组的文件行（S5g）。另有两种原有弱化的改弱点随本片更新：「去掉模块数比对」现在同时由 S5a、S5f 抓；「第 7 步被审工作区可写」的改弱点加了上下文以区分第 5 步的同形挂载。
 
 自动参数片的 7 种（括号里是抓它的用例）：第 4 类豁免去掉名字形态（U1）、去掉安全性条件（A2 的 `PostImpl.lean` 与 `PostExtern.lean`、U1）、去掉 `!isExtern` 条件（A2 的 `PostExtern.lean`）、去掉 `opaque` 提示（A2 的 `Copy.lean`、U1）、去掉「类型恰为 `Lean.Syntax`」（U1）、去掉「被 `autoParam` 引用」（A3、U1）、去掉「值按生成器重算逐字相等」（U1）。类型与值两种只有 U1 抓得到：源码写得出的冒用都先被 `opaque` 提示那一条挡住。语料用例 `corpus_case` 在没有预编译审计程序时（`--skip-corpus`，弱化自测即如此）改走普通模式，A2、A3 借它跑夹具。
 
-语料用例：`fixtures.tsv` 列出全部旧夹具的归属与本片的实测期望（见下）。期望且实跑全绿、又没有跳过第 5 步的夹具才做命令数比对。比对复用 runner 的 `bwrap`：断网、清环境、遮住宿主家目录，只读挂载被审工作区、依赖、审计程序和 `ElabCount.lean`。先通过受信清单调用 `shape-plan`、`shape` 数解析命令，再用 `lean --run` 精化同一文件（一进程一文件，被审产物只在精化时加入搜索路径）。逐文件比较，命令数不等即失败。归环境层、声明锁的夹具经驱动脚本跳过第 5 步跑（`SKIP_SHAPE_OWNERS`）。只含内容的夹具，基线与被审是同一提交（预检的改动类规则不触发，形状规则照常检查），构建配置按夹具实有的内容根生成；改了构建配置或门禁目录的夹具，基线是模板、被审提交叠上夹具，按证明角色送审。`--discover` 供更新表格：每个成功观测的夹具（门禁退 0、1 或 2）向 stdout 写一条 TSV；夹具缺失、为空、读取失败或没有返回有效门禁结果时，向 stderr 报错并汇总，发现入口退 1。未选中任何夹具（包括与 `--skip-corpus` 同用）退 2，全部观测成功退 0。U2 验证这三种退出状态。`--only` 或 `--cases` 没有匹配到用例时也退 2。
+语料用例：`fixtures.tsv` 列出全部旧夹具的归属与本片的实测期望（见下）。期望且实跑全绿、又没有跳过第 5 步的夹具才做命令数比对。比对复用 runner 的 `bwrap`：断网、清环境、遮住宿主家目录，按正式运行器的包白名单与 Lake 搜索顺序只读挂载依赖，加载同样核验并传入 `verified` 的外部模块；另挂被审工作区、审计程序和 `ElabCount.lean`。先通过受信清单调用 `shape-plan`、`shape` 数解析命令，再用 `lean --run` 精化同一文件（一进程一文件，被审产物只在精化时加入搜索路径）。逐文件比较，命令数不等即失败。归环境层、声明锁的夹具经驱动脚本跳过第 5 步跑（`SKIP_SHAPE_OWNERS`）。只含内容的夹具，基线与被审是同一提交（预检的改动类规则不触发，形状规则照常检查），构建配置按夹具实有的内容根生成；改了构建配置或门禁目录的夹具，基线是模板、被审提交叠上夹具，按证明角色送审。`--discover` 供更新表格：每个成功观测的夹具（门禁退 0、1 或 2）向 stdout 写一条 TSV；夹具缺失、为空、读取失败或没有返回有效门禁结果时，向 stderr 报错并汇总，发现入口退 1。未选中任何夹具（包括与 `--skip-corpus` 同用）退 2，全部观测成功退 0。U2 验证这三种退出状态。`--only` 或 `--cases` 没有匹配到用例时也退 2。
 
 ## 旧夹具归属
 

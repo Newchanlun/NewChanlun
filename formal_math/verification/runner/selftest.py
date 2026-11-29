@@ -11,6 +11,7 @@
 共享依赖目录只读使用：凡是要验证「依赖目录写不进」的用例都用临时目录里自建的假依赖目录（lite 基线，无依赖包）。
 须先 `source scripts/fm_env.sh`，并整体包在 `flock <lean.lock> guard.sh` 里跑。"""
 import errno
+import fcntl
 import json
 import os
 import signal
@@ -26,6 +27,7 @@ import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
+from pathlib import Path
 from types import SimpleNamespace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -42,7 +44,7 @@ GIT_ID = {"GIT_AUTHOR_NAME": "FM 自测", "GIT_AUTHOR_EMAIL": "fm-fixture@exampl
 M = "module\n\npublic section\n\n"
 
 DRIVER = r'''
-import importlib.util, json, os, re, resource, sys
+import fcntl, importlib.util, json, os, re, resource, shutil, sys
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("fm_run", sys.argv[1])
 run = importlib.util.module_from_spec(spec)
@@ -79,7 +81,7 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
 
 def probe(ctx, step, binds, env, cwd, premount):
     cfg = json.loads(os.environ["FM_SELFTEST_PROBE"])
-    pkgs = ctx.audited + "/.lake/packages" if step == "build" else ctx.packages
+    pkgs = ctx.audited + "/.lake/packages" if step == "build" else run.PACKAGE_MOUNT_ROOT
     args = ["see", "trusted", ctx.trusted_dir + "/verification/runner/run.py",
             "write", "src", ctx.audited + "/probe-src", "write", "lake", ctx.audited + "/.lake/probe-lake",
             "write", "packages", pkgs + "/probe-pkg", "write", "trusted", ctx.trusted_dir + "/probe-trusted"]
@@ -96,9 +98,99 @@ def probe(ctx, step, binds, env, cwd, premount):
 def patched(ctx, cmd, binds, env, cwd, *a, **k):
     build = cmd[2:3] == ["/fm_step6.py"]
     premount = k.get("premount")
+    if mode == "git-limit-host" and cwd == run.PACKAGE_GIT_ROOT:
+        options = [os.fsdecode(x) for x in cmd]
+        with open(os.environ["FM_SELFTEST_GIT_TRACE"], "a") as f:
+            f.write("package-" + next(x for x in options if x in
+                                      {"rev-parse", "cat-file", "ls-tree", "ls-files", "diff-index", "status"}) + "\n")
     def build_with(script, *args):
         return orig(ctx, [*cmd[:-3], "/usr/bin/python3", "-I", "-c", script, *args], binds, env, cwd, *a, **k)
 
+    command = cmd[1] if cmd[0] == getattr(ctx, "auditor", None) else ""
+    lake_cache = cmd[3] if cmd[1:3] == ["--no-build", "--no-cache"] else ""
+    stage = "build" if build else command or ("cache-" + lake_cache if lake_cache else "")
+    if mode == "package-view" and stage in ("env", "cache-env", "cache-query", "shape-plan", "shape", "build"):
+        root = (ctx.audited + "/.lake/packages" if build else
+                run.CACHE_PACKAGES_DIR if lake_cache else run.PACKAGE_MOUNT_ROOT)
+        script = """
+import os, subprocess, sys
+root, host, rev, url = sys.argv[1:]
+assert os.listdir(root) == ["batteries"]
+assert not os.path.exists(host) and not os.path.exists(root + "/unlisted_secret/token.txt")
+pkg = root + "/batteries"
+git = pkg + "/.git"
+assert sorted(os.listdir(git)) == ["HEAD", "config", "index", "objects", "refs"]
+assert os.statvfs(root).f_flag & os.ST_RDONLY and os.statvfs(pkg).f_flag & os.ST_RDONLY
+assert subprocess.check_output(["git", "-C", pkg, "config", "--local", "--list"]).decode().splitlines() == [
+    "core.repositoryformatversion=0", "core.filemode=true", "core.bare=false", "remote.origin.url=" + url]
+assert open(git + "/HEAD").read().splitlines() == [rev]
+assert subprocess.check_output(["git", "-C", pkg, "cat-file", "-t", rev]).splitlines() == [b"commit"]
+assert subprocess.check_output(["git", "-C", pkg, "ls-files", "lakefile.toml"]).splitlines() == [b"lakefile.toml"]
+"""
+        rev, _, _, url = ctx.manifest_packages["batteries"]
+        result = orig(ctx, ["/usr/bin/python3", "-I", "-c", script, root, ctx.packages, rev.decode(), url],
+                      binds, env, cwd, 15, "PROBE", "package-view", premount=premount)
+        if result.returncode:
+            raise run.Fault("PROBE", root, "依赖白名单、只读挂载或 Git 占位仓校验失败")
+        run.emit(2, "LOG", "package-view", stage)
+    if mode.startswith("snapshot:"):
+        phase, kind = mode.split(":")[1:]
+        if stage == phase:
+            result = orig(ctx, cmd, binds, env, cwd, *a, **k)
+            if kind == "lock":
+                fd = os.open(ctx.packages, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        run.emit(2, "LOG", "snapshot", phase + " LOCK_SH")
+                    else:
+                        raise run.Fault("PROBE", ctx.packages, "阶段运行期间未保留 LOCK_SH")
+                finally:
+                    os.close(fd)
+            elif not getattr(ctx, "snapshot_test_mutated", False):
+                ctx.snapshot_test_mutated = True
+                pkg = os.path.join(ctx.packages, "batteries")
+                if kind == "directory":
+                    displaced = pkg + "-original"
+                    os.rename(pkg, displaced)
+                    os.mkdir(pkg)
+                    # 仅换包目录 inode，保留文件 inode、路径和摘要，单独检验目录身份守卫。
+                    for entry in os.listdir(displaced):
+                        os.rename(os.path.join(displaced, entry), os.path.join(pkg, entry))
+                else:
+                    path = os.environ["FM_SELFTEST_PINNED"]
+                    old = os.stat(path)
+                    data = run.read(path)
+                    with open(path, "wb") as f:
+                        f.write(data[:-1] + bytes([data[-1] ^ 1]))
+                    os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns))
+                    assert run.file_stamp(os.stat(path)) == run.file_stamp(old)
+                run.emit(2, "LOG", "snapshot", phase + " changed " + kind)
+            return result
+    if mode in ("unverified-toolchain", "verified-wrong-path", "verified-missing") and command == "shape":
+        if mode == "verified-missing":
+            return orig(ctx, cmd, binds, {**env, "LEAN_PATH": ""}, cwd, *a, **k)
+        prefix = ctx.prefix
+        fake = os.path.join(ctx.workdir, "test-sysroot")
+        if not os.path.exists(fake):
+            original = os.path.join(prefix, "lib", "lean")
+            lib = os.path.join(fake, "lib", "lean")
+            os.makedirs(lib)
+            for name in os.listdir(original):
+                src = os.path.join(original, name)
+                target = os.path.join(lib, name)
+                if name == "Init.olean":
+                    shutil.copyfile(src, target)
+                else:
+                    os.symlink(src, target)
+            shutil.copytree(os.environ["FM_SELFTEST_FOREIGN_LIB"], os.path.join(lib, "Batteries"))
+        ctx.prefix = fake
+        try:
+            return orig(ctx, cmd, [*binds, ("--ro-bind", prefix, prefix)],
+                        {**env, "LEAN_SYSROOT": fake, "LEAN_PATH": ""}, cwd, *a, **k)
+        finally:
+            ctx.prefix = prefix
     if mode.startswith("cache-batches"):
         if cmd[1:4] == ["--no-build", "--no-cache", "env"]:
             run.emit(2, "LOG", "cache-batches", f"env {a[0]:.9f}")
@@ -110,7 +202,7 @@ def patched(ctx, cmd, binds, env, cwd, *a, **k):
             elif not result.returncode and mode.endswith(":extra-line"):
                 result.stdout = bytes(result.stdout) * 2
             return result
-        if cmd[0] == ctx.auditor and cmd[1] == "shape":
+        if cmd[0] == getattr(ctx, "auditor", None) and cmd[1] == "shape":
             run.emit(2, "LOG", "cache-batches", f"shape {a[0]:.9f}")
     if mode in ("cache-witness", "cache-layout"):
         if cmd[1:4] in (["--no-build", "--no-cache", "env"], ["--no-build", "--no-cache", "query"]):
@@ -129,7 +221,7 @@ assert os.statvfs(".").f_flag & os.ST_RDONLY
                 raise run.Fault("PROBE", cwd, "预编译核验沙箱的实际可见面或权限错误")
             phase = "解析" if cmd[3] == "env" else "验证"
             run.emit(2, "LOG", "cache-witness", phase + " Lake 挂载")
-        elif cmd[0] == ctx.auditor and cmd[1] == "shape":
+        elif cmd[0] == getattr(ctx, "auditor", None) and cmd[1] == "shape":
             run.emit(2, "LOG", "cache-witness", "启动形状审计")
             if mode == "cache-layout":
                 run.emit(2, "LOG", "cache-layout", env["LEAN_PATH"])
@@ -242,7 +334,7 @@ for path, cap in (("/tmp", int(sys.argv[1])), (".lake", int(sys.argv[2]))):
             ctx.prefix = real_prefix
     if mode == "build-prlimit-exit-1" and build:
         # 版本探针使用正常参数；实际构建用同一个 prlimit，但让它在 exec 前退出 1。
-        helper = next(src for kind, src, dst in binds if dst == "/fm_step6.py")
+        helper = next(parts[1] for parts in binds if parts[0] == "--ro-bind" and parts[-1] == "/fm_step6.py")
         with open(helper, encoding="utf-8") as f:
             text = f.read()
         anchor = "        near = watch(fd)\n"
@@ -311,7 +403,7 @@ open(".lake/descendant-survived", "w").close()
         else:
             run.SANDBOX_MAX_PROCS = 16
         return build_with(script, mode)
-    if mode in ("manifest", "manifest-large") and cmd[0] == ctx.auditor:
+    if mode in ("manifest", "manifest-large") and cmd[0] == getattr(ctx, "auditor", None):
         suffix = ["--derived", ctx.certificate] if cmd[1] == "env" else []
         path = cmd[-1]
         if len(cmd) != 4 + len(suffix) or cmd[2:-1] != [*suffix, "--manifest"] or \
@@ -936,6 +1028,7 @@ class Suite:
         runner = runpy.run_path(RUN)
         self.sandbox, self.resolve_toolchain = runner["sandbox"], runner["resolve_toolchain"]
         self.manifest_args = runner["manifest_args"]
+        self.runner = runner
 
     def warm_auditor(self):
         """语料用例共用的审计程序预编译产物；骨架用例每次都在受信目录里从头构建。"""
@@ -1552,7 +1645,7 @@ def skeleton(s):
         r = s.run("S22b-common-dir", head, workdir=work, argv=[
             "--repo", linked, "--base", head, "--head", head, "--branch", "proof/selftest",
             "--workdir", work, "--packages", packages, "--until", "5"])
-        good = r["rc"] == 2 and r["faults"] == ["SANDBOX"] and last_step(r) == "shape"
+        good = r["rc"] == 2 and r["faults"] == ["SANDBOX"] and last_step(r) == "fetch"
         return check("S22b 依赖挂载落在关联工作树的 git-common-dir 内：挂载前 SANDBOX 退 2", good, r)
 
     impostors = ("re", "json", "os", "sitecustomize", "traceback", "posix", "sys", "signal", "stat", "time")
@@ -1891,8 +1984,10 @@ args = argv[:]
 while args and args[0] in ("-c", "-C", "--no-optional-locks"):
     args = args[1 if args[0] == "--no-optional-locks" else 2:]
 cmd, *opts = args
-with open({trace!r}, "a") as f:
-    f.write(cmd + "\n")
+package = cwd == "/fm_package_check"
+if not package:
+    with open({trace!r}, "a") as f:
+        f.write(cmd + "\n")
 if os.getenv("GIT_ALLOW_PROTOCOL") != "" or "protocol.allow=never" not in argv:
     sys.exit("missing offline Git policy")
 for setting in ("core.packedGitLimit=256m", "pack.windowMemory=128m", "core.deltaBaseCacheLimit=64m"):
@@ -1908,32 +2003,29 @@ if {version!r} == "2.29.9":
     sys.exit("old Git must not read repository objects")
 if any(opt == "--path-format" or opt.startswith("--path-format=") for opt in opts):
     sys.exit("--path-format is not supported by Git 2.30.0")
-if cwd == {pkg!r} and cmd in ("cat-file", "ls-files", "diff-index", "status"):
-    expected_opts = {{
-        "cat-file": ["-t", {pin["rev"]!r}],
-        "ls-files": ["-v", "-z"],
-        "diff-index": ["--cached", "--quiet", "--ignore-submodules=none", "HEAD", "--"],
-        "status": ["--porcelain", "--untracked-files=all", "--ignore-submodules=none", "--", ".", ":!.lake"],
+if package:
+    with open("/proc/net/dev") as f:
+        interfaces = {{row.split(":")[0].strip() for row in f.read().splitlines()[2:]}}
+    if not os.statvfs(cwd).f_flag & os.ST_RDONLY or interfaces != {{"lo"}} or {CANARY!r} in os.environ:
+        sys.exit("package Git is not in a clean, offline, read-only sandbox")
+    if not all(os.getenv(k) == v for k, v in (("GIT_OPTIONAL_LOCKS", "0"), ("GIT_CONFIG_NOSYSTEM", "1"),
+                                               ("GIT_CONFIG_GLOBAL", "/dev/null"))) or not all(opt in argv for opt in
+         ("--no-optional-locks", "core.fsmonitor=false", "core.ignoreStat=false", "core.hooksPath=/dev/null")):
+        sys.exit("dependency Git inspection does not have its read-only policy")
+    cases = {{
+        "cat-file": (["-t", {pin["rev"]!r}],),
+        "ls-tree": (["-r", "-z", "--end-of-options", {pin["rev"]!r}],),
+        "ls-files": (["-v", "-z"], ["--others", "--exclude-per-directory=.gitignore", "-z", "--", ".", ":!.lake"]),
+        "diff-index": (["--cached", "--quiet", "--ignore-submodules=none", "HEAD", "--"],),
+        "rev-parse": (["--show-toplevel", "--absolute-git-dir", "--git-common-dir"], ["--verify", "--quiet", "HEAD"]),
     }}
-    if opts != expected_opts[cmd]:
-        sys.exit("unexpected package " + cmd + " options")
-    if cmd != "cat-file" and (os.getenv("GIT_OPTIONAL_LOCKS") != "0" or not all(
-            opt in argv for opt in ("--no-optional-locks", "core.fsmonitor=false", "core.ignoreStat=false"))):
-        sys.exit("dependency index/worktree inspection is not read-only or checks are disabled")
-    with open({trace!r}, "a") as f:
-        f.write("package-" + cmd + "\n")
-if cwd == {pkg!r} and cmd == "rev-parse":
-    if opts == ["--show-toplevel", "--absolute-git-dir", "--git-common-dir"]:
+    if opts not in cases.get(cmd, ()):
+        sys.exit("unexpected package Git options: %r" % opts)
+    if cmd == "rev-parse" and opts[0] == "--show-toplevel":
         top, git_dir, common = subprocess.check_output([{real_git!r}, *argv]).decode().splitlines()
-        with open({trace!r}, "a") as f:
-            f.write("package-relative-common-dir\n")
         print(top, git_dir, os.path.relpath(os.path.join(cwd, common), cwd), sep="\n")
         sys.exit(0)
-    if opts == ["--verify", "--quiet", "HEAD"]:
-        with open({trace!r}, "a") as f:
-            f.write("package-head\n")
-        os.execv({real_git!r}, [{real_git!r}, *argv])
-    sys.exit("unexpected package rev-parse options: %r" % opts)
+    os.execv({real_git!r}, [{real_git!r}, *argv])
 if cmd == "rev-parse" and opts not in (["--is-bare-repository"], ["--show-toplevel"], ["--absolute-git-dir"], ["--git-common-dir"]):
     if len(opts) != 4 or opts[:3] != ["--verify", "--quiet", "--end-of-options"] or opts[3].startswith("-"):
         sys.exit("rev-parse arguments outside the Git 2.30.0 whitelist: %r" % opts)
@@ -1945,7 +2037,8 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
 """)
             os.chmod(wrapper, 0o755)
             r = s.run("S42-git-" + version, pinned_head, base=pinned_base, packages=packages, extra=["--until", "2"],
-                      mode="git-limit-host", env={"PATH": witness + os.pathsep + os.environ["PATH"]})
+                      mode="git-limit-host", env={"PATH": witness + os.pathsep + os.environ["PATH"],
+                                                        "FM_SELFTEST_GIT_TRACE": trace})
             seen = read(trace).splitlines()
             if version == "2.29.9":
                 good = r["rc"] == 2 and r["faults"] == ["GIT_VERSION"] and seen == [b"--version"]
@@ -1954,9 +2047,9 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
                 good = (r["rc"] == 2 and not r["faults"] and seen[:2] == [b"--version", b"rev-parse"]
                         and b"ls-tree" in seen and r["steps"][-1:] == [("2", "fetch", "GREEN")]
                         and "FM RESULT PARTIAL " in r["out"] and "1 个依赖缓存 HEAD 匹配清单" in r["out"]
-                        and package_calls == [b"package-relative-common-dir", b"package-cat-file",
-                                              b"package-head", b"package-ls-files",
-                                              b"package-diff-index", b"package-status"])
+                        and package_calls == [b"package-rev-parse", b"package-cat-file", b"package-rev-parse",
+                                              b"package-ls-files", b"package-diff-index", b"package-ls-tree",
+                                              b"package-ls-files"])
             ok = check("S42 Git " + version + "：版本边界、离线策略、内存限额与命令选项白名单", good, r) and ok
         return ok
 
@@ -2811,8 +2904,16 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
         rmtree(os.path.join(pkg, ".git"))
         head = dependency_head({**pin, "rev": rev}, "Batteries.NewModule")
         r = s.run("S78b-missing-git", head, base=head, lite=True, packages=packages)
-        return check("S78b 缓存缺 .git，外层仓库恰有同一 HEAD：第 2 步 PACKAGES",
-                     fetch_package_fault(r, "无法读取依赖包"), r)
+        ok = check("S78b 缓存缺 .git，外层仓库恰有同一 HEAD：第 2 步 PACKAGES",
+                   fetch_package_fault(r, "无法读取依赖包"), r)
+        other = os.path.join(s.workdir("S78b-other"), "batteries")
+        pin = dependency_fixture(other, {"lakefile.toml": b'name = "batteries"\n', "Batteries.lean": b"module\n"})
+        os.mkdir(os.path.join(other, "nested"))
+        dependency_git(other, "config", "core.worktree", "../nested")
+        head = dependency_head(pin)
+        r = s.run("S78b-wrong-root", head, base=head, lite=True, packages=os.path.dirname(other), extra=["--until", "2"])
+        return check("S78b Git 工作树顶层不等于真实包根",
+                     fetch_package_fault(r, "Git 工作树顶层不等于包根"), r) and ok
 
     @case("S78c")
     def _():
@@ -2948,7 +3049,8 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
         pin = dependency_fixture(pkg, files, links={"docs/README.md": "../README.md"} if with_docs else None)
         return packages, pkg, os.path.join(pkg, src), mod, pin, dependency_build(pkg, mod)
 
-    def r19_shape(case_id, packages, pin, module, *, extra_module=None, mode="cache-witness", source=None):
+    def r19_shape(case_id, packages, pin, module, *, extra_module=None, mode="cache-witness", source=None,
+                  full=False, keep=False, env=None):
         files = {**s.lite_files, "formal_math/lake-manifest.json": dependency_manifest(pin)}
         files["formal_math/lakefile.toml"] = require_fixture(files["formal_math/lakefile.toml"], pin)
         files["formal_math/Chan/Thm/UsesR19.lean"] = source or f"module\npublic import {module}\n".encode()
@@ -2956,7 +3058,8 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             files["formal_math/Chan/Thm/AlsoUsesR19.lean"] = (
                 f"module\npublic import {module}\npublic import {extra_module}\n").encode()
         head = s.repo.commit(files)
-        return s.run(case_id, head, base=head, lite=True, packages=packages, mode=mode, extra=["--until", "5"])
+        return s.run(case_id, head, base=head, lite=True, packages=packages, mode=mode, keep=keep, env=env,
+                     extra=() if full else ["--until", "5"])
 
     def shape_cache_fault(r, detail, *, lake):
         return (r["rc"] == 2 and not r["reds"] and r["faults"] == ["PACKAGES"] and
@@ -2986,7 +3089,7 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
                 f.write(data + b"-- dirty\n")
             head = dependency_head(pin)
             r = s.run("S82b-dirty", head, base=head, lite=True, packages=packages, extra=["--until", "2"])
-            ok = check("S82b " + label, fetch_package_fault(r, "工作树在 .lake 之外有修改或未跟踪文件"), r) and ok
+            ok = check("S82b " + label, fetch_package_fault(r, "内容与清单 rev 不一致" if path == src else "有未跟踪文件"), r) and ok
             if path == src:
                 with open(src, "wb") as f:
                     f.write(data)
@@ -3135,8 +3238,18 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             r = r19_shape("S86-custom-layout", packages, pin, module, mode="cache-layout", source=source)
             good = (shape_green(r, 1) and r["err"].count("解析 Lake 挂载") == 1 and
                     r["err"].count("验证 Lake 挂载") == 1 and
-                    set(re.findall(r"^FM LOG cache-layout (.+)$", r["err"], re.M)) == {current})
+                    set(re.findall(r"^FM LOG cache-layout (.+)$", r["err"], re.M)) == {"/fm_packages/batteries/artifacts/compiled"})
             ok = check(f"S86 自定义 buildDir/leanLibDir（{label}）：核验和审计共用产物目录", good, r) and ok
+        r = r19_shape("S86-count", packages, pin, module, mode="cache-layout", source=source, full=True, keep=True)
+        try:
+            try:
+                count = elab_consistency(s, r["work"], packages=packages) if r["rc"] == 0 else {}
+            except subprocess.CalledProcessError as e:
+                count = {"failed_command": e.cmd[1], "exit": e.returncode}
+            good = count.get("mismatch") == [] and count.get("commands", 0) > 0
+            ok = check("S86 自定义布局和默认旧产物：形状与精化命令数一致", good, r, str(count)) and ok
+        finally:
+            rmtree(r["work"])
         return ok
 
     @case("S87")
@@ -3164,6 +3277,135 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             ok = check(f"S87 query {mode}：在形状审计前报 PACKAGES 退 2", good, r) and ok
         return ok
 
+    @case("S88")
+    def _():
+        packages = s.workdir("S88-packages")
+        pkg = os.path.join(packages, "batteries")
+        tracked = os.path.join(pkg, "Batteries.lean")
+        pin = dependency_fixture(pkg, {"lakefile.toml": b'name = "batteries"\n',
+                                       "Batteries.lean": b"module\n",
+                                       ".gitattributes": b"Batteries.lean filter=evil\n",
+                                       ".gitignore": b"/allowed\n"})
+        marker = s.workdir("S88-filter-ran")
+        dependency_git(pkg, "config", "filter.evil.clean", f"echo touched > '{marker}'; cat; exit 7")
+        dependency_git(pkg, "config", "filter.evil.required", "true")
+        old = os.stat(tracked)
+        os.utime(tracked, ns=(old.st_atime_ns, old.st_mtime_ns + 2_000_000_000))
+        open(os.path.join(pkg, "allowed"), "wb").close()
+        head = dependency_head(pin)
+
+        def run_fetch():
+            return s.run("S88-fetch", head, base=head, lite=True, packages=packages, extra=["--until", "2"])
+
+        def green(r):
+            return r["rc"] == 2 and not r["faults"] and last_step(r) == "fetch" and "FM RESULT PARTIAL" in r["out"]
+
+        subprocess.run(["chmod", "-R", "a-w", pkg], check=True)
+        try:
+            r = run_fetch()
+            ok = check("S88 只读包：clean 过滤器不运行，已钉选的忽略规则仍生效",
+                       green(r) and not os.path.exists(marker), r)
+        finally:
+            subprocess.run(["chmod", "-R", "u+w", pkg], check=True)
+        for label, rel, setup, detail in (
+                ("内容缺失但索引仍是 H", "Batteries.lean", os.unlink, "无法读取依赖包"),
+                ("可执行位漂移", "Batteries.lean", lambda p: os.chmod(p, 0o755), "可执行位漂移"),
+                ("宿主 info/exclude", "hidden", lambda p: open(p, "wb").close(), "有未跟踪文件"),
+                ("未跟踪 .gitignore 自行隐藏", "sub/.gitignore",
+                 lambda p: (os.mkdir(os.path.dirname(p)), Path(p).write_bytes(b"*\n")), "有未跟踪文件"),
+                ("对象库 alternates", ".git/objects/info/alternates", lambda p: Path(p).touch(), "其他 Git 元数据"),
+                ("Git 不列出的管道", ".lake/fifo",
+                 lambda p: (os.makedirs(os.path.dirname(p), exist_ok=True), os.mkfifo(p)), "不能包含设备、管道或套接字")):
+            entry = os.path.join(pkg, rel)
+            if rel == "hidden":
+                Path(pkg, ".git", "info", "exclude").write_bytes(b"hidden\n")
+                dependency_git(pkg, "config", "core.excludesFile", os.path.join(pkg, ".git", "info", "exclude"))
+            setup(entry)
+            r = run_fetch()
+            ok = check("S88 " + label, fetch_package_fault(r, detail), r) and ok
+            if rel == "Batteries.lean":
+                Path(entry).write_bytes(b"module\n")
+                os.chmod(entry, 0o644)
+            else:
+                os.unlink(entry)
+        return ok
+
+    @case("S89")
+    def _():
+        packages, pkg, _, module, pin, _ = r19_cache("S89")
+        Path(pkg, ".git", "FETCH_HEAD").write_text("FM_SELFTEST_LOCAL_FETCH")
+        dependency_git(pkg, "config", "http.extraheader", "FM_SELFTEST_LOCAL_SECRET")
+        secret_dir = Path(packages, "unlisted_secret")
+        secret_dir.mkdir()
+        (secret_dir / "token.txt").write_text("FM_SELFTEST_UNLISTED_TOKEN")
+        r = r19_shape("S89-view", packages, pin, module, mode="package-view", full=True)
+        observed = set(re.findall(r"^FM LOG package-view (.+)$", r["err"], re.M))
+        ok = check("S89 第 5、6、7 步只见钉选包和合成 Git 元数据，真实 Lake/审计七步全绿",
+                   r["rc"] == 0 and observed == {"cache-env", "cache-query", "shape-plan", "shape", "build", "env"}
+                   and "FM_SELFTEST_LOCAL_" not in r["err"] and "FM_SELFTEST_UNLISTED_TOKEN" not in r["err"],
+                   r, str(sorted(observed)))
+        head = dependency_head({**pin, "url": pin["url"] + "\n[http]"})
+        bad = s.run("S89-url", head, base=head, lite=True, packages=packages, extra=["--until", "2"])
+        return check("S89 清单 URL 含换行：取料拒绝，不能插入 Git 配置节",
+                     fetch_package_fault(bad, "URL 缺失或含控制字符"), bad) and ok
+
+    @case("S90")
+    def _():
+        packages, pkg, _, module, pin, _ = r19_cache("S90")
+        head = dependency_head(pin)
+        fd = os.open(packages, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            r = s.run("S90-exclusive", head, base=head, packages=packages, extra=["--until", "2"])
+        finally:
+            os.close(fd)
+        ok = check("S90 发布者持 LOCK_EX：取料非阻塞 PACKAGES 退 2",
+                   fetch_package_fault(r, "无法取得共享锁"), r)
+        for phase in ("cache-query", "build", "env"):
+            r = r19_shape("S90-lock", packages, pin, module, mode=f"snapshot:{phase}:lock", full=True)
+            ok = check("S90 保持共享锁到 " + phase, r["rc"] == 0 and phase + " LOCK_SH" in r["err"], r) and ok
+        for phase, kind in (("shape", "trace"), ("build", "directory"), ("env", "config")):
+            packages, pkg, _, module, pin, olean = r19_cache("S90-" + phase)
+            pinned = olean.removesuffix(".olean") + ".trace" if kind == "trace" else os.path.join(pkg, "lakefile.toml")
+            r = r19_shape("S90-drift", packages, pin, module, mode=f"snapshot:{phase}:{kind}", full=True,
+                          env={"FM_SELFTEST_PINNED": pinned})
+            good = (r["rc"] == 2 and r["faults"] == ["PACKAGES"] and not r["reds"] and last_step(r) == phase and
+                    "审阅期间" in r["err"] and f"{phase} changed {kind}" in r["err"])
+            ok = check(f"S90 {phase} 结束前后检测 {kind} 变化并报 PACKAGES", good, r) and ok
+        return ok
+
+    @case("S91")
+    def _():
+        packages, _, _, module, pin, olean = r19_cache("S91")
+        head = s.lite({"formal_math/Chan/Thm/UsesForeign.lean": f"module\npublic import {module}\n".encode()})
+        r = s.run("S91-sysroot", head, lite=True, mode="unverified-toolchain", extra=["--until", "5"],
+                  env={"FM_SELFTEST_FOREIGN_LIB": os.path.dirname(olean)})
+        ok = check("S91 工具链内同名非工具链 .olean 未核验，不得加载或误报 SHAPE_IMPORT",
+                   r["rc"] == 2 and r["faults"] == ["PACKAGES"] and last_step(r) == "shape" and
+                   not r["reds"] and "未经本轮 Lake 核验" in r["err"], r)
+        r = r19_shape("S91-wrong-path", packages, pin, module, mode="verified-wrong-path",
+                      env={"FM_SELFTEST_FOREIGN_LIB": os.path.dirname(olean)})
+        ok = check("S91 名字在 verified 中，但实际路径不是核验的那个文件",
+                   r["rc"] == 2 and r["faults"] == ["PACKAGES"] and last_step(r) == "shape" and
+                   not r["reds"] and "未经本轮 Lake 核验" in r["err"], r) and ok
+        r = r19_shape("S91-split-view", packages, pin, module, mode="verified-missing")
+        return check("S91 Lake 已核验的模块被移出形状搜索路径：报 PACKAGES",
+                     r["rc"] == 2 and r["faults"] == ["PACKAGES"] and last_step(r) == "shape" and
+                     not r["reds"] and "不在形状搜索路径中" in r["err"], r) and ok
+
+    @case("S92")
+    def _():
+        packages, pkg, _, module, pin, olean = r19_cache("S92")
+        root = Path(olean).parent.parent
+        outside = Path(pkg, ".lake", "build", "actual")
+        root.joinpath("Batteries").rename(outside)
+        root.joinpath("Batteries").symlink_to("../../actual")
+        # 唯一的 .olean 只通过相对目录链接可见；第二个链接回到已查的目录。
+        outside.joinpath("cycle").symlink_to("../lib/lean")
+        r = r19_shape("S92-dirlink", packages, pin, module)
+        return check("S92 缓存根只经包内相对目录链接可达 .olean；遇目录环仍可完成核验",
+                     shape_green(r, 1), r)
+
     @case("S81")
     def _():
         cases = (("末段 250 字节，含 .lean 为 255 字节", "X" * 250, None, True),
@@ -3186,7 +3428,8 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
                 rmtree(r["work"])
         return ok
 
-    ghost_pin = {"name": "ghost", "type": "git", "rev": "a" * 40, "configFile": "lakefile.toml"}
+    ghost_pin = {"name": "ghost", "type": "git", "rev": "a" * 40, "configFile": "lakefile.toml",
+                 "url": "https://example.invalid/ghost.git"}
     ghost_files = {**s.lite_files, "formal_math/lake-manifest.json": dependency_manifest(ghost_pin)}
     ghost_base = s.repo.commit(ghost_files)
     ghost_head = s.repo.commit({**ghost_files, **ok_thm}, ghost_base)
@@ -3194,7 +3437,7 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
     @case("S29")
     def _():
         r = s.run("S29-missing-package", ghost_head, base=ghost_base, lite=True)
-        good = r["rc"] == 2 and r["faults"] == ["PACKAGES"] and r["steps"][-1][1:] == ("fetch", "FAULT")
+        good = fetch_package_fault(r, "依赖包必须是真实目录")
         return check("S29 基线清单列了依赖目录里没有的包：取料 PACKAGES 退 2", good, r)
 
     @case("S30")
@@ -3919,6 +4162,7 @@ sys.exit(mod["main"](sys.argv[3:]))
         build = os.path.join(ctx.audited, ".lake", "build", "lib", "lean")
         dep = os.path.join(ctx.packages, "fixture", ".lake", "build", "lib", "lean")
         ctx.package_caches = [dep]
+        ctx.manifest_packages = {"fixture": ()}
         os.makedirs(build)
         os.makedirs(dep)
         step = runpy.run_path(RUN)["step_env"]
@@ -3929,7 +4173,8 @@ sys.exit(mod["main"](sys.argv[3:]))
             search.append(env["LEAN_PATH"].split(":"))
             return [], {}
 
-        gl.update(blobs=lambda *_: {"lock": b"{}"}, manifest_args=lambda *_: [], run_auditor=auditor)
+        gl.update(blobs=lambda *_: {"lock": b"{}"}, manifest_args=lambda *_: [], run_auditor=auditor,
+                  package_binds=lambda *_: [], check_package_snapshot=lambda *_: None)
         try:
             reds, _ = step(ctx)
             shadow = os.path.join(dep, "Chan", "Smoke.olean")
@@ -3941,7 +4186,7 @@ sys.exit(mod["main"](sys.argv[3:]))
                 fault = f.args[0] == "PACKAGES" and "依赖缓存含与内容根重名的模块" in f.args[2]
             else:
                 fault = False
-            good = not reds and fault and search == [[build, dep]]
+            good = not reds and fault and search == [[build, "/fm_packages/fixture/.lake/build/lib/lean"]]
             os.write(1, ("%s\tU11 环境审计 LEAN_PATH 以本轮产物为首；复查发现缓存冲突时不调用审计器\n" %
                          ("通过" if good else "失败")).encode())
             return good
@@ -4244,6 +4489,29 @@ else:
             rmtree(work)
 
     cases.append(("U19", u19))
+
+    def u20():
+        work = s.workdir("U20-directory-cycle")
+        os.makedirs(os.path.join(work, "empty"))
+        os.symlink("..", os.path.join(work, "empty", "cycle"))
+        script = """import runpy, sys
+scan = runpy.run_path(sys.argv[1])["has_package_file"]
+print(scan(sys.argv[2], ".olean"))
+"""
+        try:
+            try:
+                result = subprocess.run([sys.executable, "-I", "-c", script, RUN, work],
+                                        capture_output=True, timeout=2)
+                good = result.returncode == 0 and result.stdout == b"False\n" and not result.stderr
+            except subprocess.TimeoutExpired:
+                good = False
+            os.write(1, ("%s\tU20 缓存目录回边且没有 .olean，扫描在有限步内返回\n" %
+                         ("通过" if good else "失败")).encode())
+            return good
+        finally:
+            rmtree(work)
+
+    cases.append(("U20", u20))
     return cases
 
 
@@ -4255,16 +4523,44 @@ def count_if_green(s, res):
         rmtree(res["work"])
 
 
-def elab_consistency(s, work):
-    """对一次保留了工作目录的全绿运行：用审计程序重跑形状门拿每个文件只解析的命令数，再用真实前端（自测脚本
-    ElabCount.lean，被审产物在搜索路径上）精化同一批文件数命令。返回 {files, mismatch}。"""
+def elab_consistency(s, work, *, packages=None):
+    """在正式依赖挂载与搜索顺序下，用真实前端复核形状门的逐文件命令数。"""
+    runner = s.runner
+    ctx = runner["Run"]()
+    ctx.packages = packages or s.packages
+    try:
+        return _elab_consistency(s, work, ctx)
+    finally:
+        for fd in reversed(ctx.package_fds):
+            os.close(fd)
+
+
+def _elab_consistency(s, work, ctx):
+    runner = s.runner
     audited = os.path.join(work, "audited")
     pkg = os.path.join(work, "trusted", "verification", "auditor")
     auditor = os.path.join(pkg, ".lake", "build", "bin", "fm_audit")
-    prefix = s.resolve_toolchain(read(os.path.join(pkg, "lean-toolchain")))
-    ctx = SimpleNamespace(prefix=prefix, trusted_dir=os.path.join(work, "trusted"),
-                          repo_paths=[os.path.realpath(p) for p in (s.repo.path, os.path.dirname(FM))])
-    binds = [("--ro-bind", audited, audited), ("--ro-bind", s.packages, s.packages),
+    pin = read(os.path.join(pkg, "lean-toolchain"))
+    ctx.prefix = prefix = s.resolve_toolchain(pin)
+    ctx.toolchain_version = runner["TOOLCHAIN_PIN"].fullmatch(pin)[1].decode()
+    ctx.workdir, ctx.audited = work, audited
+    ctx.trusted_dir = os.path.join(work, "trusted")
+    ctx.repo_paths = [os.path.realpath(p) for p in (s.repo.path, os.path.dirname(FM))]
+    manifest = json.loads(read(os.path.join(audited, "lake-manifest.json")))
+    ctx.manifest_packages = runner["manifest_packages"](manifest)
+    runner["open_package_snapshot"](ctx, ctx.manifest_packages)
+    ctx.direct_packages = runner["direct_packages"](os.path.join(audited, "lakefile.toml"))
+    ctx.package_sources, ctx.package_dynamic = [], []
+    for name, (_, subdir, config, _) in ctx.manifest_packages.items():
+        sources, dynamic = runner["package_source_layout"](ctx, name, subdir, config)
+        ctx.package_sources.extend(sources)
+        ctx.package_dynamic.extend(dynamic)
+    deadline = time.monotonic() + runner["TIMEOUT"]["shape"]
+    remaining = lambda: deadline - time.monotonic()
+    ctx.package_caches = runner["resolve_package_caches"](ctx, remaining)
+    libs = runner["package_cache_search"](ctx)
+    mount_root = runner["PACKAGE_MOUNT_ROOT"]
+    binds = [("--ro-bind", audited, audited), *runner["package_binds"](ctx, mount_root),
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
     mods = []
     for d, _, names in os.walk(audited):
@@ -4274,8 +4570,6 @@ def elab_consistency(s, work):
             rel = os.path.relpath(os.path.join(d, n), audited)
             if n.endswith(".lean") and rel.split(os.sep)[0] in ROOTS + ("Chan.lean", "ChanExplore.lean"):
                 mods.append((rel[:-5].replace(os.sep, "."), os.path.join(audited, rel)))
-    manifest = json.loads(read(os.path.join(audited, "lake-manifest.json")))
-    libs = [os.path.join(s.packages, p["name"], ".lake", "build", "lib", "lean") for p in manifest["packages"]]
     env = {"LEAN_PATH": ":".join(libs), "LEAN_SYSROOT": prefix}
 
     def rows(argv, tag, mounts):
@@ -4288,14 +4582,18 @@ def elab_consistency(s, work):
     for row in rows([auditor, "shape-plan", *args], "shape-plan", binds):
         if row[0] == "plan":
             groups.setdefault(tuple(row[3]), []).append((row[2], row[1]))
+    libraries = {lib for group in groups for lib in group}
+    verified = runner["verify_shape_cache"](ctx, libraries, remaining)
+    discovered = runner["shape_source_paths"](ctx, libraries, remaining)
     parsed = {}
     for i, (libs_, items) in enumerate(groups.items()):
-        args = s.manifest_args(ctx, f"count-shape-{i}", {"libs": libs_, "files": items})
+        env.update(runner["shape_source_env"](ctx, libs_, discovered))
+        args = s.manifest_args(ctx, f"count-shape-{i}", runner["shape_manifest"](libs_, items, verified))
         argv = [auditor, "shape", *args]
         for row in rows(argv, "shape", binds):
             if row[0] == "file":
                 parsed[row[1]] = row[3]
-    env["LEAN_PATH"] = ":".join(libs + [os.path.join(audited, ".lake", "build", "lib", "lean")])
+    env["LEAN_PATH"] = ":".join([os.path.join(audited, ".lake", "build", "lib", "lean"), *libs])
     # 自测夹具从已有的只读受信目录读取，不在沙箱 /tmp 下创建挂载点。
     counter = os.path.join(work, "trusted", "ElabCount.lean")
     shutil.copyfile(os.path.join(HERE, "selftest-cases", "shape", "ElabCount.lean"), counter)
@@ -4306,6 +4604,7 @@ def elab_consistency(s, work):
         elab.update({row[1]: row[2] for row in out if row[0] == "elab" and not row[3]})
     mismatch = [(os.path.relpath(p, audited), parsed.get(p), elab.get(p)) for _, p in mods
                 if parsed.get(p) is None or parsed.get(p) != elab.get(p)]
+    runner["check_package_snapshot"](ctx)
     return {"files": len(mods), "commands": sum(parsed.values()), "mismatch": mismatch}
 
 
@@ -4449,7 +4748,8 @@ MUTANTS = [
     ("JSON 不要求合法 UTF-8（R7）", RUNNER, [('json.loads(data.decode("utf-8"),', 'json.loads(data.decode("utf-8", "ignore"),')],
      "E15"),
     ("不核对依赖目录里有没有基线清单的包（R8）", RUNNER,
-     [("    ctx.direct_packages, ctx.package_sources, ctx.package_dynamic = check_packages(ctx, packages)",
+     [("    open_package_snapshot(ctx, packages)\n", "    open_package_snapshot(ctx, {})\n"),
+      ("    ctx.direct_packages, ctx.package_sources, ctx.package_dynamic = check_packages(ctx, packages)",
        "    ctx.direct_packages, ctx.package_sources, ctx.package_dynamic = [], (), []")], "S29"),
     ("建目录后不 chmod（R14）", RUNNER, [("    os.mkdir(path, mode)\n    os.chmod(path, mode)", "    os.mkdir(path, mode)")],
      "S30"),
@@ -4498,8 +4798,8 @@ MUTANTS = [
      [("spans.any (fun (m, a, b) => m == e.mod && le a p && le p b)", "spans.any (fun (m, _, _) => m == e.mod)")],
      "D2"),
     ("形状检查的沙箱里被审工作区可写", RUNNER,
-     [('    lean_src = os.path.join(ctx.prefix, "src", "lean")\n    binds = [("--ro-bind",',
-       '    lean_src = os.path.join(ctx.prefix, "src", "lean")\n    binds = [("--bind",')], "S22"),
+     [('    check_package_snapshot(ctx)\n    binds = [("--ro-bind",',
+       '    check_package_snapshot(ctx)\n    binds = [("--bind",')], "S22"),
     ("去掉旧式配置子句规则（独审 r1 甲-1）", SHAPE,
      [("if let some key := legacyConfig stx then", "if let some key := (none : Option String) then")], "H1"),
     ("第 7 步不要求第 5 步产出的派生凭证", RUNNER,
@@ -4560,8 +4860,8 @@ MUTANTS = [
     ("发现模式吞掉夹具观测失败", "verification/runner/selftest.py",
      [("\n            return 1 if failed else 0\n", "\n            return 0\n")], "U2"),
     ("R18 校验依赖 Git 路径仍用 2.31 选项", RUNNER,
-     [('git(None, *git_at, b"rev-parse", b"--show-toplevel",',
-       'git(None, *git_at, b"rev-parse", b"--path-format=absolute", b"--show-toplevel",')],
+     [('inspect(b"rev-parse", b"--show-toplevel",',
+       'inspect(b"rev-parse", b"--path-format=absolute", b"--show-toplevel",')],
      "S42"),
     ("runner 不检查 Git 版本", RUNNER, [("    require_git()\n", "")], "S42"),
     ("runner 放行低于 Git 2.30.0 的版本", RUNNER, [("< (2, 30, 0)", "< (2, 29, 9)")], "S42"),
@@ -4600,7 +4900,7 @@ MUTANTS = [
      [('manifest_args(ctx, "shape-plan", [(mod, rel) for rel, mod in mod_of.items()])',
        '[x for rel, mod in mod_of.items() for x in (mod, rel)]')], "S49"),
     ("分组形状把库模块和文件放回 argv", RUNNER,
-     [('manifest_args(ctx, f"shape-group-{i}",\n                                         {"libs": libs, "files": [(mod, rel) for rel, mod in files.items()]})',
+     [('manifest_args(ctx, f"shape-group-{i}",\n                                         shape_manifest(libs, [(mod, rel) for rel, mod in files.items()], verified))',
        '[*libs, "--", *(x for rel, mod in files.items() for x in (mod, rel))]')], "S49"),
     ("环境层把模块放回 argv", RUNNER, [('*manifest_args(ctx, "env", ctx.modules)', '*ctx.modules')], "S49"),
     ("版本探针执行前不检查仓库重叠", RUNNER,
@@ -4624,8 +4924,7 @@ MUTANTS = [
      [("seen := seen.insert dep\n            libs := Std.TreeSet.union libs exportedLibs[dep]!",
        "seen := seen.insert dep")], "S54"),
     ("R9 第 6 步将宿主 .lake 直接绑定为可写", RUNNER,
-     [('("--bind", os.path.join(step6, "mnt-lake"), lake_dir)', '("--bind", lake_dir, lake_dir)'),
-      ('("--ro-bind", ctx.packages, packages),', '("--dir", packages), ("--ro-bind", ctx.packages, packages),')], "S38"),
+     [('("--bind", os.path.join(step6, "mnt-lake"), lake_dir)', '("--bind", lake_dir, lake_dir)')], "S38"),
     ("R9 第 6 步 .lake tmpfs 不设容量", RUNNER,
      [('f"size={size},nr_inodes={inodes},mode=0755,nosuid,nodev"',
         '(f"size={size}," if name != "mnt-lake" else "") + f"nr_inodes={inodes},mode=0755,nosuid,nodev"')], "S38"),
@@ -4713,23 +5012,30 @@ MUTANTS = [
            "lambda code=code, path=path, line=line, detail=detail: shape_budget.red(findings, code, path, line, detail)"),
           ("派生证书", "shape_budget.derive([row[2], *row[3:]])",
            "lambda row=row: shape_budget.derive([row[2], *row[3:]])"))],
-    ("R13 接受缺 Lake 配置的包", RUNNER,
-     [('''            try:
-                config = package_path(path, path, config_file, "configFile")
-            except FileNotFoundError as e:
-                raise Fault("PACKAGES", os.path.join(path, config_file), "依赖包缺 lakefile 配置") from e
-            if not os.path.isfile(config):
-                raise Fault("PACKAGES", config, "依赖包缺 lakefile 配置")
-''', '            config = os.path.join(path, config_file)\n')], "S69"),
-    ("R13 接受没有源码的包", RUNNER, [('if not has_package_file(path, ".lean", config=config):', "if False:")], "S69"),
-    ("R13 不核对直接依赖的 .olean", RUNNER, [('if any(pkg == name and has_package_file(cache, ".olean") for cache, pkg in caches.items()):', "if True:")], "S69"),
-    ("R13 接受符号链接包目录", RUNNER, [('if not os.path.isdir(path) or os.path.islink(path):',
-                                        'if not os.path.isdir(path):')], "S69"),
+    ("R13 不验证 Lake 配置存在", RUNNER,
+     [('''    try:
+        config = package_path(path, path, config_file, "configFile")
+    except FileNotFoundError as e:
+        raise Fault("PACKAGES", os.path.join(path, config_file), "依赖包缺 lakefile 配置") from e
+    if not os.path.isfile(config):
+        raise Fault("PACKAGES", config, "依赖包缺 lakefile 配置")
+    pin_package_file(ctx, os.path.join(path, config_file), boundary)
+''', '    config = os.path.join(path, config_file)\n')], "S69"),
+    ("R13 接受没有源码的包", RUNNER,
+     [('if not has_package_file(path, ".lean", config=config, boundary=boundary):', "if False:")], "S69"),
+    ("R13 不核对直接依赖的 .olean", RUNNER,
+     [('if any(pkg == name and has_package_file(cache, ".olean", boundary=os.path.join(ctx.packages, name))\n'
+       '                   for cache, pkg in caches.items()):', "if True:")], "S69"),
+    ("R13 允许依赖包符号链接", RUNNER,
+     [('if not os.path.isdir(path) or os.path.islink(path):', 'if not os.path.isdir(path):'),
+      ('fd = os.open(name, flags, dir_fd=root)', 'fd = os.open(name, flags & ~os.O_NOFOLLOW, dir_fd=root)'),
+      ('if not stat.S_ISDIR(current.st_mode) or (current.st_dev, current.st_ino)',
+       'if (os.stat(path).st_dev, os.stat(path).st_ino)')], "S69"),
     ("R14 形状审计不查内容根与依赖缓存重名", RUNNER, [('    check_package_roots(caches)\n', "")], "S70"),
     ("R14 环境审计不复查依赖缓存", RUNNER, [('    check_package_roots(ctx.package_caches)\n', "")], "U11"),
     ("R14 环境审计优先依赖缓存", RUNNER,
-     [('    search.extend(ctx.package_caches)',
-       '    search[:0] = ctx.package_caches')], "U11"),
+     [('    search.extend(package_cache_search(ctx))',
+       '    search[:0] = package_cache_search(ctx)')], "U11"),
     ("R14 不查候选门禁树形状", RUNNER, [('for rel, mode, kind, _ in files if not trusted_file(rel, mode, kind)',
                                       "for rel, mode, kind, _ in files if False")], "S71"),
     ("R14 候选门禁树不查单文件上限", RUNNER, [('if sizes[oid] > MAX_BLOB_BYTES:', "if False:")], "S71"),
@@ -4783,16 +5089,18 @@ MUTANTS = [
      [('obj = header_fragment(prefix + header_fragment(name))', 'obj = prefix + name')], "U16"),
     ("R17 不比对缓存 HEAD 与 rev", RUNNER, [('if head.removesuffix(b"\\n").lower() != rev:', 'if False:')], "S78a"),
     ("R19 第 5 步不核验 Lake trace", RUNNER,
-     [("verified = verify_shape_cache(ctx, libraries, remaining)", "verified = 0")], "S82a"),
+     [("verified = verify_shape_cache(ctx, libraries, remaining)", "verified = {}")], "S82a"),
     ("R19 放行非提交的清单 rev", RUNNER, [('if kind != b"commit\\n":', 'if False:')], "S82b"),
-    ("R19 不拒绝依赖工作树脏文件", RUNNER, [('    if changes:\n        raise Fault("PACKAGES"', '    if False:\n        raise Fault("PACKAGES"')], "S82b"),
+    ("R19 不拒绝依赖工作树脏文件", RUNNER,
+     [('        check_package_blob(path, match[4], match[1], match[3])\n', ''),
+      ('    if changes:\n        raise Fault("PACKAGES"', '    if False:\n        raise Fault("PACKAGES"')], "S82b"),
     ("R19 只查 Lake trace，不核验 .olean 头", RUNNER,
      [('check_olean_header(real, ctx.toolchain_version.encode("ascii"), githash)', 'pass')], "S82c"),
     ("R19 每组重复做 Lake 核验", RUNNER,
-     [("    verified = verify_shape_cache(ctx, libraries, remaining)\n", "    verified = 0\n"),
+     [("    verified = verify_shape_cache(ctx, libraries, remaining)\n", "    verified = {}\n"),
       ("    for i, (libs, paths) in enumerate(sorted(groups.items())):\n",
        "    for i, (libs, paths) in enumerate(sorted(groups.items())):\n"
-       "        verified += verify_shape_cache(ctx, libs, remaining)\n")], "S82d"),
+       "        verified.update(verify_shape_cache(ctx, libs, remaining))\n")], "S82d"),
     ("R19 将覆盖后的包根加回 Lean 源码搜索路径", RUNNER,
      [("    return list(dict.fromkeys(src_dir(package_src, lib) for lib in libs)) if libs else [package_src]",
        "    return [path, package_src, *(src_dir(package_src, lib) for lib in libs)]")], "S83"),
@@ -4803,8 +5111,8 @@ MUTANTS = [
      [('if entries and (not entries.endswith(b"\\0") or', 'if False and (not entries.endswith(b"\\0") or')], "S85"),
     ("R20 不核对索引与 HEAD 一致", RUNNER, [('    if staged:\n', '    if False:\n')], "S85"),
     ("R20 形状加载仍使用默认目录", RUNNER,
-     [('    env = {"LEAN_PATH": ":".join(ctx.package_caches), "LEAN_SYSROOT": ctx.prefix}',
-       '    env = {"LEAN_PATH": ":".join(os.path.join(ctx.packages, n, ".lake", "build", "lib", "lean")\n'
+     [('    env = {"LEAN_PATH": ":".join(package_cache_search(ctx)), "LEAN_SYSROOT": ctx.prefix}',
+       '    env = {"LEAN_PATH": ":".join(os.path.join(PACKAGE_MOUNT_ROOT, n, ".lake", "build", "lib", "lean")\n'
        '                                for n in ctx.manifest_packages), "LEAN_SYSROOT": ctx.prefix}')], "S86"),
     ("R20 Lake query 不分批", RUNNER,
      [('for batch in lake_query_batches(targets, LAKE_QUERY_ARG_BYTES):', 'for batch in [list(targets)]:')], "S87"),
@@ -4821,11 +5129,11 @@ MUTANTS = [
     ("R20 Lake 搜索缓存路径可用未钉选包", RUNNER,
      [('and name in ctx.manifest_packages and sep and rel', 'and sep and rel')], "U19"),
     ("R17 不核验本地依赖 Git 工作树", RUNNER,
-     [("            check_package_revision(path, rev)\n", "")], "S78b"),
+     [("            check_package_revision(ctx, path, rev, ignores)\n", "")], "S78b"),
     ("R17 不要求 Git 依赖类型及有效版本", RUNNER,
      [('if not valid_git_pin(item.get("type"), rev):', 'if False:'),
-      ('(rev.lower().encode("ascii"), item.get("subDir"), config)',
-       '(str(rev).lower().encode("ascii"), item.get("subDir"), config)')], "S78c"),
+      ('(rev.lower().encode("ascii"), item.get("subDir"), config, url)',
+       '(str(rev).lower().encode("ascii"), item.get("subDir"), config, url)')], "S78c"),
     ("R17 不查 subDir 中的符号链接", RUNNER, [('if no_links:', 'if False:')], "S78d"),
     ("R17 TOML 依赖只查包根", RUNNER,
      [('return list(dict.fromkeys(src_dir(package_src, lib) for lib in libs)) if libs else [package_src]', "return [path]")], "S79a"),
@@ -4846,6 +5154,56 @@ MUTANTS = [
        '        return []', '    if False:\n        return []')], "U17"),
     ("R17 弱化认可非目标用例的断言失败", SELFTEST_SOURCE,
      [(' and cid in ' + 'targets', '')], "U17"),
+    ("R21 第 2 步还执行会触发 clean 过滤器的 Git status", RUNNER,
+     [('    if changes:\n        raise Fault("PACKAGES", path, "依赖包 Git 工作树在 .lake 之外有未跟踪文件")',
+       '    inspect(b"status", b"--porcelain", b"--", b".", b":!.lake")\n'
+       '    if changes:\n        raise Fault("PACKAGES", path, "依赖包 Git 工作树在 .lake 之外有未跟踪文件")')], "S88"),
+    ("R21 不核对 Git 文件可执行位", RUNNER,
+     [('if bool(st.st_mode & stat.S_IXUSR) != (mode == b"100755"):', 'if False:')], "S88"),
+    ("R21 信任 Git 的 info/exclude 和 core.excludesFile", RUNNER,
+     [('b"--others", b"--exclude-per-directory=.gitignore",', 'b"--others", b"--exclude-standard",')], "S88"),
+    ("R21 允许未跟踪的 .gitignore 隐藏自己", RUNNER,
+     [('for rel in ignores if rel not in tracked', 'for rel in [] if rel not in tracked')], "S88"),
+    ("R21 放行 Git 不枚举的管道或套接字", RUNNER,
+     [('elif not entry.is_file(follow_symlinks=False):', 'elif False:')], "S88"),
+    ("R21 放行外部 Git 对象库引用", RUNNER,
+     [('if os.path.lexists(os.path.join(gitdir, name)):', 'if False:')], "S88"),
+    ("R21 第 5、6、7 步暴露整个依赖根", RUNNER,
+     [('def package_binds(ctx, mount_root):\n', 'def package_binds(ctx, mount_root):\n'
+       '    return [("--ro-bind", ctx.packages, mount_root)]\n')], "S89"),
+    ("R21 复用宿主 Git 配置与元数据", RUNNER,
+     [('("--ro-bind", stub, mount + "/.git"),', '("--ro-bind", os.path.join(host, ".git"), mount + "/.git"),')], "S89"),
+    ("R21 清单 URL 可以插入控制字符", RUNNER,
+     [(' or any(unicodedata.category(c) == "Cc" for c in url)', '')], "S89"),
+    ("R21 运行器不取依赖共享锁", RUNNER,
+     [('        fcntl.flock(root, fcntl.LOCK_SH | fcntl.LOCK_NB)\n', '')], "S90"),
+    ("R21 不核对缓存 SHA-256", RUNNER,
+     [('digest = hashlib.file_digest(stream, "sha256").digest()', 'digest = b""')], "S90"),
+    ("R21 不比对打开的包目录与当前目录 inode", RUNNER,
+     [(' or (current.st_dev, current.st_ino) != (pinned.st_dev, pinned.st_ino)', '')], "S90"),
+    ("R21 形状审计结束不复核缓存", RUNNER,
+     [('    check_package_snapshot(ctx)\n    ctx.certificate =', '    ctx.certificate =')], "S90"),
+    ("R21 构建完成不复核缓存", RUNNER,
+     [('    finally:\n        check_package_snapshot(ctx)\n    if p.returncode == 120:',
+       '    finally:\n        pass\n    if p.returncode == 120:')], "S90"),
+    ("R21 环境审计完成不复核缓存", RUNNER,
+     [('    finally:\n        check_package_snapshot(ctx)\n    return findings + compare_lock',
+       '    finally:\n        pass\n    return findings + compare_lock')], "S90"),
+    ("R21 放行工具链中未核验的外部模块", SHAPE,
+     [('else unless verified[lib]? == some real do', 'else unless true do')], "S91"),
+    ("R21 将 verified 当作模块名集合，不比对真实路径", SHAPE,
+     [('else unless verified[lib]? == some real do', 'else unless verified.contains lib do')], "S91"),
+    ("R21 已核验模块从搜索路径消失后继续查源码", SHAPE,
+     [('if verified.contains lib then', 'if false then')], "S91"),
+    ("R21 不跟随包内合法的缓存目录符号链接", RUNNER,
+     [('                if entry.is_dir():\n                    stack.append(target)',
+       '                if entry.is_dir(follow_symlinks=False):\n                    stack.append(target)')], "S92"),
+    ("R21 遍历目录链接时不记已访 inode", RUNNER,
+     [('        if ident in seen:\n', '        if False:\n')], "U20"),
+    ("R21 精化复核仍使用默认缓存布局", SELFTEST_SOURCE,
+     [('    libs = runner["package_cache_search"](ctx)\n',
+       '    libs = [os.path.join(runner["PACKAGE_MOUNT_ROOT"], name, ".lake", "build", "lib", "lean")\n'
+       '            for name in ctx.manifest_packages]\n')], "S86"),
 ]
 
 

@@ -402,8 +402,21 @@ private def cachedOLean (search : SearchPath) (mod : Name) : IO (Option System.F
       return none
   return none
 
-private def libraryMissing (search sources : SearchPath) (dynamicLayout : Bool) (mod : Name) : IO Bool := do
-  if (← cachedOLean search mod).isSome then return false
+private def toolchainRoots : List Name := [`Init, `Std, `Lean, `Lake]
+
+private def libraryMissing (search sources : SearchPath) (dynamicLayout : Bool) (sysroot : String)
+    (verified : Std.HashMap String String) (lib : String) : IO Bool := do
+  let mod := lib.toName
+  if let some path ← cachedOLean search mod then
+    let real := (← IO.FS.realPath path).toString
+    if toolchainRoots.contains mod.getRoot then
+      unless real.startsWith (sysroot ++ "/") do
+        throw (IO.userError s!"工具链模块 {lib} 的缓存不在 LEAN_SYSROOT：{real}")
+    else unless verified[lib]? == some real do
+      throw (IO.userError s!"非工具链模块 {lib} 的缓存未经本轮 Lake 核验：{real}")
+    return false
+  if verified.contains lib then
+    throw (IO.userError s!"本轮 Lake 已核验的模块 {lib} 不在形状搜索路径中")
   let mut knownRoot := false
   for root in sources do
     let path := modToFilePath root mod "lean"
@@ -427,20 +440,27 @@ private def packagesFault (err : IO.Error) : IO UInt32 := do
 最后 `["result", "shape", 判定, 文件数]`。依赖缓存故障只写 `["fault", "shape", "PACKAGES", 说明]` 并退 2。
 -/
 public unsafe def shape (args : List String) : IO UInt32 := do
-  let (libs, files) ← match args with
+  let (libs, files, verified) ← match args with
     | ["--manifest", file] => do
       let value ← FM.readManifest file
-      let bad := IO.userError "形状清单需要 libs 与 files 两个字段"
+      let bad := IO.userError "形状清单需要 libs、files、verified 三个字段"
       let .ok obj := value.getObj? | throw bad
       let .ok libs := value.getObjVal? "libs" | throw bad
       let .ok files := value.getObjVal? "files" | throw bad
-      unless obj.toList.length == 2 do throw bad
-      pure ((← FM.manifestStrings libs).toList, ← FM.manifestFiles files)
+      let .ok paths := value.getObjVal? "verified" >>= Json.getObj? | throw bad
+      unless obj.toList.length == 3 do throw bad
+      let libs := (← FM.manifestStrings libs).toList
+      let mut verified : Std.HashMap String String := {}
+      for (name, json) in paths.toList do
+        let .ok path := json.getStr? | throw bad
+        unless libs.contains name && path.startsWith "/" do throw bad
+        verified := verified.insert name path
+      pure (libs, ← FM.manifestFiles files, verified)
     | _ => do
       if args.contains "--manifest" then throw (IO.userError "--manifest 只接受一个文件")
       let (libs, rest) := args.span (· != "--")
       if rest.isEmpty then throw (IO.userError "shape 缺少 --")
-      pure (libs, ← FM.fileArgs (rest.drop 1))
+      pure (libs, ← FM.fileArgs (rest.drop 1), {})
   -- 与 `HeaderSyntax.imports` 给非 prelude 文件补的隐式导入相同。
   let imports := #[({ module := `Init } : Import), { module := `Init, isMeta := true }] ++
     libs.toArray.map fun l => { module := l.toName }
@@ -448,7 +468,11 @@ public unsafe def shape (args : List String) : IO UInt32 := do
   let search ← searchPathRef.get
   let sources := ((← IO.getEnv "LEAN_SRC_PATH").map System.SearchPath.parse).getD []
   let dynamicLayout := (← IO.getEnv "FM_SHAPE_DYNAMIC_LAYOUT") == some "1"
-  let missingResult ← (libs.filterM fun l => libraryMissing search sources dynamicLayout l.toName).toBaseIO
+  let missingResult ← (do
+    let sysroot := (← IO.FS.realPath (← Lean.findSysroot)).toString
+    if ← libraryMissing search sources dynamicLayout sysroot verified "Init" then
+      throw (IO.userError "缺少隐式工具链导入 Init")
+    libs.filterM (libraryMissing search sources dynamicLayout sysroot verified)).toBaseIO
   if let .error err := missingResult then return ← packagesFault err
   let missing := missingResult.toOption.getD []
   unless missing.isEmpty do
