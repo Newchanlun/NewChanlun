@@ -1,7 +1,7 @@
 # 背驰（Beichi / Divergence）
 
 > 正本：本文件是背驰的教义正本。
-> 最后裁定：[#2114](https://github.com/xy7365527-lang/NewChanlun/issues/2114)（2026-11-20，第三类点不代证走势完成）；此前 [#1627](https://github.com/xy7365527-lang/NewChanlun/issues/1627)（2026-10-21，「唯一仍属「选择」的那一样」节：`a₀` 构件改指 `zhongshu.md` §2.1.1，数据周期 1 分钟 K 线单列）；[#815](https://github.com/xy7365527-lang/NewChanlun/issues/815) M-4（2026-08-03，**「小转大」＝ 转折二分类第二支的俗称，不是独立概念，不设独立正本词条**——正本落本文件「小转大」节）、[#873](https://github.com/xy7365527-lang/NewChanlun/issues/873)（2026-08-03，**力度的精确定义 = 速度净增量；[#859](https://github.com/xy7365527-lang/NewChanlun/issues/859) D-2「原文空白只能自选」已整体改判为 `[新缠论:推论]`**）、[#859](https://github.com/xy7365527-lang/NewChanlun/issues/859)、[#865](https://github.com/xy7365527-lang/NewChanlun/issues/865)、[#869](https://github.com/xy7365527-lang/NewChanlun/issues/869)（均 2026-08-03，map [#854](https://github.com/xy7365527-lang/NewChanlun/issues/854)）、[#862](https://github.com/xy7365527-lang/NewChanlun/issues/862)（2026-08-03）、[#814](https://github.com/xy7365527-lang/NewChanlun/issues/814)（2026-08-03，编排者裁定 D-2/D-3/D-4/D-5）
+> 最后裁定：[#2114](https://github.com/xy7365527-lang/NewChanlun/issues/2114)（2026-11-20，第三类点不代证走势完成；正式 `ForceL` 采用非负绝对笔速，分母用含两端的实际原始 K 线根数，属 `[新缠论:选择]`）；此前 [#1627](https://github.com/xy7365527-lang/NewChanlun/issues/1627)（2026-10-21，下文体系层选择：`a₀` 构件改指 `zhongshu.md` §2.1.1，数据周期 1 分钟 K 线单列）；[#815](https://github.com/xy7365527-lang/NewChanlun/issues/815) M-4（2026-08-03，**「小转大」＝ 转折二分类第二支的俗称，不是独立概念，不设独立正本词条**——正本落本文件「小转大」节）、[#873](https://github.com/xy7365527-lang/NewChanlun/issues/873)（2026-08-03，**以首末端点差定义段／笔力度的比较框架；[#859](https://github.com/xy7365527-lang/NewChanlun/issues/859) D-2「原文空白只能自选」就端点差框架改判为 `[新缠论:推论]`**）、[#859](https://github.com/xy7365527-lang/NewChanlun/issues/859)、[#865](https://github.com/xy7365527-lang/NewChanlun/issues/865)、[#869](https://github.com/xy7365527-lang/NewChanlun/issues/869)（均 2026-08-03，map [#854](https://github.com/xy7365527-lang/NewChanlun/issues/854)）、[#862](https://github.com/xy7365527-lang/NewChanlun/issues/862)（2026-08-03）、[#814](https://github.com/xy7365527-lang/NewChanlun/issues/814)（2026-08-03，编排者裁定 D-2/D-3/D-4/D-5）
 > 受影响代码清单：见 [#2114 实施交接](qushi.md#2114-受影响代码清单)；既有裁定：**#815 M-4 那一组见 [`qushi.md`](qushi.md) 末节「#815 受影响代码清单（四组汇总）」**（#815 四组共用一份，本文件不另立）；此外见 #862、#814 resolution；本文件「力度是什么」§受影响代码（五套实现的处置）+ 各裁定小节内嵌代码清单（D-2/D-3/D-5）。**#873 的力度计算已在 `theta_v0` 分类路径实现，`ForceL` 为该路径默认档**（`rust/src/theta_v0/parser/segment.rs:1687–1702`、`rust/src/theta_v0/classifier/divergence.rs:570–571,634–640`、`rust/src/theta_v0/classifier/signal/gates.rs:327–343`）。现役正式 S 入口仍接 `local_shape`（`rust/src/bin/s_structure_session.rs:87–89,3814`、`rust/src/bin/s_session_v3/generation.rs:76,869`）；正式趋势背驰切入 `ForceL` 归 #2114 下游切线，届时复用速度净增量计算，并对齐比较窗、窗内首末笔归属和正式发布门。
 
 **版本**: v1.9（#2114 同步完成与递归口径；v1.8 为 #1627 `a₀` 构件指针，v1.7 为 #994 TV 候选处置）
@@ -342,7 +342,7 @@ Rust 侧 XZD（`econ_positive.rs:1691` `xiaozhuanda_confirm` + `XzdEvidence::gat
 >
 > **#873 借单位质量冲量（`F·Δt = m·Δv`）类比端点差。** 正式力度取标量速率差，反向笔不按带方向的物理冲量计算。
 >
-> **名分：`[新缠论:选择]`。** 本仓选择按各有证完整窗的首末笔取沿笔方向的非负速率差（Rust `rust/src/theta_v0/parser/segment.rs:1687`，根数含两端）。Lean `formal/Origin/ForceVelocity.lean:30` 保留价差符号，分母是序号增量，与正式口径不等价。如下文「第 2 点的历史解释」：首末斜率为 `+2`、`-2` 时，有符号端点差为 `-4`，正式非负速率的端点差为 `0`，可翻转力度减弱判定。下表的同向代理推理只解释历史近似，不推出正式定义。
+> **两层名分。** #873 裁定以首末端点差定义段／笔力度的比较框架，属 `[新缠论:推论]`。正式 `ForceL` 如何取笔速属 `[新缠论:选择]`：对各有证完整窗的首末笔，用绝对笔端价差除以含两端的实际原始 K 线根数，再取末速减首速。Rust `rust/src/theta_v0/parser/segment.rs:1687` 在连续原始坐标上与此口径一致。Lean `formal/Origin/ForceVelocity.lean:30` 保留价差符号，分母是序号增量，与正式口径不等价。如下文「第 2 点的历史解释」：首末斜率为 `+2`、`-2` 时，有符号端点差为 `-4`，正式非负速率的端点差为 `0`，可翻转力度减弱判定。下表的同向代理推理只解释历史近似，不推出正式定义。
 
 #### 力度在已证结构窗内精确计算
 
@@ -449,7 +449,7 @@ D-2 判「原文空白、链的起点不存在」时，是这么处置 MACD 的�
 
 **D-2 的其余部分维持**：`027:20` 堵死「走势类型排序」仍成立；三处讲级别的原文确实是跨级别的，不能给当时寻找的同级对比背书；现行窗级别关系以本文件第 504 行为准（本票会话中主控又犯两次，均被编排者当场驳回）。**改判的只是名分结论那一句。**
 
-#### 唯一仍属「选择」的那一样，不在这条定义上
+#### 力度定义的选择与体系层选择 <a name="唯一仍属选择的那一样不在这条定义上"></a>
 
 **体系层的两件选择，分开写**（[#1627](https://github.com/xy7365527-lang/NewChanlun/issues/1627) 订正：原句把递归基构件与数据周期并成一句，并把构件写成了缠论笔——错只在构件那半；1 分钟 K 线这一事实保留在下面第二条）：
 
