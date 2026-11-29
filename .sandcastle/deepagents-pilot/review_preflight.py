@@ -2800,6 +2800,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     elif ev_type in (
                                         "response.output_text.delta",
                                         "response.refusal.delta",
+                                        "response.audio.delta",
+                                        "response.audio.transcript.delta",
                                         "response.function_call_arguments.delta",
                                         "response.mcp_call_arguments.delta",
                                         "response.custom_tool_call_input.delta",
@@ -3104,12 +3106,27 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     break
                                                 part_type_by_key.setdefault(skey, {})[ev_cidx] = "refusal"
                                                 refusal_done_by_key.setdefault(skey, {})[ev_cidx] = raw_r
+                                            elif ev_type == "response.output_text.annotation.added":
+                                                prev_pt = part_type_by_key.get(skey, {}).get(ev_cidx)
+                                                if (
+                                                    (prev_pt is not None and prev_pt != "output_text")
+                                                    or ev_cidx in refusal_deltas_by_key.get(skey, {})
+                                                    or ev_cidx in refusal_done_by_key.get(skey, {})
+                                                    or ev_cidx in refusal_seed_by_key.get(skey, {})
+                                                    or ev_cidx in refusal_prefix_by_key.get(skey, {})
+                                                ):
+                                                    detail = "SSE output_text.annotation.added 与已有分片类型冲突"
+                                                    break
+                                                part_type_by_key.setdefault(skey, {})[ev_cidx] = "output_text"
                                             elif ev_type in (
                                                 "response.audio.delta",
                                                 "response.audio.done",
                                                 "response.audio.transcript.delta",
                                                 "response.audio.transcript.done",
                                             ):
+                                                if ev_type in ("response.audio.delta", "response.audio.transcript.delta") and not isinstance(event.get("delta"), str):
+                                                    detail = f"SSE {ev_type} 缺少合法 delta"
+                                                    break
                                                 prev_pt = part_type_by_key.get(skey, {}).get(ev_cidx)
                                                 if (
                                                     (prev_pt is not None and prev_pt != "output_audio")
@@ -3161,17 +3178,16 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 if (
                                                     ev_type in ("response.function_call_arguments.done", "response.mcp_call_arguments.done")
                                                     and "name" in event
-                                                    and event["name"] is not None
                                                 ):
                                                     raw_name = event["name"]
-                                                    if (
+                                                    if raw_name is not None and (
                                                         not isinstance(raw_name, str)
                                                         or len(raw_name) > 256
                                                         or (raw_name != "" and not _is_non_blank_trimmed(raw_name))
                                                     ):
                                                         detail = "SSE 工具参数 done name 非法"
                                                         break
-                                                    if raw_name and not _record_and_check_tool_meta(
+                                                    if not _record_and_check_tool_meta(
                                                         skey,
                                                         {"type": "function_call", "name": raw_name},
                                                         tool_meta_by_key,

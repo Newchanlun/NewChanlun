@@ -4367,6 +4367,55 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
             b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_c1","status":"completed","output":[{"id":"fc_c1","type":"function_call","call_id":"c1","name":"sh","arguments":"{}","status":"completed"}]}}\n\n',
             False,
         ),
+        (
+            "annotation_added_missing_content_index_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann1","status":"in_progress"}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann","output_index":0,"content_index":1,"annotation_index":0}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1","status":"completed","output":[{"id":"m_ann","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"only0"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "annotation_added_matching_output_text_allowed",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann2","status":"in_progress"}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann2","output_index":0,"content_index":0,"annotation_index":0}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann2","status":"completed","output":[{"id":"m_ann2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited"}]}]}}\n\n',
+            True,
+        ),
+        (
+            "arguments_done_clearing_bound_name_empty_rejected",
+            b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"fc_n1","type":"function_call","call_id":"cn1","name":"sh","arguments":"","status":"in_progress"}}\n\n'
+            b'event: response.function_call_arguments.done\ndata: {"type":"response.function_call_arguments.done","item_id":"fc_n1","output_index":0,"name":"","arguments":"{}"}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_n1","status":"completed","output":[{"id":"fc_n1","type":"function_call","call_id":"cn1","name":"sh","arguments":"{}","status":"completed"}]}}\n\n',
+            False,
+        ),
+        (
+            "arguments_done_clearing_bound_name_null_rejected",
+            b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"fc_n2","type":"function_call","call_id":"cn2","name":"sh","arguments":"","status":"in_progress"}}\n\n'
+            b'event: response.function_call_arguments.done\ndata: {"type":"response.function_call_arguments.done","item_id":"fc_n2","output_index":0,"name":null,"arguments":"{}"}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_n2","status":"completed","output":[{"id":"fc_n2","type":"function_call","call_id":"cn2","name":"sh","arguments":"{}","status":"completed"}]}}\n\n',
+            False,
+        ),
+        (
+            "arguments_done_omitting_name_allowed",
+            b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"fc_n3","type":"function_call","call_id":"cn3","name":"sh","arguments":"","status":"in_progress"}}\n\n'
+            b'event: response.function_call_arguments.done\ndata: {"type":"response.function_call_arguments.done","item_id":"fc_n3","output_index":0,"arguments":"{}"}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_n3","status":"completed","output":[{"id":"fc_n3","type":"function_call","call_id":"cn3","name":"sh","arguments":"{}","status":"completed"}]}}\n\n',
+            True,
+        ),
+        (
+            "audio_transcript_delta_missing_delta_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a3","status":"in_progress"}}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","item_id":"m_aud3","output_index":0,"content_index":0}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_a3","status":"completed","output":[{"id":"m_aud3","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "audio_delta_non_string_delta_rejected",
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a4","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","item_id":"m_aud4","output_index":0,"content_index":0,"delta":123}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_a4","status":"completed","output":[{"id":"m_aud4","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"}]}]}}\n\n',
+            False,
+        ),
     )
     for label, payload, want_ok in cases:
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))

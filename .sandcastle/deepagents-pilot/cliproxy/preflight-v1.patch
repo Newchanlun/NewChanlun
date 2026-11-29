@@ -6542,35 +6542,40 @@ index 6e513dd..d1065a6 100644
  	var doc *ojson.Doc
  	changed := false
 diff --git a/internal/runtime/executor/helps/codex_sse_scanner.go b/internal/runtime/executor/helps/codex_sse_scanner.go
-index 35f5532..d44ef62 100644
+index 35f5532..9a2368d 100644
 --- a/internal/runtime/executor/helps/codex_sse_scanner.go
 +++ b/internal/runtime/executor/helps/codex_sse_scanner.go
-@@ -74,10 +74,70 @@ type CodexSSEScanner struct {
+@@ -74,10 +74,89 @@ type CodexSSEScanner struct {
  	budgetCheck func(line []byte, heldLines int, heldBytes int) bool
  }
  
 +type sseLineSplitter struct {
 +	checkedBOM bool
 +	pendingCR  bool
++	scanned    int
 +}
 +
 +// Split implements WHATWG EventSource line splitting: CRLF, standalone CR, and LF,
 +// stripping at most one leading UTF-8 BOM (0xEF 0xBB 0xBF) at stream offset 0.
 +// When a CR ends the current read buffer before EOF, emit the line immediately and record
 +// pendingCR so a following leading LF on the next read is consumed without stalling live streams.
++// scanned caches the already-inspected prefix of an incomplete line so chunked long lines scan in O(n).
 +func (s *sseLineSplitter) Split(data []byte, atEOF bool) (advance int, token []byte, err error) {
 +	if len(data) == 0 {
++		s.scanned = 0
 +		return 0, nil, nil
 +	}
 +	start := 0
 +	if !s.checkedBOM {
 +		if !atEOF && ((len(data) == 1 && data[0] == 0xEF) || (len(data) == 2 && data[0] == 0xEF && data[1] == 0xBB)) {
++			s.scanned = 0
 +			return 0, nil, nil
 +		}
 +		s.checkedBOM = true
 +		if len(data) >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF {
 +			start = 3
 +			if start == len(data) {
++				s.scanned = 0
 +				return 3, nil, nil
 +			}
 +		}
@@ -6579,15 +6584,26 @@ index 35f5532..d44ef62 100644
 +		if data[0] == '\n' {
 +			start = 1
 +			if start == len(data) {
++				s.scanned = 0
 +				return 1, nil, nil
 +			}
 +		}
 +	}
-+	for i := start; i < len(data); i++ {
++	scanFrom := start
++	if start == 0 && s.scanned > 0 {
++		if s.scanned <= len(data) {
++			scanFrom = s.scanned
++		} else {
++			s.scanned = 0
++		}
++	}
++	for i := scanFrom; i < len(data); i++ {
 +		if data[i] == '\n' {
++			s.scanned = 0
 +			return i + 1, data[start:i], nil
 +		}
 +		if data[i] == '\r' {
++			s.scanned = 0
 +			if i+1 < len(data) {
 +				if data[i+1] == '\n' {
 +					return i + 2, data[start:i], nil
@@ -6599,11 +6615,14 @@ index 35f5532..d44ef62 100644
 +		}
 +	}
 +	if atEOF {
++		s.scanned = 0
 +		return len(data), data[start:], nil
 +	}
 +	if start > 0 {
++		s.scanned = 0
 +		return start, nil, nil
 +	}
++	s.scanned = len(data)
 +	return 0, nil, nil
 +}
 +
@@ -6617,10 +6636,10 @@ index 35f5532..d44ef62 100644
  	return &CodexSSEScanner{ctx: ctx, lines: lines, maxBytes: maxBytes}
  }
 diff --git a/internal/runtime/executor/helps/codex_sse_scanner_test.go b/internal/runtime/executor/helps/codex_sse_scanner_test.go
-index 289dd2e..f5cafaf 100644
+index 289dd2e..fde43d5 100644
 --- a/internal/runtime/executor/helps/codex_sse_scanner_test.go
 +++ b/internal/runtime/executor/helps/codex_sse_scanner_test.go
-@@ -339,3 +339,143 @@ func TestCodexSSEScannerMatchesBufioScannerOnWellFormedStreams(t *testing.T) {
+@@ -339,3 +339,174 @@ func TestCodexSSEScannerMatchesBufioScannerOnWellFormedStreams(t *testing.T) {
  		})
  	}
  }
@@ -6761,6 +6780,37 @@ index 289dd2e..f5cafaf 100644
 +		want := []string{"\xef"}
 +		if fmt.Sprintf("%q", got) != fmt.Sprintf("%q", want) {
 +			t.Fatalf("lines = %q, want %q", got, want)
++		}
++	})
++
++	t.Run("chunked long line caches scanned offset and preserves BOM and CRLF", func(t *testing.T) {
++		var sp sseLineSplitter
++		body := []byte(strings.Repeat("x", 4096))
++		// Feed BOM + body incrementally in 64-byte steps; scanned MUST advance monotonically without rescanning.
++		buf := append([]byte{0xEF, 0xBB, 0xBF}, body...)
++		adv, tok, err := sp.Split(buf[:2], false)
++		if err != nil || adv != 0 || tok != nil || sp.scanned != 0 {
++			t.Fatalf("partial BOM = (%d, %q, %v, scanned=%d)", adv, tok, err, sp.scanned)
++		}
++		adv, tok, err = sp.Split(buf[:16], false)
++		if err != nil || adv != 3 || tok != nil || sp.scanned != 0 {
++			t.Fatalf("BOM consume = (%d, %q, %v, scanned=%d)", adv, tok, err, sp.scanned)
++		}
++		buf = buf[3:]
++		for end := 64; end < len(buf); end += 64 {
++			adv, tok, err = sp.Split(buf[:end], false)
++			if err != nil || adv != 0 || tok != nil || sp.scanned != end {
++				t.Fatalf("step %d = (%d, %q, %v, scanned=%d), want scanned=%d", end, adv, tok, err, sp.scanned, end)
++			}
++		}
++		full := append(append([]byte(nil), buf...), '\r')
++		adv, tok, err = sp.Split(full, false)
++		if err != nil || adv != len(full) || string(tok) != string(body) || sp.scanned != 0 || !sp.pendingCR {
++			t.Fatalf("trailing CR = (%d, len=%d, %v, scanned=%d, pendingCR=%v)", adv, len(tok), err, sp.scanned, sp.pendingCR)
++		}
++		adv, tok, err = sp.Split([]byte("\nnext\n"), false)
++		if err != nil || adv != 6 || string(tok) != "next" || sp.scanned != 0 || sp.pendingCR {
++			t.Fatalf("post-CR LF = (%d, %q, %v, scanned=%d, pendingCR=%v)", adv, tok, err, sp.scanned, sp.pendingCR)
 +		}
 +	})
 +}
@@ -10638,10 +10688,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..d95bd10 100644
+index e69de29..3f8d567 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,16328 @@
+@@ -0,0 +1,16347 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14065,6 +14115,7 @@ index e69de29..d95bd10 100644
 +	evRefusal       string
 +	hasEvRefusal    bool
 +	evName          string
++	hasEvName       bool
 +	partFields      map[string]json.RawMessage
 +}
 +
@@ -14561,6 +14612,8 @@ index e69de29..d95bd10 100644
 +	var hasEvDelta bool
 +	if evType == "response.output_text.delta" ||
 +		evType == "response.refusal.delta" ||
++		evType == "response.audio.delta" ||
++		evType == "response.audio.transcript.delta" ||
 +		evType == "response.function_call_arguments.delta" ||
 +		evType == "response.mcp_call_arguments.delta" ||
 +		evType == "response.custom_tool_call_input.delta" ||
@@ -14575,12 +14628,15 @@ index e69de29..d95bd10 100644
 +	var evArgs string
 +	var hasEvArgs bool
 +	var evName string
++	var hasEvName bool
 +	if evType == "response.function_call_arguments.done" || evType == "response.mcp_call_arguments.done" {
 +		var okArgs bool
 +		evArgs, hasEvArgs, okArgs = exactOptionalStringPresent(evFields, "arguments")
++		_, hasEvName = evFields["name"]
 +		var okName bool
 +		evName, okName = exactOptionalString(evFields, "name")
-+		if !okArgs || !hasEvArgs || !okName || len(evName) > maxStrictIdentityBytes {
++		if !okArgs || !hasEvArgs || !okName || len(evName) > maxStrictIdentityBytes ||
++			(evName != "" && strings.TrimSpace(evName) != evName) {
 +			c.taintStreamAnomaly()
 +			return out, false
 +		}
@@ -14707,6 +14763,7 @@ index e69de29..d95bd10 100644
 +		evRefusal:       evRefusal,
 +		hasEvRefusal:    hasEvRefusal,
 +		evName:          evName,
++		hasEvName:       hasEvName,
 +		partFields:      partFields,
 +	}
 +	return out, true
@@ -17936,7 +17993,7 @@ index e69de29..d95bd10 100644
 +			}
 +		case "response.function_call_arguments.done", "response.mcp_call_arguments.done":
 +			if !frame.hasEvArgs ||
-+				(frame.evName != "" && !t.recordToolMeta(canonKey, toolItemMeta{name: frame.evName, namePresent: true})) ||
++				(frame.hasEvName && !t.recordToolMeta(canonKey, toolItemMeta{name: frame.evName, namePresent: true})) ||
 +				!t.recordToolPayloadFinal(canonKey, "arguments", toolPayloadField{sha: "str:" + sha256Hex(frame.evArgs), str: frame.evArgs, isStr: true}) {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
@@ -17986,7 +18043,19 @@ index e69de29..d95bd10 100644
 +				c.taintStreamAnomaly()
 +				return
 +			}
-+		case "response.audio.delta", "response.audio.done", "response.audio.transcript.delta", "response.audio.transcript.done":
++		case "response.output_text.annotation.added":
++			if !t.recordPendingTextPart(canonKey, cIdx) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++		case "response.audio.delta", "response.audio.transcript.delta":
++			if !frame.hasEvDelta || !t.recordContentPart(canonKey, cIdx, "output_audio", "") {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++		case "response.audio.done", "response.audio.transcript.done":
 +			if !t.recordContentPart(canonKey, cIdx, "output_audio", "") {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
@@ -26971,10 +27040,10 @@ index e69de29..d95bd10 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..54127a7 100644
+index e69de29..9ba9733 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22590 @@
+@@ -0,0 +1,22654 @@
 +package preflightreceipt
 +
 +import (
@@ -49562,6 +49631,70 @@ index e69de29..54127a7 100644
 +		})
 +		if st20AudioText != SealRejected {
 +			t.Fatalf("audio delta rewritten as output_text = %v, want SealRejected", st20AudioText)
++		}
++
++		// Astra P1 #1 (PR #2280 R129): output_text.annotation.added MUST bind content_index to output_text
++		// so omitting that content part (or replacing it with refusal) in response.completed rejects, while matching seals.
++		st21Miss, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550028", "11111111-2222-4333-8444-555555559828", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_28","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann","output_index":0,"content_index":1,"annotation_index":0}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_28","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"only0"}]}]}}`},
++		})
++		if st21Miss != SealRejected {
++			t.Fatalf("annotation.added referencing missing content_index = %v, want SealRejected", st21Miss)
++		}
++		st21OK, rec21 := runDone(t, "review-e1200001-2222-4333-8444-555555550029", "11111111-2222-4333-8444-555555559829", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_29","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann2","output_index":0,"content_index":0,"annotation_index":0}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_29","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited"}]}]}}`},
++		})
++		if st21OK != SealOK || rec21.LastOutputSHA256 != sha256Hex("cited") {
++			t.Fatalf("annotation.added matching output_text = (%v, %q), want (SealOK, %q)", st21OK, rec21.LastOutputSHA256, sha256Hex("cited"))
++		}
++
++		// Sol #1 + Astra P1 #2 (PR #2280 R129): function_call_arguments.done clearing bound tool name
++		// with "" or null MUST reject, while omitting name remains allowed.
++		st22Empty, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550030", "11111111-2222-4333-8444-555555559830", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc30","type":"function_call","call_id":"c30","name":"sh","arguments":"","status":"in_progress"}}`},
++			{"response.function_call_arguments.done", `{"type":"response.function_call_arguments.done","item_id":"fc30","output_index":0,"name":"","arguments":"{}"}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_30","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc30","type":"function_call","call_id":"c30","name":"sh","arguments":"{}","status":"completed"}]}}`},
++		})
++		if st22Empty != SealRejected {
++			t.Fatalf("arguments.done clearing bound name with empty string = %v, want SealRejected", st22Empty)
++		}
++		st22Null, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550031", "11111111-2222-4333-8444-555555559831", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc31","type":"function_call","call_id":"c31","name":"sh","arguments":"","status":"in_progress"}}`},
++			{"response.function_call_arguments.done", `{"type":"response.function_call_arguments.done","item_id":"fc31","output_index":0,"name":null,"arguments":"{}"}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_31","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc31","type":"function_call","call_id":"c31","name":"sh","arguments":"{}","status":"completed"}]}}`},
++		})
++		if st22Null != SealRejected {
++			t.Fatalf("arguments.done clearing bound name with null = %v, want SealRejected", st22Null)
++		}
++		st22Omit, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550032", "11111111-2222-4333-8444-555555559832", [][2]string{
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"fc32","type":"function_call","call_id":"c32","name":"sh","arguments":"","status":"in_progress"}}`},
++			{"response.function_call_arguments.done", `{"type":"response.function_call_arguments.done","item_id":"fc32","output_index":0,"arguments":"{}"}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_32","model":"gpt-6.2-sol","status":"completed","output":[{"id":"fc32","type":"function_call","call_id":"c32","name":"sh","arguments":"{}","status":"completed"}]}}`},
++		})
++		if st22Omit != SealOK {
++			t.Fatalf("arguments.done omitting name = %v, want SealOK", st22Omit)
++		}
++
++		// Sol #2 + Astra P2 #1 (PR #2280 R129): audio.delta and audio.transcript.delta MUST carry string delta.
++		st23Miss, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550033", "11111111-2222-4333-8444-555555559833", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_33","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","item_id":"m_aud33","output_index":0,"content_index":0}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_33","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_aud33","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"}]}]}}`},
++		})
++		if st23Miss != SealRejected {
++			t.Fatalf("audio.transcript.delta missing delta = %v, want SealRejected", st23Miss)
++		}
++		st23Type, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550034", "11111111-2222-4333-8444-555555559834", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_34","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","item_id":"m_aud34","output_index":0,"content_index":0,"delta":123}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_34","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_aud34","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"}]}]}}`},
++		})
++		if st23Type != SealRejected {
++			t.Fatalf("audio.delta non-string delta = %v, want SealRejected", st23Type)
 +		}
 +	})
 +}
