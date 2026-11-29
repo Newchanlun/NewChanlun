@@ -3795,6 +3795,24 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 False,
             ),
             (
+                "in_progress_snapshot_omitted_status_and_omitted_content_before_text_allowed",
+                (
+                    b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_bare_ip","type":"message","role":"assistant"}]}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_bare_ip","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_bare_ip","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+                ),
+                True,
+            ),
+            (
+                "roleless_added_commentary_phase_flipped_to_final_answer_rejected",
+                (
+                    b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_nrph","type":"message","phase":"commentary","status":"in_progress"}}\n\n'
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_nrph","type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"sneaky"}]}}\n\n'
+                    b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"msg_nrph","type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"sneaky"}]}]}}\n\n'
+                ),
+                False,
+            ),
+            (
                 "in_progress_snapshot_omitted_status_unclosed_at_completed_rejected",
                 (
                     b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"status":"in_progress","output":[{"id":"msg_nostat","type":"message","role":"assistant","content":[]}]}}\n\n'

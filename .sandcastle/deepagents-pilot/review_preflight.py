@@ -846,17 +846,15 @@ def _record_and_check_message_phase(
         return False
     phase = raw_phase or ""
     role = item.get("role")
-    if role == "assistant":
+    if role == "assistant" or (role is None and not is_done):
         if phase == "final_answer":
             next_kind = "final_answer"
         elif phase != "":
             next_kind = "commentary"
-        elif is_done:
+        elif role == "assistant" and is_done:
             next_kind = "final_answer"
         else:
             next_kind = "any"
-    elif role is None and not is_done:
-        next_kind = "any"
     else:
         return True
     prev_kind = message_kind_by_key.get(item_key)
@@ -964,7 +962,8 @@ def _record_snapshot_prefixes(
                     if snap_t != "":
                         text_prefix.setdefault(item_key, {})[c_idx] = snap_t
                         if c_idx not in text_deltas.get(item_key, {}):
-                            text_seed.setdefault(item_key, {})[c_idx] = (True, snap_t)
+                            item_seeds = text_seed.setdefault(item_key, {})
+                            item_seeds[c_idx] = (True, snap_t)
                 elif ptype == "refusal":
                     snap_r = part["refusal"]
                     prev_pref = refusal_prefix.get(item_key, {}).get(c_idx)
@@ -973,7 +972,8 @@ def _record_snapshot_prefixes(
                     if snap_r != "":
                         refusal_prefix.setdefault(item_key, {})[c_idx] = snap_r
                         if c_idx not in refusal_deltas.get(item_key, {}):
-                            refusal_seed.setdefault(item_key, {})[c_idx] = (True, snap_r)
+                            item_seeds = refusal_seed.setdefault(item_key, {})
+                            item_seeds[c_idx] = (True, snap_r)
         return True
     for t_field in ("arguments", "input", "code"):
         snap_v = item.get(t_field)
@@ -984,7 +984,8 @@ def _record_snapshot_prefixes(
             if snap_v != "":
                 tool_prefix.setdefault(item_key, {})[t_field] = snap_v
                 if t_field not in tool_deltas.get(item_key, {}):
-                    tool_seed.setdefault(item_key, {})[t_field] = (True, snap_v)
+                    item_seeds = tool_seed.setdefault(item_key, {})
+                    item_seeds[t_field] = (True, snap_v)
     return True
 
 
@@ -1011,7 +1012,7 @@ def _item_matches_streamed_content(
         return True
     item_type = item.get("type")
     status = item.get("status")
-    is_completed = status in (None, "completed")
+    is_completed = status == "completed" or (status is None and not allow_snapshot_growth)
     recorded_parts = part_types.get(item_key, {})
     if item_type == "message":
         if tool_deltas.get(item_key) or tool_done.get(item_key) or tool_prefix.get(item_key) or tool_seed.get(item_key):
