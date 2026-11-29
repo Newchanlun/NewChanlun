@@ -4083,3 +4083,80 @@ def test_r45_old_head_timeout_affects_only_reuse_priority(lane, env, monkeypatch
     assert acts(actions, 1810) == ["reuse-priority-unavailable", "queued"]
     assert launched(actions) == [1811] and [p[0] for p in host.spawned] == [1811]
     assert reads == [old_head] and not github.calls
+
+
+def test_r48_sweep_cannot_quarantine_torn_reuse_snapshot(lane, env, monkeypatch):
+    review = _external_review.module
+    folder = _external_review._interrupt_before_reuse_success(lane, env, monkeypatch)
+    path = folder / "outcome.json"
+    saved = review._read(path)
+    target = ReviewTarget(**saved["target"])
+    journal = folder / "effects" / "status-success.json"
+    read, save = review._read, review._save
+    # 本轮有一次新预留，发生在汇总落盘之后；续发会用新的沿用枚举。
+    with lane._pr_lock(1810):
+        registration = lane._registration(1810)
+        abandoned = dataclasses.replace(target, run_id="971c7f74-f96e-4b91-b686-ecfb4cd80153",
+                                        attempt=2, registration_seq=3)
+        registration.reservations.append(review._reservation(dataclasses.asdict(abandoned)))
+        lane._save_registration(1810, registration)
+    source = lane.reuse_source(target)
+    assert source is not None and source.enumeration != saved["registration_evidence"]
+    tried, changed = [], []
+
+    def continue_reuse():
+        with review._lock(folder, create=False), lane._pr_lock(1810):
+            latest = dict(saved, registration_evidence=source.enumeration)
+            save(path, latest)
+            save(journal, {"state": "pending", "what": {"target": saved["target"], "state": "success",
+                 "context": review.CONTEXT, "reuse_evidence_digest": review._evidence_digest(source.enumeration)}})
+            changed.append(True)
+
+    def interleaved_read(p):
+        value = read(p)
+        if p == path and not tried:
+            tried.append(True)
+            try:
+                continue_reuse()
+            except review.EffectPending:
+                pass  # sweep 若在锁内读，续发只能等它读完。
+        return value
+
+    with monkeypatch.context() as fault:
+        fault.setattr(review, "_read", interleaved_read)
+        rows, _ = lane.registration_status(1810, persist_reconcile=True)
+    assert tried and not (folder / "outcome-reconcile.json").exists()
+    assert not next(row for row in rows if row["target"]["run_id"] == target.run_id).get("needs_reconcile")
+    if not changed:
+        continue_reuse()
+    assert review._read(path)["registration_evidence"] == source.enumeration
+    with review._lock(folder, create=False):
+        sweep, host, _ = make(lane, run=False)
+        action, _ = sweep.decide(lane.gateway.pr, set(), 0)
+        assert action not in ("needs-reconcile", "resume-publish", "launch") and not host.spawned
+    assert not (folder / "outcome-reconcile.json").exists()
+
+
+@pytest.mark.parametrize("error_code", [5, 11, 24], ids=["EIO", "EAGAIN", "EMFILE"])
+def test_r48_sweep_retries_transient_outcome_read_without_quarantine(lane, monkeypatch, error_code):
+    review = _external_review.module
+    published = lane.review_pr(1810)
+    target = ReviewTarget(**published["target"])
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "outcome.json"
+    sweep, host, _ = make(lane, run=False)
+    read = review._read
+    failed = []
+
+    def once(p):
+        if p == path and not failed:
+            failed.append(True)
+            raise OSError(error_code, "temporary outcome read failure")
+        return read(p)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(review, "_read", once)
+        action, _ = sweep.decide(lane.gateway.pr, set(), 0)
+    assert failed and action == "needs-source-sync"
+    assert not (folder / "outcome-reconcile.json").exists()
+    assert acts(sweep.tick()) == ["done"] and not host.spawned

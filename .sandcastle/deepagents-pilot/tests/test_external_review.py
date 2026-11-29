@@ -3259,11 +3259,11 @@ def _r42_registration_crash(lane, monkeypatch):
     save = lane._save_registration
     crashed = []
 
-    def crash(number, registration):
+    def crash(number, registration, *, reserve=False):
         if len(registration.commits) == 2:
             crashed.append(registration.commits[-1])
             raise KeyboardInterrupt("target durable, commit absent")
-        save(number, registration)
+        save(number, registration, reserve=reserve)
 
     with monkeypatch.context() as fault:
         fault.setattr(lane, "_save_registration", crash)
@@ -3941,6 +3941,134 @@ def test_r46_stale_requires_complete_remote_history_of_its_exact_old_run(lane, e
     result = lane.review_pr(1810)
     assert result["verdict"] == "PASS" and old_pages[:2] == [1, 2]
     if remote == "clean":
+        assert result["reused_from"]["run_id"] == original["run_id"]
+    else:
+        assert "reused_from" not in result and len(result["reviews"]) == 2
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_r48_reservation_recovers_waterline_before_ledger(lane, monkeypatch, existing):
+    if existing:
+        previous = lane.target(1810, 1)
+    ledger, anchor = lane._registration_path(1810), lane._waterline_path(1810)
+    save = module._save
+
+    def crash(path, value):
+        if path == ledger:
+            assert module._read(anchor)["max_reserved_seq"] == 1 + existing
+            raise KeyboardInterrupt("after waterline, before ledger")
+        save(path, value)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(module, "_save", crash)
+        with pytest.raises(KeyboardInterrupt, match="after waterline"):
+            lane.target(1810, 1 + existing)
+    reserved = module._read(anchor)
+    if not existing:
+        assert not ledger.exists()
+    restarted = ExternalReview(lane.gateway, state_root=lane.state_root, checkout_root=lane.checkout_root, source=lane.source)
+    rows, order = restarted.registration_status(1810)
+    assert len(rows) == len(order) == int(existing)
+    assert module._read(anchor) == reserved
+    assert ledger.exists() == existing  # 只读预检不回写。
+
+    current = restarted.target(1810, 1 + existing)
+    record = module._read(ledger)
+    skipped = record["reservations"][int(existing)]
+    assert skipped["run_id"] == reserved["latest_run_id"] != current.run_id
+    assert skipped["registration_seq"] == 1 + existing and current.registration_seq == 2 + existing
+    assert module._read(anchor)["max_reserved_seq"] == current.registration_seq
+    assert [c["run_id"] for c in record["commits"]] == ([previous.run_id] if existing else []) + [current.run_id]
+    assert restarted.target(1810, 2 + existing).registration_seq == 3 + existing
+    assert not lane.gateway.sent
+
+
+def test_r48_visible_unacknowledged_reservation_is_resynced_before_clearing_redo(lane, monkeypatch):
+    ledger, anchor = lane._registration_path(1810), lane._waterline_path(1810)
+    sync = module._fsync_dir
+
+    def interrupt(path):
+        if path == ledger.parent and ledger.exists():
+            raise KeyboardInterrupt("ledger renamed, not synced")
+        sync(path)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(module, "_fsync_dir", interrupt)
+        with pytest.raises(KeyboardInterrupt, match="ledger renamed"):
+            lane.target(1810, 1)
+    before = module._read(ledger)
+    assert before["waterline"]["max_reserved_seq"] == 1
+    assert "reservation_redo" in module._read(anchor)
+    calls = _track_fsync(monkeypatch)
+    with lane._pr_lock(1810):
+        lane._registration(1810, repair_reservation=True)
+    assert calls[-4:] == [_inode(ledger), _inode(ledger.parent), _inode(anchor), _inode(anchor.parent)]
+    assert module._read(anchor) == before["waterline"] and module._read(ledger) == before
+    assert lane.target(1810, 1).registration_seq == 2
+
+
+@pytest.mark.parametrize("damage", ["response-missing", "publisher", "source-time"])
+def test_r48_sent_reuse_cannot_confirm_without_original_publication(lane, env, damage):
+    original = lane.review_pr(1810)
+    _advance_main(lane, env)
+
+    def crash():
+        if lane.gateway.sent[-1] == "success":
+            raise KeyboardInterrupt("after send, before readback")
+    lane.gateway.after_write = crash
+    with pytest.raises(KeyboardInterrupt, match="before readback"):
+        lane.review_pr(1810)
+    lane.gateway.after_write = None
+    folder = lane.state_root / "runs" / ReviewTarget(**original["target"]).key
+    response_path = folder / "status-success-response.json"
+    if damage == "response-missing":
+        response_path.unlink()
+    elif damage == "publisher":
+        response = module._read(response_path)
+        response["publisher"]["app_id"] += 1
+        module._save(response_path, response)
+    else:
+        old_row = next(r for r in lane.gateway.rows if r["id"] == original["publication"]["id"])
+        old_row["updated_at"] = NEXT_STATUS_TIME
+    [current] = [t for t in lane._registration(1810).targets.values() if t["run_id"] != original["run_id"]]
+    outcome = lane.state_root / "runs" / ReviewTarget(**current).key / "outcome.json"
+    before, sent = outcome.read_bytes(), lane.gateway.sent[:]
+    with pytest.raises(module.NeedsReconcile):
+        lane.review_pr(1810, expected_head_sha=current["head_sha"], expected_base_sha=current["base_sha"],
+                       expected_run_id=current["run_id"], publish_only=True)
+    assert outcome.read_bytes() == before and "publication" not in module._read(outcome)
+    assert lane.gateway.sent == sent
+
+
+@pytest.mark.parametrize("events", ["missing", "unreadable", "empty", "parseable"])
+def test_r48_stale_failed_receipt_requires_worker_events_to_exclude_block(lane, env, monkeypatch, events):
+    stale = _legacy_auth_stale(lane)
+    worker = stale / MODELS[0]
+    path = worker / "receipt.json"
+    receipt = module._read(path)
+    receipt.update(status="failed", result=None)
+    module._save(path, receipt)
+    log = worker / "events.jsonl"
+    if events == "missing":
+        log.unlink()
+    elif events == "empty":
+        log.write_text("")
+    elif events == "unreadable":
+        read = module._read_bytes
+
+        def unreadable(path, **kwargs):
+            if path == log:
+                raise OSError("events cannot be read")
+            return read(path, **kwargs)
+
+        monkeypatch.setattr(module, "_read_bytes", unreadable)
+    _advance_main(lane, env)
+    original = lane.review_pr(1810)
+    assert len(original["reviews"]) == 2
+    _advance_main(lane, env)
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS"
+    if events == "parseable":
         assert result["reused_from"]["run_id"] == original["run_id"]
     else:
         assert "reused_from" not in result and len(result["reviews"]) == 2

@@ -803,6 +803,8 @@ class Sweep:
         latest = newest = newest_registration(runs)
         while newest is not None and newest is not row:
             run_id = newest["target"]["run_id"]
+            if newest.get("evidence_unavailable"):
+                return "needs-source-sync", {"run_id": run_id, "reason": newest["evidence_unavailable"]}
             # 旧 base 的无副作用 STALE 不占当前 base 的派审水位；不得遮掉更早但仍未决的轮次。
             if _run_state_path(self.folder, run_id, "reconcile.json").exists():
                 break
@@ -816,10 +818,10 @@ class Sweep:
             newest = newest_registration(runs)
         if newest is not row:
             return "needs-reconcile", {"run_id": newest["target"]["run_id"]} if newest else None
-        if row is not None and (row.get("needs_reconcile") or self.lane.publication_needs_reconcile(row["target"])):
-            return "needs-reconcile", {"run_id": row["target"]["run_id"]}
         if row is not None and row.get("evidence_unavailable"):
             return "needs-source-sync", {"run_id": row["target"]["run_id"], "reason": row["evidence_unavailable"]}
+        if row is not None and (row.get("needs_reconcile") or self.lane.publication_needs_reconcile(row["target"])):
+            return "needs-reconcile", {"run_id": row["target"]["run_id"]}
         if row is not None and (latest is not row or (row["outcome"] or {}).get("verdict") == "STALE"):
             row = None  # 不复活已被取代的登记；须为当前 base 新建最高水位的 attempt。
         if row is None and any("registration_seq" not in old["target"] and old["target"]["run_id"] in order

@@ -13,6 +13,7 @@ patch_id 是 merge_base..head 每个改动路径的（路径、前后 mode、前
 from __future__ import annotations
 
 import argparse
+import errno
 import fcntl
 import hashlib
 import json
@@ -110,7 +111,7 @@ class OutcomeNeedsReconcile(NeedsReconcile):
 
 
 class ReviewEvidenceUnavailable(EffectPending):
-    """冻结 Git 证据暂不可读；恢复对象后可重验，不判原件矛盾。"""
+    """冻结证据暂不可读；恢复后可重验，不判原件矛盾。"""
 
 
 class BindingDrift(IdentityError):
@@ -207,6 +208,18 @@ def _parse_record(raw: bytes) -> dict:
 
 def _read(path: Path) -> dict:
     return _parse_record(_read_bytes(path))
+
+
+def _read_optional(path: Path) -> dict | None:
+    try:
+        return _read(path)
+    except FileNotFoundError:
+        return None
+
+
+def _require_readable(error: OSError) -> None:
+    if error.errno not in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP) and not isinstance(error, FileNotFoundError):
+        raise ReviewEvidenceUnavailable("宿主审查原件暂不可读，须重试") from error
 
 
 def _outcome_quarantined(folder: Path) -> bool:
@@ -632,6 +645,20 @@ def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
                                  diff.decode(errors="replace"))
 
 
+def _result_verdict(output: object) -> str | None:
+    if (not isinstance(output, dict) or set(output) != {"status", "summary", "findings", "validation"}
+            or not isinstance(output["summary"], str)
+            or not all(isinstance(output[k], list) and all(isinstance(x, str) for x in output[k])
+                       for k in ("findings", "validation"))):
+        return None
+    line = output["summary"].splitlines()[:1]
+    if output["status"] == "completed" and line == ["VERDICT: PASS"]:
+        return "PASS"
+    if output["status"] in ("completed", "blocked") and line == ["VERDICT: BLOCK"]:
+        return "BLOCK"
+    return None
+
+
 def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: Path, source: Path, *,
                     revalidating: bool = False) -> ReviewOutcome:
     model = launch["model"]
@@ -723,7 +750,11 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         if revalidating:
             raise ReviewEvidenceUnavailable("暂缺冻结 Git 证据，无法复验宿主回执") from error
         return failed("取不出冻结候选补丁，无法核验审查员是否读取")
-    except (OSError, KeyError, ValueError, TypeError, IndexError):
+    except OSError as error:
+        if revalidating:
+            _require_readable(error)
+        return failed("缺日志、解析失败或日志不符")
+    except (KeyError, ValueError, TypeError, IndexError):
         return failed("缺日志、解析失败或日志不符")
 
 
@@ -1247,7 +1278,7 @@ class ExternalReview:
             planned = self.reusable(target) is not None
             target = replace(target, reuse_planned=planned)
         with self._pr_lock(target.pr_number):
-            registration = self._registration(number)
+            registration = self._registration(number, repair_reservation=True)
             saved = registration.targets.get(folder / "target.json")
             if saved is not None:
                 previous = ReviewTarget(**saved)
@@ -1274,7 +1305,7 @@ class ExternalReview:
                 target = replace(target, registration_seq=len(registration.reservations) + 1,
                                  registered_at_ns=time.time_ns(), prior_status_owner=prior)
                 registration.reservations.append(_reservation(asdict(target)))
-                self._save_registration(number, registration)  # 序号先耐久预留，run 目录失败也不回收。
+                self._save_registration(number, registration, reserve=True)  # 序号先耐久预留，失败也不回收。
                 _mkdir_durable(folder.parent)
                 _fsync_dir(self.state_root)  # runs 可能由另一 PR 刚创建。
                 with _lock(folder):
@@ -1426,22 +1457,31 @@ class ExternalReview:
         for model in self._reviewers(folder):
             worker = folder / model
             try:
-                receipt = _read(worker / "receipt.json") if (worker / "receipt.json").exists() else {}
+                receipt = _read_optional(worker / "receipt.json") or {}
                 found = receipt.get("result")
                 result: dict = found if isinstance(found, dict) else {}
                 if result.get("status") == "blocked" or str(result.get("summary", "")).startswith("VERDICT: BLOCK"):
                     return True
-                if (worker / "events.jsonl").exists():
-                    final = None  # 只看最终消息；中间说明里提到 BLOCK 不算
-                    for line in (worker / "events.jsonl").read_text().splitlines():
-                        event = json.loads(line) if line.strip() else {}
-                        item = event.get("item") or {}
-                        if event.get("type") == "item.completed" and item.get("type") == "agent_message":
-                            final = str(item.get("text", ""))
-                    if final is not None and _message_blocks(final):
-                        return True
-            except (OSError, ValueError, AttributeError, IdentityError):
-                return True  # 证据读不了（含 _read 的权限、属主、符号链接拒绝）按 BLOCK 处理
+                needs_events = (os.path.lexists(worker / "launch.json")
+                                and (receipt.get("status") != "completed" or _result_verdict(result) != "PASS"))
+                try:
+                    lines = _read_bytes(worker / "events.jsonl").splitlines()
+                except FileNotFoundError:
+                    if needs_events:
+                        return True  # 已派发且回执无有效裁定，不能把缺日志当作无否决。
+                    continue
+                final = None  # 只看最终消息；中间说明里提到 BLOCK 不算。
+                for line in lines:
+                    event = json.loads(line) if line.strip() else {}
+                    item = event.get("item") or {}
+                    if event.get("type") == "item.completed" and item.get("type") == "agent_message":
+                        final = str(item.get("text", ""))
+                if final is not None and _message_blocks(final):
+                    return True
+                if needs_events and (final is None or _result_verdict(json.loads(unwrap_json_fence(final))) != "PASS"):
+                    return True
+            except (ValueError, AttributeError, IdentityError):
+                return True  # 已读到的原件无效，不能排除否决。
         return False
 
     def _patch_of(self, old: dict, *, require_objects: bool = False) -> str | None:
@@ -1455,18 +1495,18 @@ class ExternalReview:
                 raise ReviewEvidenceUnavailable("暂缺冻结 Git 证据，无法复验旧竞争轮的补丁") from error
             return None
 
-    def reuse_source(self, target: ReviewTarget) -> ReuseSource | None:
+    def reuse_source(self, target: ReviewTarget, *, repair_reservation: bool = False) -> ReuseSource | None:
         """登记账不完整须对账；仅审查或发布证据不完整则照常重新双审。"""
         try:
-            return self._reuse_source(target)
+            return self._reuse_source(target, repair_reservation=repair_reservation)
         except NeedsReconcile:
             raise
         except (OSError, ValueError, KeyError, TypeError, AttributeError, IdentityError, subprocess.CalledProcessError,
                 ReviewEvidenceUnavailable):
             return None
 
-    def _reuse_source(self, target: ReviewTarget) -> ReuseSource | None:
-        registration = self._registration(target.pr_number)
+    def _reuse_source(self, target: ReviewTarget, *, repair_reservation: bool = False) -> ReuseSource | None:
+        registration = self._registration(target.pr_number, repair_reservation=repair_reservation)
         if registration.anchor is None or not target.patch_id or target.review_contract != REVIEW_CONTRACT:
             return None
         # 本 run 已有任何 worker 状态：双审已经开始，只能恢复双审，不能改走沿用。
@@ -1704,7 +1744,7 @@ class ExternalReview:
                 or proof["latest_run_id"] != ledger["reservations"][-1]["run_id"]
                 or [{k: entry[k] for k in keys} for entry in entries] != list(self._enumerated_registrations(ledger, by_id))):
             raise ValueError("沿用枚举缺竞争轮完结证据或与登记账不符")
-        journal = Journal(folder / "effects").load("status-success")
+        journal = _read_optional(Journal(folder / "effects").path("status-success"))
         if (journal is not None and journal["state"] in ("pending", "done")
                 and journal["what"].get("reuse_evidence_digest") != _evidence_digest(proof)):
             raise ValueError("沿用枚举与发送意图不符")
@@ -1734,6 +1774,12 @@ class ExternalReview:
         origin = self._load_outcome(origin_folder / "outcome.json", old, direct_only=True)
         if not origin or origin["verdict"] != "PASS" or "migrated" in origin:
             raise ValueError("沿用来源不是原审双 PASS")
+        if journal is not None and journal["state"] in ("pending", "done"):
+            status = self._reusable_publication(original, origin_folder, origin, revalidating=True)
+            if status is None or github_second(status["updated_at"]) != github_second(proof["original_status_updated_at"]):
+                raise ValueError("沿用来源的正式发布或状态顺序不符")
+        elif self._success_publication_evidence(original, origin_folder, origin) is None:
+            raise ValueError("沿用来源缺本地正式发布原件")
         admission = reused["admission"]
         if (reused != self._reuse_binding(original, origin, admission)
                 or next(e for e in entries if e["run_id"] == original.run_id)["outcome_digest"] != _evidence_digest(origin)
@@ -1747,11 +1793,15 @@ class ExternalReview:
         """只在执行入口持久记录确证的原件矛盾；暂缺证据与只读复验不改磁盘。"""
         run_id = registered["run_id"]
         marker = path.with_name("outcome-reconcile.json")
-        _require_unquarantined_outcome(path.parent)
-        if not os.path.lexists(path):
-            return None
         try:
-            saved = _read(path)
+            _require_unquarantined_outcome(path.parent)
+        except OSError as error:
+            _require_readable(error)
+            raise
+        try:
+            saved = _read_optional(path)
+            if saved is None:
+                return None
             if saved["run_id"] != run_id or not self._outcome_target_matches(saved.get("target"), registered):
                 raise ValueError("汇总与本轮及冻结目标不符")
             if saved["verdict"] == "STALE":
@@ -1775,7 +1825,7 @@ class ExternalReview:
                 self._reuse_evidence(target, path.parent, saved)
             else:
                 self._direct_evidence(path.parent, registered, saved)
-            journal = Journal(path.parent / "effects").load(f"status-{saved['state']}")
+            journal = _read_optional(Journal(path.parent / "effects").path(f"status-{saved['state']}"))
             if journal is not None:
                 what = journal["what"]
                 if (not self._outcome_target_matches(what["target"], registered)
@@ -1796,13 +1846,16 @@ class ExternalReview:
         except NeedsReconcile as error:
             if not isinstance(error, OutcomeNeedsReconcile):
                 raise  # 整个登记账不完整不能归类为单轮损坏。
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, StopIteration, IdentityError):
+        except OSError as error:
+            _require_readable(error)
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError, StopIteration, IdentityError):
             pass
         if persist_reconcile:
             _save(marker, {"run_id": run_id, "reason": "汇总、逐位回执或沿用证据与冻结原件不符"})
         raise OutcomeNeedsReconcile("汇总、逐位回执或沿用证据与冻结原件不符，须对账")
 
-    def _reusable_publication(self, target: ReviewTarget, folder: Path, saved: dict) -> dict | None:
+    @staticmethod
+    def _success_publication_evidence(target: ReviewTarget, folder: Path, saved: dict) -> tuple[int, dict, str] | None:
         reused = saved["reused_from"]["run_id"] if "reused_from" in saved else None
         description = _status_description(target, "success", reused)
         publication = saved["publication"]
@@ -1822,18 +1875,34 @@ class ExternalReview:
                 or not _same_target(what.get("target"), asdict(target))
                 or what["publisher"] != publisher or what["context"] != CONTEXT or what["state"] != "success"):
             return None
-        if self.gateway is not None:
-            if publisher != _publisher(self.gateway):
-                return None
-            statuses = self.gateway.statuses(target.head_sha)
-        else:
-            readback = self.reuse_readback(target.head_sha) if self.reuse_readback is not None else None
-            if readback is None:
-                return None
-            app_id, bot, statuses = readback
-            if publisher != {"app_id": app_id, "creator": bot}:
-                return None
-        item = next((row for row in review_status_history(statuses) if row["id"] == status_id), None)
+        return status_id, publisher, description
+
+    def _reusable_publication(self, target: ReviewTarget, folder: Path, saved: dict, *,
+                              revalidating: bool = False) -> dict | None:
+        evidence = self._success_publication_evidence(target, folder, saved)
+        if evidence is None:
+            return None
+        status_id, publisher, description = evidence
+        try:
+            if self.gateway is not None:
+                if publisher != _publisher(self.gateway):
+                    return None
+                statuses = self.gateway.statuses(target.head_sha)
+            else:
+                readback = self.reuse_readback(target.head_sha) if self.reuse_readback is not None else None
+                if readback is None:
+                    if revalidating:
+                        raise ReviewEvidenceUnavailable("沿用来源的正式 App 状态历史暂不可读")
+                    return None
+                app_id, bot, statuses = readback
+                if publisher != {"app_id": app_id, "creator": bot}:
+                    return None
+            history = review_status_history(statuses)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, IdentityError) as error:
+            if revalidating:
+                raise ReviewEvidenceUnavailable("沿用来源的正式 App 状态历史暂不可读") from error
+            raise
+        item = next((row for row in history if row["id"] == status_id), None)
         if item is None:
             return None
         # Commit Status API 通常只给 creator；有 App ID 时也必须相等。在线客户端已验证 App ID 和 slug 的绑定。
@@ -1843,7 +1912,7 @@ class ExternalReview:
         if (all(type(value) is int and value == publisher["app_id"] for value in app_ids)
                 and review_status_matches(item, bot=publisher["creator"], sha=target.head_sha,
                                           state="success", description=description)
-                and (reused is None or reuse_status_is_later(
+                and ("reused_from" not in saved or reuse_status_is_later(
                     saved["registration_evidence"]["original_status_updated_at"], item))):
             return item
         return None
@@ -2089,6 +2158,7 @@ class ExternalReview:
             publisher.bind_reuse_evidence(saved["registration_evidence"])
         record = Journal(folder / "effects").load(f"status-{saved['state']}")
         if record is not None and record["state"] in ("pending", "done"):
+            # 入口已持 run 锁复验发送快照；沿用还须通过原审的 success 响应、发布者与状态顺序复验。
             # 终态已发出或已发布（journal 为 pending 或 done）：只对账。主控对账为 reconciled_not_applied 的
             # 等同未发布，下面照常过门（取代检查、沿用重做准入），不直接重发。publish 先读回远端，读到即认领；pending 读不到
             # 上抛待对账、不重发；done 被覆盖也上抛待对账。不重新过门，免得把远端已有的 success 记成「未发布」。
@@ -2109,7 +2179,7 @@ class ExternalReview:
         valid = source is not None and admission is not None and source.target.run_id == reused.get("run_id")
         if valid:
             with self._pr_lock(target.pr_number):
-                current = self.reuse_source(target)
+                current = self.reuse_source(target, repair_reservation=True)
                 if current is not None and current == source:
                     saved = {**saved, "registration_evidence": current.enumeration}
                     publisher.bind_reuse_evidence(current.enumeration)
@@ -2257,7 +2327,7 @@ class ExternalReview:
                     source, admission = reuse
                     with self._pr_lock(target.pr_number):
                         # 部署准入在锁外，可能耗时；锁内重读历史，来源仍是同一个才发布。
-                        current = self.reuse_source(target)
+                        current = self.reuse_source(target, repair_reservation=True)
                         if current is not None and current == source:
                             return self._publish_reuse(target, folder, publisher, source, admission)
                 if target.reuse_planned and not any((folder / model).exists() for model in MODELS):
@@ -2427,15 +2497,38 @@ class ExternalReview:
             anchor["legacy_seal"] = seal
         return anchor
 
-    def _registration(self, number: int, *, recover_run: str | None = None) -> Registration:
+    def _replay_reservation(self, number: int, ledger: dict | None, anchor: dict, redo: dict,
+                            numbered: list[dict], commits: list[dict], *, has_folders: bool) -> dict:
+        """只允许从已验证的旧账前移一笔没有 target 的预留，不能恢复或伪造任何提交。"""
+        entry = redo["reservation"]
+        if (redo["previous_ledger_digest"] != (_evidence_digest(ledger) if ledger is not None else None)
+                or (ledger is None and has_folders)):
+            raise NeedsReconcile("水位预留与原登记账不符，禁止补账")
+        previous = ledger or {"legacy_seal": None, "reservations": [], "commits": []}
+        prior_reservations = previous["reservations"]
+        if "commits" not in previous:
+            if prior_reservations != [_single_phase_reservation(target) for target in numbered]:
+                raise NeedsReconcile("旧登记账的原件不完整，禁止补账")
+            prior_reservations = [_compact_reservation(target) for target in numbered]
+        elif previous["commits"] != commits:
+            raise NeedsReconcile("已提交登记与原件不符，禁止补账")
+        reservations = [*prior_reservations, entry]
+        seal = previous["legacy_seal"]
+        if ("target" not in entry or any(entry["run_id"] == target["run_id"] for target in numbered)
+                or not _same_target(anchor, self._waterline(number, reservations, commits, seal=seal))):
+            raise NeedsReconcile("水位不是仅领先一笔无原件预留，禁止补账")
+        return {"legacy_seal": seal, "reservations": reservations, "commits": commits, "waterline": anchor}
+
+    def _registration(self, number: int, *, recover_run: str | None = None,
+                      repair_reservation: bool = False) -> Registration:
         try:
             if number <= 0:
                 raise ValueError("PR 号必须是正整数")
-            path = self._registration_path(number)
-            ledger = _read(path) if os.path.lexists(path) else None
-            anchor_path = self._waterline_path(number)
-            anchor = _read(anchor_path) if os.path.lexists(anchor_path) else None
-            if anchor is not None and ledger is None:
+            ledger_path = self._registration_path(number)
+            ledger = _read_optional(ledger_path)
+            anchor = _read_optional(self._waterline_path(number))
+            redo = anchor.pop("reservation_redo", None) if anchor is not None else None
+            if anchor is not None and ledger is None and redo is None:
                 raise NeedsReconcile("独立水位已初始化但 PR 登记账缺失，禁止恢复旧轮或重分序号")
             targets, legacy = {}, {}
             originals = {}
@@ -2471,6 +2564,12 @@ class ExternalReview:
             registration_order(numbered, allow_reserved_gaps=ledger is not None)
             numbered.sort(key=lambda t: t["registration_seq"])
             commits = [_registration_commit(t, originals[t["run_id"]]) for t in numbered]
+            if redo is not None and anchor is not None:
+                if ledger is None or not _same_target(ledger.get("waterline"), anchor):
+                    ledger = self._replay_reservation(number, ledger, anchor, redo, numbered, commits,
+                                                      has_folders=bool(folders))
+                elif not _same_target(redo["reservation"], ledger["reservations"][-1]):
+                    raise NeedsReconcile("水位预留与已落盘的账本不符")
             if ledger is None:
                 if numbered or len(folders) != len(legacy):
                     raise NeedsReconcile("已有 PR 登记痕迹却缺少持久账本；不得从剩余原件重建水位")
@@ -2548,26 +2647,38 @@ class ExternalReview:
                         and recorded == commits[:-1]):
                     return Registration(targets, legacy, seal, reservations, recorded, uncommitted=last, anchor=anchor)
                 raise NeedsReconcile("PR 登记提交与原件集合或摘要不符")
+            if redo is not None and anchor is not None and repair_reservation:
+                _save(ledger_path, ledger)  # 即使能读到已改名的账本，也须确认目录项耐久后才清除重放凭据。
+                _save(self._waterline_path(number), anchor)  # 账本已落盘；后续丢账必须拒绝，不能再视为中断。
             return Registration(targets, legacy, seal, reservations, commits, anchor=anchor)
-        except (OSError, ValueError, KeyError, TypeError, IdentityError) as error:
+        except (OSError, ValueError, KeyError, TypeError, IndexError, IdentityError) as error:
             if isinstance(error, NeedsReconcile):
                 raise
             raise NeedsReconcile("无法读全 PR 登记账") from error
 
-    def _save_registration(self, number: int, registration: Registration) -> None:
+    def _save_registration(self, number: int, registration: Registration, *, reserve: bool = False) -> None:
         path = self._registration_path(number)
         _mkdir_durable(path.parent)
         # 外层目录可能刚由另一 PR 建立；本次水位提交也要保证这条目录链存在。
         _fsync_dir(self.state_root.parent)
         _fsync_dir(self.state_root)
+        anchor_path = self._waterline_path(number)
         if registration.reservations or registration.seal is not None:
             # PR 锁下只追加。原件先同步；独立锚点先于账本原子推进，跨文件中断一律不授读端放行。
-            anchor_path = self._waterline_path(number)
             _mkdir_durable(anchor_path.parent)
             registration.anchor = self._waterline(number, registration.reservations, registration.commits,
                                                    seal=registration.seal)
-            _save(anchor_path, registration.anchor)
+            disk_anchor = registration.anchor
+            if reserve:
+                previous = _read_optional(path)
+                disk_anchor = {**disk_anchor, "reservation_redo": {
+                    "reservation": registration.reservations[-1],
+                    "previous_ledger_digest": _evidence_digest(previous) if previous is not None else None,
+                }}
+            _save(anchor_path, disk_anchor)
         _save(path, {**registration.ledger(), **({"waterline": registration.anchor} if registration.anchor else {})})
+        if reserve and registration.anchor is not None:
+            _save(anchor_path, registration.anchor)  # 确认账本持久后清除重放凭据，才继续建立 run。
 
     @staticmethod
     def _require_sealed(registration: Registration) -> None:
@@ -2614,10 +2725,15 @@ class ExternalReview:
 
     def _status_row(self, path: Path, target: dict, *, persist_reconcile: bool = False) -> dict:
         try:
-            outcome = self._load_outcome(path.with_name("outcome.json"), target, persist_reconcile=persist_reconcile)
+            if persist_reconcile:
+                # 与 review_pr / migrate-stale 持同一 run 锁。扫到正在写的轮次则跳过，不用进程表猜测。
+                with _lock(path.parent, create=False):
+                    outcome = self._load_outcome(path.with_name("outcome.json"), target, persist_reconcile=True)
+            else:
+                outcome = self._load_outcome(path.with_name("outcome.json"), target)
         except OutcomeNeedsReconcile:
             return {"target": target, "outcome": None, "needs_reconcile": True}
-        except ReviewEvidenceUnavailable as error:
+        except EffectPending as error:
             return {"target": target, "outcome": None, "evidence_unavailable": str(error)}
         return {"target": target, "outcome": outcome}
 
