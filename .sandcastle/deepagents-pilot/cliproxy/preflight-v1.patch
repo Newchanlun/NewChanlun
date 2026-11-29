@@ -10586,10 +10586,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..4f9d0db 100644
+index e69de29..ffc53b1 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,16027 @@
+@@ -0,0 +1,16042 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13639,9 +13639,24 @@ index e69de29..4f9d0db 100644
 +	if raw == "" || strings.TrimSpace(raw) != raw || len(raw) > 8192 {
 +		return false
 +	}
++	for i := 0; i < len(raw); i++ {
++		if raw[i] <= 0x20 || raw[i] == 0x7f {
++			return false
++		}
++	}
 +	u, err := url.Parse(raw)
 +	if err != nil {
 +		return false
++	}
++	if port := u.Port(); port != "" {
++		for i := 0; i < len(port); i++ {
++			if port[i] < '0' || port[i] > '9' {
++				return false
++			}
++		}
++		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
++			return false
++		}
 +	}
 +	scheme := strings.ToLower(u.Scheme)
 +	return (scheme == "http" || scheme == "https") && strings.TrimSpace(u.Hostname()) != ""
@@ -26618,10 +26633,10 @@ index e69de29..4f9d0db 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..e631383 100644
+index e69de29..33a2c6a 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22192 @@
+@@ -0,0 +1,22201 @@
 +package preflightreceipt
 +
 +import (
@@ -48812,6 +48827,15 @@ index e69de29..e631383 100644
 +			{"response.output_text.done", `{"type":"response.output_text.done","item_id":"msg_s3","output_index":0,"content_index":0,"text":"original text"}`},
 +			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e22","model":"gpt-6.2-sol","status":"incomplete","output":[]}}`},
 +		}, false, SealRejected)
++		// Sol P1 #1 + Astra P2 #4 (PR #2280 R117): web_search_call open_page URL with out-of-range
++		// port (65536) MUST taint and reject sealing (matching Python parsed.port), while max valid
++		// port (65535) remains accepted.
++		runCase(t, "review-e1120001-2222-4333-8444-555555550023", "11111111-2222-4333-8444-555555559723", [][2]string{
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_e23","model":"gpt-6.2-sol","status":"completed","output":[{"id":"ws_badport","type":"web_search_call","status":"completed","action":{"type":"open_page","url":"https://example.com:65536/doc"}},{"id":"msg_p1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`},
++		}, false, SealRejected)
++		runCase(t, "review-e1120001-2222-4333-8444-555555550024", "11111111-2222-4333-8444-555555559724", [][2]string{
++			{"response.incomplete", `{"type":"response.incomplete","response":{"id":"r_e24","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"ws_okport","type":"web_search_call","status":"completed","action":{"type":"open_page","url":"https://example.com:65535/doc"}}]}}`},
++		}, true, SealOK)
 +	})
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go

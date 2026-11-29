@@ -827,6 +827,88 @@ def _migrate_stream_content_key(eff_id: str | None, eff_idx: int | None, *maps: 
     return True
 
 
+def _record_and_check_tool_meta(
+    item_key: str | None,
+    item: dict,
+    tool_meta: dict[str, dict[str, str]],
+    *,
+    require_match_complete: bool = False,
+) -> bool:
+    if item_key is None or item.get("type") == "message":
+        return True
+    meta = tool_meta.setdefault(item_key, {})
+    for field in ("call_id", "name", "server_label", "container_id"):
+        val = item.get(field)
+        has_val = isinstance(val, str) and bool(val.strip())
+        prev = meta.get(field)
+        if prev is not None:
+            if has_val:
+                if val != prev:
+                    return False
+            elif require_match_complete:
+                return False
+        elif has_val:
+            meta[field] = val
+    return True
+
+
+def _record_snapshot_prefixes(
+    item_key: str | None,
+    item: dict,
+    part_types: dict[str, dict[int, str]],
+    text_prefix: dict[str, dict[int, str]],
+    text_snap_seed: dict[str, dict[int, str]],
+    refusal_prefix: dict[str, dict[int, str]],
+    refusal_snap_seed: dict[str, dict[int, str]],
+    tool_prefix: dict[str, dict[str, str]],
+    tool_snap_seed: dict[str, dict[str, str]],
+    text_deltas: dict[str, dict[int, list[str]]],
+    refusal_deltas: dict[str, dict[int, list[str]]],
+    tool_deltas: dict[str, dict[str, list[str]]],
+) -> bool:
+    if item_key is None:
+        return True
+    if item.get("type") == "message":
+        content = item.get("content")
+        if isinstance(content, list):
+            for c_idx, part in enumerate(content):
+                ptype = part["type"]
+                prev_pt = part_types.get(item_key, {}).get(c_idx)
+                if prev_pt is not None and prev_pt != ptype:
+                    return False
+                part_types.setdefault(item_key, {})[c_idx] = ptype
+                if ptype == "output_text":
+                    snap_t = part["text"]
+                    prev_pref = text_prefix.get(item_key, {}).get(c_idx)
+                    if prev_pref is not None and not snap_t.startswith(prev_pref):
+                        return False
+                    if snap_t != "":
+                        text_prefix.setdefault(item_key, {})[c_idx] = snap_t
+                        if c_idx not in text_deltas.get(item_key, {}):
+                            text_snap_seed.setdefault(item_key, {})[c_idx] = snap_t
+                elif ptype == "refusal":
+                    snap_r = part["refusal"]
+                    prev_pref = refusal_prefix.get(item_key, {}).get(c_idx)
+                    if prev_pref is not None and not snap_r.startswith(prev_pref):
+                        return False
+                    if snap_r != "":
+                        refusal_prefix.setdefault(item_key, {})[c_idx] = snap_r
+                        if c_idx not in refusal_deltas.get(item_key, {}):
+                            refusal_snap_seed.setdefault(item_key, {})[c_idx] = snap_r
+        return True
+    for t_field in ("arguments", "input", "code"):
+        snap_v = item.get(t_field)
+        if isinstance(snap_v, str):
+            prev_pref = tool_prefix.get(item_key, {}).get(t_field)
+            if prev_pref is not None and not snap_v.startswith(prev_pref):
+                return False
+            if snap_v != "":
+                tool_prefix.setdefault(item_key, {})[t_field] = snap_v
+                if t_field not in tool_deltas.get(item_key, {}):
+                    tool_snap_seed.setdefault(item_key, {})[t_field] = snap_v
+    return True
+
+
 def _item_matches_streamed_content(
     item_key: str | None,
     item: dict,
@@ -836,6 +918,10 @@ def _item_matches_streamed_content(
     refusal_done: dict[str, dict[int, str]],
     tool_deltas: dict[str, dict[str, list[str]]],
     tool_done: dict[str, dict[str, str]],
+    part_types: dict[str, dict[int, str]],
+    text_prefix: dict[str, dict[int, str]],
+    refusal_prefix: dict[str, dict[int, str]],
+    tool_prefix: dict[str, dict[str, str]],
 ) -> bool:
     if item_key is None:
         return True
@@ -843,20 +929,33 @@ def _item_matches_streamed_content(
     status = item.get("status")
     is_completed = status in (None, "completed")
     is_incomplete = status == "incomplete"
+    recorded_parts = part_types.get(item_key, {})
     if item_type == "message":
-        if tool_deltas.get(item_key) or tool_done.get(item_key):
+        if tool_deltas.get(item_key) or tool_done.get(item_key) or tool_prefix.get(item_key):
             return False
         content = item.get("content")
         has_done_parts = bool(text_done.get(item_key) or refusal_done.get(item_key))
-        has_delta_parts = bool(text_deltas.get(item_key) or refusal_deltas.get(item_key))
-        if is_completed or has_done_parts or ((is_incomplete or isinstance(content, list)) and has_delta_parts):
+        has_tracked_parts = bool(
+            recorded_parts
+            or text_deltas.get(item_key)
+            or text_prefix.get(item_key)
+            or refusal_deltas.get(item_key)
+            or refusal_prefix.get(item_key)
+        )
+        if is_completed or has_done_parts or ((is_incomplete or isinstance(content, list)) and has_tracked_parts):
             if not isinstance(content, list):
                 return False
+            for c_idx, exp_pt in recorded_parts.items():
+                if c_idx >= len(content) or content[c_idx].get("type") != exp_pt:
+                    return False
             for c_idx, chunks in text_deltas.get(item_key, {}).items():
                 if c_idx >= len(content) or content[c_idx].get("type") != "output_text" or content[c_idx].get("text") != "".join(chunks):
                     return False
             for c_idx, final_t in text_done.get(item_key, {}).items():
                 if c_idx >= len(content) or content[c_idx].get("type") != "output_text" or content[c_idx].get("text") != final_t:
+                    return False
+            for c_idx, pref in text_prefix.get(item_key, {}).items():
+                if c_idx >= len(content) or content[c_idx].get("type") != "output_text" or not content[c_idx].get("text", "").startswith(pref):
                     return False
             for c_idx, chunks in refusal_deltas.get(item_key, {}).items():
                 if c_idx >= len(content) or content[c_idx].get("type") != "refusal" or content[c_idx].get("refusal") != "".join(chunks):
@@ -864,8 +963,20 @@ def _item_matches_streamed_content(
             for c_idx, final_r in refusal_done.get(item_key, {}).items():
                 if c_idx >= len(content) or content[c_idx].get("type") != "refusal" or content[c_idx].get("refusal") != final_r:
                     return False
+            for c_idx, pref in refusal_prefix.get(item_key, {}).items():
+                if c_idx >= len(content) or content[c_idx].get("type") != "refusal" or not content[c_idx].get("refusal", "").startswith(pref):
+                    return False
         return True
-    if text_deltas.get(item_key) or text_done.get(item_key) or refusal_deltas.get(item_key) or refusal_done.get(item_key):
+    if any(pt in ("output_text", "refusal", "output_audio") for pt in recorded_parts.values()):
+        return False
+    if (
+        text_deltas.get(item_key)
+        or text_done.get(item_key)
+        or text_prefix.get(item_key)
+        or refusal_deltas.get(item_key)
+        or refusal_done.get(item_key)
+        or refusal_prefix.get(item_key)
+    ):
         return False
     for field, final_v in tool_done.get(item_key, {}).items():
         if item.get(field) != final_v:
@@ -873,6 +984,11 @@ def _item_matches_streamed_content(
     for field, chunks in tool_deltas.get(item_key, {}).items():
         if is_completed or is_incomplete or (field in item and item[field] is not None):
             if item.get(field) != "".join(chunks):
+                return False
+    for field, pref in tool_prefix.get(item_key, {}).items():
+        if is_completed or is_incomplete or (field in item and item[field] is not None):
+            val = item.get(field)
+            if not isinstance(val, str) or not val.startswith(pref):
                 return False
     return True
 
@@ -1681,13 +1797,38 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
             finalized_fp_by_idx: dict[int, tuple[str, str | None]] = {}
             text_deltas_by_key: dict[str, dict[int, list[str]]] = {}
             text_seed_by_key: dict[str, dict[int, str]] = {}
+            text_prefix_by_key: dict[str, dict[int, str]] = {}
+            text_snap_seed_by_key: dict[str, dict[int, str]] = {}
             text_done_by_key: dict[str, dict[int, str]] = {}
             refusal_deltas_by_key: dict[str, dict[int, list[str]]] = {}
             refusal_seed_by_key: dict[str, dict[int, str]] = {}
+            refusal_prefix_by_key: dict[str, dict[int, str]] = {}
+            refusal_snap_seed_by_key: dict[str, dict[int, str]] = {}
             refusal_done_by_key: dict[str, dict[int, str]] = {}
             part_type_by_key: dict[str, dict[int, str]] = {}
+            tool_meta_by_key: dict[str, dict[str, str]] = {}
             tool_deltas_by_key: dict[str, dict[str, list[str]]] = {}
+            tool_prefix_by_key: dict[str, dict[str, str]] = {}
+            tool_snap_seed_by_key: dict[str, dict[str, str]] = {}
             tool_done_by_key: dict[str, dict[str, str]] = {}
+            stream_content_maps = (
+                text_deltas_by_key,
+                text_seed_by_key,
+                text_prefix_by_key,
+                text_snap_seed_by_key,
+                text_done_by_key,
+                refusal_deltas_by_key,
+                refusal_seed_by_key,
+                refusal_prefix_by_key,
+                refusal_snap_seed_by_key,
+                refusal_done_by_key,
+                part_type_by_key,
+                tool_meta_by_key,
+                tool_deltas_by_key,
+                tool_prefix_by_key,
+                tool_snap_seed_by_key,
+                tool_done_by_key,
+            )
             failed_item_ids: set[str] = set()
             failed_item_indices: set[int] = set()
             incomplete_item_ids: set[str] = set()
@@ -1830,24 +1971,20 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     detail = "response.incomplete 输出项身份或类型冲突"
                                                     break
                                                 eff_id = iid if iid is not None else idx_to_item_id.get(pos)
-                                                if not _migrate_stream_content_key(
-                                                    eff_id,
-                                                    pos,
-                                                    text_deltas_by_key,
-                                                    text_seed_by_key,
-                                                    text_done_by_key,
-                                                    refusal_deltas_by_key,
-                                                    refusal_seed_by_key,
-                                                    refusal_done_by_key,
-                                                    part_type_by_key,
-                                                    tool_deltas_by_key,
-                                                    tool_done_by_key,
-                                                ):
+                                                if not _migrate_stream_content_key(eff_id, pos, *stream_content_maps):
                                                     detail = "response.incomplete 输出项增量归属冲突"
                                                     break
                                                 skey_inc = _canon_stream_key(eff_id, pos)
                                                 if skey_inc is not None:
                                                     seen_stream_keys.add(skey_inc)
+                                                if not _record_and_check_tool_meta(
+                                                    skey_inc,
+                                                    it,
+                                                    tool_meta_by_key,
+                                                    require_match_complete=(it.get("status") in (None, "completed")),
+                                                ):
+                                                    detail = "response.incomplete 工具元数据冲突"
+                                                    break
                                                 if not _item_matches_streamed_content(
                                                     skey_inc,
                                                     it,
@@ -1857,6 +1994,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     refusal_done_by_key,
                                                     tool_deltas_by_key,
                                                     tool_done_by_key,
+                                                    part_type_by_key,
+                                                    text_prefix_by_key,
+                                                    refusal_prefix_by_key,
+                                                    tool_prefix_by_key,
                                                 ):
                                                     detail = "response.incomplete 输出项与流式增量内容不一致"
                                                     break
@@ -1970,23 +2111,20 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     detail = "response.completed 输出项身份或类型冲突"
                                                     break
                                                 eff_id = iid if iid is not None else idx_to_item_id.get(pos)
-                                                if not _migrate_stream_content_key(
-                                                    eff_id,
-                                                    pos,
-                                                    text_deltas_by_key,
-                                                    text_seed_by_key,
-                                                    text_done_by_key,
-                                                    refusal_deltas_by_key,
-                                                    refusal_seed_by_key,
-                                                    refusal_done_by_key,
-                                                    part_type_by_key,
-                                                    tool_deltas_by_key,
-                                                    tool_done_by_key,
-                                                ):
+                                                if not _migrate_stream_content_key(eff_id, pos, *stream_content_maps):
                                                     detail = "response.completed 输出项增量归属冲突"
                                                     break
+                                                skey_comp = _canon_stream_key(eff_id, pos)
+                                                if not _record_and_check_tool_meta(
+                                                    skey_comp,
+                                                    it,
+                                                    tool_meta_by_key,
+                                                    require_match_complete=True,
+                                                ):
+                                                    detail = "response.completed 工具元数据冲突"
+                                                    break
                                                 if not _item_matches_streamed_content(
-                                                    _canon_stream_key(eff_id, pos),
+                                                    skey_comp,
                                                     it,
                                                     text_deltas_by_key,
                                                     text_done_by_key,
@@ -1994,6 +2132,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     refusal_done_by_key,
                                                     tool_deltas_by_key,
                                                     tool_done_by_key,
+                                                    part_type_by_key,
+                                                    text_prefix_by_key,
+                                                    refusal_prefix_by_key,
+                                                    tool_prefix_by_key,
                                                 ):
                                                     detail = "response.completed 输出项与流式增量内容不一致"
                                                     break
@@ -2095,23 +2237,20 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         break
                                     eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
                                     eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
-                                    if not _migrate_stream_content_key(
-                                        eff_id,
-                                        eff_idx,
-                                        text_deltas_by_key,
-                                        text_seed_by_key,
-                                        text_done_by_key,
-                                        refusal_deltas_by_key,
-                                        refusal_seed_by_key,
-                                        refusal_done_by_key,
-                                        part_type_by_key,
-                                        tool_deltas_by_key,
-                                        tool_done_by_key,
-                                    ):
+                                    if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps):
                                         detail = "SSE 输出项 done 增量归属冲突"
                                         break
+                                    skey_done = _canon_stream_key(eff_id, eff_idx)
+                                    if not _record_and_check_tool_meta(
+                                        skey_done,
+                                        ev_item,
+                                        tool_meta_by_key,
+                                        require_match_complete=(ev_item.get("status") in (None, "completed")),
+                                    ):
+                                        detail = "SSE 输出项 done 工具元数据冲突"
+                                        break
                                     if not _item_matches_streamed_content(
-                                        _canon_stream_key(eff_id, eff_idx),
+                                        skey_done,
                                         ev_item,
                                         text_deltas_by_key,
                                         text_done_by_key,
@@ -2119,6 +2258,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         refusal_done_by_key,
                                         tool_deltas_by_key,
                                         tool_done_by_key,
+                                        part_type_by_key,
+                                        text_prefix_by_key,
+                                        refusal_prefix_by_key,
+                                        tool_prefix_by_key,
                                     ):
                                         detail = "SSE 输出项 done 内容与流式增量不一致"
                                         break
@@ -2235,19 +2378,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         break
                                     eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
                                     eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
-                                    if not _migrate_stream_content_key(
-                                        eff_id,
-                                        eff_idx,
-                                        text_deltas_by_key,
-                                        text_seed_by_key,
-                                        text_done_by_key,
-                                        refusal_deltas_by_key,
-                                        refusal_seed_by_key,
-                                        refusal_done_by_key,
-                                        part_type_by_key,
-                                        tool_deltas_by_key,
-                                        tool_done_by_key,
-                                    ):
+                                    if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps):
                                         detail = "SSE output_item.added 增量归属冲突"
                                         break
                                     if (
@@ -2268,6 +2399,14 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         break
                                     skey_add = _canon_stream_key(eff_id, eff_idx)
                                     if skey_add is not None:
+                                        if not _record_and_check_tool_meta(
+                                            skey_add,
+                                            ev_item,
+                                            tool_meta_by_key,
+                                            require_match_complete=False,
+                                        ):
+                                            detail = "SSE output_item.added 工具元数据冲突"
+                                            break
                                         bad_seed = False
                                         if ev_item["type"] == "message" and isinstance(ev_item.get("content"), list):
                                             for c_idx, part in enumerate(ev_item["content"]):
@@ -2407,19 +2546,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         eff_idx = ev_idx if ev_idx is not None else (
                                             item_id_to_idx.get(ev_iid) if ev_iid is not None else None
                                         )
-                                        if not _migrate_stream_content_key(
-                                            eff_id,
-                                            eff_idx,
-                                            text_deltas_by_key,
-                                            text_seed_by_key,
-                                            text_done_by_key,
-                                            refusal_deltas_by_key,
-                                            refusal_seed_by_key,
-                                            refusal_done_by_key,
-                                            part_type_by_key,
-                                            tool_deltas_by_key,
-                                            tool_done_by_key,
-                                        ):
+                                        if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps):
                                             detail = "SSE 增量事件归属冲突"
                                             break
                                         if (
@@ -2460,6 +2587,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                         detail = "SSE content_part.added 文本分片状态冲突"
                                                         break
                                                     init_t = part["text"]
+                                                    prev_pref = text_prefix_by_key.get(skey, {}).get(ev_cidx)
+                                                    if prev_pref is not None and not init_t.startswith(prev_pref):
+                                                        detail = "SSE content_part.added 文本与快照前缀冲突"
+                                                        break
                                                     existing_d = text_deltas_by_key.get(skey, {}).get(ev_cidx)
                                                     if init_t != "":
                                                         if existing_d is None:
@@ -2476,6 +2607,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                         detail = "SSE content_part.added refusal 分片状态冲突"
                                                         break
                                                     init_r = part["refusal"]
+                                                    prev_pref = refusal_prefix_by_key.get(skey, {}).get(ev_cidx)
+                                                    if prev_pref is not None and not init_r.startswith(prev_pref):
+                                                        detail = "SSE content_part.added refusal 与快照前缀冲突"
+                                                        break
                                                     existing_d = refusal_deltas_by_key.get(skey, {}).get(ev_cidx)
                                                     if init_r != "":
                                                         if existing_d is None:
@@ -2504,6 +2639,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     if d_chunks is not None and "".join(d_chunks) != raw_t:
                                                         detail = "SSE content_part.done 与增量文本不一致"
                                                         break
+                                                    prev_pref = text_prefix_by_key.get(skey, {}).get(ev_cidx)
+                                                    if prev_pref is not None and not raw_t.startswith(prev_pref):
+                                                        detail = "SSE content_part.done 与快照前缀冲突"
+                                                        break
                                                     prev_t = text_done_by_key.get(skey, {}).get(ev_cidx)
                                                     if prev_t is not None and prev_t != raw_t:
                                                         detail = "SSE content_part.done 文本冲突"
@@ -2518,6 +2657,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     if d_chunks is not None and "".join(d_chunks) != raw_r:
                                                         detail = "SSE content_part.done 与增量 refusal 不一致"
                                                         break
+                                                    prev_pref = refusal_prefix_by_key.get(skey, {}).get(ev_cidx)
+                                                    if prev_pref is not None and not raw_r.startswith(prev_pref):
+                                                        detail = "SSE content_part.done 与快照 refusal 前缀冲突"
+                                                        break
                                                     prev_r = refusal_done_by_key.get(skey, {}).get(ev_cidx)
                                                     if prev_r is not None and prev_r != raw_r:
                                                         detail = "SSE content_part.done refusal 冲突"
@@ -2531,6 +2674,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     break
                                                 part_type_by_key.setdefault(skey, {})[ev_cidx] = "output_text"
                                                 text_seed_by_key.get(skey, {}).pop(ev_cidx, None)
+                                                if ev_cidx not in text_deltas_by_key.get(skey, {}) and ev_cidx in text_snap_seed_by_key.get(skey, {}):
+                                                    text_deltas_by_key.setdefault(skey, {})[ev_cidx] = [text_snap_seed_by_key[skey].pop(ev_cidx)]
                                                 text_deltas_by_key.setdefault(skey, {}).setdefault(ev_cidx, []).append(raw_d)
                                             elif ev_type == "response.output_text.done":
                                                 raw_t = event.get("text")
@@ -2541,6 +2686,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 d_chunks = text_deltas_by_key.get(skey, {}).get(ev_cidx)
                                                 if d_chunks is not None and "".join(d_chunks) != raw_t:
                                                     detail = "SSE output_text.done 与增量文本不一致"
+                                                    break
+                                                prev_pref = text_prefix_by_key.get(skey, {}).get(ev_cidx)
+                                                if prev_pref is not None and not raw_t.startswith(prev_pref):
+                                                    detail = "SSE output_text.done 与快照前缀冲突"
                                                     break
                                                 prev_t = text_done_by_key.get(skey, {}).get(ev_cidx)
                                                 if prev_t is not None and prev_t != raw_t:
@@ -2556,6 +2705,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                     break
                                                 part_type_by_key.setdefault(skey, {})[ev_cidx] = "refusal"
                                                 refusal_seed_by_key.get(skey, {}).pop(ev_cidx, None)
+                                                if ev_cidx not in refusal_deltas_by_key.get(skey, {}) and ev_cidx in refusal_snap_seed_by_key.get(skey, {}):
+                                                    refusal_deltas_by_key.setdefault(skey, {})[ev_cidx] = [refusal_snap_seed_by_key[skey].pop(ev_cidx)]
                                                 refusal_deltas_by_key.setdefault(skey, {}).setdefault(ev_cidx, []).append(raw_d)
                                             elif ev_type == "response.refusal.done":
                                                 raw_r = event.get("refusal")
@@ -2566,6 +2717,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 d_chunks = refusal_deltas_by_key.get(skey, {}).get(ev_cidx)
                                                 if d_chunks is not None and "".join(d_chunks) != raw_r:
                                                     detail = "SSE refusal.done 与增量内容不一致"
+                                                    break
+                                                prev_pref = refusal_prefix_by_key.get(skey, {}).get(ev_cidx)
+                                                if prev_pref is not None and not raw_r.startswith(prev_pref):
+                                                    detail = "SSE refusal.done 与快照前缀冲突"
                                                     break
                                                 prev_r = refusal_done_by_key.get(skey, {}).get(ev_cidx)
                                                 if prev_r is not None and prev_r != raw_r:
@@ -2588,6 +2743,8 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 if not isinstance(raw_d, str) or t_field in tool_done_by_key.get(skey, {}):
                                                     detail = "SSE 工具增量事件非法或出现在 done 之后"
                                                     break
+                                                if t_field not in tool_deltas_by_key.get(skey, {}) and t_field in tool_snap_seed_by_key.get(skey, {}):
+                                                    tool_deltas_by_key.setdefault(skey, {})[t_field] = [tool_snap_seed_by_key[skey].pop(t_field)]
                                                 tool_deltas_by_key.setdefault(skey, {}).setdefault(t_field, []).append(raw_d)
                                             elif ev_type in (
                                                 "response.function_call_arguments.done",
@@ -2607,6 +2764,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                 d_chunks = tool_deltas_by_key.get(skey, {}).get(t_field)
                                                 if d_chunks is not None and "".join(d_chunks) != raw_v:
                                                     detail = f"SSE 工具 done 与增量 {t_field} 不一致"
+                                                    break
+                                                prev_pref = tool_prefix_by_key.get(skey, {}).get(t_field)
+                                                if prev_pref is not None and not raw_v.startswith(prev_pref):
+                                                    detail = f"SSE 工具 done 与快照 {t_field} 前缀冲突"
                                                     break
                                                 prev_v = tool_done_by_key.get(skey, {}).get(t_field)
                                                 if prev_v is not None and prev_v != raw_v:
@@ -2671,19 +2832,7 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             bad_snap = True
                                             break
                                         eff_id = iid if iid is not None else idx_to_item_id.get(pos)
-                                        if not _migrate_stream_content_key(
-                                            eff_id,
-                                            pos,
-                                            text_deltas_by_key,
-                                            text_seed_by_key,
-                                            text_done_by_key,
-                                            refusal_deltas_by_key,
-                                            refusal_seed_by_key,
-                                            refusal_done_by_key,
-                                            part_type_by_key,
-                                            tool_deltas_by_key,
-                                            tool_done_by_key,
-                                        ):
+                                        if not _migrate_stream_content_key(eff_id, pos, *stream_content_maps):
                                             detail = "非终态快照输出项增量归属冲突"
                                             bad_snap = True
                                             break
@@ -2693,8 +2842,18 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                         already_finalized = (
                                             eff_id is not None and eff_id in prev_finalized_ids
                                         ) or (pos in prev_finalized_indices)
+                                        skey_snap = _canon_stream_key(eff_id, pos)
+                                        if not _record_and_check_tool_meta(
+                                            skey_snap,
+                                            it,
+                                            tool_meta_by_key,
+                                            require_match_complete=(it.get("status") == "completed"),
+                                        ):
+                                            detail = "非终态快照工具元数据冲突"
+                                            bad_snap = True
+                                            break
                                         if not _item_matches_streamed_content(
-                                            _canon_stream_key(eff_id, pos),
+                                            skey_snap,
                                             it,
                                             text_deltas_by_key,
                                             text_done_by_key,
@@ -2702,10 +2861,32 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                             refusal_done_by_key,
                                             tool_deltas_by_key,
                                             tool_done_by_key,
+                                            part_type_by_key,
+                                            text_prefix_by_key,
+                                            refusal_prefix_by_key,
+                                            tool_prefix_by_key,
                                         ):
                                             detail = "非终态快照输出项与流式增量不一致"
                                             bad_snap = True
                                             break
+                                        if not already_done and it.get("status") != "completed":
+                                            if not _record_snapshot_prefixes(
+                                                skey_snap,
+                                                it,
+                                                part_type_by_key,
+                                                text_prefix_by_key,
+                                                text_snap_seed_by_key,
+                                                refusal_prefix_by_key,
+                                                refusal_snap_seed_by_key,
+                                                tool_prefix_by_key,
+                                                tool_snap_seed_by_key,
+                                                text_deltas_by_key,
+                                                refusal_deltas_by_key,
+                                                tool_deltas_by_key,
+                                            ):
+                                                detail = "非终态快照输出项前缀回退或冲突"
+                                                bad_snap = True
+                                                break
                                         already_comp_sub = (
                                             eff_id is not None and eff_id in completed_sub_item_ids
                                         ) or (pos in completed_sub_item_indices)
