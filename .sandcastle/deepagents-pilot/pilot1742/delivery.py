@@ -122,12 +122,15 @@ class Journal:
 
     def converge(self, effect: str, probe: Callable[[], EffectResult | None], send: Callable[[], None], *,
                  idempotent: bool, what: dict[str, Any], prepare: Callable[[], None] | None = None,
+                 unbound_readback: Callable[[], Exception] | None = None,
                  crash: Callable[[str], None] = lambda _p: None) -> EffectResult:
         record = self.load(effect)
         if record is not None and record["state"] == "done":
             return record["result"]
         found = probe()
         if found is not None:
+            if unbound_readback is not None and (record is None or record["state"] != "pending"):
+                raise unbound_readback()
             self._save(effect, {"state": "done", "result": found, "recovered": record is not None, "what": what})
             return found
         if record is not None and record["state"] == "pending" and not idempotent:

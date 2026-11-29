@@ -666,7 +666,8 @@ class Sweep:
             return "stale-pr"
         return None
 
-    def launch_order(self, pulls: list[dict[str, Any]], busy: set[int]) -> list[dict[str, Any]]:
+    def launch_order(self, pulls: list[dict[str, Any]], busy: set[int],
+                     actions: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """审查派发的先后（并发上限内谁先拿到名额）。只改先后，不改每个 PR 派不派、怎么审。
         1. 当前 head 能沿用同 patch_id/policy/contract 的已发布 PASS 的（ExternalReview.would_reuse，约 1 分钟、不调模型）；
         2. 其余按 head 提交的 committer 时间从新到旧；
@@ -692,8 +693,8 @@ class Sweep:
                         "head_ref": pr["head"]["ref"], "head_sha": pr["head"]["sha"]}):
                     return 0, -pushed.timestamp(), number
             except SourceUnreadable as error:
-                error.pr_number = number
-                raise
+                actions.append({"pr": number, "head": pr["head"]["sha"], "action": "reuse-priority-unavailable",
+                                "reason": str(error)})
             except Exception:  # 本地沿用证据只决定优先级；不能被当成远端挂载证据。
                 pass
             return (2 if pushed < self.now() - STALE_PUSH else 1), -pushed.timestamp(), number
@@ -814,6 +815,7 @@ class Sweep:
                                for old in registered):
             return "needs-reconcile", {"reason": "PR 有未封存的旧登记；须先运行 seal-legacy，禁止新登记"}
         if row is not None and (row["outcome"] or {}).get("publication"):
+            # registration_status 已对独立水位校验全部提交；远端回读不能弥补缺失的新登记。
             if _publication_binding(row) == confirmed_publication:
                 return "done", None
             return "needs-reconcile", {"run_id": row["target"]["run_id"],
@@ -920,7 +922,7 @@ class Sweep:
             held: list[int] = []
             publisher = self.publisher()
             bindings = self._diagnostic_bindings(actions, publisher) if self.auto_merge else None
-            for pr in self.launch_order(pulls, busy):
+            for pr in self.launch_order(pulls, busy, actions):
                 number, head = pr["number"], pr["head"]["sha"]
                 entry = {"pr": number, "head": head}
                 affected = number

@@ -1546,6 +1546,10 @@ def _historical_target(lane, path, record):
     i = record["registration_seq"] - 1
     saved["reservations"][i] = module._compact_reservation(record)
     saved["commits"][i] = module._registration_commit(record, path.read_bytes())
+    # 历史版本的锚点只绑定预留；不能用新锚点替改写过的原件背书。
+    anchor = lane._waterline_path(record["pr_number"])
+    saved["waterline"] = lane._waterline(record["pr_number"], saved["reservations"])
+    module._save(anchor, saved["waterline"])
     module._save(ledger, saved)
 
 
@@ -1769,10 +1773,14 @@ def test_ctrl_c_during_concurrent_review_returns_without_waiting_for_receipts(la
             os.killpg(json.loads(process.read_text())["pid"], signal.SIGKILL)
 
 
-def _dispatched_without_receipt(folder, model, run_id):
+def _dispatched_without_receipt(folder, model, target):
     worker = folder / model
     worker.mkdir(parents=True, exist_ok=True)
-    (worker / "launch.json").write_text(json.dumps({"run_id": run_id, "model": model, "launch_id": "x"}))
+    module._save(worker / "launch.json", {
+        "run_id": target.run_id, "pr_number": target.pr_number, "model": model, "launch_id": "x", "mode": "review",
+        "head_sha": target.head_sha, "base_sha": target.base_sha, "merge_base_sha": target.merge_base_sha,
+        "controller_code_head": target.controller_code_head, "target": asdict(target),
+    })
     (worker / "process.json").write_text(json.dumps({"pid": 2 ** 22 + 7, "launch_id": "x"}))  # 监督进程已不在
 
 
@@ -1784,7 +1792,7 @@ def test_interleave_resume_adopts_dispatched_second_reviewer_after_first_failed(
     real = lane.run_review
     def first_only(t, model, f):
         if model == MODELS[1]:
-            _dispatched_without_receipt(f, model, t.run_id)
+            _dispatched_without_receipt(f, model, t)
             raise module.EffectPending("模拟：次位已派发，控制器中断")
         return real(t, model, f)
     monkeypatch.setattr(lane, "run_review", first_only)
@@ -1802,7 +1810,7 @@ def test_interleave_outcome_with_unfinished_dispatched_reviewer_never_counts_as_
     first = lane.review_pr(1810)
     second = lane.target(1810, 2)
     folder = lane.state_root / "runs" / second.key
-    _dispatched_without_receipt(folder, MODELS[1], second.run_id)
+    _dispatched_without_receipt(folder, MODELS[1], second)
     (folder / "outcome.json").write_text(json.dumps({"run_id": second.run_id, "verdict": "FAILED", "state": "error",
         "target": first["target"], "reviews": [{"model": MODELS[0], "verdict": "FAILED"}]}))
     _advance_main(lane, env)
@@ -1825,7 +1833,7 @@ def test_prepared_but_never_dispatched_reviewer_does_not_keep_run_unsettled(lane
         "target": asdict(second), "reviews": [asdict(module.ReviewOutcome(MODELS[0], "FAILED", None, "prepare failed"))]}))
     row = next(r for r in lane.status(1810) if r["target"]["run_id"] == second.run_id)
     assert lane._settled(row)  # 未派发的 prepare 不让 run 永远处于未完结
-    _dispatched_without_receipt(folder, MODELS[1], second.run_id)
+    _dispatched_without_receipt(folder, MODELS[1], second)
     assert not lane._settled(next(r for r in lane.status(1810) if r["target"]["run_id"] == second.run_id))
 
 
@@ -3137,8 +3145,10 @@ def test_registration_syncs_ledger_before_run_directory_failure_and_never_reuses
     target = restarted.target(1810, 1)
     path = restarted.state_root / "runs" / target.key / "target.json"
     assert target.registration_seq == 2
-    assert calls[-8:] == [_inode(restarted.state_root), _inode(path.parent.parent), _inode(path), _inode(path.parent),
-                          _inode(restarted.state_root.parent), _inode(restarted.state_root), _inode(ledger), _inode(ledger.parent)]
+    anchor = restarted._waterline_path(1810)
+    assert calls[-10:] == [_inode(restarted.state_root), _inode(path.parent.parent), _inode(path), _inode(path.parent),
+                           _inode(restarted.state_root.parent), _inode(restarted.state_root), _inode(anchor),
+                           _inode(anchor.parent), _inode(ledger), _inode(ledger.parent)]
     assert module._read(ledger)["commits"] == [module._registration_commit(asdict(target), path.read_bytes())]
     assert restarted.registration_status(1810)[1] == {target.run_id: 2}
     assert restarted.target(1810, 2).registration_seq == 3
@@ -3196,6 +3206,7 @@ def test_complete_single_phase_ledger_migrates_without_rewriting_original(lane):
     path = lane.state_root / "runs" / first.key / "target.json"
     original = path.read_bytes()
     ledger = lane._registration_path(1810)
+    lane._waterline_path(1810).unlink()  # 单阶段原格式没有独立水位。
     module._save(ledger, {"legacy_seal": None, "reservations": [module._single_phase_reservation(asdict(first))]})
     assert lane.registration_status(1810)[1] == {first.run_id: 1}
     second = lane.target(1810, 2)
@@ -3495,3 +3506,215 @@ def test_r43_reuse_freezes_locked_waterline_and_stale_competitor(lane, env, monk
     assert result["verdict"] == "PASS"
     assert ("reused_from" in result, bool(checked)) == (loss == "none", loss == "none")
     assert len(result["reviews"]) == (0 if loss == "none" else 2)
+
+
+@pytest.mark.parametrize("cut", ["before-probe", "during-admission", "response-only", "unreadable"])
+def test_r45_lost_reuse_intent_does_not_adopt_or_replace_evidence(lane, env, monkeypatch, cut):
+    folder = _interrupt_before_reuse_success(lane, env, monkeypatch)
+    path = folder / "outcome.json"
+    saved = module._read(path)
+    target = ReviewTarget(**saved["target"])
+    reused = saved["reused_from"]["run_id"]
+    journal = folder / "effects" / "status-success.json"
+    response = folder / "status-success-response.json"
+
+    def terminal():
+        return lane.gateway.set_status(target.head_sha, CONTEXT, "success",
+                                       module._status_description(target, "success", reused))
+
+    if cut == "before-probe":
+        terminal()
+    elif cut == "during-admission":
+        real = lane.reuse_admission
+
+        def admit(target, source):
+            outcome = real(target, source)
+            terminal()  # 首次预检后才读得到既有写入。
+            return outcome
+
+        monkeypatch.setattr(lane, "reuse_admission", admit)
+    elif cut == "response-only":
+        module._save(response, module._success_receipt(target, 80, module._publisher(lane.gateway)))
+    else:
+        monkeypatch.setattr(lane.gateway, "statuses", lambda sha: (_ for _ in ()).throw(IdentityError("暂不可读")))
+
+    before = path.read_bytes()
+    sent = lane.gateway.sent.count("success")
+    with pytest.raises(module.PublicationNeedsReconcile, match="须对账"):
+        lane.review_pr(1810, expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                       expected_run_id=target.run_id, publish_only=True)
+    assert lane.gateway.sent.count("success") == sent + (cut == "during-admission")
+    assert path.read_bytes() == before and not journal.exists()
+    assert lane.publication_needs_reconcile(asdict(target))
+
+
+def test_r45_missing_original_reuse_journal_after_actual_success(lane, env, monkeypatch):
+    lane.review_pr(1810)
+    _advance_main(lane, env)
+
+    def crash():
+        if lane.gateway.sent[-1] == "success":
+            raise KeyboardInterrupt
+
+    lane.gateway.after_write = crash
+    with pytest.raises(KeyboardInterrupt):
+        lane.review_pr(1810)
+    lane.gateway.after_write = None
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "outcome.json"
+    saved = module._read(path)
+    journal = folder / "effects" / "status-success.json"
+    assert "publication" not in saved and module._read(journal)["state"] == "pending"
+    assert lane.gateway.statuses(target.head_sha)[0]["state"] == "success"
+    journal.unlink()
+    sent = list(lane.gateway.sent)
+
+    save = module._save
+
+    def interrupt(path, record):
+        if path.name == "target.json":
+            raise KeyboardInterrupt  # 新预留留在账中；如果重新枚举，水位已不同。
+        save(path, record)
+
+    with monkeypatch.context() as cut:
+        cut.setattr(module, "_save", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            lane.target(1810, 2)
+    assert module._read(lane._waterline_path(1810))["max_reserved_seq"] > saved["registration_evidence"]["max_reserved_seq"]
+
+    with pytest.raises(module.PublicationNeedsReconcile, match="缺原沿用发送意图"):
+        lane.review_pr(1810)
+    assert not journal.exists() and module._read(path) == saved
+    assert lane.gateway.sent == sent
+
+
+def test_r45_proven_unsent_reuse_can_still_publish(lane, env, monkeypatch):
+    folder = _interrupt_before_reuse_success(lane, env, monkeypatch)
+    saved = module._read(folder / "outcome.json")
+    result = lane.review_pr(1810)
+    assert result["run_id"] == saved["run_id"]
+    assert result["publication"]["state"] == "success" and result["reviews"] == []
+    assert lane.gateway.sent == ["pending", "success"] * 2
+
+
+@pytest.mark.parametrize("entry", ["initial", "resume"])
+@pytest.mark.parametrize("damage", ["pr_number", "target", "model"])
+def test_r45_direct_aggregate_requires_both_worker_bindings(lane, monkeypatch, entry, damage):
+    current = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / current.key
+    worker = folder / MODELS[0]
+    save = module._save
+
+    def corrupt(record):
+        if damage == "pr_number":
+            return {**record, "pr_number": 1811}
+        if damage == "target":
+            return {**record, "target": {**record["target"], "pr_number": 1811}}
+        return {**record, "model": MODELS[1]}
+
+    if entry == "initial":
+        def corrupt_launch(path, record):
+            save(path, corrupt(record) if path == worker / "launch.json" else record)
+
+        monkeypatch.setattr(module, "_save", corrupt_launch)
+    else:
+        def crash(path, record):
+            if path == folder / "outcome.json":
+                raise KeyboardInterrupt
+            save(path, record)
+
+        with monkeypatch.context() as cut:
+            cut.setattr(module, "_save", crash)
+            with pytest.raises(KeyboardInterrupt):
+                lane.review_pr(1810)
+        assert all((folder / model / "receipt.json").exists() for model in MODELS)
+        path = worker / ("launch.json" if damage == "model" else "receipt.json")
+        save(path, corrupt(module._read(path)))
+
+    with pytest.raises(module.OutcomeNeedsReconcile, match="绑定不符"):
+        lane.review_pr(1810)
+    assert lane.gateway.sent == ["pending"]
+    assert not (folder / "outcome.json").exists()
+    assert module._read(folder / "outcome-reconcile.json")["run_id"] == current.run_id
+    assert lane.status(1810)[0]["needs_reconcile"]
+
+
+@pytest.mark.parametrize("trace", ["none", "publication", "intent-success", "intent-failure", "response"])
+def test_r45_earlier_same_patch_stale_requires_zero_terminal_traces(lane, env, trace):
+    stale = _legacy_auth_stale(lane)
+    path = stale / "outcome.json"
+    outcome = module._read(path)
+    assert outcome["verdict"] == "STALE" and "publication" not in outcome
+    if trace == "publication":
+        module._save(path, {**outcome, "publication": {"state": "success", "id": 4}})
+    elif trace.startswith("intent-"):
+        state = trace.removeprefix("intent-")
+        module._save(stale / "effects" / f"status-{state}.json",
+                     {"state": "pending", "what": {"target": outcome["target"], "state": state}})
+    elif trace == "response":
+        module._save(stale / "status-success-response.json", {"run_id": outcome["run_id"], "status_id": 4})
+
+    _advance_main(lane, env)
+    original = lane.review_pr(1810)
+    assert original["verdict"] == "PASS" and len(original["reviews"]) == 2
+    _advance_main(lane, env)
+    result = lane.review_pr(1810)
+    if trace == "none":
+        assert result["reused_from"]["run_id"] == original["run_id"]
+    else:
+        assert "reused_from" not in result and len(result["reviews"]) == 2
+
+
+def test_r45_readonly_legacy_waterline_and_upgrade_require_complete_history(lane):
+    first = lane.target(1810, 1)
+    ledger_path = lane._registration_path(1810)
+    anchor = lane._waterline_path(1810)
+    ledger = module._read(ledger_path)
+    ledger["waterline"] = lane._waterline(1810, ledger["reservations"])
+    module._save(anchor, ledger["waterline"])
+    module._save(ledger_path, ledger)
+    assert lane.status(1810)[0]["target"]["run_id"] == first.run_id
+    assert module._read(anchor) == ledger["waterline"]
+
+    lane.target(1810, 2)
+    upgraded = module._read(anchor)
+    assert upgraded["committed_count"] == 2
+    ledger = module._read(ledger_path)
+    assert ledger["waterline"] == upgraded
+
+    # 旧格式有空号时，不能证明该号从未提交。
+    ledger["waterline"] = lane._waterline(1810, ledger["reservations"])
+    lost = ReviewTarget(**ledger["reservations"][-1]["target"])
+    (lane.state_root / "runs" / lost.key / "target.json").unlink()
+    ledger["commits"].pop()
+    module._save(anchor, ledger["waterline"])
+    module._save(ledger_path, ledger)
+    with pytest.raises(module.NeedsReconcile):
+        lane.status(1810)
+
+
+def test_r45_registration_commit_anchor_ahead_requires_explicit_reconcile(lane, monkeypatch):
+    first = lane.target(1810, 1)
+    ledger = lane._registration_path(1810)
+    anchor = lane._waterline_path(1810)
+    save = module._save
+
+    def interrupt(path, record):
+        if path == ledger and len(record["commits"]) == 2:
+            assert module._read(anchor)["committed_count"] == 2
+            raise KeyboardInterrupt
+        save(path, record)
+
+    with monkeypatch.context() as cut:
+        cut.setattr(module, "_save", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            lane.target(1810, 2)
+    before = module._read(anchor)
+    last = module._read(ledger)["reservations"][-1]["run_id"]
+    with pytest.raises(module.NeedsReconcile):
+        lane.status(1810)
+    assert lane.reconcile(last, "核实未派发、未发布")["run_id"] == last
+    assert module._read(anchor) == before
+    assert lane.registration_status(1810)[1] == {first.run_id: 1, last: 2}
+    assert not lane.gateway.sent

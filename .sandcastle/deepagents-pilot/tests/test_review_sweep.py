@@ -3892,3 +3892,69 @@ def test_r44_resume_claim_is_durable_before_any_external_effect(lane, monkeypatc
     else:
         assert events == ["file", "directory", "send", "review", "send"]
         assert lane.gateway.sent == ["pending", "success"]
+
+
+def test_r45_committed_registration_cannot_rollback_to_reservation(lane, monkeypatch, tmp_path):
+    ext = module.external_review
+    original = lane.review_pr(1810)
+    ledger = lane._registration_path(1810)
+    anchor = lane._waterline_path(1810)
+    save = ext._save
+    reserved = []
+
+    def snapshot(path, record):
+        save(path, record)
+        if path == ledger and len(record["reservations"]) == 2 and len(record["commits"]) == 1:
+            reserved.append(path.read_bytes())
+
+    def quota():
+        raise _external_review.EffectPending("quota-paused")
+
+    with monkeypatch.context() as cut:
+        cut.setattr(ext, "_save", snapshot)
+        cut.setattr(lane, "admit_quota", quota)
+        with pytest.raises(_external_review.EffectPending, match="quota-paused"):
+            lane.review_pr(1810, 2)
+    [backed_up_ledger] = reserved
+    new_target = ReviewTarget(**module._read(ledger)["reservations"][-1]["target"])
+    assert module._read(ledger)["commits"][-1]["run_id"] == new_target.run_id
+    assert lane.gateway.sent == ["pending", "success"]
+    assert lane.gateway.statuses(new_target.head_sha)[0]["id"] == original["publication"]["id"]
+    (lane.state_root / "runs" / new_target.key).rename(tmp_path / "second-run")
+    ledger.write_bytes(backed_up_ledger)
+    watermark = anchor.read_bytes()
+
+    with monkeypatch.context() as readonly:
+        fsync_calls = _external_review._track_fsync(readonly)
+        with pytest.raises(ext.NeedsReconcile, match="独立水位"):
+            lane.status(1810)
+        assert not fsync_calls and ledger.read_bytes() == backed_up_ledger and anchor.read_bytes() == watermark
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    assert not host.spawned and lane.gateway.sent == ["pending", "success"]
+
+
+def test_r45_old_head_timeout_affects_only_reuse_priority(lane, env, monkeypatch):
+    previous = lane.review_pr(1810)
+    old_head = previous["target"]["head_sha"]
+    _external_review._advance_main(lane, env)
+    github = FakeGitHub(lane)
+    github.committed[lane.gateway.pr["head"]["sha"]] = _ago(10)
+    _pull_pushed(lane, github, 1811, 1)
+    offline = copy.copy(lane)  # sweep 用只读历史，GitHub 替身仍保留独立网关。
+    offline.gateway = None
+    sweep, host, _ = make(offline, github=github, run=False, max_running=1)
+    reads = []
+
+    def read(head):
+        reads.append(head)
+        assert head == old_head
+        raise SourceUnreadable("github (old head statuses)", TimeoutError())
+
+    monkeypatch.setattr(offline, "reuse_readback", read)
+    actions = sweep.tick()
+    [diagnostic] = [row for row in actions if row["action"] == "reuse-priority-unavailable"]
+    assert diagnostic["pr"] == 1810 and "old head statuses" in diagnostic["reason"]
+    assert acts(actions, 1810) == ["reuse-priority-unavailable", "queued"]
+    assert launched(actions) == [1811] and [p[0] for p in host.spawned] == [1811]
+    assert reads == [old_head] and not github.calls
