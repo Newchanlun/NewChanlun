@@ -89,9 +89,18 @@ _fm_try_toolchain() {
   version=$lean_version
 }
 
+_fm_on_store() {
+  local entry=$1 physical device
+  physical=$(cd -P -- "$entry" 2>/dev/null && pwd -P) || return 1
+  case "$physical" in "$store_real"/*) ;; *) return 1 ;; esac
+  device=$(/usr/bin/stat -f %d "$physical") || return 1
+  [ "$device" = "$store_dev" ]
+}
+
 _fm_setup() {
   local script=$1 root lake store target actual version hash pin ver elan_home elan_bin tc_bin
   local rest part physical new_path tmp_dir private_tmp= CDPATH=
+  local volume store_real store_dev system_dev entry
   local -a forbidden
   root=$(cd -P -- "$(/usr/bin/dirname -- "$script")/.." && pwd -P) || return 1
   forbidden=("$root")
@@ -157,15 +166,37 @@ _fm_setup() {
   target=
   case $(/usr/bin/uname -s) in
     Darwin)
-      store=/Volumes/AgentStorage/fm
-      if [ ! -d /Volumes/AgentStorage ] ||
-         [ "$(/usr/bin/stat -f %d /Volumes/AgentStorage)" = "$(/usr/bin/stat -f %d /System/Volumes/Data)" ]; then
+      volume=/Volumes/AgentStorage
+      if [ ! -d "$volume" ] || [ -L "$volume" ] ||
+         ! store_real=$(cd -P -- "$volume" && pwd -P) ||
+         ! store_dev=$(/usr/bin/stat -f %d "$store_real") ||
+         ! system_dev=$(/usr/bin/stat -f %d /System/Volumes/Data) ||
+         [ -z "$store_dev" ] || [ -z "$system_dev" ] || [ "$store_dev" = "$system_dev" ]; then
         printf '%s\n' 'FM: AgentStorage 未挂载在独立卷上。' >&2
         return 1
       fi
+      store=$volume/fm
       hash=$(printf '%s' "$root" | PATH=/usr/bin:/bin /usr/bin/shasum -a 256 | /usr/bin/cut -c1-16) || return 1
       target=$store/lake/${root##*/}-$hash
       tmp_dir=$store/tmp
+      # 任何写入之前，逐级核对已有路径；-L 单独挡住悬空链接。
+      for entry in "$store" "$tmp_dir" "$store/lake" "$target"; do
+        if [ -L "$entry" ] || { [ -e "$entry" ] && ! _fm_on_store "$entry"; }; then
+          printf 'FM: AgentStorage 写入目录必须是独立卷内的真实目录：%s\n' "$entry" >&2
+          return 1
+        fi
+      done
+      if [ -L "$lake" ] || [ -e "$lake" ]; then
+        if [ ! -L "$lake" ] || [ "$(/usr/bin/readlink "$lake")" != "$target" ]; then
+          printf 'FM: %s 必须是指向 %s 的符号链接；原件未修改。\n' "$lake" "$target" >&2
+          return 1
+        fi
+        # 已有合法链接允许目标尚未创建；可解析时须在独立卷内。
+        if [ -e "$target" ] && ! _fm_on_store "$lake"; then
+          printf 'FM: 缓存路径不在 AgentStorage 独立卷内：%s\n' "$lake" >&2
+          return 1
+        fi
+      fi
       ;;
     Linux)
       if [ -n "${FM_TMPDIR:-}" ]; then
@@ -203,11 +234,15 @@ _fm_setup() {
   tmp_dir=$(cd -P -- "$tmp_dir" && pwd -P) || return 1
   if [ -n "$target" ]; then
     /bin/mkdir -p -- "$target" || return 1
+    if ! _fm_on_store "$tmp_dir" || ! _fm_on_store "$target"; then
+      printf 'FM: 临时目录或缓存目标不在 AgentStorage 独立卷内。\n' >&2
+      return 1
+    fi
     if [ ! -L "$lake" ] && [ ! -e "$lake" ]; then
       /bin/ln -s -- "$target" "$lake" || return 1
     fi
-    if [ ! -L "$lake" ] || [ "$(/usr/bin/readlink "$lake")" != "$target" ]; then
-      printf 'FM: %s 必须是指向 %s 的符号链接；原件未修改。\n' "$lake" "$target" >&2
+    if ! _fm_on_store "$lake"; then
+      printf 'FM: 缓存路径不在 AgentStorage 独立卷内：%s\n' "$lake" >&2
       return 1
     fi
   fi
@@ -231,10 +266,10 @@ _fm_setup() {
 }
 
 if _fm_setup "$_fm_script"; then
-  unset -f _fm_setup _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_entry
+  unset -f _fm_setup _fm_on_store _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_entry
   unset _fm_script
 else
-  unset -f _fm_setup _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_entry
+  unset -f _fm_setup _fm_on_store _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_entry
   unset _fm_script
   return 1
 fi

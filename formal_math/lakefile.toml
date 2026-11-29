@@ -31,4 +31,4 @@ globs = ["ChanChallenge.+"]
 
 [[lean_lib]]
 name = "ChanExplore"
-globs = ["ChanExplore.+"]
+globs = ["ChanExplore.*"]

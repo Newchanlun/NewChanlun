@@ -2,7 +2,7 @@
 """runner/run.py 的自测：现造小 git 仓库，经新入口跑整条流水线，断言整次运行的退出码、红码集合与输出协议。
 
 用法：selftest.py --packages <依赖目录> [--jobs N] [--only 子串] [--cases S1,E2,…] [--skip-corpus] [--discover]
-      selftest.py --packages <依赖目录> --mutants [--jobs N]
+      selftest.py --packages <依赖目录> --mutants [--jobs N] [--cases S1,U2,…]
 - 骨架用例（S*、E*、H*、D*、A*）：见 README「自测」。每次运行都另核对输出协议（`protocol()`）。
 - 单元自测（U1）：第 4 类豁免的判定函数，测试设施自建最小 Lean 包，不经过流水线；与流水线自测分开报数。
 - 语料用例：`fixtures.tsv` 里每个标了期望的旧夹具。`--discover` 不断言实测结果是否符合表格，只报告观测结果；
@@ -356,6 +356,18 @@ else:
         probe(ctx, "build" if build else cmd[1], binds, env, cwd, premount)
     if mode.startswith("sig-") and cmd[0] == getattr(ctx, "auditor", None) and cmd[1] == mode[4:]:
         return orig(ctx, ["/bin/sh", "-c", "kill -KILL $$"], binds, env, cwd, *a, **k)
+    if build and mode == "build-module-limit":
+        raise run.Fault("PROBE", "build", "模块已超限仍启动了沙箱")
+    if cmd[0] == getattr(ctx, "auditor", None) and cmd[1] == "env":
+        if mode == "candidate-lock-limit":
+            raise run.Fault("PROBE", "env", "候选锁已超限仍启动了审计器")
+        if mode.startswith("lock-red-budget:"):
+            from types import SimpleNamespace
+            shared = mode.endswith("-shared")
+            rows = [["finding", "3", "formal_math/Chan.lean", "x", "ENV_TEST", "缠" * 500]] if shared else []
+            rows.append(["result", "env", "red" if shared else "green", len(ctx.modules)])
+            return SimpleNamespace(stdout=b"".join(json.dumps(row).encode() + b"\n" for row in rows),
+                                   returncode=int(shared))
     p = orig(ctx, cmd, binds, env, cwd, *a, **k)
     if cmd[0] != getattr(ctx, "auditor", None):
         return p
@@ -542,6 +554,17 @@ if mode == "late-signal":
         return ok
     run.finish = finish
 steps = list(run.STEP_FUNCS)
+if mode == "build-module-limit":
+    def limited_build(ctx):
+        run.BUILD_LAKE_MAX_INODES = len(ctx.modules) - 1
+        return run.step_build(ctx)
+    steps[5] = limited_build
+if mode == "candidate-lock-limit":
+    run.ENV_MAX_LOCK_ROWS = 1
+if mode.startswith("lock-red-budget:count"):
+    run.ENV_MAX_REDS = 1
+if mode.startswith("lock-red-budget:bytes"):
+    run.ENV_MAX_RED_BYTES = 1600
 if mode.startswith("header-red-"):
     if mode == "header-red-budget":
         run.HEADER_MAX_RED_BYTES = 7000
@@ -2380,6 +2403,73 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
                 r["steps"][-1:] == [("7", "env", "FAULT")] and "锁行超过 1 条" in r["err"])
         return check("S73 第 7 步锁行超条数：ENV_LIMIT 退 2，未读后续非法 JSON", good, r)
 
+    @case("S74")
+    def _():
+        # 用真实配置，不让 template().lakefile() 随新增的模块自动改 glob。
+        paths = ("Chan.lean", "Chan/Smoke.lean", "ChanTest/Probe.lean", "ChanDyn/BuildAnchor.lean",
+                 "ChanChallenge/BuildAnchor.lean", "ChanExplore/BuildAnchor.lean", "ChanExplore.lean")
+        real = {**trusted_files(), **{"formal_math/" + rel: read(os.path.join(FM, rel)) for rel in
+                                    (*CONFIG_NAMES, *paths, "statement-lock.json")}}
+        base = s.repo.commit(real)
+        root = "formal_math/ChanExplore.lean"
+        head = s.repo.commit({**real, root: real[root] + b"\n-- Standalone proof-root change.\n"}, base)
+        r = s.run("S74-real-lake-explore-root", head, base=base, keep=True)
+        try:
+            lake = os.path.join(r["work"], "audited", ".lake", "build", "lib", "lean")
+            mods = os.path.join(r["work"], "step6", "mods.txt")
+            helper = read(os.path.join(r["work"], "step6", "helper.py"))
+            stems = {p.removesuffix(".lean") for p in paths}
+            good = (r["rc"] == 0 and r["steps"][-2:] == [("6", "build", "GREEN"), ("7", "env", "GREEN")] and
+                    all(os.path.isfile(os.path.join(lake, stem + ".olean")) for stem in stems) and
+                    read(os.path.join(r["work"], "audited", "lakefile.toml")) == real["formal_math/lakefile.toml"])
+            ok = check("S74 真实 Lake 配置：proof 修改无入边的 ChanExplore.lean，7 个 .olean，七步全绿", good, r)
+            compact = (os.path.isfile(mods) and os.stat(mods).st_mode & 0o777 == 0o444 and
+                       sorted(read(mods).decode().splitlines()) == sorted(stems) and
+                       not any(stem.encode() in helper for stem in stems))
+            return check("S74 只读模块清单逐模块一行；第 6 步辅助器没有内嵌模块产物路径", compact, r) and ok
+        finally:
+            rmtree(r["work"])
+
+    @case("S75")
+    def _():
+        r = s.run("S75-build-module-limit", lite_green, lite=True, mode="build-module-limit", keep=True)
+        try:
+            good = (r["rc"] == 2 and r["faults"] == ["BUILD_DISK_LIMIT"] and not r["reds"] and
+                    r["steps"][-1:] == [("6", "build", "FAULT")] and "超过 .lake inode 上限" in r["err"] and
+                    not any(os.path.lexists(os.path.join(r["work"], rel)) for rel in ("step6", "audited/.lake")))
+            return check("S75 模块数超过 inode 硬限，退 2 且不准备沙箱或产物路径", good, r)
+        finally:
+            rmtree(r["work"])
+
+    @case("S76")
+    def _():
+        head = s.lite({"formal_math/statement-lock.json": b'{"first": "a", "second": "b"}'})
+        r = s.run("S76-candidate-lock-limit", head, branch="decl/lock", lite=True, mode="candidate-lock-limit", keep=True)
+        try:
+            good = (r["rc"] == 2 and r["faults"] == ["ENV_LIMIT"] and not r["reds"] and
+                    r["steps"][-1:] == [("7", "env", "FAULT")] and
+                    "ENV_LIMIT formal_math/statement-lock.json 候选锁条目超过 1 条" in r["err"] and
+                    not os.path.exists(os.path.join(r["work"], "trusted", "env-manifest.json")))
+            return check("S76 候选锁超过条目上限：第 7 步退 2，未生成清单或启动审计器", good, r)
+        finally:
+            rmtree(r["work"])
+
+    @case("S77")
+    def _():
+        ok = True
+        for kind, detail in (("count", "超过 1 条"), ("bytes", "共超过 1600 字节")):
+            for shared in (False, True):
+                lock = json.dumps({("缠" * 600) + str(i): "stale" for i in range(1 if shared else 2)}).encode()
+                head = s.lite({"formal_math/statement-lock.json": lock})
+                variant = kind + ("-shared" if shared else "")
+                r = s.run("S77-lock-red-budget", head, branch="decl/lock", lite=True, mode="lock-red-budget:" + variant)
+                good = (r["rc"] == 2 and r["faults"] == ["ENV_LIMIT"] and not r["reds"] and
+                        r["steps"][-1:] == [("7", "env", "FAULT")] and "ENV_LIMIT env 环境诊断" + detail in r["err"])
+                ok = check("S77 锁差异诊断超过%s预算%s：第 7 步退 2" %
+                           ("条数" if kind == "count" else "UTF-8 字节", "（与审计器共用）" if shared else ""),
+                           good, r) and ok
+        return ok
+
     @case("S54")
     def _():
         r = s.run("S54-shape-plan", lite_green, lite=True, extra=["--until", "3"], keep=True)
@@ -3232,7 +3322,7 @@ sys.exit(mod["main"](sys.argv[3:]))
         gl = step.__globals__
         search = []
 
-        def auditor(_ctx, _command, _binds, env, _timeout):
+        def auditor(_ctx, _command, _binds, env, _timeout, *, env_budget):
             search.append(env["LEAN_PATH"].split(":"))
             return [], {}
 
@@ -3355,7 +3445,7 @@ else:
             data = b"\n".join(row if isinstance(row, bytes) else json.dumps(row).encode() for row in rows) + b"\n"
             gl["sandbox"] = lambda *_: SimpleNamespace(stdout=data, returncode=rc)
             try:
-                return audit(ctx, "env", [], {}, 1)
+                return audit(ctx, "env", [], {}, 1, env_budget=gl["EnvBudget"]())
             except gl["Fault"] as f:
                 return f.args
 
@@ -3395,6 +3485,61 @@ else:
         return good
 
     cases.append(("U14", u14))
+
+    def u15():
+        r = runpy.run_path(RUN)
+        mods, dirs = r["artifact_layout"](SimpleNamespace(modules=["Chan", "Chan.Base", "Chan.Thm.X", "ChanExplore"]))
+        # 旧集合语义作对照：逐模块展开只发生在这份小夹具里。
+        lib, ir = "build/lib/lean/", "build/ir/"
+        files = ({lib + m + s for m in mods for s in r["LIB_SUFFIXES"]} |
+                 {ir + m + s for m in mods for s in r["IR_SUFFIXES"]})
+        unknown = {p + m + suffix for p in (lib, ir) for m in ("Chan/Base", "Chan/Unknown", "Chan/Thm/X")
+                   for suffix in ("", ".x.olean", ".olean.private.extra", ".x.c.hash", ".c.o.export", ".olean", ".c")}
+        good = (mods == {"Chan", "Chan/Base", "Chan/Thm/X", "ChanExplore"} and
+                {lib + "Chan/Thm", ir + "Chan/Thm"} <= dirs and
+                {rel for rel in files | unknown if r["artifact_file"](rel, mods)} == files)
+        os.write(1, ("%s\tU15 紧凑产物判定与旧集合相同：多段后缀、额外点、未知模块、错误目录\n" %
+                     ("通过" if good else "失败")).encode())
+        return good
+
+    cases.append(("U15", u15))
+
+    def u16():
+        compare = runpy.run_path(RUN)["compare_lock"]
+        gl = compare.__globals__
+        big = "缠" * 600
+        expect = {"same": "ok", "changed": "old", "removed": "old", big: "old"}
+
+        class Actual(dict):
+            def __getitem__(self, key):
+                if key == big:
+                    raise AssertionError("已超限仍在比较其余键")
+                return super().__getitem__(key)
+
+        actual = {"same": ("Chan.Defs.X", "ok"), "changed": ("Chan.Defs.X", "new"),
+                  "unlisted": ("Chan.Defs.X", "new")}
+        budget = gl["EnvBudget"]()
+        reds = compare(expect, actual, budget)
+        good = reds[:3] == [
+            ("LOCK_CHANGED", "formal_math/Chan/Defs/X.lean:changed", "现算 new"),
+            ("LOCK_REMOVED", "formal_math/statement-lock.json:removed", "锁定声明不在环境中"),
+            ("LOCK_UNLISTED", "formal_math/Chan/Defs/X.lean:unlisted", "现算 new")]
+        good = (good and len(reds) == 4 and reds[-1][0] == "LOCK_REMOVED" and len(reds[-1][1]) == gl["LIMIT"] and
+                reds[-1][1].endswith("…") and budget.red_bytes == sum(len(x.encode()) for row in reds for x in row))
+        gl["ENV_MAX_REDS"], gl["ENV_MAX_RED_BYTES"] = len(reds), budget.red_bytes
+        good = compare(expect, actual, gl["EnvBudget"]()) == reds and good
+        gl["ENV_MAX_REDS"] = 1
+        try:
+            compare(expect, Actual({**actual, big: ("Chan.Defs.X", "new")}), gl["EnvBudget"]())
+        except gl["Fault"] as exc:
+            good = good and exc.args[:2] == ("ENV_LIMIT", "env")
+        else:
+            good = False
+        os.write(1, ("%s\tU16 三类锁差异、名称限长、按保留的 UTF-8 字节计费、超限时不再比后续键\n" %
+                     ("通过" if good else "失败")).encode())
+        return good
+
+    cases.append(("U16", u16))
     return cases
 
 
@@ -3588,7 +3733,7 @@ MUTANTS = [
     ("目录模式异常或列不出时跳过", RUNNER,
      [('return red("ARTIFACT_FORM", rel, "目录模式 %o 不合（属主须可读写进入，不许特殊位）" % mode)', "return"),
       ('return red("ARTIFACT_FORM", rel, "目录列不出")', "return")], "S20"),
-    ("去掉 NO_ARTIFACT", RUNNER, [('if "build/lib/lean/%s.olean" % "/".join(m) not in good:', "if False:")], "S21"),
+    ("去掉 NO_ARTIFACT", RUNNER, [('if "build/lib/lean/%s.olean" % stem not in good:', "if False:")], "S21"),
     ("信号死亡不归入无法判定", RUNNER, [("if p.returncode >= 128 or p.returncode < 0:", "if p.returncode < 0:")], "S18"),
     ("信号判定只对第 6 步构建生效（R5b）", RUNNER,
      [("if p.returncode >= 128 or p.returncode < 0:", 'if tag == "build" and (p.returncode >= 128 or p.returncode < 0):')],
@@ -3798,8 +3943,10 @@ MUTANTS = [
      [('{header_fragment(dst, LIMIT - 5)}', '{dst}'),
       ('{header_fragment(dst, half)} 间接导入 {header_fragment(target_found, half)}', '{dst} 间接导入 {target_found}')], "S51"),
     ("R10 不限制头部诊断总字节", RUNNER, [("if self.red_bytes > HEADER_MAX_RED_BYTES:", "if False:")], "S51"),
-    ("R10 头部诊断按字符而非 UTF-8 字节计费", RUNNER, [('self.red_bytes += sum(len(part.encode("utf-8")) for part in diagnostic)',
-       'self.red_bytes += sum(len(part) for part in diagnostic)')], "S51"),
+    ("R10 头部诊断按字符而非 UTF-8 字节计费", RUNNER,
+     [('self.red_bytes += sum(len(part.encode("utf-8")) for part in diagnostic)\n'
+       '        if self.red_bytes > HEADER_MAX_RED_BYTES:',
+       'self.red_bytes += sum(len(part) for part in diagnostic)\n        if self.red_bytes > HEADER_MAX_RED_BYTES:')], "S51"),
     ("R10 /dev/shm 可写", RUNNER, [('b"--remount-ro", b"/dev/shm",', '')], "S52"),
     ("R10 审计步骤 /tmp 可写", RUNNER, [('tmp_ro = [] if build else [b"--remount-ro", b"/tmp"]', 'tmp_ro = []')], "S52"),
     ("R10 第 6 步不巡检 /tmp inode", RUNNER,
@@ -3893,23 +4040,54 @@ MUTANTS = [
      [('                raise Fault("AUDITOR_OUTPUT", "env", "锁行无法解读")', '                continue')], "U14"),
     ("R15 环境层不拒绝重复声明", RUNNER, [("if name in locks:", "if False:")], "U14"),
     ("R15 环境层不限制锁条数", RUNNER, [("if len(locks) >= ENV_MAX_LOCK_ROWS:", "if False:")], "U14"),
-    ("R15 环境层不限制诊断字节", RUNNER, [("if red_bytes > ENV_MAX_RED_BYTES:", "if False:")], "U14"),
+    ("R15 环境层不限制诊断字节", RUNNER, [("if self.red_bytes > ENV_MAX_RED_BYTES:", "if False:")], "U14"),
     ("R15 环境层保留原始声明而不是摘要", RUNNER,
      [('locks[name] = (mod, hashlib.sha256(payload).hexdigest())', 'locks[name] = (mod, row[3])')], "U14"),
     ("R15 prlimit 未交接或 exec 失败仍按构建退出码判定", RUNNER, [('if ack != b"P":', "if False:")], "S57"),
     ("R15 启动回执描述符未设 FD_CLOEXEC", RUNNER, [('os.set_inheritable(fd, False)', 'os.set_inheritable(fd, True)')],
      "S57"),
+    ("R16 ChanExplore glob 漏掉根模块", "lakefile.toml",
+     [('globs = ["ChanExplore.*"]', 'globs = ["ChanExplore.+"]')], "S74"),
+    ("R16 第 6 步在辅助器源码里内嵌展开路径", RUNNER,
+     [('    mounts = [("mnt-tmp",', '    config += "FILES = %r\\n" % [p + m + s for m in layout[0] '
+       'for p, suffixes in ARTIFACT_SUFFIXES for s in suffixes]\n    mounts = [("mnt-tmp",')], "S74"),
+    ("R16 第 6 步不在启动前限制模块数", RUNNER,
+     [("if len(ctx.modules) > BUILD_LAKE_MAX_INODES:", "if False:")], "S75"),
+    ("R16 产物后缀允许多余的点", RUNNER,
+     [('return bool(dot) and stem in mod_paths and dot + tail in suffixes\n    return False\n\n\ndef artifact_reds',
+       'return bool(dot) and stem in mod_paths and any((dot + tail).endswith(s) for s in suffixes)\n'
+       '    return False\n\n\ndef artifact_reds')], "U15"),
+    ("R16 不限制候选锁条目数", RUNNER,
+     [("if len(expect) > ENV_MAX_LOCK_ROWS:", "if False:")], "S76"),
+    ("R16 环境诊断不限制条数", RUNNER,
+     [("if self.reds > ENV_MAX_REDS:", "if False:")], "S77"),
+    ("R16 锁差异不计入诊断预算", RUNNER,
+     [('budget.red(reds, (code, obj, header_fragment(detail)))', 'reds.append((code, obj, header_fragment(detail)))')],
+     "S77"),
+    ("R16 审计发现与锁差异各用一份预算", RUNNER,
+     [('compare_lock(expect, locks, budget)', 'compare_lock(expect, locks, EnvBudget())')], "S77"),
+    ("R16 锁差异只限字节、不先截断对象", RUNNER,
+     [('obj = header_fragment(prefix + header_fragment(name))', 'obj = prefix + name')], "U16"),
 ]
 
 
-def mutants(packages, jobs):
-    """在临时副本里逐一改弱，再以副本的自测跑相关骨架用例；副本未改弱时须全过，改弱后须失败。"""
+def mutants(packages, jobs, cases_filter=None):
+    """逐一改弱，并在同一组相关用例上核对对照版全过、弱化版失败。"""
+    chosen = set(cases_filter or ())
+    selected = [m for m in MUTANTS if cases_filter is None or set(m[3].split(",")) & chosen]
+    if not selected:
+        os.write(2, "没有与 --cases 匹配的弱化项\n".encode())
+        return 2
+    control_cases = (None if cases_filter is None else
+                     ",".join(dict.fromkeys(c for m in selected for c in m[3].split(","))))
     top = tempfile.mkdtemp(prefix="fm-runner-mutants-", dir=os.environ["TMPDIR"])
     ok = True
     try:
         def copy(tag):
             root = os.path.join(top, tag, "formal_math")
-            for rel in ("lean-toolchain", "lake-manifest.json", "ChanTest/Probe.lean"):
+            for rel in (*CONFIG_NAMES, "statement-lock.json", "Chan.lean", "Chan/Smoke.lean", "ChanTest/Probe.lean",
+                        "ChanDyn/BuildAnchor.lean", "ChanChallenge/BuildAnchor.lean", "ChanExplore/BuildAnchor.lean",
+                        "ChanExplore.lean"):
                 os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
                 shutil.copy2(os.path.join(FM, rel), os.path.join(root, rel))
             for sub in ("runner", "precheck", "auditor") + SKELETON_FIXTURES:
@@ -3924,13 +4102,15 @@ def mutants(packages, jobs):
             return p.returncode, p.stdout.decode(errors="replace")
 
         began = time.monotonic()
-        rc, out = run_copy(copy("control"), None)
+        rc, out = run_copy(copy("control"), control_cases)
         total = re.findall(r"自测：(\d+)/(\d+)", out)
         good = rc == 0
-        os.write(1, ("%s\t对照（未改弱）\t骨架全量 %s\t%.0fs\n" % ("通过" if good else "失败", total, time.monotonic() - began))
-                 .encode())
-        ok = ok and good
-        for i, (label, rel, edits, cases) in enumerate(MUTANTS):
+        os.write(1, ("%s\t对照（未改弱）\t%s %s\t%.0fs\n" %
+                     ("通过" if good else "失败", control_cases or "骨架全量", total, time.monotonic() - began)).encode())
+        if not good:
+            os.write(2, out.encode())
+            return 1
+        for i, (label, rel, edits, cases) in enumerate(selected):
             root = copy("m%02d" % i)
             path = os.path.join(root, rel)
             text = open(path, encoding="utf-8").read()
@@ -3952,7 +4132,7 @@ def mutants(packages, jobs):
                          .encode())
                 ok = ok and good
             rmtree(os.path.join(top, "m%02d" % i))
-        os.write(1, ("弱化自测：%s（%d 种弱化）\n" % ("全部被抓到" if ok else "有弱化没被抓到", len(MUTANTS))).encode())
+        os.write(1, ("弱化自测：%s（%d 种弱化）\n" % ("全部被抓到" if ok else "有弱化没被抓到", len(selected))).encode())
         return 0 if ok else 1
     finally:
         rmtree(top)
@@ -4003,7 +4183,7 @@ def main(argv):
                 os.write(2, ("--cases 未识别编号：" + ", ".join(ascii(cid) for cid in unknown) + "\n").encode())
                 return 2
         if mutate:
-            return mutants(packages, jobs)
+            return mutants(packages, jobs, cases_filter)
         cases = [fn for cid, fn in catalog if only is None and (cases_filter is None or cid in cases_filter)]
         units = [fn for cid, fn in unit_catalog if only is None and (cases_filter is None or cid in cases_filter)]
         if not skip_corpus and cases_filter is None:

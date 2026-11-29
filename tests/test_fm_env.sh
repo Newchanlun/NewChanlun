@@ -3,12 +3,15 @@
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 temp=$(mktemp -d "${TMPDIR:-/tmp}/fm-env-test.XXXXXX")
+temp=$(cd -P -- "$temp" && pwd -P)
+fixture_volume=
 cleanup() {
     if [[ -L "$project/formal_math/.lake" ]]; then
         local target
         target=$(/usr/bin/readlink "$project/formal_math/.lake")
         case "$target" in /Volumes/AgentStorage/fm/lake/fm-env-test.*-*) rmdir -- "$target" ;; esac
     fi
+    [[ -z $fixture_volume ]] || rm -r -- "$fixture_volume"
     rm -r -- "$temp"
 }
 # Darwin 的缓存名以工作树目录名为前缀，给夹具使用专属前缀。
@@ -99,27 +102,40 @@ fail_without_env_changes() (
         grep -Fq -- "$2" "$temp/failure.err"
 )
 
-# 只改夹具副本的存储位置；Linux 另模拟 Darwin 的平台选择与独立卷前提。
+# 只改夹具副本的卷根；Linux 另模拟 Darwin 的平台选择与独立卷前提。
 darwin_project=$temp/darwin-project
 darwin_script=$darwin_project/scripts/fm_env.sh
-export FM_TEST_STORE=$temp/darwin-store
-mkdir -p "$darwin_project/scripts" "$darwin_project/formal_math" "$FM_TEST_STORE/tmp"
+mkdir -p "$darwin_project/scripts" "$darwin_project/formal_math"
 cp "$project/formal_math/lean-toolchain" "$darwin_project/formal_math/"
-store_edit='s|^      store=/Volumes/AgentStorage/fm$|      store=$FM_TEST_STORE|'
+volume_edit='s|^      volume=/Volumes/AgentStorage$|      volume=$FM_TEST_VOLUME|'
 if [[ $platform == Linux ]]; then
-    sed -e "$store_edit" -e 's|^  case $(/usr/bin/uname -s) in$|  case Darwin in|' \
-        -e '/^      if \[ ! -d \/Volumes\/AgentStorage \]/,/^      fi$/d' "$script" > "$darwin_script"
-    mkdir "$temp/readonly"
-    chmod 0555 "$temp/readonly"
-    [[ ! -w "$temp/readonly" ]]
-    FM_TMPDIR="$temp/readonly" fail_without_env_changes "$script" '临时目录不可写'
+    fixture_volume=$temp/darwin-volume
+    mkdir -p "$fixture_volume/fm/tmp"
+    sed -e "$volume_edit" -e 's|^  case $(/usr/bin/uname -s) in$|  case Darwin in|' \
+        -e '/^      if \[ ! -d "\$volume" \]/,/^      fi$/c\
+      store_real=$volume; store_dev=$(/usr/bin/stat -c %d "$volume")
+' -e 's|/usr/bin/stat -f %d|/usr/bin/stat -c %d|g' "$script" > "$darwin_script"
 else
-    sed -e "$store_edit" "$script" > "$darwin_script"
-    chmod 0555 "$FM_TEST_STORE/tmp"
-    [[ ! -w "$FM_TEST_STORE/tmp" ]]
-    fail_without_env_changes "$darwin_script" '临时目录不可写'
-    chmod 0755 "$FM_TEST_STORE/tmp"
+    fixture_volume=$(mktemp -d /Volumes/AgentStorage/fm/tmp/fm-env-volume.XXXXXX)
+    mkdir -p "$fixture_volume/fm/tmp"
+    sed -e "$volume_edit" "$script" > "$darwin_script"
 fi
+export FM_TEST_VOLUME=$fixture_volume
+
+case $platform in
+    Linux)
+        mkdir "$temp/readonly"
+        chmod 0555 "$temp/readonly"
+        [[ ! -w "$temp/readonly" ]]
+        FM_TMPDIR="$temp/readonly" fail_without_env_changes "$script" '临时目录不可写'
+        ;;
+    Darwin)
+        chmod 0555 "$fixture_volume/fm/tmp"
+        [[ ! -w "$fixture_volume/fm/tmp" ]]
+        fail_without_env_changes "$darwin_script" '临时目录不可写'
+        chmod 0755 "$fixture_volume/fm/tmp"
+        ;;
+esac
 printf 'PASS %s：已有只读临时目录退 1，调用者 TMPDIR/PATH 未改变。\n' "$platform"
 
 bad_lake=$darwin_project/formal_math/.lake
@@ -127,3 +143,38 @@ ln -s "$temp/wrong-cache" "$bad_lake"
 fail_without_env_changes "$darwin_script" '必须是指向'
 [[ $(/usr/bin/readlink "$bad_lake") == "$temp/wrong-cache" ]]
 printf 'PASS %s：Darwin .lake 链接校验失败退 1，原链接和调用者 TMPDIR/PATH 未改变。\n' "$platform"
+
+if [[ $platform == Darwin ]]; then
+    hash=$(printf '%s' "$darwin_project" | /usr/bin/shasum -a 256 | /usr/bin/cut -c1-16)
+    target_name=${darwin_project##*/}-$hash
+    mkdir "$temp/outside"
+    for shell in /bin/bash /bin/zsh; do
+        for component in fm fm/tmp fm/lake "fm/lake/$target_name" cross-tmp cross-target; do
+            FM_TEST_VOLUME=$(mktemp -d "$fixture_volume/volume.XXXXXX")
+            expected_lake=$FM_TEST_VOLUME/fm/lake/$target_name
+            case $component in
+                cross-tmp) entry=$FM_TEST_VOLUME/fm/tmp; outside=/System/Volumes/Data ;;
+                cross-target) entry=$expected_lake; outside=/System/Volumes/Data ;;
+                *) entry=$FM_TEST_VOLUME/$component; outside=$temp/outside ;;
+            esac
+            mkdir -p "${entry%/*}"
+            ln -s "$outside" "$entry"
+            # 原链接书写正确；只有逐级核对才能阻止越卷。
+            rm -- "$bad_lake"
+            ln -s "$expected_lake" "$bad_lake"
+            "$shell" -c '
+                export TMPDIR="$2/caller tmp" PATH="$2/caller-bin:$PATH"
+                before_tmp=$TMPDIR before_path=$PATH rc=0
+                source "$1" >"$2/failure.out" 2>"$2/failure.err" || rc=$?
+                cat "$2/failure.err" >&2
+                [ "$rc" = 1 ] && [ "$TMPDIR" = "$before_tmp" ] && [ "$PATH" = "$before_path" ] &&
+                    grep -Fq -- "写入目录必须是独立卷内的真实目录：$3" "$2/failure.err"
+            ' fm-test "$darwin_script" "$temp" "$entry"
+            [[ $(/usr/bin/readlink "$bad_lake") == "$expected_lake" ]]
+            [[ $(/usr/bin/readlink "$entry") == "$outside" ]]
+            [[ -L "$FM_TEST_VOLUME/fm/tmp" || ! -e "$FM_TEST_VOLUME/fm/tmp" ]]
+            [[ -z $(ls -A "$temp/outside") ]]
+            printf 'PASS macOS %s：拒绝 %s 链接，不创建临时目录、不改 .lake 或调用者环境。\n' "$shell" "$component"
+        done
+    done
+fi

@@ -105,6 +105,7 @@ SHAPE_MAX_RED_BYTES = 16 * 1024 * 1024
 SHAPE_MAX_CERT_ENTRIES = 200_000
 SHAPE_MAX_CERT_BYTES = 16 * 1024 * 1024
 ENV_MAX_LOCK_ROWS = 200_000
+ENV_MAX_REDS = 20_000
 ENV_MAX_RED_BYTES = 16 * 1024 * 1024
 BUILD_LAKE_MAX_BYTES = 512 * 1024 * 1024
 BUILD_LAKE_MAX_INODES = 20_000
@@ -1143,7 +1144,8 @@ def manifest_args(ctx, name, value):
     return ["--manifest", path]
 
 
-def run_auditor(ctx, command, binds, env, timeout, *, header_budget=None, shape_budget=None, shape_files=None):
+def run_auditor(ctx, command, binds, env, timeout, *, header_budget=None, shape_budget=None, shape_files=None,
+                env_budget=None):
     """在沙箱里跑受信审计程序，逐行严格解析 JSON；退出码只用于核对，不用于下结论。
     第 5 步传入本组文件与跨组预算。第 7 步只保留限长诊断与声明摘要。"""
     if header_budget is not None:
@@ -1155,7 +1157,7 @@ def run_auditor(ctx, command, binds, env, timeout, *, header_budget=None, shape_
         raise Fault("AUDITOR_OUTPUT", command, "审计程序输出没有以换行结尾（退出 %d）" % p.returncode)
     rows, findings, result, start = [], [], None, 0
     env_modules = set(ctx.modules) if command == "env" else None
-    locks, red_bytes = {}, 0
+    locks = {}
     while start < len(p.stdout):
         if header_budget is not None:
             header_budget.spend()
@@ -1168,11 +1170,7 @@ def run_auditor(ctx, command, binds, env, timeout, *, header_budget=None, shape_
             if len(row) != 6 or not all(isinstance(x, str) for x in row):
                 raise Fault("AUDITOR_OUTPUT", command, "发现行无法解读")
             if env_modules is not None:
-                diagnostic = env_diagnostic(row)
-                red_bytes += sum(len(part.encode("utf-8")) for part in diagnostic)
-                if red_bytes > ENV_MAX_RED_BYTES:
-                    raise Fault("ENV_LIMIT", "env", "环境诊断共超过 %d 字节" % ENV_MAX_RED_BYTES)
-                findings.append(diagnostic)
+                env_budget.red(findings, env_diagnostic(row))
                 del row
                 continue
             _, _, path, line, code, detail = row
@@ -1535,6 +1533,7 @@ def step_shape(ctx):
 LIB_SUFFIXES = (".olean", ".olean.hash", ".olean.private", ".olean.private.hash", ".olean.server",
                 ".olean.server.hash", ".ilean", ".ilean.hash", ".ir", ".ir.hash", ".ir.sig", ".ir.sig.hash", ".trace")
 IR_SUFFIXES = (".c", ".c.hash", ".setup.json")
+ARTIFACT_SUFFIXES = (("build/lib/lean/", frozenset(LIB_SUFFIXES)), ("build/ir/", frozenset(IR_SUFFIXES)))
 CONFIG_DIR = re.compile(r"config/[0-9]+")
 CONFIG_FILE = re.compile(r"config/[0-9]+/lakefile\.olean(\.trace)?")
 
@@ -1661,7 +1660,7 @@ def probe():
             tmpfs_usage(path, vfs, size, inodes)
             caps.append(vfs.f_files)
     for path in ("/", "/dev", "/dev/shm", "/dev/pts", "/proc", os.path.dirname(root),
-                 root + "/packages", "/fm_step6.py", "/fm_step6_exec.py"):
+                 root + "/packages", "/fm_step6.py", "/fm_step6_exec.py", "/fm_step6_mods.txt"):
         if not os.statvfs(path).f_flag & os.ST_RDONLY:
             raise ValueError(f"{path} 没有只读挂载")
     expected = {}
@@ -1762,8 +1761,16 @@ def stop_build(p):
             return
 
 
-def export(fd):
+def export(fd, mod_paths):
     out = sys.stdout.buffer
+
+    def module_file(rel):
+        for prefix, suffixes in ARTIFACT_SUFFIXES:
+            if rel.startswith(prefix):
+                stem, dot, tail = rel[len(prefix):].partition(".")
+                return bool(dot) and stem in mod_paths and dot + tail in suffixes
+        return False
+
     def frame(rel, mode, flag, size=0):
         path = os.fsencode(rel)
         out.write(FRAME.pack(len(path), mode, flag, size))
@@ -1772,7 +1779,7 @@ def export(fd):
     for rel, st, flag, parent, name in walk(fd):
         mode = st.st_mode if st is not None else 0
         if not (stat.S_ISREG(mode) and not (mode & 0o7111) and mode & 0o400 and
-                (rel in FILES or CONFIG.fullmatch(rel))):
+                (module_file(rel) or CONFIG.fullmatch(rel))):
             frame(rel, mode, flag)
         elif st.st_size > FILE_BYTES:
             frame(rel, mode, 5)
@@ -1795,6 +1802,8 @@ def export(fd):
 def main():
     try:
         probe()
+        with open("/fm_step6_mods.txt", encoding="ascii") as f:
+            mod_paths = {line.rstrip("\n") for line in f}
         fd = os.open(root, DIR)
     except DiskLimit:
         return 120
@@ -1840,7 +1849,7 @@ def main():
         print("step6 build:", exc, file=sys.stderr)
         return 121
     try:
-        export(fd)
+        export(fd, mod_paths)
     except (OSError, ValueError, RecursionError) as exc:
         print("step6 export:", exc, file=sys.stderr)
         return 121
@@ -1936,13 +1945,23 @@ class BuildExport:
 
 
 def artifact_layout(ctx):
-    mods = [m.split(".") for m in ctx.modules]
-    prefixes = {"/".join(m[:i]) for m in mods for i in range(1, len(m))}
+    mod_paths = {m.replace(".", "/") for m in ctx.modules}
     dirs = {"build", "packages", "config", "build/lib", "build/lib/lean", "build/ir"}
-    dirs |= {"build/lib/lean/" + d for d in prefixes} | {"build/ir/" + d for d in prefixes}
-    files = {"build/lib/lean/" + "/".join(m) + s for m in mods for s in LIB_SUFFIXES}
-    files |= {"build/ir/" + "/".join(m) + s for m in mods for s in IR_SUFFIXES}
-    return mods, dirs, files
+    for stem in mod_paths:
+        parent = stem.rpartition("/")[0]
+        while parent and "build/lib/lean/" + parent not in dirs:
+            dirs.update(("build/lib/lean/" + parent, "build/ir/" + parent))
+            parent = parent.rpartition("/")[0]
+    return mod_paths, dirs
+
+
+def artifact_file(rel, mod_paths):
+    # 模块路径段不含点；第一个点之后须完整匹配对应目录的后缀。
+    for prefix, suffixes in ARTIFACT_SUFFIXES:
+        if rel.startswith(prefix):
+            stem, dot, tail = rel[len(prefix):].partition(".")
+            return bool(dot) and stem in mod_paths and dot + tail in suffixes
+    return False
 
 
 def artifact_reds(ctx, entries, layout):
@@ -1952,7 +1971,7 @@ def artifact_reds(ctx, entries, layout):
       文件带执行位或特殊位、属主不可读，目录列不出；
     - EXTRA_ARTIFACT：形状表外的目录项（名字带多余的点、隐藏名、没有源码的模块、依赖挂载点下有东西等）；
     - NO_ARTIFACT：内容模块缺 .olean。"""
-    mods, dirs, files = layout
+    mod_paths, dirs = layout
     children = defaultdict(list)
     for rel in sorted(entries):
         if rel:
@@ -1973,7 +1992,7 @@ def artifact_reds(ctx, entries, layout):
         if not (stat.S_ISDIR(kind) or stat.S_ISREG(kind)):
             return red("ARTIFACT_FORM", rel, "不是普通文件或目录")
         if rel and not (rel in dirs or CONFIG_DIR.fullmatch(rel) if stat.S_ISDIR(kind)
-                        else rel in files or CONFIG_FILE.fullmatch(rel)):
+                        else artifact_file(rel, mod_paths) or CONFIG_FILE.fullmatch(rel)):
             return red("EXTRA_ARTIFACT", rel, "形状表外的目录项")
         if stat.S_ISREG(kind):
             if mode & 0o7111 or not mode & 0o400:
@@ -1988,35 +2007,45 @@ def artifact_reds(ctx, entries, layout):
             visit(child)
 
     visit("")
-    for m in mods:
-        if "build/lib/lean/%s.olean" % "/".join(m) not in good:
-            reds.append(("NO_ARTIFACT", "formal_math/%s.lean" % "/".join(m), "默认目标的构建没有产出这个模块的 .olean"))
+    for m in ctx.modules:
+        stem = m.replace(".", "/")
+        if "build/lib/lean/%s.olean" % stem not in good:
+            reds.append(("NO_ARTIFACT", "formal_math/%s.lean" % stem, "默认目标的构建没有产出这个模块的 .olean"))
     return reds
 
 
 def step_build(ctx):
     lake_dir = os.path.join(ctx.audited, ".lake")
+    if len(ctx.modules) > BUILD_LAKE_MAX_INODES:
+        raise Fault("BUILD_DISK_LIMIT", lake_dir, "模块数 %d 超过 .lake inode 上限 %d" %
+                    (len(ctx.modules), BUILD_LAKE_MAX_INODES))
     mkdir(lake_dir, 0o755)  # 只给 bwrap 一个空挂载点；沙箱退出前不写任何产物。
     step6 = os.path.join(ctx.workdir, "step6")
     mkdir(step6, 0o700)
     helper = os.path.join(step6, "helper.py")
     launcher = os.path.join(step6, "exec.py")
+    mods_file = os.path.join(step6, "mods.txt")
     layout = artifact_layout(ctx)
-    config = "FILES = set(%r)\nCONFIG = %r\nFILE_BYTES = %d\nSTEP6_BUILD_RED = %d\nSYSCALLS = %r\n" % (
-        sorted(layout[2]), CONFIG_FILE.pattern, BUILD_FILE_BYTES, STEP6_BUILD_RED, seccomp_policy()[1])
+    suffixes = tuple((prefix, tuple(sorted(suffixes))) for prefix, suffixes in ARTIFACT_SUFFIXES)
+    config = ("ARTIFACT_SUFFIXES = tuple((p, frozenset(s)) for p, s in %r)\n"
+              "CONFIG = %r\nFILE_BYTES = %d\nSTEP6_BUILD_RED = %d\nSYSCALLS = %r\n") % (
+        suffixes, CONFIG_FILE.pattern, BUILD_FILE_BYTES, STEP6_BUILD_RED, seccomp_policy()[1])
     mounts = [("mnt-tmp", "home", TMPFS_BYTES, TMPFS_MAX_INODES),
               ("mnt-lake", "packages", BUILD_LAKE_MAX_BYTES, BUILD_LAKE_MAX_INODES)]
     for name, *_ in mounts:
         mkdir(os.path.join(step6, name), 0o700)
     premount = os.path.join(step6, "premount.py")
     write_files(step6, [("helper.py", (config + STEP6_HELPER).encode()), ("exec.py", STEP6_EXEC.encode()),
+                        ("mods.txt", ((stem + "\n").encode("ascii") for stem in layout[0])),
                         ("premount.py", ("MOUNTS = %r\n" % mounts + PREMOUNT_HELPER).encode())])
     os.chmod(helper, 0o444)
     os.chmod(launcher, 0o444)
+    os.chmod(mods_file, 0o444)
     packages = os.path.join(lake_dir, "packages")
     binds = [("--ro-bind", ctx.audited, ctx.audited),
              ("--bind", os.path.join(step6, "mnt-lake"), lake_dir),
              ("--ro-bind", ctx.packages, packages),
+             ("--ro-bind", mods_file, "/fm_step6_mods.txt"),
              ("--ro-bind", helper, "/fm_step6.py"), ("--ro-bind", launcher, "/fm_step6_exec.py")]
     limits = [*sandbox_limits(), kernel_limit(b"nofile", resource.RLIMIT_NOFILE, SANDBOX_MAX_NOFILE)]
     exporter = BuildExport(lake_dir)
@@ -2057,17 +2086,34 @@ def env_diagnostic(row):
     return header_fragment(code), obj, header_fragment(detail)
 
 
-def compare_lock(expect, actual):
+class EnvBudget:
+    def __init__(self):
+        self.reds = self.red_bytes = 0
+
+    def red(self, findings, diagnostic):
+        self.reds += 1
+        if self.reds > ENV_MAX_REDS:
+            raise Fault("ENV_LIMIT", "env", "环境诊断超过 %d 条" % ENV_MAX_REDS)
+        self.red_bytes += sum(len(part.encode("utf-8")) for part in diagnostic)
+        if self.red_bytes > ENV_MAX_RED_BYTES:
+            raise Fault("ENV_LIMIT", "env", "环境诊断共超过 %d 字节" % ENV_MAX_RED_BYTES)
+        findings.append(diagnostic)
+
+
+def compare_lock(expect, actual, budget):
     reds = []
     for name in sorted(actual.keys() | expect.keys()):
         if name not in actual:
-            reds.append(("LOCK_REMOVED", "formal_math/statement-lock.json:" + name, "锁定声明不在环境中"))
+            code, prefix, detail = "LOCK_REMOVED", "formal_math/statement-lock.json:", "锁定声明不在环境中"
         else:
             mod, digest = actual[name]
             if name in expect and digest == expect[name]:
                 continue
             code = "LOCK_CHANGED" if name in expect else "LOCK_UNLISTED"
-            reds.append((code, "formal_math/" + mod.replace(".", "/") + ".lean:" + name, f"现算 {digest}"))
+            prefix = "formal_math/" + header_fragment(mod.replace(".", "/")) + ".lean:"
+            detail = f"现算 {digest}"
+        obj = header_fragment(prefix + header_fragment(name))
+        budget.red(reds, (code, obj, header_fragment(detail)))
     return reds
 
 
@@ -2081,6 +2127,8 @@ def step_env(ctx):
     expect = strict_json(blobs(ctx, [ctx.lock])[ctx.lock], "INPUT", "formal_math/statement-lock.json")
     if not isinstance(expect, dict):
         raise Fault("INPUT", "formal_math/statement-lock.json", "锁文件须是对象")
+    if len(expect) > ENV_MAX_LOCK_ROWS:
+        raise Fault("ENV_LIMIT", "formal_math/statement-lock.json", "候选锁条目超过 %d 条" % ENV_MAX_LOCK_ROWS)
     if certificate is not None and not inside(os.path.realpath(certificate), ctx.trusted_dir):
         raise Fault("CERTIFICATE", certificate, "派生证书必须在受信目录下")
     check_package_roots(ctx, ctx.checked_package_names)
@@ -2091,8 +2139,9 @@ def step_env(ctx):
     binds = [("--ro-bind", ctx.audited, ctx.audited), ("--ro-bind", ctx.packages, ctx.packages),
              ("--ro-bind", ctx.trusted_dir, ctx.trusted_dir)]
     env = {"LEAN_PATH": ":".join(search), "LEAN_SYSROOT": ctx.prefix}
-    findings, locks = run_auditor(ctx, "env", binds, env, TIMEOUT["env"])
-    return findings + compare_lock(expect, locks), "%d 个模块，%d 条锁行" % (len(ctx.modules), len(locks))
+    budget = EnvBudget()
+    findings, locks = run_auditor(ctx, "env", binds, env, TIMEOUT["env"], env_budget=budget)
+    return findings + compare_lock(expect, locks, budget), "%d 个模块，%d 条锁行" % (len(ctx.modules), len(locks))
 
 
 
