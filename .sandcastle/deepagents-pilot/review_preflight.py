@@ -77,6 +77,7 @@ PROTOCOL_VALUES = frozenset({
     "preflight_internal", *(f"{kind}:{model}" for kind in ("route", "roundtrip") for model in MODELS),
     "space", "mount", "credential", "route", "roundtrip", "cleanup", "tool",
     *TERMINAL_EVENTS, *RESPONSE_STATUSES, "other", *(label for _, label in ERROR_CLASSES), "unclassified",
+    "http_error_body_too_large", "http_error_body_protocol_error",
     *(f"{provider}@{host}" for provider, host in KNOWN_ROUTES), *CREDENTIAL_SOURCES})
 
 
@@ -629,6 +630,14 @@ def _is_valid_base64_image_result(val: object) -> bool:
     except Exception:
         return False
     return len(decoded) > 0 and base64.b64encode(decoded).decode("ascii") == val
+
+
+def _is_valid_base64_audio_delta(val: object) -> bool:
+    if not isinstance(val, str):
+        return False
+    if val == "":
+        return True
+    return _is_valid_base64_image_result(val)
 
 
 def _is_valid_completed_item(item: dict) -> bool:
@@ -1607,6 +1616,7 @@ class _StrictHTTPResponse:
         self.length = content_length
         self._closed = False
         self._body_started = False
+        self.eof_reached = False
 
     def __enter__(self):
         return self
@@ -1706,6 +1716,7 @@ class _StrictHTTPResponse:
                         if trailer_name in (b"content-length", b"transfer-encoding"):
                             raise http.client.HTTPException("forbidden framing trailer")
                     self._verify_clean_eof(deadline)
+                    self.eof_reached = True
                     return
                 chunk_rem = chunk_size
                 while chunk_rem > 0:
@@ -1744,6 +1755,7 @@ class _StrictHTTPResponse:
                     raise _SSEReadLimitError("SSE 响应超过大小上限")
                 yield data
             self._verify_clean_eof(deadline)
+            self.eof_reached = True
             return
 
         while True:
@@ -1758,6 +1770,7 @@ class _StrictHTTPResponse:
             if total_bytes > max_total_bytes:
                 raise _SSEReadLimitError("SSE 响应超过大小上限")
             yield data
+        self.eof_reached = True
         self.close()
 
     def read(self, amt: int = MAX_HTTP_ERROR_BYTES) -> bytes:
@@ -1990,25 +2003,92 @@ def _iter_strict_http_body(
         yield chunk
 
 
-def _read_bounded_error_body(error: urllib.error.HTTPError, *, max_bytes: int = MAX_HTTP_ERROR_BYTES) -> bytes:
-    """严格有界读取 HTTPError 正文，对 chunked 错误响应同样校验块长与上限。"""
+def _read_bounded_error_body(
+    error: urllib.error.HTTPError,
+    deadline: Deadline | None = None,
+    *,
+    max_bytes: int = MAX_HTTP_ERROR_BYTES,
+) -> tuple[bytes | None, dict | None]:
+    """严格有界读取并校验完整 HTTPError 正文；超限、截断或分帧异常不返回前缀，由调用方单独报告。"""
+    if deadline is not None and deadline.work_left() <= 0:
+        return None, {
+            "class": "http_error_body_protocol_error",
+            "length": 0,
+            "exception": "TimeoutError",
+            "errno": None,
+        }
     raw_resp = getattr(error, "fp", None)
     if isinstance(raw_resp, _StrictHTTPResponse):
         buf = bytearray()
         try:
-            for chunk in raw_resp.iter_body(None, max_total_bytes=max_bytes, chunk_bytes=min(SSE_READ_CHUNK_BYTES, max_bytes)):
+            for chunk in raw_resp.iter_body(
+                deadline,
+                max_total_bytes=max_bytes,
+                chunk_bytes=min(SSE_READ_CHUNK_BYTES, max_bytes),
+            ):
                 buf.extend(chunk)
-                if len(buf) >= max_bytes:
-                    break
-        except (_SSEReadLimitError, http.client.HTTPException, OSError):
-            pass
-        return bytes(buf[:max_bytes])
+        except _SSEReadLimitError as exc:
+            return None, {
+                "class": "http_error_body_too_large",
+                "length": 0,
+                "exception": type(exc).__name__,
+                "errno": None,
+            }
+        except (http.client.HTTPException, OSError, TimeoutError) as exc:
+            return None, {
+                "class": "http_error_body_protocol_error",
+                "length": 0,
+                "exception": type(exc).__name__,
+                "errno": getattr(exc, "errno", None),
+            }
+        if not raw_resp.eof_reached:
+            return None, {
+                "class": "http_error_body_protocol_error",
+                "length": 0,
+                "exception": "TimeoutError",
+                "errno": None,
+            }
+        return bytes(buf), None
     try:
-        return error.read(max_bytes)[:max_bytes]
-    except http.client.IncompleteRead as inc:
-        return inc.partial[:max_bytes]
-    except Exception:
-        return b""
+        data = error.read(max_bytes)
+        if not isinstance(data, (bytes, bytearray)):
+            return None, {
+                "class": "http_error_body_protocol_error",
+                "length": 0,
+                "exception": "TypeError",
+                "errno": None,
+            }
+        if len(data) > max_bytes or (len(data) == max_bytes and error.read(1)):
+            return None, {
+                "class": "http_error_body_too_large",
+                "length": 0,
+                "exception": "_SSEReadLimitError",
+                "errno": None,
+            }
+        if (getattr(error, "length", None) or 0) > 0 or (
+            getattr(error, "chunked", False) and getattr(error, "chunk_left", None) is not None
+        ):
+            return None, {
+                "class": "http_error_body_protocol_error",
+                "length": 0,
+                "exception": "IncompleteRead",
+                "errno": None,
+            }
+        return bytes(data), None
+    except _SSEReadLimitError as exc:
+        return None, {
+            "class": "http_error_body_too_large",
+            "length": 0,
+            "exception": type(exc).__name__,
+            "errno": None,
+        }
+    except Exception as exc:
+        return None, {
+            "class": "http_error_body_protocol_error",
+            "length": 0,
+            "exception": type(exc).__name__,
+            "errno": getattr(exc, "errno", None),
+        }
 
 
 def _iter_bounded_sse_lines(
@@ -3089,6 +3169,11 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                                             break
                                                     if bad_seed:
                                                         break
+                                                elif isinstance(raw_rp, str):
+                                                    if tracked_ridxs:
+                                                        detail = f"SSE output_item.added 以字符串覆盖已有 reasoning {r_field}"
+                                                        bad_seed = True
+                                                        break
                                         elif ev_item["type"] != "message":
                                             for t_field in ("arguments", "input", "code"):
                                                 if t_field not in ev_item:
@@ -3227,6 +3312,9 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                                     ):
                                         if not isinstance(event.get("delta"), str):
                                             detail = f"SSE {ev_type} 缺少合法 delta"
+                                            break
+                                        if ev_type == "response.audio.delta" and not _is_valid_base64_audio_delta(event.get("delta")):
+                                            detail = "SSE response.audio.delta Base64 编码非法"
                                             break
                                     elif ev_type in (
                                         "response.output_text.done",
@@ -4097,14 +4185,18 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
                     "error": None if ok else _error_info(text)}
     except urllib.error.HTTPError as error:
         try:
-            err_body = _read_bounded_error_body(error, max_bytes=MAX_HTTP_ERROR_BYTES)
+            err_body, body_err = _read_bounded_error_body(error, deadline=deadline, max_bytes=MAX_HTTP_ERROR_BYTES)
         finally:
             try:
                 error.close()
             except Exception:
                 pass
-        return {"http_status": error.code, "terminal": None, "ok": False,
-                "error": _error_info(err_body.decode("utf-8", "replace"))}
+        return {
+            "http_status": error.code,
+            "terminal": None,
+            "ok": False,
+            "error": _error_info(err_body.decode("utf-8", "replace")) if body_err is None and err_body is not None else body_err,
+        }
     except Exception as error:  # 连接、协议等任何异常都只记类型与 errno，不带异常原文
         reason = getattr(error, "reason", None)
         return {"http_status": None, "terminal": None, "ok": False,

@@ -10688,10 +10688,10 @@ index 0000000..755970d
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..2784b4a 100644
+index e69de29..322219e 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,17794 @@
+@@ -0,0 +1,17831 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13541,9 +13541,14 @@ index e69de29..2784b4a 100644
 +	if completedSHA != "" {
 +		lastIdx := len(output) - 1
 +		if !matchedOutputIdx[lastIdx] {
-+			return false
-+		}
-+		if _, lastWasPending := matchedPendingKeys[lastOutputCanonKey]; !lastWasPending {
++			if (t.hasMaxOutputIndex && int64(lastIdx) <= t.maxOutputIndex) ||
++				t.lastItemOutputSHA != "" ||
++				t.hasStreamedFinalOrAmbiguousAssistant() ||
++				t.itemTypeByKey[lastOutputCanonKey] != "" ||
++				t.itemKindByKey[lastOutputCanonKey] != itemKindUnknown {
++				return false
++			}
++		} else if _, lastWasPending := matchedPendingKeys[lastOutputCanonKey]; !lastWasPending {
 +			if t.lastItemOutputSHA != completedSHA {
 +				return false
 +			}
@@ -13553,6 +13558,25 @@ index e69de29..2784b4a 100644
 +		}
 +	}
 +	return true
++}
++
++func (t *strictStreamTracker) hasStreamedFinalOrAmbiguousAssistant() bool {
++	for _, rec := range t.doneItems {
++		if rec.isFinal {
++			return true
++		}
++	}
++	for _, rec := range t.unkeyedDoneItems {
++		if rec.isFinal {
++			return true
++		}
++	}
++	for _, kind := range t.itemKindByKey {
++		if kind == itemKindFinalAssistant || kind == itemKindMessageAny {
++			return true
++		}
++	}
++	return false
 +}
 +
 +func (c *Collector) taintStreamAnomaly() {
@@ -13669,6 +13693,7 @@ index e69de29..2784b4a 100644
 +
 +func validateStrictJSONObject(raw []byte, schemaKeys map[string]struct{}) error {
 +	dec := json.NewDecoder(bytes.NewReader(raw))
++	dec.UseNumber()
 +	tok, err := dec.Token()
 +	if err != nil {
 +		return err
@@ -13831,6 +13856,7 @@ index e69de29..2784b4a 100644
 +
 +func forEachJSONArrayElement(raw []byte, limit int, fn func(elem json.RawMessage) bool) bool {
 +	dec := json.NewDecoder(bytes.NewReader(raw))
++	dec.UseNumber()
 +	tok, err := dec.Token()
 +	if err != nil {
 +		return false
@@ -14100,6 +14126,13 @@ index e69de29..2784b4a 100644
 +	}
 +	decoded, err := base64.StdEncoding.Strict().DecodeString(s)
 +	return err == nil && len(decoded) > 0
++}
++
++func isValidBase64AudioDelta(s string) bool {
++	if len(s) == 0 {
++		return true
++	}
++	return isValidBase64ImageResult(s)
 +}
 +
 +func extractItemToolFields(fields map[string]json.RawMessage) (meta toolItemMeta, args, input, code toolPayloadField, ok bool) {
@@ -14902,7 +14935,7 @@ index e69de29..2784b4a 100644
 +		evType == "response.code_interpreter_call_code.delta" {
 +		var okDelta bool
 +		evDelta, hasEvDelta, okDelta = exactOptionalStringPresent(evFields, "delta")
-+		if !okDelta || !hasEvDelta {
++		if !okDelta || !hasEvDelta || (evType == "response.audio.delta" && !isValidBase64AudioDelta(evDelta)) {
 +			c.taintStreamAnomaly()
 +			return out, false
 +		}
@@ -19385,7 +19418,7 @@ index e69de29..2784b4a 100644
 +				return
 +			}
 +		case "response.audio.delta":
-+			if !frame.hasEvDelta || !t.recordAudioDelta(canonKey, cIdx, "audio") {
++			if !frame.hasEvDelta || !isValidBase64AudioDelta(frame.evDelta) || !t.recordAudioDelta(canonKey, cIdx, "audio") {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
@@ -19982,6 +20015,7 @@ index e69de29..2784b4a 100644
 +		return errors.New("unpaired UTF-16 surrogate in receipt JSON")
 +	}
 +	dec := json.NewDecoder(bytes.NewReader(raw))
++	dec.UseNumber()
 +	tok, err := dec.Token()
 +	if err != nil {
 +		return err
@@ -26804,6 +26838,7 @@ index e69de29..2784b4a 100644
 +		return false
 +	}
 +	dec := json.NewDecoder(bytes.NewReader(payload))
++	dec.UseNumber()
 +	tok, err := dec.Token()
 +	if err != nil {
 +		return false
@@ -26876,6 +26911,7 @@ index e69de29..2784b4a 100644
 +
 +func parseTopLevelJSONModel(raw []byte) string {
 +	dec := json.NewDecoder(bytes.NewReader(raw))
++	dec.UseNumber()
 +	tok, err := dec.Token()
 +	if err != nil {
 +		return ""
@@ -26927,6 +26963,7 @@ index e69de29..2784b4a 100644
 +
 +func parseTopLevelJSONReviewRequest(raw []byte) (string, bool) {
 +	dec := json.NewDecoder(bytes.NewReader(raw))
++	dec.UseNumber()
 +	tok, err := dec.Token()
 +	if err != nil {
 +		return "", false
@@ -28487,10 +28524,10 @@ index e69de29..2784b4a 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..9d7f30f 100644
+index e69de29..238550c 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,22928 @@
+@@ -0,0 +1,23045 @@
 +package preflightreceipt
 +
 +import (
@@ -51416,6 +51453,123 @@ index e69de29..9d7f30f 100644
 +		})
 +		if st32CaseDupSum != SealRejected {
 +			t.Fatalf("reasoning summary part with duplicate-case Text key = %v, want SealRejected", st32CaseDupSum)
++		}
++
++		// Astra P1 (PR #2280 R134): response.audio.delta MUST validate strict Base64 (both keyed and unkeyed).
++		for _, tc := range []struct {
++			name   string
++			launch string
++			sess   string
++			ev     string
++			want   SealStatus
++		}{
++			{
++				name:   "invalid-chars",
++				launch: "review-e1200001-2222-4333-8444-555555550062",
++				sess:   "11111111-2222-4333-8444-555555559862",
++				ev:     `{"type":"response.audio.delta","item_id":"m62","output_index":0,"content_index":0,"delta":"not-base64!"}`,
++				want:   SealRejected,
++			},
++			{
++				name:   "bad-padding-length",
++				launch: "review-e1200001-2222-4333-8444-555555550063",
++				sess:   "11111111-2222-4333-8444-555555559863",
++				ev:     `{"type":"response.audio.delta","item_id":"m63","output_index":0,"content_index":0,"delta":"AAA"}`,
++				want:   SealRejected,
++			},
++			{
++				name:   "whitespace-in-base64",
++				launch: "review-e1200001-2222-4333-8444-555555550064",
++				sess:   "11111111-2222-4333-8444-555555559864",
++				ev:     `{"type":"response.audio.delta","item_id":"m64","output_index":0,"content_index":0,"delta":"AA AA"}`,
++				want:   SealRejected,
++			},
++			{
++				name:   "non-canonical-padding-bits",
++				launch: "review-e1200001-2222-4333-8444-555555550065",
++				sess:   "11111111-2222-4333-8444-555555559865",
++				ev:     `{"type":"response.audio.delta","item_id":"m65","output_index":0,"content_index":0,"delta":"AB=="}`,
++				want:   SealRejected,
++			},
++			{
++				name:   "unkeyed-invalid-base64",
++				launch: "review-e1200001-2222-4333-8444-555555550066",
++				sess:   "11111111-2222-4333-8444-555555559866",
++				ev:     `{"type":"response.audio.delta","delta":"not-base64!"}`,
++				want:   SealRejected,
++			},
++			{
++				name:   "valid-base64-and-empty",
++				launch: "review-e1200001-2222-4333-8444-555555550067",
++				sess:   "11111111-2222-4333-8444-555555559867",
++				ev:     `{"type":"response.audio.delta","item_id":"m67","output_index":0,"content_index":0,"delta":"AQ=="}`,
++				want:   SealOK,
++			},
++		} {
++			st, _ := runDone(t, tc.launch, tc.sess, [][2]string{
++				{"response.created", `{"type":"response.created","response":{"id":"r_` + tc.name + `","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.audio.delta", tc.ev},
++				{"response.completed", `{"type":"response.completed","response":{"id":"r_` + tc.name + `","model":"gpt-6.2-sol","status":"completed","output":[{"id":"` + map[bool]string{true: "m67", false: "m_other"}[tc.want == SealOK] + `","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}]}}`},
++			})
++			if st != tc.want {
++				t.Fatalf("audio.delta base64 case %s = %v, want %v", tc.name, st, tc.want)
++			}
++		}
++
++		// Astra P2 #1 (PR #2280 R134): streamed reasoning followed by response.completed introducing
++		// the final assistant message for the first time (matching Python test_review_preflight.py:4577)
++		// MUST seal cleanly, while appending an unstreamed final message after a streamed assistant
++		// message MUST still reject.
++		st33ReasonFirstFinalOK, rec33 := runDone(t, "review-e1200001-2222-4333-8444-555555550068", "11111111-2222-4333-8444-555555559868", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_68","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.reasoning_summary_part.added", `{"type":"response.reasoning_summary_part.added","item_id":"rs68","output_index":0,"summary_index":0,"part":{"type":"summary_text","text":""}}`},
++			{"response.reasoning_summary_text.delta", `{"type":"response.reasoning_summary_text.delta","item_id":"rs68","output_index":0,"summary_index":0,"delta":"thinking"}`},
++			{"response.reasoning_summary_text.done", `{"type":"response.reasoning_summary_text.done","item_id":"rs68","output_index":0,"summary_index":0,"text":"thinking"}`},
++			{"response.reasoning_summary_part.done", `{"type":"response.reasoning_summary_part.done","item_id":"rs68","output_index":0,"summary_index":0,"part":{"type":"summary_text","text":"thinking"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_68","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs68","type":"reasoning","status":"completed","summary":[{"type":"summary_text","text":"thinking"}]},{"id":"m68","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st33ReasonFirstFinalOK != SealOK || rec33.LastOutputSHA256 != sha256Hex("ok") {
++			t.Fatalf("streamed reasoning + unstreamed final message in completed = (%v, %q), want (SealOK, %q)", st33ReasonFirstFinalOK, rec33.LastOutputSHA256, sha256Hex("ok"))
++		}
++		st33PendingMsgThenUnstreamedRej, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550069", "11111111-2222-4333-8444-555555559869", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_69","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.delta", `{"type":"response.output_text.delta","item_id":"m69a","output_index":0,"content_index":0,"delta":"VERDICT: BLOCK"}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_69","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m69a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: BLOCK"}]},{"id":"m69b","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`},
++		})
++		if st33PendingMsgThenUnstreamedRej != SealRejected {
++			t.Fatalf("pending assistant text delta + unstreamed second final message = %v, want SealRejected", st33PendingMsgThenUnstreamedRej)
++		}
++
++		// Astra P2 #2 (PR #2280 R134): reasoning_text.delta followed by output_item.added switching
++		// content to opaque string MUST reject even when response.completed restores list form.
++		st34ReasonStrOverwriteRej, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550070", "11111111-2222-4333-8444-555555559870", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_70","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.reasoning_text.delta", `{"type":"response.reasoning_text.delta","item_id":"rs70","output_index":0,"content_index":0,"delta":"step1"}`},
++			{"response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":{"id":"rs70","type":"reasoning","status":"in_progress","content":"raw-encrypted"}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_70","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs70","type":"reasoning","status":"completed","content":[{"type":"reasoning_text","text":"step1"}]},{"id":"m70","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st34ReasonStrOverwriteRej != SealRejected {
++			t.Fatalf("reasoning_text.delta overwritten by string output_item.added = %v, want SealRejected", st34ReasonStrOverwriteRej)
++		}
++
++		// Astra P2 #3 (PR #2280 R134): valid RFC 8259 large JSON numbers (e.g. 1e400) in annotation
++		// extension fields MUST pass strict JSON validation and canonical digest comparison identically
++		// to Python, while mismatched large numbers still reject.
++		st35HugeNumOK, rec35 := runDone(t, "review-e1200001-2222-4333-8444-555555550071", "11111111-2222-4333-8444-555555559871", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_71","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m71","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1e400}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_71","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m71","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1e400}]}]}]}}`},
++		})
++		if st35HugeNumOK != SealOK || rec35.LastOutputSHA256 != sha256Hex("ok") {
++			t.Fatalf("valid huge JSON number 1e400 in annotation = (%v, %q), want (SealOK, %q)", st35HugeNumOK, rec35.LastOutputSHA256, sha256Hex("ok"))
++		}
++		st35HugeNumMismatch, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550072", "11111111-2222-4333-8444-555555559872", [][2]string{
++			{"response.created", `{"type":"response.created","response":{"id":"r_120_72","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m72","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1e400}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_72","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m72","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1e401}]}]}]}}`},
++		})
++		if st35HugeNumMismatch != SealRejected {
++			t.Fatalf("mismatched huge JSON number 1e400 vs 1e401 in annotation = %v, want SealRejected", st35HugeNumMismatch)
 +		}
 +	})
 +}

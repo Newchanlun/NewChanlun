@@ -2402,11 +2402,13 @@ def test_roundtrip_rejects_redirects_without_forwarding_auth_and_bounds_chunked_
         res_neg = preflight._round_trip_http(proxy_url, KEY, OPUS, "preflight-err-neg", preflight.Deadline(3))
         assert res_neg["ok"] is False and res_neg["http_status"] == 500, res_neg
         assert res_neg["error"]["length"] == 0, res_neg
+        assert res_neg["error"]["class"] == "http_error_body_protocol_error", res_neg
 
         mode["kind"] = "err-huge-chunk"
         res_big = preflight._round_trip_http(proxy_url, KEY, OPUS, "preflight-err-big", preflight.Deadline(3))
         assert res_big["ok"] is False and res_big["http_status"] == 500, res_big
-        assert res_big["error"]["length"] <= preflight.MAX_HTTP_ERROR_BYTES, res_big
+        assert res_big["error"]["length"] == 0, res_big
+        assert res_big["error"]["class"] == "http_error_body_too_large", res_big
     finally:
         proxy_srv.shutdown()
         proxy_srv.server_close()
@@ -4760,3 +4762,157 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
         "https://proxy.invalid", "k", OPUS, "preflight-r134-audio-delta-only-inc", preflight.Deadline(5)
     )
     assert res_audio_delta_inc["ok"] is True and res_audio_delta_inc["terminal"] == "response.incomplete", res_audio_delta_inc
+
+    # Astra P1 (PR #2280 R134): response.audio.delta MUST enforce strict Base64 (both keyed and unkeyed).
+    for bad_name, bad_ev in (
+        ("invalid_chars", b'{"type":"response.audio.delta","item_id":"m_b1","output_index":0,"content_index":0,"delta":"not-base64!"}'),
+        ("bad_len", b'{"type":"response.audio.delta","item_id":"m_b2","output_index":0,"content_index":0,"delta":"AAA"}'),
+        ("whitespace", b'{"type":"response.audio.delta","item_id":"m_b3","output_index":0,"content_index":0,"delta":"AA AA"}'),
+        ("non_canonical_pad", b'{"type":"response.audio.delta","item_id":"m_b4","output_index":0,"content_index":0,"delta":"AB=="}'),
+        ("unkeyed_invalid", b'{"type":"response.audio.delta","delta":"not-base64!"}'),
+    ):
+        bad_audio_stream = (
+            b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_b","status":"in_progress"}}\n\n'
+            b"event: response.audio.delta\ndata: " + bad_ev + b"\n\n"
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_b","status":"completed","output":[{"id":"m_b1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}]}}\n\n'
+        )
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=bad_audio_stream, **kw: _Resp(_p))
+        res_bad_aud = preflight._round_trip_http(
+            "https://proxy.invalid", "k", OPUS, f"preflight-r135-aud-{bad_name}", preflight.Deadline(5)
+        )
+        assert res_bad_aud["ok"] is False, (bad_name, res_bad_aud)
+
+    good_audio_stream = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_bg","status":"in_progress"}}\n\n'
+        b'event: response.audio.delta\ndata: {"type":"response.audio.delta","item_id":"m_bg","output_index":0,"content_index":0,"delta":""}\n\n'
+        b'event: response.audio.delta\ndata: {"type":"response.audio.delta","item_id":"m_bg","output_index":0,"content_index":0,"delta":"AQ=="}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_bg","status":"completed","output":[{"id":"m_bg","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=good_audio_stream, **kw: _Resp(_p))
+    res_good_aud = preflight._round_trip_http(
+        "https://proxy.invalid", "k", OPUS, "preflight-r135-aud-ok", preflight.Deadline(5)
+    )
+    assert res_good_aud["ok"] is True, res_good_aud
+
+    # Astra P2 #2 (PR #2280 R134): output_item.added switching reasoning content to string after
+    # indexed reasoning_text.delta MUST reject even if response.completed restores list form.
+    reason_str_overwrite = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_rs_ow","status":"in_progress"}}\n\n'
+        b'event: response.reasoning_text.delta\ndata: {"type":"response.reasoning_text.delta","item_id":"rs_ow","output_index":0,"content_index":0,"delta":"step1"}\n\n'
+        b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"rs_ow","type":"reasoning","status":"in_progress","content":"raw-encrypted"}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_rs_ow","status":"completed","output":[{"id":"rs_ow","type":"reasoning","status":"completed","content":[{"type":"reasoning_text","text":"step1"}]},{"id":"m_ow","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=reason_str_overwrite, **kw: _Resp(_p))
+    res_rs_ow = preflight._round_trip_http(
+        "https://proxy.invalid", "k", OPUS, "preflight-r135-rs-str-ow", preflight.Deadline(5)
+    )
+    assert res_rs_ow["ok"] is False, res_rs_ow
+
+    # Astra P2 #3 (PR #2280 R134): huge RFC 8259 JSON number (1e400) in annotation extension field
+    # passes when identical and rejects when mismatched (parity with Go UseNumber()).
+    huge_num_ok = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_hn1","status":"in_progress"}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_hn1","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1e400}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_hn1","status":"completed","output":[{"id":"m_hn1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1e400}]}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_num_ok, **kw: _Resp(_p))
+    res_hn_ok = preflight._round_trip_http(
+        "https://proxy.invalid", "k", OPUS, "preflight-r135-hn-ok", preflight.Deadline(5)
+    )
+    assert res_hn_ok["ok"] is True, res_hn_ok
+
+    huge_num_bad = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_hn2","status":"in_progress"}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_hn2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1e400}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_hn2","status":"completed","output":[{"id":"m_hn2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1e401}]}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_num_bad, **kw: _Resp(_p))
+    res_hn_bad = preflight._round_trip_http(
+        "https://proxy.invalid", "k", OPUS, "preflight-r135-hn-bad", preflight.Deadline(5)
+    )
+    assert res_hn_bad["ok"] is False, res_hn_bad
+
+
+def test_http_error_body_framing_eof_and_limit_never_misclassify_prefix():
+    """Sol P2 (PR #2280 R134): 截断、超限或尾随走私的 HTTP 错误正文不得按前缀误分类为 quota/auth，
+    且须保留 http_status；仅通过分帧与 EOF 校验且未超限的错误正文才做业务分类。"""
+    import socket
+
+    cases = [
+        (
+            "truncated_cl_quota",
+            b"HTTP/1.1 429 Too Many Requests\r\nContent-Length: 100\r\nConnection: close\r\n\r\n"
+            b'{"error":{"message":"quota exceeded"}}',
+            429,
+            "http_error_body_protocol_error",
+        ),
+        (
+            "truncated_chunked_auth",
+            b"HTTP/1.1 401 Unauthorized\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+            b'24\r\n{"error":{"message":"unauthorized"}}\r\n',
+            401,
+            "http_error_body_protocol_error",
+        ),
+        (
+            "oversized_cl_quota",
+            f"HTTP/1.1 429 Too Many Requests\r\nContent-Length: {preflight.MAX_HTTP_ERROR_BYTES + 1}\r\nConnection: close\r\n\r\n".encode()
+            + b"quota "
+            + b"x" * (preflight.MAX_HTTP_ERROR_BYTES - 5),
+            429,
+            "http_error_body_too_large",
+        ),
+        (
+            "trailing_bytes_after_cl_auth",
+            b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 12\r\nConnection: close\r\n\r\n"
+            b"unauthorizedSMUGGLED",
+            401,
+            "http_error_body_protocol_error",
+        ),
+        (
+            "exact_limit_clean_quota",
+            f"HTTP/1.1 429 Too Many Requests\r\nContent-Length: {preflight.MAX_HTTP_ERROR_BYTES}\r\nConnection: close\r\n\r\n".encode()
+            + b"quota "
+            + b"x" * (preflight.MAX_HTTP_ERROR_BYTES - 6),
+            429,
+            "quota",
+        ),
+    ]
+
+    for name, raw_resp, want_status, want_class in cases:
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 本地错误体分帧回归
+        srv.listen(1)
+        port = srv.getsockname()[1]
+
+        def _serve(s=srv, payload=raw_resp):
+            try:
+                conn, _ = s.accept()
+                try:
+                    conn.settimeout(2)
+                    buf = b""
+                    while b"\r\n\r\n" not in buf:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        buf += chunk
+                    conn.sendall(payload)
+                finally:
+                    conn.close()
+            finally:
+                s.close()
+
+        th = threading.Thread(target=_serve, daemon=True)
+        th.start()
+        res = preflight._round_trip_http(
+            f"http://127.0.0.1:{port}",  # DevSkim: ignore DS162092 本地错误体分帧回归
+            KEY,
+            OPUS,
+            f"preflight-r135-err-{name}",
+            preflight.Deadline(3),
+        )
+        th.join(timeout=3)
+        assert res["ok"] is False and res["http_status"] == want_status, (name, res)
+        assert res["error"]["class"] == want_class, (name, res)
+        assert res["error"]["class"] in preflight.PROTOCOL_VALUES, (name, res)
+        assert set(res["error"]) <= preflight.PROTOCOL_FIELDS, (name, res)
