@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from pilot1742 import review_policy as policy
@@ -6,13 +8,14 @@ from pilot1742 import review_policy as policy
 def test_finder_preserves_levels_and_reads_all_field_shapes() -> None:
     findings = policy.parse_finder_findings("Sol", "PASS", [
         " - [重要] a.py:9 ｜ timeout | 断线 | 重试后失败 ",
-        "* [细节] b.py:2 | 命名不清", "[原本就有] 旧行为", "补充说明",
+        "* [细节] b.py:2 | 命名不清", "[原本就有] 旧行为", "补充说明", "[细节] c.py:2 |  | 失败",
     ])
     assert [(f.severity, f.location, f.category, f.scenario) for f in findings] == [
         ("重要", "a.py:9", "timeout", "断线 | 重试后失败"),
         ("细节", "b.py:2", "general", "命名不清"),
         ("原本就有", "", "general", "旧行为"),
         ("细节", "", "general", "补充说明"),
+        ("细节", "c.py:2", "general", "失败"),
     ]
     assert policy.important_candidates(findings) == findings[:1]
     (finding,) = policy.parse_finder_findings("Sol", "BLOCK", ["- a.py | 缺少重试"])
@@ -24,6 +27,7 @@ def test_finder_preserves_levels_and_reads_all_field_shapes() -> None:
 @pytest.mark.parametrize(("verdict", "lines"), [
     ("BLOCK", []), ("BLOCK", ["  ", " - ", " * "]), ("FAILED", ["问题"]),
     ("PASS", ["[重要]  "]), ("BLOCK", ["[细节] | ｜ "]),
+    ("BLOCK", ["[重要] a.py:10 | "]), ("BLOCK", ["[重要] a.py:10 | cat | "]),
 ])
 def test_invalid_finder_output_cannot_clear_review(verdict: str, lines: list[str]) -> None:
     with pytest.raises(policy.PolicyProtocolError):
@@ -43,8 +47,8 @@ def test_merge_promotes_severity_and_assigns_stable_ids() -> None:
 
 
 def test_verifier_returns_exact_id_to_evidence_mapping() -> None:
-    judgments = policy.parse_verifier_judgments(["F1", "F2"], ["[不成立] F2｜保护分支兜住", "[成立] F1：读取为空"])
-    assert judgments == {"F1": policy.VerifiedJudgment("F1", "成立", "读取为空"),
+    judgments = policy.parse_verifier_judgments(["F1", "F2"], ["[不成立] F2｜保护分支兜住", "[成立] F1：读取为空\n导致退出"])
+    assert judgments == {"F1": policy.VerifiedJudgment("F1", "成立", "读取为空\n导致退出"),
                          "F2": policy.VerifiedJudgment("F2", "不成立", "保护分支兜住")}
 
 
@@ -57,18 +61,34 @@ def test_incomplete_or_invalid_verifier_output_fails_closed(lines: list[str]) ->
         policy.parse_verifier_judgments(["F1"], lines)
 
 
+@pytest.mark.parametrize("ids", [["F1", ""], ["F1", "F1"]])
+def test_verifier_rejects_invalid_expected_ids(ids: list[str]) -> None:
+    with pytest.raises(policy.PolicyProtocolError, match="待核实编号"):
+        policy.parse_verifier_judgments(ids, ["[成立] F1 | 证据"])
+
+
 def test_author_replies_keep_target_reason_and_original_line() -> None:
-    comments = ["前言\n不修：保持兼容\n[F2] 不修: 另票跟踪", "F3 不修： \nF4 不修: 已有约束"]
+    comments = ["前言\n不修：保持兼容\n* [F2] 不修: 另票跟踪", "F3 不修： \n- F4 不修: 已有约束"]
     assert policy.parse_wontfix_replies(comments) == (
         policy.AuthorReply("", "保持兼容", "不修：保持兼容"),
-        policy.AuthorReply("F2", "另票跟踪", "[F2] 不修: 另票跟踪"),
-        policy.AuthorReply("F4", "已有约束", "F4 不修: 已有约束"),
+        policy.AuthorReply("F2", "另票跟踪", "* [F2] 不修: 另票跟踪"),
+        policy.AuthorReply("F4", "已有约束", "- F4 不修: 已有约束"),
     )
 
 
 def test_first_round_starts_full_review() -> None:
     first = policy.plan_round([], "head", lambda *_: pytest.fail("首轮没有祖先可查"))
     assert first == policy.RoundPlan(1, None, (), frozenset(), ())
+
+
+@pytest.mark.parametrize(("head", "history"), [
+    (" ", ()), ("head", ((2, "base"),)), ("head", ((1, " "), (2, "base"))),
+    ("head", ((1, "base"), (1, "next"))), ("head", ((2, "base"), (1, "next"))),
+])
+def test_plan_rejects_invalid_history(head: str, history: tuple[tuple[int, str], ...]) -> None:
+    prior = [policy.PriorRound(number, sha, (), frozenset()) for number, sha in history]
+    with pytest.raises(policy.PolicyProtocolError):
+        policy.plan_round(prior, head, lambda *_: pytest.fail("无效历史不得查询祖先"))
 
 
 @pytest.mark.parametrize(("head", "incremental"), [("next", "base"), ("rewrite", None), ("base", None)])
@@ -105,9 +125,12 @@ def test_only_verified_important_blocks_and_posting_is_deduped(
         assert decision.description == "1 条重要发现经核实成立（第 3 轮）"
 
 
-def test_round_rejects_invalid_number_and_unverified_important() -> None:
-    findings = policy.merge_and_dedupe_findings([policy.parse_finder_findings("Sol", "PASS", ["[重要] 未核实项"])])
+@pytest.mark.parametrize(("number", "ids", "pairs"), [
+    (0, (), ()), (1, ("F1",), ()), (1, ("",), (("", ""),)), (1, ("F1", "F1"), (("F1", "F1"),)),
+    (1, ("F1",), (("F1", "F2"),)), (1, ("F1",), (("F1", "F1"), ("F2", "F2"))), (1, (), (("F1", "F1"),)),
+])
+def test_round_rejects_invalid_inputs(number: int, ids: tuple[str, ...], pairs: tuple[tuple[str, str], ...]) -> None:
+    findings = policy.parse_finder_findings("Sol", "PASS", [f"[重要] 失败场景 {i}" for i in range(len(ids))])
+    verified = {key: policy.VerifiedJudgment(fid, "不成立", "证据") for key, fid in pairs}
     with pytest.raises(policy.PolicyProtocolError):
-        policy.evaluate_round(0, (), {})
-    with pytest.raises(policy.PolicyProtocolError):
-        policy.evaluate_round(1, findings, {})
+        policy.evaluate_round(number, tuple(replace(f, id=fid) for f, fid in zip(findings, ids, strict=True)), verified)

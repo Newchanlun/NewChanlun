@@ -91,11 +91,10 @@ def parse_finder_findings(model: str, verdict: str, raw_findings: Sequence[str])
         if grade := re.match(r"\[(重要|细节|原本就有)\]", body):
             severity = cast(Severity, grade[1])
             fields = [part.strip() for part in re.split(r"[|｜]", body[grade.end():], maxsplit=2)]
-            if not any(fields):
-                raise PolicyProtocolError("分级发现缺少正文")
-            scenario = fields[-1]
+            if not (scenario := fields[-1]):
+                raise PolicyProtocolError("分级发现缺少失败场景")
             location = fields[0] if len(fields) > 1 else ""
-            category = fields[1] if len(fields) == 3 else "general"
+            category = fields[1] if len(fields) == 3 and fields[1] else "general"
         fingerprint = finding_fingerprint(location, category, scenario)
         findings.append(GradedFinding("", severity, location, category, scenario, raw, (model,), fingerprint))
     if verdict == "BLOCK" and not findings:
@@ -125,9 +124,11 @@ def important_candidates(findings: Sequence[GradedFinding]) -> tuple[GradedFindi
 
 def parse_verifier_judgments(expected_ids: Sequence[str], raw_judgments: Sequence[str]) -> dict[str, VerifiedJudgment]:
     expected = set(expected_ids)
+    if "" in expected or len(expected) != len(expected_ids):
+        raise PolicyProtocolError("待核实编号不能为空或重复")
     parsed: dict[str, VerifiedJudgment] = {}
     for raw in raw_judgments:
-        match = re.fullmatch(r"\[(成立|不成立)\]\s*(F\d+)\s*[|｜:：]\s*(.+)", raw.strip())
+        match = re.fullmatch(r"\[(成立|不成立)\]\s*(F\d+)\s*[|｜:：]\s*(.+)", raw.strip(), re.DOTALL)
         if match is None or not match[3].strip():
             raise PolicyProtocolError("核实结论格式无效或缺少证据")
         status, finding_id, evidence = match.groups()
@@ -143,7 +144,7 @@ def parse_wontfix_replies(comment_bodies: Sequence[str]) -> tuple[AuthorReply, .
     replies: list[AuthorReply] = []
     for comment in comment_bodies:
         for line in comment.splitlines():
-            match = re.fullmatch(r"(?:(F\d+|\[F\d+\])\s+)?不修\s*[:：]\s*(.+)", line.strip())
+            match = re.fullmatch(r"(?:[-*][ \t]+)?(?:(F\d+|\[F\d+\])\s+)?不修\s*[:：]\s*(.+)", line.strip())
             if match and match[2].strip():
                 replies.append(AuthorReply((match[1] or "").strip("[]"), match[2].strip(), line))
     return tuple(replies)
@@ -153,6 +154,11 @@ def plan_round(
     prior_rounds: Sequence[PriorRound], current_head_sha: str,
     is_strict_ancestor: Callable[[str, str], bool], author_replies: Sequence[AuthorReply] = (),
 ) -> RoundPlan:
+    if not current_head_sha.strip():
+        raise PolicyProtocolError("当前轮次缺少 head SHA")
+    for number, prior in enumerate(prior_rounds, 1):
+        if prior.round_number != number or not prior.head_sha.strip():
+            raise PolicyProtocolError("历史轮次必须从 1 连续编号且提供 head SHA")
     previous = prior_rounds[-1] if prior_rounds else None
     base = previous.head_sha if previous else None
     incremental = None
@@ -171,8 +177,11 @@ def evaluate_round(
     if round_number < 1:
         raise PolicyProtocolError("轮次必须从 1 开始")
     important = important_candidates(merged_findings)
-    if any(f.id not in verified or verified[f.id].finding_id != f.id for f in important):
-        raise PolicyProtocolError("重要发现缺少对应的核实结论")
+    ids = {f.id for f in important}
+    if "" in ids or len(ids) != len(important):
+        raise PolicyProtocolError("重要发现编号不能为空或重复")
+    if set(verified) != ids or any(key != judgment.finding_id for key, judgment in verified.items()):
+        raise PolicyProtocolError("重要发现与核实结论必须逐条对应")
     confirmed = tuple(f for f in important if verified[f.id].status == "成立")
     non_blocking = tuple(f for f in merged_findings if f.severity != "重要")
     new_to_post = tuple(f for f in merged_findings if f.fingerprint not in posted_fingerprints)
