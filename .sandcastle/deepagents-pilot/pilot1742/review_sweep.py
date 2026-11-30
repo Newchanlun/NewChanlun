@@ -79,11 +79,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Protocol
 
+from . import external_review
 from .external_review import (
     DEFAULT_IDENTITY,
     IDENTITY_CONFIG,
     STATE_ROOT,
     ExternalReview,
+    ReviewTarget,
     _git,
     git_environment,
 )
@@ -306,6 +308,11 @@ def reviewing(rows: Rows) -> set[int]:
             for m in [_REVIEWER.search(command + " ")] if m}
 
 
+def _contract_matches(target: dict[str, Any]) -> bool:
+    return (target.get("policy_version") == external_review.POLICY
+            and target.get("review_contract") == external_review.REVIEW_CONTRACT)
+
+
 class Sweep:
     def __init__(self, github: GitHubPort, lane: ExternalReview, spawn: Spawn, *,
                  state_root: Path = STATE_ROOT, max_running: int = 2, rows: Callable[[], Rows] = _ps_rows,
@@ -416,6 +423,16 @@ class Sweep:
         marker.write_text(str(time.time()))
         return f"resume-{action}", {"pid": self._launch(number, head, attempt), "attempt": attempt}
 
+    def _old_contract_dispatched(self, target: dict[str, Any]) -> bool:
+        """无法确认旧合同尚未派发或写入状态时，交操作员对账。"""
+        try:
+            folder = self.lane.state_root / "runs" / ReviewTarget(**target).key
+            if not folder.is_dir() or folder.is_symlink():
+                return True
+            return any(entry.name not in ("target.json", "owner.lock") for entry in folder.iterdir())
+        except (OSError, TypeError, ValueError, KeyError, AttributeError):
+            return True
+
     def decide(self, pr: dict[str, Any], busy: set[int], running: int, behind: bool) -> tuple[str, dict | None]:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy:
@@ -426,9 +443,9 @@ class Sweep:
             return "done", None
         if running >= self.max_running:
             return "queued", None
-        if final:  # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
+        if final:  # 有结论没发布：只续跑 base 和合同均未变的 attempt
             row = max(final, key=lambda r: r["target"]["registered_at_ns"])
-            if row["target"].get("base_sha") != base:
+            if row["target"].get("base_sha") != base or not _contract_matches(row["target"]):
                 return "needs-reconcile", None
             return self._resume_once(number, head, row["target"]["attempt"], "publish")
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
@@ -453,8 +470,12 @@ class Sweep:
                 return "needs-source-sync", None
         current = [r for r in runs if r["target"].get("base_sha") == base]
         live = [r for r in current if not r["outcome"]]
-        if live:  # 中断：同一 attempt 续跑一次
-            return self._resume_once(number, head, max(r["target"]["attempt"] for r in live), "review")
+        if live:
+            same = [r for r in live if _contract_matches(r["target"])]
+            if same:  # 中断：仅续跑当前合同的 attempt
+                return self._resume_once(number, head, max(r["target"]["attempt"] for r in same), "review")
+            if any(self._old_contract_dispatched(r["target"]) for r in live):
+                return "needs-reconcile", None
         attempt = max((r["target"]["attempt"] for r in current), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。

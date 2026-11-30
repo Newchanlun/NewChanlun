@@ -7,6 +7,7 @@ import pytest
 import test_external_review as _external_review
 from conftest import git
 
+from pilot1742 import external_review
 from pilot1742 import review_sweep as module
 from pilot1742.external_review import MODELS, ReviewTarget
 from pilot1742.review_sweep import (
@@ -182,6 +183,81 @@ def test_unpublished_outcome_is_resumed_once_then_needs_reconcile(lane):
     assert acts(sweep.tick()) == ["resume-publish"]
     host.rows.clear()
     assert acts(sweep.tick()) == ["needs-reconcile"]
+
+
+def switch_review_contract(monkeypatch, *, same_policy=True):
+    policy = external_review.POLICY if same_policy else _external_review.LEGACY_POLICY
+    _external_review._use_contract(monkeypatch, _external_review.LEGACY_MODELS, policy)
+
+
+@pytest.mark.parametrize("same_policy", [True, False], ids=["models-only", "policy-and-models"])
+def test_undispatched_old_contract_launches_next_attempt(lane, monkeypatch, same_policy):
+    sweep, host, _ = make(lane)
+    old = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / old.key
+    saved = {p.name: p.read_bytes() for p in folder.iterdir()}
+    assert set(saved) == {"target.json", "owner.lock"}
+    switch_review_contract(monkeypatch, same_policy=same_policy)
+
+    assert acts(sweep.tick()) == ["launch"]
+    assert host.spawned == [(1810, 2, old.head_sha)]
+    new = next(r for r in lane.status(1810) if r["target"]["attempt"] == 2)
+    assert new["target"]["review_contract"] == external_review.REVIEW_CONTRACT
+    assert new["outcome"]["verdict"] == "PASS" and "publication" in new["outcome"]
+    assert lane.gateway.sent == ["pending", "success"]
+    assert {p.name: p.read_bytes() for p in folder.iterdir()} == saved
+    assert not sweep._resumes(1810, old.head_sha, 1).exists()
+
+
+@pytest.mark.parametrize("evidence", ["worker", "effects"])
+def test_dispatched_old_contract_needs_reconcile(lane, monkeypatch, evidence):
+    sweep, host, _ = make(lane)
+    old = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / old.key
+    if evidence == "worker":
+        worker = folder / MODELS[0]
+        worker.mkdir()
+        (worker / "launch.json").write_text("{}")
+    else:
+        (folder / "effects").mkdir()
+    switch_review_contract(monkeypatch, same_policy=False)
+
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    assert not host.spawned and not lane.gateway.sent
+    assert not sweep._resumes(1810, old.head_sha, 1).exists()
+
+
+def test_unpublished_old_contract_needs_reconcile_without_resume(lane, monkeypatch):
+    sweep, host, _ = make(lane)
+
+    def interrupt_publication(*args):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(lane, "_publish_final", interrupt_publication)
+        with pytest.raises(KeyboardInterrupt):
+            lane.review_pr(1810, 1)
+    row = lane.status(1810)[0]
+    assert row["outcome"]["verdict"] == "PASS" and "publication" not in row["outcome"]
+    switch_review_contract(monkeypatch)
+
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    assert not host.spawned and lane.gateway.sent == ["pending"]
+    assert lane.status(1810) == [row]
+    assert not sweep._resumes(1810, row["target"]["head_sha"], 1).exists()
+
+
+def test_interrupted_current_contract_resumes_after_undispatched_old_contract(lane, monkeypatch):
+    sweep, host, _ = make(lane)
+    old = lane.target(1810, 1)
+    switch_review_contract(monkeypatch, same_policy=False)
+    current = lane.target(1810, 2)
+
+    assert acts(sweep.tick()) == ["resume-review"]
+    assert host.spawned == [(1810, 2, current.head_sha)]
+    assert sweep._resumes(1810, current.head_sha, 2).is_file()
+    assert not sweep._resumes(1810, old.head_sha, 1).exists()
+    assert lane.gateway.sent == ["pending", "success"]
 
 
 def test_explicit_reattempt_by_operator_is_left_alone(lane):
