@@ -1037,9 +1037,13 @@ if mode.startswith(("shape-budget:", "shape-inline:")):
 if mode.startswith("cache-batches"):
     run.LAKE_QUERY_ARG_BYTES = 50
     run.TIMEOUT["shape"] = 70
-if mode == "workdir-mount-table":
+if mode in ("workdir-mount-table", "toolchain-mount-table"):
     fixture_mounts = run.parse_mountinfo(os.fsencode(os.environ["FM_SELFTEST_MOUNT_TABLE"]))
     run.host_mounts = lambda *_: fixture_mounts
+if mode == "workdir-mount-table":
+    def no_workdir_write(path):
+        raise run.Fault("PROBE", path, "工作目录检查未在写入前拒绝")
+    run.prepare_workdir = no_workdir_write
 if mode == "protect-system-path":
     real_prepare_workdir = run.prepare_workdir
     def guarded_workdir(path):
@@ -4011,9 +4015,13 @@ lean_lib Batteries where
             (prefix / "lib" / "lean").mkdir(parents=True)
             return prefix
 
-        def rejected(label, *, elan, step, head=lite_green, packages=None, workdir=None):
+        def rejected(label, *, elan, step, head=lite_green, packages=None, workdir=None, mount_table=None):
+            mode = "toolchain-mount-table" if mount_table else None
+            env = {"ELAN_HOME": str(elan), "PATH": "/usr/bin:/bin"}
+            if mount_table:
+                env["FM_SELFTEST_MOUNT_TABLE"] = mount_table
             r = s.run("S101-" + label, head, base=head, lite=True, packages=packages, workdir=workdir,
-                      env={"ELAN_HOME": str(elan), "PATH": "/usr/bin:/bin"})
+                      mode=mode, env=env)
             ran = marker.exists()
             marker.unlink(missing_ok=True)
             return check(f"S101 {label}：第 {step[0]} 步 TOOLCHAIN，版本探针零执行",
@@ -4085,8 +4093,18 @@ lean_lib Batteries where
             "lakefile.toml": b'name = "batteries"\n', "Batteries.lean": b"module\n",
             "seed": b"fixture", "seed.trace": json.dumps({"outputs": "0" * 16 + ".art"}).encode(),
         })
-        return rejected("prefix 位于 --packages，第 2 步合成 .hash", elan=elan, packages=str(packages),
-                        step=fetch, head=dependency_head(fixture)) and ok
+        head = dependency_head(fixture)
+        ok = rejected("prefix 位于 --packages，第 2 步合成 .hash", elan=elan, packages=str(packages),
+                      step=fetch, head=head) and ok
+        elan = Path(s.workdir("S101-reserved-elan"))
+        prefix = prefix_at(elan)
+        fake_tools(prefix / "bin")
+        source = str(prefix).replace(" ", r"\040")
+        for path, step, audited in (("/fm_cache_check", auditor, lite_green), ("/fm_package_git", fetch, head)):
+            table = f"1 0 8:1 / / rw - ext4 none rw\n2 1 8:1 {source} {path} rw - ext4 none rw\n"
+            ok = rejected(f"prefix 与沙箱保留路径 {path} 同源", elan=elan, step=step, head=audited,
+                          packages=str(packages), mount_table=table) and ok
+        return ok
 
     @case("S102")
     def _():
@@ -5445,26 +5463,52 @@ print(scan(sys.argv[2], ".olean"))
 6 1 8:1 /base/hidden /stack rw - ext4 /dev/root rw
 7 6 8:1 /base/another /stack/child rw - ext4 /dev/root rw
 8 6 8:1 /base/new /stack rw - ext4 /dev/root rw
-"""
-        mounts = run["parse_mountinfo"](table)
+9 1 8:4 /source /protected/child rw - tmpfs none rw
+10 1 8:4 /source/sub /alias rw - tmpfs none rw
+11 1 8:4 /source/sub /peer/child rw - tmpfs none rw
+12 7 8:4 /source/sub /stack/child/obsolete rw - tmpfs none rw
+""" + b"13 1 8:1 /base/root\r\v\f /point\f\v\r rw - ext4 none rw\n"
+        parse = run["parse_mountinfo"]
+        try:
+            mounts = parse(table)
+        except ValueError:
+            os.write(1, "失败\tU22 合法 mountinfo 路径被拒绝\n".encode())
+            return False
         origin, overlaps, submount = (run[key] for key in ("mount_origin", "paths_overlap", "submount"))
         good = (origin("/cache/lib", mounts)[1] == ((8, 1), "/base/repo data/lib") and
                 origin("/cache/local\ttab/file", mounts)[1] == ((8, 1), "/base/repo data/lib/file") and
                 origin("/cache/cross\\disk/file", mounts)[1] == ((8, 2), "/file") and
                 origin("/stack/child/file", mounts)[1] == ((8, 1), "/base/new/child/file") and
+                origin("/point\f\v\r/file", mounts)[1] == ((8, 1), "/base/root\r\v\f/file") and
                 overlaps("/cache/lib", "/repo data", mounts) and
                 not overlaps("/independent/repo data", "/repo data", mounts) and
                 not overlaps("/cache", "/repo database", mounts) and
+                overlaps("/alias", "/protected", mounts) and overlaps("/protected", "/alias", mounts) and
+                overlaps("/peer/ignored/..", "/protected/.", mounts) and
+                not overlaps("/stack", "/another", mounts) and not overlaps("/stack", "/protected", mounts) and
                 submount("/cache", mounts) == "/cache/cross\\disk" and
                 submount("/cache/local\ttab", mounts) is None)
-        os.write(1, ("%s\tU22 mountinfo 转义、同设备别名、跨设备子挂载与覆盖的旧分支\n" %
+        for malformed in (
+            b"1 0 8:1 / / rw - ext4 none", b"1 0 8:1 / /  - ext4 none rw",
+            b"1 0 8:1 / / rw shared:3  - ext4 none rw", b"1 0 8:1 / / rw -  none rw",
+            b"1 0 8:1 / / rw - ext4 none rw extra", b"\r1 0 8:1 / / rw - ext4 none rw",
+            b"1 \v0 8:1 / / rw - ext4 none rw", b"1 0 \f8:1 / / rw - ext4 none rw",
+            b"1 0 8:\r1 / / rw - ext4 none rw", b"1 0 8:1 /root\0 / rw - ext4 none rw",
+            br"1 0 8:1 / /point\000 rw - ext4 none rw",
+        ):
+            try:
+                parse(table + malformed + b"\n")
+            except ValueError:
+                continue
+            good = False
+        os.write(1, ("%s\tU22 mountinfo 字节与字段校验、双向来源重叠、覆盖的旧子挂载不计入\n" %
                      ("通过" if good else "失败")).encode())
         return good
 
     cases.append(("U22", u22))
 
     def u23():
-        from unittest.mock import patch
+        from unittest.mock import Mock, patch
 
         run = runpy.run_path(RUN)
         mount = run["sandbox_mounts"]
@@ -5474,20 +5518,59 @@ print(scan(sys.argv[2], ".olean"))
         base = b"1 0 8:1 / / rw - ext4 none rw\n"
         visible = f"2 1 8:1 /fixture/repo {point} rw - ext4 none rw\n".encode()
         covered = b"3 1 8:2 / /usr/local rw - tmpfs none rw\n"
+        alias = "/usr/local/alias"
+        modules = "/usr/lib/modules"
+        kernel = modules + "/fixture-kernel"
+        mask = f"2 1 0:2 /opt/guest/kernel {kernel} rw - overlay none rw\n".encode()
+        alt = "/etc/alternatives"
+        paths = Mock(wraps=os.path)
+        paths.exists.side_effect = lambda p: p == alt or os.path.exists(p)
+        paths.isdir.side_effect = lambda p: p == modules or os.path.isdir(p)
+        paths.islink.side_effect = lambda p: p != modules and os.path.islink(p)
+        paths.realpath.side_effect = lambda p: p if p in (alt, modules) else os.path.realpath(p)
 
-        def result(table):
-            with patch.dict(mount.__globals__, host_mounts=lambda *_: run["parse_mountinfo"](table)):
+        def result(table, binds=()):
+            host = run["parse_mountinfo"](base + table)
+            with patch.dict(mount.__globals__, host_mounts=lambda *_: host,
+                            os=SimpleNamespace(path=paths, sep=os.sep, fsencode=os.fsencode, readlink=os.readlink)):
                 try:
-                    mount(ctx, [], build=False)
+                    return mount(ctx, binds, build=False)
                 except run["Fault"] as exc:
-                    return exc.args[:2]
-                return ("GREEN", None)
+                    return exc.args
 
-        actual = (result(base + visible), result(base + visible + covered))
-        good = actual == (("SANDBOX", point), ("GREEN", None))
-        os.write(1, ("%s\tU23 递归只读绑定拒绝可见的禁区子挂载；被覆盖的旧挂载不计入：%s\n" %
-                     ("通过" if good else "失败", actual)).encode())
-        return good
+        protected = "沙箱递归挂载会带入与受保护路径重叠的子挂载"
+        forbidden = "沙箱递归挂载会带入未允许来源的子挂载"
+        good = True
+        for label, table, expected in (
+            ("仓库别名", visible, (point, protected)), ("覆盖后的 /usr/local 整根 tmpfs", visible + covered, None),
+            ("/run 整根 tmpfs 的别名", f"2 1 0:2 / /run rw - tmpfs none rw\n"
+             f"3 1 0:2 / {alias} rw - tmpfs none rw\n".encode(), (alias, forbidden)),
+            ("根设备上的 /run 别名", f"2 1 8:1 /run {alias} rw - ext4 none rw\n".encode(), (alias, forbidden)),
+            ("根设备上的 /opt 子树", f"2 1 8:1 /opt/secret {alias} rw - ext4 none rw\n".encode(), (alias, forbidden)),
+            ("未挂在其他位置的外部设备子树", f"2 1 8:2 /opt/secret {alias} rw - ext4 none rw\n".encode(),
+             (alias, forbidden)),
+            ("允许系统白名单内的来源", f"2 1 8:1 /usr/share {alias} rw - ext4 none rw\n".encode(), None),
+            ("显式系统绑定源自身与 /run 同源", f"2 1 8:1 /run {alt} rw - ext4 none rw\n".encode(),
+             (alt, "系统只读挂载源与隐藏的宿主路径重叠")),
+            ("受保护根内部的子挂载别名", b"2 1 8:2 /repo-data /fixture/repo/mounted rw - ext4 none rw\n" +
+             f"3 1 8:2 /repo-data/sub {alias} rw - ext4 none rw\n".encode(), (alias, protected)),
+            ("遮罩之前仍拒绝受保护来源", f"2 1 8:1 /fixture/repo {kernel} rw - ext4 none rw\n".encode(),
+             (kernel, protected)),
+        ):
+            actual = result(table)
+            passed = isinstance(actual, list) if expected is None else actual == ("SANDBOX", *expected)
+            os.write(1, ("%s\tU23 %s：%s\n" % ("通过" if passed else "失败", label,
+                                                "可挂载" if isinstance(actual, list) else actual)).encode())
+            good = passed and good
+        target = modules.encode()
+        args = result(mask, [("--ro-bind", "/fixture/work/input", "/fm_hash/input")])
+        readonly_empty = [b"--size", str(run["RO_TMPFS_BYTES"]).encode(), b"--tmpfs", target, b"--remount-ro", target]
+        masked = (isinstance(args, list) and any(args[i:i + len(readonly_empty)] == readonly_empty
+                  for i in range(args.index(os.fsencode(alt)) + 1, args.index(b"/fm_hash/input"))) and
+                  result(mask, [("--ro-bind", modules, "/tmp/modules-copy")]) == ("SANDBOX", kernel, forbidden))
+        os.write(1, ("%s\tU23 内核模块只读空 tmpfs 在绑定之后，改目标的绑定不继承遮罩\n" %
+                     ("通过" if masked else "失败")).encode())
+        return good and masked
 
     cases.append(("U23", u23))
 
@@ -5496,17 +5579,31 @@ print(scan(sys.argv[2], ".olean"))
         parent = root / "parent"
         parent.mkdir(parents=True)
         workdir = parent / "new"
-        repo = s.repo.path.replace(" ", r"\040")
+        repo = Repo(str(root / "仓库 repo"))
+        head = repo.commit({})
+        repo_path = repo.path.replace(" ", r"\040")
         # 注入挂载表，只检验 --until 1 的真实入口与写入顺序；无宿主挂载操作。
-        table = f"""1 0 8:1 / / rw - ext4 none rw
-2 1 8:1 {repo} {parent} rw - ext4 none rw
-"""
-        before = set(os.listdir(s.repo.path))
-        r = s.run("U24", s.lite_base, lite=True, keep=True, workdir=str(workdir),
-                  mode="workdir-mount-table", env={"FM_SELFTEST_MOUNT_TABLE": table}, extra=["--until", "1"])
-        return check("U24 --until 1 在准备阶段拒绝别名工作目录，仓库与工作目录均零写入",
-                     r["rc"] == 2 and r["faults"] == ["WORKDIR"] and not r["steps"] and not workdir.exists()
-                     and set(os.listdir(s.repo.path)) == before, r)
+        base = "1 0 8:1 / / rw - ext4 none rw\n"
+        table = base + f"2 1 8:1 {repo_path} {parent} rw - ext4 none rw\n"
+        child_alias = (base + f"2 1 8:2 /cache {repo_path}/mounted rw - ext4 none rw\n"
+                       f"3 1 8:2 /cache/sub {parent} rw - ext4 none rw\n")
+        before = snapshot(repo.path)
+        projected = parent / "projected"
+        projected.symlink_to("/tmp/home")
+        reserved = ("/fm_packages", "/fm_packages/sub", "/tmp/home", "/tmp", "/fm_cache_check")
+        good = True
+        for label, path, mounts, fault in (
+            ("仓库别名", workdir, table, "WORKDIR"), ("仓库子挂载别名", workdir, child_alias, "WORKDIR"),
+            *((p, p, base, "WORKDIR") for p in reserved),
+            ("投影到沙箱保留路径", projected / "sub", base, "WORKDIR"),
+            ("正常路径到达准备动作", "/tmp/fm-work", base, "PROBE"),
+        ):
+            r = s.run("U24", head, base=head, repo=repo, lite=True, keep=True, workdir=str(path),
+                      mode="workdir-mount-table", env={"FM_SELFTEST_MOUNT_TABLE": mounts}, extra=["--until", "1"])
+            good = check(f"U24 --until 1 {label}：准备阶段零写入",
+                         r["rc"] == 2 and r["faults"] == [fault] and not r["steps"] and not workdir.exists() and
+                         snapshot(repo.path) == before, r) and good
+        return good
 
     cases.append(("U24", u24))
     return cases
@@ -5858,7 +5955,7 @@ MUTANTS = [
     ("缺少 .olean 时不查钉选源码", SHAPE, [("for root in sources do", "for root in ([] : SearchPath) do")], "S40"),
     ("长对象的截断标记含空格", RUNNER, [("…[截断,余%d字符]", "…[截断，余 %d 字符]")], "S41"),
     ("经 PATH 询问 Lean prefix，可能启动 Elan 代理", RUNNER,
-     [("        ctx.prefix = resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages, ctx.workdir))",
+     [("        ctx.prefix = resolve_toolchain(toolchain, forbidden)",
        '        probe = call(["lean", "--print-prefix"], 60, "TOOLCHAIN", "toolchain", cwd=pkg)\n'
        '        if probe.returncode:\n'
        '            raise Fault("TOOLCHAIN", "lean", "定位失败")\n'
@@ -6223,8 +6320,9 @@ MUTANTS = [
      [('check_package_overlap(ctx, (*SYSTEM_MOUNT_ROOTS, *ctx.repo_paths, ctx.workdir,',
        'check_package_overlap(ctx, (*ctx.repo_paths, ctx.workdir,')], "S94"),
     ("R24 第 3 步探针不拒绝工具链与依赖目录重叠", RUNNER,
-     [('resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages, ctx.workdir))',
-       'resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.workdir))')], "S94,S101"),
+     [('ctx.prefix = resolve_toolchain(toolchain, forbidden)',
+       'ctx.prefix = resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.workdir, *SANDBOX_RESERVED_PATHS))')],
+     "S94,S101"),
     ("R22 只核验直接外部导入的 Lake 路径与快照", RUNNER,
      [('    targets = shape_cache_targets(ctx, modules, remaining)',
        '    targets = {target: path for target, path in shape_cache_targets(ctx, modules, remaining).items()\n'
@@ -6280,10 +6378,11 @@ MUTANTS = [
      [('shape_manifest(libs, [(mod, rel) for rel, mod in files.items()]))]',
        '{**shape_manifest(libs, [(mod, rel) for rel, mod in files.items()]), "verified": verified})]')], "S100"),
     ("R24 第 2 步合成 .hash 的探针漏查依赖和工作目录", RUNNER,
-     [('pin, (*ctx.repo_paths, ctx.packages, ctx.workdir))', 'pin, ctx.repo_paths)')], "S101"),
+     [('pin, (*ctx.repo_paths, ctx.packages, ctx.workdir, *SANDBOX_RESERVED_PATHS))',
+       'pin, (*ctx.repo_paths, *SANDBOX_RESERVED_PATHS))')], "S101"),
     ("R24 第 3 步探针漏查工作目录", RUNNER,
-     [('resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages, ctx.workdir))',
-       'resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages))')], "S101"),
+     [('ctx.prefix = resolve_toolchain(toolchain, forbidden)',
+       'ctx.prefix = resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages, *SANDBOX_RESERVED_PATHS))')], "S101"),
     ("R24 允许 bin 不在工具链内，或经 bin 间接访问仓库", RUNNER,
      [('if real_bin == real_prefix or not inside(real_bin, real_prefix):', 'if False:'),
       ('overlaps_forbidden(prefix, bin_dir, lean, lake)', 'overlaps_forbidden(prefix, lean, lake)'),
@@ -6324,8 +6423,7 @@ MUTANTS = [
     ("R25 mountinfo 不解开挂载路径的八进制转义", RUNNER,
      [('        return os.fsdecode(decoded)\n', '        return os.fsdecode(field)\n')], "U22"),
     ("R25 挂载重叠只比字面路径，不检查同设备来源", RUNNER,
-     [('    return (a is not None and b is not None and a[0] == b[0] and\n'
-       '            (inside(a[1], b[1]) or inside(b[1], a[1])))', '    return False')], "S106,U22"),
+     [('    return any(origin_overlaps(x, y) for x in a for y in b)', '    return False')], "S106,U22"),
     ("R25 不拒绝依赖和工作目录内部的同设备子挂载", RUNNER,
      [('        if point := submount(path, mounts):', '        if False:')], "S106"),
     ("R25 不拒绝工具链内部的同设备子挂载", RUNNER,
@@ -6357,6 +6455,16 @@ MUTANTS = [
     ("R26 fm_env 跳过只读 tmp 夹具", "../tests/test_fm_env.sh",
      [('for variant in readonly-fm readonly-tmp dangling-fm absent-fm writable-fm;',
        'for variant in readonly-fm dangling-fm absent-fm writable-fm;')], "U21"),
+    ("R27 mountinfo 按所有空白拆分路径", RUNNER,
+     [('fields = line.split(b" ")', 'fields = line.split()')], "U22"),
+    ("R27 挂载重叠忽略受保护树的可见子挂载来源", RUNNER,
+     [('points = (path, *visible_submounts(path, mounts))', 'points = (path,)')], "U22,U23,U24"),
+    ("R27 递归子挂载不核验来源白名单", RUNNER,
+     [('if not allowed_submount_origin(point, system_roots, system_origins, slash_origin, host):', 'if False:')], "U23"),
+    ("R27 不保留沙箱内部挂载目的地", RUNNER,
+     [('SANDBOX_RESERVED_PATHS = (PACKAGE_MOUNT_ROOT, PACKAGE_GIT_ROOT, "/fm_package_git", "/fm_hash", CACHE_PROJECT,\n'
+       '                          "/fm_step6_mods.txt", "/fm_step6_dirs.txt", "/fm_step6.py", "/fm_step6_exec.py",\n'
+       '                          "/tmp/home", *MODULE_MASK_PATHS)', 'SANDBOX_RESERVED_PATHS = ()')], "S101,U24"),
 ]
 
 

@@ -95,6 +95,14 @@ TMPFS_BYTES = 256 * 1024 * 1024
 TMPFS_MAX_INODES = 4096
 RO_TMPFS_BYTES = max(4096, os.sysconf("SC_PAGE_SIZE"))
 SYSTEM_MOUNT_ROOTS = ("/usr", "/bin", "/lib", "/lib64", "/lib32", "/sbin", "/etc", "/dev", "/proc")
+HIDDEN_HOST_ROOTS = ("/home", "/root", "/run", "/var", "/tmp")
+PACKAGE_MOUNT_ROOT = "/fm_packages"
+PACKAGE_GIT_ROOT = "/fm_pkg"
+CACHE_PROJECT = "/fm_cache_check"
+MODULE_MASK_PATHS = ("/usr/lib/modules", "/lib/modules")
+SANDBOX_RESERVED_PATHS = (PACKAGE_MOUNT_ROOT, PACKAGE_GIT_ROOT, "/fm_package_git", "/fm_hash", CACHE_PROJECT,
+                          "/fm_step6_mods.txt", "/fm_step6_dirs.txt", "/fm_step6.py", "/fm_step6_exec.py",
+                          "/tmp/home", *MODULE_MASK_PATHS)
 AUDIT_ARCH_X86_64, AUDIT_ARCH_AARCH64 = 0xC000003E, 0xC00000B7
 SECCOMP_ARCHES = {"x86_64": AUDIT_ARCH_X86_64, "aarch64": AUDIT_ARCH_AARCH64}
 # (系统调用, x86_64 编号, aarch64 编号)
@@ -709,18 +717,25 @@ def parse_mountinfo(data):
         decoded = re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m[1], 8)]), field)
         if not decoded.startswith(b"/"):
             raise ValueError("mountinfo 路径不是绝对路径")
+        if b"\0" in decoded:
+            raise ValueError("mountinfo 路径含 NUL")
         return os.fsdecode(decoded)
 
     mounts = []
     for line in data.split(b"\n"):
         if not line:
             continue
-        fields = line.split()
+        # 内核用 ASCII 空格分隔；路径内的 CR、VT、FF 不转义。
+        fields = line.split(b" ")
+        if len(fields) < 10 or not all(fields[:6]):
+            raise ValueError("mountinfo 固定字段不完整")
         end = fields.index(b"-", 6)
-        if len(fields) != end + 4:
+        if len(fields) != end + 4 or not all(fields[6:end]) or not fields[end + 1]:
             raise ValueError("mountinfo 字段数错误")
-        major, minor = (int(n) for n in fields[2].split(b":"))
-        mounts.append(Mount(int(fields[0]), int(fields[1]), (major, minor), path(fields[3]), path(fields[4])))
+        major, minor = fields[2].split(b":")
+        if not all(n.isdigit() for n in (fields[0], fields[1], major, minor)):
+            raise ValueError("mountinfo 挂载 ID 或设备号不是 ASCII 数字")
+        mounts.append(Mount(int(fields[0]), int(fields[1]), (int(major), int(minor)), path(fields[3]), path(fields[4])))
     if not any(m.point == "/" for m in mounts):
         raise ValueError("mountinfo 缺少根挂载")
     return mounts
@@ -763,21 +778,29 @@ def mount_origin(path, mounts):
     return mount, (mount.dev, source)
 
 
-def paths_overlap(left, right, mounts):
-    if inside(left, right) or inside(right, left):
-        return True
-    _, a = mount_origin(left, mounts)
-    _, b = mount_origin(right, mounts)
-    return (a is not None and b is not None and a[0] == b[0] and
-            (inside(a[1], b[1]) or inside(b[1], a[1])))
-
-
 def visible_submounts(path, mounts):
     points = dict.fromkeys(m.point for m in mounts if m.point != path and inside(m.point, path))
     for point in points:
         mount, _ = mount_origin(point, mounts)
         if mount is not None and mount.point == point:
             yield point
+
+
+def subtree_origins(path, mounts):
+    points = (path, *visible_submounts(path, mounts))
+    return tuple(origin for point in points if (origin := mount_origin(point, mounts)[1]) is not None)
+
+
+def origin_overlaps(a, b):
+    return a[0] == b[0] and (inside(a[1], b[1]) or inside(b[1], a[1]))
+
+
+def paths_overlap(left, right, mounts):
+    left, right = os.path.normpath(left), os.path.normpath(right)
+    if inside(left, right) or inside(right, left):
+        return True
+    a, b = subtree_origins(left, mounts), subtree_origins(right, mounts)
+    return any(origin_overlaps(x, y) for x in a for y in b)
 
 
 def submount(path, mounts):
@@ -844,24 +867,48 @@ def seccomp_pipe():
         os.close(reader)
 
 
+def allowed_submount_origin(point, system_roots, system_origins, slash_origin, host):
+    origin = mount_origin(point, host)[1]
+    dev, root = origin
+    if any(dev == allowed_dev and inside(root, allowed_root) for allowed_dev, allowed_root in system_origins):
+        return True
+    if (slash_origin is not None and dev == slash_origin[0]) or root != "/":
+        return False
+    # 独立文件系统的整根可挂在系统目录内，但同一设备不得另在白名单之外出现。
+    return not any(other.dev == dev and origin_overlaps(origin, (other.dev, other.root)) and
+                   not any(inside(other.point, allow) for allow in system_roots) for other in host)
+
+
 def sandbox_mounts(ctx, binds, *, build):
     """空根只挂系统运行所需路径和当前步骤的输入；不从宿主机根目录继承任何东西。"""
     mounts = [("--bind", os.path.join(ctx.workdir, "step6", "mnt-tmp"), "/tmp")] if build else []
     mounts.append(("--ro-bind", "/usr", "/usr"))
+    system_roots = ["/usr"]
     for path in ("/bin", "/lib", "/lib64", "/lib32", "/sbin"):
         if os.path.islink(path):
             mounts.append(("--symlink", os.readlink(path), path))
         elif os.path.isdir(path):
             mounts.append(("--ro-bind", path, path))
+            system_roots.append(path)
     for path in ("/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d",
                  "/etc/alternatives", "/etc/passwd", "/etc/group"):
         if os.path.exists(path):
             mounts.append(("--ro-bind", path, path))
+            system_roots.append(path)
+    mask_paths = MODULE_MASK_PATHS if "/lib" in system_roots else MODULE_MASK_PATHS[:1]
+    masked = [p for p in mask_paths if os.path.isdir(p) and not os.path.islink(p) and os.path.realpath(p) == p]
+    for path in masked:
+        mounts.extend((("--size", str(RO_TMPFS_BYTES)), ("--tmpfs", path), ("--remount-ro", path)))
     explicit = len(mounts)
     mounts += binds
     if prefix := getattr(ctx, "prefix", None):
         mounts.append(("--ro-bind", prefix, prefix))
     host = host_mounts("SANDBOX", "mountinfo")
+    system_origins = [origin for path in system_roots
+                      if (origin := mount_origin(os.path.realpath(path), host)[1]) is not None]
+    slash_origin = mount_origin("/", host)[1]
+    hidden_origins = [origin for path in HIDDEN_HOST_ROOTS for p in {path, os.path.realpath(path)}
+                      for origin in subtree_origins(p, host)]
     policies = [(root, False) for root in ctx.repo_paths]
     policies += [(ctx.packages, True), (ctx.workdir, True)]
     if trusted := getattr(ctx, "trusted_dir", None):
@@ -870,18 +917,26 @@ def sandbox_mounts(ctx, binds, *, build):
     for index, (kind, *parts) in enumerate(mounts):
         if kind not in ("--bind", "--ro-bind"):
             continue
-        src = parts[0]
+        src, dst = parts
         real = os.path.realpath(src)
         # 显式选取的源可位于工作区或依赖内；递归带入的子挂载不继承这一许可。
         selected = (build and index == 0) or explicit <= index < explicit + len(binds)
+        for point in visible_submounts(real, host):
+            if any(paths_overlap(point, root_real, host) for _, root_real, _ in protected):
+                raise Fault("SANDBOX", point, "沙箱递归挂载会带入与受保护路径重叠的子挂载")
+            if dst == real and any(inside(point, path) for path in masked):
+                continue
+            if not allowed_submount_origin(point, system_roots, system_origins, slash_origin, host):
+                raise Fault("SANDBOX", point, "沙箱递归挂载会带入未允许来源的子挂载")
         for root, root_real, allow in protected:
             if selected and allow and inside(src, root) and inside(real, root_real):
                 continue
             if paths_overlap(real, root_real, host):
                 raise Fault("SANDBOX", src, "沙箱挂载源与受保护路径重叠：" + root)
-        for point in visible_submounts(real, host):
-            if any(paths_overlap(point, root_real, host) for _, root_real, _ in protected):
-                raise Fault("SANDBOX", point, "沙箱递归挂载会带入与受保护路径重叠的子挂载")
+        if not selected and index < explicit:
+            origin = mount_origin(real, host)[1]
+            if origin is not None and any(origin_overlaps(origin, hidden) for hidden in hidden_origins):
+                raise Fault("SANDBOX", src, "系统只读挂载源与隐藏的宿主路径重叠")
     ro_size = os.fsencode(str(RO_TMPFS_BYTES))
     tmp_ro = [] if build else [b"--remount-ro", b"/tmp"]
     tmp_mount = [] if build else [b"--size", ro_size, b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home"]
@@ -1252,9 +1307,6 @@ def package_git_layout(path):
             raise Fault("PACKAGES", gitdir, "依赖包不能引用其他 Git 元数据或对象库")
 
 
-PACKAGE_GIT_ROOT = "/fm_pkg"
-
-
 PACKAGE_TREE_READER = r"""
 from collections import deque
 import hashlib
@@ -1560,7 +1612,7 @@ def package_sidecars(ctx, path, tracked):
     if not hasattr(ctx, "package_hash_prefix"):
         pin = read(os.path.join(ctx.audited, "lean-toolchain"))
         ctx.package_hash_prefix = getattr(ctx, "prefix", None) or resolve_toolchain(
-            pin, (*ctx.repo_paths, ctx.packages, ctx.workdir))
+            pin, (*ctx.repo_paths, ctx.packages, ctx.workdir, *SANDBOX_RESERVED_PATHS))
         check_mount_snapshot(ctx)
     prefix = ctx.package_hash_prefix
     sidecars = {}
@@ -1677,9 +1729,6 @@ def package_view(path, tracked, cache_rel, sidecars=()):
         split_package_ancestors(split, parent)
         children[parent][name] = b"sidecar"
     return children, split, omitted
-
-
-PACKAGE_MOUNT_ROOT = "/fm_packages"
 
 
 def package_index(ctx, stub, rev, tracked, stats, split):
@@ -2267,10 +2316,10 @@ def step_auditor(ctx):
     if not os.path.isfile(os.path.join(pkg, "lean-toolchain")) or read(os.path.join(pkg, "lean-toolchain")) != toolchain:
         raise Fault("TOOLCHAIN_MISMATCH", b"auditor/lean-toolchain", "审计程序与被审包的工具链文件不同")
     ctx.prefix = getattr(ctx, "package_hash_prefix", None)
+    forbidden = (*ctx.repo_paths, ctx.packages, ctx.workdir, *SANDBOX_RESERVED_PATHS)
     if ctx.prefix is None:
-        ctx.prefix = resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages, ctx.workdir))
-    elif not toolchain_layout(ctx.prefix, toolchain_forbidden((*ctx.repo_paths, ctx.packages, ctx.workdir)),
-                              host_mounts("TOOLCHAIN", ctx.prefix)):
+        ctx.prefix = resolve_toolchain(toolchain, forbidden)
+    elif not toolchain_layout(ctx.prefix, toolchain_forbidden(forbidden), host_mounts("TOOLCHAIN", ctx.prefix)):
         raise Fault("TOOLCHAIN", ctx.prefix, "第 2 步选定的工具链不再满足安装路径约束")
     check_mount_snapshot(ctx)
     ctx.toolchain_version = TOOLCHAIN_PIN.fullmatch(toolchain)[1].decode()
@@ -2680,7 +2729,6 @@ def check_olean_header(path, version, githash):
         raise Fault("PACKAGES", path, "预编译 .olean 魔数、Lean 版本或 githash 与工具链不符")
 
 
-CACHE_PROJECT = "/fm_cache_check"
 CACHE_LAKE_DIR = CACHE_PROJECT + "/.lake"
 CACHE_PACKAGES_DIR = CACHE_LAKE_DIR + "/packages"
 
@@ -3626,24 +3674,21 @@ def parse(argv):
 
 
 def check_workdir_overlap(path, protected, mounts):
+    path = os.path.normpath(path)
     ancestor = path
     while not os.path.lexists(ancestor):
         ancestor = os.path.dirname(ancestor)
     real_ancestor = os.path.realpath(ancestor)
     # 把尚未创建的目录投影到实际祖先下；共享祖先（如 /tmp）不等于共享工作目录。
     real = os.path.normpath(os.path.join(real_ancestor, os.path.relpath(path, ancestor)))
+    _, parent_origin = mount_origin(real_ancestor, mounts)
     for root in protected:
-        if paths_overlap(real, root, mounts):
+        if paths_overlap(path, root, mounts) or (real != path and paths_overlap(real, root, mounts)):
             raise Fault("WORKDIR", path, "工作目录与受保护路径重叠：" + root)
-        if paths_overlap(real_ancestor, root, mounts):
-            _, parent_origin = mount_origin(real_ancestor, mounts)
-            _, root_origin = mount_origin(root, mounts)
-            if inside(real_ancestor, root) or (parent_origin is not None and root_origin is not None and
-                    parent_origin[0] == root_origin[0] and inside(parent_origin[1], root_origin[1])):
-                raise Fault("WORKDIR", ancestor, "工作目录祖先位于受保护路径内：" + root)
-    for point in visible_submounts(real, mounts):
-        if any(paths_overlap(point, root, mounts) for root in protected):
-            raise Fault("WORKDIR", point, "工作目录中有与受保护路径重叠的子挂载")
+        if inside(real_ancestor, root) or (parent_origin is not None and
+                any(parent_origin[0] == dev and inside(parent_origin[1], source)
+                    for dev, source in subtree_origins(root, mounts))):
+            raise Fault("WORKDIR", ancestor, "工作目录祖先位于受保护路径内：" + root)
 
 
 def prepare_workdir(path):
@@ -3715,7 +3760,8 @@ def prepare(argv):
     ctx.packages = os.path.join(os.path.realpath(os.path.dirname(packages)), os.path.basename(packages)).rstrip("/") or "/"
     if bad_search_path(ctx.workdir):
         raise Fault("WORKDIR", ctx.workdir, "工作目录路径不得含冒号（Lean 搜索路径以冒号分隔）、换行或 NUL")
-    system_paths = {*SYSTEM_MOUNT_ROOTS, *(os.path.realpath(path) for path in SYSTEM_MOUNT_ROOTS)}
+    reserved = (*SYSTEM_MOUNT_ROOTS, *SANDBOX_RESERVED_PATHS)
+    system_paths = {*reserved, *(os.path.realpath(path) for path in reserved)}
     if bad_search_path(ctx.packages):
         raise Fault("PACKAGES", ctx.packages, "依赖目录路径不得含冒号（Lean 搜索路径以冒号分隔）、换行或 NUL")
     if ctx.packages == "/":
