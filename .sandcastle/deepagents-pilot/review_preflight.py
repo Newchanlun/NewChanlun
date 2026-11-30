@@ -2059,6 +2059,180 @@ def _snapshot_covers_done_items(
     return promoted
 
 
+def _unkeyed_pending_spec(item: dict, *, require_status: str | None = None) -> dict:
+    spec: dict = {
+        "type": item["type"],
+        "role": item.get("role"),
+        "phase": item.get("phase") if isinstance(item.get("phase"), str) and item["phase"].strip() else None,
+        "require_status": require_status,
+        "meta": {
+            f: item[f]
+            for f in ("call_id", "name", "server_label", "container_id")
+            if isinstance(item.get(f), str) and item[f].strip()
+        },
+        "tool_prefixes": {
+            f: item[f]
+            for f in ("arguments", "input", "code")
+            if isinstance(item.get(f), str) and item[f] != ""
+        },
+        "content_parts": [],
+        "reasoning_summary": [],
+        "reasoning_content": [],
+    }
+    if item["type"] == "message" and isinstance(item.get("content"), list):
+        for p in item["content"]:
+            if isinstance(p, dict):
+                pspec: dict = {"type": p.get("type")}
+                if p.get("type") == "output_text":
+                    if isinstance(p.get("text"), str):
+                        pspec["text"] = p["text"]
+                    raw_anns = p.get("annotations")
+                    if isinstance(raw_anns, list) and raw_anns:
+                        pspec["annotations"] = [_canonical_json(ann) for ann in raw_anns]
+                elif p.get("type") == "refusal" and isinstance(p.get("refusal"), str):
+                    pspec["refusal"] = p["refusal"]
+                elif p.get("type") == "output_audio":
+                    if isinstance(p.get("transcript"), str) and p["transcript"] != "":
+                        pspec["transcript"] = p["transcript"]
+                    if isinstance(p.get("data"), str) and p["data"] != "":
+                        pspec["data_bytes"] = base64.b64decode(p["data"].encode("ascii"), validate=True)
+                spec["content_parts"].append(pspec)
+    elif item["type"] == "reasoning":
+        for r_field, key in (("summary", "reasoning_summary"), ("content", "reasoning_content")):
+            raw_rp = item.get(r_field)
+            if isinstance(raw_rp, list):
+                spec[key] = [
+                    (rp.get("type"), rp.get("text", ""))
+                    for rp in raw_rp
+                    if isinstance(rp, dict)
+                ]
+    return spec
+
+
+def _unkeyed_pending_matches(spec: dict, cand: dict) -> bool:
+    want_type = spec.get("type")
+    if want_type is not None and cand.get("type") != want_type:
+        return False
+    want_role = spec.get("role")
+    if want_role is not None and cand.get("role") != want_role:
+        return False
+    want_phase = spec.get("phase")
+    if want_phase is not None and cand.get("phase") != want_phase:
+        return False
+    req_status = spec.get("require_status")
+    if req_status == "incomplete":
+        if cand.get("status") != "incomplete" or cand.get("error") is not None:
+            return False
+    elif req_status == "failed":
+        if cand.get("status") not in ("failed", "cancelled", "canceled") and cand.get("error") is None:
+            return False
+    for f, val in spec.get("meta", {}).items():
+        if cand.get(f) != val:
+            return False
+    for f, pref in spec.get("tool_prefixes", {}).items():
+        cv = cand.get(f)
+        if not isinstance(cv, str) or not cv.startswith(pref):
+            return False
+    want_parts = spec.get("content_parts")
+    if want_parts:
+        cand_content = cand.get("content")
+        if not isinstance(cand_content, list) or len(cand_content) < len(want_parts):
+            return False
+        for idx, pspec in enumerate(want_parts):
+            cp = cand_content[idx]
+            if not isinstance(cp, dict) or cp.get("type") != pspec.get("type"):
+                return False
+            if "text" in pspec:
+                ct = cp.get("text")
+                if not isinstance(ct, str) or not ct.startswith(pspec["text"]):
+                    return False
+            if "annotations" in pspec:
+                cand_anns = cp.get("annotations")
+                want_anns = pspec["annotations"]
+                if not isinstance(cand_anns, list) or len(cand_anns) < len(want_anns):
+                    return False
+                for a_idx, want_ann in enumerate(want_anns):
+                    if _canonical_json(cand_anns[a_idx]) != want_ann:
+                        return False
+            if "refusal" in pspec:
+                cr = cp.get("refusal")
+                if not isinstance(cr, str) or not cr.startswith(pspec["refusal"]):
+                    return False
+            if "transcript" in pspec:
+                ctr = cp.get("transcript")
+                if not isinstance(ctr, str) or not ctr.startswith(pspec["transcript"]):
+                    return False
+            if "data_bytes" in pspec:
+                cd = cp.get("data")
+                if not isinstance(cd, str):
+                    return False
+                try:
+                    if not base64.b64decode(cd.encode("ascii"), validate=True).startswith(pspec["data_bytes"]):
+                        return False
+                except Exception:
+                    return False
+    for r_field, key in (("summary", "reasoning_summary"), ("content", "reasoning_content")):
+        want_r = spec.get(key)
+        if want_r:
+            cand_r = cand.get(r_field)
+            if not isinstance(cand_r, list) or len(cand_r) < len(want_r):
+                return False
+            for idx, (rtype, rtext) in enumerate(want_r):
+                cr = cand_r[idx]
+                if not isinstance(cr, dict) or cr.get("type") != rtype:
+                    return False
+                ct = cr.get("text")
+                if not isinstance(ct, str) or not ct.startswith(rtext):
+                    return False
+    return True
+
+
+def _pop_matching_unkeyed_pending(unkeyed_pending: list[dict], item: dict) -> None:
+    wildcard_idx: int | None = None
+    for idx, spec in enumerate(unkeyed_pending):
+        if _unkeyed_pending_matches(spec, item):
+            if spec.get("type") is not None:
+                unkeyed_pending.pop(idx)
+                return
+            if wildcard_idx is None:
+                wildcard_idx = idx
+    if wildcard_idx is not None:
+        unkeyed_pending.pop(wildcard_idx)
+
+
+def _match_unkeyed_pending_items(
+    unkeyed_pending: list[dict],
+    free_items: list[tuple[int, str | None, dict]],
+) -> list[tuple[int, str | None, dict]] | None:
+    if not unkeyed_pending:
+        return []
+    if len(free_items) < len(unkeyed_pending):
+        return None
+    adj: list[list[int]] = [
+        [j for j, (_, _, cand) in enumerate(free_items) if _unkeyed_pending_matches(spec, cand)]
+        for spec in unkeyed_pending
+    ]
+    for edges in adj:
+        if not edges:
+            return None
+    match_right: list[int] = [-1] * len(free_items)
+
+    def _dfs(u: int, seen: list[bool]) -> bool:
+        for v in adj[u]:
+            if seen[v]:
+                continue
+            seen[v] = True
+            if match_right[v] == -1 or _dfs(match_right[v], seen):
+                match_right[v] = u
+                return True
+        return False
+
+    for u in range(len(unkeyed_pending)):
+        if not _dfs(u, [False] * len(free_items)):
+            return None
+    return [free_items[j] for j, u in enumerate(match_right) if u != -1]
+
+
 MAX_SSE_RESPONSE_BYTES = 4 * 1024 * 1024
 MAX_SSE_EVENT_BYTES = 256 * 1024
 SSE_READ_CHUNK_BYTES = 8192
@@ -2977,8 +3151,7 @@ def _round_trip_http(
             last_sequence_number: int | None = None
             saw_failed_output_item = False
             saw_unkeyed_pending_item = False
-            unkeyed_pending_count = 0
-            unmatched_unkeyed_pending = 0
+            unkeyed_pending_items: list[dict] = []
             unkeyed_audio_open: set[tuple[int, str]] = set()
             unkeyed_audio_done: set[tuple[int, str]] = set()
             unkeyed_audio_data_hash: dict[int, _AudioHashState] = {}
@@ -2992,6 +3165,8 @@ def _round_trip_http(
             unkeyed_pending_call_ids: set[str] = set()
             pending_item_ids: set[str] = set()
             pending_item_indices: set[int] = set()
+            declared_pending_item_ids: set[str] = set()
+            declared_pending_item_indices: set[int] = set()
             done_item_ids: set[str] = set()
             done_item_indices: set[int] = set()
             finalized_item_ids: set[str] = set()
@@ -3227,6 +3402,8 @@ def _round_trip_http(
                                         ):
                                             detail = "response.incomplete.output 包含非法输出项结构"
                                         else:
+                                            seen_inc_ids: set[str] = set()
+                                            seen_inc_indices: set[int] = set()
                                             seen_finalized_ids: set[str] = set()
                                             seen_finalized_indices: set[int] = set()
                                             seen_comp_sub_ids: set[str] = set()
@@ -3252,6 +3429,9 @@ def _round_trip_http(
                                                     detail = "response.incomplete 输出项身份或类型冲突"
                                                     break
                                                 eff_id = iid if iid is not None else idx_to_item_id.get(pos)
+                                                seen_inc_indices.add(pos)
+                                                if eff_id is not None:
+                                                    seen_inc_ids.add(eff_id)
                                                 if not _migrate_stream_content_key(eff_id, pos, *stream_content_maps):
                                                     detail = "response.incomplete 输出项增量归属冲突"
                                                     break
@@ -3374,24 +3554,44 @@ def _round_trip_http(
                                                     seen_finalized_indices.add(pos)
                                                 elif not already_comp_sub and not already_pending_inc:
                                                     unmatched_items.append((pos, eff_id, it))
-                                            if detail is None and _snapshot_covers_done_items(
-                                                req_final_ids,
-                                                req_final_indices,
-                                                completed_sub_item_ids,
-                                                completed_sub_item_indices,
-                                                unkeyed_finalized_items,
-                                                seen_finalized_ids,
-                                                seen_finalized_indices,
-                                                seen_comp_sub_ids,
-                                                seen_comp_sub_indices,
-                                                unmatched_items,
-                                                item_id_to_idx,
-                                                idx_to_item_id,
-                                            ) is None:
-                                                detail = "response.incomplete.output 遗漏已收尾输出项"
-                                            if detail is None and unkeyed_pending_count > 0:
-                                                inc_rem_unmatched = len(unmatched_items) - len(unkeyed_finalized_items)
-                                                if len(raw_output) < unkeyed_pending_count or inc_rem_unmatched < unmatched_unkeyed_pending:
+                                            inc_promoted: list[tuple[int, str | None]] | None = []
+                                            if detail is None:
+                                                inc_promoted = _snapshot_covers_done_items(
+                                                    req_final_ids,
+                                                    req_final_indices,
+                                                    completed_sub_item_ids,
+                                                    completed_sub_item_indices,
+                                                    unkeyed_finalized_items,
+                                                    seen_finalized_ids,
+                                                    seen_finalized_indices,
+                                                    seen_comp_sub_ids,
+                                                    seen_comp_sub_indices,
+                                                    unmatched_items,
+                                                    item_id_to_idx,
+                                                    idx_to_item_id,
+                                                )
+                                                if inc_promoted is None:
+                                                    detail = "response.incomplete.output 遗漏已收尾输出项"
+                                            if detail is None:
+                                                for pid in declared_pending_item_ids:
+                                                    b_idx = item_id_to_idx.get(pid)
+                                                    if pid not in seen_inc_ids and (b_idx is None or b_idx not in seen_inc_indices):
+                                                        detail = "response.incomplete.output 遗漏进行中输出项"
+                                                        break
+                                            if detail is None:
+                                                for pidx in declared_pending_item_indices:
+                                                    b_id = idx_to_item_id.get(pidx)
+                                                    if pidx not in seen_inc_indices and (b_id is None or b_id not in seen_inc_ids):
+                                                        detail = "response.incomplete.output 遗漏进行中输出项"
+                                                        break
+                                            if detail is None and unkeyed_pending_items:
+                                                inc_promoted_pos = {p_pos for p_pos, _ in (inc_promoted or ())}
+                                                inc_free_items = [
+                                                    (p_pos, p_id, it)
+                                                    for p_pos, p_id, it in unmatched_items
+                                                    if p_pos not in inc_promoted_pos
+                                                ]
+                                                if _match_unkeyed_pending_items(unkeyed_pending_items, inc_free_items) is None:
                                                     detail = "response.incomplete.output 遗漏进行中输出项"
                                             if detail is None:
                                                 req_stream_keys = (
@@ -3800,16 +4000,17 @@ def _round_trip_http(
                                         saw_failed_output_item = True
                                         if eff_id is not None:
                                             pending_item_ids.discard(eff_id)
+                                            declared_pending_item_ids.discard(eff_id)
                                             finalized_item_ids.add(eff_id)
                                         if eff_idx is not None:
                                             pending_item_indices.discard(eff_idx)
+                                            declared_pending_item_indices.discard(eff_idx)
                                             finalized_item_indices.add(eff_idx)
                                         if eff_id is None and eff_idx is None:
                                             unkeyed_finalized_items.append(
                                                 (_unkeyed_done_fingerprint(ev_item), ev_item.get("status"))
                                             )
-                                            if unmatched_unkeyed_pending > 0:
-                                                unmatched_unkeyed_pending -= 1
+                                            _pop_matching_unkeyed_pending(unkeyed_pending_items, ev_item)
                                         if ev_item.get("status") == "incomplete" and ev_item.get("error") is None:
                                             if eff_id is not None:
                                                 incomplete_item_ids.add(eff_id)
@@ -3858,16 +4059,17 @@ def _round_trip_http(
                                             done_item_ids.add(eff_id)
                                             finalized_item_ids.add(eff_id)
                                             pending_item_ids.discard(eff_id)
+                                            declared_pending_item_ids.discard(eff_id)
                                         if eff_idx is not None:
                                             done_item_indices.add(eff_idx)
                                             finalized_item_indices.add(eff_idx)
                                             pending_item_indices.discard(eff_idx)
+                                            declared_pending_item_indices.discard(eff_idx)
                                         if eff_id is None and eff_idx is None:
                                             unkeyed_finalized_items.append(
                                                 (_unkeyed_done_fingerprint(ev_item), ev_item.get("status"))
                                             )
-                                            if unmatched_unkeyed_pending > 0:
-                                                unmatched_unkeyed_pending -= 1
+                                            _pop_matching_unkeyed_pending(unkeyed_pending_items, ev_item)
                                 elif ev_type == "response.output_item.added":
                                     ev_item = event.get("item")
                                     if _output_item_has_invalid_structure(ev_item):
@@ -4198,7 +4400,8 @@ def _round_trip_http(
                                             break
                                     if _output_item_has_failure(ev_item):
                                         saw_failed_output_item = True
-                                        if ev_item.get("status") == "incomplete" and ev_item.get("error") is None:
+                                        is_inc_item = ev_item.get("status") == "incomplete" and ev_item.get("error") is None
+                                        if is_inc_item:
                                             if eff_id is not None:
                                                 incomplete_item_ids.add(eff_id)
                                             if eff_idx is not None:
@@ -4208,18 +4411,29 @@ def _round_trip_http(
                                                 failed_item_ids.add(eff_id)
                                             if eff_idx is not None:
                                                 failed_item_indices.add(eff_idx)
+                                        if eff_id is None and eff_idx is None:
+                                            if len(unkeyed_pending_items) >= _MAX_TRACKED_CONTENT_PARTS:
+                                                detail = "SSE 未收尾输出项数量超过上限"
+                                                break
+                                            unkeyed_pending_items.append(
+                                                _unkeyed_pending_spec(
+                                                    ev_item,
+                                                    require_status="incomplete" if is_inc_item else "failed",
+                                                )
+                                            )
                                     else:
                                         if eff_id is not None:
                                             pending_item_ids.add(eff_id)
+                                            declared_pending_item_ids.add(eff_id)
                                         elif eff_idx is not None:
                                             pending_item_indices.add(eff_idx)
+                                            declared_pending_item_indices.add(eff_idx)
                                         else:
                                             saw_unkeyed_pending_item = True
-                                            unkeyed_pending_count += 1
-                                            unmatched_unkeyed_pending += 1
-                                            if unkeyed_pending_count > _MAX_TRACKED_CONTENT_PARTS:
+                                            if len(unkeyed_pending_items) >= _MAX_TRACKED_CONTENT_PARTS:
                                                 detail = "SSE 未收尾输出项数量超过上限"
                                                 break
+                                            unkeyed_pending_items.append(_unkeyed_pending_spec(ev_item))
                                 elif ev_type in _TELEMETRY_EVENTS:
                                     if any(k in event for k in _TELEMETRY_FORBIDDEN_KEYS):
                                         detail = "SSE 元数据事件不得携带输出项或增量字段"
@@ -4978,16 +5192,20 @@ def _round_trip_http(
                                                 if eff_id is not None:
                                                     incomplete_item_ids.add(eff_id)
                                                     pending_item_ids.discard(eff_id)
+                                                    declared_pending_item_ids.discard(eff_id)
                                                 if eff_idx is not None:
                                                     incomplete_item_indices.add(eff_idx)
                                                     pending_item_indices.discard(eff_idx)
+                                                    declared_pending_item_indices.discard(eff_idx)
                                             else:
                                                 if eff_id is not None:
                                                     failed_item_ids.add(eff_id)
                                                     pending_item_ids.discard(eff_id)
+                                                    declared_pending_item_ids.discard(eff_id)
                                                 if eff_idx is not None:
                                                     failed_item_indices.add(eff_idx)
                                                     pending_item_indices.discard(eff_idx)
+                                                    declared_pending_item_indices.discard(eff_idx)
                                         else:
                                             if isinstance(ev_type, str) and ev_type.endswith(".completed"):
                                                 if eff_id is not None:
@@ -5059,9 +5277,30 @@ def _round_trip_http(
                                             unkeyed_audio_done.add(uk_key)
                                     elif ev_type not in _RESPONSE_LIFECYCLE_EVENTS:
                                         saw_unkeyed_pending_item = True
-                                        if unkeyed_pending_count == 0:
-                                            unkeyed_pending_count = 1
-                                            unmatched_unkeyed_pending = max(unmatched_unkeyed_pending, 1)
+                                        inferred_uk_type = _inferred_delta_item_type(ev_type, event)
+                                        if not any(
+                                            s.get("type") in (None, inferred_uk_type) for s in unkeyed_pending_items
+                                        ):
+                                            if len(unkeyed_pending_items) >= _MAX_TRACKED_CONTENT_PARTS:
+                                                detail = "SSE 未收尾输出项数量超过上限"
+                                                break
+                                            inferred_uk_role = (
+                                                "assistant"
+                                                if inferred_uk_type == "message"
+                                                and ev_type in (
+                                                    "response.output_text.delta",
+                                                    "response.output_text.done",
+                                                    "response.output_text.annotation.added",
+                                                    "response.refusal.delta",
+                                                    "response.refusal.done",
+                                                    "response.content_part.added",
+                                                    "response.content_part.done",
+                                                )
+                                                else None
+                                            )
+                                            unkeyed_pending_items.append(
+                                                {"type": inferred_uk_type, "role": inferred_uk_role}
+                                            )
                                 if ev_type == "response.created":
                                     if lifecycle_phase != 0:
                                         detail = "SSE 流 response.created 顺序非法或重复"
@@ -5298,7 +5537,9 @@ def _round_trip_http(
                                             saw_failed_output_item = True
                                             if eff_id is not None:
                                                 pending_item_ids.discard(eff_id)
+                                                declared_pending_item_ids.discard(eff_id)
                                             pending_item_indices.discard(pos)
+                                            declared_pending_item_indices.discard(pos)
                                             if it.get("status") == "incomplete" and it.get("error") is None:
                                                 if eff_id is not None:
                                                     incomplete_item_ids.add(eff_id)
@@ -5322,14 +5563,18 @@ def _round_trip_http(
                                                 done_item_ids.add(eff_id)
                                                 finalized_item_ids.add(eff_id)
                                                 pending_item_ids.discard(eff_id)
+                                                declared_pending_item_ids.discard(eff_id)
                                             done_item_indices.add(pos)
                                             finalized_item_indices.add(pos)
                                             pending_item_indices.discard(pos)
+                                            declared_pending_item_indices.discard(pos)
                                         elif not already_done:
                                             if eff_id is not None:
                                                 pending_item_ids.add(eff_id)
+                                                declared_pending_item_ids.add(eff_id)
                                             else:
                                                 pending_item_indices.add(pos)
+                                                declared_pending_item_indices.add(pos)
                                     if not bad_snap:
                                         for pid in prev_pending_ids:
                                             b_idx = item_id_to_idx.get(pid)
@@ -5374,29 +5619,29 @@ def _round_trip_http(
                                                 )
                                                 finalized_item_indices.add(p_pos)
                                                 pending_item_indices.discard(p_pos)
+                                                declared_pending_item_indices.discard(p_pos)
                                                 if p_id is not None:
                                                     finalized_item_ids.add(p_id)
                                                     pending_item_ids.discard(p_id)
+                                                    declared_pending_item_ids.discard(p_id)
                                                 if not _output_item_has_failure(p_item, require_completed=True):
                                                     done_item_indices.add(p_pos)
                                                     if p_id is not None:
                                                         done_item_ids.add(p_id)
                                             unkeyed_finalized_items.clear()
                                             unkeyed_done_call_ids.clear()
-                                    if not bad_snap and unkeyed_pending_count > 0:
+                                    if not bad_snap and unkeyed_pending_items:
                                         snap_promoted_pos = {p_pos for p_pos, _ in (promoted or ())}
                                         snap_free_items = [
-                                            it for p_pos, _, it in snap_unmatched_items if p_pos not in snap_promoted_pos
+                                            (p_pos, p_id, it)
+                                            for p_pos, p_id, it in snap_unmatched_items
+                                            if p_pos not in snap_promoted_pos
                                         ]
-                                        if len(raw_inner["output"]) < unkeyed_pending_count or len(snap_free_items) < unmatched_unkeyed_pending:
+                                        if _match_unkeyed_pending_items(unkeyed_pending_items, snap_free_items) is None:
                                             detail = "非终态响应快照遗漏进行中输出项"
                                             bad_snap = True
-                                        elif unmatched_unkeyed_pending > 0:
-                                            absorbed_pending = sum(
-                                                1 for it in snap_free_items
-                                                if not _output_item_has_failure(it) and it.get("status") != "completed"
-                                            )
-                                            unmatched_unkeyed_pending = max(0, unmatched_unkeyed_pending - absorbed_pending)
+                                        else:
+                                            unkeyed_pending_items.clear()
                                     if not bad_snap and not _unkeyed_snapshot_audio_satisfied(
                                         raw_inner["output"],
                                         unkeyed_audio_open,
