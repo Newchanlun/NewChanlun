@@ -19,7 +19,7 @@ private def readHeader (path : String) :
     return none
   return some (ctx, header)
 
-/-- 包内可信目录。`ChanExplore` 按同一白名单审，另外只多放行 `#eval`。 -/
+/-- 包内可信目录。`ChanExplore` 与其余目录执行同一源码形状白名单，均不放行 `#eval`。 -/
 private def trustedRoots : Array Name := #[`Chan, `ChanChallenge, `ChanDyn, `ChanTest]
 
 /-- 可信目录允许导入的外部库根。 -/

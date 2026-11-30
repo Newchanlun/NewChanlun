@@ -542,7 +542,15 @@ def build(tmp):
                     'exec %s "$@"\n' % ((flag,) * 2 + (shlex.quote(shutil.which("git")),) * 2))
         os.chmod(os.path.join(d, "git"), 0o755)
     tmp = os.fsdecode(os.path.dirname(repo.path))
-    offline = """\
+    cap = 4 * 1024**3
+    if sys.platform == "linux":
+        import resource
+        cur_soft, cur_hard = resource.getrlimit(resource.RLIMIT_AS)
+        exp_hard = cap if cur_hard == resource.RLIM_INFINITY else min(cap, cur_hard)
+        exp_soft = exp_hard if cur_soft == resource.RLIM_INFINITY else min(exp_hard, cur_soft)
+    else:
+        exp_soft = exp_hard = cap
+    offline = f"""\
 if os.environ.get("GIT_ALLOW_PROTOCOL") != "" or "protocol.allow=never" not in argv:
     sys.exit("missing offline Git policy")
 for setting in ("core.packedGitLimit=256m", "pack.windowMemory=128m", "core.deltaBaseCacheLimit=64m"):
@@ -550,9 +558,8 @@ for setting in ("core.packedGitLimit=256m", "pack.windowMemory=128m", "core.delt
         sys.exit("missing Git memory config: " + setting)
 if sys.platform == "linux":
     import resource
-    soft, hard = resource.getrlimit(resource.RLIMIT_AS)
-    if not 0 < soft == hard <= 4 * 1024**3:
-        sys.exit("Git address space is not capped")
+    if resource.getrlimit(resource.RLIMIT_AS) != ({exp_soft}, {exp_hard}):
+        sys.exit("Git address space does not match inherited/capped limit")
 args = argv[:]
 while args and args[0] in ("-c", "-C"):
     args = args[2:]
@@ -561,7 +568,7 @@ if args == ["--version"]:
     sys.exit(0)
 if args[:1] == ["rev-parse"] and (len(args) != 5 or
         args[1:4] != ["--verify", "--quiet", "--end-of-options"] or args[4].startswith("-") or
-        any(token in args[4] for token in ("^", "~", ":", "@{", ".."))):
+        any(token in args[4] for token in ("^", "~", ":", "@{{", ".."))):
     sys.exit("rev-parse arguments outside the Git 2.30.0 whitelist: %r" % args)
 """
     repo.offline = git_fixture(tmp, "offline-git", offline)
