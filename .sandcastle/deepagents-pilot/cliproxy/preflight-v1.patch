@@ -1,8 +1,8 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..e83500a 100644
+index e69de29..76f0a16 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
-@@ -0,0 +1,463 @@
+@@ -0,0 +1,476 @@
 +package middleware
 +
 +import (
@@ -378,12 +378,30 @@ index e69de29..e83500a 100644
 +			return
 +		}
 +		// Reject any seal request carrying a body (positive Content-Length, unknown/chunked -1,
-+		// or Transfer-Encoding) BEFORE entering SealReviewWithDigestContext, and expire the read
-+		// deadline + close the connection so Go's HTTP/1.1 server never drains an unbounded body.
++		// or Transfer-Encoding) or invalid/ambiguous identity headers BEFORE acquiring a seal
++		// concurrency slot or touching Request.Body, so malformed requests never consume seal
++		// capacity or block waiting for HTTP/2 EOF.
 +		if c.Request.ContentLength != 0 || len(c.Request.TransferEncoding) > 0 {
 +			rejectClose(http.StatusBadRequest, "rejected")
 +			return
 +		}
++		launch, launchPresent, launchAmbiguous := singleHeaderValue(c.Request.Header, preflightreceipt.ReviewHeader)
++		session, sessionPresent, sessionAmbiguous := singleHeaderValue(c.Request.Header, "Session-Id")
++		if !launchPresent || launchAmbiguous || !preflightreceipt.ValidReviewLaunch(launch) ||
++			!sessionPresent || sessionAmbiguous || !preflightreceipt.ValidReviewSession(session) {
++			rejectClose(http.StatusBadRequest, "rejected")
++			return
++		}
++		// Enforce the shared maxConcurrentSeals admission cap BEFORE blocking on empty-body
++		// EOF verification so stalled HTTP/2 requests cannot accumulate unbounded handler
++		// goroutines outside the 16-slot seal budget. Ownership transfers into
++		// SealReviewWithDigestContext so disk-persistence concurrency stays bounded.
++		sealSlot, ok := preflightreceipt.TryAcquireSealSlot()
++		if !ok {
++			rejectClose(http.StatusServiceUnavailable, "unavailable")
++			return
++		}
++		defer sealSlot.Release()
 +		sealDeadline := time.Now().Add(preflightreceipt.ReviewBodyReadTimeout)
 +		rc := http.NewResponseController(c.Writer)
 +		// Bound empty-body EOF verification BEFORE committing any immutable seal (critical on
@@ -435,14 +453,9 @@ index e69de29..e83500a 100644
 +		_ = rc.SetReadDeadline(sealDeadline.Add(5 * time.Second))
 +		_ = rc.SetWriteDeadline(sealDeadline.Add(5 * time.Second))
 +		c.Header("Connection", "close")
-+		launch, launchPresent, launchAmbiguous := singleHeaderValue(c.Request.Header, preflightreceipt.ReviewHeader)
-+		session, sessionPresent, sessionAmbiguous := singleHeaderValue(c.Request.Header, "Session-Id")
-+		if !launchPresent || launchAmbiguous || launch == "" || !sessionPresent || sessionAmbiguous || session == "" {
-+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"status": "rejected"})
-+			return
-+		}
 +		sealCtx, sealCancel := context.WithDeadline(c.Request.Context(), sealDeadline)
 +		defer sealCancel()
++		sealCtx = preflightreceipt.WithSealSlot(sealCtx, sealSlot)
 +		status, receiptSHA := callSealReviewWithDigestContext(sealCtx, root, launch, session)
 +		if sealCtx.Err() != nil {
 +			c.Header("Connection", "close")
@@ -468,10 +481,10 @@ index e69de29..e83500a 100644
 +}
 diff --git a/internal/api/middleware/preflight_receipt_test.go b/internal/api/middleware/preflight_receipt_test.go
 new file mode 100644
-index 0000000..c0506ae
+index 0000000..df511c8
 --- /dev/null
 +++ b/internal/api/middleware/preflight_receipt_test.go
-@@ -0,0 +1,1717 @@
+@@ -0,0 +1,1864 @@
 +package middleware
 +
 +import (
@@ -2189,6 +2202,153 @@ index 0000000..c0506ae
 +		t.Fatalf("valid HTTP/2 seal did not persist seal.sha256: %v", statErr)
 +	}
 +}
++
++func TestPreflightReceiptSealHandlerBoundsAdmissionBeforeHTTP2BodyRead(t *testing.T) {
++	// PR #2280 R146 dual-review Astra P2: SealReviewReceiptHandler MUST validate identity headers
++	// and acquire a shared maxConcurrentSeals admission slot BEFORE blocking on HTTP/2 empty-body
++	// EOF reads, while transferring slot ownership into SealReviewWithDigestContext without double-counting.
++	gin.SetMode(gin.TestMode)
++	root := filepath.Join(t.TempDir(), "receipts-h2-seal-cap")
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++
++	origBodyTimeout := preflightreceipt.ReviewBodyReadTimeout
++	preflightreceipt.ReviewBodyReadTimeout = 5 * time.Second
++	t.Cleanup(func() { preflightreceipt.ReviewBodyReadTimeout = origBodyTimeout })
++
++	engine := gin.New()
++	engine.POST("/v1/review-receipts/seal", SealReviewReceiptHandler())
++
++	// 1. Invalid-syntax identity headers MUST fail fast (400) BEFORE touching a stalling HTTP/2 body.
++	badBody := &deadlineAwareSealBody{wake: make(chan struct{}, 2)}
++	recBad := &deadlineBridgedRecorder{ResponseRecorder: httptest.NewRecorder(), body: badBody}
++	reqBad := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", badBody)
++	reqBad.ProtoMajor = 2
++	reqBad.ProtoMinor = 0
++	reqBad.ContentLength = 0
++	reqBad.Header.Set(preflightreceipt.ReviewHeader, "not-a-valid-review-launch")
++	reqBad.Header.Set("Session-Id", "019d0000-0000-7000-8000-000000147000")
++	doneBad := make(chan struct{})
++	go func() {
++		engine.ServeHTTP(recBad, reqBad)
++		close(doneBad)
++	}()
++	select {
++	case <-doneBad:
++	case <-time.After(time.Second):
++		t.Fatalf("malformed launch header blocked on HTTP/2 body read")
++	}
++	if recBad.Code != http.StatusBadRequest {
++		t.Fatalf("malformed launch header status = %d, want 400", recBad.Code)
++	}
++
++	// 2. Saturate all 16 shared seal slots with stalling HTTP/2 body reads; the 17th valid request
++	//    MUST fail immediately with 503 unavailable without calling Read() on its body.
++	const capSlots = 16
++	bodies := make([]*deadlineAwareSealBody, capSlots)
++	var wg sync.WaitGroup
++	for i := 0; i < capSlots; i++ {
++		b := &deadlineAwareSealBody{wake: make(chan struct{}, 4)}
++		bodies[i] = b
++		rec := &deadlineBridgedRecorder{ResponseRecorder: httptest.NewRecorder(), body: b}
++		req := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", b)
++		req.ProtoMajor = 2
++		req.ProtoMinor = 0
++		req.ContentLength = 0
++		req.Header.Set(preflightreceipt.ReviewHeader, fmt.Sprintf("review-e1470001-2222-4333-8444-55555555%04d", i+1))
++		req.Header.Set("Session-Id", fmt.Sprintf("019d0000-0000-7000-8000-00000014%04d", i+1))
++		wg.Add(1)
++		go func(w *deadlineBridgedRecorder, r *http.Request) {
++			defer wg.Done()
++			engine.ServeHTTP(w, r)
++		}(rec, req)
++	}
++	// Wait until all 16 slots are occupied (TryAcquireSealSlot returns false).
++	satDeadline := time.Now().Add(2 * time.Second)
++	saturated := false
++	for time.Now().Before(satDeadline) {
++		if slot, ok := preflightreceipt.TryAcquireSealSlot(); ok {
++			slot.Release()
++			time.Sleep(5 * time.Millisecond)
++			continue
++		}
++		saturated = true
++		break
++	}
++	if !saturated {
++		for _, b := range bodies {
++			b.mu.Lock()
++			b.err = io.EOF
++			b.mu.Unlock()
++			select {
++			case b.wake <- struct{}{}:
++			default:
++			}
++		}
++		wg.Wait()
++		t.Fatalf("16 stalling HTTP/2 seal requests did not saturate shared seal slots")
++	}
++
++	overflowBody := &deadlineAwareSealBody{wake: make(chan struct{}, 2)}
++	recOverflow := &deadlineBridgedRecorder{ResponseRecorder: httptest.NewRecorder(), body: overflowBody}
++	reqOverflow := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", overflowBody)
++	reqOverflow.ProtoMajor = 2
++	reqOverflow.ProtoMinor = 0
++	reqOverflow.ContentLength = 0
++	reqOverflow.Header.Set(preflightreceipt.ReviewHeader, "review-e1470001-2222-4333-8444-555555559999")
++	reqOverflow.Header.Set("Session-Id", "019d0000-0000-7000-8000-000000149999")
++	doneOverflow := make(chan struct{})
++	go func() {
++		engine.ServeHTTP(recOverflow, reqOverflow)
++		close(doneOverflow)
++	}()
++	select {
++	case <-doneOverflow:
++	case <-time.After(time.Second):
++		t.Fatalf("17th HTTP/2 seal request blocked instead of failing fast with 503")
++	}
++	if recOverflow.Code != http.StatusServiceUnavailable {
++		t.Fatalf("17th HTTP/2 seal status = %d, want 503", recOverflow.Code)
++	}
++
++	// Release all 16 stalling requests with EOF and verify all slots return cleanly.
++	for _, b := range bodies {
++		b.mu.Lock()
++		b.err = io.EOF
++		b.mu.Unlock()
++		select {
++		case b.wake <- struct{}{}:
++		default:
++		}
++	}
++	wg.Wait()
++
++	// 3. Verify ownership transfer does not double-count: holding 15 slots leaves 1 slot that
++	//    still passes through SealReviewReceiptHandler into SealReviewWithDigestContext (409 rejected, not 503).
++	held := make([]*preflightreceipt.SealSlot, 0, capSlots-1)
++	for i := 0; i < capSlots-1; i++ {
++		slot, ok := preflightreceipt.TryAcquireSealSlot()
++		if !ok {
++			for _, s := range held {
++				s.Release()
++			}
++			t.Fatalf("failed to acquire slot %d after releasing stalling requests", i)
++		}
++		held = append(held, slot)
++	}
++	defer func() {
++		for _, s := range held {
++			s.Release()
++		}
++	}()
++	recLast := httptest.NewRecorder()
++	reqLast := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", nil)
++	reqLast.Header.Set(preflightreceipt.ReviewHeader, "review-e1470001-2222-4333-8444-555555550099")
++	reqLast.Header.Set("Session-Id", "019d0000-0000-7000-8000-000000140099")
++	engine.ServeHTTP(recLast, reqLast)
++	if recLast.Code != http.StatusConflict {
++		t.Fatalf("16th seal request with 15 slots held got status = %d (body=%s), want 409 (proving no double-counting)", recLast.Code, recLast.Body.String())
++	}
++}
 diff --git a/internal/api/middleware/seal_hook_disabled.go b/internal/api/middleware/seal_hook_disabled.go
 new file mode 100644
 index 0000000..d910f83
@@ -2361,16 +2521,17 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..9597877 100644
+index e69de29..d1469ac 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,1842 @@
+@@ -0,0 +1,1851 @@
 +//go:build preflight_test_roots
 +
 +package api
 +
 +import (
 +	"bufio"
++	"bytes"
 +	"context"
 +	"crypto/ecdsa"
 +	"crypto/elliptic"
@@ -2513,6 +2674,9 @@ index e69de29..9597877 100644
 +		if err := os.WriteFile(filepath.Join(dir, "receipt.json"), data, 0600); err != nil {
 +			t.Fatal(err)
 +		}
++		if err := os.WriteFile(filepath.Join(dir, "sse.txt"), recorder.Body.Bytes(), 0600); err != nil {
++			t.Fatal(err)
++		}
 +	}
 +}
 +
@@ -2595,6 +2759,7 @@ index e69de29..9597877 100644
 +	req.Header.Set("Content-Type", "application/json")
 +	req.Header.Set("Session-Id", session)
 +	recorder := newDeadlineRecorder()
++	var capturedSSE bytes.Buffer
 +	if mode != "recorder" {
 +		proxy := httptest.NewServer(server.engine)
 +		defer proxy.Close()
@@ -2607,7 +2772,7 @@ index e69de29..9597877 100644
 +		if err != nil {
 +			t.Fatal(err)
 +		}
-+		scanner := bufio.NewScanner(response.Body)
++		scanner := bufio.NewScanner(io.TeeReader(response.Body, &capturedSSE))
 +		terminal := false
 +		for scanner.Scan() {
 +			if strings.Contains(scanner.Text(), `"type":"response.completed"`) {
@@ -2630,6 +2795,7 @@ index e69de29..9597877 100644
 +		recorder.Code = response.StatusCode
 +	} else {
 +		server.engine.ServeHTTP(recorder, req)
++		capturedSSE.Write(recorder.Body.Bytes())
 +	}
 +	if recorder.Code != 200 {
 +		t.Fatalf("HTTP %d: %s", recorder.Code, recorder.Body.String())
@@ -2671,6 +2837,9 @@ index e69de29..9597877 100644
 +			t.Fatal(err)
 +		}
 +		if err := os.WriteFile(filepath.Join(dir, "receipt.json"), data, 0600); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(filepath.Join(dir, "sse.txt"), capturedSSE.Bytes(), 0600); err != nil {
 +			t.Fatal(err)
 +		}
 +	}
@@ -11167,10 +11336,10 @@ index 0000000..b20f166
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..b50d6f1 100644
+index e69de29..daefa13 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,18391 @@
+@@ -0,0 +1,18541 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13851,6 +14020,11 @@ index e69de29..b50d6f1 100644
 +						return false
 +					}
 +				}
++			}
++		}
++		if t.itemRequiresOutputAudio(canonKey) {
++			if item.Type != "message" || item.Role != "assistant" || !contentHasOutputAudio(item.Content) {
++				return false
 +			}
 +		}
 +		if deltaHashes, hasDeltas := t.textDeltaHashByItem[canonKey]; hasDeltas {
@@ -17937,6 +18111,36 @@ index e69de29..b50d6f1 100644
 +	return t.recordPendingPart(canonKey, contentIdx, "refusal-pending", "refusal:", t.textDeltaHashByItem, t.textPrefixByItem)
 +}
 +
++func (t *strictStreamTracker) itemRequiresOutputAudio(canonKey string) bool {
++	if canonKey == "" {
++		return false
++	}
++	if open := t.audioOpenByPart[canonKey]; open != nil {
++		for ak := range open {
++			if ak.contentIdx < 0 {
++				return true
++			}
++		}
++	}
++	if done := t.audioDoneByPart[canonKey]; done != nil {
++		for ak := range done {
++			if ak.contentIdx < 0 {
++				return true
++			}
++		}
++	}
++	return false
++}
++
++func contentHasOutputAudio(parts []responseOutputContentPart) bool {
++	for _, p := range parts {
++		if p.Type == "output_audio" {
++			return true
++		}
++	}
++	return false
++}
++
 +func (t *strictStreamTracker) isAudioChannelDone(canonKey string, contentIdx int64, channel string) bool {
 +	if canonKey == "" {
 +		_, ok := t.unkeyedAudioDone[audioChannelKey{contentIdx: contentIdx, channel: channel}]
@@ -18609,6 +18813,11 @@ index e69de29..b50d6f1 100644
 +						}
 +					}
 +				}
++				if t.itemRequiresOutputAudio(canonKey) && !contentHasOutputAudio(item.Content) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
 +				if deltaHashes, hasDeltas := t.textDeltaHashByItem[canonKey]; hasDeltas {
 +					for cIdx := range deltaHashes {
 +						if cIdx < 0 || int(cIdx) >= len(item.Content) {
@@ -18718,6 +18927,11 @@ index e69de29..b50d6f1 100644
 +							return
 +						}
 +					}
++				}
++				if t.itemRequiresOutputAudio(canonKey) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
 +				}
 +				if _, hasDeltas := t.textDeltaHashByItem[canonKey]; hasDeltas {
 +					c.mu.Unlock()
@@ -19155,6 +19369,7 @@ index e69de29..b50d6f1 100644
 +		}
 +		if hasNullContent && canonKey != "" {
 +			if len(t.contentPartByItem[canonKey]) > 0 ||
++				t.itemRequiresOutputAudio(canonKey) ||
 +				len(t.annotationsByPart[canonKey]) > 0 ||
 +				len(t.annotationsFinalByPart[canonKey]) > 0 ||
 +				len(t.textDeltaHashByItem[canonKey]) > 0 ||
@@ -19173,6 +19388,11 @@ index e69de29..b50d6f1 100644
 +				return
 +			}
 +			if canonKey != "" {
++				if t.itemRequiresOutputAudio(canonKey) && !contentHasOutputAudio(addedParts) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
 +				for cIdx := range t.contentPartByItem[canonKey] {
 +					if cIdx < 0 || int(cIdx) >= len(addedParts) {
 +						c.mu.Unlock()
@@ -19522,6 +19742,11 @@ index e69de29..b50d6f1 100644
 +						}
 +					}
 +				}
++				if t.itemRequiresOutputAudio(canonKey) && !contentHasOutputAudio(parts) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
 +				if deltaHashes, hasDeltas := t.textDeltaHashByItem[canonKey]; hasDeltas {
 +					for cIdx := range deltaHashes {
 +						if cIdx < 0 || int(cIdx) >= len(parts) {
@@ -19598,6 +19823,11 @@ index e69de29..b50d6f1 100644
 +							return
 +						}
 +					}
++				}
++				if t.itemRequiresOutputAudio(canonKey) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
 +				}
 +				if _, hasDeltas := t.textDeltaHashByItem[canonKey]; hasDeltas {
 +					c.mu.Unlock()
@@ -19933,6 +20163,11 @@ index e69de29..b50d6f1 100644
 +								}
 +							}
 +						}
++						if t.itemRequiresOutputAudio(canonKey) && !contentHasOutputAudio(item.Content) {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
 +						if deltaHashes, hasDeltas := t.textDeltaHashByItem[canonKey]; hasDeltas {
 +							for cIdx := range deltaHashes {
 +								if cIdx < 0 || int(cIdx) >= len(item.Content) {
@@ -20043,6 +20278,11 @@ index e69de29..b50d6f1 100644
 +								}
 +							}
 +						}
++						if t.itemRequiresOutputAudio(canonKey) {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
 +						if _, hasDeltas := t.textDeltaHashByItem[canonKey]; hasDeltas {
 +							c.mu.Unlock()
 +							c.taintStreamAnomaly()
@@ -20111,6 +20351,15 @@ index e69de29..b50d6f1 100644
 +				}
 +				for _, tag := range parts {
 +					if !strings.HasSuffix(tag, "-pending") {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
++			}
++			for k, done := range t.audioDoneByPart {
++				if len(done) > 0 {
++					if _, seen := matchedOutputKeys[k]; !seen {
 +						c.mu.Unlock()
 +						c.taintStreamAnomaly()
 +						return
@@ -23216,6 +23465,67 @@ index e69de29..b50d6f1 100644
 +	return SealReviewWithDigestContext(context.Background(), root, launch, session)
 +}
 +
++type sealSlotContextKey struct{}
++
++// SealSlot represents a single concurrency admission slot counted against
++// maxConcurrentSeals. HTTP handlers acquire it before bounded request-body EOF
++// verification and attach it via WithSealSlot so SealReviewWithDigestContext
++// transfers ownership to disk persistence without double-counting.
++type SealSlot struct {
++	counted  bool
++	released atomic.Bool
++}
++
++// TryAcquireSealSlot reserves one slot against maxConcurrentSeals without blocking.
++// Callers must pair a successful acquisition with defer slot.Release().
++func TryAcquireSealSlot() (*SealSlot, bool) {
++	if capVal := int64(maxConcurrentSeals); capVal > 0 {
++		for {
++			cur := activeSealTotal.Load()
++			if cur >= capVal {
++				return nil, false
++			}
++			if activeSealTotal.CompareAndSwap(cur, cur+1) {
++				return &SealSlot{counted: true}, true
++			}
++		}
++	}
++	return &SealSlot{}, true
++}
++
++// Release returns an unconsumed admission slot to activeSealTotal.
++// It is idempotent and safe to call after ownership transfer into SealReviewWithDigestContext.
++func (s *SealSlot) Release() {
++	if s == nil {
++		return
++	}
++	if s.released.CompareAndSwap(false, true) && s.counted {
++		activeSealTotal.Add(-1)
++	}
++}
++
++func (s *SealSlot) consume() (counted bool, ok bool) {
++	if s == nil {
++		return false, false
++	}
++	if !s.released.CompareAndSwap(false, true) {
++		return false, false
++	}
++	return s.counted, true
++}
++
++// WithSealSlot attaches an already-acquired SealSlot to ctx for ownership transfer
++// into SealReviewWithDigestContext.
++func WithSealSlot(ctx context.Context, slot *SealSlot) context.Context {
++	if slot == nil {
++		return ctx
++	}
++	if ctx == nil {
++		ctx = context.Background()
++	}
++	return context.WithValue(ctx, sealSlotContextKey{}, slot)
++}
++
 +// SealReviewWithDigestContext seals a formal review launch with lock-free atomic concurrency
 +// admission BEFORE acquiring any shared mutex or touching disk, and respects ctx cancellation
 +// when waiting on a coalesced in-flight seal for the same (root, launch, session).
@@ -23233,15 +23543,24 @@ index e69de29..b50d6f1 100644
 +	// Enforce seal concurrency cap atomically BEFORE waiting on reviewMu or touching disk so
 +	// over-limit requests return SealUnavailable immediately without queuing behind shared locks.
 +	acquiredSlot := false
-+	if capVal := int64(maxConcurrentSeals); capVal > 0 {
-+		for {
-+			cur := activeSealTotal.Load()
-+			if cur >= capVal {
-+				return SealUnavailable, ""
-+			}
-+			if activeSealTotal.CompareAndSwap(cur, cur+1) {
-+				acquiredSlot = true
-+				break
++	consumedPreSlot := false
++	if preSlot, _ := ctx.Value(sealSlotContextKey{}).(*SealSlot); preSlot != nil {
++		if counted, okConsume := preSlot.consume(); okConsume {
++			consumedPreSlot = true
++			acquiredSlot = counted
++		}
++	}
++	if !consumedPreSlot {
++		if capVal := int64(maxConcurrentSeals); capVal > 0 {
++			for {
++				cur := activeSealTotal.Load()
++				if cur >= capVal {
++					return SealUnavailable, ""
++				}
++				if activeSealTotal.CompareAndSwap(cur, cur+1) {
++					acquiredSlot = true
++					break
++				}
 +			}
 +		}
 +	}
@@ -29563,10 +29882,10 @@ index e69de29..b50d6f1 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..ea0b1e7 100644
+index e69de29..1e481e8 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,23924 @@
+@@ -0,0 +1,23988 @@
 +package preflightreceipt
 +
 +import (
@@ -53466,6 +53785,70 @@ index e69de29..ea0b1e7 100644
 +			}
 +			if !tc.wantOK && readErr == nil {
 +				t.Fatalf("http1 framing %s was accepted, want error", tc.name)
++			}
++		}
++
++		// PR #2280 R146 dual-review Astra P1: keyed audio/transcript events omitting content_index
++		// MUST still require the item's final snapshot to contain at least one output_audio part.
++		for idx, tc := range []struct {
++			name   string
++			events [][2]string
++			want   SealStatus
++		}{
++			{
++				name: "item_id_audio_omitted_cidx_text_only_output_item_done_rejected",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_aud147a","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.output_item.added", `{"type":"response.output_item.added","sequence_number":1,"output_index":0,"item":{"id":"m_aud147a","type":"message","role":"assistant","status":"in_progress","content":[]}}`},
++					{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":2,"item_id":"m_aud147a","output_index":0,"delta":"AA=="}`},
++					{"response.audio.done", `{"type":"response.audio.done","sequence_number":3,"item_id":"m_aud147a","output_index":0}`},
++					{"response.output_item.done", `{"type":"response.output_item.done","sequence_number":4,"output_index":0,"item":{"id":"m_aud147a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"only text"}]}}`},
++					{"response.completed", `{"type":"response.completed","sequence_number":5,"response":{"id":"r_aud147a","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_aud147a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"only text"}]}]}}`},
++				},
++				want: SealRejected,
++			},
++			{
++				name: "item_id_audio_omitted_cidx_text_only_completed_without_item_done_rejected",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_aud147b","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"item_id":"m_aud147b","output_index":0,"delta":"AA=="}`},
++					{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"item_id":"m_aud147b","output_index":0}`},
++					{"response.completed", `{"type":"response.completed","sequence_number":3,"response":{"id":"r_aud147b","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_aud147b","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"only text"}]}]}}`},
++				},
++				want: SealRejected,
++			},
++			{
++				name: "output_index_migrated_transcript_omitted_cidx_text_only_rejected",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_aud147c","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":1,"output_index":0,"delta":"hi"}`},
++					{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":2,"output_index":0}`},
++					{"response.output_item.done", `{"type":"response.output_item.done","sequence_number":3,"output_index":0,"item":{"id":"m_aud147c","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hi"}]}}`},
++					{"response.completed", `{"type":"response.completed","sequence_number":4,"response":{"id":"r_aud147c","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_aud147c","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hi"}]}]}}`},
++				},
++				want: SealRejected,
++			},
++			{
++				name: "omitted_cidx_audio_matched_at_nonzero_content_index_allowed",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_aud147d","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.output_item.added", `{"type":"response.output_item.added","sequence_number":1,"output_index":0,"item":{"id":"m_aud147d","type":"message","role":"assistant","status":"in_progress","content":[]}}`},
++					{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":2,"item_id":"m_aud147d","output_index":0,"delta":"AA=="}`},
++					{"response.audio.done", `{"type":"response.audio.done","sequence_number":3,"item_id":"m_aud147d","output_index":0}`},
++					{"response.output_item.done", `{"type":"response.output_item.done","sequence_number":4,"output_index":0,"item":{"id":"m_aud147d","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"},{"type":"output_audio","data":"AA==","transcript":"hi"}]}}`},
++					{"response.completed", `{"type":"response.completed","sequence_number":5,"response":{"id":"r_aud147d","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_aud147d","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"},{"type":"output_audio","data":"AA==","transcript":"hi"}]}]}}`},
++				},
++				want: SealOK,
++			},
++		} {
++			st, _ := runDone(
++				t,
++				fmt.Sprintf("review-e1470001-2222-4333-8444-5555555500b%d", idx+1),
++				fmt.Sprintf("11111111-2222-4333-8444-5555555598b%d", idx+1),
++				tc.events,
++			)
++			if st != tc.want {
++				t.Fatalf("%s: status = %v, want %v", tc.name, st, tc.want)
 +			}
 +		}
 +	})

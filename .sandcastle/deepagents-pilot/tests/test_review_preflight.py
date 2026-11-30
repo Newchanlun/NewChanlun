@@ -1701,6 +1701,64 @@ def test_generated_go_receipts_consumed_by_python():
         assert preflight.route_from_host_receipt(str(root / name), RECEIPT_SESSION, since, 1, preflight.Deadline(3)) == routes
     for name in ("unfinished", "forgery-tail", "native-claude-disconnect"):
         assert preflight.route_from_host_receipt(str(root / name), RECEIPT_SESSION, time.time(), 0.1, preflight.Deadline(3)) is None
+    # Verify actual SSE emitted by Go native Kimi & Claude /v1/responses paths passes strict terminal validation.
+    import socket
+    for name, model in (("native-kimi", KIMI), ("native-claude", OPUS), ("native-claude-eof", OPUS)):
+        sse_bytes = (root / name / RECEIPT_SESSION / "sse.txt").read_bytes()
+        raw_resp = (
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
+            + f"Content-Length: {len(sse_bytes)}\r\nConnection: close\r\n\r\n".encode("ascii")
+            + sse_bytes
+        )
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 离线跨语言原生 SSE 兼容性回归
+        srv.listen(1)
+        port = srv.getsockname()[1]
+
+        def _serve(s=srv, payload=raw_resp):
+            try:
+                conn, _ = s.accept()
+                try:
+                    conn.settimeout(2)
+                    buf = b""
+                    while b"\r\n\r\n" not in buf:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        buf += chunk
+                    head, _, rest = buf.partition(b"\r\n\r\n")
+                    req_cl = 0
+                    for hl in head.split(b"\r\n")[1:]:
+                        hn, _, hv = hl.partition(b":")
+                        if hn.strip().lower() == b"content-length":
+                            req_cl = int(hv.strip())
+                            break
+                    while len(rest) < req_cl:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        rest += chunk
+                    conn.sendall(payload)
+                    conn.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
+                finally:
+                    conn.close()
+            finally:
+                s.close()
+
+        th = threading.Thread(target=_serve, daemon=True)
+        th.start()
+        res = preflight._round_trip_http(
+            f"http://127.0.0.1:{port}",  # DevSkim: ignore DS162092 离线跨语言原生 SSE 兼容性回归
+            KEY,
+            model,
+            f"preflight-native-sse-{name}",
+            preflight.Deadline(3),
+        )
+        th.join(timeout=3)
+        assert res["ok"] is True, (name, res)
 
 
 @pytest.mark.parametrize("failure", [None, "read", "timeout", "text"])
@@ -5989,4 +6047,84 @@ def test_r144_keyed_audio_channels_optional_part_fields_and_trailer_header(monke
             preflight.Deadline(3),
         )
         th.join(timeout=3)
+        assert res["ok"] is want_ok, (name, res)
+
+
+def test_r147_unindexed_keyed_audio_requires_output_audio_in_final_snapshot(monkeypatch):
+    import io
+    # PR #2280 R146 dual-review Astra P1: keyed audio/transcript events omitting content_index
+    # MUST still require the item's final snapshot to contain at least one output_audio part
+    # (without misinterpreting omitted content_index as 0).
+    cases = [
+        (
+            "item_id_audio_omitted_cidx_text_only_output_item_done_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r147a", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "m147a", "type": "message", "role": "assistant", "status": "in_progress", "content": []}},
+                {"type": "response.audio.delta", "sequence_number": 2, "item_id": "m147a", "output_index": 0, "delta": "AA=="},
+                {"type": "response.audio.done", "sequence_number": 3, "item_id": "m147a", "output_index": 0},
+                {"type": "response.output_item.done", "sequence_number": 4, "output_index": 0, "item": {"id": "m147a", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "only text"}]}},
+                {"type": "response.completed", "sequence_number": 5, "response": {"id": "r147a", "model": OPUS, "status": "completed", "output": [{"id": "m147a", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "only text"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "item_id_audio_omitted_cidx_text_only_completed_without_item_done_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r147b", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.audio.delta", "sequence_number": 1, "item_id": "m147b", "output_index": 0, "delta": "AA=="},
+                {"type": "response.audio.done", "sequence_number": 2, "item_id": "m147b", "output_index": 0},
+                {"type": "response.completed", "sequence_number": 3, "response": {"id": "r147b", "model": OPUS, "status": "completed", "output": [{"id": "m147b", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "only text"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "output_index_migrated_transcript_omitted_cidx_text_only_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r147c", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.audio.transcript.delta", "sequence_number": 1, "output_index": 0, "delta": "hi"},
+                {"type": "response.audio.transcript.done", "sequence_number": 2, "output_index": 0},
+                {"type": "response.output_item.done", "sequence_number": 3, "output_index": 0, "item": {"id": "m147c", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "hi"}]}},
+                {"type": "response.completed", "sequence_number": 4, "response": {"id": "r147c", "model": OPUS, "status": "completed", "output": [{"id": "m147c", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "hi"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "omitted_cidx_audio_matched_at_nonzero_content_index_allowed",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r147d", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.output_item.added", "sequence_number": 1, "output_index": 0, "item": {"id": "m147d", "type": "message", "role": "assistant", "status": "in_progress", "content": []}},
+                {"type": "response.audio.delta", "sequence_number": 2, "item_id": "m147d", "output_index": 0, "delta": "AA=="},
+                {"type": "response.audio.done", "sequence_number": 3, "item_id": "m147d", "output_index": 0},
+                {"type": "response.output_item.done", "sequence_number": 4, "output_index": 0, "item": {"id": "m147d", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "hello"}, {"type": "output_audio", "data": "AA==", "transcript": "hi"}]}},
+                {"type": "response.completed", "sequence_number": 5, "response": {"id": "r147d", "model": OPUS, "status": "completed", "output": [{"id": "m147d", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "hello"}, {"type": "output_audio", "data": "AA==", "transcript": "hi"}]}]}},
+            ],
+            True,
+        ),
+    ]
+    for name, events, want_ok in cases:
+        sse = "".join(f"data: {json.dumps(ev)}\n\n" for ev in events).encode("utf-8")
+
+        class _Resp:
+            status = 200
+            headers = [("Content-Type", "text/event-stream")]
+
+            def __init__(self, body=sse):
+                self._buf = io.BytesIO(body)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read1(self, n=-1):
+                return self._buf.read(n)
+
+            def read(self, n=-1):
+                return self._buf.read(n)
+
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _r=_Resp, **kw: _r())
+        res = preflight._round_trip_http(LOCAL, KEY, OPUS, f"preflight-r147-{name}", preflight.Deadline(3))
+        assert res["http_status"] == 200, (name, res)
         assert res["ok"] is want_ok, (name, res)

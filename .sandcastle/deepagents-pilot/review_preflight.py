@@ -1483,6 +1483,8 @@ def _item_matches_streamed_content(
         dict[str, dict[int, bool]],
     ],
     *,
+    audio_open_by_key: dict[str, dict[tuple[int, str], bool]] | None = None,
+    audio_done_by_key: dict[str, dict[tuple[int, str], bool]] | None = None,
     allow_snapshot_growth: bool = False,
 ) -> bool:
     if item_key is None:
@@ -1493,6 +1495,13 @@ def _item_matches_streamed_content(
     recorded_parts = part_types.get(item_key, {})
     recorded_anns = annotations_by_key.get(item_key, {})
     recorded_ann_done = annotations_done_by_key.get(item_key, {})
+    has_unindexed_audio_open = bool(
+        audio_open_by_key and any(c_idx < 0 for c_idx, _ in audio_open_by_key.get(item_key, ()))
+    )
+    has_unindexed_audio_done = bool(
+        audio_done_by_key and any(c_idx < 0 for c_idx, _ in audio_done_by_key.get(item_key, ()))
+    )
+    has_unindexed_audio = has_unindexed_audio_open or has_unindexed_audio_done
     if item_type == "message":
         if (
             tool_deltas.get(item_key)
@@ -1504,10 +1513,16 @@ def _item_matches_streamed_content(
         ):
             return False
         content = item.get("content")
-        has_done_parts = bool(text_done.get(item_key) or refusal_done.get(item_key) or recorded_ann_done)
+        has_done_parts = bool(
+            text_done.get(item_key)
+            or refusal_done.get(item_key)
+            or recorded_ann_done
+            or has_unindexed_audio_done
+        )
         has_tracked_parts = bool(
             recorded_parts
             or recorded_anns
+            or has_unindexed_audio
             or text_deltas.get(item_key)
             or text_prefix.get(item_key)
             or text_seed.get(item_key)
@@ -1517,6 +1532,8 @@ def _item_matches_streamed_content(
         )
         if is_completed or has_done_parts or has_tracked_parts:
             if not isinstance(content, list):
+                return False
+            if has_unindexed_audio and not any(part.get("type") == "output_audio" for part in content):
                 return False
             for c_idx, exp_pt in recorded_parts.items():
                 if c_idx >= len(content) or content[c_idx].get("type") != exp_pt:
@@ -1586,7 +1603,12 @@ def _item_matches_streamed_content(
                     ):
                         return False
         return True
-    if recorded_anns or recorded_ann_done or any(pt in ("output_text", "refusal", "output_audio") for pt in recorded_parts.values()):
+    if (
+        has_unindexed_audio
+        or recorded_anns
+        or recorded_ann_done
+        or any(pt in ("output_text", "refusal", "output_audio") for pt in recorded_parts.values())
+    ):
         return False
     if (
         text_deltas.get(item_key)
@@ -2928,6 +2950,8 @@ def _round_trip_http(
                                                     annotations_done_by_key,
                                                     reasoning_summary_maps,
                                                     reasoning_content_maps,
+                                                    audio_open_by_key=audio_open_by_key,
+                                                    audio_done_by_key=audio_done_by_key,
                                                 ):
                                                     detail = "response.incomplete 输出项与流式增量内容不一致"
                                                     break
@@ -3116,6 +3140,8 @@ def _round_trip_http(
                                                     annotations_done_by_key,
                                                     reasoning_summary_maps,
                                                     reasoning_content_maps,
+                                                    audio_open_by_key=audio_open_by_key,
+                                                    audio_done_by_key=audio_done_by_key,
                                                 ):
                                                     detail = "response.completed 输出项与流式增量内容不一致"
                                                     break
@@ -3277,6 +3303,8 @@ def _round_trip_http(
                                         annotations_done_by_key,
                                         reasoning_summary_maps,
                                         reasoning_content_maps,
+                                        audio_open_by_key=audio_open_by_key,
+                                        audio_done_by_key=audio_done_by_key,
                                     ):
                                         detail = "SSE 输出项 done 内容与流式增量不一致"
                                         break
@@ -3452,12 +3480,20 @@ def _round_trip_http(
                                                 | set(refusal_seed_by_key.get(skey_add, ()))
                                                 | set(refusal_done_by_key.get(skey_add, ()))
                                             )
+                                            has_unindexed_audio_add = any(
+                                                c_idx < 0 for c_idx, _ in audio_open_by_key.get(skey_add, ())
+                                            ) or any(
+                                                c_idx < 0 for c_idx, _ in audio_done_by_key.get(skey_add, ())
+                                            )
                                             if raw_add_content is None:
-                                                if tracked_cidxs:
+                                                if tracked_cidxs or has_unindexed_audio_add:
                                                     detail = "SSE output_item.added 以 null 清空已有消息分片"
                                                     bad_seed = True
                                             elif isinstance(raw_add_content, list):
-                                                if any(c_idx >= len(raw_add_content) for c_idx in tracked_cidxs):
+                                                if any(c_idx >= len(raw_add_content) for c_idx in tracked_cidxs) or (
+                                                    has_unindexed_audio_add
+                                                    and not any(part.get("type") == "output_audio" for part in raw_add_content)
+                                                ):
                                                     detail = "SSE output_item.added 截断已有消息分片"
                                                     bad_seed = True
                                             for c_idx, part in enumerate(
@@ -4432,6 +4468,8 @@ def _round_trip_http(
                                             annotations_done_by_key,
                                             reasoning_summary_maps,
                                             reasoning_content_maps,
+                                            audio_open_by_key=audio_open_by_key,
+                                            audio_done_by_key=audio_done_by_key,
                                             allow_snapshot_growth=(not already_finalized and it.get("status") != "completed"),
                                         ):
                                             detail = "非终态快照输出项与流式增量不一致"
