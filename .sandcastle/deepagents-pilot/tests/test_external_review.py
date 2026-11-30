@@ -60,7 +60,12 @@ class Gateway:
         self.rows, self.sent = [], []
         self.fault, self.hide, self.after_write = False, False, None
         self.reuse_status_time = NEXT_STATUS_TIME
-    def _open_pulls(self, method, path, token, *, params):
+        self.server_date = "Sat, 28 Nov 2026 13:03:50 GMT"
+    def _open_pulls(self, method, path, token, *, params=None):
+        if path == f"/repos/{module.REPOSITORY}":
+            assert (method, token, params) == ("GET", "fixture", None)
+            headers = {"Date": self.server_date} if self.server_date is not None else {}
+            return httpx.Response(200, json=self.repository, headers=headers)
         assert (method, path, token, params) == ("GET", f"/repos/{module.REPOSITORY}/pulls", "fixture",
                                                  {**module.OPEN_PULL_PARAMS, "page": 1})
         return httpx.Response(200, json=[pr for pr in [self.pr, *self.other_pulls] if pr["state"] == "open"])
@@ -922,7 +927,7 @@ def test_r44_reuse_does_not_send_success_in_original_update_second(lane, env, mo
     lane.review_pr(1810)
     _advance_main(lane, env)
     with monkeypatch.context() as same_second:
-        same_second.setattr(module.time, "time", lambda: module.github_second(STATUS_TIME))
+        same_second.setattr(lane.gateway, "server_date", "Sat, 28 Nov 2026 13:03:48 GMT")
         with pytest.raises(EffectPending, match="未发送沿用 success"):
             lane.review_pr(1810)
     assert lane.gateway.sent == ["pending", "success", "pending"]
@@ -1636,7 +1641,8 @@ def test_deployment_admission_rejects_missing_or_invalid_isolation_contract(lane
         output["isolation_contract"] = digest
     monkeypatch.setattr(module.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(
         returncode=0, stdout=json.dumps(output)))
-    assert lane._deployment_admission(head) is None
+    with pytest.raises(module.ReviewEvidenceUnavailable, match="缺完整有效读数"):
+        lane._deployment_admission(head)
 
 
 
@@ -2087,7 +2093,7 @@ def test_resumed_reuse_does_not_publish_after_newer_same_head_attempt(lane, env,
 def test_resumed_reuse_does_not_publish_after_admission_lost(lane, env, monkeypatch):
     """同一序列的另一反例：恢复前部署准入失效，不得发布沿用 success。"""
     _interrupt_before_reuse_success(lane, env, monkeypatch)
-    (lane.source / ".git" / "fake-admission").write_text("fail")
+    (lane.source / ".git" / "fake-admission").write_text("sha256:" + "2" * 64)
     sent = list(lane.gateway.sent)
     result = lane.review_pr(1810, 1)
     assert result["verdict"] != "PASS" and "success" not in lane.gateway.sent[len(sent):]
@@ -2166,7 +2172,7 @@ def test_migration_records_both_identities_requires_admission_and_is_never_reuse
     git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")  # 新部署
     publisher = git(lane.source, "rev-parse", "HEAD")
     (lane.source / ".git" / "fake-admission").write_text("fail")
-    with pytest.raises(IdentityError, match="部署准入"):
+    with pytest.raises(module.ReviewEvidenceUnavailable, match="部署准入"):
         lane.migrate_stale(1810, 1)
     (lane.source / ".git" / "fake-admission").unlink()
     launches = (lane.state_root / "runs" / "launches").read_text()
@@ -2587,7 +2593,7 @@ def test_reconciled_reuse_success_regates_admission_before_resend(lane, env):
     lane.review_pr(1810)
     _advance_main(lane, env)
     sent = _unknown_success_then_reconciled(lane)
-    (lane.source / ".git" / "fake-admission").write_text("fail")
+    (lane.source / ".git" / "fake-admission").write_text("sha256:" + "2" * 64)
     result = lane.review_pr(1810)
     assert "success" not in lane.gateway.sent[len(sent):] and result["verdict"] == "STALE"
 
@@ -2873,8 +2879,11 @@ runpy.run_path({lane.launcher[1]!r}, run_name="__main__")
 ''')
     lane.launcher = [sys.executable, str(worker)]
     controller = git(lane.source, "rev-parse", "HEAD")
-    admission = lane._deployment_admission(controller)
-    assert (admission is None) == (context == "missing-context")
+    if context == "missing-context":
+        with pytest.raises(module.ReviewEvidenceUnavailable, match="部署准入"):
+            lane._deployment_admission(controller)
+    else:
+        assert lane._deployment_admission(controller) is not None
     result = lane.review_pr(1810)
     assert result["verdict"] == ("FAILED" if context == "missing-context" else "PASS")
     volume = module.REVIEW_VOLUME_PREFIX + str(uuid.uuid4())
@@ -3923,7 +3932,7 @@ def test_r46_stale_requires_complete_remote_history_of_its_exact_old_run(lane, e
     historical = [*[{"id": i, "context": "ci-ok"} for i in range(10, 110)],
                   {**pending, "id": 999, "state": status, "description": description}, pending]
 
-    def read_page(method, path, token, *, params):
+    def read_page(method, path, token, *, params=None):
         if "/statuses" not in path:
             return read_pulls(method, path, token, params=params)
         page = params["page"]
@@ -4530,3 +4539,192 @@ def test_r53_unsent_reuse_survives_eio_during_source_revalidation(lane, env, mon
     result = lane.review_pr(1810, **binding)
     assert result["run_id"] == target.run_id and result["publication"]["state"] == "success"
     assert lane.gateway.sent == [*sent, "success"] and claimed == [True] and _launches(lane) == launches
+
+
+@pytest.mark.parametrize("damage", ["none", "no-events-and-nonzero", "nonzero", "no-session", "no-final"])
+def test_r54_old_stale_needs_complete_reviewer_evidence(lane, env, damage):
+    folder = _legacy_auth_stale(lane)
+    _seal_stale_history(lane, folder)
+    worker = folder / MODELS[0]
+    events = worker / "events.jsonl"
+    if damage in ("no-events-and-nonzero", "nonzero"):
+        receipt = worker / "receipt.json"
+        module._save(receipt, {**module._read(receipt), "exit_code": 1})
+    if damage == "no-events-and-nonzero":
+        events.unlink()
+    elif damage == "no-session":
+        (worker / "session.jsonl").unlink()
+    elif damage == "no-final":
+        events.write_text("".join(line for line in events.read_text().splitlines(keepends=True)
+                                  if json.loads(line).get("item", {}).get("type") != "agent_message"))
+
+    _advance_main(lane, env)
+    original = lane.review_pr(1810)
+    _advance_main(lane, env)
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS"
+    if damage == "none":
+        assert result["reused_from"]["run_id"] == original["run_id"] and not result["reviews"]
+    else:
+        assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
+
+
+@pytest.mark.parametrize("response_shape", ["complete", "ids-only", "missing-publisher", "missing-base"])
+def test_r54_direct_success_needs_bound_response_if_send_log_lost(lane, monkeypatch, response_shape):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    outcome = folder / "outcome.json"
+    intent = folder / "effects/status-success.json"
+    response = folder / "status-success-response.json"
+    read_statuses = lane.gateway.statuses
+
+    def interrupt(sha):
+        if lane.gateway.sent[-1:] == ["success"]:
+            raise KeyboardInterrupt("POST returned before readback")
+        return read_statuses(sha)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(lane.gateway, "statuses", interrupt)
+        with pytest.raises(KeyboardInterrupt, match="POST returned"):
+            lane.review_pr(1810)
+    assert module._read(intent)["state"] == "pending"
+    intent.unlink()
+    raw = module._read(response)
+    if response_shape in ("ids-only", "missing-publisher"):
+        del raw["publisher"]
+    if response_shape == "ids-only":
+        del raw["target"]
+    elif response_shape == "missing-base":
+        del raw["target"]["base_sha"]
+    module._save(response, raw)
+    before, before_response = outcome.read_bytes(), response.read_bytes()
+    assert "publication" not in module._read(outcome)
+    assert read_statuses(target.head_sha)[0]["id"] == raw["status_id"]
+    binding = dict(expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                   expected_run_id=target.run_id, publish_only=True)
+    if response_shape == "complete":
+        assert lane.review_pr(1810, **binding)["publication"]["id"] == raw["status_id"]
+        assert module._read(intent)["state"] == "done"
+    else:
+        with pytest.raises(module.PublicationNeedsReconcile):
+            lane.review_pr(1810, **binding)
+        assert lane.publication_needs_reconcile(asdict(target))
+        assert not intent.exists() and outcome.read_bytes() == before
+    assert lane.gateway.sent == ["pending", "success"] and response.read_bytes() == before_response
+
+
+@pytest.mark.parametrize("damage", ["base_sha", "context", "state"])
+@pytest.mark.parametrize("phase", ["before-post", "after-post"])
+def test_r54_pending_receipt_requires_frozen_intent(lane, monkeypatch, damage, phase):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "effects/status-pending.json"
+    write = lane.gateway.set_status
+    tampered = []
+
+    def send(sha, context, state, description):
+        response = write(sha, context, state, description)
+        if state == "success" and phase == "after-post":
+            corrupt()
+        return response
+
+    def corrupt():
+        record = module._read(path)
+        what = record["what"]
+        if damage == "base_sha":
+            what["target"]["base_sha"] = "f" * 40
+        else:
+            what[damage] = "other/check" if damage == "context" else "success"
+        module._save(path, record)
+        tampered.append(path.read_bytes())
+
+    monkeypatch.setattr(lane.gateway, "set_status", send)
+    if phase == "before-post":
+        with monkeypatch.context() as gate:
+            gate.setitem(lane.gateway.repository, "allow_auto_merge", True)
+            with pytest.raises(EffectPending, match="待补发"):
+                lane.review_pr(1810)
+        corrupt()
+    with pytest.raises(module.PublicationNeedsReconcile, match="status-pending"):
+        lane.review_pr(1810)
+    assert lane.gateway.sent == (["pending"] if phase == "before-post" else ["pending", "success"])
+    assert tampered == [path.read_bytes()]
+    assert "publication" not in module._read(folder / "outcome.json")
+    assert lane.publication_needs_reconcile(asdict(target))
+
+
+@pytest.mark.parametrize("date", ["Sat, 28 Nov 2026 13:03:48 GMT", None, "invalid"])
+def test_r54_reuse_clock_follows_github_not_host(lane, env, monkeypatch, date):
+    lane.review_pr(1810)
+    _advance_main(lane, env)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    monkeypatch.setattr(module.time, "time", lambda: module.github_second(STATUS_TIME) + 60)
+    monkeypatch.setattr(lane.gateway, "server_date", date)
+    if date is not None and date != "invalid":
+        lane.gateway.reuse_status_time = STATUS_TIME  # 若误发，GitHub 仍会写在原秒。
+    with pytest.raises(EffectPending, match="未发送沿用 success"):
+        lane.review_pr(1810)
+    outcome = folder / "outcome.json"
+    before = outcome.read_bytes()
+    saved = module._read(outcome)
+    assert saved["verdict"] == "PASS" and "reused_from" in saved and "publication" not in saved
+    assert lane.gateway.sent == ["pending", "success", "pending"]
+    assert not (folder / "effects/status-success.json").exists()
+    binding = dict(expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                   expected_run_id=target.run_id, publish_only=True)
+    with pytest.raises(EffectPending, match="未发送沿用 success"):
+        lane.review_pr(1810, **binding)
+    assert outcome.read_bytes() == before and lane.gateway.sent == ["pending", "success", "pending"]
+    lane.gateway.server_date = "Sat, 28 Nov 2026 13:03:49 GMT"
+    lane.gateway.reuse_status_time = NEXT_STATUS_TIME
+    result = lane.review_pr(1810, **binding)
+    assert result["run_id"] == target.run_id and result["publication"]["state"] == "success"
+    assert lane.gateway.sent == ["pending", "success"] * 2 and _launches(lane) == len(MODELS)
+
+
+@pytest.mark.parametrize("failure", ["io", "timeout", "unreachable", "different-image", "different-contract",
+                                    "different-controller"])
+def test_r54_unsent_reuse_admission_distinguishes_unreadable_from_mismatch(lane, env, monkeypatch, failure):
+    folder = _interrupt_before_reuse_success(lane, env, monkeypatch)
+    target = ReviewTarget(**module._read(folder / "target.json"))
+    outcome = folder / "outcome.json"
+    before, sent, launches = outcome.read_bytes(), lane.gateway.sent[:], _launches(lane)
+    claimed = []
+    binding = dict(expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                   expected_run_id=target.run_id, publish_only=True, claim_resume=lambda: claimed.append(True))
+    run = subprocess.run
+
+    def launch(argv, *args, **kwargs):
+        if argv == [*lane.launcher, "--admission-only"]:
+            if failure == "io":
+                raise OSError(errno.EIO, "launcher I/O")
+            if failure == "timeout":
+                raise subprocess.TimeoutExpired(argv, 300)
+            if failure == "unreachable":
+                return subprocess.CompletedProcess(argv, 2, "", "launcher unavailable")
+            actual = {"controller_code_head": target.controller_code_head, "image_id": "sha256:" + "1" * 64,
+                      "isolation_contract": "1" * 64}
+            field, value = {"different-image": ("image_id", "sha256:" + "2" * 64),
+                            "different-contract": ("isolation_contract", "2" * 64),
+                            "different-controller": ("controller_code_head", "2" * 40)}[failure]
+            actual[field] = value
+            return subprocess.CompletedProcess(argv, 0, json.dumps(actual), "")
+        return run(argv, *args, **kwargs)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(subprocess, "run", launch)
+        if failure.startswith("different-"):
+            result = lane.review_pr(1810, **binding)
+            assert result["verdict"] == "STALE"
+            assert (folder / result["invalidated_reuse"]["history"]).read_bytes() == before
+        else:
+            with pytest.raises(module.ReviewEvidenceUnavailable, match="部署准入"):
+                lane.review_pr(1810, **binding)
+            assert outcome.read_bytes() == before and not list(folder.glob("outcome.reuse-invalidated-*.json"))
+    assert not claimed and lane.gateway.sent == sent and _launches(lane) == launches
+    assert not (folder / "effects/status-success.json").exists()
+    if not failure.startswith("different-"):
+        result = lane.review_pr(1810, **binding)
+        assert result["run_id"] == target.run_id and result["publication"]["state"] == "success"
+        assert lane.gateway.sent == [*sent, "success"] and claimed == [True] and _launches(lane) == launches

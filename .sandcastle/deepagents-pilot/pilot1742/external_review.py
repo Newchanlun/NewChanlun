@@ -32,6 +32,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
+from email.utils import format_datetime, parsedate_to_datetime
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -705,22 +706,8 @@ def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
                                  diff.decode(errors="replace"))
 
 
-def _result_verdict(output: object) -> str | None:
-    if (not isinstance(output, dict) or set(output) != {"status", "summary", "findings", "validation"}
-            or not isinstance(output["summary"], str)
-            or not all(isinstance(output[k], list) and all(isinstance(x, str) for x in output[k])
-                       for k in ("findings", "validation"))):
-        return None
-    line = output["summary"].splitlines()[:1]
-    if output["status"] == "completed" and line == ["VERDICT: PASS"]:
-        return "PASS"
-    if output["status"] in ("completed", "blocked") and line == ["VERDICT: BLOCK"]:
-        return "BLOCK"
-    return None
-
-
 def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: Path, source: Path, *,
-                    revalidating: bool = False) -> ReviewOutcome:
+                    revalidating: bool = False, allow_transcript_result: bool = False) -> ReviewOutcome:
     model = launch["model"]
     def failed(reason: str) -> ReviewOutcome:
         return ReviewOutcome(model, "FAILED", None, reason)
@@ -729,8 +716,11 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                "controller_code_head": target.controller_code_head, "launch_id": launch["launch_id"]}
     if any(receipt.get(k) != v for k, v in binding.items()):
         return failed("监督回执与本次 launch intent 不符")
-    if (receipt.get("status") != "completed" or receipt.get("mode") != "review"
-            or receipt.get("sandbox") != "docker-read-only" or receipt.get("exit_code") != 0
+    # 仅在排除旧轮否决时，允许没消费结果的失败回执用完整会话证明最终裁定。
+    transcript_only = allow_transcript_result and receipt.get("status") == "failed" and receipt.get("result") is None
+    if ((receipt.get("status") != "completed" and not transcript_only) or receipt.get("mode") != "review"
+            or receipt.get("sandbox") != "docker-read-only"
+            or type(receipt.get("exit_code")) is not int or receipt["exit_code"] != 0
             or not receipt.get("turn_completed") or not re.fullmatch(r"sha256:[a-f0-9]{64}", receipt.get("image_id", ""))
             or not re.fullmatch(r"[a-f0-9]{12,64}", receipt.get("container_id", ""))):
         code = receipt.get("failure_code")
@@ -792,8 +782,11 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         if not patch_reads:
             return failed("审查员未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），"
                           "PASS/BLOCK 均不采信")
-        output = receipt["result"]
-        if final_text is None or json.loads(unwrap_json_fence(final_text)) != output:
+        if final_text is None:
+            return failed("结果与监督 stdout 不符")
+        final = json.loads(unwrap_json_fence(final_text))
+        output = final if transcript_only else receipt["result"]
+        if final != output:
             return failed("结果与监督 stdout 不符")
         if (set(output) != {"status", "summary", "findings", "validation"}
                 or not isinstance(output["summary"], str)
@@ -897,6 +890,17 @@ def _app_page(client: GitHubAppClient, endpoint: str, params: Mapping[str, Any],
         return response.json(), response.headers.get("link")
     except ValueError:
         raise IdentityError("GitHub 返回了非 JSON 内容") from None
+
+
+def _app_server_second(client: GitHubAppClient) -> int:
+    response = client._send("GET", f"/repos/{client.identity.repository}", client._ensure_token())
+    stamp = response.headers.get("date")
+    if response.status_code != 200 or stamp is None:
+        raise IdentityError("GitHub 仓库响应缺服务端时间")
+    parsed = parsedate_to_datetime(stamp)
+    if format_datetime(parsed, usegmt=True) != stamp:
+        raise ValueError("GitHub HTTP Date 不是单一规范 UTC 秒")
+    return int(parsed.timestamp())
 
 
 STATUS_PAGE_PARAMS = {"per_page": 100}
@@ -1136,7 +1140,8 @@ class StatusPublisher:
             pending = _read(journal.path("status-pending"))
             result = pending["result"]
             status_id = result["id"]
-            if (pending["state"] == "done" and pending["what"]["target"]["run_id"] == target.run_id
+            expected = {"target": asdict(target), "context": CONTEXT, "state": "pending"}
+            if (pending["state"] == "done" and self._status_intent_matches(pending["what"], expected)
                     and type(status_id) is int and status_id > 0
                     and result == {"id": status_id, "sha": target.head_sha, "state": "pending", "description": description}):
                 return status_id
@@ -1254,9 +1259,13 @@ class StatusPublisher:
                 if written_id is not None:
                     raise refuse("success 已收到写入 ID，不能再发送", {"publisher": publisher})
                 self._prepare_success()
-                if (self.original_status_updated_at is not None
-                        and time.time() < github_second(self.original_status_updated_at) + 1):
-                    raise EffectPending("原审状态仍在当前秒或未来秒；未发送沿用 success")
+                if self.original_status_updated_at is not None:
+                    try:
+                        server_second = _app_server_second(self.gateway.client)
+                    except (IdentityError, OSError, ValueError) as error:
+                        raise EffectPending("GitHub 服务端时间暂不可核；未发送沿用 success") from error
+                    if server_second <= github_second(self.original_status_updated_at):
+                        raise EffectPending("GitHub 服务端尚未跨过原审状态更新秒；未发送沿用 success")
             elif self.require_non_draft:
                 self.check_current()
             if reused_from and self.freeze_reuse_evidence is not None:
@@ -1281,22 +1290,6 @@ class StatusPublisher:
                         if "postcheck_retry" in mark:
                             if not _postcheck_retry_matches(target, mark, _read_optional(journal.path(effect))):
                                 raise PublicationNeedsReconcile("success 写后重验的状态 ID 或发送日志不符，须对账")
-            if state == "success":
-                if _entry_exists(response_path):
-                    try:
-                        response = _read(response_path)
-                    except OSError as error:
-                        _require_readable(error)
-                        raise refuse("success 写入回执不可核验，须对账") from error
-                    except (ValueError, IdentityError) as error:
-                        raise refuse("success 写入回执不可核验，须对账") from error
-                    written_id = response.get("status_id")
-                    if response.get("run_id") != target.run_id or type(written_id) is not int or written_id <= 0:
-                        raise refuse("success 写入回执与本轮不符，须对账", response)
-                    if publisher is not None and "publisher" in response and (
-                            response != _success_receipt(target, written_id, publisher)
-                            or not _same_target(response.get("target"), asdict(target))):
-                        raise refuse("success 写入回执的发布者或冻结目标不符，须对账", response)
             owner = ownership.owner()
             if owner and owner["run_id"] != target.run_id:
                 if (state != "pending" or journal.load(effect) is not None
@@ -1309,19 +1302,41 @@ class StatusPublisher:
                 what["publisher"] = publisher
             if self.reuse_evidence_digest is not None:
                 what["reuse_evidence_digest"] = self.reuse_evidence_digest
+            matches = True
             if state == "pending":
                 record = journal.load(effect)
             else:
                 try:
                     record = _read_terminal_journal(journal.path(effect))
-                    matches = record is None or self._terminal_intent_matches(record.get("what"), what)
+                    matches = record is None or self._status_intent_matches(record.get("what"), what)
                 except OSError as error:
                     _require_readable(error)
                     raise refuse("终态发送日志不可核验，须对账") from error
                 except (ValueError, TypeError, IdentityError) as error:
                     raise refuse("终态发送日志不可核验，须对账") from error
-                if not matches:
-                    raise refuse("终态发送意图的冻结目标、context、状态或发布绑定不符，须对账")
+            response = None
+            status_id = None
+            if publisher is not None and _entry_exists(response_path):
+                try:
+                    response = _read(response_path)
+                except OSError as error:
+                    _require_readable(error)
+                    raise refuse("success 写入回执不可核验，须对账") from error
+                except (ValueError, IdentityError) as error:
+                    raise refuse("success 写入回执不可核验，须对账") from error
+                status_id = response.get("status_id")
+                if response.get("run_id") != target.run_id or type(status_id) is not int or status_id <= 0:
+                    raise refuse("success 写入回执与本轮不符，须对账", response)
+                # 旧版两字段回执只能辅助已绑定的原发送日志，不能单独授权认回。
+                legacy_bound = (set(response) == {"run_id", "status_id"} and record is not None
+                                and record["state"] in ("pending", "done"))
+                if not legacy_bound and (not _same_target(response.get("target"), asdict(target))
+                                         or not _same_target(response.get("publisher"), publisher)
+                                         or response != _success_receipt(target, status_id, publisher)):
+                    raise refuse("success 写入回执缺完整发布者或冻结目标绑定，须对账", response)
+            if not matches:
+                raise refuse("终态发送意图的冻结目标、context、状态或发布绑定不符，须对账", response)
+            written_id = status_id
             if record is not None and record["state"] == "done":
                 if state == "success":
                     if written_id is not None and written_id != record["result"]["id"]:
@@ -1346,7 +1361,7 @@ class StatusPublisher:
                 self.check_current()
             return result
 
-    def _terminal_intent_matches(self, original: object, expected: dict) -> bool:
+    def _status_intent_matches(self, original: object, expected: dict) -> bool:
         if not isinstance(original, dict):
             return False
         bound = original.get("target")
@@ -1595,13 +1610,11 @@ class ExternalReview:
                 result: dict = found if isinstance(found, dict) else {}
                 if result.get("status") == "blocked" or str(result.get("summary", "")).startswith("VERDICT: BLOCK"):
                     return True
-                needs_events = (_entry_exists(worker / "launch.json")
-                                and (receipt.get("status") != "completed" or _result_verdict(result) != "PASS"))
                 try:
                     lines = _read_bytes(worker / "events.jsonl").splitlines()
                 except FileNotFoundError:
-                    if needs_events:
-                        return True  # 已派发且回执无有效裁定，不能把缺日志当作无否决。
+                    if _entry_exists(worker / "launch.json"):
+                        return True  # 已派发不能凭回执自报 PASS 豁免日志。
                     continue
                 final = None  # 只看最终消息；中间说明里提到 BLOCK 不算。
                 for line in lines:
@@ -1610,8 +1623,6 @@ class ExternalReview:
                     if event.get("type") == "item.completed" and item.get("type") == "agent_message":
                         final = str(item.get("text", ""))
                 if final is not None and _message_blocks(final):
-                    return True
-                if needs_events and (final is None or _result_verdict(json.loads(unwrap_json_fence(final))) != "PASS"):
                     return True
             except (ValueError, AttributeError, IdentityError):
                 return True  # 已读到的原件无效，不能排除否决。
@@ -1755,13 +1766,20 @@ class ExternalReview:
         if any(not isinstance(m, str) or not re.fullmatch(r"[\w.-]+", m) or m in (".", "..") for m in recorded):
             raise ValueError("竞争轮 STALE 的逐位裁定身份无效")
         receipts = {}
+        sessions = set()
         for model in sorted(reviewers | recorded):
             worker = folder / model
             launch, receipt = worker / "launch.json", worker / "receipt.json"
             if (_entry_exists(launch) or _entry_exists(receipt)
                     or stale and (model in recorded or _entry_exists(worker))):
                 raw = _read_bytes(receipt)
-                self._require_review_binding(target, registered, model, _read(launch), _parse_record(raw))
+                intent, original = _read(launch), _parse_record(raw)
+                self._require_review_binding(target, registered, model, intent, original)
+                actual = validate_review(target, intent, original, worker, self.source, revalidating=True,
+                                         allow_transcript_result=True)
+                if actual.verdict != "PASS" or actual.session_id in sessions:
+                    raise ValueError("竞争轮缺完整独立的非否决裁定，不能沿用")
+                sessions.add(actual.session_id)
                 receipts[model] = _evidence_digest(raw)
         history = {}
         if stale:
@@ -2137,29 +2155,35 @@ class ExternalReview:
     def reusable(self, target: ReviewTarget) -> tuple[ReuseSource, dict] | None:
         """可沿用的原件及本次部署准入；登记时的空间准入与发布前的沿用决定用同一判定。"""
         source = self.reuse_source(target)
-        admission = self.reuse_admission(target, source) if source is not None else None
+        try:
+            admission = self.reuse_admission(target, source) if source is not None else None
+        except ReviewEvidenceUnavailable:
+            return None  # 未形成沿用 PASS，可以重新双审；补发入口直接调用 reuse_admission。
         return (source, admission) if source is not None and admission is not None else None
 
     def _deployment_admission(self, controller: str) -> dict | None:
-        """与正式派发同一组部署准入（worker --admission-only，在正在执行的代码所在仓库运行）：controller 已提交、
-        head 等于 controller，当前镜像和隔离合同有 accepted 记录。不通过返回 None。"""
+        """使用正式派发的部署准入。有效读数的 controller 不符返回 None；未取得有效读数可重试。"""
         env = {k: os.environ[k] for k in DOCKER_ENV if k in os.environ}
         try:
             done = subprocess.run([*self.launcher, "--admission-only"], env=env, cwd=SOURCE_REPO, stdin=subprocess.DEVNULL,
                                   capture_output=True, text=True, timeout=300)
-            admission = json.loads(done.stdout) if done.returncode == 0 else None
+            if done.returncode != 0:
+                raise ReviewEvidenceUnavailable("部署准入启动器未返回有效读数，须重试")
+            admission = json.loads(done.stdout)
         except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
+            raise ReviewEvidenceUnavailable("部署准入读数暂不可读，须重试") from None
+        required = {"controller_code_head": r"[a-f0-9]{40}", "image_id": r"sha256:[a-f0-9]{64}",
+                    "isolation_contract": r"[a-f0-9]{64}"}
+        if not isinstance(admission, dict) or any(
+                not isinstance(admission.get(key), str) or not re.fullmatch(pattern, admission[key])
+                for key, pattern in required.items()):
+            raise ReviewEvidenceUnavailable("部署准入缺完整有效读数，须重试")
+        if admission["controller_code_head"] != controller:
             return None
-        if (not isinstance(admission, dict) or admission.get("controller_code_head") != controller
-                or not re.fullmatch(r"sha256:[a-f0-9]{64}", str(admission.get("image_id", "")))):
-            return None
-        contract = admission.get("isolation_contract")
-        if not isinstance(contract, str) or not re.fullmatch(r"[a-f0-9]{64}", contract):
-            return None
-        return {"controller_code_head": controller, "image_id": admission["image_id"], "isolation_contract": contract}
+        return {key: admission[key] for key in required}
 
     def reuse_admission(self, target: ReviewTarget, source: ReuseSource) -> dict | None:
-        """沿用前重做部署准入：原 run 两份回执的镜像和隔离合同都须一致，缺失或不符则照常双审。"""
+        """沿用前重做部署准入：有效读数须匹配原双审两份回执；暂不可读与不符分流。"""
         admission = self._deployment_admission(target.controller_code_head)
         if admission is None:
             return None
