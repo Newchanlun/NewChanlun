@@ -10213,10 +10213,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..b6553d0
+index 0000000..b20f166
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,930 @@
+@@ -0,0 +1,949 @@
 +package preflightreceipt
 +
 +import (
@@ -10508,6 +10508,7 @@ index 0000000..b6553d0
 +
 +	var teVals []string
 +	var clVals []string
++	var trailerVals []string
 +	for _, line := range lines[1:] {
 +		if len(line) == 0 || bytes.IndexByte(line, '\r') >= 0 || bytes.IndexByte(line, '\n') >= 0 {
 +			return 0, false, -1, false
@@ -10533,14 +10534,32 @@ index 0000000..b6553d0
 +			teVals = append(teVals, val)
 +		case "content-length":
 +			clVals = append(clVals, val)
++		case "trailer":
++			trailerVals = append(trailerVals, val)
 +		}
 +	}
 +
 +	if code >= 100 && code < 200 {
-+		if isHTTP10 || code == 101 || len(teVals) > 0 || len(clVals) > 0 {
++		if isHTTP10 || code == 101 || len(teVals) > 0 || len(clVals) > 0 || len(trailerVals) > 0 {
 +			return 0, false, -1, false
 +		}
 +		return code, false, -1, true
++	}
++	for _, raw := range trailerVals {
++		for _, part := range strings.Split(raw, ",") {
++			name := strings.Trim(part, " \t")
++			if name == "" {
++				continue
++			}
++			for i := 0; i < len(name); i++ {
++				if !isRFC9110TokenChar(name[i]) {
++					return 0, false, -1, false
++				}
++			}
++			if isForbiddenChunkTrailerName(strings.ToLower(name)) {
++				return 0, false, -1, false
++			}
++		}
 +	}
 +	if isHTTP10 && len(teVals) > 0 {
 +		return 0, false, -1, false
@@ -11148,10 +11167,10 @@ index 0000000..b6553d0
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..1caa874 100644
+index e69de29..b50d6f1 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,18372 @@
+@@ -0,0 +1,18391 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -17927,8 +17946,10 @@ index e69de29..1caa874 100644
 +	if done == nil {
 +		return false
 +	}
-+	if _, closedPart := done[audioChannelKey{contentIdx: contentIdx, channel: "part"}]; closedPart {
-+		return true
++	if contentIdx >= 0 {
++		if _, closedPart := done[audioChannelKey{contentIdx: contentIdx, channel: "part"}]; closedPart {
++			return true
++		}
 +	}
 +	if channel != "" {
 +		_, closedChan := done[audioChannelKey{contentIdx: contentIdx, channel: channel}]
@@ -18002,8 +18023,13 @@ index e69de29..1caa874 100644
 +		}
 +		return true
 +	}
-+	if !t.recordPendingAudioPart(canonKey, contentIdx) {
++	if contentIdx >= int64(maxTrackedContentParts) || contentIdx < -1 {
 +		return false
++	}
++	if contentIdx >= 0 {
++		if !t.recordPendingAudioPart(canonKey, contentIdx) {
++			return false
++		}
 +	}
 +	open := t.audioOpenByPart[canonKey]
 +	if open == nil {
@@ -18046,6 +18072,9 @@ index e69de29..1caa874 100644
 +		}
 +		return true
 +	}
++	if contentIdx >= int64(maxTrackedContentParts) || contentIdx < -1 {
++		return false
++	}
 +	if channel == "part" {
 +		if open := t.audioOpenByPart[canonKey]; open != nil {
 +			if _, ok := open[audioChannelKey{contentIdx: contentIdx, channel: "audio"}]; ok {
@@ -18056,11 +18085,13 @@ index e69de29..1caa874 100644
 +			}
 +		}
 +	}
-+	if channel != "part" && t.isAudioChannelDone(canonKey, contentIdx, "part") {
++	if channel != "part" && contentIdx >= 0 && t.isAudioChannelDone(canonKey, contentIdx, "part") {
 +		return false
 +	}
-+	if !t.recordContentPart(canonKey, contentIdx, "output_audio", "") {
-+		return false
++	if contentIdx >= 0 {
++		if !t.recordContentPart(canonKey, contentIdx, "output_audio", "") {
++			return false
++		}
 +	}
 +	if channel != "part" {
 +		if open := t.audioOpenByPart[canonKey]; open != nil {
@@ -20310,9 +20341,9 @@ index e69de29..1caa874 100644
 +				return
 +			}
 +		case "response.audio.delta":
-+			audioIdx := cIdx
-+			if canonKey == "" && !frame.hasContentIndex {
-+				audioIdx = -1
++			audioIdx := int64(-1)
++			if frame.hasContentIndex {
++				audioIdx = frame.contentIndex
 +			}
 +			if !frame.hasEvDelta || !isValidBase64AudioDelta(frame.evDelta) || !t.recordAudioDelta(canonKey, audioIdx, "audio") {
 +				c.mu.Unlock()
@@ -20320,9 +20351,9 @@ index e69de29..1caa874 100644
 +				return
 +			}
 +		case "response.audio.transcript.delta":
-+			audioIdx := cIdx
-+			if canonKey == "" && !frame.hasContentIndex {
-+				audioIdx = -1
++			audioIdx := int64(-1)
++			if frame.hasContentIndex {
++				audioIdx = frame.contentIndex
 +			}
 +			if !frame.hasEvDelta || !t.recordAudioDelta(canonKey, audioIdx, "transcript") {
 +				c.mu.Unlock()
@@ -20330,9 +20361,9 @@ index e69de29..1caa874 100644
 +				return
 +			}
 +		case "response.audio.done":
-+			audioIdx := cIdx
-+			if canonKey == "" && !frame.hasContentIndex {
-+				audioIdx = -1
++			audioIdx := int64(-1)
++			if frame.hasContentIndex {
++				audioIdx = frame.contentIndex
 +			}
 +			if !t.recordAudioDone(canonKey, audioIdx, "audio") {
 +				c.mu.Unlock()
@@ -20340,9 +20371,9 @@ index e69de29..1caa874 100644
 +				return
 +			}
 +		case "response.audio.transcript.done":
-+			audioIdx := cIdx
-+			if canonKey == "" && !frame.hasContentIndex {
-+				audioIdx = -1
++			audioIdx := int64(-1)
++			if frame.hasContentIndex {
++				audioIdx = frame.contentIndex
 +			}
 +			if !t.recordAudioDone(canonKey, audioIdx, "transcript") {
 +				c.mu.Unlock()
@@ -28267,7 +28298,14 @@ index e69de29..1caa874 100644
 +				if name == "" {
 +					continue
 +				}
-+				if isForbiddenChunkTrailerName(strings.ToLower(name)) {
++				badToken := false
++				for i := 0; i < len(name); i++ {
++					if !isRFC9110TokenChar(name[i]) {
++						badToken = true
++						break
++					}
++				}
++				if badToken || isForbiddenChunkTrailerName(strings.ToLower(name)) {
 +					framingInvalid = true
 +					break
 +				}
@@ -29525,10 +29563,10 @@ index e69de29..1caa874 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..beb3eb3 100644
+index e69de29..ea0b1e7 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,23841 @@
+@@ -0,0 +1,23924 @@
 +package preflightreceipt
 +
 +import (
@@ -53346,6 +53384,89 @@ index e69de29..beb3eb3 100644
 +		})
 +		if stUkBothOK != SealOK {
 +			t.Fatalf("unkeyed audio distinct content_index both closed = %v, want SealOK", stUkBothOK)
++		}
++
++		// PR #2280 R145 dual-review Astra P1: keyed audio events MUST also distinguish omitted
++		// content_index (-1) from explicit content_index: 0 so unindexed .done cannot close part 0.
++		stKeyedIdxMismatch, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500a5", "11111111-2222-4333-8444-5555555598a5", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_ka","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"item_id":"m_ka","output_index":0,"content_index":0,"delta":"AQ=="}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"item_id":"m_ka","output_index":0}`},
++			{"response.completed", audioMsgComp},
++		})
++		if stKeyedIdxMismatch != SealRejected {
++			t.Fatalf("keyed audio delta(content_index=0) + unindexed done = %v, want SealRejected", stKeyedIdxMismatch)
++		}
++		stKeyedOmitMismatch, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500a6", "11111111-2222-4333-8444-5555555598a6", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_ka","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"item_id":"m_ka","output_index":0,"delta":"AQ=="}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"item_id":"m_ka","output_index":0,"content_index":0}`},
++			{"response.completed", audioMsgComp},
++		})
++		if stKeyedOmitMismatch != SealRejected {
++			t.Fatalf("keyed audio unindexed delta + done(content_index=0) = %v, want SealRejected", stKeyedOmitMismatch)
++		}
++		stKeyedOmitBothOK, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500a7", "11111111-2222-4333-8444-5555555598a7", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_ka","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"item_id":"m_ka","output_index":0,"delta":"AQ=="}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"item_id":"m_ka","output_index":0}`},
++			{"response.completed", audioMsgComp},
++		})
++		if stKeyedOmitBothOK != SealOK {
++			t.Fatalf("keyed audio unindexed delta + unindexed done = %v, want SealOK", stKeyedOmitBothOK)
++		}
++
++		// PR #2280 R145 dual-review Astra P2: 1xx interim HTTP/1.1 response declaring Trailer MUST
++		// reject even when the subsequent 200 OK response is valid, and final HTTP/1.1 responses
++		// declaring forbidden Trailer names MUST reject even with empty trailing section.
++		for _, tc := range []struct {
++			name   string
++			raw    string
++			wantOK bool
++		}{
++			{
++				name: "103_with_forbidden_trailer_then_clean_200",
++				raw: "HTTP/1.1 103 Early Hints\r\nTrailer: Content-Type\r\n\r\n" +
++					"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
++				wantOK: false,
++			},
++			{
++				name: "103_with_benign_trailer_then_clean_200",
++				raw: "HTTP/1.1 103 Early Hints\r\nTrailer: X-Checksum\r\n\r\n" +
++					"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
++				wantOK: false,
++			},
++			{
++				name: "103_clean_link_then_clean_200",
++				raw: "HTTP/1.1 103 Early Hints\r\nLink: </style.css>; rel=preload\r\n\r\n" +
++					"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
++				wantOK: true,
++			},
++			{
++				name:   "200_forbidden_trailer_declaration_empty_trailers",
++				raw:    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nTrailer: Content-Type\r\nConnection: close\r\n\r\n2\r\nok\r\n0\r\n\r\n",
++				wantOK: false,
++			},
++			{
++				name:   "200_benign_trailer_declaration_empty_trailers",
++				raw:    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nTrailer: X-Checksum\r\nConnection: close\r\n\r\n2\r\nok\r\n0\r\n\r\n",
++				wantOK: true,
++			},
++		} {
++			c1, c2 := net.Pipe()
++			go func(wire string) {
++				defer c2.Close()
++				_, _ = c2.Write([]byte(wire))
++			}(tc.raw)
++			fc := NewStrictHTTP1FramingConn(c1)
++			_, readErr := io.ReadAll(fc)
++			_ = fc.Close()
++			if tc.wantOK && readErr != nil {
++				t.Fatalf("http1 framing %s unexpectedly failed: %v", tc.name, readErr)
++			}
++			if !tc.wantOK && readErr == nil {
++				t.Fatalf("http1 framing %s was accepted, want error", tc.name)
++			}
 +		}
 +	})
 +}

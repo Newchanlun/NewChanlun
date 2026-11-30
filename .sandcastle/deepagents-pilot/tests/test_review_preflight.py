@@ -5896,6 +5896,30 @@ def test_r144_keyed_audio_channels_optional_part_fields_and_trailer_header(monke
             + audio_comp,
             True,
         ),
+        (
+            "keyed_audio_indexed_delta_unindexed_done_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_144","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"item_id":"m_144","output_index":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":2,"item_id":"m_144","output_index":0}\n\n'
+            + audio_comp,
+            False,
+        ),
+        (
+            "keyed_audio_unindexed_delta_indexed_done_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_144","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"item_id":"m_144","output_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":2,"item_id":"m_144","output_index":0,"content_index":0}\n\n'
+            + audio_comp,
+            False,
+        ),
+        (
+            "keyed_audio_unindexed_delta_unindexed_done_allowed",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_144","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"item_id":"m_144","output_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":2,"item_id":"m_144","output_index":0}\n\n'
+            + audio_comp,
+            True,
+        ),
     )
     for name, payload, want_ok in sse_cases:
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))

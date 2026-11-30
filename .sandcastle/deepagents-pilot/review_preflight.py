@@ -4121,55 +4121,62 @@ def _round_trip_http(
                                                 "response.audio.transcript.delta",
                                                 "response.audio.transcript.done",
                                             ):
-                                                prev_pt = part_type_by_key.get(skey, {}).get(ev_cidx)
-                                                if (
-                                                    (prev_pt is not None and prev_pt != "output_audio")
-                                                    or ev_cidx in text_deltas_by_key.get(skey, {})
-                                                    or ev_cidx in text_done_by_key.get(skey, {})
-                                                    or ev_cidx in text_seed_by_key.get(skey, {})
-                                                    or ev_cidx in text_prefix_by_key.get(skey, {})
-                                                    or ev_cidx in refusal_deltas_by_key.get(skey, {})
-                                                    or ev_cidx in refusal_done_by_key.get(skey, {})
-                                                    or ev_cidx in refusal_seed_by_key.get(skey, {})
-                                                    or ev_cidx in refusal_prefix_by_key.get(skey, {})
-                                                ):
-                                                    detail = "SSE audio 事件与已有分片类型冲突"
-                                                    break
+                                                audio_cidx = ev_cidx if "content_index" in event else -1
+                                                if audio_cidx >= 0:
+                                                    prev_pt = part_type_by_key.get(skey, {}).get(audio_cidx)
+                                                    if (
+                                                        (prev_pt is not None and prev_pt != "output_audio")
+                                                        or audio_cidx in text_deltas_by_key.get(skey, {})
+                                                        or audio_cidx in text_done_by_key.get(skey, {})
+                                                        or audio_cidx in text_seed_by_key.get(skey, {})
+                                                        or audio_cidx in text_prefix_by_key.get(skey, {})
+                                                        or audio_cidx in refusal_deltas_by_key.get(skey, {})
+                                                        or audio_cidx in refusal_done_by_key.get(skey, {})
+                                                        or audio_cidx in refusal_seed_by_key.get(skey, {})
+                                                        or audio_cidx in refusal_prefix_by_key.get(skey, {})
+                                                    ):
+                                                        detail = "SSE audio 事件与已有分片类型冲突"
+                                                        break
                                                 audio_closed = audio_done_by_key.get(skey, {})
                                                 if ev_type == "response.audio.delta" and (
-                                                    (ev_cidx, "audio") in audio_closed or (ev_cidx, "part") in audio_closed
+                                                    (audio_cidx, "audio") in audio_closed
+                                                    or (audio_cidx >= 0 and (audio_cidx, "part") in audio_closed)
                                                 ):
                                                     detail = "SSE audio.delta 出现在 done 之后"
                                                     break
                                                 if ev_type == "response.audio.transcript.delta" and (
-                                                    (ev_cidx, "transcript") in audio_closed or (ev_cidx, "part") in audio_closed
+                                                    (audio_cidx, "transcript") in audio_closed
+                                                    or (audio_cidx >= 0 and (audio_cidx, "part") in audio_closed)
                                                 ):
                                                     detail = "SSE audio.transcript.delta 出现在 done 之后"
                                                     break
-                                                if ev_type in ("response.audio.done", "response.audio.transcript.done") and (
-                                                    (ev_cidx, "part") in audio_closed
+                                                if (
+                                                    ev_type in ("response.audio.done", "response.audio.transcript.done")
+                                                    and audio_cidx >= 0
+                                                    and (audio_cidx, "part") in audio_closed
                                                 ):
                                                     detail = f"SSE {ev_type} 出现在 content_part.done 之后"
                                                     break
-                                                part_type_by_key.setdefault(skey, {})[ev_cidx] = "output_audio"
+                                                if audio_cidx >= 0:
+                                                    part_type_by_key.setdefault(skey, {})[audio_cidx] = "output_audio"
                                                 if ev_type == "response.audio.delta":
-                                                    audio_open_by_key.setdefault(skey, {})[(ev_cidx, "audio")] = True
+                                                    audio_open_by_key.setdefault(skey, {})[(audio_cidx, "audio")] = True
                                                 elif ev_type == "response.audio.transcript.delta":
-                                                    audio_open_by_key.setdefault(skey, {})[(ev_cidx, "transcript")] = True
+                                                    audio_open_by_key.setdefault(skey, {})[(audio_cidx, "transcript")] = True
                                                 elif ev_type == "response.audio.done":
                                                     open_map = audio_open_by_key.get(skey)
                                                     if open_map is not None:
-                                                        open_map.pop((ev_cidx, "audio"), None)
+                                                        open_map.pop((audio_cidx, "audio"), None)
                                                         if not open_map:
                                                             audio_open_by_key.pop(skey, None)
-                                                    audio_done_by_key.setdefault(skey, {})[(ev_cidx, "audio")] = True
+                                                    audio_done_by_key.setdefault(skey, {})[(audio_cidx, "audio")] = True
                                                 elif ev_type == "response.audio.transcript.done":
                                                     open_map = audio_open_by_key.get(skey)
                                                     if open_map is not None:
-                                                        open_map.pop((ev_cidx, "transcript"), None)
+                                                        open_map.pop((audio_cidx, "transcript"), None)
                                                         if not open_map:
                                                             audio_open_by_key.pop(skey, None)
-                                                    audio_done_by_key.setdefault(skey, {})[(ev_cidx, "transcript")] = True
+                                                    audio_done_by_key.setdefault(skey, {})[(audio_cidx, "transcript")] = True
                                             elif ev_type in (
                                                 "response.function_call_arguments.delta",
                                                 "response.mcp_call_arguments.delta",
