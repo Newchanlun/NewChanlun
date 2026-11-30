@@ -184,6 +184,24 @@ def test_unpublished_outcome_is_resumed_once_then_needs_reconcile(lane):
     assert acts(sweep.tick()) == ["needs-reconcile"]
 
 
+@pytest.mark.parametrize("stale_field", ["policy_version", "review_contract"])
+@pytest.mark.parametrize(("outcome", "expected"), [
+    (None, "needs-operator"),
+    ({"verdict": "PASS"}, "needs-reconcile"),
+    ({"verdict": "PASS", "publication": {}}, "done"),
+])
+def test_old_contract_is_not_resumed(lane, stale_field, outcome, expected):
+    sweep, host, _ = make(lane, run=False)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    row = json.loads((folder / "target.json").read_text())
+    (folder / "target.json").write_text(json.dumps({**row, stale_field: "old"}))
+    if outcome:
+        (folder / "outcome.json").write_text(json.dumps(outcome))
+    assert acts(sweep.tick()) == [expected]
+    assert not host.spawned
+
+
 def test_explicit_reattempt_by_operator_is_left_alone(lane):
     sweep, host, _ = make(lane)
     sweep.tick()

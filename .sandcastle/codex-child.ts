@@ -19,11 +19,12 @@ const scheduler = useScheduler("codex-child", ["childEffort", "opusModel", "chil
 export const MODEL = MAIN_MODEL;
 /** deepagents/review 的两位审查员，与 deepagents-pilot/pilot1742/external_review.py 的 MODELS 相同（测试核对）。
  *  单列出来，主模型被 SANDCASTLE_MAIN_MODEL 换成别的值时审查员仍能派发。 */
-export const EXTERNAL_REVIEW_MODELS: readonly string[] = ["kimi-k3.1-pro", "claude-opus-5-5"];
+export const EXTERNAL_REVIEW_MODELS: readonly string[] = ["gpt-6.2-sol", "gpt-6.2-astra"];
 const PILOT_ALLOWED_MODELS = ["gpt-6.2-sol", "gpt-6.2-astra", "claude-fable-5-2", "claude-sonnet-5-5"] as const;
 /** #1742：调用者可显式选的模型；缺省仍是 MODEL。GPT 作者配 Opus 独审需要两个家族同走本入口。 */
 export const ALLOWED_MODELS: readonly string[] = [
-  ...new Set([MODEL, scheduler.opusModel, ...EXTERNAL_REVIEW_MODELS, ...PILOT_ALLOWED_MODELS]),
+  ...new Set([MODEL, scheduler.opusModel, "kimi-k3.1-pro", "claude-opus-5-5", "grok-4.7",
+    ...EXTERNAL_REVIEW_MODELS, ...PILOT_ALLOWED_MODELS]),
 ];
 export type ChildModel = string;
 export const EFFORT = scheduler.childEffort;
@@ -153,7 +154,8 @@ export const DEEPAGENTS_OUTPUT_SCHEMA = {
 } as const;
 
 /** #1968：精确模型使用提示词 JSON，不传 --output-schema；结果仍由 CodexTranscript 严格消费。 */
-export const PROMPT_JSON_MODELS: ReadonlySet<string> = new Set(["kimi-k3.1-pro"]);
+// #1928 实测：grok-4.7 带 --output-schema 时零命令调用，提示词 JSON 模式下正常执行 shell 命令。
+export const PROMPT_JSON_MODELS: ReadonlySet<string> = new Set(["kimi-k3.1-pro", "grok-4.7"]);
 
 export function workerOutputInstruction(protocol: OutputProtocol = "legacy"): string {
   return "\n最终消息只输出一个 JSON 对象，不加 Markdown 代码围栏、不加其它文字。"

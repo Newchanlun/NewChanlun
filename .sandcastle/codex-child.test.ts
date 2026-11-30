@@ -9,7 +9,7 @@ import {
   ALLOWED_MODELS, assertRoute, boundedCodex, CodexTranscript, EXTERNAL_REVIEW_MODELS, unwrapJsonFence, MODEL, MODEL_PROVIDER,
   preflightCheckout, providerEnvironment,
   providerOverrides, PROVIDER_KEY_ENV, runCodexChild, snapshotCheckout, workerEnvironment,
-  DEEPAGENTS_OUTPUT_PROTOCOL, outputProtocol, workerOutputSchema, type OutputProtocol,
+  DEEPAGENTS_OUTPUT_PROTOCOL, PROMPT_JSON_MODELS, outputProtocol, workerOutputSchema, type OutputProtocol,
   type ChildOptions,
 } from "./codex-child.ts";
 import { gitEnvironment } from "./git-environment.ts";
@@ -121,27 +121,27 @@ test("路由门：模型不得带 mf/、yd/ 等中转前缀，provider 只能是
 });
 
 test("#2334 现役模型可显式派发，不重复且不改变固定独审名单", () => {
-  for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "claude-fable-5-2", "claude-sonnet-5-5"]) {
+  for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "claude-fable-5-2", "claude-sonnet-5-5", "grok-4.7"]) {
     assert.ok(ALLOWED_MODELS.includes(model), model);
     assert.doesNotThrow(() => assertRoute(model));
   }
   assert.equal(ALLOWED_MODELS.length, new Set(ALLOWED_MODELS).size);
-  assert.deepEqual(EXTERNAL_REVIEW_MODELS, ["kimi-k3.1-pro", "claude-opus-5-5"]);
+  assert.deepEqual(EXTERNAL_REVIEW_MODELS, ["gpt-6.2-sol", "gpt-6.2-astra"]);
+  assert.deepEqual([...PROMPT_JSON_MODELS], ["kimi-k3.1-pro", "grok-4.7"]);
 });
 
-test("deepagents/review 审查员与控制器 MODELS 相同、两家族不同，且无论主模型是否被覆盖都能派发", () => {
+test("deepagents/review 双 GPT 审查员与控制器 MODELS 一致且不受主模型覆盖影响", () => {
   const source = readFileSync(join(__dirname, "deepagents-pilot/pilot1742/external_review.py"), "utf8");
   const declared = /^MODELS = \(([^)]*)\)$/m.exec(source)?.[1].split(",").map((item) => item.trim().replace(/^"|"$/g, ""));
   assert.deepEqual(declared, [...EXTERNAL_REVIEW_MODELS]);
-  assert.deepEqual(EXTERNAL_REVIEW_MODELS, ["kimi-k3.1-pro", "claude-opus-5-5"]);
   assert.ok(ALLOWED_MODELS.includes(MODEL) && ALLOWED_MODELS.length === new Set(ALLOWED_MODELS).size);
   const code = `
     import assert from "node:assert/strict";
-    import {assertRoute, MODEL} from "./.sandcastle/codex-child.ts";
+    import {assertRoute, EXTERNAL_REVIEW_MODELS, MODEL} from "./.sandcastle/codex-child.ts";
     import {codexWorker} from "./.sandcastle/codex-route.mts";
     import {modelFamily} from "./.sandcastle/docker-acceptance.mts";
-    assert.deepEqual(["kimi-k3.1-pro", "claude-opus-5-5"].map(modelFamily), ["moonshot", "anthropic"]);
-    for (const model of ["kimi-k3.1-pro", "claude-opus-5-5", MODEL]) {
+    assert.deepEqual(EXTERNAL_REVIEW_MODELS.map(modelFamily), ["openai", "openai"]);
+    for (const model of [...EXTERNAL_REVIEW_MODELS, "kimi-k3.1-pro", "claude-opus-5-5", MODEL]) {
       assert.doesNotThrow(() => assertRoute(model));
       const built = codexWorker({docker: true, model}).buildPrintCommand({prompt: "x", dangerouslySkipPermissions: true});
       assert.ok(built.command.includes(" -m '" + model + "'") && built.command.includes('model_provider="cliproxy-local"'));

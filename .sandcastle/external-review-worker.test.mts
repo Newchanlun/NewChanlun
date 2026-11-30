@@ -234,10 +234,11 @@ const modes = ["PASS", "BLOCK", "failed", "missing-log", "missing-completed", "w
   "reconnect-429-recovers"] as const;
 const RECONNECT_429 = "Reconnecting... 1/5 (exceeded retry limit, last status: 429 Too Many Requests)";
 for (const [mode, model] of [...modes.map((m) => [m, "gpt-6.1-sol"] as const),
+  ["PASS", "gpt-6.2-sol"], ["PASS", "gpt-6.2-astra"], ["PASS", "grok-4.7"],
   ["PASS", "kimi-k3.1-pro"], ["BLOCK", "kimi-k3.1-pro"], ["PASS", "claude-opus-5-5"]] as const) {
   test(`宿主监督 ${model} ${mode} 不把缺证据转为通过`, async () => {
     const f = fixture(model); const session = randomUUID();
-    const schemaless = model === "kimi-k3.1-pro";
+    const schemaless = model === "kimi-k3.1-pro" || model === "grok-4.7";
     let closed = false, creates = 0;
     let modelCommand = "";
     const fake = fakeVolumes({ removeFails: mode === "volume-remove-fails", mismatch: mode === "volume-mismatch" });
@@ -296,8 +297,8 @@ for (const [mode, model] of [...modes.map((m) => [m, "gpt-6.1-sol"] as const),
           }
           return { stdout: "", stderr: "", exitCode: 0 };
         }
-        const commands = mode.startsWith("over-budget")
-          ? [1, 2, 3].map((n) => ({ type: "item.completed", item: { id: `c${n}`, type: "command_execution", command: "git diff", exit_code: 0 } })) : [];
+        const commands = (mode.startsWith("over-budget") ? [1, 2, 3] : model === "grok-4.7" ? [1] : [])
+          .map((n) => ({ type: "item.completed", item: { id: `c${n}`, type: "command_execution", command: "git diff", exit_code: 0 } }));
         const events = [{ type: "thread.started", thread_id: session }, ...commands,
           { type: "item.completed", item: { type: "agent_message", text: JSON.stringify(output) } },
           ...(mode === "missing-completed" ? [] : [{ type: "turn.completed",
@@ -366,7 +367,7 @@ for (const [mode, model] of [...modes.map((m) => [m, "gpt-6.1-sol"] as const),
         assert.match(modelCommand, /(?:^|\s)--skip-git-repo-check(?:\s|$)/);
         assert(modelCommand.includes("-c 'project_doc_max_bytes=0'"));
         assert.deepEqual(receipt.usage, { input_tokens: 100, cached_input_tokens: 40, output_tokens: 7,
-          reasoning_output_tokens: 3, commands: 0, reported: true });
+          reasoning_output_tokens: 3, commands: model === "grok-4.7" ? 1 : 0, reported: true });
         assert.equal(receipt.result.summary, `VERDICT: ${mode}`);
         assert.equal(receipt.failure_code, undefined);
         assert.equal(receipt.session_id, session);

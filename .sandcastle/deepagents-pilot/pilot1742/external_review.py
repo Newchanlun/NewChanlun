@@ -45,10 +45,10 @@ from .patch_read import FrozenPatch, reads_candidate_patch
 from .run import DEFAULT_HOME, SOURCE_REPO, _ps_rows, supervisor_alive
 from .vm_trim import DOCKER_ENV, trim_vm_disk
 
-# Codex 上游额度耗尽期间的临时组合（EXTERNAL-REVIEW.md「Codex 额度耗尽时的临时组合」）；
-# 常规组合为 ("gpt-6.1-sol", "claude-opus-5-5") 与 POLICY "external-pr-v1"。两位须属不同家族。
-MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
-POLICY = "external-pr-v1-kimi"
+# 宿主准入与监督需识别起草模型；Docker 回收仍使用原白名单。
+REVIEW_WORKER_ENV = (*DOCKER_ENV, "SANDCASTLE_MAIN_MODEL")
+MODELS = ("gpt-6.2-sol", "gpt-6.2-astra")
+POLICY = "external-pr-v2-gpt62"
 CONTEXT = "deepagents/review"
 TOKEN_PERMISSIONS = {"metadata": "read", "contents": "read", "pull_requests": "read", "statuses": "write"}
 REPOSITORY_ID = 1150335160
@@ -537,8 +537,14 @@ class ExternalReview:
                 previous = ReviewTarget(**_read(folder / "target.json"))
                 if previous.controller_code_head != target.controller_code_head:
                     raise IdentityError("controller 已变更，请用新 attempt 保留旧证据")
+                if previous.review_contract != target.review_contract:
+                    raise IdentityError("审查合同已变更，请用新 attempt 保留旧证据")
                 return previous
             with self._pr_lock(target.pr_number):
+                occupied = (self.state_root / "runs").glob(
+                    f"r{target.repository_id}-p{target.pr_number}-{target.base_sha}-{target.head_sha}-*-a{attempt}/target.json")
+                if any(occupied):
+                    raise IdentityError("同一 base/head 的 attempt 已由旧合同占用，请用新 attempt 保留旧证据")
                 _save(folder / "target.json", asdict(target))
         return target
 
@@ -762,7 +768,7 @@ class ExternalReview:
     def _deployment_admission(self, controller: str) -> dict | None:
         """与正式派发同一组部署准入（worker --admission-only，在正在执行的代码所在仓库运行）：controller 已提交、
         head 等于 controller，当前镜像和隔离合同有 accepted 记录。不通过返回 None。"""
-        env = {k: os.environ[k] for k in DOCKER_ENV if k in os.environ}
+        env = {k: os.environ[k] for k in REVIEW_WORKER_ENV if k in os.environ}
         try:
             done = subprocess.run([*self.launcher, "--admission-only"], env=env, cwd=SOURCE_REPO, stdin=subprocess.DEVNULL,
                                   capture_output=True, text=True, timeout=300)
@@ -930,7 +936,7 @@ class ExternalReview:
                       "merge_base_sha": target.merge_base_sha, "controller_code_head": target.controller_code_head,
                       "checkout": str(checkout), "prompt": frozen.prompt, "mode": "review"}
             _save(worker / "launch.json", launch)
-            env = {k: os.environ[k] for k in (*DOCKER_ENV, "CLIPROXY_LOCAL_KEY")
+            env = {k: os.environ[k] for k in (*REVIEW_WORKER_ENV, "CLIPROXY_LOCAL_KEY")
                    if k in os.environ}
             with open(worker / "supervisor.log", "ab", opener=lambda p, f: os.open(p, f, 0o600)) as log:
                 try:

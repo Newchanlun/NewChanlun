@@ -2228,10 +2228,10 @@ def test_prompt_asks_for_standalone_diff_that_patch_read_accepts():
         assert not reads_candidate_patch(f"/bin/bash -lc \"{chained}\"", PR2018_DIFF, patch)
 
 
-# ---------------- Codex 额度耗尽时的临时组合（Kimi + Opus） ----------------
+# ---------------- 从旧审查合同切换到 GPT-6.2 双审 ----------------
 
-LEGACY_MODELS = ("gpt-6.1-sol", "claude-opus-5-5")
-LEGACY_POLICY = "external-pr-v1"
+LEGACY_MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
+LEGACY_POLICY = "external-pr-v1-kimi"
 
 
 def _contract(policy, models):
@@ -2244,11 +2244,21 @@ def _use_contract(monkeypatch, models, policy):
     monkeypatch.setattr(module, "REVIEW_CONTRACT", _contract(policy, models))
 
 
-def test_fallback_pair_is_two_families_under_its_own_contract():
-    assert MODELS == ("kimi-k3.1-pro", "claude-opus-5-5")
-    assert len({model.split("-")[0] for model in MODELS}) == len(MODELS) == 2
-    assert module.POLICY == "external-pr-v1-kimi" != LEGACY_POLICY
+def test_gpt62_pair_has_a_new_contract():
+    assert MODELS == ("gpt-6.2-sol", "gpt-6.2-astra")
+    assert module.POLICY == "external-pr-v2-gpt62"
     assert module.REVIEW_CONTRACT == _contract(module.POLICY, MODELS) != _contract(LEGACY_POLICY, LEGACY_MODELS)
+
+
+@pytest.mark.parametrize("same_policy", [True, False])
+def test_target_rejects_attempt_owned_by_an_old_contract(lane, monkeypatch, same_policy):
+    with monkeypatch.context() as legacy:
+        _use_contract(legacy, LEGACY_MODELS, module.POLICY if same_policy else LEGACY_POLICY)
+        old = lane.target(1810, 1)
+    with pytest.raises(IdentityError, match="审查合同已变更" if same_policy else "attempt 已由旧合同占用"):
+        lane.target(1810, 1)
+    assert lane.status(1810) == [{"target": asdict(old), "outcome": None}]
+    assert lane.target(1810, 2).review_contract == module.REVIEW_CONTRACT
 
 
 def test_pass_under_legacy_contract_is_not_reused_after_switch(lane, env, monkeypatch):
@@ -2260,7 +2270,7 @@ def test_pass_under_legacy_contract_is_not_reused_after_switch(lane, env, monkey
     _advance_main(lane, env)
     result = lane.review_pr(1810)
     assert "reused_from" not in result and [r["model"] for r in result["reviews"]] == list(MODELS)
-    assert result["target"]["policy_version"] == "external-pr-v1-kimi"
+    assert result["target"]["policy_version"] == "external-pr-v2-gpt62"
     assert sorted((lane.state_root / "runs" / "launches").read_text().splitlines()[2:]) == sorted(MODELS)
 
 
@@ -2274,7 +2284,7 @@ def test_legacy_contract_stale_is_not_migrated(lane, monkeypatch, recorded_contr
         target["review_contract"] = ""
         (folder / "target.json").write_text(json.dumps(target))
     _use_contract(monkeypatch, *current)
-    git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed with fallback pair")
+    git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed with GPT-6.2 pair")
     sent = list(lane.gateway.sent)
     with pytest.raises(IdentityError, match="policy"):
         lane.migrate_stale(1810, 1)
@@ -2312,6 +2322,8 @@ def test_docker_context_at_admission_supervisor_and_recovery_boundaries(lane, mo
     for key in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN"):
         monkeypatch.setenv(key, "fixture-must-not-pass")
     monkeypatch.setenv("SANDCASTLE_MAIN_MODEL", "fixture-not-the-review-model")
+    assert "SANDCASTLE_MAIN_MODEL" not in module.DOCKER_ENV
+    assert module.REVIEW_WORKER_ENV == (*module.DOCKER_ENV, "SANDCASTLE_MAIN_MODEL")
     monkeypatch.setenv("CLIPROXY_LOCAL_KEY", "fixture-worker-only")
     monkeypatch.setenv("SANDCASTLE_APPARMOR_ABSENT", "accept")  # #2071：部署的 AppArmor 策略声明要到准入与监督子进程
     trace = tmp_path / "docker-calls.jsonl"
@@ -2338,14 +2350,16 @@ if sys.argv[1:4] == ["ps", "-a", "-q"]:
 import json, os, runpy, subprocess, sys
 from pathlib import Path
 assert os.environ.get("DOCKER_CONTEXT") == {context!r}
-assert not any(k in os.environ for k in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN", "SANDCASTLE_MAIN_MODEL"))
+assert not any(k in os.environ for k in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN"))
+assert os.environ.get("SANDCASTLE_MAIN_MODEL") == "fixture-not-the-review-model"
 admission = sys.argv[1:] == ["--admission-only"]
 assert os.environ.get("SANDCASTLE_APPARMOR_ABSENT") == "accept"
 assert os.environ.get("CLIPROXY_LOCAL_KEY") == (None if admission else "fixture-worker-only")
 if not admission:
     launch = json.loads((Path(sys.argv[-1]) / "launch.json").read_text())
     assert launch["model"] in {MODELS!r}
-probe = subprocess.run(["docker", "info"], capture_output=True)
+probe = subprocess.run(["docker", "info"], capture_output=True,
+                       env={{k: os.environ[k] for k in {module.DOCKER_ENV!r} if k in os.environ}})
 if probe.returncode:
     sys.exit(2)
 runpy.run_path({lane.launcher[1]!r}, run_name="__main__")
