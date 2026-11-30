@@ -6300,3 +6300,64 @@ def test_r147_unindexed_keyed_audio_requires_output_audio_in_final_snapshot(monk
         res = preflight._round_trip_http(LOCAL, KEY, OPUS, f"preflight-r147-{name}", preflight.Deadline(3))
         assert res["http_status"] == 200, (name, res)
         assert res["ok"] is want_ok, (name, res)
+
+
+def test_r151_seen_done_audio_dedup_and_total_cap(monkeypatch):
+    """PR #2280 R151 Astra P1: 重复 output_item.done 须先去重不耗尽预算，跨索引不同摘要总量超 4096 须显式拒绝。"""
+    import io
+
+    dup_content = [{"type": "output_audio", "transcript": f"t-{i}"} for i in range(64)]
+    dup_item = {"id": "m_dup", "type": "message", "role": "assistant", "status": "completed", "content": dup_content}
+    dup_events = [
+        {"type": "response.created", "sequence_number": 0, "response": {"id": "r_dup", "model": OPUS, "status": "in_progress"}},
+        *[
+            {"type": "response.output_item.done", "sequence_number": seq, "output_index": 0, "item": dup_item}
+            for seq in range(1, 70)
+        ],
+        {"type": "response.completed", "sequence_number": 70, "response": {"id": "r_dup", "model": OPUS, "status": "completed", "output": [dup_item]}},
+    ]
+
+    over_events = [
+        {"type": "response.created", "sequence_number": 0, "response": {"id": "r_over", "model": OPUS, "status": "in_progress"}},
+        *[
+            {
+                "type": "response.output_item.done",
+                "sequence_number": msg + 1,
+                "item": {
+                    "type": "message",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [{"type": "output_audio", "transcript": f"m{msg}-p{i}"} for i in range(256)],
+                },
+            }
+            for msg in range(17)
+        ],
+        {"type": "response.completed", "sequence_number": 18, "response": {"id": "r_over", "model": OPUS, "status": "completed", "output": []}},
+    ]
+
+    for name, events, want_ok in (("dup_ok", dup_events, True), ("over_4096_rejected", over_events, False)):
+        sse = "".join(f"data: {json.dumps(ev)}\n\n" for ev in events).encode("utf-8")
+
+        class _Resp:
+            status = 200
+            headers = [("Content-Type", "text/event-stream")]
+
+            def __init__(self, body=sse):
+                self._buf = io.BytesIO(body)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read1(self, n=-1):
+                return self._buf.read(n)
+
+            def read(self, n=-1):
+                return self._buf.read(n)
+
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _r=_Resp, **kw: _r())
+        res = preflight._round_trip_http(LOCAL, KEY, OPUS, f"preflight-r151-{name}", preflight.Deadline(5))
+        assert res["http_status"] == 200, (name, res)
+        assert res["ok"] is want_ok, (name, res)

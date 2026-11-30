@@ -1,5 +1,5 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..76f0a16 100644
+index e69de29..97351e2 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
 @@ -0,0 +1,476 @@
@@ -243,7 +243,7 @@ index e69de29..76f0a16 100644
 +				if existed {
 +					res.TaintContext(preBodyCtx)
 +				} else {
-+					preflightreceipt.TaintExistingReview(root, launch)
++					preflightreceipt.TaintExistingReviewContext(preBodyCtx, root, launch)
 +				}
 +			}
 +			if preBodyCtx.Err() != nil || !time.Now().Before(bodyDeadline) {
@@ -11376,10 +11376,10 @@ index 0000000..b20f166
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..82b11ab 100644
+index e69de29..c791a00 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,19277 @@
+@@ -0,0 +1,19360 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -11951,11 +11951,14 @@ index e69de29..82b11ab 100644
 +	cancelOpFailAndReleaseReservation
 +	cancelOpReleaseReviewWithSlot
 +	cancelOpRollbackUnpersisted
++	cancelOpTaintExistingReview
 +)
 +
 +type cancelSlotReleaseOp struct {
 +	kind             cancelOpKind
 +	key              string
++	root             string
++	launch           string
 +	turnSeq          uint64
 +	pendingTainted   bool
 +	pendingFailedSeq uint64
@@ -12143,6 +12146,7 @@ index e69de29..82b11ab 100644
 +	g.once.Do(func() {
 +		wasHoldingSlot := g.holdsSlot.Swap(false)
 +		if reviewMu.TryLock() {
++			drainCancelFailLocked()
 +			releasePendingGuardLocked(g.key, g.turnSeq, wasHoldingSlot)
 +			reviewMu.Unlock()
 +			return
@@ -12483,6 +12487,7 @@ index e69de29..82b11ab 100644
 +
 +func failAndReleasePendingSlotNonBlocking(key string, turnSeq uint64) {
 +	if reviewMu.TryLock() {
++		drainCancelFailLocked()
 +		failAndReleasePendingSlotLocked(key, turnSeq)
 +		reviewMu.Unlock()
 +		return
@@ -12508,6 +12513,7 @@ index e69de29..82b11ab 100644
 +		return
 +	}
 +	if reviewMu.TryLock() {
++		drainCancelFailLocked()
 +		releaseReviewWithSlotLocked(entry, holdsSlot)
 +		reviewMu.Unlock()
 +		return
@@ -12571,6 +12577,8 @@ index e69de29..82b11ab 100644
 +			if evictFD := rollbackUnpersistedEntryLocked(op.key, op.entry); evictFD != nil {
 +				closeBudgetedPinnedDirFD(evictFD)
 +			}
++		case cancelOpTaintExistingReview:
++			taintExistingReviewLocked(op.key, op.root, op.launch)
 +		}
 +	}
 +}
@@ -13268,6 +13276,7 @@ index e69de29..82b11ab 100644
 +	unkeyedAudioDone          map[audioChannelKey]struct{}
 +	unkeyedAudioPayload       map[int64]*audioStreamState
 +	seenDoneAudioParts        map[int64][]audioPartDigest
++	seenDoneAudioTotal        int
 +	itemSeqByKey              map[string]int
 +	nextItemSeq               int
 +	maxItemSeq                int
@@ -13329,6 +13338,7 @@ index e69de29..82b11ab 100644
 +	t.unkeyedAudioDone = nil
 +	t.unkeyedAudioPayload = nil
 +	t.seenDoneAudioParts = nil
++	t.seenDoneAudioTotal = 0
 +	t.itemSeqByKey = nil
 +	t.nextItemSeq = 0
 +	t.maxItemSeq = 0
@@ -18539,6 +18549,42 @@ index e69de29..82b11ab 100644
 +	return true
 +}
 +
++func (t *strictStreamTracker) recordDoneAudioParts(parts []responseOutputContentPart) bool {
++	for i, part := range parts {
++		if part.Type != "output_audio" {
++			continue
++		}
++		idx := int64(i)
++		digest := audioPartDigest{
++			hasData:       part.HasAudioData,
++			dataSHA:       part.AudioDataSHA,
++			hasTranscript: part.HasAudioTranscript,
++			transcriptSHA: part.AudioTranscriptSHA,
++		}
++		if t.seenDoneAudioParts != nil {
++			dup := false
++			for _, existing := range t.seenDoneAudioParts[idx] {
++				if existing == digest {
++					dup = true
++					break
++				}
++			}
++			if dup {
++				continue
++			}
++		}
++		if t.seenDoneAudioTotal >= maxTrackedTotalPartEntries {
++			return false
++		}
++		if t.seenDoneAudioParts == nil {
++			t.seenDoneAudioParts = make(map[int64][]audioPartDigest)
++		}
++		t.seenDoneAudioParts[idx] = append(t.seenDoneAudioParts[idx], digest)
++		t.seenDoneAudioTotal++
++	}
++	return true
++}
++
 +func (t *strictStreamTracker) unkeyedAudioSatisfied(candidates map[int64][]audioPartDigest) bool {
 +	checked := make(map[int64]struct{}, len(t.unkeyedAudioDone)+len(t.unkeyedAudioPayload))
 +	for ak := range t.unkeyedAudioDone {
@@ -20416,23 +20462,6 @@ index e69de29..82b11ab 100644
 +			c.taintStreamAnomaly()
 +			return
 +		}
-+		if isAssistantMsg && (itemStatus == "" || itemStatus == "completed") {
-+			for i, part := range parts {
-+				if part.Type == "output_audio" {
-+					if t.seenDoneAudioParts == nil {
-+						t.seenDoneAudioParts = make(map[int64][]audioPartDigest)
-+					}
-+					if len(t.seenDoneAudioParts) < maxTrackedTotalPartEntries && len(t.seenDoneAudioParts[int64(i)]) < maxTrackedOutputItems {
-+						t.seenDoneAudioParts[int64(i)] = append(t.seenDoneAudioParts[int64(i)], audioPartDigest{
-+							hasData:       part.HasAudioData,
-+							dataSHA:       part.AudioDataSHA,
-+							hasTranscript: part.HasAudioTranscript,
-+							transcriptSHA: part.AudioTranscriptSHA,
-+						})
-+					}
-+				}
-+			}
-+		}
 +		if canonKey != "" {
 +			if _, failed := t.failedItemKeys[canonKey]; failed {
 +				c.mu.Unlock()
@@ -20635,6 +20664,13 @@ index e69de29..82b11ab 100644
 +					c.taintStreamAnomaly()
 +					return
 +				}
++				if isAssistantMsg && (itemStatus == "" || itemStatus == "completed") {
++					if !t.recordDoneAudioParts(parts) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++				}
 +				prevRec.doneDigest = doneDigest
 +				prevRec.canonicalItemSHA = canonItemSHA
 +				t.doneItems[canonKey] = prevRec
@@ -20646,6 +20682,13 @@ index e69de29..82b11ab 100644
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
++			}
++			if isAssistantMsg && (itemStatus == "" || itemStatus == "completed") {
++				if !t.recordDoneAudioParts(parts) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
 +			}
 +			seq, okSeq := t.assignSeq(canonKey)
 +			if !okSeq {
@@ -20712,6 +20755,13 @@ index e69de29..82b11ab 100644
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
++			}
++			if isAssistantMsg && (itemStatus == "" || itemStatus == "completed") {
++				if !t.recordDoneAudioParts(parts) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
 +			}
 +			seq, okSeq := t.assignSeq(canonKey)
 +			if !okSeq {
@@ -23008,6 +23058,7 @@ index e69de29..82b11ab 100644
 +		}
 +	}
 +	if reviewMu.TryLock() {
++		drainCancelFailLocked()
 +		failAndReleaseReservationEntryLocked(entry, turnSeq, pendingTainted, pendingFailedSeq, holdsSlot)
 +		reviewMu.Unlock()
 +		return
@@ -23053,6 +23104,7 @@ index e69de29..82b11ab 100644
 +		return
 +	}
 +	if reviewMu.TryLock() {
++		drainCancelFailLocked()
 +		evictFD := rollbackUnpersistedEntryLocked(key, entry)
 +		reviewMu.Unlock()
 +		closeBudgetedPinnedDirFD(evictFD)
@@ -23393,25 +23445,11 @@ index e69de29..82b11ab 100644
 +	return res, true, resErr
 +}
 +
-+// TaintExistingReview taints launch if it already exists in the pending pre-admission wave,
-+// in-memory ledger, or on disk under root without ever blocking the caller on filesystem I/O.
-+// In-memory state is updated immediately under reviewMu (blocking subsequent admission and
-+// unsealed seals atomically), while cold-restart disk probes/persistence run on a globally
-+// bounded background worker pool.
-+func TaintExistingReview(root, launch string) {
-+	cleanRoot, ok := cleanPrivateRoot(root)
-+	if !ok || !reviewLaunchPattern.MatchString(launch) {
-+		return
-+	}
-+	root = cleanRoot
-+	key := root + "\x00" + launch
-+	reviewMu.Lock()
++func taintExistingReviewLocked(key, root, launch string) {
 +	if reclaimingKeys[key] {
-+		reviewMu.Unlock()
 +		return
 +	}
 +	if _, sealedBound := sealedBindings[key]; sealedBound {
-+		reviewMu.Unlock()
 +		return
 +	}
 +	if st := pendingReviewLaunches[key]; st != nil {
@@ -23419,11 +23457,9 @@ index e69de29..82b11ab 100644
 +	}
 +	if entry := reviewLedger[key]; entry != nil {
 +		if entry.sealedFlag || entry.sealDecision.Load() == sealDecisionCommitted {
-+			reviewMu.Unlock()
 +			return
 +		}
 +		enqueueExistingReviewTurnFailureLocked(entry, 0, true)
-+		reviewMu.Unlock()
 +		return
 +	}
 +	if _, queued := pendingDiskTaintKeys[key]; !queued {
@@ -23441,6 +23477,53 @@ index e69de29..82b11ab 100644
 +			}
 +		}
 +	}
++}
++
++// TaintExistingReview taints launch if it already exists in the pending pre-admission wave,
++// in-memory ledger, or on disk under root without ever blocking the caller on filesystem I/O.
++// In-memory state is updated immediately under reviewMu (blocking subsequent admission and
++// unsealed seals atomically), while cold-restart disk probes/persistence run on a globally
++// bounded background worker pool.
++func TaintExistingReview(root, launch string) {
++	TaintExistingReviewContext(context.Background(), root, launch)
++}
++
++// TaintExistingReviewContext is the context-bounded variant of TaintExistingReview: when ctx
++// has a deadline or is already canceled and reviewMu is contended, it queues an ordered
++// non-blocking taint op onto cancelSlotReleases (drained before any seal or subsequent admission
++// under reviewMu) so timed-out request handlers can return and release slots on time.
++func TaintExistingReviewContext(ctx context.Context, root, launch string) {
++	cleanRoot, ok := cleanPrivateRoot(root)
++	if !ok || !reviewLaunchPattern.MatchString(launch) {
++		return
++	}
++	root = cleanRoot
++	key := root + "\x00" + launch
++	acquired := false
++	if ctx != nil {
++		if ctx.Err() != nil {
++			acquired = reviewMu.TryLock()
++		} else if _, hasDeadline := ctx.Deadline(); hasDeadline {
++			acquired = reviewMu.LockContext(ctx)
++		} else {
++			reviewMu.Lock()
++			acquired = true
++		}
++	} else {
++		reviewMu.Lock()
++		acquired = true
++	}
++	if !acquired {
++		enqueueCancelSlotRelease(cancelSlotReleaseOp{
++			kind:   cancelOpTaintExistingReview,
++			key:    key,
++			root:   root,
++			launch: launch,
++		})
++		return
++	}
++	drainCancelFailLocked()
++	taintExistingReviewLocked(key, root, launch)
 +	reviewMu.Unlock()
 +}
 +
@@ -30658,10 +30741,10 @@ index e69de29..82b11ab 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..1775e73 100644
+index e69de29..c1d8d64 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,24285 @@
+@@ -0,0 +1,24525 @@
 +package preflightreceipt
 +
 +import (
@@ -54947,6 +55030,246 @@ index e69de29..1775e73 100644
 +}
 +
 +func (b *trailerOnEOFBody) Close() error { return nil }
++
++// PR #2280 R151 dual-review Astra P1: seenDoneAudioParts MUST deduplicate before charging
++// budget, account for total stored digests across all content indices (<= 4096), and reject
++// explicitly when the total budget is exceeded rather than silently dropping digests.
++func TestR151SeenDoneAudioTotalBudgetAndDedup(t *testing.T) {
++	base, err := filepath.EvalSymlinks(t.TempDir())
++	if err != nil {
++		t.Fatal(err)
++	}
++	root := filepath.Join(base, "r151-audio")
++	if err := os.Mkdir(root, 0o700); err != nil {
++		t.Fatal(err)
++	}
++	runEvents := func(launch, sess string, events [][2]string) SealStatus {
++		t.Helper()
++		ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", launch, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", launch, err)
++		}
++		var raw bytes.Buffer
++		for _, ev := range events {
++			raw.WriteString("event: " + ev[0] + "\ndata: " + ev[1] + "\n\n")
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode: http.StatusOK,
++				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body:       io.NopCloser(strings.NewReader(raw.String())),
++				TLS:        verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do %s: %v", launch, err)
++		}
++		bodyBytes, _ := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, bodyBytes)
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++		return SealReview(root, launch, sess)
++	}
++
++	// 1. Duplicate keyed output_item.done with 256 output_audio parts repeated 20 times (5120 raw
++	// parts, only 256 unique) MUST NOT overflow the 4096 total budget and MUST seal cleanly.
++	var dupParts strings.Builder
++	dupParts.WriteByte('[')
++	for i := 0; i < 256; i++ {
++		if i > 0 {
++			dupParts.WriteByte(',')
++		}
++		fmt.Fprintf(&dupParts, `{"type":"output_audio","transcript":"t-%d"}`, i)
++	}
++	dupParts.WriteString(`,{"type":"output_text","text":"ok"}]`)
++	dupItem := fmt.Sprintf(`{"id":"m_dup","type":"message","role":"assistant","status":"completed","content":%s}`, dupParts.String())
++	dupEvents := [][2]string{
++		{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_dup","model":"gpt-6.2-sol","status":"in_progress"}}`},
++	}
++	seq := 1
++	for rep := 0; rep < 20; rep++ {
++		dupEvents = append(dupEvents, [2]string{
++			"response.output_item.done",
++			fmt.Sprintf(`{"type":"response.output_item.done","sequence_number":%d,"output_index":0,"item":%s}`, seq, dupItem),
++		})
++		seq++
++	}
++	dupEvents = append(dupEvents, [2]string{
++		"response.completed",
++		fmt.Sprintf(`{"type":"response.completed","sequence_number":%d,"response":{"id":"r_dup","model":"gpt-6.2-sol","status":"completed","output":[%s]}}`, seq, dupItem),
++	})
++	if st := runEvents("review-e1510001-2222-4333-8444-555555550001", "11111111-2222-4333-8444-555555551511", dupEvents); st != SealOK {
++		t.Fatalf("duplicate keyed output_item.done with 256 audio parts x20 = %v, want SealOK", st)
++	}
++
++	// 2. Exact boundary: 16 unkeyed output_item.done x 256 distinct output_audio parts = 4096
++	// (plus a final output_text item) MUST seal cleanly, while 4097 distinct digests MUST reject.
++	buildUnkeyedAudioStream := func(totalDistinct int) [][2]string {
++		evs := [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_cap","model":"gpt-6.2-sol","status":"in_progress"}}`},
++		}
++		s := 1
++		rem := totalDistinct
++		msgIdx := 0
++		for rem > 0 {
++			n := rem
++			if n > 256 {
++				n = 256
++			}
++			var pb strings.Builder
++			pb.WriteByte('[')
++			for i := 0; i < n; i++ {
++				if i > 0 {
++					pb.WriteByte(',')
++				}
++				fmt.Fprintf(&pb, `{"type":"output_audio","transcript":"m%d-p%d"}`, msgIdx, i)
++			}
++			pb.WriteByte(']')
++			evs = append(evs, [2]string{
++				"response.output_item.done",
++				fmt.Sprintf(`{"type":"response.output_item.done","sequence_number":%d,"item":{"type":"message","role":"assistant","status":"completed","content":%s}}`, s, pb.String()),
++			})
++			s++
++			rem -= n
++			msgIdx++
++		}
++		evs = append(evs,
++			[2]string{"response.output_item.done", fmt.Sprintf(`{"type":"response.output_item.done","sequence_number":%d,"item":{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}}`, s)},
++			[2]string{"response.completed", fmt.Sprintf(`{"type":"response.completed","sequence_number":%d,"response":{"id":"r_cap","model":"gpt-6.2-sol","status":"completed","output":[]}}`, s+1)},
++		)
++		return evs
++	}
++	if st := runEvents("review-e1510001-2222-4333-8444-555555550002", "11111111-2222-4333-8444-555555551512", buildUnkeyedAudioStream(4096)); st != SealOK {
++		t.Fatalf("exact 4096 distinct done audio digests = %v, want SealOK", st)
++	}
++	if st := runEvents("review-e1510001-2222-4333-8444-555555550005", "11111111-2222-4333-8444-555555551515", buildUnkeyedAudioStream(4097)); st != SealRejected {
++		t.Fatalf("4097 distinct done audio digests (> 4096 cap) = %v, want SealRejected", st)
++	}
++}
++
++// PR #2280 R151 dual-review Astra P2: TaintExistingReviewContext MUST NOT block on contended
++// reviewMu after ctx expires, while still preserving the ordered seal barrier and pending-slot
++// release semantics once reviewMu becomes available.
++func TestR151TaintExistingReviewContextNonBlockingUnderReviewMu(t *testing.T) {
++	base, err := filepath.EvalSymlinks(t.TempDir())
++	if err != nil {
++		t.Fatal(err)
++	}
++	root := filepath.Join(base, "r151-taint")
++	if err := os.Mkdir(root, 0o700); err != nil {
++		t.Fatal(err)
++	}
++
++	// Part A: existing completed-turn launch in reviewLedger; expired TaintExistingReviewContext
++	// returns promptly while reviewMu is held, yet subsequent SealReview MUST reject (control
++	// twin without taint seals SealOK).
++	prepareSealableTurn := func(launch, sess string) {
++		t.Helper()
++		ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", launch, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", launch, err)
++		}
++		sse := "event: response.created\ndata: {\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"id\":\"r_tA\",\"model\":\"gpt-6.2-sol\",\"status\":\"in_progress\"}}\n\n" +
++			"event: response.completed\ndata: {\"type\":\"response.completed\",\"sequence_number\":1,\"response\":{\"id\":\"r_tA\",\"model\":\"gpt-6.2-sol\",\"status\":\"completed\",\"output\":[{\"id\":\"m_tA\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode: http.StatusOK,
++				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body:       io.NopCloser(strings.NewReader(sse)),
++				TLS:        verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do %s: %v", launch, err)
++		}
++		bodyBytes, _ := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, bodyBytes)
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++	}
++	ctrlLaunch := "review-e1510001-2222-4333-8444-555555550006"
++	ctrlSess := "11111111-2222-4333-8444-555555551516"
++	prepareSealableTurn(ctrlLaunch, ctrlSess)
++	if stCtrl := SealReview(root, ctrlLaunch, ctrlSess); stCtrl != SealOK {
++		t.Fatalf("control SealReview = %v, want SealOK", stCtrl)
++	}
++
++	launchA := "review-e1510001-2222-4333-8444-555555550003"
++	sessA := "11111111-2222-4333-8444-555555551513"
++	prepareSealableTurn(launchA, sessA)
++
++	expiredCtx, cancelExpired := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
++	defer cancelExpired()
++
++	reviewMu.Lock()
++	doneA := make(chan struct{})
++	go func() {
++		TaintExistingReviewContext(expiredCtx, root, launchA)
++		close(doneA)
++	}()
++	select {
++	case <-doneA:
++	case <-time.After(300 * time.Millisecond):
++		reviewMu.Unlock()
++		t.Fatalf("TaintExistingReviewContext blocked on held reviewMu after ctx expired")
++	}
++	reviewMu.Unlock()
++
++	if stA := SealReview(root, launchA, sessA); stA != SealRejected {
++		t.Fatalf("SealReview after non-blocking TaintExistingReviewContext = %v, want SealRejected", stA)
++	}
++
++	// Part B: brand-new launch with two pending guards; expired TaintExistingReviewContext +
++	// pending1.Release() BOTH return promptly under held reviewMu, tainting pendingReviewLaunches
++	// in FIFO order so concurrent pending2 cannot reserve the launch.
++	launchB := "review-e1510001-2222-4333-8444-555555550004"
++	pending1, err := BeginPendingReviewContext(context.Background(), root, launchB)
++	if err != nil {
++		t.Fatalf("BeginPendingReviewContext 1: %v", err)
++	}
++	pending2, err := BeginPendingReviewContext(context.Background(), root, launchB)
++	if err != nil {
++		pending1.Release()
++		t.Fatalf("BeginPendingReviewContext 2: %v", err)
++	}
++	defer pending2.Release()
++
++	reviewMu.Lock()
++	doneB := make(chan struct{})
++	go func() {
++		TaintExistingReviewContext(expiredCtx, root, launchB)
++		pending1.Release()
++		close(doneB)
++	}()
++	select {
++	case <-doneB:
++	case <-time.After(300 * time.Millisecond):
++		reviewMu.Unlock()
++		t.Fatalf("TaintExistingReviewContext + pending.Release blocked on held reviewMu")
++	}
++	reviewMu.Unlock()
++
++	if resB, resErr := ReserveReviewContext(context.Background(), root, launchB, pending2.TurnSeq()); resErr == nil {
++		resB.Release()
++		t.Fatalf("ReserveReviewContext unexpectedly succeeded after non-blocking TaintExistingReviewContext")
++	}
++}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
 index 0000000..fdf1f50

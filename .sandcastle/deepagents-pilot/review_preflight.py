@@ -2752,7 +2752,8 @@ def _round_trip_http(
             unkeyed_audio_data_done: dict[int, str] = {}
             unkeyed_audio_tr_hash: dict[int, object] = {}
             unkeyed_audio_tr_done: dict[int, str] = {}
-            seen_done_audio_parts: dict[int, list[tuple[bool, str, bool, str]]] = {}
+            seen_done_audio_parts: dict[int, set[tuple[bool, str, bool, str]]] = {}
+            seen_done_audio_total = 0
             unkeyed_finalized_items: list[tuple[str, str | None]] = []
             unkeyed_done_call_ids: set[str] = set()
             unkeyed_pending_call_ids: set[str] = set()
@@ -3532,17 +3533,6 @@ def _round_trip_http(
                                     ):
                                         detail = "SSE 输出项 done 内容与流式增量不一致"
                                         break
-                                    if (
-                                        ev_item.get("type") == "message"
-                                        and ev_item.get("role") == "assistant"
-                                        and ev_item.get("status") in (None, "completed")
-                                        and isinstance(ev_item.get("content"), list)
-                                    ):
-                                        for _ac_idx, _ac_part in enumerate(ev_item["content"]):
-                                            if isinstance(_ac_part, dict) and _ac_part.get("type") == "output_audio":
-                                                seen_done_audio_parts.setdefault(_ac_idx, []).append(
-                                                    _audio_part_digests(_ac_part)
-                                                )
                                     already_done = (eff_id is not None and eff_id in done_item_ids) or (
                                         eff_idx is not None and eff_idx in done_item_indices
                                     )
@@ -3614,6 +3604,27 @@ def _round_trip_http(
                                         ):
                                             detail = "已完成输出项内容与先前终态不一致"
                                             break
+                                        if (
+                                            not already_done
+                                            and ev_item.get("type") == "message"
+                                            and ev_item.get("role") == "assistant"
+                                            and ev_item.get("status") in (None, "completed")
+                                            and isinstance(ev_item.get("content"), list)
+                                        ):
+                                            audio_cap_hit = False
+                                            for _ac_idx, _ac_part in enumerate(ev_item["content"]):
+                                                if isinstance(_ac_part, dict) and _ac_part.get("type") == "output_audio":
+                                                    _d = _audio_part_digests(_ac_part)
+                                                    _bucket = seen_done_audio_parts.setdefault(_ac_idx, set())
+                                                    if _d not in _bucket:
+                                                        if seen_done_audio_total >= 4096:
+                                                            detail = "SSE 输出项音频摘要数量超限"
+                                                            audio_cap_hit = True
+                                                            break
+                                                        _bucket.add(_d)
+                                                        seen_done_audio_total += 1
+                                            if audio_cap_hit:
+                                                break
                                         if eff_id is not None:
                                             done_item_ids.add(eff_id)
                                             finalized_item_ids.add(eff_id)
