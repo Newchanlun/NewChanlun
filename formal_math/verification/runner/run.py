@@ -95,7 +95,7 @@ TMPFS_BYTES = 256 * 1024 * 1024
 TMPFS_MAX_INODES = 4096
 RO_TMPFS_BYTES = max(4096, os.sysconf("SC_PAGE_SIZE"))
 SYSTEM_MOUNT_ROOTS = ("/usr", "/bin", "/lib", "/lib64", "/lib32", "/sbin", "/etc", "/dev", "/proc")
-HIDDEN_HOST_ROOTS = ("/home", "/root", "/run", "/var", "/tmp")
+HIDDEN_HOST_ROOTS = ("/home", "/root", "/run", "/var", "/tmp", "/Volumes")
 PACKAGE_MOUNT_ROOT = "/fm_packages"
 PACKAGE_GIT_ROOT = "/fm_pkg"
 CACHE_PROJECT = "/fm_cache_check"
@@ -674,10 +674,12 @@ def mkdir(path, mode):
     os.chmod(path, mode)
 
 
-def write_files(root, files):
+def write_files(root, files, *, remaining=None):
     """逐个写字节串或字节块流；文件 0644、目录 0755，已存在或遇到符号链接即失败。"""
     made = set()
     for rel, data in files:
+        if remaining is not None:
+            remaining()
         parts = rel.split("/")
         for i in range(1, len(parts)):
             d = os.path.join(root, *parts[:i])
@@ -691,7 +693,9 @@ def write_files(root, files):
             for chunk in (data,) if isinstance(data, bytes) else data:
                 view = memoryview(chunk)
                 while view:
-                    view = view[os.write(fd, view):]
+                    if remaining is not None:
+                        remaining()
+                    view = view[os.write(fd, view[:BLOB_CHUNK_BYTES]):]
         finally:
             os.close(fd)
 
@@ -867,16 +871,43 @@ def seccomp_pipe():
         os.close(reader)
 
 
-def allowed_submount_origin(point, system_roots, system_origins, slash_origin, host):
+def isolated_system_origin(origin, system_roots, host):
+    return not any(origin_overlaps(origin, (other.dev, other.root)) and
+                   not any(inside(other.point, allow) for allow in system_roots) for other in host)
+
+
+def allowed_system_source(origin, system_roots, slash_origin, hidden_origins, host):
+    if origin is None or any(origin_overlaps(origin, hidden) for hidden in hidden_origins):
+        return False
+    dev, root = origin
+    if slash_origin is not None and dev == slash_origin[0]:
+        if not inside(root, slash_origin[1]):
+            return False
+        rel = os.path.relpath(root, slash_origin[1])
+        mapped = os.path.normpath("/" + rel)
+        return any(inside(mapped, allow) for allow in system_roots)
+    if not isolated_system_origin(origin, system_roots, host):
+        return False
+    if root == "/":
+        return True
+    # 外盘子树须有可见、隔离的系统整根挂载作来源；单独一个 bind 不建立信任。
+    return any(other.dev == dev and other.root == "/" and
+               any(inside(other.point, allow) for allow in system_roots) and
+               mount_origin(other.point, host)[0] == other and
+               isolated_system_origin((dev, "/"), system_roots, host) for other in host)
+
+
+def allowed_submount_origin(point, system_roots, system_origins, slash_origin, hidden_origins, host):
     origin = mount_origin(point, host)[1]
+    if origin is None or any(origin_overlaps(origin, hidden) for hidden in hidden_origins):
+        return False
     dev, root = origin
     if any(dev == allowed_dev and inside(root, allowed_root) for allowed_dev, allowed_root in system_origins):
         return True
     if (slash_origin is not None and dev == slash_origin[0]) or root != "/":
         return False
     # 独立文件系统的整根可挂在系统目录内，但同一设备不得另在白名单之外出现。
-    return not any(other.dev == dev and origin_overlaps(origin, (other.dev, other.root)) and
-                   not any(inside(other.point, allow) for allow in system_roots) for other in host)
+    return isolated_system_origin(origin, system_roots, host)
 
 
 def sandbox_mounts(ctx, binds, *, build):
@@ -904,11 +935,15 @@ def sandbox_mounts(ctx, binds, *, build):
     if prefix := getattr(ctx, "prefix", None):
         mounts.append(("--ro-bind", prefix, prefix))
     host = host_mounts("SANDBOX", "mountinfo")
-    system_origins = [origin for path in system_roots
-                      if (origin := mount_origin(os.path.realpath(path), host)[1]) is not None]
     slash_origin = mount_origin("/", host)[1]
     hidden_origins = [origin for path in HIDDEN_HOST_ROOTS for p in {path, os.path.realpath(path)}
                       for origin in subtree_origins(p, host)]
+    system_origins = []
+    for src in system_roots:
+        origin = mount_origin(os.path.realpath(src), host)[1]
+        if not allowed_system_source(origin, system_roots, slash_origin, hidden_origins, host):
+            raise Fault("SANDBOX", src, "系统只读挂载源不在允许的系统来源内")
+        system_origins.append(origin)
     policies = [(root, False) for root in ctx.repo_paths]
     policies += [(ctx.packages, True), (ctx.workdir, True)]
     if trusted := getattr(ctx, "trusted_dir", None):
@@ -926,17 +961,13 @@ def sandbox_mounts(ctx, binds, *, build):
                 raise Fault("SANDBOX", point, "沙箱递归挂载会带入与受保护路径重叠的子挂载")
             if dst == real and any(inside(point, path) for path in masked):
                 continue
-            if not allowed_submount_origin(point, system_roots, system_origins, slash_origin, host):
+            if not allowed_submount_origin(point, system_roots, system_origins, slash_origin, hidden_origins, host):
                 raise Fault("SANDBOX", point, "沙箱递归挂载会带入未允许来源的子挂载")
         for root, root_real, allow in protected:
             if selected and allow and inside(src, root) and inside(real, root_real):
                 continue
             if paths_overlap(real, root_real, host):
                 raise Fault("SANDBOX", src, "沙箱挂载源与受保护路径重叠：" + root)
-        if not selected and index < explicit:
-            origin = mount_origin(real, host)[1]
-            if origin is not None and any(origin_overlaps(origin, hidden) for hidden in hidden_origins):
-                raise Fault("SANDBOX", src, "系统只读挂载源与隐藏的宿主路径重叠")
     ro_size = os.fsencode(str(RO_TMPFS_BYTES))
     tmp_ro = [] if build else [b"--remount-ro", b"/tmp"]
     tmp_mount = [] if build else [b"--size", ro_size, b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home"]
@@ -3126,8 +3157,16 @@ def probe():
     with open("/proc/self/mountinfo", "rb") as f:
         mounts = {}
         for line in f:
-            left, _, right = line.partition(b" - ")
-            mounts[left.split()[4]] = right.split()[0]
+            line = line.rstrip(b"\n")
+            if not line:
+                continue
+            fields = line.split(b" ")
+            if len(fields) < 10 or not all(fields[:6]):
+                raise ValueError("mountinfo 固定字段不完整")
+            end = fields.index(b"-", 6)
+            if len(fields) != end + 4 or not all(fields[6:end]) or not fields[end + 1]:
+                raise ValueError("mountinfo 字段数错误")
+            mounts[fields[4]] = fields[end + 1]
     shm = max(4096, os.sysconf("SC_PAGE_SIZE"))
     caps = []
     for path, size, inodes in (("/tmp", tmp, tmp_inodes), ("/dev/shm", shm, None), (root, byte_max, inode_max)):
@@ -3561,17 +3600,20 @@ def step_build(ctx):
     if p.returncode:
         raise Fault("SANDBOX", "/fm_step6.py", "第 6 步辅助器退出 %d，未确认构建结果" % p.returncode)
     entries = exporter.finish()
+    remaining()
     reds = artifact_reds(ctx, entries, layout)
     if not reds:
         if any(stat.S_ISREG(mode) and flag != 1 for mode, flag, _ in entries.values()):
             raise Fault("BUILD_EXPORT", lake_dir, "缺少通过验形的文件内容")
         for rel, (mode, _, data) in sorted(entries.items()):
+            remaining()
             if not rel:
                 continue
             if stat.S_ISDIR(mode):
                 mkdir(os.path.join(lake_dir, rel), 0o755)
             else:
-                write_files(lake_dir, [(rel, (data,))])
+                write_files(lake_dir, [(rel, (data,))], remaining=remaining)
+    remaining()
     return reds, "" if reds else "%d 个模块都有产物，.lake 全部目录项合乎形状表" % len(ctx.content)
 
 

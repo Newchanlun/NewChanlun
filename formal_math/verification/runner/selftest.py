@@ -905,11 +905,14 @@ if mode.startswith("snapshot-deadline:"):
         def mock_snapshot(context, remaining=None):
             nonlocal now, reviews
             reviews += 1
-            if target != "hash" and reviews == (3 if index == 4 else 2) and expiry == "during":
+            final_review = target != "hash" and reviews == (3 if index == 4 else 2)
+            if final_review and expiry == "during":
                 now = 10
             result = snapshot(context, remaining)
-            if target != "hash" and reviews == (3 if index == 4 else 2) and expiry == "after":
-                now = 10
+            if final_review:
+                if expiry == "after":
+                    now = 10
+                # 复核中已经超时就不能返回；后续阶段的截止检查不能代替这项断言。
                 run.emit(2, "LOG", phase, "最终复核已完成")
             return result
 
@@ -954,6 +957,40 @@ if mode.startswith("snapshot-deadline:"):
             run.time, run.check_package_snapshot, run.cache_fingerprint = clock, snapshot, fingerprint
 
     steps[index] = expire_snapshot
+if mode == "build-writeback-deadline":
+    def expire_writeback(ctx):
+        from types import SimpleNamespace
+        clock, write_files, write, chunk_size = run.time, run.write_files, os.write, run.BLOB_CHUNK_BYTES
+        now = 0
+
+        def timed_files(root, files, **kwargs):
+            if root != os.path.join(ctx.audited, ".lake"):
+                return write_files(root, files, **kwargs)
+            rel, _ = files[0]
+
+            def timed_write(fd, data):
+                nonlocal now
+                n = write(fd, data)
+                if now == 0:
+                    now = 10
+                    write(2, f"FM LOG writeback-deadline 已写 {n} 字节\n".encode())
+                return n
+
+            os.write = timed_write
+            try:
+                return write_files(root, [(rel, b"x" * (2 * chunk_size))], **kwargs)
+            finally:
+                os.write = write
+
+        run.TIMEOUT["build"] = 10
+        run.time = SimpleNamespace(monotonic=lambda: now, sleep=clock.sleep)
+        run.write_files = timed_files
+        try:
+            return run.step_build(ctx)
+        finally:
+            run.time, run.write_files = clock, write_files
+
+    steps[5] = expire_writeback
 if mode == "build-module-limit":
     def limited_build(ctx):
         run.BUILD_LAKE_MAX_INODES = len(ctx.modules) - 1
@@ -4322,7 +4359,20 @@ sys.exit(0)
             ok = check(f"S107 {target}：第 {step} 步缓存指纹读取或最终复核超时，退 2",
                        r["rc"] == 2 and r["faults"] == [code] and r["steps"][-1] == (str(step), stage, "FAULT") and
                        f"第 {step} 步总耗时超过 10 秒" in r["err"] and seen == ([witness] if witness else []), r) and ok
-        return ok
+        r = s.run("S107-writeback", lite_green, lite=True, mode="build-writeback-deadline", keep=True)
+        try:
+            lake = Path(r["work"], "audited", ".lake")
+            sizes = [p.stat().st_size for p in lake.rglob("*") if p.is_file()]
+            block = s.runner["BLOB_CHUNK_BYTES"]
+            writeback = check("S107 writeback：只写首块后超时，第 6 步 BUILD 退 2",
+                              r["rc"] == 2 and r["faults"] == ["BUILD"] and
+                              r["steps"][-1] == ("6", "build", "FAULT") and "FM RESULT GREEN" not in r["out"] and
+                              "第 6 步总耗时超过 10 秒" in r["err"] and
+                              f"FM LOG writeback-deadline 已写 {block} 字节" in r["err"] and sizes == [block],
+                              r, f"已写回文件大小：{sizes}")
+        finally:
+            rmtree(r["work"])
+        return ok and writeback
 
     @case("S81")
     def _():
@@ -5448,6 +5498,7 @@ print(scan(sys.argv[2], ".olean"))
         return check("U21 fm_env 拒绝真实跨卷目录（Linux 用户与挂载命名空间）",
                      p.returncode == 0 and all(marker in r["out"] for marker in (
                          "真实跨卷模块挂载被拒绝", "Linux 工作区缺失：HOME / XDG 回退",
+                         "拒绝同卷目录和 FIFO 链接", "放行独立卷内 Batteries README 相对文件链接",
                          "临时目录选择：readonly-fm", "临时目录选择：readonly-tmp",
                          "临时目录选择：absent-fm", "临时目录选择：writable-fm", "已有只读临时目录退 1")), r)
 
@@ -5503,7 +5554,12 @@ print(scan(sys.argv[2], ".olean"))
             good = False
         os.write(1, ("%s\tU22 mountinfo 字节与字段校验、双向来源重叠、覆盖的旧子挂载不计入\n" %
                      ("通过" if good else "失败")).encode())
-        return good
+        r = s.run("U22-step6-mountinfo", s.lite_base, lite=True, workdir=s.workdir("U22") + "\v\fcase",
+                  extra=["--until", "6"])
+        probe = check("U22 第 6 步真实沙箱：挂载点含 VT/FF 仍通过探针和构建",
+                      r["rc"] == 2 and not r["faults"] and ("6", "build", "GREEN") in r["steps"] and
+                      "FM RESULT PARTIAL" in r["out"] and "step6: tmpfs/prlimit 已核对" in r["err"], r)
+        return good and probe
 
     cases.append(("U22", u22))
 
@@ -5529,8 +5585,8 @@ print(scan(sys.argv[2], ".olean"))
         paths.islink.side_effect = lambda p: p != modules and os.path.islink(p)
         paths.realpath.side_effect = lambda p: p if p in (alt, modules) else os.path.realpath(p)
 
-        def result(table, binds=()):
-            host = run["parse_mountinfo"](base + table)
+        def result(table, binds=(), *, root_table=base):
+            host = run["parse_mountinfo"](root_table + table)
             with patch.dict(mount.__globals__, host_mounts=lambda *_: host,
                             os=SimpleNamespace(path=paths, sep=os.sep, fsencode=os.fsencode, readlink=os.readlink)):
                 try:
@@ -5540,6 +5596,10 @@ print(scan(sys.argv[2], ".olean"))
 
         protected = "沙箱递归挂载会带入与受保护路径重叠的子挂载"
         forbidden = "沙箱递归挂载会带入未允许来源的子挂载"
+        system_forbidden = "系统只读挂载源不在允许的系统来源内"
+        volumes = b"2 1 8:2 / /Volumes rw - ext4 none rw\n"
+        usr = b"2 1 8:2 / /usr rw - ext4 none rw\n"
+        run_user = b"2 1 0:2 / /run/user/501 rw - tmpfs none rw\n"
         good = True
         for label, table, expected in (
             ("仓库别名", visible, (point, protected)), ("覆盖后的 /usr/local 整根 tmpfs", visible + covered, None),
@@ -5551,7 +5611,24 @@ print(scan(sys.argv[2], ".olean"))
              (alias, forbidden)),
             ("允许系统白名单内的来源", f"2 1 8:1 /usr/share {alias} rw - ext4 none rw\n".encode(), None),
             ("显式系统绑定源自身与 /run 同源", f"2 1 8:1 /run {alt} rw - ext4 none rw\n".encode(),
-             (alt, "系统只读挂载源与隐藏的宿主路径重叠")),
+             (alt, system_forbidden)),
+            ("显式源指向根盘非白名单路径", b"2 1 8:1 /etc /etc/alternatives rw - ext4 none rw\n",
+             (alt, system_forbidden)),
+            ("显式源指向根盘 /Volumes", b"2 1 8:1 /Volumes/secret /etc/alternatives rw - ext4 none rw\n",
+             (alt, system_forbidden)),
+            ("显式源指向独立卷 /Volumes", volumes + b"3 1 8:2 / /etc/alternatives rw - ext4 none rw\n",
+             (alt, system_forbidden)),
+            ("显式源指向 /run 子挂载", run_user + b"3 1 0:2 / /etc/alternatives rw - tmpfs none rw\n",
+             (alt, system_forbidden)),
+            ("显式源指向未挂载整根的独立设备子树", b"2 1 8:2 /sub /etc/alternatives rw - ext4 none rw\n",
+             (alt, system_forbidden)),
+            ("显式源指向系统独立设备子树", usr + b"3 1 8:2 /share /etc/alternatives rw - ext4 none rw\n",
+             None),
+            ("独立 /usr 内的 /usr/local 子树", usr + b"3 2 8:2 /local-data /usr/local rw - ext4 none rw\n",
+             None),
+            ("独立 /usr 下的独立 /usr/local", usr + b"3 2 8:3 / /usr/local rw - ext4 none rw\n", None),
+            ("递归子挂载指向独立卷 /Volumes", volumes + f"3 1 8:2 /sub {alias} rw - ext4 none rw\n".encode(),
+             (alias, forbidden)),
             ("受保护根内部的子挂载别名", b"2 1 8:2 /repo-data /fixture/repo/mounted rw - ext4 none rw\n" +
              f"3 1 8:2 /repo-data/sub {alias} rw - ext4 none rw\n".encode(), (alias, protected)),
             ("遮罩之前仍拒绝受保护来源", f"2 1 8:1 /fixture/repo {kernel} rw - ext4 none rw\n".encode(),
@@ -5561,6 +5638,13 @@ print(scan(sys.argv[2], ".olean"))
             passed = isinstance(actual, list) if expected is None else actual == ("SANDBOX", *expected)
             os.write(1, ("%s\tU23 %s：%s\n" % ("通过" if passed else "失败", label,
                                                 "可挂载" if isinstance(actual, list) else actual)).encode())
+            good = passed and good
+        root_table = b"1 0 8:1 /container / rw - ext4 none rw\n"
+        for source, expected in (("/docker/volumes/other", ("SANDBOX", alt, system_forbidden)),
+                                 ("/container/usr/share", None)):
+            actual = result(f"2 1 8:1 {source} {alt} rw - ext4 none rw\n".encode(), root_table=root_table)
+            passed = isinstance(actual, list) if expected is None else actual == expected
+            os.write(1, ("%s\tU23 非整根宿主的根盘来源 %s\n" % ("通过" if passed else "失败", source)).encode())
             good = passed and good
         target = modules.encode()
         args = result(mask, [("--ro-bind", "/fixture/work/input", "/fm_hash/input")])
@@ -6456,15 +6540,28 @@ MUTANTS = [
      [('for variant in readonly-fm readonly-tmp dangling-fm absent-fm writable-fm;',
        'for variant in readonly-fm dangling-fm absent-fm writable-fm;')], "U21"),
     ("R27 mountinfo 按所有空白拆分路径", RUNNER,
-     [('fields = line.split(b" ")', 'fields = line.split()')], "U22"),
+     [('# 内核用 ASCII 空格分隔；路径内的 CR、VT、FF 不转义。\n        fields = line.split(b" ")',
+       '# 内核用 ASCII 空格分隔；路径内的 CR、VT、FF 不转义。\n        fields = line.split()')], "U22"),
     ("R27 挂载重叠忽略受保护树的可见子挂载来源", RUNNER,
      [('points = (path, *visible_submounts(path, mounts))', 'points = (path,)')], "U22,U23,U24"),
     ("R27 递归子挂载不核验来源白名单", RUNNER,
-     [('if not allowed_submount_origin(point, system_roots, system_origins, slash_origin, host):', 'if False:')], "U23"),
+     [('if not allowed_submount_origin(point, system_roots, system_origins, slash_origin, hidden_origins, host):',
+       'if False:')], "U23"),
     ("R27 不保留沙箱内部挂载目的地", RUNNER,
      [('SANDBOX_RESERVED_PATHS = (PACKAGE_MOUNT_ROOT, PACKAGE_GIT_ROOT, "/fm_package_git", "/fm_hash", CACHE_PROJECT,\n'
        '                          "/fm_step6_mods.txt", "/fm_step6_dirs.txt", "/fm_step6.py", "/fm_step6_exec.py",\n'
        '                          "/tmp/home", *MODULE_MASK_PATHS)', 'SANDBOX_RESERVED_PATHS = ()')], "S101,U24"),
+    ("R28 显式系统源未经白名单检查就建立信任", RUNNER,
+     [('if not allowed_system_source(origin, system_roots, slash_origin, hidden_origins, host):',
+       'if False:')], "U23"),
+    ("R28 缓存内链接可以指向非普通文件", "../scripts/fm_env.sh",
+     [('      if [ ! -f "$link" ]; then', '      if false; then')], "U21"),
+    ("R28 第 6 步探针按所有空白拆分 mountinfo", RUNNER,
+     [('            fields = line.split(b" ")\n', '            fields = line.split()\n')], "U22"),
+    ("R28 第 6 步写回时不检查块级截止时间", RUNNER,
+     [('                    if remaining is not None:\n                        remaining()\n'
+       '                    view = view[os.write(fd, view[:BLOB_CHUNK_BYTES]):]',
+       '                    view = view[os.write(fd, view[:BLOB_CHUNK_BYTES]):]')], "S107"),
 ]
 
 

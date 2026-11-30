@@ -163,6 +163,10 @@ _fm_check_lake_links() (
         printf 'FM: AgentStorage 缓存内符号链接悬空或目标不在独立卷内：%s\n' "$link" >&2
         return 1
       fi
+      if [ ! -f "$link" ]; then
+        printf 'FM: AgentStorage 缓存内符号链接只能指向普通文件：%s\n' "$link" >&2
+        return 1
+      fi
     done
 )
 

@@ -350,9 +350,43 @@ if [[ $platform == Darwin ]]; then
     done
 fi
 
+target_name=${darwin_project##*/}-$(printf '%s' "$darwin_project" | /usr/bin/shasum -a 256 | /usr/bin/cut -c1-16)
+# 即使在同一卷内，也不能用链接把未经遍历的目录或非普通文件带入缓存。
+for shell in "${shells[@]}"; do
+    FM_TEST_VOLUME=$(mktemp -d "$fixture_volume/link-volume.XXXXXX")
+    expected_lake=$FM_TEST_VOLUME/fm/lake/$target_name
+    mkdir -p "$expected_lake/packages" "$FM_TEST_VOLUME/other-cache/sub"
+    mkfifo "$FM_TEST_VOLUME/cache-fifo"
+    rm -- "$bad_lake"
+    ln -s "$expected_lake" "$bad_lake"
+    linked=$expected_lake/packages/linked_pkg
+    for target in other-cache cache-fifo; do
+        ln -s "$FM_TEST_VOLUME/$target" "$linked"
+        "$shell" -c '
+            export TMPDIR="$2/caller tmp" PATH="$2/caller-bin:$PATH"
+            before_tmp=$TMPDIR before_path=$PATH rc=0
+            source "$1" >"$2/failure.out" 2>"$2/failure.err" || rc=$?
+            cat "$2/failure.err" >&2
+            [ "$rc" = 1 ] && [ "$TMPDIR" = "$before_tmp" ] && [ "$PATH" = "$before_path" ] &&
+                [ ! -e "$FM_TEST_VOLUME/fm/tmp" ] &&
+                grep -Fq -- "只能指向普通文件：$3" "$2/failure.err"
+        ' fm-test "$darwin_script" "$temp" "$linked"
+        rm -- "$linked"
+    done
+    printf 'PASS %s %s：拒绝同卷目录和 FIFO 链接，不创建临时目录、不改调用者环境。\n' "$platform" "$shell"
+    if [[ $platform == Linux ]]; then
+        batteries=$expected_lake/packages/batteries
+        mkdir -p "$batteries/docs"
+        printf 'Batteries\n' > "$batteries/README.md"
+        ln -s ../README.md "$batteries/docs/README.md"
+        "$shell" -c 'source "$1" && [ "$TMPDIR" = "$FM_TEST_VOLUME/fm/tmp" ]' fm-test "$darwin_script"
+        [[ $(/usr/bin/readlink "$batteries/docs/README.md") == ../README.md ]]
+        printf '%s\n' 'PASS Linux Bash：放行独立卷内 Batteries README 相对文件链接。'
+    fi
+done
+
 # 跨卷目录的路径末尾空格和换行都必须原样传给 stat。
 export FM_TEST_VOLUME=$fixture_volume
-target_name=${darwin_project##*/}-$(printf '%s' "$darwin_project" | /usr/bin/shasum -a 256 | /usr/bin/cut -c1-16)
 expected_lake=$FM_TEST_VOLUME/fm/lake/$target_name
 module=$expected_lake/build/lib/lean/Chan$' \n'
 mkdir -p "$module" "${module%$' \n'}"
