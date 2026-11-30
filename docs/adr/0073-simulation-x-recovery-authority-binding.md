@@ -15,7 +15,7 @@
 ### 2.1 X 凭原回执重绑，launcher 不取得写权
 
 E 按 #2082、S 按 #2128 正式恢复。X 只接受同域、同库、同会话的具名恢复原回执。
-每个换代域的回执须从 X 已绑代起逐代相接，末代等于该域当前代。缺一环就拒绝，不认裸整数，不在交换被拒后改代重试（#799、#804）。
+每个换代域的回执须从 X 已绑代起首尾相接，末代等于该域当前代。缺一环就拒绝，不认裸整数，不在交换被拒后改代重试（#799、#804）。
 X 在本域一次原子提交版本化重绑，保留前后绑定与全链原回执，不向中间代开放交换。双域同轮换代一并生效，未换代的域不动。
 会话与 X 的身份、各自的代及 X 的事实来源不变。恢复和重绑均不改 E 的来讯授权 `authorized_sources`。
 
@@ -24,17 +24,26 @@ X 在本域一次原子提交版本化重绑，保留前后绑定与全链原回
 X 单写本域库。launcher 按 [ADR 0039][launcher-adr]、[C09.8][spec-recover] 独占放行窗口，不写库，不加跨库锁。
 各域按本地提交定序。旧 X 持锁且版本未推进时，凭 S 合法持久终态提交的占有或批次原样保留，按 §2.2 幂等续办或读回。
 X 在[占有][x-resume]和[批次提交][x-finish]的本地写事务内各核有效绑定版本。不符则原子拒绝，原占有与在途责任照存。
-核验至放行间，任一域恢复未结、启动或提交，窗口即失效，恢复照常。两域可核且稳定后凭最新全链重开。
-launcher 停旧 X，确认其与子进程退出、X 排他锁释放才准重绑。窗口有效且已提交的绑定指两域当前代，才放行 X。
+各域 `recover`、`serve` 归 launcher 监督（[S 恢复][s-sup]），互斥持本域锁（E 的 [`process_lock`][e-lock]）。
+launcher 启动 `recover` 前或观察到恢复时登记，与消费 X 放行许可串行。
+旧 X 及子进程退出、X 锁释放才准重绑和放行。
+消费许可须已提交绑定指两域当前代、无运行或挂起的恢复，两域活动 `serve` 仍按已核代持本域锁。
+恢复在前则许可即失效，即使[新代未提交][e-recover]。域照常恢复，再 `serve` 后凭全链重开。
+消费在前则放行 X。对端故障则独立恢复：旧 `serve` 退出，新代拒旧请求，launcher 停旧 X 重绑。
 
 ### 2.2 历史按发生时的绑定查证，当前消息按发送方向验代
 
 旧收据、原命令和在途责任按发生时的绑定只读查证，不复活旧身份，不改写历史代或因果引用。
 尝试若无持久终态回执，也无持久证据证明未发，X 只读查当前对端权威，未决保最大责任，不重发。
 X 不删改[原 `PendingBatch`][x-pending] 成员。有 `Undecided` 或 `NoRecord` 就挂起原批，不清批、不推进下一 bar。
-原批全员有 S 终态才结案。[持久 `ExecuteCommitted`][x-eligibility] 沿用 S 原资格，无须重签。
-X 另核[本地批次][x-local-check]和 [`X.OwnAttemptAndCall`][cond-pairs] 的[调用条件][own-call]。
-两者通过才记 `MayHaveCalled` 并执行，否则零新占有、零模拟外效。
+[持久 `ExecuteCommitted`][x-eligibility] 沿用 S 原资格，不重签。X 核[批次][x-local-check]与
+[`X.OwnAttemptAndCall`][cond-pairs] 的[调用条件][own-call]，均通过才记 `MayHaveCalled` 并执行。
+失败不改 S 裁决，零新占有、零模拟外效：
+- 批次与存储完整可核、调用条件已判定不成立：按原命令身份另持久记 X 调用阶段最终拒绝。
+  全员终态（获准执行、S 拒绝或 X 拒绝）后按下文结批。
+- 批次完整性失败或本地存储、依赖暂不可核：不记最终拒绝、不落账、不推进，保留已持久批和最大在途责任。
+  排故或补全原证后重验续办。
+
 `Denied` 或 `Aborted` 停查，按原身份记最终拒绝，零占有、零模拟外效。
 X 按 [ADR 0033:12][bar-model] 先撮合[既有挂单][bar-working]，再处理[获准收盘变动][bar-close]；零占有、零外效仅限被拒命令。
 即使收盘命令全拒，X 也一次原子提交原批全部结果（含既有挂单本 bar 的合法成交、费用等独立结果及各项拒绝记录）并清除 `PendingBatch`，才推进下一 bar。
@@ -105,9 +114,14 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
    X 验原代持久证据，交付因果引用指 E₁ 原收据与原代。
 2. **S 恢复及双域恢复。** 真杀 S₁，按 #2128 再准入并续接 S₂，原入队和结果可查。E、S 同轮升代只生成一条双域有效绑定。
    重绑 S₂ 后复用 S₁ 的持久 `ExecuteCommitted`，[核资格][x-qual]不因[代不同][x-qual-epoch]拒绝。
-   S₁ 回执有效但 X 调用或批次核验失败，零新占有、零模拟外效。
+   S₁ 回执有效，均零新占有、零模拟外效。调用条件判定不成立：留原裁决，另持久记 X 最终拒绝，
+   原批含既有挂单合法结果原子落账，清 `PendingBatch` 后推进下一 bar。
+   批次校验失败或存储暂不可核：不记最终拒绝、不落账、不清已持久批、不推进下一 bar。
 3. **连续换代。** 缺 1→2 时拒绝 2→3；全链齐备只重绑至 E₃，不开放 E₂。拒绝伪造、过时、跨库、跨会话及倒退回执。
+   S 合法单步 `1→3`（[`RecoverHandoff`][s-handoff]），X 接受首尾相接的原回执。
    E 已恢复。S 恢复在开窗前未结、核验中启动或提交，均不放行 X。S 照常恢复，纳入 S 新代全链才放行。
+   末次读代后、消费许可前，E 退出旧 `serve`，取锁 `recover`，停在新代提交前。
+   许可即失效，X 不放行。E 照常升代、再 `serve`，纳入新代全链重绑才放行。
    末次事务外绑定及许可核验后暂停旧 X，并发恢复对端。分测 `MayHaveCalled` 前、占有已持久但批次未提交。
    旧 X 未退出不放行。停机后无旧写；绑定变更后写事务原子拒绝旧路径，对端新代拒旧请求。零新占有、零批次提交。
    既有占有与在途责任可续办。另测旧 X 凭 S 合法持久终态停机前先占有或落账，原样保留，重绑后读回或续办一次。
@@ -198,7 +212,10 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 [grant-epoch]: ../../rust/src/economic_session/finance.rs#L855
 [grant-proof]: ../../rust/src/economic_session/finance.rs#L1970
 [grant-history]: ../../rust/src/economic_session/finance.rs#L2221-L2239
+[e-lock]: ../../rust/src/economic_session/service.rs#L1584-L1588
 [e-recover]: ../../rust/src/economic_session/store.rs#L1694-L1726
 [e-runtime]: ../../rust/src/economic_session/store.rs#L554
+[s-sup]: ../../rust/src/bin/s_session_v3/audit_owner.rs#L1370
 [s-recover]: ../../rust/src/bin/s_session_v3/audit_owner.rs#L1846-L1866
+[s-handoff]: ../../rust/src/bin/s_session_v3/construction_state.rs#L89-L93
 [launcher]: ../../rust/src/bin/production_session.rs#L370-L448
