@@ -75,8 +75,7 @@ class Fault(Exception):
     """运行故障或无法判定：args = (故障码, 对象, 说明)。"""
 
 
-def git(repo, *args, ok=(0,), data=b"", prefix=None):
-    """git 的标准错误原样透传；退出码不在 ok 内即运行故障。"""
+def git_argv(repo, *args, ok=(0,)):
     argv = [b"git", b"-c", b"protocol.allow=never", b"-c", b"advice.graftFileDeprecated=false",
             b"-c", b"core.packedGitLimit=256m", b"-c", b"pack.windowMemory=128m",
             b"-c", b"core.deltaBaseCacheLimit=64m"]
@@ -93,6 +92,12 @@ def git(repo, *args, ok=(0,), data=b"", prefix=None):
             argv = [b"/bin/sh", b"-c", b'"$@"; case $? in 1) exit 42;; 42) exit 125;; *) exit $?;; esac',
                     b"git-status", *argv]
         argv = [PRLIMIT, b"--as=%d:%d" % (eff_soft, eff_hard), b"--", *argv]
+    return argv, limited
+
+
+def git(repo, *args, ok=(0,), data=b"", prefix=None):
+    """git 的标准错误原样透传；退出码不在 ok 内即运行故障。"""
+    argv, limited = git_argv(repo, *args, ok=ok)
     try:
         if prefix is None:
             p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE)
@@ -197,29 +202,104 @@ def is_tree(mode):
 
 def objects(repo, oids, sizes=None, *, want_kind=TREE):
     """默认仅取 {对象: (类型, 字节数)}；给出已核准的大小时才读取指定类型的正文。"""
-    body = sizes is not None
-    oids, found, pos = sorted(set(oids)), {}, 0
-    mode = b"--batch" if body else OBJECT_METADATA
-    data = git(repo, b"cat-file", mode, data=b"".join(o + b"\n" for o in oids))[1]
-    view = memoryview(data)
-    for oid in oids:
-        nl = data.find(b"\n", pos)
-        head = data[pos:nl].split(b" ") if nl >= 0 else []
-        if len(head) != 3 or head[0] != oid or not head[2].isdigit():
-            raise Fault("GIT", oid, "cat-file 输出无法解读或对象缺失")
-        kind, size = head[1], int(head[2])
-        end = nl + 1 + size if body else nl
-        if body and (kind != want_kind or size != sizes[oid] or data[end:end + 1] != b"\n"):
-            raise Fault("GIT", oid, "cat-file 正文与已核对的元数据不符")
-        found[oid], pos = (kind, view[nl + 1:end] if body else size), end + 1
-    if pos != len(data):
-        raise Fault("GIT", b"cat-file", "cat-file 输出有多余字节")
-    return found
+    stream = CatFileStream(repo, b"--batch" if sizes is not None else OBJECT_METADATA)
+    try:
+        found = stream.query(oids, sizes=sizes, want_kind=want_kind, close_stdin=True)
+        stream.close(check_eof=True)
+        return found
+    finally:
+        stream.close(check_eof=False)
 
 
-def check_commits(repo, oids, *, bad_kind="GIT"):
+def read_exact(stream, n):
+    chunks, remain = [], n
+    while remain > 0:
+        chunk = stream.read(remain)
+        if not chunk:
+            raise Fault("GIT", b"cat-file", "cat-file 输出提前结束")
+        chunks.append(chunk)
+        remain -= len(chunk)
+    return b"".join(chunks)
+
+
+class CatFileStream:
+    """复用常驻 cat-file 进程，遵守同样的离线配置与 Linux 地址空间限额。"""
+
+    def __init__(self, repo, mode):
+        self.repo, self.mode, self.proc = repo, mode, None
+
+    def _start(self):
+        if self.proc is None:
+            argv, _ = git_argv(self.repo, b"cat-file", self.mode)
+            try:
+                self.proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            except OSError as e:
+                raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
+        return self.proc
+
+    def query(self, oids, sizes=None, *, want_kind=TREE, close_stdin=False):
+        body = sizes is not None
+        oids, found = sorted(set(oids)), {}
+        if not oids:
+            return found
+        proc = self._start()
+        try:
+            proc.stdin.write(b"".join(o + b"\n" for o in oids))
+            proc.stdin.flush()
+            if close_stdin:
+                proc.stdin.close()
+        except OSError as e:
+            raise Fault("GIT", b"cat-file", "%s: %s" % (type(e).__name__, e.strerror))
+        for oid in oids:
+            line = proc.stdout.readline()
+            if not line.endswith(b"\n"):
+                raise Fault("GIT", oid, "cat-file 输出无法解读或对象缺失")
+            head = line[:-1].split(b" ")
+            if len(head) != 3 or head[0] != oid or not head[2].isdigit():
+                raise Fault("GIT", oid, "cat-file 输出无法解读或对象缺失")
+            kind, size = head[1], int(head[2])
+            if body:
+                if kind != want_kind or size != sizes[oid]:
+                    raise Fault("GIT", oid, "cat-file 正文与已核对的元数据不符")
+                raw = read_exact(proc.stdout, size + 1)
+                if raw[-1:] != b"\n":
+                    raise Fault("GIT", oid, "cat-file 正文与已核对的元数据不符")
+                found[oid] = (kind, memoryview(raw)[:-1])
+            else:
+                found[oid] = (kind, size)
+        return found
+
+    def close(self, *, check_eof=True):
+        proc, self.proc = self.proc, None
+        if proc is None:
+            return
+        try:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+            if check_eof:
+                tail = proc.stdout.read()
+                proc.stdout.close()
+                rc = proc.wait()
+                if rc != 0:
+                    raise Fault("GIT", b"cat-file", "git 退出 %d" % rc)
+                if tail:
+                    raise Fault("GIT", b"cat-file", "cat-file 输出有多余字节")
+            else:
+                proc.stdout.close()
+                proc.kill()
+                proc.wait()
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+
+def check_commits(repo, oids, *, bad_kind="GIT", reader=None):
     sizes = {}
-    for oid, (kind, size) in objects(repo, oids).items():
+    items = reader.query(oids).items() if reader is not None else objects(repo, oids).items()
+    for oid, (kind, size) in items:
         if kind != b"commit":
             raise Fault(bad_kind, oid, "对象不是提交")
         if size > MAX_COMMIT_BYTES:
@@ -229,48 +309,58 @@ def check_commits(repo, oids, *, bad_kind="GIT"):
 
 
 def is_ancestor(repo, base, head):
-    """从被审提交沿原始 parent 头遍历；每批在读取正文前验明类型、大小与累计预算。"""
+    """从被审提交沿原始 parent 头遍历；复用常驻 cat-file 进程，每批在读取正文前验明类型、大小与累计预算。"""
     if base == head:
         return True
     pending, seen = deque([head]), {head}
     total_commits = total_bytes = 0
-    while pending:
-        batch = [pending.popleft() for _ in range(min(len(pending), OBJECT_BATCH_COUNT))]
-        sizes = check_commits(repo, batch)
-        total_commits += len(batch)
-        total_bytes += sum(sizes.values())
-        if total_commits > MAX_ANCESTOR_COMMITS:
-            raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交数超限（%d）" % MAX_ANCESTOR_COMMITS)
-        if total_bytes > MAX_ANCESTOR_BYTES:
-            raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交字节超限（%d）" % MAX_ANCESTOR_BYTES)
-        found = False
-        for oid, (_, body) in objects(repo, batch, sizes=sizes, want_kind=b"commit").items():
-            raw = body.tobytes()
-            # Git 的 parent 行连续紧跟 tree 行；不把后续头字段或提交消息误认作父提交。
-            first = raw.find(b"\n")
-            if first < 0 or not raw.startswith(b"tree "):
-                raise Fault("GIT", oid, "提交缺少 tree 首行")
-            tree_oid = raw[5:first]
-            if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):
-                raise Fault("GIT", oid, "提交的 tree 行无法解读")
-            parents = []
-            pos = first + 1
-            while raw.startswith(b"parent ", pos):
-                end = raw.find(b"\n", pos)
-                parent = raw[pos + 7:end]
-                if end < 0 or len(parent) != len(oid) or not OID.fullmatch(parent):
-                    raise Fault("GIT", oid, "提交的 parent 行无法解读")
-                parents.append(parent)
-                pos = end + 1
-            if base in parents:
-                found = True
-            for parent in parents:
-                if parent not in seen:
-                    seen.add(parent)
-                    pending.append(parent)
-        if found:
-            return True
-    return False
+    meta = CatFileStream(repo, OBJECT_METADATA)
+    bodies = CatFileStream(repo, b"--batch")
+    try:
+        while pending:
+            batch = [pending.popleft() for _ in range(min(len(pending), OBJECT_BATCH_COUNT))]
+            sizes = check_commits(repo, batch, reader=meta)
+            total_commits += len(batch)
+            total_bytes += sum(sizes.values())
+            if total_commits > MAX_ANCESTOR_COMMITS:
+                raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交数超限（%d）" % MAX_ANCESTOR_COMMITS)
+            if total_bytes > MAX_ANCESTOR_BYTES:
+                raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交字节超限（%d）" % MAX_ANCESTOR_BYTES)
+            found = False
+            for oid, (_, body) in bodies.query(batch, sizes=sizes, want_kind=b"commit").items():
+                raw = body.tobytes()
+                # Git 的 parent 行连续紧跟 tree 行；不把后续头字段或提交消息误认作父提交。
+                first = raw.find(b"\n")
+                if first < 0 or not raw.startswith(b"tree "):
+                    raise Fault("GIT", oid, "提交缺少 tree 首行")
+                tree_oid = raw[5:first]
+                if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):
+                    raise Fault("GIT", oid, "提交的 tree 行无法解读")
+                parents = []
+                pos = first + 1
+                while raw.startswith(b"parent ", pos):
+                    end = raw.find(b"\n", pos)
+                    parent = raw[pos + 7:end]
+                    if end < 0 or len(parent) != len(oid) or not OID.fullmatch(parent):
+                        raise Fault("GIT", oid, "提交的 parent 行无法解读")
+                    parents.append(parent)
+                    pos = end + 1
+                if base in parents:
+                    found = True
+                for parent in parents:
+                    if parent not in seen:
+                        seen.add(parent)
+                        pending.append(parent)
+            if found:
+                meta.close(check_eof=True)
+                bodies.close(check_eof=True)
+                return True
+        meta.close(check_eof=True)
+        bodies.close(check_eof=True)
+        return False
+    finally:
+        meta.close(check_eof=False)
+        bodies.close(check_eof=False)
 
 
 def batches(items):

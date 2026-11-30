@@ -80,10 +80,13 @@ private def checkUniqueFiles (files : List (String × String)) : IO (List (Strin
     let name := mod.toName
     if mod.isEmpty || name.isAnonymous || mods.contains name then
       throw (IO.userError s!"文件清单存在空名或重复模块：{mod}")
-    if path.isEmpty || paths.contains path then
-      throw (IO.userError s!"文件清单存在空路径或重复路径：{path}")
+    if path.isEmpty then
+      throw (IO.userError s!"文件清单存在空路径：{mod}")
+    let real := (← IO.FS.realPath path).toString
+    if paths.contains real then
+      throw (IO.userError s!"文件清单存在重复路径：{path}（规范路径 {real}）")
     mods := mods.insert name
-    paths := paths.insert path
+    paths := paths.insert real
   return files
 
 def manifestFiles (value : Json) : IO (List (String × String)) := do

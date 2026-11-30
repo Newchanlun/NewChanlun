@@ -657,17 +657,30 @@ sys.exit("old Git must not read repository objects")
     blob = git(repo.path, "rev-parse", wrong + ":" + FM + "Chan/Thm/Sub").strip()
     repo.blob_metadata = git_fixture(tmp, "blob-metadata-git", f"""\
 if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
-    data = sys.stdin.buffer.read()
     oid = {blob!r}
-    if "--batch" in argv and oid in data.splitlines():
-        sys.exit("blob body must not be requested")
-    p = subprocess.run([git, *argv], input=data, stdout=subprocess.PIPE)
-    body = p.stdout
-    if "--batch" not in argv:
-        body = b"".join(oid + b" blob 16777217\\n" if line.startswith(oid + b" ") else line
-                        for line in body.splitlines(keepends=True))
-    sys.stdout.buffer.write(body)
-    sys.exit(p.returncode)
+    is_body = "--batch" in argv
+    p = subprocess.Popen([git, *argv], stdin=subprocess.PIPE, stdout=None if is_body else subprocess.PIPE)
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            break
+        if is_body and line.strip() == oid:
+            p.kill()
+            p.wait()
+            sys.exit("blob body must not be requested")
+        p.stdin.write(line)
+        p.stdin.flush()
+        if not is_body:
+            out = p.stdout.readline()
+            sys.stdout.buffer.write(oid + b" blob 16777217\\n" if out.startswith(oid + b" ") else out)
+            sys.stdout.buffer.flush()
+    p.stdin.close()
+    if not is_body:
+        rest = p.stdout.read()
+        if rest:
+            sys.stdout.buffer.write(rest)
+            sys.stdout.buffer.flush()
+    sys.exit(p.wait())
 """)
     root = git(repo.path, "rev-parse", green + "^{tree}").strip()
     repo.root_size = int(git(repo.path, "cat-file", "-s", root))
@@ -708,25 +721,53 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
     def forbid_bodies(name, forbidden):
         return git_fixture(tmp, name, f"""\
 if "--batch" in argv:
-    data = sys.stdin.buffer.read()
-    if set(data.splitlines()).intersection({[o.encode() for o in forbidden]!r}):
-        sys.exit("ancestor body was requested after the limit")
-    sys.exit(subprocess.run([git, *argv], input=data).returncode)
+    p = subprocess.Popen([git, *argv], stdin=subprocess.PIPE)
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            break
+        if line.strip() in {set(o.encode() for o in forbidden)!r}:
+            p.kill()
+            p.wait()
+            sys.exit("ancestor body was requested after the limit")
+        p.stdin.write(line)
+        p.stdin.flush()
+    p.stdin.close()
+    sys.exit(p.wait())
 if "merge-base" in argv:
     sys.exit("unbounded ancestry walk")
 """)
 
     repo.huge_mid_guard = forbid_bodies("huge-intermediate", [repo.huge_mid])
     repo.merge_guard = forbid_bodies("merge-budget", [sibling, green])
+    chain_cur = base
+    for step in range(6):
+        chain_cur = git(repo.path, "commit-tree", root, "-p", chain_cur, "-m", f"chain-{step}").strip().decode()
+    repo.chain_head = chain_cur
+    repo.chain_count = os.path.join(tmp, "chain-cat-file.log")
+    repo.chain_guard = git_fixture(tmp, "chain-cat-file", f"""\
+if "cat-file" in argv and ("--batch" in argv or any(a.startswith("--batch-check") for a in argv)):
+    with open({repo.chain_count!r}, "a", encoding="utf-8") as log:
+        log.write("body\\n" if "--batch" in argv else "meta\\n")
+""")
     for name, allowed in (("no-tree-body", [green.encode()]), ("root-only", [green.encode(), root])):
         repo.wrapped[name] = git_fixture(tmp, name, f"""\
 if any(a.endswith("^{{tree}}") for a in argv):
     sys.exit("root tree must not be peeled before the metadata check")
 if "--batch" in argv:
-    data = sys.stdin.buffer.read()
-    if not set(data.splitlines()).issubset({allowed!r}):
-        sys.exit("tree body must not be requested after the limit")
-    sys.exit(subprocess.run([git, *argv], input=data).returncode)
+    p = subprocess.Popen([git, *argv], stdin=subprocess.PIPE)
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            break
+        if line.strip() not in {set(allowed)!r}:
+            p.kill()
+            p.wait()
+            sys.exit("tree body must not be requested after the limit")
+        p.stdin.write(line)
+        p.stdin.flush()
+    p.stdin.close()
+    sys.exit(p.wait())
 """)
     return repo, base, heads, parents
 
@@ -812,15 +853,24 @@ import runpy, sys
 main = runpy.run_path(sys.argv[1])["main"]
 g = main.__globals__
 real_run = g["subprocess"].run
-def launch(argv, **kw):
+real_popen = g["subprocess"].Popen
+def rewrite(argv):
     if b"--batch" in argv:
         assert argv[0] == b"/usr/bin/prlimit" and argv[1].startswith(b"--as=") and argv[2] == b"--"
-        argv = [%r, *argv[1:]]
-    return real_run(argv, **kw)
-g["subprocess"].run = launch
+        return [%r, *argv[1:]]
+    return argv
+g["subprocess"].run = lambda argv, **kw: real_run(rewrite(argv), **kw)
+g["subprocess"].Popen = lambda argv, **kw: real_popen(rewrite(argv), **kw)
 raise SystemExit(main(sys.argv[1:]))
 """ % executable
             expect(f"R8 Git 限额 {name}：中止，不降级", run(script, argv, py=("-c", fail_launch)), 2, {"GIT"})
+    if os.path.exists(repo.chain_count):
+        os.unlink(repo.chain_count)
+    got = run(script, [r, sibling, repo.chain_head, "proof/x"], env=repo.chain_guard)
+    chain_lines = open(repo.chain_count, encoding="utf-8").read().splitlines() if os.path.exists(repo.chain_count) else []
+    # 7 跳非祖先回溯：check_commits 用 1 次 meta，is_ancestor 复用 1 次 meta + 1 次 body（总共 <= 3 次，非 14 次）。
+    expect("R33 线性祖先链复用常驻 cat-file 进程", got, 2, {"NOT_ANCESTOR"},
+           chain_lines.count("meta") == 2 and chain_lines.count("body") == 1)
     got = run(script, argv, env=repo.old_git)
     expect("R5 Git 2.29.9 被拒且不读取对象", got, 2, {"GIT_VERSION"}, b"old Git" not in got[2])
     expect("R8 直接引用可用", run(script, [r, "refs/heads/test-base", "HEAD", "proof/x"], env=repo.offline), 0, set())
@@ -979,7 +1029,7 @@ MUTANTS = [
     ("分支名文法放宽（审阅 M4）", 'WORD = rb"[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*"', 'WORD = rb"[A-Za-z0-9._-]+"'),
     ("目录条目不核对对象类型", "if kind != TREE:\n                if not path:", "if False:\n                if not path:"),
     ("去掉对象名截断检查（审阅 R2-M2）", "if not m or m.end() + hash_len > len(body):", "if not m:"),
-    ("去掉 cat-file 输出多余字节检查（审阅 R2-M4）", "if pos != len(data):", "if False:"),
+    ("去掉 cat-file 输出多余字节检查（审阅 R2-M4）", "if tail:", "if False:"),
     ("TRUST_UNAPPROVED 漏掉门禁目录节点自身（审阅 R2-M10）", "any(p == GATE_DIR or within(p, TRUSTED_SURFACE)",
      "any(within(p, TRUSTED_SURFACE)"),
     ("形状检查只在清单有变化时做（审阅 R2-B1）",
@@ -995,7 +1045,7 @@ MUTANTS = [
      "old = normative(repo, base, base_red, TreeBudget())",
      "old = inventory(repo, base, base_red, TreeBudget())[0]"),
     ("基线不规范先于被审红项退 2（审阅 R3-M7）", "%s%s" % (HEAD_PART, BASE_PART), "%s%s" % (BASE_PART, HEAD_PART)),
-    ("--batch-check 不核尾随多余字节（审阅 R3-M8）", "if pos != len(data):", "if body and pos != len(data):"),
+    ("--batch-check 不核尾随多余字节（审阅 R3-M8）", "if tail:", "if self.mode == b\"--batch\" and tail:"),
     ("去掉文件条目的 blob 类型核对", "if kinds[oid][0] != BLOB:", "if False:"),
     ("Lake 配置名例外不分文件与目录", "(kind != BLOB or path not in LAKE_ALLOWED)", "(path not in LAKE_ALLOWED)"),
     ("R4 类型不符也请求正文", 'red("TREE_FORM", path, "目录条目指向的不是树对象")',
@@ -1017,10 +1067,10 @@ MUTANTS = [
      r'if not re.fullmatch(rb"[0-9a-f]+", tree_oid):'),
     ("R19 祖先 tree 不查十六进制", "if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):",
      "if len(tree_oid) != len(oid):"),
-    ("R19 遇到基线父提交立即放行", "                parents.append(parent)\n",
-     "                if parent == base:\n                    return True\n                parents.append(parent)\n"),
-    ("R29 同批命中基线即提前返回，跳过后续提交校验", "            if base in parents:\n                found = True\n",
-     "            if base in parents:\n                return True\n"),
+    ("R19 遇到基线父提交立即放行", "                    parents.append(parent)\n",
+     "                    if parent == base:\n                        return True\n                    parents.append(parent)\n"),
+    ("R29 同批命中基线即提前返回，跳过后续提交校验", "                if base in parents:\n                    found = True\n",
+     "                if base in parents:\n                    return True\n"),
     ("R29 允许非 infra 改动 ChanTest/Probe.lean",
      "            if not allowed(path, old.get(path), new.get(path), ROLES[role]) or (\n"
      "                    role != b\"infra\" and path in TRUSTED_FILES):",
@@ -1041,8 +1091,11 @@ MUTANTS = [
     ("R32 不检查已读树里的非受管目录对象类型",
      "                elif is_tree(mode):\n                    extra_dirs.append((sub, child))",
      "                elif False:\n                    extra_dirs.append((sub, child))"),
-    ("R18 中间提交没有单对象大小预检", "sizes = check_commits(repo, batch)",
-     "sizes = {oid: size for oid, (_, size) in objects(repo, batch).items()}"),
+    ("R18 中间提交没有单对象大小预检", "sizes = check_commits(repo, batch, reader=meta)",
+     "sizes = {oid: size for oid, (_, size) in meta.query(batch).items()}"),
+    ("R33 祖先遍历退化为每批新建 cat-file 进程",
+     "            sizes = check_commits(repo, batch, reader=meta)",
+     "            sizes = check_commits(repo, batch)"),
     ("R18 去掉累计祖先提交数上限", "if total_commits > MAX_ANCESTOR_COMMITS:", "if False:"),
     ("R18 去掉累计祖先提交字节上限", "if total_bytes > MAX_ANCESTOR_BYTES:", "if False:"),
     ("R8 Git 不设 packedGitLimit", 'b"-c", b"core.packedGitLimit=256m", ', ""),

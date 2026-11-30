@@ -455,9 +455,30 @@ private def oleanHeader : ByteArray := Id.run do
 private def checkModuleHeader (path : System.FilePath) : IO Unit := do
   let handle ← IO.FS.Handle.mk path .read
   unless (← handle.read oleanHeader.size.toUSize).data == oleanHeader.data do
-    throw (IO.userError s!"预编译 .olean 魔数、Lean 版本或 githash 与工具链不符：{path}")
+    throw (IO.userError s!"预编译产物魔数、Lean 版本或 githash 与工具链不符：{path}")
 
-/-- 只读取主 .olean 的导入表；不导入环境、不读伴生部件、不运行初始化器。
+/-- 启用初始化器与环境扩展时会连带读取伴生产物，须与已核验主 `.olean` 同茎同目录且版本一致。 -/
+private def companionSuffixes : List String :=
+  [".olean.private", ".olean.server", ".ir", ".ir.sig"]
+
+private def checkCompanions (path : System.FilePath) (real : String) : IO Unit := do
+  let some stem := path.toString.dropSuffix? ".olean"
+    | throw (IO.userError s!"预编译模块路径不以 .olean 结尾：{path}")
+  let some realStem := real.dropSuffix? ".olean"
+    | throw (IO.userError s!"预编译模块真实路径不以 .olean 结尾：{real}")
+  let stem := stem.toString
+  let realStem := realStem.toString
+  for suf in companionSuffixes do
+    let compPath := System.FilePath.mk (stem ++ suf)
+    if let some metadata ← metadataIfPresent compPath then
+      unless metadata.type == .file do
+        throw (IO.userError s!"伴生产物不是普通文件：{compPath}")
+      let compReal := (← IO.FS.realPath compPath).toString
+      unless compReal == realStem ++ suf do
+        throw (IO.userError s!"伴生产物 {compPath} 解析为 {compReal}，与主产物 {real} 不一致")
+      checkModuleHeader compPath
+
+/-- 只读取主 .olean 的导入表并核验全部伴生产物；不导入环境、不运行初始化器。
     传递层保守遍历所有公开、私有与 meta 边，覆盖形状解析及后续构建的加载级别。 -/
 private def walkClosure (search : SearchPath) (sysroot : String)
     (checkExternal : String → String → IO Unit) (libs : List String) (allowMissingEntry : Bool)
@@ -476,6 +497,7 @@ private def walkClosure (search : SearchPath) (sysroot : String)
     let real ← checkResolved sysroot checkExternal mod path
     visit mod path real
     checkModuleHeader path
+    checkCompanions path real
     let (data, _) ← Lean.readModuleData path
     seen := seen.insert mod
     for imp in data.imports do
