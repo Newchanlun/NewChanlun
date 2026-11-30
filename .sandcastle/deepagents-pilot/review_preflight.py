@@ -117,10 +117,22 @@ def run_bounded(cmd: list[str], timeout: float, *, data: bytes | None = None,
         proc.wait()
         if timed_out is not None and proc.stdout is not None:
             try:
-                tail = proc.stdout.read()
-                if tail:
-                    timed_out.stdout = (timed_out.stdout or b"") + tail
-            except OSError:
+                fd = proc.stdout.fileno()
+                os.set_blocking(fd, False)
+                chunks: list[bytes] = []
+                drained = 0
+                while drained < 65536:
+                    try:
+                        chunk = os.read(fd, min(4096, 65536 - drained))
+                    except BlockingIOError:
+                        break
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                    drained += len(chunk)
+                if chunks:
+                    timed_out.stdout = (timed_out.stdout or b"") + b"".join(chunks)
+            except (OSError, ValueError):
                 pass
         for stream in (proc.stdin, proc.stdout, proc.stderr):
             if stream:
@@ -2229,8 +2241,8 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
                 raise _framing_err("forbidden Transfer-Encoding in 304 response")
             chunked = False
             content_length = 0
-        elif status_code == 200 and scheme == "http" and not chunked and content_length is None:
-            raise http.client.HTTPException("plaintext HTTP 200 requires Content-Length or chunked framing")
+        elif scheme == "http" and not chunked and content_length is None:
+            raise _framing_err("plaintext HTTP response requires Content-Length or chunked framing")
     except Exception:
         if fp is not None:
             try:

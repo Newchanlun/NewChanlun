@@ -5487,3 +5487,101 @@ def test_r139_roundtrip_subprocess_timeout_preserves_status_and_trailers_and_sta
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_exp_stream, **kw: _Resp(_p))
     assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r139-he", preflight.Deadline(5))["ok"] is True
+
+
+def test_r140_run_bounded_nonblocking_drain_with_detached_grandchild_and_close_delimited_non200():
+    """PR #2280 R139 双审回归：
+    1. 子进程派生脱离原进程组但仍继承 stdout 写端的孙进程时，run_bounded 超时后仅非阻塞读出已有字节并立即返回，不等待 EOF；
+    2. 明文 HTTP 401/429 缺少 Content-Length 与 Transfer-Encoding（关闭定界）时，保留 http_status 并报 http_error_body_protocol_error，不误分类为 auth/quota。"""
+    import os
+    import signal
+    import socket
+
+    # 1. 脱离原进程组的孙进程保持 stdout 打开，run_bounded 必须在 timeout 后立即返回。
+    helper = (
+        "import subprocess, sys, time; "
+        "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'], start_new_session=True); "
+        "sys.stdout.write(f'{p.pid}\\n'); sys.stdout.flush(); "
+        "time.sleep(30)"
+    )
+    started = time.monotonic()
+    grandchild_pid: int | None = None
+    try:
+        with pytest.raises(subprocess.TimeoutExpired) as exc_info:
+            preflight.run_bounded([sys.executable, "-c", helper], 0.4)
+        elapsed = time.monotonic() - started
+        assert elapsed < 2.0, f"run_bounded blocked waiting for detached grandchild EOF: {elapsed:.2f}s"
+        out_text = (exc_info.value.stdout or b"").decode("utf-8", "replace").strip()
+        if out_text.isdigit():
+            grandchild_pid = int(out_text)
+    finally:
+        if grandchild_pid is not None:
+            try:
+                os.kill(grandchild_pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+    # 2. 明文 HTTP 非 200 无 Content-Length/Transfer-Encoding 拒绝按前缀分类，保留 http_status。
+    for name, raw_resp, want_status in (
+        (
+            "401_close_delimited_auth",
+            b"HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\ninvalid api key",
+            401,
+        ),
+        (
+            "429_close_delimited_quota",
+            b"HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\nquota exceeded",
+            429,
+        ),
+    ):
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 本地明文关闭定界非200回归
+        srv.listen(1)
+        port = srv.getsockname()[1]
+
+        def _serve(s=srv, payload=raw_resp):
+            try:
+                conn, _ = s.accept()
+                try:
+                    conn.settimeout(2)
+                    buf = b""
+                    while b"\r\n\r\n" not in buf:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        buf += chunk
+                    head, _, rest = buf.partition(b"\r\n\r\n")
+                    req_cl = 0
+                    for hline in head.split(b"\r\n")[1:]:
+                        hname, _, hval = hline.partition(b":")
+                        if hname.strip().lower() == b"content-length":
+                            req_cl = int(hval.strip())
+                            break
+                    while len(rest) < req_cl:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        rest += chunk
+                    conn.sendall(payload)
+                    conn.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
+                finally:
+                    conn.close()
+            finally:
+                s.close()
+
+        th = threading.Thread(target=_serve, daemon=True)
+        th.start()
+        res = preflight._round_trip_http(
+            f"http://127.0.0.1:{port}",  # DevSkim: ignore DS162092 本地明文关闭定界非200回归
+            KEY,
+            OPUS,
+            f"preflight-r140-cd-{name}",
+            preflight.Deadline(3),
+        )
+        th.join(timeout=3)
+        assert res["ok"] is False and res["http_status"] == want_status, (name, res)
+        assert res["error"]["class"] == "http_error_body_protocol_error", (name, res)
+        assert res["error"]["class"] in preflight.PROTOCOL_VALUES, (name, res)
