@@ -7176,3 +7176,64 @@ def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
         with pytest.raises(preflight.urllib.error.URLError):
             preflight._open_http(req, timeout=1.0)
     assert dialed == []
+
+    # 5. Astra P2 #3 (PR #2280 R171): declared oversized Content-Length or chunk size MUST fail
+    # fast as http_error_body_too_large before blocking on fp.read() when the body stalls.
+    monkeypatch.undo()
+    import socket as _sock
+
+    for case_name, hdr_wire in (
+        (
+            "stalled_oversized_cl",
+            b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 999999\r\nConnection: close\r\n\r\n",
+        ),
+        (
+            "stalled_oversized_chunk",
+            b"HTTP/1.1 500 Internal Server Error\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n20000\r\n",
+        ),
+    ):
+        srv = _sock.socket(_sock.AF_INET, _sock.SOCK_STREAM)
+        srv.setsockopt(_sock.SOL_SOCKET, _sock.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 本地超限头快失败回归
+        srv.listen(1)
+        port = srv.getsockname()[1]
+        release = threading.Event()
+
+        def _serve_stall(s=srv, payload=hdr_wire, ev=release):
+            try:
+                conn, _ = s.accept()
+                try:
+                    conn.settimeout(2)
+                    buf = b""
+                    while b"\r\n\r\n" not in buf:
+                        ch = conn.recv(4096)
+                        if not ch:
+                            break
+                        buf += ch
+                    conn.sendall(payload)
+                    ev.wait(timeout=4.0)
+                except OSError:
+                    pass
+                finally:
+                    conn.close()
+            finally:
+                s.close()
+
+        th = threading.Thread(target=_serve_stall, daemon=True)
+        th.start()
+        t_start = time.monotonic()
+        try:
+            res_big = preflight._round_trip_http(
+                "http" + f"://127.0.0.1:{port}",  # DevSkim: ignore DS162092 本地超限头快失败回归
+                KEY,
+                model_name,
+                f"preflight-r172-{case_name}",
+                preflight.Deadline(5.0),
+            )
+        finally:
+            release.set()
+            th.join(timeout=3)
+        elapsed = time.monotonic() - t_start
+        assert res_big["ok"] is False and res_big["http_status"] == 500, (case_name, res_big)
+        assert res_big["error"]["class"] == "http_error_body_too_large", (case_name, res_big)
+        assert elapsed < 2.0, (case_name, elapsed)

@@ -2459,6 +2459,9 @@ class _StrictHTTPResponse:
                     self._verify_clean_eof(deadline)
                     self.eof_reached = True
                     return
+                if total_bytes + chunk_size > max_total_bytes:
+                    self.close()
+                    raise _SSEReadLimitError("SSE 响应超过大小上限")
                 chunk_rem = chunk_size
                 while chunk_rem > 0:
                     if not self._tighten_timeout(deadline):
@@ -2484,6 +2487,9 @@ class _StrictHTTPResponse:
             return
 
         if self.length is not None:
+            if self.length > max_total_bytes:
+                self.close()
+                raise _SSEReadLimitError("SSE 响应超过大小上限")
             while self.length > 0:
                 if not self._tighten_timeout(deadline):
                     return

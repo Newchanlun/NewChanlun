@@ -2567,10 +2567,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..c878d73 100644
+index e69de29..2045c26 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,2425 @@
+@@ -0,0 +1,2507 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -4994,6 +4994,88 @@ index e69de29..c878d73 100644
 +	server.engine.ServeHTTP(badRes, badReq)
 +	if badRes.Code == http.StatusOK {
 +		t.Fatalf("disallowed model unexpectedly succeeded through direct CodexExecutor: %s", badRes.Body.String())
++	}
++}
++
++func TestReviewReceiptDeliverHeldStrictCompletedPreCommitFailureNotHTTP200(t *testing.T) {
++	// Astra P2 #1 (PR #2280 R171): when the first complete SSE frame is a held response.completed
++	// (headers not yet committed) and a trailing stream error or trailing extra frame arrives,
++	// deliverHeldStrictCompleted MUST return a non-2xx HTTP status (never empty 200) and reject seal.
++	root := filepath.Join(t.TempDir(), "receipts-held-precommit-fail")
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++	mode := "trailing-extra"
++	completedFrame := `data: {"type":"response.completed","response":{"id":"resp_hc_1","object":"response","status":"completed","model":"gpt-6.2-sol","output":[{"id":"msg_hc","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++	upstream, transport := newHostTLSServer(t, "chatgpt.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		w.Header().Set("Content-Type", "text/event-stream")
++		_, _ = io.WriteString(w, completedFrame)
++		if fl, ok := w.(http.Flusher); ok {
++			fl.Flush()
++		}
++		if mode == "trailing-extra" {
++			_, _ = io.WriteString(w, `data: {"type":"response.output_text.delta","delta":"extra"}`+"\n\n")
++		} else {
++			if hj, ok := w.(http.Hijacker); ok {
++				if conn, _, err := hj.Hijack(); err == nil {
++					_ = conn.Close()
++				}
++			}
++		}
++	}))
++	defer upstream.Close()
++	defer transport.CloseIdleConnections()
++
++	server := newTestServer(t)
++	manager := server.handlers.AuthManager
++	manager.SetRoundTripperProvider(preflightTransportProvider{transport})
++	manager.RegisterExecutor(runtimeexecutor.NewCodexExecutor(server.cfg))
++	const id = "receipt-held-precommit-codex"
++	cred := &auth.Auth{
++		ID: id, Provider: "codex", Status: auth.StatusActive,
++		Attributes: map[string]string{auth.AttributeAuthKind: auth.AuthKindOAuth},
++		Metadata:   map[string]any{"access_token": "offline-fake"},
++	}
++	if _, err := manager.Register(context.Background(), cred); err != nil {
++		t.Fatal(err)
++	}
++	registry.GetGlobalRegistry().RegisterClient(id, "codex", []*registry.ModelInfo{{ID: "gpt-6.2-sol"}})
++	t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(id) })
++
++	for _, tc := range []struct {
++		m       string
++		launch  string
++		session string
++	}{
++		{"trailing-extra", "review-e1720001-2222-4333-8444-555555550001", "019d0000-0000-7000-8000-e17200010001"},
++		{"post-completed-drop", "review-e1720001-2222-4333-8444-555555550002", "019d0000-0000-7000-8000-e17200010002"},
++	} {
++		mode = tc.m
++		req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"held precommit"}`))
++		req.Header.Set("Authorization", "Bearer test-key")
++		req.Header.Set("Content-Type", "application/json")
++		req.Header.Set("Session-Id", tc.session)
++		req.Header.Set(preflightreceipt.ReviewHeader, tc.launch)
++		res := newDeadlineRecorder()
++		server.engine.ServeHTTP(res, req)
++		if res.Code >= 200 && res.Code < 300 {
++			t.Fatalf("%s returned 2xx (%d) with body %q, want non-2xx failure", tc.m, res.Code, res.Body.String())
++		}
++		deadline := time.Now().Add(5 * time.Second)
++		for {
++			sealReq := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", nil)
++			sealReq.Header.Set("Authorization", "Bearer test-key")
++			sealReq.Header.Set("Session-Id", tc.session)
++			sealReq.Header.Set(preflightreceipt.ReviewHeader, tc.launch)
++			sealRes := newDeadlineRecorder()
++			server.engine.ServeHTTP(sealRes, sealReq)
++			if sealRes.Code == http.StatusConflict && strings.Contains(sealRes.Body.String(), `"in_flight"`) && time.Now().Before(deadline) {
++				time.Sleep(5 * time.Millisecond)
++				continue
++			}
++			if sealRes.Code == http.StatusOK {
++				t.Fatalf("%s unexpectedly sealed OK: %s", tc.m, sealRes.Body.String())
++			}
++			break
++		}
 +	}
 +}
 diff --git a/internal/api/server.go b/internal/api/server.go
@@ -8461,7 +8543,7 @@ index e04fe3b..b25b42a 100644
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, allowImageModel, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/openai/openai_responses_handlers.go b/sdk/api/handlers/openai/openai_responses_handlers.go
-index 0dd4aea..c63e3f7 100644
+index 0dd4aea..12d1552 100644
 --- a/sdk/api/handlers/openai/openai_responses_handlers.go
 +++ b/sdk/api/handlers/openai/openai_responses_handlers.go
 @@ -29,6 +29,7 @@ import (
@@ -8498,7 +8580,7 @@ index 0dd4aea..c63e3f7 100644
  	}
  }
  
-@@ -1124,8 +1135,90 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+@@ -1124,8 +1135,103 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
  	if isCodexClient {
  		failureEvent = "response.failed"
  	}
@@ -8528,7 +8610,12 @@ index 0dd4aea..c63e3f7 100644
 +				if errMsg != nil {
 +					strictCol.Taint()
 +					safeErrMsg := sanitizeResponsesStreamErrorMessage(errMsg)
-+					h.logResponsesStreamError(c, framer, safeErrMsg)
++					if !committed {
++						h.LoggingAPIResponseError(context.WithValue(context.Background(), "gin", c), safeErrMsg)
++						h.WriteErrorResponse(c, safeErrMsg)
++					} else {
++						h.logResponsesStreamError(c, framer, safeErrMsg)
++					}
 +					cliCancel(safeErrMsg.Error)
 +					return
 +				}
@@ -8539,6 +8626,9 @@ index 0dd4aea..c63e3f7 100644
 +				}
 +				if len(bytes.TrimSpace(extra)) > 0 {
 +					strictCol.Taint()
++					if !committed {
++						c.AbortWithStatus(http.StatusBadGateway)
++					}
 +					cliCancel(context.Canceled)
 +					return
 +				}
@@ -8547,7 +8637,12 @@ index 0dd4aea..c63e3f7 100644
 +		if errMsg, hasErr := handlers.PendingStreamError(errChan); hasErr && errMsg != nil {
 +			strictCol.Taint()
 +			safeErrMsg := sanitizeResponsesStreamErrorMessage(errMsg)
-+			h.logResponsesStreamError(c, framer, safeErrMsg)
++			if !committed {
++				h.LoggingAPIResponseError(context.WithValue(context.Background(), "gin", c), safeErrMsg)
++				h.WriteErrorResponse(c, safeErrMsg)
++			} else {
++				h.logResponsesStreamError(c, framer, safeErrMsg)
++			}
 +			cliCancel(safeErrMsg.Error)
 +			return
 +		}
@@ -8590,7 +8685,7 @@ index 0dd4aea..c63e3f7 100644
  
  	// Peek at the first complete SSE data frame.
  	for {
-@@ -1193,6 +1286,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+@@ -1193,6 +1299,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
  
  				if committed || framer.dataFrames > 0 {
  					stopKeepAlive()
@@ -8601,7 +8696,7 @@ index 0dd4aea..c63e3f7 100644
  					commitSSE()
  					if initialOutput.Len() > 0 {
  						if errWrite := writeResponsesSSEChunk(c.Writer, initialOutput.Bytes()); errWrite != nil {
-@@ -1234,6 +1331,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+@@ -1234,6 +1344,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
  			if framer.dataFrames == 0 {
  				continue
  			}
@@ -8612,7 +8707,7 @@ index 0dd4aea..c63e3f7 100644
  
  			stopKeepAlive()
  			commitSSE()
-@@ -1495,13 +1596,31 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
+@@ -1495,13 +1609,31 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
  		_, _ = fmt.Fprintf(c.Writer, "\nevent: error\ndata: %s\n\n", string(chunk))
  	}
  
@@ -8645,7 +8740,7 @@ index 0dd4aea..c63e3f7 100644
  			return framer.canComplete != nil && framer.canComplete() && framer.terminalEvent == "response.completed" && framer.writeErr == nil
  		},
  		ChunkError: func() *interfaces.ErrorMessage {
-@@ -1536,7 +1655,37 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
+@@ -1536,7 +1668,37 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
  		},
  		WriteDone: func() {
  			framer.Flush(c.Writer)
@@ -9176,10 +9271,10 @@ index e69de29..356306e 100644
 +	return &copyResult, nil
 +}
 diff --git a/sdk/cliproxy/auth/preflight_execution_test.go b/sdk/cliproxy/auth/preflight_execution_test.go
-index e69de29..b48167b 100644
+index e69de29..cd7cd8d 100644
 --- a/sdk/cliproxy/auth/preflight_execution_test.go
 +++ b/sdk/cliproxy/auth/preflight_execution_test.go
-@@ -0,0 +1,514 @@
+@@ -0,0 +1,529 @@
 +//go:build !preflight_test_roots
 +
 +package auth
@@ -9636,16 +9731,21 @@ index e69de29..b48167b 100644
 +	// responses (e.g. 204) and skip interim 1xx (e.g. 103 -> 200) within the shared header budget,
 +	// while rejecting 101 Switching Protocols, excessive 1xx, and non-2xx statuses.
 +	cases := []struct {
-+		name    string
-+		wire    string
-+		tail    string
-+		wantErr bool
++		name      string
++		wire      string
++		tail      string
++		stallBody bool
++		wantErr   bool
 +	}{
-+		{"connect_204_ok", "HTTP/1.1 204 No Content\r\n\r\n", "PING", false},
-+		{"connect_103_then_200_ok", "HTTP/1.1 103 Early Hints\r\nLink: </a.css>; rel=preload\r\n\r\nHTTP/1.1 200 Connection Established\r\n\r\n", "PONG", false},
-+		{"connect_101_rejected", "HTTP/1.1 101 Switching Protocols\r\nUpgrade: h2c\r\n\r\n", "", true},
-+		{"connect_407_rejected", "HTTP/1.1 407 Proxy Authentication Required\r\n\r\n", "", true},
-+		{"connect_too_many_1xx_rejected", strings.Repeat("HTTP/1.1 103 Early Hints\r\n\r\n", 5) + "HTTP/1.1 200 Connection Established\r\n\r\n", "", true},
++		{"connect_204_ok", "HTTP/1.1 204 No Content\r\n\r\n", "PING", false, false},
++		{"connect_103_then_200_ok", "HTTP/1.1 103 Early Hints\r\nLink: </a.css>; rel=preload\r\n\r\nHTTP/1.1 200 Connection Established\r\n\r\n", "PONG", false, false},
++		{"connect_200_ignores_content_length", "HTTP/1.1 200 Connection Established\r\nContent-Length: 10\r\n\r\n", "HELLO", false, false},
++		{"connect_200_ignores_transfer_encoding", "HTTP/1.1 200 Connection Established\r\nTransfer-Encoding: chunked\r\n\r\n", "WORLD", false, false},
++		{"connect_200_ignores_multi_te", "HTTP/1.1 200 Connection Established\r\nTransfer-Encoding: gzip, chunked\r\n\r\n", "TUNNEL", false, false},
++		{"connect_101_rejected", "HTTP/1.1 101 Switching Protocols\r\nUpgrade: h2c\r\n\r\n", "", false, true},
++		{"connect_407_rejected", "HTTP/1.1 407 Proxy Authentication Required\r\n\r\n", "", false, true},
++		{"connect_407_stalled_body_fails_fast", "HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 65536\r\nConnection: keep-alive\r\n\r\n", "", true, true},
++		{"connect_too_many_1xx_rejected", strings.Repeat("HTTP/1.1 103 Early Hints\r\n\r\n", 5) + "HTTP/1.1 200 Connection Established\r\n\r\n", "", false, true},
 +	}
 +	baseDialer := &net.Dialer{Timeout: 5 * time.Second}
 +	for _, tc := range cases {
@@ -9655,6 +9755,7 @@ index e69de29..b48167b 100644
 +				t.Fatal(err)
 +			}
 +			defer ln.Close()
++			releaseStall := make(chan struct{})
 +			done := make(chan struct{})
 +			go func() {
 +				defer close(done)
@@ -9666,18 +9767,27 @@ index e69de29..b48167b 100644
 +				buf := make([]byte, 2048)
 +				_, _ = conn.Read(buf)
 +				_, _ = io.WriteString(conn, tc.wire+tc.tail)
++				if tc.stallBody {
++					<-releaseStall
++				}
 +			}()
 +			proxyURL, err := url.Parse("http://" + ln.Addr().String())
 +			if err != nil {
 +				t.Fatal(err)
 +			}
++			started := time.Now()
 +			tunnelConn, dialErr := dialHTTPConnectTunnel(context.Background(), proxyURL, "chatgpt.com:443", baseDialer)
++			elapsed := time.Since(started)
++			close(releaseStall)
 +			if tc.wantErr {
 +				if tunnelConn != nil {
 +					_ = tunnelConn.Close()
 +				}
 +				if dialErr == nil {
 +					t.Fatalf("%s unexpectedly succeeded, want error", tc.name)
++				}
++				if tc.stallBody && elapsed > 2*time.Second {
++					t.Fatalf("%s waited %v draining stalled error body", tc.name, elapsed)
 +				}
 +				<-done
 +				return
@@ -10415,10 +10525,10 @@ index 0000000..9187fd1
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport.go b/sdk/cliproxy/auth/preflight_transport.go
 new file mode 100644
-index 0000000..3d43a6a
+index 0000000..c45e8aa
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport.go
-@@ -0,0 +1,522 @@
+@@ -0,0 +1,543 @@
 +package auth
 +
 +import (
@@ -10432,8 +10542,10 @@ index 0000000..3d43a6a
 +	"io"
 +	"net"
 +	"net/http"
++	"net/textproto"
 +	"net/url"
 +	"os"
++	"strconv"
 +	"strings"
 +	"sync"
 +	"sync/atomic"
@@ -10606,37 +10718,56 @@ index 0000000..3d43a6a
 +			return
 +		}
 +		br := bufio.NewReader(io.LimitReader(conn, 64*1024))
-+		connectReq := &http.Request{Method: http.MethodConnect, URL: &url.URL{Opaque: targetAddr}, Host: targetAddr}
-+		var resp *http.Response
++		tp := textproto.NewReader(br)
++		var statusCode int
 +		for infoCount := 0; ; infoCount++ {
-+			var rerr error
-+			resp, rerr = http.ReadResponse(br, connectReq)
++			statusLine, rerr := tp.ReadLine()
 +			if rerr != nil {
 +				done <- connectRes{err: rerr}
 +				return
 +			}
-+			if resp.Body != nil {
-+				_ = resp.Body.Close()
++			var rest string
++			switch {
++			case strings.HasPrefix(statusLine, "HTTP/1.1 "):
++				rest = statusLine[len("HTTP/1.1 "):]
++			case strings.HasPrefix(statusLine, "HTTP/1.0 "):
++				rest = statusLine[len("HTTP/1.0 "):]
++			default:
++				done <- connectRes{err: preflightreceipt.ErrUnavailable}
++				return
 +			}
-+			if resp.StatusCode >= 100 && resp.StatusCode < 200 {
-+				if resp.StatusCode == http.StatusSwitchingProtocols ||
++			if len(rest) < 3 || (len(rest) > 3 && rest[3] != ' ') {
++				done <- connectRes{err: preflightreceipt.ErrUnavailable}
++				return
++			}
++			code, cerr := strconv.Atoi(rest[:3])
++			if cerr != nil || code < 100 || code > 599 {
++				done <- connectRes{err: preflightreceipt.ErrUnavailable}
++				return
++			}
++			hdr, herr := tp.ReadMIMEHeader()
++			if herr != nil {
++				done <- connectRes{err: herr}
++				return
++			}
++			if code >= 100 && code < 200 {
++				if code == http.StatusSwitchingProtocols ||
 +					infoCount >= 4 ||
-+					len(resp.TransferEncoding) > 0 ||
-+					len(resp.Header.Values("Transfer-Encoding")) > 0 ||
-+					len(resp.Header.Values("Content-Length")) > 0 ||
-+					resp.ContentLength > 0 {
++					len(hdr.Values("Transfer-Encoding")) > 0 ||
++					len(hdr.Values("Content-Length")) > 0 {
 +					done <- connectRes{err: preflightreceipt.ErrUnavailable}
 +					return
 +				}
 +				continue
 +			}
++			statusCode = code
 +			break
 +		}
-+		// RFC 9110 §9.3.6: any final 2xx response establishes the CONNECT tunnel.
-+		if resp.StatusCode < 200 || resp.StatusCode >= 300 ||
-+			len(resp.TransferEncoding) > 0 ||
-+			len(resp.Header.Values("Transfer-Encoding")) > 0 ||
-+			resp.ContentLength > 0 {
++		// RFC 9110 §9.3.6 & RFC 9112 §6.3: any final 2xx response establishes the CONNECT tunnel;
++		// clients MUST ignore Transfer-Encoding and Content-Length on successful CONNECT responses
++		// and hand off the connection immediately at the end of headers without draining a body.
++		// On non-2xx failure, return immediately so the caller closes conn without draining error bodies.
++		if statusCode < 200 || statusCode >= 300 {
 +			done <- connectRes{err: preflightreceipt.ErrUnavailable}
 +			return
 +		}
