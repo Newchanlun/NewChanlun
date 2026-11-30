@@ -31,9 +31,9 @@ python3 -I precheck.py [--trusted-change-approved] <仓库> <基线提交> <被�
 
 ## 单一视图：受管清单
 
-预检对基线与被审提交各取一份**受管清单**，此后所有判定只读这两份清单与它们的集合差。建清单时先按 ASCII 小写匹配 `formal_math`、`scripts`、`scripts/fm_env.sh`、`.github`、`.github/workflows`，以及该工作流目录下名为 `formal-math.yml` 的文件（若出现）。任何条目只差大小写都判 `PATH_GRAMMAR`，即使规范拼写的同名条目不存在；两侧提交都检查，不让这些变体被受管路径过滤跳过。
+预检对基线与被审提交各取一份**受管清单**，此后所有判定只读这两份清单与它们的集合差。建清单时先按 ASCII 小写匹配 `formal_math`、`scripts`（及其下名为 `fm_env.sh` 的脚本）、`.github`、`.github/workflows`（及其下名为 `formal-math.yml` 的工作流文件，若出现）。任何条目只差大小写都判 `PATH_GRAMMAR`，即使规范拼写的同名条目不存在；两侧提交都检查，不让这些变体被受管路径过滤跳过。
 
-- **范围**：`formal_math` 根节点及其下全部条目（文件与目录节点都在内），加两个受信入口：`scripts/fm_env.sh` 和 #2315 预留在 `.github/workflows/` 下的 `formal-math.yml`；也检查它们的祖先目录节点。
+- **范围**：`formal_math` 根节点及其下全部条目（文件与目录节点都在内），加两个受信入口：`scripts/` 下的 `fm_env.sh`（#2312 第 3/4 包交付）和 #2315 预留在 `.github/workflows/` 下的 `formal-math.yml`；也检查它们的祖先目录节点。
 - **读法**：确认提交对象类型和 1 MiB 上限后，用 `git cat-file commit` 取提交首行里的根树对象名，不解引用根树。逐层走访时每批最多 512 个对象，先用 `git cat-file --batch-check` 核对对象类型与字节数。目录条目若指向非树对象，报 `TREE_FORM`，不请求正文。树正文用 `git cat-file --batch` 读，每批不超过 16 MiB，再按原始字节逐条解析「模式 空格 名字 NUL 对象名」。只沿受管范围往下读，不读取其它子树或任何 blob 正文。
 - **预算**：单个 Git 树对象至多 16 MiB；每份提交清单各有 64 MiB 树字节、200,000 条树条目与 64 MiB 展开路径字节预算（重复树引用按路径计）。候选成为基线后仍用同样的单份预算。字节预算在请求树正文前核对，条目和展开路径预算随解析记账；任一超限立即报 `TREE_LIMIT`，退出 2。
 - **为什么不用 `ls-tree`**：`ls-tree` 与 `cat-file -p` 会把模式规范化后再显示。实测（git 2.53）：一棵原始字节为 `100664 a` 的树，`ls-tree` 与 `cat-file -p` 都显示成 `100644`；审阅报告实测 `diff-tree` 同样如此，`040755` 显示成 `040000`。`cat-file --batch` 输出的是对象的原始内容，同一棵树在其输出里仍是 `100664 a\0…`，所以预检看到的模式就是对象里记录的模式。读取处逐个核对头行（对象名、类型、长度）、内容长度与结尾换行，并核对整段输出没有多余字节。
@@ -65,7 +65,7 @@ python3 -I precheck.py [--trusted-change-approved] <仓库> <基线提交> <被�
 
 ### 受信面
 
-受信文件包括 `formal_math/lakefile.toml`、`formal_math/lake-manifest.json`、`formal_math/lean-toolchain`、`formal_math/ChanTest/Probe.lean`（第 7 步环境审计探针）、`scripts/fm_env.sh`，以及仅为删除而保留的 `formal_math/.gitignore`。第七项是 #2315 预留的工作流 `formal-math.yml`，位于 `.github/workflows/`。外加门禁目录 `formal_math/verification/`，第 7 条按目录节点的对象名比较。
+受信文件包括 `formal_math/lakefile.toml`、`formal_math/lake-manifest.json`、`formal_math/lean-toolchain`、`formal_math/ChanTest/Probe.lean`（第 7 步环境审计探针）、`scripts/` 下的 `fm_env.sh`（#2312 第 3/4 包交付），以及仅为删除而保留的 `formal_math/.gitignore`。第七项是 #2315 预留的工作流 `formal-math.yml`，位于 `.github/workflows/`。外加门禁目录 `formal_math/verification/`，第 7 条按目录节点的对象名比较。
 
 `formal_math/.gitignore` 是为清理现存文件留的口子：它在受信文件里，所以只有 `infra` 获放行后能动它；形状规则（`PATH_GRAMMAR`，隐藏名）照旧不许任何被审提交含它。两条合起来，效果是 `infra` 获放行后可以删除它，任何人都不能新增或保留它。文件删掉以后这一项可以从清单里去掉。
 
@@ -113,7 +113,7 @@ python3 -I precheck.py [--trusted-change-approved] <仓库> <基线提交> <被�
 
 | 项 | 旧 | 新 | 理由 |
 |---|---|---|---|
-| `infra` 的脚本 | `scripts/` 整个目录 | 只有 `scripts/fm_env.sh` | 受信文件逐个列全名，不用宽前缀（备忘第六节第三处） |
+| `infra` 的脚本 | `scripts/` 整个目录 | 只有 `scripts/` 下的 `fm_env.sh` | 受信文件逐个列全名，不用宽前缀（备忘第六节第三处） |
 | `infra` 的工作流 | `.github/workflows/` 整个目录，连 `ci.yml` 也在内 | 只有 #2315 预留的 `formal-math.yml` | 同上 |
 | `ChanExplore/`、`ChanExplore.lean` | `infra` | `proof` | R5-B1 的入口：`infra` 能同时改 `lakefile.toml` 与 `ChanExplore/` 下的 Lean 文件。`infra` 现在只能改受信面 |
 | `lake-manifest.json`、`lean-toolchain` | 不属于任何角色 | `infra`，需放行 | 旧表下升级工具链或依赖无路可走；它们属于受信文件 |
@@ -138,12 +138,12 @@ python3 -I precheck.py [--trusted-change-approved] <仓库> <基线提交> <被�
 
 ## 自举问题
 
-首次落地时，#2309 基线 `a5cf477e00` 已有 `formal_math/`，但没有预检。#2312 同批引入受信面与基础内容，单一角色无法涵盖，首次放行须人工审批并记账。候选树的七步实测见[首次落地自举](../runner/README.md#首次落地自举)。
+首次落地时，#2309 基线 `a5cf477e00` 已有 `formal_math/`，但没有预检。#2312 按四包顺序分片引入受信面与基础内容，单一角色无法涵盖，首次放行须人工审批并记账。候选树的完整七步自举实测记录随 `#2312` 第 4/4 包运行器说明一并交付。
 
 在真实仓库上试跑（被审 `594e49b5ec`），现有文件里有 17 处不合形状规则，规则不为它们放宽，见下一节。形状检查无条件执行，所以基线里这 17 处清理掉之前，任何分支的被审提交只要还含着它们都判红，包括只改受管范围以外路径的 PR；清理它们的那一个 `infra` 放行 PR 是第一个能变绿的。
 
 - `formal_math/.gitignore`（顶层隐藏名，`PATH_GRAMMAR`）。
-- `formal_math/verification/must_green/` 与 `must_red/` 下旧门 1、门 2 夹具里的 16 个 Lake 配置名文件（`LAKE_FILE`）：`must_green/g1/pins/formal_math/lean-toolchain`；`must_red/g1/` 下 `r4-manifest-path-source`、`r4-manifest-url`、`revision` 三处 `lake-manifest.json` 与 `toolchain` 一处 `lean-toolchain`；`must_red/g2/` 下 `lib-option`、`missing-option`、`r2-a5-build-config`、`r2-a6-build-config`、`r2-a6b-build-config`、`r2-a6c-build-config`、`r2-a6d-build-config`、`r4-p6a-lakefile-invalid-toml`、`r4-p6b-lakefile-more-lean-args`、`r4-p6c-lakefile-package-options`、`unimported-child` 十一处 `lakefile.toml`（均在各自的 `formal_math/` 子目录下）。
+- `formal_math/verification/` 下已删除的旧门 1、门 2 夹具目录（`must_green` 与 `must_red`）里的 16 个 Lake 配置名文件（`LAKE_FILE`）：`must_green/g1/pins/formal_math/lean-toolchain`；`must_red/g1/` 下 `r4-manifest-path-source`、`r4-manifest-url`、`revision` 三处 `lake-manifest.json` 与 `toolchain` 一处 `lean-toolchain`；`must_red/g2/` 下 `lib-option`、`missing-option`、`r2-a5-build-config`、`r2-a6-build-config`、`r2-a6b-build-config`、`r2-a6c-build-config`、`r2-a6d-build-config`、`r4-p6a-lakefile-invalid-toml`、`r4-p6b-lakefile-more-lean-args`、`r4-p6c-lakefile-package-options`、`unimported-child` 十一处 `lakefile.toml`（均在各自的 `formal_math/` 子目录下）。
 
 ## 待后续片处理
 

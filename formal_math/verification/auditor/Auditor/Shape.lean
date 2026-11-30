@@ -8,7 +8,8 @@ import Auditor.Headers
 源码形状门（#2312 第四片）：只解析、不精化。诚实作者断言，规则与「不防什么」见 `runner/README.md`。
 
 * `shape-plan <模块> <路径> ...`：只解析文件头，按 Lean 模块制的导入规则算出每个文件在真实构建里会加载的
-  库模块集合（直接导入全部算；经被审模块传下来的只算 `public import`），供运行脚本按集合分组。
+  外部库模块集合（直接导入全部算；经被审模块传下来的只算 `public import`），供运行脚本按集合分组；
+  若直接或经公开传递链导入了不在本轮清单内的包内模块，直接报 `SHAPE_IMPORT` 判红。
 * `shape --verified <本轮核验清单> --manifest <分组清单>`：只加载这一组钉选库，不加载任何被审模块。
   逐条解析命令；只把作用域命令（`namespace`、`section`、`end`、`open`）交给 Lean 处理以维持解析状态，
   声明、项、战术一律不精化。每条命令的语法树过白名单与禁用清单。
@@ -321,45 +322,66 @@ private def publicComponents (headers : Std.HashMap Name (Array Import)) :
     components := components.push members
   return (components, componentOf)
 
-/-- 一个分量整体缓存公开传递库；外部库没有被审文件头，因此是叶节点。 -/
+/-- 本包的内容根（与 `lakefile.toml` 与 `Headers.lean` 一致）。不在被审清单中的包内导入
+    必定是缺失的包内模块，归为 `SHAPE_IMPORT`，不进入外部库缓存查找。 -/
+private def packageRoots : List Name :=
+  [`Chan, `ChanChallenge, `ChanDyn, `ChanTest, `ChanExplore]
+
+/-- 一个分量整体缓存公开传递的外部库与缺失包内导入；不在被审清单内的模块是叶节点。 -/
 private def publicLibraries (headers : Std.HashMap Name (Array Import))
     (components : Array (Array Name)) (componentOf : Std.HashMap Name Nat) :
-    Array NameSet := Id.run do
+    Array NameSet × Array NameSet := Id.run do
   let mut exportedLibs := Array.replicate components.size ({} : NameSet)
+  let mut exportedMissing := Array.replicate components.size ({} : NameSet)
   for offset in [:components.size] do
     let id := components.size - 1 - offset
     let mut libs : NameSet := {}
+    let mut missing : NameSet := {}
     let mut seen : Std.HashSet Nat := {}
     for mod in components[id]! do
       for imp in headers.getD mod #[] do
         unless imp.isExported do continue
         match componentOf[imp.module]? with
-        | none => libs := libs.insert imp.module
+        | none =>
+          if packageRoots.contains imp.module.getRoot then
+            missing := missing.insert imp.module
+          else
+            libs := libs.insert imp.module
         | some dep =>
           if dep != id && !seen.contains dep then
             seen := seen.insert dep
             libs := Std.TreeSet.union libs exportedLibs[dep]!
+            missing := Std.TreeSet.union missing exportedMissing[dep]!
     exportedLibs := exportedLibs.set! id libs
-  return exportedLibs
+    exportedMissing := exportedMissing.set! id missing
+  return (exportedLibs, exportedMissing)
 
 /--
-一个文件在真实构建里会加载的库模块（不含 `Init`）。真实构建按模块制加载（`Lean.importModulesCore`）：
-文件自己的直接导入全部加载；被审模块 `B` 只以「私有」级别被加载，它的导入里只有 `public import` 继续往下传。
+一个文件在真实构建里会加载的外部库模块（不含 `Init`），以及缺失的包内导入。真实构建按模块制加载
+（`Lean.importModulesCore`）：文件自己的直接导入全部加载；被审模块 `B` 只以「私有」级别被加载，
+它的导入里只有 `public import` 继续往下传。
 -/
 private def libraries (imports : Array Import) (componentOf : Std.HashMap Name Nat)
-    (exportedLibs : Array NameSet) : Array Name := Id.run do
+    (exportedLibs exportedMissing : Array NameSet) : Array Name × Array Name := Id.run do
   let mut libs : NameSet := {}
+  let mut missing : NameSet := {}
   let mut seen : Std.HashSet Nat := {}
   for imp in imports do
     match componentOf[imp.module]? with
-    | none => libs := libs.insert imp.module
+    | none =>
+      if packageRoots.contains imp.module.getRoot then
+        missing := missing.insert imp.module
+      else
+        libs := libs.insert imp.module
     | some dep =>
       unless seen.contains dep do
         seen := seen.insert dep
         libs := Std.TreeSet.union libs exportedLibs[dep]!
-  return libs.toArray.qsort Name.lt
+        missing := Std.TreeSet.union missing exportedMissing[dep]!
+  return (libs.toArray.qsort Name.lt, missing.toArray.qsort Name.lt)
 
-/-- `shape-plan <模块> <路径> ...`：每个文件一行 `["plan", 路径, 模块, [库模块, ...]]`。 -/
+/-- `shape-plan <模块> <路径> ...`：每个文件一行 `["plan", 路径, 模块, [外部库模块, ...]]`；
+    缺失包内导入另写 `["finding", "shape-plan", 路径, "1", "SHAPE_IMPORT", 说明]` 并判红。 -/
 public def plan (args : List String) : IO UInt32 := do
   let files ← FM.fileArgs args
   let mut headers : Std.HashMap Name (Array Import) := {}
@@ -367,14 +389,18 @@ public def plan (args : List String) : IO UInt32 := do
     let (_, header, _, _) ← readHeader path
     headers := headers.insert mod.toName (header.imports false)
   let (components, componentOf) := publicComponents headers
-  let exportedLibs := publicLibraries headers components componentOf
+  let (exportedLibs, exportedMissing) := publicLibraries headers components componentOf
+  let mut red := false
   for (mod, path) in files do
-    let libs := libraries (headers.getD mod.toName #[]) componentOf exportedLibs
+    let (libs, missing) := libraries (headers.getD mod.toName #[]) componentOf exportedLibs exportedMissing
     IO.println <| (Json.arr #[toJson "plan", toJson path, toJson mod,
       toJson (libs.map (·.toString))]).compress
-  IO.println <| (Json.arr #[toJson "result", toJson "shape-plan", toJson "green",
+    unless missing.isEmpty do
+      red := true
+      emitFinding "shape-plan" path "1" "SHAPE_IMPORT" s!"包内不存在这些模块：{(missing.map (·.toString)).toList}"
+  IO.println <| (Json.arr #[toJson "result", toJson "shape-plan", toJson (if red then "red" else "green"),
     toJson files.length]).compress
-  return 0
+  return if red then 1 else 0
 
 -- Lean 的 pathExists/isDir 会把所有 I/O 错误折成 false；仅 ENOENT 表示可以继续查找。
 private def metadataIfPresent (path : System.FilePath) : IO (Option IO.FS.Metadata) := do
@@ -445,6 +471,8 @@ private def walkClosure (search : SearchPath) (sysroot : String)
     let (mod, required) := todo[cursor]
     cursor := cursor + 1
     if seen.contains mod then continue
+    if packageRoots.contains mod.getRoot then
+      throw (IO.userError s!"包内模块 {mod} 不能作为外部缓存模块加载")
     let some path ← cachedOLean search mod
       | if required then throw (IO.userError s!"传递导入 {mod} 缺少预编译 .olean") else continue
     let real ← checkResolved sysroot checkExternal mod path
@@ -459,22 +487,34 @@ private def walkClosure (search : SearchPath) (sysroot : String)
 private def libraryMissing (search sources : SearchPath) (dynamicLayout : Bool) (sysroot : String)
     (verified : Std.HashMap String String) (lib : String) : IO Bool := do
   let mod := lib.toName
+  if packageRoots.contains mod.getRoot then
+    return true
   if let some path ← cachedOLean search mod then
     let _ ← checkResolved sysroot (expectVerified verified) mod path
     return false
   if verified.contains lib then
     throw (IO.userError s!"本轮 Lake 已核验的模块 {lib} 不在形状搜索路径中")
+  let isToolchain := toolchainRoots.contains mod.getRoot
+  let leanSrc := System.FilePath.mk sysroot / "src" / "lean"
+  let checkSources :=
+    if isToolchain then
+      if sources.isEmpty then [leanSrc / "lake", leanSrc] else sources ++ [leanSrc / "lake", leanSrc]
+    else sources
+  if !isToolchain && checkSources.isEmpty then
+    throw (IO.userError s!"CACHE_LAYOUT: 未设置 LEAN_SRC_PATH，无法确认外部模块 {mod} 是否存在")
+  let needRoot := dynamicLayout || isToolchain
   let mut knownRoot := false
-  for root in sources do
+  for root in checkSources do
     let path := modToFilePath root mod "lean"
     if (← metadataIfPresent path).isSome then
       throw (IO.userError s!"CACHE_MISSING: {mod} 有源码 {path}，缺少预编译 .olean")
-    if dynamicLayout && !knownRoot then
+    if needRoot && !knownRoot then
       let top := root / mod.getRoot.toString (escape := false)
       knownRoot := (← metadataIfPresent top).any (·.type == .dir) ||
         (← metadataIfPresent (top.addExtension "lean")).any (·.type == .file)
-  if dynamicLayout && !knownRoot then
-    throw (IO.userError s!"CACHE_LAYOUT: 无法确定 {mod.getRoot} 的钉选源码根，不能判定 {mod} 是否存在")
+  if needRoot && !knownRoot then
+    let kind := if isToolchain then "工具链源码根" else "钉选源码根"
+    throw (IO.userError s!"CACHE_LAYOUT: 无法确定 {mod.getRoot} 的{kind}，不能判定 {mod} 是否存在")
   return true
 
 private def packagesFault (err : IO.Error) (command : String := "shape") : IO UInt32 := do
@@ -538,7 +578,9 @@ public unsafe def shape (args : List String) : IO UInt32 := do
     libs.toArray.map fun l => { module := l.toName }
   -- 编译缓存与钉选源码都不存在才是写错导入；缓存缺件或读失败归环境故障。
   let search ← searchPathRef.get
-  let sources := ((← IO.getEnv "LEAN_SRC_PATH").map System.SearchPath.parse).getD []
+  let sources := match ← IO.getEnv "LEAN_SRC_PATH" with
+    | some raw => (System.SearchPath.parse raw).filter fun p => !p.toString.isEmpty
+    | none => []
   let dynamicLayout := (← IO.getEnv "FM_SHAPE_DYNAMIC_LAYOUT") == some "1"
   let missingResult ← (do
     let sysroot := (← IO.FS.realPath (← Lean.findSysroot)).toString

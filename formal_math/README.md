@@ -2,7 +2,7 @@
 
 ## 当前可用入口（仅限已受信工作树）
 
-本目录按 `#2312` 分片合入，当前提交包含包骨架、静态预检（`verification/precheck/`）与 Lean 审计器（`verification/auditor/`）。本地环境脚本 `scripts/fm_env.sh`、自测夹具与完整七步运行脚本 `verification/runner/run.py` 随 `#2312` 后续分片交付，当前提交暂不可用。
+本目录按 `#2312` 分片合入，当前提交包含包骨架、静态预检（`verification/precheck/`）与 Lean 审计器（`verification/auditor/`）。`scripts/` 下的本地环境脚本 `fm_env.sh`、自测夹具与完整七步运行脚本 `verification/runner/run.py` 随 `#2312` 后续分片交付，当前提交暂不可用。
 
 在已受信的仓库根目录可直接运行当前已交付的预检、预检自测与审计器构建（不要在未受信的候选 PR 检出里执行 `lake build`）：
 
@@ -19,7 +19,7 @@ python3 -I formal_math/verification/precheck/precheck.py \
 (cd formal_math && lake exe cache get && lake build --wfail)
 ```
 
-完整七步审阅流程（由独立受信基线检出运行 `verification/runner/run.py`）与本地环境脚本 `scripts/fm_env.sh` 待后续分片合入后启用。
+完整七步审阅流程（由独立受信基线检出运行 `verification/runner/run.py`）与 `scripts/` 下的本地环境脚本 `fm_env.sh` 待后续分片合入后启用。
 
 ## 包结构
 

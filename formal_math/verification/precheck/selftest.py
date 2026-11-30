@@ -639,9 +639,16 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
         assert bad_head != good_body
         repo.bad_ancestor[label] = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
                                        "--stdin", data=bad_head).strip().decode()
-    bad_tail_body = b"tree bad\n\nfixture\n"
-    bad_tail = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally", "--stdin",
+    # precheck.py 按 OID 排序取批；让 bad_tail 的 OID 严格大于 green，保证命中基线的提交先被检查。
+    bad_tail = ""
+    for nonce in range(256):
+        bad_tail_body = f"tree bad\n\nfixture-{nonce}\n".encode()
+        cand = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally", "--stdin",
                    data=bad_tail_body).strip().decode()
+        if cand > green:
+            bad_tail = cand
+            break
+    assert bad_tail > green, "需要命中基线的父提交在批次 OID 顺序中排在畸形提交之前"
     batch_merge = (b"tree " + root + b"\nparent " + green.encode() + b"\nparent " + bad_tail.encode() +
                    b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000\n\nbatch\n")
     repo.bad_ancestor["同批命中基线后仍有畸形提交"] = git(
