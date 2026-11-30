@@ -45,7 +45,9 @@ X 发起请求用自己的活动写者代作为生产者代，目标代取已提
 按 [SPEC C09.2–C09.3][spec-store]，交换两侧各用独立 SQLite 库、本域单写。不新增跨库锁，不用 `ATTACH`，不共用事务管理器。
 E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以重绑代替。上位接口继续按原合同执行：
 
-- [INTERFACE-CONTRACTS.md:38][reduce]：对旧代授信减保，须同时证明旧代已封口、授信未消费且责任不可再执行，并取得所有实际参与账的持久应用回执。缺证保留原潜量。
+- 按 [INTERFACE-CONTRACTS.md:38][reduce]，撤销未消费的旧代授信须证明旧代已封口、授信未消费且责任不可再执行。
+  结清已消费的旧代授信产生的责任，须有场所确认的订单终态、累计完整及费用结清证据；若同时退休 Voice 责任，还须持仓为零、E 无 `Pending`（[ADR 0030:40][retire]）。
+  两条路径均须取得全部实际参与账的持久应用回执；任一前件缺失即保留原潜量。
 - [INTERFACE-CONTRACTS.md:35][capture]：可信来源的事实原件暂不可读时，保持 `Pending` 并封闭受影响的风险范围，不得记为 `Recorded`。
 - [ADR 0052:276][unsupported]：域外命令持久记为 `Unsupported`，不交付、不执行。
 - [ADR 0052:301][scheduler]：若 #1411 改变 bar 内提交顺序，须升调度版本，不得沿用 `launcher-sched/sequential/1`。
@@ -93,6 +95,7 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 1. **E 恢复。** 真杀 E₁，按具名回执续接原库 E₂。原 X 首笔合规新交换成功，身份和授权符合 §2.1。
    当前代 [`QueryReleasedExact` 应答][e-read]指向原命令状态与原收据键。按原键直接读 E 持久收据，
    逐字节比对恢复前后的[完整 `ReleasedExactReceipt`][e-receipt]，含 `record`、`first_known_ns` 与原提交 `cut`。
+   重绑前后向 X 的 [`QueryCommand`][x-query] 查询同一条已接纳历史命令，确认交付因果引用仍指向 E₁ 的原收据与原代，而新交换以 E₂ 为目标。
 2. **S 恢复及双域恢复。** 真杀 S₁，按 #2128 再准入并续接 S₂，原入队和结果可查。E 和 S 同轮升代时，X 只产生一条涵盖两域的有效绑定。
 3. **连续换代。** 缺 1→2 时拒绝 2→3；全链齐备只重绑至 E₃，不开放 E₂。拒绝伪造、过时、跨库、跨会话及倒退回执。
    E 已恢复时，暂停开窗前已启动但未提交的 S 恢复：未结清不得凭旧代放行 X，待 S 提交且其当前代纳入重绑后才可放行。
@@ -119,7 +122,7 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 |---|---|
 | [X 配置冻结][x-profile]、[请求生产者代][x-request]、[应答核验][x-reply] | 分开历史与当前绑定。 |
 | [首请与重查][x-attempt]、[发起与回读][x-observe]、[S 结果门][x-s-result] | 按原身份查证在途状态。 |
-| [共用应答身份与因果引用][envelope] | 保留答复生产者代和原请求因果关系。 |
+| [共用应答身份与因果引用][envelope]、[X 历史命令查询][x-query] | 保留答复生产者代和原请求因果关系。 |
 | [E 来讯授权][e-auth]、[E 状态应答][e-read] | 核当前代，保留原交付收据。 |
 | [E 本域恢复][e-recover]、[S 本域恢复履历][s-recover] | 由恢复域核原状态、升代并提供证据。 |
 | [launcher 域装配][launcher] | 核验并转交回执，按有效代启动各域。 |
@@ -139,6 +142,7 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 [spec-release]: ../../.chanlun/review-results/issue1339-r2-spec-20260909/view/spec/SPEC.md#L299
 [spec-known]: ../../.chanlun/review-results/issue1339-r2-spec-20260909/view/spec/SPEC.md#L317
 [reduce]: ../../.chanlun/review-results/issue1339-r2-spec-20260909/view/spec/INTERFACE-CONTRACTS.md#L38
+[retire]: 0030-exit-authorization-and-liability-retirement.md#L40
 [capture]: ../../.chanlun/review-results/issue1339-r2-spec-20260909/view/spec/INTERFACE-CONTRACTS.md#L35
 [unsupported]: 0052-history-input-profile-and-model-order-unspecified.md#L276
 [scheduler]: 0052-history-input-profile-and-model-order-unspecified.md#L301
@@ -152,6 +156,7 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 [x-profile]: ../../rust/src/history_simulation/runtime.rs#L790-L832
 [x-request]: ../../rust/src/history_simulation/runtime.rs#L468-L478
 [x-reply]: ../../rust/src/history_simulation/runtime.rs#L505-L518
+[x-query]: ../../rust/src/history_simulation/runtime.rs#L609
 [x-pending]: ../../rust/src/history_simulation/runtime.rs#L651
 [x-s-result]: ../../rust/src/history_simulation/runtime.rs#L563-L575
 [x-attempt]: ../../rust/src/history_simulation/runtime.rs#L666-L695
