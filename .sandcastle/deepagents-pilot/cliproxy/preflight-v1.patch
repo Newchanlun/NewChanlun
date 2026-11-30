@@ -2567,10 +2567,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..705451f 100644
+index e69de29..88dd00b 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,2206 @@
+@@ -0,0 +1,2227 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -4183,7 +4183,8 @@ index e69de29..705451f 100644
 +		}))
 +		defer flushServer.Close()
 +		defer flushTransport.CloseIdleConnections()
-+		srv := newTestServer(t)
++		ph := pluginhost.New()
++		srv := newTestServerWithOptions(t, WithPluginHost(ph))
 +		mgr := srv.handlers.AuthManager
 +		mgr.SetRoundTripperProvider(preflightTransportProvider{flushTransport})
 +		mgr.RegisterExecutor(runtimeexecutor.NewCodexAutoExecutor(srv.cfg))
@@ -4204,6 +4205,7 @@ index e69de29..705451f 100644
 +			acceptEncoding    string
 +			flushErr          error
 +			expireDuringFlush bool
++			reloadDuringFlush bool
 +			launch            string
 +			session           string
 +		}{
@@ -4231,6 +4233,14 @@ index e69de29..705451f 100644
 +				session:           "019d0000-0000-7000-8000-000000000b02",
 +			},
 +			{
++				name:              "single-chunk-plugin-reload-during-blocked-flush",
++				multiChunk:        false,
++				flushErr:          nil,
++				reloadDuringFlush: true,
++				launch:            "review-12345678-1234-4234-8234-123456789b04",
++				session:           "019d0000-0000-7000-8000-000000000b04",
++			},
++			{
 +				name:       "multi-chunk-flush-error",
 +				multiChunk: true,
 +				flushErr:   io.ErrClosedPipe,
@@ -4244,6 +4254,14 @@ index e69de29..705451f 100644
 +				expireDuringFlush: true,
 +				launch:            "review-12345678-1234-4234-8234-123456789b03",
 +				session:           "019d0000-0000-7000-8000-000000000b03",
++			},
++			{
++				name:              "multi-chunk-plugin-reload-during-blocked-flush",
++				multiChunk:        true,
++				flushErr:          nil,
++				reloadDuringFlush: true,
++				launch:            "review-12345678-1234-4234-8234-123456789b05",
++				session:           "019d0000-0000-7000-8000-000000000b05",
 +			},
 +			{
 +				name:       "multi-chunk-flush-success",
@@ -4302,10 +4320,13 @@ index e69de29..705451f 100644
 +				if tc.expireDuringFlush {
 +					<-reqCtx.Done()
 +				}
++				if tc.reloadDuringFlush {
++					ph.ApplyConfig(context.Background(), srv.cfg)
++				}
 +				close(bw.releaseFlush)
 +				<-done
 +
-+				wantReject := tc.flushErr != nil || tc.expireDuringFlush
++				wantReject := tc.flushErr != nil || tc.expireDuringFlush || tc.reloadDuringFlush
 +				dl := time.Now().Add(3 * time.Second)
 +				for {
 +					afterRes := seal(tc.launch, tc.session)
@@ -7917,7 +7938,7 @@ index dff03be..b6b20c2 100644
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, false, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/handlers_interceptors.go b/sdk/api/handlers/handlers_interceptors.go
-index 16203c4..e1d1634 100644
+index 16203c4..39a7a36 100644
 --- a/sdk/api/handlers/handlers_interceptors.go
 +++ b/sdk/api/handlers/handlers_interceptors.go
 @@ -2,6 +2,7 @@ package handlers
@@ -7928,7 +7949,7 @@ index 16203c4..e1d1634 100644
  	"maps"
  	"net/http"
  	"strings"
-@@ -109,20 +110,35 @@ func webSocketResponseObserversEnabled(host PluginInterceptorHost) bool {
+@@ -109,20 +110,46 @@ func webSocketResponseObserversEnabled(host PluginInterceptorHost) bool {
  }
  
  type requestLifecycleTracker struct {
@@ -7948,8 +7969,9 @@ index 16203c4..e1d1634 100644
  func (h *BaseAPIHandler) newRequestLifecycleTracker(ctx context.Context, sourceFormat, model, requestedModel string, stream bool, metadata map[string]any, skipPluginID string) *requestLifecycleTracker {
 +	var guard func() bool
 +	if c := preflightreceipt.From(ctx); c != nil {
-+		if host := h.interceptorHost(); host != nil {
-+			if safe, ok := host.(interface{ PreflightEvidenceGuard() func() bool }); ok {
++		initialHost := h.interceptorHost()
++		if initialHost != nil {
++			if safe, ok := initialHost.(interface{ PreflightEvidenceGuard() func() bool }); ok {
 +				guard = safe.PreflightEvidenceGuard()
 +			} else {
 +				c.Taint()
@@ -7958,6 +7980,16 @@ index 16203c4..e1d1634 100644
 +				c.Taint()
 +			}
 +		}
++		hostGuard := func() bool {
++			if h.interceptorHost() != initialHost {
++				return false
++			}
++			if initialHost != nil {
++				return guard != nil && guard()
++			}
++			return true
++		}
++		c.SetEvidenceGuard(hostGuard)
 +	}
  	requestID := uuid.NewString()
  	traceID := logging.GetRequestID(ctx)
@@ -7972,7 +8004,7 @@ index 16203c4..e1d1634 100644
  		completion: pluginapi.RequestCompletion{
  			RequestID:      requestID,
  			TraceID:        traceID,
-@@ -152,6 +168,13 @@ func (t *requestLifecycleTracker) complete(outcome pluginapi.RequestCompletionOu
+@@ -152,6 +179,13 @@ func (t *requestLifecycleTracker) complete(outcome pluginapi.RequestCompletionOu
  		completion.Outcome = outcome
  		completion.StatusCode = statusCode
  		completion.CompletedAt = time.Now()
@@ -11983,10 +12015,10 @@ index 0000000..ffbb01b
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..c28b8c5 100644
+index e69de29..6313709 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,19943 @@
+@@ -0,0 +1,19982 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14157,6 +14189,7 @@ index e69de29..c28b8c5 100644
 +	reviewCommitted                             bool
 +	reviewReleased                              bool
 +	pendingFlushLease                           *TerminalFlushLease
++	evidenceGuard                               func() bool
 +	settledCh                                   chan struct{}
 +	observedCompleted                           bool
 +	upstreamEOF                                 bool
@@ -26309,11 +26342,40 @@ index e69de29..c28b8c5 100644
 +	released  atomic.Bool
 +}
 +
++// SetEvidenceGuard registers a runtime invariant check (such as plugin snapshot stability)
++// that must remain true through terminal flush barrier release and handler completion.
++func (c *Collector) SetEvidenceGuard(fn func() bool) {
++	if c == nil || fn == nil {
++		return
++	}
++	c.mu.Lock()
++	prev := c.evidenceGuard
++	if prev == nil {
++		c.evidenceGuard = fn
++	} else {
++		c.evidenceGuard = func() bool { return prev() && fn() }
++	}
++	c.mu.Unlock()
++}
++
++// EvidenceGuardOK evaluates any registered runtime evidence guard outside c.mu.
++func (c *Collector) EvidenceGuardOK() bool {
++	if c == nil {
++		return true
++	}
++	c.mu.Lock()
++	guard := c.evidenceGuard
++	c.mu.Unlock()
++	return guard == nil || guard()
++}
++
 +// Release releases the in-flight seal barrier and concurrency slot held since
-+// CommitBeforeTerminalFlush. When success is false or the absolute turn deadline
-+// has elapsed — either before Release is called or while waiting to acquire
-+// reviewMu — it atomically taints the launch BEFORE releasing entry.inFlight so
-+// no concurrent SealReview can observe inFlight == 0 ahead of the taint.
++// CommitBeforeTerminalFlush. When success is false, the runtime evidence guard
++// (e.g. plugin snapshot stability) has been invalidated, or the absolute turn
++// deadline has elapsed — either before Release is called or while waiting to
++// acquire reviewMu and drain pending cancels — it atomically taints the launch
++// BEFORE releasing entry.inFlight so no concurrent SealReview can observe
++// inFlight == 0 ahead of the taint.
 +// Post-flush context.Canceled (without deadline expiry) is intentionally NOT
 +// treated as a failure: once response.completed has been flushed downstream with
 +// nil error, real clients such as Codex CLI may immediately close TCP before
@@ -26332,6 +26394,9 @@ index e69de29..c28b8c5 100644
 +		return (!effectiveDeadline.IsZero() && !time.Now().Before(effectiveDeadline)) ||
 +			(l.turnCtx != nil && errors.Is(l.turnCtx.Err(), context.DeadlineExceeded))
 +	}
++	guardOK := func() bool {
++		return l.c == nil || l.c.EvidenceGuardOK()
++	}
 +	taintLease := func() {
 +		if l.entry != nil {
 +			recordEntryFailureNonBlocking(l.entry, 0, true)
@@ -26346,7 +26411,7 @@ index e69de29..c28b8c5 100644
 +			l.c.mu.Unlock()
 +		}
 +	}
-+	if success && deadlineExpired() {
++	if success && (deadlineExpired() || !guardOK()) {
 +		success = false
 +	}
 +	if !success {
@@ -26365,7 +26430,7 @@ index e69de29..c28b8c5 100644
 +	if releaseEntry == nil && !l.holdsSlot {
 +		return
 +	}
-+	if success && !deadlineExpired() {
++	if success && !deadlineExpired() && guardOK() {
 +		lockCtx := context.Background()
 +		var cancelLock context.CancelFunc
 +		if !effectiveDeadline.IsZero() {
@@ -26374,7 +26439,7 @@ index e69de29..c28b8c5 100644
 +		}
 +		if reviewMu.LockContext(lockCtx) {
 +			drainCancelFailLocked()
-+			if !deadlineExpired() {
++			if !deadlineExpired() && guardOK() {
 +				releaseReviewWithSlotLocked(releaseEntry, l.holdsSlot)
 +				reviewMu.Unlock()
 +				return
@@ -26383,11 +26448,11 @@ index e69de29..c28b8c5 100644
 +			// releaseReviewWithSlotNonBlocking drops inFlight to 0.
 +			reviewMu.Unlock()
 +		}
-+		// Absolute turn deadline elapsed while waiting for reviewMu:
-+		// taint BEFORE releasing entry.inFlight.
++		// Absolute turn deadline elapsed or evidence guard invalidated before releasing
++		// entry.inFlight: taint BEFORE releasing inFlight.
 +		taintLease()
 +	} else if success {
-+		// Deadline elapsed between entry check and lock acquisition: taint before release.
++		// Deadline elapsed or evidence guard invalidated between entry check and lock acquisition.
 +		taintLease()
 +	}
 +	releaseReviewWithSlotNonBlocking(releaseEntry, l.holdsSlot)
@@ -26444,6 +26509,9 @@ index e69de29..c28b8c5 100644
 +	if c == nil {
 +		return
 +	}
++	if success && !c.EvidenceGuardOK() {
++		success = false
++	}
 +	c.mu.Lock()
 +	alreadyDone := c.handlerDone
 +	alreadyCommitted := c.reviewCommitted
@@ -26454,13 +26522,16 @@ index e69de29..c28b8c5 100644
 +		return
 +	}
 +	if alreadyDone {
-+		if !success && alreadyCommitted {
++		if (!success || !c.EvidenceGuardOK()) && alreadyCommitted {
 +			c.Taint()
 +		}
 +		return
 +	}
 +	if success {
 +		c.waitSettled()
++		if !c.EvidenceGuardOK() {
++			success = false
++		}
 +	}
 +	c.HandlerDone(success)
 +}
