@@ -9275,7 +9275,7 @@ index e69de29..356306e 100644
 +	return &copyResult, nil
 +}
 diff --git a/sdk/cliproxy/auth/preflight_execution_test.go b/sdk/cliproxy/auth/preflight_execution_test.go
-index e69de29..9613fcf 100644
+index e69de29..d8dff63 100644
 --- a/sdk/cliproxy/auth/preflight_execution_test.go
 +++ b/sdk/cliproxy/auth/preflight_execution_test.go
 @@ -0,0 +1,534 @@
@@ -9310,7 +9310,7 @@ index e69de29..9613fcf 100644
 +func TestPreflightReceiptProductionTransportTrust(t *testing.T) {
 +	// Proxy-owned controlled transports constructed via ControlledTransportForProxy MUST be trusted
 +	// and MUST NOT expose mutable *http.Transport to external callers.
-+	for _, proxyURL := range []string{"", "direct", "http://127.0.0.1:8080", "socks5://127.0.0.1:1080"} {
++	for _, proxyURL := range []string{"", "direct", "http://127.0.0.1:8080", "https://127.0.0.1:8443", "socks5://127.0.0.1:1080"} {
 +		rt, err := ControlledTransportForProxy(proxyURL)
 +		if err != nil || rt == nil {
 +			t.Fatalf("ControlledTransportForProxy(%q) failed: rt=%v err=%v", proxyURL, rt, err)
@@ -9322,8 +9322,8 @@ index e69de29..9613fcf 100644
 +			t.Fatalf("controlled transport for %q was rejected", proxyURL)
 +		}
 +	}
-+	// Unsupported https:// proxy (requires DialTLSContext) and malformed proxy URLs MUST fail closed.
-+	for _, badProxy := range []string{"https://127.0.0.1:8443", "ftp://127.0.0.1:21", "://bad"} {
++	// Unsupported proxy schemes (e.g. ftp://) and malformed proxy URLs MUST fail closed.
++	for _, badProxy := range []string{"ftp://127.0.0.1:21", "://bad"} {
 +		if rt, err := ControlledTransportForProxy(badProxy); err == nil || rt != nil {
 +			t.Fatalf("ControlledTransportForProxy(%q) escaped guard: rt=%v err=%v", badProxy, rt, err)
 +		}
@@ -9576,8 +9576,8 @@ index e69de29..9613fcf 100644
 +	origEnvFn := envProxyFunc
 +	defer func() { envProxyFunc = origEnvFn }()
 +
-+	// Rejected schemes (matching explicit ModeProxy): https:// proxy MUST fail closed with ErrUnavailable.
-+	for _, badProxy := range []string{"https://proxy.example:443", "ftp://proxy.example:21"} {
++	// Rejected schemes (matching explicit ModeProxy): unsupported schemes MUST fail closed with ErrUnavailable.
++	for _, badProxy := range []string{"ftp://proxy.example:21", "gopher://proxy.example:70"} {
 +		u, uerr := url.Parse(badProxy)
 +		if uerr != nil {
 +			t.Fatal(uerr)
@@ -9594,8 +9594,8 @@ index e69de29..9613fcf 100644
 +			t.Fatalf("ModeInherit RoundTrip(%q) = (%v, %v), want (nil, ErrUnavailable)", badProxy, respRT, errRT)
 +		}
 +	}
-+	// Allowed schemes (http, socks5, socks5h) and direct (nil) MUST pass.
-+	for _, goodProxy := range []string{"http://127.0.0.1:8080", "socks5://127.0.0.1:1080", "socks5h://127.0.0.1:1080"} {
++	// Allowed schemes (http, https, socks5, socks5h) and direct (nil) MUST pass.
++	for _, goodProxy := range []string{"http://127.0.0.1:8080", "https://127.0.0.1:8443", "socks5://127.0.0.1:1080", "socks5h://127.0.0.1:1080"} {
 +		u, uerr := url.Parse(goodProxy)
 +		if uerr != nil {
 +			t.Fatal(uerr)
@@ -9704,7 +9704,7 @@ index e69de29..9613fcf 100644
 +
 +	origEnvProxy := envProxyFunc
 +	envProxyFunc = func(*http.Request) (*url.URL, error) {
-+		return url.Parse("https://127.0.0.1:8443")
++		return url.Parse("ftp://127.0.0.1:2121")
 +	}
 +	t.Cleanup(func() { envProxyFunc = origEnvProxy })
 +
@@ -10534,10 +10534,10 @@ index 0000000..9187fd1
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport.go b/sdk/cliproxy/auth/preflight_transport.go
 new file mode 100644
-index 0000000..5ccb33c
+index 0000000..f82e107
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport.go
-@@ -0,0 +1,501 @@
+@@ -0,0 +1,538 @@
 +package auth
 +
 +import (
@@ -10624,7 +10624,7 @@ index 0000000..5ccb33c
 +		return proxyURL, err
 +	}
 +	switch strings.ToLower(proxyURL.Scheme) {
-+	case "http", "socks5", "socks5h":
++	case "http", "https", "socks5", "socks5h":
 +		return proxyURL, nil
 +	default:
 +		return nil, preflightreceipt.ErrUnavailable
@@ -10686,7 +10686,12 @@ index 0000000..5ccb33c
 +	if proxyURL == nil || targetAddr == "" || strings.ContainsAny(targetAddr, "\r\n \t") {
 +		return nil, preflightreceipt.ErrUnavailable
 +	}
-+	proxyAddr, errAddr := proxyDialAddr(proxyURL, "80")
++	isHTTPSProxy := strings.EqualFold(proxyURL.Scheme, "https")
++	defaultPort := "80"
++	if isHTTPSProxy {
++		defaultPort = "443"
++	}
++	proxyAddr, errAddr := proxyDialAddr(proxyURL, defaultPort)
 +	if errAddr != nil {
 +		return nil, errAddr
 +	}
@@ -10696,6 +10701,22 @@ index 0000000..5ccb33c
 +	}
 +	connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 +	defer cancel()
++	if isHTTPSProxy {
++		proxyTLS := tls.Client(conn, &tls.Config{
++			ServerName: proxyURL.Hostname(),
++			RootCAs:    controlledTransportRootCAs(),
++			MinVersion: tls.VersionTLS12,
++			NextProtos: []string{"http/1.1"},
++		})
++		hsCtx, hsCancel := context.WithTimeout(connectCtx, 10*time.Second)
++		hsErr := proxyTLS.HandshakeContext(hsCtx)
++		hsCancel()
++		if hsErr != nil {
++			_ = proxyTLS.Close()
++			return nil, hsErr
++		}
++		conn = proxyTLS
++	}
 +	if dl, ok := connectCtx.Deadline(); ok {
 +		_ = conn.SetDeadline(dl)
 +	}
@@ -10801,7 +10822,7 @@ index 0000000..5ccb33c
 +			switch strings.ToLower(p.Scheme) {
 +			case "socks5", "socks5h":
 +				return dialSOCKS5Context(ctx, p, network, addr, baseDialer)
-+			case "http":
++			case "http", "https":
 +				return dialHTTPConnectTunnel(ctx, p, addr, baseDialer)
 +			default:
 +				return nil, preflightreceipt.ErrUnavailable
@@ -10832,12 +10853,23 @@ index 0000000..5ccb33c
 +		if err != nil || host == "" {
 +			return nil, preflightreceipt.ErrUnavailable
 +		}
-+		rawConn, err := dialRaw(ctx, network, addr)
++		// Plaintext http:// requests forwarded via an https:// proxy invoke DialTLSContext with
++		// addr == proxyAddr (no upstream handshakeTLSCtxKey in ctx). Dial TCP directly to the proxy
++		// and establish verified TLS to the proxy itself rather than issuing a recursive CONNECT,
++		// then enforce non-TLS strict HTTP/1.1 framing since the proxy-to-origin hop is plaintext.
++		p, _ := ctx.Value(resolvedProxyCtxKey{}).(*url.URL)
++		isPlainHTTPViaHTTPSProxy := ctx.Value(handshakeTLSCtxKey{}) == nil && p != nil && strings.EqualFold(p.Scheme, "https")
++		var rawConn net.Conn
++		if isPlainHTTPViaHTTPSProxy {
++			rawConn, err = baseDialer.DialContext(ctx, network, addr)
++		} else {
++			rawConn, err = dialRaw(ctx, network, addr)
++		}
 +		if err != nil {
 +			return nil, err
 +		}
 +		nextProtos := []string{"http/1.1"}
-+		if h2Enabled {
++		if h2Enabled && !isPlainHTTPViaHTTPSProxy {
 +			nextProtos = []string{"h2", "http/1.1"}
 +		}
 +		trackedRaw, rawTLSEOF := preflightreceipt.NewRawTLSEOFTrackingConn(rawConn)
@@ -10858,6 +10890,9 @@ index 0000000..5ccb33c
 +			copyCS := cs
 +			slot.Store(&copyCS)
 +		}
++		if isPlainHTTPViaHTTPSProxy {
++			return preflightreceipt.NewStrictHTTP1FramingConn(tlsConn), nil
++		}
 +		if h2Enabled && cs.NegotiatedProtocol == "h2" {
 +			return tlsConn, nil
 +		}
@@ -10870,10 +10905,11 @@ index 0000000..5ccb33c
 +	}
 +	tr := &http.Transport{
 +		Proxy: func(req *http.Request) (*url.URL, error) {
-+			// HTTPS requests are handled via DialTLSContext (including HTTP CONNECT) so raw
++			// HTTPS requests are handled via DialTLSContext (including HTTP/HTTPS CONNECT) so raw
 +			// HTTP/1.1 upstream headers inside TLS always pass NewStrictHTTP1FramingTLSConn.
 +			if req != nil && req.URL != nil && strings.EqualFold(req.URL.Scheme, "http") {
-+				if p, _ := req.Context().Value(resolvedProxyCtxKey{}).(*url.URL); p != nil && strings.EqualFold(p.Scheme, "http") {
++				if p, _ := req.Context().Value(resolvedProxyCtxKey{}).(*url.URL); p != nil &&
++					(strings.EqualFold(p.Scheme, "http") || strings.EqualFold(p.Scheme, "https")) {
 +					return p, nil
 +				}
 +			}
@@ -10902,7 +10938,8 @@ index 0000000..5ccb33c
 +
 +// ControlledTransportForProxy returns a sealed proxy-owned http.RoundTripper bound strictly to
 +// OS system trust roots (never exposing *http.Transport) with raw HTTP/1.x response framing checks.
-+// Unsupported schemes such as https:// proxy fail closed.
++// Verified-TLS https://, http://, and socks5/socks5h proxies are supported; unsupported schemes
++// such as ftp:// fail closed.
 +func ControlledTransportForProxy(raw string) (http.RoundTripper, error) {
 +	trimmed := strings.TrimSpace(raw)
 +	h2Disabled := http2ClientDisabledForEnv(os.Getenv("GODEBUG"))
@@ -10933,7 +10970,7 @@ index 0000000..5ccb33c
 +		resolveProxy = nil
 +	case proxyutil.ModeProxy:
 +		switch setting.URL.Scheme {
-+		case "http":
++		case "http", "https":
 +			fixedURL := *setting.URL
 +			resolveProxy = func(*http.Request) (*url.URL, error) {
 +				u := fixedURL
@@ -11041,10 +11078,10 @@ index 0000000..5ccb33c
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport_tls_test.go b/sdk/cliproxy/auth/preflight_transport_tls_test.go
 new file mode 100644
-index 0000000..d67c598
+index 0000000..37fc728
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport_tls_test.go
-@@ -0,0 +1,388 @@
+@@ -0,0 +1,542 @@
 +//go:build preflight_test_roots
 +
 +package auth
@@ -11063,6 +11100,7 @@ index 0000000..d67c598
 +	"net"
 +	"net/http"
 +	"net/http/httptest"
++	"net/url"
 +	"os"
 +	"path/filepath"
 +	"strings"
@@ -11433,8 +11471,161 @@ index 0000000..d67c598
 +		}
 +	}
 +}
++
++func TestPreflightReceiptHTTPSProxyVerifiedTLSAndUntrustedRejection(t *testing.T) {
++	// Sol P2 #1 (PR #2280 R173): controlledPreflightTransport MUST support verified-TLS https://
++	// proxies (both explicit ProxyURL and HTTPS_PROXY/envProxyFunc) for https:// and http:// targets,
++	// while failing closed if the HTTPS proxy presents an untrusted certificate.
++	upstreamCert, upstreamLeaf := generateTestTLSCert(t, "chatgpt.com")
++	upstreamSrv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		w.Header().Set("Content-Type", "text/event-stream")
++		w.WriteHeader(http.StatusOK)
++		_, _ = io.WriteString(w, "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n")
++	}))
++	upstreamSrv.TLS = &tls.Config{
++		Certificates: []tls.Certificate{upstreamCert},
++		NextProtos:   []string{"http/1.1"},
++	}
++	upstreamSrv.StartTLS()
++	defer upstreamSrv.Close()
++
++	plainUpstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		w.Header().Set("Content-Type", "text/plain")
++		w.WriteHeader(http.StatusOK)
++		_, _ = io.WriteString(w, "PLAIN_OK")
++	}))
++	defer plainUpstream.Close()
++
++	proxyCert, proxyLeaf := generateTestTLSCert(t, "127.0.0.1")
++	untrustedProxyCert, _ := generateTestTLSCert(t, "127.0.0.1")
++
++	startTLSProxy := func(t *testing.T, cert tls.Certificate) string {
++		t.Helper()
++		rawLn, err := net.Listen("tcp", "127.0.0.1:0")
++		if err != nil {
++			t.Fatal(err)
++		}
++		tlsLn := tls.NewListener(rawLn, &tls.Config{
++			Certificates: []tls.Certificate{cert},
++			NextProtos:   []string{"http/1.1"},
++		})
++		t.Cleanup(func() { _ = tlsLn.Close() })
++		go func() {
++			for {
++				c, err := tlsLn.Accept()
++				if err != nil {
++					return
++				}
++				go func(client net.Conn) {
++					defer client.Close()
++					br := bufio.NewReader(client)
++					req, rerr := http.ReadRequest(br)
++					if rerr != nil {
++						return
++					}
++					if req.Method == http.MethodConnect {
++						back, derr := net.DialTimeout("tcp", req.Host, 5*time.Second)
++						if derr != nil {
++							_, _ = io.WriteString(client, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
++							return
++						}
++						defer back.Close()
++						_, _ = io.WriteString(client, "HTTP/1.1 200 Connection Established\r\n\r\n")
++						done := make(chan struct{}, 2)
++						go func() { _, _ = io.Copy(back, br); done <- struct{}{} }()
++						go func() { _, _ = io.Copy(client, back); done <- struct{}{} }()
++						<-done
++						return
++					}
++					// Forward plain HTTP request over TLS proxy.
++					outReq, _ := http.NewRequest(req.Method, req.RequestURI, req.Body)
++					resp, ferr := http.DefaultTransport.RoundTrip(outReq)
++					if ferr != nil {
++						_, _ = io.WriteString(client, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
++						return
++					}
++					defer resp.Body.Close()
++					body, _ := io.ReadAll(resp.Body)
++					_, _ = io.WriteString(client, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\n")
++					_, _ = client.Write(body)
++				}(c)
++			}
++		}()
++		return "https://" + rawLn.Addr().String()
++	}
++
++	trustedProxyURL := startTLSProxy(t, proxyCert)
++	untrustedProxyURL := startTLSProxy(t, untrustedProxyCert)
++
++	pool := x509.NewCertPool()
++	pool.AddCert(upstreamLeaf)
++	pool.AddCert(proxyLeaf)
++	restoreCA := RegisterControlledTestRootCAsForTest(pool)
++	defer restoreCA()
++
++	// 1. Explicit https:// proxy tunneling an https:// upstream succeeds and preserves verified upstream resp.TLS.
++	explicitRT, err := ControlledTransportForProxy(trustedProxyURL)
++	if err != nil {
++		t.Fatalf("ControlledTransportForProxy(%s): %v", trustedProxyURL, err)
++	}
++	req1, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, upstreamSrv.URL+"/v1/responses", strings.NewReader(`{}`))
++	resp1, err := explicitRT.RoundTrip(req1)
++	if err != nil {
++		t.Fatalf("explicit https:// proxy RoundTrip failed: %v", err)
++	}
++	b1, _ := io.ReadAll(resp1.Body)
++	_ = resp1.Body.Close()
++	if resp1.StatusCode != http.StatusOK || resp1.TLS == nil || !strings.Contains(string(b1), "response.completed") {
++		t.Fatalf("explicit https:// proxy unexpected response: status=%d tls=%v body=%q", resp1.StatusCode, resp1.TLS != nil, string(b1))
++	}
++
++	// 2. ModeInherit (HTTPS_PROXY=https://...) succeeds end-to-end.
++	origEnv := envProxyFunc
++	t.Cleanup(func() { envProxyFunc = origEnv })
++	parsedTrusted, _ := url.Parse(trustedProxyURL)
++	envProxyFunc = func(*http.Request) (*url.URL, error) { return parsedTrusted, nil }
++	inheritRT, err := ControlledTransportForProxy("")
++	if err != nil {
++		t.Fatalf("ControlledTransportForProxy(inherit): %v", err)
++	}
++	req2, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, upstreamSrv.URL+"/v1/responses", strings.NewReader(`{}`))
++	resp2, err := inheritRT.RoundTrip(req2)
++	if err != nil {
++		t.Fatalf("env https:// proxy RoundTrip failed: %v", err)
++	}
++	_, _ = io.ReadAll(resp2.Body)
++	_ = resp2.Body.Close()
++	if resp2.StatusCode != http.StatusOK || resp2.TLS == nil {
++		t.Fatalf("env https:// proxy unexpected response: status=%d tls=%v", resp2.StatusCode, resp2.TLS != nil)
++	}
++
++	// 3. Plaintext http:// target over verified https:// proxy succeeds without recursive CONNECT.
++	reqPlain, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, plainUpstream.URL+"/ping", nil)
++	respPlain, err := explicitRT.RoundTrip(reqPlain)
++	if err != nil {
++		t.Fatalf("plaintext http:// via https:// proxy failed: %v", err)
++	}
++	bPlain, _ := io.ReadAll(respPlain.Body)
++	_ = respPlain.Body.Close()
++	if respPlain.StatusCode != http.StatusOK || string(bPlain) != "PLAIN_OK" {
++		t.Fatalf("plaintext http:// via https:// proxy unexpected: status=%d body=%q", respPlain.StatusCode, string(bPlain))
++	}
++
++	// 4. Untrusted https:// proxy certificate MUST fail closed during proxy TLS handshake.
++	untrustedRT, err := ControlledTransportForProxy(untrustedProxyURL)
++	if err != nil {
++		t.Fatalf("ControlledTransportForProxy(untrusted): %v", err)
++	}
++	reqBad, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, upstreamSrv.URL+"/v1/responses", strings.NewReader(`{}`))
++	if respBad, errBad := untrustedRT.RoundTrip(reqBad); errBad == nil || respBad != nil {
++		if respBad != nil && respBad.Body != nil {
++			_ = respBad.Body.Close()
++		}
++		t.Fatalf("untrusted https:// proxy unexpectedly succeeded: resp=%v err=%v", respBad, errBad)
++	}
++}
 diff --git a/sdk/cliproxy/rtprovider.go b/sdk/cliproxy/rtprovider.go
-index ddbd342..bc1efb8 100644
+index ddbd342..8b39a1f 100644
 --- a/sdk/cliproxy/rtprovider.go
 +++ b/sdk/cliproxy/rtprovider.go
 @@ -6,6 +6,7 @@ import (
@@ -11452,7 +11643,7 @@ index ddbd342..bc1efb8 100644
 +
 +// PreflightRoundTripperFor implements coreauth.PreflightRoundTripperProvider.
 +// It returns a sealed proxy-owned RoundTripper (never exposing *http.Transport for mutation)
-+// and fails closed for unsupported proxy schemes (such as https://).
++// and fails closed for unsupported proxy schemes (such as ftp://).
 +func (p *defaultRoundTripperProvider) PreflightRoundTripperFor(auth *coreauth.Auth) http.RoundTripper {
 +	if auth == nil {
 +		return nil
@@ -11468,10 +11659,10 @@ index ddbd342..bc1efb8 100644
 +	return controlled
 +}
 diff --git a/sdk/cliproxy/rtprovider_test.go b/sdk/cliproxy/rtprovider_test.go
-index 8a29e48..8c01ee0 100644
+index 8a29e48..1d47e33 100644
 --- a/sdk/cliproxy/rtprovider_test.go
 +++ b/sdk/cliproxy/rtprovider_test.go
-@@ -20,3 +20,28 @@ func TestRoundTripperForDirectBypassesProxy(t *testing.T) {
+@@ -20,3 +20,35 @@ func TestRoundTripperForDirectBypassesProxy(t *testing.T) {
  		t.Fatal("expected direct transport to disable proxy function")
  	}
  }
@@ -11488,16 +11679,23 @@ index 8a29e48..8c01ee0 100644
 +	if _, exposed := rt1.(*http.Transport); exposed {
 +		t.Fatalf("PreflightRoundTripperFor exposed mutable *http.Transport")
 +	}
-+	bad := provider.PreflightRoundTripperFor(&coreauth.Auth{ProxyURL: "https://127.0.0.1:8443"})
++	httpsProxyRT := provider.PreflightRoundTripperFor(&coreauth.Auth{ProxyURL: "https://127.0.0.1:8443"})
++	if httpsProxyRT == nil {
++		t.Fatal("expected sealed RoundTripper for supported verified-TLS https:// proxy")
++	}
++	if _, exposed := httpsProxyRT.(*http.Transport); exposed {
++		t.Fatal("PreflightRoundTripperFor exposed mutable *http.Transport for https:// proxy")
++	}
++	bad := provider.PreflightRoundTripperFor(&coreauth.Auth{ProxyURL: "ftp://127.0.0.1:2121"})
 +	if bad == nil {
-+		t.Fatal("expected fail-closed RoundTripper for unsupported https:// proxy")
++		t.Fatal("expected fail-closed RoundTripper for unsupported ftp:// proxy")
 +	}
 +	req, err := http.NewRequest(http.MethodGet, "https://chatgpt.com/backend-api/codex/responses", nil)
 +	if err != nil {
 +		t.Fatalf("new request: %v", err)
 +	}
 +	if resp, errRT := bad.RoundTrip(req); errRT == nil || resp != nil {
-+		t.Fatalf("unsupported https:// proxy transport did not fail closed: resp=%v err=%v", resp, errRT)
++		t.Fatalf("unsupported ftp:// proxy transport did not fail closed: resp=%v err=%v", resp, errRT)
 +	}
 +}
 diff --git a/sdk/preflightreceipt/ancestor_flags_darwin.go b/sdk/preflightreceipt/ancestor_flags_darwin.go
@@ -12735,10 +12933,10 @@ index 0000000..df631bd
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..66f1ef1 100644
+index e69de29..a7cde4f 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20281 @@
+@@ -0,0 +1,20290 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -17148,7 +17346,9 @@ index e69de29..66f1ef1 100644
 +	case "codex.rate_limits", "codex.response.metadata", "response.metadata", "keepalive":
 +		for _, forbidden := range []string{
 +			"response", "error", "item", "item_id", "output_index", "content_index",
++			"summary_index", "annotation", "annotation_index",
 +			"text", "delta", "refusal", "part", "arguments", "input", "code", "call_id",
++			"transcript", "partial_image_b64", "partial_image_index",
 +		} {
 +			if _, present := evFields[forbidden]; present {
 +				c.taintStreamAnomaly()
@@ -24035,6 +24235,9 @@ index e69de29..66f1ef1 100644
 +		return isSHA256Hex(disk.LastResponseID) &&
 +			isValidReviewResponseIDs(disk.ResponseIDSHAs, disk.Requests, disk.LastResponseID) &&
 +			isOptionalSHA256Hex(disk.LastOutputSHA256)
++	}
++	if !disk.Tainted && disk.Finished-disk.Started > int64(MaxReviewDuration) {
++		return false
 +	}
 +	if disk.Requests > 0 && !reviewSessionPattern.MatchString(disk.Session) {
 +		return false
@@ -32640,22 +32843,26 @@ index e69de29..66f1ef1 100644
 +	if !published {
 +		job.state.CompareAndSwap(finalizeJobPending, finalizeJobAborted)
 +		if !entry.sealed && !entry.tainted {
-+			if pf := entry.pendingFailedTurnSeq.Load(); pf > entry.failedTurnSeq {
-+				entry.failedTurnSeq = pf
-+			}
-+			if job.turnSeq > entry.failedTurnSeq {
-+				entry.failedTurnSeq = job.turnSeq
-+			}
-+			latestPubSeq := uint64(0)
-+			if len(entry.publishedTurns) > 0 {
-+				latestPubSeq = entry.publishedTurns[len(entry.publishedTurns)-1].seq
-+			}
-+			entry.lastTurnFailed = entry.failedTurnSeq > latestPubSeq
-+			if rolledBack || entry.lastTurnFailed {
-+				err := entry.persistLocked()
-+				entry.rollbackExpectedSHA = ""
-+				if err != nil {
-+					entry.taintAndPersistLocked()
++			if entry.started > 0 && time.Now().UnixNano()-entry.started > int64(MaxReviewDuration) {
++				entry.taintAndPersistLocked()
++			} else {
++				if pf := entry.pendingFailedTurnSeq.Load(); pf > entry.failedTurnSeq {
++					entry.failedTurnSeq = pf
++				}
++				if job.turnSeq > entry.failedTurnSeq {
++					entry.failedTurnSeq = job.turnSeq
++				}
++				latestPubSeq := uint64(0)
++				if len(entry.publishedTurns) > 0 {
++					latestPubSeq = entry.publishedTurns[len(entry.publishedTurns)-1].seq
++				}
++				entry.lastTurnFailed = entry.failedTurnSeq > latestPubSeq
++				if rolledBack || entry.lastTurnFailed {
++					err := entry.persistLocked()
++					entry.rollbackExpectedSHA = ""
++					if err != nil {
++						entry.taintAndPersistLocked()
++					}
 +				}
 +			}
 +		}
@@ -33021,10 +33228,10 @@ index e69de29..66f1ef1 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..3d56bc0 100644
+index e69de29..382b84d 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,26578 @@
+@@ -0,0 +1,26674 @@
 +package preflightreceipt
 +
 +import (
@@ -59601,6 +59808,102 @@ index e69de29..3d56bc0 100644
 +	}
 +	if _, ok := inspectProducerReceiptDir(dir, launch, true); ok {
 +		t.Fatalf("inspectProducerReceiptDir marked contradictory requests>0 session=\"\" receipt reclaimable")
++	}
++
++	// Astra P2 #1 (PR #2280 R173): untainted unsealed complete=false receipt with
++	// finished_ns - started_ns > MaxReviewDuration contradicts Python's 2h window and MUST NOT
++	// be treated as a reclaimable producer receipt (preserving evidence), whereas a legitimately
++	// expired tainted=true producer receipt remains reclaimable.
++	expiredUntainted := ReviewReceipt{
++		Schema:         ReviewSchema,
++		Launch:         launch,
++		Session:        validSession,
++		Started:        started,
++		Finished:       started + int64(MaxReviewDuration) + int64(time.Minute),
++		Complete:       false,
++		Sealed:         false,
++		Tainted:        false,
++		Requests:       1,
++		Routes:         []string{"other"},
++		ResponseIDSHAs: []string{},
++	}
++	if isValidProducerReviewReceipt(expiredUntainted, launch) {
++		t.Fatalf("isValidProducerReviewReceipt accepted untainted complete=false exceeding MaxReviewDuration (requests=1)")
++	}
++	expiredUntaintedZero := expiredUntainted
++	expiredUntaintedZero.Requests = 0
++	expiredUntaintedZero.Session = ""
++	if isValidProducerReviewReceipt(expiredUntaintedZero, launch) {
++		t.Fatalf("isValidProducerReviewReceipt accepted untainted complete=false exceeding MaxReviewDuration (requests=0)")
++	}
++	expiredTainted := expiredUntainted
++	expiredTainted.Tainted = true
++	if !isValidProducerReviewReceipt(expiredTainted, launch) {
++		t.Fatalf("isValidProducerReviewReceipt rejected legitimately expired tainted=true receipt")
++	}
++	rawExpired, err := json.Marshal(expiredUntainted)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(filepath.Join(dir, "receipt.json"), rawExpired, 0600); err != nil {
++		t.Fatal(err)
++	}
++	for _, p := range []string{filepath.Join(dir, "producer.json"), filepath.Join(dir, "receipt.json"), dir} {
++		if err := os.Chtimes(p, oldTime, oldTime); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if _, ok := inspectProducerReceiptDir(dir, launch, true); ok {
++		t.Fatalf("inspectProducerReceiptDir marked untainted >2h complete=false receipt reclaimable")
++	}
++}
++
++func TestR211TelemetryEventsRejectTranscriptPartialImageAndAnnotationFields(t *testing.T) {
++	// Astra P2 #2 (PR #2280 R173): telemetry events MUST reject transcript, partial_image_b64,
++	// partial_image_index, annotation, annotation_index, and summary_index output fields.
++	root := filepath.Join(t.TempDir(), "receipts-r211-telemetry")
++	for idx, tc := range []struct {
++		evType string
++		extra  string
++	}{
++		{"keepalive", `"transcript":"hidden"`},
++		{"response.metadata", `"partial_image_b64":"AQID"`},
++		{"codex.response.metadata", `"partial_image_index":0`},
++		{"codex.rate_limits", `"annotation":{"type":"url_citation"}`},
++		{"keepalive", `"annotation_index":0`},
++		{"response.metadata", `"summary_index":0`},
++	} {
++		suffix := fmt.Sprintf("%04d", 2110+idx)
++		launch := "review-e2110001-2222-4333-8444-55555555" + suffix
++		session := "11111111-2222-4333-8444-55555555" + suffix
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", tc.extra, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", tc.extra, err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do %s: %v", tc.extra, err)
++		}
++		_, _ = io.Copy(io.Discard, resp.Body)
++		_ = resp.Body.Close()
++		var buf bytes.Buffer
++		buf.WriteString("event: " + tc.evType + "\ndata: {\"type\":\"" + tc.evType + "\"," + tc.extra + "}\n\n")
++		buf.WriteString("event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r211_" + suffix + "\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n")
++		observeStrictSSEForTest(col, buf.Bytes())
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++		if st := SealReview(root, launch, session); st == SealOK {
++			t.Fatalf("telemetry %s with %s unexpectedly sealed OK", tc.evType, tc.extra)
++		}
 +	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go

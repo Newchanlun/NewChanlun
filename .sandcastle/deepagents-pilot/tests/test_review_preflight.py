@@ -7237,3 +7237,52 @@ def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
         assert res_big["ok"] is False and res_big["http_status"] == 500, (case_name, res_big)
         assert res_big["error"]["class"] == "http_error_body_too_large", (case_name, res_big)
         assert elapsed < 2.0, (case_name, elapsed)
+
+
+def test_round_trip_http_rejects_telemetry_frames_with_transcript_partial_image_or_annotation(monkeypatch):
+    """Astra P2 #2 (PR #2280 R173): telemetry events must reject transcript, partial_image_b64,
+    partial_image_index, annotation, annotation_index, and summary_index fields."""
+    completed = (
+        b'data: {"type":"response.completed","response":{"id":"resp_r173","status":"completed",'
+        b'"model":"gpt-6.2-sol","output":[{"id":"msg_1","type":"message","role":"assistant",'
+        b'"status":"completed","content":[{"type":"output_text","text":"OK"}]}]}}\n\n'
+    )
+    for ev_type, extra in (
+        ("keepalive", '"transcript":"hidden"'),
+        ("response.metadata", '"partial_image_b64":"AQID"'),
+        ("codex.response.metadata", '"partial_image_index":0'),
+        ("codex.rate_limits", '"annotation":{"type":"url_citation"}'),
+        ("keepalive", '"annotation_index":0'),
+        ("response.metadata", '"summary_index":0'),
+    ):
+        payload = f'data: {{"type":"{ev_type}",{extra}}}\n\n'.encode("utf-8") + completed
+
+        class _FakeResp:
+            status = 200
+            headers = {"Content-Type": "text/event-stream"}
+
+            def __init__(self, body=payload):
+                self._body = body
+                self._sent = False
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, n=-1):
+                if self._sent:
+                    return b""
+                self._sent = True
+                return self._body
+
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _r=_FakeResp, **kw: _r())
+        res = preflight._round_trip_http(
+            "https://proxy.invalid",
+            KEY,
+            "gpt-6.2-sol",
+            f"preflight-r173-{ev_type}",
+            preflight.Deadline(5.0),
+        )
+        assert res["ok"] is False, (ev_type, extra, res)

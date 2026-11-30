@@ -604,6 +604,9 @@ _TELEMETRY_FORBIDDEN_KEYS = frozenset(
         "item_id",
         "output_index",
         "content_index",
+        "summary_index",
+        "annotation",
+        "annotation_index",
         "text",
         "delta",
         "refusal",
@@ -612,6 +615,9 @@ _TELEMETRY_FORBIDDEN_KEYS = frozenset(
         "input",
         "code",
         "call_id",
+        "transcript",
+        "partial_image_b64",
+        "partial_image_index",
     )
 )
 
