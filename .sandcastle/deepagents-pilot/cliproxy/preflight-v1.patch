@@ -5156,10 +5156,10 @@ index 85ae6d6..69a1d19 100644
 +}
 diff --git a/internal/runtime/executor/codex_executor_preflight_test.go b/internal/runtime/executor/codex_executor_preflight_test.go
 new file mode 100644
-index 0000000..03aa4aa
+index 0000000..fc9ee47
 --- /dev/null
 +++ b/internal/runtime/executor/codex_executor_preflight_test.go
-@@ -0,0 +1,1749 @@
+@@ -0,0 +1,1831 @@
 +package executor
 +
 +import (
@@ -6908,9 +6908,91 @@ index 0000000..03aa4aa
 +			t.Fatalf("cached replay items missing encrypted_content %q", encBlob)
 +		}
 +	})
++
++	t.Run("r162-preflight-zero-frame-eof-and-pre-terminal-scan-error-emit-chunk-err", func(t *testing.T) {
++		// Sol P2 (PR #2280 R161): holdTerminalUntilEOF must not swallow zero-frame EOF or
++		// pre-terminal scanner errors; both must deliver StreamChunk.Err (502 / scan error)
++		// so conductor bootstrap failover/502 handling runs normally on legacy preflight probes.
++		for _, tc := range []struct {
++			name        string
++			session     string
++			bodyFn      func() io.ReadCloser
++			wantStatus  int
++			wantErrText string
++		}{
++			{
++				name:       "zero-frame-eof-emits-502",
++				session:    "preflight-a1620001-2222-4333-8444-555555550001",
++				bodyFn:     func() io.ReadCloser { return io.NopCloser(strings.NewReader("")) },
++				wantStatus: http.StatusBadGateway,
++			},
++			{
++				name:    "pre-terminal-scan-error-emits-scan-err",
++				session: "preflight-a1620001-2222-4333-8444-555555550002",
++				bodyFn: func() io.ReadCloser {
++					return &preflightCodexErrReader{
++						data:    "",
++						readErr: errors.New("pre-terminal transport reset"),
++					}
++				},
++				wantErrText: "pre-terminal transport reset",
++			},
++		} {
++			t.Run(tc.name, func(t *testing.T) {
++				ctx, col, err := preflightreceipt.Begin(context.Background(), root, tc.session)
++				if err != nil {
++					t.Fatalf("Begin: %v", err)
++				}
++				ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++				if err != nil {
++					t.Fatalf("Start: %v", err)
++				}
++				t.Cleanup(func() {
++					ex.End()
++					col.Complete(false)
++					col.HandlerDone(false)
++				})
++				rt := preflightCodexTestRT{tlsState: tlsState, bodyFn: tc.bodyFn}
++				ctx = context.WithValue(ctx, "cliproxy.roundtripper", http.RoundTripper(rt))
++				res, execErr := exec.ExecuteStream(
++					ctx,
++					auth,
++					cliproxyexecutor.Request{
++						Model:   "gpt-6.2-sol",
++						Payload: []byte(`{"model":"gpt-6.2-sol","stream":true,"input":"hi"}`),
++					},
++					cliproxyexecutor.Options{
++						SourceFormat: sdktranslator.FormatOpenAIResponse,
++						Stream:       true,
++					},
++				)
++				if execErr != nil {
++					t.Fatalf("ExecuteStream returned immediate err: %v", execErr)
++				}
++				var gotErr error
++				for ch := range res.Chunks {
++					if ch.Err != nil {
++						gotErr = ch.Err
++					}
++				}
++				if gotErr == nil {
++					t.Fatalf("%s: expected StreamChunk.Err, got closed empty channel with nil error", tc.name)
++				}
++				if tc.wantStatus != 0 {
++					var sc interface{ StatusCode() int }
++					if !errors.As(gotErr, &sc) || sc.StatusCode() != tc.wantStatus {
++						t.Fatalf("%s: got err=%v, want status %d", tc.name, gotErr, tc.wantStatus)
++					}
++				}
++				if tc.wantErrText != "" && !strings.Contains(gotErr.Error(), tc.wantErrText) {
++					t.Fatalf("%s: got err=%q, want substring %q", tc.name, gotErr.Error(), tc.wantErrText)
++				}
++			})
++		}
++	})
 +}
 diff --git a/internal/runtime/executor/codex_executor_stream.go b/internal/runtime/executor/codex_executor_stream.go
-index 6074124..5eb0103 100644
+index 6074124..e70e98f 100644
 --- a/internal/runtime/executor/codex_executor_stream.go
 +++ b/internal/runtime/executor/codex_executor_stream.go
 @@ -3,10 +3,12 @@ package executor
@@ -7476,10 +7558,22 @@ index 6074124..5eb0103 100644
  				translatedLine = transformed
  			} else if bytes.HasPrefix(line, dataTag) {
  				data := bytes.TrimSpace(line[5:])
-@@ -541,11 +1048,101 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
+@@ -546,11 +1053,110 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
  				return
  			}
- 		}
+ 			helps.RecordAPIResponseError(ctx, e.cfg, errScan)
++			if holdTerminalUntilEOF {
++				if sawStrictTerminal {
++					failPostTerminal()
++				}
++				reporter.PublishFailure(ctx, errScan)
++				select {
++				case out <- cliproxyexecutor.StreamChunk{Err: errScan}:
++				case <-ctx.Done():
++				}
++				return
++			}
++		}
 +		if holdTerminalUntilEOF {
 +			if len(sseEventData) > 0 {
 +				joined := bytes.Trim(bytes.Join(sseEventData, []byte{'\n'}), " \t\r\n")
@@ -7499,20 +7593,6 @@ index 6074124..5eb0103 100644
 +				return
 +			}
 +		}
- 		if errScan := scanner.Err(); errScan != nil {
- 			if ctx.Err() != nil {
- 				return
- 			}
- 			helps.RecordAPIResponseError(ctx, e.cfg, errScan)
-+			if sawStrictTerminal {
-+				failPostTerminal()
-+				select {
-+				case out <- cliproxyexecutor.StreamChunk{Err: errScan}:
-+				case <-ctx.Done():
-+				}
-+				return
-+			}
-+		}
 +		if sawStrictTerminal {
 +			// Close and verify upstream body EOF BEFORE exposing response.completed downstream,
 +			// and coalesce terminal/trailing lines preserving SSE blank-line delimiters so a downstream
@@ -7520,9 +7600,7 @@ index 6074124..5eb0103 100644
 +			closeBody()
 +			if pc := preflightreceipt.From(ctx); pc != nil && !pc.UpstreamEOF() {
 +				failPostTerminal()
-+				return
-+			}
-+			if len(pendingStrictTerminal) > 0 {
++			} else if len(pendingStrictTerminal) > 0 {
 +				var merged cliproxyexecutor.StreamChunk
 +				if len(pendingStrictTerminal) == 1 {
 +					merged = pendingStrictTerminal[0]
@@ -7574,10 +7652,23 @@ index 6074124..5eb0103 100644
 +				cacheCodexReasoningReplayFromCompleted(replayScope, pendingReplayCompletedData)
 +				pendingReplayCompletedData = nil
 +			}
-+			return
++			if strictTerminalDelivered {
++				return
++			}
  		}
  		if emittedCount == 0 {
  			emptyErr := statusErr{code: http.StatusBadGateway, msg: "upstream stream closed before first payload"}
+ 			helps.RecordAPIResponseError(ctx, e.cfg, emptyErr)
+ 			reporter.PublishFailure(ctx, emptyErr)
++			if holdTerminalUntilEOF {
++				select {
++				case out <- cliproxyexecutor.StreamChunk{Err: emptyErr}:
++				case <-ctx.Done():
++				}
++			}
+ 			return
+ 		}
+ 		streamErr := newCodexIncompleteStreamError()
 diff --git a/internal/runtime/executor/codex_executor_terminal.go b/internal/runtime/executor/codex_executor_terminal.go
 index 6e513dd..d1065a6 100644
 --- a/internal/runtime/executor/codex_executor_terminal.go
@@ -12109,10 +12200,10 @@ index 0000000..ffbb01b
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..e6af3f1 100644
+index e69de29..accbd9e 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20000 @@
+@@ -0,0 +1,20027 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -30826,7 +30917,30 @@ index e69de29..e6af3f1 100644
 +			framingInvalid = true
 +		}
 +		if hasResponseBody && resp.ContentLength < 0 && !hasChunkedTE {
-+			framingInvalid = true
++			if resp.StatusCode == http.StatusResetContent {
++				// RFC 9110 §15.3.6: a close-delimited HTTP/1.1 205 Reset Content has neither
++				// Content-Length nor Transfer-Encoding and carries an empty body terminated by
++				// clean connection EOF (already verified on raw HTTP/1.1 by strictHTTP1FramingConn).
++				// Probe one byte so verified-empty 205 succeeds without calling Reject() on legacy
++				// preflight while non-empty or errored bodies fail closed (formal reviews still
++				// reject non-200 2xx below).
++				var probe [1]byte
++				n, rerr := resp.Body.Read(probe[:])
++				if n == 0 && errors.Is(rerr, io.EOF) {
++					closeErr := resp.Body.Close()
++					if closeErr != nil || hasForbiddenTrailer(resp.Trailer) {
++						framingInvalid = true
++					} else {
++						resp.Body = http.NoBody
++						resp.ContentLength = 0
++						hasResponseBody = false
++					}
++				} else {
++					framingInvalid = true
++				}
++			} else {
++				framingInvalid = true
++			}
 +		}
 +	}
 +	if !framingInvalid {
@@ -30902,7 +31016,7 @@ index e69de29..e6af3f1 100644
 +		if isOK {
 +			markEOF = c.MarkUpstreamEOF
 +		}
-+		resp.Body = &body{
++		wrapped := &body{
 +			ReadCloser:           resp.Body,
 +			resp:                 resp,
 +			finish:               finish,
@@ -30913,6 +31027,10 @@ index e69de29..e6af3f1 100644
 +			requireEOF:           true,
 +			taintOnIncompleteEOF: strict && isOK,
 +		}
++		if resp.Body == http.NoBody {
++			wrapped.sawEOF.Store(true)
++		}
++		resp.Body = wrapped
 +	}
 +	return resp, nil
 +}
@@ -32114,10 +32232,10 @@ index e69de29..e6af3f1 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..c71c19a 100644
+index e69de29..47d7105 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,25662 @@
+@@ -0,0 +1,25804 @@
 +package preflightreceipt
 +
 +import (
@@ -55973,6 +56091,28 @@ index e69de29..c71c19a 100644
 +				wire:    "HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
 +				wantErr: true,
 +			},
++			{
++				name:       "roundtrip_205_close_delimited_empty_ok",
++				suffix:     "e7",
++				strict:     false,
++				wire:       "HTTP/1.1 205 Reset Content\r\nConnection: close\r\n\r\n",
++				wantStatus: http.StatusResetContent,
++				wantErr:    false,
++			},
++			{
++				name:    "roundtrip_205_close_delimited_trailing_fail",
++				suffix:  "e8",
++				strict:  false,
++				wire:    "HTTP/1.1 205 Reset Content\r\nConnection: close\r\n\r\nx",
++				wantErr: true,
++			},
++			{
++				name:    "roundtrip_205_close_delimited_strict_still_rejected",
++				suffix:  "e9",
++				strict:  true,
++				wire:    "HTTP/1.1 205 Reset Content\r\nConnection: close\r\n\r\n",
++				wantErr: true,
++			},
 +		}
 +		for _, tc := range h1Cases {
 +			tlsCfg := &tls.Config{
@@ -56092,6 +56232,126 @@ index e69de29..c71c19a 100644
 +				if respH1.StatusCode != tc.wantStatus || len(bodyBytes) != 0 {
 +					t.Fatalf("h1 %s got status=%d body=%q, want status=%d empty body", tc.name, respH1.StatusCode, string(bodyBytes), tc.wantStatus)
 +				}
++			}
++		}
++
++		// Astra P2 #2 (PR #2280 R161): a verified-empty close-delimited HTTP/1.1 205 on a
++		// legacy preflight probe MUST NOT call Collector.Reject(), so a subsequent 200 retry
++		// in the same probe still publishes the route receipt.
++		{
++			retrySess := "preflight-e1200001-2222-4333-8444-5555555500ea"
++			ctx205, c205, err := Begin(context.Background(), root, retrySess)
++			if err != nil {
++				t.Fatalf("Begin 205-retry test: %v", err)
++			}
++			tlsCfg205 := &tls.Config{
++				Certificates: []tls.Certificate{{Certificate: [][]byte{h2DER}, PrivateKey: h2Key}},
++				NextProtos:   []string{"http/1.1"},
++			}
++			ln205, lnErr := tls.Listen("tcp", "127.0.0.1:0", tlsCfg205)
++			if lnErr != nil {
++				t.Fatal(lnErr)
++			}
++			srvDone205 := make(chan struct{})
++			go func() {
++				defer close(srvDone205)
++				for _, wire := range []string{
++					"HTTP/1.1 205 Reset Content\r\nConnection: close\r\n\r\n",
++					"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 4\r\nConnection: close\r\n\r\nok\r\n",
++				} {
++					conn, aErr := ln205.Accept()
++					if aErr != nil {
++						return
++					}
++					_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
++					br := bufio.NewReader(conn)
++					if req, rErr := http.ReadRequest(br); rErr == nil && req.Body != nil {
++						_, _ = io.Copy(io.Discard, req.Body)
++						_ = req.Body.Close()
++					}
++					_, _ = io.WriteString(conn, wire)
++					if tcConn, ok := conn.(*tls.Conn); ok {
++						_ = tcConn.CloseWrite()
++					}
++					_ = conn.Close()
++				}
++			}()
++			var handshook205 atomic.Pointer[tls.ConnectionState]
++			baseTr205 := &http.Transport{
++				DisableKeepAlives: true,
++				DialTLSContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
++					rawConn, dErr := (&net.Dialer{}).DialContext(ctx, network, ln205.Addr().String())
++					if dErr != nil {
++						return nil, dErr
++					}
++					tracked, rawEOF := NewRawTLSEOFTrackingConn(rawConn)
++					tlsConn := tls.Client(tracked, &tls.Config{
++						RootCAs:    h2Pool,
++						ServerName: "chatgpt.com",
++						NextProtos: []string{"http/1.1"},
++					})
++					if hErr := tlsConn.HandshakeContext(ctx); hErr != nil {
++						_ = rawConn.Close()
++						return nil, hErr
++					}
++					cs := tlsConn.ConnectionState()
++					handshook205.Store(&cs)
++					return NewStrictHTTP1FramingTLSConnWithRawEOF(tlsConn, rawEOF), nil
++				},
++			}
++			wrapRT := func(l *Execution) http.RoundTripper {
++				return &transport{
++					next: fakeTransport(func(req *http.Request) (*http.Response, error) {
++						resp, rerr := baseTr205.RoundTrip(req)
++						if rerr == nil && resp != nil && resp.TLS == nil {
++							if cs := handshook205.Load(); cs != nil {
++								copyCS := *cs
++								resp.TLS = &copyCS
++							}
++						}
++						return resp, rerr
++					}),
++					execution: l,
++				}
++			}
++			// Attempt 1: close-delimited empty 205 -> succeeds cleanly without Reject().
++			ctxA1, exA1, err := c205.Start(ctx205, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatal(err)
++			}
++			reqA1, _ := http.NewRequestWithContext(ctxA1, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{}`))
++			respA1, err := wrapRT(exA1).RoundTrip(reqA1)
++			if err != nil || respA1.StatusCode != http.StatusResetContent {
++				t.Fatalf("205-retry attempt 1 = (%v, %v), want 205 nil", respA1, err)
++			}
++			_ = respA1.Body.Close()
++			exA1.End()
++			// Attempt 2: 200 OK -> publishes legacy route receipt cleanly.
++			ctxA2, exA2, err := c205.Start(ctx205, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatal(err)
++			}
++			reqA2, _ := http.NewRequestWithContext(ctxA2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{}`))
++			respA2, err := wrapRT(exA2).RoundTrip(reqA2)
++			if err != nil || respA2.StatusCode != http.StatusOK {
++				t.Fatalf("205-retry attempt 2 = (%v, %v), want 200 nil", respA2, err)
++			}
++			_, _ = io.ReadAll(respA2.Body)
++			_ = respA2.Body.Close()
++			exA2.End()
++			c205.Complete(true)
++			c205.HandlerDone(true)
++			baseTr205.CloseIdleConnections()
++			_ = ln205.Close()
++			<-srvDone205
++			recPath := filepath.Join(root, retrySess, "receipt.json")
++			rawRec, rerr := os.ReadFile(recPath)
++			if rerr != nil {
++				t.Fatalf("expected legacy route receipt after close-delimited 205 + 200 retry: %v", rerr)
++			}
++			var parsedRec Receipt
++			if err := json.Unmarshal(rawRec, &parsedRec); err != nil || !parsedRec.Complete || len(parsedRec.Routes) == 0 {
++				t.Fatalf("unexpected legacy receipt after 205 retry: %s (%v)", string(rawRec), err)
 +			}
 +		}
 +

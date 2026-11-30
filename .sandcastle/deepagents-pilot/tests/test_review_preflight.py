@@ -6883,3 +6883,63 @@ def test_r156_early_hints_plus_401_status_line_crossing_header_budget_preserves_
     assert res["http_status"] == 401, res
     assert res["error"]["class"] == "http_error_body_protocol_error", res
     assert res["error"]["exception"] == "LineTooLong", res
+
+
+def test_r162_unkeyed_pending_item_withdrawn_in_in_progress_snapshot_rejected(monkeypatch):
+    """Astra P2 #1 (PR #2280 R161)：匿名 output_item.added 之后，非终态快照显式给出空数组或遗漏匿名项必须拒绝，不得随 response.incomplete 放行。"""
+    import io
+
+    class _Resp:
+        status = 200
+        headers = [("Content-Type", "text/event-stream")]
+
+        def __init__(self, body: bytes):
+            self._buf = io.BytesIO(body)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            return self._buf.read(n)
+
+    cases = [
+        (
+            "unkeyed_added_withdrawn_by_empty_in_progress_then_incomplete",
+            (
+                b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u1","status":"in_progress"}}\n\n'
+                b'event: response.output_item.added\ndata: {"type":"response.output_item.added","item":{"type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_u1","status":"in_progress","output":[]}}\n\n'
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_u1","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+            ),
+            False,
+        ),
+        (
+            "keyed_plus_unkeyed_added_withdrawn_by_keyed_only_in_progress",
+            (
+                b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u2","status":"in_progress"}}\n\n'
+                b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"m1","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                b'event: response.output_item.added\ndata: {"type":"response.output_item.added","item":{"type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_u2","status":"in_progress","output":[{"id":"m1","type":"message","role":"assistant","status":"in_progress","content":[]}]}}\n\n'
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_u2","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+            ),
+            False,
+        ),
+        (
+            "unkeyed_added_preserved_across_repeated_in_progress_then_incomplete",
+            (
+                b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u3","status":"in_progress"}}\n\n'
+                b'event: response.output_item.added\ndata: {"type":"response.output_item.added","item":{"type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+                b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_u3","status":"in_progress","output":[{"id":"m_anon","type":"message","role":"assistant","status":"in_progress","content":[]}]}}\n\n'
+                b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_u3","status":"in_progress","output":[{"id":"m_anon","type":"message","role":"assistant","status":"in_progress","content":[]}]}}\n\n'
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_u3","status":"incomplete","output":[{"id":"m_anon","type":"message","role":"assistant","status":"incomplete","content":[]}],"incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+            ),
+            True,
+        ),
+    ]
+    for name, body, want_ok in cases:
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=body, **kw: _Resp(_b))
+        res = preflight._round_trip_http("https://proxy.invalid", KEY, OPUS, f"preflight-r162-{name}", preflight.Deadline(5))
+        assert res["ok"] is want_ok, (name, res)

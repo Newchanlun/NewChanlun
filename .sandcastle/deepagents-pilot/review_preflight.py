@@ -2977,6 +2977,8 @@ def _round_trip_http(
             last_sequence_number: int | None = None
             saw_failed_output_item = False
             saw_unkeyed_pending_item = False
+            unkeyed_pending_count = 0
+            unmatched_unkeyed_pending = 0
             unkeyed_audio_open: set[tuple[int, str]] = set()
             unkeyed_audio_done: set[tuple[int, str]] = set()
             unkeyed_audio_data_hash: dict[int, _AudioHashState] = {}
@@ -3387,6 +3389,10 @@ def _round_trip_http(
                                                 idx_to_item_id,
                                             ) is None:
                                                 detail = "response.incomplete.output 遗漏已收尾输出项"
+                                            if detail is None and unkeyed_pending_count > 0:
+                                                inc_rem_unmatched = len(unmatched_items) - len(unkeyed_finalized_items)
+                                                if len(raw_output) < unkeyed_pending_count or inc_rem_unmatched < unmatched_unkeyed_pending:
+                                                    detail = "response.incomplete.output 遗漏进行中输出项"
                                             if detail is None:
                                                 req_stream_keys = (
                                                     {k for k, v in text_done_by_key.items() if v}
@@ -3802,6 +3808,8 @@ def _round_trip_http(
                                             unkeyed_finalized_items.append(
                                                 (_unkeyed_done_fingerprint(ev_item), ev_item.get("status"))
                                             )
+                                            if unmatched_unkeyed_pending > 0:
+                                                unmatched_unkeyed_pending -= 1
                                         if ev_item.get("status") == "incomplete" and ev_item.get("error") is None:
                                             if eff_id is not None:
                                                 incomplete_item_ids.add(eff_id)
@@ -3858,6 +3866,8 @@ def _round_trip_http(
                                             unkeyed_finalized_items.append(
                                                 (_unkeyed_done_fingerprint(ev_item), ev_item.get("status"))
                                             )
+                                            if unmatched_unkeyed_pending > 0:
+                                                unmatched_unkeyed_pending -= 1
                                 elif ev_type == "response.output_item.added":
                                     ev_item = event.get("item")
                                     if _output_item_has_invalid_structure(ev_item):
@@ -4205,6 +4215,11 @@ def _round_trip_http(
                                             pending_item_indices.add(eff_idx)
                                         else:
                                             saw_unkeyed_pending_item = True
+                                            unkeyed_pending_count += 1
+                                            unmatched_unkeyed_pending += 1
+                                            if unkeyed_pending_count > _MAX_TRACKED_CONTENT_PARTS:
+                                                detail = "SSE 未收尾输出项数量超过上限"
+                                                break
                                 elif ev_type in _TELEMETRY_EVENTS:
                                     if any(k in event for k in _TELEMETRY_FORBIDDEN_KEYS):
                                         detail = "SSE 元数据事件不得携带输出项或增量字段"
@@ -5044,6 +5059,9 @@ def _round_trip_http(
                                             unkeyed_audio_done.add(uk_key)
                                     elif ev_type not in _RESPONSE_LIFECYCLE_EVENTS:
                                         saw_unkeyed_pending_item = True
+                                        if unkeyed_pending_count == 0:
+                                            unkeyed_pending_count = 1
+                                            unmatched_unkeyed_pending = max(unmatched_unkeyed_pending, 1)
                                 if ev_type == "response.created":
                                     if lifecycle_phase != 0:
                                         detail = "SSE 流 response.created 顺序非法或重复"
@@ -5365,6 +5383,20 @@ def _round_trip_http(
                                                         done_item_ids.add(p_id)
                                             unkeyed_finalized_items.clear()
                                             unkeyed_done_call_ids.clear()
+                                    if not bad_snap and unkeyed_pending_count > 0:
+                                        snap_promoted_pos = {p_pos for p_pos, _ in (promoted or ())}
+                                        snap_free_items = [
+                                            it for p_pos, _, it in snap_unmatched_items if p_pos not in snap_promoted_pos
+                                        ]
+                                        if len(raw_inner["output"]) < unkeyed_pending_count or len(snap_free_items) < unmatched_unkeyed_pending:
+                                            detail = "非终态响应快照遗漏进行中输出项"
+                                            bad_snap = True
+                                        elif unmatched_unkeyed_pending > 0:
+                                            absorbed_pending = sum(
+                                                1 for it in snap_free_items
+                                                if not _output_item_has_failure(it) and it.get("status") != "completed"
+                                            )
+                                            unmatched_unkeyed_pending = max(0, unmatched_unkeyed_pending - absorbed_pending)
                                     if not bad_snap and not _unkeyed_snapshot_audio_satisfied(
                                         raw_inner["output"],
                                         unkeyed_audio_open,
