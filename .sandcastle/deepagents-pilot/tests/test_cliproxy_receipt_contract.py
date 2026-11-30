@@ -960,7 +960,7 @@ def test_route_from_host_receipt_accepts_relative_path_and_rejects_symlink_ances
     ) is None
 
 
-def test_receipt_readers_allow_execute_only_ancestor_and_handle_deep_json(tmp_path):
+def test_receipt_readers_allow_execute_only_ancestor_and_handle_deep_json(tmp_path, monkeypatch):
     """Astra P2 #3 & #4 (PR #2280 R61): 仅具遍历权限(0111)的祖先目录仍可打开私有收据根；
     低于 64 KiB 上限的深层嵌套畸形 JSON 须返回 None 而非抛出 RecursionError。"""
     import time
@@ -988,11 +988,17 @@ def test_receipt_readers_allow_execute_only_ancestor_and_handle_deep_json(tmp_pa
     }).encode("utf-8"))
     os.chmod(pf_path, 0o600)
 
-    # 1. Remove read bit on ancestor (0111 execute-only): reader must still traverse and verify private root.
+    # 1. Remove read bit on ancestor (0111 execute-only): reader must still traverse and verify private root,
+    # even on macOS Python builds that do not expose os.O_SEARCH.
     os.chmod(exec_only_parent, 0o111)
     try:
         got = log_mod.route_from_receipt(real_root, pf_session, since, 0)
         assert got == [("codex:gpt-6.2-sol", "chatgpt.com")]
+        if sys.platform == "darwin":
+            monkeypatch.delattr(os, "O_SEARCH", raising=False)
+            assert (log_mod._ancestor_open_flags() & log_mod._DARWIN_O_SEARCH) == log_mod._DARWIN_O_SEARCH
+            got_fallback = log_mod.route_from_receipt(real_root, pf_session, since, 0)
+            assert got_fallback == [("codex:gpt-6.2-sol", "chatgpt.com")]
     finally:
         os.chmod(exec_only_parent, 0o700)
 

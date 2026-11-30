@@ -10715,10 +10715,10 @@ index 0000000..b6553d0
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..e3a4f86 100644
+index e69de29..67013c6 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,18101 @@
+@@ -0,0 +1,18154 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12474,6 +12474,7 @@ index e69de29..e3a4f86 100644
 +type strictStreamTracker struct {
 +	responseID                string
 +	sawAnyFrame               bool
++	sawResponseCreated        bool
 +	hasLastEventSeqNum        bool
 +	lastEventSeqNum           int64
 +	sawCompleted              bool
@@ -12548,6 +12549,7 @@ index e69de29..e3a4f86 100644
 +	t.completedSubItemKeys = nil
 +	t.incompleteItemKeys = nil
 +	t.sawIncompleteItem = false
++	t.sawResponseCreated = false
 +	t.itemIndexByID = nil
 +	t.itemIDByIndex = nil
 +	t.itemKindByKey = nil
@@ -17856,6 +17858,14 @@ index e69de29..e3a4f86 100644
 +	}
 +	switch frame.evType {
 +	case "response.created", "response.queued", "response.in_progress":
++		if frame.evType == "response.created" {
++			if t.sawResponseCreated {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++			t.sawResponseCreated = true
++		}
 +		var seenSnapKeys map[string]struct{}
 +		if frame.hasRespOutput {
 +			if t.hasMaxOutputIndex && int64(len(frame.respItems)) <= t.maxOutputIndex {
@@ -22009,7 +22019,7 @@ index e69de29..e3a4f86 100644
 +	}
 +	_ = orig.Close()
 +	req.Body = io.NopCloser(bytes.NewReader(raw))
-+	decoded, ok := decodeCodexWireBody(raw, req.Header.Get("Content-Encoding"))
++	decoded, ok := decodeCodexWireBody(raw, req.Header.Values("Content-Encoding"))
 +	if !ok {
 +		return "", false
 +	}
@@ -23752,6 +23762,9 @@ index e69de29..e3a4f86 100644
 +		return fmt.Errorf("immediate parent directory %q must pre-exist without disallowed symlinks (missing multi-level ancestors are not auto-created): %w", parentOfRoot, ErrUnavailable)
 +	}
 +	defer func() { _ = parentFD.Close() }()
++	if syncErr := syncPinnedParentFD(parentFD, parentOfRoot); syncErr != nil {
++		return fmt.Errorf("immediate parent directory %q cannot be synced: %w", parentOfRoot, ErrUnavailable)
++	}
 +	var childSt unix.Stat_t
 +	fstatErr := unix.Fstatat(int(parentFD.Fd()), base, &childSt, unix.AT_SYMLINK_NOFOLLOW)
 +	runtime.KeepAlive(parentFD)
@@ -23782,6 +23795,14 @@ index e69de29..e3a4f86 100644
 +	}
 +	if accessErr := unix.Faccessat(rootFD, ".", unix.W_OK|unix.X_OK, unix.AT_EACCESS); accessErr != nil {
 +		return fmt.Errorf("existing receipt root %q is not writable by current user: %w", cleanRoot, ErrUnavailable)
++	}
++	if syncErr := unix.Fsync(rootFD); syncErr != nil {
++		return fmt.Errorf("existing receipt root %q cannot be synced: %w", cleanRoot, ErrUnavailable)
++	}
++	if syncDirFn != nil {
++		if syncErr := syncDirFn(cleanRoot); syncErr != nil {
++			return fmt.Errorf("existing receipt root %q cannot be synced: %w", cleanRoot, ErrUnavailable)
++		}
 +	}
 +	return nil
 +}
@@ -27323,8 +27344,40 @@ index e69de29..e3a4f86 100644
 +	return foundModel, seenModel && seenStream && streamTrue
 +}
 +
-+func decodeCodexWireBody(raw []byte, encoding string) ([]byte, bool) {
-+	switch strings.ToLower(strings.TrimSpace(encoding)) {
++func parseSingleCodexContentEncoding(headerValues []string) (string, bool) {
++	if len(headerValues) == 0 {
++		return "", true
++	}
++	if len(headerValues) == 1 && !strings.Contains(headerValues[0], ",") && strings.Trim(headerValues[0], " \t") == "" {
++		return "", true
++	}
++	var codings []string
++	for _, hdr := range headerValues {
++		for _, part := range strings.Split(hdr, ",") {
++			tok := strings.ToLower(strings.Trim(part, " \t"))
++			if tok == "" {
++				return "", false
++			}
++			codings = append(codings, tok)
++		}
++	}
++	if len(codings) != 1 {
++		return "", false
++	}
++	switch codings[0] {
++	case "identity", "gzip", "zstd":
++		return codings[0], true
++	default:
++		return "", false
++	}
++}
++
++func decodeCodexWireBody(raw []byte, headerValues []string) ([]byte, bool) {
++	encoding, ok := parseSingleCodexContentEncoding(headerValues)
++	if !ok {
++		return nil, false
++	}
++	switch encoding {
 +	case "", "identity":
 +		return raw, true
 +	case "zstd":
@@ -27386,7 +27439,7 @@ index e69de29..e3a4f86 100644
 +	}
 +	_ = orig.Close()
 +	req.Body = io.NopCloser(bytes.NewReader(raw))
-+	decoded, ok := decodeCodexWireBody(raw, req.Header.Get("Content-Encoding"))
++	decoded, ok := decodeCodexWireBody(raw, req.Header.Values("Content-Encoding"))
 +	if !ok {
 +		return ""
 +	}
@@ -28821,10 +28874,10 @@ index e69de29..e3a4f86 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..37f503b 100644
+index e69de29..51d385c 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,23219 @@
+@@ -0,0 +1,23304 @@
 +package preflightreceipt
 +
 +import (
@@ -52042,6 +52095,91 @@ index e69de29..37f503b 100644
 +		if elapsed := time.Since(expStart); elapsed > 2*time.Second {
 +			t.Fatalf("linear-time canonicalJSONNumber took %v on 200k-digit exponent, want < 2s", elapsed)
 +		}
++
++		// PR #2280 R140 dual-review Astra P1: multi-header Content-Encoding MUST be rejected consistently
++		// on BOTH inbound review model extraction and outbound Codex model extraction.
++		var gzBuf bytes.Buffer
++		gzw := gzip.NewWriter(&gzBuf)
++		_, _ = gzw.Write([]byte(`{"model":"gpt-6.2-sol","stream":true}`))
++		_ = gzw.Close()
++		gzPayload := gzBuf.Bytes()
++
++		inboundSingle := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8318/v1/responses", bytes.NewReader(gzPayload))
++		inboundSingle.Header.Add("Content-Encoding", "gzip")
++		if gotModel, ok := ExtractInboundReviewModel(inboundSingle); !ok || gotModel != "gpt-6.2-sol" {
++			t.Fatalf("single gzip Content-Encoding inbound = (%q, %v), want (gpt-6.2-sol, true)", gotModel, ok)
++		}
++		for _, hdrs := range [][]string{{"gzip", "br"}, {"identity", "gzip"}, {"gzip", "gzip"}, {"gzip", ""}} {
++			inMulti := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8318/v1/responses", bytes.NewReader(gzPayload))
++			for _, h := range hdrs {
++				inMulti.Header.Add("Content-Encoding", h)
++			}
++			if gotModel, ok := ExtractInboundReviewModel(inMulti); ok || gotModel != "" {
++				t.Fatalf("multi-header Content-Encoding %v inbound = (%q, %v), want rejected", hdrs, gotModel, ok)
++			}
++			outMulti := httptest.NewRequest(http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", bytes.NewReader(gzPayload))
++			for _, h := range hdrs {
++				outMulti.Header.Add("Content-Encoding", h)
++			}
++			if gotModel := codexOutboundModel(outMulti); gotModel != "" {
++				t.Fatalf("multi-header Content-Encoding %v outbound = %q, want empty", hdrs, gotModel)
++			}
++		}
++
++		// PR #2280 R140 dual-review Astra P2 #1: duplicate response.created within one response MUST be rejected,
++		// while omitting response.created remains valid.
++		st40DupCreated, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550082", "11111111-2222-4333-8444-555555559882", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_120_82","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.created", `{"type":"response.created","sequence_number":1,"response":{"id":"r_120_82","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.completed", `{"type":"response.completed","sequence_number":2,"response":{"id":"r_120_82","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m82","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++		})
++		if st40DupCreated != SealRejected {
++			t.Fatalf("duplicate response.created = %v, want SealRejected", st40DupCreated)
++		}
++
++		// PR #2280 R140 dual-review Sol+Astra P2: ValidateConfiguredRoot MUST verify parent (and existing leaf)
++		// directory fsync capability on BOTH absent-leaf and existing-leaf branches.
++		valBase := t.TempDir()
++		absentRoot := filepath.Join(valBase, "absent-receipts")
++		existRoot := filepath.Join(valBase, "exist-receipts")
++		if err := os.Mkdir(existRoot, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Chmod(existRoot, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := ValidateConfiguredRoot(absentRoot); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(absentRoot) healthy = %v, want nil", err)
++		}
++		if err := ValidateConfiguredRoot(existRoot); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(existRoot) healthy = %v, want nil", err)
++		}
++		origSyncVal := syncDirFn
++		syncDirFn = func(p string) error {
++			if p == valBase {
++				return errors.New("parent fsync unsupported")
++			}
++			return nil
++		}
++		if err := ValidateConfiguredRoot(absentRoot); err == nil {
++			syncDirFn = origSyncVal
++			t.Fatalf("ValidateConfiguredRoot(absentRoot) succeeded when parent sync failed, want error")
++		}
++		if err := ValidateConfiguredRoot(existRoot); err == nil {
++			syncDirFn = origSyncVal
++			t.Fatalf("ValidateConfiguredRoot(existRoot) succeeded when parent sync failed, want error")
++		}
++		syncDirFn = func(p string) error {
++			if p == existRoot {
++				return errors.New("leaf fsync unsupported")
++			}
++			return nil
++		}
++		if err := ValidateConfiguredRoot(existRoot); err == nil {
++			syncDirFn = origSyncVal
++			t.Fatalf("ValidateConfiguredRoot(existRoot) succeeded when existing leaf sync failed, want error")
++		}
++		syncDirFn = origSyncVal
 +	})
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go

@@ -68,9 +68,14 @@ def _is_allowed_darwin_os_symlink(path_str: str) -> bool:
     return target in (want, "/" + want)
 
 
+_DARWIN_O_SEARCH = 0x40100000  # macOS <sys/fcntl.h>: O_EXEC (0x40000000) | O_DIRECTORY (0x00100000)
+
+
 def _ancestor_open_flags() -> int:
     """祖先目录仅需遍历权限（execute-only 0711），不得要求读权限（Linux 用 O_PATH，macOS 用 O_SEARCH）。"""
     traversal = getattr(os, "O_PATH", 0) or getattr(os, "O_SEARCH", 0)
+    if not traversal and sys.platform == "darwin":
+        traversal = _DARWIN_O_SEARCH
     if traversal:
         return traversal | os.O_DIRECTORY | os.O_NOFOLLOW
     return os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW

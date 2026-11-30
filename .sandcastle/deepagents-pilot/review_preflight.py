@@ -2593,6 +2593,7 @@ def _round_trip_http(
             terminal, detail, status = None, "流在终态事件前结束", None
             has_response_dict = False
             seen_response_id: str | None = None
+            saw_response_created = False
             last_sequence_number: int | None = None
             saw_failed_output_item = False
             saw_unkeyed_pending_item = False
@@ -4483,6 +4484,11 @@ def _round_trip_http(
                                             unkeyed_done_call_ids.clear()
                                     if bad_snap:
                                         break
+                                if ev_type == "response.created":
+                                    if saw_response_created:
+                                        detail = "SSE 流出现重复 response.created 事件"
+                                        break
+                                    saw_response_created = True
                                 if ev_type in ("response.created", "response.queued", "response.in_progress") and not isinstance(raw_inner, dict):
                                     detail = "SSE 生命周期事件缺少合法 response 对象"
                                     break

@@ -5585,3 +5585,38 @@ def test_r140_run_bounded_nonblocking_drain_with_detached_grandchild_and_close_d
         assert res["ok"] is False and res["http_status"] == want_status, (name, res)
         assert res["error"]["class"] == "http_error_body_protocol_error", (name, res)
         assert res["error"]["class"] in preflight.PROTOCOL_VALUES, (name, res)
+
+
+def test_r141_duplicate_response_created_rejected_while_omitted_created_still_passes(monkeypatch):
+    """PR #2280 R140 双审 Astra P2 回归：同一响应流内拒绝第二个 response.created，同时保留省略 response.created 的兼容。"""
+    import io
+
+    class _Resp:
+        status = 200
+        headers = [("Content-Type", "text/event-stream")]
+
+        def __init__(self, data: bytes):
+            self._buf = io.BytesIO(data)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            return self._buf.read(n)
+
+    dup_created = (
+        b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_dc","status":"in_progress"}}\n\n'
+        b'event: response.created\ndata: {"type":"response.created","sequence_number":1,"response":{"id":"r_dc","status":"in_progress"}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","sequence_number":2,"response":{"id":"r_dc","status":"completed","output":[{"id":"m_dc","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=dup_created, **kw: _Resp(_p))
+    assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r141-dup-created", preflight.Deadline(5))["ok"] is False
+
+    omit_created = (
+        b'event: response.completed\ndata: {"type":"response.completed","sequence_number":0,"response":{"id":"r_oc","status":"completed","output":[{"id":"m_oc","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=omit_created, **kw: _Resp(_p))
+    assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r141-omit-created", preflight.Deadline(5))["ok"] is True
