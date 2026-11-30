@@ -11376,10 +11376,10 @@ index 0000000..b20f166
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..6e20887 100644
+index e69de29..82b11ab 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,19116 @@
+@@ -0,0 +1,19277 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -18577,11 +18577,140 @@ index e69de29..6e20887 100644
 +	return true
 +}
 +
++func (t *strictStreamTracker) verifyFinalizedAudioPayloads(canonKey string, parts []responseOutputContentPart) bool {
++	if canonKey == "" {
++		return true
++	}
++	byIdx := t.audioPayloadByPart[canonKey]
++	for cIdx, st := range byIdx {
++		if st == nil || (st.dataSHA == "" && st.trSHA == "") {
++			continue
++		}
++		matchesFinalized := func(p responseOutputContentPart) bool {
++			if p.Type != "output_audio" {
++				return false
++			}
++			if st.dataSHA != "" && (!p.HasAudioData || p.AudioDataSHA != st.dataSHA) {
++				return false
++			}
++			if st.trSHA != "" && (!p.HasAudioTranscript || p.AudioTranscriptSHA != st.trSHA) {
++				return false
++			}
++			return true
++		}
++		if cIdx >= 0 {
++			if int(cIdx) >= len(parts) || !matchesFinalized(parts[cIdx]) {
++				return false
++			}
++		} else {
++			matched := false
++			for _, p := range parts {
++				if matchesFinalized(p) {
++					matched = true
++					break
++				}
++			}
++			if !matched {
++				return false
++			}
++		}
++	}
++	return true
++}
++
++func (t *strictStreamTracker) recordSnapshotAudioPart(canonKey string, contentIdx int64, part responseOutputContentPart) bool {
++	if !t.recordPendingAudioPart(canonKey, contentIdx) {
++		return false
++	}
++	if canonKey == "" {
++		return true
++	}
++	if prevTag, exists := t.contentPartByItem[canonKey][contentIdx]; exists && strings.HasPrefix(prevTag, "audio:") {
++		if contentPartTag("output_audio", contentPartPayload(part)) != prevTag {
++			return false
++		}
++	}
++	if st := t.audioPayloadByPart[canonKey][contentIdx]; st != nil {
++		if st.dataSHA != "" && (!part.HasAudioData || part.AudioDataSHA != st.dataSHA) {
++			return false
++		}
++		if st.trSHA != "" && (!part.HasAudioTranscript || part.AudioTranscriptSHA != st.trSHA) {
++			return false
++		}
++	}
++	return true
++}
++
++func (t *strictStreamTracker) unkeyedFinalizedAudioSatisfied(candidates map[int64][]audioPartDigest) bool {
++	checked := make(map[int64]struct{}, len(t.unkeyedAudioDone))
++	for ak := range t.unkeyedAudioDone {
++		checked[ak.contentIdx] = struct{}{}
++	}
++	for cIdx := range checked {
++		st := t.unkeyedAudioPayload[cIdx]
++		_, doneData := t.unkeyedAudioDone[audioChannelKey{contentIdx: cIdx, channel: "audio"}]
++		_, doneTr := t.unkeyedAudioDone[audioChannelKey{contentIdx: cIdx, channel: "transcript"}]
++		matches := func(cand audioPartDigest) bool {
++			if st == nil {
++				return true
++			}
++			if doneData && st.dataSHA != "" && (!cand.hasData || cand.dataSHA != st.dataSHA) {
++				return false
++			}
++			if doneTr && st.trSHA != "" && (!cand.hasTranscript || cand.transcriptSHA != st.trSHA) {
++				return false
++			}
++			return true
++		}
++		matched := false
++		if cIdx >= 0 {
++			for _, cand := range candidates[cIdx] {
++				if matches(cand) {
++					matched = true
++					break
++				}
++			}
++		} else {
++			for _, list := range candidates {
++				for _, cand := range list {
++					if matches(cand) {
++						matched = true
++						break
++					}
++				}
++				if matched {
++					break
++				}
++			}
++		}
++		if !matched {
++			return false
++		}
++	}
++	return true
++}
++
 +func (t *strictStreamTracker) recordInitialAudioPart(canonKey string, contentIdx int64, part responseOutputContentPart, dataBytes []byte, transcript string) bool {
 +	if !t.recordPendingAudioPart(canonKey, contentIdx) {
 +		return false
 +	}
-+	if canonKey == "" || (!part.HasAudioData && !part.HasAudioTranscript) {
++	if canonKey == "" {
++		return true
++	}
++	if prevTag, exists := t.contentPartByItem[canonKey][contentIdx]; exists && strings.HasPrefix(prevTag, "audio:") {
++		if contentPartTag("output_audio", contentPartPayload(part)) != prevTag {
++			return false
++		}
++	}
++	if st := t.audioPayloadByPart[canonKey][contentIdx]; st != nil {
++		if st.dataSHA != "" && (!part.HasAudioData || part.AudioDataSHA != st.dataSHA) {
++			return false
++		}
++		if st.trSHA != "" && (!part.HasAudioTranscript || part.AudioTranscriptSHA != st.trSHA) {
++			return false
++		}
++	}
++	if !part.HasAudioData && !part.HasAudioTranscript {
 +		return true
 +	}
 +	st, ok := t.ensureAudioState(canonKey, contentIdx)
@@ -19474,6 +19603,11 @@ index e69de29..6e20887 100644
 +						}
 +					}
 +				} else {
++					if !t.verifyFinalizedAudioPayloads(canonKey, item.Content) {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
 +					for cIdx, part := range item.Content {
 +						var okPart bool
 +						if part.Type == "output_text" {
@@ -19482,7 +19616,7 @@ index e69de29..6e20887 100644
 +						} else if part.Type == "refusal" {
 +							okPart = t.recordSnapshotRefusal(canonKey, int64(cIdx), part.Refusal)
 +						} else if part.Type == "output_audio" {
-+							okPart = t.recordPendingAudioPart(canonKey, int64(cIdx))
++							okPart = t.recordSnapshotAudioPart(canonKey, int64(cIdx), part)
 +						} else {
 +							okPart = t.recordContentPart(canonKey, int64(cIdx), part.Type, "")
 +						}
@@ -20846,6 +20980,11 @@ index e69de29..6e20887 100644
 +								}
 +							}
 +						} else {
++							if !t.verifyFinalizedAudioPayloads(canonKey, item.Content) {
++								c.mu.Unlock()
++								c.taintStreamAnomaly()
++								return
++							}
 +							for cIdx, part := range item.Content {
 +								var okPart bool
 +								if part.Type == "output_text" {
@@ -20854,7 +20993,7 @@ index e69de29..6e20887 100644
 +								} else if part.Type == "refusal" {
 +									okPart = t.recordSnapshotRefusal(canonKey, int64(cIdx), part.Refusal)
 +								} else if part.Type == "output_audio" {
-+									okPart = t.recordPendingAudioPart(canonKey, int64(cIdx))
++									okPart = t.recordSnapshotAudioPart(canonKey, int64(cIdx), part)
 +								} else {
 +									okPart = t.recordContentPart(canonKey, int64(cIdx), part.Type, "")
 +								}
@@ -20978,6 +21117,28 @@ index e69de29..6e20887 100644
 +						c.taintStreamAnomaly()
 +						return
 +					}
++				}
++			}
++			if len(t.unkeyedAudioDone) > 0 {
++				cands := make(map[int64][]audioPartDigest)
++				for _, it := range frame.respItems {
++					if it.Type == "message" && it.Role == "assistant" {
++						for cIdx, p := range it.Content {
++							if p.Type == "output_audio" {
++								cands[int64(cIdx)] = append(cands[int64(cIdx)], audioPartDigest{
++									hasData:       p.HasAudioData,
++									dataSHA:       p.AudioDataSHA,
++									hasTranscript: p.HasAudioTranscript,
++									transcriptSHA: p.AudioTranscriptSHA,
++								})
++							}
++						}
++					}
++				}
++				if !t.unkeyedFinalizedAudioSatisfied(cands) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
 +				}
 +			}
 +			for k, finals := range t.toolPayloadFinalByItem {
@@ -30497,10 +30658,10 @@ index e69de29..6e20887 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..662db13 100644
+index e69de29..1775e73 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,24131 @@
+@@ -0,0 +1,24285 @@
 +package preflightreceipt
 +
 +import (
@@ -54385,11 +54546,165 @@ index e69de29..662db13 100644
 +				},
 +				want: SealRejected,
 +			},
++			// PR #2280 R150 dual-review Sol+Astra P1 & Astra P2:
++			{
++				name:   "r150_in_progress_tampered_audio_after_audio_done_then_restored_rejected",
++				suffix: "1501",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_150a","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"item_id":"m_150a","output_index":0,"content_index":0,"delta":"AQ=="}`},
++					{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"item_id":"m_150a","output_index":0,"content_index":0}`},
++					{"response.in_progress", `{"type":"response.in_progress","sequence_number":3,"response":{"id":"r_150a","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_150a","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","data":"Ag=="}]}]}}`},
++					{"response.output_item.done", `{"type":"response.output_item.done","sequence_number":4,"output_index":0,"item":{"id":"m_150a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQ=="}]}}`},
++					{"response.completed", `{"type":"response.completed","sequence_number":5,"response":{"id":"r_150a","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_150a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQ=="}]}]}}`},
++				},
++				want: SealRejected,
++			},
++			{
++				name:   "r150_in_progress_tampered_transcript_after_transcript_done_then_restored_rejected",
++				suffix: "1502",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_150b","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":1,"item_id":"m_150b","output_index":0,"content_index":0,"delta":"hi"}`},
++					{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":2,"item_id":"m_150b","output_index":0,"content_index":0,"transcript":"hi"}`},
++					{"response.in_progress", `{"type":"response.in_progress","sequence_number":3,"response":{"id":"r_150b","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_150b","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","transcript":"bye"}]}]}}`},
++					{"response.output_item.done", `{"type":"response.output_item.done","sequence_number":4,"output_index":0,"item":{"id":"m_150b","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hi"}]}}`},
++					{"response.completed", `{"type":"response.completed","sequence_number":5,"response":{"id":"r_150b","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_150b","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hi"}]}]}}`},
++				},
++				want: SealRejected,
++			},
++			{
++				name:   "r150_in_progress_omitted_audio_data_after_audio_done_rejected",
++				suffix: "1503",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_150c","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"item_id":"m_150c","output_index":0,"content_index":0,"delta":"AQ=="}`},
++					{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"item_id":"m_150c","output_index":0,"content_index":0}`},
++					{"response.in_progress", `{"type":"response.in_progress","sequence_number":3,"response":{"id":"r_150c","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_150c","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio"}]}]}}`},
++					{"response.completed", `{"type":"response.completed","sequence_number":4,"response":{"id":"r_150c","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_150c","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQ=="}]}]}}`},
++				},
++				want: SealRejected,
++			},
++			{
++				name:   "r150_in_progress_finalized_audio_with_open_transcript_growing_allowed",
++				suffix: "1504",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_150d","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"item_id":"m_150d","output_index":0,"content_index":0,"delta":"AQ=="}`},
++					{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"item_id":"m_150d","output_index":0,"content_index":0}`},
++					{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":3,"item_id":"m_150d","output_index":0,"content_index":0,"delta":"he"}`},
++					{"response.in_progress", `{"type":"response.in_progress","sequence_number":4,"response":{"id":"r_150d","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_150d","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","data":"AQ==","transcript":"hello"}]}]}}`},
++					{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":5,"item_id":"m_150d","output_index":0,"content_index":0,"delta":"llo"}`},
++					{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":6,"item_id":"m_150d","output_index":0,"content_index":0,"transcript":"hello"}`},
++					{"response.completed", `{"type":"response.completed","sequence_number":7,"response":{"id":"r_150d","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_150d","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQ==","transcript":"hello"}]}]}}`},
++				},
++				want: SealOK,
++			},
++			{
++				name:   "r150_in_progress_adds_transcript_after_content_part_done_froze_data_only_rejected",
++				suffix: "1505",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_150e","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"item_id":"m_150e","output_index":0,"content_index":0,"delta":"AQ=="}`},
++					{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"item_id":"m_150e","output_index":0,"content_index":0}`},
++					{"response.content_part.done", `{"type":"response.content_part.done","sequence_number":3,"item_id":"m_150e","output_index":0,"content_index":0,"part":{"type":"output_audio","data":"AQ=="}}`},
++					{"response.in_progress", `{"type":"response.in_progress","sequence_number":4,"response":{"id":"r_150e","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_150e","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","data":"AQ==","transcript":"forged"}]}]}}`},
++					{"response.completed", `{"type":"response.completed","sequence_number":5,"response":{"id":"r_150e","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_150e","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQ=="}]}]}}`},
++				},
++				want: SealRejected,
++			},
++			{
++				name:   "r150_non_canonical_Transcript_only_on_transcript_done_rejected",
++				suffix: "1506",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_150f","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":1,"item_id":"m_150f","output_index":0,"content_index":0,"delta":"hi"}`},
++					{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":2,"item_id":"m_150f","output_index":0,"content_index":0,"Transcript":"bye"}`},
++					{"response.completed", `{"type":"response.completed","sequence_number":3,"response":{"id":"r_150f","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_150f","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hi"}]}]}}`},
++				},
++				want: SealRejected,
++			},
++			{
++				name:   "r150_non_canonical_Transcript_only_on_output_audio_part_rejected",
++				suffix: "1507",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_150g","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.completed", `{"type":"response.completed","sequence_number":1,"response":{"id":"r_150g","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_150g","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","Transcript":"hi"},{"type":"output_text","text":"ok"}]}]}}`},
++				},
++				want: SealRejected,
++			},
++			{
++				name:   "r150_non_canonical_Data_only_on_output_audio_part_rejected",
++				suffix: "1508",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_150h","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.completed", `{"type":"response.completed","sequence_number":1,"response":{"id":"r_150h","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_150h","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","Data":"AQ=="},{"type":"output_text","text":"ok"}]}]}}`},
++				},
++				want: SealRejected,
++			},
 +		}
 +		for _, tc := range r149AudioCases {
 +			st, _ := runDone(t, "review-e1200001-2222-4333-8444-55555555"+tc.suffix, "11111111-2222-4333-8444-55555555"+tc.suffix, tc.events)
 +			if st != tc.want {
 +				t.Fatalf("r149 audio %s = %v, want %v", tc.name, st, tc.want)
++			}
++		}
++		// PR #2280 R150 Astra P2 #1: response.incomplete with explicit output MUST verify finalized
++		// unkeyed audio/transcript channels while remaining compatible with still-open unkeyed deltas.
++		for _, tc := range []struct {
++			name        string
++			suffix      string
++			events      [][2]string
++			wantTainted bool
++		}{
++			{
++				name:   "unkeyed_transcript_done_incomplete_text_only_taints",
++				suffix: "1509",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_150i","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":1,"delta":"hi"}`},
++					{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":2,"transcript":"hi"}`},
++					{"response.incomplete", `{"type":"response.incomplete","sequence_number":3,"response":{"id":"r_150i","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[{"id":"m_150i","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"only text"}]}]}}`},
++				},
++				wantTainted: true,
++			},
++			{
++				name:   "unkeyed_audio_done_incomplete_wrong_digest_taints",
++				suffix: "150a",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_150j","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"content_index":0,"delta":"AQ=="}`},
++					{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"content_index":0}`},
++					{"response.incomplete", `{"type":"response.incomplete","sequence_number":3,"response":{"id":"r_150j","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[{"id":"m_150j","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"Ag=="}]}]}}`},
++				},
++				wantTainted: true,
++			},
++			{
++				name:   "unkeyed_open_audio_incomplete_empty_output_untainted",
++				suffix: "150b",
++				events: [][2]string{
++					{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_150k","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"delta":"AQ=="}`},
++					{"response.incomplete", `{"type":"response.incomplete","sequence_number":2,"response":{"id":"r_150k","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[]}}`},
++				},
++				wantTainted: false,
++			},
++		} {
++			launch := "review-e1200001-2222-4333-8444-55555555" + tc.suffix
++			sess := "11111111-2222-4333-8444-55555555" + tc.suffix
++			_, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview %s: %v", tc.name, err)
++			}
++			for _, ev := range tc.events {
++				col.ValidateStrictEvent(ev[0], true, []byte(ev[1]))
++			}
++			col.Complete(false)
++			col.HandlerDone(true)
++			st := SealReview(root, launch, sess)
++			rec := readReviewReceiptFile(t, root, launch)
++			if rec.Tainted != tc.wantTainted || st == SealOK {
++				t.Fatalf("r150 incomplete %s = (st=%v, tainted=%v), want tainted=%v non-OK", tc.name, st, rec.Tainted, tc.wantTainted)
 +			}
 +		}
 +

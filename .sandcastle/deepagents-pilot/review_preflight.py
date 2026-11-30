@@ -459,7 +459,7 @@ def _utf8_len_exceeds(val: str, limit: int = _MAX_STRICT_IDENTITY_BYTES) -> bool
 _SSE_EVENT_SCHEMA_KEYS = frozenset({
     "type", "sequence_number", "response_id", "model", "error", "response", "message",
     "item", "item_id", "output_index", "content_index", "summary_index", "annotation", "annotation_index",
-    "text", "delta", "refusal", "part",
+    "text", "delta", "refusal", "part", "transcript",
     "arguments", "input", "code", "name", "call_id",
 })
 _SSE_RESPONSE_SCHEMA_KEYS = frozenset({"id", "model", "status", "error", "incomplete_details", "output"})
@@ -467,7 +467,7 @@ _SSE_ITEM_SCHEMA_KEYS = frozenset({
     "id", "type", "role", "phase", "status", "content", "summary", "response_id",
     "call_id", "name", "server_label", "container_id", "arguments", "input", "code", "action", "queries", "result", "error",
 })
-_SSE_CONTENT_PART_SCHEMA_KEYS = frozenset({"type", "text", "refusal", "annotations"})
+_SSE_CONTENT_PART_SCHEMA_KEYS = frozenset({"type", "text", "refusal", "annotations", "data", "transcript"})
 
 
 def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -785,10 +785,18 @@ def _audio_digest_matches(
     exp_t: str | None,
 ) -> bool:
     has_d, d_sha, has_t, t_sha = digest
-    if exp_d is not None and (not has_d or d_sha != exp_d):
-        return False
-    if exp_t is not None and (not has_t or t_sha != exp_t):
-        return False
+    if exp_d is not None:
+        if exp_d == "":
+            if has_d:
+                return False
+        elif not has_d or d_sha != exp_d:
+            return False
+    if exp_t is not None:
+        if exp_t == "":
+            if has_t:
+                return False
+        elif not has_t or t_sha != exp_t:
+            return False
     return True
 
 
@@ -1607,7 +1615,10 @@ def _item_matches_streamed_content(
                 return False
             check_audio_cidxs = tracked_audio_cidxs if (is_completed or not allow_snapshot_growth) else (set(ad_d) | set(at_d))
             for ac_idx in check_audio_cidxs:
-                exp_d, exp_t = _audio_expected_digests(ac_idx, ad_h, ad_d, at_h, at_d)
+                if is_completed or not allow_snapshot_growth:
+                    exp_d, exp_t = _audio_expected_digests(ac_idx, ad_h, ad_d, at_h, at_d)
+                else:
+                    exp_d, exp_t = ad_d.get(ac_idx), at_d.get(ac_idx)
                 if ac_idx >= 0:
                     if ac_idx >= len(content) or content[ac_idx].get("type") != "output_audio":
                         return False
@@ -3145,6 +3156,39 @@ def _round_trip_http(
                                                 )
                                                 if req_stream_keys - seen_stream_keys:
                                                     detail = "response.incomplete.output 遗漏已定稿内容项"
+                                            if detail is None and unkeyed_audio_done:
+                                                inc_audio_parts: dict[int, list[tuple[bool, str, bool, str]]] = {}
+                                                for _it in raw_output:
+                                                    if (
+                                                        isinstance(_it, dict)
+                                                        and _it.get("type") == "message"
+                                                        and _it.get("role") == "assistant"
+                                                        and isinstance(_it.get("content"), list)
+                                                    ):
+                                                        for _ac_idx, _ac_part in enumerate(_it["content"]):
+                                                            if isinstance(_ac_part, dict) and _ac_part.get("type") == "output_audio":
+                                                                inc_audio_parts.setdefault(_ac_idx, []).append(
+                                                                    _audio_part_digests(_ac_part)
+                                                                )
+                                                for _uk_cidx in {c_i for c_i, _ in unkeyed_audio_done}:
+                                                    _exp_d = (
+                                                        unkeyed_audio_data_done.get(_uk_cidx)
+                                                        if (_uk_cidx, "audio") in unkeyed_audio_done
+                                                        else None
+                                                    )
+                                                    _exp_t = (
+                                                        unkeyed_audio_tr_done.get(_uk_cidx)
+                                                        if (_uk_cidx, "transcript") in unkeyed_audio_done
+                                                        else None
+                                                    )
+                                                    _cands = (
+                                                        inc_audio_parts.get(_uk_cidx, ())
+                                                        if _uk_cidx >= 0
+                                                        else [d for dl in inc_audio_parts.values() for d in dl]
+                                                    )
+                                                    if not any(_audio_digest_matches(d, _exp_d, _exp_t) for d in _cands):
+                                                        detail = "response.incomplete.output 缺少或矛盾于已定稿无键音频载荷"
+                                                        break
                                 if detail is None and terminal == "response.completed":
                                     if saw_failed_output_item:
                                         detail = "SSE 流包含失败输出项"
@@ -3765,6 +3809,12 @@ def _round_trip_http(
                                                         break
                                                 elif ptype == "output_audio":
                                                     _ad_has, _ad_sha, _at_has, _at_sha = _audio_part_digests(part)
+                                                    _done_d = audio_data_done_by_key.get(skey_add, {}).get(c_idx)
+                                                    _done_t = audio_tr_done_by_key.get(skey_add, {}).get(c_idx)
+                                                    if not _audio_digest_matches((_ad_has, _ad_sha, _at_has, _at_sha), _done_d, _done_t):
+                                                        detail = "SSE output_item.added 音频载荷与已定稿通道冲突"
+                                                        bad_seed = True
+                                                        break
                                                     _exp_d, _exp_t = _audio_expected_digests(
                                                         c_idx,
                                                         audio_data_hash_by_key.get(skey_add, {}),
@@ -4194,6 +4244,11 @@ def _round_trip_http(
                                                         detail = "SSE content_part.added 出现在音频 part done 之后"
                                                         break
                                                     _ad_has, _ad_sha, _at_has, _at_sha = _audio_part_digests(part)
+                                                    _done_d = audio_data_done_by_key.get(skey, {}).get(ev_cidx)
+                                                    _done_t = audio_tr_done_by_key.get(skey, {}).get(ev_cidx)
+                                                    if not _audio_digest_matches((_ad_has, _ad_sha, _at_has, _at_sha), _done_d, _done_t):
+                                                        detail = "SSE content_part.added 音频载荷与已定稿通道冲突"
+                                                        break
                                                     _exp_d, _exp_t = _audio_expected_digests(
                                                         ev_cidx,
                                                         audio_data_hash_by_key.get(skey, {}),
@@ -4299,10 +4354,8 @@ def _round_trip_http(
                                                     if not _audio_digest_matches((_ad_has, _ad_sha, _at_has, _at_sha), _exp_d, _exp_t):
                                                         detail = "SSE output_audio content_part.done 载荷与增量不一致"
                                                         break
-                                                    if _ad_has:
-                                                        audio_data_done_by_key.setdefault(skey, {})[ev_cidx] = _ad_sha
-                                                    if _at_has:
-                                                        audio_tr_done_by_key.setdefault(skey, {})[ev_cidx] = _at_sha
+                                                    audio_data_done_by_key.setdefault(skey, {})[ev_cidx] = _ad_sha if _ad_has else ""
+                                                    audio_tr_done_by_key.setdefault(skey, {})[ev_cidx] = _at_sha if _at_has else ""
                                                     audio_done_by_key.setdefault(skey, {})[(ev_cidx, "part")] = True
                                                 elif ptype == "reasoning_text":
                                                     if not _record_reasoning_part_stream(skey, ev_cidx, "done", part["text"], *reasoning_content_maps):
