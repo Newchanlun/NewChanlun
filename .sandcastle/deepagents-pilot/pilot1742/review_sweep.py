@@ -67,7 +67,7 @@ class ResumeRun(NamedTuple):
 
 
 Rows = list[tuple[int, int, str, str]]
-Spawn = Callable[[int, int, str, Path, ResumeRun | None], int]
+Spawn = Callable[[int, int, str, Path, ResumeRun | None, str], int]
 Sync = Callable[[int, str, str], None]
 LAUNCH_BACKOFF_SECONDS = 600
 # 限流退避：最近 RATE_LIMIT_RUNS 个已完结的审查 run 都有 reviewer 以 failure_code=rate_limited 失败时，自最后一个完结起
@@ -575,13 +575,15 @@ class GhCli:
 
 
 def run_review_command(number: int, attempt: int, head: str, private_key: Path,
-                       resume: ResumeRun | None = None) -> list[str]:
+                       resume: ResumeRun | None = None, *, base: str | None = None) -> list[str]:
     command = [sys.executable, "-m", "pilot1742.review_sweep", "run-review", "--pr", str(number),
                "--attempt", str(attempt), "--expect-head", head, "--private-key", str(private_key)]
     if resume is not None:
         command += _resume_args(resume)
         if resume.controller_code_head is not None:
             command += ["--registered-controller", resume.controller_code_head]
+    elif base is not None:
+        command += ["--expect-base", base]
     return command
 
 
@@ -744,9 +746,10 @@ class Sweep:
             return False
         return True
 
-    def _launch(self, number: int, head: str, attempt: int, *, resume: ResumeRun | None = None) -> int:
+    def _launch(self, number: int, head: str, attempt: int, *, base: str, resume: ResumeRun | None = None) -> int:
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-        return self.spawn(number, attempt, head, self.folder / "logs" / f"p{number}-{head[:12]}-a{attempt}.log", resume)
+        return self.spawn(number, attempt, head, self.folder / "logs" / f"p{number}-{head[:12]}-a{attempt}.log",
+                          resume, base)
 
     def _resume_once(self, number: int, head: str, target: dict, action: str) -> tuple[str, dict | None]:
         attempt = target["attempt"]
@@ -773,7 +776,8 @@ class Sweep:
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         # 派发先登记冷却，覆盖子进程认领前异常退出和被杀；这不是 .resumes 的执行认领。
         _save(dispatch, {"retry_at": self.now().timestamp() + LAUNCH_BACKOFF_SECONDS})
-        return f"resume-{action}", {"pid": self._launch(number, head, attempt, resume=resume), "attempt": attempt}
+        return f"resume-{action}", {"pid": self._launch(number, head, attempt, base=resume.base_sha, resume=resume),
+                                    "attempt": attempt}
 
     def decide(self, pr: dict[str, Any], busy: set[int], running: int, *,
                confirmed_publication: tuple[str, int, str] | None = None) -> tuple[str, dict | None]:
@@ -859,7 +863,7 @@ class Sweep:
             return "launch-backoff", None
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         marker.write_text(str(time.time()))
-        return "launch", {"pid": self._launch(number, head, attempt), "attempt": attempt}
+        return "launch", {"pid": self._launch(number, head, attempt, base=base), "attempt": attempt}
 
     def tick(self) -> list[dict[str, Any]]:
         actions: list[dict[str, Any]] = []
@@ -1287,10 +1291,11 @@ def serve_round(private_key: Path, *, auto_merge: bool = False, max_running: int
 
 
 def spawner(private_key: Path) -> Spawn:
-    def spawn(number: int, attempt: int, head: str, log: Path, resume: ResumeRun | None) -> int:
+    def spawn(number: int, attempt: int, head: str, log: Path, resume: ResumeRun | None, base: str) -> int:
         log.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with open(log, "ab", opener=lambda p, f: os.open(p, f, 0o600)) as out:
-            return subprocess.Popen(run_review_command(number, attempt, head, private_key, resume), stdin=subprocess.DEVNULL,
+            return subprocess.Popen(run_review_command(number, attempt, head, private_key, resume, base=base),
+                                    stdin=subprocess.DEVNULL,
                                     stdout=out, stderr=out, start_new_session=True,
                                     cwd=Path(__file__).resolve().parents[1]).pid
     return spawn
@@ -1318,31 +1323,31 @@ def _durable_resume_reconcile(folder: Path, number: int, head: str, attempt: int
 
 
 def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
-    """子进程入口：复核冻结 head 和原生 auto-merge，未确认安全时不登记也不续发。"""
+    """子进程入口：复核冻结坐标和原生 auto-merge，未确认安全时不登记也不续发。"""
     parser = argparse.ArgumentParser(prog="pilot1742.review_sweep run-review")
     parser.add_argument("--pr", required=True, type=int)
     parser.add_argument("--attempt", required=True, type=int)
     parser.add_argument("--expect-head", required=True)
     parser.add_argument("--private-key", required=True, type=Path)
-    parser.add_argument("--expect-base", help="续跑绑定的完整 base SHA")
+    parser.add_argument("--expect-base", required=True, help="调度时核对的完整 base SHA")
     parser.add_argument("--expect-run-id", help="续跑绑定的既有 run UUID")
     parser.add_argument("--registered-controller", help="调度器登记的原 controller SHA，用于绑定确定性拒绝记录")
     parser.add_argument("--publish-only", action="store_true", help="只补发绑定 run 的完工结论")
     args = parser.parse_args(argv)
-    if bool(args.expect_base) != bool(args.expect_run_id) or (args.publish_only and not args.expect_run_id):
+    if args.publish_only and not args.expect_run_id:
         parser.error("续跑须同时绑定 --expect-base 与 --expect-run-id")
     if args.registered_controller is not None and not args.expect_run_id:
         parser.error("--registered-controller 只用于绑定 run 的续跑")
-    if args.expect_run_id is not None:
-        try:
+    try:
+        external_review.parse_sha(args.expect_base)
+        if args.expect_run_id is not None:
             folder = STATE_ROOT / "sweep"
             marker = _resume_marker(folder, args.expect_run_id)
             external_review.parse_sha(args.expect_head)
-            external_review.parse_sha(args.expect_base)
             if args.registered_controller is not None:
                 external_review.parse_sha(args.registered_controller)
-        except (IdentityError, ValueError) as error:
-            parser.error(str(error))
+    except (IdentityError, ValueError) as error:
+        parser.error(str(error))
     github = github or GhCli()
     mounts: dict[int, str | None] = {args.pr: None}
     try:
@@ -1372,7 +1377,7 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
     command = ["review-pr", "--pr", str(args.pr), "--attempt", str(args.attempt),
                "--expect-head", args.expect_head, "--private-key", str(args.private_key), "--require-non-draft"]
     if args.expect_run_id is None:
-        return external_review.main([*command, "--create-only"])
+        return external_review.main([*command, "--expect-base", args.expect_base, "--create-only"])
 
     resume = ResumeRun(args.expect_base, args.expect_run_id, args.publish_only, args.registered_controller)
     already_claimed = marker.exists()

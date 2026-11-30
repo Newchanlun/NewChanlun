@@ -190,7 +190,8 @@ def test_sweep_review_uses_configured_reviewer_identity(tmp_path, monkeypatch):
             return module.OpenPullInventory([{"number": 1810, "head": {"sha": "a" * 40}, "auto_merge": None}], {})
         def allow_auto_merge(self):
             return False
-    argv = ["--pr", "1810", "--attempt", "1", "--expect-head", "a" * 40, "--private-key", str(KEY)]
+    argv = ["--pr", "1810", "--attempt", "1", "--expect-head", "a" * 40, "--expect-base", "b" * 40,
+            "--private-key", str(KEY)]
     assert review_sweep.run_review(argv, GitHub()) == 2
     monkeypatch.setattr(module, "IDENTITY_CONFIG", write(tmp_path, REVIEWER))
     assert review_sweep.run_review(argv, GitHub()) == 2

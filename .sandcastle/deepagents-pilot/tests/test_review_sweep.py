@@ -98,18 +98,18 @@ class Host:
     def __init__(self, lane, *, run=True):
         self.lane, self.run, self.rows, self.spawned, self.next_pid = lane, run, [], [], 4000
 
-    def spawn(self, number, attempt, head, log, resume=None):
+    def spawn(self, number, attempt, head, log, resume, base):
         self.next_pid += 1
         self.spawned.append((number, attempt, head))
         if self.run:
             if resume is None:
-                self.lane.review_pr(number, attempt)
+                self.lane.review_pr(number, attempt, expected_head_sha=head, expected_base_sha=base)
             else:
                 self.lane.review_pr(number, attempt, expected_head_sha=head, expected_base_sha=resume.base_sha,
                                     expected_run_id=resume.run_id, publish_only=resume.publish_only)
         else:
             self.rows.append((self.next_pid, self.next_pid, "S",
-                              " ".join(module.run_review_command(number, attempt, head, "/k", resume=resume)[1:])))
+                              " ".join(module.run_review_command(number, attempt, head, "/k", resume=resume, base=base)[1:])))
         return self.next_pid
 
 
@@ -156,9 +156,9 @@ def test_sweep_freeze_drift_only_on_main_leaves_no_stale_registration_and_launch
     freeze = lane._frozen
     exits = []
 
-    def spawn(number, attempt, expected, log, resume):
+    def spawn(number, attempt, expected, log, resume, base):
         assert expected == head and resume is None
-        cmd = module.run_review_command(number, attempt, expected, "/k", resume)
+        cmd = module.run_review_command(number, attempt, expected, "/k", resume, base=base)
         exits.append(module.run_review(cmd[4:], github))
         return 4000
 
@@ -485,7 +485,7 @@ def test_missing_objects_wait_for_owner_sync(lane):
 
 
 def test_reviewer_identity_rejects_other_prs_zombies_and_unrelated_commands():
-    command = " ".join(module.run_review_command(5, 1, "a" * 40, "/k")[1:])
+    command = " ".join(module.run_review_command(5, 1, "a" * 40, "/k", base="c" * 40)[1:])
     assert reviewing([(42, 42, "S", command)]) == {5}
     assert reviewing([(42, 42, "Z", command)]) == set()
     assert reviewing([(42, 42, "S", command.replace("--pr 5 ", "--pr 50 "))]) == {50}
@@ -504,13 +504,15 @@ def test_run_review_refuses_when_head_moved(monkeypatch):
             return module.OpenPullInventory([{"number": 5, "head": {"sha": "b" * 40}, "auto_merge": None}], {})
         def allow_auto_merge(self):
             return False
-    assert module.run_review(["--pr", "5", "--attempt", "1", "--expect-head", "a" * 40, "--private-key", "/k"],
+    assert module.run_review(["--pr", "5", "--attempt", "1", "--expect-head", "a" * 40, "--expect-base", "c" * 40,
+                              "--private-key", "/k"],
                              GitHub()) == 3
     assert called == []
-    assert module.run_review(["--pr", "5", "--attempt", "1", "--expect-head", "b" * 40, "--private-key", "/k"],
+    assert module.run_review(["--pr", "5", "--attempt", "1", "--expect-head", "b" * 40, "--expect-base", "c" * 40,
+                              "--private-key", "/k"],
                              GitHub()) == 0
     assert called == [["review-pr", "--pr", "5", "--attempt", "1", "--expect-head", "b" * 40, "--private-key", "/k",
-                       "--require-non-draft", "--create-only"]]
+                       "--require-non-draft", "--expect-base", "c" * 40, "--create-only"]]
 
 
 def test_head_advance_between_child_admission_and_external_review_does_not_register(lane, monkeypatch):
@@ -525,7 +527,9 @@ def test_head_advance_between_child_admission_and_external_review_does_not_regis
     monkeypatch.setattr(ext, "GitHubAppClient", lambda *a, **k: nullcontext(SimpleNamespace(verify=advance_on_app_verify)))
     monkeypatch.setattr(ext, "ReviewGateway", lambda _: lane.gateway)
     monkeypatch.setattr(ext, "ExternalReview", lambda _: lane)
-    assert module.run_review(["--pr", "1810", "--attempt", "1", "--expect-head", expected, "--private-key", "/k"],
+    assert module.run_review(["--pr", "1810", "--attempt", "1", "--expect-head", expected,
+                              "--expect-base", lane.gateway.pr["base"]["sha"],
+                              "--private-key", "/k"],
                              github) == 2
     assert lane.status(1810) == [] and lane.gateway.sent == []
     assert not (lane.state_root / "runs/launches").exists()
@@ -547,7 +551,8 @@ def test_draft_at_app_handoff_refuses_sweep_without_spending_resume(lane, monkey
             target = runs[0]["target"]
             resume = module.ResumeRun(target["base_sha"], target["run_id"], work == "publish",
                                       target["controller_code_head"])
-        cmd = module.run_review_command(1810, 1, lane.gateway.pr["head"]["sha"], "/k", resume)
+        cmd = module.run_review_command(1810, 1, lane.gateway.pr["head"]["sha"], "/k", resume,
+                                        base=lane.gateway.pr["base"]["sha"])
         assert module.run_review(cmd[4:], github) == 2
     assert lane.status(1810) == runs and lane.gateway.sent == sent
     assert not list((lane.state_root / "sweep").glob("*.resumes"))
@@ -589,6 +594,7 @@ def test_run_review_rechecks_native_auto_merge_before_review_or_resume(lane, mon
     called = []
     monkeypatch.setattr(module.external_review, "main", lambda argv: called.append(argv) or 0)
     assert module.run_review(["--pr", "1810", "--attempt", "2", "--expect-head", lane.gateway.pr["head"]["sha"],
+                              "--expect-base", lane.gateway.pr["base"]["sha"],
                               "--private-key", "/k"], github) == 3
     assert called == [] and github.calls == (
         [("disable", 1810), ("disable", 1811)] if obstacle.startswith("other-head") else [("disable", 1810)])
@@ -603,7 +609,8 @@ def test_child_withdraws_listed_mounts_on_target_detail_timeout(lane, monkeypatc
     del unknown["auto_merge"]
     github.pr = _hang
     monkeypatch.setattr(module.external_review, "main", lambda *_: pytest.fail("不得进入正式入口"))
-    cmd = module.run_review_command(1810, 1, lane.gateway.pr["head"]["sha"], "/k")
+    cmd = module.run_review_command(1810, 1, lane.gateway.pr["head"]["sha"], "/k",
+                                    base=lane.gateway.pr["base"]["sha"])
     assert module.run_review(cmd[4:], github) == 3
     assert github.calls == [("disable", 1810), ("disable", 1811), ("disable", 1812)]
 
@@ -640,8 +647,8 @@ def test_rejected_child_does_not_spend_resume_but_entered_child_does(
 
         monkeypatch.setattr(owner, name, failed)
 
-    def spawn(number, attempt, head, log, resume=None):
-        cmd = module.run_review_command(number, attempt, head, "/k", resume=resume)
+    def spawn(number, attempt, head, log, resume, base):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume=resume, base=base)
         exits.append(module.run_review(cmd[4:], child))
         return 4000 + len(exits)
 
@@ -1221,11 +1228,11 @@ def test_space_admission_refusal_holds_with_concurrency(lane, monkeypatch):
     monkeypatch.setattr(lane, "admit_space", no_space)
     host = Host(lane)
 
-    def child(number, attempt, head, log, resume):  # 子进程：review-pr 失败即退出，sweep 只拿到 pid
+    def child(number, attempt, head, log, resume, base):  # 子进程：review-pr 失败即退出，sweep 只拿到 pid
         assert resume is None
         host.spawned.append((number, attempt, head))
         with pytest.raises(IdentityError):
-            lane.review_pr(number, attempt)
+            lane.review_pr(number, attempt, expected_head_sha=head, expected_base_sha=base)
         return 4000 + len(host.spawned)
     sweep = Sweep(FakeGitHub(lane), lane, child, state_root=lane.state_root, rows=lambda: [], max_running=3)
     assert acts(sweep.tick()) == ["launch"]
@@ -2663,11 +2670,11 @@ def test_resume_handoff_refuses_main_advance_without_new_run_or_spent_marker(lan
     stub_review_app(lane, monkeypatch, advance)
     monkeypatch.setattr(lane, "run_reviewers", lambda *_: pytest.fail("不得启动模型"))
 
-    def spawn(number, attempt, head, log, resume):
+    def spawn(number, attempt, head, log, resume, base):
         assert head == target["head_sha"]
         assert resume == module.ResumeRun(target["base_sha"], target["run_id"], work == "publish",
                                           target["controller_code_head"])
-        cmd = module.run_review_command(number, attempt, head, "/k", resume=resume)
+        cmd = module.run_review_command(number, attempt, head, "/k", resume=resume, base=base)
         exits.append(module.run_review(cmd[4:], github))
         return 4000
 
@@ -2689,8 +2696,8 @@ def test_resume_limit_belongs_to_run_not_attempt_across_base_changes(lane, monke
     def interrupted(*_):
         raise module.external_review.EffectPending("模拟认领后再次中断")
 
-    def spawn(number, attempt, head, log, resume):
-        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+    def spawn(number, attempt, head, log, resume, base):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume, base=base)
         with monkeypatch.context() as fault:
             owner, name = (lane.gateway, "set_status") if work == "publish" else (lane, "run_reviewers")
             fault.setattr(owner, name, interrupted)
@@ -2749,8 +2756,8 @@ def test_child_controller_drift_holds_only_that_run_and_frees_single_slot(lane, 
     stub_review_app(lane, monkeypatch)
     exits = []
 
-    def spawn(number, attempt, head, log, resume):
-        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+    def spawn(number, attempt, head, log, resume, base):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume, base=base)
         exits.append((number, module.run_review(cmd[4:], github)))
         return 4000
 
@@ -2810,8 +2817,8 @@ def test_pending_publication_reconcile_releases_single_slot(lane, monkeypatch, w
     stub_review_app(lane, monkeypatch)
     exits = []
 
-    def spawn(number, attempt, head, log, resume):
-        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+    def spawn(number, attempt, head, log, resume, base):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume, base=base)
         exits.append((number, module.run_review(cmd[4:], github)))
         return 4000
 
@@ -3024,8 +3031,8 @@ def test_transient_app_admission_preserves_one_shot_resume_for_same_run(lane, mo
     stub_review_app(lane, monkeypatch)
     exits = []
 
-    def spawn(number, attempt, head, log, resume):
-        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+    def spawn(number, attempt, head, log, resume, base):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume, base=base)
         exits.append(module.run_review(cmd[4:], github))
         return 4000
 
@@ -3206,8 +3213,8 @@ def test_overwritten_done_pending_is_held_by_run_and_frees_next_sweep(lane, monk
     lane.gateway.rows.append({**pending, "id": pending["id"] + 1, "context": context, "state": "failure"})
     stub_review_app(lane, monkeypatch)
     exits = []
-    def spawn(number, attempt, head, log, resume):
-        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+    def spawn(number, attempt, head, log, resume, base):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume, base=base)
         exits.append((number, module.run_review(cmd[4:], github)))
         return 4000
     sweep.spawn = spawn
@@ -3256,8 +3263,8 @@ def test_preclaim_app_error_cools_only_failed_run_and_preserves_resume(lane, mon
     monkeypatch.setattr(lane.gateway, "statuses", read_statuses)
     stub_review_app(lane, monkeypatch)
     exits = []
-    def spawn(number, attempt, head, log, resume):
-        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+    def spawn(number, attempt, head, log, resume, base):
+        cmd = module.run_review_command(number, attempt, head, "/k", resume, base=base)
         exits.append((number, module.run_review(cmd[4:], github)))
         return 4000
     sweep.spawn = spawn
@@ -3733,12 +3740,12 @@ def test_r43_publisher_change_persists_refusal_and_frees_the_single_slot(lane, m
     sent = lane.gateway.sent[:]
     exits = []
 
-    def spawn(number, attempt, head, log, resume):
+    def spawn(number, attempt, head, log, resume, base):
         if number == 1810:
-            cmd = module.run_review_command(number, attempt, head, "/k", resume)
+            cmd = module.run_review_command(number, attempt, head, "/k", resume, base=base)
             exits.append(module.run_review(cmd[4:], github))
             return 4242
-        return host.spawn(number, attempt, head, log, resume)
+        return host.spawn(number, attempt, head, log, resume, base)
 
     sweep.spawn = spawn
     assert _external_review.StatusPublisher._confirm_success is confirm
@@ -4189,8 +4196,8 @@ def test_r49_resume_registration_read_does_not_persist_transient_refusal(lane, m
             raise OSError(failure, "temporary registration read failure")
         return read_bytes(p, **kw)
 
-    def spawn(number, attempt, head, log, resume):
-        command = module.run_review_command(number, attempt, head, "/k", resume)
+    def spawn(number, attempt, head, log, resume, base):
+        command = module.run_review_command(number, attempt, head, "/k", resume, base=base)
         if failure == "corrupt":
             path.write_bytes(b"{bad")
         with monkeypatch.context() as fault:
@@ -4294,7 +4301,7 @@ def test_r50_resume_checks_registration_conflict_under_pr_lock(lane, monkeypatch
 
     exits = []
 
-    def spawn(number, attempt, head, log, resume):
+    def spawn(number, attempt, head, log, resume, base):
         with monkeypatch.context() as fault, ExitStack() as writer_lock:
             def interleave(path):
                 nonlocal injected
@@ -4319,7 +4326,7 @@ def test_r50_resume_checks_registration_conflict_under_pr_lock(lane, monkeypatch
 
             fault.setattr(review, "_read_optional", interleave)
             fault.setattr(lane, "_pr_lock", track_lock)
-            command = module.run_review_command(number, attempt, head, "/k", resume)
+            command = module.run_review_command(number, attempt, head, "/k", resume, base=base)
             exits.append(module.run_review(command[4:], github))
         return 4000
 
@@ -4374,9 +4381,9 @@ def test_r50_success_postcheck_retries_after_claim_without_second_status(lane, m
                 raise OSError(failure, "one postwrite read failure")
         return data
 
-    def spawn(number, attempt, head, log, resume):
+    def spawn(number, attempt, head, log, resume, base):
         assert resume.publish_only
-        command = module.run_review_command(number, attempt, head, "/k", resume)
+        command = module.run_review_command(number, attempt, head, "/k", resume, base=base)
         exits.append(module.run_review(command[4:], github))
         return 4000
 
@@ -4542,9 +4549,9 @@ def test_r51_new_sweep_child_does_not_resume_registration_race(lane, monkeypatch
             # sweep 已决定新派发；子进程进入登记前，另一写者先完成登记后退出。
             winner.append(lane.target(1810, 1))
 
-    def spawn(number, attempt, head, log, resume):
+    def spawn(number, attempt, head, log, resume, base):
         calls.append(resume)
-        cmd = module.run_review_command(number, attempt, head, "/k", resume)
+        cmd = module.run_review_command(number, attempt, head, "/k", resume, base=base)
         exits.append(module.run_review(cmd[4:], github))
         return 4000
 
@@ -4588,3 +4595,34 @@ def test_r52_linked_empty_last_page_blocks_sweep_and_retains_observed_mounts(lan
         sweep.tick()
     assert pages == [1, 2] and not host.spawned and not lane.gateway.sent
     assert github.calls == ([("disable", 1811)] if mounted else [])
+
+
+def test_r53_base_moves_before_app_freeze_cannot_bypass_old_stale_pending(lane, monkeypatch):
+    sweep, _, github = make(lane, run=False)
+    old = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / old.key
+    review = module.external_review
+    review.StatusPublisher(lane.gateway, old, folder, lane.state_root / "status-locks").publish("pending")
+    review._save(folder / "outcome.json", {"run_id": old.run_id, "verdict": "STALE", "target": dataclasses.asdict(old)})
+    new_base = _next_base_same_head(lane)
+    # 子进程的 inventory / PR 复核均读旧 base；App 认证刚结束、首次读 PR 前才推进 main。
+    stub_review_app(lane, monkeypatch, lambda: lane.gateway.pr["base"].update(sha=new_base))
+    exits = []
+
+    def spawn(number, attempt, head, log, resume, *base):
+        assert (head, attempt, resume) == (old.head_sha, 2, None)
+        command = module.run_review_command(number, attempt, head, "/k", resume, **({"base": base[0]} if base else {}))
+        exits.append(module.run_review(command[4:], github))
+        return 4000
+
+    sweep.spawn = spawn
+    before = lane.status(1810)
+    registration = lane._registration_path(1810).read_bytes()
+    pending = folder / "effects" / "status-pending.json"
+    original = pending.read_bytes()
+    assert acts(sweep.tick()) == ["launch"]
+    assert exits == [2], f"App 应拒绝新 base，实际 {exits}；登记：{lane.status(1810)}；写入：{lane.gateway.sent}"
+    assert lane.status(1810) == before and lane._registration_path(1810).read_bytes() == registration
+    assert lane.gateway.sent == ["pending"] and pending.read_bytes() == original
+    assert not (lane.state_root / "runs" / "launches").exists()
+    assert acts(sweep.tick()) == ["needs-reconcile"]

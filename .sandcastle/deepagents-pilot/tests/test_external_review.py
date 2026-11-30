@@ -1,4 +1,5 @@
 import copy
+import errno
 import hashlib
 import json
 import os
@@ -4439,3 +4440,93 @@ def test_r52_unsent_reuse_survives_unavailable_previous_reuse_evidence(lane, env
         result = lane.review_pr(1810, **binding)
         assert result["run_id"] == target["run_id"] and result["publication"]["state"] == "success"
         assert lane.gateway.sent == [*sent, "success"] and claimed == [True] and _launches(lane) == launches
+
+
+@pytest.mark.parametrize("route", ["stale", "migration"])
+@pytest.mark.parametrize("field", ["target", "context", "state", "publisher"])
+def test_r53_unbound_terminal_intent_cannot_adopt_matching_remote_success(lane, route, field):
+    folder = _legacy_auth_stale(lane)
+    target = ReviewTarget(**module._read(folder / "target.json"))
+    if route == "migration":
+        git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")
+    lane.gateway.set_status(target.head_sha, CONTEXT, "success", module._status_description(target, "success"))
+    what = {"target": asdict(target), "context": CONTEXT, "state": "success",
+            "publisher": module._publisher(lane.gateway)}
+    what[field] = {
+        "target": {**asdict(target), "run_id": str(uuid.uuid4()), "attempt": target.attempt + 1},
+        "context": "other/check", "state": "failure",
+        "publisher": {**module._publisher(lane.gateway), "app_id": 1},
+    }[field]
+    path = folder / "effects" / "status-success.json"
+    module._save(path, {"state": "pending", "pid": 123, "sent_at": 1, "what": what})
+    original, sent, launches = path.read_bytes(), lane.gateway.sent[:], _launches(lane)
+    response = folder / "status-success-response.json"
+    assert not response.exists() and lane.gateway.statuses(target.head_sha)[0]["state"] == "success"
+    recover = lane.migrate_stale if route == "migration" else lane.review_pr
+
+    with pytest.raises(module.PublicationNeedsReconcile):
+        recover(1810, 1)
+    assert path.read_bytes() == original and lane.publication_needs_reconcile(asdict(target))
+    assert lane.gateway.sent == sent and _launches(lane) == launches and not response.exists()
+    assert "publication" not in module._read(folder / "outcome.json")
+
+
+@pytest.mark.parametrize("artifact", ["origin-response", "origin-journal", "competing-receipt", "other-patch-receipt"])
+def test_r53_unsent_reuse_survives_eio_during_source_revalidation(lane, env, monkeypatch, artifact):
+    other = None
+    if artifact == "other-patch-receipt":
+        coords = copy.deepcopy(lane.gateway.pr)
+        _advance_main(lane, env, rewrite="another patch")
+        other = ReviewTarget(**lane.review_pr(1810)["target"])
+        lane.gateway.pr = coords
+    folder = _interrupt_before_reuse_success(lane, env, monkeypatch)
+    target = ReviewTarget(**module._read(folder / "target.json"))
+    outcome = folder / "outcome.json"
+    saved = outcome.read_bytes()
+    origin = next(ReviewTarget(**row["target"]) for row in lane.status(1810)
+                  if row["target"]["run_id"] == module._read(outcome)["reused_from"]["run_id"])
+    origin_folder = lane.state_root / "runs" / origin.key
+    if artifact in ("origin-response", "origin-journal"):
+        name, path = "_reusable_publication", origin_folder / (
+            "status-success-response.json" if artifact == "origin-response" else "effects/status-success.json")
+    elif artifact == "competing-receipt":
+        name, path = "_competition_evidence", origin_folder / MODELS[0] / "receipt.json"
+    else:
+        assert other is not None and other.patch_id != origin.patch_id
+        name, path = "_reuse_enumeration", lane.state_root / "runs" / other.key / MODELS[0] / "receipt.json"
+
+    failed_reads, claimed = [], []
+    read = module._read_bytes
+    reuse_source = lane.reuse_source
+    check = getattr(lane, name)
+
+    def read_with_eio(file, **kwargs):
+        if file == path:
+            failed_reads.append(file)
+            raise OSError(errno.EIO, "temporary local read failure")
+        return read(file, **kwargs)
+
+    def check_with_eio(*args, **kwargs):
+        with monkeypatch.context() as patch:
+            patch.setattr(module, "_read_bytes", read_with_eio)
+            return check(*args, **kwargs)
+
+    def revalidate(*args, **kwargs):
+        assert kwargs["revalidating"] is True  # 故障落在首次汇总检查之后，正是补发重新选择来源时。
+        with monkeypatch.context() as patch:
+            patch.setattr(lane, name, check_with_eio)
+            return reuse_source(*args, **kwargs)
+
+    sent, launches = lane.gateway.sent[:], _launches(lane)
+    binding = dict(expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                   expected_run_id=target.run_id, publish_only=True, claim_resume=lambda: claimed.append(True))
+    with monkeypatch.context() as patch:
+        patch.setattr(lane, "reuse_source", revalidate)
+        with pytest.raises(module.ReviewEvidenceUnavailable, match="暂不可读"):
+            lane.review_pr(1810, **binding)
+    assert failed_reads == [path] and not claimed and lane.gateway.sent == sent
+    assert outcome.read_bytes() == saved and not list(folder.glob("outcome.reuse-invalidated-*.json"))
+    assert not (folder / "effects/status-success.json").exists()
+    result = lane.review_pr(1810, **binding)
+    assert result["run_id"] == target.run_id and result["publication"]["state"] == "success"
+    assert lane.gateway.sent == [*sent, "success"] and claimed == [True] and _launches(lane) == launches
