@@ -4428,7 +4428,7 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a2","status":"in_progress"}}\n\n'
             b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","item_id":"m_aud2","output_index":0,"content_index":0,"delta":"hi"}\n\n'
             b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","item_id":"m_aud2","output_index":0,"content_index":0}\n\n'
-            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_a2","status":"completed","output":[{"id":"m_aud2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"}]}]}}\n\n',
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_a2","status":"completed","output":[{"id":"m_aud2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hi"}]}]}}\n\n',
             True,
         ),
         (
@@ -4707,7 +4707,7 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
             b'event: response.audio.done\ndata: {"type":"response.audio.done","item_id":"m_ad3","output_index":0,"content_index":0}\n\n'
             b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","item_id":"m_ad3","output_index":0,"content_index":0,"delta":"hi"}\n\n'
             b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","item_id":"m_ad3","output_index":0,"content_index":0}\n\n'
-            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ad3","status":"completed","output":[{"id":"m_ad3","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"}]}]}}\n\n',
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ad3","status":"completed","output":[{"id":"m_ad3","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hi"}]}]}}\n\n',
             True,
         ),
         (
@@ -4856,7 +4856,7 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
         b'event: response.audio.delta\ndata: {"type":"response.audio.delta","item_id":"m_bg","output_index":0,"content_index":0,"delta":""}\n\n'
         b'event: response.audio.delta\ndata: {"type":"response.audio.delta","item_id":"m_bg","output_index":0,"content_index":0,"delta":"AQ=="}\n\n'
         b'event: response.audio.done\ndata: {"type":"response.audio.done","item_id":"m_bg","output_index":0,"content_index":0}\n\n'
-        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_bg","status":"completed","output":[{"id":"m_bg","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}]}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_bg","status":"completed","output":[{"id":"m_bg","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQ=="},{"type":"output_text","text":"ok"}]}]}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=good_audio_stream, **kw: _Resp(_p))
     res_good_aud = preflight._round_trip_http(
@@ -5886,7 +5886,7 @@ def test_r144_keyed_audio_channels_optional_part_fields_and_trailer_header(monke
         def read(self, n=-1):
             return self._buf.read(n)
 
-    audio_comp = b'event: response.completed\ndata: {"type":"response.completed","sequence_number":9,"response":{"id":"r_144","status":"completed","output":[{"id":"m_144","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}]}}\n\n'
+    audio_comp = b'event: response.completed\ndata: {"type":"response.completed","sequence_number":9,"response":{"id":"r_144","status":"completed","output":[{"id":"m_144","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQ==","transcript":"hi"},{"type":"output_text","text":"ok"}]}]}}\n\n'
     sse_cases = (
         (
             "keyed_audio_done_transcript_unclosed_rejected",
@@ -5921,7 +5921,7 @@ def test_r144_keyed_audio_channels_optional_part_fields_and_trailer_header(monke
             b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":2,"item_id":"m_144","output_index":0,"content_index":0,"delta":"hi"}\n\n'
             b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":3,"item_id":"m_144","output_index":0,"content_index":0}\n\n'
             b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","sequence_number":4,"item_id":"m_144","output_index":0,"content_index":0}\n\n'
-            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","sequence_number":5,"item_id":"m_144","output_index":0,"content_index":0,"part":{"type":"output_audio"}}\n\n'
+            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","sequence_number":5,"item_id":"m_144","output_index":0,"content_index":0,"part":{"type":"output_audio","data":"AQ==","transcript":"hi"}}\n\n'
             + audio_comp,
             True,
         ),
@@ -5960,8 +5960,79 @@ def test_r144_keyed_audio_channels_optional_part_fields_and_trailer_header(monke
             b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"content_index":1,"delta":"Ag=="}\n\n'
             b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":2,"content_index":0}\n\n'
             b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":3,"content_index":1}\n\n'
-            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":4,"response":{"id":"r_144_2a","status":"completed","output":[{"id":"m_144_2a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_audio"}]}]}}\n\n',
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":4,"response":{"id":"r_144_2a","status":"completed","output":[{"id":"m_144_2a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQ=="},{"type":"output_audio","data":"Ag=="}]}]}}\n\n',
             True,
+        ),
+        (
+            "r149_agreeing_snapshots_wrong_audio_data_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_149a","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"item_id":"m_149a","output_index":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":2,"item_id":"m_149a","output_index":0,"content_index":0,"delta":"hi"}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":3,"item_id":"m_149a","output_index":0,"content_index":0}\n\n'
+            b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","sequence_number":4,"item_id":"m_149a","output_index":0,"content_index":0}\n\n'
+            b'event: response.output_item.done\ndata: {"type":"response.output_item.done","sequence_number":5,"output_index":0,"item":{"id":"m_149a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"Ag==","transcript":"hi"},{"type":"output_text","text":"ok"}]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":6,"response":{"id":"r_149a","status":"completed","output":[{"id":"m_149a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"Ag==","transcript":"hi"},{"type":"output_text","text":"ok"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "r149_agreeing_snapshots_wrong_transcript_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_149b","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"item_id":"m_149b","output_index":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":2,"item_id":"m_149b","output_index":0,"content_index":0,"delta":"hi"}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":3,"item_id":"m_149b","output_index":0,"content_index":0}\n\n'
+            b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","sequence_number":4,"item_id":"m_149b","output_index":0,"content_index":0}\n\n'
+            b'event: response.output_item.done\ndata: {"type":"response.output_item.done","sequence_number":5,"output_index":0,"item":{"id":"m_149b","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQ==","transcript":"bye"},{"type":"output_text","text":"ok"}]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":6,"response":{"id":"r_149b","status":"completed","output":[{"id":"m_149b","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQ==","transcript":"bye"},{"type":"output_text","text":"ok"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "r149_agreeing_snapshots_type_tag_only_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_149c","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"item_id":"m_149c","output_index":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":2,"item_id":"m_149c","output_index":0,"content_index":0,"delta":"hi"}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":3,"item_id":"m_149c","output_index":0,"content_index":0}\n\n'
+            b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","sequence_number":4,"item_id":"m_149c","output_index":0,"content_index":0}\n\n'
+            b'event: response.output_item.done\ndata: {"type":"response.output_item.done","sequence_number":5,"output_index":0,"item":{"id":"m_149c","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":6,"response":{"id":"r_149c","status":"completed","output":[{"id":"m_149c","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "r149_multichunk_unaligned_base64_and_transcript_match_allowed",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_149d","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"item_id":"m_149d","output_index":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":2,"item_id":"m_149d","output_index":0,"content_index":0,"delta":"Ag=="}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":3,"item_id":"m_149d","output_index":0,"content_index":0,"delta":"he"}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":4,"item_id":"m_149d","output_index":0,"content_index":0,"delta":"llo"}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":5,"item_id":"m_149d","output_index":0,"content_index":0}\n\n'
+            b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","sequence_number":6,"item_id":"m_149d","output_index":0,"content_index":0,"transcript":"hello"}\n\n'
+            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","sequence_number":7,"item_id":"m_149d","output_index":0,"content_index":0,"part":{"type":"output_audio","data":"AQI=","transcript":"hello"}}\n\n'
+            b'event: response.output_item.done\ndata: {"type":"response.output_item.done","sequence_number":8,"output_index":0,"item":{"id":"m_149d","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQI=","transcript":"hello"},{"type":"output_text","text":"ok"}]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":9,"response":{"id":"r_149d","status":"completed","output":[{"id":"m_149d","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQI=","transcript":"hello"},{"type":"output_text","text":"ok"}]}]}}\n\n',
+            True,
+        ),
+        (
+            "r149_keyed_omitted_cidx_wrong_payload_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_149e","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"item_id":"m_149e","output_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":2,"item_id":"m_149e","output_index":0}\n\n'
+            b'event: response.output_item.done\ndata: {"type":"response.output_item.done","sequence_number":3,"output_index":0,"item":{"id":"m_149e","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"Ag=="}]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":4,"response":{"id":"r_149e","status":"completed","output":[{"id":"m_149e","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"Ag=="}]}]}}\n\n',
+            False,
+        ),
+        (
+            "r149_unkeyed_wrong_audio_payload_rejected",
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":1,"content_index":0}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":2,"response":{"id":"r_149f","status":"completed","output":[{"id":"m_149f","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"Ag=="}]}]}}\n\n',
+            False,
+        ),
+        (
+            "r149_transcript_done_conflicting_transcript_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_149g","status":"in_progress"}}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":1,"item_id":"m_149g","output_index":0,"content_index":0,"delta":"hi"}\n\n'
+            b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","sequence_number":2,"item_id":"m_149g","output_index":0,"content_index":0,"transcript":"wrong"}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":3,"response":{"id":"r_149g","status":"completed","output":[{"id":"m_149g","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"wrong"}]}]}}\n\n',
+            False,
         ),
         (
             "unkeyed_audio_omitted_cidx_text_only_rejected",

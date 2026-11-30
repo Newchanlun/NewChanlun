@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """下载固定公开源、应用补丁，在指定 Docker context 离线验证并导出 Linux 产物。"""
 import argparse
+import hashlib
 import shutil
 import subprocess
 import tarfile
@@ -30,8 +31,11 @@ def main():
         with tarfile.open(archive) as bundle:
             bundle.extractall(root, filter="data")
         (root / f"CLIProxyAPI-{SOURCE_URL.rsplit('/', 1)[1]}").rename(source)
-        subprocess.run(["patch", "--batch", "--forward", "-p1", "-i", str(ASSETS / "preflight-v1.patch")], cwd=source, check=True)
+        patch_file = ASSETS / "preflight-v1.patch"
+        patch_sha = hashlib.sha256(patch_file.read_bytes()).hexdigest()[:12]
+        subprocess.run(["patch", "--batch", "--forward", "-p1", "-i", str(patch_file)], cwd=source, check=True)
         subprocess.run(["docker", "--context", args.docker_context, "build", "--target", "artifacts",
+                        "--build-arg", f"PATCH_REV=preflight-v2-{patch_sha}",
                         "-f", str(ASSETS / "Dockerfile"), "--output", f"type=local,dest={output}", str(source)], check=True)
 
 

@@ -668,6 +668,15 @@ def _has_valid_message_content(content: object) -> bool:
                 return False
             if "text" in part and part["text"] is not None and not isinstance(part["text"], str):
                 return False
+        elif ptype == "output_audio":
+            if "text" in part and part["text"] is not None and not isinstance(part["text"], str):
+                return False
+            if "refusal" in part and part["refusal"] is not None and not isinstance(part["refusal"], str):
+                return False
+            if "data" in part and part["data"] is not None and not _is_valid_base64_audio_delta(part["data"]):
+                return False
+            if "transcript" in part and part["transcript"] is not None and not isinstance(part["transcript"], str):
+                return False
         else:
             if "text" in part and part["text"] is not None and not isinstance(part["text"], str):
                 return False
@@ -737,6 +746,50 @@ def _is_valid_base64_audio_delta(val: object) -> bool:
     if val == "":
         return True
     return _is_valid_base64_image_result(val)
+
+
+def _audio_part_digests(part: dict) -> tuple[bool, str, bool, str]:
+    raw_d = part.get("data")
+    if isinstance(raw_d, str):
+        decoded = base64.b64decode(raw_d.encode("ascii"), validate=True) if raw_d else b""
+        has_d, d_sha = True, hashlib.sha256(decoded).hexdigest()
+    else:
+        has_d, d_sha = False, ""
+    raw_t = part.get("transcript")
+    if isinstance(raw_t, str):
+        has_t, t_sha = True, hashlib.sha256(raw_t.encode("utf-8")).hexdigest()
+    else:
+        has_t, t_sha = False, ""
+    return has_d, d_sha, has_t, t_sha
+
+
+def _audio_expected_digests(
+    c_idx: int,
+    data_hashes: dict[int, object],
+    data_done: dict[int, str],
+    tr_hashes: dict[int, object],
+    tr_done: dict[int, str],
+) -> tuple[str | None, str | None]:
+    exp_d = data_done.get(c_idx)
+    if exp_d is None and c_idx in data_hashes:
+        exp_d = data_hashes[c_idx].hexdigest()
+    exp_t = tr_done.get(c_idx)
+    if exp_t is None and c_idx in tr_hashes:
+        exp_t = tr_hashes[c_idx].hexdigest()
+    return exp_d, exp_t
+
+
+def _audio_digest_matches(
+    digest: tuple[bool, str, bool, str],
+    exp_d: str | None,
+    exp_t: str | None,
+) -> bool:
+    has_d, d_sha, has_t, t_sha = digest
+    if exp_d is not None and (not has_d or d_sha != exp_d):
+        return False
+    if exp_t is not None and (not has_t or t_sha != exp_t):
+        return False
+    return True
 
 
 def _is_valid_completed_item(item: dict) -> bool:
@@ -1485,6 +1538,12 @@ def _item_matches_streamed_content(
     *,
     audio_open_by_key: dict[str, dict[tuple[int, str], bool]] | None = None,
     audio_done_by_key: dict[str, dict[tuple[int, str], bool]] | None = None,
+    audio_payload_maps: tuple[
+        dict[str, dict[int, object]],
+        dict[str, dict[int, str]],
+        dict[str, dict[int, object]],
+        dict[str, dict[int, str]],
+    ] | None = None,
     allow_snapshot_growth: bool = False,
 ) -> bool:
     if item_key is None:
@@ -1502,6 +1561,15 @@ def _item_matches_streamed_content(
         audio_done_by_key and any(c_idx < 0 for c_idx, _ in audio_done_by_key.get(item_key, ()))
     )
     has_unindexed_audio = has_unindexed_audio_open or has_unindexed_audio_done
+    if audio_payload_maps is not None:
+        ad_h = audio_payload_maps[0].get(item_key, {})
+        ad_d = audio_payload_maps[1].get(item_key, {})
+        at_h = audio_payload_maps[2].get(item_key, {})
+        at_d = audio_payload_maps[3].get(item_key, {})
+    else:
+        ad_h = ad_d = at_h = at_d = {}
+    tracked_audio_cidxs = set(ad_h) | set(ad_d) | set(at_h) | set(at_d)
+    has_tracked_audio = bool(tracked_audio_cidxs) or has_unindexed_audio
     if item_type == "message":
         if (
             tool_deltas.get(item_key)
@@ -1518,11 +1586,13 @@ def _item_matches_streamed_content(
             or refusal_done.get(item_key)
             or recorded_ann_done
             or has_unindexed_audio_done
+            or ad_d
+            or at_d
         )
         has_tracked_parts = bool(
             recorded_parts
             or recorded_anns
-            or has_unindexed_audio
+            or has_tracked_audio
             or text_deltas.get(item_key)
             or text_prefix.get(item_key)
             or text_seed.get(item_key)
@@ -1535,6 +1605,21 @@ def _item_matches_streamed_content(
                 return False
             if has_unindexed_audio and not any(part.get("type") == "output_audio" for part in content):
                 return False
+            check_audio_cidxs = tracked_audio_cidxs if (is_completed or not allow_snapshot_growth) else (set(ad_d) | set(at_d))
+            for ac_idx in check_audio_cidxs:
+                exp_d, exp_t = _audio_expected_digests(ac_idx, ad_h, ad_d, at_h, at_d)
+                if ac_idx >= 0:
+                    if ac_idx >= len(content) or content[ac_idx].get("type") != "output_audio":
+                        return False
+                    if not _audio_digest_matches(_audio_part_digests(content[ac_idx]), exp_d, exp_t):
+                        return False
+                else:
+                    if not any(
+                        part.get("type") == "output_audio"
+                        and _audio_digest_matches(_audio_part_digests(part), exp_d, exp_t)
+                        for part in content
+                    ):
+                        return False
             for c_idx, exp_pt in recorded_parts.items():
                 if c_idx >= len(content) or content[c_idx].get("type") != exp_pt:
                     return False
@@ -1604,7 +1689,7 @@ def _item_matches_streamed_content(
                         return False
         return True
     if (
-        has_unindexed_audio
+        has_tracked_audio
         or recorded_anns
         or recorded_ann_done
         or any(pt in ("output_text", "refusal", "output_audio") for pt in recorded_parts.values())
@@ -2652,7 +2737,11 @@ def _round_trip_http(
             saw_unkeyed_pending_item = False
             unkeyed_audio_open: set[tuple[int, str]] = set()
             unkeyed_audio_done: set[tuple[int, str]] = set()
-            seen_done_audio_cidxs: set[int] = set()
+            unkeyed_audio_data_hash: dict[int, object] = {}
+            unkeyed_audio_data_done: dict[int, str] = {}
+            unkeyed_audio_tr_hash: dict[int, object] = {}
+            unkeyed_audio_tr_done: dict[int, str] = {}
+            seen_done_audio_parts: dict[int, list[tuple[bool, str, bool, str]]] = {}
             unkeyed_finalized_items: list[tuple[str, str | None]] = []
             unkeyed_done_call_ids: set[str] = set()
             unkeyed_pending_call_ids: set[str] = set()
@@ -2675,6 +2764,16 @@ def _round_trip_http(
             part_type_by_key: dict[str, dict[int, str]] = {}
             audio_open_by_key: dict[str, dict[tuple[int, str], bool]] = {}
             audio_done_by_key: dict[str, dict[tuple[int, str], bool]] = {}
+            audio_data_hash_by_key: dict[str, dict[int, object]] = {}
+            audio_data_done_by_key: dict[str, dict[int, str]] = {}
+            audio_tr_hash_by_key: dict[str, dict[int, object]] = {}
+            audio_tr_done_by_key: dict[str, dict[int, str]] = {}
+            audio_payload_maps = (
+                audio_data_hash_by_key,
+                audio_data_done_by_key,
+                audio_tr_hash_by_key,
+                audio_tr_done_by_key,
+            )
             annotations_by_key: dict[str, dict[tuple[int, int], str]] = {}
             annotations_done_by_key: dict[str, dict[int, tuple[str, ...]]] = {}
             reasoning_summary_deltas_by_key: dict[str, dict[int, list[str]]] = {}
@@ -2720,6 +2819,10 @@ def _round_trip_http(
                 part_type_by_key,
                 audio_open_by_key,
                 audio_done_by_key,
+                audio_data_hash_by_key,
+                audio_data_done_by_key,
+                audio_tr_hash_by_key,
+                audio_tr_done_by_key,
                 annotations_by_key,
                 annotations_done_by_key,
                 reasoning_summary_deltas_by_key,
@@ -2953,6 +3056,7 @@ def _round_trip_http(
                                                     reasoning_content_maps,
                                                     audio_open_by_key=audio_open_by_key,
                                                     audio_done_by_key=audio_done_by_key,
+                                                    audio_payload_maps=audio_payload_maps,
                                                 ):
                                                     detail = "response.incomplete 输出项与流式增量内容不一致"
                                                     break
@@ -3060,12 +3164,35 @@ def _round_trip_http(
                                                     or len(seen_done_idx) != max_output_index + 1
                                                 ):
                                                     detail = "response.completed 空或缺失 output 存在索引缺口或未交付项"
-                                            if detail is None and unkeyed_audio_done:
-                                                for _uk_cidx, _ in unkeyed_audio_done:
-                                                    if (_uk_cidx >= 0 and _uk_cidx not in seen_done_audio_cidxs) or (
-                                                        _uk_cidx < 0 and not seen_done_audio_cidxs
-                                                    ):
-                                                        detail = "response.completed 终态输出缺少无键音频对应的 output_audio 分片"
+                                            if detail is None and (
+                                                unkeyed_audio_done
+                                                or unkeyed_audio_data_hash
+                                                or unkeyed_audio_data_done
+                                                or unkeyed_audio_tr_hash
+                                                or unkeyed_audio_tr_done
+                                            ):
+                                                uk_cidxs = (
+                                                    {c_i for c_i, _ in unkeyed_audio_done}
+                                                    | set(unkeyed_audio_data_hash)
+                                                    | set(unkeyed_audio_data_done)
+                                                    | set(unkeyed_audio_tr_hash)
+                                                    | set(unkeyed_audio_tr_done)
+                                                )
+                                                for _uk_cidx in uk_cidxs:
+                                                    _exp_d, _exp_t = _audio_expected_digests(
+                                                        _uk_cidx,
+                                                        unkeyed_audio_data_hash,
+                                                        unkeyed_audio_data_done,
+                                                        unkeyed_audio_tr_hash,
+                                                        unkeyed_audio_tr_done,
+                                                    )
+                                                    _cands = (
+                                                        seen_done_audio_parts.get(_uk_cidx, ())
+                                                        if _uk_cidx >= 0
+                                                        else [d for dl in seen_done_audio_parts.values() for d in dl]
+                                                    )
+                                                    if not any(_audio_digest_matches(d, _exp_d, _exp_t) for d in _cands):
+                                                        detail = "response.completed 终态输出缺少或矛盾于无键音频载荷"
                                                         break
                                         elif any(
                                             _output_item_has_failure(it, require_completed=True)
@@ -3150,6 +3277,7 @@ def _round_trip_http(
                                                     reasoning_content_maps,
                                                     audio_open_by_key=audio_open_by_key,
                                                     audio_done_by_key=audio_done_by_key,
+                                                    audio_payload_maps=audio_payload_maps,
                                                 ):
                                                     detail = "response.completed 输出项与流式增量内容不一致"
                                                     break
@@ -3201,22 +3329,48 @@ def _round_trip_http(
                                                 idx_to_item_id,
                                             ) is None:
                                                 detail = "response.completed.output 遗漏已完成输出项"
-                                            if detail is None and unkeyed_audio_done:
-                                                output_audio_cidxs = {
-                                                    _ac_idx
-                                                    for _it in raw_output
-                                                    if isinstance(_it, dict)
-                                                    and _it.get("type") == "message"
-                                                    and _it.get("role") == "assistant"
-                                                    and isinstance(_it.get("content"), list)
-                                                    for _ac_idx, _ac_part in enumerate(_it["content"])
-                                                    if isinstance(_ac_part, dict) and _ac_part.get("type") == "output_audio"
-                                                }
-                                                for _uk_cidx, _ in unkeyed_audio_done:
-                                                    if (_uk_cidx >= 0 and _uk_cidx not in output_audio_cidxs) or (
-                                                        _uk_cidx < 0 and not output_audio_cidxs
+                                            if detail is None and (
+                                                unkeyed_audio_done
+                                                or unkeyed_audio_data_hash
+                                                or unkeyed_audio_data_done
+                                                or unkeyed_audio_tr_hash
+                                                or unkeyed_audio_tr_done
+                                            ):
+                                                output_audio_parts: dict[int, list[tuple[bool, str, bool, str]]] = {}
+                                                for _it in raw_output:
+                                                    if (
+                                                        isinstance(_it, dict)
+                                                        and _it.get("type") == "message"
+                                                        and _it.get("role") == "assistant"
+                                                        and isinstance(_it.get("content"), list)
                                                     ):
-                                                        detail = "response.completed 终态输出缺少无键音频对应的 output_audio 分片"
+                                                        for _ac_idx, _ac_part in enumerate(_it["content"]):
+                                                            if isinstance(_ac_part, dict) and _ac_part.get("type") == "output_audio":
+                                                                output_audio_parts.setdefault(_ac_idx, []).append(
+                                                                    _audio_part_digests(_ac_part)
+                                                                )
+                                                uk_cidxs = (
+                                                    {c_i for c_i, _ in unkeyed_audio_done}
+                                                    | set(unkeyed_audio_data_hash)
+                                                    | set(unkeyed_audio_data_done)
+                                                    | set(unkeyed_audio_tr_hash)
+                                                    | set(unkeyed_audio_tr_done)
+                                                )
+                                                for _uk_cidx in uk_cidxs:
+                                                    _exp_d, _exp_t = _audio_expected_digests(
+                                                        _uk_cidx,
+                                                        unkeyed_audio_data_hash,
+                                                        unkeyed_audio_data_done,
+                                                        unkeyed_audio_tr_hash,
+                                                        unkeyed_audio_tr_done,
+                                                    )
+                                                    _cands = (
+                                                        output_audio_parts.get(_uk_cidx, ())
+                                                        if _uk_cidx >= 0
+                                                        else [d for dl in output_audio_parts.values() for d in dl]
+                                                    )
+                                                    if not any(_audio_digest_matches(d, _exp_d, _exp_t) for d in _cands):
+                                                        detail = "response.completed 终态输出缺少或矛盾于无键音频载荷"
                                                         break
                                     if detail is None and (
                                         pending_item_ids
@@ -3330,6 +3484,7 @@ def _round_trip_http(
                                         reasoning_content_maps,
                                         audio_open_by_key=audio_open_by_key,
                                         audio_done_by_key=audio_done_by_key,
+                                        audio_payload_maps=audio_payload_maps,
                                     ):
                                         detail = "SSE 输出项 done 内容与流式增量不一致"
                                         break
@@ -3341,7 +3496,9 @@ def _round_trip_http(
                                     ):
                                         for _ac_idx, _ac_part in enumerate(ev_item["content"]):
                                             if isinstance(_ac_part, dict) and _ac_part.get("type") == "output_audio":
-                                                seen_done_audio_cidxs.add(_ac_idx)
+                                                seen_done_audio_parts.setdefault(_ac_idx, []).append(
+                                                    _audio_part_digests(_ac_part)
+                                                )
                                     already_done = (eff_id is not None and eff_id in done_item_ids) or (
                                         eff_idx is not None and eff_idx in done_item_indices
                                     )
@@ -3606,6 +3763,35 @@ def _round_trip_http(
                                                         detail = "SSE output_item.added 清空已有 refusal"
                                                         bad_seed = True
                                                         break
+                                                elif ptype == "output_audio":
+                                                    _ad_has, _ad_sha, _at_has, _at_sha = _audio_part_digests(part)
+                                                    _exp_d, _exp_t = _audio_expected_digests(
+                                                        c_idx,
+                                                        audio_data_hash_by_key.get(skey_add, {}),
+                                                        audio_data_done_by_key.get(skey_add, {}),
+                                                        audio_tr_hash_by_key.get(skey_add, {}),
+                                                        audio_tr_done_by_key.get(skey_add, {}),
+                                                    )
+                                                    if _ad_has:
+                                                        if _exp_d is not None:
+                                                            if _exp_d != _ad_sha:
+                                                                detail = "SSE output_item.added 初始音频数据与已有增量冲突"
+                                                                bad_seed = True
+                                                                break
+                                                        elif part.get("data"):
+                                                            _h = hashlib.sha256()
+                                                            _h.update(base64.b64decode(part["data"].encode("ascii"), validate=True))
+                                                            audio_data_hash_by_key.setdefault(skey_add, {})[c_idx] = _h
+                                                    if _at_has:
+                                                        if _exp_t is not None:
+                                                            if _exp_t != _at_sha:
+                                                                detail = "SSE output_item.added 初始转写文本与已有增量冲突"
+                                                                bad_seed = True
+                                                                break
+                                                        elif part.get("transcript"):
+                                                            _h = hashlib.sha256()
+                                                            _h.update(part["transcript"].encode("utf-8"))
+                                                            audio_tr_hash_by_key.setdefault(skey_add, {})[c_idx] = _h
                                         elif ev_item["type"] == "reasoning":
                                             for r_field, r_maps in (
                                                 ("summary", reasoning_summary_maps),
@@ -3749,6 +3935,19 @@ def _round_trip_http(
                                             if "text" in raw_part and raw_part["text"] is not None and not isinstance(raw_part["text"], str):
                                                 detail = f"SSE {ev_type} refusal text 非法"
                                                 break
+                                        elif raw_part["type"] == "output_audio":
+                                            if "text" in raw_part and raw_part["text"] is not None and not isinstance(raw_part["text"], str):
+                                                detail = f"SSE {ev_type} output_audio text 非法"
+                                                break
+                                            if "refusal" in raw_part and raw_part["refusal"] is not None and not isinstance(raw_part["refusal"], str):
+                                                detail = f"SSE {ev_type} output_audio refusal 非法"
+                                                break
+                                            if "data" in raw_part and raw_part["data"] is not None and not _is_valid_base64_audio_delta(raw_part["data"]):
+                                                detail = f"SSE {ev_type} output_audio data Base64 非法"
+                                                break
+                                            if "transcript" in raw_part and raw_part["transcript"] is not None and not isinstance(raw_part["transcript"], str):
+                                                detail = f"SSE {ev_type} output_audio transcript 非法"
+                                                break
                                         elif raw_part["type"] in ("reasoning_text", "summary_text"):
                                             if not isinstance(raw_part.get("text"), str):
                                                 detail = f"SSE {ev_type} {raw_part['type']} 缺少合法 text"
@@ -3813,6 +4012,10 @@ def _round_trip_http(
                                     elif ev_type == "response.refusal.done":
                                         if not isinstance(event.get("refusal"), str):
                                             detail = "SSE refusal.done 缺少合法 refusal"
+                                            break
+                                    elif ev_type == "response.audio.transcript.done":
+                                        if "transcript" in event and event["transcript"] is not None and not isinstance(event["transcript"], str):
+                                            detail = "SSE audio.transcript.done transcript 非法"
                                             break
                                     elif ev_type in (
                                         "response.function_call_arguments.done",
@@ -3990,6 +4193,32 @@ def _round_trip_http(
                                                     if (ev_cidx, "part") in audio_done_by_key.get(skey, {}):
                                                         detail = "SSE content_part.added 出现在音频 part done 之后"
                                                         break
+                                                    _ad_has, _ad_sha, _at_has, _at_sha = _audio_part_digests(part)
+                                                    _exp_d, _exp_t = _audio_expected_digests(
+                                                        ev_cidx,
+                                                        audio_data_hash_by_key.get(skey, {}),
+                                                        audio_data_done_by_key.get(skey, {}),
+                                                        audio_tr_hash_by_key.get(skey, {}),
+                                                        audio_tr_done_by_key.get(skey, {}),
+                                                    )
+                                                    if _ad_has:
+                                                        if _exp_d is not None:
+                                                            if _exp_d != _ad_sha:
+                                                                detail = "SSE content_part.added 初始音频数据与已有增量冲突"
+                                                                break
+                                                        elif part.get("data"):
+                                                            _h = hashlib.sha256()
+                                                            _h.update(base64.b64decode(part["data"].encode("ascii"), validate=True))
+                                                            audio_data_hash_by_key.setdefault(skey, {})[ev_cidx] = _h
+                                                    if _at_has:
+                                                        if _exp_t is not None:
+                                                            if _exp_t != _at_sha:
+                                                                detail = "SSE content_part.added 初始转写文本与已有增量冲突"
+                                                                break
+                                                        elif part.get("transcript"):
+                                                            _h = hashlib.sha256()
+                                                            _h.update(part["transcript"].encode("utf-8"))
+                                                            audio_tr_hash_by_key.setdefault(skey, {})[ev_cidx] = _h
                                                 elif ptype == "reasoning_text":
                                                     if not _record_reasoning_part_stream(skey, ev_cidx, "initial", part["text"], *reasoning_content_maps):
                                                         detail = "SSE content_part.added reasoning_text 冲突"
@@ -4059,6 +4288,21 @@ def _round_trip_http(
                                                     if (ev_cidx, "audio") in open_aud or (ev_cidx, "transcript") in open_aud:
                                                         detail = "SSE output_audio content_part.done 存在未收尾的音频或转写通道"
                                                         break
+                                                    _ad_has, _ad_sha, _at_has, _at_sha = _audio_part_digests(part)
+                                                    _exp_d, _exp_t = _audio_expected_digests(
+                                                        ev_cidx,
+                                                        audio_data_hash_by_key.get(skey, {}),
+                                                        audio_data_done_by_key.get(skey, {}),
+                                                        audio_tr_hash_by_key.get(skey, {}),
+                                                        audio_tr_done_by_key.get(skey, {}),
+                                                    )
+                                                    if not _audio_digest_matches((_ad_has, _ad_sha, _at_has, _at_sha), _exp_d, _exp_t):
+                                                        detail = "SSE output_audio content_part.done 载荷与增量不一致"
+                                                        break
+                                                    if _ad_has:
+                                                        audio_data_done_by_key.setdefault(skey, {})[ev_cidx] = _ad_sha
+                                                    if _at_has:
+                                                        audio_tr_done_by_key.setdefault(skey, {})[ev_cidx] = _at_sha
                                                     audio_done_by_key.setdefault(skey, {})[(ev_cidx, "part")] = True
                                                 elif ptype == "reasoning_text":
                                                     if not _record_reasoning_part_stream(skey, ev_cidx, "done", part["text"], *reasoning_content_maps):
@@ -4230,8 +4474,26 @@ def _round_trip_http(
                                                 if audio_cidx >= 0:
                                                     part_type_by_key.setdefault(skey, {})[audio_cidx] = "output_audio"
                                                 if ev_type == "response.audio.delta":
+                                                    if audio_cidx in audio_data_done_by_key.get(skey, {}):
+                                                        detail = "SSE audio.delta 出现在已定稿音频载荷之后"
+                                                        break
+                                                    _raw_ad = event["delta"]
+                                                    _dec_ad = base64.b64decode(_raw_ad.encode("ascii"), validate=True) if _raw_ad else b""
+                                                    _ah = audio_data_hash_by_key.setdefault(skey, {}).get(audio_cidx)
+                                                    if _ah is None:
+                                                        _ah = hashlib.sha256()
+                                                        audio_data_hash_by_key[skey][audio_cidx] = _ah
+                                                    _ah.update(_dec_ad)
                                                     audio_open_by_key.setdefault(skey, {})[(audio_cidx, "audio")] = True
                                                 elif ev_type == "response.audio.transcript.delta":
+                                                    if audio_cidx in audio_tr_done_by_key.get(skey, {}):
+                                                        detail = "SSE audio.transcript.delta 出现在已定稿转写载荷之后"
+                                                        break
+                                                    _th = audio_tr_hash_by_key.setdefault(skey, {}).get(audio_cidx)
+                                                    if _th is None:
+                                                        _th = hashlib.sha256()
+                                                        audio_tr_hash_by_key[skey][audio_cidx] = _th
+                                                    _th.update(event["delta"].encode("utf-8"))
                                                     audio_open_by_key.setdefault(skey, {})[(audio_cidx, "transcript")] = True
                                                 elif ev_type == "response.audio.done":
                                                     open_map = audio_open_by_key.get(skey)
@@ -4239,6 +4501,9 @@ def _round_trip_http(
                                                         open_map.pop((audio_cidx, "audio"), None)
                                                         if not open_map:
                                                             audio_open_by_key.pop(skey, None)
+                                                    _ah = audio_data_hash_by_key.get(skey, {}).get(audio_cidx)
+                                                    if _ah is not None:
+                                                        audio_data_done_by_key.setdefault(skey, {})[audio_cidx] = _ah.hexdigest()
                                                     audio_done_by_key.setdefault(skey, {})[(audio_cidx, "audio")] = True
                                                 elif ev_type == "response.audio.transcript.done":
                                                     open_map = audio_open_by_key.get(skey)
@@ -4246,6 +4511,24 @@ def _round_trip_http(
                                                         open_map.pop((audio_cidx, "transcript"), None)
                                                         if not open_map:
                                                             audio_open_by_key.pop(skey, None)
+                                                    _ev_tr = event.get("transcript")
+                                                    if isinstance(_ev_tr, str):
+                                                        _want_t = hashlib.sha256(_ev_tr.encode("utf-8")).hexdigest()
+                                                        _, _prev_t = _audio_expected_digests(
+                                                            audio_cidx,
+                                                            {},
+                                                            {},
+                                                            audio_tr_hash_by_key.get(skey, {}),
+                                                            audio_tr_done_by_key.get(skey, {}),
+                                                        )
+                                                        if _prev_t is not None and _prev_t != _want_t:
+                                                            detail = "SSE audio.transcript.done 与增量转写文本不一致"
+                                                            break
+                                                        audio_tr_done_by_key.setdefault(skey, {})[audio_cidx] = _want_t
+                                                    else:
+                                                        _th = audio_tr_hash_by_key.get(skey, {}).get(audio_cidx)
+                                                        if _th is not None:
+                                                            audio_tr_done_by_key.setdefault(skey, {})[audio_cidx] = _th.hexdigest()
                                                     audio_done_by_key.setdefault(skey, {})[(audio_cidx, "transcript")] = True
                                             elif ev_type in (
                                                 "response.function_call_arguments.delta",
@@ -4362,9 +4645,46 @@ def _round_trip_http(
                                             if uk_key in unkeyed_audio_done:
                                                 detail = f"SSE {ev_type} 出现在 done 之后"
                                                 break
+                                            if chan == "audio":
+                                                _raw_ad = event["delta"]
+                                                _dec_ad = base64.b64decode(_raw_ad.encode("ascii"), validate=True) if _raw_ad else b""
+                                                _ah = unkeyed_audio_data_hash.get(unkeyed_cidx)
+                                                if _ah is None:
+                                                    _ah = hashlib.sha256()
+                                                    unkeyed_audio_data_hash[unkeyed_cidx] = _ah
+                                                _ah.update(_dec_ad)
+                                            else:
+                                                _th = unkeyed_audio_tr_hash.get(unkeyed_cidx)
+                                                if _th is None:
+                                                    _th = hashlib.sha256()
+                                                    unkeyed_audio_tr_hash[unkeyed_cidx] = _th
+                                                _th.update(event["delta"].encode("utf-8"))
                                             unkeyed_audio_open.add(uk_key)
                                         else:
                                             unkeyed_audio_open.discard(uk_key)
+                                            if chan == "audio":
+                                                _ah = unkeyed_audio_data_hash.get(unkeyed_cidx)
+                                                if _ah is not None:
+                                                    unkeyed_audio_data_done[unkeyed_cidx] = _ah.hexdigest()
+                                            else:
+                                                _ev_tr = event.get("transcript")
+                                                if isinstance(_ev_tr, str):
+                                                    _want_t = hashlib.sha256(_ev_tr.encode("utf-8")).hexdigest()
+                                                    _, _prev_t = _audio_expected_digests(
+                                                        unkeyed_cidx,
+                                                        {},
+                                                        {},
+                                                        unkeyed_audio_tr_hash,
+                                                        unkeyed_audio_tr_done,
+                                                    )
+                                                    if _prev_t is not None and _prev_t != _want_t:
+                                                        detail = "SSE audio.transcript.done 与增量转写文本不一致"
+                                                        break
+                                                    unkeyed_audio_tr_done[unkeyed_cidx] = _want_t
+                                                else:
+                                                    _th = unkeyed_audio_tr_hash.get(unkeyed_cidx)
+                                                    if _th is not None:
+                                                        unkeyed_audio_tr_done[unkeyed_cidx] = _th.hexdigest()
                                             unkeyed_audio_done.add(uk_key)
                                     elif ev_type not in _RESPONSE_LIFECYCLE_EVENTS:
                                         saw_unkeyed_pending_item = True
@@ -4504,6 +4824,7 @@ def _round_trip_http(
                                             reasoning_content_maps,
                                             audio_open_by_key=audio_open_by_key,
                                             audio_done_by_key=audio_done_by_key,
+                                            audio_payload_maps=audio_payload_maps,
                                             allow_snapshot_growth=(not already_finalized and it.get("status") != "completed"),
                                         ):
                                             detail = "非终态快照输出项与流式增量不一致"

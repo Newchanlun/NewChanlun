@@ -14,8 +14,9 @@ RUN --network=none PREFLIGHT_FIXTURES=/out/receipts go test -tags preflight_test
 RUN --network=none PREFLIGHT_FIXTURES=/out/receipts go test -tags preflight_test_roots -race -count=1 -timeout=120s \
       ./sdk/cliproxy/auth ./sdk/api/handlers ./internal/api ./internal/api/middleware ./internal/pluginhost ./internal/runtime/executor ./internal/runtime/executor/helps \
       -run 'TestPreflightReceipt|TestReviewReceipt|TestCodexSSEScanner' -v >> /out/go-test.txt 2>&1 || (cat /out/go-test.txt; exit 1)
+ARG PATCH_REV=preflight-v2-review-seal
 RUN --network=none CGO_ENABLED=1 GOOS=linux go build -buildvcs=false \
-    -ldflags="-s -w -X main.Version=8.0.63-preflight-v1 -X main.Commit=6db7d4b8+preflight-v1 -X main.BuildDate=2026-11-13T00:00:00Z" \
+    -ldflags="-s -w -X main.Version=8.0.63-preflight-v2 -X main.Commit=6db7d4b8+${PATCH_REV} -X main.BuildDate=2026-11-30T00:00:00Z" \
     -o /out/cli-proxy-api ./cmd/server/ && /out/cli-proxy-api --help > /out/version.txt 2>&1
 
 # Match Blackhole's runtime base, without touching its checkout or service.
