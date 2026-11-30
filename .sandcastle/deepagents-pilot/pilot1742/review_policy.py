@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from itertools import chain
 from types import MappingProxyType
 from typing import Any, Literal, cast
@@ -129,18 +129,31 @@ class PriorRound:
         if len({f.fingerprint for f in self.open_important}) != len(self.open_important):
             raise PolicyProtocolError("未解除重要发现的指纹重复")
         posted_ids = _collect_posted_ids(self.posted_ids.items())
-        _check_open_ids(posted_ids, self.open_important)
+        _collect_posted_ids(chain(posted_ids.items(), _numbered_ids(self.open_important)))
         object.__setattr__(self, "posted_ids", MappingProxyType(posted_ids))
 
 
 @dataclass(frozen=True)
 class RoundPlan:
-    """round_number 是本次连续未收敛序列的第几轮，不是历史轮次编号。"""
+    """轮次按连续未收敛次数计算；合并用保留编号，判断是否待发布用已发布编号。"""
 
     round_number: int
     incremental_from: str | None
     open_important: tuple[GradedFinding, ...]
     posted_ids: Mapping[str, str]
+    reserved_ids: Mapping[str, str] = field(default_factory=lambda: _EMPTY_POSTED_IDS)
+
+    def __post_init__(self) -> None:
+        open_important = tuple(_require_findings(self.open_important, "未解除重要发现"))
+        _require_mapping(self.posted_ids, "已发布编号")
+        _require_mapping(self.reserved_ids, "已保留编号")
+        posted_ids = _collect_posted_ids(self.posted_ids.items())
+        reserved_ids = _collect_posted_ids(
+            chain(posted_ids.items(), self.reserved_ids.items(), _numbered_ids(open_important)),
+        )
+        object.__setattr__(self, "open_important", open_important)
+        object.__setattr__(self, "posted_ids", MappingProxyType(posted_ids))
+        object.__setattr__(self, "reserved_ids", MappingProxyType(reserved_ids))
 
 
 @dataclass(frozen=True)
@@ -247,29 +260,36 @@ def _collect_posted_ids(pairs: Iterable[tuple[str, str]]) -> dict[str, str]:
     return by_fingerprint
 
 
-def _check_open_ids(posted_ids: Mapping[str, str], findings: Iterable[GradedFinding]) -> None:
-    _collect_posted_ids(chain(posted_ids.items(), ((f.fingerprint, f.id) for f in findings if f.id)))
+def _require_findings(findings: Sequence[GradedFinding], label: str) -> Sequence[GradedFinding]:
+    _require_sequence(findings, label)
+    if any(not isinstance(finding, GradedFinding) for finding in findings):
+        raise PolicyProtocolError(f"{label}中的每项必须是分级发现")
+    return findings
+
+
+def _numbered_ids(findings: Iterable[GradedFinding]) -> Iterable[tuple[str, str]]:
+    return ((f.fingerprint, f.id) for f in findings if f.id)
 
 
 def merge_and_dedupe_findings(
     per_model: Sequence[Sequence[GradedFinding]], existing_ids: Mapping[str, str] = _EMPTY_POSTED_IDS,
 ) -> tuple[GradedFinding, ...]:
+    """先收齐保留编号，再按级别合并；未胜出的同指纹发现也可提供既有编号。"""
     _require_sequence(per_model, "各模型的发现")
     _require_mapping(existing_ids, "已有编号")
-    posted = _collect_posted_ids(existing_ids.items())
-    next_id = max((int(fid[1:]) for fid in posted.values()), default=0) + 1
+    findings = tuple(chain.from_iterable(_require_findings(group, "单个模型的发现") for group in per_model))
+    reserved = _collect_posted_ids(chain(existing_ids.items(), _numbered_ids(findings)))
+    next_id = max((int(fid[1:]) for fid in reserved.values()), default=0) + 1
     merged: dict[str, GradedFinding] = {}
-    for findings in per_model:
-        _require_sequence(findings, "单个模型的发现")
-        for finding in findings:
-            previous = merged.get(finding.fingerprint)
-            if previous is not None:
-                strongest = min(previous, finding, key=lambda f: (*_sort_key(f), f.scenario, f.raw))
-                finding = replace(strongest, sources=tuple(sorted(set(previous.sources + finding.sources))))
-            merged[finding.fingerprint] = finding
+    for finding in findings:
+        previous = merged.get(finding.fingerprint)
+        if previous is not None:
+            strongest = min(previous, finding, key=lambda f: (*_sort_key(f), f.scenario, f.raw))
+            finding = replace(strongest, sources=tuple(sorted(set(previous.sources + finding.sources))))
+        merged[finding.fingerprint] = finding
     numbered: list[GradedFinding] = []
     for finding in sorted(merged.values(), key=_sort_key):
-        finding_id = posted.get(finding.fingerprint)
+        finding_id = reserved.get(finding.fingerprint)
         if finding_id is None:
             finding_id = f"F{next_id}"
             next_id += 1
@@ -278,16 +298,18 @@ def merge_and_dedupe_findings(
 
 
 def important_candidates(findings: Sequence[GradedFinding]) -> tuple[GradedFinding, ...]:
-    _require_sequence(findings, "分级发现")
-    return tuple(f for f in findings if f.severity == "重要")
+    return tuple(f for f in _require_findings(findings, "分级发现") if f.severity == "重要")
 
 
 def parse_verifier_judgments(expected_ids: Sequence[str], raw_judgments: Sequence[str]) -> dict[str, VerifiedJudgment]:
     _require_sequence(expected_ids, "待核实编号")
     _require_sequence(raw_judgments, "核实结论")
-    expected = set(expected_ids)
-    if len(expected) != len(expected_ids) or any(not re.fullmatch(_FINDING_ID, fid) for fid in expected):
-        raise PolicyProtocolError("待核实编号格式无效或有重复")
+    expected: set[str] = set()
+    for fid in expected_ids:
+        _require_utf8(fid, "待核实编号")
+        if not re.fullmatch(_FINDING_ID, fid) or fid in expected:
+            raise PolicyProtocolError("待核实编号格式无效或有重复")
+        expected.add(fid)
     parsed: dict[str, VerifiedJudgment] = {}
     for raw in raw_judgments:
         fields = _parse_string_fields(raw, {"finding_id", "status", "evidence"})
@@ -308,10 +330,15 @@ def plan_round(
     _require_sequence(prior_rounds, "历史轮次")
     _require_sha(current_head_sha, "当前 head SHA")
     _require_sha(current_merge_base_sha, "当前 merge base SHA")
+    if not callable(is_strict_ancestor):
+        raise PolicyProtocolError("祖先查询必须可调用")
+    if any(not isinstance(prior, PriorRound) for prior in prior_rounds):
+        raise PolicyProtocolError("历史轮次中的每项必须是已完成的裁决")
     if any(prior.round_number != number for number, prior in enumerate(prior_rounds, 1)):
         raise PolicyProtocolError("历史轮次必须从 1 连续编号")
     posted_ids = _collect_posted_ids(pair for prior in prior_rounds for pair in prior.posted_ids.items())
-    _check_open_ids(posted_ids, (f for prior in prior_rounds for f in prior.open_important))
+    historical_open = chain.from_iterable(prior.open_important for prior in prior_rounds)
+    reserved_ids = _collect_posted_ids(chain(posted_ids.items(), _numbered_ids(historical_open)))
     previous = prior_rounds[-1] if prior_rounds else None
     incremental = None
     if (
@@ -325,24 +352,25 @@ def plan_round(
             break
         streak += 1
     return RoundPlan(
-        streak + 1, incremental, previous.open_important if previous else (), MappingProxyType(posted_ids),
+        streak + 1, incremental, previous.open_important if previous else (), posted_ids, reserved_ids,
     )
 
 
 def evaluate_round(
     round_number: int, merged_findings: Sequence[GradedFinding], verified: Mapping[str, VerifiedJudgment],
     posted_ids: Mapping[str, str] = _EMPTY_POSTED_IDS,
+    reserved_ids: Mapping[str, str] = _EMPTY_POSTED_IDS,
 ) -> RoundDecision:
-    _require_sequence(merged_findings, "合并后的发现")
     _require_mapping(verified, "核实结论")
     _require_mapping(posted_ids, "已发布编号")
+    _require_mapping(reserved_ids, "已保留编号")
     if type(round_number) is not int or round_number < 1:
         raise PolicyProtocolError("轮次必须为正整数")
+    important = important_candidates(merged_findings)
     current_ids = {f.fingerprint: f.id for f in merged_findings}
     if len(current_ids) != len(merged_findings):
         raise PolicyProtocolError("本轮发现指纹重复，必须先合并去重")
-    _collect_posted_ids(chain(posted_ids.items(), current_ids.items()))
-    important = important_candidates(merged_findings)
+    _collect_posted_ids(chain(posted_ids.items(), reserved_ids.items(), current_ids.items()))
     ids = {f.id for f in important}
     if set(verified) != ids or any(
         not isinstance(judgment, VerifiedJudgment) or key != judgment.finding_id
