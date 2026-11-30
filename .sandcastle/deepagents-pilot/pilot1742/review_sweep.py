@@ -82,6 +82,8 @@ from typing import Any, Protocol
 from .external_review import (
     DEFAULT_IDENTITY,
     IDENTITY_CONFIG,
+    POLICY,
+    REVIEW_CONTRACT,
     STATE_ROOT,
     ExternalReview,
     _git,
@@ -416,6 +418,11 @@ class Sweep:
         marker.write_text(str(time.time()))
         return f"resume-{action}", {"pid": self._launch(number, head, attempt), "attempt": attempt}
 
+    @staticmethod
+    def _resumable(row: dict) -> bool:
+        target = row["target"]
+        return target.get("policy_version") == POLICY and target.get("review_contract") == REVIEW_CONTRACT
+
     def decide(self, pr: dict[str, Any], busy: set[int], running: int, behind: bool) -> tuple[str, dict | None]:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy:
@@ -426,9 +433,19 @@ class Sweep:
             return "done", None
         if running >= self.max_running:
             return "queued", None
+        current = [r for r in runs if r["target"].get("base_sha") == base]
+        latest_current = max((r["target"]["registered_at_ns"] for r in current if self._resumable(r)), default=0)
+
+        def superseded(row: dict) -> bool:
+            target = row["target"]
+            return (target.get("base_sha") == base and not self._resumable(row)
+                    and target["registered_at_ns"] < latest_current)
+
+        # 同一 base/head 上更晚的现合同登记取代旧合同；已发布终态和异 base 对账口径不变。
+        final = [r for r in final if not superseded(r)]
         if final:  # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
             row = max(final, key=lambda r: r["target"]["registered_at_ns"])
-            if row["target"].get("base_sha") != base:
+            if row["target"].get("base_sha") != base or not self._resumable(row):
                 return "needs-reconcile", None
             return self._resume_once(number, head, row["target"]["attempt"], "publish")
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
@@ -451,10 +468,12 @@ class Sweep:
                                              "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
             if not self._has_commits(base, head):
                 return "needs-source-sync", None
-        current = [r for r in runs if r["target"].get("base_sha") == base]
-        live = [r for r in current if not r["outcome"]]
+        live = [r for r in current if not r["outcome"] and not superseded(r)]
         if live:  # 中断：同一 attempt 续跑一次
-            return self._resume_once(number, head, max(r["target"]["attempt"] for r in live), "review")
+            row = max(live, key=lambda r: r["target"]["attempt"])
+            if not self._resumable(row):
+                return "needs-operator", None
+            return self._resume_once(number, head, row["target"]["attempt"], "review")
         attempt = max((r["target"]["attempt"] for r in current), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
@@ -600,9 +619,10 @@ class Sweep:
         review = checks.get("deepagents/review")
         behind = state["mergeable_state"] == "behind"
         all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS)
+        review_stuck = review_action in STUCK_REVIEW
         # 本 head 已发布失败结论（BLOCK/error）时追平只会换来注定被拦的重审；落后时其余检查失败可能是旧 base 造成的，
         # 追平给一次新 CI；不落后时检查失败要作者处理；不落后、三项全绿却不可合入（blocked/unknown 等）的也不占队首。
-        candidate = (review != "failure" and state["mergeable_state"] != "dirty" and review_action not in STUCK_REVIEW
+        candidate = (review != "failure" and state["mergeable_state"] != "dirty" and not review_stuck
                      and (behind or not any(checks.get(name) == "failure" for name in MERGE_CHECKS))
                      and (behind or not all_green or state["mergeable_state"] in ("clean", "unstable")))
         is_head = candidate and head_free
@@ -611,10 +631,11 @@ class Sweep:
                 return {"action": "update-branch"}, True, "update"
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                     "queue_head": is_head}, candidate, None
-        if gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green:
+        if gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green and not review_stuck:
             return {"action": "merged"}, candidate, "merge"
         return {"action": "waiting", "checks": {name: checks.get(name) for name in MERGE_CHECKS},
                 "mergeable_state": state["mergeable_state"], "queue_head": is_head,
+                **({"review_blocker": review_action} if review_stuck else {}),
                 **({} if gate_ok else {"gate": "ci-ok 未设为必需检查"})}, candidate, None
 
     def _withdraw(self, number: int, armed: bool) -> dict[str, Any]:

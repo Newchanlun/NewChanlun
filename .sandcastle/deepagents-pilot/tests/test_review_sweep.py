@@ -184,6 +184,36 @@ def test_unpublished_outcome_is_resumed_once_then_needs_reconcile(lane):
     assert acts(sweep.tick()) == ["needs-reconcile"]
 
 
+@pytest.mark.parametrize("stale_field", ["policy_version", "review_contract"])
+@pytest.mark.parametrize(("outcome", "successor", "expected"), [
+    (None, None, "needs-operator"),
+    ({"verdict": "PASS"}, None, "needs-reconcile"),
+    ({"verdict": "PASS", "publication": {}}, None, "done"),
+    ({"verdict": "PASS"}, "other-base", "needs-reconcile"),
+    ({"verdict": "PASS"}, "same-base", "resume-review"),
+])
+def test_sweep_old_contract(lane, stale_field, outcome, successor, expected):
+    sweep, host, _ = make(lane, run=False)
+    old = lane.target(1810, 1)
+    target_file = lane.state_root / "runs" / old.key / "target.json"
+    saved = {**json.loads(target_file.read_text()), stale_field: "old"}
+    if successor == "other-base":
+        saved["base_sha"] = "f" * 40
+    target_file.write_text(json.dumps(saved))
+    outcome_file = target_file.with_name("outcome.json")
+    if outcome:
+        outcome_file.write_text(json.dumps(outcome))
+    if successor:
+        assert lane.target(1810, 2).registered_at_ns > old.registered_at_ns
+    actions = sweep.tick()
+    assert acts(actions) == [expected]
+    assert [s[1] for s in host.spawned] == ([2] if expected == "resume-review" else [])
+    if expected == "resume-review":
+        assert actions[0]["attempt"] == 2
+        assert json.loads(outcome_file.read_text()) == outcome
+    assert json.loads(target_file.read_text()) == saved
+
+
 def test_explicit_reattempt_by_operator_is_left_alone(lane):
     sweep, host, _ = make(lane)
     sweep.tick()
@@ -368,6 +398,20 @@ def test_merges_only_exact_head_with_review_ci_ok_and_devskim_green(lane):
     green(github, head)
     assert "merged" in acts(sweep.tick())
     assert github.calls == [("merge", 1810, head)]
+
+
+def test_old_contract_needing_reconcile_blocks_merge_even_when_all_checks_green(lane, monkeypatch):
+    with monkeypatch.context() as legacy:
+        _external_review._use_contract(legacy, _external_review.LEGACY_MODELS, _external_review.LEGACY_POLICY)
+        old = lane.target(1810, 1)
+    outcome = lane.state_root / "runs" / old.key / "outcome.json"
+    outcome.write_text(json.dumps({"verdict": "PASS"}))  # GitHub 已绿，本地尚无 publication
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    green(github, old.head_sha)
+    actions = sweep.tick()
+    assert acts(actions) == ["needs-reconcile", "waiting"]
+    assert actions[-1]["review_blocker"] == "needs-reconcile"
+    assert github.calls == [] and host.spawned == []
 
 
 def test_moved_head_is_not_merged(lane):
@@ -1234,7 +1278,8 @@ def _armed_sensitive_and_green_neighbour(lane, github):
     _sensitive_armed(lane, github)
     _more_pulls(lane, github, [1805])
     github.extra_pulls[0]["auto_merge"] = None
-    green(github, f"{1805:040d}")
+    head = github.extra_pulls[0]["head"]["sha"] = git(lane.source, "rev-parse", "HEAD^")
+    green(github, head)
 
 
 @pytest.mark.parametrize("where", ["pr", "pr_files", "checks", "required_checks"])
@@ -1283,7 +1328,8 @@ def test_actions_done_before_a_timeout_are_still_logged(lane, capsys):
     """opus 中：本轮先合入了一个 PR、后一个写超时，已合入那条照样写日志，写超时那条记 write-unknown。"""
     github = FakeGitHub(lane)
     _more_pulls(lane, github, [1805])
-    green(github, f"{1805:040d}")
+    head = github.extra_pulls[0]["head"]["sha"] = git(lane.source, "rev-parse", "HEAD^")
+    green(github, head)
     green(github, lane.gateway.pr["head"]["sha"])
     merges = []
     def merge(number, head):
