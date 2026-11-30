@@ -5411,3 +5411,180 @@ def test_r60_migrate_stale_leaves_unsealed_baseline_run_untouched(lane):
         pytest.fail(f"未拒绝未封存旧轮：{result['verdict']} / {result.get('publication')}")
     assert _r59_bytes(folder) == before
     assert lane.gateway.sent == ["pending"] and _launches(lane) == len(MODELS)
+
+
+@pytest.mark.parametrize("fault", ["failure", "unreadable", "other-run", "none"])
+@pytest.mark.parametrize("phase", ["select", "confirm"])
+def test_r61_all_older_same_patch_rounds_require_remote_evidence(lane, env, monkeypatch, fault, phase):
+    first = lane.review_pr(1810)
+    _advance_main(lane, env)
+    with monkeypatch.context() as direct:
+        direct.setattr(lane, "reuse_admission", lambda *_: None)
+        source = lane.review_pr(1810)
+    assert "reused_from" not in source and first["target"]["patch_id"] == source["target"]["patch_id"]
+    first_target = ReviewTarget(**first["target"])
+    assert first_target.head_sha != source["target"]["head_sha"]
+    _advance_main(lane, env)
+    if phase == "confirm":
+        # 远端已接收 success，但进程还没读回。使用冻结发送枚举复验。
+        def interrupt():
+            if lane.gateway.sent[-1] == "success":
+                raise KeyboardInterrupt
+
+        lane.gateway.after_write = interrupt
+        with pytest.raises(KeyboardInterrupt):
+            lane.review_pr(1810)
+        lane.gateway.after_write = None
+    read = lane.gateway.statuses
+    seen = []
+
+    def statuses(head):
+        seen.append(head)
+        rows = read(head)
+        if head != first_target.head_sha:
+            return rows
+        if fault == "unreadable":
+            raise TimeoutError("较早同补丁轮的完整状态页不可读")
+        if fault in ("failure", "other-run"):
+            other = first_target if fault == "failure" else module.replace(first_target, run_id=str(uuid.uuid4()))
+            rows.insert(0, {**rows[0], "id": 90, "state": "failure",
+                            "description": module._status_description(other, "failure")})
+        return rows
+
+    monkeypatch.setattr(lane.gateway, "statuses", statuses)
+    forbidden = fault in ("failure", "unreadable")
+    if phase == "select":
+        result = lane.review_pr(1810)
+        if forbidden:
+            assert "reused_from" not in result and len(result["reviews"]) == 2
+        else:
+            assert result["reused_from"]["run_id"] == source["run_id"]
+    else:
+        current = lane.gateway.pr
+        row = next(module._read(p) for p in (lane.state_root / "runs").glob("*/target.json")
+                   if module._read(p)["head_sha"] == current["head"]["sha"])
+        target = ReviewTarget(**row)
+        folder = lane.state_root / "runs" / target.key
+        before = lane.gateway.sent[:]
+        resume = dict(expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                      expected_run_id=target.run_id, publish_only=True)
+        if forbidden:
+            error = module.OutcomeNeedsReconcile if fault == "failure" else module.ReviewEvidenceUnavailable
+            with pytest.raises(error):
+                lane.review_pr(1810, **resume)
+            assert "publication" not in module._read(folder / "outcome.json")
+        else:
+            assert lane.review_pr(1810, **resume)["reused_from"]["run_id"] == source["run_id"]
+        assert lane.gateway.sent == before
+    assert first_target.head_sha in seen
+
+
+def test_r61_unsequenced_legacy_default_omission_cannot_execute(lane):
+    folder, saved = _r59_baseline_run(lane)
+    registered = saved["target"]
+    registered.pop("reuse_planned")
+    module._save(folder / "target.json", registered)
+    saved.pop("publication")
+    module._save(folder / "outcome.json", {**saved, "verdict": "STALE", "reason": "旧在途轮"})
+    for state in ("pending", "success"):
+        path = folder / f"effects/status-{state}.json"
+        if state == "success":
+            path.unlink()
+        else:
+            pending = module._read(path)
+            pending["what"]["target"] = registered
+            module._save(path, pending)
+    lane.gateway.rows.pop(0)
+    lane.gateway.sent.pop()
+    target = ReviewTarget(**registered)
+    with module.head_status(lane.state_root / "status-locks", target.repository_id, target.head_sha) as owner:
+        owner.take(target.run_id, registered)
+    git(lane.source, "commit", "--allow-empty", "-qm", "new controller")
+    (folder / "owner.lock").unlink()
+    before = _r59_bytes(folder)
+    try:
+        migrated = lane.migrate_stale(1810, 1)
+    except module.NeedsReconcile as error:
+        assert "seal-legacy" in str(error)
+    else:
+        pytest.fail(f"无账本序号的迁移竟返回 {migrated['verdict']}，远端写入：{lane.gateway.sent}")
+    with pytest.raises(module.NeedsReconcile, match="seal-legacy"):
+        lane.review_pr(1810, expected_head_sha=target.head_sha,
+                       expected_base_sha=target.base_sha, expected_run_id=target.run_id, publish_only=True)
+    assert _r59_bytes(folder) == before and lane.gateway.sent == ["pending"]
+
+
+@pytest.mark.parametrize("flavor,damage", [
+    (flavor, damage) for flavor in ("recovered", "migrated")
+    for damage in ("none", "missing-history", "forged-history", "other-round", "remote")
+] + [("migrated", "bad-admission")])
+def test_r61_readonly_legacy_stale_recovery_uses_originals(lane, flavor, damage):
+    folder, saved = _r59_baseline_run(lane)
+    registered = saved["target"]
+    history = folder / "outcome.stale-1234567890123456789.json"
+    original = {k: v for k, v in saved.items() if k != "publication"}
+    original.update(verdict="STALE", reason="旧 controller 在发布终态前认证失败")
+    saved["recovered_from_stale"] = {"history": history.name, "reason": original["reason"]}
+    if flavor == "migrated":
+        git(lane.source, "commit", "--allow-empty", "-qm", "newly admitted controller")
+        publisher = git(lane.source, "rev-parse", "HEAD")
+        admission = lane._deployment_admission(publisher)
+        saved["migrated"] = {"review_controller": registered["controller_code_head"],
+                             "publisher_controller": publisher, "publisher_admission": admission}
+        if damage == "bad-admission":
+            saved["migrated"]["publisher_admission"]["controller_code_head"] = registered["controller_code_head"]
+    if damage == "forged-history":
+        original["reviews"] = [{**original["reviews"][0], "verdict": "BLOCK"}, original["reviews"][1]]
+    if damage == "other-round":
+        original["run_id"] = str(uuid.uuid4())
+    if damage != "missing-history":
+        module._save(history, original)
+    if damage == "remote":
+        lane.gateway.rows[0]["app_id"] = 1
+    module._save(folder / "outcome.json", saved)
+    (folder / "owner.lock").unlink()
+    before = _r59_bytes(folder)
+    resume = dict(expected_head_sha=registered["head_sha"], expected_base_sha=registered["base_sha"],
+                  expected_run_id=registered["run_id"], publish_only=True)
+    if damage == "none":
+        assert lane.review_pr(1810, **resume) == saved
+    else:
+        with pytest.raises(module.NeedsReconcile):
+            lane.review_pr(1810, **resume)
+    assert _r59_bytes(folder) == before and lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("headers", [{"X-RateLimit-Remaining": "0"}, {"Retry-After": "30"},
+                                     {"X-RateLimit-Remaining": "12"}], ids=["remaining", "retry-after", "permission"])
+def test_r61_success_postcheck_distinguishes_rate_limit_403(lane, monkeypatch, headers):
+    gateway = lane.gateway
+    original = gateway.client._send
+    active = True
+
+    def send(method, path, token, **kwargs):
+        if active and gateway.sent[-1:] == ["success"] and path == f"/repos/{module.REPOSITORY}":
+            return httpx.Response(403, json={}, headers=headers)
+        return original(method, path, token, **kwargs)
+
+    monkeypatch.setattr(gateway.client, "_send", send)
+    temporary = headers.get("X-RateLimit-Remaining") == "0" or "Retry-After" in headers
+    expected = module.ReviewEvidenceUnavailable if temporary else module.PublicationNeedsReconcile
+    with pytest.raises(expected):
+        lane.review_pr(1810)
+    [row] = lane.status(1810)
+    target = ReviewTarget(**row["target"])
+    folder = lane.state_root / "runs" / target.key
+    mark = module._read(folder / "pending-publication-reconcile.json")
+    assert mark["status_id"] == gateway.rows[0]["id"] and lane.retry_success_postcheck(target) is temporary
+    active = False
+    resume = dict(expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                  expected_run_id=target.run_id, publish_only=True,
+                  claim_resume=lambda: pytest.fail("写后读回不得重新发送"))
+    if temporary:
+        assert mark["postcheck_retry"] and "postcheck_error" not in mark
+        assert lane.review_pr(1810, **resume)["publication"]["id"] == mark["status_id"]
+    else:
+        assert mark["postcheck_error"] and "postcheck_retry" not in mark
+        with pytest.raises(module.PublicationNeedsReconcile):
+            lane.review_pr(1810, **resume)
+    assert gateway.sent == ["pending", "success"]

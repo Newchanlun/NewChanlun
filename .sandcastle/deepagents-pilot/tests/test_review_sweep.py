@@ -5281,3 +5281,89 @@ def test_r60_sweep_withdraws_native_mount_observed_after_object_sync(lane, monke
     finally:
         if backup.exists():
             backup.rename(obj)
+
+
+@pytest.mark.parametrize("fault", ["429", "limit-403", "timeout", "connect", "forbidden", "bad-intent", "bad-id"])
+def test_r61_sweep_recovers_first_status_page_after_confirmed_write(lane, monkeypatch, fault):
+    review = _external_review.module
+    httpx = _external_review.httpx
+    gateway = lane.gateway
+    initial_statuses = gateway.statuses
+    with monkeypatch.context() as patch:
+        patch.setitem(gateway.repository, "allow_auto_merge", True)
+        with pytest.raises(review.EffectPending, match="保留 PASS 待补发"):
+            lane.review_pr(1810)
+    [row] = lane.status(1810)
+    target = ReviewTarget(**row["target"])
+    folder = lane.state_root / "runs" / target.key
+    journal = review.Journal(folder / "effects")
+    identity = _external_review.AppIdentity(gateway.client.identity.app_id, 179444545, review.REPOSITORY_ID,
+                                           review.REPOSITORY, module.REVIEW_PUBLISHER[1],
+                                           _external_review.Path("/unused-fixture.pem"))
+    active = True
+    faults = []
+
+    def transport(request):
+        assert request.method == "GET" and request.url.path.endswith(f"/commits/{target.head_sha}/statuses")
+        if active and gateway.sent[-1:] == ["success"]:
+            faults.append(request.url.path)
+            assert journal.load("status-success")["state"] == "pending"
+            if fault == "timeout":
+                raise httpx.ReadTimeout("fixture", request=request)
+            if fault == "connect":
+                raise httpx.ConnectError("fixture", request=request)
+            if fault == "limit-403":
+                return httpx.Response(403, headers={"X-RateLimit-Remaining": "0"})
+            return httpx.Response(403 if fault == "forbidden" else 429)
+        return httpx.Response(200, json=initial_statuses(target.head_sha))
+
+    sweep, _, github = make(lane, run=False)
+    app_client, review_gateway = review.GitHubAppClient, review.ReviewGateway
+    stub_review_app(lane, monkeypatch)
+    exits = []
+
+    def spawn(number, attempt, head, log, resume, base):
+        assert resume.publish_only and resume.run_id == target.run_id
+        command = module.run_review_command(number, attempt, head, "/k", resume, base=base)
+        exits.append(module.run_review(command[4:], github))
+        return 4100
+
+    sweep.spawn = spawn
+    with app_client(identity, transport=httpx.MockTransport(transport)) as client:
+        client._token, client._expires_at = "fixture", 99999999999
+        monkeypatch.setattr(gateway, "statuses", review_gateway(client).statuses)
+        assert acts(sweep.tick()) == ["resume-publish"]
+        assert len(faults) == 1 and module._resume_marker(sweep.folder, target.run_id).exists()
+        response_path = folder / "status-success-response.json"
+        success_id = review._read(response_path)["status_id"]
+        assert success_id == gateway.rows[0]["id"] and journal.load("status-success")["state"] == "pending"
+        assert "publication" not in review._read(folder / "outcome.json")
+        active = False
+        if fault == "forbidden":
+            assert acts(sweep.tick()) == ["needs-reconcile"]
+        else:
+            mark_path = folder / "pending-publication-reconcile.json"
+            if not mark_path.exists():
+                retry_at = sweep.now() + module.timedelta(seconds=module.LAUNCH_BACKOFF_SECONDS)
+                sweep.now = lambda: retry_at
+                pytest.fail(f"首次读回失败未留只读认回标记；服务恢复后 sweep：{acts(sweep.tick())}")
+            mark = review._read(mark_path)
+            assert mark == {"run_id": target.run_id, "effect": "status-success", "status_id": success_id,
+                            "postcheck_retry": True}
+            assert lane.retry_success_postcheck(target)
+            if fault == "bad-intent":
+                record = journal.load("status-success")
+                record["what"]["target"]["run_id"] = "another-run"
+                review._save(journal.path("status-success"), record)
+            if fault == "bad-id":
+                review._save(response_path, {**review._read(response_path), "status_id": success_id + 1})
+            retry_at = sweep.now() + module.timedelta(seconds=module.LAUNCH_BACKOFF_SECONDS)
+            sweep.now = lambda: retry_at
+            if fault in ("bad-intent", "bad-id"):
+                assert acts(sweep.tick()) == ["needs-reconcile"] and len(exits) == 1
+            else:
+                assert acts(sweep.tick()) == ["resume-publish"] and exits == [2, 0]
+                assert journal.load("status-success")["result"]["id"] == success_id
+                assert review._read(folder / "outcome.json")["publication"]["id"] == success_id
+                assert acts(sweep.tick()) == ["done"]
+    assert gateway.sent == ["pending", "success"]
