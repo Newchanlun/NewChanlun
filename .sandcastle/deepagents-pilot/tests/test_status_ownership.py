@@ -41,15 +41,19 @@ class ExternalGateway:
         return self.inner.statuses(sha)
 
     def set_status(self, sha, context, state, description):
-        self.inner.set_status(sha, context, state, description)
+        return self.inner.set_status(sha, context, state, description)
 
 
 def external(v2, attempt):
     gateway = ExternalGateway(v2)
     (number,) = [n for n, pr in v2.github.pulls.items() if pr["state"] == "open"]
-    target = ReviewTarget(**load_target(gateway, number), merge_base_sha=v2.base, run_id=str(uuid.uuid4()),
-                          attempt=attempt, policy_version=POLICY, controller_code_head=check_controller(),
-                          registered_at_ns=time.time_ns())
+    data = load_target(gateway, number)
+    with external_review.head_status(v2.tmp / "status-locks", data["repository_id"], data["head_sha"]) as ownership:
+        owner = ownership.owner()
+        target = ReviewTarget(**data, merge_base_sha=v2.base, run_id=str(uuid.uuid4()), attempt=attempt,
+                              policy_version=POLICY, controller_code_head=check_controller(),
+                              registered_at_ns=time.time_ns(), registration_seq=attempt,
+                              prior_status_owner=owner["run_id"] if owner else None)
     return StatusPublisher(gateway, target, v2.tmp / "external" / target.key, v2.tmp / "status-locks")
 
 
@@ -159,9 +163,28 @@ def test_newer_external_success_keeps_delivered_executor_replay_quiet(v2):
     run = v2.run(unit)
     head = v2.to_pass(run)
     assert run.publish_candidate()["ok"]
+    (number,) = v2.github.pulls
+    v2.github.pulls[number]["draft"] = False
     review = external(v2, 1)
     review.publish("pending")
     review.publish("success")
+    # 重新转回 draft 时执行器重验可过，但不能用自己的结果覆盖更新的审查状态。
+    v2.github.pulls[number]["draft"] = True
     sent = posts(v2, rf".*/statuses/{head}")
     assert run.publish_candidate()["ok"]
     assert posts(v2, rf".*/statuses/{head}") == sent and states(v2, head) == ["success", "pending", "success"]
+
+
+def test_executor_and_external_publisher_share_same_head_write_lock(v2):
+    unit, head = interrupted(v2, "after_pr_before_receipt")
+    review = external(v2, 1)
+    locks = v2.tmp / "status-locks"
+    repository_id = review.target.repository_id
+    with external_review.head_status(locks, repository_id, head):
+        with pytest.raises(EffectPending, match="持锁"):
+            review.publish("pending")
+        with pytest.raises(EffectPending, match="持锁"):
+            v2.run(unit).publish_candidate()
+    assert posts(v2, rf".*/statuses/{head}") == 0
+    review.publish("pending")
+    assert states(v2, head) == ["pending"]

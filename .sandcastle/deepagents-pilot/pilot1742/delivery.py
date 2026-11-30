@@ -32,6 +32,14 @@ class EffectPending(Exception):
     """一次外部写的结果不明，读回也没看到它生效。待认回记录保留，不自动重发，等读回确证或主控对账。"""
 
 
+class PendingReadbackMissing(EffectPending):
+    """既有非幂等发送意图只读认回无果；与本次写后尚未看到结果区分。"""
+
+    def __init__(self, effect: str, record: dict[str, Any], path: Path):
+        super().__init__(f"{effect} 上次请求结果不明，读回未见生效；不自动重发，等读回确证或主控对账：{path}")
+        self.effect, self.record = effect, record
+
+
 class Stale(Exception):
     def __init__(self, observed: str):
         super().__init__(observed)
@@ -40,6 +48,52 @@ class Stale(Exception):
 
 class Unpublishable(Exception):
     """本地对象无法经 GitHub git 数据 API 原样重建，或远端缺基线；没有创建任何 ref。"""
+
+
+def _fsync_dir(path: Path) -> None:
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _mkdir_durable(path: Path) -> None:
+    if path.is_dir():
+        return
+    _mkdir_durable(path.parent)
+    path.mkdir(mode=0o700, exist_ok=True)
+    _fsync_dir(path.parent)
+
+
+def _positive_timestamp(value: object) -> bool:
+    return type(value) in (int, float) and isinstance(value, (int, float)) and 0 < value < float("inf")
+
+
+def _same_json(left: Any, right: Any) -> bool:
+    """JSON 值和类型都必须相等；Python 的 True == 1 不能充当证据。"""
+    if type(left) is not type(right):
+        return False
+    if isinstance(right, dict):
+        return left.keys() == right.keys() and all(_same_json(left[k], v) for k, v in right.items())
+    if isinstance(right, list):
+        return len(left) == len(right) and all(_same_json(a, b) for a, b in zip(left, right, strict=True))
+    return bool(left == right)
+
+
+def require_not_applied(record: dict[str, Any]) -> None:
+    """只接受对账命令生成的裁定及其完整原发送意图。"""
+    note, at, history, what = (record.get(k) for k in ("note", "at", "history", "what"))
+    if (record.get("state") != "reconciled_not_applied" or not isinstance(note, str) or not note.strip()
+            or not _positive_timestamp(at) or not isinstance(what, dict) or not what
+            or not isinstance(history, list) or not history or not all(isinstance(item, dict) for item in history)):
+        raise ValueError("未生效对账记录缺说明、时间或发送历史")
+    original = history[-1]
+    if (original.get("state") != "pending" or not _same_json(original.get("what"), what)
+            or not _positive_timestamp(original.get("sent_at"))
+            or type(original.get("pid")) is not int or original["pid"] <= 0
+            or not _same_json(original.get("history"), history[:-1])):
+        raise ValueError("未生效对账记录未绑定完整的原 pending 发送意图")
 
 
 class Journal:
@@ -76,30 +130,46 @@ class Journal:
         return record is not None and record["state"] == "done"
 
     def _save(self, effect: str, record: dict[str, Any]) -> None:
-        self.folder.mkdir(parents=True, exist_ok=True)
+        _mkdir_durable(self.folder)
+        # 既有目录也可能是同一进程上次 mkdir 后、同步前出错留下的。
+        _fsync_dir(self.folder.parent)
         path = self.path(effect)
         tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n")
+        with open(tmp, "w", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW, 0o600)) as stream:
+            json.dump(record, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(tmp, path)
+        _fsync_dir(path.parent)
 
     def _restore(self, effect: str, previous: dict[str, Any] | None) -> None:
         if previous is None:
             self.path(effect).unlink(missing_ok=True)
+            _fsync_dir(self.folder)
         else:
             self._save(effect, previous)
 
     def converge(self, effect: str, probe: Callable[[], EffectResult | None], send: Callable[[], None], *,
                  idempotent: bool, what: dict[str, Any], prepare: Callable[[], None] | None = None,
+                 unbound_readback: Callable[[], Exception] | None = None,
                  crash: Callable[[str], None] = lambda _p: None) -> EffectResult:
         record = self.load(effect)
+        if record is not None and record.get("state") == "reconciled_not_applied":
+            try:
+                require_not_applied(record)
+            except ValueError as error:
+                raise EffectPending(f"{effect} 未生效裁定残缺，须对账") from error
         if record is not None and record["state"] == "done":
             return record["result"]
         found = probe()
         if found is not None:
+            if unbound_readback is not None and (record is None or record["state"] != "pending"):
+                raise unbound_readback()
             self._save(effect, {"state": "done", "result": found, "recovered": record is not None, "what": what})
             return found
         if record is not None and record["state"] == "pending" and not idempotent:
-            raise EffectPending(f"{effect} 上次请求结果不明，读回未见生效；不自动重发，等读回确证或主控对账：{self.path(effect)}")
+            raise PendingReadbackMissing(effect, record, self.path(effect))
         if prepare is not None:
             prepare()
         history = (record or {}).get("history", []) + ([record] if record is not None else [])
@@ -133,8 +203,15 @@ class Journal:
         record = self.load(effect)
         if record is None or record["state"] != "pending":
             raise EffectPending(f"{effect} 不是 pending，无需对账")
+        history = record.get("history")
+        if not isinstance(history, list):
+            raise EffectPending(f"{effect} 缺原发送历史，不能对账")
         reconciled = {"state": "reconciled_not_applied", "note": note, "at": time.time(), "what": record.get("what"),
-                      "history": record.get("history", []) + [record]}
+                      "history": history + [record]}
+        try:
+            require_not_applied(reconciled)
+        except ValueError as error:
+            raise EffectPending(f"{effect} 原发送意图或对账说明无效") from error
         self._save(effect, reconciled)
         return reconciled
 
@@ -242,7 +319,7 @@ class RepoGateway:
         self.set_status(sha, context, "success", description)
 
     def set_status(self, sha: str, context: str, state: str, description: str,
-                   target_url: str | None = None) -> None:
+                   target_url: str | None = None) -> Any:
         if state not in ("pending", "success", "failure", "error"):
             raise ValueError("commit status state 无效")
         payload = {"state": state, "context": context, "description": description[:140]}
@@ -250,7 +327,7 @@ class RepoGateway:
             if not target_url.startswith("https://"):
                 raise ValueError("target_url 必须是可访问的 HTTPS URL")
             payload["target_url"] = target_url
-        self.client.api("POST", self._p(f"/statuses/{sha}"), json=payload)
+        return self.client.api("POST", self._p(f"/statuses/{sha}"), json=payload).data
 
 
 def _git_bytes(checkout: Path, *args: str) -> bytes:

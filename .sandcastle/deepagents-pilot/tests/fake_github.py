@@ -98,20 +98,21 @@ class FakeGitHub:
 
     def _pr_json(self, pr: dict[str, Any]) -> dict[str, Any]:
         head = self.ref(pr["branch"]) if pr["state"] == "open" else pr["frozen_head"]
-        return {"number": pr["number"], "state": pr["state"], "merged": pr["merged"], "draft": pr["draft"],
+        return {"number": pr["number"], "state": pr["state"], "merged": pr["merged"], "draft": pr["draft"], "auto_merge": None,
                 "html_url": f"https://github.com/{self.repo}/pull/{pr['number']}", "title": pr["title"],
                 "body": pr["body"], "user": pr["user"], "head": {"ref": pr["branch"], "sha": head,
                                                                  "repo": {"full_name": self.repo}},
                 "base": {"ref": pr["base"]}}
 
     def add_pull(self, branch: str, head: str, *, state: str = "closed", body: str = "", base: str = "main",
-                 draft: bool = True, user: dict[str, str] | None = None) -> int:
+                 draft: bool = True, user: dict[str, str] | None = None,
+                 timeline: list[dict[str, Any]] | None = None) -> int:
         number = self.next_number = self.next_number + 1
         self.pulls[number] = {"number": number, "branch": branch, "base": base, "state": state, "merged": False,
                               "draft": draft, "title": "旧 PR", "body": body, "frozen_head": head,
                               "user": user or {"login": "xy7365527-lang", "type": "User"}}
         self.issues[number] = {"number": number, "state": state, "title": "旧 PR", "body": body, "labels": [],
-                               "comments": [], "timeline": [], "parent": None, "is_pr": True}
+                               "comments": [], "timeline": list(timeline or []), "parent": None, "is_pr": True}
         return number
 
     def merge_pull(self, number: int) -> None:
@@ -191,7 +192,7 @@ class FakeGitHub:
                 {"id": ident.repository_id, "full_name": self.repo}]})
         prefix = f"/repos/{self.repo}"
         if path == prefix:
-            return httpx.Response(200, json={"id": ident.repository_id, "full_name": self.repo})
+            return httpx.Response(200, json={"id": ident.repository_id, "full_name": self.repo, "allow_auto_merge": False})
         rel = path.removeprefix(prefix)
         for pattern, handler in self._routes():
             match = re.fullmatch(pattern, f"{method} {rel}")
@@ -323,6 +324,8 @@ class FakeGitHub:
         return httpx.Response(201, json={"ref": ref, "object": {"sha": sha, "type": "commit"}})
 
     def _list_pulls(self, request, body):
+        if request.url.params.get("state") == "open":
+            return self._paged(request, [self._pr_json(p) for p in self.pulls.values() if p["state"] == "open"])
         owner, _, branch = request.url.params["head"].partition(":")
         assert owner == self.repo.split("/")[0] and request.url.params["state"] == "all"
         return self._paged(request, [self._pr_json(p) for p in self.pulls.values() if p["branch"] == branch])
@@ -343,8 +346,10 @@ class FakeGitHub:
         return httpx.Response(200, json=self._pr_json(self.pulls[int(number)]))
 
     def _create_status(self, request, body, sha):
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         status = {"id": self._id(), "state": body["state"], "context": body["context"],
-                  "description": body["description"], "creator": {"login": self.bot, "type": "Bot"}}
+                  "description": body["description"], "creator": {"login": self.bot, "type": "Bot"},
+                  "target_url": body.get("target_url"), "created_at": stamp, "updated_at": stamp}
         self.statuses.setdefault(sha, []).insert(0, status)
         return httpx.Response(201, json=status)
 

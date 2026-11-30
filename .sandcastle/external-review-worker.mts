@@ -26,7 +26,7 @@ export const PROMPT_JSON_INSTRUCTION = "\n最终消息只输出一个 JSON 对�
   + "summary 为字符串；findings、validation 为字符串数组。";
 const inside = (root: string, path: string) => path === root || path.startsWith(root + sep);
 
-export function readLaunch(folder: string): ReviewLaunch {
+function readLaunchIdentity(folder: string): ReviewLaunch {
   const path = join(folder, "launch.json");
   if (!lstatSync(path).isFile() || lstatSync(path).isSymbolicLink()) throw new Error("launch intent 不是普通文件");
   const launch = JSON.parse(readFileSync(path, "utf8")) as ReviewLaunch;
@@ -36,12 +36,22 @@ export function readLaunch(folder: string): ReviewLaunch {
   }
   if (!/^[a-f0-9-]{36}$/.test(launch.run_id) || !/^[a-f0-9-]{36}$/.test(launch.launch_id)
     || !Number.isSafeInteger(launch.pr_number) || launch.pr_number <= 0 || launch.mode !== "review"
-    || typeof launch.prompt !== "string" || !launch.prompt.trim()) throw new Error("launch intent 不完整");
+    || typeof launch.prompt !== "string" || !launch.prompt.trim()
+    || typeof launch.checkout !== "string" || !launch.checkout) throw new Error("launch intent 不完整");
+  return launch;
+}
+
+function requireLaunchCheckout(folder: string, launch: ReviewLaunch): void {
   if (realpathSync(launch.checkout) !== launch.checkout || !lstatSync(join(launch.checkout, ".git")).isDirectory()) {
     throw new Error("只接受独立无凭据 clone，不接受 linked worktree");
   }
   if (inside(launch.checkout, folder) || inside(folder, launch.checkout)) throw new Error("源码与宿主回执目录重叠");
   if (existsSync(join(launch.checkout, ".codex", "config.toml"))) throw new Error("候选项目 Codex 配置未获准入");
+}
+
+export function readLaunch(folder: string): ReviewLaunch {
+  const launch = readLaunchIdentity(folder);
+  requireLaunchCheckout(folder, launch);
   return launch;
 }
 
@@ -285,6 +295,7 @@ const dependencies: WorkerDependencies = {
 
 export async function runExternalReview(folder: string, deps: WorkerDependencies = dependencies): Promise<void> {
   let launch: ReviewLaunch | undefined;
+  let checkoutAdmitted = false;
   let ownsLock = false;
   const record: Record<string, unknown> = { status: "failed", mode: "review",
     sandbox: "docker-read-only", process_pid: process.pid, started_at: new Date().toISOString(),
@@ -306,8 +317,11 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
   const cancel = () => { cancelled = true; void handle?.close(); };
   process.once("SIGTERM", cancel); process.once("SIGINT", cancel);
   try {
-    launch = readLaunch(folder);
+    launch = readLaunchIdentity(folder);
     Object.assign(record, launch, { prompt: undefined });
+    record.phase = "checkout";
+    requireLaunchCheckout(folder, launch);
+    checkoutAdmitted = true;
     record.phase = "lock";
     const lock = openSync(join(folder, "supervisor.lock"), "wx", 0o600);
     ownsLock = true;
@@ -443,7 +457,7 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
     // 主动停机（取消、命令数触顶、超时）无论 exec 是返回还是 reject 都留下显式原因码；模型阶段的其他异常记 model_error。
     const code = record.failure_code ?? stopCode() ?? (record.phase === "model" ? "model_error" : undefined);
     if (code !== undefined) record.failure_code = code;
-    try { record.after = launch ? snapshot(launch.checkout) : null; } catch { record.after = null; }
+    try { record.after = launch && checkoutAdmitted ? snapshot(launch.checkout) : null; } catch { record.after = null; }
   } finally {
     if (timer) clearTimeout(timer);
     if (stall) clearTimeout(stall);

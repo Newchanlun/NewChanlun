@@ -15,7 +15,7 @@ from v2env import DEMO, TICKET, V2_TASK, SimulatedCrash, V2Env, crash_at
 from pilot1742.agent import build_agent, build_tools, system_prompt
 from pilot1742.approval import SpecAuthorization
 from pilot1742.claims import ClaimRefused, ClaimStore, Fenced
-from pilot1742.delivery import EffectPending
+from pilot1742.delivery import EffectPending, Journal, Stale
 from pilot1742.executor import (
     AdmissionRefused,
     reconcile_effect,
@@ -878,3 +878,15 @@ def test_v1_cli_run_maps_mid_graph_low_disk_to_retryable_exit(tmp_path, monkeypa
     monkeypatch.setattr(cli, "drive", low_disk)
     code = cli.main(["run", "--home", str(tmp_path), "--run-id", "t1-1"])
     assert code == 75 and "派工门槛" in capsys.readouterr().err
+
+
+def test_executor_rejects_latest_case_variant_even_with_its_own_success_payload(v2, tmp_path):
+    run = v2.run(v2.register())
+    head = v2.to_pass(run)
+    assert run.publish_candidate()["ok"]
+    [original] = v2.github.statuses[head]
+    v2.github.statuses[head].append({**original, "id": original["id"] + 1, "context": "DeepAgents/Review"})
+    before = v2.writes()
+    with pytest.raises(Stale, match="status_latest:foreign_success"):
+        run.executor._publish_status(Journal(tmp_path / "case-variant"), head, original["description"])
+    assert v2.writes() == before

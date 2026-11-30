@@ -150,7 +150,7 @@ def capture_clients(monkeypatch):
     def client(identity, **kwargs):
         seen.append((identity.app_id, identity.app_slug, identity.installation_permissions, kwargs["permissions"]))
         raise IdentityError("stop before network")
-    monkeypatch.setattr(module, "GitHubAppClient", client)
+    monkeypatch.setattr(module, "ReviewAppClient", client)
     return seen
 
 
@@ -175,7 +175,7 @@ def test_cli_has_no_identity_override_flag(tmp_path):
 
 
 def test_cli_bad_config_fails_before_client(tmp_path, monkeypatch):
-    monkeypatch.setattr(module, "GitHubAppClient", lambda *a, **kw: pytest.fail("must not build client"))
+    monkeypatch.setattr(module, "ReviewAppClient", lambda *a, **kw: pytest.fail("must not build client"))
     monkeypatch.setattr(module, "IDENTITY_CONFIG", write(tmp_path, {**REVIEWER, "extra": 1}))
     assert module.main(["review-pr", "--pr", "1810", "--private-key", str(KEY)]) == 2
 
@@ -185,8 +185,13 @@ def test_sweep_review_uses_configured_reviewer_identity(tmp_path, monkeypatch):
     seen = capture_clients(monkeypatch)
     class GitHub:
         def pr(self, number):
-            return {"head": "a" * 40}
-    argv = ["--pr", "1810", "--attempt", "1", "--expect-head", "a" * 40, "--private-key", str(KEY)]
+            return {"head": "a" * 40, "auto_merge": False}
+        def open_pulls(self):
+            return module.OpenPullInventory([{"number": 1810, "head": {"sha": "a" * 40}, "auto_merge": None}], {})
+        def allow_auto_merge(self):
+            return False
+    argv = ["--pr", "1810", "--attempt", "1", "--expect-head", "a" * 40, "--expect-base", "b" * 40,
+            "--private-key", str(KEY)]
     assert review_sweep.run_review(argv, GitHub()) == 2
     monkeypatch.setattr(module, "IDENTITY_CONFIG", write(tmp_path, REVIEWER))
     assert review_sweep.run_review(argv, GitHub()) == 2

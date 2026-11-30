@@ -42,7 +42,16 @@ events = [{"type": "thread.started", "thread_id": session}, *tool,
           {"type": "item.completed", "item": {"type": "agent_message", "text": text}},
           {"type": "turn.completed"}]
 (folder / "events.jsonl").write_text("\n".join(json.dumps(e) for e in events) + "\n")
-(folder / "session.jsonl").write_text(json.dumps({"type": "session_meta", "payload": {"id": session}}) + "\n")
+# 独立 Codex rollout：最终 assistant 消息和同一 turn 的 task_complete。
+turn = str(uuid.uuid4())
+rollout = [
+    {"type": "session_meta", "payload": {"id": session}},
+    {"type": "event_msg", "payload": {"type": "task_started", "turn_id": turn}},
+    {"type": "response_item", "payload": {"type": "message", "role": "assistant", "phase": "final_answer",
+                                         "content": [{"type": "output_text", "text": text}]}},
+    {"type": "event_msg", "payload": {"type": "task_complete", "turn_id": turn, "last_agent_message": text}},
+]
+(folder / "session.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rollout))
 record = {**launch, "status": "completed", "sandbox": "docker-read-only", "exit_code": 0, "container_closed": True,
           "image_id": "sha256:" + "1" * 64, "isolation_contract": isolation_contract, "container_id": "a" * 64,
           "filesystem": {"source_write": "EROFS", "git_write": "EROFS", "host_read": "ENOENT", "state_write": "ENOENT"},

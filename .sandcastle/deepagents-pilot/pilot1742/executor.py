@@ -16,6 +16,7 @@ from typing import Any
 
 from approval_signing.protocol import CommitTarget, Scope, spec_target
 
+from . import external_review
 from .approval import (
     ApprovalDesk,
     Approved,
@@ -67,7 +68,6 @@ from .domain import (
     parse_key_name,
     parse_sha,
 )
-from .external_review import STATUS_LOCKS, head_status, latest_status
 from .github_app import (
     WRITE_PERMISSIONS,
     AppIdentity,
@@ -206,7 +206,7 @@ class TicketExecutor:
 
     def __init__(self, unit: WorkUnit, gateway: RepoGateway, *, claims: ClaimStore, workers_log: Path = WORKERS_LOG,
                  approvals: SignedApprovals | None = None, crash: Callable[[str], None] = _no_crash,
-                 cutover: CutoverStore | None = None, status_locks: Path = STATUS_LOCKS):
+                 cutover: CutoverStore | None = None, status_locks: Path = external_review.STATUS_LOCKS):
         self.unit = unit
         self.gateway = gateway
         self.claims = claims
@@ -548,16 +548,16 @@ class TicketExecutor:
             os.close(fd)
 
     def _own_success(self, latest: dict[str, Any] | None, head: Sha, description: str) -> dict[str, Any] | None:
-        if (latest is not None and latest.get("state") == "success" and latest.get("description") == description[:140]
-                and (latest.get("creator") or {}).get("login") == self.gateway.bot):
+        if latest is not None and external_review.review_status_matches(latest, bot=self.gateway.bot,
+                sha=head, state="success", description=description[:140], app_id=self.gateway.client.identity.app_id):
             return {"id": latest.get("id"), "context": STATUS_CONTEXT, "sha": head}
         return None
 
     def _publish_status(self, journal: Journal, head: Sha, description: str) -> None:
         effect = f"status-{head}"
-        with head_status(self.status_locks, self.gateway.client.identity.repository_id, head) as ownership:
+        with external_review.head_status(self.status_locks, self.gateway.client.identity.repository_id, head) as ownership:
             owner = ownership.owner()
-            latest = latest_status(self.gateway, head)
+            latest = external_review.latest_status(self.gateway, head)
             if latest is not None and latest.get("state") != "success":
                 raise Stale(f"status_latest:{latest.get('state')}")
             if owner is not None and owner["run_id"] != self.unit.run_id:
@@ -570,7 +570,7 @@ class TicketExecutor:
                 ownership.take(self.unit.run_id, {"ticket": self.unit.ticket, "head_sha": head,
                                                   "registered_at_ns": time.time_ns()})
             journal.converge(
-                effect, lambda: self._own_success(latest_status(self.gateway, head), head, description),
+                effect, lambda: self._own_success(external_review.latest_status(self.gateway, head), head, description),
                 lambda: self.gateway.create_status(head, STATUS_CONTEXT, description),
                 idempotent=False, what={"kind": "status", "sha": head, "context": STATUS_CONTEXT}, crash=self.crash)
 
@@ -964,7 +964,7 @@ def main(argv: list[str] | None = None) -> int:
                        help="审查 App 私钥，只原样转给 sweep 派的 review-pr；不复用 --private-key（执行器 App）。"
                             "审查身份文件（external_review.IDENTITY_CONFIG）存在时必须给")
     serve.add_argument("--review-sweep-auto-merge", action="store_true",
-                       help="review_sweep 追平队首，并在精确 head 双门全绿时带 sha 合入；没有 --review-sweep 时记一行警告并忽略")
+                       help="兼容旧参数：#2131 R09 切换前停用自动合入和自动追平，不发送合入或追平 PUT；此参数只开启只读三门与改动分类诊断，仍做覆盖对账并按需撤销原生 auto-merge。没有 --review-sweep 时记一行警告并忽略")
     serve.add_argument("--review-sweep-max-running", type=int, default=None,
                        help="HOST 上同时在跑的审查上限（默认 1；操作员手动起的 review-pr 也算）；"
                             "没有 --review-sweep 时记一行警告并忽略")
