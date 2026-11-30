@@ -381,8 +381,11 @@ public def plan (args : List String) : IO UInt32 := do
   let files ← FM.fileArgs args
   let mut headers : Std.HashMap Name (Array Import) := {}
   for (mod, path) in files do
+    let name := mod.toName
+    if headers.contains name then
+      throw (IO.userError s!"形状计划清单存在重复模块：{mod}")
     let (_, header, _, _) ← readHeader path
-    headers := headers.insert mod.toName (header.imports false)
+    headers := headers.insert name (header.imports false)
   let (components, componentOf) := publicComponents headers
   let (exportedLibs, exportedMissing) := publicLibraries headers components componentOf
   let mut red := false

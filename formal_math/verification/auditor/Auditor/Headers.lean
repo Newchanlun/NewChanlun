@@ -73,13 +73,26 @@ def manifestStrings (value : Json) : IO (Array String) := do
     | throw (IO.userError "清单需要字符串数组")
   return items
 
+private def checkUniqueFiles (files : List (String × String)) : IO (List (String × String)) := do
+  let mut mods : NameHashSet := {}
+  let mut paths : Std.HashSet String := {}
+  for (mod, path) in files do
+    let name := mod.toName
+    if mod.isEmpty || name.isAnonymous || mods.contains name then
+      throw (IO.userError s!"文件清单存在空名或重复模块：{mod}")
+    if path.isEmpty || paths.contains path then
+      throw (IO.userError s!"文件清单存在空路径或重复路径：{path}")
+    mods := mods.insert name
+    paths := paths.insert path
+  return files
+
 def manifestFiles (value : Json) : IO (List (String × String)) := do
   let bad := IO.userError "文件清单需要 [模块, 路径] 二元字符串数组"
   let .ok rows := value.getArr? | throw bad
   let files ← rows.mapM fun row => do
     let .ok #[.str mod, .str path] := row.getArr? | throw bad
     return (mod, path)
-  return files.toList
+  checkUniqueFiles files.toList
 
 def fileArgs (args : List String) : IO (List (String × String)) := do
   match args with
@@ -87,7 +100,7 @@ def fileArgs (args : List String) : IO (List (String × String)) := do
   | _ =>
     if args.contains "--manifest" then throw (IO.userError "--manifest 只接受一个文件")
     let some files := pairs args | throw (IO.userError "需要成对的模块名与路径")
-    return files
+    checkUniqueFiles files
 
 /--
 `headers <模块> <路径> ...`：逐个解析文件头，不加载导入、不精化。每个解析成功的文件一行
