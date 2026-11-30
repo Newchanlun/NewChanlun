@@ -221,13 +221,23 @@ class GitHubPort(Protocol):
     def disable_auto_merge(self, number: int) -> None: ...
 
 
+PublicationProof = tuple[tuple[str, int, str], tuple[int, str]]
+
+
 class InspectedPull(NamedTuple):
     pr: dict[str, Any]
     entry: dict[str, Any]
     report: dict[str, Any]
     can_review: bool
     withdrawal: dict[str, Any]
-    confirmed_publication: tuple[str, int, str] | None
+    confirmed_publication: PublicationProof | None
+
+
+def _publication_scope(base: str, head: str, publisher: tuple[int, str] | None) -> tuple[str, str, dict] | None:
+    if publisher is None:
+        return None
+    app_id, slug = publisher
+    return base, head, {"app_id": app_id, "creator": f"{slug}[bot]"}
 
 
 def _publication_binding(row: dict) -> tuple[str, int, str] | None:
@@ -400,7 +410,8 @@ class GhCli:
                         if source is not None:
                             description += f" reuse={source} p={target['patch_id'][7:19]}"
                         expected[final_state] = description
-                    if any(review_status_matches(item, bot=bot, sha=state["head"], state=kind, description=desc)
+                    if any(review_status_matches(item, app_id=publisher[0], bot=bot, sha=state["head"],
+                                                 state=kind, description=desc)
                            for kind, desc in expected.items()):
                         return "pending"  # 允许受绑定的续跑自行认回，磁盘终态仍未发布。
             return "superseded" if publications else "pending"
@@ -412,7 +423,8 @@ class GhCli:
         identity = {**frozen, "base_sha": base, "run_id": run_id}
         reused = outcome.get("reused_from") or {}
         bot = self._bot(publisher)
-        if (not bot or not review_status_matches(item, bot=bot, sha=state["head"], state=publication["state"],
+        if (not bot or not review_status_matches(item, app_id=publisher[0], bot=bot, sha=state["head"],
+                                                 state=publication["state"],
                                                  description=publication["description"])
                 or not match or (match[1], match[2], match[3], match[4]) != (run_id, base[:12], state["head"][:12], item["state"])
                 or outcome.get("run_id") != run_id
@@ -780,12 +792,14 @@ class Sweep:
                                     "attempt": attempt}
 
     def decide(self, pr: dict[str, Any], busy: set[int], running: int, *,
-               confirmed_publication: tuple[str, int, str] | None = None) -> tuple[str, dict | None]:
+               confirmed_publication: PublicationProof | None = None) -> tuple[str, dict | None]:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy:
             return "running", None
+        publisher = self.publisher()
         try:
-            registered, order = self.lane.registration_status(number, persist_reconcile=True)
+            registered, order = self.lane.registration_status(
+                number, persist_reconcile=True, publication_scope=_publication_scope(base, head, publisher))
         except external_review.ReviewEvidenceUnavailable as error:
             return "needs-source-sync", {"reason": str(error)}
         except external_review.NeedsReconcile as error:
@@ -827,7 +841,8 @@ class Sweep:
             return "needs-reconcile", {"reason": "PR 有未封存的旧登记；须先运行 seal-legacy，禁止新登记"}
         if row is not None and (row["outcome"] or {}).get("publication"):
             # registration_status 已对独立水位校验全部提交；远端回读不能弥补缺失的新登记。
-            if _publication_binding(row) == confirmed_publication:
+            if (confirmed_publication is not None and publisher is not None
+                    and (_publication_binding(row), publisher) == confirmed_publication):
                 return "done", None
             return "needs-reconcile", {"run_id": row["target"]["run_id"],
                                       "reason": "最新登记轮的发布收据未经本轮远端对账"}
@@ -1120,7 +1135,7 @@ class Sweep:
         if state["base"] != base:
             return {"action": "base-moved"}
         try:
-            rows, order = self.lane.registration_status(number)
+            rows, order = self.lane.registration_status(number, publication_scope=_publication_scope(base, head, publisher))
         except external_review.ReviewEvidenceUnavailable as error:
             return {"action": "needs-source-sync", "reason": str(error)}
         except external_review.NeedsReconcile as error:
@@ -1150,8 +1165,9 @@ class Sweep:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的正式发布失败：{error}") from error
         reconcile = {"action": "needs-reconcile", "review": "superseded", "queue_head": False,
                      "reason": "正式状态已被取代，须核对后为当前 PR/base/head 重新审查"}
-        proof = {"confirmed_publication": _publication_binding(newest) if newest is not None
-                 and review in ("success", "failure") else None}
+        local_binding = _publication_binding(newest) if newest is not None else None
+        proof = {"confirmed_publication": (local_binding, publisher) if local_binding is not None
+                 and publisher is not None and review in ("success", "failure") else None}
         try:
             files = self.complete_files(number, state) if self.auto_merge else []
         except SourceUnreadable as error:

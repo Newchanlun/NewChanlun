@@ -3161,10 +3161,11 @@ def test_registration_syncs_ledger_before_run_directory_failure_and_never_reuses
     path = restarted.state_root / "runs" / target.key / "target.json"
     assert target.registration_seq == 2
     anchor = restarted._waterline_path(1810)
-    assert calls[-11:] == [_inode(restarted.state_root), _inode(path.parent.parent), _inode(path), _inode(path.parent),
+    assert calls[-13:] == [_inode(restarted.state_root), _inode(path.parent.parent), _inode(path), _inode(path.parent),
                            _inode(path.parent.parent),
                            _inode(restarted.state_root.parent), _inode(restarted.state_root), _inode(anchor),
-                           _inode(anchor.parent), _inode(ledger), _inode(ledger.parent)]
+                           _inode(anchor.parent), _inode(ledger), _inode(ledger.parent),
+                           _inode(path.with_name("before-first-pending.json")), _inode(path.parent)]
     assert module._read(ledger)["commits"] == [module._registration_commit(asdict(target), path.read_bytes())]
     assert restarted.registration_status(1810)[1] == {target.run_id: 2}
     assert restarted.target(1810, 2).registration_seq == 3
@@ -3867,9 +3868,10 @@ def test_r46_registration_retry_syncs_existing_run_parent_before_committing(lane
 
     target = lane.target(1810, 1)
     assert target.key == folder.name and target.registration_seq == 2
-    assert calls[-9:] == [_inode(path), _inode(folder), _inode(runs), _inode(lane.state_root.parent),
-                          _inode(lane.state_root), _inode(anchor), _inode(anchor.parent),
-                          _inode(ledger), _inode(ledger.parent)]
+    assert calls[-11:] == [_inode(path), _inode(folder), _inode(runs), _inode(lane.state_root.parent),
+                           _inode(lane.state_root), _inode(anchor), _inode(anchor.parent),
+                           _inode(ledger), _inode(ledger.parent),
+                           _inode(folder / "before-first-pending.json"), _inode(folder)]
     assert module._read(anchor)["committed_count"] == 1
     assert module._read(ledger)["commits"] == [module._registration_commit(asdict(target), path.read_bytes())]
     assert not lane.gateway.sent
@@ -4728,3 +4730,68 @@ def test_r54_unsent_reuse_admission_distinguishes_unreadable_from_mismatch(lane,
         result = lane.review_pr(1810, **binding)
         assert result["run_id"] == target.run_id and result["publication"]["state"] == "success"
         assert lane.gateway.sent == [*sent, "success"] and claimed == [True] and _launches(lane) == launches
+
+
+@pytest.mark.parametrize("identity", ["creator-only", "matching", "app_id", "app", "both-conflict"])
+def test_r55_direct_readback_requires_consistent_remote_app(lane, monkeypatch, identity):
+    gateway = lane.gateway
+    official = gateway.client.identity.app_id
+    statuses = gateway.statuses
+
+    def read(sha):
+        rows = statuses(sha)
+        for row in rows:
+            if row["state"] != "success":
+                continue
+            if identity in ("matching", "app_id", "both-conflict"):
+                row["app_id"] = official + (identity == "app_id")
+            if identity in ("matching", "app", "both-conflict"):
+                row["app"] = {"id": official + (identity != "matching")}
+        return rows
+
+    monkeypatch.setattr(gateway, "statuses", read)
+    if identity in ("creator-only", "matching"):
+        assert lane.review_pr(1810)["publication"]["state"] == "success"
+        return
+    with pytest.raises(module.PublicationNeedsReconcile):
+        lane.review_pr(1810)
+    [row] = lane.status(1810)
+    assert "publication" not in row["outcome"]
+    assert lane.publication_needs_reconcile(row["target"])
+    assert gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("field", ["base_sha", "context", "state", "none"])
+def test_r55_interrupted_pending_requires_original_intent_before_readback(lane, field):
+    gateway = lane.gateway
+
+    def crash():
+        raise KeyboardInterrupt("pending arrived before receipt")
+
+    gateway.after_write = crash
+    with pytest.raises(KeyboardInterrupt, match="before receipt"):
+        lane.review_pr(1810)
+    gateway.after_write = None
+    [row] = lane.status(1810)
+    target = ReviewTarget(**row["target"])
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "effects/status-pending.json"
+    record = module._read(path)
+    assert record["state"] == "pending" and gateway.sent == ["pending"] and _launches(lane) == 0
+    if field == "base_sha":
+        record["what"]["target"][field] = "f" * 40
+    elif field != "none":
+        record["what"][field] = {"context": "other/check", "state": "success"}[field]
+    module._save(path, record)
+    original, claimed = path.read_bytes(), []
+    binding = dict(expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                   expected_run_id=target.run_id, claim_resume=lambda: claimed.append(True))
+    if field == "none":
+        assert lane.review_pr(1810, **binding)["publication"]["state"] == "success"
+        assert gateway.sent == ["pending", "success"] and claimed == [True]
+    else:
+        with pytest.raises(module.PublicationNeedsReconcile, match="status-pending"):
+            lane.review_pr(1810, **binding)
+        assert path.read_bytes() == original and gateway.sent == ["pending"]
+        assert not claimed and _launches(lane) == 0 and not (folder / "outcome.json").exists()
+        assert lane.publication_needs_reconcile(asdict(target))

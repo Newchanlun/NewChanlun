@@ -21,7 +21,16 @@ from pilot1742.review_sweep import (
     reviewing,
 )
 
-lane = _external_review.lane  # 复用真实审查 lane 与 PR 替身
+_review_lane = _external_review.lane
+
+
+@pytest.fixture
+def lane(_review_lane):
+    """复用真实审查 lane；sweep 默认按专用审查 App 对账。"""
+    lane = _review_lane
+    app_id, slug = module.REVIEW_PUBLISHER
+    lane.gateway.client.identity.app_id, lane.gateway.bot = app_id, f"{slug}[bot]"
+    return lane
 
 
 class FakeGitHub:
@@ -2378,7 +2387,9 @@ def test_nonofficial_same_name_overwrite_needs_reconcile_and_does_not_block_next
 @pytest.mark.parametrize("overwrite", [None, "other-pr", "other-app"])
 def test_fallback_publication_is_reconciled_but_never_a_merge_gate(lane, monkeypatch, tmp_path, overwrite):
     monkeypatch.setattr(module.external_review, "IDENTITY_CONFIG", tmp_path / "absent.json")
-    lane.review_pr(1810)  # 真实 lane：夹具的发布者本来就是执行器 App
+    lane.gateway.client.identity.app_id = module.EXECUTOR_APP_ID
+    lane.gateway.bot = _external_review.Gateway.bot
+    lane.review_pr(1810)
     sweep, host, github = make(lane, run=False, auto_merge=True, publisher=module.configured_publisher)
     original = [{**row, "created_at": STAMP, "updated_at": STAMP} for row in lane.gateway.rows]
     if overwrite:
@@ -3429,7 +3440,7 @@ def test_legacy_seal_binds_entire_original_inventory(lane, change):
 
 
 @pytest.mark.parametrize("interrupted", [False, True])
-def test_r47_seal_only_waterline_prevents_legacy_reactivation_after_ledger_loss(lane, monkeypatch, capsys,
+def test_r55_seal_only_waterline_prevents_legacy_reactivation_after_ledger_loss(lane, monkeypatch, capsys,
                                                                                interrupted):
     ext = module.external_review
     target = lane.target(1810, 1)
@@ -3461,7 +3472,7 @@ def test_r47_seal_only_waterline_prevents_legacy_reactivation_after_ledger_loss(
     assert module._read(anchor)["legacy_seal"] == {k: v for k, v in preview.items() if k != "sealed"}
     assert module._read(anchor)["max_reserved_seq"] == 0
 
-    with pytest.raises(ext.NeedsReconcile, match="登记账缺失"):
+    with pytest.raises(ext.NeedsReconcile, match="登记账缺失|封存尚未完成"):
         lane._require_active(ReviewTarget(**legacy), lane._registration(1810))
     stub_review_app(lane, monkeypatch)
     assert ext.main(["status", "--pr", "1810"]) == ext.RECONCILE_EXIT
@@ -3470,6 +3481,28 @@ def test_r47_seal_only_waterline_prevents_legacy_reactivation_after_ledger_loss(
                      "--expect-base", target.base_sha, "--expect-run-id", target.run_id]) == ext.RECONCILE_EXIT
     assert json.loads(capsys.readouterr().out)["action"] == "needs-reconcile"
     assert module._read(path) == legacy and not lane.gateway.sent and not ledger.exists()
+    command = ["seal-legacy", "--pr", "1810", "--expect-digest", preview["digest"]]
+    if interrupted:
+        wrong = "sha256:" + "f" * 64
+        assert ext.main([*command[:-1], wrong]) == ext.RECONCILE_EXIT
+        assert not ledger.exists()
+        redo = anchor.read_bytes()
+        module._save(anchor, {**module._read(anchor), "committed_count": 1})
+        assert ext.main(command) == ext.RECONCILE_EXIT  # 有意图也不能越过水位矛盾。
+        assert not ledger.exists()
+        anchor.write_bytes(redo)
+        capsys.readouterr()
+        assert ext.main(command) == 0
+        assert json.loads(capsys.readouterr().out)["sealed"] is True
+        assert ext.main(command) == 0  # 同摘要可幂等复跑。
+        assert module._read(ledger)["waterline"] == module._read(anchor)
+        assert lane.registration_status(1810)[1] == {}
+        with pytest.raises(ext.NeedsReconcile, match="仅供读取"):
+            lane.reconcile(target.run_id, "封存轮不可恢复执行")
+        ledger.unlink()  # 完成后的损坏已没有合法重放意图。
+    assert ext.main(command) == ext.RECONCILE_EXIT
+    assert not ledger.exists() and not lane.gateway.sent and module._read(path) == legacy
+
 
 
 def test_sealed_old_round_is_read_only_and_fresh_attempt_can_take_same_head(lane):
@@ -3719,6 +3752,8 @@ def test_r43_publisher_change_persists_refusal_and_frees_the_single_slot(lane, m
     sweep, host, github = make(lane, run=False, max_running=1)
     _pull_pushed(lane, github, 1811, 1)
     confirm = _external_review.StatusPublisher._confirm_success
+    lane.gateway.client.identity.app_id = module.EXECUTOR_APP_ID
+    lane.gateway.bot = _external_review.Gateway.bot
 
     def interrupt(*args):
         raise KeyboardInterrupt("GitHub 已回 ID，outcome 尚未写 publication")
@@ -3734,7 +3769,7 @@ def test_r43_publisher_change_persists_refusal_and_frees_the_single_slot(lane, m
     response = module._read(folder / "status-success-response.json")
     assert response["status_id"] == 2
     lane.gateway.client.identity.app_id = 5664795
-    lane.gateway.bot = "review-app[bot]"
+    lane.gateway.bot = REVIEW_BOT
     stub_review_app(lane, monkeypatch)
     calls = _external_review._track_fsync(monkeypatch)
     sent = lane.gateway.sent[:]
@@ -4626,3 +4661,105 @@ def test_r53_base_moves_before_app_freeze_cannot_bypass_old_stale_pending(lane, 
     assert lane.gateway.sent == ["pending"] and pending.read_bytes() == original
     assert not (lane.state_root / "runs" / "launches").exists()
     assert acts(sweep.tick()) == ["needs-reconcile"]
+
+
+@pytest.mark.parametrize("point", ["after-registration", "before-pending", "after-pending", "pending-log-lost"])
+def test_r55_base_drift_requires_protocol_zero_send_proof(lane, monkeypatch, point):
+    ext = module.external_review
+    new_base = _next_base_same_head(lane)
+    old_base, head = (lane.gateway.pr[side]["sha"] for side in ("base", "head"))
+    register, publish, send = lane.target, ext.StatusPublisher.publish, lane.gateway.set_status
+
+    def register_then_move(*args, **kwargs):
+        target = register(*args, **kwargs)
+        lane.gateway.pr["base"]["sha"] = new_base
+        return target
+
+    def move_then_publish(publisher, state, *args):
+        if state == "pending":
+            lane.gateway.pr["base"]["sha"] = new_base
+        return publish(publisher, state, *args)
+
+    def send_then_move(*args):
+        result = send(*args)
+        lane.gateway.pr["base"]["sha"] = new_base
+        return result
+
+    with monkeypatch.context() as moved:
+        if point == "after-registration":
+            moved.setattr(lane, "target", register_then_move)
+        elif point == "before-pending":
+            moved.setattr(ext.StatusPublisher, "publish", move_then_publish)
+        else:
+            moved.setattr(lane.gateway, "set_status", send_then_move)
+        stale = lane.review_pr(1810, expected_head_sha=head, expected_base_sha=old_base, create_only=True)
+    assert stale["verdict"] == "STALE" and stale["target"]["base_sha"] == old_base
+    sweep, host, github = make(lane)
+    if point in ("after-pending", "pending-log-lost"):
+        # 即便实时历史为空、本地日志丢失，发过 pending 的轮也不能跳过对账。
+        assert lane.gateway.sent == ["pending"]
+        if point == "pending-log-lost":
+            folder = lane.state_root / "runs" / ReviewTarget(**stale["target"]).key
+            (folder / "effects/status-pending.json").unlink()
+            (folder / "effects").rmdir()
+        monkeypatch.setattr(github, "status_history", lambda sha: [])
+        assert acts(sweep.tick()) == ["needs-reconcile"] and not host.spawned
+    else:
+        assert lane.gateway.sent == []
+        assert acts(sweep.tick()) == ["launch"] and host.spawned == [(1810, 1, head)]
+        by_base = {row["target"]["base_sha"]: row["outcome"] for row in lane.status(1810)}
+        assert {base: out["verdict"] for base, out in by_base.items()} == {old_base: "STALE", new_base: "PASS"}
+        assert not by_base[new_base].get("reused_from")
+        assert lane.gateway.sent == ["pending", "success"]
+        assert acts(sweep.tick()) == ["done"]
+
+
+@pytest.mark.parametrize("identity", ["creator-only", "matching", "app_id", "app", "both-conflict"])
+def test_r55_sweep_requires_consistent_remote_app(lane, identity):
+    gateway = lane.gateway
+    official, slug = module.REVIEW_PUBLISHER
+    gateway.client.identity.app_id, gateway.bot = official, f"{slug}[bot]"
+    result = lane.review_pr(1810)
+    row = next(row for row in gateway.rows if row["id"] == result["publication"]["id"])
+    if identity in ("matching", "app_id", "both-conflict"):
+        row["app_id"] = official + (identity == "app_id")
+    if identity in ("matching", "app", "both-conflict"):
+        row["app"] = {"id": official + (identity != "matching")}
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["done" if identity in ("creator-only", "matching") else "needs-reconcile"]
+    assert gateway.sent == ["pending", "success"] and not host.spawned
+
+
+@pytest.mark.parametrize("damage", ["intent", "response", "both", "none"])
+def test_r55_published_direct_result_binds_intent_response_and_configured_app(lane, damage):
+    ext = module.external_review
+    gateway = lane.gateway
+    official, slug = module.REVIEW_PUBLISHER
+    gateway.client.identity.app_id, gateway.bot = official, f"{slug}[bot]"
+    result = lane.review_pr(1810)
+    target = ReviewTarget(**result["target"])
+    folder = lane.state_root / "runs" / target.key
+    intent, response = (folder / name for name in ("effects/status-success.json", "status-success-response.json"))
+    if damage in ("intent", "both"):
+        record = module._read(intent)
+        record["what"]["publisher"]["app_id"] += 1
+        module._save(intent, record)
+    if damage in ("response", "both"):
+        record = module._read(response)
+        record["publisher"]["app_id"] += 1
+        module._save(response, record)
+    originals = {p: p.read_bytes() for p in (intent, response, folder / "outcome.json")}
+    # 生产 sweep 的 lane 没有可写 App 客户端；正式 App 身份来自调度配置。
+    sweep, host, _ = make(lane, run=False)
+    sweep.lane = ext.ExternalReview(None, state_root=lane.state_root, source=lane.source)
+    sweep.lane._dispatched_unfinished = lane._dispatched_unfinished
+    assert acts(sweep.tick()) == ["done" if damage == "none" else "needs-reconcile"]
+    assert originals == {p: p.read_bytes() for p in originals}
+    assert gateway.sent == ["pending", "success"] and not host.spawned
+    if damage != "none":
+        assert lane.status(1810)[0]["needs_reconcile"]
+        with pytest.raises(ext.NeedsReconcile):
+            lane.review_pr(1810, expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                           expected_run_id=target.run_id, publish_only=True)
+        assert originals == {p: p.read_bytes() for p in originals}
+        assert gateway.sent == ["pending", "success"]

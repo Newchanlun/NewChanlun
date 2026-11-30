@@ -548,8 +548,8 @@ class TicketExecutor:
             os.close(fd)
 
     def _own_success(self, latest: dict[str, Any] | None, head: Sha, description: str) -> dict[str, Any] | None:
-        if latest is not None and external_review.review_status_matches(
-                latest, bot=self.gateway.bot, sha=head, state="success", description=description[:140]):
+        if latest is not None and external_review.review_status_matches(latest, bot=self.gateway.bot,
+                sha=head, state="success", description=description[:140], app_id=self.gateway.client.identity.app_id):
             return {"id": latest.get("id"), "context": STATUS_CONTEXT, "sha": head}
         return None
 
