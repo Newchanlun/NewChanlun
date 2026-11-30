@@ -227,24 +227,115 @@ def test_dispatched_old_contract_needs_reconcile(lane, monkeypatch, evidence):
     assert not sweep._resumes(1810, old.head_sha, 1).exists()
 
 
-def test_unpublished_old_contract_needs_reconcile_without_resume(lane, monkeypatch):
-    sweep, host, _ = make(lane)
-
-    def interrupt_publication(*args):
-        raise KeyboardInterrupt
+def _crash_after_remote_pass(lane, monkeypatch):
+    def interrupt_after_write():
+        if lane.gateway.sent[-1] == "success":
+            raise KeyboardInterrupt
 
     with monkeypatch.context() as interrupted:
-        interrupted.setattr(lane, "_publish_final", interrupt_publication)
+        interrupted.setattr(lane.gateway, "after_write", interrupt_after_write)
         with pytest.raises(KeyboardInterrupt):
             lane.review_pr(1810, 1)
     row = lane.status(1810)[0]
     assert row["outcome"]["verdict"] == "PASS" and "publication" not in row["outcome"]
+    assert lane.gateway.sent == ["pending", "success"]
+    return row
+
+
+@pytest.mark.parametrize("max_running", [2, 0], ids=["slot-available", "capacity-exhausted"])
+def test_unpublished_old_contract_blocks_green_merge(lane, monkeypatch, max_running):
+    sweep, host, github = make(lane, auto_merge=True, max_running=max_running)
+    row = _crash_after_remote_pass(lane, monkeypatch)
+    head = row["target"]["head_sha"]
+    green(github, head, **{"deepagents/review": lane.gateway.statuses(head)[0]["state"]})
     switch_review_contract(monkeypatch)
 
-    assert acts(sweep.tick()) == ["needs-reconcile"]
-    assert not host.spawned and lane.gateway.sent == ["pending"]
+    actions = sweep.tick()
+    assert acts(actions) == ["needs-reconcile", "waiting"]
+    assert actions[-1]["review_stuck"] == "needs-reconcile" and github.calls == []
+    assert not host.spawned and lane.gateway.sent == ["pending", "success"]
     assert lane.status(1810) == [row]
-    assert not sweep._resumes(1810, row["target"]["head_sha"], 1).exists()
+    assert not sweep._resumes(1810, head, 1).exists()
+
+
+def test_undispatched_old_controller_launches_next_attempt(lane):
+    sweep, host, _ = make(lane)
+    old = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / old.key
+    saved = {p.name: p.read_bytes() for p in folder.iterdir()}
+    assert set(saved) == {"target.json", "owner.lock"}
+    git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")
+    controller = external_review.check_controller()
+    assert controller != old.controller_code_head
+
+    assert acts(sweep.tick()) == ["launch"]
+    assert host.spawned == [(1810, 2, old.head_sha)]
+    new = next(r for r in lane.status(1810) if r["target"]["attempt"] == 2)
+    assert new["target"]["controller_code_head"] == controller
+    assert new["target"]["review_contract"] == old.review_contract
+    assert new["outcome"]["verdict"] == "PASS" and new["outcome"]["publication"]["state"] == "success"
+    assert acts(sweep.tick()) == ["done"]
+    assert {p.name: p.read_bytes() for p in folder.iterdir()} == saved
+    assert not sweep._resumes(1810, old.head_sha, 1).exists()
+
+
+@pytest.mark.parametrize("evidence", ["dispatched", "unpublished-pass"])
+def test_old_controller_with_evidence_blocks_green_merge(lane, monkeypatch, evidence):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    old = lane.target(1810, 1)
+    if evidence == "unpublished-pass":
+        _crash_after_remote_pass(lane, monkeypatch)
+    else:
+        worker = lane.state_root / "runs" / old.key / MODELS[0]
+        worker.mkdir()
+        (worker / "launch.json").write_text("{}")
+    git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")
+    saved = lane.status(1810)
+    green(github, old.head_sha)
+
+    actions = sweep.tick()
+    assert acts(actions) == ["needs-reconcile", "waiting"]
+    assert actions[-1]["review_stuck"] == "needs-reconcile" and github.calls == []
+    assert not host.spawned and lane.status(1810) == saved
+    assert not sweep._resumes(1810, old.head_sha, 1).exists()
+
+
+@pytest.mark.parametrize("unpublished", [False, True], ids=["live", "unpublished-pass"])
+def test_dirty_controller_does_not_resume_or_allocate_attempt(lane, monkeypatch, unpublished):
+    sweep, host, _ = make(lane, run=False)
+    old = lane.target(1810, 1)
+    if unpublished:
+        _crash_after_remote_pass(lane, monkeypatch)
+    dirty = lane.source / ".sandcastle" / "dirty-test"
+    dirty.parent.mkdir(exist_ok=True)
+    dirty.write_text("uncommitted controller change")
+    saved = lane.status(1810)
+
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    assert not host.spawned and lane.status(1810) == saved
+    assert not sweep._resumes(1810, old.head_sha, 1).exists()
+
+
+@pytest.mark.parametrize("change_contract", [False, True], ids=["same-contract", "old-contract"])
+def test_stale_attempt_waits_for_receipt_before_relaunch(lane, monkeypatch, change_contract):
+    sweep, host, _ = make(lane)
+    old = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / old.key
+    worker = folder / MODELS[0]
+    worker.mkdir()
+    (worker / "launch.json").write_text("{}")
+    (folder / "outcome.json").write_text(json.dumps({"verdict": "STALE"}))
+    if change_contract:
+        switch_review_contract(monkeypatch, same_policy=False)
+
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    assert not host.spawned and not lane.gateway.sent
+    assert [row["target"]["attempt"] for row in lane.status(1810)] == [1]
+
+    (worker / "receipt.json").write_text(json.dumps({"status": "completed"}))
+    assert acts(sweep.tick()) == ["launch"]
+    assert host.spawned == [(1810, 2, old.head_sha)]
+    assert lane.gateway.sent == ["pending", "success"]
 
 
 def test_interrupted_current_contract_resumes_after_undispatched_old_contract(lane, monkeypatch):
@@ -1359,7 +1450,9 @@ def test_actions_done_before_a_timeout_are_still_logged(lane, capsys):
     """opus 中：本轮先合入了一个 PR、后一个写超时，已合入那条照样写日志，写超时那条记 write-unknown。"""
     github = FakeGitHub(lane)
     _more_pulls(lane, github, [1805])
-    green(github, f"{1805:040d}")
+    first_head = git(lane.source, "rev-parse", "HEAD^")
+    github.extra_pulls[0]["head"]["sha"] = first_head  # 两个 PR 均有本地 Git 对象，才能进入合入写阶段
+    green(github, first_head)
     green(github, lane.gateway.pr["head"]["sha"])
     merges = []
     def merge(number, head):

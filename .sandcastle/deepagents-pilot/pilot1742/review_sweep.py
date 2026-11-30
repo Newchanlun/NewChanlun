@@ -7,9 +7,9 @@
 审查（按 head 判定，不按 base；main 前进不会把已审完的同一 head 拉回 pending）：
 - 这个 PR 已有审查进程在跑：等待（同一 PR 同时只跑一个，与 head 无关，免得重复派发）；
 - 本 head 上有已发布终态（非 STALE 且有 publication）：完成；
-- 本 head 上有结论但没发布（outcome 已存、publication 缺失）：同一 attempt 续跑一次走受管对账与发布，再不成交操作员；
-- 本 head 上有登记、无结论、进程已不在（中断）：同一 attempt 续跑一次，再不成交操作员；
-- 其余（没有 run，或本 head 上只有 STALE）：派发下一个 attempt；子进程登记前就退出的同一 attempt 退避 10 分钟再派。
+- 本 head 上有结论但没发布（outcome 已存、publication 缺失）：base、合同及 controller 未变才续跑一次发布，否则交对账；
+- 当前 base/head 有登记但无结论：合同及 controller 未变才续跑一次；身份读不到，或没有可续跑记录且旧 attempt 已派发，交对账；
+- 没有可续跑记录时，确认同一 base/head 的 STALE 不缺已派发回执才派下一个 attempt；登记前退出则退避 10 分钟再派。
 派发先后（launch_order，并发上限内谁先拿名额）：能沿用已发布 PASS 的 head 先，其余按 head 提交的 committer 时间从新到旧，
 head 提交早于 48 小时的垫底；只改先后，不改派不派。合入、追平与兜底撤销仍按 PR 号。
 限流退避：最近 2 个已完结的审查 run 都有 reviewer 以 failure_code=rate_limited 失败时，30 分钟内不派新审查
@@ -25,7 +25,7 @@ sync(number, base, head)，未注入报 needs-source-sync。
 - deepagents/review 绑定的是 IDENTITY_CONFIG 配的审查专用 App，且不是执行器 App 5486877（执行器交付时自写
   deepagents/review=success；绑定它时 draft 一标 ready，同一轮刚派出的正式审查还没发 pending 就会被合入）；
   不满足或身份文件缺失、读不了时记 auto-merge-unsafe，本轮不合入；
-- 该精确 head 上 deepagents/review、ci-ok、DevSkim 都是 success，且 GitHub 判定可合入（clean/unstable）；
+- 该精确 head 上 deepagents/review、ci-ok、DevSkim 都是 success，GitHub 判定可合入（clean/unstable），且审查未卡住（STUCK_REVIEW）；
 - 该 head 的完整改动清单可判定且不触及人工确认两类（HUMAN_GATED：实盘下单或资金、密钥或凭证）。
 两类的出处：用户裁定留痕 https://github.com/Newchanlun/NewChanlun/issues/1742#issuecomment-6719202631
 唯一的自动合入路径是本模块带 sha 的 REST 合入：仓库设置 allow_auto_merge 已关（GET /repos/{owner}/{repo} 的
@@ -89,6 +89,7 @@ from .external_review import (
     _git,
     git_environment,
 )
+from .github_app import IdentityError
 from .run import _ps_rows
 from .workunit import REPO
 
@@ -313,6 +314,19 @@ def _contract_matches(target: dict[str, Any]) -> bool:
             and target.get("review_contract") == external_review.REVIEW_CONTRACT)
 
 
+def _current_controller() -> str | None:
+    try:
+        return external_review.check_controller()
+    except (IdentityError, OSError, subprocess.SubprocessError):
+        return None
+
+
+def _target_resumable(target: dict[str, Any], controller: str | None) -> bool:
+    return (_contract_matches(target)
+            and controller is not None
+            and target.get("controller_code_head") == controller)
+
+
 class Sweep:
     def __init__(self, github: GitHubPort, lane: ExternalReview, spawn: Spawn, *,
                  state_root: Path = STATE_ROOT, max_running: int = 2, rows: Callable[[], Rows] = _ps_rows,
@@ -424,12 +438,22 @@ class Sweep:
         return f"resume-{action}", {"pid": self._launch(number, head, attempt), "attempt": attempt}
 
     def _old_contract_dispatched(self, target: dict[str, Any]) -> bool:
-        """无法确认旧合同尚未派发或写入状态时，交操作员对账。"""
+        """无法确认旧合同或旧 controller 的 attempt 尚未派发或写入状态时，交操作员对账。"""
         try:
             folder = self.lane.state_root / "runs" / ReviewTarget(**target).key
             if not folder.is_dir() or folder.is_symlink():
                 return True
             return any(entry.name not in ("target.json", "owner.lock") for entry in folder.iterdir())
+        except (OSError, TypeError, ValueError, KeyError, AttributeError):
+            return True
+
+    def _stale_unfinished(self, target: dict[str, Any]) -> bool:
+        """STALE 记录是否仍有已派发未返回回执的审查员；无法核实时保守交人工对账。"""
+        try:
+            folder = self.lane.state_root / "runs" / ReviewTarget(**target).key
+            if not folder.is_dir() or folder.is_symlink():
+                return True
+            return bool(self.lane._dispatched_unfinished(folder))
         except (OSError, TypeError, ValueError, KeyError, AttributeError):
             return True
 
@@ -441,13 +465,18 @@ class Sweep:
         final = [r for r in runs if r["outcome"] and r["outcome"].get("verdict") != "STALE"]
         if any("publication" in r["outcome"] for r in final):
             return "done", None
+        current = [r for r in runs if r["target"].get("base_sha") == base]
+        live = [r for r in current if not r["outcome"]]
+        controller = _current_controller() if final or live else None
+        if final:  # 对账不占派发名额，不能被并发上限掩盖
+            row = max(final, key=lambda r: r["target"]["registered_at_ns"])
+            if row["target"].get("base_sha") != base or not _target_resumable(row["target"], controller):
+                return "needs-reconcile", None
+            if running >= self.max_running:
+                return "queued", None
+            return self._resume_once(number, head, row["target"]["attempt"], "publish")
         if running >= self.max_running:
             return "queued", None
-        if final:  # 有结论没发布：只续跑 base 和合同均未变的 attempt
-            row = max(final, key=lambda r: r["target"]["registered_at_ns"])
-            if row["target"].get("base_sha") != base or not _contract_matches(row["target"]):
-                return "needs-reconcile", None
-            return self._resume_once(number, head, row["target"]["attempt"], "publish")
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
             return "behind-awaiting-update", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
@@ -468,14 +497,17 @@ class Sweep:
                                              "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
             if not self._has_commits(base, head):
                 return "needs-source-sync", None
-        current = [r for r in runs if r["target"].get("base_sha") == base]
-        live = [r for r in current if not r["outcome"]]
         if live:
-            same = [r for r in live if _contract_matches(r["target"])]
-            if same:  # 中断：仅续跑当前合同的 attempt
+            if controller is None:
+                return "needs-reconcile", None
+            same = [r for r in live if _target_resumable(r["target"], controller)]
+            if same:
                 return self._resume_once(number, head, max(r["target"]["attempt"] for r in same), "review")
             if any(self._old_contract_dispatched(r["target"]) for r in live):
                 return "needs-reconcile", None
+        stale = [r for r in current if r["outcome"] and r["outcome"].get("verdict") == "STALE"]
+        if any(self._stale_unfinished(r["target"]) for r in stale):
+            return "needs-reconcile", None
         attempt = max((r["target"]["attempt"] for r in current), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
@@ -632,10 +664,12 @@ class Sweep:
                 return {"action": "update-branch"}, True, "update"
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                     "queue_head": is_head}, candidate, None
-        if gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green:
+        if (gate_ok and state["mergeable_state"] in ("clean", "unstable")
+                and all_green and review_action not in STUCK_REVIEW):
             return {"action": "merged"}, candidate, "merge"
         return {"action": "waiting", "checks": {name: checks.get(name) for name in MERGE_CHECKS},
                 "mergeable_state": state["mergeable_state"], "queue_head": is_head,
+                **({} if review_action not in STUCK_REVIEW else {"review_stuck": review_action}),
                 **({} if gate_ok else {"gate": "ci-ok 未设为必需检查"})}, candidate, None
 
     def _withdraw(self, number: int, armed: bool) -> dict[str, Any]:
