@@ -50,7 +50,6 @@ MODULE = re.compile(rb"[A-Za-z][A-Za-z0-9_]*")
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 FULL_OID = re.compile(rb"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
 ENTRY = re.compile(rb"([0-7]{1,6}) ([^\0/]+)\0")
-GIT_SHORT_DOTGIT = re.compile(rb"git~[0-9]+")
 HFS_IGNORABLE = frozenset({
     0x00AD, 0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180E,
     0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
@@ -80,12 +79,12 @@ class Fault(Exception):
     """运行故障或无法判定：args = (故障码, 对象, 说明)。"""
 
 
-def git_argv(repo, *args, ok=(0,)):
+def git_argv(gitdir, *args, ok=(0,)):
     argv = [b"git", b"-c", b"protocol.allow=never", b"-c", b"advice.graftFileDeprecated=false",
             b"-c", b"core.packedGitLimit=256m", b"-c", b"pack.windowMemory=128m",
             b"-c", b"core.deltaBaseCacheLimit=64m"]
-    if repo is not None:
-        argv.extend((b"-C", repo))
+    if gitdir is not None:
+        argv.extend((b"--git-dir", gitdir))
     argv.extend(args)
     limited = sys.platform == "linux"
     if limited:
@@ -100,30 +99,16 @@ def git_argv(repo, *args, ok=(0,)):
     return argv, limited
 
 
-def git_env(repo):
-    if repo is None:
-        return GIT_ENV
-    ceilings = []
-    for candidate in (os.path.abspath(repo), os.path.realpath(repo)):
-        parent = os.path.dirname(candidate)
-        if parent and parent != candidate and parent not in ceilings:
-            ceilings.append(parent)
-    if not ceilings:
-        return GIT_ENV
-    return {**GIT_ENV, "GIT_CEILING_DIRECTORIES": os.fsencode(os.pathsep).join(ceilings)}
-
-
-def git(repo, *args, ok=(0,), data=b"", prefix=None):
+def git(gitdir, *args, ok=(0,), data=b"", prefix=None):
     """git 的标准错误原样透传；退出码不在 ok 内即运行故障。"""
-    argv, limited = git_argv(repo, *args, ok=ok)
-    env = git_env(repo)
+    argv, limited = git_argv(gitdir, *args, ok=ok)
     try:
         if prefix is None:
-            p = subprocess.run(argv, env=env, input=data, stdout=subprocess.PIPE)
+            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE)
             out = p.stdout
         else:
             # 取提交首行；余下提交内容不落入内存，只排空管道并查 Git 状态。
-            with subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as p:
+            with subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as p:
                 out = p.stdout.read(prefix)
                 while p.stdout.read(65536):
                     pass
@@ -143,26 +128,51 @@ def require_git():
         raise Fault("GIT_VERSION", b"git", "预检要求 Git 2.30.0 或更新版本")
 
 
-def require_repo(repo):
-    """确认参数目录自身就是工作树根或裸仓库（禁止 git -C 静默向上发现外层仓库）。"""
-    if not os.path.isdir(repo) or not (
-            os.path.exists(os.path.join(repo, b".git")) or
-            (os.path.isfile(os.path.join(repo, b"HEAD")) and os.path.isdir(os.path.join(repo, b"objects")))):
+def resolve_git_dir(repo):
+    """显式定位并核验独立的 Git 目录路径；所有后续命令以 --git-dir 绑定，彻底禁用向上发现外层仓库。"""
+    if not os.path.isdir(repo):
+        raise Fault("GIT", repo, "仓库路径不存在或不是目录")
+    dotgit = os.path.join(repo, b".git")
+    if os.path.isdir(dotgit):
+        gitdir = dotgit
+    elif os.path.isfile(dotgit):
+        try:
+            with open(dotgit, "rb") as f:
+                raw = f.read(65537)
+        except OSError as e:
+            raise Fault("GIT", dotgit, "%s: %s" % (type(e).__name__, e.strerror))
+        if len(raw) > 65536 or not raw.startswith(b"gitdir: "):
+            raise Fault("GIT", dotgit, "gitfile 格式无效")
+        target = raw[8:].rstrip(b"\r\n")
+        if not target or b"\n" in target or b"\r" in target or b"\x00" in target:
+            raise Fault("GIT", dotgit, "gitfile 目标路径无效")
+        gitdir = target if os.path.isabs(target) else os.path.join(repo, target)
+    elif os.path.isfile(os.path.join(repo, b"HEAD")) and os.path.isdir(os.path.join(repo, b"objects")):
+        gitdir = repo
+    else:
         raise Fault("GIT", repo, "参数不是独立的 Git 工作树根或裸仓库")
-    git(repo, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
+    gitdir = os.path.abspath(gitdir)
+    if not os.path.isdir(gitdir):
+        raise Fault("GIT", gitdir, "Git 目录不存在或不是目录")
+    git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
+    return gitdir
 
 
-def lookup_ref(repo, ref, orig):
+def lookup_ref(gitdir, ref, orig):
     """按精确引用名查询单条对象名（show-ref --verify --hash 不做前缀展开，也不解引用附注标签）。"""
-    rc, out = git(repo, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128))
+    rc, out = git(gitdir, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128))
     if rc:
-        # show-ref 退 128 可能是引用不存在，也可能是引用存在但目标对象缺失或仓库损坏；
-        # 用 --count=1 恒定条数复查该引用是否存在，存在则按仓库故障报 GIT，不存在才报 BAD_REV。
-        _, probe = git(repo, b"for-each-ref", b"--count=1", b"--format=%(objectname) %(refname)", b"--", ref)
-        for line in probe.splitlines():
-            _, sep, found_ref = line.partition(b" ")
-            if sep and found_ref == ref:
-                raise Fault("GIT", ref, "引用指向缺失对象或仓库损坏")
+        # 先核对引用名语法：非法引用名属于调用方参数错（BAD_REV），不是仓库损坏（GIT）。
+        cf_rc, _ = git(None, b"check-ref-format", ref, ok=(0, 1))
+        if cf_rc:
+            raise Fault("BAD_REV", orig, "解析不出提交")
+        # 合法引用名经 show-ref 退 128 只能是引用不存在、引用文件损坏或目标对象缺失；两条 O(1) 单引用查询精确区分，不做前缀枚举。
+        sym_rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", ref, ok=(0, 1))
+        rev_rc, rev_out = git(gitdir, b"rev-parse", b"--symbolic-full-name", b"--verify", b"--quiet",
+                              b"--end-of-options", ref, ok=(0, 1))
+        resolved = rev_out.rstrip(b"\n")
+        if rev_rc == 0 and (resolved.startswith(b"refs/") if sym_rc == 0 else resolved == ref):
+            raise Fault("GIT", ref, "引用指向缺失对象或仓库损坏")
         raise Fault("BAD_REV", orig, "解析不出提交")
     if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]):
         raise Fault("GIT", b"show-ref", "引用输出无法解读")
@@ -240,7 +250,7 @@ class CatFileStream:
         if self.proc is None:
             argv, _ = git_argv(self.repo, b"cat-file", self.mode)
             try:
-                self.proc = subprocess.Popen(argv, env=git_env(self.repo), stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+                self.proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
             except OSError as e:
                 raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
         return self.proc
@@ -440,18 +450,20 @@ def tree_bodies(repo, level, red, budget):
 
 
 def is_reserved_git_name(name):
-    """按 Git fsck 语义识别保留路径名：.、..，以及大小写/NTFS 尾点尾空格/数据流/8.3 短名/HFS+ 不可见字符的 .git 变体。"""
-    if name in (b".", b".."):
-        return True
-    base = name.split(b":", 1)[0].rstrip(b". ").lower()
-    if base == b".git" or GIT_SHORT_DOTGIT.fullmatch(base):
-        return True
-    try:
-        cleaned = "".join(c for c in name.decode("utf-8") if ord(c) not in HFS_IGNORABLE)
-    except UnicodeDecodeError:
-        return False
-    hfs_base = cleaned.split(":", 1)[0].rstrip(". ").lower()
-    return hfs_base == ".git" or bool(GIT_SHORT_DOTGIT.fullmatch(hfs_base.encode("ascii", "ignore"))) and hfs_base.isascii()
+    """按 Git protectNTFS/protectHFS 语义识别保留路径名：逐反斜杠分段检查 .、..，以及 .git / git~1 及其尾点尾空格/数据流/HFS+ 不可见字符变体。"""
+    for comp in name.split(b"\\"):
+        if comp in (b".", b".."):
+            return True
+        stem = comp.split(b":", 1)[0].rstrip(b". ").lower()
+        if stem in (b".git", b"git~1"):
+            return True
+        try:
+            cleaned = "".join(c for c in comp.decode("utf-8") if ord(c) not in HFS_IGNORABLE)
+        except UnicodeDecodeError:
+            continue
+        if cleaned.split(":", 1)[0].rstrip(". ").lower() == ".git":
+            return True
+    return False
 
 
 def managed(path):
@@ -588,7 +600,7 @@ def shape(tree, red, pruned=()):
 
 def check(repo, base, head, branch, approved, red):
     require_git()
-    require_repo(repo)
+    repo = resolve_git_dir(repo)
     base, head = resolve(repo, base), resolve(repo, head)
     check_commits(repo, [base, head], bad_kind="BAD_REV")
     if not is_ancestor(repo, base, head):
