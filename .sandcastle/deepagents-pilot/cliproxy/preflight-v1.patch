@@ -2567,10 +2567,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..0e27126 100644
+index e69de29..c878d73 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,2321 @@
+@@ -0,0 +1,2425 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -4890,6 +4890,110 @@ index e69de29..0e27126 100644
 +		if err := srv.Start(); err == nil || !strings.Contains(err.Error(), "CLIPROXY_PREFLIGHT_RECEIPTS") {
 +			t.Fatalf("Server.Start with 0500 unwritable parent and missing leaf = %v, want CLIPROXY_PREFLIGHT_RECEIPTS config error", err)
 +		}
++	}
++}
++
++func TestReviewReceiptDirectNativeCodexExecutorThroughManager(t *testing.T) {
++	// Astra P2 #2 (PR #2280 R167): registering native *executor.CodexExecutor directly on
++	// AuthManager (without CodexAutoExecutor wrapper) MUST pass preflightStart and produce
++	// valid formal review sealed receipts and legacy preflight route receipts, while still
++	// rejecting disallowed models.
++	root := filepath.Join(t.TempDir(), "receipts-direct-codex")
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++	upstream, transport := newHostTLSServer(t, "chatgpt.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		w.Header().Set("Content-Type", "text/event-stream")
++		_, _ = io.WriteString(w, `data: {"type":"response.completed","response":{"id":"resp_direct_codex","object":"response","status":"completed","model":"gpt-6.2-sol","output":[{"id":"msg_dc","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`+"\n\n")
++	}))
++	defer upstream.Close()
++	defer transport.CloseIdleConnections()
++
++	server := newTestServer(t)
++	manager := server.handlers.AuthManager
++	manager.SetRoundTripperProvider(preflightTransportProvider{transport})
++	manager.RegisterExecutor(runtimeexecutor.NewCodexExecutor(server.cfg))
++	const id = "receipt-direct-codex-exec"
++	cred := &auth.Auth{
++		ID: id, Provider: "codex", Status: auth.StatusActive,
++		Attributes: map[string]string{auth.AttributeAuthKind: auth.AuthKindOAuth},
++		Metadata:   map[string]any{"access_token": "offline-fake"},
++	}
++	if _, err := manager.Register(context.Background(), cred); err != nil {
++		t.Fatal(err)
++	}
++	registry.GetGlobalRegistry().RegisterClient(id, "codex", []*registry.ModelInfo{{ID: "gpt-6.2-sol"}, {ID: "gpt-5.4-other"}})
++	t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(id) })
++
++	// 1. Formal review turn + seal through directly registered native CodexExecutor succeeds.
++	launch := "review-e1680001-2222-4333-8444-555555550001"
++	session := "019d0000-0000-7000-8000-e16800010001"
++	req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"direct native codex"}`))
++	req.Header.Set("Authorization", "Bearer test-key")
++	req.Header.Set("Content-Type", "application/json")
++	req.Header.Set("Session-Id", session)
++	req.Header.Set(preflightreceipt.ReviewHeader, launch)
++	res := newDeadlineRecorder()
++	server.engine.ServeHTTP(res, req)
++	if res.Code != http.StatusOK {
++		t.Fatalf("direct CodexExecutor formal review HTTP %d: %s", res.Code, res.Body.String())
++	}
++	deadline := time.Now().Add(5 * time.Second)
++	for {
++		sealReq := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", nil)
++		sealReq.Header.Set("Authorization", "Bearer test-key")
++		sealReq.Header.Set("Session-Id", session)
++		sealReq.Header.Set(preflightreceipt.ReviewHeader, launch)
++		sealRes := newDeadlineRecorder()
++		server.engine.ServeHTTP(sealRes, sealReq)
++		if sealRes.Code == http.StatusConflict && strings.Contains(sealRes.Body.String(), `"in_flight"`) && time.Now().Before(deadline) {
++			time.Sleep(5 * time.Millisecond)
++			continue
++		}
++		if sealRes.Code != http.StatusOK || !strings.Contains(sealRes.Body.String(), `"sealed"`) {
++			t.Fatalf("direct CodexExecutor seal HTTP %d: %s", sealRes.Code, sealRes.Body.String())
++		}
++		break
++	}
++
++	// 2. Legacy preflight session through directly registered native CodexExecutor records route.
++	pfSession := "preflight-e1680001-2222-4333-8444-555555550002"
++	pfReq := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"legacy direct"}`))
++	pfReq.Header.Set("Authorization", "Bearer test-key")
++	pfReq.Header.Set("Content-Type", "application/json")
++	pfReq.Header.Set("Session-Id", pfSession)
++	pfRes := newDeadlineRecorder()
++	server.engine.ServeHTTP(pfRes, pfReq)
++	if pfRes.Code != http.StatusOK {
++		t.Fatalf("direct CodexExecutor legacy preflight HTTP %d: %s", pfRes.Code, pfRes.Body.String())
++	}
++	var rawPF []byte
++	pfDeadline := time.Now().Add(5 * time.Second)
++	for time.Now().Before(pfDeadline) {
++		if data, rerr := os.ReadFile(filepath.Join(root, pfSession, "receipt.json")); rerr == nil && len(data) > 0 {
++			rawPF = data
++			break
++		}
++		time.Sleep(5 * time.Millisecond)
++	}
++	if len(rawPF) == 0 {
++		t.Fatalf("direct CodexExecutor legacy receipt missing at %s", filepath.Join(root, pfSession, "receipt.json"))
++	}
++	var pfRec preflightreceipt.Receipt
++	if err := json.Unmarshal(rawPF, &pfRec); err != nil || len(pfRec.Routes) != 1 || pfRec.Routes[0] != "codex:gpt-6.2-sol@chatgpt.com" {
++		t.Fatalf("unexpected direct CodexExecutor legacy receipt: %s (err=%v)", string(rawPF), err)
++	}
++
++	// 3. Disallowed model through direct CodexExecutor still fails closed.
++	badLaunch := "review-e1680001-2222-4333-8444-555555550003"
++	badSession := "019d0000-0000-7000-8000-e16800010003"
++	badReq := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-5.4-other","stream":true,"input":"disallowed"}`))
++	badReq.Header.Set("Authorization", "Bearer test-key")
++	badReq.Header.Set("Content-Type", "application/json")
++	badReq.Header.Set("Session-Id", badSession)
++	badReq.Header.Set(preflightreceipt.ReviewHeader, badLaunch)
++	badRes := newDeadlineRecorder()
++	server.engine.ServeHTTP(badRes, badReq)
++	if badRes.Code == http.StatusOK {
++		t.Fatalf("disallowed model unexpectedly succeeded through direct CodexExecutor: %s", badRes.Body.String())
 +	}
 +}
 diff --git a/internal/api/server.go b/internal/api/server.go
@@ -8790,7 +8894,7 @@ index 47f87de..3a1a2d4 100644
  					retryStream, retryErr = validateStreamResult(retryStream, retryErr)
  					retryErr = markUpstreamExecutionAttemptFromContext(ctx, retryErr)
 diff --git a/sdk/cliproxy/auth/preflight_execution.go b/sdk/cliproxy/auth/preflight_execution.go
-index e69de29..7d0d345 100644
+index e69de29..356306e 100644
 --- a/sdk/cliproxy/auth/preflight_execution.go
 +++ b/sdk/cliproxy/auth/preflight_execution.go
 @@ -0,0 +1,277 @@
@@ -8832,7 +8936,7 @@ index e69de29..7d0d345 100644
 +			switch typ.Name() {
 +			case "KimiExecutor", "ClaudeExecutor", "AntigravityExecutor":
 +				supported = !c.StrictCodex()
-+			case "CodexAutoExecutor":
++			case "CodexAutoExecutor", "CodexExecutor":
 +				// Only the native OAuth HTTP route is covered by the transport receipt.
 +				supported = (model == "gpt-6.2-sol" || model == "gpt-6.2-astra") && auth != nil && auth.Provider == "codex" &&
 +					auth.AuthKind() == AuthKindOAuth && authAttribute(auth, AttributeAPIKey) == "" &&
@@ -12200,10 +12304,10 @@ index 0000000..ffbb01b
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..514722f 100644
+index e69de29..025eea7 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20158 @@
+@@ -0,0 +1,20241 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12226,6 +12330,7 @@ index e69de29..514722f 100644
 +	"io"
 +	"net/http"
 +	"net/http/httptrace"
++	"net/netip"
 +	"net/url"
 +	"os"
 +	"path/filepath"
@@ -15763,12 +15868,97 @@ index e69de29..514722f 100644
 +	return texts, true
 +}
 +
++func isASCIIHexDigit(b byte) bool {
++	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')
++}
++
++func parseStrictPort(portStr string) bool {
++	if len(portStr) == 0 || len(portStr) > 5 {
++		return false
++	}
++	v := 0
++	for i := 0; i < len(portStr); i++ {
++		c := portStr[i]
++		if c < '0' || c > '9' {
++			return false
++		}
++		v = v*10 + int(c-'0')
++	}
++	return v >= 1 && v <= 65535
++}
++
 +func isValidCitationURL(raw string) bool {
 +	if raw == "" {
 +		return false
 +	}
 +	for _, r := range raw {
 +		if r <= 0x20 || r == 0x7f || r == '\\' || unicode.IsSpace(r) {
++			return false
++		}
++	}
++	for i := 0; i < len(raw); i++ {
++		if raw[i] == '%' {
++			if i+2 >= len(raw) || !isASCIIHexDigit(raw[i+1]) || !isASCIIHexDigit(raw[i+2]) {
++				return false
++			}
++			i += 2
++		}
++	}
++	lower := strings.ToLower(raw)
++	var afterScheme string
++	switch {
++	case strings.HasPrefix(lower, "http://"):
++		afterScheme = raw[len("http://"):]
++	case strings.HasPrefix(lower, "https://"):
++		afterScheme = raw[len("https://"):]
++	default:
++		return false
++	}
++	authEnd := strings.IndexAny(afterScheme, "/?#")
++	authority := afterScheme
++	if authEnd >= 0 {
++		authority = afterScheme[:authEnd]
++	}
++	hostport := authority
++	if atIdx := strings.LastIndexByte(authority, '@'); atIdx >= 0 {
++		userinfo := authority[:atIdx]
++		if strings.ContainsAny(userinfo, "<>\"{}|\\^`[]/?#") {
++			return false
++		}
++		hostport = authority[atIdx+1:]
++	}
++	if hostport == "" {
++		return false
++	}
++	if hostport[0] == '[' {
++		closeIdx := strings.IndexByte(hostport, ']')
++		if closeIdx <= 1 {
++			return false
++		}
++		inner := hostport[1:closeIdx]
++		if strings.ContainsRune(inner, '%') {
++			return false
++		}
++		addr, err := netip.ParseAddr(inner)
++		if err != nil || !addr.Is6() || addr.Zone() != "" {
++			return false
++		}
++		rest := hostport[closeIdx+1:]
++		if rest != "" {
++			if rest[0] != ':' || !parseStrictPort(rest[1:]) {
++				return false
++			}
++		}
++	} else {
++		host := hostport
++		if colonIdx := strings.IndexByte(hostport, ':'); colonIdx >= 0 {
++			host = hostport[:colonIdx]
++			portStr := hostport[colonIdx+1:]
++			if strings.IndexByte(portStr, ':') >= 0 || !parseStrictPort(portStr) {
++				return false
++			}
++		}
++		if host == "" || strings.ContainsAny(host, "<>\"{}|\\^`[]@/?#") {
 +			return false
 +		}
 +	}
@@ -15779,12 +15969,6 @@ index e69de29..514722f 100644
 +	scheme := strings.ToLower(u.Scheme)
 +	if (scheme != "http" && scheme != "https") || u.Hostname() == "" {
 +		return false
-+	}
-+	if port := u.Port(); port != "" {
-+		n, perr := strconv.Atoi(port)
-+		if perr != nil || n < 1 || n > 65535 {
-+			return false
-+		}
 +	}
 +	return true
 +}
@@ -15797,61 +15981,57 @@ index e69de29..514722f 100644
 +	if !okType || !hasType || strings.TrimSpace(annType) == "" || strings.TrimSpace(annType) != annType || len(annType) > maxStrictIdentityBytes {
 +		return false
 +	}
-+	checkOptInt := func(key string) (int64, bool, bool) {
++	checkReqInt := func(key string) (int64, bool) {
 +		raw, exists := fields[key]
 +		if !exists {
-+			return 0, false, true
++			return 0, false
 +		}
 +		trimmed := trimJSONSpace(raw)
-+		if bytes.Equal(trimmed, []byte("null")) {
-+			return 0, false, true
++		if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
++			return 0, false
 +		}
 +		var v int64
-+		if len(trimmed) == 0 || json.Unmarshal(trimmed, &v) != nil || v < 0 {
-+			return 0, false, false
++		if json.Unmarshal(trimmed, &v) != nil || v < 0 {
++			return 0, false
 +		}
-+		return v, true, true
++		return v, true
 +	}
 +	checkReqStr := func(key string) bool {
 +		s, has, ok := exactOptionalStringPresent(fields, key)
 +		return ok && has && strings.TrimSpace(s) != ""
 +	}
-+	checkOptStr := func(key string) bool {
-+		_, _, ok := exactOptionalNullableString(fields, key)
-+		return ok
-+	}
 +	switch annType {
 +	case "url_citation":
 +		urlVal, hasURL, okURL := exactOptionalStringPresent(fields, "url")
-+		if !okURL || !hasURL || !isValidCitationURL(urlVal) || !checkOptStr("title") {
++		if !okURL || !hasURL || !isValidCitationURL(urlVal) || !checkReqStr("title") {
 +			return false
 +		}
-+		sIdx, hasS, okS := checkOptInt("start_index")
-+		eIdx, hasE, okE := checkOptInt("end_index")
-+		if !okS || !okE || (hasS && hasE && sIdx > eIdx) {
++		sIdx, okS := checkReqInt("start_index")
++		eIdx, okE := checkReqInt("end_index")
++		if !okS || !okE || sIdx > eIdx {
 +			return false
 +		}
 +	case "file_citation":
-+		if !checkReqStr("file_id") || !checkOptStr("filename") {
++		if !checkReqStr("file_id") || !checkReqStr("filename") {
 +			return false
 +		}
-+		if _, _, okI := checkOptInt("index"); !okI {
++		if _, okI := checkReqInt("index"); !okI {
 +			return false
 +		}
 +	case "container_file_citation":
-+		if !checkReqStr("container_id") || !checkReqStr("file_id") || !checkOptStr("filename") {
++		if !checkReqStr("container_id") || !checkReqStr("file_id") || !checkReqStr("filename") {
 +			return false
 +		}
-+		sIdx, hasS, okS := checkOptInt("start_index")
-+		eIdx, hasE, okE := checkOptInt("end_index")
-+		if !okS || !okE || (hasS && hasE && sIdx > eIdx) {
++		sIdx, okS := checkReqInt("start_index")
++		eIdx, okE := checkReqInt("end_index")
++		if !okS || !okE || sIdx > eIdx {
 +			return false
 +		}
 +	case "file_path":
 +		if !checkReqStr("file_id") {
 +			return false
 +		}
-+		if _, _, okI := checkOptInt("index"); !okI {
++		if _, okI := checkReqInt("index"); !okI {
 +			return false
 +		}
 +	}
@@ -31049,13 +31229,18 @@ index e69de29..514722f 100644
 +		(hasRawCLHeader || resp.ContentLength > 0) {
 +		framingInvalid = true
 +	}
-+	if !framingInvalid && resp.StatusCode == http.StatusResetContent {
-+		// RFC 9110 §15.3.6: 205 Reset Content MUST NOT carry a message body regardless of
-+		// protocol version (HTTP/1.x CL/chunked/close-delimited OR HTTP/2 DATA/Content-Length).
-+		// Probe one byte so verified-empty 205 succeeds without calling Reject() on legacy
-+		// preflight while any non-empty body, read/close error, or forbidden trailer fails closed
-+		// (formal reviews still reject all non-200 2xx below).
-+		if resp.ContentLength > 0 {
++	isBodylessStatus := resp.StatusCode == http.StatusResetContent ||
++		resp.StatusCode == http.StatusNoContent ||
++		resp.StatusCode == http.StatusNotModified ||
++		(resp.StatusCode >= 100 && resp.StatusCode < 200)
++	if !framingInvalid && isBodylessStatus {
++		// RFC 9110 §§15.2, 15.3.5, 15.3.6, 15.4.5: 1xx, 204, 205, and 304 MUST NOT carry a
++		// message body regardless of protocol version (HTTP/1.x OR HTTP/2 DATA frames).
++		// Note: 304 MAY carry representation Content-Length metadata, whereas 205 forbids CL > 0
++		// (and 1xx/204 forbid Content-Length entirely above). Probe one byte whenever resp.Body
++		// is not already http.NoBody so any non-empty DATA, read/close error, or forbidden trailer
++		// fails closed BEFORE recording the route attempt.
++		if resp.StatusCode == http.StatusResetContent && resp.ContentLength > 0 {
 +			framingInvalid = true
 +		} else if resp.Body != nil && resp.Body != http.NoBody {
 +			var probe [1]byte
@@ -31066,7 +31251,9 @@ index e69de29..514722f 100644
 +					framingInvalid = true
 +				} else {
 +					resp.Body = http.NoBody
-+					resp.ContentLength = 0
++					if resp.StatusCode != http.StatusNotModified {
++						resp.ContentLength = 0
++					}
 +					hasResponseBody = false
 +				}
 +			} else {
@@ -31098,7 +31285,7 @@ index e69de29..514722f 100644
 +			}
 +		}
 +	}
-+	if !framingInvalid && resp.Body == nil && hasForbiddenTrailer(resp.Trailer) {
++	if !framingInvalid && (resp.Body == nil || resp.Body == http.NoBody) && hasForbiddenTrailer(resp.Trailer) {
 +		framingInvalid = true
 +	}
 +	if framingInvalid {
@@ -32363,10 +32550,10 @@ index e69de29..514722f 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..1ec6efd 100644
+index e69de29..bcb1508 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,26049 @@
+@@ -0,0 +1,26143 @@
 +package preflightreceipt
 +
 +import (
@@ -35075,7 +35262,7 @@ index e69de29..1ec6efd 100644
 +	}
 +
 +	// 1. Capitalized keys inside response.metadata, non-protocol nested payloads, and annotations MUST be allowed.
-+	validWithMetadata := "data: " + `{"type":"response.completed","response":{"id":"resp_meta_ok","status":"completed","model":"gpt-6.2-sol","metadata":{"ID":"user-1","Model":"custom","Text":"note","a":1,"A":2},"output":[{"type":"mcp_call","server_label":"srv","name":"tool","arguments":"{}","extra_payload":{"ID":"arg-1","Model":"m","Status":"s"}},{"type":"message","role":"assistant","content":[{"type":"output_text","text":"pass","annotations":[{"type":"url_citation","url":"https://example.com","Text":"cite","ID":"c1"}]}]}]}}` + "\n\n"
++	validWithMetadata := "data: " + `{"type":"response.completed","response":{"id":"resp_meta_ok","status":"completed","model":"gpt-6.2-sol","metadata":{"ID":"user-1","Model":"custom","Text":"note","a":1,"A":2},"output":[{"type":"mcp_call","server_label":"srv","name":"tool","arguments":"{}","extra_payload":{"ID":"arg-1","Model":"m","Status":"s"}},{"type":"message","role":"assistant","content":[{"type":"output_text","text":"pass","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":4,"Text":"cite","ID":"c1"}]}]}]}}` + "\n\n"
 +	if st := runSSE(t, "review-b6666666-2222-4333-8444-555555555501", "019d0000-0000-7000-8000-666666666601", validWithMetadata); st != SealOK {
 +		t.Fatalf("valid SSE with capitalized metadata/arguments keys = %v, want SealOK", st)
 +	}
@@ -54965,7 +55152,7 @@ index e69de29..1ec6efd 100644
 +		// bind content_index to output_text, and verify canonical preservation at part.annotations[annotation_index].
 +		st21Miss, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550028", "11111111-2222-4333-8444-555555559828", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_28","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann","output_index":0,"content_index":1,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann","output_index":0,"content_index":1,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":5}}`},
 +			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_28","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"only0"}]}]}}`},
 +		})
 +		if st21Miss != SealRejected {
@@ -54981,7 +55168,7 @@ index e69de29..1ec6efd 100644
 +		}
 +		st21DropAnn, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550036", "11111111-2222-4333-8444-555555559836", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_36","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann36","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann36","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":5}}`},
 +			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_36","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann36","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[]}]}]}}`},
 +		})
 +		if st21DropAnn != SealRejected {
@@ -54989,26 +55176,26 @@ index e69de29..1ec6efd 100644
 +		}
 +		st21MutAnn, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550037", "11111111-2222-4333-8444-555555559837", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_37","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann37","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_37","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann37","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://evil.example"}]}]}]}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann37","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":5}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_37","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann37","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://evil.example","title":"Example","start_index":0,"end_index":5}]}]}]}}`},
 +		})
 +		if st21MutAnn != SealRejected {
 +			t.Fatalf("annotation.added modified in completed = %v, want SealRejected", st21MutAnn)
 +		}
 +		st21PartDoneDrop, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550038", "11111111-2222-4333-8444-555555559838", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_38","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann38","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann38","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":5}}`},
 +			{"response.content_part.done", `{"type":"response.content_part.done","item_id":"m_ann38","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[]}}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_38","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann38","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_38","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann38","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":5}]}]}]}}`},
 +		})
 +		if st21PartDoneDrop != SealRejected {
 +			t.Fatalf("annotation.added dropped in content_part.done = %v, want SealRejected", st21PartDoneDrop)
 +		}
 +		st21OK, rec21 := runDone(t, "review-e1200001-2222-4333-8444-555555550029", "11111111-2222-4333-8444-555555559829", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_29","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"url":"https://example.com","type":"url_citation"}}`},
-+			{"response.content_part.done", `{"type":"response.content_part.done","item_id":"m_ann2","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_29","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m_ann2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"url":"https://example.com","end_index":5,"title":"Example","start_index":0,"type":"url_citation"}}`},
++			{"response.content_part.done", `{"type":"response.content_part.done","item_id":"m_ann2","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":5}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_29","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ann2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":5}]}]}]}}`},
 +		})
 +		if st21OK != SealOK || rec21.LastOutputSHA256 != sha256Hex("cited") {
 +			t.Fatalf("annotation.added matching output_text = (%v, %q), want (SealOK, %q)", st21OK, rec21.LastOutputSHA256, sha256Hex("cited"))
@@ -55116,7 +55303,7 @@ index e69de29..1ec6efd 100644
 +		st26GrowFromEmpty, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550045", "11111111-2222-4333-8444-555555559845", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_45","model":"gpt-6.2-sol","status":"in_progress"}}`},
 +			{"response.content_part.done", `{"type":"response.content_part.done","item_id":"m45","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[]}}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_45","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m45","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_45","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m45","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":5}]}]}]}}`},
 +		})
 +		if st26GrowFromEmpty != SealRejected {
 +			t.Fatalf("content_part.done annotations=[] growing in completed = %v, want SealRejected", st26GrowFromEmpty)
@@ -55124,17 +55311,17 @@ index e69de29..1ec6efd 100644
 +		st26LateAdd, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550046", "11111111-2222-4333-8444-555555559846", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_46","model":"gpt-6.2-sol","status":"in_progress"}}`},
 +			{"response.content_part.done", `{"type":"response.content_part.done","item_id":"m46","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[]}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m46","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_46","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m46","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m46","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":5}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_46","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m46","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":5}]}]}]}}`},
 +		})
 +		if st26LateAdd != SealRejected {
 +			t.Fatalf("late annotation.added after content_part.done annotations=[] = %v, want SealRejected", st26LateAdd)
 +		}
 +		st26GrowOneToTwo, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550047", "11111111-2222-4333-8444-555555559847", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_47","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m47","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://a.example"}}`},
-+			{"response.content_part.done", `{"type":"response.content_part.done","item_id":"m47","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://a.example"}]}}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_47","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m47","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://a.example"},{"type":"url_citation","url":"https://b.example"}]}]}]}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m47","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://a.example","title":"A","start_index":0,"end_index":1}}`},
++			{"response.content_part.done", `{"type":"response.content_part.done","item_id":"m47","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://a.example","title":"A","start_index":0,"end_index":1}]}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_47","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m47","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://a.example","title":"A","start_index":0,"end_index":1},{"type":"url_citation","url":"https://b.example","title":"B","start_index":1,"end_index":2}]}]}]}}`},
 +		})
 +		if st26GrowOneToTwo != SealRejected {
 +			t.Fatalf("content_part.done annotations=[a] growing to [a,b] = %v, want SealRejected", st26GrowOneToTwo)
@@ -55405,16 +55592,16 @@ index e69de29..1ec6efd 100644
 +		// to Python, while mismatched large numbers still reject.
 +		st35HugeNumOK, rec35 := runDone(t, "review-e1200001-2222-4333-8444-555555550071", "11111111-2222-4333-8444-555555559871", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_71","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m71","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1e400}}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_71","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m71","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1e400}]}]}]}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m71","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1e400}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_71","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m71","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1e400}]}]}]}}`},
 +		})
 +		if st35HugeNumOK != SealOK || rec35.LastOutputSHA256 != sha256Hex("ok") {
 +			t.Fatalf("valid huge JSON number 1e400 in annotation = (%v, %q), want (SealOK, %q)", st35HugeNumOK, rec35.LastOutputSHA256, sha256Hex("ok"))
 +		}
 +		st35HugeNumMismatch, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550072", "11111111-2222-4333-8444-555555559872", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_72","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m72","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1e400}}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_72","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m72","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1e401}]}]}]}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m72","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1e400}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_72","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m72","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1e401}]}]}]}}`},
 +		})
 +		if st35HugeNumMismatch != SealRejected {
 +			t.Fatalf("mismatched huge JSON number 1e400 vs 1e401 in annotation = %v, want SealRejected", st35HugeNumMismatch)
@@ -55693,16 +55880,16 @@ index e69de29..1ec6efd 100644
 +		// numbers (1.0 vs 1.00000000000000000000000001) MUST remain distinct and reject.
 +		st37EquivNumOK, rec37 := runDone(t, "review-e1200001-2222-4333-8444-555555550076", "11111111-2222-4333-8444-555555559876", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_76","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m76","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1.0,"count":100,"zero":-0.0,"huge":1.0e+400}}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_76","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m76","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1e0,"count":1e2,"zero":0,"huge":10e399}]}]}]}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m76","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1.0,"count":100,"zero":-0.0,"huge":1.0e+400}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_76","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m76","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1e0,"count":1e2,"zero":0,"huge":10e399}]}]}]}}`},
 +		})
 +		if st37EquivNumOK != SealOK || rec37.LastOutputSHA256 != sha256Hex("ok") {
 +			t.Fatalf("equivalent JSON number spellings in annotation = (%v, %q), want (SealOK, %q)", st37EquivNumOK, rec37.LastOutputSHA256, sha256Hex("ok"))
 +		}
 +		st37HighPrecDiff, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550077", "11111111-2222-4333-8444-555555559877", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_77","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m77","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1.0}}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_77","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m77","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1.00000000000000000000000001}]}]}]}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m77","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1.0}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_77","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m77","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1.00000000000000000000000001}]}]}]}}`},
 +		})
 +		if st37HighPrecDiff != SealRejected {
 +			t.Fatalf("distinct high-precision JSON numbers 1.0 vs 1.00000000000000000000000001 = %v, want SealRejected", st37HighPrecDiff)
@@ -55742,8 +55929,8 @@ index e69de29..1ec6efd 100644
 +		bigInt4500 := "1" + strings.Repeat("0", 4500)
 +		st38HugeIntOK, rec38Big := runDone(t, "review-e1200001-2222-4333-8444-555555550081", "11111111-2222-4333-8444-555555559881", [][2]string{
 +			{"response.created", `{"type":"response.created","response":{"id":"r_120_81","model":"gpt-6.2-sol","status":"in_progress"}}`},
-+			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m81","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","huge":` + bigInt4500 + `}}`},
-+			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_81","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m81","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","huge":1e4500}]}]}]}}`},
++			{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","item_id":"m81","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"huge":` + bigInt4500 + `}}`},
++			{"response.completed", `{"type":"response.completed","response":{"id":"r_120_81","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m81","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"huge":1e4500}]}]}]}}`},
 +		})
 +		if st38HugeIntOK != SealOK || rec38Big.LastOutputSHA256 != sha256Hex("ok") {
 +			t.Fatalf("4501-digit pure JSON int vs 1e4500 = (%v, %q), want (SealOK, %q)", st38HugeIntOK, rec38Big.LastOutputSHA256, sha256Hex("ok"))
@@ -56507,6 +56694,11 @@ index e69de29..1ec6efd 100644
 +			{"h2_204_cl_zero_legacy_fail", "f0", false, http.StatusNoContent, 0, "0", "", true},
 +			{"h2_204_cl_positive_legacy_fail", "f1", false, http.StatusNoContent, 5, "5", "", true},
 +			{"h2_204_no_cl_strict_still_fail", "f2", true, http.StatusNoContent, 0, "", "", true},
++			{"h2_204_nonempty_data_legacy_fail", "a1", false, http.StatusNoContent, -1, "", "x", true},
++			{"h2_204_nonempty_data_strict_fail", "a2", true, http.StatusNoContent, -1, "", "x", true},
++			{"h2_304_empty_legacy_ok", "a3", false, http.StatusNotModified, -1, "", "", false},
++			{"h2_304_with_cl_empty_legacy_ok", "a4", false, http.StatusNotModified, 5, "5", "", false},
++			{"h2_304_nonempty_data_legacy_fail", "a5", false, http.StatusNotModified, -1, "", "x", true},
 +		} {
 +			var ctxH2 context.Context
 +			var cH2 *Collector
@@ -56515,12 +56707,12 @@ index e69de29..1ec6efd 100644
 +				ctxH2, cH2, err = BeginReview(
 +					context.Background(),
 +					root,
-+					"review-e1200001-2222-4333-8444-5555555500"+tc.suffix,
-+					"11111111-2222-4333-8444-5555555598"+tc.suffix,
++					"review-e1680001-2222-4333-8444-5555555500"+tc.suffix,
++					"11111111-2222-4333-8444-5555555596"+tc.suffix,
 +					"gpt-6.2-sol",
 +				)
 +			} else {
-+				ctxH2, cH2, err = Begin(context.Background(), root, "preflight-e1200001-2222-4333-8444-5555555500"+tc.suffix)
++				ctxH2, cH2, err = Begin(context.Background(), root, "preflight-e1680001-2222-4333-8444-5555555500"+tc.suffix)
 +			}
 +			if err != nil {
 +				t.Fatal(err)
@@ -56652,10 +56844,24 @@ index e69de29..1ec6efd 100644
 +			}{
 +				{"f5", `{"url":"https://example.com"}`},
 +				{"f6", `{"type":"url_citation"}`},
-+				{"f7", `{"type":"url_citation","url":"https://example.com","start_index":5,"end_index":2}`},
++				{"f7", `{"type":"url_citation","url":"https://example.com","title":"T","start_index":5,"end_index":2}`},
 +				{"f8", `{"type":"file_citation"}`},
-+				{"f9", `{"type":"url_citation","url":"not a url with spaces"}`},
-+				{"fa", `{"type":"url_citation","url":"javascript:alert(1)"}`},
++				{"f9", `{"type":"url_citation","url":"not a url with spaces","title":"T","start_index":0,"end_index":2}`},
++				{"fa", `{"type":"url_citation","url":"javascript:alert(1)","title":"T","start_index":0,"end_index":2}`},
++				{"d1", `{"type":"url_citation","url":"https://example.com"}`},
++				{"d2", `{"type":"url_citation","url":"https://example.com","title":"T","start_index":0}`},
++				{"d3", `{"type":"url_citation","url":"https://example.com","start_index":0,"end_index":2}`},
++				{"d4", `{"type":"url_citation","url":"https://example.com","title":"T","start_index":null,"end_index":2}`},
++				{"d5", `{"type":"url_citation","url":"https://example.com/%ZZ","title":"T","start_index":0,"end_index":2}`},
++				{"d6", `{"type":"url_citation","url":"https://example.com/a%","title":"T","start_index":0,"end_index":2}`},
++				{"d7", `{"type":"url_citation","url":"https://example.com/?q=%2","title":"T","start_index":0,"end_index":2}`},
++				{"d8", `{"type":"url_citation","url":"https://example.com:+80/doc","title":"T","start_index":0,"end_index":2}`},
++				{"d9", `{"type":"url_citation","url":"https://[::1/doc","title":"T","start_index":0,"end_index":2}`},
++				{"da", `{"type":"url_citation","url":"https://exa<mple.com/doc","title":"T","start_index":0,"end_index":2}`},
++				{"db", `{"type":"file_citation","file_id":"f1","index":0}`},
++				{"dc", `{"type":"file_citation","file_id":"f1","filename":"a.txt"}`},
++				{"dd", `{"type":"container_file_citation","container_id":"c1","file_id":"f1","filename":"a.txt","start_index":0}`},
++				{"de", `{"type":"file_path","file_id":"f1"}`},
 +			} {
 +				stAnn, _ := runDone(
 +					t,
@@ -56669,6 +56875,81 @@ index e69de29..1ec6efd 100644
 +				)
 +				if stAnn != SealRejected {
 +					t.Fatalf("invalid annotation %s seal = %v, want SealRejected", badAnn.raw, stAnn)
++				}
++			}
++
++			// 3b. Valid url_citation with valid percent-escapes and IPv6 literal + all required fields -> SealOK.
++			for _, goodAnn := range []struct {
++				suffix string
++				raw    string
++			}{
++				{"df", `{"type":"url_citation","url":"https://example.com/a%20b?x=%2F#ok","title":"Example","start_index":0,"end_index":2}`},
++				{"e0", `{"type":"url_citation","url":"https://[2001:db8::1]:443/doc","title":"IPv6","start_index":0,"end_index":2}`},
++			} {
++				stGood, _ := runDone(
++					t,
++					"review-e1670001-2222-4333-8444-5555555500"+goodAnn.suffix,
++					"11111111-2222-4333-8444-5555555597"+goodAnn.suffix,
++					[][2]string{
++						{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_anng_` + goodAnn.suffix + `","model":"gpt-6.2-sol","status":"in_progress"}}`},
++						{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","sequence_number":1,"item_id":"m_a","output_index":0,"content_index":0,"annotation_index":0,"annotation":` + goodAnn.raw + `}`},
++						{"response.completed", `{"type":"response.completed","sequence_number":2,"response":{"id":"r_anng_` + goodAnn.suffix + `","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[` + goodAnn.raw + `]}]}]}}`},
++					},
++				)
++				if stGood != SealOK {
++					t.Fatalf("valid annotation %s seal = %v, want SealOK", goodAnn.raw, stGood)
++				}
++			}
++
++			// 3c. Sol P2 #1 (PR #2280 R167): legacy preflight MUST NOT publish a receipt when attempt 1
++			// delivered an HTTP/2 204 or 304 with non-empty DATA even if attempt 2 succeeds with 200.
++			for _, badStatus := range []struct {
++				suffix string
++				code   int
++			}{
++				{"e1", http.StatusNoContent},
++				{"e2", http.StatusNotModified},
++			} {
++				sessBad := "preflight-e1670001-2222-4333-8444-5555555500" + badStatus.suffix
++				ctxB, colB, err := Begin(context.Background(), root, sessBad)
++				if err != nil {
++					t.Fatal(err)
++				}
++				ctxB1, leaseB1, err := colB.Start(ctxB, "codex", "gpt-6.2-sol")
++				if err != nil {
++					t.Fatal(err)
++				}
++				trB1 := &transport{
++					next: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++						return &http.Response{
++							StatusCode:    badStatus.code,
++							ProtoMajor:    2,
++							ProtoMinor:    0,
++							ContentLength: -1,
++							Header:        http.Header{},
++							Body:          io.NopCloser(strings.NewReader("bad-body")),
++							TLS: &tls.ConnectionState{
++								HandshakeComplete: true,
++								ServerName:        "chatgpt.com",
++								VerifiedChains:    [][]*x509.Certificate{{h2Leaf}},
++							},
++						}, nil
++					}),
++					execution: leaseB1,
++				}
++				reqB1, _ := http.NewRequestWithContext(ctxB1, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++				if _, rtErr := trB1.RoundTrip(reqB1); !errors.Is(rtErr, ErrUnavailable) {
++					t.Fatalf("H2 %d non-empty DATA RoundTrip err = %v, want ErrUnavailable", badStatus.code, rtErr)
++				}
++				leaseB1.End()
++
++				if _, _, retryStartErr := colB.Start(ctxB, "codex", "gpt-6.2-sol"); !errors.Is(retryStartErr, ErrUnavailable) {
++					t.Fatalf("H2 %d retry Start err = %v, want ErrUnavailable after rejected attempt", badStatus.code, retryStartErr)
++				}
++				colB.Complete(true)
++				colB.HandlerDone(true)
++				if _, statErr := os.Stat(filepath.Join(root, sessBad, "receipt.json")); !os.IsNotExist(statErr) {
++					t.Fatalf("legacy preflight published receipt despite prior H2 %d non-empty DATA attempt (statErr=%v)", badStatus.code, statErr)
 +				}
 +			}
 +

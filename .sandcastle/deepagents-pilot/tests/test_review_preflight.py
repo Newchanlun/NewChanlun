@@ -4449,7 +4449,7 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
         (
             "annotation_added_missing_content_index_rejected",
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann1","status":"in_progress"}}\n\n'
-            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann","output_index":0,"content_index":1,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann","output_index":0,"content_index":1,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}}\n\n'
             b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1","status":"completed","output":[{"id":"m_ann","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"only0"}]}]}}\n\n',
             False,
         ),
@@ -4463,39 +4463,39 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
         (
             "annotation_added_dropped_in_completed_rejected",
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann1c","status":"in_progress"}}\n\n'
-            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1c","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1c","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}}\n\n'
             b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1c","status":"completed","output":[{"id":"m_ann1c","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[]}]}]}}\n\n',
             False,
         ),
         (
             "annotation_added_modified_in_completed_rejected",
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann1d","status":"in_progress"}}\n\n'
-            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1d","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
-            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1d","status":"completed","output":[{"id":"m_ann1d","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://evil.example"}]}]}]}}\n\n',
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1d","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1d","status":"completed","output":[{"id":"m_ann1d","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://evil.example","title":"Example","start_index":0,"end_index":2}]}]}]}}\n\n',
             False,
         ),
         (
             "annotation_added_dropped_in_content_part_done_rejected",
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann1e","status":"in_progress"}}\n\n'
-            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1e","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1e","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}}\n\n'
             b'event: response.content_part.done\ndata: {"type":"response.content_part.done","item_id":"m_ann1e","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[]}}\n\n'
-            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1e","status":"completed","output":[{"id":"m_ann1e","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}\n\n',
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1e","status":"completed","output":[{"id":"m_ann1e","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}]}]}]}}\n\n',
             False,
         ),
         (
             "annotation_added_dropped_in_in_progress_rejected",
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann1f","status":"in_progress"}}\n\n'
-            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1f","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann1f","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}}\n\n'
             b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_ann1f","status":"in_progress","output":[{"id":"m_ann1f","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"cited","annotations":[]}]}]}}\n\n'
-            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1f","status":"completed","output":[{"id":"m_ann1f","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}\n\n',
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann1f","status":"completed","output":[{"id":"m_ann1f","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}]}]}]}}\n\n',
             False,
         ),
         (
             "annotation_added_matching_output_text_allowed",
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_ann2","status":"in_progress"}}\n\n'
-            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"url":"https://example.com","type":"url_citation"}}\n\n'
-            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","item_id":"m_ann2","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}}\n\n'
-            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann2","status":"completed","output":[{"id":"m_ann2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}\n\n',
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_ann2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"url":"https://example.com","end_index":2,"title":"Example","start_index":0,"type":"url_citation"}}\n\n'
+            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","item_id":"m_ann2","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_ann2","status":"completed","output":[{"id":"m_ann2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}]}]}]}}\n\n',
             True,
         ),
         (
@@ -4599,23 +4599,23 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
             "content_part_done_empty_annotations_grows_in_completed_rejected",
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_f1","status":"in_progress"}}\n\n'
             b'event: response.content_part.done\ndata: {"type":"response.content_part.done","item_id":"m_f1","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[]}}\n\n'
-            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_f1","status":"completed","output":[{"id":"m_f1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}\n\n',
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_f1","status":"completed","output":[{"id":"m_f1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}]}]}]}}\n\n',
             False,
         ),
         (
             "content_part_done_empty_annotations_then_late_annotation_added_rejected",
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_f2","status":"in_progress"}}\n\n'
             b'event: response.content_part.done\ndata: {"type":"response.content_part.done","item_id":"m_f2","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[]}}\n\n'
-            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_f2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
-            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_f2","status":"completed","output":[{"id":"m_f2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com"}]}]}]}}\n\n',
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_f2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_f2","status":"completed","output":[{"id":"m_f2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}]}]}]}}\n\n',
             False,
         ),
         (
             "content_part_done_one_annotation_grows_in_completed_rejected",
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_f3","status":"in_progress"}}\n\n'
-            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_f3","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://a.example"}}\n\n'
-            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","item_id":"m_f3","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://a.example"}]}}\n\n'
-            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_f3","status":"completed","output":[{"id":"m_f3","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://a.example"},{"type":"url_citation","url":"https://b.example"}]}]}]}}\n\n',
+            b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_f3","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://a.example","title":"Example","start_index":0,"end_index":2}}\n\n'
+            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","item_id":"m_f3","output_index":0,"content_index":0,"part":{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://a.example","title":"Example","start_index":0,"end_index":2}]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_f3","status":"completed","output":[{"id":"m_f3","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"cited","annotations":[{"type":"url_citation","url":"https://a.example","title":"Example","start_index":0,"end_index":2},{"type":"url_citation","url":"https://b.example","title":"Example","start_index":0,"end_index":2}]}]}]}}\n\n',
             False,
         ),
         (
@@ -4759,7 +4759,7 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
     # Astra P1 (PR #2280 R130): annotation.added dropped in response.incomplete MUST reject (detail mismatch).
     ann_drop_inc = (
         b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a6","status":"in_progress"}}\n\n'
-        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_a6","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_a6","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}}\n\n'
         b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_a6","status":"incomplete","output":[{"id":"m_a6","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"partial","annotations":[]}]}]}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=ann_drop_inc, **kw: _Resp(_p))
@@ -4776,7 +4776,7 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
     # MUST reject, while response.incomplete omitting "output" entirely remains allowed.
     ann_omit_item_inc = (
         b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a7","status":"in_progress"}}\n\n'
-        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_a7","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_a7","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}}\n\n'
         b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_a7","status":"incomplete","output":[]}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=ann_omit_item_inc, **kw: _Resp(_p))
@@ -4791,7 +4791,7 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
 
     ann_no_output_inc = (
         b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a8","status":"in_progress"}}\n\n'
-        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_a8","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com"}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_a8","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2}}\n\n'
         b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_a8","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=ann_no_output_inc, **kw: _Resp(_p))
@@ -4890,8 +4890,8 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
     # passes when identical and rejects when mismatched (parity with Go UseNumber()).
     huge_num_ok = (
         b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_hn1","status":"in_progress"}}\n\n'
-        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_hn1","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1e400}}\n\n'
-        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_hn1","status":"completed","output":[{"id":"m_hn1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1e400}]}]}]}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_hn1","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1e400}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_hn1","status":"completed","output":[{"id":"m_hn1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1e400}]}]}]}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_num_ok, **kw: _Resp(_p))
     res_hn_ok = preflight._round_trip_http(
@@ -4901,8 +4901,8 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
 
     huge_num_bad = (
         b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_hn2","status":"in_progress"}}\n\n'
-        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_hn2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1e400}}\n\n'
-        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_hn2","status":"completed","output":[{"id":"m_hn2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1e401}]}]}]}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_hn2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1e400}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_hn2","status":"completed","output":[{"id":"m_hn2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1e401}]}]}]}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_num_bad, **kw: _Resp(_p))
     res_hn_bad = preflight._round_trip_http(
@@ -5249,16 +5249,16 @@ def test_r137_non200_header_framing_preserves_status_and_204_205_304_and_call_id
     # 4. 等值 JSON 数值不同拼写规范化一致 & 高精度不等值拒收。
     equiv_num = (
         b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_eq1","status":"in_progress"}}\n\n'
-        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_eq1","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1.0,"count":100,"zero":-0.0,"huge":1.0e+400}}\n\n'
-        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_eq1","status":"completed","output":[{"id":"m_eq1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1e0,"count":1e2,"zero":0,"huge":10e399}]}]}]}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_eq1","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1.0,"count":100,"zero":-0.0,"huge":1.0e+400}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_eq1","status":"completed","output":[{"id":"m_eq1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1e0,"count":1e2,"zero":0,"huge":10e399}]}]}]}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=equiv_num, **kw: _Resp(_p))
     assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r137-num-eq", preflight.Deadline(5))["ok"] is True
 
     high_prec_diff = (
         b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_eq2","status":"in_progress"}}\n\n'
-        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_eq2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","score":1.0}}\n\n'
-        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_eq2","status":"completed","output":[{"id":"m_eq2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","score":1.00000000000000000000000001}]}]}]}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_eq2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1.0}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_eq2","status":"completed","output":[{"id":"m_eq2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"score":1.00000000000000000000000001}]}]}]}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=high_prec_diff, **kw: _Resp(_p))
     assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r137-num-diff", preflight.Deadline(5))["ok"] is False
@@ -5397,16 +5397,16 @@ def test_r138_unkeyed_call_id_and_non200_header_errors_and_huge_json_int(monkeyp
     big_int_diff = ("1" + "0" * 4499 + "1").encode()
     huge_int_ok = (
         b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_bi1","status":"in_progress"}}\n\n'
-        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_bi1","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","huge":' + big_int + b'}}\n\n'
-        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_bi1","status":"completed","output":[{"id":"m_bi1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","huge":1e4500}]}]}]}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_bi1","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"huge":' + big_int + b'}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_bi1","status":"completed","output":[{"id":"m_bi1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"huge":1e4500}]}]}]}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_int_ok, **kw: _Resp(_p))
     assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r138-bi1", preflight.Deadline(5))["ok"] is True
 
     huge_int_diff = (
         b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_bi2","status":"in_progress"}}\n\n'
-        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_bi2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","huge":' + big_int + b'}}\n\n'
-        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_bi2","status":"completed","output":[{"id":"m_bi2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","huge":' + big_int_diff + b'}]}]}]}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_bi2","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"huge":' + big_int + b'}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_bi2","status":"completed","output":[{"id":"m_bi2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"huge":' + big_int_diff + b'}]}]}]}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_int_diff, **kw: _Resp(_p))
     assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r138-bi2", preflight.Deadline(5))["ok"] is False
@@ -5644,8 +5644,8 @@ def test_r139_roundtrip_subprocess_timeout_preserves_status_and_trailers_and_sta
 
     huge_exp_stream = (
         b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_he","status":"in_progress"}}\n\n'
-        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_he","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","v":10.0e+' + nines10k.encode() + b'}}\n\n'
-        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_he","status":"completed","output":[{"id":"m_he","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","v":1e+' + one_zeros10k.encode() + b'}]}]}]}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_he","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"v":10.0e+' + nines10k.encode() + b'}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_he","status":"completed","output":[{"id":"m_he","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","title":"Example","start_index":0,"end_index":2,"v":1e+' + one_zeros10k.encode() + b'}]}]}]}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_exp_stream, **kw: _Resp(_p))
     assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r139-he", preflight.Deadline(5))["ok"] is True
@@ -7033,12 +7033,26 @@ def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
     for tag, bad_ann in (
         ("missing_type", '{"url":"https://example.com"}'),
         ("url_citation_missing_url", '{"type":"url_citation"}'),
-        ("url_citation_inverted_span", '{"type":"url_citation","url":"https://example.com","start_index":5,"end_index":2}'),
+        ("url_citation_missing_all_meta", '{"type":"url_citation","url":"https://example.com"}'),
+        ("url_citation_missing_end_index", '{"type":"url_citation","url":"https://example.com","title":"T","start_index":0}'),
+        ("url_citation_missing_title", '{"type":"url_citation","url":"https://example.com","start_index":0,"end_index":2}'),
+        ("url_citation_null_start_index", '{"type":"url_citation","url":"https://example.com","title":"T","start_index":null,"end_index":2}'),
+        ("url_citation_inverted_span", '{"type":"url_citation","url":"https://example.com","title":"T","start_index":5,"end_index":2}'),
         ("file_citation_missing_file_id", '{"type":"file_citation"}'),
-        ("container_file_citation_missing_container_id", '{"type":"container_file_citation","file_id":"f1"}'),
-        ("url_citation_spaces_not_url", '{"type":"url_citation","url":"not a url with spaces"}'),
-        ("url_citation_js_scheme", '{"type":"url_citation","url":"javascript:alert(1)"}'),
-        ("url_citation_empty_host", '{"type":"url_citation","url":"https://"}'),
+        ("file_citation_missing_filename", '{"type":"file_citation","file_id":"f1","index":0}'),
+        ("file_citation_missing_index", '{"type":"file_citation","file_id":"f1","filename":"a.txt"}'),
+        ("container_file_citation_missing_container_id", '{"type":"container_file_citation","file_id":"f1","filename":"a.txt","start_index":0,"end_index":1}'),
+        ("container_file_citation_missing_end_index", '{"type":"container_file_citation","container_id":"c1","file_id":"f1","filename":"a.txt","start_index":0}'),
+        ("file_path_missing_index", '{"type":"file_path","file_id":"f1"}'),
+        ("url_citation_spaces_not_url", '{"type":"url_citation","url":"not a url with spaces","title":"T","start_index":0,"end_index":2}'),
+        ("url_citation_js_scheme", '{"type":"url_citation","url":"javascript:alert(1)","title":"T","start_index":0,"end_index":2}'),
+        ("url_citation_empty_host", '{"type":"url_citation","url":"https://","title":"T","start_index":0,"end_index":2}'),
+        ("url_citation_bad_pct_zz", '{"type":"url_citation","url":"https://example.com/%ZZ","title":"T","start_index":0,"end_index":2}'),
+        ("url_citation_bad_pct_trailing", '{"type":"url_citation","url":"https://example.com/a%","title":"T","start_index":0,"end_index":2}'),
+        ("url_citation_bad_pct_query", '{"type":"url_citation","url":"https://example.com/?q=%2","title":"T","start_index":0,"end_index":2}'),
+        ("url_citation_bad_port_plus", '{"type":"url_citation","url":"https://example.com:+80/doc","title":"T","start_index":0,"end_index":2}'),
+        ("url_citation_bad_ipv6_unclosed", '{"type":"url_citation","url":"https://[::1/doc","title":"T","start_index":0,"end_index":2}'),
+        ("url_citation_bad_host_angle", '{"type":"url_citation","url":"https://exa<mple.com/doc","title":"T","start_index":0,"end_index":2}'),
     ):
         body = (
             f'event: response.created\ndata: {{"type":"response.created","response":{{"id":"r_ba_{tag}","status":"in_progress"}}}}\n\n'
@@ -7048,6 +7062,19 @@ def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=body, **kw: _Resp(_b))
         res = preflight._round_trip_http("https://proxy.invalid", KEY, model_name, f"preflight-r166-{tag}", preflight.Deadline(5))
         assert res["ok"] is False, (tag, res)
+
+    for tag, good_ann in (
+        ("url_citation_pct_ok", '{"type":"url_citation","url":"https://example.com/a%20b?x=%2F#ok","title":"Example","start_index":0,"end_index":2}'),
+        ("url_citation_ipv6_ok", '{"type":"url_citation","url":"https://[2001:db8::1]:443/doc","title":"IPv6","start_index":0,"end_index":2}'),
+    ):
+        body = (
+            f'event: response.created\ndata: {{"type":"response.created","response":{{"id":"r_ga_{tag}","status":"in_progress"}}}}\n\n'
+            f'event: response.output_text.annotation.added\ndata: {{"type":"response.output_text.annotation.added","item_id":"m1","output_index":0,"content_index":0,"annotation_index":0,"annotation":{good_ann}}}\n\n'
+            f'event: response.completed\ndata: {{"type":"response.completed","response":{{"id":"r_ga_{tag}","status":"completed","output":[{{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{{"type":"output_text","text":"ok","annotations":[{good_ann}]}}]}}]}}}}\n\n'
+        ).encode()
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=body, **kw: _Resp(_b))
+        res = preflight._round_trip_http("https://proxy.invalid", KEY, model_name, f"preflight-r167-{tag}", preflight.Deadline(5))
+        assert res["ok"] is True, (tag, res)
 
     # 2. Index-to-ID migration preserves O(1) call_id uniqueness.
     mig_dup = (
@@ -7075,7 +7102,8 @@ def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
     assert res_cap["ok"] is False, res_cap
     assert time.monotonic() - t0 < 2.0
 
-    # 4. Sol P2 #3 (PR #2280 R166): _open_http rejects ASCII CTLs and DEL in request target before dialing.
+    # 4. Sol P2 #3 (R166) & Astra P2 #3 (R167): reject ASCII CTLs and DEL in BOTH raw --proxy-url
+    # (before urllib.request.Request strips leading \t/\r/\n) and _open_http request target before dialing.
     monkeypatch.undo()
     dialed = []
     monkeypatch.setattr(
@@ -7083,6 +7111,15 @@ def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
         "create_connection",
         lambda *a, **kw: (dialed.append(a), (_ for _ in ()).throw(AssertionError("must not dial")))[1],
     )
+    for bad_proxy_url in (
+        "\thttps://proxy.invalid",
+        " https://proxy.invalid",
+        "\nhttps://proxy.invalid",
+        "https://proxy.invalid\t",
+        "https://proxy.invalid/\x0bpath",
+    ):
+        res_bad_url = preflight._round_trip_http(bad_proxy_url, KEY, model_name, "preflight-r167-bad-url", preflight.Deadline(5))
+        assert res_bad_url["ok"] is False, (bad_proxy_url, res_bad_url)
     for bad_url in (
         "https://proxy.invalid/v1/\x0bresponses",
         "https://proxy.invalid/v1/\x7fresponses",

@@ -12,6 +12,7 @@ import base64
 import hashlib
 import http.client
 import importlib.util
+import ipaddress
 import json
 import os
 import re
@@ -639,19 +640,85 @@ def _has_valid_reasoning_parts(parts: object, expected_type: str, *, allow_strin
     )
 
 
+_ASCII_HEX_CHARS = frozenset("0123456789abcdefABCDEF")
+_FORBIDDEN_URL_USERINFO_CHARS = frozenset('<>"{}|\\^`[]/?#')
+_FORBIDDEN_URL_HOST_CHARS = frozenset('<>"{}|\\^`[]@/?#')
+
+
+def _is_valid_strict_port(port_str: str) -> bool:
+    if not port_str or len(port_str) > 5 or not all("0" <= ch <= "9" for ch in port_str):
+        return False
+    val = int(port_str)
+    return 1 <= val <= 65535
+
+
 def _is_valid_citation_url(raw: object) -> bool:
     if not isinstance(raw, str) or not raw:
         return False
     if any(ord(ch) <= 0x20 or ord(ch) == 0x7F or ch == "\\" or ch.isspace() for ch in raw):
         return False
-    parsed = urllib.parse.urlsplit(raw)
-    if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+    i = 0
+    n = len(raw)
+    while i < n:
+        if raw[i] == "%":
+            if i + 2 >= n or raw[i + 1] not in _ASCII_HEX_CHARS or raw[i + 2] not in _ASCII_HEX_CHARS:
+                return False
+            i += 3
+            continue
+        i += 1
+    scheme_sep = raw.find("://")
+    if scheme_sep <= 0 or raw[:scheme_sep].lower() not in ("http", "https"):
         return False
+    after_scheme = raw[scheme_sep + 3 :]
+    auth_end = len(after_scheme)
+    for sep in ("/", "?", "#"):
+        idx = after_scheme.find(sep)
+        if 0 <= idx < auth_end:
+            auth_end = idx
+    authority = after_scheme[:auth_end]
+    at_idx = authority.rfind("@")
+    if at_idx >= 0:
+        userinfo = authority[:at_idx]
+        if any(ch in _FORBIDDEN_URL_USERINFO_CHARS for ch in userinfo):
+            return False
+        hostport = authority[at_idx + 1 :]
+    else:
+        hostport = authority
+    if not hostport:
+        return False
+    if hostport[0] == "[":
+        close_idx = hostport.find("]")
+        if close_idx <= 1:
+            return False
+        inner = hostport[1:close_idx]
+        if "%" in inner:
+            return False
+        try:
+            ipaddress.IPv6Address(inner)
+        except ValueError:
+            return False
+        rest = hostport[close_idx + 1 :]
+        if rest:
+            if not rest.startswith(":") or not _is_valid_strict_port(rest[1:]):
+                return False
+    else:
+        colon_idx = hostport.find(":")
+        if colon_idx >= 0:
+            host = hostport[:colon_idx]
+            port_str = hostport[colon_idx + 1 :]
+            if ":" in port_str or not _is_valid_strict_port(port_str):
+                return False
+        else:
+            host = hostport
+        if not host or any(ch in _FORBIDDEN_URL_HOST_CHARS for ch in host):
+            return False
     try:
-        port = parsed.port
+        parsed = urllib.parse.urlsplit(raw)
+        scheme = parsed.scheme.lower()
+        hostname = parsed.hostname
     except ValueError:
         return False
-    if port is not None and not (1 <= port <= 65535):
+    if scheme not in ("http", "https") or not hostname:
         return False
     return True
 
@@ -663,9 +730,9 @@ def _is_valid_annotation(ann: object) -> bool:
     if not _is_non_blank_trimmed(ann_type) or _utf8_len_exceeds(ann_type):
         return False
 
-    def _opt_nonneg_int(key: str) -> tuple[int | None, bool]:
+    def _req_nonneg_int(key: str) -> tuple[int | None, bool]:
         if key not in ann or ann[key] is None:
-            return None, True
+            return None, False
         v = _valid_output_index(ann[key])
         return v, v is not None
 
@@ -673,32 +740,29 @@ def _is_valid_annotation(ann: object) -> bool:
         v = ann.get(key)
         return isinstance(v, str) and bool(v.strip())
 
-    def _opt_str(key: str) -> bool:
-        return key not in ann or ann[key] is None or isinstance(ann[key], str)
-
     if ann_type == "url_citation":
-        if not _is_valid_citation_url(ann.get("url")) or not _opt_str("title"):
+        if not _is_valid_citation_url(ann.get("url")) or not _req_nonblank_str("title"):
             return False
-        s_idx, ok_s = _opt_nonneg_int("start_index")
-        e_idx, ok_e = _opt_nonneg_int("end_index")
-        if not ok_s or not ok_e or (s_idx is not None and e_idx is not None and s_idx > e_idx):
+        s_idx, ok_s = _req_nonneg_int("start_index")
+        e_idx, ok_e = _req_nonneg_int("end_index")
+        if not ok_s or not ok_e or s_idx is None or e_idx is None or s_idx > e_idx:
             return False
     elif ann_type == "file_citation":
-        if not _req_nonblank_str("file_id") or not _opt_str("filename"):
+        if not _req_nonblank_str("file_id") or not _req_nonblank_str("filename"):
             return False
-        if not _opt_nonneg_int("index")[1]:
+        if not _req_nonneg_int("index")[1]:
             return False
     elif ann_type == "container_file_citation":
-        if not _req_nonblank_str("container_id") or not _req_nonblank_str("file_id") or not _opt_str("filename"):
+        if not _req_nonblank_str("container_id") or not _req_nonblank_str("file_id") or not _req_nonblank_str("filename"):
             return False
-        s_idx, ok_s = _opt_nonneg_int("start_index")
-        e_idx, ok_e = _opt_nonneg_int("end_index")
-        if not ok_s or not ok_e or (s_idx is not None and e_idx is not None and s_idx > e_idx):
+        s_idx, ok_s = _req_nonneg_int("start_index")
+        e_idx, ok_e = _req_nonneg_int("end_index")
+        if not ok_s or not ok_e or s_idx is None or e_idx is None or s_idx > e_idx:
             return False
     elif ann_type == "file_path":
         if not _req_nonblank_str("file_id"):
             return False
-        if not _opt_nonneg_int("index")[1]:
+        if not _req_nonneg_int("index")[1]:
             return False
     return True
 
@@ -2474,10 +2538,14 @@ class _StrictHTTPResponse:
         return bytes(buf[:cap])
 
 
+def _has_invalid_raw_url_chars(raw_url: object) -> bool:
+    return not isinstance(raw_url, str) or not raw_url or any(ord(ch) <= 0x20 or ord(ch) >= 0x7F for ch in raw_url)
+
+
 def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPResponse:
     """直连目标代理发送 HTTP/1.1 请求（禁用环境代理与所有 3xx 重定向），
     并在原始字节边界严格校验响应状态行、响应头字段与定界头。"""
-    if any(ord(ch) <= 0x20 or ord(ch) >= 0x7F for ch in request.full_url):
+    if _has_invalid_raw_url_chars(request.full_url):
         raise urllib.error.URLError("invalid HTTP request target")
     parsed = urllib.parse.urlsplit(request.full_url)
     scheme = parsed.scheme.lower()
@@ -3049,6 +3117,9 @@ def _round_trip_http(
             "text": {"format": {"type": "json_schema", "name": "preflight", "strict": True,
                                 "schema": {"type": "object", "properties": {"ok": {"type": "boolean"}},
                                            "required": ["ok"], "additionalProperties": False}}}}
+    if _has_invalid_raw_url_chars(url):
+        return {"http_status": None, "terminal": None, "status": None, "ok": False,
+                "error": {"exception": "URLError", "errno": None}}
     request = urllib.request.Request(url.rstrip("/") + "/v1/responses", data=json.dumps(body).encode(), method="POST",
                                      headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
                                               "Accept": "text/event-stream", "Session-Id": session,
