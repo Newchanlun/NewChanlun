@@ -5007,7 +5007,7 @@ def test_http_error_body_framing_eof_and_limit_never_misclassify_prefix():
 def test_r137_non200_header_framing_preserves_status_and_204_205_304_and_call_id_and_num_canon(monkeypatch):
     """PR #2280 R136 双审回归：
     1. 非 200 响应头分帧冲突/非法 CL/非 identity 编码保留 http_status 并报 http_error_body_protocol_error；
-    2. 204/205/304 禁用定界头（204 带 CL/TE、205 带非零 CL/TE、304 带 TE）均被拒绝且保留状态码；
+    2. 204/205/304 定界头（204 带 CL/TE、205 带非零 CL/TE、304 带 TE+CL 或拖尾字节拒绝；合法 304+TE 零正文不报分帧错误）均保留状态码；
     3. 同一响应内不同工具项不得共享 call_id，同一项跨帧迁移允许重复声明；
     4. 注解中数值等价拼写（1.0 vs 1e0、100 vs 1e2、-0.0 vs 0、1.0e+400 vs 10e399）规范化一致，高精度不等值（1.0 vs 1.00000000000000000000000001）拒收。"""
     import io
@@ -5052,8 +5052,14 @@ def test_r137_non200_header_framing_preserves_status_and_204_205_304_and_call_id
             "http_error_body_protocol_error",
         ),
         (
-            "304_with_te",
-            b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
+            "304_with_te_and_cl",
+            b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nContent-Length: 123\r\nConnection: close\r\n\r\n",
+            304,
+            "http_error_body_protocol_error",
+        ),
+        (
+            "304_with_te_and_trailing_bytes",
+            b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n",
             304,
             "http_error_body_protocol_error",
         ),
@@ -5111,6 +5117,61 @@ def test_r137_non200_header_framing_preserves_status_and_204_205_304_and_call_id
         assert res["ok"] is False and res["http_status"] == want_status, (name, res)
         assert res["error"]["class"] == want_class, (name, res)
         assert res["error"]["class"] in preflight.PROTOCOL_VALUES, (name, res)
+
+    # RFC 9112 §6.1（Astra P2 R156）：合法的 304 + Transfer-Encoding: chunked + 干净 EOF
+    # 仍因非 200 不放行，但不应报 http_error_body_protocol_error。
+    srv304 = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv304.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv304.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 本地304零正文回归
+    srv304.listen(1)
+    port304 = srv304.getsockname()[1]
+
+    def _serve304():
+        try:
+            conn, _ = srv304.accept()
+            try:
+                conn.settimeout(2)
+                buf = b""
+                while b"\r\n\r\n" not in buf:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        break
+                    buf += chunk
+                head, _, rest = buf.partition(b"\r\n\r\n")
+                req_cl = 0
+                for hline in head.split(b"\r\n")[1:]:
+                    hname, _, hval = hline.partition(b":")
+                    if hname.strip().lower() == b"content-length":
+                        req_cl = int(hval.strip())
+                        break
+                while len(rest) < req_cl:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        break
+                    rest += chunk
+                conn.sendall(b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
+                try:
+                    conn.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
+            finally:
+                conn.close()
+        finally:
+            srv304.close()
+
+    th304 = threading.Thread(target=_serve304, daemon=True)
+    th304.start()
+    res304 = preflight._round_trip_http(
+        f"http://127.0.0.1:{port304}",  # DevSkim: ignore DS162092 本地304零正文回归
+        KEY,
+        OPUS,
+        "preflight-r157-304-te-clean",
+        preflight.Deadline(3),
+    )
+    th304.join(timeout=3)
+    assert res304["ok"] is False and res304["http_status"] == 304, res304
+    assert res304["error"]["class"] != "http_error_body_protocol_error", res304
+    assert res304["error"]["length"] == 0, res304
 
     class _Resp:
         status = 200

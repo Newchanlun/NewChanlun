@@ -2614,8 +2614,8 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
             chunked = False
             content_length = 0
         elif status_code == 304:
-            if te_headers:
-                raise _framing_err("forbidden Transfer-Encoding in 304 response")
+            # RFC 9112 §6.1 / §6.3：304 可携带 Transfer-Encoding 或 Content-Length 描述对应 200 的编码/长度
+            # （TE+CL 冲突与非法语法已在上文拒绝），但响应本身恒为零正文，后续仍须校验连接干净 EOF。
             chunked = False
             content_length = 0
         elif scheme == "http" and not chunked and content_length is None:

@@ -2567,10 +2567,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..93c1a19 100644
+index e69de29..55ace96 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,2177 @@
+@@ -0,0 +1,2200 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -4199,12 +4199,13 @@ index e69de29..93c1a19 100644
 +		t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(fid) })
 +
 +		cases := []struct {
-+			name           string
-+			multiChunk     bool
-+			acceptEncoding string
-+			flushErr       error
-+			launch         string
-+			session        string
++			name              string
++			multiChunk        bool
++			acceptEncoding    string
++			flushErr          error
++			cancelDuringFlush bool
++			launch            string
++			session           string
 +		}{
 +			{
 +				name:       "single-chunk-flush-error",
@@ -4222,11 +4223,27 @@ index e69de29..93c1a19 100644
 +				session:        "019d0000-0000-7000-8000-000000000b01",
 +			},
 +			{
++				name:              "single-chunk-canceled-during-blocked-flush-nil-err",
++				multiChunk:        false,
++				flushErr:          nil,
++				cancelDuringFlush: true,
++				launch:            "review-12345678-1234-4234-8234-123456789b02",
++				session:           "019d0000-0000-7000-8000-000000000b02",
++			},
++			{
 +				name:       "multi-chunk-flush-error",
 +				multiChunk: true,
 +				flushErr:   io.ErrClosedPipe,
 +				launch:     "review-12345678-1234-4234-8234-123456789aff",
 +				session:    "019d0000-0000-7000-8000-000000000aff",
++			},
++			{
++				name:              "multi-chunk-canceled-during-blocked-flush-nil-err",
++				multiChunk:        true,
++				flushErr:          nil,
++				cancelDuringFlush: true,
++				launch:            "review-12345678-1234-4234-8234-123456789b03",
++				session:           "019d0000-0000-7000-8000-000000000b03",
 +			},
 +			{
 +				name:       "multi-chunk-flush-success",
@@ -4246,7 +4263,9 @@ index e69de29..93c1a19 100644
 +					releaseFlush:      make(chan struct{}),
 +					flushErr:          tc.flushErr,
 +				}
-+				req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"r155"}`))
++				reqCtx, cancelReq := context.WithCancel(context.Background())
++				defer cancelReq()
++				req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"r155"}`)).WithContext(reqCtx)
 +				req.Header.Set("Authorization", "Bearer test-key")
 +				req.Header.Set("Content-Type", "application/json")
 +				if tc.acceptEncoding != "" {
@@ -4274,9 +4293,13 @@ index e69de29..93c1a19 100644
 +					<-done
 +					t.Fatalf("%s: SealReview during blocked terminal flush = %d %s, want 409 in_flight", tc.name, inFlightRes.Code, inFlightRes.Body.String())
 +				}
++				if tc.cancelDuringFlush {
++					cancelReq()
++				}
 +				close(bw.releaseFlush)
 +				<-done
 +
++				wantReject := tc.flushErr != nil || tc.cancelDuringFlush
 +				dl := time.Now().Add(3 * time.Second)
 +				for {
 +					afterRes := seal(tc.launch, tc.session)
@@ -4284,9 +4307,9 @@ index e69de29..93c1a19 100644
 +						time.Sleep(10 * time.Millisecond)
 +						continue
 +					}
-+					if tc.flushErr != nil {
++					if wantReject {
 +						if afterRes.Code != http.StatusConflict || !strings.Contains(afterRes.Body.String(), "rejected") {
-+							t.Fatalf("%s: SealReview after failed terminal flush = %d %s, want 409 rejected", tc.name, afterRes.Code, afterRes.Body.String())
++							t.Fatalf("%s: SealReview after failed/canceled terminal flush = %d %s, want 409 rejected", tc.name, afterRes.Code, afterRes.Body.String())
 +						}
 +						waitReceipt(t, tc.launch, func(r preflightreceipt.ReviewReceipt) bool { return r.Tainted && !r.Complete && !r.Sealed })
 +					} else {
@@ -8111,7 +8134,7 @@ index e04fe3b..b25b42a 100644
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, allowImageModel, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/openai/openai_responses_handlers.go b/sdk/api/handlers/openai/openai_responses_handlers.go
-index 0dd4aea..ba7bacb 100644
+index 0dd4aea..6ce0727 100644
 --- a/sdk/api/handlers/openai/openai_responses_handlers.go
 +++ b/sdk/api/handlers/openai/openai_responses_handlers.go
 @@ -29,6 +29,7 @@ import (
@@ -8148,7 +8171,7 @@ index 0dd4aea..ba7bacb 100644
  	}
  }
  
-@@ -1124,8 +1135,87 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+@@ -1124,8 +1135,90 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
  	if isCodexClient {
  		failureEvent = "response.failed"
  	}
@@ -8232,12 +8255,15 @@ index 0dd4aea..ba7bacb 100644
 +		if errFlush := flushResponsesSSE(c.Writer); errFlush != nil {
 +			return
 +		}
++		if c.Request.Context().Err() != nil {
++			return
++		}
 +		flushOK = true
 +	}
  
  	// Peek at the first complete SSE data frame.
  	for {
-@@ -1193,6 +1283,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+@@ -1193,6 +1286,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
  
  				if committed || framer.dataFrames > 0 {
  					stopKeepAlive()
@@ -8248,7 +8274,7 @@ index 0dd4aea..ba7bacb 100644
  					commitSSE()
  					if initialOutput.Len() > 0 {
  						if errWrite := writeResponsesSSEChunk(c.Writer, initialOutput.Bytes()); errWrite != nil {
-@@ -1234,6 +1328,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+@@ -1234,6 +1331,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
  			if framer.dataFrames == 0 {
  				continue
  			}
@@ -8259,7 +8285,7 @@ index 0dd4aea..ba7bacb 100644
  
  			stopKeepAlive()
  			commitSSE()
-@@ -1495,13 +1593,31 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
+@@ -1495,13 +1596,31 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
  		_, _ = fmt.Fprintf(c.Writer, "\nevent: error\ndata: %s\n\n", string(chunk))
  	}
  
@@ -8292,7 +8318,7 @@ index 0dd4aea..ba7bacb 100644
  			return framer.canComplete != nil && framer.canComplete() && framer.terminalEvent == "response.completed" && framer.writeErr == nil
  		},
  		ChunkError: func() *interfaces.ErrorMessage {
-@@ -1536,7 +1652,34 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
+@@ -1536,7 +1655,37 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
  		},
  		WriteDone: func() {
  			framer.Flush(c.Writer)
@@ -8322,6 +8348,9 @@ index 0dd4aea..ba7bacb 100644
 +			return
 +		}
 +		if errFlush := flushResponsesSSE(c.Writer); errFlush != nil {
++			return
++		}
++		if c.Request.Context().Err() != nil {
 +			return
 +		}
 +		flushOK = true
@@ -10983,7 +11012,7 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..b20f166
+index 0000000..b3c3dba
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
 @@ -0,0 +1,949 @@
@@ -11395,9 +11424,9 @@ index 0000000..b20f166
 +		return code, false, 0, true
 +	}
 +	if code == 304 {
-+		if len(teVals) > 0 {
-+			return 0, false, -1, false
-+		}
++		// RFC 9112 §6.1 / §6.3: 304 Not Modified may carry Transfer-Encoding or Content-Length
++		// describing the representation the corresponding 200 would have used (still rejecting
++		// TE+CL smuggling conflicts and invalid syntax above), while always carrying zero body.
 +		return code, false, 0, true
 +	}
 +	return code, isChunked, parsed, true
@@ -11937,10 +11966,10 @@ index 0000000..b20f166
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..ddff20a 100644
+index e69de29..36490b9 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,19908 @@
+@@ -0,0 +1,19911 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -26264,13 +26293,16 @@ index e69de29..ddff20a 100644
 +}
 +
 +// Release releases the in-flight seal barrier and concurrency slot held since
-+// CommitBeforeTerminalFlush. When success is false (client canceled before write,
-+// downstream write/flush failed, or handler panicked), it atomically taints the launch
-+// BEFORE releasing entry.inFlight so no concurrent SealReview can observe inFlight == 0
-+// ahead of the taint.
++// CommitBeforeTerminalFlush. When success is false, the turn context is canceled,
++// or the absolute turn deadline has elapsed (even if the final writer/flush returned nil),
++// it atomically taints the launch BEFORE releasing entry.inFlight so no concurrent
++// SealReview can observe inFlight == 0 ahead of the taint.
 +func (l *TerminalFlushLease) Release(success bool) {
 +	if l == nil || !l.released.CompareAndSwap(false, true) {
 +		return
++	}
++	if success && ((!l.deadline.IsZero() && !time.Now().Before(l.deadline)) || (l.turnCtx != nil && l.turnCtx.Err() != nil)) {
++		success = false
 +	}
 +	if !success {
 +		if l.entry != nil {
@@ -31850,10 +31882,10 @@ index e69de29..ddff20a 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..720b096 100644
+index e69de29..06918bf 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,25271 @@
+@@ -0,0 +1,25351 @@
 +package preflightreceipt
 +
 +import (
@@ -54926,12 +54958,92 @@ index e69de29..720b096 100644
 +			{"304_clean", "HTTP/1.1 304 Not Modified\r\nConnection: close", true},
 +			{"304_with_valid_cl", "HTTP/1.1 304 Not Modified\r\nContent-Length: 123", true},
 +			{"304_with_bad_cl", "HTTP/1.1 304 Not Modified\r\nContent-Length: nope", false},
-+			{"304_with_te", "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked", false},
++			{"304_with_te", "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked", true},
++			{"304_with_bad_te", "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: nope", false},
++			{"304_http10_with_te", "HTTP/1.0 304 Not Modified\r\nTransfer-Encoding: chunked", false},
 +			{"304_with_te_and_cl", "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nContent-Length: 123", false},
 +		} {
-+			_, _, _, ok := validateRawHTTP1HeaderBlock([]byte(tc.raw))
++			code, chunked, cl, ok := validateRawHTTP1HeaderBlock([]byte(tc.raw))
 +			if ok != tc.want {
 +				t.Fatalf("validateRawHTTP1HeaderBlock(%s) = %v, want %v", tc.name, ok, tc.want)
++			}
++			if tc.name == "304_with_te" && (code != 304 || chunked || cl != 0) {
++				t.Fatalf("validateRawHTTP1HeaderBlock(304_with_te) = (%d, %v, %d, %v), want (304, false, 0, true)", code, chunked, cl, ok)
++			}
++		}
++
++		// Astra P2 (PR #2280 R156): 304 + Transfer-Encoding: chunked passes rawHTTP1FramingConn
++		// as zero-body on clean EOF and still fails closed if any trailing bytes (e.g. 0\r\n\r\n) follow.
++		for _, tc304 := range []struct {
++			name    string
++			wire    string
++			wantErr bool
++		}{
++			{
++				name:    "304_te_clean_eof",
++				wire:    "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
++				wantErr: false,
++			},
++			{
++				name:    "304_te_trailing_smuggled",
++				wire:    "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n",
++				wantErr: true,
++			},
++		} {
++			cPipe, sPipe := net.Pipe()
++			go func(payload string) {
++				_, _ = io.WriteString(sPipe, payload)
++				_ = sPipe.Close()
++			}(tc304.wire)
++			fc := NewStrictHTTP1FramingConn(cPipe)
++			_, readErr := io.ReadAll(fc)
++			_ = fc.Close()
++			if tc304.wantErr && readErr == nil {
++				t.Fatalf("NewStrictHTTP1FramingConn(%s) succeeded, want framing error on trailing bytes", tc304.name)
++			}
++			if !tc304.wantErr && readErr != nil {
++				t.Fatalf("NewStrictHTTP1FramingConn(%s) unexpected error: %v", tc304.name, readErr)
++			}
++		}
++
++		// Astra P1 (PR #2280 R156): TerminalFlushLease.Release(true) MUST invalidate and taint
++		// before releasing inFlight when the absolute deadline has already elapsed, even if the
++		// caller reported flush success.
++		{
++			expLaunch := "review-e1200001-2222-4333-8444-5555555500f9"
++			expSess := "11111111-2222-4333-8444-5555555598f9"
++			expCtx, expCol, err := BeginReview(context.Background(), root, expLaunch, expSess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview expired-lease test: %v", err)
++			}
++			expCtx, expExec, err := expCol.Start(expCtx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("Start expired-lease test: %v", err)
++			}
++			rawSSE := "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"r_exp_lease\",\"model\":\"gpt-6.2-sol\",\"status\":\"in_progress\"}}\n\n" +
++				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r_exp_lease\",\"model\":\"gpt-6.2-sol\",\"status\":\"completed\",\"output\":[{\"id\":\"m_exp\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ok\"}]}]}}\n\n"
++			expClient := httptransport.Decorate(expCtx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(rawSSE)), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			expReq, _ := http.NewRequestWithContext(expCtx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			expResp, err := expClient.Do(expReq)
++			if err != nil {
++				t.Fatalf("Do expired-lease test: %v", err)
++			}
++			expBody, _ := io.ReadAll(expResp.Body)
++			_ = expResp.Body.Close()
++			observeStrictSSEForTest(expCol, expBody)
++			expExec.End()
++			expCol.Complete(true)
++			flushLease, committed := expCol.CommitBeforeTerminalFlush()
++			if !committed || flushLease == nil {
++				t.Fatalf("CommitBeforeTerminalFlush = (%v, %v), want non-nil committed lease", flushLease, committed)
++			}
++			flushLease.deadline = time.Now().Add(-time.Millisecond)
++			flushLease.Release(true)
++			expStatus := SealReview(root, expLaunch, expSess)
++			if expStatus != SealRejected {
++				t.Fatalf("SealReview after expired TerminalFlushLease.Release(true) = %v, want SealRejected", expStatus)
 +			}
 +		}
 +
