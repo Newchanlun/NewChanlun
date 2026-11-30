@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""#2312 第一片：formal_math 合入前的纯静态预检，只读 git 对象。规则与信任前提见同目录 README.md。
+用法：precheck.py [--trusted-change-approved] <仓库> <基线提交> <被审提交> <分支名>；退出码 0 绿、1 红、2 无法判定。"""
+import os
+import re
+import resource
+import subprocess
+import sys
+from collections import deque
+from itertools import islice
+
+FLAG = b"--trusted-change-approved"
+FM_ROOT, FM = b"formal_math", b"formal_math/"
+GATE_DIR = FM + b"verification"
+# 最后一项只为清理现存文件而列：infra 获放行可删它，形状规则仍不许任何被审提交含它。
+TRUSTED_FILES = (FM + b"lakefile.toml", FM + b"lake-manifest.json", FM + b"lean-toolchain",
+                 b"scripts/fm_env.sh", b".github/workflows/formal-math.yml", FM + b".gitignore")
+TRUSTED = TRUSTED_FILES + (GATE_DIR,)
+TRUSTED_SURFACE = TRUSTED_FILES + (GATE_DIR + b"/",)
+OUTSIDE = tuple(p for p in TRUSTED_FILES if not p.startswith(FM))
+ANCESTORS = {p[:i] for p in OUTSIDE for i in range(len(p)) if p[i:i + 1] == b"/"}
+MANAGED_CASE = {p.lower(): p for p in (FM_ROOT, *OUTSIDE, *ANCESTORS)}
+ROLES = {
+    b"decl": tuple(FM + p for p in (
+        b"Chan/Defs/", b"Chan/Hypotheses/", b"Chan/Audit/Literal/", b"Chan/Proxy/", b"ChanChallenge/", b"ChanDyn/",
+        b"sources/", b"blueprint/", b"statement-lock.json", b"formalization.yaml", b"garbage-signoffs.yaml",
+        b"HISTORY.md")),
+    b"proof": tuple(FM + p for p in (
+        b"Chan/Thm/", b"Chan/Proofs/", b"Chan/Exec/", b"Chan/Final/", b"Chan/Final.lean", b"Chan.lean",
+        b"ChanTest/", b"ChanDyn/", b"ChanExplore/", b"ChanExplore.lean")),
+    b"audit": tuple(FM + p for p in (
+        b"Chan/Audit/Math/", b"Chan/Audit/Separation/", b"Chan/Audit/Cases/", b"ChanTest/")),
+    b"infra": TRUSTED_SURFACE + (FM + b"README.md",),
+}
+TREE, BLOB = b"tree", b"blob"
+FILE_MODE, TREE_MODE = b"100644", b"40000"  # 树对象里实际记录的模式串，目录不带前导 0
+CONTENT_ROOTS = (b"Chan", b"ChanTest", b"ChanChallenge", b"ChanDyn", b"ChanExplore")
+TOP = dict.fromkeys(CONTENT_ROOTS + (b"verification", b"sources", b"blueprint"), TREE)
+TOP.update(dict.fromkeys((b"Chan.lean", b"ChanExplore.lean", b"lakefile.toml", b"lake-manifest.json",
+                          b"lean-toolchain", b"README.md", b"HISTORY.md", b"formalization.yaml",
+                          b"statement-lock.json", b"garbage-signoffs.yaml"), BLOB))
+LAKE_NAMES = {b"lakefile.toml", b"lakefile.lean", b"lake-manifest.json", b"lean-toolchain", b".lake"}
+LAKE_ALLOWED = set(TRUSTED_FILES[:3]) | {GATE_DIR + b"/auditor/" + n for n in (
+    b"lakefile.toml", b"lake-manifest.json", b"lean-toolchain")}
+WORD = rb"[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*"
+BRANCH = re.compile(rb"(decl|proof|audit|infra)/" + WORD + rb"(?:/" + WORD + rb")*")
+SEGMENT = re.compile(rb"[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*")
+MODULE = re.compile(rb"[A-Za-z][A-Za-z0-9_]*")
+OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
+ENTRY = re.compile(rb"([0-7]{1,6}) ([^\0/]+)\0")
+GIT_ENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "GIT_NO_REPLACE_OBJECTS": "1",
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_GRAFT_FILE": os.devnull,
+           "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1",
+           "GIT_ALLOW_PROTOCOL": ""}
+GIT_VERSION = re.compile(rb"git version ([0-9]+)\.([0-9]+)\.([0-9]+)(?:[ .-][^\r\n]*)?")
+PRLIMIT = b"/usr/bin/prlimit"
+GIT_MAX_AS_BYTES = 4 * 1024 * 1024 * 1024
+MAX_COMMIT_BYTES = 1 * 1024 * 1024
+MAX_ANCESTOR_COMMITS = 100_000
+MAX_ANCESTOR_BYTES = 64 * 1024 * 1024
+MAX_SEGMENT_BYTES = 255
+MAX_REL_PATH_BYTES = 1024
+MAX_TREE_BYTES = 16 * 1024 * 1024
+MAX_TOTAL_TREE_BYTES = 64 * 1024 * 1024
+MAX_TREE_ENTRIES = 200_000
+MAX_TOTAL_PATH_BYTES = 64 * 1024 * 1024
+OBJECT_BATCH_COUNT = 512
+OBJECT_METADATA = b"--batch-check=%(objectname) %(objecttype) %(objectsize)"
+
+
+class Fault(Exception):
+    """运行故障或无法判定：args = (故障码, 对象, 说明)。"""
+
+
+def git(repo, *args, ok=(0,), data=b"", prefix=None):
+    """git 的标准错误原样透传；退出码不在 ok 内即运行故障。"""
+    argv = [b"git", b"-c", b"protocol.allow=never", b"-c", b"advice.graftFileDeprecated=false",
+            b"-c", b"core.packedGitLimit=256m", b"-c", b"pack.windowMemory=128m",
+            b"-c", b"core.deltaBaseCacheLimit=64m"]
+    if repo is not None:
+        argv.extend((b"-C", repo))
+    argv.extend(args)
+    limited = sys.platform == "linux"
+    if limited:
+        cur_soft, cur_hard = resource.getrlimit(resource.RLIMIT_AS)
+        eff_hard = GIT_MAX_AS_BYTES if cur_hard == resource.RLIM_INFINITY else min(GIT_MAX_AS_BYTES, cur_hard)
+        eff_soft = eff_hard if cur_soft == resource.RLIM_INFINITY else min(eff_hard, cur_soft)
+        if 1 in ok:
+            # prlimit 启动失败也退出 1；仅把已经执行的 Git 的退出 1 转为 42。
+            argv = [b"/bin/sh", b"-c", b'"$@"; case $? in 1) exit 42;; 42) exit 125;; *) exit $?;; esac',
+                    b"git-status", *argv]
+        argv = [PRLIMIT, b"--as=%d:%d" % (eff_soft, eff_hard), b"--", *argv]
+    try:
+        if prefix is None:
+            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE)
+            out = p.stdout
+        else:
+            # 取提交首行；余下提交内容不落入内存，只排空管道并查 Git 状态。
+            with subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as p:
+                out = p.stdout.read(prefix)
+                while p.stdout.read(65536):
+                    pass
+    except OSError as e:
+        raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
+    if limited and p.returncode == 1:
+        raise Fault("GIT", args[0], "Git 或 prlimit 退出 1")
+    rc = 1 if limited and 1 in ok and p.returncode == 42 else p.returncode
+    if rc not in ok:
+        raise Fault("GIT", args[0], "git 退出 %d" % p.returncode)
+    return rc, out
+
+
+def require_git():
+    version = GIT_VERSION.fullmatch(git(None, b"--version")[1].strip())
+    if not version or tuple(map(int, version.groups())) < (2, 30, 0):
+        raise Fault("GIT_VERSION", b"git", "预检要求 Git 2.30.0 或更新版本")
+
+
+def resolve(repo, rev):
+    # 解引用表达式（包括 Git ^{commit}）会读取对象正文或走历史；此处只解析名字。
+    if re.search(rb"[\^~:\x00-\x20\x7f]|@\{|\.\.", rev):
+        raise Fault("BAD_REV", rev, "要求直接指向提交的引用或对象名")
+    rc, out = git(repo, b"rev-parse", b"--verify", b"--quiet", b"--end-of-options", rev, ok=(0, 1))
+    if rc or not OID.fullmatch(out.strip()):
+        raise Fault("BAD_REV", rev, "解析不出提交")
+    return out.strip()
+
+
+def root_tree(repo, commit):
+    # ^{tree} 解引用会读取根树正文。直接从提交的首行取树对象名。
+    check_commits(repo, [commit])
+    _, header = git(repo, b"cat-file", b"commit", commit, prefix=len(commit) + 6)
+    oid = header[5:-1]
+    if not header.startswith(b"tree ") or not header.endswith(b"\n") or len(oid) != len(commit) or not OID.fullmatch(oid):
+        raise Fault("GIT", commit, "读不到提交的根树对象名")
+    return oid
+
+
+def is_tree(mode):
+    return int(mode, 8) & 0o170000 == 0o040000
+
+
+def objects(repo, oids, sizes=None, *, want_kind=TREE):
+    """默认仅取 {对象: (类型, 字节数)}；给出已核准的大小时才读取指定类型的正文。"""
+    body = sizes is not None
+    oids, found, pos = sorted(set(oids)), {}, 0
+    mode = b"--batch" if body else OBJECT_METADATA
+    data = git(repo, b"cat-file", mode, data=b"".join(o + b"\n" for o in oids))[1]
+    view = memoryview(data)
+    for oid in oids:
+        nl = data.find(b"\n", pos)
+        head = data[pos:nl].split(b" ") if nl >= 0 else []
+        if len(head) != 3 or head[0] != oid or not head[2].isdigit():
+            raise Fault("GIT", oid, "cat-file 输出无法解读或对象缺失")
+        kind, size = head[1], int(head[2])
+        end = nl + 1 + size if body else nl
+        if body and (kind != want_kind or size != sizes[oid] or data[end:end + 1] != b"\n"):
+            raise Fault("GIT", oid, "cat-file 正文与已核对的元数据不符")
+        found[oid], pos = (kind, view[nl + 1:end] if body else size), end + 1
+    if pos != len(data):
+        raise Fault("GIT", b"cat-file", "cat-file 输出有多余字节")
+    return found
+
+
+def check_commits(repo, oids, *, bad_kind="GIT"):
+    sizes = {}
+    for oid, (kind, size) in objects(repo, oids).items():
+        if kind != b"commit":
+            raise Fault(bad_kind, oid, "对象不是提交")
+        if size > MAX_COMMIT_BYTES:
+            raise Fault("COMMIT_LIMIT", oid, "提交 %d 字节，超过 %d 字节上限" % (size, MAX_COMMIT_BYTES))
+        sizes[oid] = size
+    return sizes
+
+
+def is_ancestor(repo, base, head):
+    """从被审提交沿原始 parent 头遍历；每批在读取正文前验明类型、大小与累计预算。"""
+    if base == head:
+        return True
+    pending, seen = deque([head]), {head}
+    total_commits = total_bytes = 0
+    while pending:
+        batch = [pending.popleft() for _ in range(min(len(pending), OBJECT_BATCH_COUNT))]
+        sizes = check_commits(repo, batch)
+        total_commits += len(batch)
+        total_bytes += sum(sizes.values())
+        if total_commits > MAX_ANCESTOR_COMMITS:
+            raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交数超限（%d）" % MAX_ANCESTOR_COMMITS)
+        if total_bytes > MAX_ANCESTOR_BYTES:
+            raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交字节超限（%d）" % MAX_ANCESTOR_BYTES)
+        for oid, (_, body) in objects(repo, batch, sizes=sizes, want_kind=b"commit").items():
+            raw = body.tobytes()
+            # Git 的 parent 行连续紧跟 tree 行；不把后续头字段或提交消息误认作父提交。
+            first = raw.find(b"\n")
+            if first < 0 or not raw.startswith(b"tree "):
+                raise Fault("GIT", oid, "提交缺少 tree 首行")
+            tree_oid = raw[5:first]
+            if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):
+                raise Fault("GIT", oid, "提交的 tree 行无法解读")
+            parents = []
+            pos = first + 1
+            while raw.startswith(b"parent ", pos):
+                end = raw.find(b"\n", pos)
+                parent = raw[pos + 7:end]
+                if end < 0 or len(parent) != len(oid) or not OID.fullmatch(parent):
+                    raise Fault("GIT", oid, "提交的 parent 行无法解读")
+                parents.append(parent)
+                pos = end + 1
+            if base in parents:
+                return True
+            for parent in parents:
+                if parent not in seen:
+                    seen.add(parent)
+                    pending.append(parent)
+    return False
+
+
+def batches(items):
+    items = iter(items)
+    while batch := list(islice(items, OBJECT_BATCH_COUNT)):
+        yield batch
+
+
+class TreeBudget:
+    """每份提交清单独立计费；重复引用按遍历的每条路径记账。"""
+
+    def __init__(self):
+        self.tree_bytes = self.entries = self.path_bytes = 0
+
+    def add_tree(self, path, size):
+        if size > MAX_TREE_BYTES:
+            raise Fault("TREE_LIMIT", path, "单树字节超限")
+        self.tree_bytes += size
+        if self.tree_bytes > MAX_TOTAL_TREE_BYTES:
+            raise Fault("TREE_LIMIT", path, "累计树字节超限")
+
+    def add_entry(self, path, name):
+        self.entries += 1
+        if self.entries > MAX_TREE_ENTRIES:
+            raise Fault("TREE_LIMIT", path, "树条目超限")
+        self.path_bytes += len(path) + bool(path) + len(name)
+        if self.path_bytes > MAX_TOTAL_PATH_BYTES:
+            raise Fault("TREE_LIMIT", path, "累计路径字节超限")
+
+
+def read_trees(repo, paths, sizes):
+    if paths:
+        bodies = objects(repo, sizes, sizes=sizes)
+        for path, oid in paths:
+            yield path, bodies[oid][1]
+
+
+def tree_bodies(repo, level, red, budget):
+    for batch in batches(level):
+        meta = objects(repo, (oid for _, oid in batch))
+        trees = []
+        for path, oid in batch:
+            kind, size = meta[oid]
+            if kind != TREE:
+                if not path:
+                    raise Fault("GIT", oid, "提交的根树指向非树对象")
+                red("TREE_FORM", path, "目录条目指向的不是树对象")
+                continue
+            budget.add_tree(path, size)
+            trees.append((path, oid))
+        # 类型、单树大小和累计预算都先验明。正文按总字节切批，且不复制已读正文。
+        paths, sizes, reserved = [], {}, 0
+        for path, oid in trees:
+            size = meta[oid][1]
+            if oid not in sizes and reserved + size > MAX_TREE_BYTES:
+                yield from read_trees(repo, paths, sizes)
+                paths, sizes, reserved = [], {}, 0
+            if oid not in sizes:
+                sizes[oid] = size
+                reserved += size
+            paths.append((path, oid))
+        yield from read_trees(repo, paths, sizes)
+
+
+def managed(path):
+    return path == FM_ROOT or path.startswith(FM) or path in OUTSIDE or path in ANCESTORS
+
+
+def inventory(repo, commit, red, budget):
+    """第 2 条：从提交的根树起逐层读原始树对象，得受管范围的清单 {路径: (原始模式, 对象)}，目录节点在内。
+    读到的每一层都核对：能解析、条目名非空且不含 /、名字唯一、按 git 顺序严格递增、目录条目指向树对象。"""
+    hash_len, found = len(commit) // 2, {}
+    level = [(b"", root_tree(repo, commit))]
+    while level:
+        nxt = []
+        for path, body in tree_bodies(repo, level, red, budget):
+            names, last, pos = set(), b"", 0
+            while pos < len(body):
+                m = ENTRY.match(body, pos)
+                if not m or m.end() + hash_len > len(body):
+                    red("TREE_FORM", path, "树对象无法逐条解析（含空名或名字含 /）")
+                    break
+                mode, name = m.groups()
+                budget.add_entry(path, name)
+                child, pos = body[m.end():m.end() + hash_len].hex().encode(), m.end() + hash_len
+                sub = path + b"/" + name if path else name
+                key = name + b"/" if is_tree(mode) else name
+                if name in names or key <= last:
+                    red("TREE_FORM", sub, "同一目录里条目名重复或未按 git 顺序排列")
+                names.add(name)
+                last = max(last, key)
+                exact = MANAGED_CASE.get(sub.lower())
+                if exact is not None and sub != exact:
+                    red("PATH_GRAMMAR", sub, "与受管路径 %s 只差大小写" % exact.decode())
+                if managed(sub) and sub not in found:
+                    found[sub] = (mode, child)
+                    if is_tree(mode):
+                        nxt.append((sub, child))
+        level = nxt
+    return found
+
+
+def file_objects(repo, tree, red):
+    """第 2 条续：清单里每个文件条目（子模块除外）指向的对象必须是 blob。只核类型，不读内容。"""
+    files = ((p, oid) for p, (mode, oid) in tree.items() if int(mode, 8) & 0o170000 not in (0o040000, 0o160000))
+    for batch in batches(files):
+        kinds = objects(repo, (oid for _, oid in batch))
+        for path, oid in batch:
+            if kinds[oid][0] != BLOB:
+                red("TREE_FORM", path, "文件条目指向的不是 blob，而是 %s" % kinds[oid][0].decode())
+
+
+def normative(repo, commit, red, budget, with_shape=False):
+    """第 2 条：取清单并核其规范性（树对象逐层核对、文件条目的对象类型）。基线与被审提交走同一个函数。
+    with_shape 时在核对象类型之前先做第 6 条，使对象缺失退 2 时形状红项已报出。"""
+    tree = inventory(repo, commit, red, budget)
+    if with_shape:
+        shape(tree, red)
+    file_objects(repo, tree, red)
+    return tree
+
+
+def within(path, rules):
+    return any(path.startswith(r) if r.endswith(b"/") else path == r for r in rules)
+
+
+def allowed(path, before, after, rules):
+    """第 4 条：两侧都只是目录节点（或不存在）时，按目录判：落在表项之内，或是某个表项的祖先目录。"""
+    if all(v is None or is_tree(v[0]) for v in (before, after)):
+        return within(path + b"/", rules) or any(r.startswith(path + b"/") for r in rules)
+    return within(path, rules)
+
+
+def shape(tree, red):
+    """第 6 条：被审提交受管清单的形状，目录节点也在内。"""
+    files = [p for p, (mode, _) in tree.items() if not is_tree(mode)]
+    dirs = {p for p, (mode, _) in tree.items() if is_tree(mode) and (p == FM_ROOT or p.startswith(FM))}
+    nonempty = set()
+    for file in files:
+        parent = file.rpartition(b"/")[0]
+        while parent and parent not in nonempty:
+            nonempty.add(parent)
+            parent = parent.rpartition(b"/")[0]
+    for path in sorted(dirs - nonempty):
+        red("EMPTY_TREE", path, "目录节点下没有任何文件")
+    seen = {}
+    for path, (mode, _) in tree.items():
+        want = TREE_MODE if path in ANCESTORS or path == FM_ROOT else FILE_MODE if path in OUTSIDE else None
+        if mode != want and (want or mode not in (FILE_MODE, TREE_MODE)):
+            red("MODE", path, "原始模式为 %s，只许 100644 文件与 40000 目录" % mode.decode())
+            continue
+        if not path.startswith(FM):
+            continue
+        rel = path[len(FM):]
+        parts, kind = rel.split(b"/"), TREE if mode == TREE_MODE else BLOB
+        if parts[-1].lower() in LAKE_NAMES and (kind != BLOB or path not in LAKE_ALLOWED):
+            red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")
+        if len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts):
+            red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %
+                (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))
+            continue
+        if not all(SEGMENT.fullmatch(s) for s in parts):
+            red("PATH_GRAMMAR", path, "路径段不合 ASCII 白名单文法")
+            continue
+        twin = seen.setdefault(rel.lower(), rel)
+        if twin != rel:
+            red("PATH_GRAMMAR", path, "与 %s 只差大小写" % twin.decode())
+        if len(parts) == 1:
+            if TOP.get(rel) != kind:
+                red("TOP_LEVEL", path, "formal_math 顶层不许此名字或此类型")
+        elif parts[0] in CONTENT_ROOTS:
+            name = parts[-1]
+            stem = name if kind == TREE else name[:-5] if name.endswith(b".lean") else b""
+            if not MODULE.fullmatch(stem):
+                red("CONTENT_SHAPE", path, "内容根下只许模块名文法的目录与 .lean 文件")
+
+
+def check(repo, base, head, branch, approved, red):
+    require_git()
+    base, head = resolve(repo, base), resolve(repo, head)
+    check_commits(repo, [base, head], bad_kind="BAD_REV")
+    if not is_ancestor(repo, base, head):
+        raise Fault("NOT_ANCESTOR", base, "基线不是被审提交的祖先")
+    m = BRANCH.fullmatch(branch)
+    role = m.group(1) if m else None
+
+    def base_red(code, path, detail):
+        if code == "PATH_GRAMMAR":
+            red(code, path, detail)
+        else:
+            base_form.append((code, path, detail))
+
+    # 被审清单的第 2、6 条无条件执行，并在读基线清单之前做完：基线不规范退 2 时，被审提交的红项已先报出。
+    new = normative(repo, head, red, TreeBudget(), with_shape=True)
+    base_form = []
+    old = normative(repo, base, base_red, TreeBudget())
+    if base_form:
+        raise Fault("BASE_FORM", base_form[0][1], "基线树不规范：" + base_form[0][2])
+    # 第 3 条：受信文件的祖先目录只受形状约束，不进改动集合；受管文件的增删改由其自身条目体现。
+    changed = sorted(p for p in set(old) | set(new) if p not in ANCESTORS and old.get(p) != new.get(p))
+    if changed and role is None:
+        red("BRANCH_ROLE", branch, "分支名解析不出角色，却改了 formal_math 或受信文件")
+    elif changed:
+        for path in changed:
+            if not allowed(path, old.get(path), new.get(path), ROLES[role]):
+                status = "A" if path not in old else "D" if path not in new else "M"
+                red("PATH_SCOPE", path, "%s 角色不得改此路径（%s）" % (role.decode(), status))
+        if role == b"infra" and not approved and any(p == GATE_DIR or within(p, TRUSTED_SURFACE) for p in changed):
+            red("TRUST_UNAPPROVED", branch, "改了受信文件，调用方未给放行开关")
+    if role != b"infra":
+        for path in TRUSTED:
+            if old.get(path) != new.get(path):
+                red("TRUSTED_DRIFT", path, "与基线不是同一对象（含原始模式）")
+    return head, role
+
+
+def emit(fd, kind, code, obj, msg):
+    """按 UTF-8 字节直接写文件描述符，路径里的空白、反斜杠与非 ASCII 字节转义成 \\xNN；写不出时返回该错误。"""
+    def write(data):
+        while data:
+            data = data[os.write(fd, data):]
+
+    try:
+        write(b"PRECHECK %s %s " % (kind, code.encode()))
+        obj = obj or b"-"
+        # 路径可能来自畸形树；转义时不为整条路径一次创建每字节一个 Python 对象。
+        for start in range(0, len(obj), 4096):
+            write(b"".join(bytes([c]) if 0x21 <= c < 0x7F and c != 0x5C else b"\\x%02x" % c
+                           for c in obj[start:start + 4096]))
+        write(b" " + msg.encode("utf-8") + b"\n")
+    except OSError as e:
+        return e
+
+
+def main(argv):
+    args = [os.fsencode(a) for a in argv[1:]]
+    approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)
+    reds, fault, head, role = set(), None, b"", None
+    try:
+        if len(args) != 4 or any(not a or a.startswith(b"-") for a in args[:3]) or args[3].startswith(b"-"):
+            raise Fault("USAGE", b"-", "用法：[%s] <仓库> <基线> <被审> <分支名>" % FLAG.decode())
+        head, role = check(*args, approved, lambda code, obj, msg: reds.add((code, obj, msg)))
+    except Fault as f:
+        fault = f.args
+    except Exception as e:  # 意外一律归入无法判定，不落成 1
+        fault = ("INTERNAL", b"-", type(e).__name__)
+    for code, obj, msg in sorted(reds):
+        emit(1, b"RED", code, obj, msg)
+    if fault is None and not reds:
+        err = emit(1, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))
+        if err is None:
+            return 0
+        fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
+    if fault:
+        emit(2, b"FAULT", *fault)
+        return 2
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
