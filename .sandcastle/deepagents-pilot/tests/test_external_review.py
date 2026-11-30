@@ -450,7 +450,7 @@ def test_cli_rejects_invalid_pr_before_auth(number):
 
 def test_cli_status_uses_no_auth(lane, monkeypatch, capsys):
     monkeypatch.setattr(module, "ExternalReview", lambda gateway: lane)
-    monkeypatch.setattr(module, "GitHubAppClient", lambda *a, **kw: pytest.fail("status must stay offline"))
+    monkeypatch.setattr(module, "ReviewAppClient", lambda *a, **kw: pytest.fail("status must stay offline"))
     assert module.main(["status", "--pr", "1810"]) == 0
     assert json.loads(capsys.readouterr().out) == []
 
@@ -5588,3 +5588,278 @@ def test_r61_success_postcheck_distinguishes_rate_limit_403(lane, monkeypatch, h
         with pytest.raises(module.PublicationNeedsReconcile):
             lane.review_pr(1810, **resume)
     assert gateway.sent == ["pending", "success"]
+
+
+def _r62_unsent_direct_pass(lane, monkeypatch):
+    with monkeypatch.context() as cut:
+        cut.setitem(lane.gateway.repository, "allow_auto_merge", True)
+        with pytest.raises(EffectPending, match="保留 PASS 待补发"):
+            lane.review_pr(1810)
+    [row] = lane.status(1810)
+    target = ReviewTarget(**row["target"])
+    return target, lane.state_root / "runs" / target.key
+
+
+def _r62_resume(target):
+    return dict(expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                expected_run_id=target.run_id, publish_only=True)
+
+
+@pytest.mark.parametrize("trace", ["same-run", "foreign-run", "foreign-context", "pending"])
+def test_r62_s1_unbound_terminal_trace_is_not_a_receipt(lane, monkeypatch, trace):
+    target, folder = _r62_unsent_direct_pass(lane, monkeypatch)
+    pending = lane.gateway.rows[0]
+    # 旧终态存在，但当前最新仍是确认过的 pending；不能靠「最新状态」挡第二次发送。
+    historical = {**pending, "id": 80, "context": CONTEXT.upper(),
+                  "created_at": "2026-11-28T13:03:47Z", "state": "failure",
+                  "description": f"legacy status (run: {target.run_id.upper()}); not a receipt"}
+    if trace == "foreign-run":
+        historical["description"] = f"legacy status (run: {uuid.uuid4()})"
+    elif trace == "foreign-context":
+        historical["context"] = "unrelated/review"
+    elif trace == "pending":
+        historical["state"] = "pending"
+    lane.gateway.rows.append(historical)
+    original = (folder / "outcome.json").read_bytes()
+    if trace == "same-run":
+        with pytest.raises(module.PublicationNeedsReconcile):
+            lane.review_pr(1810, **_r62_resume(target))
+        assert lane.gateway.sent == ["pending"]
+        assert not (folder / "effects/status-success.json").exists()
+        assert (folder / "outcome.json").read_bytes() == original
+    else:
+        assert lane.review_pr(1810, **_r62_resume(target))["publication"]["state"] == "success"
+        assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("history", ["empty", "missing-id", "visible", "sealed", "invalid-seal"])
+def test_r62_s2_earlier_competitor_needs_its_published_status(lane, env, monkeypatch, history):
+    older = lane.review_pr(1810)
+    prior = ReviewTarget(**older["target"])
+    folder = lane.state_root / "runs" / prior.key
+    if history in ("sealed", "invalid-seal"):
+        _seal_stale_history(lane, folder, damage="replayed-read" if history == "invalid-seal" else None)
+    _advance_main(lane, env)
+    with monkeypatch.context() as direct:
+        direct.setattr(lane, "reuse_admission", lambda *_: None)
+        source = lane.review_pr(1810)
+    _advance_main(lane, env)
+    if history != "visible":
+        lane.gateway.rows = [row for row in lane.gateway.rows if row["sha"] != prior.head_sha
+                             or history == "missing-id" and row["id"] != older["publication"]["id"]]
+    result = lane.review_pr(1810)
+    if history in ("visible", "sealed"):
+        assert result["reused_from"]["run_id"] == source["run_id"]
+        assert not result["reviews"]
+        if history == "sealed":
+            entry = next(e for e in result["registration_evidence"]["entries"] if e["run_id"] == prior.run_id)
+            assert entry["status_history_seal_digest"] == module._evidence_digest(
+                module._read(folder / "status-history-seal.json"))
+            sent = lane.gateway.sent[:]
+            target = ReviewTarget(**result["target"])
+            assert lane.review_pr(1810, **_r62_resume(target)) == result
+            lane.gateway.rows.append({"id": 90, "sha": prior.head_sha, "context": CONTEXT, "state": "failure",
+                                      "description": module._status_description(prior, "failure"),
+                                      "creator": {"login": lane.gateway.bot, "type": "Bot"}})
+            with pytest.raises(module.OutcomeNeedsReconcile):
+                lane.review_pr(1810, **_r62_resume(target))
+            assert lane.gateway.sent == sent
+    else:
+        assert len(result["reviews"]) == len(MODELS) and "reused_from" not in result
+
+
+@pytest.mark.parametrize("pending", ["missing", "foreign", "valid"])
+def test_r62_s3_confirmed_success_still_requires_its_pending(lane, pending):
+    outcome = lane.review_pr(1810)
+    target = ReviewTarget(**outcome["target"])
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "effects/status-pending.json"
+    if pending == "missing":
+        path.unlink()
+    elif pending == "foreign":
+        record = module._read(path)
+        record["what"]["target"]["run_id"] = str(uuid.uuid4())
+        module._save(path, record)
+    if pending == "valid":
+        assert lane.review_pr(1810, **_r62_resume(target)) == outcome
+    else:
+        with pytest.raises(module.NeedsReconcile):
+            lane.review_pr(1810, **_r62_resume(target))
+        assert lane.publication_needs_reconcile(outcome["target"])
+        assert module._read(folder / "outcome.json") == outcome
+    assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize(("state", "shape"), [("failure", "pending"), ("error", "pending"),
+                                              ("failure", "done"), ("error", "invalid"),
+                                              ("error", "not-applied")])
+def test_r62_a1_resume_pass_reconciles_conflicting_terminal_journals(lane, monkeypatch, state, shape):
+    target, folder = _r62_unsent_direct_pass(lane, monkeypatch)
+    journal = module.Journal(folder / "effects")
+    effect = f"status-{state}"
+    record = {"state": "pending", "what": {"target": asdict(target), "context": CONTEXT, "state": state},
+              "sent_at": 1.0, "pid": 100, "history": []}
+    journal._save(effect, record)
+    if shape == "not-applied":
+        journal.reconcile_not_applied(effect, "fixture: no write")
+    elif shape != "pending":
+        journal._save(effect, {**record, "state": shape})
+    original = journal.path(effect).read_bytes()
+    saved = (folder / "outcome.json").read_bytes()
+    if shape == "not-applied":
+        assert lane.review_pr(1810, **_r62_resume(target))["publication"]["state"] == "success"
+        assert lane.gateway.sent == ["pending", "success"]
+    else:
+        with pytest.raises(module.NeedsReconcile):
+            lane.review_pr(1810, **_r62_resume(target))
+        assert lane.gateway.sent == ["pending"]
+        assert (folder / "outcome.json").read_bytes() == saved
+        assert not journal.path("status-success").exists()
+    assert journal.path(effect).read_bytes() == original
+
+
+@pytest.mark.parametrize("case", ["changed-enumeration", "wrong-old-binding", "write-rejected"])
+def test_r62_a2_reconciled_reuse_revalidates_old_then_binds_new(lane, env, monkeypatch, case):
+    initial = copy.deepcopy(lane.gateway.pr)
+    _advance_main(lane, env, rewrite="different patch")
+    earlier = lane.review_pr(1810)
+    earlier_path = lane.state_root / "runs" / ReviewTarget(**earlier["target"]).key / "outcome.json"
+    delayed = earlier_path.with_suffix(".delayed")
+    earlier_path.rename(delayed)
+    lane.gateway.pr = initial
+    source = lane.review_pr(1810)
+    _advance_main(lane, env)
+    sent = _unknown_success_then_reconciled(lane)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    journal = module.Journal(folder / "effects")
+    effect = "status-success"
+    record = journal.load(effect)
+    old_proof = module._read(folder / "outcome.json")["registration_evidence"]
+    old_digest = module._evidence_digest(old_proof)
+    assert record["what"]["reuse_evidence_digest"] == old_digest
+    delayed.rename(earlier_path)
+    if case == "wrong-old-binding":
+        record["what"]["reuse_evidence_digest"] = "sha256:" + "0" * 64
+        record["history"][-1]["what"]["reuse_evidence_digest"] = "sha256:" + "0" * 64
+        journal._save(effect, record)
+        original = journal.path(effect).read_bytes()
+        with pytest.raises(module.NeedsReconcile):
+            lane.review_pr(1810, **_r62_resume(target))
+        assert journal.path(effect).read_bytes() == original and lane.gateway.sent == sent
+        return
+    if case == "write-rejected":
+        with monkeypatch.context() as fault:
+            def reject(*args):
+                raise module.RequestNotSent("fixture")
+            fault.setattr(lane.gateway, "set_status", reject)
+            with pytest.raises(module.RequestNotSent):
+                lane.review_pr(1810, **_r62_resume(target))
+        assert journal.load(effect) == record and lane.gateway.sent == sent
+    result = lane.review_pr(1810, **_r62_resume(target))
+    proof = result["registration_evidence"]
+    assert result["reused_from"]["run_id"] == source["run_id"]
+    assert next(e for e in proof["entries"] if e["run_id"] == earlier["run_id"])["completion"] == "PASS"
+    new_digest = module._evidence_digest(proof)
+    assert new_digest != old_digest and journal.load(effect)["what"]["reuse_evidence_digest"] == new_digest
+    assert lane.gateway.sent == [*sent, "success"]
+
+
+@pytest.mark.parametrize(("code", "headers"), [(429, {}), (403, {"X-RateLimit-Remaining": "0"}),
+                                              (403, {"Retry-After": "30"}), (403, {}), (401, {})],
+                         ids=["429", "remaining", "retry-after", "permission", "auth"])
+def test_r62_a3_installation_refresh_rate_limit_is_a_postcheck_retry(lane, monkeypatch, code, headers):
+    gateway = lane.gateway
+    identity = AppIdentity(gateway.client.identity.app_id, 179444545, module.REPOSITORY_ID, module.REPOSITORY,
+                           "newchanlun-deepagents-1742", Path("/unused-fixture.pem"))
+    limited = True
+    refreshes = []
+    api = f"/repos/{module.REPOSITORY}"
+    installation = f"/app/installations/{identity.installation_id}"
+
+    def transport(request):
+        path = request.url.path
+        if path == "/app":
+            return httpx.Response(200, json={"id": identity.app_id, "slug": identity.app_slug})
+        if path == installation:
+            return httpx.Response(200, json={"id": identity.installation_id, "app_id": identity.app_id,
+                "app_slug": identity.app_slug, "account": {"login": identity.repository.split("/")[0]},
+                "repository_selection": "selected", "suspended_at": None,
+                "permissions": dict(identity.installation_permissions)})
+        if path == installation + "/access_tokens":
+            assert request.method == "POST"
+            refreshes.append(path)
+            if limited:
+                return httpx.Response(code, headers=headers)
+            return httpx.Response(201, json={"token": "fixture", "expires_at": "2099-01-01T00:00:00Z",
+                                             "permissions": TOKEN_PERMISSIONS})
+        assert request.method == "GET"
+        if path == api:
+            return httpx.Response(200, json=gateway.repository)
+        assert path == api + "/pulls"
+        return httpx.Response(200, json=[gateway.pr])
+
+    monkeypatch.setattr("pilot1742.github_app._read_private_key", lambda _: b"fixture")
+    monkeypatch.setattr("pilot1742.github_app.jwt.encode", lambda *a, **k: "fixture-jwt")
+    client_type = getattr(module, "ReviewAppClient", GitHubAppClient)
+    with client_type(identity, permissions=TOKEN_PERMISSIONS, transport=httpx.MockTransport(transport)) as client:
+        client._token, client._expires_at = "fixture", 99999999999
+        monkeypatch.setattr(gateway, "client", client)
+
+        def expire_after_write():
+            if gateway.sent[-1] == "success":
+                client._expires_at = 0
+
+        gateway.after_write = expire_after_write
+        temporary = code == 429 or bool(headers)
+        expected = module.ReviewEvidenceUnavailable if temporary else module.PublicationNeedsReconcile
+        with pytest.raises(expected):
+            lane.review_pr(1810)
+        [row] = lane.status(1810)
+        target = ReviewTarget(**row["target"])
+        folder = lane.state_root / "runs" / target.key
+        mark = module._read(folder / "pending-publication-reconcile.json")
+        assert mark["status_id"] == gateway.rows[0]["id"]
+        assert len(refreshes) == 1 and lane.retry_success_postcheck(target) is temporary
+        limited = False
+        resume = _r62_resume(target)
+        if temporary:
+            assert mark["postcheck_retry"] and "postcheck_error" not in mark
+            result = lane.review_pr(1810, **resume, claim_resume=lambda: pytest.fail("unexpected send claim"))
+            assert result["run_id"] == target.run_id and result["publication"]["id"] == mark["status_id"]
+            assert len(refreshes) == 2
+        else:
+            assert mark["postcheck_error"] and "postcheck_retry" not in mark
+            with pytest.raises(module.PublicationNeedsReconcile):
+                lane.review_pr(1810, **resume)
+    assert gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("same_head", [True, False], ids=["existing-head", "fresh-head"])
+def test_r62_a4_reuse_checks_one_history_per_head_per_pass(lane, env, monkeypatch, same_head):
+    origin = lane.review_pr(1810)
+    target_heads = {origin["target"]["head_sha"]}
+    for _ in range(5):
+        _advance_main(lane, env)
+        result = lane.review_pr(1810)
+        assert result["reused_from"]["run_id"] == origin["run_id"]
+        target_heads.add(result["target"]["head_sha"])
+    if not same_head:
+        _advance_main(lane, env)
+    data = load_target(lane.gateway, 1810)
+    reads = []
+    read = lane.gateway.statuses
+
+    def statuses(sha):
+        reads.append(sha)
+        return read(sha)
+
+    monkeypatch.setattr(lane.gateway, "statuses", statuses)
+    assert lane.would_reuse(data) is not same_head
+    if same_head:
+        assert not reads
+    else:
+        assert set(reads) == target_heads and len(reads) == len(target_heads)
+        # A new pass must not reuse the previous pass's cached approval.
+        lane.gateway.rows = [row for row in lane.gateway.rows if row["id"] != origin["publication"]["id"]]
+        assert not lane.would_reuse(data)

@@ -150,7 +150,7 @@ def capture_clients(monkeypatch):
     def client(identity, **kwargs):
         seen.append((identity.app_id, identity.app_slug, identity.installation_permissions, kwargs["permissions"]))
         raise IdentityError("stop before network")
-    monkeypatch.setattr(module, "GitHubAppClient", client)
+    monkeypatch.setattr(module, "ReviewAppClient", client)
     return seen
 
 
@@ -175,7 +175,7 @@ def test_cli_has_no_identity_override_flag(tmp_path):
 
 
 def test_cli_bad_config_fails_before_client(tmp_path, monkeypatch):
-    monkeypatch.setattr(module, "GitHubAppClient", lambda *a, **kw: pytest.fail("must not build client"))
+    monkeypatch.setattr(module, "ReviewAppClient", lambda *a, **kw: pytest.fail("must not build client"))
     monkeypatch.setattr(module, "IDENTITY_CONFIG", write(tmp_path, {**REVIEWER, "extra": 1}))
     assert module.main(["review-pr", "--pr", "1810", "--private-key", str(KEY)]) == 2
 

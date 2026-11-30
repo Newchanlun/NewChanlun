@@ -533,7 +533,7 @@ def test_head_advance_between_child_admission_and_external_review_does_not_regis
         lane.gateway.pr["head"]["sha"] = lane.gateway.pr["base"]["sha"]
 
     monkeypatch.setattr(ext, "load_identity", lambda *a: None)
-    monkeypatch.setattr(ext, "GitHubAppClient", lambda *a, **k: nullcontext(SimpleNamespace(verify=advance_on_app_verify)))
+    monkeypatch.setattr(ext, "ReviewAppClient", lambda *a, **k: nullcontext(SimpleNamespace(verify=advance_on_app_verify)))
     monkeypatch.setattr(ext, "ReviewGateway", lambda _: lane.gateway)
     monkeypatch.setattr(ext, "ExternalReview", lambda _: lane)
     assert module.run_review(["--pr", "1810", "--attempt", "1", "--expect-head", expected,
@@ -2554,7 +2554,7 @@ def test_manual_loop_logs_actions_taken_before_a_timeout(lane, monkeypatch, caps
 def stub_review_app(lane, monkeypatch, verify=lambda: None):
     ext = module.external_review
     monkeypatch.setattr(ext, "load_identity", lambda *a: None)
-    monkeypatch.setattr(ext, "GitHubAppClient", lambda *a, **k: nullcontext(SimpleNamespace(verify=verify)))
+    monkeypatch.setattr(ext, "ReviewAppClient", lambda *a, **k: nullcontext(SimpleNamespace(verify=verify)))
     monkeypatch.setattr(ext, "ReviewGateway", lambda _: lane.gateway)
     monkeypatch.setattr(ext, "ExternalReview", lambda _: lane)
     monkeypatch.setattr(module, "STATE_ROOT", lane.state_root)
@@ -3226,8 +3226,9 @@ def test_overwritten_done_pending_is_held_by_run_and_frees_next_sweep(lane, monk
     journal = folder / "effects" / "status-pending.json"
     before = journal.read_bytes()
     pending = lane.gateway.rows[0]
-    # 同秒较大 ID 才是最新；故意把它放在较旧行之后。
-    lane.gateway.rows.append({**pending, "id": pending["id"] + 1, "context": context, "state": "failure"})
+    # 同秒较大 ID 才是最新；故意后放另一轮的失败，单测覆盖 pending 被覆盖的路径。
+    lane.gateway.rows.append({**pending, "id": pending["id"] + 1, "context": context, "state": "failure",
+                              "description": "unrelated terminal status"})
     stub_review_app(lane, monkeypatch)
     exits = []
     def spawn(number, attempt, head, log, resume, base):
@@ -3923,7 +3924,7 @@ def test_r46_restored_valid_outcome_stays_quarantined_in_sweep_and_manual_publis
     assert acts(sweep.tick()) == ["needs-reconcile"]
 
     monkeypatch.setattr(review, "load_identity", lambda *args: None)
-    monkeypatch.setattr(review, "GitHubAppClient", lambda *args, **kwargs: nullcontext(
+    monkeypatch.setattr(review, "ReviewAppClient", lambda *args, **kwargs: nullcontext(
         SimpleNamespace(verify=lambda: None)))
     monkeypatch.setattr(review, "ReviewGateway", lambda client: lane.gateway)
     monkeypatch.setattr(review, "ExternalReview", lambda gateway: lane)
@@ -5318,7 +5319,7 @@ def test_r61_sweep_recovers_first_status_page_after_confirmed_write(lane, monkey
         return httpx.Response(200, json=initial_statuses(target.head_sha))
 
     sweep, _, github = make(lane, run=False)
-    app_client, review_gateway = review.GitHubAppClient, review.ReviewGateway
+    app_client, review_gateway = review.ReviewAppClient, review.ReviewGateway
     stub_review_app(lane, monkeypatch)
     exits = []
 
@@ -5367,3 +5368,20 @@ def test_r61_sweep_recovers_first_status_page_after_confirmed_write(lane, monkey
                 assert review._read(folder / "outcome.json")["publication"]["id"] == success_id
                 assert acts(sweep.tick()) == ["done"]
     assert gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("damage", ["missing", "foreign", "none"])
+def test_r62_s3_sweep_cannot_report_done_without_bound_pending(lane, damage):
+    review = _external_review.module
+    published = lane.review_pr(1810)
+    target = ReviewTarget(**published["target"])
+    pending = lane.state_root / "runs" / target.key / "effects/status-pending.json"
+    if damage == "missing":
+        pending.unlink()
+    elif damage == "foreign":
+        record = review._read(pending)
+        record["what"]["target"]["pr_number"] = 1910
+        review._save(pending, record)
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["done" if damage == "none" else "needs-reconcile"]
+    assert not host.spawned and lane.gateway.sent == ["pending", "success"]
