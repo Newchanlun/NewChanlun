@@ -110,13 +110,13 @@ def patched(ctx, cmd, binds, env, cwd, *a, **k):
     command = cmd[1] if cmd[0] == getattr(ctx, "auditor", None) else ""
     lake_cache = cmd[3] if cmd[1:3] == ["--no-build", "--no-cache"] else ""
     stage = "build" if build else command or ("cache-" + lake_cache if lake_cache else "")
-    if mode in ("package-view", "foreign-owner") and stage in (
+    if mode in ("package-view", "nested-cache-view", "foreign-owner") and stage in (
             "env", "cache-env", "cache-query", "shape-plan", "shape-closure", "shape", "build"):
         root = (ctx.audited + "/.lake/packages" if build else
                 run.CACHE_PACKAGES_DIR if lake_cache else run.PACKAGE_MOUNT_ROOT)
         script = """
 import os, subprocess, sys
-root, host, rev, url, mode, stage = sys.argv[1:]
+root, host, rev, url, mode, stage, active = sys.argv[1:]
 assert os.listdir(root) == ["batteries"]
 assert not os.path.exists(host) and not os.path.exists(root + "/unlisted_secret/token.txt")
 pkg = root + "/batteries"
@@ -127,7 +127,8 @@ assert subprocess.check_output(["git", "-C", pkg, "config", "--local", "--list"]
     "core.repositoryformatversion=0", "core.filemode=true", "core.bare=false", "remote.origin.url=" + url]
 assert open(git + "/HEAD").read().splitlines() == [rev]
 assert subprocess.check_output(["git", "-C", pkg, "cat-file", "-t", rev]).splitlines() == [b"commit"]
-assert subprocess.check_output(["git", "-C", pkg, "ls-files", "lakefile.toml"]).splitlines() == [b"lakefile.toml"]
+lakefile = os.path.join(active, "lakefile.toml")
+assert subprocess.check_output(["git", "-C", pkg, "ls-files", lakefile]).splitlines() == [os.fsencode(lakefile)]
 config = os.environ["HOME"] + "/.gitconfig"
 assert subprocess.check_output(["git", "config", "--global", "--get-all", "safe.directory"]).splitlines() == [os.fsencode(pkg)]
 assert os.statvfs(config).f_flag & os.ST_RDONLY
@@ -140,18 +141,46 @@ if mode == "package-view":
         else:
             raise AssertionError("untracked entry visible: " + rel)
     assert os.path.isfile(pkg + "/Batteries/nested/Keep.txt")
+if mode in ("package-view", "nested-cache-view"):
+    cache = os.path.join(pkg, active, ".lake")
+    for rel in (".lake/packages",
+                os.path.join(active, ".lake/packages"),
+                ".lake/packages/nested/.git/config",
+                os.path.join(active, ".lake/packages/nested/.git/config"),
+                os.path.join(active, ".lake/build/ir/fm-fixture/.git/config"),
+                os.path.join(active, ".lake/build/fm-metadata/.git"),
+                os.path.join(active, ".lake/unrelated.txt")):
+        try:
+            os.stat(os.path.join(pkg, rel))
+        except FileNotFoundError:
+            pass
+        else:
+            raise AssertionError("excluded cache entry is visible: " + rel)
+    if active:
+        assert not os.path.lexists(pkg + "/.lake")
+    assert os.path.isfile(cache + "/build/ir/fm-fixture/keep")
 if mode == "foreign-owner" and stage != "build":
-    assert os.stat(pkg).st_uid != os.geteuid()
-    p = subprocess.run(["git", "-C", pkg, "rev-parse", "HEAD"], capture_output=True,
-                       env={**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"})
-    assert p.returncode != 0 and b"dubious ownership" in p.stderr
+    # 包根与 .git 是合成目录；核对实际挂入的跟踪文件与 Git 对象库仍属于发布者。
+    assert os.stat(os.path.join(pkg, lakefile)).st_uid != os.geteuid()
+    assert os.stat(git + "/objects").st_uid != os.geteuid()
 """
-        rev, _, _, url = ctx.manifest_packages["batteries"]
-        result = orig(ctx, ["/usr/bin/python3", "-I", "-c", script, root, ctx.packages, rev.decode(), url, mode, stage],
+        rev, subdir, _, url = ctx.manifest_packages["batteries"]
+        result = orig(ctx, ["/usr/bin/python3", "-I", "-c", script, root, ctx.packages, rev.decode(), url,
+                            mode, stage, subdir or ""],
                       binds, env, cwd, 15, "PROBE", "package-view", premount=premount)
         if result.returncode:
             raise run.Fault("PROBE", root, "依赖白名单、只读挂载或 Git 占位仓校验失败")
         run.emit(2, "LOG", "package-view", stage)
+    if mode == "package-sidecar" and cwd == "/fm_hash":
+        # 直接观察 Lean 计算前的瞬时挂载和宿主暂存内容，不能只看结束后的清理结果。
+        staged = [src for kind, src, dst in binds if kind == "--ro-bind" and dst == "/fm_hash/Check.lean"]
+        inputs = [(kind, src, dst) for kind, src, dst in binds if re.fullmatch(r"/fm_hash/[0-9]+", dst)]
+        if (len(staged) != 1 or os.listdir(os.path.dirname(staged[0])) != ["Check.lean"] or
+                len(inputs) != len(cmd[3:]) or
+                not all(kind == "--ro-bind" and src.startswith(ctx.packages + "/") and
+                        os.path.isfile(src) and not os.path.islink(src) for kind, src, _ in inputs)):
+            raise run.Fault("PROBE", "hash-input", "待核验基文件没有直接只读挂载或被复制到宿主暂存目录")
+        run.emit(2, "LOG", "package-sidecar", "zero-copy")
     if mode == "package-sidecar" and stage in ("cache-query", "shape", "build", "env"):
         root = (ctx.audited + "/.lake/packages" if build else
                 run.CACHE_PACKAGES_DIR if lake_cache else run.PACKAGE_MOUNT_ROOT)
@@ -273,10 +302,10 @@ assert p.returncode != 0 and b"dubious ownership" in p.stderr
             result.stdout = bytes(result.stdout).replace(b"/Transitive.olean", b"/R19Fixture.olean")
         return result
     if mode == "closure-unverified" and command == "shape":
-        manifest = cmd[-1]
+        manifest = cmd[cmd.index("--verified") + 1]
         with open(manifest) as f:
             data = json.load(f)
-        data["verified"].pop("Batteries.Transitive", None)
+        data.pop("Batteries.Transitive", None)
         os.chmod(manifest, 0o600)
         with open(manifest, "w") as f:
             json.dump(data, f)
@@ -490,6 +519,11 @@ open(".lake/descendant-survived", "w").close()
         return build_with(script, mode)
     if mode in ("manifest", "manifest-large") and cmd[0] == getattr(ctx, "auditor", None):
         suffix = ["--derived", ctx.certificate] if cmd[1] == "env" else []
+        if cmd[1] == "shape":
+            shared = os.path.join(ctx.trusted_dir, "shape-verified.json")
+            suffix = ["--verified", shared]
+            if os.stat(shared).st_mode & 0o222 or json.loads(run.read(shared)) != {}:
+                raise run.Fault("PROBE", "manifest", "工具链闭包专用分组预期共享空核验表")
         path = cmd[-1]
         if len(cmd) != 4 + len(suffix) or cmd[2:-1] != [*suffix, "--manifest"] or \
                 os.path.dirname(path) != ctx.trusted_dir or os.stat(path).st_mode & 0o222 or \
@@ -509,9 +543,17 @@ open(".lake/descendant-survived", "w").close()
                          "shape": '{"libs":[],"files":[],"extra":[]}', "env": '["Mod", false]'}
             bad = path + ".bad"
             run.write_files(ctx.trusted_dir, [(os.path.basename(bad), malformed[cmd[1]].encode())])
-            invalid = orig(ctx, [*cmd[:-1], bad], binds, env, cwd, *a, **k)
-            if invalid.returncode != 2 or invalid.stdout:
-                raise run.Fault("PROBE", "manifest", "畸形清单没有退 2：" + cmd[1])
+            invalid_argv = [[*cmd[:-1], bad]]
+            if cmd[1] == "shape":
+                bad_shared = shared + ".bad"
+                # 多个分组会共用同一只读核验表；只在第一次创建畸形对照。
+                if not os.path.exists(bad_shared):
+                    run.write_files(ctx.trusted_dir, [(os.path.basename(bad_shared), b'{"Init":false}')])
+                invalid_argv.append([*cmd[:3], bad_shared, *cmd[4:]])
+            for bad_cmd in invalid_argv:
+                invalid = orig(ctx, bad_cmd, binds, env, cwd, *a, **k)
+                if invalid.returncode != 2 or invalid.stdout:
+                    raise run.Fault("PROBE", "manifest", "畸形清单没有退 2：" + cmd[1])
         run.emit(2, "LOG", "selftest", cmd[1] + " manifest argv=" + str(len(cmd)))
     if mode == "build-output-limit" and build:
         return build_with("import os,time; print('short line', flush=True); os.write(1,b'x'*1048576); time.sleep(8)")
@@ -619,6 +661,20 @@ else:
     p.stdout = b"".join(l + b"\n" for l in lines)
     return p
 run.sandbox = patched
+if mode == "shape-closure-stderr":
+    real_write = os.write
+    closure_failed = False
+    def write(fd, data):
+        global closure_failed
+        if fd == 2 and data.startswith(b"FM LOG shape-closure ") and not closure_failed:
+            closure_failed = True
+            raise BlockingIOError("fixture: one stderr line failed")
+        return real_write(fd, data)
+    os.write = write
+if mode.startswith("hash-budget:"):
+    _, file_limit, total_limit = mode.split(":")
+    run.PACKAGE_HASH_FILE_BYTES = int(file_limit)
+    run.PACKAGE_HASH_TOTAL_BYTES = int(total_limit)
 if mode == "timeout":
     run.TIMEOUT["build"] = 30
 if mode == "build-output-limit":
@@ -1823,6 +1879,21 @@ def skeleton(s):
         finally:
             rmtree(work)
 
+    @case("S25b")
+    def _():
+        r = s.run("S25b-shape-closure-stderr", lite_green, lite=True, mode="shape-closure-stderr")
+        def output_fault(r):
+            return (r["rc"] == 2 and r["faults"] == ["OUTPUT"] and "FM LOG shape-closure " not in r["err"] and
+                    "FM FAULT output OUTPUT stderr " in r["err"] and
+                    r["out"].splitlines()[-1] == "FM RESULT FAULT output OUTPUT")
+
+        ok = check("S25b 仅闭包统计行 stderr 写失败：后续日志可写，七步完成仍退 2",
+                   output_fault(r) and len(r["steps"]) == 7 and "FM LOG build " in r["err"], r)
+        head = s.lite({"formal_math/Chan/Thm/Bad.lean": b"module\npublic section\n#eval 0\n"})
+        r = s.run("S25b-shape-closure-red", head, lite=True, mode="shape-closure-stderr")
+        return check("S25b 闭包日志写失败后形状有发现：仍为 OUTPUT，不判红退 1",
+                     output_fault(r) and r["steps"][-1:] == [("5", "shape", "RED")] and bool(r["reds"]), r) and ok
+
     for cid, sig in (("S26a", signal.SIGINT), ("S26b", signal.SIGTERM)):
         @case(cid)
         def _(cid=cid, sig=sig):
@@ -2267,7 +2338,7 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
         r = s.run("S49-all-commands", lite_green, lite=True, mode="manifest")
         seen = dict(re.findall(r"^FM LOG selftest (\S+) manifest argv=(\d+)$", r["err"], re.M))
         ok = check("S49 五个审计入口 argv 恒短、拒绝畸形清单", r["rc"] == 0 and
-                   seen == {"headers": "4", "shape-plan": "4", "shape-closure": "4", "shape": "4", "env": "6"}, r)
+                   seen == {"headers": "4", "shape-plan": "4", "shape-closure": "4", "shape": "6", "env": "6"}, r)
         r = s.run("S49-over-argmax", lite_green, lite=True, mode="manifest-large")
         good = r["rc"] == 1 and r["pairs"] == {("IMPORT_CLOSURE", "formal_math/ChanChallenge/Last.lean:2")} and \
             "经 Chan.Defs.Deep 间接导入 Std.Data" in r["out"] and last_step(r) == "headers"
@@ -3026,24 +3097,46 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             ok = check(f"S78c {label}：第 2 步 PACKAGES", fetch_package_fault(r, "必须是 git 类型且 rev"), r) and ok
         return ok
 
+    def nested_cache_sentinels(pkg, subdir=""):
+        active = Path(pkg, subdir, ".lake")
+        for path in (Path(pkg, ".lake", "packages", "nested", ".git", "config"),
+                     active / "packages/nested/.git/config", active / "build/ir/fm-fixture/.git/config",
+                     active / "build/ir/fm-fixture/keep", active / "build/fm-metadata/.git",
+                     active / "unrelated.txt"):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("FM_SELFTEST_CACHE_SENTINEL")
+
     @case("S78d")
     def _():
         packages = s.workdir("S78d-pkgs")
         pkg = os.path.join(packages, "batteries")
-        pin = dependency_fixture(pkg, {"nested/lakefile.toml": b'name = "batteries"\n',
-                                       "nested/Batteries.lean": b"module\n"}, subdir="nested", links={"alias": "nested"})
-        cases = (({**pin, "rev": pin["rev"].upper()}, ""),
-                 ({**pin, "subDir": "nested/../nested"}, "必须是包内的相对路径"),
-                 ({**pin, "subDir": os.path.join(pkg, "nested")}, "必须是包内的相对路径"),
-                 ({**pin, "subDir": "alias"}, "subDir 不允许符号链接"))
-        ok = True
-        for candidate, detail in cases:
-            head = dependency_head(candidate)
-            r = s.run("S78d-subdir", head, base=head, lite=True, packages=packages, extra=["--until", "2"])
-            good = fetch_package_fault(r, detail) if detail else (
-                r["rc"] == 2 and not r["faults"] and not r["reds"] and last_step(r) == "fetch" and
-                "1 个依赖缓存 HEAD 匹配清单" in r["out"] and "FM RESULT PARTIAL" in r["out"])
-            ok = check(f"S78d subDir 与 OID 大小写：{detail or '取料绿'}", good, r) and ok
+        project = Path(pkg, "nested")
+        module = "Batteries.NestedProject"
+        pin = dependency_fixture(pkg, {
+            "nested/lakefile.toml": b'name = "batteries"\n[[lean_lib]]\nname = "Batteries"\n',
+            "nested/lake-manifest.json": json.dumps({**json.loads(LITE_MANIFEST), "name": "batteries"}).encode(),
+            "nested/Batteries/NestedProject.lean": b"module\npublic section\ndef r23NestedProject : Nat := 7\n",
+        }, subdir="nested", links={"alias": "nested"})
+        dependency_build(str(project), module)
+        nested_cache_sentinels(pkg, "nested")
+        source = f"module\npublic import {module}\nexample : Nat := r23NestedProject\n".encode()
+        upper = dependency_head({**pin, "rev": pin["rev"].upper()})
+        upper_result = s.run("S78d-uppercase-fetch", upper, base=upper, lite=True, packages=packages,
+                             extra=["--until", "2"])
+        ok = check("S78d 取料接受大写 OID", upper_result["rc"] == 2 and not upper_result["faults"] and
+                   upper_result["steps"][-1:] == [("2", "fetch", "GREEN")] and
+                   "FM RESULT PARTIAL" in upper_result["out"], upper_result)
+        r = r19_shape("S78d-subdir-full", packages, pin, module, source=source, mode="nested-cache-view", full=True)
+        observed = set(re.findall(r"^FM LOG package-view (.+)$", r["err"], re.M))
+        ok = check("S78d subDir 真实缓存导入、构建、环境审计全绿，嵌套 Git 全部 ENOENT",
+                   r["rc"] == 0 and "1 个外部模块通过 Lake 只读缓存核验" in r["out"] and
+                   observed == {"cache-env", "cache-query", "shape-plan", "shape-closure", "shape", "build", "env"},
+                   r, str(sorted(observed))) and ok
+        for subdir, detail in (("nested/../nested", "必须是包内的相对路径"),
+                               (str(project), "必须是包内的相对路径"), ("alias", "subDir 不允许符号链接")):
+            head = dependency_head({**pin, "subDir": subdir})
+            r = s.run("S78d-invalid-subdir", head, base=head, lite=True, packages=packages, extra=["--until", "2"])
+            ok = check(f"S78d subDir 校验：{detail}", fetch_package_fault(r, detail), r) and ok
         return ok
 
     def shape_dependency_case(case_id, packages, pin, module, expected):
@@ -3453,6 +3546,7 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             item = Path(pkg, rel)
             item.parent.mkdir(parents=True, exist_ok=True)
             item.write_text("ignored\n")
+        nested_cache_sentinels(pkg)
         Path(pkg, ".git", "FETCH_HEAD").write_text("FM_SELFTEST_LOCAL_FETCH")
         dependency_git(pkg, "config", "http.extraheader", "FM_SELFTEST_LOCAL_SECRET")
         secret_dir = Path(packages, "unlisted_secret")
@@ -3702,10 +3796,60 @@ lean_lib Batteries where
         r = r19_shape("S98-sidecars", packages, pin, module, mode="package-sidecar", full=True,
                       env={"FM_SELFTEST_SIDECARS": json.dumps([hashes, absent])})
         seen = set(re.findall(r"^FM LOG package-sidecar (.+)$", r["err"], re.M))
-        return check("S98 只读 Lake 原生重放：全新与脏 .hash 用合成值，不匹配与其余忽略项为 ENOENT",
-                     r["rc"] == 0 and seen == {"cache-query", "shape", "build", "env"} and
+        return check("S98 零复制与只读重放：基文件直接只读挂载，匹配 .hash 用合成值，其余忽略项为 ENOENT",
+                     r["rc"] == 0 and seen == {"zero-copy", "cache-query", "shape", "build", "env"} and
                      host_before == snapshot(pkg) and (pkg / "dirty/lock.txt.hash").read_bytes() == b"ignored host bytes",
                      r, str(sorted(seen)))
+
+    @case("S99")
+    def _():
+        packages = s.workdir("S99-pkgs")
+        trace = json.dumps({"outputs": "0" * 16 + ".art"}).encode()
+        size = 96
+        pins = [dependency_fixture(os.path.join(packages, name), {
+            "lakefile.toml": f'name = "{name}"\n'.encode(), "Fixture.lean": b"module\n",
+            "seed": b"x" * size, "seed.trace": trace,
+        }) for name in ("fixtureA", "fixtureB")]
+        files = {**s.lite_files, "formal_math/lake-manifest.json": dependency_manifest(*pins)}
+        head = s.repo.commit(files)
+        total = 2 * (size + len(trace))
+        ok = True
+        for file_limit, total_limit, detail in ((size - 1, total, "单文件超过"),
+                                                (size, total - 1, "累计超过"), (size, total, None)):
+            r = s.run("S99-hash-budget", head, base=head, lite=True, packages=packages, keep=True,
+                      extra=["--until", "2"], mode=f"hash-budget:{file_limit}:{total_limit}")
+            try:
+                good = (fetch_package_fault(r, detail) if detail else
+                        r["rc"] == 2 and not r["faults"] and last_step(r) == "fetch" and "FM RESULT PARTIAL" in r["out"])
+                good = good and not any(Path(r["work"]).glob("hash-input-*"))
+                ok = check(f"S99 单文件 {file_limit} B、跨包累计 {total_limit} B：{detail or '恰达预算放行'}",
+                           good, r) and ok
+            finally:
+                rmtree(r["work"])
+        return ok
+
+    @case("S100")
+    def _():
+        packages, _, _, module, pin, _ = r19_cache("S100")
+        r = r19_shape("S100-shared-verified", packages, pin, module, full=True, keep=True)
+        try:
+            trusted = Path(r["work"], "trusted")
+            shared = trusted / "shape-verified.json"
+            groups = sorted(trusted.glob("shape-group-*-manifest.json"))
+            payloads = [json.loads(p.read_bytes()) for p in groups]
+            shared_data = json.loads(shared.read_bytes()) if shared.exists() else {}
+            shape_json = set(trusted.glob("shape-*.json"))
+            plan_json = {p for p in shape_json if p.name.startswith(("shape-plan-", "shape-closure-"))}
+            good = (r["rc"] == 0 and len(groups) >= 2 and set(shared_data) == {module} and
+                    shared_data[module].endswith("/Batteries/R19Fixture.olean") and
+                    shared.stat().st_mode & 0o777 == 0o444 and
+                    shape_json == {*groups, *plan_json, shared} and
+                    all(set(value) == {"libs", "files"} and value["files"] for value in payloads) and
+                    {lib for value in payloads for lib in value["libs"] if lib == module} == {module})
+            return check("S100 多分组只写一份只读 verified；每组只携带本组 libs 与 files", good, r,
+                         f"{len(groups)} 组，核验映射 {len(shared_data)} 条")
+        finally:
+            rmtree(r["work"])
 
     @case("S81")
     def _():
@@ -4821,6 +4965,15 @@ print(scan(sys.argv[2], ".olean"))
             rmtree(work)
 
     cases.append(("U20", u20))
+
+    def u21():
+        script = os.path.join(os.path.dirname(FM), "tests", "test_fm_env.sh")
+        p = subprocess.run(["/bin/bash", script], capture_output=True, stdin=subprocess.DEVNULL)
+        r = dict(rc=p.returncode, reds=set(), faults=[], out=p.stdout.decode(), err=p.stderr.decode())
+        return check("U21 fm_env 拒绝真实跨卷目录（Linux 用户与挂载命名空间）",
+                     p.returncode == 0 and "真实跨卷模块挂载被拒绝" in r["out"], r)
+
+    cases.append(("U21", u21))
     return cases
 
 
@@ -4866,10 +5019,12 @@ def _elab_consistency(s, work, ctx):
     for name, (rev, subdir, config, _) in ctx.manifest_packages.items():
         host = os.path.join(ctx.packages, name)
         ignores = runner["check_package_links"](host)
-        tracked = runner["check_package_revision"](ctx, host, rev, ignores)
+        project = runner["package_project"](host, subdir)
+        cache_rel = runner["package_cache_relative"](host, project)
+        tracked = runner["check_package_revision"](ctx, host, rev, ignores, cache_rel)
         ctx.package_sidecars[name] = sidecars = runner["package_sidecars"](ctx, host, tracked)
-        ctx.package_views[name] = runner["package_view"](host, tracked, sidecars)
-        sources, dynamic = runner["package_source_layout"](ctx, name, subdir, config)
+        ctx.package_views[name] = runner["package_view"](host, tracked, cache_rel, sidecars)
+        sources, dynamic = runner["package_source_layout"](ctx, project, host, config)
         ctx.package_sources.extend(sources)
         ctx.package_dynamic.extend(dynamic)
     deadline = time.monotonic() + runner["TIMEOUT"]["shape"]
@@ -4901,12 +5056,13 @@ def _elab_consistency(s, work, ctx):
             groups.setdefault(tuple(row[3]), []).append((row[2], row[1]))
     libraries = {lib for group in groups for lib in group}
     verified = runner["verify_shape_cache"](ctx, libraries, remaining)
+    verified_path = runner["write_manifest"](ctx, "count-verified.json", verified)
     discovered = runner["shape_source_paths"](ctx, libraries, remaining)
     parsed = {}
     for i, (libs_, items) in enumerate(groups.items()):
         env.update(runner["shape_source_env"](ctx, libs_, discovered))
-        args = s.manifest_args(ctx, f"count-shape-{i}", runner["shape_manifest"](libs_, items, verified))
-        argv = [auditor, "shape", *args]
+        args = s.manifest_args(ctx, f"count-shape-{i}", runner["shape_manifest"](libs_, items))
+        argv = [auditor, "shape", "--verified", verified_path, *args]
         for row in rows(argv, "shape", binds):
             if row[0] == "file":
                 parsed[row[1]] = row[3]
@@ -5024,8 +5180,8 @@ MUTANTS = [
     ("去掉模块数比对", RUNNER, [("if result[3] != want:", "if False:")], "S5a,S5f"),
     ("不核对判定、发现与退出码一致", RUNNER,
      [("(result[2] == \"red\") != bool(findings) or p.returncode != (1 if findings else 0)", "False")], "S5d,S5e"),
-    ("判红后继续跑下一步", RUNNER, [("            if reds:\n                return 1 if finish(",
-                              "            if reds and n == 7:\n                return 1 if finish(")], "S2,S6a"),
+    ("判红后继续跑下一步", RUNNER, [("            if reds:\n                if STATE",
+                              "            if reds and n == 7:\n                if STATE")], "S2,S6a"),
     ("第 6 步受信目录可见可写", RUNNER, [('("--ro-bind", launcher, "/fm_step6_exec.py")]',
        '("--ro-bind", launcher, "/fm_step6_exec.py"), ("--bind", ctx.trusted_dir, ctx.trusted_dir)]'),
       ('if build and (inside(ctx.trusted_dir, real) or inside(real, ctx.trusted_dir)):', 'if False:')],
@@ -5071,8 +5227,8 @@ MUTANTS = [
     ("建目录后不 chmod（R14）", RUNNER, [("    os.mkdir(path, mode)\n    os.chmod(path, mode)", "    os.mkdir(path, mode)")],
      "S30"),
     ("绿的结论不再要求标准输出都写出去了（R4）", RUNNER,
-     [('        if STATE["output"] is not None:\n            STATE["step"] = "output"',
-       '        if False:\n            STATE["step"] = "output"')], "S25"),
+     [('\n        if STATE["output"] is not None:\n            return output_fault()',
+       '\n        if False:\n            return output_fault()')], "S25"),
     ("R18 忽略标准错误日志写入失败", RUNNER,
      [('            if err is not None and STATE["output"] is None:\n                STATE["output"] = (2, err)',
        '            pass')], "S25"),
@@ -5219,7 +5375,8 @@ MUTANTS = [
      [('manifest_args(ctx, "shape-plan", [(mod, rel) for rel, mod in mod_of.items()])',
        '[x for rel, mod in mod_of.items() for x in (mod, rel)]')], "S49"),
     ("分组形状把库模块和文件放回 argv", RUNNER,
-     [('manifest_args(ctx, f"shape-group-{i}",\n                                         shape_manifest(libs, [(mod, rel) for rel, mod in files.items()], verified))',
+     [('["--verified", verified_path, *manifest_args(\n            ctx, f"shape-group-{i}", '
+       'shape_manifest(libs, [(mod, rel) for rel, mod in files.items()]))]',
        '[*libs, "--", *(x for rel, mod in files.items() for x in (mod, rel))]')], "S49"),
     ("环境层把模块放回 argv", RUNNER, [('*manifest_args(ctx, "env", ctx.modules)', '*ctx.modules')], "S49"),
     ("版本探针执行前不检查仓库重叠", RUNNER,
@@ -5562,6 +5719,32 @@ MUTANTS = [
        '        write_files(root, [(filename, expected.encode("ascii") + b"\\n")])')], "S98"),
     ("R22b .hash 时间戳不追上受跟踪文件", RUNNER,
      [('        os.utime(src, ns=(stamp, stamp))\n', '')], "S98"),
+    ("R23 闭包日志绕过写失败登记", RUNNER,
+     [('log("shape-closure", f"{len(seen)} 个模块（含工具链），{len(targets)} 个包缓存目标".encode())',
+       'emit(2, "LOG", "shape-closure", f"{len(seen)} 个模块（含工具链），{len(targets)} 个包缓存目标")')], "S25b"),
+    ("R23 只查缓存链接，不查真实目录设备号", "../scripts/fm_env.sh",
+     [("_fm_check_lake_devices && _fm_check_lake_links", "_fm_check_lake_links")], "U21"),
+    ("R23 依赖项目误用包根 .lake", RUNNER,
+     [('os.path.join(project, ".lake"), path', 'os.path.join(path, ".lake"), path')], "S78d"),
+    ("R23 不遮蔽 .lake/packages", RUNNER,
+     [('key == b".git" or (rel == cache_rel and key == b"packages")', 'key == b".git"')], "S78d,S89"),
+    ("R23 不遮蔽缓存内部任意层的 .git", RUNNER,
+     [('key == b".git" or (rel == cache_rel', '(not cache and key == b".git") or (rel == cache_rel')], "S78d,S89"),
+    ("R23 核验 .hash 前复制基文件到宿主", RUNNER,
+     [('            binds.append(("--ro-bind", src, f"/fm_hash/{i}"))',
+       '            shutil.copyfile(src, os.path.join(stage, str(i)))\n'
+       '            binds.append(("--ro-bind", os.path.join(stage, str(i)), f"/fm_hash/{i}"))')], "S98"),
+    ("R23 不限制待核验 .hash 单文件大小", RUNNER,
+     [('if size > PACKAGE_HASH_FILE_BYTES:', 'if False:')], "S99"),
+    ("R23 不限制待核验 .hash 的累计大小", RUNNER,
+     [('if ctx.package_hash_bytes > PACKAGE_HASH_TOTAL_BYTES:', 'if False:')], "S99"),
+    ("R23 每组重复落盘一份完整核验映射", RUNNER,
+     [('        ctx.auditor_args = ["--verified", verified_path, *manifest_args(',
+       '        group_copy = write_manifest(ctx, f"shape-verified-{i}.json", verified)\n'
+       '        ctx.auditor_args = ["--verified", group_copy, *manifest_args(')], "S100"),
+    ("R23 分组清单重复携带完整核验映射", RUNNER,
+     [('shape_manifest(libs, [(mod, rel) for rel, mod in files.items()]))]',
+       '{**shape_manifest(libs, [(mod, rel) for rel, mod in files.items()]), "verified": verified})]')], "S100"),
 ]
 
 
@@ -5584,6 +5767,10 @@ def mutants(packages, jobs, cases_filter=None):
                         "ChanExplore.lean"):
                 os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
                 shutil.copy2(os.path.join(FM, rel), os.path.join(root, rel))
+            for rel in ("scripts/fm_env.sh", "tests/test_fm_env.sh"):
+                dst = os.path.join(root, "..", rel)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(os.path.join(os.path.dirname(FM), rel), dst)
             for sub in ("runner", "precheck", "auditor") + SKELETON_FIXTURES:
                 shutil.copytree(os.path.join(VERIFICATION, sub), os.path.join(root, "verification", sub),
                                 ignore=shutil.ignore_patterns(".lake", "__pycache__"))

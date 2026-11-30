@@ -83,6 +83,8 @@ STDOUT_LIMIT = 64 * 1024 * 1024
 STDERR_LIMIT = 64 * 1024 * 1024
 LAKE_QUERY_ARG_BYTES = 32 * 1024
 PACKAGE_MOUNT_LIMIT = 2048
+PACKAGE_HASH_FILE_BYTES = 16 * 1024 * 1024
+PACKAGE_HASH_TOTAL_BYTES = 128 * 1024 * 1024
 MAX_SEGMENT_BYTES = 255
 MAX_REL_PATH_BYTES = 1024
 PIPE_CHUNK_BYTES = 64 * 1024
@@ -173,7 +175,10 @@ def emit(fd, kind, *fields):
         parts = [safe(f) for f in fields[:-1]] + [safe(fields[-1], spaces=True)] if fields else []
         data = ("FM %s %s\n" % (kind, " ".join(parts))).encode("utf-8")
         while data:
-            data = data[os.write(fd, data):]
+            written = os.write(fd, data)
+            if not written:
+                raise OSError(errno.EIO, "写入未推进")
+            data = data[written:]
     except Exception as e:  # noqa: BLE001  输出函数自身失败也只能记下来
         return e
 
@@ -963,6 +968,7 @@ def open_package_snapshot(ctx, packages):
     ctx.package_fds, ctx.package_dirs, ctx.package_files = [], {}, {}
     ctx.package_search_dirs, ctx.package_views = {}, {}
     ctx.package_sidecars = {}
+    ctx.package_hash_bytes = 0
     ctx.package_tree_count = 0
     path = ctx.packages
     try:
@@ -1198,7 +1204,7 @@ def package_git(ctx, path, *args, overlays=(), ok=(0,), tree=False):
     return p.returncode, bytes(p.stdout)
 
 
-def check_package_blob(root, name, mode, oid, *, copy=None):
+def check_package_blob(root, name, mode, oid, *, copy=None, charge=None):
     path = os.path.join(os.fsencode(root), name)
     if any(part in (b"", b".", b"..", b".git") for part in name.split(b"/")):
         raise Fault("PACKAGES", name, "Git 跟踪路径不是包内工作树路径")
@@ -1218,8 +1224,15 @@ def check_package_blob(root, name, mode, oid, *, copy=None):
             opened = os.fstat(stream.fileno())
             if file_stamp(opened) != file_stamp(st) or not stat.S_ISREG(opened.st_mode):
                 raise Fault("PACKAGES", path, "Git 跟踪文件在读取前发生变化")
+            if charge is not None:
+                charge(path, st.st_size)
             digest.update(b"blob %d\0" % st.st_size)
-            for chunk in iter(lambda: stream.read(BLOB_CHUNK_BYTES), b""):
+            left = st.st_size
+            while left:
+                chunk = stream.read(min(left, BLOB_CHUNK_BYTES))
+                if not chunk:
+                    raise Fault("PACKAGES", path, "Git 跟踪文件在读取时缩短")
+                left -= len(chunk)
                 digest.update(chunk)
                 if copy is not None:
                     copy(chunk)
@@ -1230,7 +1243,7 @@ def check_package_blob(root, name, mode, oid, *, copy=None):
     return st
 
 
-def check_package_revision(ctx, path, rev, ignores):
+def check_package_revision(ctx, path, rev, ignores, cache_rel):
     def inspect(*args, **kwargs):
         return package_git(ctx, path, *args, **kwargs)
 
@@ -1270,8 +1283,11 @@ def check_package_revision(ctx, path, rev, ignores):
     # 只信任上面已比对 blob 的 .gitignore；不读 info/exclude 或 core.excludesFile。
     # 未跟踪的 .gitignore 仍在工作树枚举内，但不能用自己的规则把自己或其他项藏起来。
     overlays = [("--ro-bind", "/dev/null", os.path.join(PACKAGE_GIT_ROOT, os.fsdecode(rel))) for rel in ignores if rel not in tracked]
+    excludes = [b":!.lake"]
+    if cache_rel != b".lake":
+        excludes.append(b":(exclude,literal)" + cache_rel)
     _, changes = inspect(b"ls-files", b"--others", b"--exclude-per-directory=.gitignore",
-                         b"-z", b"--", b".", b":!.lake", overlays=overlays)
+                         b"-z", b"--", b".", *excludes, overlays=overlays)
     if changes:
         raise Fault("PACKAGES", path, "依赖包 Git 工作树在 .lake 之外有未跟踪文件")
     ctx.package_tree_count += count
@@ -1291,7 +1307,15 @@ def main (args : List String) : IO Unit := do
 """
 
 
-def package_hash_claims(path, tracked):
+def charge_package_hash(ctx, path, size):
+    if size > PACKAGE_HASH_FILE_BYTES:
+        raise Fault("PACKAGES", path, "待核验的依赖 .hash 单文件超过 %d 字节上限" % PACKAGE_HASH_FILE_BYTES)
+    ctx.package_hash_bytes += size
+    if ctx.package_hash_bytes > PACKAGE_HASH_TOTAL_BYTES:
+        raise Fault("PACKAGES", path, "待核验的依赖 .hash 累计超过 %d 字节上限" % PACKAGE_HASH_TOTAL_BYTES)
+
+
+def package_hash_claims(path, tracked, charge):
     """只从钉选的普通文件对读取声明；非 Lake trace 或非单一 .art 输出不参与。"""
     regular = (b"100644", b"100755")
     for trace, (mode, oid) in tracked.items():
@@ -1304,7 +1328,7 @@ def package_hash_claims(path, tracked):
                 or sidecar in tracked):
             continue
         data = bytearray()
-        st = check_package_blob(path, trace, mode, oid, copy=data.extend)
+        st = check_package_blob(path, trace, mode, oid, copy=data.extend, charge=charge)
         try:
             value = strict_json(data, "PACKAGES", trace)
         except Fault:
@@ -1315,11 +1339,16 @@ def package_hash_claims(path, tracked):
 
 
 def package_sidecars(ctx, path, tracked):
-    claims = list(package_hash_claims(path, tracked))
+    def charge(src, size):
+        charge_package_hash(ctx, src, size)
+
+    claims = []
+    for claim in package_hash_claims(path, tracked, charge):
+        if len(claims) >= PACKAGE_MOUNT_LIMIT:
+            raise Fault("PACKAGES", path, "待核验的依赖 .hash 超过挂载数量上限")
+        claims.append(claim)
     if not claims:
         return {}
-    if len(claims) > PACKAGE_MOUNT_LIMIT:
-        raise Fault("PACKAGES", path, "待核验的依赖 .hash 超过挂载数量上限")
     if not hasattr(ctx, "package_hash_prefix"):
         pin = read(os.path.join(ctx.audited, "lean-toolchain"))
         ctx.package_hash_prefix = getattr(ctx, "prefix", None) or resolve_toolchain(pin, ctx.repo_paths)
@@ -1329,17 +1358,14 @@ def package_sidecars(ctx, path, tracked):
     with tempfile.TemporaryDirectory(prefix="hash-input-", dir=ctx.workdir) as stage:
         write_files(stage, [("Check.lean", PACKAGE_HASH_CHECK.encode())])
         checked = []
+        # 只挂钉选基文件，不复制依赖字节、不挂宿主 .hash，也不执行依赖的 Lake 配置。
+        binds = [("--ro-bind", os.path.join(stage, "Check.lean"), "/fm_hash/Check.lean")]
         for i, (base, _, _, _, _) in enumerate(claims):
+            src = os.path.join(path, os.fsdecode(base))
             digest = hashlib.sha256()
-            with open(os.path.join(stage, str(i)), "xb") as stream:
-                def copy(chunk):
-                    digest.update(chunk)
-                    stream.write(chunk)
-
-                base_st = check_package_blob(path, base, *tracked[base], copy=copy)
+            base_st = check_package_blob(path, base, *tracked[base], copy=digest.update, charge=charge)
             checked.append((base_st, digest.digest()))
-        # Lean 只读运行器物化、已比对 Git OID 的字节；不接触宿主 .hash，也不运行依赖的 Lake 配置。
-        binds = [("--ro-bind", stage, "/fm_hash")]
+            binds.append(("--ro-bind", src, f"/fm_hash/{i}"))
         if getattr(ctx, "prefix", None) != prefix:
             binds.append(("--ro-bind", prefix, prefix))
         p = sandbox(ctx, [os.path.join(prefix, "bin", "lean"), "--run", "/fm_hash/Check.lean",
@@ -1378,33 +1404,67 @@ def split_package_ancestors(split, rel):
         rel = rel.rpartition(b"/")[0]
 
 
-def package_view(path, tracked, sidecars=()):
-    """差异只影响其父目录链；其余已验证干净的子树可以整棵只读挂入。"""
+def excluded_package_path(rel, omitted):
+    while rel:
+        if rel in omitted:
+            return True
+        rel = rel.rpartition(b"/")[0]
+    return False
+
+
+def package_cache_relative(path, project):
+    return os.fsencode(os.path.relpath(os.path.join(project, ".lake"), path))
+
+
+def package_view(path, tracked, cache_rel, sidecars=()):
+    """差异只影响其父目录链；其余已核验干净的子树可整棵只读挂入。"""
     children = defaultdict(dict)
     for rel, (mode, _) in tracked.items():
         parent, _, name = rel.rpartition(b"/")
         children[parent][name] = mode
-    if os.path.lexists(os.path.join(path, ".lake")):
-        children[b""][b".lake"] = b"cache"
     split, omitted = set(), set()
-    stack = [b""]
+    root = os.fsencode(path)
+    stack = [(b"", False)]
     while stack:
-        rel = stack.pop()
-        with os.scandir(os.path.join(os.fsencode(path), rel)) as entries:
+        rel, cache = stack.pop()
+        with os.scandir(os.path.join(root, rel)) as entries:
             for entry in entries:
-                if not rel and entry.name in (b".lake", b".git"):
-                    continue
+                key = entry.name.lower()
                 item = rel + b"/" + entry.name if rel else entry.name
+                directory = entry.is_dir(follow_symlinks=False)
                 mode = children[rel].get(entry.name)
+                if key == b".git" or (rel == cache_rel and key == b"packages"):
+                    mode = None
+                elif item == cache_rel:
+                    if not directory:
+                        raise Fault("PACKAGES", item, "依赖项目 .lake 必须是真实目录")
+                    # 逐个挂载缓存子项，从不绑定整棵 .lake（含未来出现的 packages）。
+                    split_package_ancestors(split, item)
+                    mode = b"cache"
+                elif key == b".lake":
+                    mode = None
+                elif cache:
+                    # 保留 build、config 及自定义缓存目录；缓存根的文件仅接受 Lake 产物。
+                    if rel != cache_rel or directory or entry.is_symlink() or key.endswith(
+                            (b".olean", b".olean.private", b".olean.server", b".ilean", b".trace", b".hash",
+                             b".ir", b".ir.sig")):
+                        mode = b"40000" if directory else b"cache-file"
+                    else:
+                        mode = None
                 if mode is None:
-                    # Git 已拒绝所有未被钉选规则忽略的文件；Git 不跟踪空目录，也不挂入。
-                    # 整个目录被排除时只记录其前缀，不逐个记录被遮住的后代。
+                    children[rel].pop(entry.name, None)
+                    # 被排除的目录只记录前缀，不逐个记录后代。
                     omitted.add(item)
                     split_package_ancestors(split, rel)
-                elif mode == b"40000":
-                    stack.append(item)
+                else:
+                    children[rel][entry.name] = mode
+                    if mode in (b"40000", b"cache"):
+                        stack.append((item, cache or mode == b"cache"))
     for rel in sidecars:
         parent, _, name = rel.rpartition(b"/")
+        if excluded_package_path(parent, omitted):
+            continue
+        omitted.discard(rel)  # 合成值取代同名、未跟踪的宿主 .hash。
         split_package_ancestors(split, parent)
         children[parent][name] = b"sidecar"
     return children, split, omitted
@@ -1491,9 +1551,10 @@ def visible_package_source(ctx, path):
     name, _, rel = os.path.relpath(path, ctx.packages).partition(os.sep)
     if not rel:
         return name in ctx.package_views
-    parent, _, child = os.fsencode(rel).rpartition(b"/")
-    children, _, _ = ctx.package_views[name]
-    return child in children.get(parent, ())
+    rel = os.fsencode(rel)
+    parent, _, child = rel.rpartition(b"/")
+    children, _, omitted = ctx.package_views[name]
+    return child in children.get(parent, ()) and not excluded_package_path(rel, omitted)
 
 
 def toml_source_dirs(path, config):
@@ -1567,9 +1628,11 @@ def check_package_roots(caches):
             raise Fault("PACKAGES", path, "无法检查依赖缓存顶层：%s" % type(e).__name__) from e
 
 
-def package_source_layout(ctx, name, subdir, config_file):
-    boundary = os.path.join(ctx.packages, name)
-    path = boundary if subdir is None else package_path(boundary, boundary, subdir, "subDir", no_links=True)
+def package_project(path, subdir):
+    return path if subdir is None else package_path(path, path, subdir, "subDir", no_links=True)
+
+
+def package_source_layout(ctx, path, boundary, config_file):
     try:
         config = package_path(path, path, config_file, "configFile")
     except FileNotFoundError as e:
@@ -1596,10 +1659,12 @@ def check_packages(ctx, packages):
         try:
             ignores = check_package_links(path)
             package_git_layout(path)
-            tracked = check_package_revision(ctx, path, rev, ignores)
+            project = package_project(path, subdir)
+            cache_rel = package_cache_relative(path, project)
+            tracked = check_package_revision(ctx, path, rev, ignores, cache_rel)
             ctx.package_sidecars[name] = sidecars = package_sidecars(ctx, path, tracked)
-            ctx.package_views[name] = package_view(path, tracked, sidecars)
-            dirs, scanned = package_source_layout(ctx, name, subdir, config_file)
+            ctx.package_views[name] = package_view(path, tracked, cache_rel, sidecars)
+            dirs, scanned = package_source_layout(ctx, project, path, config_file)
             sources.extend(dirs)
             dynamic.extend(scanned)
             write_package_stub(ctx, name, rev, url)
@@ -1856,12 +1921,15 @@ def step_auditor(ctx):
     return [], "binary=%s sha256=%s" % (ctx.auditor, digest)
 
 
-def manifest_args(ctx, name, value):
-    filename = name + "-manifest.json"
+def write_manifest(ctx, filename, value):
     write_files(ctx.trusted_dir, [(filename, json.dumps(value, separators=(",", ":")).encode())])
     path = os.path.join(ctx.trusted_dir, filename)
     os.chmod(path, 0o444)
-    return ["--manifest", path]
+    return path
+
+
+def manifest_args(ctx, name, value):
+    return ["--manifest", write_manifest(ctx, name + "-manifest.json", value)]
 
 
 def run_auditor(ctx, command, binds, env, timeout, *, header_budget=None, shape_budget=None, shape_files=None,
@@ -2383,7 +2451,7 @@ def shape_cache_targets(ctx, modules, remaining):
     if "Init" not in seen:
         raise Fault("AUDITOR_OUTPUT", "shape-closure", "闭包缺隐式工具链导入")
     ctx.shape_closure_count = len(seen)
-    emit(2, "LOG", "shape-closure", f"{len(seen)} 个模块（含工具链），{len(targets)} 个包缓存目标")
+    log("shape-closure", f"{len(seen)} 个模块（含工具链），{len(targets)} 个包缓存目标".encode())
     return targets
 
 
@@ -2452,8 +2520,8 @@ def shape_source_env(ctx, libs, discovered):
     return env
 
 
-def shape_manifest(libs, files, verified):
-    return {"libs": libs, "files": files, "verified": verified}
+def shape_manifest(libs, files):
+    return {"libs": libs, "files": files}
 
 
 def step_shape(ctx):
@@ -2490,14 +2558,15 @@ def step_shape(ctx):
         raise Fault("AUDITOR_OUTPUT", "shape-plan", "分组行与请求的文件不一一对应")
     libraries = {lib for libs in groups for lib in libs}
     verified = verify_shape_cache(ctx, libraries, remaining)
+    verified_path = write_manifest(ctx, "shape-verified.json", verified)
     check_package_snapshot(ctx)
     discovered = shape_source_paths(ctx, libraries, remaining)
     budget, reds, seen, commands = ShapeBudget(), [], set(), 0
     for i, (libs, paths) in enumerate(sorted(groups.items())):
         env.update(shape_source_env(ctx, libs, discovered))
         files = {rel: mod_of[rel] for rel in paths}
-        ctx.auditor_args = manifest_args(ctx, f"shape-group-{i}",
-                                         shape_manifest(libs, [(mod, rel) for rel, mod in files.items()], verified))
+        ctx.auditor_args = ["--verified", verified_path, *manifest_args(
+            ctx, f"shape-group-{i}", shape_manifest(libs, [(mod, rel) for rel, mod in files.items()]))]
         try:
             findings, rows = run_auditor(ctx, "shape", binds, env, remaining(), shape_budget=budget, shape_files=files)
         except Fault:
@@ -3308,6 +3377,12 @@ def main(argv, steps=STEP_FUNCS, start=1):
         emit(2, "FAULT", "output", "OUTPUT", "stdout", "结果行写不出")
         return 2
 
+    def output_fault():
+        STATE["step"] = "output"
+        fd, err = STATE["output"]
+        return fault(Fault("OUTPUT", "stdout" if fd == 1 else "stderr",
+                           "前面有输出行写不出：%s" % type(err).__name__))
+
     ctx = None
     try:
         ctx = prepare(argv)
@@ -3337,12 +3412,11 @@ def main(argv, steps=STEP_FUNCS, start=1):
                 out("RED", name, code, obj, msg)
             out("STEP", n, name, "RED" if reds else "GREEN", "%.1fs" % (time.monotonic() - began), note)
             if reds:
+                if STATE["output"] is not None:
+                    return output_fault()
                 return 1 if finish("RED", "第 %d 步 %s 判红，后面的步骤没有跑" % (n, name)) else lost()
         if STATE["output"] is not None:
-            STATE["step"] = "output"
-            fd, err = STATE["output"]
-            return fault(Fault("OUTPUT", "stdout" if fd == 1 else "stderr",
-                               "前面有输出行写不出：%s" % type(err).__name__))
+            return output_fault()
         return 0 if finish("GREEN", "七步全绿") else lost()
     except Fault as f:
         return fault(f)

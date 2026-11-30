@@ -9,7 +9,7 @@ import Auditor.Headers
 
 * `shape-plan <模块> <路径> ...`：只解析文件头，按 Lean 模块制的导入规则算出每个文件在真实构建里会加载的
   库模块集合（直接导入全部算；经被审模块传下来的只算 `public import`），供运行脚本按集合分组。
-* `shape <库模块>... -- <模块> <路径> ...`：一个进程只加载这一组库导入的环境（钉选库，不加载任何被审模块），
+* `shape --verified <本轮核验清单> --manifest <分组清单>`：只加载这一组钉选库，不加载任何被审模块。
   逐条解析命令；只把作用域命令（`namespace`、`section`、`end`、`open`）交给 Lean 处理以维持解析状态，
   声明、项、战术一律不精化。每条命令的语法树过白名单与禁用清单。
 -/
@@ -503,29 +503,32 @@ public def closure (args : List String) : IO UInt32 := do
   return 0
 
 /--
-`shape <库模块>... -- <模块> <路径> ...`：每个文件一行 `["file", 路径, 模块, 命令数]`；每个派生目标类语法节点
+形状审计：分组清单通过 `--manifest` 传入，闭包核验表通过 `--verified` 共用。
+仅工具链手工调试可用 `shape <库模块>... -- <模块> <路径> ...`。每个文件一行 `["file", 路径, 模块, 命令数]`；每个派生目标类语法节点
 一行 `["derive", 路径, 模块, 起行, 起列, 止行, 止列]`；发现一行 `["finding", "shape", 路径, 行号, 红码, 说明]`；
 最后 `["result", "shape", 判定, 文件数]`。依赖缓存故障只写 `["fault", "shape", "PACKAGES", 说明]` 并退 2。
 -/
 public unsafe def shape (args : List String) : IO UInt32 := do
   let (libs, files, verified) ← match args with
-    | ["--manifest", file] => do
+    | ["--verified", shared, "--manifest", file] => do
       let value ← FM.readManifest file
-      let bad := IO.userError "形状清单需要 libs、files、verified 三个字段"
+      let bad := IO.userError "形状分组清单只接受 libs 和 files"
       let .ok obj := value.getObj? | throw bad
       let .ok libs := value.getObjVal? "libs" | throw bad
       let .ok files := value.getObjVal? "files" | throw bad
-      let .ok paths := value.getObjVal? "verified" >>= Json.getObj? | throw bad
-      unless obj.toList.length == 3 do throw bad
+      unless obj.toList.length == 2 do throw bad
       let libs := (← FM.manifestStrings libs).toList
+      let badPaths := IO.userError "形状核验清单必须由非空模块名映射到绝对路径"
+      let .ok paths := (← FM.readManifest shared).getObj? | throw badPaths
       let mut verified : Std.HashMap String String := {}
       for (name, json) in paths.toList do
-        let .ok path := json.getStr? | throw bad
-        unless !name.isEmpty && path.startsWith "/" do throw bad
+        let .ok path := json.getStr? | throw badPaths
+        unless !name.isEmpty && path.startsWith "/" do throw badPaths
         verified := verified.insert name path
       pure (libs, ← FM.manifestFiles files, verified)
     | _ => do
-      if args.contains "--manifest" then throw (IO.userError "--manifest 只接受一个文件")
+      if args.contains "--manifest" || args.contains "--verified" then
+        throw (IO.userError "形状审计需要 --verified <核验清单> --manifest <分组清单>")
       let (libs, rest) := args.span (· != "--")
       if rest.isEmpty then throw (IO.userError "shape 缺少 --")
       pure (libs, ← FM.fileArgs (rest.drop 1), {})

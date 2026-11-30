@@ -124,15 +124,34 @@ _fm_on_store() {
   physical=${physical%$'\n.'}
   _fm_plain_path "$physical" || return 1
   case "$physical" in "$store_real"/*) ;; *) return 1 ;; esac
-  device=$(/usr/bin/stat -f %d "$physical") || return 1
+  device=$(/usr/bin/stat "$stat_flag" %d "$physical") || return 1
   [ "$device" = "$store_dev" ]
+}
+
+_fm_check_lake_devices() {
+  # -xdev 不进入子挂载，但仍会检查挂载点本身；stat 批量读取，不跟随链接。
+  # 路径始终以独立参数传递，stat 的输出只有设备号，不会裁掉路径尾部字节。
+  /usr/bin/find "$target" -xdev -type d -exec /bin/sh -c '
+    expected=$1 flag=$2
+    shift 2
+    devices=$(/usr/bin/stat "$flag" %d "$@") || exit 1
+    for entry; do
+      IFS= read -r device || exit 1
+      if [ "$device" != "$expected" ]; then
+        printf "FM: AgentStorage 缓存目录含跨卷挂载点：%s\n" "$entry" >&2
+        exit 1
+      fi
+    done <<EOF
+$devices
+EOF
+  ' fm-stat "$store_dev" "$stat_flag" {} +
 }
 
 _fm_check_lake_links() (
   # 不跟随 find 遇到的链接；逐个核对其物理目标，遍历失败也不放行。
   set -o pipefail
   local link
-  /usr/bin/find "$target" -type l -print0 |
+  /usr/bin/find "$target" -xdev -type l -print0 |
     while IFS= read -r -d '' link; do
       case "$link" in
         "$target"/[Bb][Uu][Ii][Ll][Dd]|"$target"/[Bb][Uu][Ii][Ll][Dd]/*)
@@ -150,7 +169,7 @@ _fm_check_lake_links() (
 _fm_setup() {
   local script=$1 root lake store target actual version hash pin ver elan_home elan_bin tc_bin
   local rest part physical new_path tmp_dir private_tmp= CDPATH=
-  local volume store_real store_dev system_dev entry parent
+  local volume store_real store_dev system_dev entry parent platform stat_flag
   local -a forbidden
   for entry in "$script" "$PWD" "${PATH:-}" "${FM_TMPDIR:-}" "${TMPDIR:-}"; do
     if ! _fm_plain_path "$entry"; then
@@ -194,13 +213,18 @@ _fm_setup() {
   esac
   lake=$root/formal_math/.lake
   target=
-  case $(/usr/bin/uname -s) in
+  platform=$(/usr/bin/uname -s) || return 1
+  case "$platform" in
+    Darwin) stat_flag=-f ;;
+    Linux) stat_flag=-c ;;
+  esac
+  case "$platform" in # 平台布局
     Darwin)
       volume=/Volumes/AgentStorage
       if [ ! -d "$volume" ] || [ -L "$volume" ] ||
          ! store_real=$(_fm_real_dir "$volume" && printf '.') ||
-         ! store_dev=$(/usr/bin/stat -f %d "${store_real%$'\n.'}") ||
-         ! system_dev=$(/usr/bin/stat -f %d /System/Volumes/Data) ||
+         ! store_dev=$(/usr/bin/stat "$stat_flag" %d "${store_real%$'\n.'}") ||
+         ! system_dev=$(/usr/bin/stat "$stat_flag" %d /System/Volumes/Data) ||
          [ -z "$store_dev" ] || [ -z "$system_dev" ] || [ "$store_dev" = "$system_dev" ]; then
         printf '%s\n' 'FM: AgentStorage 未挂载在独立卷上。' >&2
         return 1
@@ -218,7 +242,7 @@ _fm_setup() {
           return 1
         fi
       done
-      if [ -e "$target" ] && ! _fm_check_lake_links; then
+      if [ -e "$target" ] && ! { _fm_check_lake_devices && _fm_check_lake_links; }; then
         return 1
       fi
       if [ -L "$lake" ] || [ -e "$lake" ]; then
@@ -360,10 +384,10 @@ _fm_setup() {
 }
 
 if _fm_setup "$_fm_script"; then
-  unset -f _fm_setup _fm_check_lake_links _fm_on_store _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_dir _fm_real_entry _fm_plain_path
+  unset -f _fm_setup _fm_check_lake_devices _fm_check_lake_links _fm_on_store _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_dir _fm_real_entry _fm_plain_path
   unset _fm_script
 else
-  unset -f _fm_setup _fm_check_lake_links _fm_on_store _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_dir _fm_real_entry _fm_plain_path
+  unset -f _fm_setup _fm_check_lake_devices _fm_check_lake_links _fm_on_store _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_dir _fm_real_entry _fm_plain_path
   unset _fm_script
   return 1
 fi

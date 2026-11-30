@@ -133,7 +133,7 @@ esac
 
 # 不依赖宿主 /home/workspace：把 Linux 分支的固定路径改写到夹具，使用真实权限检查。
 linux_script=$project/scripts/fm_env_linux_fixture.sh
-sed -e 's|^  case $(/usr/bin/uname -s) in$|  case Linux in|' \
+sed -e 's|^  case "\$platform" in # 平台布局$|  case Linux in|' \
     -e 's|/home/workspace|"$FM_TEST_WORKSPACE"|g' "$script" > "$linux_script"
 # TMPDIR 表面没有换行，但最近现存祖先的物理路径含换行；不能先 mkdir。
 (
@@ -186,10 +186,10 @@ volume_edit='s|^      volume=/Volumes/AgentStorage$|      volume=$FM_TEST_VOLUME
 if [[ $platform == Linux ]]; then
     fixture_volume=$temp/darwin-volume
     mkdir -p "$fixture_volume/fm/tmp"
-    sed -e "$volume_edit" -e 's|^  case $(/usr/bin/uname -s) in$|  case Darwin in|' \
+    sed -e "$volume_edit" -e 's|^  case "\$platform" in # 平台布局$|  case Darwin in|' \
         -e '/^      if \[ ! -d "\$volume" \]/,/^      fi$/c\
       store_real=$volume; store_dev=$(/usr/bin/stat -c %d "$volume")
-' -e 's|/usr/bin/stat -f %d|/usr/bin/stat -c %d|g' "$script" > "$darwin_script"
+' "$script" > "$darwin_script"
 else
     fixture_volume=$(mktemp -d /Volumes/AgentStorage/fm/tmp/fm-env-volume.XXXXXX)
     mkdir -p "$fixture_volume/fm/tmp"
@@ -309,3 +309,52 @@ if [[ $platform == Darwin ]]; then
         printf 'PASS macOS %s：拒绝换行后缀导致的另一处 .lake 目标，不修改既有链接或环境。\n' "$shell"
     done
 fi
+
+# 跨卷目录的路径末尾空格和换行都必须原样传给 stat。
+export FM_TEST_VOLUME=$fixture_volume
+target_name=${darwin_project##*/}-$(printf '%s' "$darwin_project" | /usr/bin/shasum -a 256 | /usr/bin/cut -c1-16)
+expected_lake=$FM_TEST_VOLUME/fm/lake/$target_name
+module=$expected_lake/build/lib/lean/Chan$' \n'
+mkdir -p "$module" "${module%$' \n'}"
+rm -- "$bad_lake"
+ln -s "$expected_lake" "$bad_lake"
+mount_probe='
+    unset FM_TMPDIR
+    export TMPDIR="$2/caller tmp" PATH="$2/caller-bin:$PATH"
+    before_tmp=$TMPDIR before_path=$PATH rc=0
+    source "$1" >"$2/mount.out" 2>"$2/mount.err" || rc=$?
+    expected=$(printf "FM: AgentStorage 缓存目录含跨卷挂载点：%s\n." "$3")
+    actual=$(cat "$2/mount.err" && printf ".")
+    if [ "$rc" != 1 ] || [ "$TMPDIR" != "$before_tmp" ] || [ "$PATH" != "$before_path" ] ||
+       [ "$actual" != "$expected" ]; then
+        cat "$2/mount.err" >&2
+        exit 1
+    fi
+'
+if [[ $platform == Darwin ]]; then
+    # Darwin 夹具只替换指定目录的 st_dev，取自另一真实卷，不要求挂载权限。
+    export FM_TEST_DEVICE_ENTRY=$module FM_TEST_STAT=$temp/stat-cross-volume
+    cat > "$FM_TEST_STAT" <<'STAT'
+#!/bin/sh
+flag=$1 format=$2
+shift 2
+for path; do
+    if [ "$path" = "$FM_TEST_DEVICE_ENTRY" ]; then path=/System/Volumes/Data; fi
+    /usr/bin/stat "$flag" "$format" "$path" || exit 1
+done
+STAT
+    chmod +x "$FM_TEST_STAT"
+    sed -e 's|/usr/bin/stat |"$FM_TEST_STAT" |g' "$darwin_script" > "$darwin_script.devices"
+    for shell in "${shells[@]}"; do
+        "$shell" -c "$mount_probe" fm-test "$darwin_script.devices" "$temp" "$module"
+        printf 'PASS macOS %s：跨卷设备号夹具被拒绝；路径尾字节和环境保持不变。\n' "$shell"
+    done
+else
+    # 挂载局限于夹具的用户与挂载命名空间，不改宿主卷或共享挂载。
+    /usr/bin/unshare -Ur -m /bin/bash -c '
+        mount -t tmpfs -o size=1m fm-cache-fixture "$1" || exit 1
+        exec /bin/bash -c "$2" fm-test "$3" "$4" "$1"
+    ' fm-mount "$module" "$mount_probe" "$darwin_script" "$temp"
+    printf 'PASS Linux Bash：真实跨卷模块挂载被拒绝；路径尾字节和环境保持不变。\n'
+fi
+[[ $(/usr/bin/readlink "$bad_lake") == "$expected_lake" ]]
