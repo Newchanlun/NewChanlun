@@ -243,14 +243,13 @@ class CatFileStream:
         if not oids:
             return found
         proc = self._start()
-        try:
-            proc.stdin.write(b"".join(o + b"\n" for o in oids))
-            proc.stdin.flush()
-            if close_stdin:
-                proc.stdin.close()
-        except OSError as e:
-            raise Fault("GIT", b"cat-file", "%s: %s" % (type(e).__name__, e.strerror))
         for oid in oids:
+            # 逐条写入单条 OID 并立即排空对应响应，避免小管道缓冲下与子进程互相阻塞。
+            try:
+                proc.stdin.write(oid + b"\n")
+                proc.stdin.flush()
+            except OSError as e:
+                raise Fault("GIT", b"cat-file", "%s: %s" % (type(e).__name__, e.strerror))
             line = proc.stdout.readline()
             if not line.endswith(b"\n"):
                 raise Fault("GIT", oid, "cat-file 输出无法解读或对象缺失")
@@ -267,6 +266,11 @@ class CatFileStream:
                 found[oid] = (kind, memoryview(raw)[:-1])
             else:
                 found[oid] = (kind, size)
+        if close_stdin:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
         return found
 
     def close(self, *, check_eof=True):

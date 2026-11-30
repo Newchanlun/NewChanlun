@@ -466,8 +466,11 @@ CASES = [
 
 
 def run(script, argv, env=RUN_ENV, py=(), **kw):
-    kw = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, **kw}
-    p = subprocess.run([sys.executable, "-I", *py, script, *argv], env=env, **kw)
+    kw = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "timeout": 30, **kw}
+    try:
+        p = subprocess.run([sys.executable, "-I", *py, script, *argv], env=env, **kw)
+    except subprocess.TimeoutExpired:
+        return 124, b"", b""
     return p.returncode, p.stdout, p.stderr
 
 
@@ -640,12 +643,23 @@ while args and args[0] in ("-c", "-C"):
 if args[:1] == ["merge-base"] or args[:2] in (["cat-file", "commit"], ["cat-file", "--batch"]):
     sys.exit("oversized commit reached history or body read")
 if args[:1] == ["cat-file"] and args[1].startswith("--batch-check"):
-    data = sys.stdin.buffer.read()
     oid = {rev.encode()!r}
-    p = subprocess.run([git, *argv], input=data, stdout=subprocess.PIPE)
-    sys.stdout.buffer.write(b"".join(oid + b" commit 1048577\\n" if line.startswith(oid + b" ") else line
-                                    for line in p.stdout.splitlines(keepends=True)))
-    sys.exit(p.returncode)
+    p = subprocess.Popen([git, *argv], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            break
+        p.stdin.write(line)
+        p.stdin.flush()
+        out = p.stdout.readline()
+        sys.stdout.buffer.write(oid + b" commit 1048577\\n" if out.startswith(oid + b" ") else out)
+        sys.stdout.buffer.flush()
+    p.stdin.close()
+    rest = p.stdout.read()
+    if rest:
+        sys.stdout.buffer.write(rest)
+        sys.stdout.buffer.flush()
+    sys.exit(p.wait())
 """)
     repo.old_git = git_fixture(tmp, "old-git", """\
 if argv[-1:] == ["--version"] and "-C" not in argv:
@@ -871,6 +885,31 @@ raise SystemExit(main(sys.argv[1:]))
     # 7 跳非祖先回溯：check_commits 用 1 次 meta，is_ancestor 复用 1 次 meta + 1 次 body（总共 <= 3 次，非 14 次）。
     expect("R33 线性祖先链复用常驻 cat-file 进程", got, 2, {"NOT_ANCESTOR"},
            chain_lines.count("meta") == 2 and chain_lines.count("body") == 1)
+    if sys.platform == "linux":
+        small_pipe = """\
+import fcntl, os, runpy, sys
+m = runpy.run_path(sys.argv[1])
+real_popen = m["subprocess"].Popen
+def tiny_popen(*a, **kw):
+    p = real_popen(*a, **kw)
+    for s in (p.stdin, p.stdout):
+        if s is not None:
+            try:
+                fcntl.fcntl(s.fileno(), 1031, 4096)
+            except OSError:
+                pass
+    return p
+m["subprocess"].Popen = tiny_popen
+oids = [o.encode() for o in sys.argv[3].split(",")]
+res = m["objects"](os.fsencode(sys.argv[2]), oids)
+assert len(res) == len(oids)
+"""
+        tree_oids = git(r, "ls-tree", "-r", "--object-only", repo.budget_head).decode().splitlines()
+        # 造足 >= 120 个不重复对象，确保整批输入与整批输出双双超过 4096 字节单页管道容量。
+        extra_oids = [repo.blob(f"pipe-{i}\n".encode()).decode() for i in range(120)]
+        pipe_oids = list(dict.fromkeys(tree_oids + extra_oids))[:120]
+        got_pipe = run(script, [r, ",".join(pipe_oids)], py=("-c", small_pipe), timeout=10)
+        results.append(("R34 小容量管道下批量 cat-file 交替读写不死锁", got_pipe[0] == 0, got_pipe))
     got = run(script, argv, env=repo.old_git)
     expect("R5 Git 2.29.9 被拒且不读取对象", got, 2, {"GIT_VERSION"}, b"old Git" not in got[2])
     expect("R8 直接引用可用", run(script, [r, "refs/heads/test-base", "HEAD", "proof/x"], env=repo.offline), 0, set())
