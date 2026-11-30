@@ -621,9 +621,9 @@ def build(tmp):
     os.makedirs(os.path.join(real_tree, b"sub"))
     shutil.copytree(repo.path, os.path.join(wrong_tree, b"work"))
     shutil.copytree(repo.path, os.path.join(real_tree, b"work"))
-    # wrong_tree/work 的 HEAD 指向红例（decl 改 proof），real_tree/work 的 HEAD 指向绿例（proof 改 Thm）。
-    git(os.path.join(wrong_tree, b"work"), "update-ref", "HEAD", heads["decl 改 proof 的路径"])
-    git(os.path.join(real_tree, b"work"), "update-ref", "HEAD", green)
+    # wrong_tree/work 的 HEAD 指向红例（proof 改 decl，在 proof/x 上判红），real_tree/work 的 HEAD 指向绿例（proof 改 Thm）。
+    git(os.path.join(wrong_tree, b"work"), "update-ref", "--no-deref", "HEAD", heads["proof 改 decl 的路径"])
+    git(os.path.join(real_tree, b"work"), "update-ref", "--no-deref", "HEAD", green)
     os.symlink(os.path.join(real_tree, b"sub"), os.path.join(wrong_tree, b"link"))
     repo.symlink_dotdot_work = os.path.join(wrong_tree, b"link", b"..", b"work")
     # 相对 gitfile：real_tree/submod/.git 写 gitdir: ../target.git（HEAD=绿例），wrong_tree/target.git（HEAD=红例）；
@@ -632,8 +632,8 @@ def build(tmp):
         os.path.join(wrong_tree, b"target.git"))
     git(os.path.dirname(repo.path), "clone", "--bare", "-q", os.path.join(real_tree, b"work"),
         os.path.join(real_tree, b"target.git"))
-    git(os.path.join(wrong_tree, b"target.git"), "update-ref", "HEAD", heads["decl 改 proof 的路径"])
-    git(os.path.join(real_tree, b"target.git"), "update-ref", "HEAD", green)
+    git(os.path.join(wrong_tree, b"target.git"), "update-ref", "--no-deref", "HEAD", heads["proof 改 decl 的路径"])
+    git(os.path.join(real_tree, b"target.git"), "update-ref", "--no-deref", "HEAD", green)
     real_submod = os.path.join(real_tree, b"submod")
     os.makedirs(real_submod)
     with open(os.path.join(real_submod, b".git"), "wb") as f:
