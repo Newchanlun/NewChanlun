@@ -1208,3 +1208,49 @@ def test_r154_cliproxy_build_reads_patch_once_and_pipes_same_bytes(monkeypatch, 
     assert patch_kw.get("input") == patch_v1
     want_rev = f"PATCH_REV=preflight-v2-{hashlib.sha256(patch_v1).hexdigest()[:12]}"
     assert want_rev in docker_cmd
+
+
+def test_r166_corrupt_unsealed_progress_receipt_fails_fast(tmp_path, monkeypatch):
+    """PR #2280 R166 (Astra P2 #2)：complete=true, sealed=false 但 response_id_sha256s 与 requests 矛盾时必须立即失败，不得轮询耗尽等待预算。"""
+    import time
+    import _review_preflight_log as rlog
+
+    monkeypatch.setattr(rlog, "_trusted_fd", lambda fd, *, is_dir: os.fstat(fd))
+    monkeypatch.setattr(rlog, "_open_trusted_root_dir", lambda root: os.open(root, os.O_RDONLY | os.O_DIRECTORY))
+
+    root = tmp_path / "receipts"
+    launch = "review-a1660001-2222-4333-8444-555555550001"
+    session = "11111111-2222-4333-8444-555555550166"
+    ldir = root / launch
+    ldir.mkdir(parents=True)
+    now_ns = time.time_ns()
+    corrupt = {
+        "schema": rlog.REVIEW_SCHEMA,
+        "launch": launch,
+        "session": session,
+        "started_ns": now_ns - 10_000_000,
+        "finished_ns": now_ns - 5_000_000,
+        "sealed_at_ns": 0,
+        "complete": True,
+        "sealed": False,
+        "tainted": False,
+        "requests": 2,
+        "routes": ["codex:gpt-6.2-sol@chatgpt.com"],
+        "response_id_sha256s": [],
+        "last_response_id_sha256": "",
+        "last_output_sha256": "",
+    }
+    raw = json.dumps(corrupt).encode("utf-8")
+    (ldir / "receipt.json").write_bytes(raw)
+    t0 = time.monotonic()
+    got = rlog.review_from_receipt(
+        root,
+        launch,
+        session,
+        since=time.time() - 5.0,
+        wait=3.0,
+        expected_receipt_sha256=hashlib.sha256(raw).hexdigest(),
+    )
+    elapsed = time.monotonic() - t0
+    assert got is None
+    assert elapsed < 0.5, f"corrupt unsealed receipt polled for {elapsed:.2f}s instead of failing fast"

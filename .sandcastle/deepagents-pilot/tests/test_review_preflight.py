@@ -7005,3 +7005,69 @@ def test_r162_unkeyed_pending_item_withdrawn_in_in_progress_snapshot_rejected(mo
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=body, **kw: _Resp(_b))
         res = preflight._round_trip_http("https://proxy.invalid", KEY, OPUS, f"preflight-r165-{name}", preflight.Deadline(5))
         assert res["ok"] is want_ok, (name, res)
+
+
+def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
+    """PR #2280 R166 (Astra P2 #1 & #3)：非法注解（即使事件与快照一致）必须拒绝；call_id 查重 O(1) 且受上限约束，键迁移后仍阻止 call_id 复用。"""
+    import io
+    import time
+
+    class _Resp:
+        status = 200
+        headers = [("Content-Type", "text/event-stream")]
+
+        def __init__(self, body: bytes):
+            self._buf = io.BytesIO(body)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            return self._buf.read(n)
+
+    model_name = OPUS
+    # 1. Identical-but-invalid annotations in both annotation.added and response.completed must reject.
+    for tag, bad_ann in (
+        ("missing_type", '{"url":"https://example.com"}'),
+        ("url_citation_missing_url", '{"type":"url_citation"}'),
+        ("url_citation_inverted_span", '{"type":"url_citation","url":"https://example.com","start_index":5,"end_index":2}'),
+        ("file_citation_missing_file_id", '{"type":"file_citation"}'),
+        ("container_file_citation_missing_container_id", '{"type":"container_file_citation","file_id":"f1"}'),
+    ):
+        body = (
+            f'event: response.created\ndata: {{"type":"response.created","response":{{"id":"r_ba_{tag}","status":"in_progress"}}}}\n\n'
+            f'event: response.output_text.annotation.added\ndata: {{"type":"response.output_text.annotation.added","item_id":"m1","output_index":0,"content_index":0,"annotation_index":0,"annotation":{bad_ann}}}\n\n'
+            f'event: response.completed\ndata: {{"type":"response.completed","response":{{"id":"r_ba_{tag}","status":"completed","output":[{{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{{"type":"output_text","text":"ok","annotations":[{bad_ann}]}}]}}]}}}}\n\n'
+        ).encode()
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=body, **kw: _Resp(_b))
+        res = preflight._round_trip_http("https://proxy.invalid", KEY, model_name, f"preflight-r166-{tag}", preflight.Deadline(5))
+        assert res["ok"] is False, (tag, res)
+
+    # 2. Index-to-ID migration preserves O(1) call_id uniqueness.
+    mig_dup = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_mig","status":"in_progress"}}\n\n'
+        b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","call_id":"call_mig","name":"sh","status":"in_progress","arguments":""}}\n\n'
+        b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_mig","status":"in_progress","output":[{"id":"fc_mig","type":"function_call","call_id":"call_mig","name":"sh","status":"in_progress","arguments":""}]}}\n\n'
+        b'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":1,"item":{"id":"fc_mig2","type":"function_call","call_id":"call_mig","name":"sh","status":"in_progress","arguments":""}}\n\n'
+        b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_mig","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=mig_dup, **kw: _Resp(_b))
+    res_mig = preflight._round_trip_http("https://proxy.invalid", KEY, model_name, "preflight-r166-mig", preflight.Deadline(5))
+    assert res_mig["ok"] is False, res_mig
+
+    # 3. >512 distinct tool calls hit tracked output item cap cleanly and fast (O(n), not O(n^2)).
+    parts = [b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_cap","status":"in_progress"}}\n\n']
+    for i in range(520):
+        parts.append(
+            f'event: response.output_item.added\ndata: {{"type":"response.output_item.added","output_index":{i},"item":{{"id":"fc_{i}","type":"function_call","call_id":"cid_{i}","name":"sh","status":"in_progress","arguments":""}}}}\n\n'.encode()
+        )
+    parts.append(b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_cap","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n')
+    big_body = b"".join(parts)
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=big_body, **kw: _Resp(_b))
+    t0 = time.monotonic()
+    res_cap = preflight._round_trip_http("https://proxy.invalid", KEY, model_name, "preflight-r166-cap", preflight.Deadline(5))
+    assert res_cap["ok"] is False, res_cap
+    assert time.monotonic() - t0 < 2.0

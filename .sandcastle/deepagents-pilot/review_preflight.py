@@ -639,12 +639,59 @@ def _has_valid_reasoning_parts(parts: object, expected_type: str, *, allow_strin
     )
 
 
+def _is_valid_annotation(ann: object) -> bool:
+    if not isinstance(ann, dict) or not ann:
+        return False
+    ann_type = ann.get("type")
+    if not _is_non_blank_trimmed(ann_type) or _utf8_len_exceeds(ann_type):
+        return False
+
+    def _opt_nonneg_int(key: str) -> tuple[int | None, bool]:
+        if key not in ann or ann[key] is None:
+            return None, True
+        v = _valid_output_index(ann[key])
+        return v, v is not None
+
+    def _req_nonblank_str(key: str) -> bool:
+        v = ann.get(key)
+        return isinstance(v, str) and bool(v.strip())
+
+    def _opt_str(key: str) -> bool:
+        return key not in ann or ann[key] is None or isinstance(ann[key], str)
+
+    if ann_type == "url_citation":
+        if not _req_nonblank_str("url") or not _opt_str("title"):
+            return False
+        s_idx, ok_s = _opt_nonneg_int("start_index")
+        e_idx, ok_e = _opt_nonneg_int("end_index")
+        if not ok_s or not ok_e or (s_idx is not None and e_idx is not None and s_idx > e_idx):
+            return False
+    elif ann_type == "file_citation":
+        if not _req_nonblank_str("file_id") or not _opt_str("filename"):
+            return False
+        if not _opt_nonneg_int("index")[1]:
+            return False
+    elif ann_type == "container_file_citation":
+        if not _req_nonblank_str("container_id") or not _req_nonblank_str("file_id") or not _opt_str("filename"):
+            return False
+        s_idx, ok_s = _opt_nonneg_int("start_index")
+        e_idx, ok_e = _opt_nonneg_int("end_index")
+        if not ok_s or not ok_e or (s_idx is not None and e_idx is not None and s_idx > e_idx):
+            return False
+    elif ann_type == "file_path":
+        if not _req_nonblank_str("file_id"):
+            return False
+        if not _opt_nonneg_int("index")[1]:
+            return False
+    return True
+
+
 def _has_valid_annotations(raw_anns: object) -> bool:
     if raw_anns is None:
         return True
     if not isinstance(raw_anns, list) or len(raw_anns) > _MAX_TRACKED_CONTENT_PARTS:
         return False
-    return all(isinstance(ann, dict) and bool(ann) for ann in raw_anns)
+    return all(_is_valid_annotation(ann) for ann in raw_anns)
 
 
 def _has_valid_message_content(content: object) -> bool:
@@ -1015,6 +1062,10 @@ def _bind_output_item(
             return False
         if idx in idx_to_item_id and idx_to_item_id[idx] != iid:
             return False
+        if iid not in item_id_to_idx and len(item_id_to_idx) >= _MAX_TRACKED_CONTENT_PARTS:
+            return False
+        if idx not in idx_to_item_id and len(idx_to_item_id) >= _MAX_TRACKED_CONTENT_PARTS:
+            return False
         item_id_to_idx[iid] = idx
         idx_to_item_id[idx] = iid
     eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
@@ -1024,10 +1075,14 @@ def _bind_output_item(
             prev_t = item_type_by_id.get(eff_id)
             if prev_t is not None and prev_t != item_type:
                 return False
+            if prev_t is None and len(item_type_by_id) >= _MAX_TRACKED_CONTENT_PARTS:
+                return False
             item_type_by_id[eff_id] = item_type
         if eff_idx is not None:
             prev_t = item_type_by_idx.get(eff_idx)
             if prev_t is not None and prev_t != item_type:
+                return False
+            if prev_t is None and len(item_type_by_idx) >= _MAX_TRACKED_CONTENT_PARTS:
                 return False
             item_type_by_idx[eff_idx] = item_type
     elif eff_id is not None and eff_idx is not None:
@@ -1285,7 +1340,12 @@ def _canon_stream_key(eff_id: str | None, eff_idx: int | None) -> str | None:
     return None
 
 
-def _migrate_stream_content_key(eff_id: str | None, eff_idx: int | None, *maps: dict) -> bool:
+def _migrate_stream_content_key(
+    eff_id: str | None,
+    eff_idx: int | None,
+    *maps: dict,
+    call_id_to_key: dict[str, str] | None = None,
+) -> bool:
     if eff_id is None or eff_idx is None:
         return True
     old_k, new_k = f"idx:{eff_idx}", f"id:{eff_id}"
@@ -1293,6 +1353,10 @@ def _migrate_stream_content_key(eff_id: str | None, eff_idx: int | None, *maps: 
         if old_k not in m:
             continue
         old_val = m.pop(old_k)
+        if call_id_to_key is not None and isinstance(old_val, dict):
+            old_cid = old_val.get("call_id")
+            if isinstance(old_cid, str) and call_id_to_key.get(old_cid) == old_k:
+                call_id_to_key[old_cid] = new_k
         if new_k not in m:
             m[new_k] = old_val
             continue
@@ -1324,6 +1388,7 @@ def _record_and_check_tool_meta(
     unkeyed_done_call_ids: set[str] | None = None,
     is_unkeyed_done: bool = False,
     allow_unkeyed_done_promote: bool = False,
+    call_id_to_key: dict[str, str] | None = None,
 ) -> bool:
     if item.get("type") == "message":
         return True
@@ -1336,15 +1401,22 @@ def _record_and_check_tool_meta(
     has_cid = isinstance(raw_cid, str) and bool(raw_cid.strip())
     if item_key is None:
         if has_cid:
-            if any(other_meta.get("call_id") == raw_cid for other_meta in tool_meta.values()):
+            if call_id_to_key is not None:
+                if raw_cid in call_id_to_key:
+                    return False
+            elif any(other_meta.get("call_id") == raw_cid for other_meta in tool_meta.values()):
                 return False
             if unkeyed_done_call_ids is not None and raw_cid in unkeyed_done_call_ids:
                 return False
             if not is_unkeyed_done:
                 return False
             if unkeyed_done_call_ids is not None:
+                if len(unkeyed_done_call_ids) >= _MAX_TRACKED_CONTENT_PARTS:
+                    return False
                 unkeyed_done_call_ids.add(raw_cid)
         return True
+    if item_key not in tool_meta and len(tool_meta) >= _MAX_TRACKED_CONTENT_PARTS:
+        return False
     meta = tool_meta.setdefault(item_key, {})
     for field in ("call_id", "name", "server_label", "container_id"):
         present = field in item
@@ -1359,15 +1431,24 @@ def _record_and_check_tool_meta(
                 return False
         elif has_val:
             if field == "call_id":
-                for other_k, other_meta in tool_meta.items():
-                    if other_k != item_key and other_meta.get("call_id") == val:
+                if call_id_to_key is not None:
+                    owner_k = call_id_to_key.get(val)
+                    if owner_k is not None and owner_k != item_key:
                         return False
+                    if owner_k is None and len(call_id_to_key) >= _MAX_TRACKED_CONTENT_PARTS:
+                        return False
+                else:
+                    for other_k, other_meta in tool_meta.items():
+                        if other_k != item_key and other_meta.get("call_id") == val:
+                            return False
                 if (
                     not allow_unkeyed_done_promote
                     and unkeyed_done_call_ids is not None
                     and val in unkeyed_done_call_ids
                 ):
                     return False
+                if call_id_to_key is not None:
+                    call_id_to_key[val] = item_key
             meta[field] = val
     return True
 
@@ -3047,6 +3128,7 @@ def _round_trip_http(
             )
             message_kind_by_key: dict[str, str] = {}
             tool_meta_by_key: dict[str, dict[str, str]] = {}
+            call_id_to_key: dict[str, str] = {}
             tool_deltas_by_key: dict[str, dict[str, list[str]]] = {}
             tool_seed_by_key: dict[str, dict[str, tuple[bool, str]]] = {}
             tool_prefix_by_key: dict[str, dict[str, str]] = {}
@@ -3249,7 +3331,7 @@ def _round_trip_http(
                                                 seen_inc_indices.add(pos)
                                                 if eff_id is not None:
                                                     seen_inc_ids.add(eff_id)
-                                                if not _migrate_stream_content_key(eff_id, pos, *stream_content_maps):
+                                                if not _migrate_stream_content_key(eff_id, pos, *stream_content_maps, call_id_to_key=call_id_to_key):
                                                     detail = "response.incomplete 输出项增量归属冲突"
                                                     break
                                                 skey_inc = _canon_stream_key(eff_id, pos)
@@ -3275,6 +3357,7 @@ def _round_trip_http(
                                                     tool_meta_by_key,
                                                     require_match_complete=(it.get("status") in (None, "completed")),
                                                     unkeyed_done_call_ids=unkeyed_done_call_ids,
+                                                    call_id_to_key=call_id_to_key,
                                                     allow_unkeyed_done_promote=allow_inc_promote,
                                                 ):
                                                     detail = "response.incomplete 工具元数据冲突"
@@ -3502,7 +3585,7 @@ def _round_trip_http(
                                                     detail = "response.completed 输出项身份或类型冲突"
                                                     break
                                                 eff_id = iid if iid is not None else idx_to_item_id.get(pos)
-                                                if not _migrate_stream_content_key(eff_id, pos, *stream_content_maps):
+                                                if not _migrate_stream_content_key(eff_id, pos, *stream_content_maps, call_id_to_key=call_id_to_key):
                                                     detail = "response.completed 输出项增量归属冲突"
                                                     break
                                                 skey_comp = _canon_stream_key(eff_id, pos)
@@ -3522,6 +3605,7 @@ def _round_trip_http(
                                                     tool_meta_by_key,
                                                     require_match_complete=True,
                                                     unkeyed_done_call_ids=unkeyed_done_call_ids,
+                                                    call_id_to_key=call_id_to_key,
                                                     allow_unkeyed_done_promote=allow_comp_promote,
                                                 ):
                                                     detail = "response.completed 工具元数据冲突"
@@ -3709,7 +3793,7 @@ def _round_trip_http(
                                     eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
                                     if eff_idx is not None:
                                         max_output_index = eff_idx if max_output_index is None else max(max_output_index, eff_idx)
-                                    if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps):
+                                    if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps, call_id_to_key=call_id_to_key):
                                         detail = "SSE 输出项 done 增量归属冲突"
                                         break
                                     skey_done = _canon_stream_key(eff_id, eff_idx)
@@ -3726,6 +3810,7 @@ def _round_trip_http(
                                         tool_meta_by_key,
                                         require_match_complete=(ev_item.get("status") in (None, "completed")),
                                         unkeyed_done_call_ids=unkeyed_done_call_ids,
+                                        call_id_to_key=call_id_to_key,
                                         is_unkeyed_done=(skey_done is None),
                                         allow_unkeyed_done_promote=False,
                                     ):
@@ -3812,6 +3897,9 @@ def _round_trip_http(
                                             declared_pending_item_indices.discard(eff_idx)
                                             finalized_item_indices.add(eff_idx)
                                         if eff_id is None and eff_idx is None:
+                                            if len(unkeyed_finalized_items) >= _MAX_TRACKED_CONTENT_PARTS:
+                                                detail = "SSE 匿名已收尾输出项数量超过上限"
+                                                break
                                             unkeyed_finalized_items.append(
                                                 (_unkeyed_done_fingerprint(ev_item), ev_item.get("status"))
                                             )
@@ -3870,6 +3958,9 @@ def _round_trip_http(
                                             pending_item_indices.discard(eff_idx)
                                             declared_pending_item_indices.discard(eff_idx)
                                         if eff_id is None and eff_idx is None:
+                                            if len(unkeyed_finalized_items) >= _MAX_TRACKED_CONTENT_PARTS:
+                                                detail = "SSE 匿名已收尾输出项数量超过上限"
+                                                break
                                             unkeyed_finalized_items.append(
                                                 (_unkeyed_done_fingerprint(ev_item), ev_item.get("status"))
                                             )
@@ -3908,7 +3999,7 @@ def _round_trip_http(
                                         break
                                     if eff_idx is not None:
                                         max_output_index = eff_idx if max_output_index is None else max(max_output_index, eff_idx)
-                                    if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps):
+                                    if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps, call_id_to_key=call_id_to_key):
                                         detail = "SSE output_item.added 增量归属冲突"
                                         break
                                     if (
@@ -3934,6 +4025,7 @@ def _round_trip_http(
                                         tool_meta_by_key,
                                         require_match_complete=False,
                                         unkeyed_done_call_ids=unkeyed_done_call_ids,
+                                        call_id_to_key=call_id_to_key,
                                         is_unkeyed_done=False,
                                         allow_unkeyed_done_promote=False,
                                     ):
@@ -4287,8 +4379,7 @@ def _round_trip_http(
                                         raw_ann = event.get("annotation")
                                         raw_ann_idx = _valid_output_index(event.get("annotation_index"))
                                         if (
-                                            not isinstance(raw_ann, dict)
-                                            or not raw_ann
+                                            not _is_valid_annotation(raw_ann)
                                             or raw_ann_idx is None
                                             or raw_ann_idx >= _MAX_TRACKED_CONTENT_PARTS
                                         ):
@@ -4406,7 +4497,7 @@ def _round_trip_http(
                                         )
                                         if eff_idx is not None:
                                             max_output_index = eff_idx if max_output_index is None else max(max_output_index, eff_idx)
-                                        if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps):
+                                        if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps, call_id_to_key=call_id_to_key):
                                             detail = "SSE 增量事件归属冲突"
                                             break
                                         if (
@@ -4955,6 +5046,7 @@ def _round_trip_http(
                                                         tool_meta_by_key,
                                                         require_match_complete=False,
                                                         unkeyed_done_call_ids=unkeyed_done_call_ids,
+                                                        call_id_to_key=call_id_to_key,
                                                     ):
                                                         detail = "SSE 工具参数 done name 与已声明工具名冲突"
                                                         break
@@ -5140,7 +5232,7 @@ def _round_trip_http(
                                         if eff_id is not None:
                                             snap_seen_ids.add(eff_id)
                                         snap_seen_indices.add(pos)
-                                        if not _migrate_stream_content_key(eff_id, pos, *stream_content_maps):
+                                        if not _migrate_stream_content_key(eff_id, pos, *stream_content_maps, call_id_to_key=call_id_to_key):
                                             detail = "非终态快照输出项增量归属冲突"
                                             bad_snap = True
                                             break
@@ -5163,6 +5255,7 @@ def _round_trip_http(
                                             tool_meta_by_key,
                                             require_match_complete=(it.get("status") == "completed"),
                                             unkeyed_done_call_ids=unkeyed_done_call_ids,
+                                            call_id_to_key=call_id_to_key,
                                             allow_unkeyed_done_promote=not (
                                                 already_finalized or already_comp_sub_snap or already_pending_snap
                                             ),

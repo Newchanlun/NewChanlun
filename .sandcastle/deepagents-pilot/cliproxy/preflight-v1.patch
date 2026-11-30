@@ -12200,10 +12200,10 @@ index 0000000..ffbb01b
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..f19370d 100644
+index e69de29..01b1d11 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20022 @@
+@@ -0,0 +1,20122 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14233,6 +14233,7 @@ index e69de29..f19370d 100644
 +	lastItemOutputIndex       int64
 +	sawStreamedOutputItem     bool
 +	pendingItems              map[string]struct{}
++	declaredPendingItems      map[string]struct{}
 +	doneItemKeys              map[string]struct{}
 +	doneItems                 map[string]doneItemSummary
 +	unkeyedDoneItems          []doneItemSummary
@@ -14293,6 +14294,7 @@ index e69de29..f19370d 100644
 +	t.lastItemOutputIndex = 0
 +	t.sawStreamedOutputItem = false
 +	t.pendingItems = nil
++	t.declaredPendingItems = nil
 +	t.doneItemKeys = nil
 +	t.doneItems = nil
 +	t.unkeyedDoneItems = nil
@@ -15760,6 +15762,74 @@ index e69de29..f19370d 100644
 +	return texts, true
 +}
 +
++func isValidOutputAnnotation(fields map[string]json.RawMessage) bool {
++	if len(fields) == 0 {
++		return false
++	}
++	annType, hasType, okType := exactOptionalStringPresent(fields, "type")
++	if !okType || !hasType || strings.TrimSpace(annType) == "" || strings.TrimSpace(annType) != annType || len(annType) > maxStrictIdentityBytes {
++		return false
++	}
++	checkOptInt := func(key string) (int64, bool, bool) {
++		raw, exists := fields[key]
++		if !exists {
++			return 0, false, true
++		}
++		trimmed := trimJSONSpace(raw)
++		if bytes.Equal(trimmed, []byte("null")) {
++			return 0, false, true
++		}
++		var v int64
++		if len(trimmed) == 0 || json.Unmarshal(trimmed, &v) != nil || v < 0 {
++			return 0, false, false
++		}
++		return v, true, true
++	}
++	checkReqStr := func(key string) bool {
++		s, has, ok := exactOptionalStringPresent(fields, key)
++		return ok && has && strings.TrimSpace(s) != ""
++	}
++	checkOptStr := func(key string) bool {
++		_, _, ok := exactOptionalNullableString(fields, key)
++		return ok
++	}
++	switch annType {
++	case "url_citation":
++		if !checkReqStr("url") || !checkOptStr("title") {
++			return false
++		}
++		sIdx, hasS, okS := checkOptInt("start_index")
++		eIdx, hasE, okE := checkOptInt("end_index")
++		if !okS || !okE || (hasS && hasE && sIdx > eIdx) {
++			return false
++		}
++	case "file_citation":
++		if !checkReqStr("file_id") || !checkOptStr("filename") {
++			return false
++		}
++		if _, _, okI := checkOptInt("index"); !okI {
++			return false
++		}
++	case "container_file_citation":
++		if !checkReqStr("container_id") || !checkReqStr("file_id") || !checkOptStr("filename") {
++			return false
++		}
++		sIdx, hasS, okS := checkOptInt("start_index")
++		eIdx, hasE, okE := checkOptInt("end_index")
++		if !okS || !okE || (hasS && hasE && sIdx > eIdx) {
++			return false
++		}
++	case "file_path":
++		if !checkReqStr("file_id") {
++			return false
++		}
++		if _, _, okI := checkOptInt("index"); !okI {
++			return false
++		}
++	}
++	return true
++}
++
 +func decodeExactAnnotations(raw json.RawMessage) ([]string, bool) {
 +	trimmed := trimJSONSpace(raw)
 +	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
@@ -15768,7 +15838,7 @@ index e69de29..f19370d 100644
 +	var anns []string
 +	ok := forEachJSONArrayElement(trimmed, maxTrackedContentParts, func(elem json.RawMessage) bool {
 +		obj, err := decodeExactJSONObject(elem, nil)
-+		if err != nil || len(obj) == 0 {
++		if err != nil || !isValidOutputAnnotation(obj) {
 +			return false
 +		}
 +		canon, okCanon := canonicalJSONDigest(elem)
@@ -16920,7 +16990,7 @@ index e69de29..f19370d 100644
 +			return out, false
 +		}
 +		annObj, errAnn := decodeExactJSONObject(rawAnn, nil)
-+		if errAnn != nil || len(annObj) == 0 {
++		if errAnn != nil || !isValidOutputAnnotation(annObj) {
 +			c.taintStreamAnomaly()
 +			return out, false
 +		}
@@ -17327,6 +17397,13 @@ index e69de29..f19370d 100644
 +						t.pendingItems = make(map[string]struct{})
 +					}
 +					t.pendingItems[canonKey] = struct{}{}
++				}
++				if _, wasDeclPending := t.declaredPendingItems[idxKey]; wasDeclPending {
++					delete(t.declaredPendingItems, idxKey)
++					if t.declaredPendingItems == nil {
++						t.declaredPendingItems = make(map[string]struct{})
++					}
++					t.declaredPendingItems[canonKey] = struct{}{}
 +				}
 +				if _, wasFailed := t.failedItemKeys[idxKey]; wasFailed {
 +					delete(t.failedItemKeys, idxKey)
@@ -20618,6 +20695,7 @@ index e69de29..f19370d 100644
 +					c.taintStreamAnomaly()
 +					return
 +				}
++				delete(t.declaredPendingItems, canonKey)
 +				if t.failedItemKeys == nil {
 +					t.failedItemKeys = make(map[string]struct{})
 +				}
@@ -20649,6 +20727,7 @@ index e69de29..f19370d 100644
 +					c.taintStreamAnomaly()
 +					return
 +				}
++				delete(t.declaredPendingItems, canonKey)
 +				if t.incompleteItemKeys == nil {
 +					t.incompleteItemKeys = make(map[string]struct{})
 +				}
@@ -20922,6 +21001,10 @@ index e69de29..f19370d 100644
 +						t.pendingItems = make(map[string]struct{})
 +					}
 +					t.pendingItems[canonKey] = struct{}{}
++					if t.declaredPendingItems == nil {
++						t.declaredPendingItems = make(map[string]struct{})
++					}
++					t.declaredPendingItems[canonKey] = struct{}{}
 +				} else {
 +					if t.pendingUnkeyed >= maxTrackedOutputItems {
 +						c.mu.Unlock()
@@ -20977,6 +21060,7 @@ index e69de29..f19370d 100644
 +				}
 +				_, wasPending := t.pendingItems[canonKey]
 +				delete(t.pendingItems, canonKey)
++				delete(t.declaredPendingItems, canonKey)
 +				var promotedDoneDigest string
 +				promotedRespID := t.responseID
 +				if !wasPending && len(t.unkeyedDoneItems) > 0 {
@@ -21489,6 +21573,12 @@ index e69de29..f19370d 100644
 +				t.pendingItems = make(map[string]struct{})
 +			}
 +			t.pendingItems[canonKey] = struct{}{}
++			if !isIrreversibleFailureItemStatus(itemStatus) && itemStatus != "incomplete" {
++				if t.declaredPendingItems == nil {
++					t.declaredPendingItems = make(map[string]struct{})
++				}
++				t.declaredPendingItems[canonKey] = struct{}{}
++			}
 +		} else {
 +			if t.pendingUnkeyed >= maxTrackedOutputItems {
 +				c.mu.Unlock()
@@ -21837,6 +21927,7 @@ index e69de29..f19370d 100644
 +				return
 +			}
 +			delete(t.pendingItems, canonKey)
++			delete(t.declaredPendingItems, canonKey)
 +			if t.doneItemKeys == nil {
 +				t.doneItemKeys = make(map[string]struct{})
 +			}
@@ -22287,6 +22378,13 @@ index e69de29..f19370d 100644
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
++			}
++			for k := range t.declaredPendingItems {
++				if _, seen := matchedOutputKeys[k]; !seen {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
 +			}
 +			for k, parts := range t.contentPartByItem {
 +				if _, seen := matchedOutputKeys[k]; seen {
@@ -22759,6 +22857,7 @@ index e69de29..f19370d 100644
 +				}
 +				t.sawIncompleteItem = true
 +				delete(t.pendingItems, canonKey)
++				delete(t.declaredPendingItems, canonKey)
 +				if _, exists := t.incompleteItemKeys[canonKey]; !exists && len(t.incompleteItemKeys) >= maxTrackedOutputItems {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
@@ -22782,6 +22881,7 @@ index e69de29..f19370d 100644
 +					return
 +				}
 +				delete(t.pendingItems, canonKey)
++				delete(t.declaredPendingItems, canonKey)
 +				if _, exists := t.failedItemKeys[canonKey]; !exists && len(t.failedItemKeys) >= maxTrackedOutputItems {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
@@ -32227,10 +32327,10 @@ index e69de29..f19370d 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..8b748f2 100644
+index e69de29..cc9d16b 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,25894 @@
+@@ -0,0 +1,25989 @@
 +package preflightreceipt
 +
 +import (
@@ -34939,7 +35039,7 @@ index e69de29..8b748f2 100644
 +	}
 +
 +	// 1. Capitalized keys inside response.metadata, non-protocol nested payloads, and annotations MUST be allowed.
-+	validWithMetadata := "data: " + `{"type":"response.completed","response":{"id":"resp_meta_ok","status":"completed","model":"gpt-6.2-sol","metadata":{"ID":"user-1","Model":"custom","Text":"note","a":1,"A":2},"output":[{"type":"mcp_call","server_label":"srv","name":"tool","arguments":"{}","extra_payload":{"ID":"arg-1","Model":"m","Status":"s"}},{"type":"message","role":"assistant","content":[{"type":"output_text","text":"pass","annotations":[{"Text":"cite","ID":"c1"}]}]}]}}` + "\n\n"
++	validWithMetadata := "data: " + `{"type":"response.completed","response":{"id":"resp_meta_ok","status":"completed","model":"gpt-6.2-sol","metadata":{"ID":"user-1","Model":"custom","Text":"note","a":1,"A":2},"output":[{"type":"mcp_call","server_label":"srv","name":"tool","arguments":"{}","extra_payload":{"ID":"arg-1","Model":"m","Status":"s"}},{"type":"message","role":"assistant","content":[{"type":"output_text","text":"pass","annotations":[{"type":"url_citation","url":"https://example.com","Text":"cite","ID":"c1"}]}]}]}}` + "\n\n"
 +	if st := runSSE(t, "review-b6666666-2222-4333-8444-555555555501", "019d0000-0000-7000-8000-666666666601", validWithMetadata); st != SealOK {
 +		t.Fatalf("valid SSE with capitalized metadata/arguments keys = %v, want SealOK", st)
 +	}
@@ -56436,6 +56536,101 @@ index e69de29..8b748f2 100644
 +			} else {
 +				if rtErr != nil || respH2.StatusCode != tc.status {
 +					t.Fatalf("%s = (%v, %v), want %d nil", tc.name, respH2, rtErr, tc.status)
++				}
++			}
++		}
++
++		// Sol P1 (PR #2280 R165): Go MUST permanently taint when response.incomplete carries
++		// an explicit output:[] that drops an item declared by output_item.added, while omitting
++		// output entirely remains retryable on a subsequent turn.
++		// Astra P2 #1 (PR #2280 R165): structurally invalid annotations (missing type or required
++		// url_citation.url) MUST fail closed even when identical across annotation.added and completed.
++		{
++			// 1. output_item.added + explicit response.incomplete.output=[] -> ValidateStrictEvent returns false AND permanently taints launch!
++			incDropLaunch := "review-e1200001-2222-4333-8444-5555555500f3"
++			incDropSession := "11111111-2222-4333-8444-5555555598f3"
++			ctx1, c1, err := BeginReview(context.Background(), root, incDropLaunch, incDropSession, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatal(err)
++			}
++			_, e1, err := c1.Start(ctx1, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatal(err)
++			}
++			if !c1.ValidateStrictEvent("response.created", true, []byte(`{"type":"response.created","sequence_number":0,"response":{"id":"r_inc_drop","model":"gpt-6.2-sol","status":"in_progress"}}`)) {
++				t.Fatal("incDrop response.created unexpectedly invalid")
++			}
++			if !c1.ValidateStrictEvent("response.output_item.added", true, []byte(`{"type":"response.output_item.added","sequence_number":1,"output_index":0,"item":{"id":"m_drop","type":"message","role":"assistant","status":"in_progress","content":[]}}`)) {
++				t.Fatal("incDrop output_item.added unexpectedly invalid")
++			}
++			if c1.ValidateStrictEvent("response.incomplete", true, []byte(`{"type":"response.incomplete","sequence_number":2,"response":{"id":"r_inc_drop","model":"gpt-6.2-sol","status":"incomplete","output":[]}}`)) {
++				t.Fatal("incDrop explicit empty response.incomplete.output unexpectedly accepted")
++			}
++			e1.End()
++			c1.Complete(false)
++			c1.HandlerDone(false)
++			// Subsequent attempt on same launch MUST be rejected by BeginReview AND SealReview because launch was permanently tainted!
++			if _, _, retryErr := BeginReview(context.Background(), root, incDropLaunch, incDropSession, "gpt-6.2-sol"); !errors.Is(retryErr, ErrUnavailable) {
++				t.Fatalf("BeginReview retry after tainted empty response.incomplete.output = %v, want ErrUnavailable", retryErr)
++			}
++			if stDrop := SealReview(root, incDropLaunch, incDropSession); stDrop != SealRejected {
++				t.Fatalf("explicit empty response.incomplete.output dropping output_item.added seal = %v, want SealRejected", stDrop)
++			}
++
++			// 2. output_item.added + response.incomplete omitting output -> remains retryable!
++			incOmitLaunch := "review-e1200001-2222-4333-8444-5555555500f4"
++			incOmitSession := "11111111-2222-4333-8444-5555555598f4"
++			ctx3, c3, err := BeginReview(context.Background(), root, incOmitLaunch, incOmitSession, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatal(err)
++			}
++			_, e3, err := c3.Start(ctx3, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatal(err)
++			}
++			if !c3.ValidateStrictEvent("response.created", true, []byte(`{"type":"response.created","sequence_number":0,"response":{"id":"r_inc_omit","model":"gpt-6.2-sol","status":"in_progress"}}`)) {
++				t.Fatal("incOmit response.created unexpectedly invalid")
++			}
++			if !c3.ValidateStrictEvent("response.output_item.added", true, []byte(`{"type":"response.output_item.added","sequence_number":1,"output_index":0,"item":{"id":"m_omit","type":"message","role":"assistant","status":"in_progress","content":[]}}`)) {
++				t.Fatal("incOmit output_item.added unexpectedly invalid")
++			}
++			if !c3.ValidateStrictEvent("response.incomplete", true, []byte(`{"type":"response.incomplete","sequence_number":2,"response":{"id":"r_inc_omit","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`)) {
++				t.Fatal("incOmit response.incomplete without output unexpectedly rejected")
++			}
++			c3.MarkUpstreamEOF()
++			e3.End()
++			c3.Complete(false)
++			c3.HandlerDone(false)
++			stOmitRetry, _ := runDone(t, incOmitLaunch, incOmitSession, [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_inc_omit2","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":1,"response":{"id":"r_inc_omit2","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ok2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`},
++			})
++			if stOmitRetry != SealOK {
++				t.Fatalf("retry after response.incomplete omitting output seal = %v, want SealOK", stOmitRetry)
++			}
++
++			// 3. Structurally invalid annotations identical in annotation.added and response.completed -> SealRejected!
++			for _, badAnn := range []struct {
++				suffix string
++				raw    string
++			}{
++				{"f5", `{"url":"https://example.com"}`},
++				{"f6", `{"type":"url_citation"}`},
++				{"f7", `{"type":"url_citation","url":"https://example.com","start_index":5,"end_index":2}`},
++				{"f8", `{"type":"file_citation"}`},
++			} {
++				stAnn, _ := runDone(
++					t,
++					"review-e1200001-2222-4333-8444-5555555500"+badAnn.suffix,
++					"11111111-2222-4333-8444-5555555598"+badAnn.suffix,
++					[][2]string{
++						{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_ann_` + badAnn.suffix + `","model":"gpt-6.2-sol","status":"in_progress"}}`},
++						{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","sequence_number":1,"item_id":"m_a","output_index":0,"content_index":0,"annotation_index":0,"annotation":` + badAnn.raw + `}`},
++						{"response.completed", `{"type":"response.completed","sequence_number":2,"response":{"id":"r_ann_` + badAnn.suffix + `","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[` + badAnn.raw + `]}]}]}}`},
++					},
++				)
++				if stAnn != SealRejected {
++					t.Fatalf("invalid annotation %s seal = %v, want SealRejected", badAnn.raw, stAnn)
 +				}
 +			}
 +		}

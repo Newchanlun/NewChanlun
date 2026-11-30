@@ -292,6 +292,8 @@ def review_from_receipt(
                     payload["session"] in ("", session)
                     and payload["complete"] is False
                     and payload["requests"] == 0
+                    and payload["started_ns"] > 0
+                    and payload["finished_ns"] >= payload["started_ns"]
                     and payload["routes"] == ["other"]
                     and payload["response_id_sha256s"] == []
                     and payload["last_response_id_sha256"] == ""
@@ -301,9 +303,23 @@ def review_from_receipt(
                     payload["session"] == session
                     and payload["complete"] is True
                     and payload["requests"] >= 1
+                    and int((since - 1) * 1e9) <= payload["started_ns"] <= payload["finished_ns"] <= now_ns
+                    and payload["finished_ns"] - payload["started_ns"] <= MAX_REVIEW_DURATION_NS
                     and isinstance(payload["routes"], list) and len(payload["routes"]) == 1
                     and isinstance(payload["routes"][0], str)
                     and payload["routes"][0] in REVIEW_RECEIPT_ROUTES
+                    and isinstance(payload["response_id_sha256s"], list)
+                    and len(payload["response_id_sha256s"]) == payload["requests"]
+                    and all(
+                        isinstance(item, str) and bool(SHA256_HEX.fullmatch(item))
+                        for item in payload["response_id_sha256s"]
+                    )
+                    and len(set(payload["response_id_sha256s"])) == len(payload["response_id_sha256s"])
+                    and isinstance(payload["last_response_id_sha256"], str)
+                    and bool(SHA256_HEX.fullmatch(payload["last_response_id_sha256"]))
+                    and payload["response_id_sha256s"][-1] == payload["last_response_id_sha256"]
+                    and isinstance(payload["last_output_sha256"], str)
+                    and (payload["last_output_sha256"] == "" or bool(SHA256_HEX.fullmatch(payload["last_output_sha256"])))
                 )
                 if not (is_reservation_placeholder or is_unsealed_progress):
                     return None
