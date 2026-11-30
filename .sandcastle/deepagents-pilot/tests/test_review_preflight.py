@@ -6361,3 +6361,96 @@ def test_r151_seen_done_audio_dedup_and_total_cap(monkeypatch):
         res = preflight._round_trip_http(LOCAL, KEY, OPUS, f"preflight-r151-{name}", preflight.Deadline(5))
         assert res["http_status"] == 200, (name, res)
         assert res["ok"] is want_ok, (name, res)
+
+
+def test_r152_audio_snapshot_prefix_continuation_and_conflict(monkeypatch):
+    """PR #2280 R152 Astra P2: 进行中快照的 output_audio 转写/数据前缀须作为后续增量种子并约束终态。"""
+    import io
+
+    cases = [
+        (
+            "prefix_continued_by_deltas_allowed",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_152a", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.in_progress", "sequence_number": 1, "response": {"id": "r_152a", "model": OPUS, "status": "in_progress", "output": [{"id": "m_152a", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "data": "AQ==", "transcript": "he"}]}]}},
+                {"type": "response.audio.delta", "sequence_number": 2, "item_id": "m_152a", "output_index": 0, "content_index": 0, "delta": "Ag=="},
+                {"type": "response.audio.transcript.delta", "sequence_number": 3, "item_id": "m_152a", "output_index": 0, "content_index": 0, "delta": "llo"},
+                {"type": "response.audio.done", "sequence_number": 4, "item_id": "m_152a", "output_index": 0, "content_index": 0},
+                {"type": "response.audio.transcript.done", "sequence_number": 5, "item_id": "m_152a", "output_index": 0, "content_index": 0, "transcript": "hello"},
+                {"type": "response.completed", "sequence_number": 6, "response": {"id": "r_152a", "model": OPUS, "status": "completed", "output": [{"id": "m_152a", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_audio", "data": "AQI=", "transcript": "hello"}, {"type": "output_text", "text": "ok"}]}]}},
+            ],
+            True,
+        ),
+        (
+            "prefix_grown_without_deltas_allowed",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_152b", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.in_progress", "sequence_number": 1, "response": {"id": "r_152b", "model": OPUS, "status": "in_progress", "output": [{"id": "m_152b", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "transcript": "he"}]}]}},
+                {"type": "response.completed", "sequence_number": 2, "response": {"id": "r_152b", "model": OPUS, "status": "completed", "output": [{"id": "m_152b", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_audio", "transcript": "hello"}, {"type": "output_text", "text": "ok"}]}]}},
+            ],
+            True,
+        ),
+        (
+            "prefix_conflict_without_deltas_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_152c", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.in_progress", "sequence_number": 1, "response": {"id": "r_152c", "model": OPUS, "status": "in_progress", "output": [{"id": "m_152c", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "transcript": "he"}]}]}},
+                {"type": "response.completed", "sequence_number": 2, "response": {"id": "r_152c", "model": OPUS, "status": "completed", "output": [{"id": "m_152c", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_audio", "transcript": "bye"}, {"type": "output_text", "text": "ok"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "prefix_omitted_in_completed_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_152d", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.in_progress", "sequence_number": 1, "response": {"id": "r_152d", "model": OPUS, "status": "in_progress", "output": [{"id": "m_152d", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "transcript": "he"}]}]}},
+                {"type": "response.completed", "sequence_number": 2, "response": {"id": "r_152d", "model": OPUS, "status": "completed", "output": [{"id": "m_152d", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_audio"}, {"type": "output_text", "text": "ok"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "audio_data_prefix_conflict_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_152e", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.in_progress", "sequence_number": 1, "response": {"id": "r_152e", "model": OPUS, "status": "in_progress", "output": [{"id": "m_152e", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "data": "AQ=="}]}]}},
+                {"type": "response.completed", "sequence_number": 2, "response": {"id": "r_152e", "model": OPUS, "status": "completed", "output": [{"id": "m_152e", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_audio", "data": "Ag=="}, {"type": "output_text", "text": "ok"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "prefix_regresses_in_second_in_progress_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_152f", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.in_progress", "sequence_number": 1, "response": {"id": "r_152f", "model": OPUS, "status": "in_progress", "output": [{"id": "m_152f", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "transcript": "he"}]}]}},
+                {"type": "response.in_progress", "sequence_number": 2, "response": {"id": "r_152f", "model": OPUS, "status": "in_progress", "output": [{"id": "m_152f", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "transcript": "ha"}]}]}},
+                {"type": "response.completed", "sequence_number": 3, "response": {"id": "r_152f", "model": OPUS, "status": "completed", "output": [{"id": "m_152f", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_audio", "transcript": "hello"}, {"type": "output_text", "text": "ok"}]}]}},
+            ],
+            False,
+        ),
+    ]
+    for name, events, want_ok in cases:
+        sse = "".join(f"data: {json.dumps(ev)}\n\n" for ev in events).encode("utf-8")
+
+        class _Resp:
+            status = 200
+            headers = [("Content-Type", "text/event-stream")]
+
+            def __init__(self, body=sse):
+                self._buf = io.BytesIO(body)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read1(self, n=-1):
+                return self._buf.read(n)
+
+            def read(self, n=-1):
+                return self._buf.read(n)
+
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _r=_Resp, **kw: _r())
+        res = preflight._round_trip_http(LOCAL, KEY, OPUS, f"preflight-r152-{name}", preflight.Deadline(5))
+        assert res["http_status"] == 200, (name, res)
+        assert res["ok"] is want_ok, (name, res)

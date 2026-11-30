@@ -1,8 +1,8 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..97351e2 100644
+index e69de29..519cdee 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
-@@ -0,0 +1,476 @@
+@@ -0,0 +1,482 @@
 +package middleware
 +
 +import (
@@ -93,13 +93,15 @@ index e69de29..97351e2 100644
 +			return false
 +		}
 +		if hasReviewHeader {
++			earlyCtx, earlyCancel := context.WithTimeout(r.Context(), preflightreceipt.ReviewBodyReadTimeout)
++			defer earlyCancel()
 +			launch, _, launchAmbiguous := singleHeaderValue(r.Header, preflightreceipt.ReviewHeader)
 +			if launchAmbiguous || !preflightreceipt.ValidReviewLaunch(launch) {
 +				if attrLaunch, ok := uniqueValidReviewLaunch(r.Header); ok {
-+					preflightreceipt.TaintExistingReview(root, attrLaunch)
++					preflightreceipt.TaintExistingReviewContext(earlyCtx, root, attrLaunch)
 +				}
 +			} else {
-+				preflightreceipt.TaintExistingReview(root, launch)
++				preflightreceipt.TaintExistingReviewContext(earlyCtx, root, launch)
 +			}
 +		}
 +		rc := http.NewResponseController(w)
@@ -180,13 +182,17 @@ index e69de29..97351e2 100644
 +			}
 +			if launchAmbiguous || !preflightreceipt.ValidReviewLaunch(launch) {
 +				if attrLaunch, ok := uniqueValidReviewLaunch(c.Request.Header); ok {
-+					preflightreceipt.TaintExistingReview(root, attrLaunch)
++					earlyCtx, earlyCancel := context.WithTimeout(c.Request.Context(), preflightreceipt.ReviewBodyReadTimeout)
++					preflightreceipt.TaintExistingReviewContext(earlyCtx, root, attrLaunch)
++					earlyCancel()
 +				}
 +				abortClose(http.StatusBadRequest)
 +				return
 +			}
 +			if sessionAmbiguous || !sessionPresent || anyPreflightNamespace || isPreflight || c.Request.Method != http.MethodPost || c.Request.URL.Path != "/v1/responses" || hasAnyHeaderValue(c.Request.Header, "Upgrade") || !preflightreceipt.ValidReviewSession(session) {
-+				preflightreceipt.TaintExistingReview(root, launch)
++				earlyCtx, earlyCancel := context.WithTimeout(c.Request.Context(), preflightreceipt.ReviewBodyReadTimeout)
++				preflightreceipt.TaintExistingReviewContext(earlyCtx, root, launch)
++				earlyCancel()
 +				abortClose(http.StatusBadRequest)
 +				return
 +			}
@@ -11376,10 +11382,10 @@ index 0000000..b20f166
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..c791a00 100644
+index e69de29..6b0b46c 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,19360 @@
+@@ -0,0 +1,19537 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -11951,14 +11957,11 @@ index e69de29..c791a00 100644
 +	cancelOpFailAndReleaseReservation
 +	cancelOpReleaseReviewWithSlot
 +	cancelOpRollbackUnpersisted
-+	cancelOpTaintExistingReview
 +)
 +
 +type cancelSlotReleaseOp struct {
 +	kind             cancelOpKind
 +	key              string
-+	root             string
-+	launch           string
 +	turnSeq          uint64
 +	pendingTainted   bool
 +	pendingFailedSeq uint64
@@ -12005,6 +12008,9 @@ index e69de29..c791a00 100644
 +	activeCancelKeys              = make(map[string]bool)
 +	cancelFailPending             = make(map[string]cancelFailRecord)
 +	cancelFailEntries             = make(map[*reviewEntry]cancelFailEntryReq)
++	cancelTaintPending            = make(map[string]diskTaintJob)
++	cancelTaintDroppedRoots       = make(map[string]struct{})
++	cancelTaintOverflow           bool
 +	cancelSlotReleases            []cancelSlotReleaseOp
 +	cancelFailRunning             bool
 +	cancelFailNonEmpty            atomic.Bool
@@ -12474,6 +12480,25 @@ index e69de29..c791a00 100644
 +	cancelFailMu.Unlock()
 +}
 +
++func enqueueCancelTaintExisting(key, root, launch string) {
++	cancelFailMu.Lock()
++	if _, exists := cancelTaintPending[key]; !exists {
++		if len(cancelTaintPending) < maxDiskTaintQueue {
++			cancelTaintPending[key] = diskTaintJob{key: key, root: root, launch: launch}
++		} else if len(cancelTaintDroppedRoots) < maxDiskTaintQueue {
++			cancelTaintDroppedRoots[root] = struct{}{}
++		} else {
++			cancelTaintOverflow = true
++		}
++	}
++	cancelFailNonEmpty.Store(true)
++	if !cancelFailRunning {
++		cancelFailRunning = true
++		go runCancelFailWorker()
++	}
++	cancelFailMu.Unlock()
++}
++
 +func enqueueCancelSlotRelease(op cancelSlotReleaseOp) {
 +	cancelFailMu.Lock()
 +	cancelSlotReleases = append(cancelSlotReleases, op)
@@ -12530,7 +12555,13 @@ index e69de29..c791a00 100644
 +	req   cancelFailEntryReq
 +}
 +
-+func popCancelFailUnderLock() ([]cancelFailRecord, []cancelFailEntryItem, []cancelSlotReleaseOp) {
++type cancelTaintBatch struct {
++	jobs         []diskTaintJob
++	droppedRoots []string
++	overflow     bool
++}
++
++func popCancelFailUnderLock() ([]cancelFailRecord, []cancelFailEntryItem, cancelTaintBatch, []cancelSlotReleaseOp) {
 +	var keyBatch []cancelFailRecord
 +	if len(cancelFailPending) > 0 {
 +		keyBatch = make([]cancelFailRecord, 0, len(cancelFailPending))
@@ -12547,16 +12578,46 @@ index e69de29..c791a00 100644
 +			delete(cancelFailEntries, ent)
 +		}
 +	}
++	var taintBatch cancelTaintBatch
++	if len(cancelTaintPending) > 0 {
++		taintBatch.jobs = make([]diskTaintJob, 0, len(cancelTaintPending))
++		for k, job := range cancelTaintPending {
++			taintBatch.jobs = append(taintBatch.jobs, job)
++			delete(cancelTaintPending, k)
++		}
++	}
++	if len(cancelTaintDroppedRoots) > 0 {
++		taintBatch.droppedRoots = make([]string, 0, len(cancelTaintDroppedRoots))
++		for r := range cancelTaintDroppedRoots {
++			taintBatch.droppedRoots = append(taintBatch.droppedRoots, r)
++			delete(cancelTaintDroppedRoots, r)
++		}
++	}
++	if cancelTaintOverflow {
++		taintBatch.overflow = true
++		cancelTaintOverflow = false
++	}
 +	var slotBatch []cancelSlotReleaseOp
 +	if len(cancelSlotReleases) > 0 {
 +		slotBatch = cancelSlotReleases
 +		cancelSlotReleases = nil
 +	}
 +	cancelFailNonEmpty.Store(false)
-+	return keyBatch, entryBatch, slotBatch
++	return keyBatch, entryBatch, taintBatch, slotBatch
 +}
 +
-+func applyPoppedCancelFailLocked(keyBatch []cancelFailRecord, entryBatch []cancelFailEntryItem, slotBatch []cancelSlotReleaseOp, allowSealingEntry *reviewEntry) {
++func applyPoppedCancelFailLocked(keyBatch []cancelFailRecord, entryBatch []cancelFailEntryItem, taintBatch cancelTaintBatch, slotBatch []cancelSlotReleaseOp, allowSealingEntry *reviewEntry) {
++	// Apply bounded non-blocking taints BEFORE slot releases so taintFailure() always taints
++	// pendingReviewLaunches/reviewLedger before defer pending.Release() drops the slot count.
++	if taintBatch.overflow {
++		taintWriteOverflow = true
++	}
++	for _, r := range taintBatch.droppedRoots {
++		diskTaintDroppedRoots[r] = struct{}{}
++	}
++	for _, job := range taintBatch.jobs {
++		taintExistingReviewLocked(job.key, job.root, job.launch)
++	}
 +	for _, rec := range keyBatch {
 +		applyCanceledFailureLocked(rec, allowSealingEntry)
 +	}
@@ -12577,8 +12638,6 @@ index e69de29..c791a00 100644
 +			if evictFD := rollbackUnpersistedEntryLocked(op.key, op.entry); evictFD != nil {
 +				closeBudgetedPinnedDirFD(evictFD)
 +			}
-+		case cancelOpTaintExistingReview:
-+			taintExistingReviewLocked(op.key, op.root, op.launch)
 +		}
 +	}
 +}
@@ -12592,14 +12651,14 @@ index e69de29..c791a00 100644
 +		return
 +	}
 +	cancelFailMu.Lock()
-+	if len(cancelFailPending) == 0 && len(cancelFailEntries) == 0 && len(cancelSlotReleases) == 0 {
++	if len(cancelFailPending) == 0 && len(cancelFailEntries) == 0 && len(cancelTaintPending) == 0 && len(cancelTaintDroppedRoots) == 0 && !cancelTaintOverflow && len(cancelSlotReleases) == 0 {
 +		cancelFailNonEmpty.Store(false)
 +		cancelFailMu.Unlock()
 +		return
 +	}
-+	keyBatch, entryBatch, slotBatch := popCancelFailUnderLock()
++	keyBatch, entryBatch, taintBatch, slotBatch := popCancelFailUnderLock()
 +	cancelFailMu.Unlock()
-+	applyPoppedCancelFailLocked(keyBatch, entryBatch, slotBatch, nil)
++	applyPoppedCancelFailLocked(keyBatch, entryBatch, taintBatch, slotBatch, nil)
 +}
 +
 +// drainCancelFailAndMarkSealingLocked shares the exact cancelFailMu synchronization boundary
@@ -12608,11 +12667,11 @@ index e69de29..c791a00 100644
 +// activeCancelKeys[key]==true (sealing) and cannot race entry.sealing=true.
 +func drainCancelFailAndMarkSealingLocked(key string, sealingEntry *reviewEntry) {
 +	cancelFailMu.Lock()
-+	keyBatch, entryBatch, slotBatch := popCancelFailUnderLock()
++	keyBatch, entryBatch, taintBatch, slotBatch := popCancelFailUnderLock()
 +	sealingEntry.sealing = true
 +	activeCancelKeys[key] = true
 +	cancelFailMu.Unlock()
-+	applyPoppedCancelFailLocked(keyBatch, entryBatch, slotBatch, sealingEntry)
++	applyPoppedCancelFailLocked(keyBatch, entryBatch, taintBatch, slotBatch, sealingEntry)
 +}
 +
 +func runCancelFailWorker() {
@@ -12620,7 +12679,7 @@ index e69de29..c791a00 100644
 +		reviewMu.Lock()
 +		drainCancelFailLocked()
 +		cancelFailMu.Lock()
-+		done := len(cancelFailPending) == 0 && len(cancelFailEntries) == 0 && len(cancelSlotReleases) == 0
++		done := len(cancelFailPending) == 0 && len(cancelFailEntries) == 0 && len(cancelTaintPending) == 0 && len(cancelTaintDroppedRoots) == 0 && !cancelTaintOverflow && len(cancelSlotReleases) == 0
 +		if done {
 +			cancelFailNonEmpty.Store(false)
 +			cancelFailRunning = false
@@ -13037,12 +13096,20 @@ index e69de29..c791a00 100644
 +}
 +
 +type audioStreamState struct {
-+	hasData       bool
-+	dataHash      hash.Hash
-+	dataSHA       string
-+	hasTranscript bool
-+	trHash        hash.Hash
-+	trSHA         string
++	hasData          bool
++	dataHash         hash.Hash
++	dataFromSnapshot bool
++	dataHasDelta     bool
++	dataPrefixLen    int
++	dataPrefixSHA    string
++	dataSHA          string
++	hasTranscript    bool
++	trHash           hash.Hash
++	trFromSnapshot   bool
++	trHasDelta       bool
++	trPrefixLen      int
++	trPrefixSHA      string
++	trSHA            string
 +}
 +
 +func (s *audioStreamState) expectedDataSHA() (string, bool) {
@@ -13052,7 +13119,7 @@ index e69de29..c791a00 100644
 +	if s.dataSHA != "" {
 +		return s.dataSHA, true
 +	}
-+	if s.hasData && s.dataHash != nil {
++	if s.hasData && s.dataHash != nil && (!s.dataFromSnapshot || s.dataHasDelta) {
 +		return hex.EncodeToString(s.dataHash.Sum(nil)), true
 +	}
 +	return "", false
@@ -13065,10 +13132,24 @@ index e69de29..c791a00 100644
 +	if s.trSHA != "" {
 +		return s.trSHA, true
 +	}
-+	if s.hasTranscript && s.trHash != nil {
++	if s.hasTranscript && s.trHash != nil && (!s.trFromSnapshot || s.trHasDelta) {
 +		return hex.EncodeToString(s.trHash.Sum(nil)), true
 +	}
 +	return "", false
++}
++
++func (s *audioStreamState) matchesDataPrefix(hasData bool, dataBytes []byte) bool {
++	if s == nil || s.dataPrefixLen == 0 {
++		return true
++	}
++	return hasData && len(dataBytes) >= s.dataPrefixLen && sha256HexBytes(dataBytes[:s.dataPrefixLen]) == s.dataPrefixSHA
++}
++
++func (s *audioStreamState) matchesTranscriptPrefix(hasTranscript bool, transcript string) bool {
++	if s == nil || s.trPrefixLen == 0 {
++		return true
++	}
++	return hasTranscript && len(transcript) >= s.trPrefixLen && sha256Hex(transcript[:s.trPrefixLen]) == s.trPrefixSHA
 +}
 +
 +func (s *audioStreamState) matchesPart(hasData bool, dataSHA string, hasTranscript bool, transcriptSHA string) bool {
@@ -13086,6 +13167,12 @@ index e69de29..c791a00 100644
 +		}
 +	}
 +	return true
++}
++
++func (s *audioStreamState) matchesFullPart(p responseOutputContentPart) bool {
++	return s.matchesPart(p.HasAudioData, p.AudioDataSHA, p.HasAudioTranscript, p.AudioTranscriptSHA) &&
++		s.matchesDataPrefix(p.HasAudioData, p.AudioDataBytes) &&
++		s.matchesTranscriptPrefix(p.HasAudioTranscript, p.AudioTranscript)
 +}
 +
 +func (s *audioStreamState) matchesDigest(d audioPartDigest) bool {
@@ -16517,17 +16604,29 @@ index e69de29..c791a00 100644
 +					} else {
 +						for cIdx, st := range prevAudioPay {
 +							if cur, dup := curAudioPay[cIdx]; dup {
-+								if (st.hasData && cur.hasData) || (st.hasTranscript && cur.hasTranscript) {
++								stHasD := st.hasData || st.dataPrefixLen > 0
++								curHasD := cur.hasData || cur.dataPrefixLen > 0
++								stHasT := st.hasTranscript || st.trPrefixLen > 0
++								curHasT := cur.hasTranscript || cur.trPrefixLen > 0
++								if (stHasD && curHasD) || (stHasT && curHasT) {
 +									return "", "", 0, false, false
 +								}
-+								if st.hasData {
-+									cur.hasData = true
++								if stHasD {
++									cur.hasData = st.hasData
 +									cur.dataHash = st.dataHash
++									cur.dataFromSnapshot = st.dataFromSnapshot
++									cur.dataHasDelta = st.dataHasDelta
++									cur.dataPrefixLen = st.dataPrefixLen
++									cur.dataPrefixSHA = st.dataPrefixSHA
 +									cur.dataSHA = st.dataSHA
 +								}
-+								if st.hasTranscript {
-+									cur.hasTranscript = true
++								if stHasT {
++									cur.hasTranscript = st.hasTranscript
 +									cur.trHash = st.trHash
++									cur.trFromSnapshot = st.trFromSnapshot
++									cur.trHasDelta = st.trHasDelta
++									cur.trPrefixLen = st.trPrefixLen
++									cur.trPrefixSHA = st.trPrefixSHA
 +									cur.trSHA = st.trSHA
 +								}
 +								continue
@@ -18523,13 +18622,13 @@ index e69de29..c791a00 100644
 +				return false
 +			}
 +			p := parts[cIdx]
-+			if p.Type != "output_audio" || !st.matchesPart(p.HasAudioData, p.AudioDataSHA, p.HasAudioTranscript, p.AudioTranscriptSHA) {
++			if p.Type != "output_audio" || !st.matchesFullPart(p) {
 +				return false
 +			}
 +		} else {
 +			matched := false
 +			for _, p := range parts {
-+				if p.Type == "output_audio" && st.matchesPart(p.HasAudioData, p.AudioDataSHA, p.HasAudioTranscript, p.AudioTranscriptSHA) {
++				if p.Type == "output_audio" && st.matchesFullPart(p) {
 +					matched = true
 +					break
 +				}
@@ -18683,6 +18782,60 @@ index e69de29..c791a00 100644
 +		if st.trSHA != "" && (!part.HasAudioTranscript || part.AudioTranscriptSHA != st.trSHA) {
 +			return false
 +		}
++		if !st.matchesDataPrefix(part.HasAudioData, part.AudioDataBytes) {
++			return false
++		}
++		if !st.matchesTranscriptPrefix(part.HasAudioTranscript, part.AudioTranscript) {
++			return false
++		}
++		if part.HasAudioData && len(part.AudioDataBytes) == 0 && st.hasData && st.dataHash != nil && hex.EncodeToString(st.dataHash.Sum(nil)) != sha256HexBytes(nil) {
++			return false
++		}
++		if part.HasAudioTranscript && part.AudioTranscript == "" && st.hasTranscript && st.trHash != nil && hex.EncodeToString(st.trHash.Sum(nil)) != sha256Hex("") {
++			return false
++		}
++	}
++	if len(part.AudioDataBytes) > 0 {
++		st, ok := t.ensureAudioState(canonKey, contentIdx)
++		if !ok {
++			return false
++		}
++		st.dataPrefixLen = len(part.AudioDataBytes)
++		st.dataPrefixSHA = part.AudioDataSHA
++		if !st.dataHasDelta && st.dataSHA == "" {
++			if st.dataHash == nil {
++				if t.totalHashStates >= maxTrackedTotalHashStates {
++					return false
++				}
++				t.totalHashStates++
++			}
++			h := sha256.New()
++			_, _ = h.Write(part.AudioDataBytes)
++			st.dataHash = h
++			st.hasData = true
++			st.dataFromSnapshot = true
++		}
++	}
++	if part.AudioTranscript != "" {
++		st, ok := t.ensureAudioState(canonKey, contentIdx)
++		if !ok {
++			return false
++		}
++		st.trPrefixLen = len(part.AudioTranscript)
++		st.trPrefixSHA = part.AudioTranscriptSHA
++		if !st.trHasDelta && st.trSHA == "" {
++			if st.trHash == nil {
++				if t.totalHashStates >= maxTrackedTotalHashStates {
++					return false
++				}
++				t.totalHashStates++
++			}
++			h := sha256.New()
++			_, _ = h.Write([]byte(part.AudioTranscript))
++			st.trHash = h
++			st.hasTranscript = true
++			st.trFromSnapshot = true
++		}
 +	}
 +	return true
 +}
@@ -18755,6 +18908,12 @@ index e69de29..c791a00 100644
 +		if st.trSHA != "" && (!part.HasAudioTranscript || part.AudioTranscriptSHA != st.trSHA) {
 +			return false
 +		}
++		if !st.matchesDataPrefix(part.HasAudioData, dataBytes) {
++			return false
++		}
++		if !st.matchesTranscriptPrefix(part.HasAudioTranscript, transcript) {
++			return false
++		}
 +	}
 +	if !part.HasAudioData && !part.HasAudioTranscript {
 +		return true
@@ -18769,13 +18928,19 @@ index e69de29..c791a00 100644
 +				return false
 +			}
 +		} else if len(dataBytes) > 0 {
-+			if t.totalHashStates >= maxTrackedTotalHashStates {
-+				return false
++			if st.dataHash == nil {
++				if t.totalHashStates >= maxTrackedTotalHashStates {
++					return false
++				}
++				t.totalHashStates++
 +			}
-+			st.dataHash = sha256.New()
-+			t.totalHashStates++
++			h := sha256.New()
++			_, _ = h.Write(dataBytes)
++			st.dataHash = h
 +			st.hasData = true
-+			_, _ = st.dataHash.Write(dataBytes)
++			st.dataFromSnapshot = false
++			st.dataPrefixLen = len(dataBytes)
++			st.dataPrefixSHA = part.AudioDataSHA
 +		}
 +	}
 +	if part.HasAudioTranscript {
@@ -18784,13 +18949,19 @@ index e69de29..c791a00 100644
 +				return false
 +			}
 +		} else if transcript != "" {
-+			if t.totalHashStates >= maxTrackedTotalHashStates {
-+				return false
++			if st.trHash == nil {
++				if t.totalHashStates >= maxTrackedTotalHashStates {
++					return false
++				}
++				t.totalHashStates++
 +			}
-+			st.trHash = sha256.New()
-+			t.totalHashStates++
++			h := sha256.New()
++			_, _ = h.Write([]byte(transcript))
++			st.trHash = h
 +			st.hasTranscript = true
-+			_, _ = st.trHash.Write([]byte(transcript))
++			st.trFromSnapshot = false
++			st.trPrefixLen = len(transcript)
++			st.trPrefixSHA = part.AudioTranscriptSHA
 +		}
 +	}
 +	return true
@@ -18929,6 +19100,7 @@ index e69de29..c791a00 100644
 +			t.totalHashStates++
 +		}
 +		st.hasData = true
++		st.dataHasDelta = true
 +		_, _ = st.dataHash.Write(decoded)
 +	} else if channel == "transcript" {
 +		if st.trSHA != "" {
@@ -18942,6 +19114,7 @@ index e69de29..c791a00 100644
 +			t.totalHashStates++
 +		}
 +		st.hasTranscript = true
++		st.trHasDelta = true
 +		_, _ = st.trHash.Write([]byte(rawDelta))
 +	}
 +	return true
@@ -18965,8 +19138,10 @@ index e69de29..c791a00 100644
 +			t.totalPartEntries++
 +		}
 +		if channel == "audio" {
-+			if st := t.unkeyedAudioPayload[contentIdx]; st != nil && st.hasData && st.dataHash != nil {
-+				st.dataSHA = hex.EncodeToString(st.dataHash.Sum(nil))
++			if st := t.unkeyedAudioPayload[contentIdx]; st != nil {
++				if wantD, okD := st.expectedDataSHA(); okD {
++					st.dataSHA = wantD
++				}
 +			}
 +		} else if channel == "transcript" {
 +			if hasEvTranscript {
@@ -18975,13 +19150,18 @@ index e69de29..c791a00 100644
 +				if !okSt {
 +					return false
 +				}
++				if !st.matchesTranscriptPrefix(true, evTranscript) {
++					return false
++				}
 +				if prevT, hasPrev := st.expectedTranscriptSHA(); hasPrev && prevT != wantT {
 +					return false
 +				}
 +				st.hasTranscript = true
 +				st.trSHA = wantT
-+			} else if st := t.unkeyedAudioPayload[contentIdx]; st != nil && st.hasTranscript && st.trHash != nil {
-+				st.trSHA = hex.EncodeToString(st.trHash.Sum(nil))
++			} else if st := t.unkeyedAudioPayload[contentIdx]; st != nil {
++				if wantT, okT := st.expectedTranscriptSHA(); okT {
++					st.trSHA = wantT
++				}
 +			}
 +		}
 +		return true
@@ -19004,7 +19184,7 @@ index e69de29..c791a00 100644
 +			return false
 +		}
 +		if st := t.audioPayloadByPart[canonKey][contentIdx]; st != nil {
-+			if !st.matchesPart(part.HasAudioData, part.AudioDataSHA, part.HasAudioTranscript, part.AudioTranscriptSHA) {
++			if !st.matchesFullPart(*part) {
 +				return false
 +			}
 +		}
@@ -19034,8 +19214,10 @@ index e69de29..c791a00 100644
 +			}
 +		}
 +		if channel == "audio" {
-+			if st := t.audioPayloadByPart[canonKey][contentIdx]; st != nil && st.hasData && st.dataHash != nil {
-+				st.dataSHA = hex.EncodeToString(st.dataHash.Sum(nil))
++			if st := t.audioPayloadByPart[canonKey][contentIdx]; st != nil {
++				if wantD, okD := st.expectedDataSHA(); okD {
++					st.dataSHA = wantD
++				}
 +			}
 +		} else if channel == "transcript" {
 +			if hasEvTranscript {
@@ -19044,13 +19226,18 @@ index e69de29..c791a00 100644
 +				if !okSt {
 +					return false
 +				}
++				if !st.matchesTranscriptPrefix(true, evTranscript) {
++					return false
++				}
 +				if prevT, hasPrev := st.expectedTranscriptSHA(); hasPrev && prevT != wantT {
 +					return false
 +				}
 +				st.hasTranscript = true
 +				st.trSHA = wantT
-+			} else if st := t.audioPayloadByPart[canonKey][contentIdx]; st != nil && st.hasTranscript && st.trHash != nil {
-+				st.trSHA = hex.EncodeToString(st.trHash.Sum(nil))
++			} else if st := t.audioPayloadByPart[canonKey][contentIdx]; st != nil {
++				if wantT, okT := st.expectedTranscriptSHA(); okT {
++					st.trSHA = wantT
++				}
 +			}
 +		}
 +	}
@@ -23514,12 +23701,7 @@ index e69de29..c791a00 100644
 +		acquired = true
 +	}
 +	if !acquired {
-+		enqueueCancelSlotRelease(cancelSlotReleaseOp{
-+			kind:   cancelOpTaintExistingReview,
-+			key:    key,
-+			root:   root,
-+			launch: launch,
-+		})
++		enqueueCancelTaintExisting(key, root, launch)
 +		return
 +	}
 +	drainCancelFailLocked()
@@ -23580,12 +23762,13 @@ index e69de29..c791a00 100644
 +	_, inLedger := reviewLedger[key]
 +	_, rootDropped := diskTaintDroppedRoots[root]
 +	rootDropDrained := len(pendingDiskTaintKeys) == 0 && diskTaintWorkers == 0
-+	reviewMu.Unlock()
-+	if sealedBound {
++	if !sealedBound && pendingTainted {
++		taintExistingReviewLocked(key, root, launch)
++		reviewMu.Unlock()
 +		return nil, ErrUnavailable
 +	}
-+	if pendingTainted {
-+		TaintExistingReview(root, launch)
++	reviewMu.Unlock()
++	if sealedBound {
 +		return nil, ErrUnavailable
 +	}
 +	if !inLedger && rootDropped {
@@ -30741,10 +30924,10 @@ index e69de29..c791a00 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..c1d8d64 100644
+index e69de29..4a2ca66 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,24525 @@
+@@ -0,0 +1,24692 @@
 +package preflightreceipt
 +
 +import (
@@ -55268,6 +55451,173 @@ index e69de29..c1d8d64 100644
 +	if resB, resErr := ReserveReviewContext(context.Background(), root, launchB, pending2.TurnSeq()); resErr == nil {
 +		resB.Release()
 +		t.Fatalf("ReserveReviewContext unexpectedly succeeded after non-blocking TaintExistingReviewContext")
++	}
++}
++
++// PR #2280 R152 dual-review Sol+Astra P1: non-blocking TaintExistingReviewContext MUST enforce
++// a strict bound on cancelTaintPending under held reviewMu (spilling overflow roots to
++// cancelTaintDroppedRoots -> diskTaintDroppedRoots) and ReserveReviewContext MUST taint
++// pendingTainted launches inline without dropping ctx.
++func TestR152BoundedCancelTaintOverflowAndAudioSnapshotPrefix(t *testing.T) {
++	base, err := filepath.EvalSymlinks(t.TempDir())
++	if err != nil {
++		t.Fatal(err)
++	}
++	root := filepath.Join(base, "r152-taint")
++	if err := os.Mkdir(root, 0o700); err != nil {
++		t.Fatal(err)
++	}
++
++	expiredCtx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
++	defer cancel()
++
++	reviewMu.Lock()
++	for i := 0; i < maxDiskTaintQueue+20; i++ {
++		launch := fmt.Sprintf("review-e1520001-2222-4333-8444-%012d", i+1)
++		TaintExistingReviewContext(expiredCtx, root, launch)
++	}
++	cancelFailMu.Lock()
++	pendingLen := len(cancelTaintPending)
++	_, rootMarked := cancelTaintDroppedRoots[root]
++	cancelFailMu.Unlock()
++	reviewMu.Unlock()
++
++	if pendingLen > maxDiskTaintQueue {
++		t.Fatalf("cancelTaintPending len = %d, want <= %d", pendingLen, maxDiskTaintQueue)
++	}
++	if !rootMarked {
++		t.Fatalf("overflowed cancelTaintPending did not record root in cancelTaintDroppedRoots")
++	}
++
++	// Drain worker/locked path and ensure diskTaintDroppedRoots captured root and queue emptied.
++	reviewMu.Lock()
++	drainCancelFailLocked()
++	_, inDiskDropped := diskTaintDroppedRoots[root]
++	delete(diskTaintDroppedRoots, root)
++	reviewMu.Unlock()
++	if !inDiskDropped {
++		t.Fatalf("drainCancelFailLocked did not propagate overflow root to diskTaintDroppedRoots")
++	}
++
++	// PR #2280 R152 dual-review Astra P2: in-progress snapshot output_audio transcript/data
++	// prefixes MUST seed subsequent deltas (continuation allowed) and constrain final payloads
++	// even when no subsequent deltas arrive (conflict/omission/regression rejected).
++	audioRoot := filepath.Join(base, "r152-audio")
++	if err := os.Mkdir(audioRoot, 0o700); err != nil {
++		t.Fatal(err)
++	}
++	runAudio := func(launch, sess string, events [][2]string) SealStatus {
++		t.Helper()
++		ctx, col, err := BeginReview(context.Background(), audioRoot, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", launch, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", launch, err)
++		}
++		var raw bytes.Buffer
++		for _, ev := range events {
++			raw.WriteString("event: " + ev[0] + "\ndata: " + ev[1] + "\n\n")
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode: http.StatusOK,
++				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body:       io.NopCloser(strings.NewReader(raw.String())),
++				TLS:        verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do %s: %v", launch, err)
++		}
++		bodyBytes, _ := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, bodyBytes)
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++		return SealReview(audioRoot, launch, sess)
++	}
++
++	cases := []struct {
++		name   string
++		suffix string
++		events [][2]string
++		want   SealStatus
++	}{
++		{
++			name:   "snapshot_transcript_and_data_prefix_continued_by_deltas_allowed",
++			suffix: "1521",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_152a","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":1,"response":{"id":"r_152a","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_152a","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","data":"AQ==","transcript":"he"}]}]}}`},
++				{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":2,"item_id":"m_152a","output_index":0,"content_index":0,"delta":"Ag=="}`},
++				{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":3,"item_id":"m_152a","output_index":0,"content_index":0,"delta":"llo"}`},
++				{"response.audio.done", `{"type":"response.audio.done","sequence_number":4,"item_id":"m_152a","output_index":0,"content_index":0}`},
++				{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":5,"item_id":"m_152a","output_index":0,"content_index":0,"transcript":"hello"}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":6,"response":{"id":"r_152a","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_152a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQI=","transcript":"hello"},{"type":"output_text","text":"ok"}]}]}}`},
++			},
++			want: SealOK,
++		},
++		{
++			name:   "snapshot_transcript_prefix_grown_without_deltas_allowed",
++			suffix: "1522",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_152b","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":1,"response":{"id":"r_152b","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_152b","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","transcript":"he"}]}]}}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":2,"response":{"id":"r_152b","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_152b","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hello"},{"type":"output_text","text":"ok"}]}]}}`},
++			},
++			want: SealOK,
++		},
++		{
++			name:   "snapshot_transcript_prefix_conflict_without_deltas_rejected",
++			suffix: "1523",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_152c","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":1,"response":{"id":"r_152c","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_152c","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","transcript":"he"}]}]}}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":2,"response":{"id":"r_152c","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_152c","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"bye"},{"type":"output_text","text":"ok"}]}]}}`},
++			},
++			want: SealRejected,
++		},
++		{
++			name:   "snapshot_transcript_prefix_omitted_in_completed_rejected",
++			suffix: "1524",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_152d","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":1,"response":{"id":"r_152d","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_152d","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","transcript":"he"}]}]}}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":2,"response":{"id":"r_152d","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_152d","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}]}}`},
++			},
++			want: SealRejected,
++		},
++		{
++			name:   "snapshot_audio_data_prefix_conflict_rejected",
++			suffix: "1525",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_152e","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":1,"response":{"id":"r_152e","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_152e","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","data":"AQ=="}]}]}}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":2,"response":{"id":"r_152e","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_152e","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"Ag=="},{"type":"output_text","text":"ok"}]}]}}`},
++			},
++			want: SealRejected,
++		},
++		{
++			name:   "snapshot_transcript_prefix_regresses_in_second_in_progress_rejected",
++			suffix: "1526",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_152f","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":1,"response":{"id":"r_152f","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_152f","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","transcript":"he"}]}]}}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":2,"response":{"id":"r_152f","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_152f","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","transcript":"ha"}]}]}}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":3,"response":{"id":"r_152f","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_152f","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hello"},{"type":"output_text","text":"ok"}]}]}}`},
++			},
++			want: SealRejected,
++		},
++	}
++	for _, tc := range cases {
++		if st := runAudio("review-e1520002-2222-4333-8444-55555555"+tc.suffix, "11111111-2222-4333-8444-55555555"+tc.suffix, tc.events); st != tc.want {
++			t.Fatalf("r152 audio snapshot prefix %s = %v, want %v", tc.name, st, tc.want)
++		}
 +	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
