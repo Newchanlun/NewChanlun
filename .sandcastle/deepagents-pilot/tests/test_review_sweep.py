@@ -185,21 +185,33 @@ def test_unpublished_outcome_is_resumed_once_then_needs_reconcile(lane):
 
 
 @pytest.mark.parametrize("stale_field", ["policy_version", "review_contract"])
-@pytest.mark.parametrize(("outcome", "expected"), [
-    (None, "needs-operator"),
-    ({"verdict": "PASS"}, "needs-reconcile"),
-    ({"verdict": "PASS", "publication": {}}, "done"),
+@pytest.mark.parametrize(("outcome", "successor", "expected"), [
+    (None, None, "needs-operator"),
+    ({"verdict": "PASS"}, None, "needs-reconcile"),
+    ({"verdict": "PASS", "publication": {}}, None, "done"),
+    ({"verdict": "PASS"}, "other-base", "needs-reconcile"),
+    ({"verdict": "PASS"}, "same-base", "resume-review"),
 ])
-def test_old_contract_is_not_resumed(lane, stale_field, outcome, expected):
+def test_sweep_old_contract(lane, stale_field, outcome, successor, expected):
     sweep, host, _ = make(lane, run=False)
-    target = lane.target(1810, 1)
-    folder = lane.state_root / "runs" / target.key
-    row = json.loads((folder / "target.json").read_text())
-    (folder / "target.json").write_text(json.dumps({**row, stale_field: "old"}))
+    old = lane.target(1810, 1)
+    target_file = lane.state_root / "runs" / old.key / "target.json"
+    saved = {**json.loads(target_file.read_text()), stale_field: "old"}
+    if successor == "other-base":
+        saved["base_sha"] = "f" * 40
+    target_file.write_text(json.dumps(saved))
+    outcome_file = target_file.with_name("outcome.json")
     if outcome:
-        (folder / "outcome.json").write_text(json.dumps(outcome))
-    assert acts(sweep.tick()) == [expected]
-    assert not host.spawned
+        outcome_file.write_text(json.dumps(outcome))
+    if successor:
+        assert lane.target(1810, 2).registered_at_ns > old.registered_at_ns
+    actions = sweep.tick()
+    assert acts(actions) == [expected]
+    assert [s[1] for s in host.spawned] == ([2] if expected == "resume-review" else [])
+    if expected == "resume-review":
+        assert actions[0]["attempt"] == 2
+        assert json.loads(outcome_file.read_text()) == outcome
+    assert json.loads(target_file.read_text()) == saved
 
 
 def test_explicit_reattempt_by_operator_is_left_alone(lane):

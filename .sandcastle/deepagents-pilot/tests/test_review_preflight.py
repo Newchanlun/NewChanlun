@@ -24,8 +24,6 @@ PROTOCOL_LIKE_KEYS = ("ok", "ready", "completed", "re", "name", "codex")
 KIMI, OPUS = "kimi-k3.1-pro", "claude-opus-5-5"
 OFFICIAL = {KIMI: ("kimi", "https://api.kimi.com/coding/v1/responses"),
             OPUS: ("claude", "https://api.anthropic.com/v1/messages")}
-CODEX = ("codex", "https://chatgpt.com/backend-api/codex/responses")
-GPT62 = ("gpt-6.2-sol", "gpt-6.2-astra")
 ANTIGRAVITY = ("antigravity", "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent")
 MODELFLARE = ("openai-compatible-modelflare-codex", "https://modelflare.dev/v1/responses")
 LOCAL = "http://localhost:9"  # DevSkim: ignore DS162092 有意使用本机回环（本地 CLIProxy / 测试假服务），非调试残留
@@ -152,18 +150,12 @@ def env(tmp_path, monkeypatch, repo):
         f'[model_providers.cliproxy-local.auth]\ncommand = "/bin/cat"\nargs = ["{tmp_path / "key.txt"}"]\n')
     proxies = []
 
-    def run(routes=None, capsys=None, extra=(), *, legacy=True, **proxy_options):
-        defaults = OFFICIAL if legacy else dict.fromkeys(GPT62, CODEX)
-        proxy = FakeProxy(logs, routes or defaults, **proxy_options)
+    def run(routes=None, capsys=None, extra=(), **proxy_options):
+        proxy = FakeProxy(logs, routes or OFFICIAL, **proxy_options)
         proxies.append(proxy)
-        with monkeypatch.context() as policy:
-            if legacy:
-                policy.setattr(preflight, "MODELS", (KIMI, OPUS))
-                policy.setattr(preflight, "PROTOCOL_VALUES", preflight.PROTOCOL_VALUES | LEGACY_ROUTE_FAILURES
-                               | {f"roundtrip:{model}" for model in (KIMI, OPUS)})
-            code = preflight.main(["--source", str(root), "--base", base, "--head", head, "--merge-base", base,
-                                   "--checkout-root", str(checkouts), "--proxy-url", proxy.url,
-                                   "--proxy-log-dir", str(logs), "--codex-home", str(codex), *extra])
+        code = preflight.main(["--source", str(root), "--base", base, "--head", head, "--merge-base", base,
+                               "--checkout-root", str(checkouts), "--proxy-url", proxy.url,
+                               "--proxy-log-dir", str(logs), "--codex-home", str(codex), *extra])
         out = capsys.readouterr().out
         return code, json.loads(out), out, proxy
 
@@ -244,11 +236,11 @@ def test_snapshot_bytes_match_controller_with_replace_refs(repo, tmp_path, monke
 
 
 def test_healthy_environment_without_trusted_route_evidence_still_blocks(env, capsys):
-    code, report, out, proxy = env(capsys=capsys, legacy=False)
-    assert code == 2 and not report["ready"] and failing(report) == {f"route:{model}" for model in GPT62}
+    code, report, out, proxy = env(capsys=capsys)
+    assert code == 2 and not report["ready"] and failing(report) == LEGACY_ROUTE_FAILURES
     assert report["is_review_result"] is False and report["kind"] == "review-preflight"
     assert KEY not in out
-    assert {r["body"]["model"] for r in proxy.requests} == set(GPT62)
+    assert sorted(r["body"]["model"] for r in proxy.requests) == sorted([KIMI, OPUS])
     assert all(r["body"]["tool_choice"] == "auto" and r["body"]["tools"] for r in proxy.requests)
     assert all(r["auth"] == f"Bearer {KEY}" for r in proxy.requests)
 
@@ -415,8 +407,8 @@ def test_kimi_routed_to_codex_blocks(env, capsys):
 
 
 def test_preflight_probes_the_controller_reviewer_pair():
-    assert preflight.MODELS == external_review.MODELS == GPT62
-    assert all(preflight.ROUTES[model] == {("codex", "chatgpt.com")} for model in GPT62)
+    assert preflight.MODELS == external_review.MODELS
+    assert set(preflight.MODELS) <= set(preflight.ROUTES)
 
 
 def test_route_unknown_without_request_log_blocks(env, capsys):
@@ -592,7 +584,7 @@ def test_incomplete_without_error_passes_roundtrip_not_route_proof(env, capsys):
     ok = b'data: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
     code, report, *_ = env(terminal=ok, capsys=capsys)
     assert code == 2 and failing(report) == LEGACY_ROUTE_FAILURES
-    assert all(check(report, f"roundtrip:{m}")["ok"] for m in (KIMI, OPUS))
+    assert all(check(report, f"roundtrip:{m}")["ok"] for m in preflight.MODELS)
 
 
 def test_terminal_without_eof_is_cut_at_deadline(env, capsys):
@@ -1152,10 +1144,10 @@ def test_key_equal_to_a_protocol_token_does_not_rewrite_the_report(env, capsys, 
 
 def test_every_report_field_and_enum_is_in_the_protocol_vocabulary(env, capsys, monkeypatch):
     """新增报告字段或枚举必须登记进协议词表，否则 key 与它重合时会被脱敏改写。"""
-    reports = [env(capsys=capsys, legacy=False)[1],
-               env(status={GPT62[1]: 400}, capsys=capsys, legacy=False)[1]]
+    reports = [env(capsys=capsys)[1],
+               env(routes={**OFFICIAL, OPUS: ANTIGRAVITY}, status={OPUS: 400}, capsys=capsys)[1]]
     monkeypatch.setenv("FAKE_DOCKER_EMPTY", "1")
-    reports.append(env(capsys=capsys, legacy=False)[1])
+    reports.append(env(capsys=capsys)[1])
     fields, enums = set(), set()
     for report in reports:
         _walk(report, fields, enums)
@@ -1451,10 +1443,9 @@ def _receipt(tmp_path, routes=None, **changes):
     return path
 
 
-@pytest.mark.parametrize("route", ["claude@api.anthropic.com", "codex@chatgpt.com"])
-def test_receipt_ordered_retries_and_legacy_separation(tmp_path, route):
-    _receipt(tmp_path, routes=[route] * 2)
-    expected = [tuple(route.split("@"))] * 2
+def test_receipt_ordered_retries_and_legacy_separation(tmp_path):
+    _receipt(tmp_path)
+    expected = [("claude", "api.anthropic.com")] * 2
     assert preflight._log_module.route_from_receipt(tmp_path, RECEIPT_SESSION, time.time() - 1, 0) == expected
     assert preflight.route_from_log(tmp_path, RECEIPT_SESSION, time.time() - 1, 0) is None
     assert preflight.route_from_host_receipt(str(tmp_path), RECEIPT_SESSION, time.time() - 1, 1, preflight.Deadline(3)) == expected

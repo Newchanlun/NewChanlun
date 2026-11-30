@@ -9,7 +9,7 @@ import {
   ALLOWED_MODELS, assertRoute, boundedCodex, CodexTranscript, EXTERNAL_REVIEW_MODELS, unwrapJsonFence, MODEL, MODEL_PROVIDER,
   preflightCheckout, providerEnvironment,
   providerOverrides, PROVIDER_KEY_ENV, runCodexChild, snapshotCheckout, workerEnvironment,
-  DEEPAGENTS_OUTPUT_PROTOCOL, PROMPT_JSON_MODELS, outputProtocol, workerOutputSchema, type OutputProtocol,
+  DEEPAGENTS_OUTPUT_PROTOCOL, PROMPT_JSON_MODELS, outputProtocol, workerOutputInstruction, workerOutputSchema, type OutputProtocol,
   type ChildOptions,
 } from "./codex-child.ts";
 import { gitEnvironment } from "./git-environment.ts";
@@ -80,6 +80,7 @@ test("SDK bypass 被精确收紧，prompt 不进入 argv，模型、推理档与
     assert.ok(command.command.startsWith("codex -a never exec --json --sandbox "));
     assert.ok(command.command.includes(mode === "review" ? "--sandbox read-only" : "--sandbox workspace-write"));
     assert.ok(command.command.includes("--ignore-user-config"));
+    assert.match(command.command, /(?:^|\s)--output-schema\s/);
     assert.ok(command.command.includes(" -m 'gpt-6.1-sol'"));
     assert.ok(command.command.includes('model_reasoning_effort="xhigh"'));
     assert.ok(command.command.includes("network_access=false"));
@@ -99,6 +100,19 @@ test("SDK bypass 被精确收紧，prompt 不进入 argv，模型、推理档与
     assert.ok(!/(^|[\s'"])(mf|yd)\//.test(command.command));
     assert.ok(!/dangerously|danger-full-access|merge-to-head|prime-agent|touch/.test(command.command));
     assert.throws(() => provider.buildPrintCommand({ prompt: "x", dangerouslySkipPermissions: false, resumeSession: "old" }), /resume\/fork/);
+  }
+});
+
+test("宿主提示词 JSON 模型不传 --output-schema，约束只追加到 stdin", async () => {
+  const prompt = "审查候选修改";
+  assert.deepEqual([...PROMPT_JSON_MODELS], ["kimi-k3.1-pro", "grok-4.7"]);
+  for (const model of ["grok-4.7", "kimi-k3.1-pro"]) {
+    const provider = await boundedCodex("review", "/tmp/schema.json", undefined, model);
+    const { command, stdin } = provider.buildPrintCommand({ prompt, dangerouslySkipPermissions: false });
+    assert.ok(command.includes(` -m '${model}'`));
+    assert.doesNotMatch(command, /(?:^|\s)--output-schema(?:\s|$)/);
+    assert.equal(stdin, prompt + workerOutputInstruction());
+    assert.ok(!command.includes(prompt));
   }
 });
 
@@ -126,22 +140,22 @@ test("#2334 现役模型可显式派发，不重复且不改变固定独审名�
     assert.doesNotThrow(() => assertRoute(model));
   }
   assert.equal(ALLOWED_MODELS.length, new Set(ALLOWED_MODELS).size);
-  assert.deepEqual(EXTERNAL_REVIEW_MODELS, ["gpt-6.2-sol", "gpt-6.2-astra"]);
-  assert.deepEqual([...PROMPT_JSON_MODELS], ["kimi-k3.1-pro", "grok-4.7"]);
+  assert.deepEqual(EXTERNAL_REVIEW_MODELS, ["kimi-k3.1-pro", "claude-opus-5-5"]);
 });
 
-test("deepagents/review 双 GPT 审查员与控制器 MODELS 一致且不受主模型覆盖影响", () => {
+test("deepagents/review 审查员与控制器 MODELS 相同、两家族不同，且无论主模型是否被覆盖都能派发", () => {
   const source = readFileSync(join(__dirname, "deepagents-pilot/pilot1742/external_review.py"), "utf8");
   const declared = /^MODELS = \(([^)]*)\)$/m.exec(source)?.[1].split(",").map((item) => item.trim().replace(/^"|"$/g, ""));
   assert.deepEqual(declared, [...EXTERNAL_REVIEW_MODELS]);
+  assert.deepEqual(EXTERNAL_REVIEW_MODELS, ["kimi-k3.1-pro", "claude-opus-5-5"]);
   assert.ok(ALLOWED_MODELS.includes(MODEL) && ALLOWED_MODELS.length === new Set(ALLOWED_MODELS).size);
   const code = `
     import assert from "node:assert/strict";
-    import {assertRoute, EXTERNAL_REVIEW_MODELS, MODEL} from "./.sandcastle/codex-child.ts";
+    import {assertRoute, MODEL} from "./.sandcastle/codex-child.ts";
     import {codexWorker} from "./.sandcastle/codex-route.mts";
     import {modelFamily} from "./.sandcastle/docker-acceptance.mts";
-    assert.deepEqual(EXTERNAL_REVIEW_MODELS.map(modelFamily), ["openai", "openai"]);
-    for (const model of [...EXTERNAL_REVIEW_MODELS, "kimi-k3.1-pro", "claude-opus-5-5", MODEL]) {
+    assert.deepEqual(["kimi-k3.1-pro", "claude-opus-5-5"].map(modelFamily), ["moonshot", "anthropic"]);
+    for (const model of ["kimi-k3.1-pro", "claude-opus-5-5", MODEL]) {
       assert.doesNotThrow(() => assertRoute(model));
       const built = codexWorker({docker: true, model}).buildPrintCommand({prompt: "x", dangerouslySkipPermissions: true});
       assert.ok(built.command.includes(" -m '" + model + "'") && built.command.includes('model_provider="cliproxy-local"'));
@@ -767,7 +781,10 @@ test("显式 Deep Agents 协议固定到 schema 与最终回执", async () => {
   const output = { ...goodResult, confidence: "medium", caveats: ["不能核实生产"] };
   try {
     f.fake(`session(); complete(${JSON.stringify(output)});`);
-    const result = await runCodexChild({ ...f.options, outputProtocol: DEEPAGENTS_OUTPUT_PROTOCOL }, { env: f.env });
+    const result = await runCodexChild({ ...f.options, model: "grok-4.7", outputProtocol: DEEPAGENTS_OUTPUT_PROTOCOL }, { env: f.env });
+    const sent = readFileSync(join(f.dir, "received-prompt.md"), "utf8");
+    assert.ok(sent.endsWith(workerOutputInstruction(DEEPAGENTS_OUTPUT_PROTOCOL)));
+    assert.equal(readFileSync(join(f.options.outputDir, "prompt.md"), "utf8"), sent);
     assert.equal(result.status, "completed", result.failure_reason ?? "");
     assert.equal(result.output_protocol, DEEPAGENTS_OUTPUT_PROTOCOL);
     assert.deepEqual(result.result, output);

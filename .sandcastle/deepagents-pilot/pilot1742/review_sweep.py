@@ -433,6 +433,16 @@ class Sweep:
             return "done", None
         if running >= self.max_running:
             return "queued", None
+        current = [r for r in runs if r["target"].get("base_sha") == base]
+        latest_current = max((r["target"]["registered_at_ns"] for r in current if self._resumable(r)), default=0)
+
+        def superseded(row: dict) -> bool:
+            target = row["target"]
+            return (target.get("base_sha") == base and not self._resumable(row)
+                    and target["registered_at_ns"] < latest_current)
+
+        # 同一 base/head 上更晚的现合同登记取代旧合同；已发布终态和异 base 对账口径不变。
+        final = [r for r in final if not superseded(r)]
         if final:  # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
             row = max(final, key=lambda r: r["target"]["registered_at_ns"])
             if row["target"].get("base_sha") != base or not self._resumable(row):
@@ -458,8 +468,7 @@ class Sweep:
                                              "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
             if not self._has_commits(base, head):
                 return "needs-source-sync", None
-        current = [r for r in runs if r["target"].get("base_sha") == base]
-        live = [r for r in current if not r["outcome"]]
+        live = [r for r in current if not r["outcome"] and not superseded(r)]
         if live:  # 中断：同一 attempt 续跑一次
             row = max(live, key=lambda r: r["target"]["attempt"])
             if not self._resumable(row):
