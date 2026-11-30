@@ -15,8 +15,15 @@ structure Entry where
 
 def within (mod lane : Name) : Bool := lane.isPrefixOf mod
 
-def locked (entry : Entry) : Bool :=
-  [`Chan.Defs, `Chan.Hypotheses, `Chan.Audit.Literal, `ChanChallenge].any (within entry.mod)
+/-- 本包内容根（与 `lakefile.toml` 与 `Headers.lean` 一致）。 -/
+def packageRoots : List Name :=
+  [`Chan, `ChanChallenge, `ChanDyn, `ChanTest, `ChanExplore]
+
+/-- 声明锁覆盖的模块前缀。锁定声明不得直接或传递依赖未锁定的包内模块。 -/
+def lockedMod (mod : Name) : Bool :=
+  [`Chan.Defs, `Chan.Hypotheses, `Chan.Audit.Literal, `ChanChallenge].any (within mod)
+
+def locked (entry : Entry) : Bool := lockedMod entry.mod
 
 private def row (tag : String) (items : List Json) : Json :=
   .arr (#[toJson tag] ++ items.toArray)
@@ -200,6 +207,40 @@ private def finding (gate : String) (e : Entry) (code detail : String) : MetaM B
   emitFinding gate s!"formal_math/{path}.lean" e.name.toString code detail
   return true
 
+private def collectConsts (e : Expr) (acc : Array Name) : Array Name :=
+  e.foldConsts acc fun n a => a.push n
+
+private def expandInfoConsts (info : ConstantInfo) (acc : Array Name) : Array Name :=
+  let acc := collectConsts info.type acc
+  match info with
+  | .defnInfo d => collectConsts d.value acc
+  | .opaqueInfo d => collectConsts d.value acc
+  | .inductInfo d => d.ctors.foldl (fun a c => a.push c) acc
+  | _ => acc
+
+/-- 锁定声明沿包内常量传递展开时，不得引用任何未锁定包内模块中的定义。 -/
+private def unlockedPackageDep (env : Environment) (entry : Entry) : Option (Name × Name) := Id.run do
+  let mut todo := expandInfoConsts entry.info #[]
+  let mut seen : NameHashSet := {}
+  let mut cursor := 0
+  while h : cursor < todo.size do
+    let c := todo[cursor]
+    cursor := cursor + 1
+    if seen.contains c then continue
+    seen := seen.insert c
+    match env.getModuleIdxFor? c with
+    | some idx =>
+      let depMod := env.header.moduleNames[idx]!
+      if packageRoots.contains depMod.getRoot then
+        if !lockedMod depMod then
+          return some (depMod, c)
+        if let some info := env.find? c then
+          todo := expandInfoConsts info todo
+    | none =>
+      if let some info := env.find? c then
+        todo := expandInfoConsts info todo
+  return none
+
 def run (gate : String) (entries : Array Entry)
     (publicView : Option Environment := none) (derived : NameSet := {}) : MetaM UInt32 := do
   let mut red := false
@@ -207,10 +248,16 @@ def run (gate : String) (entries : Array Entry)
     let failed ← match gate with
       | "6a" =>
         if locked e then
-          match statement (← getEnv) e with
-          | .error detail => throwError "{e.name}: {detail}"
-          | .ok j => IO.println <| (row "lock" [toJson e.name.toString, toJson e.mod.toString, j]).compress
-        pure false
+          let env ← getEnv
+          if let some (depMod, c) := unlockedPackageDep env e then
+            finding "6a" e "LOCK_DEPENDENCY" s!"锁定声明依赖未锁定包内模块 {depMod} 中的 {c}"
+          else
+            match statement env e with
+            | .error detail => throwError "{e.name}: {detail}"
+            | .ok j =>
+              IO.println <| (row "lock" [toJson e.name.toString, toJson e.mod.toString, j]).compress
+              pure false
+        else pure false
       | "15" =>
         let some env := publicView | throwError "缺少对外可见环境"
         -- 派生处理器给 Repr、Hashable 的辅助函数贴 @[no_expose]；源码层派生证书里的不算手写定义。

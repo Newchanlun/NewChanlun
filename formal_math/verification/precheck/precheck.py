@@ -48,6 +48,7 @@ BRANCH = re.compile(rb"(decl|proof|audit|infra)/" + WORD + rb"(?:/" + WORD + rb"
 SEGMENT = re.compile(rb"[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*")
 MODULE = re.compile(rb"[A-Za-z][A-Za-z0-9_]*")
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
+HEX_OID = re.compile(rb"[0-9a-fA-F]{4,64}")
 ENTRY = re.compile(rb"([0-7]{1,6}) ([^\0/]+)\0")
 GIT_ENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "GIT_NO_REPLACE_OBJECTS": "1",
            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_GRAFT_FILE": os.devnull,
@@ -117,14 +118,57 @@ def require_git():
         raise Fault("GIT_VERSION", b"git", "预检要求 Git 2.30.0 或更新版本")
 
 
-def resolve(repo, rev):
-    # 解引用表达式（包括 Git ^{commit}）会读取对象正文或走历史；此处只解析名字。
-    if re.search(rb"[\^~:\x00-\x20\x7f]|@\{|\.\.", rev):
-        raise Fault("BAD_REV", rev, "要求直接指向提交的引用或对象名")
+def lookup_refs(repo, candidates):
+    """按精确引用名查询对象名，不接受 git describe 或通配匹配。"""
+    _, out = git(repo, b"for-each-ref", b"--format=%(objectname) %(refname)", b"--", *candidates)
+    want = set(candidates)
+    found = {}
+    for line in out.splitlines():
+        oid, sep, ref = line.partition(b" ")
+        if not sep or not OID.fullmatch(oid):
+            raise Fault("GIT", b"for-each-ref", "引用输出无法解读")
+        if ref in want:
+            found[ref] = oid
+    return found
+
+
+def verify_rev(repo, rev):
     rc, out = git(repo, b"rev-parse", b"--verify", b"--quiet", b"--end-of-options", rev, ok=(0, 1))
     if rc or not OID.fullmatch(out.strip()):
-        raise Fault("BAD_REV", rev, "解析不出提交")
+        return None
     return out.strip()
+
+
+def resolve(repo, rev):
+    # 解引用表达式（包括 Git ^{commit}）会读取对象正文或走历史；此处把直接引用与对象名分开解析。
+    if re.search(rb"[\^~:\x00-\x20\x7f*?\[\\]|@\{|\.\.", rev):
+        raise Fault("BAD_REV", rev, "要求直接指向提交的引用或对象名")
+    if rev == b"HEAD":
+        oid = verify_rev(repo, rev)
+        if oid is None:
+            raise Fault("BAD_REV", rev, "解析不出提交")
+        return oid
+    if rev.startswith(b"refs/"):
+        found = lookup_refs(repo, (rev,))
+        if rev not in found:
+            raise Fault("BAD_REV", rev, "解析不出提交")
+        return found[rev]
+    candidates = (b"refs/" + rev, b"refs/tags/" + rev, b"refs/heads/" + rev,
+                  b"refs/remotes/" + rev, b"refs/remotes/" + rev + b"/HEAD")
+    found = lookup_refs(repo, candidates)
+    if len(found) > 1:
+        raise Fault("BAD_REV", rev, "短引用名存在歧义")
+    if found:
+        if HEX_OID.fullmatch(rev):
+            _, disambig = git(repo, b"rev-parse", b"--disambiguate=" + rev)
+            if disambig.strip():
+                raise Fault("BAD_REV", rev, "短引用名与对象名存在歧义")
+        return next(iter(found.values()))
+    if HEX_OID.fullmatch(rev):
+        oid = verify_rev(repo, rev)
+        if oid is not None:
+            return oid
+    raise Fault("BAD_REV", rev, "解析不出提交")
 
 
 def root_tree(repo, commit):

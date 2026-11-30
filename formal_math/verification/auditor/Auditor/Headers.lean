@@ -46,6 +46,8 @@ private def headerIssues (mod : Name) (header : HeaderSyntax) :
       issues := issues.push (ref, if imp.importAll then "IMPORT_ALL" else "META_IMPORT",
         s!"禁止 meta import 或 import all：{imp.module}")
       fatal := true
+    else if lockedMod mod && trustedRoots.contains root && !lockedMod imp.module then
+      issues := issues.push (ref, "IMPORT_EDGE", s!"锁定模块不得导入未锁定包内模块：{imp.module}")
     else if trustedRoots.contains root || libraryRoots.contains root ||
         (explore && root == `ChanExplore) then
       pure ()

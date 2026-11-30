@@ -322,11 +322,6 @@ private def publicComponents (headers : Std.HashMap Name (Array Import)) :
     components := components.push members
   return (components, componentOf)
 
-/-- 本包的内容根（与 `lakefile.toml` 与 `Headers.lean` 一致）。不在被审清单中的包内导入
-    必定是缺失的包内模块，归为 `SHAPE_IMPORT`，不进入外部库缓存查找。 -/
-private def packageRoots : List Name :=
-  [`Chan, `ChanChallenge, `ChanDyn, `ChanTest, `ChanExplore]
-
 /-- 一个分量整体缓存公开传递的外部库与缺失包内导入；不在被审清单内的模块是叶节点。 -/
 private def publicLibraries (headers : Std.HashMap Name (Array Import))
     (components : Array (Array Name)) (componentOf : Std.HashMap Name Nat) :
@@ -343,7 +338,7 @@ private def publicLibraries (headers : Std.HashMap Name (Array Import))
         unless imp.isExported do continue
         match componentOf[imp.module]? with
         | none =>
-          if packageRoots.contains imp.module.getRoot then
+          if FM.packageRoots.contains imp.module.getRoot then
             missing := missing.insert imp.module
           else
             libs := libs.insert imp.module
@@ -369,7 +364,7 @@ private def libraries (imports : Array Import) (componentOf : Std.HashMap Name N
   for imp in imports do
     match componentOf[imp.module]? with
     | none =>
-      if packageRoots.contains imp.module.getRoot then
+      if FM.packageRoots.contains imp.module.getRoot then
         missing := missing.insert imp.module
       else
         libs := libs.insert imp.module
@@ -471,7 +466,7 @@ private def walkClosure (search : SearchPath) (sysroot : String)
     let (mod, required) := todo[cursor]
     cursor := cursor + 1
     if seen.contains mod then continue
-    if packageRoots.contains mod.getRoot then
+    if FM.packageRoots.contains mod.getRoot then
       throw (IO.userError s!"包内模块 {mod} 不能作为外部缓存模块加载")
     let some path ← cachedOLean search mod
       | if required then throw (IO.userError s!"传递导入 {mod} 缺少预编译 .olean") else continue
@@ -484,10 +479,10 @@ private def walkClosure (search : SearchPath) (sysroot : String)
       unless seen.contains imp.module do
         todo := todo.push (imp.module, true)
 
-private def libraryMissing (search sources : SearchPath) (dynamicLayout : Bool) (sysroot : String)
+private def libraryMissing (search sources : SearchPath) (sysroot : String)
     (verified : Std.HashMap String String) (lib : String) : IO Bool := do
   let mod := lib.toName
-  if packageRoots.contains mod.getRoot then
+  if FM.packageRoots.contains mod.getRoot then
     return true
   if let some path ← cachedOLean search mod then
     let _ ← checkResolved sysroot (expectVerified verified) mod path
@@ -502,17 +497,16 @@ private def libraryMissing (search sources : SearchPath) (dynamicLayout : Bool) 
     else sources
   if !isToolchain && checkSources.isEmpty then
     throw (IO.userError s!"CACHE_LAYOUT: 未设置 LEAN_SRC_PATH，无法确认外部模块 {mod} 是否存在")
-  let needRoot := dynamicLayout || isToolchain
   let mut knownRoot := false
   for root in checkSources do
     let path := modToFilePath root mod "lean"
     if (← metadataIfPresent path).isSome then
       throw (IO.userError s!"CACHE_MISSING: {mod} 有源码 {path}，缺少预编译 .olean")
-    if needRoot && !knownRoot then
+    if !knownRoot then
       let top := root / mod.getRoot.toString (escape := false)
       knownRoot := (← metadataIfPresent top).any (·.type == .dir) ||
         (← metadataIfPresent (top.addExtension "lean")).any (·.type == .file)
-  if needRoot && !knownRoot then
+  if !knownRoot then
     let kind := if isToolchain then "工具链源码根" else "钉选源码根"
     throw (IO.userError s!"CACHE_LAYOUT: 无法确定 {mod.getRoot} 的{kind}，不能判定 {mod} 是否存在")
   return true
@@ -581,12 +575,11 @@ public unsafe def shape (args : List String) : IO UInt32 := do
   let sources := match ← IO.getEnv "LEAN_SRC_PATH" with
     | some raw => (System.SearchPath.parse raw).filter fun p => !p.toString.isEmpty
     | none => []
-  let dynamicLayout := (← IO.getEnv "FM_SHAPE_DYNAMIC_LAYOUT") == some "1"
   let missingResult ← (do
     let sysroot := (← IO.FS.realPath (← Lean.findSysroot)).toString
-    if ← libraryMissing search sources dynamicLayout sysroot verified "Init" then
+    if ← libraryMissing search sources sysroot verified "Init" then
       throw (IO.userError "缺少隐式工具链导入 Init")
-    libs.filterM (libraryMissing search sources dynamicLayout sysroot verified)).toBaseIO
+    libs.filterM (libraryMissing search sources sysroot verified)).toBaseIO
   if let .error err := missingResult then return ← packagesFault err
   let missing := missingResult.toOption.getD []
   unless missing.isEmpty do

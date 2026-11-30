@@ -17,7 +17,9 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PRECHECK = os.path.join(HERE, "precheck.py")
-LINE = re.compile(rb"^PRECHECK (\S+) (\S+) ", re.M)
+GREEN_LINE = re.compile(rb"^PRECHECK GREEN OK [0-9a-f]{40}(?:[0-9a-f]{24})? role=(?:decl|proof|audit|infra|-)$")
+RED_LINE = re.compile(rb"^PRECHECK RED ([A-Z0-9_]+) [!-~]+ .+$")
+FAULT_LINE = re.compile(rb"^PRECHECK FAULT ([A-Z0-9_]+) [!-~]+ .+$")
 FM = "formal_math/"
 GENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": os.devnull, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
@@ -483,13 +485,35 @@ def git_fixture(tmp, name, code):
     return {**RUN_ENV, "PATH": d + os.pathsep + RUN_ENV["PATH"]}
 
 
-def codes(stdout, stderr):
-    """规则码集合。标准输出只许绿行与红行且每行都是 PRECHECK 行，标准错误里的 PRECHECK 行只许故障行；错位返回 None。"""
-    outs, errs = LINE.findall(stdout), LINE.findall(stderr)
-    if any(not l.startswith(b"PRECHECK ") for l in stdout.splitlines()) or \
-            any(k not in (b"RED", b"GREEN") for k, _ in outs) or any(k != b"FAULT" for k, _ in errs):
+def codes(rc, stdout, stderr):
+    """按退出码逐行核验完整记录格式与允许类型，返回规则码集合；协议不符返回 None。"""
+    if rc not in (0, 1, 2):
         return None
-    return {c.decode() for k, c in outs + errs if k != b"GREEN"}
+    if stdout and not stdout.endswith(b"\n"):
+        return None
+    out_lines = stdout.splitlines()
+    red_codes, fault_codes = set(), set()
+    if rc == 0:
+        if len(out_lines) != 1 or not GREEN_LINE.fullmatch(out_lines[0]):
+            return None
+    else:
+        for line in out_lines:
+            m = RED_LINE.fullmatch(line)
+            if not m:
+                return None
+            red_codes.add(m.group(1).decode())
+    for raw in stderr.splitlines(keepends=True):
+        if not raw.startswith(b"PRECHECK"):
+            continue
+        if rc != 2 or not raw.endswith(b"\n"):
+            return None
+        m = FAULT_LINE.fullmatch(raw[:-1])
+        if not m:
+            return None
+        fault_codes.add(m.group(1).decode())
+    if rc == 2 and not fault_codes:
+        return None
+    return red_codes | fault_codes
 
 
 def apply(files, edits):
@@ -528,6 +552,11 @@ def build(tmp):
     git(repo.path, "update-ref", "refs/heads/test-base", base)
     git(repo.path, "update-ref", "HEAD", green)
     git(repo.path, "tag", "-a", "-m", "test", "annotated", green)
+    git(repo.path, "update-ref", "refs/heads/ambig-ref", base)
+    git(repo.path, "update-ref", "refs/tags/ambig-ref", green)
+    git(repo.path, "update-ref", "refs/tags/desc-tag", base)
+    repo.describe_rev = f"desc-tag-1-g{green[:7]}"
+    git(repo.path, "update-ref", f"refs/heads/{green[:8]}", base)
     repo.corrupt = os.path.join(os.path.dirname(repo.path), b"corrupt")
     shutil.copytree(repo.path, repo.corrupt)
     tree = git(repo.corrupt, "rev-parse", green + "^{tree}").strip().decode()
@@ -689,7 +718,7 @@ def special(script, repo, base, heads):
     results = []
 
     def expect(name, got, rc, want, extra=True):
-        results.append((name, got[0] == rc and codes(got[1], got[2]) == want and extra, got))
+        results.append((name, got[0] == rc and codes(got[0], got[1], got[2]) == want and extra, got))
 
     sibling = heads["proof 改 decl 的路径"]
     expect("规则 1：基线不是祖先", run(script, [r, green, sibling, "proof/x"]), 2, {"NOT_ANCESTOR"})
@@ -777,6 +806,19 @@ raise SystemExit(main(sys.argv[1:]))
     expect("R8 直接引用可用", run(script, [r, "refs/heads/test-base", "HEAD", "proof/x"], env=repo.offline), 0, set())
     expect("R8 不解引用附注标签", run(script, [r, base, "annotated", "proof/x"]), 2, {"BAD_REV"})
     expect("R8 解析前拒绝历史表达式", run(script, [r, base, "HEAD~1", "proof/x"], env=repo.offline), 2, {"BAD_REV"})
+    expect("R30 拒绝 git describe 形式", run(script, [r, base, repo.describe_rev, "proof/x"]), 2, {"BAD_REV"})
+    expect("R30 拒绝 refs/ 前缀伪造的 git describe",
+           run(script, [r, base, "refs/heads/" + repo.describe_rev, "proof/x"]), 2, {"BAD_REV"})
+    expect("R30 拒绝同名分支与标签的歧义短名", run(script, [r, "ambig-ref", green, "proof/x"]), 2, {"BAD_REV"})
+    expect("R30 完整引用名消除歧义",
+           run(script, [r, "refs/heads/ambig-ref", "refs/tags/ambig-ref", "proof/x"]), 0, set())
+    expect("R30 拒绝十六进制分支名与对象前缀歧义", run(script, [r, base, green[:8], "proof/x"]), 2, {"BAD_REV"})
+    results.append(("R30 输出协议核验拒绝残缺或混排记录",
+                    codes(1, b"PRECHECK RED PATH_SCOPE x msg\nPRECHECK BROKEN\n", b"") is None and
+                    codes(1, b"PRECHECK RED PATH_SCOPE x msg\nPRECHECK GREEN OK " + green.encode() +
+                          b" role=proof\n", b"") is None and
+                    codes(0, b"PRECHECK RED PATH_SCOPE x msg\n", b"") is None and
+                    codes(2, b"", b"PRECHECK FAULT\n") is None, None))
     wrong = heads["目录条目指向内容恰似树的 blob"]
     expect("R4 超限 blob 冒充目录：只读元数据", run(script, [r, base, wrong, "proof/x"], env=repo.blob_metadata),
            1, {"TREE_FORM", "EMPTY_TREE"})
@@ -862,7 +904,7 @@ def suite(script, tmp, verbose, fixture=None):
         got = run(script, (["--trusted-change-approved"] if approved else []) + argv)
         green_line = got[0] != 0 or got[1] == b"PRECHECK GREEN OK %s role=%s\n" % (heads[name].encode(),
                                                                                      expected_role(branch))
-        results.append((name, got[0] == rc and codes(got[1], got[2]) == want and bool(green_line), got))
+        results.append((name, got[0] == rc and codes(got[0], got[1], got[2]) == want and bool(green_line), got))
     results += special(script, repo, base, heads) + tables(script)
     failed = [r for r in results if not r[1]]
     if verbose:
@@ -945,6 +987,13 @@ MUTANTS = [
      "            if not allowed(path, old.get(path), new.get(path), ROLES[role]) or (\n"
      "                    role != b\"infra\" and path in TRUSTED_FILES):",
      "            if not allowed(path, old.get(path), new.get(path), ROLES[role]):"),
+    ("R30 跳过短引用歧义检查", "    if len(found) > 1:", "    if False:"),
+    ("R30 对象名解析未先限定十六进制，放行 git describe",
+     "    if HEX_OID.fullmatch(rev):\n        oid = verify_rev(repo, rev)",
+     "    if True:\n        oid = verify_rev(repo, rev)"),
+    ("R30 跳过十六进制分支与对象前缀歧义检查",
+     "        if HEX_OID.fullmatch(rev):\n            _, disambig = git(repo, b\"rev-parse\", b\"--disambiguate=\" + rev)",
+     "        if False:\n            _, disambig = git(repo, b\"rev-parse\", b\"--disambiguate=\" + rev)"),
     ("R18 中间提交没有单对象大小预检", "sizes = check_commits(repo, batch)",
      "sizes = {oid: size for oid, (_, size) in objects(repo, batch).items()}"),
     ("R18 去掉累计祖先提交数上限", "if total_commits > MAX_ANCESTOR_COMMITS:", "if False:"),
