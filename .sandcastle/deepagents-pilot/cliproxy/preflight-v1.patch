@@ -11339,10 +11339,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..ffbb01b
+index 0000000..6be5da1
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,960 @@
+@@ -0,0 +1,984 @@
 +package preflightreceipt
 +
 +import (
@@ -11598,6 +11598,24 @@ index 0000000..ffbb01b
 +	}
 +}
 +
++func isValid304TransferCodings(codings []string) bool {
++	if len(codings) == 0 {
++		return false
++	}
++	for i, c := range codings {
++		switch c {
++		case "chunked":
++			if i != len(codings)-1 {
++				return false
++			}
++		case "compress", "deflate", "gzip", "x-compress", "x-gzip":
++		default:
++			return false
++		}
++	}
++	return true
++}
++
 +func validateRawHTTP1HeaderBlock(block []byte) (statusCode int, chunked bool, contentLength int64, ok bool) {
 +	if len(block) == 0 || len(block) > maxRawHTTP1HeaderBytes {
 +		return 0, false, -1, false
@@ -11707,10 +11725,16 @@ index 0000000..ffbb01b
 +				codings = append(codings, c)
 +			}
 +		}
-+		if len(codings) != 1 || codings[0] != "chunked" {
-+			return 0, false, -1, false
++		if code == 304 {
++			if !isValid304TransferCodings(codings) {
++				return 0, false, -1, false
++			}
++		} else {
++			if len(codings) != 1 || codings[0] != "chunked" {
++				return 0, false, -1, false
++			}
++			isChunked = true
 +		}
-+		isChunked = true
 +	}
 +	var parsed int64 = -1
 +	if len(clVals) > 0 {
@@ -12304,10 +12328,10 @@ index 0000000..ffbb01b
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..025eea7 100644
+index e69de29..320aae0 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20241 @@
+@@ -0,0 +1,20272 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -15888,7 +15912,7 @@ index e69de29..025eea7 100644
 +}
 +
 +func isValidCitationURL(raw string) bool {
-+	if raw == "" {
++	if raw == "" || len(raw) > 8192 {
 +		return false
 +	}
 +	for _, r := range raw {
@@ -15958,7 +15982,7 @@ index e69de29..025eea7 100644
 +				return false
 +			}
 +		}
-+		if host == "" || strings.ContainsAny(host, "<>\"{}|\\^`[]@/?#") {
++		if host == "" || strings.ContainsAny(host, "<>\"{}|\\^`[]@/?#%") {
 +			return false
 +		}
 +	}
@@ -16206,30 +16230,7 @@ index e69de29..025eea7 100644
 +}
 +
 +func isValidWebSearchHTTPURL(raw string) bool {
-+	if raw == "" || strings.TrimSpace(raw) != raw || len(raw) > 8192 {
-+		return false
-+	}
-+	for i := 0; i < len(raw); i++ {
-+		if raw[i] <= 0x20 || raw[i] == 0x7f {
-+			return false
-+		}
-+	}
-+	u, err := url.Parse(raw)
-+	if err != nil {
-+		return false
-+	}
-+	if port := u.Port(); port != "" {
-+		for i := 0; i < len(port); i++ {
-+			if port[i] < '0' || port[i] > '9' {
-+				return false
-+			}
-+		}
-+		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
-+			return false
-+		}
-+	}
-+	scheme := strings.ToLower(u.Scheme)
-+	return (scheme == "http" || scheme == "https") && strings.TrimSpace(u.Hostname()) != ""
++	return isValidCitationURL(raw)
 +}
 +
 +func isValidWebSearchAction(rawAction json.RawMessage) bool {
@@ -17166,6 +17167,31 @@ index e69de29..025eea7 100644
 +		if !okCode || !hasEvCode {
 +			c.taintStreamAnomaly()
 +			return out, false
++		}
++	}
++	if evType == "response.image_generation_call.partial_image" {
++		b64Str, hasB64, okB64 := exactOptionalStringPresent(evFields, "partial_image_b64")
++		if !okB64 || !hasB64 || !isValidBase64ImageResult(b64Str) {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++		rawPIdx, hasPIdx := evFields["partial_image_index"]
++		if !hasPIdx {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++		trimmedPIdx := trimJSONSpace(rawPIdx)
++		var pIdx int64
++		if len(trimmedPIdx) == 0 || bytes.Equal(trimmedPIdx, []byte("null")) ||
++			json.Unmarshal(trimmedPIdx, &pIdx) != nil || pIdx < 0 || pIdx >= int64(maxTrackedContentParts) {
++			c.taintStreamAnomaly()
++			return out, false
++		}
++		for _, optKey := range []string{"background", "output_format", "quality", "size"} {
++			if _, _, okOpt := exactOptionalNullableString(evFields, optKey); !okOpt {
++				c.taintStreamAnomaly()
++				return out, false
++			}
 +		}
 +	}
 +	var evRefusal string
@@ -31209,7 +31235,36 @@ index e69de29..025eea7 100644
 +		}
 +	} else {
 +		if len(resp.TransferEncoding) > 0 && !hasChunkedTE {
-+			framingInvalid = true
++			if resp.StatusCode == http.StatusNotModified {
++				var normTE []string
++				for _, te := range resp.TransferEncoding {
++					normTE = append(normTE, strings.ToLower(strings.Trim(te, " \t")))
++				}
++				if !isValid304TransferCodings(normTE) {
++					framingInvalid = true
++				}
++			} else {
++				framingInvalid = true
++			}
++		}
++		if !framingInvalid && hasRawTEHeader && resp.StatusCode == http.StatusNotModified {
++			var rawTECodings []string
++			for _, hdr := range resp.Header.Values("Transfer-Encoding") {
++				for _, tok := range strings.Split(hdr, ",") {
++					c := strings.ToLower(strings.Trim(tok, " \t"))
++					if c == "" {
++						framingInvalid = true
++						break
++					}
++					rawTECodings = append(rawTECodings, c)
++				}
++				if framingInvalid {
++					break
++				}
++			}
++			if !framingInvalid && !isValid304TransferCodings(rawTECodings) {
++				framingInvalid = true
++			}
 +		}
 +		// Go's net/http normalizes bodyless 304 Not Modified responses to ContentLength=0 while
 +		// retaining TransferEncoding=["chunked"]; treat that synthetic 0 as valid when no wire
@@ -32550,10 +32605,10 @@ index e69de29..025eea7 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..bcb1508 100644
+index e69de29..19c478d 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,26143 @@
+@@ -0,0 +1,26208 @@
 +package preflightreceipt
 +
 +import (
@@ -55628,6 +55683,9 @@ index e69de29..bcb1508 100644
 +			{"304_with_valid_cl", "HTTP/1.1 304 Not Modified\r\nContent-Length: 123", true},
 +			{"304_with_bad_cl", "HTTP/1.1 304 Not Modified\r\nContent-Length: nope", false},
 +			{"304_with_te", "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked", true},
++			{"304_with_gzip_chunked_te", "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: gzip, chunked", true},
++			{"304_with_chunked_gzip_bad_te", "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked, gzip", false},
++			{"304_with_dup_chunked_bad_te", "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked, chunked", false},
 +			{"304_with_bad_te", "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: nope", false},
 +			{"304_http10_with_te", "HTTP/1.0 304 Not Modified\r\nTransfer-Encoding: chunked", false},
 +			{"304_with_te_and_cl", "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nContent-Length: 123", false},
@@ -55657,8 +55715,18 @@ index e69de29..bcb1508 100644
 +				wantErr: false,
 +			},
 +			{
++				name:    "304_te_gzip_chunked_clean_eof",
++				wire:    "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: gzip, chunked\r\nConnection: close\r\n\r\n",
++				wantErr: false,
++			},
++			{
 +				name:    "304_te_trailing_smuggled",
 +				wire:    "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n",
++				wantErr: true,
++			},
++			{
++				name:    "304_te_gzip_chunked_trailing_smuggled",
++				wire:    "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: gzip, chunked\r\nConnection: close\r\n\r\n0\r\n\r\n",
 +				wantErr: true,
 +			},
 +		} {
@@ -56858,6 +56926,7 @@ index e69de29..bcb1508 100644
 +				{"d8", `{"type":"url_citation","url":"https://example.com:+80/doc","title":"T","start_index":0,"end_index":2}`},
 +				{"d9", `{"type":"url_citation","url":"https://[::1/doc","title":"T","start_index":0,"end_index":2}`},
 +				{"da", `{"type":"url_citation","url":"https://exa<mple.com/doc","title":"T","start_index":0,"end_index":2}`},
++				{"c1", `{"type":"url_citation","url":"https://%65xample.com/doc","title":"T","start_index":0,"end_index":2}`},
 +				{"db", `{"type":"file_citation","file_id":"f1","index":0}`},
 +				{"dc", `{"type":"file_citation","file_id":"f1","filename":"a.txt"}`},
 +				{"dd", `{"type":"container_file_citation","container_id":"c1","file_id":"f1","filename":"a.txt","start_index":0}`},
@@ -56898,6 +56967,57 @@ index e69de29..bcb1508 100644
 +				)
 +				if stGood != SealOK {
 +					t.Fatalf("valid annotation %s seal = %v, want SealOK", goodAnn.raw, stGood)
++				}
++			}
++
++			// 3d. Astra P2 #1 & #2 (PR #2280 R168): image_generation_call.partial_image MUST validate
++			// partial_image_b64 + partial_image_index, and web_search_call open_page MUST share strict
++			// citation URL validation (rejecting %ZZ and pct-encoded host %65).
++			for _, tcPI := range []struct {
++				suffix string
++				ev     string
++				want   SealStatus
++			}{
++				{"c2", `{"type":"response.image_generation_call.partial_image","sequence_number":1,"item_id":"ig1","output_index":0}`, SealRejected},
++				{"c3", `{"type":"response.image_generation_call.partial_image","sequence_number":1,"item_id":"ig1","output_index":0,"partial_image_b64":"not-b64!","partial_image_index":0}`, SealRejected},
++				{"c4", `{"type":"response.image_generation_call.partial_image","sequence_number":1,"item_id":"ig1","output_index":0,"partial_image_b64":"AAAA","partial_image_index":-1}`, SealRejected},
++				{"c5", `{"type":"response.image_generation_call.partial_image","sequence_number":1,"item_id":"ig1","output_index":0,"partial_image_b64":"AAAA","partial_image_index":null}`, SealRejected},
++				{"c6", `{"type":"response.image_generation_call.partial_image","sequence_number":1,"item_id":"ig1","output_index":0,"partial_image_b64":"AAAA","partial_image_index":0}`, SealOK},
++			} {
++				stPI, _ := runDone(
++					t,
++					"review-e1680002-2222-4333-8444-5555555500"+tcPI.suffix,
++					"11111111-2222-4333-8444-5555555595"+tcPI.suffix,
++					[][2]string{
++						{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_pi_` + tcPI.suffix + `","model":"gpt-6.2-sol","status":"in_progress"}}`},
++						{"response.image_generation_call.partial_image", tcPI.ev},
++						{"response.completed", `{"type":"response.completed","sequence_number":2,"response":{"id":"r_pi_` + tcPI.suffix + `","model":"gpt-6.2-sol","status":"completed","output":[{"id":"ig1","type":"image_generation_call","status":"completed","result":"AAAA"},{"id":"m_pi","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++					},
++				)
++				if stPI != tcPI.want {
++					t.Fatalf("partial_image %s seal = %v, want %v", tcPI.ev, stPI, tcPI.want)
++				}
++			}
++			for _, tcWS := range []struct {
++				suffix string
++				url    string
++				want   SealStatus
++			}{
++				{"c7", "https://example.com/%ZZ", SealRejected},
++				{"c8", "https://%65xample.com/doc", SealRejected},
++				{"c9", "https://example.com/a%20b", SealOK},
++			} {
++				stWS, _ := runDone(
++					t,
++					"review-e1680002-2222-4333-8444-5555555500"+tcWS.suffix,
++					"11111111-2222-4333-8444-5555555595"+tcWS.suffix,
++					[][2]string{
++						{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_ws_` + tcWS.suffix + `","model":"gpt-6.2-sol","status":"in_progress"}}`},
++						{"response.completed", `{"type":"response.completed","sequence_number":1,"response":{"id":"r_ws_` + tcWS.suffix + `","model":"gpt-6.2-sol","status":"completed","output":[{"id":"ws1","type":"web_search_call","status":"completed","action":{"type":"open_page","url":"` + tcWS.url + `"}},{"id":"m_ws","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`},
++					},
++				)
++				if stWS != tcWS.want {
++					t.Fatalf("web_search open_page url %q seal = %v, want %v", tcWS.url, stWS, tcWS.want)
 +				}
 +			}
 +

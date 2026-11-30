@@ -5149,6 +5149,7 @@ def test_r137_non200_header_framing_preserves_status_and_204_205_304_and_call_id
     # 均因非 200 不放行，但不应报 http_error_body_protocol_error。
     for clean_name, clean_wire, clean_status in (
         ("304-te-clean", b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n", 304),
+        ("304-te-gzip-chunked-clean", b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: gzip, chunked\r\nContent-Encoding: gzip\r\nConnection: close\r\n\r\n", 304),
         ("205-chunked-empty", b"HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n", 205),
     ):
         srv_clean = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -7053,6 +7054,7 @@ def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
         ("url_citation_bad_port_plus", '{"type":"url_citation","url":"https://example.com:+80/doc","title":"T","start_index":0,"end_index":2}'),
         ("url_citation_bad_ipv6_unclosed", '{"type":"url_citation","url":"https://[::1/doc","title":"T","start_index":0,"end_index":2}'),
         ("url_citation_bad_host_angle", '{"type":"url_citation","url":"https://exa<mple.com/doc","title":"T","start_index":0,"end_index":2}'),
+        ("url_citation_bad_host_pct", '{"type":"url_citation","url":"https://%65xample.com/doc","title":"T","start_index":0,"end_index":2}'),
     ):
         body = (
             f'event: response.created\ndata: {{"type":"response.created","response":{{"id":"r_ba_{tag}","status":"in_progress"}}}}\n\n'
@@ -7075,6 +7077,35 @@ def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=body, **kw: _Resp(_b))
         res = preflight._round_trip_http("https://proxy.invalid", KEY, model_name, f"preflight-r167-{tag}", preflight.Deadline(5))
         assert res["ok"] is True, (tag, res)
+
+    # 1b. Astra P2 #1 & #2 (R168): image_generation_call.partial_image required fields & web_search_call URL parity.
+    for tag, pi_ev, want_ok in (
+        ("pi_missing_fields", '{"type":"response.image_generation_call.partial_image","sequence_number":1,"item_id":"ig1","output_index":0}', False),
+        ("pi_bad_b64", '{"type":"response.image_generation_call.partial_image","sequence_number":1,"item_id":"ig1","output_index":0,"partial_image_b64":"not-b64!","partial_image_index":0}', False),
+        ("pi_neg_idx", '{"type":"response.image_generation_call.partial_image","sequence_number":1,"item_id":"ig1","output_index":0,"partial_image_b64":"AAAA","partial_image_index":-1}', False),
+        ("pi_ok", '{"type":"response.image_generation_call.partial_image","sequence_number":1,"item_id":"ig1","output_index":0,"partial_image_b64":"AAAA","partial_image_index":0}', True),
+    ):
+        body = (
+            f'event: response.created\ndata: {{"type":"response.created","sequence_number":0,"response":{{"id":"r_pi_{tag}","status":"in_progress"}}}}\n\n'
+            f'event: response.image_generation_call.partial_image\ndata: {pi_ev}\n\n'
+            f'event: response.completed\ndata: {{"type":"response.completed","sequence_number":2,"response":{{"id":"r_pi_{tag}","status":"completed","output":[{{"id":"ig1","type":"image_generation_call","status":"completed","result":"AAAA"}},{{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{{"type":"output_text","text":"ok"}}]}}]}}}}\n\n'
+        ).encode()
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=body, **kw: _Resp(_b))
+        res = preflight._round_trip_http("https://proxy.invalid", KEY, model_name, f"preflight-r168-{tag}", preflight.Deadline(5))
+        assert res["ok"] is want_ok, (tag, res)
+
+    for tag, ws_url, want_ok in (
+        ("ws_bad_pct", "https://example.com/%ZZ", False),
+        ("ws_bad_host_pct", "https://%65xample.com/doc", False),
+        ("ws_ok", "https://example.com/a%20b", True),
+    ):
+        body = (
+            f'event: response.created\ndata: {{"type":"response.created","sequence_number":0,"response":{{"id":"r_ws_{tag}","status":"in_progress"}}}}\n\n'
+            f'event: response.completed\ndata: {{"type":"response.completed","sequence_number":1,"response":{{"id":"r_ws_{tag}","status":"completed","output":[{{"id":"ws1","type":"web_search_call","status":"completed","action":{{"type":"open_page","url":"{ws_url}"}}}},{{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{{"type":"output_text","text":"ok"}}]}}]}}}}\n\n'
+        ).encode()
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=body, **kw: _Resp(_b))
+        res = preflight._round_trip_http("https://proxy.invalid", KEY, model_name, f"preflight-r168-{tag}", preflight.Deadline(5))
+        assert res["ok"] is want_ok, (tag, res)
 
     # 2. Index-to-ID migration preserves O(1) call_id uniqueness.
     mig_dup = (

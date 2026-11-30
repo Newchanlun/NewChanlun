@@ -642,7 +642,7 @@ def _has_valid_reasoning_parts(parts: object, expected_type: str, *, allow_strin
 
 _ASCII_HEX_CHARS = frozenset("0123456789abcdefABCDEF")
 _FORBIDDEN_URL_USERINFO_CHARS = frozenset('<>"{}|\\^`[]/?#')
-_FORBIDDEN_URL_HOST_CHARS = frozenset('<>"{}|\\^`[]@/?#')
+_FORBIDDEN_URL_HOST_CHARS = frozenset('<>"{}|\\^`[]@/?#%')
 
 
 def _is_valid_strict_port(port_str: str) -> bool:
@@ -653,7 +653,7 @@ def _is_valid_strict_port(port_str: str) -> bool:
 
 
 def _is_valid_citation_url(raw: object) -> bool:
-    if not isinstance(raw, str) or not raw:
+    if not isinstance(raw, str) or not raw or len(raw) > 8192:
         return False
     if any(ord(ch) <= 0x20 or ord(ch) == 0x7F or ch == "\\" or ch.isspace() for ch in raw):
         return False
@@ -814,16 +814,7 @@ def _has_valid_message_content(content: object) -> bool:
 
 
 def _is_valid_web_search_http_url(raw: object) -> bool:
-    if not isinstance(raw, str) or not raw or raw.strip() != raw or len(raw) > 8192:
-        return False
-    if any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in raw):
-        return False
-    try:
-        parsed = urllib.parse.urlsplit(raw)
-        _ = parsed.port
-    except ValueError:
-        return False
-    return parsed.scheme.lower() in ("http", "https") and bool((parsed.hostname or "").strip())
+    return _is_valid_citation_url(raw)
 
 
 def _is_valid_web_search_action(action: object) -> bool:
@@ -2747,7 +2738,13 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
 
         if ce_headers:
             ce_codings = [tok.strip(" \t").lower() for hdr in ce_headers for tok in hdr.split(",")]
-            if not ce_codings or any(c != "identity" for c in ce_codings):
+            if status_code == 304:
+                if not ce_codings or any(
+                    not c or not re.fullmatch(rb"[!#$%&'*+\-.^_`|~0-9a-z]+", c.encode("latin-1"))
+                    for c in ce_codings
+                ):
+                    raise _framing_err("unsupported Content-Encoding")
+            elif not ce_codings or any(c != "identity" for c in ce_codings):
                 raise _framing_err("unsupported Content-Encoding")
         if te_headers and cl_headers:
             raise _framing_err("conflicting Transfer-Encoding and Content-Length")
@@ -2755,9 +2752,17 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
         content_length: int | None = None
         if te_headers:
             codings = [tok.strip(" \t").lower() for hdr in te_headers for tok in hdr.split(",")]
-            if codings != ["chunked"]:
-                raise _framing_err("unsupported Transfer-Encoding")
-            chunked = True
+            if status_code == 304:
+                if (
+                    not codings
+                    or any(c not in ("chunked", "compress", "deflate", "gzip", "x-compress", "x-gzip") for c in codings)
+                    or any(c == "chunked" for c in codings[:-1])
+                ):
+                    raise _framing_err("unsupported Transfer-Encoding")
+            else:
+                if codings != ["chunked"]:
+                    raise _framing_err("unsupported Transfer-Encoding")
+                chunked = True
         elif cl_headers:
             parsed_lengths: set[int] = set()
             for hdr in cl_headers:
@@ -4538,6 +4543,20 @@ def _round_trip_http(
                                     elif ev_type == "response.code_interpreter_call_code.done":
                                         if not isinstance(event.get("code"), str):
                                             detail = "SSE 工具 done 缺少合法 code"
+                                            break
+                                    elif ev_type == "response.image_generation_call.partial_image":
+                                        p_b64 = event.get("partial_image_b64")
+                                        p_idx = _valid_output_index(event.get("partial_image_index"))
+                                        if (
+                                            not _is_valid_base64_image_result(p_b64)
+                                            or p_idx is None
+                                            or p_idx >= _MAX_TRACKED_CONTENT_PARTS
+                                            or any(
+                                                k in event and event[k] is not None and not isinstance(event[k], str)
+                                                for k in ("background", "output_format", "quality", "size")
+                                            )
+                                        ):
+                                            detail = "SSE image_generation_call.partial_image 载荷非法"
                                             break
                                     if "content_index" in event:
                                         pre_cidx = _valid_output_index(event["content_index"])
