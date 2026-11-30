@@ -7036,6 +7036,9 @@ def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
         ("url_citation_inverted_span", '{"type":"url_citation","url":"https://example.com","start_index":5,"end_index":2}'),
         ("file_citation_missing_file_id", '{"type":"file_citation"}'),
         ("container_file_citation_missing_container_id", '{"type":"container_file_citation","file_id":"f1"}'),
+        ("url_citation_spaces_not_url", '{"type":"url_citation","url":"not a url with spaces"}'),
+        ("url_citation_js_scheme", '{"type":"url_citation","url":"javascript:alert(1)"}'),
+        ("url_citation_empty_host", '{"type":"url_citation","url":"https://"}'),
     ):
         body = (
             f'event: response.created\ndata: {{"type":"response.created","response":{{"id":"r_ba_{tag}","status":"in_progress"}}}}\n\n'
@@ -7071,3 +7074,21 @@ def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
     res_cap = preflight._round_trip_http("https://proxy.invalid", KEY, model_name, "preflight-r166-cap", preflight.Deadline(5))
     assert res_cap["ok"] is False, res_cap
     assert time.monotonic() - t0 < 2.0
+
+    # 4. Sol P2 #3 (PR #2280 R166): _open_http rejects ASCII CTLs and DEL in request target before dialing.
+    monkeypatch.undo()
+    dialed = []
+    monkeypatch.setattr(
+        preflight.socket,
+        "create_connection",
+        lambda *a, **kw: (dialed.append(a), (_ for _ in ()).throw(AssertionError("must not dial")))[1],
+    )
+    for bad_url in (
+        "https://proxy.invalid/v1/\x0bresponses",
+        "https://proxy.invalid/v1/\x7fresponses",
+        "https://proxy.invalid/v1/responses?a=\x1fb",
+    ):
+        req = preflight.urllib.request.Request(bad_url, data=b"{}", headers={"Authorization": "Bearer k"}, method="POST")
+        with pytest.raises(preflight.urllib.error.URLError):
+            preflight._open_http(req, timeout=1.0)
+    assert dialed == []

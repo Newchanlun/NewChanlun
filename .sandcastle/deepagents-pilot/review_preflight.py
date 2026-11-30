@@ -639,6 +639,23 @@ def _has_valid_reasoning_parts(parts: object, expected_type: str, *, allow_strin
     )
 
 
+def _is_valid_citation_url(raw: object) -> bool:
+    if not isinstance(raw, str) or not raw:
+        return False
+    if any(ord(ch) <= 0x20 or ord(ch) == 0x7F or ch == "\\" or ch.isspace() for ch in raw):
+        return False
+    parsed = urllib.parse.urlsplit(raw)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+        return False
+    try:
+        port = parsed.port
+    except ValueError:
+        return False
+    if port is not None and not (1 <= port <= 65535):
+        return False
+    return True
+
+
 def _is_valid_annotation(ann: object) -> bool:
     if not isinstance(ann, dict) or not ann:
         return False
@@ -660,7 +677,7 @@ def _is_valid_annotation(ann: object) -> bool:
         return key not in ann or ann[key] is None or isinstance(ann[key], str)
 
     if ann_type == "url_citation":
-        if not _req_nonblank_str("url") or not _opt_str("title"):
+        if not _is_valid_citation_url(ann.get("url")) or not _opt_str("title"):
             return False
         s_idx, ok_s = _opt_nonneg_int("start_index")
         e_idx, ok_e = _opt_nonneg_int("end_index")
@@ -2460,6 +2477,8 @@ class _StrictHTTPResponse:
 def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPResponse:
     """直连目标代理发送 HTTP/1.1 请求（禁用环境代理与所有 3xx 重定向），
     并在原始字节边界严格校验响应状态行、响应头字段与定界头。"""
+    if any(ord(ch) <= 0x20 or ord(ch) >= 0x7F for ch in request.full_url):
+        raise urllib.error.URLError("invalid HTTP request target")
     parsed = urllib.parse.urlsplit(request.full_url)
     scheme = parsed.scheme.lower()
     if scheme not in ("http", "https") or not parsed.hostname or parsed.username is not None or parsed.password is not None:
@@ -2477,7 +2496,7 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
     if not _HEADER_NAME_RE.fullmatch(method):
         raise urllib.error.URLError("invalid HTTP method")
     target = (parsed.path or "/") + (f"?{parsed.query}" if parsed.query else "")
-    if any(ch in target for ch in ("\r", "\n", " ", "\t", "\x00")):
+    if any(ord(ch) <= 0x20 or ord(ch) >= 0x7F for ch in target):
         raise urllib.error.URLError("invalid HTTP request target")
     body = request.data if isinstance(request.data, (bytes, bytearray)) else b""
     host_hdr = f"[{host}]" if ":" in host else host
@@ -2493,7 +2512,9 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
     for name, val in request.header_items():
         if name.lower() in ("host", "connection", "content-length", "accept-encoding"):
             continue
-        if not _HEADER_NAME_RE.fullmatch(name) or any(ch in val for ch in ("\r", "\n", "\x00")):
+        if not _HEADER_NAME_RE.fullmatch(name) or any(
+            (ord(ch) < 0x20 and ch != "\t") or ord(ch) == 0x7F or ord(ch) > 0xFF for ch in val
+        ):
             raise urllib.error.URLError("invalid HTTP request header")
         req_lines.append(f"{name}: {val}")
     wire_head = ("\r\n".join(req_lines) + "\r\n\r\n").encode("latin-1")

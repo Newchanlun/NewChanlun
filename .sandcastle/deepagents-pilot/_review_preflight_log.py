@@ -287,24 +287,29 @@ def review_from_receipt(
             if payload["sealed"] is not True:
                 if payload["sealed_at_ns"] != 0:
                     return None
-                # 合法初始预留占位（ReserveReview 在首轮读请求体前写入）或未封存的进行中收据：继续等待。
-                is_reservation_placeholder = (
-                    payload["session"] in ("", session)
+                # 合法未封存中间态（初始预留占位 requests=0、可恢复失败中间态 complete=False 且 requests>=1、
+                # 或已完结待封存 complete=True 且 requests>=1）：校验时间窗与字段一致性后继续等待，损坏态立即失败。
+                valid_window = (
+                    int((since - 1) * 1e9) <= payload["started_ns"] <= payload["finished_ns"] <= now_ns
+                    and payload["finished_ns"] - payload["started_ns"] <= MAX_REVIEW_DURATION_NS
+                )
+                is_unsealed_incomplete = (
+                    valid_window
                     and payload["complete"] is False
-                    and payload["requests"] == 0
-                    and payload["started_ns"] > 0
-                    and payload["finished_ns"] >= payload["started_ns"]
+                    and (
+                        (payload["requests"] == 0 and payload["session"] in ("", session))
+                        or (payload["requests"] >= 1 and payload["session"] == session)
+                    )
                     and payload["routes"] == ["other"]
                     and payload["response_id_sha256s"] == []
                     and payload["last_response_id_sha256"] == ""
                     and payload["last_output_sha256"] == ""
                 )
                 is_unsealed_progress = (
-                    payload["session"] == session
+                    valid_window
+                    and payload["session"] == session
                     and payload["complete"] is True
                     and payload["requests"] >= 1
-                    and int((since - 1) * 1e9) <= payload["started_ns"] <= payload["finished_ns"] <= now_ns
-                    and payload["finished_ns"] - payload["started_ns"] <= MAX_REVIEW_DURATION_NS
                     and isinstance(payload["routes"], list) and len(payload["routes"]) == 1
                     and isinstance(payload["routes"][0], str)
                     and payload["routes"][0] in REVIEW_RECEIPT_ROUTES
@@ -321,7 +326,7 @@ def review_from_receipt(
                     and isinstance(payload["last_output_sha256"], str)
                     and (payload["last_output_sha256"] == "" or bool(SHA256_HEX.fullmatch(payload["last_output_sha256"])))
                 )
-                if not (is_reservation_placeholder or is_unsealed_progress):
+                if not (is_unsealed_incomplete or is_unsealed_progress):
                     return None
                 if time.monotonic() >= end:
                     return None

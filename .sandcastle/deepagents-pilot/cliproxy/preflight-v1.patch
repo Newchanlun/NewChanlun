@@ -12200,10 +12200,10 @@ index 0000000..ffbb01b
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..01b1d11 100644
+index e69de29..514722f 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20122 @@
+@@ -0,0 +1,20158 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12238,6 +12238,7 @@ index e69de29..01b1d11 100644
 +	"sync/atomic"
 +	"syscall"
 +	"time"
++	"unicode"
 +	"unicode/utf8"
 +
 +	"github.com/klauspost/compress/zstd"
@@ -15762,6 +15763,32 @@ index e69de29..01b1d11 100644
 +	return texts, true
 +}
 +
++func isValidCitationURL(raw string) bool {
++	if raw == "" {
++		return false
++	}
++	for _, r := range raw {
++		if r <= 0x20 || r == 0x7f || r == '\\' || unicode.IsSpace(r) {
++			return false
++		}
++	}
++	u, err := url.Parse(raw)
++	if err != nil || u == nil {
++		return false
++	}
++	scheme := strings.ToLower(u.Scheme)
++	if (scheme != "http" && scheme != "https") || u.Hostname() == "" {
++		return false
++	}
++	if port := u.Port(); port != "" {
++		n, perr := strconv.Atoi(port)
++		if perr != nil || n < 1 || n > 65535 {
++			return false
++		}
++	}
++	return true
++}
++
 +func isValidOutputAnnotation(fields map[string]json.RawMessage) bool {
 +	if len(fields) == 0 {
 +		return false
@@ -15795,7 +15822,8 @@ index e69de29..01b1d11 100644
 +	}
 +	switch annType {
 +	case "url_citation":
-+		if !checkReqStr("url") || !checkOptStr("title") {
++		urlVal, hasURL, okURL := exactOptionalStringPresent(fields, "url")
++		if !okURL || !hasURL || !isValidCitationURL(urlVal) || !checkOptStr("title") {
 +			return false
 +		}
 +		sIdx, hasS, okS := checkOptInt("start_index")
@@ -30847,11 +30875,17 @@ index e69de29..01b1d11 100644
 +}
 +
 +func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
++	closeReqBody := func() {
++		if req != nil && req.Body != nil {
++			_ = req.Body.Close()
++		}
++	}
 +	e, c := t.execution, t.execution.c
 +	c.mu.Lock()
 +	if c.invalid || c.sealed || e.ended || time.Now().After(c.deadline) || c.attempts >= MaxAttempts {
 +		c.invalid = true
 +		c.mu.Unlock()
++		closeReqBody()
 +		return nil, ErrUnavailable
 +	}
 +	strict := c.strictCodex
@@ -30861,6 +30895,7 @@ index e69de29..01b1d11 100644
 +		expected := "codex:" + e.model + "@chatgpt.com"
 +		if e.provider != "codex" || (e.model != "gpt-6.2-sol" && e.model != "gpt-6.2-astra") || observed != expected {
 +			c.Taint()
++			closeReqBody()
 +			return nil, ErrUnavailable
 +		}
 +	}
@@ -30868,6 +30903,7 @@ index e69de29..01b1d11 100644
 +	if c.invalid || c.sealed || e.ended || time.Now().After(c.deadline) || c.attempts >= MaxAttempts {
 +		c.invalid = true
 +		c.mu.Unlock()
++		closeReqBody()
 +		return nil, ErrUnavailable
 +	}
 +	c.attempts++
@@ -32327,10 +32363,10 @@ index e69de29..01b1d11 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..cc9d16b 100644
+index e69de29..1ec6efd 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,25989 @@
+@@ -0,0 +1,26049 @@
 +package preflightreceipt
 +
 +import (
@@ -56618,11 +56654,13 @@ index e69de29..cc9d16b 100644
 +				{"f6", `{"type":"url_citation"}`},
 +				{"f7", `{"type":"url_citation","url":"https://example.com","start_index":5,"end_index":2}`},
 +				{"f8", `{"type":"file_citation"}`},
++				{"f9", `{"type":"url_citation","url":"not a url with spaces"}`},
++				{"fa", `{"type":"url_citation","url":"javascript:alert(1)"}`},
 +			} {
 +				stAnn, _ := runDone(
 +					t,
-+					"review-e1200001-2222-4333-8444-5555555500"+badAnn.suffix,
-+					"11111111-2222-4333-8444-5555555598"+badAnn.suffix,
++					"review-e1670001-2222-4333-8444-5555555500"+badAnn.suffix,
++					"11111111-2222-4333-8444-5555555597"+badAnn.suffix,
 +					[][2]string{
 +						{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_ann_` + badAnn.suffix + `","model":"gpt-6.2-sol","status":"in_progress"}}`},
 +						{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","sequence_number":1,"item_id":"m_a","output_index":0,"content_index":0,"annotation_index":0,"annotation":` + badAnn.raw + `}`},
@@ -56631,6 +56669,56 @@ index e69de29..cc9d16b 100644
 +				)
 +				if stAnn != SealRejected {
 +					t.Fatalf("invalid annotation %s seal = %v, want SealRejected", badAnn.raw, stAnn)
++				}
++			}
++
++			// 4. Astra P2 #1 (PR #2280 R166): RoundTrip MUST close req.Body on all pre-downstream
++			// error exits (including oversized body wrapped in restoredBody and strict route rejection).
++			for _, tcClose := range []struct {
++				name   string
++				suffix string
++				url    string
++				size   int
++			}{
++				{"wrong_route_closes_body", "fb", "https://chatgpt.com/backend-api/other", 16},
++				{"oversized_body_closes_orig", "fc", "https://chatgpt.com/backend-api/codex/responses", maxOutboundModelBody + 64},
++			} {
++				ctxC, colC, err := BeginReview(
++					context.Background(),
++					root,
++					"review-e1670001-2222-4333-8444-5555555500"+tcClose.suffix,
++					"11111111-2222-4333-8444-5555555597"+tcClose.suffix,
++					"gpt-6.2-sol",
++				)
++				if err != nil {
++					t.Fatal(err)
++				}
++				ctxExecC, leaseC, err := colC.Start(ctxC, "codex", "gpt-6.2-sol")
++				if err != nil {
++					t.Fatal(err)
++				}
++				var closed atomic.Bool
++				tb := &closeTrackingBody{r: bytes.NewReader(bytes.Repeat([]byte("a"), tcClose.size)), closed: &closed}
++				reqC, err := http.NewRequestWithContext(ctxExecC, http.MethodPost, tcClose.url, tb)
++				if err != nil {
++					t.Fatal(err)
++				}
++				trC := &transport{
++					next: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++						t.Fatalf("%s unexpectedly reached downstream transport", tcClose.name)
++						return nil, nil
++					}),
++					execution: leaseC,
++				}
++				_, rtErr := trC.RoundTrip(reqC)
++				leaseC.End()
++				colC.Complete(false)
++				colC.HandlerDone(false)
++				if !errors.Is(rtErr, ErrUnavailable) {
++					t.Fatalf("%s RoundTrip err = %v, want ErrUnavailable", tcClose.name, rtErr)
++				}
++				if !closed.Load() {
++					t.Fatalf("%s leaked req.Body (Close not called on pre-downstream error)", tcClose.name)
 +				}
 +			}
 +		}
@@ -58320,6 +58408,14 @@ index e69de29..cc9d16b 100644
 +		}
 +	}
 +}
++
++type closeTrackingBody struct {
++	r      io.Reader
++	closed *atomic.Bool
++}
++
++func (b *closeTrackingBody) Read(p []byte) (int, error) { return b.r.Read(p) }
++func (b *closeTrackingBody) Close() error               { b.closed.Store(true); return nil }
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
 index 0000000..fdf1f50

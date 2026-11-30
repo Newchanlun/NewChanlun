@@ -1211,12 +1211,26 @@ def test_r154_cliproxy_build_reads_patch_once_and_pipes_same_bytes(monkeypatch, 
 
 
 def test_r166_corrupt_unsealed_progress_receipt_fails_fast(tmp_path, monkeypatch):
-    """PR #2280 R166 (Astra P2 #2)：complete=true, sealed=false 但 response_id_sha256s 与 requests 矛盾时必须立即失败，不得轮询耗尽等待预算。"""
+    """PR #2280 R166–R167 (Sol P2 #1/#2 & Astra P2 #3/#4)：
+    1) 损坏的 complete=true, sealed=false 中间收据必须被实际打开读取一次并立即失败（零 sleep）；
+    2) 时间窗外的预留占位文件同样立即失败（零 sleep）；
+    3) 合法的可恢复失败中间态（complete=false, tainted=false, requests>=1, routes=['other']）进入轮询并在后续封存后成功验收。
+    """
     import time
+
     import _review_preflight_log as rlog
 
+    open_calls = 0
+    sleep_calls = 0
+    orig_open = os.open
+
+    def _spy_open_root(root):
+        nonlocal open_calls
+        open_calls += 1
+        return orig_open(root, os.O_RDONLY | os.O_DIRECTORY)
+
     monkeypatch.setattr(rlog, "_trusted_fd", lambda fd, *, is_dir: os.fstat(fd))
-    monkeypatch.setattr(rlog, "_open_trusted_root_dir", lambda root: os.open(root, os.O_RDONLY | os.O_DIRECTORY))
+    monkeypatch.setattr(rlog, "_open_trusted_root_dir", _spy_open_root)
 
     root = tmp_path / "receipts"
     launch = "review-a1660001-2222-4333-8444-555555550001"
@@ -1224,6 +1238,11 @@ def test_r166_corrupt_unsealed_progress_receipt_fails_fast(tmp_path, monkeypatch
     ldir = root / launch
     ldir.mkdir(parents=True)
     now_ns = time.time_ns()
+    want_rid = hashlib.sha256(b"resp_final").hexdigest()
+    want_out = hashlib.sha256(b"VERDICT: PASS").hexdigest()
+
+    # Case 1: corrupt complete=True, sealed=False (requests=2 vs response_id_sha256s=[]) -> read once, zero sleep, None.
+    monkeypatch.setattr(rlog.time, "sleep", lambda _s: (_ for _ in ()).throw(AssertionError("unexpected sleep")))
     corrupt = {
         "schema": rlog.REVIEW_SCHEMA,
         "launch": launch,
@@ -1240,17 +1259,107 @@ def test_r166_corrupt_unsealed_progress_receipt_fails_fast(tmp_path, monkeypatch
         "last_response_id_sha256": "",
         "last_output_sha256": "",
     }
-    raw = json.dumps(corrupt).encode("utf-8")
-    (ldir / "receipt.json").write_bytes(raw)
-    t0 = time.monotonic()
-    got = rlog.review_from_receipt(
+    raw_corrupt = json.dumps(corrupt).encode("utf-8")
+    (ldir / "receipt.json").write_bytes(raw_corrupt)
+    got1 = rlog.review_from_receipt(
         root,
         launch,
         session,
         since=time.time() - 5.0,
         wait=3.0,
-        expected_receipt_sha256=hashlib.sha256(raw).hexdigest(),
+        expected_receipt_sha256=hashlib.sha256(raw_corrupt).hexdigest(),
+        expected_response_id_sha256=want_rid,
+        expected_output_sha256=want_out,
     )
-    elapsed = time.monotonic() - t0
-    assert got is None
-    assert elapsed < 0.5, f"corrupt unsealed receipt polled for {elapsed:.2f}s instead of failing fast"
+    assert got1 is None
+    assert open_calls == 1
+
+    # Case 2: out-of-window reservation placeholder -> read once, zero sleep, None.
+    open_calls = 0
+    stale_placeholder = {
+        "schema": rlog.REVIEW_SCHEMA,
+        "launch": launch,
+        "session": "",
+        "started_ns": now_ns - 60_000_000_000,
+        "finished_ns": now_ns - 59_000_000_000,
+        "sealed_at_ns": 0,
+        "complete": False,
+        "sealed": False,
+        "tainted": False,
+        "requests": 0,
+        "routes": ["other"],
+        "response_id_sha256s": [],
+        "last_response_id_sha256": "",
+        "last_output_sha256": "",
+    }
+    raw_stale = json.dumps(stale_placeholder).encode("utf-8")
+    (ldir / "receipt.json").write_bytes(raw_stale)
+    got2 = rlog.review_from_receipt(
+        root,
+        launch,
+        session,
+        since=time.time() - 5.0,
+        wait=3.0,
+        expected_receipt_sha256=hashlib.sha256(raw_stale).hexdigest(),
+        expected_response_id_sha256=want_rid,
+        expected_output_sha256=want_out,
+    )
+    assert got2 is None
+    assert open_calls == 1
+
+    # Case 3: valid Go retryable-failure state (complete=False, requests=1, routes=["other"]) waits and succeeds on seal!
+    open_calls = 0
+    rid1 = hashlib.sha256(b"resp_turn1").hexdigest()
+    retry_in_progress = {
+        "schema": rlog.REVIEW_SCHEMA,
+        "launch": launch,
+        "session": session,
+        "started_ns": now_ns - 10_000_000,
+        "finished_ns": now_ns - 5_000_000,
+        "sealed_at_ns": 0,
+        "complete": False,
+        "sealed": False,
+        "tainted": False,
+        "requests": 1,
+        "routes": ["other"],
+        "response_id_sha256s": [],
+        "last_response_id_sha256": "",
+        "last_output_sha256": "",
+    }
+    sealed_final = {
+        "schema": rlog.REVIEW_SCHEMA,
+        "launch": launch,
+        "session": session,
+        "started_ns": now_ns - 10_000_000,
+        "finished_ns": now_ns - 2_000_000,
+        "sealed_at_ns": now_ns - 1_000_000,
+        "complete": True,
+        "sealed": True,
+        "tainted": False,
+        "requests": 2,
+        "routes": ["codex:gpt-6.2-sol@chatgpt.com"],
+        "response_id_sha256s": [rid1, want_rid],
+        "last_response_id_sha256": want_rid,
+        "last_output_sha256": want_out,
+    }
+    raw_final = json.dumps(sealed_final).encode("utf-8")
+    (ldir / "receipt.json").write_bytes(json.dumps(retry_in_progress).encode("utf-8"))
+
+    def _advance_on_sleep(_s):
+        nonlocal sleep_calls
+        sleep_calls += 1
+        (ldir / "receipt.json").write_bytes(raw_final)
+
+    monkeypatch.setattr(rlog.time, "sleep", _advance_on_sleep)
+    got3 = rlog.review_from_receipt(
+        root,
+        launch,
+        session,
+        since=time.time() - 5.0,
+        wait=3.0,
+        expected_receipt_sha256=hashlib.sha256(raw_final).hexdigest(),
+        expected_response_id_sha256=want_rid,
+        expected_output_sha256=want_out,
+    )
+    assert got3 is not None and got3["sealed"] is True and got3["requests"] == 2
+    assert open_calls == 2 and sleep_calls == 1
