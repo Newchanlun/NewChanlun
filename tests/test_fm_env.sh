@@ -2,7 +2,31 @@
 # 独立检验 source 的环境契约；只用临时项目与模拟的钉选工具链。
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
-temp=$(mktemp -d "${TMPDIR:-/tmp}/fm-env-test.XXXXXX")
+platform=$(uname -s)
+permissions_runner=(/bin/bash)
+permissions_uid=$(id -u)
+permissions_available=1
+temp_parent=${TMPDIR:-/tmp}
+if [[ $platform == Linux && $permissions_uid == 0 ]]; then
+    if command -v setpriv >/dev/null &&
+       setpriv --reuid=65534 --regid=65534 --clear-groups /bin/bash -c '[[ $(id -u) == 65534 ]]'; then
+        permissions_runner=(setpriv --reuid=65534 --regid=65534 --clear-groups /bin/bash)
+        permissions_uid=65534
+    elif command -v runuser >/dev/null &&
+         runuser -u nobody -- /bin/bash -c '[[ $(id -u) != 0 ]]'; then
+        permissions_runner=(runuser -u nobody -- /bin/bash)
+        permissions_uid=$(id -u nobody)
+    else
+        permissions_available=0
+        printf '%s\n' 'SKIP Linux 权限夹具：root 环境无法以非特权用户运行。' >&2
+    fi
+    # 调用方的 TMPDIR 可能在 root 私有目录下；不修改夹具之外的权限。
+    if [[ $permissions_available == 1 ]] &&
+       ! "${permissions_runner[@]}" -c '[[ -x $1 ]]' fm-test "$temp_parent"; then
+        temp_parent=/tmp
+    fi
+fi
+temp=$(mktemp -d "$temp_parent/fm-env-test.XXXXXX")
 temp=$(cd -P -- "$temp" && pwd -P)
 fixture_volume=
 cleanup() {
@@ -35,7 +59,6 @@ TOOL
 done
 export FM_TOOLCHAIN_PREFIX=$temp/toolchain
 script=$project/scripts/fm_env.sh
-platform=$(uname -s)
 
 # 两个工具目标只差一个换行字节；哪一个被探测都会留下标记。
 bad_toolchain=$temp/bad-toolchain
@@ -140,30 +163,38 @@ printf '%s\n' 'PASS Linux 工作区缺失：HOME / XDG 回退。'
     [[ $rc == 1 && ${TMPDIR-} == "$before_tmp" && $PATH == "$before_path" && ! -e "$newline_dir/never-created" ]]
 )
 printf 'PASS %s：拒绝 TMPDIR 的物理换行路径，不创建目录或修改环境。\n' "$platform"
-for variant in readonly-fm readonly-tmp dangling-fm absent-fm writable-fm; do
-    (
-        unset FM_TMPDIR TMPDIR
-        export FM_TEST_WORKSPACE="$temp/workspace-$variant" XDG_CACHE_HOME="$temp/cache-$variant"
-        mkdir "$FM_TEST_WORKSPACE"
-        [[ -w $FM_TEST_WORKSPACE ]]
-        fm=$FM_TEST_WORKSPACE/fm
-        case "$variant" in
-            readonly-fm) mkdir "$fm"; chmod 0555 "$fm"; [[ ! -w $fm ]];;
-            readonly-tmp) mkdir -p "$fm/tmp"; chmod 0555 "$fm/tmp"; [[ ! -w $fm/tmp ]];;
-            dangling-fm) ln -s "$temp/not-found" "$fm";;
-            writable-fm) mkdir -p "$fm/tmp";;
-        esac
-        expected=$XDG_CACHE_HOME/newchanlun-fm/tmp
-        case "$variant" in absent-fm|writable-fm) expected=$fm/tmp ;; esac
-        source "$linux_script"
-        [[ $TMPDIR == "$expected" && -w $TMPDIR ]]
-        case "$variant" in
-            readonly-fm) [[ ! -e $fm/tmp ]];;
-            dangling-fm) [[ -L $fm && ! -e $fm ]];;
-        esac
-    )
-    printf 'PASS Linux 临时目录选择：%s。\n' "$variant"
-done
+permissions=$temp/permissions
+mkdir "$permissions"
+if [[ $permissions_uid != "$(id -u)" ]]; then
+    chmod 0755 "$temp"
+    chown "$permissions_uid" "$permissions"
+fi
+if [[ $permissions_available == 1 ]]; then
+    for variant in readonly-fm readonly-tmp dangling-fm absent-fm writable-fm; do
+        "${permissions_runner[@]}" -eu -c '
+            unset FM_TMPDIR TMPDIR
+            export FM_TOOLCHAIN_PREFIX=$1 FM_TEST_WORKSPACE="$2/workspace-$4" XDG_CACHE_HOME="$2/cache-$4"
+            mkdir "$FM_TEST_WORKSPACE"
+            [[ -w $FM_TEST_WORKSPACE ]]
+            fm=$FM_TEST_WORKSPACE/fm
+            case "$4" in
+                readonly-fm) mkdir "$fm"; chmod 0555 "$fm"; [[ ! -w $fm ]];;
+                readonly-tmp) mkdir -p "$fm/tmp"; chmod 0555 "$fm/tmp"; [[ ! -w $fm/tmp ]];;
+                dangling-fm) ln -s "$2/not-found" "$fm";;
+                writable-fm) mkdir -p "$fm/tmp";;
+            esac
+            expected=$XDG_CACHE_HOME/newchanlun-fm/tmp
+            case "$4" in absent-fm|writable-fm) expected=$fm/tmp ;; esac
+            source "$3"
+            [[ $TMPDIR == "$expected" && -w $TMPDIR ]]
+            case "$4" in
+                readonly-fm) [[ ! -e $fm/tmp ]];;
+                dangling-fm) [[ -L $fm && ! -e $fm ]];;
+            esac
+            printf "PASS Linux 临时目录选择：%s（uid=%s）。\n" "$4" "$(id -u)"
+        ' fm-test "$FM_TOOLCHAIN_PREFIX" "$permissions" "$linux_script" "$variant"
+    done
+fi
 
 fail_without_env_changes() (
     export TMPDIR="$temp/caller tmp" PATH="$temp/caller-bin:$PATH"
@@ -196,19 +227,31 @@ export FM_TEST_VOLUME=$fixture_volume
 
 case $platform in
     Linux)
-        mkdir "$temp/readonly"
-        chmod 0555 "$temp/readonly"
-        [[ ! -w "$temp/readonly" ]]
-        FM_TMPDIR="$temp/readonly" fail_without_env_changes "$script" '临时目录不可写'
+        if [[ $permissions_available == 1 ]]; then
+            "${permissions_runner[@]}" -eu -c '
+                readonly_dir=$2/readonly
+                mkdir "$readonly_dir"
+                chmod 0555 "$readonly_dir"
+                [[ ! -w $readonly_dir ]]
+                export FM_TOOLCHAIN_PREFIX=$1 FM_TMPDIR=$readonly_dir
+                export TMPDIR="$2/caller tmp" PATH="$2/caller-bin:$PATH"
+                before_tmp=$TMPDIR before_path=$PATH rc=0
+                source "$3" >"$2/failure.out" 2>"$2/failure.err" || rc=$?
+                cat "$2/failure.err" >&2
+                [[ $rc == 1 && $TMPDIR == "$before_tmp" && $PATH == "$before_path" ]]
+                grep -Fq -- "临时目录不可写" "$2/failure.err"
+                printf "PASS Linux：已有只读临时目录退 1（uid=%s），调用者 TMPDIR/PATH 未改变。\n" "$(id -u)"
+            ' fm-test "$FM_TOOLCHAIN_PREFIX" "$permissions" "$script"
+        fi
         ;;
     Darwin)
         chmod 0555 "$fixture_volume/fm/tmp"
         [[ ! -w "$fixture_volume/fm/tmp" ]]
         fail_without_env_changes "$darwin_script" '临时目录不可写'
         chmod 0755 "$fixture_volume/fm/tmp"
+        printf 'PASS %s：已有只读临时目录退 1，调用者 TMPDIR/PATH 未改变。\n' "$platform"
         ;;
 esac
-printf 'PASS %s：已有只读临时目录退 1，调用者 TMPDIR/PATH 未改变。\n' "$platform"
 
 bad_lake=$darwin_project/formal_math/.lake
 ln -s "$temp/wrong-cache" "$bad_lake"

@@ -45,7 +45,7 @@ GIT_ID = {"GIT_AUTHOR_NAME": "FM 自测", "GIT_AUTHOR_EMAIL": "fm-fixture@exampl
 M = "module\n\npublic section\n\n"
 
 DRIVER = r'''
-import fcntl, importlib.util, json, os, re, resource, shutil, sys
+import fcntl, importlib.util, json, os, re, resource, shutil, sys, tempfile
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("fm_run", sys.argv[1])
 run = importlib.util.module_from_spec(spec)
@@ -99,6 +99,27 @@ def probe(ctx, step, binds, env, cwd, premount):
 def patched(ctx, cmd, binds, env, cwd, *a, **k):
     build = cmd[2:3] == ["/fm_step6.py"]
     premount = k.get("premount")
+    auditor_build = cmd[1:] == ["build"] and cmd[0] == os.path.join(getattr(ctx, "prefix", ""), "bin", "lake")
+    if mode == "auditor-build-isolation" and auditor_build:
+        script = """
+import os, sys
+from pathlib import Path
+for path in sys.argv[1:]:
+    assert not os.path.lexists(path), path
+assert not os.statvfs(os.getcwd()).f_flag & os.ST_RDONLY
+assert os.statvfs("/").f_flag & os.ST_RDONLY
+assert os.statvfs("/tmp").f_flag & os.ST_RDONLY
+assert os.statvfs(os.environ["PATH"].split(":")[0]).f_flag & os.ST_RDONLY
+assert {line.split(":")[0].strip() for line in Path("/proc/net/dev").read_text().splitlines()[2:]} == {"lo"}
+assert Path(os.environ["TMPDIR"]).parent == Path.cwd()
+print("auditor-build-isolated")
+"""
+        trusted_runner = os.path.join(ctx.trusted_dir, "verification", "runner", "run.py")
+        isolation = orig(ctx, ["/usr/bin/python3", "-I", "-c", script, *ctx.repo_paths, ctx.packages,
+                               ctx.audited, trusted_runner], binds, env, cwd, 10, "PROBE", None)
+        if isolation.returncode or isolation.stdout != b"auditor-build-isolated\n":
+            raise run.Fault("PROBE", "auditor", "第 3 步构建的实际挂载或网络命名空间不符合约束")
+        run.log("auditor-build-isolation", bytes(isolation.stdout))
     if mode == "git-limit-host" and cwd == run.PACKAGE_GIT_ROOT:
         options = [os.fsdecode(x) for x in cmd]
         with open(os.environ["FM_SELFTEST_GIT_TRACE"], "a") as f:
@@ -377,7 +398,7 @@ assert os.statvfs(".").f_flag & os.ST_RDONLY
             run.emit(2, "LOG", "cache-witness", "启动形状审计")
             if mode == "cache-layout":
                 run.emit(2, "LOG", "cache-layout", env["LEAN_PATH"])
-    if mode in ("limits", "limits-host"):
+    if mode in ("limits", "limits-host") and not auditor_build:
         wanted = ((resource.RLIMIT_AS, 64 * 1024**3), (resource.RLIMIT_NPROC, 1024),
                   (resource.RLIMIT_FSIZE, 64 * 1024**2))
         expected = []
@@ -396,7 +417,7 @@ assert os.statvfs(".").f_flag & os.ST_RDONLY
         if observed.returncode or observed.stdout.strip().decode() != repr(value):
             raise run.Fault("PROBE", "limits", "内核限额实测不符：" + str(observed.stdout))
         run.emit(2, "LOG", "limits", ("lake" if build else cmd[1]) + ": " + repr(value))
-    if mode in ("prlimit-missing", "prlimit-failed"):
+    if mode in ("prlimit-missing", "prlimit-failed") and not auditor_build:
         # 只改变第 4 步起的沙箱启动；宿主 Git 也用 prlimit，须正常跑过。
         if mode == "prlimit-missing":
             run.PRLIMIT = b"/no-such-fm-prlimit"
@@ -461,7 +482,7 @@ for path, cap in (("/tmp", int(sys.argv[1])), (".lake", int(sys.argv[2]))):
     if mode in ("lake-hidden", "lake-wrong-pin") and build:
         # 只替换构建沙箱的工具链，宿主解析和受信审计器构建仍用实际钉选版。
         real_prefix = ctx.prefix
-        fake_prefix = os.path.join(ctx.workdir, "probe-toolchain")
+        fake_prefix = tempfile.mkdtemp(prefix="probe-toolchain-", dir=os.path.dirname(ctx.workdir))
         bin_dir = fake_prefix + "/bin"
         target = os.path.join(ctx.workdir, "host-lake")
         os.makedirs(bin_dir)
@@ -484,6 +505,7 @@ for path, cap in (("/tmp", int(sys.argv[1])), (".lake", int(sys.argv[2]))):
             return orig(ctx, argv, [*binds, ("--ro-bind", real_prefix, real_prefix)], env, cwd, *a, **k)
         finally:
             ctx.prefix = real_prefix
+            shutil.rmtree(fake_prefix)
     if mode == "build-prlimit-exit-1" and build:
         # 版本探针使用正常参数；实际构建用同一个 prlimit，但让它在 exec 前退出 1。
         helper = next(parts[1] for parts in binds if parts[0] == "--ro-bind" and parts[-1] == "/fm_step6.py")
@@ -736,7 +758,7 @@ if mode == "git-prlimit-failed":
 if mode == "proc-unreadable":
     real_read = run.read
     def blocked(path):
-        if str(path).startswith("/proc/") and path != "/proc/self/mountinfo":
+        if run.STATE["step"] == "headers" and str(path).startswith("/proc/") and path != "/proc/self/mountinfo":
             raise PermissionError("测试：宿主 /proc 不可读")
         return real_read(path)
     run.read = blocked
@@ -1015,6 +1037,9 @@ if mode.startswith(("shape-budget:", "shape-inline:")):
 if mode.startswith("cache-batches"):
     run.LAKE_QUERY_ARG_BYTES = 50
     run.TIMEOUT["shape"] = 70
+if mode == "workdir-mount-table":
+    fixture_mounts = run.parse_mountinfo(os.fsencode(os.environ["FM_SELFTEST_MOUNT_TABLE"]))
+    run.host_mounts = lambda *_: fixture_mounts
 if mode == "protect-system-path":
     real_prepare_workdir = run.prepare_workdir
     def guarded_workdir(path):
@@ -2729,7 +2754,7 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             r = s.run("S64-system-workdir", lite_green, lite=True, workdir=path, mode="protect-system-path",
                       keep=True, extra=["--until", "1"])
             good = (r["rc"] == 2 and r["faults"] == ["WORKDIR"] and not r["steps"] and
-                    "工作目录不得与沙箱系统挂载路径重叠" in r["err"])
+                    "工作目录与受保护路径重叠" in r["err"])
             ok = check(f"S64 {path} 在准备阶段即被拒绝，WORKDIR 退 2", good, r) and ok
         return ok
 
@@ -3045,7 +3070,7 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             fixture = os.path.join(trusted, "shape-plan-graph")
             os.mkdir(fixture)
             prefix = s.resolve_toolchain(read(os.path.join(FM, "lean-toolchain")))
-            ctx = SimpleNamespace(prefix=prefix, trusted_dir=trusted,
+            ctx = SimpleNamespace(prefix=prefix, trusted_dir=trusted, workdir=r["work"], packages=s.fake_packages,
                                   repo_paths=[s.repo.path, os.path.realpath(os.path.dirname(FM))])
             auditor = os.path.join(trusted, "verification/auditor/.lake/build/bin/fm_audit")
             chain = [f"Chain{i}" for i in range(500)]
@@ -4040,6 +4065,21 @@ lean_lib Batteries where
             entry.symlink_to(destination)
             ok = rejected(f"{component} 解析到禁止根", elan=elan, packages=str(packages), step=auditor) and ok
 
+        for component, destination in (("bin/clang", repository_lib), ("bin/ld.lld", packages),
+                                       ("include/tool.h", packages), ("src/lean/Tool.lean", repository_lib)):
+            elan = Path(s.workdir("S101-entry-" + component))
+            prefix = prefix_at(elan)
+            fake_tools(prefix / "bin")
+            entry = prefix / component
+            entry.parent.mkdir(parents=True, exist_ok=True)
+            # 普通数据，不可执行；断言此前的 Lean/Lake 版本探针也没有启动。
+            target = destination / "toolchain-fixture"
+            target.touch()
+            entry.symlink_to(target)
+            ok = rejected(f"{component} 的链接越过安装根", elan=elan, packages=str(packages),
+                          step=auditor) and ok
+            target.unlink()
+
         elan = packages / "elan"
         fixture = dependency_fixture(str(packages / "batteries"), {
             "lakefile.toml": b'name = "batteries"\n', "Batteries.lean": b"module\n",
@@ -4234,6 +4274,16 @@ sys.exit(0)
                        "同设备 bind 已建立" in r["err"] and not marker.exists(), r) and ok
             marker.unlink(missing_ok=True)
         return ok
+
+    @case("S108")
+    def _():
+        r = s.run("S108-auditor-build-isolation", lite_green, lite=True, mode="auditor-build-isolation",
+                  extra=["--until", "3"])
+        green = ("3", "auditor", "GREEN") in r["steps"] and "FM RESULT PARTIAL" in r["out"]
+        binary = re.search(r"binary=\S+ sha256=[0-9a-f]{64}", r["out"])
+        return check("S108 真实第 3 步 bwrap：项目可写，仓库与依赖不可见，网络仅有回环，保留二进制和摘要",
+                     r["rc"] == 2 and not r["faults"] and green and binary is not None and
+                     "auditor-build-isolated" in r["err"], r)
 
     @case("S107")
     def _():
@@ -4910,7 +4960,8 @@ sys.exit(mod["main"](sys.argv[3:]))
         sysconf = os.sysconf
         with patch.object(os, "sysconf", lambda name: 65536 if name == "SC_PAGE_SIZE" else sysconf(name)):
             runner = runpy.run_path(RUN)
-        ctx = SimpleNamespace(prefix="/trusted-toolchain", repo_paths=[])
+        ctx = SimpleNamespace(prefix="/trusted-toolchain", repo_paths=[], packages="/fixture/packages",
+                              workdir="/fixture/work")
         args = runner["sandbox_mounts"](ctx, [], build=False)
         expected = [b"--size", b"65536", b"--tmpfs"]
         good = runner["RO_TMPFS_BYTES"] == 65536 and all(
@@ -4929,7 +4980,8 @@ sys.exit(mod["main"](sys.argv[3:]))
         alias = os.path.join(work, "alias")
         os.symlink(trusted, alias)
         try:
-            ctx = SimpleNamespace(workdir=work, trusted_dir=trusted, prefix="/trusted-toolchain", repo_paths=[])
+            ctx = SimpleNamespace(workdir=work, trusted_dir=trusted, prefix="/trusted-toolchain", repo_paths=[],
+                                  packages=s.fake_packages)
             mount = runner["sandbox_mounts"]
             def outcome(build, extra):
                 try:
@@ -5378,8 +5430,8 @@ print(scan(sys.argv[2], ".olean"))
         return check("U21 fm_env 拒绝真实跨卷目录（Linux 用户与挂载命名空间）",
                      p.returncode == 0 and all(marker in r["out"] for marker in (
                          "真实跨卷模块挂载被拒绝", "Linux 工作区缺失：HOME / XDG 回退",
-                         "临时目录选择：readonly-fm", "临时目录选择：absent-fm",
-                         "临时目录选择：writable-fm")), r)
+                         "临时目录选择：readonly-fm", "临时目录选择：readonly-tmp",
+                         "临时目录选择：absent-fm", "临时目录选择：writable-fm", "已有只读临时目录退 1")), r)
 
     cases.append(("U21", u21))
 
@@ -5410,6 +5462,53 @@ print(scan(sys.argv[2], ".olean"))
         return good
 
     cases.append(("U22", u22))
+
+    def u23():
+        from unittest.mock import patch
+
+        run = runpy.run_path(RUN)
+        mount = run["sandbox_mounts"]
+        ctx = SimpleNamespace(repo_paths=["/fixture/repo"], packages="/fixture/packages",
+                              workdir="/fixture/work", trusted_dir="/fixture/work/trusted")
+        point = "/usr/local/share/repo_alias"
+        base = b"1 0 8:1 / / rw - ext4 none rw\n"
+        visible = f"2 1 8:1 /fixture/repo {point} rw - ext4 none rw\n".encode()
+        covered = b"3 1 8:2 / /usr/local rw - tmpfs none rw\n"
+
+        def result(table):
+            with patch.dict(mount.__globals__, host_mounts=lambda *_: run["parse_mountinfo"](table)):
+                try:
+                    mount(ctx, [], build=False)
+                except run["Fault"] as exc:
+                    return exc.args[:2]
+                return ("GREEN", None)
+
+        actual = (result(base + visible), result(base + visible + covered))
+        good = actual == (("SANDBOX", point), ("GREEN", None))
+        os.write(1, ("%s\tU23 递归只读绑定拒绝可见的禁区子挂载；被覆盖的旧挂载不计入：%s\n" %
+                     ("通过" if good else "失败", actual)).encode())
+        return good
+
+    cases.append(("U23", u23))
+
+    def u24():
+        root = Path(s.workdir("U24-workdir"))
+        parent = root / "parent"
+        parent.mkdir(parents=True)
+        workdir = parent / "new"
+        repo = s.repo.path.replace(" ", r"\040")
+        # 注入挂载表，只检验 --until 1 的真实入口与写入顺序；无宿主挂载操作。
+        table = f"""1 0 8:1 / / rw - ext4 none rw
+2 1 8:1 {repo} {parent} rw - ext4 none rw
+"""
+        before = set(os.listdir(s.repo.path))
+        r = s.run("U24", s.lite_base, lite=True, keep=True, workdir=str(workdir),
+                  mode="workdir-mount-table", env={"FM_SELFTEST_MOUNT_TABLE": table}, extra=["--until", "1"])
+        return check("U24 --until 1 在准备阶段拒绝别名工作目录，仓库与工作目录均零写入",
+                     r["rc"] == 2 and r["faults"] == ["WORKDIR"] and not r["steps"] and not workdir.exists()
+                     and set(os.listdir(s.repo.path)) == before, r)
+
+    cases.append(("U24", u24))
     return cases
 
 
@@ -5618,10 +5717,8 @@ MUTANTS = [
      [("(result[2] == \"red\") != bool(findings) or p.returncode != (1 if findings else 0)", "False")], "S5d,S5e"),
     ("判红后继续跑下一步", RUNNER, [("            if reds:\n                if STATE",
                               "            if reds and n == 7:\n                if STATE")], "S2,S6a"),
-    ("第 6 步受信目录可见可写", RUNNER, [('("--ro-bind", launcher, "/fm_step6_exec.py")]',
-       '("--ro-bind", launcher, "/fm_step6_exec.py"), ("--bind", ctx.trusted_dir, ctx.trusted_dir)]'),
-      ('if build and paths_overlap(ctx.trusted_dir, real, host):', 'if False:')],
-     "S22"),
+    ("第 6 步显式请求时错误放行受信目录", RUNNER,
+     [('policies.append((trusted, not build))', 'policies.append((trusted, True))')], "U9"),
     ("第 6 步被审工作区整个可写", RUNNER,
      [('binds = [("--ro-bind", ctx.audited, ctx.audited),\n             ("--bind"',
        'binds = [("--bind", ctx.audited, ctx.audited),\n             ("--bind"')],
@@ -5754,7 +5851,7 @@ MUTANTS = [
     ("沙箱 /tmp 不设容量", RUNNER, [('f"size={size},nr_inodes={inodes},mode=0755,nosuid,nodev"',
         '(f"size={size}," if name != "mnt-tmp" else "") + f"nr_inodes={inodes},mode=0755,nosuid,nodev"')], "S38"),
     ("构建不设文件大小硬限", RUNNER,
-     [(',\n            kernel_limit(b"fsize", resource.RLIMIT_FSIZE, BUILD_FILE_BYTES)', "")],
+     [(',\n            kernel_limit(b"fsize", resource.RLIMIT_FSIZE, file_bytes)', "")],
      "S38"),
     ("非合并 stdout 不设上限", RUNNER, [("PipeOutput(STDOUT_LIMIT,", "PipeOutput(2**31,")], "S39"),
     ("非合并 stderr 不设上限", RUNNER, [('err = PipeOutput(STDERR_LIMIT,', 'err = PipeOutput(2**31,')], "S39"),
@@ -5895,9 +5992,10 @@ MUTANTS = [
     ("R12 宿主巡检不计 VmSwap", RUNNER, [('for field in (b"VmRSS", b"VmSwap"):', 'for field in (b"VmRSS",):')], "U7"),
     ("R12 不查已批准候选的下一轮门禁入口", RUNNER, [("if missing:\n            return", "if False:\n            return")], "S63"),
     ("R12 工作目录可与系统挂载重叠", RUNNER,
-     [('if any(inside(ctx.workdir, path) or inside(path, ctx.workdir) for path in system_paths):', 'if False:')], "S64"),
+     [('    workdir_protected = (*sorted(system_paths), *ctx.repo_paths, ctx.packages, os.path.realpath(ctx.packages))',
+       '    workdir_protected = (*ctx.repo_paths, ctx.packages, os.path.realpath(ctx.packages))')], "S64"),
     ("R12 第 6 步不检查绑定源与受信目录重叠", RUNNER,
-     [('if build and paths_overlap(ctx.trusted_dir, real, host):', 'if False:')], "U9"),
+     [('policies.append((trusted, not build))', 'pass')], "U9"),
     ("R12 形状诊断不限制跨组总字节", RUNNER, [("if self.red_bytes > SHAPE_MAX_RED_BYTES:", "if False:")], "S65"),
     ("R12 形状诊断不限长", RUNNER, [("diagnostic = source_diagnostic(code, path, line, detail)\n        self.red_bytes += sum(len(part.encode())",
                                     'diagnostic = (code, path + ":" + str(line), detail)\n        self.red_bytes += sum(len(part.encode())')], "S65"),
@@ -6074,7 +6172,8 @@ MUTANTS = [
     ("R21 允许未跟踪的 .gitignore 隐藏自己", RUNNER,
      [('for rel in ignores if rel not in tracked', 'for rel in [] if rel not in tracked')], "S88"),
     ("R21 放行 Git 不枚举的管道或套接字", RUNNER,
-     [('elif not entry.is_file(follow_symlinks=False):', 'elif False:')], "S88"),
+     [('elif not entry.is_file(follow_symlinks=False):\n                    raise Fault("PACKAGES",',
+       'elif False:\n                    raise Fault("PACKAGES",')], "S88"),
     ("R21 放行外部 Git 对象库引用", RUNNER,
      [('if os.path.lexists(os.path.join(gitdir, name)):', 'if False:')], "S88"),
     ("R21 第 5、6、7 步暴露整个依赖根", RUNNER,
@@ -6188,10 +6287,13 @@ MUTANTS = [
     ("R24 允许 bin 不在工具链内，或经 bin 间接访问仓库", RUNNER,
      [('if real_bin == real_prefix or not inside(real_bin, real_prefix):', 'if False:'),
       ('overlaps_forbidden(prefix, bin_dir, lean, lake)', 'overlaps_forbidden(prefix, lean, lake)'),
-      ('if not all(confined(p) for p in (lean, lake)):', 'if False:')], "S101"),
+      ('if not all(confined(p) for p in (lean, lake)):', 'if False:'),
+      ('trees = [real_bin]', 'trees = []')], "S101"),
     ("R24 允许 bin 实际路径含冒号", RUNNER,
      [('bad_search_path(real_prefix) or bad_search_path(real_bin)', 'bad_search_path(real_prefix)'),
-      ("inside(p, real_prefix) and not bad_search_path(p)", "inside(p, real_prefix)")], "S101"),
+      ("inside(p, real_prefix) and not bad_search_path(p)", "inside(p, real_prefix)"),
+      ("if hops > 40 or bad_search_path(target):", "if hops > 40:"),
+      ("if bad_search_path(entry.path):", "if False:")], "S101"),
     ("R24 重新挂载宿主 Git 对象库", RUNNER,
      [('        binds.append(("--ro-bind", stub, mount + "/.git"))',
        '        binds.append(("--ro-bind", stub, mount + "/.git"))\n'
@@ -6244,6 +6346,17 @@ MUTANTS = [
     ("R25 fm_env 回归省略可写工作区夹具", "../tests/test_fm_env.sh",
      [('for variant in readonly-fm readonly-tmp dangling-fm absent-fm writable-fm;',
        'for variant in readonly-fm readonly-tmp dangling-fm;')], "U21"),
+    ("R26 省略递归绑定源的子挂载核对", RUNNER,
+     [('for point in visible_submounts(real, host):', 'for point in ():')], "U23"),
+    ("R26 工作目录只按字面比较，不使用挂载来源", RUNNER,
+     [('check_workdir_overlap(ctx.workdir, workdir_protected, host_mounts("WORKDIR", ctx.workdir))',
+       'check_workdir_overlap(ctx.workdir, workdir_protected, [])')], "U24"),
+    ("R26 工具链遗漏编译与链接工具", RUNNER, [('trees = [real_bin]', 'trees = []')], "S101"),
+    ("R26 受信审计项目失去沙箱内唯一的写入目录", RUNNER,
+     [('binds = [("--bind", pkg, pkg)]', 'binds = [("--ro-bind", pkg, pkg)]')], "S108"),
+    ("R26 fm_env 跳过只读 tmp 夹具", "../tests/test_fm_env.sh",
+     [('for variant in readonly-fm readonly-tmp dangling-fm absent-fm writable-fm;',
+       'for variant in readonly-fm dangling-fm absent-fm writable-fm;')], "U21"),
 ]
 
 

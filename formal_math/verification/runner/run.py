@@ -104,6 +104,7 @@ SECCOMP_SYSCALLS = (
     ("request_key", 249, 218), ("keyctl", 250, 219), ("userfaultfd", 323, 282), ("bpf", 321, 280),
 )
 BUILD_FILE_BYTES = 64 * 1024 * 1024
+AUDITOR_FILE_BYTES = 256 * 1024 * 1024
 PRLIMIT = b"/usr/bin/prlimit"
 SANDBOX_MAX_AS_BYTES = 64 * 1024**3  # Lean 编译 Chan.Smoke 时 32 GiB 的虚拟地址空间硬限仍不足。
 SANDBOX_MAX_NPROC = 1024
@@ -771,6 +772,14 @@ def paths_overlap(left, right, mounts):
             (inside(a[1], b[1]) or inside(b[1], a[1])))
 
 
+def visible_submounts(path, mounts):
+    points = dict.fromkeys(m.point for m in mounts if m.point != path and inside(m.point, path))
+    for point in points:
+        mount, _ = mount_origin(point, mounts)
+        if mount is not None and mount.point == point:
+            yield point
+
+
 def submount(path, mounts):
     return next((m.point for m in mounts if m.point != path and inside(m.point, path)), None)
 
@@ -848,18 +857,31 @@ def sandbox_mounts(ctx, binds, *, build):
                  "/etc/alternatives", "/etc/passwd", "/etc/group"):
         if os.path.exists(path):
             mounts.append(("--ro-bind", path, path))
+    explicit = len(mounts)
     mounts += binds
     if prefix := getattr(ctx, "prefix", None):
         mounts.append(("--ro-bind", prefix, prefix))
     host = host_mounts("SANDBOX", "mountinfo")
-    for kind, *parts in mounts:
-        if kind in ("--bind", "--ro-bind"):
-            src = parts[0]
-            real = os.path.realpath(src)
-            if any(paths_overlap(g, real, host) for g in ctx.repo_paths):
-                raise Fault("SANDBOX", src, "沙箱挂载与仓库检出或 git 目录重叠")
-            if build and paths_overlap(ctx.trusted_dir, real, host):
-                raise Fault("SANDBOX", src, "第 6 步挂载源与受信目录重叠")
+    policies = [(root, False) for root in ctx.repo_paths]
+    policies += [(ctx.packages, True), (ctx.workdir, True)]
+    if trusted := getattr(ctx, "trusted_dir", None):
+        policies.append((trusted, not build))
+    protected = [(root, os.path.realpath(root), allow) for root, allow in policies]
+    for index, (kind, *parts) in enumerate(mounts):
+        if kind not in ("--bind", "--ro-bind"):
+            continue
+        src = parts[0]
+        real = os.path.realpath(src)
+        # 显式选取的源可位于工作区或依赖内；递归带入的子挂载不继承这一许可。
+        selected = (build and index == 0) or explicit <= index < explicit + len(binds)
+        for root, root_real, allow in protected:
+            if selected and allow and inside(src, root) and inside(real, root_real):
+                continue
+            if paths_overlap(real, root_real, host):
+                raise Fault("SANDBOX", src, "沙箱挂载源与受保护路径重叠：" + root)
+        for point in visible_submounts(real, host):
+            if any(paths_overlap(point, root_real, host) for _, root_real, _ in protected):
+                raise Fault("SANDBOX", point, "沙箱递归挂载会带入与受保护路径重叠的子挂载")
     ro_size = os.fsencode(str(RO_TMPFS_BYTES))
     tmp_ro = [] if build else [b"--remount-ro", b"/tmp"]
     tmp_mount = [] if build else [b"--size", ro_size, b"--tmpfs", b"/tmp", b"--dir", b"/tmp/home"]
@@ -870,10 +892,10 @@ def sandbox_mounts(ctx, binds, *, build):
             b"--remount-ro", b"/", b"--remount-ro", b"/dev", b"--remount-ro", b"/dev/shm", *tmp_ro]
 
 
-def sandbox_limits():
+def sandbox_limits(file_bytes=BUILD_FILE_BYTES):
     return [kernel_limit(b"as", resource.RLIMIT_AS, SANDBOX_MAX_AS_BYTES),
             kernel_limit(b"nproc", resource.RLIMIT_NPROC, SANDBOX_MAX_NPROC),
-            kernel_limit(b"fsize", resource.RLIMIT_FSIZE, BUILD_FILE_BYTES)]
+            kernel_limit(b"fsize", resource.RLIMIT_FSIZE, file_bytes)]
 
 
 def sandbox(ctx, argv, binds, env, cwd, timeout, code, tag, merge=False, *, limits=None, exporter=None, premount=None):
@@ -2079,7 +2101,7 @@ def toolchain_overlaps(roots, mounts, *paths):
 
 
 def toolchain_layout(prefix, roots, mounts):
-    """版本探针与无沙箱构建之前，核对安装内的可执行文件与加载路径。"""
+    """宿主版本探针前，核对工具、库、头文件及源码树。"""
     prefix = os.path.abspath(prefix)
 
     def overlaps_forbidden(*paths):
@@ -2100,13 +2122,47 @@ def toolchain_layout(prefix, roots, mounts):
             return False
 
         def confined(path):
-            real = os.path.realpath(path, strict=True)
-            return (real if all(p != real_prefix and inside(p, real_prefix) and not bad_search_path(p)
-                                for p in (path, real)) and not overlaps_forbidden(path, real) else None)
+            def within(p):
+                return p != real_prefix and inside(p, real_prefix) and not bad_search_path(p)
+
+            if not within(path):
+                return None
+            # 逐跳解析：最终回到安装树，也不能经过树外的链接目标。
+            real, pending = real_prefix, deque(path[len(real_prefix) + 1:].split("/"))
+            hops = 0
+            while pending:
+                part = pending.popleft()
+                if part in ("", "."):
+                    continue
+                if part == "..":
+                    if real == real_prefix:
+                        return None
+                    real = os.path.dirname(real)
+                    continue
+                entry = os.path.join(real, part)
+                mode = os.lstat(entry).st_mode
+                if not stat.S_ISLNK(mode):
+                    if pending and not stat.S_ISDIR(mode):
+                        return None
+                    real = entry
+                    continue
+                hops += 1
+                target = os.readlink(entry)
+                if hops > 40 or bad_search_path(target):
+                    return None
+                if os.path.isabs(target):
+                    if not within(target):
+                        return None
+                    real = real_prefix
+                    target = target[len(real_prefix) + 1:]
+                pending.extendleft(reversed(target.split("/")))
+            if not within(real) or overlaps_forbidden(path, real):
+                return None
+            return real
 
         if not all(confined(p) for p in (lean, lake)):
             return False
-        libraries = []
+        trees = [real_bin]
         for rel in ("lib", "lib/lean", "include", "src", "src/lean"):
             path = os.path.join(real_prefix, rel)
             if rel not in ("lib", "lib/lean") and not os.path.lexists(path):
@@ -2114,26 +2170,30 @@ def toolchain_layout(prefix, roots, mounts):
             real = confined(path)
             if real is None or not os.path.isdir(real):
                 return False
-            if rel in ("lib", "lib/lean"):
-                libraries.append(real)
+            trees.append(real)
 
+        # 安装根已核对来源且无子挂载；普通后代沿用该来源，只有链接需重验真实路径。
         # 目录链接也可能引到 prefix 内的另一棵树；扫描其实际目录，但不重复遍历。
         seen = set()
-        while libraries:
-            directory = libraries.pop()
+        while trees:
+            directory = trees.pop()
             if directory in seen:
                 continue
             seen.add(directory)
             with os.scandir(directory) as entries:
                 for entry in entries:
-                    if entry.is_symlink() or re.search(r"\.so(?:\.|$)|\.dylib$", entry.name):
+                    if bad_search_path(entry.path):
+                        return False
+                    if entry.is_symlink():
                         real = confined(entry.path)
                         if real is None:
                             return False
                         if os.path.isdir(real):
-                            libraries.append(real)
+                            trees.append(real)
                     elif entry.is_dir(follow_symlinks=False):
-                        libraries.append(entry.path)
+                        trees.append(entry.path)
+                    elif not entry.is_file(follow_symlinks=False):
+                        return False
         return True
     except OSError:
         return False
@@ -2215,10 +2275,12 @@ def step_auditor(ctx):
     check_mount_snapshot(ctx)
     ctx.toolchain_version = TOOLCHAIN_PIN.fullmatch(toolchain)[1].decode()
     lake = os.path.join(ctx.prefix, "bin", "lake")
-    home = os.path.join(ctx.workdir, "home")
-    mkdir(home, 0o700)
-    env = {"PATH": os.path.join(ctx.prefix, "bin") + ":/usr/bin:/bin", "HOME": home, "LANG": "C.UTF-8"}
-    p = call([lake, "build"], TIMEOUT["auditor"], "AUDITOR_BUILD", "auditor", merge=True, cwd=pkg, env=env)
+    # 编译器需要可写临时目录，但只有审计项目可写；保留宿主产物原路径。
+    with tempfile.TemporaryDirectory(prefix=".fm-tmp-", dir=pkg) as scratch:
+        binds = [("--bind", pkg, pkg)]
+        p = sandbox(ctx, [lake, "build"], binds, {"HOME": scratch, "TMPDIR": scratch},
+                    pkg, TIMEOUT["auditor"], "AUDITOR_BUILD", "auditor", merge=True,
+                    limits=sandbox_limits(AUDITOR_FILE_BYTES))
     ctx.auditor = os.path.join(pkg, ".lake", "build", "bin", "fm_audit")
     if p.returncode or os.path.islink(ctx.auditor) or not os.path.isfile(ctx.auditor):
         raise Fault("AUDITOR_BUILD", pkg, "受信审计程序构建失败（退出 %d）" % p.returncode)
@@ -3563,6 +3625,27 @@ def parse(argv):
     return opts, approved, int(until)
 
 
+def check_workdir_overlap(path, protected, mounts):
+    ancestor = path
+    while not os.path.lexists(ancestor):
+        ancestor = os.path.dirname(ancestor)
+    real_ancestor = os.path.realpath(ancestor)
+    # 把尚未创建的目录投影到实际祖先下；共享祖先（如 /tmp）不等于共享工作目录。
+    real = os.path.normpath(os.path.join(real_ancestor, os.path.relpath(path, ancestor)))
+    for root in protected:
+        if paths_overlap(real, root, mounts):
+            raise Fault("WORKDIR", path, "工作目录与受保护路径重叠：" + root)
+        if paths_overlap(real_ancestor, root, mounts):
+            _, parent_origin = mount_origin(real_ancestor, mounts)
+            _, root_origin = mount_origin(root, mounts)
+            if inside(real_ancestor, root) or (parent_origin is not None and root_origin is not None and
+                    parent_origin[0] == root_origin[0] and inside(parent_origin[1], root_origin[1])):
+                raise Fault("WORKDIR", ancestor, "工作目录祖先位于受保护路径内：" + root)
+    for point in visible_submounts(real, mounts):
+        if any(paths_overlap(point, root, mounts) for root in protected):
+            raise Fault("WORKDIR", point, "工作目录中有与受保护路径重叠的子挂载")
+
+
 def prepare_workdir(path):
     uid, ancestors = os.geteuid(), []
     parent = os.path.dirname(path)
@@ -3633,16 +3716,16 @@ def prepare(argv):
     if bad_search_path(ctx.workdir):
         raise Fault("WORKDIR", ctx.workdir, "工作目录路径不得含冒号（Lean 搜索路径以冒号分隔）、换行或 NUL")
     system_paths = {*SYSTEM_MOUNT_ROOTS, *(os.path.realpath(path) for path in SYSTEM_MOUNT_ROOTS)}
-    if any(inside(ctx.workdir, path) or inside(path, ctx.workdir) for path in system_paths):
-        raise Fault("WORKDIR", ctx.workdir, "工作目录不得与沙箱系统挂载路径重叠")
     if bad_search_path(ctx.packages):
         raise Fault("PACKAGES", ctx.packages, "依赖目录路径不得含冒号（Lean 搜索路径以冒号分隔）、换行或 NUL")
+    if ctx.packages == "/":
+        raise Fault("PACKAGES", ctx.packages, "根目录不能用作依赖目录")
     for flag in (b"--absolute-git-dir", b"--git-common-dir"):
         _, out = git(ctx, b"rev-parse", flag)
         ctx.repo_paths.append(os.path.realpath(os.path.join(os.fsdecode(ctx.repo), os.fsdecode(out.removesuffix(b"\n")))))
+    workdir_protected = (*sorted(system_paths), *ctx.repo_paths, ctx.packages, os.path.realpath(ctx.packages))
+    check_workdir_overlap(ctx.workdir, workdir_protected, host_mounts("WORKDIR", ctx.workdir))
     check_mount_snapshot(ctx)
-    if any(inside(ctx.workdir, g) or inside(g, ctx.workdir) for g in ctx.repo_paths):
-        raise Fault("WORKDIR", ctx.workdir, "工作目录必须在仓库检出和 git 目录之外，且互不包含")
     if not os.path.isdir(ctx.packages) or os.path.islink(ctx.packages):
         raise Fault("PACKAGES", ctx.packages, "依赖目录不存在")
     prepare_workdir(workdir)
