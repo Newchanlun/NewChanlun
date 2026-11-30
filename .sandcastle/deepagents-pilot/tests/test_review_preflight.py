@@ -7037,6 +7037,74 @@ def test_r162_unkeyed_pending_item_withdrawn_in_in_progress_snapshot_rejected(mo
             ),
             True,
         ),
+        (
+            "r164_unkeyed_output_text_done_matching_incomplete_allowed",
+            (
+                b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u14","status":"in_progress"}}\n\n'
+                b'event: response.output_text.done\ndata: {"type":"response.output_text.done","text":"finalized text"}\n\n'
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_u14","status":"incomplete","output":[{"id":"m_u14","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"finalized text"}]}],"incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+            ),
+            True,
+        ),
+        (
+            "r164_unkeyed_output_text_done_conflicting_incomplete_rejected",
+            (
+                b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u15","status":"in_progress"}}\n\n'
+                b'event: response.output_text.done\ndata: {"type":"response.output_text.done","text":"finalized text"}\n\n'
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_u15","status":"incomplete","output":[{"id":"m_u15","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"tampered text"}]}],"incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+            ),
+            False,
+        ),
+        (
+            "r164_unkeyed_output_text_done_conflicting_in_progress_rejected",
+            (
+                b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u16","status":"in_progress"}}\n\n'
+                b'event: response.output_text.done\ndata: {"type":"response.output_text.done","text":"finalized text"}\n\n'
+                b'event: response.in_progress\ndata: {"type":"response.in_progress","response":{"id":"r_u16","status":"in_progress","output":[{"id":"m_u16","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"different"}]}]}}\n\n'
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_u16","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+            ),
+            False,
+        ),
+        (
+            "r164_unkeyed_output_text_done_cannot_hide_behind_preexisting_keyed_item",
+            (
+                b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u17","status":"in_progress"}}\n\n'
+                b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"m_k17","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"same"}]}}\n\n'
+                b'event: response.output_text.done\ndata: {"type":"response.output_text.done","text":"same"}\n\n'
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_u17","status":"incomplete","output":[{"id":"m_k17","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"same"}]},{"id":"m_u17","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"wrong"}]}],"incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+            ),
+            False,
+        ),
+        (
+            "r164_ambiguous_prefix_he_hel_hello_done_matched_globally_allowed",
+            (
+                b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u18","status":"in_progress"}}\n\n'
+                b'event: response.output_item.added\ndata: {"type":"response.output_item.added","item":{"type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"he"}]}}\n\n'
+                b'event: response.output_item.added\ndata: {"type":"response.output_item.added","item":{"type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"hel"}]}}\n\n'
+                b'event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}}\n\n'
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_u18","status":"incomplete","output":[{"id":"m_hey","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"hey"}]},{"id":"m_hello","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}],"incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+            ),
+            True,
+        ),
+        (
+            "r164_unkeyed_done_before_added_cannot_satisfy_later_added_rejected",
+            (
+                b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u19","status":"in_progress"}}\n\n'
+                b'event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}}\n\n'
+                b'event: response.output_item.added\ndata: {"type":"response.output_item.added","item":{"type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"hel"}]}}\n\n'
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_u19","status":"incomplete","output":[{"id":"m_u19","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}],"incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+            ),
+            False,
+        ),
+        (
+            "r164_unkeyed_function_call_arguments_done_mismatch_rejected",
+            (
+                b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_u20","status":"in_progress"}}\n\n'
+                b'event: response.function_call_arguments.done\ndata: {"type":"response.function_call_arguments.done","arguments":"{\"x\":1}"}\n\n'
+                b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"id":"r_u20","status":"incomplete","output":[{"id":"fc_u20","type":"function_call","name":"sh","arguments":"{\"x\":2}","status":"incomplete"}],"incomplete_details":{"reason":"max_output_tokens"}}}\n\n'
+            ),
+            False,
+        ),
     ]
     for name, body, want_ok in cases:
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=body, **kw: _Resp(_b))

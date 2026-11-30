@@ -12200,10 +12200,10 @@ index 0000000..ffbb01b
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..accbd9e 100644
+index e69de29..4a8bdda 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20027 @@
+@@ -0,0 +1,20029 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -30916,27 +30916,29 @@ index e69de29..accbd9e 100644
 +		if (len(resp.TransferEncoding) > 0 || hasRawTEHeader) && hasConflictingCL {
 +			framingInvalid = true
 +		}
-+		if hasResponseBody && resp.ContentLength < 0 && !hasChunkedTE {
-+			if resp.StatusCode == http.StatusResetContent {
-+				// RFC 9110 §15.3.6: a close-delimited HTTP/1.1 205 Reset Content has neither
-+				// Content-Length nor Transfer-Encoding and carries an empty body terminated by
-+				// clean connection EOF (already verified on raw HTTP/1.1 by strictHTTP1FramingConn).
-+				// Probe one byte so verified-empty 205 succeeds without calling Reject() on legacy
-+				// preflight while non-empty or errored bodies fail closed (formal reviews still
-+				// reject non-200 2xx below).
-+				var probe [1]byte
-+				n, rerr := resp.Body.Read(probe[:])
-+				if n == 0 && errors.Is(rerr, io.EOF) {
-+					closeErr := resp.Body.Close()
-+					if closeErr != nil || hasForbiddenTrailer(resp.Trailer) {
-+						framingInvalid = true
-+					} else {
-+						resp.Body = http.NoBody
-+						resp.ContentLength = 0
-+						hasResponseBody = false
-+					}
-+				} else {
++		if hasResponseBody && resp.ContentLength < 0 && !hasChunkedTE && resp.StatusCode != http.StatusResetContent {
++			framingInvalid = true
++		}
++	}
++	if !framingInvalid && resp.StatusCode == http.StatusResetContent {
++		// RFC 9110 §15.3.6: 205 Reset Content MUST NOT carry a message body regardless of
++		// protocol version (HTTP/1.x CL/chunked/close-delimited OR HTTP/2 DATA/Content-Length).
++		// Probe one byte so verified-empty 205 succeeds without calling Reject() on legacy
++		// preflight while any non-empty body, read/close error, or forbidden trailer fails closed
++		// (formal reviews still reject all non-200 2xx below).
++		if resp.ContentLength > 0 {
++			framingInvalid = true
++		} else if resp.Body != nil && resp.Body != http.NoBody {
++			var probe [1]byte
++			n, rerr := resp.Body.Read(probe[:])
++			if n == 0 && errors.Is(rerr, io.EOF) {
++				closeErr := resp.Body.Close()
++				if closeErr != nil || hasForbiddenTrailer(resp.Trailer) {
 +					framingInvalid = true
++				} else {
++					resp.Body = http.NoBody
++					resp.ContentLength = 0
++					hasResponseBody = false
 +				}
 +			} else {
 +				framingInvalid = true
@@ -32232,10 +32234,10 @@ index e69de29..accbd9e 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..47d7105 100644
+index e69de29..6aa09cc 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,25804 @@
+@@ -0,0 +1,25885 @@
 +package preflightreceipt
 +
 +import (
@@ -56352,6 +56354,87 @@ index e69de29..47d7105 100644
 +			var parsedRec Receipt
 +			if err := json.Unmarshal(rawRec, &parsedRec); err != nil || !parsedRec.Complete || len(parsedRec.Routes) == 0 {
 +				t.Fatalf("unexpected legacy receipt after 205 retry: %s (%v)", string(rawRec), err)
++			}
++		}
++
++		// Astra P2 #3 (PR #2280 R163): RFC 9110 §15.3.6 205 Reset Content empty-body enforcement
++		// MUST apply uniformly to HTTP/2 responses too (reject non-empty DATA or Content-Length > 0,
++		// accept verified-empty HTTP/2 205 on legacy preflight without Reject(), and still reject
++		// all non-200 2xx on formal strict reviews).
++		for _, tc := range []struct {
++			name    string
++			suffix  string
++			strict  bool
++			cl      int64
++			bodyStr string
++			wantErr bool
++		}{
++			{"h2_205_empty_legacy_ok", "eb", false, -1, "", false},
++			{"h2_205_nonempty_data_legacy_fail", "ec", false, -1, "x", true},
++			{"h2_205_cl_positive_legacy_fail", "ed", false, 1, "x", true},
++			{"h2_205_empty_strict_still_fail", "ee", true, 0, "", true},
++		} {
++			var ctxH2 context.Context
++			var cH2 *Collector
++			var err error
++			if tc.strict {
++				ctxH2, cH2, err = BeginReview(
++					context.Background(),
++					root,
++					"review-e1200001-2222-4333-8444-5555555500"+tc.suffix,
++					"11111111-2222-4333-8444-5555555598"+tc.suffix,
++					"gpt-6.2-sol",
++				)
++			} else {
++				ctxH2, cH2, err = Begin(context.Background(), root, "preflight-e1200001-2222-4333-8444-5555555500"+tc.suffix)
++			}
++			if err != nil {
++				t.Fatal(err)
++			}
++			ctxH2Exec, leaseH2, err := cH2.Start(ctxH2, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatal(err)
++			}
++			mockRT := h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++				var b io.ReadCloser = io.NopCloser(strings.NewReader(tc.bodyStr))
++				if tc.cl == 0 && tc.bodyStr == "" {
++					b = http.NoBody
++				}
++				return &http.Response{
++					StatusCode:    http.StatusResetContent,
++					ProtoMajor:    2,
++					ProtoMinor:    0,
++					ContentLength: tc.cl,
++					Header:        http.Header{},
++					Body:          b,
++					TLS: &tls.ConnectionState{
++						HandshakeComplete: true,
++						ServerName:        "chatgpt.com",
++						VerifiedChains:    [][]*x509.Certificate{{h2Leaf}},
++					},
++				}, nil
++			})
++			trH2 := &transport{next: mockRT, execution: leaseH2}
++			reqH2, err := http.NewRequestWithContext(ctxH2Exec, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			if err != nil {
++				t.Fatal(err)
++			}
++			respH2, rtErr := trH2.RoundTrip(reqH2)
++			if rtErr == nil {
++				_, _ = io.ReadAll(respH2.Body)
++				_ = respH2.Body.Close()
++			}
++			leaseH2.End()
++			cH2.Complete(false)
++			cH2.HandlerDone(false)
++			if tc.wantErr {
++				if rtErr == nil {
++					t.Fatalf("%s unexpectedly succeeded with status=%d, want ErrUnavailable", tc.name, respH2.StatusCode)
++				}
++			} else {
++				if rtErr != nil || respH2.StatusCode != http.StatusResetContent {
++					t.Fatalf("%s = (%v, %v), want 205 nil", tc.name, respH2, rtErr)
++				}
 +			}
 +		}
 +
