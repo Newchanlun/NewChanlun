@@ -598,6 +598,7 @@ def build(tmp):
     repo.reserved_backslash_base_head = repo.commit(apply(BASE, {}), repo.reserved_roots[b"foo\\.git"])
     repo.legit_git2 = repo.commit(apply(BASE, {b"git~2": X}), base)
     repo.legit_soft_hyphen = repo.commit(apply(BASE, {".g\u00adit".encode("utf-8"): X}), base)
+    repo.legit_hfs_dot = repo.commit(apply(BASE, {".g\u200cit.".encode("utf-8"): X}), base)
     repo.nongit = os.path.join(os.path.dirname(repo.path), b"not-a-git-repo")
     os.makedirs(repo.nongit)
     # 位于合法仓库内部的非仓库子目录（含无 .git 与空伪 .git 两种）：严禁向上发现外层仓库。
@@ -640,6 +641,17 @@ def build(tmp):
         f.write(b"gitdir: ../target.git\n")
     repo.symlink_rel_gitfile = os.path.join(wrong_tree, b"submod-link")
     os.symlink(real_submod, repo.symlink_rel_gitfile)
+    # 无效 gitfile 目标：中间分量不存在或为普通文件，后接 .. 指向现存 target.git；必须按原路径校验为 GIT，不得折叠到 target.git。
+    repo.bad_gitfile_missing_mid = os.path.join(real_tree, b"bad-gitfile-missing")
+    os.makedirs(repo.bad_gitfile_missing_mid)
+    with open(os.path.join(repo.bad_gitfile_missing_mid, b".git"), "wb") as f:
+        f.write(b"gitdir: nonexistent/../../target.git\n")
+    repo.bad_gitfile_file_mid = os.path.join(real_tree, b"bad-gitfile-file")
+    os.makedirs(repo.bad_gitfile_file_mid)
+    with open(os.path.join(repo.bad_gitfile_file_mid, b"notadir"), "wb") as f:
+        f.write(b"x")
+    with open(os.path.join(repo.bad_gitfile_file_mid, b".git"), "wb") as f:
+        f.write(b"gitdir: notadir/../../target.git\n")
     repo.bare = os.path.join(os.path.dirname(repo.path), b"bare.git")
     git(os.path.dirname(repo.path), "clone", "--bare", "-q", repo.path, repo.bare)
     # 引用存在但目标对象缺失、符号引用指向不存在目标或松散引用文件损坏：必须报 GIT 仓库故障，不得误报 BAD_REV。
@@ -654,6 +666,11 @@ def build(tmp):
         f.write(b"ref: refs/heads/corrupt-ref\n")
     with open(os.path.join(repo.dangling_repo, b".git/refs/heads/sym-missing"), "wb") as f:
         f.write(b"ref: refs/heads/deleted-branch\n")
+    # HEAD -> refs/heads/sym-missing -> 已删除分支：须与直接传 refs/heads/sym-missing 一致报 GIT，而非误报未出生分支 BAD_REV。
+    repo.head_sym_missing = os.path.join(os.path.dirname(repo.path), b"head-sym-missing")
+    shutil.copytree(repo.dangling_repo, repo.head_sym_missing)
+    with open(os.path.join(repo.head_sym_missing, b".git/HEAD"), "wb") as f:
+        f.write(b"ref: refs/heads/sym-missing\n")
     repo.dangling_detached = os.path.join(os.path.dirname(repo.path), b"dangling-detached")
     shutil.copytree(repo.path, repo.dangling_detached)
     with open(os.path.join(repo.dangling_detached, b".git/HEAD"), "wb") as f:
@@ -1090,6 +1107,8 @@ assert len(res) == len(oids)
            run(script, [r, base, repo.legit_git2, "main"]), 0, set())
     expect("R40 根树含 U+00AD 软连字符的合法文件名 .g\\u00adit 不得误拒",
            run(script, [r, base, repo.legit_soft_hyphen, "main"]), 0, set())
+    expect("R41 根树含 HFS 字符且带尾点的合法文件名 .g\\u200cit. 不得误拒（NTFS 与 HFS 规则不叠加）",
+           run(script, [r, base, repo.legit_hfs_dot, "main"]), 0, set())
     fan_harness = ("import runpy, sys; main = runpy.run_path(sys.argv[1])['main']; "
                    "main.__globals__['MAX_ANCESTOR_COMMITS'] = 3; raise SystemExit(main(sys.argv[1:]))")
     got = run(script, [r, base, repo.fanout_head, "proof/x"], env=repo.fanout_guard, py=("-c", fan_harness))
@@ -1116,6 +1135,10 @@ assert len(res) == len(oids)
            run(script, [repo.symlink_dotdot_work, base, "HEAD", "proof/x"]), 0, set())
     expect("R40 经符号链接访问相对 gitfile 按真实目录解析（HEAD=绿例而非误折叠的红例仓库）",
            run(script, [repo.symlink_rel_gitfile, base, "HEAD", "proof/x"]), 0, set())
+    expect("R41 无效 gitfile 目标（不存在中间目录加 ..）报 GIT 而非折叠到现存仓库",
+           run(script, [repo.bad_gitfile_missing_mid, base, "HEAD", "proof/x"]), 2, {"GIT"})
+    expect("R41 无效 gitfile 目标（普通文件中间分量加 ..）报 GIT 而非折叠到现存仓库",
+           run(script, [repo.bad_gitfile_file_mid, base, "HEAD", "proof/x"]), 2, {"GIT"})
     expect("R38 裸仓库本身正常可用",
            run(script, [repo.bare, base, green, "proof/x"]), 0, set())
     expect("R38 裸仓库子目录 objects 不得向上发现裸仓库",
@@ -1131,6 +1154,9 @@ assert len(res) == len(oids)
            2, {"GIT"})
     expect("R40 符号引用指向已删除分支报 GIT 而非 BAD_REV",
            run(script, [repo.dangling_repo, base, "refs/heads/sym-missing", "proof/x"], env=repo.no_for_each_ref),
+           2, {"GIT"})
+    expect("R41 HEAD 经链式符号引用指向已删除分支报 GIT（单跳保留直接目标）",
+           run(script, [repo.head_sym_missing, base, "HEAD", "proof/x"], env=repo.no_for_each_ref),
            2, {"GIT"})
     expect("R39 非法引用名 refs/heads/foo.lock 报 BAD_REV 而非 GIT",
            run(script, [r, base, "refs/heads/foo.lock", "proof/x"]), 2, {"BAD_REV"})
@@ -1311,8 +1337,8 @@ MUTANTS = [
     ("R4 去掉累计树字节上限", "if self.tree_bytes > MAX_TOTAL_TREE_BYTES:", "if False:"),
     ("R4 去掉树条目上限", "if self.entries > MAX_TREE_ENTRIES:", "if False:"),
     ("R4 去掉累计路径字节上限", "if self.path_bytes > MAX_TOTAL_PATH_BYTES:", "if False:"),
-    ("R4 不检查 Git 版本", "    require_git()\n", ""),
-    ("R5 放行低于 Git 2.30.0 的版本", "< (2, 30, 0)", "< (2, 29, 9)"),
+    ("R4 不检查 Git 版本", "    git_ver = require_git()\n", "    git_ver = (2, 38, 0)\n"),
+    ("R5 放行低于 Git 2.30.0 的版本", "if ver < (2, 30, 0):", "if ver < (2, 29, 9):"),
     ("R4 去掉 Git 传输协议环境白名单", ',\n           "GIT_ALLOW_PROTOCOL": ""', ""),
     ("R4 去掉 Git 协议配置封锁", ', b"-c", b"protocol.allow=never"', ""),
     ("R8 先遍历历史、后检查提交大小", '    check_commits(repo, [base, head], bad_kind="BAD_REV")\n', ""),
@@ -1331,8 +1357,8 @@ MUTANTS = [
      "                    role != b\"infra\" and path in TRUSTED_FILES):",
      "            if not allowed(path, old.get(path), new.get(path), ROLES[role]):"),
     ("R31 HEAD 回退到 rev-parse 短名解析",
-     "    if rev == b\"HEAD\":\n        rc, out = git(repo, b\"symbolic-ref\", b\"--quiet\", b\"HEAD\", ok=(0, 1))",
-     "    if rev == b\"HEAD\":\n        rc, out = git(repo, b\"rev-parse\", b\"--verify\", b\"--quiet\", b\"--end-of-options\", rev, ok=(0, 1))\n        if rc or not OID.fullmatch(out.strip()):\n            raise Fault(\"BAD_REV\", rev, \"解析不出提交\")\n        return out.strip()\n        rc, out = git(repo, b\"symbolic-ref\", b\"--quiet\", b\"HEAD\", ok=(0, 1))"),
+     "    if rev == b\"HEAD\":\n        target = direct_head_target(repo, git_ver)",
+     "    if rev == b\"HEAD\":\n        rc, out = git(repo, b\"rev-parse\", b\"--verify\", b\"--quiet\", b\"--end-of-options\", rev, ok=(0, 1))\n        if rc or not OID.fullmatch(out.strip()):\n            raise Fault(\"BAD_REV\", rev, \"解析不出提交\")\n        return out.strip()\n        target = direct_head_target(repo, git_ver)"),
     ("R35 接受短引用名与缩写对象名（回退 rev-parse）",
      "    if FULL_OID.fullmatch(rev):\n        return rev.lower()\n    raise Fault(\"BAD_REV\", rev, \"只接受 HEAD、refs/ 完整引用名或完整提交对象名\")",
      "    if FULL_OID.fullmatch(rev):\n        return rev.lower()\n    rc, out = git(repo, b\"rev-parse\", b\"--verify\", b\"--quiet\", b\"--end-of-options\", rev, ok=(0, 1))\n    if rc == 0 and OID.fullmatch(out.strip()):\n        return out.strip()\n    raise Fault(\"BAD_REV\", rev, \"只接受 HEAD、refs/ 完整引用名或完整提交对象名\")"),
@@ -1377,23 +1403,26 @@ MUTANTS = [
     ("R37 允许已读树含 Git 保留名 . / .. / .git",
      'if is_reserved_git_name(name):', "if False:"),
     ("R38 只查字面 .git 漏掉 .git. 等变体",
-     '        stem = comp.split(b":", 1)[0].rstrip(b". ").lower()\n'
-     '        if stem in (b".git", b"git~1"):\n'
+     '        if comp.split(b":", 1)[0].rstrip(b". ").lower() in (b".git", b"git~1"):\n'
      '            return True\n'
-     '        try:\n'
-     '            cleaned = "".join(c for c in comp.decode("utf-8") if ord(c) not in HFS_IGNORABLE)\n'
-     '        except UnicodeDecodeError:\n'
-     '            continue\n'
-     '        if cleaned.split(":", 1)[0].rstrip(". ").lower() == ".git":\n'
-     '            return True',
+     '    try:\n'
+     '        cleaned = "".join(c for c in name.decode("utf-8") if ord(c) not in HFS_IGNORABLE)\n'
+     '    except UnicodeDecodeError:\n'
+     '        return False\n'
+     '    return cleaned.lower() == ".git"',
      '        if comp.lower() == b".git":\n'
-     '            return True'),
+     '            return True\n'
+     '    return False'),
     ("R39 不拆分反斜杠漏掉 foo\\.git",
      '    for comp in name.split(b"\\\\"):',
      '    for comp in (name,):'),
     ("R39 误拒合法根树名 git~2",
-     '        if stem in (b".git", b"git~1"):',
+     '        if comp.split(b":", 1)[0].rstrip(b". ").lower() in (b".git", b"git~1"):',
+     '        stem = comp.split(b":", 1)[0].rstrip(b". ").lower()\n'
      '        if stem == b".git" or (stem.startswith(b"git~") and stem[4:].isdigit()):'),
+    ("R41 叠加 HFS 忽略与 NTFS 尾点规则误拒 .g\\u200cit.",
+     '    return cleaned.lower() == ".git"',
+     '    return cleaned.split(":", 1)[0].rstrip(". ").lower() == ".git"'),
     ("R39 退化为 -C 而不绑定 --git-dir 允许含冒号伪仓库向上发现",
      '        argv.extend((b"--git-dir", gitdir))',
      '        argv.extend((b"-C", os.path.dirname(gitdir) if os.path.basename(gitdir) == b".git" else gitdir))'),
@@ -1403,6 +1432,14 @@ MUTANTS = [
     ("R40 词法 abspath 折叠符号链接加 .. 与相对 gitfile",
      '    repo_real = os.path.realpath(repo)',
      '    repo_real = os.path.abspath(repo)'),
+    ("R41 先 realpath 再判目录把无效 gitfile 折叠成现存仓库",
+     '    if not os.path.isdir(gitdir):\n'
+     '        raise Fault("GIT", gitdir, "Git 目录不存在或不是目录")\n'
+     '    gitdir = os.path.realpath(gitdir)',
+     '    gitdir = os.path.realpath(gitdir)'),
+    ("R41 HEAD 递归解析把链式失效符号引用误报为 BAD_REV",
+     '        rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))',
+     '        rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))'),
     ("R40 HFS 忽略集多收 U+00AD 误拒合法根树名",
      '    0x200C, 0x200D, 0x200E, 0x200F,',
      '    0x00AD, 0x200C, 0x200D, 0x200E, 0x200F,'),

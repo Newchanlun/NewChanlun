@@ -134,8 +134,10 @@ def git(gitdir, *args, ok=(0,), data=b"", prefix=None, capture_err=False):
 
 def require_git():
     version = GIT_VERSION.fullmatch(git(None, b"--version")[1].strip())
-    if not version or tuple(map(int, version.groups())) < (2, 30, 0):
+    ver = tuple(map(int, version.groups())) if version else (0, 0, 0)
+    if ver < (2, 30, 0):
         raise Fault("GIT_VERSION", b"git", "预检要求 Git 2.30.0 或更新版本")
+    return ver
 
 
 def resolve_git_dir(repo):
@@ -162,11 +164,32 @@ def resolve_git_dir(repo):
         gitdir = repo_real
     else:
         raise Fault("GIT", repo, "参数不是独立的 Git 工作树根或裸仓库")
+    if not os.path.isdir(gitdir):
+        raise Fault("GIT", gitdir, "Git 目录不存在或不是目录")
     gitdir = os.path.realpath(gitdir)
     if not os.path.isdir(gitdir):
         raise Fault("GIT", gitdir, "Git 目录不存在或不是目录")
     git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
     return gitdir
+
+
+def direct_head_target(gitdir, git_ver):
+    """读取 HEAD 的直接（单跳）符号引用目标；分离 HEAD 返回 None。"""
+    if git_ver >= (2, 38, 0):
+        rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))
+        return out.strip() if rc == 0 else None
+    rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
+    if rc != 0:
+        return None
+    head_file = os.path.join(gitdir, b"HEAD")
+    try:
+        with open(head_file, "rb") as f:
+            raw = f.read(65537)
+    except OSError:
+        return out.strip()
+    if len(raw) <= 65536 and raw.startswith(b"ref: "):
+        return raw[5:].strip()
+    return out.strip()
 
 
 def lookup_ref(gitdir, ref, orig):
@@ -189,15 +212,14 @@ def lookup_ref(gitdir, ref, orig):
     return out[:-1]
 
 
-def resolve(repo, rev):
+def resolve(repo, rev, git_ver=(2, 38, 0)):
     # 只接收 HEAD、完整引用名（refs/...）或完整提交对象名（40/64 位十六进制，不区分大小写）。
     # 拒绝一切短引用名（含 ORIG_HEAD 等仓库级短名）、缩写对象名、git describe 与解引用表达式。
     if re.search(rb"[\^~:\x00-\x20\x7f*?\[\\]|@\{|\.\.", rev):
         raise Fault("BAD_REV", rev, "只接受 HEAD、refs/ 完整引用名或完整提交对象名")
     if rev == b"HEAD":
-        rc, out = git(repo, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
-        if rc == 0:
-            target = out.strip()
+        target = direct_head_target(repo, git_ver)
+        if target is not None:
             if not target.startswith(b"refs/"):
                 raise Fault("BAD_REV", rev, "解析不出提交")
             return lookup_ref(repo, target, rev)
@@ -460,20 +482,17 @@ def tree_bodies(repo, level, red, budget):
 
 
 def is_reserved_git_name(name):
-    """按 Git protectNTFS/protectHFS 语义识别保留路径名：逐反斜杠分段检查 .、..，以及 .git / git~1 及其尾点尾空格/数据流/HFS+ 不可见字符变体。"""
+    """按 Git protectNTFS 与 protectHFS 各自独立的语义识别保留路径名，不叠加两套规则。"""
     for comp in name.split(b"\\"):
         if comp in (b".", b".."):
             return True
-        stem = comp.split(b":", 1)[0].rstrip(b". ").lower()
-        if stem in (b".git", b"git~1"):
+        if comp.split(b":", 1)[0].rstrip(b". ").lower() in (b".git", b"git~1"):
             return True
-        try:
-            cleaned = "".join(c for c in comp.decode("utf-8") if ord(c) not in HFS_IGNORABLE)
-        except UnicodeDecodeError:
-            continue
-        if cleaned.split(":", 1)[0].rstrip(". ").lower() == ".git":
-            return True
-    return False
+    try:
+        cleaned = "".join(c for c in name.decode("utf-8") if ord(c) not in HFS_IGNORABLE)
+    except UnicodeDecodeError:
+        return False
+    return cleaned.lower() == ".git"
 
 
 def managed(path):
@@ -609,9 +628,9 @@ def shape(tree, red, pruned=()):
 
 
 def check(repo, base, head, branch, approved, red):
-    require_git()
+    git_ver = require_git()
     repo = resolve_git_dir(repo)
-    base, head = resolve(repo, base), resolve(repo, head)
+    base, head = resolve(repo, base, git_ver), resolve(repo, head, git_ver)
     check_commits(repo, [base, head], bad_kind="BAD_REV")
     if not is_ancestor(repo, base, head):
         raise Fault("NOT_ANCESTOR", base, "基线不是被审提交的祖先")
