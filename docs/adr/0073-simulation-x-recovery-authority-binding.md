@@ -19,7 +19,8 @@ E 按 #2082、S 按 #2128 正式恢复。X 只接受同域、同库、同会话�
 X 在本域一次原子提交版本化重绑，保留前后绑定与全链原回执，不向中间代开放交换。双域同轮换代一并生效，未换代的域不动。
 会话与 X 的身份、各自的代及 X 的事实来源不变。恢复和重绑均不改 E 的来讯授权 `authorized_sources`。
 
-launcher 按 [ADR 0039][launcher-adr] 独占重绑和放行窗口。窗口始终覆盖 E、S，两域均不启动新一轮恢复。
+launcher 按 [ADR 0039][launcher-adr] 独占重绑和放行窗口；窗口覆盖 E、S，两域均不得启动或提交恢复。
+两域已启动的恢复均已提交或中止退出才可开窗（[E 恢复][e-recover]、[S 恢复][s-recover]）。
 launcher 核回执并转交 X，由 X 本地提交。核验发现升代则拒绝过时候选；仅在窗口有效且已提交绑定仍指向 E、S 各自当前代时放行。
 E 或 S 升代前，launcher 撤权，确认旧 X 已停在边界或退出，且旧许可在发起请求、
 提交 [`MayHaveCalled` 占有][x-resume]和[提交模拟批次][x-finish]时均失效。既有占有与在途责任照存。
@@ -32,7 +33,8 @@ X 凭最新完整链重绑至双域当前代后，launcher 才重新放行。
 X 不删改[原 `PendingBatch`][x-pending] 成员。有 `Undecided` 或 `NoRecord` 就挂起原批，不清批、不推进下一 bar。
 原批全员取得 S 终态后才结案。[持久保存 `ExecuteCommitted`][x-eligibility] 的成员保留原资格，
 记 `MayHaveCalled` 占有并执行模拟变动。`Denied` 或 `Aborted` 停查，按原身份记最终拒绝，零占有、零模拟外效。
-X 一次原子提交原批全部结果并清除 `PendingBatch`，才推进下一 bar。全批皆拒时仍落账，零占有、零外效。
+X 按 [ADR 0033:12][bar-model] 先撮合[既有挂单][bar-working]，再处理[获准收盘变动][bar-close]；零占有、零外效仅限被拒命令。
+即使收盘命令全拒，X 也一次原子提交原批全部结果（含既有挂单本 bar 的合法成交、费用等独立结果及各项拒绝记录）并清除 `PendingBatch`，才推进下一 bar。
 占有后，X 查本域[持久批次结果][x-batch]及 [`Observed` 记录][x-observed]，不以对端回执证明本地终态。
 原批未提交时，凭新绑定按 [ADR 0038:137][sim-replay] 和[受控模拟同批幂等合同][x-resume]续办原批；已落账只取原结果。
 X 发起请求用自己的活动写者代作为生产者代，目标代取已提交的对端绑定。E 和 S 各用本域活动写者代签答，以因果引用绑定原 X 请求。
@@ -93,6 +95,7 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
    逐字节比对恢复前后的[完整 `ReleasedExactReceipt`][e-receipt]，含 `record`、`first_known_ns` 与原提交 `cut`。
 2. **S 恢复及双域恢复。** 真杀 S₁，按 #2128 再准入并续接 S₂，原入队和结果可查。E 和 S 同轮升代时，X 只产生一条涵盖两域的有效绑定。
 3. **连续换代。** 缺 1→2 时拒绝 2→3；全链齐备只重绑至 E₃，不开放 E₂。拒绝伪造、过时、跨库、跨会话及倒退回执。
+   E 已恢复时，暂停开窗前已启动但未提交的 S 恢复：未结清不得凭旧代放行 X，待 S 提交且其当前代纳入重绑后才可放行。
    仅重绑 E 时拦截 S 升代，窗口中断不放行。分别在占有前、`MayHaveCalled` 已持久但批次未提交时暂停旧 X。
    撤权后在升代前后尝试恢复旧 X，均为零新请求、零新占有、零批次提交。三处许可未证失效不得升代。
    既有占有与在途责任完整保留，重绑放行后可续办。
@@ -101,6 +104,8 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
    混合批 A 已获 `ExecuteCommitted`、B 丢响应后查得 `Denied`。原批不改，一次落账：A 执行，B 零占有、零外效记拒。
    清除 `PendingBatch`，下一 bar 正常推进。`Undecided`、`NoRecord` 各测整批挂起、保最大责任、旧请求零重发。
    X 持久记录有效应答前，`AsKnown` 仍未知。
+   上一 bar 已生效的限价买单因本 bar 价格严格穿越而成交，唯一收盘新单被 S 拒绝。
+   核新单零占有、零外效，既有买单的成交、费用和新单拒绝记录在同一批内原子落账且各仅一次，再推进下一 bar。
    在 `MayHaveCalled` 后、批次提交前后分别真杀，只查 X：未提交则续办同批一次，已提交则取原结果。核占有及外效次数。
 6. **H2 对拍。** 真杀恢复至共同检查点。按 §2.4 各臂验真完整回执，同轨逐位比确定性内容，进程和部署旁证可不同。
    丢响应后验真追查及答复；与 C 的因果引用可不同，原命令身份和 S、E 原终态须一致。
@@ -141,6 +146,9 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 [six]: 0038-dual-run-determinism-recovery-seek-asknown.md#L45-L54
 [h2]: 0038-dual-run-determinism-recovery-seek-asknown.md#L78-L84
 [sim-replay]: 0038-dual-run-determinism-recovery-seek-asknown.md#L137
+[bar-model]: 0033-history-simulation-bar-batch-model.md#L12
+[bar-working]: ../../rust/src/history_simulation/model.rs#L327
+[bar-close]: ../../rust/src/history_simulation/model.rs#L445
 [x-profile]: ../../rust/src/history_simulation/runtime.rs#L790-L832
 [x-request]: ../../rust/src/history_simulation/runtime.rs#L468-L478
 [x-reply]: ../../rust/src/history_simulation/runtime.rs#L505-L518
