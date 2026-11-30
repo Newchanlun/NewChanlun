@@ -19,12 +19,11 @@ E 按 #2082、S 按 #2128 正式恢复。X 只接受同域、同库、同会话�
 X 在本域一次原子提交版本化重绑，保留前后绑定与全链原回执，不向中间代开放交换。双域同轮换代一并生效，未换代的域不动。
 会话与 X 的身份、各自的代及 X 的事实来源不变。恢复和重绑均不改 E 的来讯授权 `authorized_sources`。
 
-launcher 按 [ADR 0039][launcher-adr] 独占重绑和放行窗口；窗口覆盖 E、S，两域均不得启动或提交恢复。
-两域已启动的恢复均已提交或中止退出才可开窗（[E 恢复][e-recover]、[S 恢复][s-recover]）。
-launcher 核回执并转交 X，由 X 本地提交。核验发现升代则拒绝过时候选；仅在窗口有效且已提交绑定仍指向 E、S 各自当前代时放行。
-E 或 S 升代前，launcher 撤权，确认旧 X 已停在边界或退出，且旧许可在发起请求、
-提交 [`MayHaveCalled` 占有][x-resume]和[提交模拟批次][x-finish]时均失效。既有占有与在途责任照存。
-X 凭最新完整链重绑至双域当前代后，launcher 才重新放行。
+按 [SPEC.md:326][spec-fault]、[SPEC.md:332][spec-recover]，E、S 各自恢复，不等对方或 X。
+launcher 按 [ADR 0039][launcher-adr] 独占 X 重绑放行窗口，核两域当前代及回执，交 X 本地提交。
+任一域恢复未结清、在窗内启动或提交，候选窗口立即失效，X 保持禁用，本域恢复照常。
+恢复一启动，旧许可即在发起请求、提交 [`MayHaveCalled` 占有][x-resume]及[提交模拟批次][x-finish]三处失效；已占有及在途责任照存。
+两域状态可核且稳定后凭最新完整链重开窗；窗口有效、绑定已提交且仍指两域当前代、旧 X 已停在边界或退出，才放行。
 
 ### 2.2 历史按发生时的绑定查证，当前消息按发送方向验代
 
@@ -45,9 +44,10 @@ X 发起请求用自己的活动写者代作为生产者代，目标代取已提
 按 [SPEC C09.2–C09.3][spec-store]，交换两侧各用独立 SQLite 库、本域单写。不新增跨库锁，不用 `ATTACH`，不共用事务管理器。
 E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以重绑代替。上位接口继续按原合同执行：
 
-- 按 [INTERFACE-CONTRACTS.md:38][reduce]，撤销未消费的旧代授信须证明旧代已封口、授信未消费且责任不可再执行。
-  结清已消费的旧代授信产生的责任，须有场所确认的订单终态、累计完整及费用结清证据；若同时退休 Voice 责任，还须持仓为零、E 无 `Pending`（[ADR 0030:40][retire]）。
-  两条路径均须取得全部实际参与账的持久应用回执；任一前件缺失即保留原潜量。
+- [减保][reduce]：撤销未消费旧授信，须旧代封口、授信未消费且责任不可再执行；
+  [已消费][b-grant]且证实从未交付场所（如 [E 持久 `Unsupported`][e-unsupported]），须不可再交付、不可再执行的原证及零累计；不凭 `NoRecord` 减保。
+  已有或可能有场所订单，须场所确认终态、累计完整及费用结清；按 [ADR 0030:40][retire] 退休 Voice 还须持仓为零、E 无 `Pending`。
+  三路均须取得全部实际参与账的持久应用回执；缺任一前件保留原潜量。
 - [INTERFACE-CONTRACTS.md:35][capture]：可信来源的事实原件暂不可读时，保持 `Pending` 并封闭受影响的风险范围，不得记为 `Recorded`。
 - [ADR 0052:276][unsupported]：域外命令持久记为 `Unsupported`，不交付、不执行。
 - [ADR 0052:301][scheduler]：若 #1411 改变 bar 内提交顺序，须升调度版本，不得沿用 `launcher-sched/sequential/1`。
@@ -97,13 +97,15 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
    逐字节比对恢复前后的[完整 `ReleasedExactReceipt`][e-receipt]，含 `record`、`first_known_ns` 与原提交 `cut`。
    重绑前后向 X 的 [`QueryCommand`][x-query] 查询同一条已接纳历史命令，确认交付因果引用仍指向 E₁ 的原收据与原代，而新交换以 E₂ 为目标。
 2. **S 恢复及双域恢复。** 真杀 S₁，按 #2128 再准入并续接 S₂，原入队和结果可查。E 和 S 同轮升代时，X 只产生一条涵盖两域的有效绑定。
+   X 重绑 S₂ 后须能复用 S₁ 的持久 `ExecuteCommitted`；[资格核验][x-qual]不因[代不同][x-qual-epoch]拒绝。
 3. **连续换代。** 缺 1→2 时拒绝 2→3；全链齐备只重绑至 E₃，不开放 E₂。拒绝伪造、过时、跨库、跨会话及倒退回执。
    E 已恢复时，暂停开窗前已启动但未提交的 S 恢复：未结清不得凭旧代放行 X，待 S 提交且其当前代纳入重绑后才可放行。
-   仅重绑 E 时拦截 S 升代，窗口中断不放行。分别在占有前、`MayHaveCalled` 已持久但批次未提交时暂停旧 X。
-   撤权后在升代前后尝试恢复旧 X，均为零新请求、零新占有、零批次提交。三处许可未证失效不得升代。
+   仅重绑 E 时暂停核验，S 独立启动或提交恢复，窗口立即失效，X 保持禁用；纳入 S 新代全链重绑才放行。
+   在占有前、`MayHaveCalled` 已持久但批次未提交时暂停旧 X。撤权后在升代前后续跑，均零新请求、零新占有、零批次提交。
    既有占有与在途责任完整保留，重绑放行后可续办。
 4. **提交边界。** 在 X 提交前及提交后未回报时分别真杀。重开见旧绑定或已提交绑定，按原证续办后仅新增一条。
-5. **旧尝试。** 丢响应只读查证。S 的 `Denied`、`Aborted` 各测读回结案、零占有、零外效、停查。
+5. **旧尝试。** S₁ 提交后丢响应，重绑只读查 S₂，应答指 S₁ 原终态，零重发、零重复占有或执行。`Denied`、`Aborted` 各测读回结案、零占有、零外效、停查。
+   [`PendingBatch` 持久后、成员记 `ExecutionRequested` 前][x-unsent]杀停。重绑凭 `Accepted` 未发原证向当前 S 首请原命令一次，完成原批；同批可能已发的只查。
    混合批 A 已获 `ExecuteCommitted`、B 丢响应后查得 `Denied`。原批不改，一次落账：A 执行，B 零占有、零外效记拒。
    清除 `PendingBatch`，下一 bar 正常推进。`Undecided`、`NoRecord` 各测整批挂起、保最大责任、旧请求零重发。
    X 持久记录有效应答前，`AsKnown` 仍未知。
@@ -139,6 +141,8 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 [slice]: https://github.com/Newchanlun/NewChanlun/pull/2181
 [launcher-adr]: 0039-production-entry-inventory-and-unique-launcher.md#L283-L286
 [spec-store]: ../../.chanlun/review-results/issue1339-r2-spec-20260909/view/spec/SPEC.md#L325-L326
+[spec-fault]: ../../.chanlun/review-results/issue1339-r2-spec-20260909/view/spec/SPEC.md#L326
+[spec-recover]: ../../.chanlun/review-results/issue1339-r2-spec-20260909/view/spec/SPEC.md#L332
 [spec-release]: ../../.chanlun/review-results/issue1339-r2-spec-20260909/view/spec/SPEC.md#L299
 [spec-known]: ../../.chanlun/review-results/issue1339-r2-spec-20260909/view/spec/SPEC.md#L317
 [reduce]: ../../.chanlun/review-results/issue1339-r2-spec-20260909/view/spec/INTERFACE-CONTRACTS.md#L38
@@ -157,6 +161,9 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 [x-request]: ../../rust/src/history_simulation/runtime.rs#L468-L478
 [x-reply]: ../../rust/src/history_simulation/runtime.rs#L505-L518
 [x-query]: ../../rust/src/history_simulation/runtime.rs#L609
+[x-qual]: ../../rust/src/history_simulation/runtime.rs#L420-L429
+[x-qual-epoch]: ../../rust/src/history_simulation/runtime.rs#L555
+[x-unsent]: ../../rust/src/history_simulation/runtime.rs#L698-L708
 [x-pending]: ../../rust/src/history_simulation/runtime.rs#L651
 [x-s-result]: ../../rust/src/history_simulation/runtime.rs#L563-L575
 [x-attempt]: ../../rust/src/history_simulation/runtime.rs#L666-L695
@@ -174,6 +181,8 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 [e-image]: ../../rust/src/economic_session/finance.rs#L1363-L1369
 [e-root]: ../../rust/src/economic_session/store.rs#L668-L680
 [b-commit]: ../../rust/src/economic_session/finance.rs#L1447
+[b-grant]: ../../rust/src/economic_session/finance.rs#L1445-L1446
+[e-unsupported]: ../../rust/src/economic_session/finance.rs#L1672-L1676
 [grant-epoch]: ../../rust/src/economic_session/finance.rs#L855
 [grant-proof]: ../../rust/src/economic_session/finance.rs#L1970
 [grant-history]: ../../rust/src/economic_session/finance.rs#L2221-L2239
