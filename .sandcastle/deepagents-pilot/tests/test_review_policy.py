@@ -386,3 +386,75 @@ def test_round_requires_valid_judgments(number: int, ids: tuple[str, ...], pairs
     verified = {key: policy.VerifiedJudgment(fid, "不成立", "证据") if fid else fake for key, fid in pairs}
     with pytest.raises(policy.PolicyProtocolError):
         policy.evaluate_round(number, findings, verified)
+
+
+def test_frozen_history_keeps_findings_and_sources_after_input_mutation() -> None:
+    (parsed,) = policy.parse_finder_findings("Sol", "BLOCK", ["未修复项"])
+    sources = ["Sol"]
+    finding = replace(parsed, sources=cast(tuple[str, ...], sources), id="F1")
+    open_important = [finding]
+    history = policy.PriorRound(1, FIRST_HEAD, BASE_SHA, "BLOCK", cast(tuple[policy.GradedFinding, ...], open_important), {})
+    sources.append("Astra")
+    open_important.clear()
+
+    plan = policy.plan_round([history], NEXT_HEAD, BASE_SHA, lambda *_: True)
+    assert history.open_important == plan.open_important == (finding,)
+    assert finding.sources == ("Sol",)
+    assert plan.posted_ids == {}  # 保留未解除项不等于已经发布。
+
+
+@pytest.mark.parametrize("same_fingerprint", [True, False])
+def test_open_important_ids_agree_with_published_and_cross_round_history(same_fingerprint: bool) -> None:
+    (parsed,) = policy.parse_finder_findings("Sol", "BLOCK", ["未修复项"])
+    open_important = (replace(parsed, id="F2" if same_fingerprint else "F1"),)
+    posted_ids = {parsed.fingerprint if same_fingerprint else "另一条发现": "F1"}
+    with pytest.raises(policy.PolicyProtocolError, match="指纹与编号冲突"):
+        policy.PriorRound(1, FIRST_HEAD, BASE_SHA, "BLOCK", open_important, posted_ids)
+
+    later = policy.PriorRound(2, SECOND_HEAD, BASE_SHA, "BLOCK", open_important, {})
+    published = policy.PriorRound(1, FIRST_HEAD, BASE_SHA, "PASS", (), posted_ids)
+    (earlier_finding,) = policy.parse_finder_findings("Sol", "BLOCK", ["未修复项" if same_fingerprint else "另一条发现"])
+    unpublished = policy.PriorRound(1, FIRST_HEAD, BASE_SHA, "BLOCK", (replace(earlier_finding, id="F1"),), {})
+    for earlier in (published, unpublished):
+        with pytest.raises(policy.PolicyProtocolError, match="指纹与编号冲突"):
+            policy.plan_round([earlier, later], NEXT_HEAD, BASE_SHA, lambda *_: pytest.fail("冲突历史不应查询祖先"))
+
+    with pytest.raises(policy.PolicyProtocolError, match="指纹重复"):
+        policy.PriorRound(1, FIRST_HEAD, BASE_SHA, "BLOCK", open_important * 2, {})
+
+
+@pytest.mark.parametrize("bad", [
+    {}, set(), bytearray(), json.loads(_finding("重要", "单个对象")), _finding("重要", "单个对象"),
+], ids=["empty-dict", "empty-set", "bytearray", "json-object", "json-string"])
+@pytest.mark.parametrize("entry", [
+    "finder", "expected-ids", "judgments", "merge", "merge-child", "plan", "evaluate",
+    "important", "sources", "open-important",
+])
+def test_sequence_boundaries_reject_non_sequences(entry: str, bad: Any) -> None:
+    (finding,) = policy.parse_finder_findings("Sol", "BLOCK", ["未修复项"])
+    calls = {
+        "finder": lambda: policy.parse_finder_findings("Sol", "PASS", bad),
+        "expected-ids": lambda: policy.parse_verifier_judgments(bad, []),
+        "judgments": lambda: policy.parse_verifier_judgments([], bad),
+        "merge": lambda: policy.merge_and_dedupe_findings(bad),
+        "merge-child": lambda: policy.merge_and_dedupe_findings([bad]),
+        "plan": lambda: policy.plan_round(bad, NEXT_HEAD, BASE_SHA, lambda *_: False),
+        "evaluate": lambda: policy.evaluate_round(1, bad, {}),
+        "important": lambda: policy.important_candidates(bad),
+        "sources": lambda: replace(finding, sources=bad),
+        "open-important": lambda: policy.PriorRound(1, FIRST_HEAD, BASE_SHA, "PASS", bad, {}),
+    }
+    with pytest.raises(policy.PolicyProtocolError, match="序列"):
+        calls[entry]()
+
+
+def test_mapping_boundaries_reject_non_mappings() -> None:
+    bad: Any = []
+    with pytest.raises(policy.PolicyProtocolError, match="映射"):
+        policy.PriorRound(1, FIRST_HEAD, BASE_SHA, "PASS", (), bad)
+    with pytest.raises(policy.PolicyProtocolError, match="映射"):
+        policy.merge_and_dedupe_findings([], bad)
+    with pytest.raises(policy.PolicyProtocolError, match="映射"):
+        policy.evaluate_round(1, [], {}, bad)
+    with pytest.raises(policy.PolicyProtocolError, match="映射"):
+        policy.evaluate_round(1, [], bad)

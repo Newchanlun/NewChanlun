@@ -25,6 +25,17 @@ class PolicyProtocolError(ValueError):
     """审查输出不满足协议，不能用于裁决。"""
 
 
+def _require_sequence(value: Any, label: str) -> Sequence[Any]:
+    if not isinstance(value, Sequence) or isinstance(value, (str, bytes, bytearray, Mapping)):
+        raise PolicyProtocolError(f"{label} 必须是序列，不接受字符串、字节串或映射")
+    return value
+
+
+def _require_mapping(value: Any, label: str) -> None:
+    if not isinstance(value, Mapping):
+        raise PolicyProtocolError(f"{label} 必须是映射")
+
+
 def _require_utf8(text: str, label: str) -> None:
     if not isinstance(text, str):
         raise PolicyProtocolError(f"{label} 必须是字符串")
@@ -54,6 +65,7 @@ class GradedFinding:
     fingerprint: str
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "sources", tuple(_require_sequence(self.sources, "发现来源")))
         for label, value in (
             ("发现编号", self.id), ("发现级别", self.severity), ("发现位置", self.location),
             ("发现类别", self.category), ("失败场景", self.scenario), ("发现原文", self.raw),
@@ -97,6 +109,8 @@ class PriorRound:
     posted_ids: Mapping[str, str]
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "open_important", tuple(_require_sequence(self.open_important, "未解除重要发现")))
+        _require_mapping(self.posted_ids, "已发布编号")
         _require_sha(self.head_sha, "历史 head SHA")
         _require_sha(self.merge_base_sha, "历史 merge base SHA")
         _require_utf8(self.verdict, "历史裁决")
@@ -112,7 +126,11 @@ class PriorRound:
             for finding in self.open_important
         ):
             raise PolicyProtocolError("阻断裁决必须保留至少一条未解除的分级重要发现")
-        object.__setattr__(self, "posted_ids", MappingProxyType(_collect_posted_ids(self.posted_ids.items())))
+        if len({f.fingerprint for f in self.open_important}) != len(self.open_important):
+            raise PolicyProtocolError("未解除重要发现的指纹重复")
+        posted_ids = _collect_posted_ids(self.posted_ids.items())
+        _check_open_ids(posted_ids, self.open_important)
+        object.__setattr__(self, "posted_ids", MappingProxyType(posted_ids))
 
 
 @dataclass(frozen=True)
@@ -181,8 +199,7 @@ def _parse_string_fields(raw: str, keys: set[str]) -> dict[str, str]:
 
 
 def parse_finder_findings(model: str, verdict: str, raw_findings: Sequence[str]) -> tuple[GradedFinding, ...]:
-    if isinstance(raw_findings, (str, bytes)):
-        raise PolicyProtocolError("发现原文必须以序列传入，不接受单个字符串或字节串")
+    _require_sequence(raw_findings, "发现原文")
     _require_utf8(model, "发现者模型")
     _require_utf8(verdict, "发现者结论")
     if not model.strip():
@@ -230,13 +247,20 @@ def _collect_posted_ids(pairs: Iterable[tuple[str, str]]) -> dict[str, str]:
     return by_fingerprint
 
 
+def _check_open_ids(posted_ids: Mapping[str, str], findings: Iterable[GradedFinding]) -> None:
+    _collect_posted_ids(chain(posted_ids.items(), ((f.fingerprint, f.id) for f in findings if f.id)))
+
+
 def merge_and_dedupe_findings(
     per_model: Sequence[Sequence[GradedFinding]], existing_ids: Mapping[str, str] = _EMPTY_POSTED_IDS,
 ) -> tuple[GradedFinding, ...]:
+    _require_sequence(per_model, "各模型的发现")
+    _require_mapping(existing_ids, "已有编号")
     posted = _collect_posted_ids(existing_ids.items())
     next_id = max((int(fid[1:]) for fid in posted.values()), default=0) + 1
     merged: dict[str, GradedFinding] = {}
     for findings in per_model:
+        _require_sequence(findings, "单个模型的发现")
         for finding in findings:
             previous = merged.get(finding.fingerprint)
             if previous is not None:
@@ -254,12 +278,13 @@ def merge_and_dedupe_findings(
 
 
 def important_candidates(findings: Sequence[GradedFinding]) -> tuple[GradedFinding, ...]:
+    _require_sequence(findings, "分级发现")
     return tuple(f for f in findings if f.severity == "重要")
 
 
 def parse_verifier_judgments(expected_ids: Sequence[str], raw_judgments: Sequence[str]) -> dict[str, VerifiedJudgment]:
-    if isinstance(expected_ids, (str, bytes)) or isinstance(raw_judgments, (str, bytes)):
-        raise PolicyProtocolError("待核实编号与核实结论必须以序列传入，不接受单个字符串或字节串")
+    _require_sequence(expected_ids, "待核实编号")
+    _require_sequence(raw_judgments, "核实结论")
     expected = set(expected_ids)
     if len(expected) != len(expected_ids) or any(not re.fullmatch(_FINDING_ID, fid) for fid in expected):
         raise PolicyProtocolError("待核实编号格式无效或有重复")
@@ -280,11 +305,13 @@ def plan_round(
     prior_rounds: Sequence[PriorRound], current_head_sha: str, current_merge_base_sha: str,
     is_strict_ancestor: Callable[[str, str], bool],
 ) -> RoundPlan:
+    _require_sequence(prior_rounds, "历史轮次")
     _require_sha(current_head_sha, "当前 head SHA")
     _require_sha(current_merge_base_sha, "当前 merge base SHA")
     if any(prior.round_number != number for number, prior in enumerate(prior_rounds, 1)):
         raise PolicyProtocolError("历史轮次必须从 1 连续编号")
     posted_ids = _collect_posted_ids(pair for prior in prior_rounds for pair in prior.posted_ids.items())
+    _check_open_ids(posted_ids, (f for prior in prior_rounds for f in prior.open_important))
     previous = prior_rounds[-1] if prior_rounds else None
     incremental = None
     if (
@@ -306,6 +333,9 @@ def evaluate_round(
     round_number: int, merged_findings: Sequence[GradedFinding], verified: Mapping[str, VerifiedJudgment],
     posted_ids: Mapping[str, str] = _EMPTY_POSTED_IDS,
 ) -> RoundDecision:
+    _require_sequence(merged_findings, "合并后的发现")
+    _require_mapping(verified, "核实结论")
+    _require_mapping(posted_ids, "已发布编号")
     if type(round_number) is not int or round_number < 1:
         raise PolicyProtocolError("轮次必须为正整数")
     current_ids = {f.fingerprint: f.id for f in merged_findings}
