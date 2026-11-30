@@ -144,10 +144,17 @@ def resolve(repo, rev):
     if re.search(rb"[\^~:\x00-\x20\x7f*?\[\\]|@\{|\.\.", rev):
         raise Fault("BAD_REV", rev, "要求直接指向提交的引用或对象名")
     if rev == b"HEAD":
-        oid = verify_rev(repo, rev)
-        if oid is None:
+        rc, out = git(repo, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
+        if rc == 0:
+            target = out.strip()
+            found = lookup_refs(repo, (target,)) if target.startswith(b"refs/") else {}
+            if target not in found:
+                raise Fault("BAD_REV", rev, "解析不出提交")
+            return found[target]
+        rc, out = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))
+        if rc or not OID.fullmatch(out.strip()):
             raise Fault("BAD_REV", rev, "解析不出提交")
-        return oid
+        return out.strip()
     if rev.startswith(b"refs/"):
         found = lookup_refs(repo, (rev,))
         if rev not in found:

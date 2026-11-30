@@ -492,7 +492,7 @@ def codes(rc, stdout, stderr):
     if stdout and not stdout.endswith(b"\n"):
         return None
     out_lines = stdout.splitlines()
-    red_codes, fault_codes = set(), set()
+    red_codes, fault_codes, fault_lines = set(), set(), 0
     if rc == 0:
         if len(out_lines) != 1 or not GREEN_LINE.fullmatch(out_lines[0]):
             return None
@@ -511,7 +511,8 @@ def codes(rc, stdout, stderr):
         if not m:
             return None
         fault_codes.add(m.group(1).decode())
-    if rc == 2 and not fault_codes:
+        fault_lines += 1
+    if rc == 2 and fault_lines != 1:
         return None
     return red_codes | fault_codes
 
@@ -557,6 +558,20 @@ def build(tmp):
     git(repo.path, "update-ref", "refs/tags/desc-tag", base)
     repo.describe_rev = f"desc-tag-1-g{green[:7]}"
     git(repo.path, "update-ref", f"refs/heads/{green[:8]}", base)
+    # 存在同名 refs/tags/HEAD 时，HEAD 必须严格解析仓库自身 HEAD，不得回退到标签。
+    repo.head_tag_branch = os.path.join(os.path.dirname(repo.path), b"head-tag-branch")
+    shutil.copytree(repo.path, repo.head_tag_branch)
+    git(repo.head_tag_branch, "update-ref", "refs/heads/head-cur", green)
+    git(repo.head_tag_branch, "symbolic-ref", "HEAD", "refs/heads/head-cur")
+    git(repo.head_tag_branch, "update-ref", "refs/tags/HEAD", base)
+    repo.head_tag_detached = os.path.join(os.path.dirname(repo.path), b"head-tag-detached")
+    shutil.copytree(repo.path, repo.head_tag_detached)
+    git(repo.head_tag_detached, "update-ref", "--no-deref", "HEAD", green)
+    git(repo.head_tag_detached, "update-ref", "refs/tags/HEAD", base)
+    repo.head_tag_unborn = os.path.join(os.path.dirname(repo.path), b"head-tag-unborn")
+    shutil.copytree(repo.path, repo.head_tag_unborn)
+    git(repo.head_tag_unborn, "symbolic-ref", "HEAD", "refs/heads/unborn-branch")
+    git(repo.head_tag_unborn, "update-ref", "refs/tags/HEAD", green)
     repo.corrupt = os.path.join(os.path.dirname(repo.path), b"corrupt")
     shutil.copytree(repo.path, repo.corrupt)
     tree = git(repo.corrupt, "rev-parse", green + "^{tree}").strip().decode()
@@ -813,12 +828,21 @@ raise SystemExit(main(sys.argv[1:]))
     expect("R30 完整引用名消除歧义",
            run(script, [r, "refs/heads/ambig-ref", "refs/tags/ambig-ref", "proof/x"]), 0, set())
     expect("R30 拒绝十六进制分支名与对象前缀歧义", run(script, [r, base, green[:8], "proof/x"]), 2, {"BAD_REV"})
-    results.append(("R30 输出协议核验拒绝残缺或混排记录",
+    got = run(script, [repo.head_tag_branch, base, "HEAD", "proof/x"])
+    expect("R31 分支 HEAD 不受 refs/tags/HEAD 劫持", got, 0, set(),
+           got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode())
+    got = run(script, [repo.head_tag_detached, base, "HEAD", "proof/x"])
+    expect("R31 分离 HEAD 不受 refs/tags/HEAD 劫持", got, 0, set(),
+           got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode())
+    expect("R31 未出生 HEAD 不回退到 refs/tags/HEAD",
+           run(script, [repo.head_tag_unborn, base, "HEAD", "proof/x"]), 2, {"BAD_REV"})
+    results.append(("R30 输出协议核验拒绝残缺、混排或重复故障记录",
                     codes(1, b"PRECHECK RED PATH_SCOPE x msg\nPRECHECK BROKEN\n", b"") is None and
                     codes(1, b"PRECHECK RED PATH_SCOPE x msg\nPRECHECK GREEN OK " + green.encode() +
                           b" role=proof\n", b"") is None and
                     codes(0, b"PRECHECK RED PATH_SCOPE x msg\n", b"") is None and
-                    codes(2, b"", b"PRECHECK FAULT\n") is None, None))
+                    codes(2, b"", b"PRECHECK FAULT\n") is None and
+                    codes(2, b"", b"PRECHECK FAULT GIT a m\nPRECHECK FAULT GIT a m\n") is None, None))
     wrong = heads["目录条目指向内容恰似树的 blob"]
     expect("R4 超限 blob 冒充目录：只读元数据", run(script, [r, base, wrong, "proof/x"], env=repo.blob_metadata),
            1, {"TREE_FORM", "EMPTY_TREE"})
@@ -994,6 +1018,9 @@ MUTANTS = [
     ("R30 跳过十六进制分支与对象前缀歧义检查",
      "        if HEX_OID.fullmatch(rev):\n            _, disambig = git(repo, b\"rev-parse\", b\"--disambiguate=\" + rev)",
      "        if False:\n            _, disambig = git(repo, b\"rev-parse\", b\"--disambiguate=\" + rev)"),
+    ("R31 HEAD 回退到 rev-parse 短名解析",
+     "    if rev == b\"HEAD\":\n        rc, out = git(repo, b\"symbolic-ref\", b\"--quiet\", b\"HEAD\", ok=(0, 1))",
+     "    if rev == b\"HEAD\":\n        oid = verify_rev(repo, rev)\n        if oid is None:\n            raise Fault(\"BAD_REV\", rev, \"解析不出提交\")\n        return oid\n        rc, out = git(repo, b\"symbolic-ref\", b\"--quiet\", b\"HEAD\", ok=(0, 1))"),
     ("R18 中间提交没有单对象大小预检", "sizes = check_commits(repo, batch)",
      "sizes = {oid: size for oid, (_, size) in objects(repo, batch).items()}"),
     ("R18 去掉累计祖先提交数上限", "if total_commits > MAX_ANCESTOR_COMMITS:", "if False:"),

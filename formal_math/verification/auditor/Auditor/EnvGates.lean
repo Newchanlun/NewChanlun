@@ -215,6 +215,7 @@ private def expandInfoConsts (info : ConstantInfo) (acc : Array Name) : Array Na
   match info with
   | .defnInfo d => collectConsts d.value acc
   | .opaqueInfo d => collectConsts d.value acc
+  | .thmInfo d => collectConsts d.value acc
   | .inductInfo d => d.ctors.foldl (fun a c => a.push c) acc
   | _ => acc
 
