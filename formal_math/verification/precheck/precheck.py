@@ -127,6 +127,8 @@ def lookup_ref(repo, ref, orig):
     """按精确引用名查询单条对象名（show-ref --verify --hash 不做前缀展开，也不解引用附注标签）。"""
     rc, out = git(repo, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128))
     if rc:
+        # show-ref 在仓库不可访问与引用不存在时均退 128；用零输入 cat-file 区分仓库故障与缺失引用。
+        git(repo, b"cat-file", OBJECT_METADATA)
         raise Fault("BAD_REV", orig, "解析不出提交")
     if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]):
         raise Fault("GIT", b"show-ref", "引用输出无法解读")
@@ -287,17 +289,14 @@ def is_ancestor(repo, base, head):
     if base == head:
         return True
     pending, seen = deque([head]), {head}
-    total_commits = total_bytes = 0
+    total_bytes = 0
     meta = CatFileStream(repo, OBJECT_METADATA)
     bodies = CatFileStream(repo, b"--batch")
     try:
         while pending:
             batch = [pending.popleft() for _ in range(min(len(pending), OBJECT_BATCH_COUNT))]
             sizes = check_commits(repo, batch, reader=meta)
-            total_commits += len(batch)
             total_bytes += sum(sizes.values())
-            if total_commits > MAX_ANCESTOR_COMMITS:
-                raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交数超限（%d）" % MAX_ANCESTOR_COMMITS)
             if total_bytes > MAX_ANCESTOR_BYTES:
                 raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交字节超限（%d）" % MAX_ANCESTOR_BYTES)
             found = False
@@ -323,6 +322,8 @@ def is_ancestor(repo, base, head):
                     found = True
                 for parent in parents:
                     if parent not in seen:
+                        if len(seen) >= MAX_ANCESTOR_COMMITS:
+                            raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交数超限（%d）" % MAX_ANCESTOR_COMMITS)
                         seen.add(parent)
                         pending.append(parent)
             if found:
@@ -427,6 +428,9 @@ def inventory(repo, commit, red, budget, *, prune_long=False):
                     red("TREE_FORM", sub, "同一目录里条目名重复或未按 git 顺序排列")
                 names.add(name)
                 last = max(last, key)
+                if name in (b".", b"..") or name.lower() == b".git":
+                    red("TREE_FORM", sub, "树条目使用了 Git 保留名字")
+                    continue
                 exact = MANAGED_CASE.get(sub.lower())
                 if exact is not None and sub != exact:
                     red("PATH_GRAMMAR", sub, "与受管路径 %s 只差大小写" % exact.decode())

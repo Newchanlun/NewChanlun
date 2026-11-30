@@ -586,6 +586,14 @@ def build(tmp):
     git(repo.path, "update-ref", "refs/heads/prefix-only/child", green)
     # 根树中的非受管目录条目指向 blob 时仍应报 TREE_FORM，且不读非受管子树正文。
     repo.bad_root_dir = repo.commit(apply(BASE, root_edit(b"rust", (b"40000", b"not a tree\n"))), base)
+    # 根树中含 Git 保留路径名（. / .. / .git / .GIT）且未改受管路径：候选报 TREE_FORM，基线报 BASE_FORM。
+    repo.reserved_roots = {
+        name: repo.commit(apply(BASE, {name: X}), base)
+        for name in (b".", b"..", b".git", b".GIT")
+    }
+    repo.reserved_base_head = repo.commit(apply(BASE, {}), repo.reserved_roots[b".git"])
+    repo.nongit = os.path.join(os.path.dirname(repo.path), b"not-a-git-repo")
+    os.makedirs(repo.nongit)
     repo.corrupt = os.path.join(os.path.dirname(repo.path), b"corrupt")
     shutil.copytree(repo.path, repo.corrupt)
     tree = git(repo.corrupt, "rev-parse", green + "^{tree}").strip().decode()
@@ -760,6 +768,13 @@ if "merge-base" in argv:
 
     repo.huge_mid_guard = forbid_bodies("huge-intermediate", [repo.huge_mid])
     repo.merge_guard = forbid_bodies("merge-budget", [sibling, green])
+    # 高扇出合并提交（4 个父提交）：发现数在入队前即受 MAX_ANCESTOR_COMMITS 约束，不读任何父提交正文。
+    fan_parents = [git(repo.path, "commit-tree", root, "-p", base, "-m", f"fan-{i}").strip().decode() for i in range(4)]
+    fan_args = ["commit-tree", root]
+    for fp in fan_parents:
+        fan_args += ["-p", fp]
+    repo.fanout_head = git(repo.path, *fan_args, "-m", "fanout").strip().decode()
+    repo.fanout_guard = forbid_bodies("fanout-budget", fan_parents)
     # 提交头中的 tree / parent OID 为大写十六进制时，root_tree 与 is_ancestor 均接受并统一按小写比对。
     upper_body = (b"tree " + root.upper() + b"\nparent " + base.encode().upper() +
                   b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000\n\nupper-oid\n")
@@ -995,6 +1010,22 @@ assert len(res) == len(oids)
     expect("R36 单引用查询精确命中完整下级引用",
            run(script, [r, base, "refs/heads/prefix-only/child", "proof/x"], env=repo.no_for_each_ref),
            0, set())
+    for rname, rhead in repo.reserved_roots.items():
+        expect("R37 候选根树含 Git 保留名 " + rname.decode(),
+               run(script, [r, base, rhead, "main"]), 1, {"TREE_FORM"})
+    expect("R37 基线根树含 Git 保留名 .git 报 BASE_FORM",
+           run(script, [r, repo.reserved_roots[b".git"], repo.reserved_base_head, "main"]),
+           2, {"BASE_FORM"})
+    fan_harness = ("import runpy, sys; main = runpy.run_path(sys.argv[1])['main']; "
+                   "main.__globals__['MAX_ANCESTOR_COMMITS'] = 3; raise SystemExit(main(sys.argv[1:]))")
+    got = run(script, [r, base, repo.fanout_head, "proof/x"], env=repo.fanout_guard, py=("-c", fan_harness))
+    expect("R37 高扇出祖先在入队前受上限约束且不读父提交正文", got, 2, {"COMMIT_LIMIT"}, "累计提交数".encode() in got[2])
+    expect("R37 仓库不存在时完整引用报 GIT 而非 BAD_REV",
+           run(script, [r + b"/nope", "refs/heads/test-base", "refs/heads/test-base", "proof/x"]), 2, {"GIT"})
+    expect("R37 非仓库目录时完整引用报 GIT 而非 BAD_REV",
+           run(script, [repo.nongit, "refs/heads/test-base", "refs/heads/test-base", "proof/x"]), 2, {"GIT"})
+    expect("R37 非仓库目录时 HEAD 报 GIT 而非 BAD_REV",
+           run(script, [repo.nongit, "HEAD", "HEAD", "proof/x"]), 2, {"GIT"})
     got = run(script, [repo.head_tag_branch, base, "HEAD", "proof/x"])
     expect("R31 分支 HEAD 不受 refs/tags/HEAD 劫持", got, 0, set(),
            got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode())
@@ -1229,14 +1260,21 @@ MUTANTS = [
      "        proc.stdin.write(b\"\".join(o + b\"\\n\" for o in oids))\n"
      "        proc.stdin.flush()\n"
      "        for oid in oids:"),
-    ("R18 去掉累计祖先提交数上限", "if total_commits > MAX_ANCESTOR_COMMITS:", "if False:"),
+    ("R18 去掉累计祖先提交数上限", "if len(seen) >= MAX_ANCESTOR_COMMITS:", "if False:"),
     ("R18 去掉累计祖先提交字节上限", "if total_bytes > MAX_ANCESTOR_BYTES:", "if False:"),
+    ("R37 允许已读树含 Git 保留名 . / .. / .git",
+     'if name in (b".", b"..") or name.lower() == b".git":', "if False:"),
+    ("R37 完整引用查询把仓库故障误报为 BAD_REV",
+     '        # show-ref 在仓库不可访问与引用不存在时均退 128；用零输入 cat-file 区分仓库故障与缺失引用。\n'
+     '        git(repo, b"cat-file", OBJECT_METADATA)\n', ""),
     ("R8 Git 不设 packedGitLimit", 'b"-c", b"core.packedGitLimit=256m", ', ""),
     ("R8 完整引用解引用附注标签", 'b"show-ref", b"--verify", b"--hash", b"--", ref',
      'b"show-ref", b"--verify", b"--hash", b"--dereference", b"--", ref'),
     ("R36 单引用查询退化为前缀匹配 for-each-ref",
      '    rc, out = git(repo, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128))\n'
      '    if rc:\n'
+     '        # show-ref 在仓库不可访问与引用不存在时均退 128；用零输入 cat-file 区分仓库故障与缺失引用。\n'
+     '        git(repo, b"cat-file", OBJECT_METADATA)\n'
      '        raise Fault("BAD_REV", orig, "解析不出提交")',
      '    _, out = git(repo, b"for-each-ref", b"--format=%(objectname)", b"--", ref)\n'
      '    if not out:\n'
