@@ -3654,6 +3654,14 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 False,
             ),
             (
+                "incomplete_explicit_null_output_after_done_item_rejected",
+                (
+                    b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_null","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"step1"}]}}\n\n'
+                    b'event: response.incomplete\ndata: {"type":"response.incomplete","response":{"status":"incomplete","output":null}}\n\n'
+                ),
+                False,
+            ),
+            (
                 "incomplete_omitted_output_after_done_item_allowed",
                 (
                     b'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"msg_ok_omit","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"step1"}]}}\n\n'

@@ -3218,7 +3218,7 @@ def _round_trip_http(
                                             or not inc_details["reason"].strip()
                                         ):
                                             detail = "response.incomplete 携带非法 incomplete_details.reason"
-                                    if detail is None and "output" in inner and inner.get("output") is not None:
+                                    if detail is None and "output" in inner:
                                         raw_output = inner.get("output")
                                         if not isinstance(raw_output, list) or any(
                                             _output_item_has_invalid_structure(it) for it in raw_output
@@ -3416,7 +3416,7 @@ def _round_trip_http(
                                         detail = "SSE 流包含失败输出项"
                                     else:
                                         raw_output = inner.get("output") if "output" in inner else None
-                                        if raw_output is not None and not isinstance(raw_output, list):
+                                        if "output" in inner and not isinstance(raw_output, list):
                                             detail = "response.completed.output 须为数组"
                                         elif raw_output is None or len(raw_output) == 0:
                                             if max_output_index is not None:

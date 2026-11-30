@@ -11983,7 +11983,7 @@ index 0000000..ffbb01b
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..7ff08fc 100644
+index e69de29..c28b8c5 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
 @@ -0,0 +1,19943 @@
@@ -26373,8 +26373,8 @@ index e69de29..7ff08fc 100644
 +			defer cancelLock()
 +		}
 +		if reviewMu.LockContext(lockCtx) {
++			drainCancelFailLocked()
 +			if !deadlineExpired() {
-+				drainCancelFailLocked()
 +				releaseReviewWithSlotLocked(releaseEntry, l.holdsSlot)
 +				reviewMu.Unlock()
 +				return
@@ -31931,10 +31931,10 @@ index e69de29..7ff08fc 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..2567641 100644
+index e69de29..c71c19a 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,25597 @@
+@@ -0,0 +1,25662 @@
 +package preflightreceipt
 +
 +import (
@@ -55158,6 +55158,71 @@ index e69de29..2567641 100644
 +				}
 +				if waitStatus != SealRejected {
 +					t.Fatalf("SealReview after deadline-expired-during-LockContext Release(true) = %v, want SealRejected", waitStatus)
++				}
++				break
++			}
++		}
++
++		// Sol P1 (PR #2280 R158): TerminalFlushLease.Release(true) MUST re-check deadline
++		// AFTER acquiring reviewMu and completing drainCancelFailLocked() so a turn whose
++		// deadline elapses while draining the cancel queue is tainted BEFORE releasing inFlight.
++		{
++			drainLaunch := "review-e1200001-2222-4333-8444-5555555500fb"
++			drainSess := "11111111-2222-4333-8444-5555555598fb"
++			dCtx, dCol, err := BeginReview(context.Background(), root, drainLaunch, drainSess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview post-lock-drain-expired test: %v", err)
++			}
++			dCtx, dExec, err := dCol.Start(dCtx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("Start post-lock-drain-expired test: %v", err)
++			}
++			rawSSE := "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"r_drain_lease\",\"model\":\"gpt-6.2-sol\",\"status\":\"in_progress\"}}\n\n" +
++				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r_drain_lease\",\"model\":\"gpt-6.2-sol\",\"status\":\"completed\",\"output\":[{\"id\":\"m_drain\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ok\"}]}]}}\n\n"
++			dClient := httptransport.Decorate(dCtx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(rawSSE)), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			dReq, _ := http.NewRequestWithContext(dCtx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			dResp, err := dClient.Do(dReq)
++			if err != nil {
++				t.Fatalf("Do post-lock-drain-expired test: %v", err)
++			}
++			dBody, _ := io.ReadAll(dResp.Body)
++			_ = dResp.Body.Close()
++			observeStrictSSEForTest(dCol, dBody)
++			dExec.End()
++			dCol.Complete(true)
++			dLease, committed := dCol.CommitBeforeTerminalFlush()
++			if !committed || dLease == nil {
++				t.Fatalf("CommitBeforeTerminalFlush post-lock-drain-expired = (%v, %v), want non-nil committed lease", dLease, committed)
++			}
++			// Hold cancelFailMu (NOT reviewMu) with cancelFailNonEmpty=true so Release(true)
++			// acquires reviewMu immediately, enters drainCancelFailLocked(), and blocks there
++			// until dLease.deadline elapses.
++			dLease.deadline = time.Now().Add(40 * time.Millisecond)
++			cancelFailMu.Lock()
++			cancelFailNonEmpty.Store(true)
++			relDone := make(chan struct{})
++			go func() {
++				defer close(relDone)
++				dLease.Release(true)
++			}()
++			time.Sleep(70 * time.Millisecond)
++			cancelFailMu.Unlock()
++			select {
++			case <-relDone:
++			case <-time.After(2 * time.Second):
++				t.Fatalf("TerminalFlushLease.Release(true) did not finish after cancelFailMu released")
++			}
++			dlDrain := time.Now().Add(2 * time.Second)
++			for {
++				drainStatus := SealReview(root, drainLaunch, drainSess)
++				if drainStatus == SealInFlight && time.Now().Before(dlDrain) {
++					time.Sleep(5 * time.Millisecond)
++					continue
++				}
++				if drainStatus != SealRejected {
++					t.Fatalf("SealReview after deadline-expired-during-drainCancelFailLocked Release(true) = %v, want SealRejected", drainStatus)
 +				}
 +				break
 +			}
