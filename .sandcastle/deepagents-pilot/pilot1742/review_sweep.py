@@ -441,7 +441,7 @@ class GhCli:
         if item["state"] in ("failure", "error"):
             return "failure"
         if item["state"] == "success" and outcome.get("verdict") == "PASS":
-            if reused:
+            if reused and not row.get("baseline_reuse"):
                 try:
                     if not reuse_status_is_later(outcome["registration_evidence"]["original_status_updated_at"], item):
                         return "superseded"
@@ -878,8 +878,8 @@ class Sweep:
             return "needs-reconcile", {"run_id": row["target"]["run_id"]}
         if row is not None and (latest is not row or (row["outcome"] or {}).get("verdict") == "STALE"):
             row = None  # 不复活已被取代的登记；须为当前 base 新建最高水位的 attempt。
-        if row is None and any("registration_seq" not in old["target"] and old["target"]["run_id"] in order
-                               for old in registered):
+        if (row is None or not (row["outcome"] or {}).get("publication")) and any(
+                "registration_seq" not in old["target"] and old["target"]["run_id"] in order for old in registered):
             return "needs-reconcile", {"reason": "PR 有未封存的旧登记；须先运行 seal-legacy，禁止新登记"}
         if row is not None and (row["outcome"] or {}).get("publication"):
             # registration_status 已对独立水位校验全部提交；远端回读不能弥补缺失的新登记。
@@ -1233,7 +1233,8 @@ class Sweep:
                 # 已对账的结果只有来自专用 App 且保护绑定正确时才可出现在三门诊断。
                 diagnostic = {k: v for k, v in bindings.items() if k != "deepagents/review" or not published}
                 checks = self.github.checks(number, again, diagnostic, runs)
-                if published and review is not None and "deepagents/review" in bindings:
+                if (published and review is not None and "deepagents/review" in bindings
+                        and not (newest or {}).get("baseline_reuse")):
                     checks["deepagents/review"] = review
             except Exception as error:
                 return {"action": "evidence-insufficient", "reason": f"读取 {head[:12]} 的检查失败：{error}",

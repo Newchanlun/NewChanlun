@@ -1717,6 +1717,11 @@ def _http_page(data, *, next_page=None, link=None):
     return f"HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n{header}\r\n{json.dumps(data)}"
 
 
+def _full_open_page(*observed, start=1):
+    filler = {**observed[0], "auto_merge": None, "draft": True}
+    return [*observed, *({**filler, "number": n} for n in range(start, start + 100 - len(observed)))]
+
+
 @pytest.mark.parametrize("stable", [False, True])
 def test_open_pull_pagination_drift_retries_and_never_dispatches_an_unverified_inventory(lane, monkeypatch, stable):
     sweep, host, github = make(lane, run=False)
@@ -2562,7 +2567,7 @@ def test_first_scan_second_page_failure_withdraws_first_page_mount_without_dispa
     _more_pulls(lane, github, [1808, 1809])
     _, mounted = github.extra_pulls
     mounted["auto_merge"] = {}
-    first_page = [mounted]  # 短页仍有服务端 next；下一页失败不能丢掉本页挂载。
+    first_page = _full_open_page(mounted)  # 第一页完整；下一页失败不能丢掉已见挂载。
     cli = module.GhCli(REPOSITORY)
     pages = []
 
@@ -2964,7 +2969,7 @@ def test_gh_short_page_uses_server_link_and_withdraws_second_page_mount(lane, mo
         page = int(command[5].rsplit("=", 1)[1])
         pages.append(page)
         if page == 1:
-            raw = _http_page([lane.gateway.pr], link=(
+            raw = _http_page(_full_open_page(lane.gateway.pr), link=(
                 f'<https://api.github.com/repositories/{module.REPOSITORY_ID}/pulls?page=2>; rel="next"; title="page, 2", '
                 f'<https://api.github.com/repositories/{module.REPOSITORY_ID}/pulls?page=2>; rel="last"'))
         else:
@@ -3142,9 +3147,10 @@ def test_sweep_retains_first_page_last_even_without_second_page_link(lane, monke
         page = int(args[-1].rsplit("=", 1)[1])
         pages.append(page)
         if page == 1:
-            return _http_page([lane.gateway.pr], link=f'<{url}?page=2>; rel="next", <{url}?page=3>; rel="last"')
+            return _http_page(_full_open_page(lane.gateway.pr),
+                              link=f'<{url}?page=2>; rel="next", <{url}?page=3>; rel="last"')
         if page == 2:
-            return _http_page([known], next_page=None if truncated else 3)
+            return _http_page(_full_open_page(known, start=101), next_page=None if truncated else 3)
         assert not truncated and page == 3
         return _http_page([mounted])
     monkeypatch.setattr(cli, "_gh", read)
@@ -4494,7 +4500,7 @@ def test_r51_empty_middle_page_blocks_sweep_and_retains_observed_mounts(lane, mo
     other, last = github.extra_pulls
     other["auto_merge"] = {} if mounted else None
     replies = {
-        1: _http_page([lane.gateway.pr, other], next_page=2),
+        1: _http_page(_full_open_page(lane.gateway.pr, other), next_page=2),
         2: _http_page([], next_page=3),
         3: _http_page([last]),
     }  # 两遍若均收到这个空洞，也不算稳定。
@@ -4613,7 +4619,7 @@ def test_r52_linked_empty_last_page_blocks_sweep_and_retains_observed_mounts(lan
     [other] = github.extra_pulls
     other["auto_merge"] = {} if mounted else None
     replies = {
-        1: _http_page([lane.gateway.pr, other], next_page=2),
+        1: _http_page(_full_open_page(lane.gateway.pr, other), next_page=2),
         2: _http_page([]),
     }
     cli = module.GhCli(REPOSITORY)
@@ -5076,3 +5082,160 @@ def test_r58_sweep_revalidates_unpublished_outcome_after_exact_object_sync(lane,
     finally:
         if backup.exists():
             backup.rename(obj)
+
+
+@pytest.mark.parametrize("variant", ["complete", "in-flight", "new-missing-publisher", "remote-mismatch"])
+def test_r59_legacy_publication_only_reads_exact_completed_baseline(lane, variant):
+    ext = module.external_review
+    if variant == "new-missing-publisher":
+        result = lane.review_pr(1810)
+        folder = lane.state_root / "runs" / ReviewTarget(**result["target"]).key
+        path = folder / "effects/status-success.json"
+        damaged = module._read(path)
+        del damaged["what"]["publisher"]
+        module._save(path, damaged)
+    else:
+        folder, result = _external_review._r59_baseline_run(lane, completed=variant != "in-flight")
+    if variant == "remote-mismatch":
+        lane.gateway.rows[0]["app_id"] = 1
+    sent = lane.gateway.sent[:]
+    before = _external_review._r59_bytes(folder)
+    sweep, host, _ = make(lane, run=False)
+    if variant == "complete":
+        git(lane.source, "commit", "--allow-empty", "-qm", "new controller deployment")
+        assert acts(sweep.tick()) == ["done"]
+        target = result["target"]
+        assert lane.review_pr(1810, expected_head_sha=target["head_sha"], expected_base_sha=target["base_sha"],
+                              expected_run_id=target["run_id"], publish_only=True) == result
+        assert _external_review._r59_bytes(folder) == before
+    else:
+        assert acts(sweep.tick()) == ["needs-reconcile"]
+        if variant == "new-missing-publisher":
+            assert (folder / "outcome-reconcile.json").is_file()
+        elif variant == "in-flight":
+            assert _external_review._r59_bytes(folder) == before
+            target = result["target"]
+            with pytest.raises(ext.NeedsReconcile, match="seal-legacy"):
+                lane.review_pr(1810, expected_head_sha=target["head_sha"], expected_base_sha=target["base_sha"],
+                               expected_run_id=target["run_id"], publish_only=True)
+            assert _external_review._r59_bytes(folder) == before
+        else:
+            assert _external_review._r59_bytes(folder) == before
+    assert not host.spawned and lane.gateway.sent == sent
+
+
+@pytest.mark.parametrize("damage", [False, True])
+def test_r59_sealed_baseline_directory_is_immutable_during_sweep(lane, damage):
+    folder, _ = _external_review._r59_baseline_run(lane)
+    if damage:
+        path = folder / "effects/status-success.json"
+        record = module._read(path)
+        record["result"]["id"] += 1
+        module._save(path, record)
+    lane.seal_legacy(1810, lane.seal_legacy(1810)["digest"])
+    before = _external_review._r59_bytes(folder)
+    saved = lane.gateway.sent[:]
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["launch"]  # 封存轮不占调度水位。
+    assert host.spawned[0][1] == 2 and lane.gateway.sent == saved
+    assert _external_review._r59_bytes(folder) == before
+
+
+@pytest.mark.parametrize("state, relation, intermediates",
+                         [("failure", "same", 1), ("error", "same", 1), ("failure", "same", 2),
+                          ("failure", "other-run", 2), ("failure", "other-app", 1),
+                          (None, "none", 2)])
+def test_r59_resume_and_sweep_check_every_intermediate_reuse(lane, env, state, relation, intermediates):
+    origin = lane.review_pr(1810)
+    chain = []
+    for _ in range(intermediates):
+        _external_review._advance_main(lane, env)
+        old = lane.review_pr(1810)
+        assert old["reused_from"]["run_id"] == origin["run_id"]
+        chain.append(old)
+    _external_review._advance_main(lane, env)
+    def crash():
+        if lane.gateway.sent[-1] == "success":
+            raise KeyboardInterrupt("状态已到达，接收回执前退出")
+    lane.gateway.after_write = crash
+    with pytest.raises(KeyboardInterrupt):
+        lane.review_pr(1810)
+    lane.gateway.after_write = None
+    ext = module.external_review
+    target = next(t for t in lane._registration(1810).targets.values()
+                  if t["head_sha"] == lane.gateway.pr["head"]["sha"])
+    folder = lane.state_root / "runs" / ReviewTarget(**target).key
+    assert module._read(folder / "effects/status-success.json")["state"] == "pending"
+    old = chain[0]  # 多跳时特意修改最早的中间轮，而不是最后一跳。
+    if state is not None:
+        row = next(r for r in lane.gateway.rows if r["id"] == old["publication"]["id"])
+        run_id = origin["run_id"] if relation == "other-run" else old["run_id"]
+        lane.gateway.rows.append({**row, "id": 1000, "state": state, "description": f"run={run_id} {state}",
+                                  **({"app_id": 1} if relation == "other-app" else {})})
+    sweep, host, _ = make(lane, run=False)
+    sent = lane.gateway.sent[:]
+    kwargs = dict(expected_head_sha=target["head_sha"], expected_base_sha=target["base_sha"],
+                  expected_run_id=target["run_id"], publish_only=True)
+    if relation == "same":
+        before = (folder / "outcome.json").read_bytes()
+        with pytest.raises(ext.OutcomeNeedsReconcile):
+            lane.review_pr(1810, **kwargs)
+        assert acts(sweep.tick()) == ["needs-reconcile"]
+        assert (folder / "outcome.json").read_bytes() == before
+    else:
+        assert lane.review_pr(1810, **kwargs)["publication"]["state"] == "success"
+        assert acts(sweep.tick()) == ["done"]
+    assert not host.spawned and lane.gateway.sent == sent
+
+
+def test_r59_sweep_rechecks_completed_reuse_when_intermediate_is_vetoed(lane, env):
+    origin = lane.review_pr(1810)
+    _external_review._advance_main(lane, env)
+    intermediate = lane.review_pr(1810)
+    _external_review._advance_main(lane, env)
+    current = lane.review_pr(1810)
+    assert current["reused_from"]["run_id"] == intermediate["reused_from"]["run_id"] == origin["run_id"]
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["done"]
+
+    old = next(row for row in lane.gateway.rows if row["id"] == intermediate["publication"]["id"])
+    lane.gateway.rows.append({**old, "id": 1000, "state": "error", "description": f"run={intermediate['run_id']} error"})
+    sent = lane.gateway.sent[:]
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    assert not host.spawned and lane.gateway.sent == sent
+
+
+@pytest.mark.parametrize("size, observed", [(99, False), (99, True), (100, False)])
+def test_r59_open_pull_short_linked_page_rejects_publication_and_keeps_observed_mounts(
+    lane, monkeypatch, size, observed
+):
+    ext = module.external_review
+    gateway = lane.gateway
+    first = [{**gateway.pr, "number": 1810 + i, "auto_merge": {} if observed and i == 1 else None}
+             for i in range(size)]
+    last = [{**gateway.pr, "number": 2200}]
+    link = f'<https://api.github.com/repos/{module.REPOSITORY}/pulls?state=open&per_page=100&page=2>; rel="next"'
+    read = lambda page: (first, link) if page == 1 else (last, None)
+    github = FakeGitHub(lane)
+    github.extra_pulls = [*first[1:], *last]
+    if size == 99:
+        # 真实开放清单中第 100 条仍挂载；两遍假远端读取都漏掉了它。
+        github.extra_pulls.append({**gateway.pr, "number": 2199, "auto_merge": {}})
+    monkeypatch.setattr(github, "open_pulls", lambda: ext.stable_open_pulls(
+        read, module.REPOSITORY, module.REPOSITORY_ID))
+    sweep, host, _ = make(lane, github=github, run=False)
+    if size == 100:
+        assert acts(sweep.tick()) == ["launch"]
+    else:
+        with pytest.raises(SourceUnreadable, match="非末页") as failed:
+            sweep.tick()
+        expected = {1811: gateway.pr["head"]["sha"]} if observed else {}
+        assert failed.value.observed_mounts == expected
+        assert not host.spawned and github.calls == ([("disable", 1811)] if observed else [])
+    monkeypatch.setattr(ext, "_app_page", lambda client, endpoint, params, page: read(page))
+    if size == 100:
+        assert lane.review_pr(1810)["publication"]["state"] == "success"
+    else:
+        with pytest.raises(ext.EffectPending, match="非末页"):
+            lane.review_pr(1810)
+        assert gateway.sent == ["pending"]

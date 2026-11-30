@@ -2249,9 +2249,6 @@ def test_unsafe_auto_merge_preserves_pass_without_sending_success(lane, monkeypa
     gateway = lane.gateway
     original_get = gateway.get_pr
 
-    def unreadable(*args):
-        raise IdentityError("GitHub 查询失败")
-
     with monkeypatch.context() as fault:
         if obstacle.startswith("repo-") and obstacle != "repo-unreadable":
             fault.setitem(gateway.repository, "allow_auto_merge", True if obstacle == "repo-enabled" else None)
@@ -2268,7 +2265,15 @@ def test_unsafe_auto_merge_preserves_pass_without_sending_success(lane, monkeypa
                 del other["auto_merge"]
             fault.setattr(gateway, "other_pulls", [other])
         else:
-            fault.setattr(gateway.client, "_send" if obstacle == "list-unreadable" else "_request", unreadable)
+            send = gateway.client._send
+            endpoint = "/pulls" if obstacle == "list-unreadable" else ""
+
+            def unreadable(method, path, token, **kwargs):
+                if path == f"/repos/{module.REPOSITORY}{endpoint}":
+                    raise IdentityError("GitHub 查询失败")
+                return send(method, path, token, **kwargs)
+
+            fault.setattr(gateway.client, "_send", unreadable)
         with pytest.raises(EffectPending, match="保留 PASS 待补发"):
             lane.review_pr(1810)
         [path] = (lane.state_root / "runs").glob("*/outcome.json")
@@ -2307,6 +2312,9 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
     fourth_url = f"https://api.github.com{repo_path}/pulls?page=4"
     three_pages = other_mount in ("truncated-after-first", "changed-last", "clear-three-pages")
 
+    def full_page(first, start):
+        return [first, *({**pr, "number": n} for n in range(start, start + 99))]
+
     def transport(request):
         path = request.url.path
         if path == repo_path:
@@ -2322,7 +2330,7 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
                 link = f'<{next_url}>; rel="{relation}"'
                 if three_pages:
                     link += f', <{third_url}>; rel="last"'
-                return httpx.Response(200, json=[pr], headers={"Link": link})
+                return httpx.Response(200, json=full_page(pr, 2000), headers={"Link": link})
             if page == "3":
                 assert other_mount == "clear-three-pages"
                 return httpx.Response(200, json=[{**other, "number": 1812}])
@@ -2331,7 +2339,7 @@ def test_app_success_gate_requires_zero_mounts_even_on_other_heads_and_pages(lan
                 link = f'<{third_url}>; rel="next", <{fourth_url}>; rel="last"'
                 return httpx.Response(200, json=[other], headers={"Link": link})
             if other_mount == "clear-three-pages":
-                return httpx.Response(200, json=[other], headers={"Link": f'<{third_url}>; rel="next"'})
+                return httpx.Response(200, json=full_page(other, 2200), headers={"Link": f'<{third_url}>; rel="next"'})
             current = {**other, "auto_merge": None} if other_mount.endswith("-then-clear") and len(pages) > 2 else other
             return httpx.Response(200, json=[current])
         if "/commits/" in path and path.endswith("/statuses"):
@@ -2388,13 +2396,11 @@ def test_success_gates_after_latest_pending_status_pagination(lane, monkeypatch,
     publisher.claim_send = lambda: claims.append(True)
     repo_calls, status_pages = [], []
     endpoint = f"/repos/{module.REPOSITORY}/commits/{target.head_sha}/statuses"
-    read_repo, read_page, statuses = gateway.client._request, gateway.client._send, gateway.statuses
+    read_page, statuses = gateway.client._send, gateway.statuses
 
-    def read_setting(*args):
-        repo_calls.append(len(status_pages))
-        return read_repo(*args)
-
-    def send(method, path, token, *, params):
+    def send(method, path, token, *, params=None):
+        if path == f"/repos/{module.REPOSITORY}":
+            repo_calls.append(len(status_pages))
         if path != endpoint:
             return read_page(method, path, token, params=params)
         assert (method, token, params["per_page"]) == ("GET", "fixture", 1)
@@ -2415,7 +2421,6 @@ def test_success_gates_after_latest_pending_status_pagination(lane, monkeypatch,
         return httpx.Response(200, json=rows[1:])
 
     gateway.repo = module.REPOSITORY
-    monkeypatch.setattr(gateway.client, "_request", read_setting)
     monkeypatch.setattr(gateway.client, "_send", send)
     monkeypatch.setattr(gateway, "statuses", lambda sha: ReviewGateway.statuses(gateway, sha))
     if change is not None:
@@ -2495,30 +2500,30 @@ def test_auto_merge_guard_does_not_block_pending_or_failure(lane):
 def test_success_checks_setting_before_inventory_and_again_before_send(lane, monkeypatch, obstacle, trace):
     gateway = lane.gateway
     seen = []
-    get_pr, send, repo = gateway.get_pr, gateway.client._send, gateway.client._request
+    get_pr, send = gateway.get_pr, gateway.client._send
     if obstacle == "enabled-before-list":
         gateway.repository["allow_auto_merge"] = True
     if obstacle == "residue":
         gateway.other_pulls = [{**gateway.pr, "number": 1811, "auto_merge": {}}]
 
-    def read_repo(*args):
+    def read_repo():
         seen.append("setting")
         if seen.count("setting") == 2:
             if obstacle == "enabled-after-list":
                 gateway.repository["allow_auto_merge"] = True
             if obstacle == "target-remounted":
                 monkeypatch.setattr(gateway, "get_pr", lambda n: {**get_pr(n), "auto_merge": {}})
-        return repo(*args)
-
-    def read_pulls(*args, **kwargs):
-        seen.append("pulls")
-        if obstacle == "enabled-before-list":
-            gateway.repository["allow_auto_merge"] = False
-        return send(*args, **kwargs)
+    def read_gate(method, path, token, **kwargs):
+        if path == f"/repos/{module.REPOSITORY}":
+            read_repo()
+        else:
+            seen.append("pulls")
+            if obstacle == "enabled-before-list":
+                gateway.repository["allow_auto_merge"] = False
+        return send(method, path, token, **kwargs)
 
     with monkeypatch.context() as patch:
-        patch.setattr(gateway.client, "_request", read_repo)
-        patch.setattr(gateway.client, "_send", read_pulls)
+        patch.setattr(gateway.client, "_send", read_gate)
         # 即使仓库后来关闭或挂载后来撤除，本次也不能借后来读数补过准入。
         with pytest.raises(EffectPending, match="保留 PASS 待补发"):
             lane.review_pr(1810)
@@ -3018,6 +3023,18 @@ def test_legacy_single_registration_can_read_back_existing_terminal_without_pend
     assert lane.gateway.sent == ["pending", "success"]
 
 
+def test_r59_baseline_published_terminal_can_reconcile_without_pending(lane):
+    folder, result = _r59_baseline_run(lane)
+    target = ReviewTarget(**result["target"])
+    (folder / "effects" / "status-pending.json").unlink()
+    before = _r59_bytes(folder)
+
+    assert lane.review_pr(1810, expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                          expected_run_id=target.run_id, publish_only=True,
+                          claim_resume=lambda: pytest.fail("只读对账不得认领")) == result
+    assert _r59_bytes(folder) == before and lane.gateway.sent == ["pending", "success"]
+
+
 @pytest.mark.parametrize("contexts", [
     ("deepagents/review",),
     ("DeepAgents/ReView", "DEEPAGENTS/REVIEW"),
@@ -3031,16 +3048,16 @@ def test_success_requires_direct_pending_predecessor_across_pages(lane, monkeypa
     read_pulls, statuses = gateway.client._send, gateway.statuses
     injected_ids, post_pages = [], []
 
-    def read_page(method, path, token, *, params):
-        page = params["page"]
+    def read_page(method, path, token, *, params=None):
         if path == endpoint:
+            page = params["page"]
             # 每页一条，写后的第一页只有本轮 success，覆盖写只能在后续页发现。
             rows = statuses(head)
             if gateway.sent[-1:] == ["success"]:
                 post_pages.append(page)
             link = f'<https://api.github.com{endpoint}?page={page + 1}>; rel="next"'
             return httpx.Response(200, json=rows[page - 1:page], headers={"Link": link} if page < len(rows) else {})
-        if gateway.sent == ["pending"] and not injected_ids:
+        if path.endswith("/pulls") and gateway.sent == ["pending"] and not injected_ids:
             for context in contexts:
                 status_id = len(gateway.rows) + 1
                 gateway.rows.insert(0, {**gateway.rows[0], "id": status_id, "context": context, "state": "failure",
@@ -4294,13 +4311,14 @@ def test_r51_success_rejects_same_empty_middle_page_before_or_after_send(lane, m
     original = gateway.client._send
     pages = []
 
-    def inventory(method, path, token, *, params):
+    def inventory(method, path, token, *, params=None):
         inject = when == "precheck" or gateway.sent[-1:] == ["success"]
-        if not inject:
+        if not inject or path != f"/repos/{module.REPOSITORY}/pulls":
             return original(method, path, token, params=params)
         page = params["page"]
         pages.append(page)
-        rows = [gateway.pr] if page == 1 else [] if page == 2 else [{**gateway.pr, "number": 1811}]
+        rows = ([{**gateway.pr, "number": 1810 + i} for i in range(100)] if page == 1
+                else [] if page == 2 else [{**gateway.pr, "number": 2000}])
         link = ({"Link": f'<https://api.github.com{path}?page={page + 1}>; rel="next"'}
                 if page < 3 else {})
         return httpx.Response(200, json=rows, headers=link)
@@ -4375,13 +4393,13 @@ def test_r52_success_refuses_linked_empty_last_page(lane, monkeypatch, when):
     original = gateway.client._send
     pages = []
 
-    def inventory(method, path, token, *, params):
-        if when == "postcheck" and gateway.sent[-1:] != ["success"]:
+    def inventory(method, path, token, *, params=None):
+        if path != f"/repos/{module.REPOSITORY}/pulls" or (when == "postcheck" and gateway.sent[-1:] != ["success"]):
             return original(method, path, token, params=params)
         page = params["page"]
         pages.append(page)
         if page == 1:
-            return httpx.Response(200, json=[gateway.pr],
+            return httpx.Response(200, json=[{**gateway.pr, "number": 1810 + i} for i in range(100)],
                                   headers={"Link": f'<https://api.github.com{path}?page=2>; rel="next"'})
         assert page == 2
         return httpx.Response(200, json=[])
@@ -4928,16 +4946,20 @@ def test_r58_final_repository_clock_read_checks_setting(lane, env, monkeypatch, 
     folder = _interrupt_before_reuse_success(lane, env, monkeypatch)
     gateway = lane.gateway
     read = gateway.client._send
+    repository_reads = 0
 
     def get(method, path, token, **kwargs):
+        nonlocal repository_reads
         response = read(method, path, token, **kwargs)
         if path == f"/repos/{module.REPOSITORY}":
-            data = response.json()
-            if setting is None:
-                del data["allow_auto_merge"]
-            else:
-                data["allow_auto_merge"] = setting
-            return httpx.Response(200, json=data, headers=response.headers)
+            repository_reads += 1
+            if repository_reads == 3:  # 两次发前安全读取通过，最后一次只在跨秒读数改变设置。
+                data = response.json()
+                if setting is None:
+                    del data["allow_auto_merge"]
+                else:
+                    data["allow_auto_merge"] = setting
+                return httpx.Response(200, json=data, headers=response.headers)
         return response
 
     monkeypatch.setattr(gateway.client, "_send", get)
@@ -4952,6 +4974,7 @@ def test_r58_final_repository_clock_read_checks_setting(lane, env, monkeypatch, 
         with pytest.raises(EffectPending, match="allow_auto_merge"):
             lane.review_pr(1810, **binding)
         assert gateway.sent == before and not (folder / "effects/status-success.json").exists()
+    assert repository_reads == (5 if setting is False else 3)
 
 
 @pytest.mark.parametrize("damage", ["replayed-read", "bare-retention", "lower-drift", "upper-drift"])
@@ -5112,3 +5135,120 @@ def test_pending_status_intent_validation_is_shared_by_all_effects(lane, monkeyp
         publisher.publish(state)
     assert path.read_bytes() == original and lane.gateway.sent == sent
     assert lane.publication_needs_reconcile(asdict(target))
+
+
+def _r59_baseline_run(lane, *, completed=True):
+    """按冻结 main 的 ReviewTarget、StatusPublisher 和 Journal 写出集合还原原件。"""
+    outcome = lane.review_pr(1810)
+    target = ReviewTarget(**outcome["target"])
+    folder = lane.state_root / "runs" / target.key
+    registered = {k: v for k, v in outcome["target"].items() if k not in ("registration_seq", "prior_status_owner")}
+    lane._registration_path(1810).unlink()
+    lane._waterline_path(1810).unlink()
+    module._save(folder / "target.json", registered)
+    _legacy_worker_records(folder)
+    del outcome["target"]
+    outcome["target"] = registered
+    for state in ("pending", "success"):
+        path = folder / f"effects/status-{state}.json"
+        original = module._read(path)
+        assert original["state"] == "done"
+        module._save(path, {"state": "done", "result": original["result"], "recovered": False,
+                            "what": {"target": registered, "context": module.CONTEXT, "state": state}})
+    (folder / "status-success-response.json").unlink()  # 冻结 main 从未写独立 success 回执。
+    if not completed:
+        path = folder / "effects/status-success.json"
+        module._save(path, {"state": "pending", "sent_at": 1.0, "pid": 501,
+                            "what": {"target": registered, "context": module.CONTEXT, "state": "success"},
+                            "history": []})
+        outcome.pop("publication")
+        lane.gateway.rows.pop(0)  # 已有原发送意图，但网络端未确认终态。
+    module._save(folder / "outcome.json", outcome)
+    return folder, outcome
+
+
+def _r59_bytes(folder):
+    return {p.relative_to(folder): p.read_bytes() if p.is_file() else None for p in folder.rglob("*")}
+
+
+@pytest.mark.parametrize("fault", ["503", "429", "timeout", "enabled", "missing-field"])
+def test_r59_success_postcheck_settings_retry_by_same_uuid(lane, monkeypatch, fault):
+    gateway = lane.gateway
+    initial_send = gateway.client._send
+    repo_path = f"/repos/{module.REPOSITORY}"
+    identity = AppIdentity(5486877, 179444545, module.REPOSITORY_ID, module.REPOSITORY,
+                           "newchanlun-deepagents-1742", Path("/unused-fixture.pem"))
+    active = True
+    reads = []
+
+    def transport(request):
+        assert request.method == "GET" and request.url.path == repo_path
+        if active and gateway.sent[-1:] == ["success"]:
+            reads.append(fault)
+            if fault == "timeout":
+                raise httpx.ReadTimeout("fixture", request=request)
+            if fault in ("503", "429"):
+                return httpx.Response(int(fault), json={})
+            data = {"id": module.REPOSITORY_ID}
+            if fault == "enabled":
+                data["allow_auto_merge"] = True
+            return httpx.Response(200, json=data)
+        return httpx.Response(200, json=gateway.repository)
+
+    with GitHubAppClient(identity, transport=httpx.MockTransport(transport)) as app:
+        monkeypatch.setattr(gateway.client, "_request", app._request)
+        monkeypatch.setattr(gateway.client, "_send", lambda m, p, t, **kw:
+                            app._send(m, p, t, **kw) if p == repo_path else initial_send(m, p, t, **kw))
+        temporary = fault in ("503", "429", "timeout")
+        error = module.ReviewEvidenceUnavailable if temporary else module.PublicationNeedsReconcile
+        with pytest.raises(error):
+            lane.review_pr(1810)
+        [row] = lane.status(1810)
+        target = ReviewTarget(**row["target"])
+        folder = lane.state_root / "runs" / target.key
+        journal = module._read(folder / "effects/status-success.json")
+        marker = module._read(folder / "pending-publication-reconcile.json")
+        assert reads == [fault] and journal["state"] == "done"
+        assert marker["status_id"] == journal["result"]["id"] == gateway.rows[0]["id"]
+        assert lane.retry_success_postcheck(target) is temporary
+        active = False
+        kwargs = dict(expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                      expected_run_id=target.run_id, publish_only=True,
+                      claim_resume=lambda: pytest.fail("写后重验不得消耗发送认领"))
+        if temporary:
+            assert marker["postcheck_retry"] is True
+            assert lane.review_pr(1810, **kwargs)["publication"] == journal["result"]
+        else:
+            assert "postcheck_error" in marker
+            with pytest.raises(module.PublicationNeedsReconcile):
+                lane.review_pr(1810, **kwargs)
+        assert gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("field", ["head_sha", "run_id", "publisher", "exact"])
+def test_r59_reconcile_validates_pending_intent_before_writing(lane, monkeypatch, capsys, field):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    state = "success" if field == "publisher" else "pending"
+    path = folder / f"effects/status-{state}.json"
+    what = {"target": asdict(target), "context": module.CONTEXT, "state": state}
+    if field == "publisher":
+        what["publisher"] = {**module._publisher(lane.gateway), "app_id": 1}
+    elif field == "head_sha":
+        what["target"][field] = "f" * 40
+    elif field == "run_id":
+        what["target"][field] = str(uuid.uuid4())
+    module._save(path, {"state": "pending", "sent_at": 1.0, "pid": 501, "what": what, "history": []})
+    before = path.read_bytes()
+
+    # 不读取私钥；官方发布者来自宿主身份配置的默认值。
+    local = ExternalReview(None, state_root=lane.state_root)
+    monkeypatch.setattr(module, "ExternalReview", lambda _: local)
+    code = module.main(["reconcile", "--run-id", target.run_id, "--note", "离线夹具：已确认未生效"])
+    output = json.loads(capsys.readouterr().out)
+    if field == "exact":
+        assert code == 0 and output["state"] == "reconciled_not_applied"
+    else:
+        assert code == module.RECONCILE_EXIT and "绑定不符" in output["reason"]
+        assert path.read_bytes() == before
+    assert not lane.gateway.sent
