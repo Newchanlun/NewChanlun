@@ -700,7 +700,9 @@ def _is_valid_web_search_action(action: object) -> bool:
             has_qs = True
         return has_q or has_qs
     if atype == "open_page":
-        return _is_valid_web_search_http_url(action.get("url"))
+        if "url" not in action or action["url"] is None:
+            return True
+        return _is_valid_web_search_http_url(action["url"])
     if atype in ("find", "find_in_page"):
         pat = action.get("pattern")
         return _is_valid_web_search_http_url(action.get("url")) and isinstance(pat, str) and bool(pat.strip())
@@ -777,6 +779,10 @@ def _output_item_has_invalid_structure(item: object) -> bool:
     if "id" in item:
         iid = item["id"]
         if not _is_non_blank_trimmed(iid) or _utf8_len_exceeds(iid):
+            return True
+    if "phase" in item and item["phase"] is not None:
+        raw_phase = item["phase"]
+        if not isinstance(raw_phase, str) or _utf8_len_exceeds(raw_phase):
             return True
     if item_type == "message":
         if "role" in item and item["role"] != "assistant":
@@ -1065,11 +1071,13 @@ def _record_and_check_message_phase(
     *,
     is_done: bool,
 ) -> bool:
-    if item_key is None or item.get("type") != "message":
+    if item.get("type") != "message":
         return True
     raw_phase = item.get("phase")
-    if raw_phase is not None and not isinstance(raw_phase, str):
+    if raw_phase is not None and (not isinstance(raw_phase, str) or _utf8_len_exceeds(raw_phase)):
         return False
+    if item_key is None:
+        return True
     phase = raw_phase or ""
     role = item.get("role")
     if role == "assistant" or (role is None and not is_done):
@@ -2597,6 +2605,8 @@ def _round_trip_http(
             last_sequence_number: int | None = None
             saw_failed_output_item = False
             saw_unkeyed_pending_item = False
+            unkeyed_audio_open: set[str] = set()
+            unkeyed_audio_done: set[str] = set()
             unkeyed_finalized_items: list[tuple[str, str | None]] = []
             unkeyed_done_call_ids: set[str] = set()
             unkeyed_pending_call_ids: set[str] = set()
@@ -3133,7 +3143,10 @@ def _round_trip_http(
                                             ) is None:
                                                 detail = "response.completed.output 遗漏已完成输出项"
                                     if detail is None and (
-                                        pending_item_ids or pending_item_indices or saw_unkeyed_pending_item
+                                        pending_item_ids
+                                        or pending_item_indices
+                                        or saw_unkeyed_pending_item
+                                        or unkeyed_audio_open
                                     ):
                                         detail = "response.completed 存在未收尾的已开始输出项"
                                 # 终态数据不等于代理 lifecycle 已收尾；读到 EOF 才关闭连接。
@@ -4188,13 +4201,34 @@ def _round_trip_http(
                                                 pending_item_ids.add(eff_id)
                                             elif eff_idx is not None:
                                                 pending_item_indices.add(eff_idx)
+                                    elif ev_type in (
+                                        "response.audio.delta",
+                                        "response.audio.done",
+                                        "response.audio.transcript.delta",
+                                        "response.audio.transcript.done",
+                                    ):
+                                        chan = "transcript" if ".transcript." in ev_type else "audio"
+                                        if ev_type.endswith(".delta"):
+                                            if chan in unkeyed_audio_done:
+                                                detail = f"SSE {ev_type} 出现在 done 之后"
+                                                break
+                                            unkeyed_audio_open.add(chan)
+                                        else:
+                                            unkeyed_audio_open.discard(chan)
+                                            unkeyed_audio_done.add(chan)
                                     elif ev_type not in _RESPONSE_LIFECYCLE_EVENTS:
                                         saw_unkeyed_pending_item = True
                                 if ev_type == "response.created":
                                     if lifecycle_phase != 0:
                                         detail = "SSE 流 response.created 顺序非法或重复"
                                         break
-                                    lifecycle_phase = 1
+                                    ev_status_created = inner.get("status")
+                                    if ev_status_created == "in_progress":
+                                        lifecycle_phase = 3
+                                    elif ev_status_created == "queued":
+                                        lifecycle_phase = 2
+                                    else:
+                                        lifecycle_phase = 1
                                 elif ev_type == "response.queued":
                                     if lifecycle_phase > 2:
                                         detail = "SSE 流 response.queued 顺序非法"
@@ -4203,6 +4237,9 @@ def _round_trip_http(
                                 elif ev_type == "response.in_progress":
                                     lifecycle_phase = 3
                                 elif ev_type not in _TELEMETRY_EVENTS:
+                                    if inner.get("status") == "queued":
+                                        detail = "输出阶段事件不得回退 response.status 为 queued"
+                                        break
                                     lifecycle_phase = 3
                                 if isinstance(raw_inner, dict) and "output" in raw_inner:
                                     if ev_type not in _RESPONSE_LIFECYCLE_EVENTS:

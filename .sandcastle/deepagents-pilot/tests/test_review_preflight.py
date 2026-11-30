@@ -4005,8 +4005,18 @@ def test_round_trip_rejects_completed_with_failed_or_errored_output_items_but_al
                 True,
             ),
             (
-                "web_search_open_page_missing_url_rejected",
+                "web_search_open_page_missing_url_allowed",
                 b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"ws_u","type":"web_search_call","status":"completed","action":{"type":"open_page"}}]}}\n\n',
+                True,
+            ),
+            (
+                "web_search_open_page_null_url_allowed",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"ws_un","type":"web_search_call","status":"completed","action":{"type":"open_page","url":null}}]}}\n\n',
+                True,
+            ),
+            (
+                "web_search_open_page_empty_url_rejected",
+                b'event: response.completed\ndata: {"type":"response.completed","response":{"status":"completed","output":[{"id":"ws_ue","type":"web_search_call","status":"completed","action":{"type":"open_page","url":""}}]}}\n\n',
                 False,
             ),
             (
@@ -5699,3 +5709,94 @@ def test_r142_monotonic_sse_lifecycle_order(monkeypatch):
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))
         res = preflight._round_trip_http("https://proxy.invalid", "k", OPUS, f"preflight-r142-ok-{name}", preflight.Deadline(5))
         assert res["ok"] is True, (name, res)
+
+
+def test_r143_created_status_regression_anonymous_phase_and_unkeyed_audio(monkeypatch):
+    """PR #2280 R142 双审回归：
+    1) created(in_progress) -> queued 拒绝，created(queued) -> queued -> in_progress 放行；
+    2) 匿名输出项（无 id/output_index）的非字符串 phase 必须拒绝；
+    3) 标准无键音频事件（response.audio.{delta,done} / response.audio.transcript.{delta,done}）成对收尾放行，未收尾或 done 后再 delta 拒绝。"""
+    import io
+
+    class _Resp:
+        status = 200
+        headers = [("Content-Type", "text/event-stream")]
+
+        def __init__(self, data: bytes):
+            self._buf = io.BytesIO(data)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            return self._buf.read(n)
+
+    comp = b'event: response.completed\ndata: {"type":"response.completed","sequence_number":9,"response":{"id":"r_143","status":"completed","output":[{"id":"m_143","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+    cases = (
+        (
+            "created_in_progress_then_queued_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_143","status":"in_progress"}}\n\n'
+            b'event: response.queued\ndata: {"type":"response.queued","sequence_number":1,"response":{"id":"r_143","status":"queued"}}\n\n'
+            + comp,
+            False,
+        ),
+        (
+            "created_queued_then_queued_then_in_progress_allowed",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_143","status":"queued"}}\n\n'
+            b'event: response.queued\ndata: {"type":"response.queued","sequence_number":1,"response":{"id":"r_143","status":"queued"}}\n\n'
+            b'event: response.in_progress\ndata: {"type":"response.in_progress","sequence_number":2,"response":{"id":"r_143","status":"in_progress"}}\n\n'
+            + comp,
+            True,
+        ),
+        (
+            "anonymous_done_non_string_phase_rejected",
+            b'event: response.output_item.done\ndata: {"type":"response.output_item.done","sequence_number":0,"item":{"type":"message","role":"assistant","phase":123,"status":"completed","content":[{"type":"output_text","text":"ok"}]}}\n\n'
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":1,"response":{"id":"r_143","status":"completed"}}\n\n',
+            False,
+        ),
+        (
+            "unkeyed_audio_and_transcript_closed_allowed",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_143","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"delta":"AQ=="}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":2,"delta":"ok"}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":3}\n\n'
+            b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","sequence_number":4}\n\n'
+            + comp,
+            True,
+        ),
+        (
+            "unkeyed_audio_unclosed_rejected",
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":0,"delta":"AQ=="}\n\n'
+            + comp,
+            False,
+        ),
+        (
+            "unkeyed_transcript_unclosed_rejected",
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":0,"delta":"hi"}\n\n'
+            + comp,
+            False,
+        ),
+        (
+            "unkeyed_audio_delta_after_done_rejected",
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":1}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":2,"delta":"Ag=="}\n\n'
+            + comp,
+            False,
+        ),
+        (
+            "unkeyed_transcript_delta_after_done_rejected",
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":0,"delta":"a"}\n\n'
+            b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","sequence_number":1}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":2,"delta":"b"}\n\n'
+            + comp,
+            False,
+        ),
+    )
+    for name, payload, want_ok in cases:
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))
+        res = preflight._round_trip_http("https://proxy.invalid", "k", OPUS, f"preflight-r143-{name}", preflight.Deadline(5))
+        assert res["ok"] is want_ok, (name, res)

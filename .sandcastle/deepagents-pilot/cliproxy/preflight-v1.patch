@@ -10855,10 +10855,10 @@ index 0000000..b6553d0
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..1752f90 100644
+index e69de29..cf626a7 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,18220 @@
+@@ -0,0 +1,18282 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12657,9 +12657,13 @@ index e69de29..1752f90 100644
 +	reasoningSummary          reasoningTextTracker
 +	reasoningContent          reasoningTextTracker
 +	totalHashStates           int
-+	totalPartEntries          int
-+	pendingUnkeyed            int
-+	itemSeqByKey              map[string]int
++	totalPartEntries           int
++	pendingUnkeyed             int
++	unkeyedAudioOpen           bool
++	unkeyedAudioDone           bool
++	unkeyedAudioTranscriptOpen bool
++	unkeyedAudioTranscriptDone bool
++	itemSeqByKey               map[string]int
 +	nextItemSeq               int
 +	maxItemSeq                int
 +	maxNonFinalSeq            int
@@ -12714,6 +12718,10 @@ index e69de29..1752f90 100644
 +	t.totalHashStates = 0
 +	t.totalPartEntries = 0
 +	t.pendingUnkeyed = 0
++	t.unkeyedAudioOpen = false
++	t.unkeyedAudioDone = false
++	t.unkeyedAudioTranscriptOpen = false
++	t.unkeyedAudioTranscriptDone = false
 +	t.itemSeqByKey = nil
 +	t.nextItemSeq = 0
 +	t.maxItemSeq = 0
@@ -13449,7 +13457,7 @@ index e69de29..1752f90 100644
 +		}
 +	}
 +	if len(output) == 0 {
-+		if len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 {
++		if len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 || t.unkeyedAudioOpen || t.unkeyedAudioTranscriptOpen {
 +			return false
 +		}
 +		if t.hasMaxOutputIndex {
@@ -13471,7 +13479,7 @@ index e69de29..1752f90 100644
 +		}
 +		return true
 +	}
-+	if t.pendingUnkeyed > 0 {
++	if t.pendingUnkeyed > 0 || t.unkeyedAudioOpen || t.unkeyedAudioTranscriptOpen {
 +		return false
 +	}
 +	if t.hasMaxOutputIndex && int64(len(output)) <= t.maxOutputIndex {
@@ -14281,8 +14289,11 @@ index e69de29..1752f90 100644
 +		}
 +		return hasValidQuery || hasValidQueries
 +	case "open_page":
-+		u, hasU, okU := exactOptionalStringPresent(actionFields, "url")
-+		return okU && hasU && isValidWebSearchHTTPURL(u)
++		u, hasU, okU := exactOptionalNullableString(actionFields, "url")
++		if !okU {
++			return false
++		}
++		return !hasU || isValidWebSearchHTTPURL(u)
 +	case "find", "find_in_page":
 +		u, hasU, okU := exactOptionalStringPresent(actionFields, "url")
 +		pat, hasP, okP := exactOptionalStringPresent(actionFields, "pattern")
@@ -17597,6 +17608,12 @@ index e69de29..1752f90 100644
 +
 +func (t *strictStreamTracker) isAudioChannelDone(canonKey string, contentIdx int64, channel string) bool {
 +	if canonKey == "" {
++		switch channel {
++		case "audio":
++			return t.unkeyedAudioDone
++		case "transcript":
++			return t.unkeyedAudioTranscriptDone
++		}
 +		return false
 +	}
 +	done := t.audioDoneByPart[canonKey]
@@ -17661,18 +17678,35 @@ index e69de29..1752f90 100644
 +	if t.isAudioChannelDone(canonKey, contentIdx, channel) {
 +		return false
 +	}
++	if canonKey == "" {
++		switch channel {
++		case "audio":
++			t.unkeyedAudioOpen = true
++		case "transcript":
++			t.unkeyedAudioTranscriptOpen = true
++		}
++		return true
++	}
 +	return t.recordPendingAudioPart(canonKey, contentIdx)
 +}
 +
 +func (t *strictStreamTracker) recordAudioDone(canonKey string, contentIdx int64, channel string) bool {
++	if canonKey == "" {
++		switch channel {
++		case "audio":
++			t.unkeyedAudioOpen = false
++			t.unkeyedAudioDone = true
++		case "transcript":
++			t.unkeyedAudioTranscriptOpen = false
++			t.unkeyedAudioTranscriptDone = true
++		}
++		return true
++	}
 +	if channel != "part" && t.isAudioChannelDone(canonKey, contentIdx, "part") {
 +		return false
 +	}
 +	if !t.recordContentPart(canonKey, contentIdx, "output_audio", "") {
 +		return false
-+	}
-+	if canonKey == "" {
-+		return true
 +	}
 +	done := t.audioDoneByPart[canonKey]
 +	if done == nil {
@@ -18005,7 +18039,14 @@ index e69de29..1752f90 100644
 +				c.taintStreamAnomaly()
 +				return
 +			}
-+			t.lifecyclePhase = 1
++			switch frame.respStatus {
++			case "in_progress":
++				t.lifecyclePhase = 3
++			case "queued":
++				t.lifecyclePhase = 2
++			default:
++				t.lifecyclePhase = 1
++			}
 +		case "response.queued":
 +			if t.lifecyclePhase > 2 {
 +				c.mu.Unlock()
@@ -18548,6 +18589,11 @@ index e69de29..1752f90 100644
 +		c.mu.Unlock()
 +		return
 +	case "response.output_item.added":
++		if frame.respStatus == "queued" {
++			c.mu.Unlock()
++			c.taintStreamAnomaly()
++			return
++		}
 +		if t.lifecyclePhase < 3 {
 +			t.lifecyclePhase = 3
 +		}
@@ -18935,6 +18981,11 @@ index e69de29..1752f90 100644
 +		c.mu.Unlock()
 +		return
 +	case "response.output_item.done":
++		if frame.respStatus == "queued" {
++			c.mu.Unlock()
++			c.taintStreamAnomaly()
++			return
++		}
 +		if t.lifecyclePhase < 3 {
 +			t.lifecyclePhase = 3
 +		}
@@ -19360,7 +19411,7 @@ index e69de29..1752f90 100644
 +			c.taintStreamAnomaly()
 +			return
 +		}
-+		hasPendingItems := len(t.pendingItems) > 0 || t.pendingUnkeyed > 0
++		hasPendingItems := len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 || t.unkeyedAudioOpen || t.unkeyedAudioTranscriptOpen
 +		finalOutputSHA := ""
 +		if len(frame.respItems) > 0 {
 +			finalOutputSHA = completedSHA
@@ -19770,6 +19821,11 @@ index e69de29..1752f90 100644
 +		c.mu.Unlock()
 +		return
 +	default:
++		if frame.respStatus == "queued" {
++			c.mu.Unlock()
++			c.taintStreamAnomaly()
++			return
++		}
 +		if t.lifecyclePhase < 3 {
 +			t.lifecyclePhase = 3
 +		}
@@ -20137,49 +20193,55 @@ index e69de29..1752f90 100644
 +				t.completedSubItemKeys[canonKey] = struct{}{}
 +			}
 +		}
-+		t.sawStreamedOutputItem = true
-+		seq, okSeq := t.assignSeq(canonKey)
-+		if !okSeq {
-+			c.mu.Unlock()
-+			c.taintStreamAnomaly()
-+			return
-+		}
-+		if seq > t.maxItemSeq {
-+			t.maxItemSeq = seq
-+		}
-+		if effHasIdx && (!t.hasMaxOutputIndex || effIdx > t.maxOutputIndex) {
-+			t.maxOutputIndex = effIdx
-+			t.hasMaxOutputIndex = true
-+		}
-+		if deltaKind == itemKindNonMessage {
-+			if !t.recordNonFinal(seq, canonKey, effItemID, effIdx, effHasIdx, false) {
++		isUnkeyedAudio := canonKey == "" && (frame.evType == "response.audio.delta" ||
++			frame.evType == "response.audio.done" ||
++			frame.evType == "response.audio.transcript.delta" ||
++			frame.evType == "response.audio.transcript.done")
++		if !isUnkeyedAudio {
++			t.sawStreamedOutputItem = true
++			seq, okSeq := t.assignSeq(canonKey)
++			if !okSeq {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
 +			}
-+		}
-+		alreadyDone := false
-+		if canonKey != "" {
-+			_, alreadyDone = t.doneItemKeys[canonKey]
-+		}
-+		if !alreadyDone {
++			if seq > t.maxItemSeq {
++				t.maxItemSeq = seq
++			}
++			if effHasIdx && (!t.hasMaxOutputIndex || effIdx > t.maxOutputIndex) {
++				t.maxOutputIndex = effIdx
++				t.hasMaxOutputIndex = true
++			}
++			if deltaKind == itemKindNonMessage {
++				if !t.recordNonFinal(seq, canonKey, effItemID, effIdx, effHasIdx, false) {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
++			}
++			alreadyDone := false
 +			if canonKey != "" {
-+				if _, exists := t.pendingItems[canonKey]; !exists && len(t.pendingItems) >= maxTrackedOutputItems {
-+					c.mu.Unlock()
-+					c.taintStreamAnomaly()
-+					return
++				_, alreadyDone = t.doneItemKeys[canonKey]
++			}
++			if !alreadyDone {
++				if canonKey != "" {
++					if _, exists := t.pendingItems[canonKey]; !exists && len(t.pendingItems) >= maxTrackedOutputItems {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++					if t.pendingItems == nil {
++						t.pendingItems = make(map[string]struct{})
++					}
++					t.pendingItems[canonKey] = struct{}{}
++				} else {
++					if t.pendingUnkeyed >= maxTrackedOutputItems {
++						c.mu.Unlock()
++						c.taintStreamAnomaly()
++						return
++					}
++					t.pendingUnkeyed++
 +				}
-+				if t.pendingItems == nil {
-+					t.pendingItems = make(map[string]struct{})
-+				}
-+				t.pendingItems[canonKey] = struct{}{}
-+			} else {
-+				if t.pendingUnkeyed >= maxTrackedOutputItems {
-+					c.mu.Unlock()
-+					c.taintStreamAnomaly()
-+					return
-+				}
-+				t.pendingUnkeyed++
 +			}
 +		}
 +		if len(t.itemIndexByID) != prevIdxByIDLen ||
@@ -29080,10 +29142,10 @@ index e69de29..1752f90 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..afd0c19 100644
+index e69de29..828328b 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,23667 @@
+@@ -0,0 +1,23753 @@
 +package preflightreceipt
 +
 +import (
@@ -46624,7 +46686,8 @@ index e69de29..afd0c19 100644
 +		{"search_missing_query", `{"type":"search"}`},
 +		{"search_blank_query", `{"type":"search","query":"   "}`},
 +		{"search_empty_queries", `{"type":"search","queries":[]}`},
-+		{"open_page_missing_url", `{"type":"open_page"}`},
++		{"open_page_empty_url", `{"type":"open_page","url":""}`},
++		{"open_page_non_string_url", `{"type":"open_page","url":123}`},
 +		{"open_page_non_http_url", `{"type":"open_page","url":"javascript:alert(1)"}`},
 +		{"open_page_port_only_host", `{"type":"open_page","url":"https://:443/"}`},
 +		{"find_missing_url", `{"type":"find","pattern":"foo"}`},
@@ -46652,6 +46715,8 @@ index e69de29..afd0c19 100644
 +		{"search_query", `{"type":"search","query":"chanlun"}`},
 +		{"search_queries", `{"type":"search","queries":["chanlun","beichi"]}`},
 +		{"open_page", `{"type":"open_page","url":"https://platform.openai.com/docs"}`},
++		{"open_page_missing_url", `{"type":"open_page"}`},
++		{"open_page_null_url", `{"type":"open_page","url":null}`},
 +		{"find", `{"type":"find","url":"https://platform.openai.com/docs","pattern":"responses"}`},
 +		{"find_in_page", `{"type":"find_in_page","url":"https://platform.openai.com/docs","pattern":"responses"}`},
 +	}
@@ -52726,6 +52791,89 @@ index e69de29..afd0c19 100644
 +			cH2.HandlerDone(true)
 +			if st := SealReview(root, h2Launch, h2Session); st != SealRejected {
 +				t.Fatalf("%s seal = %v, want SealRejected", tc.name, st)
++			}
++		}
++
++		// PR #2280 R142 dual-review Sol+Astra P1: response.created(status=in_progress) MUST advance
++		// lifecyclePhase to 3 so a subsequent response.queued regression is rejected, while
++		// response.created(status=queued) -> response.queued -> response.in_progress remains valid.
++		stR143Regress, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550096", "11111111-2222-4333-8444-555555559896", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.queued", `{"type":"response.queued","sequence_number":1,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"queued"}}`},
++			{"response.completed", compEv},
++		})
++		if stR143Regress != SealRejected {
++			t.Fatalf("created(in_progress) -> queued seal = %v, want SealRejected", stR143Regress)
++		}
++		stR143QueuedOK, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550097", "11111111-2222-4333-8444-555555559897", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"queued"}}`},
++			{"response.queued", `{"type":"response.queued","sequence_number":1,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"queued"}}`},
++			{"response.in_progress", `{"type":"response.in_progress","sequence_number":2,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.completed", compEv},
++		})
++		if stR143QueuedOK != SealOK {
++			t.Fatalf("created(queued) -> queued -> in_progress seal = %v, want SealOK", stR143QueuedOK)
++		}
++
++		// PR #2280 R142 dual-review Astra P2: standard unkeyed OpenAI audio events (without item_id
++		// or output_index) MUST close cleanly on .done while rejecting unclosed channels and delta-after-done.
++		stR143AudioOK, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550098", "11111111-2222-4333-8444-555555559898", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"delta":"AQ=="}`},
++			{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":2,"delta":"ok"}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":3}`},
++			{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":4}`},
++			{"response.completed", compEv},
++		})
++		if stR143AudioOK != SealOK {
++			t.Fatalf("unkeyed audio+transcript delta+done seal = %v, want SealOK", stR143AudioOK)
++		}
++		badUnkeyedAudio := []struct {
++			name   string
++			suffix string
++			events [][2]string
++		}{
++			{
++				name:   "unclosed_audio_delta",
++				suffix: "99",
++				events: [][2]string{
++					{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":0,"delta":"AQ=="}`},
++					{"response.completed", compEv},
++				},
++			},
++			{
++				name:   "unclosed_transcript_delta",
++				suffix: "9a",
++				events: [][2]string{
++					{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":0,"delta":"hi"}`},
++					{"response.completed", compEv},
++				},
++			},
++			{
++				name:   "audio_delta_after_done",
++				suffix: "9b",
++				events: [][2]string{
++					{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":0,"delta":"AQ=="}`},
++					{"response.audio.done", `{"type":"response.audio.done","sequence_number":1}`},
++					{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":2,"delta":"Ag=="}`},
++					{"response.completed", compEv},
++				},
++			},
++			{
++				name:   "transcript_delta_after_done",
++				suffix: "9c",
++				events: [][2]string{
++					{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":0,"delta":"a"}`},
++					{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":1}`},
++					{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":2,"delta":"b"}`},
++					{"response.completed", compEv},
++				},
++			},
++		}
++		for _, tc := range badUnkeyedAudio {
++			st, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500"+tc.suffix, "11111111-2222-4333-8444-5555555598"+tc.suffix, tc.events)
++			if st != SealRejected {
++				t.Fatalf("unkeyed audio %s seal = %v, want SealRejected", tc.name, st)
 +			}
 +		}
 +	})
