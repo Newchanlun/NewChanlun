@@ -110,25 +110,50 @@ def patched(ctx, cmd, binds, env, cwd, *a, **k):
     command = cmd[1] if cmd[0] == getattr(ctx, "auditor", None) else ""
     lake_cache = cmd[3] if cmd[1:3] == ["--no-build", "--no-cache"] else ""
     stage = "build" if build else command or ("cache-" + lake_cache if lake_cache else "")
-    if mode in ("package-view", "nested-cache-view", "foreign-owner") and stage in (
+    if mode in ("package-view", "nested-cache-view", "foreign-owner", "package-git-stub") and stage in (
             "env", "cache-env", "cache-query", "shape-plan", "shape-closure", "shape", "build"):
         root = (ctx.audited + "/.lake/packages" if build else
                 run.CACHE_PACKAGES_DIR if lake_cache else run.PACKAGE_MOUNT_ROOT)
         script = """
-import os, subprocess, sys
-root, host, rev, url, mode, stage, active = sys.argv[1:]
+import json, os, stat, subprocess, sys
+from pathlib import Path
+root, host, rev, url, mode, stage, active, fixture = sys.argv[1:]
 assert os.listdir(root) == ["batteries"]
 assert not os.path.exists(host) and not os.path.exists(root + "/unlisted_secret/token.txt")
 pkg = root + "/batteries"
 git = pkg + "/.git"
 assert sorted(os.listdir(git)) == ["HEAD", "config", "index", "objects", "refs"]
 assert os.statvfs(root).f_flag & os.ST_RDONLY and os.statvfs(pkg).f_flag & os.ST_RDONLY
-assert subprocess.check_output(["git", "-C", pkg, "config", "--local", "--list"]).decode().splitlines() == [
-    "core.repositoryformatversion=0", "core.filemode=true", "core.bare=false", "remote.origin.url=" + url]
+git_cmd = ["git", "-C", pkg]
+sha256 = len(rev) == 64
+expected = [f"core.repositoryformatversion={int(sha256)}", "core.filemode=true", "core.bare=false",
+            "core.checkstat=minimal", "remote.origin.url=" + url]
+if sha256:
+    expected.append("extensions.objectformat=sha256")
+assert subprocess.check_output([*git_cmd, "config", "--local", "--list"]).decode().splitlines() == expected
 assert open(git + "/HEAD").read().splitlines() == [rev]
 assert subprocess.check_output(["git", "-C", pkg, "cat-file", "-t", rev]).splitlines() == [b"commit"]
 lakefile = os.path.join(active, "lakefile.toml")
-assert subprocess.check_output(["git", "-C", pkg, "ls-files", lakefile]).splitlines() == [os.fsencode(lakefile)]
+assert subprocess.check_output([*git_cmd, "ls-files", lakefile]).splitlines() == [os.fsencode(lakefile)]
+subprocess.run([*git_cmd, "diff-index", "--quiet", "HEAD", "--"], check=True)
+if mode == "package-git-stub":
+    gitdir = Path(git)
+    objects, missing, paths = json.loads(fixture)
+    assert (gitdir / "index").read_bytes()[:8] == b"DIRC" + (2).to_bytes(4, "big")
+    assert not list(gitdir.glob("sharedindex.*"))
+    assert sorted(subprocess.check_output([*git_cmd, "ls-files", "-z"]).decode().split("\\0")[:-1]) == paths
+    for path in [gitdir, *gitdir.rglob("*")]:
+        assert stat.S_IMODE(path.stat().st_mode) == (0o555 if path.is_dir() else 0o444)
+    actual = subprocess.check_output([*git_cmd, "cat-file", "--batch-all-objects",
+                                      "--batch-check=%(objectname) %(objecttype)"])
+    assert actual.decode().splitlines() == objects
+    for oid in missing:
+        try:
+            (gitdir / "objects" / oid[:2] / oid[2:]).stat()
+        except FileNotFoundError:
+            pass
+        else:
+            raise AssertionError("unexpected loose object: " + oid)
 config = os.environ["HOME"] + "/.gitconfig"
 assert subprocess.check_output(["git", "config", "--global", "--get-all", "safe.directory"]).splitlines() == [os.fsencode(pkg)]
 assert os.statvfs(config).f_flag & os.ST_RDONLY
@@ -160,17 +185,30 @@ if mode in ("package-view", "nested-cache-view"):
         assert not os.path.lexists(pkg + "/.lake")
     assert os.path.isfile(cache + "/build/ir/fm-fixture/keep")
 if mode == "foreign-owner" and stage != "build":
-    # 包根与 .git 是合成目录；核对实际挂入的跟踪文件与 Git 对象库仍属于发布者。
+    # 跟踪文件仍属于发布者；对象库由运行器创建，不再从发布者处挂载。
     assert os.stat(os.path.join(pkg, lakefile)).st_uid != os.geteuid()
-    assert os.stat(git + "/objects").st_uid != os.geteuid()
+    assert os.stat(git + "/objects").st_uid == os.geteuid()
 """
         rev, subdir, _, url = ctx.manifest_packages["batteries"]
         result = orig(ctx, ["/usr/bin/python3", "-I", "-c", script, root, ctx.packages, rev.decode(), url,
-                            mode, stage, subdir or ""],
+                            mode, stage, subdir or "", os.environ.get("FM_SELFTEST_PACKAGE_OBJECTS", "")],
                       binds, env, cwd, 15, "PROBE", "package-view", premount=premount)
         if result.returncode:
             raise run.Fault("PROBE", root, "依赖白名单、只读挂载或 Git 占位仓校验失败")
         run.emit(2, "LOG", "package-view", stage)
+    if mode == "extra-deep-dir" and build:
+        script = """
+import os, subprocess, sys
+subprocess.run(sys.argv[1:], check=True)
+os.mkdir(".lake/stray-dir")
+os.chdir(".lake/stray-dir")
+parts = ["d" * 240] * 18
+for part in parts:
+    os.mkdir(part)
+    os.chdir(part)
+assert len("/".join(parts)) > 4096
+"""
+        return build_with(script, *cmd[-3:])
     if mode == "package-sidecar" and cwd == "/fm_hash":
         # 直接观察 Lean 计算前的瞬时挂载和宿主暂存内容，不能只看结束后的清理结果。
         staged = [src for kind, src, dst in binds if kind == "--ro-bind" and dst == "/fm_hash/Check.lean"]
@@ -1018,10 +1056,11 @@ def rmtree(path):
 class Repo:
     """只用底层命令造提交，不检出，所以 .gitattributes 与过滤器碰不到自测的输入。"""
 
-    def __init__(self, path, bare=False):
+    def __init__(self, path, bare=False, *, object_format=None):
         self.path = path
         os.makedirs(path)
-        self.git("init", "-q", "-b", "main", *(["--bare"] if bare else []))
+        self.git("init", "-q", "-b", "main", *(["--bare"] if bare else []),
+                 *([f"--object-format={object_format}"] if object_format else []))
 
     def git(self, *args, data=None):
         p = subprocess.run(["git", "-C", self.path, *args], input=data, capture_output=True, env=GIT_ID)
@@ -1063,9 +1102,9 @@ def dependency_commit(path):
     return dependency_git(path, "rev-parse", "HEAD").strip().decode()
 
 
-def dependency_fixture(path, files, *, config="lakefile.toml", subdir=None, links=None):
+def dependency_fixture(path, files, *, config="lakefile.toml", subdir=None, links=None, object_format=None):
     """物化并提交假包工作树，保留和真实缓存一样的 Git index。"""
-    Repo(path)
+    Repo(path, object_format=object_format)
     name = os.path.basename(path)
     url = f"https://example.invalid/{name}.git"
     dependency_git(path, "remote", "add", "origin", url)
@@ -2867,17 +2906,25 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
         r = s.run("S74-real-lake-explore-root", head, base=base, keep=True)
         try:
             lake = os.path.join(r["work"], "audited", ".lake", "build", "lib", "lean")
-            mods = os.path.join(r["work"], "step6", "mods.txt")
+            mods = Path(r["work"], "step6", "mods.txt")
+            dirs = mods.with_name("dirs.txt")
             helper = read(os.path.join(r["work"], "step6", "helper.py"))
             stems = {p.removesuffix(".lean") for p in paths}
             good = (r["rc"] == 0 and r["steps"][-2:] == [("6", "build", "GREEN"), ("7", "env", "GREEN")] and
                     all(os.path.isfile(os.path.join(lake, stem + ".olean")) for stem in stems) and
                     read(os.path.join(r["work"], "audited", "lakefile.toml")) == real["formal_math/lakefile.toml"])
             ok = check("S74 真实 Lake 配置：proof 修改无入边的 ChanExplore.lean，7 个 .olean，七步全绿", good, r)
-            compact = (os.path.isfile(mods) and os.stat(mods).st_mode & 0o777 == 0o444 and
+            allowed_dirs = {"build", "packages", "config", "build/lib", "build/ir", "build/lib/lean"}
+            for stem in stems:
+                parent, sep, _ = stem.rpartition("/")
+                if sep:
+                    allowed_dirs.update(["build/lib/lean/" + parent, "build/ir/" + parent])
+            compact = (mods.is_file() and dirs.is_file() and
+                       all(f.stat().st_mode & 0o777 == 0o444 for f in (mods, dirs)) and
                        sorted(read(mods).decode().splitlines()) == sorted(stems) and
+                       read(dirs).decode().splitlines() == sorted(allowed_dirs) and
                        not any(stem.encode() in helper for stem in stems))
-            return check("S74 只读模块清单逐模块一行；第 6 步辅助器没有内嵌模块产物路径", compact, r) and ok
+            return check("S74 模块与允许目录各用只读清单；第 6 步辅助器没有内嵌模块产物路径", compact, r) and ok
         finally:
             rmtree(r["work"])
 
@@ -3455,7 +3502,7 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
         dependency_build(pkg, module)
         r = r19_shape("S86-ignored-layout", packages, pin, module, source=source, mode=None)
         ok = check("S86 在 .lake 外被忽略的未跟踪自定义缓存不进入沙箱",
-                   shape_cache_fault(r, "缺少预编译 .olean", lake=False), r) and ok
+                   shape_cache_fault(r, "缺预编译 .olean", lake=False), r) and ok
         return ok
 
     @case("S87")
@@ -3656,10 +3703,12 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
                    r["rc"] == 2 and r["faults"] == ["PACKAGES"] and not r["steps"], r)
         pin = s.lite_files["formal_math/lean-toolchain"]
         prefix = s.resolve_toolchain(pin)
-        r = s.run("S94-toolchain", lite_green, lite=True, packages=os.path.join(prefix, "lib"), extra=["--until", "3"])
-        return check("S94 工具链子路径在启动审计构建前报 PACKAGES",
-                     r["rc"] == 2 and r["faults"] == ["PACKAGES"] and
-                     r["steps"][-1:] == [("3", "auditor", "FAULT")] and "重叠" in r["err"], r) and ok
+        env = {"ELAN_HOME": s.tmp, "PATH": prefix + "/bin:/usr/bin:/bin"}
+        r = s.run("S94-toolchain", lite_green, lite=True, packages=os.path.join(prefix, "lib"),
+                  env=env, extra=["--until", "3"])
+        return check("S94 工具链包含 --packages 时，在第 3 步报 TOOLCHAIN",
+                     r["rc"] == 2 and r["faults"] == ["TOOLCHAIN"] and
+                     r["steps"][-1:] == [("3", "auditor", "FAULT")], r) and ok
 
     def r22_transitive(case_id):
         entry, dep = "Batteries.R19Fixture", "Batteries.Transitive"
@@ -3850,6 +3899,138 @@ lean_lib Batteries where
                          f"{len(groups)} 组，核验映射 {len(shared_data)} 条")
         finally:
             rmtree(r["work"])
+
+    @case("S101")
+    def _():
+        pin = s.lite_files["formal_math/lean-toolchain"].decode().strip().split(":")[1]
+        install = "leanprover--lean4---" + pin
+        marker = Path(s.tmp, "R24-version-ran")
+
+        def fake_tools(bin_path):
+            bin_path.mkdir(parents=True)
+            for tool in ("lean", "lake"):
+                probe = bin_path / tool
+                probe.write_text("#!/bin/sh\nprintf '%s\\n' " + tool + " >> " + repr(str(marker)) +
+                                 "\nprintf '%s\\n' 'Lean (version " + pin[1:] + ", fixture)'\nexit 0\n")
+                probe.chmod(0o755)
+
+        def prefix_at(elan):
+            prefix = elan / "toolchains" / install
+            (prefix / "lib" / "lean").mkdir(parents=True)
+            return prefix
+
+        def rejected(label, *, elan, step, head=lite_green, packages=None, workdir=None):
+            r = s.run("S101-" + label, head, base=head, lite=True, packages=packages, workdir=workdir,
+                      env={"ELAN_HOME": str(elan), "PATH": "/usr/bin:/bin"})
+            ran = marker.exists()
+            marker.unlink(missing_ok=True)
+            return check(f"S101 {label}：第 {step[0]} 步 TOOLCHAIN，版本探针零执行",
+                         not ran and r["rc"] == 2 and r["faults"] == ["TOOLCHAIN"] and
+                         r["steps"][-1:] == [(*step, "FAULT")], r, f"probe={ran}")
+
+        auditor, fetch = ("3", "auditor"), ("2", "fetch")
+        external = Path(s.workdir("S101-external")) / "bin"
+        fake_tools(external)
+        repo_bin = Path(s.repo.path, "candidate-bin")
+        repo_bin.mkdir()
+        for tool in ("lean", "lake"):
+            (repo_bin / tool).symlink_to(external / tool)
+        ok = True
+        for label, target in (("bin 指向仓库，两个工具指向包外", repo_bin),
+                              ("bin 指向仓库外但不在 prefix 内", external)):
+            elan = Path(s.workdir("S101-bin-elan"))
+            (prefix_at(elan) / "bin").symlink_to(target)
+            ok = rejected(label, elan=elan, step=auditor) and ok
+        elan = Path(s.workdir("S101-bad-bin-name"))
+        prefix = prefix_at(elan)
+        bad_bin = prefix / "bad:bin"
+        fake_tools(bad_bin)
+        (prefix / "bin").symlink_to(bad_bin)
+        ok = rejected("bin 实际路径含冒号", elan=elan, step=auditor) and ok
+        elan = Path(s.workdir("S101-workdir-elan"))
+        prefix = prefix_at(elan)
+        fake_tools(prefix / "bin")
+        ok = rejected("prefix 包含 --workdir", elan=elan, workdir=str(prefix / "work"), step=auditor) and ok
+        packages = Path(s.workdir("S101-packages"))
+        elan = packages / "elan"
+        fake_tools(prefix_at(elan) / "bin")
+        ok = rejected("prefix 位于 --packages，清单不合成 .hash", elan=elan, packages=str(packages),
+                      step=auditor) and ok
+        fixture = dependency_fixture(str(packages / "batteries"), {
+            "lakefile.toml": b'name = "batteries"\n', "Batteries.lean": b"module\n",
+            "seed": b"fixture", "seed.trace": json.dumps({"outputs": "0" * 16 + ".art"}).encode(),
+        })
+        return rejected("prefix 位于 --packages，第 2 步合成 .hash", elan=elan, packages=str(packages),
+                        step=fetch, head=dependency_head(fixture)) and ok
+
+    @case("S102")
+    def _():
+        ok = True
+        for object_format in ("sha1", "sha256"):  # DevSkim: ignore DS126858 Git 仓库测试格式
+            packages = Path(s.workdir("S102-" + object_format))
+            pkg = packages / "batteries"
+            module = "Batteries.Stub"
+            pin = dependency_fixture(str(pkg), {
+                "lakefile.toml": b'name = "batteries"\n[[lean_lib]]\nname = "Batteries"\n',
+                "Batteries/Stub.lean": b"module\n", "Batteries-a": b"sort before Batteries/",
+            }, object_format=object_format)
+            dependency_build(pkg, module)
+            dependency_git(pkg, "update-index", "--split-index")
+            gitdir = pkg / ".git"
+            assert list(gitdir.glob("sharedindex.*"))
+            repo = Repo.__new__(Repo)
+            repo.path = pkg
+            history = repo.commit({"old.txt": b"old history"})
+            root = dependency_git(pkg, "rev-parse", "HEAD^{tree}").strip().decode()
+            old_tree = dependency_git(pkg, "rev-parse", f"{history}^{{tree}}").strip().decode()
+            old_blob = dependency_git(pkg, "rev-parse", f"{history}:old.txt").strip().decode()
+            dependency_git(pkg, "branch", "other-branch", history)
+            objects = {root + " tree", pin["rev"] + " commit"}
+            missing = {history, old_tree, old_blob}
+            for row in dependency_git(pkg, "ls-tree", "-r", "-t", "HEAD").splitlines():
+                _, kind, oid = row.split(b"\t", 1)[0].decode().split()
+                if kind == "tree":
+                    objects.add(oid + " tree")
+                else:
+                    missing.add(oid)
+            assert all((gitdir / "objects" / oid[:2] / oid[2:]).is_file() for oid in missing)
+            paths = sorted(dependency_git(pkg, "ls-files", "-z").decode().split("\0")[:-1])
+            r = r19_shape("S102-split-index", str(packages), pin, module, mode="package-git-stub", full=True,
+                          env={"FM_SELFTEST_PACKAGE_OBJECTS": json.dumps([sorted(objects), sorted(missing), paths])})
+            observed = set(re.findall(r"^FM LOG package-view (.+)$", r["err"], re.M))
+            ok = check(f"S102 {object_format} split-index：独立 v2、只保留钉选提交与树，Lake 七步全绿",
+                       r["rc"] == 0 and {"cache-env", "cache-query", "shape", "build", "env"} <= observed, r) and ok
+        return ok
+
+    @case("S103")
+    def _():
+        packages = s.workdir("S103-packages")
+        pkg = Path(packages, "batteries")
+        pin = dependency_fixture(str(pkg), {
+            "lakefile.toml": b'name = "batteries"\nbuildDir = "out"\n[[lean_lib]]\nname = "Batteries"\n',
+            "Batteries.lean": b"module\n", ".gitignore": b"/out/\n",
+        })
+        subprocess.run(["lake", "--no-cache", "build", "+Batteries"], cwd=pkg, check=True, capture_output=True)
+        assert (pkg / "out/build/lib/lean/Batteries.olean").is_file() or (pkg / "out/lib/lean/Batteries.olean").is_file()
+        r = r19_shape("S103-hidden-cache", packages, pin, "Batteries", source=b"module\n")
+        ok = check("S103 直接依赖只在被忽略的外置缓存有 .olean；候选未导入也报 PACKAGES",
+                   shape_cache_fault(r, "缺预编译 .olean", lake=False), r)
+
+        packages, pkg, _, module, pin, olean = r19_cache("S103-link", extra_files={".gitignore": b"/hidden/\n"})
+        hidden = Path(pkg, "hidden", "Only.olean")
+        hidden.parent.mkdir()
+        Path(olean).rename(hidden)
+        Path(olean).symlink_to(os.path.relpath(hidden, Path(olean).parent))
+        r = r19_shape("S103-link-hidden", packages, pin, module, source=b"module\n")
+        return check("S103 缓存目录可见，但唯一 .olean 链接的目标被排除",
+                     shape_cache_fault(r, "缺预编译 .olean", lake=False), r) and ok
+
+    @case("S104")
+    def _():
+        r = s.run("S104-extra-deep-dir", lite_green, lite=True, mode="extra-deep-dir")
+        return check("S104 第 6 步表外目录的后代路径超 4096 B，只对父目录报 EXTRA_ARTIFACT",
+                     r["rc"] == 1 and not r["faults"] and last_step(r) == "build" and
+                     r["pairs"] == {("EXTRA_ARTIFACT", "formal_math/.lake/stray-dir")}, r)
 
     @case("S81")
     def _():
@@ -5021,7 +5202,7 @@ def _elab_consistency(s, work, ctx):
         ignores = runner["check_package_links"](host)
         project = runner["package_project"](host, subdir)
         cache_rel = runner["package_cache_relative"](host, project)
-        tracked = runner["check_package_revision"](ctx, host, rev, ignores, cache_rel)
+        tracked, _, _ = runner["check_package_revision"](ctx, host, rev, ignores, cache_rel)
         ctx.package_sidecars[name] = sidecars = runner["package_sidecars"](ctx, host, tracked)
         ctx.package_views[name] = runner["package_view"](host, tracked, cache_rel, sidecars)
         sources, dynamic = runner["package_source_layout"](ctx, project, host, config)
@@ -5327,7 +5508,7 @@ MUTANTS = [
     ("经 PATH 询问 Lean prefix，可能启动 Elan 代理", RUNNER,
      [("    ctx.prefix = getattr(ctx, \"package_hash_prefix\", None)\n"
        "    if ctx.prefix is None:\n"
-       "        ctx.prefix = resolve_toolchain(toolchain, ctx.repo_paths)",
+       "        ctx.prefix = resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages, ctx.workdir))",
        '    probe = call(["lean", "--print-prefix"], 60, "TOOLCHAIN", "toolchain", cwd=pkg)\n'
        '    if probe.returncode:\n'
        '        raise Fault("TOOLCHAIN", "lean", "定位失败")\n'
@@ -5380,9 +5561,11 @@ MUTANTS = [
        '[*libs, "--", *(x for rel, mod in files.items() for x in (mod, rel))]')], "S49"),
     ("环境层把模块放回 argv", RUNNER, [('*manifest_args(ctx, "env", ctx.modules)', '*ctx.modules')], "S49"),
     ("版本探针执行前不检查仓库重叠", RUNNER,
-     [("overlaps_repo(prefix, lean, lake) or ", ""), ('overlaps_repo(candidate, os.path.join(folder, "lake")) or ', "")],
+     [("if overlaps_forbidden(prefix, bin_dir, lean, lake):", "if False:"),
+      ('overlaps_forbidden(folder, candidate, os.path.join(folder, "lake")) or ', "")],
      "S50"),
-    ("接受不可编码的工具链前缀", RUNNER, [(" or bad_search_path(os.path.realpath(prefix))", "")], "S50"),
+    ("接受不可编码的工具链前缀", RUNNER,
+     [("if bad_search_path(real_prefix) or bad_search_path(real_bin):", "if False:")], "S50"),
     ("传递闭包漏查回到源模块之后的真实可达目标", RUNNER,
      [("if target_found is None and returns_to_source and dst != module:", "if False:")], "U3"),
     ("头部无宿主工作量上限", RUNNER, [("self.steps > CLOSURE_MAX_STEPS or ", "")], "S51"),
@@ -5501,7 +5684,8 @@ MUTANTS = [
      [('if not has_package_file(path, ".lean", config=config, boundary=boundary,\n'
        '                            visible=lambda p: visible_package_source(ctx, p)):', "if False:")], "S69"),
     ("R13 不核对直接依赖的 .olean", RUNNER,
-     [('if any(pkg == name and has_package_file(cache, ".olean", boundary=os.path.join(ctx.packages, name))\n'
+     [('if any(pkg == name and cache in visible_direct and has_package_file(\n'
+       '                    cache, ".olean", boundary=os.path.join(ctx.packages, name), visible=visible)\n'
        '                   for cache, pkg in caches.items()):', "if True:")], "S69"),
     ("R13 允许依赖包符号链接", RUNNER,
      [('if not os.path.isdir(path) or os.path.islink(path):', 'if not os.path.isdir(path):'),
@@ -5568,7 +5752,8 @@ MUTANTS = [
     ("R19 第 5 步不核验 Lake trace", RUNNER,
      [("verified = verify_shape_cache(ctx, libraries, remaining)", "verified = {}")], "S82a"),
     ("R19 不拒绝依赖工作树脏文件", RUNNER,
-     [('            check_package_blob(path, name, mode, oid)\n', '            pass\n'),
+     [('            stats[name] = check_package_blob(path, name, mode, oid)\n',
+       '            stats[name] = os.lstat(os.path.join(os.fsencode(path), name))\n'),
       ('    if changes:\n        raise Fault("PACKAGES"', '    if False:\n        raise Fault("PACKAGES"')], "S82b"),
     ("R19 只查 Lake trace，不核验 .olean 头", RUNNER,
      [('check_olean_header(real, ctx.toolchain_version.encode("ascii"), githash)', 'pass')], "S82c"),
@@ -5648,7 +5833,8 @@ MUTANTS = [
      [('def package_binds(ctx, mount_root):\n', 'def package_binds(ctx, mount_root):\n'
        '    return [("--ro-bind", ctx.packages, mount_root)]\n')], "S89"),
     ("R21 复用宿主 Git 配置与元数据", RUNNER,
-     [('("--ro-bind", stub, mount + "/.git"),', '("--ro-bind", os.path.join(host, ".git"), mount + "/.git"),')], "S89"),
+     [('binds.append(("--ro-bind", stub, mount + "/.git"))',
+       'binds.append(("--ro-bind", os.path.join(host, ".git"), mount + "/.git"))')], "S89"),
     ("R21 清单 URL 可以插入控制字符", RUNNER,
      [(' or any(unicodedata.category(c) == "Cc" for c in url)', '')], "S89"),
     ("R21 运行器不取依赖共享锁", RUNNER,
@@ -5689,8 +5875,9 @@ MUTANTS = [
     ("R22 不拒绝与系统挂载重叠的依赖目录", RUNNER,
      [('    check_package_overlap(ctx, (*SYSTEM_MOUNT_ROOTS, *ctx.repo_paths, ctx.workdir))',
        '    check_package_overlap(ctx, (*ctx.repo_paths, ctx.workdir))')], "S94"),
-    ("R22 不拒绝与工具链前缀重叠的依赖目录", RUNNER,
-     [('    check_package_overlap(ctx, (ctx.prefix,))\n', '')], "S94"),
+    ("R24 第 3 步探针不拒绝工具链与依赖目录重叠", RUNNER,
+     [('resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages, ctx.workdir))',
+       'resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.workdir))')], "S94,S101"),
     ("R22 只核验直接外部导入的 Lake 路径与快照", RUNNER,
      [('    targets = shape_cache_targets(ctx, modules, remaining)',
        '    targets = {target: path for target, path in shape_cache_targets(ctx, modules, remaining).items()\n'
@@ -5745,6 +5932,34 @@ MUTANTS = [
     ("R23 分组清单重复携带完整核验映射", RUNNER,
      [('shape_manifest(libs, [(mod, rel) for rel, mod in files.items()]))]',
        '{**shape_manifest(libs, [(mod, rel) for rel, mod in files.items()]), "verified": verified})]')], "S100"),
+    ("R24 第 2 步合成 .hash 的探针漏查依赖和工作目录", RUNNER,
+     [('pin, (*ctx.repo_paths, ctx.packages, ctx.workdir))', 'pin, ctx.repo_paths)')], "S101"),
+    ("R24 第 3 步探针漏查工作目录", RUNNER,
+     [('resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages, ctx.workdir))',
+       'resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages))')], "S101"),
+    ("R24 允许 bin 不在工具链内，或经 bin 间接访问仓库", RUNNER,
+     [('if real_bin == real_prefix or not inside(real_bin, real_prefix):', 'if False:'),
+      ('overlaps_forbidden(prefix, bin_dir, lean, lake)', 'overlaps_forbidden(prefix, lean, lake)')], "S101"),
+    ("R24 允许 bin 实际路径含冒号", RUNNER,
+     [('bad_search_path(real_prefix) or bad_search_path(real_bin)', 'bad_search_path(real_prefix)')], "S101"),
+    ("R24 重新挂载宿主 Git 对象库", RUNNER,
+     [('        binds.append(("--ro-bind", stub, mount + "/.git"))',
+       '        binds.append(("--ro-bind", stub, mount + "/.git"))\n'
+       '        binds.append(("--ro-bind", os.path.join(host, ".git", "objects"), mount + "/.git/objects"))')],
+     "S102"),
+    ("R24 用宿主索引替代独立 Git v2 索引", RUNNER,
+     [('        binds.append(("--ro-bind", stub, mount + "/.git"))',
+       '        binds.append(("--ro-bind", stub, mount + "/.git"))\n'
+       '        binds.append(("--ro-bind", os.path.join(host, ".git", "index"), mount + "/.git/index"))')],
+     "S102"),
+    ("R24 重建的只读链接不保留 Git 索引有效位", RUNNER,
+     [('min(len(name), 0xFFF) | (0x8000 if replayed_link else 0)', 'min(len(name), 0xFFF)')], "S78d"),
+    ("R24 直接依赖缓存仍扫描宿主不可见路径", RUNNER,
+     [('pkg == name and cache in visible_direct and has_package_file(', 'pkg == name and has_package_file('),
+      ('cache, ".olean", boundary=os.path.join(ctx.packages, name), visible=visible)',
+       'cache, ".olean", boundary=os.path.join(ctx.packages, name))')], "S103"),
+    ("R24 导出递归表外目录", RUNNER,
+     [('in walk(fd, descend=allowed_dir):', 'in walk(fd):')], "S104"),
 ]
 
 
