@@ -433,19 +433,125 @@ private def cachedOLean (search : SearchPath) (mod : Name) : IO (Option System.F
 
 private def toolchainRoots : List Name := [`Init, `Std, `Lean, `Lake]
 
-private def checkResolved (sysroot : String) (checkExternal : String → String → IO Unit)
-    (mod : Name) (path : System.FilePath) : IO String := do
+private structure VerifiedModule where
+  path : String
+  files : Std.HashMap String String
+
+private def artifactSuffixes : List String :=
+  [".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig"]
+
+private def companionSuffixes : List String :=
+  [".olean.private", ".olean.server", ".ir", ".ir.sig"]
+
+private def isSha256Hex (s : String) : Bool :=
+  s.utf8ByteSize == 64 && s.toList.all fun c => ('0' ≤ c && c ≤ '9') || ('a' ≤ c && c ≤ 'f')
+
+/-- 纯 Lean FIPS 180-4 SHA-256（供核验清单比对主 `.olean` 与全部伴生产物的内容摘要，纯寄存器尾递归无热路径装箱）。 -/
+private def sha256K : Array UInt32 := #[
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]
+
+@[inline] private def rotr32 (x n : UInt32) : UInt32 :=
+  (x >>> n) ||| (x <<< (32 - n))
+
+@[inline] private def readBE32 (b : ByteArray) (i : USize) : UInt32 :=
+  (b.get! i.toNat).toUInt32 <<< 24 |||
+  (b.get! (i + 1).toNat).toUInt32 <<< 16 |||
+  (b.get! (i + 2).toNat).toUInt32 <<< 8 |||
+  (b.get! (i + 3).toNat).toUInt32
+
+@[inline] private def sha256StepW (w0 w1 w9 w14 : UInt32) : UInt32 :=
+  let s0 := rotr32 w1 7 ^^^ rotr32 w1 18 ^^^ (w1 >>> 3)
+  let s1 := rotr32 w14 17 ^^^ rotr32 w14 19 ^^^ (w14 >>> 10)
+  w0 + s0 + w9 + s1
+
+private partial def sha256Compress (i : USize)
+    (a b c d e f g h : UInt32)
+    (w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 : UInt32)
+    (msg : ByteArray) (off stop : USize)
+    (h0 h1 h2 h3 h4 h5 h6 h7 : UInt32) : ByteArray :=
+  if i == 64 then
+    let h0 := h0 + a; let h1 := h1 + b; let h2 := h2 + c; let h3 := h3 + d
+    let h4 := h4 + e; let h5 := h5 + f; let h6 := h6 + g; let h7 := h7 + h
+    let off := off + 64
+    if off >= stop then
+      let pushU32 (arr : ByteArray) (x : UInt32) : ByteArray :=
+        arr.push ((x >>> 24) &&& 0xff).toUInt8
+           |>.push ((x >>> 16) &&& 0xff).toUInt8
+           |>.push ((x >>> 8) &&& 0xff).toUInt8
+           |>.push (x &&& 0xff).toUInt8
+      pushU32 (pushU32 (pushU32 (pushU32 (pushU32 (pushU32 (pushU32
+        (pushU32 (ByteArray.emptyWithCapacity 32) h0) h1) h2) h3) h4) h5) h6) h7
+    else
+      sha256Compress 0 h0 h1 h2 h3 h4 h5 h6 h7
+        (readBE32 msg off) (readBE32 msg (off + 4)) (readBE32 msg (off + 8)) (readBE32 msg (off + 12))
+        (readBE32 msg (off + 16)) (readBE32 msg (off + 20)) (readBE32 msg (off + 24)) (readBE32 msg (off + 28))
+        (readBE32 msg (off + 32)) (readBE32 msg (off + 36)) (readBE32 msg (off + 40)) (readBE32 msg (off + 44))
+        (readBE32 msg (off + 48)) (readBE32 msg (off + 52)) (readBE32 msg (off + 56)) (readBE32 msg (off + 60))
+        msg off stop h0 h1 h2 h3 h4 h5 h6 h7
+  else
+    let k := sha256K[i.toNat]!
+    let s1 := rotr32 e 6 ^^^ rotr32 e 11 ^^^ rotr32 e 25
+    let ch := (e &&& f) ^^^ ((~~~e) &&& g)
+    let t1 := h + s1 + ch + k + w0
+    let s0 := rotr32 a 2 ^^^ rotr32 a 13 ^^^ rotr32 a 22
+    let maj := (a &&& b) ^^^ (a &&& c) ^^^ (b &&& c)
+    let t2 := s0 + maj
+    let wn := sha256StepW w0 w1 w9 w14
+    sha256Compress (i + 1) (t1 + t2) a b c (d + t1) e f g
+      w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 wn
+      msg off stop h0 h1 h2 h3 h4 h5 h6 h7
+
+private def sha256Hex (data : ByteArray) : String := Id.run do
+  let bitLen : UInt64 := data.size.toUInt64 * 8
+  let mut msg := data.push 0x80
+  while msg.size % 64 != 56 do
+    msg := msg.push 0
+  for shift in [56, 48, 40, 32, 24, 16, 8, 0] do
+    msg := msg.push ((bitLen >>> shift.toUInt64) &&& 0xff).toUInt8
+  let stop := msg.size.toUSize
+  let h0 : UInt32 := 0x6a09e667; let h1 : UInt32 := 0xbb67ae85
+  let h2 : UInt32 := 0x3c6ef372; let h3 : UInt32 := 0xa54ff53a
+  let h4 : UInt32 := 0x510e527f; let h5 : UInt32 := 0x9b05688c
+  let h6 : UInt32 := 0x1f83d9ab; let h7 : UInt32 := 0x5be0cd19
+  let digest := sha256Compress 0 h0 h1 h2 h3 h4 h5 h6 h7
+    (readBE32 msg 0) (readBE32 msg 4) (readBE32 msg 8) (readBE32 msg 12)
+    (readBE32 msg 16) (readBE32 msg 20) (readBE32 msg 24) (readBE32 msg 28)
+    (readBE32 msg 32) (readBE32 msg 36) (readBE32 msg 40) (readBE32 msg 44)
+    (readBE32 msg 48) (readBE32 msg 52) (readBE32 msg 56) (readBE32 msg 60)
+    msg 0 stop h0 h1 h2 h3 h4 h5 h6 h7
+  let hex (n : UInt8) : Char := if n < 10 then Char.ofNat (48 + n.toNat) else Char.ofNat (87 + n.toNat)
+  let mut out : Array Char := Array.mkEmpty 64
+  for i in [:32] do
+    let b := digest.get! i
+    out := out.push (hex (b >>> 4)) |>.push (hex (b &&& 0xf))
+  return String.ofList out.toList
+
+private def checkResolved (sysroot : String)
+    (checkExternal : String → String → IO (Option (Std.HashMap String String)))
+    (mod : Name) (path : System.FilePath) : IO (String × Option (Std.HashMap String String)) := do
   let real := (← IO.FS.realPath path).toString
   if toolchainRoots.contains mod.getRoot then
     unless real.startsWith (sysroot ++ "/") do
       throw (IO.userError s!"工具链模块 {mod} 的缓存不在 LEAN_SYSROOT：{real}")
+    return (real, none)
   else
-    checkExternal mod.toString real
-  return real
+    let files ← checkExternal mod.toString real
+    return (real, files)
 
-private def expectVerified (verified : Std.HashMap String String) (lib real : String) : IO Unit := do
-  unless verified[lib]? == some real do
-    throw (IO.userError s!"非工具链模块 {lib} 的缓存未经本轮 Lake 核验：{real}")
+private def expectVerified (verified : Std.HashMap String VerifiedModule) (lib real : String) :
+    IO (Option (Std.HashMap String String)) := do
+  let some entry := verified[lib]?
+    | throw (IO.userError s!"非工具链模块 {lib} 的缓存未经本轮 Lake 核验：{real}")
+  unless entry.path == real do
+    throw (IO.userError s!"非工具链模块 {lib} 的缓存路径与核验清单不符：{real}")
+  return some entry.files
 
 private def oleanHeader : ByteArray := Id.run do
   let padded (s : String) (width : Nat) :=
@@ -457,31 +563,56 @@ private def checkModuleHeader (path : System.FilePath) : IO Unit := do
   unless (← handle.read oleanHeader.size.toUSize).data == oleanHeader.data do
     throw (IO.userError s!"预编译产物魔数、Lean 版本或 githash 与工具链不符：{path}")
 
-/-- 启用初始化器与环境扩展时会连带读取伴生产物，须与已核验主 `.olean` 同茎同目录且版本一致。 -/
-private def companionSuffixes : List String :=
-  [".olean.private", ".olean.server", ".ir", ".ir.sig"]
+private def checkArtifactBytes (path : System.FilePath) (want : String) (label : String) : IO Unit := do
+  let bytes ← IO.FS.readBinFile path
+  unless bytes.size >= oleanHeader.size && (bytes.extract 0 oleanHeader.size).data == oleanHeader.data do
+    throw (IO.userError s!"预编译产物魔数、Lean 版本或 githash 与工具链不符：{path}")
+  unless sha256Hex bytes == want do
+    throw (IO.userError s!"{label}内容摘要与核验清单不符：{path}")
 
-private def checkCompanions (path : System.FilePath) (real : String) : IO Unit := do
+/-- 启用初始化器与环境扩展前，核验主 `.olean` 及全部伴生产物（`.olean.private`、`.olean.server`、`.ir`、`.ir.sig`）
+    的路径一致性、工具链头，以及对外部模块而言与受信核验清单逐文件的精确存在集合与 SHA-256 摘要。 -/
+private def checkModuleArtifacts (path : System.FilePath) (real : String)
+    (expectedFiles : Option (Std.HashMap String String)) : IO Unit := do
   let some stem := path.toString.dropSuffix? ".olean"
     | throw (IO.userError s!"预编译模块路径不以 .olean 结尾：{path}")
   let some realStem := real.dropSuffix? ".olean"
     | throw (IO.userError s!"预编译模块真实路径不以 .olean 结尾：{real}")
   let stem := stem.toString
   let realStem := realStem.toString
+  match expectedFiles with
+  | some files =>
+    let some want := files[".olean"]?
+      | throw (IO.userError s!"核验清单缺少主 .olean 摘要：{path}")
+    checkArtifactBytes path want "主 .olean "
+  | none =>
+    checkModuleHeader path
   for suf in companionSuffixes do
     let compPath := System.FilePath.mk (stem ++ suf)
-    if let some metadata ← metadataIfPresent compPath then
+    match ← metadataIfPresent compPath with
+    | some metadata =>
       unless metadata.type == .file do
         throw (IO.userError s!"伴生产物不是普通文件：{compPath}")
       let compReal := (← IO.FS.realPath compPath).toString
       unless compReal == realStem ++ suf do
         throw (IO.userError s!"伴生产物 {compPath} 解析为 {compReal}，与主产物 {real} 不一致")
-      checkModuleHeader compPath
+      match expectedFiles with
+      | some files =>
+        let some want := files[suf]?
+          | throw (IO.userError s!"伴生产物未经核验清单登记：{compPath}")
+        checkArtifactBytes compPath want "伴生产物"
+      | none =>
+        checkModuleHeader compPath
+    | none =>
+      if let some files := expectedFiles then
+        if files.contains suf then
+          throw (IO.userError s!"核验清单登记的伴生产物缺失：{compPath}")
 
 /-- 只读取主 .olean 的导入表并核验全部伴生产物；不导入环境、不运行初始化器。
     传递层保守遍历所有公开、私有与 meta 边，覆盖形状解析及后续构建的加载级别。 -/
 private def walkClosure (search : SearchPath) (sysroot : String)
-    (checkExternal : String → String → IO Unit) (libs : List String) (allowMissingEntry : Bool)
+    (checkExternal : String → String → IO (Option (Std.HashMap String String)))
+    (libs : List String) (allowMissingEntry : Bool)
     (visit : Name → System.FilePath → String → IO Unit) : IO Unit := do
   let mut todo := #[((`Init : Name), true)] ++ libs.toArray.map (fun lib => (lib.toName, !allowMissingEntry))
   let mut seen : NameHashSet := {}
@@ -494,10 +625,9 @@ private def walkClosure (search : SearchPath) (sysroot : String)
       throw (IO.userError s!"包内模块 {mod} 不能作为外部缓存模块加载")
     let some path ← cachedOLean search mod
       | if required then throw (IO.userError s!"传递导入 {mod} 缺少预编译 .olean") else continue
-    let real ← checkResolved sysroot checkExternal mod path
+    let (real, expectedFiles) ← checkResolved sysroot checkExternal mod path
     visit mod path real
-    checkModuleHeader path
-    checkCompanions path real
+    checkModuleArtifacts path real expectedFiles
     let (data, _) ← Lean.readModuleData path
     seen := seen.insert mod
     for imp in data.imports do
@@ -505,7 +635,7 @@ private def walkClosure (search : SearchPath) (sysroot : String)
         todo := todo.push (imp.module, true)
 
 private def libraryMissing (search sources : SearchPath) (sysroot : String)
-    (verified : Std.HashMap String String) (lib : String) : IO Bool := do
+    (verified : Std.HashMap String VerifiedModule) (lib : String) : IO Bool := do
   let mod := lib.toName
   if FM.packageRoots.contains mod.getRoot then
     return true
@@ -551,9 +681,10 @@ public def closure (args : List String) : IO UInt32 := do
   let result ← (do
     let search ← searchPathRef.get
     let sysroot := (← IO.FS.realPath (← Lean.findSysroot)).toString
-    walkClosure search sysroot (fun lib real =>
+    walkClosure search sysroot (fun lib real => do
       unless caches.any (fun root => real.startsWith (root ++ "/")) do
-        throw (IO.userError s!"非工具链模块 {lib} 的缓存不在 Lake 缓存目录：{real}"))
+        throw (IO.userError s!"非工具链模块 {lib} 的缓存不在 Lake 缓存目录：{real}")
+      return none)
       libs true (fun mod path real => rows.modify (·.push (Json.arr #[
         toJson "module", toJson mod.toString, toJson path.toString, toJson real])))).toBaseIO
   if let .error err := result then return ← packagesFault err "shape-closure"
@@ -578,13 +709,24 @@ public unsafe def shape (args : List String) : IO UInt32 := do
       let .ok files := value.getObjVal? "files" | throw bad
       unless obj.toList.length == 2 do throw bad
       let libs := (← FM.manifestStrings libs).toList
-      let badPaths := IO.userError "形状核验清单必须由非空模块名映射到绝对路径"
-      let .ok paths := (← FM.readManifest shared).getObj? | throw badPaths
-      let mut verified : Std.HashMap String String := {}
-      for (name, json) in paths.toList do
-        let .ok path := json.getStr? | throw badPaths
-        unless !name.isEmpty && path.startsWith "/" do throw badPaths
-        verified := verified.insert name path
+      let badPaths := IO.userError "形状核验清单必须由非空模块名映射到 {path, files}（含主 .olean 与伴生产物 SHA-256 摘要）"
+      let .ok entries := (← FM.readManifest shared).getObj? | throw badPaths
+      let mut verified : Std.HashMap String VerifiedModule := {}
+      for (name, json) in entries.toList do
+        let .ok entryObj := json.getObj? | throw badPaths
+        let .ok pathJson := json.getObjVal? "path" | throw badPaths
+        let .ok filesJson := json.getObjVal? "files" | throw badPaths
+        let .ok path := pathJson.getStr? | throw badPaths
+        let .ok filesObj := filesJson.getObj? | throw badPaths
+        unless !name.isEmpty && entryObj.toList.length == 2 && path.startsWith "/" && path.endsWith ".olean" do
+          throw badPaths
+        let mut digestMap : Std.HashMap String String := {}
+        for (suf, dJson) in filesObj.toList do
+          let .ok digest := dJson.getStr? | throw badPaths
+          unless artifactSuffixes.contains suf && isSha256Hex digest do throw badPaths
+          digestMap := digestMap.insert suf digest
+        unless digestMap.contains ".olean" do throw badPaths
+        verified := verified.insert name { path, files := digestMap }
       pure (libs, ← FM.manifestFiles files, verified)
     | _ => do
       if args.contains "--manifest" || args.contains "--verified" then

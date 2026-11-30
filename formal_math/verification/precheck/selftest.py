@@ -578,6 +578,10 @@ def build(tmp):
     # 缺失完整 SHA 但存在同名分支时，不得静默解析到该分支指向的另一提交。
     repo.missing_sha = "1" * 40
     git(repo.path, "update-ref", "refs/heads/" + repo.missing_sha, green)
+    # 仓库级短名（如 ORIG_HEAD）与 refs/heads/ORIG_HEAD 共存时：短名被拒，完整 refs/ 引用明确指向分支。
+    with open(os.path.join(repo.path, b".git", b"ORIG_HEAD"), "wb") as f:
+        f.write(base.encode() + b"\n")
+    git(repo.path, "update-ref", "refs/heads/ORIG_HEAD", green)
     # 根树中的非受管目录条目指向 blob 时仍应报 TREE_FORM，且不读非受管子树正文。
     repo.bad_root_dir = repo.commit(apply(BASE, root_edit(b"rust", (b"40000", b"not a tree\n"))), base)
     repo.corrupt = os.path.join(os.path.dirname(repo.path), b"corrupt")
@@ -754,6 +758,19 @@ if "merge-base" in argv:
 
     repo.huge_mid_guard = forbid_bodies("huge-intermediate", [repo.huge_mid])
     repo.merge_guard = forbid_bodies("merge-budget", [sibling, green])
+    # 提交头中的 tree / parent OID 为大写十六进制时，root_tree 与 is_ancestor 均接受并统一按小写比对。
+    upper_body = (b"tree " + root.upper() + b"\nparent " + base.encode().upper() +
+                  b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000\n\nupper-oid\n")
+    repo.upper_head = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
+                          "--stdin", data=upper_body).strip().decode()
+    # 候选提交中路径已超长（全长 > 1024 或单段 > 255）的目录在入队前剪枝，不读其子树正文。
+    long_dir_path = F + b"verification/" + b"/".join([b"a" * 250] * 4)
+    repo.pruned_head = repo.commit(apply(BASE, {long_dir_path + b"/Inner/x.lean": X}), base)
+    pruned_tree = git(repo.path, "rev-parse", repo.pruned_head + ":" + long_dir_path.decode()).strip().decode()
+    long_seg_dir = F + b"verification/" + b"s" * 256
+    repo.pruned_seg_head = repo.commit(apply(BASE, {long_seg_dir + b"/Inner/x.lean": X}), base)
+    pruned_seg_tree = git(repo.path, "rev-parse", repo.pruned_seg_head + ":" + long_seg_dir.decode()).strip().decode()
+    repo.pruned_guard = forbid_bodies("pruned-long-dir", [pruned_tree, pruned_seg_tree])
     chain_cur = base
     for step in range(6):
         chain_cur = git(repo.path, "commit-tree", root, "-p", chain_cur, "-m", f"chain-{step}").strip().decode()
@@ -934,7 +951,8 @@ assert len(res) == len(oids)
     got = run(script, argv, env=repo.old_git)
     expect("R5 Git 2.29.9 被拒且不读取对象", got, 2, {"GIT_VERSION"}, b"old Git" not in got[2])
     expect("R8 直接引用可用", run(script, [r, "refs/heads/test-base", "HEAD", "proof/x"], env=repo.offline), 0, set())
-    expect("R8 不解引用附注标签", run(script, [r, base, "annotated", "proof/x"]), 2, {"BAD_REV"})
+    expect("R8 不解引用附注标签（短名）", run(script, [r, base, "annotated", "proof/x"]), 2, {"BAD_REV"})
+    expect("R8 不解引用附注标签（完整引用）", run(script, [r, base, "refs/tags/annotated", "proof/x"]), 2, {"BAD_REV"})
     expect("R8 解析前拒绝历史表达式", run(script, [r, base, "HEAD~1", "proof/x"], env=repo.offline), 2, {"BAD_REV"})
     expect("R30 拒绝 git describe 形式", run(script, [r, base, repo.describe_rev, "proof/x"]), 2, {"BAD_REV"})
     expect("R30 拒绝 refs/ 前缀伪造的 git describe",
@@ -943,6 +961,22 @@ assert len(res) == len(oids)
     expect("R30 完整引用名消除歧义",
            run(script, [r, "refs/heads/ambig-ref", "refs/tags/ambig-ref", "proof/x"]), 0, set())
     expect("R30 拒绝十六进制分支名与对象前缀歧义", run(script, [r, base, green[:8], "proof/x"]), 2, {"BAD_REV"})
+    expect("R35 拒绝普通分支短名", run(script, [r, "test-base", green, "proof/x"]), 2, {"BAD_REV"})
+    expect("R35 拒绝仓库级短名 ORIG_HEAD", run(script, [r, base, "ORIG_HEAD", "proof/x"]), 2, {"BAD_REV"})
+    got = run(script, [r, base, "refs/heads/ORIG_HEAD", "proof/x"])
+    expect("R35 完整引用 refs/heads/ORIG_HEAD 解析到分支", got, 0, set(),
+           got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode())
+    got = run(script, [r, base.upper(), green.upper(), "proof/x"])
+    expect("R35 接受大写完整提交 OID 并规范为小写输出", got, 0, set(),
+           got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode())
+    expect("R35 接受提交头中的大写十六进制 tree 与 parent OID",
+           run(script, [r, base, repo.upper_head, "proof/x"]), 0, set())
+    expect("R35 候选超长全路径目录在入队前剪枝且不读子树正文",
+           run(script, ["--trusted-change-approved", r, base, repo.pruned_head, "infra/x"], env=repo.pruned_guard),
+           1, {"PATH_GRAMMAR"})
+    expect("R35 候选超长单段目录在入队前剪枝且不读子树正文",
+           run(script, ["--trusted-change-approved", r, base, repo.pruned_seg_head, "infra/x"], env=repo.pruned_guard),
+           1, {"PATH_GRAMMAR"})
     got = run(script, [repo.head_tag_branch, base, "HEAD", "proof/x"])
     expect("R31 分支 HEAD 不受 refs/tags/HEAD 劫持", got, 0, set(),
            got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode())
@@ -1097,8 +1131,8 @@ MUTANTS = [
      "    new = normative(repo, head, red, TreeBudget())\n    base_form = []\n"
      "    old = normative(repo, base, base_red, TreeBudget())\n    shape(new, red) if old != new else None\n"),
     ("对象类型核对先于形状检查（审阅 R3 探针 FILE-OBJ）",
-     "    if with_shape:\n        shape(tree, red)\n    file_objects(repo, tree, extra_dirs, red)\n",
-     "    file_objects(repo, tree, extra_dirs, red)\n    if with_shape:\n        shape(tree, red)\n"),
+     "    if with_shape:\n        shape(tree, red, pruned)\n    file_objects(repo, tree, extra_dirs, red)\n",
+     "    file_objects(repo, tree, extra_dirs, red)\n    if with_shape:\n        shape(tree, red, pruned)\n"),
     ("祖先目录的出现与消失进改动集合（审阅 R3-B2）", "if p not in ANCESTORS and old.get(p) != new.get(p)",
      "if old.get(p) != new.get(p)"),
     ("基线不核文件条目的对象类型（审阅 R3-B1）",
@@ -1123,31 +1157,41 @@ MUTANTS = [
     ("R8 先遍历历史、后检查提交大小", '    check_commits(repo, [base, head], bad_kind="BAD_REV")\n', ""),
     ("R8 读提交正文前不检查提交大小", "    check_commits(repo, [commit])\n", ""),
     ("R8 去掉提交大小上限", "if size > MAX_COMMIT_BYTES:", "if False:"),
-    ("R19 祖先 tree 不查 OID 长度", "if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):",
-     r'if not re.fullmatch(rb"[0-9a-f]+", tree_oid):'),
-    ("R19 祖先 tree 不查十六进制", "if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):",
+    ("R19 祖先 tree 不查 OID 长度", "if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):",
+     r'if not re.fullmatch(rb"[0-9a-fA-F]+", tree_oid):'),
+    ("R19 祖先 tree 不查十六进制", "if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):",
      "if len(tree_oid) != len(oid):"),
-    ("R19 遇到基线父提交立即放行", "                    parents.append(parent)\n",
-     "                    if parent == base:\n                        return True\n                    parents.append(parent)\n"),
+    ("R19 遇到基线父提交立即放行", "                    parents.append(parent.lower())\n",
+     "                    if parent.lower() == base:\n                        return True\n                    parents.append(parent.lower())\n"),
     ("R29 同批命中基线即提前返回，跳过后续提交校验", "                if base in parents:\n                    found = True\n",
      "                if base in parents:\n                    return True\n"),
     ("R29 允许非 infra 改动 ChanTest/Probe.lean",
      "            if not allowed(path, old.get(path), new.get(path), ROLES[role]) or (\n"
      "                    role != b\"infra\" and path in TRUSTED_FILES):",
      "            if not allowed(path, old.get(path), new.get(path), ROLES[role]):"),
-    ("R30 跳过短引用歧义检查", "    if len(found) > 1:", "    if False:"),
-    ("R30 对象名解析未先限定十六进制，放行 git describe",
-     "    if HEX_OID.fullmatch(rev):\n        oid = verify_rev(repo, rev)",
-     "    if True:\n        oid = verify_rev(repo, rev)"),
-    ("R30 跳过十六进制分支与对象前缀歧义检查",
-     "        if HEX_OID.fullmatch(rev):\n            _, disambig = git(repo, b\"rev-parse\", b\"--disambiguate=\" + rev)",
-     "        if False:\n            _, disambig = git(repo, b\"rev-parse\", b\"--disambiguate=\" + rev)"),
     ("R31 HEAD 回退到 rev-parse 短名解析",
      "    if rev == b\"HEAD\":\n        rc, out = git(repo, b\"symbolic-ref\", b\"--quiet\", b\"HEAD\", ok=(0, 1))",
-     "    if rev == b\"HEAD\":\n        oid = verify_rev(repo, rev)\n        if oid is None:\n            raise Fault(\"BAD_REV\", rev, \"解析不出提交\")\n        return oid\n        rc, out = git(repo, b\"symbolic-ref\", b\"--quiet\", b\"HEAD\", ok=(0, 1))"),
-    ("R32 缺失完整 SHA 放行同名分支",
-     "        if FULL_OID.fullmatch(rev):\n            raise Fault(\"BAD_REV\", rev, \"完整对象名与引用名存在歧义\")",
-     "        if False:\n            raise Fault(\"BAD_REV\", rev, \"完整对象名与引用名存在歧义\")"),
+     "    if rev == b\"HEAD\":\n        rc, out = git(repo, b\"rev-parse\", b\"--verify\", b\"--quiet\", b\"--end-of-options\", rev, ok=(0, 1))\n        if rc or not OID.fullmatch(out.strip()):\n            raise Fault(\"BAD_REV\", rev, \"解析不出提交\")\n        return out.strip()\n        rc, out = git(repo, b\"symbolic-ref\", b\"--quiet\", b\"HEAD\", ok=(0, 1))"),
+    ("R35 接受短引用名与缩写对象名（回退 rev-parse）",
+     "    if FULL_OID.fullmatch(rev):\n        return rev.lower()\n    raise Fault(\"BAD_REV\", rev, \"只接受 HEAD、refs/ 完整引用名或完整提交对象名\")",
+     "    if FULL_OID.fullmatch(rev):\n        return rev.lower()\n    rc, out = git(repo, b\"rev-parse\", b\"--verify\", b\"--quiet\", b\"--end-of-options\", rev, ok=(0, 1))\n    if rc == 0 and OID.fullmatch(out.strip()):\n        return out.strip()\n    raise Fault(\"BAD_REV\", rev, \"只接受 HEAD、refs/ 完整引用名或完整提交对象名\")"),
+    ("R35 缺失完整 SHA 未按 BAD_REV 报告",
+     "            if head == [oid, b\"missing\"]:\n"
+     "                raise Fault(missing_kind, oid, \"解析不出提交\" if missing_kind == \"BAD_REV\" else \"对象缺失\")",
+     "            if False:\n                pass"),
+    ("R35 候选超长全路径目录未在入队前剪枝",
+     "                            if prune_long and sub.startswith(FM) and (\n"
+     "                                    len(name) > MAX_SEGMENT_BYTES or len(sub) > MAX_REL_PATH_BYTES):",
+     "                            if False:"),
+    ("R35 候选超长单段目录未在入队前剪枝",
+     "len(name) > MAX_SEGMENT_BYTES or len(sub) > MAX_REL_PATH_BYTES",
+     "len(sub) > MAX_REL_PATH_BYTES"),
+    ("R35 提交头拒绝大写十六进制 parent OID",
+     "if end < 0 or len(parent) != len(oid) or not FULL_OID.fullmatch(parent):",
+     "if end < 0 or len(parent) != len(oid) or not OID.fullmatch(parent):"),
+    ("R35 根树头拒绝大写十六进制 tree OID",
+     "if not header.startswith(b\"tree \") or not header.endswith(b\"\\n\") or len(oid) != len(commit) or not FULL_OID.fullmatch(oid):",
+     "if not header.startswith(b\"tree \") or not header.endswith(b\"\\n\") or len(oid) != len(commit) or not OID.fullmatch(oid):"),
     ("R32 不检查已读树里的非受管目录对象类型",
      "                elif is_tree(mode):\n                    extra_dirs.append((sub, child))",
      "                elif False:\n                    extra_dirs.append((sub, child))"),
@@ -1170,7 +1214,8 @@ MUTANTS = [
     ("R18 去掉累计祖先提交数上限", "if total_commits > MAX_ANCESTOR_COMMITS:", "if False:"),
     ("R18 去掉累计祖先提交字节上限", "if total_bytes > MAX_ANCESTOR_BYTES:", "if False:"),
     ("R8 Git 不设 packedGitLimit", 'b"-c", b"core.packedGitLimit=256m", ', ""),
-    ("R8 解析提交名时提前读正文", 'b"--end-of-options", rev, ok=(0, 1)', 'b"--end-of-options", rev + b"^{commit}", ok=(0, 1)'),
+    ("R8 完整引用解引用附注标签", 'b"--format=%(objectname) %(refname)"',
+     'b"--format=%(if)%(*objectname)%(then)%(*objectname)%(else)%(objectname)%(end) %(refname)"'),
     *([("R8 Git 不经 prlimit", 'limited = sys.platform == "linux"', "limited = False")] if sys.platform == "linux" else []),
     *([("R9 Git 软限额抬高到硬限额", "(eff_soft, eff_hard)", "(eff_hard, eff_hard)")] if sys.platform == "linux" else []),
     ("R11 受管入口及祖先的大小写变体直接被过滤", "if exact is not None and sub != exact:", "if False:"),

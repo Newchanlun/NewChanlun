@@ -49,7 +49,6 @@ SEGMENT = re.compile(rb"[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*")
 MODULE = re.compile(rb"[A-Za-z][A-Za-z0-9_]*")
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 FULL_OID = re.compile(rb"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
-HEX_OID = re.compile(rb"[0-9a-fA-F]{4,64}")
 ENTRY = re.compile(rb"([0-7]{1,6}) ([^\0/]+)\0")
 GIT_ENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "GIT_NO_REPLACE_OBJECTS": "1",
            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_GRAFT_FILE": os.devnull,
@@ -138,17 +137,11 @@ def lookup_refs(repo, candidates):
     return found
 
 
-def verify_rev(repo, rev):
-    rc, out = git(repo, b"rev-parse", b"--verify", b"--quiet", b"--end-of-options", rev, ok=(0, 1))
-    if rc or not OID.fullmatch(out.strip()):
-        return None
-    return out.strip()
-
-
 def resolve(repo, rev):
-    # 解引用表达式（包括 Git ^{commit}）会读取对象正文或走历史；此处把直接引用与对象名分开解析。
+    # 只接收 HEAD、完整引用名（refs/...）或完整提交对象名（40/64 位十六进制，不区分大小写）。
+    # 拒绝一切短引用名（含 ORIG_HEAD 等仓库级短名）、缩写对象名、git describe 与解引用表达式。
     if re.search(rb"[\^~:\x00-\x20\x7f*?\[\\]|@\{|\.\.", rev):
-        raise Fault("BAD_REV", rev, "要求直接指向提交的引用或对象名")
+        raise Fault("BAD_REV", rev, "只接受 HEAD、refs/ 完整引用名或完整提交对象名")
     if rev == b"HEAD":
         rc, out = git(repo, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
         if rc == 0:
@@ -166,24 +159,9 @@ def resolve(repo, rev):
         if rev not in found:
             raise Fault("BAD_REV", rev, "解析不出提交")
         return found[rev]
-    candidates = (b"refs/" + rev, b"refs/tags/" + rev, b"refs/heads/" + rev,
-                  b"refs/remotes/" + rev, b"refs/remotes/" + rev + b"/HEAD")
-    found = lookup_refs(repo, candidates)
-    if len(found) > 1:
-        raise Fault("BAD_REV", rev, "短引用名存在歧义")
-    if found:
-        if FULL_OID.fullmatch(rev):
-            raise Fault("BAD_REV", rev, "完整对象名与引用名存在歧义")
-        if HEX_OID.fullmatch(rev):
-            _, disambig = git(repo, b"rev-parse", b"--disambiguate=" + rev)
-            if disambig.strip():
-                raise Fault("BAD_REV", rev, "短引用名与对象名存在歧义")
-        return next(iter(found.values()))
-    if HEX_OID.fullmatch(rev):
-        oid = verify_rev(repo, rev)
-        if oid is not None:
-            return oid
-    raise Fault("BAD_REV", rev, "解析不出提交")
+    if FULL_OID.fullmatch(rev):
+        return rev.lower()
+    raise Fault("BAD_REV", rev, "只接受 HEAD、refs/ 完整引用名或完整提交对象名")
 
 
 def root_tree(repo, commit):
@@ -191,20 +169,20 @@ def root_tree(repo, commit):
     check_commits(repo, [commit])
     _, header = git(repo, b"cat-file", b"commit", commit, prefix=len(commit) + 6)
     oid = header[5:-1]
-    if not header.startswith(b"tree ") or not header.endswith(b"\n") or len(oid) != len(commit) or not OID.fullmatch(oid):
+    if not header.startswith(b"tree ") or not header.endswith(b"\n") or len(oid) != len(commit) or not FULL_OID.fullmatch(oid):
         raise Fault("GIT", commit, "读不到提交的根树对象名")
-    return oid
+    return oid.lower()
 
 
 def is_tree(mode):
     return int(mode, 8) & 0o170000 == 0o040000
 
 
-def objects(repo, oids, sizes=None, *, want_kind=TREE):
+def objects(repo, oids, sizes=None, *, want_kind=TREE, missing_kind="GIT"):
     """默认仅取 {对象: (类型, 字节数)}；给出已核准的大小时才读取指定类型的正文。"""
     stream = CatFileStream(repo, b"--batch" if sizes is not None else OBJECT_METADATA)
     try:
-        found = stream.query(oids, sizes=sizes, want_kind=want_kind, close_stdin=True)
+        found = stream.query(oids, sizes=sizes, want_kind=want_kind, close_stdin=True, missing_kind=missing_kind)
         stream.close(check_eof=True)
         return found
     finally:
@@ -237,7 +215,7 @@ class CatFileStream:
                 raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
         return self.proc
 
-    def query(self, oids, sizes=None, *, want_kind=TREE, close_stdin=False):
+    def query(self, oids, sizes=None, *, want_kind=TREE, close_stdin=False, missing_kind="GIT"):
         body = sizes is not None
         oids, found = sorted(set(oids)), {}
         if not oids:
@@ -254,6 +232,8 @@ class CatFileStream:
             if not line.endswith(b"\n"):
                 raise Fault("GIT", oid, "cat-file 输出无法解读或对象缺失")
             head = line[:-1].split(b" ")
+            if head == [oid, b"missing"]:
+                raise Fault(missing_kind, oid, "解析不出提交" if missing_kind == "BAD_REV" else "对象缺失")
             if len(head) != 3 or head[0] != oid or not head[2].isdigit():
                 raise Fault("GIT", oid, "cat-file 输出无法解读或对象缺失")
             kind, size = head[1], int(head[2])
@@ -302,7 +282,8 @@ class CatFileStream:
 
 def check_commits(repo, oids, *, bad_kind="GIT", reader=None):
     sizes = {}
-    items = reader.query(oids).items() if reader is not None else objects(repo, oids).items()
+    items = (reader.query(oids, missing_kind=bad_kind).items() if reader is not None
+             else objects(repo, oids, missing_kind=bad_kind).items())
     for oid, (kind, size) in items:
         if kind != b"commit":
             raise Fault(bad_kind, oid, "对象不是提交")
@@ -338,16 +319,16 @@ def is_ancestor(repo, base, head):
                 if first < 0 or not raw.startswith(b"tree "):
                     raise Fault("GIT", oid, "提交缺少 tree 首行")
                 tree_oid = raw[5:first]
-                if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):
+                if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):
                     raise Fault("GIT", oid, "提交的 tree 行无法解读")
                 parents = []
                 pos = first + 1
                 while raw.startswith(b"parent ", pos):
                     end = raw.find(b"\n", pos)
                     parent = raw[pos + 7:end]
-                    if end < 0 or len(parent) != len(oid) or not OID.fullmatch(parent):
+                    if end < 0 or len(parent) != len(oid) or not FULL_OID.fullmatch(parent):
                         raise Fault("GIT", oid, "提交的 parent 行无法解读")
-                    parents.append(parent)
+                    parents.append(parent.lower())
                     pos = end + 1
                 if base in parents:
                     found = True
@@ -433,10 +414,11 @@ def managed(path):
     return path == FM_ROOT or path.startswith(FM) or path in OUTSIDE or path in ANCESTORS
 
 
-def inventory(repo, commit, red, budget):
+def inventory(repo, commit, red, budget, *, prune_long=False):
     """第 2 条：从提交的根树起逐层读原始树对象，得受管范围的清单 {路径: (原始模式, 对象)}，目录节点在内。
-    读到的每一层都核对：能解析、条目名非空且不含 /、名字唯一、按 git 顺序严格递增、目录条目指向树对象。"""
-    hash_len, found, extra_dirs = len(commit) // 2, {}, []
+    读到的每一层都核对：能解析、条目名非空且不含 /、名字唯一、按 git 顺序严格递增、目录条目指向树对象。
+    prune_long 为真时，候选提交中路径已超长（单段 > 255 或全长 > 1024）的目录只登记节点并校验对象类型，不再继续展开子树。"""
+    hash_len, found, extra_dirs, pruned = len(commit) // 2, {}, [], set()
     level = [(b"", root_tree(repo, commit))]
     while level:
         nxt = []
@@ -463,15 +445,20 @@ def inventory(repo, commit, red, budget):
                     if sub not in found:
                         found[sub] = (mode, child)
                         if is_tree(mode):
-                            nxt.append((sub, child))
+                            if prune_long and sub.startswith(FM) and (
+                                    len(name) > MAX_SEGMENT_BYTES or len(sub) > MAX_REL_PATH_BYTES):
+                                pruned.add(sub)
+                                extra_dirs.append((sub, child))
+                            else:
+                                nxt.append((sub, child))
                 elif is_tree(mode):
                     extra_dirs.append((sub, child))
         level = nxt
-    return found, extra_dirs
+    return found, extra_dirs, pruned
 
 
 def file_objects(repo, tree, extra_dirs, red):
-    """第 2 条续：清单里每个文件条目（子模块除外）指向 blob，已读树里的非受管目录条目指向 tree。只核类型，不读内容。"""
+    """第 2 条续：清单里每个文件条目（子模块除外）指向 blob，已读树里的非受管与剪枝目录条目指向 tree。只核类型，不读内容。"""
     files = ((p, oid) for p, (mode, oid) in tree.items() if int(mode, 8) & 0o170000 not in (0o040000, 0o160000))
     for batch in batches(files):
         kinds = objects(repo, (oid for _, oid in batch))
@@ -486,11 +473,11 @@ def file_objects(repo, tree, extra_dirs, red):
 
 
 def normative(repo, commit, red, budget, with_shape=False):
-    """第 2 条：取清单并核其规范性（树对象逐层核对、文件与已读非受管目录的对象类型）。基线与被审提交走同一个函数。
+    """第 2 条：取清单并核其规范性（树对象逐层核对、文件与已读目录的对象类型）。基线与被审提交走同一个函数。
     with_shape 时在核对象类型之前先做第 6 条，使对象缺失退 2 时形状红项已报出。"""
-    tree, extra_dirs = inventory(repo, commit, red, budget)
+    tree, extra_dirs, pruned = inventory(repo, commit, red, budget, prune_long=with_shape)
     if with_shape:
-        shape(tree, red)
+        shape(tree, red, pruned)
     file_objects(repo, tree, extra_dirs, red)
     return tree
 
@@ -506,13 +493,13 @@ def allowed(path, before, after, rules):
     return within(path, rules)
 
 
-def shape(tree, red):
+def shape(tree, red, pruned=()):
     """第 6 条：被审提交受管清单的形状，目录节点也在内。"""
     files = [p for p, (mode, _) in tree.items() if not is_tree(mode)]
     dirs = {p for p, (mode, _) in tree.items() if is_tree(mode) and (p == FM_ROOT or p.startswith(FM))}
-    nonempty = set()
-    for file in files:
-        parent = file.rpartition(b"/")[0]
+    nonempty = set(pruned)
+    for item in (*files, *pruned):
+        parent = item.rpartition(b"/")[0]
         while parent and parent not in nonempty:
             nonempty.add(parent)
             parent = parent.rpartition(b"/")[0]
