@@ -1,13 +1,14 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..c059288 100644
+index e69de29..c247d6b 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
-@@ -0,0 +1,419 @@
+@@ -0,0 +1,461 @@
 +package middleware
 +
 +import (
 +	"context"
 +	"errors"
++	"io"
 +	"net/http"
 +	"os"
 +	"strings"
@@ -385,6 +386,47 @@ index e69de29..c059288 100644
 +		}
 +		sealDeadline := time.Now().Add(preflightreceipt.ReviewBodyReadTimeout)
 +		rc := http.NewResponseController(c.Writer)
++		// Bound empty-body EOF verification BEFORE committing any immutable seal (critical on
++		// HTTP/2, where Content-Length: 0 without END_STREAM keeps the request stream open).
++		if err := rc.SetReadDeadline(sealDeadline); err != nil && !errors.Is(err, http.ErrNotSupported) {
++			rejectClose(http.StatusServiceUnavailable, "unavailable")
++			return
++		}
++		if c.Request.Body != nil && c.Request.Body != http.NoBody {
++			var probe [1]byte
++			eofConfirmed := false
++			for tries := 0; tries < 8; tries++ {
++				n, readErr := c.Request.Body.Read(probe[:])
++				if n > 0 {
++					rejectClose(http.StatusBadRequest, "rejected")
++					return
++				}
++				if readErr == io.EOF {
++					eofConfirmed = true
++					break
++				}
++				if readErr != nil {
++					if errors.Is(readErr, context.DeadlineExceeded) || os.IsTimeout(readErr) {
++						rejectClose(http.StatusRequestTimeout, "rejected")
++						return
++					}
++					rejectClose(http.StatusBadRequest, "rejected")
++					return
++				}
++				if time.Now().After(sealDeadline) {
++					rejectClose(http.StatusRequestTimeout, "rejected")
++					return
++				}
++			}
++			if !eofConfirmed || len(c.Request.Trailer) > 0 {
++				rejectClose(http.StatusBadRequest, "rejected")
++				return
++			}
++		}
++		if c.Request.Context().Err() != nil {
++			rejectClose(http.StatusRequestTimeout, "rejected")
++			return
++		}
 +		// Leave a short grace window past sealDeadline so sealCtx expires with DeadlineExceeded
 +		// and the handler can flush 503 + Connection: close before socket deadlines trip.
 +		// Keep write deadline armed through Go's final HTTP/1.1 flush and close the connection.
@@ -424,10 +466,10 @@ index e69de29..c059288 100644
 +}
 diff --git a/internal/api/middleware/preflight_receipt_test.go b/internal/api/middleware/preflight_receipt_test.go
 new file mode 100644
-index 0000000..1d24f36
+index 0000000..ba8e59b
 --- /dev/null
 +++ b/internal/api/middleware/preflight_receipt_test.go
-@@ -0,0 +1,1468 @@
+@@ -0,0 +1,1689 @@
 +package middleware
 +
 +import (
@@ -1894,6 +1936,227 @@ index 0000000..1d24f36
 +	}
 +	if st := preflightreceipt.SealReview(root, launch3, sess3); st != preflightreceipt.SealRejected {
 +		t.Fatalf("SealReview after existing launch bodyDeadline expiry = %v, want SealRejected", st)
++	}
++}
++
++type deadlineAwareSealBody struct {
++	mu       sync.Mutex
++	deadline time.Time
++	wake     chan struct{}
++	err      error
++	data     []byte
++}
++
++func (b *deadlineAwareSealBody) setDeadline(t time.Time) {
++	b.mu.Lock()
++	b.deadline = t
++	ch := b.wake
++	b.mu.Unlock()
++	select {
++	case ch <- struct{}{}:
++	default:
++	}
++}
++
++func (b *deadlineAwareSealBody) Read(p []byte) (int, error) {
++	if len(b.data) > 0 {
++		n := copy(p, b.data)
++		b.data = b.data[n:]
++		return n, nil
++	}
++	if b.err != nil {
++		return 0, b.err
++	}
++	for {
++		b.mu.Lock()
++		dl := b.deadline
++		b.mu.Unlock()
++		if !dl.IsZero() {
++			wait := time.Until(dl)
++			if wait <= 0 {
++				return 0, os.ErrDeadlineExceeded
++			}
++			timer := time.NewTimer(wait)
++			select {
++			case <-timer.C:
++				return 0, os.ErrDeadlineExceeded
++			case <-b.wake:
++				timer.Stop()
++			}
++		} else {
++			<-b.wake
++		}
++	}
++}
++
++func (b *deadlineAwareSealBody) Close() error { return nil }
++
++type deadlineBridgedRecorder struct {
++	*httptest.ResponseRecorder
++	body *deadlineAwareSealBody
++}
++
++func (r *deadlineBridgedRecorder) SetReadDeadline(t time.Time) error {
++	if r.body != nil {
++		r.body.setDeadline(t)
++	}
++	return nil
++}
++
++func (r *deadlineBridgedRecorder) SetWriteDeadline(time.Time) error { return nil }
++
++func TestSealReviewReceiptHandlerHTTP2ConfirmsEmptyBodyEOFBeforeSealing(t *testing.T) {
++	// PR #2280 R143 dual-review Astra P1: SealReviewReceiptHandler MUST confirm empty-body EOF
++	// under a bounded read deadline BEFORE calling SealReviewWithDigestContext on HTTP/2 requests
++	// where ContentLength==0 does not guarantee END_STREAM.
++	gin.SetMode(gin.TestMode)
++	root := filepath.Join(t.TempDir(), "receipts-h2-seal")
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++
++	origBodyTimeout := preflightreceipt.ReviewBodyReadTimeout
++	preflightreceipt.ReviewBodyReadTimeout = 120 * time.Millisecond
++	t.Cleanup(func() { preflightreceipt.ReviewBodyReadTimeout = origBodyTimeout })
++
++	launch := "review-e1440001-2222-4333-8444-555555550001"
++	sess := "019d0000-0000-7000-8000-000000144001"
++	ctx, col, err := preflightreceipt.BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	ctxExec, lease, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	// Seed one clean completed review turn so SealReview WOULD succeed if prematurely invoked.
++	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	tmpl := &x509.Certificate{
++		SerialNumber:          big.NewInt(144),
++		Subject:               pkix.Name{CommonName: "chatgpt.com"},
++		DNSNames:              []string{"chatgpt.com"},
++		NotBefore:             time.Now().Add(-time.Hour),
++		NotAfter:              time.Now().Add(time.Hour),
++		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
++		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
++		BasicConstraintsValid: true,
++		IsCA:                  true,
++	}
++	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
++	if err != nil {
++		t.Fatal(err)
++	}
++	leaf, err := x509.ParseCertificate(der)
++	if err != nil {
++		t.Fatal(err)
++	}
++	evJSON := `{"type":"response.completed","sequence_number":0,"response":{"id":"r_h2seal","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_h2s","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`
++	sse := "data: " + evJSON + "\n\n"
++	cl := httptransport.Decorate(ctxExec, &http.Client{Transport: middlewareFakeRT(func(_ *http.Request) (*http.Response, error) {
++		return &http.Response{
++			StatusCode:    http.StatusOK,
++			ContentLength: int64(len(sse)),
++			Header:        http.Header{"Content-Type": []string{"text/event-stream"}},
++			Body:          io.NopCloser(strings.NewReader(sse)),
++			TLS: &tls.ConnectionState{
++				HandshakeComplete: true,
++				ServerName:        "chatgpt.com",
++				VerifiedChains:    [][]*x509.Certificate{{leaf}},
++			},
++		}, nil
++	})})
++	upReq, _ := http.NewRequestWithContext(ctxExec, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	upResp, err := cl.Do(upReq)
++	if err != nil {
++		t.Fatal(err)
++	}
++	_, _ = io.Copy(io.Discard, upResp.Body)
++	_ = upResp.Body.Close()
++	col.ValidateStrictEvent("", false, []byte(evJSON))
++	col.ObserveStreamChunk([]byte(sse))
++	lease.End()
++	col.Complete(true)
++	col.HandlerDone(true)
++
++	engine := gin.New()
++	engine.POST("/v1/review-receipts/seal", SealReviewReceiptHandler())
++
++	// 1. HTTP/2 request with ContentLength==0 whose stream stalls past ReviewBodyReadTimeout -> 408, NOT sealed.
++	stalledBody := &deadlineAwareSealBody{wake: make(chan struct{}, 2)}
++	recStall := &deadlineBridgedRecorder{ResponseRecorder: httptest.NewRecorder(), body: stalledBody}
++	reqStall := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", stalledBody)
++	reqStall.ProtoMajor = 2
++	reqStall.ProtoMinor = 0
++	reqStall.ContentLength = 0
++	reqStall.Header.Set(preflightreceipt.ReviewHeader, launch)
++	reqStall.Header.Set("Session-Id", sess)
++	engine.ServeHTTP(recStall, reqStall)
++	if recStall.Code != http.StatusRequestTimeout {
++		t.Fatalf("stalled HTTP/2 seal status = %d, want 408", recStall.Code)
++	}
++	if _, statErr := os.Stat(filepath.Join(root, launch, "seal.sha256")); !errors.Is(statErr, os.ErrNotExist) {
++		t.Fatalf("stalled HTTP/2 request committed seal.sha256 prematurely: %v", statErr)
++	}
++
++	// 2. HTTP/2 request with ContentLength==0 that aborts with stream reset -> 400, NOT sealed.
++	resetBody := &deadlineAwareSealBody{wake: make(chan struct{}, 2), err: errors.New("stream error: CANCEL")}
++	recReset := &deadlineBridgedRecorder{ResponseRecorder: httptest.NewRecorder(), body: resetBody}
++	reqReset := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", resetBody)
++	reqReset.ProtoMajor = 2
++	reqReset.ProtoMinor = 0
++	reqReset.ContentLength = 0
++	reqReset.Header.Set(preflightreceipt.ReviewHeader, launch)
++	reqReset.Header.Set("Session-Id", sess)
++	engine.ServeHTTP(recReset, reqReset)
++	if recReset.Code != http.StatusBadRequest {
++		t.Fatalf("reset HTTP/2 seal status = %d, want 400", recReset.Code)
++	}
++	if _, statErr := os.Stat(filepath.Join(root, launch, "seal.sha256")); !errors.Is(statErr, os.ErrNotExist) {
++		t.Fatalf("reset HTTP/2 request committed seal.sha256 prematurely: %v", statErr)
++	}
++
++	// 3. HTTP/2 request with ContentLength==0 carrying smuggled body byte -> 400, NOT sealed.
++	smuggleBody := &deadlineAwareSealBody{wake: make(chan struct{}, 2), data: []byte("x")}
++	recSmuggle := &deadlineBridgedRecorder{ResponseRecorder: httptest.NewRecorder(), body: smuggleBody}
++	reqSmuggle := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", smuggleBody)
++	reqSmuggle.ProtoMajor = 2
++	reqSmuggle.ProtoMinor = 0
++	reqSmuggle.ContentLength = 0
++	reqSmuggle.Header.Set(preflightreceipt.ReviewHeader, launch)
++	reqSmuggle.Header.Set("Session-Id", sess)
++	engine.ServeHTTP(recSmuggle, reqSmuggle)
++	if recSmuggle.Code != http.StatusBadRequest {
++		t.Fatalf("smuggled HTTP/2 seal status = %d, want 400", recSmuggle.Code)
++	}
++	if _, statErr := os.Stat(filepath.Join(root, launch, "seal.sha256")); !errors.Is(statErr, os.ErrNotExist) {
++		t.Fatalf("smuggled HTTP/2 request committed seal.sha256 prematurely: %v", statErr)
++	}
++
++	// 4. Real TLS HTTP/2 server: valid empty POST with END_STREAM succeeds with 200 OK and seals cleanly.
++	preflightreceipt.ReviewBodyReadTimeout = 5 * time.Second
++	h2Srv := httptest.NewUnstartedServer(engine)
++	h2Srv.EnableHTTP2 = true
++	h2Srv.StartTLS()
++	defer h2Srv.Close()
++	h2Client := h2Srv.Client()
++	h2Req, err := http.NewRequest(http.MethodPost, h2Srv.URL+"/v1/review-receipts/seal", nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	h2Req.Header.Set(preflightreceipt.ReviewHeader, launch)
++	h2Req.Header.Set("Session-Id", sess)
++	h2Resp, err := h2Client.Do(h2Req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	_, _ = io.ReadAll(h2Resp.Body)
++	_ = h2Resp.Body.Close()
++	if h2Resp.ProtoMajor != 2 || h2Resp.StatusCode != http.StatusOK {
++		t.Fatalf("valid HTTP/2 seal = HTTP/%d status=%d, want (HTTP/2, 200)", h2Resp.ProtoMajor, h2Resp.StatusCode)
++	}
++	if _, statErr := os.Stat(filepath.Join(root, launch, "seal.sha256")); statErr != nil {
++		t.Fatalf("valid HTTP/2 seal did not persist seal.sha256: %v", statErr)
 +	}
 +}
 diff --git a/internal/api/middleware/seal_hook_disabled.go b/internal/api/middleware/seal_hook_disabled.go
@@ -10855,10 +11118,10 @@ index 0000000..b6553d0
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..cf626a7 100644
+index e69de29..b3403c2 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,18282 @@
+@@ -0,0 +1,18350 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12647,6 +12910,7 @@ index e69de29..cf626a7 100644
 +	toolPayloadDeltaByItem    map[string]map[string]*textDeltaState
 +	toolPayloadPrefixByItem   map[string]map[string]textPrefixCheck
 +	contentPartByItem         map[string]map[int64]string
++	audioOpenByPart           map[string]map[audioChannelKey]struct{}
 +	audioDoneByPart           map[string]map[audioChannelKey]struct{}
 +	annotationsByPart         map[string]map[partAnnotationKey]string
 +	annotationsFinalByPart    map[string]map[int64][]string
@@ -12706,6 +12970,7 @@ index e69de29..cf626a7 100644
 +	t.toolPayloadDeltaByItem = nil
 +	t.toolPayloadPrefixByItem = nil
 +	t.contentPartByItem = nil
++	t.audioOpenByPart = nil
 +	t.audioDoneByPart = nil
 +	t.annotationsByPart = nil
 +	t.annotationsFinalByPart = nil
@@ -13457,7 +13722,7 @@ index e69de29..cf626a7 100644
 +		}
 +	}
 +	if len(output) == 0 {
-+		if len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 || t.unkeyedAudioOpen || t.unkeyedAudioTranscriptOpen {
++		if len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 || t.unkeyedAudioOpen || t.unkeyedAudioTranscriptOpen || len(t.audioOpenByPart) > 0 {
 +			return false
 +		}
 +		if t.hasMaxOutputIndex {
@@ -13479,7 +13744,7 @@ index e69de29..cf626a7 100644
 +		}
 +		return true
 +	}
-+	if t.pendingUnkeyed > 0 || t.unkeyedAudioOpen || t.unkeyedAudioTranscriptOpen {
++	if t.pendingUnkeyed > 0 || t.unkeyedAudioOpen || t.unkeyedAudioTranscriptOpen || len(t.audioOpenByPart) > 0 {
 +		return false
 +	}
 +	if t.hasMaxOutputIndex && int64(len(output)) <= t.maxOutputIndex {
@@ -15716,6 +15981,20 @@ index e69de29..cf626a7 100644
 +						}
 +					}
 +				}
++				if prevAudioOpen, hasAudioOpen := t.audioOpenByPart[idxKey]; hasAudioOpen {
++					delete(t.audioOpenByPart, idxKey)
++					curAudioOpen := t.audioOpenByPart[canonKey]
++					if curAudioOpen == nil {
++						t.audioOpenByPart[canonKey] = prevAudioOpen
++					} else {
++						for ak := range prevAudioOpen {
++							if _, dup := curAudioOpen[ak]; !dup && len(curAudioOpen) >= maxTrackedTotalPartEntries {
++								return "", "", 0, false, false
++							}
++							curAudioOpen[ak] = struct{}{}
++						}
++					}
++				}
 +				if prevAudioDone, hasAudioDone := t.audioDoneByPart[idxKey]; hasAudioDone {
 +					delete(t.audioDoneByPart, idxKey)
 +					curAudioDone := t.audioDoneByPart[canonKey]
@@ -15915,6 +16194,9 @@ index e69de29..cf626a7 100644
 +	if _, ok := t.contentPartByItem[key]; ok {
 +		return true
 +	}
++	if _, ok := t.audioOpenByPart[key]; ok {
++		return true
++	}
 +	if _, ok := t.audioDoneByPart[key]; ok {
 +		return true
 +	}
@@ -16012,6 +16294,10 @@ index e69de29..cf626a7 100644
 +					if v, ok := t.contentPartByItem[idxKey]; ok {
 +						delete(t.contentPartByItem, idxKey)
 +						t.contentPartByItem[idKey] = v
++					}
++					if v, ok := t.audioOpenByPart[idxKey]; ok {
++						delete(t.audioOpenByPart, idxKey)
++						t.audioOpenByPart[idKey] = v
 +					}
 +					if v, ok := t.audioDoneByPart[idxKey]; ok {
 +						delete(t.audioDoneByPart, idxKey)
@@ -17687,7 +17973,29 @@ index e69de29..cf626a7 100644
 +		}
 +		return true
 +	}
-+	return t.recordPendingAudioPart(canonKey, contentIdx)
++	if !t.recordPendingAudioPart(canonKey, contentIdx) {
++		return false
++	}
++	open := t.audioOpenByPart[canonKey]
++	if open == nil {
++		if len(t.audioOpenByPart) >= maxTrackedOutputItems {
++			return false
++		}
++		if t.audioOpenByPart == nil {
++			t.audioOpenByPart = make(map[string]map[audioChannelKey]struct{})
++		}
++		open = make(map[audioChannelKey]struct{})
++		t.audioOpenByPart[canonKey] = open
++	}
++	ak := audioChannelKey{contentIdx: contentIdx, channel: channel}
++	if _, exists := open[ak]; !exists {
++		if t.totalPartEntries >= maxTrackedTotalPartEntries {
++			return false
++		}
++		open[ak] = struct{}{}
++		t.totalPartEntries++
++	}
++	return true
 +}
 +
 +func (t *strictStreamTracker) recordAudioDone(canonKey string, contentIdx int64, channel string) bool {
@@ -17702,11 +18010,29 @@ index e69de29..cf626a7 100644
 +		}
 +		return true
 +	}
++	if channel == "part" {
++		if open := t.audioOpenByPart[canonKey]; open != nil {
++			if _, ok := open[audioChannelKey{contentIdx: contentIdx, channel: "audio"}]; ok {
++				return false
++			}
++			if _, ok := open[audioChannelKey{contentIdx: contentIdx, channel: "transcript"}]; ok {
++				return false
++			}
++		}
++	}
 +	if channel != "part" && t.isAudioChannelDone(canonKey, contentIdx, "part") {
 +		return false
 +	}
 +	if !t.recordContentPart(canonKey, contentIdx, "output_audio", "") {
 +		return false
++	}
++	if channel != "part" {
++		if open := t.audioOpenByPart[canonKey]; open != nil {
++			delete(open, audioChannelKey{contentIdx: contentIdx, channel: channel})
++			if len(open) == 0 {
++				delete(t.audioOpenByPart, canonKey)
++			}
++		}
 +	}
 +	done := t.audioDoneByPart[canonKey]
 +	if done == nil {
@@ -19110,6 +19436,11 @@ index e69de29..cf626a7 100644
 +		}
 +		if canonKey != "" {
 +			if isAssistantMsg {
++				if itemStatus != "incomplete" && len(t.audioOpenByPart[canonKey]) > 0 {
++					c.mu.Unlock()
++					c.taintStreamAnomaly()
++					return
++				}
 +				if t.hasTrackedToolPayload(canonKey) || t.reasoningSummary.hasKey(canonKey) || t.reasoningContent.hasKey(canonKey) {
 +					c.mu.Unlock()
 +					c.taintStreamAnomaly()
@@ -19411,7 +19742,7 @@ index e69de29..cf626a7 100644
 +			c.taintStreamAnomaly()
 +			return
 +		}
-+		hasPendingItems := len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 || t.unkeyedAudioOpen || t.unkeyedAudioTranscriptOpen
++		hasPendingItems := len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 || t.unkeyedAudioOpen || t.unkeyedAudioTranscriptOpen || len(t.audioOpenByPart) > 0
 +		finalOutputSHA := ""
 +		if len(frame.respItems) > 0 {
 +			finalOutputSHA = completedSHA
@@ -29142,10 +29473,10 @@ index e69de29..cf626a7 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..828328b 100644
+index e69de29..bc51b9f 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,23753 @@
+@@ -0,0 +1,23811 @@
 +package preflightreceipt
 +
 +import (
@@ -52127,11 +52458,15 @@ index e69de29..828328b 100644
 +				want:   SealOK,
 +			},
 +		} {
-+			st, _ := runDone(t, tc.launch, tc.sess, [][2]string{
++			evs := [][2]string{
 +				{"response.created", `{"type":"response.created","response":{"id":"r_` + tc.name + `","model":"gpt-6.2-sol","status":"in_progress"}}`},
 +				{"response.audio.delta", tc.ev},
-+				{"response.completed", `{"type":"response.completed","response":{"id":"r_` + tc.name + `","model":"gpt-6.2-sol","status":"completed","output":[{"id":"` + map[bool]string{true: "m67", false: "m_other"}[tc.want == SealOK] + `","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}]}}`},
-+			})
++			}
++			if tc.want == SealOK {
++				evs = append(evs, [2]string{"response.audio.done", `{"type":"response.audio.done","item_id":"m67","output_index":0,"content_index":0}`})
++			}
++			evs = append(evs, [2]string{"response.completed", `{"type":"response.completed","response":{"id":"r_` + tc.name + `","model":"gpt-6.2-sol","status":"completed","output":[{"id":"` + map[bool]string{true: "m67", false: "m_other"}[tc.want == SealOK] + `","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}]}}`})
++			st, _ := runDone(t, tc.launch, tc.sess, evs)
 +			if st != tc.want {
 +				t.Fatalf("audio.delta base64 case %s = %v, want %v", tc.name, st, tc.want)
 +			}
@@ -52875,6 +53210,60 @@ index e69de29..828328b 100644
 +			if st != SealRejected {
 +				t.Fatalf("unkeyed audio %s seal = %v, want SealRejected", tc.name, st)
 +			}
++		}
++
++		// PR #2280 R143 dual-review Sol P1: keyed audio & transcript channels MUST each be closed
++		// before response.content_part.done / response.output_item.done / response.completed.
++		audioMsgComp := `{"type":"response.completed","sequence_number":9,"response":{"id":"r_ka","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_ka","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}]}}`
++		stKeyedAudioOnlyDone, _ := runDone(t, "review-e1200001-2222-4333-8444-55555555009d", "11111111-2222-4333-8444-55555555989d", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_ka","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"item_id":"m_ka","output_index":0,"content_index":0,"delta":"AQ=="}`},
++			{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":2,"item_id":"m_ka","output_index":0,"content_index":0,"delta":"hi"}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":3,"item_id":"m_ka","output_index":0,"content_index":0}`},
++			{"response.completed", audioMsgComp},
++		})
++		if stKeyedAudioOnlyDone != SealRejected {
++			t.Fatalf("keyed audio done + unclosed transcript delta = %v, want SealRejected", stKeyedAudioOnlyDone)
++		}
++		stKeyedTransOnlyDone, _ := runDone(t, "review-e1200001-2222-4333-8444-55555555009e", "11111111-2222-4333-8444-55555555989e", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_ka","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"item_id":"m_ka","output_index":0,"content_index":0,"delta":"AQ=="}`},
++			{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":2,"item_id":"m_ka","output_index":0,"content_index":0,"delta":"hi"}`},
++			{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":3,"item_id":"m_ka","output_index":0,"content_index":0}`},
++			{"response.completed", audioMsgComp},
++		})
++		if stKeyedTransOnlyDone != SealRejected {
++			t.Fatalf("keyed transcript done + unclosed audio delta = %v, want SealRejected", stKeyedTransOnlyDone)
++		}
++		stKeyedAudioPartDoneEarly, _ := runDone(t, "review-e1200001-2222-4333-8444-55555555009f", "11111111-2222-4333-8444-55555555989f", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_ka","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"item_id":"m_ka","output_index":0,"content_index":0,"delta":"AQ=="}`},
++			{"response.content_part.done", `{"type":"response.content_part.done","sequence_number":2,"item_id":"m_ka","output_index":0,"content_index":0,"part":{"type":"output_audio"}}`},
++			{"response.completed", audioMsgComp},
++		})
++		if stKeyedAudioPartDoneEarly != SealRejected {
++			t.Fatalf("keyed audio delta + content_part.done without audio.done = %v, want SealRejected", stKeyedAudioPartDoneEarly)
++		}
++		stKeyedAudioBothDone, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500a0", "11111111-2222-4333-8444-5555555598a0", [][2]string{
++			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_ka","model":"gpt-6.2-sol","status":"in_progress"}}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"item_id":"m_ka","output_index":0,"content_index":0,"delta":"AQ=="}`},
++			{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":2,"item_id":"m_ka","output_index":0,"content_index":0,"delta":"hi"}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":3,"item_id":"m_ka","output_index":0,"content_index":0}`},
++			{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":4,"item_id":"m_ka","output_index":0,"content_index":0}`},
++			{"response.content_part.done", `{"type":"response.content_part.done","sequence_number":5,"item_id":"m_ka","output_index":0,"content_index":0,"part":{"type":"output_audio"}}`},
++			{"response.output_item.done", `{"type":"response.output_item.done","sequence_number":6,"output_index":0,"item":{"id":"m_ka","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}}`},
++			{"response.completed", audioMsgComp},
++		})
++		if stKeyedAudioBothDone != SealOK {
++			t.Fatalf("keyed audio + transcript both closed = %v, want SealOK", stKeyedAudioBothDone)
++		}
++
++		// PR #2280 R143 dual-review Astra P2 #1: output_text part carrying non-string refusal object MUST reject.
++		stBadOptRefusal, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500a1", "11111111-2222-4333-8444-5555555598a1", [][2]string{
++			{"response.completed", `{"type":"response.completed","sequence_number":0,"response":{"id":"r_br","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_br","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","refusal":{"bad":true}}]}]}}`},
++		})
++		if stBadOptRefusal != SealRejected {
++			t.Fatalf("output_text with non-string refusal object = %v, want SealRejected", stBadOptRefusal)
 +		}
 +	})
 +}

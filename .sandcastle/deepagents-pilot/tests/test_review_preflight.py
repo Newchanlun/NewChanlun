@@ -4369,6 +4369,7 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
             "audio_transcript_delta_matching_output_audio_allowed",
             b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_a2","status":"in_progress"}}\n\n'
             b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","item_id":"m_aud2","output_index":0,"content_index":0,"delta":"hi"}\n\n'
+            b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","item_id":"m_aud2","output_index":0,"content_index":0}\n\n'
             b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_a2","status":"completed","output":[{"id":"m_aud2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"}]}]}}\n\n',
             True,
         ),
@@ -4796,6 +4797,7 @@ def test_round_trip_enforces_sequence_number_and_tool_added_empty_regression(mon
         b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_bg","status":"in_progress"}}\n\n'
         b'event: response.audio.delta\ndata: {"type":"response.audio.delta","item_id":"m_bg","output_index":0,"content_index":0,"delta":""}\n\n'
         b'event: response.audio.delta\ndata: {"type":"response.audio.delta","item_id":"m_bg","output_index":0,"content_index":0,"delta":"AQ=="}\n\n'
+        b'event: response.audio.done\ndata: {"type":"response.audio.done","item_id":"m_bg","output_index":0,"content_index":0}\n\n'
         b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_bg","status":"completed","output":[{"id":"m_bg","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}]}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=good_audio_stream, **kw: _Resp(_p))
@@ -5799,4 +5801,144 @@ def test_r143_created_status_regression_anonymous_phase_and_unkeyed_audio(monkey
     for name, payload, want_ok in cases:
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))
         res = preflight._round_trip_http("https://proxy.invalid", "k", OPUS, f"preflight-r143-{name}", preflight.Deadline(5))
+        assert res["ok"] is want_ok, (name, res)
+
+
+def test_r144_keyed_audio_channels_optional_part_fields_and_trailer_header(monkeypatch):
+    """PR #2280 R143 双审回归：
+    1) Sol P1: 带键音频与转写交错通道须各自收尾；仅一方 done 或提前 content_part.done 必拒；
+    2) Astra P2 #1: output_text 携带非字符串 refusal 对象必拒；
+    3) Astra P2 #2: 响应头 Trailer 声明禁用尾字段（即便实际尾段为空）必拒，合规 Trailer 放行。"""
+    import io
+    import socket
+
+    class _Resp:
+        status = 200
+        headers = [("Content-Type", "text/event-stream")]
+
+        def __init__(self, data: bytes):
+            self._buf = io.BytesIO(data)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            return self._buf.read(n)
+
+    audio_comp = b'event: response.completed\ndata: {"type":"response.completed","sequence_number":9,"response":{"id":"r_144","status":"completed","output":[{"id":"m_144","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio"},{"type":"output_text","text":"ok"}]}]}}\n\n'
+    sse_cases = (
+        (
+            "keyed_audio_done_transcript_unclosed_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_144","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"item_id":"m_144","output_index":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":2,"item_id":"m_144","output_index":0,"content_index":0,"delta":"hi"}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":3,"item_id":"m_144","output_index":0,"content_index":0}\n\n'
+            + audio_comp,
+            False,
+        ),
+        (
+            "keyed_transcript_done_audio_unclosed_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_144","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"item_id":"m_144","output_index":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":2,"item_id":"m_144","output_index":0,"content_index":0,"delta":"hi"}\n\n'
+            b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","sequence_number":3,"item_id":"m_144","output_index":0,"content_index":0}\n\n'
+            + audio_comp,
+            False,
+        ),
+        (
+            "keyed_audio_part_done_before_audio_done_rejected",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_144","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"item_id":"m_144","output_index":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","sequence_number":2,"item_id":"m_144","output_index":0,"content_index":0,"part":{"type":"output_audio"}}\n\n'
+            + audio_comp,
+            False,
+        ),
+        (
+            "keyed_audio_and_transcript_both_done_allowed",
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":0,"response":{"id":"r_144","status":"in_progress"}}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"item_id":"m_144","output_index":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.transcript.delta\ndata: {"type":"response.audio.transcript.delta","sequence_number":2,"item_id":"m_144","output_index":0,"content_index":0,"delta":"hi"}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":3,"item_id":"m_144","output_index":0,"content_index":0}\n\n'
+            b'event: response.audio.transcript.done\ndata: {"type":"response.audio.transcript.done","sequence_number":4,"item_id":"m_144","output_index":0,"content_index":0}\n\n'
+            b'event: response.content_part.done\ndata: {"type":"response.content_part.done","sequence_number":5,"item_id":"m_144","output_index":0,"content_index":0,"part":{"type":"output_audio"}}\n\n'
+            + audio_comp,
+            True,
+        ),
+        (
+            "output_text_with_non_string_refusal_object_rejected",
+            b'event: response.completed\ndata: {"type":"response.completed","sequence_number":0,"response":{"id":"r_144_r","status":"completed","output":[{"id":"m_144_r","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","refusal":{"bad":true}}]}]}}\n\n',
+            False,
+        ),
+    )
+    for name, payload, want_ok in sse_cases:
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))
+        res = preflight._round_trip_http("https://proxy.invalid", "k", OPUS, f"preflight-r144-{name}", preflight.Deadline(5))
+        assert res["ok"] is want_ok, (name, res)
+
+    # Real local HTTP/1.1 chunked socket test for Trailer declaration header with empty trailing section.
+    monkeypatch.undo()
+    sse_body = b'event: response.completed\ndata: {"type":"response.completed","sequence_number":0,"response":{"id":"r_tr","status":"completed","output":[{"id":"m_tr","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+    chunked_body = f"{len(sse_body):x}\r\n".encode("ascii") + sse_body + b"\r\n0\r\n\r\n"
+    for name, trailer_hdr, want_ok in (
+        ("forbidden_content_type_empty_trailers", b"Trailer: Content-Type\r\n", False),
+        ("forbidden_content_encoding_empty_trailers", b"Trailer: X-Ok, Content-Encoding\r\n", False),
+        ("benign_x_checksum_empty_trailers", b"Trailer: X-Checksum\r\n", True),
+    ):
+        raw_resp = (
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n"
+            + trailer_hdr
+            + b"Connection: close\r\n\r\n"
+            + chunked_body
+        )
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 本地 Trailer 响应头回归
+        srv.listen(1)
+        port = srv.getsockname()[1]
+
+        def _serve(s=srv, payload=raw_resp):
+            try:
+                conn, _ = s.accept()
+                try:
+                    conn.settimeout(2)
+                    buf = b""
+                    while b"\r\n\r\n" not in buf:
+                        c = conn.recv(4096)
+                        if not c:
+                            break
+                        buf += c
+                    head, _, rest = buf.partition(b"\r\n\r\n")
+                    req_cl = 0
+                    for hl in head.split(b"\r\n")[1:]:
+                        hn, _, hv = hl.partition(b":")
+                        if hn.strip().lower() == b"content-length":
+                            req_cl = int(hv.strip())
+                            break
+                    while len(rest) < req_cl:
+                        c = conn.recv(4096)
+                        if not c:
+                            break
+                        rest += c
+                    conn.sendall(payload)
+                    conn.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
+                finally:
+                    conn.close()
+            finally:
+                s.close()
+
+        th = threading.Thread(target=_serve, daemon=True)
+        th.start()
+        res = preflight._round_trip_http(
+            f"http://127.0.0.1:{port}",  # DevSkim: ignore DS162092 本地 Trailer 响应头回归
+            KEY,
+            OPUS,
+            f"preflight-r144-tr-{name}",
+            preflight.Deadline(3),
+        )
+        th.join(timeout=3)
         assert res["ok"] is want_ok, (name, res)

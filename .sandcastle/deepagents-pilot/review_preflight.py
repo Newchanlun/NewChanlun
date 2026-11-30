@@ -659,10 +659,20 @@ def _has_valid_message_content(content: object) -> bool:
         if ptype == "output_text":
             if not isinstance(part.get("text"), str):
                 return False
+            if "refusal" in part and part["refusal"] is not None and not isinstance(part["refusal"], str):
+                return False
             if "annotations" in part and not _has_valid_annotations(part["annotations"]):
                 return False
-        if ptype == "refusal" and not isinstance(part.get("refusal"), str):
-            return False
+        elif ptype == "refusal":
+            if not isinstance(part.get("refusal"), str):
+                return False
+            if "text" in part and part["text"] is not None and not isinstance(part["text"], str):
+                return False
+        else:
+            if "text" in part and part["text"] is not None and not isinstance(part["text"], str):
+                return False
+            if "refusal" in part and part["refusal"] is not None and not isinstance(part["refusal"], str):
+                return False
     return True
 
 
@@ -2141,6 +2151,7 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
             te_headers: list[str] = []
             cl_headers: list[str] = []
             ce_headers: list[str] = []
+            trailer_headers: list[str] = []
             while True:
                 if not _set_sock_budget():
                     if is_final_non200:
@@ -2195,11 +2206,13 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
                     cl_headers.append(hval)
                 elif lower_name == "content-encoding":
                     ce_headers.append(hval)
+                elif lower_name == "trailer":
+                    trailer_headers.append(hval)
 
             if 100 <= status_code < 200:
                 if http_minor == b"0":
                     raise http.client.HTTPException("HTTP/1.0 forbids 1xx response")
-                if te_headers or cl_headers:
+                if te_headers or cl_headers or trailer_headers:
                     raise http.client.HTTPException("forbidden framing header in 1xx response")
                 info_responses += 1
                 if info_responses > 4:
@@ -2209,6 +2222,16 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
 
         if http_minor == b"0" and te_headers:
             raise _framing_err("HTTP/1.0 forbids Transfer-Encoding")
+
+        if trailer_headers:
+            for hdr in trailer_headers:
+                for part in hdr.split(","):
+                    tok = part.strip(" \t").lower()
+                    if not tok:
+                        continue
+                    tok_b = tok.encode("latin-1")
+                    if not re.fullmatch(rb"[!#$%&'*+\-.^_`|~0-9a-z]+", tok_b) or tok_b in _FORBIDDEN_CHUNK_TRAILERS:
+                        raise _framing_err("forbidden Trailer declaration")
 
         if ce_headers:
             ce_codings = [tok.strip(" \t").lower() for hdr in ce_headers for tok in hdr.split(",")]
@@ -2627,6 +2650,7 @@ def _round_trip_http(
             refusal_prefix_by_key: dict[str, dict[int, str]] = {}
             refusal_done_by_key: dict[str, dict[int, str]] = {}
             part_type_by_key: dict[str, dict[int, str]] = {}
+            audio_open_by_key: dict[str, dict[tuple[int, str], bool]] = {}
             audio_done_by_key: dict[str, dict[tuple[int, str], bool]] = {}
             annotations_by_key: dict[str, dict[tuple[int, int], str]] = {}
             annotations_done_by_key: dict[str, dict[int, tuple[str, ...]]] = {}
@@ -2671,6 +2695,7 @@ def _round_trip_http(
                 refusal_prefix_by_key,
                 refusal_done_by_key,
                 part_type_by_key,
+                audio_open_by_key,
                 audio_done_by_key,
                 annotations_by_key,
                 annotations_done_by_key,
@@ -3147,6 +3172,7 @@ def _round_trip_http(
                                         or pending_item_indices
                                         or saw_unkeyed_pending_item
                                         or unkeyed_audio_open
+                                        or any(audio_open_by_key.values())
                                     ):
                                         detail = "response.completed 存在未收尾的已开始输出项"
                                 # 终态数据不等于代理 lifecycle 已收尾；读到 EOF 才关闭连接。
@@ -3204,6 +3230,13 @@ def _round_trip_http(
                                         detail = "SSE 输出项 done 增量归属冲突"
                                         break
                                     skey_done = _canon_stream_key(eff_id, eff_idx)
+                                    if (
+                                        skey_done is not None
+                                        and ev_item.get("status") in (None, "completed")
+                                        and audio_open_by_key.get(skey_done)
+                                    ):
+                                        detail = "SSE 输出项 done 存在未收尾的音频或转写通道"
+                                        break
                                     if not _record_and_check_tool_meta(
                                         skey_done,
                                         ev_item,
@@ -3633,15 +3666,30 @@ def _round_trip_http(
                                             if not isinstance(raw_part.get("text"), str):
                                                 detail = f"SSE {ev_type} output_text 缺少合法 text"
                                                 break
+                                            if "refusal" in raw_part and raw_part["refusal"] is not None and not isinstance(raw_part["refusal"], str):
+                                                detail = f"SSE {ev_type} output_text refusal 非法"
+                                                break
                                             if "annotations" in raw_part and not _has_valid_annotations(raw_part["annotations"]):
                                                 detail = f"SSE {ev_type} output_text annotations 非法"
                                                 break
-                                        if raw_part["type"] == "refusal" and not isinstance(raw_part.get("refusal"), str):
-                                            detail = f"SSE {ev_type} refusal 缺少合法 refusal"
-                                            break
-                                        if raw_part["type"] in ("reasoning_text", "summary_text") and not isinstance(raw_part.get("text"), str):
-                                            detail = f"SSE {ev_type} {raw_part['type']} 缺少合法 text"
-                                            break
+                                        elif raw_part["type"] == "refusal":
+                                            if not isinstance(raw_part.get("refusal"), str):
+                                                detail = f"SSE {ev_type} refusal 缺少合法 refusal"
+                                                break
+                                            if "text" in raw_part and raw_part["text"] is not None and not isinstance(raw_part["text"], str):
+                                                detail = f"SSE {ev_type} refusal text 非法"
+                                                break
+                                        elif raw_part["type"] in ("reasoning_text", "summary_text"):
+                                            if not isinstance(raw_part.get("text"), str):
+                                                detail = f"SSE {ev_type} {raw_part['type']} 缺少合法 text"
+                                                break
+                                        else:
+                                            if "text" in raw_part and raw_part["text"] is not None and not isinstance(raw_part["text"], str):
+                                                detail = f"SSE {ev_type} part text 非法"
+                                                break
+                                            if "refusal" in raw_part and raw_part["refusal"] is not None and not isinstance(raw_part["refusal"], str):
+                                                detail = f"SSE {ev_type} part refusal 非法"
+                                                break
                                     elif ev_type in ("response.reasoning_summary_part.added", "response.reasoning_summary_part.done"):
                                         raw_part = event.get("part")
                                         if (
@@ -3937,6 +3985,10 @@ def _round_trip_http(
                                                         break
                                                     refusal_done_by_key.setdefault(skey, {})[ev_cidx] = raw_r
                                                 elif ptype == "output_audio":
+                                                    open_aud = audio_open_by_key.get(skey, {})
+                                                    if (ev_cidx, "audio") in open_aud or (ev_cidx, "transcript") in open_aud:
+                                                        detail = "SSE output_audio content_part.done 存在未收尾的音频或转写通道"
+                                                        break
                                                     audio_done_by_key.setdefault(skey, {})[(ev_cidx, "part")] = True
                                                 elif ptype == "reasoning_text":
                                                     if not _record_reasoning_part_stream(skey, ev_cidx, "done", part["text"], *reasoning_content_maps):
@@ -4100,9 +4152,23 @@ def _round_trip_http(
                                                     detail = f"SSE {ev_type} 出现在 content_part.done 之后"
                                                     break
                                                 part_type_by_key.setdefault(skey, {})[ev_cidx] = "output_audio"
-                                                if ev_type == "response.audio.done":
+                                                if ev_type == "response.audio.delta":
+                                                    audio_open_by_key.setdefault(skey, {})[(ev_cidx, "audio")] = True
+                                                elif ev_type == "response.audio.transcript.delta":
+                                                    audio_open_by_key.setdefault(skey, {})[(ev_cidx, "transcript")] = True
+                                                elif ev_type == "response.audio.done":
+                                                    open_map = audio_open_by_key.get(skey)
+                                                    if open_map is not None:
+                                                        open_map.pop((ev_cidx, "audio"), None)
+                                                        if not open_map:
+                                                            audio_open_by_key.pop(skey, None)
                                                     audio_done_by_key.setdefault(skey, {})[(ev_cidx, "audio")] = True
                                                 elif ev_type == "response.audio.transcript.done":
+                                                    open_map = audio_open_by_key.get(skey)
+                                                    if open_map is not None:
+                                                        open_map.pop((ev_cidx, "transcript"), None)
+                                                        if not open_map:
+                                                            audio_open_by_key.pop(skey, None)
                                                     audio_done_by_key.setdefault(skey, {})[(ev_cidx, "transcript")] = True
                                             elif ev_type in (
                                                 "response.function_call_arguments.delta",
