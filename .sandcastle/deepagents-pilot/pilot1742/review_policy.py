@@ -23,6 +23,15 @@ class PolicyProtocolError(ValueError):
     """审查输出不满足协议，不能用于裁决。"""
 
 
+def _require_utf8(text: str, label: str) -> None:
+    if not isinstance(text, str):
+        raise PolicyProtocolError(f"{label} 必须是字符串")
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise PolicyProtocolError(f"{label} 含无效 Unicode 代理码点") from exc
+
+
 @dataclass(frozen=True)
 class GradedFinding:
     id: str
@@ -35,6 +44,14 @@ class GradedFinding:
     fingerprint: str
 
     def __post_init__(self) -> None:
+        for label, value in (
+            ("发现编号", self.id), ("发现级别", self.severity), ("发现位置", self.location),
+            ("发现类别", self.category), ("失败场景", self.scenario), ("发现原文", self.raw),
+            ("发现指纹", self.fingerprint),
+        ):
+            _require_utf8(value, label)
+        for source in self.sources:
+            _require_utf8(source, "发现来源")
         if not (
             self.severity in ("重要", "细节", "原本就有") and self.scenario.strip()
             and self.sources and all(s.strip() for s in self.sources)
@@ -51,41 +68,53 @@ class VerifiedJudgment:
     evidence: str
 
     def __post_init__(self) -> None:
+        _require_utf8(self.finding_id, "核实编号")
+        _require_utf8(self.status, "核实状态")
+        _require_utf8(self.evidence, "核实证据")
         if not (re.fullmatch(_FINDING_ID, self.finding_id) and self.status in ("成立", "不成立") and self.evidence.strip()):
             raise PolicyProtocolError("核实结论的编号、状态或证据无效")
 
 
 @dataclass(frozen=True)
-class AuthorReply:
-    target: str
-    reason: str
-    raw: str
-
-    def __post_init__(self) -> None:
-        if not self.reason.strip():
-            raise PolicyProtocolError("作者回复缺少不修理由")
-
-
-@dataclass(frozen=True)
 class PriorRound:
+    """已完成的裁决；round_number 为从 1 起算的历史轮次编号。"""
+
     round_number: int
     head_sha: str
+    merge_base_sha: str
+    verdict: Literal["PASS", "BLOCK", "BLOCK_CONVERGENCE_CAP"]
     open_important: tuple[GradedFinding, ...]
     posted_ids: Mapping[str, str]
 
     def __post_init__(self) -> None:
-        if not (self.round_number >= 1 and self.head_sha.strip()):
-            raise PolicyProtocolError("历史轮次必须为正数且提供 head SHA")
+        _require_utf8(self.head_sha, "历史 head SHA")
+        _require_utf8(self.merge_base_sha, "历史 merge base SHA")
+        _require_utf8(self.verdict, "历史裁决")
+        if type(self.round_number) is not int or self.round_number < 1:
+            raise PolicyProtocolError("历史轮次必须为正整数")
+        if not (self.head_sha.strip() and self.merge_base_sha.strip()):
+            raise PolicyProtocolError("历史轮次必须提供 head 和 merge base SHA")
+        if self.verdict not in ("PASS", "BLOCK", "BLOCK_CONVERGENCE_CAP"):
+            raise PolicyProtocolError("历史裁决必须为 PASS、BLOCK 或 BLOCK_CONVERGENCE_CAP")
+        if self.verdict == "PASS":
+            if self.open_important:
+                raise PolicyProtocolError("PASS 不能保留未解除的重要发现")
+        elif not self.open_important or any(
+            not isinstance(finding, GradedFinding) or finding.severity != "重要"
+            for finding in self.open_important
+        ):
+            raise PolicyProtocolError("阻断裁决必须保留至少一条未解除的分级重要发现")
         object.__setattr__(self, "posted_ids", MappingProxyType(_collect_posted_ids(self.posted_ids.items())))
 
 
 @dataclass(frozen=True)
 class RoundPlan:
+    """round_number 是本次连续未收敛序列的第几轮，不是历史轮次编号。"""
+
     round_number: int
     incremental_from: str | None
     open_important: tuple[GradedFinding, ...]
     posted_ids: Mapping[str, str]
-    author_replies: tuple[AuthorReply, ...]
 
 
 @dataclass(frozen=True)
@@ -103,6 +132,9 @@ class RoundDecision:
 
 
 def finding_fingerprint(location: str, category: str, scenario: str) -> str:
+    _require_utf8(location, "发现位置")
+    _require_utf8(category, "发现类别")
+    _require_utf8(scenario, "失败场景")
     fields = [location.strip(), category.strip(), scenario.strip()]
     return hashlib.sha256(json.dumps(fields, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
 
@@ -131,19 +163,25 @@ def _parse_unique_json_object(raw: str) -> dict[str, Any]:
 
 
 def _parse_string_fields(raw: str, keys: set[str]) -> dict[str, str]:
+    _require_utf8(raw, "审查元素原文")
     obj = _parse_unique_json_object(raw)
     if obj.keys() != keys or not all(isinstance(value, str) for value in obj.values()):
         raise PolicyProtocolError("审查元素的 JSON 对象必须恰好包含规定的字符串字段")
+    for key, value in obj.items():
+        _require_utf8(value, f"审查字段 {key}")
     return obj
 
 
 def parse_finder_findings(model: str, verdict: str, raw_findings: Sequence[str]) -> tuple[GradedFinding, ...]:
+    _require_utf8(model, "发现者模型")
+    _require_utf8(verdict, "发现者结论")
     if not model.strip():
         raise PolicyProtocolError("发现者模型不能为空")
     if verdict not in ("PASS", "BLOCK"):
         raise PolicyProtocolError("发现者结论必须为 PASS 或 BLOCK")
     findings: list[GradedFinding] = []
     for raw in raw_findings:
+        _require_utf8(raw, "发现原文")
         body = raw.strip()
         if not body:
             continue
@@ -172,10 +210,9 @@ def _collect_posted_ids(pairs: Iterable[tuple[str, str]]) -> dict[str, str]:
     by_fingerprint: dict[str, str] = {}
     by_id: dict[str, str] = {}
     for fingerprint, finding_id in pairs:
-        if not (
-            isinstance(fingerprint, str) and fingerprint.strip()
-            and isinstance(finding_id, str) and re.fullmatch(_FINDING_ID, finding_id)
-        ):
+        _require_utf8(fingerprint, "已发布发现指纹")
+        _require_utf8(finding_id, "已发布发现编号")
+        if not (fingerprint.strip() and re.fullmatch(_FINDING_ID, finding_id)):
             raise PolicyProtocolError("发布记录的指纹或编号无效")
         if (by_fingerprint.setdefault(fingerprint, finding_id) != finding_id
                 or by_id.setdefault(finding_id, fingerprint) != fingerprint):
@@ -227,40 +264,31 @@ def parse_verifier_judgments(expected_ids: Sequence[str], raw_judgments: Sequenc
     return parsed
 
 
-def parse_wontfix_replies(comment_bodies: Sequence[str]) -> tuple[AuthorReply, ...]:
-    replies: list[AuthorReply] = []
-    for comment in comment_bodies:
-        fence: str | None = None
-        for line in comment.splitlines():
-            marker = re.fullmatch(r" {0,3}(`{3,}|~{3,})(.*)", line)
-            if fence is not None:
-                if marker and marker[1].startswith(fence) and not marker[2].strip():
-                    fence = None
-                continue
-            if marker and (marker[1][0] == "~" or "`" not in marker[2]):
-                fence = marker[1]
-                continue
-            match = re.fullmatch(r"(?:[-*][ \t]+)?(?:(F\d+|\[F\d+\])\s+)?不修\s*[:：]\s*(.+)", line.strip())
-            if match and match[2].strip():
-                replies.append(AuthorReply((match[1] or "").strip("[]"), match[2].strip(), line))
-    return tuple(replies)
-
-
 def plan_round(
-    prior_rounds: Sequence[PriorRound], current_head_sha: str,
-    is_strict_ancestor: Callable[[str, str], bool], author_replies: Sequence[AuthorReply] = (),
+    prior_rounds: Sequence[PriorRound], current_head_sha: str, current_merge_base_sha: str,
+    is_strict_ancestor: Callable[[str, str], bool],
 ) -> RoundPlan:
-    if not current_head_sha.strip():
-        raise PolicyProtocolError("当前轮次缺少 head SHA")
+    _require_utf8(current_head_sha, "当前 head SHA")
+    _require_utf8(current_merge_base_sha, "当前 merge base SHA")
+    if not (current_head_sha.strip() and current_merge_base_sha.strip()):
+        raise PolicyProtocolError("当前轮次必须提供 head 和 merge base SHA")
     if any(prior.round_number != number for number, prior in enumerate(prior_rounds, 1)):
         raise PolicyProtocolError("历史轮次必须从 1 连续编号")
     posted_ids = _collect_posted_ids(pair for prior in prior_rounds for pair in prior.posted_ids.items())
     previous = prior_rounds[-1] if prior_rounds else None
-    base = previous.head_sha if previous and previous.head_sha != current_head_sha else None
-    incremental = base if base and is_strict_ancestor(base, current_head_sha) else None
+    incremental = None
+    if (
+        previous is not None and previous.merge_base_sha == current_merge_base_sha
+        and previous.head_sha != current_head_sha and is_strict_ancestor(previous.head_sha, current_head_sha)
+    ):
+        incremental = previous.head_sha
+    streak = 0
+    for prior in reversed(prior_rounds):
+        if prior.verdict == "PASS":
+            break
+        streak += 1
     return RoundPlan(
-        len(prior_rounds) + 1, incremental, previous.open_important if previous else (),
-        MappingProxyType(posted_ids), tuple(author_replies),
+        streak + 1, incremental, previous.open_important if previous else (), MappingProxyType(posted_ids),
     )
 
 
@@ -268,8 +296,8 @@ def evaluate_round(
     round_number: int, merged_findings: Sequence[GradedFinding], verified: Mapping[str, VerifiedJudgment],
     posted_ids: Mapping[str, str] = _EMPTY_POSTED_IDS,
 ) -> RoundDecision:
-    if not round_number >= 1:
-        raise PolicyProtocolError("轮次必须从 1 开始")
+    if type(round_number) is not int or round_number < 1:
+        raise PolicyProtocolError("轮次必须为正整数")
     current_ids = {f.fingerprint: f.id for f in merged_findings}
     if len(current_ids) != len(merged_findings):
         raise PolicyProtocolError("本轮发现指纹重复，必须先合并去重")

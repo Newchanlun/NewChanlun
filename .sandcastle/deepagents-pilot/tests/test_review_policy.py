@@ -1,8 +1,7 @@
 import json
-from collections.abc import Callable
 from dataclasses import replace
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import pytest
 
@@ -63,6 +62,23 @@ def test_finder_rejects_invalid_objects_without_legacy_fallback(raw: str, verdic
         policy.parse_finder_findings("Sol", verdict, [raw])
 
 
+@pytest.mark.parametrize(("model", "verdict", "lines"), [
+    ("Sol", "PASS", [r'{"severity":"重要","location":"","category":"general","scenario":"\ud800"}']),
+    ("Sol", "PASS", [_finding("重要", "问题\ud800")]),
+    ("Sol", "BLOCK", ["旧格式问题\ud800"]),
+    ("Sol\ud800", "PASS", []),
+])
+def test_finder_rejects_invalid_utf8(model: str, verdict: str, lines: list[str]) -> None:
+    with pytest.raises(policy.PolicyProtocolError, match="无效 Unicode 代理码点"):
+        policy.parse_finder_findings(model, verdict, lines)
+
+
+def test_finder_accepts_json_surrogate_pair_that_decodes_to_one_codepoint() -> None:
+    raw = r'{"severity":"重要","location":"","category":"general","scenario":"\ud83d\ude00"}'
+    (finding,) = policy.parse_finder_findings("Sol", "PASS", [raw])
+    assert finding.scenario == "😀"
+
+
 def test_merge_keeps_strongest_grade_and_stable_ids() -> None:
     sol = policy.parse_finder_findings("Sol", "BLOCK", [_finding("重要", "Disk full", "a.py", "IO"), "另一个文件 | 缺少重试"])
     astra = policy.parse_finder_findings("Astra", "PASS", [_finding("细节", " Disk full ", " a.py ", " IO "), _finding("原本就有", "旧行为")])
@@ -86,6 +102,14 @@ def test_fingerprint_preserves_field_boundaries_and_contents() -> None:
     assert fp("a.py", "io", "a b") != fp("a.py", "io", "a  b")
 
 
+@pytest.mark.parametrize(("location", "category", "scenario"), [
+    ("a.py\ud800", "io", "问题"), ("a.py", "io\ud800", "问题"), ("a.py", "io", "问题\udfff"),
+])
+def test_fingerprint_rejects_invalid_utf8(location: str, category: str, scenario: str) -> None:
+    with pytest.raises(policy.PolicyProtocolError, match="无效 Unicode 代理码点"):
+        policy.finding_fingerprint(location, category, scenario)
+
+
 def test_verifier_maps_exact_ids_to_evidence() -> None:
     evidence = '读到 [重要] | 输出 [成立]；实际值是 "[不成立]"\n导致退出'
     judgments = policy.parse_verifier_judgments(
@@ -93,6 +117,15 @@ def test_verifier_maps_exact_ids_to_evidence() -> None:
     )
     assert judgments == {"F1": policy.VerifiedJudgment("F1", "成立", evidence),
                          "F2": policy.VerifiedJudgment("F2", "不成立", "保护分支兜住")}
+
+
+@pytest.mark.parametrize("raw", [
+    r'{"finding_id":"F1","status":"成立","evidence":"证据\ud800"}',
+    _judgment("F1", "成立", "证据\ud800"),
+])
+def test_verifier_rejects_invalid_utf8_evidence(raw: str) -> None:
+    with pytest.raises(policy.PolicyProtocolError, match="无效 Unicode 代理码点"):
+        policy.parse_verifier_judgments(["F1"], [raw])
 
 
 @pytest.mark.parametrize("raw", [
@@ -120,19 +153,18 @@ def test_verifier_rejects_invalid_ids_and_incomplete_records(ids: list[str], lin
         policy.parse_verifier_judgments(ids, lines)
 
 
-@pytest.mark.parametrize(("constructor", "args"), [
-    (policy.VerifiedJudgment, ("F1", "不成立", "")), (policy.VerifiedJudgment, ("F1", "成立", " \n ")),
-    (policy.VerifiedJudgment, ("F1", "未核实", "证据")), (policy.VerifiedJudgment, ("F1 ", "成立", "证据")),
-    (policy.AuthorReply, ("F1", " ", "F1 不修：")),
-    (policy.PriorRound, (0, "base", (), {})), (policy.PriorRound, (1, " ", (), {})),
+@pytest.mark.parametrize(("finding_id", "status", "evidence"), [
+    ("F1", "不成立", ""), ("F1", "成立", " \n "),
+    ("F1", "未核实", "证据"), ("F1 ", "成立", "证据"), ("F1", "成立", "证据\ud800"),
 ])
-def test_domain_constructors_reject_invalid_fields(constructor: Callable[..., object], args: tuple[object, ...]) -> None:
+def test_judgment_constructor_rejects_invalid_fields(finding_id: str, status: str, evidence: str) -> None:
     with pytest.raises(policy.PolicyProtocolError):
-        constructor(*args)
+        policy.VerifiedJudgment(finding_id, cast(policy.VerifyStatus, status), evidence)
 
 
 @pytest.mark.parametrize("invalid", [
     {"id": "bad"}, {"severity": "高"}, {"scenario": " "}, {"sources": ()}, {"sources": ("Sol", " ")}, {"fingerprint": "伪造"},
+    {"raw": "原文\ud800"}, {"sources": ("Sol\ud800",)},
 ])
 def test_finding_constructor_rejects_invalid_fields(invalid: dict[str, Any]) -> None:
     fields = dict(id="", severity="重要", location="", category="general", scenario="问题", raw="问题",
@@ -141,61 +173,109 @@ def test_finding_constructor_rejects_invalid_fields(invalid: dict[str, Any]) -> 
         policy.GradedFinding(**(fields | invalid))
 
 
-def test_author_replies_keep_target_reason_and_original_line() -> None:
-    assert policy.parse_wontfix_replies(["前言\n不修：保持兼容\n* [F2] 不修: 另票跟踪", "F3 不修： \n- F4 不修: 已有约束"]) == (
-        policy.AuthorReply("", "保持兼容", "不修：保持兼容"), policy.AuthorReply("F2", "另票跟踪", "* [F2] 不修: 另票跟踪"),
-        policy.AuthorReply("F4", "已有约束", "- F4 不修: 已有约束"),
-    )
+@pytest.mark.parametrize("invalid", [
+    {"round_number": 0}, {"round_number": True}, {"round_number": 1.0},
+    {"head_sha": " "}, {"head_sha": "head\ud800"}, {"merge_base_sha": ""}, {"merge_base_sha": "main\ud800"},
+    {"verdict": "FAILED"}, {"verdict": "BLOCK", "open_important": ()},
+    {"verdict": "BLOCK_CONVERGENCE_CAP", "open_important": ()},
+])
+def test_prior_round_rejects_invalid_metadata(invalid: dict[str, Any]) -> None:
+    fields = dict(round_number=1, head_sha="head", merge_base_sha="main", verdict="PASS", open_important=(), posted_ids={})
+    with pytest.raises(policy.PolicyProtocolError):
+        policy.PriorRound(**(fields | invalid))
 
 
-def test_author_replies_skip_markdown_fences() -> None:
-    comments = [
-        "   ````text\nF1 不修：反引号示例\n```\nF1 不修：围栏太短\n~~~~\nF1 不修：字符不同\n"
-        "```` trailing\nF1 不修：关闭行有文字\n    ````\nF1 不修：关闭行缩进过多\n  `````\t \nF2 不修：真实回复",
-        " ~~~markdown\nF1 不修：波浪号示例\n   ~~~\nF3 不修：另一条真实回复",
-        "```\nF1 不修：未关闭围栏",
-        "F4 不修：新评论不继承围栏",
-    ]
-    assert policy.parse_wontfix_replies(comments) == (
-        policy.AuthorReply("F2", "真实回复", "F2 不修：真实回复"),
-        policy.AuthorReply("F3", "另一条真实回复", "F3 不修：另一条真实回复"),
-        policy.AuthorReply("F4", "新评论不继承围栏", "F4 不修：新评论不继承围栏"),
-    )
+@pytest.mark.parametrize(("verdict", "finding_kind"), [
+    ("PASS", "重要"), ("BLOCK", "细节"), ("BLOCK", "原本就有"), ("BLOCK", "非发现"),
+])
+def test_prior_round_rejects_findings_inconsistent_with_verdict(
+    verdict: Literal["PASS", "BLOCK"], finding_kind: str,
+) -> None:
+    if finding_kind == "非发现":
+        open_important = (cast(policy.GradedFinding, None),)
+    else:
+        open_important = policy.parse_finder_findings("Sol", "PASS", [_finding(finding_kind, "问题")])
+    with pytest.raises(policy.PolicyProtocolError):
+        policy.PriorRound(1, "head", "main", verdict, open_important, {})
 
 
 def test_plan_uses_latest_strict_ancestor_and_preserves_history() -> None:
     def never_lookup(*_: str) -> bool:
         pytest.fail("不应查询祖先")
-    assert policy.plan_round([], "head", never_lookup) == policy.RoundPlan(1, None, (), {}, ())
+    assert policy.plan_round([], "head", "main", never_lookup) == policy.RoundPlan(1, None, (), {})
     open_important = policy.parse_finder_findings("Sol", "BLOCK", ["未修复项"])
-    history = [policy.PriorRound(1, "base", (), {"old": "F1"}), policy.PriorRound(2, "later", open_important, {"old": "F1", "new": "F2"})]
-    replies = policy.parse_wontfix_replies(["F1 不修：保持兼容"])
+    history = [
+        policy.PriorRound(1, "first", "main", "PASS", (), {"old": "F1"}),
+        policy.PriorRound(2, "later", "main", "BLOCK", open_important, {"new": "F2"}),
+    ]
     for head, lookup, base in [("next", lambda old, new: (old, new) == ("later", "next"), "later"),
                               ("rewrite", lambda *_: False, None), ("later", never_lookup, None)]:
-        assert policy.plan_round(history, head, lookup, replies) == policy.RoundPlan(
-            3, base, open_important, {"old": "F1", "new": "F2"}, replies,
+        assert policy.plan_round(history, head, "main", lookup) == policy.RoundPlan(
+            2, base, open_important, {"old": "F1", "new": "F2"},
         )
 
 
-@pytest.mark.parametrize(("head", "numbers"), [(" ", ()), ("head", (2,)), ("head", (1, 1)), ("head", (2, 1))])
-def test_plan_rejects_invalid_history(head: str, numbers: tuple[int, ...]) -> None:
+def test_plan_forces_full_review_after_merge_base_changes_despite_strict_ancestry() -> None:
+    open_important = policy.parse_finder_findings("Sol", "BLOCK", ["未修复项"])
+    history = [policy.PriorRound(1, "pr-v1", "main-v1", "BLOCK", open_important, {"old": "F1"})]
+
+    def is_strict_ancestor(old: str, new: str) -> bool:
+        # 把 main-v2 合入 PR：pr-v1 仍是合并提交的严格祖先。
+        assert (old, new) == ("pr-v1", "pr-merge")
+        return True
+
+    assert policy.plan_round(history, "pr-merge", "main-v1", is_strict_ancestor).incremental_from == "pr-v1"
+    assert policy.plan_round(history, "pr-merge", "main-v2", is_strict_ancestor) == policy.RoundPlan(
+        2, None, open_important, {"old": "F1"},
+    )
+
+
+@pytest.mark.parametrize(("head", "merge_base", "numbers"), [
+    (" ", "main", ()), ("head", "", ()), ("head\ud800", "main", ()), ("head", "main\ud800", ()),
+    ("head", "main", (2,)), ("head", "main", (1, 1)), ("head", "main", (2, 1)),
+])
+def test_plan_rejects_invalid_history_or_current_refs(head: str, merge_base: str, numbers: tuple[int, ...]) -> None:
+    history = [policy.PriorRound(n, "prior", "main", "PASS", (), {}) for n in numbers]
     with pytest.raises(policy.PolicyProtocolError):
-        policy.plan_round([policy.PriorRound(n, "base", (), {}) for n in numbers], head, lambda *_: pytest.fail("无效历史"))
+        policy.plan_round(history, head, merge_base, lambda *_: pytest.fail("无效轮次不应查询祖先"))
 
 
-@pytest.mark.parametrize("ids", [{" ": "F1"}, {"a": "f1"}, {"a": "F1\n"}, {"a": "F1", "b": "F1"}])
+@pytest.mark.parametrize("ids", [{" ": "F1"}, {"a": "f1"}, {"a": "F1\n"}, {"a": "F1", "b": "F1"}, {"a\ud800": "F1"}])
 def test_posted_ids_reject_invalid_fingerprints_and_ids(ids: dict[str, str]) -> None:
     with pytest.raises(policy.PolicyProtocolError):
-        policy.PriorRound(1, "head", (), ids)
+        policy.PriorRound(1, "head", "main", "PASS", (), ids)
     with pytest.raises(policy.PolicyProtocolError):
         policy.merge_and_dedupe_findings([], ids)
 
 
 @pytest.mark.parametrize("second_ids", [{"old": "F2"}, {"new": "F1"}])
 def test_plan_rejects_conflicting_history_ids(second_ids: dict[str, str]) -> None:
-    history = [policy.PriorRound(1, "base", (), {"old": "F1"}), policy.PriorRound(2, "later", (), second_ids)]
+    history = [
+        policy.PriorRound(1, "first", "main", "PASS", (), {"old": "F1"}),
+        policy.PriorRound(2, "later", "main", "PASS", (), second_ids),
+    ]
     with pytest.raises(policy.PolicyProtocolError):
-        policy.plan_round(history, "later", lambda *_: False)
+        policy.plan_round(history, "later", "main", lambda *_: False)
+
+
+@pytest.mark.parametrize(("prior_verdicts", "number", "verdict"), [
+    (("PASS", "PASS", "PASS"), 1, "BLOCK"),
+    (("BLOCK", "BLOCK", "BLOCK"), 4, "BLOCK_CONVERGENCE_CAP"),
+    (("BLOCK", "BLOCK", "BLOCK", "BLOCK_CONVERGENCE_CAP", "PASS", "BLOCK"), 2, "BLOCK"),
+])
+def test_convergence_cap_counts_only_consecutive_blocks(
+    prior_verdicts: tuple[Literal["PASS", "BLOCK", "BLOCK_CONVERGENCE_CAP"], ...], number: int, verdict: str,
+) -> None:
+    raw = policy.parse_finder_findings("Sol", "BLOCK", ["问题"])
+    findings = policy.merge_and_dedupe_findings([raw])
+    history = [
+        policy.PriorRound(i, f"head-{i}", "main", prior_verdict, () if prior_verdict == "PASS" else findings, {})
+        for i, prior_verdict in enumerate(prior_verdicts, 1)
+    ]
+    plan = policy.plan_round(history, "next", "main", lambda *_: True)
+    assert plan.round_number == number
+    decision = policy.evaluate_round(plan.round_number, findings, {"F1": policy.VerifiedJudgment("F1", "成立", "已复现")})
+    assert decision.verdict == verdict
 
 
 def test_posted_ids_stay_stable_across_rounds_and_are_never_reused() -> None:
@@ -209,16 +289,16 @@ def test_posted_ids_stay_stable_across_rounds_and_are_never_reused() -> None:
     assert first.new_to_post == (first_z,)
     assert first.updated_posted_ids == {z.fingerprint: "F1"}
 
-    replies = policy.parse_wontfix_replies(["F1 不修：保持兼容"])
-    plan = policy.plan_round([policy.PriorRound(1, "base", first.confirmed_important, first.updated_posted_ids)],
-                             "next", lambda *_: True, replies)
-    second_a, second_z = second_findings = policy.merge_and_dedupe_findings([plan.open_important, (a,)], plan.posted_ids)
-    second = policy.evaluate_round(2, second_findings, {
+    plan = policy.plan_round(
+        [policy.PriorRound(1, "base", "main", "BLOCK", first.confirmed_important, first.updated_posted_ids)],
+        "next", "main", lambda *_: True,
+    )
+    second_a, _ = second_findings = policy.merge_and_dedupe_findings([plan.open_important, (a,)], plan.posted_ids)
+    second = policy.evaluate_round(plan.round_number, second_findings, {
         "F1": policy.VerifiedJudgment("F1", "成立", "仍可复现"),
         "F2": policy.VerifiedJudgment("F2", "成立", "新增复现"),
     }, plan.posted_ids)
     assert [(f.location, f.id) for f in second_findings] == [("a.py", "F2"), ("z.py", "F1")]
-    assert plan.author_replies[0].target == second_z.id
     assert second.new_to_post == (second_a,)
     assert second.updated_posted_ids == {z.fingerprint: "F1", a.fingerprint: "F2"}
 
@@ -251,7 +331,7 @@ def test_round_blocks_only_confirmed_important_and_posts_each_finding_once() -> 
 
 
 @pytest.mark.parametrize(("number", "ids", "pairs"), [
-    (0, (), ()), (1, ("F1",), ()), (1, ("",), ()), (1, ("F1", "F1"), (("F1", "F1"),)),
+    (0, (), ()), (True, (), ()), (1, ("F1",), ()), (1, ("",), ()), (1, ("F1", "F1"), (("F1", "F1"),)),
     (1, ("F1",), (("F1", "F2"),)), (1, (), (("F1", "F1"),)), (1, ("F1",), (("F1", None),)),
 ])
 def test_round_requires_valid_judgments(number: int, ids: tuple[str, ...], pairs: tuple[tuple[str, str | None], ...]) -> None:
