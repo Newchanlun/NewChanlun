@@ -90,9 +90,11 @@ def fileArgs (args : List String) : IO (List (String × String)) := do
     return files
 
 /--
-`headers <模块> <路径> ...`：逐个解析文件头，不加载导入、不精化。每个文件一行
-`["header", 路径, 模块, isModule, [[导入, 行, importAll, isMeta], ...]]`；头部白名单的发现一行
-`["finding", "headers", 路径, 行号, 红码, 说明]`；最后一行 `["result", "headers", 判定, 文件数]`。
+`headers <模块> <路径> ...`：逐个解析文件头，不加载导入、不精化。每个解析成功的文件一行
+`["header", 路径, 模块, isModule, [[导入, 行, importAll, isMeta], ...]]`；解析失败的文件只写一条
+`HEADER_PARSE` 发现行、不写 `header` 行；头部白名单的发现一行
+`["finding", "headers", 路径, 行号, 红码, 说明]`；最后一行 `["result", "headers", 判定, 送审文件总数]`
+（计入解析失败的文件，调用方以 `header` 路径与 `HEADER_PARSE` 路径互不相交且并集等于送审清单来核对完整性）。
 -/
 def headers (args : List String) : IO UInt32 := do
   let files ← fileArgs args
