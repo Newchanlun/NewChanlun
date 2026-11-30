@@ -21,13 +21,16 @@ X 在本域一次原子提交版本化重绑，保留前后绑定与全链原回
 
 launcher 按 [ADR 0039][launcher-adr] 独占重绑和放行窗口。窗口始终覆盖 E、S，两域均不启动新一轮恢复。
 launcher 核回执并转交 X，由 X 本地提交。核验发现升代则拒绝过时候选；仅在窗口有效且已提交绑定仍指向 E、S 各自当前代时放行。
-任一域再恢复前，launcher 先撤销 X 的活动放行许可。X 凭最新完整链重绑至双域当前代后，launcher 才重新放行。
+E 或 S 再升代前，launcher 撤销 X 许可并确认旧 X 已静默停界或退出回收：
+旧许可在请求发起与 `MayHaveCalled` 占有边界均失效，旧 X 零新请求、零新占有、零模拟批次提交，在途责任照存。
+X 凭最新完整链重绑至双域当前代后，launcher 才重新放行。
 
 ### 2.2 历史按发生时的绑定查证，当前消息按发送方向验代
 
 旧收据、原命令和在途责任按发生时的绑定只读查证，不复活旧身份，不改写历史代或因果引用。
-向 S 或 E 的尝试若无持久终态回执，也无持久证据证明未发，X 只读查当前对端权威确认原尝试终态。未决保最大责任，不重发。
-X [持久保存 S 的 `ExecuteCommitted`][x-eligibility] 后才记 `MayHaveCalled`，即本地调用占有。
+尝试若无持久终态回执，也无持久证据证明未发，X 只读查当前对端权威，未决保最大责任，不重发。
+X 按原命令身份处理 S 查证结果。[持久保存 `ExecuteCommitted`][x-eligibility] 后才记本地 `MayHaveCalled` 占有并续办。
+`Denied` 或 `Aborted` 为最终拒绝，落账结案、无占有、无外效、停查；`Undecided` 或 `NoRecord` 仍未决。
 占有后，X 查本域[持久批次结果][x-batch]及 [`Observed` 记录][x-observed]，不以对端回执证明本地终态。
 原批未提交时，凭新绑定按 [ADR 0038:137][sim-replay] 和[受控模拟同批幂等合同][x-resume]续办原批；已落账只取原结果。
 X 发起请求用自己的活动写者代作为生产者代，目标代取已提交的对端绑定。E 和 S 各用本域活动写者代签答，以因果引用绑定原 X 请求。
@@ -51,16 +54,18 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 
 按 ADR 0038 [六面][six]和 [H2][h2]，先验真，再在共同检查点对拍：
 
-1. 各臂以本臂不可变原始输入重算并核验所有派生摘要与根，包括 E [责任图像][e-image]的 [`root_hash`][e-root]、
-   B 收据的 [`commit_hash`][b-commit] 和含 [`witness`][grant-history] 的历史业务根。各臂按 [ADR 0052:302][fault-trace]
-   独立验真故障计划、实际触发轨迹和恢复记录。同轨恢复臂 R₁、R₂ 的六面、故障轨迹及全部原始摘要逐位相同。
+1. 各臂从不可变原始输入重算并核对全部派生摘要与根，含 E [责任图像][e-image]的 [`root_hash`][e-root]、
+   B 收据的 [`commit_hash`][b-commit] 和含 [`witness`][grant-history] 的历史业务根。各臂独立验真完整原件、
+   完整恢复回执及[故障计划与触发轨迹][fault-trace]。同轨 R₁、R₂ 的确定性六面、业务原件与根、
+   故障计划与触发轨迹、确定性恢复转移记录须逐位相同。
 2. 对无故障臂 C，追溯原始输入。六面业务输入和结果逐位相同，包括订单、资格、成交、拒绝、资金和责任变动、业务提交及 `AsKnown` 首次获知时刻。
-   仅容许以下两类由已登记恢复事件必然产生的元数据差异及其派生摘要差异，逐项与具名恢复原回执和故障记录对账，不按字段名跳过：
-   - 故障与恢复记录：注入计划、实际触发轨迹和恢复绑定履历。
+   差异仅限已登记恢复事件必然产生的两类元数据及派生摘要。逐项与具名恢复原回执及故障记录对账：
+   - 故障与恢复记录：注入计划、触发轨迹、绑定履历及丢响应后的只读追查，如 `QueryExecuteCommitted`。
+     在恢复臂验真追查请求及答复（含传输引用与 `causal_refs`）。对 C 比原命令身份和 S、E 原终态，追查引用可不同。
    - 绑定、信封、授信与证明中的权威代和恢复时刻，如 `writer_epoch`、`producer_epoch`、`authority_epoch`、[`e_epoch`][e-grant]、
      [授信证明][grant-proof]所含的 [`grant_proof.current_epoch` 和 `grant_proof.current_epoch_at_ns`][grant-epoch]。
 
-部署身份与签名旁证独立核验，不进入业务 `root_hash`。
+[进程运行态][e-runtime]（如 PID、`control_instance_id`）与部署身份、密钥签名旁证仅在臂内验真，不进业务 `root_hash`，不跨臂对拍。
 
 ### 2.5 实现机制归 #1411
 
@@ -84,11 +89,14 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 1. **E 恢复。** 真杀 E₁，按具名回执续接原库 E₂。原 X 首笔合规新交换成功，能读回原交付收据；身份和授权符合 §2.1。
 2. **S 恢复及双域恢复。** 真杀 S₁，按 #2128 再准入并续接 S₂，原入队和结果可查。E 和 S 同轮升代时，X 只产生一条涵盖两域的有效绑定。
 3. **连续换代。** 缺 1→2 时拒绝 2→3；全链齐备只重绑至 E₃，不开放 E₂。拒绝伪造、过时、跨库、跨会话及倒退回执。
-   仅重绑 E 时，窗口内拦截 S 升代，窗口中断不放行。放行后任一域再恢复，须先撤销许可。
+   仅重绑 E 时，窗口内拦截 S 升代，窗口中断不放行。写 `MayHaveCalled` 前暂停旧 X，许可未证失效不得升代。
+   升代后尝试恢复旧 X，零新请求、零新占有、零批次提交，在途责任不丢。
 4. **提交边界。** 在 X 提交前及提交后未回报时分别真杀。重开见旧绑定或已提交绑定，按原证续办后仅新增一条。
-5. **旧尝试。** 对端已提交但丢响应时只查对端，未决保最大责任，旧请求零重发。X 持久记录有效应答前，`AsKnown` 仍未知。
+5. **旧尝试。** 丢响应只读查证。S 的 `Denied`、`Aborted` 各测读回结案、零占有、零外效、停查。
+   `Undecided`、`NoRecord` 各测未决，保最大责任，旧请求零重发。X 持久记录有效应答前，`AsKnown` 仍未知。
    在 `MayHaveCalled` 后、批次提交前后分别真杀，只查 X：未提交则续办同批一次，已提交则取原结果。核占有及外效次数。
-6. **H2 对拍。** 真杀恢复至共同检查点，按 §2.4 核各臂原摘要与轨迹。同轨两臂逐位对拍，对 C 仅容许已对账的恢复差异。
+6. **H2 对拍。** 真杀恢复至共同检查点。按 §2.4 各臂验真完整回执，同轨逐位比确定性内容，进程和部署旁证可不同。
+   丢响应后验真追查及答复；与 C 的因果引用可不同，原命令身份和 S、E 原终态须一致。
    验 E 在授信与 B 提交之间升代仅产生已对账差异时通过。原摘要无效、差异无法对账或业务值与时刻不等，均失败。
 
 ## 5. 受影响代码与关联票
@@ -98,7 +106,7 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 | 现有入口 | #1411 承接点 |
 |---|---|
 | [X 配置冻结][x-profile]、[请求生产者代][x-request]、[应答核验][x-reply] | 分开历史与当前绑定。 |
-| [X 首请、重查分流][x-attempt]、[发起登记与旧证据回读][x-observe] | 恢复时按原身份查证在途状态。 |
+| [首请与重查][x-attempt]、[发起与回读][x-observe]、[S 结果门][x-s-result] | 按原身份查证在途状态。 |
 | [共用应答身份与因果引用][envelope] | 保留答复生产者代和原请求因果关系。 |
 | [E 来讯授权][e-auth]、[E 核目标代及回原结果][e-read] | 核当前代，保留原交付。 |
 | [E 本域恢复][e-recover]、[S 本域恢复履历][s-recover] | 由恢复域核原状态、升代并提供证据。 |
@@ -129,6 +137,7 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 [x-profile]: ../../rust/src/history_simulation/runtime.rs#L790-L832
 [x-request]: ../../rust/src/history_simulation/runtime.rs#L468-L478
 [x-reply]: ../../rust/src/history_simulation/runtime.rs#L505-L518
+[x-s-result]: ../../rust/src/history_simulation/runtime.rs#L563-L575
 [x-attempt]: ../../rust/src/history_simulation/runtime.rs#L666-L695
 [x-observe]: ../../rust/src/history_simulation/runtime.rs#L702-L727
 [x-eligibility]: ../../rust/src/history_simulation/runtime.rs#L742-L743
@@ -146,5 +155,6 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 [grant-proof]: ../../rust/src/economic_session/finance.rs#L1970
 [grant-history]: ../../rust/src/economic_session/finance.rs#L2221-L2239
 [e-recover]: ../../rust/src/economic_session/store.rs#L1694-L1726
+[e-runtime]: ../../rust/src/economic_session/store.rs#L554
 [s-recover]: ../../rust/src/bin/s_session_v3/audit_owner.rs#L1846-L1866
 [launcher]: ../../rust/src/bin/production_session.rs#L370-L448
