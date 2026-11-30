@@ -3,6 +3,7 @@ from dataclasses import FrozenInstanceError, replace
 from hashlib import sha256
 
 import pytest
+
 from pilot1742.review_policy import (
     CONVERGENCE_CAP_MESSAGE,
     MAX_CONVERGENCE_ROUNDS,
