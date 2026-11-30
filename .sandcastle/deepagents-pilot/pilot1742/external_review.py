@@ -38,8 +38,15 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from .delivery import EffectPending, Journal, PendingReadbackMissing, RepoGateway, Stale
-from .domain import parse_sha
+from .delivery import (
+    EffectPending,
+    Journal,
+    PendingReadbackMissing,
+    RepoGateway,
+    Stale,
+    require_not_applied,
+)
+from .domain import parse_run_id, parse_sha
 from .github_app import (
     INSTALLATION_PERMISSIONS,
     MAX_PAGES,
@@ -167,7 +174,7 @@ class ReviewTarget:
     review_contract: str = ""
     reuse_planned: bool = False  # 登记时判定可沿用（因而跳过总空间准入）；派发时只在此为真时才考虑沿用
     registration_seq: int | None = None
-    prior_status_owner: str | None = None
+    prior_status_owner: str | dict | None = None  # 新登记绑定 owner 全记录；旧登记仅有 run-id。
 
     @property
     def key(self) -> str:
@@ -246,6 +253,8 @@ def _read_status_journal(path: Path) -> dict | None:
     record = _read_optional(path)
     if record is not None and record.get("state") not in ("pending", "done", "reconciled_not_applied"):
         raise ValueError("状态发送日志状态无效")
+    if record is not None and record["state"] == "reconciled_not_applied":
+        require_not_applied(record)
     return record
 
 
@@ -262,19 +271,14 @@ def _read_pending_journal(path: Path) -> dict | None:
         if (not isinstance(result, dict) or type(result.get("id")) is not int or result["id"] <= 0
                 or type(record.get("recovered")) is not bool):
             raise ValueError("pending 写入回执无效")
-    else:
+    elif state == "pending":
         history = record.get("history")
-        stamp = record.get("sent_at" if state == "pending" else "at")
+        stamp = record.get("sent_at")
         if (isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not 0 < stamp < float("inf")
                 or not isinstance(history, list) or any(not isinstance(item, dict) for item in history)):
             raise ValueError("pending 发送时间或对账历史无效")
-        if state == "pending":
-            if type(record.get("pid")) is not int or record["pid"] <= 0:
-                raise ValueError("pending 发送进程无效")
-        elif (not isinstance(record.get("note"), str) or not record["note"].strip()
-              or not history or history[-1].get("state") != "pending"
-              or not _same_target(history[-1].get("what"), what)):
-            raise ValueError("未生效对账记录未绑定原 pending 发送意图")
+        if type(record.get("pid")) is not int or record["pid"] <= 0:
+            raise ValueError("pending 发送进程无效")
     return record
 
 
@@ -450,7 +454,7 @@ class HeadOwnership:
     path: Path
 
     def owner(self) -> dict | None:
-        return _read(self.path) if self.path.exists() else None
+        return _read_optional(self.path)
 
     def take(self, run_id: str, target: dict) -> None:
         _save(self.path, {"run_id": run_id, "target": target})
@@ -461,6 +465,48 @@ def head_status(locks: Path, repository_id: int, head_sha: str) -> Iterator[Head
     folder = locks / f"r{repository_id}-{head_sha}"
     with _lock(folder):
         yield HeadOwnership(folder / "publisher.json")
+
+
+def _validate_head_owner(owner: dict, target: ReviewTarget) -> None:
+    """验证同一仓库/head 锁下两种 writer 的记录。"""
+    run_id, bound = owner.get("run_id"), owner.get("target")
+    if (set(owner) != {"run_id", "target"} or not isinstance(run_id, str) or not isinstance(bound, dict)
+            or bound.get("head_sha") != target.head_sha
+            or type(bound.get("registered_at_ns")) is not int or bound["registered_at_ns"] <= 0):
+        raise ValueError("head 状态所有权记录无效")
+    parse_run_id(run_id)
+    if set(bound) == {"ticket", "head_sha", "registered_at_ns"}:
+        # 执行器的仓库来自锁路径；它的 run_id 只在外层。
+        if type(bound["ticket"]) is not int or bound["ticket"] <= 0:
+            raise ValueError("执行器 head 所有权缺有效票号")
+    else:
+        review = ReviewTarget(**bound)  # 拒绝混合两种格式，兼容真实旧登记缺省字段。
+        if (any(type(repo) is not int or repo != target.repository_id
+                for repo in (review.repository_id, review.base_repository_id, review.head_repository_id))
+                or review.run_id != run_id or type(review.pr_number) is not int or review.pr_number <= 0
+                or type(review.attempt) is not int or review.attempt <= 0 or review.base_ref != "main"
+                or not isinstance(review.head_ref, str) or not review.head_ref
+                or not isinstance(review.policy_version, str) or not review.policy_version
+                or review.registration_seq is not None
+                and (type(review.registration_seq) is not int or review.registration_seq <= 0)):
+            raise ValueError("正式审查 head 所有权与冻结身份不符")
+        for sha in (review.base_sha, review.merge_base_sha, review.controller_code_head):
+            parse_sha(sha)
+
+
+def _owner_binding(owner: dict) -> dict:
+    # 绑定整份原件，不把历任 owner 递归嵌入本轮登记。
+    return {"run_id": owner["run_id"], "digest": _evidence_digest(owner)}
+
+
+def _matches_prior_owner(target: ReviewTarget, owner: dict | None, *, permit_legacy_executor: bool = False) -> bool:
+    prior = target.prior_status_owner
+    if owner is None:
+        return prior is None
+    _validate_head_owner(owner, target)
+    if isinstance(prior, str):
+        return (permit_legacy_executor or "ticket" not in owner["target"]) and owner["run_id"] == prior
+    return prior is not None and _same_target(prior, _owner_binding(owner))
 
 
 def github_second(stamp: object) -> int:
@@ -1306,10 +1352,10 @@ class StatusPublisher:
             if target.registration_seq is None:
                 return False
             if seq is None:  # 登记时只为已封存且仍实际持有同 head 的旧轮记录此绑定。
-                return owner["run_id"] == target.prior_status_owner
+                return _matches_prior_owner(target, owner, permit_legacy_executor=True)
             return type(seq) is int and 0 < seq < target.registration_seq
         # 状态按仓库/head 共享；另一 PR 或执行器的拥有者不能与本 PR 序号比较。
-        return owner["run_id"] == target.prior_status_owner
+        return _matches_prior_owner(target, owner, permit_legacy_executor=True)
 
     def _refuse_unbound_reuse(self, reason: str) -> PublicationNeedsReconcile:
         _save(self.folder / "pending-publication-reconcile.json",
@@ -1449,7 +1495,12 @@ class StatusPublisher:
                             if not _postcheck_retry_matches(target, mark, _read_optional(journal.path(effect))):
                                 raise PublicationNeedsReconcile("success 写后重验的状态 ID 或发送日志不符，须对账")
             pending = self.pending_intent() if state == "pending" else None
-            owner = ownership.owner()
+            try:
+                owner = ownership.owner()
+                if owner is not None:
+                    _validate_head_owner(owner, target)
+            except (IdentityError, ValueError, TypeError) as error:
+                raise refuse("head 状态所有权记录不可核验，须对账") from error
             if owner and owner["run_id"] != target.run_id:
                 if (state != "pending" or pending is not None
                         or not self._may_take_pending(owner)):
@@ -1535,6 +1586,10 @@ def _has_pre_pending_evidence(folder: Path, registered: dict) -> bool:
             and not _entry_exists(folder / "pending-publication-reconcile.json"))
 
 
+def _save_pre_pending_evidence(folder: Path, target: dict) -> None:
+    _save(folder / "before-first-pending.json", _pre_pending_evidence(target))
+
+
 def _consume_pre_pending(folder: Path) -> None:
     try:
         (folder / "before-first-pending.json").unlink()
@@ -1601,11 +1656,16 @@ class ExternalReview:
                     or self._merge_base(current) != target.merge_base_sha):
                 raise BindingDrift("冻结后 PR 坐标已漂移，未登记 attempt")
             with head_status(self.state_root / "status-locks", target.repository_id, target.head_sha) as ownership:
-                owner = ownership.owner()
-                prior = owner["run_id"] if owner else None
+                try:
+                    owner = ownership.owner()
+                    if owner is not None:
+                        _validate_head_owner(owner, target)
+                    prior = _owner_binding(owner) if owner is not None else None
+                except (IdentityError, ValueError, TypeError) as error:
+                    raise NeedsReconcile("head 状态所有权记录不可核验，未登记 attempt") from error
                 if owner and owner["target"].get("pr_number") == number and owner["target"].get("registration_seq") is None:
                     archived = {r["run_id"] for p, r in registration.targets.items() if p.parent.name in registration.legacy}
-                    if prior not in archived:
+                    if owner["run_id"] not in archived:
                         prior = None
                 target = replace(target, registration_seq=len(registration.reservations) + 1,
                                  registered_at_ns=time.time_ns(), prior_status_owner=prior)
@@ -1617,9 +1677,9 @@ class ExternalReview:
                     path = folder / "target.json"
                     _save(path, asdict(target))
                     _fsync_dir(folder.parent)  # 已存在的 run 目录可能来自上次未同步成功的 mkdir。
+                    _save_pre_pending_evidence(folder, asdict(target))
                     registration.commits.append(_registration_commit(asdict(target), _read_bytes(path)))
-                    self._save_registration(number, registration)  # target 与父目录已同步，才提交登记。
-                    _save(folder / "before-first-pending.json", _pre_pending_evidence(asdict(target)))
+                    self._save_registration(number, registration)  # 原件与零发送证明均已持久化，才提交登记。
         return target
 
     def _merge_base(self, data: dict[str, Any]) -> str:
@@ -2192,6 +2252,26 @@ class ExternalReview:
                        for m in MODELS for k in ("image_id", "isolation_contract"))):
             raise ValueError("沿用来源裁定、发布回执或部署准入不符")
 
+    def _check_reconciled_journals(self, folder: Path, registered: dict, publisher: dict | None) -> None:
+        """未生效裁定可导致重发；即使无汇总或汇总为 STALE，也先核原件。"""
+        journal = Journal(folder / "effects")
+        for state in ("pending", "success", "failure", "error"):
+            try:
+                record = _read_optional(journal.path(f"status-{state}"))
+            except (ValueError, IdentityError):
+                continue  # 其余损坏仍由各发送日志的既有读取门处理。
+            if record is None or record.get("state") != "reconciled_not_applied":
+                continue
+            require_not_applied(record)
+            what = record["what"]
+            if (not self._outcome_target_matches(what.get("target"), registered)
+                    or what.get("context") != CONTEXT or what.get("state") != state):
+                raise ValueError("未生效对账与本轮状态写入不符")
+            if state == "success":
+                identity = what.get("publisher")
+                if not _valid_publisher(identity) or publisher is not None and not _same_target(identity, publisher):
+                    raise ValueError("未生效对账未绑定 success 发布者")
+
     def _load_outcome(self, path: Path, registered: dict, *, direct_only: bool = False,
                       recover_migration: bool = False, persist_reconcile: bool = False,
                       expected_publisher: dict | None = None) -> dict | None:
@@ -2205,6 +2285,8 @@ class ExternalReview:
             raise
         try:
             saved = _read_optional(path)
+            if saved is None or saved.get("verdict") == "STALE":
+                self._check_reconciled_journals(path.parent, registered, expected_publisher)
             if saved is None:
                 return None
             if saved["run_id"] != run_id or not self._outcome_target_matches(saved.get("target"), registered):
@@ -3281,13 +3363,12 @@ class ExternalReview:
                 return False
             with head_status(self.state_root / "status-locks", target.repository_id, target.head_sha) as ownership:
                 owner = ownership.owner()
-                if owner is not None:
-                    bound = owner.get("target")
-                    if (not isinstance(bound, dict) or not isinstance(owner.get("run_id"), str)
-                            or not owner["run_id"] or owner["run_id"] != bound.get("run_id")
-                            or bound.get("repository_id") != target.repository_id or bound.get("head_sha") != target.head_sha
-                            or owner["run_id"] == target.run_id and not _same_target(bound, registered)):
+                if owner is not None and owner.get("run_id") == target.run_id:
+                    _validate_head_owner(owner, target)
+                    if not _same_target(owner["target"], registered):
                         return False
+                elif not _matches_prior_owner(target, owner):
+                    return False
                 history = review_status_history(read_statuses(target.head_sha))
                 if _has_run_status(history, target.run_id, include_pending=True):
                     return False
@@ -3367,7 +3448,6 @@ class ExternalReview:
                 or target.base_ref != "main" or not isinstance(target.head_ref, str) or not target.head_ref
                 or not isinstance(target.policy_version, str) or not target.policy_version
                 or type(target.reuse_planned) is not bool
-                or target.prior_status_owner is not None and not isinstance(target.prior_status_owner, str)
                 or any(not isinstance(digest, str) or not re.fullmatch(r"sha256:[a-f0-9]{64}", digest)
                        for digest in (target.patch_id, target.review_contract))):
             raise NeedsReconcile("补提交登记的冻结目标无效")
@@ -3376,15 +3456,24 @@ class ExternalReview:
             parse_sha(target.controller_code_head)
         except ValueError as error:
             raise NeedsReconcile("补提交登记的冻结 SHA 无效") from error
-        if {p.name for p in folder.iterdir()} != {"owner.lock", "target.json"}:
-            raise NeedsReconcile("未提交的 run 留有审查或发布痕迹，禁止自动补提交")
+        try:
+            entries = {p.name for p in folder.iterdir()}
+            if entries - {"before-first-pending.json"} != {"owner.lock", "target.json"}:
+                raise NeedsReconcile("未提交的 run 留有审查或发布痕迹，禁止自动补提交")
+            if "before-first-pending.json" in entries and not _has_pre_pending_evidence(folder, asdict(target)):
+                raise ValueError("零发送证明未绑定原登记")
+        except NeedsReconcile:
+            raise
+        except (OSError, ValueError, TypeError, IdentityError) as error:
+            raise NeedsReconcile("未提交的 run 零发送证明不可核验") from error
         with head_status(self.state_root / "status-locks", target.repository_id, target.head_sha) as ownership:
             try:
                 owner = ownership.owner()
+                owner_matches = _matches_prior_owner(target, owner)
                 statuses = _read_status_history(gateway, target.head_sha)
             except (OSError, ValueError, TypeError, KeyError, IdentityError) as error:
                 raise NeedsReconcile("无法核实未提交登记的状态所有权及远端历史") from error
-            if ((owner is not None and owner.get("run_id") in (None, target.run_id))
+            if (not owner_matches or (owner is not None and owner["run_id"] == target.run_id)
                     or any(str(item.get("description", "")).split(maxsplit=1)[:1] == [f"run={target.run_id}"]
                            for item in statuses)):
                 raise NeedsReconcile("未提交的 run 已有状态所有权或远端发布，禁止自动补提交")
@@ -3394,6 +3483,7 @@ class ExternalReview:
                 raise NeedsReconcile("补提交前登记原件已变化")
             _fsync_dir(folder)
             _fsync_dir(folder.parent)
+            _save_pre_pending_evidence(folder, asdict(target))
             registration.commits.append(committed)
             self._save_registration(target.pr_number, registration)
             return {"action": "registration-committed", **committed}

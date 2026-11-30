@@ -4892,3 +4892,123 @@ def test_r56_sweep_seals_interrupted_before_pending(lane, monkeypatch, damage):
     else:
         assert result == ["needs-reconcile"] and not host.spawned
         assert lane.gateway.sent == sent and not (folder / "outcome.json").exists()
+
+
+@pytest.mark.parametrize("cut", ["normal", "explicit", "explicit-local-effect", "explicit-proof-present"])
+def test_r57_registration_commit_precedes_no_visible_zero_send_gap(lane, monkeypatch, cut):
+    ext = module.external_review
+    save = lane._save_registration
+
+    def interrupt(number, registration, *, reserve=False, seal_redo=False):
+        if reserve:
+            return save(number, registration, reserve=reserve)
+        if cut == "normal":
+            save(number, registration, seal_redo=seal_redo)
+        raise KeyboardInterrupt("registration commit boundary")
+
+    with monkeypatch.context() as crash:
+        crash.setattr(lane, "_save_registration", interrupt)
+        with pytest.raises(KeyboardInterrupt, match="registration commit boundary"):
+            lane.target(1810, 1)
+    [path] = (lane.state_root / "runs").glob("*/target.json")
+    registered = ext._read(path)
+    marker = path.with_name("before-first-pending.json")
+    if cut != "normal":
+        with pytest.raises(ext.NeedsReconcile):
+            lane.registration_status(1810)
+        # 也覆盖升级前仅持久化 target、未有零发送标记的原件。
+        if cut != "explicit-proof-present":
+            marker.unlink(missing_ok=True)
+        if cut == "explicit-local-effect":
+            ext._save(path.parent / "effects/status-pending.json", {"state": "pending"})
+            with pytest.raises(ext.NeedsReconcile):
+                lane.reconcile(registered["run_id"], "本地已有发送意图")
+            assert not marker.exists() and not lane.gateway.sent
+            sweep, host, _ = make(lane, run=False)
+            assert acts(sweep.tick()) == ["needs-reconcile"] and not host.spawned
+            return
+        assert lane.reconcile(registered["run_id"], "核实未派发、未发送")["action"] == "registration-committed"
+    assert lane.registration_status(1810)[1] == {registered["run_id"]: 1}
+    new_base = _next_base_same_head(lane)
+    lane.gateway.pr["base"]["sha"] = new_base
+    sweep, host, _ = make(lane)
+    assert acts(sweep.tick()) == ["launch"]
+    assert host.spawned == [(1810, 1, registered["head_sha"])]
+    assert ext._read(path.with_name("outcome.json"))["verdict"] == "STALE"
+    assert lane.gateway.sent == ["pending", "success"]
+    assert acts(sweep.tick()) == ["done"]
+
+
+@pytest.mark.parametrize("damage", ["none", "missing", "ticket", "timestamp", "wrong-head", "wrong-run", "mixed", "bool"])
+def test_r57_zero_send_recovery_binds_exact_executor_owner(lane, monkeypatch, tmp_path, damage):
+    from pilot1742.delivery import Journal
+    from pilot1742.executor import TicketExecutor
+
+    ext = module.external_review
+    gateway = lane.gateway
+    head = gateway.pr["head"]["sha"]
+    executor = SimpleNamespace(status_locks=lane.state_root / "status-locks", gateway=gateway,
+                               unit=SimpleNamespace(run_id="t4242-1", ticket=4242),
+                               crash=lambda _point: None, _own_success=lambda *args:
+                               TicketExecutor._own_success(executor, *args))
+    monkeypatch.setattr(gateway, "create_status", lambda sha, context, description:
+                        gateway.set_status(sha, context, "success", description), raising=False)
+    TicketExecutor._publish_status(executor, Journal(tmp_path / "executor-effects"), head, "executor delivered")
+    with ext.head_status(executor.status_locks, ext.REPOSITORY_ID, head) as ownership:
+        path = ownership.path
+        owner = ownership.owner()
+    assert owner is not None
+    assert set(owner["target"]) == {"ticket", "head_sha", "registered_at_ns"}
+    old = lane.target(1810, 1, require_non_draft=True)
+    if damage == "missing":
+        del owner["target"]["registered_at_ns"]
+    elif damage == "ticket":
+        owner["target"]["ticket"] += 1
+    elif damage == "timestamp":
+        owner["target"]["registered_at_ns"] += 1
+    elif damage == "wrong-head":
+        owner["target"]["head_sha"] = "e" * 40
+    elif damage == "wrong-run":
+        owner["run_id"] = "t4242-2"
+    elif damage == "mixed":
+        owner["target"]["repository_id"] = ext.REPOSITORY_ID
+    elif damage == "bool":
+        owner["target"]["ticket"] = True
+    ext._save(path, owner)
+    lane.gateway.pr["base"]["sha"] = _next_base_same_head(lane)
+    sweep, host, _ = make(lane)
+    outcome = lane.state_root / "runs" / old.key / "outcome.json"
+    if damage == "none":
+        assert acts(sweep.tick()) == ["launch"]
+        assert host.spawned == [(1810, 1, head)]
+        assert ext._read(outcome)["verdict"] == "STALE"
+        assert gateway.sent == ["success", "pending", "success"]
+    else:
+        assert acts(sweep.tick()) == ["needs-reconcile"]
+        assert not host.spawned and gateway.sent == ["success"] and not outcome.exists()
+
+
+@pytest.mark.parametrize("stale", [False, True])
+def test_r57_sweep_quarantines_bad_pending_reconciliation_before_dispatch(lane, stale):
+    ext = module.external_review
+    old = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / old.key
+    publisher = ext.StatusPublisher(lane.gateway, old, folder, lane.state_root / "status-locks")
+    lane.gateway.fault = True
+    with pytest.raises(ext.EffectPending):
+        publisher.publish("pending")
+    lane.gateway.fault = False
+    lane.reconcile(old.run_id, "fixture: no pending was applied")
+    path = folder / "effects/status-pending.json"
+    record = ext._read(path)
+    del record["history"][-1]["pid"]
+    ext._save(path, record)
+    raw = path.read_bytes()
+    if stale:
+        ext._save(folder / "outcome.json", {"run_id": old.run_id, "verdict": "STALE", "target": dataclasses.asdict(old)})
+        lane.gateway.pr["base"]["sha"] = _next_base_same_head(lane)
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["needs-reconcile"]
+    assert not host.spawned and lane.gateway.sent == ["pending"]
+    assert ext._read(folder / "outcome-reconcile.json")["run_id"] == old.run_id
+    assert path.read_bytes() == raw and _external_review._launches(lane) == 0

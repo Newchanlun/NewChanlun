@@ -3174,10 +3174,9 @@ def test_registration_syncs_ledger_before_run_directory_failure_and_never_reuses
     assert target.registration_seq == 2
     anchor = restarted._waterline_path(1810)
     assert calls[-13:] == [_inode(restarted.state_root), _inode(path.parent.parent), _inode(path), _inode(path.parent),
-                           _inode(path.parent.parent),
+                           _inode(path.parent.parent), _inode(path.with_name("before-first-pending.json")), _inode(path.parent),
                            _inode(restarted.state_root.parent), _inode(restarted.state_root), _inode(anchor),
-                           _inode(anchor.parent), _inode(ledger), _inode(ledger.parent),
-                           _inode(path.with_name("before-first-pending.json")), _inode(path.parent)]
+                           _inode(anchor.parent), _inode(ledger), _inode(ledger.parent)]
     assert module._read(ledger)["commits"] == [module._registration_commit(asdict(target), path.read_bytes())]
     assert restarted.registration_status(1810)[1] == {target.run_id: 2}
     assert restarted.target(1810, 2).registration_seq == 3
@@ -3880,10 +3879,10 @@ def test_r46_registration_retry_syncs_existing_run_parent_before_committing(lane
 
     target = lane.target(1810, 1)
     assert target.key == folder.name and target.registration_seq == 2
-    assert calls[-11:] == [_inode(path), _inode(folder), _inode(runs), _inode(lane.state_root.parent),
+    assert calls[-11:] == [_inode(path), _inode(folder), _inode(runs),
+                           _inode(folder / "before-first-pending.json"), _inode(folder), _inode(lane.state_root.parent),
                            _inode(lane.state_root), _inode(anchor), _inode(anchor.parent),
-                           _inode(ledger), _inode(ledger.parent),
-                           _inode(folder / "before-first-pending.json"), _inode(folder)]
+                           _inode(ledger), _inode(ledger.parent)]
     assert module._read(anchor)["committed_count"] == 1
     assert module._read(ledger)["commits"] == [module._registration_commit(asdict(target), path.read_bytes())]
     assert not lane.gateway.sent
@@ -4842,3 +4841,51 @@ def test_r56_competitor_session_cannot_hide_veto(lane, env, damage):
     else:
         assert "reused_from" not in result and _launches(lane) == launches + len(MODELS)
         assert [r["verdict"] for r in result["reviews"]] == ["PASS"] * len(MODELS)
+
+
+@pytest.mark.parametrize("damage", ["none", "missing-note", "empty-note", "missing-at", "bad-at", "missing-history",
+                                    "empty-history", "wrong-original", "missing-original-time", "missing-original-pid"])
+def test_r57_reconciled_terminal_requires_original_intent_and_decision(lane, damage):
+    sent = _unknown_success_then_reconciled(lane)
+    [row] = lane.status(1810)
+    target = ReviewTarget(**row["target"])
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "effects/status-success.json"
+    record = module._read(path)
+    if damage == "missing-note":
+        del record["note"]
+    elif damage == "empty-note":
+        record["note"] = " "
+    elif damage == "missing-at":
+        del record["at"]
+    elif damage == "bad-at":
+        record["at"] = True
+    elif damage == "missing-history":
+        del record["history"]
+    elif damage == "empty-history":
+        record["history"] = []
+    elif damage == "wrong-original":
+        record["history"][-1]["what"]["target"]["run_id"] = "different"
+    elif damage == "missing-original-time":
+        del record["history"][-1]["sent_at"]
+    elif damage == "missing-original-pid":
+        del record["history"][-1]["pid"]
+    module._save(path, record)
+    raw = path.read_bytes()
+    assert sent == ["pending", "success"] and [r["state"] for r in lane.gateway.rows] == ["pending"]
+    launches = _launches(lane)
+    binding = dict(expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                   expected_run_id=target.run_id, publish_only=True)
+    if damage == "none":
+        assert lane.review_pr(1810, **binding)["publication"]["state"] == "success"
+        assert lane.gateway.sent == [*sent, "success"] and _launches(lane) == launches
+    else:
+        # 先记录实际远端请求，再断言异常；父头日志会明确显示二次 POST。
+        error = None
+        try:
+            lane.review_pr(1810, **binding)
+        except module.NeedsReconcile as exc:
+            error = exc
+        assert lane.gateway.sent == sent
+        assert error is not None and lane.publication_needs_reconcile(row["target"])
+        assert path.read_bytes() == raw and _launches(lane) == launches

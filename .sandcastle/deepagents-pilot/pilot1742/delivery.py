@@ -66,6 +66,36 @@ def _mkdir_durable(path: Path) -> None:
     _fsync_dir(path.parent)
 
 
+def _positive_timestamp(value: object) -> bool:
+    return type(value) in (int, float) and isinstance(value, (int, float)) and 0 < value < float("inf")
+
+
+def _same_json(left: Any, right: Any) -> bool:
+    """JSON 值和类型都必须相等；Python 的 True == 1 不能充当证据。"""
+    if type(left) is not type(right):
+        return False
+    if isinstance(right, dict):
+        return left.keys() == right.keys() and all(_same_json(left[k], v) for k, v in right.items())
+    if isinstance(right, list):
+        return len(left) == len(right) and all(_same_json(a, b) for a, b in zip(left, right, strict=True))
+    return bool(left == right)
+
+
+def require_not_applied(record: dict[str, Any]) -> None:
+    """只接受对账命令生成的裁定及其完整原发送意图。"""
+    note, at, history, what = (record.get(k) for k in ("note", "at", "history", "what"))
+    if (record.get("state") != "reconciled_not_applied" or not isinstance(note, str) or not note.strip()
+            or not _positive_timestamp(at) or not isinstance(what, dict) or not what
+            or not isinstance(history, list) or not history or not all(isinstance(item, dict) for item in history)):
+        raise ValueError("未生效对账记录缺说明、时间或发送历史")
+    original = history[-1]
+    if (original.get("state") != "pending" or not _same_json(original.get("what"), what)
+            or not _positive_timestamp(original.get("sent_at"))
+            or type(original.get("pid")) is not int or original["pid"] <= 0
+            or not _same_json(original.get("history"), history[:-1])):
+        raise ValueError("未生效对账记录未绑定完整的原 pending 发送意图")
+
+
 class Journal:
     """外部副作用的待认回记录。
 
@@ -125,6 +155,11 @@ class Journal:
                  unbound_readback: Callable[[], Exception] | None = None,
                  crash: Callable[[str], None] = lambda _p: None) -> EffectResult:
         record = self.load(effect)
+        if record is not None and record.get("state") == "reconciled_not_applied":
+            try:
+                require_not_applied(record)
+            except ValueError as error:
+                raise EffectPending(f"{effect} 未生效裁定残缺，须对账") from error
         if record is not None and record["state"] == "done":
             return record["result"]
         found = probe()
@@ -168,8 +203,15 @@ class Journal:
         record = self.load(effect)
         if record is None or record["state"] != "pending":
             raise EffectPending(f"{effect} 不是 pending，无需对账")
+        history = record.get("history")
+        if not isinstance(history, list):
+            raise EffectPending(f"{effect} 缺原发送历史，不能对账")
         reconciled = {"state": "reconciled_not_applied", "note": note, "at": time.time(), "what": record.get("what"),
-                      "history": record.get("history", []) + [record]}
+                      "history": history + [record]}
+        try:
+            require_not_applied(reconciled)
+        except ValueError as error:
+            raise EffectPending(f"{effect} 原发送意图或对账说明无效") from error
         self._save(effect, reconciled)
         return reconciled
 
