@@ -6,7 +6,7 @@
 
 ## 决定与范围
 
-原库具名回执授权持久追加 X 绑定；核原事实及当前权威，不认地址、自报代、手改 manifest 或全会话升代。
+X 凭原库具名回执持久追加绑定；核原事实和当前权威，不认地址、自报代、手改 manifest 或全会话升代。
 
 [ADR 0039 的正式 launcher](0039-production-entry-inventory-and-unique-launcher.md#L273-L292) 是唯一完整入口。
 本裁定只管 simulation；Rust 为主线接缝。Destination ④、SPEC、资金政策和真实发送权限不变。
@@ -53,11 +53,11 @@ R4 的切换待决位与经济提交前沿分离；落入 SQLite 的封门、安
 
 跨域直读在同一短只读事务中核原库、代与实读切面匹配独立锚的确认和发布。冷读、在线和受控副本同判；
 当前读还须同步核独立最新有效头完全相等且无该前沿待决后缀，历史证只证原位，不冒充当前。读者不代确认或跨域持锁。
-适用财务 `current_image`、收据、S 供片、分配、转入扣账与模拟接纳。E 首接模拟原件还须核字节、原结案成员关系、
-结案确认及发布，并证结案为实读同链前缀；未证零事实和 Pending，已接纳幂等。
+适用财务 `current_image`、收据、S 供片、分配、转入扣账及模拟接纳。模拟接纳验原字节、结案成员关系及同链已确认发布前缀，
+未验原件不记 `Recorded`；按 R8 记 `Pending`。
 
 冻结共同时间域、取数、相位及显式单调映射。缺证、错绑、不可比或过早即拒。
-原 `commit_ns` 管排序，AsKnown 按原证的 `effective_known_ns <= t` 选片并保留实际依赖：
+原 `commit_ns` 排序，AsKnown 按原证的 `effective_known_ns <= t` 选片，保留依赖：
 
 | 首发原证 | 绑定、时间 |
 |---|---|
@@ -158,10 +158,10 @@ A 不可读则隔离原写者/许可/装配，不报排空；E 单独核并封�
 |---|---|
 | E.CloseApplicants / E.Reserve | E.db 单写事务串行。按 slot、owner、申请代及 generation 核 `closed_applicants`，实读 B 新代也拒旧申请。剩余完整集逐项核 Prepared、潜量、版本和共同证据，才原子写唯一 grant 和保守责任。 |
 | B.CommitDecision | 首次提交门重取 E 最新已发布风险前沿。未覆盖阻塞 Pending、E 换代或关闭申请代，保留 Prepared、零新增 Committed；既有永久 Application/Commit 按原身份幂等读回。 |
-| E.MakeDispatchable / E.ReleaseExact | 实际放行在 E.db 与 CaptureExternal、Pending、关闭、封口及升代同序。重验当前代、grant、原 B 收据、风险、全责及冻结条件；旧 Dispatchable 不代重验。分支见 R7。 |
+| E.MakeDispatchable / E.ReleaseExact | E.db 与 CaptureExternal、Pending、CloseApplicants、封口及升代串行。按现态重验代、grant、原 B 收据、风险前沿、全责及冻结条件。Release 按 R7 整批过门。 |
 | E.ReduceResponsibility | 恢复旧 grant 容量须同时有：① 同原库连续锚链证明旧代已封口、完整历史未消费 grant 且责任不可再执行；② 所有实际参与账的持久应用回执。缺任一保留原潜量。 |
 
-Reserve 集合不符回滚，按剩余完整健康集重取证，不拆 slot。grant 钉 E 原库/代、B 申请代和原 Prepared、S 代/cut、slot、计划及责任。
+Reserve 集合不符回滚，按完整健康集重取证，不拆 slot。grant 钉 E 原库/签发代 `e_epoch`、B 申请代/原 Prepared、S 代/cut、slot、计划及责任。
 若授信先于关闭，B 新代拒旧 grant，E 不自动减保；超时或 NoRecord 不是证明。
 B 同本地事务核本域代、原 Prepared、版本及 grant 原范围。E 最终读证后到 B COMMIT 可独立发生风险/升代：
 B 本地收据仍是无外效资格的财务准备，E 放行门按现态拒旧证，零交付和外效。两库无共享锁、`ATTACH`、统一事务管理器或长持对端读事务。
@@ -196,7 +196,7 @@ S 首请先过 R4，另钉原批时钟、E 交付首发证，登记与 `Executio
 `issue_publication` 及适用 E 交付发布证摘要。首请临场 `request_dispatch_challenge` 在附件，直接答回显挑战且序号为 `null`。
 挑战用 CSPRNG 32 字节小写十六进制。发起凭证及原证只经 X 发送私档和实际发送交付，不提前泄露；登记不等于发送。
 
-**E 交付原件。** E 同实际交付事务核 R4、未封未退役 `live`、冻结 X 目标、`commit_ns >= activation_logical_ns` 及 R7。
+**E 交付原件。** R7 批事务（含空批）核 R4、未封未退役 `live`、冻结 X 目标及 `commit_ns >= activation_logical_ns`。
 域键签 `release_evidence`，钉 R7 批承诺、原命令、回执、原切面/代/时刻、`authorizing_binding_id`、`authorizing_binding_activation_ns`、
 控制序位 `e_commit_seq` 及开放区间 ID；同事务持久，按 R2 发布才交付。
 开/封门同事务记 `open_seq/close_seq` 并推进控制前沿；重开另起区间。
@@ -253,20 +253,22 @@ X 同事务归档规范交换、绑定、原证及实际读数/相位。E 接纳
 
 ## R7｜交付分支与编码帧界
 
-`E.ReleaseExact` 先判 `model_coverage`。[ADR 0052 裁定二](0052-history-input-profile-and-model-order-unspecified.md#L273-L281)
-的域外命令持久结为 `Unsupported`，零 S 申请或应答。该分支只核 E↔X 命令/只读查询及 Unsupported 应答的双端界，
-不计算假想 S 帧，不得因此回滚而在恢复时误查为 `NoRecord`。
+**整批硬门。** `E.ReleaseExact` 在 `E.db` 单写事务先按 `model_coverage` 分流。域外按
+[ADR 0052 裁定二](0052-history-input-profile-and-model-order-unspecified.md#L273-L281) 留存 `Unsupported`，不入 `close_changes`；
+只核 E↔X 命令、查询及应答界，不核 S 帧、不以 `NoRecord` 代终态。
 
-实际 `ReleasedExact` 核六帧：E 查询/答复、S 首请/直接答、S 重查/答复。E 交付或承诺待决前核双端较小冻结界，
-按可达状态、获准后继绑定逐字段取真实编码上界，计转义、签名、最大整数宽度、容器、内外层、必附证据与定界。
-仅合同允许联查的原件可用有界引用。无上界或超界拒签拒交；X 建 pending、原批首发前按同界复核。
-不靠截断终态应答、EOF、缩短原因或放宽界。
+首签或登记交付待决前，同事务核全体拟交付成员的 R5/R6 资格、风险及六帧上界：E 查询/答复、S 首请/直接答、S 重查/答复。
+按可达状态、获准后继绑定核双端较小冻结界，计完整命令及[条件证书](../../rust/src/economic_session/exact_command.rs#L343-L365)、
+转义、签名、最大整数宽度、内外层、容器、附件及定界；仅合同允许联查者可用有界引用，不截断、不用 EOF、不放宽界。
+同核规范 `AdvanceBar` 整帧和批承诺双端界。齐过原子写原帧、承诺及全员 `ReleasedExact` 原证；
+交付门失败则不写承诺或任何 `ReleasedExact`，合格 `Unsupported` 照常提交发布。不拆批、不缩帧推进。
 
-**整批硬门。** E 在首成员签发、交付或其待决前核冻结的规范 `AdvanceBar` 整帧双端界，持久钉原帧及
-`(batch_id, advance_bar_canonical_sha256)`；批 ID 取 `Batch.request_id`，摘要覆盖全批（含 `close_changes`、`scenario_busts`）、外层及定界。
-各次交付只认该承诺，由 R6 成员原证签入（另送，不入前像）。不符或超界，E 整批拒、零拆分交付；发送只取承诺原帧。
-X 建 `pending` 前验实收整帧规范字节及双端界，取批 ID、重算摘要，逐一核全员交付原证；不符拒批、零执行，不动原批。
-同 ID 重送只认原帧。域外终态不占交付位；空批也核整帧界。
+**批承诺。** E 域键签用途/版本、原库、会话及代、实签代 `producer_epoch`、R4 安装头、`batch_id = Batch.request_id`、bar、`member_count`、
+`advance_bar_canonical_sha256`。摘要覆盖规范整帧（含 `close_changes`、`scenario_busts`、外层及定界）；
+承诺和成员证另送，不入摘要。R2 全批发布齐才可见；重开只补原发布、读回原证原帧。
+X 挂批或推进前（含空批）核 E 原签、R2 发布、R4 原安装/代，再验实收规范帧、双端界、ID、bar、成员数及摘要。
+非空核全员 R6 原证的批 ID/摘要及各自变更；挂批及首发前复核六帧界。挂批同存承诺，恢复验原授权，不取新头。
+同 ID 只认原帧；不符零挂批、零执行。
 
 ## R8｜同 bar 调度与原批结案
 
@@ -280,7 +282,7 @@ X 建 `pending` 前验实收整帧规范字节及双端界，取批 ID、重算�
 冻结版本、阶段、实际序位及故障轨迹，纳入 R9。C09.5：结构 Commit 后、下一 Begin 前队列非空恰核一项；
 本 bar 结构输入已尽且无未闭合修订或待推进 Begin，才按原 FIFO 逐项有限服务，每项独立提交及发布。
 不重入结构槽、不伪造窗口、查询不触发裁决。预算只计成员可入队后、原批结案前的合法未用窗口，扣前序及可先到的在途项。
-瞬时不足则原 `Dispatchable` 批持久按序等待，零部分交付、零 X pending；S 独立服务前序，有限突发后在原 bar 续办，
+瞬时不足则拟交付批留 `Dispatchable` 持久按序等待，零部分交付、零 X pending；S 服务前序，有限突发后在原 bar 续办，
 不丢、不拆、不回填、无跨域预留。硬容量违规拒绝，已准入原批不重算配额。R4 隔离只阻受影响阶段。
 
 | 持久状态 | 原写者的唯一动作（只读代见 R6） |
@@ -300,7 +302,7 @@ X 建 `pending` 前验实收整帧规范字节及双端界，取批 ID、重算�
 
 | 恢复窗 | 处置 |
 |---|---|
-| ① 无待决且为旧确认尾 | 混合/成功批全员证齐可过全员门续原结案；空批依空批合同。缺成员证且确无占有才分流首发或重查，如全拒最后拒绝仅在内存。全拒无最后拒绝已持久而尚未记待决的窗口。 |
+| ① 无待决且为旧确认尾 | 按 R7 验原批（含空批），证齐续结案；缺成员证且确无占有才首发或重查。全拒无末项拒绝已持久而未记待决的窗口。 |
 | ② 有待决只见旧尾 | 闭锁对账，保原批、待决及最大责任。 |
 | ③ 精确后缀匹配 | 按 R2 补物理屏障、确认/发布，只读回原结果，不重执行或推进；其余不符拒。 |
 
@@ -309,14 +311,17 @@ X 建 `pending` 前验实收整帧规范字节及双端界，取批 ID、重算�
 首写冻结双端界，核请求、引用、错误和含元数据、Base64、证据/有效引用及定界的片答可装至少一字节载荷；
 分片尺寸重开不变，坏索引/超界返有界错误。逐片核身份及帧界，按序汇齐验总长、摘要和原切面才交付。不重算或以 EOF 代结果。
 
-模拟 `E.CaptureExternal` 以定宽持久引用替代内联 `raw_utf8`：原库及结案定位摘要、原件槽与原字节 SHA-256。
-部署按 R7 核请求/无原文回执/错误的双端界，不合不启用。E 按 R1/R2 短事务从钉定 X 库取已发布结案原件，
-核定位和摘要后，以原字节、来源、token 和实际时钟同事务写 `Recorded`/`Pending`。失配或不可读按 R2，不用分片缓存。
+模拟 `E.CaptureExternal` 用定宽引用替内联 `raw_utf8`：原库/结案定位摘要、原件槽、原字节 SHA-256。部署按 R7 核请求、无原文回执和错误双端界。
+E 验 X 签报（R1 身份/范围、来源代/游标、token、引用、R2 结案发布证），短事务直读原库，不用分片缓存。
+通知不可信或定位/摘要失配，零新增 `Recorded`、`Pending`，不清既有阻塞。
+可信通知但字节暂不可读，E.db 持久记通知、实收时刻、保守范围 `Pending`，零 `Recorded`；重启仍挡 R5 受影响放行。
+字节经 R2 验真才同事务写 `Recorded` 和保守 `Pending`；同通知幂等。缺件不得用旧覆盖解封，不减保。
+验真后或授权对账，由 `ResolveEvidence` 销证据所覆 token，重算开放；减保仍过 R5。
 
 ## R9｜逐臂验真，再比较业务
 
-按版本白名单投影，保留业务切面、输入、命令、FIFO 因果、结果及时钟，原代和绑定履历另列权威栏。
-部署身份、路径、密钥、签名、任期、挑战及臂内引用/衍生摘要（含 S 恢复全摘要）进完整性账，不进业务根、ID 或跨臂投影。
+按版本投影业务切面、输入、命令、FIFO 因果、结果及时钟；下列代际字段另列权威栏。
+部署身份、路径、密钥、签名、任期、挑战及其余臂内引用/衍生摘要（含 S 恢复全摘要）只进完整性账，不进业务根、ID 或跨臂投影。
 财务首发原证及摘要按提交序号与依赖槽同事务入旁证表，缺件或写失败回滚；离线逐槽验。
 `witness` 只含业务字段；提交时从业务图像生成原 cut、`root_hash` 和收据，逐臂复算，不事后剥离。
 
@@ -325,9 +330,12 @@ X 建 `pending` 前验实收整帧规范字节及双端界，取批 ID、重算�
 [ADR 0038 六面](0038-dual-run-determinism-recovery-seek-asknown.md#L45-L56)及[恢复验收](0038-dual-run-determinism-recovery-seek-asknown.md#L134-L140)比较：
 
 - **同轨 R₁/R₂**：六面业务及权威栏逐位零差异，含 `writer_epoch` 和绑定履历。
-- **H2 对 C**：须到共同检查点且实际产生外效；六面业务严格等同，含订单/资格、成交/拒绝、财务、时序、AsKnown 与业务根。
-  只容许 `release_origin.writer_epoch`、`execution_origin` 提交代和 R4 绑定履历（向量、头、授权引用）的必然差异，
-  逐项核已登记恢复事件，不改原件，不归一化业务。晚获知或留停保原时序、责任、占有和未达检查点，另验，不算 H2。H1/H3/H4 不变。
+- **H2 对 C**：到共同检查点且产生外效；六面业务逐位零差异，含财务、责任、资格、成交/拒绝、时序切面、AsKnown 及业务根。
+  各臂先按本臂恢复履历、原安装逐字段验真；仅以下权威栏字段按已登记恢复事件映射：
+  - R5：E/B 许可代、S 读绑定代、E/B/S 原证代、grant `e_epoch`（原 Reserve 提交代）、`applicant_epoch` 和 S 证据代。
+  - R6/R7：`release_origin.writer_epoch`、S 入队/`execution_origin` 提交代、承诺/交换 `producer_epoch`、`authority_epoch`、
+    `request_ref.target_epoch`、`x_writer_epoch`、`E_epoch/S_epoch`、R4 履历（类型/作用域、序号、父/安装头、`authorizing_binding_id`）。
+  冻结命令、批及来源/会话代不改。晚获知、留停按原时序/责任/占有另验，不算 H2。H1/H3/H4 不变。
 
 ## 验收与实施接缝
 
@@ -341,11 +349,11 @@ X 建 `pending` 前验实收整帧规范字节及双端界，取批 ID、重算�
 | R4 | 丢包补装；X₁ 首字节前真杀，X₂ 只读 NoRecord | S 延迟装：E/X 均等齐才开；在途冻结、隔离抢先、旧截止、退役迟到 | [启动](../../rust/src/bin/production_session.rs#L371-L449) |
 | R5 | 健康 B 切代；双证减保 | 关申请或风险变化的前后竞态；旧代已封口且未消费、缺参与账回执仍不减保；晚发布切面 | [财务测试](../../rust/src/economic_session/finance_tests.rs#L812-L845) |
 | R6 | X=1/E=2 合法签答；查询发布 20、读 ≥20 | 两查询及首请 10/20/15、错代/挑战、预受理头、晚发布、错拒答编码 | [信封](../../rust/src/session_protocol.rs#L279-L340) |
-| R7 | 假想 S 帧超界仍 Unsupported | 命令不变改 bust：预检超界零交付，换帧拒批零执行；任一必经答超界 | [输入](../../rust/src/history_simulation/model.rs#L210-L217)、[帧门](../../rust/src/session_transport.rs#L580-L599) |
-| R8 | bar 20、配额续批、分片读全但内联超界的原件按引用入账 | 同夹具内联拒、坏引用不落账；混调度版、bar 15 晚到、错片、全拒假窗口 | [结案](../../rust/src/history_simulation/store.rs#L381-L402) |
-| R9 | 同轨异键全等；E₁→E₂ 后交付对 C 业务等 | 跨键证、旁证失败、业务差异、晚获知冒充 H2 | [财务提交](../../rust/src/economic_session/finance.rs#L2221-L2247) |
+| R7 | 空批重开验原承诺；拒批仍留 Unsupported | 成员二资格失败或 S 答超界 → 零交付；整帧超界；换 bar/bust（含空批） → 零推进 | [输入](../../rust/src/history_simulation/model.rs#L210-L217) |
+| R8 | bar 20、配额续批、大原件分片读全后按引用入账 | 内联超界；坏引用零新增；可信缺件重启仍 Pending、零放行/减保；混版、bar 15 晚到、错片、全拒假窗口 | [结案](../../rust/src/history_simulation/store.rs#L381-L402) |
+| R9 | 同轨异键全等；E₁→E₂ 后 Reserve 再交付，核新 e_epoch、对 C 业务等 | 跨键证、旁证失败、业务差异、晚获知冒充 H2 | [财务提交](../../rust/src/economic_session/finance.rs#L2221-L2247) |
 
-源码补锚：[Reserve 读关闭集](../../rust/src/economic_session/finance.rs#L1244-L1329)、
+源码补锚：[Reserve 读关闭集及签发代](../../rust/src/economic_session/finance.rs#L1244-L1331)、
 [CloseApplicants](../../rust/src/economic_session/finance.rs#L1523-L1554)、
 [首次 Commit](../../rust/src/economic_session/finance.rs#L1376-L1449)、
 [model_coverage 分流](../../rust/src/economic_session/finance.rs#L1668-L1681)、
@@ -353,7 +361,8 @@ X 建 `pending` 前验实收整帧规范字节及双端界，取批 ID、重算�
 [应答代](../../rust/src/session_protocol.rs#L641)、[X 验对端](../../rust/src/history_simulation/runtime.rs#L505-L518)、
 [X 挂批至结案](../../rust/src/history_simulation/runtime.rs#L648-L764)、[模拟原件](../../rust/src/history_simulation/store.rs#L274-L311)、
 [E 接纳](../../rust/src/economic_session/service.rs#L697-L711)、[X 原件直读](../../rust/src/history_simulation/intake.rs#L124-L153)、
-[X 逻辑钟](../../rust/src/history_simulation/runtime.rs#L273-L283)、
+[X 逻辑钟](../../rust/src/history_simulation/runtime.rs#L273-L283)、[空批撮合](../../rust/src/history_simulation/model.rs#L325-L344)、
+[帧门](../../rust/src/session_transport.rs#L580-L599)、
 [S 恢复相位](../../rust/src/bin/s_session_v3/control.rs#L328-L332)。
 
 #2129 属 #1366。#2127 业务版本、#2128 S 介质及回执、#2129 本裁定均 → #1411 实施 → #1418 报告；缺前置记待验。
