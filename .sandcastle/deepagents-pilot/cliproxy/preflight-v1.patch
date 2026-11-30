@@ -2567,10 +2567,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..0cdc1fd 100644
+index e69de29..b6f3eb5 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,1997 @@
+@@ -0,0 +1,2159 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -4152,6 +4152,140 @@ index e69de29..0cdc1fd 100644
 +		}
 +	})
 +
++	t.Run("r155-seal-in-flight-while-terminal-flush-blocked-and-rejected-on-flush-error", func(t *testing.T) {
++		// Sol P1 + Astra P1 (PR #2280 R154): CommitBeforeTerminalFlush persists before flushing
++		// response.completed, but MUST keep entry.inFlight > 0 (and the concurrency slot) held
++		// until terminal flush finishes:
++		//  - While terminal flush is blocked on either single-chunk (deliverHeldStrictCompleted)
++		//    or multi-chunk (forwardResponsesStream) paths, concurrent SealReview MUST return
++		//    409 in_flight (never 200 sealed).
++		//  - If terminal flush then fails, Release(false) MUST taint the launch BEFORE releasing
++		//    inFlight so SealReview returns 409 rejected and never seals.
++		//  - If terminal flush succeeds, Release(true) drops inFlight and SealReview returns 200.
++		var multiChunkMode atomic.Bool
++		flushServer, flushTransport := newHostTLSServer(t, "chatgpt.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++			w.Header().Set("Content-Type", "text/event-stream")
++			if multiChunkMode.Load() {
++				_, _ = io.WriteString(w,
++					`data: {"type":"response.created","response":{"id":"resp_r155","status":"in_progress","model":"gpt-6.2-sol","output":[]}}`+"\n\n"+
++						`data: {"type":"response.in_progress","response":{"id":"resp_r155","status":"in_progress","model":"gpt-6.2-sol","output":[]}}`+"\n\n")
++				if fl, ok := w.(http.Flusher); ok {
++					fl.Flush()
++				}
++				time.Sleep(10 * time.Millisecond)
++			}
++			_, _ = io.WriteString(w,
++				`data: {"type":"response.completed","response":{"id":"resp_r155","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`+"\n\n")
++			if fl, ok := w.(http.Flusher); ok {
++				fl.Flush()
++			}
++		}))
++		defer flushServer.Close()
++		defer flushTransport.CloseIdleConnections()
++		srv := newTestServer(t)
++		mgr := srv.handlers.AuthManager
++		mgr.SetRoundTripperProvider(preflightTransportProvider{flushTransport})
++		mgr.RegisterExecutor(runtimeexecutor.NewCodexAutoExecutor(srv.cfg))
++		const fid = "review-receipt-codex-r155-flush-barrier"
++		cred := &auth.Auth{ID: fid, Provider: "codex", Status: auth.StatusActive,
++			Attributes: map[string]string{auth.AttributeAuthKind: auth.AuthKindOAuth},
++			Metadata:   map[string]any{"access_token": "offline-fake", "websockets": false},
++		}
++		if _, err := mgr.Register(context.Background(), cred); err != nil {
++			t.Fatal(err)
++		}
++		registry.GetGlobalRegistry().RegisterClient(fid, "codex", []*registry.ModelInfo{{ID: "gpt-6.2-sol"}})
++		t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(fid) })
++
++		cases := []struct {
++			name       string
++			multiChunk bool
++			flushErr   error
++			launch     string
++			session    string
++		}{
++			{
++				name:       "single-chunk-flush-error",
++				multiChunk: false,
++				flushErr:   io.ErrClosedPipe,
++				launch:     "review-12345678-1234-4234-8234-123456789afe",
++				session:    "019d0000-0000-7000-8000-000000000afe",
++			},
++			{
++				name:       "multi-chunk-flush-error",
++				multiChunk: true,
++				flushErr:   io.ErrClosedPipe,
++				launch:     "review-12345678-1234-4234-8234-123456789aff",
++				session:    "019d0000-0000-7000-8000-000000000aff",
++			},
++			{
++				name:       "multi-chunk-flush-success",
++				multiChunk: true,
++				flushErr:   nil,
++				launch:     "review-12345678-1234-4234-8234-123456789b00",
++				session:    "019d0000-0000-7000-8000-000000000b00",
++			},
++		}
++		for _, tc := range cases {
++			t.Run(tc.name, func(t *testing.T) {
++				multiChunkMode.Store(tc.multiChunk)
++				bw := &blockingTerminalFlushRecorder{
++					deadlineRecorder: newDeadlineRecorder(),
++					enteredFlush:     make(chan struct{}),
++					releaseFlush:     make(chan struct{}),
++					flushErr:         tc.flushErr,
++				}
++				req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"r155"}`))
++				req.Header.Set("Authorization", "Bearer test-key")
++				req.Header.Set("Content-Type", "application/json")
++				req.Header.Set(preflightreceipt.ReviewHeader, tc.launch)
++				req.Header.Set("Session-Id", tc.session)
++				done := make(chan struct{})
++				go func() {
++					defer close(done)
++					srv.engine.ServeHTTP(bw, req)
++				}()
++				select {
++				case <-bw.enteredFlush:
++				case <-time.After(5 * time.Second):
++					close(bw.releaseFlush)
++					<-done
++					t.Fatalf("%s: never reached terminal response.completed flush", tc.name)
++				}
++				// Verify the turn was already persisted on disk before flush, yet SealReview MUST still see in_flight.
++				waitReceipt(t, tc.launch, func(r preflightreceipt.ReviewReceipt) bool { return r.Complete && !r.Tainted && r.Requests == 1 })
++				inFlightRes := seal(tc.launch, tc.session)
++				if inFlightRes.Code != http.StatusConflict || !strings.Contains(inFlightRes.Body.String(), "in_flight") {
++					close(bw.releaseFlush)
++					<-done
++					t.Fatalf("%s: SealReview during blocked terminal flush = %d %s, want 409 in_flight", tc.name, inFlightRes.Code, inFlightRes.Body.String())
++				}
++				close(bw.releaseFlush)
++				<-done
++
++				dl := time.Now().Add(3 * time.Second)
++				for {
++					afterRes := seal(tc.launch, tc.session)
++					if afterRes.Code == http.StatusConflict && strings.Contains(afterRes.Body.String(), "in_flight") && time.Now().Before(dl) {
++						time.Sleep(10 * time.Millisecond)
++						continue
++					}
++					if tc.flushErr != nil {
++						if afterRes.Code != http.StatusConflict || !strings.Contains(afterRes.Body.String(), "rejected") {
++							t.Fatalf("%s: SealReview after failed terminal flush = %d %s, want 409 rejected", tc.name, afterRes.Code, afterRes.Body.String())
++						}
++						waitReceipt(t, tc.launch, func(r preflightreceipt.ReviewReceipt) bool { return r.Tainted && !r.Complete && !r.Sealed })
++					} else {
++						if afterRes.Code != http.StatusOK {
++							t.Fatalf("%s: SealReview after successful terminal flush = %d %s, want 200 sealed", tc.name, afterRes.Code, afterRes.Body.String())
++						}
++					}
++					break
++				}
++			})
++		}
++	})
++
 +	t.Run("legacy-codex-preflight-delayed-eof-still-publishes", func(t *testing.T) {
 +		// Sol P1 #1 (PR #2280 R8): legacy Codex preflight (Session-Id: preflight-<uuid4>, no ReviewHeader)
 +		// must also hold response.completed until upstream reaches true io.EOF so handler cancellation
@@ -4250,6 +4384,34 @@ index e69de29..0cdc1fd 100644
 +
 +func (d *deadlineRecorder) SetReadDeadline(time.Time) error  { return nil }
 +func (d *deadlineRecorder) SetWriteDeadline(time.Time) error { return nil }
++
++type blockingTerminalFlushRecorder struct {
++	*deadlineRecorder
++	sawCompleted atomic.Bool
++	blockedOnce  atomic.Bool
++	enteredFlush chan struct{}
++	releaseFlush chan struct{}
++	flushErr     error
++}
++
++func (b *blockingTerminalFlushRecorder) Write(p []byte) (int, error) {
++	if bytes.Contains(p, []byte(`"type":"response.completed"`)) {
++		b.sawCompleted.Store(true)
++	}
++	return b.deadlineRecorder.Write(p)
++}
++
++func (b *blockingTerminalFlushRecorder) FlushError() error {
++	if b.sawCompleted.Load() && b.blockedOnce.CompareAndSwap(false, true) {
++		close(b.enteredFlush)
++		<-b.releaseFlush
++		if b.flushErr != nil {
++			return b.flushErr
++		}
++	}
++	b.deadlineRecorder.Flush()
++	return nil
++}
 +
 +func TestReviewReceiptUnmatchedMethodAndPathTaintOnlyWhenAuthenticated(t *testing.T) {
 +	// Astra P1 #2 (PR #2280 R89): authenticated requests carrying an existing review launch header
@@ -7931,7 +8093,7 @@ index e04fe3b..b25b42a 100644
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, allowImageModel, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/openai/openai_responses_handlers.go b/sdk/api/handlers/openai/openai_responses_handlers.go
-index 0dd4aea..8e17e11 100644
+index 0dd4aea..d67cd4d 100644
 --- a/sdk/api/handlers/openai/openai_responses_handlers.go
 +++ b/sdk/api/handlers/openai/openai_responses_handlers.go
 @@ -29,6 +29,7 @@ import (
@@ -7965,7 +8127,7 @@ index 0dd4aea..8e17e11 100644
  	}
  }
  
-@@ -1124,8 +1132,85 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+@@ -1124,8 +1132,87 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
  	if isCodexClient {
  		failureEvent = "response.failed"
  	}
@@ -8023,36 +8185,38 @@ index 0dd4aea..8e17e11 100644
 +			return
 +		}
 +		cliCancel(nil)
-+		if !strictCol.CommitBeforeTerminalFlush() {
++		flushLease, committedTurn := strictCol.CommitBeforeTerminalFlush()
++		if !committedTurn {
 +			if !committed {
 +				c.AbortWithStatus(http.StatusServiceUnavailable)
 +			}
 +			return
 +		}
++		flushOK := false
++		defer func() {
++			flushLease.Release(flushOK)
++		}()
 +		if c.Request.Context().Err() != nil {
-+			strictCol.Taint()
 +			return
 +		}
 +		commitSSE()
 +		if len(prefix) > 0 {
 +			if errWrite := writeResponsesSSEChunk(c.Writer, prefix); errWrite != nil {
-+				strictCol.Taint()
 +				return
 +			}
 +		}
 +		if errWrite := writeResponsesSSEChunk(c.Writer, framer.heldCompletedBuf); errWrite != nil {
-+			strictCol.Taint()
 +			return
 +		}
 +		if errFlush := flushResponsesSSE(c.Writer); errFlush != nil {
-+			strictCol.Taint()
 +			return
 +		}
++		flushOK = true
 +	}
  
  	// Peek at the first complete SSE data frame.
  	for {
-@@ -1193,6 +1278,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+@@ -1193,6 +1280,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
  
  				if committed || framer.dataFrames > 0 {
  					stopKeepAlive()
@@ -8063,7 +8227,7 @@ index 0dd4aea..8e17e11 100644
  					commitSSE()
  					if initialOutput.Len() > 0 {
  						if errWrite := writeResponsesSSEChunk(c.Writer, initialOutput.Bytes()); errWrite != nil {
-@@ -1234,6 +1323,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+@@ -1234,6 +1325,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
  			if framer.dataFrames == 0 {
  				continue
  			}
@@ -8074,7 +8238,7 @@ index 0dd4aea..8e17e11 100644
  
  			stopKeepAlive()
  			commitSSE()
-@@ -1495,13 +1588,31 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
+@@ -1495,13 +1590,31 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
  		_, _ = fmt.Fprintf(c.Writer, "\nevent: error\ndata: %s\n\n", string(chunk))
  	}
  
@@ -8107,7 +8271,7 @@ index 0dd4aea..8e17e11 100644
  			return framer.canComplete != nil && framer.canComplete() && framer.terminalEvent == "response.completed" && framer.writeErr == nil
  		},
  		ChunkError: func() *interfaces.ErrorMessage {
-@@ -1536,7 +1647,32 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
+@@ -1536,7 +1649,34 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
  		},
  		WriteDone: func() {
  			framer.Flush(c.Writer)
@@ -8119,25 +8283,27 @@ index 0dd4aea..8e17e11 100644
  		},
  	})
 +	if holdStrictCompleted && completedCleanly && len(framer.heldCompletedBuf) > 0 {
-+		if !strictCol.CommitBeforeTerminalFlush() {
++		flushLease, committedTurn := strictCol.CommitBeforeTerminalFlush()
++		if !committedTurn {
 +			return
 +		}
++		flushOK := false
++		defer func() {
++			flushLease.Release(flushOK)
++		}()
 +		if c.Request.Context().Err() != nil {
-+			strictCol.Taint()
 +			return
 +		}
 +		if errWrite := writeResponsesSSEChunk(c.Writer, framer.heldCompletedBuf); errWrite != nil {
-+			strictCol.Taint()
 +			return
 +		}
 +		if _, errNL := c.Writer.Write([]byte("\n")); errNL != nil {
-+			strictCol.Taint()
 +			return
 +		}
 +		if errFlush := flushResponsesSSE(c.Writer); errFlush != nil {
-+			strictCol.Taint()
 +			return
 +		}
++		flushOK = true
 +	}
  }
 diff --git a/sdk/cliproxy/auth/conductor_execution.go b/sdk/cliproxy/auth/conductor_execution.go
@@ -11750,10 +11916,10 @@ index 0000000..b20f166
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..7bd61be 100644
+index e69de29..1eca49d 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,19799 @@
+@@ -0,0 +1,19894 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13915,6 +14081,7 @@ index e69de29..7bd61be 100644
 +	reviewPublished                             bool
 +	reviewCommitted                             bool
 +	reviewReleased                              bool
++	pendingFlushLease                           *TerminalFlushLease
 +	settledCh                                   chan struct{}
 +	observedCompleted                           bool
 +	upstreamEOF                                 bool
@@ -23494,7 +23661,7 @@ index e69de29..7bd61be 100644
 +				return false
 +			}
 +			evicted := reviewLedger[oldestKey]
-+			if evicted == nil || evicted.inFlight > 0 || evicted.sealing || evicted.failurePersistQueued || evicted.failurePersistRunning || activeSealingKeys[oldestKey] > 0 || !evicted.mu.TryLock() {
++			if evicted == nil || evicted.inFlight > 0 || evicted.sealing || evicted.failurePersistQueued || evicted.failurePersistRunning || evicted.pendingTaint.Load() || activeSealingKeys[oldestKey] > 0 || !evicted.mu.TryLock() {
 +				return false
 +			}
 +			delete(reviewLedger, oldestKey)
@@ -23515,7 +23682,7 @@ index e69de29..7bd61be 100644
 +		expiredByRoot := make(map[string][]string)
 +		var unpersistedTaint []unpersistedTaintCand
 +		for k, v := range reviewLedger {
-+			if v.inFlight > 0 || v.sealing || v.failurePersistQueued || v.failurePersistRunning || activeSealingKeys[k] > 0 {
++			if v.inFlight > 0 || v.sealing || v.failurePersistQueued || v.failurePersistRunning || v.pendingTaint.Load() || activeSealingKeys[k] > 0 {
 +				continue
 +			}
 +			if !v.mu.TryLock() {
@@ -23546,7 +23713,7 @@ index e69de29..7bd61be 100644
 +		}
 +		evictedOne := false
 +		if oldestKey != "" {
-+			if evicted := reviewLedger[oldestKey]; evicted != nil && evicted.inFlight == 0 && !evicted.sealing && !evicted.failurePersistQueued && !evicted.failurePersistRunning && activeSealingKeys[oldestKey] == 0 && evicted.mu.TryLock() {
++			if evicted := reviewLedger[oldestKey]; evicted != nil && evicted.inFlight == 0 && !evicted.sealing && !evicted.failurePersistQueued && !evicted.failurePersistRunning && !evicted.pendingTaint.Load() && activeSealingKeys[oldestKey] == 0 && evicted.mu.TryLock() {
 +				delete(reviewLedger, oldestKey)
 +				syncActiveCancelKeyLocked(oldestKey)
 +				evictedFD := evicted.boundDirFD
@@ -26048,9 +26215,78 @@ index e69de29..7bd61be 100644
 +	fw.waitAndReleaseSlot()
 +}
 +
-+func (c *Collector) handlerDoneWithResult(success bool) bool {
++// TerminalFlushLease holds the launch's in-flight seal barrier and concurrency slot
++// after CommitBeforeTerminalFlush has durably persisted the turn on disk, until the HTTP
++// handler confirms response.completed was written and flushed downstream.
++type TerminalFlushLease struct {
++	c         *Collector
++	job       *reviewFinalizeJob
++	entry     *reviewEntry
++	holdsSlot bool
++	turnCtx   context.Context
++	deadline  time.Time
++	released  atomic.Bool
++}
++
++// Release releases the in-flight seal barrier and concurrency slot held since
++// CommitBeforeTerminalFlush. When success is false (client canceled before write,
++// downstream write/flush failed, or handler panicked), it atomically taints the launch
++// BEFORE releasing entry.inFlight so no concurrent SealReview can observe inFlight == 0
++// ahead of the taint.
++func (l *TerminalFlushLease) Release(success bool) {
++	if l == nil || !l.released.CompareAndSwap(false, true) {
++		return
++	}
++	if !success {
++		if l.entry != nil {
++			recordEntryFailureNonBlocking(l.entry, 0, true)
++		}
++		if l.c != nil {
++			l.c.mu.Lock()
++			l.c.invalid = true
++			l.c.reviewCommitted = false
++			if l.c.pendingFlushLease == l {
++				l.c.pendingFlushLease = nil
++			}
++			l.c.mu.Unlock()
++		}
++	} else if l.c != nil {
++		l.c.mu.Lock()
++		if l.c.pendingFlushLease == l {
++			l.c.pendingFlushLease = nil
++		}
++		l.c.mu.Unlock()
++	}
++	var releaseEntry *reviewEntry
++	if l.job != nil && l.job.refs.Add(-1) == 0 {
++		releaseEntry = l.entry
++	}
++	if releaseEntry == nil && !l.holdsSlot {
++		return
++	}
++	if success && (l.turnCtx == nil || l.turnCtx.Err() == nil) {
++		lockCtx := l.turnCtx
++		if lockCtx == nil {
++			lockCtx = context.Background()
++		}
++		var cancelLock context.CancelFunc
++		if !l.deadline.IsZero() {
++			lockCtx, cancelLock = context.WithDeadline(lockCtx, l.deadline)
++			defer cancelLock()
++		}
++		if reviewMu.LockContext(lockCtx) {
++			drainCancelFailLocked()
++			releaseReviewWithSlotLocked(releaseEntry, l.holdsSlot)
++			reviewMu.Unlock()
++			return
++		}
++	}
++	releaseReviewWithSlotNonBlocking(releaseEntry, l.holdsSlot)
++}
++
++func (c *Collector) handlerDoneWithResult(success, holdBarrier bool) (*TerminalFlushLease, bool) {
 +	if c == nil {
-+		return false
++		return nil, false
 +	}
 +	c.mu.Lock()
 +	c.handlerDone = true
@@ -26060,32 +26296,36 @@ index e69de29..7bd61be 100644
 +	c.signalSettledLocked()
 +	fw := c.publishLocked()
 +	c.mu.Unlock()
-+	committed := fw.waitAndReleaseSlot()
++	lease, committed := fw.waitAndReleaseSlotWithBarrier(c, holdBarrier)
 +	if committed {
 +		c.mu.Lock()
 +		c.reviewCommitted = true
++		if lease != nil {
++			c.pendingFlushLease = lease
++		}
 +		c.mu.Unlock()
 +	}
-+	return committed
++	return lease, committed
 +}
 +
 +func (c *Collector) HandlerDone(success bool) {
-+	_ = c.handlerDoneWithResult(success)
++	_, _ = c.handlerDoneWithResult(success, false)
 +}
 +
 +// CommitBeforeTerminalFlush waits for upstream execution/lifecycle settlement and durably commits
-+// a formal review turn BEFORE the HTTP handler flushes response.completed downstream. That way:
-+//   - Inbound client cancellation while persistence is still running aborts before commit;
-+//   - Immediate post-completed client socket closure (e.g. Codex CLI) occurs after durable commit.
-+func (c *Collector) CommitBeforeTerminalFlush() bool {
++// a formal review turn BEFORE the HTTP handler flushes response.completed downstream, while
++// retaining the launch's in-flight seal barrier and concurrency slot in the returned
++// TerminalFlushLease until Release(true) runs after flush succeeds (or Release(false) taints
++// the launch before releasing inFlight if write/flush fails).
++func (c *Collector) CommitBeforeTerminalFlush() (*TerminalFlushLease, bool) {
 +	if c == nil {
-+		return false
++		return nil, false
 +	}
 +	if !c.waitSettled() {
 +		c.HandlerDone(false)
-+		return false
++		return nil, false
 +	}
-+	return c.handlerDoneWithResult(true)
++	return c.handlerDoneWithResult(true, true)
 +}
 +
 +// FinishHandler is the HTTP middleware completion entrypoint. It settles async stream cleanup and
@@ -26098,7 +26338,12 @@ index e69de29..7bd61be 100644
 +	c.mu.Lock()
 +	alreadyDone := c.handlerDone
 +	alreadyCommitted := c.reviewCommitted
++	pendingLease := c.pendingFlushLease
 +	c.mu.Unlock()
++	if pendingLease != nil {
++		pendingLease.Release(success)
++		return
++	}
 +	if alreadyDone {
 +		if !success && alreadyCommitted {
 +			c.Taint()
@@ -29118,7 +29363,7 @@ index e69de29..7bd61be 100644
 +			rDev, rIno := rootDev, rootIno
 +			finishReclaim := func() (fd1, fd2 *os.File) {
 +				if removed && pendingReviewLaunches[k] == nil {
-+					if ent := reviewLedger[k]; ent != nil && ent == expEnt && ent.inFlight == 0 && !ent.sealing && !ent.failurePersistQueued && !ent.failurePersistRunning && ent.mu.TryLock() {
++					if ent := reviewLedger[k]; ent != nil && ent == expEnt && ent.inFlight == 0 && !ent.sealing && !ent.failurePersistQueued && !ent.failurePersistRunning && !ent.pendingTaint.Load() && ent.mu.TryLock() {
 +						delete(reviewLedger, k)
 +						syncActiveCancelKeyLocked(k)
 +						fd1 = ent.boundDirFD
@@ -31213,15 +31458,20 @@ index e69de29..7bd61be 100644
 +}
 +
 +func (fw *finalizeWait) waitAndReleaseSlot() bool {
++	_, ok := fw.waitAndReleaseSlotWithBarrier(nil, false)
++	return ok
++}
++
++func (fw *finalizeWait) waitAndReleaseSlotWithBarrier(c *Collector, holdBarrier bool) (*TerminalFlushLease, bool) {
 +	if fw == nil {
-+		return false
++		return nil, false
 +	}
 +	if fw.legacyJob != nil {
 +		var waitCtx context.Context
 +		var cancelWait context.CancelFunc
 +		if !fw.deadline.IsZero() {
 +			if !time.Now().Before(fw.deadline) {
-+				return false
++				return nil, false
 +			}
 +			waitCtx, cancelWait = context.WithDeadline(context.Background(), fw.deadline)
 +		} else {
@@ -31229,12 +31479,12 @@ index e69de29..7bd61be 100644
 +		}
 +		defer cancelWait()
 +		if fw.turnCtx != nil && errors.Is(fw.turnCtx.Err(), context.DeadlineExceeded) {
-+			return false
++			return nil, false
 +		}
 +		select {
 +		case preflightDiskSem <- struct{}{}:
 +		case <-waitCtx.Done():
-+			return false
++			return nil, false
 +		}
 +		done := make(chan struct{})
 +		job := *fw.legacyJob
@@ -31257,7 +31507,7 @@ index e69de29..7bd61be 100644
 +		case <-done:
 +		case <-waitCtx.Done():
 +		}
-+		return false
++		return nil, false
 +	}
 +	job := fw.job
 +	entry := job.entry
@@ -31300,7 +31550,7 @@ index e69de29..7bd61be 100644
 +	if job.expired() {
 +		abortOrTaintCommitted()
 +		releaseBothOrSlot(true)
-+		return false
++		return nil, false
 +	}
 +	var timer *time.Timer
 +	var timerCh <-chan time.Time
@@ -31309,7 +31559,7 @@ index e69de29..7bd61be 100644
 +		if rem <= 0 {
 +			abortOrTaintCommitted()
 +			releaseBothOrSlot(true)
-+			return false
++			return nil, false
 +		}
 +		timer = time.NewTimer(rem)
 +		defer timer.Stop()
@@ -31324,7 +31574,7 @@ index e69de29..7bd61be 100644
 +		case <-ctxDone:
 +			abortOrTaintCommitted()
 +			releaseBothOrSlot(true)
-+			return false
++			return nil, false
 +		default:
 +		}
 +	}
@@ -31342,8 +31592,19 @@ index e69de29..7bd61be 100644
 +		timedOutOrCanceled = true
 +		abortOrTaintCommitted()
 +	}
++	committed := !timedOutOrCanceled && job.publish && job.state.Load() == finalizeJobCommitted
++	if committed && holdBarrier {
++		return &TerminalFlushLease{
++			c:         c,
++			job:       job,
++			entry:     entry,
++			holdsSlot: fw.holdsSlot,
++			turnCtx:   fw.turnCtx,
++			deadline:  effectiveDeadline,
++		}, true
++	}
 +	releaseBothOrSlot(timedOutOrCanceled)
-+	return !timedOutOrCanceled && job.publish && job.state.Load() == finalizeJobCommitted
++	return nil, committed
 +}
 +
 +func (c *Collector) prepareReleaseReviewLocked() *finalizeWait {
