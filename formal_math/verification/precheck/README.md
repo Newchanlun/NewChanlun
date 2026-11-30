@@ -65,7 +65,7 @@ python3 -I precheck.py [--trusted-change-approved] <仓库> <基线提交> <被�
 
 ### 受信面
 
-受信文件包括 `formal_math/lakefile.toml`、`formal_math/lake-manifest.json`、`formal_math/lean-toolchain`、`scripts/fm_env.sh`，以及仅为删除而保留的 `formal_math/.gitignore`。第六项是 #2315 预留的工作流 `formal-math.yml`，位于 `.github/workflows/`。外加门禁目录 `formal_math/verification/`，第 7 条按目录节点的对象名比较。
+受信文件包括 `formal_math/lakefile.toml`、`formal_math/lake-manifest.json`、`formal_math/lean-toolchain`、`formal_math/ChanTest/Probe.lean`（第 7 步环境审计探针）、`scripts/fm_env.sh`，以及仅为删除而保留的 `formal_math/.gitignore`。第七项是 #2315 预留的工作流 `formal-math.yml`，位于 `.github/workflows/`。外加门禁目录 `formal_math/verification/`，第 7 条按目录节点的对象名比较。
 
 `formal_math/.gitignore` 是为清理现存文件留的口子：它在受信文件里，所以只有 `infra` 获放行后能动它；形状规则（`PATH_GRAMMAR`，隐藏名）照旧不许任何被审提交含它。两条合起来，效果是 `infra` 获放行后可以删除它，任何人都不能新增或保留它。文件删掉以后这一项可以从清单里去掉。
 
@@ -74,11 +74,11 @@ python3 -I precheck.py [--trusted-change-approved] <仓库> <基线提交> <被�
 | 角色 | 可改的路径 |
 |---|---|
 | `decl` | `Chan/Defs/`、`Chan/Hypotheses/`、`Chan/Audit/Literal/`、`Chan/Proxy/`、`ChanChallenge/`、`ChanDyn/`、`sources/`、`blueprint/`、`statement-lock.json`、`formalization.yaml`、`garbage-signoffs.yaml`、`HISTORY.md` |
-| `proof` | `Chan/Thm/`、`Chan/Proofs/`、`Chan/Exec/`、`Chan/Final/`、`Chan/Final.lean`、`Chan.lean`、`ChanTest/`、`ChanDyn/`、`ChanExplore/`、`ChanExplore.lean` |
-| `audit` | `Chan/Audit/Math/`、`Chan/Audit/Separation/`、`Chan/Audit/Cases/`、`ChanTest/` |
-| `infra` | 受信面全部（六个受信文件，含仓库根下的两个与只为删除而列的 `.gitignore`，加 `verification/`），外加 `README.md`。`README.md` 不是受信文件，只改它不需要放行 |
+| `proof` | `Chan/Thm/`、`Chan/Proofs/`、`Chan/Exec/`、`Chan/Final/`、`Chan/Final.lean`、`Chan.lean`、`ChanTest/`（不含受信文件 `ChanTest/Probe.lean`）、`ChanDyn/`、`ChanExplore/`、`ChanExplore.lean` |
+| `audit` | `Chan/Audit/Math/`、`Chan/Audit/Separation/`、`Chan/Audit/Cases/`、`ChanTest/`（不含受信文件 `ChanTest/Probe.lean`） |
+| `infra` | 受信面全部（七个受信文件，含探针 `ChanTest/Probe.lean`、仓库根下的两个与只为删除而列的 `.gitignore`，加 `verification/`），外加 `README.md`。`README.md` 不是受信文件，只改它不需要放行 |
 
-内容角色的表与受信面不相交，`infra` 的表里没有任何内容路径；`selftest.py` 对此有结构断言。
+除受显式排除的受信探针 `ChanTest/Probe.lean` 外，内容角色的表与受信面不相交，`infra` 的表里没有任何普通内容路径；`selftest.py` 对此有结构断言。
 
 ### `formal_math/` 顶层固定名字
 

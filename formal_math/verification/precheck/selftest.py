@@ -121,7 +121,7 @@ BASE = {b(k): b(v) for k, v in {
     FM + "README.md": "r\n", FM + "HISTORY.md": "h\n", FM + "statement-lock.json": "{}\n",
     FM + "formalization.yaml": "{}\n", FM + "Chan.lean": "module\n", FM + "Chan/Defs/A.lean": "module\n",
     FM + "Chan/Thm/B.lean": "module\n", FM + "Chan/Audit/Math/C.lean": "module\n",
-    FM + "ChanTest/T.lean": "module\n", FM + "ChanExplore/E.lean": "module\n",
+    FM + "ChanTest/T.lean": "module\n", FM + "ChanTest/Probe.lean": "module\n", FM + "ChanExplore/E.lean": "module\n",
     FM + "verification/run_gates.py": "x\n", FM + "verification/garbage-signoffs.yaml": "{}\n",
     FM + "verification/must_red/x/Bad.lean": "module\n", FM + "sources/s.md": "s\n",
     "scripts/fm_env.sh": "e\n", ".github/workflows/formal-math.yml": "w\n", ".github/workflows/ci.yml": "c\n",
@@ -132,8 +132,8 @@ F = FM.encode()
 GITLINK = (b"160000", b"1" * 40)
 
 MOD = b"module\n"
-TRUSTED_LIST = [F + b"lakefile.toml", F + b"lake-manifest.json", F + b"lean-toolchain", b"scripts/fm_env.sh",
-                b".github/workflows/formal-math.yml"]
+TRUSTED_LIST = [F + b"lakefile.toml", F + b"lake-manifest.json", F + b"lean-toolchain", F + b"ChanTest/Probe.lean",
+                b"scripts/fm_env.sh", b".github/workflows/formal-math.yml"]
 
 
 def as_raw(prefix, override):
@@ -573,11 +573,14 @@ if args[:1] == ["rev-parse"] and (len(args) != 5 or
 """
     repo.offline = git_fixture(tmp, "offline-git", offline)
     if sys.platform == "linux":
-        repo.soft_as = git_fixture(tmp, "soft-as-git", """\
+        low_soft = 512 * 1024**2
+        soft_cap = low_soft if cur_soft == resource.RLIM_INFINITY else min(cur_soft, low_soft)
+        soft_exp_hard = cap if cur_hard == resource.RLIM_INFINITY else min(cap, cur_hard)
+        soft_exp_soft = min(soft_exp_hard, soft_cap)
+        repo.soft_as = git_fixture(tmp, "soft-as-git", f"""\
 import resource
-soft, hard = resource.getrlimit(resource.RLIMIT_AS)
-if not 0 < soft <= 512 * 1024**2 < hard <= 4 * 1024**3:
-    sys.exit("Git raised the caller's address-space soft limit")
+if resource.getrlimit(resource.RLIMIT_AS) != ({soft_exp_soft}, {soft_exp_hard}):
+    sys.exit("Git did not preserve the caller's lower address-space soft limit")
 """)
     repo.large_commit = {}
     for label, rev in (("base", base), ("head", green)):
@@ -636,6 +639,13 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
         assert bad_head != good_body
         repo.bad_ancestor[label] = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
                                        "--stdin", data=bad_head).strip().decode()
+    bad_tail_body = b"tree bad\n\nfixture\n"
+    bad_tail = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally", "--stdin",
+                   data=bad_tail_body).strip().decode()
+    batch_merge = (b"tree " + root + b"\nparent " + green.encode() + b"\nparent " + bad_tail.encode() +
+                   b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000\n\nbatch\n")
+    repo.bad_ancestor["同批命中基线后仍有畸形提交"] = git(
+        repo.path, "hash-object", "-t", "commit", "-w", "--literally", "--stdin", data=batch_merge).strip().decode()
     repo.merge_bytes = int(git(repo.path, "cat-file", "-s", repo.merge)) + max(
         int(git(repo.path, "cat-file", "-s", parent)) for parent in (sibling, green))
 
@@ -704,7 +714,11 @@ def special(script, repo, base, heads):
 import resource, runpy, sys
 kind = resource.RLIMIT_AS
 soft, hard = resource.getrlimit(kind)
-resource.setrlimit(kind, (min(soft, 512 * 1024**2) if soft >= 0 else 512 * 1024**2, hard))
+low = 512 * 1024**2
+target = low if soft == resource.RLIM_INFINITY else min(soft, low)
+if hard != resource.RLIM_INFINITY:
+    target = min(target, hard)
+resource.setrlimit(kind, (target, hard))
 sys.argv.pop(0)
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
@@ -810,7 +824,9 @@ def tables(script):
             if role == b"infra":
                 ok &= rule in m.TRUSTED_SURFACE or rule == m.FM + b"README.md"
             else:
-                ok &= not any(t.startswith(rule) or rule.startswith(t) for t in m.TRUSTED)
+                probe = m.FM + b"ChanTest/Probe.lean"
+                ok &= not any((t.startswith(rule) or rule.startswith(t)) and
+                              not (t == probe and rule == m.FM + b"ChanTest/") for t in m.TRUSTED)
                 ok &= not rule.startswith(m.GATE_DIR)
     return [("角色表互斥", bool(ok), None)]
 
@@ -916,6 +932,12 @@ MUTANTS = [
      "if len(tree_oid) != len(oid):"),
     ("R19 遇到基线父提交立即放行", "                parents.append(parent)\n",
      "                if parent == base:\n                    return True\n                parents.append(parent)\n"),
+    ("R29 同批命中基线即提前返回，跳过后续提交校验", "            if base in parents:\n                found = True\n",
+     "            if base in parents:\n                return True\n"),
+    ("R29 允许非 infra 改动 ChanTest/Probe.lean",
+     "            if not allowed(path, old.get(path), new.get(path), ROLES[role]) or (\n"
+     "                    role != b\"infra\" and path in TRUSTED_FILES):",
+     "            if not allowed(path, old.get(path), new.get(path), ROLES[role]):"),
     ("R18 中间提交没有单对象大小预检", "sizes = check_commits(repo, batch)",
      "sizes = {oid: size for oid, (_, size) in objects(repo, batch).items()}"),
     ("R18 去掉累计祖先提交数上限", "if total_commits > MAX_ANCESTOR_COMMITS:", "if False:"),

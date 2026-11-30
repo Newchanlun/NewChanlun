@@ -98,7 +98,8 @@ private def stripRoot (n : Name) : Name := n.replacePrefix `_root_ .anonymous
 甲-1）。新式 `optConfig` 里键为 `config` 的 `valConfigItem` 形状相同，一并判红（上一版也查它）。返回子句名。
 -/
 private def legacyConfig (stx : Syntax) : Option String :=
-  if stx.getNumArgs ≥ 3 && stx[0].isAtom && stx[0].getAtomVal.trimAscii.copy == "(" &&
+  if stx.getKind == `Lean.Parser.Term.namedArgument then none
+  else if stx.getNumArgs ≥ 3 && stx[0].isAtom && stx[0].getAtomVal.trimAscii.copy == "(" &&
       stx[2].isAtom && stx[2].getAtomVal.trimAscii.copy == ":=" then
     let key := if stx[1].isAtom then stx[1].getAtomVal.trimAscii.copy
       else if stx[1].isIdent then stx[1].getId.eraseMacroScopes.toString else ""

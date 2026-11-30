@@ -9,7 +9,7 @@
 ```sh
 python3 -I formal_math/verification/precheck/selftest.py
 python3 -I formal_math/verification/precheck/precheck.py \
-  --repo "$reviewer_repo" --base "$base" --head "$head" --branch "$branch"
+  "$reviewer_repo" "$base" "$head" "$branch"
 (cd formal_math/verification/auditor && lake build)
 ```
 

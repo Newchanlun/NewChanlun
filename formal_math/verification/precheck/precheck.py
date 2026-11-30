@@ -14,7 +14,8 @@ FM_ROOT, FM = b"formal_math", b"formal_math/"
 GATE_DIR = FM + b"verification"
 # 最后一项只为清理现存文件而列：infra 获放行可删它，形状规则仍不许任何被审提交含它。
 TRUSTED_FILES = (FM + b"lakefile.toml", FM + b"lake-manifest.json", FM + b"lean-toolchain",
-                 b"scripts/fm_env.sh", b".github/workflows/formal-math.yml", FM + b".gitignore")
+                 FM + b"ChanTest/Probe.lean", b"scripts/fm_env.sh", b".github/workflows/formal-math.yml",
+                 FM + b".gitignore")
 TRUSTED = TRUSTED_FILES + (GATE_DIR,)
 TRUSTED_SURFACE = TRUSTED_FILES + (GATE_DIR + b"/",)
 OUTSIDE = tuple(p for p in TRUSTED_FILES if not p.startswith(FM))
@@ -188,6 +189,7 @@ def is_ancestor(repo, base, head):
             raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交数超限（%d）" % MAX_ANCESTOR_COMMITS)
         if total_bytes > MAX_ANCESTOR_BYTES:
             raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交字节超限（%d）" % MAX_ANCESTOR_BYTES)
+        found = False
         for oid, (_, body) in objects(repo, batch, sizes=sizes, want_kind=b"commit").items():
             raw = body.tobytes()
             # Git 的 parent 行连续紧跟 tree 行；不把后续头字段或提交消息误认作父提交。
@@ -207,11 +209,13 @@ def is_ancestor(repo, base, head):
                 parents.append(parent)
                 pos = end + 1
             if base in parents:
-                return True
+                found = True
             for parent in parents:
                 if parent not in seen:
                     seen.add(parent)
                     pending.append(parent)
+        if found:
+            return True
     return False
 
 
@@ -417,7 +421,8 @@ def check(repo, base, head, branch, approved, red):
         red("BRANCH_ROLE", branch, "分支名解析不出角色，却改了 formal_math 或受信文件")
     elif changed:
         for path in changed:
-            if not allowed(path, old.get(path), new.get(path), ROLES[role]):
+            if not allowed(path, old.get(path), new.get(path), ROLES[role]) or (
+                    role != b"infra" and path in TRUSTED_FILES):
                 status = "A" if path not in old else "D" if path not in new else "M"
                 red("PATH_SCOPE", path, "%s 角色不得改此路径（%s）" % (role.decode(), status))
         if role == b"infra" and not approved and any(p == GATE_DIR or within(p, TRUSTED_SURFACE) for p in changed):
