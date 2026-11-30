@@ -12200,10 +12200,10 @@ index 0000000..ffbb01b
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..4a8bdda 100644
+index e69de29..f19370d 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20029 @@
+@@ -0,0 +1,20022 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14247,7 +14247,6 @@ index e69de29..4a8bdda 100644
 +	toolMetaByKey             map[string]toolItemMeta
 +	callIDToKey               map[string]string
 +	unkeyedDoneCallIDs        map[string]struct{}
-+	unkeyedPendingCallIDs     map[string]struct{}
 +	toolPayloadFinalByItem    map[string]map[string]string
 +	toolPayloadDeltaByItem    map[string]map[string]*textDeltaState
 +	toolPayloadPrefixByItem   map[string]map[string]textPrefixCheck
@@ -14309,7 +14308,6 @@ index e69de29..4a8bdda 100644
 +	t.toolMetaByKey = nil
 +	t.callIDToKey = nil
 +	t.unkeyedDoneCallIDs = nil
-+	t.unkeyedPendingCallIDs = nil
 +	t.toolPayloadFinalByItem = nil
 +	t.toolPayloadDeltaByItem = nil
 +	t.toolPayloadPrefixByItem = nil
@@ -18000,26 +17998,16 @@ index e69de29..4a8bdda 100644
 +		if _, bound := t.unkeyedDoneCallIDs[meta.callID]; bound {
 +			return false
 +		}
-+		if _, bound := t.unkeyedPendingCallIDs[meta.callID]; bound {
++		if !isUnkeyedDone {
 +			return false
 +		}
-+		if isUnkeyedDone {
-+			if len(t.unkeyedDoneCallIDs) >= maxTrackedOutputItems {
-+				return false
-+			}
-+			if t.unkeyedDoneCallIDs == nil {
-+				t.unkeyedDoneCallIDs = make(map[string]struct{})
-+			}
-+			t.unkeyedDoneCallIDs[meta.callID] = struct{}{}
-+		} else {
-+			if len(t.unkeyedPendingCallIDs) >= maxTrackedOutputItems {
-+				return false
-+			}
-+			if t.unkeyedPendingCallIDs == nil {
-+				t.unkeyedPendingCallIDs = make(map[string]struct{})
-+			}
-+			t.unkeyedPendingCallIDs[meta.callID] = struct{}{}
++		if len(t.unkeyedDoneCallIDs) >= maxTrackedOutputItems {
++			return false
 +		}
++		if t.unkeyedDoneCallIDs == nil {
++			t.unkeyedDoneCallIDs = make(map[string]struct{})
++		}
++		t.unkeyedDoneCallIDs[meta.callID] = struct{}{}
 +		return true
 +	}
 +	if !meta.callIDPresent && !meta.namePresent && !meta.serverLabelPresent && !meta.containerIDPresent &&
@@ -18047,9 +18035,6 @@ index e69de29..4a8bdda 100644
 +	}
 +	if meta.callID != "" {
 +		if ownerKey, bound := t.callIDToKey[meta.callID]; bound && ownerKey != canonKey {
-+			return false
-+		}
-+		if _, pendingUnkeyed := t.unkeyedPendingCallIDs[meta.callID]; pendingUnkeyed {
 +			return false
 +		}
 +		if !allowUnkeyedDonePromote {
@@ -21200,7 +21185,7 @@ index e69de29..4a8bdda 100644
 +		}
 +		c.mu.Lock()
 +		canonKey, effItemID, effIdx, effHasIdx, okBind := t.bindIdentity(frame.itemID, frame.outputIndex, frame.hasOutputIndex)
-+		if !okBind {
++		if !okBind || canonKey == "" {
 +			c.mu.Unlock()
 +			c.taintStreamAnomaly()
 +			return
@@ -22450,7 +22435,11 @@ index e69de29..4a8bdda 100644
 +		prevNonFinalUnkeyed := t.streamedNonFinalUnkeyed
 +		deltaKind, deltaItemType := classifyDeltaFrame(frame)
 +		canonKey, effItemID, effIdx, effHasIdx, okBind := t.bindIdentity(frame.itemID, frame.outputIndex, frame.hasOutputIndex)
-+		if !okBind || !t.recordItemKind(canonKey, deltaKind) || !t.recordItemType(canonKey, deltaItemType) {
++		isUnkeyedAudioSub := canonKey == "" && (frame.evType == "response.audio.delta" ||
++			frame.evType == "response.audio.done" ||
++			frame.evType == "response.audio.transcript.delta" ||
++			frame.evType == "response.audio.transcript.done")
++		if !okBind || (canonKey == "" && !isUnkeyedAudioSub) || !t.recordItemKind(canonKey, deltaKind) || !t.recordItemType(canonKey, deltaItemType) {
 +			c.mu.Unlock()
 +			c.taintStreamAnomaly()
 +			return
@@ -30920,6 +30909,10 @@ index e69de29..4a8bdda 100644
 +			framingInvalid = true
 +		}
 +	}
++	if !framingInvalid && (resp.StatusCode == http.StatusNoContent || (resp.StatusCode >= 100 && resp.StatusCode < 200)) &&
++		(hasRawCLHeader || resp.ContentLength > 0) {
++		framingInvalid = true
++	}
 +	if !framingInvalid && resp.StatusCode == http.StatusResetContent {
 +		// RFC 9110 §15.3.6: 205 Reset Content MUST NOT carry a message body regardless of
 +		// protocol version (HTTP/1.x CL/chunked/close-delimited OR HTTP/2 DATA/Content-Length).
@@ -32234,10 +32227,10 @@ index e69de29..4a8bdda 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..6aa09cc 100644
+index e69de29..8b748f2 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,25885 @@
+@@ -0,0 +1,25894 @@
 +package preflightreceipt
 +
 +import (
@@ -56357,22 +56350,27 @@ index e69de29..6aa09cc 100644
 +			}
 +		}
 +
-+		// Astra P2 #3 (PR #2280 R163): RFC 9110 §15.3.6 205 Reset Content empty-body enforcement
-+		// MUST apply uniformly to HTTP/2 responses too (reject non-empty DATA or Content-Length > 0,
-+		// accept verified-empty HTTP/2 205 on legacy preflight without Reject(), and still reject
-+		// all non-200 2xx on formal strict reviews).
++		// Astra P2 #3 (R163) & P2 #5 (R164): RFC 9110 §15.3.6 205 Reset Content empty-body
++		// enforcement and RFC 9110 §8.6 banning Content-Length on 204 No Content MUST apply
++		// uniformly to HTTP/2 responses (while formal strict reviews still reject all non-200 2xx).
 +		for _, tc := range []struct {
 +			name    string
 +			suffix  string
 +			strict  bool
++			status  int
 +			cl      int64
++			rawCL   string
 +			bodyStr string
 +			wantErr bool
 +		}{
-+			{"h2_205_empty_legacy_ok", "eb", false, -1, "", false},
-+			{"h2_205_nonempty_data_legacy_fail", "ec", false, -1, "x", true},
-+			{"h2_205_cl_positive_legacy_fail", "ed", false, 1, "x", true},
-+			{"h2_205_empty_strict_still_fail", "ee", true, 0, "", true},
++			{"h2_205_empty_legacy_ok", "eb", false, http.StatusResetContent, -1, "", "", false},
++			{"h2_205_nonempty_data_legacy_fail", "ec", false, http.StatusResetContent, -1, "", "x", true},
++			{"h2_205_cl_positive_legacy_fail", "ed", false, http.StatusResetContent, 1, "1", "x", true},
++			{"h2_205_empty_strict_still_fail", "ee", true, http.StatusResetContent, 0, "", "", true},
++			{"h2_204_no_cl_legacy_ok", "ef", false, http.StatusNoContent, 0, "", "", false},
++			{"h2_204_cl_zero_legacy_fail", "f0", false, http.StatusNoContent, 0, "0", "", true},
++			{"h2_204_cl_positive_legacy_fail", "f1", false, http.StatusNoContent, 5, "5", "", true},
++			{"h2_204_no_cl_strict_still_fail", "f2", true, http.StatusNoContent, 0, "", "", true},
 +		} {
 +			var ctxH2 context.Context
 +			var cH2 *Collector
@@ -56400,12 +56398,16 @@ index e69de29..6aa09cc 100644
 +				if tc.cl == 0 && tc.bodyStr == "" {
 +					b = http.NoBody
 +				}
++				hdr := http.Header{}
++				if tc.rawCL != "" {
++					hdr.Set("Content-Length", tc.rawCL)
++				}
 +				return &http.Response{
-+					StatusCode:    http.StatusResetContent,
++					StatusCode:    tc.status,
 +					ProtoMajor:    2,
 +					ProtoMinor:    0,
 +					ContentLength: tc.cl,
-+					Header:        http.Header{},
++					Header:        hdr,
 +					Body:          b,
 +					TLS: &tls.ConnectionState{
 +						HandshakeComplete: true,
@@ -56432,8 +56434,8 @@ index e69de29..6aa09cc 100644
 +					t.Fatalf("%s unexpectedly succeeded with status=%d, want ErrUnavailable", tc.name, respH2.StatusCode)
 +				}
 +			} else {
-+				if rtErr != nil || respH2.StatusCode != http.StatusResetContent {
-+					t.Fatalf("%s = (%v, %v), want 205 nil", tc.name, respH2, rtErr)
++				if rtErr != nil || respH2.StatusCode != tc.status {
++					t.Fatalf("%s = (%v, %v), want %d nil", tc.name, respH2, rtErr, tc.status)
 +				}
 +			}
 +		}

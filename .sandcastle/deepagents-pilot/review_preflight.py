@@ -1322,7 +1322,6 @@ def _record_and_check_tool_meta(
     *,
     require_match_complete: bool = False,
     unkeyed_done_call_ids: set[str] | None = None,
-    unkeyed_pending_call_ids: set[str] | None = None,
     is_unkeyed_done: bool = False,
     allow_unkeyed_done_promote: bool = False,
 ) -> bool:
@@ -1341,13 +1340,10 @@ def _record_and_check_tool_meta(
                 return False
             if unkeyed_done_call_ids is not None and raw_cid in unkeyed_done_call_ids:
                 return False
-            if unkeyed_pending_call_ids is not None and raw_cid in unkeyed_pending_call_ids:
+            if not is_unkeyed_done:
                 return False
-            if is_unkeyed_done:
-                if unkeyed_done_call_ids is not None:
-                    unkeyed_done_call_ids.add(raw_cid)
-            elif unkeyed_pending_call_ids is not None:
-                unkeyed_pending_call_ids.add(raw_cid)
+            if unkeyed_done_call_ids is not None:
+                unkeyed_done_call_ids.add(raw_cid)
         return True
     meta = tool_meta.setdefault(item_key, {})
     for field in ("call_id", "name", "server_label", "container_id"):
@@ -1366,8 +1362,6 @@ def _record_and_check_tool_meta(
                 for other_k, other_meta in tool_meta.items():
                     if other_k != item_key and other_meta.get("call_id") == val:
                         return False
-                if unkeyed_pending_call_ids is not None and val in unkeyed_pending_call_ids:
-                    return False
                 if (
                     not allow_unkeyed_done_promote
                     and unkeyed_done_call_ids is not None
@@ -2057,393 +2051,6 @@ def _snapshot_covers_done_items(
             if not found:
                 return None
     return promoted
-
-
-def _unkeyed_pending_spec(item: dict, *, require_status: str | None = None, seq: int = 0) -> dict:
-    spec: dict = {
-        "seq": seq,
-        "type": item["type"],
-        "role": item.get("role"),
-        "phase": item.get("phase") if isinstance(item.get("phase"), str) and item["phase"].strip() else None,
-        "require_status": require_status,
-        "meta": {
-            f: item[f]
-            for f in ("call_id", "name", "server_label", "container_id")
-            if isinstance(item.get(f), str) and item[f].strip()
-        },
-        "tool_prefixes": {
-            f: item[f]
-            for f in ("arguments", "input", "code")
-            if isinstance(item.get(f), str) and item[f] != ""
-        },
-        "content_parts": [],
-        "reasoning_summary": [],
-        "reasoning_content": [],
-    }
-    if item["type"] == "message" and isinstance(item.get("content"), list):
-        for p in item["content"]:
-            if isinstance(p, dict):
-                pspec: dict = {"type": p.get("type")}
-                if p.get("type") == "output_text":
-                    if isinstance(p.get("text"), str):
-                        pspec["text"] = p["text"]
-                    raw_anns = p.get("annotations")
-                    if isinstance(raw_anns, list) and raw_anns:
-                        pspec["annotations"] = [_canonical_json(ann) for ann in raw_anns]
-                elif p.get("type") == "refusal" and isinstance(p.get("refusal"), str):
-                    pspec["refusal"] = p["refusal"]
-                elif p.get("type") == "output_audio":
-                    if isinstance(p.get("transcript"), str) and p["transcript"] != "":
-                        pspec["transcript"] = p["transcript"]
-                    if isinstance(p.get("data"), str) and p["data"] != "":
-                        pspec["data_bytes"] = base64.b64decode(p["data"].encode("ascii"), validate=True)
-                spec["content_parts"].append(pspec)
-    elif item["type"] == "reasoning":
-        for r_field, key in (("summary", "reasoning_summary"), ("content", "reasoning_content")):
-            raw_rp = item.get(r_field)
-            if isinstance(raw_rp, list):
-                spec[key] = [
-                    (rp.get("type"), rp.get("text", ""))
-                    for rp in raw_rp
-                    if isinstance(rp, dict)
-                ]
-    return spec
-
-
-def _unkeyed_pending_matches(spec: dict, cand: dict) -> bool:
-    want_type = spec.get("type")
-    if want_type is not None and cand.get("type") != want_type:
-        return False
-    want_role = spec.get("role")
-    if want_role is not None and cand.get("role") != want_role:
-        return False
-    want_phase = spec.get("phase")
-    if want_phase is not None and cand.get("phase") != want_phase:
-        return False
-    req_status = spec.get("require_status")
-    if req_status == "incomplete":
-        if cand.get("status") != "incomplete" or cand.get("error") is not None:
-            return False
-    elif req_status == "failed":
-        if cand.get("status") not in ("failed", "cancelled", "canceled") and cand.get("error") is None:
-            return False
-    for f, val in spec.get("meta", {}).items():
-        if cand.get(f) != val:
-            return False
-    for f, pref in spec.get("tool_prefixes", {}).items():
-        cv = cand.get(f)
-        if not isinstance(cv, str) or not cv.startswith(pref):
-            return False
-    want_parts = spec.get("content_parts")
-    if want_parts:
-        cand_content = cand.get("content")
-        if not isinstance(cand_content, list) or len(cand_content) < len(want_parts):
-            return False
-        for idx, pspec in enumerate(want_parts):
-            cp = cand_content[idx]
-            if not isinstance(cp, dict) or cp.get("type") != pspec.get("type"):
-                return False
-            if "text" in pspec:
-                ct = cp.get("text")
-                if not isinstance(ct, str) or not ct.startswith(pspec["text"]):
-                    return False
-            if "annotations" in pspec:
-                cand_anns = cp.get("annotations")
-                want_anns = pspec["annotations"]
-                if not isinstance(cand_anns, list) or len(cand_anns) < len(want_anns):
-                    return False
-                for a_idx, want_ann in enumerate(want_anns):
-                    if _canonical_json(cand_anns[a_idx]) != want_ann:
-                        return False
-            if "refusal" in pspec:
-                cr = cp.get("refusal")
-                if not isinstance(cr, str) or not cr.startswith(pspec["refusal"]):
-                    return False
-            if "transcript" in pspec:
-                ctr = cp.get("transcript")
-                if not isinstance(ctr, str) or not ctr.startswith(pspec["transcript"]):
-                    return False
-            if "data_bytes" in pspec:
-                cd = cp.get("data")
-                if not isinstance(cd, str):
-                    return False
-                try:
-                    if not base64.b64decode(cd.encode("ascii"), validate=True).startswith(pspec["data_bytes"]):
-                        return False
-                except Exception:
-                    return False
-    for r_field, key in (("summary", "reasoning_summary"), ("content", "reasoning_content")):
-        want_r = spec.get(key)
-        if want_r:
-            cand_r = cand.get(r_field)
-            if not isinstance(cand_r, list) or len(cand_r) < len(want_r):
-                return False
-            for idx, (rtype, rtext) in enumerate(want_r):
-                cr = cand_r[idx]
-                if not isinstance(cr, dict) or cr.get("type") != rtype:
-                    return False
-                ct = cr.get("text")
-                if not isinstance(ct, str) or not ct.startswith(rtext):
-                    return False
-    return True
-
-
-def _match_unkeyed_pending_items(
-    unkeyed_pending: list[dict],
-    cand_items: list[tuple[int, str | None, dict]],
-    promoted_seq_by_pos: dict[int, int] | None = None,
-) -> list[tuple[int, str | None, dict]] | None:
-    if not unkeyed_pending:
-        return []
-    if len(cand_items) < len(unkeyed_pending):
-        return None
-    adj: list[list[int]] = []
-    for spec in unkeyed_pending:
-        p_seq = spec.get("seq", 0)
-        edges: list[int] = []
-        for j, (pos, _, cand) in enumerate(cand_items):
-            if promoted_seq_by_pos is not None and pos in promoted_seq_by_pos:
-                if p_seq >= promoted_seq_by_pos[pos]:
-                    continue
-            if _unkeyed_pending_matches(spec, cand):
-                edges.append(j)
-        if not edges:
-            return None
-        adj.append(edges)
-    match_right: list[int] = [-1] * len(cand_items)
-
-    def _dfs(u: int, seen: list[bool]) -> bool:
-        for v in adj[u]:
-            if seen[v]:
-                continue
-            seen[v] = True
-            if match_right[v] == -1 or _dfs(match_right[v], seen):
-                match_right[v] = u
-                return True
-        return False
-
-    for u in range(len(unkeyed_pending)):
-        if not _dfs(u, [False] * len(cand_items)):
-            return None
-    return [cand_items[j] for j, u in enumerate(match_right) if u != -1]
-
-
-def _bipartite_all_matched(adj: list[list[int]], right_count: int) -> list[int] | None:
-    if not adj:
-        return []
-    for edges in adj:
-        if not edges:
-            return None
-    match_right: list[int] = [-1] * right_count
-
-    def _dfs(u: int, seen: list[bool]) -> bool:
-        for v in adj[u]:
-            if seen[v]:
-                continue
-            seen[v] = True
-            if match_right[v] == -1 or _dfs(match_right[v], seen):
-                match_right[v] = u
-                return True
-        return False
-
-    for u in range(len(adj)):
-        if not _dfs(u, [False] * right_count):
-            return None
-    return match_right
-
-
-def _unkeyed_sub_req_matches_slot(req: dict, item: dict, slot_kind: str, slot_idx: int, slot_obj: object) -> bool:
-    kind = req["kind"]
-    if kind in ("part_exact", "part_prefix"):
-        if slot_kind != "content_part" or item.get("type") != "message" or item.get("role") != "assistant":
-            return False
-        want_cidx = req.get("cidx")
-        if want_cidx is not None and slot_idx != want_cidx:
-            return False
-        if not isinstance(slot_obj, dict) or slot_obj.get("type") != req["part_type"]:
-            return False
-        exact = kind == "part_exact"
-        if "field" in req:
-            val = slot_obj.get(req["field"])
-            if not isinstance(val, str):
-                return False
-            if exact:
-                if val != req["value"]:
-                    return False
-            elif not val.startswith(req["value"]):
-                return False
-        if "annotations" in req:
-            cand_anns = slot_obj.get("annotations")
-            want_anns = req["annotations"]
-            if not isinstance(cand_anns, list):
-                return False
-            if exact:
-                if len(cand_anns) != len(want_anns):
-                    return False
-                if any(_canonical_json(ca) != wa for ca, wa in zip(cand_anns, want_anns)):
-                    return False
-            else:
-                if len(cand_anns) < len(want_anns):
-                    return False
-                if any(_canonical_json(cand_anns[i]) != wa for i, wa in enumerate(want_anns)):
-                    return False
-        if "transcript" in req:
-            ctr = slot_obj.get("transcript")
-            if not isinstance(ctr, str):
-                return False
-            if exact:
-                if ctr != req["transcript"]:
-                    return False
-            elif not ctr.startswith(req["transcript"]):
-                return False
-        if "data_bytes" in req:
-            cd = slot_obj.get("data")
-            if not isinstance(cd, str):
-                return False
-            try:
-                dec = base64.b64decode(cd.encode("ascii"), validate=True)
-            except Exception:
-                return False
-            if exact:
-                if dec != req["data_bytes"]:
-                    return False
-            elif not dec.startswith(req["data_bytes"]):
-                return False
-        return True
-    if kind in ("reasoning_exact", "reasoning_prefix"):
-        if slot_kind != req["r_field"] or item.get("type") != "reasoning":
-            return False
-        want_ridx = req.get("ridx")
-        if want_ridx is not None and slot_idx != want_ridx:
-            return False
-        if not isinstance(slot_obj, dict) or slot_obj.get("type") != req["r_type"]:
-            return False
-        val = slot_obj.get("text")
-        if not isinstance(val, str):
-            return False
-        return val == req["value"] if kind == "reasoning_exact" else val.startswith(req["value"])
-    if kind in ("tool_exact", "tool_prefix"):
-        if slot_kind != "tool_item" or item.get("type") != req["item_type"]:
-            return False
-        want_name = req.get("name")
-        if want_name is not None and item.get("name") != want_name:
-            return False
-        val = item.get(req["field"])
-        if not isinstance(val, str):
-            return False
-        return val == req["value"] if kind == "tool_exact" else val.startswith(req["value"])
-    return False
-
-
-def _unkeyed_sub_payloads_satisfied(
-    cand_items: list[tuple[int, str | None, dict]],
-    done_reqs: list[dict],
-    prefix_reqs: list[dict],
-    open_deltas: dict[tuple[str, int | None], list[str]],
-) -> list[tuple[int, str | None]] | None:
-    if not done_reqs and not prefix_reqs and not open_deltas:
-        return []
-    if not cand_items:
-        return None
-    slots: list[tuple[int, str | None, dict, str, int, object]] = []
-    ann_slots: list[tuple[int, str | None, int, int, str]] = []
-    for pos, eff_id, item in cand_items:
-        itype = item.get("type")
-        if itype == "message":
-            raw_c = item.get("content")
-            if isinstance(raw_c, list):
-                for c_idx, part in enumerate(raw_c):
-                    slots.append((pos, eff_id, item, "content_part", c_idx, part))
-                    if isinstance(part, dict) and part.get("type") == "output_text":
-                        raw_a = part.get("annotations")
-                        if isinstance(raw_a, list):
-                            for a_idx, ann in enumerate(raw_a):
-                                ann_slots.append((pos, eff_id, c_idx, a_idx, _canonical_json(ann)))
-        elif itype == "reasoning":
-            for r_field in ("summary", "content"):
-                raw_r = item.get(r_field)
-                if isinstance(raw_r, list):
-                    for r_idx, rp in enumerate(raw_r):
-                        slots.append((pos, eff_id, item, r_field, r_idx, rp))
-        else:
-            slots.append((pos, eff_id, item, "tool_item", 0, item))
-
-    matched_items: dict[int, str | None] = {}
-    non_ann_done = [r for r in done_reqs if r["kind"] != "annotation"]
-    ann_done = [r for r in done_reqs if r["kind"] == "annotation"]
-
-    if non_ann_done:
-        adj_done = [
-            [
-                j
-                for j, (_, _, item, skind, sidx, sobj) in enumerate(slots)
-                if _unkeyed_sub_req_matches_slot(req, item, skind, sidx, sobj)
-            ]
-            for req in non_ann_done
-        ]
-        m_done = _bipartite_all_matched(adj_done, len(slots))
-        if m_done is None:
-            return None
-        for j, u in enumerate(m_done):
-            if u != -1:
-                pos, eff_id = slots[j][0], slots[j][1]
-                matched_items[pos] = eff_id
-
-    if ann_done:
-        adj_ann = [
-            [
-                j
-                for j, (_, _, c_idx, a_idx, ann_json) in enumerate(ann_slots)
-                if (req.get("cidx") is None or c_idx == req["cidx"])
-                and (req.get("aidx") is None or a_idx == req["aidx"])
-                and ann_json == req["value"]
-            ]
-            for req in ann_done
-        ]
-        m_ann = _bipartite_all_matched(adj_ann, len(ann_slots))
-        if m_ann is None:
-            return None
-        for j, u in enumerate(m_ann):
-            if u != -1:
-                pos, eff_id = ann_slots[j][0], ann_slots[j][1]
-                matched_items[pos] = eff_id
-
-    all_prefix_reqs = list(prefix_reqs)
-    for (fam, fidx), chunks in open_deltas.items():
-        joined_d = "".join(chunks)
-        if fam == "output_text":
-            all_prefix_reqs.append(
-                {"kind": "part_prefix", "part_type": "output_text", "field": "text", "cidx": fidx, "value": joined_d}
-            )
-        elif fam == "refusal":
-            all_prefix_reqs.append(
-                {"kind": "part_prefix", "part_type": "refusal", "field": "refusal", "cidx": fidx, "value": joined_d}
-            )
-        elif fam == "reasoning_summary":
-            all_prefix_reqs.append(
-                {"kind": "reasoning_prefix", "r_field": "summary", "r_type": "summary_text", "ridx": fidx, "value": joined_d}
-            )
-        elif fam == "reasoning_content":
-            all_prefix_reqs.append(
-                {"kind": "reasoning_prefix", "r_field": "content", "r_type": "reasoning_text", "ridx": fidx, "value": joined_d}
-            )
-        elif fam.startswith("tool:"):
-            _, ttype, tfield = fam.split(":", 2)
-            all_prefix_reqs.append(
-                {"kind": "tool_prefix", "item_type": ttype, "field": tfield, "value": joined_d}
-            )
-
-    for preq in all_prefix_reqs:
-        hit = None
-        for pos, eff_id, item, skind, sidx, sobj in slots:
-            if _unkeyed_sub_req_matches_slot(preq, item, skind, sidx, sobj):
-                hit = (pos, eff_id)
-                break
-        if hit is None:
-            return None
-        matched_items[hit[0]] = hit[1]
-
-    return list(matched_items.items())
 
 
 MAX_SSE_RESPONSE_BYTES = 4 * 1024 * 1024
@@ -3363,14 +2970,6 @@ def _round_trip_http(
             lifecycle_phase = 0
             last_sequence_number: int | None = None
             saw_failed_output_item = False
-            saw_unkeyed_pending_item = False
-            unkeyed_event_seq = 0
-            unkeyed_pending_items: list[dict] = []
-            unkeyed_done_sub_reqs: list[dict] = []
-            unkeyed_sub_prefix_reqs: list[dict] = []
-            unkeyed_delta_open: dict[tuple[str, int | None], list[str]] = {}
-            unkeyed_sub_bound_ids: set[str] = set()
-            unkeyed_sub_bound_indices: set[int] = set()
             unkeyed_audio_open: set[tuple[int, str]] = set()
             unkeyed_audio_done: set[tuple[int, str]] = set()
             unkeyed_audio_data_hash: dict[int, _AudioHashState] = {}
@@ -3380,9 +2979,7 @@ def _round_trip_http(
             seen_done_audio_parts: dict[int, set[tuple[bool, str, bool, str]]] = {}
             seen_done_audio_total = 0
             unkeyed_finalized_items: list[tuple[str, str | None]] = []
-            unkeyed_finalized_seqs: list[int] = []
             unkeyed_done_call_ids: set[str] = set()
-            unkeyed_pending_call_ids: set[str] = set()
             pending_item_ids: set[str] = set()
             pending_item_indices: set[int] = set()
             declared_pending_item_ids: set[str] = set()
@@ -3678,7 +3275,6 @@ def _round_trip_http(
                                                     tool_meta_by_key,
                                                     require_match_complete=(it.get("status") in (None, "completed")),
                                                     unkeyed_done_call_ids=unkeyed_done_call_ids,
-                                                    unkeyed_pending_call_ids=unkeyed_pending_call_ids,
                                                     allow_unkeyed_done_promote=allow_inc_promote,
                                                 ):
                                                     detail = "response.incomplete 工具元数据冲突"
@@ -3804,36 +3400,7 @@ def _round_trip_http(
                                                     if pidx not in seen_inc_indices and (b_id is None or b_id not in seen_inc_ids):
                                                         detail = "response.incomplete.output 遗漏进行中输出项"
                                                         break
-                                            if detail is None and unkeyed_pending_items:
-                                                inc_promoted_seq = {
-                                                    p_pos: d_seq
-                                                    for (p_pos, _), d_seq in zip(inc_promoted or (), unkeyed_finalized_seqs)
-                                                }
-                                                if _match_unkeyed_pending_items(
-                                                    unkeyed_pending_items,
-                                                    unmatched_items,
-                                                    promoted_seq_by_pos=inc_promoted_seq,
-                                                ) is None:
-                                                    detail = "response.incomplete.output 遗漏进行中输出项"
-                                            if detail is None and (unkeyed_done_sub_reqs or unkeyed_sub_prefix_reqs or unkeyed_delta_open):
-                                                inc_sub_cands = list(unmatched_items)
-                                                inc_sub_seen_pos = {p_pos for p_pos, _, _ in inc_sub_cands}
-                                                for pos, it in enumerate(raw_output):
-                                                    if pos in inc_sub_seen_pos:
-                                                        continue
-                                                    iid_s = _valid_item_id(it)
-                                                    eff_id_s = iid_s if iid_s is not None else idx_to_item_id.get(pos)
-                                                    if pos in unkeyed_sub_bound_indices or (
-                                                        eff_id_s is not None and eff_id_s in unkeyed_sub_bound_ids
-                                                    ):
-                                                        inc_sub_cands.append((pos, eff_id_s, it))
-                                                if _unkeyed_sub_payloads_satisfied(
-                                                    inc_sub_cands,
-                                                    unkeyed_done_sub_reqs,
-                                                    unkeyed_sub_prefix_reqs,
-                                                    unkeyed_delta_open,
-                                                ) is None:
-                                                    detail = "response.incomplete.output 与无键已定稿或增量内容不一致"
+
                                             if detail is None:
                                                 req_stream_keys = (
                                                     {k for k, v in text_done_by_key.items() if v}
@@ -3955,7 +3522,6 @@ def _round_trip_http(
                                                     tool_meta_by_key,
                                                     require_match_complete=True,
                                                     unkeyed_done_call_ids=unkeyed_done_call_ids,
-                                                    unkeyed_pending_call_ids=unkeyed_pending_call_ids,
                                                     allow_unkeyed_done_promote=allow_comp_promote,
                                                 ):
                                                     detail = "response.completed 工具元数据冲突"
@@ -4088,7 +3654,6 @@ def _round_trip_http(
                                     if detail is None and (
                                         pending_item_ids
                                         or pending_item_indices
-                                        or saw_unkeyed_pending_item
                                         or unkeyed_audio_open
                                         or any(audio_open_by_key.values())
                                     ):
@@ -4161,7 +3726,6 @@ def _round_trip_http(
                                         tool_meta_by_key,
                                         require_match_complete=(ev_item.get("status") in (None, "completed")),
                                         unkeyed_done_call_ids=unkeyed_done_call_ids,
-                                        unkeyed_pending_call_ids=unkeyed_pending_call_ids,
                                         is_unkeyed_done=(skey_done is None),
                                         allow_unkeyed_done_promote=False,
                                     ):
@@ -4248,11 +3812,9 @@ def _round_trip_http(
                                             declared_pending_item_indices.discard(eff_idx)
                                             finalized_item_indices.add(eff_idx)
                                         if eff_id is None and eff_idx is None:
-                                            unkeyed_event_seq += 1
                                             unkeyed_finalized_items.append(
                                                 (_unkeyed_done_fingerprint(ev_item), ev_item.get("status"))
                                             )
-                                            unkeyed_finalized_seqs.append(unkeyed_event_seq)
                                         if ev_item.get("status") == "incomplete" and ev_item.get("error") is None:
                                             if eff_id is not None:
                                                 incomplete_item_ids.add(eff_id)
@@ -4308,11 +3870,9 @@ def _round_trip_http(
                                             pending_item_indices.discard(eff_idx)
                                             declared_pending_item_indices.discard(eff_idx)
                                         if eff_id is None and eff_idx is None:
-                                            unkeyed_event_seq += 1
                                             unkeyed_finalized_items.append(
                                                 (_unkeyed_done_fingerprint(ev_item), ev_item.get("status"))
                                             )
-                                            unkeyed_finalized_seqs.append(unkeyed_event_seq)
                                 elif ev_type == "response.output_item.added":
                                     ev_item = event.get("item")
                                     if _output_item_has_invalid_structure(ev_item):
@@ -4343,6 +3903,9 @@ def _round_trip_http(
                                         break
                                     eff_id = iid if iid is not None else (idx_to_item_id.get(idx) if idx is not None else None)
                                     eff_idx = idx if idx is not None else (item_id_to_idx.get(iid) if iid is not None else None)
+                                    if eff_id is None and eff_idx is None:
+                                        detail = "SSE output_item.added 缺少 item_id 或 output_index"
+                                        break
                                     if eff_idx is not None:
                                         max_output_index = eff_idx if max_output_index is None else max(max_output_index, eff_idx)
                                     if not _migrate_stream_content_key(eff_id, eff_idx, *stream_content_maps):
@@ -4371,7 +3934,6 @@ def _round_trip_http(
                                         tool_meta_by_key,
                                         require_match_complete=False,
                                         unkeyed_done_call_ids=unkeyed_done_call_ids,
-                                        unkeyed_pending_call_ids=unkeyed_pending_call_ids,
                                         is_unkeyed_done=False,
                                         allow_unkeyed_done_promote=False,
                                     ):
@@ -4654,18 +4216,6 @@ def _round_trip_http(
                                                 failed_item_ids.add(eff_id)
                                             if eff_idx is not None:
                                                 failed_item_indices.add(eff_idx)
-                                        if eff_id is None and eff_idx is None:
-                                            if len(unkeyed_pending_items) >= _MAX_TRACKED_CONTENT_PARTS:
-                                                detail = "SSE 未收尾输出项数量超过上限"
-                                                break
-                                            unkeyed_event_seq += 1
-                                            unkeyed_pending_items.append(
-                                                _unkeyed_pending_spec(
-                                                    ev_item,
-                                                    require_status="incomplete" if is_inc_item else "failed",
-                                                    seq=unkeyed_event_seq,
-                                                )
-                                            )
                                     else:
                                         if eff_id is not None:
                                             pending_item_ids.add(eff_id)
@@ -4673,13 +4223,6 @@ def _round_trip_http(
                                         elif eff_idx is not None:
                                             pending_item_indices.add(eff_idx)
                                             declared_pending_item_indices.add(eff_idx)
-                                        else:
-                                            saw_unkeyed_pending_item = True
-                                            if len(unkeyed_pending_items) >= _MAX_TRACKED_CONTENT_PARTS:
-                                                detail = "SSE 未收尾输出项数量超过上限"
-                                                break
-                                            unkeyed_event_seq += 1
-                                            unkeyed_pending_items.append(_unkeyed_pending_spec(ev_item, seq=unkeyed_event_seq))
                                 elif ev_type in _TELEMETRY_EVENTS:
                                     if any(k in event for k in _TELEMETRY_FORBIDDEN_KEYS):
                                         detail = "SSE 元数据事件不得携带输出项或增量字段"
@@ -5412,7 +4955,6 @@ def _round_trip_http(
                                                         tool_meta_by_key,
                                                         require_match_complete=False,
                                                         unkeyed_done_call_ids=unkeyed_done_call_ids,
-                                                        unkeyed_pending_call_ids=unkeyed_pending_call_ids,
                                                     ):
                                                         detail = "SSE 工具参数 done name 与已声明工具名冲突"
                                                         break
@@ -5522,223 +5064,8 @@ def _round_trip_http(
                                                         unkeyed_audio_tr_done[unkeyed_cidx] = _th.hexdigest()
                                             unkeyed_audio_done.add(uk_key)
                                     elif ev_type not in _RESPONSE_LIFECYCLE_EVENTS:
-                                        saw_unkeyed_pending_item = True
-                                        uk_cidx = _valid_output_index(event["content_index"]) if "content_index" in event else None
-                                        uk_sidx = _valid_output_index(event["summary_index"]) if "summary_index" in event else None
-                                        uk_aidx = _valid_output_index(event["annotation_index"]) if "annotation_index" in event else None
-                                        if (
-                                            len(unkeyed_done_sub_reqs)
-                                            + len(unkeyed_sub_prefix_reqs)
-                                            + len(unkeyed_delta_open)
-                                            >= _MAX_TRACKED_CONTENT_PARTS
-                                        ):
-                                            detail = "SSE 无键子事件跟踪数量超过上限"
-                                            break
-                                        if ev_type == "response.output_text.delta":
-                                            unkeyed_delta_open.setdefault(("output_text", uk_cidx), []).append(event["delta"])
-                                        elif ev_type == "response.output_text.done":
-                                            open_d = unkeyed_delta_open.pop(("output_text", uk_cidx), None)
-                                            if open_d is not None and "".join(open_d) != event["text"]:
-                                                detail = "SSE output_text.done 与增量文本不一致"
-                                                break
-                                            unkeyed_done_sub_reqs.append(
-                                                {"kind": "part_exact", "part_type": "output_text", "field": "text", "cidx": uk_cidx, "value": event["text"]}
-                                            )
-                                        elif ev_type == "response.refusal.delta":
-                                            unkeyed_delta_open.setdefault(("refusal", uk_cidx), []).append(event["delta"])
-                                        elif ev_type == "response.refusal.done":
-                                            open_d = unkeyed_delta_open.pop(("refusal", uk_cidx), None)
-                                            if open_d is not None and "".join(open_d) != event["refusal"]:
-                                                detail = "SSE refusal.done 与增量内容不一致"
-                                                break
-                                            unkeyed_done_sub_reqs.append(
-                                                {"kind": "part_exact", "part_type": "refusal", "field": "refusal", "cidx": uk_cidx, "value": event["refusal"]}
-                                            )
-                                        elif ev_type == "response.output_text.annotation.added":
-                                            unkeyed_done_sub_reqs.append(
-                                                {"kind": "annotation", "cidx": uk_cidx, "aidx": uk_aidx, "value": _canonical_json(event["annotation"])}
-                                            )
-                                        elif ev_type in ("response.content_part.added", "response.content_part.done"):
-                                            uk_part = event["part"]
-                                            uk_ptype = uk_part["type"]
-                                            uk_is_done = ev_type == "response.content_part.done"
-                                            uk_target = unkeyed_done_sub_reqs if uk_is_done else unkeyed_sub_prefix_reqs
-                                            if uk_ptype == "output_text":
-                                                if uk_is_done:
-                                                    open_d = unkeyed_delta_open.pop(("output_text", uk_cidx), None)
-                                                    if open_d is not None and "".join(open_d) != uk_part["text"]:
-                                                        detail = "SSE content_part.done 文本与增量不一致"
-                                                        break
-                                                uk_req: dict = {
-                                                    "kind": "part_exact" if uk_is_done else "part_prefix",
-                                                    "part_type": "output_text",
-                                                    "field": "text",
-                                                    "cidx": uk_cidx,
-                                                    "value": uk_part["text"],
-                                                }
-                                                if isinstance(uk_part.get("annotations"), list) and (uk_is_done or uk_part["annotations"]):
-                                                    uk_req["annotations"] = [_canonical_json(a) for a in uk_part["annotations"]]
-                                                uk_target.append(uk_req)
-                                            elif uk_ptype == "refusal":
-                                                if uk_is_done:
-                                                    open_d = unkeyed_delta_open.pop(("refusal", uk_cidx), None)
-                                                    if open_d is not None and "".join(open_d) != uk_part["refusal"]:
-                                                        detail = "SSE content_part.done refusal 与增量不一致"
-                                                        break
-                                                uk_target.append(
-                                                    {
-                                                        "kind": "part_exact" if uk_is_done else "part_prefix",
-                                                        "part_type": "refusal",
-                                                        "field": "refusal",
-                                                        "cidx": uk_cidx,
-                                                        "value": uk_part["refusal"],
-                                                    }
-                                                )
-                                            elif uk_ptype == "output_audio":
-                                                uk_areq: dict = {
-                                                    "kind": "part_exact" if uk_is_done else "part_prefix",
-                                                    "part_type": "output_audio",
-                                                    "cidx": uk_cidx,
-                                                }
-                                                if isinstance(uk_part.get("transcript"), str) and (uk_is_done or uk_part["transcript"] != ""):
-                                                    uk_areq["transcript"] = uk_part["transcript"]
-                                                if isinstance(uk_part.get("data"), str) and (uk_is_done or uk_part["data"] != ""):
-                                                    uk_areq["data_bytes"] = base64.b64decode(uk_part["data"].encode("ascii"), validate=True)
-                                                uk_target.append(uk_areq)
-                                            elif uk_ptype == "reasoning_text":
-                                                if uk_is_done:
-                                                    open_d = unkeyed_delta_open.pop(("reasoning_content", uk_cidx), None)
-                                                    if open_d is not None and "".join(open_d) != uk_part["text"]:
-                                                        detail = "SSE content_part.done reasoning_text 冲突"
-                                                        break
-                                                uk_target.append(
-                                                    {
-                                                        "kind": "reasoning_exact" if uk_is_done else "reasoning_prefix",
-                                                        "r_field": "content",
-                                                        "r_type": "reasoning_text",
-                                                        "ridx": uk_cidx,
-                                                        "value": uk_part["text"],
-                                                    }
-                                                )
-                                            elif uk_ptype == "summary_text":
-                                                uk_rs_idx = uk_sidx if "summary_index" in event else uk_cidx
-                                                if uk_is_done:
-                                                    open_d = unkeyed_delta_open.pop(("reasoning_summary", uk_rs_idx), None)
-                                                    if open_d is not None and "".join(open_d) != uk_part["text"]:
-                                                        detail = "SSE content_part.done summary_text 冲突"
-                                                        break
-                                                uk_target.append(
-                                                    {
-                                                        "kind": "reasoning_exact" if uk_is_done else "reasoning_prefix",
-                                                        "r_field": "summary",
-                                                        "r_type": "summary_text",
-                                                        "ridx": uk_rs_idx,
-                                                        "value": uk_part["text"],
-                                                    }
-                                                )
-                                        elif ev_type in ("response.reasoning_summary_text.delta", "response.reasoning_summary.delta"):
-                                            unkeyed_delta_open.setdefault(("reasoning_summary", uk_sidx), []).append(event["delta"])
-                                        elif ev_type in (
-                                            "response.reasoning_summary_text.done",
-                                            "response.reasoning_summary.done",
-                                            "response.reasoning_summary_part.done",
-                                        ):
-                                            uk_rval = event["part"]["text"] if ev_type == "response.reasoning_summary_part.done" else event["text"]
-                                            open_d = unkeyed_delta_open.pop(("reasoning_summary", uk_sidx), None)
-                                            if open_d is not None and "".join(open_d) != uk_rval:
-                                                detail = f"SSE {ev_type} 与增量推理摘要不一致"
-                                                break
-                                            unkeyed_done_sub_reqs.append(
-                                                {"kind": "reasoning_exact", "r_field": "summary", "r_type": "summary_text", "ridx": uk_sidx, "value": uk_rval}
-                                            )
-                                        elif ev_type == "response.reasoning_summary_part.added":
-                                            unkeyed_sub_prefix_reqs.append(
-                                                {"kind": "reasoning_prefix", "r_field": "summary", "r_type": "summary_text", "ridx": uk_sidx, "value": event["part"]["text"]}
-                                            )
-                                        elif ev_type in ("response.reasoning_text.delta", "response.reasoning.delta"):
-                                            unkeyed_delta_open.setdefault(("reasoning_content", uk_cidx), []).append(event["delta"])
-                                        elif ev_type in ("response.reasoning_text.done", "response.reasoning.done"):
-                                            open_d = unkeyed_delta_open.pop(("reasoning_content", uk_cidx), None)
-                                            if open_d is not None and "".join(open_d) != event["text"]:
-                                                detail = f"SSE {ev_type} 与增量推理正文不一致"
-                                                break
-                                            unkeyed_done_sub_reqs.append(
-                                                {"kind": "reasoning_exact", "r_field": "content", "r_type": "reasoning_text", "ridx": uk_cidx, "value": event["text"]}
-                                            )
-                                        elif ev_type in (
-                                            "response.function_call_arguments.delta",
-                                            "response.mcp_call_arguments.delta",
-                                            "response.custom_tool_call_input.delta",
-                                            "response.code_interpreter_call_code.delta",
-                                        ):
-                                            uk_ttype = _inferred_delta_item_type(ev_type, event) or ""
-                                            uk_tfield = (
-                                                "input"
-                                                if ev_type == "response.custom_tool_call_input.delta"
-                                                else "code"
-                                                if ev_type == "response.code_interpreter_call_code.delta"
-                                                else "arguments"
-                                            )
-                                            unkeyed_delta_open.setdefault((f"tool:{uk_ttype}:{uk_tfield}", None), []).append(event["delta"])
-                                        elif ev_type in (
-                                            "response.function_call_arguments.done",
-                                            "response.mcp_call_arguments.done",
-                                            "response.custom_tool_call_input.done",
-                                            "response.code_interpreter_call_code.done",
-                                        ):
-                                            uk_ttype = _inferred_delta_item_type(ev_type, event) or ""
-                                            uk_tfield = (
-                                                "input"
-                                                if ev_type == "response.custom_tool_call_input.done"
-                                                else "code"
-                                                if ev_type == "response.code_interpreter_call_code.done"
-                                                else "arguments"
-                                            )
-                                            uk_tval = event[uk_tfield]
-                                            uk_tname = None
-                                            if ev_type == "response.function_call_arguments.done" and "name" in event:
-                                                raw_uk_name = event["name"]
-                                                if raw_uk_name is not None and (
-                                                    not isinstance(raw_uk_name, str)
-                                                    or _utf8_len_exceeds(raw_uk_name)
-                                                    or (raw_uk_name != "" and not _is_non_blank_trimmed(raw_uk_name))
-                                                ):
-                                                    detail = "SSE 工具参数 done name 非法"
-                                                    break
-                                                if isinstance(raw_uk_name, str) and raw_uk_name != "":
-                                                    uk_tname = raw_uk_name
-                                            open_d = unkeyed_delta_open.pop((f"tool:{uk_ttype}:{uk_tfield}", None), None)
-                                            if open_d is not None and "".join(open_d) != uk_tval:
-                                                detail = f"SSE 工具 done 与增量 {uk_tfield} 不一致"
-                                                break
-                                            unkeyed_done_sub_reqs.append(
-                                                {"kind": "tool_exact", "item_type": uk_ttype, "field": uk_tfield, "value": uk_tval, "name": uk_tname}
-                                            )
-                                        inferred_uk_type = _inferred_delta_item_type(ev_type, event)
-                                        if not any(
-                                            s.get("type") in (None, inferred_uk_type) for s in unkeyed_pending_items
-                                        ):
-                                            if len(unkeyed_pending_items) >= _MAX_TRACKED_CONTENT_PARTS:
-                                                detail = "SSE 未收尾输出项数量超过上限"
-                                                break
-                                            inferred_uk_role = (
-                                                "assistant"
-                                                if inferred_uk_type == "message"
-                                                and ev_type in (
-                                                    "response.output_text.delta",
-                                                    "response.output_text.done",
-                                                    "response.output_text.annotation.added",
-                                                    "response.refusal.delta",
-                                                    "response.refusal.done",
-                                                    "response.content_part.added",
-                                                    "response.content_part.done",
-                                                )
-                                                else None
-                                            )
-                                            unkeyed_event_seq += 1
-                                            unkeyed_pending_items.append(
-                                                {"type": inferred_uk_type, "role": inferred_uk_role, "seq": unkeyed_event_seq}
-                                            )
+                                        detail = f"SSE {ev_type} 缺少 item_id 或 output_index"
+                                        break
                                 if ev_type == "response.created":
                                     if lifecycle_phase != 0:
                                         detail = "SSE 流 response.created 顺序非法或重复"
@@ -5836,7 +5163,6 @@ def _round_trip_http(
                                             tool_meta_by_key,
                                             require_match_complete=(it.get("status") == "completed"),
                                             unkeyed_done_call_ids=unkeyed_done_call_ids,
-                                            unkeyed_pending_call_ids=unkeyed_pending_call_ids,
                                             allow_unkeyed_done_promote=not (
                                                 already_finalized or already_comp_sub_snap or already_pending_snap
                                             ),
@@ -6066,51 +5392,8 @@ def _round_trip_http(
                                                     done_item_indices.add(p_pos)
                                                     if p_id is not None:
                                                         done_item_ids.add(p_id)
-                                    snap_promoted_seq = (
-                                        {p_pos: d_seq for (p_pos, _), d_seq in zip(promoted or (), unkeyed_finalized_seqs)}
-                                        if not bad_snap
-                                        else {}
-                                    )
-                                    if not bad_snap and promoted:
-                                        unkeyed_finalized_items.clear()
-                                        unkeyed_finalized_seqs.clear()
-                                        unkeyed_done_call_ids.clear()
-                                    if not bad_snap and unkeyed_pending_items:
-                                        if _match_unkeyed_pending_items(
-                                            unkeyed_pending_items,
-                                            snap_unmatched_items,
-                                            promoted_seq_by_pos=snap_promoted_seq,
-                                        ) is None:
-                                            detail = "非终态响应快照遗漏进行中输出项"
-                                            bad_snap = True
-                                        else:
-                                            unkeyed_pending_items.clear()
-                                    if not bad_snap and (unkeyed_done_sub_reqs or unkeyed_sub_prefix_reqs or unkeyed_delta_open):
-                                        snap_sub_cands = list(snap_unmatched_items)
-                                        snap_sub_seen_pos = {p_pos for p_pos, _, _ in snap_sub_cands}
-                                        for pos, it in enumerate(raw_inner["output"]):
-                                            if pos in snap_sub_seen_pos:
-                                                continue
-                                            iid_s = _valid_item_id(it)
-                                            eff_id_s = iid_s if iid_s is not None else idx_to_item_id.get(pos)
-                                            if pos in unkeyed_sub_bound_indices or (
-                                                eff_id_s is not None and eff_id_s in unkeyed_sub_bound_ids
-                                            ):
-                                                snap_sub_cands.append((pos, eff_id_s, it))
-                                        matched_sub = _unkeyed_sub_payloads_satisfied(
-                                            snap_sub_cands,
-                                            unkeyed_done_sub_reqs,
-                                            unkeyed_sub_prefix_reqs,
-                                            unkeyed_delta_open,
-                                        )
-                                        if matched_sub is None:
-                                            detail = "非终态响应快照与无键已定稿或增量内容不一致"
-                                            bad_snap = True
-                                        else:
-                                            for m_pos, m_id in matched_sub:
-                                                unkeyed_sub_bound_indices.add(m_pos)
-                                                if m_id is not None:
-                                                    unkeyed_sub_bound_ids.add(m_id)
+                                            unkeyed_finalized_items.clear()
+                                            unkeyed_done_call_ids.clear()
                                     if not bad_snap and not _unkeyed_snapshot_audio_satisfied(
                                         raw_inner["output"],
                                         unkeyed_audio_open,
