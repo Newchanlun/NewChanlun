@@ -653,7 +653,7 @@ def _is_valid_strict_port(port_str: str) -> bool:
 
 
 def _is_valid_citation_url(raw: object) -> bool:
-    if not isinstance(raw, str) or not raw or len(raw) > 8192:
+    if not isinstance(raw, str) or not raw or _utf8_len_exceeds(raw, 8192):
         return False
     if any(ord(ch) <= 0x20 or ord(ch) == 0x7F or ch == "\\" or ch.isspace() for ch in raw):
         return False

@@ -7098,6 +7098,8 @@ def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
         ("ws_bad_pct", "https://example.com/%ZZ", False),
         ("ws_bad_host_pct", "https://%65xample.com/doc", False),
         ("ws_ok", "https://example.com/a%20b", True),
+        ("ws_utf8_over_8192_bytes", "https://example.com/" + "中" * 3000, False),
+        ("ws_utf8_within_8192_bytes", "https://example.com/" + "中" * 2700, True),
     ):
         body = (
             f'event: response.created\ndata: {{"type":"response.created","sequence_number":0,"response":{{"id":"r_ws_{tag}","status":"in_progress"}}}}\n\n'
@@ -7105,6 +7107,20 @@ def test_r166_invalid_annotation_structure_and_call_id_index_cap(monkeypatch):
         ).encode()
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=body, **kw: _Resp(_b))
         res = preflight._round_trip_http("https://proxy.invalid", KEY, model_name, f"preflight-r168-{tag}", preflight.Deadline(5))
+        assert res["ok"] is want_ok, (tag, res)
+
+    for tag, cite_url, want_ok in (
+        ("cite_utf8_over_8192_bytes", "https://example.com/" + "中" * 3000, False),
+        ("cite_utf8_within_8192_bytes", "https://example.com/" + "中" * 2700, True),
+    ):
+        ann = json.dumps({"type": "url_citation", "url": cite_url, "title": "T", "start_index": 0, "end_index": 2}, ensure_ascii=False)
+        body = (
+            f'event: response.created\ndata: {{"type":"response.created","sequence_number":0,"response":{{"id":"r_cu_{tag}","status":"in_progress"}}}}\n\n'
+            f'event: response.output_text.annotation.added\ndata: {{"type":"response.output_text.annotation.added","sequence_number":1,"item_id":"m1","output_index":0,"content_index":0,"annotation_index":0,"annotation":{ann}}}\n\n'
+            f'event: response.completed\ndata: {{"type":"response.completed","sequence_number":2,"response":{{"id":"r_cu_{tag}","status":"completed","output":[{{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{{"type":"output_text","text":"ok","annotations":[{ann}]}}]}}]}}}}\n\n'
+        ).encode()
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _b=body, **kw: _Resp(_b))
+        res = preflight._round_trip_http("https://proxy.invalid", KEY, model_name, f"preflight-r169-{tag}", preflight.Deadline(5))
         assert res["ok"] is want_ok, (tag, res)
 
     # 2. Index-to-ID migration preserves O(1) call_id uniqueness.

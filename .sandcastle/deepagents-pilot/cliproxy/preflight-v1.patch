@@ -9176,10 +9176,10 @@ index e69de29..356306e 100644
 +	return &copyResult, nil
 +}
 diff --git a/sdk/cliproxy/auth/preflight_execution_test.go b/sdk/cliproxy/auth/preflight_execution_test.go
-index e69de29..493e9cd 100644
+index e69de29..4acab10 100644
 --- a/sdk/cliproxy/auth/preflight_execution_test.go
 +++ b/sdk/cliproxy/auth/preflight_execution_test.go
-@@ -0,0 +1,387 @@
+@@ -0,0 +1,449 @@
 +//go:build !preflight_test_roots
 +
 +package auth
@@ -9565,6 +9565,68 @@ index e69de29..493e9cd 100644
 +				t.Fatalf("controlledTLSNextProtos(%q)[%d] = %q, want %q", tc.godebug, i, gotProtos[i], tc.want[i])
 +			}
 +		}
++	}
++}
++
++type authCloseTrackingBody struct {
++	r      io.Reader
++	closed *atomic.Bool
++}
++
++func (b *authCloseTrackingBody) Read(p []byte) (int, error) {
++	return b.r.Read(p)
++}
++
++func (b *authCloseTrackingBody) Close() error {
++	b.closed.Store(true)
++	return nil
++}
++
++func TestPreflightReceiptRoundTripClosesBodyOnEarlyError(t *testing.T) {
++	// Astra P2 #2 (PR #2280 R169): both controlledPreflightTransport.RoundTrip (on proxy
++	// resolution error) and failClosedRoundTripper.RoundTrip MUST close req.Body before returning.
++	var closedFail atomic.Bool
++	reqFail, err := http.NewRequestWithContext(
++		context.Background(),
++		http.MethodPost,
++		"https://chatgpt.com/backend-api/codex/responses",
++		&authCloseTrackingBody{r: io.LimitReader(nil, 0), closed: &closedFail},
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, rtErr := NewPreflightTransportError(preflightreceipt.ErrUnavailable).RoundTrip(reqFail); !errors.Is(rtErr, preflightreceipt.ErrUnavailable) {
++		t.Fatalf("failClosedRoundTripper err = %v, want ErrUnavailable", rtErr)
++	}
++	if !closedFail.Load() {
++		t.Fatal("failClosedRoundTripper.RoundTrip leaked req.Body")
++	}
++
++	origEnvProxy := envProxyFunc
++	envProxyFunc = func(*http.Request) (*url.URL, error) {
++		return url.Parse("https://127.0.0.1:8443")
++	}
++	t.Cleanup(func() { envProxyFunc = origEnvProxy })
++
++	rtEnv, err := ControlledTransportForProxy("")
++	if err != nil {
++		t.Fatalf("ControlledTransportForProxy('') failed: %v", err)
++	}
++	var closedEnv atomic.Bool
++	reqEnv, err := http.NewRequestWithContext(
++		context.Background(),
++		http.MethodPost,
++		"https://chatgpt.com/backend-api/codex/responses",
++		&authCloseTrackingBody{r: io.LimitReader(nil, 0), closed: &closedEnv},
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, rtErr := rtEnv.RoundTrip(reqEnv); !errors.Is(rtErr, preflightreceipt.ErrUnavailable) {
++		t.Fatalf("controlledPreflightTransport env proxy error = %v, want ErrUnavailable", rtErr)
++	}
++	if !closedEnv.Load() {
++		t.Fatal("controlledPreflightTransport.RoundTrip leaked req.Body on proxy resolution error")
 +	}
 +}
 diff --git a/sdk/cliproxy/auth/preflight_roots_prod.go b/sdk/cliproxy/auth/preflight_roots_prod.go
@@ -10288,10 +10350,10 @@ index 0000000..9187fd1
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport.go b/sdk/cliproxy/auth/preflight_transport.go
 new file mode 100644
-index 0000000..08a8335
+index 0000000..a09b6ec
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport.go
-@@ -0,0 +1,494 @@
+@@ -0,0 +1,500 @@
 +package auth
 +
 +import (
@@ -10339,6 +10401,9 @@ index 0000000..08a8335
 +	if c.resolveProxy != nil {
 +		proxyURL, err := c.resolveProxy(req)
 +		if err != nil {
++			if req != nil && req.Body != nil {
++				_ = req.Body.Close()
++			}
 +			return nil, err
 +		}
 +		if proxyURL != nil {
@@ -10769,7 +10834,10 @@ index 0000000..08a8335
 +	err error
 +}
 +
-+func (f failClosedRoundTripper) RoundTrip(*http.Request) (*http.Response, error) {
++func (f failClosedRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
++	if req != nil && req.Body != nil {
++		_ = req.Body.Close()
++	}
 +	if f.err != nil {
 +		return nil, f.err
 +	}
@@ -11339,10 +11407,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..6be5da1
+index 0000000..703572f
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,984 @@
+@@ -0,0 +1,1026 @@
 +package preflightreceipt
 +
 +import (
@@ -11919,6 +11987,40 @@ index 0000000..6be5da1
 +	return ErrUnavailable
 +}
 +
++func stripNonChunked304TransferEncoding(block []byte, rawWithCRLF []byte) []byte {
++	lines := bytes.Split(block, []byte("\r\n"))
++	if len(lines) <= 1 {
++		return rawWithCRLF
++	}
++	var teCodings []string
++	for _, line := range lines[1:] {
++		colon := bytes.IndexByte(line, ':')
++		if colon <= 0 {
++			continue
++		}
++		if strings.EqualFold(string(line[:colon]), "Transfer-Encoding") {
++			for _, tok := range strings.Split(string(line[colon+1:]), ",") {
++				teCodings = append(teCodings, strings.ToLower(strings.Trim(tok, " \t")))
++			}
++		}
++	}
++	if len(teCodings) == 0 || (len(teCodings) == 1 && teCodings[0] == "chunked") {
++		return rawWithCRLF
++	}
++	out := make([]byte, 0, len(rawWithCRLF))
++	out = append(out, lines[0]...)
++	out = append(out, '\r', '\n')
++	for _, line := range lines[1:] {
++		colon := bytes.IndexByte(line, ':')
++		if colon > 0 && strings.EqualFold(string(line[:colon]), "Transfer-Encoding") {
++			continue
++		}
++		out = append(out, line...)
++		out = append(out, '\r', '\n')
++	}
++	return out
++}
++
 +// processBufferedHeaders scans c.rawBuf for complete CRLF-delimited header blocks, moving ONLY
 +// validated header blocks into c.ready. Any bare LF, leading empty line, oversized header section,
 +// or invalid framing header fails closed immediately before any byte of that block is delivered.
@@ -11971,7 +12073,15 @@ index 0000000..6be5da1
 +					if !isChunked && (code == 204 || code == 205 || code == 304 || contentLength == 0) {
 +						// Zero-body single-response message: hold the final header CRLF until clean
 +						// connection io.EOF so trailing smuggled bytes cannot slip past net/http.
-+						c.ready = append(c.ready, c.rawBuf[:j-1]...)
++						// For validated 304 responses carrying multi-coding Transfer-Encoding metadata
++						// (e.g. "gzip, chunked"), omit that metadata header before forwarding to Go's
++						// net/http parser (which only accepts single "chunked") while keeping all wire
++						// framing validation and zero-body EOF enforcement intact on the raw socket.
++						hdrOut := c.rawBuf[:j-1]
++						if code == 304 {
++							hdrOut = stripNonChunked304TransferEncoding(block, hdrOut)
++						}
++						c.ready = append(c.ready, hdrOut...)
 +						c.heldFinalCRLF = true
 +						c.fixedLen = true
 +						c.fixedRem = 0
@@ -32605,10 +32715,10 @@ index e69de29..320aae0 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..19c478d 100644
+index e69de29..4433f0d 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,26208 @@
+@@ -0,0 +1,26300 @@
 +package preflightreceipt
 +
 +import (
@@ -55746,6 +55856,73 @@ index e69de29..19c478d 100644
 +			}
 +		}
 +
++		// Astra P2 #1 (PR #2280 R169): end-to-end real http.Client / http.Transport through
++		// NewStrictHTTP1FramingConn MUST accept 304 + Transfer-Encoding: gzip, chunked on clean EOF
++		// while still rejecting trailing smuggled bytes or invalid coding order (chunked, gzip).
++		for _, tc304HTTP := range []struct {
++			name    string
++			wire    string
++			wantErr bool
++		}{
++			{
++				name:    "304_gzip_chunked_clean_http_client",
++				wire:    "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: gzip, chunked\r\nConnection: close\r\n\r\n",
++				wantErr: false,
++			},
++			{
++				name:    "304_gzip_chunked_trailing_http_client",
++				wire:    "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: gzip, chunked\r\nConnection: close\r\n\r\n0\r\n\r\n",
++				wantErr: true,
++			},
++			{
++				name:    "304_chunked_gzip_invalid_http_client",
++				wire:    "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked, gzip\r\nConnection: close\r\n\r\n",
++				wantErr: true,
++			},
++		} {
++			ln304, errLn304 := net.Listen("tcp", "127.0.0.1:0")
++			if errLn304 != nil {
++				t.Fatal(errLn304)
++			}
++			srvDone304 := make(chan struct{})
++			go func(payload string) {
++				defer close(srvDone304)
++				conn, aErr := ln304.Accept()
++				if aErr != nil {
++					return
++				}
++				defer conn.Close()
++				buf := make([]byte, 2048)
++				_, _ = conn.Read(buf)
++				_, _ = io.WriteString(conn, payload)
++			}(tc304HTTP.wire)
++			client304 := &http.Client{
++				Transport: &http.Transport{
++					DisableKeepAlives: true,
++					DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
++						rawConn, dErr := (&net.Dialer{}).DialContext(ctx, network, ln304.Addr().String())
++						if dErr != nil {
++							return nil, dErr
++						}
++						return NewStrictHTTP1FramingConn(rawConn), nil
++					},
++				},
++			}
++			resp304, doErr := client304.Get("http://example.invalid/v1/responses")
++			if resp304 != nil && resp304.Body != nil {
++				_, _ = io.ReadAll(resp304.Body)
++				_ = resp304.Body.Close()
++			}
++			_ = ln304.Close()
++			<-srvDone304
++			if tc304HTTP.wantErr && doErr == nil {
++				t.Fatalf("%s unexpectedly succeeded with status=%d", tc304HTTP.name, resp304.StatusCode)
++			}
++			if !tc304HTTP.wantErr && (doErr != nil || resp304.StatusCode != http.StatusNotModified) {
++				t.Fatalf("%s = (%v, %v), want 304 nil", tc304HTTP.name, resp304, doErr)
++			}
++		}
++
 +		// Astra P1 (PR #2280 R156): TerminalFlushLease.Release(true) MUST invalidate and taint
 +		// before releasing inFlight when the absolute deadline has already elapsed, even if the
 +		// caller reported flush success.
@@ -57006,6 +57183,8 @@ index e69de29..19c478d 100644
 +				{"c7", "https://example.com/%ZZ", SealRejected},
 +				{"c8", "https://%65xample.com/doc", SealRejected},
 +				{"c9", "https://example.com/a%20b", SealOK},
++				{"ca", "https://example.com/" + strings.Repeat("中", 3000), SealRejected},
++				{"cb", "https://example.com/" + strings.Repeat("中", 2700), SealOK},
 +			} {
 +				stWS, _ := runDone(
 +					t,
@@ -57017,7 +57196,30 @@ index e69de29..19c478d 100644
 +					},
 +				)
 +				if stWS != tcWS.want {
-+					t.Fatalf("web_search open_page url %q seal = %v, want %v", tcWS.url, stWS, tcWS.want)
++					t.Fatalf("web_search open_page url len=%d seal = %v, want %v", len(tcWS.url), stWS, tcWS.want)
++				}
++			}
++			for _, tcUTF8Cite := range []struct {
++				suffix string
++				url    string
++				want   SealStatus
++			}{
++				{"cc", "https://example.com/" + strings.Repeat("中", 3000), SealRejected},
++				{"cd", "https://example.com/" + strings.Repeat("中", 2700), SealOK},
++			} {
++				annRaw := `{"type":"url_citation","url":"` + tcUTF8Cite.url + `","title":"T","start_index":0,"end_index":2}`
++				stUC, _ := runDone(
++					t,
++					"review-e1680002-2222-4333-8444-5555555500"+tcUTF8Cite.suffix,
++					"11111111-2222-4333-8444-5555555595"+tcUTF8Cite.suffix,
++					[][2]string{
++						{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_uc_` + tcUTF8Cite.suffix + `","model":"gpt-6.2-sol","status":"in_progress"}}`},
++						{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","sequence_number":1,"item_id":"m_uc","output_index":0,"content_index":0,"annotation_index":0,"annotation":` + annRaw + `}`},
++						{"response.completed", `{"type":"response.completed","sequence_number":2,"response":{"id":"r_uc_` + tcUTF8Cite.suffix + `","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_uc","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[` + annRaw + `]}]}]}}`},
++					},
++				)
++				if stUC != tcUTF8Cite.want {
++					t.Fatalf("url_citation utf8 bytes=%d seal = %v, want %v", len(tcUTF8Cite.url), stUC, tcUTF8Cite.want)
 +				}
 +			}
 +
