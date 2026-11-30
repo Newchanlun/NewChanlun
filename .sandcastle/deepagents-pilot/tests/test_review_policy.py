@@ -35,6 +35,9 @@ def test_invalid_finder_output_cannot_clear_review(verdict: str, lines: list[str
 
 
 @pytest.mark.parametrize("body", [
+    "[细节] [重要] a.py:9 | 失败场景",
+    "[细节] a.py:9 | [重要] 失败场景",
+    "[细节] a.py:9 ｜ io | 说明 | * [原本就有] 旧行为",
     "[细节]\n[重要] a.py:9 | 失败场景",
     "[细节] 命名\n[重要] a.py:9 | 失败场景",
     "[细节] 命名\n  - [重要] a.py:9 | 失败场景",
@@ -52,20 +55,24 @@ def test_finder_keeps_multiline_scenario() -> None:
 
 def test_merge_promotes_severity_and_assigns_stable_ids() -> None:
     sol = policy.parse_finder_findings("Sol", "PASS", ["[重要] a.py | IO | Disk full", "[重要] 另一条"])
-    astra = policy.parse_finder_findings("Astra", "PASS", ["[细节] a.py | io | disk\tfull", "[原本就有] 旧行为"])
+    astra = policy.parse_finder_findings("Astra", "PASS", ["[细节] a.py | io | Disk\tfull", "[原本就有] 旧行为"])
     merged = policy.merge_and_dedupe_findings([sol, astra, sol])
     assert merged == policy.merge_and_dedupe_findings([astra, sol])
     assert [(f.id, f.severity, f.sources) for f in merged] == [
         ("F1", "重要", ("Sol",)), ("F2", "重要", ("Astra", "Sol")), ("F3", "原本就有", ("Astra",)),
     ]
-    fingerprint = policy.finding_fingerprint
-    assert fingerprint("a|b", "c", "d") != fingerprint("a", "b|c", "d")
-    assert fingerprint("src/my  file.py:9", "IO", "Disk full") == fingerprint("src/my file.py:9", "io", "disk full")
-
     case_distinct = policy.parse_finder_findings("Sol", "PASS", [
         "[重要] a.py:9 | io | disk full", "[重要] A.py:9 | io | disk full",
     ])
     assert [f.location for f in policy.merge_and_dedupe_findings([case_distinct])] == ["A.py:9", "a.py:9"]
+
+
+def test_fingerprint_preserves_meaningful_case_and_location_whitespace() -> None:
+    fingerprint = policy.finding_fingerprint
+    assert fingerprint("a|b", "c", "d") != fingerprint("a", "b|c", "d")
+    assert fingerprint("src/my  file.py:9", "io", "Disk full") != fingerprint("src/my file.py:9", "io", "Disk full")
+    assert fingerprint("a.py", "io", "env FOO missing") != fingerprint("a.py", "io", "env foo missing")
+    assert fingerprint(" a.py ", "  Disk\tIO ", "Disk  full") == fingerprint("a.py", "disk io", "Disk\tfull")
 
 
 def test_verifier_returns_exact_id_to_evidence_mapping() -> None:
@@ -75,6 +82,10 @@ def test_verifier_returns_exact_id_to_evidence_mapping() -> None:
 
 
 @pytest.mark.parametrize("body", [
+    "[不成立] F1 | [成立] F1 | 已复现",
+    "[不成立] F1 | 理由；[成立] F1 | 已复现",
+    "[不成立] F1 | - [成立] F2: 证据",
+    "[不成立] F1 | * [成立] 缺少编号",
     "[不成立] F1 | 未复现\n[成立] F1 | 已复现",
     "[不成立] F1 | 未复现\n  - [成立] F2 | 已复现",
     "[成立] F1 | 已复现\n  * [不成立] F1 | 保护分支兜住",
@@ -83,6 +94,12 @@ def test_verifier_returns_exact_id_to_evidence_mapping() -> None:
 def test_verifier_rejects_nested_judgments(body: str) -> None:
     with pytest.raises(policy.PolicyProtocolError, match="核实证据不得嵌套另一条核实结论"):
         policy.parse_verifier_judgments(["F1"], [body])
+
+
+def test_verifier_accepts_inline_status_mention_without_record() -> None:
+    evidence = "保护分支在条件标为 [成立] 时仍会退出"
+    judgments = policy.parse_verifier_judgments(["F1"], [f"[不成立] F1 | {evidence}"])
+    assert judgments["F1"].evidence == evidence
 
 
 @pytest.mark.parametrize("lines", [

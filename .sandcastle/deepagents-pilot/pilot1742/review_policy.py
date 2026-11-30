@@ -14,6 +14,7 @@ VerifyStatus = Literal["成立", "不成立"]
 FinalVerdict = Literal["PASS", "BLOCK", "BLOCK_CONVERGENCE_CAP", "FAILED"]
 _RANK = {"重要": 0, "细节": 1, "原本就有": 2}
 _FINDER_GRADE = r"\[(重要|细节|原本就有)\]"
+_FINDER_FIELD_SEPARATOR = re.compile(r"[|｜]")
 _VERIFIER_STATUS = r"\[(成立|不成立)\]"
 
 
@@ -77,9 +78,9 @@ class RoundDecision:
 
 def finding_fingerprint(location: str, category: str, scenario: str) -> str:
     fields = [
-        " ".join(location.split()),
+        location.strip(),
         " ".join(category.lower().split()),
-        " ".join(scenario.lower().split()),
+        " ".join(scenario.split()),
     ]
     return hashlib.sha256(json.dumps(fields, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
 
@@ -88,8 +89,12 @@ def _strip_list_prefix(text: str) -> str:
     return re.sub(r"^[-*](?:[ \t]+|$)", "", text.strip()).strip()
 
 
+def _has_tagged_part(parts: Sequence[str], tag: str) -> bool:
+    return any(re.match(tag, _strip_list_prefix(part)) for part in parts)
+
+
 def _has_tagged_continuation(text: str, tag: str) -> bool:
-    return any(re.match(tag, _strip_list_prefix(line)) for line in text.splitlines()[1:])
+    return _has_tagged_part(text.splitlines()[1:], tag)
 
 
 def parse_finder_findings(model: str, verdict: str, raw_findings: Sequence[str]) -> tuple[GradedFinding, ...]:
@@ -106,7 +111,10 @@ def parse_finder_findings(model: str, verdict: str, raw_findings: Sequence[str])
         location, category, scenario = "", "general", body
         if grade := re.match(_FINDER_GRADE, body):
             severity = cast(Severity, grade[1])
-            fields = [part.strip() for part in re.split(r"[|｜]", body[grade.end():], maxsplit=2)]
+            content = body[grade.end():]
+            if _has_tagged_part(_FINDER_FIELD_SEPARATOR.split(content), _FINDER_GRADE):
+                raise PolicyProtocolError("单条发现元素不得包含多条分级记录")
+            fields = [part.strip() for part in _FINDER_FIELD_SEPARATOR.split(content, maxsplit=2)]
             if not (scenario := fields[-1]):
                 raise PolicyProtocolError("分级发现缺少失败场景")
             location = fields[0] if len(fields) > 1 else ""
@@ -149,9 +157,9 @@ def parse_verifier_judgments(expected_ids: Sequence[str], raw_judgments: Sequenc
         if match is None or not match[3].strip():
             raise PolicyProtocolError("核实结论格式无效或缺少证据")
         status, finding_id, evidence = match.groups()
-        # 分隔符后的换行可被正则吞掉，证据首行可能已是原文的后续行。
         if (
-            _has_tagged_continuation(evidence, _VERIFIER_STATUS)
+            _has_tagged_part(evidence.splitlines(), _VERIFIER_STATUS)
+            or re.search(rf"{_VERIFIER_STATUS}\s*F\d+\s*[|｜:：]", evidence)
             or _has_tagged_continuation(body, _VERIFIER_STATUS)
         ):
             raise PolicyProtocolError("核实证据不得嵌套另一条核实结论")
