@@ -162,6 +162,25 @@ def _open_trusted_root_dir(root: Path) -> int | None:
             os.close(cur_fd)
 
 
+def _read_exact_fd(fd: int, expected_size: int, max_bytes: int) -> bytes | None:
+    if not 0 < expected_size <= max_bytes:
+        return None
+    limit = max_bytes + 1
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = os.read(fd, limit - total)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+        if total > max_bytes:
+            return None
+    if total != expected_size:
+        return None
+    return b"".join(chunks)
+
+
 def route_from_receipt(root: Path, session: str, since: float, wait: float) -> list[tuple[str, str]] | None:
     """仅消费生产者原子发布的私有收据；正式调用在有截止时间的子进程中执行。"""
     if not SESSION.fullmatch(session):
@@ -185,9 +204,11 @@ def route_from_receipt(root: Path, session: str, since: float, wait: float) -> l
                 os.close(directory)
             try:
                 info = _trusted_fd(fd, is_dir=False)
-                if info is None or not 0 < info.st_size <= 16384:
+                if info is None:
                     return None
-                raw = os.read(fd, 16385)
+                raw = _read_exact_fd(fd, info.st_size, 16384)
+                if raw is None:
+                    return None
             finally:
                 os.close(fd)
             if not _check_json_depth(raw):
@@ -262,9 +283,11 @@ def review_from_receipt(
                 os.close(directory)
             try:
                 info = _trusted_fd(fd, is_dir=False)
-                if info is None or not 0 < info.st_size <= MAX_REVIEW_RECEIPT_BYTES:
+                if info is None:
                     return None
-                raw = os.read(fd, MAX_REVIEW_RECEIPT_BYTES + 1)
+                raw = _read_exact_fd(fd, info.st_size, MAX_REVIEW_RECEIPT_BYTES)
+                if raw is None:
+                    return None
             finally:
                 os.close(fd)
             if not _check_json_depth(raw):

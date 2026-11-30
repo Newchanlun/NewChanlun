@@ -2567,10 +2567,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..2045c26 100644
+index e69de29..63260ca 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,2507 @@
+@@ -0,0 +1,2511 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -4998,47 +4998,13 @@ index e69de29..2045c26 100644
 +}
 +
 +func TestReviewReceiptDeliverHeldStrictCompletedPreCommitFailureNotHTTP200(t *testing.T) {
-+	// Astra P2 #1 (PR #2280 R171): when the first complete SSE frame is a held response.completed
-+	// (headers not yet committed) and a trailing stream error or trailing extra frame arrives,
-+	// deliverHeldStrictCompleted MUST return a non-2xx HTTP status (never empty 200) and reject seal.
++	// Astra P2 #1 (PR #2280 R171) + Sol P2 #1 (PR #2280 R172): when the first complete SSE frame is a
++	// held response.completed (headers not yet committed) and a trailing stream error or trailing extra
++	// frame arrives, deliverHeldStrictCompleted MUST return a non-2xx HTTP status (never empty 200)
++	// and reject seal. Each case uses its own immutable TLS handler so -race sees zero shared state.
 +	root := filepath.Join(t.TempDir(), "receipts-held-precommit-fail")
 +	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
-+	mode := "trailing-extra"
 +	completedFrame := `data: {"type":"response.completed","response":{"id":"resp_hc_1","object":"response","status":"completed","model":"gpt-6.2-sol","output":[{"id":"msg_hc","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
-+	upstream, transport := newHostTLSServer(t, "chatgpt.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-+		w.Header().Set("Content-Type", "text/event-stream")
-+		_, _ = io.WriteString(w, completedFrame)
-+		if fl, ok := w.(http.Flusher); ok {
-+			fl.Flush()
-+		}
-+		if mode == "trailing-extra" {
-+			_, _ = io.WriteString(w, `data: {"type":"response.output_text.delta","delta":"extra"}`+"\n\n")
-+		} else {
-+			if hj, ok := w.(http.Hijacker); ok {
-+				if conn, _, err := hj.Hijack(); err == nil {
-+					_ = conn.Close()
-+				}
-+			}
-+		}
-+	}))
-+	defer upstream.Close()
-+	defer transport.CloseIdleConnections()
-+
-+	server := newTestServer(t)
-+	manager := server.handlers.AuthManager
-+	manager.SetRoundTripperProvider(preflightTransportProvider{transport})
-+	manager.RegisterExecutor(runtimeexecutor.NewCodexExecutor(server.cfg))
-+	const id = "receipt-held-precommit-codex"
-+	cred := &auth.Auth{
-+		ID: id, Provider: "codex", Status: auth.StatusActive,
-+		Attributes: map[string]string{auth.AttributeAuthKind: auth.AuthKindOAuth},
-+		Metadata:   map[string]any{"access_token": "offline-fake"},
-+	}
-+	if _, err := manager.Register(context.Background(), cred); err != nil {
-+		t.Fatal(err)
-+	}
-+	registry.GetGlobalRegistry().RegisterClient(id, "codex", []*registry.ModelInfo{{ID: "gpt-6.2-sol"}})
-+	t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(id) })
 +
 +	for _, tc := range []struct {
 +		m       string
@@ -5048,34 +5014,72 @@ index e69de29..2045c26 100644
 +		{"trailing-extra", "review-e1720001-2222-4333-8444-555555550001", "019d0000-0000-7000-8000-e17200010001"},
 +		{"post-completed-drop", "review-e1720001-2222-4333-8444-555555550002", "019d0000-0000-7000-8000-e17200010002"},
 +	} {
-+		mode = tc.m
-+		req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"held precommit"}`))
-+		req.Header.Set("Authorization", "Bearer test-key")
-+		req.Header.Set("Content-Type", "application/json")
-+		req.Header.Set("Session-Id", tc.session)
-+		req.Header.Set(preflightreceipt.ReviewHeader, tc.launch)
-+		res := newDeadlineRecorder()
-+		server.engine.ServeHTTP(res, req)
-+		if res.Code >= 200 && res.Code < 300 {
-+			t.Fatalf("%s returned 2xx (%d) with body %q, want non-2xx failure", tc.m, res.Code, res.Body.String())
-+		}
-+		deadline := time.Now().Add(5 * time.Second)
-+		for {
-+			sealReq := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", nil)
-+			sealReq.Header.Set("Authorization", "Bearer test-key")
-+			sealReq.Header.Set("Session-Id", tc.session)
-+			sealReq.Header.Set(preflightreceipt.ReviewHeader, tc.launch)
-+			sealRes := newDeadlineRecorder()
-+			server.engine.ServeHTTP(sealRes, sealReq)
-+			if sealRes.Code == http.StatusConflict && strings.Contains(sealRes.Body.String(), `"in_flight"`) && time.Now().Before(deadline) {
-+				time.Sleep(5 * time.Millisecond)
-+				continue
++		tc := tc
++		t.Run(tc.m, func(t *testing.T) {
++			mode := tc.m
++			upstream, transport := newHostTLSServer(t, "chatgpt.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++				w.Header().Set("Content-Type", "text/event-stream")
++				_, _ = io.WriteString(w, completedFrame)
++				if fl, ok := w.(http.Flusher); ok {
++					fl.Flush()
++				}
++				if mode == "trailing-extra" {
++					_, _ = io.WriteString(w, `data: {"type":"response.output_text.delta","delta":"extra"}`+"\n\n")
++				} else {
++					if hj, ok := w.(http.Hijacker); ok {
++						if conn, _, err := hj.Hijack(); err == nil {
++							_ = conn.Close()
++						}
++					}
++				}
++			}))
++			defer upstream.Close()
++			defer transport.CloseIdleConnections()
++
++			server := newTestServer(t)
++			manager := server.handlers.AuthManager
++			manager.SetRoundTripperProvider(preflightTransportProvider{transport})
++			manager.RegisterExecutor(runtimeexecutor.NewCodexExecutor(server.cfg))
++			id := "receipt-held-precommit-codex-" + tc.m
++			cred := &auth.Auth{
++				ID: id, Provider: "codex", Status: auth.StatusActive,
++				Attributes: map[string]string{auth.AttributeAuthKind: auth.AuthKindOAuth},
++				Metadata:   map[string]any{"access_token": "offline-fake"},
 +			}
-+			if sealRes.Code == http.StatusOK {
-+				t.Fatalf("%s unexpectedly sealed OK: %s", tc.m, sealRes.Body.String())
++			if _, err := manager.Register(context.Background(), cred); err != nil {
++				t.Fatal(err)
 +			}
-+			break
-+		}
++			registry.GetGlobalRegistry().RegisterClient(id, "codex", []*registry.ModelInfo{{ID: "gpt-6.2-sol"}})
++			t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(id) })
++
++			req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"held precommit"}`))
++			req.Header.Set("Authorization", "Bearer test-key")
++			req.Header.Set("Content-Type", "application/json")
++			req.Header.Set("Session-Id", tc.session)
++			req.Header.Set(preflightreceipt.ReviewHeader, tc.launch)
++			res := newDeadlineRecorder()
++			server.engine.ServeHTTP(res, req)
++			if res.Code >= 200 && res.Code < 300 {
++				t.Fatalf("%s returned 2xx (%d) with body %q, want non-2xx failure", tc.m, res.Code, res.Body.String())
++			}
++			deadline := time.Now().Add(5 * time.Second)
++			for {
++				sealReq := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", nil)
++				sealReq.Header.Set("Authorization", "Bearer test-key")
++				sealReq.Header.Set("Session-Id", tc.session)
++				sealReq.Header.Set(preflightreceipt.ReviewHeader, tc.launch)
++				sealRes := newDeadlineRecorder()
++				server.engine.ServeHTTP(sealRes, sealReq)
++				if sealRes.Code == http.StatusConflict && strings.Contains(sealRes.Body.String(), `"in_flight"`) && time.Now().Before(deadline) {
++					time.Sleep(5 * time.Millisecond)
++					continue
++				}
++				if sealRes.Code == http.StatusOK {
++					t.Fatalf("%s unexpectedly sealed OK: %s", tc.m, sealRes.Body.String())
++				}
++				break
++			}
++		})
 +	}
 +}
 diff --git a/internal/api/server.go b/internal/api/server.go
@@ -9271,10 +9275,10 @@ index e69de29..356306e 100644
 +	return &copyResult, nil
 +}
 diff --git a/sdk/cliproxy/auth/preflight_execution_test.go b/sdk/cliproxy/auth/preflight_execution_test.go
-index e69de29..cd7cd8d 100644
+index e69de29..9613fcf 100644
 --- a/sdk/cliproxy/auth/preflight_execution_test.go
 +++ b/sdk/cliproxy/auth/preflight_execution_test.go
-@@ -0,0 +1,529 @@
+@@ -0,0 +1,534 @@
 +//go:build !preflight_test_roots
 +
 +package auth
@@ -9738,10 +9742,15 @@ index e69de29..cd7cd8d 100644
 +		wantErr   bool
 +	}{
 +		{"connect_204_ok", "HTTP/1.1 204 No Content\r\n\r\n", "PING", false, false},
++		{"connect_http10_200_ok", "HTTP/1.0 200 Connection Established\r\n\r\n", "OK10", false, false},
 +		{"connect_103_then_200_ok", "HTTP/1.1 103 Early Hints\r\nLink: </a.css>; rel=preload\r\n\r\nHTTP/1.1 200 Connection Established\r\n\r\n", "PONG", false, false},
 +		{"connect_200_ignores_content_length", "HTTP/1.1 200 Connection Established\r\nContent-Length: 10\r\n\r\n", "HELLO", false, false},
 +		{"connect_200_ignores_transfer_encoding", "HTTP/1.1 200 Connection Established\r\nTransfer-Encoding: chunked\r\n\r\n", "WORLD", false, false},
 +		{"connect_200_ignores_multi_te", "HTTP/1.1 200 Connection Established\r\nTransfer-Encoding: gzip, chunked\r\n\r\n", "TUNNEL", false, false},
++		{"connect_http10_100_rejected", "HTTP/1.0 100 Continue\r\n\r\nHTTP/1.1 200 Connection Established\r\n\r\n", "", false, true},
++		{"connect_http10_103_rejected", "HTTP/1.0 103 Early Hints\r\n\r\nHTTP/1.1 200 Connection Established\r\n\r\n", "", false, true},
++		{"connect_1xx_trailer_rejected", "HTTP/1.1 103 Early Hints\r\nTrailer: X-Checksum\r\n\r\nHTTP/1.1 200 Connection Established\r\n\r\n", "", false, true},
++		{"connect_1xx_bare_lf_rejected", "HTTP/1.1 103 Early Hints\n\nHTTP/1.1 200 Connection Established\r\n\r\n", "", false, true},
 +		{"connect_101_rejected", "HTTP/1.1 101 Switching Protocols\r\nUpgrade: h2c\r\n\r\n", "", false, true},
 +		{"connect_407_rejected", "HTTP/1.1 407 Proxy Authentication Required\r\n\r\n", "", false, true},
 +		{"connect_407_stalled_body_fails_fast", "HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 65536\r\nConnection: keep-alive\r\n\r\n", "", true, true},
@@ -10525,10 +10534,10 @@ index 0000000..9187fd1
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport.go b/sdk/cliproxy/auth/preflight_transport.go
 new file mode 100644
-index 0000000..c45e8aa
+index 0000000..5ccb33c
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport.go
-@@ -0,0 +1,543 @@
+@@ -0,0 +1,501 @@
 +package auth
 +
 +import (
@@ -10542,10 +10551,8 @@ index 0000000..c45e8aa
 +	"io"
 +	"net"
 +	"net/http"
-+	"net/textproto"
 +	"net/url"
 +	"os"
-+	"strconv"
 +	"strings"
 +	"sync"
 +	"sync/atomic"
@@ -10717,51 +10724,11 @@ index 0000000..c45e8aa
 +			done <- connectRes{err: werr}
 +			return
 +		}
-+		br := bufio.NewReader(io.LimitReader(conn, 64*1024))
-+		tp := textproto.NewReader(br)
-+		var statusCode int
-+		for infoCount := 0; ; infoCount++ {
-+			statusLine, rerr := tp.ReadLine()
-+			if rerr != nil {
-+				done <- connectRes{err: rerr}
-+				return
-+			}
-+			var rest string
-+			switch {
-+			case strings.HasPrefix(statusLine, "HTTP/1.1 "):
-+				rest = statusLine[len("HTTP/1.1 "):]
-+			case strings.HasPrefix(statusLine, "HTTP/1.0 "):
-+				rest = statusLine[len("HTTP/1.0 "):]
-+			default:
-+				done <- connectRes{err: preflightreceipt.ErrUnavailable}
-+				return
-+			}
-+			if len(rest) < 3 || (len(rest) > 3 && rest[3] != ' ') {
-+				done <- connectRes{err: preflightreceipt.ErrUnavailable}
-+				return
-+			}
-+			code, cerr := strconv.Atoi(rest[:3])
-+			if cerr != nil || code < 100 || code > 599 {
-+				done <- connectRes{err: preflightreceipt.ErrUnavailable}
-+				return
-+			}
-+			hdr, herr := tp.ReadMIMEHeader()
-+			if herr != nil {
-+				done <- connectRes{err: herr}
-+				return
-+			}
-+			if code >= 100 && code < 200 {
-+				if code == http.StatusSwitchingProtocols ||
-+					infoCount >= 4 ||
-+					len(hdr.Values("Transfer-Encoding")) > 0 ||
-+					len(hdr.Values("Content-Length")) > 0 {
-+					done <- connectRes{err: preflightreceipt.ErrUnavailable}
-+					return
-+				}
-+				continue
-+			}
-+			statusCode = code
-+			break
++		br := bufio.NewReader(conn)
++		statusCode, rerr := preflightreceipt.ReadConnectResponseStatus(br)
++		if rerr != nil {
++			done <- connectRes{err: rerr}
++			return
 +		}
 +		// RFC 9110 §9.3.6 & RFC 9112 §6.3: any final 2xx response establishes the CONNECT tunnel;
 +		// clients MUST ignore Transfer-Encoding and Content-Length on successful CONNECT responses
@@ -11625,18 +11592,20 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..06a5056
+index 0000000..df631bd
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,1063 @@
+@@ -0,0 +1,1138 @@
 +package preflightreceipt
 +
 +import (
++	"bufio"
 +	"bytes"
 +	"crypto/tls"
 +	"errors"
 +	"io"
 +	"net"
++	"net/http"
 +	"strconv"
 +	"strings"
 +	"sync/atomic"
@@ -11902,60 +11871,56 @@ index 0000000..06a5056
 +	return true
 +}
 +
-+func validateRawHTTP1HeaderBlock(block []byte) (statusCode int, chunked bool, contentLength int64, ok bool) {
++func parseRawHTTP1HeaderBlock(block []byte) (statusCode int, isHTTP10 bool, teVals, clVals, trailerVals []string, ok bool) {
 +	if len(block) == 0 || len(block) > maxRawHTTP1HeaderBytes {
-+		return 0, false, -1, false
++		return 0, false, nil, nil, nil, false
 +	}
 +	lines := bytes.Split(block, []byte("\r\n"))
 +	if len(lines) == 0 || len(lines)-1 > maxRawHTTP1HeaderCount {
-+		return 0, false, -1, false
++		return 0, false, nil, nil, nil, false
 +	}
 +	// Parse status line: HTTP/1.0 SP 3DIGIT SP [reason] | HTTP/1.1 SP 3DIGIT SP [reason]
 +	statusLine := lines[0]
 +	if bytes.IndexByte(statusLine, '\r') >= 0 || bytes.IndexByte(statusLine, '\n') >= 0 {
-+		return 0, false, -1, false
++		return 0, false, nil, nil, nil, false
 +	}
-+	var isHTTP10 bool
 +	switch {
 +	case bytes.HasPrefix(statusLine, []byte("HTTP/1.1 ")):
 +		isHTTP10 = false
 +	case bytes.HasPrefix(statusLine, []byte("HTTP/1.0 ")):
 +		isHTTP10 = true
 +	default:
-+		return 0, false, -1, false
++		return 0, false, nil, nil, nil, false
 +	}
 +	rest := statusLine[len("HTTP/1.1 "):]
 +	if len(rest) < 4 || rest[3] != ' ' {
-+		return 0, false, -1, false
++		return 0, false, nil, nil, nil, false
 +	}
 +	if rest[0] < '1' || rest[0] > '5' || rest[1] < '0' || rest[1] > '9' || rest[2] < '0' || rest[2] > '9' {
-+		return 0, false, -1, false
++		return 0, false, nil, nil, nil, false
 +	}
 +	if len(rest) > 4 && !isValidHTTP1HeaderValueBytes(rest[4:]) {
-+		return 0, false, -1, false
++		return 0, false, nil, nil, nil, false
 +	}
 +	code := int(rest[0]-'0')*100 + int(rest[1]-'0')*10 + int(rest[2]-'0')
 +
-+	var teVals []string
-+	var clVals []string
-+	var trailerVals []string
 +	for _, line := range lines[1:] {
 +		if len(line) == 0 || bytes.IndexByte(line, '\r') >= 0 || bytes.IndexByte(line, '\n') >= 0 {
-+			return 0, false, -1, false
++			return 0, false, nil, nil, nil, false
 +		}
 +		colon := bytes.IndexByte(line, ':')
 +		if colon <= 0 {
-+			return 0, false, -1, false
++			return 0, false, nil, nil, nil, false
 +		}
 +		nameBytes := line[:colon]
 +		for _, b := range nameBytes {
 +			if !isRFC9110TokenChar(b) {
-+				return 0, false, -1, false
++				return 0, false, nil, nil, nil, false
 +			}
 +		}
 +		valBytes := line[colon+1:]
 +		if !isValidHTTP1HeaderValueBytes(valBytes) {
-+			return 0, false, -1, false
++			return 0, false, nil, nil, nil, false
 +		}
 +		lowerName := strings.ToLower(string(nameBytes))
 +		val := strings.Trim(string(valBytes), " \t")
@@ -11968,9 +11933,86 @@ index 0000000..06a5056
 +			trailerVals = append(trailerVals, val)
 +		}
 +	}
++	return code, isHTTP10, teVals, clVals, trailerVals, true
++}
++
++func isValidHTTP1InterimHeaderBlock(code int, isHTTP10 bool, teVals, clVals, trailerVals []string) bool {
++	return code >= 100 && code < 200 &&
++		!isHTTP10 &&
++		code != http.StatusSwitchingProtocols &&
++		len(teVals) == 0 &&
++		len(clVals) == 0 &&
++		len(trailerVals) == 0
++}
++
++func readRawHTTP1HeaderBlock(br *bufio.Reader, maxTotalBytes int) ([]byte, error) {
++	if br == nil || maxTotalBytes < 4 {
++		return nil, ErrUnavailable
++	}
++	var buf []byte
++	for {
++		b, err := br.ReadByte()
++		if err != nil {
++			return nil, err
++		}
++		buf = append(buf, b)
++		if len(buf) > maxTotalBytes {
++			return nil, ErrUnavailable
++		}
++		j := len(buf) - 1
++		if len(buf) == 2 && buf[0] == '\r' && buf[1] == '\n' {
++			return nil, ErrUnavailable
++		}
++		if b == '\n' {
++			if j == 0 || buf[j-1] != '\r' {
++				return nil, ErrUnavailable
++			}
++			if j >= 3 && buf[j-3] == '\r' && buf[j-2] == '\n' {
++				return buf[:j-3], nil
++			}
++		}
++	}
++}
++
++// ReadConnectResponseStatus reads and validates HTTP/1.x CONNECT proxy response header blocks
++// from br, enforcing the exact same raw CRLF, status-line, header syntax, HTTP/1.0, and 1xx
++// interim (non-101, no TE/CL/Trailer, max 4) rules as validateRawHTTP1HeaderBlock. On a final
++// response, Transfer-Encoding and Content-Length are ignored per RFC 9110 §9.3.6 & RFC 9112 §6.3
++// and br is left positioned immediately after the terminating \r\n\r\n so the caller can hand off
++// a 2xx tunnel immediately or fail fast on non-2xx without draining an error body.
++func ReadConnectResponseStatus(br *bufio.Reader) (int, error) {
++	if br == nil {
++		return 0, ErrUnavailable
++	}
++	remaining := maxRawHTTP1HeaderBytes + 4
++	for infoCount := 0; ; infoCount++ {
++		block, err := readRawHTTP1HeaderBlock(br, remaining)
++		if err != nil {
++			return 0, err
++		}
++		remaining -= len(block) + 4
++		code, isHTTP10, teVals, clVals, trailerVals, ok := parseRawHTTP1HeaderBlock(block)
++		if !ok {
++			return 0, ErrUnavailable
++		}
++		if code >= 100 && code < 200 {
++			if infoCount >= maxRawHTTP1InfoCount || !isValidHTTP1InterimHeaderBlock(code, isHTTP10, teVals, clVals, trailerVals) {
++				return 0, ErrUnavailable
++			}
++			continue
++		}
++		return code, nil
++	}
++}
++
++func validateRawHTTP1HeaderBlock(block []byte) (statusCode int, chunked bool, contentLength int64, ok bool) {
++	code, isHTTP10, teVals, clVals, trailerVals, ok := parseRawHTTP1HeaderBlock(block)
++	if !ok {
++		return 0, false, -1, false
++	}
 +
 +	if code >= 100 && code < 200 {
-+		if isHTTP10 || code == 101 || len(teVals) > 0 || len(clVals) > 0 || len(trailerVals) > 0 {
++		if !isValidHTTP1InterimHeaderBlock(code, isHTTP10, teVals, clVals, trailerVals) {
 +			return 0, false, -1, false
 +		}
 +		return code, false, -1, true
@@ -12693,10 +12735,10 @@ index 0000000..06a5056
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..a844cb1 100644
+index e69de29..66f1ef1 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20278 @@
+@@ -0,0 +1,20281 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -23994,6 +24036,9 @@ index e69de29..a844cb1 100644
 +			isValidReviewResponseIDs(disk.ResponseIDSHAs, disk.Requests, disk.LastResponseID) &&
 +			isOptionalSHA256Hex(disk.LastOutputSHA256)
 +	}
++	if disk.Requests > 0 && !reviewSessionPattern.MatchString(disk.Session) {
++		return false
++	}
 +	return route == "other" && len(disk.ResponseIDSHAs) == 0 && disk.LastResponseID == "" && disk.LastOutputSHA256 == ""
 +}
 +
@@ -32976,10 +33021,10 @@ index e69de29..a844cb1 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..2760348 100644
+index e69de29..3d56bc0 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,26504 @@
+@@ -0,0 +1,26578 @@
 +package preflightreceipt
 +
 +import (
@@ -59484,6 +59529,80 @@ index e69de29..2760348 100644
 +
 +func (b *closeTrackingBody) Read(p []byte) (int, error) { return b.r.Read(p) }
 +func (b *closeTrackingBody) Close() error               { b.closed.Store(true); return nil }
++
++func TestR210ProducerReviewReceiptRequestsRequiresSessionAndPreservesEvidence(t *testing.T) {
++	// Astra P2 #1 (PR #2280 R172): an unsealed complete=false receipt with requests>0 and empty
++	// session contradicts producer invariants (rejected by Python); Go quota reclamation MUST NOT
++	// recognize it as a reclaimable producer receipt and MUST preserve the directory untouched.
++	launch := "review-e2100001-2222-4333-8444-555555550001"
++	validSession := "019d0000-0000-7000-8000-e21000010001"
++	started := time.Now().Add(-24 * time.Hour).UnixNano()
++	finished := started + int64(time.Second)
++
++	contradictoryUntainted := ReviewReceipt{
++		Schema:         ReviewSchema,
++		Launch:         launch,
++		Session:        "",
++		Started:        started,
++		Finished:       finished,
++		Complete:       false,
++		Sealed:         false,
++		Tainted:        false,
++		Requests:       1,
++		Routes:         []string{"other"},
++		ResponseIDSHAs: []string{},
++	}
++	if isValidProducerReviewReceipt(contradictoryUntainted, launch) {
++		t.Fatalf("isValidProducerReviewReceipt accepted requests>0 with empty session (untainted)")
++	}
++	contradictoryTainted := contradictoryUntainted
++	contradictoryTainted.Tainted = true
++	if isValidProducerReviewReceipt(contradictoryTainted, launch) {
++		t.Fatalf("isValidProducerReviewReceipt accepted requests>0 with empty session (tainted)")
++	}
++	validZero := contradictoryUntainted
++	validZero.Requests = 0
++	if !isValidProducerReviewReceipt(validZero, launch) {
++		t.Fatalf("isValidProducerReviewReceipt rejected requests=0 with empty session")
++	}
++	validWithSession := contradictoryUntainted
++	validWithSession.Session = validSession
++	if !isValidProducerReviewReceipt(validWithSession, launch) {
++		t.Fatalf("isValidProducerReviewReceipt rejected requests=1 with valid session")
++	}
++
++	root := filepath.Join(t.TempDir(), "receipts-r210-quota")
++	if err := os.MkdirAll(root, 0700); err != nil {
++		t.Fatal(err)
++	}
++	dir := filepath.Join(root, launch)
++	if err := os.Mkdir(dir, 0700); err != nil {
++		t.Fatal(err)
++	}
++	marker, err := marshalReservationMarker(launch, started)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(filepath.Join(dir, "producer.json"), marker, 0600); err != nil {
++		t.Fatal(err)
++	}
++	raw, err := json.Marshal(contradictoryUntainted)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(filepath.Join(dir, "receipt.json"), raw, 0600); err != nil {
++		t.Fatal(err)
++	}
++	oldTime := time.Now().Add(-24 * time.Hour)
++	for _, p := range []string{filepath.Join(dir, "producer.json"), filepath.Join(dir, "receipt.json"), dir} {
++		if err := os.Chtimes(p, oldTime, oldTime); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if _, ok := inspectProducerReceiptDir(dir, launch, true); ok {
++		t.Fatalf("inspectProducerReceiptDir marked contradictory requests>0 session=\"\" receipt reclaimable")
++	}
++}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
 index 0000000..fdf1f50

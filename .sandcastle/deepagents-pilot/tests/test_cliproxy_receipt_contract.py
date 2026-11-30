@@ -1363,3 +1363,129 @@ def test_r166_corrupt_unsealed_progress_receipt_fails_fast(tmp_path, monkeypatch
     )
     assert got3 is not None and got3["sealed"] is True and got3["requests"] == 2
     assert open_calls == 2 and sleep_calls == 1
+
+
+def test_receipt_reader_loops_os_read_to_eof_and_verifies_fstat_size(tmp_path, monkeypatch):
+    """Astra P2 #2 (PR #2280 R172): formal & legacy receipt readers must loop os.read to EOF
+    within max_bytes and check actual byte count against fstat st_size."""
+    import _review_preflight_log as rlog
+
+    orig_open = os.open
+    monkeypatch.setattr(rlog, "_trusted_fd", lambda fd, *, is_dir: os.fstat(fd))
+    monkeypatch.setattr(rlog, "_open_trusted_root_dir", lambda p: orig_open(p, os.O_RDONLY | os.O_DIRECTORY))
+
+    root = tmp_path / "receipts-short-read"
+    root.mkdir(mode=0o700)
+    now_ns = time.time_ns()
+
+    launch = "review-e1730001-2222-4333-8444-555555550001"
+    session = "019d0000-0000-7000-8000-e17300010001"
+    want_rid = hashlib.sha256(b"resp_short_read_1").hexdigest()
+    want_out = hashlib.sha256(b"VERDICT: PASS").hexdigest()
+    ldir = root / launch
+    ldir.mkdir(mode=0o700)
+    review_payload = {
+        "schema": rlog.REVIEW_SCHEMA,
+        "launch": launch,
+        "session": session,
+        "started_ns": now_ns - 2_000_000_000,
+        "finished_ns": now_ns - 1_000_000_000,
+        "sealed_at_ns": now_ns - 500_000_000,
+        "complete": True,
+        "sealed": True,
+        "tainted": False,
+        "requests": 1,
+        "routes": ["codex:gpt-6.2-sol@chatgpt.com"],
+        "response_id_sha256s": [want_rid],
+        "last_response_id_sha256": want_rid,
+        "last_output_sha256": want_out,
+    }
+    raw_review = json.dumps(review_payload).encode("utf-8")
+    digest_review = hashlib.sha256(raw_review).hexdigest()
+    (ldir / "receipt.json").write_bytes(raw_review)
+    os.chmod(ldir / "receipt.json", 0o600)
+
+    pf_session = "preflight-e1730001-2222-4333-8444-555555550002"
+    pf_dir = root / pf_session
+    pf_dir.mkdir(mode=0o700)
+    pf_payload = {
+        "schema": rlog.SCHEMA,
+        "session": pf_session,
+        "started_ns": now_ns - 2_000_000_000,
+        "finished_ns": now_ns - 1_000_000_000,
+        "complete": True,
+        "routes": ["codex:gpt-6.2-sol@chatgpt.com"],
+    }
+    (pf_dir / "receipt.json").write_bytes(json.dumps(pf_payload).encode("utf-8"))
+    os.chmod(pf_dir / "receipt.json", 0o600)
+
+    real_read = os.read
+    read_calls = 0
+
+    def _short_read(fd, n):
+        nonlocal read_calls
+        read_calls += 1
+        return real_read(fd, min(n, 17))
+
+    monkeypatch.setattr(rlog.os, "read", _short_read)
+    got_review = rlog.review_from_receipt(
+        root,
+        launch,
+        session,
+        since=time.time() - 5.0,
+        wait=0.0,
+        expected_receipt_sha256=digest_review,
+        expected_response_id_sha256=want_rid,
+        expected_output_sha256=want_out,
+    )
+    assert got_review is not None and got_review["sealed"] is True and read_calls > 3
+    got_pf = rlog.route_from_receipt(root, pf_session, since=time.time() - 5.0, wait=0.0)
+    assert got_pf == [("codex:gpt-6.2-sol", "chatgpt.com")]
+
+    # Short read that lands right on valid JSON end while trailing bytes exist in the file must fail.
+    (ldir / "receipt.json").write_bytes(raw_review + b"   ")
+    os.chmod(ldir / "receipt.json", 0o600)
+    split_calls = 0
+
+    def _boundary_short_read(fd, n):
+        nonlocal split_calls
+        split_calls += 1
+        return real_read(fd, len(raw_review) if split_calls == 1 else n)
+
+    monkeypatch.setattr(rlog.os, "read", _boundary_short_read)
+    assert rlog.review_from_receipt(
+        root,
+        launch,
+        session,
+        since=time.time() - 5.0,
+        wait=0.0,
+        expected_receipt_sha256=digest_review,
+        expected_response_id_sha256=want_rid,
+        expected_output_sha256=want_out,
+    ) is None
+    assert split_calls >= 2
+
+    # File size changed after fstat (truncated or grown): reader must reject.
+    (ldir / "receipt.json").write_bytes(raw_review)
+    os.chmod(ldir / "receipt.json", 0o600)
+    real_trusted = rlog._trusted_fd
+
+    def _shrunk_fstat(fd, *, is_dir):
+        info = real_trusted(fd, is_dir=is_dir)
+        if info is None or is_dir:
+            return info
+        return type("FakeStat", (), {"st_size": info.st_size + 5})()
+
+    monkeypatch.setattr(rlog.os, "read", real_read)
+    monkeypatch.setattr(rlog, "_trusted_fd", _shrunk_fstat)
+    assert rlog.review_from_receipt(
+        root,
+        launch,
+        session,
+        since=time.time() - 5.0,
+        wait=0.0,
+        expected_receipt_sha256=digest_review,
+        expected_response_id_sha256=want_rid,
+        expected_output_sha256=want_out,
+    ) is None
+    assert rlog.route_from_receipt(root, pf_session, since=time.time() - 5.0, wait=0.0) is None
