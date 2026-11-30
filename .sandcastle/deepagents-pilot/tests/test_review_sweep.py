@@ -5239,3 +5239,45 @@ def test_r59_open_pull_short_linked_page_rejects_publication_and_keeps_observed_
         with pytest.raises(ext.EffectPending, match="非末页"):
             lane.review_pr(1810)
         assert gateway.sent == ["pending"]
+
+
+@pytest.mark.parametrize("route", ["new", "publish"])
+def test_r60_sweep_withdraws_native_mount_observed_after_object_sync(lane, monkeypatch, tmp_path, route):
+    ext = _external_review.module
+    publish = ext.StatusPublisher.publish
+
+    def interrupt(self, state, *args):
+        if state == "success":
+            raise KeyboardInterrupt
+        return publish(self, state, *args)
+
+    if route == "publish":
+        with monkeypatch.context() as cut:
+            cut.setattr(ext.StatusPublisher, "publish", interrupt)
+            with pytest.raises(KeyboardInterrupt):
+                lane.review_pr(1810)
+    sent = lane.gateway.sent[:]
+    pr = lane.gateway.pr
+    head, base = pr["head"]["sha"], pr["base"]["sha"]
+    obj = lane.source / ".git" / "objects" / head[:2] / head[2:]
+    backup = tmp_path / "missing-head.fixture"
+    obj.rename(backup)
+    calls = []
+
+    def sync(number, b, h):
+        calls.append((number, b, h))
+        assert (number, b, h) == (1810, base, head)
+        backup.rename(obj)
+        github.states[1810] = {"auto_merge": True}
+
+    sweep, host, github = make(lane, run=False, sync=sync, max_running=3)
+    github.extra_pulls.append({**copy.deepcopy(pr), "number": 1811})
+    try:
+        actions = sweep.tick()
+        assert calls == [(1810, base, head)]
+        assert github.calls == [("disable", 1810)]
+        assert acts(actions, 1811) == ["native-auto-merge-repo-blocked"]
+        assert host.spawned == [] and lane.gateway.sent == sent
+    finally:
+        if backup.exists():
+            backup.rename(obj)

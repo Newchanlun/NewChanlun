@@ -160,6 +160,8 @@ class BaseMoved(Stale):
 class BindingDrift(IdentityError):
     """已经读到、且明确不符的冻结身份。"""
 
+BASELINE_UPGRADE = "旧版登记只允许对账完整已发布轮；在途或不完整轮须 seal-legacy 后重审"
+
 
 def _run_key(repository_id: int, number: int, base: str, head: str, policy: str, attempt: int) -> str:
     return f"r{repository_id}-p{number}-{base}-{head}-{policy}-a{attempt}"
@@ -652,6 +654,18 @@ def _valid_publisher(identity: object) -> bool:
     return (isinstance(identity, dict) and identity.keys() == {"app_id", "creator"}
             and type(identity["app_id"]) is int and identity["app_id"] > 0
             and isinstance(identity["creator"], str) and bool(identity["creator"]))
+
+
+def _publication_refusal(folder: Path, target: ReviewTarget, state: str, reason: str,
+                         response: dict | None = None, *, written_id: int | None = None) -> PublicationNeedsReconcile:
+    response = response or {}
+    identity = response.get("publisher")
+    status_id = response.get("status_id", written_id)
+    _save(folder / "pending-publication-reconcile.json",
+          {"run_id": target.run_id, "effect": f"status-{state}", "publication_refused": reason,
+           "status_id": status_id if type(status_id) is int else None,
+           "publisher": identity if _valid_publisher(identity) else None})
+    return PublicationNeedsReconcile(reason)
 
 
 def _success_send_binding(target: ReviewTarget, record: dict | None, response: dict | None,
@@ -1188,6 +1202,16 @@ def stable_status_pages(read_page: Callable[[int], tuple[Any, str | None]], repo
 
 
 class ReviewGateway(RepoGateway):
+    def get_pr(self, number: int) -> dict[str, Any]:
+        response = _review_get(self.client, f"/pulls/{number}")
+        try:
+            data = response.json()
+        except ValueError:
+            raise IdentityError("GitHub 返回了非 JSON 内容") from None
+        if not isinstance(data, dict):
+            raise IdentityError("GitHub PR 详情不是对象")
+        return data
+
     def statuses(self, sha: str) -> list[dict[str, Any]]:
         endpoint = f"/commits/{parse_sha(sha)}/statuses"
         return stable_status_pages(lambda page: _app_page(self.client, endpoint, STATUS_PAGE_PARAMS, page),
@@ -1463,14 +1487,7 @@ class StatusPublisher:
 
     def _publication_refusal(self, state: str, reason: str, response: dict | None = None,
                              *, written_id: int | None = None) -> PublicationNeedsReconcile:
-        response = response or {}
-        identity = response.get("publisher")
-        status_id = response.get("status_id", written_id)
-        _save(self.folder / "pending-publication-reconcile.json",
-              {"run_id": self.target.run_id, "effect": f"status-{state}", "publication_refused": reason,
-               "status_id": status_id if type(status_id) is int else None,
-               "publisher": identity if _valid_publisher(identity) else None})
-        return PublicationNeedsReconcile(reason)
+        return _publication_refusal(self.folder, self.target, state, reason, response, written_id=written_id)
 
     def pending_intent(self) -> dict | None:
         target = self.target
@@ -2512,6 +2529,7 @@ class ExternalReview:
             target = ReviewTarget(**registered)
             journal = _read_status_journal(Journal(path.parent / "effects").path(f"status-{saved['state']}"))
             baseline_published = _baseline_publication(path.parent, registered, saved, journal)
+            previous_write = None
             if journal is not None:
                 what = journal["what"]
                 if (not self._outcome_target_matches(what["target"], registered)
@@ -2522,11 +2540,24 @@ class ExternalReview:
                     if saved["state"] == "success":
                         fields.add("publisher")
                         publisher = expected_publisher if self.gateway is None else _publisher(self.gateway)
-                        _success_send_binding(target, journal, None, publisher)
+                        _success_send_binding(target, journal, None, None)
+                        original_publisher = what["publisher"]
+                        if publisher is not None and not _same_target(original_publisher, publisher):
+                            response = _read_optional(path.with_name("status-success-response.json"))
+                            status_id = _success_send_binding(target, journal, response, None)
+                            if status_id is None:
+                                raise ValueError("success 发送意图的发布者不符，须对账")
+                            previous_write = {"status_id": status_id, "publisher": original_publisher}
                     if "reused_from" in saved:
                         fields.add("reuse_evidence_digest")
                     if what.keys() != fields:
                         raise ValueError("发送意图含缺失或多余的字段")
+            if previous_write is not None:
+                # 只隔离原写入，不采信汇总。沿用来源也可能因 App 已换而不可再验。
+                reason = "success 已收到原 App 的写入响应；发布者已变更，须对账"
+                if persist_reconcile:
+                    raise _publication_refusal(path.parent, target, "success", reason, previous_write)
+                raise PublicationNeedsReconcile(reason)
             if "reused_from" in saved:
                 if direct_only:
                     return None
@@ -3033,7 +3064,7 @@ class ExternalReview:
                                         require_non_draft=require_non_draft)
             registered = _read(folder / "target.json")
             if _baseline_registration(registered):
-                upgrade = "旧版登记只允许对账完整已发布轮；在途或不完整轮须 seal-legacy 后重审"
+                upgrade = BASELINE_UPGRADE
                 try:
                     saved = self._load_outcome(folder / "outcome.json", registered)
                 except OutcomeNeedsReconcile as error:
@@ -3208,7 +3239,10 @@ class ExternalReview:
         if len(matches) != 1:
             raise IdentityError("当前 PR base/head 下找不到唯一的该 attempt 旧 run")
         folder = matches[0].parent
-        target = ReviewTarget(**_read(folder / "target.json"))
+        registered = _read(folder / "target.json")
+        if _baseline_registration(registered):  # 在取得可能创建 owner.lock 的锁之前拒绝旧轮。
+            raise NeedsReconcile(BASELINE_UPGRADE)
+        target = ReviewTarget(**registered)
         publisher_head = check_controller()
         if publisher_head == target.controller_code_head:
             return self.review_pr(number, attempt)  # controller 未变：普通的同 controller 恢复
@@ -3544,7 +3578,7 @@ class ExternalReview:
             else:
                 outcome = self._load_outcome(path.with_name("outcome.json"), target, direct_only=direct_only,
                                              expected_publisher=expected_publisher)
-        except OutcomeNeedsReconcile:
+        except (OutcomeNeedsReconcile, PublicationNeedsReconcile):
             return {"target": target, "outcome": None, "needs_reconcile": True}
         except MissingReviewCommits as error:
             return {"target": target, "outcome": None, "evidence_unavailable": str(error),

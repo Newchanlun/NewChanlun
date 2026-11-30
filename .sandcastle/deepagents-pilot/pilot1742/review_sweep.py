@@ -775,6 +775,20 @@ class Sweep:
                                          "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
         return None if self._has_commits(base, head) else ("needs-source-sync", None)
 
+    def _refresh_after_sync(self, number: int, base: str, head: str) -> tuple[str, dict | None] | None:
+        try:
+            pr = self.github.pr(number)
+        except Exception as error:
+            raise SourceUnreadable(f"PR #{number} 对象同步后复读", error) from error
+        # 坐标即使已变，看到的挂载也要由父轮撤销，并阻止本轮剩余派发。
+        if pr.get("auto_merge") is not False:
+            return "native-auto-merge-observed", {"now": pr["head"]}
+        if pr["head"] != head:
+            return "head-moved", {"now": pr["head"]}
+        if pr["base"] != base:
+            return "base-moved", None
+        return None
+
     def _launch(self, number: int, head: str, attempt: int, *, base: str, resume: ResumeRun | None = None) -> int:
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         return self.spawn(number, attempt, head, self.folder / "logs" / f"p{number}-{head[:12]}-a{attempt}.log",
@@ -864,14 +878,9 @@ class Sweep:
                 failure = self._sync_commits(number, base, head)
                 if failure is not None:
                     return failure
-                try:
-                    refreshed_pr = self.github.pr(number)
-                except Exception as error:
-                    raise SourceUnreadable(f"PR #{number} 对象同步后复读", error) from error
-                if refreshed_pr["head"] != head:
-                    return "head-moved", {"now": refreshed_pr["head"]}
-                if refreshed_pr["base"] != base:
-                    return "base-moved", None
+                refreshed = self._refresh_after_sync(number, base, head)
+                if refreshed is not None:
+                    return refreshed
                 return self.decide(pr, busy, running, confirmed_publication=confirmed_publication, _synced=True)
             return "needs-source-sync", {"run_id": row["target"]["run_id"], "reason": row["evidence_unavailable"]}
         if row is not None and (row.get("needs_reconcile") or self.lane.publication_needs_reconcile(row["target"])):
@@ -900,6 +909,9 @@ class Sweep:
             failure = self._sync_commits(number, base, head)
             if failure is not None:
                 return failure
+            refreshed = self._refresh_after_sync(number, base, head)
+            if refreshed is not None:
+                return refreshed
         if row is not None:  # 中断：最新有效 run 只续跑一次
             return self._resume_once(number, head, row["target"], "review")
         attempt = max((r["target"]["attempt"] for r in matching if r["target"].get("base_sha") == base), default=0) + 1
@@ -1074,6 +1086,10 @@ class Sweep:
                         raise
                     except Exception as error:
                         action, details = "error", {"reason": f"{type(error).__name__}: {error}"}
+                    if action == "native-auto-merge-observed":
+                        repo_blocked = True
+                        mount = withdraw(number, True)
+                        actions.append({**entry, "action": "native-auto-merge-withdrawal", **mount})
                     if action == "review-backoff":
                         held.append(number)
                     running += action in ("launch", "resume-review", "resume-publish")

@@ -584,3 +584,23 @@ elif sys.argv[1] == "ps":
     }
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+
+test("R60: 拒绝未准入 checkout，失败回执仍绑定本次 launch", async () => {
+  const f = fixture();
+  try {
+    const codex = join(f.checkout, ".codex");
+    mkdirSync(codex);
+    writeFileSync(join(codex, "config.toml"), "");
+    assert.throws(() => readLaunch(f.folder), /未获准入/);
+    await assert.rejects(runExternalReview(f.folder), /独审监督启动失败/);
+    const receipt = JSON.parse(readFileSync(join(f.folder, "receipt.json"), "utf8"));
+    const { prompt: _, ...binding } = f.launch;
+    assert.deepEqual(Object.fromEntries(Object.keys(binding).map((k) => [k, receipt[k]])), binding);
+    assert.equal(receipt.status, "failed");
+    assert.equal(receipt.container_closed, true);
+    assert.equal(receipt.result, null);
+    assert.equal(receipt.prompt, undefined);
+    assert.equal(receipt.container_id, undefined);
+  } finally { rmSync(f.root, { recursive: true, force: true }); }
+});
