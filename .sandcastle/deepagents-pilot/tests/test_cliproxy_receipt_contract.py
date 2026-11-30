@@ -1148,3 +1148,63 @@ def test_review_receipt_rejects_duplicate_response_id_sha256s(tmp_path: Path):
         min_requests=2,
     )
     assert got_ok is not None and got_ok["requests"] == 2 and got_ok["response_id_sha256s"] == [rid_other, rid]
+
+
+def test_r154_cliproxy_build_reads_patch_once_and_pipes_same_bytes(monkeypatch, tmp_path: Path):
+    """PR #2280 R154 Astra P2: cliproxy/build.py 须单次读取补丁字节并把同一份字节喂给 patch，避免 PATCH_REV 与实际应用内容 TOCTOU。"""
+    import importlib.util
+    import io
+    import sys
+    import tarfile
+
+    build_py = Path(__file__).resolve().parents[1] / "cliproxy" / "build.py"
+    spec = importlib.util.spec_from_file_location("cliproxy_build_r154", build_py)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    assets_dir = tmp_path / "assets"
+    assets_dir.mkdir()
+    patch_v1 = b"diff --git a/x b/x\n--- a/x\n+++ b/x\n"
+    (assets_dir / "preflight-v1.patch").write_bytes(patch_v1)
+    (assets_dir / "Dockerfile").write_text("FROM scratch\n", encoding="utf-8")
+    monkeypatch.setattr(mod, "ASSETS", assets_dir)
+
+    tar_buf = io.BytesIO()
+    rev = mod.SOURCE_URL.rsplit("/", 1)[1]
+    with tarfile.open(fileobj=tar_buf, mode="w:gz") as tf:
+        info = tarfile.TarInfo(name=f"CLIProxyAPI-{rev}/README.md")
+        info.size = 2
+        tf.addfile(info, io.BytesIO(b"hi"))
+    tar_bytes = tar_buf.getvalue()
+
+    class _FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", lambda *a, **kw: _FakeResp(tar_bytes))
+
+    calls = []
+
+    def _fake_run(cmd, **kwargs):
+        calls.append((list(cmd), kwargs))
+        # Mutate the on-disk patch file during `patch` call to prove build.py never re-reads it by path.
+        if cmd and cmd[0] == "patch":
+            (assets_dir / "preflight-v1.patch").write_bytes(b"TAMPERED-ON-DISK")
+
+    monkeypatch.setattr(mod.subprocess, "run", _fake_run)
+    out_dir = tmp_path / "out"
+    monkeypatch.setattr(sys, "argv", ["build.py", "--docker-context", "orbstack", "--output", str(out_dir)])
+    mod.main()
+
+    assert len(calls) == 2
+    patch_cmd, patch_kw = calls[0]
+    docker_cmd, _ = calls[1]
+    assert patch_cmd[0] == "patch"
+    assert "-i" not in patch_cmd
+    assert patch_kw.get("input") == patch_v1
+    want_rev = f"PATCH_REV=preflight-v2-{hashlib.sha256(patch_v1).hexdigest()[:12]}"
+    assert want_rev in docker_cmd

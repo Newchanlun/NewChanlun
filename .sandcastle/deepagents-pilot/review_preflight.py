@@ -816,6 +816,75 @@ def _audio_open_deltas_match(
     return True
 
 
+def _unkeyed_snapshot_audio_satisfied(
+    raw_output: list,
+    unkeyed_audio_open: set[tuple[int, str]],
+    unkeyed_audio_done: set[tuple[int, str]],
+    unkeyed_audio_data_hash: dict[int, _AudioHashState],
+    unkeyed_audio_data_done: dict[int, str],
+    unkeyed_audio_tr_hash: dict[int, _AudioHashState],
+    unkeyed_audio_tr_done: dict[int, str],
+    *,
+    include_open: bool,
+) -> bool:
+    if not unkeyed_audio_done and (
+        not include_open
+        or not (
+            unkeyed_audio_open
+            or unkeyed_audio_data_hash
+            or unkeyed_audio_data_done
+            or unkeyed_audio_tr_hash
+            or unkeyed_audio_tr_done
+        )
+    ):
+        return True
+    snap_audio_parts: dict[int, list[dict]] = {}
+    for _it in raw_output:
+        if (
+            isinstance(_it, dict)
+            and _it.get("type") == "message"
+            and _it.get("role") == "assistant"
+            and isinstance(_it.get("content"), list)
+        ):
+            for _ac_idx, _ac_part in enumerate(_it["content"]):
+                if isinstance(_ac_part, dict) and _ac_part.get("type") == "output_audio":
+                    snap_audio_parts.setdefault(_ac_idx, []).append(_ac_part)
+    uk_cidxs = {c_i for c_i, _ in unkeyed_audio_done}
+    if include_open:
+        uk_cidxs |= (
+            {c_i for c_i, _ in unkeyed_audio_open}
+            | set(unkeyed_audio_data_hash)
+            | set(unkeyed_audio_data_done)
+            | set(unkeyed_audio_tr_hash)
+            | set(unkeyed_audio_tr_done)
+        )
+    for _uk_cidx in uk_cidxs:
+        _exp_d = (
+            unkeyed_audio_data_done.get(_uk_cidx)
+            if (_uk_cidx, "audio") in unkeyed_audio_done
+            else None
+        )
+        _exp_t = (
+            unkeyed_audio_tr_done.get(_uk_cidx)
+            if (_uk_cidx, "transcript") in unkeyed_audio_done
+            else None
+        )
+        _open_d = None if (not include_open or _exp_d is not None) else unkeyed_audio_data_hash.get(_uk_cidx)
+        _open_t = None if (not include_open or _exp_t is not None) else unkeyed_audio_tr_hash.get(_uk_cidx)
+        _cands = (
+            snap_audio_parts.get(_uk_cidx, ())
+            if _uk_cidx >= 0
+            else [p for pl in snap_audio_parts.values() for p in pl]
+        )
+        if not any(
+            _audio_digest_matches(_audio_part_digests(p), _exp_d, _exp_t)
+            and ((_open_d is None and _open_t is None) or _audio_open_deltas_match(p, _open_d, _open_t))
+            for p in _cands
+        ):
+            return False
+    return True
+
+
 def _audio_digest_matches(
     digest: tuple[bool, str, bool, str],
     exp_d: str | None,
@@ -3298,39 +3367,17 @@ def _round_trip_http(
                                                 )
                                                 if req_stream_keys - seen_stream_keys:
                                                     detail = "response.incomplete.output 遗漏已定稿内容项"
-                                            if detail is None and unkeyed_audio_done:
-                                                inc_audio_parts: dict[int, list[tuple[bool, str, bool, str]]] = {}
-                                                for _it in raw_output:
-                                                    if (
-                                                        isinstance(_it, dict)
-                                                        and _it.get("type") == "message"
-                                                        and _it.get("role") == "assistant"
-                                                        and isinstance(_it.get("content"), list)
-                                                    ):
-                                                        for _ac_idx, _ac_part in enumerate(_it["content"]):
-                                                            if isinstance(_ac_part, dict) and _ac_part.get("type") == "output_audio":
-                                                                inc_audio_parts.setdefault(_ac_idx, []).append(
-                                                                    _audio_part_digests(_ac_part)
-                                                                )
-                                                for _uk_cidx in {c_i for c_i, _ in unkeyed_audio_done}:
-                                                    _exp_d = (
-                                                        unkeyed_audio_data_done.get(_uk_cidx)
-                                                        if (_uk_cidx, "audio") in unkeyed_audio_done
-                                                        else None
-                                                    )
-                                                    _exp_t = (
-                                                        unkeyed_audio_tr_done.get(_uk_cidx)
-                                                        if (_uk_cidx, "transcript") in unkeyed_audio_done
-                                                        else None
-                                                    )
-                                                    _cands = (
-                                                        inc_audio_parts.get(_uk_cidx, ())
-                                                        if _uk_cidx >= 0
-                                                        else [d for dl in inc_audio_parts.values() for d in dl]
-                                                    )
-                                                    if not any(_audio_digest_matches(d, _exp_d, _exp_t) for d in _cands):
-                                                        detail = "response.incomplete.output 缺少或矛盾于已定稿无键音频载荷"
-                                                        break
+                                            if detail is None and not _unkeyed_snapshot_audio_satisfied(
+                                                raw_output,
+                                                unkeyed_audio_open,
+                                                unkeyed_audio_done,
+                                                unkeyed_audio_data_hash,
+                                                unkeyed_audio_data_done,
+                                                unkeyed_audio_tr_hash,
+                                                unkeyed_audio_tr_done,
+                                                include_open=False,
+                                            ):
+                                                detail = "response.incomplete.output 缺少或矛盾于已定稿无键音频载荷"
                                 if detail is None and terminal == "response.completed":
                                     if saw_failed_output_item:
                                         detail = "SSE 流包含失败输出项"
@@ -5285,6 +5332,18 @@ def _round_trip_http(
                                                         done_item_ids.add(p_id)
                                             unkeyed_finalized_items.clear()
                                             unkeyed_done_call_ids.clear()
+                                    if not bad_snap and not _unkeyed_snapshot_audio_satisfied(
+                                        raw_inner["output"],
+                                        unkeyed_audio_open,
+                                        unkeyed_audio_done,
+                                        unkeyed_audio_data_hash,
+                                        unkeyed_audio_data_done,
+                                        unkeyed_audio_tr_hash,
+                                        unkeyed_audio_tr_done,
+                                        include_open=True,
+                                    ):
+                                        detail = "非终态响应快照缺少或矛盾于无键音频载荷"
+                                        bad_snap = True
                                     if bad_snap:
                                         break
                                 if ev_type in ("response.created", "response.queued", "response.in_progress") and not isinstance(raw_inner, dict):

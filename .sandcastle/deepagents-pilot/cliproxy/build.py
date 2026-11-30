@@ -31,9 +31,9 @@ def main():
         with tarfile.open(archive) as bundle:
             bundle.extractall(root, filter="data")
         (root / f"CLIProxyAPI-{SOURCE_URL.rsplit('/', 1)[1]}").rename(source)
-        patch_file = ASSETS / "preflight-v1.patch"
-        patch_sha = hashlib.sha256(patch_file.read_bytes()).hexdigest()[:12]
-        subprocess.run(["patch", "--batch", "--forward", "-p1", "-i", str(patch_file)], cwd=source, check=True)
+        patch_bytes = (ASSETS / "preflight-v1.patch").read_bytes()
+        patch_sha = hashlib.sha256(patch_bytes).hexdigest()[:12]
+        subprocess.run(["patch", "--batch", "--forward", "-p1"], cwd=source, input=patch_bytes, check=True)
         subprocess.run(["docker", "--context", args.docker_context, "build", "--target", "artifacts",
                         "--build-arg", f"PATCH_REV=preflight-v2-{patch_sha}",
                         "-f", str(ASSETS / "Dockerfile"), "--output", f"type=local,dest={output}", str(source)], check=True)

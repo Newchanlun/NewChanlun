@@ -1,5 +1,5 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..519cdee 100644
+index e69de29..4d401af 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
 @@ -0,0 +1,482 @@
@@ -363,7 +363,7 @@ index e69de29..519cdee 100644
 +		}
 +		c.Request = c.Request.WithContext(ctx)
 +		finished := false
-+		defer func() { collector.HandlerDone(finished && c.Writer.Status() == http.StatusOK) }()
++		defer func() { collector.FinishHandler(finished && c.Writer.Status() == http.StatusOK) }()
 +		c.Next()
 +		finished = true
 +	}
@@ -2567,10 +2567,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..d1469ac 100644
+index e69de29..0cdc1fd 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,1851 @@
+@@ -0,0 +1,1997 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -4003,6 +4003,152 @@ index e69de29..d1469ac 100644
 +		}
 +		if sealRes.Code != http.StatusOK {
 +			t.Fatalf("SealReview after immediate post-completed client close = %d %s, want 200", sealRes.Code, sealRes.Body.String())
++		}
++	})
++
++	t.Run("r154-multichunk-post-completed-close-seals-and-midstream-cancel-rejects", func(t *testing.T) {
++		// Sol P1 (PR #2280 R153): multi-chunk formal review streams through forwardResponsesStream must
++		// commit before flushing response.completed (so immediate client close after response.completed
++		// seals cleanly), while an inbound client cancel before response.completed rejects sealing.
++		okLaunch := "review-12345678-1234-4234-8234-123456789afc"
++		okSession := "019d0000-0000-7000-8000-000000000afc"
++		cancelLaunch := "review-12345678-1234-4234-8234-123456789afd"
++		cancelSession := "019d0000-0000-7000-8000-000000000afd"
++		releaseSecond := make(chan struct{})
++		defer close(releaseSecond)
++		var blockMidstream atomic.Bool
++		var sawCancelMidstream atomic.Bool
++		var upstreamCanceled atomic.Bool
++		multiServer, multiTransport := newHostTLSServer(t, "chatgpt.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++			w.Header().Set("Content-Type", "text/event-stream")
++			_, _ = io.WriteString(w,
++				`data: {"type":"response.created","response":{"id":"resp_r154_multi","status":"in_progress","model":"gpt-6.2-sol","output":[]}}`+"\n\n"+
++					`data: {"type":"response.in_progress","response":{"id":"resp_r154_multi","status":"in_progress","model":"gpt-6.2-sol","output":[]}}`+"\n\n")
++			if fl, ok := w.(http.Flusher); ok {
++				fl.Flush()
++			}
++			if blockMidstream.Load() {
++				sawCancelMidstream.Store(true)
++				select {
++				case <-r.Context().Done():
++					upstreamCanceled.Store(true)
++					return
++				case <-releaseSecond:
++				case <-time.After(2 * time.Second):
++				}
++			} else {
++				time.Sleep(15 * time.Millisecond)
++			}
++			_, _ = io.WriteString(w,
++				`data: {"type":"response.completed","response":{"id":"resp_r154_multi","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`+"\n\n")
++			if fl, ok := w.(http.Flusher); ok {
++				fl.Flush()
++			}
++		}))
++		defer multiServer.Close()
++		defer multiTransport.CloseIdleConnections()
++		srv := newTestServer(t)
++		mgr := srv.handlers.AuthManager
++		mgr.SetRoundTripperProvider(preflightTransportProvider{multiTransport})
++		mgr.RegisterExecutor(runtimeexecutor.NewCodexAutoExecutor(srv.cfg))
++		const mid = "review-receipt-codex-r154-multi"
++		cred := &auth.Auth{ID: mid, Provider: "codex", Status: auth.StatusActive,
++			Attributes: map[string]string{auth.AttributeAuthKind: auth.AuthKindOAuth},
++			Metadata:   map[string]any{"access_token": "offline-fake", "websockets": false},
++		}
++		if _, err := mgr.Register(context.Background(), cred); err != nil {
++			t.Fatal(err)
++		}
++		registry.GetGlobalRegistry().RegisterClient(mid, "codex", []*registry.ModelInfo{{ID: "gpt-6.2-sol"}})
++		t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(mid) })
++
++		proxy := httptest.NewServer(srv.engine)
++		defer proxy.Close()
++
++		// 1. Multi-chunk turn: client disconnects immediately after receiving response.completed -> seals 200.
++		req1, err := http.NewRequest(http.MethodPost, proxy.URL+"/v1/responses",
++			strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"multi-ok"}`))
++		if err != nil {
++			t.Fatal(err)
++		}
++		req1.Header.Set("Authorization", "Bearer test-key")
++		req1.Header.Set("Content-Type", "application/json")
++		req1.Header.Set(preflightreceipt.ReviewHeader, okLaunch)
++		req1.Header.Set("Session-Id", okSession)
++		resp1, err := proxy.Client().Do(req1)
++		if err != nil {
++			t.Fatal(err)
++		}
++		sc1 := bufio.NewScanner(resp1.Body)
++		sawCompleted := false
++		for sc1.Scan() {
++			if strings.Contains(sc1.Text(), `"type":"response.completed"`) {
++				sawCompleted = true
++				break
++			}
++		}
++		_ = resp1.Body.Close()
++		if !sawCompleted {
++			t.Fatalf("multi-chunk client never received response.completed (status=%d)", resp1.StatusCode)
++		}
++		waitReceipt(t, okLaunch, func(r preflightreceipt.ReviewReceipt) bool { return r.Complete && !r.Tainted && r.Requests == 1 })
++		var sealOKRes *httptest.ResponseRecorder
++		dl := time.Now().Add(2 * time.Second)
++		for {
++			sealOKRes = seal(okLaunch, okSession)
++			if sealOKRes.Code != http.StatusConflict || time.Now().After(dl) {
++				break
++			}
++			time.Sleep(10 * time.Millisecond)
++		}
++		if sealOKRes.Code != http.StatusOK {
++			t.Fatalf("multi-chunk SealReview after immediate post-completed close = %d %s, want 200", sealOKRes.Code, sealOKRes.Body.String())
++		}
++
++		// 2. Multi-chunk turn: client cancels inbound context after response.created before response.completed -> rejects seal.
++		blockMidstream.Store(true)
++		cancelCtx, cancelReq := context.WithCancel(context.Background())
++		defer cancelReq()
++		req2, err := http.NewRequestWithContext(cancelCtx, http.MethodPost, proxy.URL+"/v1/responses",
++			strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"cancel-midstream"}`))
++		if err != nil {
++			t.Fatal(err)
++		}
++		req2.Header.Set("Authorization", "Bearer test-key")
++		req2.Header.Set("Content-Type", "application/json")
++		req2.Header.Set(preflightreceipt.ReviewHeader, cancelLaunch)
++		req2.Header.Set("Session-Id", cancelSession)
++		resp2, err := proxy.Client().Do(req2)
++		if err != nil {
++			t.Fatal(err)
++		}
++		sc2 := bufio.NewScanner(resp2.Body)
++		sawCreated := false
++		for sc2.Scan() {
++			if strings.Contains(sc2.Text(), `"type":"response.created"`) {
++				sawCreated = true
++				break
++			}
++		}
++		if !sawCreated {
++			t.Fatalf("mid-stream cancel test never received response.created (status=%d)", resp2.StatusCode)
++		}
++		cancelReq()
++		_ = resp2.Body.Close()
++		dl2 := time.Now().Add(2 * time.Second)
++		for {
++			sealCancelRes := seal(cancelLaunch, cancelSession)
++			if sealCancelRes.Code == http.StatusConflict && strings.Contains(sealCancelRes.Body.String(), "in_flight") && time.Now().Before(dl2) {
++				time.Sleep(10 * time.Millisecond)
++				continue
++			}
++			if sealCancelRes.Code != http.StatusConflict || !strings.Contains(sealCancelRes.Body.String(), "rejected") {
++				t.Fatalf("mid-stream canceled SealReview = %d %s, want 409 rejected", sealCancelRes.Code, sealCancelRes.Body.String())
++			}
++			break
++		}
++		if !sawCancelMidstream.Load() || !upstreamCanceled.Load() {
++			t.Fatalf("expected mid-stream cancel to reach upstream (saw=%v canceled=%v)", sawCancelMidstream.Load(), upstreamCanceled.Load())
 +		}
 +	})
 +
@@ -7784,6 +7930,216 @@ index e04fe3b..b25b42a 100644
  		return h.streamWithPluginExecutor(ctx, entryProtocol, responseProtocol, modelName, originalRequestedModel, rawJSON, alt, routeDecision.ExecutorPluginID, execOptions)
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, allowImageModel, routeDecision, execOptions)
+diff --git a/sdk/api/handlers/openai/openai_responses_handlers.go b/sdk/api/handlers/openai/openai_responses_handlers.go
+index 0dd4aea..8e17e11 100644
+--- a/sdk/api/handlers/openai/openai_responses_handlers.go
++++ b/sdk/api/handlers/openai/openai_responses_handlers.go
+@@ -29,6 +29,7 @@ import (
+ 	sdkaccess "github.com/router-for-me/CLIProxyAPI/v8/sdk/access"
+ 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
+ 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/usage"
++	"github.com/router-for-me/CLIProxyAPI/v8/sdk/preflightreceipt"
+ )
+ 
+ func writeResponsesSSEChunk(w io.Writer, chunk []byte) error {
+@@ -78,6 +79,8 @@ type responsesSSEFramer struct {
+ 	dataFrames           int
+ 	writeErr             error
+ 	canComplete          func() bool
++	holdCompleted        bool
++	heldCompletedBuf     []byte
+ }
+ 
+ func (f *responsesSSEFramer) WriteChunk(w io.Writer, chunk []byte) {
+@@ -245,7 +248,12 @@ func (f *responsesSSEFramer) Flush(w io.Writer) {
+ 
+ func (f *responsesSSEFramer) writeFrame(w io.Writer, frame []byte) {
+ 	if f.writeErr == nil {
+-		f.writeErr = writeResponsesSSEChunk(w, f.repairFrame(responsesSSERecoverJSONFrame(frame, f.syntheticBreaks)))
++		repaired := f.repairFrame(responsesSSERecoverJSONFrame(frame, f.syntheticBreaks))
++		if f.holdCompleted && f.terminalEvent == "response.completed" && f.terminalError == nil && len(repaired) > 0 {
++			f.heldCompletedBuf = append(f.heldCompletedBuf[:0], repaired...)
++			return
++		}
++		f.writeErr = writeResponsesSSEChunk(w, repaired)
+ 	}
+ }
+ 
+@@ -1124,8 +1132,85 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+ 	if isCodexClient {
+ 		failureEvent = "response.failed"
+ 	}
+-	framer := &responsesSSEFramer{failureEvent: failureEvent, isCodexClient: isCodexClient, canComplete: func() bool { return usage.StreamDeliverySupported(cliCtx) }}
++	strictCol := preflightreceipt.From(c.Request.Context())
++	holdStrictCompleted := strictCol != nil && strictCol.StrictCodex()
++	framer := &responsesSSEFramer{
++		failureEvent:  failureEvent,
++		isCodexClient: isCodexClient,
++		canComplete:   func() bool { return usage.StreamDeliverySupported(cliCtx) },
++		holdCompleted: holdStrictCompleted,
++	}
+ 	var initialOutput bytes.Buffer
++	deliverHeldStrictCompleted := func(prefix []byte) {
++		stopKeepAlive()
++		drainClosed := false
++		for !drainClosed {
++			select {
++			case <-c.Request.Context().Done():
++				cliCancel(c.Request.Context().Err())
++				return
++			case errMsg, ok := <-errChan:
++				if !ok {
++					errChan = nil
++					continue
++				}
++				if errMsg != nil {
++					strictCol.Taint()
++					safeErrMsg := sanitizeResponsesStreamErrorMessage(errMsg)
++					h.logResponsesStreamError(c, framer, safeErrMsg)
++					cliCancel(safeErrMsg.Error)
++					return
++				}
++			case extra, ok := <-dataChan:
++				if !ok {
++					drainClosed = true
++					break
++				}
++				if len(bytes.TrimSpace(extra)) > 0 {
++					strictCol.Taint()
++					cliCancel(context.Canceled)
++					return
++				}
++			}
++		}
++		if errMsg, hasErr := handlers.PendingStreamError(errChan); hasErr && errMsg != nil {
++			strictCol.Taint()
++			safeErrMsg := sanitizeResponsesStreamErrorMessage(errMsg)
++			h.logResponsesStreamError(c, framer, safeErrMsg)
++			cliCancel(safeErrMsg.Error)
++			return
++		}
++		if c.Request.Context().Err() != nil {
++			cliCancel(c.Request.Context().Err())
++			return
++		}
++		cliCancel(nil)
++		if !strictCol.CommitBeforeTerminalFlush() {
++			if !committed {
++				c.AbortWithStatus(http.StatusServiceUnavailable)
++			}
++			return
++		}
++		if c.Request.Context().Err() != nil {
++			strictCol.Taint()
++			return
++		}
++		commitSSE()
++		if len(prefix) > 0 {
++			if errWrite := writeResponsesSSEChunk(c.Writer, prefix); errWrite != nil {
++				strictCol.Taint()
++				return
++			}
++		}
++		if errWrite := writeResponsesSSEChunk(c.Writer, framer.heldCompletedBuf); errWrite != nil {
++			strictCol.Taint()
++			return
++		}
++		if errFlush := flushResponsesSSE(c.Writer); errFlush != nil {
++			strictCol.Taint()
++			return
++		}
++	}
+ 
+ 	// Peek at the first complete SSE data frame.
+ 	for {
+@@ -1193,6 +1278,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+ 
+ 				if committed || framer.dataFrames > 0 {
+ 					stopKeepAlive()
++					if holdStrictCompleted && len(framer.heldCompletedBuf) > 0 && framer.terminalError == nil && errMsg == nil {
++						deliverHeldStrictCompleted(initialOutput.Bytes())
++						return
++					}
+ 					commitSSE()
+ 					if initialOutput.Len() > 0 {
+ 						if errWrite := writeResponsesSSEChunk(c.Writer, initialOutput.Bytes()); errWrite != nil {
+@@ -1234,6 +1323,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+ 			if framer.dataFrames == 0 {
+ 				continue
+ 			}
++			if holdStrictCompleted && len(framer.heldCompletedBuf) > 0 && framer.terminalError == nil {
++				deliverHeldStrictCompleted(initialOutput.Bytes())
++				return
++			}
+ 
+ 			stopKeepAlive()
+ 			commitSSE()
+@@ -1495,13 +1588,31 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
+ 		_, _ = fmt.Fprintf(c.Writer, "\nevent: error\ndata: %s\n\n", string(chunk))
+ 	}
+ 
+-	h.ForwardStream(c, flusher, cancel, data, errs, handlers.StreamForwardOptions{
++	strictCol := preflightreceipt.From(c.Request.Context())
++	holdStrictCompleted := framer.holdCompleted && strictCol != nil && strictCol.StrictCodex()
++	completedCleanly := false
++	wroteDoneCleanly := false
++	wrappedCancel := func(err error) {
++		if err == nil && wroteDoneCleanly && framer.terminalError == nil && framer.writeErr == nil && framer.terminalEvent == "response.completed" {
++			completedCleanly = true
++		}
++		cancel(err)
++	}
++	h.ForwardStream(c, flusher, wrappedCancel, data, errs, handlers.StreamForwardOptions{
+ 		NormalizeTerminalError: sanitizeResponsesStreamErrorMessage,
+ 		Flush:                  func() error { return flushResponsesSSE(c.Writer) },
+ 		WriteChunk: func(chunk []byte) {
++			if holdStrictCompleted && len(framer.heldCompletedBuf) > 0 && len(bytes.TrimSpace(chunk)) > 0 {
++				strictCol.Taint()
++				framer.writeErr = context.Canceled
++				return
++			}
+ 			framer.WriteChunk(c.Writer, chunk)
+ 		},
+ 		ChunkDone: func() bool {
++			if holdStrictCompleted {
++				return false
++			}
+ 			return framer.canComplete != nil && framer.canComplete() && framer.terminalEvent == "response.completed" && framer.writeErr == nil
+ 		},
+ 		ChunkError: func() *interfaces.ErrorMessage {
+@@ -1536,7 +1647,32 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
+ 		},
+ 		WriteDone: func() {
+ 			framer.Flush(c.Writer)
++			wroteDoneCleanly = true
++			if holdStrictCompleted && len(framer.heldCompletedBuf) > 0 {
++				return
++			}
+ 			_, _ = c.Writer.Write([]byte("\n"))
+ 		},
+ 	})
++	if holdStrictCompleted && completedCleanly && len(framer.heldCompletedBuf) > 0 {
++		if !strictCol.CommitBeforeTerminalFlush() {
++			return
++		}
++		if c.Request.Context().Err() != nil {
++			strictCol.Taint()
++			return
++		}
++		if errWrite := writeResponsesSSEChunk(c.Writer, framer.heldCompletedBuf); errWrite != nil {
++			strictCol.Taint()
++			return
++		}
++		if _, errNL := c.Writer.Write([]byte("\n")); errNL != nil {
++			strictCol.Taint()
++			return
++		}
++		if errFlush := flushResponsesSSE(c.Writer); errFlush != nil {
++			strictCol.Taint()
++			return
++		}
++	}
+ }
 diff --git a/sdk/cliproxy/auth/conductor_execution.go b/sdk/cliproxy/auth/conductor_execution.go
 index b1a8e8c..05f948b 100644
 --- a/sdk/cliproxy/auth/conductor_execution.go
@@ -8775,10 +9131,10 @@ index 0000000..59f4fa7
 +}
 diff --git a/sdk/cliproxy/auth/preflight_stream_test.go b/sdk/cliproxy/auth/preflight_stream_test.go
 new file mode 100644
-index 0000000..6420b64
+index 0000000..9187fd1
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_stream_test.go
-@@ -0,0 +1,596 @@
+@@ -0,0 +1,608 @@
 +package auth
 +
 +import (
@@ -9095,17 +9451,22 @@ index 0000000..6420b64
 +	tlsState := testVerifiedTLS(t, "chatgpt.com")
 +	sse := `data: {"type":"response.completed","response":{"id":"resp_post_eof","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"pass"}]}]}}` + "\n\n"
 +
-+	runCase := func(t *testing.T, launch, session string, deliveryErr error, trailingChunk string, trailingErr error, closeOrigBeforeCancel bool) preflightreceipt.SealStatus {
++	runCase := func(t *testing.T, launch, session string, deliveryErr error, trailingChunk string, trailingErr error, closeOrigBeforeCancel bool, cancelInboundBeforeHandlerDone bool) preflightreceipt.SealStatus {
 +		t.Helper()
-+		deliveryCtx, finishDelivery := coreusage.WithStreamDelivery(context.Background())
-+		reqCtx, cancel := context.WithCancel(deliveryCtx)
-+		defer cancel()
++		inboundCtx, cancelInbound := context.WithCancel(context.Background())
++		defer cancelInbound()
 +
-+		ctx, c, err := preflightreceipt.BeginReview(reqCtx, root, launch, session, "gpt-6.2-sol")
++		reqCtx, c, err := preflightreceipt.BeginReview(inboundCtx, root, launch, session, "gpt-6.2-sol")
 +		if err != nil {
 +			t.Fatal(err)
 +		}
-+		execCtx, lease, err := c.Start(ctx, "codex", "gpt-6.2-sol")
++		// Match handlers.go GetContextWithCancel: execution cliCtx inherits the collector from
++		// inbound request context while carrying its own StreamDelivery + cliCancel lifecycle.
++		deliveryCtx, finishDelivery := coreusage.WithStreamDelivery(context.Background())
++		cliCtx, cancel := context.WithCancel(preflightreceipt.Inherit(deliveryCtx, reqCtx))
++		defer cancel()
++
++		execCtx, lease, err := c.Start(cliCtx, "codex", "gpt-6.2-sol")
 +		if err != nil {
 +			t.Fatal(err)
 +		}
@@ -9151,29 +9512,36 @@ index 0000000..6420b64
 +		for range out {
 +		}
 +		c.Complete(deliveryErr == nil)
++		if cancelInboundBeforeHandlerDone {
++			cancelInbound()
++		}
 +		c.HandlerDone(true)
 +		return waitSealReview(t, root, launch, session)
 +	}
 +
 +	// 1. Clean ChunkDone() cancel while orig closes right after -> MUST seal cleanly.
-+	if st := runCase(t, "review-88881111-2222-4333-8444-999999999911", "019d0000-0000-7000-8000-999999999911", nil, "", nil, false); st != preflightreceipt.SealOK {
++	if st := runCase(t, "review-88881111-2222-4333-8444-999999999911", "019d0000-0000-7000-8000-999999999911", nil, "", nil, false, false); st != preflightreceipt.SealOK {
 +		t.Fatalf("post-EOF ChunkDone cancel (orig closes after cancel) = %v, want SealOK", st)
 +	}
 +	// 2. Clean ChunkDone() cancel when orig already closed -> MUST seal cleanly.
-+	if st := runCase(t, "review-88881111-2222-4333-8444-999999999912", "019d0000-0000-7000-8000-999999999912", nil, "", nil, true); st != preflightreceipt.SealOK {
++	if st := runCase(t, "review-88881111-2222-4333-8444-999999999912", "019d0000-0000-7000-8000-999999999912", nil, "", nil, true, false); st != preflightreceipt.SealOK {
 +		t.Fatalf("post-EOF ChunkDone cancel (orig already closed) = %v, want SealOK", st)
 +	}
 +	// 3. Downstream write/cancel failure (deliveryErr != nil) -> MUST reject.
-+	if st := runCase(t, "review-88881111-2222-4333-8444-999999999913", "019d0000-0000-7000-8000-999999999913", context.Canceled, "", nil, false); st != preflightreceipt.SealRejected {
++	if st := runCase(t, "review-88881111-2222-4333-8444-999999999913", "019d0000-0000-7000-8000-999999999913", context.Canceled, "", nil, false, false); st != preflightreceipt.SealRejected {
 +		t.Fatalf("post-EOF failed delivery cancel = %v, want SealRejected", st)
 +	}
 +	// 4. Trailing error frame queued on original -> drain observes and taints -> MUST reject.
-+	if st := runCase(t, "review-88881111-2222-4333-8444-999999999914", "019d0000-0000-7000-8000-999999999914", nil, `data: {"type":"error"}`+"\n\n", nil, false); st != preflightreceipt.SealRejected {
++	if st := runCase(t, "review-88881111-2222-4333-8444-999999999914", "019d0000-0000-7000-8000-999999999914", nil, `data: {"type":"error"}`+"\n\n", nil, false, false); st != preflightreceipt.SealRejected {
 +		t.Fatalf("post-EOF trailing error chunk = %v, want SealRejected", st)
 +	}
 +	// 5. Astra P1 #2 (PR #2280 R15): trailing StreamChunk.Err queued on original -> drain MUST taint & reject.
-+	if st := runCase(t, "review-88881111-2222-4333-8444-999999999915", "019d0000-0000-7000-8000-999999999915", nil, "", errors.New("trailing upstream stream error"), false); st != preflightreceipt.SealRejected {
++	if st := runCase(t, "review-88881111-2222-4333-8444-999999999915", "019d0000-0000-7000-8000-999999999915", nil, "", errors.New("trailing upstream stream error"), false, false); st != preflightreceipt.SealRejected {
 +		t.Fatalf("post-EOF trailing StreamChunk.Err = %v, want SealRejected", st)
++	}
++	// 6. Sol P1 (PR #2280 R154): inbound request context.Canceled before HandlerDone completes MUST reject even after clean ChunkDone.
++	if st := runCase(t, "review-88881111-2222-4333-8444-999999999916", "019d0000-0000-7000-8000-999999999916", nil, "", nil, false, true); st != preflightreceipt.SealRejected {
++		t.Fatalf("inbound request context.Canceled before HandlerDone = %v, want SealRejected", st)
 +	}
 +}
 +
@@ -11382,10 +11750,10 @@ index 0000000..b20f166
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..f1f425f 100644
+index e69de29..7bd61be 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,19631 @@
+@@ -0,0 +1,19799 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -11908,7 +12276,7 @@ index e69de29..f1f425f 100644
 +	if !j.deadline.IsZero() && !time.Now().Before(j.deadline) {
 +		return true
 +	}
-+	if j.turnCtx != nil && errors.Is(j.turnCtx.Err(), context.DeadlineExceeded) {
++	if j.turnCtx != nil && j.turnCtx.Err() != nil {
 +		return true
 +	}
 +	return false
@@ -12492,7 +12860,7 @@ index e69de29..f1f425f 100644
 +	cancelFailMu.Unlock()
 +}
 +
-+func enqueueCancelTaintExisting(key, root, launch string) {
++func taintActiveInMemoryNonBlocking(key string) bool {
 +	cancelFailMu.Lock()
 +	if st := activePendingStates[key]; st != nil {
 +		st.tainted.Store(true)
@@ -12500,7 +12868,33 @@ index e69de29..f1f425f 100644
 +	if entry := activeLedgerEntries[key]; entry != nil {
 +		// Active ledger entries share the single atomic sealDecision CAS with SealReview commit
 +		// and queue onto cancelFailEntries (bounded by len(reviewLedger)) so flooding cancelTaintPending
-+		// with unloaded launches can never drop an active launch's taint or race an in-flight seal commit.
++		// with unloaded launches or holding reviewMu during a non-expired TaintExistingReviewContext
++		// can never drop an active launch's taint or race an in-flight seal commit.
++		if entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted) ||
++			entry.sealDecision.Load() == sealDecisionTainted {
++			entry.pendingTaint.Store(true)
++			prev := cancelFailEntries[entry]
++			prev.taint = true
++			cancelFailEntries[entry] = prev
++			cancelFailNonEmpty.Store(true)
++			if !cancelFailRunning {
++				cancelFailRunning = true
++				go runCancelFailWorker()
++			}
++		}
++		cancelFailMu.Unlock()
++		return true
++	}
++	cancelFailMu.Unlock()
++	return false
++}
++
++func enqueueCancelTaintExisting(key, root, launch string) {
++	cancelFailMu.Lock()
++	if st := activePendingStates[key]; st != nil {
++		st.tainted.Store(true)
++	}
++	if entry := activeLedgerEntries[key]; entry != nil {
 +		if entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted) ||
 +			entry.sealDecision.Load() == sealDecisionTainted {
 +			entry.pendingTaint.Store(true)
@@ -13519,7 +13913,9 @@ index e69de29..f1f425f 100644
 +	reviewTurnSeq                               uint64
 +	holdsConcurrencySlot                        bool
 +	reviewPublished                             bool
++	reviewCommitted                             bool
 +	reviewReleased                              bool
++	settledCh                                   chan struct{}
 +	observedCompleted                           bool
 +	upstreamEOF                                 bool
 +	had2xxBody                                  bool
@@ -18911,37 +19307,61 @@ index e69de29..f1f425f 100644
 +	return true
 +}
 +
-+func (t *strictStreamTracker) unkeyedFinalizedAudioSatisfied(candidates map[int64][]audioPartDigest) bool {
-+	checked := make(map[int64]struct{}, len(t.unkeyedAudioDone))
++func (t *strictStreamTracker) unkeyedSnapshotAudioSatisfied(items []responseOutputItem, includeOpen bool) bool {
++	if len(t.unkeyedAudioDone) == 0 && (!includeOpen || (len(t.unkeyedAudioOpen) == 0 && len(t.unkeyedAudioPayload) == 0)) {
++		return true
++	}
++	cands := make(map[int64][]responseOutputContentPart)
++	for _, it := range items {
++		if it.Type == "message" && it.Role == "assistant" {
++			for cIdx, p := range it.Content {
++				if p.Type == "output_audio" {
++					cands[int64(cIdx)] = append(cands[int64(cIdx)], p)
++				}
++			}
++		}
++	}
++	checked := make(map[int64]struct{}, len(t.unkeyedAudioDone)+len(t.unkeyedAudioOpen)+len(t.unkeyedAudioPayload))
 +	for ak := range t.unkeyedAudioDone {
 +		checked[ak.contentIdx] = struct{}{}
++	}
++	if includeOpen {
++		for ak := range t.unkeyedAudioOpen {
++			checked[ak.contentIdx] = struct{}{}
++		}
++		for cIdx := range t.unkeyedAudioPayload {
++			checked[cIdx] = struct{}{}
++		}
 +	}
 +	for cIdx := range checked {
 +		st := t.unkeyedAudioPayload[cIdx]
 +		_, doneData := t.unkeyedAudioDone[audioChannelKey{contentIdx: cIdx, channel: "audio"}]
 +		_, doneTr := t.unkeyedAudioDone[audioChannelKey{contentIdx: cIdx, channel: "transcript"}]
-+		matches := func(cand audioPartDigest) bool {
++		matches := func(p responseOutputContentPart) bool {
 +			if st == nil {
 +				return true
 +			}
-+			if doneData && st.dataSHA != "" && (!cand.hasData || cand.dataSHA != st.dataSHA) {
++			if doneData && st.dataSHA != "" && (!p.HasAudioData || p.AudioDataSHA != st.dataSHA) {
 +				return false
 +			}
-+			if doneTr && st.trSHA != "" && (!cand.hasTranscript || cand.transcriptSHA != st.trSHA) {
++			if doneTr && st.trSHA != "" && (!p.HasAudioTranscript || p.AudioTranscriptSHA != st.trSHA) {
++				return false
++			}
++			if includeOpen && !st.matchesOpenDeltas(p) {
 +				return false
 +			}
 +			return true
 +		}
 +		matched := false
 +		if cIdx >= 0 {
-+			for _, cand := range candidates[cIdx] {
++			for _, cand := range cands[cIdx] {
 +				if matches(cand) {
 +					matched = true
 +					break
 +				}
 +			}
 +		} else {
-+			for _, list := range candidates {
++			for _, list := range cands {
 +				for _, cand := range list {
 +					if matches(cand) {
 +						matched = true
@@ -20227,6 +20647,11 @@ index e69de29..f1f425f 100644
 +				c.taintStreamAnomaly()
 +				return
 +			}
++			if !t.unkeyedSnapshotAudioSatisfied(frame.respItems, true) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
 +		}
 +		t.recomputeLastItemOutput()
 +		c.mu.Unlock()
@@ -21433,27 +21858,10 @@ index e69de29..f1f425f 100644
 +					}
 +				}
 +			}
-+			if len(t.unkeyedAudioDone) > 0 {
-+				cands := make(map[int64][]audioPartDigest)
-+				for _, it := range frame.respItems {
-+					if it.Type == "message" && it.Role == "assistant" {
-+						for cIdx, p := range it.Content {
-+							if p.Type == "output_audio" {
-+								cands[int64(cIdx)] = append(cands[int64(cIdx)], audioPartDigest{
-+									hasData:       p.HasAudioData,
-+									dataSHA:       p.AudioDataSHA,
-+									hasTranscript: p.HasAudioTranscript,
-+									transcriptSHA: p.AudioTranscriptSHA,
-+								})
-+							}
-+						}
-+					}
-+				}
-+				if !t.unkeyedFinalizedAudioSatisfied(cands) {
-+					c.mu.Unlock()
-+					c.taintStreamAnomaly()
-+					return
-+				}
++			if !t.unkeyedSnapshotAudioSatisfied(frame.respItems, false) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
 +			}
 +			for k, finals := range t.toolPayloadFinalByItem {
 +				if len(finals) > 0 {
@@ -23779,6 +24187,18 @@ index e69de29..f1f425f 100644
 +	}
 +	root = cleanRoot
 +	key := root + "\x00" + launch
++	if reviewMu.TryLock() {
++		drainCancelFailLocked()
++		taintExistingReviewLocked(key, root, launch)
++		reviewMu.Unlock()
++		return
++	}
++	// Under reviewMu contention, immediately flip any active pending state or ledger entry's
++	// atomic sealDecision CAS via cancelFailMu before waiting on reviewMu so a non-expired ctx
++	// can never be delayed past an in-flight SealReview commit.
++	if taintActiveInMemoryNonBlocking(key) {
++		return
++	}
 +	acquired := false
 +	if ctx != nil {
 +		if ctx.Err() != nil {
@@ -25520,6 +25940,70 @@ index e69de29..f1f425f 100644
 +	return BeginReviewReserved(ctx, res, session, requestedModel)
 +}
 +
++func (c *Collector) signalSettledLocked() {
++	if c.settledCh != nil && c.active == 0 && c.bodies == 0 && (c.lifecycleDone || c.invalid || c.attemptFailed) {
++		close(c.settledCh)
++		c.settledCh = nil
++	}
++}
++
++func (c *Collector) waitSettled() bool {
++	if c == nil {
++		return false
++	}
++	for {
++		c.mu.Lock()
++		if (c.active == 0 && c.bodies == 0 && (c.lifecycleDone || c.executions == 0 || c.invalid || c.attemptFailed)) || c.handlerDone {
++			ok := !c.invalid && !c.attemptFailed
++			c.mu.Unlock()
++			return ok
++		}
++		if c.settledCh == nil {
++			c.settledCh = make(chan struct{})
++		}
++		ch := c.settledCh
++		deadline := c.deadline
++		var ctxDone <-chan struct{}
++		if c.review != nil && c.turnCtx != nil {
++			ctxDone = c.turnCtx.Done()
++		}
++		c.mu.Unlock()
++
++		var timer *time.Timer
++		var timerCh <-chan time.Time
++		if !deadline.IsZero() {
++			rem := time.Until(deadline)
++			if rem <= 0 {
++				c.mu.Lock()
++				c.invalid = true
++				c.signalSettledLocked()
++				c.mu.Unlock()
++				return false
++			}
++			timer = time.NewTimer(rem)
++			timerCh = timer.C
++		}
++		aborted := false
++		select {
++		case <-ch:
++		case <-ctxDone:
++			aborted = true
++		case <-timerCh:
++			aborted = true
++		}
++		if timer != nil {
++			timer.Stop()
++		}
++		if aborted {
++			c.mu.Lock()
++			c.invalid = true
++			c.signalSettledLocked()
++			c.mu.Unlock()
++			return false
++		}
++	}
++}
++
 +func (c *Collector) Reject() {
 +	if c == nil {
 +		return
@@ -25527,6 +26011,7 @@ index e69de29..f1f425f 100644
 +	c.mu.Lock()
 +	defer c.mu.Unlock()
 +	c.invalid = true
++	c.signalSettledLocked()
 +}
 +
 +// Taint permanently invalidates both this collector and, for formal review launches,
@@ -25537,6 +26022,7 @@ index e69de29..f1f425f 100644
 +	}
 +	c.mu.Lock()
 +	c.invalid = true
++	c.signalSettledLocked()
 +	entry := c.review
 +	hasDeadline := false
 +	if c.turnCtx != nil {
@@ -25562,18 +26048,67 @@ index e69de29..f1f425f 100644
 +	fw.waitAndReleaseSlot()
 +}
 +
-+func (c *Collector) HandlerDone(success bool) {
++func (c *Collector) handlerDoneWithResult(success bool) bool {
 +	if c == nil {
-+		return
++		return false
 +	}
 +	c.mu.Lock()
 +	c.handlerDone = true
 +	if !success || (!c.lifecycleDone && c.executions == 0 && c.active == 0 && c.bodies == 0) {
 +		c.invalid = true
 +	}
++	c.signalSettledLocked()
 +	fw := c.publishLocked()
 +	c.mu.Unlock()
-+	fw.waitAndReleaseSlot()
++	committed := fw.waitAndReleaseSlot()
++	if committed {
++		c.mu.Lock()
++		c.reviewCommitted = true
++		c.mu.Unlock()
++	}
++	return committed
++}
++
++func (c *Collector) HandlerDone(success bool) {
++	_ = c.handlerDoneWithResult(success)
++}
++
++// CommitBeforeTerminalFlush waits for upstream execution/lifecycle settlement and durably commits
++// a formal review turn BEFORE the HTTP handler flushes response.completed downstream. That way:
++//   - Inbound client cancellation while persistence is still running aborts before commit;
++//   - Immediate post-completed client socket closure (e.g. Codex CLI) occurs after durable commit.
++func (c *Collector) CommitBeforeTerminalFlush() bool {
++	if c == nil {
++		return false
++	}
++	if !c.waitSettled() {
++		c.HandlerDone(false)
++		return false
++	}
++	return c.handlerDoneWithResult(true)
++}
++
++// FinishHandler is the HTTP middleware completion entrypoint. It settles async stream cleanup and
++// commits before the middleware's local turnCtx cancel runs, while treating an already-committed
++// CommitBeforeTerminalFlush turn as complete unless the handler subsequently failed/panicked.
++func (c *Collector) FinishHandler(success bool) {
++	if c == nil {
++		return
++	}
++	c.mu.Lock()
++	alreadyDone := c.handlerDone
++	alreadyCommitted := c.reviewCommitted
++	c.mu.Unlock()
++	if alreadyDone {
++		if !success && alreadyCommitted {
++			c.Taint()
++		}
++		return
++	}
++	if success {
++		c.waitSettled()
++	}
++	c.HandlerDone(success)
 +}
 +
 +func (c *Collector) Complete(success bool) {
@@ -25586,6 +26121,7 @@ index e69de29..f1f425f 100644
 +		c.invalid = true
 +	}
 +	c.lifecycleDone = true
++	c.signalSettledLocked()
 +	fw := c.publishLocked()
 +	c.mu.Unlock()
 +	fw.waitAndReleaseSlot()
@@ -29225,12 +29761,14 @@ index e69de29..f1f425f 100644
 +		c.Taint()
 +		c.mu.Lock()
 +		c.active--
++		c.signalSettledLocked()
 +		fw := c.prepareReleaseReviewLocked()
 +		c.mu.Unlock()
 +		fw.waitAndReleaseSlot()
 +		return
 +	}
 +	c.active--
++	c.signalSettledLocked()
 +	fw := c.publishLocked()
 +	c.mu.Unlock()
 +	fw.waitAndReleaseSlot()
@@ -29664,6 +30202,7 @@ index e69de29..f1f425f 100644
 +		rtCancel()
 +		c.mu.Lock()
 +		c.bodies--
++		c.signalSettledLocked()
 +		fw := c.publishLocked()
 +		c.mu.Unlock()
 +		fw.waitAndReleaseSlot()
@@ -30673,16 +31212,16 @@ index e69de29..f1f425f 100644
 +	}
 +}
 +
-+func (fw *finalizeWait) waitAndReleaseSlot() {
++func (fw *finalizeWait) waitAndReleaseSlot() bool {
 +	if fw == nil {
-+		return
++		return false
 +	}
 +	if fw.legacyJob != nil {
 +		var waitCtx context.Context
 +		var cancelWait context.CancelFunc
 +		if !fw.deadline.IsZero() {
 +			if !time.Now().Before(fw.deadline) {
-+				return
++				return false
 +			}
 +			waitCtx, cancelWait = context.WithDeadline(context.Background(), fw.deadline)
 +		} else {
@@ -30690,12 +31229,12 @@ index e69de29..f1f425f 100644
 +		}
 +		defer cancelWait()
 +		if fw.turnCtx != nil && errors.Is(fw.turnCtx.Err(), context.DeadlineExceeded) {
-+			return
++			return false
 +		}
 +		select {
 +		case preflightDiskSem <- struct{}{}:
 +		case <-waitCtx.Done():
-+			return
++			return false
 +		}
 +		done := make(chan struct{})
 +		job := *fw.legacyJob
@@ -30718,7 +31257,7 @@ index e69de29..f1f425f 100644
 +		case <-done:
 +		case <-waitCtx.Done():
 +		}
-+		return
++		return false
 +	}
 +	job := fw.job
 +	entry := job.entry
@@ -30761,7 +31300,7 @@ index e69de29..f1f425f 100644
 +	if job.expired() {
 +		abortOrTaintCommitted()
 +		releaseBothOrSlot(true)
-+		return
++		return false
 +	}
 +	var timer *time.Timer
 +	var timerCh <-chan time.Time
@@ -30770,7 +31309,7 @@ index e69de29..f1f425f 100644
 +		if rem <= 0 {
 +			abortOrTaintCommitted()
 +			releaseBothOrSlot(true)
-+			return
++			return false
 +		}
 +		timer = time.NewTimer(rem)
 +		defer timer.Stop()
@@ -30783,11 +31322,9 @@ index e69de29..f1f425f 100644
 +	if ctxDone != nil {
 +		select {
 +		case <-ctxDone:
-+			if job.expired() {
-+				abortOrTaintCommitted()
-+			}
++			abortOrTaintCommitted()
 +			releaseBothOrSlot(true)
-+			return
++			return false
 +		default:
 +		}
 +	}
@@ -30800,14 +31337,13 @@ index e69de29..f1f425f 100644
 +		}
 +	case <-ctxDone:
 +		timedOutOrCanceled = true
-+		if job.expired() {
-+			abortOrTaintCommitted()
-+		}
++		abortOrTaintCommitted()
 +	case <-timerCh:
 +		timedOutOrCanceled = true
 +		abortOrTaintCommitted()
 +	}
 +	releaseBothOrSlot(timedOutOrCanceled)
++	return !timedOutOrCanceled && job.publish && job.state.Load() == finalizeJobCommitted
 +}
 +
 +func (c *Collector) prepareReleaseReviewLocked() *finalizeWait {
@@ -30839,7 +31375,7 @@ index e69de29..f1f425f 100644
 +	if c.review != nil {
 +		canPublish := !c.invalid && !c.attemptFailed && !c.sealed && c.handlerDone && c.lifecycleDone && c.active == 0 && c.bodies == 0 && c.executions > 0 && len(c.receipt.Routes) > 0
 +		if canPublish {
-+			if (!c.deadline.IsZero() && !time.Now().Before(c.deadline)) || (c.turnCtx != nil && errors.Is(c.turnCtx.Err(), context.DeadlineExceeded)) {
++			if (!c.deadline.IsZero() && !time.Now().Before(c.deadline)) || (c.turnCtx != nil && c.turnCtx.Err() != nil) {
 +				c.invalid = true
 +				canPublish = false
 +			} else {
@@ -31018,10 +31554,10 @@ index e69de29..f1f425f 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..e3df41f 100644
+index e69de29..8c6ce24 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,24916 @@
+@@ -0,0 +1,25165 @@
 +package preflightreceipt
 +
 +import (
@@ -51205,11 +51741,13 @@ index e69de29..e3df41f 100644
 +		waitEnd := time.Now().Add(2 * time.Second)
 +		for {
 +			st := SealReview(root, launch, sess)
-+			if st == SealOK {
++			// PR #2280 R154 Sol P1: inbound context.Canceled before HandlerDone completes
++			// MUST abort/roll back publication so SealReview returns SealRejected (never SealOK).
++			if st == SealRejected {
 +				break
 +			}
 +			if st != SealInFlight || time.Now().After(waitEnd) {
-+				t.Fatalf("SealReview after background finalize unblocked = %v, want SealOK", st)
++				t.Fatalf("SealReview after canceled background finalize unblocked = %v, want SealRejected", st)
 +			}
 +			time.Sleep(10 * time.Millisecond)
 +		}
@@ -55938,6 +56476,253 @@ index e69de29..e3df41f 100644
 +		}
 +	}
 +}
++
++// PR #2280 R154 dual-review Sol P1 + Astra P1 #2:
++// 1) Inbound request context.Canceled (distinct from context.DeadlineExceeded) during HandlerDone
++//    finalize wait MUST abort publication and prevent SealOK, while canceling a request context
++//    AFTER HandlerDone completes normally MUST still SealOK.
++// 2) Explicit response.in_progress snapshots MUST check unkeyed (anonymous) open/finalized audio
++//    and transcript channels so empty or shortened snapshots cannot withdraw already-delivered bytes.
++func TestR154InboundCancelAbortsHandlerDoneFinalizeAndUnkeyedAudioInProgressSnapshots(t *testing.T) {
++	base, err := filepath.EvalSymlinks(t.TempDir())
++	if err != nil {
++		t.Fatal(err)
++	}
++	root := filepath.Join(base, "r154-cancel")
++	if err := os.Mkdir(root, 0o700); err != nil {
++		t.Fatal(err)
++	}
++	sseOK := "event: response.completed\ndata: " + `{"type":"response.completed","sequence_number":0,"response":{"id":"r_154ok","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_154ok","type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++
++	// Subcase 1a: inbound context.Canceled (no deadline!) while HandlerDone waits on entry.mu.
++	cancelLaunch := "review-e1540001-2222-4333-8444-555555550001"
++	cancelSess := "11111111-2222-4333-8444-555555551541"
++	reqCtx, reqCancel := context.WithCancel(context.Background())
++	ctx, col, err := BeginReview(reqCtx, root, cancelLaunch, cancelSess, "gpt-6.2-sol")
++	if err != nil {
++		reqCancel()
++		t.Fatalf("BeginReview cancel case: %v", err)
++	}
++	ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++	if err != nil {
++		reqCancel()
++		t.Fatalf("Start cancel case: %v", err)
++	}
++	cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++		return &http.Response{
++			StatusCode: http.StatusOK,
++			Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++			Body:       io.NopCloser(strings.NewReader(sseOK)),
++			TLS:        verifiedTLSState("chatgpt.com"),
++		}, nil
++	})})
++	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	resp, err := cl.Do(req)
++	if err != nil {
++		reqCancel()
++		t.Fatalf("Do cancel case: %v", err)
++	}
++	bodyBytes, _ := io.ReadAll(resp.Body)
++	_ = resp.Body.Close()
++	observeStrictSSEForTest(col, bodyBytes)
++	ex.End()
++	col.Complete(true)
++
++	reviewMu.Lock()
++	ent := reviewLedger[root+"\x00"+cancelLaunch]
++	reviewMu.Unlock()
++	if ent == nil {
++		reqCancel()
++		t.Fatalf("expected active reviewEntry for %s", cancelLaunch)
++	}
++	ent.mu.Lock()
++	hdDone := make(chan struct{})
++	go func() {
++		defer close(hdDone)
++		col.HandlerDone(true)
++	}()
++	time.Sleep(20 * time.Millisecond)
++	// Cancel inbound request with context.Canceled (NOT DeadlineExceeded) while HandlerDone is waiting.
++	reqCancel()
++	if !errors.Is(reqCtx.Err(), context.Canceled) {
++		ent.mu.Unlock()
++		t.Fatalf("reqCtx.Err() = %v, want context.Canceled", reqCtx.Err())
++	}
++	select {
++	case <-hdDone:
++	case <-time.After(500 * time.Millisecond):
++		ent.mu.Unlock()
++		t.Fatalf("HandlerDone did not return promptly after inbound context.Canceled")
++	}
++	ent.mu.Unlock()
++
++	deadline := time.Now().Add(2 * time.Second)
++	var cancelSeal SealStatus
++	for {
++		cancelSeal = SealReview(root, cancelLaunch, cancelSess)
++		if cancelSeal != SealInFlight || time.Now().After(deadline) {
++			break
++		}
++		time.Sleep(5 * time.Millisecond)
++	}
++	if cancelSeal != SealRejected {
++		t.Fatalf("SealReview after inbound context.Canceled during HandlerDone = %v, want SealRejected", cancelSeal)
++	}
++
++	// Subcase 1b: positive control — normal HandlerDone completion followed by post-return cancel() MUST SealOK.
++	okLaunch := "review-e1540001-2222-4333-8444-555555550002"
++	okSess := "11111111-2222-4333-8444-555555551542"
++	okCtx, okCancel := context.WithCancel(context.Background())
++	ctx2, col2, err := BeginReview(okCtx, root, okLaunch, okSess, "gpt-6.2-sol")
++	if err != nil {
++		okCancel()
++		t.Fatalf("BeginReview ok case: %v", err)
++	}
++	ctx2, ex2, err := col2.Start(ctx2, "codex", "gpt-6.2-sol")
++	if err != nil {
++		okCancel()
++		t.Fatalf("Start ok case: %v", err)
++	}
++	cl2 := httptransport.Decorate(ctx2, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++		return &http.Response{
++			StatusCode: http.StatusOK,
++			Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++			Body:       io.NopCloser(strings.NewReader(sseOK)),
++			TLS:        verifiedTLSState("chatgpt.com"),
++		}, nil
++	})})
++	req2, _ := http.NewRequestWithContext(ctx2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	resp2, err := cl2.Do(req2)
++	if err != nil {
++		okCancel()
++		t.Fatalf("Do ok case: %v", err)
++	}
++	bodyBytes2, _ := io.ReadAll(resp2.Body)
++	_ = resp2.Body.Close()
++	observeStrictSSEForTest(col2, bodyBytes2)
++	ex2.End()
++	col2.Complete(true)
++	col2.HandlerDone(true)
++	okCancel()
++	if st := SealReview(root, okLaunch, okSess); st != SealOK {
++		t.Fatalf("SealReview after normal HandlerDone then post-return cancel = %v, want SealOK", st)
++	}
++
++	// Part 2 (Astra P1 #2): unkeyed (anonymous) audio/transcript deltas in explicit response.in_progress snapshots.
++	audioRoot := filepath.Join(base, "r154-audio")
++	if err := os.Mkdir(audioRoot, 0o700); err != nil {
++		t.Fatal(err)
++	}
++	runAudio := func(launch, sess string, events [][2]string) SealStatus {
++		t.Helper()
++		ctx, col, err := BeginReview(context.Background(), audioRoot, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", launch, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", launch, err)
++		}
++		var raw bytes.Buffer
++		for _, ev := range events {
++			raw.WriteString("event: " + ev[0] + "\ndata: " + ev[1] + "\n\n")
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode: http.StatusOK,
++				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body:       io.NopCloser(strings.NewReader(raw.String())),
++				TLS:        verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do %s: %v", launch, err)
++		}
++		bodyBytes, _ := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, bodyBytes)
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++		return SealReview(audioRoot, launch, sess)
++	}
++
++	cases := []struct {
++		name   string
++		suffix string
++		events [][2]string
++		want   SealStatus
++	}{
++		{
++			name:   "unkeyed_transcript_delta_withdrawn_by_empty_in_progress_output_rejected",
++			suffix: "1541",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_154a","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":1,"content_index":0,"delta":"hello"}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":2,"response":{"id":"r_154a","model":"gpt-6.2-sol","status":"in_progress","output":[]}}`},
++				{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":3,"content_index":0,"transcript":"hello"}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":4,"response":{"id":"r_154a","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_154a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hello"},{"type":"output_text","text":"ok"}]}]}}`},
++			},
++			want: SealRejected,
++		},
++		{
++			name:   "unkeyed_transcript_delta_shortened_in_in_progress_output_rejected",
++			suffix: "1542",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_154b","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":1,"content_index":0,"delta":"hello"}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":2,"response":{"id":"r_154b","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_154b","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","transcript":"he"}]}]}}`},
++				{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":3,"content_index":0,"transcript":"hello"}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":4,"response":{"id":"r_154b","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_154b","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hello"},{"type":"output_text","text":"ok"}]}]}}`},
++			},
++			want: SealRejected,
++		},
++		{
++			name:   "unkeyed_audio_data_delta_withdrawn_by_empty_in_progress_output_rejected",
++			suffix: "1543",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_154c","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"delta":"AQI="}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":2,"response":{"id":"r_154c","model":"gpt-6.2-sol","status":"in_progress","output":[]}}`},
++				{"response.audio.done", `{"type":"response.audio.done","sequence_number":3}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":4,"response":{"id":"r_154c","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_154c","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQI="},{"type":"output_text","text":"ok"}]}]}}`},
++			},
++			want: SealRejected,
++		},
++		{
++			name:   "unkeyed_transcript_delta_preserved_in_in_progress_output_allowed",
++			suffix: "1544",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_154d","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":1,"content_index":0,"delta":"he"}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":2,"response":{"id":"r_154d","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_154d","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_audio","transcript":"hello"}]}]}}`},
++				{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":3,"content_index":0,"delta":"llo"}`},
++				{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":4,"content_index":0,"transcript":"hello"}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":5,"response":{"id":"r_154d","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_154d","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hello"},{"type":"output_text","text":"ok"}]}]}}`},
++			},
++			want: SealOK,
++		},
++		{
++			name:   "unkeyed_transcript_delta_with_in_progress_without_output_allowed",
++			suffix: "1545",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_154e","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":1,"content_index":0,"delta":"hello"}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":2,"response":{"id":"r_154e","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":3,"content_index":0,"transcript":"hello"}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":4,"response":{"id":"r_154e","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_154e","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hello"},{"type":"output_text","text":"ok"}]}]}}`},
++			},
++			want: SealOK,
++		},
++	}
++	for _, tc := range cases {
++		if st := runAudio("review-e1540002-2222-4333-8444-55555555"+tc.suffix, "11111111-2222-4333-8444-55555555"+tc.suffix, tc.events); st != tc.want {
++			t.Fatalf("r154 unkeyed audio snapshot %s = %v, want %v", tc.name, st, tc.want)
++		}
++	}
++}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
 index 0000000..fdf1f50
@@ -55988,10 +56773,10 @@ index 0000000..164e818
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..20b5845
+index 0000000..1382e9a
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,272 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -56175,5 +56960,92 @@ index 0000000..20b5845
 +	rec := readReviewReceiptFile(t, root, launch)
 +	if !rec.Tainted || rec.Sealed {
 +		t.Fatalf("receipt after non-blocking staging-window taint = (tainted=%v, sealed=%v), want (true, false)", rec.Tainted, rec.Sealed)
++	}
++}
++
++// PR #2280 R154 dual-review Astra P1 #1: even with a NON-EXPIRED request deadline (e.g. 5s),
++// TaintExistingReviewContext under contended reviewMu MUST immediately flip entry.sealDecision
++// to sealDecisionTainted via cancelFailMu instead of waiting for reviewMu while SealReview commits.
++func TestR154NonExpiredDeadlineTaintDuringSealStagingWindowAbortsUnderHeldReviewMu(t *testing.T) {
++	base, err := filepath.EvalSymlinks(t.TempDir())
++	if err != nil {
++		t.Fatal(err)
++	}
++	root := filepath.Join(base, "r154-nonexpired-race")
++	if err := os.Mkdir(root, 0o700); err != nil {
++		t.Fatal(err)
++	}
++	launch := "review-ffb7b7b7-2222-4333-8444-555555551541"
++	session := "019d0000-0000-7000-8000-000000001541"
++	sseOK := "event: response.completed\ndata: " + `{"type":"response.completed","response":{"id":"resp_r154_race","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","phase":"final_answer","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++
++	ctx, c, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	ctx, e, err := c.Start(ctx, "codex", "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(r *http.Request) (*http.Response, error) {
++		return &http.Response{StatusCode: http.StatusOK, ProtoMajor: 1, ProtoMinor: 1, ContentLength: int64(len(sseOK)), Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(sseOK)), TLS: verifiedTLSState("chatgpt.com")}, nil
++	})})
++	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	resp, err := cl.Do(req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	_, _ = io.Copy(io.Discard, resp.Body)
++	_ = resp.Body.Close()
++	observeStrictSSEForTest(c, []byte(sseOK))
++	e.End()
++	c.Complete(true)
++	c.HandlerDone(true)
++
++	cleanRoot, _ := cleanPrivateRoot(root)
++	key := cleanRoot + "\x00" + launch
++
++	fired := false
++	restore := setBeforeSealCommitHook(func() {
++		if !fired {
++			fired = true
++			liveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
++			defer cancel()
++			reviewMu.Lock()
++			ent := reviewLedger[key]
++			start := time.Now()
++			TaintExistingReviewContext(liveCtx, root, launch)
++			elapsed := time.Since(start)
++			dec := uint32(99)
++			if ent != nil {
++				dec = ent.sealDecision.Load()
++			}
++			reviewMu.Unlock()
++			if elapsed > 200*time.Millisecond {
++				t.Errorf("non-expired TaintExistingReviewContext blocked %v waiting on reviewMu", elapsed)
++			}
++			if dec != sealDecisionTainted {
++				t.Errorf("entry.sealDecision while reviewMu still held = %d, want sealDecisionTainted (%d)", dec, sealDecisionTainted)
++			}
++		}
++	})
++	defer restore()
++
++	st, dig := SealReviewWithDigest(root, launch, session)
++	if !fired {
++		t.Fatalf("expected before-seal-commit hook to fire")
++	}
++	if st != SealRejected || dig != "" {
++		t.Fatalf("seal raced by non-expired TaintExistingReviewContext = (%v, %q), want (SealRejected, \"\")", st, dig)
++	}
++	if _, err := os.Stat(filepath.Join(root, launch, "seal.pending.json")); !os.IsNotExist(err) {
++		t.Fatalf("seal.pending.json left behind after aborted seal: %v", err)
++	}
++	if _, err := os.Stat(filepath.Join(root, launch, "seal.sha256")); !os.IsNotExist(err) {
++		t.Fatalf("seal.sha256 left behind after aborted seal: %v", err)
++	}
++	rec := readReviewReceiptFile(t, root, launch)
++	if !rec.Tainted || rec.Sealed {
++		t.Fatalf("receipt after non-expired staging-window taint = (tainted=%v, sealed=%v), want (true, false)", rec.Tainted, rec.Sealed)
 +	}
 +}
