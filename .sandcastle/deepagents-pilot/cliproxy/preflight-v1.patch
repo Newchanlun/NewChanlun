@@ -9176,10 +9176,10 @@ index e69de29..356306e 100644
 +	return &copyResult, nil
 +}
 diff --git a/sdk/cliproxy/auth/preflight_execution_test.go b/sdk/cliproxy/auth/preflight_execution_test.go
-index e69de29..4acab10 100644
+index e69de29..b48167b 100644
 --- a/sdk/cliproxy/auth/preflight_execution_test.go
 +++ b/sdk/cliproxy/auth/preflight_execution_test.go
-@@ -0,0 +1,449 @@
+@@ -0,0 +1,514 @@
 +//go:build !preflight_test_roots
 +
 +package auth
@@ -9194,6 +9194,7 @@ index e69de29..4acab10 100644
 +	"net/http"
 +	"net/http/httptest"
 +	"net/url"
++	"strings"
 +	"sync/atomic"
 +	"testing"
 +	"time"
@@ -9627,6 +9628,70 @@ index e69de29..4acab10 100644
 +	}
 +	if !closedEnv.Load() {
 +		t.Fatal("controlledPreflightTransport.RoundTrip leaked req.Body on proxy resolution error")
++	}
++}
++
++func TestPreflightReceiptHTTPConnectTunnelRFC9110(t *testing.T) {
++	// Astra P2 #1 (PR #2280 R170): dialHTTPConnectTunnel MUST accept RFC 9110 §9.3.6 final 2xx
++	// responses (e.g. 204) and skip interim 1xx (e.g. 103 -> 200) within the shared header budget,
++	// while rejecting 101 Switching Protocols, excessive 1xx, and non-2xx statuses.
++	cases := []struct {
++		name    string
++		wire    string
++		tail    string
++		wantErr bool
++	}{
++		{"connect_204_ok", "HTTP/1.1 204 No Content\r\n\r\n", "PING", false},
++		{"connect_103_then_200_ok", "HTTP/1.1 103 Early Hints\r\nLink: </a.css>; rel=preload\r\n\r\nHTTP/1.1 200 Connection Established\r\n\r\n", "PONG", false},
++		{"connect_101_rejected", "HTTP/1.1 101 Switching Protocols\r\nUpgrade: h2c\r\n\r\n", "", true},
++		{"connect_407_rejected", "HTTP/1.1 407 Proxy Authentication Required\r\n\r\n", "", true},
++		{"connect_too_many_1xx_rejected", strings.Repeat("HTTP/1.1 103 Early Hints\r\n\r\n", 5) + "HTTP/1.1 200 Connection Established\r\n\r\n", "", true},
++	}
++	baseDialer := &net.Dialer{Timeout: 5 * time.Second}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			ln, err := net.Listen("tcp", "127.0.0.1:0")
++			if err != nil {
++				t.Fatal(err)
++			}
++			defer ln.Close()
++			done := make(chan struct{})
++			go func() {
++				defer close(done)
++				conn, aErr := ln.Accept()
++				if aErr != nil {
++					return
++				}
++				defer conn.Close()
++				buf := make([]byte, 2048)
++				_, _ = conn.Read(buf)
++				_, _ = io.WriteString(conn, tc.wire+tc.tail)
++			}()
++			proxyURL, err := url.Parse("http://" + ln.Addr().String())
++			if err != nil {
++				t.Fatal(err)
++			}
++			tunnelConn, dialErr := dialHTTPConnectTunnel(context.Background(), proxyURL, "chatgpt.com:443", baseDialer)
++			if tc.wantErr {
++				if tunnelConn != nil {
++					_ = tunnelConn.Close()
++				}
++				if dialErr == nil {
++					t.Fatalf("%s unexpectedly succeeded, want error", tc.name)
++				}
++				<-done
++				return
++			}
++			if dialErr != nil {
++				t.Fatalf("%s failed: %v", tc.name, dialErr)
++			}
++			got, readErr := io.ReadAll(tunnelConn)
++			_ = tunnelConn.Close()
++			<-done
++			if readErr != nil || string(got) != tc.tail {
++				t.Fatalf("%s tunnel payload = (%q, %v), want (%q, nil)", tc.name, string(got), readErr, tc.tail)
++			}
++		})
 +	}
 +}
 diff --git a/sdk/cliproxy/auth/preflight_roots_prod.go b/sdk/cliproxy/auth/preflight_roots_prod.go
@@ -10350,10 +10415,10 @@ index 0000000..9187fd1
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport.go b/sdk/cliproxy/auth/preflight_transport.go
 new file mode 100644
-index 0000000..a09b6ec
+index 0000000..3d43a6a
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport.go
-@@ -0,0 +1,500 @@
+@@ -0,0 +1,522 @@
 +package auth
 +
 +import (
@@ -10541,15 +10606,37 @@ index 0000000..a09b6ec
 +			return
 +		}
 +		br := bufio.NewReader(io.LimitReader(conn, 64*1024))
-+		resp, rerr := http.ReadResponse(br, &http.Request{Method: http.MethodConnect, URL: &url.URL{Opaque: targetAddr}, Host: targetAddr})
-+		if rerr != nil {
-+			done <- connectRes{err: rerr}
-+			return
++		connectReq := &http.Request{Method: http.MethodConnect, URL: &url.URL{Opaque: targetAddr}, Host: targetAddr}
++		var resp *http.Response
++		for infoCount := 0; ; infoCount++ {
++			var rerr error
++			resp, rerr = http.ReadResponse(br, connectReq)
++			if rerr != nil {
++				done <- connectRes{err: rerr}
++				return
++			}
++			if resp.Body != nil {
++				_ = resp.Body.Close()
++			}
++			if resp.StatusCode >= 100 && resp.StatusCode < 200 {
++				if resp.StatusCode == http.StatusSwitchingProtocols ||
++					infoCount >= 4 ||
++					len(resp.TransferEncoding) > 0 ||
++					len(resp.Header.Values("Transfer-Encoding")) > 0 ||
++					len(resp.Header.Values("Content-Length")) > 0 ||
++					resp.ContentLength > 0 {
++					done <- connectRes{err: preflightreceipt.ErrUnavailable}
++					return
++				}
++				continue
++			}
++			break
 +		}
-+		if resp.Body != nil {
-+			_ = resp.Body.Close()
-+		}
-+		if resp.StatusCode != http.StatusOK || len(resp.TransferEncoding) > 0 || resp.ContentLength > 0 {
++		// RFC 9110 §9.3.6: any final 2xx response establishes the CONNECT tunnel.
++		if resp.StatusCode < 200 || resp.StatusCode >= 300 ||
++			len(resp.TransferEncoding) > 0 ||
++			len(resp.Header.Values("Transfer-Encoding")) > 0 ||
++			resp.ContentLength > 0 {
 +			done <- connectRes{err: preflightreceipt.ErrUnavailable}
 +			return
 +		}
@@ -11407,10 +11494,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..703572f
+index 0000000..06a5056
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,1026 @@
+@@ -0,0 +1,1063 @@
 +package preflightreceipt
 +
 +import (
@@ -11987,35 +12074,70 @@ index 0000000..703572f
 +	return ErrUnavailable
 +}
 +
-+func stripNonChunked304TransferEncoding(block []byte, rawWithCRLF []byte) []byte {
++func normalizeValidatedHTTP1Headers(block []byte, raw []byte, code int, withTrailingEmptyLine bool) []byte {
 +	lines := bytes.Split(block, []byte("\r\n"))
 +	if len(lines) <= 1 {
-+		return rawWithCRLF
++		return raw
 +	}
 +	var teCodings []string
++	var clLines int
++	var clNeedsNorm bool
++	var canonicalCL string
 +	for _, line := range lines[1:] {
 +		colon := bytes.IndexByte(line, ':')
 +		if colon <= 0 {
 +			continue
 +		}
-+		if strings.EqualFold(string(line[:colon]), "Transfer-Encoding") {
++		name := string(line[:colon])
++		if code == 304 && strings.EqualFold(name, "Transfer-Encoding") {
 +			for _, tok := range strings.Split(string(line[colon+1:]), ",") {
 +				teCodings = append(teCodings, strings.ToLower(strings.Trim(tok, " \t")))
 +			}
++		} else if strings.EqualFold(name, "Content-Length") {
++			clLines++
++			rawVal := strings.Trim(string(line[colon+1:]), " \t")
++			if strings.IndexByte(rawVal, ',') >= 0 {
++				clNeedsNorm = true
++			}
++			if canonicalCL == "" {
++				first := rawVal
++				if comma := strings.IndexByte(first, ','); comma >= 0 {
++					first = strings.Trim(first[:comma], " \t")
++				}
++				canonicalCL = first
++			}
 +		}
 +	}
-+	if len(teCodings) == 0 || (len(teCodings) == 1 && teCodings[0] == "chunked") {
-+		return rawWithCRLF
++	stripTE := code == 304 && len(teCodings) > 0 && !(len(teCodings) == 1 && teCodings[0] == "chunked")
++	normCL := clLines > 1 || clNeedsNorm
++	if !stripTE && !normCL {
++		return raw
 +	}
-+	out := make([]byte, 0, len(rawWithCRLF))
++	out := make([]byte, 0, len(raw))
 +	out = append(out, lines[0]...)
 +	out = append(out, '\r', '\n')
++	emittedCL := false
 +	for _, line := range lines[1:] {
 +		colon := bytes.IndexByte(line, ':')
-+		if colon > 0 && strings.EqualFold(string(line[:colon]), "Transfer-Encoding") {
-+			continue
++		if colon > 0 {
++			name := string(line[:colon])
++			if stripTE && strings.EqualFold(name, "Transfer-Encoding") {
++				continue
++			}
++			if normCL && strings.EqualFold(name, "Content-Length") {
++				if !emittedCL {
++					out = append(out, "Content-Length: "...)
++					out = append(out, canonicalCL...)
++					out = append(out, '\r', '\n')
++					emittedCL = true
++				}
++				continue
++			}
 +		}
 +		out = append(out, line...)
++		out = append(out, '\r', '\n')
++	}
++	if withTrailingEmptyLine {
 +		out = append(out, '\r', '\n')
 +	}
 +	return out
@@ -12073,14 +12195,10 @@ index 0000000..703572f
 +					if !isChunked && (code == 204 || code == 205 || code == 304 || contentLength == 0) {
 +						// Zero-body single-response message: hold the final header CRLF until clean
 +						// connection io.EOF so trailing smuggled bytes cannot slip past net/http.
-+						// For validated 304 responses carrying multi-coding Transfer-Encoding metadata
-+						// (e.g. "gzip, chunked"), omit that metadata header before forwarding to Go's
-+						// net/http parser (which only accepts single "chunked") while keeping all wire
-+						// framing validation and zero-body EOF enforcement intact on the raw socket.
-+						hdrOut := c.rawBuf[:j-1]
-+						if code == 304 {
-+							hdrOut = stripNonChunked304TransferEncoding(block, hdrOut)
-+						}
++						// Normalize validated 304 multi-coding TE metadata and identical comma-separated
++						// Content-Length headers for Go's net/http parser while keeping all wire checks
++						// and zero-body EOF enforcement intact on the raw socket.
++						hdrOut := normalizeValidatedHTTP1Headers(block, c.rawBuf[:j-1], code, false)
 +						c.ready = append(c.ready, hdrOut...)
 +						c.heldFinalCRLF = true
 +						c.fixedLen = true
@@ -12090,7 +12208,8 @@ index 0000000..703572f
 +						return c.processFixedLenBody()
 +					}
 +					if !isChunked && contentLength > 0 {
-+						c.ready = append(c.ready, c.rawBuf[:j+1]...)
++						hdrOut := normalizeValidatedHTTP1Headers(block, c.rawBuf[:j+1], code, true)
++						c.ready = append(c.ready, hdrOut...)
 +						c.fixedLen = true
 +						c.fixedRem = contentLength
 +						c.rawBuf = append(c.rawBuf[:0], rem...)
@@ -12398,6 +12517,8 @@ index 0000000..703572f
 +							if rerr := c.releaseHeldTailOnEOF(err); rerr != nil {
 +								return 0, rerr
 +							}
++						} else if c.isRaggedTLSEOF(err) {
++							return 0, c.failClosed()
 +						}
 +						c.pendingErr = err
 +					}
@@ -12433,15 +12554,18 @@ index 0000000..703572f
 +				}
 +				return 0, io.EOF
 +			}
++			if c.isRaggedTLSEOF(err) {
++				return 0, c.failClosed()
++			}
 +			return 0, err
 +		}
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..320aae0 100644
+index e69de29..a844cb1 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20272 @@
+@@ -0,0 +1,20278 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -31387,7 +31511,13 @@ index e69de29..320aae0 100644
 +			framingInvalid = true
 +		}
 +		if hasResponseBody && resp.ContentLength < 0 && !hasChunkedTE && resp.StatusCode != http.StatusResetContent {
-+			framingInvalid = true
++			// Formal review (strict) and plaintext HTTP (no TLS close_notify) require explicit
++			// Content-Length or chunked framing. Legacy preflight over verified TLS allows
++			// close-delimited responses protected by strictHTTP1FramingTLSConn (which still
++			// rejects ragged TCP FIN without TLS close_notify via rawTLSEOF).
++			if strict || resp.TLS == nil {
++				framingInvalid = true
++			}
 +		}
 +	}
 +	if !framingInvalid && (resp.StatusCode == http.StatusNoContent || (resp.StatusCode >= 100 && resp.StatusCode < 200)) &&
@@ -32715,10 +32845,10 @@ index e69de29..320aae0 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..4433f0d 100644
+index e69de29..2760348 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,26300 @@
+@@ -0,0 +1,26504 @@
 +package preflightreceipt
 +
 +import (
@@ -55923,6 +56053,82 @@ index e69de29..4433f0d 100644
 +			}
 +		}
 +
++		// Sol P2 #1 (PR #2280 R170): identical comma-separated Content-Length (e.g. "5, 5") validated
++		// by strictHTTP1FramingConn MUST be normalized for Go net/http (matching Python), while
++		// conflicting values ("5, 6") still fail closed.
++		for _, tcCL := range []struct {
++			name     string
++			wire     string
++			wantCode int
++			wantBody string
++			wantCL   int64
++			wantErr  bool
++		}{
++			{
++				name:     "200_identical_comma_cl",
++				wire:     "HTTP/1.1 200 OK\r\nContent-Length: 5, 5\r\nConnection: close\r\n\r\nhello",
++				wantCode: http.StatusOK,
++				wantBody: "hello",
++				wantCL:   5,
++			},
++			{
++				name:     "304_identical_comma_cl",
++				wire:     "HTTP/1.1 304 Not Modified\r\nContent-Length: 5, 5\r\nConnection: close\r\n\r\n",
++				wantCode: http.StatusNotModified,
++				wantBody: "",
++				wantCL:   5,
++			},
++			{
++				name:    "200_conflicting_comma_cl",
++				wire:    "HTTP/1.1 200 OK\r\nContent-Length: 5, 6\r\nConnection: close\r\n\r\nhello",
++				wantErr: true,
++			},
++		} {
++			lnCL, errLnCL := net.Listen("tcp", "127.0.0.1:0")
++			if errLnCL != nil {
++				t.Fatal(errLnCL)
++			}
++			srvDoneCL := make(chan struct{})
++			go func(payload string) {
++				defer close(srvDoneCL)
++				conn, aErr := lnCL.Accept()
++				if aErr != nil {
++					return
++				}
++				defer conn.Close()
++				buf := make([]byte, 2048)
++				_, _ = conn.Read(buf)
++				_, _ = io.WriteString(conn, payload)
++			}(tcCL.wire)
++			clientCL := &http.Client{
++				Transport: &http.Transport{
++					DisableKeepAlives: true,
++					DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
++						rawConn, dErr := (&net.Dialer{}).DialContext(ctx, network, lnCL.Addr().String())
++						if dErr != nil {
++							return nil, dErr
++						}
++						return NewStrictHTTP1FramingConn(rawConn), nil
++					},
++				},
++			}
++			respCL, doErr := clientCL.Get("http://example.invalid/v1/responses")
++			var gotBody []byte
++			if respCL != nil && respCL.Body != nil {
++				gotBody, _ = io.ReadAll(respCL.Body)
++				_ = respCL.Body.Close()
++			}
++			_ = lnCL.Close()
++			<-srvDoneCL
++			if tcCL.wantErr {
++				if doErr == nil {
++					t.Fatalf("%s unexpectedly succeeded with status=%d body=%q", tcCL.name, respCL.StatusCode, string(gotBody))
++				}
++			} else if doErr != nil || respCL.StatusCode != tcCL.wantCode || string(gotBody) != tcCL.wantBody || respCL.Header.Get("Content-Length") != fmt.Sprintf("%d", tcCL.wantCL) {
++				t.Fatalf("%s = (status=%v, cl=%q, body=%q, err=%v), want (%d, %d, %q, nil)", tcCL.name, respCL, respCL.Header.Get("Content-Length"), string(gotBody), doErr, tcCL.wantCode, tcCL.wantCL, tcCL.wantBody)
++			}
++		}
++
 +		// Astra P1 (PR #2280 R156): TerminalFlushLease.Release(true) MUST invalidate and taint
 +		// before releasing inFlight when the absolute deadline has already elapsed, even if the
 +		// caller reported flush success.
@@ -57272,6 +57478,134 @@ index e69de29..4433f0d 100644
 +				colB.HandlerDone(true)
 +				if _, statErr := os.Stat(filepath.Join(root, sessBad, "receipt.json")); !os.IsNotExist(statErr) {
 +					t.Fatalf("legacy preflight published receipt despite prior H2 %d non-empty DATA attempt (statErr=%v)", badStatus.code, statErr)
++				}
++			}
++
++			// 3e. Sol P1 (PR #2280 R170): legacy preflight over verified TLS protected by
++			// NewStrictHTTP1FramingTLSConnWithRawEOF MUST accept close-delimited HTTP/1.1 200 responses
++			// terminated by genuine TLS close_notify, while still failing closed (and publishing NO
++			// receipt) when raw TCP drops without TLS close_notify.
++			for _, tcCloseTLS := range []struct {
++				name        string
++				suffix      string
++				closeNotify bool
++				wantReceipt bool
++			}{
++				{"legacy_close_delimited_tls_close_notify_ok", "e3", true, true},
++				{"legacy_close_delimited_tls_ragged_fin_fail", "e4", false, false},
++			} {
++				rawLn, errRawLn := net.Listen("tcp", "127.0.0.1:0")
++				if errRawLn != nil {
++					t.Fatal(errRawLn)
++				}
++				srvTLS := &tls.Config{
++					Certificates: []tls.Certificate{{Certificate: [][]byte{h2DER}, PrivateKey: h2Key}},
++					NextProtos:   []string{"http/1.1"},
++				}
++				srvDone := make(chan struct{})
++				go func(emitCloseNotify bool) {
++					defer close(srvDone)
++					tcpConn, aErr := rawLn.Accept()
++					if aErr != nil {
++						return
++					}
++					tlsSrv := tls.Server(tcpConn, srvTLS)
++					_ = tlsSrv.SetDeadline(time.Now().Add(5 * time.Second))
++					if err := tlsSrv.Handshake(); err != nil {
++						_ = tcpConn.Close()
++						return
++					}
++					buf := make([]byte, 4096)
++					_, _ = tlsSrv.Read(buf)
++					_, _ = io.WriteString(tlsSrv, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {\"type\":\"response.completed\"}\n\n")
++					if emitCloseNotify {
++						_ = tlsSrv.CloseWrite()
++						_ = tlsSrv.Close()
++					} else {
++						// Drop raw TCP without sending TLS close_notify alert.
++						_ = tcpConn.Close()
++					}
++				}(tcCloseTLS.closeNotify)
++
++				sessTLS := "preflight-e1710001-2222-4333-8444-5555555500" + tcCloseTLS.suffix
++				ctxTLS, colTLS, err := Begin(context.Background(), root, sessTLS)
++				if err != nil {
++					t.Fatal(err)
++				}
++				ctxExecTLS, leaseTLS, err := colTLS.Start(ctxTLS, "codex", "gpt-6.2-sol")
++				if err != nil {
++					t.Fatal(err)
++				}
++				var hsState atomic.Pointer[tls.ConnectionState]
++				baseTrTLS := &http.Transport{
++					DisableKeepAlives: true,
++					DialTLSContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
++						rawConn, dErr := (&net.Dialer{}).DialContext(ctx, network, rawLn.Addr().String())
++						if dErr != nil {
++							return nil, dErr
++						}
++						tracked, rawEOF := NewRawTLSEOFTrackingConn(rawConn)
++						cliTLS := tls.Client(tracked, &tls.Config{
++							RootCAs:    h2Pool,
++							ServerName: "chatgpt.com",
++							NextProtos: []string{"http/1.1"},
++						})
++						if err := cliTLS.HandshakeContext(ctx); err != nil {
++							_ = rawConn.Close()
++							return nil, err
++						}
++						cs := cliTLS.ConnectionState()
++						hsState.Store(&cs)
++						return NewStrictHTTP1FramingTLSConnWithRawEOF(cliTLS, rawEOF), nil
++					},
++				}
++				trTLS := &transport{
++					next: h2TestRTFunc(func(req *http.Request) (*http.Response, error) {
++						resp, rerr := baseTrTLS.RoundTrip(req)
++						if rerr == nil && resp != nil && resp.TLS == nil {
++							if cs := hsState.Load(); cs != nil {
++								cp := *cs
++								resp.TLS = &cp
++							}
++						}
++						return resp, rerr
++					}),
++					execution: leaseTLS,
++				}
++				reqTLS, _ := http.NewRequestWithContext(ctxExecTLS, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++				respTLS, rtErr := trTLS.RoundTrip(reqTLS)
++				var readErr error
++				if rtErr == nil && respTLS != nil && respTLS.Body != nil {
++					_, readErr = io.ReadAll(respTLS.Body)
++					_ = respTLS.Body.Close()
++				}
++				leaseTLS.End()
++				colTLS.Complete(rtErr == nil && readErr == nil)
++				colTLS.HandlerDone(rtErr == nil && readErr == nil)
++				baseTrTLS.CloseIdleConnections()
++				_ = rawLn.Close()
++				<-srvDone
++
++				recPath := filepath.Join(root, sessTLS, "receipt.json")
++				if tcCloseTLS.wantReceipt {
++					if rtErr != nil || readErr != nil {
++						t.Fatalf("%s failed: rtErr=%v readErr=%v", tcCloseTLS.name, rtErr, readErr)
++					}
++					rawRec, rerr := os.ReadFile(recPath)
++					if rerr != nil {
++						t.Fatalf("%s missing legacy receipt: %v", tcCloseTLS.name, rerr)
++					}
++					var gotRec Receipt
++					if err := json.Unmarshal(rawRec, &gotRec); err != nil || len(gotRec.Routes) != 1 || gotRec.Routes[0] != "codex:gpt-6.2-sol@chatgpt.com" {
++						t.Fatalf("%s unexpected receipt: %s (err=%v)", tcCloseTLS.name, string(rawRec), err)
++					}
++				} else {
++					if rtErr == nil && readErr == nil {
++						t.Fatalf("%s unexpectedly succeeded without TLS close_notify", tcCloseTLS.name)
++					}
++					if _, statErr := os.Stat(recPath); !os.IsNotExist(statErr) {
++						t.Fatalf("%s published receipt despite ragged TCP FIN (statErr=%v)", tcCloseTLS.name, statErr)
++					}
 +				}
 +			}
 +
