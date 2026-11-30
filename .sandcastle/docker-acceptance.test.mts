@@ -320,7 +320,7 @@ test("登记后每次放行都重读外部独审报告：篡改 HEAD/首行/模�
 });
 
 test("模型家族表", () => {
-  for (const [name, fam] of [["gpt-6.1-sol", "openai"], ["codex-auto-review", "openai"], ["GPT_6_astra", "openai"], ["o3-mini", "openai"], ["mf/gpt-5.5", "openai"], ["claude-opus-5-5", "anthropic"], ["yd/claude-sonnet-5", "anthropic"], ["gemini-4-argon-high", "google"], ["kimi-k3", "moonshot"]] as const) {
+  for (const [name, fam] of [["gpt-6.1-sol", "openai"], ["codex-auto-review", "openai"], ["GPT_6_astra", "openai"], ["o3-mini", "openai"], ["mf/gpt-5.5", "openai"], ["claude-opus-5-5", "anthropic"], ["yd/claude-sonnet-5", "anthropic"], ["gemini-4-argon-high", "google"], ["kimi-k3", "moonshot"], ["grok-4.7", "xai"]] as const) {
     assert.equal(modelFamily(name), fam, name);
   }
   for (const bad of ["auto-free", "openrouter-free", "beam-free", "local-llm", "", "who-knows", "auto-review"]) {

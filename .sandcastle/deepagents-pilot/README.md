@@ -54,6 +54,7 @@ run 创建时默认从 `~/.agents/pstack-models.md` 冻结六个角色的模型�
 - `gpt`：`gpt-6-astra`、`gpt-6.1-sol`、`gpt-6.2-sol`、`gpt-6.2-astra`
 - `claude`：`claude-opus-5-5`、`claude-fable-5-2`、`claude-sonnet-5-5`
 - `moonshot`：`kimi-k3.1-pro`
+- `xai`：`grok-4.7`
 
 已创建的 run 继续使用冻结模型。
 

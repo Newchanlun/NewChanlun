@@ -1,6 +1,7 @@
 import pytest
 
 from pilot1742.domain import (
+    MODEL_FAMILY,
     CheckoutState,
     CommitIntent,
     CommitReceipt,
@@ -171,6 +172,11 @@ def test_declared_base_needs_exactly_one_legal_line():
 @pytest.mark.parametrize("model", ["gpt-6.1-sol", "gpt-6-astra", "claude-opus-5-5"])
 def test_parse_model_accepts_supported_models(model):
     assert parse_model(model) == model
+
+
+def test_grok_is_an_xai_model():
+    assert parse_model("grok-4.7") == "grok-4.7"
+    assert MODEL_FAMILY["grok-4.7"] == "xai"
 
 
 @pytest.mark.parametrize("model", ["gpt-6-astra-x", "gpt-unknown", "claude-unknown"])

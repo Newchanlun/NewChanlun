@@ -234,10 +234,11 @@ const modes = ["PASS", "BLOCK", "failed", "missing-log", "missing-completed", "w
   "reconnect-429-recovers"] as const;
 const RECONNECT_429 = "Reconnecting... 1/5 (exceeded retry limit, last status: 429 Too Many Requests)";
 for (const [mode, model] of [...modes.map((m) => [m, "gpt-6.1-sol"] as const),
+  ["PASS", "grok-4.7"],
   ["PASS", "kimi-k3.1-pro"], ["BLOCK", "kimi-k3.1-pro"], ["PASS", "claude-opus-5-5"]] as const) {
   test(`宿主监督 ${model} ${mode} 不把缺证据转为通过`, async () => {
     const f = fixture(model); const session = randomUUID();
-    const schemaless = model === "kimi-k3.1-pro";
+    const schemaless = model === "kimi-k3.1-pro" || model === "grok-4.7";
     let closed = false, creates = 0;
     let modelCommand = "";
     const fake = fakeVolumes({ removeFails: mode === "volume-remove-fails", mismatch: mode === "volume-mismatch" });

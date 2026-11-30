@@ -2321,9 +2321,10 @@ def test_docker_context_at_admission_supervisor_and_recovery_boundaries(lane, mo
     docker.write_text(f'''#!{sys.executable}
 import json, os, sys
 assert os.environ.get("DOCKER_CONTEXT") == {context!r}
-assert not any(k in os.environ for k in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN", "SANDCASTLE_MAIN_MODEL"))
+assert not any(k in os.environ for k in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN"))
 with open({str(trace)!r}, "a") as f:
-    f.write(json.dumps({{"context": os.environ.get("DOCKER_CONTEXT", "orbstack"), "args": sys.argv[1:]}}) + "\\n")
+    f.write(json.dumps({{"context": os.environ.get("DOCKER_CONTEXT", "orbstack"), "args": sys.argv[1:],
+                         "has_main_model": "SANDCASTLE_MAIN_MODEL" in os.environ}}) + "\\n")
 if os.environ.get("DOCKER_CONTEXT") == "missing-context":
     sys.exit(7)
 if sys.argv[1:4] == ["ps", "-a", "-q"]:
@@ -2338,13 +2339,15 @@ if sys.argv[1:4] == ["ps", "-a", "-q"]:
 import json, os, runpy, subprocess, sys
 from pathlib import Path
 assert os.environ.get("DOCKER_CONTEXT") == {context!r}
-assert not any(k in os.environ for k in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN", "SANDCASTLE_MAIN_MODEL"))
+assert not any(k in os.environ for k in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN"))
+assert os.environ.get("SANDCASTLE_MAIN_MODEL") == "fixture-not-the-review-model"
 admission = sys.argv[1:] == ["--admission-only"]
 assert os.environ.get("SANDCASTLE_APPARMOR_ABSENT") == "accept"
 assert os.environ.get("CLIPROXY_LOCAL_KEY") == (None if admission else "fixture-worker-only")
 if not admission:
     launch = json.loads((Path(sys.argv[-1]) / "launch.json").read_text())
     assert launch["model"] in {MODELS!r}
+# 与宿主监督的 dockerCli 一样继承环境；这里不模拟容器 env 过滤。
 probe = subprocess.run(["docker", "info"], capture_output=True)
 if probe.returncode:
     sys.exit(2)
@@ -2361,6 +2364,9 @@ runpy.run_path({lane.launcher[1]!r}, run_name="__main__")
     rows = [json.loads(line) for line in trace.read_text().splitlines()]
     assert {row["context"] for row in rows} == {selected}
     assert sum(row["args"] == ["info"] for row in rows) == 3  # 准入一次、两位监督各一次
+    cleanup = [row for row in rows if row["args"] != ["info"]]  # 全部经真实 Python docker_cli
+    assert cleanup and not any(row["has_main_model"] for row in cleanup)
+    assert all(row["has_main_model"] for row in rows if row["args"] == ["info"])
     destructive = [row for row in rows if row["args"][0] == "rm" or row["args"][:2] == ["volume", "rm"]]
     assert bool(destructive) == (context != "missing-context")
     if destructive:
