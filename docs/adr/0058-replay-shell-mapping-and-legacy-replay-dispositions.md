@@ -151,7 +151,7 @@
    - (c) 供 #1418 报告器汇总的 `simulation` 臂取证接口。
    三件都只调用 `production_session`，不包含任何 `main`、runner、引擎、分类或账本代码。
 2. **外壳不是**：不是新 bin；不是 `*_launcher.py` 或 shell 包装里的判定逻辑；也不是 `theta_replay`、`theta_accept`、`replay_compare`、`MinimalEngine`、`ThetaPiStream`、`run_theta_v0_pi` 中的任何一个（ADR 0039:276；chong-traceability.md:11）。允许存在的 shell/CI 包装只做 exec 转发，不读结果，也不判定。
-3. **调用形式**：#1304 夹具只走 `simulation`，由 `production_session` 加载第 1 条 (a) 的 manifest 与 profile 的启动快照。由此装配受控撮合 adapter（ADR 0039:282）、`logical-bar/1` 时钟（ADR 0056:52）、`fault_schedule`（ADR 0052:300）和 `launcher-sched/sequential/1`（ADR 0052:301）；时钟与 evidence_class 不符时，在拉起任何域之前以 `InvalidDomain` 退出（ADR 0056:53）。`dry-run` 不是 evidence_class，回放/AT-14 路径不得出现它；报告器遇到即拒收。它在 launcher 里的存废不在本票裁，作冲突登记转 #1769。H4 的 `experiment` 臂及本类 H1 连续双臂、H2 连续臂／恢复臂另走独立的正式 `experiment` 会话入口；`production` 类 H1 连续双臂、H2 连续臂／恢复臂另走独立的正式 `production` 会话入口。两类仍由 `production_session` 启动但不经 #1304 夹具；由独立监督器按 ADR 0038:202–206 放行、签认并归档该臂实有的进程树和启动前输入／配置承诺，核到实际消费字节和逐域启动回执。
+3. **调用形式**：#1304 夹具只走 `simulation`，由 `production_session` 加载第 1 条 (a) 的 manifest 与 profile 的启动快照。由此装配受控撮合 adapter（ADR 0039:282）、`logical-bar/1` 时钟（ADR 0056:52）、`fault_schedule`（ADR 0052:300）和 `launcher-sched/sequential/1`（ADR 0052:301）；时钟与 evidence_class 不符时，在拉起任何域之前以 `InvalidDomain` 退出（ADR 0056:53）。正式模拟保留 ADR 0052:301 固定主槽 S→操作→B→E→X→事实→B→观察；在 X 主槽内，允许同一挂起原批的同步资格子步骤：每条原命令按规范 `close_changes` 顺序由 X 持久 `ExecutionRequested`，S 持久入队（`Enqueue`）并提交该队列项终态（`Verdict`），X 只读查回并实际获知（`Observe`）；原批满足全部原资格与责任门后 X 在同一 bar 结案（`Settle`，每批一次）。S 子步骤仅处理当前申请及其队列项，不再次执行 S 主槽、不处理别的批或队列项、不推进时钟；保持原队列顺序与裁决门，不能在原 bar 合法完成则按 ADR 0038:204 所定中断／留停或判失败，不借下一 bar 的 S 槽补裁决。阶段 1 在封存计划的正式模拟调度合同中冻结执行步骤编码 `x-same-bar/1` 及其顺序规则（不改 profile 顶层键），阶段 2 在原调度轨迹的每次 `(bar, attempt_seq)` 内，以 `{bar, attempt_seq, slots}` 记录主槽数组（每项 `{slot}`，按数组位置区分两个 B 槽），仅 X 槽可附 `version: "x-same-bar/1"` 和有序 `substeps` 数组：每项 `{sub_seq, phase, role, op, batch_id, command_id, origin_ref}`，继承父 bar 和尝试，`sub_seq` 自 1 逐项递增，`phase` 取冻结映射可核的实际原 bar 相位且严格递增，两者均为规范十进制字符串，`origin_ref` 指向独立实测的持久原件或获知记录；仅批结案的 `command_id` 为 `null`，无此执行批时子步骤为空。单命令五相位向量见 ADR 0038:265。恢复尝试只记录实际发生的合法子步骤（包括具名只读核证或交接的 `Observe`／`Settle`），引用原申请／入队／裁决原件，不合成或重做已提交步；按 ADR 0038:204 区分完成轨迹与独立故障证据所定精确前缀，逐臂核原件引用，跨臂按主槽、原业务身份及子步顺序对拍，不把臂局部原件标识视为业务差异。`dry-run` 不是 evidence_class，回放/AT-14 路径不得出现它；报告器遇到即拒收。它在 launcher 里的存废不在本票裁，作冲突登记转 #1769。H4 的 `experiment` 臂及本类 H1 连续双臂、H2 连续臂／恢复臂另走独立的正式 `experiment` 会话入口；`production` 类 H1 连续双臂、H2 连续臂／恢复臂另走独立的正式 `production` 会话入口。两类仍由 `production_session` 启动但不经 #1304 夹具；由独立监督器按 ADR 0038:202–206 放行、签认并归档该臂实有的进程树和启动前输入／配置承诺，核到实际消费字节和逐域启动回执。
 4. **输入协议**：#1304 夹具只接第 1 条 (a) 的两份 `simulation` 输入，运行后才封存含轨迹的终态 `history-input-profile/1`。两类独立入口各自加载获准的正式 manifest 和配置、场所连接及账户边界（ADR 0039:280-282），不装历史撮合器、不伪造或加载 `history-input-profile/1`；运行后将实际场所原件、账户状态及调用绑定与独立监督签认一并封存为该臂证据；H1 双臂和 H2 连续参照各自绑定空的外部验收故障计划，监督器核实 0 故障；H2 恢复臂另核其外部验收计划及独立记录的真实故障触发和恢复。p123 列式 dump、replay CLI 对象数组、`scripts/replay_compare.sh` 的协议断裂（#1304 评论 6245981746）不修复，标「协议已断、仅诊断」。
 
 ### 二、输出合同：票面五个词对应的已裁对象（沿用 A，不新立对象）
@@ -201,7 +201,7 @@
    - 六面逐面行数与 diff 摘要；
    - `model_order_unspecified_count`、`diagnostic_not_production_count`、`input_source_unavailable_count` 和「校验源」标注（ADR 0052:280/:350）；
    - `unexecuted[]`；
-   - `bounded_domain_statement`（「仅证有界受测域」，#1418 :13）；
+   - `bounded_domain_statement`（「仅证有界受测域」，#1418 :13）； 正式模拟的调度轨迹另按 :154 的 `x-same-bar/1` 及 ADR 0038:204 逐尝试复验：用冻结原批及独立原件逐项核对主槽、X 槽内子步骤和同 bar 相位；同 bar 合法子轨迹必须通过，非 X 槽嵌子步、越权多步、主槽换序、跨 bar 或原件错绑均拒；故障前缀终点落在 X 槽内时，主槽与子步都须精确止于独立实测边界，不得补造后缀；
    - `ci_run_id`；
    - `review_binding`（独审 commit）。
 
