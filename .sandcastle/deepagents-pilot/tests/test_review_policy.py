@@ -66,12 +66,14 @@ def test_non_object_json_is_never_legacy_text(verdict, raw):
         parse_finder_findings("astra-a", verdict, [raw])
 
 
-def test_only_block_accepts_legacy_text_as_important():
-    raw = "  [P1] a.py:10 空指针  "
+@pytest.mark.parametrize("raw", [
+    "  [P1] a.py:10 空指针  ", "NaN 输入导致计算结果错误", "Infinity 溢出", "-Infinity 边界未拦截",
+])
+def test_only_block_accepts_legacy_text_as_important(raw):
     finding, = parse_finder_findings("astra-a", "BLOCK", [raw])
     assert (finding.id, finding.severity, finding.location, finding.category) == ("", "重要", "", "general")
     assert (finding.scenario, finding.raw, finding.sources) == (raw.strip(), raw, ("astra-a",))
-    with pytest.raises(PolicyProtocolError):
+    with pytest.raises(PolicyProtocolError, match="PASS 发现必须使用结构化 JSON 对象"):
         parse_finder_findings("astra-a", "PASS", [raw])
 
 
@@ -85,7 +87,7 @@ def test_structured_pass_normalizes_whitespace_and_empty_category():
 
 
 @pytest.mark.parametrize("raw", [
-    "{",
+    "{", "{}",
     '{"severity":"重要",' + json.dumps(FINDER_FIELDS)[1:],
     json.dumps({**FINDER_FIELDS, "other": ""}),
     json.dumps({k: v for k, v in FINDER_FIELDS.items() if k != "category"}),
@@ -417,6 +419,13 @@ def test_incremental_requires_same_base_distinct_heads_and_strict_ancestry():
     assert plan_round(history, HEADS[1], "1" * 40, _unexpected_ancestor).incremental_from is None
     assert plan_round(history, HEADS[0], BASE, _unexpected_ancestor).incremental_from is None
     assert _plan((), _unexpected_ancestor) == RoundPlan(1, None, (), {})
+
+
+@pytest.mark.parametrize("result", [1, 0, "true", None])
+def test_incremental_rejects_non_boolean_ancestor_result(result):
+    history = [PriorRound(1, HEADS[0], BASE, "PASS", (), {})]
+    with pytest.raises(PolicyProtocolError, match="祖先查询必须返回布尔值"):
+        _plan(history, lambda *_: result)
 
 
 @pytest.mark.parametrize("bad_sha", ["a" * 39, "x" * 40, "A" * 40, "a" * 39 + "\ud800", None])

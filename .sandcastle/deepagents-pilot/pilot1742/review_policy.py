@@ -250,7 +250,7 @@ def _parse_string_fields(raw: str, keys: set[str]) -> dict[str, str]:
 
 def _require_legacy_text(body: str) -> None:
     try:
-        json.loads(body, parse_constant=_reject_constant)
+        json.loads(body)
     except json.JSONDecodeError:
         return
     except (ValueError, RecursionError) as exc:
@@ -378,9 +378,13 @@ def plan_round(
     incremental_from = None
     if (
         previous is not None and previous.merge_base_sha == current_merge_base_sha
-        and previous.head_sha != current_head_sha and is_strict_ancestor(previous.head_sha, current_head_sha)
+        and previous.head_sha != current_head_sha
     ):
-        incremental_from = previous.head_sha
+        is_ancestor = is_strict_ancestor(previous.head_sha, current_head_sha)
+        if type(is_ancestor) is not bool:
+            raise PolicyProtocolError("祖先查询必须返回布尔值")
+        if is_ancestor:
+            incremental_from = previous.head_sha
 
     streak = 0
     for prior in reversed(prior_rounds):
