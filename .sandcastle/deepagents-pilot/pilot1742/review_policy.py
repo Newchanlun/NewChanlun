@@ -13,6 +13,8 @@ Severity = Literal["重要", "细节", "原本就有"]
 VerifyStatus = Literal["成立", "不成立"]
 FinalVerdict = Literal["PASS", "BLOCK", "BLOCK_CONVERGENCE_CAP", "FAILED"]
 _RANK = {"重要": 0, "细节": 1, "原本就有": 2}
+_FINDER_GRADE = r"\[(重要|细节|原本就有)\]"
+_VERIFIER_STATUS = r"\[(成立|不成立)\]"
 
 
 class PolicyProtocolError(ValueError):
@@ -74,8 +76,20 @@ class RoundDecision:
 
 
 def finding_fingerprint(location: str, category: str, scenario: str) -> str:
-    fields = [" ".join(value.lower().split()) for value in (location, category, scenario)]
+    fields = [
+        " ".join(location.split()),
+        " ".join(category.lower().split()),
+        " ".join(scenario.lower().split()),
+    ]
     return hashlib.sha256(json.dumps(fields, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+
+
+def _strip_list_prefix(text: str) -> str:
+    return re.sub(r"^[-*](?:[ \t]+|$)", "", text.strip()).strip()
+
+
+def _has_tagged_continuation(text: str, tag: str) -> bool:
+    return any(re.match(tag, _strip_list_prefix(line)) for line in text.splitlines()[1:])
 
 
 def parse_finder_findings(model: str, verdict: str, raw_findings: Sequence[str]) -> tuple[GradedFinding, ...]:
@@ -83,12 +97,14 @@ def parse_finder_findings(model: str, verdict: str, raw_findings: Sequence[str])
         raise PolicyProtocolError("发现者结论必须为 PASS 或 BLOCK")
     findings: list[GradedFinding] = []
     for raw in raw_findings:
-        body = re.sub(r"^[-*](?:[ \t]+|$)", "", raw.strip()).strip()
+        body = _strip_list_prefix(raw)
         if not body:
             continue
+        if _has_tagged_continuation(body, _FINDER_GRADE):
+            raise PolicyProtocolError("单条发现元素不得包含多条分级记录")
         severity: Severity = "重要" if verdict == "BLOCK" else "细节"
         location, category, scenario = "", "general", body
-        if grade := re.match(r"\[(重要|细节|原本就有)\]", body):
+        if grade := re.match(_FINDER_GRADE, body):
             severity = cast(Severity, grade[1])
             fields = [part.strip() for part in re.split(r"[|｜]", body[grade.end():], maxsplit=2)]
             if not (scenario := fields[-1]):
@@ -128,10 +144,17 @@ def parse_verifier_judgments(expected_ids: Sequence[str], raw_judgments: Sequenc
         raise PolicyProtocolError("待核实编号不能为空或重复")
     parsed: dict[str, VerifiedJudgment] = {}
     for raw in raw_judgments:
-        match = re.fullmatch(r"\[(成立|不成立)\]\s*(F\d+)\s*[|｜:：]\s*(.+)", raw.strip(), re.DOTALL)
+        body = raw.strip()
+        match = re.fullmatch(rf"{_VERIFIER_STATUS}\s*(F\d+)\s*[|｜:：]\s*(.+)", body, re.DOTALL)
         if match is None or not match[3].strip():
             raise PolicyProtocolError("核实结论格式无效或缺少证据")
         status, finding_id, evidence = match.groups()
+        # 分隔符后的换行可被正则吞掉，证据首行可能已是原文的后续行。
+        if (
+            _has_tagged_continuation(evidence, _VERIFIER_STATUS)
+            or _has_tagged_continuation(body, _VERIFIER_STATUS)
+        ):
+            raise PolicyProtocolError("核实证据不得嵌套另一条核实结论")
         if finding_id not in expected or finding_id in parsed:
             raise PolicyProtocolError("核实结论含未知或重复编号")
         parsed[finding_id] = VerifiedJudgment(finding_id, cast(VerifyStatus, status), evidence.strip())
@@ -184,7 +207,8 @@ def evaluate_round(
         raise PolicyProtocolError("重要发现与核实结论必须逐条对应")
     confirmed = tuple(f for f in important if verified[f.id].status == "成立")
     non_blocking = tuple(f for f in merged_findings if f.severity != "重要")
-    new_to_post = tuple(f for f in merged_findings if f.fingerprint not in posted_fingerprints)
+    publishable = (*confirmed, *non_blocking)
+    new_to_post = tuple(f for f in publishable if f.fingerprint not in posted_fingerprints)
     if not confirmed:
         return RoundDecision("PASS", "success", "无核实成立的重要发现", confirmed, non_blocking, new_to_post, dict(verified))
     if round_number >= MAX_CONVERGENCE_ROUNDS:

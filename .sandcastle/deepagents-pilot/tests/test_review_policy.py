@@ -34,9 +34,25 @@ def test_invalid_finder_output_cannot_clear_review(verdict: str, lines: list[str
         policy.parse_finder_findings("Sol", verdict, lines)
 
 
+@pytest.mark.parametrize("body", [
+    "[细节]\n[重要] a.py:9 | 失败场景",
+    "[细节] 命名\n[重要] a.py:9 | 失败场景",
+    "[细节] 命名\n  - [重要] a.py:9 | 失败场景",
+    "[细节] 命名\n  * [原本就有] 旧行为",
+])
+def test_finder_rejects_nested_graded_records(body: str) -> None:
+    with pytest.raises(policy.PolicyProtocolError, match="单条发现元素不得包含多条分级记录"):
+        policy.parse_finder_findings("Sol", "PASS", [body])
+
+
+def test_finder_keeps_multiline_scenario() -> None:
+    (finding,) = policy.parse_finder_findings("Sol", "PASS", ["[重要] a.py:9 | 失败场景\n- 复现步骤"])
+    assert finding.scenario == "失败场景\n- 复现步骤"
+
+
 def test_merge_promotes_severity_and_assigns_stable_ids() -> None:
     sol = policy.parse_finder_findings("Sol", "PASS", ["[重要] a.py | IO | Disk full", "[重要] 另一条"])
-    astra = policy.parse_finder_findings("Astra", "PASS", ["[细节] A.py | io | disk\tfull", "[原本就有] 旧行为"])
+    astra = policy.parse_finder_findings("Astra", "PASS", ["[细节] a.py | io | disk\tfull", "[原本就有] 旧行为"])
     merged = policy.merge_and_dedupe_findings([sol, astra, sol])
     assert merged == policy.merge_and_dedupe_findings([astra, sol])
     assert [(f.id, f.severity, f.sources) for f in merged] == [
@@ -44,12 +60,29 @@ def test_merge_promotes_severity_and_assigns_stable_ids() -> None:
     ]
     fingerprint = policy.finding_fingerprint
     assert fingerprint("a|b", "c", "d") != fingerprint("a", "b|c", "d")
+    assert fingerprint("src/my  file.py:9", "IO", "Disk full") == fingerprint("src/my file.py:9", "io", "disk full")
+
+    case_distinct = policy.parse_finder_findings("Sol", "PASS", [
+        "[重要] a.py:9 | io | disk full", "[重要] A.py:9 | io | disk full",
+    ])
+    assert [f.location for f in policy.merge_and_dedupe_findings([case_distinct])] == ["A.py:9", "a.py:9"]
 
 
 def test_verifier_returns_exact_id_to_evidence_mapping() -> None:
     judgments = policy.parse_verifier_judgments(["F1", "F2"], ["[不成立] F2｜保护分支兜住", "[成立] F1：读取为空\n导致退出"])
     assert judgments == {"F1": policy.VerifiedJudgment("F1", "成立", "读取为空\n导致退出"),
                          "F2": policy.VerifiedJudgment("F2", "不成立", "保护分支兜住")}
+
+
+@pytest.mark.parametrize("body", [
+    "[不成立] F1 | 未复现\n[成立] F1 | 已复现",
+    "[不成立] F1 | 未复现\n  - [成立] F2 | 已复现",
+    "[成立] F1 | 已复现\n  * [不成立] F1 | 保护分支兜住",
+    "[不成立] F1 |\n[成立] F1 | 已复现",
+])
+def test_verifier_rejects_nested_judgments(body: str) -> None:
+    with pytest.raises(policy.PolicyProtocolError, match="核实证据不得嵌套另一条核实结论"):
+        policy.parse_verifier_judgments(["F1"], [body])
 
 
 @pytest.mark.parametrize("lines", [
@@ -123,6 +156,22 @@ def test_only_verified_important_blocks_and_posting_is_deduped(
         assert decision.description == policy.CONVERGENCE_CAP_MESSAGE == "已 3 轮未收敛，请重新考虑方案"
     if verdict == "BLOCK":
         assert decision.description == "1 条重要发现经核实成立（第 3 轮）"
+
+
+def test_rejected_important_is_not_posted_and_can_be_confirmed_later() -> None:
+    reported = policy.parse_finder_findings("Sol", "PASS", ["[重要] 失败场景", "[细节] 命名", "[原本就有] 旧行为"])
+    findings = policy.merge_and_dedupe_findings([reported])
+    important, *notes = findings
+    rejected = policy.parse_verifier_judgments([important.id], [f"[不成立] {important.id} | 未复现"])
+    first = policy.evaluate_round(1, findings, rejected)
+    assert first.verdict == "PASS"
+    assert first.new_to_post == tuple(notes)
+
+    posted = {f.fingerprint for f in first.new_to_post}
+    confirmed = policy.parse_verifier_judgments([important.id], [f"[成立] {important.id} | 已复现"])
+    second = policy.evaluate_round(2, findings, confirmed, posted)
+    assert second.verdict == "BLOCK"
+    assert second.new_to_post == (important,)
 
 
 @pytest.mark.parametrize(("number", "ids", "pairs"), [
