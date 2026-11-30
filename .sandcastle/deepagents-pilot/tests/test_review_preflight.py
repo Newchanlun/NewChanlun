@@ -6454,3 +6454,105 @@ def test_r152_audio_snapshot_prefix_continuation_and_conflict(monkeypatch):
         res = preflight._round_trip_http(LOCAL, KEY, OPUS, f"preflight-r152-{name}", preflight.Deadline(5))
         assert res["http_status"] == 200, (name, res)
         assert res["ok"] is want_ok, (name, res)
+
+
+def test_r153_open_audio_delta_non_withdrawal_in_snapshots(monkeypatch):
+    """PR #2280 R153 Astra P2: 进行中快照不得撤回或改写尚未 .done 的音频/转写增量，同时允许领先于增量的合法快照增长。"""
+    import io
+
+    cases = [
+        (
+            "open_transcript_delta_withdrawn_in_in_progress_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_153a", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.audio.transcript.delta", "sequence_number": 1, "item_id": "m_153a", "output_index": 0, "content_index": 0, "delta": "hello"},
+                {"type": "response.in_progress", "sequence_number": 2, "response": {"id": "r_153a", "model": OPUS, "status": "in_progress", "output": [{"id": "m_153a", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "transcript": "he"}]}]}},
+                {"type": "response.audio.transcript.done", "sequence_number": 3, "item_id": "m_153a", "output_index": 0, "content_index": 0, "transcript": "hello"},
+                {"type": "response.completed", "sequence_number": 4, "response": {"id": "r_153a", "model": OPUS, "status": "completed", "output": [{"id": "m_153a", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_audio", "transcript": "hello"}, {"type": "output_text", "text": "ok"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "open_transcript_delta_omitted_in_in_progress_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_153b", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.audio.transcript.delta", "sequence_number": 1, "item_id": "m_153b", "output_index": 0, "content_index": 0, "delta": "hello"},
+                {"type": "response.in_progress", "sequence_number": 2, "response": {"id": "r_153b", "model": OPUS, "status": "in_progress", "output": [{"id": "m_153b", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio"}]}]}},
+                {"type": "response.audio.transcript.done", "sequence_number": 3, "item_id": "m_153b", "output_index": 0, "content_index": 0, "transcript": "hello"},
+                {"type": "response.completed", "sequence_number": 4, "response": {"id": "r_153b", "model": OPUS, "status": "completed", "output": [{"id": "m_153b", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_audio", "transcript": "hello"}, {"type": "output_text", "text": "ok"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "open_audio_data_delta_withdrawn_in_in_progress_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_153c", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.audio.delta", "sequence_number": 1, "item_id": "m_153c", "output_index": 0, "content_index": 0, "delta": "AQI="},
+                {"type": "response.in_progress", "sequence_number": 2, "response": {"id": "r_153c", "model": OPUS, "status": "in_progress", "output": [{"id": "m_153c", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "data": "AQ=="}]}]}},
+                {"type": "response.audio.done", "sequence_number": 3, "item_id": "m_153c", "output_index": 0, "content_index": 0},
+                {"type": "response.completed", "sequence_number": 4, "response": {"id": "r_153c", "model": OPUS, "status": "completed", "output": [{"id": "m_153c", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_audio", "data": "AQI="}, {"type": "output_text", "text": "ok"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "snapshot_seed_plus_delta_regressed_in_second_in_progress_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_153d", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.in_progress", "sequence_number": 1, "response": {"id": "r_153d", "model": OPUS, "status": "in_progress", "output": [{"id": "m_153d", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "transcript": "he"}]}]}},
+                {"type": "response.audio.transcript.delta", "sequence_number": 2, "item_id": "m_153d", "output_index": 0, "content_index": 0, "delta": "llo"},
+                {"type": "response.in_progress", "sequence_number": 3, "response": {"id": "r_153d", "model": OPUS, "status": "in_progress", "output": [{"id": "m_153d", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "transcript": "he"}]}]}},
+                {"type": "response.audio.transcript.done", "sequence_number": 4, "item_id": "m_153d", "output_index": 0, "content_index": 0, "transcript": "hello"},
+                {"type": "response.completed", "sequence_number": 5, "response": {"id": "r_153d", "model": OPUS, "status": "completed", "output": [{"id": "m_153d", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_audio", "transcript": "hello"}, {"type": "output_text", "text": "ok"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "omitted_content_index_open_transcript_delta_withdrawn_in_in_progress_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_153e", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.audio.transcript.delta", "sequence_number": 1, "item_id": "m_153e", "output_index": 0, "delta": "hello"},
+                {"type": "response.in_progress", "sequence_number": 2, "response": {"id": "r_153e", "model": OPUS, "status": "in_progress", "output": [{"id": "m_153e", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "transcript": "he"}]}]}},
+                {"type": "response.audio.transcript.done", "sequence_number": 3, "item_id": "m_153e", "output_index": 0, "transcript": "hello"},
+                {"type": "response.completed", "sequence_number": 4, "response": {"id": "r_153e", "model": OPUS, "status": "completed", "output": [{"id": "m_153e", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_audio", "transcript": "hello"}, {"type": "output_text", "text": "ok"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "open_transcript_delta_grown_in_in_progress_allowed",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_153f", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.audio.transcript.delta", "sequence_number": 1, "item_id": "m_153f", "output_index": 0, "content_index": 0, "delta": "he"},
+                {"type": "response.in_progress", "sequence_number": 2, "response": {"id": "r_153f", "model": OPUS, "status": "in_progress", "output": [{"id": "m_153f", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_audio", "transcript": "hello"}]}]}},
+                {"type": "response.audio.transcript.delta", "sequence_number": 3, "item_id": "m_153f", "output_index": 0, "content_index": 0, "delta": "llo"},
+                {"type": "response.audio.transcript.done", "sequence_number": 4, "item_id": "m_153f", "output_index": 0, "content_index": 0, "transcript": "hello"},
+                {"type": "response.completed", "sequence_number": 5, "response": {"id": "r_153f", "model": OPUS, "status": "completed", "output": [{"id": "m_153f", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_audio", "transcript": "hello"}, {"type": "output_text", "text": "ok"}]}]}},
+            ],
+            True,
+        ),
+    ]
+    for name, events, want_ok in cases:
+        sse = "".join(f"data: {json.dumps(ev)}\n\n" for ev in events).encode("utf-8")
+
+        class _Resp:
+            status = 200
+            headers = [("Content-Type", "text/event-stream")]
+
+            def __init__(self, body=sse):
+                self._buf = io.BytesIO(body)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read1(self, n=-1):
+                return self._buf.read(n)
+
+            def read(self, n=-1):
+                return self._buf.read(n)
+
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _r=_Resp, **kw: _r())
+        res = preflight._round_trip_http(LOCAL, KEY, OPUS, f"preflight-r153-{name}", preflight.Deadline(5))
+        assert res["http_status"] == 200, (name, res)
+        assert res["ok"] is want_ok, (name, res)

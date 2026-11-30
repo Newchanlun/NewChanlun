@@ -748,6 +748,21 @@ def _is_valid_base64_audio_delta(val: object) -> bool:
     return _is_valid_base64_image_result(val)
 
 
+class _AudioHashState:
+    __slots__ = ("_h", "byte_len")
+
+    def __init__(self) -> None:
+        self._h = hashlib.sha256()
+        self.byte_len = 0
+
+    def update(self, data: bytes) -> None:
+        self._h.update(data)
+        self.byte_len += len(data)
+
+    def hexdigest(self) -> str:
+        return self._h.hexdigest()
+
+
 def _audio_part_digests(part: dict) -> tuple[bool, str, bool, str]:
     raw_d = part.get("data")
     if isinstance(raw_d, str):
@@ -765,9 +780,9 @@ def _audio_part_digests(part: dict) -> tuple[bool, str, bool, str]:
 
 def _audio_expected_digests(
     c_idx: int,
-    data_hashes: dict[int, object],
+    data_hashes: dict[int, _AudioHashState],
     data_done: dict[int, str],
-    tr_hashes: dict[int, object],
+    tr_hashes: dict[int, _AudioHashState],
     tr_done: dict[int, str],
 ) -> tuple[str | None, str | None]:
     exp_d = data_done.get(c_idx)
@@ -777,6 +792,28 @@ def _audio_expected_digests(
     if exp_t is None and c_idx in tr_hashes:
         exp_t = tr_hashes[c_idx].hexdigest()
     return exp_d, exp_t
+
+
+def _audio_open_deltas_match(
+    part: dict,
+    open_d: _AudioHashState | None,
+    open_t: _AudioHashState | None,
+) -> bool:
+    if open_d is not None:
+        raw_d = part.get("data")
+        if not isinstance(raw_d, str):
+            return False
+        dec_d = base64.b64decode(raw_d.encode("ascii"), validate=True) if raw_d else b""
+        if len(dec_d) < open_d.byte_len or hashlib.sha256(dec_d[: open_d.byte_len]).hexdigest() != open_d.hexdigest():
+            return False
+    if open_t is not None:
+        raw_t = part.get("transcript")
+        if not isinstance(raw_t, str):
+            return False
+        enc_t = raw_t.encode("utf-8")
+        if len(enc_t) < open_t.byte_len or hashlib.sha256(enc_t[: open_t.byte_len]).hexdigest() != open_t.hexdigest():
+            return False
+    return True
 
 
 def _audio_digest_matches(
@@ -1287,9 +1324,9 @@ def _record_snapshot_prefixes(
     tool_deltas: dict[str, dict[str, list[str]]],
     *,
     audio_payload_maps: tuple[
-        dict[str, dict[int, object]],
+        dict[str, dict[int, _AudioHashState]],
         dict[str, dict[int, str]],
-        dict[str, dict[int, object]],
+        dict[str, dict[int, _AudioHashState]],
         dict[str, dict[int, str]],
         dict[str, dict[int, bytes]],
         dict[str, dict[int, tuple[bool, bytes]]],
@@ -1593,9 +1630,9 @@ def _item_matches_streamed_content(
     audio_open_by_key: dict[str, dict[tuple[int, str], bool]] | None = None,
     audio_done_by_key: dict[str, dict[tuple[int, str], bool]] | None = None,
     audio_payload_maps: tuple[
-        dict[str, dict[int, object]],
+        dict[str, dict[int, _AudioHashState]],
         dict[str, dict[int, str]],
-        dict[str, dict[int, object]],
+        dict[str, dict[int, _AudioHashState]],
         dict[str, dict[int, str]],
         dict[str, dict[int, bytes]],
         dict[str, dict[int, tuple[bool, bytes]]],
@@ -1667,21 +1704,29 @@ def _item_matches_streamed_content(
                 return False
             if has_unindexed_audio and not any(part.get("type") == "output_audio" for part in content):
                 return False
-            check_audio_cidxs = (set(ad_h) | set(ad_d) | set(at_h) | set(at_d)) if (is_completed or not allow_snapshot_growth) else (set(ad_d) | set(at_d))
+            check_audio_cidxs = set(ad_h) | set(ad_d) | set(at_h) | set(at_d)
             for ac_idx in check_audio_cidxs:
                 if is_completed or not allow_snapshot_growth:
                     exp_d, exp_t = _audio_expected_digests(ac_idx, ad_h, ad_d, at_h, at_d)
+                    open_d = open_t = None
                 else:
                     exp_d, exp_t = ad_d.get(ac_idx), at_d.get(ac_idx)
+                    open_d = None if exp_d is not None else ad_h.get(ac_idx)
+                    open_t = None if exp_t is not None else at_h.get(ac_idx)
                 if ac_idx >= 0:
                     if ac_idx >= len(content) or content[ac_idx].get("type") != "output_audio":
                         return False
                     if not _audio_digest_matches(_audio_part_digests(content[ac_idx]), exp_d, exp_t):
                         return False
+                    if (open_d is not None or open_t is not None) and not _audio_open_deltas_match(
+                        content[ac_idx], open_d, open_t
+                    ):
+                        return False
                 else:
                     if not any(
                         part.get("type") == "output_audio"
                         and _audio_digest_matches(_audio_part_digests(part), exp_d, exp_t)
+                        and ((open_d is None and open_t is None) or _audio_open_deltas_match(part, open_d, open_t))
                         for part in content
                     ):
                         return False
@@ -2832,9 +2877,9 @@ def _round_trip_http(
             saw_unkeyed_pending_item = False
             unkeyed_audio_open: set[tuple[int, str]] = set()
             unkeyed_audio_done: set[tuple[int, str]] = set()
-            unkeyed_audio_data_hash: dict[int, object] = {}
+            unkeyed_audio_data_hash: dict[int, _AudioHashState] = {}
             unkeyed_audio_data_done: dict[int, str] = {}
-            unkeyed_audio_tr_hash: dict[int, object] = {}
+            unkeyed_audio_tr_hash: dict[int, _AudioHashState] = {}
             unkeyed_audio_tr_done: dict[int, str] = {}
             seen_done_audio_parts: dict[int, set[tuple[bool, str, bool, str]]] = {}
             seen_done_audio_total = 0
@@ -2860,9 +2905,9 @@ def _round_trip_http(
             part_type_by_key: dict[str, dict[int, str]] = {}
             audio_open_by_key: dict[str, dict[tuple[int, str], bool]] = {}
             audio_done_by_key: dict[str, dict[tuple[int, str], bool]] = {}
-            audio_data_hash_by_key: dict[str, dict[int, object]] = {}
+            audio_data_hash_by_key: dict[str, dict[int, _AudioHashState]] = {}
             audio_data_done_by_key: dict[str, dict[int, str]] = {}
-            audio_tr_hash_by_key: dict[str, dict[int, object]] = {}
+            audio_tr_hash_by_key: dict[str, dict[int, _AudioHashState]] = {}
             audio_tr_done_by_key: dict[str, dict[int, str]] = {}
             audio_data_prefix_by_key: dict[str, dict[int, bytes]] = {}
             audio_data_seed_by_key: dict[str, dict[int, tuple[bool, bytes]]] = {}
@@ -4692,7 +4737,7 @@ def _round_trip_http(
                                                     _dec_ad = base64.b64decode(_raw_ad.encode("ascii"), validate=True) if _raw_ad else b""
                                                     _ah = audio_data_hash_by_key.setdefault(skey, {}).get(audio_cidx)
                                                     if _ah is None:
-                                                        _ah = hashlib.sha256()
+                                                        _ah = _AudioHashState()
                                                         if audio_cidx in audio_data_seed_by_key.get(skey, {}):
                                                             _ah.update(audio_data_seed_by_key[skey].pop(audio_cidx)[1])
                                                         audio_data_hash_by_key[skey][audio_cidx] = _ah
@@ -4704,7 +4749,7 @@ def _round_trip_http(
                                                         break
                                                     _th = audio_tr_hash_by_key.setdefault(skey, {}).get(audio_cidx)
                                                     if _th is None:
-                                                        _th = hashlib.sha256()
+                                                        _th = _AudioHashState()
                                                         if audio_cidx in audio_tr_seed_by_key.get(skey, {}):
                                                             _th.update(audio_tr_seed_by_key[skey].pop(audio_cidx)[1].encode("utf-8"))
                                                         audio_tr_hash_by_key[skey][audio_cidx] = _th
@@ -4881,13 +4926,13 @@ def _round_trip_http(
                                                 _dec_ad = base64.b64decode(_raw_ad.encode("ascii"), validate=True) if _raw_ad else b""
                                                 _ah = unkeyed_audio_data_hash.get(unkeyed_cidx)
                                                 if _ah is None:
-                                                    _ah = hashlib.sha256()
+                                                    _ah = _AudioHashState()
                                                     unkeyed_audio_data_hash[unkeyed_cidx] = _ah
                                                 _ah.update(_dec_ad)
                                             else:
                                                 _th = unkeyed_audio_tr_hash.get(unkeyed_cidx)
                                                 if _th is None:
-                                                    _th = hashlib.sha256()
+                                                    _th = _AudioHashState()
                                                     unkeyed_audio_tr_hash[unkeyed_cidx] = _th
                                                 _th.update(event["delta"].encode("utf-8"))
                                             unkeyed_audio_open.add(uk_key)
