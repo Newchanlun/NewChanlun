@@ -9,13 +9,15 @@ from itertools import chain
 from types import MappingProxyType
 from typing import Any, Literal, cast
 
+from .domain import parse_sha
+
 MAX_CONVERGENCE_ROUNDS = 4
 CONVERGENCE_CAP_MESSAGE = "已 3 轮未收敛，请重新考虑方案"
 Severity = Literal["重要", "细节", "原本就有"]
 VerifyStatus = Literal["成立", "不成立"]
 FinalVerdict = Literal["PASS", "BLOCK", "BLOCK_CONVERGENCE_CAP", "FAILED"]
 _RANK = {"重要": 0, "细节": 1, "原本就有": 2}
-_FINDING_ID = r"F\d+"
+_FINDING_ID = re.compile(r"F[1-9]\d{0,9}", re.ASCII)
 _EMPTY_POSTED_IDS: Mapping[str, str] = MappingProxyType({})
 
 
@@ -30,6 +32,14 @@ def _require_utf8(text: str, label: str) -> None:
         text.encode("utf-8")
     except UnicodeEncodeError as exc:
         raise PolicyProtocolError(f"{label} 含无效 Unicode 代理码点") from exc
+
+
+def _require_sha(value: str, label: str) -> None:
+    _require_utf8(value, label)
+    try:
+        parse_sha(value)
+    except ValueError:
+        raise PolicyProtocolError(f"{label} 必须是完整 40 位十六进制提交 SHA") from None
 
 
 @dataclass(frozen=True)
@@ -87,13 +97,11 @@ class PriorRound:
     posted_ids: Mapping[str, str]
 
     def __post_init__(self) -> None:
-        _require_utf8(self.head_sha, "历史 head SHA")
-        _require_utf8(self.merge_base_sha, "历史 merge base SHA")
+        _require_sha(self.head_sha, "历史 head SHA")
+        _require_sha(self.merge_base_sha, "历史 merge base SHA")
         _require_utf8(self.verdict, "历史裁决")
         if type(self.round_number) is not int or self.round_number < 1:
             raise PolicyProtocolError("历史轮次必须为正整数")
-        if not (self.head_sha.strip() and self.merge_base_sha.strip()):
-            raise PolicyProtocolError("历史轮次必须提供 head 和 merge base SHA")
         if self.verdict not in ("PASS", "BLOCK", "BLOCK_CONVERGENCE_CAP"):
             raise PolicyProtocolError("历史裁决必须为 PASS、BLOCK 或 BLOCK_CONVERGENCE_CAP")
         if self.verdict == "PASS":
@@ -135,7 +143,7 @@ def finding_fingerprint(location: str, category: str, scenario: str) -> str:
     _require_utf8(location, "发现位置")
     _require_utf8(category, "发现类别")
     _require_utf8(scenario, "失败场景")
-    fields = [location.strip(), category.strip(), scenario.strip()]
+    fields = [location.strip(), category.strip() or "general", scenario.strip()]
     return hashlib.sha256(json.dumps(fields, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
 
 
@@ -173,6 +181,8 @@ def _parse_string_fields(raw: str, keys: set[str]) -> dict[str, str]:
 
 
 def parse_finder_findings(model: str, verdict: str, raw_findings: Sequence[str]) -> tuple[GradedFinding, ...]:
+    if isinstance(raw_findings, (str, bytes)):
+        raise PolicyProtocolError("发现原文必须以序列传入，不接受单个字符串或字节串")
     _require_utf8(model, "发现者模型")
     _require_utf8(verdict, "发现者结论")
     if not model.strip():
@@ -248,6 +258,8 @@ def important_candidates(findings: Sequence[GradedFinding]) -> tuple[GradedFindi
 
 
 def parse_verifier_judgments(expected_ids: Sequence[str], raw_judgments: Sequence[str]) -> dict[str, VerifiedJudgment]:
+    if isinstance(expected_ids, (str, bytes)) or isinstance(raw_judgments, (str, bytes)):
+        raise PolicyProtocolError("待核实编号与核实结论必须以序列传入，不接受单个字符串或字节串")
     expected = set(expected_ids)
     if len(expected) != len(expected_ids) or any(not re.fullmatch(_FINDING_ID, fid) for fid in expected):
         raise PolicyProtocolError("待核实编号格式无效或有重复")
@@ -268,10 +280,8 @@ def plan_round(
     prior_rounds: Sequence[PriorRound], current_head_sha: str, current_merge_base_sha: str,
     is_strict_ancestor: Callable[[str, str], bool],
 ) -> RoundPlan:
-    _require_utf8(current_head_sha, "当前 head SHA")
-    _require_utf8(current_merge_base_sha, "当前 merge base SHA")
-    if not (current_head_sha.strip() and current_merge_base_sha.strip()):
-        raise PolicyProtocolError("当前轮次必须提供 head 和 merge base SHA")
+    _require_sha(current_head_sha, "当前 head SHA")
+    _require_sha(current_merge_base_sha, "当前 merge base SHA")
     if any(prior.round_number != number for number, prior in enumerate(prior_rounds, 1)):
         raise PolicyProtocolError("历史轮次必须从 1 连续编号")
     posted_ids = _collect_posted_ids(pair for prior in prior_rounds for pair in prior.posted_ids.items())

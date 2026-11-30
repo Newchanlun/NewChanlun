@@ -7,6 +7,13 @@ import pytest
 
 from pilot1742 import review_policy as policy
 
+BASE_SHA = "a" * 40
+OTHER_BASE_SHA = "b" * 40
+FIRST_HEAD = "1" * 40
+SECOND_HEAD = "2" * 40
+NEXT_HEAD = "3" * 40
+REWRITTEN_HEAD = "4" * 40
+
 
 def _finding(severity: str, scenario: str, location: str = "", category: str = "general") -> str:
     return json.dumps(dict(severity=severity, location=location, category=category, scenario=scenario), ensure_ascii=False)
@@ -46,6 +53,17 @@ def test_legacy_block_preserves_literal_text_and_is_always_important(scenario: s
 def test_finder_rejects_invalid_output(model: str, verdict: str, lines: list[str]) -> None:
     with pytest.raises(policy.PolicyProtocolError):
         policy.parse_finder_findings(model, verdict, lines)
+
+
+@pytest.mark.parametrize("scalar", ["", "F1", b"", b"F1"])
+def test_parsers_reject_single_strings_or_bytes_as_sequences(scalar: str | bytes) -> None:
+    lines = cast(list[str], scalar)
+    with pytest.raises(policy.PolicyProtocolError, match="序列"):
+        policy.parse_finder_findings("Sol", "PASS", lines)
+    with pytest.raises(policy.PolicyProtocolError, match="序列"):
+        policy.parse_verifier_judgments(lines, [])
+    with pytest.raises(policy.PolicyProtocolError, match="序列"):
+        policy.parse_verifier_judgments([], lines)
 
 
 @pytest.mark.parametrize("raw", [
@@ -102,6 +120,23 @@ def test_fingerprint_preserves_field_boundaries_and_contents() -> None:
     assert fp("a.py", "io", "a b") != fp("a.py", "io", "a  b")
 
 
+@pytest.mark.parametrize("category", ["", "  "])
+def test_empty_category_reuses_general_id_and_is_not_reposted(category: str) -> None:
+    (parsed,) = policy.parse_finder_findings("Sol", "PASS", [_finding("细节", "x", "a.py", "general")])
+    fingerprint = policy.finding_fingerprint("a.py", category, "x")
+    assert fingerprint == parsed.fingerprint
+    direct = replace(parsed, category=category, fingerprint=fingerprint)
+    (first_finding,) = policy.merge_and_dedupe_findings([(direct,)])
+    first = policy.evaluate_round(1, [first_finding], {})
+    assert first.new_to_post == (first_finding,)
+
+    (second_finding,) = policy.merge_and_dedupe_findings([(parsed,)], first.updated_posted_ids)
+    second = policy.evaluate_round(2, [second_finding], {}, first.updated_posted_ids)
+    assert second_finding.id == first_finding.id == "F1"
+    assert second.new_to_post == ()
+    assert second.updated_posted_ids == first.updated_posted_ids
+
+
 @pytest.mark.parametrize(("location", "category", "scenario"), [
     ("a.py\ud800", "io", "问题"), ("a.py", "io\ud800", "问题"), ("a.py", "io", "问题\udfff"),
 ])
@@ -153,6 +188,14 @@ def test_verifier_rejects_invalid_ids_and_incomplete_records(ids: list[str], lin
         policy.parse_verifier_judgments(ids, lines)
 
 
+@pytest.mark.parametrize("finding_id", ["F0", "F01", "F1١", pytest.param("F" + "9" * 5000, id="overlong")])
+def test_finding_ids_reject_noncanonical_or_overlong_numbers(finding_id: str) -> None:
+    with pytest.raises(policy.PolicyProtocolError, match="待核实编号"):
+        policy.parse_verifier_judgments([finding_id], [])
+    with pytest.raises(policy.PolicyProtocolError, match="发布记录"):
+        policy.merge_and_dedupe_findings([], {"posted": finding_id})
+
+
 @pytest.mark.parametrize(("finding_id", "status", "evidence"), [
     ("F1", "不成立", ""), ("F1", "成立", " \n "),
     ("F1", "未核实", "证据"), ("F1 ", "成立", "证据"), ("F1", "成立", "证据\ud800"),
@@ -176,11 +219,12 @@ def test_finding_constructor_rejects_invalid_fields(invalid: dict[str, Any]) -> 
 @pytest.mark.parametrize("invalid", [
     {"round_number": 0}, {"round_number": True}, {"round_number": 1.0},
     {"head_sha": " "}, {"head_sha": "head\ud800"}, {"merge_base_sha": ""}, {"merge_base_sha": "main\ud800"},
+    {"head_sha": "main"}, {"merge_base_sha": BASE_SHA[:7]},
     {"verdict": "FAILED"}, {"verdict": "BLOCK", "open_important": ()},
     {"verdict": "BLOCK_CONVERGENCE_CAP", "open_important": ()},
 ])
 def test_prior_round_rejects_invalid_metadata(invalid: dict[str, Any]) -> None:
-    fields = dict(round_number=1, head_sha="head", merge_base_sha="main", verdict="PASS", open_important=(), posted_ids={})
+    fields = dict(round_number=1, head_sha=FIRST_HEAD, merge_base_sha=BASE_SHA, verdict="PASS", open_important=(), posted_ids={})
     with pytest.raises(policy.PolicyProtocolError):
         policy.PriorRound(**(fields | invalid))
 
@@ -196,46 +240,47 @@ def test_prior_round_rejects_findings_inconsistent_with_verdict(
     else:
         open_important = policy.parse_finder_findings("Sol", "PASS", [_finding(finding_kind, "问题")])
     with pytest.raises(policy.PolicyProtocolError):
-        policy.PriorRound(1, "head", "main", verdict, open_important, {})
+        policy.PriorRound(1, FIRST_HEAD, BASE_SHA, verdict, open_important, {})
 
 
 def test_plan_uses_latest_strict_ancestor_and_preserves_history() -> None:
     def never_lookup(*_: str) -> bool:
         pytest.fail("不应查询祖先")
-    assert policy.plan_round([], "head", "main", never_lookup) == policy.RoundPlan(1, None, (), {})
+    assert policy.plan_round([], FIRST_HEAD, BASE_SHA, never_lookup) == policy.RoundPlan(1, None, (), {})
     open_important = policy.parse_finder_findings("Sol", "BLOCK", ["未修复项"])
     history = [
-        policy.PriorRound(1, "first", "main", "PASS", (), {"old": "F1"}),
-        policy.PriorRound(2, "later", "main", "BLOCK", open_important, {"new": "F2"}),
+        policy.PriorRound(1, FIRST_HEAD, BASE_SHA, "PASS", (), {"old": "F1"}),
+        policy.PriorRound(2, SECOND_HEAD, BASE_SHA, "BLOCK", open_important, {"new": "F2"}),
     ]
-    for head, lookup, base in [("next", lambda old, new: (old, new) == ("later", "next"), "later"),
-                              ("rewrite", lambda *_: False, None), ("later", never_lookup, None)]:
-        assert policy.plan_round(history, head, "main", lookup) == policy.RoundPlan(
+    for head, lookup, base in [(NEXT_HEAD, lambda old, new: (old, new) == (SECOND_HEAD, NEXT_HEAD), SECOND_HEAD),
+                              (REWRITTEN_HEAD, lambda *_: False, None), (SECOND_HEAD, never_lookup, None)]:
+        assert policy.plan_round(history, head, BASE_SHA, lookup) == policy.RoundPlan(
             2, base, open_important, {"old": "F1", "new": "F2"},
         )
 
 
 def test_plan_forces_full_review_after_merge_base_changes_despite_strict_ancestry() -> None:
     open_important = policy.parse_finder_findings("Sol", "BLOCK", ["未修复项"])
-    history = [policy.PriorRound(1, "pr-v1", "main-v1", "BLOCK", open_important, {"old": "F1"})]
+    history = [policy.PriorRound(1, FIRST_HEAD, BASE_SHA, "BLOCK", open_important, {"old": "F1"})]
 
     def is_strict_ancestor(old: str, new: str) -> bool:
         # 把 main-v2 合入 PR：pr-v1 仍是合并提交的严格祖先。
-        assert (old, new) == ("pr-v1", "pr-merge")
+        assert (old, new) == (FIRST_HEAD, NEXT_HEAD)
         return True
 
-    assert policy.plan_round(history, "pr-merge", "main-v1", is_strict_ancestor).incremental_from == "pr-v1"
-    assert policy.plan_round(history, "pr-merge", "main-v2", is_strict_ancestor) == policy.RoundPlan(
+    assert policy.plan_round(history, NEXT_HEAD, BASE_SHA, is_strict_ancestor).incremental_from == FIRST_HEAD
+    assert policy.plan_round(history, NEXT_HEAD, OTHER_BASE_SHA, is_strict_ancestor) == policy.RoundPlan(
         2, None, open_important, {"old": "F1"},
     )
 
 
 @pytest.mark.parametrize(("head", "merge_base", "numbers"), [
-    (" ", "main", ()), ("head", "", ()), ("head\ud800", "main", ()), ("head", "main\ud800", ()),
-    ("head", "main", (2,)), ("head", "main", (1, 1)), ("head", "main", (2, 1)),
+    (" ", BASE_SHA, (1,)), (NEXT_HEAD, "", (1,)), ("head\ud800", BASE_SHA, (1,)), (NEXT_HEAD, "main\ud800", (1,)),
+    ("main", BASE_SHA, (1,)), (NEXT_HEAD[:7], BASE_SHA, (1,)), (NEXT_HEAD, "main", (1,)), (NEXT_HEAD, BASE_SHA[:7], (1,)),
+    (NEXT_HEAD, BASE_SHA, (2,)), (NEXT_HEAD, BASE_SHA, (1, 1)), (NEXT_HEAD, BASE_SHA, (2, 1)),
 ])
 def test_plan_rejects_invalid_history_or_current_refs(head: str, merge_base: str, numbers: tuple[int, ...]) -> None:
-    history = [policy.PriorRound(n, "prior", "main", "PASS", (), {}) for n in numbers]
+    history = [policy.PriorRound(n, FIRST_HEAD, BASE_SHA, "PASS", (), {}) for n in numbers]
     with pytest.raises(policy.PolicyProtocolError):
         policy.plan_round(history, head, merge_base, lambda *_: pytest.fail("无效轮次不应查询祖先"))
 
@@ -243,7 +288,7 @@ def test_plan_rejects_invalid_history_or_current_refs(head: str, merge_base: str
 @pytest.mark.parametrize("ids", [{" ": "F1"}, {"a": "f1"}, {"a": "F1\n"}, {"a": "F1", "b": "F1"}, {"a\ud800": "F1"}])
 def test_posted_ids_reject_invalid_fingerprints_and_ids(ids: dict[str, str]) -> None:
     with pytest.raises(policy.PolicyProtocolError):
-        policy.PriorRound(1, "head", "main", "PASS", (), ids)
+        policy.PriorRound(1, FIRST_HEAD, BASE_SHA, "PASS", (), ids)
     with pytest.raises(policy.PolicyProtocolError):
         policy.merge_and_dedupe_findings([], ids)
 
@@ -251,11 +296,11 @@ def test_posted_ids_reject_invalid_fingerprints_and_ids(ids: dict[str, str]) -> 
 @pytest.mark.parametrize("second_ids", [{"old": "F2"}, {"new": "F1"}])
 def test_plan_rejects_conflicting_history_ids(second_ids: dict[str, str]) -> None:
     history = [
-        policy.PriorRound(1, "first", "main", "PASS", (), {"old": "F1"}),
-        policy.PriorRound(2, "later", "main", "PASS", (), second_ids),
+        policy.PriorRound(1, FIRST_HEAD, BASE_SHA, "PASS", (), {"old": "F1"}),
+        policy.PriorRound(2, SECOND_HEAD, BASE_SHA, "PASS", (), second_ids),
     ]
     with pytest.raises(policy.PolicyProtocolError):
-        policy.plan_round(history, "later", "main", lambda *_: False)
+        policy.plan_round(history, SECOND_HEAD, BASE_SHA, lambda *_: False)
 
 
 @pytest.mark.parametrize(("prior_verdicts", "number", "verdict"), [
@@ -269,10 +314,10 @@ def test_convergence_cap_counts_only_consecutive_blocks(
     raw = policy.parse_finder_findings("Sol", "BLOCK", ["问题"])
     findings = policy.merge_and_dedupe_findings([raw])
     history = [
-        policy.PriorRound(i, f"head-{i}", "main", prior_verdict, () if prior_verdict == "PASS" else findings, {})
+        policy.PriorRound(i, f"{i:040x}", BASE_SHA, prior_verdict, () if prior_verdict == "PASS" else findings, {})
         for i, prior_verdict in enumerate(prior_verdicts, 1)
     ]
-    plan = policy.plan_round(history, "next", "main", lambda *_: True)
+    plan = policy.plan_round(history, NEXT_HEAD, BASE_SHA, lambda *_: True)
     assert plan.round_number == number
     decision = policy.evaluate_round(plan.round_number, findings, {"F1": policy.VerifiedJudgment("F1", "成立", "已复现")})
     assert decision.verdict == verdict
@@ -290,8 +335,8 @@ def test_posted_ids_stay_stable_across_rounds_and_are_never_reused() -> None:
     assert first.updated_posted_ids == {z.fingerprint: "F1"}
 
     plan = policy.plan_round(
-        [policy.PriorRound(1, "base", "main", "BLOCK", first.confirmed_important, first.updated_posted_ids)],
-        "next", "main", lambda *_: True,
+        [policy.PriorRound(1, FIRST_HEAD, BASE_SHA, "BLOCK", first.confirmed_important, first.updated_posted_ids)],
+        NEXT_HEAD, BASE_SHA, lambda *_: True,
     )
     second_a, _ = second_findings = policy.merge_and_dedupe_findings([plan.open_important, (a,)], plan.posted_ids)
     second = policy.evaluate_round(plan.round_number, second_findings, {
