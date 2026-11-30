@@ -885,31 +885,52 @@ raise SystemExit(main(sys.argv[1:]))
     # 7 跳非祖先回溯：check_commits 用 1 次 meta，is_ancestor 复用 1 次 meta + 1 次 body（总共 <= 3 次，非 14 次）。
     expect("R33 线性祖先链复用常驻 cat-file 进程", got, 2, {"NOT_ANCESTOR"},
            chain_lines.count("meta") == 2 and chain_lines.count("body") == 1)
-    if sys.platform == "linux":
-        small_pipe = """\
-import fcntl, os, runpy, sys
+    small_pipe = """\
+import os, runpy, sys
 m = runpy.run_path(sys.argv[1])
+cap = 65536
+if sys.platform == "linux":
+    import fcntl
+    r_fd, w_fd = os.pipe()
+    try:
+        try:
+            fcntl.fcntl(w_fd, 1031, 4096)
+        except OSError:
+            pass
+        cap = fcntl.fcntl(w_fd, 1032)
+    finally:
+        os.close(r_fd)
+        os.close(w_fd)
+stub = (
+    "import sys\\n"
+    "while True:\\n"
+    "    line = sys.stdin.buffer.readline()\\n"
+    "    if not line:\\n"
+    "        break\\n"
+    "    sys.stdout.buffer.write(line.strip() + b' blob 1\\\\n')\\n"
+    "    sys.stdout.buffer.flush()\\n"
+)
 real_popen = m["subprocess"].Popen
-def tiny_popen(*a, **kw):
-    p = real_popen(*a, **kw)
-    for s in (p.stdin, p.stdout):
-        if s is not None:
-            try:
-                fcntl.fcntl(s.fileno(), 1031, 4096)
-            except OSError:
-                pass
+def backpressure_popen(argv, **kw):
+    p = real_popen([sys.executable, "-I", "-c", stub], **{k: v for k, v in kw.items() if k != "env"})
+    if sys.platform == "linux":
+        for s in (p.stdin, p.stdout):
+            if s is not None:
+                try:
+                    fcntl.fcntl(s.fileno(), 1031, cap)
+                except OSError:
+                    pass
     return p
-m["subprocess"].Popen = tiny_popen
-oids = [o.encode() for o in sys.argv[3].split(",")]
+m["subprocess"].Popen = backpressure_popen
+count = (cap // 40) * 3 + 64
+oids = [f"{i:040x}".encode() for i in range(count)]
+# 即使子进程把 stdout 管道写满并已读走对应条数，剩余未读的 stdin 仍远超单管容量，先写完再读必死锁。
+assert len(oids) * 41 > cap * 3 and len(oids) * 48 > cap * 3
 res = m["objects"](os.fsencode(sys.argv[2]), oids)
 assert len(res) == len(oids)
 """
-        tree_oids = git(r, "ls-tree", "-r", "--object-only", repo.budget_head).decode().splitlines()
-        # 造足 >= 120 个不重复对象，确保整批输入与整批输出双双超过 4096 字节单页管道容量。
-        extra_oids = [repo.blob(f"pipe-{i}\n".encode()).decode() for i in range(120)]
-        pipe_oids = list(dict.fromkeys(tree_oids + extra_oids))[:120]
-        got_pipe = run(script, [r, ",".join(pipe_oids)], py=("-c", small_pipe), timeout=10)
-        results.append(("R34 小容量管道下批量 cat-file 交替读写不死锁", got_pipe[0] == 0, got_pipe))
+    got_pipe = run(script, [r], py=("-c", small_pipe), timeout=5)
+    results.append(("R34 小容量管道下批量 cat-file 交替读写不死锁", got_pipe[0] == 0, got_pipe))
     got = run(script, argv, env=repo.old_git)
     expect("R5 Git 2.29.9 被拒且不读取对象", got, 2, {"GIT_VERSION"}, b"old Git" not in got[2])
     expect("R8 直接引用可用", run(script, [r, "refs/heads/test-base", "HEAD", "proof/x"], env=repo.offline), 0, set())
@@ -1135,6 +1156,17 @@ MUTANTS = [
     ("R33 祖先遍历退化为每批新建 cat-file 进程",
      "            sizes = check_commits(repo, batch, reader=meta)",
      "            sizes = check_commits(repo, batch)"),
+    ("R34 批量 cat-file 先写完再读导致管道背压死锁",
+     "        for oid in oids:\n"
+     "            # 逐条写入单条 OID 并立即排空对应响应，避免小管道缓冲下与子进程互相阻塞。\n"
+     "            try:\n"
+     "                proc.stdin.write(oid + b\"\\n\")\n"
+     "                proc.stdin.flush()\n"
+     "            except OSError as e:\n"
+     "                raise Fault(\"GIT\", b\"cat-file\", \"%s: %s\" % (type(e).__name__, e.strerror))",
+     "        proc.stdin.write(b\"\".join(o + b\"\\n\" for o in oids))\n"
+     "        proc.stdin.flush()\n"
+     "        for oid in oids:"),
     ("R18 去掉累计祖先提交数上限", "if total_commits > MAX_ANCESTOR_COMMITS:", "if False:"),
     ("R18 去掉累计祖先提交字节上限", "if total_bytes > MAX_ANCESTOR_BYTES:", "if False:"),
     ("R8 Git 不设 packedGitLimit", 'b"-c", b"core.packedGitLimit=256m", ', ""),
