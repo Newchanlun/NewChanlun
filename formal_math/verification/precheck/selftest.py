@@ -597,6 +597,7 @@ def build(tmp):
     repo.reserved_dot_base_head = repo.commit(apply(BASE, {}), repo.reserved_roots[b".git."])
     repo.reserved_backslash_base_head = repo.commit(apply(BASE, {}), repo.reserved_roots[b"foo\\.git"])
     repo.legit_git2 = repo.commit(apply(BASE, {b"git~2": X}), base)
+    repo.legit_soft_hyphen = repo.commit(apply(BASE, {".g\u00adit".encode("utf-8"): X}), base)
     repo.nongit = os.path.join(os.path.dirname(repo.path), b"not-a-git-repo")
     os.makedirs(repo.nongit)
     # 位于合法仓库内部的非仓库子目录（含无 .git 与空伪 .git 两种）：严禁向上发现外层仓库。
@@ -614,9 +615,34 @@ def build(tmp):
     # 链接工作树（.git 为 gitfile）与裸仓库本身均应合法可用；裸仓库子目录 objects 不应向上发现外层裸仓库。
     repo.linked_wt = os.path.join(os.path.dirname(repo.path), b"linked-wt")
     git(repo.path, "worktree", "add", "--detach", repo.linked_wt, base)
+    # 符号链接加 .. 路径与经符号链接访问相对 gitfile：必须按文件系统语义解析，不得词法折叠到错误的同名仓库。
+    wrong_tree = os.path.join(os.path.dirname(repo.path), b"sym-wrong")
+    real_tree = os.path.join(os.path.dirname(repo.path), b"sym-real")
+    os.makedirs(os.path.join(real_tree, b"sub"))
+    shutil.copytree(repo.path, os.path.join(wrong_tree, b"work"))
+    shutil.copytree(repo.path, os.path.join(real_tree, b"work"))
+    # wrong_tree/work 的 HEAD 指向红例（decl 改 proof），real_tree/work 的 HEAD 指向绿例（proof 改 Thm）。
+    git(os.path.join(wrong_tree, b"work"), "update-ref", "HEAD", heads["decl 改 proof 的路径"])
+    git(os.path.join(real_tree, b"work"), "update-ref", "HEAD", green)
+    os.symlink(os.path.join(real_tree, b"sub"), os.path.join(wrong_tree, b"link"))
+    repo.symlink_dotdot_work = os.path.join(wrong_tree, b"link", b"..", b"work")
+    # 相对 gitfile：real_tree/submod/.git 写 gitdir: ../target.git（HEAD=绿例），wrong_tree/target.git（HEAD=红例）；
+    # 经 wrong_tree/submod-link -> real_tree/submod 访问时必须绑定 real_tree/target.git。
+    git(os.path.dirname(repo.path), "clone", "--bare", "-q", os.path.join(wrong_tree, b"work"),
+        os.path.join(wrong_tree, b"target.git"))
+    git(os.path.dirname(repo.path), "clone", "--bare", "-q", os.path.join(real_tree, b"work"),
+        os.path.join(real_tree, b"target.git"))
+    git(os.path.join(wrong_tree, b"target.git"), "update-ref", "HEAD", heads["decl 改 proof 的路径"])
+    git(os.path.join(real_tree, b"target.git"), "update-ref", "HEAD", green)
+    real_submod = os.path.join(real_tree, b"submod")
+    os.makedirs(real_submod)
+    with open(os.path.join(real_submod, b".git"), "wb") as f:
+        f.write(b"gitdir: ../target.git\n")
+    repo.symlink_rel_gitfile = os.path.join(wrong_tree, b"submod-link")
+    os.symlink(real_submod, repo.symlink_rel_gitfile)
     repo.bare = os.path.join(os.path.dirname(repo.path), b"bare.git")
     git(os.path.dirname(repo.path), "clone", "--bare", "-q", repo.path, repo.bare)
-    # 引用存在但目标对象缺失或松散引用文件损坏（含经符号引用间接指向损坏引用）：必须报 GIT 仓库故障，不得误报 BAD_REV。
+    # 引用存在但目标对象缺失、符号引用指向不存在目标或松散引用文件损坏：必须报 GIT 仓库故障，不得误报 BAD_REV。
     repo.dangling_repo = os.path.join(os.path.dirname(repo.path), b"dangling-repo")
     shutil.copytree(repo.path, repo.dangling_repo)
     os.makedirs(os.path.join(repo.dangling_repo, b".git/refs/heads"), exist_ok=True)
@@ -626,6 +652,8 @@ def build(tmp):
         f.write(b"not-a-sha\n")
     with open(os.path.join(repo.dangling_repo, b".git/refs/heads/sym-corrupt"), "wb") as f:
         f.write(b"ref: refs/heads/corrupt-ref\n")
+    with open(os.path.join(repo.dangling_repo, b".git/refs/heads/sym-missing"), "wb") as f:
+        f.write(b"ref: refs/heads/deleted-branch\n")
     repo.dangling_detached = os.path.join(os.path.dirname(repo.path), b"dangling-detached")
     shutil.copytree(repo.path, repo.dangling_detached)
     with open(os.path.join(repo.dangling_detached, b".git/HEAD"), "wb") as f:
@@ -828,8 +856,8 @@ if "merge-base" in argv:
     repo.pruned_and_missing = repo.commit(
         apply(BASE, {long_seg_dir + b"/Inner/x.lean": X, F + b"verification/zzz/missing": (b"40000", MISSING)}), base)
     repo.no_for_each_ref = git_fixture(tmp, "no-for-each-ref", """\
-if "for-each-ref" in argv:
-    sys.exit("for-each-ref must not be used for exact single-ref lookup")
+if "for-each-ref" in argv or "rev-parse" in argv:
+    sys.exit("for-each-ref and rev-parse must not be used for exact single-ref lookup")
 """)
     chain_cur = base
     for step in range(6):
@@ -1016,7 +1044,7 @@ assert len(res) == len(oids)
     expect("R8 解析前拒绝历史表达式", run(script, [r, base, "HEAD~1", "proof/x"], env=repo.offline), 2, {"BAD_REV"})
     expect("R30 拒绝 git describe 形式", run(script, [r, base, repo.describe_rev, "proof/x"]), 2, {"BAD_REV"})
     expect("R30 拒绝 refs/ 前缀伪造的 git describe",
-           run(script, [r, base, "refs/heads/" + repo.describe_rev, "proof/x"]), 2, {"BAD_REV"})
+           run(script, [r, base, "refs/heads/" + repo.describe_rev, "proof/x"], env=repo.no_for_each_ref), 2, {"BAD_REV"})
     expect("R30 拒绝同名分支与标签的歧义短名", run(script, [r, "ambig-ref", green, "proof/x"]), 2, {"BAD_REV"})
     expect("R30 完整引用名消除歧义",
            run(script, [r, "refs/heads/ambig-ref", "refs/tags/ambig-ref", "proof/x"]), 0, set())
@@ -1060,6 +1088,8 @@ assert len(res) == len(oids)
            2, {"BASE_FORM"})
     expect("R39 根树合法文件名 git~2 不得误拒",
            run(script, [r, base, repo.legit_git2, "main"]), 0, set())
+    expect("R40 根树含 U+00AD 软连字符的合法文件名 .g\\u00adit 不得误拒",
+           run(script, [r, base, repo.legit_soft_hyphen, "main"]), 0, set())
     fan_harness = ("import runpy, sys; main = runpy.run_path(sys.argv[1])['main']; "
                    "main.__globals__['MAX_ANCESTOR_COMMITS'] = 3; raise SystemExit(main(sys.argv[1:]))")
     got = run(script, [r, base, repo.fanout_head, "proof/x"], env=repo.fanout_guard, py=("-c", fan_harness))
@@ -1082,6 +1112,10 @@ assert len(res) == len(oids)
            run(script, [repo.nested_colon_fake_git, base, green, "proof/x"]), 2, {"GIT"})
     expect("R39 链接工作树（.git gitfile）正常可用",
            run(script, [repo.linked_wt, base, green, "proof/x"]), 0, set())
+    expect("R40 符号链接加 .. 路径按文件系统语义绑定真实仓库（HEAD=绿例而非误折叠的红例仓库）",
+           run(script, [repo.symlink_dotdot_work, base, "HEAD", "proof/x"]), 0, set())
+    expect("R40 经符号链接访问相对 gitfile 按真实目录解析（HEAD=绿例而非误折叠的红例仓库）",
+           run(script, [repo.symlink_rel_gitfile, base, "HEAD", "proof/x"]), 0, set())
     expect("R38 裸仓库本身正常可用",
            run(script, [repo.bare, base, green, "proof/x"]), 0, set())
     expect("R38 裸仓库子目录 objects 不得向上发现裸仓库",
@@ -1094,6 +1128,9 @@ assert len(res) == len(oids)
            2, {"GIT"})
     expect("R39 符号引用指向损坏松散引用报 GIT 而非 BAD_REV",
            run(script, [repo.dangling_repo, base, "refs/heads/sym-corrupt", "proof/x"], env=repo.no_for_each_ref),
+           2, {"GIT"})
+    expect("R40 符号引用指向已删除分支报 GIT 而非 BAD_REV",
+           run(script, [repo.dangling_repo, base, "refs/heads/sym-missing", "proof/x"], env=repo.no_for_each_ref),
            2, {"GIT"})
     expect("R39 非法引用名 refs/heads/foo.lock 报 BAD_REV 而非 GIT",
            run(script, [r, base, "refs/heads/foo.lock", "proof/x"]), 2, {"BAD_REV"})
@@ -1363,6 +1400,12 @@ MUTANTS = [
     ("R39 不支持链接工作树 .git gitfile",
      '    elif os.path.isfile(dotgit):',
      '    elif False:'),
+    ("R40 词法 abspath 折叠符号链接加 .. 与相对 gitfile",
+     '    repo_real = os.path.realpath(repo)',
+     '    repo_real = os.path.abspath(repo)'),
+    ("R40 HFS 忽略集多收 U+00AD 误拒合法根树名",
+     '    0x200C, 0x200D, 0x200E, 0x200F,',
+     '    0x00AD, 0x200C, 0x200D, 0x200E, 0x200F,'),
     ("R39 损坏松散引用误报为 BAD_REV",
      '        sym_rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", ref, ok=(0, 1))\n',
      '        sym_rc = 1\n'),
@@ -1370,29 +1413,28 @@ MUTANTS = [
      '        cf_rc, _ = git(None, b"check-ref-format", ref, ok=(0, 1))\n'
      '        if cf_rc:\n'
      '            raise Fault("BAD_REV", orig, "解析不出提交")\n', ""),
+    ("R40 失效符号引用误报为 BAD_REV",
+     '        if sym_rc == 0 or err.strip() != b"fatal: \'%s\' - not a valid ref" % ref:',
+     '        if err.strip() != b"fatal: \'%s\' - not a valid ref" % ref:'),
     ("R38 悬空引用（引用存在但目标对象缺失）误报为 BAD_REV",
-     '        rev_rc, rev_out = git(gitdir, b"rev-parse", b"--symbolic-full-name", b"--verify", b"--quiet",\n'
-     '                              b"--end-of-options", ref, ok=(0, 1))\n'
-     '        resolved = rev_out.rstrip(b"\\n")\n'
-     '        if rev_rc == 0 and (resolved.startswith(b"refs/") if sym_rc == 0 else resolved == ref):\n'
-     '            raise Fault("GIT", ref, "引用指向缺失对象或仓库损坏")\n', ""),
+     '        if sym_rc == 0 or err.strip() != b"fatal: \'%s\' - not a valid ref" % ref:\n'
+     '            raise Fault("GIT", ref, "引用指向缺失对象、符号引用失效或仓库损坏")\n', ""),
     ("R8 Git 不设 packedGitLimit", 'b"-c", b"core.packedGitLimit=256m", ', ""),
     ("R8 完整引用解引用附注标签", 'b"show-ref", b"--verify", b"--hash", b"--", ref',
      'b"show-ref", b"--verify", b"--hash", b"--dereference", b"--", ref'),
     ("R36 单引用查询退化为前缀匹配 for-each-ref",
-     '    rc, out = git(gitdir, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128))\n'
+     '    rc, out, err = git(gitdir, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128), capture_err=True)\n'
      '    if rc:\n'
      '        # 先核对引用名语法：非法引用名属于调用方参数错（BAD_REV），不是仓库损坏（GIT）。\n'
      '        cf_rc, _ = git(None, b"check-ref-format", ref, ok=(0, 1))\n'
      '        if cf_rc:\n'
      '            raise Fault("BAD_REV", orig, "解析不出提交")\n'
-     '        # 合法引用名经 show-ref 退 128 只能是引用不存在、引用文件损坏或目标对象缺失；两条 O(1) 单引用查询精确区分，不做前缀枚举。\n'
+     '        # 仅凭 O(1) 单引用接口区分缺失与损坏，不调用 rev-parse 或 for-each-ref：\n'
+     '        # 1) symbolic-ref --quiet 退 128 表示引用文件损坏，退 0 表示符号引用存在但目标分支缺失或损坏；\n'
+     '        # 2) show-ref 在引用存在但对象缺失时报 bad ref；只有精确报 "\'<ref>\' - not a valid ref" 且非符号引用才判 BAD_REV。\n'
      '        sym_rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", ref, ok=(0, 1))\n'
-     '        rev_rc, rev_out = git(gitdir, b"rev-parse", b"--symbolic-full-name", b"--verify", b"--quiet",\n'
-     '                              b"--end-of-options", ref, ok=(0, 1))\n'
-     '        resolved = rev_out.rstrip(b"\\n")\n'
-     '        if rev_rc == 0 and (resolved.startswith(b"refs/") if sym_rc == 0 else resolved == ref):\n'
-     '            raise Fault("GIT", ref, "引用指向缺失对象或仓库损坏")\n'
+     '        if sym_rc == 0 or err.strip() != b"fatal: \'%s\' - not a valid ref" % ref:\n'
+     '            raise Fault("GIT", ref, "引用指向缺失对象、符号引用失效或仓库损坏")\n'
      '        raise Fault("BAD_REV", orig, "解析不出提交")',
      '    _, out = git(gitdir, b"for-each-ref", b"--format=%(objectname)", b"--", ref)\n'
      '    if not out:\n'

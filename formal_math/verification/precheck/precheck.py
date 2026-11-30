@@ -51,9 +51,9 @@ OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 FULL_OID = re.compile(rb"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
 ENTRY = re.compile(rb"([0-7]{1,6}) ([^\0/]+)\0")
 HFS_IGNORABLE = frozenset({
-    0x00AD, 0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180E,
-    0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
-    0x206A, 0x206B, 0x206C, 0x206D, 0x206E, 0x206F, 0x3164, 0xFEFF, 0xFFA0,
+    0x200C, 0x200D, 0x200E, 0x200F,
+    0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
+    0x206A, 0x206B, 0x206C, 0x206D, 0x206E, 0x206F, 0xFEFF,
 })
 GIT_ENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "GIT_NO_REPLACE_OBJECTS": "1",
            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_GRAFT_FILE": os.devnull,
@@ -99,13 +99,23 @@ def git_argv(gitdir, *args, ok=(0,)):
     return argv, limited
 
 
-def git(gitdir, *args, ok=(0,), data=b"", prefix=None):
+def git(gitdir, *args, ok=(0,), data=b"", prefix=None, capture_err=False):
     """git 的标准错误原样透传；退出码不在 ok 内即运行故障。"""
     argv, limited = git_argv(gitdir, *args, ok=ok)
+    err = b""
     try:
         if prefix is None:
-            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE)
+            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE if capture_err else None)
             out = p.stdout
+            if capture_err:
+                err = p.stderr
+                if err:
+                    try:
+                        sys.stderr.buffer.write(err)
+                        sys.stderr.buffer.flush()
+                    except OSError:
+                        pass
         else:
             # 取提交首行；余下提交内容不落入内存，只排空管道并查 Git 状态。
             with subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as p:
@@ -119,7 +129,7 @@ def git(gitdir, *args, ok=(0,), data=b"", prefix=None):
     rc = 1 if limited and 1 in ok and p.returncode == 42 else p.returncode
     if rc not in ok:
         raise Fault("GIT", args[0], "git 退出 %d" % p.returncode)
-    return rc, out
+    return (rc, out, err) if capture_err else (rc, out)
 
 
 def require_git():
@@ -129,10 +139,11 @@ def require_git():
 
 
 def resolve_git_dir(repo):
-    """显式定位并核验独立的 Git 目录路径；所有后续命令以 --git-dir 绑定，彻底禁用向上发现外层仓库。"""
+    """按文件系统真实路径定位并核验独立的 Git 目录；所有后续命令以 --git-dir 绑定，彻底禁用向上发现外层仓库。"""
     if not os.path.isdir(repo):
         raise Fault("GIT", repo, "仓库路径不存在或不是目录")
-    dotgit = os.path.join(repo, b".git")
+    repo_real = os.path.realpath(repo)
+    dotgit = os.path.join(repo_real, b".git")
     if os.path.isdir(dotgit):
         gitdir = dotgit
     elif os.path.isfile(dotgit):
@@ -146,12 +157,12 @@ def resolve_git_dir(repo):
         target = raw[8:].rstrip(b"\r\n")
         if not target or b"\n" in target or b"\r" in target or b"\x00" in target:
             raise Fault("GIT", dotgit, "gitfile 目标路径无效")
-        gitdir = target if os.path.isabs(target) else os.path.join(repo, target)
-    elif os.path.isfile(os.path.join(repo, b"HEAD")) and os.path.isdir(os.path.join(repo, b"objects")):
-        gitdir = repo
+        gitdir = target if os.path.isabs(target) else os.path.join(repo_real, target)
+    elif os.path.isfile(os.path.join(repo_real, b"HEAD")) and os.path.isdir(os.path.join(repo_real, b"objects")):
+        gitdir = repo_real
     else:
         raise Fault("GIT", repo, "参数不是独立的 Git 工作树根或裸仓库")
-    gitdir = os.path.abspath(gitdir)
+    gitdir = os.path.realpath(gitdir)
     if not os.path.isdir(gitdir):
         raise Fault("GIT", gitdir, "Git 目录不存在或不是目录")
     git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
@@ -160,19 +171,18 @@ def resolve_git_dir(repo):
 
 def lookup_ref(gitdir, ref, orig):
     """按精确引用名查询单条对象名（show-ref --verify --hash 不做前缀展开，也不解引用附注标签）。"""
-    rc, out = git(gitdir, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128))
+    rc, out, err = git(gitdir, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128), capture_err=True)
     if rc:
         # 先核对引用名语法：非法引用名属于调用方参数错（BAD_REV），不是仓库损坏（GIT）。
         cf_rc, _ = git(None, b"check-ref-format", ref, ok=(0, 1))
         if cf_rc:
             raise Fault("BAD_REV", orig, "解析不出提交")
-        # 合法引用名经 show-ref 退 128 只能是引用不存在、引用文件损坏或目标对象缺失；两条 O(1) 单引用查询精确区分，不做前缀枚举。
+        # 仅凭 O(1) 单引用接口区分缺失与损坏，不调用 rev-parse 或 for-each-ref：
+        # 1) symbolic-ref --quiet 退 128 表示引用文件损坏，退 0 表示符号引用存在但目标分支缺失或损坏；
+        # 2) show-ref 在引用存在但对象缺失时报 bad ref；只有精确报 "'<ref>' - not a valid ref" 且非符号引用才判 BAD_REV。
         sym_rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", ref, ok=(0, 1))
-        rev_rc, rev_out = git(gitdir, b"rev-parse", b"--symbolic-full-name", b"--verify", b"--quiet",
-                              b"--end-of-options", ref, ok=(0, 1))
-        resolved = rev_out.rstrip(b"\n")
-        if rev_rc == 0 and (resolved.startswith(b"refs/") if sym_rc == 0 else resolved == ref):
-            raise Fault("GIT", ref, "引用指向缺失对象或仓库损坏")
+        if sym_rc == 0 or err.strip() != b"fatal: '%s' - not a valid ref" % ref:
+            raise Fault("GIT", ref, "引用指向缺失对象、符号引用失效或仓库损坏")
         raise Fault("BAD_REV", orig, "解析不出提交")
     if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]):
         raise Fault("GIT", b"show-ref", "引用输出无法解读")
