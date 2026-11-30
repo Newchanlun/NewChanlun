@@ -586,14 +586,39 @@ def build(tmp):
     git(repo.path, "update-ref", "refs/heads/prefix-only/child", green)
     # 根树中的非受管目录条目指向 blob 时仍应报 TREE_FORM，且不读非受管子树正文。
     repo.bad_root_dir = repo.commit(apply(BASE, root_edit(b"rust", (b"40000", b"not a tree\n"))), base)
-    # 根树中含 Git 保留路径名（. / .. / .git / .GIT）且未改受管路径：候选报 TREE_FORM，基线报 BASE_FORM。
+    # 根树中含 Git 保留路径名（. / .. / .git 及其大小写/NTFS/HFS+ 变体）且未改受管路径：候选报 TREE_FORM，基线报 BASE_FORM。
     repo.reserved_roots = {
         name: repo.commit(apply(BASE, {name: X}), base)
-        for name in (b".", b"..", b".git", b".GIT")
+        for name in (b".", b"..", b".git", b".GIT", b".git.", b".git ", b".git::$DATA",
+                     b"GIT~1", ".g\u200cit".encode("utf-8"))
     }
     repo.reserved_base_head = repo.commit(apply(BASE, {}), repo.reserved_roots[b".git"])
+    repo.reserved_dot_base_head = repo.commit(apply(BASE, {}), repo.reserved_roots[b".git."])
     repo.nongit = os.path.join(os.path.dirname(repo.path), b"not-a-git-repo")
     os.makedirs(repo.nongit)
+    # 位于合法仓库内部的非仓库子目录（含无 .git 与空伪 .git 两种）：严禁 git -C 静默向上发现外层仓库。
+    repo.nested_subdir = os.path.join(repo.path, b"nested-nonrepo")
+    os.makedirs(repo.nested_subdir)
+    repo.nested_fake_git = os.path.join(repo.path, b"nested-fake-git")
+    os.makedirs(os.path.join(repo.nested_fake_git, b".git"))
+    # 含冒号路径会截断 GIT_CEILING_DIRECTORIES 分隔符；须靠工作树根/裸仓库显式判定独立挡住向上发现。
+    colon_repo = os.path.join(os.path.dirname(repo.path), b"colon:repo")
+    shutil.copytree(repo.path, colon_repo)
+    repo.nested_colon_subdir = os.path.join(colon_repo, b"sub")
+    os.makedirs(repo.nested_colon_subdir)
+    # 裸仓库本身应合法可用，而其子目录 objects 不应向上发现外层裸仓库。
+    repo.bare = os.path.join(os.path.dirname(repo.path), b"bare.git")
+    git(os.path.dirname(repo.path), "clone", "--bare", "-q", repo.path.decode(), repo.bare.decode())
+    # 引用存在但目标对象缺失（悬空引用 / 悬空分离 HEAD）：必须报 GIT 仓库故障，不得误报 BAD_REV。
+    repo.dangling_repo = os.path.join(os.path.dirname(repo.path), b"dangling-repo")
+    shutil.copytree(repo.path, repo.dangling_repo)
+    os.makedirs(os.path.join(repo.dangling_repo, b".git/refs/heads"), exist_ok=True)
+    with open(os.path.join(repo.dangling_repo, b".git/refs/heads/dangling-ref"), "wb") as f:
+        f.write(b"1" * 40 + b"\n")
+    repo.dangling_detached = os.path.join(os.path.dirname(repo.path), b"dangling-detached")
+    shutil.copytree(repo.path, repo.dangling_detached)
+    with open(os.path.join(repo.dangling_detached, b".git/HEAD"), "wb") as f:
+        f.write(b"1" * 40 + b"\n")
     repo.corrupt = os.path.join(os.path.dirname(repo.path), b"corrupt")
     shutil.copytree(repo.path, repo.corrupt)
     tree = git(repo.corrupt, "rev-parse", green + "^{tree}").strip().decode()
@@ -792,8 +817,8 @@ if "merge-base" in argv:
     repo.pruned_and_missing = repo.commit(
         apply(BASE, {long_seg_dir + b"/Inner/x.lean": X, F + b"verification/zzz/missing": (b"40000", MISSING)}), base)
     repo.no_for_each_ref = git_fixture(tmp, "no-for-each-ref", """\
-if "for-each-ref" in argv:
-    sys.exit("for-each-ref must not be used for exact single-ref lookup")
+if "for-each-ref" in argv and "--count=1" not in argv:
+    sys.exit("unbounded for-each-ref must not be used for exact single-ref lookup")
 """)
     chain_cur = base
     for step in range(6):
@@ -1011,10 +1036,13 @@ assert len(res) == len(oids)
            run(script, [r, base, "refs/heads/prefix-only/child", "proof/x"], env=repo.no_for_each_ref),
            0, set())
     for rname, rhead in repo.reserved_roots.items():
-        expect("R37 候选根树含 Git 保留名 " + rname.decode(),
+        expect("R37 候选根树含 Git 保留名 " + rname.decode("utf-8", "replace"),
                run(script, [r, base, rhead, "main"]), 1, {"TREE_FORM"})
     expect("R37 基线根树含 Git 保留名 .git 报 BASE_FORM",
            run(script, [r, repo.reserved_roots[b".git"], repo.reserved_base_head, "main"]),
+           2, {"BASE_FORM"})
+    expect("R38 基线根树含 Git 保留名变体 .git. 报 BASE_FORM",
+           run(script, [r, repo.reserved_roots[b".git."], repo.reserved_dot_base_head, "main"]),
            2, {"BASE_FORM"})
     fan_harness = ("import runpy, sys; main = runpy.run_path(sys.argv[1])['main']; "
                    "main.__globals__['MAX_ANCESTOR_COMMITS'] = 3; raise SystemExit(main(sys.argv[1:]))")
@@ -1026,6 +1054,22 @@ assert len(res) == len(oids)
            run(script, [repo.nongit, "refs/heads/test-base", "refs/heads/test-base", "proof/x"]), 2, {"GIT"})
     expect("R37 非仓库目录时 HEAD 报 GIT 而非 BAD_REV",
            run(script, [repo.nongit, "HEAD", "HEAD", "proof/x"]), 2, {"GIT"})
+    expect("R38 外层仓库内的非仓库子目录不得向上发现外层仓库（SHA）",
+           run(script, [repo.nested_subdir, base, green, "proof/x"]), 2, {"GIT"})
+    expect("R38 外层仓库内的非仓库子目录不得向上发现外层仓库（HEAD）",
+           run(script, [repo.nested_subdir, "refs/heads/test-base", "HEAD", "proof/x"]), 2, {"GIT"})
+    expect("R38 外层仓库内含伪空 .git 的子目录不得向上发现外层仓库",
+           run(script, [repo.nested_fake_git, base, green, "proof/x"]), 2, {"GIT"})
+    expect("R38 含冒号路径的外层仓库子目录不得向上发现外层仓库",
+           run(script, [repo.nested_colon_subdir, base, green, "proof/x"]), 2, {"GIT"})
+    expect("R38 裸仓库本身正常可用",
+           run(script, [repo.bare, base, green, "proof/x"]), 0, set())
+    expect("R38 裸仓库子目录 objects 不得向上发现裸仓库",
+           run(script, [os.path.join(repo.bare, b"objects"), base, green, "proof/x"]), 2, {"GIT"})
+    expect("R38 引用存在但目标对象缺失报 GIT 而非 BAD_REV",
+           run(script, [repo.dangling_repo, base, "refs/heads/dangling-ref", "proof/x"]), 2, {"GIT"})
+    expect("R38 分离 HEAD 指向缺失对象报 GIT 而非 BAD_REV",
+           run(script, [repo.dangling_detached, base, "HEAD", "proof/x"]), 2, {"GIT"})
     got = run(script, [repo.head_tag_branch, base, "HEAD", "proof/x"])
     expect("R31 分支 HEAD 不受 refs/tags/HEAD 劫持", got, 0, set(),
            got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode())
@@ -1263,18 +1307,46 @@ MUTANTS = [
     ("R18 去掉累计祖先提交数上限", "if len(seen) >= MAX_ANCESTOR_COMMITS:", "if False:"),
     ("R18 去掉累计祖先提交字节上限", "if total_bytes > MAX_ANCESTOR_BYTES:", "if False:"),
     ("R37 允许已读树含 Git 保留名 . / .. / .git",
-     'if name in (b".", b"..") or name.lower() == b".git":', "if False:"),
-    ("R37 完整引用查询把仓库故障误报为 BAD_REV",
-     '        # show-ref 在仓库不可访问与引用不存在时均退 128；用零输入 cat-file 区分仓库故障与缺失引用。\n'
-     '        git(repo, b"cat-file", OBJECT_METADATA)\n', ""),
+     'if is_reserved_git_name(name):', "if False:"),
+    ("R38 只查字面 .git 漏掉 .git. 等变体",
+     '    base = name.split(b":", 1)[0].rstrip(b". ").lower()\n'
+     '    if base == b".git" or GIT_SHORT_DOTGIT.fullmatch(base):\n'
+     '        return True\n'
+     '    try:\n'
+     '        cleaned = "".join(c for c in name.decode("utf-8") if ord(c) not in HFS_IGNORABLE)\n'
+     '    except UnicodeDecodeError:\n'
+     '        return False\n'
+     '    hfs_base = cleaned.split(":", 1)[0].rstrip(". ").lower()\n'
+     '    return hfs_base == ".git" or bool(GIT_SHORT_DOTGIT.fullmatch(hfs_base.encode("ascii", "ignore"))) and hfs_base.isascii()',
+     '    return name.lower() == b".git"'),
+    ("R38 不设仓库边界允许向上发现外层仓库",
+     '    if not ceilings:\n        return GIT_ENV\n    return {**GIT_ENV, "GIT_CEILING_DIRECTORIES": os.fsencode(os.pathsep).join(ceilings)}',
+     '    return GIT_ENV'),
+    ("R38 不校验参数目录是独立工作树根或裸仓库",
+     '    if not os.path.isdir(repo) or not (\n'
+     '            os.path.exists(os.path.join(repo, b".git")) or\n'
+     '            (os.path.isfile(os.path.join(repo, b"HEAD")) and os.path.isdir(os.path.join(repo, b"objects")))):\n'
+     '        raise Fault("GIT", repo, "参数不是独立的 Git 工作树根或裸仓库")',
+     '    pass'),
+    ("R38 悬空引用（引用存在但目标对象缺失）误报为 BAD_REV",
+     '        _, probe = git(repo, b"for-each-ref", b"--count=1", b"--format=%(objectname) %(refname)", b"--", ref)\n'
+     '        for line in probe.splitlines():\n'
+     '            _, sep, found_ref = line.partition(b" ")\n'
+     '            if sep and found_ref == ref:\n'
+     '                raise Fault("GIT", ref, "引用指向缺失对象或仓库损坏")\n', ""),
     ("R8 Git 不设 packedGitLimit", 'b"-c", b"core.packedGitLimit=256m", ', ""),
     ("R8 完整引用解引用附注标签", 'b"show-ref", b"--verify", b"--hash", b"--", ref',
      'b"show-ref", b"--verify", b"--hash", b"--dereference", b"--", ref'),
-    ("R36 单引用查询退化为前缀匹配 for-each-ref",
+    ("R36 单引用查询退化为无界前缀匹配 for-each-ref",
      '    rc, out = git(repo, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128))\n'
      '    if rc:\n'
-     '        # show-ref 在仓库不可访问与引用不存在时均退 128；用零输入 cat-file 区分仓库故障与缺失引用。\n'
-     '        git(repo, b"cat-file", OBJECT_METADATA)\n'
+     '        # show-ref 退 128 可能是引用不存在，也可能是引用存在但目标对象缺失或仓库损坏；\n'
+     '        # 用 --count=1 恒定条数复查该引用是否存在，存在则按仓库故障报 GIT，不存在才报 BAD_REV。\n'
+     '        _, probe = git(repo, b"for-each-ref", b"--count=1", b"--format=%(objectname) %(refname)", b"--", ref)\n'
+     '        for line in probe.splitlines():\n'
+     '            _, sep, found_ref = line.partition(b" ")\n'
+     '            if sep and found_ref == ref:\n'
+     '                raise Fault("GIT", ref, "引用指向缺失对象或仓库损坏")\n'
      '        raise Fault("BAD_REV", orig, "解析不出提交")',
      '    _, out = git(repo, b"for-each-ref", b"--format=%(objectname)", b"--", ref)\n'
      '    if not out:\n'

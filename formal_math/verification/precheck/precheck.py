@@ -50,6 +50,12 @@ MODULE = re.compile(rb"[A-Za-z][A-Za-z0-9_]*")
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 FULL_OID = re.compile(rb"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
 ENTRY = re.compile(rb"([0-7]{1,6}) ([^\0/]+)\0")
+GIT_SHORT_DOTGIT = re.compile(rb"git~[0-9]+")
+HFS_IGNORABLE = frozenset({
+    0x00AD, 0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180E,
+    0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
+    0x206A, 0x206B, 0x206C, 0x206D, 0x206E, 0x206F, 0x3164, 0xFEFF, 0xFFA0,
+})
 GIT_ENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "GIT_NO_REPLACE_OBJECTS": "1",
            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_GRAFT_FILE": os.devnull,
            "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1",
@@ -94,16 +100,30 @@ def git_argv(repo, *args, ok=(0,)):
     return argv, limited
 
 
+def git_env(repo):
+    if repo is None:
+        return GIT_ENV
+    ceilings = []
+    for candidate in (os.path.abspath(repo), os.path.realpath(repo)):
+        parent = os.path.dirname(candidate)
+        if parent and parent != candidate and parent not in ceilings:
+            ceilings.append(parent)
+    if not ceilings:
+        return GIT_ENV
+    return {**GIT_ENV, "GIT_CEILING_DIRECTORIES": os.fsencode(os.pathsep).join(ceilings)}
+
+
 def git(repo, *args, ok=(0,), data=b"", prefix=None):
     """git 的标准错误原样透传；退出码不在 ok 内即运行故障。"""
     argv, limited = git_argv(repo, *args, ok=ok)
+    env = git_env(repo)
     try:
         if prefix is None:
-            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE)
+            p = subprocess.run(argv, env=env, input=data, stdout=subprocess.PIPE)
             out = p.stdout
         else:
             # 取提交首行；余下提交内容不落入内存，只排空管道并查 Git 状态。
-            with subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as p:
+            with subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as p:
                 out = p.stdout.read(prefix)
                 while p.stdout.read(65536):
                     pass
@@ -123,12 +143,26 @@ def require_git():
         raise Fault("GIT_VERSION", b"git", "预检要求 Git 2.30.0 或更新版本")
 
 
+def require_repo(repo):
+    """确认参数目录自身就是工作树根或裸仓库（禁止 git -C 静默向上发现外层仓库）。"""
+    if not os.path.isdir(repo) or not (
+            os.path.exists(os.path.join(repo, b".git")) or
+            (os.path.isfile(os.path.join(repo, b"HEAD")) and os.path.isdir(os.path.join(repo, b"objects")))):
+        raise Fault("GIT", repo, "参数不是独立的 Git 工作树根或裸仓库")
+    git(repo, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
+
+
 def lookup_ref(repo, ref, orig):
     """按精确引用名查询单条对象名（show-ref --verify --hash 不做前缀展开，也不解引用附注标签）。"""
     rc, out = git(repo, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128))
     if rc:
-        # show-ref 在仓库不可访问与引用不存在时均退 128；用零输入 cat-file 区分仓库故障与缺失引用。
-        git(repo, b"cat-file", OBJECT_METADATA)
+        # show-ref 退 128 可能是引用不存在，也可能是引用存在但目标对象缺失或仓库损坏；
+        # 用 --count=1 恒定条数复查该引用是否存在，存在则按仓库故障报 GIT，不存在才报 BAD_REV。
+        _, probe = git(repo, b"for-each-ref", b"--count=1", b"--format=%(objectname) %(refname)", b"--", ref)
+        for line in probe.splitlines():
+            _, sep, found_ref = line.partition(b" ")
+            if sep and found_ref == ref:
+                raise Fault("GIT", ref, "引用指向缺失对象或仓库损坏")
         raise Fault("BAD_REV", orig, "解析不出提交")
     if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]):
         raise Fault("GIT", b"show-ref", "引用输出无法解读")
@@ -147,7 +181,12 @@ def resolve(repo, rev):
             if not target.startswith(b"refs/"):
                 raise Fault("BAD_REV", rev, "解析不出提交")
             return lookup_ref(repo, target, rev)
-        return lookup_ref(repo, b"HEAD", rev)
+        rc, out = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))
+        if rc:
+            raise Fault("GIT", b"HEAD", "分离 HEAD 指向缺失对象或仓库损坏")
+        if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]):
+            raise Fault("GIT", b"show-ref", "引用输出无法解读")
+        return out[:-1]
     if rev.startswith(b"refs/"):
         return lookup_ref(repo, rev, rev)
     if FULL_OID.fullmatch(rev):
@@ -201,7 +240,7 @@ class CatFileStream:
         if self.proc is None:
             argv, _ = git_argv(self.repo, b"cat-file", self.mode)
             try:
-                self.proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+                self.proc = subprocess.Popen(argv, env=git_env(self.repo), stdin=subprocess.PIPE, stdout=subprocess.PIPE)
             except OSError as e:
                 raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
         return self.proc
@@ -400,6 +439,21 @@ def tree_bodies(repo, level, red, budget):
         yield from read_trees(repo, paths, sizes)
 
 
+def is_reserved_git_name(name):
+    """按 Git fsck 语义识别保留路径名：.、..，以及大小写/NTFS 尾点尾空格/数据流/8.3 短名/HFS+ 不可见字符的 .git 变体。"""
+    if name in (b".", b".."):
+        return True
+    base = name.split(b":", 1)[0].rstrip(b". ").lower()
+    if base == b".git" or GIT_SHORT_DOTGIT.fullmatch(base):
+        return True
+    try:
+        cleaned = "".join(c for c in name.decode("utf-8") if ord(c) not in HFS_IGNORABLE)
+    except UnicodeDecodeError:
+        return False
+    hfs_base = cleaned.split(":", 1)[0].rstrip(". ").lower()
+    return hfs_base == ".git" or bool(GIT_SHORT_DOTGIT.fullmatch(hfs_base.encode("ascii", "ignore"))) and hfs_base.isascii()
+
+
 def managed(path):
     return path == FM_ROOT or path.startswith(FM) or path in OUTSIDE or path in ANCESTORS
 
@@ -428,7 +482,7 @@ def inventory(repo, commit, red, budget, *, prune_long=False):
                     red("TREE_FORM", sub, "同一目录里条目名重复或未按 git 顺序排列")
                 names.add(name)
                 last = max(last, key)
-                if name in (b".", b"..") or name.lower() == b".git":
+                if is_reserved_git_name(name):
                     red("TREE_FORM", sub, "树条目使用了 Git 保留名字")
                     continue
                 exact = MANAGED_CASE.get(sub.lower())
@@ -534,6 +588,7 @@ def shape(tree, red, pruned=()):
 
 def check(repo, base, head, branch, approved, red):
     require_git()
+    require_repo(repo)
     base, head = resolve(repo, base), resolve(repo, head)
     check_commits(repo, [base, head], bad_kind="BAD_REV")
     if not is_ancestor(repo, base, head):
