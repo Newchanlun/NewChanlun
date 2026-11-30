@@ -1,6 +1,6 @@
 ---
 name: pstack-technical-writing
-description: "结构技术写作标准：当用户要求按技术写作标准/规范重写、改写或审阅 README、ADR、spec、Issue、PR 描述等技术文档的结构与技术表达时，必须首选使用本 Skill——按文档类型（Diátaxis）、读者任务（Google 开发者风格）、句子载重（STE）与可验证事实（真实符号/路径/命令/计数）组织内容，改进技术文档的结构与清晰度。"
+description: "起草、改写、审阅或多轮修订中文 README、ADR、spec、教义正本、Issue、PR 描述等技术文档时，必须首选启用本 Skill，包括代理自主起草与审阅返修。按文档类型（Diátaxis）、读者任务（Google 开发者风格）、句子载重（STE）与可验证事实（真实符号、路径、命令、计数）组织内容。"
 license: MIT
 metadata:
   upstream-repo: cursor/plugins
