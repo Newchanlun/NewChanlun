@@ -2567,10 +2567,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..88dd00b 100644
+index e69de29..0e27126 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,2227 @@
+@@ -0,0 +1,2321 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -2602,9 +2602,12 @@ index e69de29..88dd00b 100644
 +	"testing"
 +	"time"
 +
++	"github.com/gin-gonic/gin"
++	"github.com/router-for-me/CLIProxyAPI/v8/internal/api/middleware"
 +	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginhost"
 +	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 +	runtimeexecutor "github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor"
++	openai "github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers/openai"
 +	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 +	coreexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 +	"github.com/router-for-me/CLIProxyAPI/v8/sdk/preflightreceipt"
@@ -4347,6 +4350,97 @@ index e69de29..88dd00b 100644
 +							t.Fatalf("%s: trailing [DONE] overwrote or dropped held response.completed: %s", tc.name, bw.Body.String())
 +						}
 +					}
++				break
++				}
++			})
++		}
++
++		// Astra P1 (PR #2280 R160): pause AFTER OpenAIResponsesAPIHandler.Responses returns
++		// (CompleteFlush(true) already succeeded) and BEFORE PreflightReceipt middleware runs
++		// FinishHandler: SealReview MUST still see 409 in_flight during the gap, and a plugin
++		// snapshot reload during that gap MUST taint the launch before FinishHandler drops
++		// inFlight so SealReview returns 409 rejected.
++		for _, tcGap := range []struct {
++			name       string
++			multiChunk bool
++			launch     string
++			session    string
++		}{
++			{
++				name:       "single-chunk-post-flush-before-finish-handler-plugin-reload",
++				multiChunk: false,
++				launch:     "review-12345678-1234-4234-8234-123456789b06",
++				session:    "019d0000-0000-7000-8000-000000000b06",
++			},
++			{
++				name:       "multi-chunk-post-flush-before-finish-handler-plugin-reload",
++				multiChunk: true,
++				launch:     "review-12345678-1234-4234-8234-123456789b07",
++				session:    "019d0000-0000-7000-8000-000000000b07",
++			},
++		} {
++			t.Run(tcGap.name, func(t *testing.T) {
++				multiChunkMode.Store(tcGap.multiChunk)
++				enteredGap := make(chan struct{})
++				releaseGap := make(chan struct{})
++				gapEngine := gin.New()
++				gapEngine.Use(AuthMiddleware(srv.accessManager))
++				gapEngine.Use(middleware.PreflightReceipt())
++				gapEngine.Use(func(c *gin.Context) {
++					c.Next()
++					close(enteredGap)
++					<-releaseGap
++				})
++				respHandler := openai.NewOpenAIResponsesAPIHandler(srv.handlers)
++				respHandler.AccessManager = srv.accessManager
++				gapEngine.POST("/v1/responses", respHandler.Responses)
++
++				rec := newDeadlineRecorder()
++				req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"r161-gap"}`))
++				req.Header.Set("Authorization", "Bearer test-key")
++				req.Header.Set("Content-Type", "application/json")
++				req.Header.Set(preflightreceipt.ReviewHeader, tcGap.launch)
++				req.Header.Set("Session-Id", tcGap.session)
++				done := make(chan struct{})
++				go func() {
++					defer close(done)
++					gapEngine.ServeHTTP(rec, req)
++				}()
++				select {
++				case <-enteredGap:
++				case <-time.After(5 * time.Second):
++					close(releaseGap)
++					<-done
++					t.Fatalf("%s: never reached post-flush pre-FinishHandler gap", tcGap.name)
++				}
++				if !strings.Contains(rec.Body.String(), `"type":"response.completed"`) {
++					close(releaseGap)
++					<-done
++					t.Fatalf("%s: response.completed not flushed before gap: %s", tcGap.name, rec.Body.String())
++				}
++				// Barrier MUST still hold in_flight after flush succeeded until FinishHandler runs.
++				gapSeal := seal(tcGap.launch, tcGap.session)
++				if gapSeal.Code != http.StatusConflict || !strings.Contains(gapSeal.Body.String(), "in_flight") {
++					close(releaseGap)
++					<-done
++					t.Fatalf("%s: SealReview in post-flush pre-FinishHandler gap = %d %s, want 409 in_flight", tcGap.name, gapSeal.Code, gapSeal.Body.String())
++				}
++				// Mutate plugin snapshot during the post-flush gap before FinishHandler executes.
++				ph.ApplyConfig(context.Background(), srv.cfg)
++				close(releaseGap)
++				<-done
++
++				dl := time.Now().Add(3 * time.Second)
++				for {
++					afterGap := seal(tcGap.launch, tcGap.session)
++					if afterGap.Code == http.StatusConflict && strings.Contains(afterGap.Body.String(), "in_flight") && time.Now().Before(dl) {
++						time.Sleep(10 * time.Millisecond)
++						continue
++					}
++					if afterGap.Code != http.StatusConflict || !strings.Contains(afterGap.Body.String(), "rejected") {
++						t.Fatalf("%s: SealReview after FinishHandler saw plugin reload = %d %s, want 409 rejected", tcGap.name, afterGap.Code, afterGap.Body.String())
++					}
++					waitReceipt(t, tcGap.launch, func(r preflightreceipt.ReviewReceipt) bool { return r.Tainted && !r.Complete && !r.Sealed })
 +					break
 +				}
 +			})
@@ -8172,7 +8266,7 @@ index e04fe3b..b25b42a 100644
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, allowImageModel, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/openai/openai_responses_handlers.go b/sdk/api/handlers/openai/openai_responses_handlers.go
-index 0dd4aea..2e339c0 100644
+index 0dd4aea..c63e3f7 100644
 --- a/sdk/api/handlers/openai/openai_responses_handlers.go
 +++ b/sdk/api/handlers/openai/openai_responses_handlers.go
 @@ -29,6 +29,7 @@ import (
@@ -8276,7 +8370,7 @@ index 0dd4aea..2e339c0 100644
 +		}
 +		flushOK := false
 +		defer func() {
-+			flushLease.Release(flushOK)
++			flushLease.CompleteFlush(flushOK)
 +		}()
 +		if c.Request.Context().Err() != nil {
 +			return
@@ -8374,7 +8468,7 @@ index 0dd4aea..2e339c0 100644
 +		}
 +		flushOK := false
 +		defer func() {
-+			flushLease.Release(flushOK)
++			flushLease.CompleteFlush(flushOK)
 +		}()
 +		if c.Request.Context().Err() != nil {
 +			return
@@ -12015,10 +12109,10 @@ index 0000000..ffbb01b
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..6313709 100644
+index e69de29..e6af3f1 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,19982 @@
+@@ -0,0 +1,20000 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -26333,13 +26427,31 @@ index e69de29..6313709 100644
 +// after CommitBeforeTerminalFlush has durably persisted the turn on disk, until the HTTP
 +// handler confirms response.completed was written and flushed downstream.
 +type TerminalFlushLease struct {
-+	c         *Collector
-+	job       *reviewFinalizeJob
-+	entry     *reviewEntry
-+	holdsSlot bool
-+	turnCtx   context.Context
-+	deadline  time.Time
-+	released  atomic.Bool
++	c              *Collector
++	job            *reviewFinalizeJob
++	entry          *reviewEntry
++	holdsSlot      bool
++	turnCtx        context.Context
++	deadline       time.Time
++	flushSucceeded atomic.Bool
++	released       atomic.Bool
++}
++
++// CompleteFlush records the outcome of writing and flushing the held response.completed
++// frame downstream. On failure (ok == false), it immediately taints and releases the
++// barrier via Release(false). On success (ok == true), it records flushSucceeded=true
++// while keeping entry.inFlight held so the enclosing HTTP middleware's FinishHandler
++// runs the final deadline and evidence-guard (plugin snapshot) verification within the
++// SAME seal barrier before dropping inFlight.
++func (l *TerminalFlushLease) CompleteFlush(ok bool) {
++	if l == nil {
++		return
++	}
++	if !ok {
++		l.Release(false)
++		return
++	}
++	l.flushSucceeded.Store(true)
 +}
 +
 +// SetEvidenceGuard registers a runtime invariant check (such as plugin snapshot stability)
@@ -26518,7 +26630,7 @@ index e69de29..6313709 100644
 +	pendingLease := c.pendingFlushLease
 +	c.mu.Unlock()
 +	if pendingLease != nil {
-+		pendingLease.Release(success)
++		pendingLease.Release(success && pendingLease.flushSucceeded.Load())
 +		return
 +	}
 +	if alreadyDone {
