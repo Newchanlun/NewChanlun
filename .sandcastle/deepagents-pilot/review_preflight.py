@@ -2652,6 +2652,7 @@ def _round_trip_http(
             saw_unkeyed_pending_item = False
             unkeyed_audio_open: set[tuple[int, str]] = set()
             unkeyed_audio_done: set[tuple[int, str]] = set()
+            seen_done_audio_cidxs: set[int] = set()
             unkeyed_finalized_items: list[tuple[str, str | None]] = []
             unkeyed_done_call_ids: set[str] = set()
             unkeyed_pending_call_ids: set[str] = set()
@@ -3059,6 +3060,13 @@ def _round_trip_http(
                                                     or len(seen_done_idx) != max_output_index + 1
                                                 ):
                                                     detail = "response.completed 空或缺失 output 存在索引缺口或未交付项"
+                                            if detail is None and unkeyed_audio_done:
+                                                for _uk_cidx, _ in unkeyed_audio_done:
+                                                    if (_uk_cidx >= 0 and _uk_cidx not in seen_done_audio_cidxs) or (
+                                                        _uk_cidx < 0 and not seen_done_audio_cidxs
+                                                    ):
+                                                        detail = "response.completed 终态输出缺少无键音频对应的 output_audio 分片"
+                                                        break
                                         elif any(
                                             _output_item_has_failure(it, require_completed=True)
                                             for it in raw_output
@@ -3193,6 +3201,23 @@ def _round_trip_http(
                                                 idx_to_item_id,
                                             ) is None:
                                                 detail = "response.completed.output 遗漏已完成输出项"
+                                            if detail is None and unkeyed_audio_done:
+                                                output_audio_cidxs = {
+                                                    _ac_idx
+                                                    for _it in raw_output
+                                                    if isinstance(_it, dict)
+                                                    and _it.get("type") == "message"
+                                                    and _it.get("role") == "assistant"
+                                                    and isinstance(_it.get("content"), list)
+                                                    for _ac_idx, _ac_part in enumerate(_it["content"])
+                                                    if isinstance(_ac_part, dict) and _ac_part.get("type") == "output_audio"
+                                                }
+                                                for _uk_cidx, _ in unkeyed_audio_done:
+                                                    if (_uk_cidx >= 0 and _uk_cidx not in output_audio_cidxs) or (
+                                                        _uk_cidx < 0 and not output_audio_cidxs
+                                                    ):
+                                                        detail = "response.completed 终态输出缺少无键音频对应的 output_audio 分片"
+                                                        break
                                     if detail is None and (
                                         pending_item_ids
                                         or pending_item_indices
@@ -3308,6 +3333,15 @@ def _round_trip_http(
                                     ):
                                         detail = "SSE 输出项 done 内容与流式增量不一致"
                                         break
+                                    if (
+                                        ev_item.get("type") == "message"
+                                        and ev_item.get("role") == "assistant"
+                                        and ev_item.get("status") in (None, "completed")
+                                        and isinstance(ev_item.get("content"), list)
+                                    ):
+                                        for _ac_idx, _ac_part in enumerate(ev_item["content"]):
+                                            if isinstance(_ac_part, dict) and _ac_part.get("type") == "output_audio":
+                                                seen_done_audio_cidxs.add(_ac_idx)
                                     already_done = (eff_id is not None and eff_id in done_item_ids) or (
                                         eff_idx is not None and eff_idx in done_item_indices
                                     )

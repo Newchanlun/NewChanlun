@@ -481,10 +481,10 @@ index e69de29..76f0a16 100644
 +}
 diff --git a/internal/api/middleware/preflight_receipt_test.go b/internal/api/middleware/preflight_receipt_test.go
 new file mode 100644
-index 0000000..df511c8
+index 0000000..017aac5
 --- /dev/null
 +++ b/internal/api/middleware/preflight_receipt_test.go
-@@ -0,0 +1,1864 @@
+@@ -0,0 +1,1904 @@
 +package middleware
 +
 +import (
@@ -1959,7 +1959,9 @@ index 0000000..df511c8
 +	deadline time.Time
 +	wake     chan struct{}
 +	err      error
-+	data     []byte
++	data        []byte
++	enteredRead chan struct{}
++	enterOnce   sync.Once
 +}
 +
 +func (b *deadlineAwareSealBody) setDeadline(t time.Time) {
@@ -1973,17 +1975,34 @@ index 0000000..df511c8
 +	}
 +}
 +
-+func (b *deadlineAwareSealBody) Read(p []byte) (int, error) {
-+	if len(b.data) > 0 {
-+		n := copy(p, b.data)
-+		b.data = b.data[n:]
-+		return n, nil
++func (b *deadlineAwareSealBody) setErr(err error) {
++	b.mu.Lock()
++	b.err = err
++	ch := b.wake
++	b.mu.Unlock()
++	select {
++	case ch <- struct{}{}:
++	default:
 +	}
-+	if b.err != nil {
-+		return 0, b.err
++}
++
++func (b *deadlineAwareSealBody) Read(p []byte) (int, error) {
++	if b.enteredRead != nil {
++		b.enterOnce.Do(func() { close(b.enteredRead) })
 +	}
 +	for {
 +		b.mu.Lock()
++		if len(b.data) > 0 {
++			n := copy(p, b.data)
++			b.data = b.data[n:]
++			b.mu.Unlock()
++			return n, nil
++		}
++		if b.err != nil {
++			err := b.err
++			b.mu.Unlock()
++			return 0, err
++		}
 +		dl := b.deadline
 +		b.mu.Unlock()
 +		if !dl.IsZero() {
@@ -2241,15 +2260,21 @@ index 0000000..df511c8
 +		t.Fatalf("malformed launch header status = %d, want 400", recBad.Code)
 +	}
 +
-+	// 2. Saturate all 16 shared seal slots with stalling HTTP/2 body reads; the 17th valid request
-+	//    MUST fail immediately with 503 unavailable without calling Read() on its body.
++	// 2. Saturate all 16 shared seal slots with stalling HTTP/2 body reads; wait deterministically
++	//    until every handler goroutine has entered Body.Read (never polling TryAcquireSealSlot),
++	//    then verify the 17th valid request fails immediately with 503 without calling Body.Read.
 +	const capSlots = 16
 +	bodies := make([]*deadlineAwareSealBody, capSlots)
++	recs := make([]*deadlineBridgedRecorder, capSlots)
 +	var wg sync.WaitGroup
 +	for i := 0; i < capSlots; i++ {
-+		b := &deadlineAwareSealBody{wake: make(chan struct{}, 4)}
++		b := &deadlineAwareSealBody{
++			wake:        make(chan struct{}, 4),
++			enteredRead: make(chan struct{}),
++		}
 +		bodies[i] = b
 +		rec := &deadlineBridgedRecorder{ResponseRecorder: httptest.NewRecorder(), body: b}
++		recs[i] = rec
 +		req := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", b)
 +		req.ProtoMajor = 2
 +		req.ProtoMinor = 0
@@ -2262,33 +2287,22 @@ index 0000000..df511c8
 +			engine.ServeHTTP(w, r)
 +		}(rec, req)
 +	}
-+	// Wait until all 16 slots are occupied (TryAcquireSealSlot returns false).
-+	satDeadline := time.Now().Add(2 * time.Second)
-+	saturated := false
-+	for time.Now().Before(satDeadline) {
-+		if slot, ok := preflightreceipt.TryAcquireSealSlot(); ok {
-+			slot.Release()
-+			time.Sleep(5 * time.Millisecond)
-+			continue
-+		}
-+		saturated = true
-+		break
-+	}
-+	if !saturated {
-+		for _, b := range bodies {
-+			b.mu.Lock()
-+			b.err = io.EOF
-+			b.mu.Unlock()
-+			select {
-+			case b.wake <- struct{}{}:
-+			default:
++	for i, b := range bodies {
++		select {
++		case <-b.enteredRead:
++		case <-time.After(2 * time.Second):
++			for _, ob := range bodies {
++				ob.setErr(io.EOF)
 +			}
++			wg.Wait()
++			t.Fatalf("stalling HTTP/2 seal request %d did not enter Body.Read", i)
 +		}
-+		wg.Wait()
-+		t.Fatalf("16 stalling HTTP/2 seal requests did not saturate shared seal slots")
 +	}
 +
-+	overflowBody := &deadlineAwareSealBody{wake: make(chan struct{}, 2)}
++	overflowBody := &deadlineAwareSealBody{
++		wake:        make(chan struct{}, 2),
++		enteredRead: make(chan struct{}),
++	}
 +	recOverflow := &deadlineBridgedRecorder{ResponseRecorder: httptest.NewRecorder(), body: overflowBody}
 +	reqOverflow := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", overflowBody)
 +	reqOverflow.ProtoMajor = 2
@@ -2309,18 +2323,44 @@ index 0000000..df511c8
 +	if recOverflow.Code != http.StatusServiceUnavailable {
 +		t.Fatalf("17th HTTP/2 seal status = %d, want 503", recOverflow.Code)
 +	}
++	select {
++	case <-overflowBody.enteredRead:
++		t.Fatalf("17th HTTP/2 seal request entered Body.Read despite saturated seal slots")
++	default:
++	}
 +
-+	// Release all 16 stalling requests with EOF and verify all slots return cleanly.
++	// Verify zero-value &SealSlot{} cannot bypass maxConcurrentSeals via SDK WithSealSlot or underflow on Release.
++	zeroSlot := &preflightreceipt.SealSlot{}
++	zeroStatus, _ := preflightreceipt.SealReviewWithDigestContext(
++		preflightreceipt.WithSealSlot(context.Background(), zeroSlot),
++		root,
++		"review-e1470001-2222-4333-8444-555555559998",
++		"019d0000-0000-7000-8000-000000149998",
++	)
++	if zeroStatus != preflightreceipt.SealUnavailable {
++		t.Fatalf("zero-value SealSlot bypassed saturated cap: status=%v, want SealUnavailable", zeroStatus)
++	}
++	zeroSlot.Release()
++	if stolen, ok := preflightreceipt.TryAcquireSealSlot(); ok {
++		stolen.Release()
++		t.Fatalf("zero-value SealSlot.Release() underflowed activeSealTotal while 16 requests were active")
++	}
++
++	// Release all 16 stalling requests with EOF and verify they exit promptly (well before 5s deadline)
++	// with 409 Conflict (not 408 timeout or 503), confirming EOF-driven completion and slot reclamation.
++	releaseStart := time.Now()
 +	for _, b := range bodies {
-+		b.mu.Lock()
-+		b.err = io.EOF
-+		b.mu.Unlock()
-+		select {
-+		case b.wake <- struct{}{}:
-+		default:
-+		}
++		b.setErr(io.EOF)
 +	}
 +	wg.Wait()
++	if elapsed := time.Since(releaseStart); elapsed >= 2*time.Second {
++		t.Fatalf("EOF-released HTTP/2 seal requests took %v (expected prompt exit well before 5s deadline)", elapsed)
++	}
++	for i, rec := range recs {
++		if rec.Code != http.StatusConflict {
++			t.Fatalf("EOF-released HTTP/2 seal request %d status = %d, want 409 Conflict", i, rec.Code)
++		}
++	}
 +
 +	// 3. Verify ownership transfer does not double-count: holding 15 slots leaves 1 slot that
 +	//    still passes through SealReviewReceiptHandler into SealReviewWithDigestContext (409 rejected, not 503).
@@ -11336,10 +11376,10 @@ index 0000000..b20f166
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..daefa13 100644
+index e69de29..37e333b 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,18541 @@
+@@ -0,0 +1,18587 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13140,10 +13180,11 @@ index e69de29..daefa13 100644
 +	reasoningContent          reasoningTextTracker
 +	totalHashStates           int
 +	totalPartEntries int
-+	pendingUnkeyed   int
-+	unkeyedAudioOpen map[audioChannelKey]struct{}
-+	unkeyedAudioDone map[audioChannelKey]struct{}
-+	itemSeqByKey     map[string]int
++	pendingUnkeyed          int
++	unkeyedAudioOpen        map[audioChannelKey]struct{}
++	unkeyedAudioDone        map[audioChannelKey]struct{}
++	seenDoneAudioContentIdx map[int64]struct{}
++	itemSeqByKey            map[string]int
 +	nextItemSeq               int
 +	maxItemSeq                int
 +	maxNonFinalSeq            int
@@ -13201,6 +13242,7 @@ index e69de29..daefa13 100644
 +	t.pendingUnkeyed = 0
 +	t.unkeyedAudioOpen = nil
 +	t.unkeyedAudioDone = nil
++	t.seenDoneAudioContentIdx = nil
 +	t.itemSeqByKey = nil
 +	t.nextItemSeq = 0
 +	t.maxItemSeq = 0
@@ -13956,6 +13998,9 @@ index e69de29..daefa13 100644
 +				return false
 +			}
 +		}
++		if len(t.unkeyedAudioDone) > 0 && !t.unkeyedAudioSatisfied(t.seenDoneAudioContentIdx) {
++			return false
++		}
 +		return true
 +	}
 +	if t.pendingUnkeyed > 0 || len(t.unkeyedAudioOpen) > 0 || len(t.audioOpenByPart) > 0 {
@@ -13963,6 +14008,21 @@ index e69de29..daefa13 100644
 +	}
 +	if t.hasMaxOutputIndex && int64(len(output)) <= t.maxOutputIndex {
 +		return false
++	}
++	if len(t.unkeyedAudioDone) > 0 {
++		outputAudioIdxs := make(map[int64]struct{})
++		for _, item := range output {
++			if item.Type == "message" && item.Role == "assistant" {
++				for cIdx, part := range item.Content {
++					if part.Type == "output_audio" {
++						outputAudioIdxs[int64(cIdx)] = struct{}{}
++					}
++				}
++			}
++		}
++		if !t.unkeyedAudioSatisfied(outputAudioIdxs) {
++			return false
++		}
 +	}
 +	if !t.sawStreamedOutputItem && len(t.pendingItems) == 0 {
 +		return true
@@ -18141,6 +18201,19 @@ index e69de29..daefa13 100644
 +	return false
 +}
 +
++func (t *strictStreamTracker) unkeyedAudioSatisfied(audioIdxs map[int64]struct{}) bool {
++	for ak := range t.unkeyedAudioDone {
++		if ak.contentIdx >= 0 {
++			if _, ok := audioIdxs[ak.contentIdx]; !ok {
++				return false
++			}
++		} else if len(audioIdxs) == 0 {
++			return false
++		}
++	}
++	return true
++}
++
 +func (t *strictStreamTracker) isAudioChannelDone(canonKey string, contentIdx int64, channel string) bool {
 +	if canonKey == "" {
 +		_, ok := t.unkeyedAudioDone[audioChannelKey{contentIdx: contentIdx, channel: channel}]
@@ -19689,6 +19762,18 @@ index e69de29..daefa13 100644
 +			c.mu.Unlock()
 +			c.taintStreamAnomaly()
 +			return
++		}
++		if isAssistantMsg && (itemStatus == "" || itemStatus == "completed") {
++			for i, part := range parts {
++				if part.Type == "output_audio" {
++					if t.seenDoneAudioContentIdx == nil {
++						t.seenDoneAudioContentIdx = make(map[int64]struct{})
++					}
++					if len(t.seenDoneAudioContentIdx) < maxTrackedTotalPartEntries {
++						t.seenDoneAudioContentIdx[int64(i)] = struct{}{}
++					}
++				}
++			}
 +		}
 +		if canonKey != "" {
 +			if _, failed := t.failedItemKeys[canonKey]; failed {
@@ -23472,6 +23557,7 @@ index e69de29..daefa13 100644
 +// verification and attach it via WithSealSlot so SealReviewWithDigestContext
 +// transfers ownership to disk persistence without double-counting.
 +type SealSlot struct {
++	valid    bool
 +	counted  bool
 +	released atomic.Bool
 +}
@@ -23486,17 +23572,17 @@ index e69de29..daefa13 100644
 +				return nil, false
 +			}
 +			if activeSealTotal.CompareAndSwap(cur, cur+1) {
-+				return &SealSlot{counted: true}, true
++				return &SealSlot{valid: true, counted: true}, true
 +			}
 +		}
 +	}
-+	return &SealSlot{}, true
++	return &SealSlot{valid: true}, true
 +}
 +
 +// Release returns an unconsumed admission slot to activeSealTotal.
 +// It is idempotent and safe to call after ownership transfer into SealReviewWithDigestContext.
 +func (s *SealSlot) Release() {
-+	if s == nil {
++	if s == nil || !s.valid {
 +		return
 +	}
 +	if s.released.CompareAndSwap(false, true) && s.counted {
@@ -23505,7 +23591,7 @@ index e69de29..daefa13 100644
 +}
 +
 +func (s *SealSlot) consume() (counted bool, ok bool) {
-+	if s == nil {
++	if s == nil || !s.valid {
 +		return false, false
 +	}
 +	if !s.released.CompareAndSwap(false, true) {
@@ -29882,10 +29968,10 @@ index e69de29..daefa13 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..1e481e8 100644
+index e69de29..1495642 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,23988 @@
+@@ -0,0 +1,24022 @@
 +package preflightreceipt
 +
 +import (
@@ -53560,14 +53646,16 @@ index e69de29..1e481e8 100644
 +		}
 +
 +		// PR #2280 R142 dual-review Astra P2: standard unkeyed OpenAI audio events (without item_id
-+		// or output_index) MUST close cleanly on .done while rejecting unclosed channels and delta-after-done.
++		// or output_index) MUST close cleanly on .done when final output carries output_audio, while
++		// rejecting unclosed channels, delta-after-done, and text-only final snapshots.
++		r143AudioComp := `{"type":"response.completed","sequence_number":5,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_lc","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQ==","transcript":"ok"}]}]}}`
 +		stR143AudioOK, _ := runDone(t, "review-e1200001-2222-4333-8444-555555550098", "11111111-2222-4333-8444-555555559898", [][2]string{
 +			{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"in_progress"}}`},
 +			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"delta":"AQ=="}`},
 +			{"response.audio.transcript.delta", `{"type":"response.audio.transcript.delta","sequence_number":2,"delta":"ok"}`},
 +			{"response.audio.done", `{"type":"response.audio.done","sequence_number":3}`},
 +			{"response.audio.transcript.done", `{"type":"response.audio.transcript.done","sequence_number":4}`},
-+			{"response.completed", compEv},
++			{"response.completed", r143AudioComp},
 +		})
 +		if stR143AudioOK != SealOK {
 +			t.Fatalf("unkeyed audio+transcript delta+done seal = %v, want SealOK", stR143AudioOK)
@@ -53694,15 +53782,47 @@ index e69de29..1e481e8 100644
 +		if stUkOmitMismatch != SealRejected {
 +			t.Fatalf("unkeyed audio indexed delta + unindexed done = %v, want SealRejected", stUkOmitMismatch)
 +		}
-+		stUkBothOK, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500a4", "11111111-2222-4333-8444-5555555598a4", [][2]string{
++		// PR #2280 R147 dual-review Astra P1: unkeyed audio events carrying explicit content_index
++		// MUST match output_audio at that exact content_index in the final completed output,
++		// and omitted content_index (-1) MUST match at least one output_audio part.
++		twoAudioComp := `{"type":"response.completed","sequence_number":4,"response":{"id":"r_uk2","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_uk2","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQ=="},{"type":"output_audio","data":"Ag=="}]}]}}`
++		stUkContradict, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500a4", "11111111-2222-4333-8444-5555555598a4", [][2]string{
 +			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":0,"content_index":0,"delta":"AQ=="}`},
 +			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"content_index":1,"delta":"Ag=="}`},
 +			{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"content_index":0}`},
 +			{"response.audio.done", `{"type":"response.audio.done","sequence_number":3,"content_index":1}`},
 +			{"response.completed", compEv},
 +		})
++		if stUkContradict != SealRejected {
++			t.Fatalf("unkeyed audio content_index=0,1 with text-only output = %v, want SealRejected", stUkContradict)
++		}
++		stUkIdx1Text, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500a8", "11111111-2222-4333-8444-5555555598a8", [][2]string{
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":0,"content_index":0,"delta":"AQ=="}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"content_index":1,"delta":"Ag=="}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"content_index":0}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":3,"content_index":1}`},
++			{"response.completed", audioMsgComp},
++		})
++		if stUkIdx1Text != SealRejected {
++			t.Fatalf("unkeyed audio content_index=1 when content[1] is output_text = %v, want SealRejected", stUkIdx1Text)
++		}
++		stUkOmitTextOnly, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500a9", "11111111-2222-4333-8444-5555555598a9", [][2]string{
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":0,"delta":"AQ=="}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":1}`},
++			{"response.completed", compEv},
++		})
++		if stUkOmitTextOnly != SealRejected {
++			t.Fatalf("unkeyed audio omitted content_index with text-only output = %v, want SealRejected", stUkOmitTextOnly)
++		}
++		stUkBothOK, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500aa", "11111111-2222-4333-8444-5555555598aa", [][2]string{
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":0,"content_index":0,"delta":"AQ=="}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"content_index":1,"delta":"Ag=="}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"content_index":0}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":3,"content_index":1}`},
++			{"response.completed", twoAudioComp},
++		})
 +		if stUkBothOK != SealOK {
-+			t.Fatalf("unkeyed audio distinct content_index both closed = %v, want SealOK", stUkBothOK)
++			t.Fatalf("unkeyed audio distinct content_index matching two output_audio parts = %v, want SealOK", stUkBothOK)
 +		}
 +
 +		// PR #2280 R145 dual-review Astra P1: keyed audio events MUST also distinguish omitted
