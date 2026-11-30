@@ -58,23 +58,15 @@ def _record(history, decision):
 
 @pytest.mark.parametrize("verdict", ["PASS", "BLOCK"])
 @pytest.mark.parametrize("raw", [
+    "[P1] a.py:10 空指针", "NaN 输入导致计算结果错误", "Infinity 溢出", "-Infinity 边界未拦截",
+    '[{"severity":"细节","location":"a.py:1","category":"style","scenario":"s"},]',
+    f"```json\n{json.dumps(FINDER_FIELDS)}\n```",
     "[]", '[{"severity":"重要"}]', "null", "true", "false", "123", '"text"',
     "NaN", "Infinity", "-Infinity", "[NaN]",
 ])
-def test_non_object_json_is_never_legacy_text(verdict, raw):
-    with pytest.raises(PolicyProtocolError, match="结构化发现必须是 JSON 对象"):
+def test_finder_rejects_non_protocol_payloads(verdict, raw):
+    with pytest.raises(PolicyProtocolError):
         parse_finder_findings("astra-a", verdict, [raw])
-
-
-@pytest.mark.parametrize("raw", [
-    "  [P1] a.py:10 空指针  ", "NaN 输入导致计算结果错误", "Infinity 溢出", "-Infinity 边界未拦截",
-])
-def test_only_block_accepts_legacy_text_as_important(raw):
-    finding, = parse_finder_findings("astra-a", "BLOCK", [raw])
-    assert (finding.id, finding.severity, finding.location, finding.category) == ("", "重要", "", "general")
-    assert (finding.scenario, finding.raw, finding.sources) == (raw.strip(), raw, ("astra-a",))
-    with pytest.raises(PolicyProtocolError, match="PASS 发现必须使用结构化 JSON 对象"):
-        parse_finder_findings("astra-a", "PASS", [raw])
 
 
 def test_structured_pass_normalizes_whitespace_and_empty_category():

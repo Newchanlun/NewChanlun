@@ -248,16 +248,6 @@ def _parse_string_fields(raw: str, keys: set[str]) -> dict[str, str]:
     return cast(dict[str, str], obj)
 
 
-def _require_legacy_text(body: str) -> None:
-    try:
-        json.loads(body)
-    except json.JSONDecodeError:
-        return
-    except (ValueError, RecursionError) as exc:
-        raise PolicyProtocolError("结构化发现必须是 JSON 对象") from exc
-    raise PolicyProtocolError("结构化发现必须是 JSON 对象")
-
-
 def parse_finder_findings(
     model: str, verdict: Literal["PASS", "BLOCK"], raw_findings: Sequence[str],
 ) -> tuple[GradedFinding, ...]:
@@ -272,20 +262,13 @@ def parse_finder_findings(
     findings: list[GradedFinding] = []
     for raw in raw_findings:
         _require_utf8(raw, "发现原文")
-        body = raw.strip()
-        if not body:
+        if not raw.strip():
             raise PolicyProtocolError("发现原文不能为空")
-        if body.startswith("{"):
-            fields = _parse_string_fields(body, {"severity", "location", "category", "scenario"})
-            severity = cast(Severity, fields["severity"])
-            location = fields["location"].strip()
-            category = fields["category"].strip() or "general"
-            scenario = fields["scenario"].strip()
-        else:
-            _require_legacy_text(body)
-            if verdict != "BLOCK":
-                raise PolicyProtocolError("PASS 发现必须使用结构化 JSON 对象声明级别")
-            severity, location, category, scenario = "重要", "", "general", body
+        fields = _parse_string_fields(raw, {"severity", "location", "category", "scenario"})
+        severity = cast(Severity, fields["severity"])
+        location = fields["location"].strip()
+        category = fields["category"].strip() or "general"
+        scenario = fields["scenario"].strip()
         fingerprint = finding_fingerprint(location, category, scenario)
         findings.append(GradedFinding("", severity, location, category, scenario, raw, (model,), fingerprint))
     if verdict == "BLOCK" and not findings:
