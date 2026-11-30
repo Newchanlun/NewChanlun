@@ -5012,3 +5012,67 @@ def test_r57_sweep_quarantines_bad_pending_reconciliation_before_dispatch(lane, 
     assert not host.spawned and lane.gateway.sent == ["pending"]
     assert ext._read(folder / "outcome-reconcile.json")["run_id"] == old.run_id
     assert path.read_bytes() == raw and _external_review._launches(lane) == 0
+
+
+@pytest.mark.parametrize("case", ["sync", "not-configured", "unreadable", "corrupt-object",
+                                  "still-missing", "moved", "fetch-failed"])
+def test_r58_sweep_revalidates_unpublished_outcome_after_exact_object_sync(lane, monkeypatch, case):
+    ext = _external_review.module
+    publish = ext.StatusPublisher.publish
+
+    def interrupt(self, state, *args):
+        if state == "success":
+            raise KeyboardInterrupt
+        return publish(self, state, *args)
+
+    with monkeypatch.context() as cut:
+        cut.setattr(ext.StatusPublisher, "publish", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            lane.review_pr(1810)
+    number = lane.gateway.pr["number"]
+    head, base = (lane.gateway.pr[key]["sha"] for key in ("head", "base"))
+    target = ReviewTarget(**lane.status(number)[0]["target"])
+    folder = lane.state_root / "runs" / target.key
+    prefix = lane.source / ".git" / "objects" / head[:2]
+    obj = prefix / head[2:]
+    assert obj.is_file()
+    backup = lane.state_root / "missing-head.fixture"
+    obj.rename(backup)  # 移走单一提交对象；不模拟 Git 错误，也不覆盖其他对象。
+    if case == "corrupt-object":
+        obj.write_bytes(b"not a Git object")
+    if case == "unreadable":
+        outcome = folder / "outcome.json"
+        real = ext._read_optional
+
+        def read(path):
+            if path == outcome:
+                raise OSError(5, "receipt unavailable")
+            return real(path)
+
+        monkeypatch.setattr(ext, "_read_optional", read)
+    calls = []
+
+    def sync(pr, b, h):
+        calls.append((pr, b, h))
+        if case == "fetch-failed":
+            raise RuntimeError("fixture fetch rejected")
+        if case != "still-missing":
+            backup.rename(obj)
+        if case == "moved":
+            github.states[number] = {"head": "f" * 40}
+
+    sweep, host, github = make(lane, sync=None if case == "not-configured" else sync)
+    pr = lane.gateway.pr
+    try:
+        action, _ = sweep.decide(pr, set(), 0)
+        if case == "sync":
+            assert action == "resume-publish"
+            assert calls == [(number, base, head)] and len(host.spawned) == 1
+            assert ext._read(folder / "outcome.json")["publication"]["state"] == "success"
+        else:
+            assert action == {"moved": "head-moved", "fetch-failed": "source-unreadable"}.get(case, "needs-source-sync")
+            assert calls == ([(number, base, head)] if case in ("still-missing", "moved", "fetch-failed") else [])
+            assert not host.spawned and lane.gateway.sent == ["pending"]
+    finally:
+        if backup.exists():
+            backup.rename(obj)

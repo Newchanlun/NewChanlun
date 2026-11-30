@@ -759,6 +759,22 @@ class Sweep:
             return False
         return True
 
+    def _sync_commits(self, number: int, base: str, head: str) -> tuple[str, dict | None] | None:
+        if self.sync is None:
+            return "needs-source-sync", None
+        source = f"git fetch {REPO} main pull/{number}/head"
+        if self._sync_failed:
+            return "source-unreadable", {"unreadable": source, "reason": "本轮 fetch 已失败过，下轮再试"}
+        try:
+            self.sync(number, base, head)
+        except Exception as error:  # 读不到对象就不派发，避免本轮超时逐个累加。
+            self._sync_failed = True
+            detail = getattr(error, "stderr", b"") or b""
+            detail = detail.decode(errors="replace") if isinstance(detail, bytes) else str(detail)
+            return "source-unreadable", {"unreadable": source,
+                                         "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
+        return None if self._has_commits(base, head) else ("needs-source-sync", None)
+
     def _launch(self, number: int, head: str, attempt: int, *, base: str, resume: ResumeRun | None = None) -> int:
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         return self.spawn(number, attempt, head, self.folder / "logs" / f"p{number}-{head[:12]}-a{attempt}.log",
@@ -793,7 +809,8 @@ class Sweep:
                                     "attempt": attempt}
 
     def decide(self, pr: dict[str, Any], busy: set[int], running: int, *,
-               confirmed_publication: PublicationProof | None = None) -> tuple[str, dict | None]:
+               confirmed_publication: PublicationProof | None = None,
+               _synced: bool = False) -> tuple[str, dict | None]:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy:
             return "running", None
@@ -840,6 +857,22 @@ class Sweep:
         if newest is not row:
             return "needs-reconcile", {"run_id": newest["target"]["run_id"]} if newest else None
         if row is not None and row.get("evidence_unavailable"):
+            if (not _synced and self.sync is not None and row.get("missing_current_commits") is True
+                    and not self.lane.publication_needs_reconcile(row["target"])):
+                if running >= self.max_running:
+                    return "queued", None
+                failure = self._sync_commits(number, base, head)
+                if failure is not None:
+                    return failure
+                try:
+                    refreshed_pr = self.github.pr(number)
+                except Exception as error:
+                    raise SourceUnreadable(f"PR #{number} 对象同步后复读", error) from error
+                if refreshed_pr["head"] != head:
+                    return "head-moved", {"now": refreshed_pr["head"]}
+                if refreshed_pr["base"] != base:
+                    return "base-moved", None
+                return self.decide(pr, busy, running, confirmed_publication=confirmed_publication, _synced=True)
             return "needs-source-sync", {"run_id": row["target"]["run_id"], "reason": row["evidence_unavailable"]}
         if row is not None and (row.get("needs_reconcile") or self.lane.publication_needs_reconcile(row["target"])):
             return "needs-reconcile", {"run_id": row["target"]["run_id"]}
@@ -862,21 +895,11 @@ class Sweep:
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
             return "review-backoff", None
         if not self._has_commits(base, head):
-            if self.sync is None:
+            if _synced:
                 return "needs-source-sync", None
-            source = f"git fetch {REPO} main pull/{number}/head"
-            if self._sync_failed:  # 一轮里 fetch 失败过就不再试，免得超时逐个累加
-                return "source-unreadable", {"unreadable": source, "reason": "本轮 fetch 已失败过，下轮再试"}
-            try:
-                self.sync(number, base, head)
-            except Exception as error:  # 读不到对象：不派审、不算通过，写明读不到哪个源
-                self._sync_failed = True
-                detail = getattr(error, "stderr", b"") or b""
-                detail = detail.decode(errors="replace") if isinstance(detail, bytes) else str(detail)
-                return "source-unreadable", {"unreadable": source,
-                                             "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
-            if not self._has_commits(base, head):
-                return "needs-source-sync", None
+            failure = self._sync_commits(number, base, head)
+            if failure is not None:
+                return failure
         if row is not None:  # 中断：最新有效 run 只续跑一次
             return self._resume_once(number, head, row["target"], "review")
         attempt = max((r["target"]["attempt"] for r in matching if r["target"].get("base_sha") == base), default=0) + 1
