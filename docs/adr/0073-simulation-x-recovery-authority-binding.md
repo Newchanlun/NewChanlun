@@ -8,7 +8,7 @@
 
 对端恢复升代后，要裁定 X 如何续接冻结的权威代、E 来源授权与 launcher 权限是否变化、旧交换与在途责任如何留存。
 [真进程复现][probe]中，E 交付后被强杀，经 #2082 具名恢复升代 1→2。旧绑定 X 首次交换报 `IdentityConflict`。
-直查 E₂，旧目标代收到 `StaleWriter`，当前目标代完整读回原 `ReleasedExact`。正式全域双跑归 #1411 验收。
+直查 E₂，旧目标代收到 `StaleWriter`，当前目标代应答指向原交付及收据键。E 持久库中的原 `ReleasedExactReceipt` 保持完整。
 
 ## 2. 核心架构裁定
 
@@ -21,16 +21,18 @@ X 在本域一次原子提交版本化重绑，保留前后绑定与全链原回
 
 launcher 按 [ADR 0039][launcher-adr] 独占重绑和放行窗口。窗口始终覆盖 E、S，两域均不启动新一轮恢复。
 launcher 核回执并转交 X，由 X 本地提交。核验发现升代则拒绝过时候选；仅在窗口有效且已提交绑定仍指向 E、S 各自当前代时放行。
-E 或 S 再升代前，launcher 撤销 X 许可并确认旧 X 已静默停界或退出回收：
-旧许可在请求发起与 `MayHaveCalled` 占有边界均失效，旧 X 零新请求、零新占有、零模拟批次提交，在途责任照存。
+E 或 S 升代前，launcher 撤权，确认旧 X 已停在边界或退出，且旧许可在发起请求、
+提交 [`MayHaveCalled` 占有][x-resume]和[提交模拟批次][x-finish]时均失效。既有占有与在途责任照存。
 X 凭最新完整链重绑至双域当前代后，launcher 才重新放行。
 
 ### 2.2 历史按发生时的绑定查证，当前消息按发送方向验代
 
 旧收据、原命令和在途责任按发生时的绑定只读查证，不复活旧身份，不改写历史代或因果引用。
 尝试若无持久终态回执，也无持久证据证明未发，X 只读查当前对端权威，未决保最大责任，不重发。
-X 按原命令身份处理 S 查证结果。[持久保存 `ExecuteCommitted`][x-eligibility] 后才记本地 `MayHaveCalled` 占有并续办。
-`Denied` 或 `Aborted` 为最终拒绝，落账结案、无占有、无外效、停查；`Undecided` 或 `NoRecord` 仍未决。
+X 不删改[原 `PendingBatch`][x-pending] 成员。有 `Undecided` 或 `NoRecord` 就挂起原批，不清批、不推进下一 bar。
+原批全员取得 S 终态后才结案。[持久保存 `ExecuteCommitted`][x-eligibility] 的成员保留原资格，
+记 `MayHaveCalled` 占有并执行模拟变动。`Denied` 或 `Aborted` 停查，按原身份记最终拒绝，零占有、零模拟外效。
+X 一次原子提交原批全部结果并清除 `PendingBatch`，才推进下一 bar。全批皆拒时仍落账，零占有、零外效。
 占有后，X 查本域[持久批次结果][x-batch]及 [`Observed` 记录][x-observed]，不以对端回执证明本地终态。
 原批未提交时，凭新绑定按 [ADR 0038:137][sim-replay] 和[受控模拟同批幂等合同][x-resume]续办原批；已落账只取原结果。
 X 发起请求用自己的活动写者代作为生产者代，目标代取已提交的对端绑定。E 和 S 各用本域活动写者代签答，以因果引用绑定原 X 请求。
@@ -86,14 +88,19 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 
 由正式 launcher 拉起各域进程，按持久提交边界注入故障，不手改库或配置模拟恢复。
 
-1. **E 恢复。** 真杀 E₁，按具名回执续接原库 E₂。原 X 首笔合规新交换成功，能读回原交付收据；身份和授权符合 §2.1。
+1. **E 恢复。** 真杀 E₁，按具名回执续接原库 E₂。原 X 首笔合规新交换成功，身份和授权符合 §2.1。
+   当前代 [`QueryReleasedExact` 应答][e-read]指向原命令状态与原收据键。按原键直接读 E 持久收据，
+   逐字节比对恢复前后的[完整 `ReleasedExactReceipt`][e-receipt]，含 `record`、`first_known_ns` 与原提交 `cut`。
 2. **S 恢复及双域恢复。** 真杀 S₁，按 #2128 再准入并续接 S₂，原入队和结果可查。E 和 S 同轮升代时，X 只产生一条涵盖两域的有效绑定。
 3. **连续换代。** 缺 1→2 时拒绝 2→3；全链齐备只重绑至 E₃，不开放 E₂。拒绝伪造、过时、跨库、跨会话及倒退回执。
-   仅重绑 E 时，窗口内拦截 S 升代，窗口中断不放行。写 `MayHaveCalled` 前暂停旧 X，许可未证失效不得升代。
-   升代后尝试恢复旧 X，零新请求、零新占有、零批次提交，在途责任不丢。
+   仅重绑 E 时拦截 S 升代，窗口中断不放行。分别在占有前、`MayHaveCalled` 已持久但批次未提交时暂停旧 X。
+   撤权后在升代前后尝试恢复旧 X，均为零新请求、零新占有、零批次提交。三处许可未证失效不得升代。
+   既有占有与在途责任完整保留，重绑放行后可续办。
 4. **提交边界。** 在 X 提交前及提交后未回报时分别真杀。重开见旧绑定或已提交绑定，按原证续办后仅新增一条。
 5. **旧尝试。** 丢响应只读查证。S 的 `Denied`、`Aborted` 各测读回结案、零占有、零外效、停查。
-   `Undecided`、`NoRecord` 各测未决，保最大责任，旧请求零重发。X 持久记录有效应答前，`AsKnown` 仍未知。
+   混合批 A 已获 `ExecuteCommitted`、B 丢响应后查得 `Denied`。原批不改，一次落账：A 执行，B 零占有、零外效记拒。
+   清除 `PendingBatch`，下一 bar 正常推进。`Undecided`、`NoRecord` 各测整批挂起、保最大责任、旧请求零重发。
+   X 持久记录有效应答前，`AsKnown` 仍未知。
    在 `MayHaveCalled` 后、批次提交前后分别真杀，只查 X：未提交则续办同批一次，已提交则取原结果。核占有及外效次数。
 6. **H2 对拍。** 真杀恢复至共同检查点。按 §2.4 各臂验真完整回执，同轨逐位比确定性内容，进程和部署旁证可不同。
    丢响应后验真追查及答复；与 C 的因果引用可不同，原命令身份和 S、E 原终态须一致。
@@ -108,7 +115,7 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 | [X 配置冻结][x-profile]、[请求生产者代][x-request]、[应答核验][x-reply] | 分开历史与当前绑定。 |
 | [首请与重查][x-attempt]、[发起与回读][x-observe]、[S 结果门][x-s-result] | 按原身份查证在途状态。 |
 | [共用应答身份与因果引用][envelope] | 保留答复生产者代和原请求因果关系。 |
-| [E 来讯授权][e-auth]、[E 核目标代及回原结果][e-read] | 核当前代，保留原交付。 |
+| [E 来讯授权][e-auth]、[E 状态应答][e-read] | 核当前代，保留原交付收据。 |
 | [E 本域恢复][e-recover]、[S 本域恢复履历][s-recover] | 由恢复域核原状态、升代并提供证据。 |
 | [launcher 域装配][launcher] | 核验并转交回执，按有效代启动各域。 |
 
@@ -137,16 +144,19 @@ E 按 [SPEC C07.1][spec-release] 在同一安全事务核交付条件，不以�
 [x-profile]: ../../rust/src/history_simulation/runtime.rs#L790-L832
 [x-request]: ../../rust/src/history_simulation/runtime.rs#L468-L478
 [x-reply]: ../../rust/src/history_simulation/runtime.rs#L505-L518
+[x-pending]: ../../rust/src/history_simulation/runtime.rs#L651
 [x-s-result]: ../../rust/src/history_simulation/runtime.rs#L563-L575
 [x-attempt]: ../../rust/src/history_simulation/runtime.rs#L666-L695
 [x-observe]: ../../rust/src/history_simulation/runtime.rs#L702-L727
 [x-eligibility]: ../../rust/src/history_simulation/runtime.rs#L742-L743
-[x-resume]: ../../rust/src/history_simulation/runtime.rs#L749-L764
+[x-resume]: ../../rust/src/history_simulation/runtime.rs#L746-L764
 [x-batch]: ../../rust/src/history_simulation/store.rs#L341-L353
 [x-observed]: ../../rust/src/history_simulation/store.rs#L387
+[x-finish]: ../../rust/src/history_simulation/store.rs#L392-L402
 [envelope]: ../../rust/src/session_protocol.rs#L618-L642
 [e-auth]: ../../rust/src/economic_session/store.rs#L355-L394
 [e-read]: ../../rust/src/economic_session/finance.rs#L2365-L2407
+[e-receipt]: ../../rust/src/economic_session/finance.rs#L1731-L1735
 [e-grant]: ../../rust/src/economic_session/finance.rs#L1325-L1331
 [e-image]: ../../rust/src/economic_session/finance.rs#L1363-L1369
 [e-root]: ../../rust/src/economic_session/store.rs#L668-L680
