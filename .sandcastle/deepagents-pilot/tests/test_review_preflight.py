@@ -5256,3 +5256,234 @@ def test_r138_unkeyed_call_id_and_non200_header_errors_and_huge_json_int(monkeyp
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_idx_bad, **kw: _Resp(_p))
     assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r138-bi3", preflight.Deadline(5))["ok"] is False
+
+
+def test_r139_roundtrip_subprocess_timeout_preserves_status_and_trailers_and_status_range_and_linear_exp(monkeypatch):
+    """PR #2280 R138 双审回归：
+    1. 正式 round_trip 子进程在收到 429/401 状态行后若响应头或错误体迟迟未结束并触发总期限回收，仍保留 http_status 与 http_error_body_protocol_error；
+    2. 非 RFC 9112 状态码（000、600）按非法状态行拒绝（BadStatusLine、http_status=None），不进入错误词表分类；
+    3. chunked 尾部出现 Content-Type/Content-Encoding/Content-Range/Location 等影响解释的字段时拒绝，X-Checksum 仍放行；
+    4. 线性时间十进制指数规范化在 10000 位正负进位/借位边界均与 Go 一致。"""
+    import io
+    import socket
+
+    # 1. 正式 round_trip 子进程入口：429 卡在响应头 & 401 卡在错误体，均在到期回收后保留 http_status。
+    stalled_cases = [
+        ("429_stalled_headers", b"HTTP/1.1 429 Too Many Requests\r\nX-Partial: 1\r\n", 429),
+        ("401_stalled_error_body", b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 200\r\nConnection: close\r\n\r\ninvalid api key", 401),
+    ]
+    for name, prefix, want_status in stalled_cases:
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 本地正式子进程超时保留状态回归
+        srv.listen(1)
+        port = srv.getsockname()[1]
+        stop_ev = threading.Event()
+
+        def _serve_stall(s=srv, payload=prefix, ev=stop_ev):
+            try:
+                conn, _ = s.accept()
+                try:
+                    conn.settimeout(2)
+                    buf = b""
+                    while b"\r\n\r\n" not in buf:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        buf += chunk
+                    head, _, rest = buf.partition(b"\r\n\r\n")
+                    req_cl = 0
+                    for hline in head.split(b"\r\n")[1:]:
+                        hname, _, hval = hline.partition(b":")
+                        if hname.strip().lower() == b"content-length":
+                            req_cl = int(hval.strip())
+                            break
+                    while len(rest) < req_cl:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        rest += chunk
+                    conn.sendall(payload)
+                    ev.wait(timeout=4.0)
+                except OSError:
+                    pass
+                finally:
+                    conn.close()
+            finally:
+                s.close()
+
+        th = threading.Thread(target=_serve_stall, daemon=True)
+        th.start()
+        try:
+            res = preflight.round_trip(
+                f"http://127.0.0.1:{port}",  # DevSkim: ignore DS162092 本地正式子进程超时保留状态回归
+                KEY,
+                OPUS,
+                f"preflight-r139-stall-{name}",
+                preflight.Deadline(1.2),
+            )
+        finally:
+            stop_ev.set()
+            th.join(timeout=3)
+        assert res["ok"] is False and res["http_status"] == want_status, (name, res)
+        assert res["error"]["class"] == "http_error_body_protocol_error", (name, res)
+        assert res["error"]["class"] in preflight.PROTOCOL_VALUES, (name, res)
+
+    # 2. 状态码范围仅允许 100–599（000、600 按 BadStatusLine 拒绝且不按错误体归类）。
+    for bad_code in (b"000", b"600"):
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 本地非法状态码回归
+        srv.listen(1)
+        port = srv.getsockname()[1]
+
+        def _serve_bad_code(s=srv, code=bad_code):
+            try:
+                conn, _ = s.accept()
+                try:
+                    conn.settimeout(2)
+                    buf = b""
+                    while b"\r\n\r\n" not in buf:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        buf += chunk
+                    head, _, rest = buf.partition(b"\r\n\r\n")
+                    req_cl = 0
+                    for hline in head.split(b"\r\n")[1:]:
+                        hname, _, hval = hline.partition(b":")
+                        if hname.strip().lower() == b"content-length":
+                            req_cl = int(hval.strip())
+                            break
+                    while len(rest) < req_cl:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        rest += chunk
+                    conn.sendall(
+                        b"HTTP/1.1 " + code + b" Bogus\r\nContent-Length: 15\r\nConnection: close\r\n\r\ninvalid api key"
+                    )
+                    conn.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
+                finally:
+                    conn.close()
+            finally:
+                s.close()
+
+        th = threading.Thread(target=_serve_bad_code, daemon=True)
+        th.start()
+        res = preflight._round_trip_http(
+            f"http://127.0.0.1:{port}",  # DevSkim: ignore DS162092 本地非法状态码回归
+            KEY,
+            OPUS,
+            f"preflight-r139-code-{bad_code.decode()}",
+            preflight.Deadline(3),
+        )
+        th.join(timeout=3)
+        assert res["ok"] is False and res["http_status"] is None, (bad_code, res)
+        assert res["error"]["exception"] == "BadStatusLine", (bad_code, res)
+
+    # 3. chunked 尾部禁止 Content-Type / Content-Encoding / Content-Range / Location，放行 X-Checksum。
+    sse_ok = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_tr","status":"in_progress"}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_tr","status":"completed","output":[{"id":"m_tr","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+    )
+    chunk_body = f"{len(sse_ok):x}\r\n".encode() + sse_ok + b"\r\n"
+    for tr_name, tr_line, want_ok in (
+        ("benign_x_checksum", b"X-Checksum: abc123\r\n", True),
+        ("forbidden_content_type", b"Content-Type: text/plain\r\n", False),
+        ("forbidden_content_encoding", b"Content-Encoding: gzip\r\n", False),
+        ("forbidden_content_range", b"Content-Range: bytes 0-1/2\r\n", False),
+        ("forbidden_location", b"Location: https://evil.example\r\n", False),
+    ):
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 本地chunked trailer回归
+        srv.listen(1)
+        port = srv.getsockname()[1]
+
+        def _serve_tr(s=srv, trailer=tr_line):
+            try:
+                conn, _ = s.accept()
+                try:
+                    conn.settimeout(2)
+                    buf = b""
+                    while b"\r\n\r\n" not in buf:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        buf += chunk
+                    head, _, rest = buf.partition(b"\r\n\r\n")
+                    req_cl = 0
+                    for hline in head.split(b"\r\n")[1:]:
+                        hname, _, hval = hline.partition(b":")
+                        if hname.strip().lower() == b"content-length":
+                            req_cl = int(hval.strip())
+                            break
+                    while len(rest) < req_cl:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        rest += chunk
+                    conn.sendall(
+                        b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                        + chunk_body
+                        + b"0\r\n"
+                        + trailer
+                        + b"\r\n"
+                    )
+                    conn.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
+                finally:
+                    conn.close()
+            finally:
+                s.close()
+
+        th = threading.Thread(target=_serve_tr, daemon=True)
+        th.start()
+        res = preflight._round_trip_http(
+            f"http://127.0.0.1:{port}",  # DevSkim: ignore DS162092 本地chunked trailer回归
+            KEY,
+            OPUS,
+            f"preflight-r139-tr-{tr_name}",
+            preflight.Deadline(3),
+        )
+        th.join(timeout=3)
+        assert res["ok"] is want_ok, (tr_name, res)
+
+    # 4. 线性时间十进制指数规范化：10000 位正负进位与借位边界。
+    nines10k = "9" * 10000
+    one_zeros10k = "1" + "0" * 10000
+    for a, b in (
+        (f"10.0e+{nines10k}", f"1e+{one_zeros10k}"),
+        (f"0.1e+{one_zeros10k}", f"1e+{nines10k}"),
+        (f"10.0e-{one_zeros10k}", f"1e-{nines10k}"),
+        (f"0.1e-{nines10k}", f"1e-{one_zeros10k}"),
+    ):
+        assert preflight._canonical_json_number(a) == preflight._canonical_json_number(b), (a[:12], b[:12])
+
+    class _Resp:
+        status = 200
+        headers = [("Content-Type", "text/event-stream")]
+
+        def __init__(self, data: bytes):
+            self._buf = io.BytesIO(data)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            return self._buf.read(n)
+
+    huge_exp_stream = (
+        b'event: response.created\ndata: {"type":"response.created","response":{"id":"r_he","status":"in_progress"}}\n\n'
+        b'event: response.output_text.annotation.added\ndata: {"type":"response.output_text.annotation.added","item_id":"m_he","output_index":0,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","v":10.0e+' + nines10k.encode() + b'}}\n\n'
+        b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r_he","status":"completed","output":[{"id":"m_he","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","annotations":[{"type":"url_citation","url":"https://example.com","v":1e+' + one_zeros10k.encode() + b'}]}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=huge_exp_stream, **kw: _Resp(_p))
+    assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r139-he", preflight.Deadline(5))["ok"] is True

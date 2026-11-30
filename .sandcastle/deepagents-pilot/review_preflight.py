@@ -103,14 +103,25 @@ def run_bounded(cmd: list[str], timeout: float, *, data: bytes | None = None,
         raise subprocess.TimeoutExpired(cmd, 0)
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, start_new_session=True)
+    timed_out: subprocess.TimeoutExpired | None = None
     try:
         out, err = proc.communicate(data, timeout=min(timeout, deadline.work_left()) if deadline else timeout)
+    except subprocess.TimeoutExpired as exc:
+        timed_out = exc
+        raise
     finally:
         try:
             os.killpg(proc.pid, signal.SIGKILL)
         except ProcessLookupError:  # 组内已无进程
             pass
         proc.wait()
+        if timed_out is not None and proc.stdout is not None:
+            try:
+                tail = proc.stdout.read()
+                if tail:
+                    timed_out.stdout = (timed_out.stdout or b"") + tail
+            except OSError:
+                pass
         for stream in (proc.stdin, proc.stdout, proc.stderr):
             if stream:
                 stream.close()
@@ -344,6 +355,38 @@ def _error_info(body: str) -> dict:
     return {"class": kind, "length": len(body), "sha256_12": hashlib.sha256(body.encode("utf-8", "replace")).hexdigest()[:12]}
 
 
+def _extract_worker_result(stdout: bytes) -> dict | None:
+    """从 --http-worker 的多行 JSON 输出中提取最后一条完整结果对象。"""
+    for raw_line in reversed(stdout.splitlines()):
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            parsed = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(parsed, dict) and "ok" in parsed:
+            return parsed
+    return None
+
+
+def _extract_status_hint(stdout: bytes) -> int | None:
+    """从 --http-worker 提前刷出的状态提示行提取已解析的最终非 200 状态码（201–599）。"""
+    for raw_line in reversed(stdout.splitlines()):
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            parsed = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(parsed, dict) and set(parsed) == {"status_hint"}:
+            code = parsed["status_hint"]
+            if isinstance(code, int) and not isinstance(code, bool) and 201 <= code <= 599:
+                return code
+    return None
+
+
 def round_trip(url: str, key: str, model: str, session: str, deadline: Deadline) -> dict:
     """整个 HTTP 请求在独立进程组中运行，绝对工作期限到达后先回收再返回。"""
     if deadline.work_left() <= 0:
@@ -354,8 +397,40 @@ def round_trip(url: str, key: str, model: str, session: str, deadline: Deadline)
             deadline.work_left(), deadline=deadline,
             data=json.dumps([url, key, model, session, deadline.work, deadline.total]).encode())
         if result.returncode:
+            hint = _extract_status_hint(result.stdout or b"")
+            if hint is not None:
+                return {
+                    "http_status": hint,
+                    "terminal": None,
+                    "ok": False,
+                    "error": {
+                        "class": "http_error_body_protocol_error",
+                        "length": 0,
+                        "exception": "RuntimeError",
+                        "errno": None,
+                    },
+                }
             raise RuntimeError("HTTP worker failed")
-        return json.loads(result.stdout)
+        parsed = _extract_worker_result(result.stdout or b"")
+        if parsed is None:
+            raise ValueError("HTTP worker produced no result")
+        return parsed
+    except subprocess.TimeoutExpired as error:
+        hint = _extract_status_hint(error.stdout or b"")
+        if hint is not None:
+            return {
+                "http_status": hint,
+                "terminal": None,
+                "ok": False,
+                "error": {
+                    "class": "http_error_body_protocol_error",
+                    "length": 0,
+                    "exception": "TimeoutError",
+                    "errno": None,
+                },
+            }
+        return {"http_status": None, "terminal": None, "ok": False,
+                "error": {"exception": type(error).__name__, "errno": None}}
     except Exception as error:
         return {"http_status": None, "terminal": None, "ok": False,
                 "error": {"exception": type(error).__name__, "errno": None}}
@@ -905,22 +980,39 @@ def _canonical_json_number(raw: str) -> str:
         exp_neg = exp_str.startswith("-")
         exp_mag = exp_str[1:] if exp_str[0] in ("+", "-") else exp_str
         exp_mag = exp_mag.lstrip("0") or "0"
-        if len(exp_mag) <= 4000:
+        if exp_mag == "0":
+            exp_neg = False
+        if len(exp_mag) <= 15:
             exp_int = (-int(exp_mag) if exp_neg else int(exp_mag)) + delta_exp
             exp_val_str = "" if exp_int == 0 else str(exp_int)
         else:
-            # 极端超长指数（>4000 位）避免触发 CPython int_max_str_digits，按纯字符串十进制加减 delta_exp。
-            sign = -1 if exp_neg else 1
-            step = delta_exp * sign
+            # 线性时间十进制字符串加减 delta_exp，避免大整数进制转换开销且不触发 CPython int_max_str_digits。
+            step = -delta_exp if exp_neg else delta_exp
             arr = [int(ch) for ch in exp_mag]
-            carry = step
-            for i in range(len(arr) - 1, -1, -1):
-                cur = arr[i] + carry
-                arr[i] = cur % 10
-                carry = cur // 10
-            while carry > 0:
-                arr.insert(0, carry % 10)
-                carry //= 10
+            if step > 0:
+                carry = step
+                for i in range(len(arr) - 1, -1, -1):
+                    if carry == 0:
+                        break
+                    cur = arr[i] + carry
+                    arr[i] = cur % 10
+                    carry = cur // 10
+                if carry > 0:
+                    prefix_digits = [int(ch) for ch in str(carry)]
+                    arr = prefix_digits + arr
+            elif step < 0:
+                borrow = -step
+                for i in range(len(arr) - 1, -1, -1):
+                    if borrow == 0:
+                        break
+                    cur = arr[i] - borrow
+                    if cur >= 0:
+                        arr[i] = cur
+                        borrow = 0
+                    else:
+                        need = (-cur + 9) // 10
+                        arr[i] = cur + need * 10
+                        borrow = need
             mag_str = "".join(str(d) for d in arr).lstrip("0") or "0"
             exp_val_str = "" if mag_str == "0" else (f"-{mag_str}" if exp_neg else mag_str)
     prefix = "-" if neg else ""
@@ -1604,8 +1696,16 @@ MAX_HTTP_HEADER_BYTES = 65536
 _CHUNK_SIZE_HEX_RE = re.compile(rb"[0-9A-Fa-f]{1,16}")
 _CONTENT_LENGTH_RE = re.compile(r"[0-9]{1,20}")
 _HEADER_NAME_RE = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")
-_HTTP_STATUS_LINE_RE = re.compile(rb"HTTP/1\.([01]) ([0-9]{3}) ([\t\x20-\x7e\x80-\xff]*)")
+_HTTP_STATUS_LINE_RE = re.compile(rb"HTTP/1\.([01]) ([1-5][0-9]{2}) ([\t\x20-\x7e\x80-\xff]*)")
 _TRAILER_FIELD_RE = re.compile(rb"[!#$%&'*+\-.^_`|~0-9A-Za-z]+:[\t\x20-\x7e\x80-\xff]*")
+_FORBIDDEN_CHUNK_TRAILERS = frozenset({
+    b"transfer-encoding", b"content-length", b"content-type", b"content-encoding", b"content-range",
+    b"trailer", b"host", b"authorization", b"www-authenticate", b"proxy-authenticate", b"proxy-authorization",
+    b"age", b"cache-control", b"expires", b"date", b"location", b"retry-after", b"vary", b"warning",
+    b"max-forwards", b"te", b"connection", b"keep-alive", b"upgrade", b"expect", b"range",
+    b"if-match", b"if-none-match", b"if-modified-since", b"if-unmodified-since", b"if-range",
+})
+_HTTP_CALL_STATE = threading.local()
 _TCHAR_BYTES = frozenset(b"!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
 
 
@@ -1766,6 +1866,15 @@ class _StrictHTTPResponse:
         finally:
             self.close()
 
+    def _tighten_timeout(self, deadline: Deadline | None) -> bool:
+        if deadline is None:
+            return True
+        rem = deadline.work_left()
+        if rem <= 0:
+            return False
+        self._sock.settimeout(rem)
+        return True
+
     def iter_body(
         self,
         deadline: Deadline | None,
@@ -1782,7 +1891,7 @@ class _StrictHTTPResponse:
             framing_bytes = 0
             max_framing_bytes = max(4096, max_total_bytes)
             while True:
-                if deadline is not None and deadline.work_left() <= 0:
+                if not self._tighten_timeout(deadline):
                     return
                 size_line = fp.readline(http.client._MAXLINE + 1)
                 if len(size_line) > http.client._MAXLINE:
@@ -1803,7 +1912,7 @@ class _StrictHTTPResponse:
                 if chunk_size == 0:
                     total_trailer_bytes = 0
                     while True:
-                        if deadline is not None and deadline.work_left() <= 0:
+                        if not self._tighten_timeout(deadline):
                             return
                         tline = fp.readline(http.client._MAXLINE + 1)
                         if len(tline) > http.client._MAXLINE:
@@ -1824,14 +1933,14 @@ class _StrictHTTPResponse:
                         if not _TRAILER_FIELD_RE.fullmatch(tline[:-2]):
                             raise http.client.HTTPException("invalid chunk trailer")
                         trailer_name = tline[:-2].split(b":", 1)[0].lower()
-                        if trailer_name in (b"content-length", b"transfer-encoding"):
-                            raise http.client.HTTPException("forbidden framing trailer")
+                        if trailer_name in _FORBIDDEN_CHUNK_TRAILERS:
+                            raise http.client.HTTPException("forbidden chunk trailer")
                     self._verify_clean_eof(deadline)
                     self.eof_reached = True
                     return
                 chunk_rem = chunk_size
                 while chunk_rem > 0:
-                    if deadline is not None and deadline.work_left() <= 0:
+                    if not self._tighten_timeout(deadline):
                         return
                     remaining = max_total_bytes - total_bytes
                     read_size = min(chunk_bytes, chunk_rem, remaining + 1)
@@ -1847,13 +1956,15 @@ class _StrictHTTPResponse:
                 if framing_bytes > max_framing_bytes:
                     self.close()
                     raise _SSEReadLimitError("chunked 分帧开销超过字节上限")
+                if not self._tighten_timeout(deadline):
+                    return
                 if _read_exact_fp(fp, 2) != b"\r\n":
                     raise http.client.HTTPException("invalid chunk terminator")
             return
 
         if self.length is not None:
             while self.length > 0:
-                if deadline is not None and deadline.work_left() <= 0:
+                if not self._tighten_timeout(deadline):
                     return
                 remaining = max_total_bytes - total_bytes
                 read_size = min(chunk_bytes, self.length, remaining + 1)
@@ -1870,7 +1981,7 @@ class _StrictHTTPResponse:
             return
 
         while True:
-            if deadline is not None and deadline.work_left() <= 0:
+            if not self._tighten_timeout(deadline):
                 return
             remaining = max_total_bytes - total_bytes
             read_size = min(chunk_bytes, remaining + 1)
@@ -1950,6 +2061,18 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
             if op_ignore_eof:
                 ctx.options &= ~op_ignore_eof
             sock = ctx.wrap_socket(raw_sock, server_hostname=host, suppress_ragged_eofs=False)
+        active_deadline = getattr(_HTTP_CALL_STATE, "deadline", None)
+        on_final_status = getattr(_HTTP_CALL_STATE, "on_final_status", None)
+
+        def _set_sock_budget() -> bool:
+            if active_deadline is None:
+                return True
+            rem = active_deadline.work_left()
+            if rem <= 0:
+                return False
+            sock.settimeout(rem)
+            return True
+
         sock.settimeout(timeout)
         sock.sendall(wire_head)
         if body:
@@ -1959,6 +2082,8 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
         total_hdr_count = 0
         info_responses = 0
         while True:
+            if not _set_sock_budget():
+                raise TimeoutError("HTTP response status timeout")
             status_line = fp.readline(http.client._MAXLINE + 1)
             if len(status_line) > http.client._MAXLINE:
                 raise http.client.LineTooLong("status line")
@@ -1976,7 +2101,9 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
             if status_code == 101:
                 raise http.client.HTTPException("unsupported 101 Switching Protocols")
 
-            is_final_non200 = status_code < 100 or status_code > 200
+            is_final_non200 = 201 <= status_code <= 599
+            if is_final_non200 and on_final_status is not None:
+                on_final_status(status_code)
 
             def _framing_err(
                 msg: str,
@@ -1995,6 +2122,14 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
             cl_headers: list[str] = []
             ce_headers: list[str] = []
             while True:
+                if not _set_sock_budget():
+                    if is_final_non200:
+                        raise _HTTPStatusFramingError(
+                            status_code,
+                            "deadline exceeded reading HTTP response headers",
+                            exc_name="TimeoutError",
+                        )
+                    raise TimeoutError("HTTP response header timeout")
                 try:
                     hline = fp.readline(http.client._MAXLINE + 1)
                 except (OSError, TimeoutError) as exc:
@@ -2406,7 +2541,15 @@ def _is_event_stream_content_type(headers) -> bool:
     return True
 
 
-def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Deadline) -> dict:
+def _round_trip_http(
+    url: str,
+    key: str,
+    model: str,
+    session: str,
+    deadline: Deadline,
+    *,
+    on_final_status=None,
+) -> dict:
     """一次最小往返，只探连通：responses + tools + tool_choice=auto + json_schema 输出格式。
     不代表 kimi 的生产请求形状（正式独审对 kimi 不带 --output-schema），也不验证回合内真实工具调用。"""
     body = {"model": model, "stream": True, "store": False, "reasoning": {"effort": "low"},
@@ -2425,6 +2568,10 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
     timeout = deadline.work_left()  # 只受总工作时限约束，不另设更短的固定上限
     if timeout <= 0:
         return {"http_status": None, "terminal": None, "ok": False, "error": {"not_sent": "总时限已到"}}
+    prev_deadline = getattr(_HTTP_CALL_STATE, "deadline", None)
+    prev_cb = getattr(_HTTP_CALL_STATE, "on_final_status", None)
+    _HTTP_CALL_STATE.deadline = deadline
+    _HTTP_CALL_STATE.on_final_status = on_final_status
     try:
         with _open_http(request, timeout=timeout) as response:
             is_sse_content_type = _is_event_stream_content_type(getattr(response, "headers", None))
@@ -4420,6 +4567,9 @@ def _round_trip_http(url: str, key: str, model: str, session: str, deadline: Dea
         reason = getattr(error, "reason", None)
         return {"http_status": None, "terminal": None, "ok": False,
                 "error": {"exception": type(error).__name__, "errno": getattr(reason, "errno", getattr(error, "errno", None))}}
+    finally:
+        _HTTP_CALL_STATE.deadline = prev_deadline
+        _HTTP_CALL_STATE.on_final_status = prev_cb
 
 
 # -I 不把脚本目录放入 sys.path；按当前脚本的相邻路径加载唯一解析实现。
@@ -4629,6 +4779,11 @@ if __name__ == "__main__":
         url, key, model, session, work, total = json.load(sys.stdin)
         deadline = Deadline.__new__(Deadline)
         deadline.work, deadline.total = work, total
-        print(json.dumps(_round_trip_http(url, key, model, session, deadline)))
+
+        def _emit_status_hint(code: int) -> None:
+            sys.stdout.write(json.dumps({"status_hint": code}) + "\n")
+            sys.stdout.flush()
+
+        print(json.dumps(_round_trip_http(url, key, model, session, deadline, on_final_status=_emit_status_hint)), flush=True)
     else:
         sys.exit(main())
