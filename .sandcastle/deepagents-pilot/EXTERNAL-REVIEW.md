@@ -34,7 +34,9 @@ export PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot
 
 临时组合是 `MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")`、`POLICY = "external-pr-v1-kimi"`。两位仍属不同家族（moonshot 与 anthropic），仍要两份 PASS 才发 success。`kimi-k3.1-pro` 经同一个 CLIProxyLocal 走 OAuth 直连，CLIProxy 在国内 `kimi@api.kimi.com` 与国际 `kimi-ai@api.kimi.ai` 两个上游间切换，预检两者都认。
 
-POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不能沿用，旧组合的 STALE 也不能 `migrate-stale`，都须在新组合下重审。旧 run 里已退役 reviewer 留下的派发与 BLOCK 证据仍计入完结与否决判断：控制器按 run 目录里实有的 worker 读，不只读当前 `MODELS`。同一 base/head 下，换合同须用未占用的 attempt。更晚登记的当前合同不被同一 base/head 上旧合同未发布或未完结的 run 阻断；旧记录保留。审查卡在 `needs-reconcile` 等待处理状态时，即使 GitHub 检查全绿，巡检也不会自动合入。
+POLICY 与模型都进了 `REVIEW_CONTRACT`。换组合后，旧合同已发布的 PASS、BLOCK、FAILED 都不算当前合同已审完；旧合同的 STALE 也不能 `migrate-stale`。同一 base/head 下要用未占用的 attempt 重审。旧记录保留；未发布的旧终态须对账（`needs-reconcile`），并发满额也不隐藏这一状态。同一 base/head 上已有更晚登记时，以新登记为准。旧 run 里已退役 reviewer 留下的派发与 BLOCK 证据仍按实际 worker 目录读取，不只读当前 `MODELS`。
+
+巡检自动合入须看到同一 PR、同一 head 的最新本地登记匹配当前 base、POLICY 和 `REVIEW_CONTRACT`，且该 run 已发布 PASS；该 PR 也不能有活的审查进程或本轮刚派出的审查。没有这份本地证据时，GitHub 上 `deepagents/review`、`ci-ok`、`DevSkim` 三项全绿也不合入。新 attempt 从登记起就取代旧结论，不等它在 GitHub 发出 `pending`。
 
 kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「我先读 diff」）当成终答，零工具调用就结束回合；PR #1966 上实测带 schema 3/3 零调用，不带 schema、提示词要求只输出 JSON 时 3/3 执行 9–17 条只读命令并给出可解析的结论。名单统一在 `../codex-child.ts` 的 `PROMPT_JSON_MODELS`（`external-review-worker.mts` 保留再导出），表内还包含供 #1928 核实的 `grok-4.7`。宿主和 Boat 的工蜂在提示词末尾追加 `workerOutputInstruction`；独审监督追加 `PROMPT_JSON_INSTRUCTION`，回执的 `output_contract` 记 `prompt` 或 `schema`。opus 照旧带 schema。最终消息若整段恰好是一个 ```json（或无语言标注）围栏，先剥掉围栏再解析，TS（`unwrapJsonFence`）与 Python（`unwrap_json_fence`）同一规则；围栏外有其他文字、有多个围栏或 text 不是字符串，仍记 FAILED（fail closed）。
 

@@ -4,12 +4,12 @@
 每轮 tick 列出指向 main 的开放 PR（max_age 内有活动、非草稿、同仓），逐个隔离处理，单个 PR 的异常不影响其他 PR，
 主循环遇到异常也不退出。整轮的输入源（GitHub 开放 PR 列表、本机进程表）读不到时抛 SourceUnreadable，写明是哪个源。
 
-审查（按 head 判定，不按 base；main 前进不会把已审完的同一 head 拉回 pending）：
+审查：
 - 这个 PR 已有审查进程在跑：等待（同一 PR 同时只跑一个，与 head 无关，免得重复派发）；
-- 本 head 上有已发布终态（非 STALE 且有 publication）：完成；
+- 同 head 最新登记匹配当前 base 和审查合同、且已发布终态：完成；
 - 本 head 上有结论但没发布（outcome 已存、publication 缺失）：同一 attempt 续跑一次走受管对账与发布，再不成交操作员；
 - 本 head 上有登记、无结论、进程已不在（中断）：同一 attempt 续跑一次，再不成交操作员；
-- 其余（没有 run，或本 head 上只有 STALE）：派发下一个 attempt；子进程登记前就退出的同一 attempt 退避 10 分钟再派。
+- 其余（没有 run、最新登记已 STALE 或旧合同终态已发布等）：派发下一个 attempt；子进程登记前退出则退避 10 分钟。
 派发先后（launch_order，并发上限内谁先拿名额）：能沿用已发布 PASS 的 head 先，其余按 head 提交的 committer 时间从新到旧，
 head 提交早于 48 小时的垫底；只改先后，不改派不派。合入、追平与兜底撤销仍按 PR 号。
 限流退避：最近 2 个已完结的审查 run 都有 reviewer 以 failure_code=rate_limited 失败时，30 分钟内不派新审查
@@ -26,6 +26,7 @@ sync(number, base, head)，未注入报 needs-source-sync。
   deepagents/review=success；绑定它时 draft 一标 ready，同一轮刚派出的正式审查还没发 pending 就会被合入）；
   不满足或身份文件缺失、读不了时记 auto-merge-unsafe，本轮不合入；
 - 该精确 head 上 deepagents/review、ci-ok、DevSkim 都是 success，且 GitHub 判定可合入（clean/unstable）；
+- 同 head 最新本地登记匹配当前 base 和审查合同、已发布 PASS，且该 PR 没有在途审查；
 - 该 head 的完整改动清单可判定且不触及人工确认两类（HUMAN_GATED：实盘下单或资金、密钥或凭证）。
 两类的出处：用户裁定留痕 https://github.com/Newchanlun/NewChanlun/issues/1742#issuecomment-6719202631
 唯一的自动合入路径是本模块带 sha 的 REST 合入：仓库设置 allow_auto_merge 已关（GET /repos/{owner}/{repo} 的
@@ -410,10 +411,12 @@ class Sweep:
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         return self.spawn(number, attempt, head, self.folder / "logs" / f"p{number}-{head[:12]}-a{attempt}.log")
 
-    def _resume_once(self, number: int, head: str, attempt: int, action: str) -> tuple[str, dict | None]:
+    def _resume_once(self, number: int, head: str, attempt: int, action: str, running: int) -> tuple[str, dict | None]:
         marker = self._resumes(number, head, attempt)
         if marker.exists():
             return ("needs-reconcile" if action == "publish" else "needs-operator"), None
+        if running >= self.max_running:
+            return "queued", None
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         marker.write_text(str(time.time()))
         return f"resume-{action}", {"pid": self._launch(number, head, attempt), "attempt": attempt}
@@ -423,35 +426,54 @@ class Sweep:
         target = row["target"]
         return target.get("policy_version") == POLICY and target.get("review_contract") == REVIEW_CONTRACT
 
+    def _head_runs(self, number: int, head: str) -> list[dict]:
+        return [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
+
+    @staticmethod
+    def _latest(runs: list[dict]) -> dict | None:
+        return max(runs, key=lambda row: row["target"]["registered_at_ns"], default=None)
+
+    def _has_current_contract_pass(self, pr: dict[str, Any]) -> bool:
+        """同 head 的状态由最新登记负责，即使它尚未发 pending 或后来变为 STALE。"""
+        head, base = pr["head"]["sha"], pr["base"]["sha"]
+        latest = self._latest(self._head_runs(pr["number"], head))
+        if latest is None or latest["target"]["base_sha"] != base or not self._resumable(latest):
+            return False
+        outcome = latest["outcome"] or {}
+        publication = outcome.get("publication") or {}
+        return (outcome.get("verdict") == "PASS" and outcome.get("state") == "success"
+                and publication.get("state") == "success" and publication.get("sha") == head)
+
     def decide(self, pr: dict[str, Any], busy: set[int], running: int, behind: bool) -> tuple[str, dict | None]:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy:
             return "running", None
-        runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
-        final = [r for r in runs if r["outcome"] and r["outcome"].get("verdict") != "STALE"]
-        if any("publication" in r["outcome"] for r in final):
-            return "done", None
-        if running >= self.max_running:
-            return "queued", None
+        runs = self._head_runs(number, head)
+        latest = self._latest(runs)
         current = [r for r in runs if r["target"].get("base_sha") == base]
-        latest_current = max((r["target"]["registered_at_ns"] for r in current if self._resumable(r)), default=0)
-
-        def superseded(row: dict) -> bool:
-            target = row["target"]
-            return (target.get("base_sha") == base and not self._resumable(row)
-                    and target["registered_at_ns"] < latest_current)
-
-        # 同一 base/head 上更晚的现合同登记取代旧合同；已发布终态和异 base 对账口径不变。
-        final = [r for r in final if not superseded(r)]
-        if final:  # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
-            row = max(final, key=lambda r: r["target"]["registered_at_ns"])
+        latest_current = latest if latest is not None and latest["target"].get("base_sha") == base else None
+        final = [r for r in runs if (r["outcome"] or {}).get("verdict") in ("PASS", "BLOCK", "FAILED")]
+        if (latest_current is not None and latest_current in final and self._resumable(latest_current)
+                and latest_current["outcome"].get("publication")):
+            return "done", None
+        # 已发布的旧结论保留但不复用；同 base/head 被新登记取代的结论不再续发。异 base 的未发布结论仍须对账。
+        row = self._latest([r for r in final if "publication" not in r["outcome"]
+                            and (r is latest_current or r["target"].get("base_sha") != base)])
+        if row is not None:
             if row["target"].get("base_sha") != base or not self._resumable(row):
                 return "needs-reconcile", None
-            return self._resume_once(number, head, row["target"]["attempt"], "publish")
+            return self._resume_once(number, head, row["target"]["attempt"], "publish", running)
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
             return "behind-awaiting-update", None
+        interrupted = latest_current if latest_current is not None and not latest_current["outcome"] else None
+        if interrupted is not None and (
+                not self._resumable(interrupted)
+                or self._resumes(number, head, interrupted["target"]["attempt"]).exists()):
+            return "needs-operator", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
             return "review-backoff", None
+        if running >= self.max_running:
+            return "queued", None
         if not self._has_commits(base, head):
             if self.sync is None:
                 return "needs-source-sync", None
@@ -468,12 +490,8 @@ class Sweep:
                                              "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
             if not self._has_commits(base, head):
                 return "needs-source-sync", None
-        live = [r for r in current if not r["outcome"] and not superseded(r)]
-        if live:  # 中断：同一 attempt 续跑一次
-            row = max(live, key=lambda r: r["target"]["attempt"])
-            if not self._resumable(row):
-                return "needs-operator", None
-            return self._resume_once(number, head, row["target"]["attempt"], "review")
+        if interrupted is not None:
+            return self._resume_once(number, head, interrupted["target"]["attempt"], "review", running)
         attempt = max((r["target"]["attempt"] for r in current), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
@@ -631,11 +649,19 @@ class Sweep:
                 return {"action": "update-branch"}, True, "update"
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                     "queue_head": is_head}, candidate, None
-        if gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green and not review_stuck:
-            return {"action": "merged"}, candidate, "merge"
+        blocker = review_action if review_stuck else None
+        if gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green:
+            if reviewing_now:
+                blocker = "review-in-flight"
+            elif state["base"] != again["base"] or again["base"] != pr["base"]["sha"]:
+                blocker = "base-moved"
+            elif self._has_current_contract_pass(pr):
+                return {"action": "merged"}, candidate, "merge"
+            else:
+                blocker = blocker or "no-current-contract-pass"
         return {"action": "waiting", "checks": {name: checks.get(name) for name in MERGE_CHECKS},
                 "mergeable_state": state["mergeable_state"], "queue_head": is_head,
-                **({"review_blocker": review_action} if review_stuck else {}),
+                **({"review_blocker": blocker} if blocker else {}),
                 **({} if gate_ok else {"gate": "ci-ok 未设为必需检查"})}, candidate, None
 
     def _withdraw(self, number: int, armed: bool) -> dict[str, Any]:
@@ -719,13 +745,13 @@ class Sweep:
             if unsafe:  # 执行器自写的 success 会满足必需检查，正式审查可能还没跑完就合入：本轮不合入
                 gate_ok = False
                 actions.append({"action": "auto-merge-unsafe", "reason": unsafe})
-        plan: list[tuple[dict[str, Any], dict[str, Any], str | None, bool]] = []
+        plan: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any], str | None, bool]] = []
         head_free = True
         for pr in pulls:  # 与 tick 同序（PR 号升序）：队首是第一个仍可能合入的 PR
             number = pr["number"]
             entry = {"pr": number, "head": pr["head"]["sha"]}
             if number in unreadable:  # 状态读不到，不知道挂没挂原生 auto-merge：照撤
-                plan.append((entry, {"action": "evidence-insufficient", "reason": "读取 PR 状态失败"}, "disable", True))
+                plan.append((pr, entry, {"action": "evidence-insufficient", "reason": "读取 PR 状态失败"}, "disable", True))
                 continue
             if number not in states:
                 continue
@@ -744,12 +770,19 @@ class Sweep:
                 reason = str(error) if kind == "evidence-insufficient" else f"{type(error).__name__}: {error}"
                 result, write = {"action": kind, "reason": reason}, ("disable" if armed else None)
             head_free = head_free and not claimed
-            plan.append((entry, result, write, armed))
-        for entry, result, write, armed in plan:
+            plan.append((pr, entry, result, write, armed))
+        for pr, entry, result, write, armed in plan:
             number, head = entry["pr"], entry["head"]
             try:
                 if write == "merge":
-                    self.github.merge(number, head)
+                    # 规划后可能有人工重审；与审查登记共用 PR 锁，直到发送带 head 的合入请求。
+                    with self.lane._pr_lock(number):
+                        if number in reviewing(self.rows()):
+                            result = {"action": "waiting", "review_blocker": "review-in-flight"}
+                        elif not self._has_current_contract_pass(pr):
+                            result = {"action": "waiting", "review_blocker": "no-current-contract-pass"}
+                        else:
+                            self.github.merge(number, head)
                 elif write == "update":
                     self.github.update_branch(number, head)
                 elif write == "disable":
