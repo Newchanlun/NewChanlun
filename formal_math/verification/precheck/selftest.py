@@ -572,6 +572,11 @@ def build(tmp):
     shutil.copytree(repo.path, repo.head_tag_unborn)
     git(repo.head_tag_unborn, "symbolic-ref", "HEAD", "refs/heads/unborn-branch")
     git(repo.head_tag_unborn, "update-ref", "refs/tags/HEAD", green)
+    # 缺失完整 SHA 但存在同名分支时，不得静默解析到该分支指向的另一提交。
+    repo.missing_sha = "1" * 40
+    git(repo.path, "update-ref", "refs/heads/" + repo.missing_sha, green)
+    # 根树中的非受管目录条目指向 blob 时仍应报 TREE_FORM，且不读非受管子树正文。
+    repo.bad_root_dir = repo.commit(apply(BASE, root_edit(b"rust", (b"40000", b"not a tree\n"))), base)
     repo.corrupt = os.path.join(os.path.dirname(repo.path), b"corrupt")
     shutil.copytree(repo.path, repo.corrupt)
     tree = git(repo.corrupt, "rev-parse", green + "^{tree}").strip().decode()
@@ -836,6 +841,12 @@ raise SystemExit(main(sys.argv[1:]))
            got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode())
     expect("R31 未出生 HEAD 不回退到 refs/tags/HEAD",
            run(script, [repo.head_tag_unborn, base, "HEAD", "proof/x"]), 2, {"BAD_REV"})
+    expect("R32 缺失完整 SHA 遇同名分支报 BAD_REV",
+           run(script, [r, base, repo.missing_sha, "proof/x"]), 2, {"BAD_REV"})
+    expect("R32 同名完整 SHA 的分支用 refs/ 完整引用可用",
+           run(script, [r, base, "refs/heads/" + repo.missing_sha, "proof/x"]), 0, set())
+    expect("R32 根树非受管目录条目指向 blob 报 TREE_FORM",
+           run(script, [r, base, repo.bad_root_dir, "proof/x"]), 1, {"TREE_FORM"})
     results.append(("R30 输出协议核验拒绝残缺、混排或重复故障记录",
                     codes(1, b"PRECHECK RED PATH_SCOPE x msg\nPRECHECK BROKEN\n", b"") is None and
                     codes(1, b"PRECHECK RED PATH_SCOPE x msg\nPRECHECK GREEN OK " + green.encode() +
@@ -1021,6 +1032,12 @@ MUTANTS = [
     ("R31 HEAD 回退到 rev-parse 短名解析",
      "    if rev == b\"HEAD\":\n        rc, out = git(repo, b\"symbolic-ref\", b\"--quiet\", b\"HEAD\", ok=(0, 1))",
      "    if rev == b\"HEAD\":\n        oid = verify_rev(repo, rev)\n        if oid is None:\n            raise Fault(\"BAD_REV\", rev, \"解析不出提交\")\n        return oid\n        rc, out = git(repo, b\"symbolic-ref\", b\"--quiet\", b\"HEAD\", ok=(0, 1))"),
+    ("R32 缺失完整 SHA 放行同名分支",
+     "        if FULL_OID.fullmatch(rev):\n            raise Fault(\"BAD_REV\", rev, \"完整对象名与引用名存在歧义\")",
+     "        if False:\n            raise Fault(\"BAD_REV\", rev, \"完整对象名与引用名存在歧义\")"),
+    ("R32 不检查已读树里的非受管目录对象类型",
+     "                elif is_tree(mode):\n                    extra_dirs.append((sub, child))",
+     "                elif False:\n                    extra_dirs.append((sub, child))"),
     ("R18 中间提交没有单对象大小预检", "sizes = check_commits(repo, batch)",
      "sizes = {oid: size for oid, (_, size) in objects(repo, batch).items()}"),
     ("R18 去掉累计祖先提交数上限", "if total_commits > MAX_ANCESTOR_COMMITS:", "if False:"),

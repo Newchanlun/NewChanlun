@@ -48,6 +48,7 @@ BRANCH = re.compile(rb"(decl|proof|audit|infra)/" + WORD + rb"(?:/" + WORD + rb"
 SEGMENT = re.compile(rb"[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*")
 MODULE = re.compile(rb"[A-Za-z][A-Za-z0-9_]*")
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
+FULL_OID = re.compile(rb"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
 HEX_OID = re.compile(rb"[0-9a-fA-F]{4,64}")
 ENTRY = re.compile(rb"([0-7]{1,6}) ([^\0/]+)\0")
 GIT_ENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "GIT_NO_REPLACE_OBJECTS": "1",
@@ -166,6 +167,8 @@ def resolve(repo, rev):
     if len(found) > 1:
         raise Fault("BAD_REV", rev, "短引用名存在歧义")
     if found:
+        if FULL_OID.fullmatch(rev):
+            raise Fault("BAD_REV", rev, "完整对象名与引用名存在歧义")
         if HEX_OID.fullmatch(rev):
             _, disambig = git(repo, b"rev-parse", b"--disambiguate=" + rev)
             if disambig.strip():
@@ -339,7 +342,7 @@ def managed(path):
 def inventory(repo, commit, red, budget):
     """第 2 条：从提交的根树起逐层读原始树对象，得受管范围的清单 {路径: (原始模式, 对象)}，目录节点在内。
     读到的每一层都核对：能解析、条目名非空且不含 /、名字唯一、按 git 顺序严格递增、目录条目指向树对象。"""
-    hash_len, found = len(commit) // 2, {}
+    hash_len, found, extra_dirs = len(commit) // 2, {}, []
     level = [(b"", root_tree(repo, commit))]
     while level:
         nxt = []
@@ -362,31 +365,39 @@ def inventory(repo, commit, red, budget):
                 exact = MANAGED_CASE.get(sub.lower())
                 if exact is not None and sub != exact:
                     red("PATH_GRAMMAR", sub, "与受管路径 %s 只差大小写" % exact.decode())
-                if managed(sub) and sub not in found:
-                    found[sub] = (mode, child)
-                    if is_tree(mode):
-                        nxt.append((sub, child))
+                if managed(sub):
+                    if sub not in found:
+                        found[sub] = (mode, child)
+                        if is_tree(mode):
+                            nxt.append((sub, child))
+                elif is_tree(mode):
+                    extra_dirs.append((sub, child))
         level = nxt
-    return found
+    return found, extra_dirs
 
 
-def file_objects(repo, tree, red):
-    """第 2 条续：清单里每个文件条目（子模块除外）指向的对象必须是 blob。只核类型，不读内容。"""
+def file_objects(repo, tree, extra_dirs, red):
+    """第 2 条续：清单里每个文件条目（子模块除外）指向 blob，已读树里的非受管目录条目指向 tree。只核类型，不读内容。"""
     files = ((p, oid) for p, (mode, oid) in tree.items() if int(mode, 8) & 0o170000 not in (0o040000, 0o160000))
     for batch in batches(files):
         kinds = objects(repo, (oid for _, oid in batch))
         for path, oid in batch:
             if kinds[oid][0] != BLOB:
                 red("TREE_FORM", path, "文件条目指向的不是 blob，而是 %s" % kinds[oid][0].decode())
+    for batch in batches(extra_dirs):
+        kinds = objects(repo, (oid for _, oid in batch))
+        for path, oid in batch:
+            if kinds[oid][0] != TREE:
+                red("TREE_FORM", path, "目录条目指向的不是树，而是 %s" % kinds[oid][0].decode())
 
 
 def normative(repo, commit, red, budget, with_shape=False):
-    """第 2 条：取清单并核其规范性（树对象逐层核对、文件条目的对象类型）。基线与被审提交走同一个函数。
+    """第 2 条：取清单并核其规范性（树对象逐层核对、文件与已读非受管目录的对象类型）。基线与被审提交走同一个函数。
     with_shape 时在核对象类型之前先做第 6 条，使对象缺失退 2 时形状红项已报出。"""
-    tree = inventory(repo, commit, red, budget)
+    tree, extra_dirs = inventory(repo, commit, red, budget)
     if with_shape:
         shape(tree, red)
-    file_objects(repo, tree, red)
+    file_objects(repo, tree, extra_dirs, red)
     return tree
 
 

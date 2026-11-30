@@ -184,6 +184,11 @@ public unsafe def main (args : List String) : IO UInt32 := do
       | _ =>
         if modules.contains "--manifest" then throw (IO.userError "--manifest 只接受一个文件")
         pure <| modules.toArray.map String.toName
+    let mut modSet : NameHashSet := {}
+    for m in mods do
+      if m.isAnonymous || modSet.contains m then
+        throw (IO.userError s!"环境审计模块清单存在空名或重复模块：{m}")
+      modSet := modSet.insert m
     -- 加载同一轮构建的私有分片，保留私有声明与证明体。
     let env := (← Lean.importModules (mods.map fun m => { module := m }) {}
       (level := .private)).setExporting false
@@ -196,7 +201,7 @@ public unsafe def main (args : List String) : IO UInt32 := do
     let entries : Array FM.Entry := (env.constants.toList.filterMap fun (name, info) => do
       let idx ← env.getModuleIdxFor? name
       let mod ← env.header.moduleNames[idx.toNat]?
-      if mods.contains mod then some { mod, name, info } else none).toArray
+      if modSet.contains mod then some { mod, name, info } else none).toArray
     let options := maxRecDepth.set (maxHeartbeats.set {} 6000000) 1024
     let ctx : Core.Context := { fileName := "FM 门禁", fileMap := default, options }
     let (derived, _) ← (derivedBy spans entries).run'.toIO ctx { env }
