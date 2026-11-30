@@ -281,6 +281,11 @@
           "id": "tw-pos-3",
           "prompt": "这个 PR 文案帮我按技术写作规范改写，术语和代码保持不变。",
           "expect": "loaded"
+        },
+        {
+          "id": "tw-pos-4",
+          "prompt": "根据这次改动起草一份中文 PR 描述。",
+          "expect": "loaded"
         }
       ],
       "negative": [
@@ -297,6 +302,11 @@
         {
           "id": "tw-neg-3",
           "prompt": "帮我把这篇营销文案写得更有感染力。",
+          "expect": "skipped"
+        },
+        {
+          "id": "tw-neg-4",
+          "prompt": "只清理这份中文 README 里有 AI 腔的句子，不要改动结构和技术表达。",
           "expect": "skipped"
         }
       ],
