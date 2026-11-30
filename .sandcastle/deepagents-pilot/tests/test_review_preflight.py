@@ -5872,6 +5872,30 @@ def test_r144_keyed_audio_channels_optional_part_fields_and_trailer_header(monke
             b'event: response.completed\ndata: {"type":"response.completed","sequence_number":0,"response":{"id":"r_144_r","status":"completed","output":[{"id":"m_144_r","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok","refusal":{"bad":true}}]}]}}\n\n',
             False,
         ),
+        (
+            "unkeyed_audio_mismatched_content_index_rejected",
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"content_index":1,"delta":"Ag=="}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":2,"content_index":0}\n\n'
+            + audio_comp,
+            False,
+        ),
+        (
+            "unkeyed_audio_indexed_delta_unindexed_done_rejected",
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":1}\n\n'
+            + audio_comp,
+            False,
+        ),
+        (
+            "unkeyed_audio_distinct_content_indices_both_closed_allowed",
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":0,"content_index":0,"delta":"AQ=="}\n\n'
+            b'event: response.audio.delta\ndata: {"type":"response.audio.delta","sequence_number":1,"content_index":1,"delta":"Ag=="}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":2,"content_index":0}\n\n'
+            b'event: response.audio.done\ndata: {"type":"response.audio.done","sequence_number":3,"content_index":1}\n\n'
+            + audio_comp,
+            True,
+        ),
     )
     for name, payload, want_ok in sse_cases:
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))

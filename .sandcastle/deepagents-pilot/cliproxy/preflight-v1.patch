@@ -1,8 +1,8 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..c247d6b 100644
+index e69de29..e83500a 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
-@@ -0,0 +1,461 @@
+@@ -0,0 +1,463 @@
 +package middleware
 +
 +import (
@@ -388,11 +388,13 @@ index e69de29..c247d6b 100644
 +		rc := http.NewResponseController(c.Writer)
 +		// Bound empty-body EOF verification BEFORE committing any immutable seal (critical on
 +		// HTTP/2, where Content-Length: 0 without END_STREAM keeps the request stream open).
-+		if err := rc.SetReadDeadline(sealDeadline); err != nil && !errors.Is(err, http.ErrNotSupported) {
-+			rejectClose(http.StatusServiceUnavailable, "unavailable")
-+			return
-+		}
++		// When a non-NoBody request stream must be probed for EOF, NEVER ignore a missing or
++		// unsupported read deadline; fail closed with 503 instead of risking an unbounded Read().
 +		if c.Request.Body != nil && c.Request.Body != http.NoBody {
++			if err := rc.SetReadDeadline(sealDeadline); err != nil {
++				rejectClose(http.StatusServiceUnavailable, "unavailable")
++				return
++			}
 +			var probe [1]byte
 +			eofConfirmed := false
 +			for tries := 0; tries < 8; tries++ {
@@ -466,10 +468,10 @@ index e69de29..c247d6b 100644
 +}
 diff --git a/internal/api/middleware/preflight_receipt_test.go b/internal/api/middleware/preflight_receipt_test.go
 new file mode 100644
-index 0000000..ba8e59b
+index 0000000..c0506ae
 --- /dev/null
 +++ b/internal/api/middleware/preflight_receipt_test.go
-@@ -0,0 +1,1689 @@
+@@ -0,0 +1,1717 @@
 +package middleware
 +
 +import (
@@ -2005,7 +2007,7 @@ index 0000000..ba8e59b
 +
 +func (r *deadlineBridgedRecorder) SetWriteDeadline(time.Time) error { return nil }
 +
-+func TestSealReviewReceiptHandlerHTTP2ConfirmsEmptyBodyEOFBeforeSealing(t *testing.T) {
++func TestPreflightReceiptSealHandlerHTTP2ConfirmsEmptyBodyEOFBeforeSealing(t *testing.T) {
 +	// PR #2280 R143 dual-review Astra P1: SealReviewReceiptHandler MUST confirm empty-body EOF
 +	// under a bounded read deadline BEFORE calling SealReviewWithDigestContext on HTTP/2 requests
 +	// where ContentLength==0 does not guarantee END_STREAM.
@@ -2131,6 +2133,34 @@ index 0000000..ba8e59b
 +	}
 +	if _, statErr := os.Stat(filepath.Join(root, launch, "seal.sha256")); !errors.Is(statErr, os.ErrNotExist) {
 +		t.Fatalf("smuggled HTTP/2 request committed seal.sha256 prematurely: %v", statErr)
++	}
++
++	// 3b. PR #2280 R144 dual-review Sol+Astra P1: when ResponseWriter does NOT support SetReadDeadline
++	//     and Request.Body requires EOF probing, handler MUST fail closed (503) immediately without
++	//     calling Read() (preventing unbounded blocking) and without sealing.
++	neverEndingBody := &deadlineAwareSealBody{wake: make(chan struct{}, 2)}
++	recNoDeadline := httptest.NewRecorder()
++	reqNoDeadline := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", neverEndingBody)
++	reqNoDeadline.ProtoMajor = 2
++	reqNoDeadline.ProtoMinor = 0
++	reqNoDeadline.ContentLength = 0
++	reqNoDeadline.Header.Set(preflightreceipt.ReviewHeader, launch)
++	reqNoDeadline.Header.Set("Session-Id", sess)
++	doneNoDL := make(chan struct{})
++	go func() {
++		engine.ServeHTTP(recNoDeadline, reqNoDeadline)
++		close(doneNoDL)
++	}()
++	select {
++	case <-doneNoDL:
++	case <-time.After(time.Second):
++		t.Fatalf("seal handler blocked on Read() when ResponseWriter does not support SetReadDeadline")
++	}
++	if recNoDeadline.Code != http.StatusServiceUnavailable {
++		t.Fatalf("unsupported SetReadDeadline HTTP/2 seal status = %d, want 503", recNoDeadline.Code)
++	}
++	if _, statErr := os.Stat(filepath.Join(root, launch, "seal.sha256")); !errors.Is(statErr, os.ErrNotExist) {
++		t.Fatalf("unsupported SetReadDeadline HTTP/2 request committed seal.sha256 prematurely: %v", statErr)
 +	}
 +
 +	// 4. Real TLS HTTP/2 server: valid empty POST with END_STREAM succeeds with 200 OK and seals cleanly.
@@ -11118,10 +11148,10 @@ index 0000000..b6553d0
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..b3403c2 100644
+index e69de29..1caa874 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,18350 @@
+@@ -0,0 +1,18372 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12921,13 +12951,11 @@ index e69de29..b3403c2 100644
 +	reasoningSummary          reasoningTextTracker
 +	reasoningContent          reasoningTextTracker
 +	totalHashStates           int
-+	totalPartEntries           int
-+	pendingUnkeyed             int
-+	unkeyedAudioOpen           bool
-+	unkeyedAudioDone           bool
-+	unkeyedAudioTranscriptOpen bool
-+	unkeyedAudioTranscriptDone bool
-+	itemSeqByKey               map[string]int
++	totalPartEntries int
++	pendingUnkeyed   int
++	unkeyedAudioOpen map[audioChannelKey]struct{}
++	unkeyedAudioDone map[audioChannelKey]struct{}
++	itemSeqByKey     map[string]int
 +	nextItemSeq               int
 +	maxItemSeq                int
 +	maxNonFinalSeq            int
@@ -12983,10 +13011,8 @@ index e69de29..b3403c2 100644
 +	t.totalHashStates = 0
 +	t.totalPartEntries = 0
 +	t.pendingUnkeyed = 0
-+	t.unkeyedAudioOpen = false
-+	t.unkeyedAudioDone = false
-+	t.unkeyedAudioTranscriptOpen = false
-+	t.unkeyedAudioTranscriptDone = false
++	t.unkeyedAudioOpen = nil
++	t.unkeyedAudioDone = nil
 +	t.itemSeqByKey = nil
 +	t.nextItemSeq = 0
 +	t.maxItemSeq = 0
@@ -13722,7 +13748,7 @@ index e69de29..b3403c2 100644
 +		}
 +	}
 +	if len(output) == 0 {
-+		if len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 || t.unkeyedAudioOpen || t.unkeyedAudioTranscriptOpen || len(t.audioOpenByPart) > 0 {
++		if len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 || len(t.unkeyedAudioOpen) > 0 || len(t.audioOpenByPart) > 0 {
 +			return false
 +		}
 +		if t.hasMaxOutputIndex {
@@ -13744,7 +13770,7 @@ index e69de29..b3403c2 100644
 +		}
 +		return true
 +	}
-+	if t.pendingUnkeyed > 0 || t.unkeyedAudioOpen || t.unkeyedAudioTranscriptOpen || len(t.audioOpenByPart) > 0 {
++	if t.pendingUnkeyed > 0 || len(t.unkeyedAudioOpen) > 0 || len(t.audioOpenByPart) > 0 {
 +		return false
 +	}
 +	if t.hasMaxOutputIndex && int64(len(output)) <= t.maxOutputIndex {
@@ -17894,13 +17920,8 @@ index e69de29..b3403c2 100644
 +
 +func (t *strictStreamTracker) isAudioChannelDone(canonKey string, contentIdx int64, channel string) bool {
 +	if canonKey == "" {
-+		switch channel {
-+		case "audio":
-+			return t.unkeyedAudioDone
-+		case "transcript":
-+			return t.unkeyedAudioTranscriptDone
-+		}
-+		return false
++		_, ok := t.unkeyedAudioDone[audioChannelKey{contentIdx: contentIdx, channel: channel}]
++		return ok
 +	}
 +	done := t.audioDoneByPart[canonKey]
 +	if done == nil {
@@ -17965,11 +17986,19 @@ index e69de29..b3403c2 100644
 +		return false
 +	}
 +	if canonKey == "" {
-+		switch channel {
-+		case "audio":
-+			t.unkeyedAudioOpen = true
-+		case "transcript":
-+			t.unkeyedAudioTranscriptOpen = true
++		if contentIdx >= int64(maxTrackedContentParts) || contentIdx < -1 {
++			return false
++		}
++		ak := audioChannelKey{contentIdx: contentIdx, channel: channel}
++		if _, exists := t.unkeyedAudioOpen[ak]; !exists {
++			if len(t.unkeyedAudioOpen) >= maxTrackedTotalPartEntries || t.totalPartEntries >= maxTrackedTotalPartEntries {
++				return false
++			}
++			if t.unkeyedAudioOpen == nil {
++				t.unkeyedAudioOpen = make(map[audioChannelKey]struct{})
++			}
++			t.unkeyedAudioOpen[ak] = struct{}{}
++			t.totalPartEntries++
 +		}
 +		return true
 +	}
@@ -18000,13 +18029,20 @@ index e69de29..b3403c2 100644
 +
 +func (t *strictStreamTracker) recordAudioDone(canonKey string, contentIdx int64, channel string) bool {
 +	if canonKey == "" {
-+		switch channel {
-+		case "audio":
-+			t.unkeyedAudioOpen = false
-+			t.unkeyedAudioDone = true
-+		case "transcript":
-+			t.unkeyedAudioTranscriptOpen = false
-+			t.unkeyedAudioTranscriptDone = true
++		if contentIdx >= int64(maxTrackedContentParts) || contentIdx < -1 {
++			return false
++		}
++		ak := audioChannelKey{contentIdx: contentIdx, channel: channel}
++		delete(t.unkeyedAudioOpen, ak)
++		if _, exists := t.unkeyedAudioDone[ak]; !exists {
++			if len(t.unkeyedAudioDone) >= maxTrackedTotalPartEntries || t.totalPartEntries >= maxTrackedTotalPartEntries {
++				return false
++			}
++			if t.unkeyedAudioDone == nil {
++				t.unkeyedAudioDone = make(map[audioChannelKey]struct{})
++			}
++			t.unkeyedAudioDone[ak] = struct{}{}
++			t.totalPartEntries++
 +		}
 +		return true
 +	}
@@ -19742,7 +19778,7 @@ index e69de29..b3403c2 100644
 +			c.taintStreamAnomaly()
 +			return
 +		}
-+		hasPendingItems := len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 || t.unkeyedAudioOpen || t.unkeyedAudioTranscriptOpen || len(t.audioOpenByPart) > 0
++		hasPendingItems := len(t.pendingItems) > 0 || t.pendingUnkeyed > 0 || len(t.unkeyedAudioOpen) > 0 || len(t.audioOpenByPart) > 0
 +		finalOutputSHA := ""
 +		if len(frame.respItems) > 0 {
 +			finalOutputSHA = completedSHA
@@ -20274,25 +20310,41 @@ index e69de29..b3403c2 100644
 +				return
 +			}
 +		case "response.audio.delta":
-+			if !frame.hasEvDelta || !isValidBase64AudioDelta(frame.evDelta) || !t.recordAudioDelta(canonKey, cIdx, "audio") {
++			audioIdx := cIdx
++			if canonKey == "" && !frame.hasContentIndex {
++				audioIdx = -1
++			}
++			if !frame.hasEvDelta || !isValidBase64AudioDelta(frame.evDelta) || !t.recordAudioDelta(canonKey, audioIdx, "audio") {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
 +			}
 +		case "response.audio.transcript.delta":
-+			if !frame.hasEvDelta || !t.recordAudioDelta(canonKey, cIdx, "transcript") {
++			audioIdx := cIdx
++			if canonKey == "" && !frame.hasContentIndex {
++				audioIdx = -1
++			}
++			if !frame.hasEvDelta || !t.recordAudioDelta(canonKey, audioIdx, "transcript") {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
 +			}
 +		case "response.audio.done":
-+			if !t.recordAudioDone(canonKey, cIdx, "audio") {
++			audioIdx := cIdx
++			if canonKey == "" && !frame.hasContentIndex {
++				audioIdx = -1
++			}
++			if !t.recordAudioDone(canonKey, audioIdx, "audio") {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
 +			}
 +		case "response.audio.transcript.done":
-+			if !t.recordAudioDone(canonKey, cIdx, "transcript") {
++			audioIdx := cIdx
++			if canonKey == "" && !frame.hasContentIndex {
++				audioIdx = -1
++			}
++			if !t.recordAudioDone(canonKey, audioIdx, "transcript") {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
@@ -29473,10 +29525,10 @@ index e69de29..b3403c2 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..bc51b9f 100644
+index e69de29..beb3eb3 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,23811 @@
+@@ -0,0 +1,23841 @@
 +package preflightreceipt
 +
 +import (
@@ -53264,6 +53316,36 @@ index e69de29..bc51b9f 100644
 +		})
 +		if stBadOptRefusal != SealRejected {
 +			t.Fatalf("output_text with non-string refusal object = %v, want SealRejected", stBadOptRefusal)
++		}
++
++		// PR #2280 R144 dual-review Astra P1: unkeyed audio events carrying explicit content_index MUST
++		// pair strictly by (content_index, channel), distinguishing omitted content_index (-1) from 0/1.
++		stUkMismatch, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500a2", "11111111-2222-4333-8444-5555555598a2", [][2]string{
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":0,"content_index":0,"delta":"AQ=="}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"content_index":1,"delta":"Ag=="}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"content_index":0}`},
++			{"response.completed", compEv},
++		})
++		if stUkMismatch != SealRejected {
++			t.Fatalf("unkeyed audio distinct content_index only one closed = %v, want SealRejected", stUkMismatch)
++		}
++		stUkOmitMismatch, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500a3", "11111111-2222-4333-8444-5555555598a3", [][2]string{
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":0,"content_index":0,"delta":"AQ=="}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":1}`},
++			{"response.completed", compEv},
++		})
++		if stUkOmitMismatch != SealRejected {
++			t.Fatalf("unkeyed audio indexed delta + unindexed done = %v, want SealRejected", stUkOmitMismatch)
++		}
++		stUkBothOK, _ := runDone(t, "review-e1200001-2222-4333-8444-5555555500a4", "11111111-2222-4333-8444-5555555598a4", [][2]string{
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":0,"content_index":0,"delta":"AQ=="}`},
++			{"response.audio.delta", `{"type":"response.audio.delta","sequence_number":1,"content_index":1,"delta":"Ag=="}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":2,"content_index":0}`},
++			{"response.audio.done", `{"type":"response.audio.done","sequence_number":3,"content_index":1}`},
++			{"response.completed", compEv},
++		})
++		if stUkBothOK != SealOK {
++			t.Fatalf("unkeyed audio distinct content_index both closed = %v, want SealOK", stUkBothOK)
 +		}
 +	})
 +}

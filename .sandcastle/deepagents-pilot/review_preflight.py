@@ -2628,8 +2628,8 @@ def _round_trip_http(
             last_sequence_number: int | None = None
             saw_failed_output_item = False
             saw_unkeyed_pending_item = False
-            unkeyed_audio_open: set[str] = set()
-            unkeyed_audio_done: set[str] = set()
+            unkeyed_audio_open: set[tuple[int, str]] = set()
+            unkeyed_audio_done: set[tuple[int, str]] = set()
             unkeyed_finalized_items: list[tuple[str, str | None]] = []
             unkeyed_done_call_ids: set[str] = set()
             unkeyed_pending_call_ids: set[str] = set()
@@ -4274,14 +4274,21 @@ def _round_trip_http(
                                         "response.audio.transcript.done",
                                     ):
                                         chan = "transcript" if ".transcript." in ev_type else "audio"
+                                        unkeyed_cidx = (
+                                            _valid_output_index(event["content_index"])
+                                            if "content_index" in event
+                                            else -1
+                                        )
+                                        assert unkeyed_cidx is not None
+                                        uk_key = (unkeyed_cidx, chan)
                                         if ev_type.endswith(".delta"):
-                                            if chan in unkeyed_audio_done:
+                                            if uk_key in unkeyed_audio_done:
                                                 detail = f"SSE {ev_type} 出现在 done 之后"
                                                 break
-                                            unkeyed_audio_open.add(chan)
+                                            unkeyed_audio_open.add(uk_key)
                                         else:
-                                            unkeyed_audio_open.discard(chan)
-                                            unkeyed_audio_done.add(chan)
+                                            unkeyed_audio_open.discard(uk_key)
+                                            unkeyed_audio_done.add(uk_key)
                                     elif ev_type not in _RESPONSE_LIFECYCLE_EVENTS:
                                         saw_unkeyed_pending_item = True
                                 if ev_type == "response.created":
