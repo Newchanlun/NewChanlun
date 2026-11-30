@@ -2567,10 +2567,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..b6f3eb5 100644
+index e69de29..93c1a19 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,2159 @@
+@@ -0,0 +1,2177 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -4175,7 +4175,8 @@ index e69de29..b6f3eb5 100644
 +				time.Sleep(10 * time.Millisecond)
 +			}
 +			_, _ = io.WriteString(w,
-+				`data: {"type":"response.completed","response":{"id":"resp_r155","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`+"\n\n")
++				`data: {"type":"response.completed","response":{"id":"resp_r155","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`+"\n\n"+
++					"data: [DONE]\n\n")
 +			if fl, ok := w.(http.Flusher); ok {
 +				fl.Flush()
 +			}
@@ -4198,11 +4199,12 @@ index e69de29..b6f3eb5 100644
 +		t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(fid) })
 +
 +		cases := []struct {
-+			name       string
-+			multiChunk bool
-+			flushErr   error
-+			launch     string
-+			session    string
++			name           string
++			multiChunk     bool
++			acceptEncoding string
++			flushErr       error
++			launch         string
++			session        string
 +		}{
 +			{
 +				name:       "single-chunk-flush-error",
@@ -4210,6 +4212,14 @@ index e69de29..b6f3eb5 100644
 +				flushErr:   io.ErrClosedPipe,
 +				launch:     "review-12345678-1234-4234-8234-123456789afe",
 +				session:    "019d0000-0000-7000-8000-000000000afe",
++			},
++			{
++				name:           "single-chunk-gzip-wrapper-flush-error",
++				multiChunk:     false,
++				acceptEncoding: "gzip",
++				flushErr:       io.ErrClosedPipe,
++				launch:         "review-12345678-1234-4234-8234-123456789b01",
++				session:        "019d0000-0000-7000-8000-000000000b01",
 +			},
 +			{
 +				name:       "multi-chunk-flush-error",
@@ -4230,14 +4240,18 @@ index e69de29..b6f3eb5 100644
 +			t.Run(tc.name, func(t *testing.T) {
 +				multiChunkMode.Store(tc.multiChunk)
 +				bw := &blockingTerminalFlushRecorder{
-+					deadlineRecorder: newDeadlineRecorder(),
-+					enteredFlush:     make(chan struct{}),
-+					releaseFlush:     make(chan struct{}),
-+					flushErr:         tc.flushErr,
++					deadlineRecorder:  newDeadlineRecorder(),
++					blockOnFirstFlush: !tc.multiChunk,
++					enteredFlush:      make(chan struct{}),
++					releaseFlush:      make(chan struct{}),
++					flushErr:          tc.flushErr,
 +				}
 +				req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"r155"}`))
 +				req.Header.Set("Authorization", "Bearer test-key")
 +				req.Header.Set("Content-Type", "application/json")
++				if tc.acceptEncoding != "" {
++					req.Header.Set("Accept-Encoding", tc.acceptEncoding)
++				}
 +				req.Header.Set(preflightreceipt.ReviewHeader, tc.launch)
 +				req.Header.Set("Session-Id", tc.session)
 +				done := make(chan struct{})
@@ -4278,6 +4292,9 @@ index e69de29..b6f3eb5 100644
 +					} else {
 +						if afterRes.Code != http.StatusOK {
 +							t.Fatalf("%s: SealReview after successful terminal flush = %d %s, want 200 sealed", tc.name, afterRes.Code, afterRes.Body.String())
++						}
++						if !strings.Contains(bw.Body.String(), `"type":"response.completed"`) {
++							t.Fatalf("%s: trailing [DONE] overwrote or dropped held response.completed: %s", tc.name, bw.Body.String())
 +						}
 +					}
 +					break
@@ -4387,11 +4404,12 @@ index e69de29..b6f3eb5 100644
 +
 +type blockingTerminalFlushRecorder struct {
 +	*deadlineRecorder
-+	sawCompleted atomic.Bool
-+	blockedOnce  atomic.Bool
-+	enteredFlush chan struct{}
-+	releaseFlush chan struct{}
-+	flushErr     error
++	blockOnFirstFlush bool
++	sawCompleted      atomic.Bool
++	blockedOnce       atomic.Bool
++	enteredFlush      chan struct{}
++	releaseFlush      chan struct{}
++	flushErr          error
 +}
 +
 +func (b *blockingTerminalFlushRecorder) Write(p []byte) (int, error) {
@@ -4402,7 +4420,7 @@ index e69de29..b6f3eb5 100644
 +}
 +
 +func (b *blockingTerminalFlushRecorder) FlushError() error {
-+	if b.sawCompleted.Load() && b.blockedOnce.CompareAndSwap(false, true) {
++	if (b.blockOnFirstFlush || b.sawCompleted.Load()) && b.blockedOnce.CompareAndSwap(false, true) {
 +		close(b.enteredFlush)
 +		<-b.releaseFlush
 +		if b.flushErr != nil {
@@ -8093,7 +8111,7 @@ index e04fe3b..b25b42a 100644
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, allowImageModel, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/openai/openai_responses_handlers.go b/sdk/api/handlers/openai/openai_responses_handlers.go
-index 0dd4aea..d67cd4d 100644
+index 0dd4aea..ba7bacb 100644
 --- a/sdk/api/handlers/openai/openai_responses_handlers.go
 +++ b/sdk/api/handlers/openai/openai_responses_handlers.go
 @@ -29,6 +29,7 @@ import (
@@ -8113,11 +8131,14 @@ index 0dd4aea..d67cd4d 100644
  }
  
  func (f *responsesSSEFramer) WriteChunk(w io.Writer, chunk []byte) {
-@@ -245,7 +248,12 @@ func (f *responsesSSEFramer) Flush(w io.Writer) {
+@@ -245,7 +248,15 @@ func (f *responsesSSEFramer) Flush(w io.Writer) {
  
  func (f *responsesSSEFramer) writeFrame(w io.Writer, frame []byte) {
  	if f.writeErr == nil {
 -		f.writeErr = writeResponsesSSEChunk(w, f.repairFrame(responsesSSERecoverJSONFrame(frame, f.syntheticBreaks)))
++		if f.holdCompleted && len(f.heldCompletedBuf) > 0 {
++			return
++		}
 +		repaired := f.repairFrame(responsesSSERecoverJSONFrame(frame, f.syntheticBreaks))
 +		if f.holdCompleted && f.terminalEvent == "response.completed" && f.terminalError == nil && len(repaired) > 0 {
 +			f.heldCompletedBuf = append(f.heldCompletedBuf[:0], repaired...)
@@ -8127,7 +8148,7 @@ index 0dd4aea..d67cd4d 100644
  	}
  }
  
-@@ -1124,8 +1132,87 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+@@ -1124,8 +1135,87 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
  	if isCodexClient {
  		failureEvent = "response.failed"
  	}
@@ -8216,7 +8237,7 @@ index 0dd4aea..d67cd4d 100644
  
  	// Peek at the first complete SSE data frame.
  	for {
-@@ -1193,6 +1280,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+@@ -1193,6 +1283,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
  
  				if committed || framer.dataFrames > 0 {
  					stopKeepAlive()
@@ -8227,7 +8248,7 @@ index 0dd4aea..d67cd4d 100644
  					commitSSE()
  					if initialOutput.Len() > 0 {
  						if errWrite := writeResponsesSSEChunk(c.Writer, initialOutput.Bytes()); errWrite != nil {
-@@ -1234,6 +1325,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
+@@ -1234,6 +1328,10 @@ func (h *OpenAIResponsesAPIHandler) handleStreamingResponse(c *gin.Context, rawJ
  			if framer.dataFrames == 0 {
  				continue
  			}
@@ -8238,7 +8259,7 @@ index 0dd4aea..d67cd4d 100644
  
  			stopKeepAlive()
  			commitSSE()
-@@ -1495,13 +1590,31 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
+@@ -1495,13 +1593,31 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
  		_, _ = fmt.Fprintf(c.Writer, "\nevent: error\ndata: %s\n\n", string(chunk))
  	}
  
@@ -8271,7 +8292,7 @@ index 0dd4aea..d67cd4d 100644
  			return framer.canComplete != nil && framer.canComplete() && framer.terminalEvent == "response.completed" && framer.writeErr == nil
  		},
  		ChunkError: func() *interfaces.ErrorMessage {
-@@ -1536,7 +1649,34 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
+@@ -1536,7 +1652,34 @@ func (h *OpenAIResponsesAPIHandler) forwardResponsesStream(c *gin.Context, flush
  		},
  		WriteDone: func() {
  			framer.Flush(c.Writer)
@@ -11916,10 +11937,10 @@ index 0000000..b20f166
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..1eca49d 100644
+index e69de29..ddff20a 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,19894 @@
+@@ -0,0 +1,19908 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13661,10 +13682,18 @@ index e69de29..1eca49d 100644
 +
 +type textDeltaState struct {
 +	h            hash.Hash
++	byteLen      int
 +	hasSeed      bool
 +	fromSnapshot bool
 +	hasDelta     bool
 +	seedSHA      string
++}
++
++func (s *textDeltaState) matchesOpenPrefix(snap string) bool {
++	if s == nil || s.h == nil {
++		return true
++	}
++	return len(snap) >= s.byteLen && sha256Hex(snap[:s.byteLen]) == hex.EncodeToString(s.h.Sum(nil))
 +}
 +
 +type textPrefixCheck struct {
@@ -17930,7 +17959,7 @@ index e69de29..1eca49d 100644
 +	}
 +	h := sha256.New()
 +	_, _ = h.Write([]byte(val.str))
-+	deltas[field] = &textDeltaState{h: h, hasSeed: true, seedSHA: initSHA}
++	deltas[field] = &textDeltaState{h: h, byteLen: len(val.str), hasSeed: true, seedSHA: initSHA}
 +	t.totalHashStates++
 +	return true
 +}
@@ -17965,6 +17994,7 @@ index e69de29..1eca49d 100644
 +		t.totalHashStates++
 +	}
 +	_, _ = st.h.Write([]byte(delta))
++	st.byteLen += len(delta)
 +	st.hasDelta = true
 +	return true
 +}
@@ -18035,11 +18065,12 @@ index e69de29..1eca49d 100644
 +	snapSHA := sha256Hex(val.str)
 +	if st := deltas[field]; st != nil {
 +		if st.hasDelta {
-+			return hex.EncodeToString(st.h.Sum(nil)) == snapSHA
++			return st.matchesOpenPrefix(val.str)
 +		}
 +		h := sha256.New()
 +		_, _ = h.Write([]byte(val.str))
 +		st.h = h
++		st.byteLen = len(val.str)
 +		st.hasSeed = true
 +		st.fromSnapshot = true
 +		st.seedSHA = snapSHA
@@ -18050,7 +18081,7 @@ index e69de29..1eca49d 100644
 +	}
 +	h := sha256.New()
 +	_, _ = h.Write([]byte(val.str))
-+	deltas[field] = &textDeltaState{h: h, hasSeed: true, fromSnapshot: true, seedSHA: snapSHA}
++	deltas[field] = &textDeltaState{h: h, byteLen: len(val.str), hasSeed: true, fromSnapshot: true, seedSHA: snapSHA}
 +	t.totalHashStates++
 +	return true
 +}
@@ -18455,12 +18486,13 @@ index e69de29..1eca49d 100644
 +	snapSHA := sha256Hex(snapText)
 +	if st := hashes[contentIdx]; st != nil {
 +		if st.hasDelta {
-+			return hex.EncodeToString(st.h.Sum(nil)) == snapSHA
++			return st.matchesOpenPrefix(snapText)
 +		}
 +		// Advance pre-delta snapshot seed (monotonic prefix already proven by recordPartPrefix).
 +		h := sha256.New()
 +		_, _ = h.Write([]byte(snapText))
 +		st.h = h
++		st.byteLen = len(snapText)
 +		st.hasSeed = true
 +		st.fromSnapshot = true
 +		st.seedSHA = snapSHA
@@ -18471,7 +18503,7 @@ index e69de29..1eca49d 100644
 +	}
 +	h := sha256.New()
 +	_, _ = h.Write([]byte(snapText))
-+	hashes[contentIdx] = &textDeltaState{h: h, hasSeed: true, fromSnapshot: true, seedSHA: snapSHA}
++	hashes[contentIdx] = &textDeltaState{h: h, byteLen: len(snapText), hasSeed: true, fromSnapshot: true, seedSHA: snapSHA}
 +	t.totalHashStates++
 +	return true
 +}
@@ -18549,7 +18581,7 @@ index e69de29..1eca49d 100644
 +	}
 +	h := sha256.New()
 +	_, _ = h.Write([]byte(initText))
-+	hashes[contentIdx] = &textDeltaState{h: h, hasSeed: true, seedSHA: initSHA}
++	hashes[contentIdx] = &textDeltaState{h: h, byteLen: len(initText), hasSeed: true, seedSHA: initSHA}
 +	t.totalHashStates++
 +	return true
 +}
@@ -18615,6 +18647,7 @@ index e69de29..1eca49d 100644
 +		t.totalHashStates++
 +	}
 +	_, _ = st.h.Write([]byte(delta))
++	st.byteLen += len(delta)
 +	st.hasDelta = true
 +	return true
 +}
@@ -18931,7 +18964,7 @@ index e69de29..1eca49d 100644
 +	}
 +	h := sha256.New()
 +	_, _ = h.Write([]byte(initText))
-+	deltas[idx] = &textDeltaState{h: h, hasSeed: true, seedSHA: initSHA}
++	deltas[idx] = &textDeltaState{h: h, byteLen: len(initText), hasSeed: true, seedSHA: initSHA}
 +	t.totalHashStates++
 +	return true
 +}
@@ -18972,6 +19005,7 @@ index e69de29..1eca49d 100644
 +		t.totalHashStates++
 +	}
 +	_, _ = st.h.Write([]byte(delta))
++	st.byteLen += len(delta)
 +	st.hasDelta = true
 +	return true
 +}
@@ -19021,11 +19055,12 @@ index e69de29..1eca49d 100644
 +	snapSHA := sha256Hex(snapText)
 +	if st := deltas[idx]; st != nil {
 +		if st.hasDelta {
-+			return hex.EncodeToString(st.h.Sum(nil)) == snapSHA
++			return st.matchesOpenPrefix(snapText)
 +		}
 +		h := sha256.New()
 +		_, _ = h.Write([]byte(snapText))
 +		st.h = h
++		st.byteLen = len(snapText)
 +		st.hasSeed = true
 +		st.fromSnapshot = true
 +		st.seedSHA = snapSHA
@@ -19036,7 +19071,7 @@ index e69de29..1eca49d 100644
 +	}
 +	h := sha256.New()
 +	_, _ = h.Write([]byte(snapText))
-+	deltas[idx] = &textDeltaState{h: h, hasSeed: true, fromSnapshot: true, seedSHA: snapSHA}
++	deltas[idx] = &textDeltaState{h: h, byteLen: len(snapText), hasSeed: true, fromSnapshot: true, seedSHA: snapSHA}
 +	t.totalHashStates++
 +	return true
 +}
@@ -31815,10 +31850,10 @@ index e69de29..1eca49d 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..8c6ce24 100644
+index e69de29..720b096 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,25165 @@
+@@ -0,0 +1,25271 @@
 +package preflightreceipt
 +
 +import (
@@ -56981,6 +57016,112 @@ index e69de29..8c6ce24 100644
 +	for _, tc := range cases {
 +		if st := runAudio("review-e1540002-2222-4333-8444-55555555"+tc.suffix, "11111111-2222-4333-8444-55555555"+tc.suffix, tc.events); st != tc.want {
 +			t.Fatalf("r154 unkeyed audio snapshot %s = %v, want %v", tc.name, st, tc.want)
++		}
++	}
++}
++
++func TestR156OpenTextRefusalToolReasoningDeltaGrownInInProgressSnapshots(t *testing.T) {
++	// PR #2280 R155 Astra P2 #1: open text/refusal/tool/reasoning channels may be ahead of deltas
++	// inside non-terminal response.in_progress snapshots (e.g. delta "he" -> in_progress "hello"
++	// -> delta "llo" -> done "hello") without withdrawing delivered deltas; contradicting or
++	// withdrawing either deltas or the remembered snapshot prefix must still fail closed.
++	root := filepath.Join(t.TempDir(), "r156-open-growth")
++	runStream := func(launch, sess string, events [][2]string) SealStatus {
++		t.Helper()
++		ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", launch, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", launch, err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do %s: %v", launch, err)
++		}
++		_, _ = io.Copy(io.Discard, resp.Body)
++		_ = resp.Body.Close()
++		var buf bytes.Buffer
++		for _, ev := range events {
++			buf.WriteString("event: " + ev[0] + "\ndata: " + ev[1] + "\n\n")
++		}
++		observeStrictSSEForTest(col, buf.Bytes())
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++		return SealReview(root, launch, sess)
++	}
++	cases := []struct {
++		name   string
++		suffix string
++		events [][2]string
++		want   SealStatus
++	}{
++		{
++			name:   "open_text_delta_grown_in_in_progress_allowed",
++			suffix: "1561",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_156a","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.output_text.delta", `{"type":"response.output_text.delta","sequence_number":1,"item_id":"m_156a","output_index":0,"content_index":0,"delta":"he"}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":2,"response":{"id":"r_156a","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_156a","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"hello"}]}]}}`},
++				{"response.output_text.delta", `{"type":"response.output_text.delta","sequence_number":3,"item_id":"m_156a","output_index":0,"content_index":0,"delta":"llo"}`},
++				{"response.output_text.done", `{"type":"response.output_text.done","sequence_number":4,"item_id":"m_156a","output_index":0,"content_index":0,"text":"hello"}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":5,"response":{"id":"r_156a","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_156a","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}]}}`},
++			},
++			want: SealOK,
++		},
++		{
++			name:   "open_text_delta_grown_snapshot_later_withdrawn_in_done_rejected",
++			suffix: "1562",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_156b","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.output_text.delta", `{"type":"response.output_text.delta","sequence_number":1,"item_id":"m_156b","output_index":0,"content_index":0,"delta":"he"}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":2,"response":{"id":"r_156b","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_156b","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"hello"}]}]}}`},
++				{"response.output_text.done", `{"type":"response.output_text.done","sequence_number":3,"item_id":"m_156b","output_index":0,"content_index":0,"text":"he"}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":4,"response":{"id":"r_156b","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_156b","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"he"}]}]}}`},
++			},
++			want: SealRejected,
++		},
++		{
++			name:   "open_text_delta_shortened_in_in_progress_rejected",
++			suffix: "1563",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_156c","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.output_text.delta", `{"type":"response.output_text.delta","sequence_number":1,"item_id":"m_156c","output_index":0,"content_index":0,"delta":"he"}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":2,"response":{"id":"r_156c","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"m_156c","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"h"}]}]}}`},
++				{"response.output_text.done", `{"type":"response.output_text.done","sequence_number":3,"item_id":"m_156c","output_index":0,"content_index":0,"text":"he"}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":4,"response":{"id":"r_156c","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_156c","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"he"}]}]}}`},
++			},
++			want: SealRejected,
++		},
++		{
++			name:   "open_refusal_tool_and_reasoning_grown_in_in_progress_allowed",
++			suffix: "1564",
++			events: [][2]string{
++				{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_156d","model":"gpt-6.2-sol","status":"in_progress"}}`},
++				{"response.reasoning_summary_text.delta", `{"type":"response.reasoning_summary_text.delta","sequence_number":1,"item_id":"rs_156d","output_index":0,"summary_index":0,"delta":"th"}`},
++				{"response.function_call_arguments.delta", `{"type":"response.function_call_arguments.delta","sequence_number":2,"item_id":"fc_156d","output_index":1,"delta":"{\"a\":"}`},
++				{"response.refusal.delta", `{"type":"response.refusal.delta","sequence_number":3,"item_id":"m_156d","output_index":2,"content_index":0,"delta":"no"}`},
++				{"response.in_progress", `{"type":"response.in_progress","sequence_number":4,"response":{"id":"r_156d","model":"gpt-6.2-sol","status":"in_progress","output":[{"id":"rs_156d","type":"reasoning","status":"in_progress","summary":[{"type":"summary_text","text":"think"}]},{"id":"fc_156d","type":"function_call","call_id":"call_156d","name":"fn","status":"in_progress","arguments":"{\"a\":1}"},{"id":"m_156d","type":"message","role":"assistant","status":"in_progress","content":[{"type":"refusal","refusal":"nope"}]}]}}`},
++				{"response.reasoning_summary_text.delta", `{"type":"response.reasoning_summary_text.delta","sequence_number":5,"item_id":"rs_156d","output_index":0,"summary_index":0,"delta":"ink"}`},
++				{"response.reasoning_summary_text.done", `{"type":"response.reasoning_summary_text.done","sequence_number":6,"item_id":"rs_156d","output_index":0,"summary_index":0,"text":"think"}`},
++				{"response.function_call_arguments.delta", `{"type":"response.function_call_arguments.delta","sequence_number":7,"item_id":"fc_156d","output_index":1,"delta":"1}"}`},
++				{"response.function_call_arguments.done", `{"type":"response.function_call_arguments.done","sequence_number":8,"item_id":"fc_156d","output_index":1,"arguments":"{\"a\":1}"}`},
++				{"response.refusal.delta", `{"type":"response.refusal.delta","sequence_number":9,"item_id":"m_156d","output_index":2,"content_index":0,"delta":"pe"}`},
++				{"response.refusal.done", `{"type":"response.refusal.done","sequence_number":10,"item_id":"m_156d","output_index":2,"content_index":0,"refusal":"nope"}`},
++				{"response.completed", `{"type":"response.completed","sequence_number":11,"response":{"id":"r_156d","model":"gpt-6.2-sol","status":"completed","output":[{"id":"rs_156d","type":"reasoning","status":"completed","summary":[{"type":"summary_text","text":"think"}]},{"id":"fc_156d","type":"function_call","call_id":"call_156d","name":"fn","status":"completed","arguments":"{\"a\":1}"},{"id":"m_156d","type":"message","role":"assistant","status":"completed","content":[{"type":"refusal","refusal":"nope"}]}]}}`},
++			},
++			want: SealOK,
++		},
++	}
++	for _, tc := range cases {
++		if st := runStream("review-e1560001-2222-4333-8444-55555555"+tc.suffix, "11111111-2222-4333-8444-55555555"+tc.suffix, tc.events); st != tc.want {
++			t.Fatalf("r156 %s = %v, want %v", tc.name, st, tc.want)
 +		}
 +	}
 +}

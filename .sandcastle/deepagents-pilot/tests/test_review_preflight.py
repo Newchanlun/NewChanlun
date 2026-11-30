@@ -6646,3 +6646,148 @@ def test_r154_unkeyed_audio_delta_checked_in_in_progress_snapshots(monkeypatch):
         res = preflight._round_trip_http(LOCAL, KEY, OPUS, f"preflight-r154-{name}", preflight.Deadline(5))
         assert res["http_status"] == 200, (name, res)
         assert res["ok"] is want_ok, (name, res)
+
+
+def test_r156_open_text_refusal_tool_reasoning_delta_grown_in_in_progress_snapshots(monkeypatch):
+    """PR #2280 R156 Astra P2 #1: 开放文本/refusal/tool/reasoning 通道在非终态 in_progress 快照中允许领先增量增长，但撤回增量或已记快照前缀仍必须失败。"""
+    import io
+
+    cases = [
+        (
+            "open_text_delta_grown_in_in_progress_allowed",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_156a", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.output_text.delta", "sequence_number": 1, "item_id": "m_156a", "output_index": 0, "content_index": 0, "delta": "he"},
+                {"type": "response.in_progress", "sequence_number": 2, "response": {"id": "r_156a", "model": OPUS, "status": "in_progress", "output": [{"id": "m_156a", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_text", "text": "hello"}]}]}},
+                {"type": "response.output_text.delta", "sequence_number": 3, "item_id": "m_156a", "output_index": 0, "content_index": 0, "delta": "llo"},
+                {"type": "response.output_text.done", "sequence_number": 4, "item_id": "m_156a", "output_index": 0, "content_index": 0, "text": "hello"},
+                {"type": "response.completed", "sequence_number": 5, "response": {"id": "r_156a", "model": OPUS, "status": "completed", "output": [{"id": "m_156a", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "hello"}]}]}},
+            ],
+            True,
+        ),
+        (
+            "open_text_delta_grown_snapshot_later_withdrawn_in_done_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_156b", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.output_text.delta", "sequence_number": 1, "item_id": "m_156b", "output_index": 0, "content_index": 0, "delta": "he"},
+                {"type": "response.in_progress", "sequence_number": 2, "response": {"id": "r_156b", "model": OPUS, "status": "in_progress", "output": [{"id": "m_156b", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_text", "text": "hello"}]}]}},
+                {"type": "response.output_text.done", "sequence_number": 3, "item_id": "m_156b", "output_index": 0, "content_index": 0, "text": "he"},
+                {"type": "response.completed", "sequence_number": 4, "response": {"id": "r_156b", "model": OPUS, "status": "completed", "output": [{"id": "m_156b", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "he"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "open_text_delta_shortened_in_in_progress_rejected",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_156c", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.output_text.delta", "sequence_number": 1, "item_id": "m_156c", "output_index": 0, "content_index": 0, "delta": "he"},
+                {"type": "response.in_progress", "sequence_number": 2, "response": {"id": "r_156c", "model": OPUS, "status": "in_progress", "output": [{"id": "m_156c", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "output_text", "text": "h"}]}]}},
+                {"type": "response.output_text.done", "sequence_number": 3, "item_id": "m_156c", "output_index": 0, "content_index": 0, "text": "he"},
+                {"type": "response.completed", "sequence_number": 4, "response": {"id": "r_156c", "model": OPUS, "status": "completed", "output": [{"id": "m_156c", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "he"}]}]}},
+            ],
+            False,
+        ),
+        (
+            "open_refusal_tool_and_reasoning_grown_in_in_progress_allowed",
+            [
+                {"type": "response.created", "sequence_number": 0, "response": {"id": "r_156d", "model": OPUS, "status": "in_progress"}},
+                {"type": "response.reasoning_summary_text.delta", "sequence_number": 1, "item_id": "rs_156d", "output_index": 0, "summary_index": 0, "delta": "th"},
+                {"type": "response.function_call_arguments.delta", "sequence_number": 2, "item_id": "fc_156d", "output_index": 1, "delta": '{"a":'},
+                {"type": "response.refusal.delta", "sequence_number": 3, "item_id": "m_156d", "output_index": 2, "content_index": 0, "delta": "no"},
+                {"type": "response.in_progress", "sequence_number": 4, "response": {"id": "r_156d", "model": OPUS, "status": "in_progress", "output": [{"id": "rs_156d", "type": "reasoning", "status": "in_progress", "summary": [{"type": "summary_text", "text": "think"}]}, {"id": "fc_156d", "type": "function_call", "call_id": "call_156d", "name": "fn", "status": "in_progress", "arguments": '{"a":1}'}, {"id": "m_156d", "type": "message", "role": "assistant", "status": "in_progress", "content": [{"type": "refusal", "refusal": "nope"}]}]}},
+                {"type": "response.reasoning_summary_text.delta", "sequence_number": 5, "item_id": "rs_156d", "output_index": 0, "summary_index": 0, "delta": "ink"},
+                {"type": "response.reasoning_summary_text.done", "sequence_number": 6, "item_id": "rs_156d", "output_index": 0, "summary_index": 0, "text": "think"},
+                {"type": "response.function_call_arguments.delta", "sequence_number": 7, "item_id": "fc_156d", "output_index": 1, "delta": "1}"},
+                {"type": "response.function_call_arguments.done", "sequence_number": 8, "item_id": "fc_156d", "output_index": 1, "arguments": '{"a":1}'},
+                {"type": "response.refusal.delta", "sequence_number": 9, "item_id": "m_156d", "output_index": 2, "content_index": 0, "delta": "pe"},
+                {"type": "response.refusal.done", "sequence_number": 10, "item_id": "m_156d", "output_index": 2, "content_index": 0, "refusal": "nope"},
+                {"type": "response.completed", "sequence_number": 11, "response": {"id": "r_156d", "model": OPUS, "status": "completed", "output": [{"id": "rs_156d", "type": "reasoning", "status": "completed", "summary": [{"type": "summary_text", "text": "think"}]}, {"id": "fc_156d", "type": "function_call", "call_id": "call_156d", "name": "fn", "status": "completed", "arguments": '{"a":1}'}, {"id": "m_156d", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "refusal", "refusal": "nope"}]}]}},
+            ],
+            True,
+        ),
+    ]
+    for name, events, want_ok in cases:
+        sse = "".join(f"data: {json.dumps(ev)}\n\n" for ev in events).encode("utf-8")
+
+        class _Resp:
+            status = 200
+            headers = [("Content-Type", "text/event-stream")]
+
+            def __init__(self, body=sse):
+                self._buf = io.BytesIO(body)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read1(self, n=-1):
+                return self._buf.read(n)
+
+            def read(self, n=-1):
+                return self._buf.read(n)
+
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _r=_Resp, **kw: _r())
+        res = preflight._round_trip_http(LOCAL, KEY, OPUS, f"preflight-r156-{name}", preflight.Deadline(5))
+        assert res["http_status"] == 200, (name, res)
+        assert res["ok"] is want_ok, (name, res)
+
+
+def test_r156_early_hints_plus_401_status_line_crossing_header_budget_preserves_http_status():
+    """PR #2280 R156 Astra P2 #2: 103 Early Hints 接近响应头字节上限后，完整 401 状态行越界时必须保留 http_status=401 并报 http_error_body_protocol_error。"""
+    import socket
+    import threading
+
+    early_status = b"HTTP/1.1 103 Early Hints\r\n"
+    early_end = b"\r\n"
+    final_status = b"HTTP/1.1 401 Unauthorized\r\n"
+    # Fill 103 Early Hints headers so total_hdr_bytes stays <= MAX_HTTP_HEADER_BYTES before
+    # the final 401 status line, and crosses MAX_HTTP_HEADER_BYTES on the 401 status line itself.
+    target_before_401 = preflight.MAX_HTTP_HEADER_BYTES - 5
+    hdr_prefix = b"Link: "
+    hdr_suffix = b"\r\n"
+    chunk_budget = target_before_401 - len(early_status) - len(early_end)
+    hdr_lines: list[bytes] = []
+    remaining = chunk_budget
+    while remaining > 0:
+        line_len = min(remaining, 4096)
+        if remaining - line_len > 0 and remaining - line_len < len(hdr_prefix) + len(hdr_suffix) + 1:
+            line_len = remaining - (len(hdr_prefix) + len(hdr_suffix) + 1)
+        val_len = line_len - len(hdr_prefix) - len(hdr_suffix)
+        assert val_len > 0
+        hdr_lines.append(hdr_prefix + (b"x" * val_len) + hdr_suffix)
+        remaining -= line_len
+    wire = early_status + b"".join(hdr_lines) + early_end + final_status + b"Content-Length: 0\r\n\r\n"
+    assert len(early_status + b"".join(hdr_lines) + early_end) == target_before_401
+    assert target_before_401 + len(final_status) > preflight.MAX_HTTP_HEADER_BYTES
+
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    port = srv.getsockname()[1]
+
+    def _serve():
+        try:
+            conn, _ = srv.accept()
+            with conn:
+                conn.settimeout(2)
+                try:
+                    conn.recv(4096)
+                except OSError:
+                    pass
+                try:
+                    conn.sendall(wire)
+                except OSError:
+                    pass
+        finally:
+            srv.close()
+
+    th = threading.Thread(target=_serve, daemon=True)
+    th.start()
+    res = preflight._round_trip_http(f"http://127.0.0.1:{port}", KEY, OPUS, "preflight-r156-103-401", preflight.Deadline(5))
+    th.join(timeout=2)
+    assert res["ok"] is False, res
+    assert res["http_status"] == 401, res
+    assert res["error"]["class"] == "http_error_body_protocol_error", res
+    assert res["error"]["exception"] == "LineTooLong", res

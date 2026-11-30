@@ -1609,7 +1609,14 @@ def _item_matches_reasoning_parts(
         if idx >= len(parts) or parts[idx].get("type") != expected_type:
             return False
     for idx, chunks in deltas_map.get(item_key, {}).items():
-        if idx >= len(parts) or parts[idx].get("type") != expected_type or parts[idx].get("text") != "".join(chunks):
+        if idx >= len(parts) or parts[idx].get("type") != expected_type:
+            return False
+        got_t = parts[idx].get("text")
+        joined = "".join(chunks)
+        if allow_snapshot_growth and idx not in done_map.get(item_key, {}):
+            if not isinstance(got_t, str) or not got_t.startswith(joined):
+                return False
+        elif got_t != joined:
             return False
     for idx, final_t in done_map.get(item_key, {}).items():
         if idx >= len(parts) or parts[idx].get("type") != expected_type or parts[idx].get("text") != final_t:
@@ -1858,7 +1865,14 @@ def _item_matches_streamed_content(
                     ):
                         return False
             for c_idx, chunks in text_deltas.get(item_key, {}).items():
-                if c_idx >= len(content) or content[c_idx].get("type") != "output_text" or content[c_idx].get("text") != "".join(chunks):
+                if c_idx >= len(content) or content[c_idx].get("type") != "output_text":
+                    return False
+                got_t = content[c_idx].get("text")
+                joined = "".join(chunks)
+                if allow_snapshot_growth and not is_completed and c_idx not in text_done.get(item_key, {}):
+                    if not isinstance(got_t, str) or not got_t.startswith(joined):
+                        return False
+                elif got_t != joined:
                     return False
             for c_idx, final_t in text_done.get(item_key, {}).items():
                 if c_idx >= len(content) or content[c_idx].get("type") != "output_text" or content[c_idx].get("text") != final_t:
@@ -1871,7 +1885,14 @@ def _item_matches_streamed_content(
                     if not from_snap and (c_idx >= len(content) or content[c_idx].get("type") != "output_text" or content[c_idx].get("text") != seed_str):
                         return False
             for c_idx, chunks in refusal_deltas.get(item_key, {}).items():
-                if c_idx >= len(content) or content[c_idx].get("type") != "refusal" or content[c_idx].get("refusal") != "".join(chunks):
+                if c_idx >= len(content) or content[c_idx].get("type") != "refusal":
+                    return False
+                got_r = content[c_idx].get("refusal")
+                joined = "".join(chunks)
+                if allow_snapshot_growth and not is_completed and c_idx not in refusal_done.get(item_key, {}):
+                    if not isinstance(got_r, str) or not got_r.startswith(joined):
+                        return False
+                elif got_r != joined:
                     return False
             for c_idx, final_r in refusal_done.get(item_key, {}).items():
                 if c_idx >= len(content) or content[c_idx].get("type") != "refusal" or content[c_idx].get("refusal") != final_r:
@@ -1919,7 +1940,12 @@ def _item_matches_streamed_content(
         if item.get(field) != final_v:
             return False
     for field, chunks in tool_deltas.get(item_key, {}).items():
-        if item.get(field) != "".join(chunks):
+        val = item.get(field)
+        joined = "".join(chunks)
+        if allow_snapshot_growth and not is_completed and field not in tool_done.get(item_key, {}):
+            if not isinstance(val, str) or not val.startswith(joined):
+                return False
+        elif val != joined:
             return False
     for field, pref in tool_prefix.get(item_key, {}).items():
         val = item.get(field)
@@ -2436,10 +2462,10 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
             if not status_line or not status_line.endswith(b"\r\n"):
                 raise http.client.BadStatusLine("malformed status line")
             total_hdr_bytes += len(status_line)
-            if total_hdr_bytes > MAX_HTTP_HEADER_BYTES:
-                raise http.client.LineTooLong("header section")
             m = _HTTP_STATUS_LINE_RE.fullmatch(status_line[:-2])
             if not m:
+                if total_hdr_bytes > MAX_HTTP_HEADER_BYTES:
+                    raise http.client.LineTooLong("header section")
                 raise http.client.BadStatusLine("invalid status line")
             http_minor = m.group(1)
             status_code = int(m.group(2))
@@ -2450,6 +2476,10 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
             is_final_non200 = 201 <= status_code <= 599
             if is_final_non200 and on_final_status is not None:
                 on_final_status(status_code)
+            if total_hdr_bytes > MAX_HTTP_HEADER_BYTES:
+                if is_final_non200:
+                    raise _HTTPStatusFramingError(status_code, "header section", exc_name="LineTooLong")
+                raise http.client.LineTooLong("header section")
 
             def _framing_err(
                 msg: str,
