@@ -96,22 +96,6 @@ case $platform in
             cd formal_math
             [[ $TMPDIR -ef ../.rel_tmp && -w $TMPDIR ]]
         )
-        if [[ ( -d /home/workspace/fm && -w /home/workspace/fm ) || -w /home/workspace ]]; then
-            printf '%s\n' '回归测试须在 /home/workspace/fm 与 /home/workspace 均不可写的普通 Linux 用户下运行。' >&2
-            exit 2
-        fi
-        (
-            unset FM_TMPDIR TMPDIR XDG_CACHE_HOME
-            export HOME="$temp/home"
-            source "$script"
-            [[ $TMPDIR == "$HOME/.cache/newchanlun-fm/tmp" && -w $TMPDIR ]]
-        )
-        (
-            unset FM_TMPDIR TMPDIR
-            export HOME="$temp/home" XDG_CACHE_HOME="$temp/xdg cache"
-            source "$script"
-            [[ $TMPDIR == "$XDG_CACHE_HOME/newchanlun-fm/tmp" && -w $TMPDIR ]]
-        )
         (
             : > "$temp/file"
             export FM_TMPDIR="$temp/file"
@@ -119,7 +103,7 @@ case $platform in
             source "$script" || rc=$?
             [[ $rc == 1 ]]
         )
-        printf '%s\n' 'PASS Linux Bash：FM_TMPDIR（含相对路径）、TMPDIR、普通用户 HOME / XDG 回退与目录失败。'
+        printf '%s\n' 'PASS Linux Bash：FM_TMPDIR（含相对路径）、TMPDIR 与目录失败。'
         ;;
     Darwin)
         for shell in /bin/bash /bin/zsh; do
@@ -135,6 +119,19 @@ esac
 linux_script=$project/scripts/fm_env_linux_fixture.sh
 sed -e 's|^  case "\$platform" in # 平台布局$|  case Linux in|' \
     -e 's|/home/workspace|"$FM_TEST_WORKSPACE"|g' "$script" > "$linux_script"
+(
+    unset FM_TMPDIR TMPDIR XDG_CACHE_HOME
+    export HOME="$temp/home" FM_TEST_WORKSPACE="$temp/missing/workspace"
+    source "$linux_script"
+    [[ $TMPDIR == "$HOME/.cache/newchanlun-fm/tmp" && -w $TMPDIR ]]
+)
+(
+    unset FM_TMPDIR TMPDIR
+    export HOME="$temp/home" XDG_CACHE_HOME="$temp/xdg cache" FM_TEST_WORKSPACE="$temp/missing/workspace"
+    source "$linux_script"
+    [[ $TMPDIR == "$XDG_CACHE_HOME/newchanlun-fm/tmp" && -w $TMPDIR ]]
+)
+printf '%s\n' 'PASS Linux 工作区缺失：HOME / XDG 回退。'
 # TMPDIR 表面没有换行，但最近现存祖先的物理路径含换行；不能先 mkdir。
 (
     export FM_TMPDIR="$temp/temp-alias/never-created" FM_TEST_TOOL_MARKER="$temp/probed"

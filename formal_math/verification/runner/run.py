@@ -21,7 +21,7 @@ if not sys.flags.isolated:
 import codecs  # noqa: E402
 import errno  # noqa: E402
 import fcntl  # noqa: E402
-from collections import defaultdict, deque  # noqa: E402
+from collections import defaultdict, deque, namedtuple  # noqa: E402
 from contextlib import contextmanager  # noqa: E402
 import hashlib  # noqa: E402
 import json  # noqa: E402
@@ -700,6 +700,94 @@ def bad_search_path(path):
     return any(ch in path for ch in ":\r\n\0")
 
 
+Mount = namedtuple("Mount", "id parent dev root point")
+
+
+def parse_mountinfo(data):
+    def path(field):
+        decoded = re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m[1], 8)]), field)
+        if not decoded.startswith(b"/"):
+            raise ValueError("mountinfo 路径不是绝对路径")
+        return os.fsdecode(decoded)
+
+    mounts = []
+    for line in data.split(b"\n"):
+        if not line:
+            continue
+        fields = line.split()
+        end = fields.index(b"-", 6)
+        if len(fields) != end + 4:
+            raise ValueError("mountinfo 字段数错误")
+        major, minor = (int(n) for n in fields[2].split(b":"))
+        mounts.append(Mount(int(fields[0]), int(fields[1]), (major, minor), path(fields[3]), path(fields[4])))
+    if not any(m.point == "/" for m in mounts):
+        raise ValueError("mountinfo 缺少根挂载")
+    return mounts
+
+
+def host_mounts(code, obj):
+    if sys.platform != "linux":
+        return []
+    try:
+        return parse_mountinfo(read("/proc/self/mountinfo"))
+    except (OSError, ValueError) as e:
+        raise Fault(code, obj, "无法核对宿主挂载表：%s" % type(e).__name__) from e
+
+
+def mount_origin(path, mounts):
+    """按路径段取最长挂载点；同点叠挂时使用没有被下一层遮住的挂载。"""
+    path = os.path.normpath(path)
+    covering = defaultdict(list)
+    for mount in mounts:
+        if inside(path, mount.point):
+            covering[mount.point].append(mount)
+    if not covering:
+        return None, None
+    mount = None
+    for point in sorted(covering, key=len):
+        same_point = covering[point]
+        if mount is None:
+            ids = {m.id for m in same_point}
+            mount = next(m for m in same_point if m.parent not in ids or m.parent == m.id)
+        else:
+            # 上层改向后，旧分支更深的挂载虽仍在表里，已不是 P 的来源。
+            next_mount = next((m for m in same_point if m.parent == mount.id), None)
+            if next_mount is None:
+                continue
+            mount = next_mount
+        children = {m.parent: m for m in same_point if m.parent != m.id}
+        while mount.id in children:
+            mount = children[mount.id]
+    source = os.path.normpath(os.path.join(mount.root, os.path.relpath(path, mount.point)))
+    return mount, (mount.dev, source)
+
+
+def paths_overlap(left, right, mounts):
+    if inside(left, right) or inside(right, left):
+        return True
+    _, a = mount_origin(left, mounts)
+    _, b = mount_origin(right, mounts)
+    return (a is not None and b is not None and a[0] == b[0] and
+            (inside(a[1], b[1]) or inside(b[1], a[1])))
+
+
+def submount(path, mounts):
+    return next((m.point for m in mounts if m.point != path and inside(m.point, path)), None)
+
+
+def step_remaining(name, code, number):
+    timeout = TIMEOUT[name]
+    deadline = time.monotonic() + timeout
+
+    def remaining():
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise Fault(code, name, "超时：第 %d 步总耗时超过 %d 秒" % (number, timeout))
+        return left
+
+    return remaining
+
+
 # ---- 沙箱 ----
 
 def kernel_limit(option, kind, wanted):
@@ -763,13 +851,14 @@ def sandbox_mounts(ctx, binds, *, build):
     mounts += binds
     if prefix := getattr(ctx, "prefix", None):
         mounts.append(("--ro-bind", prefix, prefix))
+    host = host_mounts("SANDBOX", "mountinfo")
     for kind, *parts in mounts:
         if kind in ("--bind", "--ro-bind"):
             src = parts[0]
             real = os.path.realpath(src)
-            if any(inside(g, real) or inside(real, g) for g in ctx.repo_paths):
+            if any(paths_overlap(g, real, host) for g in ctx.repo_paths):
                 raise Fault("SANDBOX", src, "沙箱挂载与仓库检出或 git 目录重叠")
-            if build and (inside(ctx.trusted_dir, real) or inside(real, ctx.trusted_dir)):
+            if build and paths_overlap(ctx.trusted_dir, real, host):
                 raise Fault("SANDBOX", src, "第 6 步挂载源与受信目录重叠")
     ro_size = os.fsencode(str(RO_TMPFS_BYTES))
     tmp_ro = [] if build else [b"--remount-ro", b"/tmp"]
@@ -957,16 +1046,36 @@ def package_path(root, base, rel, field, *, no_links=False, allow_missing=False)
     return real
 
 
-def check_package_overlap(ctx, paths):
+def check_package_overlap(ctx, paths, mounts):
     packages = os.path.realpath(ctx.packages)
     # 根目录不是宿主绑定源；单独拒绝，否则每个绝对路径都与 / 重叠。
-    if packages == "/" or any(inside(packages, real) or inside(real, packages)
+    if packages == "/" or any(paths_overlap(packages, real, mounts)
                               for path in paths for real in (path, os.path.realpath(path))):
         raise Fault("PACKAGES", ctx.packages, "依赖目录与系统挂载、工具链、仓库或工作目录重叠")
 
 
+def check_mount_snapshot(ctx):
+    prefix = getattr(ctx, "prefix", None) or getattr(ctx, "package_hash_prefix", None)
+    mounts = host_mounts("PACKAGES", ctx.packages)
+    protected = [(ctx.packages, "PACKAGES"), (ctx.workdir, "PACKAGES")]
+    if prefix:
+        protected.append((prefix, "TOOLCHAIN"))
+    pinned = getattr(ctx, "package_mounts", {})
+    for path, code in protected:
+        if point := submount(path, mounts):
+            raise Fault(code, point, "依赖目录、工作目录或工具链内部不允许子挂载")
+        identity = mount_origin(path, mounts)
+        if pinned.setdefault(path, identity) != identity:
+            raise Fault(code, path, "审阅期间宿主挂载来源发生变化")
+    ctx.package_mounts = pinned
+    check_package_overlap(ctx, (*SYSTEM_MOUNT_ROOTS, *ctx.repo_paths, ctx.workdir, *((prefix,) if prefix else ())),
+                          mounts)
+    return mounts
+
+
 def open_package_snapshot(ctx, packages):
     """一直持有目录锁与目录 fd；所有后续阶段都按同一根和包目录复核。"""
+    check_mount_snapshot(ctx)
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     ctx.package_fds, ctx.package_dirs, ctx.package_files = [], {}, {}
     ctx.package_search_dirs, ctx.package_views = {}, {}
@@ -997,7 +1106,9 @@ def file_stamp(st):
     return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns
 
 
-def cache_fingerprint(path, boundary, *, optional=False):
+def cache_fingerprint(path, boundary, *, optional=False, remaining=None):
+    if remaining is not None:
+        remaining()
     try:
         try:
             real = os.path.realpath(path, strict=True)
@@ -1011,7 +1122,15 @@ def cache_fingerprint(path, boundary, *, optional=False):
             st = os.fstat(stream.fileno())
             if not stat.S_ISREG(st.st_mode):
                 raise Fault("PACKAGES", path, "缓存指纹只接受普通文件")
-            digest = hashlib.file_digest(stream, "sha256").digest()
+            hasher = hashlib.sha256()
+            while True:
+                if remaining is not None:
+                    remaining()
+                chunk = stream.read(BLOB_CHUNK_BYTES)
+                if not chunk:
+                    break
+                hasher.update(chunk)
+            digest = hasher.digest()
             if file_stamp(st) != file_stamp(os.stat(path)):
                 raise Fault("PACKAGES", path, "读取时缓存文件发生变化")
         return real, file_stamp(st), digest
@@ -1019,8 +1138,8 @@ def cache_fingerprint(path, boundary, *, optional=False):
         raise Fault("PACKAGES", path, "无法读取缓存文件指纹：%s" % type(e).__name__) from e
 
 
-def pin_package_file(ctx, path, boundary, *, optional=False):
-    fingerprint = cache_fingerprint(path, boundary, optional=optional)
+def pin_package_file(ctx, path, boundary, *, optional=False, remaining=None):
+    fingerprint = cache_fingerprint(path, boundary, optional=optional, remaining=remaining)
     entry = boundary, optional, fingerprint
     if ctx.package_files.setdefault(path, entry) != entry:
         raise Fault("PACKAGES", path, "依赖缓存文件在审阅期间发生变化")
@@ -1059,8 +1178,9 @@ def resolve_package_links(path, boundary, visible=None):
     return current, links
 
 
-def cache_directory_snapshot(path, boundary):
+def cache_directory_snapshot(path, boundary, remaining):
     """记录原始路径实际经过的每一条链接，包括相对目标中的下一跳。"""
+    remaining()
     current, links = resolve_package_links(path, boundary)
     try:
         try:
@@ -1074,8 +1194,13 @@ def cache_directory_snapshot(path, boundary):
         raise Fault("PACKAGES", path, "无法复核 Lake 缓存目录的链接链：%s" % type(e).__name__) from e
 
 
-def check_package_snapshot(ctx):
+def check_package_snapshot(ctx, remaining=None):
+    if remaining is None:
+        remaining = lambda: None
+    remaining()
+    check_mount_snapshot(ctx)
     for path, fd in ctx.package_dirs.items():
+        remaining()
         try:
             current, pinned = os.lstat(path), os.fstat(fd)
         except OSError as e:
@@ -1083,10 +1208,10 @@ def check_package_snapshot(ctx):
         if not stat.S_ISDIR(current.st_mode) or (current.st_dev, current.st_ino) != (pinned.st_dev, pinned.st_ino):
             raise Fault("PACKAGES", path, "依赖缓存目录在审阅期间被替换")
     for path, (boundary, expected) in ctx.package_search_dirs.items():
-        if cache_directory_snapshot(path, boundary) != expected:
+        if cache_directory_snapshot(path, boundary, remaining) != expected:
             raise Fault("PACKAGES", path, "Lake 缓存目录在审阅期间改向或被替换")
     for path, (boundary, optional, expected) in ctx.package_files.items():
-        if cache_fingerprint(path, boundary, optional=optional) != expected:
+        if cache_fingerprint(path, boundary, optional=optional, remaining=remaining) != expected:
             raise Fault("PACKAGES", path, "依赖缓存文件在审阅期间发生变化")
 
 
@@ -1414,6 +1539,7 @@ def package_sidecars(ctx, path, tracked):
         pin = read(os.path.join(ctx.audited, "lean-toolchain"))
         ctx.package_hash_prefix = getattr(ctx, "prefix", None) or resolve_toolchain(
             pin, (*ctx.repo_paths, ctx.packages, ctx.workdir))
+        check_mount_snapshot(ctx)
     prefix = ctx.package_hash_prefix
     sidecars = {}
     with tempfile.TemporaryDirectory(prefix="hash-input-", dir=ctx.workdir) as stage:
@@ -1724,14 +1850,27 @@ def package_project(path, subdir):
     return path if subdir is None else package_path(path, path, subdir, "subDir", no_links=True)
 
 
-def package_source_layout(ctx, path, boundary, config_file):
+def package_source_layout(ctx, path, boundary, config_file, tracked):
     try:
         config = package_path(path, path, config_file, "configFile")
     except FileNotFoundError as e:
         raise Fault("PACKAGES", os.path.join(path, config_file), "依赖包缺 lakefile 配置") from e
     if not os.path.isfile(config) or not visible_package_source(ctx, config):
         raise Fault("PACKAGES", config, "依赖包缺 lakefile 配置")
-    pin_package_file(ctx, os.path.join(path, config_file), boundary)
+    raw = os.path.normpath(os.path.join(path, config_file))
+    visible = lambda candidate: visible_package_source(ctx, candidate)
+    resolved, links = resolve_package_links(raw, boundary, visible)
+    regular = (b"100644", b"100755")
+
+    def tracked_mode(candidate):
+        rel = os.fsencode(os.path.relpath(candidate, boundary))
+        return tracked.get(rel, (None,))[0] if b".lake" not in rel.split(b"/") else None
+
+    if (resolved != config or tracked_mode(raw) not in (*regular, b"120000") or
+            tracked_mode(config) not in regular or any(tracked_mode(link) != b"120000" for link in links)):
+        raise Fault("PACKAGES", raw, "依赖包 configFile 及链接目标必须是清单 rev 中的跟踪配置，且不在 .lake")
+    if pin_package_file(ctx, raw, boundary)[0] != config:
+        raise Fault("PACKAGES", raw, "依赖包 configFile 在核验期间改向")
     if not has_package_file(path, ".lean", config=config, boundary=boundary,
                             visible=lambda p: visible_package_source(ctx, p)):
         raise Fault("PACKAGES", path, "依赖包在 .lake 之外没有 Lean 源码")
@@ -1756,7 +1895,7 @@ def check_packages(ctx, packages):
             tracked, objects, stats = check_package_revision(ctx, path, rev, ignores, cache_rel)
             ctx.package_sidecars[name] = sidecars = package_sidecars(ctx, path, tracked)
             ctx.package_views[name] = package_view(path, tracked, cache_rel, sidecars)
-            dirs, scanned = package_source_layout(ctx, project, path, config_file)
+            dirs, scanned = package_source_layout(ctx, project, path, config_file, tracked)
             sources.extend(dirs)
             dynamic.extend(scanned)
             write_package_stub(ctx, name, rev, url, objects, tracked, stats)
@@ -1930,6 +2069,76 @@ def utf8_chunks(chunks, rel, reds):
 
 # ---- 第 3 步：构建审计程序（受信目录，来源与配置都取自受信提交） ----
 
+def toolchain_forbidden(paths):
+    return {p for path in paths for p in (os.path.abspath(path), os.path.realpath(path))}
+
+
+def toolchain_overlaps(roots, mounts, *paths):
+    return any(paths_overlap(p, root, mounts) for path in paths
+               for p in (os.path.abspath(path), os.path.realpath(path)) for root in roots)
+
+
+def toolchain_layout(prefix, roots, mounts):
+    """版本探针与无沙箱构建之前，核对安装内的可执行文件与加载路径。"""
+    prefix = os.path.abspath(prefix)
+
+    def overlaps_forbidden(*paths):
+        return toolchain_overlaps(roots, mounts, *paths)
+
+    try:
+        real_prefix = os.path.realpath(prefix, strict=True)
+        bin_dir = os.path.join(real_prefix, "bin")
+        lean, lake = (os.path.join(bin_dir, name) for name in ("lean", "lake"))
+        real_bin = os.path.realpath(bin_dir, strict=True)
+        if overlaps_forbidden(prefix, bin_dir, lean, lake):
+            return False
+        if real_bin == real_prefix or not inside(real_bin, real_prefix):
+            return False
+        if bad_search_path(real_prefix) or bad_search_path(real_bin):
+            return False
+        if bad_search_path(prefix) or submount(real_prefix, mounts):
+            return False
+
+        def confined(path):
+            real = os.path.realpath(path, strict=True)
+            return (real if all(p != real_prefix and inside(p, real_prefix) and not bad_search_path(p)
+                                for p in (path, real)) and not overlaps_forbidden(path, real) else None)
+
+        if not all(confined(p) for p in (lean, lake)):
+            return False
+        libraries = []
+        for rel in ("lib", "lib/lean", "include", "src", "src/lean"):
+            path = os.path.join(real_prefix, rel)
+            if rel not in ("lib", "lib/lean") and not os.path.lexists(path):
+                continue
+            real = confined(path)
+            if real is None or not os.path.isdir(real):
+                return False
+            if rel in ("lib", "lib/lean"):
+                libraries.append(real)
+
+        # 目录链接也可能引到 prefix 内的另一棵树；扫描其实际目录，但不重复遍历。
+        seen = set()
+        while libraries:
+            directory = libraries.pop()
+            if directory in seen:
+                continue
+            seen.add(directory)
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    if entry.is_symlink() or re.search(r"\.so(?:\.|$)|\.dylib$", entry.name):
+                        real = confined(entry.path)
+                        if real is None:
+                            return False
+                        if os.path.isdir(real):
+                            libraries.append(real)
+                    elif entry.is_dir(follow_symlinks=False):
+                        libraries.append(entry.path)
+        return True
+    except OSError:
+        return False
+
+
 def resolve_toolchain(pin, forbidden_roots=()):
     """只查已安装目录；不向 PATH 里的 Elan 代理询问 prefix。"""
     m = TOOLCHAIN_PIN.fullmatch(pin)
@@ -1945,27 +2154,19 @@ def resolve_toolchain(pin, forbidden_roots=()):
         return (elan_bin is not None and any(inside(p, elan_bin) for p in (os.path.abspath(path), real))) or any(
             os.path.lexists(os.path.join(os.path.dirname(p), "elan")) for p in (path, real))
 
-    roots = {p for root in forbidden_roots for p in (os.path.abspath(root), os.path.realpath(root))}
+    mounts = host_mounts("TOOLCHAIN", "mountinfo")
+    roots = toolchain_forbidden(forbidden_roots)
 
     def overlaps_forbidden(*paths):
-        return any(inside(p, root) or inside(root, p) for path in paths
-                   for p in (os.path.abspath(path), os.path.realpath(path)) for root in roots)
+        return toolchain_overlaps(roots, mounts, *paths)
 
     def matches(prefix):
-        bin_dir = os.path.join(prefix, "bin")
+        real_prefix = os.path.realpath(prefix)
+        if not toolchain_layout(prefix, roots, mounts):
+            return False
+        bin_dir = os.path.join(real_prefix, "bin")
         lean, lake = (os.path.join(bin_dir, name) for name in ("lean", "lake"))
-        real_prefix, real_bin = os.path.realpath(prefix), os.path.realpath(bin_dir)
-        if overlaps_forbidden(prefix, bin_dir, lean, lake):
-            return False
-        if real_bin == real_prefix or not inside(real_bin, real_prefix):
-            return False
-        if bad_search_path(real_prefix) or bad_search_path(real_bin):
-            return False
-        prefix = real_prefix
-        bin_dir = os.path.join(prefix, "bin")
-        lean, lake = (os.path.join(bin_dir, name) for name in ("lean", "lake"))
-        if not os.path.isdir(os.path.join(prefix, "lib", "lean")) or not all(
-                os.path.isfile(p) and os.access(p, os.X_OK) and not is_proxy(p) for p in (lean, lake)):
+        if not all(os.path.isfile(p) and os.access(p, os.X_OK) and not is_proxy(p) for p in (lean, lake)):
             return False
         env = {"PATH": bin_dir + ":/usr/bin:/bin", "LANG": "C.UTF-8"}
         try:
@@ -2008,6 +2209,10 @@ def step_auditor(ctx):
     ctx.prefix = getattr(ctx, "package_hash_prefix", None)
     if ctx.prefix is None:
         ctx.prefix = resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages, ctx.workdir))
+    elif not toolchain_layout(ctx.prefix, toolchain_forbidden((*ctx.repo_paths, ctx.packages, ctx.workdir)),
+                              host_mounts("TOOLCHAIN", ctx.prefix)):
+        raise Fault("TOOLCHAIN", ctx.prefix, "第 2 步选定的工具链不再满足安装路径约束")
+    check_mount_snapshot(ctx)
     ctx.toolchain_version = TOOLCHAIN_PIN.fullmatch(toolchain)[1].decode()
     lake = os.path.join(ctx.prefix, "bin", "lake")
     home = os.path.join(ctx.workdir, "home")
@@ -2478,7 +2683,7 @@ def resolve_package_caches(ctx, remaining):
         real, name = cache_host_path(ctx, path, directory=True)
         raw, _ = cache_host_raw(ctx, path, CACHE_PACKAGES_DIR)
         boundary = os.path.join(ctx.packages, name)
-        snapshot = cache_directory_snapshot(raw, boundary)
+        snapshot = cache_directory_snapshot(raw, boundary, remaining)
         entry = boundary, snapshot
         if snapshot[0] != real or ctx.package_search_dirs.setdefault(raw, entry) != entry:
             raise Fault("PACKAGES", raw, "读取时 Lake 缓存目录发生变化")
@@ -2576,12 +2781,12 @@ def verify_shape_cache(ctx, modules, remaining):
     for target, (path, expected) in targets.items():
         owner, module = target[1:].split("/+", 1)
         boundary = os.path.join(ctx.packages, owner)
-        real, _, _ = pin_package_file(ctx, path, boundary)
+        real, _, _ = pin_package_file(ctx, path, boundary, remaining=remaining)
         if real != expected:
             raise Fault("PACKAGES", path, "沙箱与宿主解析的 .olean 路径不同")
         for suffix in (".trace", ".olean.private", ".olean.server", ".ir", ".ir.sig"):
             for stem in {path.removesuffix(".olean"), real.removesuffix(".olean")}:
-                pin_package_file(ctx, stem + suffix, boundary, optional=True)
+                pin_package_file(ctx, stem + suffix, boundary, optional=True, remaining=remaining)
         targets[target] = real
         check_olean_header(real, ctx.toolchain_version.encode("ascii"), githash)
         verified[module.removesuffix(":olean")] = package_sandbox_path(ctx, real)
@@ -2634,15 +2839,8 @@ def step_shape(ctx):
     """先由 shape-plan 按模块制的导入规则算出每个文件在真实构建里加载的库模块，按集合分组；每组一个沙箱进程，
     只加载这组库导入（被审产物目录不在搜索路径上），只解析不精化。派生目标类语法节点的位置写成派生证书，
     放在受信目录下交给第 7 步。"""
-    deadline = time.monotonic() + TIMEOUT["shape"]
-
-    def remaining():
-        left = deadline - time.monotonic()
-        if left <= 0:
-            raise Fault("AUDITOR", "shape", "第 5 步总耗时超过 %d 秒" % TIMEOUT["shape"])
-        return left
-
-    check_package_snapshot(ctx)
+    remaining = step_remaining("shape", "AUDITOR", 5)
+    check_package_snapshot(ctx, remaining)
     binds = shape_binds(ctx)
     ctx.package_caches = resolve_package_caches(ctx, remaining)
     env = {"LEAN_PATH": ":".join(package_cache_search(ctx)), "LEAN_SYSROOT": ctx.prefix}
@@ -2665,7 +2863,7 @@ def step_shape(ctx):
     libraries = {lib for libs in groups for lib in libs}
     verified = verify_shape_cache(ctx, libraries, remaining)
     verified_path = write_manifest(ctx, "shape-verified.json", verified)
-    check_package_snapshot(ctx)
+    check_package_snapshot(ctx, remaining)
     discovered = shape_source_paths(ctx, libraries, remaining)
     budget, reds, seen, commands = ShapeBudget(), [], set(), 0
     for i, (libs, paths) in enumerate(sorted(groups.items())):
@@ -2676,7 +2874,7 @@ def step_shape(ctx):
         try:
             findings, rows = run_auditor(ctx, "shape", binds, env, remaining(), shape_budget=budget, shape_files=files)
         except Fault:
-            check_package_snapshot(ctx)
+            check_package_snapshot(ctx, remaining)
             raise
         for row in rows:
             check_shape_row(row, "file", 1, files)
@@ -2687,7 +2885,7 @@ def step_shape(ctx):
         seen.update(files)
     if seen != set(ctx.content):
         raise Fault("AUDITOR_OUTPUT", "shape", "有文件没有被任何一组审过")
-    check_package_snapshot(ctx)
+    check_package_snapshot(ctx, remaining)
     ctx.certificate = os.path.join(ctx.trusted_dir, "derived.json")
     write_files(ctx.trusted_dir, [("derived.json", budget.encoded_cert())])
     detail = "%d 个文件分 %d 组库导入，%d 条命令，%d 个派生目标类节点" % (
@@ -2695,6 +2893,7 @@ def step_shape(ctx):
     detail += "；传递闭包 %d 个模块（含工具链）" % ctx.shape_closure_count
     if verified:
         detail += "；%d 个外部模块通过 Lake 只读缓存核验" % len(verified)
+    remaining()
     return reds, detail
 
 
@@ -3195,7 +3394,8 @@ def artifact_reds(ctx, entries, layout):
 
 
 def step_build(ctx):
-    check_package_snapshot(ctx)
+    remaining = step_remaining("build", "BUILD", 6)
+    check_package_snapshot(ctx, remaining)
     lake_dir = os.path.join(ctx.audited, ".lake")
     if len(ctx.modules) > BUILD_LAKE_MAX_INODES:
         raise Fault("BUILD_DISK_LIMIT", lake_dir, "模块数 %d 超过 .lake inode 上限 %d" %
@@ -3240,9 +3440,10 @@ def step_build(ctx):
                           str(TMPFS_BYTES), str(TMPFS_MAX_INODES),
                           str(BUILD_LAKE_MAX_BYTES), str(BUILD_LAKE_MAX_INODES), bin_dir, ctx.toolchain_version,
                           *limits, "--", os.path.join(bin_dir, "lake"), "build", "--wfail"], binds, {}, ctx.audited,
-                    TIMEOUT["build"], "BUILD", "build", limits=limits, exporter=exporter, premount=premount)
+                    remaining(), "BUILD", "build", limits=limits, exporter=exporter, premount=premount)
     finally:
-        check_package_snapshot(ctx)
+        check_package_snapshot(ctx, remaining)
+        remaining()
     if p.returncode == 120:
         raise Fault("BUILD_DISK_LIMIT", lake_dir, "/tmp 或 .lake 达到容量或 inode 上限")
     if p.returncode == STEP6_BUILD_RED:
@@ -3307,6 +3508,7 @@ def compare_lock(expect, actual, budget):
 
 def step_env(ctx):
     """派生证书由第 5 步写在受信目录下（ctx.certificate），这里再核对一次它在受信目录里。"""
+    remaining = step_remaining("env", "AUDITOR", 7)
     certificate = ctx.certificate
     if certificate is None or certificate != os.path.join(ctx.trusted_dir, "derived.json"):
         raise Fault("NO_CERTIFICATE", "derived.json", "没有第 5 步产出的派生凭证")
@@ -3319,7 +3521,7 @@ def step_env(ctx):
         raise Fault("ENV_LIMIT", "formal_math/statement-lock.json", "候选锁条目超过 %d 条" % ENV_MAX_LOCK_ROWS)
     if certificate is not None and not inside(os.path.realpath(certificate), ctx.trusted_dir):
         raise Fault("CERTIFICATE", certificate, "派生证书必须在受信目录下")
-    check_package_snapshot(ctx)
+    check_package_snapshot(ctx, remaining)
     check_package_roots(ctx.package_caches)
     # 第 6 步已按 ARTIFACT_ROOT 验形，不会遮住依赖库或工具链。
     search = [os.path.join(ctx.audited, ".lake", "build", "lib", "lean")]
@@ -3330,9 +3532,10 @@ def step_env(ctx):
     env = {"LEAN_PATH": ":".join(search), "LEAN_SYSROOT": ctx.prefix}
     budget = EnvBudget()
     try:
-        findings, locks = run_auditor(ctx, "env", binds, env, TIMEOUT["env"], env_budget=budget)
+        findings, locks = run_auditor(ctx, "env", binds, env, remaining(), env_budget=budget)
     finally:
-        check_package_snapshot(ctx)
+        check_package_snapshot(ctx, remaining)
+        remaining()
     return findings + compare_lock(expect, locks, budget), "%d 个模块，%d 条锁行" % (len(ctx.modules), len(locks))
 
 
@@ -3437,7 +3640,7 @@ def prepare(argv):
     for flag in (b"--absolute-git-dir", b"--git-common-dir"):
         _, out = git(ctx, b"rev-parse", flag)
         ctx.repo_paths.append(os.path.realpath(os.path.join(os.fsdecode(ctx.repo), os.fsdecode(out.removesuffix(b"\n")))))
-    check_package_overlap(ctx, (*SYSTEM_MOUNT_ROOTS, *ctx.repo_paths, ctx.workdir))
+    check_mount_snapshot(ctx)
     if any(inside(ctx.workdir, g) or inside(g, ctx.workdir) for g in ctx.repo_paths):
         raise Fault("WORKDIR", ctx.workdir, "工作目录必须在仓库检出和 git 目录之外，且互不包含")
     if not os.path.isdir(ctx.packages) or os.path.islink(ctx.packages):

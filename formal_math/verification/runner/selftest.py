@@ -736,7 +736,7 @@ if mode == "git-prlimit-failed":
 if mode == "proc-unreadable":
     real_read = run.read
     def blocked(path):
-        if str(path).startswith("/proc/"):
+        if str(path).startswith("/proc/") and path != "/proc/self/mountinfo":
             raise PermissionError("测试：宿主 /proc 不可读")
         return real_read(path)
     run.read = blocked
@@ -865,6 +865,73 @@ if mode == "late-signal":
         return ok
     run.finish = finish
 steps = list(run.STEP_FUNCS)
+if mode.startswith("snapshot-deadline:"):
+    phase, target, expiry = mode.split(":")
+    index = {"hash": 4, "shape": 4, "build": 5, "env": 6}[target]
+
+    def expire_snapshot(ctx, real=steps[index]):
+        from types import SimpleNamespace
+        clock, snapshot, fingerprint = run.time, run.check_package_snapshot, run.cache_fingerprint
+        now, reviews = 0, 0
+        step = run.STEPS[index]
+        run.TIMEOUT[step] = 10
+        run.time = SimpleNamespace(monotonic=lambda: now, sleep=clock.sleep)
+        if target == "hash":
+            path = os.path.join(ctx.packages, "large.fixture")
+            run.pin_package_file(ctx, path, ctx.packages)
+
+        def mock_snapshot(context, remaining=None):
+            nonlocal now, reviews
+            reviews += 1
+            if target != "hash" and reviews == (3 if index == 4 else 2) and expiry == "during":
+                now = 10
+            result = snapshot(context, remaining)
+            if target != "hash" and reviews == (3 if index == 4 else 2) and expiry == "after":
+                now = 10
+                run.emit(2, "LOG", phase, "最终复核已完成")
+            return result
+
+        def mock_fingerprint(file, boundary, **kwargs):
+            fdopen = run.os.fdopen
+
+            class TimedStream:
+                def __init__(self, stream):
+                    self.stream = stream
+
+                def __enter__(self):
+                    self.stream.__enter__()
+                    return self
+
+                def __exit__(self, *args):
+                    return self.stream.__exit__(*args)
+
+                def fileno(self):
+                    return self.stream.fileno()
+
+                def read(self, size):
+                    data = self.stream.read(size)
+                    run.emit(2, "LOG", phase, "已读 %d 字节" % len(data))
+                    now_tick()
+                    return data
+
+            def now_tick():
+                nonlocal now
+                now = 10
+
+            if target == "hash" and file == path:
+                run.os.fdopen = lambda *args: TimedStream(fdopen(*args))
+            try:
+                return fingerprint(file, boundary, **kwargs)
+            finally:
+                run.os.fdopen = fdopen
+
+        run.check_package_snapshot, run.cache_fingerprint = mock_snapshot, mock_fingerprint
+        try:
+            return real(ctx)
+        finally:
+            run.time, run.check_package_snapshot, run.cache_fingerprint = clock, snapshot, fingerprint
+
+    steps[index] = expire_snapshot
 if mode == "build-module-limit":
     def limited_build(ctx):
         run.BUILD_LAKE_MAX_INODES = len(ctx.modules) - 1
@@ -3956,6 +4023,24 @@ lean_lib Batteries where
         fake_tools(prefix_at(elan) / "bin")
         ok = rejected("prefix 位于 --packages，清单不合成 .hash", elan=elan, packages=str(packages),
                       step=auditor) and ok
+        repository_lib = Path(s.repo.path, "lib")
+        (repository_lib / "lean").mkdir(parents=True)
+        for component, destination in (
+            ("lib", repository_lib), ("lib/lean", packages),
+            ("include", repository_lib), ("src", repository_lib),
+            ("src/lean", packages), ("lib/lean/libfixture.so.1", repository_lib),
+        ):
+            elan = Path(s.workdir("S101-install-" + component))
+            prefix = prefix_at(elan)
+            fake_tools(prefix / "bin")
+            entry = prefix / component
+            if entry.is_dir():
+                shutil.rmtree(entry)
+            entry.parent.mkdir(parents=True, exist_ok=True)
+            entry.symlink_to(destination)
+            ok = rejected(f"{component} 解析到禁止根", elan=elan, packages=str(packages), step=auditor) and ok
+
+        elan = packages / "elan"
         fixture = dependency_fixture(str(packages / "batteries"), {
             "lakefile.toml": b'name = "batteries"\n', "Batteries.lean": b"module\n",
             "seed": b"fixture", "seed.trace": json.dumps({"outputs": "0" * 16 + ".art"}).encode(),
@@ -4031,6 +4116,145 @@ lean_lib Batteries where
         return check("S104 第 6 步表外目录的后代路径超 4096 B，只对父目录报 EXTRA_ARTIFACT",
                      r["rc"] == 1 and not r["faults"] and last_step(r) == "build" and
                      r["pairs"] == {("EXTRA_ARTIFACT", "formal_math/.lake/stray-dir")}, r)
+
+    @case("S105")
+    def _():
+        packages = Path(s.workdir("S105-packages"))
+        pkg = packages / "batteries"
+        files = {"project/lakefile.toml": b'name = "batteries"\n', "project/Fixture.lean": b"module\n"}
+        # 跟踪链接先提交；只在提交后写入缓存文件。
+        pin = dependency_fixture(str(pkg), files, subdir="project", links={
+            "project/linked.toml": "lakefile.toml", "project/cache-link.toml": ".lake/build/untracked.toml",
+        })
+        cache = pkg / "project/.lake/build/untracked.toml"
+        cache.parent.mkdir(parents=True)
+        cache.write_bytes(files["project/lakefile.toml"])
+        tracked_cache = cache.parent / "tracked.toml"
+        tracked_cache.write_bytes(cache.read_bytes())
+        dependency_git(pkg, "add", "-f", str(tracked_cache))
+        dependency_git(pkg, "commit", "-qm", "跟踪缓存配置仍不得执行")
+        pin["rev"] = pin["inputRev"] = dependency_git(pkg, "rev-parse", "HEAD").strip().decode()
+        ok = True
+        for config, allowed in (("lakefile.toml", True), ("linked.toml", True),
+                                (".lake/build/untracked.toml", False), ("cache-link.toml", False),
+                                (".lake/build/tracked.toml", False)):
+            head = dependency_head({**pin, "configFile": config})
+            r = s.run("S105-config", head, base=head, lite=True, packages=str(packages), extra=["--until", "2"])
+            good = (r["rc"] == 2 and not r["faults"] and "FM RESULT PARTIAL" in r["out"]) if allowed else (
+                fetch_package_fault(r, "configFile 及链接目标必须是清单 rev"))
+            ok = check(f"S105 subDir/{config}：{'取料绿' if allowed else '第 2 步 PACKAGES 退 2'}", good, r) and ok
+        return ok
+
+    @case("S106")
+    def _():
+        import shlex
+        root = Path(s.workdir("S106-mounts"))
+        package_origin = Path(s.repo.path, "package origin")
+        package_origin.mkdir()
+        neutral, alternate = root / "origin", root / "alternate"
+        neutral.mkdir(parents=True)
+        alternate.mkdir()
+        pack = root / "packages"
+        (pack / "dep" / "cache").mkdir(parents=True)
+        work = root / "work"
+        (work / "inner").mkdir(parents=True)
+        pin = s.lite_files["formal_math/lean-toolchain"]
+        install = "leanprover--lean4---" + pin.decode().strip().split(":")[1]
+        fake_lean = Path(s.repo.path, "actual install")
+        (fake_lean / "bin").mkdir(parents=True)
+        (fake_lean / "lib" / "lean").mkdir(parents=True)
+        marker = root / "probe"
+        for tool in ("lean", "lake"):
+            path = fake_lean / "bin" / tool
+            path.write_text("#!/bin/sh\nprintf ran >> " + shlex.quote(str(marker)) + "\nexit 1\n")
+            path.chmod(0o755)
+        elan = root / "elan"
+        prefix = elan / "toolchains" / install
+        (prefix / "lib" / "lean").mkdir(parents=True)
+        driver = r"""
+import os, runpy, subprocess, sys
+from types import SimpleNamespace
+runner, mode, source, target, packages, work, repo, head, prefix, pin, alternate = sys.argv[1:]
+run = runpy.run_path(runner)
+
+def bind(src, dst):
+    same = os.stat(src).st_dev == os.stat(dst).st_dev
+    subprocess.run(["/usr/bin/mount", "--bind", src, dst], check=True)
+    assert same and os.path.samestat(os.stat(src), os.stat(dst))
+    run["emit"](2, "LOG", "mount-fixture", "同设备 bind 已建立")
+
+bind(source, target)
+if mode in ("alias", "packages-child", "work-child"):
+    sys.exit(subprocess.run([sys.executable, "-I", runner, "--repo", repo, "--base", head, "--head", head,
+                            "--branch", "proof/selftest", "--workdir", work, "--packages", packages]).returncode)
+if mode in ("toolchain-alias", "toolchain-child"):
+    try:
+        run["resolve_toolchain"](pin.encode(), (repo, packages, work))
+    except run["Fault"] as exc:
+        run["emit"](2, "FAULT", "auditor", *exc.args)
+        run["finish"]("FAULT", "auditor", exc.args[0])
+        sys.exit(2)
+    sys.exit(0)
+ctx = SimpleNamespace(packages=packages, workdir=work, repo_paths=[repo], prefix=prefix)
+run["open_package_snapshot"](ctx, {})
+bind(alternate, target if mode == "remount" else packages + "/dep/cache")
+try:
+    run["check_package_snapshot"](ctx)
+except run["Fault"] as exc:
+    run["emit"](2, "FAULT", "shape", *exc.args)
+    run["finish"]("FAULT", "shape", exc.args[0])
+    sys.exit(2)
+sys.exit(0)
+"""
+        ok = True
+        for mode, source, dest, diagnostic in (
+            ("alias", package_origin, pack, "依赖目录与系统挂载、工具链、仓库或工作目录重叠"),
+            ("packages-child", neutral, pack / "dep" / "cache", "内部不允许子挂载"),
+            ("work-child", neutral, work / "inner", "内部不允许子挂载"),
+            ("toolchain-alias", fake_lean, prefix, "TOOLCHAIN"),
+            ("toolchain-child", neutral, prefix / "lib" / "lean", "TOOLCHAIN"),
+            ("remount", neutral, pack, "宿主挂载来源发生变化"),
+            ("new-child", neutral, pack, "内部不允许子挂载"),
+        ):
+            if mode in ("remount", "new-child"):
+                (neutral / "dep" / "cache").mkdir(parents=True, exist_ok=True)
+            if mode == "toolchain-child":
+                # 安装本身与禁区无关；只在其 lib/lean 内建立子挂载。
+                shutil.copytree(fake_lean / "bin", prefix / "bin")
+            p = subprocess.run(["/usr/bin/unshare", "-U", "-r", "-m", "--propagation", "private",
+                                sys.executable, "-I", "-c", driver, RUN, mode, str(source), str(dest), str(pack),
+                                str(work), s.repo.path, lite_green, str(prefix), pin.decode().strip(), str(alternate)],
+                               env={**os.environ, "ELAN_HOME": str(elan), "PATH": "/usr/bin:/bin"},
+                               stdin=subprocess.DEVNULL, capture_output=True)
+            r = parse_result(p)
+            diagnostic_seen = diagnostic in r["err"]
+            if mode in ("alias", "packages-child", "work-child"):
+                diagnostic_seen = diagnostic_seen and "FM RESULT FAULT prepare PACKAGES" in r["out"]
+            ok = check(f"S106 {mode}：真实同设备 bind 已建立后拒绝", r["rc"] == 2 and diagnostic_seen and
+                       "同设备 bind 已建立" in r["err"] and not marker.exists(), r) and ok
+            marker.unlink(missing_ok=True)
+        return ok
+
+    @case("S107")
+    def _():
+        packages = Path(s.workdir("S107-packages"))
+        packages.mkdir()
+        (packages / "large.fixture").write_bytes(b"x" * (3 * 65536))
+        ok = True
+        for target, step, code, stage, witness in (
+            ("hash", 5, "AUDITOR", "shape", "已读 65536 字节"),
+            ("shape", 5, "AUDITOR", "shape", "最终复核已完成"),
+            ("build", 6, "BUILD", "build", ""),
+            ("env", 7, "AUDITOR", "env", ""),
+        ):
+            expiry = "during" if target in ("hash", "build", "env") else "after"
+            r = s.run("S107-deadline", lite_green, lite=True, packages=str(packages),
+                      mode=f"snapshot-deadline:{target}:{expiry}")
+            seen = re.findall(r"^FM LOG snapshot-deadline (.+)$", r["err"], re.M)
+            ok = check(f"S107 {target}：第 {step} 步缓存指纹读取或最终复核超时，退 2",
+                       r["rc"] == 2 and r["faults"] == [code] and r["steps"][-1] == (str(step), stage, "FAULT") and
+                       f"第 {step} 步总耗时超过 10 秒" in r["err"] and seen == ([witness] if witness else []), r) and ok
+        return ok
 
     @case("S81")
     def _():
@@ -5152,9 +5376,40 @@ print(scan(sys.argv[2], ".olean"))
         p = subprocess.run(["/bin/bash", script], capture_output=True, stdin=subprocess.DEVNULL)
         r = dict(rc=p.returncode, reds=set(), faults=[], out=p.stdout.decode(), err=p.stderr.decode())
         return check("U21 fm_env 拒绝真实跨卷目录（Linux 用户与挂载命名空间）",
-                     p.returncode == 0 and "真实跨卷模块挂载被拒绝" in r["out"], r)
+                     p.returncode == 0 and all(marker in r["out"] for marker in (
+                         "真实跨卷模块挂载被拒绝", "Linux 工作区缺失：HOME / XDG 回退",
+                         "临时目录选择：readonly-fm", "临时目录选择：absent-fm",
+                         "临时目录选择：writable-fm")), r)
 
     cases.append(("U21", u21))
+
+    def u22():
+        run = s.runner
+        table = br"""1 0 8:1 /base / rw shared:3 - ext4 /dev/root rw
+2 1 8:1 /base/repo\040data /cache rw master:3 - ext4 /dev/root rw
+3 2 8:2 / /cache/cross\134disk rw - tmpfs none rw
+4 2 8:1 /base/repo\040data/lib /cache/local\011tab rw - ext4 /dev/root rw
+5 1 8:3 / /independent rw - tmpfs none rw
+6 1 8:1 /base/hidden /stack rw - ext4 /dev/root rw
+7 6 8:1 /base/another /stack/child rw - ext4 /dev/root rw
+8 6 8:1 /base/new /stack rw - ext4 /dev/root rw
+"""
+        mounts = run["parse_mountinfo"](table)
+        origin, overlaps, submount = (run[key] for key in ("mount_origin", "paths_overlap", "submount"))
+        good = (origin("/cache/lib", mounts)[1] == ((8, 1), "/base/repo data/lib") and
+                origin("/cache/local\ttab/file", mounts)[1] == ((8, 1), "/base/repo data/lib/file") and
+                origin("/cache/cross\\disk/file", mounts)[1] == ((8, 2), "/file") and
+                origin("/stack/child/file", mounts)[1] == ((8, 1), "/base/new/child/file") and
+                overlaps("/cache/lib", "/repo data", mounts) and
+                not overlaps("/independent/repo data", "/repo data", mounts) and
+                not overlaps("/cache", "/repo database", mounts) and
+                submount("/cache", mounts) == "/cache/cross\\disk" and
+                submount("/cache/local\ttab", mounts) is None)
+        os.write(1, ("%s\tU22 mountinfo 转义、同设备别名、跨设备子挂载与覆盖的旧分支\n" %
+                     ("通过" if good else "失败")).encode())
+        return good
+
+    cases.append(("U22", u22))
     return cases
 
 
@@ -5205,7 +5460,7 @@ def _elab_consistency(s, work, ctx):
         tracked, _, _ = runner["check_package_revision"](ctx, host, rev, ignores, cache_rel)
         ctx.package_sidecars[name] = sidecars = runner["package_sidecars"](ctx, host, tracked)
         ctx.package_views[name] = runner["package_view"](host, tracked, cache_rel, sidecars)
-        sources, dynamic = runner["package_source_layout"](ctx, project, host, config)
+        sources, dynamic = runner["package_source_layout"](ctx, project, host, config, tracked)
         ctx.package_sources.extend(sources)
         ctx.package_dynamic.extend(dynamic)
     deadline = time.monotonic() + runner["TIMEOUT"]["shape"]
@@ -5365,7 +5620,7 @@ MUTANTS = [
                               "            if reds and n == 7:\n                if STATE")], "S2,S6a"),
     ("第 6 步受信目录可见可写", RUNNER, [('("--ro-bind", launcher, "/fm_step6_exec.py")]',
        '("--ro-bind", launcher, "/fm_step6_exec.py"), ("--bind", ctx.trusted_dir, ctx.trusted_dir)]'),
-      ('if build and (inside(ctx.trusted_dir, real) or inside(real, ctx.trusted_dir)):', 'if False:')],
+      ('if build and paths_overlap(ctx.trusted_dir, real, host):', 'if False:')],
      "S22"),
     ("第 6 步被审工作区整个可写", RUNNER,
      [('binds = [("--ro-bind", ctx.audited, ctx.audited),\n             ("--bind"',
@@ -5506,13 +5761,11 @@ MUTANTS = [
     ("缺少 .olean 时不查钉选源码", SHAPE, [("for root in sources do", "for root in ([] : SearchPath) do")], "S40"),
     ("长对象的截断标记含空格", RUNNER, [("…[截断,余%d字符]", "…[截断，余 %d 字符]")], "S41"),
     ("经 PATH 询问 Lean prefix，可能启动 Elan 代理", RUNNER,
-     [("    ctx.prefix = getattr(ctx, \"package_hash_prefix\", None)\n"
-       "    if ctx.prefix is None:\n"
-       "        ctx.prefix = resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages, ctx.workdir))",
-       '    probe = call(["lean", "--print-prefix"], 60, "TOOLCHAIN", "toolchain", cwd=pkg)\n'
-       '    if probe.returncode:\n'
-       '        raise Fault("TOOLCHAIN", "lean", "定位失败")\n'
-       '    ctx.prefix = os.fsdecode(bytes(probe.stdout.strip()))')], "S43"),
+     [("        ctx.prefix = resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages, ctx.workdir))",
+       '        probe = call(["lean", "--print-prefix"], 60, "TOOLCHAIN", "toolchain", cwd=pkg)\n'
+       '        if probe.returncode:\n'
+       '            raise Fault("TOOLCHAIN", "lean", "定位失败")\n'
+       '        ctx.prefix = os.fsdecode(bytes(probe.stdout.strip()))')], "S43"),
     ("发现模式吞掉夹具观测失败", "verification/runner/selftest.py",
      [("\n            return 1 if failed else 0\n", "\n            return 0\n")], "U2"),
     ("R18 校验依赖 Git 路径仍用 2.31 选项", RUNNER,
@@ -5561,11 +5814,11 @@ MUTANTS = [
        '[*libs, "--", *(x for rel, mod in files.items() for x in (mod, rel))]')], "S49"),
     ("环境层把模块放回 argv", RUNNER, [('*manifest_args(ctx, "env", ctx.modules)', '*ctx.modules')], "S49"),
     ("版本探针执行前不检查仓库重叠", RUNNER,
-     [("if overlaps_forbidden(prefix, bin_dir, lean, lake):", "if False:"),
-      ('overlaps_forbidden(folder, candidate, os.path.join(folder, "lake")) or ', "")],
-     "S50"),
+     [("roots = toolchain_forbidden(forbidden_roots)", "roots = set()")], "S50"),
     ("接受不可编码的工具链前缀", RUNNER,
-     [("if bad_search_path(real_prefix) or bad_search_path(real_bin):", "if False:")], "S50"),
+     [("if bad_search_path(real_prefix) or bad_search_path(real_bin):", "if False:"),
+      ("if bad_search_path(prefix) or submount(real_prefix, mounts):", "if submount(real_prefix, mounts):"),
+      ("inside(p, real_prefix) and not bad_search_path(p)", "inside(p, real_prefix)")], "S50"),
     ("传递闭包漏查回到源模块之后的真实可达目标", RUNNER,
      [("if target_found is None and returns_to_source and dst != module:", "if False:")], "U3"),
     ("头部无宿主工作量上限", RUNNER, [("self.steps > CLOSURE_MAX_STEPS or ", "")], "S51"),
@@ -5644,7 +5897,7 @@ MUTANTS = [
     ("R12 工作目录可与系统挂载重叠", RUNNER,
      [('if any(inside(ctx.workdir, path) or inside(path, ctx.workdir) for path in system_paths):', 'if False:')], "S64"),
     ("R12 第 6 步不检查绑定源与受信目录重叠", RUNNER,
-     [('if build and (inside(ctx.trusted_dir, real) or inside(real, ctx.trusted_dir)):', 'if False:')], "U9"),
+     [('if build and paths_overlap(ctx.trusted_dir, real, host):', 'if False:')], "U9"),
     ("R12 形状诊断不限制跨组总字节", RUNNER, [("if self.red_bytes > SHAPE_MAX_RED_BYTES:", "if False:")], "S65"),
     ("R12 形状诊断不限长", RUNNER, [("diagnostic = source_diagnostic(code, path, line, detail)\n        self.red_bytes += sum(len(part.encode())",
                                     'diagnostic = (code, path + ":" + str(line), detail)\n        self.red_bytes += sum(len(part.encode())')], "S65"),
@@ -5672,14 +5925,9 @@ MUTANTS = [
           ("派生证书", "shape_budget.derive([row[2], *row[3:]])",
            "lambda row=row: shape_budget.derive([row[2], *row[3:]])"))],
     ("R13 不验证 Lake 配置存在", RUNNER,
-     [('''    try:
-        config = package_path(path, path, config_file, "configFile")
-    except FileNotFoundError as e:
-        raise Fault("PACKAGES", os.path.join(path, config_file), "依赖包缺 lakefile 配置") from e
-    if not os.path.isfile(config) or not visible_package_source(ctx, config):
-        raise Fault("PACKAGES", config, "依赖包缺 lakefile 配置")
-    pin_package_file(ctx, os.path.join(path, config_file), boundary)
-''', '    config = os.path.join(path, config_file)\n')], "S69"),
+     [('    except FileNotFoundError as e:\n'
+       '        raise Fault("PACKAGES", os.path.join(path, config_file), "依赖包缺 lakefile 配置") from e',
+       '    except FileNotFoundError:\n        return [], [path]')], "S69"),
     ("R13 接受没有源码的包", RUNNER,
      [('if not has_package_file(path, ".lean", config=config, boundary=boundary,\n'
        '                            visible=lambda p: visible_package_source(ctx, p)):', "if False:")], "S69"),
@@ -5840,16 +6088,16 @@ MUTANTS = [
     ("R21 运行器不取依赖共享锁", RUNNER,
      [('        fcntl.flock(root, fcntl.LOCK_SH | fcntl.LOCK_NB)\n', '')], "S90"),
     ("R21 不核对缓存 SHA-256", RUNNER,
-     [('digest = hashlib.file_digest(stream, "sha256").digest()', 'digest = b""')], "S90"),
+     [('digest = hasher.digest()', 'digest = b""')], "S90"),
     ("R21 不比对打开的包目录与当前目录 inode", RUNNER,
      [(' or (current.st_dev, current.st_ino) != (pinned.st_dev, pinned.st_ino)', '')], "S90"),
     ("R21 形状审计结束不复核缓存", RUNNER,
-     [('    check_package_snapshot(ctx)\n    ctx.certificate =', '    ctx.certificate =')], "S90"),
+     [('    check_package_snapshot(ctx, remaining)\n    ctx.certificate =', '    ctx.certificate =')], "S90"),
     ("R21 构建完成不复核缓存", RUNNER,
-     [('    finally:\n        check_package_snapshot(ctx)\n    if p.returncode == 120:',
+     [('    finally:\n        check_package_snapshot(ctx, remaining)\n        remaining()\n    if p.returncode == 120:',
        '    finally:\n        pass\n    if p.returncode == 120:')], "S90"),
     ("R21 环境审计完成不复核缓存", RUNNER,
-     [('    finally:\n        check_package_snapshot(ctx)\n    return findings + compare_lock',
+     [('    finally:\n        check_package_snapshot(ctx, remaining)\n        remaining()\n    return findings + compare_lock',
        '    finally:\n        pass\n    return findings + compare_lock')], "S90"),
     ("R21 放行工具链中未核验的外部模块", SHAPE,
      [('unless verified[lib]? == some real do', 'unless true do')], "S91"),
@@ -5873,8 +6121,8 @@ MUTANTS = [
     ("R22 仍整棵挂载有忽略项的包工作树", RUNNER,
      [('            if rel in split:\n', '            if False:\n')], "S89"),
     ("R22 不拒绝与系统挂载重叠的依赖目录", RUNNER,
-     [('    check_package_overlap(ctx, (*SYSTEM_MOUNT_ROOTS, *ctx.repo_paths, ctx.workdir))',
-       '    check_package_overlap(ctx, (*ctx.repo_paths, ctx.workdir))')], "S94"),
+     [('check_package_overlap(ctx, (*SYSTEM_MOUNT_ROOTS, *ctx.repo_paths, ctx.workdir,',
+       'check_package_overlap(ctx, (*ctx.repo_paths, ctx.workdir,')], "S94"),
     ("R24 第 3 步探针不拒绝工具链与依赖目录重叠", RUNNER,
      [('resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages, ctx.workdir))',
        'resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.workdir))')], "S94,S101"),
@@ -5939,9 +6187,11 @@ MUTANTS = [
        'resolve_toolchain(toolchain, (*ctx.repo_paths, ctx.packages))')], "S101"),
     ("R24 允许 bin 不在工具链内，或经 bin 间接访问仓库", RUNNER,
      [('if real_bin == real_prefix or not inside(real_bin, real_prefix):', 'if False:'),
-      ('overlaps_forbidden(prefix, bin_dir, lean, lake)', 'overlaps_forbidden(prefix, lean, lake)')], "S101"),
+      ('overlaps_forbidden(prefix, bin_dir, lean, lake)', 'overlaps_forbidden(prefix, lean, lake)'),
+      ('if not all(confined(p) for p in (lean, lake)):', 'if False:')], "S101"),
     ("R24 允许 bin 实际路径含冒号", RUNNER,
-     [('bad_search_path(real_prefix) or bad_search_path(real_bin)', 'bad_search_path(real_prefix)')], "S101"),
+     [('bad_search_path(real_prefix) or bad_search_path(real_bin)', 'bad_search_path(real_prefix)'),
+      ("inside(p, real_prefix) and not bad_search_path(p)", "inside(p, real_prefix)")], "S101"),
     ("R24 重新挂载宿主 Git 对象库", RUNNER,
      [('        binds.append(("--ro-bind", stub, mount + "/.git"))',
        '        binds.append(("--ro-bind", stub, mount + "/.git"))\n'
@@ -5960,6 +6210,40 @@ MUTANTS = [
        'cache, ".olean", boundary=os.path.join(ctx.packages, name))')], "S103"),
     ("R24 导出递归表外目录", RUNNER,
      [('in walk(fd, descend=allowed_dir):', 'in walk(fd):')], "S104"),
+    ("R25 工具链版本探针不核对运行库、头文件和源码目录的真实路径", RUNNER,
+     [('            real = confined(path)\n            if real is None or not os.path.isdir(real):',
+       '            real = os.path.realpath(path, strict=True)\n            if not os.path.isdir(real):')], "S101"),
+    ("R25 工具链版本探针不核对库目录内的共享库和链接", RUNNER,
+     [('                        real = confined(entry.path)\n', '                        real = os.path.realpath(entry.path)\n')], "S101"),
+    ("R25 允许可见但不属于清单树的缓存 configFile", RUNNER,
+     [('    if (resolved != config or tracked_mode(raw) not in (*regular, b"120000") or\n'
+       '            tracked_mode(config) not in regular or any(tracked_mode(link) != b"120000" for link in links)):',
+       '    if resolved != config:')], "S105"),
+    ("R25 mountinfo 不解开挂载路径的八进制转义", RUNNER,
+     [('        return os.fsdecode(decoded)\n', '        return os.fsdecode(field)\n')], "U22"),
+    ("R25 挂载重叠只比字面路径，不检查同设备来源", RUNNER,
+     [('    return (a is not None and b is not None and a[0] == b[0] and\n'
+       '            (inside(a[1], b[1]) or inside(b[1], a[1])))', '    return False')], "S106,U22"),
+    ("R25 不拒绝依赖和工作目录内部的同设备子挂载", RUNNER,
+     [('        if point := submount(path, mounts):', '        if False:')], "S106"),
+    ("R25 不拒绝工具链内部的同设备子挂载", RUNNER,
+     [('if bad_search_path(prefix) or submount(real_prefix, mounts):', 'if bad_search_path(prefix):')], "S106"),
+    ("R25 不复核绑定来源身份", RUNNER,
+     [('if pinned.setdefault(path, identity) != identity:', 'if False:')], "S106"),
+    ("R25 缓存文件读取期间不检查截止时间", RUNNER,
+     [('                if remaining is not None:\n                    remaining()\n                chunk = stream.read(BLOB_CHUNK_BYTES)',
+       '                chunk = stream.read(BLOB_CHUNK_BYTES)')], "S107"),
+    ("R25 形状最后一次复核完成后不检查截止时间", RUNNER,
+     [('    remaining()\n    return reds, detail', '    return reds, detail')], "S107"),
+    ("R25 构建后的快照复核不接收步骤截止时间", RUNNER,
+     [('    finally:\n        check_package_snapshot(ctx, remaining)\n        remaining()\n    if p.returncode == 120:',
+       '    finally:\n        check_package_snapshot(ctx)\n    if p.returncode == 120:')], "S107"),
+    ("R25 环境审计后的快照复核不接收步骤截止时间", RUNNER,
+     [('    finally:\n        check_package_snapshot(ctx, remaining)\n        remaining()\n    return findings + compare_lock',
+       '    finally:\n        check_package_snapshot(ctx)\n    return findings + compare_lock')], "S107"),
+    ("R25 fm_env 回归省略可写工作区夹具", "../tests/test_fm_env.sh",
+     [('for variant in readonly-fm readonly-tmp dangling-fm absent-fm writable-fm;',
+       'for variant in readonly-fm readonly-tmp dangling-fm;')], "U21"),
 ]
 
 
