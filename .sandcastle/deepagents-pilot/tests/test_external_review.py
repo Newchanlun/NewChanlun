@@ -272,6 +272,15 @@ def test_terminal_receipt_requires_supervision_evidence(lane, mutation):
 RECONNECT_CASES = json.loads((Path(__file__).parent / "fixtures" / "codex-reconnect.json").read_text())
 
 
+def _replace_fixture_session_final(path, final, *, session=None):
+    rollout = [json.loads(line) for line in path.read_text().splitlines()]
+    if session is not None:
+        rollout[0]["payload"]["id"] = session
+    rollout[-2]["payload"]["content"][0]["text"] = final
+    rollout[-1]["payload"]["last_agent_message"] = final
+    path.write_text("".join(json.dumps(row) + "\n" for row in rollout))
+
+
 @pytest.mark.parametrize("scenario", RECONNECT_CASES["cases"], ids=lambda case: case["name"])
 def test_reconnect_protocol_matches_child_supervision(lane, scenario):
     result = lane.review_pr(1810)
@@ -283,7 +292,9 @@ def test_reconnect_protocol_matches_child_supervision(lane, scenario):
     events = [{"type": "thread.started", "thread_id": session},
               _command(f"git diff {target.merge_base_sha} {target.head_sha}"), *scenario["events"]]
     (folder / "events.jsonl").write_text("\n".join(json.dumps(e) for e in events) + "\n")
-    (folder / "session.jsonl").write_text(json.dumps({"type": "session_meta", "payload": {"id": session}}) + "\n")
+    final = next((event["item"]["text"] for event in reversed(events)
+                  if event.get("item", {}).get("type") == "agent_message"), None)
+    _replace_fixture_session_final(folder / "session.jsonl", final, session=session)
     receipt.update(session_id=session, result=scenario["result"], exit_code=scenario["exit_code"])
     outcome = validate_review(target, launch, receipt, folder, lane.source)
     assert outcome.verdict == scenario["verdict"], outcome.reason
@@ -1912,6 +1923,7 @@ def test_pass_message_quoting_block_is_not_block_evidence(lane, env):
     events = [json.loads(line) for line in trace.read_text().splitlines()]
     next(e for e in events if e.get("item", {}).get("type") == "agent_message")["item"]["text"] = text
     trace.write_text("".join(json.dumps(e) + "\n" for e in events))
+    _replace_fixture_session_final(worker / "session.jsonl", text)
     receipt = module._read(worker / "receipt.json")
     receipt["result"] = json.loads(text)
     module._save(worker / "receipt.json", receipt)
@@ -4795,3 +4807,38 @@ def test_r55_interrupted_pending_requires_original_intent_before_readback(lane, 
         assert path.read_bytes() == original and gateway.sent == ["pending"]
         assert not claimed and _launches(lane) == 0 and not (folder / "outcome.json").exists()
         assert lane.publication_needs_reconcile(asdict(target))
+
+
+@pytest.mark.parametrize("damage", ["none", "metadata-only", "missing-completion", "conflicting-verdict", "conflicting-status", "bad-tail"])
+def test_r56_competitor_session_cannot_hide_veto(lane, env, damage):
+    competitor = _legacy_auth_stale(lane)
+    _seal_stale_history(lane, competitor)
+    _advance_main(lane, env)
+    origin = lane.review_pr(1810)
+    _advance_main(lane, env)
+    worker = competitor / MODELS[0]
+    session = worker / "session.jsonl"
+    records = [json.loads(row) for row in session.read_text().splitlines()]
+    if damage == "metadata-only":
+        records = records[:1]
+    elif damage == "missing-completion":
+        records = [row for row in records if row["payload"].get("type") != "task_complete"]
+    elif damage in ("conflicting-verdict", "conflicting-status"):
+        for row in records:
+            payload = row["payload"]
+            if payload.get("phase") == "final_answer":
+                text = payload["content"][0]
+                output = json.loads(text["text"])
+                output.update(status="blocked", summary="VERDICT: BLOCK" if damage == "conflicting-verdict" else output["summary"])
+                text["text"] = json.dumps(output)
+            elif payload.get("type") == "task_complete":
+                payload["last_agent_message"] = text["text"]
+    session.write_text("".join(json.dumps(row) + "\n" for row in records) + ("[\n" if damage == "bad-tail" else ""))
+    launches = _launches(lane)
+    result = lane.review_pr(1810)
+    assert result["publication"]["state"] == "success"
+    if damage == "none":
+        assert result["reused_from"]["run_id"] == origin["run_id"] and _launches(lane) == launches
+    else:
+        assert "reused_from" not in result and _launches(lane) == launches + len(MODELS)
+        assert [r["verdict"] for r in result["reviews"]] == ["PASS"] * len(MODELS)

@@ -249,6 +249,35 @@ def _read_status_journal(path: Path) -> dict | None:
     return record
 
 
+def _read_pending_journal(path: Path) -> dict | None:
+    record = _read_status_journal(path)
+    if record is None:
+        return None
+    state = record["state"]
+    what = record.get("what")
+    if not isinstance(what, dict) or not isinstance(what.get("target"), dict):
+        raise ValueError("pending 发送意图缺冻结目标")
+    if state == "done":
+        result = record.get("result")
+        if (not isinstance(result, dict) or type(result.get("id")) is not int or result["id"] <= 0
+                or type(record.get("recovered")) is not bool):
+            raise ValueError("pending 写入回执无效")
+    else:
+        history = record.get("history")
+        stamp = record.get("sent_at" if state == "pending" else "at")
+        if (isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not 0 < stamp < float("inf")
+                or not isinstance(history, list) or any(not isinstance(item, dict) for item in history)):
+            raise ValueError("pending 发送时间或对账历史无效")
+        if state == "pending":
+            if type(record.get("pid")) is not int or record["pid"] <= 0:
+                raise ValueError("pending 发送进程无效")
+        elif (not isinstance(record.get("note"), str) or not record["note"].strip()
+              or not history or history[-1].get("state") != "pending"
+              or not _same_target(history[-1].get("what"), what)):
+            raise ValueError("未生效对账记录未绑定原 pending 发送意图")
+    return record
+
+
 def _require_readable(error: OSError) -> None:
     if error.errno not in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP) and not isinstance(error, FileNotFoundError):
         raise ReviewEvidenceUnavailable("宿主审查原件暂不可读，须重试") from error
@@ -764,6 +793,48 @@ def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
                                  diff.decode(errors="replace"))
 
 
+def _session_verdict(path: Path, session: str) -> dict:
+    """按 Codex rollout 的最后一条 assistant 消息和对应的 task_complete 核独立裁定。"""
+    records = iter(map(_parse_record, _read_bytes(path).splitlines()))
+    first = next(records, {})
+    if first.get("type") != "session_meta" or first.get("payload", {}).get("id") != session:
+        raise ValueError("session 日志身份不符")
+    turn = None
+    answer: str | None = None
+    result: dict | None = None
+    for record in records:
+        kind, payload = record.get("type"), record.get("payload")
+        if not isinstance(kind, str) or kind == "session_meta" or not isinstance(payload, dict):
+            raise ValueError("session 日志记录无效")
+        event = payload.get("type")
+        if kind == "event_msg" and event == "task_started":
+            turn_id = payload.get("turn_id")
+            if turn is not None or not isinstance(turn_id, str) or not turn_id:
+                raise ValueError("独审 session 须有唯一 turn")
+            turn = turn_id
+        elif kind == "event_msg" and event == "turn_aborted":
+            raise ValueError("独审 session 未完成")
+        elif (kind == "response_item" and event == "message" and payload.get("role") == "assistant"
+              and payload.get("phase") in (None, "final_answer")):
+            content = payload.get("content")
+            if (turn is None or result is not None or not isinstance(content, list) or not content
+                    or any(not isinstance(part, dict) or part.get("type") != "output_text"
+                           or not isinstance(part.get("text"), str) for part in content)):
+                raise ValueError("独审 session 的最终消息无效")
+            answer = "".join(part["text"] for part in content)
+        elif kind == "event_msg" and event == "task_complete":
+            message = payload.get("last_agent_message")
+            if (turn is None or payload.get("turn_id") != turn or result is not None
+                    or answer is None or not isinstance(message, str)):
+                raise ValueError("独审 session 缺同轮最终裁定")
+            result = _parse_record(unwrap_json_fence(answer).encode())
+            if result != json.loads(unwrap_json_fence(message)):
+                raise ValueError("独审 session 的最终消息与完结事件不符")
+    if result is None:
+        raise ValueError("独审 session 缺完结事件")
+    return result
+
+
 def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: Path, source: Path, *,
                     revalidating: bool = False, allow_transcript_result: bool = False) -> ReviewOutcome:
     model = launch["model"]
@@ -797,10 +868,6 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
     if not isinstance(session, str) or not re.fullmatch(r"[a-zA-Z0-9-]{1,100}", session):
         return failed("缺少独立 session")
     try:
-        with open(folder / "session.jsonl", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW)) as stream:
-            first = json.loads(stream.readline())
-        if first.get("type") != "session_meta" or first.get("payload", {}).get("id") != session:
-            return failed("session 日志与 stdout 身份不符")
         if not (folder / "events.jsonl").is_file() or (folder / "events.jsonl").is_symlink():
             return failed("缺少宿主 stdout 日志")
         events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines() if line.strip()]
@@ -823,6 +890,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                 turn_completed = True
             elif kind == "item.completed" and event.get("item", {}).get("type") == "agent_message":
                 text = event["item"].get("text")
+                turn_completed = False  # 最终消息必须先于完成事件。
                 final_text = text if isinstance(text, str) else None  # 非字符串最终消息不可比对，按不符失败
             elif kind == "item.completed" and event.get("item", {}).get("type") == "command_execution":
                 item = event["item"]
@@ -844,8 +912,8 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
             return failed("结果与监督 stdout 不符")
         final = json.loads(unwrap_json_fence(final_text))
         output = final if transcript_only else receipt["result"]
-        if final != output:
-            return failed("结果与监督 stdout 不符")
+        if final != output or _session_verdict(folder / "session.jsonl", session) != final:
+            return failed("独立 session、监督 stdout 与回执的最终裁定不符")
         if (set(output) != {"status", "summary", "findings", "validation"}
                 or not isinstance(output["summary"], str)
                 or not all(isinstance(output[k], list) and all(isinstance(x, str) for x in output[k])
@@ -865,7 +933,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         if revalidating:
             _require_readable(error)
         return failed("缺日志、解析失败或日志不符")
-    except (KeyError, ValueError, TypeError, IndexError):
+    except (KeyError, ValueError, TypeError, IndexError, AttributeError, IdentityError):
         return failed("缺日志、解析失败或日志不符")
 
 
@@ -1198,7 +1266,9 @@ class StatusPublisher:
     def _confirmed_pending_id(self, journal: Journal, description: str) -> int:
         target = self.target
         try:
-            pending = _read(journal.path("status-pending"))
+            pending = _read_pending_journal(journal.path("status-pending"))
+            if pending is None:
+                raise ValueError("缺 pending 日志")
             result = pending["result"]
             status_id = result["id"]
             expected = {"target": asdict(target), "context": CONTEXT, "state": "pending"}
@@ -1259,6 +1329,31 @@ class StatusPublisher:
             raise self._refuse_unbound_reuse("本轮已有终态发布痕迹但缺原沿用发送意图，须对账")
         return history
 
+    def _publication_refusal(self, state: str, reason: str, response: dict | None = None,
+                             *, written_id: int | None = None) -> PublicationNeedsReconcile:
+        response = response or {}
+        identity = response.get("publisher")
+        status_id = response.get("status_id", written_id)
+        _save(self.folder / "pending-publication-reconcile.json",
+              {"run_id": self.target.run_id, "effect": f"status-{state}", "publication_refused": reason,
+               "status_id": status_id if type(status_id) is int else None,
+               "publisher": identity if _valid_publisher(identity) else None})
+        return PublicationNeedsReconcile(reason)
+
+    def pending_intent(self) -> dict | None:
+        target = self.target
+        try:
+            record = _read_pending_journal(Journal(self.folder / "effects").path("status-pending"))
+            expected = {"target": asdict(target), "context": CONTEXT, "state": "pending"}
+            if record is not None and not self._status_intent_matches(record["what"], expected):
+                raise ValueError("发送意图的冻结目标、context 或状态不符")
+            return record
+        except OSError as error:
+            _require_readable(error)
+            raise self._publication_refusal("pending", "status-pending 发送日志不可核验，须对账") from error
+        except (ValueError, TypeError, IdentityError) as error:
+            raise self._publication_refusal("pending", "status-pending 发送日志不可核验，须对账") from error
+
     def publish(self, state: str, reused_from: str | None = None) -> dict:
         target = self.target
         pending_description = _status_description(target, "pending")
@@ -1270,20 +1365,16 @@ class StatusPublisher:
         response_path = self.folder / "status-success-response.json"
         check_unsent = False
         direct_unbound = False
+        pending_unbound = False
 
         def refuse(reason: str, response: dict | None = None) -> PublicationNeedsReconcile:
-            response = response or {}
-            identity = response.get("publisher")
-            status_id = response.get("status_id", written_id)
-            _save(self.folder / "pending-publication-reconcile.json",
-                  {"run_id": target.run_id, "effect": f"status-{state}", "publication_refused": reason,
-                   "status_id": status_id if type(status_id) is int else None,
-                   "publisher": identity if _valid_publisher(identity) else None})
-            return PublicationNeedsReconcile(reason)
+            return self._publication_refusal(state, reason, response, written_id=written_id)
 
         def probe() -> dict | None:
             nonlocal history
             history = self.require_unsent_reuse() if check_unsent else _read_status_history(self.gateway, target.head_sha)
+            if pending_unbound and _has_run_status(history, target.run_id, include_pending=True):
+                raise refuse("status-pending 缺有效原发送意图，本轮已有远端状态，须对账")
             if direct_unbound and any(
                 _status_fields_match(row, bot=self.gateway.bot, sha=target.head_sha, state=row["state"],
                                       description=_status_description(target, row["state"]))
@@ -1303,8 +1394,8 @@ class StatusPublisher:
             return None
 
         def send() -> None:
-            nonlocal check_unsent, direct_unbound, written_id
-            check_unsent = direct_unbound = False  # Journal 已落发送意图，之后按原意图只读认回。
+            nonlocal check_unsent, direct_unbound, pending_unbound, written_id
+            check_unsent = direct_unbound = pending_unbound = False  # 发送意图已落盘。
             _require_unquarantined_outcome(self.folder)
             response = self.gateway.set_status(target.head_sha, CONTEXT, state, description)
             if state == "success":
@@ -1357,9 +1448,10 @@ class StatusPublisher:
                         if "postcheck_retry" in mark:
                             if not _postcheck_retry_matches(target, mark, _read_optional(journal.path(effect))):
                                 raise PublicationNeedsReconcile("success 写后重验的状态 ID 或发送日志不符，须对账")
+            pending = self.pending_intent() if state == "pending" else None
             owner = ownership.owner()
             if owner and owner["run_id"] != target.run_id:
-                if (state != "pending" or journal.load(effect) is not None
+                if (state != "pending" or pending is not None
                         or not self._may_take_pending(owner)):
                     raise Stale("同一 head 已由更新的独审 run 接管，旧 run 不能覆盖其状态")
             if state == "pending" and (not owner or owner["run_id"] != target.run_id):
@@ -1371,7 +1463,7 @@ class StatusPublisher:
                 what["reuse_evidence_digest"] = self.reuse_evidence_digest
             journal_name = effect if state == "pending" else "终态"
             try:
-                record = _read_status_journal(journal.path(effect))
+                record = pending if state == "pending" else _read_status_journal(journal.path(effect))
                 matches = record is None or self._status_intent_matches(record.get("what"), what)
             except OSError as error:
                 _require_readable(error)
@@ -1403,12 +1495,13 @@ class StatusPublisher:
                 result = found
             else:
                 check_unsent = bool(reused_from and (record is None or record["state"] != "pending"))
+                pending_unbound = state == "pending" and (record is None or record["state"] != "pending")
                 direct_unbound = (state != "pending" and not reused_from and written_id is None
                                   and (record is None or record["state"] != "pending"))
                 result = journal.converge(effect, probe, send,
                     prepare=prepare,
-                    unbound_readback=(lambda: refuse("缺原发送意图，不认回远端终态，须对账"))
-                    if reused_from or direct_unbound else None,
+                    unbound_readback=(lambda: refuse(f"{effect} 缺原发送意图，不认回远端状态，须对账"))
+                    if reused_from or direct_unbound or pending_unbound else None,
                     idempotent=False, what=what)
             if state == "success":
                 self._confirm_success(result, history, journal, pending_description)
@@ -2645,7 +2738,7 @@ class ExternalReview:
                         # 不看原因文案：recover_stale 重验目标、controller、取代关系与全部回执，任何一项不满足原样返回。
                         return self.recover_stale(target, folder, publisher, saved)
                     return self._resume_publication(target, folder, publisher, saved)
-                pending = Journal(folder / "effects").load("status-pending") if bound else None
+                pending = publisher.pending_intent() if bound else None
                 recovering = pending is not None and pending["state"] in ("pending", "done")
                 if recovering:
                     with self._pr_lock(target.pr_number):
@@ -3117,8 +3210,10 @@ class ExternalReview:
                                              expected_publisher=expected_publisher)
         except OutcomeNeedsReconcile:
             return {"target": target, "outcome": None, "needs_reconcile": True}
-        except EffectPending as error:
+        except ReviewEvidenceUnavailable as error:
             return {"target": target, "outcome": None, "evidence_unavailable": str(error)}
+        except EffectPending as error:
+            return {"target": target, "outcome": None, "evidence_unavailable": str(error), "run_locked": True}
         return {"target": target, "outcome": outcome}
 
     def status(self, number: int) -> list[dict]:
@@ -3154,8 +3249,13 @@ class ExternalReview:
                 return True  # 已知远端写入，不因本地发送日志缺失而自动续发。
             if effect == "status-success" and mark.get("postcheck_retry") is True:
                 return not _postcheck_retry_matches(target, mark, _read_optional(Journal(folder / "effects").path(effect)))
-            pending = _read(Journal(folder / "effects").path(effect))
+            path = Journal(folder / "effects").path(effect)
+            pending = _read_pending_journal(path) if effect == "status-pending" else _read_status_journal(path)
         except FileNotFoundError:
+            return False
+        except (ValueError, TypeError, IdentityError):
+            return True
+        if pending is None:
             return False
         if pending["what"]["target"]["run_id"] != target.run_id:
             return False
@@ -3163,6 +3263,38 @@ class ExternalReview:
             return "status_id" in mark and pending["result"]["id"] == mark["status_id"]
         return (pending["state"] == "pending" and pending["sent_at"] == mark.get("sent_at")
                 and pending["pid"] == mark.get("pid"))
+
+    def seal_interrupted_before_pending(self, registered: dict, base: str,
+                                        read_statuses: Callable[[str], list[dict]]) -> bool:
+        """sweep 在已观察到同 head 的新 base 时，仅封存具备完整零发送原件的中断轮。"""
+        target = ReviewTarget(**registered)
+        if parse_sha(base) == target.base_sha:
+            return False
+        folder = self.state_root / "runs" / target.key
+        path = folder / "target.json"
+        with self._pr_lock(target.pr_number, wait=False), _lock(folder, create=False):
+            registration = self._registration(target.pr_number)
+            self._require_active(target, registration)
+            if (not _same_target(registration.targets.get(path), registered)
+                    or {entry.name for entry in folder.iterdir()} != {"owner.lock", "target.json", "before-first-pending.json"}
+                    or not _has_pre_pending_evidence(folder, registered)):
+                return False
+            with head_status(self.state_root / "status-locks", target.repository_id, target.head_sha) as ownership:
+                owner = ownership.owner()
+                if owner is not None:
+                    bound = owner.get("target")
+                    if (not isinstance(bound, dict) or not isinstance(owner.get("run_id"), str)
+                            or not owner["run_id"] or owner["run_id"] != bound.get("run_id")
+                            or bound.get("repository_id") != target.repository_id or bound.get("head_sha") != target.head_sha
+                            or owner["run_id"] == target.run_id and not _same_target(bound, registered)):
+                        return False
+                history = review_status_history(read_statuses(target.head_sha))
+                if _has_run_status(history, target.run_id, include_pending=True):
+                    return False
+                _save(folder / "outcome.json", {"run_id": target.run_id, "verdict": "STALE", "target": registered,
+                                               "reason": "登记后、pending 发送前退出且 base 已漂移",
+                                               "base_moved_before_pending": base})
+                return True
 
     def stale_without_publication(self, row: dict, read_statuses: Callable[[str], list[dict]]) -> bool:
         """旧 base STALE 只有在本地与稳定远端历史均无副作用时才可跳过。"""
@@ -3173,13 +3305,12 @@ class ExternalReview:
         folder = self.state_root / "runs" / target.key
         if self._has_terminal_publication_trace(folder, outcome) or self.publication_needs_reconcile(row["target"]):
             return False
-        try:
-            pending = _read(Journal(folder / "effects").path("status-pending"))
-        except FileNotFoundError:
-            pending = None
-        if pending is not None and (pending.get("state") != "reconciled_not_applied"
-                                    or not self._outcome_target_matches(pending["what"]["target"], row["target"])):
-            return False
+        pending = _read_pending_journal(Journal(folder / "effects").path("status-pending"))
+        if pending is not None:
+            what = pending["what"]
+            if (pending["state"] != "reconciled_not_applied" or what.get("context") != CONTEXT
+                    or what.get("state") != "pending" or not self._outcome_target_matches(what["target"], row["target"])):
+                return False
         if _has_run_status(review_status_history(read_statuses(target.head_sha)), target.run_id, include_pending=True):
             return False
         if pending is None and "base_moved_before_pending" in outcome:
@@ -3210,7 +3341,14 @@ class ExternalReview:
                 return self._recover_registration(target, folder, registration)
             self._require_active(target, registration)
             journal = Journal(folder / "effects")
-            pending = [p.stem for p in journal.folder.glob("*.json") if _read(p)["state"] == "pending"]
+            pending = []
+            for path in journal.folder.glob("*.json"):
+                try:
+                    record = _read_pending_journal(path) if path.stem == "status-pending" else _read_status_journal(path)
+                except (ValueError, IdentityError) as error:
+                    raise NeedsReconcile("状态发送日志损坏，不能登记为未生效") from error
+                if record is not None and record["state"] == "pending":
+                    pending.append(path.stem)
             if len(pending) != 1:
                 raise EffectPending("没有唯一待对账的状态写")
             if pending[0] == "status-success" and (folder / "status-success-response.json").exists():

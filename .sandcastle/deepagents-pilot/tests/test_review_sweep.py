@@ -4763,3 +4763,132 @@ def test_r55_published_direct_result_binds_intent_response_and_configured_app(la
                            expected_run_id=target.run_id, publish_only=True)
         assert originals == {p: p.read_bytes() for p in originals}
         assert gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("damage", ["none", "missing", "superseded", "no-state", "list", "numeric-state", "unknown-state", "bad-history"])
+def test_r56_bound_pending_requires_intact_send_intent(lane, damage):
+    ext = module.external_review
+
+    def interrupt():
+        raise KeyboardInterrupt("remote pending accepted")
+
+    lane.gateway.after_write = interrupt
+    with pytest.raises(KeyboardInterrupt, match="remote pending"):
+        lane.review_pr(1810)
+    lane.gateway.after_write = None
+    [row] = lane.status(1810)
+    target = ReviewTarget(**row["target"])
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "effects/status-pending.json"
+    record = ext._read(path)
+    if damage in ("missing", "superseded"):
+        path.unlink()
+        if damage == "superseded":
+            latest = lane.gateway.rows[0]
+            lane.gateway.rows.insert(0, {**latest, "id": latest["id"] + 1, "description": "另一轮"})
+    elif damage == "list":
+        ext._save(path, [])
+    elif damage == "no-state":
+        del record["state"]
+        ext._save(path, record)
+    elif damage in ("numeric-state", "unknown-state", "bad-history"):
+        record.update({"numeric-state": {"state": 123}, "unknown-state": {"state": "unknown"},
+                       "bad-history": {"history": {}}}[damage])
+        ext._save(path, record)
+    original = path.read_bytes() if path.exists() else None
+    claimed = []
+    binding = dict(expected_head_sha=target.head_sha, expected_base_sha=target.base_sha,
+                   expected_run_id=target.run_id, claim_resume=lambda: claimed.append(True))
+    if damage == "none":
+        assert lane.review_pr(1810, **binding)["publication"]["state"] == "success"
+        assert claimed == [True] and lane.gateway.sent == ["pending", "success"]
+        return
+    with pytest.raises(ext.PublicationNeedsReconcile, match="status-pending"):
+        lane.review_pr(1810, **binding)
+    marker = ext._read(folder / "pending-publication-reconcile.json")
+    assert (marker["run_id"], marker["effect"]) == (target.run_id, "status-pending")
+    assert (path.read_bytes() if path.exists() else None) == original
+    assert not claimed and lane.gateway.sent == ["pending"] and _external_review._launches(lane) == 0
+    assert not (folder / "outcome.json").exists()
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["needs-reconcile"] and not host.spawned
+
+
+@pytest.mark.parametrize("damage", ["none", "context", "state-success", "state-failure", "missing-context", "numeric-state"])
+def test_r56_stale_not_applied_binds_the_pending_effect(lane, damage):
+    ext = module.external_review
+    old = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / old.key
+    publisher = ext.StatusPublisher(lane.gateway, old, folder, lane.state_root / "status-locks")
+    lane.gateway.fault = True
+    with pytest.raises(ext.EffectPending):
+        publisher.publish("pending")
+    lane.gateway.fault = False
+    lane.reconcile(old.run_id, "fixture: no pending was applied")
+    intent = folder / "effects/status-pending.json"
+    record = ext._read(intent)
+    if damage == "missing-context":
+        del record["what"]["context"]
+    elif damage != "none":
+        key, value = {"context": ("context", "other/check"), "state-success": ("state", "success"),
+                      "state-failure": ("state", "failure"), "numeric-state": ("state", 123)}[damage]
+        record["what"][key] = value
+    record["history"][-1]["what"] = dict(record["what"])
+    ext._save(intent, record)
+    ext._save(folder / "outcome.json", {"run_id": old.run_id, "verdict": "STALE", "target": dataclasses.asdict(old)})
+    lane.gateway.pr["base"]["sha"] = _next_base_same_head(lane)
+    sweep, host, _ = make(lane)
+    if damage == "none":
+        assert acts(sweep.tick()) == ["launch"] and len(host.spawned) == 1
+        assert lane.gateway.sent == ["pending", "pending", "success"]
+    else:
+        assert acts(sweep.tick()) == ["needs-reconcile"] and not host.spawned
+        assert lane.gateway.sent == ["pending"] and _external_review._launches(lane) == 0
+
+
+@pytest.mark.parametrize("damage", ["none", "missing-marker", "bad-marker", "wrong-binding", "local-intent", "terminal-intent",
+                                    "remote-pending", "remote-terminal", "locked"])
+def test_r56_sweep_seals_interrupted_before_pending(lane, monkeypatch, damage):
+    ext = module.external_review
+
+    def interrupt(_publisher):
+        raise KeyboardInterrupt("registered but no outcome")
+
+    with monkeypatch.context() as crash:
+        crash.setattr(ext.StatusPublisher, "check_current", interrupt)
+        with pytest.raises(KeyboardInterrupt, match="registered but no outcome"):
+            lane.review_pr(1810)
+    [row] = lane.status(1810)
+    old = ReviewTarget(**row["target"])
+    folder = lane.state_root / "runs" / old.key
+    marker = folder / "before-first-pending.json"
+    assert marker.exists() and not (folder / "outcome.json").exists() and not lane.gateway.sent
+    if damage == "missing-marker":
+        marker.unlink()
+    elif damage == "bad-marker":
+        marker.write_text("[")
+    elif damage == "wrong-binding":
+        proof = ext._read(marker)
+        proof["target"]["base_sha"] = "f" * 40
+        ext._save(marker, proof)
+    elif damage in ("local-intent", "terminal-intent"):
+        state = "pending" if damage == "local-intent" else "success"
+        ext._save(folder / f"effects/status-{state}.json", {"state": "pending"})
+    elif damage in ("remote-pending", "remote-terminal"):
+        state = "pending" if damage == "remote-pending" else "success"
+        lane.gateway.set_status(old.head_sha, ext.CONTEXT, state, ext._status_description(old, state))
+    new_base = _next_base_same_head(lane)
+    lane.gateway.pr["base"]["sha"] = new_base
+    sweep, host, _ = make(lane)
+    sent = lane.gateway.sent[:]
+    with ext._lock(folder, create=False) if damage == "locked" else nullcontext():
+        result = acts(sweep.tick())
+    if damage == "none":
+        assert result == ["launch"] and host.spawned == [(1810, 1, old.head_sha)]
+        rows = {r["target"]["base_sha"]: r["outcome"] for r in lane.status(1810)}
+        assert rows[old.base_sha]["verdict"] == "STALE" and rows[old.base_sha]["base_moved_before_pending"] == new_base
+        assert rows[new_base]["publication"]["state"] == "success" and "reused_from" not in rows[new_base]
+        assert lane.gateway.sent == ["pending", "success"] and acts(sweep.tick()) == ["done"]
+    else:
+        assert result == ["needs-reconcile"] and not host.spawned
+        assert lane.gateway.sent == sent and not (folder / "outcome.json").exists()

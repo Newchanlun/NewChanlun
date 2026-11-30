@@ -32,6 +32,7 @@ from typing import Any, NamedTuple, Protocol
 from urllib.parse import parse_qs, quote, urlencode
 
 from . import external_review
+from .delivery import EffectPending
 from .external_review import (
     DEFAULT_IDENTITY,
     OPEN_PULL_PARAMS,
@@ -815,15 +816,23 @@ class Sweep:
         latest = newest = newest_registration(runs)
         while newest is not None and newest is not row:
             run_id = newest["target"]["run_id"]
+            if newest.get("run_locked"):
+                break
             if newest.get("evidence_unavailable"):
                 return "needs-source-sync", {"run_id": run_id, "reason": newest["evidence_unavailable"]}
             # 旧 base 的无副作用 STALE 不占当前 base 的派审水位；不得遮掉更早但仍未决的轮次。
             if _run_state_path(self.folder, run_id, "reconcile.json").exists():
                 break
             try:
-                if not self.lane.stale_without_publication(newest, self.github.status_history):
+                if newest.get("needs_reconcile"):
                     break
-            except (EvidenceInsufficient, SourceUnreadable, IdentityError, OSError, ValueError, KeyError, TypeError):
+                clear = (self.lane.stale_without_publication(newest, self.github.status_history)
+                         if newest["outcome"] is not None else
+                         self.lane.seal_interrupted_before_pending(newest["target"], base, self.github.status_history))
+                if not clear:
+                    break
+            except (EvidenceInsufficient, SourceUnreadable, IdentityError, EffectPending,
+                    OSError, ValueError, KeyError, TypeError):
                 # 历史不全也不能判定该轮无副作用；只阻断这个 PR，不占派发名额。
                 break
             runs.remove(newest)
