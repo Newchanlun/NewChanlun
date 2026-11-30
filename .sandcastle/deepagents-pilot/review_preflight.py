@@ -2281,6 +2281,8 @@ class _StrictHTTPResponse:
                 if sep and not _is_valid_chunk_ext(ext_raw):
                     raise http.client.HTTPException("invalid chunk extension")
                 chunk_size = int(size_token, 16)
+                if chunk_size > 0 and self.status == 205:
+                    raise http.client.HTTPException("205 response must not contain body content")
                 if chunk_size == 0:
                     total_trailer_bytes = 0
                     while True:
@@ -2609,10 +2611,11 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
             chunked = False
             content_length = 0
         elif status_code == 205:
-            if te_headers or (content_length is not None and content_length != 0):
+            # RFC 9110 §15.3.6 / RFC 9112 §6.1：205 禁止正文内容，允许 Content-Length: 0 或仅含终止零块的 chunked 消息。
+            if content_length is not None and content_length != 0:
                 raise _framing_err("forbidden framing header in 205 response")
-            chunked = False
-            content_length = 0
+            if not chunked:
+                content_length = 0
         elif status_code == 304:
             # RFC 9112 §6.1 / §6.3：304 可携带 Transfer-Encoding 或 Content-Length 描述对应 200 的编码/长度
             # （TE+CL 冲突与非法语法已在上文拒绝），但响应本身恒为零正文，后续仍须校验连接干净 EOF。

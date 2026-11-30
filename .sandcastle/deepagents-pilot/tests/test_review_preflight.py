@@ -5052,6 +5052,24 @@ def test_r137_non200_header_framing_preserves_status_and_204_205_304_and_call_id
             "http_error_body_protocol_error",
         ),
         (
+            "205_with_te_and_cl",
+            b"HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\nContent-Length: 0\r\nConnection: close\r\n\r\n0\r\n\r\n",
+            205,
+            "http_error_body_protocol_error",
+        ),
+        (
+            "205_with_chunked_nonempty_body",
+            b"HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n1\r\na\r\n0\r\n\r\n",
+            205,
+            "http_error_body_protocol_error",
+        ),
+        (
+            "205_with_chunked_truncated",
+            b"HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
+            205,
+            "http_error_body_protocol_error",
+        ),
+        (
             "304_with_te_and_cl",
             b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nContent-Length: 123\r\nConnection: close\r\n\r\n",
             304,
@@ -5118,60 +5136,65 @@ def test_r137_non200_header_framing_preserves_status_and_204_205_304_and_call_id
         assert res["error"]["class"] == want_class, (name, res)
         assert res["error"]["class"] in preflight.PROTOCOL_VALUES, (name, res)
 
-    # RFC 9112 §6.1（Astra P2 R156）：合法的 304 + Transfer-Encoding: chunked + 干净 EOF
-    # 仍因非 200 不放行，但不应报 http_error_body_protocol_error。
-    srv304 = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    srv304.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    srv304.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 本地304零正文回归
-    srv304.listen(1)
-    port304 = srv304.getsockname()[1]
+    # RFC 9112 §6.1 / RFC 9110 §15.3.6（Astra P2 R156/R157）：
+    # 合法的 304 + Transfer-Encoding: chunked + 干净 EOF，以及 205 + Transfer-Encoding: chunked + 仅终止零块（0\r\n\r\n）+ 干净 EOF，
+    # 均因非 200 不放行，但不应报 http_error_body_protocol_error。
+    for clean_name, clean_wire, clean_status in (
+        ("304-te-clean", b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n", 304),
+        ("205-chunked-empty", b"HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n", 205),
+    ):
+        srv_clean = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv_clean.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv_clean.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 本地304与205零正文回归
+        srv_clean.listen(1)
+        port_clean = srv_clean.getsockname()[1]
 
-    def _serve304():
-        try:
-            conn, _ = srv304.accept()
+        def _serve_clean(s=srv_clean, payload=clean_wire):
             try:
-                conn.settimeout(2)
-                buf = b""
-                while b"\r\n\r\n" not in buf:
-                    chunk = conn.recv(4096)
-                    if not chunk:
-                        break
-                    buf += chunk
-                head, _, rest = buf.partition(b"\r\n\r\n")
-                req_cl = 0
-                for hline in head.split(b"\r\n")[1:]:
-                    hname, _, hval = hline.partition(b":")
-                    if hname.strip().lower() == b"content-length":
-                        req_cl = int(hval.strip())
-                        break
-                while len(rest) < req_cl:
-                    chunk = conn.recv(4096)
-                    if not chunk:
-                        break
-                    rest += chunk
-                conn.sendall(b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
+                conn, _ = s.accept()
                 try:
-                    conn.shutdown(socket.SHUT_WR)
-                except OSError:
-                    pass
+                    conn.settimeout(2)
+                    buf = b""
+                    while b"\r\n\r\n" not in buf:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        buf += chunk
+                    head, _, rest = buf.partition(b"\r\n\r\n")
+                    req_cl = 0
+                    for hline in head.split(b"\r\n")[1:]:
+                        hname, _, hval = hline.partition(b":")
+                        if hname.strip().lower() == b"content-length":
+                            req_cl = int(hval.strip())
+                            break
+                    while len(rest) < req_cl:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        rest += chunk
+                    conn.sendall(payload)
+                    try:
+                        conn.shutdown(socket.SHUT_WR)
+                    except OSError:
+                        pass
+                finally:
+                    conn.close()
             finally:
-                conn.close()
-        finally:
-            srv304.close()
+                s.close()
 
-    th304 = threading.Thread(target=_serve304, daemon=True)
-    th304.start()
-    res304 = preflight._round_trip_http(
-        f"http://127.0.0.1:{port304}",  # DevSkim: ignore DS162092 本地304零正文回归
-        KEY,
-        OPUS,
-        "preflight-r157-304-te-clean",
-        preflight.Deadline(3),
-    )
-    th304.join(timeout=3)
-    assert res304["ok"] is False and res304["http_status"] == 304, res304
-    assert res304["error"]["class"] != "http_error_body_protocol_error", res304
-    assert res304["error"]["length"] == 0, res304
+        th_clean = threading.Thread(target=_serve_clean, daemon=True)
+        th_clean.start()
+        res_clean = preflight._round_trip_http(
+            f"http://127.0.0.1:{port_clean}",  # DevSkim: ignore DS162092 本地304与205零正文回归
+            KEY,
+            OPUS,
+            f"preflight-r158-{clean_name}",
+            preflight.Deadline(3),
+        )
+        th_clean.join(timeout=3)
+        assert res_clean["ok"] is False and res_clean["http_status"] == clean_status, (clean_name, res_clean)
+        assert res_clean["error"]["class"] != "http_error_body_protocol_error", (clean_name, res_clean)
+        assert res_clean["error"]["length"] == 0, (clean_name, res_clean)
 
     class _Resp:
         status = 200
@@ -6824,7 +6847,7 @@ def test_r156_early_hints_plus_401_status_line_crossing_header_budget_preserves_
     assert target_before_401 + len(final_status) > preflight.MAX_HTTP_HEADER_BYTES
 
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    srv.bind(("127.0.0.1", 0))
+    srv.bind(("127.0.0.1", 0))  # DevSkim: ignore DS162092 本地103+401头预算回归
     srv.listen(1)
     port = srv.getsockname()[1]
 
@@ -6846,7 +6869,7 @@ def test_r156_early_hints_plus_401_status_line_crossing_header_budget_preserves_
 
     th = threading.Thread(target=_serve, daemon=True)
     th.start()
-    res = preflight._round_trip_http(f"http://127.0.0.1:{port}", KEY, OPUS, "preflight-r156-103-401", preflight.Deadline(5))
+    res = preflight._round_trip_http(f"http://127.0.0.1:{port}", KEY, OPUS, "preflight-r156-103-401", preflight.Deadline(5))  # DevSkim: ignore DS162092 本地103+401头预算回归
     th.join(timeout=2)
     assert res["ok"] is False, res
     assert res["http_status"] == 401, res

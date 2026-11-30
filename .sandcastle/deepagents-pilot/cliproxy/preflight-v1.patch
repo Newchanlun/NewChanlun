@@ -2567,10 +2567,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..55ace96 100644
+index e69de29..705451f 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,2200 @@
+@@ -0,0 +1,2206 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -4203,7 +4203,7 @@ index e69de29..55ace96 100644
 +			multiChunk        bool
 +			acceptEncoding    string
 +			flushErr          error
-+			cancelDuringFlush bool
++			expireDuringFlush bool
 +			launch            string
 +			session           string
 +		}{
@@ -4223,10 +4223,10 @@ index e69de29..55ace96 100644
 +				session:        "019d0000-0000-7000-8000-000000000b01",
 +			},
 +			{
-+				name:              "single-chunk-canceled-during-blocked-flush-nil-err",
++				name:              "single-chunk-deadline-expired-during-blocked-flush-nil-err",
 +				multiChunk:        false,
 +				flushErr:          nil,
-+				cancelDuringFlush: true,
++				expireDuringFlush: true,
 +				launch:            "review-12345678-1234-4234-8234-123456789b02",
 +				session:           "019d0000-0000-7000-8000-000000000b02",
 +			},
@@ -4238,10 +4238,10 @@ index e69de29..55ace96 100644
 +				session:    "019d0000-0000-7000-8000-000000000aff",
 +			},
 +			{
-+				name:              "multi-chunk-canceled-during-blocked-flush-nil-err",
++				name:              "multi-chunk-deadline-expired-during-blocked-flush-nil-err",
 +				multiChunk:        true,
 +				flushErr:          nil,
-+				cancelDuringFlush: true,
++				expireDuringFlush: true,
 +				launch:            "review-12345678-1234-4234-8234-123456789b03",
 +				session:           "019d0000-0000-7000-8000-000000000b03",
 +			},
@@ -4263,7 +4263,13 @@ index e69de29..55ace96 100644
 +					releaseFlush:      make(chan struct{}),
 +					flushErr:          tc.flushErr,
 +				}
-+				reqCtx, cancelReq := context.WithCancel(context.Background())
++				reqCtx := context.Background()
++				var cancelReq context.CancelFunc
++				if tc.expireDuringFlush {
++					reqCtx, cancelReq = context.WithTimeout(context.Background(), 250*time.Millisecond)
++				} else {
++					reqCtx, cancelReq = context.WithCancel(context.Background())
++				}
 +				defer cancelReq()
 +				req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true,"input":"r155"}`)).WithContext(reqCtx)
 +				req.Header.Set("Authorization", "Bearer test-key")
@@ -4293,13 +4299,13 @@ index e69de29..55ace96 100644
 +					<-done
 +					t.Fatalf("%s: SealReview during blocked terminal flush = %d %s, want 409 in_flight", tc.name, inFlightRes.Code, inFlightRes.Body.String())
 +				}
-+				if tc.cancelDuringFlush {
-+					cancelReq()
++				if tc.expireDuringFlush {
++					<-reqCtx.Done()
 +				}
 +				close(bw.releaseFlush)
 +				<-done
 +
-+				wantReject := tc.flushErr != nil || tc.cancelDuringFlush
++				wantReject := tc.flushErr != nil || tc.expireDuringFlush
 +				dl := time.Now().Add(3 * time.Second)
 +				for {
 +					afterRes := seal(tc.launch, tc.session)
@@ -8134,7 +8140,7 @@ index e04fe3b..b25b42a 100644
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, allowImageModel, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/openai/openai_responses_handlers.go b/sdk/api/handlers/openai/openai_responses_handlers.go
-index 0dd4aea..6ce0727 100644
+index 0dd4aea..2e339c0 100644
 --- a/sdk/api/handlers/openai/openai_responses_handlers.go
 +++ b/sdk/api/handlers/openai/openai_responses_handlers.go
 @@ -29,6 +29,7 @@ import (
@@ -8255,9 +8261,9 @@ index 0dd4aea..6ce0727 100644
 +		if errFlush := flushResponsesSSE(c.Writer); errFlush != nil {
 +			return
 +		}
-+		if c.Request.Context().Err() != nil {
-+			return
-+		}
++		// Do not treat post-flush context.Canceled as a failure: once response.completed
++		// is flushed to TCP with nil error, clients such as Codex CLI may immediately close
++		// the socket before Release runs. Absolute deadline expiry is still enforced in Release.
 +		flushOK = true
 +	}
  
@@ -8350,9 +8356,9 @@ index 0dd4aea..6ce0727 100644
 +		if errFlush := flushResponsesSSE(c.Writer); errFlush != nil {
 +			return
 +		}
-+		if c.Request.Context().Err() != nil {
-+			return
-+		}
++		// Do not treat post-flush context.Canceled as a failure: once response.completed
++		// is flushed to TCP with nil error, clients such as Codex CLI may immediately close
++		// the socket before Release runs. Absolute deadline expiry is still enforced in Release.
 +		flushOK = true
 +	}
  }
@@ -11012,10 +11018,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..b3c3dba
+index 0000000..ffbb01b
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,949 @@
+@@ -0,0 +1,960 @@
 +package preflightreceipt
 +
 +import (
@@ -11418,8 +11424,14 @@ index 0000000..b3c3dba
 +		return code, false, 0, true
 +	}
 +	if code == 205 {
-+		if len(teVals) > 0 || (len(clVals) > 0 && parsed != 0) {
++		// RFC 9110 §15.3.6 / RFC 9112 §6.1: 205 Reset Content forbids payload bytes, so
++		// Content-Length must be 0 if present, while Transfer-Encoding: chunked is allowed
++		// only when the chunked body carries zero data bytes (enforced via forbidChunkData).
++		if len(clVals) > 0 && parsed != 0 {
 +			return 0, false, -1, false
++		}
++		if isChunked {
++			return code, true, -1, true
 +		}
 +		return code, false, 0, true
 +	}
@@ -11497,6 +11509,7 @@ index 0000000..b3c3dba
 +	infoCount       int
 +	done            bool
 +	chunked         bool
++	forbidChunkData bool
 +	chunkState      chunkBodyState
 +	chunkRem        uint64
 +	fixedLen        bool
@@ -11602,9 +11615,10 @@ index 0000000..b3c3dba
 +					// Final non-1xx response header block passed strict validation.
 +					c.done = true
 +					c.scanPos = 0
-+					if isChunked && code != 204 && code != 205 && code != 304 {
++					if isChunked && code != 204 && code != 304 {
 +						c.ready = append(c.ready, c.rawBuf[:j+1]...)
 +						c.chunked = true
++						c.forbidChunkData = code == 205
 +						c.chunkState = chunkStateSizeLine
 +						c.rawBuf = append(c.rawBuf[:0], rem...)
 +						return c.processChunkedBody()
@@ -11736,6 +11750,9 @@ index 0000000..b3c3dba
 +			if size == 0 {
 +				c.chunkState = chunkStateTrailers
 +			} else {
++				if c.forbidChunkData {
++					return c.failClosed()
++				}
 +				c.chunkRem = size
 +				c.chunkState = chunkStateData
 +			}
@@ -11966,10 +11983,10 @@ index 0000000..b3c3dba
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..36490b9 100644
+index e69de29..7ff08fc 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,19911 @@
+@@ -0,0 +1,19943 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -26293,18 +26310,29 @@ index e69de29..36490b9 100644
 +}
 +
 +// Release releases the in-flight seal barrier and concurrency slot held since
-+// CommitBeforeTerminalFlush. When success is false, the turn context is canceled,
-+// or the absolute turn deadline has elapsed (even if the final writer/flush returned nil),
-+// it atomically taints the launch BEFORE releasing entry.inFlight so no concurrent
-+// SealReview can observe inFlight == 0 ahead of the taint.
++// CommitBeforeTerminalFlush. When success is false or the absolute turn deadline
++// has elapsed — either before Release is called or while waiting to acquire
++// reviewMu — it atomically taints the launch BEFORE releasing entry.inFlight so
++// no concurrent SealReview can observe inFlight == 0 ahead of the taint.
++// Post-flush context.Canceled (without deadline expiry) is intentionally NOT
++// treated as a failure: once response.completed has been flushed downstream with
++// nil error, real clients such as Codex CLI may immediately close TCP before
++// Release executes (pre-write cancellations are already rejected before writing).
 +func (l *TerminalFlushLease) Release(success bool) {
 +	if l == nil || !l.released.CompareAndSwap(false, true) {
 +		return
 +	}
-+	if success && ((!l.deadline.IsZero() && !time.Now().Before(l.deadline)) || (l.turnCtx != nil && l.turnCtx.Err() != nil)) {
-+		success = false
++	effectiveDeadline := l.deadline
++	if l.turnCtx != nil {
++		if ctxDL, ok := l.turnCtx.Deadline(); ok && (effectiveDeadline.IsZero() || ctxDL.Before(effectiveDeadline)) {
++			effectiveDeadline = ctxDL
++		}
 +	}
-+	if !success {
++	deadlineExpired := func() bool {
++		return (!effectiveDeadline.IsZero() && !time.Now().Before(effectiveDeadline)) ||
++			(l.turnCtx != nil && errors.Is(l.turnCtx.Err(), context.DeadlineExceeded))
++	}
++	taintLease := func() {
 +		if l.entry != nil {
 +			recordEntryFailureNonBlocking(l.entry, 0, true)
 +		}
@@ -26317,6 +26345,12 @@ index e69de29..36490b9 100644
 +			}
 +			l.c.mu.Unlock()
 +		}
++	}
++	if success && deadlineExpired() {
++		success = false
++	}
++	if !success {
++		taintLease()
 +	} else if l.c != nil {
 +		l.c.mu.Lock()
 +		if l.c.pendingFlushLease == l {
@@ -26331,22 +26365,30 @@ index e69de29..36490b9 100644
 +	if releaseEntry == nil && !l.holdsSlot {
 +		return
 +	}
-+	if success && (l.turnCtx == nil || l.turnCtx.Err() == nil) {
-+		lockCtx := l.turnCtx
-+		if lockCtx == nil {
-+			lockCtx = context.Background()
-+		}
++	if success && !deadlineExpired() {
++		lockCtx := context.Background()
 +		var cancelLock context.CancelFunc
-+		if !l.deadline.IsZero() {
-+			lockCtx, cancelLock = context.WithDeadline(lockCtx, l.deadline)
++		if !effectiveDeadline.IsZero() {
++			lockCtx, cancelLock = context.WithDeadline(lockCtx, effectiveDeadline)
 +			defer cancelLock()
 +		}
 +		if reviewMu.LockContext(lockCtx) {
-+			drainCancelFailLocked()
-+			releaseReviewWithSlotLocked(releaseEntry, l.holdsSlot)
++			if !deadlineExpired() {
++				drainCancelFailLocked()
++				releaseReviewWithSlotLocked(releaseEntry, l.holdsSlot)
++				reviewMu.Unlock()
++				return
++			}
++			// Keep entry.inFlight held across unlock so taintLease() always runs before
++			// releaseReviewWithSlotNonBlocking drops inFlight to 0.
 +			reviewMu.Unlock()
-+			return
 +		}
++		// Absolute turn deadline elapsed while waiting for reviewMu:
++		// taint BEFORE releasing entry.inFlight.
++		taintLease()
++	} else if success {
++		// Deadline elapsed between entry check and lock acquisition: taint before release.
++		taintLease()
 +	}
 +	releaseReviewWithSlotNonBlocking(releaseEntry, l.holdsSlot)
 +}
@@ -30590,7 +30632,14 @@ index e69de29..36490b9 100644
 +		if len(resp.TransferEncoding) > 0 && !hasChunkedTE {
 +			framingInvalid = true
 +		}
-+		if (len(resp.TransferEncoding) > 0 || hasRawTEHeader) && (resp.ContentLength >= 0 || hasRawCLHeader) {
++		// Go's net/http normalizes bodyless 304 Not Modified responses to ContentLength=0 while
++		// retaining TransferEncoding=["chunked"]; treat that synthetic 0 as valid when no wire
++		// Content-Length header was present (raw wire TE+CL conflicts are already rejected at
++		// strictHTTP1FramingConn before net/http parses headers).
++		hasConflictingCL := hasRawCLHeader ||
++			(resp.StatusCode != http.StatusNotModified && resp.ContentLength >= 0) ||
++			(resp.StatusCode == http.StatusNotModified && resp.ContentLength > 0)
++		if (len(resp.TransferEncoding) > 0 || hasRawTEHeader) && hasConflictingCL {
 +			framingInvalid = true
 +		}
 +		if hasResponseBody && resp.ContentLength < 0 && !hasChunkedTE {
@@ -31882,10 +31931,10 @@ index e69de29..36490b9 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..06918bf 100644
+index e69de29..2567641 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,25351 @@
+@@ -0,0 +1,25597 @@
 +package preflightreceipt
 +
 +import (
@@ -54954,7 +55003,8 @@ index e69de29..06918bf 100644
 +			{"205_clean", "HTTP/1.1 205 Reset Content\r\nConnection: close", true},
 +			{"205_with_cl_0", "HTTP/1.1 205 Reset Content\r\nContent-Length: 0", true},
 +			{"205_with_cl_5", "HTTP/1.1 205 Reset Content\r\nContent-Length: 5", false},
-+			{"205_with_te", "HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked", false},
++			{"205_with_te", "HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked", true},
++			{"205_with_te_and_cl", "HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\nContent-Length: 0", false},
 +			{"304_clean", "HTTP/1.1 304 Not Modified\r\nConnection: close", true},
 +			{"304_with_valid_cl", "HTTP/1.1 304 Not Modified\r\nContent-Length: 123", true},
 +			{"304_with_bad_cl", "HTTP/1.1 304 Not Modified\r\nContent-Length: nope", false},
@@ -54966,6 +55016,9 @@ index e69de29..06918bf 100644
 +			code, chunked, cl, ok := validateRawHTTP1HeaderBlock([]byte(tc.raw))
 +			if ok != tc.want {
 +				t.Fatalf("validateRawHTTP1HeaderBlock(%s) = %v, want %v", tc.name, ok, tc.want)
++			}
++			if tc.name == "205_with_te" && (code != 205 || !chunked || cl != -1) {
++				t.Fatalf("validateRawHTTP1HeaderBlock(205_with_te) = (%d, %v, %d, %v), want (205, true, -1, true)", code, chunked, cl, ok)
 +			}
 +			if tc.name == "304_with_te" && (code != 304 || chunked || cl != 0) {
 +				t.Fatalf("validateRawHTTP1HeaderBlock(304_with_te) = (%d, %v, %d, %v), want (304, false, 0, true)", code, chunked, cl, ok)
@@ -55044,6 +55097,69 @@ index e69de29..06918bf 100644
 +			expStatus := SealReview(root, expLaunch, expSess)
 +			if expStatus != SealRejected {
 +				t.Fatalf("SealReview after expired TerminalFlushLease.Release(true) = %v, want SealRejected", expStatus)
++			}
++		}
++
++		// Astra P1 (PR #2280 R157): TerminalFlushLease.Release(true) MUST ALSO taint before
++		// releasing inFlight if the deadline expires AFTER entering Release while blocked waiting
++		// for reviewMu.LockContext.
++		{
++			waitLaunch := "review-e1200001-2222-4333-8444-5555555500fa"
++			waitSess := "11111111-2222-4333-8444-5555555598fa"
++			wCtx, wCol, err := BeginReview(context.Background(), root, waitLaunch, waitSess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview lock-wait-expired test: %v", err)
++			}
++			wCtx, wExec, err := wCol.Start(wCtx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("Start lock-wait-expired test: %v", err)
++			}
++			rawSSE := "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"r_wait_lease\",\"model\":\"gpt-6.2-sol\",\"status\":\"in_progress\"}}\n\n" +
++				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r_wait_lease\",\"model\":\"gpt-6.2-sol\",\"status\":\"completed\",\"output\":[{\"id\":\"m_wait\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ok\"}]}]}}\n\n"
++			wClient := httptransport.Decorate(wCtx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(rawSSE)), TLS: verifiedTLSState("chatgpt.com")}, nil
++			})})
++			wReq, _ := http.NewRequestWithContext(wCtx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			wResp, err := wClient.Do(wReq)
++			if err != nil {
++				t.Fatalf("Do lock-wait-expired test: %v", err)
++			}
++			wBody, _ := io.ReadAll(wResp.Body)
++			_ = wResp.Body.Close()
++			observeStrictSSEForTest(wCol, wBody)
++			wExec.End()
++			wCol.Complete(true)
++			wLease, committed := wCol.CommitBeforeTerminalFlush()
++			if !committed || wLease == nil {
++				t.Fatalf("CommitBeforeTerminalFlush lock-wait-expired = (%v, %v), want non-nil committed lease", wLease, committed)
++			}
++			// Deadline is still in the future at Release entry, so Release enters reviewMu.LockContext
++			// and blocks while we hold reviewMu until the deadline elapses.
++			wLease.deadline = time.Now().Add(40 * time.Millisecond)
++			reviewMu.Lock()
++			relDone := make(chan struct{})
++			go func() {
++				defer close(relDone)
++				wLease.Release(true)
++			}()
++			select {
++			case <-relDone:
++			case <-time.After(2 * time.Second):
++				reviewMu.Unlock()
++				t.Fatalf("TerminalFlushLease.Release(true) did not unblock after deadline elapsed while waiting for reviewMu")
++			}
++			reviewMu.Unlock()
++			dlWait := time.Now().Add(2 * time.Second)
++			for {
++				waitStatus := SealReview(root, waitLaunch, waitSess)
++				if waitStatus == SealInFlight && time.Now().Before(dlWait) {
++					time.Sleep(5 * time.Millisecond)
++					continue
++				}
++				if waitStatus != SealRejected {
++					t.Fatalf("SealReview after deadline-expired-during-LockContext Release(true) = %v, want SealRejected", waitStatus)
++				}
++				break
 +			}
 +		}
 +
@@ -55550,6 +55666,185 @@ index e69de29..06918bf 100644
 +			}
 +			baseTr.CloseIdleConnections()
 +			h2Srv.Close()
++		}
++
++		// Astra P2 #1 & #2 (PR #2280 R157): exercise full transport.RoundTrip over TLS +
++		// NewStrictHTTP1FramingTLSConn so net/http's normalized 304 ContentLength=0 +
++		// TransferEncoding=["chunked"] returns 304 (not ErrUnavailable), wire 304 TE+CL conflict
++		// and trailing bytes still fail closed, and 205 + Transfer-Encoding: chunked distinguishes
++		// an empty terminating zero-chunk (0\r\n\r\n) from non-empty or truncated chunked bodies.
++		h1Cases := []struct {
++			name       string
++			suffix     string
++			strict     bool
++			wire       string
++			wantStatus int
++			wantErr    bool
++		}{
++			{
++				name:       "roundtrip_304_te_chunked_ok",
++				suffix:     "e1",
++				strict:     true,
++				wire:       "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
++				wantStatus: http.StatusNotModified,
++				wantErr:    false,
++			},
++			{
++				name:    "roundtrip_304_te_and_cl_conflict",
++				suffix:  "e2",
++				strict:  true,
++				wire:    "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
++				wantErr: true,
++			},
++			{
++				name:    "roundtrip_304_te_trailing_smuggled",
++				suffix:  "e3",
++				strict:  true,
++				wire:    "HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n",
++				wantErr: true,
++			},
++			{
++				name:       "roundtrip_205_te_chunked_empty_ok",
++				suffix:     "e4",
++				strict:     false,
++				wire:       "HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n",
++				wantStatus: http.StatusResetContent,
++				wantErr:    false,
++			},
++			{
++				name:    "roundtrip_205_te_chunked_nonempty_fail",
++				suffix:  "e5",
++				strict:  false,
++				wire:    "HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n1\r\na\r\n0\r\n\r\n",
++				wantErr: true,
++			},
++			{
++				name:    "roundtrip_205_te_chunked_truncated_fail",
++				suffix:  "e6",
++				strict:  false,
++				wire:    "HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
++				wantErr: true,
++			},
++		}
++		for _, tc := range h1Cases {
++			tlsCfg := &tls.Config{
++				Certificates: []tls.Certificate{{Certificate: [][]byte{h2DER}, PrivateKey: h2Key}},
++				NextProtos:   []string{"http/1.1"},
++			}
++			ln, lnErr := tls.Listen("tcp", "127.0.0.1:0", tlsCfg)
++			if lnErr != nil {
++				t.Fatal(lnErr)
++			}
++			srvDone := make(chan struct{})
++			go func(l net.Listener, wire string) {
++				defer close(srvDone)
++				conn, aErr := l.Accept()
++				if aErr != nil {
++					return
++				}
++				defer conn.Close()
++				_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
++				br := bufio.NewReader(conn)
++				req, rErr := http.ReadRequest(br)
++				if rErr == nil && req.Body != nil {
++					_, _ = io.Copy(io.Discard, req.Body)
++					_ = req.Body.Close()
++				}
++				_, _ = io.WriteString(conn, wire)
++				if tcConn, ok := conn.(*tls.Conn); ok {
++					_ = tcConn.CloseWrite()
++				}
++			}(ln, tc.wire)
++
++			var handshookTLS atomic.Pointer[tls.ConnectionState]
++			baseTr := &http.Transport{
++				DisableKeepAlives: true,
++				DialTLSContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
++					rawConn, dErr := (&net.Dialer{}).DialContext(ctx, network, ln.Addr().String())
++					if dErr != nil {
++						return nil, dErr
++					}
++					tracked, rawEOF := NewRawTLSEOFTrackingConn(rawConn)
++					tlsConn := tls.Client(tracked, &tls.Config{
++						RootCAs:    h2Pool,
++						ServerName: "chatgpt.com",
++						NextProtos: []string{"http/1.1"},
++					})
++					if hErr := tlsConn.HandshakeContext(ctx); hErr != nil {
++						_ = rawConn.Close()
++						return nil, hErr
++					}
++					cs := tlsConn.ConnectionState()
++					handshookTLS.Store(&cs)
++					return NewStrictHTTP1FramingTLSConnWithRawEOF(tlsConn, rawEOF), nil
++				},
++			}
++			var ctxH1 context.Context
++			var cH1 *Collector
++			var err error
++			if tc.strict {
++				h1Launch := "review-e1200001-2222-4333-8444-5555555500" + tc.suffix
++				h1Session := "11111111-2222-4333-8444-5555555598" + tc.suffix
++				ctxH1, cH1, err = BeginReview(context.Background(), root, h1Launch, h1Session, "gpt-6.2-sol")
++			} else {
++				h1Session := "preflight-e1200001-2222-4333-8444-5555555500" + tc.suffix
++				ctxH1, cH1, err = Begin(context.Background(), root, h1Session)
++			}
++			if err != nil {
++				_ = ln.Close()
++				<-srvDone
++				t.Fatal(err)
++			}
++			ctxH1Exec, leaseH1, err := cH1.Start(ctxH1, "codex", "gpt-6.2-sol")
++			if err != nil {
++				_ = ln.Close()
++				<-srvDone
++				t.Fatal(err)
++			}
++			trH1 := &transport{
++				next: fakeTransport(func(req *http.Request) (*http.Response, error) {
++					resp, rerr := baseTr.RoundTrip(req)
++					if rerr == nil && resp != nil && resp.TLS == nil {
++						if cs := handshookTLS.Load(); cs != nil {
++							copyCS := *cs
++							resp.TLS = &copyCS
++						}
++					}
++					return resp, rerr
++				}),
++				execution: leaseH1,
++			}
++			reqH1, err := http.NewRequestWithContext(ctxH1Exec, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			if err != nil {
++				_ = ln.Close()
++				<-srvDone
++				t.Fatal(err)
++			}
++			respH1, rtErr := trH1.RoundTrip(reqH1)
++			var bodyBytes []byte
++			var readErr error
++			if rtErr == nil {
++				bodyBytes, readErr = io.ReadAll(respH1.Body)
++				_ = respH1.Body.Close()
++			}
++			leaseH1.End()
++			cH1.Complete(false)
++			cH1.HandlerDone(false)
++			baseTr.CloseIdleConnections()
++			_ = ln.Close()
++			<-srvDone
++			if tc.wantErr {
++				if rtErr == nil && readErr == nil {
++					t.Fatalf("h1 %s succeeded with status=%d body=%q, want framing error", tc.name, respH1.StatusCode, string(bodyBytes))
++				}
++			} else {
++				if rtErr != nil || readErr != nil {
++					t.Fatalf("h1 %s unexpected err: rtErr=%v readErr=%v", tc.name, rtErr, readErr)
++				}
++				if respH1.StatusCode != tc.wantStatus || len(bodyBytes) != 0 {
++					t.Fatalf("h1 %s got status=%d body=%q, want status=%d empty body", tc.name, respH1.StatusCode, string(bodyBytes), tc.wantStatus)
++				}
++			}
 +		}
 +
 +		// Also exercise non-Go HTTP/2 servers that emit Content-Type or Content-Encoding in trailing
