@@ -5620,3 +5620,82 @@ def test_r141_duplicate_response_created_rejected_while_omitted_created_still_pa
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=omit_created, **kw: _Resp(_p))
     assert preflight._round_trip_http("https://proxy.invalid", "k", OPUS, "preflight-r141-omit-created", preflight.Deadline(5))["ok"] is True
+
+
+def test_r142_monotonic_sse_lifecycle_order(monkeypatch):
+    """PR #2280 R141 双审 Astra P2 回归：强制 SSE 生命周期单调推进，拒绝后置 response.created/queued，同时放行合规顺序与前导 keepalive。"""
+    import io
+
+    class _Resp:
+        status = 200
+        headers = [("Content-Type", "text/event-stream")]
+
+        def __init__(self, data: bytes):
+            self._buf = io.BytesIO(data)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            return self._buf.read(n)
+
+    comp = b'event: response.completed\ndata: {"type":"response.completed","sequence_number":9,"response":{"id":"r_lc","status":"completed","output":[{"id":"m_lc","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n'
+    bad_streams = (
+        (
+            "in_progress_then_created",
+            b'event: response.in_progress\ndata: {"type":"response.in_progress","sequence_number":0,"response":{"id":"r_lc","status":"in_progress"}}\n\n'
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":1,"response":{"id":"r_lc","status":"in_progress"}}\n\n'
+            + comp,
+        ),
+        (
+            "queued_then_created",
+            b'event: response.queued\ndata: {"type":"response.queued","sequence_number":0,"response":{"id":"r_lc","status":"queued"}}\n\n'
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":1,"response":{"id":"r_lc","status":"in_progress"}}\n\n'
+            + comp,
+        ),
+        (
+            "output_item_added_then_created",
+            b'event: response.output_item.added\ndata: {"type":"response.output_item.added","sequence_number":0,"output_index":0,"item":{"id":"m_lc","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":1,"response":{"id":"r_lc","status":"in_progress"}}\n\n'
+            + comp,
+        ),
+        (
+            "in_progress_then_queued",
+            b'event: response.in_progress\ndata: {"type":"response.in_progress","sequence_number":0,"response":{"id":"r_lc","status":"in_progress"}}\n\n'
+            b'event: response.queued\ndata: {"type":"response.queued","sequence_number":1,"response":{"id":"r_lc","status":"queued"}}\n\n'
+            + comp,
+        ),
+        (
+            "output_item_added_then_queued",
+            b'event: response.output_item.added\ndata: {"type":"response.output_item.added","sequence_number":0,"output_index":0,"item":{"id":"m_lc","type":"message","role":"assistant","status":"in_progress","content":[]}}\n\n'
+            b'event: response.queued\ndata: {"type":"response.queued","sequence_number":1,"response":{"id":"r_lc","status":"queued"}}\n\n'
+            + comp,
+        ),
+    )
+    for name, payload in bad_streams:
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))
+        res = preflight._round_trip_http("https://proxy.invalid", "k", OPUS, f"preflight-r142-bad-{name}", preflight.Deadline(5))
+        assert res["ok"] is False, (name, res)
+
+    good_streams = (
+        (
+            "keepalive_then_created_queued_in_progress",
+            b'event: keepalive\ndata: {"type":"keepalive","sequence_number":0}\n\n'
+            b'event: response.created\ndata: {"type":"response.created","sequence_number":1,"response":{"id":"r_lc","status":"queued"}}\n\n'
+            b'event: response.queued\ndata: {"type":"response.queued","sequence_number":2,"response":{"id":"r_lc","status":"queued"}}\n\n'
+            b'event: response.in_progress\ndata: {"type":"response.in_progress","sequence_number":3,"response":{"id":"r_lc","status":"in_progress"}}\n\n'
+            + comp,
+        ),
+        (
+            "omitted_created_starting_in_progress",
+            b'event: response.in_progress\ndata: {"type":"response.in_progress","sequence_number":0,"response":{"id":"r_lc","status":"in_progress"}}\n\n'
+            + comp,
+        ),
+    )
+    for name, payload in good_streams:
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _Resp(_p))
+        res = preflight._round_trip_http("https://proxy.invalid", "k", OPUS, f"preflight-r142-ok-{name}", preflight.Deadline(5))
+        assert res["ok"] is True, (name, res)

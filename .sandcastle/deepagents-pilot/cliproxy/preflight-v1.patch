@@ -4178,10 +4178,10 @@ index 85ae6d6..69a1d19 100644
 +}
 diff --git a/internal/runtime/executor/codex_executor_preflight_test.go b/internal/runtime/executor/codex_executor_preflight_test.go
 new file mode 100644
-index 0000000..9d9d801
+index 0000000..03aa4aa
 --- /dev/null
 +++ b/internal/runtime/executor/codex_executor_preflight_test.go
-@@ -0,0 +1,1622 @@
+@@ -0,0 +1,1749 @@
 +package executor
 +
 +import (
@@ -4204,6 +4204,7 @@ index 0000000..9d9d801
 +	"testing"
 +	"time"
 +
++	internalcache "github.com/router-for-me/CLIProxyAPI/v8/internal/cache"
 +	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 +	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 +	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
@@ -5804,8 +5805,134 @@ index 0000000..9d9d801
 +		}
 +	})
 +}
++
++func TestPreflightReceiptCodexDefersReasoningReplayCacheUntilUpstreamEOF(t *testing.T) {
++	// PR #2280 R141 dual-review Sol Blocking: in holdTerminalUntilEOF mode, reasoning replay cache
++	// MUST NOT be mutated on response.completed before post-terminal frames and upstream EOF verify.
++	root := filepath.Join(t.TempDir(), "receipts-r142-replay")
++	tlsState := preflightCodexVerifiedTLS(t, "chatgpt.com")
++	exec := NewCodexExecutor(&config.Config{})
++	auth := &cliproxyauth.Auth{
++		ID:       "codex-r142-replay",
++		Provider: "codex",
++		Metadata: map[string]any{"access_token": "tok"},
++	}
++
++	encBlob := validCodexReasoningEncryptedContentForTestSeed(142)
++	completedSSE := "event: response.created\n" +
++		"data: {\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"id\":\"resp_r142_rep\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\"}}\n\n" +
++		"event: response.completed\n" +
++		"data: {\"type\":\"response.completed\",\"sequence_number\":1,\"response\":{\"id\":\"resp_r142_rep\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"rs_r142\",\"type\":\"reasoning\",\"summary\":[],\"content\":null,\"encrypted_content\":\"" + encBlob + "\"},{\"id\":\"msg_r142\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++
++	runCase := func(t *testing.T, launch, session, execSess string, bodyFn func() io.ReadCloser) (bool, preflightreceipt.SealStatus, [][]byte, bool) {
++		t.Helper()
++		cacheSessionKey := "execution:" + execSess
++		internalcache.DeleteCodexReasoningReplayItem("gpt-6.2-sol", cacheSessionKey)
++		t.Cleanup(func() {
++			internalcache.DeleteCodexReasoningReplayItem("gpt-6.2-sol", cacheSessionKey)
++		})
++
++		req := cliproxyexecutor.Request{
++			Model:   "gpt-6.2-sol",
++			Payload: []byte(`{"model":"gpt-6.2-sol","max_tokens":64,"stream":true,"messages":[{"role":"user","content":"review"}]}`),
++		}
++		opts := cliproxyexecutor.Options{
++			SourceFormat: sdktranslator.FormatClaude,
++			Stream:       true,
++			Metadata:     map[string]any{cliproxyexecutor.ExecutionSessionMetadataKey: execSess},
++		}
++		ctx, c, err := preflightreceipt.BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		ctx1, lease1, err := c.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		rt := preflightCodexTestRT{tlsState: tlsState, bodyFn: bodyFn}
++		ctx1 = context.WithValue(ctx1, "cliproxy.roundtripper", http.RoundTripper(rt))
++		stream, err := exec.ExecuteStream(ctx1, auth, req, opts)
++		if err != nil {
++			t.Fatal(err)
++		}
++		sawErr := false
++		for ch := range stream.Chunks {
++			if ch.Err != nil {
++				sawErr = true
++			}
++		}
++		lease1.End()
++		c.Complete(!sawErr)
++		c.HandlerDone(!sawErr)
++		seal := preflightreceipt.SealReview(root, launch, session)
++		items, ok := internalcache.GetCodexReasoningReplayItems("gpt-6.2-sol", cacheSessionKey)
++		return sawErr, seal, items, ok
++	}
++
++	t.Run("post-terminal-bad-frame-does-not-populate-cache", func(t *testing.T) {
++		badSSE := completedSSE + "bare-invalid-trailing-line\n\n"
++		_, seal, items, ok := runCase(
++			t,
++			"review-a1420001-2222-4333-8444-555555550001",
++			"11111111-2222-4333-8444-555555550142",
++			"r142-bad-frame",
++			func() io.ReadCloser { return io.NopCloser(strings.NewReader(badSSE)) },
++		)
++		if seal != preflightreceipt.SealRejected {
++			t.Fatalf("seal on post-terminal bad frame = %v, want SealRejected", seal)
++		}
++		if ok || len(items) > 0 {
++			t.Fatalf("reasoning replay cache was polluted after post-terminal bad frame: ok=%v len=%d", ok, len(items))
++		}
++	})
++
++	t.Run("incomplete-eof-does-not-populate-cache", func(t *testing.T) {
++		_, seal, items, ok := runCase(
++			t,
++			"review-a1420001-2222-4333-8444-555555550002",
++			"11111111-2222-4333-8444-555555550242",
++			"r142-eof-err",
++			func() io.ReadCloser {
++				return &preflightCodexErrReader{data: completedSSE, readErr: errors.New("connection reset after completed")}
++			},
++		)
++		if seal != preflightreceipt.SealRejected {
++			t.Fatalf("seal on post-terminal read error = %v, want SealRejected", seal)
++		}
++		if ok || len(items) > 0 {
++			t.Fatalf("reasoning replay cache was polluted after post-terminal read error: ok=%v len=%d", ok, len(items))
++		}
++	})
++
++	t.Run("clean-eof-populates-cache", func(t *testing.T) {
++		cleanSSE := completedSSE + "data: [DONE]\n\n"
++		sawErr, _, items, ok := runCase(
++			t,
++			"review-a1420001-2222-4333-8444-555555550003",
++			"11111111-2222-4333-8444-555555550342",
++			"r142-clean-eof",
++			func() io.ReadCloser { return io.NopCloser(strings.NewReader(cleanSSE)) },
++		)
++		if sawErr {
++			t.Fatalf("clean EOF stream unexpectedly emitted error")
++		}
++		if !ok || len(items) == 0 {
++			t.Fatalf("clean EOF stream did not populate reasoning replay cache: ok=%v len=%d", ok, len(items))
++		}
++		foundEnc := false
++		for _, item := range items {
++			if strings.Contains(string(item), encBlob) {
++				foundEnc = true
++				break
++			}
++		}
++		if !foundEnc {
++			t.Fatalf("cached replay items missing encrypted_content %q", encBlob)
++		}
++	})
++}
 diff --git a/internal/runtime/executor/codex_executor_stream.go b/internal/runtime/executor/codex_executor_stream.go
-index 6074124..031ded8 100644
+index 6074124..5eb0103 100644
 --- a/internal/runtime/executor/codex_executor_stream.go
 +++ b/internal/runtime/executor/codex_executor_stream.go
 @@ -3,10 +3,12 @@ package executor
@@ -5853,7 +5980,7 @@ index 6074124..031ded8 100644
  
  	var bufferedChunks [][]byte
  	var initialChunks [][]byte
-@@ -444,19 +455,513 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
+@@ -444,19 +455,515 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
  		}
  	}
  	go func() {
@@ -5880,7 +6007,9 @@ index 6074124..031ded8 100644
 +		sawStrictTerminal := false
 +		sawStrictTerminalBlankLine := false
 +		strictTerminalDelivered := false
++		var pendingReplayCompletedData []byte
 +		failPostTerminal := func() {
++			pendingReplayCompletedData = nil
 +			if pc := preflightreceipt.From(ctx); pc != nil {
 +				if strictReview {
 +					pc.Taint()
@@ -6192,8 +6321,8 @@ index 6074124..031ded8 100644
 +							if !preserveNativeOutput {
 +								normalized = patchCodexCompletedOutput(normalized, outputItemsByIndex, outputItemsFallback)
 +							}
-+							if eventType == "response.completed" || eventType == "response.done" {
-+								cacheCodexReasoningReplayFromCompleted(replayScope, normalized)
++							if !sawStrictTerminal && (eventType == "response.completed" || eventType == "response.done") {
++								pendingReplayCompletedData = bytes.Clone(normalized)
 +							}
 +							downstreamData = normalized
 +						}
@@ -6369,7 +6498,7 @@ index 6074124..031ded8 100644
  				translatedLine = transformed
  			} else if bytes.HasPrefix(line, dataTag) {
  				data := bytes.TrimSpace(line[5:])
-@@ -541,11 +1046,90 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
+@@ -541,11 +1048,101 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
  				return
  			}
  		}
@@ -6448,13 +6577,24 @@ index 6074124..031ded8 100644
 +						// holdTerminalUntilEOF disables bootstrap buffering so out is unbuffered; handoff here
 +						// guarantees wrapPreflightStream received merged and will invoke ObserveStreamChunk.
 +						strictTerminalDelivered = true
++						if len(pendingReplayCompletedData) > 0 {
++							cacheCodexReasoningReplayFromCompleted(replayScope, pendingReplayCompletedData)
++							pendingReplayCompletedData = nil
++						}
 +						if len(merged.Payload) > 0 {
 +							emittedCount++
 +						}
 +					case <-ctx.Done():
++						pendingReplayCompletedData = nil
 +						return
 +					}
++				} else if len(pendingReplayCompletedData) > 0 {
++					cacheCodexReasoningReplayFromCompleted(replayScope, pendingReplayCompletedData)
++					pendingReplayCompletedData = nil
 +				}
++			} else if len(pendingReplayCompletedData) > 0 {
++				cacheCodexReasoningReplayFromCompleted(replayScope, pendingReplayCompletedData)
++				pendingReplayCompletedData = nil
 +			}
 +			return
  		}
@@ -10715,10 +10855,10 @@ index 0000000..b6553d0
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..67013c6 100644
+index e69de29..1752f90 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,18154 @@
+@@ -0,0 +1,18220 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -12474,7 +12614,7 @@ index e69de29..67013c6 100644
 +type strictStreamTracker struct {
 +	responseID                string
 +	sawAnyFrame               bool
-+	sawResponseCreated        bool
++	lifecyclePhase            uint8
 +	hasLastEventSeqNum        bool
 +	lastEventSeqNum           int64
 +	sawCompleted              bool
@@ -12549,7 +12689,7 @@ index e69de29..67013c6 100644
 +	t.completedSubItemKeys = nil
 +	t.incompleteItemKeys = nil
 +	t.sawIncompleteItem = false
-+	t.sawResponseCreated = false
++	t.lifecyclePhase = 0
 +	t.itemIndexByID = nil
 +	t.itemIDByIndex = nil
 +	t.itemKindByKey = nil
@@ -17858,13 +17998,26 @@ index e69de29..67013c6 100644
 +	}
 +	switch frame.evType {
 +	case "response.created", "response.queued", "response.in_progress":
-+		if frame.evType == "response.created" {
-+			if t.sawResponseCreated {
++		switch frame.evType {
++		case "response.created":
++			if t.lifecyclePhase != 0 {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
 +			}
-+			t.sawResponseCreated = true
++			t.lifecyclePhase = 1
++		case "response.queued":
++			if t.lifecyclePhase > 2 {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
++			}
++			t.lifecyclePhase = 2
++		case "response.in_progress":
++			t.lifecyclePhase = 3
++		}
++		if len(frame.respItems) > 0 && t.lifecyclePhase < 3 {
++			t.lifecyclePhase = 3
 +		}
 +		var seenSnapKeys map[string]struct{}
 +		if frame.hasRespOutput {
@@ -18395,6 +18548,9 @@ index e69de29..67013c6 100644
 +		c.mu.Unlock()
 +		return
 +	case "response.output_item.added":
++		if t.lifecyclePhase < 3 {
++			t.lifecyclePhase = 3
++		}
 +		c.mu.Unlock()
 +		if !validateStrictOutputItemEvent(frame) {
 +			c.taintStreamAnomaly()
@@ -18779,6 +18935,9 @@ index e69de29..67013c6 100644
 +		c.mu.Unlock()
 +		return
 +	case "response.output_item.done":
++		if t.lifecyclePhase < 3 {
++			t.lifecyclePhase = 3
++		}
 +		c.mu.Unlock()
 +		if !validateStrictOutputItemEvent(frame) {
 +			c.taintStreamAnomaly()
@@ -19611,6 +19770,9 @@ index e69de29..67013c6 100644
 +		c.mu.Unlock()
 +		return
 +	default:
++		if t.lifecyclePhase < 3 {
++			t.lifecyclePhase = 3
++		}
 +		prevIdxByIDLen := len(t.itemIndexByID)
 +		prevIDByIdxLen := len(t.itemIDByIndex)
 +		prevPendingLen := len(t.pendingItems)
@@ -27653,6 +27815,26 @@ index e69de29..67013c6 100644
 +			framingInvalid = true
 +		}
 +	}
++	if !framingInvalid {
++		for _, rawTrailer := range resp.Header.Values("Trailer") {
++			for _, part := range strings.Split(rawTrailer, ",") {
++				name := strings.TrimSpace(part)
++				if name == "" {
++					continue
++				}
++				if isForbiddenChunkTrailerName(strings.ToLower(name)) {
++					framingInvalid = true
++					break
++				}
++			}
++			if framingInvalid {
++				break
++			}
++		}
++	}
++	if !framingInvalid && resp.Body == nil && hasForbiddenTrailer(resp.Trailer) {
++		framingInvalid = true
++	}
 +	if framingInvalid {
 +		if resp.Body != nil {
 +			_ = resp.Body.Close()
@@ -27701,6 +27883,7 @@ index e69de29..67013c6 100644
 +		}
 +		resp.Body = &body{
 +			ReadCloser:           resp.Body,
++			resp:                 resp,
 +			finish:               finish,
 +			reject:               c.Reject,
 +			taint:                c.Taint,
@@ -27713,8 +27896,19 @@ index e69de29..67013c6 100644
 +	return resp, nil
 +}
 +
++func hasForbiddenTrailer(trailer http.Header) bool {
++	for name := range trailer {
++		trimmed := strings.TrimSpace(strings.TrimPrefix(name, http.TrailerPrefix))
++		if trimmed == "" || isForbiddenChunkTrailerName(strings.ToLower(trimmed)) {
++			return true
++		}
++	}
++	return false
++}
++
 +type body struct {
 +	io.ReadCloser
++	resp                 *http.Response
 +	once                 sync.Once
 +	finish               func()
 +	reject               func()
@@ -27730,6 +27924,14 @@ index e69de29..67013c6 100644
 +func (b *body) Read(p []byte) (int, error) {
 +	n, err := b.ReadCloser.Read(p)
 +	if errors.Is(err, io.EOF) {
++		if b.resp != nil && hasForbiddenTrailer(b.resp.Trailer) {
++			b.readErr.Store(true)
++			if b.requireEOF && b.taint != nil && (b.taintOnIncompleteEOF || (b.observedCompleted != nil && b.observedCompleted())) {
++				b.taint()
++			}
++			b.reject()
++			return 0, ErrUnavailable
++		}
 +		b.sawEOF.Store(true)
 +	} else if err != nil {
 +		b.readErr.Store(true)
@@ -27741,11 +27943,15 @@ index e69de29..67013c6 100644
 +	// Never block Close() on a synchronous Read against a potentially stalled upstream connection:
 +	// strict callers must have already drained Read() to real io.EOF; otherwise fail closed immediately.
 +	err := b.ReadCloser.Close()
-+	if err != nil || (b.requireEOF && (b.readErr.Load() || !b.sawEOF.Load())) {
++	hasBadTrailer := b.sawEOF.Load() && b.resp != nil && hasForbiddenTrailer(b.resp.Trailer)
++	if err != nil || hasBadTrailer || (b.requireEOF && (b.readErr.Load() || !b.sawEOF.Load())) {
 +		if b.requireEOF && b.taint != nil && (b.taintOnIncompleteEOF || (b.observedCompleted != nil && b.observedCompleted())) {
 +			b.taint()
 +		}
 +		b.reject()
++		if err == nil && hasBadTrailer {
++			err = ErrUnavailable
++		}
 +	} else if b.requireEOF && b.markEOF != nil {
 +		b.markEOF()
 +	}
@@ -28874,10 +29080,10 @@ index e69de29..67013c6 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..51d385c 100644
+index e69de29..afd0c19 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,23304 @@
+@@ -0,0 +1,23667 @@
 +package preflightreceipt
 +
 +import (
@@ -52180,8 +52386,371 @@ index e69de29..51d385c 100644
 +			t.Fatalf("ValidateConfiguredRoot(existRoot) succeeded when existing leaf sync failed, want error")
 +		}
 +		syncDirFn = origSyncVal
++
++		// PR #2280 R141 dual-review Astra P2: enforce monotonic SSE lifecycle order so late
++		// response.created (after queued/in_progress/output) and late response.queued (after
++		// in_progress/output) are rejected, while normal order, leading keepalive, and omitted
++		// response.created still pass.
++		outItem := `{"id":"m_lc","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}`
++		compEv := `{"type":"response.completed","sequence_number":9,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"completed","output":[` + outItem + `]}}`
++		badLifecycleCases := []struct {
++			name   string
++			suffix string
++			events [][2]string
++		}{
++			{
++				name:   "in_progress_then_created",
++				suffix: "83",
++				events: [][2]string{
++					{"response.in_progress", `{"type":"response.in_progress","sequence_number":0,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.created", `{"type":"response.created","sequence_number":1,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.completed", compEv},
++				},
++			},
++			{
++				name:   "queued_then_created",
++				suffix: "84",
++				events: [][2]string{
++					{"response.queued", `{"type":"response.queued","sequence_number":0,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"queued"}}`},
++					{"response.created", `{"type":"response.created","sequence_number":1,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.completed", compEv},
++				},
++			},
++			{
++				name:   "output_item_added_then_created",
++				suffix: "85",
++				events: [][2]string{
++					{"response.output_item.added", `{"type":"response.output_item.added","sequence_number":0,"output_index":0,"item":{"id":"m_lc","type":"message","role":"assistant","status":"in_progress","content":[]}}`},
++					{"response.created", `{"type":"response.created","sequence_number":1,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.completed", compEv},
++				},
++			},
++			{
++				name:   "in_progress_then_queued",
++				suffix: "86",
++				events: [][2]string{
++					{"response.in_progress", `{"type":"response.in_progress","sequence_number":0,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.queued", `{"type":"response.queued","sequence_number":1,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"queued"}}`},
++					{"response.completed", compEv},
++				},
++			},
++			{
++				name:   "output_item_added_then_queued",
++				suffix: "87",
++				events: [][2]string{
++					{"response.output_item.added", `{"type":"response.output_item.added","sequence_number":0,"output_index":0,"item":{"id":"m_lc","type":"message","role":"assistant","status":"in_progress","content":[]}}`},
++					{"response.queued", `{"type":"response.queued","sequence_number":1,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"queued"}}`},
++					{"response.completed", compEv},
++				},
++			},
++		}
++		for _, tc := range badLifecycleCases {
++			st, _ := runDone(
++				t,
++				"review-e1200001-2222-4333-8444-5555555500"+tc.suffix,
++				"11111111-2222-4333-8444-5555555598"+tc.suffix,
++				tc.events,
++			)
++			if st != SealRejected {
++				t.Fatalf("out-of-order lifecycle %s = %v, want SealRejected", tc.name, st)
++			}
++		}
++		goodLifecycleCases := []struct {
++			name   string
++			suffix string
++			events [][2]string
++		}{
++			{
++				name:   "keepalive_then_created_queued_in_progress",
++				suffix: "88",
++				events: [][2]string{
++					{"keepalive", `{"type":"keepalive","sequence_number":0}`},
++					{"response.created", `{"type":"response.created","sequence_number":1,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"queued"}}`},
++					{"response.queued", `{"type":"response.queued","sequence_number":2,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"queued"}}`},
++					{"response.in_progress", `{"type":"response.in_progress","sequence_number":3,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.completed", compEv},
++				},
++			},
++			{
++				name:   "omitted_created_starting_in_progress",
++				suffix: "89",
++				events: [][2]string{
++					{"response.in_progress", `{"type":"response.in_progress","sequence_number":0,"response":{"id":"r_lc","model":"gpt-6.2-sol","status":"in_progress"}}`},
++					{"response.completed", compEv},
++				},
++			},
++		}
++		for _, tc := range goodLifecycleCases {
++			st, _ := runDone(
++				t,
++				"review-e1200001-2222-4333-8444-5555555500"+tc.suffix,
++				"11111111-2222-4333-8444-5555555598"+tc.suffix,
++				tc.events,
++			)
++			if st != SealOK {
++				t.Fatalf("valid lifecycle %s = %v, want SealOK", tc.name, st)
++			}
++		}
++
++		// PR #2280 R141 dual-review Astra P1: HTTP/2 responses MUST validate Trailer / resp.Trailer
++		// against isForbiddenChunkTrailerName so conflicting Content-Type / Content-Encoding trailers
++		// fail closed while benign trailers (X-Checksum) still succeed.
++		h2Key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++		if err != nil {
++			t.Fatal(err)
++		}
++		h2Tmpl := &x509.Certificate{
++			SerialNumber:          big.NewInt(142),
++			Subject:               pkix.Name{CommonName: "chatgpt.com"},
++			DNSNames:              []string{"chatgpt.com"},
++			NotBefore:             time.Now().Add(-time.Hour),
++			NotAfter:              time.Now().Add(time.Hour),
++			KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
++			ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
++			BasicConstraintsValid: true,
++			IsCA:                  true,
++		}
++		h2DER, err := x509.CreateCertificate(rand.Reader, h2Tmpl, h2Tmpl, &h2Key.PublicKey, h2Key)
++		if err != nil {
++			t.Fatal(err)
++		}
++		h2Leaf, err := x509.ParseCertificate(h2DER)
++		if err != nil {
++			t.Fatal(err)
++		}
++		h2Pool := x509.NewCertPool()
++		h2Pool.AddCert(h2Leaf)
++
++		h2Cases := []struct {
++			name         string
++			suffix       string
++			announceHdr  string
++			trailerKey   string
++			trailerVal   string
++			wantReadFail bool
++			wantRTFail   bool
++		}{
++			{
++				name:         "real_h2_unannounced_forbidden_vary",
++				suffix:       "90",
++				trailerKey:   "Vary",
++				trailerVal:   "Accept-Encoding",
++				wantReadFail: true,
++			},
++			{
++				name:         "real_h2_unannounced_forbidden_location",
++				suffix:       "91",
++				trailerKey:   "Location",
++				trailerVal:   "https://evil.example/redirect",
++				wantReadFail: true,
++			},
++			{
++				name:         "real_h2_announced_forbidden_vary_without_trailing_headers",
++				suffix:       "92",
++				announceHdr:  "Vary",
++				wantReadFail: true,
++			},
++			{
++				name:       "real_h2_benign_x_checksum",
++				suffix:     "93",
++				trailerKey: "X-Checksum",
++				trailerVal: "sha256-ok",
++			},
++		}
++		for _, tc := range h2Cases {
++			h2Srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
++				w.Header().Set("Content-Type", "text/event-stream")
++				if tc.announceHdr != "" {
++					w.Header().Set("Trailer", tc.announceHdr)
++				}
++				w.WriteHeader(http.StatusOK)
++				_, _ = io.WriteString(w, "data: {\"type\":\"response.completed\"}\n\n")
++				if f, ok := w.(http.Flusher); ok {
++					f.Flush()
++				}
++				if tc.trailerKey != "" {
++					if tc.announceHdr != "" {
++						w.Header().Set(tc.trailerKey, tc.trailerVal)
++					} else {
++						w.Header().Set(http.TrailerPrefix+tc.trailerKey, tc.trailerVal)
++					}
++				}
++			}))
++			h2Srv.EnableHTTP2 = true
++			h2Srv.TLS = &tls.Config{
++				Certificates: []tls.Certificate{{Certificate: [][]byte{h2DER}, PrivateKey: h2Key}},
++				NextProtos:   []string{"h2"},
++			}
++			h2Srv.StartTLS()
++			baseTr := &http.Transport{
++				ForceAttemptHTTP2: true,
++				TLSClientConfig: &tls.Config{
++					RootCAs:    h2Pool,
++					NextProtos: []string{"h2"},
++				},
++				DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
++					return (&net.Dialer{}).DialContext(ctx, network, h2Srv.Listener.Addr().String())
++				},
++			}
++			h2Launch := "review-e1200001-2222-4333-8444-5555555500" + tc.suffix
++			h2Session := "11111111-2222-4333-8444-5555555598" + tc.suffix
++			ctxH2, cH2, err := BeginReview(context.Background(), root, h2Launch, h2Session, "gpt-6.2-sol")
++			if err != nil {
++				h2Srv.Close()
++				t.Fatal(err)
++			}
++			ctxH2Exec, leaseH2, err := cH2.Start(ctxH2, "codex", "gpt-6.2-sol")
++			if err != nil {
++				h2Srv.Close()
++				t.Fatal(err)
++			}
++			trH2 := &transport{next: baseTr, execution: leaseH2}
++			reqH2, err := http.NewRequestWithContext(ctxH2Exec, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			if err != nil {
++				h2Srv.Close()
++				t.Fatal(err)
++			}
++			respH2, rtErr := trH2.RoundTrip(reqH2)
++			if tc.wantRTFail {
++				if !errors.Is(rtErr, ErrUnavailable) {
++					h2Srv.Close()
++					t.Fatalf("h2 trailer %s RoundTrip err = %v, want ErrUnavailable", tc.name, rtErr)
++				}
++			} else {
++				if rtErr != nil {
++					h2Srv.Close()
++					t.Fatalf("h2 trailer %s unexpected RoundTrip err: %v", tc.name, rtErr)
++				}
++				if respH2.ProtoMajor != 2 {
++					_ = respH2.Body.Close()
++					h2Srv.Close()
++					t.Fatalf("h2 trailer %s negotiated HTTP/%d, want HTTP/2", tc.name, respH2.ProtoMajor)
++				}
++				_, readErr := io.ReadAll(respH2.Body)
++				closeErr := respH2.Body.Close()
++				if tc.wantReadFail {
++					if !errors.Is(readErr, ErrUnavailable) {
++						h2Srv.Close()
++						t.Fatalf("h2 trailer %s ReadAll err = %v, want ErrUnavailable", tc.name, readErr)
++					}
++					if cH2.UpstreamEOF() {
++						h2Srv.Close()
++						t.Fatalf("h2 trailer %s marked UpstreamEOF despite forbidden trailer", tc.name)
++					}
++				} else {
++					if readErr != nil || closeErr != nil {
++						h2Srv.Close()
++						t.Fatalf("h2 benign trailer %s readErr=%v closeErr=%v, want nil", tc.name, readErr, closeErr)
++					}
++					if !cH2.UpstreamEOF() {
++						h2Srv.Close()
++						t.Fatalf("h2 benign trailer %s did not mark UpstreamEOF", tc.name)
++					}
++				}
++			}
++			leaseH2.End()
++			cH2.Complete(true)
++			cH2.HandlerDone(true)
++			if tc.wantRTFail || tc.wantReadFail {
++				if st := SealReview(root, h2Launch, h2Session); st != SealRejected {
++					h2Srv.Close()
++					t.Fatalf("h2 forbidden trailer %s seal = %v, want SealRejected", tc.name, st)
++				}
++			}
++			baseTr.CloseIdleConnections()
++			h2Srv.Close()
++		}
++
++		// Also exercise non-Go HTTP/2 servers that emit Content-Type or Content-Encoding in trailing
++		// HEADERS frames (Go's stdlib http2.Server drops those locally before sending on the wire).
++		for _, tc := range []struct {
++			name   string
++			suffix string
++			key    string
++			val    string
++		}{
++			{"wire_h2_content_type", "94", "Content-Type", "text/plain"},
++			{"wire_h2_content_encoding", "95", "Content-Encoding", "gzip"},
++		} {
++			h2Launch := "review-e1200001-2222-4333-8444-5555555500" + tc.suffix
++			h2Session := "11111111-2222-4333-8444-5555555598" + tc.suffix
++			ctxH2, cH2, err := BeginReview(context.Background(), root, h2Launch, h2Session, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatal(err)
++			}
++			ctxH2Exec, leaseH2, err := cH2.Start(ctxH2, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatal(err)
++			}
++			mockRT := h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++				resp := &http.Response{
++					StatusCode: http.StatusOK,
++					ProtoMajor: 2,
++					ProtoMinor: 0,
++					Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++					Trailer:    http.Header{},
++					TLS: &tls.ConnectionState{
++						HandshakeComplete: true,
++						ServerName:        "chatgpt.com",
++						VerifiedChains:    [][]*x509.Certificate{{h2Leaf}},
++					},
++				}
++				rawBody := strings.NewReader("data: {\"type\":\"response.completed\"}\n\n")
++				resp.Body = &trailerOnEOFBody{
++					r:       rawBody,
++					trailer: resp.Trailer,
++					key:     tc.key,
++					val:     tc.val,
++				}
++				return resp, nil
++			})
++			trH2 := &transport{next: mockRT, execution: leaseH2}
++			reqH2, err := http.NewRequestWithContext(ctxH2Exec, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			if err != nil {
++				t.Fatal(err)
++			}
++			respH2, rtErr := trH2.RoundTrip(reqH2)
++			if rtErr != nil {
++				t.Fatalf("%s unexpected RoundTrip err: %v", tc.name, rtErr)
++			}
++			_, readErr := io.ReadAll(respH2.Body)
++			_ = respH2.Body.Close()
++			if !errors.Is(readErr, ErrUnavailable) {
++				t.Fatalf("%s ReadAll err = %v, want ErrUnavailable", tc.name, readErr)
++			}
++			if cH2.UpstreamEOF() {
++				t.Fatalf("%s marked UpstreamEOF despite forbidden HTTP/2 trailer %s", tc.name, tc.key)
++			}
++			leaseH2.End()
++			cH2.Complete(true)
++			cH2.HandlerDone(true)
++			if st := SealReview(root, h2Launch, h2Session); st != SealRejected {
++				t.Fatalf("%s seal = %v, want SealRejected", tc.name, st)
++			}
++		}
 +	})
 +}
++
++type h2TestRTFunc func(*http.Request) (*http.Response, error)
++
++func (f h2TestRTFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
++
++type trailerOnEOFBody struct {
++	r       io.Reader
++	trailer http.Header
++	key     string
++	val     string
++}
++
++func (b *trailerOnEOFBody) Read(p []byte) (int, error) {
++	n, err := b.r.Read(p)
++	if errors.Is(err, io.EOF) {
++		b.trailer.Set(b.key, b.val)
++	}
++	return n, err
++}
++
++func (b *trailerOnEOFBody) Close() error { return nil }
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
 index 0000000..fdf1f50

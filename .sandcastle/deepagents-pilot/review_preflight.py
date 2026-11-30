@@ -2593,7 +2593,7 @@ def _round_trip_http(
             terminal, detail, status = None, "流在终态事件前结束", None
             has_response_dict = False
             seen_response_id: str | None = None
-            saw_response_created = False
+            lifecycle_phase = 0
             last_sequence_number: int | None = None
             saw_failed_output_item = False
             saw_unkeyed_pending_item = False
@@ -4190,6 +4190,20 @@ def _round_trip_http(
                                                 pending_item_indices.add(eff_idx)
                                     elif ev_type not in _RESPONSE_LIFECYCLE_EVENTS:
                                         saw_unkeyed_pending_item = True
+                                if ev_type == "response.created":
+                                    if lifecycle_phase != 0:
+                                        detail = "SSE 流 response.created 顺序非法或重复"
+                                        break
+                                    lifecycle_phase = 1
+                                elif ev_type == "response.queued":
+                                    if lifecycle_phase > 2:
+                                        detail = "SSE 流 response.queued 顺序非法"
+                                        break
+                                    lifecycle_phase = 2
+                                elif ev_type == "response.in_progress":
+                                    lifecycle_phase = 3
+                                elif ev_type not in _TELEMETRY_EVENTS:
+                                    lifecycle_phase = 3
                                 if isinstance(raw_inner, dict) and "output" in raw_inner:
                                     if ev_type not in _RESPONSE_LIFECYCLE_EVENTS:
                                         detail = "非生命周期事件不得携带 response.output 快照"
@@ -4197,6 +4211,8 @@ def _round_trip_http(
                                     if not isinstance(raw_inner["output"], list):
                                         detail = "SSE 响应快照 output 须为数组"
                                         break
+                                    if raw_inner["output"] and lifecycle_phase < 3:
+                                        lifecycle_phase = 3
                                     bad_snap = False
                                     prev_done_ids = set(done_item_ids)
                                     prev_done_indices = set(done_item_indices)
@@ -4484,11 +4500,6 @@ def _round_trip_http(
                                             unkeyed_done_call_ids.clear()
                                     if bad_snap:
                                         break
-                                if ev_type == "response.created":
-                                    if saw_response_created:
-                                        detail = "SSE 流出现重复 response.created 事件"
-                                        break
-                                    saw_response_created = True
                                 if ev_type in ("response.created", "response.queued", "response.in_progress") and not isinstance(raw_inner, dict):
                                     detail = "SSE 生命周期事件缺少合法 response 对象"
                                     break
