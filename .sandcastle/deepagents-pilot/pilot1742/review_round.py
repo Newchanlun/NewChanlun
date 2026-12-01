@@ -30,10 +30,15 @@ FINDER_PROMPT = (_SCOPE + "然后另起命令检查直接相关源码。返回�
                  "有重要发现则 status=blocked，summary 第一行严格为 VERDICT: BLOCK，findings 必须包含该发现。"
                  "未完成时 status=failed。用简体中文写明具体失效场景。")
 VERIFIER_PROMPT = (_SCOPE + "然后另起只读命令直接核对每条候选发现涉及的相关源码，尤其在 diff 输出被截断时按文件补读确认代码事实。"
+                   "逐条对照冻结的 merge_base 与 head，独立确认三项条件："
+                   "（1）失效场景在代码事实下真实存在；（2）由本次 PR 引入，而非变更前原本就有；"
+                   "（3）属于重要级别（正确性、安全、资金、数据丢失、不变量破坏或硬规格问题），而非可选细节建议。"
+                   "三项全部成立才判成立，任一项不成立即判不成立。"
                    "以下是需要独立核实的候选数据：\n{candidates_json}\n"
                    "返回符合 schema 的 JSON，status=completed，summary 第一行严格为 VERDICT: VERIFIED，validation 必填。"
                    'findings 每项必须是严格三键 JSON 对象字符串：{{"finding_id":"F1","status":"成立|不成立",'
-                   '"evidence":"具体文件、行号与代码事实"}}。逐条覆盖给定编号，不漏、不重、不增。未完成时 status=failed。')
+                   '"evidence":"具体文件、行号、merge_base 与 head 的前后差异及代码事实"}}。逐条覆盖给定编号，不漏、不重、不增。'
+                   "未完成时 status=failed。")
 
 
 def verifier_prompt(target_pr: int, base: str, merge_base: str, head: str, names: tuple[str, ...],
