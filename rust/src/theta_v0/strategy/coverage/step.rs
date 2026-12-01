@@ -146,16 +146,25 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
     // 序一致；or_insert 存首次 idx，与 position 首个匹配一致。
     let mut overlay_seen: std::collections::HashMap<ElementId, usize> =
         std::collections::HashMap::new();
-    for i in candidate_start..work.len() {
-        if let Some(e) = work.get(i) {
-            overlay_seen.entry(e.id).or_insert(i);
-        }
-    }
+    let mut overlay_seen_inited = false;
     // ★#216：候选段终点（= 进入 held 循环前的 work.len()）。此后 work 只被 restore/held push 增长，
     // 故 overlay_seen 命中 idx ≥ overlay_cand_end ⟺ 本 bar restore push（可复用）；< 之 ⟺ 候选段
     // 拷贝（held 重注册**不得**复用——候选 eps 是信号方向、lambda==rho 点元素、parent_id 非本腿
     // op_parent，复用 = 持仓身份被候选属性覆盖，code-review Spec 轴 (c)1）。
     let overlay_cand_end = work.len();
+    let ensure_overlay_seen = |work: &ElementView,
+                               overlay_seen: &mut std::collections::HashMap<ElementId, usize>,
+                               inited: &mut bool| {
+        if !*inited {
+            *inited = true;
+            overlay_seen.reserve(overlay_cand_end.saturating_sub(candidate_start));
+            for i in candidate_start..overlay_cand_end {
+                if let Some(e) = work.get(i) {
+                    overlay_seen.entry(e.id).or_insert(i);
+                }
+            }
+        }
+    };
     // ★票#512：显式记录候选段后每个新增槽的物化来源，供唯一性守卫（函数尾部）打印真实来源
     // 路径；禁用 catch-all 把 Closed/Invalidated 边界根等其他直推路径误报为 held 重注册。
     let mut appended_source: std::collections::HashMap<usize, &'static str> =
@@ -169,21 +178,30 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
 
     // (A_t ∖ 𝒟_x)：持仓腿（除 close 认领）按 ElementId 对位回当前因果树元素；不在树 ⟹ 按
     // is_boundary_root 决定 root/prune（发现 A 修复：Stale 不伪造 parent:None）。
-    let mut direct_close_seeds = buckets.close.clone();
-    for seed in risk_close_seeds {
-        if !direct_close_seeds.iter().any(|leg| leg.id == seed.id) {
-            direct_close_seeds.push(*seed);
-        }
-        // campaign 腿的 id 是候选元素 id；其后代的持久 `op_parent/parent_id` 指向承载该
-        // 入场点的结构 carrier id。逐腿 stop 只命中有 LedgerOpen 的 campaign，因此按 D1
-        // 从当前结构树确定性重建 carrier；身份有歧义则不补 seed（失败关闭，不误杀同向腿）。
-        if let Some(carrier) = risk_seed_carrier(work.tree_prefix(tree_end), seed) {
-            if !direct_close_seeds.iter().any(|leg| leg.id == carrier.id) {
-                direct_close_seeds.push(carrier);
+    let direct_close_seeds: std::borrow::Cow<'_, [ActiveLeg]> = if risk_close_seeds.is_empty() {
+        std::borrow::Cow::Borrowed(&buckets.close)
+    } else {
+        let mut seeds = buckets.close.clone();
+        for seed in risk_close_seeds {
+            if !seeds.iter().any(|leg| leg.id == seed.id) {
+                seeds.push(*seed);
+            }
+            // campaign 腿的 id 是候选元素 id；其后代的持久 `op_parent/parent_id` 指向承载该
+            // 入场点的结构 carrier id。逐腿 stop 只命中有 LedgerOpen 的 campaign，因此按 D1
+            // 从当前结构树确定性重建 carrier；身份有歧义则不补 seed（失败关闭，不误杀同向腿）。
+            if let Some(carrier) = risk_seed_carrier(work.tree_prefix(tree_end), seed) {
+                if !seeds.iter().any(|leg| leg.id == carrier.id) {
+                    seeds.push(carrier);
+                }
             }
         }
-    }
-    let closed = close_indices(prev_active, &direct_close_seeds);
+        std::borrow::Cow::Owned(seeds)
+    };
+    let closed = if prev_active.is_empty() || direct_close_seeds.is_empty() {
+        Vec::new()
+    } else {
+        close_indices(prev_active, &direct_close_seeds)
+    };
     // ★#269 翻向种子（事件化，#261 终裁）：当 bar 载体翻向**结构事件**激活的持仓腿 = 旧世代
     // 终结（#227 裁决蓝图两步形①）。事件谓词 = registry 首见方向 ≠ 当前树元素方向（树段
     // upsert 方向冲突；σ/ε 出生对立非事件，不再产种子——#264 误杀面收口）。
@@ -234,6 +252,7 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
                         // ★#216：重注册复用 restore push 现有 idx（见 [`held_stale_reregister_idx`]）。
                         // ★票#315：新 push 分支不再立即解析 parent/attached_dir，idx 收进
                         // pending_parent_fixup，统一 fixup 见函数尾部。
+                        ensure_overlay_seen(&work, &mut overlay_seen, &mut overlay_seen_inited);
                         let idx = held_stale_reregister_idx(
                             &mut work,
                             &mut overlay_seen,
@@ -260,6 +279,7 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
                             // ★#226：held 路传空种子表——A_t 段由 𝒟_x^† 种子命中兜底（restore
                             // 复活的被关父同清，`t4_subtree_close_unifies_production_active_set_step`
                             // 锁定），语义/轨迹 bit-exact 不变。
+                            ensure_overlay_seen(&work, &mut overlay_seen, &mut overlay_seen_inited);
                             let restore_start = work.len();
                             restore_ancestor_chain_from_registry(
                                 &mut work,
@@ -278,6 +298,7 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
                         }
                         // ★#216：重注册复用 restore push 现有 idx（见 [`held_stale_reregister_idx`]）。
                         // ★票#315：同上，新 push 分支延后统一 fixup。
+                        ensure_overlay_seen(&work, &mut overlay_seen, &mut overlay_seen_inited);
                         let idx = held_stale_reregister_idx(
                             &mut work,
                             &mut overlay_seen,
@@ -357,6 +378,7 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
     // 二者均以 ElementId 值为键、在 push 前对当前完整 `raw`（含 A_t 段 + 本循环已推入部分）做
     // 在场检查——B_x 段 raw 级同 id 重复因此结构性不可构造，`exit.rs` 的 `raw_ids` 折叠对合法
     // 输入恒为 no-op，不需要额外 release 硬门。
+    let track_open_dups = buckets.open.len() > 1;
     let mut open_pushed: std::collections::HashMap<ElementId, (usize, VoiceSide)> =
         std::collections::HashMap::new();
     for c in &buckets.open {
@@ -376,10 +398,20 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
         //      序敏感但确定性；生产轨迹实证仅两候选形态（m6 p3fold dump），更多重集未见（诚实声明）。
         if idx < work.len() {
             let (cid, cdir) = (work[idx].id, work[idx].eps);
-            if let Some(&(pidx, pdir)) = open_pushed.get(&cid) {
-                if pdir != cdir {
-                    raw.retain(|&r| r != pidx);
-                    open_pushed.remove(&cid);
+            if track_open_dups {
+                if let Some(&(pidx, pdir)) = open_pushed.get(&cid) {
+                    if pdir != cdir {
+                        raw.retain(|&r| r != pidx);
+                        open_pushed.remove(&cid);
+                    }
+                } else {
+                    let id_in_raw = raw
+                        .iter()
+                        .any(|&r| work.get(r).map(|e| e.id == cid).unwrap_or(false));
+                    if !id_in_raw {
+                        raw.push(idx);
+                        open_pushed.insert(cid, (idx, cdir));
+                    }
                 }
             } else {
                 let id_in_raw = raw
@@ -387,7 +419,6 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
                     .any(|&r| work.get(r).map(|e| e.id == cid).unwrap_or(false));
                 if !id_in_raw {
                     raw.push(idx);
-                    open_pushed.insert(cid, (idx, cdir));
                 }
             }
         }
@@ -417,6 +448,7 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
                     .iter()
                     .any(|&r| work.get(r).map(|e| e.id == parent_pid).unwrap_or(false));
                 if !parent_in_raw && registry.registry_live(&parent_pid) {
+                    ensure_overlay_seen(&work, &mut overlay_seen, &mut overlay_seen_inited);
                     let restore_start = work.len();
                     restore_ancestor_chain_from_registry(
                         &mut work,
@@ -443,13 +475,17 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
     // 均为本 bar 终态——immediate 式（push 当轮即修补）的时序孔（父在本轮更晚才物化进 work，无论
     // 经 held 腿占位路径、restore 路径、或 open 候选/`Closed|Invalidated` 边界根直接 push 路径，
     // 此刻都查不到）不再存在：父只要本轮曾被任一路径物化，统一 fixup 都能经三级解析命中。
-    let unresolved_pending_fixup = resolve_pending_parent_fixups(
-        &mut work,
-        &pending_parent_fixup,
-        &id_idx,
-        &overlay_seen,
-        &raw,
-    );
+    let unresolved_pending_fixup = if pending_parent_fixup.is_empty() {
+        Vec::new()
+    } else {
+        resolve_pending_parent_fixups(
+            &mut work,
+            &pending_parent_fixup,
+            &id_idx,
+            &overlay_seen,
+            &raw,
+        )
+    };
 
     // 步2：A_{t+1}=AncOK(A^raw)——剔除真 Compose 父容器不在 raw 的孤儿子腿（§13 持仓准入：未持父则剔除）。
     // ★#183 T4 归一（#179 裁决：结构对应是硬要求，子树清仓接线进生产 π loop）：
@@ -489,11 +525,14 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
     // ★#233/#269：翻向种子并入关闭种子（只作用 A_t 段——ℬ_x 段反手/新世代候选不连坐，见上方
     // flipped_seeds 注释）。翻向父不在 a_t_legs（旧世代不保留）时，其后代经 exit.rs
     // `subtree_close` 的「父不在 A 数济判据」连坐连清。
-    let close_and_flip_seeds: Vec<ActiveLeg> = direct_close_seeds
-        .iter()
-        .chain(flipped_seeds.iter())
-        .copied()
-        .collect();
+    let close_and_flip_seeds: std::borrow::Cow<'_, [ActiveLeg]> = if flipped_seeds.is_empty() {
+        std::borrow::Cow::Borrowed(direct_close_seeds.as_ref())
+    } else {
+        let mut combined = Vec::with_capacity(direct_close_seeds.len() + flipped_seeds.len());
+        combined.extend_from_slice(&direct_close_seeds);
+        combined.extend_from_slice(&flipped_seeds);
+        std::borrow::Cow::Owned(combined)
+    };
     let next_legs = super::super::exit::step_active_set_with_subtree_close(
         &a_t_legs,
         &close_and_flip_seeds,
@@ -524,16 +563,31 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
     // 槽位是候选拷贝，按它映射会把持仓身份错指成候选属性（`held_leg_id_hits_candidate_copy_
     // keeps_held_identity` 实证）。next_legs ⊆ (A_t∖𝒟_x^†)∪ℬ_x 保 raw 序 ⟹ next_idx 序与旧
     // ancestor_close_by_id 输出一致。
-    let raw_id_idx: std::collections::HashMap<ElementId, usize> =
-        raw.iter().map(|&i| (work[i].id, i)).collect();
-    let next_idx: Vec<usize> = next_legs
-        .iter()
-        .map(|l| {
-            *raw_id_idx
-                .get(&l.id)
-                .expect("step_active_set_with_subtree_close 产出 ⊆ raw（raw 内 id 唯一，#216）")
-        })
-        .collect();
+    let next_idx: Vec<usize> = if next_legs.is_empty() {
+        Vec::new()
+    } else if raw.len() <= 16 {
+        next_legs
+            .iter()
+            .map(|l| {
+                raw.iter()
+                    .rev()
+                    .copied()
+                    .find(|&i| work[i].id == l.id)
+                    .expect("step_active_set_with_subtree_close 产出 ⊆ raw（raw 内 id 唯一，#216）")
+            })
+            .collect()
+    } else {
+        let raw_id_idx: std::collections::HashMap<ElementId, usize> =
+            raw.iter().map(|&i| (work[i].id, i)).collect();
+        next_legs
+            .iter()
+            .map(|l| {
+                *raw_id_idx
+                    .get(&l.id)
+                    .expect("step_active_set_with_subtree_close 产出 ⊆ raw（raw 内 id 唯一，#216）")
+            })
+            .collect()
+    };
 
     // ★票#347 MED-1：未解析占位与 AncOK 存活集交叉核对——不在 next_idx 即被剪除，计入
     // `placeholder_pruned_by_ancok`（使 probe doc「可与 AncOK 剪除计数交叉核对」可执行）。
@@ -561,14 +615,27 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
     // `chanlun/review-results/issue742-512-guard-order-20260729.md`：#183 检查域是全量 raw
     // （A_t 段∪B_x 段），#512 检查域是选入 next_legs 后存活的子集，二者防线域不等价、非纯冗余；
     // release 构建下 #183 编译期消除，#512 是该不变量唯一在场的防线。
-    let mut active_id_idx: std::collections::HashMap<ElementId, usize> =
-        std::collections::HashMap::new();
-    let duplicate_active_id = next_idx.iter().find_map(|&idx| {
-        let id = work[idx].id;
-        active_id_idx
-            .insert(id, idx)
-            .map(|prior_idx| (id, prior_idx, idx))
-    });
+    let duplicate_active_id = if next_idx.len() <= 1 {
+        None
+    } else if next_idx.len() <= 16 {
+        next_idx.iter().enumerate().find_map(|(pos, &idx)| {
+            let id = work[idx].id;
+            next_idx[..pos]
+                .iter()
+                .copied()
+                .find(|&prior_idx| work[prior_idx].id == id)
+                .map(|prior_idx| (id, prior_idx, idx))
+        })
+    } else {
+        let mut active_id_idx: std::collections::HashMap<ElementId, usize> =
+            std::collections::HashMap::with_capacity(next_idx.len());
+        next_idx.iter().find_map(|&idx| {
+            let id = work[idx].id;
+            active_id_idx
+                .insert(id, idx)
+                .map(|prior_idx| (id, prior_idx, idx))
+        })
+    };
     if let Some((id, first_idx, second_idx)) = duplicate_active_id {
         ancok_probe_bump(|p| p.duplicate_active_id_violations += 1);
         debug_assert_eq!(
@@ -644,7 +711,7 @@ pub(super) fn coverage_step_from_buckets_sep_with_risk_seeds(
     // 成腿——idx 对位透出为第 4 返回分量，供 opened 外化按「候选自身元素真实准入」配对（id 配对
     // 会把同 id restore 在场腿误配给让位候选，一腿双登记）。重构本身 bit-exact。
     let next_active_idx: Vec<usize> = if gross_zeroed.is_empty() {
-        next_idx.clone()
+        next_idx
     } else {
         let open_idx: std::collections::HashSet<usize> = buckets
             .open
