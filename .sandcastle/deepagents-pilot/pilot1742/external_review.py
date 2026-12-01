@@ -41,7 +41,7 @@ from .github_app import (
     GitHubAppClient,
     IdentityError,
 )
-from .patch_read import FrozenPatch, covered_candidate_files, reads_candidate_patch
+from .patch_read import FrozenPatch, covered_whole_patch_files, reads_candidate_patch
 from .review_policy import (
     GradedFinding,
     PolicyProtocolError,
@@ -446,34 +446,40 @@ def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
 
 def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: Path, source: Path, *,
                     role: ReviewRole = "finder", prompt: str | None = None) -> ReviewOutcome:
-    model = launch["model"]
+    model = VERIFIER_MODEL if role == "verifier" else ""
+
     def failed(reason: str) -> ReviewOutcome:
         return ReviewOutcome(model, "FAILED", None, reason)
-    binding = {"run_id": target.run_id, "model": model, "head_sha": target.head_sha,
-               "base_sha": target.base_sha, "merge_base_sha": target.merge_base_sha,
-               "controller_code_head": target.controller_code_head, "launch_id": launch["launch_id"]}
-    if any(receipt.get(k) != v for k, v in binding.items()):
-        return failed("监督回执与本次 launch intent 不符")
-    if (receipt.get("status") != "completed" or receipt.get("mode") != "review"
-            or receipt.get("sandbox") != "docker-read-only" or receipt.get("exit_code") != 0
-            or not receipt.get("turn_completed") or not re.fullmatch(r"sha256:[a-f0-9]{64}", receipt.get("image_id", ""))
-            or not re.fullmatch(r"[a-f0-9]{12,64}", receipt.get("container_id", ""))):
-        code = receipt.get("failure_code")
-        return failed("监督失败、取消或证据不完整" + (f"（failure_code={code}）" if isinstance(code, str) else ""))
-    for phase in ("before", "after"):
-        snapshot = receipt.get(phase) or {}
-        if (snapshot.get("head") != target.head_sha or snapshot.get("status") != ""
-                or snapshot.get("branch") != "HEAD"):
-            return failed("review checkout 发生漂移或写入")
-    fs = receipt.get("filesystem") or {}
-    if (fs.get("source_write") != "EROFS" or fs.get("git_write") != "EROFS"
-            or fs.get("host_read") not in ("ENOENT", "EACCES")
-            or fs.get("state_write") not in ("ENOENT", "EACCES", "EROFS")):
-        return failed("文件隔离物理探针缺失或未通过")
-    session = receipt.get("session_id")
-    if not isinstance(session, str) or not re.fullmatch(r"[a-zA-Z0-9-]{1,100}", session):
-        return failed("缺少独立 session")
     try:
+        if not isinstance(launch_model := launch["model"], str):
+            return failed("缺日志、解析失败或日志不符")
+        model = launch_model
+        binding = {"run_id": target.run_id, "model": model, "head_sha": target.head_sha,
+                   "base_sha": target.base_sha, "merge_base_sha": target.merge_base_sha,
+                   "controller_code_head": target.controller_code_head, "launch_id": launch["launch_id"]}
+        if any(receipt.get(k) != v for k, v in binding.items()):
+            return failed("监督回执与本次 launch intent 不符")
+        image_id, container_id = receipt.get("image_id"), receipt.get("container_id")
+        if (receipt.get("status") != "completed" or receipt.get("mode") != "review"
+                or receipt.get("sandbox") != "docker-read-only" or receipt.get("exit_code") != 0
+                or not receipt.get("turn_completed")
+                or not isinstance(image_id, str) or not re.fullmatch(r"sha256:[a-f0-9]{64}", image_id)
+                or not isinstance(container_id, str) or not re.fullmatch(r"[a-f0-9]{12,64}", container_id)):
+            code = receipt.get("failure_code")
+            return failed("监督失败、取消或证据不完整" + (f"（failure_code={code}）" if isinstance(code, str) else ""))
+        for phase in ("before", "after"):
+            snapshot = receipt.get(phase) or {}
+            if (snapshot.get("head") != target.head_sha or snapshot.get("status") != ""
+                    or snapshot.get("branch") != "HEAD"):
+                return failed("review checkout 发生漂移或写入")
+        fs = receipt.get("filesystem") or {}
+        if (fs.get("source_write") != "EROFS" or fs.get("git_write") != "EROFS"
+                or fs.get("host_read") not in ("ENOENT", "EACCES")
+                or fs.get("state_write") not in ("ENOENT", "EACCES", "EROFS")):
+            return failed("文件隔离物理探针缺失或未通过")
+        session = receipt.get("session_id")
+        if not isinstance(session, str) or not re.fullmatch(r"[a-zA-Z0-9-]{1,100}", session):
+            return failed("缺少独立 session")
         with open(folder / "session.jsonl", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW)) as stream:
             first = json.loads(stream.readline())
         if first.get("type") != "session_meta" or first.get("payload", {}).get("id") != session:
@@ -484,7 +490,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         turn_completed = False
         final_text = None
         patch_read = False
-        covered: set[str] = set()
+        covered: set[tuple[str, str]] = set()
         patch = frozen_patch(source, target)
         if role == "verifier":
             if (model != VERIFIER_MODEL or not _verifier_is_independent()
@@ -515,7 +521,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                     command, stdout = item.get("command"), item.get("aggregated_output")
                     if isinstance(command, str) and isinstance(stdout, str):
                         if role == "verifier":
-                            covered.update(covered_candidate_files(command, stdout, patch))
+                            covered.update(covered_whole_patch_files(command, stdout, patch))
                         else:
                             patch_read |= reads_candidate_patch(command, stdout, patch)
         if not turn_completed:
@@ -526,8 +532,8 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         # #1968：审查容器里读代码的唯一手段是只读 shell。没有一条成功的 git diff/show 读到冻结候选、且记录的输出里
         # 有冻结补丁内容的结论（#1940 的 kimi BLOCK 零调用即编造；跑一次 echo 再编同理；#1969 未执行的 git、
         # 被外部 diff 或 textconv 换掉的输出同理）PASS、BLOCK 都不采信，记 FAILED，整轮发 error。
-        if role == "verifier" and (not patch.files or covered != {f.header for f in patch.files}):
-            return failed("核实器未完整读取所有冻结改动文件，核实结论不采信")
+        if role == "verifier" and (not patch.files or covered != {f.identity for f in patch.files}):
+            return failed("核实器未完整读取所有冻结改动文件的全部改动块，核实结论不采信")
         if role == "finder" and not patch_read:
             return failed("审查员未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），"
                           "PASS/BLOCK 均不采信")
@@ -1040,16 +1046,8 @@ class ExternalReview:
     def run_verifier(self, target: ReviewTarget, folder: Path, important: tuple[GradedFinding, ...]) -> ReviewOutcome:
         if not _verifier_is_independent():
             return ReviewOutcome(VERIFIER_MODEL, "FAILED", None, "核实器必须与两位发现者异家族")
-        slot = _verifier_slot()
-        if not (folder / slot / "launch.json").exists():
-            self.admit_quota()
-        try:
-            return self._run_worker(target, VERIFIER_MODEL, slot, folder,
-                                    prompt=self._verifier_prompt(target, important), role="verifier")
-        except (EffectPending, Stale):
-            raise
-        except (OSError, ValueError, IdentityError, subprocess.CalledProcessError) as error:
-            return ReviewOutcome(VERIFIER_MODEL, "FAILED", None, f"核实器运行失败：{type(error).__name__}")
+        return self._run_worker(target, VERIFIER_MODEL, _verifier_slot(), folder,
+                                prompt=self._verifier_prompt(target, important), role="verifier")
 
     def _run_worker(self, target: ReviewTarget, model: str, slot: str, folder: Path, *,
                     prompt: str | None, role: ReviewRole) -> ReviewOutcome:
@@ -1255,7 +1253,7 @@ class ExternalReview:
                 if self._superseded_on_head(target):  # 已被同 head 更晚的 attempt 取代：不发 pending、不派模型
                     raise Stale("同 head 已有更晚登记的 attempt，本 run 不再派发")
                 if any(not (folder / model / "launch.json").exists() for model in MODELS):
-                    # 本 run 还要派发新模型（全新派发，或恢复时有 reviewer 尚无 launch）就先过额度闸。
+                    # 只在发现者派发入口过额度闸（含恢复时尚无 launch 的发现者）；后续核实器不二次准入。
                     # 不按 worker 目录判断：目录在不等于已派发（prepare 中断时目录在、launch 不在）。
                     # 已派发的 reviewer 在自己的进程里照常跑到终态，额度回落后的重跑收养它。
                     self.admit_quota()
@@ -1265,8 +1263,21 @@ class ExternalReview:
                        for model in MODELS):
                     raise EffectPending("仍有已派发发现者未到终态，不派核实器")
                 important = _important_for_verifier(outcomes)
-                verifier = self.run_verifier(target, folder, important) if important else None
-                if self._dispatched_unfinished(folder):  # 不变量：已派发 reviewer 全部到终态才汇总
+                verifier = None
+                verifier_failed = False
+                if important:
+                    try:
+                        verifier = self.run_verifier(target, folder, important)
+                    except (EffectPending, Stale):
+                        raise
+                    except Exception as error:
+                        verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, str(error))
+                        verifier_failed = True
+                unfinished = set(self._dispatched_unfinished(folder))
+                if verifier_failed:
+                    # 核实已失败，可以发布 error；未闭合的 launch 仍保留，不能假定进程或容器已关闭。
+                    unfinished.discard(_verifier_slot())
+                if unfinished:
                     raise EffectPending("仍有已派发 reviewer 未到终态，不汇总")
                 if verifier is None and (folder / _verifier_slot() / "launch.json").exists():
                     verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, "核实器派发与本轮发现不符")
@@ -1286,10 +1297,15 @@ class ExternalReview:
                 for model in self._reviewers(folder):
                     worker = folder / model
                     if (worker / "prepare.json").exists():
-                        if (worker / "receipt.json").exists():
-                            self.cleanup_checkout(target, model, folder)
-                        elif not (worker / "launch.json").exists():
-                            self.cleanup_checkout(target, model, folder, preparing=True)
+                        try:
+                            if (worker / "receipt.json").exists():
+                                self.cleanup_checkout(target, model, folder)
+                            elif not (worker / "launch.json").exists():
+                                self.cleanup_checkout(target, model, folder, preparing=True)
+                        except (OSError, KeyError, ValueError, TypeError, AttributeError, IndexError, IdentityError):
+                            if model != _verifier_slot():
+                                raise
+                            # 坏回执或所有权无法确认时保留现场；清理错误不覆盖核实结果。
                 run_checkouts = self.checkout_root / target.run_id
                 if run_checkouts.is_dir() and not run_checkouts.is_symlink() and not any(run_checkouts.iterdir()):
                     run_checkouts.rmdir()

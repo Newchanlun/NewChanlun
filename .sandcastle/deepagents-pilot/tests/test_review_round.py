@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import pytest
+from conftest import git
 from test_external_review import _advance_main, _modes
 from test_external_review import lane as lane  # pytest fixtures
 from test_external_review import vm_trims as vm_trims
@@ -10,7 +11,7 @@ from test_external_review import vm_trims as vm_trims
 from pilot1742 import external_review as review
 from pilot1742.delivery import EffectPending, Stale
 from pilot1742.domain import MODEL_FAMILY
-from pilot1742.patch_read import covered_candidate_files
+from pilot1742.patch_read import covered_whole_patch_files
 from pilot1742.review_policy import PolicyProtocolError
 from pilot1742.review_round import normalize_graded_round
 
@@ -165,26 +166,90 @@ def test_interrupted_attempt_adopts_verifier_without_new_dispatch_or_quota(lane,
     assert _launches(lane) == launched and lane.gateway.sent == ["pending", "failure"]
 
 
-def test_new_verifier_obeys_quota_after_finders(lane, monkeypatch):
+def test_admitted_run_finishes_verifier_after_finders_exhaust_quota(lane, monkeypatch):
     _important(lane)
-    real = lane.run_reviewers
-
-    def exhaust(*args):
-        outcomes = real(*args)
-        folder = args[1] / review.MODELS[0] / "receipt.json"
-        review._save(folder, {**review._read(folder), "usage": {"input_tokens": 500, "reported": True}})
-        return outcomes
-
-    monkeypatch.setattr(lane, "run_reviewers", exhaust)
+    _put(lane, "fake-finder-input-tokens", "251")
     monkeypatch.setenv(review.DAILY_INPUT_CAP_ENV, "500")
+
+    result = lane.review_pr(1810)
+    assert (result["verdict"], result["state"]) == ("BLOCK", "failure")
+    assert review._read(_run_folder(lane, result) / "outcome.json") == result
+    assert lane.gateway.sent == ["pending", "failure"]
+    assert lane.recent_input_tokens() == 2 * 251 + 333
+
+    launched = _launches(lane)
     with pytest.raises(EffectPending, match="quota-paused"):
-        lane.review_pr(1810)
-    assert review.VERIFIER_MODEL not in _launches(lane)
-    assert lane.gateway.sent == ["pending"]
-    monkeypatch.setattr(lane, "run_reviewers", real)
-    monkeypatch.setenv(review.DAILY_INPUT_CAP_ENV, "1000")
-    assert lane.review_pr(1810)["verdict"] == "BLOCK"
-    assert lane.recent_input_tokens() == 833
+        lane.review_pr(1810, attempt=2)
+    assert _launches(lane) == launched and lane.gateway.sent == ["pending", "failure"]
+
+
+def _set_candidate(lane, name):
+    """从原测试 PR 的 merge-base 起，造同一文件先后有两个相距很远的改动块。"""
+    source = lane.source
+    git(source, "checkout", "-qb", "same-file", lane.gateway.pr["base"]["sha"])
+    path = source / name
+    lines = [f"original line {i}\n" for i in range(30)]
+    path.write_text("".join(lines))
+    git(source, "add", name)
+    git(source, "commit", "-qm", "candidate base")
+    lane.gateway.pr["base"]["sha"] = git(source, "rev-parse", "HEAD")
+    for row in (2, 27):
+        lines[row] = f"changed candidate line {row}\n"
+        path.write_text("".join(lines))
+        git(source, "commit", "-qam", f"edit line {row}")
+    lane.gateway.pr["head"]["sha"] = git(source, "rev-parse", "HEAD")
+    _important(lane)
+    _put(lane, "fake-findings", json.dumps([json.dumps({
+        "severity": "重要", "location": f"{name}:3", "category": "正确性", "scenario": "测试失效场景",
+    })]))
+    _put(lane, "fake-verify", json.dumps("不成立"))
+
+
+@pytest.mark.parametrize("reading", ["first-hunk", "last-commit", "unquoted"])
+def test_verifier_needs_complete_changes_to_the_same_file(lane, reading):
+    _set_candidate(lane, "中文 my file.py" if reading == "unquoted" else "a.py")
+    if reading == "first-hunk":
+        pr = lane.gateway.pr
+        diff = git(lane.source, "diff", pr["base"]["sha"], pr["head"]["sha"])
+        _put(lane, "fake-verifier-stdout", "\n@@ ".join(diff.split("\n@@ ", 2)[:2]) + "\n")
+    elif reading == "last-commit":
+        _last_commit_only(lane)
+    else:
+        _put(lane, "fake-verifier-cmd", _DIFF.replace("git diff", "git -c core.quotePath=false diff"))
+    result = lane.review_pr(1810)
+    if reading == "unquoted":
+        assert (result["verdict"], result["state"]) == ("PASS", "success")
+        assert lane.gateway.sent == ["pending", "success"]
+    else:
+        assert (result["verdict"], result["state"]) == ("FAILED", "error")
+        assert "未完整读取" in result["verifier"]["reason"]
+        assert lane.gateway.sent == ["pending", "error"]
+
+
+@pytest.mark.parametrize("bad_receipt", [
+    '{"image_id": null}', '{"container_id": 123}', '{"before": 123}', '"malformed JSON"',
+])
+def test_bad_verifier_receipt_publishes_terminal_error(lane, bad_receipt):
+    _important(lane)
+    _put(lane, "fake-verifier-receipt", bad_receipt)
+    result = lane.review_pr(1810)
+    assert (result["verdict"], result["state"], result["verifier"]["verdict"]) == ("FAILED", "error", "FAILED")
+    assert review._read(_run_folder(lane, result) / "outcome.json") == result
+    assert lane.gateway.sent == ["pending", "error"]
+
+
+def test_unexpected_verifier_exception_publishes_terminal_error(lane, monkeypatch):
+    _important(lane)
+
+    def broken_verifier(*_):
+        raise TypeError("bad verifier receipt")
+
+    monkeypatch.setattr(lane, "run_verifier", broken_verifier)
+    result = lane.review_pr(1810)
+    assert (result["verdict"], result["state"], result["verifier"]["reason"]) == (
+        "FAILED", "error", "bad verifier receipt")
+    assert review._read(_run_folder(lane, result) / "outcome.json") == result
+    assert lane.gateway.sent == ["pending", "error"]
 
 
 def _publish_stale(lane, monkeypatch):
@@ -255,4 +320,4 @@ def test_verifier_uses_different_family_and_a_readable_standalone_diff(lane, mon
                                  head=target.head_sha, names="[]", candidates_json="[]")
         assert "先单独执行一条命令 " + command in prompt and "不要接 &&、;、|" in prompt
         stdout = review._git(lane.source, *command.split()[1:]).decode()
-        assert covered_candidate_files(command, stdout, patch) == {f.header for f in patch.files}
+        assert covered_whole_patch_files(command, stdout, patch) == {f.identity for f in patch.files}

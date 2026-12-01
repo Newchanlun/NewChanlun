@@ -91,5 +91,16 @@ record = {**launch, "status": "completed", "sandbox": "docker-read-only", "exit_
           "after": {"head": launch["head_sha"], "branch": "HEAD", "status": ""}}
 if verifier:
     record["usage"] = {"input_tokens": 333, "commands": len(tool), "reported": True}
+elif (runs / "fake-finder-input-tokens").exists():
+    record["usage"] = {"input_tokens": int((runs / "fake-finder-input-tokens").read_text()),
+                       "commands": len(tool), "reported": True}
+override = runs / "fake-verifier-receipt"
+if verifier and override.exists():
+    mutation = json.loads(override.read_text())
+    if isinstance(mutation, str):
+        (folder / "receipt.tmp").write_text(mutation)
+        os.replace(folder / "receipt.tmp", folder / "receipt.json")
+        sys.exit(0)
+    record.update(mutation)
 (folder / "receipt.tmp").write_text(json.dumps(record))
 os.replace(folder / "receipt.tmp", folder / "receipt.json")
