@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessByStdio } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { accessSync, closeSync, constants, openSync, readFileSync, readSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
@@ -34,9 +35,9 @@ class DrainHelperClient {
   private buf = "";
   private readonly onDead: () => void;
 
-  constructor(onDead: () => void) {
+  constructor(pythonBin: string, onDead: () => void) {
     this.onDead = onDead;
-    this.child = spawn("python3", [HELPER, "serve"], { stdio: ["pipe", "pipe", "pipe"] });
+    this.child = spawn(pythonBin, [HELPER, "serve"], { stdio: ["pipe", "pipe", "pipe"] });
     this.child.stderr.on("data", (d) => { this.stderr += String(d); });
     this.child.stdout.on("data", (d) => {
       this.buf += String(d);
@@ -120,34 +121,76 @@ class DrainHelperClient {
     if (this.closed) return;
     this.closed = true;
     try { this.child.stdin.end(); } catch { /* 忽略已关闭管道 */ }
+    try { this.child.kill("SIGKILL"); } catch { /* 忽略已退出进程 */ }
   }
 }
 
-let sharedHelper: DrainHelperClient | null = null;
-let exitHookInstalled = false;
-function getHelper(): DrainHelperClient {
-  if (!sharedHelper) {
-    const client = new DrainHelperClient(() => { if (sharedHelper === client) sharedHelper = null; });
-    sharedHelper = client;
-    if (!exitHookInstalled) {
-      exitHookInstalled = true;
-      process.once("exit", () => { sharedHelper?.shutdown(); });
+/** 仅当 PATH 上首个可执行 python3 是原生二进制（非测试注入的 #!/bin/sh 替身）时复用常驻 helper。 */
+function resolveNativePython3(): string | null {
+  const pathEnv = process.env.PATH ?? "";
+  for (const dir of pathEnv.split(delimiter)) {
+    if (!dir) continue;
+    const candidate = join(dir, "python3");
+    try {
+      accessSync(candidate, constants.X_OK);
+    } catch {
+      continue;
+    }
+    const header = Buffer.alloc(2);
+    let fd: number | undefined;
+    try {
+      fd = openSync(candidate, "r");
+      const n = readSync(fd, header, 0, 2, 0);
+      // 跳过 #! 脚本替身（如 swarm-precheck / merge-source / swarm-planning 注入的伪 python3）
+      if (n === 2 && header[0] === 0x23 && header[1] === 0x21) return null;
+      return candidate;
+    } catch {
+      return null;
+    } finally {
+      if (fd !== undefined) {
+        try { closeSync(fd); } catch { /* 忽略 */ }
+      }
     }
   }
-  return sharedHelper;
+  return null;
+}
+
+let sharedHelper: { bin: string; client: DrainHelperClient } | null = null;
+let exitHookInstalled = false;
+function getHelper(): DrainHelperClient | null {
+  const pythonBin = resolveNativePython3();
+  if (!pythonBin) return null;
+  if (sharedHelper && sharedHelper.bin === pythonBin) return sharedHelper.client;
+  const client = new DrainHelperClient(pythonBin, () => {
+    if (sharedHelper?.client === client) sharedHelper = null;
+  });
+  sharedHelper = { bin: pythonBin, client };
+  if (!exitHookInstalled) {
+    exitHookInstalled = true;
+    process.once("exit", () => { sharedHelper?.client.shutdown(); });
+  }
+  return client;
 }
 
 export async function withLegacyAdmission<T>(action: () => T | Promise<T>, root = DRAIN_ROOT): Promise<T> {
-  return getHelper().run({ cmd: "hold", root }, action);
+  const helper = getHelper();
+  if (!helper) return withAdmission(action, [HELPER, "hold", "--root", root]);
+  return helper.run({ cmd: "hold", root }, action);
 }
 
 export async function withFrozenAdmission<T>(action: () => T | Promise<T>, o: { generation: number; control: string; controlMode?: "sh" | "ex"; root?: string }): Promise<T> {
   if (!Number.isSafeInteger(o.generation) || o.generation <= 0) throw new DrainFrozenError("冻结代次无效");
-  return getHelper().run({ cmd: "hold", root: o.root ?? DRAIN_ROOT, frozen_generation: o.generation, control: o.control, control_mode: o.controlMode ?? "sh" }, action);
+  const helper = getHelper();
+  if (!helper) {
+    return withAdmission(action, [HELPER, "hold", "--root", o.root ?? DRAIN_ROOT, "--frozen-generation", String(o.generation), "--control", o.control, "--control-mode", o.controlMode ?? "sh"]);
+  }
+  return helper.run({ cmd: "hold", root: o.root ?? DRAIN_ROOT, frozen_generation: o.generation, control: o.control, control_mode: o.controlMode ?? "sh" }, action);
 }
 
 export async function withFileLock<T>(path: string, action: () => T | Promise<T>, o: { nonblock?: boolean } = {}): Promise<T> {
-  return getHelper().run({ cmd: "lock", path, nonblock: Boolean(o.nonblock) }, action);
+  const helper = getHelper();
+  if (!helper) return withAdmission(action, [HELPER, "lock", "--path", path, ...(o.nonblock ? ["--nonblock"] : [])]);
+  return helper.run({ cmd: "lock", path, nonblock: Boolean(o.nonblock) }, action);
 }
 
 export async function withAdmission<T>(action: () => T | Promise<T>, args: string[]): Promise<T> {
