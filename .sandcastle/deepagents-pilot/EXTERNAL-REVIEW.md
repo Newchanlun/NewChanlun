@@ -56,9 +56,11 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节`（可选改进）和 `原本就有`（变更前已存在）。没有重要发现时直接 `PASS`，不启动第三个模型；有重要发现时合并去重，由异家族 `grok-4.7` 核实。各 worker 使用独立 checkout，裁决校验容器 ID 和 session ID 均存在且互不相同。至少一条成立才 `BLOCK`，全部不成立则 `PASS`；启动、证据或协议失败发 `error`。`outcome.json` 保存 `reviews`、`verifier` 和 `graded_round`，有效回执记录容器 ID；只有未派核实器的双 PASS 可以沿用。策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
 
-核实器须单独执行完整冻结范围的 `git diff`，不加路径限制、过滤或重定向，也不接 `&&`、`;`、`|`。每条重要发现涉及的文件按冻结 head 和 merge-base 查找：有 head 版本就读 head，仅旧侧存在就读 merge-base，虚构路径不要求读取。每条源码命令只读一个文件：首选 `git show <rev>:<path>`；改动文件有可见文本证据时也可用单路径冻结 diff。空文件和二进制必须用不带管道的 `git show`。若全量 diff 截断，可用单文件读取补足改动证据；已删除文本的旧侧显示冻结删除行也算。宿主比对时只载入冻结 head 中常规的 `.gitattributes`，兼容 Git 2.39.5。
+核实器须单独执行完整冻结范围的 `git diff`，不加路径限制、过滤或重定向，也不接 `&&`、`;`、`|`。每条重要发现的 `location` 和 `scenario` 涉及的文件都要查找：有冻结 head 版本就读 head，仅旧侧存在就读 merge-base，虚构路径不要求读取。每条源码命令只读一个文件，使用规范的仓库根相对路径，不带 `./` 前缀。首选 `git show <rev>:<path>`；改动文件有可见文本证据时也可用单路径冻结 diff。空文件（含被清空的文件）和二进制必须用不带管道的 `git show`。
 
-分级审查汇总在 `outcome.json` 的 `worker_digests` 中按槽位记录 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 的原始字节 SHA-256。恢复 `STALE` 时逐一核对摘要和重新裁决结果；缺少原摘要、文件增删、字节变动或符号链接都保留 `STALE`、不补发。
+若全量 diff 截断，可用单文件读取补足改动证据。用已删除的文本补证时，单独执行不带管道的 `git show <merge_base>:<path>`；输出须含该文件的一条非空删除行，不限长度。宿主比对时只载入冻结 head 中常规的 `.gitattributes`，兼容 Git 2.39.5。
+
+分级审查汇总在 `outcome.json` 的 `worker_digests` 中按槽位记录 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 的原始字节 SHA-256。首次汇总无法计算证据摘要时，省略 `worker_digests`，记录 `FAILED` 并发布 `error`。恢复 `STALE` 时逐一核对摘要和重新裁决结果；缺少原摘要、文件增删、字节变动或符号链接都保留 `STALE`、不补发。
 
 监督日志先打开再持久化派发；打开失败直接记启动失败并回收未派发的 checkout。轮询故障时有回执就重验，已派发但无回执则保持待收养。清理失败保留现场，不改写已验证的结论。STALE 恢复须逐项对比重验后的状态、裁决和完整证据（含 `FAILED` 的失败原因），不一致就保留 STALE、不补发。`review_sweep` 沿用同一裁决和入口额度闸。跨轮历史、增量 diff 和四轮收敛留给 Slice 3B；PR 评论与巡检增强留给 Slice 4。
 

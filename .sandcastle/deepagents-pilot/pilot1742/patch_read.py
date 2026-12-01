@@ -583,13 +583,14 @@ def _leading_diff(output: str) -> list[str]:
 @dataclass(frozen=True)
 class FrozenFile:
     """冻结补丁里的一个文件。`path` 保留发现者从 `+++` 取得的路径；没有文本头的改名另记 `renamed_to`。
-    `evidence` 是该文件的证据行，`added` 是其中由 `+` 加入 head 的行。"""
+    `evidence` 是该文件的证据行，`added` 是其中由 `+` 加入 head 的行；`removed` 不受证据行长度限制。"""
     header: str
     path: str | None
     evidence: frozenset[str]
     added: frozenset[str]
     old_path: str | None = None
     renamed_to: str | None = None
+    removed: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -650,7 +651,8 @@ class FrozenPatch:
         files = tuple(FrozenFile(file.header, file.path,
                                  frozenset({t for _, t in file.changes if len(t) >= least} if changed else {file.header}),
                                  frozenset({t for sign, t in file.changes if sign == "+" and len(t) >= least}),
-                                 file.old_path, file.renamed_to) for file in split)
+                                 file.old_path, file.renamed_to,
+                                 frozenset(t for sign, t in file.changes if sign == "-")) for file in split)
         return cls(head_sha, merge_base_sha, base_sha, files)
 
     @property
@@ -738,10 +740,7 @@ def requests_whole_candidate_patch(command: str, patch: FrozenPatch) -> bool:
 
 
 def _source_path(path: str) -> str | None:
-    if path.startswith("/") or ".." in path.split("/"):
-        return None
-    normalized = posixpath.normpath(path) if path.startswith("./") else path
-    return normalized if normalized not in ("", ".") else None
+    return None if any(part in ("", ".", "..") for part in path.split("/")) else path
 
 
 def _source_lines(output: str, *, diff: bool = False) -> set[str]:
@@ -767,11 +766,14 @@ def _file_matches(file: FrozenFile, path: str) -> bool:
 
 
 def reads_candidate_source(command: str, output: str, patch: FrozenPatch, target_path: str,
-                           blob_lines: frozenset[str] | None, *, deleted: bool = False) -> bool:
+                           blob_lines: frozenset[str] | None, *, deleted: bool = False,
+                           standalone_show: bool = False) -> bool:
     """核实一条命令是否直接读了指定冻结文件，而不只是读过全量补丁。"""
     if (read := _verifier_git(command)) is None:
         return False
     cmd, e, call = read
+    if standalone_show and (call.subcommand != "show" or cmd.op in _PIPE):
+        return False
     revisions = _Revisions(patch.head_sha, patch.merge_base_sha, patch.base_sha)
     if call.subcommand == "show":
         # blob 读取不需要输出选项；仅允许不会改变对象来源的全局选项。
@@ -782,14 +784,14 @@ def reads_candidate_source(command: str, output: str, patch: FrozenPatch, target
         if not colon or _source_path(raw_path) != target_path or revisions.kind(rev) != ("merge-base" if deleted else "head"):
             return False
         return bool(blob_lines & _source_lines(output)) if blob_lines else cmd.op not in _PIPE
-    if blob_lines is None or not _frozen_diff(e, call, revisions) or "--" not in call.rest:
+    if not blob_lines or not _frozen_diff(e, call, revisions) or "--" not in call.rest:
         return False
     pathspec = call.rest[call.rest.index("--") + 1:]
     if len(pathspec) != 1:
         return False
     raw = pathspec[0]
     if raw != f":(literal){target_path}" and (
-        raw.startswith(":") or any(c in raw for c in "*?[\\") or raw.removeprefix("./") != target_path
+        raw.startswith((":", "./")) or any(c in raw for c in "*?[\\") or raw != target_path
     ):
         return False
     visible = _source_lines(output, diff=True)
@@ -800,8 +802,7 @@ def reads_candidate_source(command: str, output: str, patch: FrozenPatch, target
 def shows_deleted_patch_content(output: str, patch: FrozenPatch, path: str) -> bool:
     """已核验旧侧文件的直接读取后，只认该文件冻结删除行的正文。"""
     visible = _source_lines(output)
-    return any((file.evidence - {file.header}) & visible for file in patch.files
-               if file.path is None and file.old_path == path)
+    return any(file.removed & visible for file in patch.files if file.path is None and file.old_path == path)
 
 
 def _patch_read(command: str, head_sha: str, merge_base_sha: str, base_sha: str) -> _Read | None:

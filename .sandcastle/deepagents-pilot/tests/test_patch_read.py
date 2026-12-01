@@ -5,6 +5,7 @@ from pilot1742.patch_read import (
     reads_candidate_patch,
     reads_candidate_source,
     requests_whole_candidate_patch,
+    shows_deleted_patch_content,
 )
 
 BASE = "a" * 40
@@ -75,9 +76,8 @@ SHOW = f"git show {HEAD}:a.py"
 @pytest.mark.parametrize(("command", "output"), [
     (SHOW, EVIDENCE[1:]),
     (SHOW + " | nl -ba | sed -n '1,2p'", "   1\t" + EVIDENCE[1:]),
-    (SHOW.replace(":a.py", ":./a.py"), EVIDENCE[1:]),
+    ("git show HEAD:a.py", EVIDENCE[1:]),
     (DIFF + " -- a.py", OUTPUT),
-    (DIFF + " -- './a.py' | grep -n candidate", "5:" + EVIDENCE),
     (DIFF + " -- ':(literal)a.py'", OUTPUT),
 ])
 def test_accepts_single_frozen_file_and_matching_content(command, output):
@@ -97,6 +97,17 @@ def test_accepts_single_frozen_file_and_matching_content(command, output):
 ])
 def test_rejects_other_files_or_ambiguous_sources_even_with_the_right_line(command):
     assert not reads_candidate_source(command, OUTPUT, PATCH, "a.py", BLOB)
+
+
+@pytest.mark.parametrize(("command", "path"), [
+    ("git show HEAD:./a.py", "a.py"),
+    ("git show HEAD:dir/../a.py", "a.py"),
+    ("git show HEAD:dir/./a.py", "dir/./a.py"),
+    ("git show HEAD:dir//a.py", "dir//a.py"),
+    (DIFF + " -- ./a.py", "a.py"),
+])
+def test_source_requires_canonical_root_relative_paths(command, path):
+    assert not reads_candidate_source(command, EVIDENCE[1:], PATCH, path, BLOB)
 
 
 def test_show_must_run_without_a_preliminary_command():
@@ -135,6 +146,25 @@ def test_empty_or_binary_source_needs_a_standalone_git_show(path, lines, metadat
     assert reads_candidate_source(show, "", patch, path, lines)
     assert not reads_candidate_source(show + " | nl", "", patch, path, lines)
     assert not reads_candidate_source(DIFF + f" -- {path}", output, patch, path, lines)
+
+
+def test_emptied_existing_file_needs_a_standalone_git_show():
+    path = "emptied.txt"
+    output = ("diff --git a/emptied.txt b/emptied.txt\n--- a/emptied.txt\n+++ b/emptied.txt\n"
+              "@@ -1 +0,0 @@\n-previous nonempty content\n")
+    patch = FrozenPatch.from_diff(HEAD, BASE, TIP, output)
+    assert not reads_candidate_source(DIFF + " -- emptied.txt", output, patch, path, frozenset())
+    assert not reads_candidate_source("git show HEAD:emptied.txt | nl", "", patch, path, frozenset())
+    assert reads_candidate_source("git show HEAD:emptied.txt", "", patch, path, frozenset())
+
+
+def test_deleted_blob_uses_its_own_short_lines_without_changing_finder_evidence():
+    deletion = "diff --git a/flag.txt b/flag.txt\n--- a/flag.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-true\n"
+    patch = FrozenPatch.from_diff(HEAD, BASE, TIP, OUTPUT + deletion)
+    assert shows_deleted_patch_content("true\n", patch, "flag.txt")
+    assert not shows_deleted_patch_content("false\n", patch, "flag.txt")
+    assert not shows_deleted_patch_content("true\n", patch, "a.py")
+    assert not reads_candidate_patch(DIFF, deletion, patch)
 
 
 def test_pure_rename_decodes_both_paths_but_metadata_is_not_text_source():

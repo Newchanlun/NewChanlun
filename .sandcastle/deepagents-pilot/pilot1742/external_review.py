@@ -544,8 +544,9 @@ def _blob_mentions(location: str, longest_first: Sequence[str]) -> list[tuple[in
     return sorted(mentions)
 
 
-def _resolve_finding_paths(source: Path, merge_base: str, head: str, locations: Sequence[str]) -> list[tuple[str, bool]]:
-    """按冻结树解析候选位置；旧侧仅在 head 已无该 blob 时使用。"""
+def _resolve_finding_paths(source: Path, merge_base: str, head: str, locations: Sequence[str], *,
+                           scenarios: Sequence[str] = ()) -> list[tuple[str, bool]]:
+    """按冻结树解析候选位置和失效场景；旧侧仅在 head 已无该 blob 时使用。"""
     head_blobs, base_blobs = _tree_blobs(source, head), _tree_blobs(source, merge_base)
     all_blobs = head_blobs | base_blobs
     longest_first = sorted(all_blobs, key=lambda path: (-len(path), path))
@@ -553,17 +554,19 @@ def _resolve_finding_paths(source: Path, merge_base: str, head: str, locations: 
                    merge_base, head)
     changed_blobs = {os.fsdecode(path) for path in changed.split(b"\0")[:-1]} & all_blobs
 
-    def resolve(fragment: str) -> str | None:
+    def resolve(fragment: str, allow_bare_suffix: bool) -> str | None:
         candidates = [path for cand in _location_candidates(fragment)
                       for path in ((cand, cand[2:]) if cand.startswith(("a/", "b/")) else (cand,))]
         for path in candidates:
             if path in all_blobs:
                 return path
-        matches = {p for p in changed_blobs for suffix in candidates if p.endswith("/" + suffix)}
+        suffixes = [p for p in candidates if allow_bare_suffix or "/" in p or "." in p]
+        matches = {p for p in changed_blobs for suffix in suffixes if p.endswith("/" + suffix)}
         return next(iter(matches)) if len(matches) == 1 else None
 
     required: dict[str, None] = {}
-    for location in locations:
+    for i, location in enumerate((*locations, *scenarios)):
+        allow_bare_suffix = i < len(locations)
         remaining = []
         cursor = 0
         for start, end, path in _blob_mentions(location, longest_first):
@@ -573,11 +576,11 @@ def _resolve_finding_paths(source: Path, merge_base: str, head: str, locations: 
         remaining.append(location[cursor:])
         for text in remaining:
             for fragment in _LOCATION_SPLIT.split(text):
-                if (resolved := resolve(fragment)) is not None:
+                if (resolved := resolve(fragment, allow_bare_suffix)) is not None:
                     required[resolved] = None
                 else:
                     for token in fragment.split():
-                        if (resolved := resolve(token)) is not None:
+                        if (resolved := resolve(token, allow_bare_suffix)) is not None:
                             required[resolved] = None
     return [(path, path not in head_blobs) for path in required]
 
@@ -587,7 +590,7 @@ def _required_sources(
 ) -> list[tuple[str, bool, frozenset[str] | None]]:
     required = []
     for path, deleted in _resolve_finding_paths(source, target.merge_base_sha, target.head_sha,
-                                                [f.location for f in important]):
+                                                [f.location for f in important], scenarios=[f.scenario for f in important]):
         revision = target.merge_base_sha if deleted else target.head_sha
         blob = _git(source, "cat-file", "blob", f"{revision}:{path}")
         lines = None if b"\x00" in blob else frozenset(
@@ -684,7 +687,9 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                                 command, output, patch, path, lines, deleted=deleted,
                             ):
                                 read_sources.add(path)
-                                if deleted and not patch_evidence_seen:
+                                if deleted and not patch_evidence_seen and reads_candidate_source(
+                                    command, output, patch, path, lines, deleted=True, standalone_show=True,
+                                ):
                                     patch_evidence_seen = shows_deleted_patch_content(output, patch, path)
         if not turn_completed:
             return failed("stdout 缺少重连后 turn.completed")
@@ -1456,7 +1461,13 @@ class ExternalReview:
                 if verifier is None and (worker / "launch.json").exists():
                     verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, "核实器派发与本轮发现不符")
                 verdict, state, decision, failure = _adjudicate_round(outcomes, verifier)
-                digests = self._worker_digests(folder) if _graded_contract(target) else None
+                try:
+                    digests = self._worker_digests(folder) if _graded_contract(target) else None
+                except (OSError, IdentityError) as error:
+                    verdict, state, decision = "FAILED", "error", None
+                    if failure is None:
+                        failure = f"工蜂证据不可摘要或不是常规文件：{error}"
+                    digests = None
                 result = {"run_id": target.run_id, "verdict": verdict, "state": state,
                           "target": asdict(target), **_round_evidence(outcomes, verifier, decision, failure, digests)}
                 _save(folder / "outcome.json", result)

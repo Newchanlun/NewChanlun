@@ -61,14 +61,14 @@ def blob_paths(rev):
 
 
 def source_scripts(candidates):
-    """按测试位置生成真实 Git 读取，不借生产解析器决定预期。"""
+    """按测试发现生成真实 Git 读取，不借生产解析器决定预期。"""
     base, head = launch["merge_base_sha"], launch["head_sha"]
     head_paths = blob_paths(head)
     paths = head_paths | blob_paths(base)
     changed = {os.fsdecode(p) for p in git_paths("diff", "--name-only", "-z", base, head)} & paths
     found = set()
-    for candidate in candidates:
-        remaining = candidate["location"]
+    fields = ((field, candidate[field]) for candidate in candidates for field in ("location", "scenario"))
+    for field, remaining in fields:
         for path in sorted(paths, key=lambda p: (-len(p), p)):
             boundary = r"[A-Za-z0-9_./\\-]"
             remaining, count = re.subn(rf"(?<!{boundary})(?:/review/|\./|[ab]/)?{re.escape(path)}"
@@ -81,7 +81,7 @@ def source_scripts(candidates):
             matches = {p for p in changed if p.endswith("/" + suffix)}
             if suffix in paths:
                 found.add(suffix)
-            elif len(matches) == 1:
+            elif len(matches) == 1 and (field == "location" or "/" in suffix or "." in suffix):
                 found.update(matches)
     return ["git show " + shlex.quote(f"{head if path in head_paths else base}:{path}") for path in sorted(found)]
 
