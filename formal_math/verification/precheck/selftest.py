@@ -1618,7 +1618,7 @@ else:
     raise AssertionError("nonstd HEAD symlink accepted as detached HEAD")
 g["git"] = real_git
 g["os"].lstat = real_lstat
-import ctypes, fcntl, signal, subprocess, tempfile, time
+import ctypes, fcntl, shlex, signal, subprocess, tempfile, time
 try:
     ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)
 except Exception:
@@ -1858,7 +1858,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     return [(self.fd, g["select"].POLLOUT)]
             g["select"].poll = lambda: FillingPoller()
             t2 = time.monotonic()
-            err_write = m["write_bounded_fd"](w_t, b"q" * 8192, t2 + 0.05)
+            err_write = m["write_bounded_fd"](w_t, b"q" * 8192, deadline=t2 + 0.05)
             assert isinstance(err_write, OSError) and err_write.errno == _errno.ETIMEDOUT and time.monotonic() - t2 < 0.5, (
                 f"TOCTOU blocking write not interrupted by SIGALRM: {err_write!r}"
             )
@@ -2013,11 +2013,165 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 p_tc.wait()
             p_tc.stdout.close()
             p_tc.stderr.close()
+
+        # 9d) kill_process_group must bound proc.wait() with KILL_WAIT_TIMEOUT_SEC (D-state uninterruptible I/O) and restore sigmask.
+        orig_kill_wait = g["KILL_WAIT_TIMEOUT_SEC"]
+        g["KILL_WAIT_TIMEOUT_SEC"] = 0.15
+        try:
+            class FakeDStateProc:
+                pid = 99999999
+                def __init__(self):
+                    self.seen_timeout = None
+                def kill(self):
+                    pass
+                def wait(self, timeout=None):
+                    self.seen_timeout = timeout
+                    if timeout is None:
+                        raise AssertionError("kill_process_group called unbounded proc.wait()")
+                    raise subprocess.TimeoutExpired(["fake"], timeout)
+            fake_d = FakeDStateProc()
+            g["ACTIVE_PROCS"].add(fake_d)
+            m["kill_process_group"](fake_d)
+            assert fake_d.seen_timeout == 0.15, f"unexpected kill_process_group wait timeout: {fake_d.seen_timeout}"
+            assert fake_d not in g["ACTIVE_PROCS"], "fake_d remained in ACTIVE_PROCS after bounded wait"
+            assert signal.SIGTERM not in signal.pthread_sigmask(signal.SIG_BLOCK, set()), "SIGTERM remained blocked"
+        finally:
+            g["KILL_WAIT_TIMEOUT_SEC"] = orig_kill_wait
+
+        # 10a) Non-zero git() exit with detached background descendant (closed stdio) must still kill the process group.
+        pid_bg_git = os.path.join(pg_dir, "bg-git.pid")
+        bg_grandchild = (
+            f"import os, time; os.close(0); os.close(1); os.close(2); "
+            f"f = open({pid_bg_git!r}, 'w'); f.write(str(os.getpid())); f.flush(); f.close(); time.sleep(30)"
+        )
+        bg_sh = (
+            f"{shlex.quote(sys.executable)} -I -c {shlex.quote(bg_grandchild)} </dev/null >/dev/null 2>&1 & "
+            f"i=0; while [ ! -s {shlex.quote(pid_bg_git)} ] && [ $i -lt 100 ]; do sleep 0.02; i=$((i+1)); done; exit 2"
+        )
+        g["git_argv"] = lambda *a, **kw: ([b"/bin/sh", b"-c", bg_sh.encode("ascii")], True)
+        try:
+            m["git"](None, b"--version")
+        except m["Fault"] as f:
+            assert f.args[0] == "GIT", f"unexpected fault for nonzero git with bg child: {f.args}"
+        else:
+            raise AssertionError("nonzero git exit unexpectedly succeeded")
+        wait_dead(pid_bg_git, "git-nonzero-bg-descendant")
+
+        # 10b) Non-zero CatFileStream.close(check_eof=True) exit with detached background descendant must also kill the process group.
+        pid_bg_cf = os.path.join(pg_dir, "bg-cf.pid")
+        bg_cf_child = (
+            f"import os, time; os.close(0); os.close(1); os.close(2); "
+            f"f = open({pid_bg_cf!r}, 'w'); f.write(str(os.getpid())); f.flush(); f.close(); time.sleep(30)"
+        )
+        bg_cf_parent = (
+            "import os, subprocess, sys, time\\n"
+            "line = sys.stdin.buffer.readline().strip()\\n"
+            "sys.stdout.buffer.write(line + b' commit 10' + bytes([10])); sys.stdout.buffer.flush()\\n"
+            f"subprocess.Popen([sys.executable, '-I', '-c', {bg_cf_child!r}], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\\n"
+            "for _ in range(100):\\n"
+            f"    if os.path.exists({pid_bg_cf!r}) and open({pid_bg_cf!r}).read().strip().isdigit(): break\\n"
+            "    time.sleep(0.02)\\n"
+            "sys.exit(2)"
+        )
+        g["git_argv"] = lambda *a, **kw: ([os.fsencode(sys.executable), b"-I", b"-c", bg_cf_parent.encode("ascii")], True)
+        stream = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
+        try:
+            got_meta = stream.query([want])
+            assert got_meta == {want: (b"commit", 10)}, f"unexpected mock meta for bg_cf: {got_meta}"
+            try:
+                stream.close(check_eof=True)
+            except m["Fault"] as f:
+                assert f.args[0] == "GIT", f"unexpected fault for nonzero cat-file close: {f.args}"
+            else:
+                raise AssertionError("nonzero cat-file close unexpectedly succeeded")
+        finally:
+            stream.close(check_eof=False)
+        wait_dead(pid_bg_cf, "cat-file-nonzero-bg-descendant")
+
+        # 11a) Mid-stream pipe backpressure must emit complete records only (zero truncated lines) and cap record length <= 4096.
+        huge_rec = m["format_record"](b"RED", "PATH_GRAMMAR", b"formal_math/" + b"x" * 10000, "m" * 2000)
+        assert len(huge_rec) <= 4096 and huge_rec.endswith(b"\\n"), f"record exceeded PIPE_BUF or missing LF: {len(huge_rec)}"
+        r_bp, w_bp = os.pipe()
+        try:
+            fl = fcntl.fcntl(w_bp, fcntl.F_GETFL)
+            fcntl.fcntl(w_bp, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+            filler = 0
+            try:
+                while True:
+                    filler += os.write(w_bp, b"P" * 4096)
+            except BlockingIOError:
+                pass
+            fcntl.fcntl(w_bp, fcntl.F_SETFL, fl)
+            # Free 5000 bytes (> 1 PIPE_BUF page, < 2 pages) so multiple records fit before hitting backpressure.
+            drained = os.read(r_bp, 5000)
+            remain_filler = filler - len(drained)
+            emitted_ok = 0
+            hit_err = None
+            for i in range(20):
+                obj = b"formal_math/Chan/Thm/" + b"a" * 800 + (f"_{i:02d}.lean").encode("ascii")
+                err = m["emit"](w_bp, b"RED", "PATH_SCOPE", obj, "bad", idle_timeout=0.05)
+                if err is not None:
+                    hit_err = err
+                    break
+                emitted_ok += 1
+            assert emitted_ok >= 1 and hit_err is not None, (emitted_ok, hit_err)
+            os.close(w_bp)
+            w_bp = None
+            chunks = []
+            while True:
+                blk = os.read(r_bp, 65536)
+                if not blk:
+                    break
+                chunks.append(blk)
+            payload = b"".join(chunks)[remain_filler:]
+            assert payload.endswith(b"\\n"), f"truncated line without trailing LF: {payload[-40:]!r}"
+            lines = payload.splitlines()
+            assert len(lines) == emitted_ok, f"partial line leaked: {len(lines)} vs {emitted_ok}"
+            for ln in lines:
+                assert ln.startswith(b"PRECHECK RED PATH_SCOPE ") and ln.endswith(b" bad"), f"malformed line: {ln!r}"
+        finally:
+            os.close(r_bp)
+            if w_bp is not None:
+                os.close(w_bp)
+
+        # 11b) Steady writable stdout emitting many red lines beyond STDOUT_WRITE_TIMEOUT_SEC total wall time must NOT drop trailing lines.
+        r_st, w_st = os.pipe()
+        orig_out_timeout = g["STDOUT_WRITE_TIMEOUT_SEC"]
+        orig_check = g["check"]
+        orig_write = g["os"].write
+        orig_open_std = g["open_std_fd"]
+        try:
+            g["STDOUT_WRITE_TIMEOUT_SEC"] = 0.2
+            g["open_std_fd"] = lambda fd: w_st if fd == 1 else orig_open_std(fd)
+            def fake_check(repo_a, base_a, head_a, br_a, app_a, red_cb):
+                for i in range(6):
+                    red_cb("PATH_SCOPE", f"formal_math/Chan/Thm/F{i}.lean".encode("ascii"), "bad")
+                return want, b"proof"
+            def slow_writable_write(fd, buf):
+                if fd == w_st:
+                    time.sleep(0.055)
+                return orig_write(fd, buf)
+            g["check"] = fake_check
+            g["os"].write = slow_writable_write
+            rc_st = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
+            assert rc_st == 1, f"expected rc=1 for steady reds, got {rc_st}"
+            os.close(w_st)
+            w_st = None
+            out_data = os.read(r_st, 65536)
+            assert len(out_data.splitlines()) == 6, f"dropped red lines on steady writable stdout: {len(out_data.splitlines())}"
+        finally:
+            g["STDOUT_WRITE_TIMEOUT_SEC"] = orig_out_timeout
+            g["check"] = orig_check
+            g["os"].write = orig_write
+            g["open_std_fd"] = orig_open_std
+            os.close(r_st)
+            if w_st is not None:
+                os.close(w_st)
     finally:
         g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
 """
-    got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink], py=("-c", case_probe), timeout=20)
-    results.append(("R57/R58/R59/R62/R63/R64/R65/R66 大小写不敏感、TOCTOU 满 stderr、CLI 退 2、SIGTERM 窗口/锁/超时重叠清理",
+    got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink], py=("-c", case_probe), timeout=25)
+    results.append(("R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行",
                     got_case[0] == 0, got_case))
     expect_green("R57 精确大小写松散引用 refs/heads/Release 正常放行",
                  run(script, [r, base, "refs/heads/Release", "proof/x"]), green)
@@ -2547,7 +2701,7 @@ MUTANTS = [
     ("R43 转发 Git 标准错误改用 sys.stderr.buffer 导致断管退 120",
      '    cap = time.monotonic() + STDERR_FORWARD_TIMEOUT_SEC\n'
      '    limit = cap if deadline is None else min(deadline, cap)\n'
-     '    write_bounded_fd(ERR_FD, data, limit)',
+     '    write_bounded_fd(ERR_FD, data, deadline=limit)',
      '    try:\n'
      '        sys.stderr.buffer.write(data)\n'
      '        sys.stderr.buffer.flush()\n'
@@ -2558,7 +2712,7 @@ MUTANTS = [
      '        return\n'
      '    cap = time.monotonic() + STDERR_FORWARD_TIMEOUT_SEC\n'
      '    limit = cap if deadline is None else min(deadline, cap)\n'
-     '    write_bounded_fd(ERR_FD, data, limit)',
+     '    write_bounded_fd(ERR_FD, data, deadline=limit)',
      '    if not data:\n'
      '        return\n'
      '    try:\n'
@@ -2588,6 +2742,15 @@ MUTANTS = [
      '            except OSError:\n'
      '                pass\n'
      '        raise\n'
+     '    if limited and proc.returncode == 1:\n'
+     '        kill_process_group(proc)\n'
+     '        forward_stderr(err, deadline=deadline)\n'
+     '        raise Fault("GIT", args[0], "Git 或 prlimit 退出 1")\n'
+     '    rc = 1 if limited and 1 in ok and proc.returncode == 42 else proc.returncode\n'
+     '    if rc not in ok:\n'
+     '        kill_process_group(proc)\n'
+     '        forward_stderr(err, deadline=deadline)\n'
+     '        raise Fault("GIT", args[0], "git 退出 %d" % proc.returncode)\n'
      '    ACTIVE_PROCS.discard(proc)\n'
      '    forward_stderr(err, deadline=deadline)',
      '    proc = spawn_process(argv, stderr=subprocess.PIPE if capture_err else None)\n'
@@ -2596,8 +2759,19 @@ MUTANTS = [
      '    except subprocess.TimeoutExpired:\n'
      '        kill_process_group(proc)\n'
      '        raise Fault("GIT", args[0], "git 执行超时")\n'
-     '    ACTIVE_PROCS.discard(proc)\n'
      '    err = err or b""\n'
+     '    if limited and proc.returncode == 1:\n'
+     '        kill_process_group(proc)\n'
+     '        if capture_err:\n'
+     '            forward_stderr(err, deadline=deadline)\n'
+     '        raise Fault("GIT", args[0], "Git 或 prlimit 退出 1")\n'
+     '    rc = 1 if limited and 1 in ok and proc.returncode == 42 else proc.returncode\n'
+     '    if rc not in ok:\n'
+     '        kill_process_group(proc)\n'
+     '        if capture_err:\n'
+     '            forward_stderr(err, deadline=deadline)\n'
+     '        raise Fault("GIT", args[0], "git 退出 %d" % proc.returncode)\n'
+     '    ACTIVE_PROCS.discard(proc)\n'
      '    if capture_err:\n'
      '        forward_stderr(err, deadline=deadline)'),
     ("R43 旧版 HEAD 回退只认带空格的 ref: 漏掉无空格与制表符",
@@ -2738,7 +2912,7 @@ MUTANTS = [
      '                    raise Fault("GIT", b"cat-file", "cat-file 退出等待超时")\n',
      '                rc = proc.wait()\n'),
     ("R64 forward_stderr 阻塞写入满管道导致超时失效",
-     '    write_bounded_fd(ERR_FD, data, limit)\n',
+     '    write_bounded_fd(ERR_FD, data, deadline=limit)\n',
      '    try:\n        while data:\n            data = data[os.write(ERR_FD, data):]\n    except OSError:\n        pass\n'),
     ("R64 main 未注册 SIGTERM 清理处理器导致外部取消时残留 Git 进程组",
      '            if prev != signal.SIG_IGN:\n'
@@ -2746,12 +2920,12 @@ MUTANTS = [
      '                old_handlers[sig] = prev\n',
      '            pass\n'),
     ("R65 main 写最终 FAULT 行未使用有界写导致满 stderr 管道阻塞",
-     '        emit(ERR_FD, b"FAULT", *fault, limit=time.monotonic() + STDERR_FORWARD_TIMEOUT_SEC)\n',
+     '        emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC)\n',
      '        emit(ERR_FD, b"FAULT", *fault)\n'),
     ("R65 write_bounded_fd 去掉 SIGALRM 定时中断导致 poll 后 TOCTOU 写满阻塞",
-     '                signal.setitimer(itimer, max(0.001, rem))\n'
-     '                armed = True\n',
-     '                armed = False\n'),
+     '                if armed:\n'
+     '                    signal.setitimer(itimer, max(0.001, write_rem))\n',
+     '                pass\n'),
     ("R65 spawn_process 启动与登记期间未屏蔽取消信号导致刚启动进程组残留",
      '            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n'
      '        except (AttributeError, OSError):\n'
@@ -2762,22 +2936,54 @@ MUTANTS = [
      '            old_mask = None\n'
      '    preexec ='),
     ("R66 git 超时清理被 SIGTERM 打断时 finally 无条件注销导致进程组残留",
-     '        raise\n    ACTIVE_PROCS.discard(proc)\n    forward_stderr(err, deadline=deadline)\n',
-     '        raise\n    finally:\n        ACTIVE_PROCS.discard(proc)\n    forward_stderr(err, deadline=deadline)\n'),
+     '        raise\n    if limited and proc.returncode == 1:\n',
+     '        raise\n    finally:\n        ACTIVE_PROCS.discard(proc)\n    if limited and proc.returncode == 1:\n'),
     ("R66 Windows 缺少 select.poll 时写 FAULT 抛 AttributeError 误退 1",
      '    poll_fn = getattr(select, "poll", None)\n    if poll_fn is None:\n',
      '    poll_fn = select.poll\n    if False:\n'),
-    ("R66 stdout 输出未设整批有界时限导致满管道阻塞",
-     '        out_limit = time.monotonic() + STDOUT_WRITE_TIMEOUT_SEC\n'
+    ("R66 stdout 输出未设无进展有界时限导致满管道阻塞",
      '        for code, obj, msg in sorted(reds):\n'
-     '            if emit(OUT_FD, b"RED", code, obj, msg, limit=out_limit) is not None:\n'
+     '            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n'
      '                break\n'
      '        if fault is None and not reds:\n'
-     '            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"), limit=out_limit)\n',
+     '            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n'
+     '                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC)\n',
      '        for code, obj, msg in sorted(reds):\n'
      '            emit(OUT_FD, b"RED", code, obj, msg)\n'
      '        if fault is None and not reds:\n'
      '            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))\n'),
+    ("R67 kill_process_group 回收等待 proc.wait 未设超时上限导致不可中断 I/O 挂起",
+     '        try:\n            proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n        except (OSError, subprocess.TimeoutExpired):\n            pass\n',
+     '        try:\n            proc.wait()\n        except OSError:\n            pass\n'),
+    ("R67 git 异常退出前过早注销进程组导致脱离管道的后台后代残留",
+     '    if rc not in ok:\n        kill_process_group(proc)\n        forward_stderr(err, deadline=deadline)\n        raise Fault("GIT", args[0], "git 退出 %d" % proc.returncode)\n',
+     '    if rc not in ok:\n        ACTIVE_PROCS.discard(proc)\n        forward_stderr(err, deadline=deadline)\n        raise Fault("GIT", args[0], "git 退出 %d" % proc.returncode)\n'),
+    ("R67 CatFileStream 异常退出前过早置 clean 导致后台后代残留",
+     '                if rc != 0:\n                    raise Fault("GIT", b"cat-file", "git 退出 %d" % rc)\n'
+     '                if tail:\n                    raise Fault("GIT", b"cat-file", "cat-file 输出有多余字节")\n'
+     '                clean = True\n                ACTIVE_PROCS.discard(proc)\n',
+     '                clean = True\n                ACTIVE_PROCS.discard(proc)\n'
+     '                if rc != 0:\n                    raise Fault("GIT", b"cat-file", "git 退出 %d" % rc)\n'
+     '                if tail:\n                    raise Fault("GIT", b"cat-file", "cat-file 输出有多余字节")\n'),
+    ("R67 emit 拆成多段写入导致管道中途背压留下半截残行",
+     '    record = format_record(kind, code, obj, msg)\n'
+     '    if idle_timeout is not None:\n'
+     '        return write_bounded_fd(fd, record, idle_timeout=idle_timeout)\n',
+     '    record = format_record(kind, code, obj, msg)\n'
+     '    if idle_timeout is not None:\n'
+     '        for pos in range(0, len(record), 200):\n'
+     '            err = write_bounded_fd(fd, record[pos:pos + 200], idle_timeout=idle_timeout)\n'
+     '            if err is not None:\n'
+     '                return err\n'
+     '        return None\n'),
+    ("R67 stdout 红行共用固定墙钟上限导致持续可写时静默丢弃余下红行",
+     '        for code, obj, msg in sorted(reds):\n'
+     '            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n'
+     '                break\n',
+     '        out_lim = time.monotonic() + STDOUT_WRITE_TIMEOUT_SEC\n'
+     '        for code, obj, msg in sorted(reds):\n'
+     '            if write_bounded_fd(OUT_FD, format_record(b"RED", code, obj, msg), deadline=out_lim) is not None:\n'
+     '                break\n'),
     ("R63 resolve_git_dir 仍以递归 symbolic-ref 探测仓库导致 HEAD 指向 FIFO 时阻塞",
      '    # 零输入 cat-file --batch-check 核验仓库目录与 HEAD 语法，且不递归解引用 HEAD 目标（跨 Git 2.30+ 均不触碰目标引用）。\n'
      '    git(gitdir, b"cat-file", b"--batch-check")\n',
