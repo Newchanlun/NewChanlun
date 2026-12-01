@@ -494,33 +494,46 @@ CASES = [
      for p in TRUSTED_LIST]
 
 
-def run(script, argv, env=RUN_ENV, py=(), **kw):
-    kw = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "timeout": 30, **kw}
-    timeout = kw.pop("timeout")
-    p = subprocess.Popen([sys.executable, "-I", *py, script, *argv], env=env,
-                         start_new_session=True, **kw)
-    try:
-        stdout, stderr = p.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
+def _ensure_reapable_sigchld():
+    chld = getattr(signal, "SIGCHLD", None)
+    if chld is not None:
         try:
-            os.killpg(p.pid, signal.SIGTERM)
-        except OSError:
+            if signal.getsignal(chld) == signal.SIG_IGN:
+                signal.signal(chld, signal.SIG_DFL)
+        except (OSError, ValueError):
+            pass
+
+
+def _terminate_owned_group(p):
+    """在发送首个进程组信号前先以 waitid(WNOWAIT) 核验子进程归属；遇 ECHILD 绝不向可能复用的 PGID 发信号。"""
+    has_waitid = hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT")
+    if p.returncode is None:
+        owned = True
+        exited = False
+        if has_waitid:
             try:
-                p.terminate()
+                exited = os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None
+            except ChildProcessError:
+                owned = False
+        if owned and not exited:
+            try:
+                os.killpg(p.pid, signal.SIGTERM)
             except OSError:
-                pass
-        reap_lost = False
-        if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
-            grace_end = time.monotonic() + 1.0
-            while time.monotonic() < grace_end:
                 try:
-                    if os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None:
+                    p.terminate()
+                except OSError:
+                    pass
+            if has_waitid:
+                grace_end = time.monotonic() + 1.0
+                while time.monotonic() < grace_end:
+                    try:
+                        if os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None:
+                            break
+                    except ChildProcessError:
+                        owned = False
                         break
-                except ChildProcessError:
-                    reap_lost = True
-                    break
-                time.sleep(0.01)
-        if p.returncode is None and not reap_lost:
+                    time.sleep(0.01)
+        if owned and p.returncode is None:
             try:
                 os.killpg(p.pid, signal.SIGKILL)
             except OSError:
@@ -532,13 +545,28 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
                 p.wait(timeout=1.0)
             except (OSError, subprocess.TimeoutExpired):
                 pass
-        for stream in (p.stdout, p.stderr):
-            try:
-                if stream is not None:
-                    stream.close()
-            except OSError:
-                pass
+    for stream in (p.stdout, p.stderr):
+        try:
+            if stream is not None:
+                stream.close()
+        except OSError:
+            pass
+
+
+def run(script, argv, env=RUN_ENV, py=(), **kw):
+    _ensure_reapable_sigchld()
+    kw = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "timeout": 30, **kw}
+    timeout = kw.pop("timeout")
+    p = subprocess.Popen([sys.executable, "-I", *py, script, *argv], env=env,
+                         start_new_session=True, **kw)
+    try:
+        stdout, stderr = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _terminate_owned_group(p)
         return 124, b"", b""
+    except BaseException:
+        _terminate_owned_group(p)
+        raise
     return p.returncode, stdout or b"", stderr or b""
 
 
@@ -2637,6 +2665,48 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             os.close(r_wf)
             os.close(w_wf)
 
+        # 13e) R73: If setitimer() fails with OSError at runtime, _write_bounded cleanup must NOT re-raise and turn green output failure into exit 1 traceback.
+        orig_setitimer_r73 = g["signal"].setitimer
+        orig_check_r73 = g["check"]
+        orig_open_std_r73 = g["open_std_fd"]
+        r_ti_out, w_ti_out = os.pipe()
+        r_ti_err, w_ti_err = os.pipe()
+        try:
+            def fail_setitimer(*a, **kw):
+                raise PermissionError(_errno.EPERM, "Operation not permitted")
+            g["signal"].setitimer = fail_setitimer
+            g["check"] = lambda *a, **kw: (want, b"proof")
+            g["open_std_fd"] = lambda fd: w_ti_out if fd == 1 else (w_ti_err if fd == 2 else orig_open_std_r73(fd))
+            rc_ti = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
+            assert rc_ti == 2, f"expected rc=2 OUTPUT fault when setitimer fails, got rc={rc_ti}"
+        finally:
+            g["signal"].setitimer = orig_setitimer_r73
+            g["check"] = orig_check_r73
+            g["open_std_fd"] = orig_open_std_r73
+            os.close(r_ti_out); os.close(w_ti_out)
+            os.close(r_ti_err); os.close(w_ti_err)
+
+        # 13f) R73: Concurrent git pack-refs removing loose ref between lstat and scandir must return None (allow packed-refs resolution), NOT False/BAD_REV.
+        with tempfile.TemporaryDirectory(prefix="r73-packrace-") as pr_dir:
+            pr_gd = os.path.join(os.fsencode(pr_dir), b"repo.git")
+            os.makedirs(os.path.join(pr_gd, b"refs", b"heads"))
+            pr_ref = os.path.join(pr_gd, b"refs", b"heads", b"main")
+            open(pr_ref, "wb").write(want + bytes([10]))
+            real_lstat_pr = g["os"].lstat
+            removed_pr = [False]
+            def pack_remove_lstat(p):
+                st = real_lstat_pr(p)
+                if p == pr_ref and not removed_pr[0]:
+                    removed_pr[0] = True
+                    os.unlink(p)
+                return st
+            g["os"].lstat = pack_remove_lstat
+            try:
+                res_pr = m["exact_loose_ref_in_dir"](pr_gd, b"refs/heads/main")
+                assert res_pr is None, f"concurrent pack-refs disappearance misclassified as {res_pr!r} instead of None"
+            finally:
+                g["os"].lstat = real_lstat_pr
+
         # 11b) Steady writable stdout emitting many red lines beyond STDOUT_WRITE_TIMEOUT_SEC total wall time must NOT drop trailing lines.
         r_st, w_st = os.pipe()
         orig_out_timeout = g["STDOUT_WRITE_TIMEOUT_SEC"]
@@ -3480,6 +3550,7 @@ MUTANTS = [
      '                    _WRITE_ALARM_ARMED = True\n'
      '                    # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n'
      '                    signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n'
+     '                    timer_started = any_timer_started = True\n'
      '                written = os.write(fd, data[total:total + 4096])\n',
      '                import select as _sel\n'
      '                _p = _sel.poll(); _p.register(fd, _sel.POLLOUT)\n'
@@ -3488,6 +3559,7 @@ MUTANTS = [
      '                if armed:\n'
      '                    _WRITE_ALARM_ARMED = True\n'
      '                    signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n'
+     '                    timer_started = any_timer_started = True\n'
      '                written = os.write(fd, data[total:total + 4096])\n'),
     ("R68 forward_stderr 写出半行后 PRECHECK FAULT 未补前置换行导致诊断粘连",
      '    prefix = (b"\\n" if leading_lf else b"") + (b"PRECHECK %s %s " % (kind, code.encode()))\n',
@@ -3543,6 +3615,25 @@ MUTANTS = [
      '    if not armed:\n'
      '        # 无 SIGALRM/setitimer 平台（如原生 Windows）改用守护线程执行限时写出，满管道时不阻塞主进程且保留退出码 2。\n',
      '    if False:\n'),
+    ("R73 setitimer 失败时 finally 无条件停表抛出 OSError 覆盖绿行 OUTPUT 故障误退 1",
+     '                if timer_started:\n'
+     '                    try:\n'
+     '                        signal.setitimer(itimer, 0.0, 0.0)\n'
+     '                    except OSError:\n'
+     '                        pass\n',
+     '                if armed:\n'
+     '                    signal.setitimer(itimer, 0.0, 0.0)\n'),
+    ("R73 松散引用在 lstat 与 scandir 间并发打包消失误判大小写不一致报 BAD_REV",
+     '        if not exact_hit:\n'
+     '            try:\n'
+     '                os.lstat(nxt)\n'
+     '            except OSError as e:\n'
+     '                if e.errno in (errno.ENOENT, errno.ENOTDIR):\n'
+     '                    return None\n'
+     '                raise Fault("GIT", ref, "检查松散引用失败：%s" % (e.strerror or e))\n'
+     '            case_mismatch = True\n',
+     '        if not exact_hit:\n'
+     '            case_mismatch = True\n'),
     ("R69 write_bounded_fd 改回一次性 SIGALRM 导致进入 write(2) 前送达信号后阻塞挂起",
      '                    # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n'
      '                    signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',
@@ -3660,6 +3751,7 @@ def mutants(tmp):
 
 
 def main(argv):
+    _ensure_reapable_sigchld()
     if argv[1:] not in ([], ["--mutants"]):
         out("用法：selftest.py [--mutants]\n")
         return 2

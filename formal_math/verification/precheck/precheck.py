@@ -226,6 +226,7 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
         if done_res:
             return done_res[0]
         return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+    any_timer_started = False
     try:
         while total < len(data):
             now = time.monotonic()
@@ -239,11 +240,13 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                 return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
             written = -1
             retry = False
+            timer_started = False
             try:
                 if armed:
                     _WRITE_ALARM_ARMED = True
                     # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。
                     signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)
+                    timer_started = any_timer_started = True
                 written = os.write(fd, data[total:total + 4096])
             except _WriteTimeout:
                 if written <= 0:
@@ -255,8 +258,11 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                     return total, e
             finally:
                 _WRITE_ALARM_ARMED = False
-                if armed:
-                    signal.setitimer(itimer, 0.0, 0.0)
+                if timer_started:
+                    try:
+                        signal.setitimer(itimer, 0.0, 0.0)
+                    except OSError:
+                        pass
             if retry:
                 left = min(lims) - time.monotonic()
                 if left <= 0:
@@ -274,15 +280,28 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
     finally:
         _WRITE_ALARM_ARMED = False
         if armed:
-            signal.setitimer(itimer, 0.0, 0.0)
-            # 在安全处理器仍生效且 SIGALRM 未屏蔽时触发一次求值点，排净停表前已入队的滞后信号。
-            time.monotonic()
-            signal.signal(alrm, prev_handler)
+            if any_timer_started:
+                try:
+                    signal.setitimer(itimer, 0.0, 0.0)
+                except OSError:
+                    pass
+                # 在安全处理器仍生效且 SIGALRM 未屏蔽时触发一次求值点，排净停表前已入队的滞后信号。
+                time.monotonic()
+            try:
+                signal.signal(alrm, prev_handler)
+            except (AttributeError, OSError, ValueError):
+                pass
             if prev_mask is not None:
-                signal.pthread_sigmask(signal.SIG_SETMASK, prev_mask)
-            if prev_timer and prev_timer[0] > 0:
-                left = max(0.001, prev_timer[0] - (time.monotonic() - started))
-                signal.setitimer(itimer, left, prev_timer[1])
+                try:
+                    signal.pthread_sigmask(signal.SIG_SETMASK, prev_mask)
+                except (AttributeError, OSError, ValueError):
+                    pass
+            if any_timer_started and prev_timer and prev_timer[0] > 0:
+                try:
+                    left = max(0.001, prev_timer[0] - (time.monotonic() - started))
+                    signal.setitimer(itimer, left, prev_timer[1])
+                except OSError:
+                    pass
 
 
 def write_bounded_fd(fd, data, *, idle_timeout=None, deadline=None):
@@ -712,20 +731,38 @@ def exact_loose_ref_in_dir(base_dir, ref):
                 return None
             try:
                 with os.scandir(cur) as entries:
-                    if not any(entry.name == part for entry in entries):
-                        case_mismatch = True
+                    exact_hit = any(entry.name == part for entry in entries)
             except OSError as e:
+                if e.errno in (errno.ENOENT, errno.ENOTDIR):
+                    return None
                 raise Fault("GIT", ref, "读取引用目录失败：%s" % (e.strerror or e))
+            if not exact_hit:
+                try:
+                    os.lstat(nxt)
+                except OSError as e:
+                    if e.errno in (errno.ENOENT, errno.ENOTDIR):
+                        return None
+                    raise Fault("GIT", ref, "检查松散引用失败：%s" % (e.strerror or e))
+                case_mismatch = True
             cur = nxt
             continue
         if stat.S_ISDIR(st.st_mode):
             return None
         try:
             with os.scandir(cur) as entries:
-                if not any(entry.name == part for entry in entries):
-                    case_mismatch = True
+                exact_hit = any(entry.name == part for entry in entries)
         except OSError as e:
+            if e.errno in (errno.ENOENT, errno.ENOTDIR):
+                return None
             raise Fault("GIT", ref, "读取引用目录失败：%s" % (e.strerror or e))
+        if not exact_hit:
+            try:
+                os.lstat(nxt)
+            except OSError as e:
+                if e.errno in (errno.ENOENT, errno.ENOTDIR):
+                    return None
+                raise Fault("GIT", ref, "检查松散引用失败：%s" % (e.strerror or e))
+            case_mismatch = True
         if case_mismatch:
             return False
         return st
