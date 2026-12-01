@@ -7368,3 +7368,50 @@ def test_round_trip_http_validates_explicit_model_field_type(monkeypatch):
     monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(alias_ok))
     res_ok = preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r176-alias-ok", preflight.Deadline(5.0))
     assert res_ok["ok"] is True, res_ok
+
+    # Astra P2 #1 (PR #2280 R176): conflicting response.model across lifecycle frames of the same response must fail.
+    cross_conflict = (
+        b'data: {"type":"response.created","response":{"id":"r1","status":"in_progress","model":"model-a"}}\n\n'
+        b'data: {"type":"response.completed","response":{"id":"r1","status":"completed","model":"model-b"}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(cross_conflict))
+    res_cf = preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r177-model-conflict", preflight.Deadline(5.0))
+    assert res_cf["ok"] is False, res_cf
+
+    cross_ok = (
+        b'data: {"type":"response.created","response":{"id":"r1","status":"in_progress","model":"upstream-alias-v1"}}\n\n'
+        b'data: {"type":"response.completed","response":{"id":"r1","status":"completed","model":"upstream-alias-v1"}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(cross_ok))
+    res_cok = preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r177-model-ok", preflight.Deadline(5.0))
+    assert res_cok["ok"] is True, res_cok
+
+    # Astra P2 #2 (PR #2280 R176): response.incomplete.output may omit unfinished unkeyed audio,
+    # but MUST reject explicit output_audio at the same content_index whose bytes/transcript contradict open deltas.
+    inc_omit = (
+        b'data: {"type":"response.audio.delta","content_index":0,"delta":"AQID"}\n\n'
+        b'data: {"type":"response.incomplete","response":{"id":"r_aud1","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(inc_omit))
+    assert preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r177-aud-omit", preflight.Deadline(5.0))["ok"] is True
+
+    inc_prefix_ok = (
+        b'data: {"type":"response.audio.delta","content_index":0,"delta":"AQID"}\n\n'
+        b'data: {"type":"response.incomplete","response":{"id":"r_aud2","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(inc_prefix_ok))
+    assert preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r177-aud-ok", preflight.Deadline(5.0))["ok"] is True
+
+    inc_conflict = (
+        b'data: {"type":"response.audio.delta","content_index":0,"delta":"AQID"}\n\n'
+        b'data: {"type":"response.incomplete","response":{"id":"r_aud3","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"//8="}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(inc_conflict))
+    assert preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r177-aud-bad", preflight.Deadline(5.0))["ok"] is False
+
+    inc_tr_conflict = (
+        b'data: {"type":"response.audio_transcript.delta","content_index":0,"delta":"hel"}\n\n'
+        b'data: {"type":"response.incomplete","response":{"id":"r_aud4","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","transcript":"bye"}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(inc_tr_conflict))
+    assert preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r177-tr-bad", preflight.Deadline(5.0))["ok"] is False

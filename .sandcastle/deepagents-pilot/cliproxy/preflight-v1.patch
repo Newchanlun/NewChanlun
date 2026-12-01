@@ -1,8 +1,8 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..4d401af 100644
+index e69de29..97e2e7d 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
-@@ -0,0 +1,482 @@
+@@ -0,0 +1,486 @@
 +package middleware
 +
 +import (
@@ -455,9 +455,13 @@ index e69de29..4d401af 100644
 +		}
 +		// Leave a short grace window past sealDeadline so sealCtx expires with DeadlineExceeded
 +		// and the handler can flush 503 + Connection: close before socket deadlines trip.
-+		// Keep write deadline armed through Go's final HTTP/1.1 flush and close the connection.
++		// Require SetWriteDeadline to succeed BEFORE committing any immutable seal so the response
++		// write cannot stall outside deadline and concurrency bounds after the worker frees its slot.
 +		_ = rc.SetReadDeadline(sealDeadline.Add(5 * time.Second))
-+		_ = rc.SetWriteDeadline(sealDeadline.Add(5 * time.Second))
++		if err := rc.SetWriteDeadline(sealDeadline.Add(5 * time.Second)); err != nil {
++			rejectClose(http.StatusServiceUnavailable, "unavailable")
++			return
++		}
 +		c.Header("Connection", "close")
 +		sealCtx, sealCancel := context.WithDeadline(c.Request.Context(), sealDeadline)
 +		defer sealCancel()
@@ -487,10 +491,10 @@ index e69de29..4d401af 100644
 +}
 diff --git a/internal/api/middleware/preflight_receipt_test.go b/internal/api/middleware/preflight_receipt_test.go
 new file mode 100644
-index 0000000..017aac5
+index 0000000..ba6d72f
 --- /dev/null
 +++ b/internal/api/middleware/preflight_receipt_test.go
-@@ -0,0 +1,1904 @@
+@@ -0,0 +1,1919 @@
 +package middleware
 +
 +import (
@@ -1321,11 +1325,26 @@ index 0000000..017aac5
 +		}
 +	}
 +
-+	// Clean single-value seal succeeds (200).
++	// Sol P2 #1 (PR #2280 R176): a writer that supports SetReadDeadline ONLY (returning
++	// http.ErrNotSupported for SetWriteDeadline) MUST fail closed with 503 BEFORE committing seal.
++	reqSealReadOnly := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", nil)
++	reqSealReadOnly.Header.Set(preflightreceipt.ReviewHeader, launch1)
++	reqSealReadOnly.Header.Set("Session-Id", session1)
++	recSealReadOnly := &readOnlyDeadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
++	engine.ServeHTTP(recSealReadOnly, reqSealReadOnly)
++	if recSealReadOnly.Code != http.StatusServiceUnavailable {
++		t.Fatalf("read-only deadline writer seal -> HTTP %d, want 503 (body=%s)", recSealReadOnly.Code, recSealReadOnly.Body.String())
++	}
++	if recSealReadOnly.Header().Get("Connection") != "close" {
++		t.Fatalf("read-only deadline writer seal Connection=%q, want close", recSealReadOnly.Header().Get("Connection"))
++	}
++
++	// Clean single-value seal with full deadline support still succeeds (200), proving the rejected
++	// write-deadline-unsupported request did NOT prematurely seal or taint launch1.
 +	reqSealOK := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", nil)
 +	reqSealOK.Header.Set(preflightreceipt.ReviewHeader, launch1)
 +	reqSealOK.Header.Set("Session-Id", session1)
-+	recSealOK := httptest.NewRecorder()
++	recSealOK := &fullDeadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
 +	engine.ServeHTTP(recSealOK, reqSealOK)
 +	if recSealOK.Code != http.StatusOK {
 +		t.Fatalf("clean single-value seal -> HTTP %d, want 200 (body=%s)", recSealOK.Code, recSealOK.Body.String())
@@ -2386,7 +2405,7 @@ index 0000000..017aac5
 +			s.Release()
 +		}
 +	}()
-+	recLast := httptest.NewRecorder()
++	recLast := &fullDeadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
 +	reqLast := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", nil)
 +	reqLast.Header.Set(preflightreceipt.ReviewHeader, "review-e1470001-2222-4333-8444-555555550099")
 +	reqLast.Header.Set("Session-Id", "019d0000-0000-7000-8000-000000140099")
@@ -12980,10 +12999,10 @@ index 0000000..50e3bbb
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..7353929 100644
+index e69de29..4fde0dc 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20294 @@
+@@ -0,0 +1,20329 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14834,6 +14853,25 @@ index e69de29..7353929 100644
 +	}
 +	if s.trSHA == "" && s.trHasDelta && s.trHash != nil {
 +		if !p.HasAudioTranscript || len(p.AudioTranscript) < s.trDeltaLen ||
++			sha256Hex(p.AudioTranscript[:s.trDeltaLen]) != hex.EncodeToString(s.trHash.Sum(nil)) {
++			return false
++		}
++	}
++	return true
++}
++
++func (s *audioStreamState) matchesOptionalOpenDeltas(p responseOutputContentPart) bool {
++	if s == nil {
++		return true
++	}
++	if s.dataSHA == "" && s.dataHasDelta && s.dataHash != nil && p.HasAudioData {
++		if len(p.AudioDataBytes) < s.dataDeltaLen ||
++			sha256HexBytes(p.AudioDataBytes[:s.dataDeltaLen]) != hex.EncodeToString(s.dataHash.Sum(nil)) {
++			return false
++		}
++	}
++	if s.trSHA == "" && s.trHasDelta && s.trHash != nil && p.HasAudioTranscript {
++		if len(p.AudioTranscript) < s.trDeltaLen ||
 +			sha256Hex(p.AudioTranscript[:s.trDeltaLen]) != hex.EncodeToString(s.trHash.Sum(nil)) {
 +			return false
 +		}
@@ -20728,7 +20766,7 @@ index e69de29..7353929 100644
 +}
 +
 +func (t *strictStreamTracker) unkeyedSnapshotAudioSatisfied(items []responseOutputItem, includeOpen bool) bool {
-+	if len(t.unkeyedAudioDone) == 0 && (!includeOpen || (len(t.unkeyedAudioOpen) == 0 && len(t.unkeyedAudioPayload) == 0)) {
++	if len(t.unkeyedAudioDone) == 0 && len(t.unkeyedAudioOpen) == 0 && len(t.unkeyedAudioPayload) == 0 {
 +		return true
 +	}
 +	cands := make(map[int64][]responseOutputContentPart)
@@ -20745,18 +20783,44 @@ index e69de29..7353929 100644
 +	for ak := range t.unkeyedAudioDone {
 +		checked[ak.contentIdx] = struct{}{}
 +	}
-+	if includeOpen {
-+		for ak := range t.unkeyedAudioOpen {
-+			checked[ak.contentIdx] = struct{}{}
-+		}
-+		for cIdx := range t.unkeyedAudioPayload {
-+			checked[cIdx] = struct{}{}
-+		}
++	for ak := range t.unkeyedAudioOpen {
++		checked[ak.contentIdx] = struct{}{}
++	}
++	for cIdx := range t.unkeyedAudioPayload {
++		checked[cIdx] = struct{}{}
 +	}
 +	for cIdx := range checked {
 +		st := t.unkeyedAudioPayload[cIdx]
 +		_, doneData := t.unkeyedAudioDone[audioChannelKey{contentIdx: cIdx, channel: "audio"}]
 +		_, doneTr := t.unkeyedAudioDone[audioChannelKey{contentIdx: cIdx, channel: "transcript"}]
++		hasDone := doneData || doneTr
++		var idxCands []responseOutputContentPart
++		if cIdx >= 0 {
++			idxCands = cands[cIdx]
++		} else {
++			for _, list := range cands {
++				idxCands = append(idxCands, list...)
++			}
++		}
++		if !includeOpen && !hasDone {
++			// For response.incomplete.output, omitting an unfinished unkeyed audio part is
++			// allowed, but if the snapshot explicitly provides output_audio part(s) carrying
++			// audio data/transcript at this content_index, reject contradictory prefixes.
++			if len(idxCands) == 0 {
++				continue
++			}
++			matchedOpen := false
++			for _, cand := range idxCands {
++				if st.matchesOptionalOpenDeltas(cand) {
++					matchedOpen = true
++					break
++				}
++			}
++			if !matchedOpen {
++				return false
++			}
++			continue
++		}
 +		matches := func(p responseOutputContentPart) bool {
 +			if st == nil {
 +				return true
@@ -20767,30 +20831,20 @@ index e69de29..7353929 100644
 +			if doneTr && st.trSHA != "" && (!p.HasAudioTranscript || p.AudioTranscriptSHA != st.trSHA) {
 +				return false
 +			}
-+			if includeOpen && !st.matchesOpenDeltas(p) {
++			if includeOpen {
++				if !st.matchesOpenDeltas(p) {
++					return false
++				}
++			} else if !st.matchesOptionalOpenDeltas(p) {
 +				return false
 +			}
 +			return true
 +		}
 +		matched := false
-+		if cIdx >= 0 {
-+			for _, cand := range cands[cIdx] {
-+				if matches(cand) {
-+					matched = true
-+					break
-+				}
-+			}
-+		} else {
-+			for _, list := range cands {
-+				for _, cand := range list {
-+					if matches(cand) {
-+						matched = true
-+						break
-+					}
-+				}
-+				if matched {
-+					break
-+				}
++		for _, cand := range idxCands {
++			if matches(cand) {
++				matched = true
++				break
 +			}
 +		}
 +		if !matched {
@@ -33279,10 +33333,10 @@ index e69de29..7353929 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..33098c9 100644
+index e69de29..76a5609 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,26780 @@
+@@ -0,0 +1,26858 @@
 +package preflightreceipt
 +
 +import (
@@ -33293,6 +33347,7 @@ index e69de29..33098c9 100644
 +	"crypto/ecdsa"
 +	"crypto/elliptic"
 +	"crypto/rand"
++	"crypto/sha256"
 +	"crypto/tls"
 +	"crypto/x509"
 +	"crypto/x509/pkix"
@@ -60061,6 +60116,83 @@ index e69de29..33098c9 100644
 +		if rErr2 == nil {
 +			t.Fatalf("excessive cumulative chunk-ext overhead unexpectedly succeeded: body=%q", string(b2))
 +		}
++	}
++}
++
++func TestR214UnkeyedIncompleteAudioRejectsExplicitContradictionAllowsOmission(t *testing.T) {
++	// Astra P2 #2 (PR #2280 R176): response.incomplete.output may omit an unfinished unkeyed
++	// audio delta, but MUST reject an explicit output_audio part at the same content_index whose
++	// bytes or transcript contradict the already-received unkeyed open delta prefix.
++	makeTracker := func(dataDelta []byte, trDelta string) *strictStreamTracker {
++		tr := &strictStreamTracker{
++			unkeyedAudioOpen:    make(map[audioChannelKey]struct{}),
++			unkeyedAudioDone:    make(map[audioChannelKey]struct{}),
++			unkeyedAudioPayload: make(map[int64]*audioStreamState),
++		}
++		tr.unkeyedAudioOpen[audioChannelKey{contentIdx: 0, channel: "audio"}] = struct{}{}
++		st := &audioStreamState{
++			dataHash:     sha256.New(),
++			dataHasDelta: len(dataDelta) > 0,
++			dataDeltaLen: len(dataDelta),
++		}
++		if len(dataDelta) > 0 {
++			_, _ = st.dataHash.Write(dataDelta)
++		}
++		if trDelta != "" {
++			tr.unkeyedAudioOpen[audioChannelKey{contentIdx: 0, channel: "transcript"}] = struct{}{}
++			st.trHash = sha256.New()
++			_, _ = st.trHash.Write([]byte(trDelta))
++			st.trHasDelta = true
++			st.trDeltaLen = len(trDelta)
++		}
++		tr.unkeyedAudioPayload[0] = st
++		return tr
++	}
++
++	// 1. Omitted output_audio part in response.incomplete.output -> allowed.
++	trOmit := makeTracker([]byte{1, 2, 3}, "hel")
++	if !trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{{Type: "message", Role: "assistant", Content: nil}}, false) {
++		t.Fatal("omitted unfinished unkeyed audio in response.incomplete.output was rejected")
++	}
++
++	// 2. output_audio part omitting data/transcript fields -> allowed.
++	if !trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{{
++		Type: "message", Role: "assistant",
++		Content: []responseOutputContentPart{{Type: "output_audio"}},
++	}}, false) {
++		t.Fatal("output_audio without data/transcript in response.incomplete.output was rejected")
++	}
++
++	// 3. output_audio part with matching prefix -> allowed.
++	if !trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{{
++		Type: "message", Role: "assistant",
++		Content: []responseOutputContentPart{{
++			Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{1, 2, 3, 4},
++			HasAudioTranscript: true, AudioTranscript: "hello",
++		}},
++	}}, false) {
++		t.Fatal("output_audio matching open unkeyed delta prefix in response.incomplete.output was rejected")
++	}
++
++	// 4. output_audio part with explicit contradictory bytes -> rejected.
++	if trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{{
++		Type: "message", Role: "assistant",
++		Content: []responseOutputContentPart{{
++			Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{9, 9, 9},
++		}},
++	}}, false) {
++		t.Fatal("contradictory explicit audio bytes in response.incomplete.output unexpectedly passed")
++	}
++
++	// 5. output_audio part with explicit contradictory transcript -> rejected.
++	if trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{{
++		Type: "message", Role: "assistant",
++		Content: []responseOutputContentPart{{
++			Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{1, 2, 3},
++			HasAudioTranscript: true, AudioTranscript: "bye",
++		}},
++	}}, false) {
++		t.Fatal("contradictory explicit audio transcript in response.incomplete.output unexpectedly passed")
 +	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go

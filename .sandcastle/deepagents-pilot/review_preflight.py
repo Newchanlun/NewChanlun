@@ -562,24 +562,24 @@ def _extract_explicit_response_ids(event: dict, raw_inner: object) -> tuple[list
     return found, True
 
 
-def _validate_explicit_models(event: dict, raw_inner: object) -> bool:
-    """校验事件顶层与 response 对象中显式出现的 model 字段：必须为非空、无首尾空白且
+def _extract_explicit_model(event: dict, raw_inner: object) -> tuple[str | None, bool]:
+    """提取并校验事件顶层与 response 对象中显式出现的 model 字段：必须为非空、无首尾空白且
     不超长的字符串；同帧两处同时出现时须一致（不要求与请求别名相等）。"""
     ev_model: str | None = None
     resp_model: str | None = None
     if "model" in event:
         val = event["model"]
         if not _is_non_blank_trimmed(val) or _utf8_len_exceeds(val):
-            return False
+            return None, False
         ev_model = val
     if isinstance(raw_inner, dict) and "model" in raw_inner:
         val = raw_inner["model"]
         if not _is_non_blank_trimmed(val) or _utf8_len_exceeds(val):
-            return False
+            return None, False
         resp_model = val
     if ev_model is not None and resp_model is not None and ev_model != resp_model:
-        return False
-    return True
+        return None, False
+    return (resp_model if resp_model is not None else ev_model), True
 
 
 def _validate_sse_protocol_key_casing(event: object) -> None:
@@ -941,20 +941,28 @@ def _audio_open_deltas_match(
     part: dict,
     open_d: _AudioHashState | None,
     open_t: _AudioHashState | None,
+    *,
+    require_present: bool = True,
 ) -> bool:
     if open_d is not None:
-        raw_d = part.get("data")
-        if not isinstance(raw_d, str):
-            return False
-        dec_d = base64.b64decode(raw_d.encode("ascii"), validate=True) if raw_d else b""
-        if len(dec_d) < open_d.byte_len or hashlib.sha256(dec_d[: open_d.byte_len]).hexdigest() != open_d.hexdigest():
+        if "data" in part and part["data"] is not None:
+            raw_d = part["data"]
+            if not isinstance(raw_d, str):
+                return False
+            dec_d = base64.b64decode(raw_d.encode("ascii"), validate=True) if raw_d else b""
+            if len(dec_d) < open_d.byte_len or hashlib.sha256(dec_d[: open_d.byte_len]).hexdigest() != open_d.hexdigest():
+                return False
+        elif require_present:
             return False
     if open_t is not None:
-        raw_t = part.get("transcript")
-        if not isinstance(raw_t, str):
-            return False
-        enc_t = raw_t.encode("utf-8")
-        if len(enc_t) < open_t.byte_len or hashlib.sha256(enc_t[: open_t.byte_len]).hexdigest() != open_t.hexdigest():
+        if "transcript" in part and part["transcript"] is not None:
+            raw_t = part["transcript"]
+            if not isinstance(raw_t, str):
+                return False
+            enc_t = raw_t.encode("utf-8")
+            if len(enc_t) < open_t.byte_len or hashlib.sha256(enc_t[: open_t.byte_len]).hexdigest() != open_t.hexdigest():
+                return False
+        elif require_present:
             return False
     return True
 
@@ -970,15 +978,13 @@ def _unkeyed_snapshot_audio_satisfied(
     *,
     include_open: bool,
 ) -> bool:
-    if not unkeyed_audio_done and (
-        not include_open
-        or not (
-            unkeyed_audio_open
-            or unkeyed_audio_data_hash
-            or unkeyed_audio_data_done
-            or unkeyed_audio_tr_hash
-            or unkeyed_audio_tr_done
-        )
+    if not (
+        unkeyed_audio_done
+        or unkeyed_audio_open
+        or unkeyed_audio_data_hash
+        or unkeyed_audio_data_done
+        or unkeyed_audio_tr_hash
+        or unkeyed_audio_tr_done
     ):
         return True
     snap_audio_parts: dict[int, list[dict]] = {}
@@ -992,15 +998,14 @@ def _unkeyed_snapshot_audio_satisfied(
             for _ac_idx, _ac_part in enumerate(_it["content"]):
                 if isinstance(_ac_part, dict) and _ac_part.get("type") == "output_audio":
                     snap_audio_parts.setdefault(_ac_idx, []).append(_ac_part)
-    uk_cidxs = {c_i for c_i, _ in unkeyed_audio_done}
-    if include_open:
-        uk_cidxs |= (
-            {c_i for c_i, _ in unkeyed_audio_open}
-            | set(unkeyed_audio_data_hash)
-            | set(unkeyed_audio_data_done)
-            | set(unkeyed_audio_tr_hash)
-            | set(unkeyed_audio_tr_done)
-        )
+    uk_cidxs = (
+        {c_i for c_i, _ in unkeyed_audio_done}
+        | {c_i for c_i, _ in unkeyed_audio_open}
+        | set(unkeyed_audio_data_hash)
+        | set(unkeyed_audio_data_done)
+        | set(unkeyed_audio_tr_hash)
+        | set(unkeyed_audio_tr_done)
+    )
     for _uk_cidx in uk_cidxs:
         _exp_d = (
             unkeyed_audio_data_done.get(_uk_cidx)
@@ -1012,16 +1017,31 @@ def _unkeyed_snapshot_audio_satisfied(
             if (_uk_cidx, "transcript") in unkeyed_audio_done
             else None
         )
-        _open_d = None if (not include_open or _exp_d is not None) else unkeyed_audio_data_hash.get(_uk_cidx)
-        _open_t = None if (not include_open or _exp_t is not None) else unkeyed_audio_tr_hash.get(_uk_cidx)
+        _has_done = (_uk_cidx, "audio") in unkeyed_audio_done or (_uk_cidx, "transcript") in unkeyed_audio_done
+        _open_d = None if _exp_d is not None else unkeyed_audio_data_hash.get(_uk_cidx)
+        _open_t = None if _exp_t is not None else unkeyed_audio_tr_hash.get(_uk_cidx)
         _cands = (
             snap_audio_parts.get(_uk_cidx, ())
             if _uk_cidx >= 0
             else [p for pl in snap_audio_parts.values() for p in pl]
         )
+        if not include_open and not _has_done:
+            # response.incomplete.output 可省略尚未结束的无键音频；若快照在该 content_index
+            # 显式给出了 output_audio 载荷，则不得与已收到的无键增量前缀矛盾。
+            if not _cands:
+                continue
+            if not any(
+                _audio_open_deltas_match(p, _open_d, _open_t, require_present=False)
+                for p in _cands
+            ):
+                return False
+            continue
         if not any(
             _audio_digest_matches(_audio_part_digests(p), _exp_d, _exp_t)
-            and ((_open_d is None and _open_t is None) or _audio_open_deltas_match(p, _open_d, _open_t))
+            and (
+                (_open_d is None and _open_t is None)
+                or _audio_open_deltas_match(p, _open_d, _open_t, require_present=include_open)
+            )
             for p in _cands
         ):
             return False
@@ -3175,6 +3195,7 @@ def _round_trip_http(
             terminal, detail, status = None, "流在终态事件前结束", None
             has_response_dict = False
             seen_response_id: str | None = None
+            seen_response_model: str | None = None
             lifecycle_phase = 0
             last_sequence_number: int | None = None
             saw_failed_output_item = False
@@ -3394,9 +3415,16 @@ def _round_trip_http(
                                     break
                             if id_mismatch:
                                 break
-                            if not _validate_explicit_models(event, raw_inner):
+                            explicit_model, model_ok = _extract_explicit_model(event, raw_inner)
+                            if not model_ok:
                                 detail = "SSE 响应 model 字段非法"
                                 break
+                            if explicit_model is not None:
+                                if seen_response_model is None:
+                                    seen_response_model = explicit_model
+                                elif explicit_model != seen_response_model:
+                                    detail = "SSE 流内出现冲突的 response.model"
+                                    break
                             if event.get("type") in TERMINAL_EVENTS:
                                 terminal = event.get("type")
                                 has_response_dict = isinstance(raw_inner, dict)
