@@ -222,10 +222,15 @@ def direct_head_target(gitdir, git_ver):
         link = os.readlink(head_file) if stat.S_ISLNK(st.st_mode) else None
     except OSError as e:
         raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))
-    if link is not None and is_symlink_symref(link):
-        return link
+    if link is not None:
+        if is_symlink_symref(link):
+            return link
+        raise Fault("GIT", b"HEAD", "无法核验非标准符号链接 HEAD")
+    if not stat.S_ISREG(st.st_mode):
+        raise Fault("GIT", b"HEAD", "无法核验非常规文件 HEAD")
     try:
-        with open(head_file, "rb") as f:
+        with open(head_file, "rb",
+                  opener=lambda p, f: os.open(p, f | getattr(os, "O_NOFOLLOW", 0))) as f:
             raw = f.read(65537)
     except OSError as e:
         raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))
@@ -254,9 +259,8 @@ def common_git_dir(gitdir):
         raise Fault("GIT", common_file, "读取 commondir 失败：%s" % (e.strerror or e))
     if len(raw) > 65536 or b"\x00" in raw:
         raise Fault("GIT", common_file, "commondir 格式无法解读")
-    rel = raw[:-1] if raw.endswith(b"\n") else raw
-    if rel.endswith(b"\r"):
-        rel = rel[:-1]
+    # Git 读取 commondir 时剥离末尾所有连续 CR/LF（不剥离空格或制表符）。
+    rel = raw.rstrip(b"\r\n")
     if not rel:
         raise Fault("GIT", common_file, "commondir 为空")
     target = rel if os.path.isabs(rel) else os.path.join(gitdir, rel)
@@ -285,14 +289,16 @@ def exact_loose_ref_in_dir(base_dir, ref):
     if stat.S_ISDIR(st.st_mode):
         return None
     cur = base_dir
-    for part in parts:
+    for idx, part in enumerate(parts):
         try:
             with os.scandir(cur) as entries:
-                found = any(entry.name == part for entry in entries)
+                matched = next((entry for entry in entries if entry.name == part), None)
+                if matched is None:
+                    return False
+                if idx < len(parts) - 1 and not matched.is_dir(follow_symlinks=False):
+                    raise Fault("GIT", ref, "引用目录路径含符号链接或非真实目录，无法核验")
         except OSError as e:
             raise Fault("GIT", ref, "读取引用目录失败：%s" % (e.strerror or e))
-        if not found:
-            return False
         cur = os.path.join(cur, part)
     return st
 
@@ -314,13 +320,16 @@ def verify_loose_ref_case(gitdir, ref, orig, git_ver):
                 target = os.readlink(matched_path)
             except OSError as e:
                 raise Fault("GIT", cur_ref, "读取符号链接引用失败：%s" % (e.strerror or e))
-            # Git 仅将目标字面以 refs/ 开头且通过 check-ref-format 的符号链接视作符号引用；其余链接按文件系统跟随读取目标文件。
+            # 仅接受 Git 标准的 refs/... 符号链接引用；非标准文件系统符号链接不跟随打开，直接闭环报 GIT 退 2。
             if is_symlink_symref(target):
                 cur_ref = target
                 continue
-        # 普通松散引用或非 refs/ 目标的符号链接：跟随读取文件内容，无法读取、超限或格式不明时故障退 2。
+            raise Fault("GIT", cur_ref, "松散引用为非标准文件系统符号链接，无法核验")
+        if not stat.S_ISREG(st.st_mode):
+            raise Fault("GIT", cur_ref, "松散引用不是普通文件，无法核验")
         try:
-            with open(matched_path, "rb") as f:
+            with open(matched_path, "rb",
+                      opener=lambda p, f: os.open(p, f | getattr(os, "O_NOFOLLOW", 0))) as f:
                 raw = f.read(65537)
         except OSError as e:
             raise Fault("GIT", cur_ref, "读取松散引用失败：%s" % (e.strerror or e))
@@ -356,12 +365,14 @@ def lookup_ref(gitdir, ref, orig, oid_len=None, git_ver=(2, 39, 0)):
             raise Fault("BAD_REV", orig, "解析不出提交")
         # 仅凭 O(1) 单引用接口区分缺失与损坏，不调用 rev-parse 或 for-each-ref：
         # 1) symbolic-ref --quiet 退 128 表示引用文件损坏，退 0 表示符号引用存在但目标分支缺失或损坏；
-        # 2) show-ref 在引用存在但对象缺失时报 bad ref；只有精确报 "'<ref>' - not a valid ref" 且非符号引用才判 BAD_REV。
+        # 2) 对应松散位置存在精确条目（含悬空文件系统符号链接）却 show-ref 失败，属仓库损坏（GIT）；
+        # 3) show-ref 在引用存在但对象缺失时报 bad ref；只有精确报 "'<ref>' - not a valid ref"、非符号引用且无松散条目才判 BAD_REV。
         sym_rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", ref, ok=(0, 1))
+        loose_state = exact_loose_ref_in_dir(ref_base_dir(gitdir, common_git_dir(gitdir), ref), ref)
         err_lines = [line for line in err.splitlines() if line]
         missing_ref = bool(err_lines) and err_lines[-1] == b"fatal: '%s' - not a valid ref" % ref and all(
             line.startswith((b"warning:", b"hint:")) for line in err_lines[:-1])
-        if sym_rc == 0 or not missing_ref:
+        if sym_rc == 0 or loose_state not in (None, False) or not missing_ref:
             raise Fault("GIT", ref, "引用指向缺失对象、符号引用失效或仓库损坏")
         raise Fault("BAD_REV", orig, "解析不出提交")
     if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]) or (
