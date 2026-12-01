@@ -1466,11 +1466,17 @@ assert peak < 65536, f"peak={peak}"
                  run(script, [r, base, repo.plus_ts_head, "proof/x"]), repo.plus_ts_head)
     expect_green("R56 中间祖先身份行含 Git 接受的显式正号时间戳正常放行",
                  run(script, [r, base, repo.plus_ts_child, "proof/x"]), repo.plus_ts_child)
-    # R57/R58：非 Linux 平台（含缺少 Unix resource 模块的 Windows）导入与运行均不得报 ModuleNotFoundError 退 1，须直接报 GIT 退 2 且不启动 Git。
+    # R57/R58/R66：非 Linux 平台（模拟原生 Windows：无 resource、无 select.poll、无 SIGALRM/setitimer/pthread_sigmask）导入与运行均须直接报 GIT 退 2 且不启动 Git。
     non_linux = """\
-import runpy, subprocess, sys
+import runpy, select, signal, subprocess, sys, types
 sys.platform = "win32"
 sys.modules["resource"] = None
+win_select = types.ModuleType("select")
+win_select.select = select.select
+sys.modules["select"] = win_select
+for attr in ("SIGALRM", "ITIMER_REAL", "setitimer", "getitimer", "pthread_sigmask", "SIGHUP"):
+    if hasattr(signal, attr):
+        delattr(signal, attr)
 def boom(*a, **kw):
     raise AssertionError("git should not be launched on non-linux")
 subprocess.run = boom
@@ -1479,7 +1485,7 @@ sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
     got = run(script, [r, base, green, "proof/x"], py=("-c", non_linux))
-    expect("R57 非 Linux 平台（模拟无 resource 的 Windows）直接报 GIT 退 2 且不启动 Git",
+    expect("R57/R66 非 Linux 平台（模拟无 resource/poll/SIGALRM 的 Windows）直接报 GIT 退 2 且不启动 Git",
            got, 2, {"GIT"}, not got[1] and b"prlimit" in got[2] and b"Traceback" not in got[2])
     # R57：基线提交头损坏且非祖先时，须在祖先关系判定前即报 GIT 而非 NOT_ANCESTOR。
     got = run(script, [r, repo.bad_parent_self, sibling, "proof/x"])
@@ -1836,6 +1842,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         r_t, w_t = os.pipe()
         real_poll = g["select"].poll
         try:
+            import errno as _errno
             class FillingPoller:
                 def register(self, fd, ev):
                     self.fd = fd
@@ -1851,8 +1858,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     return [(self.fd, g["select"].POLLOUT)]
             g["select"].poll = lambda: FillingPoller()
             t2 = time.monotonic()
-            ok_write = m["write_bounded_fd"](w_t, b"q" * 8192, t2 + 0.05)
-            assert ok_write is False and time.monotonic() - t2 < 0.5, "TOCTOU blocking write not interrupted by SIGALRM"
+            err_write = m["write_bounded_fd"](w_t, b"q" * 8192, t2 + 0.05)
+            assert isinstance(err_write, OSError) and err_write.errno == _errno.ETIMEDOUT and time.monotonic() - t2 < 0.5, (
+                f"TOCTOU blocking write not interrupted by SIGALRM: {err_write!r}"
+            )
             assert (fcntl.fcntl(w_t, fcntl.F_GETFL) & os.O_NONBLOCK) == 0, "O_NONBLOCK leaked onto shared stderr fd"
         finally:
             g["select"].poll = real_poll
@@ -1966,11 +1975,49 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 p_lock.wait()
             p_lock.stdout.close()
             p_lock.stderr.close()
+
+        # 9c) SIGTERM arriving right after TimeoutExpired before kill_process_group sends SIGKILL must not deregister proc early.
+        pid_tc = os.path.join(pg_dir, "sigterm-timeout-overlap.pid")
+        tc_child = (
+            f"import os, time; f = open({pid_tc!r}, 'w'); f.write(str(os.getpid())); "
+            "f.flush(); f.close(); time.sleep(30)"
+        )
+        tc_runner = (
+            "import os, runpy, signal, sys\\n"
+            "m = runpy.run_path(sys.argv[1])\\n"
+            "g = m['main'].__globals__\\n"
+            "g['GIT_TIMEOUT_SEC'] = 0.25\\n"
+            f"g['git_argv'] = lambda *a, **kw: ([b'/bin/sh', b'-c', {sh_cmd!r}, b'git-tc', "
+            f"os.fsencode(sys.executable), b'-I', b'-c', {tc_child.encode('ascii')!r}], True)\\n"
+            "real_kill_pg = g['kill_process_group']\\n"
+            "hit = [False]\\n"
+            "def racing_kill_pg(proc):\\n"
+            "    if not hit[0]:\\n"
+            "        hit[0] = True\\n"
+            "        os.kill(os.getpid(), signal.SIGTERM)\\n"
+            "    return real_kill_pg(proc)\\n"
+            "g['kill_process_group'] = racing_kill_pg\\n"
+            "raise SystemExit(m['main'](sys.argv[1:]))"
+        )
+        p_tc = subprocess.Popen(
+            [sys.executable, "-I", "-c", tc_runner, sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        try:
+            tc_rc = p_tc.wait(timeout=3)
+            assert tc_rc == -signal.SIGTERM, f"expected -SIGTERM on timeout/cancel overlap, got {tc_rc}"
+            wait_dead(pid_tc, "sigterm-timeout-overlap")
+        finally:
+            if p_tc.poll() is None:
+                p_tc.kill()
+                p_tc.wait()
+            p_tc.stdout.close()
+            p_tc.stderr.close()
     finally:
         g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
 """
     got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink], py=("-c", case_probe), timeout=20)
-    results.append(("R57/R58/R59/R62/R63/R64/R65 大小写不敏感、非标准 HEAD、TOCTOU 满 stderr、CLI 退 2、SIGTERM 窗口与无死锁清理",
+    results.append(("R57/R58/R59/R62/R63/R64/R65/R66 大小写不敏感、TOCTOU 满 stderr、CLI 退 2、SIGTERM 窗口/锁/超时重叠清理",
                     got_case[0] == 0, got_case))
     expect_green("R57 精确大小写松散引用 refs/heads/Release 正常放行",
                  run(script, [r, base, "refs/heads/Release", "proof/x"]), green)
@@ -2076,6 +2123,29 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     got = run(script, [r, base, red, "decl/x"], stdout=wr, stderr=subprocess.PIPE)
     os.close(wr)
     expect("红例遇管道断开", (got[0], b"", got[2]), 1, set())
+    import fcntl
+    for label, cli_args, want_rc, want_codes in (
+        ("R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2", [r, base, green, "proof/x"], 2, {"OUTPUT"}),
+        ("R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞", [r, base, red, "decl/x"], 1, set()),
+        ("R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2",
+         ["--trusted-change-approved", r, base, repo.pruned_and_missing, "infra/x"], 2, {"GIT"}),
+    ):
+        r_out, w_out = os.pipe()
+        try:
+            fl = fcntl.fcntl(w_out, fcntl.F_GETFL)
+            fcntl.fcntl(w_out, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+            try:
+                while True:
+                    os.write(w_out, b"o" * 4096)
+            except BlockingIOError:
+                pass
+            fcntl.fcntl(w_out, fcntl.F_SETFL, fl)
+            got = run(script, cli_args, stdout=w_out, stderr=subprocess.PIPE, timeout=4)
+            still_blocking = (fcntl.fcntl(w_out, fcntl.F_GETFL) & os.O_NONBLOCK) == 0
+        finally:
+            os.close(r_out)
+            os.close(w_out)
+        expect(label, (got[0], b"", got[2]), want_rc, want_codes, still_blocking)
     rd, wr = os.pipe()
     os.close(rd)
     got = run(script, [r, base, "refs/heads/no-such-branch", "proof/x"], stdout=subprocess.PIPE, stderr=wr)
@@ -2518,8 +2588,7 @@ MUTANTS = [
      '            except OSError:\n'
      '                pass\n'
      '        raise\n'
-     '    finally:\n'
-     '        ACTIVE_PROCS.discard(proc)\n'
+     '    ACTIVE_PROCS.discard(proc)\n'
      '    forward_stderr(err, deadline=deadline)',
      '    proc = spawn_process(argv, stderr=subprocess.PIPE if capture_err else None)\n'
      '    try:\n'
@@ -2527,8 +2596,7 @@ MUTANTS = [
      '    except subprocess.TimeoutExpired:\n'
      '        kill_process_group(proc)\n'
      '        raise Fault("GIT", args[0], "git 执行超时")\n'
-     '    finally:\n'
-     '        ACTIVE_PROCS.discard(proc)\n'
+     '    ACTIVE_PROCS.discard(proc)\n'
      '    err = err or b""\n'
      '    if capture_err:\n'
      '        forward_stderr(err, deadline=deadline)'),
@@ -2659,8 +2727,8 @@ MUTANTS = [
      '        out, err = proc.communicate(input=data, timeout=GIT_TIMEOUT_SEC)\n',
      '        out, err = proc.communicate(input=data)\n'),
     ("R63 超时或中止时只杀外层壳进程不清理进程组导致孙子进程残留",
-     '    try:\n        os.killpg(proc.pid, signal.SIGKILL)\n    except OSError:\n',
-     '    try:\n        proc.kill()\n    except OSError:\n'),
+     '        try:\n            os.killpg(proc.pid, signal.SIGKILL)\n        except OSError:\n',
+     '        try:\n            proc.kill()\n        except OSError:\n'),
     ("R63 CatFileStream 读取等待未设超时上限",
      '        events = self.sel.select(rem)\n        if not events:\n            raise Fault("GIT", b"cat-file", "cat-file 执行超时")\n',
      '        events = self.sel.select()\n'),
@@ -2678,15 +2746,38 @@ MUTANTS = [
      '                old_handlers[sig] = prev\n',
      '            pass\n'),
     ("R65 main 写最终 FAULT 行未使用有界写导致满 stderr 管道阻塞",
-     '        emit(ERR_FD, b"FAULT", *fault, bounded=True)\n',
+     '        emit(ERR_FD, b"FAULT", *fault, limit=time.monotonic() + STDERR_FORWARD_TIMEOUT_SEC)\n',
      '        emit(ERR_FD, b"FAULT", *fault)\n'),
     ("R65 write_bounded_fd 去掉 SIGALRM 定时中断导致 poll 后 TOCTOU 写满阻塞",
-     '            signal.setitimer(signal.ITIMER_REAL, max(0.001, rem))\n'
-     '            armed = True\n',
-     '            armed = False\n'),
+     '                signal.setitimer(itimer, max(0.001, rem))\n'
+     '                armed = True\n',
+     '                armed = False\n'),
     ("R65 spawn_process 启动与登记期间未屏蔽取消信号导致刚启动进程组残留",
-     '            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n',
-     '            old_mask = None\n'),
+     '            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n'
+     '        except (AttributeError, OSError):\n'
+     '            old_mask = None\n'
+     '    preexec =',
+     '            old_mask = None\n'
+     '        except (AttributeError, OSError):\n'
+     '            old_mask = None\n'
+     '    preexec ='),
+    ("R66 git 超时清理被 SIGTERM 打断时 finally 无条件注销导致进程组残留",
+     '        raise\n    ACTIVE_PROCS.discard(proc)\n    forward_stderr(err, deadline=deadline)\n',
+     '        raise\n    finally:\n        ACTIVE_PROCS.discard(proc)\n    forward_stderr(err, deadline=deadline)\n'),
+    ("R66 Windows 缺少 select.poll 时写 FAULT 抛 AttributeError 误退 1",
+     '    poll_fn = getattr(select, "poll", None)\n    if poll_fn is None:\n',
+     '    poll_fn = select.poll\n    if False:\n'),
+    ("R66 stdout 输出未设整批有界时限导致满管道阻塞",
+     '        out_limit = time.monotonic() + STDOUT_WRITE_TIMEOUT_SEC\n'
+     '        for code, obj, msg in sorted(reds):\n'
+     '            if emit(OUT_FD, b"RED", code, obj, msg, limit=out_limit) is not None:\n'
+     '                break\n'
+     '        if fault is None and not reds:\n'
+     '            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"), limit=out_limit)\n',
+     '        for code, obj, msg in sorted(reds):\n'
+     '            emit(OUT_FD, b"RED", code, obj, msg)\n'
+     '        if fault is None and not reds:\n'
+     '            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))\n'),
     ("R63 resolve_git_dir 仍以递归 symbolic-ref 探测仓库导致 HEAD 指向 FIFO 时阻塞",
      '    # 零输入 cat-file --batch-check 核验仓库目录与 HEAD 语法，且不递归解引用 HEAD 目标（跨 Git 2.30+ 均不触碰目标引用）。\n'
      '    git(gitdir, b"cat-file", b"--batch-check")\n',
