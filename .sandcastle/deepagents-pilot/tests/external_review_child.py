@@ -83,6 +83,9 @@ if flag != "notool":
         tool.append(command_event(script, output_override))
 output = {"status": "blocked" if mode == "BLOCK" else "completed", "summary": f"VERDICT: {mode}",
           "findings": findings, "validation": ["测试替身"]}
+if not verifier and flag == "quote-block":
+    output["summary"] += "\n未发现会导致 VERDICT: BLOCK 的问题"
+    output["validation"] = ["检查过 VERDICT: BLOCK 的触发条件"]
 fence = (runs / "fake-fence").read_text().strip() if (runs / "fake-fence").exists() else ""
 text = json.dumps(output)
 if fence == "nonstring":  # agent_message.text 不是字符串（结构化内容）

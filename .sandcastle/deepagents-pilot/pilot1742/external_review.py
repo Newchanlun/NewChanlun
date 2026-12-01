@@ -29,7 +29,7 @@ import time
 import uuid
 from collections.abc import Callable, Collection, Generator, Sequence
 from concurrent.futures import ThreadPoolExecutor, wait
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -761,8 +761,7 @@ class ExternalReview:
 
     @contextmanager
     def _pr_lock(self, number: int) -> Generator[None, None, None]:
-        """同一 PR 的登记与沿用发布串行化（跨进程、跨 head、阻塞等待）。
-        合同：发布沿用 success 时，所依据的历史读于本锁内，读后到发布前不可能再有同 PR 的新登记。"""
+        """串行化同一 PR 的登记、核实器派发和发布门，避免取代检查与后续动作之间插入新登记。"""
         folder = self.state_root / "pr-locks"
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd = os.open(folder / f"p{number}.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
@@ -870,8 +869,10 @@ class ExternalReview:
                 if result.get("status") == "blocked" or str(result.get("summary", "")).startswith("VERDICT: BLOCK"):
                     return True
                 if (worker / "events.jsonl").exists():
+                    with _open_evidence_directory(worker) as directory:
+                        events = _read_evidence_file(directory, "events.jsonl").decode()
                     final = None  # 只看最终消息；中间说明里提到 BLOCK 不算
-                    for line in (worker / "events.jsonl").read_text().splitlines():
+                    for line in events.splitlines():
                         event = json.loads(line) if line.strip() else {}
                         item = event.get("item") or {}
                         if event.get("type") == "item.completed" and item.get("type") == "agent_message":
@@ -939,6 +940,14 @@ class ExternalReview:
             if ("verifier" not in saved or saved["verifier"] is not None
                     or (old_folder / _verifier_slot() / "launch.json").exists()
                     or normalize_graded_round(saved.get("graded_round"), "PASS")["verified"]):
+                continue
+            recorded_digests = saved.get("worker_digests")
+            if not isinstance(recorded_digests, dict) or set(recorded_digests) != set(MODELS):
+                continue
+            try:
+                if self._worker_digests(old_folder, MODELS) != recorded_digests:
+                    continue
+            except (OSError, IdentityError):
                 continue
             try:  # 不只信记录：按原 run 冻结的 SHA 重算补丁身份。
                 if patch_identity(self.source, old["merge_base_sha"], old["head_sha"]) != target.patch_id:
@@ -1141,6 +1150,7 @@ class ExternalReview:
         worker = folder / slot
         if worker.is_symlink():
             raise IdentityError("工蜂目录不能是符号链接")
+        process = None
         if not (worker / "launch.json").exists():
             env = _review_worker_env(("CLIPROXY_LOCAL_KEY",))
             checkout = self.checkout_root / target.run_id / slot
@@ -1163,19 +1173,26 @@ class ExternalReview:
                       "model": model, "head_sha": target.head_sha, "base_sha": target.base_sha,
                       "merge_base_sha": target.merge_base_sha, "controller_code_head": target.controller_code_head,
                       "checkout": str(checkout), "prompt": frozen.prompt, "mode": "review"}
-            with open(worker / "supervisor.log", "ab", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW, 0o600)) as log:
-                _save(worker / "launch.json", launch)
-                try:
-                    process = subprocess.Popen([*self.launcher, "--output-dir", str(worker)], env=env,
-                                               stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
-                except OSError:
-                    _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
-                          "failure_reason": "SupervisorNotStarted", "container_closed": True})
-                    process = None
+            with self._pr_lock(target.pr_number) if role == "verifier" else nullcontext():
+                if role == "verifier" and self._superseded_on_head(target):
+                    raise Stale("同 head 已有更晚登记的 attempt，不再派发核实器")
+                with open(worker / "supervisor.log", "ab", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW, 0o600)) as log:
+                    _save(worker / "launch.json", launch)
+                    try:
+                        process = subprocess.Popen([*self.launcher, "--output-dir", str(worker)], env=env,
+                                                   stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+                    except OSError:
+                        _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
+                              "failure_reason": "SupervisorNotStarted", "container_closed": True})
             if process is not None:
                 _save(worker / "process.json", {"pid": process.pid, "launch_id": launch["launch_id"]})
-        else:
-            process = None
+        self._settle_dispatched(target, slot, folder, process)
+        return self._validate_worker(target, model, worker, role=role, prompt=prompt)
+
+    def _settle_dispatched(self, target: ReviewTarget, slot: str, folder: Path,
+                           process: subprocess.Popen[bytes] | None = None) -> None:
+        """等待已派发的监督进程；确认退出而无回执时补记失败，再按原规则回收 checkout。"""
+        worker = folder / slot
         launch = _read(worker / "launch.json")
         while not (worker / "receipt.json").exists():
             if self._stop.is_set():
@@ -1198,12 +1215,10 @@ class ExternalReview:
             time.sleep(self.poll_seconds)
         if process is not None:
             process.wait()
-        outcome = self._validate_worker(target, model, worker, role=role, prompt=prompt)
         try:
             self.cleanup_checkout(target, slot, folder)
         except Exception:
-            pass  # 保留现场；已验证的结论独立于 checkout 清理。
-        return outcome
+            pass  # 保留现场；回执校验不依赖 checkout 清理。
 
     def _superseded_on_head(self, target: ReviewTarget) -> bool:
         """同 head 上是否已有更晚登记的 attempt（显式重审）：有则本 run 的结论不再发布。"""
@@ -1229,10 +1244,11 @@ class ExternalReview:
 
     def _resume_publication(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher, saved: dict) -> dict:
         """outcome 已存在时：终态已发布的只对账（不重新判定、不改写）；尚未发布的按来源分别过门——
-        真实双审核对工蜂摘要后走 _publish_final；沿用结果重新做部署准入，并在 PR 锁内重读历史、确认来源未变，任何一项
+        真实双审重验工蜂证据和裁决后走 _publish_final；沿用结果重新做部署准入，并在 PR 锁内重读历史、确认来源未变，任何一项
         失效都不发布 success，记 STALE（原 outcome 另存为历史），由新 attempt 接手。"""
         reused = saved.get("reused_from") or {}
-        record = Journal(folder / "effects").load(f"status-{saved['state']}")
+        state = saved.get("state")
+        record = Journal(folder / "effects").load(f"status-{state}") if state in ("success", "failure", "error") else None
         if record is not None and record["state"] in ("pending", "done"):
             # 终态已发出或已发布（journal 为 pending 或 done）：只对账。主控对账为 reconciled_not_applied 的
             # 等同未发布，下面照常过门（取代检查、沿用重做准入），不直接重发。publish 先读回远端，读到即认领；pending 读不到
@@ -1242,21 +1258,15 @@ class ExternalReview:
             _save(folder / "outcome.json", saved)
             return saved
         if not reused:
-            if _graded_contract(target) and (saved.get("verdict") != "FAILED" or "worker_digests" in saved):
-                required_slots = {r["model"] for r in saved.get("reviews", []) if r["verdict"] in ("PASS", "BLOCK")}
-                if (saved.get("verifier") or {}).get("verdict") == "VERIFIED":
-                    required_slots.add(_verifier_slot())
-                recorded_digests = saved.get("worker_digests")
-                try:
-                    evidence_matches = bool(recorded_digests) and self._worker_digests(folder, required_slots) == recorded_digests
-                except (OSError, IdentityError):
-                    evidence_matches = False
-                if not evidence_matches:
+            if _graded_contract(target) and not (saved.get("verdict") == "FAILED" and state == "error"
+                                                 and "worker_digests" not in saved):
+                verified = self._reverify_graded(target, folder, saved)
+                if verified is None or verified[:2] != (saved.get("verdict"), state):
                     history = f"outcome.evidence-invalidated-{time.time_ns()}.json"
                     _save(folder / history, saved)
                     saved = {"run_id": target.run_id, "verdict": "FAILED", "state": "error", "target": saved["target"],
                              "reviews": saved.get("reviews", []), "verifier": saved.get("verifier"), "graded_round": None,
-                             "failure_reason": "未发布终态在续跑前证据缺失或变化", "invalidated_outcome": {"history": history}}
+                             "failure_reason": "未发布终态在续跑前证据或裁决不一致", "invalidated_outcome": {"history": history}}
                     _save(folder / "outcome.json", saved)
             return self._publish_final(target, folder, publisher, saved)
         source = self.reuse_source(target)
@@ -1332,11 +1342,12 @@ class ExternalReview:
         folder = self.state_root / "runs" / target.key
         with _lock(folder):
             publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks")
+            outcomes: list[ReviewOutcome] | None = None
             try:
                 publisher.check_current()
                 if (folder / "outcome.json").exists():
                     saved = _read(folder / "outcome.json")
-                    if saved["verdict"] == "STALE":
+                    if saved.get("verdict") == "STALE":
                         # 不看原因文案：recover_stale 重验目标、controller、取代关系与全部回执，任何一项不满足原样返回。
                         return self.recover_stale(target, folder, publisher, saved)
                     return self._resume_publication(target, folder, publisher, saved)
@@ -1379,6 +1390,8 @@ class ExternalReview:
                                                              prompt=self._verifier_prompt(target, important))
                         else:
                             verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, str(error))
+                elif (worker / "launch.json").exists():
+                    self._settle_dispatched(target, _verifier_slot(), folder)
                 required_slots = _validated_slots(outcomes, verifier)
                 # 已校验过的回执后来消失属于证据丢失，不是工蜂仍在途。
                 if set(self._dispatched_unfinished(folder)) - required_slots:
@@ -1402,6 +1415,8 @@ class ExternalReview:
                 return self._publish_final(target, folder, publisher, result)
             except Stale as error:
                 result = _read(folder / "outcome.json") if (folder / "outcome.json").exists() else {}
+                if not result and outcomes is not None:
+                    result = _round_evidence(outcomes, None, None, None, None)
                 if result.get("verdict") in ("PASS", "BLOCK", "FAILED"):
                     result["stale_from_verdict"] = result["verdict"]
                 result.update(run_id=target.run_id, verdict="STALE", reason=str(error), target=asdict(target))
@@ -1444,6 +1459,38 @@ class ExternalReview:
                     raise IdentityError(f"{slot} 缺少证据目录") from None
         return digests
 
+    def _reverify_graded(self, target: ReviewTarget, folder: Path, saved: dict) -> tuple[str, str, dict[str, Any]] | None:
+        """以已绑定的回执重算分级裁决，确认证据与原记录一致。"""
+        try:
+            recorded_digests = saved.get("worker_digests")
+            if not recorded_digests or self._worker_digests(folder) != recorded_digests:
+                return None
+            outcomes = []
+            for model in MODELS:
+                worker = folder / model
+                if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
+                    return None
+                outcomes.append(self._validate_worker(target, model, worker))
+            important = _important_for_verifier(outcomes)
+            worker = folder / _verifier_slot()
+            verifier = None
+            if important:
+                if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
+                    return None
+                verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
+                                                 prompt=self._verifier_prompt(target, important))
+            elif (worker / "launch.json").exists() or (worker / "receipt.json").exists():
+                return None
+            digests = self._worker_digests(folder, _validated_slots(outcomes, verifier))
+            _verify_validated_digests(outcomes, verifier, digests)
+            verdict, state, decision, failure = _adjudicate_round(outcomes, verifier)
+            evidence = _round_evidence(outcomes, verifier, decision, failure, digests)
+            recorded = {k: saved[k] for k in ("reviews", "verifier", "graded_round", "failure_reason", "worker_digests")
+                        if k in saved}
+            return (verdict, state, evidence) if evidence == recorded else None
+        except Exception:
+            return None  # 不能完整重验就不采用原裁决。
+
     def recover_stale(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher, saved: dict,
                       migration: dict | None = None) -> dict:
         """受管恢复：旧版本把 GitHub 认证/传输失败误记为 STALE（双审完整却没发布终态）。
@@ -1465,52 +1512,24 @@ class ExternalReview:
         if target.policy_version == POLICY and not graded:
             return refuse("分级审查合同不符，无法重验")
         if graded:
-            # 重验前先拒绝缺失、变化以及不是常规文件的证据。
-            recorded_digests = saved.get("worker_digests")
-            try:
-                if not recorded_digests or recorded_digests != self._worker_digests(folder):
-                    return refuse("重验结果与原记录不一致")
-            except (OSError, IdentityError):
-                return refuse("重验结果与原记录不一致")
-        outcomes = []
-        verifier = None
-        try:
-            for model in MODELS:
-                worker = folder / model
-                if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
-                    if graded:
-                        return refuse("重验结果与原记录不一致")
-                    return refuse(f"{model} 缺少 launch.json 或 receipt.json，无法重验")
-                outcomes.append(self._validate_worker(target, model, worker) if graded else validate_review(
-                    target, _read(worker / "launch.json"), _read(worker / "receipt.json"), worker, self.source))
-            if graded:
-                important = _important_for_verifier(outcomes)
-                worker = folder / _verifier_slot()
-                if important:
-                    if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
-                        return refuse("重验结果与原记录不一致")
-                    verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
-                                                     prompt=self._verifier_prompt(target, important))
-                elif (worker / "launch.json").exists() or (worker / "receipt.json").exists():
-                    return refuse("没有有效的重要发现却存在核实器派发或回执")
-        except (OSError, KeyError, ValueError, TypeError, IdentityError, subprocess.CalledProcessError):
-            return refuse("发现者或核实器证据不可读取，无法重验")
-        if graded:
-            try:
-                digests = self._worker_digests(folder, _validated_slots(outcomes, verifier))
-                _verify_validated_digests(outcomes, verifier, digests)
-            except (OSError, IdentityError):
-                return refuse("重验结果与原记录不一致")
-            verdict, state, decision, failure = _adjudicate_round(outcomes, verifier)
-            evidence = _round_evidence(outcomes, verifier, decision, failure, digests)
             expected = saved.get("stale_from_verdict")
             if expected is None:
                 expected = {"success": "PASS", "failure": "BLOCK", "error": "FAILED"}.get(str(saved.get("state")))
-            recorded = {k: saved[k] for k in ("reviews", "verifier", "graded_round", "failure_reason", "worker_digests")
-                        if k in saved}
-            if verdict != expected or state != saved.get("state") or evidence != recorded:
+            verified = self._reverify_graded(target, folder, saved)
+            if verified is None or verified[:2] != (expected, saved.get("state")):
                 return refuse("重验结果与原记录不一致")
+            verdict, state, evidence = verified
         else:
+            outcomes = []
+            try:
+                for model in MODELS:
+                    worker = folder / model
+                    if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
+                        return refuse(f"{model} 缺少 launch.json 或 receipt.json，无法重验")
+                    outcomes.append(validate_review(
+                        target, _read(worker / "launch.json"), _read(worker / "receipt.json"), worker, self.source))
+            except (OSError, KeyError, ValueError, TypeError, IdentityError, subprocess.CalledProcessError):
+                return refuse("发现者或核实器证据不可读取，无法重验")
             recorded_reviews = [(r.get("model"), r.get("verdict")) for r in saved.get("reviews", [])]
             if [(o.model, o.verdict) for o in outcomes] != recorded_reviews:
                 return refuse("重验结果与原记录不一致")

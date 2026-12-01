@@ -1750,12 +1750,9 @@ def test_race_superseding_registration_during_reuse_admission_blocks_reuse(lane,
 
 def test_pass_message_quoting_block_is_not_block_evidence(lane, env):
     """D5 f19adb21 Sol P2：合法 PASS 在说明里提到 VERDICT: BLOCK，不得被当成 BLOCK 证据。"""
+    _modes(lane, **{MODELS[0]: "PASS:quote-block"})
     first = lane.review_pr(1810)
-    worker = lane.state_root / "runs" / ReviewTarget(**first["target"]).key / MODELS[0]
-    text = json.dumps({"status": "completed", "summary": "VERDICT: PASS\n未发现会导致 VERDICT: BLOCK 的问题",
-                       "findings": [], "validation": ["检查过 VERDICT: BLOCK 的触发条件"]})
-    (worker / "events.jsonl").write_text(json.dumps({"type": "item.completed",
-                                                     "item": {"type": "agent_message", "text": text}}) + "\n")
+    assert first["verdict"] == "PASS" and "VERDICT: BLOCK" in first["reviews"][0]["reason"]
     _advance_main(lane, env)
     assert lane.review_pr(1810)["reused_from"]["run_id"] == first["run_id"]
 

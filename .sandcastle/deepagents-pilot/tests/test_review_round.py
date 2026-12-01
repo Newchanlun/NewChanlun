@@ -114,6 +114,41 @@ def test_verified_pass_is_not_a_reuse_source(lane, env):
     assert len(_launches(lane)) == 5
 
 
+@pytest.mark.parametrize("damage", ["missing-session", "truncated-session", "linked-session", "fifo-events"])
+def test_reuse_source_requires_intact_finder_evidence(lane, env, damage):
+    first = lane.review_pr(1810)
+    assert (first["verdict"], first["publication"]["state"]) == ("PASS", "success")
+    worker = _run_folder(lane, first) / review.MODELS[0]
+    session = worker / "session.jsonl"
+    if damage == "missing-session":
+        session.unlink()
+    elif damage == "truncated-session":
+        session.write_bytes(b"")
+    elif damage == "linked-session":
+        session.symlink_to(session.rename(worker / "session.original.jsonl"))
+    else:
+        events = worker / "events.jsonl"
+        events.unlink()
+        os.mkfifo(events, 0o600)
+    _advance_main(lane, env)
+
+    def blocked(*_):
+        pytest.fail("沿用检查读取无写端的 FIFO 时挂起")
+
+    previous = signal.signal(signal.SIGALRM, blocked)
+    signal.setitimer(signal.ITIMER_REAL, 5)
+    try:
+        result = lane.review_pr(1810)
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+    assert result["target"]["patch_id"] == first["target"]["patch_id"]
+    assert result["target"]["head_sha"] != first["target"]["head_sha"]
+    assert result["publication"]["state"] == "success" and "reused_from" not in result
+    assert [r["model"] for r in result["reviews"]] == list(review.MODELS)
+    assert sorted(_launches(lane)) == sorted(review.MODELS * 2)
+
+
 @pytest.mark.parametrize("command", [
     None,
     "echo 补丁",
@@ -253,12 +288,52 @@ def test_interrupted_attempt_adopts_verifier_without_new_dispatch_or_quota(lane,
     assert _launches(lane) == launched and lane.gateway.sent == ["pending", "failure"]
 
 
-@pytest.mark.parametrize("change", ["head", "attempt", "pr-read"])
+def test_missing_finder_evidence_settles_exited_verifier_before_aggregation(lane, monkeypatch):
+    _important(lane)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / _VERIFIER
+    cleanup = lane.cleanup_checkout
+
+    def interrupt_after_exit(target, slot, folder, **kwargs):
+        if slot == _VERIFIER:
+            assert (worker / "process.json").is_file()
+            (worker / "receipt.json").unlink()
+            raise KeyboardInterrupt
+        return cleanup(target, slot, folder, **kwargs)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(lane, "cleanup_checkout", interrupt_after_exit)
+        with pytest.raises(KeyboardInterrupt):
+            lane.review_pr(1810)
+    pid = review._read(worker / "process.json")["pid"]
+    assert not any(row[0] == pid for row in review._ps_rows())
+    assert (worker / "launch.json").is_file() and not (worker / "receipt.json").exists()
+    assert not (folder / "outcome.json").exists()
+    (folder / review.MODELS[0] / "events.jsonl").unlink()
+
+    result = lane.review_pr(1810)
+    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+    assert result["reviews"][0]["verdict"] == result["verifier"]["verdict"] == "FAILED"
+    assert review._read(worker / "receipt.json")["failure_reason"] == "SupervisorExitedWithoutReceipt"
+    assert review._read(worker / "checkout-cleanup.json")["state"] == "retained"
+    assert (lane.checkout_root / target.run_id / _VERIFIER).is_dir()
+    assert _launches(lane).count(review.VERIFIER_MODEL) == 1 and lane.gateway.sent == ["pending", "error"]
+
+
+@pytest.mark.parametrize("change", ["head", "attempt", "during-prepare", "pr-read"])
 def test_first_verifier_dispatch_rechecks_current_target_and_attempt(lane, monkeypatch, change):
     _important(lane)
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     run_reviewers = lane.run_reviewers
+    prepare = review.prepare_review
+
+    def prepare_then_register(target, source, checkout, **kwargs):
+        frozen = prepare(target, source, checkout, **kwargs)
+        if checkout.name == _VERIFIER:
+            assert lane.target(1810, 2).registered_at_ns > target.registered_at_ns
+        return frozen
 
     def unavailable(_number):
         raise IdentityError("GitHub 暂时不可读")
@@ -270,11 +345,13 @@ def test_first_verifier_dispatch_rechecks_current_target_and_attempt(lane, monke
             lane.gateway.pr["head"]["sha"] = git(lane.source, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "push")
         elif change == "attempt":
             assert lane.target(1810, 2).registered_at_ns > target.registered_at_ns
-        else:
+        elif change == "pr-read":
             monkeypatch.setattr(lane.gateway, "get_pr", unavailable)
         return outcomes
 
     monkeypatch.setattr(lane, "run_reviewers", change_after_finders)
+    if change == "during-prepare":
+        monkeypatch.setattr(review, "prepare_review", prepare_then_register)
     if change == "pr-read":
         with pytest.raises(EffectPending, match="读取 PR 失败"):
             lane.review_pr(1810)
@@ -283,6 +360,19 @@ def test_first_verifier_dispatch_rechecks_current_target_and_attempt(lane, monke
         result = lane.review_pr(1810)
         assert result["verdict"] == "STALE" and review._read(folder / "outcome.json") == result
         assert ("已漂移" if change == "head" else "不再派发核实器") in result["reason"]
+        assert [r["model"] for r in result["reviews"]] == list(review.MODELS)
+        assert all(r["verdict"] == "BLOCK" and json.loads(r["findings"][0])["severity"] == "重要"
+                   for r in result["reviews"])
+        assert result["verifier"] is None and result["graded_round"] is None
+        assert not {"stale_from_verdict", "state", "worker_digests"} & result.keys()
+        lane.gateway.pr["head"]["sha"] = target.head_sha
+        refused = lane.review_pr(1810)
+        assert refused == review._read(folder / "outcome.json")
+        assert refused["verdict"] == "STALE" and refused["recovery_refused"]
+    if change == "during-prepare":
+        assert (folder / _VERIFIER / "prepare.json").is_file()
+        assert review._read(folder / _VERIFIER / "checkout-cleanup.json")["state"] == "removed"
+        assert not (lane.checkout_root / target.run_id / _VERIFIER).exists()
     assert sorted(_launches(lane)) == sorted(review.MODELS)
     assert not (folder / _VERIFIER / "launch.json").exists() and lane.gateway.sent == ["pending"]
 
@@ -587,12 +677,61 @@ def test_unpublished_pass_is_invalidated_before_resume(lane, monkeypatch, journa
     result = lane.review_pr(1810)
     assert (result["verdict"], result["state"], result["graded_round"]) == ("FAILED", "error", None)
     assert "worker_digests" not in result and result["publication"]["state"] == "error"
-    assert result["failure_reason"] == "未发布终态在续跑前证据缺失或变化"
+    assert result["failure_reason"] == "未发布终态在续跑前证据或裁决不一致"
     history = result["invalidated_outcome"]["history"]
     assert history.startswith("outcome.evidence-invalidated-") and review._read(folder / history) == saved
     assert list(folder.glob("outcome.evidence-invalidated-*.json")) == [folder / history]
     assert lane.review_pr(1810) == result
     assert _launches(lane) == launched and lane.gateway.sent == ["pending", "error"]
+
+
+@pytest.mark.parametrize("change", [None, "state", "pending", "missing-state", "verdict", "graded-round", "failed-without-digests"])
+def test_unpublished_block_recomputes_decision_before_resume(lane, monkeypatch, change):
+    _important(lane)
+    _put(lane, "fake-verify", json.dumps("成立"))
+    send = lane.gateway.set_status
+
+    def fail_before_sending(sha, context, state, description):
+        if state == "failure":
+            raise RequestNotSent("终态未发出")
+        return send(sha, context, state, description)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(lane.gateway, "set_status", fail_before_sending)
+        with pytest.raises(RequestNotSent, match="终态未发出"):
+            lane.review_pr(1810)
+    folder = lane.state_root / "runs" / lane.target(1810, 1).key
+    path = folder / "outcome.json"
+    saved = review._read(path)
+    assert (saved["verdict"], saved["state"]) == ("BLOCK", "failure")
+    assert not (folder / "effects" / "status-failure.json").exists()
+    if change in ("state", "failed-without-digests"):
+        saved["state"] = "success"
+    elif change == "pending":
+        saved["state"] = "pending"
+    elif change == "missing-state":
+        del saved["state"]
+    elif change == "verdict":
+        saved["verdict"] = "PASS"
+    elif change == "graded-round":
+        saved["graded_round"] = None
+    if change == "failed-without-digests":
+        saved["verdict"] = "FAILED"
+        del saved["worker_digests"]
+    review._save(path, saved)
+    launches = _launches(lane)
+
+    result = lane.review_pr(1810)
+    assert _launches(lane) == launches
+    if change is None:
+        assert result == {**saved, "publication": result["publication"]}
+        assert result["publication"]["state"] == "failure" and lane.gateway.sent == ["pending", "failure"]
+    else:
+        assert (result["verdict"], result["state"], result["graded_round"]) == ("FAILED", "error", None)
+        assert "worker_digests" not in result and result["publication"]["state"] == "error"
+        assert result["failure_reason"] == "未发布终态在续跑前证据或裁决不一致"
+        assert review._read(folder / result["invalidated_outcome"]["history"]) == saved
+        assert lane.gateway.sent == ["pending", "error"]
 
 
 @pytest.mark.parametrize("journal_state", ["pending", "done"])
