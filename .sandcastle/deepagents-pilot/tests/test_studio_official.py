@@ -1,8 +1,14 @@
 import asyncio
+import copy
+import shutil
 import sqlite3
+import tempfile
 import uuid
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
+from fake_github import FakeGitHub
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
@@ -16,6 +22,7 @@ from v2env import V2Env
 
 from pilot1742 import studio
 from pilot1742.agent import build_agent
+from pilot1742.approval import SignedApprovals
 from pilot1742.run import Busy
 from pilot1742.studio_binding import (
     _LEASE,
@@ -28,15 +35,73 @@ from pilot1742.studio_binding import (
 ALL = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 
 
+_BOUND_TEMPLATE: tuple[tempfile.TemporaryDirectory[str], Path, V2Env, object, tuple[str, ...]] | None = None
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _cleanup_bound_template():
+    global _BOUND_TEMPLATE
+    yield
+    if _BOUND_TEMPLATE is not None:
+        _BOUND_TEMPLATE[0].cleanup()
+        _BOUND_TEMPLATE = None
+
+
+def _get_bound_template():
+    global _BOUND_TEMPLATE
+    if _BOUND_TEMPLATE is None:
+        td = tempfile.TemporaryDirectory(prefix="studio-official-tpl-")
+        root = Path(td.name).resolve()
+        tpl = V2Env(root)
+        unit = tpl.register()
+        tpl.run(unit).release()
+        needle = str(root).encode()
+        path_files = tuple(
+            str(p.relative_to(root))
+            for p in sorted(root.rglob("*"))
+            if p.is_file() and needle in p.read_bytes()
+        )
+        _BOUND_TEMPLATE = (td, root, tpl, unit, path_files)
+    return _BOUND_TEMPLATE
+
+
+def _clone_bound_v2(dst: Path):
+    _, src_root, tpl, unit, path_files = _get_bound_template()
+    shutil.copytree(src_root, dst, dirs_exist_ok=True)
+    old_b, new_b = str(src_root).encode(), str(dst).encode()
+    for rel in path_files:
+        p = dst / rel
+        p.write_bytes(p.read_bytes().replace(old_b, new_b))
+    cloned = V2Env.__new__(V2Env)
+    cloned.tmp = dst
+    cloned.home = dst / "home"
+    cloned.source = dst / "source"
+    cloned.base = tpl.base
+    cloned.bare = dst / "origin.git"
+    cloned.identity = replace(tpl.identity, private_key_path=dst / "app.pem")
+    gh = FakeGitHub(cloned.identity, cloned.bare)
+    for k, v in tpl.github.__dict__.items():
+        if k not in ("identity", "bare", "lock", "public_key"):
+            setattr(gh, k, copy.deepcopy(v))
+    cloned.github = gh
+    cloned.claims_root = dst / "claims"
+    cloned.workers_log = dst / "workers.jsonl"
+    cloned.approvals = SignedApprovals(
+        trust_path=dst / "unconfigured-trust.json",
+        authority_root=dst / "unconfigured-authority",
+    )
+    cloned._prebound_unit = copy.deepcopy(unit)
+    return cloned
+
+
 @pytest.fixture
 def v2(tmp_path):
-    return V2Env(tmp_path)
+    return _clone_bound_v2(tmp_path)
 
 
 @pytest.fixture
 def bound(v2, monkeypatch):
-    unit = v2.register()
-    v2.run(unit).release()
+    unit = v2._prebound_unit
     monkeypatch.setenv("PILOT1742_STATE_ROOT", str(v2.home))
     monkeypatch.setenv("PILOT1742_STUDIO_RUNS", unit.run_id)
     monkeypatch.setattr(studio, "OPEN_BOUND", lambda run_id: v2.run(v2.load(run_id)))
