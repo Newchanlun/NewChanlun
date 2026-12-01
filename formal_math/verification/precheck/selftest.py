@@ -1641,14 +1641,25 @@ except Exception:
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
 with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
+    reaped_pids = set()
     def is_gone_or_zombie(gpid):
         while True:
             try:
                 wpid, _ = os.waitpid(-1, os.WNOHANG)
                 if wpid == 0:
                     break
+                reaped_pids.add(wpid)
             except ChildProcessError:
                 break
+        if gpid in reaped_pids:
+            return True
+        try:
+            wpid, _ = os.waitpid(gpid, os.WNOHANG)
+            if wpid == gpid:
+                reaped_pids.add(gpid)
+                return True
+        except ChildProcessError:
+            pass
         try:
             os.kill(gpid, 0)
         except ProcessLookupError:
@@ -1671,10 +1682,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             if is_gone_or_zombie(gpid):
                 return
             time.sleep(0.02)
-        try:
-            os.kill(gpid, signal.SIGKILL)
-        except OSError:
-            pass
+        if gpid not in reaped_pids:
+            try:
+                if os.waitpid(gpid, os.WNOHANG) == (0, 0):
+                    os.kill(gpid, signal.SIGKILL)
+            except (ChildProcessError, OSError):
+                pass
         raise AssertionError(f"grandchild process survived timeout: {label} pid={gpid}")
 
     # 1) git() wrapped in /bin/sh (ok=(0, 1)) must kill the whole process group on timeout.
@@ -2531,6 +2544,98 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 st_hdr.close(check_eof=False)
         finally:
             g["git_argv"] = orig_argv
+
+        # 13c) R72: lstat->open TOCTOU swapping commondir or loose ref to a FIFO must fail immediately via O_NONBLOCK + fstat without blocking open(2).
+        fifo_toctou_script = (
+            "import os, runpy, sys, tempfile\\n"
+            "m = runpy.run_path(sys.argv[1])\\n"
+            "g = m['main'].__globals__\\n"
+            "with tempfile.TemporaryDirectory(prefix='r72-toctou-') as td:\\n"
+            "    gd = os.path.join(os.fsencode(td), b'wt')\\n"
+            "    os.makedirs(os.path.join(gd, b'refs', b'heads'))\\n"
+            "    cd = os.path.join(gd, b'commondir')\\n"
+            "    refp = os.path.join(gd, b'refs', b'heads', b'topic')\\n"
+            "    open(cd, 'wb').write(b'.')\\n"
+            "    open(refp, 'wb').write(b'0' * 40)\\n"
+            "    real_lstat = g['os'].lstat\\n"
+            "    swapped = set()\\n"
+            "    def swap_to_fifo(p):\\n"
+            "        st = real_lstat(p)\\n"
+            "        if p in (cd, refp) and p not in swapped:\\n"
+            "            swapped.add(p)\\n"
+            "            os.unlink(p)\\n"
+            "            os.mkfifo(p)\\n"
+            "        return st\\n"
+            "    g['os'].lstat = swap_to_fifo\\n"
+            "    try:\\n"
+            "        try:\\n"
+            "            m['common_git_dir'](gd)\\n"
+            "        except m['Fault'] as f1:\\n"
+            "            assert f1.args[0] == 'GIT', f1.args\\n"
+            "        else:\\n"
+            "            raise AssertionError('commondir TOCTOU FIFO not rejected')\\n"
+            "        os.unlink(cd)\\n"
+            "        try:\\n"
+            "            m['verify_loose_ref_case'](gd, b'refs/heads/topic', b'refs/heads/topic', (2, 40, 0))\\n"
+            "        except m['Fault'] as f2:\\n"
+            "            assert f2.args[0] == 'GIT', f2.args\\n"
+            "        else:\\n"
+            "            raise AssertionError('loose ref TOCTOU FIFO not rejected')\\n"
+            "    finally:\\n"
+            "        g['os'].lstat = real_lstat\\n"
+        )
+        p_toctou = subprocess.Popen(
+            [sys.executable, "-I", "-c", fifo_toctou_script, sys.argv[1]],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        try:
+            _, t_err = p_toctou.communicate(timeout=2.0)
+            assert p_toctou.returncode == 0, f"R72 TOCTOU FIFO probe failed rc={p_toctou.returncode}: {t_err!r}"
+        except subprocess.TimeoutExpired:
+            p_toctou.kill()
+            p_toctou.wait()
+            raise AssertionError("R72 TOCTOU FIFO open(2) blocked without O_NONBLOCK + fstat")
+        finally:
+            p_toctou.stdout.close()
+            p_toctou.stderr.close()
+
+        # 13d) R72: Platform without SIGALRM/setitimer (simulated Windows) with a full stderr pipe must exit 2 promptly instead of hanging.
+        win_full_script = (
+            "import runpy, select, signal, sys, types\\n"
+            "sys.platform = 'win32'\\n"
+            "sys.modules['resource'] = None\\n"
+            "ws = types.ModuleType('select'); ws.select = select.select; sys.modules['select'] = ws\\n"
+            "for a in ('SIGALRM', 'ITIMER_REAL', 'setitimer', 'getitimer', 'pthread_sigmask', 'SIGHUP'):\\n"
+            "    if hasattr(signal, a): delattr(signal, a)\\n"
+            "sys.argv = sys.argv[1:]\\n"
+            "runpy.run_path(sys.argv[0], run_name='__main__')\\n"
+        )
+        r_wf, w_wf = os.pipe()
+        try:
+            fl_wf = fcntl.fcntl(w_wf, fcntl.F_GETFL)
+            fcntl.fcntl(w_wf, fcntl.F_SETFL, fl_wf | os.O_NONBLOCK)
+            try:
+                while True:
+                    os.write(w_wf, b"W" * 4096)
+            except BlockingIOError:
+                pass
+            fcntl.fcntl(w_wf, fcntl.F_SETFL, fl_wf)
+            p_wf = subprocess.Popen(
+                [sys.executable, "-I", "-c", win_full_script, sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"],
+                stdout=subprocess.PIPE, stderr=w_wf,
+            )
+            try:
+                wf_out, _ = p_wf.communicate(timeout=2.0)
+                assert p_wf.returncode == 2 and not wf_out, f"expected rc=2 no stdout on no-SIGALRM full stderr, got rc={p_wf.returncode} out={wf_out!r}"
+            except subprocess.TimeoutExpired:
+                p_wf.kill()
+                p_wf.wait()
+                raise AssertionError("no-SIGALRM platform hung writing FAULT to full stderr pipe")
+            finally:
+                p_wf.stdout.close()
+        finally:
+            os.close(r_wf)
+            os.close(w_wf)
 
         # 11b) Steady writable stdout emitting many red lines beyond STDOUT_WRITE_TIMEOUT_SEC total wall time must NOT drop trailing lines.
         r_st, w_st = os.pipe()
@@ -3423,6 +3528,21 @@ MUTANTS = [
     ("R71 kill_process_group 忽略 ACTIVE_PROCS 失权状态在 ECHILD 后仍调用 killpg",
      '        if proc in ACTIVE_PROCS and proc.returncode is None:\n',
      '        if proc.returncode is None:\n'),
+    ("R72 常规文件打开去掉 O_NONBLOCK 与 fstat 导致 lstat 与 open 间替换为 FIFO 时阻塞",
+     '    extra = getattr(os, "O_NONBLOCK", 0) | (getattr(os, "O_NOFOLLOW", 0) if nofollow else 0)\n'
+     '    fd = os.open(path, flags | extra)\n'
+     '    try:\n'
+     '        if not stat.S_ISREG(os.fstat(fd).st_mode):\n'
+     '            raise Fault("GIT", fault_obj, fault_msg)\n'
+     '        return fd\n',
+     '    extra = getattr(os, "O_NOFOLLOW", 0) if nofollow else 0\n'
+     '    fd = os.open(path, flags | extra)\n'
+     '    try:\n'
+     '        return fd\n'),
+    ("R72 无 SIGALRM 平台去掉守护线程限时写导致满 stderr 管道永久阻塞",
+     '    if not armed:\n'
+     '        # 无 SIGALRM/setitimer 平台（如原生 Windows）改用守护线程执行限时写出，满管道时不阻塞主进程且保留退出码 2。\n',
+     '    if False:\n'),
     ("R69 write_bounded_fd 改回一次性 SIGALRM 导致进入 write(2) 前送达信号后阻塞挂起",
      '                    # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n'
      '                    signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',
@@ -3478,7 +3598,7 @@ MUTANTS = [
     ("R59 旧版 Git 读 HEAD 单跳失败或超限回退到递归 symbolic-ref",
      '    if is_link:\n        return link\n'
      '    head_file = os.path.join(gitdir, b"HEAD")\n    try:\n'
-     '        with open(head_file, "rb",\n                  opener=lambda p, f: os.open(p, f | getattr(os, "O_NOFOLLOW", 0))) as f:\n'
+     '        with open(head_file, "rb",\n                  opener=lambda p, f: _open_reg(p, f, nofollow=True, fault_obj=b"HEAD", fault_msg="HEAD 不是普通文件，无法核验")) as f:\n'
      '            raw = f.read(65537)\n    except OSError as e:\n'
      '        raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))\n'
      '    if len(raw) > 65536:\n'

@@ -186,6 +186,46 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
             armed = True
         except (AttributeError, OSError, ValueError):
             armed = False
+    if not armed:
+        # 无 SIGALRM/setitimer 平台（如原生 Windows）改用守护线程执行限时写出，满管道时不阻塞主进程且保留退出码 2。
+        import threading
+        done_res = []
+        lims = [x for x in (idle_limit, deadline) if x is not None]
+        end_at = min(lims)
+
+        def _worker():
+            pos = 0
+            w_sleep = 0.002
+            try:
+                while pos < len(data):
+                    try:
+                        n = os.write(fd, data[pos:pos + 4096])
+                    except OSError as e:
+                        if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                            left = end_at - time.monotonic()
+                            if left <= 0:
+                                done_res.append((pos, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))))
+                                return
+                            time.sleep(min(w_sleep, left))
+                            w_sleep = min(w_sleep * 2, 0.02)
+                            continue
+                        done_res.append((pos, e))
+                        return
+                    if n <= 0:
+                        done_res.append((pos, OSError(errno.EIO, os.strerror(errno.EIO))))
+                        return
+                    pos += n
+                    w_sleep = 0.002
+                done_res.append((pos, None))
+            except BaseException:
+                return
+
+        t = threading.Thread(target=_worker, daemon=True)
+        t.start()
+        t.join(timeout=max(0.0, end_at - time.monotonic()))
+        if done_res:
+            return done_res[0]
+        return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
     try:
         while total < len(data):
             now = time.monotonic()
@@ -482,6 +522,19 @@ def require_git():
     return ver
 
 
+def _open_reg(path, flags, *, nofollow, fault_obj, fault_msg):
+    """以 O_NONBLOCK（及可选 O_NOFOLLOW）非阻塞打开文件并用 fstat 核验普通文件类型，消除 lstat->open 间替换为 FIFO 的阻塞窗口。"""
+    extra = getattr(os, "O_NONBLOCK", 0) | (getattr(os, "O_NOFOLLOW", 0) if nofollow else 0)
+    fd = os.open(path, flags | extra)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise Fault("GIT", fault_obj, fault_msg)
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
 def resolve_git_dir(repo):
     """按文件系统真实路径定位并核验独立的 Git 目录；所有后续命令以 --git-dir 绑定，彻底禁用向上发现外层仓库。"""
     if not os.path.isdir(repo):
@@ -492,7 +545,8 @@ def resolve_git_dir(repo):
         gitdir = dotgit
     elif os.path.isfile(dotgit):
         try:
-            with open(dotgit, "rb") as f:
+            with open(dotgit, "rb",
+                      opener=lambda p, f: _open_reg(p, f, nofollow=False, fault_obj=dotgit, fault_msg="gitfile 不是普通文件")) as f:
                 raw = f.read(65537)
         except OSError as e:
             raise Fault("GIT", dotgit, "%s: %s" % (type(e).__name__, e.strerror))
@@ -564,7 +618,7 @@ def direct_head_target(gitdir, git_ver):
     head_file = os.path.join(gitdir, b"HEAD")
     try:
         with open(head_file, "rb",
-                  opener=lambda p, f: os.open(p, f | getattr(os, "O_NOFOLLOW", 0))) as f:
+                  opener=lambda p, f: _open_reg(p, f, nofollow=True, fault_obj=b"HEAD", fault_msg="HEAD 不是普通文件，无法核验")) as f:
             raw = f.read(65537)
     except OSError as e:
         raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))
@@ -612,7 +666,7 @@ def common_git_dir(gitdir):
         raise Fault("GIT", common_file, "commondir 不是普通文件，无法核验")
     try:
         with open(common_file, "rb",
-                  opener=lambda p, f: os.open(p, f | getattr(os, "O_NOFOLLOW", 0))) as f:
+                  opener=lambda p, f: _open_reg(p, f, nofollow=True, fault_obj=common_file, fault_msg="commondir 不是普通文件，无法核验")) as f:
             raw = f.read(65537)
     except OSError as e:
         raise Fault("GIT", common_file, "读取 commondir 失败：%s" % (e.strerror or e))
@@ -703,7 +757,7 @@ def verify_loose_ref_case(gitdir, ref, orig, git_ver):
             raise Fault("GIT", cur_ref, "松散引用不是普通文件，无法核验")
         try:
             with open(matched_path, "rb",
-                      opener=lambda p, f: os.open(p, f | getattr(os, "O_NOFOLLOW", 0))) as f:
+                      opener=lambda p, f: _open_reg(p, f, nofollow=True, fault_obj=cur_ref, fault_msg="松散引用不是普通文件，无法核验")) as f:
                 raw = f.read(65537)
         except OSError as e:
             raise Fault("GIT", cur_ref, "读取松散引用失败：%s" % (e.strerror or e))
