@@ -1,6 +1,8 @@
 """#1928：通过真实宿主入口、隔离监督替身和本地 Git 快照验证单轮裁决。"""
 import json
+import shlex
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -12,7 +14,11 @@ from test_external_review import vm_trims as vm_trims
 from pilot1742 import external_review as review
 from pilot1742.delivery import EffectPending, Stale
 from pilot1742.domain import MODEL_FAMILY
-from pilot1742.patch_read import FrozenPatch, reads_whole_candidate_patch
+from pilot1742.patch_read import (
+    FrozenPatch,
+    reads_candidate_patch,
+    requests_whole_candidate_patch,
+)
 from pilot1742.review_policy import PolicyProtocolError
 from pilot1742.review_round import normalize_graded_round
 
@@ -25,8 +31,8 @@ def _put(lane, name, value):
     (lane.state_root / "runs" / name).write_text(value)
 
 
-def _finding(severity, line=1):
-    return json.dumps({"severity": severity, "location": f"changed-0:{line}", "category": "正确性",
+def _finding(severity, line=1, *, location=None):
+    return json.dumps({"severity": severity, "location": location or f"changed-0:{line}", "category": "正确性",
                        "scenario": f"失效场景 {line}"}, ensure_ascii=False)
 
 
@@ -75,6 +81,7 @@ def test_important_is_deduplicated_and_verified_in_independent_worker(lane, judg
     folder = _run_folder(lane, result)
     receipts = [review._read(folder / slot / "receipt.json") for slot in (*review.MODELS, _VERIFIER)]
     assert len({r["launch_id"] for r in receipts}) == len({r["container_id"] for r in receipts}) == 3
+    assert [r["container_id"] for r in [*result["reviews"], result["verifier"]]] == [r["container_id"] for r in receipts]
     assert {Path(r["checkout"]).name for r in receipts} == {*review.MODELS, _VERIFIER}
     assert not any(Path(r["checkout"]).exists() for r in receipts)
     graded = result["graded_round"]
@@ -100,6 +107,7 @@ def test_verified_pass_is_not_a_reuse_source(lane, env):
     ("fake-verifier-cmd", "git show HEAD", "完整冻结范围"),
     ("fake-verifier-cmd", _DIFF + " -- changed-0", "完整冻结范围"),
     ("fake-verifier-cmd", _DIFF + " | head -n 5", "完整冻结范围"),
+    ("fake-verifier-cmds", json.dumps([_DIFF]), "未直接读取候选发现源码"),
     ("fake-mode-grok-4.7", "VERIFIED:notool", "完整冻结范围"),
     ("fake-mode-grok-4.7", "PASS", "VERDICT 不符"),
     ("fake-verify", '["不是 JSON"]', "JSON"),
@@ -134,13 +142,47 @@ def test_invalid_finder_protocol_never_dispatches_verifier(lane, mode, finding):
 
 def test_shared_finder_session_never_dispatches_verifier(lane, monkeypatch):
     def duplicate(*_):
-        return [review.ReviewOutcome(m, "BLOCK", "same-session", "VERDICT: BLOCK", (_finding("重要"),))
-                for m in review.MODELS]
+        return [review.ReviewOutcome(m, "BLOCK", "same-session", "VERDICT: BLOCK", (_finding("重要"),), f"{i:012x}")
+                for i, m in enumerate(review.MODELS)]
 
     monkeypatch.setattr(lane, "run_reviewers", duplicate)
     result = lane.review_pr(1810)
     assert result["state"] == "error" and result["verifier"] is None and "复用" in result["failure_reason"]
     assert not (lane.state_root / "runs" / "launches").exists()
+
+
+@pytest.mark.parametrize("finder", review.MODELS)
+def test_verifier_cannot_reuse_a_finder_container_even_with_distinct_sessions(lane, finder):
+    _important(lane)
+    _put(lane, "fake-verifier-container", finder)
+    result = lane.review_pr(1810)
+    reviews = {r["model"]: r for r in result["reviews"]}
+    verifier = result["verifier"]
+    assert verifier["verdict"] == "VERIFIED" and verifier["container_id"] == reviews[finder]["container_id"]
+    assert verifier["session_id"] not in {r["session_id"] for r in reviews.values()}
+    assert (result["verdict"], result["state"]) == ("FAILED", "error") and "容器" in result["failure_reason"]
+    assert lane.gateway.sent == ["pending", "error"]
+
+
+def test_shared_finder_container_is_rejected_before_verifier_dispatch(lane):
+    _important(lane)
+    _put(lane, "fake-finder-container", "d" * 64)
+    result = lane.review_pr(1810)
+    assert len({r["session_id"] for r in result["reviews"]}) == 2
+    assert (result["verdict"], result["state"], result["verifier"]) == ("FAILED", "error", None)
+    assert "两独审复用了容器" in result["failure_reason"]
+    assert sorted(_launches(lane)) == sorted(review.MODELS) and lane.gateway.sent == ["pending", "error"]
+
+
+def test_legacy_stale_recovery_also_rejects_shared_finder_container(lane, monkeypatch):
+    stale = _publish_stale(lane, monkeypatch)
+    folder = _run_folder(lane, stale)
+    first, second = (folder / m / "receipt.json" for m in review.MODELS)
+    review._save(second, {**review._read(second), "container_id": review._read(first)["container_id"]})
+    target = replace(review.ReviewTarget(**stale["target"]), policy_version="external-pr-v1", review_contract="")
+    publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    assert lane.recover_stale(target, folder, publisher, stale)["recovery_refused"] == "两独审复用了容器"
+    assert lane.gateway.sent == ["pending"]
 
 
 def test_interrupted_attempt_adopts_verifier_without_new_dispatch_or_quota(lane, monkeypatch):
@@ -315,6 +357,118 @@ def test_unexpected_verifier_exception_publishes_terminal_error(lane, monkeypatc
     assert lane.gateway.sent == ["pending", "error"]
 
 
+def test_supervisor_log_open_failure_never_leaves_a_launch_or_checkout(lane):
+    _important(lane)
+    target = lane.target(1810, 1)
+    worker = lane.state_root / "runs" / target.key / _VERIFIER
+    (worker / "supervisor.log").mkdir(parents=True)
+    result = lane.review_pr(1810)
+    assert (result["verdict"], result["state"], result["verifier"]["verdict"]) == ("FAILED", "error", "FAILED")
+    assert (worker / "prepare.json").exists() and not (worker / "launch.json").exists()
+    assert not (lane.checkout_root / target.run_id / _VERIFIER).exists()
+    assert review._read(worker.parent / "outcome.json") == result
+    assert lane.gateway.sent == ["pending", "error"] and sorted(_launches(lane)) == sorted(review.MODELS)
+
+
+def _commit(source, message):
+    git(source, "add", ".")
+    git(source, "commit", "-qm", message)
+    return git(source, "rev-parse", "HEAD")
+
+
+@pytest.mark.parametrize("read_second", [False, True])
+def test_rejected_finding_requires_direct_read_of_file_hidden_by_truncation(lane, read_second):
+    _important(lane)
+    _put(lane, "fake-findings", json.dumps([_finding("重要", location="changed-1:1")]))
+    _put(lane, "fake-verify", json.dumps("不成立"))
+    target = lane.target(1810, 1)
+    prefix = review._git(lane.source, "diff", target.merge_base_sha, target.head_sha, "--", "changed-0").decode()
+    _put(lane, "fake-verifier-diff-stdout", prefix + "\nWarning: truncated output\n")
+    if not read_second:
+        _put(lane, "fake-verifier-skip-source", "1")
+    result = lane.review_pr(1810)
+    if read_second:
+        assert (result["verdict"], result["state"]) == ("PASS", "success")
+    else:
+        assert (result["verdict"], result["state"]) == ("FAILED", "error")
+        assert result["verifier"]["reason"] == "核实器未直接读取候选发现源码：changed-1"
+    assert lane.gateway.sent == ["pending", result["state"]]
+
+
+@pytest.mark.parametrize("supplement", [None, "git show {head_sha}:changed-1", _DIFF + " -- changed-1"])
+def test_large_first_line_can_be_supplemented_with_frozen_patch_evidence(lane, supplement):
+    (lane.source / "changed-0").write_text("x" * 20_000 + "\n")
+    (lane.source / "changed-1").write_text("def changed_candidate():\n    return 42\n")
+    lane.gateway.pr["head"]["sha"] = _commit(lane.source, "超长首行及后续改动")
+    _important(lane)
+    _put(lane, "fake-findings", json.dumps([_finding("重要", location="changed-1:1")]))
+    target = lane.target(1810, 1)
+    command = _DIFF.format(**vars(target))
+    truncated = review._git(lane.source, *command.split()[1:]).decode()[:8192] + "\nWarning: truncated output\n"
+    assert "changed-1" not in truncated
+    assert not reads_candidate_patch(command, truncated, review.frozen_patch(lane.source, target))
+    _put(lane, "fake-verifier-diff-stdout", truncated)
+    _put(lane, "fake-verifier-cmds", json.dumps([_DIFF] + ([supplement] if supplement else [])))
+    result = lane.review_pr(1810)
+    if supplement:
+        assert (result["verdict"], result["state"]) == ("BLOCK", "failure")
+    else:
+        assert (result["verdict"], result["state"]) == ("FAILED", "error")
+        assert result["verifier"]["reason"] == "核实器日志缺少冻结候选补丁证据"
+    assert lane.gateway.sent == ["pending", result["state"]]
+
+
+@pytest.mark.parametrize(("location", "path", "command"), [
+    ("(./pkg/caller.py(L1))", "pkg/caller.py", "git show {head_sha}:pkg/caller.py | nl -ba | sed -n '1p'"),
+    ("`a/old.py`#L1-L2", "old.py", "git show {merge_base_sha}:old.py"),
+    ("invented.py:13", None, None),
+])
+@pytest.mark.parametrize("read_source", [False, True])
+def test_required_sources_include_unchanged_and_deleted_but_not_invented_paths(lane, location, path, command, read_source):
+    source = lane.source
+    (source / "pkg").mkdir()
+    (source / "pkg/caller.py").write_text("def original_caller():\n    pass\n")
+    (source / "old.py").write_text("def deleted_caller():\n    pass\n")
+    lane.gateway.pr["base"]["sha"] = _commit(source, "调用方基线")
+    (source / "old.py").unlink()
+    (source / "changed-1").write_text("def changed_candidate():\n    return 42\n")
+    lane.gateway.pr["head"]["sha"] = _commit(source, "删除旧调用方并修改候选")
+    _important(lane)
+    _put(lane, "fake-findings", json.dumps([_finding("重要", location=location)]))
+    _put(lane, "fake-verify", json.dumps("不成立"))
+    _put(lane, "fake-verifier-cmds", json.dumps([_DIFF] + ([command] if read_source and command else [])))
+    result = lane.review_pr(1810)
+    if path is None or read_source:
+        assert (result["verdict"], result["state"]) == ("PASS", "success")
+    else:
+        assert (result["verdict"], result["state"]) == ("FAILED", "error")
+        assert result["verifier"]["reason"] == f"核实器未直接读取候选发现源码：{path}"
+    assert lane.gateway.sent == ["pending", result["state"]]
+
+
+def test_multiple_location_paths_and_rename_sides_each_require_separate_reads(lane):
+    source = lane.source
+    (source / "pkg").mkdir()
+    old, new = "pkg/旧 文件.py", "pkg/新 文件.py"
+    (source / old).write_text("def renamed_function():\n    pass\n")
+    (source / "pkg/other.py").write_text("def original_function():\n    pass\n")
+    lane.gateway.pr["base"]["sha"] = _commit(source, "多文件位置基线")
+    (source / old).rename(source / new)
+    (source / "pkg/other.py").write_text("def changed_function():\n    pass\n")
+    (source / "changed-0").write_text("另外一处修改\n")
+    lane.gateway.pr["head"]["sha"] = _commit(source, "改名和后续修改")
+    _important(lane)
+    location = f"参见 `/review/{new}`:1 与 `a/{old}` 第1行、(other.py:1-2:4)；对照 changed-0:1"
+    _put(lane, "fake-findings", json.dumps([_finding("重要", location=location)]))
+    _put(lane, "fake-verifier-cmds", json.dumps([_DIFF, "git show " + shlex.quote("{head_sha}:" + new)]))
+    result = lane.review_pr(1810)
+    assert result["verifier"]["reason"] == f"核实器未直接读取候选发现源码：{old}, changed-0, pkg/other.py"
+    (lane.state_root / "runs" / "fake-verifier-cmds").unlink()
+    result = lane.review_pr(1810, attempt=2)
+    assert (result["verdict"], result["state"]) == ("BLOCK", "failure")
+    assert lane.gateway.sent == ["pending", "error", "pending", "failure"]
+
+
 def _publish_stale(lane, monkeypatch):
     with monkeypatch.context() as scoped:
         def drift(*_):
@@ -343,7 +497,7 @@ def test_stale_revalidates_all_receipts_and_republishes_same_decision(lane, monk
     assert _launches(lane) == launched and lane.gateway.sent == ["pending", state]
 
 
-@pytest.mark.parametrize("tamper", ["command", "prompt", "missing", "graded"])
+@pytest.mark.parametrize("tamper", ["command", "prompt", "missing", "graded", "reused_container", "extra_failure_reason"])
 def test_stale_refuses_changed_verifier_evidence(lane, monkeypatch, tamper):
     _important(lane)
     stale = _publish_stale(lane, monkeypatch)
@@ -359,12 +513,50 @@ def test_stale_refuses_changed_verifier_evidence(lane, monkeypatch, tamper):
         review._save(launch, {**review._read(launch), "prompt": "并非本轮候选"})
     elif tamper == "missing":
         (folder / _VERIFIER / "receipt.json").unlink()
-    else:
+    elif tamper == "graded":
         stale["graded_round"]["description"] = "与实际裁决不一致"
         review._save(folder / "outcome.json", stale)
+    elif tamper == "reused_container":
+        receipt = folder / _VERIFIER / "receipt.json"
+        review._save(receipt, {**review._read(receipt), "container_id": stale["reviews"][0]["container_id"]})
+    else:
+        review._save(folder / "outcome.json", {**stale, "failure_reason": None})
     recovered = lane.review_pr(1810)
     assert recovered["verdict"] == "STALE" and "recovery_refused" in recovered
     assert lane.gateway.sent == ["pending"]
+
+
+@pytest.mark.parametrize("tamper", ["verifier_receipt", "verifier_prompt", "finder_summary", "failure_reason", "missing_reason"])
+def test_stale_failed_refuses_different_failed_evidence(lane, monkeypatch, tamper):
+    _important(lane)
+    _put(lane, "fake-verifier-skip-source", "1")
+    stale = _publish_stale(lane, monkeypatch)
+    folder = _run_folder(lane, stale)
+    assert stale["stale_from_verdict"] == "FAILED" and "未直接读取" in stale["verifier"]["reason"]
+    if tamper == "verifier_receipt":
+        receipt = folder / _VERIFIER / "receipt.json"
+        review._save(receipt, {**review._read(receipt), "exit_code": 1})
+    elif tamper == "verifier_prompt":
+        launch = folder / _VERIFIER / "launch.json"
+        review._save(launch, {**review._read(launch), "prompt": "已改变的核实提示词"})
+    elif tamper == "finder_summary":
+        worker = folder / review.MODELS[0]
+        receipt = review._read(worker / "receipt.json")
+        receipt["result"]["summary"] += "\n发现者的说明被换过"
+        review._save(worker / "receipt.json", receipt)
+        log = worker / "events.jsonl"
+        events = [json.loads(line) for line in log.read_text().splitlines()]
+        events[-2]["item"]["text"] = json.dumps(receipt["result"])
+        log.write_text("\n".join(json.dumps(event) for event in events) + "\n")
+    elif tamper == "failure_reason":
+        stale["failure_reason"] = "记录中的失败原因已改变"
+        review._save(folder / "outcome.json", stale)
+    else:
+        del stale["failure_reason"]
+        review._save(folder / "outcome.json", stale)
+    assert lane.review_pr(1810) == {**stale, "recovery_refused": "重验结果与原记录不一致"}
+    assert review._read(folder / "outcome.json") == {**stale, "recovery_refused": "重验结果与原记录不一致"}
+    assert lane.gateway.sent == ["pending"] and not list(folder.glob("outcome.stale-*.json"))
 
 
 def test_verifier_uses_different_family_and_a_readable_standalone_diff(lane, monkeypatch):
@@ -382,5 +574,10 @@ def test_verifier_uses_different_family_and_a_readable_standalone_diff(lane, mon
         prompt = template.format(pr=1810, base=target.base_sha, merge_base=target.merge_base_sha,
                                  head=target.head_sha, names="[]", candidates_json="[]")
         assert "先单独执行一条命令 " + command in prompt and "不要接 &&、;、|" in prompt
-        stdout = review._git(lane.source, *command.split()[1:]).decode()
-        assert reads_whole_candidate_patch(command, stdout, patch)
+        assert requests_whole_candidate_patch(command, patch)
+
+
+def test_verifier_validation_without_important_findings_fails_closed(lane):
+    target = lane.target(1810, 1)
+    outcome = review.validate_review(target, {}, {}, lane.state_root, lane.source, role="verifier")
+    assert (outcome.verdict, outcome.reason) == ("FAILED", "核实器缺少待核实的重要发现")

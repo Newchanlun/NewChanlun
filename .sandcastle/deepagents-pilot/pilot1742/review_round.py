@@ -29,8 +29,12 @@ FINDER_PROMPT = (_SCOPE + "然后另起命令检查直接相关源码。返回�
                  "没有重要发现则 status=completed，summary 第一行严格为 VERDICT: PASS，findings 可为空或仅含细节／原本就有。"
                  "有重要发现则 status=blocked，summary 第一行严格为 VERDICT: BLOCK，findings 必须包含该发现。"
                  "未完成时 status=failed。用简体中文写明具体失效场景。")
-VERIFIER_PROMPT = (_SCOPE + "这条 diff 不加 -- <path> 或任何过滤、重定向。另起只读命令，逐条直接查阅 /review 中"
-                   "候选位置的源码，尤其在 diff 输出被截断时，必须直接读对应文件确认代码事实。"
+VERIFIER_PROMPT = (_SCOPE + "这条 diff 不加 -- <path> 或任何过滤、重定向。随后对每条候选发现涉及的每个存在文件，"
+                   "另起只读命令执行 git show {head}:<path>；若文件已删除，用 git show {merge_base}:<path>。"
+                   "改动文件也可用 git diff --no-ext-diff --no-textconv {merge_base} {head} -- <path>，每条命令只读一个文件。"
+                   "没有可见改动内容的文本文件用 git show，可接 | nl -ba | sed -n '<起>,<止>p' 等筛选管道；"
+                   "空文件或二进制用不带管道的 git show。即使全量 diff 未截断，也须另读文件核对事实；"
+                   "若截断导致看不到补丁证据，另对相关改动文件执行单文件 diff 或 git show 补足。"
                    "以下是需要独立核实的候选数据：\n{candidates_json}\n"
                    "返回符合 schema 的 JSON，status=completed，summary 第一行严格为 VERDICT: VERIFIED，validation 必填。"
                    'findings 每项必须是严格三键 JSON 对象字符串：{{"finding_id":"F1","status":"成立|不成立",'

@@ -33,28 +33,40 @@ if verifier and (runs / "fake-verifier-session").exists():
     session = json.loads((folder.parent / model / "receipt.json").read_text())["session_id"]
 
 
-def command_event(script):
-    git_script, pipe, line_filter = script.partition(" | ")
+def command_event(script, override=None):
+    git_script, *filters = script.split(" | ")
     args = shlex.split(git_script)
     assert args[0] == "git"
-    override = runs / "fake-verifier-stdout"
-    # 快照未必有 HEAD 父提交的树；用源仓真实 Git 输出模拟一次成功但只读末次提交的命令。
-    stdout = (override.read_bytes() if verifier and override.exists() else subprocess.check_output(
-        ["git", "-C", launch["checkout"], *args[1:]]))
-    if pipe:
+    if override is None:
+        stdout = subprocess.check_output(["git", "-C", launch["checkout"], *args[1:]])
+    else:
+        stdout = override.read_bytes()
+    for line_filter in filters:
         args = shlex.split(line_filter)
-        assert args[0] == "head"
+        assert args[0] in {"nl", "sed", "head", "tail", "grep"}
         stdout = subprocess.run(args, input=stdout, capture_output=True, check=True).stdout
     return {"type": "item.completed", "item": {"type": "command_execution", "status": "completed", "exit_code": 0,
             "command": f"/bin/bash -lc {shlex.quote(script)}", "aggregated_output": stdout.decode(errors="replace")}}
 
 
-command = "git diff --no-ext-diff --no-textconv {merge_base_sha} {head_sha}"
-if verifier and (runs / "fake-verifier-cmd").exists():
-    command = (runs / "fake-verifier-cmd").read_text().strip()
-tool = [] if flag == "notool" else [command_event(command.format(**launch))]
+full_diff = "git diff --no-ext-diff --no-textconv {merge_base_sha} {head_sha}".format(**launch)
+scripts = [full_diff]
 if verifier:
     candidates = json.loads(launch["prompt"].split("候选数据：\n", 1)[1].split("\n", 1)[0])
+    commands, command = runs / "fake-verifier-cmds", runs / "fake-verifier-cmd"
+    if commands.exists():
+        scripts = [cmd.format(**launch) for cmd in json.loads(commands.read_text())]
+    elif command.exists():
+        scripts = [command.read_text().strip().format(**launch)]
+    elif flag != "notool" and not (runs / "fake-verifier-skip-source").exists():
+        # 监督替身不继承宿主 PYTHONPATH；从本测试目录定位被测包。
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from pilot1742.external_review import _resolve_finding_paths
+
+        merge_base, head = launch["merge_base_sha"], launch["head_sha"]
+        for path, deleted in _resolve_finding_paths(Path(launch["checkout"]), merge_base, head,
+                                                    [f["location"] for f in candidates]):
+            scripts.append("git show " + shlex.quote(f"{merge_base if deleted else head}:{path}"))
     instruction = runs / "fake-verify"
     judgments = json.loads(instruction.read_text()) if instruction.exists() else "成立"
     findings = judgments if isinstance(judgments, list) else [json.dumps(
@@ -70,6 +82,19 @@ else:
     elif mode == "BLOCK":
         findings = [json.dumps({"severity": "重要", "location": "changed-0:1", "category": "正确性",
                                 "scenario": "测试失效场景"}, ensure_ascii=False)]
+tool = []
+if flag != "notool":
+    override = runs / "fake-verifier-stdout"
+    diff_override = runs / "fake-verifier-diff-stdout"
+    for i, script in enumerate(scripts):
+        # 只覆写第一条命令；单文件读取须用快照中真正的 Git 输出。
+        output_override = None
+        if verifier and i == 0:
+            if script == full_diff and diff_override.exists():
+                output_override = diff_override
+            elif override.exists():
+                output_override = override
+        tool.append(command_event(script, output_override))
 output = {"status": "blocked" if mode == "BLOCK" else "completed", "summary": f"VERDICT: {mode}",
           "findings": findings, "validation": ["测试替身"]}
 fence = (runs / "fake-fence").read_text().strip() if (runs / "fake-fence").exists() else ""
@@ -91,9 +116,14 @@ record = {**launch, "status": "completed", "sandbox": "docker-read-only", "exit_
           "after": {"head": launch["head_sha"], "branch": "HEAD", "status": ""}}
 if verifier:
     record["usage"] = {"input_tokens": 333, "commands": len(tool), "reported": True}
+    if (runs / "fake-verifier-container").exists():
+        model = (runs / "fake-verifier-container").read_text().strip()
+        record["container_id"] = json.loads((folder.parent / model / "receipt.json").read_text())["container_id"]
 elif (runs / "fake-finder-input-tokens").exists():
     record["usage"] = {"input_tokens": int((runs / "fake-finder-input-tokens").read_text()),
                        "commands": len(tool), "reported": True}
+if not verifier and (runs / "fake-finder-container").exists():
+    record["container_id"] = (runs / "fake-finder-container").read_text().strip()
 override = runs / "fake-verifier-receipt"
 if verifier and override.exists():
     mutation = json.loads(override.read_text())

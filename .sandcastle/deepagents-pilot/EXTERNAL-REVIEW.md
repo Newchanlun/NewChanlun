@@ -54,11 +54,11 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 ## Slice 3A：只阻断核实成立的重要发现
 
-两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节`（可选改进）和 `原本就有`（变更前已存在）。没有重要发现时直接 `PASS`，不启动第三个模型；有重要发现时合并去重，由异家族 `grok-4.7` 在独立容器、checkout 和 session 中逐条核实。至少一条成立才 `BLOCK`，全部不成立则 `PASS`。启动、证据或协议失败发 `error`。`outcome.json` 保存 `reviews`、`verifier` 和 `graded_round`；只有未派核实器的双 PASS 可以沿用。新策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
+两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节`（可选改进）和 `原本就有`（变更前已存在）。没有重要发现时直接 `PASS`，不启动第三个模型；有重要发现时合并去重，由异家族 `grok-4.7` 核实。各 worker 使用独立 checkout，裁决校验容器 ID 和 session ID 均存在且互不相同。至少一条成立才 `BLOCK`，全部不成立则 `PASS`；启动、证据或协议失败发 `error`。`outcome.json` 保存 `reviews`、`verifier` 和 `graded_round`，有效回执记录容器 ID；只有未派核实器的双 PASS 可以沿用。策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
 
-核实器须单独请求完整冻结范围的 `git diff`。`reads_whole_candidate_patch` 检查 `events.jsonl` 里成功执行的命令和补丁证据；只 `git show HEAD`、限路径、过滤、管道或重定向均不算。宿主在干净的临时工作树取证，只载入冻结 head 的常规 `.gitattributes`，忽略符号链接和源仓配置，兼容 Git 2.39.5。门禁防无意漏读和低成本编造；Codex 截断（`events.jsonl` 约 1 MiB、`session.jsonl` 约 8 KiB）后，记录仍只能证明完整范围的请求及可见补丁证据。大补丁由核实器直接读 `/review` 中候选位置的源码，结合独立容器和异家族核实。
+核实器须单独成功执行完整冻结范围的 `git diff`，不串联其他命令，不加路径限制、过滤、管道或重定向。可见补丁证据单独判定：若全量输出被 Codex 截断，可用后续单文件读取补足。无论全量输出是否截断，每条重要发现涉及的真实存在文件都须独立读取：用 `git show <head>:<path>`（删除文件读 merge-base），或对改动文件用单路径冻结 diff。不存在的路径无需读，可据实否决。宿主在干净的临时工作树比对冻结补丁，只载入冻结 head 的常规 `.gitattributes`，兼容 Git 2.39.5。
 
-核实器轮询故障时，有回执就重验；已有派发但无回执则保持待收养，不发布终态。清理 checkout 失败保留现场，不改写已验证的结论。`review_sweep` 走同一入口，同步使用单轮裁决和入口额度闸。跨轮历史、增量 diff 和四轮收敛留给 Slice 3B；PR 评论与巡检增强留给 Slice 4。
+监督日志先打开再持久化派发；打开失败直接记启动失败并回收未派发的 checkout。轮询故障时有回执就重验，已派发但无回执则保持待收养。清理失败保留现场，不改写已验证的结论。STALE 恢复须逐项对比重验后的状态、裁决和完整证据（含 `FAILED` 的失败原因），不一致就保留 STALE、不补发。`review_sweep` 沿用同一裁决和入口额度闸。跨轮历史、增量 diff 和四轮收敛留给 Slice 3B；PR 评论与巡检增强留给 Slice 4。
 
 ## 启用前完成部署验收
 
