@@ -126,6 +126,78 @@ ERR_FD = open_std_fd(2)
 STDERR_FORWARD_TIMEOUT_SEC = 0.05
 GIT_TIMEOUT_SEC = 30
 ACTIVE_PROCS = set()
+CANCEL_SIGNALS = tuple(s for s in (signal.SIGTERM, signal.SIGINT, getattr(signal, "SIGHUP", None)) if s is not None)
+
+
+class CancelledBySignal(BaseException):
+    """收到外部取消信号时由信号处理器抛出，沿正常控制流统一清理子进程组后按原信号终止。"""
+
+    def __init__(self, signum):
+        self.signum = signum
+
+
+class _StderrWriteTimeout(Exception):
+    """写标准错误达到有界等待上限时，通过 SIGALRM 中断可能阻塞的内核 write(2)。"""
+
+
+def _raise_cancel(signum, _frame):
+    raise CancelledBySignal(signum)
+
+
+def _raise_write_timeout(_signum, _frame):
+    raise _StderrWriteTimeout()
+
+
+def write_bounded_fd(fd, data, limit):
+    """在不修改共享 fd O_NONBLOCK 标志的前提下，以 poll + SIGALRM/ITIMER_REAL 限时写入；超时或失败返回 False。"""
+    if not data:
+        return True
+    if fd is None:
+        return False
+    rem = limit - time.monotonic()
+    if rem <= 0:
+        return False
+    prev_handler = prev_timer = prev_mask = None
+    armed = False
+    started = time.monotonic()
+    try:
+        poller = select.poll()
+        poller.register(fd, select.POLLOUT)
+        try:
+            prev_timer = signal.getitimer(signal.ITIMER_REAL)
+            prev_handler = signal.signal(signal.SIGALRM, _raise_write_timeout)
+            prev_mask = signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGALRM})
+            signal.setitimer(signal.ITIMER_REAL, max(0.001, rem))
+            armed = True
+        except (AttributeError, OSError, ValueError):
+            armed = False
+        try:
+            while data:
+                rem = limit - time.monotonic()
+                if rem <= 0:
+                    return False
+                events = poller.poll(max(1, int(rem * 1000)))
+                if not events or not (events[0][1] & select.POLLOUT):
+                    return False
+                written = os.write(fd, data[:4096])
+                if written <= 0:
+                    return False
+                data = data[written:]
+            return True
+        finally:
+            if armed:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+    except (_StderrWriteTimeout, OSError):
+        return False
+    finally:
+        if armed:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, prev_handler)
+            if prev_mask is not None:
+                signal.pthread_sigmask(signal.SIG_SETMASK, prev_mask)
+            if prev_timer and prev_timer[0] > 0:
+                left = max(0.001, prev_timer[0] - (time.monotonic() - started))
+                signal.setitimer(signal.ITIMER_REAL, left, prev_timer[1])
 
 
 def forward_stderr(data, deadline=None):
@@ -134,22 +206,7 @@ def forward_stderr(data, deadline=None):
         return
     cap = time.monotonic() + STDERR_FORWARD_TIMEOUT_SEC
     limit = cap if deadline is None else min(deadline, cap)
-    try:
-        poller = select.poll()
-        poller.register(ERR_FD, select.POLLOUT)
-        while data:
-            rem = limit - time.monotonic()
-            if rem <= 0:
-                return
-            events = poller.poll(max(1, int(rem * 1000)))
-            if not events or not (events[0][1] & select.POLLOUT):
-                return
-            written = os.write(ERR_FD, data[:4096])
-            if written <= 0:
-                return
-            data = data[written:]
-    except OSError:
-        pass
+    write_bounded_fd(ERR_FD, data, limit)
 
 
 def kill_process_group(proc):
@@ -174,26 +231,33 @@ def cleanup_active_procs():
         ACTIVE_PROCS.discard(proc)
 
 
-def _terminate_on_signal(signum, _frame):
-    cleanup_active_procs()
-    signal.signal(signum, signal.SIG_DFL)
+def spawn_process(argv, *, stderr=subprocess.PIPE):
+    """在屏蔽取消信号的临界区内启动独立会话子进程并完成登记，消除启动与登记之间的信号竞态窗口。"""
+    old_mask = None
+    if CANCEL_SIGNALS:
+        try:
+            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
+        except (AttributeError, OSError):
+            old_mask = None
+    preexec = (lambda: signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)) if old_mask is not None else None
     try:
-        signal.pthread_sigmask(signal.SIG_UNBLOCK, {signum})
-    except (AttributeError, OSError):
-        pass
-    os.kill(os.getpid(), signum)
+        try:
+            proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    stderr=stderr, start_new_session=True, preexec_fn=preexec)
+        except OSError as e:
+            raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
+        ACTIVE_PROCS.add(proc)
+    finally:
+        if old_mask is not None:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+    return proc
 
 
 def git(gitdir, *args, ok=(0,), data=b"", capture_err=False):
     """git 的标准错误统一经管道捕获并以原始 fd 转发，避免断管时普通警告触发 SIGPIPE 改变退出码；单次调用设超时并按进程组清理。"""
     argv, limited = git_argv(gitdir, *args, ok=ok)
     deadline = time.monotonic() + GIT_TIMEOUT_SEC
-    try:
-        proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, start_new_session=True)
-    except OSError as e:
-        raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
-    ACTIVE_PROCS.add(proc)
+    proc = spawn_process(argv)
     try:
         out, err = proc.communicate(input=data, timeout=GIT_TIMEOUT_SEC)
     except subprocess.TimeoutExpired:
@@ -645,13 +709,7 @@ class CatFileStream:
     def _start(self):
         if self.proc is None:
             argv, _ = git_argv(self.repo, b"cat-file", self.mode)
-            try:
-                proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                        start_new_session=True)
-            except OSError as e:
-                raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
-            ACTIVE_PROCS.add(proc)
+            proc = spawn_process(argv)
             try:
                 out_fd, err_fd = proc.stdout.fileno(), proc.stderr.fileno()
                 sel = selectors.DefaultSelector()
@@ -1181,12 +1239,17 @@ def check(repo, base, head, branch, approved, red):
     return head, role
 
 
-def emit(fd, kind, code, obj, msg):
+def emit(fd, kind, code, obj, msg, *, bounded=False):
     """按 UTF-8 字节直接写文件描述符，路径里的空白、反斜杠与非 ASCII 字节转义成 \\xNN；写不出时返回该错误。"""
     if fd is None:
         return OSError(errno.EBADF, os.strerror(errno.EBADF))
+    limit = (time.monotonic() + STDERR_FORWARD_TIMEOUT_SEC) if bounded else None
 
     def write(data):
+        if bounded:
+            if not write_bounded_fd(fd, data, limit):
+                raise OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+            return
         while data:
             data = data[os.write(fd, data):]
 
@@ -1206,19 +1269,17 @@ def main(argv):
     global OUT_FD, ERR_FD
     OUT_FD, ERR_FD = open_std_fd(1), open_std_fd(2)
     old_handlers = {}
-    for sig in (signal.SIGTERM, signal.SIGINT, getattr(signal, "SIGHUP", None)):
-        if sig is None:
-            continue
+    for sig in CANCEL_SIGNALS:
         try:
             prev = signal.getsignal(sig)
             if prev != signal.SIG_IGN:
-                signal.signal(sig, _terminate_on_signal)
+                signal.signal(sig, _raise_cancel)
                 old_handlers[sig] = prev
         except (OSError, ValueError):
             pass
     args = [os.fsencode(a) for a in argv[1:]]
     approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)
-    reds, fault, head, role = set(), None, b"", None
+    reds, fault, head, role, cancelled_sig = set(), None, b"", None, None
     try:
         try:
             if len(args) != 4 or any(not a or a.startswith(b"-") for a in args[:3]) or args[3].startswith(b"-"):
@@ -1228,24 +1289,43 @@ def main(argv):
             fault = f.args
         except Exception as e:  # 意外一律归入无法判定，不落成 1
             fault = ("INTERNAL", b"-", type(e).__name__)
+        for code, obj, msg in sorted(reds):
+            emit(OUT_FD, b"RED", code, obj, msg)
+        if fault is None and not reds:
+            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))
+            if err is None:
+                return 0
+            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
+        if fault:
+            emit(ERR_FD, b"FAULT", *fault, bounded=True)
+            return 2
+        return 1
+    except CancelledBySignal as c:
+        cancelled_sig = c.signum
     finally:
-        cleanup_active_procs()
-        for sig, prev in old_handlers.items():
+        cleanup_mask = None
+        if CANCEL_SIGNALS:
             try:
-                signal.signal(sig, prev)
-            except (OSError, ValueError):
-                pass
-    for code, obj, msg in sorted(reds):
-        emit(OUT_FD, b"RED", code, obj, msg)
-    if fault is None and not reds:
-        err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))
-        if err is None:
-            return 0
-        fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
-    if fault:
-        emit(ERR_FD, b"FAULT", *fault)
-        return 2
-    return 1
+                cleanup_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
+            except (AttributeError, OSError):
+                cleanup_mask = None
+        try:
+            cleanup_active_procs()
+            for sig, prev in old_handlers.items():
+                try:
+                    signal.signal(sig, prev)
+                except (OSError, ValueError):
+                    pass
+        finally:
+            if cancelled_sig is not None:
+                try:
+                    signal.signal(cancelled_sig, signal.SIG_DFL)
+                    signal.pthread_sigmask(signal.SIG_UNBLOCK, {cancelled_sig})
+                except (AttributeError, OSError, ValueError):
+                    pass
+                os.kill(os.getpid(), cancelled_sig)
+            elif cleanup_mask is not None:
+                signal.pthread_sigmask(signal.SIG_SETMASK, cleanup_mask)
 
 
 if __name__ == "__main__":

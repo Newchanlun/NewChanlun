@@ -1831,11 +1831,146 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 p_term.wait()
             p_term.stdout.close()
             p_term.stderr.close()
+
+        # 7) TOCTOU: another writer fills stderr pipe after poll(POLLOUT) -> SIGALRM must break blocking os.write without setting O_NONBLOCK.
+        r_t, w_t = os.pipe()
+        real_poll = g["select"].poll
+        try:
+            class FillingPoller:
+                def register(self, fd, ev):
+                    self.fd = fd
+                def poll(self, timeout=None):
+                    fl = fcntl.fcntl(w_t, fcntl.F_GETFL)
+                    fcntl.fcntl(w_t, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+                    try:
+                        while True:
+                            os.write(w_t, b"t" * 4096)
+                    except BlockingIOError:
+                        pass
+                    fcntl.fcntl(w_t, fcntl.F_SETFL, fl)
+                    return [(self.fd, g["select"].POLLOUT)]
+            g["select"].poll = lambda: FillingPoller()
+            t2 = time.monotonic()
+            ok_write = m["write_bounded_fd"](w_t, b"q" * 8192, t2 + 0.05)
+            assert ok_write is False and time.monotonic() - t2 < 0.5, "TOCTOU blocking write not interrupted by SIGALRM"
+            assert (fcntl.fcntl(w_t, fcntl.F_GETFL) & os.O_NONBLOCK) == 0, "O_NONBLOCK leaked onto shared stderr fd"
+        finally:
+            g["select"].poll = real_poll
+            os.close(r_t)
+            os.close(w_t)
+
+        # 8) End-to-end CLI writing final PRECHECK FAULT onto a full blocking stderr pipe must still exit 2 quickly.
+        r_cli, w_cli = os.pipe()
+        try:
+            fl = fcntl.fcntl(w_cli, fcntl.F_GETFL)
+            fcntl.fcntl(w_cli, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+            try:
+                while True:
+                    os.write(w_cli, b"f" * 4096)
+            except BlockingIOError:
+                pass
+            fcntl.fcntl(w_cli, fcntl.F_SETFL, fl)
+            p_cli = subprocess.Popen(
+                [sys.executable, "-I", sys.argv[1], sys.argv[2], sys.argv[4], "refs/heads/no-such-branch", "proof/x"],
+                stdout=subprocess.PIPE, stderr=w_cli,
+            )
+            try:
+                cli_rc = p_cli.wait(timeout=3)
+            finally:
+                if p_cli.poll() is None:
+                    p_cli.kill()
+                    p_cli.wait()
+                p_cli.stdout.close()
+            assert cli_rc == 2, f"expected CLI exit 2 on full stderr pipe, got {cli_rc}"
+            assert (fcntl.fcntl(w_cli, fcntl.F_GETFL) & os.O_NONBLOCK) == 0, "CLI modified O_NONBLOCK on stderr"
+        finally:
+            os.close(r_cli)
+            os.close(w_cli)
+
+        # 9a) SIGTERM arriving between Popen() returning and ACTIVE_PROCS.add() must be deferred until registered and still kill grandchild.
+        pid_win = os.path.join(pg_dir, "sigterm-win.pid")
+        win_child = (
+            f"import os, time; f = open({pid_win!r}, 'w'); f.write(str(os.getpid())); "
+            "f.flush(); f.close(); time.sleep(30)"
+        )
+        win_runner = (
+            "import os, runpy, signal, subprocess, sys, time\\n"
+            "m = runpy.run_path(sys.argv[1])\\n"
+            "g = m['main'].__globals__\\n"
+            f"g['git_argv'] = lambda *a, **kw: ([b'/bin/sh', b'-c', {sh_cmd!r}, b'git-win', "
+            f"os.fsencode(sys.executable), b'-I', b'-c', {win_child.encode('ascii')!r}], True)\\n"
+            "real_popen = g['subprocess'].Popen\\n"
+            "def racing_popen(*a, **kw):\\n"
+            "    p = real_popen(*a, **kw)\\n"
+            "    for _ in range(100):\\n"
+            f"        if os.path.exists({pid_win!r}) and open({pid_win!r}).read().strip().isdigit(): break\\n"
+            "        time.sleep(0.02)\\n"
+            "    os.kill(os.getpid(), signal.SIGTERM)\\n"
+            "    return p\\n"
+            "g['subprocess'].Popen = racing_popen\\n"
+            "raise SystemExit(m['main'](sys.argv[1:]))"
+        )
+        p_win = subprocess.Popen(
+            [sys.executable, "-I", "-c", win_runner, sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        try:
+            win_rc = p_win.wait(timeout=3)
+            assert win_rc == -signal.SIGTERM, f"expected -SIGTERM in spawn window, got {win_rc}"
+            wait_dead(pid_win, "sigterm-spawn-window")
+        finally:
+            if p_win.poll() is None:
+                p_win.kill()
+                p_win.wait()
+            p_win.stdout.close()
+            p_win.stderr.close()
+
+        # 9b) SIGTERM arriving while holding proc._waitpid_lock must unwind cleanly without self-deadlock.
+        pid_lock = os.path.join(pg_dir, "sigterm-lock.pid")
+        lock_child = (
+            f"import os, time; f = open({pid_lock!r}, 'w'); f.write(str(os.getpid())); "
+            "f.flush(); f.close(); time.sleep(30)"
+        )
+        lock_runner = (
+            "import os, runpy, signal, subprocess, sys, time\\n"
+            "m = runpy.run_path(sys.argv[1])\\n"
+            "g = m['main'].__globals__\\n"
+            f"g['git_argv'] = lambda *a, **kw: ([b'/bin/sh', b'-c', {sh_cmd!r}, b'git-lock', "
+            f"os.fsencode(sys.executable), b'-I', b'-c', {lock_child.encode('ascii')!r}], True)\\n"
+            "real_popen = g['subprocess'].Popen\\n"
+            "def locked_popen(*a, **kw):\\n"
+            "    p = real_popen(*a, **kw)\\n"
+            "    def locked_comm(input=None, timeout=None):\\n"
+            "        for _ in range(100):\\n"
+            f"            if os.path.exists({pid_lock!r}) and open({pid_lock!r}).read().strip().isdigit(): break\\n"
+            "            time.sleep(0.02)\\n"
+            "        with p._waitpid_lock:\\n"
+            "            os.kill(os.getpid(), signal.SIGTERM)\\n"
+            "            time.sleep(5)\\n"
+            "    p.communicate = locked_comm\\n"
+            "    return p\\n"
+            "g['subprocess'].Popen = locked_popen\\n"
+            "raise SystemExit(m['main'](sys.argv[1:]))"
+        )
+        p_lock = subprocess.Popen(
+            [sys.executable, "-I", "-c", lock_runner, sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        try:
+            lock_rc = p_lock.wait(timeout=3)
+            assert lock_rc == -signal.SIGTERM, f"expected -SIGTERM under _waitpid_lock, got {lock_rc}"
+            wait_dead(pid_lock, "sigterm-waitpid-lock")
+        finally:
+            if p_lock.poll() is None:
+                p_lock.kill()
+                p_lock.wait()
+            p_lock.stdout.close()
+            p_lock.stderr.close()
     finally:
         g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
 """
-    got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink], py=("-c", case_probe), timeout=15)
-    results.append(("R57/R58/R59/R62/R63/R64 大小写不敏感、非标准 HEAD、旧版单跳、满 stderr 非阻塞、SIGTERM 与进程组清理",
+    got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink], py=("-c", case_probe), timeout=20)
+    results.append(("R57/R58/R59/R62/R63/R64/R65 大小写不敏感、非标准 HEAD、TOCTOU 满 stderr、CLI 退 2、SIGTERM 窗口与无死锁清理",
                     got_case[0] == 0, got_case))
     expect_green("R57 精确大小写松散引用 refs/heads/Release 正常放行",
                  run(script, [r, base, "refs/heads/Release", "proof/x"]), green)
@@ -2340,51 +2475,29 @@ MUTANTS = [
      '            os.path.isdir(os.path.join(repo_real, b"objects")):',
      '    elif os.path.isfile(os.path.join(repo_real, b"HEAD")) and os.path.isdir(os.path.join(repo_real, b"objects")):'),
     ("R43 转发 Git 标准错误改用 sys.stderr.buffer 导致断管退 120",
-     '        poller = select.poll()\n'
-     '        poller.register(ERR_FD, select.POLLOUT)\n'
-     '        while data:\n'
-     '            rem = limit - time.monotonic()\n'
-     '            if rem <= 0:\n'
-     '                return\n'
-     '            events = poller.poll(max(1, int(rem * 1000)))\n'
-     '            if not events or not (events[0][1] & select.POLLOUT):\n'
-     '                return\n'
-     '            written = os.write(ERR_FD, data[:4096])\n'
-     '            if written <= 0:\n'
-     '                return\n'
-     '            data = data[written:]',
+     '    cap = time.monotonic() + STDERR_FORWARD_TIMEOUT_SEC\n'
+     '    limit = cap if deadline is None else min(deadline, cap)\n'
+     '    write_bounded_fd(ERR_FD, data, limit)',
+     '    try:\n'
      '        sys.stderr.buffer.write(data)\n'
-     '        sys.stderr.buffer.flush()'),
+     '        sys.stderr.buffer.flush()\n'
+     '    except OSError:\n'
+     '        pass'),
     ("R47 原始标准错误关闭时仍直接写 fd 2 污染复用管道",
      '    if not data or ERR_FD is None:\n'
      '        return\n'
      '    cap = time.monotonic() + STDERR_FORWARD_TIMEOUT_SEC\n'
      '    limit = cap if deadline is None else min(deadline, cap)\n'
-     '    try:\n'
-     '        poller = select.poll()\n'
-     '        poller.register(ERR_FD, select.POLLOUT)\n'
-     '        while data:\n'
-     '            rem = limit - time.monotonic()\n'
-     '            if rem <= 0:\n'
-     '                return\n'
-     '            events = poller.poll(max(1, int(rem * 1000)))\n'
-     '            if not events or not (events[0][1] & select.POLLOUT):\n'
-     '                return\n'
-     '            written = os.write(ERR_FD, data[:4096])\n'
-     '            if written <= 0:\n'
-     '                return\n'
-     '            data = data[written:]',
+     '    write_bounded_fd(ERR_FD, data, limit)',
      '    if not data:\n'
      '        return\n'
      '    try:\n'
      '        while data:\n'
-     '            data = data[os.write(2, data):]'),
+     '            data = data[os.write(2, data):]\n'
+     '    except OSError:\n'
+     '        pass'),
     ("R46 Git 子进程直接继承标准错误导致断管时普通警告误退 2",
-     '        proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,\n'
-     '                                stderr=subprocess.PIPE, start_new_session=True)\n'
-     '    except OSError as e:\n'
-     '        raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))\n'
-     '    ACTIVE_PROCS.add(proc)\n'
+     '    proc = spawn_process(argv)\n'
      '    try:\n'
      '        out, err = proc.communicate(input=data, timeout=GIT_TIMEOUT_SEC)\n'
      '    except subprocess.TimeoutExpired:\n'
@@ -2408,11 +2521,7 @@ MUTANTS = [
      '    finally:\n'
      '        ACTIVE_PROCS.discard(proc)\n'
      '    forward_stderr(err, deadline=deadline)',
-     '        proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,\n'
-     '                                stderr=subprocess.PIPE if capture_err else None, start_new_session=True)\n'
-     '    except OSError as e:\n'
-     '        raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))\n'
-     '    ACTIVE_PROCS.add(proc)\n'
+     '    proc = spawn_process(argv, stderr=subprocess.PIPE if capture_err else None)\n'
      '    try:\n'
      '        out, err = proc.communicate(input=data, timeout=GIT_TIMEOUT_SEC)\n'
      '    except subprocess.TimeoutExpired:\n'
@@ -2561,15 +2670,23 @@ MUTANTS = [
      '                    raise Fault("GIT", b"cat-file", "cat-file 退出等待超时")\n',
      '                rc = proc.wait()\n'),
     ("R64 forward_stderr 阻塞写入满管道导致超时失效",
-     '            events = poller.poll(max(1, int(rem * 1000)))\n'
-     '            if not events or not (events[0][1] & select.POLLOUT):\n'
-     '                return\n',
-     ''),
+     '    write_bounded_fd(ERR_FD, data, limit)\n',
+     '    try:\n        while data:\n            data = data[os.write(ERR_FD, data):]\n    except OSError:\n        pass\n'),
     ("R64 main 未注册 SIGTERM 清理处理器导致外部取消时残留 Git 进程组",
      '            if prev != signal.SIG_IGN:\n'
-     '                signal.signal(sig, _terminate_on_signal)\n'
+     '                signal.signal(sig, _raise_cancel)\n'
      '                old_handlers[sig] = prev\n',
      '            pass\n'),
+    ("R65 main 写最终 FAULT 行未使用有界写导致满 stderr 管道阻塞",
+     '        emit(ERR_FD, b"FAULT", *fault, bounded=True)\n',
+     '        emit(ERR_FD, b"FAULT", *fault)\n'),
+    ("R65 write_bounded_fd 去掉 SIGALRM 定时中断导致 poll 后 TOCTOU 写满阻塞",
+     '            signal.setitimer(signal.ITIMER_REAL, max(0.001, rem))\n'
+     '            armed = True\n',
+     '            armed = False\n'),
+    ("R65 spawn_process 启动与登记期间未屏蔽取消信号导致刚启动进程组残留",
+     '            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n',
+     '            old_mask = None\n'),
     ("R63 resolve_git_dir 仍以递归 symbolic-ref 探测仓库导致 HEAD 指向 FIFO 时阻塞",
      '    # 零输入 cat-file --batch-check 核验仓库目录与 HEAD 语法，且不递归解引用 HEAD 目标（跨 Git 2.30+ 均不触碰目标引用）。\n'
      '    git(gitdir, b"cat-file", b"--batch-check")\n',
