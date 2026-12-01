@@ -143,34 +143,35 @@ class _WriteTimeout(Exception):
     """写标准流或子进程管道达到无进展等待上限时，通过 SIGALRM 中断阻塞中的内核 write(2)。"""
 
 
+_WRITE_ALARM_ARMED = False
+_WRITE_ALARM_REPEAT_SEC = 0.02
+
+
 def _raise_cancel(signum, _frame):
     raise CancelledBySignal(signum)
 
 
 def _raise_write_timeout(_signum, _frame):
-    raise _WriteTimeout()
+    if _WRITE_ALARM_ARMED:
+        raise _WriteTimeout()
 
 
 def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
-    """在不修改共享 fd O_NONBLOCK 标志且不误信 poll(POLLOUT) 的前提下，以 SIGALRM/ITIMER_REAL 限时写出，返回 (已写字节数, None或OSError)。"""
+    """在不修改共享 fd O_NONBLOCK 标志且不误信 poll(POLLOUT) 的前提下，以周期性 SIGALRM 中断阻塞写、对非阻塞 EAGAIN 退避重试，返回 (已写字节数, None或OSError)。"""
+    global _WRITE_ALARM_ARMED
     if not data:
         return 0, None
     if fd is None:
         return 0, OSError(errno.EBADF, os.strerror(errno.EBADF))
-
-    def next_rem():
-        now = time.monotonic()
-        lims = []
-        if idle_timeout is not None:
-            lims.append(now + idle_timeout)
-        if deadline is not None:
-            lims.append(deadline)
-        return (min(lims) - now) if lims else STDOUT_WRITE_TIMEOUT_SEC
+    if idle_timeout is None and deadline is None:
+        idle_timeout = STDOUT_WRITE_TIMEOUT_SEC
 
     prev_handler = prev_timer = prev_mask = None
     armed = False
     started = time.monotonic()
+    idle_limit = (started + idle_timeout) if idle_timeout is not None else None
     total = 0
+    retry_sleep = 0.002
     alrm = getattr(signal, "SIGALRM", None)
     itimer = getattr(signal, "ITIMER_REAL", None)
     if alrm is not None and itimer is not None and hasattr(signal, "setitimer"):
@@ -184,27 +185,55 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
             armed = False
     try:
         while total < len(data):
-            rem = next_rem()
+            now = time.monotonic()
+            lims = []
+            if idle_limit is not None:
+                lims.append(idle_limit)
+            if deadline is not None:
+                lims.append(deadline)
+            rem = min(lims) - now
             if rem <= 0:
                 return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
-            if armed:
-                signal.setitimer(itimer, max(0.001, rem))
+            written = -1
+            retry = False
             try:
-                written = os.write(fd, data[total:total + 4096])
-            finally:
                 if armed:
-                    signal.setitimer(itimer, 0)
+                    _WRITE_ALARM_ARMED = True
+                    # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。
+                    signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)
+                written = os.write(fd, data[total:total + 4096])
+            except _WriteTimeout:
+                if written <= 0:
+                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+            except OSError as e:
+                if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                    retry = True
+                else:
+                    return total, e
+            finally:
+                _WRITE_ALARM_ARMED = False
+                if armed:
+                    signal.setitimer(itimer, 0.0, 0.0)
+            if retry:
+                left = min(lims) - time.monotonic()
+                if left <= 0:
+                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                time.sleep(min(retry_sleep, left))
+                retry_sleep = min(retry_sleep * 2, 0.02)
+                continue
             if written <= 0:
                 return total, OSError(errno.EIO, os.strerror(errno.EIO))
             total += written
+            retry_sleep = 0.002
+            if idle_timeout is not None:
+                idle_limit = time.monotonic() + idle_timeout
         return total, None
-    except _WriteTimeout:
-        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
-    except OSError as e:
-        return total, e
     finally:
+        _WRITE_ALARM_ARMED = False
         if armed:
-            signal.setitimer(itimer, 0)
+            signal.setitimer(itimer, 0.0, 0.0)
+            # 在安全处理器仍生效且 SIGALRM 未屏蔽时触发一次求值点，排净停表前已入队的滞后信号。
+            time.monotonic()
             signal.signal(alrm, prev_handler)
             if prev_mask is not None:
                 signal.pthread_sigmask(signal.SIG_SETMASK, prev_mask)
@@ -231,7 +260,7 @@ def forward_stderr(data, deadline=None):
 
 
 def kill_process_group(proc):
-    """在屏蔽取消信号的保护下强杀子进程所属进程组、限时回收退出状态并注销登记，防止不可中断 I/O 永久卡死或被信号打断。"""
+    """在屏蔽取消信号的保护下，仅在组长尚未回收时强杀进程组、限时回收退出状态并注销登记，杜绝 PID 复用误杀与不可中断 I/O 挂起。"""
     old_mask = None
     if CANCEL_SIGNALS:
         try:
@@ -239,21 +268,139 @@ def kill_process_group(proc):
         except (AttributeError, OSError):
             old_mask = None
     try:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except OSError:
+        if proc.returncode is None:
             try:
-                proc.kill()
+                os.killpg(proc.pid, signal.SIGKILL)
             except OSError:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+            try:
+                proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)
+            except (OSError, subprocess.TimeoutExpired):
                 pass
-        try:
-            proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)
-        except (OSError, subprocess.TimeoutExpired):
-            pass
         ACTIVE_PROCS.discard(proc)
     finally:
         if old_mask is not None:
             signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+
+
+def wait_and_cleanup_group(proc, deadline):
+    """先用 WNOWAIT 确认组长已退出并保持 PID 钉死不回收，在组长未回收时清扫进程组，最后回收组长并注销登记。"""
+    if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
+        wait_sleep = 0.002
+        reap_pinned = False
+        while True:
+            try:
+                info = os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
+            except ChildProcessError:
+                break
+            if info is not None:
+                reap_pinned = True
+                break
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                raise subprocess.TimeoutExpired(proc.args, GIT_TIMEOUT_SEC)
+            time.sleep(min(wait_sleep, rem))
+            wait_sleep = min(wait_sleep * 2, 0.01)
+        old_mask = None
+        if CANCEL_SIGNALS:
+            try:
+                old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
+            except (AttributeError, OSError):
+                old_mask = None
+        try:
+            if proc.returncode is None:
+                if reap_pinned:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+                rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)
+            else:
+                rc = proc.returncode
+            ACTIVE_PROCS.discard(proc)
+            return rc
+        finally:
+            if old_mask is not None:
+                signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+    rem = deadline - time.monotonic()
+    if rem <= 0:
+        raise subprocess.TimeoutExpired(proc.args, GIT_TIMEOUT_SEC)
+    rc = proc.wait(timeout=rem)
+    ACTIVE_PROCS.discard(proc)
+    return rc
+
+
+def _communicate_unreaped(proc, data, deadline):
+    """在不提前回收子进程组长的前提下收完 stdout/stderr（及可选 stdin），便于先钉死 PID 清扫进程组再 wait 回收。"""
+    sel = selectors.DefaultSelector()
+    out_chunks, err_chunks = [], []
+    in_view = memoryview(data) if data else None
+    in_pos = 0
+    try:
+        if proc.stdin is not None:
+            if in_view:
+                in_fd = proc.stdin.fileno()
+                try:
+                    import fcntl
+                    fl = fcntl.fcntl(in_fd, fcntl.F_GETFL)
+                    fcntl.fcntl(in_fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+                except (ImportError, OSError):
+                    pass
+                sel.register(in_fd, selectors.EVENT_WRITE, "in")
+            else:
+                try:
+                    proc.stdin.close()
+                except OSError:
+                    pass
+        if proc.stdout is not None:
+            sel.register(proc.stdout.fileno(), selectors.EVENT_READ, "out")
+        if proc.stderr is not None:
+            sel.register(proc.stderr.fileno(), selectors.EVENT_READ, "err")
+        while sel.get_map():
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                raise subprocess.TimeoutExpired(proc.args, GIT_TIMEOUT_SEC)
+            events = sel.select(rem)
+            if not events:
+                raise subprocess.TimeoutExpired(proc.args, GIT_TIMEOUT_SEC)
+            for key, _ in events:
+                if key.data == "in":
+                    try:
+                        n = os.write(key.fd, in_view[in_pos:in_pos + 65536])
+                        if n <= 0:
+                            in_pos = len(in_view)
+                        else:
+                            in_pos += n
+                    except BlockingIOError:
+                        continue
+                    except BrokenPipeError:
+                        in_pos = len(in_view)
+                    if in_pos >= len(in_view):
+                        sel.unregister(key.fd)
+                        try:
+                            proc.stdin.close()
+                        except OSError:
+                            pass
+                else:
+                    chunk = os.read(key.fd, 65536)
+                    if not chunk:
+                        sel.unregister(key.fd)
+                    elif key.data == "out":
+                        out_chunks.append(chunk)
+                    else:
+                        err_chunks.append(chunk)
+    finally:
+        sel.close()
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            try:
+                if stream is not None:
+                    stream.close()
+            except OSError:
+                pass
+    return b"".join(out_chunks), b"".join(err_chunks)
 
 
 def cleanup_active_procs():
@@ -285,32 +432,19 @@ def spawn_process(argv, *, stderr=subprocess.PIPE):
 
 
 def git(gitdir, *args, ok=(0,), data=b"", capture_err=False):
-    """git 的标准错误统一经管道捕获并以原始 fd 转发，避免断管时普通警告触发 SIGPIPE 改变退出码；单次调用设超时并按进程组清理。"""
+    """git 的标准错误统一经管道捕获并以原始 fd 转发，避免断管时普通警告触发 SIGPIPE 改变退出码；单次调用设超时并在回收组长前清理进程组。"""
     argv, limited = git_argv(gitdir, *args, ok=ok)
     deadline = time.monotonic() + GIT_TIMEOUT_SEC
     proc = spawn_process(argv)
     try:
-        out, err = proc.communicate(input=data, timeout=GIT_TIMEOUT_SEC)
+        out, err = _communicate_unreaped(proc, data, deadline)
+        wait_and_cleanup_group(proc, deadline)
     except subprocess.TimeoutExpired:
         kill_process_group(proc)
-        for stream in (proc.stdin, proc.stdout, proc.stderr):
-            try:
-                if stream is not None:
-                    stream.close()
-            except OSError:
-                pass
         raise Fault("GIT", args[0], "git 执行超时")
     except BaseException:
         kill_process_group(proc)
-        for stream in (proc.stdin, proc.stdout, proc.stderr):
-            try:
-                if stream is not None:
-                    stream.close()
-            except OSError:
-                pass
         raise
-    # 无论退出码是否在 ok 内，退出前一律清扫进程组并注销，防止包装进程留下脱离标准流的后台后代。
-    kill_process_group(proc)
     forward_stderr(err, deadline=deadline)
     if limited and proc.returncode == 1:
         raise Fault("GIT", args[0], "Git 或 prlimit 退出 1")
@@ -868,26 +1002,44 @@ class CatFileStream:
                 pass
             if check_eof:
                 deadline = time.monotonic() + GIT_TIMEOUT_SEC
+                tail = bool(self.buf)
+                self.buf.clear()
                 if sel is not None:
-                    while sel.get_map():
-                        self._step(deadline)
+                    # 首个额外 stdout 字节即可定罪，立即停读避免异常包装进程持续输出撑爆主进程内存。
+                    while sel.get_map() and not tail:
+                        rem = deadline - time.monotonic()
+                        if rem <= 0:
+                            raise Fault("GIT", b"cat-file", "cat-file 执行超时")
+                        events = sel.select(rem)
+                        if not events:
+                            raise Fault("GIT", b"cat-file", "cat-file 执行超时")
+                        for key, _ in events:
+                            if key.data == "err":
+                                chunk = os.read(key.fd, 65536)
+                                if not chunk:
+                                    sel.unregister(key.fd)
+                                else:
+                                    forward_stderr(chunk, deadline=deadline)
+                            else:
+                                chunk = os.read(key.fd, 64)
+                                if not chunk:
+                                    sel.unregister(key.fd)
+                                else:
+                                    tail = True
+                                    sel.unregister(key.fd)
+                                    break
                     sel.close()
                     sel = self.sel = None
-                tail = bytes(self.buf)
-                self.buf.clear()
                 proc.stdout.close()
                 proc.stderr.close()
-                rem = deadline - time.monotonic()
-                if rem <= 0:
-                    raise Fault("GIT", b"cat-file", "cat-file 退出等待超时")
+                if tail:
+                    raise Fault("GIT", b"cat-file", "cat-file 输出有多余字节")
                 try:
-                    rc = proc.wait(timeout=rem)
+                    rc = wait_and_cleanup_group(proc, deadline)
                 except subprocess.TimeoutExpired:
                     raise Fault("GIT", b"cat-file", "cat-file 退出等待超时")
                 if rc != 0:
                     raise Fault("GIT", b"cat-file", "git 退出 %d" % rc)
-                if tail:
-                    raise Fault("GIT", b"cat-file", "cat-file 输出有多余字节")
             else:
                 if sel is not None:
                     sel.close()
