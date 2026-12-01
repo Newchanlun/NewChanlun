@@ -271,22 +271,31 @@ def resolve(repo, rev, git_ver=(2, 39, 0), oid_len=None):
 
 
 def parse_commit_headers(oid, raw):
-    """校验提交首行 tree 与紧随其后的全部连续 parent 行，返回 (tree_oid, parents)（均规范为小写）。"""
-    # Git 的 parent 行连续紧跟 tree 行；不把后续头字段或提交消息误认作父提交。
+    """校验提交首行 tree 与头区内的全部 parent 行，返回 (tree_oid, parents)（均规范为小写）。"""
+    # Git 的 parent 行必须连续紧跟 tree 行；不把提交消息（空行之后）误认作父提交。
     first = raw.find(b"\n")
     if first < 0 or not raw.startswith(b"tree "):
         raise Fault("GIT", oid, "提交缺少 tree 首行")
     tree_oid = raw[5:first]
     if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):
         raise Fault("GIT", oid, "提交的 tree 行无法解读")
-    parents = []
-    pos = first + 1
-    while raw.startswith(b"parent ", pos):
+    parents, pos, in_parents = [], first + 1, True
+    while pos < len(raw):
         end = raw.find(b"\n", pos)
-        parent = raw[pos + 7:end]
-        if end < 0 or len(parent) != len(oid) or not FULL_OID.fullmatch(parent):
-            raise Fault("GIT", oid, "提交的 parent 行无法解读")
-        parents.append(parent.lower())
+        line = raw[pos:] if end < 0 else raw[pos:end]
+        if not line:
+            break
+        if line == b"parent" or line.startswith((b"parent ", b"parent\t")):
+            if not in_parents:
+                raise Fault("GIT", oid, "提交的 parent 行未紧跟 tree 行")
+            parent = line[7:] if line.startswith(b"parent ") else b""
+            if end < 0 or len(parent) != len(oid) or not FULL_OID.fullmatch(parent):
+                raise Fault("GIT", oid, "提交的 parent 行无法解读")
+            parents.append(parent.lower())
+        else:
+            in_parents = False
+        if end < 0:
+            break
         pos = end + 1
     return tree_oid.lower(), parents
 

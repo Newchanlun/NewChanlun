@@ -722,13 +722,21 @@ def build(tmp):
     shutil.copytree(repo.dangling_repo, repo.head_ref_tab)
     with open(os.path.join(repo.head_ref_tab, b".git/HEAD"), "wb") as f:
         f.write(b"ref:\trefs/heads/sym-missing\n")
-    # SHA-256 仓库：64 位完整 OID 放行，40 位前缀缩写必须按参数契约报 BAD_REV 而非交给 cat-file 报 GIT。
+    # SHA-256 仓库：含受管文件以实测 32 字节树条目解析与 blob 核验；64 位完整 OID 放行，40 位前缀报 BAD_REV。
     repo.sha256_repo = os.path.join(os.path.dirname(repo.path), b"sha256-repo")
     os.makedirs(repo.sha256_repo)
     git(repo.sha256_repo, "init", "-q", "--object-format=sha256")
-    empty_tree_256 = git(repo.sha256_repo, "mktree", data=b"").strip().decode()
-    repo.sha256_base = git(repo.sha256_repo, "commit-tree", empty_tree_256, "-m", "base").strip().decode()
-    repo.sha256_head = git(repo.sha256_repo, "commit-tree", empty_tree_256, "-p", repo.sha256_base, "-m", "head").strip().decode()
+
+    def sha256_tree(blob_data):
+        blob = git(repo.sha256_repo, "hash-object", "-w", "--stdin", data=blob_data).strip()
+        thm = git(repo.sha256_repo, "mktree", data=b"100644 blob " + blob + b"\tB.lean\n").strip()
+        chan = git(repo.sha256_repo, "mktree", data=b"040000 tree " + thm + b"\tThm\n").strip()
+        fm = git(repo.sha256_repo, "mktree", data=b"040000 tree " + chan + b"\tChan\n").strip()
+        return git(repo.sha256_repo, "mktree", data=b"040000 tree " + fm + b"\tformal_math\n").strip().decode()
+
+    repo.sha256_base = git(repo.sha256_repo, "commit-tree", sha256_tree(MOD), "-m", "base").strip().decode()
+    repo.sha256_head = git(repo.sha256_repo, "commit-tree", sha256_tree(X),
+                           "-p", repo.sha256_base, "-m", "head").strip().decode()
     repo.dangling_detached = os.path.join(os.path.dirname(repo.path), b"dangling-detached")
     shutil.copytree(repo.path, repo.dangling_detached)
     with open(os.path.join(repo.dangling_detached, b".git/HEAD"), "wb") as f:
@@ -881,21 +889,29 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
     for label, tree_line, extra_parent in (
             ("tree OID 太短", b"bad", b""),
             ("tree OID 不是十六进制", b"g" * len(root), b""),
-            ("命中基线后仍有畸形 parent", root, b"parent bad\n")):
+            ("命中基线后仍有畸形 parent", root, b"parent bad\n"),
+            ("命中基线后紧跟缺少对象名的 parent 头", root, b"parent\n"),
+            ("author 头后再次出现 parent 头", root, b"author t <t@t> 0 +0000\nparent " + base.encode() + b"\n")):
         body = b"tree " + tree_line + b"\nparent " + base.encode() + b"\n" + extra_parent + b"\nfixture\n"
         mid = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally", "--stdin", data=body).strip().decode()
-        if extra_parent:
+        if extra_parent == b"parent bad\n":
             repo.bad_parent_self = mid
             child_body = (b"tree " + root + b"\nparent " + mid.encode() +
                           b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000\n\nchild\n")
             repo.bad_parent_child = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
                                         "--stdin", data=child_body).strip().decode()
+        if extra_parent == b"parent\n":
+            repo.bare_parent_head = mid
         # commit-tree 会解读父对象；只替换合法头中的父提交，保证畸形对象只出现在中间。
         good_body = git(repo.path, "cat-file", "commit", green)
         bad_head = good_body.replace(b"\nparent " + base.encode() + b"\n", b"\nparent " + mid.encode() + b"\n", 1)
         assert bad_head != good_body
         repo.bad_ancestor[label] = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
                                        "--stdin", data=bad_head).strip().decode()
+    msg_parent_body = (b"tree " + root + b"\nparent " + base.encode() +
+                       b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000\n\nparent bad\n")
+    repo.msg_parent_head = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
+                               "--stdin", data=msg_parent_body).strip().decode()
     # precheck.py 按 OID 排序取批；让 bad_tail 的 OID 严格大于 green，保证命中基线的提交先被检查。
     bad_tail = ""
     for nonce in range(256):
@@ -1296,10 +1312,15 @@ assert peak < 65536, f"peak={peak}"
            run(script, [repo.head_ref_nospace, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
     expect("R43 Git 2.38.5 回退路径识别 ref: 后制表符写法报 GIT",
            run(script, [repo.head_ref_tab, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
-    got = run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head, "main"])
-    expect("R42 SHA-256 仓库接受完整 64 位提交 OID", got, 0, set(),
+    got = run(script, [r, base, repo.bare_parent_head, "main"])
+    expect("R51 有效 parent 后紧跟空值 parent 头报 GIT 且无绿行", got, 2, {"GIT"}, not got[1])
+    got = run(script, [r, base, repo.msg_parent_head, "proof/x"])
+    expect("R51 提交消息正文中出现 parent bad 行不误拒", got, 0, set(),
+           got[1] == b"PRECHECK GREEN OK %s role=proof\n" % repo.msg_parent_head.encode())
+    got = run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head, "proof/x"])
+    expect("R42 SHA-256 仓库接受完整 64 位提交 OID 并核验非空受管树与 blob", got, 0, set(),
            len(repo.sha256_head) == 64 and
-           got[1] == b"PRECHECK GREEN OK %s role=-\n" % repo.sha256_head.encode())
+           got[1] == b"PRECHECK GREEN OK %s role=proof\n" % repo.sha256_head.encode())
     expect("R42 SHA-256 仓库拒绝 40 位前缀缩写并报 BAD_REV 而非 GIT",
            run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head[:40], "main"]), 2, {"BAD_REV"})
     expect("R42 40 位哈希仓库拒绝 64 位对象名并报 BAD_REV",
@@ -1594,6 +1615,12 @@ MUTANTS = [
     ("R50 保留名条目直接 continue 跳过形状与对象核验",
      '                if reserved:\n                    red("TREE_FORM", sub, "树条目使用了 Git 保留名字")\n',
      '                if reserved:\n                    red("TREE_FORM", sub, "树条目使用了 Git 保留名字")\n                    continue\n'),
+    ("R51 缺少对象名的 parent 头被当作父列表结束",
+     '        if line == b"parent" or line.startswith((b"parent ", b"parent\\t")):',
+     '        if line.startswith(b"parent "):'),
+    ("R51 author 头后再出现 parent 头未拒绝",
+     '            if not in_parents:\n                raise Fault("GIT", oid, "提交的 parent 行未紧跟 tree 行")',
+     '            if False:\n                pass'),
     ("R38 只查字面 .git 漏掉 .git. 等变体",
      '        colon = name.find(b":", start, end)\n'
      '        hi = end if colon < 0 else colon\n'
