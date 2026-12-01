@@ -26,7 +26,9 @@ export PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot
 
 这是宿主进程的定位变量，不进入审阅容器。`DOCKER_HOST`、`DOCKER_CONFIG`、TLS 覆盖和任意 secret env 仍不转发。审查模型由 `MODELS → launch.json.model → codexWorker({model})` 决定。
 
-Python 控制器通过 `REVIEW_WORKER_ENV` 向宿主准入和监督进程透传 `SANDCASTLE_MAIN_MODEL` 与 `SANDCASTLE_CONFIG_FILE`，使复核异家族部署验收时使用部署的作者模型，不另跑主模型探针。相对的 `SANDCASTLE_CONFIG_FILE` 按仓库根目录（`SOURCE_REPO`）转为绝对路径后再传入，准入与监督也都在该目录启动，不受 `review_sweep` 等调用者工作目录影响。控制器自己的 `docker_cli` 和 `trim_vm_disk` 仍使用 `DOCKER_ENV`，不接收这两个变量；审阅容器的 `declaredContainerEnv` 白名单也不包含它们。
+如需指定调度配置，将 `SANDCASTLE_CONFIG_FILE` 设为配置文件的绝对路径。相对路径或空值会使部署准入拒绝沿用，并使派审在写入 `launch.json` 或启动子进程前报错。准入仍从仓库根目录运行，监督继承调用者的工作目录（例如 `review_sweep` 的子进程目录）；绝对路径确保两边读取同一份配置。
+
+Python 控制器通过 `REVIEW_WORKER_ENV` 向宿主准入和监督进程透传 `SANDCASTLE_MAIN_MODEL` 与 `SANDCASTLE_CONFIG_FILE`，使复核异家族部署验收时使用部署的作者模型，不另跑主模型探针。控制器自己的 `docker_cli` 和 `trim_vm_disk` 仍使用 `DOCKER_ENV`，不接收这两个变量；审阅容器的 `declaredContainerEnv` 白名单也不包含它们。
 
 同一部署的派发、恢复与回收须使用同一 context；旧 run 没有持久化 context 绑定，不能换 daemon 后接管。部署新代码后，部署 owner 必须按新 controller head 重新绑定 Docker 准入，不能沿用旧 controller head 的验收。隔离 fake 测试不代替这一步。
 

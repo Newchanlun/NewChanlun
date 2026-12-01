@@ -2299,14 +2299,35 @@ def test_block_left_by_retired_reviewer_still_vetoes_reuse(lane, env, monkeypatc
     assert "reused_from" not in result and [r["model"] for r in result["reviews"]] == list(MODELS)
 
 
-@pytest.mark.parametrize("context, config_kind", [
-    ("colima", "absolute"),
-    (None, "absolute"),
-    ("missing-context", "absolute"),
-    pytest.param("colima", "relative", id="relative-config-from-review-sweep"),
-    pytest.param("colima", "empty", id="empty-config"),
-])
-def test_docker_context_at_admission_supervisor_and_recovery_boundaries(lane, monkeypatch, tmp_path, context, config_kind):
+@pytest.mark.parametrize("config", [".sandcastle/scheduler-config.json", ""], ids=["relative", "empty"])
+def test_deployment_admission_refuses_nonabsolute_config_before_launch(lane, monkeypatch, config):
+    controller = git(lane.source, "rev-parse", "HEAD")
+    monkeypatch.setenv("SANDCASTLE_CONFIG_FILE", config)
+
+    def unexpected_spawn(*args, **kwargs):
+        pytest.fail("配置路径无效时，准入不得调用 launcher")
+
+    monkeypatch.setattr(subprocess, "Popen", unexpected_spawn)
+    assert lane._deployment_admission(controller) is None
+
+
+@pytest.mark.parametrize("config", [".sandcastle/scheduler-config.json", ""], ids=["relative", "empty"])
+def test_review_dispatch_refuses_nonabsolute_config_before_launch(lane, monkeypatch, config):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    monkeypatch.setenv("SANDCASTLE_CONFIG_FILE", config)
+
+    def unexpected_spawn(*args, **kwargs):
+        pytest.fail("配置路径无效时，派审不得启动子进程")
+
+    monkeypatch.setattr(subprocess, "Popen", unexpected_spawn)
+    with pytest.raises(IdentityError, match="^SANDCASTLE_CONFIG_FILE 必须为绝对路径$"):
+        lane.run_review(target, MODELS[0], folder)
+    assert not (folder / MODELS[0] / "launch.json").exists()
+
+
+@pytest.mark.parametrize("context", ["colima", None, "missing-context"])
+def test_docker_context_at_admission_supervisor_and_recovery_boundaries(lane, monkeypatch, tmp_path, context):
     """真实子进程 + PATH 内假 docker：监督、准入、回收必须选同一 daemon，失败不改走默认。"""
     import os
 
@@ -2318,22 +2339,13 @@ def test_docker_context_at_admission_supervisor_and_recovery_boundaries(lane, mo
     for key in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN"):
         monkeypatch.setenv(key, "fixture-must-not-pass")
     monkeypatch.setenv("SANDCASTLE_MAIN_MODEL", "fixture-not-the-review-model")
-    config = env_config = str(tmp_path / "scheduler-config.json")
-    if config_kind == "relative":
-        env_config = ".sandcastle/scheduler-config.json"
-        config = str(module.SOURCE_REPO / env_config)
-        Path(config).parent.mkdir()
-        Path(config).write_text('{"origin":"source-repo"}')
-        git(module.SOURCE_REPO, "add", env_config)
-        git(module.SOURCE_REPO, "commit", "-qm", "deployment config fixture")
-        caller = tmp_path / "caller" / ".sandcastle" / "deepagents-pilot"
-        decoy = caller / env_config
-        decoy.parent.mkdir(parents=True)
-        decoy.write_text('{"origin":"caller"}')
-        monkeypatch.chdir(caller)
-    elif config_kind == "empty":
-        config = env_config = ""
-    monkeypatch.setenv("SANDCASTLE_CONFIG_FILE", env_config)
+    config = tmp_path / "scheduler-config.json"
+    config.write_text('{"origin":"deployment"}')
+    monkeypatch.setenv("SANDCASTLE_CONFIG_FILE", str(config))
+    caller = tmp_path / "caller" / ".sandcastle" / "deepagents-pilot"
+    caller.mkdir(parents=True)
+    monkeypatch.chdir(caller)
+    lane.state_root = Path("relative-review-state")
     monkeypatch.setenv("CLIPROXY_LOCAL_KEY", "fixture-worker-only")
     monkeypatch.setenv("SANDCASTLE_APPARMOR_ABSENT", "accept")  # #2071：部署的 AppArmor 策略声明要到准入与监督子进程
     trace = tmp_path / "docker-calls.jsonl"
@@ -2364,15 +2376,16 @@ from pathlib import Path
 assert os.environ.get("DOCKER_CONTEXT") == {context!r}
 assert not any(k in os.environ for k in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN"))
 assert os.environ.get("SANDCASTLE_MAIN_MODEL") == "fixture-not-the-review-model"
-assert os.environ.get("SANDCASTLE_CONFIG_FILE") == {config!r}
-assert Path.cwd() == Path({str(module.SOURCE_REPO.resolve())!r})
-if {config_kind == "relative"!r}:
-    assert json.loads(Path(os.environ["SANDCASTLE_CONFIG_FILE"]).read_text()) == {{"origin": "source-repo"}}
+assert os.environ.get("SANDCASTLE_CONFIG_FILE") == {str(config)!r}
+assert json.loads(Path(os.environ["SANDCASTLE_CONFIG_FILE"]).read_text()) == {{"origin": "deployment"}}
 admission = sys.argv[1:] == ["--admission-only"]
+assert Path.cwd() == Path({str(module.SOURCE_REPO.resolve())!r} if admission else {str(caller.resolve())!r})
 assert os.environ.get("SANDCASTLE_APPARMOR_ABSENT") == "accept"
 assert os.environ.get("CLIPROXY_LOCAL_KEY") == (None if admission else "fixture-worker-only")
 if not admission:
-    launch = json.loads((Path(sys.argv[-1]) / "launch.json").read_text())
+    folder = Path(sys.argv[-1])
+    assert not folder.is_absolute()
+    launch = json.loads((folder / "launch.json").read_text())
     assert launch["model"] in {MODELS!r}
 # 与宿主监督的 dockerCli 一样继承环境；这里不模拟容器 env 过滤。
 probe = subprocess.run(["docker", "info"], capture_output=True)

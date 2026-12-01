@@ -325,9 +325,8 @@ def prepare_review(target: ReviewTarget, source: Path, checkout: Path) -> Frozen
 
 def _review_worker_env(extra: tuple[str, ...] = ()) -> dict[str, str]:
     env = {k: os.environ[k] for k in (*REVIEW_WORKER_ENV, *extra) if k in os.environ}
-    config = env.get("SANDCASTLE_CONFIG_FILE")
-    if config and not Path(config).is_absolute():
-        env["SANDCASTLE_CONFIG_FILE"] = str(SOURCE_REPO / config)
+    if "SANDCASTLE_CONFIG_FILE" in env and not Path(env["SANDCASTLE_CONFIG_FILE"]).is_absolute():
+        raise IdentityError("SANDCASTLE_CONFIG_FILE 必须为绝对路径")
     return env
 
 
@@ -773,12 +772,12 @@ class ExternalReview:
     def _deployment_admission(self, controller: str) -> dict | None:
         """与正式派发同一组部署准入（worker --admission-only，在正在执行的代码所在仓库运行）：controller 已提交、
         head 等于 controller，当前镜像和隔离合同有 accepted 记录。不通过返回 None。"""
-        env = _review_worker_env()
         try:
+            env = _review_worker_env()
             done = subprocess.run([*self.launcher, "--admission-only"], env=env, cwd=SOURCE_REPO, stdin=subprocess.DEVNULL,
                                   capture_output=True, text=True, timeout=300)
             admission = json.loads(done.stdout) if done.returncode == 0 else None
-        except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
+        except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, IdentityError):
             return None
         if (not isinstance(admission, dict) or admission.get("controller_code_head") != controller
                 or not re.fullmatch(r"sha256:[a-f0-9]{64}", str(admission.get("image_id", "")))):
@@ -921,6 +920,7 @@ class ExternalReview:
         if worker.is_symlink():
             raise IdentityError("工蜂目录不能是符号链接")
         if not (worker / "launch.json").exists():
+            env = _review_worker_env(("CLIPROXY_LOCAL_KEY",))
             checkout = self.checkout_root / target.run_id / model
             # 每次派发前回收已死 launch 的孤儿卷与容器（VM 磁盘在 macOS 系统盘上）；回收失败不挡派发。
             try:
@@ -941,10 +941,9 @@ class ExternalReview:
                       "merge_base_sha": target.merge_base_sha, "controller_code_head": target.controller_code_head,
                       "checkout": str(checkout), "prompt": frozen.prompt, "mode": "review"}
             _save(worker / "launch.json", launch)
-            env = _review_worker_env(("CLIPROXY_LOCAL_KEY",))
             with open(worker / "supervisor.log", "ab", opener=lambda p, f: os.open(p, f, 0o600)) as log:
                 try:
-                    process = subprocess.Popen([*self.launcher, "--output-dir", str(worker)], env=env, cwd=SOURCE_REPO,
+                    process = subprocess.Popen([*self.launcher, "--output-dir", str(worker)], env=env,
                                                stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
                 except OSError:
                     _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
