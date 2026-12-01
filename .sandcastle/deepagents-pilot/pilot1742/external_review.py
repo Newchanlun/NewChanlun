@@ -41,13 +41,15 @@ from .github_app import (
     GitHubAppClient,
     IdentityError,
 )
-from .patch_read import FrozenPatch, reads_candidate_patch
+from .patch_read import FrozenPatch, reads_candidate_patch, reads_whole_candidate_patch
 from .review_policy import (
     CONVERGENCE_CAP_MESSAGE,
     GradedFinding,
     PolicyProtocolError,
+    PriorRound,
     RoundDecision,
     RoundPlan,
+    _collect_known_ids,
     evaluate_round,
     important_candidates,
     merge_and_dedupe_findings,
@@ -67,6 +69,7 @@ from .review_round import (
     serialize_policy_round,
     status_description,
 )
+from .review_round import ReviewTarget as ReviewTarget
 from .run import DEFAULT_HOME, SOURCE_REPO, _ps_rows, supervisor_alive
 from .vm_trim import DOCKER_ENV, trim_vm_disk
 
@@ -110,32 +113,6 @@ REVIEW_CONTRACT = "sha256:" + hashlib.sha256(json.dumps(
 
 def _verifier_slot() -> str:
     return f"verifier-{VERIFIER_MODEL}"
-
-
-@dataclass(frozen=True)
-class ReviewTarget:
-    repository_id: int
-    pr_number: int
-    base_repository_id: int
-    base_ref: str
-    base_sha: str
-    head_repository_id: int
-    head_ref: str
-    head_sha: str
-    merge_base_sha: str
-    run_id: str
-    attempt: int
-    policy_version: str
-    controller_code_head: str
-    registered_at_ns: int
-    patch_id: str = ""
-    review_contract: str = ""
-    reuse_planned: bool = False  # 登记时判定可沿用（因而跳过总空间准入）；派发时只在此为真时才考虑沿用
-
-    @property
-    def key(self) -> str:
-        return (f"r{self.repository_id}-p{self.pr_number}-{self.base_sha}-{self.head_sha}"
-                f"-{self.policy_version}-a{self.attempt}")
 
 
 @dataclass(frozen=True)
@@ -450,7 +427,8 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         turn_completed = False
         final_text = None
         patch_read = False
-        patches = [frozen_patch(source, target)]
+        full_patch = frozen_patch(source, target)
+        patches = [full_patch]
         if role == "finder" and incremental_from:
             patches.append(frozen_patch_range(source, incremental_from, target.head_sha, target.base_sha))
         for event in events:
@@ -471,10 +449,10 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                 final_text = text if isinstance(text, str) else None  # 非字符串最终消息不可比对，按不符失败
             elif not patch_read and kind == "item.completed" and event.get("item", {}).get("type") == "command_execution":
                 item = event["item"]
-                patch_read = (item.get("status") == "completed" and item.get("exit_code") == 0
-                              and any(reads_candidate_patch(str(item.get("command", "")),
-                                                            str(item.get("aggregated_output") or ""), patch)
-                                      for patch in patches))
+                if item.get("status") == "completed" and item.get("exit_code") == 0:
+                    cmd, out = str(item.get("command", "")), str(item.get("aggregated_output") or "")
+                    patch_read = (reads_whole_candidate_patch(cmd, out, full_patch) if role == "verifier"
+                                  else any(reads_candidate_patch(cmd, out, patch) for patch in patches))
         if not turn_completed:
             return failed("stdout 缺少重连后 turn.completed")
         sessions = {e.get("thread_id") for e in events if e.get("type") == "thread.started"}
@@ -484,6 +462,8 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         # 有冻结补丁内容的结论（#1940 的 kimi BLOCK 零调用即编造；跑一次 echo 再编同理；#1969 未执行的 git、
         # 被外部 diff 或 textconv 换掉的输出同理）PASS、BLOCK 都不采信，记 FAILED，整轮发 error。
         if not patch_read:
+            if role == "verifier":
+                return failed("核实器未读取冻结候选补丁的完整 merge-base..head 范围")
             return failed("审查员未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），"
                           "PASS/BLOCK 均不采信")
         output = receipt["result"]
@@ -737,7 +717,9 @@ class ExternalReview:
 
     def admit_space(self, target: ReviewTarget) -> None:
         """登记前总准入：所有 reviewer 并发，各要一份快照。不够就不登记 attempt、不写状态。"""
-        _, single = snapshot_plan(self.source, target)
+        plan = self._plan_for_target(target)
+        extra = (plan.incremental_from,) if plan.incremental_from else ()
+        _, single = snapshot_plan(self.source, target, extra_commits=extra)
         required = single * len(MODELS)
         volume = self.checkout_root
         while not volume.exists():
@@ -817,7 +799,7 @@ class ExternalReview:
     def reuse_source(self, target: ReviewTarget) -> dict | None:
         """同 PR 中可沿用的正式 PASS 原件；规则见模块文档。只认真实双审，不认沿用产生的 success。
         同一补丁只要有过 BLOCK，就不沿用任何 PASS。历史读不了（JSON 损坏、权限、属主、符号链接）一律不沿用，
-        登记和双审照常进行。"""
+        是否仍可登记及双审由同合同历史准入决定。"""
         try:
             return self._reuse_source(target)
         except (OSError, ValueError, KeyError, TypeError, AttributeError, IdentityError):
@@ -867,8 +849,9 @@ class ExternalReview:
             if any(registered(other) > registered(row) and (other["outcome"] or {}).get("verdict") != "PASS"
                    for other in same):
                 return None
-            load_prior_rounds(rows, repository_id=target.repository_id, policy_version=target.policy_version,
-                              review_contract=target.review_contract, current_run_id=target.run_id)
+            prior = self._prior_rounds(target, rows)
+            if prior and prior[-1].open_important:
+                return None
             return saved
         return None
 
@@ -1024,25 +1007,32 @@ class ExternalReview:
                     log.write(json.dumps({"at": time.time(), **entry}, ensure_ascii=False) + "\n")
         return entries
 
+    def _prior_rounds(self, target: ReviewTarget, rows: list[dict] | None = None) -> tuple[PriorRound, ...]:
+        try:
+            return load_prior_rounds(
+                self._status_rows(target.pr_number, previous_for=target) if rows is None else rows,
+                repository_id=target.repository_id, policy_version=target.policy_version,
+                review_contract=target.review_contract, current_run_id=target.run_id,
+                runs_root=self.state_root / "runs",
+            )
+        except (OSError, ValueError, IdentityError) as error:
+            raise PolicyProtocolError(f"同合同历史无法用于轮次裁决：{error}") from error
+
+    def _plan_for_target(self, target: ReviewTarget) -> RoundPlan:
+        plan = plan_round(self._prior_rounds(target), target.head_sha, target.merge_base_sha,
+                          lambda old, new: _is_strict_ancestor(self.source, old, new))
+        if plan.incremental_from and not frozen_patch_range(
+            self.source, plan.incremental_from, target.head_sha, target.base_sha,
+        ).files:
+            plan = replace(plan, incremental_from=None)
+        return plan
+
     def _load_or_freeze_plan(self, target: ReviewTarget, folder: Path) -> RoundPlan:
         path = folder / "plan.json"
         if os.path.lexists(path):
             return deserialize_plan(_read(path))
         with self._pr_lock(target.pr_number):
-            try:
-                prior = load_prior_rounds(
-                    self._status_rows(target.pr_number, previous_for=target), repository_id=target.repository_id,
-                    policy_version=target.policy_version, review_contract=target.review_contract,
-                    current_run_id=target.run_id,
-                )
-            except (OSError, ValueError, IdentityError) as error:
-                raise PolicyProtocolError(f"同合同历史无法用于轮次裁决：{error}") from error
-            plan = plan_round(prior, target.head_sha, target.merge_base_sha,
-                              lambda old, new: _is_strict_ancestor(self.source, old, new))
-            if plan.incremental_from and not frozen_patch_range(
-                self.source, plan.incremental_from, target.head_sha, target.base_sha,
-            ).files:
-                plan = replace(plan, incremental_from=None)
+            plan = self._plan_for_target(target)
             _save(path, serialize_plan(plan))
         return plan
 
@@ -1199,21 +1189,28 @@ class ExternalReview:
             with self._pr_lock(target.pr_number):
                 current = self.reuse_source(target)
                 if current is not None and current["run_id"] == reused.get("run_id"):
+                    saved["policy_round"] = self._reuse_policy_round(target, current)
+                    _save(folder / "outcome.json", saved)
                     saved["publication"] = publisher.publish("success", reused["run_id"])
                     _save(folder / "outcome.json", saved)
                     return saved
         history = f"outcome.reuse-invalidated-{time.time_ns()}.json"
         _save(folder / history, saved)
-        result = {**saved, "verdict": "STALE", "reason": "沿用在恢复时已失效（准入、历史或来源改变），未发布 success",
+        result = {**saved, "verdict": "STALE", "stale_from_verdict": saved["verdict"],
+                  "reason": "沿用在恢复时已失效（准入、历史或来源改变），未发布 success",
                   "invalidated_reuse": {"history": history}}
         _save(folder / "outcome.json", result)
         return result
 
+    def _reuse_policy_round(self, target: ReviewTarget, source: dict) -> dict:
+        policy = normalize_policy_round(source.get("policy_round"), "PASS")
+        known_ids = _collect_known_ids(pair for prior in self._prior_rounds(target) for pair in prior.known_ids.items())
+        return {**policy, "streak_round": 1, "incremental_from": None, "known_ids": known_ids}
+
     def _publish_reuse(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher,
                        source: dict, admission: dict) -> dict:
         """在 _pr_lock 内调用：发布 pending、写 outcome、发布沿用 success。"""
-        policy_round = normalize_policy_round(source.get("policy_round"), "PASS")
-        policy_round.update(streak_round=1, incremental_from=None)
+        policy_round = self._reuse_policy_round(target, source)
         publisher.publish("pending")
         old = source["target"]
         reused_from = {"run_id": source["run_id"], "reviews": source["reviews"],
@@ -1261,6 +1258,27 @@ class ExternalReview:
             outcomes.append(future.result() if failure is None else ReviewOutcome(model, "FAILED", None, str(failure)))
         return outcomes
 
+    @staticmethod
+    def _round_result(plan: RoundPlan, outcomes: list[ReviewOutcome], folder: Path,
+                      get_verifier: Callable[[tuple[GradedFinding, ...]], ReviewOutcome]) -> dict[str, Any]:
+        """发布与恢复共用裁决逻辑；只有调用方决定派发核实器还是重验旧回执。"""
+        result: dict[str, Any] = {"verifier": None}
+        try:
+            merged = _merge_finders(plan, outcomes)
+            important = important_candidates(merged)
+            verifier = None
+            if important:
+                verifier = get_verifier(important)
+                result["verifier"] = asdict(verifier)
+            elif (folder / _verifier_slot() / "launch.json").exists():
+                raise PolicyProtocolError("未找到已派发核实器对应的重要发现")
+            decision = _decide_round(plan, merged, outcomes, verifier)
+            result.update(verdict=decision.verdict, state=decision.state,
+                          policy_round=serialize_policy_round(plan, decision))
+        except PolicyProtocolError as error:
+            result.update(verdict="FAILED", state="error", reason=str(error))
+        return result
+
     def review_pr(self, number: int, attempt: int = 1) -> dict:
         target = self.target(number, attempt)
         assert self.gateway is not None
@@ -1282,7 +1300,7 @@ class ExternalReview:
                         # 部署准入在锁外，可能耗时；锁内重读历史，来源仍是同一个才发布。
                         current = self.reuse_source(target)
                         if current is not None and current["run_id"] == source["run_id"]:
-                            return self._publish_reuse(target, folder, publisher, source, admission)
+                            return self._publish_reuse(target, folder, publisher, current, admission)
                 if target.reuse_planned and not any((folder / model).exists() for model in MODELS):
                     self.admit_space(target)  # 登记时因可沿用跳过了总准入，现在退回双审，补做
                 if self._superseded_on_head(target):  # 已被同 head 更晚的 attempt 取代：不发 pending、不派模型
@@ -1297,30 +1315,18 @@ class ExternalReview:
                 outcomes = self.run_reviewers(target, folder)
                 if set(self._dispatched_unfinished(folder)).intersection(MODELS):
                     raise EffectPending("仍有已派发发现者未到终态，不核实")
-                result: dict[str, Any] = {"run_id": target.run_id, "target": asdict(target),
-                                          "reviews": [asdict(o) for o in outcomes], "verifier": None}
-                try:
-                    merged = _merge_finders(plan, outcomes)
-                    important = important_candidates(merged)
-                    verifier = None
-                    if important:
-                        verifier = self.run_verifier(target, folder, important)
-                        result["verifier"] = asdict(verifier)
-                    elif (folder / _verifier_slot() / "launch.json").exists():
-                        raise PolicyProtocolError("未找到已派发核实器对应的重要发现")
-                    decision = _decide_round(plan, merged, outcomes, verifier)
-                    result.update(verdict=decision.verdict, state=decision.state,
-                                  policy_round=serialize_policy_round(plan, decision))
-                except PolicyProtocolError as error:
-                    result.update(verdict="FAILED", state="error", reason=str(error))
+                result = {"run_id": target.run_id, "target": asdict(target), "reviews": [asdict(o) for o in outcomes],
+                          **self._round_result(plan, outcomes, folder, lambda important: self.run_verifier(
+                              target, folder, important,
+                          ))}
                 if self._dispatched_unfinished(folder):  # 含恢复中的核实器；必须到终态才能发布
                     raise EffectPending("仍有已派发工蜂未到终态，不汇总")
                 _save(folder / "outcome.json", result)
                 return self._publish_final(target, folder, publisher, result)
             except Stale as error:
                 result = _read(folder / "outcome.json") if (folder / "outcome.json").exists() else {}
-                if "verdict" in result and result["verdict"] != "STALE":
-                    result["stale_from_verdict"] = result["verdict"]
+                if result.get("verdict") in ("PASS", "BLOCK", "BLOCK_CONVERGENCE_CAP", "FAILED"):
+                    result.setdefault("stale_from_verdict", result["verdict"])
                 result.update(run_id=target.run_id, verdict="STALE", reason=str(error), target=asdict(target))
                 _save(folder / "outcome.json", result)
                 return result
@@ -1377,24 +1383,29 @@ class ExternalReview:
             return refuse(f"无法重验发现者回执：{error}")
         if [(o.model, o.verdict) for o in outcomes] != recorded:
             return refuse("重验结果与原记录不一致")
-        verifier, policy_round = None, None
-        verdict: str
-        state: str
         if plan is not None:
-            try:
-                merged = _merge_finders(plan, outcomes)
-                important = important_candidates(merged)
+            def revalidate_verifier(important: tuple[GradedFinding, ...]) -> ReviewOutcome:
                 worker = folder / _verifier_slot()
-                if important:
-                    verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
-                                                     prompt=verifier_prompt(target, names, important))
-                elif (worker / "launch.json").exists():
-                    raise PolicyProtocolError("未找到已派发核实器对应的重要发现")
-                decision = _decide_round(plan, merged, outcomes, verifier)
-                verdict, state = decision.verdict, decision.state
-                policy_round = serialize_policy_round(plan, decision)
-                if (verdict != saved.get("stale_from_verdict", verdict) or state != saved.get("state")
-                        or policy_round != normalize_policy_round(saved.get("policy_round"), verdict)):
+                if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
+                    raise IdentityError("核实器缺少 launch.json 或 receipt.json，无法重验")
+                return self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
+                                             prompt=verifier_prompt(target, names, important))
+
+            try:
+                recomputed = self._round_result(plan, outcomes, folder, revalidate_verifier)
+                verdict = recomputed["verdict"]
+                recorded_verdict = saved.get("stale_from_verdict")
+                recorded_policy = saved.get("policy_round")
+                if ("stale_from_verdict" not in saved and "publication" not in saved
+                        and isinstance(recorded_policy, dict)):
+                    # 旧版未发布的 STALE 可能没标原裁决；只认原 policy_round，不从重算结果反推。
+                    recorded_verdict = recorded_policy.get("verdict")
+                if verdict != recorded_verdict or recomputed["state"] != saved.get("state"):
+                    return refuse("轮次重验结果与原记录不一致")
+                if verdict == "FAILED":
+                    if recorded_policy is not None:
+                        return refuse("失败轮次不应包含 policy_round")
+                elif recomputed["policy_round"] != normalize_policy_round(recorded_policy, verdict):
                     return refuse("轮次重验结果与原记录不一致")
             except (OSError, ValueError, IdentityError) as error:
                 return refuse(f"无法重验轮次裁决：{error}")
@@ -1406,15 +1417,13 @@ class ExternalReview:
                 return refuse("两独审复用了 session")
             verdict = ("FAILED" if any(o.verdict == "FAILED" for o in outcomes) else
                        "BLOCK" if any(o.verdict == "BLOCK" for o in outcomes) else "PASS")
-            state = {"PASS": "success", "BLOCK": "failure", "FAILED": "error"}[verdict]
+            recomputed = {"verdict": verdict, "state": {"PASS": "success", "BLOCK": "failure", "FAILED": "error"}[verdict]}
         history = f"outcome.stale-{time.time_ns()}.json"
         _save(folder / history, saved)
-        result: dict[str, Any] = {"run_id": target.run_id, "verdict": verdict, "state": state, "target": asdict(target),
+        result: dict[str, Any] = {"run_id": target.run_id, "target": asdict(target), **recomputed,
                   "reviews": [asdict(o) for o in outcomes],
                   "recovered_from_stale": {"reason": saved.get("reason"), "history": history},
                   **({"migrated": migration} if migration else {})}
-        if policy_round is not None:
-            result.update(verifier=asdict(verifier) if verifier else None, policy_round=policy_round)
         _save(folder / "outcome.json", result)
         return self._publish_final(target, folder, publisher, result)
 

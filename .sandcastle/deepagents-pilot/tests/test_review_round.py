@@ -2,6 +2,7 @@
 import json
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from conftest import git
@@ -37,10 +38,13 @@ def _finding(severity):
                        "scenario": "存量配置问题" if severity == "原本就有" else "配置没有刷新"}, ensure_ascii=False)
 
 
-def _advance(lane, *, empty=False):
+def _advance(lane, *, empty=False, edit=None):
     controller = git(lane.source, "rev-parse", "HEAD")
     git(lane.source, "checkout", "-q", "--detach", lane.gateway.pr["head"]["sha"])
-    if not empty:
+    if edit is not None:
+        edit(lane.source)
+        git(lane.source, "add", "--all")
+    elif not empty:
         path = lane.source / "changed-1"
         path.write_text(path.read_text() + "\n增量改动：刷新默认配置\n")
     git(lane.source, "commit", "--allow-empty", "-qam", "next round")
@@ -106,6 +110,34 @@ def test_bad_verifier_evidence_never_publishes_success(lane, mode, judgments):
     assert (result["verdict"], result["state"]) == ("FAILED", "error")
     assert result["verifier"]["model"] == review.VERIFIER_MODEL
     assert "policy_round" not in result and lane.gateway.sent == ["pending", "error"]
+
+
+def test_verifier_cannot_dismiss_early_commit_finding_after_reading_only_last_commit(lane, monkeypatch):
+    _fixture(lane, "fake-mode", "BLOCK")
+    finding = {**json.loads(_finding("重要")), "location": "changed-0:1"}
+    _fixture(lane, "fake-findings", [json.dumps(finding)])
+    _fixture(lane, "fake-verify", {"F1": "不成立"})
+    real = lane._validate_worker
+
+    def only_last_commit(target, model, worker, **kwargs):
+        if kwargs.get("role") == "verifier":
+            events = worker / "events.jsonl"
+            rows = [json.loads(line) for line in events.read_text().splitlines()]
+            command = f"git show {target.head_sha}"
+            output = git(lane.source, "show", target.head_sha)
+            assert "changed-1" in output and "changed-0" not in output
+            assert reads_candidate_patch(command, output, review.frozen_patch(lane.source, target))
+            for row in rows:
+                if row.get("item", {}).get("type") == "command_execution":
+                    row["item"].update(command=command, aggregated_output=output)
+            events.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
+        return real(target, model, worker, **kwargs)
+
+    monkeypatch.setattr(lane, "_validate_worker", only_last_commit)
+    result = lane.review_pr(PR)
+    assert (result["verdict"], result["state"], result["verifier"]["verdict"]) == ("FAILED", "error", "FAILED")
+    assert "完整 merge-base..head 范围" in result["verifier"]["reason"]
+    assert lane.gateway.sent == ["pending", "error"]
 
 
 @pytest.mark.parametrize(("mode", "findings"), [
@@ -218,6 +250,120 @@ def test_same_contract_published_history_damage_refuses_new_plan(lane, damage):
     assert lane.gateway.sent == ["pending", "failure"] and len(_launches(lane)) == 3
 
 
+@pytest.mark.parametrize("history", ["journal-only", "published-stale"])
+def test_published_block_is_not_skipped_when_planning_next_round(lane, history):
+    earlier = lane.review_pr(PR)
+    _advance(lane)
+    _fixture(lane, "fake-mode", "BLOCK")
+    blocked = lane.review_pr(PR)
+    assert blocked["verdict"] == "BLOCK"
+    folder = _folder(lane, blocked["target"])
+    assert review.Journal(folder / "effects").load("status-failure")["state"] == "done"
+    if history == "journal-only":
+        del blocked["publication"]  # 状态已确认，但 outcome 尚未回写。
+    else:
+        blocked.update(verdict="STALE", stale_from_verdict="BLOCK")
+    review._save(folder / "outcome.json", blocked)
+
+    _advance(lane)
+    _fixture(lane, "fake-mode", "PASS")
+    next_round = lane.review_pr(PR)
+    assert next_round["verdict"] == "BLOCK"  # 发现者没报新发现，旧 F1 仍须核实。
+    policy = next_round["policy_round"]
+    assert policy["incremental_from"] == blocked["target"]["head_sha"] != earlier["target"]["head_sha"]
+    assert policy["streak_round"] == 2 and set(policy["verified"]) == {"F1"}
+
+
+@pytest.mark.parametrize(("damage", "reason"), [
+    ("pending", "历史轮次存在待对账终态发布，停止建新轮"),
+    ("both-done", "同时发布了 success 与 failure"),
+    ("missing-outcome", "已发布终态但缺少 outcome"),
+    ("bad-journal", "无法读取历史轮次终态发布日志"),
+    ("wrong-publication", "发布状态与裁决不一致"),
+    ("missing-stale-verdict", "已发布终态但缺少有效裁决"),
+])
+def test_unresolved_or_inconsistent_terminal_history_refuses_before_registration(lane, damage, reason):
+    _fixture(lane, "fake-mode", "BLOCK")
+    old = lane.review_pr(PR)
+    folder = _folder(lane, old["target"])
+    failure = folder / "effects" / "status-failure.json"
+    outcome = folder / "outcome.json"
+    if damage == "pending":
+        review._save(failure, {**review._read(failure), "state": "pending"})
+        del old["publication"]
+        review._save(outcome, old)
+    elif damage == "both-done":
+        review._save(failure.with_name("status-success.json"), {"state": "done"})
+    elif damage == "missing-outcome":
+        outcome.unlink()
+    elif damage == "bad-journal":
+        failure.write_text("{")
+    elif damage == "wrong-publication":
+        review._save(outcome, {**old, "publication": {"state": "success"}})
+    else:
+        review._save(outcome, {**old, "verdict": "STALE"})
+
+    _advance(lane)
+    with pytest.raises(PolicyProtocolError, match=reason):
+        lane.review_pr(PR)
+    assert lane.gateway.sent == ["pending", "failure"]
+    assert list((lane.state_root / "runs").glob("*/target.json")) == [folder / "target.json"]
+
+
+def test_reverting_to_previously_passed_patch_does_not_drop_latest_block(lane):
+    first = lane.review_pr(PR)
+    _advance(lane)
+    _fixture(lane, "fake-mode", "BLOCK")
+    second = lane.review_pr(PR)
+    assert second["verdict"] == "BLOCK"
+
+    lane.gateway.pr["head"]["sha"] = first["target"]["head_sha"]
+    _advance(lane, empty=True)  # 新 head 的补丁内容回到了 A。
+    _fixture(lane, "fake-mode", "PASS")
+    target = lane.target(PR, 1)
+    assert target.patch_id == first["target"]["patch_id"] and not target.reuse_planned
+    assert lane.reuse_source(target) is None
+    result = lane.review_pr(PR)
+    assert result["verdict"] == "BLOCK" and "reused_from" not in result
+    assert result["policy_round"]["verified"]["F1"]["status"] == "成立"
+    assert result["policy_round"]["incremental_from"] is None
+
+
+def test_reuse_keeps_discovery_ids_assigned_after_source_pass(lane):
+    _fixture(lane, "fake-findings", [_finding("细节")])
+    first = lane.review_pr(PR)
+    _advance(lane)
+    _fixture(lane, "fake-findings", [_finding("原本就有")])
+    second = lane.review_pr(PR)
+    assert set(first["policy_round"]["known_ids"].values()) == {"F1"}
+    assert set(second["policy_round"]["known_ids"].values()) == {"F1", "F2"}
+    launched = _launches(lane)
+
+    lane.gateway.pr["head"]["sha"] = first["target"]["head_sha"]
+    _advance(lane, empty=True)
+    reused = lane.review_pr(PR)
+    assert reused["reused_from"]["run_id"] == first["run_id"] and _launches(lane) == launched
+    assert reused["policy_round"]["known_ids"] == second["policy_round"]["known_ids"]
+
+
+def test_incremental_admission_counts_deleted_blob_before_registration(lane, monkeypatch):
+    head1 = _advance(lane, edit=lambda root: (root / "large.txt").write_bytes(b"x" * (1024 * 1024)))
+    first = lane.review_pr(PR)
+    _advance(lane, edit=lambda root: (root / "large.txt").unlink())
+    target = lane._frozen(review.load_target(lane.gateway, PR), 1)
+    _, full = review.snapshot_plan(lane.source, target)
+    _, incremental = review.snapshot_plan(lane.source, target, extra_commits=(head1,))
+    available = (full + incremental) * len(review.MODELS) // 2
+    assert full * len(review.MODELS) < available < incremental * len(review.MODELS)
+    monkeypatch.setattr(review.shutil, "disk_usage", lambda _: SimpleNamespace(free=available))
+
+    with pytest.raises(review.IdentityError, match=f"空间不足.*共需 {incremental * len(review.MODELS)} bytes"):
+        lane.review_pr(PR)
+    assert not (_folder(lane, review.asdict(target)) / "target.json").exists()
+    assert lane.gateway.sent == ["pending", "success"] and first["verdict"] == "PASS"
+    assert sorted(_launches(lane)) == sorted(review.MODELS)
+
+
 def test_interrupted_verifier_is_adopted_even_before_its_receipt_arrives(lane, monkeypatch):
     _fixture(lane, "fake-mode", "BLOCK")
     real = lane.run_verifier
@@ -292,6 +438,69 @@ def test_stale_recovery_recomputes_verified_incremental_round(lane, monkeypatch,
         assert (recovered["verdict"], recovered["state"]) == ("PASS", "success")
         assert recovered["policy_round"] == first["policy_round"] and lane.gateway.sent[-1] == "success"
     assert _launches(lane) == launches
+
+
+@pytest.mark.parametrize(("cause", "change"), [
+    ("finder-failed", None), ("finder-protocol", None), ("verifier-failed", None),
+    ("verifier-duplicate-session", None), ("verifier-protocol", None),
+    ("verifier-failed", "launch.json"), ("verifier-failed", "receipt.json"),
+    ("verifier-protocol", "now-pass"),
+])
+def test_verified_failed_round_can_recover_error_without_redispatch(lane, monkeypatch, cause, change):
+    if cause == "finder-failed":
+        _fixture(lane, "fake-mode", "FAILED")
+    elif cause == "finder-protocol":
+        _fixture(lane, "fake-findings", ["旧纯文本"])
+    else:
+        _fixture(lane, "fake-mode", "BLOCK")
+        if cause == "verifier-protocol":
+            _fixture(lane, "fake-verify", [])
+        else:
+            _fixture(lane, f"fake-mode-{review.VERIFIER_MODEL}",
+                     "FAILED" if cause == "verifier-failed" else "VERIFIED:duplicate-session")
+
+    head = lane.gateway.pr["head"]
+    original_sha = head["sha"]
+    publish = review.StatusPublisher.publish
+
+    def drift_before_error(self, state, *args, **kwargs):
+        if state == "error":
+            head["sha"] = "a" * 40
+        return publish(self, state, *args, **kwargs)
+
+    monkeypatch.setattr(review.StatusPublisher, "publish", drift_before_error)
+    stale = lane.review_pr(PR)
+    assert (stale["verdict"], stale["stale_from_verdict"], stale["state"]) == ("STALE", "FAILED", "error")
+    assert "policy_round" not in stale and lane.gateway.sent == ["pending"]
+    assert "PR base、head 或目标已漂移" in stale["reason"]
+
+    folder = _folder(lane, stale["target"])
+    worker = folder / review._verifier_slot()
+    if change == "now-pass":
+        receipt = review._read(worker / "receipt.json")
+        receipt["result"]["findings"] = [json.dumps({"finding_id": "F1", "status": "不成立", "evidence": "app.py:1"})]
+        review._save(worker / "receipt.json", receipt)
+        events = worker / "events.jsonl"
+        rows = [json.loads(line) for line in events.read_text().splitlines()]
+        for row in rows:
+            if row.get("item", {}).get("type") == "agent_message":
+                row["item"]["text"] = json.dumps(receipt["result"])
+        events.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
+    elif change:
+        (worker / change).unlink()
+    launches = _launches(lane)
+    monkeypatch.setattr(review.StatusPublisher, "publish", publish)
+    head["sha"] = original_sha
+    result = lane.review_pr(PR)
+    assert _launches(lane) == launches
+    if change:
+        assert result["verdict"] == "STALE" and "recovery_refused" in result
+        assert lane.gateway.sent == ["pending"]
+    else:
+        assert (result["verdict"], result["state"]) == ("FAILED", "error")
+        assert "policy_round" not in result
+        assert review._read(folder / "outcome.json")["verifier"] == stale["verifier"]
+        assert result["publication"]["state"] == "error" and lane.gateway.sent == ["pending", "error"]
 
 
 def test_verifier_has_its_own_quota_gate_and_usage_is_counted(lane, monkeypatch):

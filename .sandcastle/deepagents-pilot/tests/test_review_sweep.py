@@ -155,6 +155,7 @@ def test_only_stale_on_head_is_reviewed_again_with_next_attempt(lane):
     stale["verdict"] = "STALE"
     stale.pop("publication")
     path.write_text(json.dumps(stale))
+    (path.parent / "effects" / "status-success.json").unlink()  # 模拟终态未发布的 STALE。
     actions = sweep.tick()
     assert acts(actions) == ["launch"] and actions[0]["attempt"] == 2
 

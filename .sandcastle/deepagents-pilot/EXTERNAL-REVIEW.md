@@ -25,7 +25,9 @@ export PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot
 - 发现者把每项发现分为「重要」「细节」或「原本就有」，按闭集 JSON 协议提交。宿主合并去重并分配稳定编号；没有待核实的重要发现就直接通过，不启动第三位模型。
 - 只要有新报或上轮未解除的重要发现，就在独立 `verifier-grok-4.7/` 工位启动异家族核实器（`VERIFIER_MODEL = "grok-4.7"`）。核实器读完整补丁，逐条给出「成立」或「不成立」及代码证据。缺失证据、协议不符或复用 session 都记 `FAILED`。
 - 第 2 次及之后的审查，若上次已发布审查的 head 是当前 head 的严格祖先、merge-base 不变且增量非空，发现者审查 `上次 head..当前 head`；否则读全量。即使发现者不报新问题，上轮未解除的重要发现也必须再交核实器。
-- 连续 3 轮阻断后，第 4 轮仍有重要发现成立，发布 `BLOCK_CONVERGENCE_CAP`（`failure`），状态描述为「已 3 轮未收敛，请重新考虑方案」。通过后连续阻断计数归零。同合同已发布轮次缺损时拒绝启动新轮，不重置计数或丢弃阻断项。此入口只写 commit status；自动巡检接入和 PR 评论留在后续切片。
+- 连续 3 轮阻断后，第 4 轮仍有重要发现成立，发布 `BLOCK_CONVERGENCE_CAP`（`failure`），状态描述为「已 3 轮未收敛，请重新考虑方案」。通过后连续阻断计数归零。同合同的已发布轮次缺损或终态发布待对账时，拒绝启动新轮，不重置计数或丢弃阻断项。
+
+`review_sweep.py` 直接调用同一个 `external_review review-pr` 入口。通过部署准入后，手动审查与自动巡检都按 `external-pr-v2-verified` 合同运行：发现分级、按需由 `grok-4.7` 核实、符合条件时读增量，以及第 4 轮仍未收敛时发布止损状态。Slice 4 只负责 PR 评论发布，以及让 `review_sweep.py` 把 `BLOCK_CONVERGENCE_CAP` 交人工处理并增强跨合同调度。
 
 ## 指定 Docker context
 

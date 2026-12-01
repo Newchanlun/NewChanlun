@@ -674,7 +674,14 @@ def reads_candidate_patch(command: str, output: str, patch: FrozenPatch) -> bool
     return read is not None and patch.shown_in(output, read)
 
 
-def _patch_read(command: str, head_sha: str, merge_base_sha: str, base_sha: str) -> _Read | None:
+def reads_whole_candidate_patch(command: str, output: str, patch: FrozenPatch) -> bool:
+    """核实器须直接读取完整提交范围，不接受局部读取或管道、重定向后的证据。"""
+    read = _patch_read(command, patch.head_sha, patch.merge_base_sha, patch.base_sha, whole=True)
+    return read is not None and patch.shown_in(output, read)
+
+
+def _patch_read(command: str, head_sha: str, merge_base_sha: str, base_sha: str, *,
+                whole: bool = False) -> _Read | None:
     """diff 另一侧须是 merge-base、base 或这几个提交的祖先写法，写一个不存在的 SHA 再接管道
     （`git diff <bad> <head> | head`，无 pipefail 时退出码为 0）不算读取。
     命令替换会执行别的命令，含换行或其他行终止符（U+2028 等）的参数会被 git 或过滤器的报错原样带进输出
@@ -703,7 +710,7 @@ def _patch_read(command: str, head_sha: str, merge_base_sha: str, base_sha: str)
         return None
     if not all(_setup(e) and c.op in ("&&", ";", "\n") for c, e in zip(commands[:k], expanded[:k], strict=True)):
         return None
-    if commands[k].op in _PIPE or k + 1 == len(commands):
+    if not whole and (commands[k].op in _PIPE or k + 1 == len(commands)):
         ok = (all(commands[j].op in _PIPE for j in range(k, len(commands) - 1))
               and all(_filter(e) for e in expanded[k + 1:]))
         return read if ok else None
@@ -718,9 +725,15 @@ def _patch_read(command: str, head_sha: str, merge_base_sha: str, base_sha: str)
     if call is None or call.subcommand != "diff":
         return None
     globals_ = expanded[k].argv[1:len(expanded[k].argv) - len(call.rest) - 1]
-    if (read.kind != "patch" or "--" in call.rest or expanded[k].redirects
+    if (read.kind != "patch" or "--" in call.rest or expanded[k].redirects or commands[k].op in _PIPE
             or globals_[::2] != ["-c"] * len(globals_[::2]) or len(globals_) % 2
-            or not all(_PLAIN_DIFF.fullmatch(o) for o in call.options) or commands[k].op not in ("&&", ";", "\n")):
+            or not all(_PLAIN_DIFF.fullmatch(o) for o in call.options)):
+        return None
+    if whole and len(call.positional) == 1 and ".." not in call.positional[0]:
+        return None  # 核实器须显式比较两侧提交，而不是比较工作区。
+    if k + 1 == len(commands):
+        return read
+    if commands[k].op not in ("&&", ";", "\n"):
         return None
     for j in range(k + 1, len(commands)):
         if commands[j].op not in ("&&", ";", "\n", "") or not _trailing(expanded[j], revisions):

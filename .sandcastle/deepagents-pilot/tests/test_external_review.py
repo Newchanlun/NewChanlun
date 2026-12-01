@@ -1971,13 +1971,15 @@ def test_resume_after_planned_reuse_fell_back_is_not_blocked_by_total_admission(
     assert result["verdict"] == "PASS" and len(result["reviews"]) == len(MODELS)
 
 
-def test_wrongly_typed_history_outcome_does_not_block_registration(lane, env):
-    """D5 b32b8b86 Opus 低：合法 JSON 但 reviews/publication 类型错误，不沿用，登记照常。"""
+def test_wrongly_typed_legacy_outcome_does_not_block_registration(lane, env):
+    """异合同的 outcome 即使字段类型错误，也不参与新合同的历史裁决。"""
     first = lane.review_pr(1810)
     outcome = lane.state_root / "runs" / ReviewTarget(**first["target"]).key / "outcome.json"
     bad = json.loads(outcome.read_text())
     bad["reviews"], bad["publication"] = ["x"], "y"
     outcome.write_text(json.dumps(bad))
+    target_path = outcome.with_name("target.json")
+    module._save(target_path, {**module._read(target_path), "review_contract": "legacy"})
     _advance_main(lane, env)
     result = lane.review_pr(1810)
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
