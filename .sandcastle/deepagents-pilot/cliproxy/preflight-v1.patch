@@ -11832,10 +11832,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..b35ec5c
+index 0000000..14431b3
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,1172 @@
+@@ -0,0 +1,1181 @@
 +package preflightreceipt
 +
 +import (
@@ -12178,6 +12178,37 @@ index 0000000..b35ec5c
 +	return code, isHTTP10, teVals, clVals, trailerVals, true
 +}
 +
++func parseStrictContentLengthHeaders(clVals []string) (int64, bool) {
++	if len(clVals) == 0 {
++		return -1, true
++	}
++	var parsed int64 = -1
++	for _, raw := range clVals {
++		parts := strings.Split(raw, ",")
++		for _, part := range parts {
++			tok := strings.Trim(part, " \t")
++			if len(tok) == 0 {
++				return 0, false
++			}
++			for i := 0; i < len(tok); i++ {
++				if tok[i] < '0' || tok[i] > '9' {
++					return 0, false
++				}
++			}
++			v, err := strconv.ParseInt(tok, 10, 64)
++			if err != nil || v < 0 {
++				return 0, false
++			}
++			if parsed < 0 {
++				parsed = v
++			} else if parsed != v {
++				return 0, false
++			}
++		}
++	}
++	return parsed, true
++}
++
 +func isValidHTTP1InterimHeaderBlock(code int, isHTTP10 bool, teVals, clVals, trailerVals []string) bool {
 +	return code >= 100 && code < 200 &&
 +		!isHTTP10 &&
@@ -12306,31 +12337,9 @@ index 0000000..b35ec5c
 +			isChunked = true
 +		}
 +	}
-+	var parsed int64 = -1
-+	if len(clVals) > 0 {
-+		for _, raw := range clVals {
-+			parts := strings.Split(raw, ",")
-+			for _, part := range parts {
-+				tok := strings.Trim(part, " \t")
-+				if len(tok) == 0 {
-+					return 0, false, -1, false
-+				}
-+				for i := 0; i < len(tok); i++ {
-+					if tok[i] < '0' || tok[i] > '9' {
-+						return 0, false, -1, false
-+					}
-+				}
-+				v, err := strconv.ParseInt(tok, 10, 64)
-+				if err != nil || v < 0 {
-+					return 0, false, -1, false
-+				}
-+				if parsed < 0 {
-+					parsed = v
-+				} else if parsed != v {
-+					return 0, false, -1, false
-+				}
-+			}
-+		}
++	parsed, okCL := parseStrictContentLengthHeaders(clVals)
++	if !okCL {
++		return 0, false, -1, false
 +	}
 +	if code == 204 {
 +		if len(teVals) > 0 || len(clVals) > 0 {
@@ -13009,10 +13018,10 @@ index 0000000..b35ec5c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..4340930 100644
+index e69de29..967c5e0 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20449 @@
+@@ -0,0 +1,20527 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13193,6 +13202,7 @@ index e69de29..4340930 100644
 +	markerOnlySynced      bool
 +	tainted               bool
 +	taintedPersisted      bool
++	taintedPersistedAtomic atomic.Bool
 +	foreignDisk           bool
 +	lastTurnFailed        bool
 +	nextTurnSeq           uint64
@@ -13298,10 +13308,11 @@ index e69de29..4340930 100644
 +					return
 +				}
 +				r.entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
-+				r.entry.pendingTaint.Store(true)
 +				r.entry.tainted = true
 +				needAsync := !r.entry.taintedPersisted && !r.entry.foreignDisk
-+				if !needAsync {
++				if needAsync {
++					r.entry.requestPendingTaint()
++				} else {
 +					r.entry.taintAndPersistLocked()
 +				}
 +				r.entry.mu.Unlock()
@@ -13811,7 +13822,7 @@ index e69de29..4340930 100644
 +			entry.sealDecision.Load() != sealDecisionTainted {
 +			return
 +		}
-+		entry.pendingTaint.Store(true)
++		entry.requestPendingTaint()
 +	} else if entry.sealDecision.Load() == sealDecisionCommitted {
 +		return
 +	}
@@ -13847,13 +13858,15 @@ index e69de29..4340930 100644
 +
 +		for {
 +			targetSeq := entry.pendingFailedTurnSeq.Load()
-+			targetTaint := entry.pendingTaint.Load()
++			targetTaint := entry.hasUnpersistedTaint()
 +
 +			entry.mu.Lock()
 +			if !entry.sealed {
 +				if targetTaint {
 +					if !entry.taintedPersisted {
 +						entry.taintAndPersistLocked()
++					} else {
++						entry.markTaintedPersistedLocked()
 +					}
 +				} else if !entry.tainted {
 +					wasFailed := entry.lastTurnFailed
@@ -13876,7 +13889,7 @@ index e69de29..4340930 100644
 +			entry.mu.Unlock()
 +
 +			reviewMu.Lock()
-+			if doneTerminal || (entry.pendingFailedTurnSeq.Load() <= targetSeq && (!entry.pendingTaint.Load() || targetTaint)) {
++			if doneTerminal || (entry.pendingFailedTurnSeq.Load() <= targetSeq && (!entry.hasUnpersistedTaint() || targetTaint)) {
 +				entry.failurePersistRunning = false
 +				reviewMu.Unlock()
 +				break
@@ -14134,7 +14147,7 @@ index e69de29..4340930 100644
 +		// can never drop an active launch's taint or race an in-flight seal commit.
 +		if entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted) ||
 +			entry.sealDecision.Load() == sealDecisionTainted {
-+			entry.pendingTaint.Store(true)
++			entry.requestPendingTaint()
 +			prev := cancelFailEntries[entry]
 +			prev.taint = true
 +			cancelFailEntries[entry] = prev
@@ -14159,7 +14172,7 @@ index e69de29..4340930 100644
 +	if entry := activeLedgerEntries[key]; entry != nil {
 +		if entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted) ||
 +			entry.sealDecision.Load() == sealDecisionTainted {
-+			entry.pendingTaint.Store(true)
++			entry.requestPendingTaint()
 +			prev := cancelFailEntries[entry]
 +			prev.taint = true
 +			cancelFailEntries[entry] = prev
@@ -14407,7 +14420,7 @@ index e69de29..4340930 100644
 +			entry.sealDecision.Load() != sealDecisionTainted {
 +			return
 +		}
-+		entry.pendingTaint.Store(true)
++		entry.requestPendingTaint()
 +	} else if entry.sealDecision.Load() == sealDecisionCommitted {
 +		return
 +	}
@@ -24642,7 +24655,7 @@ index e69de29..4340930 100644
 +		return nil, true, ErrUnavailable
 +	}
 +	if !lfi.IsDir() || lfi.Mode()&os.ModeSymlink != 0 || lfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(lfi) {
-+		return &reviewEntry{
++		ent := &reviewEntry{
 +			directory:        dir,
 +			launch:           launch,
 +			session:          session,
@@ -24652,7 +24665,10 @@ index e69de29..4340930 100644
 +			foreignDisk:      true,
 +			reserved:         true,
 +			touched:          now,
-+		}, true, nil
++		}
++		ent.sealDecision.Store(sealDecisionTainted)
++		ent.taintedPersistedAtomic.Store(true)
++		return ent, true, nil
 +	}
 +	subRoot, subFI, err := openVerifiedSubdir(rootHandle, launch)
 +	if err != nil {
@@ -24663,13 +24679,21 @@ index e69de29..4340930 100644
 +	}
 +	defer subRoot.Close()
 +	ent, onDisk, loadErr := loadReviewEntryFromSubRoot(subRoot, subFI.ModTime(), dir, launch, session, now)
-+	if ent != nil && hasRootID {
-+		if subDev, subIno, hasSubID := statDevIno(subFI); hasSubID {
-+			ent.boundRootDev = rootDev
-+			ent.boundRootIno = rootIno
-+			ent.boundDirDev = subDev
-+			ent.boundDirIno = subIno
-+			ent.hasBoundDirID = true
++	if ent != nil {
++		if ent.tainted && !ent.sealed {
++			ent.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
++		}
++		if ent.taintedPersisted {
++			ent.taintedPersistedAtomic.Store(true)
++		}
++		if hasRootID {
++			if subDev, subIno, hasSubID := statDevIno(subFI); hasSubID {
++				ent.boundRootDev = rootDev
++				ent.boundRootIno = rootIno
++				ent.boundDirDev = subDev
++				ent.boundDirIno = subIno
++				ent.hasBoundDirID = true
++			}
 +		}
 +	}
 +	return ent, onDisk, loadErr
@@ -25053,7 +25077,7 @@ index e69de29..4340930 100644
 +			var oldestKey string
 +			var oldestTime time.Time
 +			for k, v := range reviewLedger {
-+				if v.inFlight > 0 || v.sealing || v.failurePersistQueued || v.failurePersistRunning || activeSealingKeys[k] > 0 {
++				if v.inFlight > 0 || v.sealing || v.failurePersistQueued || v.failurePersistRunning || v.hasUnpersistedTaint() || activeSealingKeys[k] > 0 {
 +					continue
 +				}
 +				// Never block on entry.mu while holding global reviewMu (e.g. a repeat seal
@@ -25074,7 +25098,11 @@ index e69de29..4340930 100644
 +				return false
 +			}
 +			evicted := reviewLedger[oldestKey]
-+			if evicted == nil || evicted.inFlight > 0 || evicted.sealing || evicted.failurePersistQueued || evicted.failurePersistRunning || evicted.pendingTaint.Load() || activeSealingKeys[oldestKey] > 0 || !evicted.mu.TryLock() {
++			if evicted == nil || evicted.inFlight > 0 || evicted.sealing || evicted.failurePersistQueued || evicted.failurePersistRunning || evicted.hasUnpersistedTaint() || activeSealingKeys[oldestKey] > 0 || !evicted.mu.TryLock() {
++				return false
++			}
++			if evicted.tainted && !evicted.taintedPersisted {
++				evicted.mu.Unlock()
 +				return false
 +			}
 +			delete(reviewLedger, oldestKey)
@@ -25095,7 +25123,7 @@ index e69de29..4340930 100644
 +		expiredByRoot := make(map[string][]string)
 +		var unpersistedTaint []unpersistedTaintCand
 +		for k, v := range reviewLedger {
-+			if v.inFlight > 0 || v.sealing || v.failurePersistQueued || v.failurePersistRunning || v.pendingTaint.Load() || activeSealingKeys[k] > 0 {
++			if v.inFlight > 0 || v.sealing || v.failurePersistQueued || v.failurePersistRunning || v.hasUnpersistedTaint() || activeSealingKeys[k] > 0 {
 +				continue
 +			}
 +			if !v.mu.TryLock() {
@@ -25126,14 +25154,18 @@ index e69de29..4340930 100644
 +		}
 +		evictedOne := false
 +		if oldestKey != "" {
-+			if evicted := reviewLedger[oldestKey]; evicted != nil && evicted.inFlight == 0 && !evicted.sealing && !evicted.failurePersistQueued && !evicted.failurePersistRunning && !evicted.pendingTaint.Load() && activeSealingKeys[oldestKey] == 0 && evicted.mu.TryLock() {
-+				delete(reviewLedger, oldestKey)
-+				syncActiveCancelKeyLocked(oldestKey)
-+				evictedFD := evicted.boundDirFD
-+				evicted.boundDirFD = nil
-+				evicted.mu.Unlock()
-+				closeBudgetedPinnedDirFD(evictedFD)
-+				evictedOne = true
++			if evicted := reviewLedger[oldestKey]; evicted != nil && evicted.inFlight == 0 && !evicted.sealing && !evicted.failurePersistQueued && !evicted.failurePersistRunning && !evicted.hasUnpersistedTaint() && activeSealingKeys[oldestKey] == 0 && evicted.mu.TryLock() {
++				if !(evicted.tainted && !evicted.taintedPersisted) {
++					delete(reviewLedger, oldestKey)
++					syncActiveCancelKeyLocked(oldestKey)
++					evictedFD := evicted.boundDirFD
++					evicted.boundDirFD = nil
++					evicted.mu.Unlock()
++					closeBudgetedPinnedDirFD(evictedFD)
++					evictedOne = true
++				} else {
++					evicted.mu.Unlock()
++				}
 +			}
 +		}
 +		if evictedOne {
@@ -25282,7 +25314,7 @@ index e69de29..4340930 100644
 +		}
 +		return
 +	}
-+	if pendingTainted || entry.pendingTaint.Load() {
++	if pendingTainted || entry.pendingTaint.Load() || entry.sealDecision.Load() == sealDecisionTainted {
 +		enqueueExistingReviewTurnFailureLocked(entry, 0, true)
 +	} else {
 +		failSeq := turnSeq
@@ -25312,10 +25344,10 @@ index e69de29..4340930 100644
 +		return
 +	}
 +	if entry != nil {
-+		if pendingTainted || entry.pendingTaint.Load() {
++		if pendingTainted || entry.pendingTaint.Load() || entry.sealDecision.Load() == sealDecisionTainted {
 +			if entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted) ||
 +				entry.sealDecision.Load() == sealDecisionTainted {
-+				entry.pendingTaint.Store(true)
++				entry.requestPendingTaint()
 +			}
 +		} else if entry.sealDecision.Load() != sealDecisionCommitted {
 +			failSeq := turnSeq
@@ -25351,7 +25383,7 @@ index e69de29..4340930 100644
 +	var evictFD *os.File
 +	if entry.inFlight == 0 && !entry.sealing && !entry.sealedFlag &&
 +		!entry.failurePersistQueued && !entry.failurePersistRunning &&
-+		!entry.pendingTaint.Load() && entry.pendingFailedTurnSeq.Load() == 0 &&
++		!entry.hasUnpersistedTaint() && entry.sealDecision.Load() != sealDecisionTainted && entry.pendingFailedTurnSeq.Load() == 0 &&
 +		reviewLedger[key] == entry && entry.mu.TryLock() {
 +		canEvict := !entry.markerPersisted && !entry.tainted && !entry.sealed && entry.requests == 0
 +		if canEvict {
@@ -25406,7 +25438,7 @@ index e69de29..4340930 100644
 +	taintAndRejectLocked := func() (*ReviewReservation, error) {
 +		if hasDeadline && !entry.taintedPersisted && !entry.foreignDisk {
 +			entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
-+			entry.pendingTaint.Store(true)
++			entry.requestPendingTaint()
 +			entry.tainted = true
 +			entry.mu.Unlock()
 +			failAndReleaseReservationEntryNonBlocking(entry, 0, true, 0, false)
@@ -25997,6 +26029,22 @@ index e69de29..4340930 100644
 +	reviewMu.Unlock()
 +}
 +
++func (e *reviewEntry) hasUnpersistedTaint() bool {
++	return e.pendingTaint.Load() && !e.taintedPersistedAtomic.Load()
++}
++
++func (e *reviewEntry) requestPendingTaint() {
++	if !e.taintedPersistedAtomic.Load() {
++		e.pendingTaint.Store(true)
++	}
++}
++
++func (e *reviewEntry) markTaintedPersistedLocked() {
++	e.taintedPersisted = true
++	e.taintedPersistedAtomic.Store(true)
++	e.pendingTaint.Store(false)
++}
++
 +func (e *reviewEntry) taintAndPersistLocked() {
 +	if e.sealed {
 +		return
@@ -26004,17 +26052,18 @@ index e69de29..4340930 100644
 +	e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
 +	e.tainted = true
 +	if e.foreignDisk || e.taintedPersisted {
-+		e.taintedPersisted = true
++		e.markTaintedPersistedLocked()
 +		closeBudgetedPinnedDirFD(e.boundDirFD)
 +		e.boundDirFD = nil
 +		return
 +	}
 +	if err := e.persistLocked(); err == nil || e.foreignDisk || e.markerOnlySynced {
-+		e.taintedPersisted = true
++		e.markTaintedPersistedLocked()
 +		closeBudgetedPinnedDirFD(e.boundDirFD)
 +		e.boundDirFD = nil
 +	} else {
 +		e.taintedPersisted = false
++		e.pendingTaint.Store(false)
 +		if e.boundDirFD != nil && !verifyPinnedDirFDAlive(e.boundDirFD, e.boundDirDev, e.boundDirIno) {
 +			closeBudgetedPinnedDirFD(e.boundDirFD)
 +			e.boundDirFD = nil
@@ -27202,10 +27251,10 @@ index e69de29..4340930 100644
 +				entry.tainted = true
 +				entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
 +				if pRenamed, pErr := entry.persistWithStatusInRootLocked(rootLease, root, false); (pRenamed && pErr == nil) || entry.foreignDisk || entry.markerOnlySynced {
-+					entry.taintedPersisted = true
++					entry.markTaintedPersistedLocked()
 +				}
-+			} else {
-+				entry.taintedPersisted = entry.taintedPersisted || (renamed && err == nil) || entry.foreignDisk || entry.markerOnlySynced
++			} else if entry.taintedPersisted || (renamed && err == nil) || entry.foreignDisk || entry.markerOnlySynced {
++				entry.markTaintedPersistedLocked()
 +			}
 +			// Entry is permanently closed via finishSeal(true) and can never seal SealOK;
 +			// release any pinned dirFD now so rejected/foreignDisk launches never leak FD budget.
@@ -27493,7 +27542,7 @@ index e69de29..4340930 100644
 +	taintAndAbortLocked := func() (context.Context, *Collector, error) {
 +		if hasDeadline && !entry.taintedPersisted && !entry.foreignDisk {
 +			entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
-+			entry.pendingTaint.Store(true)
++			entry.requestPendingTaint()
 +			entry.tainted = true
 +			entry.mu.Unlock()
 +			failAndReleaseReservationEntryNonBlocking(entry, 0, true, 0, holdsSlot)
@@ -30917,7 +30966,7 @@ index e69de29..4340930 100644
 +			rDev, rIno := rootDev, rootIno
 +			finishReclaim := func() (fd1, fd2 *os.File) {
 +				if removed && pendingReviewLaunches[k] == nil {
-+					if ent := reviewLedger[k]; ent != nil && ent == expEnt && ent.inFlight == 0 && !ent.sealing && !ent.failurePersistQueued && !ent.failurePersistRunning && !ent.pendingTaint.Load() && ent.mu.TryLock() {
++					if ent := reviewLedger[k]; ent != nil && ent == expEnt && ent.inFlight == 0 && !ent.sealing && !ent.failurePersistQueued && !ent.failurePersistRunning && !ent.hasUnpersistedTaint() && ent.mu.TryLock() {
 +						delete(reviewLedger, k)
 +						syncActiveCancelKeyLocked(k)
 +						fd1 = ent.boundDirFD
@@ -31273,7 +31322,7 @@ index e69de29..4340930 100644
 +		if provider != "codex" || expectedModel == "" || model != expectedModel || (model != "gpt-6.2-sol" && model != "gpt-6.2-astra") || entry.route != expected {
 +			if hasDeadline && !entry.taintedPersisted && !entry.foreignDisk {
 +				entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
-+				entry.pendingTaint.Store(true)
++				entry.requestPendingTaint()
 +				entry.tainted = true
 +				unlockEntry()
 +				return markInvalidAndFail(true)
@@ -32076,7 +32125,28 @@ index e69de29..4340930 100644
 +	hasRawTEHeader := len(resp.Header.Values("Transfer-Encoding")) > 0
 +	hasRawCLHeader := len(resp.Header.Values("Content-Length")) > 0
 +	hasChunkedTE := len(resp.TransferEncoding) == 1 && strings.EqualFold(resp.TransferEncoding[0], "chunked")
++	isBodylessStatus := resp.StatusCode == http.StatusResetContent ||
++		resp.StatusCode == http.StatusNoContent ||
++		resp.StatusCode == http.StatusNotModified ||
++		(resp.StatusCode >= 100 && resp.StatusCode < 200)
 +	framingInvalid := false
++	expectedBodyLen := int64(-1)
++	if hasRawCLHeader {
++		parsedCL, okCL := parseStrictContentLengthHeaders(resp.Header.Values("Content-Length"))
++		if !okCL {
++			framingInvalid = true
++		} else if resp.StatusCode == http.StatusResetContent && parsedCL != 0 {
++			framingInvalid = true
++		} else if !isBodylessStatus {
++			if resp.ContentLength >= 0 && resp.ContentLength != parsedCL {
++				framingInvalid = true
++			} else if parsedCL > 0 && (resp.Body == nil || resp.Body == http.NoBody) {
++				framingInvalid = true
++			} else {
++				expectedBodyLen = parsedCL
++			}
++		}
++	}
 +	if resp.ProtoMajor >= 2 {
 +		if len(resp.TransferEncoding) > 0 || hasRawTEHeader {
 +			framingInvalid = true
@@ -32138,10 +32208,6 @@ index e69de29..4340930 100644
 +		(hasRawCLHeader || resp.ContentLength > 0) {
 +		framingInvalid = true
 +	}
-+	isBodylessStatus := resp.StatusCode == http.StatusResetContent ||
-+		resp.StatusCode == http.StatusNoContent ||
-+		resp.StatusCode == http.StatusNotModified ||
-+		(resp.StatusCode >= 100 && resp.StatusCode < 200)
 +	if !framingInvalid && isBodylessStatus {
 +		// RFC 9110 §§15.2, 15.3.5, 15.3.6, 15.4.5: 1xx, 204, 205, and 304 MUST NOT carry a
 +		// message body regardless of protocol version (HTTP/1.x OR HTTP/2 DATA frames).
@@ -32253,6 +32319,7 @@ index e69de29..4340930 100644
 +			markEOF:              markEOF,
 +			requireEOF:           true,
 +			taintOnIncompleteEOF: strict && isOK,
++			expectedBodyLen:      expectedBodyLen,
 +		}
 +		if resp.Body == http.NoBody {
 +			wrapped.sawEOF.Store(true)
@@ -32283,14 +32350,30 @@ index e69de29..4340930 100644
 +	markEOF              func()
 +	requireEOF           bool
 +	taintOnIncompleteEOF bool
++	expectedBodyLen      int64
++	bytesRead            atomic.Int64
 +	sawEOF               atomic.Bool
 +	readErr              atomic.Bool
 +}
 +
 +func (b *body) Read(p []byte) (int, error) {
 +	n, err := b.ReadCloser.Read(p)
++	var total int64
++	if n > 0 {
++		total = b.bytesRead.Add(int64(n))
++	} else {
++		total = b.bytesRead.Load()
++	}
++	if b.expectedBodyLen >= 0 && total > b.expectedBodyLen {
++		b.readErr.Store(true)
++		if b.requireEOF && b.taint != nil && (b.taintOnIncompleteEOF || (b.observedCompleted != nil && b.observedCompleted())) {
++			b.taint()
++		}
++		b.reject()
++		return 0, ErrUnavailable
++	}
 +	if errors.Is(err, io.EOF) {
-+		if b.resp != nil && hasForbiddenTrailer(b.resp.Trailer) {
++		if (b.expectedBodyLen >= 0 && total != b.expectedBodyLen) || (b.resp != nil && hasForbiddenTrailer(b.resp.Trailer)) {
 +			b.readErr.Store(true)
 +			if b.requireEOF && b.taint != nil && (b.taintOnIncompleteEOF || (b.observedCompleted != nil && b.observedCompleted())) {
 +				b.taint()
@@ -32310,12 +32393,13 @@ index e69de29..4340930 100644
 +	// strict callers must have already drained Read() to real io.EOF; otherwise fail closed immediately.
 +	err := b.ReadCloser.Close()
 +	hasBadTrailer := b.sawEOF.Load() && b.resp != nil && hasForbiddenTrailer(b.resp.Trailer)
-+	if err != nil || hasBadTrailer || (b.requireEOF && (b.readErr.Load() || !b.sawEOF.Load())) {
++	hasBadLen := b.expectedBodyLen >= 0 && b.bytesRead.Load() != b.expectedBodyLen
++	if err != nil || hasBadTrailer || hasBadLen || (b.requireEOF && (b.readErr.Load() || !b.sawEOF.Load())) {
 +		if b.requireEOF && b.taint != nil && (b.taintOnIncompleteEOF || (b.observedCompleted != nil && b.observedCompleted())) {
 +			b.taint()
 +		}
 +		b.reject()
-+		if err == nil && hasBadTrailer {
++		if err == nil && (hasBadTrailer || hasBadLen) {
 +			err = ErrUnavailable
 +		}
 +	} else if b.requireEOF && b.markEOF != nil {
@@ -32468,7 +32552,7 @@ index e69de29..4340930 100644
 +		e.markerOnlyInvalidated = true
 +		if syncErr == nil {
 +			e.markerOnlySynced = true
-+			e.taintedPersisted = true
++			e.markTaintedPersistedLocked()
 +			closeBudgetedPinnedDirFD(e.boundDirFD)
 +			e.boundDirFD = nil
 +		}
@@ -32627,7 +32711,8 @@ index e69de29..4340930 100644
 +		e.sealed = false
 +		e.sealedAt = 0
 +		e.foreignDisk = true
-+		e.taintedPersisted = true
++		e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
++		e.markTaintedPersistedLocked()
 +		closeBudgetedPinnedDirFD(e.boundDirFD)
 +		e.boundDirFD = nil
 +		return false, ErrUnavailable
@@ -32636,7 +32721,8 @@ index e69de29..4340930 100644
 +		e.tainted = true
 +		e.sealed = false
 +		e.sealedAt = 0
-+		e.taintedPersisted = true
++		e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
++		e.markTaintedPersistedLocked()
 +		closeBudgetedPinnedDirFD(e.boundDirFD)
 +		e.boundDirFD = nil
 +		if wasTainted {
@@ -32871,7 +32957,8 @@ index e69de29..4340930 100644
 +			e.sealedAt = 0
 +			e.sealedReceiptSHA = ""
 +			e.foreignDisk = true
-+			e.taintedPersisted = true
++			e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
++			e.markTaintedPersistedLocked()
 +			closeBudgetedPinnedDirFD(e.boundDirFD)
 +			e.boundDirFD = nil
 +			return false, ErrUnavailable
@@ -33463,10 +33550,10 @@ index e69de29..4340930 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..60830f7 100644
+index e69de29..cea39dc 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,27597 @@
+@@ -0,0 +1,27829 @@
 +package preflightreceipt
 +
 +import (
@@ -61062,6 +61149,238 @@ index e69de29..60830f7 100644
 +			`]}}`,
 +	}); !ok {
 +		t.Fatalf("expected done-audio with matching explicit open transcript prefix to pass untainted")
++	}
++}
++
++func TestR222HTTP2ContentLengthValidation(t *testing.T) {
++	// Sol P1 (PR #2280 R185): HTTP/2 responses bypass raw HTTP/1.x framing validation, and Go's
++	// http2 client leaves resp.ContentLength == -1 on unparseable or duplicate Content-Length
++	// headers. Distinguish undeclared length from invalid/conflicting/mismatched Content-Length.
++	root := filepath.Join(t.TempDir(), "receipts-r222-h2cl")
++	sse := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r222\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++	sseLen := fmt.Sprintf("%d", len(sse))
++
++	runH2Case := func(suffix string, status int, clHeader []string, respCL int64, bodyText string, wantRTErr, wantReadErr, wantSealOK bool) {
++		t.Helper()
++		launch := "review-e2220001-2222-4333-8444-55555555" + suffix
++		session := "11111111-2222-4333-8444-55555555" + suffix
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", suffix, err)
++		}
++		ctx, lease, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", suffix, err)
++		}
++		mockRT := h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			hdr := http.Header{"Content-Type": []string{"text/event-stream"}}
++			if clHeader != nil {
++				hdr["Content-Length"] = append([]string(nil), clHeader...)
++			}
++			var rBody io.ReadCloser = http.NoBody
++			if bodyText != "" {
++				rBody = io.NopCloser(strings.NewReader(bodyText))
++			}
++			return &http.Response{
++				StatusCode:    status,
++				ProtoMajor:    2,
++				ProtoMinor:    0,
++				Header:        hdr,
++				Trailer:       http.Header{},
++				ContentLength: respCL,
++				Body:          rBody,
++				TLS:           verifiedTLSState("chatgpt.com"),
++			}, nil
++		})
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: mockRT})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, rtErr := cl.Do(req)
++		if wantRTErr {
++			if !errors.Is(rtErr, ErrUnavailable) {
++				t.Fatalf("case %s RoundTrip err = %v, want ErrUnavailable", suffix, rtErr)
++			}
++			lease.End()
++			col.Complete(false)
++			col.HandlerDone(false)
++			if status >= 200 && status < 300 {
++				if st := SealReview(root, launch, session); st != SealRejected {
++					t.Fatalf("case %s seal = %v, want SealRejected", suffix, st)
++				}
++			}
++			return
++		}
++		if rtErr != nil {
++			t.Fatalf("case %s unexpected RoundTrip err: %v", suffix, rtErr)
++		}
++		raw, readErr := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		if wantReadErr {
++			if !errors.Is(readErr, ErrUnavailable) {
++				t.Fatalf("case %s ReadAll err = %v, want ErrUnavailable", suffix, readErr)
++			}
++			if col.UpstreamEOF() {
++				t.Fatalf("case %s marked UpstreamEOF despite Content-Length mismatch", suffix)
++			}
++			lease.End()
++			col.Complete(false)
++			col.HandlerDone(false)
++			if st := SealReview(root, launch, session); st != SealRejected {
++				t.Fatalf("case %s seal = %v, want SealRejected", suffix, st)
++			}
++			return
++		}
++		if readErr != nil {
++			t.Fatalf("case %s unexpected ReadAll err: %v", suffix, readErr)
++		}
++		observeStrictSSEForTest(col, raw)
++		lease.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++		st, sha := SealReviewWithDigest(root, launch, session)
++		if wantSealOK && (st != SealOK || sha == "") {
++			t.Fatalf("case %s seal = (%v, %q), want (SealOK, non-empty)", suffix, st, sha)
++		}
++	}
++
++	// Valid cases: undeclared CL, exact single CL, and identical duplicate CL matching body length.
++	runH2Case("0001", http.StatusOK, nil, -1, sse, false, false, true)
++	runH2Case("0002", http.StatusOK, []string{sseLen}, int64(len(sse)), sse, false, false, true)
++	runH2Case("0003", http.StatusOK, []string{sseLen, sseLen}, -1, sse, false, false, true)
++
++	// Invalid / conflicting Content-Length headers on HTTP/2 200 MUST fail closed at RoundTrip & taint.
++	for i, badCL := range [][]string{
++		{"abc"},
++		{""},
++		{"-1"},
++		{"+10"},
++		{"10,"},
++		{"99999999999999999999999"},
++		{"10", "20"},
++		{"10, 20"},
++		{sseLen, "0"},
++	} {
++		runH2Case(fmt.Sprintf("01%02d", i), http.StatusOK, badCL, -1, sse, true, false, false)
++	}
++
++	// Declared Content-Length mismatch (short or overlong body) MUST fail closed & taint at Read/EOF.
++	runH2Case("0201", http.StatusOK, []string{fmt.Sprintf("%d", len(sse)+10)}, -1, sse, false, true, false)
++	runH2Case("0202", http.StatusOK, []string{fmt.Sprintf("%d", len(sse)-5)}, -1, sse, false, true, false)
++	runH2Case("0203", http.StatusOK, []string{fmt.Sprintf("%d", len(sse)+10), fmt.Sprintf("%d", len(sse)+10)}, -1, sse, false, true, false)
++
++	// Non-200 bodyless HTTP/2 statuses (205, 304) with invalid/conflicting/nonzero Content-Length MUST reject.
++	runH2Case("0301", http.StatusResetContent, []string{"abc"}, -1, "", true, false, false)
++	runH2Case("0302", http.StatusResetContent, []string{"5", "5"}, -1, "", true, false, false)
++	runH2Case("0303", http.StatusNotModified, []string{"abc"}, -1, "", true, false, false)
++	runH2Case("0304", http.StatusNotModified, []string{"10", "20"}, -1, "", true, false, false)
++}
++
++func TestR222DeadlineTaintPersistedEvictsFromLedgerAndStaysRejected(t *testing.T) {
++	// Astra P1 (PR #2280 R185): a deadline-ctx formal review calling Collector.Taint() sets
++	// pendingTaint and queues async failure persistence. Once the taint is durably persisted on
++	// disk, pendingTaint MUST no longer block ledger capacity eviction, while the tainted launch
++	// stays permanently unsealable (SealRejected) both before and after eviction.
++	reviewMu.Lock()
++	oldCap := maxReviewLedgerEntries
++	oldLedger := reviewLedger
++	oldSealed := sealedBindings
++	maxReviewLedgerEntries = 1
++	reviewLedger = make(map[string]*reviewEntry)
++	sealedBindings = make(map[string]sealedDirBinding)
++	reviewMu.Unlock()
++	t.Cleanup(func() {
++		reviewMu.Lock()
++		maxReviewLedgerEntries = oldCap
++		reviewLedger = oldLedger
++		sealedBindings = oldSealed
++		reviewMu.Unlock()
++	})
++
++	root := filepath.Join(t.TempDir(), "receipts-r222-evict")
++	launch1 := "review-e2221111-2222-4333-8444-555555550001"
++	sess1 := "11111111-2222-4333-8444-555555550101"
++	ctx1, cancel1 := context.WithTimeout(context.Background(), 10*time.Second)
++	defer cancel1()
++
++	ctx1, col1, err := BeginReview(ctx1, root, launch1, sess1, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatalf("BeginReview launch1: %v", err)
++	}
++	_, ex1, err := col1.Start(ctx1, "codex", "gpt-6.2-sol")
++	if err != nil {
++		t.Fatalf("Start launch1: %v", err)
++	}
++	// Trigger deadline-ctx async taint path (sets pendingTaint and enqueues failurePersistWorker).
++	col1.Taint()
++	ex1.End()
++	col1.Complete(false)
++	col1.HandlerDone(false)
++
++	// Wait bounded for background failure persistence to complete and clear unpersisted taint.
++	cleanRoot, ok := cleanPrivateRoot(root)
++	if !ok {
++		t.Fatalf("cleanPrivateRoot failed")
++	}
++	key1 := cleanRoot + "\x00" + launch1
++	deadline := time.Now().Add(5 * time.Second)
++	persisted := false
++	for time.Now().Before(deadline) {
++		reviewMu.Lock()
++		ent := reviewLedger[key1]
++		if ent != nil && ent.inFlight == 0 && !ent.failurePersistQueued && !ent.failurePersistRunning && !ent.hasUnpersistedTaint() {
++			ent.mu.Lock()
++			if ent.tainted && ent.taintedPersisted {
++				persisted = true
++			}
++			ent.mu.Unlock()
++		}
++		reviewMu.Unlock()
++		if persisted {
++			break
++		}
++		time.Sleep(10 * time.Millisecond)
++	}
++	if !persisted {
++		t.Fatalf("launch1 async taint did not finish persisting and clear pendingTaint")
++	}
++
++	// Under maxReviewLedgerEntries == 1, a new independent launch MUST be admitted by evicting launch1.
++	launch2 := "review-e2221111-2222-4333-8444-555555550002"
++	sess2 := "11111111-2222-4333-8444-555555550102"
++	ctx2, col2, err := BeginReview(context.Background(), root, launch2, sess2, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatalf("BeginReview launch2 failed under cap=1 after launch1 taint persisted: %v", err)
++	}
++	ctx2, ex2, err := col2.Start(ctx2, "codex", "gpt-6.2-sol")
++	if err != nil {
++		t.Fatalf("Start launch2: %v", err)
++	}
++	sse := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r222_l2\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++	cl := httptransport.Decorate(ctx2, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++		return &http.Response{
++			StatusCode: http.StatusOK,
++			Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++			Body:       io.NopCloser(strings.NewReader(sse)),
++			TLS:        verifiedTLSState("chatgpt.com"),
++		}, nil
++	})})
++	req2, _ := http.NewRequestWithContext(ctx2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	resp2, err := cl.Do(req2)
++	if err != nil {
++		t.Fatalf("Do launch2: %v", err)
++	}
++	raw2, _ := io.ReadAll(resp2.Body)
++	_ = resp2.Body.Close()
++	observeStrictSSEForTest(col2, raw2)
++	ex2.End()
++	col2.Complete(true)
++	col2.HandlerDone(true)
++	if st2, sha2 := SealReviewWithDigest(root, launch2, sess2); st2 != SealOK || sha2 == "" {
++		t.Fatalf("launch2 seal = (%v, %q), want (SealOK, non-empty)", st2, sha2)
++	}
++
++	// Evicted launch1 MUST still permanently return SealRejected from disk.
++	if st1 := SealReview(root, launch1, sess1); st1 != SealRejected {
++		t.Fatalf("evicted tainted launch1 seal = %v, want SealRejected", st1)
 +	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
