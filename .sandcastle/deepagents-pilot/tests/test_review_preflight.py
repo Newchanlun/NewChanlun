@@ -703,8 +703,11 @@ def test_roundtrip_validates_real_http_framing(framing, monkeypatch):
             assert result["error"]["exception"] == "BadStatusLine"
         if framing.startswith("short-"):
             assert result["error"]["exception"] == "IncompleteRead"
-        if framing in ("status-204", "status-201"):
-            assert result["http_status"] == int(framing.split("-")[1])
+        if framing in ("status-101", "status-204", "status-201"):
+            assert result["http_status"] == int(framing.split("-")[1]), result
+        if framing == "status-101":
+            assert result["error"]["class"] == "http_error_body_protocol_error", result
+            assert preflight._extract_status_hint(b'{"status_hint": 101}\n') == 101
         if framing in ("close-delimited-200", "early-hints-103-cl", "early-hints-103-te", "http10-chunked", "http10-1xx", "status-101", "gzip-encoding", "neg-chunk", "bad-chunk-sep", "bad-header", "bare-cr-header", "ctl-header", "bad-cl", "conflict-cl", "cl-and-te", "bad-chunk-ext", "bad-chunk-ext-trailing-ws-name", "bad-chunk-ext-trailing-ws-val", "bad-trailer", "bad-trailer-space"):
             assert result["error"]["exception"] == "HTTPException"
         if framing in ("drip", "spent-budget", "header-drip", "error-drip"):
@@ -7630,3 +7633,45 @@ def test_round_trip_http_validates_explicit_model_field_type(monkeypatch):
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=bad_obj_payload, **kw: _OneShotResp(_p))
         res_obj = preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", f"preflight-r178-obj-{bad_obj_name}", preflight.Deadline(5.0))
         assert res_obj["ok"] is False, (bad_obj_name, res_obj)
+
+    # Sol P2 #1 (PR #2280 R183): unkeyed audio with one done channel and one open channel in
+    # response.incomplete must compute require_data/require_tr across all candidates (before
+    # filtering to _done_cands) so an omitting candidate cannot mask a contradicting sibling.
+    for mix_name, mix_payload, want_ok in (
+        (
+            "done_data_open_tr_masked_bad",
+            b'data: {"type":"response.audio.delta","content_index":0,"delta":"AQID"}\n\n'
+            b'data: {"type":"response.audio.done","content_index":0}\n\n'
+            b'data: {"type":"response.audio.transcript.delta","content_index":0,"delta":"hello"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_m1","status":"incomplete","output":['
+            b'{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQID"}]},'
+            b'{"id":"m2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"BAUG","transcript":"wrong"}]}'
+            b']}}\n\n',
+            False,
+        ),
+        (
+            "done_tr_open_data_masked_bad",
+            b'data: {"type":"response.audio.transcript.delta","content_index":0,"delta":"hello"}\n\n'
+            b'data: {"type":"response.audio.transcript.done","content_index":0,"transcript":"hello"}\n\n'
+            b'data: {"type":"response.audio.delta","content_index":0,"delta":"AQID"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_m2","status":"incomplete","output":['
+            b'{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","transcript":"hello"}]},'
+            b'{"id":"m2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"BAUG","transcript":"wrong"}]}'
+            b']}}\n\n',
+            False,
+        ),
+        (
+            "done_data_open_tr_explicit_prefix_ok",
+            b'data: {"type":"response.audio.delta","content_index":0,"delta":"AQID"}\n\n'
+            b'data: {"type":"response.audio.done","content_index":0}\n\n'
+            b'data: {"type":"response.audio.transcript.delta","content_index":0,"delta":"hello"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_m3","status":"incomplete","output":['
+            b'{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQID","transcript":"hello world"}]},'
+            b'{"id":"m2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"BAUG","transcript":"wrong"}]}'
+            b']}}\n\n',
+            True,
+        ),
+    ):
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=mix_payload, **kw: _OneShotResp(_p))
+        res_mix = preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", f"preflight-r184-{mix_name}", preflight.Deadline(5.0))
+        assert res_mix["ok"] is want_ok, (mix_name, res_mix)

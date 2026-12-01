@@ -13009,7 +13009,7 @@ index 0000000..b35ec5c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..e74227f 100644
+index e69de29..4340930 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
 @@ -0,0 +1,20449 @@
@@ -20896,7 +20896,7 @@ index e69de29..e74227f 100644
 +		if !includeOpen {
 +			hasOpenData := st != nil && st.dataSHA == "" && st.dataHasDelta && st.dataHash != nil
 +			hasOpenTr := st != nil && st.trSHA == "" && st.trHasDelta && st.trHash != nil
-+			for _, cand := range doneCands {
++			for _, cand := range idxCands {
 +				if hasOpenData && cand.part.HasAudioData {
 +					requireData = true
 +				}
@@ -33463,10 +33463,10 @@ index e69de29..e74227f 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..9cba045 100644
+index e69de29..60830f7 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,27511 @@
+@@ -0,0 +1,27597 @@
 +package preflightreceipt
 +
 +import (
@@ -60976,6 +60976,92 @@ index e69de29..9cba045 100644
 +	stOK, shaOK := SealReviewWithDigest(root, launchH, sessionH)
 +	if stOK != SealOK || shaOK != wantDigest {
 +		t.Fatalf("repeat seal after handoff clock recovery = (%v, %q), want (SealOK, %q)", stOK, shaOK, wantDigest)
++	}
++}
++
++func TestR221UnkeyedAudioMixedDoneAndOpenExplicitContradictionRejected(t *testing.T) {
++	// Sol P2 #1 (PR #2280 R183): when one unkeyed audio channel is done and the other is still open
++	// in response.incomplete, computing requireData/requireTr only over doneCands lets a candidate
++	// matching the done channel while omitting the open channel mask a sibling candidate that
++	// contradicts both channels.
++	root := filepath.Join(t.TempDir(), "receipts-r221")
++	runIncomplete := func(suffix string, events []string) bool {
++		t.Helper()
++		launch := "review-e2210001-2222-4333-8444-55555555" + suffix
++		session := "11111111-2222-4333-8444-55555555" + suffix
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", suffix, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", suffix, err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do %s: %v", suffix, err)
++		}
++		_, _ = io.Copy(io.Discard, resp.Body)
++		_ = resp.Body.Close()
++		allOK := true
++		for i, ev := range events {
++			if !col.ValidateStrictEvent("", false, []byte(ev)) {
++				if i < len(events)-1 {
++					t.Fatalf("case %s setup frame %d rejected unexpectedly: %s", suffix, i, ev)
++				}
++				allOK = false
++				break
++			}
++		}
++		ex.End()
++		col.Complete(false)
++		col.HandlerDone(false)
++		return allOK && !readReviewReceiptFile(t, root, launch).Tainted
++	}
++
++	// Case 1: audio data done ("AQID"), transcript still open ("hello").
++	// Cand 1 matches audio data and omits transcript; Cand 2 contradicts both audio data and transcript -> MUST reject & taint.
++	if ok := runIncomplete("0001", []string{
++		`{"type":"response.audio.delta","content_index":0,"delta":"AQID"}`,
++		`{"type":"response.audio.done","content_index":0}`,
++		`{"type":"response.audio.transcript.delta","content_index":0,"delta":"hello"}`,
++		`{"type":"response.incomplete","response":{"id":"r_m1","status":"incomplete","model":"gpt-6.2-sol","output":[` +
++			`{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQID"}]},` +
++			`{"id":"m2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"BAUG","transcript":"wrong"}]}` +
++			`]}}`,
++	}); ok {
++		t.Fatalf("expected done-audio/open-transcript mixed contradiction to be rejected and taint launch")
++	}
++
++	// Case 2: symmetric — transcript done ("hello"), audio data still open ("AQID").
++	// Cand 1 matches transcript and omits audio data; Cand 2 contradicts both -> MUST reject & taint.
++	if ok := runIncomplete("0002", []string{
++		`{"type":"response.audio.transcript.delta","content_index":0,"delta":"hello"}`,
++		`{"type":"response.audio.transcript.done","content_index":0,"transcript":"hello"}`,
++		`{"type":"response.audio.delta","content_index":0,"delta":"AQID"}`,
++		`{"type":"response.incomplete","response":{"id":"r_m2","status":"incomplete","model":"gpt-6.2-sol","output":[` +
++			`{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","transcript":"hello"}]},` +
++			`{"id":"m2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"BAUG","transcript":"wrong"}]}` +
++			`]}}`,
++	}); ok {
++		t.Fatalf("expected done-transcript/open-audio mixed contradiction to be rejected and taint launch")
++	}
++
++	// Positive control: Cand 1 matches done audio AND explicitly carries matching open transcript prefix -> MUST pass untainted.
++	if ok := runIncomplete("0003", []string{
++		`{"type":"response.audio.delta","content_index":0,"delta":"AQID"}`,
++		`{"type":"response.audio.done","content_index":0}`,
++		`{"type":"response.audio.transcript.delta","content_index":0,"delta":"hello"}`,
++		`{"type":"response.incomplete","response":{"id":"r_m3","status":"incomplete","model":"gpt-6.2-sol","output":[` +
++			`{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQID","transcript":"hello world"}]},` +
++			`{"id":"m2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"BAUG","transcript":"wrong"}]}` +
++			`]}}`,
++	}); !ok {
++		t.Fatalf("expected done-audio with matching explicit open transcript prefix to pass untainted")
 +	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go

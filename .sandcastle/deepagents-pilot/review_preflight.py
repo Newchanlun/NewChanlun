@@ -384,7 +384,7 @@ def _extract_worker_result(stdout: bytes) -> dict | None:
 
 
 def _extract_status_hint(stdout: bytes) -> int | None:
-    """从 --http-worker 提前刷出的状态提示行提取已解析的最终非 200 状态码（201–599）。"""
+    """从 --http-worker 提前刷出的状态提示行提取已解析的最终非 200 状态码（101 或 201–599）。"""
     for raw_line in reversed(stdout.splitlines()):
         line = raw_line.strip()
         if not line:
@@ -395,7 +395,7 @@ def _extract_status_hint(stdout: bytes) -> int | None:
             continue
         if isinstance(parsed, dict) and set(parsed) == {"status_hint"}:
             code = parsed["status_hint"]
-            if isinstance(code, int) and not isinstance(code, bool) and 201 <= code <= 599:
+            if isinstance(code, int) and not isinstance(code, bool) and (code == 101 or 201 <= code <= 599):
                 return code
     return None
 
@@ -1059,10 +1059,10 @@ def _unkeyed_snapshot_audio_satisfied(
             return False
         if _open_d is not None or _open_t is not None:
             _req_d = include_open or (
-                _open_d is not None and any("data" in p and p["data"] is not None for p, _ in _done_cands)
+                _open_d is not None and any("data" in p and p["data"] is not None for p, _ in _cands)
             )
             _req_t = include_open or (
-                _open_t is not None and any("transcript" in p and p["transcript"] is not None for p, _ in _done_cands)
+                _open_t is not None and any("transcript" in p and p["transcript"] is not None for p, _ in _cands)
             )
             if not any(
                 _audio_open_deltas_match(p, _open_d, _open_t, require_data=_req_d, require_tr=_req_t, exact=fin)
@@ -2702,7 +2702,11 @@ def _open_http(request: urllib.request.Request, timeout: float) -> _StrictHTTPRe
             status_code = int(m.group(2))
             reason = m.group(3).decode("latin-1")
             if status_code == 101:
-                raise http.client.HTTPException("unsupported 101 Switching Protocols")
+                if on_final_status is not None:
+                    on_final_status(status_code)
+                if total_hdr_bytes > MAX_HTTP_HEADER_BYTES:
+                    raise _HTTPStatusFramingError(status_code, "header section", exc_name="LineTooLong")
+                raise _HTTPStatusFramingError(status_code, "unsupported 101 Switching Protocols", exc_name="HTTPException")
 
             is_final_non200 = 201 <= status_code <= 599
             if is_final_non200 and on_final_status is not None:
