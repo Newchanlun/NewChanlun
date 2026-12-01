@@ -45,6 +45,9 @@ from .patch_read import FrozenPatch, reads_candidate_patch
 from .run import DEFAULT_HOME, SOURCE_REPO, _ps_rows, supervisor_alive
 from .vm_trim import DOCKER_ENV, trim_vm_disk
 
+# 宿主准入与监督需识别起草模型；Docker 回收仍使用原白名单。
+REVIEW_WORKER_ENV = (*DOCKER_ENV, "SANDCASTLE_MAIN_MODEL", "SANDCASTLE_CONFIG_FILE")
+
 # Codex 上游额度耗尽期间的临时组合（EXTERNAL-REVIEW.md「Codex 额度耗尽时的临时组合」）；
 # 常规组合为 ("gpt-6.1-sol", "claude-opus-5-5") 与 POLICY "external-pr-v1"。两位须属不同家族。
 MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
@@ -318,6 +321,13 @@ def prepare_review(target: ReviewTarget, source: Path, checkout: Path) -> Frozen
     names = tuple(x.decode() for x in _git(checkout, "diff", "--name-only", "-z", "--no-ext-diff",
                                           target.merge_base_sha, target.head_sha).split(b"\0") if x)
     return FrozenReviewInput(checkout, names, review_prompt(target, names))
+
+
+def _review_worker_env(extra: tuple[str, ...] = ()) -> dict[str, str]:
+    env = {k: os.environ[k] for k in (*REVIEW_WORKER_ENV, *extra) if k in os.environ}
+    if "SANDCASTLE_CONFIG_FILE" in env and not Path(env["SANDCASTLE_CONFIG_FILE"]).is_absolute():
+        raise IdentityError("SANDCASTLE_CONFIG_FILE 必须为绝对路径")
+    return env
 
 
 def docker_cli(args: list[str]) -> subprocess.CompletedProcess:
@@ -762,12 +772,12 @@ class ExternalReview:
     def _deployment_admission(self, controller: str) -> dict | None:
         """与正式派发同一组部署准入（worker --admission-only，在正在执行的代码所在仓库运行）：controller 已提交、
         head 等于 controller，当前镜像和隔离合同有 accepted 记录。不通过返回 None。"""
-        env = {k: os.environ[k] for k in DOCKER_ENV if k in os.environ}
         try:
+            env = _review_worker_env()
             done = subprocess.run([*self.launcher, "--admission-only"], env=env, cwd=SOURCE_REPO, stdin=subprocess.DEVNULL,
                                   capture_output=True, text=True, timeout=300)
             admission = json.loads(done.stdout) if done.returncode == 0 else None
-        except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
+        except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, IdentityError):
             return None
         if (not isinstance(admission, dict) or admission.get("controller_code_head") != controller
                 or not re.fullmatch(r"sha256:[a-f0-9]{64}", str(admission.get("image_id", "")))):
@@ -910,6 +920,7 @@ class ExternalReview:
         if worker.is_symlink():
             raise IdentityError("工蜂目录不能是符号链接")
         if not (worker / "launch.json").exists():
+            env = _review_worker_env(("CLIPROXY_LOCAL_KEY",))
             checkout = self.checkout_root / target.run_id / model
             # 每次派发前回收已死 launch 的孤儿卷与容器（VM 磁盘在 macOS 系统盘上）；回收失败不挡派发。
             try:
@@ -930,8 +941,6 @@ class ExternalReview:
                       "merge_base_sha": target.merge_base_sha, "controller_code_head": target.controller_code_head,
                       "checkout": str(checkout), "prompt": frozen.prompt, "mode": "review"}
             _save(worker / "launch.json", launch)
-            env = {k: os.environ[k] for k in (*DOCKER_ENV, "CLIPROXY_LOCAL_KEY")
-                   if k in os.environ}
             with open(worker / "supervisor.log", "ab", opener=lambda p, f: os.open(p, f, 0o600)) as log:
                 try:
                     process = subprocess.Popen([*self.launcher, "--output-dir", str(worker)], env=env,
