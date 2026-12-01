@@ -372,6 +372,8 @@ CASES = [
      {"TRUST_UNAPPROVED", "MODE"}),
     ("R1-B4 内容根内 lakefile.lean", {F + b"Chan/Thm/lakefile.lean": X}, "proof/x", False, 1, {"LAKE_FILE"}),
     ("R1-B4 sources 下 lakefile.lean", {F + b"sources/lakefile.lean": X}, "decl/x", False, 1, {"LAKE_FILE"}),
+    ("R55 sources 下可执行 lakefile.toml 同时报 MODE 与 LAKE_FILE",
+     {F + b"sources/lakefile.toml": EXEC}, "decl/x", False, 1, {"MODE", "LAKE_FILE"}),
     ("R1-B4 blueprint 深层 lakefile.lean", {F + b"blueprint/sub/lakefile.lean": X}, "decl/x", False, 1,
      {"LAKE_FILE"}),
     ("R1-B4 门禁目录内 lakefile.lean", {F + b"verification/lakefile.lean": X}, "infra/x", True, 1, {"LAKE_FILE"}),
@@ -908,7 +910,9 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
             ("附加头缺少空格分隔", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"malformed\r\n\nfixture\n", "bad_extra"),
             ("扩展头字段名含非法控制字符", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"bad\tkey val\n\nfixture\n", "bad_extra_key"),
             ("扩展头仅有尾随空格且无续行", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"encoding \n\nfixture\n", "empty_extra"),
-            ("扩展头首行与续行均为空白", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"gpgsig \n \n\nfixture\n", "empty_cont_extra")):
+            ("扩展头值仅为垂直制表符且无续行", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"encoding \x0b\n\nfixture\n", "vt_extra"),
+            ("扩展头首行与续行均为空白", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"gpgsig \n \n\nfixture\n", "empty_cont_extra"),
+            ("扩展头续行仅为换页符", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"gpgsig \n \x0c\n\nfixture\n", "ff_cont_extra")):
         mid = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally", "--stdin", data=body).strip().decode()
         if direct_key == "bad_parent_self":
             repo.bad_parent_self = mid
@@ -1421,7 +1425,7 @@ assert peak < 65536, f"peak={peak}"
     got_closed = subprocess.run(
         [sys.executable, "-I", "-c", close_in_err,
          sys.executable, "-I", script, repo.warn_config_repo, base, green, "proof/x"],
-        env=repo.warn_show_ref, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        env=repo.warn_show_ref, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
     results.append(("R47 标准输入与标准错误均关闭时 Git 警告不写入复用的 fd 2 管道（绿例仍退 0）",
                     got_closed.returncode == 0 and
                     got_closed.stdout == b"PRECHECK GREEN OK %s role=proof\n" % green.encode(),
@@ -1429,7 +1433,7 @@ assert peak < 65536, f"peak={peak}"
     close_stdout = "import os, sys; os.close(1); os.execv(sys.argv[1], sys.argv[1:])"
     got = subprocess.run([sys.executable, "-I", "-c", close_stdout,
                           sys.executable, "-I", script, r, base, green, "proof/x"], env=RUN_ENV,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=30)
     expect("绿例遇标准输出关闭", (got.returncode, b"", got.stderr), 2, {"OUTPUT"},
            b"Bad file descriptor" in got.stderr)
     ascii_env = {"PATH": RUN_ENV["PATH"], "LC_ALL": "C"}
@@ -1541,7 +1545,7 @@ MUTANTS = [
     ("基线不规范先于被审红项退 2（审阅 R3-M7）", "%s%s" % (HEAD_PART, BASE_PART), "%s%s" % (BASE_PART, HEAD_PART)),
     ("--batch-check 不核尾随多余字节（审阅 R3-M8）", "if tail:", "if self.mode == b\"--batch\" and tail:"),
     ("去掉文件条目的 blob 类型核对", "if kinds[oid][0] != BLOB:", "if False:"),
-    ("Lake 配置名例外不分文件与目录", "(kind != BLOB or path not in LAKE_ALLOWED)", "(path not in LAKE_ALLOWED)"),
+    ("Lake 配置名例外不分文件与目录", "(mode != FILE_MODE or path not in LAKE_ALLOWED)", "(path not in LAKE_ALLOWED)"),
     ("R4 类型不符也请求正文", 'red("TREE_FORM", path, "目录条目指向的不是树对象")',
      'objects(repo, [oid], sizes={oid: size})'),
     ("R4 解析根树对象名时提前读取正文", "root_tree(repo, commit))]",
@@ -1663,6 +1667,29 @@ MUTANTS = [
     ("R54 放行缺少值的扩展提交头",
      '        if not has_val:\n            raise Fault("GIT", oid, "提交附加头缺少值")',
      '        if False:\n            pass'),
+    ("R55 扩展头首行仅剥离部分 ASCII 空白漏掉垂直制表符",
+     '        has_val = bool(val.strip())',
+     '        has_val = bool(val.strip(b" \\t\\r"))'),
+    ("R55 扩展头续行仅剥离部分 ASCII 空白漏掉换页符",
+     '            has_val = has_val or bool(lines[idx][1:].strip())',
+     '            has_val = has_val or bool(lines[idx][1:].strip(b" \\t\\r"))'),
+    ("R55 模式违规时跳过 LAKE_FILE 检查",
+     '    if parts[-1].lower() in LAKE_NAMES and (mode != FILE_MODE or path not in LAKE_ALLOWED):\n'
+     '        red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")\n'
+     '    too_long = len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts)\n'
+     '    if too_long:\n'
+     '        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n'
+     '            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n'
+     '    if bad_mode:\n'
+     '        return\n',
+     '    too_long = len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts)\n'
+     '    if too_long:\n'
+     '        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n'
+     '            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n'
+     '    if bad_mode:\n'
+     '        return\n'
+     '    if parts[-1].lower() in LAKE_NAMES and (mode != FILE_MODE or path not in LAKE_ALLOWED):\n'
+     '        red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")\n'),
     ("R54 扩展头名过窄拒绝 HG:extra",
      'HEADER_KEY = re.compile(rb"[\\x21-\\x7e]+")',
      'HEADER_KEY = re.compile(rb"[A-Za-z0-9_-]+")'),

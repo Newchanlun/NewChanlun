@@ -338,10 +338,10 @@ def parse_commit_headers(oid, raw):
             raise Fault("GIT", oid, "提交头行格式无法解读")
         if key in (b"tree", b"parent", b"author", b"committer"):
             raise Fault("GIT", oid, "提交头出现重复或乱序的固定字段")
-        has_val = bool(val.strip(b" \t\r"))
+        has_val = bool(val.strip())
         idx += 1
         while idx < len(lines) and lines[idx].startswith(b" "):
-            has_val = has_val or bool(lines[idx][1:].strip(b" \t\r"))
+            has_val = has_val or bool(lines[idx][1:].strip())
             idx += 1
         if not has_val:
             raise Fault("GIT", oid, "提交附加头缺少值")
@@ -777,6 +777,8 @@ def shape_entry(path, mode, seen, red):
         return
     rel = path[len(FM):]
     parts = rel.split(b"/")
+    if parts[-1].lower() in LAKE_NAMES and (mode != FILE_MODE or path not in LAKE_ALLOWED):
+        red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")
     too_long = len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts)
     if too_long:
         red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %
@@ -784,8 +786,6 @@ def shape_entry(path, mode, seen, red):
     if bad_mode:
         return
     kind = TREE if mode == TREE_MODE else BLOB
-    if parts[-1].lower() in LAKE_NAMES and (kind != BLOB or path not in LAKE_ALLOWED):
-        red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")
     if too_long:
         return
     if not all(SEGMENT.fullmatch(s) for s in parts):
