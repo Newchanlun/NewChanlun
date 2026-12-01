@@ -13,17 +13,25 @@ from pathlib import Path
 
 import pytest
 from conftest import git
-from test_external_review import _advance_main, _interrupt_before_reuse_success, _modes
+from test_external_review import (
+    Gateway,
+    _advance_main,
+    _interrupt_before_reuse_success,
+    _modes,
+)
 from test_external_review import lane as lane  # pytest fixtures
 from test_external_review import vm_trims as vm_trims
 
 from pilot1742 import external_review as review
-from pilot1742.delivery import EffectPending, Stale
-from pilot1742.domain import MODEL_FAMILY
+from pilot1742.claims import ClaimStore
+from pilot1742.delivery import EffectPending, Journal, RepoGateway, Stale
+from pilot1742.domain import MODEL_FAMILY, parse_run_id, parse_sha
+from pilot1742.executor import TicketExecutor
 from pilot1742.github_app import IdentityError, OutcomeUnknown, RequestNotSent
 from pilot1742.patch_read import FrozenPatch, reads_candidate_patch
 from pilot1742.review_policy import PolicyProtocolError
 from pilot1742.review_round import normalize_graded_round
+from pilot1742.workunit import DedicatedPilot, EligibilityProof, WorkUnit
 
 _VERIFIER = "verifier-grok-4.7"
 _DIFF = "git diff --no-ext-diff --no-textconv {merge_base_sha} {head_sha}"
@@ -1642,6 +1650,48 @@ def test_newer_foreign_status_cannot_shadow_frozen_head_terminal(lane, monkeypat
     assert lane.gateway.sent == sends
 
 
+def test_executor_resume_sees_review_app_failure_and_publisher_claims_only_its_app(lane, env):
+    class ExecutorGateway(Gateway):
+        create_status = RepoGateway.create_status
+
+    executor_gateway = ExecutorGateway(env)
+    review_gateway = lane.gateway
+    review_gateway.bot = "newchanlun-review-gate[bot]"
+    review_gateway.rows = executor_gateway.rows  # 两个 App 读取同一 head 的全来源状态。
+    head = parse_sha(executor_gateway.pr["head"]["sha"])
+    ticket = 4242
+    unit = WorkUnit(ticket, None, env.base, ("changed-",), "feature", False,
+                    DedicatedPilot(EligibilityProof(ticket, (), False, False, ()), "pytest-scope"),
+                    parse_run_id(f"t{ticket}-1"))
+    locks = lane.state_root / "status-locks"
+    executor = TicketExecutor(unit, executor_gateway, claims=ClaimStore(env.home / "claims"), status_locks=locks)
+    journal = Journal(env.home / "delivery")
+    description = "执行器审查通过"
+    executor._publish_status(journal, head, description)
+    assert journal.done(f"status-{head}")
+    assert executor_gateway.sent == ["success"]
+
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = review.StatusPublisher(review_gateway, target, folder, locks)
+    review_gateway.set_status(head, review.CONTEXT, "failure", publisher._description("failure", None))
+    failure = review_gateway.rows[0]
+
+    with pytest.raises(Stale, match="^status_latest:failure$"):
+        executor._publish_status(journal, head, description)
+    assert review.latest_status(executor_gateway, head) == failure
+
+    # 模拟随后出现的同名状态；即使描述相同，也不能当作审查 App 的写入。
+    for creator in ({"login": executor_gateway.bot, "type": "Bot"}, {"login": review_gateway.bot, "type": "User"}):
+        review_gateway.rows.insert(0, {
+            **failure, "id": len(review_gateway.rows) + 1, "state": "pending", "creator": creator,
+        })
+    assert publisher.probe_published("failure") == {
+        "id": failure["id"], "sha": head, "state": "failure", "description": failure["description"],
+    }
+    assert executor_gateway.sent == ["success"] and review_gateway.sent == ["failure"]
+
+
 def test_publisher_can_read_its_own_journal_with_group_write_umask(lane):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
@@ -1702,6 +1752,49 @@ def test_status_journal_fails_closed_without_blocking(lane, entry, effect, kind)
     assert list(path.parent.iterdir()) == [path]
     assert lane.gateway.sent == sends
     assert not (folder / "outcome.json").exists() and not (folder.parent / "launches").exists()
+
+
+@pytest.mark.parametrize("status", ["success", "error", "pending"])
+@pytest.mark.parametrize("invalid_state", ["", "unknown", [], {}, None, 1])
+def test_invalid_status_journal_never_resends_on_resume_or_publish(lane, monkeypatch, status, invalid_state):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    if status == "error":
+        _put(lane, "fake-mode", "failed")
+    send = lane.gateway.set_status
+
+    def lose_write_result(sha, context, state, description):
+        if state == status:
+            lane.gateway.sent.append(state)
+            raise OutcomeUnknown("请求已发出，结果不明")
+        return send(sha, context, state, description)
+
+    effect = f"status-{status}"
+    with monkeypatch.context() as scoped:
+        scoped.setattr(lane.gateway, "set_status", lose_write_result)
+        with pytest.raises(EffectPending, match=f"{effect} 已发出"):
+            lane.review_pr(1810)
+    sent = ["pending"] if status == "pending" else ["pending", status]
+    assert lane.gateway.sent == sent
+    assert all(row["state"] != status for row in lane.gateway.rows)
+
+    path = folder / "effects" / f"{effect}.json"
+    record = review._read(path)
+    assert record["state"] == "pending"
+    review._save(path, {**record, "state": invalid_state})
+    before, inode = path.read_bytes(), path.stat().st_ino
+    reason = f"状态 journal 不可读或不是常规文件（{effect}），须人工对账"
+
+    with pytest.raises(EffectPending, match=reason):
+        lane.review_pr(1810)
+    assert path.read_bytes() == before and path.stat().st_ino == inode
+    assert lane.gateway.sent == sent
+
+    with pytest.raises(EffectPending, match=reason):
+        publisher.publish(status)
+    assert path.read_bytes() == before and path.stat().st_ino == inode
+    assert lane.gateway.sent == sent
 
 
 @pytest.mark.parametrize("recorded", [False, True])

@@ -82,6 +82,7 @@ _DISPATCH_MARKERS = (
 _TARGET_RECEIPT_FIELDS = ("run_id", "pr_number", "head_sha", "base_sha", "merge_base_sha", "controller_code_head")
 _RECEIPT_TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
 _TERMINAL_VERDICTS = {"success": "PASS", "failure": "BLOCK", "error": "FAILED"}
+_JOURNAL_STATES = frozenset({"pending", "done", "reconciled_not_applied"})
 CONTEXT = "deepagents/review"
 TOKEN_PERMISSIONS = {"metadata": "read", "contents": "read", "pull_requests": "read", "statuses": "write"}
 REPOSITORY_ID = 1150335160
@@ -317,8 +318,9 @@ def _load_journal_record(folder: Path, effect: str) -> dict | None:
         return None
     try:
         record = _read(path)
-        if not isinstance(record.get("state"), str):
-            raise ValueError("状态 journal 缺少字符串状态")
+        state = record.get("state")
+        if not isinstance(state, str) or state not in _JOURNAL_STATES:
+            raise ValueError("状态 journal 的 state 无效")
     except (OSError, ValueError, IdentityError) as error:
         raise EffectPending(f"状态 journal 不可读或不是常规文件（{effect}），须人工对账") from error
     return record
@@ -506,11 +508,8 @@ def head_status(locks: Path, repository_id: int, head_sha: str) -> Generator[Hea
 
 
 def latest_status(gateway: RepoGateway, sha: str) -> dict | None:
-    """GitHub 返回最新在前；只在本 App 对该 SHA 写入的同名状态中取首条。"""
-    return next((s for s in gateway.statuses(sha)
-                 if s.get("context") == CONTEXT and isinstance(creator := s.get("creator"), dict)
-                 and creator.get("login") == gateway.bot and creator.get("type") == "Bot"
-                 and s.get("sha", sha) == sha), None)
+    """GitHub 返回最新在前。"""
+    return next((s for s in gateway.statuses(sha) if s.get("context") == CONTEXT), None)
 
 
 def git_environment() -> dict[str, str]:
@@ -836,9 +835,16 @@ class StatusPublisher:
             description += f" reuse={reused_from} p={self.target.patch_id[7:19]}"
         return description
 
+    def _latest_app_status(self) -> dict | None:
+        sha = self.target.head_sha
+        return next((s for s in self.gateway.statuses(sha)
+                     if s.get("context") == CONTEXT and isinstance(creator := s.get("creator"), dict)
+                     and creator.get("login") == self.gateway.bot and creator.get("type") == "Bot"
+                     and s.get("sha", sha) == sha), None)
+
     def _probe_status(self, state: str | None, reused_from: str | None) -> tuple[dict | None, dict | None]:
         sha = self.target.head_sha
-        latest = latest_status(self.gateway, sha)
+        latest = self._latest_app_status()
         if latest is None:
             return None, None
         latest_state, description = latest.get("state"), latest.get("description")

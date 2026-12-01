@@ -66,7 +66,7 @@ FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍
 
 `outcome.json` 的 `worker_digests` 绑定校验实际读取的 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 原始字节 SHA-256；校验与摘要读取只接受常规文件，并使用 `O_NOFOLLOW | O_NONBLOCK`。正常续跑时，当前策略合同不符则记 `STALE`，不派发新审，也不续发未发送的终态。续发、`STALE` 恢复和跨部署迁移均独立扫描 `status-{success,failure,error}` 三种终态 journal。只有一条为 `pending` 或 `done` 时，控制器只读认领，不覆盖远端状态。有多条发送记录、缺少对应的 `outcome.json`，或分级裁决与 journal 冲突时，转人工对账。
 
-终态 journal 缺失时，控制器仍查冻结 head 上的 `deepagents/review` 状态。它先按状态名、冻结 head 和本 App 的 Bot 账号筛选，再取最新一条。同名状态由其他 App 或普通用户发布时，不会遮蔽本 App 的终态。认领终态还须核对本 run 及冻结 base 和 head。状态与描述都匹配时，只读认领，即使 `outcome.json` 没有 `publication`。若远端已有本 run 的不同终态、与本地记录不符，或本地有 `publication` 但读不到对应终态，则转人工对账。发布状态前，控制器持同 head 的状态锁探查远端。即使本地只有 `target.json`，远端已有本 run 的终态也不写回 `pending`、不接管发布权、不派工。续发、`STALE` 恢复、跨部署迁移和直接发布都拒绝认领或覆盖与本地 `reconciled_not_applied` 冲突的终态，保留对账记录并等人工处理。
+终态 journal 缺失时，`StatusPublisher` 仍查冻结 head 上的 `deepagents/review` 状态。认领时先按状态名、冻结 head 和本 App 的 Bot 账号筛选，再取最新一条。同名状态由其他 App 或普通用户发布时，不会遮蔽本 App 的终态。执行器恢复交付时则用 `latest_status()` 查询全来源的最新同名状态，读到 `failure` 即停止交付。认领终态还须核对本 run 及冻结 base 和 head。状态与描述都匹配时，只读认领，即使 `outcome.json` 没有 `publication`。若远端已有本 run 的不同终态、与本地记录不符，或本地有 `publication` 但读不到对应终态，则转人工对账。发布状态前，控制器持同 head 的状态锁探查远端。即使本地只有 `target.json`，远端已有本 run 的终态也不写回 `pending`、不接管发布权、不派工。续发、`STALE` 恢复、跨部署迁移和直接发布都拒绝认领或覆盖与本地 `reconciled_not_applied` 冲突的终态，保留对账记录并等人工处理。
 
 只对未发送或已对账确认未生效的终态重验工蜂证据。跨部署迁移先只读对账，确需重验时才核对发现者派发提示词。重验从已绑定的回执重算裁决，核对 `verdict`、`state`、`graded_round` 和 `worker_digests`；首次汇总证据不符或续发重验不符时降为 `FAILED`、发布 `error` 并省略摘要，恢复重验不符则保留 `STALE`、不补发。
 
@@ -159,7 +159,7 @@ HOST 切换步骤：
 "$VENV/bin/python" -m pilot1742.external_review status --pr <PR号>
 ```
 
-读取 `effects/status-*.json` 时，控制器以非阻塞方式打开文件，只接受常规文件，并核对属主、权限及 JSON 的字符串 `state`。无写端的 FIFO、符号链接和损坏记录均转 `EffectPending`，留待人工对账，不当作未发送。状态写请求结果不明时只读回认领，不自动重发。若终态 journal 记录该状态已发送，`graded_round` 不是 `null` 时必须是 JSON 对象，且其中的 `verdict` 须与 journal 对应的裁决一致。没有发送记录时，不论本地是否有 `publication`，认领本 run 的远端终态前都要核对本地已有的 `state`、有效裁决和 `graded_round.verdict`。当 `verdict` 为 `STALE` 时，有效裁决取 `stale_from_verdict`。冲突时保留原 `outcome.json` 和远端终态，转人工对账。
+读取 `effects/status-*.json` 时，控制器以非阻塞方式打开文件，只接受常规文件，并核对属主和权限。JSON 的 `state` 只接受 `pending`、`done` 或 `reconciled_not_applied`。遇到无效状态、损坏 JSON、FIFO 或符号链接时，控制器保留原文件，抛出 `EffectPending` 并等待人工对账，不重发。状态写请求结果不明时只读回认领，不自动重发。若终态 journal 记录该状态已发送，`graded_round` 不是 `null` 时必须是 JSON 对象，且其中的 `verdict` 须与 journal 对应的裁决一致。没有发送记录时，不论本地是否有 `publication`，认领本 run 的远端终态前都要核对本地已有的 `state`、有效裁决和 `graded_round.verdict`。当 `verdict` 为 `STALE` 时，有效裁决取 `stale_from_verdict`。冲突时保留原 `outcome.json` 和远端终态，转人工对账。
 
 仅当主控已经核实远端未生效，才登记该事实，再原样恢复：
 
