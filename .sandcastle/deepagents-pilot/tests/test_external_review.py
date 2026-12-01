@@ -1391,7 +1391,9 @@ def _second_opinion(lane, env, monkeypatch, verdicts, *, stale=False):
     first = lane.review_pr(1810)
     real = lane.run_reviewers
     def scripted(target, folder):
-        outcomes = [module.ReviewOutcome(m, v, f"s-{m}" if v != "FAILED" else None, f"VERDICT: {v}")
+        finding = json.dumps({"severity": "重要", "location": "changed-0:1", "category": "正确性", "scenario": "测试失效"})
+        outcomes = [module.ReviewOutcome(m, v, f"s-{m}" if v != "FAILED" else None, f"VERDICT: {v}",
+                                         (finding,) if v == "BLOCK" else ())
                     for m, v in zip(MODELS, verdicts, strict=True)]
         if stale:
             _advance_main(lane, env)
@@ -2235,7 +2237,9 @@ LEGACY_POLICY = "external-pr-v1"
 
 
 def _contract(policy, models):
-    return "sha256:" + hashlib.sha256(json.dumps([policy, models, module.PROMPT]).encode()).hexdigest()
+    fields = ([policy, models, module.PROMPT] if policy == LEGACY_POLICY else
+              [policy, models, module.VERIFIER_MODEL, module.PROMPT, module.VERIFIER_PROMPT])
+    return "sha256:" + hashlib.sha256(json.dumps(fields).encode()).hexdigest()
 
 
 def _use_contract(monkeypatch, models, policy):
@@ -2247,7 +2251,7 @@ def _use_contract(monkeypatch, models, policy):
 def test_fallback_pair_is_two_families_under_its_own_contract():
     assert MODELS == ("kimi-k3.1-pro", "claude-opus-5-5")
     assert len({model.split("-")[0] for model in MODELS}) == len(MODELS) == 2
-    assert module.POLICY == "external-pr-v1-kimi" != LEGACY_POLICY
+    assert module.POLICY == "external-pr-v2-verified" != LEGACY_POLICY
     assert module.REVIEW_CONTRACT == _contract(module.POLICY, MODELS) != _contract(LEGACY_POLICY, LEGACY_MODELS)
 
 
@@ -2260,7 +2264,7 @@ def test_pass_under_legacy_contract_is_not_reused_after_switch(lane, env, monkey
     _advance_main(lane, env)
     result = lane.review_pr(1810)
     assert "reused_from" not in result and [r["model"] for r in result["reviews"]] == list(MODELS)
-    assert result["target"]["policy_version"] == "external-pr-v1-kimi"
+    assert result["target"]["policy_version"] == "external-pr-v2-verified"
     assert sorted((lane.state_root / "runs" / "launches").read_text().splitlines()[2:]) == sorted(MODELS)
 
 

@@ -588,6 +588,7 @@ class FrozenFile:
     path: str | None
     evidence: frozenset[str]
     added: frozenset[str]
+    coverage_evidence: frozenset[str] = frozenset()
 
 
 def _split_files(diff: str) -> list[tuple[str, str | None, list[tuple[str, str]]]]:
@@ -631,7 +632,10 @@ class FrozenPatch:
         least = _DISTINCT if any(len(text) >= _DISTINCT for text in changed) else 0
         files = tuple(FrozenFile(header, path,
                                  frozenset({t for _, t in lines if len(t) >= least} if changed else {header}),
-                                 frozenset({t for sign, t in lines if sign == "+" and len(t) >= least}))
+                                 frozenset({t for sign, t in lines if sign == "+" and len(t) >= least}),
+                                 # 单独的短行／元数据文件也要能证明覆盖；不放宽发现者的全局证据门槛。
+                                 frozenset({t for _, t in lines} or {header})
+                                 if not any(len(t) >= least for _, t in lines) else frozenset())
                       for header, path, lines in split)
         return cls(head_sha, merge_base_sha, base_sha, files)
 
@@ -667,11 +671,44 @@ class FrozenPatch:
                 return True
         return False
 
+    def covered_headers(self, output: str, read: _Read = WHOLE_PATCH) -> frozenset[str]:
+        """只计有本文件证据的冻结文件头；一个命令可以只读到部分文件。"""
+        lines = _leading_diff(output) if read.leading else _lines(output)
+        if read.kind == "blobs":
+            by_path = {f.path: f for f in self.files if f.path is not None}
+            if not all(path in by_path for path in read.paths):
+                return frozenset()
+            shown = {_LINE_NUMBER.sub("", raw.strip(), count=1).strip() for raw in lines if not _BREAK.search(raw)}
+            return frozenset(by_path[path].header for path in read.paths if by_path[path].added & shown)
+
+        by_header = {f.header: f for f in self.files}
+        current = None
+        covered = set()
+        for raw in lines:
+            if _BREAK.search(raw):
+                continue
+            if match := _LINE_NUMBER.match(raw.lstrip()):
+                raw = raw.lstrip()[match.end():]
+            if raw.startswith("diff --git "):
+                current = by_header.get(raw)
+            if current is not None:
+                evidence = current.evidence or current.coverage_evidence
+                line = raw.strip()
+                if line in evidence or (line[:1] in ("+", "-") and line[1:].strip() in evidence):
+                    covered.add(current.header)
+        return frozenset(covered)
+
 
 def reads_candidate_patch(command: str, output: str, patch: FrozenPatch) -> bool:
     """命令按 bash 语义会让 git 输出冻结补丁，且记录的输出里真有冻结补丁的内容，出处与命令读的对象一致。"""
     read = _patch_read(command, patch.head_sha, patch.merge_base_sha, patch.base_sha)
     return read is not None and patch.shown_in(output, read)
+
+
+def covered_candidate_files(command: str, output: str, patch: FrozenPatch) -> frozenset[str]:
+    """合法的补丁读取实际覆盖的冻结文件头。"""
+    read = _patch_read(command, patch.head_sha, patch.merge_base_sha, patch.base_sha)
+    return patch.covered_headers(output, read) if read is not None else frozenset()
 
 
 def _patch_read(command: str, head_sha: str, merge_base_sha: str, base_sha: str) -> _Read | None:

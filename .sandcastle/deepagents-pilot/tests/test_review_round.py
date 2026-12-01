@@ -1,0 +1,258 @@
+"""#1928：通过真实宿主入口、隔离监督替身和本地 Git 快照验证单轮裁决。"""
+import json
+from pathlib import Path
+
+import pytest
+from test_external_review import _advance_main, _modes
+from test_external_review import lane as lane  # pytest fixtures
+from test_external_review import vm_trims as vm_trims
+
+from pilot1742 import external_review as review
+from pilot1742.delivery import EffectPending, Stale
+from pilot1742.domain import MODEL_FAMILY
+from pilot1742.patch_read import covered_candidate_files
+from pilot1742.review_policy import PolicyProtocolError
+from pilot1742.review_round import normalize_graded_round
+
+_VERIFIER = "verifier-grok-4.7"
+_DIFF = "git diff --no-ext-diff --no-textconv {merge_base_sha} {head_sha}"
+
+
+def _put(lane, name, value):
+    lane.target(1810, 1)
+    (lane.state_root / "runs" / name).write_text(value)
+
+
+def _finding(severity, line=1):
+    return json.dumps({"severity": severity, "location": f"changed-0:{line}", "category": "正确性",
+                       "scenario": f"失效场景 {line}"}, ensure_ascii=False)
+
+
+def _run_folder(lane, result):
+    return lane.state_root / "runs" / review.ReviewTarget(**result["target"]).key
+
+
+def _launches(lane):
+    return (lane.state_root / "runs" / "launches").read_text().splitlines()
+
+
+def _important(lane):
+    _modes(lane, **{model: "BLOCK" for model in review.MODELS})
+
+
+def _last_commit_only(lane):
+    _put(lane, "fake-verifier-cmd", "git show HEAD")
+    _put(lane, "fake-verifier-stdout", review._git(lane.source, "show", "HEAD").decode())
+
+
+def test_nonblocking_findings_take_fast_path(lane, env):
+    _put(lane, "fake-findings", json.dumps([_finding("细节"), _finding("原本就有", 2)]))
+    result = lane.review_pr(1810)
+    assert (result["verdict"], result["state"], result["verifier"]) == ("PASS", "success", None)
+    assert {f["severity"] for f in result["graded_round"]["non_blocking"]} == {"细节", "原本就有"}
+    assert all(f["sources"] == sorted(review.MODELS) for f in result["graded_round"]["non_blocking"])
+    assert not (_run_folder(lane, result) / _VERIFIER).exists()
+    _advance_main(lane, env)
+    reused = lane.review_pr(1810)
+    assert reused["reused_from"]["run_id"] == result["run_id"]
+    assert reused["verifier"] is None and reused["graded_round"] == result["graded_round"]
+    assert sorted(_launches(lane)) == sorted(review.MODELS)
+
+
+@pytest.mark.parametrize(("judgment", "verdict", "state"), [("不成立", "PASS", "success"), ("成立", "BLOCK", "failure")])
+def test_important_is_deduplicated_and_verified_in_independent_worker(lane, judgment, verdict, state):
+    _important(lane)
+    _put(lane, "fake-verify", json.dumps(judgment))
+    result = lane.review_pr(1810)
+    assert (result["verdict"], result["state"]) == (verdict, state)
+    assert lane.gateway.sent == ["pending", state]
+    assert [r["verdict"] for r in result["reviews"]] == ["BLOCK", "BLOCK"]
+    assert result["verifier"]["verdict"] == "VERIFIED"
+    assert len({r["session_id"] for r in [*result["reviews"], result["verifier"]]}) == 3
+    assert sorted(_launches(lane)[:2]) == sorted(review.MODELS) and _launches(lane)[2:] == [review.VERIFIER_MODEL]
+    folder = _run_folder(lane, result)
+    receipts = [review._read(folder / slot / "receipt.json") for slot in (*review.MODELS, _VERIFIER)]
+    assert len({r["launch_id"] for r in receipts}) == len({r["container_id"] for r in receipts}) == 3
+    assert {Path(r["checkout"]).name for r in receipts} == {*review.MODELS, _VERIFIER}
+    assert not any(Path(r["checkout"]).exists() for r in receipts)
+    graded = result["graded_round"]
+    assert list(graded["verified"]) == ["F1"] and graded["verified"]["F1"]["status"] == judgment
+    assert len(graded["confirmed_important"]) == (verdict == "BLOCK")
+    assert normalize_graded_round(json.loads(json.dumps(graded)), verdict) == graded
+    with pytest.raises(PolicyProtocolError):
+        normalize_graded_round({**graded, "description": "伪造裁决"}, verdict)
+    assert lane.recent_input_tokens() == 333
+
+
+def test_verified_pass_is_not_a_reuse_source(lane, env):
+    _important(lane)
+    _put(lane, "fake-verify", json.dumps("不成立"))
+    assert lane.review_pr(1810)["verdict"] == "PASS"
+    _modes(lane, **{model: "PASS" for model in review.MODELS})
+    _advance_main(lane, env)
+    assert "reused_from" not in lane.review_pr(1810)
+    assert len(_launches(lane)) == 5
+
+
+@pytest.mark.parametrize(("entries", "expected", "reason"), [
+    ({"fake-verifier-max-lines": "8"}, "FAILED", "未完整读取"),
+    ({"fake-verifier-cmd": "git show HEAD"}, "FAILED", "未完整读取"),
+    ({"fake-verifier-cmd": _DIFF + " -- changed-0"}, "FAILED", "未完整读取"),
+    ({"fake-verifier-cmd": _DIFF + " -- changed-0\n" + _DIFF + " -- changed-1"}, "PASS", ""),
+    ({"fake-mode-grok-4.7": "VERIFIED:notool"}, "FAILED", "未完整读取"),
+    ({"fake-mode-grok-4.7": "PASS"}, "FAILED", "VERDICT 不符"),
+    ({"fake-verify": '["不是 JSON"]'}, "FAILED", "JSON"),
+    ({"fake-verify": "[]"}, "FAILED", "缺少核实结论"),
+    ({"fake-verifier-session": review.MODELS[0]}, "FAILED", "session"),
+])
+def test_verifier_coverage_and_protocol(lane, entries, expected, reason):
+    _important(lane)
+    _put(lane, "fake-verify", json.dumps("不成立"))
+    for name, value in entries.items():
+        if value == "git show HEAD":
+            _last_commit_only(lane)
+        else:
+            _put(lane, name, value)
+    result = lane.review_pr(1810)
+    assert result["verdict"] == expected
+    if expected == "FAILED":
+        assert result["state"] == "error" and result["graded_round"] is None
+        assert reason in result["verifier"]["reason"] + result["failure_reason"]
+    else:
+        assert result["state"] == "success"
+
+
+@pytest.mark.parametrize(("mode", "finding"), [
+    ("BLOCK", "任意文本"), ("BLOCK", "[]"), ("PASS", _finding("重要")), ("BLOCK", _finding("细节")),
+    ("BLOCK", "\ud800"),
+])
+def test_invalid_finder_protocol_never_dispatches_verifier(lane, mode, finding):
+    _modes(lane, **{review.MODELS[0]: mode})
+    _put(lane, f"fake-findings-{review.MODELS[0]}", json.dumps([finding]))
+    result = lane.review_pr(1810)
+    assert (result["verdict"], result["state"], result["verifier"]) == ("FAILED", "error", None)
+    assert review.VERIFIER_MODEL not in _launches(lane)
+
+
+def test_shared_finder_session_never_dispatches_verifier(lane, monkeypatch):
+    def duplicate(*_):
+        return [review.ReviewOutcome(m, "BLOCK", "same-session", "VERDICT: BLOCK", (_finding("重要"),))
+                for m in review.MODELS]
+
+    monkeypatch.setattr(lane, "run_reviewers", duplicate)
+    result = lane.review_pr(1810)
+    assert result["state"] == "error" and result["verifier"] is None and "复用" in result["failure_reason"]
+    assert not (lane.state_root / "runs" / "launches").exists()
+
+
+def test_interrupted_attempt_adopts_verifier_without_new_dispatch_or_quota(lane, monkeypatch):
+    _important(lane)
+    real = lane.run_verifier
+
+    def interrupted(*args):
+        real(*args)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(lane, "run_verifier", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        lane.review_pr(1810)
+    launched = _launches(lane)
+    assert launched[-1] == review.VERIFIER_MODEL and len(launched) == 3
+    assert lane.gateway.sent == ["pending"]
+    monkeypatch.setattr(lane, "run_verifier", real)
+    monkeypatch.setenv(review.DAILY_INPUT_CAP_ENV, "1")
+    assert lane.review_pr(1810)["verdict"] == "BLOCK"
+    assert _launches(lane) == launched and lane.gateway.sent == ["pending", "failure"]
+
+
+def test_new_verifier_obeys_quota_after_finders(lane, monkeypatch):
+    _important(lane)
+    real = lane.run_reviewers
+
+    def exhaust(*args):
+        outcomes = real(*args)
+        folder = args[1] / review.MODELS[0] / "receipt.json"
+        review._save(folder, {**review._read(folder), "usage": {"input_tokens": 500, "reported": True}})
+        return outcomes
+
+    monkeypatch.setattr(lane, "run_reviewers", exhaust)
+    monkeypatch.setenv(review.DAILY_INPUT_CAP_ENV, "500")
+    with pytest.raises(EffectPending, match="quota-paused"):
+        lane.review_pr(1810)
+    assert review.VERIFIER_MODEL not in _launches(lane)
+    assert lane.gateway.sent == ["pending"]
+    monkeypatch.setattr(lane, "run_reviewers", real)
+    monkeypatch.setenv(review.DAILY_INPUT_CAP_ENV, "1000")
+    assert lane.review_pr(1810)["verdict"] == "BLOCK"
+    assert lane.recent_input_tokens() == 833
+
+
+def _publish_stale(lane, monkeypatch):
+    with monkeypatch.context() as scoped:
+        def drift(*_):
+            raise Stale("发布前漂移")
+        scoped.setattr(lane, "_publish_final", drift)
+        stale = lane.review_pr(1810)
+    assert stale["verdict"] == "STALE" and lane.gateway.sent == ["pending"]
+    return stale
+
+
+@pytest.mark.parametrize(("judgment", "expected", "state"), [
+    ("不成立", "PASS", "success"), ("成立", "BLOCK", "failure"), (None, "FAILED", "error"),
+])
+def test_stale_revalidates_all_receipts_and_republishes_same_decision(lane, monkeypatch, judgment, expected, state):
+    _important(lane)
+    if judgment is None:
+        _last_commit_only(lane)  # 原裁决就因覆盖不完整而失败，可以恢复 error。
+    else:
+        _put(lane, "fake-verify", json.dumps(judgment))
+    stale = _publish_stale(lane, monkeypatch)
+    launched = _launches(lane)
+    assert stale["stale_from_verdict"] == expected
+    recovered = lane.review_pr(1810)
+    assert recovered["verdict"] == expected and recovered["graded_round"] == stale["graded_round"]
+    assert recovered["publication"]["state"] == state and "recovered_from_stale" in recovered
+    assert _launches(lane) == launched and lane.gateway.sent == ["pending", state]
+
+
+@pytest.mark.parametrize("tamper", ["coverage", "prompt", "missing", "graded"])
+def test_stale_refuses_changed_verifier_evidence(lane, monkeypatch, tamper):
+    _important(lane)
+    stale = _publish_stale(lane, monkeypatch)
+    folder = _run_folder(lane, stale)
+    if tamper == "coverage":
+        log = folder / _VERIFIER / "events.jsonl"
+        events = [json.loads(line) for line in log.read_text().splitlines()]
+        item = events[1]["item"]
+        item["aggregated_output"] = item["aggregated_output"].split("diff --git a/changed-1", 1)[0]
+        log.write_text("\n".join(json.dumps(event) for event in events) + "\n")
+    elif tamper == "prompt":
+        launch = folder / _VERIFIER / "launch.json"
+        review._save(launch, {**review._read(launch), "prompt": "并非本轮候选"})
+    elif tamper == "missing":
+        (folder / _VERIFIER / "receipt.json").unlink()
+    else:
+        stale["graded_round"]["description"] = "与实际裁决不一致"
+        review._save(folder / "outcome.json", stale)
+    recovered = lane.review_pr(1810)
+    assert recovered["verdict"] == "STALE" and "recovery_refused" in recovered
+    assert lane.gateway.sent == ["pending"]
+
+
+def test_verifier_uses_different_family_and_a_readable_standalone_diff(lane, monkeypatch):
+    _important(lane)
+    assert MODEL_FAMILY[review.VERIFIER_MODEL] == "xai"
+    assert MODEL_FAMILY[review.VERIFIER_MODEL] not in {MODEL_FAMILY[m] for m in review.MODELS}
+    monkeypatch.setitem(MODEL_FAMILY, review.VERIFIER_MODEL, MODEL_FAMILY[review.MODELS[0]])
+    result = lane.review_pr(1810)
+    assert result["state"] == "error" and "异家族" in result["verifier"]["reason"]
+    assert review.VERIFIER_MODEL not in _launches(lane)
+    target = review.ReviewTarget(**result["target"])
+    patch = review.frozen_patch(lane.source, target)
+    command = _DIFF.format(**result["target"])
+    for template in (review.PROMPT, review.VERIFIER_PROMPT):
+        prompt = template.format(pr=1810, base=target.base_sha, merge_base=target.merge_base_sha,
+                                 head=target.head_sha, names="[]", candidates_json="[]")
+        assert "先单独执行一条命令 " + command in prompt and "不要接 &&、;、|" in prompt
+        stdout = review._git(lane.source, *command.split()[1:]).decode()
+        assert covered_candidate_files(command, stdout, patch) == {f.header for f in patch.files}

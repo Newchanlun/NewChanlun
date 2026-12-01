@@ -18,7 +18,15 @@ export PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot
 
 审阅冻结 base、head 和 merge-base，范围为 `merge_base..head` 的完整修改，不只审最后一次提交。对象必须已在当前 controller 的本地对象库；缺失时返回 `needs_source_sync`，由原 owner 按其既有同步授权补齐。入口和 reviewer 都不 fetch。
 
-两位 reviewer 固定请求 `external_review.MODELS` 中的两个模型（常规为 `gpt-6.1-sol`、`claude-opus-5-5`；当前是下节的临时组合 `kimi-k3.1-pro`、`claude-opus-5-5`），各自独立 checkout、进程和新 session，不要求作者自报模型。模型字段记录 launcher 所选路由；实际上游模型身份仍须由独立路由证据确认。
+## 单轮分级与核实（#1928 Slice 3A）
+
+两位发现者仍由 `MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")` 指定。它们各自在独立 checkout、进程和 session 中按闭集 JSON 协议报告 `重要`（本 PR 引入的实质缺陷）、`细节` 或 `原本就有`。宿主合并去重并分配发现编号；没有重要发现时直接发 `PASS`（`success`），不启动核实器。
+
+有重要发现时才在 `verifier-grok-4.7` 槽启动 `VERIFIER_MODEL = "grok-4.7"`（xai 家族），使用独立 checkout、只读 Docker 容器和新 session。核实器逐条给出 `成立` 或 `不成立`。宿主只承认成功命令日志里的冻结补丁证据：每个改动文件都须有本文件的证据；只读末次提交或输出被截断时，漏掉任何文件都会拒绝核实结论。输出过长时可分文件另跑冻结范围的 diff，多条命令的覆盖合并计算。只有核实成立的重要发现发 `BLOCK`（`failure`）；失效回执、协议违规、缺覆盖或 session 重复发 `FAILED`（`error`）。
+
+`outcome.json` 保存 `reviews`、`verifier` 和 `graded_round`。同一 attempt 中断后收养已派发的工蜂；恢复已记为 `STALE` 的裁决时，重验已有回执和单轮明细，匹配才补发原状态（包括 `error`）。沿用只认没有重要候选、没启动核实器的真实双 PASS，即使重要候选被核实为不成立也不作沿用来源。
+
+`review_sweep` 仍调用同一个 `review-pr`，部署准入后同步生效；发现者预检与 App 权限不变，App 仍只用 `statuses:write` 写状态。跨轮历史、增量 diff 和第 4 轮收敛止损留给 Slice 3B；PR 评论与巡检增强留给 Slice 4。
 
 ## 指定 Docker context
 
@@ -34,11 +42,9 @@ Python 控制器通过 `REVIEW_WORKER_ENV` 向宿主准入和监督进程透传 
 
 ## Codex 额度耗尽时的临时组合
 
-触发条件：CLIProxy 的 Codex/OpenAI 上游没有可用额度，`gpt-6.1-sol` 请求全部失败（2026-11-07 实测 401，唯一账号额度为 0，reset_at=2026-11-11T01:00Z），此时任何新审都无法得到两份 PASS。
+CLIProxy 的 Codex/OpenAI 上游额度用尽后（2026-11-07 实测 `gpt-6.1-sol` 返回 401），发现者临时改用 Kimi + Opus，分别属 moonshot 与 anthropic 家族。`kimi-k3.1-pro` 经同一个 CLIProxyLocal 走 OAuth 直连，CLIProxy 在国内 `kimi@api.kimi.com` 与国际 `kimi-ai@api.kimi.ai` 两个上游间切换，预检两者都认。模型字段记录所选路由；实际上游身份仍须由独立路由证据确认。
 
-临时组合是 `MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")`、`POLICY = "external-pr-v1-kimi"`。两位仍属不同家族（moonshot 与 anthropic），仍要两份 PASS 才发 success。`kimi-k3.1-pro` 经同一个 CLIProxyLocal 走 OAuth 直连，CLIProxy 在国内 `kimi@api.kimi.com` 与国际 `kimi-ai@api.kimi.ai` 两个上游间切换，预检两者都认。
-
-POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不能沿用，旧组合的 STALE 也不能 `migrate-stale`，都须在新组合下重审。旧 run 里已退役 reviewer 留下的派发与 BLOCK 证据仍计入完结与否决判断：控制器按 run 目录里实有的 worker 读，不只读当前 `MODELS`。
+当前策略为 `external-pr-v2-verified`，与三个模型和两套提示词共同组成 `REVIEW_CONTRACT`。合同变化后，旧 PASS 不能沿用，旧合同的 STALE 不能 `migrate-stale`，须新审。旧 run 里实有 worker 留下的派发与 BLOCK 证据仍计入完结和沿用否决判断。
 
 kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「我先读 diff」）当成终答，零工具调用就结束回合；PR #1966 上实测带 schema 3/3 零调用，不带 schema、提示词要求只输出 JSON 时 3/3 执行 9–17 条只读命令并给出可解析的结论。名单统一在 `../codex-child.ts` 的 `PROMPT_JSON_MODELS`（`external-review-worker.mts` 保留再导出），包含 `kimi-k3.1-pro` 和 `grok-4.7`。对表内模型，宿主和 Boat 工蜂在提示词末尾追加 `workerOutputInstruction`，独审监督追加 `PROMPT_JSON_INSTRUCTION`；独审回执的 `output_contract` 记 `prompt` 或 `schema`。opus 照旧带 schema。最终消息若整段恰好是一个 ```json（或无语言标注）围栏，先剥掉围栏再解析，TS（`unwrapJsonFence`）与 Python（`unwrap_json_fence`）同一规则；围栏外有其他文字、有多个围栏或 text 不是字符串，仍记 FAILED（fail closed）。
 
@@ -46,7 +52,7 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 到期条件：Codex 上游恢复（`gpt-6.1-sol` 预检的 `route` 与 `roundtrip` 都通过）后换回常规组合。改这三处，保持一致（测试核对）：
 
-- `pilot1742/external_review.py`：`MODELS = ("gpt-6.1-sol", "claude-opus-5-5")`、`POLICY = "external-pr-v1"`；
+- `pilot1742/external_review.py`：`MODELS = ("gpt-6.1-sol", "claude-opus-5-5")`，保留分级核实策略；
 - `review_preflight.py`：`MODELS` 同上；
 - `../codex-child.ts`：`EXTERNAL_REVIEW_MODELS = ["gpt-6.1-sol", "claude-opus-5-5"]`。
 
@@ -142,21 +148,21 @@ HOST 切换步骤：
 
 ## 查证据
 
-固定宿主状态根为 `/Volumes/AgentStorage/issue1742-deepagents-pilot-20261027/external-review`。每个 `runs/<运行键>/` 保存：
+固定宿主状态根为 `/Volumes/AgentStorage/issue1742-deepagents-pilot-20261027/external-review`。每个 `runs/<运行键>/` 保存（`<slot>` 为发现者模型名或 `verifier-grok-4.7`）：
 
 | 文件 | 用途 |
 |---|---|
 | `target.json` | 冻结 PR 身份、SHA、attempt、controller head、注册顺序 |
-| `<model>/prepare.json`、`launch.json`、`process.json` | 宿主 checkout 所有权、派工意图与进程 |
-| `<model>/checkout-cleanup.json` | checkout 已回收或因活动与容器状态不明而保留 |
-| `<model>/supervisor.json`、`receipt.json` | 监督阶段、容器、物理隔离探针及终态 |
-| `<model>/events.jsonl`、`session.jsonl` | 实际 stdout 事件与独立 session 日志 |
-| `<model>/supervisor.log`、`stderr.log` | 宿主入口和模型诊断；SDK 异常仅记类别与阶段 |
-| `outcome.json`、`effects/*.json` | 双审结论与状态写入、读回、对账证据 |
-| `<model>/vm-trim.json` | 监督删卷后对 VM 跑 fstrim 的结果（trimmed / throttled / busy / skipped / failed），不进回执 |
+| `<slot>/prepare.json`、`launch.json`、`process.json` | 宿主 checkout 所有权、派工意图与进程 |
+| `<slot>/checkout-cleanup.json` | checkout 已回收或因活动与容器状态不明而保留 |
+| `<slot>/supervisor.json`、`receipt.json` | 监督阶段、容器、物理隔离探针及终态 |
+| `<slot>/events.jsonl`、`session.jsonl` | 实际 stdout 事件与独立 session 日志 |
+| `<slot>/supervisor.log`、`stderr.log` | 宿主入口和模型诊断；SDK 异常仅记类别与阶段 |
+| `outcome.json`、`effects/*.json` | 分级裁决与状态写入、读回、对账证据 |
+| `<slot>/vm-trim.json` | 监督删卷后对 VM 跑 fstrim 的结果（trimmed / throttled / busy / skipped / failed），不进回执 |
 | `volume-reaper.jsonl`（state_root 下） | 派发前回收孤儿审阅卷与容器的记录；删了卷时含一行 `vm_trim` |
 
-无凭据 detached checkout 位于外盘 `/Volumes/AgentStorage/issue1742-deepagents-pilot-20261027/checkouts/external-review/<run-id>/<model>`。每份对象库只保存 base、head、merge-base 的源码树及祖先 commit 元数据，不带无关历史版本的树和 blob。`git merge-base`、完整 PR diff、三端源码和提交元数据可用。其它历史提交的源码不在快照内。Git config、hooks、alternates 和凭据不从源仓复制。
+无凭据 detached checkout 位于外盘 `/Volumes/AgentStorage/issue1742-deepagents-pilot-20261027/checkouts/external-review/<run-id>/<slot>`。每份对象库只保存 base、head、merge-base 的源码树及祖先 commit 元数据，不带无关历史版本的树和 blob。`git merge-base`、完整 PR diff、三端源码和提交元数据可用。其它历史提交的源码不在快照内。Git config、hooks、alternates 和凭据不从源仓复制。
 
 登记 attempt（以有效的 `target.json` 是否存在为准，不以目录是否存在为准，目录建好但 target.json 未写时中断也要重新准入）之前先做总准入：单份快照需要导入对象未压缩大小、head 文件大小再加 256 MiB 余量，乘以 reviewer 数（目前是 2，按并发同时存在两份计算），与 checkout_root 所在卷的可用空间比较。不够就不登记 attempt、不写任何状态，报出总需求、单份需求和可用字节数。能沿用旧 PASS 时不建快照，跳过准入，并把「登记时判定可沿用」记进 target.json 的 `reuse_planned`；派发时只在它为真时才考虑沿用，届时若已不能沿用就先补做总准入再双审。每位 reviewer 在 prepare 前仍按单份需求复查一次，模型启动前再核对 256 MiB 余量，防止排队期间空间被占用；复查不通过时明确失败，不启动模型。审阅卷占的是 VM 磁盘（Colima 的 `/var/lib/docker`，在 macOS 系统盘的稀疏镜像上），不是 AgentStorage：监督建卷前在一次性容器里读 VM 磁盘可用空间，不够「宿主 checkout 大小 + 2 GiB」（`VM_SPACE_RESERVE`）就不建卷、不启动模型，回执记失败。并发的监督（同一 run 的两位 reviewer、别的 PR 的 run）从读 df 到灌完卷持有同一把跨进程锁（`<checkout_root>/.vm-volume-admission.lock` 上的内核 `flock`，由监督起的一个 `python3` 子进程持有；放锁就是结束这个子进程，监督被 SIGKILL 时管道断开、子进程退出，内核随之释放锁；锁文件从不删除，没有陈旧锁接管），后来者读到的可用空间已扣掉前者的卷，不会两份都按同一个余量通过。
 
@@ -196,7 +202,8 @@ App token 只申请 metadata/read、contents/read、pull_requests/read、statuse
 
 ```sh
 PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot \
-  "$VENV/bin/python" -m pytest -q .sandcastle/deepagents-pilot/tests/test_external_review.py
+  "$VENV/bin/python" -m pytest -q \
+  .sandcastle/deepagents-pilot/tests/test_{patch_read,review_policy,review_round,external_review,review_sweep,review_quota,review_preflight}.py
 node_modules/.bin/tsx --test .sandcastle/external-review-worker.test.mts .sandcastle/codex-route.test.mts
 npm run typecheck
 ```
