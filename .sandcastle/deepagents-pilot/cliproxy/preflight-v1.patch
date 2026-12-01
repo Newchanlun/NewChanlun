@@ -8387,7 +8387,7 @@ index dff03be..158e564 100644
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, false, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/handlers_interceptors.go b/sdk/api/handlers/handlers_interceptors.go
-index 16203c4..419d52d 100644
+index 16203c4..2ff818a 100644
 --- a/sdk/api/handlers/handlers_interceptors.go
 +++ b/sdk/api/handlers/handlers_interceptors.go
 @@ -2,8 +2,10 @@ package handlers
@@ -8401,7 +8401,7 @@ index 16203c4..419d52d 100644
  	"strings"
  	"sync"
  	"time"
-@@ -109,20 +111,122 @@ func webSocketResponseObserversEnabled(host PluginInterceptorHost) bool {
+@@ -109,20 +111,129 @@ func webSocketResponseObserversEnabled(host PluginInterceptorHost) bool {
  }
  
  type requestLifecycleTracker struct {
@@ -8418,6 +8418,13 @@ index 16203c4..419d52d 100644
 +	preflightGuard func() bool
 +}
 +
++func isComparableHostValue(v any) bool {
++	if v == nil {
++		return true
++	}
++	return reflect.ValueOf(v).Comparable()
++}
++
 +func sameComparableHost(a, b any) bool {
 +	if a == nil && b == nil {
 +		return true
@@ -8425,11 +8432,11 @@ index 16203c4..419d52d 100644
 +	if a == nil || b == nil {
 +		return false
 +	}
-+	ta, tb := reflect.TypeOf(a), reflect.TypeOf(b)
-+	if ta != tb || !ta.Comparable() {
++	va, vb := reflect.ValueOf(a), reflect.ValueOf(b)
++	if va.Type() != vb.Type() || !va.Comparable() || !vb.Comparable() {
 +		return false
 +	}
-+	return a == b
++	return va.Equal(vb)
 +}
 +
 +func (h *BaseAPIHandler) snapshotPreflightPluginHosts() (PluginInterceptorHost, uint64, PluginModelRouterHost, uint64) {
@@ -8464,7 +8471,7 @@ index 16203c4..419d52d 100644
 +	var interceptorGuard func() bool
 +	interceptorComparable := true
 +	if initialInterceptor != nil {
-+		if !reflect.TypeOf(initialInterceptor).Comparable() {
++		if !isComparableHostValue(initialInterceptor) {
 +			interceptorComparable = false
 +			c.Taint()
 +		} else if safe, ok := initialInterceptor.(interface{ PreflightEvidenceGuard() func() bool }); ok {
@@ -8479,7 +8486,7 @@ index 16203c4..419d52d 100644
 +	var routerGuard func() bool
 +	routerComparable := true
 +	if initialRouter != nil {
-+		if !reflect.TypeOf(initialRouter).Comparable() {
++		if !isComparableHostValue(initialRouter) {
 +			routerComparable = false
 +			c.Taint()
 +		} else if safe, ok := initialRouter.(interface{ PreflightEvidenceGuard() func() bool }); ok {
@@ -8532,7 +8539,7 @@ index 16203c4..419d52d 100644
  		completion: pluginapi.RequestCompletion{
  			RequestID:      requestID,
  			TraceID:        traceID,
-@@ -152,6 +256,13 @@ func (t *requestLifecycleTracker) complete(outcome pluginapi.RequestCompletionOu
+@@ -152,6 +263,13 @@ func (t *requestLifecycleTracker) complete(outcome pluginapi.RequestCompletionOu
  		completion.Outcome = outcome
  		completion.StatusCode = statusCode
  		completion.CompletedAt = time.Now()
@@ -8547,7 +8554,7 @@ index 16203c4..419d52d 100644
  			completion.Error = err.Error()
  		}
 diff --git a/sdk/api/handlers/handlers_model_router_test.go b/sdk/api/handlers/handlers_model_router_test.go
-index 9c8d01a..1b5c683 100644
+index 9c8d01a..dfd405e 100644
 --- a/sdk/api/handlers/handlers_model_router_test.go
 +++ b/sdk/api/handlers/handlers_model_router_test.go
 @@ -2,10 +2,13 @@ package handlers
@@ -8572,7 +8579,7 @@ index 9c8d01a..1b5c683 100644
  	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
  )
  
-@@ -860,3 +864,236 @@ func TestQueryFromContextNilURLDoesNotPanic(t *testing.T) {
+@@ -860,3 +864,282 @@ func TestQueryFromContextNilURLDoesNotPanic(t *testing.T) {
  		t.Fatalf("queryFromContext() = %#v, want nil when URL is nil", got)
  	}
  }
@@ -8792,6 +8799,36 @@ index 9c8d01a..1b5c683 100644
 +	if st := preflightreceipt.SealReview(root, l4, session); st != preflightreceipt.SealRejected {
 +		t.Fatalf("SealReview after non-comparable host = %v, want SealRejected", st)
 +	}
++	// Sol P2 #1 + Astra P2 #1 (PR #2280 R193): A value-receiver plugin host whose static type is
++	// comparable (contains an interface field `any`) but dynamically holds a slice or map MUST NOT
++	// panic in isComparableHostValue / sameComparableHost / bindPreflightPluginGuard; it must return 503 and taint.
++	for idx, tc := range []struct {
++		name string
++		host PluginModelRouterHost
++		lid  string
++	}{
++		{"iface_slice", interfaceFieldValueRouterHost{meta: []string{"uncomparable"}}, "review-99991112-2222-4333-8444-555555555505"},
++		{"iface_map", interfaceFieldValueRouterHost{meta: map[string]int{"k": 1}}, "review-99991112-2222-4333-8444-555555555506"},
++	} {
++		if sameComparableHost(tc.host, tc.host) {
++			t.Fatalf("%s (%d): sameComparableHost returned true for dynamic uncomparable value", tc.name, idx)
++		}
++		hx := NewBaseAPIHandlers(&sdkconfig.SDKConfig{}, nil)
++		hx.SetModelRouterHost(tc.host)
++		ctxX, cX, err := preflightreceipt.BeginReview(context.Background(), root, tc.lid, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		_, _, errChanX := hx.ExecuteStreamWithAuthManager(ctxX, "openai-response", "gpt-6.2-sol", []byte(`{"model":"gpt-6.2-sol","stream":true}`), "")
++		errMsgX := <-errChanX
++		cX.HandlerDone(false)
++		if errMsgX == nil || errMsgX.StatusCode != http.StatusServiceUnavailable {
++			t.Fatalf("%s errMsg = %+v, want 503 without panic", tc.name, errMsgX)
++		}
++		if st := preflightreceipt.SealReview(root, tc.lid, session); st != preflightreceipt.SealRejected {
++			t.Fatalf("%s SealReview = %v, want SealRejected", tc.name, st)
++		}
++	}
 +}
 +
 +type nonComparableValueRouterHost struct {
@@ -8807,6 +8844,22 @@ index 9c8d01a..1b5c683 100644
 +}
 +
 +func (nonComparableValueRouterHost) PreflightEvidenceGuard() func() bool {
++	return func() bool { return true }
++}
++
++type interfaceFieldValueRouterHost struct {
++	meta any
++}
++
++func (interfaceFieldValueRouterHost) RouteModel(context.Context, pluginapi.ModelRouteRequest) (pluginapi.ModelRouteResponse, bool) {
++	return pluginapi.ModelRouteResponse{}, false
++}
++
++func (interfaceFieldValueRouterHost) HasModelRouters() bool {
++	return false
++}
++
++func (interfaceFieldValueRouterHost) PreflightEvidenceGuard() func() bool {
 +	return func() bool { return true }
 +}
 diff --git a/sdk/api/handlers/handlers_routing.go b/sdk/api/handlers/handlers_routing.go
@@ -13393,10 +13446,10 @@ index 0000000..599eff2
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..c960238 100644
+index e69de29..f0478b5 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20925 @@
+@@ -0,0 +1,20901 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13676,30 +13729,28 @@ index e69de29..c960238 100644
 +	if r == nil || r.entry == nil {
 +		return
 +	}
-+	if ctx != nil {
-+		if _, hasDeadline := ctx.Deadline(); hasDeadline {
-+			if r.entry.mu.LockContext(ctx) {
-+				if r.entry.sealed {
-+					r.entry.mu.Unlock()
-+					return
-+				}
-+				r.entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
-+				r.entry.tainted = true
-+				needAsync := !r.entry.taintedPersisted && !r.entry.foreignDisk
-+				if needAsync {
-+					r.entry.requestPendingTaint()
-+				} else {
-+					r.entry.taintAndPersistLocked()
-+				}
++	if ctx != nil && ctx.Done() != nil {
++		if r.entry.mu.LockContext(ctx) {
++			if r.entry.sealed {
 +				r.entry.mu.Unlock()
-+				if needAsync {
-+					recordEntryFailureNonBlocking(r.entry, 0, true)
-+				}
 +				return
 +			}
-+			recordEntryFailureNonBlocking(r.entry, 0, true)
++			r.entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
++			r.entry.tainted = true
++			needAsync := !r.entry.taintedPersisted && !r.entry.foreignDisk
++			if needAsync {
++				r.entry.requestPendingTaint()
++			} else {
++				r.entry.taintAndPersistLocked()
++			}
++			r.entry.mu.Unlock()
++			if needAsync {
++				recordEntryFailureNonBlocking(r.entry, 0, true)
++			}
 +			return
 +		}
++		recordEntryFailureNonBlocking(r.entry, 0, true)
++		return
 +	}
 +	r.entry.mu.Lock()
 +	r.entry.taintAndPersistLocked()
@@ -14298,7 +14349,7 @@ index e69de29..c960238 100644
 +	if ctx.Err() != nil {
 +		return false
 +	}
-+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
++	if ctx.Done() == nil {
 +		return diskTaintRootHealthyFn(root)
 +	}
 +	select {
@@ -14828,14 +14879,8 @@ index e69de29..c960238 100644
 +	if ctx == nil {
 +		ctx = context.Background()
 +	}
-+	hasTurnDeadline := false
-+	if turnCtx != nil {
-+		_, hasTurnDeadline = turnCtx.Deadline()
-+	}
-+	hasCtxDeadline := false
-+	if _, ok := ctx.Deadline(); ok {
-+		hasCtxDeadline = true
-+	}
++	hasTurnCancel := turnCtx != nil && turnCtx.Done() != nil
++	hasCtxCancel := ctx.Done() != nil
 +	startCtx := ctx
 +	var cancels []func()
 +	if turnCtx != nil && turnCtx != ctx {
@@ -14857,7 +14902,7 @@ index e69de29..c960238 100644
 +			cancels[i]()
 +		}
 +	}
-+	return startCtx, cleanup, hasTurnDeadline || hasCtxDeadline
++	return startCtx, cleanup, hasTurnCancel || hasCtxCancel
 +}
 +
 +// BeginPendingReviewContext enforces the global 32-slot concurrency cap and records overload
@@ -25566,7 +25611,7 @@ index e69de29..c960238 100644
 +					continue
 +				}
 +				bState := bucketStateFor(true)
-+				d, _ := reclaimBucketWithBatches(rootLease.dir, candRoot, candNames, true, 1, 0, bState)
++				d, _ := reclaimBucketSlice(rootLease.dir, candRoot, candNames, true, 1, 0, bState)
 +				rootLease.Close()
 +				reclaimed += d
 +				if reclaimed > 0 {
@@ -25800,7 +25845,7 @@ index e69de29..c960238 100644
 +	if ctx == nil {
 +		ctx = context.Background()
 +	}
-+	_, hasDeadline := ctx.Deadline()
++	hasDeadline := ctx.Done() != nil
 +	if !entry.mu.LockContext(ctx) {
 +		failAndReleaseReservationEntryNonBlocking(entry, turnSeq, pendingTainted, pendingFailedSeq, false)
 +		return nil, ErrUnavailable
@@ -26190,7 +26235,7 @@ index e69de29..c960238 100644
 +	if ctx != nil {
 +		if ctx.Err() != nil {
 +			acquired = reviewMu.TryLock()
-+		} else if _, hasDeadline := ctx.Deadline(); hasDeadline {
++		} else if ctx.Done() != nil {
 +			acquired = reviewMu.LockContext(ctx)
 +		} else {
 +			reviewMu.Lock()
@@ -26288,7 +26333,7 @@ index e69de29..c960238 100644
 +	}
 +	var entry *reviewEntry
 +	var err error
-+	if _, hasDeadline := ctx.Deadline(); hasDeadline {
++	if ctx.Done() != nil {
 +		select {
 +		case initialPersistSem <- struct{}{}:
 +		default:
@@ -27030,13 +27075,13 @@ index e69de29..c960238 100644
 +			if needFD {
 +				wantFDs = 1
 +			}
-+			d, f := reclaimBucketWithBatches(rootLease.dir, root, bindingNames, true, 1, wantFDs, bState)
++			d, f := reclaimBucketSlice(rootLease.dir, root, bindingNames, true, 1, wantFDs, bState)
 +			reclaimedDirs += d
 +			releasedFDs += f
 +		}
 +	}
 +	if needFD && releasedFDs == 0 {
-+		d, f := reclaimBucketWithBatches(rootLease.dir, root, filtered, true, 0, 1, bState)
++		d, f := reclaimBucketSlice(rootLease.dir, root, filtered, true, 0, 1, bState)
 +		reclaimedDirs += d
 +		releasedFDs += f
 +	}
@@ -27910,7 +27955,7 @@ index e69de29..c960238 100644
 +		turnSeq = reviewTurnSeqGen
 +		reviewMu.Unlock()
 +	}
-+	_, hasDeadline := ctx.Deadline()
++	hasDeadline := ctx.Done() != nil
 +	now := time.Now()
 +	expectedRoute := "codex:" + requestedModel + "@chatgpt.com"
 +	if !entry.mu.LockContext(ctx) {
@@ -28091,10 +28136,7 @@ index e69de29..c960238 100644
 +	c.invalid = true
 +	c.signalSettledLocked()
 +	entry := c.review
-+	hasDeadline := false
-+	if c.turnCtx != nil {
-+		_, hasDeadline = c.turnCtx.Deadline()
-+	}
++	hasDeadline := c.turnCtx != nil && c.turnCtx.Done() != nil
 +	if entry != nil && !hasDeadline {
 +		acquireReview(entry)
 +	}
@@ -31284,47 +31326,19 @@ index e69de29..c960238 100644
 +	return true
 +}
 +
-+// reclaimBucketWithBatches runs reclaimExpiredBucketEntries in bounded maxReclaimInspectPerCall
-+// slices WITHOUT holding state.mu (serializing only state.scanMu per slice) so concurrent bucket
-+// reservations never stall behind full-bucket scans while a capped bucket still reaches expired
-+// entries beyond the first 64-entry slice within a single admission attempt.
-+func reclaimBucketWithBatches(rootHandle *os.Root, root string, names []string, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState) (int, int) {
++// reclaimBucketSlice runs a SINGLE bounded maxReclaimInspectPerCall (64) slice of
++// reclaimExpiredBucketEntries WITHOUT holding state.mu (serializing only state.scanMu)
++// so no single admission or seal call ever exceeds the 64-entry per-call inspection budget;
++// state.cursor advances across calls so subsequent requests continue from the next slice.
++func reclaimBucketSlice(rootHandle *os.Root, root string, names []string, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState) (int, int) {
 +	if (needDirs <= 0 && needFDs <= 0) || rootHandle == nil || len(names) == 0 {
 +		return 0, 0
 +	}
-+	maxBatches := (len(names) + maxReclaimInspectPerCall - 1) / maxReclaimInspectPerCall
-+	if maxBatches < 1 {
-+		maxBatches = 1
++	if state != nil {
++		state.scanMu.Lock()
++		defer state.scanMu.Unlock()
 +	}
-+	totalDirs := 0
-+	totalFDs := 0
-+	remDirs := needDirs
-+	remFDs := needFDs
-+	for batch := 0; batch < maxBatches && (remDirs > 0 || remFDs > 0); batch++ {
-+		var d, f int
-+		if state != nil {
-+			state.scanMu.Lock()
-+			d, f = reclaimExpiredBucketEntries(rootHandle, root, names, reviewBucket, remDirs, remFDs, state)
-+			state.scanMu.Unlock()
-+		} else {
-+			d, f = reclaimExpiredBucketEntries(rootHandle, root, names, reviewBucket, remDirs, remFDs, nil)
-+		}
-+		totalDirs += d
-+		totalFDs += f
-+		if d > 0 {
-+			remDirs -= d
-+			if remDirs < 0 {
-+				remDirs = 0
-+			}
-+		}
-+		if f > 0 {
-+			remFDs -= f
-+			if remFDs < 0 {
-+				remFDs = 0
-+			}
-+		}
-+	}
-+	return totalDirs, totalFDs
++	return reclaimExpiredBucketEntries(rootHandle, root, names, reviewBucket, needDirs, needFDs, state)
 +}
 +
 +func reclaimExpiredBucketEntries(rootHandle *os.Root, root string, names []string, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState) (int, int) {
@@ -31778,12 +31792,27 @@ index e69de29..c960238 100644
 +	if existingCount >= capLimit {
 +		diskNeed = existingCount - capLimit + 1
 +	}
++	ranReclaim := false
 +	if diskNeed > 0 || fdNeed > 0 {
++		ranReclaim = true
 +		snapshotNames := names
 +		bState.mu.Unlock()
 +		sweepOrphanStagingInRootWithMode(rootHandle, root, name, false, false)
-+		reclaimBucketWithBatches(rootHandle, root, snapshotNames, reviewBucket, diskNeed, fdNeed, bState)
++		reclaimBucketSlice(rootHandle, root, snapshotNames, reviewBucket, diskNeed, fdNeed, bState)
 +		bState.mu.Lock()
++	} else if capLimit >= 2*maxReclaimInspectPerCall && existingCount >= capLimit-maxReclaimInspectPerCall && bState.scanMu.TryLock() {
++		// Proactive pre-cap incremental reclaim: when approaching bucket capacity (within 64 slots
++		// of capLimit), advance ONE bounded 64-entry rotating slice outside bState.mu so expired
++		// entries are swept incrementally before the bucket hits cap without ever exceeding the
++		// single-admission 64-entry inspection budget.
++		ranReclaim = true
++		snapshotNames := names
++		bState.mu.Unlock()
++		reclaimExpiredBucketEntries(rootHandle, root, snapshotNames, reviewBucket, 1, 0, bState)
++		bState.scanMu.Unlock()
++		bState.mu.Lock()
++	}
++	if ranReclaim {
 +		_, statErr3 := rootHandle.Lstat(name)
 +		if statErr3 == nil {
 +			bState.mu.Unlock()
@@ -34323,10 +34352,10 @@ index e69de29..c960238 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..cd22a9f 100644
+index e69de29..2939e44 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,29300 @@
+@@ -0,0 +1,29455 @@
 +package preflightreceipt
 +
 +import (
@@ -62889,15 +62918,19 @@ index e69de29..cd22a9f 100644
 +		syncDirFn = oldSync
 +	}
 +
-+	// 4. Sol R189 P2: When the review disk bucket is at cap (141) with 140 fresh dirs and 1 expired
-+	//    dir at index 130 (strictly past the first two 64-entry batches), a single ReserveReview call
-+	//    MUST succeed on attempt 1 without failing 503.
++	// 4. Sol R189 P2 + Astra R193 P2 #3:
++	//    (a) Proactive pre-cap incremental sweep: when approaching cap (cap=144, 141 existing dirs
++	//        with 1 expired dir at index 130), 3 consecutive normal ReserveReview calls each inspect
++	//        <= 64 entries and reclaim index 130 BEFORE hitting cap 144.
++	//    (b) Strict per-admission 64-entry budget: on a full fresh bucket (cap=141, all 141 fresh,
++	//        cursor=0), a single ReserveReview inspects EXACTLY 64 entries (cursor=64) and returns
++	//        ErrUnavailable instead of scanning the entire bucket, and call 2 resumes to cursor=128.
 +	{
 +		oldCap := maxReviewDiskEntries
-+		maxReviewDiskEntries = 141
++		maxReviewDiskEntries = 144
 +		defer func() { maxReviewDiskEntries = oldCap }()
 +
-+		capRoot := filepath.Join(t.TempDir(), "receipts-r226-capped-admission")
++		capRoot := filepath.Join(t.TempDir(), "receipts-r226-proactive-and-bounded")
 +		if err := ensurePrivateRoot(capRoot); err != nil {
 +			t.Fatal(err)
 +		}
@@ -62932,19 +62965,62 @@ index e69de29..cd22a9f 100644
 +			}
 +		}
 +
-+		// Reset review bucket cursor to 0 so index 130 is strictly in batch 3.
++		// Reset review bucket cursor to 0; 3 normal pre-cap admissions advance cursor 0->64->128->reclaim 130!
 +		reviewBucketState.scanMu.Lock()
 +		reviewBucketState.cursor = 0
 +		reviewBucketState.scanMu.Unlock()
 +
-+		newLaunch := "review-e2268888-2222-4333-8444-555555559999"
-+		res, err := ReserveReview(capRoot, newLaunch)
-+		if err != nil || res == nil {
-+			t.Fatalf("ReserveReview on capped bucket with expired dir at index 130 failed on attempt 1: res=%v err=%v", res, err)
++		for step := 0; step < 3; step++ {
++			newLaunch := fmt.Sprintf("review-e2268888-2222-4333-8444-5555555599%02d", step)
++			res, err := ReserveReview(capRoot, newLaunch)
++			if err != nil || res == nil {
++				t.Fatalf("proactive step %d ReserveReview failed: res=%v err=%v", step, res, err)
++			}
++			res.Release()
++			reviewBucketState.scanMu.Lock()
++			cur := reviewBucketState.cursor
++			reviewBucketState.scanMu.Unlock()
++			if step == 0 && cur != maxReclaimInspectPerCall {
++				t.Fatalf("proactive step 0 advanced cursor to %d, want %d (single 64-entry slice)", cur, maxReclaimInspectPerCall)
++			}
 +		}
-+		res.Release()
 +		if _, statErr := os.Lstat(filepath.Join(capRoot, expiredName)); !os.IsNotExist(statErr) {
-+			t.Fatalf("expected expired dir %s at index 130 to be reclaimed on attempt 1: %v", expiredName, statErr)
++			t.Fatalf("expected expired dir %s at index 130 to be proactively reclaimed before cap: %v", expiredName, statErr)
++		}
++
++		// Now verify strict single-slice 64-entry budget on a full all-fresh bucket (cap=141):
++		maxReviewDiskEntries = 141
++		freshRoot := filepath.Join(t.TempDir(), "receipts-r226-full-fresh-bounded")
++		if err := ensurePrivateRoot(freshRoot); err != nil {
++			t.Fatal(err)
++		}
++		for i := 0; i < 141; i++ {
++			name := fmt.Sprintf("review-e2267777-2222-4333-8444-55555555%04d", i)
++			if err := os.Mkdir(filepath.Join(freshRoot, name), 0700); err != nil {
++				t.Fatal(err)
++			}
++		}
++		reviewBucketState.scanMu.Lock()
++		reviewBucketState.cursor = 0
++		reviewBucketState.scanMu.Unlock()
++
++		if _, err := ReserveReview(freshRoot, "review-e2267777-2222-4333-8444-555555559901"); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("full fresh bucket call 1 err = %v, want ErrUnavailable", err)
++		}
++		reviewBucketState.scanMu.Lock()
++		c1 := reviewBucketState.cursor
++		reviewBucketState.scanMu.Unlock()
++		if c1 != maxReclaimInspectPerCall {
++			t.Fatalf("full fresh bucket call 1 cursor = %d, want %d (must NOT scan full bucket)", c1, maxReclaimInspectPerCall)
++		}
++		if _, err := ReserveReview(freshRoot, "review-e2267777-2222-4333-8444-555555559902"); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("full fresh bucket call 2 err = %v, want ErrUnavailable", err)
++		}
++		reviewBucketState.scanMu.Lock()
++		c2 := reviewBucketState.cursor
++		reviewBucketState.scanMu.Unlock()
++		if c2 != 2*maxReclaimInspectPerCall {
++			t.Fatalf("full fresh bucket call 2 cursor = %d, want %d (rotating cursor resumes)", c2, 2*maxReclaimInspectPerCall)
 +		}
 +	}
 +}
@@ -63624,6 +63700,114 @@ index e69de29..cd22a9f 100644
 +		}
 +		if _, statErr := os.Stat(filepath.Join(root, lCancel)); !os.IsNotExist(statErr) {
 +			t.Fatalf("BeginReview(canceled ctx) created launch dir on disk: %v", statErr)
++		}
++	}
++}
++
++func TestR230WithCancelMidReservationNoDeadlineReturnsImmediately(t *testing.T) {
++	// Astra R193 P2 #2: BeginReview / ReserveReviewContext with context.WithCancel (NO deadline)
++	// MUST return promptly when canceled mid-flight while waiting on BOTH root lock/create
++	// (ReserveReviewContext) AND initial marker persistence (finishReserveReviewEntryContext).
++	oldSync := syncDirFn
++	var hook atomic.Pointer[func(string) error]
++	syncDirFn = func(path string) error {
++		if fn := hook.Load(); fn != nil {
++			return (*fn)(path)
++		}
++		if oldSync != nil {
++			return oldSync(path)
++		}
++		return nil
++	}
++	defer func() {
++		hook.Store(nil)
++		// Acquire & release all initialPersistSem slots so every background worker finishes
++		// before restoring syncDirFn (establishing a happens-before edge for -race).
++		capSem := cap(initialPersistSem)
++		for i := 0; i < capSem; i++ {
++			initialPersistSem <- struct{}{}
++		}
++		for i := 0; i < capSem; i++ {
++			<-initialPersistSem
++		}
++		syncDirFn = oldSync
++	}()
++
++	for idx, precreateRoot := range []bool{false, true} {
++		root := filepath.Join(t.TempDir(), fmt.Sprintf("receipts-r230-with-cancel-%d", idx))
++		if precreateRoot {
++			if err := ensurePrivateRoot(root); err != nil {
++				t.Fatal(err)
++			}
++		}
++		launch := fmt.Sprintf("review-e2300001-2222-4333-8444-55555555000%d", idx+1)
++		session := fmt.Sprintf("11111111-2222-4333-8444-55555555023%d", idx)
++
++		enteredSync := make(chan struct{}, 1)
++		releaseSync := make(chan struct{})
++		var blockedOnce atomic.Bool
++		parentDir := filepath.Dir(root)
++		fn := func(path string) error {
++			match := strings.Contains(path, root) || (!precreateRoot && filepath.Clean(path) == parentDir)
++			if match && blockedOnce.CompareAndSwap(false, true) {
++				enteredSync <- struct{}{}
++				<-releaseSync
++			}
++			if oldSync != nil {
++				return oldSync(path)
++			}
++			return nil
++		}
++		hook.Store(&fn)
++
++		ctx, cancel := context.WithCancel(context.Background())
++		if _, hasDL := ctx.Deadline(); hasDL {
++			close(releaseSync)
++			t.Fatal("expected WithCancel context to have no deadline")
++		}
++		resCh := make(chan error, 1)
++		go func() {
++			_, _, err := BeginReview(ctx, root, launch, session, "gpt-6.2-sol")
++			resCh <- err
++		}()
++
++		select {
++		case <-enteredSync:
++		case <-time.After(3 * time.Second):
++			close(releaseSync)
++			t.Fatalf("case precreateRoot=%v: timed out waiting for BeginReview to enter stalled syncDirFn", precreateRoot)
++		}
++
++		cancelAt := time.Now()
++		cancel()
++		select {
++		case err := <-resCh:
++			if !errors.Is(err, ErrUnavailable) {
++				close(releaseSync)
++				t.Fatalf("case precreateRoot=%v: BeginReview after mid-flight WithCancel = %v, want ErrUnavailable", precreateRoot, err)
++			}
++			if elapsed := time.Since(cancelAt); elapsed > 500*time.Millisecond {
++				close(releaseSync)
++				t.Fatalf("case precreateRoot=%v: BeginReview took %v after cancel while syncDirFn still blocked", precreateRoot, elapsed)
++			}
++		case <-time.After(1 * time.Second):
++			close(releaseSync)
++			t.Fatalf("case precreateRoot=%v: BeginReview with context.WithCancel (no deadline) blocked on stalled syncDirFn after cancel", precreateRoot)
++		}
++
++		// Release stalled background worker and drain initialPersistSem via full send/recv fence.
++		close(releaseSync)
++		hook.Store(nil)
++		capSem := cap(initialPersistSem)
++		for i := 0; i < capSem; i++ {
++			select {
++			case initialPersistSem <- struct{}{}:
++			case <-time.After(3 * time.Second):
++				t.Fatalf("case precreateRoot=%v: initialPersistSem failed to drain after releasing stalled syncDirFn", precreateRoot)
++			}
++		}
++		for i := 0; i < capSem; i++ {
++			<-initialPersistSem
 +		}
 +	}
 +}
