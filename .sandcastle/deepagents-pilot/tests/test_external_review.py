@@ -134,6 +134,7 @@ def test_complete_block_maps_failure_and_is_not_retried(lane):
     (lane.state_root / "runs" / "fake-mode").write_text("BLOCK")
     assert lane.review_pr(1810)["verdict"] == "BLOCK"
     assert lane.gateway.sent == ["pending", "failure"]
+    assert _launches(lane) == len(MODELS) + 1
     assert lane.review_pr(1810)["verdict"] == "BLOCK"
     assert lane.gateway.sent == ["pending", "failure"]
 
@@ -850,6 +851,8 @@ def test_non_pass_conclusion_is_not_reused(lane, env, first_verdict):
         lane.launcher = ["/nonexistent-fixture-launcher"]
     assert lane.review_pr(1810)["verdict"] == first_verdict
     (lane.state_root / "runs" / "fake-mode").unlink(missing_ok=True)
+    if first_verdict == "BLOCK":
+        (lane.state_root / "runs" / "fake-verify").write_text(json.dumps({"F1": "不成立"}))
     lane.launcher = launcher
     _advance_main(lane, env)
     result = lane.review_pr(1810)
@@ -1391,7 +1394,9 @@ def _second_opinion(lane, env, monkeypatch, verdicts, *, stale=False):
     first = lane.review_pr(1810)
     real = lane.run_reviewers
     def scripted(target, folder):
-        outcomes = [module.ReviewOutcome(m, v, f"s-{m}" if v != "FAILED" else None, f"VERDICT: {v}")
+        important = json.dumps({"severity": "重要", "location": "app.py:1", "category": "bug", "scenario": "测试阻断发现"})
+        outcomes = [module.ReviewOutcome(m, v, f"s-{m}" if v != "FAILED" else None, f"VERDICT: {v}",
+                                         (important,) if v == "BLOCK" else ())
                     for m, v in zip(MODELS, verdicts, strict=True)]
         if stale:
             _advance_main(lane, env)
@@ -1760,9 +1765,13 @@ def test_pass_message_quoting_block_is_not_block_evidence(lane, env):
 
 @pytest.mark.parametrize("damage", ["json", "mode"])
 def test_damaged_history_outcome_vetoes_reuse_but_registration_proceeds(lane, env, damage):
-    """D5 f19adb21 Sol P2：status() 读到损坏的历史 outcome 时退回双审，不让登记失败。"""
+    """旧合同的损坏 outcome 否决沿用，但不参与新合同的轮次裁决。"""
     first = lane.review_pr(1810)
     outcome = lane.state_root / "runs" / ReviewTarget(**first["target"]).key / "outcome.json"
+    target_path = outcome.with_name("target.json")
+    target = json.loads(target_path.read_text())
+    target["review_contract"] = "legacy"
+    target_path.write_text(json.dumps(target))
     if damage == "json":
         outcome.write_text("{broken")
     else:
@@ -2235,7 +2244,9 @@ LEGACY_POLICY = "external-pr-v1"
 
 
 def _contract(policy, models):
-    return "sha256:" + hashlib.sha256(json.dumps([policy, models, module.PROMPT]).encode()).hexdigest()
+    return "sha256:" + hashlib.sha256(json.dumps(
+        [policy, models, module.VERIFIER_MODEL, module.PROMPT, module.INCREMENTAL_FINDER_PROMPT, module.VERIFIER_PROMPT],
+    ).encode()).hexdigest()
 
 
 def _use_contract(monkeypatch, models, policy):
@@ -2247,7 +2258,8 @@ def _use_contract(monkeypatch, models, policy):
 def test_fallback_pair_is_two_families_under_its_own_contract():
     assert MODELS == ("kimi-k3.1-pro", "claude-opus-5-5")
     assert len({model.split("-")[0] for model in MODELS}) == len(MODELS) == 2
-    assert module.POLICY == "external-pr-v1-kimi" != LEGACY_POLICY
+    assert module.POLICY == "external-pr-v2-verified" != LEGACY_POLICY
+    assert module.MODEL_FAMILY[module.VERIFIER_MODEL] not in {module.MODEL_FAMILY[m] for m in MODELS}
     assert module.REVIEW_CONTRACT == _contract(module.POLICY, MODELS) != _contract(LEGACY_POLICY, LEGACY_MODELS)
 
 
@@ -2260,7 +2272,7 @@ def test_pass_under_legacy_contract_is_not_reused_after_switch(lane, env, monkey
     _advance_main(lane, env)
     result = lane.review_pr(1810)
     assert "reused_from" not in result and [r["model"] for r in result["reviews"]] == list(MODELS)
-    assert result["target"]["policy_version"] == "external-pr-v1-kimi"
+    assert result["target"]["policy_version"] == "external-pr-v2-verified"
     assert sorted((lane.state_root / "runs" / "launches").read_text().splitlines()[2:]) == sorted(MODELS)
 
 
