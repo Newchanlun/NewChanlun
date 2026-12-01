@@ -1763,6 +1763,30 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 pass
         raise AssertionError(f"grandchild process survived timeout: {label} pid={gpid}")
 
+    def _stop_inner(p):
+        old_m = None
+        if g["CANCEL_SIGNALS"] and hasattr(signal, "pthread_sigmask"):
+            try:
+                old_m = signal.pthread_sigmask(signal.SIG_BLOCK, g["CANCEL_SIGNALS"])
+            except (AttributeError, OSError):
+                old_m = None
+        try:
+            if p.poll() is None:
+                try:
+                    p.terminate()
+                    p.wait(timeout=1.5)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+            if p.poll() is None:
+                try:
+                    p.kill()
+                    p.wait(timeout=1.0)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+        finally:
+            if old_m is not None:
+                signal.pthread_sigmask(signal.SIG_SETMASK, old_m)
+
     # 1) git() wrapped in /bin/sh (ok=(0, 1)) must kill the whole process group on timeout.
     pid_git = os.path.join(pg_dir, "git.pid")
     child_sleep = (
@@ -1933,9 +1957,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             assert term_rc == -signal.SIGTERM, f"expected -SIGTERM exit, got {term_rc}"
             wait_dead(pid_term, "sigterm-git-group")
         finally:
-            if p_term.poll() is None:
-                p_term.kill()
-                p_term.wait()
+            _stop_inner(p_term)
             p_term.stdout.close()
             p_term.stderr.close()
 
@@ -1979,9 +2001,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             try:
                 cli_rc = p_cli.wait(timeout=3)
             finally:
-                if p_cli.poll() is None:
-                    p_cli.kill()
-                    p_cli.wait()
+                _stop_inner(p_cli)
                 p_cli.stdout.close()
             assert cli_rc == 2, f"expected CLI exit 2 on full stderr pipe, got {cli_rc}"
             assert (fcntl.fcntl(w_cli, fcntl.F_GETFL) & os.O_NONBLOCK) == 0, "CLI modified O_NONBLOCK on stderr"
@@ -2021,9 +2041,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             assert win_rc == -signal.SIGTERM, f"expected -SIGTERM in spawn window, got {win_rc}"
             wait_dead(pid_win, "sigterm-spawn-window")
         finally:
-            if p_win.poll() is None:
-                p_win.kill()
-                p_win.wait()
+            _stop_inner(p_win)
             p_win.stdout.close()
             p_win.stderr.close()
 
@@ -2060,9 +2078,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             assert lock_rc == -signal.SIGTERM, f"expected -SIGTERM under _waitpid_lock, got {lock_rc}"
             wait_dead(pid_lock, "sigterm-waitpid-lock")
         finally:
-            if p_lock.poll() is None:
-                p_lock.kill()
-                p_lock.wait()
+            _stop_inner(p_lock)
             p_lock.stdout.close()
             p_lock.stderr.close()
 
@@ -2098,9 +2114,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             assert tc_rc == -signal.SIGTERM, f"expected -SIGTERM on timeout/cancel overlap, got {tc_rc}"
             wait_dead(pid_tc, "sigterm-timeout-overlap")
         finally:
-            if p_tc.poll() is None:
-                p_tc.kill()
-                p_tc.wait()
+            _stop_inner(p_tc)
             p_tc.stdout.close()
             p_tc.stderr.close()
 
@@ -2817,12 +2831,13 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             if w_ti_err is not None:
                 os.close(w_ti_err)
 
-        # 13g) R75: When BOTH setitimer() and pthread_kill() are refused, full pipe write must fail fast with ETIMEDOUT before entering blocking os.write().
+        # 13g) R75/R76: When BOTH setitimer() and pthread_kill() are refused, full pipe AND PTY writes must fail fast with ETIMEDOUT before entering blocking os.write(); Thread.start RuntimeError must still exit 2 cleanly.
         both_refused_script = (
-            "import errno, fcntl, os, runpy, signal, sys, time\\n"
+            "import errno, fcntl, os, pty, runpy, signal, sys, threading, time\\n"
             "m = runpy.run_path(sys.argv[1])\\n"
             "g = m['main'].__globals__\\n"
             "def deny(*a, **kw): raise PermissionError(errno.EPERM, 'denied')\\n"
+            "orig_pkill = g['signal'].pthread_kill\\n"
             "g['signal'].setitimer = deny\\n"
             "g['signal'].pthread_kill = deny\\n"
             "r_fd, w_fd = os.pipe()\\n"
@@ -2835,13 +2850,37 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             "    fcntl.fcntl(w_fd, fcntl.F_SETFL, fl)\\n"
             "    t0 = time.monotonic()\\n"
             "    err = m['write_bounded_fd'](w_fd, b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
-            "    assert err is not None and err.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT, got {err!r}'\\n"
-            "    assert time.monotonic() - t0 < 0.5, 'both-refused write took too long'\\n"
+            "    assert err is not None and err.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on pipe, got {err!r}'\\n"
+            "    assert time.monotonic() - t0 < 0.5, 'both-refused pipe write took too long'\\n"
             "finally:\\n"
             "    os.close(r_fd); os.close(w_fd)\\n"
+            "m_pty, s_pty = pty.openpty()\\n"
+            "try:\\n"
+            "    t1 = time.monotonic()\\n"
+            "    err_p = m['write_bounded_fd'](s_pty, b'PRECHECK FAULT GIT x' + bytes([10]), idle_timeout=0.05)\\n"
+            "    assert err_p is not None and err_p.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on PTY, got {err_p!r}'\\n"
+            "    assert time.monotonic() - t1 < 0.5, 'both-refused PTY write took too long'\\n"
+            "finally:\\n"
+            "    os.close(m_pty); os.close(s_pty)\\n"
+            "g['signal'].pthread_kill = orig_pkill\\n"
+            "orig_tstart = threading.Thread.start\\n"
+            "def fail_tstart(self): raise RuntimeError('can not start new thread')\\n"
+            "threading.Thread.start = fail_tstart\\n"
+            "try:\\n"
+            "    g['check'] = lambda *a, **kw: (b'0' * 40, b'proof')\\n"
+            "    r_rt, w_rt = os.pipe()\\n"
+            "    try:\\n"
+            "        orig_open_std = g['open_std_fd']\\n"
+            "        g['open_std_fd'] = lambda fd: w_rt if fd in (1, 2) else orig_open_std(fd)\\n"
+            "        rc_rt = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
+            "        assert rc_rt == 2, f'expected rc=2 on Thread.start RuntimeError, got {rc_rt}'\\n"
+            "    finally:\\n"
+            "        os.close(r_rt); os.close(w_rt)\\n"
+            "finally:\\n"
+            "    threading.Thread.start = orig_tstart\\n"
         )
         p_br = subprocess.Popen(
-            [sys.executable, "-I", "-c", both_refused_script, sys.argv[1]],
+            [sys.executable, "-I", "-c", both_refused_script, sys.argv[1], sys.argv[2], sys.argv[4]],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
         try:
@@ -3728,11 +3767,14 @@ MUTANTS = [
     ("R68 write_bounded_fd 以 poll(POLLOUT) 门禁导致管道末页可容绿行时误退 2",
      '                if can_itimer:\n'
      '                    _WRITE_ALARM_ARMED = True\n'
+     '                    # 先登记 timer_started 再启表，消除启表后与登记前收到 SIGALRM 跳过停表的信号窗口。\n'
+     '                    timer_started = True\n'
      '                    try:\n'
      '                        # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n'
      '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n'
-     '                        timer_started = any_timer_started = True\n'
+     '                        any_timer_started = True\n'
      '                    except OSError:\n'
+     '                        timer_started = False\n'
      '                        _WRITE_ALARM_ARMED = False\n'
      '                        can_itimer = False\n',
      '                import select as _sel\n'
@@ -3741,10 +3783,12 @@ MUTANTS = [
      '                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'
      '                if can_itimer:\n'
      '                    _WRITE_ALARM_ARMED = True\n'
+     '                    timer_started = True\n'
      '                    try:\n'
      '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n'
-     '                        timer_started = any_timer_started = True\n'
+     '                        any_timer_started = True\n'
      '                    except OSError:\n'
+     '                        timer_started = False\n'
      '                        _WRITE_ALARM_ARMED = False\n'
      '                        can_itimer = False\n'),
     ("R68 forward_stderr 写出半行后 PRECHECK FAULT 未补前置换行导致诊断粘连",
@@ -3798,9 +3842,12 @@ MUTANTS = [
      '    try:\n'
      '        return fd\n'),
     ("R72 无 SIGALRM 平台对管道未拒直写导致满 stderr 管道永久阻塞",
-     '        if not (stat.S_ISREG(st_mode) or os.isatty(fd)):\n'
+     '        if not stat.S_ISREG(st_mode):\n'
      '            return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
      '        pass\n'),
+    ("R76 无可用中断原语时仍允许对 TTY/PTY 无期限阻塞直写",
+     '        if not stat.S_ISREG(st_mode):\n',
+     '        if not (stat.S_ISREG(st_mode) or os.isatty(fd)):\n'),
     ("R73 setitimer 失败时 finally 无条件停表抛出 OSError 覆盖绿行 OUTPUT 故障误退 1",
      '                if timer_started:\n'
      '                    try:\n'

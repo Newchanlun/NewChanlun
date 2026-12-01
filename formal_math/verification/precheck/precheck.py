@@ -197,12 +197,12 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
             except (AttributeError, OSError, ValueError):
                 armed = False
     def _write_if_nonpipe(rem_data):
-        # 无可用信号中断原语时：仅对不会管道阻塞的普通文件/终端直写，管道不进阻塞写直接报超时保留退 2。
+        # 无可用信号中断原语时：仅对不会背压阻塞的普通文件直写，管道与终端（含 PTY）不进阻塞写直接报超时保留退 2。
         try:
             st_mode = os.fstat(fd).st_mode
         except OSError as e:
             return 0, e
-        if not (stat.S_ISREG(st_mode) or os.isatty(fd)):
+        if not stat.S_ISREG(st_mode):
             return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
         pos = 0
         try:
@@ -238,11 +238,14 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
             try:
                 if can_itimer:
                     _WRITE_ALARM_ARMED = True
+                    # 先登记 timer_started 再启表，消除启表后与登记前收到 SIGALRM 跳过停表的信号窗口。
+                    timer_started = True
                     try:
                         # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。
                         signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)
-                        timer_started = any_timer_started = True
+                        any_timer_started = True
                     except OSError:
+                        timer_started = False
                         _WRITE_ALARM_ARMED = False
                         can_itimer = False
                 if not timer_started:
@@ -277,7 +280,13 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                     # 先登记停止事件与线程句柄再启动，确保任何时刻收到 SIGALRM 都能在 finally 停止并回收看门狗。
                     wd_pair = (stop_ev, wd)
                     _WRITE_ALARM_ARMED = True
-                    wd.start()
+                    try:
+                        wd.start()
+                    except RuntimeError:
+                        wd_pair = None
+                        _WRITE_ALARM_ARMED = False
+                        w_n, w_err = _write_if_nonpipe(data[total:])
+                        return total + w_n, w_err
                 written = os.write(fd, data[total:total + 4096])
             except _WriteTimeout:
                 if written <= 0:
@@ -315,7 +324,7 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
     finally:
         _WRITE_ALARM_ARMED = False
         if armed:
-            if any_timer_started:
+            if itimer is not None and hasattr(signal, "setitimer"):
                 try:
                     signal.setitimer(itimer, 0.0, 0.0)
                 except OSError:
@@ -340,8 +349,11 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
 
 
 def write_bounded_fd(fd, data, *, idle_timeout=None, deadline=None):
-    """按无进展空闲上限或硬截止时间限时写出，成功返回 None，失败返回精确 OSError。"""
-    return _write_bounded(fd, data, idle_timeout=idle_timeout, deadline=deadline)[1]
+    """按无进展空闲上限或硬截止时间限时写出，成功返回 None，失败或运行期基础设施异常返回 OSError（绝不泄露未捕获 Exception 覆盖退出码 2）。"""
+    try:
+        return _write_bounded(fd, data, idle_timeout=idle_timeout, deadline=deadline)[1]
+    except Exception as e:
+        return OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))
 
 
 def forward_stderr(data, deadline=None):
