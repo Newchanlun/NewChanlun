@@ -1917,6 +1917,7 @@ def _item_matches_streamed_content(
         dict[str, dict[int, tuple[bool, str]]],
     ] | None = None,
     allow_snapshot_growth: bool = False,
+    allow_open_audio_prefix: bool = False,
 ) -> bool:
     if item_key is None:
         return True
@@ -1982,8 +1983,11 @@ def _item_matches_streamed_content(
             if has_unindexed_audio and not any(part.get("type") == "output_audio" for part in content):
                 return False
             check_audio_cidxs = set(ad_h) | set(ad_d) | set(at_h) | set(at_d)
+            audio_open_prefix = (allow_open_audio_prefix and status != "completed") or (
+                allow_snapshot_growth and not is_completed
+            )
             for ac_idx in check_audio_cidxs:
-                if is_completed or not allow_snapshot_growth:
+                if not audio_open_prefix:
                     exp_d, exp_t = _audio_expected_digests(ac_idx, ad_h, ad_d, at_h, at_d)
                     open_d = open_t = None
                 else:
@@ -2022,7 +2026,7 @@ def _item_matches_streamed_content(
                 raw_t = content[c_idx].get("transcript")
                 if not isinstance(raw_t, str) or not raw_t.startswith(pref_t):
                     return False
-            if is_completed or not allow_snapshot_growth:
+            if not audio_open_prefix:
                 for c_idx, (from_snap, seed_b) in ad_seed.items():
                     if not from_snap:
                         if c_idx >= len(content) or content[c_idx].get("type") != "output_audio":
@@ -3541,6 +3545,21 @@ def _round_trip_http(
                                                 ):
                                                     detail = "response.incomplete 消息 phase 冲突"
                                                     break
+                                                already_done = (eff_id is not None and eff_id in done_item_ids) or (
+                                                    pos in done_item_indices
+                                                )
+                                                already_finalized = (
+                                                    eff_id is not None and eff_id in finalized_item_ids
+                                                ) or (pos in finalized_item_indices)
+                                                already_comp_sub = (
+                                                    eff_id is not None and eff_id in completed_sub_item_ids
+                                                ) or (pos in completed_sub_item_indices)
+                                                already_failed = (eff_id is not None and eff_id in failed_item_ids) or (
+                                                    pos in failed_item_indices
+                                                )
+                                                already_incomplete = (
+                                                    eff_id is not None and eff_id in incomplete_item_ids
+                                                ) or (pos in incomplete_item_indices)
                                                 if not _item_matches_streamed_content(
                                                     skey_inc,
                                                     it,
@@ -3564,24 +3583,15 @@ def _round_trip_http(
                                                     audio_open_by_key=audio_open_by_key,
                                                     audio_done_by_key=audio_done_by_key,
                                                     audio_payload_maps=audio_payload_maps,
+                                                    allow_open_audio_prefix=(
+                                                        not already_done
+                                                        and not already_finalized
+                                                        and not already_comp_sub
+                                                        and it.get("status") != "completed"
+                                                    ),
                                                 ):
                                                     detail = "response.incomplete 输出项与流式增量内容不一致"
                                                     break
-                                                already_done = (eff_id is not None and eff_id in done_item_ids) or (
-                                                    pos in done_item_indices
-                                                )
-                                                already_finalized = (
-                                                    eff_id is not None and eff_id in finalized_item_ids
-                                                ) or (pos in finalized_item_indices)
-                                                already_comp_sub = (
-                                                    eff_id is not None and eff_id in completed_sub_item_ids
-                                                ) or (pos in completed_sub_item_indices)
-                                                already_failed = (eff_id is not None and eff_id in failed_item_ids) or (
-                                                    pos in failed_item_indices
-                                                )
-                                                already_incomplete = (
-                                                    eff_id is not None and eff_id in incomplete_item_ids
-                                                ) or (pos in incomplete_item_indices)
                                                 if (already_done or already_comp_sub) and _output_item_has_failure(
                                                     it, require_completed=True
                                                 ):

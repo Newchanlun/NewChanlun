@@ -7409,12 +7409,70 @@ def test_round_trip_http_validates_explicit_model_field_type(monkeypatch):
     monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(inc_conflict))
     assert preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r177-aud-bad", preflight.Deadline(5.0))["ok"] is False
 
+    inc_tr_ok = (
+        b'data: {"type":"response.audio.transcript.delta","content_index":0,"delta":"hel"}\n\n'
+        b'data: {"type":"response.incomplete","response":{"id":"r_aud4_ok","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","transcript":"hello"}]}]}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(inc_tr_ok))
+    assert preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r179-tr-ok", preflight.Deadline(5.0))["ok"] is True
+
     inc_tr_conflict = (
-        b'data: {"type":"response.audio_transcript.delta","content_index":0,"delta":"hel"}\n\n'
+        b'data: {"type":"response.audio.transcript.delta","content_index":0,"delta":"hel"}\n\n'
         b'data: {"type":"response.incomplete","response":{"id":"r_aud4","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","transcript":"bye"}]}]}}\n\n'
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(inc_tr_conflict))
     assert preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r177-tr-bad", preflight.Deadline(5.0))["ok"] is False
+
+    # Astra P2 #1 (PR #2280 R178): keyed (item_id / output_index) open audio/transcript deltas in
+    # response.incomplete must check prefix while finalized (.done) channels and completed items keep exact match.
+    for case_name, payload, want_ok in (
+        (
+            "keyed_id_open_audio_prefix_ok",
+            b'data: {"type":"response.audio.delta","item_id":"m1","content_index":0,"delta":"AQID"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_k1","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}\n\n',
+            True,
+        ),
+        (
+            "keyed_idx_open_audio_prefix_ok",
+            b'data: {"type":"response.audio.delta","output_index":0,"content_index":0,"delta":"AQID"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_k2","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}\n\n',
+            True,
+        ),
+        (
+            "keyed_id_open_audio_conflict_bad",
+            b'data: {"type":"response.audio.delta","item_id":"m1","content_index":0,"delta":"AQID"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_k3","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"//8="}]}]}}\n\n',
+            False,
+        ),
+        (
+            "keyed_id_done_audio_extra_byte_bad",
+            b'data: {"type":"response.audio.delta","item_id":"m1","content_index":0,"delta":"AQID"}\n\n'
+            b'data: {"type":"response.audio.done","item_id":"m1","content_index":0}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_k4","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}\n\n',
+            False,
+        ),
+        (
+            "keyed_id_completed_item_extra_byte_bad",
+            b'data: {"type":"response.audio.delta","item_id":"m1","content_index":0,"delta":"AQID"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_k5","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}\n\n',
+            False,
+        ),
+        (
+            "keyed_id_open_tr_prefix_ok",
+            b'data: {"type":"response.audio.transcript.delta","item_id":"m1","content_index":0,"delta":"hel"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_k6","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","transcript":"hello"}]}]}}\n\n',
+            True,
+        ),
+        (
+            "keyed_id_open_tr_conflict_bad",
+            b'data: {"type":"response.audio.transcript.delta","item_id":"m1","content_index":0,"delta":"hel"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_k7","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","transcript":"bye"}]}]}}\n\n',
+            False,
+        ),
+    ):
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _OneShotResp(_p))
+        res_k = preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", f"preflight-r179-{case_name}", preflight.Deadline(5.0))
+        assert res_k["ok"] is want_ok, (case_name, res_k)
 
     # Sol P2 #1 (PR #2280 R177): multi-candidate output_audio at same content_index — an omitting
     # sibling candidate must NOT mask a contradicting explicit candidate.

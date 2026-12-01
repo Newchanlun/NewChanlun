@@ -11827,10 +11827,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..50e3bbb
+index 0000000..b35ec5c
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,1167 @@
+@@ -0,0 +1,1172 @@
 +package preflightreceipt
 +
 +import (
@@ -12414,6 +12414,7 @@ index 0000000..50e3bbb
 +	rawTLSEOF       *atomic.Bool
 +	rawBuf          []byte
 +	scanPos         int
++	headerBytes     int
 +	ready           []byte
 +	pendingErr      error
 +	infoCount       int
@@ -12565,7 +12566,7 @@ index 0000000..50e3bbb
 +		foundBlock := false
 +		for c.scanPos < len(c.rawBuf) {
 +			j := c.scanPos
-+			if j >= maxRawHTTP1HeaderBytes+4 {
++			if c.headerBytes+j >= maxRawHTTP1HeaderBytes+4 {
 +				return c.failClosed()
 +			}
 +			b := c.rawBuf[j]
@@ -12582,6 +12583,10 @@ index 0000000..50e3bbb
 +					}
 +					rem := c.rawBuf[j+1:]
 +					if code >= 100 && code < 200 {
++						c.headerBytes += j + 1
++						if c.headerBytes > maxRawHTTP1HeaderBytes {
++							return c.failClosed()
++						}
 +						c.ready = append(c.ready, c.rawBuf[:j+1]...)
 +						c.infoCount++
 +						if c.infoCount > maxRawHTTP1InfoCount {
@@ -12637,7 +12642,7 @@ index 0000000..50e3bbb
 +			c.scanPos++
 +		}
 +		if !foundBlock {
-+			if len(c.rawBuf) > maxRawHTTP1HeaderBytes+4 {
++			if c.headerBytes+len(c.rawBuf) > maxRawHTTP1HeaderBytes+4 {
 +				return c.failClosed()
 +			}
 +			return nil
@@ -12999,10 +13004,10 @@ index 0000000..50e3bbb
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..85e3a65 100644
+index e69de29..0cceb3d 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20372 @@
+@@ -0,0 +1,20402 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -21821,12 +21826,27 @@ index e69de29..85e3a65 100644
 +					}
 +				}
 +				if isDone {
-+					if !t.verifyItemAudioPayloads(canonKey, item.Content) {
++					allowOpenAudioPrefix := !alreadyDoneSnap && !matchesUnkeyedHead && item.Status != "completed"
++					if allowOpenAudioPrefix {
++						if !t.verifyFinalizedAudioPayloads(canonKey, item.Content) {
++							c.mu.Unlock()
++							c.taintStreamAnomaly()
++							return
++						}
++					} else if !t.verifyItemAudioPayloads(canonKey, item.Content) {
 +						c.mu.Unlock()
 +						c.taintStreamAnomaly()
 +						return
 +					}
 +					for cIdx, part := range item.Content {
++						if allowOpenAudioPrefix && part.Type == "output_audio" {
++							if !t.recordSnapshotAudioPart(canonKey, int64(cIdx), part) {
++								c.mu.Unlock()
++								c.taintStreamAnomaly()
++								return
++							}
++							continue
++						}
 +						if !t.recordContentPart(canonKey, int64(cIdx), part.Type, contentPartPayload(part)) ||
 +							(part.Type == "output_text" && !t.freezeContentPartAnnotations(canonKey, int64(cIdx), part.Annotations)) {
 +							c.mu.Unlock()
@@ -23219,12 +23239,27 @@ index e69de29..85e3a65 100644
 +							}
 +						}
 +						if isItemDone {
-+							if !t.verifyItemAudioPayloads(canonKey, item.Content) {
++							allowOpenAudioPrefix := !wasDone && !alreadyCompSub && item.Status != "completed"
++							if allowOpenAudioPrefix {
++								if !t.verifyFinalizedAudioPayloads(canonKey, item.Content) {
++									c.mu.Unlock()
++									c.taintStreamAnomaly()
++									return
++								}
++							} else if !t.verifyItemAudioPayloads(canonKey, item.Content) {
 +								c.mu.Unlock()
 +								c.taintStreamAnomaly()
 +								return
 +							}
 +							for cIdx, part := range item.Content {
++								if allowOpenAudioPrefix && part.Type == "output_audio" {
++									if !t.recordSnapshotAudioPart(canonKey, int64(cIdx), part) {
++										c.mu.Unlock()
++										c.taintStreamAnomaly()
++										return
++									}
++									continue
++								}
 +								if !t.recordContentPart(canonKey, int64(cIdx), part.Type, contentPartPayload(part)) ||
 +									(part.Type == "output_text" && !t.freezeContentPartAnnotations(canonKey, int64(cIdx), part.Annotations)) {
 +									c.mu.Unlock()
@@ -33376,10 +33411,10 @@ index e69de29..85e3a65 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..2168d4d 100644
+index e69de29..5cc3f74 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,26988 @@
+@@ -0,0 +1,27153 @@
 +package preflightreceipt
 +
 +import (
@@ -60366,6 +60401,171 @@ index e69de29..2168d4d 100644
 +	stOK, digestOK := SealReviewWithDigest(root, launchClk, sessionClk)
 +	if stOK != SealOK || !isSHA256Hex(digestOK) {
 +		t.Fatalf("SealReview after clock recovery = (%v, %q), want (SealOK, 64-hex)", stOK, digestOK)
++	}
++}
++
++func TestR216StrictHTTP1CumulativeHeaderBudgetAcross1xxAndKeyedIncompleteAudio(t *testing.T) {
++	// Astra P2 #2 (PR #2280 R178): strictHTTP1FramingConn MUST enforce the 64 KiB header budget
++	// cumulatively across 1xx interim blocks + the final response header block, matching
++	// ReadConnectResponseStatus and Python preflight.
++	make103 := func(padLen int) string {
++		return "HTTP/1.1 103 Early Hints\r\nLink: " + strings.Repeat("a", padLen) + "\r\n\r\n"
++	}
++	final200 := "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nOK"
++	final200HdrLen := len(final200) - 2
++
++	readFramed := func(wire string) error {
++		c1, c2 := net.Pipe()
++		defer c1.Close()
++		go func() {
++			_, _ = c2.Write([]byte(wire))
++			_ = c2.Close()
++		}()
++		wrapped := NewStrictHTTP1FramingConn(c1)
++		br := bufio.NewReader(wrapped)
++		req := &http.Request{Method: http.MethodGet}
++		for {
++			resp, err := http.ReadResponse(br, req)
++			if err != nil {
++				return err
++			}
++			if resp.StatusCode >= 100 && resp.StatusCode < 200 {
++				_ = resp.Body.Close()
++				continue
++			}
++			body, rerr := io.ReadAll(resp.Body)
++			_ = resp.Body.Close()
++			if rerr != nil {
++				return rerr
++			}
++			if resp.StatusCode != http.StatusOK || string(body) != "OK" {
++				return fmt.Errorf("unexpected final response: status=%d body=%q", resp.StatusCode, string(body))
++			}
++			return nil
++		}
++	}
++
++	// Two valid 40 KiB 103 blocks (each < 64 KiB) + 200 OK exceed 64 KiB cumulatively -> MUST fail closed.
++	h40k := make103(40*1024 - len("HTTP/1.1 103 Early Hints\r\nLink: \r\n\r\n"))
++	if err := readFramed(h40k + h40k + final200); !errors.Is(err, ErrHTTP1FramingViolation) {
++		t.Fatalf("cumulative >64KiB across two 103 blocks + 200 OK: got err=%v, want ErrHTTP1FramingViolation", err)
++	}
++	// Exact cumulative budget (maxRawHTTP1HeaderBytes+4 total header wire bytes across 103 + 200) -> MUST pass.
++	prefix103Fixed := len("HTTP/1.1 103 Early Hints\r\nLink: \r\n\r\n")
++	exactPad := (maxRawHTTP1HeaderBytes + 4) - final200HdrLen - prefix103Fixed
++	if err := readFramed(make103(exactPad) + final200); err != nil {
++		t.Fatalf("exact cumulative 64KiB+4 across 103 + 200 OK failed: %v", err)
++	}
++	// 1 byte over cumulative budget across 103 + 200 -> MUST fail closed.
++	if err := readFramed(make103(exactPad+1) + final200); !errors.Is(err, ErrHTTP1FramingViolation) {
++		t.Fatalf("1 byte over cumulative 64KiB+4 across 103 + 200 OK: got err=%v, want ErrHTTP1FramingViolation", err)
++	}
++
++	// Astra P2 #1 (PR #2280 R178): keyed open audio deltas in response.incomplete (status="incomplete")
++	// MUST check prefix while finalized (.done) channels and completed items keep exact digest checks.
++	root := filepath.Join(t.TempDir(), "receipts-r216")
++	runIncompleteSSE := func(suffix string, frames []string) bool {
++		launch := "review-e2160001-2222-4333-8444-55555555" + suffix
++		session := "11111111-2222-4333-8444-55555555" + suffix
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", suffix, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", suffix, err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do %s: %v", suffix, err)
++		}
++		_, _ = io.Copy(io.Discard, resp.Body)
++		_ = resp.Body.Close()
++		allOK := true
++		for i, f := range frames {
++			if !col.ValidateStrictEvent("", false, []byte(f)) {
++				t.Logf("case %s frame %d rejected: %s", suffix, i, f)
++				allOK = false
++				break
++			}
++		}
++		ex.End()
++		col.Complete(false)
++		col.HandlerDone(false)
++		return allOK && !readReviewReceiptFile(t, root, launch).Tainted
++	}
++
++	cases := []struct {
++		suffix string
++		frames []string
++		wantOK bool
++	}{
++		{
++			suffix: "2161",
++			frames: []string{
++				`{"type":"response.audio.delta","item_id":"m1","content_index":0,"delta":"AQID"}`,
++				`{"type":"response.incomplete","response":{"id":"r1","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}`,
++			},
++			wantOK: true,
++		},
++		{
++			suffix: "2162",
++			frames: []string{
++				`{"type":"response.audio.delta","output_index":0,"content_index":0,"delta":"AQID"}`,
++				`{"type":"response.incomplete","response":{"id":"r2","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}`,
++			},
++			wantOK: true,
++		},
++		{
++			suffix: "2163",
++			frames: []string{
++				`{"type":"response.audio.delta","item_id":"m1","content_index":0,"delta":"AQID"}`,
++				`{"type":"response.incomplete","response":{"id":"r3","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"//8="}]}]}}`,
++			},
++			wantOK: false,
++		},
++		{
++			suffix: "2164",
++			frames: []string{
++				`{"type":"response.audio.delta","item_id":"m1","content_index":0,"delta":"AQID"}`,
++				`{"type":"response.audio.done","item_id":"m1","content_index":0}`,
++				`{"type":"response.incomplete","response":{"id":"r4","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}`,
++			},
++			wantOK: false,
++		},
++		{
++			suffix: "2165",
++			frames: []string{
++				`{"type":"response.audio.delta","item_id":"m1","content_index":0,"delta":"AQID"}`,
++				`{"type":"response.incomplete","response":{"id":"r5","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}`,
++			},
++			wantOK: false,
++		},
++		{
++			suffix: "2166",
++			frames: []string{
++				`{"type":"response.audio.transcript.delta","item_id":"m1","content_index":0,"delta":"hel"}`,
++				`{"type":"response.incomplete","response":{"id":"r6","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","transcript":"hello"}]}]}}`,
++			},
++			wantOK: true,
++		},
++		{
++			suffix: "2167",
++			frames: []string{
++				`{"type":"response.audio.transcript.delta","item_id":"m1","content_index":0,"delta":"hel"}`,
++				`{"type":"response.incomplete","response":{"id":"r7","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","transcript":"bye"}]}]}}`,
++			},
++			wantOK: false,
++		},
++	}
++	for _, tc := range cases {
++		if got := runIncompleteSSE(tc.suffix, tc.frames); got != tc.wantOK {
++			t.Fatalf("case %s: untainted=%v, want %v", tc.suffix, got, tc.wantOK)
++		}
 +	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
