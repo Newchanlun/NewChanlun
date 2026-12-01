@@ -903,6 +903,8 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
             ("重复 author 头", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> 0 +0000\n" + ident + b"\nfixture\n", "dup_author"),
             ("身份行缺少邮箱", b"tree " + root + b"\nparent " + base_b + b"\nauthor t t@t 0 +0000\ncommitter t <t@t> 0 +0000\n\nfixture\n", "bad_ident"),
             ("身份行时间戳超界", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> " + b"9" * 5000 + b" +0000\ncommitter t <t@t> 0 +0000\n\nfixture\n", "huge_ts_ident"),
+            ("身份行显式正号时间戳超界", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> +9223372036854775808 +0000\ncommitter t <t@t> 0 +0000\n\nfixture\n", "plus_overflow_ident"),
+            ("身份行零填充时间戳", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> 01 +0000\ncommitter t <t@t> 0 +0000\n\nfixture\n", "zero_pad_ident"),
             ("普通附加头字段值含 NUL", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"extra a\x00b\n\nfixture\n", "nul_extra"),
             ("gpgsig 续行含 NUL", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"gpgsig sig\n a\x00b\n\nfixture\n", "nul_cont"),
             ("committer 后紧跟无头续行", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b" cont\n\nfixture\n", "bad_cont"),
@@ -935,6 +937,13 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
                        b"HG:extra branch=default\ngpgsig \n -----BEGIN PGP SIGNATURE-----\n iQIzBAABCAAd\n -----END PGP SIGNATURE-----\n\next-header\n")
     repo.ext_header_head = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
                                "--stdin", data=ext_header_body).strip().decode()
+    plus_ts_body = (b"tree " + root + b"\nparent " + base_b +
+                    b"\nauthor t <t@t> +1796098446 +0000\ncommitter t <t@t> +1796098446 +0000\n\nplus-ts\n")
+    repo.plus_ts_head = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
+                            "--stdin", data=plus_ts_body).strip().decode()
+    plus_ts_child_body = b"tree " + root + b"\nparent " + repo.plus_ts_head.encode() + b"\n" + ident + b"\nplus-ts-child\n"
+    repo.plus_ts_child = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
+                             "--stdin", data=plus_ts_child_body).strip().decode()
     # precheck.py 按 OID 排序取批；让 bad_tail 的 OID 严格大于 green，保证命中基线的提交先被检查。
     bad_tail = ""
     for nonce in range(256):
@@ -1344,6 +1353,10 @@ assert peak < 65536, f"peak={peak}"
                  run(script, [r, base, repo.msg_parent_head, "proof/x"]), repo.msg_parent_head)
     expect_green("R54 合法扩展头 HG:extra 与首行空值但续行非空的 gpgsig 不误拒",
                  run(script, [r, base, repo.ext_header_head, "proof/x"]), repo.ext_header_head)
+    expect_green("R56 候选端点身份行含 Git 接受的显式正号时间戳正常放行",
+                 run(script, [r, base, repo.plus_ts_head, "proof/x"]), repo.plus_ts_head)
+    expect_green("R56 中间祖先身份行含 Git 接受的显式正号时间戳正常放行",
+                 run(script, [r, base, repo.plus_ts_child, "proof/x"]), repo.plus_ts_child)
     got = run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head, "proof/x"])
     expect("R42 SHA-256 仓库接受完整 64 位提交 OID 并核验非空受管树与 blob", got, 0, set(),
            len(repo.sha256_head) == 64 and
@@ -1693,6 +1706,9 @@ MUTANTS = [
     ("R54 扩展头名过窄拒绝 HG:extra",
      'HEADER_KEY = re.compile(rb"[\\x21-\\x7e]+")',
      'HEADER_KEY = re.compile(rb"[A-Za-z0-9_-]+")'),
+    ("R56 身份行时间戳拒绝显式正号",
+     'IDENT_TS = re.compile(rb"([+-])?([0-9]+)")',
+     'IDENT_TS = re.compile(rb"()([0-9]+)")'),
     ("R38 只查字面 .git 漏掉 .git. 等变体",
      '        colon = name.find(b":", start, end)\n'
      '        hi = end if colon < 0 else colon\n'

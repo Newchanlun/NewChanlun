@@ -52,7 +52,7 @@ MODULE = re.compile(rb"[A-Za-z][A-Za-z0-9_]*")
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 FULL_OID = re.compile(rb"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
 HEADER_KEY = re.compile(rb"[\x21-\x7e]+")
-IDENT_TS = re.compile(rb"0|[1-9][0-9]*")
+IDENT_TS = re.compile(rb"([+-])?([0-9]+)")
 IDENT_TZ = re.compile(rb"[+-][0-9]{4}")
 MAX_IDENT_TS = (1 << 63) - 1
 ENTRY = re.compile(rb"([0-7]{1,6}) ([^\0/]+)\0")
@@ -275,7 +275,7 @@ def resolve(repo, rev, git_ver=(2, 39, 0), oid_len=None):
 
 
 def check_ident(oid, val):
-    """按 Git fsck_ident 规则校验 author / committer 身份行正文。"""
+    """按 Git 2.30+ fsck_ident 规则校验 author / committer 身份行正文。"""
     lt = val.find(b"<")
     if lt < 0:
         raise Fault("GIT", oid, "提交身份行缺少邮箱")
@@ -287,8 +287,15 @@ def check_ident(oid, val):
     rest = val[gt + 1:]
     if not rest.startswith(b" "):
         raise Fault("GIT", oid, "提交身份行日期前缺少空格")
-    ts, sep, tz = rest.lstrip(b" ").partition(b" ")
-    if not IDENT_TS.fullmatch(ts) or len(ts) > 19 or int(ts) > MAX_IDENT_TS:
+    p = rest[1:]
+    if p.startswith(b"0") and not p.startswith(b"0 "):
+        raise Fault("GIT", oid, "提交身份行时间戳不得零填充")
+    ts, sep, tz = p.lstrip().partition(b" ")
+    m = IDENT_TS.fullmatch(ts)
+    if not m:
+        raise Fault("GIT", oid, "提交身份行时间戳无法解读")
+    sign, digits = m.group(1), m.group(2).lstrip(b"0") or b"0"
+    if (sign == b"-" and digits != b"0") or len(digits) > 19 or int(digits) > MAX_IDENT_TS:
         raise Fault("GIT", oid, "提交身份行时间戳无法解读")
     if not sep or not IDENT_TZ.fullmatch(tz):
         raise Fault("GIT", oid, "提交身份行时区无法解读")
