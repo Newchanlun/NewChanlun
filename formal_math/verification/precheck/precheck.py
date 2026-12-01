@@ -51,7 +51,7 @@ SEGMENT = re.compile(rb"[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*")
 MODULE = re.compile(rb"[A-Za-z][A-Za-z0-9_]*")
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 FULL_OID = re.compile(rb"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
-HEADER_KEY = re.compile(rb"[A-Za-z0-9_-]+")
+HEADER_KEY = re.compile(rb"[\x21-\x7e]+")
 IDENT_TS = re.compile(rb"0|[1-9][0-9]*")
 IDENT_TZ = re.compile(rb"[+-][0-9]{4}")
 MAX_IDENT_TS = (1 << 63) - 1
@@ -329,21 +329,22 @@ def parse_commit_headers(oid, raw):
         raise Fault("GIT", oid, "提交缺少合法的 committer 行")
     check_ident(oid, lines[idx][10:])
     idx += 1
-    has_extra = False
     while idx < len(lines):
         line = lines[idx]
         if line.startswith(b" "):
-            if not has_extra:
-                raise Fault("GIT", oid, "提交头出现意外续行")
-            idx += 1
-            continue
-        key, sep, _ = line.partition(b" ")
+            raise Fault("GIT", oid, "提交头出现意外续行")
+        key, sep, val = line.partition(b" ")
         if not sep or not HEADER_KEY.fullmatch(key):
             raise Fault("GIT", oid, "提交头行格式无法解读")
         if key in (b"tree", b"parent", b"author", b"committer"):
             raise Fault("GIT", oid, "提交头出现重复或乱序的固定字段")
-        has_extra = True
+        has_val = bool(val.strip(b" \t\r"))
         idx += 1
+        while idx < len(lines) and lines[idx].startswith(b" "):
+            has_val = has_val or bool(lines[idx][1:].strip(b" \t\r"))
+            idx += 1
+        if not has_val:
+            raise Fault("GIT", oid, "提交附加头缺少值")
     return tree_oid.lower(), parents
 
 

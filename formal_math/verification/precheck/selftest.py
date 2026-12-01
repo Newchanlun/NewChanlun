@@ -905,7 +905,10 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
             ("gpgsig 续行含 NUL", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"gpgsig sig\n a\x00b\n\nfixture\n", "nul_cont"),
             ("committer 后紧跟无头续行", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b" cont\n\nfixture\n", "bad_cont"),
             ("提交头缺少结尾换行符", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000", "unterm_hdr"),
-            ("附加头缺少空格分隔", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"malformed\r\n\nfixture\n", "bad_extra")):
+            ("附加头缺少空格分隔", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"malformed\r\n\nfixture\n", "bad_extra"),
+            ("扩展头字段名含非法控制字符", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"bad\tkey val\n\nfixture\n", "bad_extra_key"),
+            ("扩展头仅有尾随空格且无续行", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"encoding \n\nfixture\n", "empty_extra"),
+            ("扩展头首行与续行均为空白", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"gpgsig \n \n\nfixture\n", "empty_cont_extra")):
         mid = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally", "--stdin", data=body).strip().decode()
         if direct_key == "bad_parent_self":
             repo.bad_parent_self = mid
@@ -924,6 +927,10 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
                        b"gpgsig -----BEGIN PGP SIGNATURE-----\n iQIzBAABCAAd\n -----END PGP SIGNATURE-----\n\nparent bad\nbody\x00tail\n")
     repo.msg_parent_head = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
                                "--stdin", data=msg_parent_body).strip().decode()
+    ext_header_body = (b"tree " + root + b"\nparent " + base_b + b"\n" + ident +
+                       b"HG:extra branch=default\ngpgsig \n -----BEGIN PGP SIGNATURE-----\n iQIzBAABCAAd\n -----END PGP SIGNATURE-----\n\next-header\n")
+    repo.ext_header_head = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
+                               "--stdin", data=ext_header_body).strip().decode()
     # precheck.py 按 OID 排序取批；让 bad_tail 的 OID 严格大于 green，保证命中基线的提交先被检查。
     bad_tail = ""
     for nonce in range(256):
@@ -1331,6 +1338,8 @@ assert peak < 65536, f"peak={peak}"
         expect("R53 候选提交头畸形报 GIT 且无绿行：" + label, got, 2, {"GIT"}, not got[1])
     expect_green("R51 含 gpgsig 续行且提交消息出现 parent bad 与正文 NUL 不误拒",
                  run(script, [r, base, repo.msg_parent_head, "proof/x"]), repo.msg_parent_head)
+    expect_green("R54 合法扩展头 HG:extra 与首行空值但续行非空的 gpgsig 不误拒",
+                 run(script, [r, base, repo.ext_header_head, "proof/x"]), repo.ext_header_head)
     got = run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head, "proof/x"])
     expect("R42 SHA-256 仓库接受完整 64 位提交 OID 并核验非空受管树与 blob", got, 0, set(),
            len(repo.sha256_head) == 64 and
@@ -1630,7 +1639,7 @@ MUTANTS = [
     ("R50 保留名条目直接 continue 跳过形状与对象核验",
      '                if reserved:\n                    red("TREE_FORM", sub, "树条目使用了 Git 保留名字")\n',
      '                if reserved:\n                    red("TREE_FORM", sub, "树条目使用了 Git 保留名字")\n                    continue\n'),
-    ("R51 缺少空格分隔或含 CRLF 的附加头行被忽略",
+    ("R51 扩展头格式或非法字段名被忽略",
      '        if not sep or not HEADER_KEY.fullmatch(key):\n            raise Fault("GIT", oid, "提交头行格式无法解读")',
      '        if False:\n            pass'),
     ("R51 固定字段在 committer 后重复或乱序未拒绝",
@@ -1649,8 +1658,14 @@ MUTANTS = [
      '    check_ident(oid, lines[idx][7:])',
      '    pass'),
     ("R53 committer 后无附加头的意外续行未拒绝",
-     '        if line.startswith(b" "):\n            if not has_extra:\n                raise Fault("GIT", oid, "提交头出现意外续行")',
-     '        if line.startswith(b" "):\n            if False:\n                pass'),
+     '        if line.startswith(b" "):\n            raise Fault("GIT", oid, "提交头出现意外续行")',
+     '        if line.startswith(b" "):\n            idx += 1\n            continue'),
+    ("R54 放行缺少值的扩展提交头",
+     '        if not has_val:\n            raise Fault("GIT", oid, "提交附加头缺少值")',
+     '        if False:\n            pass'),
+    ("R54 扩展头名过窄拒绝 HG:extra",
+     'HEADER_KEY = re.compile(rb"[\\x21-\\x7e]+")',
+     'HEADER_KEY = re.compile(rb"[A-Za-z0-9_-]+")'),
     ("R38 只查字面 .git 漏掉 .git. 等变体",
      '        colon = name.find(b":", start, end)\n'
      '        hi = end if colon < 0 else colon\n'
