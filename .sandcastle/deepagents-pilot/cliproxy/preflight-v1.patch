@@ -8466,7 +8466,7 @@ index 16203c4..91da960 100644
  			completion.Error = err.Error()
  		}
 diff --git a/sdk/api/handlers/handlers_model_router_test.go b/sdk/api/handlers/handlers_model_router_test.go
-index 9c8d01a..714f046 100644
+index 9c8d01a..910ef8d 100644
 --- a/sdk/api/handlers/handlers_model_router_test.go
 +++ b/sdk/api/handlers/handlers_model_router_test.go
 @@ -2,10 +2,13 @@ package handlers
@@ -8491,7 +8491,7 @@ index 9c8d01a..714f046 100644
  	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
  )
  
-@@ -860,3 +864,167 @@ func TestQueryFromContextNilURLDoesNotPanic(t *testing.T) {
+@@ -860,3 +864,201 @@ func TestQueryFromContextNilURLDoesNotPanic(t *testing.T) {
  		t.Fatalf("queryFromContext() = %#v, want nil when URL is nil", got)
  	}
  }
@@ -8658,9 +8658,43 @@ index 9c8d01a..714f046 100644
 +		t.Fatal("expected EvidenceGuardOK to turn false when ModelRouterHost is swapped mid-request")
 +	}
 +	c2.HandlerDone(false)
++
++	// Astra P1 #2 (PR #2280 R190): Even when a guardable host starts clean, a receipt-bound
++	// applyModelRouter call MUST return directly without falling through to RouteModel.
++	hotReloadCalls := 0
++	racyRouter := &guardableModelRouterHost{
++		handlerRouterOnlyTestHost: handlerRouterOnlyTestHost{
++			hasRouters: true,
++			route: func(context.Context, pluginapi.ModelRouteRequest) (pluginapi.ModelRouteResponse, bool) {
++				hotReloadCalls++
++				return pluginapi.ModelRouteResponse{
++					Handled:     true,
++					TargetKind:  pluginapi.ModelRouteTargetProvider,
++					Target:      "codex",
++					TargetModel: "gpt-6.2-sol",
++				}, true
++			},
++		},
++		guardOK: func() bool { return true },
++	}
++	h3 := NewBaseAPIHandlers(&sdkconfig.SDKConfig{}, nil)
++	h3.SetModelRouterHost(racyRouter)
++	l3 := "review-99991112-2222-4333-8444-555555555503"
++	ctx3, c3, err := preflightreceipt.BeginReview(context.Background(), root, l3, session, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	dec3 := h3.applyModelRouter(ctx3, "openai-response", "gpt-6.2-sol", []byte(`{"model":"gpt-6.2-sol"}`), true, modelExecutionOptions{})
++	if hotReloadCalls != 0 || dec3 != (modelRouteDecision{}) {
++		t.Fatalf("receipt-bound applyModelRouter fell through to plugin router: calls=%d dec=%+v", hotReloadCalls, dec3)
++	}
++	c3.HandlerDone(false)
++	if st := preflightreceipt.SealReview(root, l3, session); st != preflightreceipt.SealRejected {
++		t.Fatalf("SealReview after active router on receipt request = %v, want SealRejected", st)
++	}
 +}
 diff --git a/sdk/api/handlers/handlers_routing.go b/sdk/api/handlers/handlers_routing.go
-index 671aa51..3ebcdac 100644
+index 671aa51..a222b56 100644
 --- a/sdk/api/handlers/handlers_routing.go
 +++ b/sdk/api/handlers/handlers_routing.go
 @@ -14,6 +14,7 @@ import (
@@ -8671,7 +8705,7 @@ index 671aa51..3ebcdac 100644
  	"golang.org/x/net/context"
  )
  
-@@ -361,6 +362,17 @@ func modelRoutersEnabled(host PluginModelRouterHost, skipPluginID string) bool {
+@@ -361,6 +362,19 @@ func modelRoutersEnabled(host PluginModelRouterHost, skipPluginID string) bool {
  
  func (h *BaseAPIHandler) applyModelRouter(ctx context.Context, handlerType, modelName string, rawJSON []byte, stream bool, execOptions modelExecutionOptions) modelRouteDecision {
  	var decision modelRouteDecision
@@ -8683,8 +8717,10 @@ index 671aa51..3ebcdac 100644
 +		}
 +		if host := h.modelRouterHost(); host != nil && modelRoutersEnabled(host, execOptions.SkipRouterPluginID) {
 +			c.Taint()
-+			return decision
 +		}
++		// Never fall through into plugin model routing for receipt-bound requests, even if a
++		// plugin host is hot-reloaded concurrently between the guard check and routing lookup.
++		return decision
 +	}
  	host := h.modelRouterHost()
  	if host == nil || !modelRoutersEnabled(host, execOptions.SkipRouterPluginID) {
@@ -11929,10 +11965,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..59971a8
+index 0000000..35fdf30
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,1204 @@
+@@ -0,0 +1,1207 @@
 +package preflightreceipt
 +
 +import (
@@ -12326,7 +12362,7 @@ index 0000000..59971a8
 +	for {
 +		b, err := br.ReadByte()
 +		if err != nil {
-+			if len(buf) > 0 && (errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)) {
++			if len(buf) > 0 {
 +				return nil, ErrHTTP1FramingViolation
 +			}
 +			return nil, err
@@ -12367,6 +12403,9 @@ index 0000000..59971a8
 +	for infoCount := 0; ; infoCount++ {
 +		block, err := readRawHTTP1HeaderBlock(br, remaining)
 +		if err != nil {
++			if infoCount > 0 {
++				return 0, ErrHTTP1FramingViolation
++			}
 +			return 0, err
 +		}
 +		remaining -= len(block) + 4
@@ -13138,10 +13177,10 @@ index 0000000..59971a8
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..0b4b647 100644
+index e69de29..8909446 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20722 @@
+@@ -0,0 +1,20844 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -26729,6 +26768,9 @@ index e69de29..0b4b647 100644
 +	if !needSlot && !needFD {
 +		return 0, 0
 +	}
++	// Recover any previously quarantined .staging/reclaim-* dirs whose fsync failed transiently
++	// before counting active entries, so freed bindings/FDs are reclaimed even if <root> is empty.
++	sweepOrphanStagingInRootWithMode(rootLease.dir, root, false, true)
 +	bState := bucketStateFor(true)
 +	bState.mu.Lock()
 +	_, names, truncated, err := countRootBucketEntriesStatus(rootLease.dir, true)
@@ -29786,6 +29828,10 @@ index e69de29..0b4b647 100644
 +}
 +
 +func cleanOrphanReclaimDir(stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool) bool {
++	return cleanOrphanReclaimDirWithHook(stagingRoot, name, subRoot, subDev, subIno, hasSubID, signedOwner, nil)
++}
++
++func cleanOrphanReclaimDirWithHook(stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool, onBeforeRemove func()) bool {
 +	if !signedOwner {
 +		return false
 +	}
@@ -29946,6 +29992,11 @@ index e69de29..0b4b647 100644
 +			return false
 +		}
 +	}
++	// Run inode-pinned in-process binding cleanup BEFORE closing subRoot / unlinking name so
++	// (subDev, subIno) cannot be reused by a concurrent directory creation before release.
++	if onBeforeRemove != nil {
++		onBeforeRemove()
++	}
 +	_ = subRoot.Close()
 +	curFI, curErr := stagingRoot.Lstat(name)
 +	if curErr != nil || !curFI.IsDir() || curFI.Mode()&os.ModeSymlink != 0 || curFI.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(curFI) {
@@ -29955,6 +30006,91 @@ index e69de29..0b4b647 100644
 +		return false
 +	}
 +	return stagingRoot.Remove(name) == nil
++}
++
++func releaseQuarantinedBindingsByInode(root string, rootDev, rootIno, subDev, subIno uint64, hasSubID, canBlockReviewMu bool) {
++	if !hasSubID || (rootDev == 0 && rootIno == 0) {
++		return
++	}
++	cleanRoot, ok := cleanPrivateRoot(root)
++	if !ok {
++		return
++	}
++	prefix := cleanRoot + "\x00"
++	var fdsToClose []*os.File
++	seenFD := make(map[*os.File]struct{})
++	addFD := func(fd *os.File) {
++		if fd == nil {
++			return
++		}
++		if _, dup := seenFD[fd]; dup {
++			return
++		}
++		seenFD[fd] = struct{}{}
++		fdsToClose = append(fdsToClose, fd)
++	}
++	releaseLocked := func() {
++		for k, b := range sealedBindings {
++			if !strings.HasPrefix(k, prefix) || pendingReviewLaunches[k] != nil || activeSealingKeys[k] > 0 || reclaimingKeys[k] {
++				continue
++			}
++			if b.rootDev == rootDev && b.rootIno == rootIno && b.hasDirID && b.dirDev == subDev && b.dirIno == subIno {
++				addFD(b.dirFD)
++				delete(sealedBindings, k)
++				if ent := reviewLedger[k]; ent != nil && ent.inFlight == 0 && !ent.sealing && !ent.failurePersistQueued && !ent.failurePersistRunning && !ent.hasUnpersistedTaint() && ent.mu.TryLock() {
++					if ent.hasBoundDirID && ent.boundRootDev == rootDev && ent.boundRootIno == rootIno && ent.boundDirDev == subDev && ent.boundDirIno == subIno {
++						delete(reviewLedger, k)
++						syncActiveCancelKeyLocked(k)
++						addFD(ent.boundDirFD)
++						ent.boundDirFD = nil
++					}
++					ent.mu.Unlock()
++				}
++			}
++		}
++		for k, ent := range reviewLedger {
++			if ent == nil || !strings.HasPrefix(k, prefix) || pendingReviewLaunches[k] != nil || activeSealingKeys[k] > 0 || reclaimingKeys[k] {
++				continue
++			}
++			if ent.inFlight > 0 || ent.sealing || ent.failurePersistQueued || ent.failurePersistRunning || ent.hasUnpersistedTaint() {
++				continue
++			}
++			if ent.mu.TryLock() {
++				if ent.hasBoundDirID && ent.boundRootDev == rootDev && ent.boundRootIno == rootIno && ent.boundDirDev == subDev && ent.boundDirIno == subIno {
++					delete(reviewLedger, k)
++					syncActiveCancelKeyLocked(k)
++					addFD(ent.boundDirFD)
++					ent.boundDirFD = nil
++				}
++				ent.mu.Unlock()
++			}
++		}
++	}
++	if canBlockReviewMu {
++		reviewMu.Lock()
++		releaseLocked()
++		reviewMu.Unlock()
++		for _, fd := range fdsToClose {
++			closeBudgetedPinnedDirFD(fd)
++		}
++		return
++	}
++	if reviewMu.TryLock() {
++		releaseLocked()
++		reviewMu.Unlock()
++		for _, fd := range fdsToClose {
++			closeBudgetedPinnedDirFD(fd)
++		}
++		return
++	}
++	go func() {
++		reviewMu.Lock()
++		releaseLocked()
++		reviewMu.Unlock()
++		for _, fd := range fdsToClose {
++			closeBudgetedPinnedDirFD(fd)
++		}
++	}()
 +}
 +
 +type stagingSweepCursor struct {
@@ -29972,8 +30108,21 @@ index e69de29..0b4b647 100644
 +)
 +
 +func sweepOrphanStagingDir(rootHandle, stagingRoot *os.Root, root string, stagingDev, stagingIno uint64, hasStagingID, forceAllInactive bool) int {
++	return sweepOrphanStagingDirWithMode(rootHandle, stagingRoot, root, stagingDev, stagingIno, hasStagingID, forceAllInactive, false)
++}
++
++func sweepOrphanStagingDirWithMode(rootHandle, stagingRoot *os.Root, root string, stagingDev, stagingIno uint64, hasStagingID, forceAllInactive, canBlockReviewMu bool) int {
 +	if stagingRoot == nil {
 +		return 0
++	}
++	var rootDev, rootIno uint64
++	if rootHandle != nil {
++		if rf, rerr := rootHandle.Open("."); rerr == nil {
++			if rfi, serr := rf.Stat(); serr == nil {
++				rootDev, rootIno, _ = statDevIno(rfi)
++			}
++			_ = rf.Close()
++		}
 +	}
 +	budget := maxStagingSweepInspectPerCall
 +	if forceAllInactive {
@@ -30163,7 +30312,11 @@ index e69de29..0b4b647 100644
 +			if lerr != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
 +				continue
 +			}
-+			if !forceAllInactive && now.Sub(fi.ModTime()) < stagingOrphanAge {
++			reclaimAge := stagingOrphanAge
++			if reviewDiskRetention < reclaimAge {
++				reclaimAge = reviewDiskRetention
++			}
++			if !forceAllInactive && now.Sub(fi.ModTime()) < reclaimAge {
 +				continue
 +			}
 +			if !verifyStagingDirName(stagingKey, "reclaim", name) {
@@ -30178,7 +30331,10 @@ index e69de29..0b4b647 100644
 +				_ = subRoot.Close()
 +				continue
 +			}
-+			if cleanOrphanReclaimDir(stagingRoot, name, subRoot, subDev, subIno, hasSubID, true) {
++			releaseHook := func() {
++				releaseQuarantinedBindingsByInode(root, rootDev, rootIno, subDev, subIno, hasSubID, canBlockReviewMu)
++			}
++			if cleanOrphanReclaimDirWithHook(stagingRoot, name, subRoot, subDev, subIno, hasSubID, true, releaseHook) {
 +				removed++
 +			} else {
 +				_ = subRoot.Close()
@@ -30192,6 +30348,10 @@ index e69de29..0b4b647 100644
 +}
 +
 +func sweepOrphanStagingInRoot(rootHandle *os.Root, root string, forceAllInactive bool) int {
++	return sweepOrphanStagingInRootWithMode(rootHandle, root, forceAllInactive, false)
++}
++
++func sweepOrphanStagingInRootWithMode(rootHandle *os.Root, root string, forceAllInactive, canBlockReviewMu bool) int {
 +	if rootHandle == nil {
 +		return 0
 +	}
@@ -30201,7 +30361,7 @@ index e69de29..0b4b647 100644
 +	}
 +	defer stagingRoot.Close()
 +	stagingDev, stagingIno, hasStagingID := statDevIno(stagingFI)
-+	return sweepOrphanStagingDir(rootHandle, stagingRoot, root, stagingDev, stagingIno, hasStagingID, forceAllInactive)
++	return sweepOrphanStagingDirWithMode(rootHandle, stagingRoot, root, stagingDev, stagingIno, hasStagingID, forceAllInactive, canBlockReviewMu)
 +}
 +
 +func ensureStagingDir(rootHandle *os.Root, root string) (*os.Root, error) {
@@ -31329,6 +31489,7 @@ index e69de29..0b4b647 100644
 +	if diskNeed > 0 || fdNeed > 0 {
 +		snapshotNames := names
 +		bState.mu.Unlock()
++		sweepOrphanStagingInRootWithMode(rootHandle, root, false, true)
 +		reclaimBucketWithBatches(rootHandle, root, snapshotNames, reviewBucket, diskNeed, fdNeed, bState)
 +		bState.mu.Lock()
 +		_, statErr3 := rootHandle.Lstat(name)
@@ -33865,10 +34026,10 @@ index e69de29..0b4b647 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..c50be21 100644
+index e69de29..d74c1f0 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,28568 @@
+@@ -0,0 +1,28784 @@
 +package preflightreceipt
 +
 +import (
@@ -62434,6 +62595,222 @@ index e69de29..c50be21 100644
 +		res.Release()
 +		if _, statErr := os.Lstat(filepath.Join(capRoot, expiredName)); !os.IsNotExist(statErr) {
 +			t.Fatalf("expected expired dir %s at index 130 to be reclaimed on attempt 1: %v", expiredName, statErr)
++		}
++	}
++}
++
++func TestR227Connect1xxEOFTaintAndFsyncRecoverySeal(t *testing.T) {
++	// 1. Sol P1 #1 + Astra P1 #1 (PR #2280 R190): CONNECT proxy sending a complete 1xx block
++	//    and then closing the connection (io.EOF before final response) MUST return
++	//    ErrHTTP1FramingViolation and permanently taint the formal launch (not retryable).
++	{
++		wire := "HTTP/1.1 103 Early Hints\r\nLink: <a>\r\n\r\n"
++		if _, err := ReadConnectResponseStatus(bufio.NewReader(strings.NewReader(wire))); !errors.Is(err, ErrHTTP1FramingViolation) {
++			t.Fatalf("ReadConnectResponseStatus(1xx then EOF) err = %v, want ErrHTTP1FramingViolation", err)
++		}
++		root := filepath.Join(t.TempDir(), "receipts-r227-connect-1xx-eof")
++		launch := "review-e2270001-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555550001"
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			_, cErr := ReadConnectResponseStatus(bufio.NewReader(strings.NewReader(wire)))
++			return nil, cErr
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		if _, rtErr := cl.Do(req); !errors.Is(rtErr, ErrHTTP1FramingViolation) {
++			t.Fatalf("CONNECT 1xx-then-EOF RoundTrip err = %v, want ErrHTTP1FramingViolation", rtErr)
++		}
++		ex.End()
++		col.Complete(false)
++		col.HandlerDone(false)
++		if _, _, err2 := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol"); !errors.Is(err2, ErrUnavailable) {
++			t.Fatalf("follow-up BeginReview after CONNECT 1xx-then-EOF err = %v, want ErrUnavailable", err2)
++		}
++		if st := SealReview(root, launch, session); st != SealRejected {
++			t.Fatalf("SealReview after CONNECT 1xx-then-EOF = %v, want SealRejected", st)
++		}
++	}
++
++	// 2. Sol P1 #2 + Astra P2 (PR #2280 R190): When quarantine moves an expired sealed dir into
++	//    .staging and root fsync transiently fails, the binding/FD slot stays occupied; once storage
++	//    recovers, sweeping the quarantined dir MUST durably sync, release the matching inode's
++	//    sealedBindings slot & pinned dirFD, and allow a new launch to seal cleanly at budget=1.
++	{
++		reviewMu.Lock()
++		oldBindings := sealedBindings
++		oldLedger := reviewLedger
++		oldOverride := pinnedDirFDBudgetOverride
++		oldPinned := pinnedDirFDs.Load()
++		sealedBindings = make(map[string]sealedDirBinding)
++		reviewLedger = make(map[string]*reviewEntry)
++		pinnedDirFDBudgetOverride = 1
++		pinnedDirFDs.Store(0)
++		reviewMu.Unlock()
++		defer func() {
++			reviewMu.Lock()
++			for _, b := range sealedBindings {
++				if b.dirFD != nil {
++					_ = b.dirFD.Close()
++				}
++			}
++			for _, e := range reviewLedger {
++				if e != nil && e.boundDirFD != nil {
++					_ = e.boundDirFD.Close()
++				}
++			}
++			sealedBindings = oldBindings
++			reviewLedger = oldLedger
++			pinnedDirFDBudgetOverride = oldOverride
++			pinnedDirFDs.Store(oldPinned)
++			reviewMu.Unlock()
++		}()
++
++		root := filepath.Join(t.TempDir(), "receipts-r227-fsync-recover")
++		if err := ensurePrivateRoot(root); err != nil {
++			t.Fatal(err)
++		}
++		cleanRoot, ok := cleanPrivateRoot(root)
++		if !ok {
++			t.Fatal("cleanPrivateRoot failed")
++		}
++		ancient := time.Now().Add(-2 * reviewDiskRetention)
++		l1 := "review-e2270002-2222-4333-8444-555555550001"
++		s1 := "11111111-2222-4333-8444-555555550201"
++		dir1 := filepath.Join(root, l1)
++		if err := os.Mkdir(dir1, 0700); err != nil {
++			t.Fatal(err)
++		}
++		rr1 := ReviewReceipt{
++			Schema: ReviewSchema, Launch: l1, Session: s1,
++			Started: ancient.UnixNano(), Finished: ancient.UnixNano(), SealedAt: ancient.UnixNano(),
++			Complete: true, Sealed: true, Requests: 1,
++			Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++			ResponseIDSHAs: []string{sha256Hex("r_227_1")}, LastResponseID: sha256Hex("r_227_1"), LastOutputSHA256: sha256Hex("ok"),
++		}
++		rawRec1, _ := json.Marshal(rr1)
++		shaRec1 := sha256Hex(string(rawRec1))
++		rawMarker1, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: l1, Started: ancient.UnixNano()})
++		for fn, body := range map[string][]byte{"receipt.json": rawRec1, "seal.sha256": []byte(shaRec1), "producer.json": rawMarker1} {
++			p := filepath.Join(dir1, fn)
++			if err := os.WriteFile(p, body, 0600); err != nil {
++				t.Fatal(err)
++			}
++			_ = os.Chtimes(p, ancient, ancient)
++		}
++		_ = os.Chtimes(dir1, ancient, ancient)
++
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		var rootDev, rootIno uint64
++		if rf, rerr := lease.dir.Open("."); rerr == nil {
++			if rfi, serr := rf.Stat(); serr == nil {
++				rootDev, rootIno, _ = statDevIno(rfi)
++			}
++			_ = rf.Close()
++		}
++		sub1, _, err := openVerifiedSubdir(lease.dir, l1)
++		if err != nil {
++			lease.Close()
++			t.Fatal(err)
++		}
++		pinFD1, dev1, ino1, hasID1, err := openBudgetedPinnedDirFD(sub1)
++		_ = sub1.Close()
++		if err != nil {
++			lease.Close()
++			t.Fatal(err)
++		}
++		key1 := cleanRoot + "\x00" + l1
++		reviewMu.Lock()
++		sealedBindings[key1] = sealedDirBinding{
++			rootDev: rootDev, rootIno: rootIno,
++			dirDev: dev1, dirIno: ino1, hasDirID: hasID1,
++			dirFD: pinFD1, receiptSHA: shaRec1, recordedAt: ancient,
++		}
++		reviewMu.Unlock()
++
++		// Pre-create .staging so quarantine runs renameat and hits injected root fsync failure.
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			lease.Close()
++			t.Fatal(err)
++		}
++		_ = stRoot.Close()
++
++		oldSync := syncDirFn
++		syncDirFn = func(path string) error {
++			if filepath.Clean(path) == filepath.Clean(root) {
++				return errors.New("injected transient root fsync error")
++			}
++			return nil
++		}
++		defer func() { syncDirFn = oldSync }()
++
++		reclaimed, _ := reclaimExpiredBucketEntries(lease.dir, root, []string{l1}, true, 1, 1, &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)})
++		lease.Close()
++		if reclaimed != 0 {
++			t.Fatalf("reclaim under failing fsync = %d, want 0", reclaimed)
++		}
++		// l1 exited <root> into .staging, yet its sealedBinding & pinnedDirFD remain occupied until fsync recovers.
++		reviewMu.Lock()
++		_, stillBound := sealedBindings[key1]
++		reviewMu.Unlock()
++		if !stillBound || pinnedDirFDs.Load() != 1 {
++			t.Fatalf("expected binding and FD to remain held after failed fsync (stillBound=%v pinnedDirFDs=%d)", stillBound, pinnedDirFDs.Load())
++		}
++
++		// Storage recovers: clear syncDirFn and run a brand-new launch L2 -> MUST reclaim L1's
++		// orphaned .staging/reclaim-* binding/FD and seal L2 cleanly despite budget=1!
++		syncDirFn = oldSync
++		sse := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r227_2\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++		l2 := "review-e2270002-2222-4333-8444-555555550002"
++		s2 := "11111111-2222-4333-8444-555555550202"
++		ctx2, col2, err := BeginReview(context.Background(), root, l2, s2, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview l2 after fsync recovery: %v", err)
++		}
++		ctx2, ex2, err := col2.Start(ctx2, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start l2: %v", err)
++		}
++		cl2 := httptransport.Decorate(ctx2, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode: http.StatusOK, ProtoMajor: 1, ProtoMinor: 1,
++				TransferEncoding: []string{"chunked"}, ContentLength: -1,
++				Header: http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body: io.NopCloser(strings.NewReader(sse)), TLS: verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req2, _ := http.NewRequestWithContext(ctx2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp2, err := cl2.Do(req2)
++		if err != nil {
++			t.Fatalf("Do l2: %v", err)
++		}
++		raw2, _ := io.ReadAll(resp2.Body)
++		_ = resp2.Body.Close()
++		observeStrictSSEForTest(col2, raw2)
++		ex2.End()
++		col2.Complete(true)
++		col2.HandlerDone(true)
++
++		st2, sha2 := SealReviewWithDigest(root, l2, s2)
++		if st2 != SealOK || sha2 == "" {
++			t.Fatalf("SealReviewWithDigest l2 after fsync recovery = (%v, %q), want (SealOK, non-empty)", st2, sha2)
++		}
++		reviewMu.Lock()
++		_, l1StillBound := sealedBindings[key1]
++		_, l2Bound := sealedBindings[cleanRoot+"\x00"+l2]
++		reviewMu.Unlock()
++		if l1StillBound || !l2Bound || pinnedDirFDs.Load() != 1 {
++			t.Fatalf("post-recovery bindings invalid: l1StillBound=%v l2Bound=%v pinnedDirFDs=%d", l1StillBound, l2Bound, pinnedDirFDs.Load())
 +		}
 +	}
 +}
