@@ -173,9 +173,18 @@ def resolve_git_dir(repo):
     return gitdir
 
 
+def repo_oid_len(gitdir):
+    """只读探测仓库的对象哈希十六进制宽度（40 位或 64 位）。"""
+    _, out = git(gitdir, b"hash-object", b"--stdin", data=b"")
+    oid = out.strip()
+    if not OID.fullmatch(oid):
+        raise Fault("GIT", b"hash-object", "无法确定仓库对象哈希长度")
+    return len(oid)
+
+
 def direct_head_target(gitdir, git_ver):
     """读取 HEAD 的直接（单跳）符号引用目标；分离 HEAD 返回 None。"""
-    if git_ver >= (2, 38, 0):
+    if git_ver >= (2, 39, 0):
         rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))
         return out.strip() if rc == 0 else None
     rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
@@ -183,6 +192,11 @@ def direct_head_target(gitdir, git_ver):
         return None
     head_file = os.path.join(gitdir, b"HEAD")
     try:
+        if os.path.islink(head_file):
+            link = os.readlink(head_file)
+            if link.startswith(b"./"):
+                link = link[2:]
+            return link if link.startswith(b"refs/") else out.strip()
         with open(head_file, "rb") as f:
             raw = f.read(65537)
     except OSError:
@@ -192,7 +206,7 @@ def direct_head_target(gitdir, git_ver):
     return out.strip()
 
 
-def lookup_ref(gitdir, ref, orig):
+def lookup_ref(gitdir, ref, orig, oid_len=None):
     """按精确引用名查询单条对象名（show-ref --verify --hash 不做前缀展开，也不解引用附注标签）。"""
     rc, out, err = git(gitdir, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128), capture_err=True)
     if rc:
@@ -207,13 +221,14 @@ def lookup_ref(gitdir, ref, orig):
         if sym_rc == 0 or err.strip() != b"fatal: '%s' - not a valid ref" % ref:
             raise Fault("GIT", ref, "引用指向缺失对象、符号引用失效或仓库损坏")
         raise Fault("BAD_REV", orig, "解析不出提交")
-    if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]):
+    if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]) or (
+            oid_len is not None and len(out[:-1]) != oid_len):
         raise Fault("GIT", b"show-ref", "引用输出无法解读")
     return out[:-1]
 
 
-def resolve(repo, rev, git_ver=(2, 38, 0)):
-    # 只接收 HEAD、完整引用名（refs/...）或完整提交对象名（40/64 位十六进制，不区分大小写）。
+def resolve(repo, rev, git_ver=(2, 39, 0), oid_len=None):
+    # 只接收 HEAD、完整引用名（refs/...）或与仓库哈希格式一致的完整提交对象名（不区分大小写）。
     # 拒绝一切短引用名（含 ORIG_HEAD 等仓库级短名）、缩写对象名、git describe 与解引用表达式。
     if re.search(rb"[\^~:\x00-\x20\x7f*?\[\\]|@\{|\.\.", rev):
         raise Fault("BAD_REV", rev, "只接受 HEAD、refs/ 完整引用名或完整提交对象名")
@@ -222,16 +237,19 @@ def resolve(repo, rev, git_ver=(2, 38, 0)):
         if target is not None:
             if not target.startswith(b"refs/"):
                 raise Fault("BAD_REV", rev, "解析不出提交")
-            return lookup_ref(repo, target, rev)
+            return lookup_ref(repo, target, rev, oid_len)
         rc, out = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))
         if rc:
             raise Fault("GIT", b"HEAD", "分离 HEAD 指向缺失对象或仓库损坏")
-        if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]):
+        if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]) or (
+                oid_len is not None and len(out[:-1]) != oid_len):
             raise Fault("GIT", b"show-ref", "引用输出无法解读")
         return out[:-1]
     if rev.startswith(b"refs/"):
-        return lookup_ref(repo, rev, rev)
+        return lookup_ref(repo, rev, rev, oid_len)
     if FULL_OID.fullmatch(rev):
+        if oid_len is not None and len(rev) != oid_len:
+            raise Fault("BAD_REV", rev, "只接受与仓库哈希格式一致的完整提交对象名")
         return rev.lower()
     raise Fault("BAD_REV", rev, "只接受 HEAD、refs/ 完整引用名或完整提交对象名")
 
@@ -630,7 +648,8 @@ def shape(tree, red, pruned=()):
 def check(repo, base, head, branch, approved, red):
     git_ver = require_git()
     repo = resolve_git_dir(repo)
-    base, head = resolve(repo, base, git_ver), resolve(repo, head, git_ver)
+    oid_len = repo_oid_len(repo)
+    base, head = resolve(repo, base, git_ver, oid_len), resolve(repo, head, git_ver, oid_len)
     check_commits(repo, [base, head], bad_kind="BAD_REV")
     if not is_ancestor(repo, base, head):
         raise Fault("NOT_ANCESTOR", base, "基线不是被审提交的祖先")

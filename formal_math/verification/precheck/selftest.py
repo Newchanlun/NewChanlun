@@ -29,6 +29,15 @@ GENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "GIT_CONFIG_N
 RUN_ENV = {"PATH": GENV["PATH"], "LC_ALL": "C.UTF-8"}
 
 
+def host_git_version():
+    out = subprocess.check_output(["git", "--version"], env=GENV).strip()
+    m = re.fullmatch(rb"git version ([0-9]+)\.([0-9]+)\.([0-9]+)(?:[ .-][^\r\n]*)?", out)
+    return tuple(map(int, m.groups())) if m else (0, 0, 0)
+
+
+HOST_GIT_VER = host_git_version()
+
+
 def out(text):
     data = text.encode("utf-8")
     while data:
@@ -671,6 +680,18 @@ def build(tmp):
     shutil.copytree(repo.dangling_repo, repo.head_sym_missing)
     with open(os.path.join(repo.head_sym_missing, b".git/HEAD"), "wb") as f:
         f.write(b"ref: refs/heads/sym-missing\n")
+    # core.preferSymlinkRefs 布局：.git/HEAD 为文件系统符号链接指向 refs/heads/sym-missing。
+    repo.head_symlink_sym_missing = os.path.join(os.path.dirname(repo.path), b"head-symlink-sym-missing")
+    shutil.copytree(repo.dangling_repo, repo.head_symlink_sym_missing)
+    os.remove(os.path.join(repo.head_symlink_sym_missing, b".git/HEAD"))
+    os.symlink(b"refs/heads/sym-missing", os.path.join(repo.head_symlink_sym_missing, b".git/HEAD"))
+    # SHA-256 仓库：64 位完整 OID 放行，40 位前缀缩写必须按参数契约报 BAD_REV 而非交给 cat-file 报 GIT。
+    repo.sha256_repo = os.path.join(os.path.dirname(repo.path), b"sha256-repo")
+    os.makedirs(repo.sha256_repo)
+    git(repo.sha256_repo, "init", "-q", "--object-format=sha256")
+    empty_tree_256 = git(repo.sha256_repo, "mktree", data=b"").strip().decode()
+    repo.sha256_base = git(repo.sha256_repo, "commit-tree", empty_tree_256, "-m", "base").strip().decode()
+    repo.sha256_head = git(repo.sha256_repo, "commit-tree", empty_tree_256, "-p", repo.sha256_base, "-m", "head").strip().decode()
     repo.dangling_detached = os.path.join(os.path.dirname(repo.path), b"dangling-detached")
     shutil.copytree(repo.path, repo.dangling_detached)
     with open(os.path.join(repo.dangling_detached, b".git/HEAD"), "wb") as f:
@@ -761,6 +782,17 @@ if argv[-1:] == ["--version"] and "-C" not in argv and "--git-dir" not in argv:
     print("git version 2.29.9")
     sys.exit(0)
 sys.exit("old Git must not read repository objects")
+""")
+    repo.git_238 = git_fixture(tmp, "git-238", """\
+args = argv[:]
+while args and args[0] in ("-c", "-C", "--git-dir"):
+    args = args[2:]
+if args == ["--version"]:
+    print("git version 2.38.5 (Fixture Git)")
+    sys.exit(0)
+if args[:1] == ["symbolic-ref"] and "--no-recurse" in args:
+    sys.stderr.write("error: unknown option `no-recurse'\\n")
+    sys.exit(129)
 """)
     wrong = heads["目录条目指向内容恰似树的 blob"]
     blob = git(repo.path, "rev-parse", wrong + ":" + FM + "Chan/Thm/Sub").strip()
@@ -1158,6 +1190,18 @@ assert len(res) == len(oids)
     expect("R41 HEAD 经链式符号引用指向已删除分支报 GIT（单跳保留直接目标）",
            run(script, [repo.head_sym_missing, base, "HEAD", "proof/x"], env=repo.no_for_each_ref),
            2, {"GIT"})
+    expect("R42 Git 2.38.5 不传 --no-recurse 正常解析 HEAD",
+           run(script, [r, "refs/heads/test-base", "HEAD", "proof/x"], env=repo.git_238), 0, set())
+    expect("R42 Git 2.38.5 回退路径下 HEAD 经链式符号引用指向已删除分支报 GIT",
+           run(script, [repo.head_sym_missing, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
+    expect("R42 Git 2.38.5 回退路径下符号链接 HEAD 指向失效符号引用报 GIT",
+           run(script, [repo.head_symlink_sym_missing, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
+    expect("R42 SHA-256 仓库接受完整 64 位提交 OID",
+           run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head, "main"]), 0, set())
+    expect("R42 SHA-256 仓库拒绝 40 位前缀缩写并报 BAD_REV 而非 GIT",
+           run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head[:40], "main"]), 2, {"BAD_REV"})
+    expect("R42 40 位哈希仓库拒绝 64 位对象名并报 BAD_REV",
+           run(script, [r, base, "0" * 64, "proof/x"]), 2, {"BAD_REV"})
     expect("R39 非法引用名 refs/heads/foo.lock 报 BAD_REV 而非 GIT",
            run(script, [r, base, "refs/heads/foo.lock", "proof/x"]), 2, {"BAD_REV"})
     expect("R39 非法引用名 refs/heads/foo/ 报 BAD_REV 而非 GIT",
@@ -1337,7 +1381,7 @@ MUTANTS = [
     ("R4 去掉累计树字节上限", "if self.tree_bytes > MAX_TOTAL_TREE_BYTES:", "if False:"),
     ("R4 去掉树条目上限", "if self.entries > MAX_TREE_ENTRIES:", "if False:"),
     ("R4 去掉累计路径字节上限", "if self.path_bytes > MAX_TOTAL_PATH_BYTES:", "if False:"),
-    ("R4 不检查 Git 版本", "    git_ver = require_git()\n", "    git_ver = (2, 38, 0)\n"),
+    ("R4 不检查 Git 版本", "    git_ver = require_git()\n", "    git_ver = (2, 39, 0)\n"),
     ("R5 放行低于 Git 2.30.0 的版本", "if ver < (2, 30, 0):", "if ver < (2, 29, 9):"),
     ("R4 去掉 Git 传输协议环境白名单", ',\n           "GIT_ALLOW_PROTOCOL": ""', ""),
     ("R4 去掉 Git 协议配置封锁", ', b"-c", b"protocol.allow=never"', ""),
@@ -1360,8 +1404,17 @@ MUTANTS = [
      "    if rev == b\"HEAD\":\n        target = direct_head_target(repo, git_ver)",
      "    if rev == b\"HEAD\":\n        rc, out = git(repo, b\"rev-parse\", b\"--verify\", b\"--quiet\", b\"--end-of-options\", rev, ok=(0, 1))\n        if rc or not OID.fullmatch(out.strip()):\n            raise Fault(\"BAD_REV\", rev, \"解析不出提交\")\n        return out.strip()\n        target = direct_head_target(repo, git_ver)"),
     ("R35 接受短引用名与缩写对象名（回退 rev-parse）",
-     "    if FULL_OID.fullmatch(rev):\n        return rev.lower()\n    raise Fault(\"BAD_REV\", rev, \"只接受 HEAD、refs/ 完整引用名或完整提交对象名\")",
-     "    if FULL_OID.fullmatch(rev):\n        return rev.lower()\n    rc, out = git(repo, b\"rev-parse\", b\"--verify\", b\"--quiet\", b\"--end-of-options\", rev, ok=(0, 1))\n    if rc == 0 and OID.fullmatch(out.strip()):\n        return out.strip()\n    raise Fault(\"BAD_REV\", rev, \"只接受 HEAD、refs/ 完整引用名或完整提交对象名\")"),
+     "    if FULL_OID.fullmatch(rev):\n"
+     "        if oid_len is not None and len(rev) != oid_len:\n"
+     "            raise Fault(\"BAD_REV\", rev, \"只接受与仓库哈希格式一致的完整提交对象名\")\n"
+     "        return rev.lower()\n"
+     "    raise Fault(\"BAD_REV\", rev, \"只接受 HEAD、refs/ 完整引用名或完整提交对象名\")",
+     "    if FULL_OID.fullmatch(rev):\n"
+     "        return rev.lower()\n"
+     "    rc, out = git(repo, b\"rev-parse\", b\"--verify\", b\"--quiet\", b\"--end-of-options\", rev, ok=(0, 1))\n"
+     "    if rc == 0 and OID.fullmatch(out.strip()):\n"
+     "        return out.strip()\n"
+     "    raise Fault(\"BAD_REV\", rev, \"只接受 HEAD、refs/ 完整引用名或完整提交对象名\")"),
     ("R35 缺失完整 SHA 未按 BAD_REV 报告",
      "            if head == [oid, b\"missing\"]:\n"
      "                raise Fault(missing_kind, oid, \"解析不出提交\" if missing_kind == \"BAD_REV\" else \"对象缺失\")",
@@ -1437,9 +1490,22 @@ MUTANTS = [
      '        raise Fault("GIT", gitdir, "Git 目录不存在或不是目录")\n'
      '    gitdir = os.path.realpath(gitdir)',
      '    gitdir = os.path.realpath(gitdir)'),
-    ("R41 HEAD 递归解析把链式失效符号引用误报为 BAD_REV",
-     '        rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))',
-     '        rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))'),
+    ("R42 把 symbolic-ref --no-recurse 阈值错写成 2.38.0",
+     '    if git_ver >= (2, 39, 0):',
+     '    if git_ver >= (2, 38, 0):'),
+    ("R42 旧版 HEAD 回退不检查符号链接直接 open",
+     '        if os.path.islink(head_file):\n'
+     '            link = os.readlink(head_file)\n'
+     '            if link.startswith(b"./"):\n'
+     '                link = link[2:]\n'
+     '            return link if link.startswith(b"refs/") else out.strip()\n', ""),
+    ("R42 未按仓库哈希宽度拒绝 40 位 SHA-256 缩写",
+     '        if oid_len is not None and len(rev) != oid_len:\n'
+     '            raise Fault("BAD_REV", rev, "只接受与仓库哈希格式一致的完整提交对象名")\n', ""),
+    *([("R41 HEAD 递归解析把链式失效符号引用误报为 BAD_REV",
+        '        rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))',
+        '        rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))')]
+      if HOST_GIT_VER >= (2, 39, 0) else []),
     ("R40 HFS 忽略集多收 U+00AD 误拒合法根树名",
      '    0x200C, 0x200D, 0x200E, 0x200F,',
      '    0x00AD, 0x200C, 0x200D, 0x200E, 0x200F,'),
