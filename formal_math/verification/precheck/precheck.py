@@ -52,6 +52,9 @@ MODULE = re.compile(rb"[A-Za-z][A-Za-z0-9_]*")
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 FULL_OID = re.compile(rb"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
 HEADER_KEY = re.compile(rb"[A-Za-z0-9_-]+")
+IDENT_TS = re.compile(rb"0|[1-9][0-9]*")
+IDENT_TZ = re.compile(rb"[+-][0-9]{4}")
+MAX_IDENT_TS = (1 << 63) - 1
 ENTRY = re.compile(rb"([0-7]{1,6}) ([^\0/]+)\0")
 HFS_IGNORABLE = frozenset({
     0x200C, 0x200D, 0x200E, 0x200F,
@@ -271,42 +274,76 @@ def resolve(repo, rev, git_ver=(2, 39, 0), oid_len=None):
     raise Fault("BAD_REV", rev, "只接受 HEAD、refs/ 完整引用名或完整提交对象名")
 
 
+def check_ident(oid, val):
+    """按 Git fsck_ident 规则校验 author / committer 身份行正文。"""
+    lt = val.find(b"<")
+    if lt < 0:
+        raise Fault("GIT", oid, "提交身份行缺少邮箱")
+    if lt == 0 or val[lt - 1] != 0x20 or b">" in val[:lt]:
+        raise Fault("GIT", oid, "提交身份行姓名格式无法解读")
+    gt = val.find(b">", lt + 1)
+    if gt < 0 or b"<" in val[lt + 1:gt]:
+        raise Fault("GIT", oid, "提交身份行邮箱格式无法解读")
+    rest = val[gt + 1:]
+    if not rest.startswith(b" "):
+        raise Fault("GIT", oid, "提交身份行日期前缺少空格")
+    ts, sep, tz = rest.lstrip(b" ").partition(b" ")
+    if not IDENT_TS.fullmatch(ts) or len(ts) > 19 or int(ts) > MAX_IDENT_TS:
+        raise Fault("GIT", oid, "提交身份行时间戳无法解读")
+    if not sep or not IDENT_TZ.fullmatch(tz):
+        raise Fault("GIT", oid, "提交身份行时区无法解读")
+
+
 def parse_commit_headers(oid, raw):
-    """按 Git 提交头文法校验首行 tree 与空行前的全部头行，返回 (tree_oid, parents)（均规范为小写）。"""
-    # Git 的 parent 行必须连续紧跟 tree 行；不把提交消息（空行之后）误认作父提交。
-    first = raw.find(b"\n")
-    if first < 0 or not raw.startswith(b"tree "):
-        raise Fault("GIT", oid, "提交缺少 tree 首行")
-    tree_oid = raw[5:first]
-    if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):
-        raise Fault("GIT", oid, "提交的 tree 行无法解读")
-    parents, pos, in_parents = [], first + 1, True
+    """按 Git 提交头文法校验空行前的全部头行（tree、parent*、author、committer 及附加头），返回 (tree_oid, parents)（均规范为小写）。"""
+    # 逐行拆出空行前的全部提交头，先统一拦截 NUL（nulInHeader）与缺换行（unterminatedHeader）。
+    lines, pos = [], 0
     while pos < len(raw):
         end = raw.find(b"\n", pos)
         line = raw[pos:] if end < 0 else raw[pos:end]
         if not line:
             break
+        if b"\x00" in line:
+            raise Fault("GIT", oid, "提交头包含 NUL 字节")
         if end < 0:
             raise Fault("GIT", oid, "提交头缺少换行符")
+        lines.append(line)
+        pos = end + 1
+    if not lines or not lines[0].startswith(b"tree "):
+        raise Fault("GIT", oid, "提交缺少 tree 首行")
+    tree_oid = lines[0][5:]
+    if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):
+        raise Fault("GIT", oid, "提交的 tree 行无法解读")
+    parents, idx = [], 1
+    while idx < len(lines) and lines[idx].startswith(b"parent "):
+        parent = lines[idx][7:]
+        if len(parent) != len(oid) or not FULL_OID.fullmatch(parent):
+            raise Fault("GIT", oid, "提交的 parent 行无法解读")
+        parents.append(parent.lower())
+        idx += 1
+    if idx >= len(lines) or not lines[idx].startswith(b"author "):
+        raise Fault("GIT", oid, "提交缺少合法的 author 行")
+    check_ident(oid, lines[idx][7:])
+    idx += 1
+    if idx >= len(lines) or not lines[idx].startswith(b"committer "):
+        raise Fault("GIT", oid, "提交缺少合法的 committer 行")
+    check_ident(oid, lines[idx][10:])
+    idx += 1
+    has_extra = False
+    while idx < len(lines):
+        line = lines[idx]
         if line.startswith(b" "):
-            if in_parents:
+            if not has_extra:
                 raise Fault("GIT", oid, "提交头出现意外续行")
-            pos = end + 1
+            idx += 1
             continue
-        key, sep, val = line.partition(b" ")
+        key, sep, _ = line.partition(b" ")
         if not sep or not HEADER_KEY.fullmatch(key):
             raise Fault("GIT", oid, "提交头行格式无法解读")
-        if key == b"parent":
-            if not in_parents:
-                raise Fault("GIT", oid, "提交的 parent 行未紧跟 tree 行")
-            if len(val) != len(oid) or not FULL_OID.fullmatch(val):
-                raise Fault("GIT", oid, "提交的 parent 行无法解读")
-            parents.append(val.lower())
-        elif key == b"tree":
-            raise Fault("GIT", oid, "提交出现重复 tree 行")
-        else:
-            in_parents = False
-        pos = end + 1
+        if key in (b"tree", b"parent", b"author", b"committer"):
+            raise Fault("GIT", oid, "提交头出现重复或乱序的固定字段")
+        has_extra = True
+        idx += 1
     return tree_oid.lower(), parents
 
 

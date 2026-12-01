@@ -886,34 +886,42 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
     repo.huge_mid = git(repo.path, "commit-tree", root, "-p", base, "-F", "-", data=b"x" * (1024 * 1024)).strip().decode()
     repo.huge_head = git(repo.path, "commit-tree", root, "-p", repo.huge_mid, "-m", "head").strip().decode()
     repo.bad_ancestor = {}
-    for label, tree_line, extra_parent in (
-            ("tree OID 太短", b"bad", b""),
-            ("tree OID 不是十六进制", b"g" * len(root), b""),
-            ("命中基线后仍有畸形 parent", root, b"parent bad\n"),
-            ("命中基线后紧跟缺少对象名的 parent 头", root, b"parent\n"),
-            ("命中基线后紧跟 CRLF 空值 parent 头", root, b"parent\r\n"),
-            ("author 头后再次出现 parent 头", root, b"author t <t@t> 0 +0000\nparent " + base.encode() + b"\n")):
-        body = b"tree " + tree_line + b"\nparent " + base.encode() + b"\n" + extra_parent + b"\nfixture\n"
+    repo.bad_commit_heads = {}
+    ident = b"author t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000\n"
+    base_b = base.encode()
+    for label, body, direct_key in (
+            ("tree OID 太短", b"tree bad\nparent " + base_b + b"\n" + ident + b"\nfixture\n", None),
+            ("tree OID 不是十六进制", b"tree " + b"g" * len(root) + b"\nparent " + base_b + b"\n" + ident + b"\nfixture\n", None),
+            ("命中基线后仍有畸形 parent", b"tree " + root + b"\nparent " + base_b + b"\nparent bad\n" + ident + b"\nfixture\n", "bad_parent_self"),
+            ("命中基线后紧跟缺少对象名的 parent 头", b"tree " + root + b"\nparent " + base_b + b"\nparent\n" + ident + b"\nfixture\n", "bare_parent"),
+            ("命中基线后紧跟 CRLF 空值 parent 头", b"tree " + root + b"\nparent " + base_b + b"\nparent\r\n" + ident + b"\nfixture\n", "crlf_parent"),
+            ("author 头后再次出现 parent 头", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"parent " + base_b + b"\n\nfixture\n", "parent_after_ident"),
+            ("缺少 author 头", b"tree " + root + b"\nparent " + base_b + b"\ncommitter t <t@t> 0 +0000\n\nfixture\n", "no_author"),
+            ("缺少 committer 头", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> 0 +0000\n\nfixture\n", "no_committer"),
+            ("重复 author 头", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> 0 +0000\n" + ident + b"\nfixture\n", "dup_author"),
+            ("身份行缺少邮箱", b"tree " + root + b"\nparent " + base_b + b"\nauthor t t@t 0 +0000\ncommitter t <t@t> 0 +0000\n\nfixture\n", "bad_ident"),
+            ("身份行时间戳超界", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> " + b"9" * 5000 + b" +0000\ncommitter t <t@t> 0 +0000\n\nfixture\n", "huge_ts_ident"),
+            ("普通附加头字段值含 NUL", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"extra a\x00b\n\nfixture\n", "nul_extra"),
+            ("gpgsig 续行含 NUL", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"gpgsig sig\n a\x00b\n\nfixture\n", "nul_cont"),
+            ("committer 后紧跟无头续行", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b" cont\n\nfixture\n", "bad_cont"),
+            ("提交头缺少结尾换行符", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000", "unterm_hdr"),
+            ("附加头缺少空格分隔", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"malformed\r\n\nfixture\n", "bad_extra")):
         mid = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally", "--stdin", data=body).strip().decode()
-        if extra_parent == b"parent bad\n":
+        if direct_key == "bad_parent_self":
             repo.bad_parent_self = mid
-            child_body = (b"tree " + root + b"\nparent " + mid.encode() +
-                          b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000\n\nchild\n")
+            child_body = b"tree " + root + b"\nparent " + mid.encode() + b"\n" + ident + b"\nchild\n"
             repo.bad_parent_child = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
                                         "--stdin", data=child_body).strip().decode()
-        if extra_parent == b"parent\n":
-            repo.bare_parent_head = mid
-        if extra_parent == b"parent\r\n":
-            repo.crlf_parent_head = mid
+        elif direct_key is not None:
+            repo.bad_commit_heads[label] = mid
         # commit-tree 会解读父对象；只替换合法头中的父提交，保证畸形对象只出现在中间。
         good_body = git(repo.path, "cat-file", "commit", green)
-        bad_head = good_body.replace(b"\nparent " + base.encode() + b"\n", b"\nparent " + mid.encode() + b"\n", 1)
+        bad_head = good_body.replace(b"\nparent " + base_b + b"\n", b"\nparent " + mid.encode() + b"\n", 1)
         assert bad_head != good_body
         repo.bad_ancestor[label] = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
                                        "--stdin", data=bad_head).strip().decode()
-    msg_parent_body = (b"tree " + root + b"\nparent " + base.encode() +
-                       b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000" +
-                       b"\ngpgsig -----BEGIN PGP SIGNATURE-----\n iQIzBAABCAAd\n -----END PGP SIGNATURE-----\n\nparent bad\n")
+    msg_parent_body = (b"tree " + root + b"\nparent " + base_b + b"\n" + ident +
+                       b"gpgsig -----BEGIN PGP SIGNATURE-----\n iQIzBAABCAAd\n -----END PGP SIGNATURE-----\n\nparent bad\nbody\x00tail\n")
     repo.msg_parent_head = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
                                "--stdin", data=msg_parent_body).strip().decode()
     # precheck.py 按 OID 排序取批；让 bad_tail 的 OID 严格大于 green，保证命中基线的提交先被检查。
@@ -1032,7 +1040,7 @@ def special(script, repo, base, heads):
     sibling = heads["proof 改 decl 的路径"]
     expect("规则 1：基线不是祖先", run(script, [r, green, sibling, "proof/x"]), 2, {"NOT_ANCESTOR"})
     expect("规则 1：基线是后代", run(script, [r, green, base, "proof/x"]), 2, {"NOT_ANCESTOR"})
-    expect("规则 1：基线等于被审", run(script, [r, base, base, "proof/x"]), 0, set())
+    expect_green("规则 1：基线等于被审", run(script, [r, base, base, "proof/x"]), base)
     for name, head in repo.bad_ancestor.items():
         got = run(script, [r, base, head, "proof/x"])
         expect("R19 祖先头：" + name, got, 2, {"GIT"}, not got[1])
@@ -1053,7 +1061,7 @@ def special(script, repo, base, heads):
         expect("%s cat-file %s 输出尾随多余字节" % (label, flag), run(script, [r, base, green, "proof/x"], env=wrapped_env),
                2, {"GIT"})
     argv = [r, base, green, "proof/x"]
-    expect("Git 2.30.0、离线策略与宿主 Git 内存限额", run(script, argv, env=repo.offline), 0, set())
+    expect_green("Git 2.30.0、离线策略与宿主 Git 内存限额", run(script, argv, env=repo.offline), green)
     if sys.platform == "linux":
         low_as = """\
 import resource, runpy, sys
@@ -1067,13 +1075,13 @@ resource.setrlimit(kind, (target, hard))
 sys.argv.pop(0)
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
-        expect("R9 预检 Git 继承 512 MiB 地址空间软限额", run(script, argv, env=repo.soft_as, py=("-c", low_as)),
-               0, set())
+        expect_green("R9 预检 Git 继承 512 MiB 地址空间软限额",
+                     run(script, argv, env=repo.soft_as, py=("-c", low_as)), green)
     for label, oid in (("base", base), ("head", green)):
         got = run(script, argv, env=repo.large_commit[label])
         expect(f"R8 {label} 超限：不遍历历史、不读正文", got, 2, {"COMMIT_LIMIT"}, oid.encode() in got[2])
-    expect("R18 多跳祖先", run(script, [r, base, repo.merge, "proof/x"]), 0, set())
-    expect("R18 合并提交的第二个 parent 是基线", run(script, [r, green, repo.merge, "proof/x"]), 0, set())
+    expect_green("R18 多跳祖先", run(script, [r, base, repo.merge, "proof/x"]), repo.merge)
+    expect_green("R18 合并提交的第二个 parent 是基线", run(script, [r, green, repo.merge, "proof/x"]), repo.merge)
     got = run(script, [r, base, repo.huge_head, "proof/x"], env=repo.huge_mid_guard)
     expect("R18 超大中间提交只读元数据", got, 2, {"COMMIT_LIMIT"}, repo.huge_mid.encode() in got[2])
     for limit, value, label in (("MAX_ANCESTOR_COMMITS", 2, "累计提交数"),
@@ -1186,8 +1194,8 @@ assert len(res) == len(oids)
     got = run(script, [r, base.upper(), green.upper(), "proof/x"])
     expect("R35 接受大写完整提交 OID 并规范为小写输出", got, 0, set(),
            got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode())
-    expect("R35 接受提交头中的大写十六进制 tree 与 parent OID",
-           run(script, [r, base, repo.upper_head, "proof/x"]), 0, set())
+    expect_green("R35 接受提交头中的大写十六进制 tree 与 parent OID",
+                 run(script, [r, base, repo.upper_head, "proof/x"]), repo.upper_head)
     expect("R35 候选超长全路径目录在入队前剪枝且不读子树正文",
            run(script, ["--trusted-change-approved", r, base, repo.pruned_head, "infra/x"], env=repo.pruned_guard),
            1, {"PATH_GRAMMAR"})
@@ -1223,12 +1231,12 @@ assert len(res) == len(oids)
     expect("R39 基线根树含反斜杠保留名 foo\\.git 报 BASE_FORM",
            run(script, [r, repo.reserved_roots[b"foo\\.git"], repo.reserved_backslash_base_head, "main"]),
            2, {"BASE_FORM"})
-    expect("R39 根树合法文件名 git~2 不得误拒",
-           run(script, [r, base, repo.legit_git2, "main"]), 0, set())
-    expect("R40 根树含 U+00AD 软连字符的合法文件名 .g\\u00adit 不得误拒",
-           run(script, [r, base, repo.legit_soft_hyphen, "main"]), 0, set())
-    expect("R41 根树含 HFS 字符且带尾点的合法文件名 .g\\u200cit. 不得误拒（NTFS 与 HFS 规则不叠加）",
-           run(script, [r, base, repo.legit_hfs_dot, "main"]), 0, set())
+    expect_green("R39 根树合法文件名 git~2 不得误拒",
+                 run(script, [r, base, repo.legit_git2, "main"]), repo.legit_git2, role="-")
+    expect_green("R40 根树含 U+00AD 软连字符的合法文件名 .g\\u00adit 不得误拒",
+                 run(script, [r, base, repo.legit_soft_hyphen, "main"]), repo.legit_soft_hyphen, role="-")
+    expect_green("R41 根树含 HFS 字符且带尾点的合法文件名 .g\\u200cit. 不得误拒（NTFS 与 HFS 规则不叠加）",
+                 run(script, [r, base, repo.legit_hfs_dot, "main"]), repo.legit_hfs_dot, role="-")
     # 长文件名保留名检查须为常数额外内存，不得整串 decode/join/split 分配大对象。
     reserved_mem = """\
 import runpy, sys, tracemalloc
@@ -1269,22 +1277,22 @@ assert peak < 65536, f"peak={peak}"
            run(script, [repo.nested_colon_subdir, base, green, "proof/x"]), 2, {"GIT"})
     expect("R39 含冒号路径且含伪空 .git 的外层仓库子目录不得向上发现外层仓库",
            run(script, [repo.nested_colon_fake_git, base, green, "proof/x"]), 2, {"GIT"})
-    expect("R39 链接工作树（.git gitfile）正常可用",
-           run(script, [repo.linked_wt, base, green, "proof/x"]), 0, set())
-    expect("R44 含内部换行的 gitfile 目标（主仓库上级目录名含换行）正常可用",
-           run(script, [repo.linked_wt_lf, base, green, "proof/x"]), 0, set())
-    expect("R40 符号链接加 .. 路径按文件系统语义绑定真实仓库（HEAD=绿例而非误折叠的红例仓库）",
-           run(script, [repo.symlink_dotdot_work, base, "HEAD", "proof/x"]), 0, set())
-    expect("R40 经符号链接访问相对 gitfile 按真实目录解析（HEAD=绿例而非误折叠的红例仓库）",
-           run(script, [repo.symlink_rel_gitfile, base, "HEAD", "proof/x"]), 0, set())
+    expect_green("R39 链接工作树（.git gitfile）正常可用",
+                 run(script, [repo.linked_wt, base, green, "proof/x"]), green)
+    expect_green("R44 含内部换行的 gitfile 目标（主仓库上级目录名含换行）正常可用",
+                 run(script, [repo.linked_wt_lf, base, green, "proof/x"]), green)
+    expect_green("R40 符号链接加 .. 路径按文件系统语义绑定真实仓库（HEAD=绿例而非误折叠的红例仓库）",
+                 run(script, [repo.symlink_dotdot_work, base, "HEAD", "proof/x"]), green)
+    expect_green("R40 经符号链接访问相对 gitfile 按真实目录解析（HEAD=绿例而非误折叠的红例仓库）",
+                 run(script, [repo.symlink_rel_gitfile, base, "HEAD", "proof/x"]), green)
     expect("R41 无效 gitfile 目标（不存在中间目录加 ..）报 GIT 而非折叠到现存仓库",
            run(script, [repo.bad_gitfile_missing_mid, base, "HEAD", "proof/x"]), 2, {"GIT"})
     expect("R41 无效 gitfile 目标（普通文件中间分量加 ..）报 GIT 而非折叠到现存仓库",
            run(script, [repo.bad_gitfile_file_mid, base, "HEAD", "proof/x"]), 2, {"GIT"})
-    expect("R38 裸仓库本身正常可用",
-           run(script, [repo.bare, base, green, "proof/x"]), 0, set())
-    expect("R43 裸仓库 HEAD 为指向 packed-refs 分支的符号链接正常可用",
-           run(script, [repo.bare_symlink_packed, base, green, "proof/x"]), 0, set())
+    expect_green("R38 裸仓库本身正常可用",
+                 run(script, [repo.bare, base, green, "proof/x"]), green)
+    expect_green("R43 裸仓库 HEAD 为指向 packed-refs 分支的符号链接正常可用",
+                 run(script, [repo.bare_symlink_packed, base, green, "proof/x"]), green)
     expect("R38 裸仓库子目录 objects 不得向上发现裸仓库",
            run(script, [os.path.join(repo.bare, b"objects"), base, green, "proof/x"]), 2, {"GIT"})
     expect("R38 引用存在但目标对象缺失报 GIT 而非 BAD_REV",
@@ -1318,11 +1326,10 @@ assert peak < 65536, f"peak={peak}"
            run(script, [repo.head_ref_nospace, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
     expect("R43 Git 2.38.5 回退路径识别 ref: 后制表符写法报 GIT",
            run(script, [repo.head_ref_tab, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
-    got = run(script, [r, base, repo.bare_parent_head, "main"])
-    expect("R51 有效 parent 后紧跟空值 parent 头报 GIT 且无绿行", got, 2, {"GIT"}, not got[1])
-    got = run(script, [r, base, repo.crlf_parent_head, "proof/x"])
-    expect("R52 有效 parent 后紧跟 CRLF 空值 parent 头报 GIT 且无绿行", got, 2, {"GIT"}, not got[1])
-    expect_green("R51 含 gpgsig 续行且提交消息出现 parent bad 行不误拒",
+    for label, bad_head in repo.bad_commit_heads.items():
+        got = run(script, [r, base, bad_head, "proof/x"])
+        expect("R53 候选提交头畸形报 GIT 且无绿行：" + label, got, 2, {"GIT"}, not got[1])
+    expect_green("R51 含 gpgsig 续行且提交消息出现 parent bad 与正文 NUL 不误拒",
                  run(script, [r, base, repo.msg_parent_head, "proof/x"]), repo.msg_parent_head)
     got = run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head, "proof/x"])
     expect("R42 SHA-256 仓库接受完整 64 位提交 OID 并核验非空受管树与 blob", got, 0, set(),
@@ -1374,8 +1381,9 @@ assert peak < 65536, f"peak={peak}"
         expect("R4 %s超限退 2" % label, got, 2, {"TREE_LIMIT"}, label.encode() in got[2])
     budget = ("import runpy, sys; main = runpy.run_path(sys.argv[1])['main']; "
               "main.__globals__['MAX_TREE_ENTRIES'] = 200; raise SystemExit(main(sys.argv[1:]))")
-    expect("R15 超过半额的树同时作为基线和候选：各用一份预算",
-           run(script, [r, repo.budget_base, repo.budget_head, "infra/x"], py=("-c", budget)), 0, set())
+    expect_green("R15 超过半额的树同时作为基线和候选：各用一份预算",
+                 run(script, [r, repo.budget_base, repo.budget_head, "infra/x"], py=("-c", budget)),
+                 repo.budget_head, role="infra")
     expect("仓库不存在", run(script, [r + b"/nope", base, green, "proof/x"]), 2, {"GIT"})
     rd, wr = os.pipe()
     os.close(rd)
@@ -1590,8 +1598,8 @@ MUTANTS = [
      "len(name) > MAX_SEGMENT_BYTES or len(sub) > MAX_REL_PATH_BYTES",
      "len(sub) > MAX_REL_PATH_BYTES"),
     ("R35 提交头拒绝大写十六进制 parent OID",
-     "if len(val) != len(oid) or not FULL_OID.fullmatch(val):",
-     "if len(val) != len(oid) or not OID.fullmatch(val):"),
+     "if len(parent) != len(oid) or not FULL_OID.fullmatch(parent):",
+     "if len(parent) != len(oid) or not OID.fullmatch(parent):"),
     ("R35 根树头拒绝大写十六进制 tree OID",
      "if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):",
      "if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):"),
@@ -1622,12 +1630,27 @@ MUTANTS = [
     ("R50 保留名条目直接 continue 跳过形状与对象核验",
      '                if reserved:\n                    red("TREE_FORM", sub, "树条目使用了 Git 保留名字")\n',
      '                if reserved:\n                    red("TREE_FORM", sub, "树条目使用了 Git 保留名字")\n                    continue\n'),
-    ("R51 缺少对象名或含 CRLF 的畸形头行被忽略",
+    ("R51 缺少空格分隔或含 CRLF 的附加头行被忽略",
      '        if not sep or not HEADER_KEY.fullmatch(key):\n            raise Fault("GIT", oid, "提交头行格式无法解读")',
      '        if False:\n            pass'),
-    ("R51 author 头后再出现 parent 头未拒绝",
-     '            if not in_parents:\n                raise Fault("GIT", oid, "提交的 parent 行未紧跟 tree 行")',
-     '            if False:\n                pass'),
+    ("R51 固定字段在 committer 后重复或乱序未拒绝",
+     '        if key in (b"tree", b"parent", b"author", b"committer"):\n            raise Fault("GIT", oid, "提交头出现重复或乱序的固定字段")',
+     '        if False:\n            pass'),
+    ("R53 提交头忽略 NUL 字节（nulInHeader）",
+     '        if b"\\x00" in line:\n            raise Fault("GIT", oid, "提交头包含 NUL 字节")',
+     '        if False:\n            pass'),
+    ("R53 提交头不核对 author 存在性",
+     '    if idx >= len(lines) or not lines[idx].startswith(b"author "):\n        raise Fault("GIT", oid, "提交缺少合法的 author 行")\n    check_ident(oid, lines[idx][7:])\n    idx += 1',
+     '    if idx < len(lines) and lines[idx].startswith(b"author "):\n        check_ident(oid, lines[idx][7:])\n        idx += 1'),
+    ("R53 提交头不核对 committer 存在性",
+     '    if idx >= len(lines) or not lines[idx].startswith(b"committer "):\n        raise Fault("GIT", oid, "提交缺少合法的 committer 行")\n    check_ident(oid, lines[idx][10:])\n    idx += 1',
+     '    if idx < len(lines) and lines[idx].startswith(b"committer "):\n        check_ident(oid, lines[idx][10:])\n        idx += 1'),
+    ("R53 提交身份行跳过邮箱与时间戳校验",
+     '    check_ident(oid, lines[idx][7:])',
+     '    pass'),
+    ("R53 committer 后无附加头的意外续行未拒绝",
+     '        if line.startswith(b" "):\n            if not has_extra:\n                raise Fault("GIT", oid, "提交头出现意外续行")',
+     '        if line.startswith(b" "):\n            if False:\n                pass'),
     ("R38 只查字面 .git 漏掉 .git. 等变体",
      '        colon = name.find(b":", start, end)\n'
      '        hi = end if colon < 0 else colon\n'
