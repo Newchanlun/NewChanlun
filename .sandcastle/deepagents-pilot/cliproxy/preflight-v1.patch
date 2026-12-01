@@ -11078,10 +11078,10 @@ index 0000000..f82e107
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport_tls_test.go b/sdk/cliproxy/auth/preflight_transport_tls_test.go
 new file mode 100644
-index 0000000..37fc728
+index 0000000..f95e551
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport_tls_test.go
-@@ -0,0 +1,542 @@
+@@ -0,0 +1,560 @@
 +//go:build preflight_test_roots
 +
 +package auth
@@ -11104,6 +11104,7 @@ index 0000000..37fc728
 +	"os"
 +	"path/filepath"
 +	"strings"
++	"sync/atomic"
 +	"testing"
 +	"time"
 +
@@ -11499,8 +11500,10 @@ index 0000000..37fc728
 +	proxyCert, proxyLeaf := generateTestTLSCert(t, "127.0.0.1")
 +	untrustedProxyCert, _ := generateTestTLSCert(t, "127.0.0.1")
 +
-+	startTLSProxy := func(t *testing.T, cert tls.Certificate) string {
++	startTLSProxy := func(t *testing.T, cert tls.Certificate) (string, *atomic.Int32, *atomic.Int32) {
 +		t.Helper()
++		var connectHits atomic.Int32
++		var plainHits atomic.Int32
 +		rawLn, err := net.Listen("tcp", "127.0.0.1:0")
 +		if err != nil {
 +			t.Fatal(err)
@@ -11524,6 +11527,7 @@ index 0000000..37fc728
 +						return
 +					}
 +					if req.Method == http.MethodConnect {
++						connectHits.Add(1)
 +						back, derr := net.DialTimeout("tcp", req.Host, 5*time.Second)
 +						if derr != nil {
 +							_, _ = io.WriteString(client, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
@@ -11537,6 +11541,7 @@ index 0000000..37fc728
 +						<-done
 +						return
 +					}
++					plainHits.Add(1)
 +					// Forward plain HTTP request over TLS proxy.
 +					outReq, _ := http.NewRequest(req.Method, req.RequestURI, req.Body)
 +					resp, ferr := http.DefaultTransport.RoundTrip(outReq)
@@ -11551,11 +11556,11 @@ index 0000000..37fc728
 +				}(c)
 +			}
 +		}()
-+		return "https://" + rawLn.Addr().String()
++		return "https://" + rawLn.Addr().String(), &connectHits, &plainHits
 +	}
 +
-+	trustedProxyURL := startTLSProxy(t, proxyCert)
-+	untrustedProxyURL := startTLSProxy(t, untrustedProxyCert)
++	trustedProxyURL, trustedConnectHits, trustedPlainHits := startTLSProxy(t, proxyCert)
++	untrustedProxyURL, _, _ := startTLSProxy(t, untrustedProxyCert)
 +
 +	pool := x509.NewCertPool()
 +	pool.AddCert(upstreamLeaf)
@@ -11573,13 +11578,18 @@ index 0000000..37fc728
 +	if err != nil {
 +		t.Fatalf("explicit https:// proxy RoundTrip failed: %v", err)
 +	}
-+	b1, _ := io.ReadAll(resp1.Body)
++	b1, readErr1 := io.ReadAll(resp1.Body)
 +	_ = resp1.Body.Close()
-+	if resp1.StatusCode != http.StatusOK || resp1.TLS == nil || !strings.Contains(string(b1), "response.completed") {
-+		t.Fatalf("explicit https:// proxy unexpected response: status=%d tls=%v body=%q", resp1.StatusCode, resp1.TLS != nil, string(b1))
++	if readErr1 != nil || resp1.StatusCode != http.StatusOK || resp1.TLS == nil ||
++		len(resp1.TLS.PeerCertificates) == 0 || !resp1.TLS.PeerCertificates[0].Equal(upstreamLeaf) ||
++		!strings.Contains(string(b1), "response.completed") {
++		t.Fatalf("explicit https:// proxy unexpected response: status=%d readErr=%v tls=%v body=%q", resp1.StatusCode, readErr1, resp1.TLS != nil, string(b1))
++	}
++	if got := trustedConnectHits.Load(); got != 1 {
++		t.Fatalf("explicit https:// proxy CONNECT hits = %d, want 1", got)
 +	}
 +
-+	// 2. ModeInherit (HTTPS_PROXY=https://...) succeeds end-to-end.
++	// 2. ModeInherit (HTTPS_PROXY=https://...) succeeds end-to-end through the HTTPS proxy tunnel.
 +	origEnv := envProxyFunc
 +	t.Cleanup(func() { envProxyFunc = origEnv })
 +	parsedTrusted, _ := url.Parse(trustedProxyURL)
@@ -11593,10 +11603,15 @@ index 0000000..37fc728
 +	if err != nil {
 +		t.Fatalf("env https:// proxy RoundTrip failed: %v", err)
 +	}
-+	_, _ = io.ReadAll(resp2.Body)
++	b2, readErr2 := io.ReadAll(resp2.Body)
 +	_ = resp2.Body.Close()
-+	if resp2.StatusCode != http.StatusOK || resp2.TLS == nil {
-+		t.Fatalf("env https:// proxy unexpected response: status=%d tls=%v", resp2.StatusCode, resp2.TLS != nil)
++	if readErr2 != nil || resp2.StatusCode != http.StatusOK || resp2.TLS == nil ||
++		len(resp2.TLS.PeerCertificates) == 0 || !resp2.TLS.PeerCertificates[0].Equal(upstreamLeaf) ||
++		!strings.Contains(string(b2), "response.completed") {
++		t.Fatalf("env https:// proxy unexpected response: status=%d readErr=%v tls=%v body=%q", resp2.StatusCode, readErr2, resp2.TLS != nil, string(b2))
++	}
++	if got := trustedConnectHits.Load(); got != 2 {
++		t.Fatalf("env https:// proxy CONNECT hits = %d, want 2", got)
 +	}
 +
 +	// 3. Plaintext http:// target over verified https:// proxy succeeds without recursive CONNECT.
@@ -11605,10 +11620,13 @@ index 0000000..37fc728
 +	if err != nil {
 +		t.Fatalf("plaintext http:// via https:// proxy failed: %v", err)
 +	}
-+	bPlain, _ := io.ReadAll(respPlain.Body)
++	bPlain, readErrPlain := io.ReadAll(respPlain.Body)
 +	_ = respPlain.Body.Close()
-+	if respPlain.StatusCode != http.StatusOK || string(bPlain) != "PLAIN_OK" {
-+		t.Fatalf("plaintext http:// via https:// proxy unexpected: status=%d body=%q", respPlain.StatusCode, string(bPlain))
++	if readErrPlain != nil || respPlain.StatusCode != http.StatusOK || string(bPlain) != "PLAIN_OK" {
++		t.Fatalf("plaintext http:// via https:// proxy unexpected: status=%d readErr=%v body=%q", respPlain.StatusCode, readErrPlain, string(bPlain))
++	}
++	if got := trustedPlainHits.Load(); got != 1 {
++		t.Fatalf("plaintext http:// via https:// proxy hits = %d, want 1", got)
 +	}
 +
 +	// 4. Untrusted https:// proxy certificate MUST fail closed during proxy TLS handshake.
@@ -11790,10 +11808,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..df631bd
+index 0000000..543a2ae
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,1138 @@
+@@ -0,0 +1,1142 @@
 +package preflightreceipt
 +
 +import (
@@ -12690,7 +12708,11 @@ index 0000000..df631bd
 +			if !ok {
 +				return c.failClosed()
 +			}
-+			c.ready = append(c.ready, c.rawBuf[:lf+1]...)
++			// Emit canonical hex chunk-size CRLF after strict RFC 9112 §7.1.1 BWS/chunk-ext
++			// validation so Go's net/http chunkedReader (which trims trailing whitespace before
++			// stripping ';...') never mis-rejects valid BWS preceding ';'.
++			c.ready = strconv.AppendUint(c.ready, size, 16)
++			c.ready = append(c.ready, '\r', '\n')
 +			c.rawBuf = append(c.rawBuf[:0], c.rawBuf[lf+1:]...)
 +			if size == 0 {
 +				c.chunkState = chunkStateTrailers
@@ -12933,10 +12955,10 @@ index 0000000..df631bd
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..a7cde4f 100644
+index e69de29..7353929 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20290 @@
+@@ -0,0 +1,20294 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -16167,12 +16189,21 @@ index e69de29..a7cde4f 100644
 +var errStrictJSONFormat = errors.New("invalid strict JSON SSE frame")
 +
 +var (
-+	sseEventSchemaKeys = map[string]struct{}{
-+		"type": {}, "sequence_number": {}, "response_id": {}, "model": {}, "error": {}, "response": {}, "message": {},
-+		"item": {}, "item_id": {}, "output_index": {}, "content_index": {}, "summary_index": {}, "annotation": {}, "annotation_index": {},
-+		"text": {}, "delta": {}, "refusal": {}, "part": {}, "transcript": {},
-+		"arguments": {}, "input": {}, "code": {}, "name": {}, "call_id": {},
++	telemetryForbiddenEventKeys = []string{
++		"response", "error", "item", "item_id", "output_index", "content_index",
++		"summary_index", "annotation", "annotation_index",
++		"text", "delta", "refusal", "part", "arguments", "input", "code", "call_id",
++		"transcript", "partial_image_b64", "partial_image_index",
 +	}
++	sseEventSchemaKeys = func() map[string]struct{} {
++		m := map[string]struct{}{
++			"type": {}, "sequence_number": {}, "response_id": {}, "model": {}, "message": {}, "name": {},
++		}
++		for _, k := range telemetryForbiddenEventKeys {
++			m[k] = struct{}{}
++		}
++		return m
++	}()
 +	sseResponseSchemaKeys = map[string]struct{}{
 +		"id": {}, "model": {}, "status": {}, "error": {}, "incomplete_details": {}, "output": {},
 +	}
@@ -17344,12 +17375,7 @@ index e69de29..a7cde4f 100644
 +	}
 +	switch evType {
 +	case "codex.rate_limits", "codex.response.metadata", "response.metadata", "keepalive":
-+		for _, forbidden := range []string{
-+			"response", "error", "item", "item_id", "output_index", "content_index",
-+			"summary_index", "annotation", "annotation_index",
-+			"text", "delta", "refusal", "part", "arguments", "input", "code", "call_id",
-+			"transcript", "partial_image_b64", "partial_image_index",
-+		} {
++		for _, forbidden := range telemetryForbiddenEventKeys {
 +			if _, present := evFields[forbidden]; present {
 +				c.taintStreamAnomaly()
 +				return out, false
@@ -33228,10 +33254,10 @@ index e69de29..a7cde4f 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..382b84d 100644
+index e69de29..809a183 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,26674 @@
+@@ -0,0 +1,26752 @@
 +package preflightreceipt
 +
 +import (
@@ -59869,6 +59895,8 @@ index e69de29..382b84d 100644
 +		{"keepalive", `"transcript":"hidden"`},
 +		{"response.metadata", `"partial_image_b64":"AQID"`},
 +		{"codex.response.metadata", `"partial_image_index":0`},
++		{"keepalive", `"Partial_Image_B64":"AQID"`},
++		{"response.metadata", `"PARTIAL_IMAGE_INDEX":0`},
 +		{"codex.rate_limits", `"annotation":{"type":"url_citation"}`},
 +		{"keepalive", `"annotation_index":0`},
 +		{"response.metadata", `"summary_index":0`},
@@ -59904,6 +59932,82 @@ index e69de29..382b84d 100644
 +		if st := SealReview(root, launch, session); st == SealOK {
 +			t.Fatalf("telemetry %s with %s unexpectedly sealed OK", tc.evType, tc.extra)
 +		}
++	}
++
++	// Astra P2 #2 (PR #2280 R174): response.output_item.added with status="queued" on an assistant
++	// message must be rejected identically to Python (queued is response-level only).
++	qLaunch := "review-e2120001-2222-4333-8444-555555550001"
++	qSession := "11111111-2222-4333-8444-555555552121"
++	ctx, col, err := BeginReview(context.Background(), root, qLaunch, qSession, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatalf("BeginReview queued item: %v", err)
++	}
++	ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++	if err != nil {
++		t.Fatalf("Start queued item: %v", err)
++	}
++	cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++	})})
++	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	resp, err := cl.Do(req)
++	if err != nil {
++		t.Fatalf("Do queued item: %v", err)
++	}
++	_, _ = io.Copy(io.Discard, resp.Body)
++	_ = resp.Body.Close()
++	observeStrictSSEForTest(col, []byte(
++		"event: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"id\":\"msg_q1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"queued\",\"content\":[]}}\n\n"+
++			"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_q1\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_q1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n",
++	))
++	ex.End()
++	col.Complete(true)
++	col.HandlerDone(true)
++	if st := SealReview(root, qLaunch, qSession); st == SealOK {
++		t.Fatalf("output_item.added with status=queued unexpectedly sealed OK")
++	}
++}
++
++func TestR212StrictHTTP1ChunkSizeBWSNormalizedForNetHTTP(t *testing.T) {
++	// Sol verification note (PR #2280 R174): RFC 9112 §7.1.1 permits BWS before ';' on a
++	// chunk-size line ("5 ;ext=1\r\n"), while Go net/http's chunkedReader trims trailing
++	// whitespace before removing ';...'. strictHTTP1FramingConn validates the raw chunk line
++	// and emits canonical hex size CRLF so net/http parses valid BWS-before-semicolon cleanly.
++	ln, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer ln.Close()
++	go func() {
++		c, aErr := ln.Accept()
++		if aErr != nil {
++			return
++		}
++		defer c.Close()
++		buf := make([]byte, 1024)
++		_, _ = c.Read(buf)
++		_, _ = io.WriteString(c, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5 ;ext=1\r\nhello\r\n0 ;final=1\r\n\r\n")
++	}()
++	client := &http.Client{
++		Transport: &http.Transport{
++			DisableKeepAlives: true,
++			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
++				raw, dErr := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, network, addr)
++				if dErr != nil {
++					return nil, dErr
++				}
++				return NewStrictHTTP1FramingConn(raw), nil
++			},
++		},
++	}
++	resp, err := client.Get("http://" + ln.Addr().String() + "/bws-chunk")
++	if err != nil {
++		t.Fatalf("GET chunked with BWS before ';' failed: %v", err)
++	}
++	body, readErr := io.ReadAll(resp.Body)
++	_ = resp.Body.Close()
++	if readErr != nil || string(body) != "hello" {
++		t.Fatalf("chunked BWS body = (%q, %v), want (\"hello\", nil)", string(body), readErr)
 +	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go

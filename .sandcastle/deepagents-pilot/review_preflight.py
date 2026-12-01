@@ -457,12 +457,34 @@ def _utf8_len_exceeds(val: str, limit: int = _MAX_STRICT_IDENTITY_BYTES) -> bool
     return len(val.encode("utf-8")) > limit
 
 
-_SSE_EVENT_SCHEMA_KEYS = frozenset({
-    "type", "sequence_number", "response_id", "model", "error", "response", "message",
-    "item", "item_id", "output_index", "content_index", "summary_index", "annotation", "annotation_index",
-    "text", "delta", "refusal", "part", "transcript",
-    "arguments", "input", "code", "name", "call_id",
-})
+_TELEMETRY_FORBIDDEN_KEYS = frozenset(
+    (
+        "response",
+        "error",
+        "item",
+        "item_id",
+        "output_index",
+        "content_index",
+        "summary_index",
+        "annotation",
+        "annotation_index",
+        "text",
+        "delta",
+        "refusal",
+        "part",
+        "arguments",
+        "input",
+        "code",
+        "call_id",
+        "transcript",
+        "partial_image_b64",
+        "partial_image_index",
+    )
+)
+_SSE_EVENT_SCHEMA_KEYS = (
+    frozenset({"type", "sequence_number", "response_id", "model", "message", "name"})
+    | _TELEMETRY_FORBIDDEN_KEYS
+)
 _SSE_RESPONSE_SCHEMA_KEYS = frozenset({"id", "model", "status", "error", "incomplete_details", "output"})
 _SSE_ITEM_SCHEMA_KEYS = frozenset({
     "id", "type", "role", "phase", "status", "content", "summary", "response_id",
@@ -591,35 +613,11 @@ _TOOL_STATUS_ALLOWED_TYPES: dict[str, tuple[str, ...]] = {
     "calling": ("mcp_call",),
 }
 _COMMON_OUTPUT_ITEM_STATUSES = frozenset(
-    ("in_progress", "completed", "incomplete", "failed", "cancelled", "canceled", "queued")
+    ("in_progress", "completed", "incomplete", "failed", "cancelled", "canceled")
 )
 _DONE_OUTPUT_ITEM_STATUSES = frozenset(("completed", "incomplete", "failed", "cancelled", "canceled"))
 _RESPONSE_LIFECYCLE_EVENTS = frozenset(("response.created", "response.queued", "response.in_progress"))
 _TELEMETRY_EVENTS = frozenset(("codex.rate_limits", "codex.response.metadata", "response.metadata", "keepalive"))
-_TELEMETRY_FORBIDDEN_KEYS = frozenset(
-    (
-        "response",
-        "error",
-        "item",
-        "item_id",
-        "output_index",
-        "content_index",
-        "summary_index",
-        "annotation",
-        "annotation_index",
-        "text",
-        "delta",
-        "refusal",
-        "part",
-        "arguments",
-        "input",
-        "code",
-        "call_id",
-        "transcript",
-        "partial_image_b64",
-        "partial_image_index",
-    )
-)
 
 
 _FAILURE_SUB_EVENT_SUFFIXES = (".failed", ".cancelled", ".canceled", ".incomplete")

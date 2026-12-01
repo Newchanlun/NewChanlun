@@ -7251,6 +7251,8 @@ def test_round_trip_http_rejects_telemetry_frames_with_transcript_partial_image_
         ("keepalive", '"transcript":"hidden"'),
         ("response.metadata", '"partial_image_b64":"AQID"'),
         ("codex.response.metadata", '"partial_image_index":0'),
+        ("keepalive", '"Partial_Image_B64":"AQID"'),
+        ("response.metadata", '"PARTIAL_IMAGE_INDEX":0'),
         ("codex.rate_limits", '"annotation":{"type":"url_citation"}'),
         ("keepalive", '"annotation_index":0'),
         ("response.metadata", '"summary_index":0'),
@@ -7286,3 +7288,40 @@ def test_round_trip_http_rejects_telemetry_frames_with_transcript_partial_image_
             preflight.Deadline(5.0),
         )
         assert res["ok"] is False, (ev_type, extra, res)
+
+    # Astra P2 #2 (PR #2280 R174): output_item status="queued" must be rejected identically to Go
+    # (queued is response-level only, not a valid output item status).
+    queued_item_payload = (
+        b'event: response.output_item.added\n'
+        b'data: {"type":"response.output_item.added","output_index":0,"item":{"id":"msg_q1","type":"message","role":"assistant","status":"queued","content":[]}}\n\n'
+        + completed
+    )
+
+    class _QueuedItemResp:
+        status = 200
+        headers = {"Content-Type": "text/event-stream"}
+
+        def __init__(self):
+            self._sent = False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            if self._sent:
+                return b""
+            self._sent = True
+            return queued_item_payload
+
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _QueuedItemResp())
+    res_q = preflight._round_trip_http(
+        "https://proxy.invalid",
+        KEY,
+        "gpt-6.2-sol",
+        "preflight-r174-queued-item",
+        preflight.Deadline(5.0),
+    )
+    assert res_q["ok"] is False, res_q
