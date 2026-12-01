@@ -13009,10 +13009,10 @@ index 0000000..b35ec5c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..89d2406 100644
+index e69de29..e74227f 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20432 @@
+@@ -0,0 +1,20449 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13427,10 +13427,11 @@ index e69de29..89d2406 100644
 +}
 +
 +type sealFlight struct {
-+	done    chan struct{}
-+	session string
-+	status  SealStatus
-+	digest  string
++	done          chan struct{}
++	session       string
++	status        SealStatus
++	digest        string
++	minValidNowNS int64
 +}
 +
 +type ctxMutex struct {
@@ -16883,12 +16884,7 @@ index e69de29..89d2406 100644
 +				return false
 +			}
 +		} else {
-+			var ok2, okRef bool
-+			txt, ok2 = exactOptionalString(fields, "text")
-+			ref, okRef = exactOptionalString(fields, "refusal")
-+			if !ok2 || !okRef {
-+				return false
-+			}
++			return false
 +		}
 +		parts = append(parts, responseOutputContentPart{
 +			Type:               typ,
@@ -18014,6 +18010,9 @@ index e69de29..89d2406 100644
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
++		} else {
++			c.taintStreamAnomaly()
++			return out, false
 +		}
 +	} else if evType == "response.content_part.added" {
 +		if !hasResponseError(evFields["part"]) {
@@ -18071,6 +18070,9 @@ index e69de29..89d2406 100644
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
++		} else {
++			c.taintStreamAnomaly()
++			return out, false
 +		}
 +	} else if evType == "response.reasoning_summary_part.added" || evType == "response.reasoning_summary_part.done" {
 +		if !hasResponseError(evFields["part"]) {
@@ -26473,7 +26475,7 @@ index e69de29..89d2406 100644
 +}
 +
 +func confirmSealOKTime(digest string, minValidNowNS int64) (SealStatus, string) {
-+	if !isSHA256Hex(digest) || sealNow().UnixNano() < minValidNowNS {
++	if !isSHA256Hex(digest) || minValidNowNS <= 0 || sealNow().UnixNano() < minValidNowNS {
 +		return SealUnavailable, ""
 +	}
 +	return SealOK, digest
@@ -26754,6 +26756,9 @@ index e69de29..89d2406 100644
 +			if ctx.Err() != nil {
 +				return SealUnavailable, ""
 +			}
++			if existingFlight.status == SealOK {
++				return confirmSealOKTime(existingFlight.digest, existingFlight.minValidNowNS)
++			}
 +			return existingFlight.status, existingFlight.digest
 +		case <-ctx.Done():
 +			return SealUnavailable, ""
@@ -26783,9 +26788,11 @@ index e69de29..89d2406 100644
 +	go func() {
 +		finalStatus := SealUnavailable
 +		finalDigest := ""
++		var finalMinValidNowNS int64
 +		defer func() {
 +			flight.status = finalStatus
 +			flight.digest = finalDigest
++			flight.minValidNowNS = finalMinValidNowNS
 +			reviewMu.Lock()
 +			if activeSealFlights[key] == flight {
 +				delete(activeSealFlights, key)
@@ -26801,7 +26808,7 @@ index e69de29..89d2406 100644
 +			}
 +			close(flight.done)
 +		}()
-+		finalStatus, finalDigest = sealReviewWithDigestCore(root, key, launch, session)
++		finalStatus, finalDigest = sealReviewWithDigestCore(root, key, launch, session, &finalMinValidNowNS)
 +	}()
 +
 +	select {
@@ -26809,13 +26816,23 @@ index e69de29..89d2406 100644
 +		if ctx.Err() != nil {
 +			return SealUnavailable, ""
 +		}
++		if flight.status == SealOK {
++			return confirmSealOKTime(flight.digest, flight.minValidNowNS)
++		}
 +		return flight.status, flight.digest
 +	case <-ctx.Done():
 +		return SealUnavailable, ""
 +	}
 +}
 +
-+func sealReviewWithDigestCore(root, key, launch, session string) (SealStatus, string) {
++func sealReviewWithDigestCore(root, key, launch, session string, minValidNowOut *int64) (SealStatus, string) {
++	confirmOK := func(digest string, minValidNowNS int64) (SealStatus, string) {
++		st, dig := confirmSealOKTime(digest, minValidNowNS)
++		if st == SealOK && minValidNowOut != nil {
++			*minValidNowOut = minValidNowNS
++		}
++		return st, dig
++	}
 +	// Check in-memory pending/in-flight state BEFORE checking root existence on disk:
 +	// on a fresh deployment, BeginPendingReview registers the launch before reading the body
 +	// and before root is created, so a concurrent seal must see SealInFlight, never SealRejected.
@@ -26977,7 +26994,7 @@ index e69de29..89d2406 100644
 +			if !recorded {
 +				return SealUnavailable, ""
 +			}
-+			return confirmSealOKTime(digest, minValidNowNS)
++			return confirmOK(digest, minValidNowNS)
 +		}
 +		if entry.sealing || entry.inFlight > 0 {
 +			reviewMu.Unlock()
@@ -27106,7 +27123,7 @@ index e69de29..89d2406 100644
 +			if !recorded {
 +				return SealUnavailable, ""
 +			}
-+			return confirmSealOKTime(digest, minValidNowNS)
++			return confirmOK(digest, minValidNowNS)
 +		}
 +		if overflowed {
 +			entry.mu.Unlock()
@@ -27308,7 +27325,7 @@ index e69de29..89d2406 100644
 +		if !recorded {
 +			return SealUnavailable, ""
 +		}
-+		return confirmSealOKTime(digest, minValidNowNS)
++		return confirmOK(digest, minValidNowNS)
 +	}
 +	binding, hasBinding := sealedBindings[key]
 +	if hasBinding {
@@ -27355,7 +27372,7 @@ index e69de29..89d2406 100644
 +		if !recorded {
 +			return SealUnavailable, ""
 +		}
-+		return confirmSealOKTime(digest, minValidNowNS)
++		return confirmOK(digest, minValidNowNS)
 +	}
 +	reservedSlot, slotOK := reserveSealedBindingSlotLocked(key)
 +	if !slotOK {
@@ -27431,7 +27448,7 @@ index e69de29..89d2406 100644
 +		if !recorded {
 +			return SealUnavailable, ""
 +		}
-+		return confirmSealOKTime(digest, minValidNowNS)
++		return confirmOK(digest, minValidNowNS)
 +	} else if pinFD != nil {
 +		closeBudgetedPinnedDirFD(pinFD)
 +	}
@@ -33446,10 +33463,10 @@ index e69de29..89d2406 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..d96215b 100644
+index e69de29..9cba045 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,27360 @@
+@@ -0,0 +1,27511 @@
 +package preflightreceipt
 +
 +import (
@@ -60809,6 +60826,157 @@ index e69de29..d96215b 100644
 +	}
 +	reviewMu.Unlock()
 +	withLateRollback("cold_start_reload")
++}
++
++func TestR220AssistantContentRejectsInputTypesAndSealHandoffClockRollback(t *testing.T) {
++	// Astra P1 (PR #2280 R182): assistant message content arrays and content_part.* events MUST
++	// reject request-only input_* types (e.g. input_text, input_image, input_file, input_audio)
++	// and unknown part types even when mixed with a valid output_text part.
++	root := filepath.Join(t.TempDir(), "receipts-r220")
++	runSSE := func(suffix, stream string) SealStatus {
++		launch := "review-e2200001-2222-4333-8444-55555555" + suffix
++		session := "11111111-2222-4333-8444-55555555" + suffix
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", suffix, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", suffix, err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do %s: %v", suffix, err)
++		}
++		_, _ = io.Copy(io.Discard, resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, []byte(stream))
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++		return SealReview(root, launch, session)
++	}
++	for idx, badStream := range []string{
++		`data: {"type":"response.completed","response":{"id":"r_m1","status":"completed","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"},{"type":"input_text","text":"spoof"}]}]}}` + "\n\n",
++		`data: {"type":"response.completed","response":{"id":"r_m2","status":"completed","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"},{"type":"input_image"}]}]}}` + "\n\n",
++		`data: {"type":"response.completed","response":{"id":"r_m3","status":"completed","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"},{"type":"input_file"}]}]}}` + "\n\n",
++		`data: {"type":"response.completed","response":{"id":"r_m4","status":"completed","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"},{"type":"input_audio"}]}]}}` + "\n\n",
++		`data: {"type":"response.completed","response":{"id":"r_m5","status":"completed","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"},{"type":"unknown_part","text":"x"}]}]}}` + "\n\n",
++		`data: {"type":"response.content_part.added","item_id":"m1","content_index":0,"part":{"type":"input_text","text":"x"}}` + "\n\n" +
++			`data: {"type":"response.completed","response":{"id":"r_m6","status":"completed","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n",
++	} {
++		if st := runSSE(fmt.Sprintf("220%d", 1+idx), badStream); st == SealOK {
++			t.Fatalf("invalid assistant content case #%d unexpectedly sealed OK", idx)
++		}
++	}
++
++	// Sol P2 + Astra P2 (PR #2280 R182): wall-clock rollback AFTER the seal worker finishes its
++	// own clock check (during reviewMu cleanup / flight handoff) MUST reject SealOK on BOTH the
++	// leader caller and coalesced waiter paths, returning retryable SealUnavailable until recovery.
++	launchH := "review-e2200002-2222-4333-8444-555555550001"
++	sessionH := "11111111-2222-4333-8444-555555552209"
++	completedPayload := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r220_h\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++	ctx, col, err := BeginReview(context.Background(), root, launchH, sessionH, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++	})})
++	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	resp, err := cl.Do(req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	_, _ = io.Copy(io.Discard, resp.Body)
++	_ = resp.Body.Close()
++	observeStrictSSEForTest(col, []byte(completedPayload))
++	ex.End()
++	col.Complete(true)
++	col.HandlerDone(true)
++
++	stFirst, wantDigest := SealReviewWithDigest(root, launchH, sessionH)
++	if stFirst != SealOK || !isSHA256Hex(wantDigest) {
++		t.Fatalf("initial SealReviewWithDigest = (%v, %q), want (SealOK, 64-hex)", stFirst, wantDigest)
++	}
++
++	// Block the leader inside syncSealAncestorsForSubRoot while a coalesced waiter joins the
++	// same sealFlight, then roll back sealNowFn ONLY on calls >= 4 (after worker's confirmOK).
++	enteredSync := make(chan struct{})
++	releaseSync := make(chan struct{})
++	var syncOnce sync.Once
++	var sealNowCalls atomic.Int64
++	syncDirFn = func(dir string) error {
++		syncOnce.Do(func() {
++			close(enteredSync)
++			<-releaseSync
++		})
++		return defaultSyncDir(dir)
++	}
++	sealNowFn = func() time.Time {
++		// Calls 1 & 2: verifySealedDiskReceiptInRoot; Call 3: worker confirmOK -> all normal.
++		// Calls >= 4: leader + coalesced waiter post-handoff confirmSealOKTime -> rolled back!
++		if sealNowCalls.Add(1) >= 4 {
++			return time.Now().Add(-30 * time.Second)
++		}
++		return time.Now()
++	}
++	defer func() {
++		syncDirFn = nil
++		sealNowFn = nil
++	}()
++
++	type sealRes struct {
++		st  SealStatus
++		sha string
++	}
++	leaderCh := make(chan sealRes, 1)
++	waiterCh := make(chan sealRes, 1)
++	go func() {
++		st, sha := SealReviewWithDigestContext(context.Background(), root, launchH, sessionH)
++		leaderCh <- sealRes{st, sha}
++	}()
++	<-enteredSync
++	go func() {
++		st, sha := SealReviewWithDigestContext(context.Background(), root, launchH, sessionH)
++		waiterCh <- sealRes{st, sha}
++	}()
++	// Wait until waiter has acquired its concurrency slot and coalesced onto activeSealFlights.
++	deadline := time.Now().Add(3 * time.Second)
++	for activeSealTotal.Load() < 2 && time.Now().Before(deadline) {
++		time.Sleep(2 * time.Millisecond)
++	}
++	if activeSealTotal.Load() < 2 {
++		close(releaseSync)
++		t.Fatal("coalesced waiter did not join active seal flight in time")
++	}
++	close(releaseSync)
++
++	lRes := <-leaderCh
++	wRes := <-waiterCh
++	syncDirFn = nil
++	sealNowFn = nil
++	if lRes.st != SealUnavailable || lRes.sha != "" {
++		t.Fatalf("leader post-handoff rollback = (%v, %q), want (SealUnavailable, \"\")", lRes.st, lRes.sha)
++	}
++	if wRes.st != SealUnavailable || wRes.sha != "" {
++		t.Fatalf("coalesced waiter post-handoff rollback = (%v, %q), want (SealUnavailable, \"\")", wRes.st, wRes.sha)
++	}
++	if gotCalls := sealNowCalls.Load(); gotCalls < 5 {
++		t.Fatalf("expected >=5 sealNow calls (3 worker + leader + waiter), got %d", gotCalls)
++	}
++	stOK, shaOK := SealReviewWithDigest(root, launchH, sessionH)
++	if stOK != SealOK || shaOK != wantDigest {
++		t.Fatalf("repeat seal after handoff clock recovery = (%v, %q), want (SealOK, %q)", stOK, shaOK, wantDigest)
++	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644

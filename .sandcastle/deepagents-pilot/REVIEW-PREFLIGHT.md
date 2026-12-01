@@ -2,7 +2,7 @@
 
 **可信路由使用 CLIProxy 生产者原子发布的结构化收据。旧文本日志入口保留但不能放行；迁移必须显式使用 `--proxy-receipt-dir` 或 `--proxy-receipt-container`。本仓提供固定源码补丁和隔离 Linux 构建入口，生产代理交付与真实验收由主控安排。**
 
-> **交付范围声明（拆分边界）**：本 PR（#2280）仅交付 CLIProxy 代理侧 `cliproxy-review-v1` 封存收据生产能力、隔离构建与离线验签管道、Python 消费端读取器 `_review_preflight_log.review_from_receipt` 及跨语言契约回归测试，**不包含**将封存探针与强制封存摘要验收接入生产调用链。生产预检（`review_preflight.py` 容器内 `--probe-in-container` / `--review-seal-url`）与正式独审控制器（`pilot1742/external_review.py` 强制封存验收）的接入由后续主控合入 PR（#2207）独立交付并完成端到端验收；在 #2207 合入前，`review_preflight.py` 仅保留既有旧式 `preflight-` 入口，并按下方**显式加固兼容性声明**收紧了 HTTP/1.1 原始分帧与 SSE 终态校验（要求合法 `response` 对象及匹配的 `response.status`，不再放行缺省 `response.status` 的旧测试桩载荷）。
+> **交付范围声明（拆分边界）**：本 PR（#2280）仅交付 CLIProxy 代理侧 `cliproxy-review-v1` 封存收据生产能力、隔离构建测试与离线收据摘要校验管道、Python 消费端读取器 `_review_preflight_log.review_from_receipt` 及跨语言契约回归测试，**不包含**将封存探针与强制封存摘要验收接入生产调用链。生产预检（`review_preflight.py` 容器内 `--probe-in-container` / `--review-seal-url`）与正式独审控制器（`pilot1742/external_review.py` 强制封存验收）的接入由后续主控合入 PR（#2207）独立交付并完成端到端验收；在 #2207 合入前，`review_preflight.py` 仅保留既有旧式 `preflight-` 入口，并按下方**显式加固兼容性声明**收紧了 HTTP/1.1 原始分帧与 SSE 终态校验（要求合法 `response` 对象及匹配的 `response.status`，不再放行缺省 `response.status` 的旧测试桩载荷）。
 
 每次启动正式 attempt（`ExternalReview.review_pr`）之前运行一次。预检只回答“现在的环境能不能让两位 reviewer 跑完”，**不是审阅结果**：报告固定写 `"is_review_result": false`，不写 App 状态、不进 `external-review/runs`、不占 attempt 号。预检拦下时修环境，修好后再预检，通过了才启动新 attempt。
 

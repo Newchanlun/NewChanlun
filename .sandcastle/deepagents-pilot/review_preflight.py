@@ -830,10 +830,7 @@ def _has_valid_message_content(content: object) -> bool:
             if "transcript" in part and part["transcript"] is not None and not isinstance(part["transcript"], str):
                 return False
         else:
-            if "text" in part and part["text"] is not None and not isinstance(part["text"], str):
-                return False
-            if "refusal" in part and part["refusal"] is not None and not isinstance(part["refusal"], str):
-                return False
+            return False
     return True
 
 
@@ -4567,12 +4564,8 @@ def _round_trip_http(
                                                 detail = f"SSE {ev_type} {raw_part['type']} 缺少合法 text"
                                                 break
                                         else:
-                                            if "text" in raw_part and raw_part["text"] is not None and not isinstance(raw_part["text"], str):
-                                                detail = f"SSE {ev_type} part text 非法"
-                                                break
-                                            if "refusal" in raw_part and raw_part["refusal"] is not None and not isinstance(raw_part["refusal"], str):
-                                                detail = f"SSE {ev_type} part refusal 非法"
-                                                break
+                                            detail = f"SSE {ev_type} 含非法 part.type"
+                                            break
                                     elif ev_type in ("response.reasoning_summary_part.added", "response.reasoning_summary_part.done"):
                                         raw_part = event.get("part")
                                         if (

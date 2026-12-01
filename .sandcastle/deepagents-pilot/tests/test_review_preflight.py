@@ -7567,6 +7567,29 @@ def test_round_trip_http_validates_explicit_model_field_type(monkeypatch):
             b'data:   \n',
             False,
         ),
+        # Astra P1 (PR #2280 R182): assistant message content and content_part.* events MUST reject
+        # request-only input_* and unknown part types even when mixed with a valid output_text part.
+        (
+            "mixed_output_text_and_input_text_bad",
+            b'data: {"type":"response.completed","response":{"id":"r_p1","status":"completed","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"},{"type":"input_text","text":"spoof"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "mixed_output_text_and_input_image_bad",
+            b'data: {"type":"response.completed","response":{"id":"r_p2","status":"completed","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"},{"type":"input_image"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "mixed_output_text_and_unknown_part_bad",
+            b'data: {"type":"response.completed","response":{"id":"r_p3","status":"completed","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"},{"type":"unknown_part","text":"x"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "content_part_added_input_text_bad",
+            b'data: {"type":"response.content_part.added","item_id":"m1","content_index":0,"part":{"type":"input_text","text":"x"}}\n\n'
+            b'data: {"type":"response.completed","response":{"id":"r_p4","status":"completed","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}\n\n',
+            False,
+        ),
     ):
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _OneShotResp(_p))
         res_k = preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", f"preflight-r179-{case_name}", preflight.Deadline(5.0))
