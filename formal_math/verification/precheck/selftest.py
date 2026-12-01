@@ -1007,12 +1007,19 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
     if os.path.lexists(packed_p):
         os.remove(packed_p)
     os.mkfifo(packed_p)
+    repo.fifo_ref_repo = os.path.join(os.path.dirname(repo.path), b"fifo-ref-repo")
+    shutil.copytree(repo.path, repo.fifo_ref_repo, symlinks=True)
+    os.mkfifo(os.path.join(repo.fifo_ref_repo, b".git/refs/tags/fifo-ref"))
+    repo.head_to_fifo_repo = os.path.join(os.path.dirname(repo.path), b"head-to-fifo-repo")
+    shutil.copytree(repo.path, repo.head_to_fifo_repo, symlinks=True)
+    os.mkfifo(os.path.join(repo.head_to_fifo_repo, b".git/refs/tags/fifo-ref"))
+    with open(os.path.join(repo.head_to_fifo_repo, b".git/HEAD"), "wb") as f:
+        f.write(b"ref: refs/tags/fifo-ref\n")
     repo.fifo_commondir_wt = os.path.join(os.path.dirname(repo.path), b"fifo-commondir-wt")
     git(repo.path, "worktree", "add", "--detach", repo.fifo_commondir_wt, base)
     fifo_cd_gd = open(os.path.join(repo.fifo_commondir_wt, b".git"), "rb").read()[8:].rstrip(b"\r\n")
     os.remove(os.path.join(fifo_cd_gd, b"commondir"))
     os.mkfifo(os.path.join(fifo_cd_gd, b"commondir"))
-    os.mkfifo(os.path.join(repo.path, b".git/refs/tags/fifo-ref"))
     with open(os.path.join(repo.path, b".git/refs/heads/HugeRef"), "wb") as f:
         f.write(b"ref: " + b"a" * 70000 + b"\n")
     git(repo.path, "update-ref", "refs/worktree/Topic", green)
@@ -1218,9 +1225,9 @@ raise SystemExit(main(sys.argv[1:]))
         os.unlink(repo.chain_count)
     got = run(script, [r, sibling, repo.chain_head, "proof/x"], env=repo.chain_guard)
     chain_lines = open(repo.chain_count, encoding="utf-8").read().splitlines() if os.path.exists(repo.chain_count) else []
-    # 7 跳非祖先回溯：两端点复用 1 次 meta + 1 次 body，is_ancestor 复用 1 次 meta + 1 次 body（总共 4 次，非 14 次）。
+    # 7 跳非祖先回溯：仓库探测 1 次 + 两端点复用 1 次 meta + 1 次 body，is_ancestor 复用 1 次 meta + 1 次 body（总共 5 次，非 15 次）。
     expect("R33 线性祖先链复用常驻 cat-file 进程", got, 2, {"NOT_ANCESTOR"},
-           chain_lines.count("meta") == 2 and chain_lines.count("body") == 2)
+           chain_lines.count("meta") == 3 and chain_lines.count("body") == 2)
     # 即使子进程把 stdout 管道写满并已读走对应条数，剩余未读的 stdin 仍远超单管容量，先写完再读必死锁。
     small_pipe = """\
 import os, runpy, sys
@@ -1578,21 +1585,126 @@ except m["Fault"] as f:
 else:
     raise AssertionError("nonstd HEAD symlink accepted as detached HEAD")
 g["git"] = real_git
+g["os"].lstat = real_lstat
+import signal, tempfile, time
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
-g["GIT_TIMEOUT_SEC"] = 0.2
-g["git_argv"] = lambda *a, **kw: ([sys.executable, "-c", "import time; time.sleep(3)"], False)
-try:
+g["GIT_TIMEOUT_SEC"] = 0.4
+with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
+    def wait_dead(pid_path, label):
+        assert os.path.exists(pid_path), f"child pid file missing: {label}"
+        raw_pid = open(pid_path, "r", encoding="ascii").read().strip()
+        assert raw_pid.isdigit(), f"invalid child pid {raw_pid!r}: {label}"
+        gpid = int(raw_pid)
+        for _ in range(50):
+            try:
+                os.kill(gpid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.02)
+        try:
+            os.kill(gpid, signal.SIGKILL)
+        except OSError:
+            pass
+        raise AssertionError(f"grandchild process survived timeout: {label} pid={gpid}")
+
+    # 1) git() wrapped in /bin/sh (ok=(0, 1)) must kill the whole process group on timeout.
+    pid_git = os.path.join(pg_dir, "git.pid")
+    child_sleep = (
+        f"import os, time; f = open({pid_git!r}, 'w'); f.write(str(os.getpid())); "
+        "f.flush(); f.close(); time.sleep(30)"
+    )
+    g["git_argv"] = lambda *a, **kw: (
+        [b"/bin/sh", b"-c", b'"$@"; case $? in 1) exit 42;; 42) exit 125;; *) exit $?;; esac',
+         b"git-status", os.fsencode(sys.executable), b"-I", b"-c", child_sleep.encode("ascii")],
+        True,
+    )
     try:
-        m["git"](None, b"--version")
-    except m["Fault"] as f:
-        assert f.args[0] == "GIT", f"unexpected fault for git timeout: {f.args}"
-    else:
-        raise AssertionError("hanging git call did not time out")
-finally:
-    g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
+        try:
+            m["git"](None, b"--version", ok=(0, 1))
+        except m["Fault"] as f:
+            assert f.args[0] == "GIT", f"unexpected fault for git timeout: {f.args}"
+        else:
+            raise AssertionError("hanging git call did not time out")
+        wait_dead(pid_git, "git-sh-wrapper")
+
+        # 2) CatFileStream.query() must time out when stdout stalls and kill its process group.
+        pid_cf_q = os.path.join(pg_dir, "cf-query.pid")
+        cf_hang = (
+            f"import os, time; f = open({pid_cf_q!r}, 'w'); f.write(str(os.getpid())); "
+            "f.flush(); f.close(); time.sleep(30)"
+        )
+        g["git_argv"] = lambda *a, **kw: (
+            [b"/bin/sh", b"-c", b'"$@"', b"cf-wrap",
+             os.fsencode(sys.executable), b"-I", b"-c", cf_hang.encode("ascii")],
+            True,
+        )
+        stream = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
+        try:
+            stream.query([want])
+        except m["Fault"] as f:
+            assert f.args[0] == "GIT", f"unexpected fault for cat-file query timeout: {f.args}"
+        else:
+            raise AssertionError("hanging cat-file query did not time out")
+        finally:
+            stream.close(check_eof=False)
+        wait_dead(pid_cf_q, "cat-file-query")
+
+        # 3) CatFileStream.query() must still time out under continuous stderr trickle.
+        pid_cf_err = os.path.join(pg_dir, "cf-err.pid")
+        cf_trickle = (
+            f"import os, sys, time; f = open({pid_cf_err!r}, 'w'); f.write(str(os.getpid())); "
+            "f.flush(); f.close()\\n"
+            "for _ in range(1500):\\n"
+            "    sys.stderr.buffer.write(b'w'); sys.stderr.buffer.flush(); time.sleep(0.02)"
+        )
+        g["git_argv"] = lambda *a, **kw: (
+            [b"/bin/sh", b"-c", b'"$@"', b"cf-wrap",
+             os.fsencode(sys.executable), b"-I", b"-c", cf_trickle.encode("ascii")],
+            True,
+        )
+        stream = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
+        try:
+            stream.query([want])
+        except m["Fault"] as f:
+            assert f.args[0] == "GIT", f"unexpected fault for cat-file stderr trickle timeout: {f.args}"
+        else:
+            raise AssertionError("stderr-trickling cat-file query did not time out")
+        finally:
+            stream.close(check_eof=False)
+        wait_dead(pid_cf_err, "cat-file-stderr-trickle")
+
+        # 4) CatFileStream.close(check_eof=True) must time out if proc closes pipes yet hangs before exit.
+        pid_cf_wait = os.path.join(pg_dir, "cf-wait.pid")
+        cf_wait_hang = (
+            f"import os, sys, time; f = open({pid_cf_wait!r}, 'w'); f.write(str(os.getpid())); "
+            "f.flush(); f.close()\\n"
+            "line = sys.stdin.buffer.readline().strip()\\n"
+            "sys.stdout.buffer.write(line + b' commit 10' + bytes([10])); sys.stdout.buffer.flush()\\n"
+            "os.close(1); os.close(2); time.sleep(30)"
+        )
+        g["git_argv"] = lambda *a, **kw: (
+            [b"/bin/sh", b"-c", b'"$@"', b"cf-wrap",
+             os.fsencode(sys.executable), b"-I", b"-c", cf_wait_hang.encode("ascii")],
+            True,
+        )
+        stream = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
+        try:
+            got_meta = stream.query([want])
+            assert got_meta == {want: (b"commit", 10)}, f"unexpected mock meta: {got_meta}"
+            try:
+                stream.close(check_eof=True)
+            except m["Fault"] as f:
+                assert f.args[0] == "GIT", f"unexpected fault for cat-file close wait timeout: {f.args}"
+            else:
+                raise AssertionError("hanging cat-file close wait did not time out")
+        finally:
+            stream.close(check_eof=False)
+        wait_dead(pid_cf_wait, "cat-file-close-wait")
+    finally:
+        g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
 """
-    got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink], py=("-c", case_probe), timeout=5)
-    results.append(("R57/R58/R59/R62 大小写不敏感文件系统、相对符号链接、非标准 HEAD、超时与旧版 HEAD 单跳闭环",
+    got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink], py=("-c", case_probe), timeout=10)
+    results.append(("R57/R58/R59/R62/R63 大小写不敏感、非标准 HEAD、旧版单跳、git/cat-file 超时与进程组清理",
                     got_case[0] == 0, got_case))
     expect_green("R57 精确大小写松散引用 refs/heads/Release 正常放行",
                  run(script, [r, base, "refs/heads/Release", "proof/x"]), green)
@@ -1615,7 +1727,15 @@ finally:
     expect("R62 真实 Git：非标准符号链接 HEAD（指向本地 OID 文件）报 GIT 而非当作分离 HEAD 放行",
            run(script, [repo.head_nonstd_symlink, base, "HEAD", "proof/x"]), 2, {"GIT"})
     expect("R62 真实 Git：FIFO 松散引用在调用 Git 前即拒并报 GIT 不阻塞",
-           run(script, [r, base, "refs/tags/fifo-ref", "proof/x"], timeout=3), 2, {"GIT"})
+           run(script, [repo.fifo_ref_repo, base, "refs/tags/fifo-ref", "proof/x"], timeout=3), 2, {"GIT"})
+    expect_green("R63 真实 Git：HEAD 指向 FIFO 引用时传入完整提交 OID 探测仓库不递归且不阻塞",
+                 run(script, [repo.head_to_fifo_repo, base, green, "proof/x"], timeout=3), green)
+    expect("R63 真实 Git：HEAD 指向 FIFO 引用时解析 HEAD 在核验阶段即报 GIT 不阻塞",
+           run(script, [repo.head_to_fifo_repo, base, "HEAD", "proof/x"], timeout=3), 2, {"GIT"})
+    expect_green("R63 旧版 Git 2.38：HEAD 指向 FIFO 引用时传入完整提交 OID 不阻塞",
+                 run(script, [repo.head_to_fifo_repo, base, green, "proof/x"], env=repo.git_238, timeout=3), green)
+    expect("R63 旧版 Git 2.38：HEAD 指向 FIFO 引用时解析 HEAD 不先递归 symbolic-ref 报 GIT 不阻塞",
+           run(script, [repo.head_to_fifo_repo, base, "HEAD", "proof/x"], env=repo.git_238, timeout=3), 2, {"GIT"})
     expect("R62 真实 Git：FIFO commondir 在打开前即拒并报 GIT 不阻塞",
            run(script, [repo.fifo_commondir_wt, base, "refs/heads/Release", "proof/x"], timeout=3), 2, {"GIT"})
     expect("R62 真实 Git：FIFO HEAD 在调用 Git 前即拒并报 GIT 不阻塞",
@@ -1889,9 +2009,9 @@ MUTANTS = [
      "        return out.strip()\n"
      "    raise Fault(\"BAD_REV\", rev, \"只接受 HEAD、refs/ 完整引用名或完整提交对象名\")"),
     ("R35 缺失完整 SHA 未按 BAD_REV 报告",
-     "            if head == [oid, b\"missing\"]:\n"
-     "                raise Fault(missing_kind, oid, \"解析不出提交\" if missing_kind == \"BAD_REV\" else \"对象缺失\")",
-     "            if False:\n                pass"),
+     "                if head == [oid, b\"missing\"]:\n"
+     "                    raise Fault(missing_kind, oid, \"解析不出提交\" if missing_kind == \"BAD_REV\" else \"对象缺失\")",
+     "                if False:\n                    pass"),
     ("R35 候选超长全路径目录未在入队前剪枝",
      "                            elif prune_long and sub.startswith(FM) and (\n"
      "                                    len(name) > MAX_SEGMENT_BYTES or len(sub) > MAX_REL_PATH_BYTES):",
@@ -1914,17 +2034,19 @@ MUTANTS = [
      "            sizes = check_commits(repo, batch, reader=meta)",
      "            sizes = check_commits(repo, batch)"),
     ("R34 批量 cat-file 先写完再读导致管道背压死锁",
-     "        for oid in oids:\n"
-     "            # 逐条写入单条 OID 并立即排空对应响应，避免小管道缓冲下与子进程互相阻塞。\n"
-     "            self._drain_stderr()\n"
-     "            try:\n"
-     "                proc.stdin.write(oid + b\"\\n\")\n"
-     "                proc.stdin.flush()\n"
-     "            except OSError as e:\n"
-     "                raise Fault(\"GIT\", b\"cat-file\", \"%s: %s\" % (type(e).__name__, e.strerror))",
-     "        proc.stdin.write(b\"\".join(o + b\"\\n\" for o in oids))\n"
-     "        proc.stdin.flush()\n"
-     "        for oid in oids:"),
+     "            for oid in oids:\n"
+     "                deadline = time.monotonic() + GIT_TIMEOUT_SEC\n"
+     "                # 逐条写入单条 OID 并立即排空对应响应，避免小管道缓冲下与子进程互相阻塞。\n"
+     "                self._drain_stderr(deadline)\n"
+     "                try:\n"
+     "                    proc.stdin.write(oid + b\"\\n\")\n"
+     "                    proc.stdin.flush()\n"
+     "                except OSError as e:\n"
+     "                    raise Fault(\"GIT\", b\"cat-file\", \"%s: %s\" % (type(e).__name__, e.strerror))",
+     "            proc.stdin.write(b\"\".join(o + b\"\\n\" for o in oids))\n"
+     "            proc.stdin.flush()\n"
+     "            for oid in oids:\n"
+     "                deadline = time.monotonic() + GIT_TIMEOUT_SEC"),
     ("R18 去掉累计祖先提交数上限", "if len(seen) >= MAX_ANCESTOR_COMMITS:", "if False:"),
     ("R18 去掉累计祖先提交字节上限", "if total_bytes > MAX_ANCESTOR_BYTES:", "if False:"),
     ("R37 允许已读树含 Git 保留名 . / .. / .git",
@@ -2109,22 +2231,48 @@ MUTANTS = [
      '        while data:\n'
      '            data = data[os.write(2, data):]'),
     ("R46 Git 子进程直接继承标准错误导致断管时普通警告误退 2",
-     '        p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,\n'
-     '                           timeout=GIT_TIMEOUT_SEC)\n'
-     '        out, err = p.stdout, p.stderr\n'
-     '        forward_stderr(err)',
-     '        p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE,\n'
-     '                           stderr=subprocess.PIPE if capture_err else None, timeout=GIT_TIMEOUT_SEC)\n'
-     '        out, err = p.stdout, (p.stderr or b"")\n'
-     '        if capture_err:\n'
-     '            forward_stderr(err)'),
+     '        proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,\n'
+     '                                stderr=subprocess.PIPE, start_new_session=True)\n'
+     '    except OSError as e:\n'
+     '        raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))\n'
+     '    try:\n'
+     '        out, err = proc.communicate(input=data, timeout=GIT_TIMEOUT_SEC)\n'
+     '    except subprocess.TimeoutExpired:\n'
+     '        kill_process_group(proc)\n'
+     '        for stream in (proc.stdin, proc.stdout, proc.stderr):\n'
+     '            try:\n'
+     '                if stream is not None:\n'
+     '                    stream.close()\n'
+     '            except OSError:\n'
+     '                pass\n'
+     '        raise Fault("GIT", args[0], "git 执行超时")\n'
+     '    except BaseException:\n'
+     '        kill_process_group(proc)\n'
+     '        for stream in (proc.stdin, proc.stdout, proc.stderr):\n'
+     '            try:\n'
+     '                if stream is not None:\n'
+     '                    stream.close()\n'
+     '            except OSError:\n'
+     '                pass\n'
+     '        raise\n'
+     '    forward_stderr(err)',
+     '        proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,\n'
+     '                                stderr=subprocess.PIPE if capture_err else None, start_new_session=True)\n'
+     '    except OSError as e:\n'
+     '        raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))\n'
+     '    try:\n'
+     '        out, err = proc.communicate(input=data, timeout=GIT_TIMEOUT_SEC)\n'
+     '    except subprocess.TimeoutExpired:\n'
+     '        kill_process_group(proc)\n'
+     '        raise Fault("GIT", args[0], "git 执行超时")\n'
+     '    err = err or b""\n'
+     '    if capture_err:\n'
+     '        forward_stderr(err)'),
     ("R43 旧版 HEAD 回退只认带空格的 ref: 漏掉无空格与制表符",
-     '    if len(raw) > 65536 or not raw.startswith(b"ref:"):\n'
-     '        raise Fault("GIT", b"HEAD", "无法核验 HEAD 单跳符号引用目标")\n'
-     '    return raw[4:].strip()',
-     '    if len(raw) > 65536 or not raw.startswith(b"ref: "):\n'
-     '        raise Fault("GIT", b"HEAD", "无法核验 HEAD 单跳符号引用目标")\n'
-     '    return raw[5:].strip()'),
+     '    if raw.startswith(b"ref:"):\n'
+     '        target = raw[4:].strip()',
+     '    if raw.startswith(b"ref: "):\n'
+     '        target = raw[5:].strip()'),
     *([("R41 HEAD 递归解析把链式失效符号引用误报为 BAD_REV",
         '        rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))',
         '        rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))')]
@@ -2244,21 +2392,48 @@ MUTANTS = [
      '    if not stat.S_ISREG(st.st_mode):\n'
      '        raise Fault("GIT", common_file, "commondir 不是普通文件，无法核验")\n', ""),
     ("R62 git 子进程调用未设超时上限",
-     '                           timeout=GIT_TIMEOUT_SEC)\n',
-     '                           )\n'),
+     '        out, err = proc.communicate(input=data, timeout=GIT_TIMEOUT_SEC)\n',
+     '        out, err = proc.communicate(input=data)\n'),
+    ("R63 超时或中止时只杀外层壳进程不清理进程组导致孙子进程残留",
+     '    try:\n        os.killpg(proc.pid, signal.SIGKILL)\n    except OSError:\n',
+     '    try:\n        proc.kill()\n    except OSError:\n'),
+    ("R63 CatFileStream 读取等待未设超时上限",
+     '        events = self.sel.select(rem)\n        if not events:\n            raise Fault("GIT", b"cat-file", "cat-file 执行超时")\n',
+     '        events = self.sel.select()\n'),
+    ("R63 CatFileStream 关闭等待 proc.wait 未设超时上限",
+     '                try:\n                    rc = proc.wait(timeout=rem)\n'
+     '                except subprocess.TimeoutExpired:\n'
+     '                    raise Fault("GIT", b"cat-file", "cat-file 执行超时")\n',
+     '                rc = proc.wait()\n'),
+    ("R63 resolve_git_dir 仍以递归 symbolic-ref 探测仓库导致 HEAD 指向 FIFO 时阻塞",
+     '    # 零输入 cat-file --batch-check 核验仓库目录与 HEAD 语法，且不递归解引用 HEAD 目标（跨 Git 2.30+ 均不触碰目标引用）。\n'
+     '    git(gitdir, b"cat-file", b"--batch-check")\n',
+     '    git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))\n'),
+    ("R63 旧版 Git 读 HEAD 单跳目标前先调递归 symbolic-ref 导致 HEAD 指向 FIFO 时阻塞",
+     '    if is_link:\n        return link\n    head_file = os.path.join(gitdir, b"HEAD")\n',
+     '    rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))\n'
+     '    if rc != 0:\n        return None\n'
+     '    if is_link:\n        return link\n    head_file = os.path.join(gitdir, b"HEAD")\n'),
     ("R59 松散引用 lstat 权限错误误当缺失静默放行",
      '        except OSError as e:\n            if e.errno in (errno.ENOENT, errno.ENOTDIR):\n                return None\n'
      '            raise Fault("GIT", ref, "检查松散引用失败：%s" % (e.strerror or e))\n',
      '        except OSError:\n            return None\n'),
     ("R59 旧版 Git 读 HEAD 单跳失败或超限回退到递归 symbolic-ref",
-     '    rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))\n'
-     '    if rc != 0:\n        return None\n    if is_link:\n        return link\n'
+     '    if is_link:\n        return link\n'
      '    head_file = os.path.join(gitdir, b"HEAD")\n    try:\n'
      '        with open(head_file, "rb",\n                  opener=lambda p, f: os.open(p, f | getattr(os, "O_NOFOLLOW", 0))) as f:\n'
      '            raw = f.read(65537)\n    except OSError as e:\n'
      '        raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))\n'
-     '    if len(raw) > 65536 or not raw.startswith(b"ref:"):\n'
-     '        raise Fault("GIT", b"HEAD", "无法核验 HEAD 单跳符号引用目标")\n    return raw[4:].strip()\n',
+     '    if len(raw) > 65536:\n'
+     '        raise Fault("GIT", b"HEAD", "无法核验 HEAD 单跳符号引用目标")\n'
+     '    if raw.startswith(b"ref:"):\n'
+     '        target = raw[4:].strip()\n'
+     '        if b"\\x00" in target:\n'
+     '            raise Fault("GIT", b"HEAD", "无法核验 HEAD 单跳符号引用目标")\n'
+     '        return target\n'
+     '    rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))\n'
+     '    if rc != 0:\n        return None\n'
+     '    raise Fault("GIT", b"HEAD", "无法核验 HEAD 单跳符号引用目标")\n',
      '    rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))\n'
      '    if rc != 0:\n        return None\n    if is_link:\n        return link\n'
      '    head_file = os.path.join(gitdir, b"HEAD")\n    try:\n'
