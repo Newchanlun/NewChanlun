@@ -497,9 +497,103 @@ def test_dispatched_finders_without_launch_are_adopted_without_redispatch(lane, 
     assert _launches(lane) == list(review.MODELS)
 
 
+def test_empty_launch_id_cannot_pass_final_validation_or_round(lane, monkeypatch):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    assert [o.verdict for o in lane.run_reviewers(target, folder)] == ["PASS", "PASS"]
+    worker = folder / review.MODELS[0]
+    launch, receipt = (review._read(worker / name) for name in ("launch.json", "receipt.json"))
+    launch["launch_id"] = receipt["launch_id"] = ""
+    review._save(worker / "launch.json", launch)
+    review._save(worker / "receipt.json", receipt)
+    launches = _launches(lane)
+    monkeypatch.setattr(review, "_ps_rows", lambda: [])
+
+    assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is None
+    direct = review.validate_review(target, launch, receipt, worker, lane.source)
+    assert (direct.verdict, direct.reason) == ("FAILED", "监督回执与本次 launch intent 不符")
+    result = lane.review_pr(1810)
+
+    assert result["reviews"][0]["verdict"] == "FAILED"
+    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+    assert lane.gateway.sent == ["pending", "error"] and _launches(lane) == launches
+
+
+@pytest.mark.parametrize("has_receipt", [True, False])
+def test_empty_launch_record_recovers_exited_worker_from_process(lane, monkeypatch, has_receipt):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    slot = review.MODELS[0]
+    assert lane.run_review(target, slot, folder).verdict == "PASS"
+    worker = folder / slot
+    path = worker / "receipt.json"
+    process = review._read(worker / "process.json")
+    original = path.read_bytes()
+    launches = _launches(lane)
+    (worker / "launch.json").write_text("{}")
+    if not has_receipt:
+        path.unlink()
+    monkeypatch.setattr(review, "_ps_rows", lambda: [])
+
+    if has_receipt:
+        assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is not None
+    result = lane.review_pr(1810)
+
+    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+    assert lane.gateway.sent == ["pending", "error"] and _launches(lane) == launches
+    if has_receipt:
+        assert path.read_bytes() == original
+    else:
+        receipt = review._read(path)
+        assert (receipt["failure_reason"], receipt["launch_id"], receipt["model"]) == (
+            "SupervisorExitedWithoutReceipt", process["launch_id"], slot,
+        )
+
+
+def test_synthesized_receipt_stays_bound_after_interrupt_and_pid_reuse(lane, monkeypatch):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    slot = review.MODELS[0]
+    assert lane.run_review(target, slot, folder).verdict == "PASS"
+    worker = folder / slot
+    (worker / "launch.json").unlink()
+    (worker / "supervisor.json").unlink(missing_ok=True)
+    path = worker / "receipt.json"
+    path.unlink()
+    process = review._read(worker / "process.json")
+    launches = _launches(lane)
+    monkeypatch.setattr(review, "_ps_rows", lambda: [])
+    save = review._save
+
+    def interrupt_after_receipt(path_to_save, value):
+        save(path_to_save, value)
+        if path_to_save == path:
+            raise KeyboardInterrupt
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(review, "_save", interrupt_after_receipt)
+        with pytest.raises(KeyboardInterrupt):
+            lane.review_pr(1810)
+    assert not (folder / "outcome.json").exists() and lane.gateway.sent == ["pending"]
+    receipt = review._read(path)
+    assert (receipt["failure_reason"], receipt["launch_id"], receipt["model"]) == (
+        "SupervisorExitedWithoutReceipt", process["launch_id"], slot,
+    )
+    assert all(receipt[k] == getattr(target, k) for k in review._TARGET_RECEIPT_FIELDS)
+
+    pid = process["pid"]
+    monkeypatch.setattr(review, "_ps_rows", lambda: [(pid, pid, "S", "复用了 PID 的无关进程")])
+    assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) == receipt
+    result = lane.review_pr(1810)
+
+    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+    assert lane.gateway.sent == ["pending", "error"] and _launches(lane) == launches
+    assert review._read(path) == receipt
+
+
 @pytest.mark.parametrize("variant", [
-    "已退出", "僵尸进程", "缺 launch", "损坏 process", "PID 在途", "PID 是布尔值",
-    "run 不符", "PR 不符", "head 不符", "launch 不符", "model 不符", "缺 launch 身份",
+    "已退出", "僵尸进程", "缺 launch", "空 launch", "损坏 process", "process 缺 PID",
+    "process 空 launch_id", "process 身份冲突", "PID 在途", "PID 是布尔值", "run 不符", "PR 不符", "head 不符", "launch 不符", "model 不符", "缺 launch 身份",
 ])
 def test_verifier_adopts_only_bound_supervisor_pid(lane, monkeypatch, variant):
     _important(lane)
@@ -525,8 +619,16 @@ def test_verifier_adopts_only_bound_supervisor_pid(lane, monkeypatch, variant):
     (worker / "receipt.json").unlink()
     if variant == "损坏 process":
         (worker / "process.json").write_text("{")
+    elif variant == "process 缺 PID":
+        review._save(worker / "process.json", {"launch_id": launch["launch_id"]})
+    elif variant == "process 空 launch_id":
+        review._save(worker / "process.json", {"pid": pid, "launch_id": ""})
+    elif variant == "process 身份冲突":
+        review._save(worker / "process.json", {"pid": pid, "launch_id": "other-launch"})
     if variant in ("缺 launch", "缺 launch 身份"):
         (worker / "launch.json").unlink()
+    elif variant == "空 launch":
+        (worker / "launch.json").write_text("{}")
     changes = {
         "PID 是布尔值": ("process_pid", True), "run 不符": ("run_id", "other-run"), "PR 不符": ("pr_number", 42),
         "head 不符": ("head_sha", "f" * 40), "launch 不符": ("launch_id", "other-launch"),
@@ -541,7 +643,7 @@ def test_verifier_adopts_only_bound_supervisor_pid(lane, monkeypatch, variant):
     monkeypatch.setattr(review, "_ps_rows", lambda: rows)
     launched = _launches(lane)
 
-    if variant in changes or variant == "PID 在途":
+    if variant in changes or variant in ("PID 在途", "process 身份冲突"):
         with pytest.raises(EffectPending, match="监督进程未见终态"):
             lane.review_pr(1810)
         assert not (worker / "receipt.json").exists() and not (folder / "outcome.json").exists()
@@ -912,7 +1014,9 @@ def test_verifier_with_unreadable_launch_ignores_unbound_receipt_while_live(lane
     assert path.read_bytes() == saved and _launches(lane) == launched
 
 
-@pytest.mark.parametrize("fault", ["launch_id", "pr_number", "unbound", "container_closed", "live-supervisor-pid"])
+@pytest.mark.parametrize("fault", [
+    "launch_id", "pr_number", "unbound", "container_closed", "live-supervisor-pid", "launch 仅有冲突 ID", "launch 仅有冲突模型",
+])
 def test_checkout_requires_bound_receipt_closed_container_and_inactive_supervisor(lane, monkeypatch, fault):
     slot = review.MODELS[0]
     target = lane.target(1810, 1)
@@ -931,6 +1035,11 @@ def test_checkout_requires_bound_receipt_closed_container_and_inactive_superviso
         (worker / "process.json").write_text("{")
         review._save(worker / "supervisor.json", {**receipt, "process_pid": 4321})
         rows.append((4321, 4321, "S", "监督替身"))
+    elif fault in ("launch 仅有冲突 ID", "launch 仅有冲突模型"):
+        conflict = {"launch_id": "previous-launch"} if fault == "launch 仅有冲突 ID" else {"model": review.MODELS[1]}
+        review._save(worker / "launch.json", conflict)
+        assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is None
+        assert review._recorded_supervisor_pid(worker, target, conflict) == (None, None)
     else:
         receipt[fault] = {"launch_id": "previous-launch", "pr_number": target.pr_number + 1,
                           "container_closed": 1}[fault]
@@ -1498,6 +1607,101 @@ def test_registered_attempt_never_replaces_current_run_terminal_with_pending(lan
     assert (_launches(lane) if reuse else []) == launches
     if not reuse:
         assert not (folder.parent / "launches").exists()
+
+
+@pytest.mark.parametrize("has_outcome", [False, True])
+@pytest.mark.parametrize("creator_kind", ["另一 App", "普通用户"])
+def test_newer_foreign_status_cannot_shadow_frozen_head_terminal(lane, monkeypatch, has_outcome, creator_kind):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    if has_outcome:
+        prior = lane.review_pr(1810)
+        launches = _launches(lane)
+    else:
+        lane.gateway.set_status(target.head_sha, review.CONTEXT, "success", publisher._description("success", None))
+    remote = lane.gateway.rows[0]
+    sends = list(lane.gateway.sent)
+    creator = ({"login": "other-app[bot]", "type": "Bot"} if creator_kind == "另一 App"
+               else {"login": lane.gateway.bot, "type": "User"})
+    monkeypatch.setattr(lane.gateway, "statuses", lambda _: [
+        {**remote, "id": 101, "state": "pending", "creator": creator},
+        {**remote, "id": 102, "state": "pending", "sha": "f" * 40},
+        {**remote, "id": 103, "state": "pending", "context": "other/context"},
+        remote,
+    ])
+
+    if has_outcome:
+        assert lane.review_pr(1810) == prior
+        assert _launches(lane) == launches
+    else:
+        with pytest.raises(EffectPending, match="不能写回 pending"):
+            lane.review_pr(1810)
+        assert {p.name for p in folder.iterdir()} == {"target.json", "owner.lock"}
+        assert not (folder.parent / "launches").exists()
+    assert lane.gateway.sent == sends
+
+
+def test_publisher_can_read_its_own_journal_with_group_write_umask(lane):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    previous = os.umask(0o002)
+    try:
+        pending = publisher.publish("pending")
+        assert publisher.publish("pending") == pending
+        assert publisher.publish("error")["state"] == "error"
+    finally:
+        os.umask(previous)
+    assert lane.gateway.sent == ["pending", "error"]
+
+
+@pytest.mark.parametrize(("entry", "effect"), [
+    ("扫描终态", "status-error"),
+    ("发布 pending", "status-pending"),
+    ("核对远端终态", "status-success"),
+])
+@pytest.mark.parametrize("kind", ["FIFO", "符号链接", "悬空符号链接", "损坏 JSON", "无效状态"])
+def test_status_journal_fails_closed_without_blocking(lane, entry, effect, kind):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "effects" / f"{effect}.json"
+    path.parent.mkdir()
+    if kind == "FIFO":
+        os.mkfifo(path, 0o600)
+    elif kind in ("符号链接", "悬空符号链接"):
+        other = folder / "other.json"
+        if kind == "符号链接":
+            review._save(other, {"state": "reconciled_not_applied"})
+        path.symlink_to(other)
+    else:
+        path.write_text("{" if kind == "损坏 JSON" else '{"state":null}')
+    before = path.lstat()
+
+    publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    if entry == "核对远端终态":
+        lane.gateway.set_status(target.head_sha, review.CONTEXT, "success", publisher._description("success", None))
+    sends = list(lane.gateway.sent)
+
+    def blocked(*_):
+        pytest.fail(f"读取无写端的 {effect} FIFO 挂起")
+
+    previous = signal.signal(signal.SIGALRM, blocked)
+    signal.setitimer(signal.ITIMER_REAL, 5)
+    try:
+        with pytest.raises(EffectPending, match=f"状态 journal 不可读或不是常规文件（{effect}），须人工对账"):
+            if entry == "核对远端终态":
+                publisher.publish("error")
+            else:
+                lane.review_pr(1810)
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+    assert path.lstat().st_ino == before.st_ino
+    assert list(path.parent.iterdir()) == [path]
+    assert lane.gateway.sent == sends
+    assert not (folder / "outcome.json").exists() and not (folder.parent / "launches").exists()
 
 
 @pytest.mark.parametrize("recorded", [False, True])

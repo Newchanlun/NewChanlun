@@ -126,9 +126,9 @@ def _worker_dispatched(worker: Path) -> bool:
 
 
 def _sent_terminal_states(folder: Path) -> list[str]:
-    journal = Journal(folder / "effects")
     return [state for state in _TERMINAL_VERDICTS
-            if (record := journal.load(f"status-{state}")) is not None and record["state"] in ("pending", "done")]
+            if (record := _load_journal_record(folder, f"status-{state}")) is not None
+            and record["state"] in ("pending", "done")]
 
 
 def _verifier_is_independent() -> bool:
@@ -311,11 +311,41 @@ def _read(path: Path) -> dict:
     return value
 
 
+def _load_journal_record(folder: Path, effect: str) -> dict | None:
+    path = folder / "effects" / f"{effect}.json"
+    if not os.path.lexists(path):
+        return None
+    try:
+        record = _read(path)
+        if not isinstance(record.get("state"), str):
+            raise ValueError("状态 journal 缺少字符串状态")
+    except (OSError, ValueError, IdentityError) as error:
+        raise EffectPending(f"状态 journal 不可读或不是常规文件（{effect}），须人工对账") from error
+    return record
+
+
+class _StatusJournal(Journal):
+    def __init__(self, folder: Path):
+        super().__init__(folder / "effects")
+
+    def load(self, effect: str) -> dict[str, Any] | None:
+        # converge 和人工对账重新读取时也走同一校验。
+        return _load_journal_record(self.folder.parent, effect)
+
+    def _save(self, effect: str, record: dict[str, Any]) -> None:
+        # 复用宿主状态写入，避免 umask 允许组写时生成读回会拒绝的记录。
+        _save(self.path(effect), record)
+
+
 def _read_worker_record(path: Path) -> dict | None:
     try:
         return _read(path)
     except (OSError, ValueError, IdentityError):
         return None
+
+
+def _valid_id(value: Any) -> str | None:
+    return value if isinstance(value, str) and bool(value) else None
 
 
 def _receipt_matches_target(record: dict, target: ReviewTarget) -> bool:
@@ -327,28 +357,28 @@ def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispat
     receipt = _read_worker_record(worker / "receipt.json")
     if receipt is None:
         return None
-    status, launch_id = receipt.get("status"), receipt.get("launch_id")
+    status, launch_id = receipt.get("status"), _valid_id(receipt.get("launch_id"))
     if not isinstance(status, str) or status not in _RECEIPT_TERMINAL_STATUSES:
         return None
     expected_model = _slot_model(worker.name)
-    if (not isinstance(launch_id, str) or not launch_id or not _receipt_matches_target(receipt, target)
-            or receipt.get("model") != expected_model):
+    if launch_id is None or receipt.get("model") != expected_model or not _receipt_matches_target(receipt, target):
         return None
-    bound = False
-    launch = _read_worker_record(worker / "launch.json")
-    if launch is not None:
-        if launch.get("launch_id") != launch_id or launch.get("model") != expected_model:
+    launch = _read_worker_record(worker / "launch.json") or {}
+    launch_lid = _valid_id(launch.get("launch_id"))
+    launch_model = _valid_id(launch.get("model"))
+    if launch_lid not in (None, launch_id) or launch_model not in (None, expected_model):
+        return None
+    bound = launch_lid is not None and launch_model is not None
+    if not bound:
+        process = _read_worker_record(worker / "process.json") or {}
+        process_lid = _valid_id(process.get("launch_id"))
+        if process_lid not in (None, launch_id):
             return None
-        bound = True
-    else:
-        process = _read_worker_record(worker / "process.json")
-        if process is not None and "launch_id" in process:
-            if process["launch_id"] != launch_id:
-                return None
-            bound = True
+        bound = process_lid is not None
         supervisor = _read_worker_record(worker / "supervisor.json")
         if supervisor is not None:
-            if (supervisor.get("launch_id") != launch_id or supervisor.get("model") != expected_model
+            if (_valid_id(supervisor.get("launch_id")) != launch_id
+                    or _valid_id(supervisor.get("model")) != expected_model
                     or not _receipt_matches_target(supervisor, target)):
                 return None
             bound = True
@@ -359,25 +389,31 @@ def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispat
 
 def _recorded_supervisor_pid(worker: Path, target: ReviewTarget,
                              launch: dict | None) -> tuple[int | None, dict | None]:
-    """返回已绑定的 PID，以及用来绑定 PID 的监督记录（若来自 supervisor.json）。"""
-    process = _read_worker_record(worker / "process.json")
-    if process is not None:
-        pid = process.get("pid")
-        if (type(pid) is int and pid > 0
-                and (launch is None or "launch_id" not in process or process["launch_id"] == launch.get("launch_id"))):
-            return pid, None
+    """返回核对过的监督 PID 和用于绑定补记回执的派发身份。"""
+    launch = launch or {}
+    launch_lid = _valid_id(launch.get("launch_id"))
+    launch_model = _valid_id(launch.get("model"))
+    model = _slot_model(worker.name)
+    if launch_model not in (None, model):
         return None, None
+
+    process = _read_worker_record(worker / "process.json") or {}
+    pid, process_lid = process.get("pid"), _valid_id(process.get("launch_id"))
+    if launch_lid is not None and process_lid not in (None, launch_lid):
+        return None, None
+    if type(pid) is int and pid > 0 and process_lid is not None:
+        return pid, {"launch_id": process_lid, "model": model}
 
     supervisor = _read_worker_record(worker / "supervisor.json")
     if supervisor is None:
         return None, None
-    pid, launch_id = supervisor.get("process_pid"), supervisor.get("launch_id")
-    if (type(pid) is not int or pid <= 0 or not isinstance(launch_id, str) or not launch_id
-            or any(supervisor.get(key) != getattr(target, key) for key in ("run_id", "pr_number", "head_sha"))
-            or (launch is not None and (launch_id != launch.get("launch_id")
-                                       or supervisor.get("model") != launch.get("model")))):
+    pid, supervisor_lid = supervisor.get("process_pid"), _valid_id(supervisor.get("launch_id"))
+    if (type(pid) is not int or pid <= 0 or supervisor_lid is None
+            or _valid_id(supervisor.get("model")) != model
+            or launch_lid not in (None, supervisor_lid) or process_lid not in (None, supervisor_lid)
+            or any(supervisor.get(key) != getattr(target, key) for key in ("run_id", "pr_number", "head_sha"))):
         return None, None
-    return pid, supervisor
+    return pid, {"launch_id": supervisor_lid, "model": model}
 
 
 @contextmanager
@@ -470,8 +506,11 @@ def head_status(locks: Path, repository_id: int, head_sha: str) -> Generator[Hea
 
 
 def latest_status(gateway: RepoGateway, sha: str) -> dict | None:
-    """GitHub 返回最新在前。"""
-    return next((s for s in gateway.statuses(sha) if s.get("context") == CONTEXT), None)
+    """GitHub 返回最新在前；只在本 App 对该 SHA 写入的同名状态中取首条。"""
+    return next((s for s in gateway.statuses(sha)
+                 if s.get("context") == CONTEXT and isinstance(creator := s.get("creator"), dict)
+                 and creator.get("login") == gateway.bot and creator.get("type") == "Bot"
+                 and s.get("sha", sha) == sha), None)
 
 
 def git_environment() -> dict[str, str]:
@@ -648,17 +687,19 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         return ReviewOutcome(model, "FAILED", None, reason)
 
     try:
-        if not isinstance(launch_model := launch["model"], str):
+        launch_model = _valid_id(launch.get("model"))
+        launch_id = _valid_id(launch.get("launch_id"))
+        if launch_model is None:
             return failed("缺日志、解析失败或日志不符")
         model = launch_model
+        if (launch_id is None or receipt.get("launch_id") != launch_id
+                or receipt.get("model") != model or not _receipt_matches_target(receipt, target)):
+            return failed("监督回执与本次 launch intent 不符")
         if role == "verifier" and (model != VERIFIER_MODEL or not _verifier_is_independent()):
             return failed("核实器模型不符或不是异家族")
         if role == "finder" and _graded_contract(target):
             if model not in MODELS or launch.get("prompt") != review_prompt(target, _changed_files(source, target)):
                 return failed("发现者模型或派发提示词与当前合同不符")
-        if (not _receipt_matches_target(receipt, target) or receipt.get("model") != model
-                or receipt.get("launch_id") != launch["launch_id"]):
-            return failed("监督回执与本次 launch intent 不符")
         image_id, container_id = receipt.get("image_id"), receipt.get("container_id")
         if (receipt.get("status") != "completed" or receipt.get("mode") != "review"
                 or receipt.get("sandbox") != "docker-read-only" or receipt.get("exit_code") != 0
@@ -795,17 +836,10 @@ class StatusPublisher:
             description += f" reuse={reused_from} p={self.target.patch_id[7:19]}"
         return description
 
-    def _status_matches_bot(self, status: dict) -> bool:
-        creator = status.get("creator")
-        # GitHub 按完整 SHA 列状态，条目未回传 SHA 时以查询目标为准。
-        sha = self.target.head_sha
-        return (isinstance(creator, dict) and creator.get("login") == self.gateway.bot
-                and creator.get("type") == "Bot" and status.get("sha", sha) == sha)
-
     def _probe_status(self, state: str | None, reused_from: str | None) -> tuple[dict | None, dict | None]:
         sha = self.target.head_sha
         latest = latest_status(self.gateway, sha)
-        if latest is None or not self._status_matches_bot(latest):
+        if latest is None:
             return None, None
         latest_state, description = latest.get("state"), latest.get("description")
         if not isinstance(latest_state, str) or not isinstance(description, str):
@@ -831,9 +865,8 @@ class StatusPublisher:
         """只读核对冻结 head 上当前生效的本 run 状态。"""
         return self._probe_latest(state, reused_from)[0]
 
-    @staticmethod
-    def _check_reconciled_conflict(journal: Journal, remote_state: str) -> None:
-        record = journal.load(f"status-{remote_state}")
+    def _check_reconciled_conflict(self, remote_state: str) -> None:
+        record = _load_journal_record(self.folder, f"status-{remote_state}")
         if record is not None and record["state"] == "reconciled_not_applied":
             raise EffectPending("远端本 run 终态已生效，与本地未生效对账记录冲突，须人工对账")
 
@@ -860,11 +893,10 @@ class StatusPublisher:
         publication = saved.get("publication")
         reuse = saved.get("reused_from")
         reused_from = reuse.get("run_id") if isinstance(reuse, dict) else None
-        journal = Journal(self.folder / "effects")
         if not sent and publication is None:
             remote = self.probe_run_terminal()
             if remote is not None:
-                self._check_reconciled_conflict(journal, remote["state"])
+                self._check_reconciled_conflict(remote["state"])
                 if remote["description"] != self._description(remote["state"], reused_from):
                     raise EffectPending("远端本 run 终态与 outcome 不符，须人工对账，不发送新终态")
                 self._check_outcome_matches_terminal(saved, remote["state"])
@@ -882,7 +914,7 @@ class StatusPublisher:
         if isinstance(state, str) and state in _TERMINAL_VERDICTS:
             matched = self.probe_published(state, reused_from)
             if matched is not None:
-                self._check_reconciled_conflict(journal, matched["state"])
+                self._check_reconciled_conflict(matched["state"])
                 self._check_outcome_matches_terminal(saved, matched["state"])
                 return matched
         raise EffectPending("outcome 已记录 publication 但终态 journal 缺失且远端未见对应终态，须人工对账，不发送新终态")
@@ -892,11 +924,12 @@ class StatusPublisher:
         description = self._description(state, reused_from)
         with head_status(self.locks, target.repository_id, target.head_sha) as ownership:
             self.check_current()
-            journal = Journal(self.folder / "effects")
+            journal = _StatusJournal(self.folder)
             effect = f"status-{state}"
+            record = _load_journal_record(self.folder, effect)
             owner = ownership.owner()
             if owner and owner["run_id"] != target.run_id:
-                if (state != "pending" or journal.load(effect) is not None
+                if (state != "pending" or record is not None
                         or owner["target"]["registered_at_ns"] >= target.registered_at_ns):
                     raise Stale("同一 head 已由更新的独审 run 接管，旧 run 不能覆盖其状态")
             needs_ownership = state == "pending" and (not owner or owner["run_id"] != target.run_id)
@@ -907,7 +940,7 @@ class StatusPublisher:
                     ownership.take(target.run_id, asdict(target))
                     needs_ownership = False
 
-            if journal.done(effect):
+            if record is not None and record["state"] == "done":
                 found = self.probe_published(state, reused_from)
                 if found is None:
                     raise EffectPending("该 run 的状态已被覆盖，不能复用旧 done 或重写")
@@ -916,7 +949,7 @@ class StatusPublisher:
                 def probe() -> dict | None:
                     exact, terminal = self._probe_latest(state, reused_from)
                     if terminal is not None:
-                        self._check_reconciled_conflict(journal, terminal["state"])
+                        self._check_reconciled_conflict(terminal["state"])
                         if state not in _TERMINAL_VERDICTS:
                             raise EffectPending("远端已有本 run 的终态，须人工对账，不能写回 pending")
                         if exact is None:
@@ -1450,16 +1483,19 @@ class ExternalReview:
                     time.sleep(self.poll_seconds)
                     continue
                 launch = _read_worker_record(worker / "launch.json")
-                pid, supervisor = _recorded_supervisor_pid(worker, target, launch)
+                pid, binding_extra = _recorded_supervisor_pid(worker, target, launch)
                 exited = process is not None and process.returncode is not None
                 if exited or (pid is not None and not any(p == pid and not state.startswith("Z")
                                                          for p, _, state, _ in rows)):
-                    binding = {key: getattr(target, key) for key in _TARGET_RECEIPT_FIELDS}
-                    if launch is not None:
-                        binding.update(launch, prompt=None)
-                    elif supervisor is not None:
-                        binding.update({key: supervisor[key] for key in ("launch_id", "model") if key in supervisor})
                     if not os.path.lexists(receipt):
+                        model = _slot_model(slot)
+                        binding = {key: getattr(target, key) for key in _TARGET_RECEIPT_FIELDS}
+                        binding["model"] = model
+                        if (launch is not None and _valid_id(launch.get("launch_id")) is not None
+                                and launch.get("model") == model):
+                            binding.update(launch, prompt=None)
+                        elif binding_extra is not None:
+                            binding.update(binding_extra)
                         _save(receipt, {**binding, "status": "failed",
                               "failure_reason": "SupervisorExitedWithoutReceipt", "container_closed": False})
                     break
@@ -1907,8 +1943,9 @@ class ExternalReview:
             raise IdentityError("run-id 不唯一或不存在")
         folder = matches[0].parent
         with _lock(folder):
-            journal = Journal(folder / "effects")
-            pending = [p.stem for p in journal.folder.glob("*.json") if _read(p)["state"] == "pending"]
+            journal = _StatusJournal(folder)
+            pending = [p.stem for p in journal.folder.glob("*.json")
+                       if (record := journal.load(p.stem)) is not None and record["state"] == "pending"]
             if len(pending) != 1:
                 raise EffectPending("没有唯一待对账的状态写")
             return journal.reconcile_not_applied(pending[0], note)
