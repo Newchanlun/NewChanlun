@@ -7415,3 +7415,39 @@ def test_round_trip_http_validates_explicit_model_field_type(monkeypatch):
     )
     monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(inc_tr_conflict))
     assert preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r177-tr-bad", preflight.Deadline(5.0))["ok"] is False
+
+    # Sol P2 #1 (PR #2280 R177): multi-candidate output_audio at same content_index — an omitting
+    # sibling candidate must NOT mask a contradicting explicit candidate.
+    inc_multi_bad = (
+        b'data: {"type":"response.audio.delta","content_index":0,"delta":"AQID"}\n\n'
+        b'data: {"type":"response.incomplete","response":{"id":"r_aud5","status":"incomplete","output":['
+        b'{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio"}]},'
+        b'{"id":"m2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"//8="}]}'
+        b']}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(inc_multi_bad))
+    assert preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r178-aud-mbad", preflight.Deadline(5.0))["ok"] is False
+
+    inc_multi_ok = (
+        b'data: {"type":"response.audio.delta","content_index":0,"delta":"AQID"}\n\n'
+        b'data: {"type":"response.incomplete","response":{"id":"r_aud6","status":"incomplete","output":['
+        b'{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio"}]},'
+        b'{"id":"m2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQIDBA=="}]}'
+        b']}}\n\n'
+    )
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(inc_multi_ok))
+    assert preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r178-aud-mok", preflight.Deadline(5.0))["ok"] is True
+
+    # Astra P2 #1 (PR #2280 R177): response.object must equal "response" when explicitly present.
+    obj_ok = b'data: {"type":"response.completed","response":{"id":"r_obj0","object":"response","status":"completed"}}\n\n'
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(obj_ok))
+    assert preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r178-obj-ok", preflight.Deadline(5.0))["ok"] is True
+    for bad_obj_name, bad_obj_payload in (
+        ("chat_completion", b'data: {"type":"response.completed","response":{"id":"r_obj1","object":"chat.completion","status":"completed"}}\n\n'),
+        ("empty", b'data: {"type":"response.completed","response":{"id":"r_obj2","object":"","status":"completed"}}\n\n'),
+        ("null", b'data: {"type":"response.completed","response":{"id":"r_obj3","object":null,"status":"completed"}}\n\n'),
+        ("case_spoof", b'data: {"type":"response.completed","response":{"id":"r_obj4","Object":"chat.completion","status":"completed"}}\n\n'),
+    ):
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=bad_obj_payload, **kw: _OneShotResp(_p))
+        res_obj = preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", f"preflight-r178-obj-{bad_obj_name}", preflight.Deadline(5.0))
+        assert res_obj["ok"] is False, (bad_obj_name, res_obj)

@@ -12999,10 +12999,10 @@ index 0000000..50e3bbb
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..4fde0dc 100644
+index e69de29..85e3a65 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20329 @@
+@@ -0,0 +1,20372 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14841,42 +14841,35 @@ index e69de29..4fde0dc 100644
 +	return hasTranscript && len(transcript) >= s.trPrefixLen && sha256Hex(transcript[:s.trPrefixLen]) == s.trPrefixSHA
 +}
 +
-+func (s *audioStreamState) matchesOpenDeltas(p responseOutputContentPart) bool {
++func (s *audioStreamState) matchesOpenDeltasRequired(p responseOutputContentPart, requireData, requireTr bool) bool {
 +	if s == nil {
 +		return true
 +	}
 +	if s.dataSHA == "" && s.dataHasDelta && s.dataHash != nil {
-+		if !p.HasAudioData || len(p.AudioDataBytes) < s.dataDeltaLen ||
-+			sha256HexBytes(p.AudioDataBytes[:s.dataDeltaLen]) != hex.EncodeToString(s.dataHash.Sum(nil)) {
++		if p.HasAudioData {
++			if len(p.AudioDataBytes) < s.dataDeltaLen ||
++				sha256HexBytes(p.AudioDataBytes[:s.dataDeltaLen]) != hex.EncodeToString(s.dataHash.Sum(nil)) {
++				return false
++			}
++		} else if requireData {
 +			return false
 +		}
 +	}
 +	if s.trSHA == "" && s.trHasDelta && s.trHash != nil {
-+		if !p.HasAudioTranscript || len(p.AudioTranscript) < s.trDeltaLen ||
-+			sha256Hex(p.AudioTranscript[:s.trDeltaLen]) != hex.EncodeToString(s.trHash.Sum(nil)) {
++		if p.HasAudioTranscript {
++			if len(p.AudioTranscript) < s.trDeltaLen ||
++				sha256Hex(p.AudioTranscript[:s.trDeltaLen]) != hex.EncodeToString(s.trHash.Sum(nil)) {
++				return false
++			}
++		} else if requireTr {
 +			return false
 +		}
 +	}
 +	return true
 +}
 +
-+func (s *audioStreamState) matchesOptionalOpenDeltas(p responseOutputContentPart) bool {
-+	if s == nil {
-+		return true
-+	}
-+	if s.dataSHA == "" && s.dataHasDelta && s.dataHash != nil && p.HasAudioData {
-+		if len(p.AudioDataBytes) < s.dataDeltaLen ||
-+			sha256HexBytes(p.AudioDataBytes[:s.dataDeltaLen]) != hex.EncodeToString(s.dataHash.Sum(nil)) {
-+			return false
-+		}
-+	}
-+	if s.trSHA == "" && s.trHasDelta && s.trHash != nil && p.HasAudioTranscript {
-+		if len(p.AudioTranscript) < s.trDeltaLen ||
-+			sha256Hex(p.AudioTranscript[:s.trDeltaLen]) != hex.EncodeToString(s.trHash.Sum(nil)) {
-+			return false
-+		}
-+	}
-+	return true
++func (s *audioStreamState) matchesOpenDeltas(p responseOutputContentPart) bool {
++	return s.matchesOpenDeltasRequired(p, true, true)
 +}
 +
 +func (s *audioStreamState) matchesPart(hasData bool, dataSHA string, hasTranscript bool, transcriptSHA string) bool {
@@ -16268,7 +16261,7 @@ index e69de29..4fde0dc 100644
 +		return m
 +	}()
 +	sseResponseSchemaKeys = map[string]struct{}{
-+		"id": {}, "model": {}, "status": {}, "error": {}, "incomplete_details": {}, "output": {},
++		"id": {}, "object": {}, "model": {}, "status": {}, "error": {}, "incomplete_details": {}, "output": {},
 +	}
 +	sseItemSchemaKeys = map[string]struct{}{
 +		"id": {}, "type": {}, "role": {}, "phase": {}, "status": {}, "content": {}, "summary": {}, "response_id": {},
@@ -17510,11 +17503,14 @@ index e69de29..4fde0dc 100644
 +			c.taintStreamAnomaly()
 +			return out, false
 +		}
-+		var ok1, ok2, ok3, hasRespStatus bool
++		var ok1, ok2, ok3, okObj, hasRespStatus, hasRespObj bool
++		var respObj string
 +		respID, hasRespID, ok1 = exactOptionalStringPresent(respFields, "id")
++		respObj, hasRespObj, okObj = exactOptionalStringPresent(respFields, "object")
 +		respModel, hasRespModel, ok2 = exactOptionalStringPresent(respFields, "model")
 +		respStatus, hasRespStatus, ok3 = exactOptionalNullableString(respFields, "status")
-+		if !ok1 || !ok2 || !ok3 || len(respID) > maxStrictIdentityBytes || len(respModel) > maxStrictIdentityBytes {
++		if !ok1 || !ok2 || !ok3 || !okObj || (hasRespObj && respObj != "response") ||
++			len(respID) > maxStrictIdentityBytes || len(respModel) > maxStrictIdentityBytes {
 +			c.taintStreamAnomaly()
 +			return out, false
 +		}
@@ -20804,14 +20800,28 @@ index e69de29..4fde0dc 100644
 +		}
 +		if !includeOpen && !hasDone {
 +			// For response.incomplete.output, omitting an unfinished unkeyed audio part is
-+			// allowed, but if the snapshot explicitly provides output_audio part(s) carrying
-+			// audio data/transcript at this content_index, reject contradictory prefixes.
++			// allowed, and all candidates omitting a channel is allowed; if ANY candidate at this
++			// content_index explicitly provides data/transcript for an open channel, at least one
++			// candidate carrying that explicit channel must match the open delta prefix (an
++			// omitting sibling candidate cannot mask a contradicting explicit candidate).
 +			if len(idxCands) == 0 {
 +				continue
 +			}
++			hasOpenData := st != nil && st.dataSHA == "" && st.dataHasDelta && st.dataHash != nil
++			hasOpenTr := st != nil && st.trSHA == "" && st.trHasDelta && st.trHash != nil
++			requireData := false
++			requireTr := false
++			for _, cand := range idxCands {
++				if hasOpenData && cand.HasAudioData {
++					requireData = true
++				}
++				if hasOpenTr && cand.HasAudioTranscript {
++					requireTr = true
++				}
++			}
 +			matchedOpen := false
 +			for _, cand := range idxCands {
-+				if st.matchesOptionalOpenDeltas(cand) {
++				if st.matchesOpenDeltasRequired(cand, requireData, requireTr) {
 +					matchedOpen = true
 +					break
 +				}
@@ -20821,7 +20831,7 @@ index e69de29..4fde0dc 100644
 +			}
 +			continue
 +		}
-+		matches := func(p responseOutputContentPart) bool {
++		matchesDone := func(p responseOutputContentPart) bool {
 +			if st == nil {
 +				return true
 +			}
@@ -20831,18 +20841,34 @@ index e69de29..4fde0dc 100644
 +			if doneTr && st.trSHA != "" && (!p.HasAudioTranscript || p.AudioTranscriptSHA != st.trSHA) {
 +				return false
 +			}
-+			if includeOpen {
-+				if !st.matchesOpenDeltas(p) {
-+					return false
-+				}
-+			} else if !st.matchesOptionalOpenDeltas(p) {
-+				return false
-+			}
 +			return true
 +		}
-+		matched := false
++		var doneCands []responseOutputContentPart
 +		for _, cand := range idxCands {
-+			if matches(cand) {
++			if matchesDone(cand) {
++				doneCands = append(doneCands, cand)
++			}
++		}
++		if len(doneCands) == 0 {
++			return false
++		}
++		requireData := includeOpen
++		requireTr := includeOpen
++		if !includeOpen {
++			hasOpenData := st != nil && st.dataSHA == "" && st.dataHasDelta && st.dataHash != nil
++			hasOpenTr := st != nil && st.trSHA == "" && st.trHasDelta && st.trHash != nil
++			for _, cand := range doneCands {
++				if hasOpenData && cand.HasAudioData {
++					requireData = true
++				}
++				if hasOpenTr && cand.HasAudioTranscript {
++					requireTr = true
++				}
++			}
++		}
++		matched := false
++		for _, cand := range doneCands {
++			if st.matchesOpenDeltasRequired(cand, requireData, requireTr) {
 +				matched = true
 +				break
 +			}
@@ -26434,6 +26460,12 @@ index e69de29..4fde0dc 100644
 +	if syncSealAncestorsForSubRoot(rootLease, subRoot, launch, dir, root, subDev, subIno, hasSubID) != nil {
 +		return SealUnavailable, "", 0, 0, false, nil
 +	}
++	// Never confirm SealOK while wall clock is behind finished_ns or sealed_at_ns (clock rollback),
++	// because formal receipt consumers require finished_ns <= sealed_at_ns <= now_ns.
++	confirmNowNS := time.Now().UnixNano()
++	if confirmNowNS < diskEntry.finished || confirmNowNS < diskEntry.sealedAt {
++		return SealUnavailable, "", 0, 0, false, nil
++	}
 +	var pinFD *os.File
 +	if wantPinFD {
 +		pfd, pDev, pIno, hasPID, pinErr := openBudgetedPinnedDirFD(subRoot)
@@ -26442,6 +26474,10 @@ index e69de29..4fde0dc 100644
 +			return SealUnavailable, "", 0, 0, false, nil
 +		}
 +		pinFD = pfd
++	}
++	if recheckNowNS := time.Now().UnixNano(); recheckNowNS < diskEntry.finished || recheckNowNS < diskEntry.sealedAt {
++		closeBudgetedPinnedDirFD(pinFD)
++		return SealUnavailable, "", 0, 0, false, nil
 +	}
 +	return SealOK, savedDigest, subDev, subIno, hasSubID, pinFD
 +}
@@ -27063,11 +27099,17 @@ index e69de29..4fde0dc 100644
 +		// - Once Rename replaces receipt.json with the verified, clean, quiescent sealed=true payload,
 +		//   the launch is permanently sealed against new turns/taints; SealOK + receipt_sha256 are returned
 +		//   ONLY after launch, root, and root-parent directory fsyncs succeed on that same handle.
-+		entry.sealed = true
-+		entry.sealedAt = now.UnixNano()
-+		if entry.sealedAt < entry.finished {
-+			entry.sealedAt = entry.finished
++		// Re-read current wall clock right before persisting the immutable sealed receipt: if the
++		// system clock rolled back before entry.finished, return retryable SealUnavailable instead
++		// of clamping sealed_at_ns into the future (which consumers immediately reject).
++		sealNowNS := time.Now().UnixNano()
++		if sealNowNS < entry.finished {
++			entry.mu.Unlock()
++			finishSeal(false)
++			return SealUnavailable, ""
 +		}
++		entry.sealed = true
++		entry.sealedAt = sealNowNS
 +		renamed, err := entry.persistWithStatusInRootLocked(rootLease, root, true)
 +		if entry.tainted || !entry.sealed {
 +			entry.sealed = false
@@ -27155,6 +27197,7 @@ index e69de29..4fde0dc 100644
 +		}
 +		entry.sealSynced = true
 +		digest := entry.sealedReceiptSHA
++		sealedAtNS := entry.sealedAt
 +		sRootDev, sRootIno := entry.sealedRootDev, entry.sealedRootIno
 +		sDirDev, sDirIno, sHasID := entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID
 +		pinFD := entry.boundDirFD
@@ -27193,7 +27236,7 @@ index e69de29..4fde0dc 100644
 +		entry.sealedFlag = true
 +		reviewMu.Unlock()
 +		closeBudgetedPinnedDirFD(extraFD)
-+		if !isSHA256Hex(digest) || !recorded {
++		if !isSHA256Hex(digest) || !recorded || time.Now().UnixNano() < sealedAtNS {
 +			return SealUnavailable, ""
 +		}
 +		return SealOK, digest
@@ -33333,10 +33376,10 @@ index e69de29..4fde0dc 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..76a5609 100644
+index e69de29..2168d4d 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,26858 @@
+@@ -0,0 +1,26988 @@
 +package preflightreceipt
 +
 +import (
@@ -60193,6 +60236,136 @@ index e69de29..76a5609 100644
 +		}},
 +	}}, false) {
 +		t.Fatal("contradictory explicit audio transcript in response.incomplete.output unexpectedly passed")
++	}
++
++	// 6. Sol P2 #1 (PR #2280 R177): multi-candidate output_audio at same content_index — an
++	// omitting sibling candidate MUST NOT mask a contradicting explicit candidate.
++	if trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{
++		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio"}}},
++		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{9, 9, 9}}}},
++	}, false) {
++		t.Fatal("omitting sibling candidate masked contradicting explicit audio bytes")
++	}
++	if !trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{
++		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio"}}},
++		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{1, 2, 3, 4}, HasAudioTranscript: true, AudioTranscript: "hello"}}},
++	}, false) {
++		t.Fatal("multi-candidate with one matching explicit candidate was rejected")
++	}
++	if !trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{
++		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio"}}},
++		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio"}}},
++	}, false) {
++		t.Fatal("multi-candidate where all omit data/transcript was rejected")
++	}
++	if trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{
++		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{9, 9, 9}, HasAudioTranscript: true, AudioTranscript: "hello"}}},
++		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{1, 2, 3}, HasAudioTranscript: true, AudioTranscript: "bye"}}},
++	}, false) {
++		t.Fatal("cross-contradicting multi-candidate audio data/transcript unexpectedly passed")
++	}
++}
++
++func TestR215ResponseObjectValidationAndSealClockRollback(t *testing.T) {
++	// Astra P2 #1 (PR #2280 R177): response.object must equal "response" when explicitly present,
++	// while omitting response.object stays allowed.
++	root := filepath.Join(t.TempDir(), "receipts-r215")
++	runOne := func(suffix, respObjField string) SealStatus {
++		launch := "review-e2150001-2222-4333-8444-55555555" + suffix
++		session := "11111111-2222-4333-8444-55555555" + suffix
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", suffix, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", suffix, err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do %s: %v", suffix, err)
++		}
++		_, _ = io.Copy(io.Discard, resp.Body)
++		_ = resp.Body.Close()
++		extra := ""
++		if respObjField != "" {
++			extra = respObjField + ","
++		}
++		payload := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r215_" + suffix + "\"," + extra + "\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++		observeStrictSSEForTest(col, []byte(payload))
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++		return SealReview(root, launch, session)
++	}
++	if st := runOne("2151", ""); st != SealOK {
++		t.Fatalf("omitted response.object = %v, want SealOK", st)
++	}
++	if st := runOne("2152", `"object":"response"`); st != SealOK {
++		t.Fatalf("valid response.object = %v, want SealOK", st)
++	}
++	for idx, badField := range []string{
++		`"object":"chat.completion"`,
++		`"object":""`,
++		`"object":null`,
++		`"object":123`,
++		`"Object":"chat.completion"`,
++	} {
++		if st := runOne(fmt.Sprintf("215%d", 3+idx), badField); st == SealOK {
++			t.Fatalf("invalid %s unexpectedly sealed OK", badField)
++		}
++	}
++
++	// Astra P2 #2 (PR #2280 R177): if wall clock rolled back before entry.finished, SealReview MUST
++	// return retryable SealUnavailable without sealing into the future; once clock catches up, seal succeeds.
++	launchClk := "review-e2150002-2222-4333-8444-555555550001"
++	sessionClk := "11111111-2222-4333-8444-555555552159"
++	ctx, col, err := BeginReview(context.Background(), root, launchClk, sessionClk, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++	})})
++	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	resp, err := cl.Do(req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	_, _ = io.Copy(io.Discard, resp.Body)
++	_ = resp.Body.Close()
++	observeStrictSSEForTest(col, []byte("event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_clk_1\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"))
++	ex.End()
++	col.Complete(true)
++	col.HandlerDone(true)
++
++	reviewMu.Lock()
++	ent := reviewLedger[filepath.Clean(root)+"\x00"+launchClk]
++	reviewMu.Unlock()
++	ent.mu.Lock()
++	origFinished := ent.finished
++	ent.finished = time.Now().Add(30 * time.Second).UnixNano()
++	ent.mu.Unlock()
++	if st, sha := SealReviewWithDigest(root, launchClk, sessionClk); st != SealUnavailable || sha != "" {
++		t.Fatalf("SealReview during clock rollback = (%v, %q), want (SealUnavailable, \"\")", st, sha)
++	}
++	if disk := readReviewReceiptFile(t, root, launchClk); disk.Sealed || disk.Tainted {
++		t.Fatalf("clock-rollback seal unexpectedly mutated receipt: %+v", disk)
++	}
++	ent.mu.Lock()
++	ent.finished = origFinished
++	ent.mu.Unlock()
++	stOK, digestOK := SealReviewWithDigest(root, launchClk, sessionClk)
++	if stOK != SealOK || !isSHA256Hex(digestOK) {
++		t.Fatalf("SealReview after clock recovery = (%v, %q), want (SealOK, 64-hex)", stOK, digestOK)
 +	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go

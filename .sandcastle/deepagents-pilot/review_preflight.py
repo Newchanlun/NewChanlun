@@ -485,7 +485,7 @@ _SSE_EVENT_SCHEMA_KEYS = (
     frozenset({"type", "sequence_number", "response_id", "model", "message", "name"})
     | _TELEMETRY_FORBIDDEN_KEYS
 )
-_SSE_RESPONSE_SCHEMA_KEYS = frozenset({"id", "model", "status", "error", "incomplete_details", "output"})
+_SSE_RESPONSE_SCHEMA_KEYS = frozenset({"id", "object", "model", "status", "error", "incomplete_details", "output"})
 _SSE_ITEM_SCHEMA_KEYS = frozenset({
     "id", "type", "role", "phase", "status", "content", "summary", "response_id",
     "call_id", "name", "server_label", "container_id", "arguments", "input", "code", "action", "queries", "result", "error",
@@ -942,7 +942,8 @@ def _audio_open_deltas_match(
     open_d: _AudioHashState | None,
     open_t: _AudioHashState | None,
     *,
-    require_present: bool = True,
+    require_data: bool = True,
+    require_tr: bool = True,
 ) -> bool:
     if open_d is not None:
         if "data" in part and part["data"] is not None:
@@ -952,7 +953,7 @@ def _audio_open_deltas_match(
             dec_d = base64.b64decode(raw_d.encode("ascii"), validate=True) if raw_d else b""
             if len(dec_d) < open_d.byte_len or hashlib.sha256(dec_d[: open_d.byte_len]).hexdigest() != open_d.hexdigest():
                 return False
-        elif require_present:
+        elif require_data:
             return False
     if open_t is not None:
         if "transcript" in part and part["transcript"] is not None:
@@ -962,7 +963,7 @@ def _audio_open_deltas_match(
             enc_t = raw_t.encode("utf-8")
             if len(enc_t) < open_t.byte_len or hashlib.sha256(enc_t[: open_t.byte_len]).hexdigest() != open_t.hexdigest():
                 return False
-        elif require_present:
+        elif require_tr:
             return False
     return True
 
@@ -1026,25 +1027,34 @@ def _unkeyed_snapshot_audio_satisfied(
             else [p for pl in snap_audio_parts.values() for p in pl]
         )
         if not include_open and not _has_done:
-            # response.incomplete.output 可省略尚未结束的无键音频；若快照在该 content_index
-            # 显式给出了 output_audio 载荷，则不得与已收到的无键增量前缀矛盾。
+            # response.incomplete.output 可省略尚未结束的无键音频，或所有候选均省略某通道；
+            # 若任一候选在该 content_index 显式给出了该通道载荷，则至少须有一条显式候选匹配增量前缀
+            # （不得用省略该通道的同位候选掩盖矛盾的显式候选）。
             if not _cands:
                 continue
+            _req_d = _open_d is not None and any("data" in p and p["data"] is not None for p in _cands)
+            _req_t = _open_t is not None and any("transcript" in p and p["transcript"] is not None for p in _cands)
             if not any(
-                _audio_open_deltas_match(p, _open_d, _open_t, require_present=False)
+                _audio_open_deltas_match(p, _open_d, _open_t, require_data=_req_d, require_tr=_req_t)
                 for p in _cands
             ):
                 return False
             continue
-        if not any(
-            _audio_digest_matches(_audio_part_digests(p), _exp_d, _exp_t)
-            and (
-                (_open_d is None and _open_t is None)
-                or _audio_open_deltas_match(p, _open_d, _open_t, require_present=include_open)
-            )
-            for p in _cands
-        ):
+        _done_cands = [p for p in _cands if _audio_digest_matches(_audio_part_digests(p), _exp_d, _exp_t)]
+        if not _done_cands:
             return False
+        if _open_d is not None or _open_t is not None:
+            _req_d = include_open or (
+                _open_d is not None and any("data" in p and p["data"] is not None for p in _done_cands)
+            )
+            _req_t = include_open or (
+                _open_t is not None and any("transcript" in p and p["transcript"] is not None for p in _done_cands)
+            )
+            if not any(
+                _audio_open_deltas_match(p, _open_d, _open_t, require_data=_req_d, require_tr=_req_t)
+                for p in _done_cands
+            ):
+                return False
     return True
 
 
@@ -3399,6 +3409,9 @@ def _round_trip_http(
                             raw_inner = event.get("response")
                             if raw_inner is not None and not isinstance(raw_inner, dict):
                                 detail = "SSE 响应字段须为 JSON 对象"
+                                break
+                            if isinstance(raw_inner, dict) and "object" in raw_inner and raw_inner["object"] != "response":
+                                detail = "SSE 响应 object 字段非法"
                                 break
                             inner = raw_inner if isinstance(raw_inner, dict) else {}
                             explicit_rids, rids_ok = _extract_explicit_response_ids(event, raw_inner)
