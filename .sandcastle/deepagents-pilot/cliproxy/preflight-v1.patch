@@ -8297,7 +8297,7 @@ index 2f1b89a..d20e37b 100644
  	if requestCtx != nil && logging.GetRequestID(parentCtx) == "" {
  		if requestID := logging.GetRequestID(requestCtx); requestID != "" {
 diff --git a/sdk/api/handlers/handlers_execution.go b/sdk/api/handlers/handlers_execution.go
-index dff03be..b6b20c2 100644
+index dff03be..158e564 100644
 --- a/sdk/api/handlers/handlers_execution.go
 +++ b/sdk/api/handlers/handlers_execution.go
 @@ -4,6 +4,7 @@ import (
@@ -8308,7 +8308,21 @@ index dff03be..b6b20c2 100644
  	"maps"
  	"net/http"
  	"strings"
-@@ -54,6 +55,13 @@ func (h *BaseAPIHandler) executeWithAuthManagerFormats(ctx context.Context, entr
+@@ -49,11 +50,27 @@ func (h *BaseAPIHandler) executeWithAuthManagerFormats(ctx context.Context, entr
+ 	// Speech-only models are reachable solely through the speech entry protocol.
+ 	execOptions.AllowSpeechModel = isModelExecutionSpeechProtocol(entryProtocol)
+ 	routeDecision := h.applyModelRouter(ctx, entryProtocol, modelName, rawJSON, false, execOptions)
++	if c := preflightreceipt.From(ctx); c != nil {
++		if guard := h.bindPreflightPluginGuard(c); guard == nil || !guard() {
++			c.Taint()
++			return nil, nil, &interfaces.ErrorMessage{
++				StatusCode: http.StatusServiceUnavailable,
++				Error:      preflightreceipt.ErrUnavailable,
++			}
++		}
++	}
+ 	responseProtocol := modelExecutionResponseProtocol(entryProtocol, exitProtocol)
+ 	if errMsg := validateNativeInteractionsExecution(entryProtocol, execOptions, routeDecision); errMsg != nil {
  		return nil, nil, errMsg
  	}
  	if routeDecision.ExecutorPluginID != "" {
@@ -8322,9 +8336,19 @@ index dff03be..b6b20c2 100644
  		return h.executeWithPluginExecutor(ctx, entryProtocol, responseProtocol, modelName, originalRequestedModel, rawJSON, alt, routeDecision.ExecutorPluginID, execOptions)
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, allowImageModel, routeDecision, execOptions)
-@@ -134,6 +142,13 @@ func (h *BaseAPIHandler) executeCountWithAuthManager(ctx context.Context, handle
+@@ -133,7 +150,23 @@ func (h *BaseAPIHandler) ExecuteCountWithAuthManager(ctx context.Context, handle
+ func (h *BaseAPIHandler) executeCountWithAuthManager(ctx context.Context, handlerType, modelName string, rawJSON []byte, alt string, execOptions modelExecutionOptions) ([]byte, http.Header, *interfaces.ErrorMessage) {
  	originalRequestedModel := modelName
  	routeDecision := h.applyModelRouter(ctx, handlerType, modelName, rawJSON, false, execOptions)
++	if c := preflightreceipt.From(ctx); c != nil {
++		if guard := h.bindPreflightPluginGuard(c); guard == nil || !guard() {
++			c.Taint()
++			return nil, nil, &interfaces.ErrorMessage{
++				StatusCode: http.StatusServiceUnavailable,
++				Error:      preflightreceipt.ErrUnavailable,
++			}
++		}
++	}
  	if routeDecision.ExecutorPluginID != "" {
 +		if c := preflightreceipt.From(ctx); c != nil {
 +			c.Taint()
@@ -8337,7 +8361,7 @@ index dff03be..b6b20c2 100644
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, false, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/handlers_interceptors.go b/sdk/api/handlers/handlers_interceptors.go
-index 16203c4..39a7a36 100644
+index 16203c4..91da960 100644
 --- a/sdk/api/handlers/handlers_interceptors.go
 +++ b/sdk/api/handlers/handlers_interceptors.go
 @@ -2,6 +2,7 @@ package handlers
@@ -8348,7 +8372,7 @@ index 16203c4..39a7a36 100644
  	"maps"
  	"net/http"
  	"strings"
-@@ -109,20 +110,46 @@ func webSocketResponseObserversEnabled(host PluginInterceptorHost) bool {
+@@ -109,20 +110,70 @@ func webSocketResponseObserversEnabled(host PluginInterceptorHost) bool {
  }
  
  type requestLifecycleTracker struct {
@@ -8363,32 +8387,56 @@ index 16203c4..39a7a36 100644
 +	skipPluginID   string
 +	completion     pluginapi.RequestCompletion
 +	preflightGuard func() bool
++}
++
++func (h *BaseAPIHandler) bindPreflightPluginGuard(c *preflightreceipt.Collector) func() bool {
++	if c == nil || h == nil {
++		return nil
++	}
++	initialInterceptor := h.interceptorHost()
++	initialRouter := h.modelRouterHost()
++	var interceptorGuard func() bool
++	if initialInterceptor != nil {
++		if safe, ok := initialInterceptor.(interface{ PreflightEvidenceGuard() func() bool }); ok {
++			interceptorGuard = safe.PreflightEvidenceGuard()
++		} else {
++			c.Taint()
++		}
++		if interceptorGuard == nil || !interceptorGuard() {
++			c.Taint()
++		}
++	}
++	var routerGuard func() bool
++	if initialRouter != nil {
++		if safe, ok := initialRouter.(interface{ PreflightEvidenceGuard() func() bool }); ok {
++			routerGuard = safe.PreflightEvidenceGuard()
++		} else {
++			c.Taint()
++		}
++		if routerGuard == nil || !routerGuard() {
++			c.Taint()
++		}
++	}
++	hostGuard := func() bool {
++		if h.interceptorHost() != initialInterceptor || h.modelRouterHost() != initialRouter {
++			return false
++		}
++		if initialInterceptor != nil && (interceptorGuard == nil || !interceptorGuard()) {
++			return false
++		}
++		if initialRouter != nil && (routerGuard == nil || !routerGuard()) {
++			return false
++		}
++		return true
++	}
++	c.SetEvidenceGuard(hostGuard)
++	return hostGuard
  }
  
  func (h *BaseAPIHandler) newRequestLifecycleTracker(ctx context.Context, sourceFormat, model, requestedModel string, stream bool, metadata map[string]any, skipPluginID string) *requestLifecycleTracker {
 +	var guard func() bool
 +	if c := preflightreceipt.From(ctx); c != nil {
-+		initialHost := h.interceptorHost()
-+		if initialHost != nil {
-+			if safe, ok := initialHost.(interface{ PreflightEvidenceGuard() func() bool }); ok {
-+				guard = safe.PreflightEvidenceGuard()
-+			} else {
-+				c.Taint()
-+			}
-+			if guard == nil || !guard() {
-+				c.Taint()
-+			}
-+		}
-+		hostGuard := func() bool {
-+			if h.interceptorHost() != initialHost {
-+				return false
-+			}
-+			if initialHost != nil {
-+				return guard != nil && guard()
-+			}
-+			return true
-+		}
-+		c.SetEvidenceGuard(hostGuard)
++		guard = h.bindPreflightPluginGuard(c)
 +	}
  	requestID := uuid.NewString()
  	traceID := logging.GetRequestID(ctx)
@@ -8403,7 +8451,7 @@ index 16203c4..39a7a36 100644
  		completion: pluginapi.RequestCompletion{
  			RequestID:      requestID,
  			TraceID:        traceID,
-@@ -152,6 +179,13 @@ func (t *requestLifecycleTracker) complete(outcome pluginapi.RequestCompletionOu
+@@ -152,6 +203,13 @@ func (t *requestLifecycleTracker) complete(outcome pluginapi.RequestCompletionOu
  		completion.Outcome = outcome
  		completion.StatusCode = statusCode
  		completion.CompletedAt = time.Now()
@@ -8418,7 +8466,7 @@ index 16203c4..39a7a36 100644
  			completion.Error = err.Error()
  		}
 diff --git a/sdk/api/handlers/handlers_model_router_test.go b/sdk/api/handlers/handlers_model_router_test.go
-index 9c8d01a..b359dff 100644
+index 9c8d01a..714f046 100644
 --- a/sdk/api/handlers/handlers_model_router_test.go
 +++ b/sdk/api/handlers/handlers_model_router_test.go
 @@ -2,10 +2,13 @@ package handlers
@@ -8443,7 +8491,7 @@ index 9c8d01a..b359dff 100644
  	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
  )
  
-@@ -860,3 +864,87 @@ func TestQueryFromContextNilURLDoesNotPanic(t *testing.T) {
+@@ -860,3 +864,167 @@ func TestQueryFromContextNilURLDoesNotPanic(t *testing.T) {
  		t.Fatalf("queryFromContext() = %#v, want nil when URL is nil", got)
  	}
  }
@@ -8531,8 +8579,118 @@ index 9c8d01a..b359dff 100644
 +	}
 +	checkTainted(t, l3)
 +}
++
++type guardableModelRouterHost struct {
++	handlerRouterOnlyTestHost
++	guardOK func() bool
++}
++
++func (g *guardableModelRouterHost) PreflightEvidenceGuard() func() bool {
++	return g.guardOK
++}
++
++func TestReviewReceiptRejectsModelRouterHostWithoutInterceptorHost(t *testing.T) {
++	// Sol P1 (PR #2280 R189): A standalone SetModelRouterHost (with NO interceptor PluginHost)
++	// MUST still taint preflight/formal-review receipts before model routing even when the router
++	// would target native codex, and swapping/mutating a guardable router host mid-request MUST
++	// invalidate the bound evidence guard.
++	root := filepath.Join(t.TempDir(), "receipts-router-guard")
++	session := "019d0000-0000-7000-8000-000000000998"
++	routeCalls := 0
++	nativeRouter := &handlerRouterOnlyTestHost{
++		hasRouters: true,
++		route: func(context.Context, pluginapi.ModelRouteRequest) (pluginapi.ModelRouteResponse, bool) {
++			routeCalls++
++			return pluginapi.ModelRouteResponse{
++				Handled:     true,
++				TargetKind:  pluginapi.ModelRouteTargetProvider,
++				Target:      "codex",
++				TargetModel: "gpt-6.2-sol",
++			}, true
++		},
++	}
++	h := NewBaseAPIHandlers(&sdkconfig.SDKConfig{}, nil)
++	h.SetModelRouterHost(nativeRouter)
++
++	l1 := "review-99991112-2222-4333-8444-555555555501"
++	ctx1, c1, err := preflightreceipt.BeginReview(context.Background(), root, l1, session, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	_, _, errChan := h.ExecuteStreamWithAuthManager(ctx1, "openai-response", "gpt-6.2-sol", []byte(`{"model":"gpt-6.2-sol","stream":true}`), "")
++	errMsg := <-errChan
++	c1.HandlerDone(false)
++	if errMsg == nil || errMsg.StatusCode != http.StatusServiceUnavailable {
++		t.Fatalf("native-codex ModelRouterHost Stream errMsg = %+v, want 503", errMsg)
++	}
++	if routeCalls != 0 {
++		t.Fatalf("ModelRouterHost RouteModel was invoked %d times on formal review, want 0", routeCalls)
++	}
++	if st := preflightreceipt.SealReview(root, l1, session); st != preflightreceipt.SealRejected {
++		t.Fatalf("SealReview after ModelRouterHost = %v, want SealRejected", st)
++	}
++
++	// Guardable empty router host starts clean; reloading plugins or swapping the router host
++	// mid-request MUST flip EvidenceGuardOK() to false.
++	clean := true
++	emptyRouter := &guardableModelRouterHost{
++		handlerRouterOnlyTestHost: handlerRouterOnlyTestHost{hasRouters: false},
++		guardOK:                   func() bool { return clean },
++	}
++	h2 := NewBaseAPIHandlers(&sdkconfig.SDKConfig{}, nil)
++	h2.SetModelRouterHost(emptyRouter)
++	l2 := "review-99991112-2222-4333-8444-555555555502"
++	ctx2, c2, err := preflightreceipt.BeginReview(context.Background(), root, l2, session, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	_ = h2.applyModelRouter(ctx2, "openai-response", "gpt-6.2-sol", []byte(`{"model":"gpt-6.2-sol"}`), true, modelExecutionOptions{})
++	if !c2.EvidenceGuardOK() {
++		t.Fatal("expected clean guardable empty router host to pass initial EvidenceGuardOK")
++	}
++	clean = false
++	if c2.EvidenceGuardOK() {
++		t.Fatal("expected EvidenceGuardOK to turn false when router host plugin snapshot changes")
++	}
++	clean = true
++	h2.SetModelRouterHost(nativeRouter)
++	if c2.EvidenceGuardOK() {
++		t.Fatal("expected EvidenceGuardOK to turn false when ModelRouterHost is swapped mid-request")
++	}
++	c2.HandlerDone(false)
++}
+diff --git a/sdk/api/handlers/handlers_routing.go b/sdk/api/handlers/handlers_routing.go
+index 671aa51..3ebcdac 100644
+--- a/sdk/api/handlers/handlers_routing.go
++++ b/sdk/api/handlers/handlers_routing.go
+@@ -14,6 +14,7 @@ import (
+ 	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
+ 	coreexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
+ 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
++	"github.com/router-for-me/CLIProxyAPI/v8/sdk/preflightreceipt"
+ 	"golang.org/x/net/context"
+ )
+ 
+@@ -361,6 +362,17 @@ func modelRoutersEnabled(host PluginModelRouterHost, skipPluginID string) bool {
+ 
+ func (h *BaseAPIHandler) applyModelRouter(ctx context.Context, handlerType, modelName string, rawJSON []byte, stream bool, execOptions modelExecutionOptions) modelRouteDecision {
+ 	var decision modelRouteDecision
++	if c := preflightreceipt.From(ctx); c != nil {
++		guard := h.bindPreflightPluginGuard(c)
++		if guard == nil || !guard() {
++			c.Taint()
++			return decision
++		}
++		if host := h.modelRouterHost(); host != nil && modelRoutersEnabled(host, execOptions.SkipRouterPluginID) {
++			c.Taint()
++			return decision
++		}
++	}
+ 	host := h.modelRouterHost()
+ 	if host == nil || !modelRoutersEnabled(host, execOptions.SkipRouterPluginID) {
+ 		return decision
 diff --git a/sdk/api/handlers/handlers_stream.go b/sdk/api/handlers/handlers_stream.go
-index e04fe3b..b25b42a 100644
+index e04fe3b..b383ec4 100644
 --- a/sdk/api/handlers/handlers_stream.go
 +++ b/sdk/api/handlers/handlers_stream.go
 @@ -5,6 +5,7 @@ import (
@@ -8543,9 +8701,16 @@ index e04fe3b..b25b42a 100644
  	"net/http"
  
  	"github.com/router-for-me/CLIProxyAPI/v8/internal/interfaces"
-@@ -38,6 +39,9 @@ func (h *BaseAPIHandler) HasAlternativeExecutionTarget(ctx context.Context, hand
+@@ -37,7 +38,16 @@ func (h *BaseAPIHandler) HasAlternativeExecutionTarget(ctx context.Context, hand
+ 	if !preparedRoute {
  		routeDecision = h.applyModelRouter(ctx, handlerType, modelName, rawJSON, true, execOptions)
  	}
++	if c := preflightreceipt.From(ctx); c != nil {
++		if guard := h.bindPreflightPluginGuard(c); guard == nil || !guard() {
++			c.Taint()
++			return false
++		}
++	}
  	if routeDecision.ExecutorPluginID != "" {
 +		if c := preflightreceipt.From(ctx); c != nil {
 +			c.Reject()
@@ -8553,7 +8718,26 @@ index e04fe3b..b25b42a 100644
  		return false
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, false, routeDecision, execOptions)
-@@ -349,6 +353,16 @@ func (h *BaseAPIHandler) executeStreamWithAuthManagerFormats(ctx context.Context
+@@ -341,6 +351,18 @@ func (h *BaseAPIHandler) executeStreamWithAuthManagerFormats(ctx context.Context
+ 	if !preparedRoute {
+ 		routeDecision = h.applyModelRouter(ctx, entryProtocol, modelName, rawJSON, true, execOptions)
+ 	}
++	if c := preflightreceipt.From(ctx); c != nil {
++		if guard := h.bindPreflightPluginGuard(c); guard == nil || !guard() {
++			c.Taint()
++			errChan := make(chan *interfaces.ErrorMessage, 1)
++			errChan <- &interfaces.ErrorMessage{
++				StatusCode: http.StatusServiceUnavailable,
++				Error:      preflightreceipt.ErrUnavailable,
++			}
++			close(errChan)
++			return nil, nil, errChan
++		}
++	}
+ 	responseProtocol := modelExecutionResponseProtocol(entryProtocol, exitProtocol)
+ 	if errMsg := validateNativeInteractionsExecution(entryProtocol, execOptions, routeDecision); errMsg != nil {
+ 		errChan := make(chan *interfaces.ErrorMessage, 1)
+@@ -349,6 +371,16 @@ func (h *BaseAPIHandler) executeStreamWithAuthManagerFormats(ctx context.Context
  		return nil, nil, errChan
  	}
  	if routeDecision.ExecutorPluginID != "" {
@@ -11745,10 +11929,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..14431b3
+index 0000000..59971a8
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,1181 @@
+@@ -0,0 +1,1204 @@
 +package preflightreceipt
 +
 +import (
@@ -12026,18 +12210,18 @@ index 0000000..14431b3
 +	return true
 +}
 +
-+func parseRawHTTP1HeaderBlock(block []byte) (statusCode int, isHTTP10 bool, teVals, clVals, trailerVals []string, ok bool) {
++func parseRawHTTP1HeaderBlock(block []byte) (statusCode int, isHTTP10 bool, teVals, clVals, trailerVals []string, hdrCount int, ok bool) {
 +	if len(block) == 0 || len(block) > maxRawHTTP1HeaderBytes {
-+		return 0, false, nil, nil, nil, false
++		return 0, false, nil, nil, nil, 0, false
 +	}
 +	lines := bytes.Split(block, []byte("\r\n"))
 +	if len(lines) == 0 || len(lines)-1 > maxRawHTTP1HeaderCount {
-+		return 0, false, nil, nil, nil, false
++		return 0, false, nil, nil, nil, 0, false
 +	}
 +	// Parse status line: HTTP/1.0 SP 3DIGIT SP [reason] | HTTP/1.1 SP 3DIGIT SP [reason]
 +	statusLine := lines[0]
 +	if bytes.IndexByte(statusLine, '\r') >= 0 || bytes.IndexByte(statusLine, '\n') >= 0 {
-+		return 0, false, nil, nil, nil, false
++		return 0, false, nil, nil, nil, 0, false
 +	}
 +	switch {
 +	case bytes.HasPrefix(statusLine, []byte("HTTP/1.1 ")):
@@ -12045,37 +12229,37 @@ index 0000000..14431b3
 +	case bytes.HasPrefix(statusLine, []byte("HTTP/1.0 ")):
 +		isHTTP10 = true
 +	default:
-+		return 0, false, nil, nil, nil, false
++		return 0, false, nil, nil, nil, 0, false
 +	}
 +	rest := statusLine[len("HTTP/1.1 "):]
 +	if len(rest) < 4 || rest[3] != ' ' {
-+		return 0, false, nil, nil, nil, false
++		return 0, false, nil, nil, nil, 0, false
 +	}
 +	if rest[0] < '1' || rest[0] > '5' || rest[1] < '0' || rest[1] > '9' || rest[2] < '0' || rest[2] > '9' {
-+		return 0, false, nil, nil, nil, false
++		return 0, false, nil, nil, nil, 0, false
 +	}
 +	if len(rest) > 4 && !isValidHTTP1HeaderValueBytes(rest[4:]) {
-+		return 0, false, nil, nil, nil, false
++		return 0, false, nil, nil, nil, 0, false
 +	}
 +	code := int(rest[0]-'0')*100 + int(rest[1]-'0')*10 + int(rest[2]-'0')
 +
 +	for _, line := range lines[1:] {
 +		if len(line) == 0 || bytes.IndexByte(line, '\r') >= 0 || bytes.IndexByte(line, '\n') >= 0 {
-+			return 0, false, nil, nil, nil, false
++			return 0, false, nil, nil, nil, 0, false
 +		}
 +		colon := bytes.IndexByte(line, ':')
 +		if colon <= 0 {
-+			return 0, false, nil, nil, nil, false
++			return 0, false, nil, nil, nil, 0, false
 +		}
 +		nameBytes := line[:colon]
 +		for _, b := range nameBytes {
 +			if !isRFC9110TokenChar(b) {
-+				return 0, false, nil, nil, nil, false
++				return 0, false, nil, nil, nil, 0, false
 +			}
 +		}
 +		valBytes := line[colon+1:]
 +		if !isValidHTTP1HeaderValueBytes(valBytes) {
-+			return 0, false, nil, nil, nil, false
++			return 0, false, nil, nil, nil, 0, false
 +		}
 +		lowerName := strings.ToLower(string(nameBytes))
 +		val := strings.Trim(string(valBytes), " \t")
@@ -12088,7 +12272,7 @@ index 0000000..14431b3
 +			trailerVals = append(trailerVals, val)
 +		}
 +	}
-+	return code, isHTTP10, teVals, clVals, trailerVals, true
++	return code, isHTTP10, teVals, clVals, trailerVals, len(lines) - 1, true
 +}
 +
 +func parseStrictContentLengthHeaders(clVals []string) (int64, bool) {
@@ -12132,26 +12316,32 @@ index 0000000..14431b3
 +}
 +
 +func readRawHTTP1HeaderBlock(br *bufio.Reader, maxTotalBytes int) ([]byte, error) {
-+	if br == nil || maxTotalBytes < 4 {
++	if br == nil {
 +		return nil, ErrUnavailable
++	}
++	if maxTotalBytes < 4 {
++		return nil, ErrHTTP1FramingViolation
 +	}
 +	var buf []byte
 +	for {
 +		b, err := br.ReadByte()
 +		if err != nil {
++			if len(buf) > 0 && (errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)) {
++				return nil, ErrHTTP1FramingViolation
++			}
 +			return nil, err
 +		}
 +		buf = append(buf, b)
 +		if len(buf) > maxTotalBytes {
-+			return nil, ErrUnavailable
++			return nil, ErrHTTP1FramingViolation
 +		}
 +		j := len(buf) - 1
 +		if len(buf) == 2 && buf[0] == '\r' && buf[1] == '\n' {
-+			return nil, ErrUnavailable
++			return nil, ErrHTTP1FramingViolation
 +		}
 +		if b == '\n' {
 +			if j == 0 || buf[j-1] != '\r' {
-+				return nil, ErrUnavailable
++				return nil, ErrHTTP1FramingViolation
 +			}
 +			if j >= 3 && buf[j-3] == '\r' && buf[j-2] == '\n' {
 +				return buf[:j-3], nil
@@ -12161,29 +12351,36 @@ index 0000000..14431b3
 +}
 +
 +// ReadConnectResponseStatus reads and validates HTTP/1.x CONNECT proxy response header blocks
-+// from br, enforcing the exact same raw CRLF, status-line, header syntax, HTTP/1.0, and 1xx
-+// interim (non-101, no TE/CL/Trailer, max 4) rules as validateRawHTTP1HeaderBlock. On a final
-+// response, Transfer-Encoding and Content-Length are ignored per RFC 9110 §9.3.6 & RFC 9112 §6.3
-+// and br is left positioned immediately after the terminating \r\n\r\n so the caller can hand off
-+// a 2xx tunnel immediately or fail fast on non-2xx without draining an error body.
++// from br, enforcing the exact same raw CRLF, status-line, header syntax, cumulative header
++// count/byte caps, HTTP/1.0, and 1xx interim (non-101, no TE/CL/Trailer, max 4) rules as
++// validateRawHTTP1HeaderBlock. Protocol/framing violations return ErrHTTP1FramingViolation so
++// strict callers taint the launch, while transport/proxy reachability errors remain retryable.
++// On a final response, Transfer-Encoding and Content-Length are ignored per RFC 9110 §9.3.6 &
++// RFC 9112 §6.3 and br is left positioned immediately after the terminating \r\n\r\n so the
++// caller can hand off a 2xx tunnel immediately or fail fast on non-2xx without draining a body.
 +func ReadConnectResponseStatus(br *bufio.Reader) (int, error) {
 +	if br == nil {
 +		return 0, ErrUnavailable
 +	}
 +	remaining := maxRawHTTP1HeaderBytes + 4
++	totalHeaders := 0
 +	for infoCount := 0; ; infoCount++ {
 +		block, err := readRawHTTP1HeaderBlock(br, remaining)
 +		if err != nil {
 +			return 0, err
 +		}
 +		remaining -= len(block) + 4
-+		code, isHTTP10, teVals, clVals, trailerVals, ok := parseRawHTTP1HeaderBlock(block)
++		code, isHTTP10, teVals, clVals, trailerVals, hdrCount, ok := parseRawHTTP1HeaderBlock(block)
 +		if !ok {
-+			return 0, ErrUnavailable
++			return 0, ErrHTTP1FramingViolation
++		}
++		totalHeaders += hdrCount
++		if totalHeaders > maxRawHTTP1HeaderCount {
++			return 0, ErrHTTP1FramingViolation
 +		}
 +		if code >= 100 && code < 200 {
 +			if infoCount >= maxRawHTTP1InfoCount || !isValidHTTP1InterimHeaderBlock(code, isHTTP10, teVals, clVals, trailerVals) {
-+				return 0, ErrUnavailable
++				return 0, ErrHTTP1FramingViolation
 +			}
 +			continue
 +		}
@@ -12192,16 +12389,21 @@ index 0000000..14431b3
 +}
 +
 +func validateRawHTTP1HeaderBlock(block []byte) (statusCode int, chunked bool, contentLength int64, ok bool) {
-+	code, isHTTP10, teVals, clVals, trailerVals, ok := parseRawHTTP1HeaderBlock(block)
++	code, isChunked, parsed, _, valid := validateRawHTTP1HeaderBlockWithCount(block)
++	return code, isChunked, parsed, valid
++}
++
++func validateRawHTTP1HeaderBlockWithCount(block []byte) (statusCode int, chunked bool, contentLength int64, hdrCount int, ok bool) {
++	code, isHTTP10, teVals, clVals, trailerVals, rawHdrCount, ok := parseRawHTTP1HeaderBlock(block)
 +	if !ok {
-+		return 0, false, -1, false
++		return 0, false, -1, 0, false
 +	}
 +
 +	if code >= 100 && code < 200 {
 +		if !isValidHTTP1InterimHeaderBlock(code, isHTTP10, teVals, clVals, trailerVals) {
-+			return 0, false, -1, false
++			return 0, false, -1, 0, false
 +		}
-+		return code, false, -1, true
++		return code, false, -1, rawHdrCount, true
 +	}
 +	for _, raw := range trailerVals {
 +		for _, part := range strings.Split(raw, ",") {
@@ -12211,21 +12413,21 @@ index 0000000..14431b3
 +			}
 +			for i := 0; i < len(name); i++ {
 +				if !isRFC9110TokenChar(name[i]) {
-+					return 0, false, -1, false
++					return 0, false, -1, 0, false
 +				}
 +			}
 +			if isForbiddenChunkTrailerName(strings.ToLower(name)) {
-+				return 0, false, -1, false
++				return 0, false, -1, 0, false
 +			}
 +		}
 +	}
 +	if isHTTP10 && len(teVals) > 0 {
-+		return 0, false, -1, false
++		return 0, false, -1, 0, false
 +	}
 +	// RFC 9112 §6.3: reject any response carrying BOTH Transfer-Encoding and Content-Length
 +	// BEFORE net/http can strip Content-Length and hide the framing conflict.
 +	if len(teVals) > 0 && len(clVals) > 0 {
-+		return 0, false, -1, false
++		return 0, false, -1, 0, false
 +	}
 +	isChunked := false
 +	if len(teVals) > 0 {
@@ -12234,51 +12436,51 @@ index 0000000..14431b3
 +			for _, tok := range strings.Split(raw, ",") {
 +				c := strings.ToLower(strings.Trim(tok, " \t"))
 +				if c == "" {
-+					return 0, false, -1, false
++					return 0, false, -1, 0, false
 +				}
 +				codings = append(codings, c)
 +			}
 +		}
 +		if code == 304 {
 +			if !isValid304TransferCodings(codings) {
-+				return 0, false, -1, false
++				return 0, false, -1, 0, false
 +			}
 +		} else {
 +			if len(codings) != 1 || codings[0] != "chunked" {
-+				return 0, false, -1, false
++				return 0, false, -1, 0, false
 +			}
 +			isChunked = true
 +		}
 +	}
 +	parsed, okCL := parseStrictContentLengthHeaders(clVals)
 +	if !okCL {
-+		return 0, false, -1, false
++		return 0, false, -1, 0, false
 +	}
 +	if code == 204 {
 +		if len(teVals) > 0 || len(clVals) > 0 {
-+			return 0, false, -1, false
++			return 0, false, -1, 0, false
 +		}
-+		return code, false, 0, true
++		return code, false, 0, rawHdrCount, true
 +	}
 +	if code == 205 {
 +		// RFC 9110 §15.3.6 / RFC 9112 §6.1: 205 Reset Content forbids payload bytes, so
 +		// Content-Length must be 0 if present, while Transfer-Encoding: chunked is allowed
 +		// only when the chunked body carries zero data bytes (enforced via forbidChunkData).
 +		if len(clVals) > 0 && parsed != 0 {
-+			return 0, false, -1, false
++			return 0, false, -1, 0, false
 +		}
 +		if isChunked {
-+			return code, true, -1, true
++			return code, true, -1, rawHdrCount, true
 +		}
-+		return code, false, 0, true
++		return code, false, 0, rawHdrCount, true
 +	}
 +	if code == 304 {
 +		// RFC 9112 §6.1 / §6.3: 304 Not Modified may carry Transfer-Encoding or Content-Length
 +		// describing the representation the corresponding 200 would have used (still rejecting
 +		// TE+CL smuggling conflicts and invalid syntax above), while always carrying zero body.
-+		return code, false, 0, true
++		return code, false, 0, rawHdrCount, true
 +	}
-+	return code, isChunked, parsed, true
++	return code, isChunked, parsed, rawHdrCount, true
 +}
 +
 +type chunkBodyState uint8
@@ -12342,6 +12544,7 @@ index 0000000..14431b3
 +	rawBuf          []byte
 +	scanPos         int
 +	headerBytes     int
++	headerCount     int
 +	ready           []byte
 +	pendingErr      error
 +	infoCount       int
@@ -12504,8 +12707,12 @@ index 0000000..14431b3
 +				}
 +				if j >= 3 && c.rawBuf[j-3] == '\r' && c.rawBuf[j-2] == '\n' {
 +					block := c.rawBuf[:j-3]
-+					code, isChunked, contentLength, ok := validateRawHTTP1HeaderBlock(block)
++					code, isChunked, contentLength, hdrCount, ok := validateRawHTTP1HeaderBlockWithCount(block)
 +					if !ok {
++						return c.failClosed()
++					}
++					c.headerCount += hdrCount
++					if c.headerCount > maxRawHTTP1HeaderCount {
 +						return c.failClosed()
 +					}
 +					rem := c.rawBuf[j+1:]
@@ -12931,10 +13138,10 @@ index 0000000..14431b3
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..037532e 100644
+index e69de29..0b4b647 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20643 @@
+@@ -0,0 +1,20722 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13646,6 +13853,7 @@ index e69de29..037532e 100644
 +
 +type bucketReclaimState struct {
 +	mu     sync.Mutex
++	scanMu sync.Mutex
 +	cursor int
 +	cache  map[reclaimCacheKey]reclaimCacheEntry
 +}
@@ -25103,9 +25311,7 @@ index e69de29..037532e 100644
 +					continue
 +				}
 +				bState := bucketStateFor(true)
-+				bState.mu.Lock()
-+				d, _ := reclaimExpiredBucketEntries(rootLease.dir, candRoot, candNames, true, 1, 0, bState)
-+				bState.mu.Unlock()
++				d, _ := reclaimBucketWithBatches(rootLease.dir, candRoot, candNames, true, 1, 0, bState)
 +				rootLease.Close()
 +				reclaimed += d
 +				if reclaimed > 0 {
@@ -26534,7 +26740,7 @@ index e69de29..037532e 100644
 +		bState.mu.Lock()
 +		_, names, _, err = countRootBucketEntriesStatus(rootLease.dir, true)
 +	}
-+	defer bState.mu.Unlock()
++	bState.mu.Unlock()
 +	if err != nil || len(names) == 0 {
 +		return 0, 0
 +	}
@@ -26566,13 +26772,13 @@ index e69de29..037532e 100644
 +			if needFD {
 +				wantFDs = 1
 +			}
-+			d, f := reclaimExpiredBucketEntries(rootLease.dir, root, bindingNames, true, 1, wantFDs, bState)
++			d, f := reclaimBucketWithBatches(rootLease.dir, root, bindingNames, true, 1, wantFDs, bState)
 +			reclaimedDirs += d
 +			releasedFDs += f
 +		}
 +	}
 +	if needFD && releasedFDs == 0 {
-+		d, f := reclaimExpiredBucketEntries(rootLease.dir, root, filtered, true, 0, 1, bState)
++		d, f := reclaimBucketWithBatches(rootLease.dir, root, filtered, true, 0, 1, bState)
 +		reclaimedDirs += d
 +		releasedFDs += f
 +	}
@@ -29968,6 +30174,10 @@ index e69de29..037532e 100644
 +				continue
 +			}
 +			subDev, subIno, hasSubID := statDevIno(subFI)
++			if syncPinnedDir(rootHandle, root) != nil || syncPinnedDir(stagingRoot, filepath.Join(root, ".staging")) != nil {
++				_ = subRoot.Close()
++				continue
++			}
 +			if cleanOrphanReclaimDir(stagingRoot, name, subRoot, subDev, subIno, hasSubID, true) {
 +				removed++
 +			} else {
@@ -30594,7 +30804,17 @@ index e69de29..037532e 100644
 +		_ = subRoot.Close()
 +		return false
 +	}
-+	_ = syncPinnedDir(rootHandle, root)
++	if err := syncPinnedDir(rootHandle, root); err != nil {
++		// Leave quarantined directory intact in .staging and report reclaim incomplete:
++		// deleting inner receipt/marker files before both rename endpoints are durably synced
++		// could leave an incomplete active directory after power loss.
++		_ = subRoot.Close()
++		return false
++	}
++	if err := syncPinnedDir(stagingRoot, filepath.Join(root, ".staging")); err != nil {
++		_ = subRoot.Close()
++		return false
++	}
 +
 +	// Delete ONLY the exact files verified during inspection (checked again while held open before unlinkat).
 +	allClean := removeVerifiedChildrenInSafeOrder(subRoot, verified)
@@ -30610,6 +30830,49 @@ index e69de29..037532e 100644
 +		}
 +	}
 +	return true
++}
++
++// reclaimBucketWithBatches runs reclaimExpiredBucketEntries in bounded maxReclaimInspectPerCall
++// slices WITHOUT holding state.mu (serializing only state.scanMu per slice) so concurrent bucket
++// reservations never stall behind full-bucket scans while a capped bucket still reaches expired
++// entries beyond the first 64-entry slice within a single admission attempt.
++func reclaimBucketWithBatches(rootHandle *os.Root, root string, names []string, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState) (int, int) {
++	if (needDirs <= 0 && needFDs <= 0) || rootHandle == nil || len(names) == 0 {
++		return 0, 0
++	}
++	maxBatches := (len(names) + maxReclaimInspectPerCall - 1) / maxReclaimInspectPerCall
++	if maxBatches < 1 {
++		maxBatches = 1
++	}
++	totalDirs := 0
++	totalFDs := 0
++	remDirs := needDirs
++	remFDs := needFDs
++	for batch := 0; batch < maxBatches && (remDirs > 0 || remFDs > 0); batch++ {
++		var d, f int
++		if state != nil {
++			state.scanMu.Lock()
++			d, f = reclaimExpiredBucketEntries(rootHandle, root, names, reviewBucket, remDirs, remFDs, state)
++			state.scanMu.Unlock()
++		} else {
++			d, f = reclaimExpiredBucketEntries(rootHandle, root, names, reviewBucket, remDirs, remFDs, nil)
++		}
++		totalDirs += d
++		totalFDs += f
++		if d > 0 {
++			remDirs -= d
++			if remDirs < 0 {
++				remDirs = 0
++			}
++		}
++		if f > 0 {
++			remFDs -= f
++			if remFDs < 0 {
++				remFDs = 0
++			}
++		}
++	}
++	return totalDirs, totalFDs
 +}
 +
 +func reclaimExpiredBucketEntries(rootHandle *os.Root, root string, names []string, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState) (int, int) {
@@ -31064,9 +31327,32 @@ index e69de29..037532e 100644
 +		diskNeed = existingCount - capLimit + 1
 +	}
 +	if diskNeed > 0 || fdNeed > 0 {
-+		reclaimedDirs, _ := reclaimExpiredBucketEntries(rootHandle, root, names, reviewBucket, diskNeed, fdNeed, bState)
-+		existingCount -= reclaimedDirs
-+		if existingCount >= capLimit {
++		snapshotNames := names
++		bState.mu.Unlock()
++		reclaimBucketWithBatches(rootHandle, root, snapshotNames, reviewBucket, diskNeed, fdNeed, bState)
++		bState.mu.Lock()
++		_, statErr3 := rootHandle.Lstat(name)
++		if statErr3 == nil {
++			bState.mu.Unlock()
++			if !allowExisting {
++				return nil, nil, false, 0, 0, false, "", os.ErrExist
++			}
++			subRoot, subFI, checkErr := openVerifiedSubdir(rootHandle, name)
++			if checkErr != nil {
++				return nil, nil, false, 0, 0, false, "", ErrUnavailable
++			}
++			if err := syncPinnedDir(rootHandle, root); err != nil {
++				_ = subRoot.Close()
++				return nil, nil, false, 0, 0, false, "", err
++			}
++			return subRoot, subFI, false, 0, 0, false, "", nil
++		}
++		if !os.IsNotExist(statErr3) {
++			bState.mu.Unlock()
++			return nil, nil, false, 0, 0, false, "", ErrUnavailable
++		}
++		existingCount2, _, truncated2, countErr2 := countRootBucketEntriesStatus(rootHandle, reviewBucket)
++		if truncated2 || countErr2 != nil || existingCount2 >= capLimit {
 +			bState.mu.Unlock()
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
@@ -33579,10 +33865,10 @@ index e69de29..037532e 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..c9b7eae 100644
+index e69de29..c50be21 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,28346 @@
+@@ -0,0 +1,28568 @@
 +package preflightreceipt
 +
 +import (
@@ -61926,6 +62212,228 @@ index e69de29..c9b7eae 100644
 +		}
 +		if _, statErr := os.Lstat(filepath.Join(reclaimRoot, names[130])); !os.IsNotExist(statErr) {
 +			t.Fatalf("expired dir at index 130 was not reclaimed on call 3: %v", statErr)
++		}
++	}
++}
++
++func TestR226ConnectFramingTaintCumulativeHeaderCapFsyncReclaimAndCappedAdmission(t *testing.T) {
++	// 1. Astra R189 P1: CONNECT framing / 1xx / cumulative-header violations MUST return
++	//    ErrHTTP1FramingViolation (NOT plain ErrUnavailable) so strict RoundTrip taints the launch,
++	//    while proxy EOF before any response byte remains retryable.
++	{
++		badCases := []struct {
++			name string
++			wire string
++		}{
++			{"bare_lf", "HTTP/1.1 200 Connection Established\n\n"},
++			{"bad_status", "HTTP/1.1 999 Weird\r\n\r\n"},
++			{"truncated_header", "HTTP/1.1 200 Connection Established\r\nX-A: 1"},
++			{"103_with_cl", "HTTP/1.1 103 Early Hints\r\nContent-Length: 0\r\n\r\nHTTP/1.1 200 OK\r\n\r\n"},
++			{"five_1xx", strings.Repeat("HTTP/1.1 103 Early Hints\r\nLink: <a>\r\n\r\n", 5) + "HTTP/1.1 200 OK\r\n\r\n"},
++			{
++				"connect_cumulative_513_headers",
++				"HTTP/1.1 103 Early Hints\r\n" + strings.Repeat("X-I: 1\r\n", 300) + "\r\n" +
++					"HTTP/1.1 200 Connection Established\r\n" + strings.Repeat("X-F: 1\r\n", 213) + "\r\n",
++			},
++		}
++		for _, tc := range badCases {
++			_, err := ReadConnectResponseStatus(bufio.NewReader(strings.NewReader(tc.wire)))
++			if !errors.Is(err, ErrHTTP1FramingViolation) {
++				t.Fatalf("ReadConnectResponseStatus(%s) err = %v, want ErrHTTP1FramingViolation", tc.name, err)
++			}
++		}
++		if _, err := ReadConnectResponseStatus(bufio.NewReader(strings.NewReader(""))); !errors.Is(err, io.EOF) || errors.Is(err, ErrHTTP1FramingViolation) {
++			t.Fatalf("ReadConnectResponseStatus(empty EOF) err = %v, want io.EOF (not framing violation)", err)
++		}
++
++		// Verify transport.RoundTrip taints a formal launch when dial returns CONNECT framing error.
++		root := filepath.Join(t.TempDir(), "receipts-r226-connect")
++		launch := "review-e2260001-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555550001"
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			_, cErr := ReadConnectResponseStatus(bufio.NewReader(strings.NewReader("HTTP/1.1 103 Early Hints\r\nContent-Length: 0\r\n\r\n")))
++			return nil, cErr
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		if _, rtErr := cl.Do(req); !errors.Is(rtErr, ErrHTTP1FramingViolation) {
++			t.Fatalf("CONNECT framing RoundTrip err = %v, want ErrHTTP1FramingViolation", rtErr)
++		}
++		ex.End()
++		col.Complete(false)
++		col.HandlerDone(false)
++		if _, _, err2 := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol"); !errors.Is(err2, ErrUnavailable) {
++			t.Fatalf("follow-up BeginReview after CONNECT framing violation err = %v, want ErrUnavailable (must taint)", err2)
++		}
++		if st := SealReview(root, launch, session); st != SealRejected {
++			t.Fatalf("SealReview after CONNECT framing violation = %v, want SealRejected", st)
++		}
++	}
++
++	// 2. Astra R189 P2 #1: strictHTTP1FramingConn MUST enforce the 512 raw header line cap
++	//    cumulatively across 1xx + final response BEFORE duplicate Content-Length normalization.
++	{
++		c1, c2 := net.Pipe()
++		defer c1.Close()
++		defer c2.Close()
++		// 103 with 300 raw headers + 200 with 213 raw headers (including 10 identical Content-Length lines) = 513 > 512!
++		rawResp := "HTTP/1.1 103 Early Hints\r\n" + strings.Repeat("X-Info: 1\r\n", 300) + "\r\n" +
++			"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n" +
++			strings.Repeat("Content-Length: 2\r\n", 10) +
++			strings.Repeat("X-Final: 1\r\n", 202) + "\r\n" + "ok"
++		go func() {
++			_, _ = io.WriteString(c2, rawResp)
++			_ = c2.Close()
++		}()
++		wrapped := NewStrictHTTP1FramingConn(c1)
++		_, readErr := io.ReadAll(wrapped)
++		if !errors.Is(readErr, ErrHTTP1FramingViolation) {
++			t.Fatalf("cumulative 513 raw headers across 1xx+200 err = %v, want ErrHTTP1FramingViolation", readErr)
++		}
++	}
++
++	// 3. Astra R189 P2 #2: quarantineExpiredReceiptDir MUST fail closed without deleting inner
++	//    receipt/producer files or releasing quota when root or .staging fsync fails.
++	{
++		fsyncRoot := filepath.Join(t.TempDir(), "receipts-r226-fsync-fail")
++		if err := ensurePrivateRoot(fsyncRoot); err != nil {
++			t.Fatal(err)
++		}
++		ancient := time.Now().Add(-2 * reviewDiskRetention)
++		launch := "review-e2260002-2222-4333-8444-555555550001"
++		dir := filepath.Join(fsyncRoot, launch)
++		if err := os.Mkdir(dir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		rr := ReviewReceipt{
++			Schema: ReviewSchema, Launch: launch, Session: "11111111-2222-4333-8444-555555550002",
++			Started: ancient.UnixNano(), Finished: ancient.UnixNano(), SealedAt: ancient.UnixNano(),
++			Complete: true, Sealed: true, Requests: 1,
++			Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++			ResponseIDSHAs: []string{sha256Hex("r_fsync")}, LastResponseID: sha256Hex("r_fsync"), LastOutputSHA256: sha256Hex("ok"),
++		}
++		rawRec, _ := json.Marshal(rr)
++		shaRec := sha256Hex(string(rawRec))
++		rawMarker, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: launch, Started: ancient.UnixNano()})
++		for fn, body := range map[string][]byte{"receipt.json": rawRec, "seal.sha256": []byte(shaRec), "producer.json": rawMarker} {
++			p := filepath.Join(dir, fn)
++			if err := os.WriteFile(p, body, 0600); err != nil {
++				t.Fatal(err)
++			}
++			_ = os.Chtimes(p, ancient, ancient)
++		}
++		_ = os.Chtimes(dir, ancient, ancient)
++
++		lease, err := acquirePrivateRootLease(fsyncRoot)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease.Close()
++		// Pre-create .staging so ensureStagingDir succeeds before we inject root fsync failure on quarantine.
++		stRoot, err := ensureStagingDir(lease.dir, fsyncRoot)
++		if err != nil {
++			t.Fatal(err)
++		}
++		_ = stRoot.Close()
++
++		oldSync := syncDirFn
++		syncDirFn = func(path string) error {
++			if filepath.Clean(path) == filepath.Clean(fsyncRoot) {
++				return errors.New("injected root fsync error")
++			}
++			return nil
++		}
++		defer func() { syncDirFn = oldSync }()
++
++		reclaimed, _ := reclaimExpiredBucketEntries(lease.dir, fsyncRoot, []string{launch}, true, 1, 0, &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)})
++		if reclaimed != 0 {
++			t.Fatalf("reclaim with failing root fsync returned %d, want 0", reclaimed)
++		}
++		// Quarantined dir inside .staging MUST still contain intact receipt.json and producer.json.
++		stagingEntries, err := os.ReadDir(filepath.Join(fsyncRoot, ".staging"))
++		if err != nil {
++			t.Fatal(err)
++		}
++		foundIntact := false
++		for _, ent := range stagingEntries {
++			if strings.HasPrefix(ent.Name(), "reclaim-") {
++				qDir := filepath.Join(fsyncRoot, ".staging", ent.Name())
++				_, errR := os.Stat(filepath.Join(qDir, "receipt.json"))
++				_, errP := os.Stat(filepath.Join(qDir, "producer.json"))
++				if errR == nil && errP == nil {
++					foundIntact = true
++				}
++			}
++		}
++		if !foundIntact {
++			t.Fatal("expected quarantined reclaim dir in .staging to retain intact receipt.json and producer.json on fsync failure")
++		}
++		syncDirFn = oldSync
++	}
++
++	// 4. Sol R189 P2: When the review disk bucket is at cap (141) with 140 fresh dirs and 1 expired
++	//    dir at index 130 (strictly past the first two 64-entry batches), a single ReserveReview call
++	//    MUST succeed on attempt 1 without failing 503.
++	{
++		oldCap := maxReviewDiskEntries
++		maxReviewDiskEntries = 141
++		defer func() { maxReviewDiskEntries = oldCap }()
++
++		capRoot := filepath.Join(t.TempDir(), "receipts-r226-capped-admission")
++		if err := ensurePrivateRoot(capRoot); err != nil {
++			t.Fatal(err)
++		}
++		ancient := time.Now().Add(-2 * reviewDiskRetention)
++		var expiredName string
++		for i := 0; i < 141; i++ {
++			name := fmt.Sprintf("review-e2268888-2222-4333-8444-55555555%04d", i)
++			dir := filepath.Join(capRoot, name)
++			if err := os.Mkdir(dir, 0700); err != nil {
++				t.Fatal(err)
++			}
++			if i == 130 {
++				expiredName = name
++				rr := ReviewReceipt{
++					Schema: ReviewSchema, Launch: name, Session: "11111111-2222-4333-8444-555555550130",
++					Started: ancient.UnixNano(), Finished: ancient.UnixNano(), SealedAt: ancient.UnixNano(),
++					Complete: true, Sealed: true, Requests: 1,
++					Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++					ResponseIDSHAs: []string{sha256Hex("r_cap_130")}, LastResponseID: sha256Hex("r_cap_130"), LastOutputSHA256: sha256Hex("ok"),
++				}
++				rawRec, _ := json.Marshal(rr)
++				shaRec := sha256Hex(string(rawRec))
++				rawMarker, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: name, Started: ancient.UnixNano()})
++				for fn, body := range map[string][]byte{"receipt.json": rawRec, "seal.sha256": []byte(shaRec), "producer.json": rawMarker} {
++					p := filepath.Join(dir, fn)
++					if err := os.WriteFile(p, body, 0600); err != nil {
++						t.Fatal(err)
++					}
++					_ = os.Chtimes(p, ancient, ancient)
++				}
++				_ = os.Chtimes(dir, ancient, ancient)
++			}
++		}
++
++		// Reset review bucket cursor to 0 so index 130 is strictly in batch 3.
++		reviewBucketState.scanMu.Lock()
++		reviewBucketState.cursor = 0
++		reviewBucketState.scanMu.Unlock()
++
++		newLaunch := "review-e2268888-2222-4333-8444-555555559999"
++		res, err := ReserveReview(capRoot, newLaunch)
++		if err != nil || res == nil {
++			t.Fatalf("ReserveReview on capped bucket with expired dir at index 130 failed on attempt 1: res=%v err=%v", res, err)
++		}
++		res.Release()
++		if _, statErr := os.Lstat(filepath.Join(capRoot, expiredName)); !os.IsNotExist(statErr) {
++			t.Fatalf("expected expired dir %s at index 130 to be reclaimed on attempt 1: %v", expiredName, statErr)
 +		}
 +	}
 +}
