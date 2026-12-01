@@ -171,66 +171,67 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
 
     prev_handler = prev_timer = prev_mask = None
     armed = False
+    can_itimer = False
+    can_pkill = False
     started = time.monotonic()
     idle_limit = (started + idle_timeout) if idle_timeout is not None else None
     total = 0
     retry_sleep = 0.002
     alrm = getattr(signal, "SIGALRM", None)
     itimer = getattr(signal, "ITIMER_REAL", None)
-    if alrm is not None and itimer is not None and hasattr(signal, "setitimer"):
-        try:
-            prev_timer = signal.getitimer(itimer)
-            prev_handler = signal.signal(alrm, _raise_write_timeout)
-            if hasattr(signal, "pthread_sigmask"):
-                prev_mask = signal.pthread_sigmask(signal.SIG_UNBLOCK, {alrm})
-            armed = True
-        except (AttributeError, OSError, ValueError):
-            armed = False
-    def _write_fallback_bounded(rem_data):
-        # 无 SIGALRM/setitimer 或运行期 setitimer 被拒时的纯同步有界回退：绝不启后台线程，超时返回后不再有迟写。
-        import select as _select
-        pos = 0
-        lims = [x for x in (idle_limit, deadline) if x is not None]
-        end_at = min(lims)
-        w_sleep = 0.002
-        while pos < len(rem_data):
-            rem = end_at - time.monotonic()
-            if rem <= 0:
-                return pos, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+    if alrm is not None:
+        can_itimer = itimer is not None and hasattr(signal, "setitimer")
+        can_pkill = hasattr(signal, "pthread_kill")
+        if can_itimer or can_pkill:
             try:
-                _, writable, _ = _select.select([], [fd], [], rem)
-            except (OSError, ValueError):
-                # 原生 Windows 管道等不支持 select.select 时：仅对普通文件/终端直写，管道无法保证限时则直接报超时。
-                try:
-                    st_mode = os.fstat(fd).st_mode
-                except OSError as e:
-                    return pos, e
-                if not (stat.S_ISREG(st_mode) or os.isatty(fd)):
-                    return pos, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
-                writable = [fd]
-            if not writable:
-                return pos, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
-            try:
-                n = os.write(fd, rem_data[pos:pos + 4096])
-            except OSError as e:
-                if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
-                    left = end_at - time.monotonic()
-                    if left <= 0:
-                        return pos, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
-                    time.sleep(min(w_sleep, left))
-                    w_sleep = min(w_sleep * 2, 0.02)
-                    continue
-                return pos, e
-            if n <= 0:
-                return pos, OSError(errno.EIO, os.strerror(errno.EIO))
-            pos += n
-            w_sleep = 0.002
-            if idle_timeout is not None:
-                end_at = min(time.monotonic() + idle_timeout, deadline) if deadline is not None else (time.monotonic() + idle_timeout)
-        return pos, None
-
+                if can_itimer and hasattr(signal, "getitimer"):
+                    try:
+                        prev_timer = signal.getitimer(itimer)
+                    except OSError:
+                        can_itimer = False
+                if can_itimer or can_pkill:
+                    prev_handler = signal.signal(alrm, _raise_write_timeout)
+                    if hasattr(signal, "pthread_sigmask"):
+                        prev_mask = signal.pthread_sigmask(signal.SIG_UNBLOCK, {alrm})
+                    armed = True
+            except (AttributeError, OSError, ValueError):
+                armed = False
     if not armed:
-        return _write_fallback_bounded(data)
+        # 缺乏 SIGALRM 中断原语的平台（如原生 Windows）：仅对不会管道阻塞的普通文件/终端直写，管道不阻塞直报超时以保留退 2。
+        try:
+            st_mode = os.fstat(fd).st_mode
+        except OSError as e:
+            return 0, e
+        if not (stat.S_ISREG(st_mode) or os.isatty(fd)):
+            return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+        try:
+            while total < len(data):
+                n = os.write(fd, data[total:total + 4096])
+                if n <= 0:
+                    return total, OSError(errno.EIO, os.strerror(errno.EIO))
+                total += n
+            return total, None
+        except OSError as e:
+            return total, e
+
+    def _start_pkill_watchdog(wait_sec):
+        import threading
+        main_tid = threading.get_ident()
+        stop_ev = threading.Event()
+
+        def _watch():
+            if not stop_ev.wait(max(0.001, wait_sec)):
+                while not stop_ev.is_set():
+                    try:
+                        signal.pthread_kill(main_tid, alrm)
+                    except OSError:
+                        return
+                    stop_ev.wait(_WRITE_ALARM_REPEAT_SEC)
+
+        wd = threading.Thread(target=_watch, daemon=True)
+        wd.start()
+        return stop_ev, wd
+
     any_timer_started = False
     try:
         while total < len(data):
@@ -246,17 +247,21 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
             written = -1
             retry = False
             timer_started = False
+            wd_pair = None
             try:
-                if armed:
-                    _WRITE_ALARM_ARMED = True
+                _WRITE_ALARM_ARMED = True
+                if can_itimer:
                     try:
                         # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。
                         signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)
                         timer_started = any_timer_started = True
                     except OSError:
+                        can_itimer = False
+                if not timer_started:
+                    if not can_pkill:
                         _WRITE_ALARM_ARMED = False
-                        w_n, w_err = _write_fallback_bounded(data[total:])
-                        return total + w_n, w_err
+                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                    wd_pair = _start_pkill_watchdog(rem)
                 written = os.write(fd, data[total:total + 4096])
             except _WriteTimeout:
                 if written <= 0:
@@ -273,6 +278,9 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                         signal.setitimer(itimer, 0.0, 0.0)
                     except OSError:
                         pass
+                if wd_pair is not None:
+                    wd_pair[0].set()
+                    wd_pair[1].join()
             if retry:
                 left = min(lims) - time.monotonic()
                 if left <= 0:
@@ -295,8 +303,8 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                     signal.setitimer(itimer, 0.0, 0.0)
                 except OSError:
                     pass
-                # 在安全处理器仍生效且 SIGALRM 未屏蔽时触发一次求值点，排净停表前已入队的滞后信号。
-                time.monotonic()
+            # 在安全处理器仍生效且 SIGALRM 未屏蔽时触发一次求值点，排净停表或看门狗发出的滞后信号。
+            time.monotonic()
             try:
                 signal.signal(alrm, prev_handler)
             except (AttributeError, OSError, ValueError):

@@ -1535,7 +1535,7 @@ assert peak < 65536, f"peak={peak}"
                  run(script, [r, base, repo.plus_ts_head, "proof/x"]), repo.plus_ts_head)
     expect_green("R56 中间祖先身份行含 Git 接受的显式正号时间戳正常放行",
                  run(script, [r, base, repo.plus_ts_child, "proof/x"]), repo.plus_ts_child)
-    # R57/R58/R66：非 Linux 平台（模拟原生 Windows：无 resource、无 select.poll、无 SIGALRM/setitimer/pthread_sigmask）导入与运行均须直接报 GIT 退 2 且不启动 Git。
+    # R57/R58/R66：非 Linux 平台（模拟原生 Windows：无 resource、无 select.poll、无 SIGALRM/setitimer/pthread_sigmask/pthread_kill）导入与运行均须直接报 GIT 退 2 且不启动 Git。
     non_linux = """\
 import runpy, select, signal, subprocess, sys, types
 sys.platform = "win32"
@@ -1543,7 +1543,7 @@ sys.modules["resource"] = None
 win_select = types.ModuleType("select")
 win_select.select = select.select
 sys.modules["select"] = win_select
-for attr in ("SIGALRM", "ITIMER_REAL", "setitimer", "getitimer", "pthread_sigmask", "SIGHUP"):
+for attr in ("SIGALRM", "ITIMER_REAL", "setitimer", "getitimer", "pthread_sigmask", "pthread_kill", "SIGHUP"):
     if hasattr(signal, attr):
         delattr(signal, attr)
 def boom(*a, **kw):
@@ -1553,7 +1553,10 @@ subprocess.Popen = boom
 sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
-    got = run(script, [r, base, green, "proof/x"], py=("-c", non_linux))
+    with tempfile.TemporaryFile() as win_err_f:
+        got_nl = run(script, [r, base, green, "proof/x"], py=("-c", non_linux), stderr=win_err_f)
+        win_err_f.seek(0)
+        got = (got_nl[0], got_nl[1], win_err_f.read())
     expect("R57/R66 非 Linux 平台（模拟无 resource/poll/SIGALRM 的 Windows）直接报 GIT 退 2 且不启动 Git",
            got, 2, {"GIT"}, not got[1] and b"prlimit" in got[2] and b"Traceback" not in got[2])
     # R57：基线提交头损坏且非祖先时，须在祖先关系判定前即报 GIT 而非 NOT_ANCESTOR。
@@ -1563,9 +1566,15 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     expect("R57 缺 author 基线遇非祖先候选报 GIT 而非 NOT_ANCESTOR", got, 2, {"GIT"}, not got[1])
     # R57/R58/R59：大小写不敏感文件系统上核验松散引用大小写、相对符号链接跟随、lstat/读取故障闭环、旧版 HEAD 单跳闭环与工作树私有引用归属隔离。
     case_probe = """\
-import builtins, io, os, runpy, sys
+import builtins, io, os, runpy, signal as _probe_sig, sys
 m = runpy.run_path(sys.argv[1])
 g = m["lookup_ref"].__globals__
+for _s in g["CANCEL_SIGNALS"]:
+    try:
+        if _probe_sig.getsignal(_s) != _probe_sig.SIG_IGN:
+            _probe_sig.signal(_s, m["_raise_cancel"])
+    except (OSError, ValueError):
+        pass
 gitdir = m["resolve_git_dir"](os.fsencode(sys.argv[2]))
 wt_gitdir = m["resolve_git_dir"](os.fsencode(sys.argv[3]))
 want = os.fsencode(sys.argv[4])
@@ -2653,13 +2662,13 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             p_toctou.stdout.close()
             p_toctou.stderr.close()
 
-        # 13d) R72: Platform without SIGALRM/setitimer (simulated Windows) with a full stderr pipe must exit 2 promptly instead of hanging.
+        # 13d) R72: Platform without SIGALRM/setitimer/pthread_kill (simulated Windows) with a full stderr pipe must exit 2 promptly instead of hanging.
         win_full_script = (
             "import runpy, select, signal, sys, types\\n"
             "sys.platform = 'win32'\\n"
             "sys.modules['resource'] = None\\n"
             "ws = types.ModuleType('select'); ws.select = select.select; sys.modules['select'] = ws\\n"
-            "for a in ('SIGALRM', 'ITIMER_REAL', 'setitimer', 'getitimer', 'pthread_sigmask', 'SIGHUP'):\\n"
+            "for a in ('SIGALRM', 'ITIMER_REAL', 'setitimer', 'getitimer', 'pthread_sigmask', 'pthread_kill', 'SIGHUP'):\\n"
             "    if hasattr(signal, a): delattr(signal, a)\\n"
             "sys.argv = sys.argv[1:]\\n"
             "runpy.run_path(sys.argv[0], run_name='__main__')\\n"
@@ -2691,11 +2700,14 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             os.close(r_wf)
             os.close(w_wf)
 
-        # 13e) R73/R74: If setitimer() fails with OSError at runtime, _write_bounded must fall back to daemon-thread bounded write (writable stdout succeeds rc=0; full stdout exits 2 AND writes PRECHECK FAULT OUTPUT to writable stderr).
+        # 13e) R73/R74/R75: When setitimer() fails with OSError at runtime, pthread_kill(SIGALRM) watchdog must keep os.write synchronous on main thread:
+        #   (1) last-page-writable pipe (2000B free where select/poll == []) still emits GREEN rc=0;
+        #   (2) shared-pipe TOCTOU (pipe becomes full right before os.write) interrupts cleanly rc=2, writes PRECHECK FAULT OUTPUT to writable stderr, and emits ZERO late GREEN after drain.
         orig_setitimer_r73 = g["signal"].setitimer
         orig_check_r73 = g["check"]
         orig_open_std_r73 = g["open_std_fd"]
         orig_out_to_r73 = g["STDOUT_WRITE_TIMEOUT_SEC"]
+        orig_write_r73 = g["os"].write
         r_ti_out, w_ti_out = os.pipe()
         r_ti_err, w_ti_err = os.pipe()
         try:
@@ -2705,23 +2717,59 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             g["check"] = lambda *a, **kw: (want, b"proof")
             g["STDOUT_WRITE_TIMEOUT_SEC"] = 0.08
             g["open_std_fd"] = lambda fd: w_ti_out if fd == 1 else (w_ti_err if fd == 2 else orig_open_std_r73(fd))
-            # Writable stdout must still emit GREEN and exit 0.
-            rc_ti_ok = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
-            assert rc_ti_ok == 0, f"expected rc=0 on writable stdout when setitimer fails, got rc={rc_ti_ok}"
-            got_ti_green = os.read(r_ti_out, 4096)
-            assert got_ti_green.startswith(b"PRECHECK GREEN OK "), f"missing GREEN line: {got_ti_green!r}"
-            # Full stdout + writable stderr must exit 2 AND emit PRECHECK FAULT OUTPUT to stderr.
+            # (1) Fill cap - 2000 bytes so all page slots are allocated with 2000B free in last page (select == []): GREEN must still succeed rc=0.
+            pg_ti = os.sysconf("SC_PAGE_SIZE")
             fl_ti = fcntl.fcntl(w_ti_out, fcntl.F_GETFL)
             fcntl.fcntl(w_ti_out, fcntl.F_SETFL, fl_ti | os.O_NONBLOCK)
-            for blk_ti in (b"T" * 4096, b"T" * 256, b"T"):
-                try:
-                    while True:
-                        os.write(w_ti_out, blk_ti)
-                except BlockingIOError:
-                    pass
+            cap_ti = 0
+            try:
+                while True:
+                    cap_ti += orig_write_r73(w_ti_out, b"T" * pg_ti)
+            except BlockingIOError:
+                pass
             fcntl.fcntl(w_ti_out, fcntl.F_SETFL, fl_ti)
+            got_dr = 0
+            while got_dr < cap_ti:
+                got_dr += len(os.read(r_ti_out, 65536))
+            pre_ti = cap_ti - 2000
+            sent_ti = 0
+            while sent_ti < pre_ti:
+                sent_ti += orig_write_r73(w_ti_out, b"T" * min(pg_ti, pre_ti - sent_ti))
+            rc_ti_ok = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
+            assert rc_ti_ok == 0, f"expected rc=0 on last-page-writable stdout when setitimer fails, got rc={rc_ti_ok}"
+            got_dr2 = 0
+            got_ti_chunks = []
+            fcntl.fcntl(r_ti_out, fcntl.F_SETFL, fcntl.fcntl(r_ti_out, fcntl.F_GETFL) | os.O_NONBLOCK)
+            try:
+                while True:
+                    b_ti = os.read(r_ti_out, 65536)
+                    if not b_ti:
+                        break
+                    got_ti_chunks.append(b_ti)
+            except BlockingIOError:
+                pass
+            fcntl.fcntl(r_ti_out, fcntl.F_SETFL, fcntl.fcntl(r_ti_out, fcntl.F_GETFL) & ~os.O_NONBLOCK)
+            got_ti_green = b"".join(got_ti_chunks)[pre_ti:]
+            assert got_ti_green.startswith(b"PRECHECK GREEN OK "), f"missing GREEN line on last-page pipe: {got_ti_green!r}"
+            # (2) Shared-pipe TOCTOU: stdout starts EMPTY (writable), then another writer fills it right before os.write(w_ti_out, ...).
+            raced_once = [False]
+            def toctou_fill_write(fd, buf):
+                if fd == w_ti_out and not raced_once[0]:
+                    raced_once[0] = True
+                    fl_x = fcntl.fcntl(w_ti_out, fcntl.F_GETFL)
+                    fcntl.fcntl(w_ti_out, fcntl.F_SETFL, fl_x | os.O_NONBLOCK)
+                    for blk_ti in (b"F" * 4096, b"F" * 256, b"F"):
+                        try:
+                            while True:
+                                orig_write_r73(w_ti_out, blk_ti)
+                        except BlockingIOError:
+                            pass
+                    fcntl.fcntl(w_ti_out, fcntl.F_SETFL, fl_x)
+                return orig_write_r73(fd, buf)
+            g["os"].write = toctou_fill_write
             rc_ti = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
-            assert rc_ti == 2, f"expected rc=2 OUTPUT fault when setitimer fails on full stdout, got rc={rc_ti}"
+            g["os"].write = orig_write_r73
+            assert rc_ti == 2, f"expected rc=2 OUTPUT fault on shared-pipe TOCTOU when setitimer fails, got rc={rc_ti}"
             os.close(w_ti_err); w_ti_err = None
             got_ti_err = os.read(r_ti_err, 4096)
             assert b"PRECHECK FAULT OUTPUT stdout " in got_ti_err, f"missing FAULT diagnostic when setitimer fails: {got_ti_err!r}"
@@ -2751,6 +2799,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             g["check"] = orig_check_r73
             g["open_std_fd"] = orig_open_std_r73
             g["STDOUT_WRITE_TIMEOUT_SEC"] = orig_out_to_r73
+            g["os"].write = orig_write_r73
             os.close(r_ti_out)
             if w_ti_out is not None:
                 os.close(w_ti_out)
@@ -2825,6 +2874,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             if w_st is not None:
                 os.close(w_st)
     finally:
+        m["cleanup_active_procs"]()
         g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
 """
     got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink], py=("-c", case_probe), timeout=25)
@@ -2970,21 +3020,19 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     os.close(wr)
     results.append(("R46 绿例遇标准错误管道断开且 Git 输出警告时仍返回退出码 0 与绿行",
                     got[0] == 0 and got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode(), got))
-    close_in_err = "import os, sys; os.close(0); os.close(2); os.execv(sys.argv[1], sys.argv[1:])"
-    got_closed = subprocess.run(
-        [sys.executable, "-I", "-c", close_in_err,
-         sys.executable, "-I", script, repo.warn_config_repo, base, green, "proof/x"],
-        env=repo.warn_show_ref, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
+    close_in_err = "import os, sys; os.close(0); os.close(2); os.execv(sys.executable, [sys.executable, '-I', *sys.argv[1:]])"
+    got_closed = run(script, [repo.warn_config_repo, base, green, "proof/x"],
+                     env=repo.warn_show_ref, py=("-c", close_in_err),
+                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     results.append(("R47 标准输入与标准错误均关闭时 Git 警告不写入复用的 fd 2 管道（绿例仍退 0）",
-                    got_closed.returncode == 0 and
-                    got_closed.stdout == b"PRECHECK GREEN OK %s role=proof\n" % green.encode(),
-                    (got_closed.returncode, got_closed.stdout, b"")))
-    close_stdout = "import os, sys; os.close(1); os.execv(sys.argv[1], sys.argv[1:])"
-    got = subprocess.run([sys.executable, "-I", "-c", close_stdout,
-                          sys.executable, "-I", script, r, base, green, "proof/x"], env=RUN_ENV,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=30)
-    expect("绿例遇标准输出关闭", (got.returncode, b"", got.stderr), 2, {"OUTPUT"},
-           b"Bad file descriptor" in got.stderr)
+                    got_closed[0] == 0 and
+                    got_closed[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode(),
+                    (got_closed[0], got_closed[1], b"")))
+    close_stdout = "import os, sys; os.close(1); os.execv(sys.executable, [sys.executable, '-I', *sys.argv[1:]])"
+    got = run(script, [r, base, green, "proof/x"], env=RUN_ENV, py=("-c", close_stdout),
+              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    expect("绿例遇标准输出关闭", (got[0], b"", got[2]), 2, {"OUTPUT"},
+           b"Bad file descriptor" in got[2])
     ascii_env = {"PATH": RUN_ENV["PATH"], "LC_ALL": "C"}
     got = run(script, [r, base, green, "proof/x"], env=ascii_env, py=("-X", "utf8=0"))
     expect("ASCII locale 绿行", got, 0, set(),
@@ -3630,25 +3678,36 @@ MUTANTS = [
      '            if write_bounded_fd(OUT_FD, format_record(b"RED", code, obj, msg), deadline=out_lim) is not None:\n'
      '                break\n'),
     ("R68 write_bounded_fd 以 poll(POLLOUT) 门禁导致管道末页可容绿行时误退 2",
-     '                if armed:\n'
-     '                    _WRITE_ALARM_ARMED = True\n'
+     '                _WRITE_ALARM_ARMED = True\n'
+     '                if can_itimer:\n'
      '                    try:\n'
      '                        # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n'
      '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n'
      '                        timer_started = any_timer_started = True\n'
      '                    except OSError:\n'
+     '                        can_itimer = False\n'
+     '                if not timer_started:\n'
+     '                    if not can_pkill:\n'
      '                        _WRITE_ALARM_ARMED = False\n'
-     '                        w_n, w_err = _write_fallback_bounded(data[total:])\n'
-     '                        return total + w_n, w_err\n'
+     '                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'
+     '                    wd_pair = _start_pkill_watchdog(rem)\n'
      '                written = os.write(fd, data[total:total + 4096])\n',
      '                import select as _sel\n'
      '                _p = _sel.poll(); _p.register(fd, _sel.POLLOUT)\n'
      '                if not _p.poll(max(1, int(rem * 1000))):\n'
      '                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'
-     '                if armed:\n'
-     '                    _WRITE_ALARM_ARMED = True\n'
-     '                    signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n'
-     '                    timer_started = any_timer_started = True\n'
+     '                _WRITE_ALARM_ARMED = True\n'
+     '                if can_itimer:\n'
+     '                    try:\n'
+     '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n'
+     '                        timer_started = any_timer_started = True\n'
+     '                    except OSError:\n'
+     '                        can_itimer = False\n'
+     '                if not timer_started:\n'
+     '                    if not can_pkill:\n'
+     '                        _WRITE_ALARM_ARMED = False\n'
+     '                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'
+     '                    wd_pair = _start_pkill_watchdog(rem)\n'
      '                written = os.write(fd, data[total:total + 4096])\n'),
     ("R68 forward_stderr 写出半行后 PRECHECK FAULT 未补前置换行导致诊断粘连",
      '    prefix = (b"\\n" if leading_lf else b"") + (b"PRECHECK %s %s " % (kind, code.encode()))\n',
@@ -3700,11 +3759,10 @@ MUTANTS = [
      '    fd = os.open(path, flags | extra)\n'
      '    try:\n'
      '        return fd\n'),
-    ("R72 无 SIGALRM 平台去掉纯同步限时回退导致满 stderr 管道永久阻塞",
-     '    if not armed:\n'
-     '        return _write_fallback_bounded(data)\n',
-     '    if False:\n'
-     '        return _write_fallback_bounded(data)\n'),
+    ("R72 无 SIGALRM 平台对管道未拒直写导致满 stderr 管道永久阻塞",
+     '        if not (stat.S_ISREG(st_mode) or os.isatty(fd)):\n'
+     '            return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
+     '        pass\n'),
     ("R73 setitimer 失败时 finally 无条件停表抛出 OSError 覆盖绿行 OUTPUT 故障误退 1",
      '                if timer_started:\n'
      '                    try:\n'
@@ -3713,14 +3771,15 @@ MUTANTS = [
      '                        pass\n',
      '                if armed:\n'
      '                    signal.setitimer(itimer, 0.0, 0.0)\n'),
-    ("R74 setitimer 运行期被拒未回退纯同步限时写导致诊断静默丢失",
-     '                    except OSError:\n'
+    ("R74 setitimer 运行期被拒未回退 pthread_kill 看门狗中断导致阻塞或丢诊断",
+     '                if not timer_started:\n'
+     '                    if not can_pkill:\n'
      '                        _WRITE_ALARM_ARMED = False\n'
-     '                        w_n, w_err = _write_fallback_bounded(data[total:])\n'
-     '                        return total + w_n, w_err\n',
-     '                    except OSError as _se:\n'
-     '                        _WRITE_ALARM_ARMED = False\n'
-     '                        return total, _se\n'),
+     '                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'
+     '                    wd_pair = _start_pkill_watchdog(rem)\n',
+     '                if not timer_started:\n'
+     '                    _WRITE_ALARM_ARMED = False\n'
+     '                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'),
     ("R73 松散引用在 lstat 与 scandir 间并发打包消失误判大小写不一致报 BAD_REV",
      '        if not exact_hit:\n'
      '            try:\n'
