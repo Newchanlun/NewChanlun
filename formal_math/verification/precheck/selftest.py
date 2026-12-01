@@ -1549,8 +1549,19 @@ MUTANTS = [
      '        seg = name[start:hi].lower()\n'
      '        if seg == b".git" or (seg.startswith(b"git~") and seg[4:].isdigit()):'),
     ("R41 叠加 HFS 忽略与 NTFS 尾点规则误拒 .g\\u200cit.",
-     '    return matched == 4',
-     '    return matched == 4 or ("".join(c for c in name.decode("utf-8", "ignore") if ord(c) not in HFS_IGNORABLE).split(":", 1)[0].rstrip(". ").lower() == ".git")'),
+     '            if matched < 4 and low == b".git"[matched]:\n'
+     '                matched += 1\n'
+     '                pos += 1\n'
+     '                continue\n'
+     '            return False',
+     '            if matched < 4 and low == b".git"[matched]:\n'
+     '                matched += 1\n'
+     '                pos += 1\n'
+     '                continue\n'
+     '            if matched == 4 and low in (46, 32):\n'
+     '                pos += 1\n'
+     '                continue\n'
+     '            return False'),
     ("R44 保留名检查整串 decode/join 在百万字节输入上分配过大内存",
      '    pos, matched = 0, 0\n'
      '    while pos < n:\n'
