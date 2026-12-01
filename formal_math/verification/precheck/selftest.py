@@ -663,6 +663,12 @@ def build(tmp):
         f.write(b"gitdir: notadir/../../target.git\n")
     repo.bare = os.path.join(os.path.dirname(repo.path), b"bare.git")
     git(os.path.dirname(repo.path), "clone", "--bare", "-q", repo.path, repo.bare)
+    # 裸仓库 HEAD 为指向仅存在于 packed-refs 的分支的符号链接（悬空文件系统链接，但 Git 可正常解析）：必须合法放行。
+    repo.bare_symlink_packed = os.path.join(os.path.dirname(repo.path), b"bare-symlink-packed.git")
+    git(os.path.dirname(repo.path), "clone", "--bare", "-q", repo.path, repo.bare_symlink_packed)
+    git(repo.bare_symlink_packed, "pack-refs", "--all")
+    os.remove(os.path.join(repo.bare_symlink_packed, b"HEAD"))
+    os.symlink(b"refs/heads/test-base", os.path.join(repo.bare_symlink_packed, b"HEAD"))
     # 引用存在但目标对象缺失、符号引用指向不存在目标或松散引用文件损坏：必须报 GIT 仓库故障，不得误报 BAD_REV。
     repo.dangling_repo = os.path.join(os.path.dirname(repo.path), b"dangling-repo")
     shutil.copytree(repo.path, repo.dangling_repo)
@@ -685,6 +691,15 @@ def build(tmp):
     shutil.copytree(repo.dangling_repo, repo.head_symlink_sym_missing)
     os.remove(os.path.join(repo.head_symlink_sym_missing, b".git/HEAD"))
     os.symlink(b"refs/heads/sym-missing", os.path.join(repo.head_symlink_sym_missing, b".git/HEAD"))
+    # Git 接受 ref: 后无空格或使用制表符的 HEAD 写法。
+    repo.head_ref_nospace = os.path.join(os.path.dirname(repo.path), b"head-ref-nospace")
+    shutil.copytree(repo.dangling_repo, repo.head_ref_nospace)
+    with open(os.path.join(repo.head_ref_nospace, b".git/HEAD"), "wb") as f:
+        f.write(b"ref:refs/heads/sym-missing\n")
+    repo.head_ref_tab = os.path.join(os.path.dirname(repo.path), b"head-ref-tab")
+    shutil.copytree(repo.dangling_repo, repo.head_ref_tab)
+    with open(os.path.join(repo.head_ref_tab, b".git/HEAD"), "wb") as f:
+        f.write(b"ref:\trefs/heads/sym-missing\n")
     # SHA-256 仓库：64 位完整 OID 放行，40 位前缀缩写必须按参数契约报 BAD_REV 而非交给 cat-file 报 GIT。
     repo.sha256_repo = os.path.join(os.path.dirname(repo.path), b"sha256-repo")
     os.makedirs(repo.sha256_repo)
@@ -1173,6 +1188,8 @@ assert len(res) == len(oids)
            run(script, [repo.bad_gitfile_file_mid, base, "HEAD", "proof/x"]), 2, {"GIT"})
     expect("R38 裸仓库本身正常可用",
            run(script, [repo.bare, base, green, "proof/x"]), 0, set())
+    expect("R43 裸仓库 HEAD 为指向 packed-refs 分支的符号链接正常可用",
+           run(script, [repo.bare_symlink_packed, base, green, "proof/x"]), 0, set())
     expect("R38 裸仓库子目录 objects 不得向上发现裸仓库",
            run(script, [os.path.join(repo.bare, b"objects"), base, green, "proof/x"]), 2, {"GIT"})
     expect("R38 引用存在但目标对象缺失报 GIT 而非 BAD_REV",
@@ -1196,6 +1213,10 @@ assert len(res) == len(oids)
            run(script, [repo.head_sym_missing, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
     expect("R42 Git 2.38.5 回退路径下符号链接 HEAD 指向失效符号引用报 GIT",
            run(script, [repo.head_symlink_sym_missing, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
+    expect("R43 Git 2.38.5 回退路径识别 ref: 后无空格写法报 GIT",
+           run(script, [repo.head_ref_nospace, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
+    expect("R43 Git 2.38.5 回退路径识别 ref: 后制表符写法报 GIT",
+           run(script, [repo.head_ref_tab, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
     expect("R42 SHA-256 仓库接受完整 64 位提交 OID",
            run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head, "main"]), 0, set())
     expect("R42 SHA-256 仓库拒绝 40 位前缀缩写并报 BAD_REV 而非 GIT",
@@ -1257,6 +1278,12 @@ assert len(res) == len(oids)
     got = run(script, [r, base, red, "decl/x"], stdout=wr, stderr=subprocess.PIPE)
     os.close(wr)
     expect("红例遇管道断开", (got[0], b"", got[2]), 1, set())
+    rd, wr = os.pipe()
+    os.close(rd)
+    got = run(script, [r, base, "refs/heads/no-such-branch", "proof/x"], stdout=subprocess.PIPE, stderr=wr)
+    os.close(wr)
+    results.append(("R43 show-ref 故障遇标准错误管道断开仍保持退出码 2（不落成 120）",
+                    got[0] == 2 and not got[1], got))
     close_stdout = "import os, sys; os.close(1); os.execv(sys.argv[1], sys.argv[1:])"
     got = subprocess.run([sys.executable, "-I", "-c", close_stdout,
                           sys.executable, "-I", script, r, base, green, "proof/x"], env=RUN_ENV,
@@ -1502,6 +1529,21 @@ MUTANTS = [
     ("R42 未按仓库哈希宽度拒绝 40 位 SHA-256 缩写",
      '        if oid_len is not None and len(rev) != oid_len:\n'
      '            raise Fault("BAD_REV", rev, "只接受与仓库哈希格式一致的完整提交对象名")\n', ""),
+    ("R43 裸仓库 HEAD 识别漏掉符号链接（packed-refs 场景误拒）",
+     '    elif (os.path.isfile(os.path.join(repo_real, b"HEAD")) or os.path.islink(os.path.join(repo_real, b"HEAD"))) and \\\n'
+     '            os.path.isdir(os.path.join(repo_real, b"objects")):',
+     '    elif os.path.isfile(os.path.join(repo_real, b"HEAD")) and os.path.isdir(os.path.join(repo_real, b"objects")):'),
+    ("R43 转发 show-ref 标准错误改用 sys.stderr.buffer 导致断管退 120",
+     '                        pending = err\n'
+     '                        while pending:\n'
+     '                            pending = pending[os.write(2, pending):]',
+     '                        sys.stderr.buffer.write(err)\n'
+     '                        sys.stderr.buffer.flush()'),
+    ("R43 旧版 HEAD 回退只认带空格的 ref: 漏掉无空格与制表符",
+     '    if len(raw) <= 65536 and raw.startswith(b"ref:"):\n'
+     '        return raw[4:].strip()',
+     '    if len(raw) <= 65536 and raw.startswith(b"ref: "):\n'
+     '        return raw[5:].strip()'),
     *([("R41 HEAD 递归解析把链式失效符号引用误报为 BAD_REV",
         '        rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))',
         '        rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))')]

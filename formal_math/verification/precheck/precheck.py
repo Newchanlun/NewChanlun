@@ -112,8 +112,9 @@ def git(gitdir, *args, ok=(0,), data=b"", prefix=None, capture_err=False):
                 err = p.stderr
                 if err:
                     try:
-                        sys.stderr.buffer.write(err)
-                        sys.stderr.buffer.flush()
+                        pending = err
+                        while pending:
+                            pending = pending[os.write(2, pending):]
                     except OSError:
                         pass
         else:
@@ -160,7 +161,8 @@ def resolve_git_dir(repo):
         if not target or b"\n" in target or b"\r" in target or b"\x00" in target:
             raise Fault("GIT", dotgit, "gitfile 目标路径无效")
         gitdir = target if os.path.isabs(target) else os.path.join(repo_real, target)
-    elif os.path.isfile(os.path.join(repo_real, b"HEAD")) and os.path.isdir(os.path.join(repo_real, b"objects")):
+    elif (os.path.isfile(os.path.join(repo_real, b"HEAD")) or os.path.islink(os.path.join(repo_real, b"HEAD"))) and \
+            os.path.isdir(os.path.join(repo_real, b"objects")):
         gitdir = repo_real
     else:
         raise Fault("GIT", repo, "参数不是独立的 Git 工作树根或裸仓库")
@@ -201,8 +203,8 @@ def direct_head_target(gitdir, git_ver):
             raw = f.read(65537)
     except OSError:
         return out.strip()
-    if len(raw) <= 65536 and raw.startswith(b"ref: "):
-        return raw[5:].strip()
+    if len(raw) <= 65536 and raw.startswith(b"ref:"):
+        return raw[4:].strip()
     return out.strip()
 
 
