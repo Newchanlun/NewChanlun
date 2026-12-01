@@ -7325,3 +7325,46 @@ def test_round_trip_http_rejects_telemetry_frames_with_transcript_partial_image_
         preflight.Deadline(5.0),
     )
     assert res_q["ok"] is False, res_q
+
+
+def test_round_trip_http_validates_explicit_model_field_type(monkeypatch):
+    """Astra P2 #1 (PR #2280 R175): explicit response.model / event.model must be a non-empty
+    trimmed string (rejecting arrays, numbers, null, empty, or intra-frame mismatch) without
+    requiring equality with the requested alias."""
+    class _OneShotResp:
+        status = 200
+        headers = {"Content-Type": "text/event-stream"}
+
+        def __init__(self, body: bytes):
+            self._body = body
+            self._sent = False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            if self._sent:
+                return b""
+            self._sent = True
+            return self._body
+
+    for bad_case, payload in (
+        ("resp_model_list", b'data: {"type":"response.completed","response":{"id":"r1","status":"completed","model":["gpt-6.2-sol"]}}\n\n'),
+        ("resp_model_int", b'data: {"type":"response.completed","response":{"id":"r1","status":"completed","model":123}}\n\n'),
+        ("resp_model_null", b'data: {"type":"response.completed","response":{"id":"r1","status":"completed","model":null}}\n\n'),
+        ("resp_model_empty", b'data: {"type":"response.completed","response":{"id":"r1","status":"completed","model":""}}\n\n'),
+        ("resp_model_ws", b'data: {"type":"response.completed","response":{"id":"r1","status":"completed","model":" gpt-6.2-sol "}}\n\n'),
+        ("ev_model_list", b'data: {"type":"response.completed","model":["gpt-6.2-sol"],"response":{"id":"r1","status":"completed"}}\n\n'),
+        ("ev_resp_model_conflict", b'data: {"type":"response.completed","model":"m-a","response":{"id":"r1","status":"completed","model":"m-b"}}\n\n'),
+    ):
+        monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _OneShotResp(_p))
+        res = preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", f"preflight-r176-{bad_case}", preflight.Deadline(5.0))
+        assert res["ok"] is False, (bad_case, res)
+
+    alias_ok = b'data: {"type":"response.completed","response":{"id":"r1","status":"completed","model":"upstream-versioned-alias"}}\n\n'
+    monkeypatch.setattr(preflight, "_open_http", lambda *a, **kw: _OneShotResp(alias_ok))
+    res_ok = preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", "preflight-r176-alias-ok", preflight.Deadline(5.0))
+    assert res_ok["ok"] is True, res_ok

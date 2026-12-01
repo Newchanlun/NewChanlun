@@ -11808,10 +11808,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..543a2ae
+index 0000000..50e3bbb
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,1142 @@
+@@ -0,0 +1,1167 @@
 +package preflightreceipt
 +
 +import (
@@ -11820,6 +11820,7 @@ index 0000000..543a2ae
 +	"crypto/tls"
 +	"errors"
 +	"io"
++	"math"
 +	"net"
 +	"net/http"
 +	"strconv"
@@ -11832,6 +11833,7 @@ index 0000000..543a2ae
 +	maxRawHTTP1HeaderCount = 512
 +	maxRawHTTP1InfoCount   = 4
 +	maxRawChunkLineBytes   = 8 * 1024
++	maxRawChunkExcessBytes = 16 * 1024
 +	maxRawTrailerBytes     = 64 * 1024
 +	maxRawTrailerCount     = 512
 +)
@@ -12401,6 +12403,7 @@ index 0000000..543a2ae
 +	forbidChunkData bool
 +	chunkState      chunkBodyState
 +	chunkRem        uint64
++	chunkExcess     int64
 +	fixedLen        bool
 +	fixedRem        int64
 +	fixedDone       bool
@@ -12704,8 +12707,30 @@ index 0000000..543a2ae
 +			if lf == 0 || c.rawBuf[lf-1] != '\r' || lf+1 > maxRawChunkLineBytes {
 +				return c.failClosed()
 +			}
++			rawLineLen := int64(lf + 1)
 +			size, ok := parseChunkSizeLine(c.rawBuf[:lf-1])
 +			if !ok {
++				return c.failClosed()
++			}
++			// Mirror Go net/http/internal/chunkedReader's raw framing overhead budget BEFORE
++			// emitting the normalized hex chunk-size CRLF so stripped BWS/chunk-ext bytes
++			// remain fully accounted for (per-chunk credit: 16 + 2*size, cap: 16 KiB).
++			c.chunkExcess += rawLineLen
++			if size > 0 {
++				c.chunkExcess += 2
++			}
++			credit := int64(16)
++			if size > uint64((math.MaxInt64-16)/2) {
++				credit = math.MaxInt64
++			} else {
++				credit += 2 * int64(size)
++			}
++			if c.chunkExcess > credit {
++				c.chunkExcess -= credit
++			} else {
++				c.chunkExcess = 0
++			}
++			if c.chunkExcess > maxRawChunkExcessBytes {
 +				return c.failClosed()
 +			}
 +			// Emit canonical hex chunk-size CRLF after strict RFC 9112 §7.1.1 BWS/chunk-ext
@@ -33254,10 +33279,10 @@ index e69de29..7353929 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..809a183 100644
+index e69de29..33098c9 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,26752 @@
+@@ -0,0 +1,26780 @@
 +package preflightreceipt
 +
 +import (
@@ -60008,6 +60033,34 @@ index e69de29..809a183 100644
 +	_ = resp.Body.Close()
 +	if readErr != nil || string(body) != "hello" {
 +		t.Fatalf("chunked BWS body = (%q, %v), want (\"hello\", nil)", string(body), readErr)
++	}
++
++	// Sol P2 #1 + Astra P2 #2 (PR #2280 R175): cumulative raw chunk-ext / BWS overhead across
++	// individually valid lines (< 8 KiB each) exceeding 16 KiB excess MUST fail closed even
++	// though normalized hex chunk-size lines omit the stripped extension bytes.
++	ln2, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer ln2.Close()
++	go func() {
++		c, aErr := ln2.Accept()
++		if aErr != nil {
++			return
++		}
++		defer c.Close()
++		buf := make([]byte, 1024)
++		_, _ = c.Read(buf)
++		extChunk := "1 ;ext=" + strings.Repeat("a", 4000) + "\r\nX\r\n"
++		_, _ = io.WriteString(c, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"+strings.Repeat(extChunk, 6)+"0\r\n\r\n")
++	}()
++	resp2, err2 := client.Get("http://" + ln2.Addr().String() + "/excess-chunk-ext")
++	if err2 == nil && resp2 != nil {
++		b2, rErr2 := io.ReadAll(resp2.Body)
++		_ = resp2.Body.Close()
++		if rErr2 == nil {
++			t.Fatalf("excessive cumulative chunk-ext overhead unexpectedly succeeded: body=%q", string(b2))
++		}
 +	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go

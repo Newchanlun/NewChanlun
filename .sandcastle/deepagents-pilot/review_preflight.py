@@ -562,6 +562,26 @@ def _extract_explicit_response_ids(event: dict, raw_inner: object) -> tuple[list
     return found, True
 
 
+def _validate_explicit_models(event: dict, raw_inner: object) -> bool:
+    """校验事件顶层与 response 对象中显式出现的 model 字段：必须为非空、无首尾空白且
+    不超长的字符串；同帧两处同时出现时须一致（不要求与请求别名相等）。"""
+    ev_model: str | None = None
+    resp_model: str | None = None
+    if "model" in event:
+        val = event["model"]
+        if not _is_non_blank_trimmed(val) or _utf8_len_exceeds(val):
+            return False
+        ev_model = val
+    if isinstance(raw_inner, dict) and "model" in raw_inner:
+        val = raw_inner["model"]
+        if not _is_non_blank_trimmed(val) or _utf8_len_exceeds(val):
+            return False
+        resp_model = val
+    if ev_model is not None and resp_model is not None and ev_model != resp_model:
+        return False
+    return True
+
+
 def _validate_sse_protocol_key_casing(event: object) -> None:
     if not isinstance(event, dict):
         return
@@ -3373,6 +3393,9 @@ def _round_trip_http(
                                     id_mismatch = True
                                     break
                             if id_mismatch:
+                                break
+                            if not _validate_explicit_models(event, raw_inner):
+                                detail = "SSE 响应 model 字段非法"
                                 break
                             if event.get("type") in TERMINAL_EVENTS:
                                 terminal = event.get("type")
