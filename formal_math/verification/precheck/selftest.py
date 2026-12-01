@@ -518,52 +518,62 @@ def _ensure_reapable_sigchld():
 
 
 def _terminate_owned_group(p):
-    """在发送首个进程组信号前先以 waitid(WNOWAIT) 核验子进程归属；遇 ECHILD 绝不向可能复用的 PGID 发信号。"""
-    has_waitid = hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT")
-    if p.returncode is None:
-        owned = True
-        exited = False
-        if has_waitid:
-            try:
-                exited = os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None
-            except ChildProcessError:
-                owned = False
-        if owned and not exited:
-            try:
-                os.killpg(p.pid, signal.SIGTERM)
-            except OSError:
-                try:
-                    p.terminate()
-                except OSError:
-                    pass
-            if has_waitid:
-                grace_end = time.monotonic() + 1.0
-                while time.monotonic() < grace_end:
-                    try:
-                        if os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None:
-                            break
-                    except ChildProcessError:
-                        owned = False
-                        break
-                    time.sleep(0.01)
-        if owned and p.returncode is None:
-            try:
-                os.killpg(p.pid, signal.SIGKILL)
-            except OSError:
-                try:
-                    p.kill()
-                except OSError:
-                    pass
-            try:
-                p.wait(timeout=1.0)
-            except (OSError, subprocess.TimeoutExpired):
-                pass
-    for stream in (p.stdout, p.stderr):
+    """在屏蔽取消信号的不可打断临界区内，先以 waitid(WNOWAIT) 核验子进程归属再清扫进程组并回收；遇 ECHILD 绝不向可能复用的 PGID 发信号。"""
+    old_mask = None
+    if _CANCEL_SIGS and hasattr(signal, "pthread_sigmask"):
         try:
-            if stream is not None:
-                stream.close()
-        except OSError:
-            pass
+            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, _CANCEL_SIGS)
+        except (AttributeError, OSError):
+            old_mask = None
+    try:
+        has_waitid = hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT")
+        if p.returncode is None:
+            owned = True
+            exited = False
+            if has_waitid:
+                try:
+                    exited = os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None
+                except ChildProcessError:
+                    owned = False
+            if owned and not exited:
+                try:
+                    os.killpg(p.pid, signal.SIGTERM)
+                except OSError:
+                    try:
+                        p.terminate()
+                    except OSError:
+                        pass
+                if has_waitid:
+                    grace_end = time.monotonic() + 1.0
+                    while time.monotonic() < grace_end:
+                        try:
+                            if os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None:
+                                break
+                        except ChildProcessError:
+                            owned = False
+                            break
+                        time.sleep(0.01)
+            if owned and p.returncode is None:
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except OSError:
+                    try:
+                        p.kill()
+                    except OSError:
+                        pass
+                try:
+                    p.wait(timeout=1.0)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+        for stream in (p.stdout, p.stderr):
+            try:
+                if stream is not None:
+                    stream.close()
+            except OSError:
+                pass
+    finally:
+        if old_mask is not None:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
 
 
 def run(script, argv, env=RUN_ENV, py=(), **kw):
@@ -2807,6 +2817,44 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             if w_ti_err is not None:
                 os.close(w_ti_err)
 
+        # 13g) R75: When BOTH setitimer() and pthread_kill() are refused, full pipe write must fail fast with ETIMEDOUT before entering blocking os.write().
+        both_refused_script = (
+            "import errno, fcntl, os, runpy, signal, sys, time\\n"
+            "m = runpy.run_path(sys.argv[1])\\n"
+            "g = m['main'].__globals__\\n"
+            "def deny(*a, **kw): raise PermissionError(errno.EPERM, 'denied')\\n"
+            "g['signal'].setitimer = deny\\n"
+            "g['signal'].pthread_kill = deny\\n"
+            "r_fd, w_fd = os.pipe()\\n"
+            "try:\\n"
+            "    fl = fcntl.fcntl(w_fd, fcntl.F_GETFL)\\n"
+            "    fcntl.fcntl(w_fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)\\n"
+            "    try:\\n"
+            "        while True: os.write(w_fd, b'B' * 4096)\\n"
+            "    except BlockingIOError: pass\\n"
+            "    fcntl.fcntl(w_fd, fcntl.F_SETFL, fl)\\n"
+            "    t0 = time.monotonic()\\n"
+            "    err = m['write_bounded_fd'](w_fd, b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
+            "    assert err is not None and err.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT, got {err!r}'\\n"
+            "    assert time.monotonic() - t0 < 0.5, 'both-refused write took too long'\\n"
+            "finally:\\n"
+            "    os.close(r_fd); os.close(w_fd)\\n"
+        )
+        p_br = subprocess.Popen(
+            [sys.executable, "-I", "-c", both_refused_script, sys.argv[1]],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        try:
+            _, br_err = p_br.communicate(timeout=2.0)
+            assert p_br.returncode == 0, f"R75 both-refused probe failed rc={p_br.returncode}: {br_err!r}"
+        except subprocess.TimeoutExpired:
+            p_br.kill()
+            p_br.wait()
+            raise AssertionError("R75 blocked in os.write when both setitimer and pthread_kill were refused")
+        finally:
+            p_br.stdout.close()
+            p_br.stderr.close()
+
         # 13f) R73/R74: Concurrent git pack-refs removing loose ref between lstat->scandir OR scandir->open must return None/cleanly (allow packed-refs resolution), NOT BAD_REV or GIT.
         with tempfile.TemporaryDirectory(prefix="r73-packrace-") as pr_dir:
             pr_gd = os.path.join(os.fsencode(pr_dir), b"repo.git")
@@ -3678,37 +3726,27 @@ MUTANTS = [
      '            if write_bounded_fd(OUT_FD, format_record(b"RED", code, obj, msg), deadline=out_lim) is not None:\n'
      '                break\n'),
     ("R68 write_bounded_fd 以 poll(POLLOUT) 门禁导致管道末页可容绿行时误退 2",
-     '                _WRITE_ALARM_ARMED = True\n'
      '                if can_itimer:\n'
+     '                    _WRITE_ALARM_ARMED = True\n'
      '                    try:\n'
      '                        # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n'
      '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n'
      '                        timer_started = any_timer_started = True\n'
      '                    except OSError:\n'
-     '                        can_itimer = False\n'
-     '                if not timer_started:\n'
-     '                    if not can_pkill:\n'
      '                        _WRITE_ALARM_ARMED = False\n'
-     '                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'
-     '                    wd_pair = _start_pkill_watchdog(rem)\n'
-     '                written = os.write(fd, data[total:total + 4096])\n',
+     '                        can_itimer = False\n',
      '                import select as _sel\n'
      '                _p = _sel.poll(); _p.register(fd, _sel.POLLOUT)\n'
      '                if not _p.poll(max(1, int(rem * 1000))):\n'
      '                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'
-     '                _WRITE_ALARM_ARMED = True\n'
      '                if can_itimer:\n'
+     '                    _WRITE_ALARM_ARMED = True\n'
      '                    try:\n'
      '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n'
      '                        timer_started = any_timer_started = True\n'
      '                    except OSError:\n'
-     '                        can_itimer = False\n'
-     '                if not timer_started:\n'
-     '                    if not can_pkill:\n'
      '                        _WRITE_ALARM_ARMED = False\n'
-     '                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'
-     '                    wd_pair = _start_pkill_watchdog(rem)\n'
-     '                written = os.write(fd, data[total:total + 4096])\n'),
+     '                        can_itimer = False\n'),
     ("R68 forward_stderr 写出半行后 PRECHECK FAULT 未补前置换行导致诊断粘连",
      '    prefix = (b"\\n" if leading_lf else b"") + (b"PRECHECK %s %s " % (kind, code.encode()))\n',
      '    prefix = b"PRECHECK %s %s " % (kind, code.encode())\n'),
@@ -3774,12 +3812,23 @@ MUTANTS = [
     ("R74 setitimer 运行期被拒未回退 pthread_kill 看门狗中断导致阻塞或丢诊断",
      '                if not timer_started:\n'
      '                    if not can_pkill:\n'
-     '                        _WRITE_ALARM_ARMED = False\n'
-     '                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'
-     '                    wd_pair = _start_pkill_watchdog(rem)\n',
+     '                        w_n, w_err = _write_if_nonpipe(data[total:])\n'
+     '                        return total + w_n, w_err\n',
      '                if not timer_started:\n'
-     '                    _WRITE_ALARM_ARMED = False\n'
      '                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'),
+    ("R75 跳过 pthread_kill 可用性预检导致 setitimer 与 pthread_kill 同时被拒时满管道挂起",
+     '                    if not pkill_verified:\n'
+     '                        # 先在未设门控时实测一次 pthread_kill(SIGALRM)，确认运行环境允许该系统调用后再进入阻塞写。\n'
+     '                        _WRITE_ALARM_ARMED = False\n'
+     '                        try:\n'
+     '                            signal.pthread_kill(main_tid, alrm)\n'
+     '                            time.monotonic()\n'
+     '                            pkill_verified = True\n'
+     '                        except OSError:\n'
+     '                            can_pkill = False\n'
+     '                            w_n, w_err = _write_if_nonpipe(data[total:])\n'
+     '                            return total + w_n, w_err\n',
+     '                    pkill_verified = True\n'),
     ("R73 松散引用在 lstat 与 scandir 间并发打包消失误判大小写不一致报 BAD_REV",
      '        if not exact_hit:\n'
      '            try:\n'

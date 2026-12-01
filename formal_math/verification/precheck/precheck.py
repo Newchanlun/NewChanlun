@@ -196,42 +196,29 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                     armed = True
             except (AttributeError, OSError, ValueError):
                 armed = False
-    if not armed:
-        # 缺乏 SIGALRM 中断原语的平台（如原生 Windows）：仅对不会管道阻塞的普通文件/终端直写，管道不阻塞直报超时以保留退 2。
+    def _write_if_nonpipe(rem_data):
+        # 无可用信号中断原语时：仅对不会管道阻塞的普通文件/终端直写，管道不进阻塞写直接报超时保留退 2。
         try:
             st_mode = os.fstat(fd).st_mode
         except OSError as e:
             return 0, e
         if not (stat.S_ISREG(st_mode) or os.isatty(fd)):
             return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+        pos = 0
         try:
-            while total < len(data):
-                n = os.write(fd, data[total:total + 4096])
+            while pos < len(rem_data):
+                n = os.write(fd, rem_data[pos:pos + 4096])
                 if n <= 0:
-                    return total, OSError(errno.EIO, os.strerror(errno.EIO))
-                total += n
-            return total, None
+                    return pos, OSError(errno.EIO, os.strerror(errno.EIO))
+                pos += n
+            return pos, None
         except OSError as e:
-            return total, e
+            return pos, e
 
-    def _start_pkill_watchdog(wait_sec):
-        import threading
-        main_tid = threading.get_ident()
-        stop_ev = threading.Event()
+    if not armed:
+        return _write_if_nonpipe(data)
 
-        def _watch():
-            if not stop_ev.wait(max(0.001, wait_sec)):
-                while not stop_ev.is_set():
-                    try:
-                        signal.pthread_kill(main_tid, alrm)
-                    except OSError:
-                        return
-                    stop_ev.wait(_WRITE_ALARM_REPEAT_SEC)
-
-        wd = threading.Thread(target=_watch, daemon=True)
-        wd.start()
-        return stop_ev, wd
-
+    pkill_verified = False
     any_timer_started = False
     try:
         while total < len(data):
@@ -249,19 +236,48 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
             timer_started = False
             wd_pair = None
             try:
-                _WRITE_ALARM_ARMED = True
                 if can_itimer:
+                    _WRITE_ALARM_ARMED = True
                     try:
                         # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。
                         signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)
                         timer_started = any_timer_started = True
                     except OSError:
+                        _WRITE_ALARM_ARMED = False
                         can_itimer = False
                 if not timer_started:
                     if not can_pkill:
+                        w_n, w_err = _write_if_nonpipe(data[total:])
+                        return total + w_n, w_err
+                    import threading
+                    main_tid = threading.get_ident()
+                    if not pkill_verified:
+                        # 先在未设门控时实测一次 pthread_kill(SIGALRM)，确认运行环境允许该系统调用后再进入阻塞写。
                         _WRITE_ALARM_ARMED = False
-                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
-                    wd_pair = _start_pkill_watchdog(rem)
+                        try:
+                            signal.pthread_kill(main_tid, alrm)
+                            time.monotonic()
+                            pkill_verified = True
+                        except OSError:
+                            can_pkill = False
+                            w_n, w_err = _write_if_nonpipe(data[total:])
+                            return total + w_n, w_err
+                    stop_ev = threading.Event()
+
+                    def _watch(_tid=main_tid, _ev=stop_ev, _wait=max(0.001, rem)):
+                        if not _ev.wait(_wait):
+                            while not _ev.is_set():
+                                try:
+                                    signal.pthread_kill(_tid, alrm)
+                                except OSError:
+                                    return
+                                _ev.wait(_WRITE_ALARM_REPEAT_SEC)
+
+                    wd = threading.Thread(target=_watch, daemon=True)
+                    # 先登记停止事件与线程句柄再启动，确保任何时刻收到 SIGALRM 都能在 finally 停止并回收看门狗。
+                    wd_pair = (stop_ev, wd)
+                    _WRITE_ALARM_ARMED = True
+                    wd.start()
                 written = os.write(fd, data[total:total + 4096])
             except _WriteTimeout:
                 if written <= 0:
@@ -280,7 +296,8 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                         pass
                 if wd_pair is not None:
                     wd_pair[0].set()
-                    wd_pair[1].join()
+                    if wd_pair[1].is_alive():
+                        wd_pair[1].join()
             if retry:
                 left = min(lims) - time.monotonic()
                 if left <= 0:
@@ -495,9 +512,19 @@ def _communicate_unreaped(proc, data, deadline, *, capture_err=False):
 
 
 def cleanup_active_procs():
-    """清理并回收全部仍登记为活跃的子进程组。"""
-    for proc in list(ACTIVE_PROCS):
-        kill_process_group(proc)
+    """在屏蔽取消信号的保护下清理并回收全部仍登记为活跃的子进程组。"""
+    old_mask = None
+    if CANCEL_SIGNALS:
+        try:
+            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
+        except (AttributeError, OSError):
+            old_mask = None
+    try:
+        for proc in list(ACTIVE_PROCS):
+            kill_process_group(proc)
+    finally:
+        if old_mask is not None:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
 
 
 def spawn_process(argv, *, stderr=subprocess.PIPE):
