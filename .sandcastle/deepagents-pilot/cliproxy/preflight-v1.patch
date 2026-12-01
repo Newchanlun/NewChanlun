@@ -8277,7 +8277,7 @@ index cd725e8..c02be99 100644
  	if proxyURL != "" {
  		if transport := pooledProxyTransport(proxyURL, cfg, auth); transport != nil {
 diff --git a/sdk/api/handlers/handlers.go b/sdk/api/handlers/handlers.go
-index 2f1b89a..d20e37b 100644
+index 2f1b89a..6a60a14 100644
 --- a/sdk/api/handlers/handlers.go
 +++ b/sdk/api/handlers/handlers.go
 @@ -7,6 +7,7 @@ import (
@@ -8288,7 +8288,33 @@ index 2f1b89a..d20e37b 100644
  	"net"
  	"net/http"
  	"reflect"
-@@ -635,6 +636,7 @@ func (h *BaseAPIHandler) GetContextWithCancel(handler interfaces.APIHandler, c *
+@@ -483,6 +484,9 @@ type BaseAPIHandler struct {
+ 	// ModelRouterHost optionally routes matching requests to a plugin executor, the router's own
+ 	// executor, or a built-in provider before model-to-provider resolution and auth selection.
+ 	ModelRouterHost PluginModelRouterHost
++
++	pluginHostGen      uint64
++	modelRouterHostGen uint64
+ }
+ 
+ // NewBaseAPIHandlers creates a new API handlers instance.
+@@ -537,6 +541,7 @@ func (h *BaseAPIHandler) SetPluginHost(host PluginInterceptorHost) {
+ 	}
+ 	h.runtimeMu.Lock()
+ 	h.PluginHost = host
++	h.pluginHostGen++
+ 	h.runtimeMu.Unlock()
+ }
+ 
+@@ -550,6 +555,7 @@ func (h *BaseAPIHandler) SetModelRouterHost(host PluginModelRouterHost) {
+ 	}
+ 	h.runtimeMu.Lock()
+ 	h.ModelRouterHost = host
++	h.modelRouterHostGen++
+ 	h.runtimeMu.Unlock()
+ }
+ 
+@@ -635,6 +641,7 @@ func (h *BaseAPIHandler) GetContextWithCancel(handler interfaces.APIHandler, c *
  
  	if requestCtx != nil {
  		parentCtx = httptransport.InheritDecorator(parentCtx, requestCtx)
@@ -8361,18 +8387,21 @@ index dff03be..158e564 100644
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, false, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/handlers_interceptors.go b/sdk/api/handlers/handlers_interceptors.go
-index 16203c4..91da960 100644
+index 16203c4..419d52d 100644
 --- a/sdk/api/handlers/handlers_interceptors.go
 +++ b/sdk/api/handlers/handlers_interceptors.go
-@@ -2,6 +2,7 @@ package handlers
+@@ -2,8 +2,10 @@ package handlers
  
  import (
  	"encoding/json"
 +	"github.com/router-for-me/CLIProxyAPI/v8/sdk/preflightreceipt"
  	"maps"
  	"net/http"
++	"reflect"
  	"strings"
-@@ -109,20 +110,70 @@ func webSocketResponseObserversEnabled(host PluginInterceptorHost) bool {
+ 	"sync"
+ 	"time"
+@@ -109,20 +111,122 @@ func webSocketResponseObserversEnabled(host PluginInterceptorHost) bool {
  }
  
  type requestLifecycleTracker struct {
@@ -8389,36 +8418,88 @@ index 16203c4..91da960 100644
 +	preflightGuard func() bool
 +}
 +
++func sameComparableHost(a, b any) bool {
++	if a == nil && b == nil {
++		return true
++	}
++	if a == nil || b == nil {
++		return false
++	}
++	ta, tb := reflect.TypeOf(a), reflect.TypeOf(b)
++	if ta != tb || !ta.Comparable() {
++		return false
++	}
++	return a == b
++}
++
++func (h *BaseAPIHandler) snapshotPreflightPluginHosts() (PluginInterceptorHost, uint64, PluginModelRouterHost, uint64) {
++	if h == nil {
++		return nil, 0, nil, 0
++	}
++	h.runtimeMu.RLock()
++	pluginHost := h.PluginHost
++	pluginGen := h.pluginHostGen
++	routerHost := h.ModelRouterHost
++	routerGen := h.modelRouterHostGen
++	h.runtimeMu.RUnlock()
++	if isNilPluginInterceptorHost(pluginHost) {
++		pluginHost = nil
++	}
++	var resolvedRouter PluginModelRouterHost
++	if !isNilPluginModelRouterHost(routerHost) {
++		resolvedRouter = routerHost
++	} else if pluginHost != nil {
++		if r, ok := pluginHost.(PluginModelRouterHost); ok && !isNilPluginModelRouterHost(r) {
++			resolvedRouter = r
++		}
++	}
++	return pluginHost, pluginGen, resolvedRouter, routerGen
++}
++
 +func (h *BaseAPIHandler) bindPreflightPluginGuard(c *preflightreceipt.Collector) func() bool {
 +	if c == nil || h == nil {
 +		return nil
 +	}
-+	initialInterceptor := h.interceptorHost()
-+	initialRouter := h.modelRouterHost()
++	initialInterceptor, initPluginGen, initialRouter, initRouterGen := h.snapshotPreflightPluginHosts()
 +	var interceptorGuard func() bool
++	interceptorComparable := true
 +	if initialInterceptor != nil {
-+		if safe, ok := initialInterceptor.(interface{ PreflightEvidenceGuard() func() bool }); ok {
++		if !reflect.TypeOf(initialInterceptor).Comparable() {
++			interceptorComparable = false
++			c.Taint()
++		} else if safe, ok := initialInterceptor.(interface{ PreflightEvidenceGuard() func() bool }); ok {
 +			interceptorGuard = safe.PreflightEvidenceGuard()
 +		} else {
 +			c.Taint()
 +		}
-+		if interceptorGuard == nil || !interceptorGuard() {
++		if !interceptorComparable || interceptorGuard == nil || !interceptorGuard() {
 +			c.Taint()
 +		}
 +	}
 +	var routerGuard func() bool
++	routerComparable := true
 +	if initialRouter != nil {
-+		if safe, ok := initialRouter.(interface{ PreflightEvidenceGuard() func() bool }); ok {
++		if !reflect.TypeOf(initialRouter).Comparable() {
++			routerComparable = false
++			c.Taint()
++		} else if safe, ok := initialRouter.(interface{ PreflightEvidenceGuard() func() bool }); ok {
 +			routerGuard = safe.PreflightEvidenceGuard()
 +		} else {
 +			c.Taint()
 +		}
-+		if routerGuard == nil || !routerGuard() {
++		if !routerComparable || routerGuard == nil || !routerGuard() {
 +			c.Taint()
 +		}
 +	}
 +	hostGuard := func() bool {
-+		if h.interceptorHost() != initialInterceptor || h.modelRouterHost() != initialRouter {
++		if !interceptorComparable || !routerComparable {
++			return false
++		}
++		curInterceptor, curPluginGen, curRouter, curRouterGen := h.snapshotPreflightPluginHosts()
++		if curPluginGen != initPluginGen || curRouterGen != initRouterGen {
++			return false
++		}
++		if !sameComparableHost(curInterceptor, initialInterceptor) || !sameComparableHost(curRouter, initialRouter) {
 +			return false
 +		}
 +		if initialInterceptor != nil && (interceptorGuard == nil || !interceptorGuard()) {
@@ -8451,7 +8532,7 @@ index 16203c4..91da960 100644
  		completion: pluginapi.RequestCompletion{
  			RequestID:      requestID,
  			TraceID:        traceID,
-@@ -152,6 +203,13 @@ func (t *requestLifecycleTracker) complete(outcome pluginapi.RequestCompletionOu
+@@ -152,6 +256,13 @@ func (t *requestLifecycleTracker) complete(outcome pluginapi.RequestCompletionOu
  		completion.Outcome = outcome
  		completion.StatusCode = statusCode
  		completion.CompletedAt = time.Now()
@@ -8466,7 +8547,7 @@ index 16203c4..91da960 100644
  			completion.Error = err.Error()
  		}
 diff --git a/sdk/api/handlers/handlers_model_router_test.go b/sdk/api/handlers/handlers_model_router_test.go
-index 9c8d01a..910ef8d 100644
+index 9c8d01a..1b5c683 100644
 --- a/sdk/api/handlers/handlers_model_router_test.go
 +++ b/sdk/api/handlers/handlers_model_router_test.go
 @@ -2,10 +2,13 @@ package handlers
@@ -8491,7 +8572,7 @@ index 9c8d01a..910ef8d 100644
  	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
  )
  
-@@ -860,3 +864,201 @@ func TestQueryFromContextNilURLDoesNotPanic(t *testing.T) {
+@@ -860,3 +864,236 @@ func TestQueryFromContextNilURLDoesNotPanic(t *testing.T) {
  		t.Fatalf("queryFromContext() = %#v, want nil when URL is nil", got)
  	}
  }
@@ -8692,6 +8773,41 @@ index 9c8d01a..910ef8d 100644
 +	if st := preflightreceipt.SealReview(root, l3, session); st != preflightreceipt.SealRejected {
 +		t.Fatalf("SealReview after active router on receipt request = %v, want SealRejected", st)
 +	}
++
++	// Astra P2 #2 (PR #2280 R192): A non-comparable value-receiver plugin host (containing a slice
++	// field) MUST NOT panic inside bindPreflightPluginGuard; it must fail closed with 503 and taint.
++	h4 := NewBaseAPIHandlers(&sdkconfig.SDKConfig{}, nil)
++	h4.SetModelRouterHost(nonComparableValueRouterHost{tags: []string{"uncomparable"}})
++	l4 := "review-99991112-2222-4333-8444-555555555504"
++	ctx4, c4, err := preflightreceipt.BeginReview(context.Background(), root, l4, session, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	_, _, errChan4 := h4.ExecuteStreamWithAuthManager(ctx4, "openai-response", "gpt-6.2-sol", []byte(`{"model":"gpt-6.2-sol","stream":true}`), "")
++	errMsg4 := <-errChan4
++	c4.HandlerDone(false)
++	if errMsg4 == nil || errMsg4.StatusCode != http.StatusServiceUnavailable {
++		t.Fatalf("non-comparable value router host errMsg = %+v, want 503 without panic", errMsg4)
++	}
++	if st := preflightreceipt.SealReview(root, l4, session); st != preflightreceipt.SealRejected {
++		t.Fatalf("SealReview after non-comparable host = %v, want SealRejected", st)
++	}
++}
++
++type nonComparableValueRouterHost struct {
++	tags []string
++}
++
++func (nonComparableValueRouterHost) RouteModel(context.Context, pluginapi.ModelRouteRequest) (pluginapi.ModelRouteResponse, bool) {
++	return pluginapi.ModelRouteResponse{}, false
++}
++
++func (nonComparableValueRouterHost) HasModelRouters() bool {
++	return false
++}
++
++func (nonComparableValueRouterHost) PreflightEvidenceGuard() func() bool {
++	return func() bool { return true }
 +}
 diff --git a/sdk/api/handlers/handlers_routing.go b/sdk/api/handlers/handlers_routing.go
 index 671aa51..a222b56 100644
@@ -11284,10 +11400,10 @@ index 0000000..a1e9da1
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport_tls_test.go b/sdk/cliproxy/auth/preflight_transport_tls_test.go
 new file mode 100644
-index 0000000..1cd5065
+index 0000000..2860201
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport_tls_test.go
-@@ -0,0 +1,511 @@
+@@ -0,0 +1,598 @@
 +//go:build preflight_test_roots
 +
 +package auth
@@ -11564,24 +11680,38 @@ index 0000000..1cd5065
 +		t.Fatalf("ControlledTransportForProxy unexpectedly succeeded against h2-only server (proto=%d.%d)", h2OnlyResp.ProtoMajor, h2OnlyResp.ProtoMinor)
 +	}
 +
-+	// 5. Astra P1 #1 (PR #2280 R100): Production ControlledTransportForProxy HTTP/1.1 TLS MUST
-+	//    distinguish genuine TLS close_notify from raw TCP FIN at a TLS record boundary for BOTH
-+	//    Transfer-Encoding: chunked and Content-Length framing.
++	// 5. Sol P1 #2 (PR #2280 R192): Production ControlledTransportForProxy HTTP/1.1 TLS MUST
++	//    distinguish explicit HTTP/1.1 message boundaries from connection close:
++	//    - Complete Content-Length / Transfer-Encoding: chunked responses succeed immediately even
++	//      when the server closes TCP without TLS close_notify OR keeps the socket open (keep-alive),
++	//      including legacy Kimi/Claude preflight paths through ControlledTransportForProxy.
++	//    - Truncated Content-Length / chunked responses fail closed (even with close_notify).
++	//    - Close-delimited responses (no CL, no chunked TE) accept genuine TLS close_notify and
++	//      fail closed on ragged TCP FIN without TLS close_notify.
 +	for _, tc := range []struct {
 +		name        string
 +		rawPayload  string
-+		closeNotify bool
++		closeMode   string // "close_notify", "ragged_tcp", "keep_alive"
++		wantOK      bool
++		wantBody    string
 +	}{
-+		{"chunked_ragged_eof", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n", false},
-+		{"chunked_close_notify", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n", true},
-+		{"cl_ragged_eof", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello", false},
-+		{"cl_close_notify", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello", true},
++		{"chunked_ragged_eof_complete_ok", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n", "ragged_tcp", true, "hello"},
++		{"chunked_close_notify_complete_ok", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n", "close_notify", true, "hello"},
++		{"chunked_keep_alive_complete_ok", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\n\r\n5\r\nhello\r\n0\r\n\r\n", "keep_alive", true, "hello"},
++		{"chunked_truncated_fails", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n", "close_notify", false, ""},
++		{"cl_ragged_eof_complete_ok", "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello", "ragged_tcp", true, "hello"},
++		{"cl_close_notify_complete_ok", "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello", "close_notify", true, "hello"},
++		{"cl_keep_alive_complete_ok", "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 5\r\nConnection: keep-alive\r\n\r\nhello", "keep_alive", true, "hello"},
++		{"cl_truncated_fails", "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhel", "close_notify", false, ""},
++		{"close_delimited_close_notify_ok", "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\nhello", "close_notify", true, "hello"},
++		{"close_delimited_ragged_eof_fails", "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\nhello", "ragged_tcp", false, ""},
 +	} {
 +		ln, lerr := net.Listen("tcp", "127.0.0.1:0")
 +		if lerr != nil {
 +			t.Fatalf("%s listen: %v", tc.name, lerr)
 +		}
-+		go func(payload string, cleanClose bool, listener net.Listener) {
++		releaseKeepAlive := make(chan struct{})
++		go func(payload string, mode string, listener net.Listener) {
 +			defer listener.Close()
 +			rawC, aerr := listener.Accept()
 +			if aerr != nil {
@@ -11600,15 +11730,23 @@ index 0000000..1cd5065
 +				_ = rreq.Body.Close()
 +			}
 +			_, _ = io.WriteString(srvTLS, payload)
-+			if cleanClose {
++			switch mode {
++			case "close_notify":
 +				_ = srvTLS.CloseWrite()
 +				_ = srvTLS.SetReadDeadline(time.Now().Add(2 * time.Second))
 +				_, _ = io.Copy(io.Discard, srvTLS)
 +				_ = srvTLS.Close()
-+			} else {
++			case "keep_alive":
++				// Hold socket open without sending close_notify until client finishes reading.
++				select {
++				case <-releaseKeepAlive:
++				case <-time.After(3 * time.Second):
++				}
++				_ = srvTLS.Close()
++			default:
 +				_ = rawC.Close()
 +			}
-+		}(tc.rawPayload, tc.closeNotify, ln)
++		}(tc.rawPayload, tc.closeMode, ln)
 +
 +		tReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://"+ln.Addr().String()+"/v1/responses", nil)
 +		tResp, doErr := directRT.RoundTrip(tReq)
@@ -11618,14 +11756,79 @@ index 0000000..1cd5065
 +			gotBody, readErr = io.ReadAll(tResp.Body)
 +			_ = tResp.Body.Close()
 +		}
-+		if tc.closeNotify {
-+			if doErr != nil || readErr != nil || string(gotBody) != "hello" {
-+				t.Fatalf("case %s: clean TLS close_notify failed: doErr=%v readErr=%v body=%q", tc.name, doErr, readErr, string(gotBody))
++		close(releaseKeepAlive)
++		if tc.wantOK {
++			if doErr != nil || readErr != nil || string(gotBody) != tc.wantBody {
++				t.Fatalf("case %s failed: doErr=%v readErr=%v body=%q want=%q", tc.name, doErr, readErr, string(gotBody), tc.wantBody)
 +			}
 +		} else {
 +			if doErr == nil && readErr == nil {
-+				t.Fatalf("case %s: ragged TCP EOF without TLS close_notify unexpectedly succeeded (body=%q)", tc.name, string(gotBody))
++				t.Fatalf("case %s unexpectedly succeeded (body=%q)", tc.name, string(gotBody))
 +			}
++		}
++	}
++
++	// End-to-end legacy preflight (Kimi/Claude-style Content-Length + chunked over ControlledTransportForProxy)
++	// MUST publish a complete receipt even when the upstream closes TCP without TLS close_notify.
++	for _, legacyCase := range []struct {
++		name     string
++		session  string
++		provider string
++		model    string
++		payload  string
++	}{
++		{"legacy_kimi_cl_no_close_notify", "preflight-e2290001-2222-4333-8444-555555550001", "kimi", "kimi-k3.1-pro", "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}"},
++		{"legacy_claude_chunked_no_close_notify", "preflight-e2290001-2222-4333-8444-555555550002", "claude", "claude-sonnet-5-5", "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\nb\r\n{\"ok\":true}\r\n0\r\n\r\n"},
++	} {
++		ln, lerr := net.Listen("tcp", "127.0.0.1:0")
++		if lerr != nil {
++			t.Fatalf("%s listen: %v", legacyCase.name, lerr)
++		}
++		go func(payload string, listener net.Listener) {
++			defer listener.Close()
++			rawC, aerr := listener.Accept()
++			if aerr != nil {
++				return
++			}
++			srvTLS := tls.Server(rawC, &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{"http/1.1"}})
++			if herr := srvTLS.Handshake(); herr != nil {
++				_ = rawC.Close()
++				return
++			}
++			if rreq, rerr := http.ReadRequest(bufio.NewReader(srvTLS)); rerr == nil && rreq != nil && rreq.Body != nil {
++				_, _ = io.Copy(io.Discard, rreq.Body)
++				_ = rreq.Body.Close()
++			}
++			_, _ = io.WriteString(srvTLS, payload)
++			_ = rawC.Close() // TCP FIN without TLS close_notify
++		}(legacyCase.payload, ln)
++
++		recRoot := filepath.Join(t.TempDir(), "legacy-controlled-"+legacyCase.name)
++		ctx, col, err := preflightreceipt.Begin(context.Background(), recRoot, legacyCase.session)
++		if err != nil {
++			t.Fatalf("%s Begin: %v", legacyCase.name, err)
++		}
++		ctx, lease, err := col.Start(ctx, legacyCase.provider, legacyCase.model)
++		if err != nil {
++			t.Fatalf("%s Start: %v", legacyCase.name, err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: directRT})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+ln.Addr().String()+"/v1/responses", strings.NewReader(`{}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("%s Do err: %v", legacyCase.name, err)
++		}
++		body, rerr := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		if rerr != nil || string(body) != `{"ok":true}` {
++			t.Fatalf("%s ReadAll = (%q, %v), want ({\"ok\":true}, nil)", legacyCase.name, string(body), rerr)
++		}
++		lease.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++		rawReceipt, rStatErr := os.ReadFile(filepath.Join(recRoot, legacyCase.session, "receipt.json"))
++		if rStatErr != nil || !strings.Contains(string(rawReceipt), `"complete":true`) {
++			t.Fatalf("%s missing complete receipt: err=%v body=%s", legacyCase.name, rStatErr, string(rawReceipt))
 +		}
 +	}
 +}
@@ -11965,10 +12168,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..2528951
+index 0000000..599eff2
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,1215 @@
+@@ -0,0 +1,1220 @@
 +package preflightreceipt
 +
 +import (
@@ -12005,6 +12208,27 @@ index 0000000..2528951
 +	default:
 +		return false
 +	}
++}
++
++// asciiLowerToken validates every byte of s as an RFC 9110 ASCII token character BEFORE
++// ASCII case folding so non-ASCII Unicode characters (e.g. U+212A Kelvin sign 'K') can
++// never fold onto ASCII transfer coding names like "chunked".
++func asciiLowerToken(s string) (string, bool) {
++	if len(s) == 0 {
++		return "", false
++	}
++	buf := make([]byte, len(s))
++	for i := 0; i < len(s); i++ {
++		b := s[i]
++		if !isRFC9110TokenChar(b) {
++			return "", false
++		}
++		if b >= 'A' && b <= 'Z' {
++			b += 'a' - 'A'
++		}
++		buf[i] = b
++	}
++	return string(buf), true
 +}
 +
 +func isValidHTTP1HeaderValueBytes(v []byte) bool {
@@ -12481,8 +12705,8 @@ index 0000000..2528951
 +		var codings []string
 +		for _, raw := range teVals {
 +			for _, tok := range strings.Split(raw, ",") {
-+				c := strings.ToLower(strings.Trim(tok, " \t"))
-+				if c == "" {
++				c, validTok := asciiLowerToken(strings.Trim(tok, " \t"))
++				if !validTok {
 +					return 0, false, -1, 0, false
 +				}
 +				codings = append(codings, c)
@@ -12604,9 +12828,6 @@ index 0000000..2528951
 +	fixedLen        bool
 +	fixedRem        int64
 +	fixedDone       bool
-+	heldLastByte    byte
-+	hasHeldLastByte bool
-+	heldFinalCRLF   bool
 +	trailerBytes    int
 +	trailerCount    int
 +	failed          error
@@ -12680,7 +12901,9 @@ index 0000000..2528951
 +		name := string(line[:colon])
 +		if code == 304 && strings.EqualFold(name, "Transfer-Encoding") {
 +			for _, tok := range strings.Split(string(line[colon+1:]), ",") {
-+				teCodings = append(teCodings, strings.ToLower(strings.Trim(tok, " \t")))
++				if c, okTok := asciiLowerToken(strings.Trim(tok, " \t")); okTok {
++					teCodings = append(teCodings, c)
++				}
 +			}
 +		} else if strings.EqualFold(name, "Content-Length") {
 +			clLines++
@@ -12790,14 +13013,12 @@ index 0000000..2528951
 +						return c.processChunkedBody()
 +					}
 +					if !isChunked && (code == 204 || code == 205 || code == 304 || contentLength == 0) {
-+						// Zero-body single-response message: hold the final header CRLF until clean
-+						// connection io.EOF so trailing smuggled bytes cannot slip past net/http.
-+						// Normalize validated 304 multi-coding TE metadata and identical comma-separated
-+						// Content-Length headers for Go's net/http parser while keeping all wire checks
-+						// and zero-body EOF enforcement intact on the raw socket.
-+						hdrOut := normalizeValidatedHTTP1Headers(block, c.rawBuf[:j-1], code, false)
++						// Zero-body response: RFC 9112 §6.3 explicitly terminates the message at
++						// the end of headers. Normalize validated 304 multi-coding TE metadata and
++						// identical comma-separated Content-Length headers for Go's net/http parser
++						// and still fail closed if any trailing bytes already arrived in rem.
++						hdrOut := normalizeValidatedHTTP1Headers(block, c.rawBuf[:j+1], code, true)
 +						c.ready = append(c.ready, hdrOut...)
-+						c.heldFinalCRLF = true
 +						c.fixedLen = true
 +						c.fixedRem = 0
 +						c.fixedDone = true
@@ -12995,10 +13216,11 @@ index 0000000..2528951
 +			}
 +			line := c.rawBuf[:lf-1]
 +			if len(line) == 0 {
-+				// Hold the final trailer-terminating CRLF until the single-response connection
-+				// reaches clean io.EOF so smuggled trailing bytes arriving in a later TCP segment
-+				// are always caught before net/http can observe response EOF.
-+				c.heldFinalCRLF = true
++				// RFC 9112 §7.1: terminating 0-chunk + trailers + empty CRLF completes the
++				// HTTP/1.1 chunked message explicitly; deliver immediately without blocking
++				// on TCP FIN / TLS close_notify (while still rejecting any trailing bytes in
++				// rawBuf in the loop iteration below).
++				c.ready = append(c.ready, '\r', '\n')
 +				c.rawBuf = append(c.rawBuf[:0], c.rawBuf[lf+1:]...)
 +				c.chunkState = chunkStateDone
 +				continue
@@ -13029,14 +13251,9 @@ index 0000000..2528951
 +		return c.failClosed()
 +	}
 +	if int64(len(c.rawBuf)) == c.fixedRem {
-+		// Forward all bytes except the final byte; hold that final byte until clean connection
-+		// io.EOF confirms zero trailing bytes regardless of TCP segmentation.
-+		n := len(c.rawBuf)
-+		if n > 1 {
-+			c.ready = append(c.ready, c.rawBuf[:n-1]...)
-+		}
-+		c.heldLastByte = c.rawBuf[n-1]
-+		c.hasHeldLastByte = true
++		// RFC 9112 §6.3: exact Content-Length bytes received completes the HTTP/1.1 message
++		// explicitly; deliver immediately without waiting for TCP FIN / TLS close_notify.
++		c.ready = append(c.ready, c.rawBuf...)
 +		c.rawBuf = c.rawBuf[:0]
 +		c.fixedRem = 0
 +		c.fixedDone = true
@@ -13052,17 +13269,10 @@ index 0000000..2528951
 +	return errors.Is(err, io.EOF) && c.rawTLSEOF != nil && c.rawTLSEOF.Load()
 +}
 +
-+func (c *strictHTTP1FramingConn) releaseHeldTailOnEOF(err error) error {
-+	if c.isRaggedTLSEOF(err) {
-+		return c.failClosed()
-+	}
++func (c *strictHTTP1FramingConn) checkCompleteOnEOF(err error) error {
 +	if c.chunked {
 +		if c.chunkState != chunkStateDone || !errors.Is(err, io.EOF) {
 +			return c.failClosed()
-+		}
-+		if c.heldFinalCRLF {
-+			c.ready = append(c.ready, '\r', '\n')
-+			c.heldFinalCRLF = false
 +		}
 +		return nil
 +	}
@@ -13070,15 +13280,13 @@ index 0000000..2528951
 +		if !c.fixedDone || !errors.Is(err, io.EOF) {
 +			return c.failClosed()
 +		}
-+		if c.heldFinalCRLF {
-+			c.ready = append(c.ready, '\r', '\n')
-+			c.heldFinalCRLF = false
-+		}
-+		if c.hasHeldLastByte {
-+			c.ready = append(c.ready, c.heldLastByte)
-+			c.hasHeldLastByte = false
-+		}
 +		return nil
++	}
++	// Close-delimited HTTP/1.x body (no Content-Length, no Transfer-Encoding: chunked):
++	// connection close IS the HTTP message boundary, so ragged TCP FIN without TLS
++	// close_notify MUST fail closed.
++	if c.isRaggedTLSEOF(err) {
++		return c.failClosed()
 +	}
 +	return nil
 +}
@@ -13103,7 +13311,7 @@ index 0000000..2528951
 +	if c.done && !c.chunked && !c.fixedLen {
 +		n, err := c.Conn.Read(p)
 +		if c.isRaggedTLSEOF(err) {
-+			return n, c.failClosed()
++			return 0, c.failClosed()
 +		}
 +		return n, err
 +	}
@@ -13137,7 +13345,7 @@ index 0000000..2528951
 +							return 0, c.failClosed()
 +						}
 +						if c.chunked || c.fixedLen {
-+							if rerr := c.releaseHeldTailOnEOF(err); rerr != nil {
++							if rerr := c.checkCompleteOnEOF(err); rerr != nil {
 +								return 0, rerr
 +							}
 +						} else if c.isRaggedTLSEOF(err) {
@@ -13163,7 +13371,7 @@ index 0000000..2528951
 +				return 0, c.failClosed()
 +			}
 +			if c.chunked || c.fixedLen {
-+				if rerr := c.releaseHeldTailOnEOF(err); rerr != nil {
++				if rerr := c.checkCompleteOnEOF(err); rerr != nil {
 +					return 0, rerr
 +				}
 +				if len(c.ready) > 0 {
@@ -13185,10 +13393,10 @@ index 0000000..2528951
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..8722caf 100644
+index e69de29..c960238 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20875 @@
+@@ -0,0 +1,20925 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -26778,7 +26986,7 @@ index e69de29..8722caf 100644
 +	}
 +	// Recover any previously quarantined .staging/reclaim-* dirs whose fsync failed transiently
 +	// before counting active entries, so freed bindings/FDs are reclaimed even if <root> is empty.
-+	sweepOrphanStagingInRootWithMode(rootLease.dir, root, false, true)
++	sweepOrphanStagingInRootWithMode(rootLease.dir, root, excludeLaunch, false, true)
 +	bState := bucketStateFor(true)
 +	bState.mu.Lock()
 +	_, names, truncated, err := countRootBucketEntriesStatus(rootLease.dir, true)
@@ -27789,7 +27997,10 @@ index e69de29..8722caf 100644
 +// BEFORE routing or model normalization. Every outbound request and upstream response for this launch
 +// must match that exact requested model; any violation aborts before upstream and taints the launch.
 +func BeginReview(ctx context.Context, root, launch, session, requestedModel string) (context.Context, *Collector, error) {
-+	res, err := ReserveReview(root, launch)
++	if ctx == nil {
++		ctx = context.Background()
++	}
++	res, err := ReserveReviewContext(ctx, root, launch, 0)
 +	if err != nil {
 +		return ctx, nil, ErrUnavailable
 +	}
@@ -29842,7 +30053,7 @@ index e69de29..8722caf 100644
 +	return cleanOrphanReclaimDirWithHook(stagingRoot, name, subRoot, subDev, subIno, hasSubID, signedOwner, nil)
 +}
 +
-+func cleanOrphanReclaimDirWithHook(stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool, releaseBindings func() bool) bool {
++func cleanOrphanReclaimDirWithHook(stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool, releaseBindings func(owner string) bool) bool {
 +	if !signedOwner {
 +		return false
 +	}
@@ -29852,8 +30063,12 @@ index e69de29..8722caf 100644
 +	}
 +	if len(children) == 0 {
 +		// Never delete an unverified/foreign empty directory; reclaim empty dirs ONLY when
-+		// cryptographically authenticated by this root's producer staging key.
++		// cryptographically authenticated by this root's producer staging key AND all matching
++		// inode-pinned bindings are released.
 +		if !signedOwner {
++			return false
++		}
++		if releaseBindings != nil && !releaseBindings("") {
 +			return false
 +		}
 +		return removeVerifiedEmptyStagingSubdir(stagingRoot, name, subRoot, subDev, subIno, hasSubID)
@@ -29999,18 +30214,16 @@ index e69de29..8722caf 100644
 +				return false
 +			}
 +		}
-+		// Release matching inode-pinned bindings/FDs AFTER verifying all inner files and BOTH
-+		// directory fsyncs, yet BEFORE deleting inner files or closing subRoot/unlinking name.
-+		// If a concurrent repeat seal still holds activeSealingKeys or reviewMu cannot be acquired,
-+		// abort immediately leaving the quarantined dir intact in .staging so a subsequent sweep retries.
-+		if releaseBindings != nil && !releaseBindings() {
++		// Release matching launch/inode-pinned bindings and FDs AFTER verifying all inner files
++		// and BOTH directory fsyncs, yet BEFORE deleting inner files or closing subRoot/unlinking
++		// name. If the matching launch (sealed or unsealed) is busy or reviewMu cannot be acquired,
++		// abort immediately leaving the quarantined dir intact in .staging so a later sweep retries.
++		if releaseBindings != nil && !releaseBindings(commonOwner) {
 +			return false
 +		}
 +		if !removeVerifiedChildrenInSafeOrder(subRoot, verified) {
 +			return false
 +		}
-+	} else if releaseBindings != nil && !releaseBindings() {
-+		return false
 +	}
 +	_ = subRoot.Close()
 +	curFI, curErr := stagingRoot.Lstat(name)
@@ -30023,7 +30236,7 @@ index e69de29..8722caf 100644
 +	return stagingRoot.Remove(name) == nil
 +}
 +
-+func releaseQuarantinedBindingsByInode(root string, rootDev, rootIno, subDev, subIno uint64, hasSubID, canBlockReviewMu bool) bool {
++func releaseQuarantinedBindingsByInode(root, owner, excludeLaunch string, rootDev, rootIno, subDev, subIno uint64, hasSubID, canBlockReviewMu bool) bool {
 +	if !hasSubID || (rootDev == 0 && rootIno == 0) {
 +		return true
 +	}
@@ -30032,6 +30245,10 @@ index e69de29..8722caf 100644
 +		return true
 +	}
 +	prefix := cleanRoot + "\x00"
++	excludeKey := ""
++	if excludeLaunch != "" {
++		excludeKey = prefix + excludeLaunch
++	}
 +	var fdsToClose []*os.File
 +	seenFD := make(map[*os.File]struct{})
 +	addFD := func(fd *os.File) {
@@ -30045,10 +30262,63 @@ index e69de29..8722caf 100644
 +		fdsToClose = append(fdsToClose, fd)
 +	}
 +	releaseLocked := func() bool {
++		isBusyEntry := func(ent *reviewEntry) bool {
++			return ent.inFlight > 0 || ent.sealing ||
++				ent.failurePersistQueued || ent.failurePersistRunning ||
++				ent.hasUnpersistedTaint()
++		}
++		// Fast exact path: when inner verified files identified the exact launch owner, check ONLY
++		// that launch key (sealedBindings AND unsealed reviewLedger) so a busy matching launch
++		// (pending, inFlight, sealing, failurePersist*, finalize*, or unpersisted taint) ALWAYS
++		// defers removal without skipping, while unrelated active launches never interfere.
++		if owner != "" {
++			targetKey := prefix + owner
++			if targetKey == excludeKey || pendingReviewLaunches[targetKey] != nil || activeSealingKeys[targetKey] > 0 || reclaimingKeys[targetKey] {
++				return false
++			}
++			ent := reviewLedger[targetKey]
++			if ent != nil {
++				if isBusyEntry(ent) {
++					return false
++				}
++				if !ent.mu.TryLock() {
++					return false
++				}
++				if ent.tainted && !ent.taintedPersisted {
++					ent.mu.Unlock()
++					return false
++				}
++				if ent.hasBoundDirID && ent.boundRootDev == rootDev && ent.boundRootIno == rootIno && ent.boundDirDev == subDev && ent.boundDirIno == subIno {
++					delete(reviewLedger, targetKey)
++					syncActiveCancelKeyLocked(targetKey)
++					addFD(ent.boundDirFD)
++					ent.boundDirFD = nil
++				}
++				ent.mu.Unlock()
++			}
++			if b, hasB := sealedBindings[targetKey]; hasB && b.rootDev == rootDev && b.rootIno == rootIno && b.hasDirID && b.dirDev == subDev && b.dirIno == subIno {
++				addFD(b.dirFD)
++				delete(sealedBindings, targetKey)
++			}
++			return true
++		}
++
++		// Empty quarantined dir fallback (crash after child deletion): check every entry under
++		// cleanRoot except excludeLaunch (which is creating a brand-new dir). Hold TryLock'd
++		// entry mutexes across Phase 1->2 so release is atomic with zero partial release.
 +		var matchedBindings []string
-+		var matchedLedger []string
++		type matchedLedgerItem struct {
++			key string
++			ent *reviewEntry
++		}
++		var matchedLedger []matchedLedgerItem
++		defer func() {
++			for _, item := range matchedLedger {
++				item.ent.mu.Unlock()
++			}
++		}()
 +		for k, b := range sealedBindings {
-+			if !strings.HasPrefix(k, prefix) {
++			if !strings.HasPrefix(k, prefix) || k == excludeKey {
 +				continue
 +			}
 +			if !(b.rootDev == rootDev && b.rootIno == rootIno && b.hasDirID && b.dirDev == subDev && b.dirIno == subIno) {
@@ -30057,52 +30327,35 @@ index e69de29..8722caf 100644
 +			if pendingReviewLaunches[k] != nil || activeSealingKeys[k] > 0 || reclaimingKeys[k] {
 +				return false
 +			}
-+			if ent := reviewLedger[k]; ent != nil {
-+				if ent.inFlight > 0 || ent.sealing || ent.failurePersistQueued || ent.failurePersistRunning || ent.hasUnpersistedTaint() {
-+					return false
-+				}
++			if ent := reviewLedger[k]; ent != nil && isBusyEntry(ent) {
++				return false
 +			}
 +			matchedBindings = append(matchedBindings, k)
 +		}
 +		for k, ent := range reviewLedger {
-+			if ent == nil || !strings.HasPrefix(k, prefix) {
-+				continue
-+			}
-+			if pendingReviewLaunches[k] != nil || ent.inFlight > 0 || ent.failurePersistQueued || ent.failurePersistRunning || ent.hasUnpersistedTaint() {
++			if ent == nil || !strings.HasPrefix(k, prefix) || k == excludeKey {
 +				continue
 +			}
 +			if !ent.mu.TryLock() {
-+				if activeSealingKeys[k] > 0 || reclaimingKeys[k] || ent.sealing {
-+					return false
-+				}
-+				continue
++				return false
 +			}
 +			matches := ent.hasBoundDirID && ent.boundRootDev == rootDev && ent.boundRootIno == rootIno && ent.boundDirDev == subDev && ent.boundDirIno == subIno
-+			ent.mu.Unlock()
 +			if !matches {
++				ent.mu.Unlock()
 +				continue
 +			}
-+			if activeSealingKeys[k] > 0 || reclaimingKeys[k] || ent.sealing {
++			if pendingReviewLaunches[k] != nil || activeSealingKeys[k] > 0 || reclaimingKeys[k] ||
++				isBusyEntry(ent) || (ent.tainted && !ent.taintedPersisted) {
++				ent.mu.Unlock()
 +				return false
 +			}
-+			matchedLedger = append(matchedLedger, k)
++			matchedLedger = append(matchedLedger, matchedLedgerItem{key: k, ent: ent})
 +		}
-+		// Phase 2: no matched binding/entry is busy; release atomically under reviewMu.
-+		for _, k := range matchedLedger {
-+			ent := reviewLedger[k]
-+			if ent == nil {
-+				continue
-+			}
-+			if !ent.mu.TryLock() {
-+				return false
-+			}
-+			if ent.hasBoundDirID && ent.boundRootDev == rootDev && ent.boundRootIno == rootIno && ent.boundDirDev == subDev && ent.boundDirIno == subIno {
-+				delete(reviewLedger, k)
-+				syncActiveCancelKeyLocked(k)
-+				addFD(ent.boundDirFD)
-+				ent.boundDirFD = nil
-+			}
-+			ent.mu.Unlock()
++		for _, item := range matchedLedger {
++			delete(reviewLedger, item.key)
++			syncActiveCancelKeyLocked(item.key)
++			addFD(item.ent.boundDirFD)
++			item.ent.boundDirFD = nil
 +		}
 +		for _, k := range matchedBindings {
 +			if b, ok := sealedBindings[k]; ok && b.rootDev == rootDev && b.rootIno == rootIno && b.hasDirID && b.dirDev == subDev && b.dirIno == subIno {
@@ -30147,10 +30400,10 @@ index e69de29..8722caf 100644
 +)
 +
 +func sweepOrphanStagingDir(rootHandle, stagingRoot *os.Root, root string, stagingDev, stagingIno uint64, hasStagingID, forceAllInactive bool) int {
-+	return sweepOrphanStagingDirWithMode(rootHandle, stagingRoot, root, stagingDev, stagingIno, hasStagingID, forceAllInactive, false)
++	return sweepOrphanStagingDirWithMode(rootHandle, stagingRoot, root, "", stagingDev, stagingIno, hasStagingID, forceAllInactive, false)
 +}
 +
-+func sweepOrphanStagingDirWithMode(rootHandle, stagingRoot *os.Root, root string, stagingDev, stagingIno uint64, hasStagingID, forceAllInactive, canBlockReviewMu bool) int {
++func sweepOrphanStagingDirWithMode(rootHandle, stagingRoot *os.Root, root, excludeLaunch string, stagingDev, stagingIno uint64, hasStagingID, forceAllInactive, canBlockReviewMu bool) int {
 +	if stagingRoot == nil {
 +		return 0
 +	}
@@ -30370,8 +30623,8 @@ index e69de29..8722caf 100644
 +				_ = subRoot.Close()
 +				continue
 +			}
-+			releaseHook := func() bool {
-+				return releaseQuarantinedBindingsByInode(root, rootDev, rootIno, subDev, subIno, hasSubID, canBlockReviewMu)
++			releaseHook := func(owner string) bool {
++				return releaseQuarantinedBindingsByInode(root, owner, excludeLaunch, rootDev, rootIno, subDev, subIno, hasSubID, canBlockReviewMu)
 +			}
 +			if cleanOrphanReclaimDirWithHook(stagingRoot, name, subRoot, subDev, subIno, hasSubID, true, releaseHook) {
 +				removed++
@@ -30387,10 +30640,10 @@ index e69de29..8722caf 100644
 +}
 +
 +func sweepOrphanStagingInRoot(rootHandle *os.Root, root string, forceAllInactive bool) int {
-+	return sweepOrphanStagingInRootWithMode(rootHandle, root, forceAllInactive, false)
++	return sweepOrphanStagingInRootWithMode(rootHandle, root, "", forceAllInactive, false)
 +}
 +
-+func sweepOrphanStagingInRootWithMode(rootHandle *os.Root, root string, forceAllInactive, canBlockReviewMu bool) int {
++func sweepOrphanStagingInRootWithMode(rootHandle *os.Root, root, excludeLaunch string, forceAllInactive, canBlockReviewMu bool) int {
 +	if rootHandle == nil {
 +		return 0
 +	}
@@ -30400,7 +30653,7 @@ index e69de29..8722caf 100644
 +	}
 +	defer stagingRoot.Close()
 +	stagingDev, stagingIno, hasStagingID := statDevIno(stagingFI)
-+	return sweepOrphanStagingDirWithMode(rootHandle, stagingRoot, root, stagingDev, stagingIno, hasStagingID, forceAllInactive, canBlockReviewMu)
++	return sweepOrphanStagingDirWithMode(rootHandle, stagingRoot, root, excludeLaunch, stagingDev, stagingIno, hasStagingID, forceAllInactive, canBlockReviewMu)
 +}
 +
 +func ensureStagingDir(rootHandle *os.Root, root string) (*os.Root, error) {
@@ -31528,7 +31781,7 @@ index e69de29..8722caf 100644
 +	if diskNeed > 0 || fdNeed > 0 {
 +		snapshotNames := names
 +		bState.mu.Unlock()
-+		sweepOrphanStagingInRootWithMode(rootHandle, root, false, false)
++		sweepOrphanStagingInRootWithMode(rootHandle, root, name, false, false)
 +		reclaimBucketWithBatches(rootHandle, root, snapshotNames, reviewBucket, diskNeed, fdNeed, bState)
 +		bState.mu.Lock()
 +		_, statErr3 := rootHandle.Lstat(name)
@@ -32616,9 +32869,14 @@ index e69de29..8722caf 100644
 +			if resp.StatusCode == http.StatusNotModified {
 +				var normTE []string
 +				for _, te := range resp.TransferEncoding {
-+					normTE = append(normTE, strings.ToLower(strings.Trim(te, " \t")))
++					tok, validTok := asciiLowerToken(strings.Trim(te, " \t"))
++					if !validTok {
++						framingInvalid = true
++						break
++					}
++					normTE = append(normTE, tok)
 +				}
-+				if !isValid304TransferCodings(normTE) {
++				if !framingInvalid && !isValid304TransferCodings(normTE) {
 +					framingInvalid = true
 +				}
 +			} else {
@@ -32629,8 +32887,8 @@ index e69de29..8722caf 100644
 +			var rawTECodings []string
 +			for _, hdr := range resp.Header.Values("Transfer-Encoding") {
 +				for _, tok := range strings.Split(hdr, ",") {
-+					c := strings.ToLower(strings.Trim(tok, " \t"))
-+					if c == "" {
++					c, validTok := asciiLowerToken(strings.Trim(tok, " \t"))
++					if !validTok {
 +						framingInvalid = true
 +						break
 +					}
@@ -34065,10 +34323,10 @@ index e69de29..8722caf 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..a93e451 100644
+index e69de29..cd22a9f 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,29054 @@
+@@ -0,0 +1,29300 @@
 +package preflightreceipt
 +
 +import (
@@ -53351,10 +53609,11 @@ index e69de29..a93e451 100644
 +		}
 +	}
 +
-+	// 4. Astra P1 #1 (PR #2280 R98): Trailing bytes after chunked 0\r\n\r\n MUST fail closed
-+	//    with ErrHTTP1FramingViolation even when they arrive in a SEPARATE later TCP segment
-+	//    (independent of Read boundaries), while a clean delayed FIN succeeds.
-+	sendSegmentedChunked := func(seg1, seg2 string) (string, error) {
++	// 4. PR #2280 R98 + R192 (RFC 9112 §7.1): Complete chunked responses MUST deliver immediately
++	//    upon 0\r\n\r\n even if the upstream server keeps the TCP connection open (keep-alive),
++	//    while trailing bytes arriving with the final chunk fail closed with ErrHTTP1FramingViolation
++	//    and truncated chunked bodies fail closed before sealing.
++	sendChunkedFramed := func(payload string, keepOpen time.Duration) (string, time.Duration, error) {
 +		ln, err := net.Listen("tcp", "127.0.0.1:0")
 +		if err != nil {
 +			t.Fatal(err)
@@ -53368,10 +53627,9 @@ index e69de29..a93e451 100644
 +			defer conn.Close()
 +			buf := make([]byte, 2048)
 +			_, _ = conn.Read(buf)
-+			_, _ = io.WriteString(conn, seg1)
-+			time.Sleep(40 * time.Millisecond)
-+			if seg2 != "" {
-+				_, _ = io.WriteString(conn, seg2)
++			_, _ = io.WriteString(conn, payload)
++			if keepOpen > 0 {
++				time.Sleep(keepOpen)
 +			}
 +		}()
 +		dialer := &net.Dialer{Timeout: 5 * time.Second}
@@ -53385,27 +53643,32 @@ index e69de29..a93e451 100644
 +				return NewStrictHTTP1FramingConn(c), nil
 +			},
 +		}
++		start := time.Now()
 +		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+ln.Addr().String()+"/v1/responses", nil)
 +		resp, err := tr.RoundTrip(req)
 +		if err != nil {
-+			return "", err
++			return "", time.Since(start), err
 +		}
 +		defer resp.Body.Close()
 +		b, rerr := io.ReadAll(resp.Body)
-+		return string(b), rerr
++		return string(b), time.Since(start), rerr
 +	}
 +	segHead := "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"
-+	if body, err := sendSegmentedChunked(segHead, "SMUGGLED"); err == nil {
-+		t.Fatalf("segmented trailing bytes after 0\\r\\n\\r\\n unexpectedly succeeded: body=%q", body)
++	if body, _, err := sendChunkedFramed(segHead+"SMUGGLED", 0); err == nil {
++		t.Fatalf("same-read trailing bytes after 0\\r\\n\\r\\n unexpectedly succeeded: body=%q", body)
 +	}
-+	if body, err := sendSegmentedChunked(segHead, ""); err != nil || body != "hello" {
-+		t.Fatalf("segmented clean FIN after 0\\r\\n\\r\\n = (%q, %v), want (\"hello\", nil)", body, err)
++	if body, _, err := sendChunkedFramed("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n", 0); err == nil {
++		t.Fatalf("truncated chunked body without 0\\r\\n\\r\\n unexpectedly succeeded: body=%q", body)
 +	}
-+	// End-to-end formal review taint proof for segmented trailing bytes after chunked 0\r\n\r\n.
-+	runSegmentedFormal := func(name, seg2 string) SealStatus {
++	if body, elapsed, err := sendChunkedFramed(segHead, 1500*time.Millisecond); err != nil || body != "hello" || elapsed >= 800*time.Millisecond {
++		t.Fatalf("keep-alive complete chunked response = (%q, %v, %v), want (\"hello\", <800ms, nil)", body, elapsed, err)
++	}
++	// End-to-end formal review proof: same-read trailing bytes fail closed & SealRejected;
++	// clean keep-alive response completes immediately & SealOK without waiting for server close.
++	runChunkedFormal := func(name, tail string, keepOpen time.Duration) (SealStatus, time.Duration) {
 +		t.Helper()
 +		sseChunk := fmt.Sprintf("%x\r\n%s\r\n0\r\n\r\n", len(cleanSSE), cleanSSE)
-+		seg1 := "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n" + sseChunk
++		rawResp := "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n" + sseChunk + tail
 +		ln, err := net.Listen("tcp", "127.0.0.1:0")
 +		if err != nil {
 +			t.Fatal(err)
@@ -53419,10 +53682,9 @@ index e69de29..a93e451 100644
 +			defer conn.Close()
 +			buf := make([]byte, 2048)
 +			_, _ = conn.Read(buf)
-+			_, _ = io.WriteString(conn, seg1)
-+			time.Sleep(40 * time.Millisecond)
-+			if seg2 != "" {
-+				_, _ = io.WriteString(conn, seg2)
++			_, _ = io.WriteString(conn, rawResp)
++			if keepOpen > 0 {
++				time.Sleep(keepOpen)
 +			}
 +		}()
 +		dialer := &net.Dialer{Timeout: 5 * time.Second}
@@ -53456,29 +53718,31 @@ index e69de29..a93e451 100644
 +				return resp, rerr
 +			}),
 +		})
++		start := time.Now()
 +		reqSeg, _ := http.NewRequestWithContext(ctxSeg, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
 +		respSeg, doErr := clSeg.Do(reqSeg)
 +		if doErr != nil {
 +			exSeg.End()
 +			colSeg.Complete(false)
 +			colSeg.HandlerDone(false)
-+			return SealReview(rootSeg, launchSeg, sessSeg)
++			return SealReview(rootSeg, launchSeg, sessSeg), time.Since(start)
 +		}
 +		rawSeg, readErr := io.ReadAll(respSeg.Body)
 +		_ = respSeg.Body.Close()
++		elapsed := time.Since(start)
 +		if len(rawSeg) > 0 {
 +			observeStrictSSEForTest(colSeg, rawSeg)
 +		}
 +		exSeg.End()
 +		colSeg.Complete(readErr == nil)
 +		colSeg.HandlerDone(readErr == nil)
-+		return SealReview(rootSeg, launchSeg, sessSeg)
++		return SealReview(rootSeg, launchSeg, sessSeg), elapsed
 +	}
-+	if st := runSegmentedFormal("smuggle", "SMUGGLED"); st != SealRejected {
-+		t.Fatalf("formal review with segmented trailing bytes after chunked 0\\r\\n\\r\\n = %v, want SealRejected", st)
++	if st, _ := runChunkedFormal("smuggle", "SMUGGLED", 0); st != SealRejected {
++		t.Fatalf("formal review with same-read trailing bytes after chunked 0\\r\\n\\r\\n = %v, want SealRejected", st)
 +	}
-+	if st := runSegmentedFormal("clean_fin", ""); st != SealOK {
-+		t.Fatalf("formal review with segmented clean FIN after chunked 0\\r\\n\\r\\n = %v, want SealOK", st)
++	if st, elapsed := runChunkedFormal("keep_alive", "", 1500*time.Millisecond); st != SealOK || elapsed >= 800*time.Millisecond {
++		t.Fatalf("formal review with keep-alive after chunked 0\\r\\n\\r\\n = (%v, %v), want (SealOK, <800ms)", st, elapsed)
 +	}
 +
 +	// 5. Sol P2 #2 (PR #2280 R99): Unkeyed code_interpreter_call (no item.id, no output_index)
@@ -53530,34 +53794,32 @@ index e69de29..a93e451 100644
 +		}
 +	}
 +
-+	// 7. Sol P1 #1 + Astra P1 #2 (PR #2280 R99): Fixed Content-Length responses MUST also verify
-+	//    clean connection io.EOF with zero trailing bytes across both single-packet and segmented
-+	//    arrivals (both Content-Length > 0 and Content-Length == 0).
-+	clSeg1 := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")
-+	if body, err := sendSegmentedChunked(clSeg1+"SMUGGLED", ""); !errors.Is(err, ErrHTTP1FramingViolation) {
++	// 7. PR #2280 R99 + R192 (RFC 9112 §6.3): Fixed Content-Length responses (>0 and ==0)
++	//    MUST reject same-read trailing bytes and truncated bodies with ErrHTTP1FramingViolation,
++	//    while delivering complete responses immediately without hanging on keep-alive servers.
++	clSeg1 := "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello"
++	if body, _, err := sendChunkedFramed(clSeg1+"SMUGGLED", 0); !errors.Is(err, ErrHTTP1FramingViolation) {
 +		t.Fatalf("fixed CL same-packet trailing bytes = (%q, %v), want ErrHTTP1FramingViolation", body, err)
 +	}
-+	if body, err := sendSegmentedChunked(clSeg1, "SMUGGLED"); !errors.Is(err, ErrHTTP1FramingViolation) {
-+		t.Fatalf("fixed CL segmented trailing bytes = (%q, %v), want ErrHTTP1FramingViolation", body, err)
++	if body, _, err := sendChunkedFramed("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhel", 0); err == nil {
++		t.Fatalf("fixed CL truncated body unexpectedly succeeded: body=%q", body)
 +	}
-+	if body, err := sendSegmentedChunked(clSeg1, ""); err != nil || body != "hello" {
-+		t.Fatalf("fixed CL segmented clean FIN = (%q, %v), want (\"hello\", nil)", body, err)
++	if body, elapsed, err := sendChunkedFramed(clSeg1, 1500*time.Millisecond); err != nil || body != "hello" || elapsed >= 800*time.Millisecond {
++		t.Fatalf("fixed CL keep-alive complete = (%q, %v, %v), want (\"hello\", <800ms, nil)", body, elapsed, err)
 +	}
 +	clZero := "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"
-+	if body, err := sendSegmentedChunked(clZero+"EXTRA", ""); !errors.Is(err, ErrHTTP1FramingViolation) {
++	if body, _, err := sendChunkedFramed(clZero+"EXTRA", 0); !errors.Is(err, ErrHTTP1FramingViolation) {
 +		t.Fatalf("fixed CL=0 same-packet trailing bytes = (%q, %v), want ErrHTTP1FramingViolation", body, err)
 +	}
-+	if body, err := sendSegmentedChunked(clZero, "EXTRA"); !errors.Is(err, ErrHTTP1FramingViolation) {
-+		t.Fatalf("fixed CL=0 segmented trailing bytes = (%q, %v), want ErrHTTP1FramingViolation", body, err)
-+	}
-+	if body, err := sendSegmentedChunked(clZero, ""); err != nil || body != "" {
-+		t.Fatalf("fixed CL=0 segmented clean FIN = (%q, %v), want (\"\", nil)", body, err)
++	if body, elapsed, err := sendChunkedFramed(clZero, 1500*time.Millisecond); err != nil || body != "" || elapsed >= 800*time.Millisecond {
++		t.Fatalf("fixed CL=0 keep-alive complete = (%q, %v, %v), want (\"\", <800ms, nil)", body, elapsed, err)
 +	}
 +
-+	// End-to-end formal review taint proof for fixed Content-Length with segmented trailing bytes.
-+	runSegmentedFixedFormal := func(name, seg2 string, samePacket bool) SealStatus {
++	// End-to-end formal review proof for fixed Content-Length: same-packet smuggle & truncation fail
++	// closed (SealRejected); complete response on keep-alive delivers immediately & SealOK.
++	runFixedFormal := func(name, bodyPayload, tail string, keepOpen time.Duration) (SealStatus, time.Duration) {
 +		t.Helper()
-+		seg1 := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: %d\r\n\r\n%s", len(cleanSSE), cleanSSE)
++		rawResp := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: %d\r\n\r\n%s%s", len(cleanSSE), bodyPayload, tail)
 +		ln, err := net.Listen("tcp", "127.0.0.1:0")
 +		if err != nil {
 +			t.Fatal(err)
@@ -53573,14 +53835,9 @@ index e69de29..a93e451 100644
 +				_, _ = io.Copy(io.Discard, rreq.Body)
 +				_ = rreq.Body.Close()
 +			}
-+			if samePacket {
-+				_, _ = io.WriteString(conn, seg1+seg2)
-+				return
-+			}
-+			_, _ = io.WriteString(conn, seg1)
-+			time.Sleep(40 * time.Millisecond)
-+			if seg2 != "" {
-+				_, _ = io.WriteString(conn, seg2)
++			_, _ = io.WriteString(conn, rawResp)
++			if keepOpen > 0 {
++				time.Sleep(keepOpen)
 +			}
 +		}()
 +		dialer := &net.Dialer{Timeout: 5 * time.Second}
@@ -53614,32 +53871,34 @@ index e69de29..a93e451 100644
 +				return resp, rerr
 +			}),
 +		})
++		start := time.Now()
 +		reqSeg, _ := http.NewRequestWithContext(ctxSeg, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
 +		respSeg, doErr := clSeg.Do(reqSeg)
 +		if doErr != nil {
 +			exSeg.End()
 +			colSeg.Complete(false)
 +			colSeg.HandlerDone(false)
-+			return SealReview(rootSeg, launchSeg, sessSeg)
++			return SealReview(rootSeg, launchSeg, sessSeg), time.Since(start)
 +		}
 +		rawSeg, readErr := io.ReadAll(respSeg.Body)
 +		_ = respSeg.Body.Close()
++		elapsed := time.Since(start)
 +		if len(rawSeg) > 0 {
 +			observeStrictSSEForTest(colSeg, rawSeg)
 +		}
 +		exSeg.End()
 +		colSeg.Complete(readErr == nil)
 +		colSeg.HandlerDone(readErr == nil)
-+		return SealReview(rootSeg, launchSeg, sessSeg)
++		return SealReview(rootSeg, launchSeg, sessSeg), elapsed
 +	}
-+	if st := runSegmentedFixedFormal("cl_same_smuggle", "SMUGGLED", true); st != SealRejected {
++	if st, _ := runFixedFormal("cl_same_smuggle", cleanSSE, "SMUGGLED", 0); st != SealRejected {
 +		t.Fatalf("formal review fixed CL same-packet smuggle = %v, want SealRejected", st)
 +	}
-+	if st := runSegmentedFixedFormal("cl_delayed_smuggle", "SMUGGLED", false); st != SealRejected {
-+		t.Fatalf("formal review fixed CL delayed-segment smuggle = %v, want SealRejected", st)
++	if st, _ := runFixedFormal("cl_truncated", cleanSSE[:len(cleanSSE)-2], "", 0); st != SealRejected {
++		t.Fatalf("formal review fixed CL truncated = %v, want SealRejected", st)
 +	}
-+	if st := runSegmentedFixedFormal("cl_clean_fin", "", false); st != SealOK {
-+		t.Fatalf("formal review fixed CL clean delayed FIN = %v, want SealOK", st)
++	if st, elapsed := runFixedFormal("cl_keep_alive", cleanSSE, "", 1500*time.Millisecond); st != SealOK || elapsed >= 800*time.Millisecond {
++		t.Fatalf("formal review fixed CL keep-alive = (%v, %v), want (SealOK, <800ms)", st, elapsed)
 +	}
 +}
 +
@@ -53886,6 +54145,8 @@ index e69de29..a93e451 100644
 +		sse := "event: response.completed\ndata: " + `{"type":"response.completed","response":{"id":"resp_r100_tls","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","phase":"final_answer","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
 +		chunkedResp := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n%x\r\n%s\r\n0\r\n\r\n", len(sse), sse)
 +		fixedResp := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", len(sse), sse)
++		closeDelimResp := "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n" + sse
++		truncChunkedResp := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n%x\r\n%s\r\n", len(sse), sse)
 +
 +		for _, ver := range []struct {
 +			name string
@@ -53895,19 +54156,36 @@ index e69de29..a93e451 100644
 +			{"tls13", tls.VersionTLS13},
 +		} {
 +			for _, framing := range []struct {
-+				name string
-+				raw  string
++				name           string
++				raw            string
++				wantCleanClose SealStatus
++				wantRaggedTCP  SealStatus
++				wantKeepAlive  SealStatus
++				testKeepAlive  bool
++				rawConnOnly    bool
 +			}{
-+				{"chunked", chunkedResp},
-+				{"content_length", fixedResp},
++				// Complete explicitly-delimited responses MUST succeed across close_notify,
++				// ragged TCP FIN, and HTTP/1.1 keep-alive (Sol R192 P1 #2).
++				{"chunked", chunkedResp, SealOK, SealOK, SealOK, true, false},
++				{"content_length", fixedResp, SealOK, SealOK, SealOK, true, false},
++				// Truncated explicitly-delimited responses MUST fail closed regardless of close_notify.
++				{"chunked_truncated", truncChunkedResp, SealRejected, SealRejected, SealRejected, false, false},
++				// Close-delimited responses (tested at the strict HTTP/1.1 TLS framing conn layer,
++				// since formal Codex RoundTrip independently forbids close-delimited bodies) MUST
++				// accept genuine TLS close_notify and REJECT raw TCP FIN without close_notify.
++				{"close_delimited", closeDelimResp, SealOK, SealRejected, SealRejected, false, true},
 +			} {
-+				for _, sendCloseNotify := range []bool{false, true} {
-+					caseName := fmt.Sprintf("%s_%s_closeNotify_%v", ver.name, framing.name, sendCloseNotify)
++				modes := []string{"ragged_tcp", "close_notify"}
++				if framing.testKeepAlive {
++					modes = append(modes, "keep_alive")
++				}
++				for _, mode := range modes {
++					caseName := fmt.Sprintf("%s_%s_%s", ver.name, framing.name, mode)
 +					ln, lerr := net.Listen("tcp", "127.0.0.1:0")
 +					if lerr != nil {
 +						t.Fatalf("%s listen: %v", caseName, lerr)
 +					}
-+					go func(rawPayload string, tlsVer uint16, cleanClose bool, listener net.Listener) {
++					go func(rawPayload string, tlsVer uint16, closeMode string, listener net.Listener) {
 +						defer listener.Close()
 +						rawConn, aerr := listener.Accept()
 +						if aerr != nil {
@@ -53928,16 +54206,22 @@ index e69de29..a93e451 100644
 +							_ = rreq.Body.Close()
 +						}
 +						_, _ = io.WriteString(srvTLS, rawPayload)
-+						if cleanClose {
++						switch closeMode {
++						case "close_notify":
 +							_ = srvTLS.CloseWrite()
 +							_ = srvTLS.SetReadDeadline(time.Now().Add(2 * time.Second))
 +							_, _ = io.Copy(io.Discard, srvTLS)
 +							_ = srvTLS.Close()
-+						} else {
++						case "keep_alive":
++							// Hold connection open without sending close_notify or TCP FIN until client closes.
++							_ = srvTLS.SetReadDeadline(time.Now().Add(2 * time.Second))
++							_, _ = io.Copy(io.Discard, srvTLS)
++							_ = srvTLS.Close()
++						default:
 +							// Close ONLY the underlying TCP socket without emitting TLS close_notify.
 +							_ = rawConn.Close()
 +						}
-+					}(framing.raw, ver.v, sendCloseNotify, ln)
++					}(framing.raw, ver.v, mode, ln)
 +
 +					dialer := &net.Dialer{Timeout: 5 * time.Second}
 +					var handshookTLS atomic.Pointer[tls.ConnectionState]
@@ -53965,6 +54249,26 @@ index e69de29..a93e451 100644
 +							return NewStrictHTTP1FramingTLSConnWithRawEOF(tc, rawEOF), nil
 +						},
 +					}
++					if framing.rawConnOnly {
++						reqRaw, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++						respRaw, doErr := tr.RoundTrip(reqRaw)
++						var readErr error
++						var bodyBytes []byte
++						if doErr == nil && respRaw != nil {
++							bodyBytes, readErr = io.ReadAll(respRaw.Body)
++							_ = respRaw.Body.Close()
++						}
++						if mode == "close_notify" {
++							if doErr != nil || readErr != nil || string(bodyBytes) != sse {
++								t.Fatalf("case %s: doErr=%v readErr=%v len=%d, want clean close_notify body", caseName, doErr, readErr, len(bodyBytes))
++							}
++						} else {
++							if doErr == nil && !errors.Is(readErr, ErrHTTP1FramingViolation) {
++								t.Fatalf("case %s: doErr=%v readErr=%v, want ErrHTTP1FramingViolation on close-delimited ragged TLS EOF", caseName, doErr, readErr)
++							}
++						}
++						continue
++					}
 +					rootTLS := filepath.Join(t.TempDir(), "r100-tls-"+caseName)
 +					launchTLS := "review-e1000010-2222-4333-8444-555555550010"
 +					sessTLS := "11111111-2222-4333-8444-555555550110"
@@ -53986,6 +54290,7 @@ index e69de29..a93e451 100644
 +						}
 +						return resp, rerr
 +					})})
++					start := time.Now()
 +					reqTLS, _ := http.NewRequestWithContext(ctxTLS, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
 +					respTLS, doErr := clTLS.Do(reqTLS)
 +					var readErr error
@@ -53994,6 +54299,7 @@ index e69de29..a93e451 100644
 +						bodyBytes, readErr = io.ReadAll(respTLS.Body)
 +						_ = respTLS.Body.Close()
 +					}
++					elapsed := time.Since(start)
 +					if len(bodyBytes) > 0 {
 +						observeStrictSSEForTest(colTLS, bodyBytes)
 +					}
@@ -54002,12 +54308,17 @@ index e69de29..a93e451 100644
 +					colTLS.Complete(okTurn)
 +					colTLS.HandlerDone(okTurn)
 +					st := SealReview(rootTLS, launchTLS, sessTLS)
-+					wantSt := SealRejected
-+					if sendCloseNotify {
-+						wantSt = SealOK
++					wantSt := framing.wantRaggedTCP
++					if mode == "close_notify" {
++						wantSt = framing.wantCleanClose
++					} else if mode == "keep_alive" {
++						wantSt = framing.wantKeepAlive
 +					}
 +					if st != wantSt {
 +						t.Fatalf("case %s: doErr=%v readErr=%v seal=%v, want %v", caseName, doErr, readErr, st, wantSt)
++					}
++					if mode == "keep_alive" && elapsed >= 1500*time.Millisecond {
++						t.Fatalf("case %s hung waiting for keep-alive close: elapsed=%v", caseName, elapsed)
 +					}
 +				}
 +			}
@@ -63039,7 +63350,7 @@ index e69de29..a93e451 100644
 +		reviewMu.Lock()
 +		activeSealingKeys[key1] = 1
 +		reviewMu.Unlock()
-+		removedWhileBusy := sweepOrphanStagingInRootWithMode(lease.dir, root, false, true)
++		removedWhileBusy := sweepOrphanStagingInRootWithMode(lease.dir, root, "", false, true)
 +		lease.Close()
 +		if removedWhileBusy != 0 {
 +			t.Fatalf("orphan sweep deleted quarantined dir while activeSealingKeys[key1]>0: removed=%d", removedWhileBusy)
@@ -63120,6 +63431,199 @@ index e69de29..a93e451 100644
 +		getNofileRlimitFn = func() (uint64, error) { return 1024, nil }
 +		if err := ValidateConfiguredRoot(validRoot); err != nil {
 +			t.Fatalf("ValidateConfiguredRoot with RLIMIT_NOFILE=1024 unexpected err: %v", err)
++		}
++	}
++}
++
++func TestR229UnicodeTEBusyUnsealedReclaimAndBeginReviewContext(t *testing.T) {
++	// 1. Astra R192 P1: Non-ASCII Transfer-Encoding token (Unicode U+212A Kelvin sign folding to 'k')
++	//    MUST fail closed in BOTH validateRawHTTP1HeaderBlock and non-2xx ReadConnectResponseStatus.
++	{
++		kelvinBlock := []byte("HTTP/1.1 407 Proxy Authentication Required\r\nTransfer-Encoding: chun\u212Aed")
++		if _, _, _, ok := validateRawHTTP1HeaderBlock(kelvinBlock); ok {
++			t.Fatal("validateRawHTTP1HeaderBlock unexpectedly accepted Unicode U+212A in Transfer-Encoding")
++		}
++		kelvin304 := []byte("HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chun\u212Aed")
++		if _, _, _, ok := validateRawHTTP1HeaderBlock(kelvin304); ok {
++			t.Fatal("validateRawHTTP1HeaderBlock unexpectedly accepted Unicode U+212A in 304 Transfer-Encoding")
++		}
++		rawConnect := "HTTP/1.1 407 Proxy Authentication Required\r\nTransfer-Encoding: chun\u212Aed\r\n\r\n"
++		if code, err := ReadConnectResponseStatus(bufio.NewReader(strings.NewReader(rawConnect))); !errors.Is(err, ErrHTTP1FramingViolation) {
++			t.Fatalf("ReadConnectResponseStatus(407 with Unicode U+212A TE) = (%d, %v), want ErrHTTP1FramingViolation", code, err)
++		}
++		validConnect := "HTTP/1.1 407 Proxy Authentication Required\r\nTransfer-Encoding: CHUNKED\r\n\r\n"
++		if code, err := ReadConnectResponseStatus(bufio.NewReader(strings.NewReader(validConnect))); err != nil || code != 407 {
++			t.Fatalf("ReadConnectResponseStatus(407 with ASCII CHUNKED TE) = (%d, %v), want (407, nil)", code, err)
++		}
++	}
++
++	// 2. Sol R192 P1 #1 + Astra R192 P2 #1: Unsealed reviewLedger entry holding boundDirFD (NO sealedBindings)
++	//    must NOT be skipped when busy during orphan reclaim of its quarantined .staging/reclaim-* dir;
++	//    sweep must defer removal until idle, then cleanly release boundDirFD + reviewLedger + dir.
++	{
++		root := filepath.Join(t.TempDir(), "receipts-r229-busy-unsealed")
++		l1 := "review-e2290001-2222-4333-8444-555555550001"
++		s1 := "11111111-2222-4333-8444-555555550229"
++		ctx1, col1, err := BeginReview(context.Background(), root, l1, s1, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview l1: %v", err)
++		}
++		_ = ctx1
++		col1.Complete(false)
++		col1.HandlerDone(false)
++
++		// Age l1's unsealed dir (including producer.json Started timestamp and any receipt/taint files)
++		// and quarantine it into .staging/reclaim-* via real reclaimExpiredBucketEntries under an
++		// injected transient root fsync error so the quarantined dir remains in .staging.
++		ancient := time.Now().Add(-2 * reviewDiskRetention)
++		dir1 := filepath.Join(root, l1)
++		rawAncientMarker, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: l1, Started: ancient.UnixNano()})
++		if err := os.WriteFile(filepath.Join(dir1, "producer.json"), rawAncientMarker, 0600); err != nil {
++			t.Fatalf("rewrite producer.json ancient: %v", err)
++		}
++		var updatedReceiptSHA string
++		if dents, derr := os.ReadDir(dir1); derr == nil {
++			for _, d := range dents {
++				p := filepath.Join(dir1, d.Name())
++				if d.Name() == "receipt.json" {
++					if raw, rerr := os.ReadFile(p); rerr == nil {
++						var rr ReviewReceipt
++						if json.Unmarshal(raw, &rr) == nil {
++							rr.Started = ancient.UnixNano()
++							rr.Finished = ancient.UnixNano()
++							if rr.SealedAt > 0 {
++								rr.SealedAt = ancient.UnixNano()
++							}
++							if upd, merr := json.Marshal(rr); merr == nil {
++								_ = os.WriteFile(p, upd, 0600)
++								updatedReceiptSHA = sha256Hex(string(upd))
++							}
++						}
++					}
++				}
++				_ = os.Chtimes(p, ancient, ancient)
++			}
++		}
++		_ = os.Chtimes(dir1, ancient, ancient)
++
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatalf("acquirePrivateRootLease: %v", err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatalf("ensureStagingDir: %v", err)
++		}
++		_ = stRoot.Close()
++
++		cleanRoot, _ := cleanPrivateRoot(root)
++		key1 := cleanRoot + "\x00" + l1
++		reviewMu.Lock()
++		ent1 := reviewLedger[key1]
++		if ent1 == nil || ent1.boundDirFD == nil {
++			reviewMu.Unlock()
++			t.Fatalf("expected unsealed reviewLedger entry with boundDirFD for %s", key1)
++		}
++		if _, hasSealed := sealedBindings[key1]; hasSealed {
++			reviewMu.Unlock()
++			t.Fatalf("expected no sealedBindings entry for unsealed launch %s", key1)
++		}
++		ent1.touched = ancient
++		if updatedReceiptSHA != "" {
++			ent1.mu.Lock()
++			ent1.lastPersistedSHA = updatedReceiptSHA
++			ent1.mu.Unlock()
++		}
++		reviewMu.Unlock()
++
++		oldSync := syncDirFn
++		syncDirFn = func(path string) error {
++			if filepath.Clean(path) == filepath.Clean(root) {
++				return errors.New("injected transient root fsync error")
++			}
++			return nil
++		}
++		reclaimed, _ := reclaimExpiredBucketEntries(lease.dir, root, []string{l1}, true, 1, 1, &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)})
++		syncDirFn = oldSync
++		if reclaimed != 0 {
++			t.Fatalf("reclaim under failing fsync = %d, want 0", reclaimed)
++		}
++		findReclaimDir := func() string {
++			ents, rerr := os.ReadDir(filepath.Join(root, ".staging"))
++			if rerr != nil {
++				return ""
++			}
++			for _, e := range ents {
++				if strings.HasPrefix(e.Name(), "reclaim-") {
++					return e.Name()
++				}
++			}
++			return ""
++		}
++		reclaimName := findReclaimDir()
++		if reclaimName == "" {
++			t.Fatal("expected quarantined .staging/reclaim-* dir after failing root fsync")
++		}
++
++		// While busy (failurePersistQueued), orphan sweep MUST defer removal & keep dir + ledger + FD intact.
++		reviewMu.Lock()
++		ent1.failurePersistQueued = true
++		reviewMu.Unlock()
++		if removed := sweepOrphanStagingInRootWithMode(lease.dir, root, "", true, true); removed != 0 {
++			t.Fatalf("sweep removed %d dirs while unsealed owner had failurePersistQueued=true, want 0", removed)
++		}
++		if _, err := os.Stat(filepath.Join(root, ".staging", reclaimName)); err != nil {
++			t.Fatalf("quarantined dir vanished while unsealed owner was busy: %v", err)
++		}
++		reviewMu.Lock()
++		stillPresent := reviewLedger[key1] != nil && reviewLedger[key1].boundDirFD != nil
++		ent1.failurePersistQueued = false
++		pendingReviewLaunches[key1] = &pendingReviewState{count: 1}
++		reviewMu.Unlock()
++		if !stillPresent {
++			t.Fatal("reviewLedger entry or boundDirFD was released while failurePersistQueued=true")
++		}
++
++		// While pendingReviewLaunches[key1] is set, orphan sweep MUST also defer removal.
++		if removed := sweepOrphanStagingInRootWithMode(lease.dir, root, "", true, true); removed != 0 {
++			t.Fatalf("sweep removed %d dirs while pendingReviewLaunches was set, want 0", removed)
++		}
++		if _, err := os.Stat(filepath.Join(root, ".staging", reclaimName)); err != nil {
++			t.Fatalf("quarantined dir vanished while pendingReviewLaunches was set: %v", err)
++		}
++
++		// Once idle, orphan sweep MUST release boundDirFD, delete reviewLedger[key1], and remove dir.
++		reviewMu.Lock()
++		delete(pendingReviewLaunches, key1)
++		reviewMu.Unlock()
++		if removed := sweepOrphanStagingInRootWithMode(lease.dir, root, "", true, true); removed != 1 {
++			t.Fatalf("sweep removed %d dirs after unsealed owner became idle, want 1", removed)
++		}
++		if _, err := os.Stat(filepath.Join(root, ".staging", reclaimName)); !os.IsNotExist(err) {
++			t.Fatalf("quarantined dir still exists after idle sweep: %v", err)
++		}
++		reviewMu.Lock()
++		_, ledgerLeft := reviewLedger[key1]
++		reviewMu.Unlock()
++		if ledgerLeft {
++			t.Fatal("reviewLedger entry leaked after idle orphan sweep")
++		}
++	}
++
++	// 3. Astra R192 P2 #3: BeginReview MUST honor caller context cancellation/deadline during reservation.
++	{
++		root := filepath.Join(t.TempDir(), "receipts-r229-canceled-ctx")
++		lCancel := "review-e2290002-2222-4333-8444-555555550002"
++		sCancel := "11111111-2222-4333-8444-555555550230"
++		cctx, cancel := context.WithCancel(context.Background())
++		cancel()
++		_, col, err := BeginReview(cctx, root, lCancel, sCancel, "gpt-6.2-sol")
++		if !errors.Is(err, ErrUnavailable) || col != nil {
++			t.Fatalf("BeginReview(canceled ctx) = (%v, %v), want (nil, ErrUnavailable)", col, err)
++		}
++		if _, statErr := os.Stat(filepath.Join(root, lCancel)); !os.IsNotExist(statErr) {
++			t.Fatalf("BeginReview(canceled ctx) created launch dir on disk: %v", statErr)
 +		}
 +	}
 +}
