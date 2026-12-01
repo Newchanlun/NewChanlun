@@ -693,17 +693,17 @@ def reads_candidate_patch(command: str, output: str, patch: FrozenPatch) -> bool
 
 
 def _verifier_git(command: str) -> tuple[_Command, _Expanded, _GitCall] | None:
-    """只接受一条 Git 读取；之前可准备环境，之后只能走 stdout 筛选管道。"""
+    """只接受一条 Git 读取，之后只能接 stdout 筛选管道。"""
     script = _script(command)
     if script is None:
         return None
     if script != command:
         wrapper = _parse(_lex(command))[0]
-        if not isinstance(wrapper, _Command) or wrapper.redirects or wrapper.op not in ("", ";", "\n"):
+        if not isinstance(wrapper, _Command) or wrapper.redirects or wrapper.op not in ("", "\n"):
             return None
     items = _parse(_lex(script))
     commands = [x for x in items if isinstance(x, _Command)]
-    if not commands or commands[-1].op not in ("", ";", "\n") or any(
+    if not commands or len(items) != len(commands) or commands[-1].op not in ("", "\n") or any(
         kind == "opaque" for c in commands for word in [*c.words, *(t for _, t in c.redirects)] for kind, _ in word
     ):
         return None
@@ -712,14 +712,11 @@ def _verifier_git(command: str) -> tuple[_Command, _Expanded, _GitCall] | None:
         _SPECIAL_NAME.fullmatch(name) for e in expanded for name in e.env_names
     ):
         return None
-    for i, (cmd, e) in enumerate(zip(commands, expanded, strict=True)):
-        if _setup(e) and cmd.op in ("&&", ";", "\n"):
-            continue
-        call = _git_call(e.argv)
-        if (call is not None and e.argv[0] in ("git", "/usr/bin/git") and not e.redirects and not call.moved
-                and all(c.op == "|" for c in commands[i:-1]) and all(_filter(f) for f in expanded[i + 1:])):
-            return cmd, e, call
-        return None
+    cmd, e = commands[0], expanded[0]
+    call = _git_call(e.argv)
+    if (call is not None and e.argv[0] in ("git", "/usr/bin/git") and not e.redirects and not call.moved
+            and all(c.op == "|" for c in commands[:-1]) and all(_filter(f) for f in expanded[1:])):
+        return cmd, e, call
     return None
 
 
@@ -785,7 +782,7 @@ def reads_candidate_source(command: str, output: str, patch: FrozenPatch, target
         if not colon or _source_path(raw_path) != target_path or revisions.kind(rev) != ("merge-base" if deleted else "head"):
             return False
         return bool(blob_lines & _source_lines(output)) if blob_lines else cmd.op not in _PIPE
-    if not _frozen_diff(e, call, revisions) or "--" not in call.rest:
+    if blob_lines is None or not _frozen_diff(e, call, revisions) or "--" not in call.rest:
         return False
     pathspec = call.rest[call.rest.index("--") + 1:]
     if len(pathspec) != 1:
@@ -795,16 +792,16 @@ def reads_candidate_source(command: str, output: str, patch: FrozenPatch, target
         raw.startswith(":") or any(c in raw for c in "*?[\\") or raw.removeprefix("./") != target_path
     ):
         return False
-    for file in patch.files:
-        if not _file_matches(file, target_path):
-            continue
-        evidence = file.evidence - {file.header} or blob_lines
-        if evidence:
-            if evidence & _source_lines(output, diff=True):
-                return True
-        elif cmd.op not in _PIPE and file.header in _lines(output):
-            return True
-    return False
+    visible = _source_lines(output, diff=True)
+    return any((file.evidence - {file.header} or blob_lines) & visible
+               for file in patch.files if _file_matches(file, target_path))
+
+
+def shows_deleted_patch_content(output: str, patch: FrozenPatch, path: str) -> bool:
+    """已核验旧侧文件的直接读取后，只认该文件冻结删除行的正文。"""
+    visible = _source_lines(output)
+    return any((file.evidence - {file.header}) & visible for file in patch.files
+               if file.path is None and file.old_path == path)
 
 
 def _patch_read(command: str, head_sha: str, merge_base_sha: str, base_sha: str) -> _Read | None:

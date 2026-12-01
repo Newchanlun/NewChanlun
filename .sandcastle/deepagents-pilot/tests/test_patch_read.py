@@ -21,7 +21,7 @@ PATCH = FrozenPatch.from_diff(HEAD, BASE, TIP, OUTPUT)
     f"git diff {BASE}..{HEAD}",
     f"git diff {TIP}...{HEAD}",
     DIFF.replace("git diff", "git -c core.quotePath=false diff"),
-    f"/bin/bash -lc 'cd /review && {DIFF}'",
+    f"/bin/bash -lc '{DIFF}'",
 ])
 def test_accepts_whole_range_independently_of_output(command):
     assert requests_whole_candidate_patch(command, PATCH)
@@ -41,6 +41,14 @@ def test_accepts_whole_range_independently_of_output(command):
     DIFF.replace("git diff", "git -C /review diff"),
     "GIT_EXTERNAL_DIFF=true " + DIFF,
     "echo heading; " + DIFF,
+    "cd /review && " + DIFF,
+    f"/bin/bash -lc 'cd /review && {DIFF}'",
+    "export FOO=1; " + DIFF,
+    DIFF + ";",
+    DIFF + ";\n",
+    f"/bin/bash -lc '{DIFF}';",
+    f"({DIFF})",
+    f"/bin/bash -lc '{DIFF}|'",
     DIFF + "; echo result",
     DIFF + "; git show --no-patch --format=%H HEAD",
     DIFF + " && git show --no-patch --format=%H HEAD",
@@ -84,9 +92,15 @@ def test_accepts_single_frozen_file_and_matching_content(command, output):
     "GIT_DIR=/elsewhere " + SHOW, SHOW + " | sed -n '1p' > /tmp/log",
     DIFF, DIFF + " -- a.py b.py", DIFF + " -- ':(glob)a.py'", DIFF + " -- x/../a.py",
     DIFF + " -- a.py; git show HEAD:a.py", DIFF + " 2>&1 -- a.py | nl",
+    "cd /review && " + DIFF + " -- a.py",
+    SHOW + ";", f"({SHOW})",
 ])
 def test_rejects_other_files_or_ambiguous_sources_even_with_the_right_line(command):
     assert not reads_candidate_source(command, OUTPUT, PATCH, "a.py", BLOB)
+
+
+def test_show_must_run_without_a_preliminary_command():
+    assert not reads_candidate_source("cd /review && " + SHOW, EVIDENCE[1:], PATCH, "a.py", BLOB)
 
 
 def test_text_sources_require_a_visible_line():
@@ -110,17 +124,17 @@ def test_unchanged_and_deleted_files_use_the_correct_blob_revision():
     assert reads_candidate_source(f"git show '{HEAD}:pkg/a:b.py'", old_line, patch, "pkg/a:b.py", blob)
 
 
-@pytest.mark.parametrize(("path", "lines"), [("empty.py", frozenset()), ("binary data", None)])
-def test_empty_or_binary_source_needs_the_git_exit_code(path, lines):
-    show = f"git show '{HEAD}:{path}'"
-    header = f"diff --git a/{path} b/{path}"
-    patch = FrozenPatch.from_diff(HEAD, BASE, TIP, header + "\nold mode 100644\nnew mode 100755\n")
-    diff = DIFF + f" -- '{path}'"
+@pytest.mark.parametrize(("path", "lines", "metadata"), [
+    ("empty.txt", frozenset(), "new file mode 100644"),
+    ("bin.dat", None, "Binary files a/bin.dat and b/bin.dat differ"),
+])
+def test_empty_or_binary_source_needs_a_standalone_git_show(path, lines, metadata):
+    show = f"git show {HEAD}:{path}"
+    output = f"diff --git a/{path} b/{path}\n{metadata}\n"
+    patch = FrozenPatch.from_diff(HEAD, BASE, TIP, output)
     assert reads_candidate_source(show, "", patch, path, lines)
     assert not reads_candidate_source(show + " | nl", "", patch, path, lines)
-    assert reads_candidate_source(diff, header, patch, path, lines)
-    assert not reads_candidate_source(diff + " | head", header, patch, path, lines)
-    assert not reads_candidate_source(diff, "", patch, path, lines)
+    assert not reads_candidate_source(DIFF + f" -- {path}", output, patch, path, lines)
 
 
 def test_pure_rename_decodes_both_paths_but_metadata_is_not_text_source():

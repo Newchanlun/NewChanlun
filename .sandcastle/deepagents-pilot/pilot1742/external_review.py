@@ -26,6 +26,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import uuid
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -49,6 +50,7 @@ from .patch_read import (
     reads_candidate_patch,
     reads_candidate_source,
     requests_whole_candidate_patch,
+    shows_deleted_patch_content,
 )
 from .review_policy import (
     GradedFinding,
@@ -218,13 +220,15 @@ def _adjudicate_round(
 
 
 def _round_evidence(outcomes: Sequence[ReviewOutcome], verifier: ReviewOutcome | None,
-                    decision: RoundDecision | None, failure_reason: str | None) -> dict[str, Any]:
+                    decision: RoundDecision | None, failure_reason: str | None,
+                    worker_digests: dict[str, dict[str, str]] | None) -> dict[str, Any]:
     def record(outcome: ReviewOutcome) -> dict[str, Any]:
         return {**asdict(outcome), "findings": list(outcome.findings)}
 
     return {"reviews": [record(o) for o in outcomes], "verifier": record(verifier) if verifier else None,
             "graded_round": serialize_graded_round(decision) if decision else None,
-            **({"failure_reason": failure_reason} if failure_reason else {})}
+            **({"failure_reason": failure_reason} if failure_reason else {}),
+            **({"worker_digests": worker_digests} if worker_digests is not None else {})}
 
 
 def _message_blocks(text: str) -> bool:
@@ -495,57 +499,87 @@ def _location_candidates(location: str) -> Iterator[str]:
             yield normalized
 
 
+def _tree_blobs(source: Path, rev: str) -> set[str]:
+    blobs = set()
+    for entry in _git(source, "ls-tree", "-r", "-z", rev).split(b"\0"):
+        meta, _, name = entry.partition(b"\t")
+        if meta.split()[1:2] == [b"blob"]:
+            blobs.add(os.fsdecode(name))
+    return blobs
+
+
+_ASCII_PATH_CHAR = re.compile(r"[A-Za-z0-9_./\\-]")
+_LOCATION_SPLIT = re.compile(r"->|=>|[,;、，；与和及]")
+_LOCATION_LINE_CN = re.compile(r"第?\d+行")
+
+
+def _path_boundary(neighbor: str, edge: str) -> bool:
+    if _ASCII_PATH_CHAR.fullmatch(neighbor):
+        return False
+    return (edge.isascii() or neighbor.isspace() or neighbor in "与和及"
+            or unicodedata.category(neighbor).startswith("P"))
+
+
+def _blob_mentions(location: str, longest_first: Sequence[str]) -> list[tuple[int, int, str]]:
+    """按最长路径消耗原文，避免把路径内部的短路径再当成另一个文件。"""
+    used = [False] * len(location)
+    mentions = []
+    for path in longest_first:
+        offset = 0
+        while (start := location.find(path, offset)) >= 0:
+            offset = start + 1
+            end = start + len(path)
+            for prefix in ("/review/", "./", "a/", "b/"):
+                if location[:start].endswith(prefix):
+                    start -= len(prefix)
+                    break
+            if start and not _path_boundary(location[start - 1], path[0]):
+                continue
+            if (end < len(location) and not location.startswith(("->", "=>"), end)
+                    and not _LOCATION_LINE_CN.match(location, end) and not _path_boundary(location[end], path[-1])):
+                continue
+            if not any(used[start:end]):
+                used[start:end] = [True] * (end - start)
+                mentions.append((start, end, path))
+    return sorted(mentions)
+
+
 def _resolve_finding_paths(source: Path, merge_base: str, head: str, locations: Sequence[str]) -> list[tuple[str, bool]]:
     """按冻结树解析候选位置；旧侧仅在 head 已无该 blob 时使用。"""
-    diff = _git(source, "diff", "--no-ext-diff", "--no-textconv", "--find-renames", "--name-status", "-z", merge_base, head)
-    entries = iter(diff.split(b"\0")[:-1])
-    before, after = set(), set()
-    for status in entries:
-        path = os.fsdecode(next(entries))
-        if status.startswith((b"R", b"C")):
-            before.add(path)
-            after.add(os.fsdecode(next(entries)))
-        elif status == b"D":
-            before.add(path)
-        else:
-            after.add(path)
-    changed = "|".join(re.escape(path) for path in sorted(before | after, key=lambda p: (-len(p), p)))
-    mentions = (re.compile(rf"(?<![\w./\\:-])(?:/review/|\./|[ab]/)?(?:{changed})(?=第?\d+行|(?![\w./\\-]))")
-                if changed else None)
-    old_only = before - after
-    known: dict[str, bool | None] = {}
+    head_blobs, base_blobs = _tree_blobs(source, head), _tree_blobs(source, merge_base)
+    all_blobs = head_blobs | base_blobs
+    longest_first = sorted(all_blobs, key=lambda path: (-len(path), path))
+    changed = _git(source, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-only", "-z",
+                   merge_base, head)
+    changed_blobs = {os.fsdecode(path) for path in changed.split(b"\0")[:-1]} & all_blobs
 
-    def version(path: str) -> bool | None:
-        if path not in known:
-            known[path] = None
-            for rev, deleted in ((head, False), (merge_base, True)):
-                entry = _git(source, "ls-tree", "-z", rev, "--", f":(literal){path}")
-                meta, _, name = entry.removesuffix(b"\0").partition(b"\t")
-                if os.fsdecode(name) == path and meta.split()[1:2] == [b"blob"]:
-                    known[path] = deleted
-                    break
-        return known[path]
+    def resolve(fragment: str) -> str | None:
+        candidates = [path for cand in _location_candidates(fragment)
+                      for path in ((cand, cand[2:]) if cand.startswith(("a/", "b/")) else (cand,))]
+        for path in candidates:
+            if path in all_blobs:
+                return path
+        matches = {p for p in changed_blobs for suffix in candidates if p.endswith("/" + suffix)}
+        return next(iter(matches)) if len(matches) == 1 else None
 
-    def resolve(fragment: str) -> tuple[str, bool] | None:
-        for cand in _location_candidates(fragment):
-            exact = (cand, cand[2:]) if cand.startswith(("a/", "b/")) else (cand,)
-            for path in exact:
-                if (deleted := version(path)) is not None:
-                    return path, deleted
-            for paths, is_deleted in ((after, False), (old_only, True)):
-                for suffix in exact:
-                    matches = [p for p in paths if p.endswith("/" + suffix) and version(p) is is_deleted]
-                    if len(matches) == 1:
-                        return matches[0], is_deleted
-        return None
-
-    required: dict[tuple[str, bool], None] = {}
+    required: dict[str, None] = {}
     for location in locations:
-        fragments = [m.group() for m in mentions.finditer(location)] if mentions else []
-        for fragment in (*fragments, location, *re.split(r"[,;、，；]", location)):
-            if (found := resolve(fragment)) is not None:
-                required[found] = None
-    return list(required)
+        remaining = []
+        cursor = 0
+        for start, end, path in _blob_mentions(location, longest_first):
+            required[path] = None
+            remaining.append(location[cursor:start])
+            cursor = end
+        remaining.append(location[cursor:])
+        for text in remaining:
+            for fragment in _LOCATION_SPLIT.split(text):
+                if (resolved := resolve(fragment)) is not None:
+                    required[resolved] = None
+                else:
+                    for token in fragment.split():
+                        if (resolved := resolve(token)) is not None:
+                            required[resolved] = None
+    return [(path, path not in head_blobs) for path in required]
 
 
 def _required_sources(
@@ -591,8 +625,10 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                 or not receipt.get("turn_completed")
                 or not isinstance(image_id, str) or not re.fullmatch(r"sha256:[a-f0-9]{64}", image_id)
                 or not isinstance(container_id, str) or not re.fullmatch(r"[a-f0-9]{12,64}", container_id)):
-            code = receipt.get("failure_code")
-            return failed("监督失败、取消或证据不完整" + (f"（failure_code={code}）" if isinstance(code, str) else ""))
+            details = ", ".join(f"{key}={value}" for key in ("failure_code", "failure_reason")
+                                if isinstance(value := receipt.get(key), str) and value)
+            details.encode("utf-8")
+            return failed("监督失败、取消或证据不完整" + (f"（{details}）" if details else ""))
         for phase in ("before", "after"):
             snapshot = receipt.get(phase) or {}
             if (snapshot.get("head") != target.head_sha or snapshot.get("status") != ""
@@ -644,9 +680,12 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                     if role == "verifier":
                         whole_diff_requested = whole_diff_requested or requests_whole_candidate_patch(command, patch)
                         for path, deleted, lines in required_sources:
-                            if path not in read_sources and reads_candidate_source(command, output, patch, path, lines,
-                                                                                   deleted=deleted):
+                            if (path not in read_sources or (deleted and not patch_evidence_seen)) and reads_candidate_source(
+                                command, output, patch, path, lines, deleted=deleted,
+                            ):
                                 read_sources.add(path)
+                                if deleted and not patch_evidence_seen:
+                                    patch_evidence_seen = shows_deleted_patch_content(output, patch, path)
         if not turn_completed:
             return failed("stdout 缺少重连后 turn.completed")
         sessions = {e.get("thread_id") for e in events if e.get("type") == "thread.started"}
@@ -1223,8 +1262,9 @@ class ExternalReview:
                 except OSError:
                     _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
                           "failure_reason": "SupervisorNotStarted", "container_closed": True})
-                    raise
-            _save(worker / "process.json", {"pid": process.pid, "launch_id": launch["launch_id"]})
+                    process = None
+            if process is not None:
+                _save(worker / "process.json", {"pid": process.pid, "launch_id": launch["launch_id"]})
         else:
             process = None
         launch = _read(worker / "launch.json")
@@ -1416,8 +1456,9 @@ class ExternalReview:
                 if verifier is None and (worker / "launch.json").exists():
                     verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, "核实器派发与本轮发现不符")
                 verdict, state, decision, failure = _adjudicate_round(outcomes, verifier)
+                digests = self._worker_digests(folder) if _graded_contract(target) else None
                 result = {"run_id": target.run_id, "verdict": verdict, "state": state,
-                          "target": asdict(target), **_round_evidence(outcomes, verifier, decision, failure)}
+                          "target": asdict(target), **_round_evidence(outcomes, verifier, decision, failure, digests)}
                 _save(folder / "outcome.json", result)
                 return self._publish_final(target, folder, publisher, result)
             except Stale as error:
@@ -1445,6 +1486,29 @@ class ExternalReview:
                 except OSError:
                     pass
 
+    def _worker_digests(self, folder: Path) -> dict[str, dict[str, str]]:
+        """只绑定各槽位的原始证据，不跟随目录或文件的符号链接。"""
+        digests: dict[str, dict[str, str]] = {}
+        for slot in (*MODELS, _verifier_slot()):
+            try:
+                directory = os.open(folder / slot, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            except FileNotFoundError:
+                continue
+            try:
+                for name in ("launch.json", "receipt.json", "events.jsonl", "session.jsonl"):
+                    try:
+                        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+                    except FileNotFoundError:
+                        continue
+                    with os.fdopen(fd, "rb") as stream:
+                        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                            raise IdentityError("工蜂证据必须是常规文件")
+                        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                    digests.setdefault(slot, {})[name] = "sha256:" + digest
+            finally:
+                os.close(directory)
+        return digests
+
     def recover_stale(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher, saved: dict,
                       migration: dict | None = None) -> dict:
         """受管恢复：旧版本把 GitHub 认证/传输失败误记为 STALE（双审完整却没发布终态）。
@@ -1465,6 +1529,14 @@ class ExternalReview:
                                                and target.policy_version == POLICY)
         if target.policy_version == POLICY and not graded:
             return refuse("分级审查合同不符，无法重验")
+        digests = None
+        if graded:
+            try:
+                digests = self._worker_digests(folder)
+            except (OSError, IdentityError):
+                return refuse("重验结果与原记录不一致")
+            if saved.get("worker_digests") != digests:
+                return refuse("重验结果与原记录不一致")
         outcomes = []
         verifier = None
         try:
@@ -1488,11 +1560,12 @@ class ExternalReview:
             return refuse("发现者或核实器证据不可读取，无法重验")
         if graded:
             verdict, state, decision, failure = _adjudicate_round(outcomes, verifier)
-            evidence = _round_evidence(outcomes, verifier, decision, failure)
+            evidence = _round_evidence(outcomes, verifier, decision, failure, digests)
             expected = saved.get("stale_from_verdict")
             if expected is None:
                 expected = {"success": "PASS", "failure": "BLOCK", "error": "FAILED"}.get(str(saved.get("state")))
-            recorded = {k: saved[k] for k in ("reviews", "verifier", "graded_round", "failure_reason") if k in saved}
+            recorded = {k: saved[k] for k in ("reviews", "verifier", "graded_round", "failure_reason", "worker_digests")
+                        if k in saved}
             if verdict != expected or state != saved.get("state") or evidence != recorded:
                 return refuse("重验结果与原记录不一致")
         else:
