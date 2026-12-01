@@ -2299,8 +2299,14 @@ def test_block_left_by_retired_reviewer_still_vetoes_reuse(lane, env, monkeypatc
     assert "reused_from" not in result and [r["model"] for r in result["reviews"]] == list(MODELS)
 
 
-@pytest.mark.parametrize("context", ["colima", None, "missing-context"])
-def test_docker_context_at_admission_supervisor_and_recovery_boundaries(lane, monkeypatch, tmp_path, context):
+@pytest.mark.parametrize("context, config_kind", [
+    ("colima", "absolute"),
+    (None, "absolute"),
+    ("missing-context", "absolute"),
+    pytest.param("colima", "relative", id="relative-config-from-review-sweep"),
+    pytest.param("colima", "empty", id="empty-config"),
+])
+def test_docker_context_at_admission_supervisor_and_recovery_boundaries(lane, monkeypatch, tmp_path, context, config_kind):
     """真实子进程 + PATH 内假 docker：监督、准入、回收必须选同一 daemon，失败不改走默认。"""
     import os
 
@@ -2312,8 +2318,22 @@ def test_docker_context_at_admission_supervisor_and_recovery_boundaries(lane, mo
     for key in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN"):
         monkeypatch.setenv(key, "fixture-must-not-pass")
     monkeypatch.setenv("SANDCASTLE_MAIN_MODEL", "fixture-not-the-review-model")
-    config = str(tmp_path / "scheduler-config.json")
-    monkeypatch.setenv("SANDCASTLE_CONFIG_FILE", config)
+    config = env_config = str(tmp_path / "scheduler-config.json")
+    if config_kind == "relative":
+        env_config = ".sandcastle/scheduler-config.json"
+        config = str(module.SOURCE_REPO / env_config)
+        Path(config).parent.mkdir()
+        Path(config).write_text('{"origin":"source-repo"}')
+        git(module.SOURCE_REPO, "add", env_config)
+        git(module.SOURCE_REPO, "commit", "-qm", "deployment config fixture")
+        caller = tmp_path / "caller" / ".sandcastle" / "deepagents-pilot"
+        decoy = caller / env_config
+        decoy.parent.mkdir(parents=True)
+        decoy.write_text('{"origin":"caller"}')
+        monkeypatch.chdir(caller)
+    elif config_kind == "empty":
+        config = env_config = ""
+    monkeypatch.setenv("SANDCASTLE_CONFIG_FILE", env_config)
     monkeypatch.setenv("CLIPROXY_LOCAL_KEY", "fixture-worker-only")
     monkeypatch.setenv("SANDCASTLE_APPARMOR_ABSENT", "accept")  # #2071：部署的 AppArmor 策略声明要到准入与监督子进程
     trace = tmp_path / "docker-calls.jsonl"
@@ -2345,6 +2365,9 @@ assert os.environ.get("DOCKER_CONTEXT") == {context!r}
 assert not any(k in os.environ for k in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN"))
 assert os.environ.get("SANDCASTLE_MAIN_MODEL") == "fixture-not-the-review-model"
 assert os.environ.get("SANDCASTLE_CONFIG_FILE") == {config!r}
+assert Path.cwd() == Path({str(module.SOURCE_REPO.resolve())!r})
+if {config_kind == "relative"!r}:
+    assert json.loads(Path(os.environ["SANDCASTLE_CONFIG_FILE"]).read_text()) == {{"origin": "source-repo"}}
 admission = sys.argv[1:] == ["--admission-only"]
 assert os.environ.get("SANDCASTLE_APPARMOR_ABSENT") == "accept"
 assert os.environ.get("CLIPROXY_LOCAL_KEY") == (None if admission else "fixture-worker-only")

@@ -323,6 +323,14 @@ def prepare_review(target: ReviewTarget, source: Path, checkout: Path) -> Frozen
     return FrozenReviewInput(checkout, names, review_prompt(target, names))
 
 
+def _review_worker_env(extra: tuple[str, ...] = ()) -> dict[str, str]:
+    env = {k: os.environ[k] for k in (*REVIEW_WORKER_ENV, *extra) if k in os.environ}
+    config = env.get("SANDCASTLE_CONFIG_FILE")
+    if config and not Path(config).is_absolute():
+        env["SANDCASTLE_CONFIG_FILE"] = str(SOURCE_REPO / config)
+    return env
+
+
 def docker_cli(args: list[str]) -> subprocess.CompletedProcess:
     """跑一条 docker 命令；docker 不可用或超时记 returncode=125，不抛错。"""
     env = {k: os.environ[k] for k in DOCKER_ENV if k in os.environ}
@@ -765,7 +773,7 @@ class ExternalReview:
     def _deployment_admission(self, controller: str) -> dict | None:
         """与正式派发同一组部署准入（worker --admission-only，在正在执行的代码所在仓库运行）：controller 已提交、
         head 等于 controller，当前镜像和隔离合同有 accepted 记录。不通过返回 None。"""
-        env = {k: os.environ[k] for k in REVIEW_WORKER_ENV if k in os.environ}
+        env = _review_worker_env()
         try:
             done = subprocess.run([*self.launcher, "--admission-only"], env=env, cwd=SOURCE_REPO, stdin=subprocess.DEVNULL,
                                   capture_output=True, text=True, timeout=300)
@@ -933,11 +941,10 @@ class ExternalReview:
                       "merge_base_sha": target.merge_base_sha, "controller_code_head": target.controller_code_head,
                       "checkout": str(checkout), "prompt": frozen.prompt, "mode": "review"}
             _save(worker / "launch.json", launch)
-            env = {k: os.environ[k] for k in (*REVIEW_WORKER_ENV, "CLIPROXY_LOCAL_KEY")
-                   if k in os.environ}
+            env = _review_worker_env(("CLIPROXY_LOCAL_KEY",))
             with open(worker / "supervisor.log", "ab", opener=lambda p, f: os.open(p, f, 0o600)) as log:
                 try:
-                    process = subprocess.Popen([*self.launcher, "--output-dir", str(worker)], env=env,
+                    process = subprocess.Popen([*self.launcher, "--output-dir", str(worker)], env=env, cwd=SOURCE_REPO,
                                                stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
                 except OSError:
                     _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
