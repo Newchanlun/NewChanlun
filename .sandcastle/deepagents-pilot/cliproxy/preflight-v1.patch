@@ -13004,10 +13004,10 @@ index 0000000..b35ec5c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..0cceb3d 100644
+index e69de29..87925d8 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20402 @@
+@@ -0,0 +1,20426 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14846,13 +14846,14 @@ index e69de29..0cceb3d 100644
 +	return hasTranscript && len(transcript) >= s.trPrefixLen && sha256Hex(transcript[:s.trPrefixLen]) == s.trPrefixSHA
 +}
 +
-+func (s *audioStreamState) matchesOpenDeltasRequired(p responseOutputContentPart, requireData, requireTr bool) bool {
++func (s *audioStreamState) matchesOpenDeltasRequired(p responseOutputContentPart, requireData, requireTr, exact bool) bool {
 +	if s == nil {
 +		return true
 +	}
 +	if s.dataSHA == "" && s.dataHasDelta && s.dataHash != nil {
 +		if p.HasAudioData {
-+			if len(p.AudioDataBytes) < s.dataDeltaLen ||
++			if (exact && len(p.AudioDataBytes) != s.dataDeltaLen) ||
++				(!exact && len(p.AudioDataBytes) < s.dataDeltaLen) ||
 +				sha256HexBytes(p.AudioDataBytes[:s.dataDeltaLen]) != hex.EncodeToString(s.dataHash.Sum(nil)) {
 +				return false
 +			}
@@ -14862,7 +14863,8 @@ index e69de29..0cceb3d 100644
 +	}
 +	if s.trSHA == "" && s.trHasDelta && s.trHash != nil {
 +		if p.HasAudioTranscript {
-+			if len(p.AudioTranscript) < s.trDeltaLen ||
++			if (exact && len(p.AudioTranscript) != s.trDeltaLen) ||
++				(!exact && len(p.AudioTranscript) < s.trDeltaLen) ||
 +				sha256Hex(p.AudioTranscript[:s.trDeltaLen]) != hex.EncodeToString(s.trHash.Sum(nil)) {
 +				return false
 +			}
@@ -14874,7 +14876,7 @@ index e69de29..0cceb3d 100644
 +}
 +
 +func (s *audioStreamState) matchesOpenDeltas(p responseOutputContentPart) bool {
-+	return s.matchesOpenDeltasRequired(p, true, true)
++	return s.matchesOpenDeltasRequired(p, true, true, false)
 +}
 +
 +func (s *audioStreamState) matchesPart(hasData bool, dataSHA string, hasTranscript bool, transcriptSHA string) bool {
@@ -20770,12 +20772,34 @@ index e69de29..0cceb3d 100644
 +	if len(t.unkeyedAudioDone) == 0 && len(t.unkeyedAudioOpen) == 0 && len(t.unkeyedAudioPayload) == 0 {
 +		return true
 +	}
-+	cands := make(map[int64][]responseOutputContentPart)
-+	for _, it := range items {
++	type unkeyedAudioCand struct {
++		part      responseOutputContentPart
++		finalized bool
++	}
++	cands := make(map[int64][]unkeyedAudioCand)
++	for idx, it := range items {
 +		if it.Type == "message" && it.Role == "assistant" {
++			itemFinalized := it.Status == "completed"
++			if !itemFinalized {
++				effID := it.ID
++				if effID == "" && t.itemIDByIndex != nil {
++					effID = t.itemIDByIndex[int64(idx)]
++				}
++				var canonKey string
++				if effID != "" {
++					canonKey = "id:" + effID
++				} else {
++					canonKey = "idx:" + strconv.FormatInt(int64(idx), 10)
++				}
++				if _, wasDone := t.doneItems[canonKey]; wasDone {
++					itemFinalized = true
++				} else if _, wasCompSub := t.completedSubItemKeys[canonKey]; wasCompSub {
++					itemFinalized = true
++				}
++			}
 +			for cIdx, p := range it.Content {
 +				if p.Type == "output_audio" {
-+					cands[int64(cIdx)] = append(cands[int64(cIdx)], p)
++					cands[int64(cIdx)] = append(cands[int64(cIdx)], unkeyedAudioCand{part: p, finalized: itemFinalized})
 +				}
 +			}
 +		}
@@ -20795,7 +20819,7 @@ index e69de29..0cceb3d 100644
 +		_, doneData := t.unkeyedAudioDone[audioChannelKey{contentIdx: cIdx, channel: "audio"}]
 +		_, doneTr := t.unkeyedAudioDone[audioChannelKey{contentIdx: cIdx, channel: "transcript"}]
 +		hasDone := doneData || doneTr
-+		var idxCands []responseOutputContentPart
++		var idxCands []unkeyedAudioCand
 +		if cIdx >= 0 {
 +			idxCands = cands[cIdx]
 +		} else {
@@ -20807,8 +20831,8 @@ index e69de29..0cceb3d 100644
 +			// For response.incomplete.output, omitting an unfinished unkeyed audio part is
 +			// allowed, and all candidates omitting a channel is allowed; if ANY candidate at this
 +			// content_index explicitly provides data/transcript for an open channel, at least one
-+			// candidate carrying that explicit channel must match the open delta prefix (an
-+			// omitting sibling candidate cannot mask a contradicting explicit candidate).
++			// candidate carrying that explicit channel must match (exact digest for completed /
++			// already-finalized parent items, prefix match only for unfinished parent items).
 +			if len(idxCands) == 0 {
 +				continue
 +			}
@@ -20817,16 +20841,16 @@ index e69de29..0cceb3d 100644
 +			requireData := false
 +			requireTr := false
 +			for _, cand := range idxCands {
-+				if hasOpenData && cand.HasAudioData {
++				if hasOpenData && cand.part.HasAudioData {
 +					requireData = true
 +				}
-+				if hasOpenTr && cand.HasAudioTranscript {
++				if hasOpenTr && cand.part.HasAudioTranscript {
 +					requireTr = true
 +				}
 +			}
 +			matchedOpen := false
 +			for _, cand := range idxCands {
-+				if st.matchesOpenDeltasRequired(cand, requireData, requireTr) {
++				if st.matchesOpenDeltasRequired(cand.part, requireData, requireTr, cand.finalized) {
 +					matchedOpen = true
 +					break
 +				}
@@ -20848,9 +20872,9 @@ index e69de29..0cceb3d 100644
 +			}
 +			return true
 +		}
-+		var doneCands []responseOutputContentPart
++		var doneCands []unkeyedAudioCand
 +		for _, cand := range idxCands {
-+			if matchesDone(cand) {
++			if matchesDone(cand.part) {
 +				doneCands = append(doneCands, cand)
 +			}
 +		}
@@ -20863,17 +20887,17 @@ index e69de29..0cceb3d 100644
 +			hasOpenData := st != nil && st.dataSHA == "" && st.dataHasDelta && st.dataHash != nil
 +			hasOpenTr := st != nil && st.trSHA == "" && st.trHasDelta && st.trHash != nil
 +			for _, cand := range doneCands {
-+				if hasOpenData && cand.HasAudioData {
++				if hasOpenData && cand.part.HasAudioData {
 +					requireData = true
 +				}
-+				if hasOpenTr && cand.HasAudioTranscript {
++				if hasOpenTr && cand.part.HasAudioTranscript {
 +					requireTr = true
 +				}
 +			}
 +		}
 +		matched := false
 +		for _, cand := range doneCands {
-+			if st.matchesOpenDeltasRequired(cand, requireData, requireTr) {
++			if st.matchesOpenDeltasRequired(cand.part, requireData, requireTr, cand.finalized) {
 +				matched = true
 +				break
 +			}
@@ -33411,10 +33435,10 @@ index e69de29..0cceb3d 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..5cc3f74 100644
+index e69de29..ba595fa 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,27153 @@
+@@ -0,0 +1,27188 @@
 +package preflightreceipt
 +
 +import (
@@ -60560,6 +60584,41 @@ index e69de29..5cc3f74 100644
 +				`{"type":"response.incomplete","response":{"id":"r7","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","transcript":"bye"}]}]}}`,
 +			},
 +			wantOK: false,
++		},
++		// Astra P2 #1 (PR #2280 R179): unkeyed audio deltas must enforce exact digest when the
++		// candidate parent output item is already completed (or finalized), allowing prefix growth
++		// only for unfinished parent items.
++		{
++			suffix: "2171",
++			frames: []string{
++				`{"type":"response.audio.delta","content_index":0,"delta":"AQID"}`,
++				`{"type":"response.incomplete","response":{"id":"r8","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}`,
++			},
++			wantOK: false,
++		},
++		{
++			suffix: "2172",
++			frames: []string{
++				`{"type":"response.audio.delta","content_index":0,"delta":"AQID"}`,
++				`{"type":"response.incomplete","response":{"id":"r9","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQID"}]}]}}`,
++			},
++			wantOK: true,
++		},
++		{
++			suffix: "2173",
++			frames: []string{
++				`{"type":"response.audio.transcript.delta","content_index":0,"delta":"hel"}`,
++				`{"type":"response.incomplete","response":{"id":"r10","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hello"}]}]}}`,
++			},
++			wantOK: false,
++		},
++		{
++			suffix: "2174",
++			frames: []string{
++				`{"type":"response.audio.delta","content_index":0,"delta":"AQID"}`,
++				`{"type":"response.incomplete","response":{"id":"r11","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQIDBA=="}]},{"id":"m2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}`,
++			},
++			wantOK: true,
 +		},
 +	}
 +	for _, tc := range cases {

@@ -944,6 +944,7 @@ def _audio_open_deltas_match(
     *,
     require_data: bool = True,
     require_tr: bool = True,
+    exact: bool = False,
 ) -> bool:
     if open_d is not None:
         if "data" in part and part["data"] is not None:
@@ -951,7 +952,10 @@ def _audio_open_deltas_match(
             if not isinstance(raw_d, str):
                 return False
             dec_d = base64.b64decode(raw_d.encode("ascii"), validate=True) if raw_d else b""
-            if len(dec_d) < open_d.byte_len or hashlib.sha256(dec_d[: open_d.byte_len]).hexdigest() != open_d.hexdigest():
+            if (
+                (len(dec_d) != open_d.byte_len if exact else len(dec_d) < open_d.byte_len)
+                or hashlib.sha256(dec_d[: open_d.byte_len]).hexdigest() != open_d.hexdigest()
+            ):
                 return False
         elif require_data:
             return False
@@ -961,7 +965,10 @@ def _audio_open_deltas_match(
             if not isinstance(raw_t, str):
                 return False
             enc_t = raw_t.encode("utf-8")
-            if len(enc_t) < open_t.byte_len or hashlib.sha256(enc_t[: open_t.byte_len]).hexdigest() != open_t.hexdigest():
+            if (
+                (len(enc_t) != open_t.byte_len if exact else len(enc_t) < open_t.byte_len)
+                or hashlib.sha256(enc_t[: open_t.byte_len]).hexdigest() != open_t.hexdigest()
+            ):
                 return False
         elif require_tr:
             return False
@@ -978,6 +985,9 @@ def _unkeyed_snapshot_audio_satisfied(
     unkeyed_audio_tr_done: dict[int, str],
     *,
     include_open: bool,
+    finalized_ids: set[str] | None = None,
+    finalized_indices: set[int] | None = None,
+    idx_to_item_id: dict[int, str] | None = None,
 ) -> bool:
     if not (
         unkeyed_audio_done
@@ -988,17 +998,24 @@ def _unkeyed_snapshot_audio_satisfied(
         or unkeyed_audio_tr_done
     ):
         return True
-    snap_audio_parts: dict[int, list[dict]] = {}
-    for _it in raw_output:
+    snap_audio_parts: dict[int, list[tuple[dict, bool]]] = {}
+    for _pos, _it in enumerate(raw_output):
         if (
             isinstance(_it, dict)
             and _it.get("type") == "message"
             and _it.get("role") == "assistant"
             and isinstance(_it.get("content"), list)
         ):
+            _iid = _valid_item_id(_it)
+            _eff_id = _iid if _iid is not None else (idx_to_item_id.get(_pos) if idx_to_item_id else None)
+            _item_finalized = (
+                _it.get("status") == "completed"
+                or (finalized_ids is not None and _eff_id is not None and _eff_id in finalized_ids)
+                or (finalized_indices is not None and _pos in finalized_indices)
+            )
             for _ac_idx, _ac_part in enumerate(_it["content"]):
                 if isinstance(_ac_part, dict) and _ac_part.get("type") == "output_audio":
-                    snap_audio_parts.setdefault(_ac_idx, []).append(_ac_part)
+                    snap_audio_parts.setdefault(_ac_idx, []).append((_ac_part, _item_finalized))
     uk_cidxs = (
         {c_i for c_i, _ in unkeyed_audio_done}
         | {c_i for c_i, _ in unkeyed_audio_open}
@@ -1024,35 +1041,35 @@ def _unkeyed_snapshot_audio_satisfied(
         _cands = (
             snap_audio_parts.get(_uk_cidx, ())
             if _uk_cidx >= 0
-            else [p for pl in snap_audio_parts.values() for p in pl]
+            else [cand for pl in snap_audio_parts.values() for cand in pl]
         )
         if not include_open and not _has_done:
             # response.incomplete.output 可省略尚未结束的无键音频，或所有候选均省略某通道；
-            # 若任一候选在该 content_index 显式给出了该通道载荷，则至少须有一条显式候选匹配增量前缀
-            # （不得用省略该通道的同位候选掩盖矛盾的显式候选）。
+            # 若任一候选在该 content_index 显式给出了该通道载荷，则至少须有一条显式候选匹配：
+            # 已完成/已定稿父输出项要求完整摘要相等，仅尚未完成的父输出项允许前缀增长。
             if not _cands:
                 continue
-            _req_d = _open_d is not None and any("data" in p and p["data"] is not None for p in _cands)
-            _req_t = _open_t is not None and any("transcript" in p and p["transcript"] is not None for p in _cands)
+            _req_d = _open_d is not None and any("data" in p and p["data"] is not None for p, _ in _cands)
+            _req_t = _open_t is not None and any("transcript" in p and p["transcript"] is not None for p, _ in _cands)
             if not any(
-                _audio_open_deltas_match(p, _open_d, _open_t, require_data=_req_d, require_tr=_req_t)
-                for p in _cands
+                _audio_open_deltas_match(p, _open_d, _open_t, require_data=_req_d, require_tr=_req_t, exact=fin)
+                for p, fin in _cands
             ):
                 return False
             continue
-        _done_cands = [p for p in _cands if _audio_digest_matches(_audio_part_digests(p), _exp_d, _exp_t)]
+        _done_cands = [(p, fin) for p, fin in _cands if _audio_digest_matches(_audio_part_digests(p), _exp_d, _exp_t)]
         if not _done_cands:
             return False
         if _open_d is not None or _open_t is not None:
             _req_d = include_open or (
-                _open_d is not None and any("data" in p and p["data"] is not None for p in _done_cands)
+                _open_d is not None and any("data" in p and p["data"] is not None for p, _ in _done_cands)
             )
             _req_t = include_open or (
-                _open_t is not None and any("transcript" in p and p["transcript"] is not None for p in _done_cands)
+                _open_t is not None and any("transcript" in p and p["transcript"] is not None for p, _ in _done_cands)
             )
             if not any(
-                _audio_open_deltas_match(p, _open_d, _open_t, require_data=_req_d, require_tr=_req_t)
-                for p in _done_cands
+                _audio_open_deltas_match(p, _open_d, _open_t, require_data=_req_d, require_tr=_req_t, exact=fin)
+                for p, fin in _done_cands
             ):
                 return False
     return True
@@ -3687,6 +3704,9 @@ def _round_trip_http(
                                                 unkeyed_audio_tr_hash,
                                                 unkeyed_audio_tr_done,
                                                 include_open=False,
+                                                finalized_ids=done_item_ids | finalized_item_ids | completed_sub_item_ids,
+                                                finalized_indices=done_item_indices | finalized_item_indices | completed_sub_item_indices,
+                                                idx_to_item_id=idx_to_item_id,
                                             ):
                                                 detail = "response.incomplete.output 缺少或矛盾于已定稿无键音频载荷"
                                 if detail is None and terminal == "response.completed":
@@ -5691,6 +5711,9 @@ def _round_trip_http(
                                         unkeyed_audio_tr_hash,
                                         unkeyed_audio_tr_done,
                                         include_open=True,
+                                        finalized_ids=done_item_ids | finalized_item_ids | completed_sub_item_ids,
+                                        finalized_indices=done_item_indices | finalized_item_indices | completed_sub_item_indices,
+                                        idx_to_item_id=idx_to_item_id,
                                     ):
                                         detail = "非终态响应快照缺少或矛盾于无键音频载荷"
                                         bad_snap = True

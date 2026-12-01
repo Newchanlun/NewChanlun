@@ -7469,6 +7469,35 @@ def test_round_trip_http_validates_explicit_model_field_type(monkeypatch):
             b'data: {"type":"response.incomplete","response":{"id":"r_k7","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","transcript":"bye"}]}]}}\n\n',
             False,
         ),
+        # Astra P2 #1 (PR #2280 R179): unkeyed audio deltas must enforce exact digest when candidate
+        # parent output item is completed/finalized, allowing prefix growth only on unfinished items.
+        (
+            "unkeyed_completed_item_extra_byte_bad",
+            b'data: {"type":"response.audio.delta","content_index":0,"delta":"AQID"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_u1","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}\n\n',
+            False,
+        ),
+        (
+            "unkeyed_completed_item_exact_ok",
+            b'data: {"type":"response.audio.delta","content_index":0,"delta":"AQID"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_u2","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQID"}]}]}}\n\n',
+            True,
+        ),
+        (
+            "unkeyed_completed_item_tr_extra_bad",
+            b'data: {"type":"response.audio.transcript.delta","content_index":0,"delta":"hel"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_u3","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","transcript":"hello"}]}]}}\n\n',
+            False,
+        ),
+        (
+            "unkeyed_completed_and_incomplete_siblings_ok",
+            b'data: {"type":"response.audio.delta","content_index":0,"delta":"AQID"}\n\n'
+            b'data: {"type":"response.incomplete","response":{"id":"r_u4","status":"incomplete","output":['
+            b'{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQIDBA=="}]},'
+            b'{"id":"m2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQIDBA=="}]}'
+            b']}}\n\n',
+            True,
+        ),
     ):
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _OneShotResp(_p))
         res_k = preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", f"preflight-r179-{case_name}", preflight.Deadline(5.0))
