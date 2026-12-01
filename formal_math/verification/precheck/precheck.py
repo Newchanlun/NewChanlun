@@ -126,36 +126,14 @@ def forward_stderr(data):
         pass
 
 
-def git(gitdir, *args, ok=(0,), data=b"", prefix=None, capture_err=False):
+def git(gitdir, *args, ok=(0,), data=b"", capture_err=False):
     """git 的标准错误统一经管道捕获并以原始 fd 转发，避免断管时普通警告触发 SIGPIPE 改变退出码。"""
     argv, limited = git_argv(gitdir, *args, ok=ok)
     err = b""
     try:
-        if prefix is None:
-            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            out, err = p.stdout, p.stderr
-            forward_stderr(err)
-        else:
-            # 取提交首行；并发排空标准输出与标准错误，避免管道背压或断管 SIGPIPE，且不缓存余下提交正文。
-            with subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
-                chunks, got = [], 0
-                out_fd, err_fd = p.stdout.fileno(), p.stderr.fileno()
-                with selectors.DefaultSelector() as sel:
-                    sel.register(out_fd, selectors.EVENT_READ, "out")
-                    sel.register(err_fd, selectors.EVENT_READ, "err")
-                    while sel.get_map():
-                        for key, _ in sel.select():
-                            chunk = os.read(key.fd, 65536)
-                            if not chunk:
-                                sel.unregister(key.fd)
-                            elif key.data == "err":
-                                forward_stderr(chunk)
-                            elif got < prefix:
-                                take = chunk[:prefix - got]
-                                chunks.append(take)
-                                got += len(take)
-                out = b"".join(chunks)
+        p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        out, err = p.stdout, p.stderr
+        forward_stderr(err)
     except OSError as e:
         raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
     if limited and p.returncode == 1:
@@ -292,14 +270,32 @@ def resolve(repo, rev, git_ver=(2, 39, 0), oid_len=None):
     raise Fault("BAD_REV", rev, "只接受 HEAD、refs/ 完整引用名或完整提交对象名")
 
 
+def parse_commit_headers(oid, raw):
+    """校验提交首行 tree 与紧随其后的全部连续 parent 行，返回 (tree_oid, parents)（均规范为小写）。"""
+    # Git 的 parent 行连续紧跟 tree 行；不把后续头字段或提交消息误认作父提交。
+    first = raw.find(b"\n")
+    if first < 0 or not raw.startswith(b"tree "):
+        raise Fault("GIT", oid, "提交缺少 tree 首行")
+    tree_oid = raw[5:first]
+    if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):
+        raise Fault("GIT", oid, "提交的 tree 行无法解读")
+    parents = []
+    pos = first + 1
+    while raw.startswith(b"parent ", pos):
+        end = raw.find(b"\n", pos)
+        parent = raw[pos + 7:end]
+        if end < 0 or len(parent) != len(oid) or not FULL_OID.fullmatch(parent):
+            raise Fault("GIT", oid, "提交的 parent 行无法解读")
+        parents.append(parent.lower())
+        pos = end + 1
+    return tree_oid.lower(), parents
+
+
 def root_tree(repo, commit):
-    # ^{tree} 解引用会读取根树正文。直接从提交的首行取树对象名。
-    check_commits(repo, [commit])
-    _, header = git(repo, b"cat-file", b"commit", commit, prefix=len(commit) + 6)
-    oid = header[5:-1]
-    if not header.startswith(b"tree ") or not header.endswith(b"\n") or len(oid) != len(commit) or not FULL_OID.fullmatch(oid):
-        raise Fault("GIT", commit, "读不到提交的根树对象名")
-    return oid.lower()
+    # ^{tree} 解引用会读取根树正文。经统一提交头校验解析 tree 与全部连续 parent 行。
+    sizes = check_commits(repo, [commit])
+    body = objects(repo, [commit], sizes=sizes, want_kind=b"commit")[commit][1].tobytes()
+    return parse_commit_headers(commit, body)[0]
 
 
 def is_tree(mode):
@@ -486,6 +482,8 @@ def check_commits(repo, oids, *, bad_kind="GIT", reader=None):
 
 def is_ancestor(repo, base, head):
     """从被审提交沿原始 parent 头遍历；复用常驻 cat-file 进程，每批在读取正文前验明类型、大小与累计预算。"""
+    if base == head:
+        return True
     pending, seen = deque([head]), {head}
     total_bytes = 0
     meta = CatFileStream(repo, OBJECT_METADATA)
@@ -499,26 +497,7 @@ def is_ancestor(repo, base, head):
                 raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交字节超限（%d）" % MAX_ANCESTOR_BYTES)
             found = False
             for oid, (_, body) in bodies.query(batch, sizes=sizes, want_kind=b"commit").items():
-                raw = body.tobytes()
-                # Git 的 parent 行连续紧跟 tree 行；不把后续头字段或提交消息误认作父提交。
-                first = raw.find(b"\n")
-                if first < 0 or not raw.startswith(b"tree "):
-                    raise Fault("GIT", oid, "提交缺少 tree 首行")
-                tree_oid = raw[5:first]
-                if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):
-                    raise Fault("GIT", oid, "提交的 tree 行无法解读")
-                parents = []
-                pos = first + 1
-                while raw.startswith(b"parent ", pos):
-                    end = raw.find(b"\n", pos)
-                    parent = raw[pos + 7:end]
-                    if end < 0 or len(parent) != len(oid) or not FULL_OID.fullmatch(parent):
-                        raise Fault("GIT", oid, "提交的 parent 行无法解读")
-                    parents.append(parent.lower())
-                    pos = end + 1
-                if oid == base:
-                    found = True
-                    continue
+                _, parents = parse_commit_headers(oid, body.tobytes())
                 if base in parents:
                     found = True
                 for parent in parents:
@@ -728,20 +707,26 @@ def allowed(path, before, after, rules):
 
 
 def shape_entry(path, mode, seen, red):
-    """第 6 条单项检查：单个受管条目的模式、Lake 名、路径文法、大小写碰撞、顶层与内容根形状。"""
+    """第 6 条单项检查：单个受管条目的模式、路径长度、Lake 名、路径文法、大小写碰撞、顶层与内容根形状。"""
     want = TREE_MODE if path in ANCESTORS or path == FM_ROOT else FILE_MODE if path in OUTSIDE else None
+    bad_mode = False
     if mode != want and (want or mode not in (FILE_MODE, TREE_MODE)):
+        bad_mode = True
         red("MODE", path, "原始模式为 %s，只许 100644 文件与 40000 目录" % mode.decode())
-        return
     if not path.startswith(FM):
         return
     rel = path[len(FM):]
-    parts, kind = rel.split(b"/"), TREE if mode == TREE_MODE else BLOB
-    if parts[-1].lower() in LAKE_NAMES and (kind != BLOB or path not in LAKE_ALLOWED):
-        red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")
-    if len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts):
+    parts = rel.split(b"/")
+    too_long = len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts)
+    if too_long:
         red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %
             (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))
+    if bad_mode:
+        return
+    kind = TREE if mode == TREE_MODE else BLOB
+    if parts[-1].lower() in LAKE_NAMES and (kind != BLOB or path not in LAKE_ALLOWED):
+        red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")
+    if too_long:
         return
     if not all(SEGMENT.fullmatch(s) for s in parts):
         red("PATH_GRAMMAR", path, "路径段不合 ASCII 白名单文法")

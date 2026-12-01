@@ -877,6 +877,10 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
         mid = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally", "--stdin", data=body).strip().decode()
         if extra_parent:
             repo.bad_parent_self = mid
+            child_body = (b"tree " + root + b"\nparent " + mid.encode() +
+                          b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000\n\nchild\n")
+            repo.bad_parent_child = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
+                                        "--stdin", data=child_body).strip().decode()
         # commit-tree 会解读父对象；只替换合法头中的父提交，保证畸形对象只出现在中间。
         good_body = git(repo.path, "cat-file", "commit", green)
         bad_head = good_body.replace(b"\nparent " + base.encode() + b"\n", b"\nparent " + mid.encode() + b"\n", 1)
@@ -945,6 +949,9 @@ if "merge-base" in argv:
     # 剪枝超长目录与同级缺对象子树并存：即使后续遇缺失对象退 2，剪枝时已确定的 PATH_GRAMMAR 红项仍须先输出。
     repo.pruned_and_missing = repo.commit(
         apply(BASE, {long_seg_dir + b"/Inner/x.lean": X, F + b"verification/zzz/missing": (b"40000", MISSING)}), base)
+    # 非规范模式超长目录：剪枝不展开子树，且同时报出 MODE 与 PATH_GRAMMAR。
+    repo.pruned_bad_mode = repo.commit(
+        apply(BASE, as_raw(F + b"verification", {b"s" * 256: (b"040000", {b"Inner": {b"x.lean": X}})})), base)
     repo.no_for_each_ref = git_fixture(tmp, "no-for-each-ref", """\
 if "for-each-ref" in argv or "rev-parse" in argv:
     sys.exit("for-each-ref and rev-parse must not be used for exact single-ref lookup")
@@ -1161,6 +1168,12 @@ assert len(res) == len(oids)
     expect("R48 base 与 head 为同一提交且 parent 头畸形时报 GIT",
            run(script, [r, repo.bad_parent_self, repo.bad_parent_self, "main"]),
            2, {"GIT"})
+    expect("R49 base 的 parent 头畸形且 head 为正常子提交时报 GIT",
+           run(script, [r, repo.bad_parent_self, repo.bad_parent_child, "main"]),
+           2, {"GIT"})
+    expect("R49 非规范模式超长目录剪枝时同时报告 MODE 与 PATH_GRAMMAR",
+           run(script, ["--trusted-change-approved", r, base, repo.pruned_bad_mode, "infra/x"], env=repo.pruned_guard),
+           1, {"MODE", "PATH_GRAMMAR"})
     expect("R36 单引用查询不用 for-each-ref 且拒绝仅有下级引用的前缀",
            run(script, [r, base, "refs/heads/prefix-only", "proof/x"], env=repo.no_for_each_ref),
            2, {"BAD_REV"})
@@ -1486,14 +1499,25 @@ MUTANTS = [
     ("R4 去掉 Git 传输协议环境白名单", ',\n           "GIT_ALLOW_PROTOCOL": ""', ""),
     ("R4 去掉 Git 协议配置封锁", ', b"-c", b"protocol.allow=never"', ""),
     ("R8 先遍历历史、后检查提交大小", '    check_commits(repo, [base, head], bad_kind="BAD_REV")\n', ""),
-    ("R8 读提交正文前不检查提交大小", "    check_commits(repo, [commit])\n", ""),
+    ("R8 读提交正文前不检查提交大小", "    sizes = check_commits(repo, [commit])\n",
+     "    sizes = {commit: objects(repo, [commit])[commit][1]}\n"),
     ("R8 去掉提交大小上限", "if size > MAX_COMMIT_BYTES:", "if False:"),
     ("R19 祖先 tree 不查 OID 长度", "if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):",
      r'if not re.fullmatch(rb"[0-9a-fA-F]+", tree_oid):'),
     ("R19 祖先 tree 不查十六进制", "if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):",
      "if len(tree_oid) != len(oid):"),
-    ("R19 遇到基线父提交立即放行", "                    parents.append(parent.lower())\n",
-     "                    if parent.lower() == base:\n                        return True\n                    parents.append(parent.lower())\n"),
+    ("R19 遇到基线父提交立即放行",
+     "                _, parents = parse_commit_headers(oid, body.tobytes())\n",
+     "                raw = body.tobytes()\n"
+     "                first = raw.find(b\"\\n\")\n"
+     "                parents, pos = [], first + 1\n"
+     "                while raw.startswith(b\"parent \", pos):\n"
+     "                    end = raw.find(b\"\\n\", pos)\n"
+     "                    parent = raw[pos + 7:end].lower()\n"
+     "                    if parent == base:\n"
+     "                        return True\n"
+     "                    parents.append(parent)\n"
+     "                    pos = end + 1\n"),
     ("R29 同批命中基线即提前返回，跳过后续提交校验", "                if base in parents:\n                    found = True\n",
      "                if base in parents:\n                    return True\n"),
     ("R29 允许非 infra 改动 ChanTest/Probe.lean",
@@ -1530,8 +1554,8 @@ MUTANTS = [
      "if end < 0 or len(parent) != len(oid) or not FULL_OID.fullmatch(parent):",
      "if end < 0 or len(parent) != len(oid) or not OID.fullmatch(parent):"),
     ("R35 根树头拒绝大写十六进制 tree OID",
-     "if not header.startswith(b\"tree \") or not header.endswith(b\"\\n\") or len(oid) != len(commit) or not FULL_OID.fullmatch(oid):",
-     "if not header.startswith(b\"tree \") or not header.endswith(b\"\\n\") or len(oid) != len(commit) or not OID.fullmatch(oid):"),
+     "if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):",
+     "if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):"),
     ("R32 不检查已读树里的非受管目录对象类型",
      "                elif is_tree(mode):\n                    extra_dirs.append((sub, child))",
      "                elif False:\n                    extra_dirs.append((sub, child))"),
@@ -1684,14 +1708,14 @@ MUTANTS = [
      '        while data:\n'
      '            data = data[os.write(2, data):]'),
     ("R46 Git 子进程直接继承标准错误导致断管时普通警告误退 2",
-     '            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)\n'
-     '            out, err = p.stdout, p.stderr\n'
-     '            forward_stderr(err)',
-     '            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE,\n'
-     '                               stderr=subprocess.PIPE if capture_err else None)\n'
-     '            out, err = p.stdout, (p.stderr or b"")\n'
-     '            if capture_err:\n'
-     '                forward_stderr(err)'),
+     '        p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)\n'
+     '        out, err = p.stdout, p.stderr\n'
+     '        forward_stderr(err)',
+     '        p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE,\n'
+     '                           stderr=subprocess.PIPE if capture_err else None)\n'
+     '        out, err = p.stdout, (p.stderr or b"")\n'
+     '        if capture_err:\n'
+     '            forward_stderr(err)'),
     ("R43 旧版 HEAD 回退只认带空格的 ref: 漏掉无空格与制表符",
      '    if len(raw) <= 65536 and raw.startswith(b"ref:"):\n'
      '        return raw[4:].strip()',
@@ -1748,9 +1772,24 @@ MUTANTS = [
     ("R48 受管条目形状检查推迟到子树展开之后",
      '                        if check_shape:\n                            shape_entry(sub, mode, shape_seen, red)\n',
      ''),
-    ("R48 base == head 跳过提交 parent 头校验",
-     '    pending, seen = deque([head]), {head}\n',
-     '    if base == head:\n        return True\n    pending, seen = deque([head]), {head}\n'),
+    ("R49 端点根树跳过 parent 头校验",
+     '    return parse_commit_headers(commit, body)[0]\n',
+     '    first = body.find(b"\\n")\n'
+     '    tree_oid = body[5:first]\n'
+     '    if first < 0 or not body.startswith(b"tree ") or len(tree_oid) != len(commit) or not FULL_OID.fullmatch(tree_oid):\n'
+     '        raise Fault("GIT", commit, "读不到提交的根树对象名")\n'
+     '    return tree_oid.lower()\n'),
+    ("R49 模式违规时跳过超长路径检查",
+     '    if too_long:\n'
+     '        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n'
+     '            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n'
+     '    if bad_mode:\n'
+     '        return\n',
+     '    if bad_mode:\n'
+     '        return\n'
+     '    if too_long:\n'
+     '        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n'
+     '            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n'),
     *([("R8 Git 不经 prlimit", 'limited = sys.platform == "linux"', "limited = False")] if sys.platform == "linux" else []),
     *([("R9 Git 软限额抬高到硬限额", "(eff_soft, eff_hard)", "(eff_hard, eff_hard)")] if sys.platform == "linux" else []),
     ("R11 受管入口及祖先的大小写变体直接被过滤", "if exact is not None and sub != exact:", "if False:"),
