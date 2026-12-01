@@ -1563,10 +1563,18 @@ subprocess.Popen = boom
 sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
-    with tempfile.TemporaryFile() as win_err_f:
-        got_nl = run(script, [r, base, green, "proof/x"], py=("-c", non_linux), stderr=win_err_f)
-        win_err_f.seek(0)
-        got = (got_nl[0], got_nl[1], win_err_f.read())
+    r_nl, w_nl = os.pipe()
+    try:
+        import fcntl as _nl_fcntl
+        _nl_fcntl.fcntl(w_nl, _nl_fcntl.F_SETFL, _nl_fcntl.fcntl(w_nl, _nl_fcntl.F_GETFL) | os.O_NONBLOCK)
+        got_nl = run(script, [r, base, green, "proof/x"], py=("-c", non_linux), stderr=w_nl)
+        os.close(w_nl); w_nl = None
+        nl_err = os.read(r_nl, 65536)
+        got = (got_nl[0], got_nl[1], nl_err)
+    finally:
+        os.close(r_nl)
+        if w_nl is not None:
+            os.close(w_nl)
     expect("R57/R66 非 Linux 平台（模拟无 resource/poll/SIGALRM 的 Windows）直接报 GIT 退 2 且不启动 Git",
            got, 2, {"GIT"}, not got[1] and b"prlimit" in got[2] and b"Traceback" not in got[2])
     # R57：基线提交头损坏且非祖先时，须在祖先关系判定前即报 GIT 而非 NOT_ANCESTOR。
@@ -1795,7 +1803,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     )
     g["git_argv"] = lambda *a, **kw: (
         [b"/bin/sh", b"-c", b'"$@"; case $? in 1) exit 42;; 42) exit 125;; *) exit $?;; esac',
-         b"git-status", os.fsencode(sys.executable), b"-I", b"-c", child_sleep.encode("ascii")],
+         b"git-status", os.fsencode(sys.executable), b"-I", b"-c", os.fsencode(child_sleep)],
         True,
     )
     try:
@@ -1815,7 +1823,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         )
         g["git_argv"] = lambda *a, **kw: (
             [b"/bin/sh", b"-c", b'"$@"; exit $?', b"cf-wrap",
-             os.fsencode(sys.executable), b"-I", b"-c", cf_hang.encode("ascii")],
+             os.fsencode(sys.executable), b"-I", b"-c", os.fsencode(cf_hang)],
             True,
         )
         stream = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
@@ -1839,7 +1847,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         )
         g["git_argv"] = lambda *a, **kw: (
             [b"/bin/sh", b"-c", b'"$@"; exit $?', b"cf-wrap",
-             os.fsencode(sys.executable), b"-I", b"-c", cf_trickle.encode("ascii")],
+             os.fsencode(sys.executable), b"-I", b"-c", os.fsencode(cf_trickle)],
             True,
         )
         stream = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
@@ -1863,7 +1871,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             "os.close(1); os.close(2); time.sleep(30)"
         )
         g["git_argv"] = lambda *a, **kw: (
-            [os.fsencode(sys.executable), b"-I", b"-c", cf_wait_hang.encode("ascii")],
+            [os.fsencode(sys.executable), b"-I", b"-c", os.fsencode(cf_wait_hang)],
             True,
         )
         stream = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
@@ -1907,7 +1915,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             )
             g["git_argv"] = lambda *a, **kw: (
                 [b"/bin/sh", b"-c", b'"$@"; exit $?', b"cf-wrap",
-                 os.fsencode(sys.executable), b"-I", b"-c", cf_blast.encode("ascii")],
+                 os.fsencode(sys.executable), b"-I", b"-c", os.fsencode(cf_blast)],
                 True,
             )
             stream = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
@@ -2149,11 +2157,11 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             f"import os, time; os.close(0); os.close(1); os.close(2); "
             f"f = open({pid_bg_git!r}, 'w'); f.write(str(os.getpid())); f.flush(); f.close(); time.sleep(30)"
         )
-        bg_sh = (
-            f"{shlex.quote(sys.executable)} -I -c {shlex.quote(bg_grandchild)} </dev/null >/dev/null 2>&1 & "
-            f"i=0; while [ ! -s {shlex.quote(pid_bg_git)} ] && [ $i -lt 100 ]; do sleep 0.02; i=$((i+1)); done; exit 2"
+        bg_sh_tpl = b'"$1" -I -c "$2" </dev/null >/dev/null 2>&1 & i=0; while [ ! -s "$3" ] && [ $i -lt 100 ]; do sleep 0.02; i=$((i+1)); done; exit 2'
+        g["git_argv"] = lambda *a, **kw: (
+            [b"/bin/sh", b"-c", bg_sh_tpl, b"bg-git", os.fsencode(sys.executable), os.fsencode(bg_grandchild), os.fsencode(pid_bg_git)],
+            True,
         )
-        g["git_argv"] = lambda *a, **kw: ([b"/bin/sh", b"-c", bg_sh.encode("ascii")], True)
         try:
             m["git"](None, b"--version")
         except m["Fault"] as f:
@@ -2178,7 +2186,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             "    time.sleep(0.02)\\n"
             "sys.exit(2)"
         )
-        g["git_argv"] = lambda *a, **kw: ([os.fsencode(sys.executable), b"-I", b"-c", bg_cf_parent.encode("ascii")], True)
+        g["git_argv"] = lambda *a, **kw: ([os.fsencode(sys.executable), b"-I", b"-c", os.fsencode(bg_cf_parent)], True)
         stream = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
         try:
             got_meta = stream.query([want])
@@ -2199,11 +2207,11 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             f"import os, time; os.close(0); os.close(1); os.close(2); "
             f"f = open({pid_bg_ok!r}, 'w'); f.write(str(os.getpid())); f.flush(); f.close(); time.sleep(30)"
         )
-        bg_ok_sh = (
-            f"{shlex.quote(sys.executable)} -I -c {shlex.quote(bg_ok_child)} </dev/null >/dev/null 2>&1 & "
-            f"i=0; while [ ! -s {shlex.quote(pid_bg_ok)} ] && [ $i -lt 100 ]; do sleep 0.02; i=$((i+1)); done; exit 128"
+        bg_ok_tpl = b'"$1" -I -c "$2" </dev/null >/dev/null 2>&1 & i=0; while [ ! -s "$3" ] && [ $i -lt 100 ]; do sleep 0.02; i=$((i+1)); done; exit 128'
+        g["git_argv"] = lambda *a, **kw: (
+            [b"/bin/sh", b"-c", bg_ok_tpl, b"bg-ok", os.fsencode(sys.executable), os.fsencode(bg_ok_child), os.fsencode(pid_bg_ok)],
+            True,
         )
-        g["git_argv"] = lambda *a, **kw: ([b"/bin/sh", b"-c", bg_ok_sh.encode("ascii")], True)
         rc_ok128, _ = m["git"](None, b"show-ref", ok=(0, 128))
         assert rc_ok128 == 128, f"expected rc=128, got {rc_ok128}"
         wait_dead(pid_bg_ok, "git-ok128-bg-descendant")
@@ -2216,7 +2224,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         )
         g["git_argv"] = lambda *a, **kw: (
             [b"/bin/sh", b"-c", b'"$@"; exit $?', b"cf-in-blk",
-             os.fsencode(sys.executable), b"-I", b"-c", stdin_blk_child.encode("ascii")],
+             os.fsencode(sys.executable), b"-I", b"-c", os.fsencode(stdin_blk_child)],
             True,
         )
         stream = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
@@ -2485,7 +2493,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         close_out_reads = [0]
         close_out_bytes = [0]
         try:
-            g["git_argv"] = lambda *a, **kw: ([os.fsencode(sys.executable), b"-I", b"-c", flood_code.encode("ascii")], False)
+            g["git_argv"] = lambda *a, **kw: ([os.fsencode(sys.executable), b"-I", b"-c", os.fsencode(flood_code)], False)
             st_fl = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
             st_fl.query([want])
             out_fd_fl = st_fl.out_fd
@@ -2600,7 +2608,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             "    pass\\n"
         )
         try:
-            g["git_argv"] = lambda *a, **kw: ([os.fsencode(sys.executable), b"-I", b"-c", big_out_code.encode("ascii")], False)
+            g["git_argv"] = lambda *a, **kw: ([os.fsencode(sys.executable), b"-I", b"-c", os.fsencode(big_out_code)], False)
             try:
                 m["git"](None, b"--version")
             except m["Fault"] as f_big:
@@ -2686,16 +2694,18 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             p_toctou.stdout.close()
             p_toctou.stderr.close()
 
-        # 13d) R72: Platform without SIGALRM/setitimer/pthread_kill (simulated Windows) with a full stderr pipe must exit 2 promptly instead of hanging.
+        # 13d) R66/R72: Platform without SIGALRM/setitimer/pthread_kill (simulated Windows) with a full stderr pipe must return ETIMEDOUT (not AttributeError/EIO) and exit 2 promptly instead of hanging.
         win_full_script = (
-            "import runpy, select, signal, sys, types\\n"
+            "import errno, runpy, select, signal, sys, types\\n"
             "sys.platform = 'win32'\\n"
             "sys.modules['resource'] = None\\n"
             "ws = types.ModuleType('select'); ws.select = select.select; sys.modules['select'] = ws\\n"
             "for a in ('SIGALRM', 'ITIMER_REAL', 'setitimer', 'getitimer', 'pthread_sigmask', 'pthread_kill', 'SIGHUP'):\\n"
             "    if hasattr(signal, a): delattr(signal, a)\\n"
-            "sys.argv = sys.argv[1:]\\n"
-            "runpy.run_path(sys.argv[0], run_name='__main__')\\n"
+            "m = runpy.run_path(sys.argv[1])\\n"
+            "err = m['write_bounded_fd'](2, b'x', idle_timeout=0.05)\\n"
+            "assert err is not None and err.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT without SIGALRM, got {err!r}'\\n"
+            "raise SystemExit(m['main'](sys.argv[1:]))\\n"
         )
         r_wf, w_wf = os.pipe()
         try:
@@ -2831,9 +2841,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             if w_ti_err is not None:
                 os.close(w_ti_err)
 
-        # 13g) R75/R76: When BOTH setitimer() and pthread_kill() are refused, full pipe AND PTY writes must fail fast with ETIMEDOUT before entering blocking os.write(); Thread.start RuntimeError must still exit 2 cleanly.
+        # 13g) R75/R76/R77: When BOTH setitimer() and pthread_kill() are refused, full pipe, PTY AND blocking regular-file writes must fail fast with ETIMEDOUT (0 bytes written), while CatFileStream.query() MUST still succeed via its private O_NONBLOCK in_fd; Thread.start RuntimeError must still exit 2 cleanly.
         both_refused_script = (
-            "import errno, fcntl, os, pty, runpy, signal, sys, threading, time\\n"
+            "import errno, fcntl, os, pty, runpy, signal, sys, tempfile, threading, time\\n"
             "m = runpy.run_path(sys.argv[1])\\n"
             "g = m['main'].__globals__\\n"
             "def deny(*a, **kw): raise PermissionError(errno.EPERM, 'denied')\\n"
@@ -2862,6 +2872,20 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             "    assert time.monotonic() - t1 < 0.5, 'both-refused PTY write took too long'\\n"
             "finally:\\n"
             "    os.close(m_pty); os.close(s_pty)\\n"
+            "with tempfile.TemporaryFile() as reg_f:\\n"
+            "    err_r = m['write_bounded_fd'](reg_f.fileno(), b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
+            "    assert err_r is not None and err_r.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on blocking regular file, got {err_r!r}'\\n"
+            "    reg_f.seek(0)\\n"
+            "    assert reg_f.read() == b'', 'blocking regular file was written without interrupt primitive'\\n"
+            "gd_br = m['resolve_git_dir'](os.fsencode(sys.argv[2]))\\n"
+            "want_br = os.fsencode(sys.argv[3])\\n"
+            "st_br = m['CatFileStream'](gd_br, m['OBJECT_METADATA'])\\n"
+            "try:\\n"
+            "    meta_br = st_br.query([want_br])\\n"
+            "    assert want_br in meta_br and meta_br[want_br][0] == b'commit', f'unexpected CatFileStream meta: {meta_br!r}'\\n"
+            "    st_br.close(check_eof=True)\\n"
+            "finally:\\n"
+            "    st_br.close(check_eof=False)\\n"
             "g['signal'].pthread_kill = orig_pkill\\n"
             "orig_tstart = threading.Thread.start\\n"
             "def fail_tstart(self): raise RuntimeError('can not start new thread')\\n"
@@ -3841,13 +3865,30 @@ MUTANTS = [
      '    fd = os.open(path, flags | extra)\n'
      '    try:\n'
      '        return fd\n'),
-    ("R72 无 SIGALRM 平台对管道未拒直写导致满 stderr 管道永久阻塞",
-     '        if not stat.S_ISREG(st_mode):\n'
-     '            return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
-     '        pass\n'),
-    ("R76 无可用中断原语时仍允许对 TTY/PTY 无期限阻塞直写",
-     '        if not stat.S_ISREG(st_mode):\n',
-     '        if not (stat.S_ISREG(st_mode) or os.isatty(fd)):\n'),
+    ("R72 无 SIGALRM 平台对阻塞描述符未拒直写导致满 stderr 管道永久阻塞",
+     '    if not armed:\n'
+     '        # 对阻塞描述符缺乏可用信号中断原语时（无论管道、终端还是可能挂起的 NFS/FUSE 普通文件），一律拒绝进入无保护阻塞写。\n'
+     '        return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
+     '    if not armed:\n'
+     '        return os.write(fd, data), None\n'),
+    ("R76 无可用中断原语时仍允许对阻塞普通文件直写导致 NFS/FUSE 挂起",
+     '                        except OSError:\n'
+     '                            can_pkill = False\n'
+     '                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
+     '                        except OSError:\n'
+     '                            can_pkill = False\n'
+     '                            if stat.S_ISREG(os.fstat(fd).st_mode):\n'
+     '                                return total + os.write(fd, data[total:]), None\n'
+     '                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'),
+    ("R77 CatFileStream 私有输入管道未设 O_NONBLOCK 导致禁用全部信号定时器时查询误超时",
+     '                # 私有输入管道设为 O_NONBLOCK：不触碰调用方共享标准流，且即使运行环境禁用全部信号定时器仍可限时写出。\n'
+     '                try:\n'
+     '                    import fcntl\n'
+     '                    fl = fcntl.fcntl(in_fd, fcntl.F_GETFL)\n'
+     '                    fcntl.fcntl(in_fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)\n'
+     '                except (ImportError, OSError):\n'
+     '                    pass\n',
+     '                pass\n'),
     ("R73 setitimer 失败时 finally 无条件停表抛出 OSError 覆盖绿行 OUTPUT 故障误退 1",
      '                if timer_started:\n'
      '                    try:\n'
@@ -3859,8 +3900,7 @@ MUTANTS = [
     ("R74 setitimer 运行期被拒未回退 pthread_kill 看门狗中断导致阻塞或丢诊断",
      '                if not timer_started:\n'
      '                    if not can_pkill:\n'
-     '                        w_n, w_err = _write_if_nonpipe(data[total:])\n'
-     '                        return total + w_n, w_err\n',
+     '                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
      '                if not timer_started:\n'
      '                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'),
     ("R75 跳过 pthread_kill 可用性预检导致 setitimer 与 pthread_kill 同时被拒时满管道挂起",
@@ -3873,8 +3913,7 @@ MUTANTS = [
      '                            pkill_verified = True\n'
      '                        except OSError:\n'
      '                            can_pkill = False\n'
-     '                            w_n, w_err = _write_if_nonpipe(data[total:])\n'
-     '                            return total + w_n, w_err\n',
+     '                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
      '                    pkill_verified = True\n'),
     ("R73 松散引用在 lstat 与 scandir 间并发打包消失误判大小写不一致报 BAD_REV",
      '        if not exact_hit:\n'
@@ -3901,9 +3940,13 @@ MUTANTS = [
     ("R69 write_bounded_fd 对继承非阻塞 fd 的瞬时 EAGAIN 不重试导致绿例误退 2",
      '            except OSError as e:\n'
      '                if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):\n'
-     '                    retry = True\n'
-     '                else:\n'
-     '                    return total, e\n',
+     '                    left = min(lims) - time.monotonic()\n'
+     '                    if left <= 0:\n'
+     '                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'
+     '                    time.sleep(min(retry_sleep, left))\n'
+     '                    retry_sleep = min(retry_sleep * 2, 0.02)\n'
+     '                    continue\n'
+     '                return total, e\n',
      '            except OSError as e:\n'
      '                return total, e\n'),
     ("R69 CatFileStream.close 持续把多余 stdout 读入缓冲导致无限输出撑爆内存",

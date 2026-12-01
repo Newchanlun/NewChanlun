@@ -169,14 +169,47 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
     if idle_timeout is None and deadline is None:
         idle_timeout = STDOUT_WRITE_TIMEOUT_SEC
 
-    prev_handler = prev_timer = prev_mask = None
-    armed = False
-    can_itimer = False
-    can_pkill = False
     started = time.monotonic()
     idle_limit = (started + idle_timeout) if idle_timeout is not None else None
     total = 0
     retry_sleep = 0.002
+    fd_nonblock = False
+    try:
+        import fcntl
+        fd_nonblock = bool(fcntl.fcntl(fd, fcntl.F_GETFL) & getattr(os, "O_NONBLOCK", 0))
+    except (ImportError, OSError):
+        fd_nonblock = False
+    if fd_nonblock:
+        # 已设 O_NONBLOCK 的描述符（含预检私有 cat-file 输入管道或继承非阻塞标准流）无需信号中断，直接按时限退避重试。
+        while total < len(data):
+            now = time.monotonic()
+            lims = [x for x in (idle_limit, deadline) if x is not None]
+            rem = min(lims) - now
+            if rem <= 0:
+                return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+            try:
+                written = os.write(fd, data[total:total + 4096])
+            except OSError as e:
+                if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                    left = min(lims) - time.monotonic()
+                    if left <= 0:
+                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                    time.sleep(min(retry_sleep, left))
+                    retry_sleep = min(retry_sleep * 2, 0.02)
+                    continue
+                return total, e
+            if written <= 0:
+                return total, OSError(errno.EIO, os.strerror(errno.EIO))
+            total += written
+            retry_sleep = 0.002
+            if idle_timeout is not None:
+                idle_limit = time.monotonic() + idle_timeout
+        return total, None
+
+    prev_handler = prev_timer = prev_mask = None
+    armed = False
+    can_itimer = False
+    can_pkill = False
     alrm = getattr(signal, "SIGALRM", None)
     itimer = getattr(signal, "ITIMER_REAL", None)
     if alrm is not None:
@@ -196,27 +229,9 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                     armed = True
             except (AttributeError, OSError, ValueError):
                 armed = False
-    def _write_if_nonpipe(rem_data):
-        # 无可用信号中断原语时：仅对不会背压阻塞的普通文件直写，管道与终端（含 PTY）不进阻塞写直接报超时保留退 2。
-        try:
-            st_mode = os.fstat(fd).st_mode
-        except OSError as e:
-            return 0, e
-        if not stat.S_ISREG(st_mode):
-            return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
-        pos = 0
-        try:
-            while pos < len(rem_data):
-                n = os.write(fd, rem_data[pos:pos + 4096])
-                if n <= 0:
-                    return pos, OSError(errno.EIO, os.strerror(errno.EIO))
-                pos += n
-            return pos, None
-        except OSError as e:
-            return pos, e
-
     if not armed:
-        return _write_if_nonpipe(data)
+        # 对阻塞描述符缺乏可用信号中断原语时（无论管道、终端还是可能挂起的 NFS/FUSE 普通文件），一律拒绝进入无保护阻塞写。
+        return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
 
     pkill_verified = False
     any_timer_started = False
@@ -250,8 +265,7 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                         can_itimer = False
                 if not timer_started:
                     if not can_pkill:
-                        w_n, w_err = _write_if_nonpipe(data[total:])
-                        return total + w_n, w_err
+                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
                     import threading
                     main_tid = threading.get_ident()
                     if not pkill_verified:
@@ -263,8 +277,7 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                             pkill_verified = True
                         except OSError:
                             can_pkill = False
-                            w_n, w_err = _write_if_nonpipe(data[total:])
-                            return total + w_n, w_err
+                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
                     stop_ev = threading.Event()
 
                     def _watch(_tid=main_tid, _ev=stop_ev, _wait=max(0.001, rem)):
@@ -285,8 +298,7 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                     except RuntimeError:
                         wd_pair = None
                         _WRITE_ALARM_ARMED = False
-                        w_n, w_err = _write_if_nonpipe(data[total:])
-                        return total + w_n, w_err
+                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
                 written = os.write(fd, data[total:total + 4096])
             except _WriteTimeout:
                 if written <= 0:
@@ -1049,6 +1061,13 @@ class CatFileStream:
             proc = spawn_process(argv)
             try:
                 in_fd, out_fd, err_fd = proc.stdin.fileno(), proc.stdout.fileno(), proc.stderr.fileno()
+                # 私有输入管道设为 O_NONBLOCK：不触碰调用方共享标准流，且即使运行环境禁用全部信号定时器仍可限时写出。
+                try:
+                    import fcntl
+                    fl = fcntl.fcntl(in_fd, fcntl.F_GETFL)
+                    fcntl.fcntl(in_fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+                except (ImportError, OSError):
+                    pass
                 sel = selectors.DefaultSelector()
                 sel.register(out_fd, selectors.EVENT_READ, "out")
                 sel.register(err_fd, selectors.EVENT_READ, "err")
