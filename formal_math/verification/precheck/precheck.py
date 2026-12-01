@@ -486,8 +486,6 @@ def check_commits(repo, oids, *, bad_kind="GIT", reader=None):
 
 def is_ancestor(repo, base, head):
     """从被审提交沿原始 parent 头遍历；复用常驻 cat-file 进程，每批在读取正文前验明类型、大小与累计预算。"""
-    if base == head:
-        return True
     pending, seen = deque([head]), {head}
     total_bytes = 0
     meta = CatFileStream(repo, OBJECT_METADATA)
@@ -518,6 +516,9 @@ def is_ancestor(repo, base, head):
                         raise Fault("GIT", oid, "提交的 parent 行无法解读")
                     parents.append(parent.lower())
                     pos = end + 1
+                if oid == base:
+                    found = True
+                    continue
                 if base in parents:
                     found = True
                 for parent in parents:
@@ -641,11 +642,12 @@ def managed(path):
     return path == FM_ROOT or path.startswith(FM) or path in OUTSIDE or path in ANCESTORS
 
 
-def inventory(repo, commit, red, budget, *, prune_long=False):
+def inventory(repo, commit, red, budget, *, prune_long=False, check_shape=False):
     """第 2 条：从提交的根树起逐层读原始树对象，得受管范围的清单 {路径: (原始模式, 对象)}，目录节点在内。
     读到的每一层都核对：能解析、条目名非空且不含 /、名字唯一、按 git 顺序严格递增、目录条目指向树对象。
+    check_shape 为真时，受管条目的单项形状检查在读出该条目时立即执行，早于子树展开。
     prune_long 为真时，候选提交中路径已超长（单段 > 255 或全长 > 1024）的目录只登记节点并校验对象类型，不再继续展开子树。"""
-    hash_len, found, extra_dirs, pruned = len(commit) // 2, {}, [], set()
+    hash_len, found, extra_dirs, pruned, shape_seen = len(commit) // 2, {}, [], set(), {}
     level = [(b"", root_tree(repo, commit))]
     while level:
         nxt = []
@@ -674,13 +676,13 @@ def inventory(repo, commit, red, budget, *, prune_long=False):
                 if managed(sub):
                     if sub not in found:
                         found[sub] = (mode, child)
+                        if check_shape:
+                            shape_entry(sub, mode, shape_seen, red)
                         if is_tree(mode):
                             if prune_long and sub.startswith(FM) and (
                                     len(name) > MAX_SEGMENT_BYTES or len(sub) > MAX_REL_PATH_BYTES):
                                 pruned.add(sub)
                                 extra_dirs.append((sub, child))
-                                red("PATH_GRAMMAR", sub, "路径超过 %d 字节或路径段超过 %d 字节" %
-                                    (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))
                             else:
                                 nxt.append((sub, child))
                 elif is_tree(mode):
@@ -706,10 +708,10 @@ def file_objects(repo, tree, extra_dirs, red):
 
 def normative(repo, commit, red, budget, with_shape=False):
     """第 2 条：取清单并核其规范性（树对象逐层核对、文件与已读目录的对象类型）。基线与被审提交走同一个函数。
-    with_shape 时在核对象类型之前先做第 6 条，使对象缺失退 2 时形状红项已报出。"""
-    tree, extra_dirs, pruned = inventory(repo, commit, red, budget, prune_long=with_shape)
+    with_shape 时逐项形状检查在读树入队前执行，空子树检查在核文件对象类型前执行，使对象缺失退 2 时形状红项已报出。"""
+    tree, extra_dirs, pruned = inventory(repo, commit, red, budget, prune_long=with_shape, check_shape=with_shape)
     if with_shape:
-        shape(tree, red, pruned)
+        shape(tree, red, pruned, entries_checked=True)
     file_objects(repo, tree, extra_dirs, red)
     return tree
 
@@ -725,7 +727,39 @@ def allowed(path, before, after, rules):
     return within(path, rules)
 
 
-def shape(tree, red, pruned=()):
+def shape_entry(path, mode, seen, red):
+    """第 6 条单项检查：单个受管条目的模式、Lake 名、路径文法、大小写碰撞、顶层与内容根形状。"""
+    want = TREE_MODE if path in ANCESTORS or path == FM_ROOT else FILE_MODE if path in OUTSIDE else None
+    if mode != want and (want or mode not in (FILE_MODE, TREE_MODE)):
+        red("MODE", path, "原始模式为 %s，只许 100644 文件与 40000 目录" % mode.decode())
+        return
+    if not path.startswith(FM):
+        return
+    rel = path[len(FM):]
+    parts, kind = rel.split(b"/"), TREE if mode == TREE_MODE else BLOB
+    if parts[-1].lower() in LAKE_NAMES and (kind != BLOB or path not in LAKE_ALLOWED):
+        red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")
+    if len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts):
+        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %
+            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))
+        return
+    if not all(SEGMENT.fullmatch(s) for s in parts):
+        red("PATH_GRAMMAR", path, "路径段不合 ASCII 白名单文法")
+        return
+    twin = seen.setdefault(rel.lower(), rel)
+    if twin != rel:
+        red("PATH_GRAMMAR", path, "与 %s 只差大小写" % twin.decode())
+    if len(parts) == 1:
+        if TOP.get(rel) != kind:
+            red("TOP_LEVEL", path, "formal_math 顶层不许此名字或此类型")
+    elif parts[0] in CONTENT_ROOTS:
+        name = parts[-1]
+        stem = name if kind == TREE else name[:-5] if name.endswith(b".lean") else b""
+        if not MODULE.fullmatch(stem):
+            red("CONTENT_SHAPE", path, "内容根下只许模块名文法的目录与 .lean 文件")
+
+
+def shape(tree, red, pruned=(), *, entries_checked=False):
     """第 6 条：被审提交受管清单的形状，目录节点也在内。"""
     files = [p for p, (mode, _) in tree.items() if not is_tree(mode)]
     dirs = {p for p, (mode, _) in tree.items() if is_tree(mode) and (p == FM_ROOT or p.startswith(FM))}
@@ -737,36 +771,10 @@ def shape(tree, red, pruned=()):
             parent = parent.rpartition(b"/")[0]
     for path in sorted(dirs - nonempty):
         red("EMPTY_TREE", path, "目录节点下没有任何文件")
-    seen = {}
-    for path, (mode, _) in tree.items():
-        want = TREE_MODE if path in ANCESTORS or path == FM_ROOT else FILE_MODE if path in OUTSIDE else None
-        if mode != want and (want or mode not in (FILE_MODE, TREE_MODE)):
-            red("MODE", path, "原始模式为 %s，只许 100644 文件与 40000 目录" % mode.decode())
-            continue
-        if not path.startswith(FM):
-            continue
-        rel = path[len(FM):]
-        parts, kind = rel.split(b"/"), TREE if mode == TREE_MODE else BLOB
-        if parts[-1].lower() in LAKE_NAMES and (kind != BLOB or path not in LAKE_ALLOWED):
-            red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")
-        if len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts):
-            red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %
-                (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))
-            continue
-        if not all(SEGMENT.fullmatch(s) for s in parts):
-            red("PATH_GRAMMAR", path, "路径段不合 ASCII 白名单文法")
-            continue
-        twin = seen.setdefault(rel.lower(), rel)
-        if twin != rel:
-            red("PATH_GRAMMAR", path, "与 %s 只差大小写" % twin.decode())
-        if len(parts) == 1:
-            if TOP.get(rel) != kind:
-                red("TOP_LEVEL", path, "formal_math 顶层不许此名字或此类型")
-        elif parts[0] in CONTENT_ROOTS:
-            name = parts[-1]
-            stem = name if kind == TREE else name[:-5] if name.endswith(b".lean") else b""
-            if not MODULE.fullmatch(stem):
-                red("CONTENT_SHAPE", path, "内容根下只许模块名文法的目录与 .lean 文件")
+    if not entries_checked:
+        seen = {}
+        for path, (mode, _) in tree.items():
+            shape_entry(path, mode, seen, red)
 
 
 def check(repo, base, head, branch, approved, red):

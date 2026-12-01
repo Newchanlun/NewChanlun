@@ -452,6 +452,13 @@ CASES = [
      {b"scripts/fm_env.sh": (b"100644", {b"a": X})}),
     ("R3 被审符号链接指向缺失对象：先报 MODE 再退 2", {F + b"Chan/Thm/link.lean": (b"120000", MISSING)}, "proof/x",
      False, 2, {"MODE", "GIT"}),
+    ("R3 空子树与缺失文件并存：先报 EMPTY_TREE 再退 2",
+     {F + b"Chan/Thm/Empty": EMPTY, F + b"Chan/Thm/miss.lean": (b"100644", MISSING)}, "proof/x",
+     False, 2, {"EMPTY_TREE", "GIT"}),
+    ("R48 非规范目录模式指向缺失子树：先报 MODE 再退 2", as_raw(F + b"Chan", {b"Thm": (b"040000", MISSING)}), "proof/x",
+     False, 2, {"MODE", "GIT"}),
+    ("R48 内容根非法目录名指向缺失子树：先报 CONTENT_SHAPE 再退 2",
+     as_raw(F + b"Chan/Thm", {b"bad-dir": (b"40000", MISSING)}), "proof/x", False, 2, {"CONTENT_SHAPE", "GIT"}),
     ("R3-M7 基线树不规范时被审红项先报出", {F + b"Chan/Thm/B.lean": EXEC}, "proof/x", False, 2, {"MODE", "BASE_FORM"},
      {F + b"Chan/Thm/B.lean": None, F + b"Chan/Thm": [(b"B.lean", X), (b"B.lean", MOD)]}),
     # 审阅 R3-B2：祖先目录的出现与消失不进改动集合
@@ -868,6 +875,8 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
             ("命中基线后仍有畸形 parent", root, b"parent bad\n")):
         body = b"tree " + tree_line + b"\nparent " + base.encode() + b"\n" + extra_parent + b"\nfixture\n"
         mid = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally", "--stdin", data=body).strip().decode()
+        if extra_parent:
+            repo.bad_parent_self = mid
         # commit-tree 会解读父对象；只替换合法头中的父提交，保证畸形对象只出现在中间。
         good_body = git(repo.path, "cat-file", "commit", green)
         bad_head = good_body.replace(b"\nparent " + base.encode() + b"\n", b"\nparent " + mid.encode() + b"\n", 1)
@@ -1149,6 +1158,9 @@ assert len(res) == len(oids)
     expect("R36 剪枝超长目录遇同级缺对象退 2 时仍先报告 PATH_GRAMMAR",
            run(script, ["--trusted-change-approved", r, base, repo.pruned_and_missing, "infra/x"]),
            2, {"PATH_GRAMMAR", "GIT"})
+    expect("R48 base 与 head 为同一提交且 parent 头畸形时报 GIT",
+           run(script, [r, repo.bad_parent_self, repo.bad_parent_self, "main"]),
+           2, {"GIT"})
     expect("R36 单引用查询不用 for-each-ref 且拒绝仅有下级引用的前缀",
            run(script, [r, base, "refs/heads/prefix-only", "proof/x"], env=repo.no_for_each_ref),
            2, {"BAD_REV"})
@@ -1437,7 +1449,7 @@ MUTANTS = [
     ("去掉树条目重名检查", "if name in names or key <= last:", "if key <= last:"),
     ("去掉树条目次序检查", "if name in names or key <= last:", "if name in names:"),
     ("Lake 配置名只查顶层", "if parts[-1].lower() in LAKE_NAMES", "if len(parts) == 1 and parts[-1].lower() in LAKE_NAMES"),
-    ("去掉大小写冲突判断（审阅 M1）", 'if twin != rel:\n            red("PATH_GRAMMAR"', 'if False:\n            red("PATH_GRAMMAR"'),
+    ("去掉大小写冲突判断（审阅 M1）", 'if twin != rel:\n        red("PATH_GRAMMAR"', 'if False:\n        red("PATH_GRAMMAR"'),
     ("祖先检查恒真（审阅 M3）", 'if not is_ancestor(repo, base, head):', "if False:"),
     ("分支名文法放宽（审阅 M4）", 'WORD = rb"[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*"', 'WORD = rb"[A-Za-z0-9._-]+"'),
     ("目录条目不核对对象类型", "if kind != TREE:\n                if not path:", "if False:\n                if not path:"),
@@ -1450,8 +1462,8 @@ MUTANTS = [
      "    new = normative(repo, head, red, TreeBudget())\n    base_form = []\n"
      "    old = normative(repo, base, base_red, TreeBudget())\n    shape(new, red) if old != new else None\n"),
     ("对象类型核对先于形状检查（审阅 R3 探针 FILE-OBJ）",
-     "    if with_shape:\n        shape(tree, red, pruned)\n    file_objects(repo, tree, extra_dirs, red)\n",
-     "    file_objects(repo, tree, extra_dirs, red)\n    if with_shape:\n        shape(tree, red, pruned)\n"),
+     "    if with_shape:\n        shape(tree, red, pruned, entries_checked=True)\n    file_objects(repo, tree, extra_dirs, red)\n",
+     "    file_objects(repo, tree, extra_dirs, red)\n    if with_shape:\n        shape(tree, red, pruned, entries_checked=True)\n"),
     ("祖先目录的出现与消失进改动集合（审阅 R3-B2）", "if p not in ANCESTORS and old.get(p) != new.get(p)",
      "if old.get(p) != new.get(p)"),
     ("基线不核文件条目的对象类型（审阅 R3-B1）",
@@ -1733,13 +1745,12 @@ MUTANTS = [
      '    _, out = git(gitdir, b"for-each-ref", b"--format=%(objectname)", b"--", ref)\n'
      '    if not out:\n'
      '        raise Fault("BAD_REV", orig, "解析不出提交")'),
-    ("R36 超长目录剪枝时未立即报告 PATH_GRAMMAR",
-     '                                pruned.add(sub)\n'
-     '                                extra_dirs.append((sub, child))\n'
-     '                                red("PATH_GRAMMAR", sub, "路径超过 %d 字节或路径段超过 %d 字节" %\n'
-     '                                    (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))',
-     '                                pruned.add(sub)\n'
-     '                                extra_dirs.append((sub, child))'),
+    ("R48 受管条目形状检查推迟到子树展开之后",
+     '                        if check_shape:\n                            shape_entry(sub, mode, shape_seen, red)\n',
+     ''),
+    ("R48 base == head 跳过提交 parent 头校验",
+     '    pending, seen = deque([head]), {head}\n',
+     '    if base == head:\n        return True\n    pending, seen = deque([head]), {head}\n'),
     *([("R8 Git 不经 prlimit", 'limited = sys.platform == "linux"', "limited = False")] if sys.platform == "linux" else []),
     *([("R9 Git 软限额抬高到硬限额", "(eff_soft, eff_hard)", "(eff_hard, eff_hard)")] if sys.platform == "linux" else []),
     ("R11 受管入口及祖先的大小写变体直接被过滤", "if exact is not None and sub != exact:", "if False:"),
