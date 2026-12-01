@@ -2665,10 +2665,11 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             os.close(r_wf)
             os.close(w_wf)
 
-        # 13e) R73: If setitimer() fails with OSError at runtime, _write_bounded cleanup must NOT re-raise and turn green output failure into exit 1 traceback.
+        # 13e) R73/R74: If setitimer() fails with OSError at runtime, _write_bounded must fall back to daemon-thread bounded write (writable stdout succeeds rc=0; full stdout exits 2 AND writes PRECHECK FAULT OUTPUT to writable stderr).
         orig_setitimer_r73 = g["signal"].setitimer
         orig_check_r73 = g["check"]
         orig_open_std_r73 = g["open_std_fd"]
+        orig_out_to_r73 = g["STDOUT_WRITE_TIMEOUT_SEC"]
         r_ti_out, w_ti_out = os.pipe()
         r_ti_err, w_ti_err = os.pipe()
         try:
@@ -2676,17 +2677,39 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 raise PermissionError(_errno.EPERM, "Operation not permitted")
             g["signal"].setitimer = fail_setitimer
             g["check"] = lambda *a, **kw: (want, b"proof")
+            g["STDOUT_WRITE_TIMEOUT_SEC"] = 0.08
             g["open_std_fd"] = lambda fd: w_ti_out if fd == 1 else (w_ti_err if fd == 2 else orig_open_std_r73(fd))
+            # Writable stdout must still emit GREEN and exit 0.
+            rc_ti_ok = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
+            assert rc_ti_ok == 0, f"expected rc=0 on writable stdout when setitimer fails, got rc={rc_ti_ok}"
+            got_ti_green = os.read(r_ti_out, 4096)
+            assert got_ti_green.startswith(b"PRECHECK GREEN OK "), f"missing GREEN line: {got_ti_green!r}"
+            # Full stdout + writable stderr must exit 2 AND emit PRECHECK FAULT OUTPUT to stderr.
+            fl_ti = fcntl.fcntl(w_ti_out, fcntl.F_GETFL)
+            fcntl.fcntl(w_ti_out, fcntl.F_SETFL, fl_ti | os.O_NONBLOCK)
+            for blk_ti in (b"T" * 4096, b"T" * 256, b"T"):
+                try:
+                    while True:
+                        os.write(w_ti_out, blk_ti)
+                except BlockingIOError:
+                    pass
+            fcntl.fcntl(w_ti_out, fcntl.F_SETFL, fl_ti)
             rc_ti = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
-            assert rc_ti == 2, f"expected rc=2 OUTPUT fault when setitimer fails, got rc={rc_ti}"
+            assert rc_ti == 2, f"expected rc=2 OUTPUT fault when setitimer fails on full stdout, got rc={rc_ti}"
+            os.close(w_ti_err); w_ti_err = None
+            got_ti_err = os.read(r_ti_err, 4096)
+            assert b"PRECHECK FAULT OUTPUT stdout " in got_ti_err, f"missing FAULT diagnostic when setitimer fails: {got_ti_err!r}"
         finally:
             g["signal"].setitimer = orig_setitimer_r73
             g["check"] = orig_check_r73
             g["open_std_fd"] = orig_open_std_r73
+            g["STDOUT_WRITE_TIMEOUT_SEC"] = orig_out_to_r73
             os.close(r_ti_out); os.close(w_ti_out)
-            os.close(r_ti_err); os.close(w_ti_err)
+            os.close(r_ti_err)
+            if w_ti_err is not None:
+                os.close(w_ti_err)
 
-        # 13f) R73: Concurrent git pack-refs removing loose ref between lstat and scandir must return None (allow packed-refs resolution), NOT False/BAD_REV.
+        # 13f) R73/R74: Concurrent git pack-refs removing loose ref between lstat->scandir OR scandir->open must return None/cleanly (allow packed-refs resolution), NOT BAD_REV or GIT.
         with tempfile.TemporaryDirectory(prefix="r73-packrace-") as pr_dir:
             pr_gd = os.path.join(os.fsencode(pr_dir), b"repo.git")
             os.makedirs(os.path.join(pr_gd, b"refs", b"heads"))
@@ -2703,9 +2726,21 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             g["os"].lstat = pack_remove_lstat
             try:
                 res_pr = m["exact_loose_ref_in_dir"](pr_gd, b"refs/heads/main")
-                assert res_pr is None, f"concurrent pack-refs disappearance misclassified as {res_pr!r} instead of None"
+                assert res_pr is None, f"concurrent pack-refs lstat->scandir disappearance misclassified as {res_pr!r}"
             finally:
                 g["os"].lstat = real_lstat_pr
+            # Now test scandir->open disappearance during verify_loose_ref_case.
+            open(pr_ref, "wb").write(want + bytes([10]))
+            real_open_pr = builtins.open
+            def pack_remove_open(p, *a, **kw):
+                if p == pr_ref:
+                    os.unlink(p)
+                return real_open_pr(p, *a, **kw)
+            builtins.open = pack_remove_open
+            try:
+                m["verify_loose_ref_case"](pr_gd, b"refs/heads/main", b"refs/heads/main", (2, 40, 0))
+            finally:
+                builtins.open = real_open_pr
 
         # 11b) Steady writable stdout emitting many red lines beyond STDOUT_WRITE_TIMEOUT_SEC total wall time must NOT drop trailing lines.
         r_st, w_st = os.pipe()
@@ -3478,8 +3513,8 @@ MUTANTS = [
      '        emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)\n',
      '        emit(ERR_FD, b"FAULT", *fault)\n'),
     ("R65 write_bounded_fd 去掉 SIGALRM 定时中断导致阻塞写满挂起",
-     '                    signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',
-     '                    pass\n'),
+     '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',
+     '                        pass\n'),
     ("R65 spawn_process 启动与登记期间未屏蔽取消信号导致刚启动进程组残留",
      '            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n'
      '        except (AttributeError, OSError):\n'
@@ -3548,9 +3583,14 @@ MUTANTS = [
     ("R68 write_bounded_fd 以 poll(POLLOUT) 门禁导致管道末页可容绿行时误退 2",
      '                if armed:\n'
      '                    _WRITE_ALARM_ARMED = True\n'
-     '                    # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n'
-     '                    signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n'
-     '                    timer_started = any_timer_started = True\n'
+     '                    try:\n'
+     '                        # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n'
+     '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n'
+     '                        timer_started = any_timer_started = True\n'
+     '                    except OSError:\n'
+     '                        _WRITE_ALARM_ARMED = False\n'
+     '                        w_n, w_err = _write_via_daemon_thread(data[total:])\n'
+     '                        return total + w_n, w_err\n'
      '                written = os.write(fd, data[total:total + 4096])\n',
      '                import select as _sel\n'
      '                _p = _sel.poll(); _p.register(fd, _sel.POLLOUT)\n'
@@ -3613,8 +3653,9 @@ MUTANTS = [
      '        return fd\n'),
     ("R72 无 SIGALRM 平台去掉守护线程限时写导致满 stderr 管道永久阻塞",
      '    if not armed:\n'
-     '        # 无 SIGALRM/setitimer 平台（如原生 Windows）改用守护线程执行限时写出，满管道时不阻塞主进程且保留退出码 2。\n',
-     '    if False:\n'),
+     '        return _write_via_daemon_thread(data)\n',
+     '    if False:\n'
+     '        return _write_via_daemon_thread(data)\n'),
     ("R73 setitimer 失败时 finally 无条件停表抛出 OSError 覆盖绿行 OUTPUT 故障误退 1",
      '                if timer_started:\n'
      '                    try:\n'
@@ -3623,6 +3664,14 @@ MUTANTS = [
      '                        pass\n',
      '                if armed:\n'
      '                    signal.setitimer(itimer, 0.0, 0.0)\n'),
+    ("R74 setitimer 运行期被拒未回退守护线程限时写导致诊断静默丢失",
+     '                    except OSError:\n'
+     '                        _WRITE_ALARM_ARMED = False\n'
+     '                        w_n, w_err = _write_via_daemon_thread(data[total:])\n'
+     '                        return total + w_n, w_err\n',
+     '                    except OSError as _se:\n'
+     '                        _WRITE_ALARM_ARMED = False\n'
+     '                        return total, _se\n'),
     ("R73 松散引用在 lstat 与 scandir 间并发打包消失误判大小写不一致报 BAD_REV",
      '        if not exact_hit:\n'
      '            try:\n'
@@ -3634,10 +3683,17 @@ MUTANTS = [
      '            case_mismatch = True\n',
      '        if not exact_hit:\n'
      '            case_mismatch = True\n'),
+    ("R74 松散引用在 scandir 与 open 间并发打包消失误报 GIT",
+     '        except OSError as e:\n'
+     '            if e.errno in (errno.ENOENT, errno.ENOTDIR):\n'
+     '                return\n'
+     '            raise Fault("GIT", cur_ref, "读取松散引用失败：%s" % (e.strerror or e))\n',
+     '        except OSError as e:\n'
+     '            raise Fault("GIT", cur_ref, "读取松散引用失败：%s" % (e.strerror or e))\n'),
     ("R69 write_bounded_fd 改回一次性 SIGALRM 导致进入 write(2) 前送达信号后阻塞挂起",
-     '                    # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n'
-     '                    signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',
-     '                    signal.setitimer(itimer, max(0.001, rem))\n'),
+     '                        # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n'
+     '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',
+     '                        signal.setitimer(itimer, max(0.001, rem))\n'),
     ("R69 write_bounded_fd 对继承非阻塞 fd 的瞬时 EAGAIN 不重试导致绿例误退 2",
      '            except OSError as e:\n'
      '                if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):\n'
@@ -3709,7 +3765,7 @@ MUTANTS = [
      '        return out.strip()\n'
      '    if len(raw) > 65536 or not raw.startswith(b"ref:"):\n        return out.strip()\n    return raw[4:].strip()\n'),
     ("R58 读松散引用失败或超限静默放行",
-     '        except OSError as e:\n            raise Fault("GIT", cur_ref, "读取松散引用失败：%s" % (e.strerror or e))\n'
+     '        except OSError as e:\n            if e.errno in (errno.ENOENT, errno.ENOTDIR):\n                return\n            raise Fault("GIT", cur_ref, "读取松散引用失败：%s" % (e.strerror or e))\n'
      '        if len(raw) > 65536:\n            raise Fault("GIT", cur_ref, "松散引用文件超过大小上限")\n',
      '        except OSError:\n            return\n        if len(raw) > 65536:\n            return\n'),
     ("R58 工作树私有引用未按归属目录隔离",

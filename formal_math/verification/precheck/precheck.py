@@ -186,8 +186,8 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
             armed = True
         except (AttributeError, OSError, ValueError):
             armed = False
-    if not armed:
-        # 无 SIGALRM/setitimer 平台（如原生 Windows）改用守护线程执行限时写出，满管道时不阻塞主进程且保留退出码 2。
+    def _write_via_daemon_thread(rem_data):
+        # 无 SIGALRM/setitimer 或运行期 setitimer 被拒时改用守护线程限时写出，可写时保输出、满管道时不阻塞。
         import threading
         done_res = []
         lims = [x for x in (idle_limit, deadline) if x is not None]
@@ -197,9 +197,9 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
             pos = 0
             w_sleep = 0.002
             try:
-                while pos < len(data):
+                while pos < len(rem_data):
                     try:
-                        n = os.write(fd, data[pos:pos + 4096])
+                        n = os.write(fd, rem_data[pos:pos + 4096])
                     except OSError as e:
                         if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
                             left = end_at - time.monotonic()
@@ -226,6 +226,9 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
         if done_res:
             return done_res[0]
         return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+
+    if not armed:
+        return _write_via_daemon_thread(data)
     any_timer_started = False
     try:
         while total < len(data):
@@ -244,9 +247,14 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
             try:
                 if armed:
                     _WRITE_ALARM_ARMED = True
-                    # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。
-                    signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)
-                    timer_started = any_timer_started = True
+                    try:
+                        # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。
+                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)
+                        timer_started = any_timer_started = True
+                    except OSError:
+                        _WRITE_ALARM_ARMED = False
+                        w_n, w_err = _write_via_daemon_thread(data[total:])
+                        return total + w_n, w_err
                 written = os.write(fd, data[total:total + 4096])
             except _WriteTimeout:
                 if written <= 0:
@@ -784,6 +792,8 @@ def verify_loose_ref_case(gitdir, ref, orig, git_ver):
             try:
                 target = os.readlink(matched_path)
             except OSError as e:
+                if e.errno in (errno.ENOENT, errno.ENOTDIR):
+                    return
                 raise Fault("GIT", cur_ref, "读取符号链接引用失败：%s" % (e.strerror or e))
             # 仅接受 Git 标准的 refs/... 符号链接引用；非标准文件系统符号链接不跟随打开，直接闭环报 GIT 退 2。
             if is_symlink_symref(target):
@@ -797,6 +807,8 @@ def verify_loose_ref_case(gitdir, ref, orig, git_ver):
                       opener=lambda p, f: _open_reg(p, f, nofollow=True, fault_obj=cur_ref, fault_msg="松散引用不是普通文件，无法核验")) as f:
                 raw = f.read(65537)
         except OSError as e:
+            if e.errno in (errno.ENOENT, errno.ENOTDIR):
+                return
             raise Fault("GIT", cur_ref, "读取松散引用失败：%s" % (e.strerror or e))
         if len(raw) > 65536:
             raise Fault("GIT", cur_ref, "松散引用文件超过大小上限")
