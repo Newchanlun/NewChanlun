@@ -1934,7 +1934,6 @@ def _item_matches_streamed_content(
         dict[str, dict[int, tuple[bool, str]]],
     ] | None = None,
     allow_snapshot_growth: bool = False,
-    allow_open_audio_prefix: bool = False,
 ) -> bool:
     if item_key is None:
         return True
@@ -2000,11 +1999,8 @@ def _item_matches_streamed_content(
             if has_unindexed_audio and not any(part.get("type") == "output_audio" for part in content):
                 return False
             check_audio_cidxs = set(ad_h) | set(ad_d) | set(at_h) | set(at_d)
-            audio_open_prefix = (allow_open_audio_prefix and status != "completed") or (
-                allow_snapshot_growth and not is_completed
-            )
             for ac_idx in check_audio_cidxs:
-                if not audio_open_prefix:
+                if is_completed or not allow_snapshot_growth:
                     exp_d, exp_t = _audio_expected_digests(ac_idx, ad_h, ad_d, at_h, at_d)
                     open_d = open_t = None
                 else:
@@ -2043,7 +2039,7 @@ def _item_matches_streamed_content(
                 raw_t = content[c_idx].get("transcript")
                 if not isinstance(raw_t, str) or not raw_t.startswith(pref_t):
                     return False
-            if not audio_open_prefix:
+            if is_completed or not allow_snapshot_growth:
                 for c_idx, (from_snap, seed_b) in ad_seed.items():
                     if not from_snap:
                         if c_idx >= len(content) or content[c_idx].get("type") != "output_audio":
@@ -3600,7 +3596,7 @@ def _round_trip_http(
                                                     audio_open_by_key=audio_open_by_key,
                                                     audio_done_by_key=audio_done_by_key,
                                                     audio_payload_maps=audio_payload_maps,
-                                                    allow_open_audio_prefix=(
+                                                    allow_snapshot_growth=(
                                                         not already_done
                                                         and not already_finalized
                                                         and not already_comp_sub
@@ -3704,8 +3700,18 @@ def _round_trip_http(
                                                 unkeyed_audio_tr_hash,
                                                 unkeyed_audio_tr_done,
                                                 include_open=False,
-                                                finalized_ids=done_item_ids | finalized_item_ids | completed_sub_item_ids,
-                                                finalized_indices=done_item_indices | finalized_item_indices | completed_sub_item_indices,
+                                                finalized_ids=(
+                                                    done_item_ids
+                                                    | finalized_item_ids
+                                                    | completed_sub_item_ids
+                                                    | {p_id for _, p_id in (inc_promoted or ()) if p_id is not None}
+                                                ),
+                                                finalized_indices=(
+                                                    done_item_indices
+                                                    | finalized_item_indices
+                                                    | completed_sub_item_indices
+                                                    | {p_pos for p_pos, _ in (inc_promoted or ())}
+                                                ),
                                                 idx_to_item_id=idx_to_item_id,
                                             ):
                                                 detail = "response.incomplete.output 缺少或矛盾于已定稿无键音频载荷"

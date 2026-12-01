@@ -13004,10 +13004,10 @@ index 0000000..b35ec5c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..87925d8 100644
+index e69de29..f8e91ea 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20426 @@
+@@ -0,0 +1,20401 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -20768,7 +20768,7 @@ index e69de29..87925d8 100644
 +	return true
 +}
 +
-+func (t *strictStreamTracker) unkeyedSnapshotAudioSatisfied(items []responseOutputItem, includeOpen bool) bool {
++func (t *strictStreamTracker) unkeyedSnapshotAudioSatisfied(items []responseOutputItem, includeOpen bool, finalizedIdx map[int]bool) bool {
 +	if len(t.unkeyedAudioDone) == 0 && len(t.unkeyedAudioOpen) == 0 && len(t.unkeyedAudioPayload) == 0 {
 +		return true
 +	}
@@ -20779,7 +20779,7 @@ index e69de29..87925d8 100644
 +	cands := make(map[int64][]unkeyedAudioCand)
 +	for idx, it := range items {
 +		if it.Type == "message" && it.Role == "assistant" {
-+			itemFinalized := it.Status == "completed"
++			itemFinalized := it.Status == "completed" || finalizedIdx[idx]
 +			if !itemFinalized {
 +				effID := it.ID
 +				if effID == "" && t.itemIDByIndex != nil {
@@ -21849,28 +21849,14 @@ index e69de29..87925d8 100644
 +						}
 +					}
 +				}
-+				if isDone {
-+					allowOpenAudioPrefix := !alreadyDoneSnap && !matchesUnkeyedHead && item.Status != "completed"
-+					if allowOpenAudioPrefix {
-+						if !t.verifyFinalizedAudioPayloads(canonKey, item.Content) {
-+							c.mu.Unlock()
-+							c.taintStreamAnomaly()
-+							return
-+						}
-+					} else if !t.verifyItemAudioPayloads(canonKey, item.Content) {
++				isContentDone := item.Status == "completed" || alreadyDoneSnap || matchesUnkeyedHead
++				if isContentDone {
++					if !t.verifyItemAudioPayloads(canonKey, item.Content) {
 +						c.mu.Unlock()
 +						c.taintStreamAnomaly()
 +						return
 +					}
 +					for cIdx, part := range item.Content {
-+						if allowOpenAudioPrefix && part.Type == "output_audio" {
-+							if !t.recordSnapshotAudioPart(canonKey, int64(cIdx), part) {
-+								c.mu.Unlock()
-+								c.taintStreamAnomaly()
-+								return
-+							}
-+							continue
-+						}
 +						if !t.recordContentPart(canonKey, int64(cIdx), part.Type, contentPartPayload(part)) ||
 +							(part.Type == "output_text" && !t.freezeContentPartAnnotations(canonKey, int64(cIdx), part.Annotations)) {
 +							c.mu.Unlock()
@@ -22198,7 +22184,7 @@ index e69de29..87925d8 100644
 +				c.taintStreamAnomaly()
 +				return
 +			}
-+			if !t.unkeyedSnapshotAudioSatisfied(frame.respItems, true) {
++			if !t.unkeyedSnapshotAudioSatisfied(frame.respItems, true, nil) {
 +				c.mu.Unlock()
 +				c.taintStreamAnomaly()
 +				return
@@ -23262,28 +23248,14 @@ index e69de29..87925d8 100644
 +								}
 +							}
 +						}
-+						if isItemDone {
-+							allowOpenAudioPrefix := !wasDone && !alreadyCompSub && item.Status != "completed"
-+							if allowOpenAudioPrefix {
-+								if !t.verifyFinalizedAudioPayloads(canonKey, item.Content) {
-+									c.mu.Unlock()
-+									c.taintStreamAnomaly()
-+									return
-+								}
-+							} else if !t.verifyItemAudioPayloads(canonKey, item.Content) {
++						isContentFinalized := item.Status == "completed" || wasDone || alreadyCompSub
++						if isContentFinalized {
++							if !t.verifyItemAudioPayloads(canonKey, item.Content) {
 +								c.mu.Unlock()
 +								c.taintStreamAnomaly()
 +								return
 +							}
 +							for cIdx, part := range item.Content {
-+								if allowOpenAudioPrefix && part.Type == "output_audio" {
-+									if !t.recordSnapshotAudioPart(canonKey, int64(cIdx), part) {
-+										c.mu.Unlock()
-+										c.taintStreamAnomaly()
-+										return
-+									}
-+									continue
-+								}
 +								if !t.recordContentPart(canonKey, int64(cIdx), part.Type, contentPartPayload(part)) ||
 +									(part.Type == "output_text" && !t.freezeContentPartAnnotations(canonKey, int64(cIdx), part.Annotations)) {
 +									c.mu.Unlock()
@@ -23438,11 +23410,6 @@ index e69de29..87925d8 100644
 +					}
 +				}
 +			}
-+			if !t.unkeyedSnapshotAudioSatisfied(frame.respItems, false) {
-+				c.mu.Unlock()
-+				c.taintStreamAnomaly()
-+				return
-+			}
 +			for k, finals := range t.toolPayloadFinalByItem {
 +				if len(finals) > 0 {
 +					if _, seen := matchedOutputKeys[k]; !seen {
@@ -23488,7 +23455,9 @@ index e69de29..87925d8 100644
 +					}
 +				}
 +			}
++			var matchedUnkeyedDoneIdx map[int]bool
 +			if len(t.unkeyedDoneItems) > 0 {
++				matchedUnkeyedDoneIdx = make(map[int]bool, len(t.unkeyedDoneItems))
 +				scan := 0
 +				for i := range t.unkeyedDoneItems {
 +					unkeyedRec := t.unkeyedDoneItems[i]
@@ -23505,6 +23474,7 @@ index e69de29..87925d8 100644
 +						}
 +						if doneItemMatchesOutputItem(unkeyedRec, frame.respItems[scan]) {
 +							matchedOutputIdx[scan] = true
++							matchedUnkeyedDoneIdx[scan] = true
 +							scan++
 +							found = true
 +							break
@@ -23517,6 +23487,11 @@ index e69de29..87925d8 100644
 +						return
 +					}
 +				}
++			}
++			if !t.unkeyedSnapshotAudioSatisfied(frame.respItems, false, matchedUnkeyedDoneIdx) {
++				c.mu.Unlock()
++				c.taintStreamAnomaly()
++				return
 +			}
 +		}
 +		t.sawFailure = true
@@ -33435,10 +33410,10 @@ index e69de29..87925d8 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..ba595fa 100644
+index e69de29..2428f28 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,27188 @@
+@@ -0,0 +1,27234 @@
 +package preflightreceipt
 +
 +import (
@@ -60253,7 +60228,7 @@ index e69de29..ba595fa 100644
 +
 +	// 1. Omitted output_audio part in response.incomplete.output -> allowed.
 +	trOmit := makeTracker([]byte{1, 2, 3}, "hel")
-+	if !trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{{Type: "message", Role: "assistant", Content: nil}}, false) {
++	if !trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{{Type: "message", Role: "assistant", Content: nil}}, false, nil) {
 +		t.Fatal("omitted unfinished unkeyed audio in response.incomplete.output was rejected")
 +	}
 +
@@ -60261,7 +60236,7 @@ index e69de29..ba595fa 100644
 +	if !trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{{
 +		Type: "message", Role: "assistant",
 +		Content: []responseOutputContentPart{{Type: "output_audio"}},
-+	}}, false) {
++	}}, false, nil) {
 +		t.Fatal("output_audio without data/transcript in response.incomplete.output was rejected")
 +	}
 +
@@ -60272,7 +60247,7 @@ index e69de29..ba595fa 100644
 +			Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{1, 2, 3, 4},
 +			HasAudioTranscript: true, AudioTranscript: "hello",
 +		}},
-+	}}, false) {
++	}}, false, nil) {
 +		t.Fatal("output_audio matching open unkeyed delta prefix in response.incomplete.output was rejected")
 +	}
 +
@@ -60282,7 +60257,7 @@ index e69de29..ba595fa 100644
 +		Content: []responseOutputContentPart{{
 +			Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{9, 9, 9},
 +		}},
-+	}}, false) {
++	}}, false, nil) {
 +		t.Fatal("contradictory explicit audio bytes in response.incomplete.output unexpectedly passed")
 +	}
 +
@@ -60293,7 +60268,7 @@ index e69de29..ba595fa 100644
 +			Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{1, 2, 3},
 +			HasAudioTranscript: true, AudioTranscript: "bye",
 +		}},
-+	}}, false) {
++	}}, false, nil) {
 +		t.Fatal("contradictory explicit audio transcript in response.incomplete.output unexpectedly passed")
 +	}
 +
@@ -60302,25 +60277,25 @@ index e69de29..ba595fa 100644
 +	if trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{
 +		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio"}}},
 +		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{9, 9, 9}}}},
-+	}, false) {
++	}, false, nil) {
 +		t.Fatal("omitting sibling candidate masked contradicting explicit audio bytes")
 +	}
 +	if !trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{
 +		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio"}}},
 +		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{1, 2, 3, 4}, HasAudioTranscript: true, AudioTranscript: "hello"}}},
-+	}, false) {
++	}, false, nil) {
 +		t.Fatal("multi-candidate with one matching explicit candidate was rejected")
 +	}
 +	if !trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{
 +		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio"}}},
 +		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio"}}},
-+	}, false) {
++	}, false, nil) {
 +		t.Fatal("multi-candidate where all omit data/transcript was rejected")
 +	}
 +	if trOmit.unkeyedSnapshotAudioSatisfied([]responseOutputItem{
 +		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{9, 9, 9}, HasAudioTranscript: true, AudioTranscript: "hello"}}},
 +		{Type: "message", Role: "assistant", Content: []responseOutputContentPart{{Type: "output_audio", HasAudioData: true, AudioDataBytes: []byte{1, 2, 3}, HasAudioTranscript: true, AudioTranscript: "bye"}}},
-+	}, false) {
++	}, false, nil) {
 +		t.Fatal("cross-contradicting multi-candidate audio data/transcript unexpectedly passed")
 +	}
 +}
@@ -60619,6 +60594,52 @@ index e69de29..ba595fa 100644
 +				`{"type":"response.incomplete","response":{"id":"r11","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_audio","data":"AQIDBA=="}]},{"id":"m2","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}`,
 +			},
 +			wantOK: true,
++		},
++		// Astra P2 #1 & #2 (PR #2280 R180): unkeyed output_item.done promoted position must enforce
++		// exact audio digest even when status is omitted; unfinished text deltas in response.incomplete
++		// allow prefix growth while finalized output_text.done keeps exact match.
++		{
++			suffix: "2181",
++			frames: []string{
++				`{"type":"response.audio.delta","content_index":0,"delta":"AQID"}`,
++				`{"type":"response.output_item.done","item":{"type":"message","role":"assistant","content":[{"type":"output_audio","data":"AQIDBA=="}]}}`,
++				`{"type":"response.incomplete","response":{"id":"r12","status":"incomplete","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","content":[{"type":"output_audio","data":"AQIDBA=="}]}]}}`,
++			},
++			wantOK: false,
++		},
++		{
++			suffix: "2182",
++			frames: []string{
++				`{"type":"response.audio.delta","content_index":0,"delta":"AQID"}`,
++				`{"type":"response.output_item.done","item":{"type":"message","role":"assistant","content":[{"type":"output_audio","data":"AQID"}]}}`,
++				`{"type":"response.incomplete","response":{"id":"r13","status":"incomplete","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","content":[{"type":"output_audio","data":"AQID"}]}]}}`,
++			},
++			wantOK: true,
++		},
++		{
++			suffix: "2183",
++			frames: []string{
++				`{"type":"response.output_text.delta","item_id":"m1","content_index":0,"delta":"hel"}`,
++				`{"type":"response.incomplete","response":{"id":"r14","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"hello"}]}]}}`,
++			},
++			wantOK: true,
++		},
++		{
++			suffix: "2184",
++			frames: []string{
++				`{"type":"response.output_text.delta","item_id":"m1","content_index":0,"delta":"hel"}`,
++				`{"type":"response.incomplete","response":{"id":"r15","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"incomplete","content":[{"type":"output_text","text":"hello"}]}]}}`,
++			},
++			wantOK: true,
++		},
++		{
++			suffix: "2185",
++			frames: []string{
++				`{"type":"response.output_text.delta","item_id":"m1","content_index":0,"delta":"hel"}`,
++				`{"type":"response.output_text.done","item_id":"m1","content_index":0,"text":"hel"}`,
++				`{"type":"response.incomplete","response":{"id":"r16","status":"incomplete","model":"gpt-6.2-sol","output":[{"id":"m1","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"hello"}]}]}}`,
++			},
++			wantOK: false,
 +		},
 +	}
 +	for _, tc := range cases {
