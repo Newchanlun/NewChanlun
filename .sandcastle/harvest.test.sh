@@ -38,50 +38,50 @@ mkdir -p "$H/.sandcastle/logs"
 cp "$HERE/harvest.sh" "$H/.sandcastle/harvest.sh"
 echo base > "$H/f.txt"
 git -C "$H" add -A && git -C "$H" commit -q -m base && git -C "$H" push -q origin main
-git clone -q "$T/origin.git" "$T/other" 2>/dev/null
+base_sha=$(git -C "$H" rev-parse main)
 
+fi_commit() { # ref parent msg file content
+  local ref="$1" parent="$2" msg="$3" file="$4" content="$5"
+  local mlen=$((${#msg} + 1)) clen=$((${#content} + 1))
+  printf 'commit %s\ncommitter t <t@example.invalid> 1700000000 +0000\ndata %d\n%s\nfrom %s\nM 100644 inline %s\ndata %d\n%s\n\n' \
+    "$ref" "$mlen" "$msg" "$parent" "$file" "$clen" "$content"
+}
 mk_branch() { # branch-suffix message
-  git -C "$H" checkout -q -b "sandcastle/issue-$1" main
-  echo "$1" > "$H/t$1.txt"
-  git -C "$H" add "t$1.txt" && git -C "$H" commit -q -m "$2"
-  git -C "$H" checkout -q main
+  fi_commit "refs/heads/sandcastle/issue-$1" "$base_sha" "$2" "t$1.txt" "$1" | git -C "$H" fast-import --quiet
 }
 ev() { printf '{"ticket":%s,"phase":"%s","status":"%s"}\n' "$1" "$2" "$3" >> "$H/.sandcastle/logs/workers.jsonl"; }
-remote_push_extra() { # ticket message: remote gets local branch + one more commit
-  git -C "$H" push -q origin "sandcastle/issue-$1"
-  git -C "$T/other" fetch -q origin
-  git -C "$T/other" checkout -q -B "sandcastle/issue-$1" "origin/sandcastle/issue-$1"
-  echo extra > "$T/other/x$1.txt" && git -C "$T/other" add -A && git -C "$T/other" commit -q -m "$2"
-  git -C "$T/other" push -q origin "sandcastle/issue-$1"
-}
 
 F="$T/fake"; mkdir -p "$F/bodies"
-mk_branch 101 "probe: #101 add reading"            # reviewed, open, no PR -> push + PR + register
-mk_branch 102 "probe: #102 tweak"                  # open PR exists -> push only, no comment
-mk_branch 103 "fix: #103 broken thing"             # closing keyword -> FAIL, not pushed
-mk_branch 104 "probe: #104 wip"                    # reviewer not completed for latest round -> skip
-mk_branch 105 "probe: #105 done"                   # ticket closed -> skip
-mk_branch 106 "probe: #106 blocked"                # 2 open + 1 closed blocker -> skip (2)
-mk_branch 107 "probe: #107 diverged"               # remote diverged -> FAIL
-mk_branch 109 "probe: #109 merged"                 # merged PR, remote branch deleted -> skip, not pushed
-mk_branch 110 "probe: #110 local"                  # remote ahead (clean) -> no push, PR opened
-mk_branch 111 "probe: #111 local"                  # remote ahead with closing keyword -> FAIL
-mk_branch 112 "probe: #112 ok"                     # ticket title carries closing keyword -> FAIL
-git -C "$H" branch -q sandcastle/issue-113 main    # nothing new -> skip (already in origin/main)
-mk_branch 114 "fix: #114 reworded on remote"       # open PR whose head was rewritten -> skip, no FAIL
-mk_branch 1660-2 "probe: odd name"                 # not a ticket branch -> skip
+{
+  fi_commit "refs/heads/sandcastle/issue-101"    "$base_sha" "probe: #101 add reading"       "t101.txt"    "101"
+  fi_commit "refs/heads/sandcastle/issue-102"    "$base_sha" "probe: #102 tweak"             "t102.txt"    "102"
+  fi_commit "refs/heads/sandcastle/issue-103"    "$base_sha" "fix: #103 broken thing"        "t103.txt"    "103"
+  fi_commit "refs/heads/sandcastle/issue-104"    "$base_sha" "probe: #104 wip"               "t104.txt"    "104"
+  fi_commit "refs/heads/sandcastle/issue-105"    "$base_sha" "probe: #105 done"              "t105.txt"    "105"
+  fi_commit "refs/heads/sandcastle/issue-106"    "$base_sha" "probe: #106 blocked"           "t106.txt"    "106"
+  fi_commit "refs/heads/sandcastle/issue-107"    "$base_sha" "probe: #107 diverged"          "t107.txt"    "107"
+  fi_commit "refs/heads/sandcastle/issue-109"    "$base_sha" "probe: #109 merged"            "t109.txt"    "109"
+  fi_commit "refs/heads/sandcastle/issue-110"    "$base_sha" "probe: #110 local"             "t110.txt"    "110"
+  fi_commit "refs/heads/sandcastle/issue-111"    "$base_sha" "probe: #111 local"             "t111.txt"    "111"
+  fi_commit "refs/heads/sandcastle/issue-112"    "$base_sha" "probe: #112 ok"                "t112.txt"    "112"
+  printf 'reset refs/heads/sandcastle/issue-113\nfrom %s\n\n' "$base_sha"
+  fi_commit "refs/heads/sandcastle/issue-114"    "$base_sha" "fix: #114 reworded on remote"  "t114.txt"    "114"
+  fi_commit "refs/heads/sandcastle/issue-1660-2" "$base_sha" "probe: odd name"               "t1660-2.txt" "1660-2"
+  # host main ahead of origin main: a push of main/HEAD would be visible.
+  fi_commit "refs/heads/main"                    "$base_sha" "local only"                    "local.txt"   "local"
+} | git -C "$H" fast-import --quiet
+git -C "$H" reset --quiet --hard main
 for n in 101 102 103 105 106 107 109 110 111 112 113 114; do ev $n implementer started; ev $n reviewer completed; done
 ev 104 implementer started; ev 104 reviewer completed; ev 104 implementer started
-git -C "$T/other" checkout -q -b sandcastle/issue-107 origin/main
-echo other > "$T/other/o.txt" && git -C "$T/other" add -A && git -C "$T/other" commit -q -m "other side"
-git -C "$T/other" push -q origin sandcastle/issue-107
-remote_push_extra 110 "review: #110 polish"
-remote_push_extra 111 "review: Closes #111"
-git -C "$T/other" checkout -q -B sandcastle/issue-114 origin/main
-echo 114 > "$T/other/t114.txt" && git -C "$T/other" add -A && git -C "$T/other" commit -q -m "probe: #114 reworded"
-git -C "$T/other" push -q origin sandcastle/issue-114
-# host main ahead of origin main: a push of main/HEAD would be visible.
-echo local > "$H/local.txt" && git -C "$H" add local.txt && git -C "$H" commit -q -m "local only"
+git -C "$H" push -q origin sandcastle/issue-110 sandcastle/issue-111
+sha110=$(git -C "$T/origin.git" rev-parse refs/heads/sandcastle/issue-110)
+sha111=$(git -C "$T/origin.git" rev-parse refs/heads/sandcastle/issue-111)
+{
+  fi_commit "refs/heads/sandcastle/issue-107" "$base_sha" "other side"          "o.txt"    "other"
+  fi_commit "refs/heads/sandcastle/issue-110" "$sha110"   "review: #110 polish" "x110.txt" "extra"
+  fi_commit "refs/heads/sandcastle/issue-111" "$sha111"   "review: Closes #111" "x111.txt" "extra"
+  fi_commit "refs/heads/sandcastle/issue-114" "$base_sha" "probe: #114 reworded" "t114.txt" "114"
+} | git -C "$T/origin.git" fast-import --quiet
 
 printf '{"state":"CLOSED","title":"closed ticket","blockedBy":{"nodes":[],"totalCount":0}}' > "$F/issue-105.json"
 printf '{"state":"OPEN","title":"blocked","blockedBy":{"nodes":[{"state":"OPEN"},{"state":"CLOSED"},{"state":"OPEN"}],"totalCount":3}}' > "$F/issue-106.json"
@@ -108,10 +108,14 @@ case "$1 $2" in
   "pr list")
     # real gh pr list returns only open PRs unless --state all is given
     case " $* " in *" --state all "*) sf='.' ;; *) sf='[.[] | select(.state=="OPEN")]' ;; esac
-    f="$FAKE_DIR/prs-$(echo "$head" | tr / _).json"
-    if [ -f "$f" ]; then jq "$sf" "$f" | out; else echo '[]' | out; fi ;;
+    f="$FAKE_DIR/prs-${head//\//_}.json"
+    if [ -f "$f" ]; then
+      if [ -n "$jqf" ]; then jq -r "$sf | ($jqf)" "$f"; else jq "$sf" "$f"; fi
+    else
+      if [ -n "$jqf" ]; then printf '[]' | jq -r "$jqf"; else echo '[]'; fi
+    fi ;;
   "pr create")
-    k=$(echo "$head" | tr / _)
+    k="${head//\//_}"
     cp "$body" "$FAKE_DIR/bodies/$k.md"; echo "$title" > "$FAKE_DIR/bodies/$k.title"
     printf '[{"state":"OPEN","url":"https://example.invalid/pull/new-%s"}]' "$k" > "$FAKE_DIR/prs-$k.json"
     echo "https://example.invalid/pull/new-$k" ;;
@@ -159,9 +163,8 @@ check "local branches kept" '[ "$(git -C "$H" for-each-ref refs/heads/sandcastle
 # ---- 4. second real run: idempotent ----
 cat "$FAKE_GH_LOG" >> "$T/gh.all.log"; : > "$FAKE_GH_LOG"
 rm -f "$F/bodies/comment-"*
-git -C "$H" checkout -q sandcastle/issue-101
-echo more > "$H/t101b.txt" && git -C "$H" add t101b.txt && git -C "$H" commit -q -m "review: #101 follow-up"
-git -C "$H" checkout -q main
+sha101=$(git -C "$H" rev-parse refs/heads/sandcastle/issue-101)
+fi_commit "refs/heads/sandcastle/issue-101" "$sha101" "review: #101 follow-up" "t101b.txt" "more" | git -C "$H" fast-import --quiet
 ev 101 implementer started; ev 101 reviewer completed
 rc2=0; out2=$(run_h env SKIP_ISSUES="103 107 111 112") || rc2=$?
 check "second run exits 0" '[ $rc2 = 0 ]'
