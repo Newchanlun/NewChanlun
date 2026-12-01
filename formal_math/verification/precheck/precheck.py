@@ -5,6 +5,7 @@ import errno
 import os
 import re
 import selectors
+import stat
 import subprocess
 import sys
 from collections import deque
@@ -200,27 +201,27 @@ def repo_oid_len(gitdir):
 
 
 def direct_head_target(gitdir, git_ver):
-    """读取 HEAD 的直接（单跳）符号引用目标；分离 HEAD 返回 None。"""
+    """读取 HEAD 的直接（单跳）符号引用目标；分离 HEAD 返回 None，旧版 Git 无法核验单跳目标时报 GIT。"""
     if git_ver >= (2, 39, 0):
         rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))
         return out.strip() if rc == 0 else None
-    rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
+    rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
     if rc != 0:
         return None
     head_file = os.path.join(gitdir, b"HEAD")
     try:
-        if os.path.islink(head_file):
+        st = os.lstat(head_file)
+        if stat.S_ISLNK(st.st_mode):
             link = os.readlink(head_file)
-            if link.startswith(b"./"):
-                link = link[2:]
-            return link if link.startswith(b"refs/") else out.strip()
+            if link.startswith(b"refs/"):
+                return link
         with open(head_file, "rb") as f:
             raw = f.read(65537)
-    except OSError:
-        return out.strip()
-    if len(raw) <= 65536 and raw.startswith(b"ref:"):
-        return raw[4:].strip()
-    return out.strip()
+    except OSError as e:
+        raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))
+    if len(raw) > 65536 or not raw.startswith(b"ref:"):
+        raise Fault("GIT", b"HEAD", "无法核验 HEAD 单跳符号引用目标")
+    return raw[4:].strip()
 
 
 PER_WORKTREE_REFS = (b"refs/bisect/", b"refs/worktree/", b"refs/rewritten/")
@@ -230,8 +231,12 @@ MAX_SYMREF_HOPS = 16
 def common_git_dir(gitdir):
     """返回仓库共享引用根目录（普通/裸仓库为 gitdir，链接工作树为 commondir 指向的目录）。"""
     common_file = os.path.join(gitdir, b"commondir")
-    if not os.path.lexists(common_file):
-        return gitdir
+    try:
+        os.lstat(common_file)
+    except OSError as e:
+        if e.errno == errno.ENOENT:
+            return gitdir
+        raise Fault("GIT", common_file, "检查 commondir 失败：%s" % (e.strerror or e))
     try:
         with open(common_file, "rb") as f:
             raw = f.read(65537)
@@ -256,10 +261,18 @@ def ref_base_dir(gitdir, common_dir, ref):
 
 
 def exact_loose_ref_in_dir(base_dir, ref):
-    """核对 base_dir 下松散引用 ref 的路径段是否逐字节一致：无松散文件返回 None，精确命中返回 True，仅大小写折叠命中返回 False。"""
+    """核对 base_dir 下松散引用 ref 的路径段是否逐字节一致：无松散文件返回 None，仅大小写折叠命中返回 False，精确命中返回 lstat 结果。"""
     parts = ref.split(b"/")
+    if any(p in (b"", b".", b"..") or b"\x00" in p or b"\n" in p or b"\r" in p for p in parts):
+        raise Fault("GIT", ref, "符号引用目标无法核验")
     loose = os.path.join(base_dir, *parts)
-    if not os.path.lexists(loose):
+    try:
+        st = os.lstat(loose)
+    except OSError as e:
+        if e.errno in (errno.ENOENT, errno.ENOTDIR):
+            return None
+        raise Fault("GIT", ref, "检查松散引用失败：%s" % (e.strerror or e))
+    if stat.S_ISDIR(st.st_mode):
         return None
     cur = base_dir
     for part in parts:
@@ -270,7 +283,7 @@ def exact_loose_ref_in_dir(base_dir, ref):
         if part not in entries:
             return False
         cur = os.path.join(cur, part)
-    return True
+    return st
 
 
 def verify_loose_ref_case(gitdir, ref, orig, git_ver):
@@ -279,27 +292,18 @@ def verify_loose_ref_case(gitdir, ref, orig, git_ver):
     cur_ref = ref
     for _ in range(MAX_SYMREF_HOPS):
         base_dir = ref_base_dir(gitdir, common_dir, cur_ref)
-        exact = exact_loose_ref_in_dir(base_dir, cur_ref)
-        if exact is False:
+        st = exact_loose_ref_in_dir(base_dir, cur_ref)
+        if st is False:
             raise Fault("BAD_REV", orig, "引用名大小写与仓库松散引用不一致")
-        if exact is None:
+        if st is None:
             return
         matched_path = os.path.join(base_dir, *cur_ref.split(b"/"))
-        if os.path.islink(matched_path):
+        if stat.S_ISLNK(st.st_mode):
             try:
                 target = os.readlink(matched_path)
             except OSError as e:
                 raise Fault("GIT", cur_ref, "读取符号链接引用失败：%s" % (e.strerror or e))
-            if target.startswith(b"./"):
-                target = target[2:]
-            if target == b"HEAD":
-                head_target = direct_head_target(gitdir, git_ver)
-                if head_target is None:
-                    return
-                if not head_target.startswith(b"refs/"):
-                    raise Fault("GIT", cur_ref, "符号引用目标无法核验")
-                cur_ref = head_target
-                continue
+            # Git 仅将目标字面以 refs/ 开头的符号链接视作符号引用；其余相对或绝对链接（含 HEAD、./refs/...）按文件系统跟随读取目标文件。
             if target.startswith(b"refs/"):
                 cur_ref = target
                 continue
