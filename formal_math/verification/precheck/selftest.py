@@ -494,6 +494,19 @@ CASES = [
      for p in TRUSTED_LIST]
 
 
+_CANCEL_SIGS = tuple(s for s in (getattr(signal, "SIGTERM", None), getattr(signal, "SIGINT", None),
+                                  getattr(signal, "SIGHUP", None)) if s is not None)
+
+
+class _SelftestCancelled(BaseException):
+    def __init__(self, signum):
+        self.signum = signum
+
+
+def _raise_selftest_cancel(signum, _frame):
+    raise _SelftestCancelled(signum)
+
+
 def _ensure_reapable_sigchld():
     chld = getattr(signal, "SIGCHLD", None)
     if chld is not None:
@@ -557,15 +570,28 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
     _ensure_reapable_sigchld()
     kw = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "timeout": 30, **kw}
     timeout = kw.pop("timeout")
-    p = subprocess.Popen([sys.executable, "-I", *py, script, *argv], env=env,
-                         start_new_session=True, **kw)
+    old_mask = None
+    if _CANCEL_SIGS and hasattr(signal, "pthread_sigmask"):
+        try:
+            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, _CANCEL_SIGS)
+        except (AttributeError, OSError):
+            old_mask = None
+    preexec = (lambda: signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)) if old_mask is not None else None
+    p = None
     try:
+        try:
+            p = subprocess.Popen([sys.executable, "-I", *py, script, *argv], env=env,
+                                 start_new_session=True, preexec_fn=preexec, **kw)
+        finally:
+            if old_mask is not None:
+                signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
         stdout, stderr = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         _terminate_owned_group(p)
         return 124, b"", b""
     except BaseException:
-        _terminate_owned_group(p)
+        if p is not None:
+            _terminate_owned_group(p)
         raise
     return p.returncode, stdout or b"", stderr or b""
 
@@ -2699,12 +2725,35 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             os.close(w_ti_err); w_ti_err = None
             got_ti_err = os.read(r_ti_err, 4096)
             assert b"PRECHECK FAULT OUTPUT stdout " in got_ti_err, f"missing FAULT diagnostic when setitimer fails: {got_ti_err!r}"
+            # Drain stdout AFTER timeout and verify no late PRECHECK GREEN line was written.
+            fl_r_ti = fcntl.fcntl(r_ti_out, fcntl.F_GETFL)
+            fcntl.fcntl(r_ti_out, fcntl.F_SETFL, fl_r_ti | os.O_NONBLOCK)
+            drained_ti = []
+            try:
+                while True:
+                    blk = os.read(r_ti_out, 65536)
+                    if not blk:
+                        break
+                    drained_ti.append(blk)
+            except BlockingIOError:
+                pass
+            time.sleep(0.05)
+            os.close(w_ti_out); w_ti_out = None
+            fcntl.fcntl(r_ti_out, fcntl.F_SETFL, fl_r_ti)
+            while True:
+                blk = os.read(r_ti_out, 65536)
+                if not blk:
+                    break
+                drained_ti.append(blk)
+            assert b"PRECHECK GREEN" not in b"".join(drained_ti), "late GREEN line written to stdout after timeout"
         finally:
             g["signal"].setitimer = orig_setitimer_r73
             g["check"] = orig_check_r73
             g["open_std_fd"] = orig_open_std_r73
             g["STDOUT_WRITE_TIMEOUT_SEC"] = orig_out_to_r73
-            os.close(r_ti_out); os.close(w_ti_out)
+            os.close(r_ti_out)
+            if w_ti_out is not None:
+                os.close(w_ti_out)
             os.close(r_ti_err)
             if w_ti_err is not None:
                 os.close(w_ti_err)
@@ -3589,7 +3638,7 @@ MUTANTS = [
      '                        timer_started = any_timer_started = True\n'
      '                    except OSError:\n'
      '                        _WRITE_ALARM_ARMED = False\n'
-     '                        w_n, w_err = _write_via_daemon_thread(data[total:])\n'
+     '                        w_n, w_err = _write_fallback_bounded(data[total:])\n'
      '                        return total + w_n, w_err\n'
      '                written = os.write(fd, data[total:total + 4096])\n',
      '                import select as _sel\n'
@@ -3651,11 +3700,11 @@ MUTANTS = [
      '    fd = os.open(path, flags | extra)\n'
      '    try:\n'
      '        return fd\n'),
-    ("R72 无 SIGALRM 平台去掉守护线程限时写导致满 stderr 管道永久阻塞",
+    ("R72 无 SIGALRM 平台去掉纯同步限时回退导致满 stderr 管道永久阻塞",
      '    if not armed:\n'
-     '        return _write_via_daemon_thread(data)\n',
+     '        return _write_fallback_bounded(data)\n',
      '    if False:\n'
-     '        return _write_via_daemon_thread(data)\n'),
+     '        return _write_fallback_bounded(data)\n'),
     ("R73 setitimer 失败时 finally 无条件停表抛出 OSError 覆盖绿行 OUTPUT 故障误退 1",
      '                if timer_started:\n'
      '                    try:\n'
@@ -3664,10 +3713,10 @@ MUTANTS = [
      '                        pass\n',
      '                if armed:\n'
      '                    signal.setitimer(itimer, 0.0, 0.0)\n'),
-    ("R74 setitimer 运行期被拒未回退守护线程限时写导致诊断静默丢失",
+    ("R74 setitimer 运行期被拒未回退纯同步限时写导致诊断静默丢失",
      '                    except OSError:\n'
      '                        _WRITE_ALARM_ARMED = False\n'
-     '                        w_n, w_err = _write_via_daemon_thread(data[total:])\n'
+     '                        w_n, w_err = _write_fallback_bounded(data[total:])\n'
      '                        return total + w_n, w_err\n',
      '                    except OSError as _se:\n'
      '                        _WRITE_ALARM_ARMED = False\n'
@@ -3814,7 +3863,18 @@ def main(argv):
     if sys.platform != "linux":
         out("precheck 自测须在具备 /usr/bin/prlimit 内存硬限额的 Linux 环境运行\n")
         return 2
+    old_handlers = {}
+    for sig in _CANCEL_SIGS:
+        try:
+            prev = signal.getsignal(sig)
+            if prev != signal.SIG_IGN:
+                signal.signal(sig, _raise_selftest_cancel)
+                old_handlers[sig] = prev
+        except (OSError, ValueError):
+            pass
     tmp = tempfile.mkdtemp(prefix="precheck-selftest-")
+    ok = False
+    cancelled_sig = None
     try:
         if argv[1:]:
             ok = mutants(tmp)
@@ -3822,8 +3882,33 @@ def main(argv):
             total, failed = suite(PRECHECK, tmp, verbose=True)
             out("SELFTEST %d 例，失败 %d 例\n" % (total, failed))
             ok = not failed
+    except _SelftestCancelled as c:
+        cancelled_sig = c.signum
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        cleanup_mask = None
+        if _CANCEL_SIGS and hasattr(signal, "pthread_sigmask"):
+            try:
+                cleanup_mask = signal.pthread_sigmask(signal.SIG_BLOCK, _CANCEL_SIGS)
+            except (AttributeError, OSError):
+                cleanup_mask = None
+        try:
+            shutil.rmtree(tmp, ignore_errors=True)
+            for sig, prev in old_handlers.items():
+                try:
+                    signal.signal(sig, prev)
+                except (OSError, ValueError):
+                    pass
+        finally:
+            if cancelled_sig is not None:
+                try:
+                    signal.signal(cancelled_sig, signal.SIG_DFL)
+                    if hasattr(signal, "pthread_sigmask"):
+                        signal.pthread_sigmask(signal.SIG_UNBLOCK, {cancelled_sig})
+                except (AttributeError, OSError, ValueError):
+                    pass
+                os.kill(os.getpid(), cancelled_sig)
+            elif cleanup_mask is not None:
+                signal.pthread_sigmask(signal.SIG_SETMASK, cleanup_mask)
     out("SELFTEST %s\n" % ("PASS" if ok else "FAIL"))
     return 0 if ok else 1
 

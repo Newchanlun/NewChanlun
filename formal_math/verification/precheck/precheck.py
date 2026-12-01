@@ -186,49 +186,51 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
             armed = True
         except (AttributeError, OSError, ValueError):
             armed = False
-    def _write_via_daemon_thread(rem_data):
-        # 无 SIGALRM/setitimer 或运行期 setitimer 被拒时改用守护线程限时写出，可写时保输出、满管道时不阻塞。
-        import threading
-        done_res = []
+    def _write_fallback_bounded(rem_data):
+        # 无 SIGALRM/setitimer 或运行期 setitimer 被拒时的纯同步有界回退：绝不启后台线程，超时返回后不再有迟写。
+        import select as _select
+        pos = 0
         lims = [x for x in (idle_limit, deadline) if x is not None]
         end_at = min(lims)
-
-        def _worker():
-            pos = 0
-            w_sleep = 0.002
+        w_sleep = 0.002
+        while pos < len(rem_data):
+            rem = end_at - time.monotonic()
+            if rem <= 0:
+                return pos, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
             try:
-                while pos < len(rem_data):
-                    try:
-                        n = os.write(fd, rem_data[pos:pos + 4096])
-                    except OSError as e:
-                        if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
-                            left = end_at - time.monotonic()
-                            if left <= 0:
-                                done_res.append((pos, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))))
-                                return
-                            time.sleep(min(w_sleep, left))
-                            w_sleep = min(w_sleep * 2, 0.02)
-                            continue
-                        done_res.append((pos, e))
-                        return
-                    if n <= 0:
-                        done_res.append((pos, OSError(errno.EIO, os.strerror(errno.EIO))))
-                        return
-                    pos += n
-                    w_sleep = 0.002
-                done_res.append((pos, None))
-            except BaseException:
-                return
-
-        t = threading.Thread(target=_worker, daemon=True)
-        t.start()
-        t.join(timeout=max(0.0, end_at - time.monotonic()))
-        if done_res:
-            return done_res[0]
-        return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                _, writable, _ = _select.select([], [fd], [], rem)
+            except (OSError, ValueError):
+                # 原生 Windows 管道等不支持 select.select 时：仅对普通文件/终端直写，管道无法保证限时则直接报超时。
+                try:
+                    st_mode = os.fstat(fd).st_mode
+                except OSError as e:
+                    return pos, e
+                if not (stat.S_ISREG(st_mode) or os.isatty(fd)):
+                    return pos, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                writable = [fd]
+            if not writable:
+                return pos, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+            try:
+                n = os.write(fd, rem_data[pos:pos + 4096])
+            except OSError as e:
+                if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                    left = end_at - time.monotonic()
+                    if left <= 0:
+                        return pos, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                    time.sleep(min(w_sleep, left))
+                    w_sleep = min(w_sleep * 2, 0.02)
+                    continue
+                return pos, e
+            if n <= 0:
+                return pos, OSError(errno.EIO, os.strerror(errno.EIO))
+            pos += n
+            w_sleep = 0.002
+            if idle_timeout is not None:
+                end_at = min(time.monotonic() + idle_timeout, deadline) if deadline is not None else (time.monotonic() + idle_timeout)
+        return pos, None
 
     if not armed:
-        return _write_via_daemon_thread(data)
+        return _write_fallback_bounded(data)
     any_timer_started = False
     try:
         while total < len(data):
@@ -253,7 +255,7 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                         timer_started = any_timer_started = True
                     except OSError:
                         _WRITE_ALARM_ARMED = False
-                        w_n, w_err = _write_via_daemon_thread(data[total:])
+                        w_n, w_err = _write_fallback_bounded(data[total:])
                         return total + w_n, w_err
                 written = os.write(fd, data[total:total + 4096])
             except _WriteTimeout:
