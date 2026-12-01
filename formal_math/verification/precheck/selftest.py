@@ -459,6 +459,15 @@ CASES = [
      False, 2, {"MODE", "GIT"}),
     ("R48 内容根非法目录名指向缺失子树：先报 CONTENT_SHAPE 再退 2",
      as_raw(F + b"Chan/Thm", {b"bad-dir": (b"40000", MISSING)}), "proof/x", False, 2, {"CONTENT_SHAPE", "GIT"}),
+    ("R50 受管保留名文件指向缺失 blob：先报 TREE_FORM 与 PATH_GRAMMAR 再退 2",
+     as_raw(F + b"Chan/Thm", {b".git": (b"100644", MISSING)}), "proof/x", False, 2,
+     {"TREE_FORM", "PATH_GRAMMAR", "GIT"}),
+    ("R50 受管保留名目录指向缺失树：先报 TREE_FORM 与 PATH_GRAMMAR 再退 2",
+     as_raw(F + b"Chan/Thm", {b".git": (b"40000", MISSING)}), "proof/x", False, 2,
+     {"TREE_FORM", "PATH_GRAMMAR", "GIT"}),
+    ("R50 受管保留名目录指向合法树：不展开且不误报 EMPTY_TREE",
+     as_raw(F + b"Chan/Thm", {b".git": (b"40000", {b"sub.lean": MOD})}), "proof/x", False, 1,
+     {"TREE_FORM", "PATH_GRAMMAR"}),
     ("R3-M7 基线树不规范时被审红项先报出", {F + b"Chan/Thm/B.lean": EXEC}, "proof/x", False, 2, {"MODE", "BASE_FORM"},
      {F + b"Chan/Thm/B.lean": None, F + b"Chan/Thm": [(b"B.lean", X), (b"B.lean", MOD)]}),
     # 审阅 R3-B2：祖先目录的出现与消失不进改动集合
@@ -1287,8 +1296,10 @@ assert peak < 65536, f"peak={peak}"
            run(script, [repo.head_ref_nospace, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
     expect("R43 Git 2.38.5 回退路径识别 ref: 后制表符写法报 GIT",
            run(script, [repo.head_ref_tab, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
-    expect("R42 SHA-256 仓库接受完整 64 位提交 OID",
-           run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head, "main"]), 0, set())
+    got = run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head, "main"])
+    expect("R42 SHA-256 仓库接受完整 64 位提交 OID", got, 0, set(),
+           len(repo.sha256_head) == 64 and
+           got[1] == b"PRECHECK GREEN OK %s role=-\n" % repo.sha256_head.encode())
     expect("R42 SHA-256 仓库拒绝 40 位前缀缩写并报 BAD_REV 而非 GIT",
            run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head[:40], "main"]), 2, {"BAD_REV"})
     expect("R42 40 位哈希仓库拒绝 64 位对象名并报 BAD_REV",
@@ -1544,9 +1555,9 @@ MUTANTS = [
      "                raise Fault(missing_kind, oid, \"解析不出提交\" if missing_kind == \"BAD_REV\" else \"对象缺失\")",
      "            if False:\n                pass"),
     ("R35 候选超长全路径目录未在入队前剪枝",
-     "                            if prune_long and sub.startswith(FM) and (\n"
+     "                            elif prune_long and sub.startswith(FM) and (\n"
      "                                    len(name) > MAX_SEGMENT_BYTES or len(sub) > MAX_REL_PATH_BYTES):",
-     "                            if False:"),
+     "                            elif False:"),
     ("R35 候选超长单段目录未在入队前剪枝",
      "len(name) > MAX_SEGMENT_BYTES or len(sub) > MAX_REL_PATH_BYTES",
      "len(sub) > MAX_REL_PATH_BYTES"),
@@ -1579,7 +1590,10 @@ MUTANTS = [
     ("R18 去掉累计祖先提交数上限", "if len(seen) >= MAX_ANCESTOR_COMMITS:", "if False:"),
     ("R18 去掉累计祖先提交字节上限", "if total_bytes > MAX_ANCESTOR_BYTES:", "if False:"),
     ("R37 允许已读树含 Git 保留名 . / .. / .git",
-     'if is_reserved_git_name(name):', "if False:"),
+     'reserved = is_reserved_git_name(name)', 'reserved = False'),
+    ("R50 保留名条目直接 continue 跳过形状与对象核验",
+     '                if reserved:\n                    red("TREE_FORM", sub, "树条目使用了 Git 保留名字")\n',
+     '                if reserved:\n                    red("TREE_FORM", sub, "树条目使用了 Git 保留名字")\n                    continue\n'),
     ("R38 只查字面 .git 漏掉 .git. 等变体",
      '        colon = name.find(b":", start, end)\n'
      '        hi = end if colon < 0 else colon\n'

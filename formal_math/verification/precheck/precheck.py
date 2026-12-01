@@ -646,9 +646,9 @@ def inventory(repo, commit, red, budget, *, prune_long=False, check_shape=False)
                     red("TREE_FORM", sub, "同一目录里条目名重复或未按 git 顺序排列")
                 names.add(name)
                 last = max(last, key)
-                if is_reserved_git_name(name):
+                reserved = is_reserved_git_name(name)
+                if reserved:
                     red("TREE_FORM", sub, "树条目使用了 Git 保留名字")
-                    continue
                 exact = MANAGED_CASE.get(sub.lower())
                 if exact is not None and sub != exact:
                     red("PATH_GRAMMAR", sub, "与受管路径 %s 只差大小写" % exact.decode())
@@ -658,7 +658,10 @@ def inventory(repo, commit, red, budget, *, prune_long=False, check_shape=False)
                         if check_shape:
                             shape_entry(sub, mode, shape_seen, red)
                         if is_tree(mode):
-                            if prune_long and sub.startswith(FM) and (
+                            if reserved:
+                                pruned.add(sub)
+                                extra_dirs.append((sub, child))
+                            elif prune_long and sub.startswith(FM) and (
                                     len(name) > MAX_SEGMENT_BYTES or len(sub) > MAX_REL_PATH_BYTES):
                                 pruned.add(sub)
                                 extra_dirs.append((sub, child))
