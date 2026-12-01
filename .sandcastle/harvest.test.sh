@@ -74,12 +74,12 @@ git -C "$H" reset --quiet --hard main
 for n in 101 102 103 105 106 107 109 110 111 112 113 114; do ev $n implementer started; ev $n reviewer completed; done
 ev 104 implementer started; ev 104 reviewer completed; ev 104 implementer started
 git -C "$H" push -q origin sandcastle/issue-110 sandcastle/issue-111
-sha110=$(git -C "$T/origin.git" rev-parse refs/heads/sandcastle/issue-110)
-sha111=$(git -C "$T/origin.git" rev-parse refs/heads/sandcastle/issue-111)
+rev_110=$(git -C "$T/origin.git" rev-parse refs/heads/sandcastle/issue-110)
+rev_111=$(git -C "$T/origin.git" rev-parse refs/heads/sandcastle/issue-111)
 {
   fi_commit "refs/heads/sandcastle/issue-107" "$base_sha" "other side"          "o.txt"    "other"
-  fi_commit "refs/heads/sandcastle/issue-110" "$sha110"   "review: #110 polish" "x110.txt" "extra"
-  fi_commit "refs/heads/sandcastle/issue-111" "$sha111"   "review: Closes #111" "x111.txt" "extra"
+  fi_commit "refs/heads/sandcastle/issue-110" "$rev_110"   "review: #110 polish" "x110.txt" "extra"
+  fi_commit "refs/heads/sandcastle/issue-111" "$rev_111"   "review: Closes #111" "x111.txt" "extra"
   fi_commit "refs/heads/sandcastle/issue-114" "$base_sha" "probe: #114 reworded" "t114.txt" "114"
 } | git -C "$T/origin.git" fast-import --quiet
 
@@ -163,8 +163,8 @@ check "local branches kept" '[ "$(git -C "$H" for-each-ref refs/heads/sandcastle
 # ---- 4. second real run: idempotent ----
 cat "$FAKE_GH_LOG" >> "$T/gh.all.log"; : > "$FAKE_GH_LOG"
 rm -f "$F/bodies/comment-"*
-sha101=$(git -C "$H" rev-parse refs/heads/sandcastle/issue-101)
-fi_commit "refs/heads/sandcastle/issue-101" "$sha101" "review: #101 follow-up" "t101b.txt" "more" | git -C "$H" fast-import --quiet
+rev_101=$(git -C "$H" rev-parse refs/heads/sandcastle/issue-101)
+fi_commit "refs/heads/sandcastle/issue-101" "$rev_101" "review: #101 follow-up" "t101b.txt" "more" | git -C "$H" fast-import --quiet
 ev 101 implementer started; ev 101 reviewer completed
 rc2=0; out2=$(run_h env SKIP_ISSUES="103 107 111 112") || rc2=$?
 check "second run exits 0" '[ $rc2 = 0 ]'
