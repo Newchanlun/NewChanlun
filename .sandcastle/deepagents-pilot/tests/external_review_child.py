@@ -1,8 +1,10 @@
 """独审监督进程替身。只生成测试协议，不发模型请求。"""
 import json
 import os
+import shlex
 import subprocess
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -18,21 +20,59 @@ if sys.argv[1:] == ["--admission-only"]:  # 部署准入替身：controller=cwd 
     sys.exit(0)
 folder = Path(sys.argv[sys.argv.index("--output-dir") + 1])
 launch = json.loads((folder / "launch.json").read_text())
-with open(folder.parents[1] / "launches", "a") as log:
+runs = folder.parents[1]
+verifier = folder.name.startswith("verifier-")
+with open(runs / "launches", "a") as log:
     log.write(launch["model"] + "\n")
-per_model = folder.parents[1] / f"fake-mode-{launch['model']}"  # 按模型覆盖，造混合结论
-mode_file = per_model if per_model.exists() else folder.parents[1] / "fake-mode"
-mode, _, flag = (mode_file.read_text().strip() if mode_file.exists() else "PASS").partition(":")
+per_model = runs / f"fake-mode-{launch['model']}"  # 按模型覆盖，造混合结论
+mode_file = per_model if (per_model.exists() or verifier) else runs / "fake-mode"
+mode, _, flag = (mode_file.read_text().strip() if mode_file.exists() else "VERIFIED" if verifier else "PASS").partition(":")
 session = str(uuid.uuid4())
-diff = ["diff", "--no-ext-diff", "--no-textconv", launch["merge_base_sha"], launch["head_sha"]]
-read = f"/bin/bash -lc 'git {' '.join(diff)}'"
-patch = subprocess.run(["git", "-C", launch["checkout"], *diff], capture_output=True, text=True, check=True).stdout
-tool = [] if flag == "notool" else [  # 「BLOCK:notool」等：零工具调用的审查员（#1968）
-    {"type": "item.completed", "item": {"type": "command_execution", "command": read, "aggregated_output": patch,
-                                        "status": "completed", "exit_code": 0}}]
+if verifier and (runs / "fake-verifier-session").exists():
+    model = (runs / "fake-verifier-session").read_text().strip()
+    session = json.loads((folder.parent / model / "receipt.json").read_text())["session_id"]
+
+
+def command_event(script):
+    git_script, pipe, line_filter = script.partition(" | ")
+    args = shlex.split(git_script)
+    assert args[0] == "git"
+    override = runs / "fake-verifier-stdout"
+    # 快照未必有 HEAD 父提交的树；用源仓真实 Git 输出模拟一次成功但只读末次提交的命令。
+    stdout = (override.read_bytes() if verifier and override.exists() else subprocess.check_output(
+        ["git", "-C", launch["checkout"], *args[1:]]))
+    if pipe:
+        args = shlex.split(line_filter)
+        assert args[0] == "head"
+        stdout = subprocess.run(args, input=stdout, capture_output=True, check=True).stdout
+    return {"type": "item.completed", "item": {"type": "command_execution", "status": "completed", "exit_code": 0,
+            "command": f"/bin/bash -lc {shlex.quote(script)}", "aggregated_output": stdout.decode(errors="replace")}}
+
+
+command = "git diff --no-ext-diff --no-textconv {merge_base_sha} {head_sha}"
+if verifier and (runs / "fake-verifier-cmd").exists():
+    command = (runs / "fake-verifier-cmd").read_text().strip()
+tool = [] if flag == "notool" else [command_event(command.format(**launch))]
+if verifier:
+    candidates = json.loads(launch["prompt"].split("候选数据：\n", 1)[1].split("\n", 1)[0])
+    instruction = runs / "fake-verify"
+    judgments = json.loads(instruction.read_text()) if instruction.exists() else "成立"
+    findings = judgments if isinstance(judgments, list) else [json.dumps(
+        {"finding_id": f["finding_id"], "status": judgments, "evidence": f"{f['location']}：测试证据"}, ensure_ascii=False)
+        for f in candidates]
+else:
+    findings_file = runs / f"fake-findings-{launch['model']}"
+    if not findings_file.exists():
+        findings_file = runs / "fake-findings"
+    findings = []
+    if findings_file.exists():
+        findings = json.loads(findings_file.read_text())
+    elif mode == "BLOCK":
+        findings = [json.dumps({"severity": "重要", "location": "changed-0:1", "category": "正确性",
+                                "scenario": "测试失效场景"}, ensure_ascii=False)]
 output = {"status": "blocked" if mode == "BLOCK" else "completed", "summary": f"VERDICT: {mode}",
-          "findings": [], "validation": ["测试替身"]}
-fence = (folder.parents[1] / "fake-fence").read_text().strip() if (folder.parents[1] / "fake-fence").exists() else ""
+          "findings": findings, "validation": ["测试替身"]}
+fence = (runs / "fake-fence").read_text().strip() if (runs / "fake-fence").exists() else ""
 text = json.dumps(output)
 if fence == "nonstring":  # agent_message.text 不是字符串（结构化内容）
     text = output  # type: ignore[assignment]
@@ -41,13 +81,32 @@ elif fence:  # whole：整段一个围栏；prose：围栏前有说明文字
 events = [{"type": "thread.started", "thread_id": session}, *tool,
           {"type": "item.completed", "item": {"type": "agent_message", "text": text}},
           {"type": "turn.completed"}]
-(folder / "events.jsonl").write_text("\n".join(json.dumps(e) for e in events) + "\n")
+(folder / "events.jsonl").write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in events) + "\n")
 (folder / "session.jsonl").write_text(json.dumps({"type": "session_meta", "payload": {"id": session}}) + "\n")
 record = {**launch, "status": "completed", "sandbox": "docker-read-only", "exit_code": 0, "container_closed": True,
-          "image_id": "sha256:" + "1" * 64, "isolation_contract": isolation_contract, "container_id": "a" * 64,
+          "image_id": "sha256:" + "1" * 64, "isolation_contract": isolation_contract, "container_id": uuid.uuid4().hex,
           "filesystem": {"source_write": "EROFS", "git_write": "EROFS", "host_read": "ENOENT", "state_write": "ENOENT"},
           "session_id": session, "turn_completed": True, "result": output,
           "before": {"head": launch["head_sha"], "branch": "HEAD", "status": ""},
           "after": {"head": launch["head_sha"], "branch": "HEAD", "status": ""}}
+if verifier:
+    record["usage"] = {"input_tokens": 333, "commands": len(tool), "reported": True}
+elif (runs / "fake-finder-input-tokens").exists():
+    record["usage"] = {"input_tokens": int((runs / "fake-finder-input-tokens").read_text()),
+                       "commands": len(tool), "reported": True}
+override = runs / "fake-verifier-receipt"
+if verifier and override.exists():
+    mutation = json.loads(override.read_text())
+    if isinstance(mutation, str):
+        (folder / "receipt.tmp").write_text(mutation)
+        os.replace(folder / "receipt.tmp", folder / "receipt.json")
+        sys.exit(0)
+    record.update(mutation)
 (folder / "receipt.tmp").write_text(json.dumps(record))
+hold = runs / "fake-verifier-hold-receipt"
+deadline = time.monotonic() + 10
+while verifier and hold.exists():
+    if time.monotonic() >= deadline:
+        sys.exit("test did not release verifier receipt")
+    time.sleep(0.01)
 os.replace(folder / "receipt.tmp", folder / "receipt.json")

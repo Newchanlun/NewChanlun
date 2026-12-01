@@ -674,6 +674,32 @@ def reads_candidate_patch(command: str, output: str, patch: FrozenPatch) -> bool
     return read is not None and patch.shown_in(output, read)
 
 
+def reads_whole_candidate_patch(command: str, output: str, patch: FrozenPatch) -> bool:
+    """核实器须请求整个冻结范围的 diff，且 events.jsonl 输出含补丁证据。
+
+    单次 show、限路径、过滤、管道和重定向都不够。本门防无意漏读和低成本编造，不证明截断的日志
+    （events.jsonl 约 1 MiB、session.jsonl 约 8 KiB）逐字节覆盖补丁；核实提示词要求直接查阅
+    /review 的候选位置，独立容器与异家族核实提供其余防护。
+    """
+    read = _patch_read(command, patch.head_sha, patch.merge_base_sha, patch.base_sha)
+    if read is None or read.kind != "patch":
+        return False
+    if read.leading:  # _patch_read 已对白名单尾段和前置完整 diff 应用同一组限制。
+        return patch.shown_in(output, read)
+    if (script := _script(command)) is None:
+        return False
+    # 现有门禁可接受过滤、限路径的单条 diff；核实器只认未过滤的那一种。
+    items = _parse(_lex(script))
+    commands = [x for x in items if isinstance(x, _Command)]
+    for cmd, e in zip(commands, _evaluate(items), strict=True):
+        if (call := _git_call(e.argv)) is not None and call.subcommand == "diff":
+            globals_ = e.argv[1:len(e.argv) - len(call.rest) - 1]
+            return ("--" not in call.rest and cmd.op not in _PIPE and not e.redirects and len(globals_) % 2 == 0
+                    and all(o == "-c" for o in globals_[::2]) and all(_PLAIN_DIFF.fullmatch(o) for o in call.options)
+                    and patch.shown_in(output, read))
+    return False
+
+
 def _patch_read(command: str, head_sha: str, merge_base_sha: str, base_sha: str) -> _Read | None:
     """diff 另一侧须是 merge-base、base 或这几个提交的祖先写法，写一个不存在的 SHA 再接管道
     （`git diff <bad> <head> | head`，无 pipefail 时退出码为 0）不算读取。
