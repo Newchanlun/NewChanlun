@@ -9299,10 +9299,10 @@ index e69de29..356306e 100644
 +	return &copyResult, nil
 +}
 diff --git a/sdk/cliproxy/auth/preflight_execution_test.go b/sdk/cliproxy/auth/preflight_execution_test.go
-index e69de29..d8dff63 100644
+index e69de29..6ebbbc1 100644
 --- a/sdk/cliproxy/auth/preflight_execution_test.go
 +++ b/sdk/cliproxy/auth/preflight_execution_test.go
-@@ -0,0 +1,534 @@
+@@ -0,0 +1,527 @@
 +//go:build !preflight_test_roots
 +
 +package auth
@@ -9660,34 +9660,27 @@ index e69de29..d8dff63 100644
 +	}
 +}
 +
-+func TestPreflightReceiptControlledTLSNextProtosRespectsGODEBUGHTTP2Client(t *testing.T) {
-+	// Astra P2 #2 (PR #2280 R95): dialTLS MUST NOT advertise h2 ALPN when GODEBUG disables
-+	// Go's HTTP/2 client (rightmost http2client=0 wins).
-+	cases := []struct {
-+		godebug  string
-+		disabled bool
-+		want     []string
-+	}{
-+		{"", false, []string{"h2", "http/1.1"}},
-+		{"http2client=0", true, []string{"http/1.1"}},
-+		{"foo=1,http2client=0,bar=2", true, []string{"http/1.1"}},
-+		{"http2client=0,http2client=1", false, []string{"h2", "http/1.1"}},
-+		{"http2client=1,http2client=0", true, []string{"http/1.1"}},
-+		{"xhttp2client=0", false, []string{"h2", "http/1.1"}},
-+		{"http2client=1", false, []string{"h2", "http/1.1"}},
-+	}
-+	for _, tc := range cases {
-+		if got := http2ClientDisabledForEnv(tc.godebug); got != tc.disabled {
-+			t.Fatalf("http2ClientDisabledForEnv(%q) = %v, want %v", tc.godebug, got, tc.disabled)
++func TestPreflightReceiptControlledTransportForcesHTTP1(t *testing.T) {
++	// R225: ControlledTransportForProxy MUST unconditionally disable HTTP/2 and force HTTP/1.1
++	// so every upstream TLS connection passes through raw wire HTTP/1.1 framing validation.
++	for _, godebug := range []string{"", "http2client=1", "http2client=0"} {
++		t.Setenv("GODEBUG", godebug)
++		rt, err := ControlledTransportForProxy("direct")
++		if err != nil {
++			t.Fatalf("ControlledTransportForProxy(direct, GODEBUG=%q): %v", godebug, err)
 +		}
-+		gotProtos := controlledTLSNextProtos(tc.godebug)
-+		if len(gotProtos) != len(tc.want) {
-+			t.Fatalf("controlledTLSNextProtos(%q) = %v, want %v", tc.godebug, gotProtos, tc.want)
++		sealed, ok := rt.(*controlledPreflightTransport)
++		if !ok || sealed.tr == nil {
++			t.Fatalf("ControlledTransportForProxy returned unexpected type %T", rt)
 +		}
-+		for i := range tc.want {
-+			if gotProtos[i] != tc.want[i] {
-+				t.Fatalf("controlledTLSNextProtos(%q)[%d] = %q, want %q", tc.godebug, i, gotProtos[i], tc.want[i])
-+			}
++		if sealed.tr.ForceAttemptHTTP2 {
++			t.Fatalf("GODEBUG=%q: expected ForceAttemptHTTP2=false", godebug)
++		}
++		if sealed.tr.TLSNextProto == nil || len(sealed.tr.TLSNextProto) != 0 {
++			t.Fatalf("GODEBUG=%q: expected non-nil empty TLSNextProto", godebug)
++		}
++		if sealed.tr.Protocols == nil || !sealed.tr.Protocols.HTTP1() || sealed.tr.Protocols.HTTP2() {
++			t.Fatalf("GODEBUG=%q: expected HTTP1-only Protocols, got %+v", godebug, sealed.tr.Protocols)
 +		}
 +	}
 +}
@@ -10558,10 +10551,10 @@ index 0000000..9187fd1
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport.go b/sdk/cliproxy/auth/preflight_transport.go
 new file mode 100644
-index 0000000..f82e107
+index 0000000..a1e9da1
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport.go
-@@ -0,0 +1,538 @@
+@@ -0,0 +1,507 @@
 +package auth
 +
 +import (
@@ -10576,7 +10569,6 @@ index 0000000..f82e107
 +	"net"
 +	"net/http"
 +	"net/url"
-+	"os"
 +	"strings"
 +	"sync"
 +	"sync/atomic"
@@ -10809,29 +10801,14 @@ index 0000000..f82e107
 +	}
 +}
 +
-+func http2ClientDisabledForEnv(godebug string) bool {
-+	disabled := false
-+	for _, part := range strings.Split(godebug, ",") {
-+		key, val, ok := strings.Cut(part, "=")
-+		if !ok || key != "http2client" {
-+			continue
-+		}
-+		disabled = val == "0"
-+	}
-+	return disabled
-+}
-+
-+func controlledTLSNextProtos(godebug string) []string {
-+	if http2ClientDisabledForEnv(godebug) {
-+		return []string{"http/1.1"}
-+	}
-+	return []string{"h2", "http/1.1"}
-+}
-+
-+func newFreshStandardTransport(fixedSOCKS proxy.ContextDialer, h2Disabled bool) *http.Transport {
++func newFreshStandardTransport(fixedSOCKS proxy.ContextDialer) *http.Transport {
 +	// Constructed directly without cloning http.DefaultTransport so an external
 +	// RegisterProtocol("https", ...) or TLSClientConfig mutation on DefaultTransport
 +	// can never affect formal review or preflight TLS verification.
++	// Evidence paths unconditionally force HTTP/1.1 so every upstream response passes
++	// through NewStrictHTTP1FramingTLSConnWithRawEOF before net/http parses headers
++	// (Go's stdlib HTTP/2 client strips/rewrites 1xx Trailer and malformed Content-Length
++	// before RoundTrip/Got1xxResponse can inspect raw wire headers).
 +	baseDialer := &net.Dialer{
 +		Timeout:   30 * time.Second,
 +		KeepAlive: 30 * time.Second,
@@ -10871,7 +10848,6 @@ index 0000000..f82e107
 +		}
 +		return preflightreceipt.NewStrictHTTP1FramingConn(conn), nil
 +	}
-+	h2Enabled := !h2Disabled
 +	dialTLS := func(ctx context.Context, network, addr string) (net.Conn, error) {
 +		host, _, err := net.SplitHostPort(addr)
 +		if err != nil || host == "" {
@@ -10892,16 +10868,12 @@ index 0000000..f82e107
 +		if err != nil {
 +			return nil, err
 +		}
-+		nextProtos := []string{"http/1.1"}
-+		if h2Enabled && !isPlainHTTPViaHTTPSProxy {
-+			nextProtos = []string{"h2", "http/1.1"}
-+		}
 +		trackedRaw, rawTLSEOF := preflightreceipt.NewRawTLSEOFTrackingConn(rawConn)
 +		tlsConn := tls.Client(trackedRaw, &tls.Config{
 +			ServerName: host,
 +			RootCAs:    controlledTransportRootCAs(),
 +			MinVersion: tls.VersionTLS12,
-+			NextProtos: nextProtos,
++			NextProtos: []string{"http/1.1"},
 +		})
 +		hsCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 +		defer cancel()
@@ -10910,6 +10882,10 @@ index 0000000..f82e107
 +			return nil, err
 +		}
 +		cs := tlsConn.ConnectionState()
++		if cs.NegotiatedProtocol != "" && cs.NegotiatedProtocol != "http/1.1" {
++			_ = tlsConn.Close()
++			return nil, preflightreceipt.ErrUnavailable
++		}
 +		if slot, _ := ctx.Value(handshakeTLSCtxKey{}).(*atomic.Pointer[tls.ConnectionState]); slot != nil {
 +			copyCS := cs
 +			slot.Store(&copyCS)
@@ -10917,16 +10893,10 @@ index 0000000..f82e107
 +		if isPlainHTTPViaHTTPSProxy {
 +			return preflightreceipt.NewStrictHTTP1FramingConn(tlsConn), nil
 +		}
-+		if h2Enabled && cs.NegotiatedProtocol == "h2" {
-+			return tlsConn, nil
-+		}
 +		return preflightreceipt.NewStrictHTTP1FramingTLSConnWithRawEOF(tlsConn, rawTLSEOF), nil
 +	}
 +	protocols := new(http.Protocols)
 +	protocols.SetHTTP1(true)
-+	if h2Enabled {
-+		protocols.SetHTTP2(true)
-+	}
 +	tr := &http.Transport{
 +		Proxy: func(req *http.Request) (*url.URL, error) {
 +			// HTTPS requests are handled via DialTLSContext (including HTTP/HTTPS CONNECT) so raw
@@ -10942,7 +10912,8 @@ index 0000000..f82e107
 +		DialContext:           dialPlainHTTP,
 +		DialTLSContext:        dialTLS,
 +		Protocols:             protocols,
-+		ForceAttemptHTTP2:     h2Enabled,
++		ForceAttemptHTTP2:     false,
++		TLSNextProto:          make(map[string]func(string, *tls.Conn) http.RoundTripper),
 +		DisableKeepAlives:     true,
 +		DisableCompression:    true,
 +		MaxIdleConns:          100,
@@ -10950,12 +10921,8 @@ index 0000000..f82e107
 +		TLSHandshakeTimeout:   10 * time.Second,
 +		ExpectContinueTimeout: 1 * time.Second,
 +	}
-+	if !h2Enabled {
-+		tr.TLSNextProto = make(map[string]func(string, *tls.Conn) http.RoundTripper)
-+	}
 +	// Eagerly latch net/http's nextProtoOnce at transport construction time (nil URL returns
-+	// immediately after nextProtoOnce.Do without dialing) so HTTP/2 handler registration is
-+	// permanently frozen with dialTLS's ALPN choice even if GODEBUG changes before first use.
++	// immediately after nextProtoOnce.Do without dialing).
 +	_, _ = tr.RoundTrip(&http.Request{})
 +	return tr
 +}
@@ -10966,12 +10933,7 @@ index 0000000..f82e107
 +// such as ftp:// fail closed.
 +func ControlledTransportForProxy(raw string) (http.RoundTripper, error) {
 +	trimmed := strings.TrimSpace(raw)
-+	h2Disabled := http2ClientDisabledForEnv(os.Getenv("GODEBUG"))
-+	cacheInput := "h2=1\x00" + trimmed
-+	if h2Disabled {
-+		cacheInput = "h2=0\x00" + trimmed
-+	}
-+	cacheKey := sha256.Sum256([]byte(cacheInput))
++	cacheKey := sha256.Sum256([]byte("h1\x00" + trimmed))
 +	nowNS := time.Now().UnixNano()
 +	controlledTransportMu.RLock()
 +	if existing := controlledTransportByProxy[cacheKey]; existing != nil {
@@ -11028,7 +10990,7 @@ index 0000000..f82e107
 +		return nil, preflightreceipt.ErrUnavailable
 +	}
 +
-+	tr := newFreshStandardTransport(fixedSOCKS, h2Disabled)
++	tr := newFreshStandardTransport(fixedSOCKS)
 +	wrapped := &controlledPreflightTransport{tr: tr, resolveProxy: resolveProxy, sealed: true}
 +	wrapped.lastUsedNS.Store(nowNS)
 +	var evicted []*controlledPreflightTransport
@@ -11102,10 +11064,10 @@ index 0000000..f82e107
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport_tls_test.go b/sdk/cliproxy/auth/preflight_transport_tls_test.go
 new file mode 100644
-index 0000000..f95e551
+index 0000000..1cd5065
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport_tls_test.go
-@@ -0,0 +1,560 @@
+@@ -0,0 +1,511 @@
 +//go:build preflight_test_roots
 +
 +package auth
@@ -11319,10 +11281,9 @@ index 0000000..f95e551
 +		}
 +	}
 +
-+	// 3. Astra P2 #2 (PR #2280 R95) + Astra P2 #4 (PR #2280 R96): With GODEBUG=http2client=0,
-+	//    ControlledTransportForProxy MUST cache and bind ForceAttemptHTTP2 + dialTLS ALPN together
-+	//    so an http/1.1-only transport never negotiates h2 even if GODEBUG later changes in-process,
-+	//    while toggling GODEBUG back returns a distinct h2-capable cached transport.
++	// 3. R225 (Sol + Astra PR #2280 R188): Evidence transports MUST unconditionally negotiate HTTP/1.1
++	//    so every upstream TLS response passes through NewStrictHTTP1FramingTLSConnWithRawEOF before
++	//    net/http parsing, regardless of server h2 advertisement or GODEBUG changes.
 +	h2Srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 +		w.WriteHeader(http.StatusOK)
 +		_, _ = io.WriteString(w, "ok-proto")
@@ -11335,100 +11296,52 @@ index 0000000..f95e551
 +	h2Srv.StartTLS()
 +	defer h2Srv.Close()
 +
-+	t.Setenv("GODEBUG", "http2client=0")
-+	h1OnlyRT, err := ControlledTransportForProxy("direct")
-+	if err != nil {
-+		t.Fatalf("ControlledTransportForProxy(direct, http2client=0): %v", err)
-+	}
-+	if h1OnlyRT == directRT {
-+		t.Fatalf("expected distinct cached transport when GODEBUG=http2client=0 vs default")
-+	}
-+	h1OnlyReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, h2Srv.URL+"/v1/responses", nil)
-+	h1OnlyResp, errH1Only := h1OnlyRT.RoundTrip(h1OnlyReq)
-+	if errH1Only != nil {
-+		t.Fatalf("GODEBUG=http2client=0 RoundTrip against h2-capable server failed: %v", errH1Only)
-+	}
-+	h1Body, _ := io.ReadAll(h1OnlyResp.Body)
-+	_ = h1OnlyResp.Body.Close()
-+	if h1OnlyResp.StatusCode != http.StatusOK || h1OnlyResp.ProtoMajor != 1 || string(h1Body) != "ok-proto" || h1OnlyResp.TLS == nil || h1OnlyResp.TLS.NegotiatedProtocol != "http/1.1" {
-+		t.Fatalf("GODEBUG=http2client=0 response = status:%d proto:%d.%d alpn:%q body:%q",
-+			h1OnlyResp.StatusCode, h1OnlyResp.ProtoMajor, h1OnlyResp.ProtoMinor,
-+			func() string {
-+				if h1OnlyResp.TLS == nil {
-+					return "<nil>"
-+				}
-+				return h1OnlyResp.TLS.NegotiatedProtocol
-+			}(), string(h1Body))
-+	}
-+
-+	// Even after GODEBUG is cleared, the existing h1OnlyRT MUST stay http/1.1-only (ALPN pinned to ForceAttemptHTTP2).
-+	t.Setenv("GODEBUG", "")
-+	h1StillReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, h2Srv.URL+"/v1/responses", nil)
-+	h1StillResp, errH1Still := h1OnlyRT.RoundTrip(h1StillReq)
-+	if errH1Still != nil {
-+		t.Fatalf("pinned h1OnlyRT failed after GODEBUG cleared: %v", errH1Still)
-+	}
-+	_, _ = io.Copy(io.Discard, h1StillResp.Body)
-+	_ = h1StillResp.Body.Close()
-+	if h1StillResp.ProtoMajor != 1 || h1StillResp.TLS == nil || h1StillResp.TLS.NegotiatedProtocol != "http/1.1" {
-+		t.Fatalf("pinned h1OnlyRT unexpectedly negotiated non-HTTP/1.1 after GODEBUG cleared: proto=%d.%d tls=%+v", h1StillResp.ProtoMajor, h1StillResp.ProtoMinor, h1StillResp.TLS)
++	for _, godebug := range []string{"", "http2client=0"} {
++		t.Setenv("GODEBUG", godebug)
++		rt, err := ControlledTransportForProxy("direct")
++		if err != nil {
++			t.Fatalf("ControlledTransportForProxy(direct, GODEBUG=%q): %v", godebug, err)
++		}
++		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, h2Srv.URL+"/v1/responses", nil)
++		resp, errRT := rt.RoundTrip(req)
++		if errRT != nil {
++			t.Fatalf("RoundTrip against h2+http/1.1 server (GODEBUG=%q) failed: %v", godebug, errRT)
++		}
++		body, _ := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		if resp.StatusCode != http.StatusOK || resp.ProtoMajor != 1 || string(body) != "ok-proto" || resp.TLS == nil || resp.TLS.NegotiatedProtocol != "http/1.1" {
++			t.Fatalf("GODEBUG=%q response = status:%d proto:%d.%d alpn:%q body:%q, want HTTP/1.1",
++				godebug, resp.StatusCode, resp.ProtoMajor, resp.ProtoMinor,
++				func() string {
++					if resp.TLS == nil {
++						return "<nil>"
++					}
++					return resp.TLS.NegotiatedProtocol
++				}(), string(body))
++		}
 +	}
 +
-+	// Meanwhile a fresh lookup with GODEBUG="" returns the h2-capable transport and negotiates h2 cleanly.
-+	h2CapableRT, err := ControlledTransportForProxy("direct")
-+	if err != nil {
-+		t.Fatalf("ControlledTransportForProxy(direct, h2 enabled): %v", err)
++	// 4. An upstream that refuses http/1.1 and only offers h2 MUST fail closed (never negotiate h2).
++	h2OnlyLn, errH2Only := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
++		Certificates: []tls.Certificate{cert},
++		NextProtos:   []string{"h2"},
++	})
++	if errH2Only != nil {
++		t.Fatalf("listen h2-only: %v", errH2Only)
 +	}
-+	h2Req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, h2Srv.URL+"/v1/responses", nil)
-+	h2Resp, errH2 := h2CapableRT.RoundTrip(h2Req)
-+	if errH2 != nil {
-+		t.Fatalf("h2-capable transport RoundTrip failed: %v", errH2)
-+	}
-+	_, _ = io.Copy(io.Discard, h2Resp.Body)
-+	_ = h2Resp.Body.Close()
-+	if h2Resp.ProtoMajor != 2 || h2Resp.TLS == nil || h2Resp.TLS.NegotiatedProtocol != "h2" {
-+		t.Fatalf("h2-capable transport response = proto:%d.%d tls=%+v, want h2", h2Resp.ProtoMajor, h2Resp.ProtoMinor, h2Resp.TLS)
-+	}
-+
-+	// 4. Sol P2 #2 (PR #2280 R97): Cold-start order test — construct a BRAND-NEW h2-enabled
-+	//    transport with GODEBUG="", then flip GODEBUG="http2client=0" BEFORE its very first
-+	//    RoundTrip (and vice versa). Both Protocols/TLSNextProto and ALPN MUST stay consistent.
-+	controlledTransportMu.Lock()
-+	controlledTransportByProxy = make(map[[32]byte]*controlledPreflightTransport)
-+	controlledTransportMu.Unlock()
-+
-+	t.Setenv("GODEBUG", "")
-+	coldH2RT, err := ControlledTransportForProxy("direct")
-+	if err != nil {
-+		t.Fatalf("cold ControlledTransportForProxy(direct, h2): %v", err)
-+	}
-+	t.Setenv("GODEBUG", "http2client=0")
-+	coldH2Req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, h2Srv.URL+"/v1/responses", nil)
-+	coldH2Resp, errColdH2 := coldH2RT.RoundTrip(coldH2Req)
-+	if errColdH2 != nil {
-+		t.Fatalf("cold h2 transport failed after GODEBUG flipped to http2client=0 before first RoundTrip: %v", errColdH2)
-+	}
-+	_, _ = io.Copy(io.Discard, coldH2Resp.Body)
-+	_ = coldH2Resp.Body.Close()
-+	if coldH2Resp.ProtoMajor != 2 || coldH2Resp.TLS == nil || coldH2Resp.TLS.NegotiatedProtocol != "h2" {
-+		t.Fatalf("cold h2 transport = proto:%d.%d tls=%+v, want h2", coldH2Resp.ProtoMajor, coldH2Resp.ProtoMinor, coldH2Resp.TLS)
-+	}
-+
-+	t.Setenv("GODEBUG", "http2client=0")
-+	coldH1RT, err := ControlledTransportForProxy("direct")
-+	if err != nil {
-+		t.Fatalf("cold ControlledTransportForProxy(direct, h1): %v", err)
-+	}
-+	t.Setenv("GODEBUG", "")
-+	coldH1Req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, h2Srv.URL+"/v1/responses", nil)
-+	coldH1Resp, errColdH1 := coldH1RT.RoundTrip(coldH1Req)
-+	if errColdH1 != nil {
-+		t.Fatalf("cold h1 transport failed after GODEBUG flipped to empty before first RoundTrip: %v", errColdH1)
-+	}
-+	_, _ = io.Copy(io.Discard, coldH1Resp.Body)
-+	_ = coldH1Resp.Body.Close()
-+	if coldH1Resp.ProtoMajor != 1 || coldH1Resp.TLS == nil || coldH1Resp.TLS.NegotiatedProtocol != "http/1.1" {
-+		t.Fatalf("cold h1 transport = proto:%d.%d tls=%+v, want http/1.1", coldH1Resp.ProtoMajor, coldH1Resp.ProtoMinor, coldH1Resp.TLS)
++	defer h2OnlyLn.Close()
++	go func() {
++		conn, aErr := h2OnlyLn.Accept()
++		if aErr != nil {
++			return
++		}
++		defer conn.Close()
++		_ = conn.(*tls.Conn).Handshake()
++	}()
++	h2OnlyReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://"+h2OnlyLn.Addr().String()+"/v1/responses", nil)
++	if h2OnlyResp, errH2OnlyRT := directRT.RoundTrip(h2OnlyReq); errH2OnlyRT == nil {
++		_ = h2OnlyResp.Body.Close()
++		t.Fatalf("ControlledTransportForProxy unexpectedly succeeded against h2-only server (proto=%d.%d)", h2OnlyResp.ProtoMajor, h2OnlyResp.ProtoMinor)
 +	}
 +
 +	// 5. Astra P1 #1 (PR #2280 R100): Production ControlledTransportForProxy HTTP/1.1 TLS MUST
@@ -11478,7 +11391,7 @@ index 0000000..f95e551
 +		}(tc.rawPayload, tc.closeNotify, ln)
 +
 +		tReq, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://"+ln.Addr().String()+"/v1/responses", nil)
-+		tResp, doErr := coldH1RT.RoundTrip(tReq)
++		tResp, doErr := directRT.RoundTrip(tReq)
 +		var readErr error
 +		var gotBody []byte
 +		if doErr == nil && tResp != nil {
@@ -13018,10 +12931,10 @@ index 0000000..14431b3
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..2a7b89a 100644
+index e69de29..037532e 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20606 @@
+@@ -0,0 +1,20643 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -30750,6 +30663,13 @@ index e69de29..2a7b89a 100644
 +	inspected := 0
 +	visited := 0
 +	inspectName := func(name string) bool {
++		// Charge the per-call scan budget BEFORE Lstat so a full bucket of fresh
++		// directories never performs unbounded Lstat syscalls while holding the bucket lock;
++		// the caller advances state.cursor so subsequent calls continue from the next slice.
++		if inspected >= maxReclaimInspectPerCall {
++			return false
++		}
++		inspected++
 +		// Fast Lstat pre-filter before any directory open or JSON parse:
 +		// inspectProducerReceiptSubdir sets lastMod >= dir.ModTime(), so a directory whose
 +		// ModTime is still within retention can never be eligible yet.
@@ -30768,10 +30688,6 @@ index e69de29..2a7b89a 100644
 +				return true
 +			}
 +		}
-+		if inspected >= maxReclaimInspectPerCall {
-+			return false
-+		}
-+		inspected++
 +		subRoot, subDev, subIno, lastMod, verified, ok := inspectProducerReceiptSubdir(rootHandle, name, reviewBucket)
 +		if !ok {
 +			if state != nil {
@@ -32179,10 +32095,13 @@ index e69de29..2a7b89a 100644
 +			}
 +		}
 +	}
-+	if resp.ProtoMajor >= 2 {
-+		if len(resp.TransferEncoding) > 0 || hasRawTEHeader {
-+			framingInvalid = true
-+		}
++	if resp.ProtoMajor >= 2 || (resp.TLS != nil && resp.TLS.NegotiatedProtocol != "" && resp.TLS.NegotiatedProtocol != "http/1.1") {
++		// Fail closed on HTTP/2+ (and any non-http/1.1 ALPN): Go's stdlib HTTP/2 client strips or
++		// moves raw 1xx Trailer and malformed Content-Length headers before RoundTrip/Got1xxResponse
++		// can inspect them, whereas ControlledTransportForProxy enforces HTTP/1.1 through
++		// NewStrictHTTP1FramingTLSConnWithRawEOF for complete raw wire framing verification.
++		framingInvalid = true
++	} else {
 +		if !framingInvalid {
 +			totCount := int(interimHdrCount.Load())
 +			totBytes := interimHdrBytes.Load()
@@ -32192,11 +32111,21 @@ index e69de29..2a7b89a 100644
 +					totBytes += int64(len(k) + len(v) + 4)
 +				}
 +			}
++			for k, vs := range resp.Trailer {
++				if len(vs) == 0 {
++					totCount++
++					totBytes += int64(len("Trailer") + len(k) + 4)
++				} else {
++					totCount += len(vs)
++					for _, v := range vs {
++						totBytes += int64(len(k) + len(v) + 4)
++					}
++				}
++			}
 +			if totCount > maxRawHTTP1HeaderCount || totBytes > maxRawHTTP1HeaderBytes {
 +				framingInvalid = true
 +			}
 +		}
-+	} else {
 +		if len(resp.TransferEncoding) > 0 && !hasChunkedTE {
 +			if resp.StatusCode == http.StatusNotModified {
 +				var normTE []string
@@ -32376,9 +32305,23 @@ index e69de29..2a7b89a 100644
 +}
 +
 +func hasForbiddenTrailer(trailer http.Header) bool {
-+	for name := range trailer {
++	count := 0
++	var totalBytes int64
++	for name, vals := range trailer {
 +		trimmed := strings.TrimSpace(strings.TrimPrefix(name, http.TrailerPrefix))
 +		if trimmed == "" || isForbiddenChunkTrailerName(strings.ToLower(trimmed)) {
++			return true
++		}
++		if len(vals) == 0 {
++			count++
++			totalBytes += int64(len(trimmed) + 4)
++		} else {
++			count += len(vals)
++			for _, v := range vals {
++				totalBytes += int64(len(trimmed) + len(v) + 4)
++			}
++		}
++		if count > maxRawTrailerCount || totalBytes > maxRawTrailerBytes {
 +			return true
 +		}
 +	}
@@ -32395,10 +32338,17 @@ index e69de29..2a7b89a 100644
 +	msg := strings.ToLower(err.Error())
 +	return strings.Contains(msg, "more than declared content-length") ||
 +		strings.Contains(msg, "content-length") ||
++		strings.Contains(msg, "http2:") ||
++		strings.Contains(msg, "stream error:") ||
 +		strings.Contains(msg, "protocol error") ||
 +		strings.Contains(msg, "protocol_error") ||
++		strings.Contains(msg, "flow_control_error") ||
 +		strings.Contains(msg, "frame_size_error") ||
 +		strings.Contains(msg, "compression_error") ||
++		strings.Contains(msg, "settings_timeout") ||
++		strings.Contains(msg, "enhance_your_calm") ||
++		strings.Contains(msg, "inadequate_security") ||
++		strings.Contains(msg, "http_1_1_required") ||
 +		strings.Contains(msg, "malformed response") ||
 +		strings.Contains(msg, "malformed http") ||
 +		strings.Contains(msg, "header list too large") ||
@@ -33629,10 +33579,10 @@ index e69de29..2a7b89a 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..ef56b78 100644
+index e69de29..c9b7eae 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,28453 @@
+@@ -0,0 +1,28346 @@
 +package preflightreceipt
 +
 +import (
@@ -57487,7 +57437,7 @@ index e69de29..ef56b78 100644
 +			},
 +		}
 +		for _, tc := range h2Cases {
-+			h2Srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
++			h1Srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 +				w.Header().Set("Content-Type", "text/event-stream")
 +				if tc.announceHdr != "" {
 +					w.Header().Set("Trailer", tc.announceHdr)
@@ -57505,75 +57455,75 @@ index e69de29..ef56b78 100644
 +					}
 +				}
 +			}))
-+			h2Srv.EnableHTTP2 = true
-+			h2Srv.TLS = &tls.Config{
++			h1Srv.TLS = &tls.Config{
 +				Certificates: []tls.Certificate{{Certificate: [][]byte{h2DER}, PrivateKey: h2Key}},
-+				NextProtos:   []string{"h2"},
++				NextProtos:   []string{"http/1.1"},
 +			}
-+			h2Srv.StartTLS()
++			h1Srv.StartTLS()
 +			baseTr := &http.Transport{
-+				ForceAttemptHTTP2: true,
++				ForceAttemptHTTP2: false,
++				TLSNextProto:      make(map[string]func(string, *tls.Conn) http.RoundTripper),
 +				TLSClientConfig: &tls.Config{
 +					RootCAs:    h2Pool,
-+					NextProtos: []string{"h2"},
++					NextProtos: []string{"http/1.1"},
 +				},
 +				DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
-+					return (&net.Dialer{}).DialContext(ctx, network, h2Srv.Listener.Addr().String())
++					return (&net.Dialer{}).DialContext(ctx, network, h1Srv.Listener.Addr().String())
 +				},
 +			}
 +			h2Launch := "review-e1200001-2222-4333-8444-5555555500" + tc.suffix
 +			h2Session := "11111111-2222-4333-8444-5555555598" + tc.suffix
 +			ctxH2, cH2, err := BeginReview(context.Background(), root, h2Launch, h2Session, "gpt-6.2-sol")
 +			if err != nil {
-+				h2Srv.Close()
++				h1Srv.Close()
 +				t.Fatal(err)
 +			}
 +			ctxH2Exec, leaseH2, err := cH2.Start(ctxH2, "codex", "gpt-6.2-sol")
 +			if err != nil {
-+				h2Srv.Close()
++				h1Srv.Close()
 +				t.Fatal(err)
 +			}
 +			trH2 := &transport{next: baseTr, execution: leaseH2}
 +			reqH2, err := http.NewRequestWithContext(ctxH2Exec, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
 +			if err != nil {
-+				h2Srv.Close()
++				h1Srv.Close()
 +				t.Fatal(err)
 +			}
 +			respH2, rtErr := trH2.RoundTrip(reqH2)
 +			if tc.wantRTFail {
 +				if !errors.Is(rtErr, ErrUnavailable) {
-+					h2Srv.Close()
-+					t.Fatalf("h2 trailer %s RoundTrip err = %v, want ErrUnavailable", tc.name, rtErr)
++					h1Srv.Close()
++					t.Fatalf("h1 trailer %s RoundTrip err = %v, want ErrUnavailable", tc.name, rtErr)
 +				}
 +			} else {
 +				if rtErr != nil {
-+					h2Srv.Close()
-+					t.Fatalf("h2 trailer %s unexpected RoundTrip err: %v", tc.name, rtErr)
++					h1Srv.Close()
++					t.Fatalf("h1 trailer %s unexpected RoundTrip err: %v", tc.name, rtErr)
 +				}
-+				if respH2.ProtoMajor != 2 {
++				if respH2.ProtoMajor != 1 {
 +					_ = respH2.Body.Close()
-+					h2Srv.Close()
-+					t.Fatalf("h2 trailer %s negotiated HTTP/%d, want HTTP/2", tc.name, respH2.ProtoMajor)
++					h1Srv.Close()
++					t.Fatalf("h1 trailer %s negotiated HTTP/%d, want HTTP/1", tc.name, respH2.ProtoMajor)
 +				}
 +				_, readErr := io.ReadAll(respH2.Body)
 +				closeErr := respH2.Body.Close()
 +				if tc.wantReadFail {
 +					if !errors.Is(readErr, ErrUnavailable) {
-+						h2Srv.Close()
-+						t.Fatalf("h2 trailer %s ReadAll err = %v, want ErrUnavailable", tc.name, readErr)
++						h1Srv.Close()
++						t.Fatalf("h1 trailer %s ReadAll err = %v, want ErrUnavailable", tc.name, readErr)
 +					}
 +					if cH2.UpstreamEOF() {
-+						h2Srv.Close()
-+						t.Fatalf("h2 trailer %s marked UpstreamEOF despite forbidden trailer", tc.name)
++						h1Srv.Close()
++						t.Fatalf("h1 trailer %s marked UpstreamEOF despite forbidden trailer", tc.name)
 +					}
 +				} else {
 +					if readErr != nil || closeErr != nil {
-+						h2Srv.Close()
-+						t.Fatalf("h2 benign trailer %s readErr=%v closeErr=%v, want nil", tc.name, readErr, closeErr)
++						h1Srv.Close()
++						t.Fatalf("h1 benign trailer %s readErr=%v closeErr=%v, want nil", tc.name, readErr, closeErr)
 +					}
 +					if !cH2.UpstreamEOF() {
-+						h2Srv.Close()
-+						t.Fatalf("h2 benign trailer %s did not mark UpstreamEOF", tc.name)
++						h1Srv.Close()
++						t.Fatalf("h1 benign trailer %s did not mark UpstreamEOF", tc.name)
 +					}
 +				}
 +			}
@@ -57582,12 +57532,12 @@ index e69de29..ef56b78 100644
 +			cH2.HandlerDone(true)
 +			if tc.wantRTFail || tc.wantReadFail {
 +				if st := SealReview(root, h2Launch, h2Session); st != SealRejected {
-+					h2Srv.Close()
-+					t.Fatalf("h2 forbidden trailer %s seal = %v, want SealRejected", tc.name, st)
++					h1Srv.Close()
++					t.Fatalf("h1 forbidden trailer %s seal = %v, want SealRejected", tc.name, st)
 +				}
 +			}
 +			baseTr.CloseIdleConnections()
-+			h2Srv.Close()
++			h1Srv.Close()
 +		}
 +
 +		// Astra P2 #1 & #2 (PR #2280 R157): exercise full transport.RoundTrip over TLS +
@@ -57970,8 +57920,8 @@ index e69de29..ef56b78 100644
 +				}
 +				return &http.Response{
 +					StatusCode:    tc.status,
-+					ProtoMajor:    2,
-+					ProtoMinor:    0,
++					ProtoMajor:    1,
++					ProtoMinor:    1,
 +					ContentLength: tc.cl,
 +					Header:        hdr,
 +					Body:          b,
@@ -58470,11 +58420,13 @@ index e69de29..ef56b78 100644
 +			}
 +			mockRT := h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
 +				resp := &http.Response{
-+					StatusCode: http.StatusOK,
-+					ProtoMajor: 2,
-+					ProtoMinor: 0,
-+					Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
-+					Trailer:    http.Header{},
++					StatusCode:       http.StatusOK,
++					ProtoMajor:       1,
++					ProtoMinor:       1,
++					TransferEncoding: []string{"chunked"},
++					ContentLength:    -1,
++					Header:           http.Header{"Content-Type": []string{"text/event-stream"}},
++					Trailer:          http.Header{},
 +					TLS: &tls.ConnectionState{
 +						HandshakeComplete: true,
 +						ServerName:        "chatgpt.com",
@@ -61233,15 +61185,14 @@ index e69de29..ef56b78 100644
 +	}
 +}
 +
-+func TestR222HTTP2ContentLengthValidation(t *testing.T) {
-+	// Sol P1 (PR #2280 R185): HTTP/2 responses bypass raw HTTP/1.x framing validation, and Go's
-+	// http2 client leaves resp.ContentLength == -1 on unparseable or duplicate Content-Length
-+	// headers. Distinguish undeclared length from invalid/conflicting/mismatched Content-Length.
-+	root := filepath.Join(t.TempDir(), "receipts-r222-h2cl")
++func TestR222HTTP1ContentLengthValidation(t *testing.T) {
++	// Sol P1 (PR #2280 R185): Distinguish undeclared chunked length from invalid, conflicting, or
++	// mismatched Content-Length headers on HTTP/1.1 responses even on unwrapped transports.
++	root := filepath.Join(t.TempDir(), "receipts-r222-h1cl")
 +	sse := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r222\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
 +	sseLen := fmt.Sprintf("%d", len(sse))
 +
-+	runH2Case := func(suffix string, status int, clHeader []string, respCL int64, bodyText string, wantRTErr, wantReadErr, wantSealOK bool) {
++	runH1Case := func(suffix string, status int, clHeader []string, respCL int64, bodyText string, wantRTErr, wantReadErr, wantSealOK bool) {
 +		t.Helper()
 +		launch := "review-e2220001-2222-4333-8444-55555555" + suffix
 +		session := "11111111-2222-4333-8444-55555555" + suffix
@@ -61255,22 +61206,26 @@ index e69de29..ef56b78 100644
 +		}
 +		mockRT := h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
 +			hdr := http.Header{"Content-Type": []string{"text/event-stream"}}
++			var te []string
 +			if clHeader != nil {
 +				hdr["Content-Length"] = append([]string(nil), clHeader...)
++			} else if status == http.StatusOK {
++				te = []string{"chunked"}
 +			}
 +			var rBody io.ReadCloser = http.NoBody
 +			if bodyText != "" {
 +				rBody = io.NopCloser(strings.NewReader(bodyText))
 +			}
 +			return &http.Response{
-+				StatusCode:    status,
-+				ProtoMajor:    2,
-+				ProtoMinor:    0,
-+				Header:        hdr,
-+				Trailer:       http.Header{},
-+				ContentLength: respCL,
-+				Body:          rBody,
-+				TLS:           verifiedTLSState("chatgpt.com"),
++				StatusCode:       status,
++				ProtoMajor:       1,
++				ProtoMinor:       1,
++				TransferEncoding: te,
++				Header:           hdr,
++				Trailer:          http.Header{},
++				ContentLength:    respCL,
++				Body:             rBody,
++				TLS:              verifiedTLSState("chatgpt.com"),
 +			}, nil
 +		})
 +		cl := httptransport.Decorate(ctx, &http.Client{Transport: mockRT})
@@ -61323,12 +61278,12 @@ index e69de29..ef56b78 100644
 +		}
 +	}
 +
-+	// Valid cases: undeclared CL, exact single CL, and identical duplicate CL matching body length.
-+	runH2Case("0001", http.StatusOK, nil, -1, sse, false, false, true)
-+	runH2Case("0002", http.StatusOK, []string{sseLen}, int64(len(sse)), sse, false, false, true)
-+	runH2Case("0003", http.StatusOK, []string{sseLen, sseLen}, -1, sse, false, false, true)
++	// Valid cases: chunked without CL, exact single CL, and identical duplicate CL matching body length.
++	runH1Case("0001", http.StatusOK, nil, -1, sse, false, false, true)
++	runH1Case("0002", http.StatusOK, []string{sseLen}, int64(len(sse)), sse, false, false, true)
++	runH1Case("0003", http.StatusOK, []string{sseLen, sseLen}, int64(len(sse)), sse, false, false, true)
 +
-+	// Invalid / conflicting Content-Length headers on HTTP/2 200 MUST fail closed at RoundTrip & taint.
++	// Invalid / conflicting Content-Length headers on 200 MUST fail closed at RoundTrip & taint.
 +	for i, badCL := range [][]string{
 +		{"abc"},
 +		{""},
@@ -61340,19 +61295,19 @@ index e69de29..ef56b78 100644
 +		{"10, 20"},
 +		{sseLen, "0"},
 +	} {
-+		runH2Case(fmt.Sprintf("01%02d", i), http.StatusOK, badCL, -1, sse, true, false, false)
++		runH1Case(fmt.Sprintf("01%02d", i), http.StatusOK, badCL, -1, sse, true, false, false)
 +	}
 +
 +	// Declared Content-Length mismatch (short or overlong body) MUST fail closed & taint at Read/EOF.
-+	runH2Case("0201", http.StatusOK, []string{fmt.Sprintf("%d", len(sse)+10)}, -1, sse, false, true, false)
-+	runH2Case("0202", http.StatusOK, []string{fmt.Sprintf("%d", len(sse)-5)}, -1, sse, false, true, false)
-+	runH2Case("0203", http.StatusOK, []string{fmt.Sprintf("%d", len(sse)+10), fmt.Sprintf("%d", len(sse)+10)}, -1, sse, false, true, false)
++	runH1Case("0201", http.StatusOK, []string{fmt.Sprintf("%d", len(sse)+10)}, int64(len(sse)+10), sse, false, true, false)
++	runH1Case("0202", http.StatusOK, []string{fmt.Sprintf("%d", len(sse)-5)}, int64(len(sse)-5), sse, false, true, false)
++	runH1Case("0203", http.StatusOK, []string{fmt.Sprintf("%d", len(sse)+10), fmt.Sprintf("%d", len(sse)+10)}, int64(len(sse)+10), sse, false, true, false)
 +
-+	// Non-200 bodyless HTTP/2 statuses (205, 304) with invalid/conflicting/nonzero Content-Length MUST reject.
-+	runH2Case("0301", http.StatusResetContent, []string{"abc"}, -1, "", true, false, false)
-+	runH2Case("0302", http.StatusResetContent, []string{"5", "5"}, -1, "", true, false, false)
-+	runH2Case("0303", http.StatusNotModified, []string{"abc"}, -1, "", true, false, false)
-+	runH2Case("0304", http.StatusNotModified, []string{"10", "20"}, -1, "", true, false, false)
++	// Non-200 bodyless statuses (205, 304) with invalid/conflicting/nonzero Content-Length MUST reject.
++	runH1Case("0301", http.StatusResetContent, []string{"abc"}, -1, "", true, false, false)
++	runH1Case("0302", http.StatusResetContent, []string{"5", "5"}, -1, "", true, false, false)
++	runH1Case("0303", http.StatusNotModified, []string{"abc"}, -1, "", true, false, false)
++	runH1Case("0304", http.StatusNotModified, []string{"10", "20"}, -1, "", true, false, false)
 +}
 +
 +func TestR222DeadlineTaintPersistedEvictsFromLedgerAndStaysRejected(t *testing.T) {
@@ -61465,20 +61420,23 @@ index e69de29..ef56b78 100644
 +	}
 +}
 +
-+func TestR223HTTP2Interim1xxAndNon2xxFramingTaintsLaunch(t *testing.T) {
-+	// Astra P1 #1 & #2 (PR #2280 R186):
-+	// 1. Real HTTP/2 transport MUST inspect 1xx interim responses via Got1xxResponse and taint
-+	//    formal launches when an interim response carries Content-Length/Transfer-Encoding/Trailer
-+	//    or exceeds the 1xx count cap, while allowing benign 103 Early Hints (e.g. Link header).
-+	// 2. ANY framing violation on a formal review (including non-2xx such as 304 with conflicting
-+	//    Content-Length or 500 with Transfer-Encoding / mismatched Content-Length) MUST taint the
-+	//    launch so a subsequent clean turn CANNOT seal, while a well-formed 503 remains retryable.
++func TestR225HTTP2FailClosedHeaderTrailerBudgetAndBoundedReclaim(t *testing.T) {
++	// R225 (Sol + Astra PR #2280 R188):
++	// 1. Evidence transport unconditionally rejects & taints ANY HTTP/2 response (200 SSE, 103+Trailer,
++	//    Connection/Upgrade headers, 500 overlong body), non-http/1.1 ALPN, AND pre-header HTTP/2
++	//    protocol errors such as RST_STREAM(FLOW_CONTROL_ERROR).
++	// 2. HTTP/1.1 non-2xx framing violations taint the launch while well-formed HTTP/1.1 503 stays
++	//    retryable; unwrapped HTTP/1.1 responses still enforce 512 / 64 KiB budgets across headers,
++	//    initial Trailer declarations, and actual trailing headers at EOF.
++	// 3. reclaimExpiredBucketEntries charges maxReclaimInspectPerCall BEFORE Lstat so a bucket full
++	//    of fresh directories never performs unbounded Lstat syscalls under the bucket lock and
++	//    advances state.cursor cleanly across calls.
 +	h2Key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 +	if err != nil {
 +		t.Fatal(err)
 +	}
 +	h2Tmpl := &x509.Certificate{
-+		SerialNumber:          big.NewInt(223),
++		SerialNumber:          big.NewInt(225),
 +		Subject:               pkix.Name{CommonName: "chatgpt.com"},
 +		DNSNames:              []string{"chatgpt.com"},
 +		NotBefore:             time.Now().Add(-time.Hour),
@@ -61499,374 +61457,8 @@ index e69de29..ef56b78 100644
 +	h2Pool := x509.NewCertPool()
 +	h2Pool.AddCert(h2Leaf)
 +
-+	sse := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r223\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
-+	root := filepath.Join(t.TempDir(), "receipts-r223")
-+
-+	runRealH2Interim := func(suffix string, mode string, wantOK bool) {
-+		t.Helper()
-+		tlsCfg := &tls.Config{
-+			Certificates: []tls.Certificate{{Certificate: [][]byte{h2DER}, PrivateKey: h2Key}},
-+			NextProtos:   []string{"h2"},
-+		}
-+		ln, err := tls.Listen("tcp", "127.0.0.1:0", tlsCfg)
-+		if err != nil {
-+			t.Fatal(err)
-+		}
-+		var srvWG sync.WaitGroup
-+		srvWG.Add(1)
-+		go func() {
-+			defer srvWG.Done()
-+			conn, aErr := ln.Accept()
-+			if aErr != nil {
-+				return
-+			}
-+			defer conn.Close()
-+			_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
-+			preface := make([]byte, len(http2.ClientPreface))
-+			if _, rErr := io.ReadFull(conn, preface); rErr != nil || string(preface) != http2.ClientPreface {
-+				return
-+			}
-+			fr := http2.NewFramer(conn, conn)
-+			if wErr := fr.WriteSettings(); wErr != nil {
-+				return
-+			}
-+			var streamID uint32
-+			for streamID == 0 {
-+				f, fErr := fr.ReadFrame()
-+				if fErr != nil {
-+					return
-+				}
-+				switch f := f.(type) {
-+				case *http2.SettingsFrame:
-+					if !f.IsAck() {
-+						_ = fr.WriteSettingsAck()
-+					}
-+				case *http2.HeadersFrame:
-+					streamID = f.StreamID
-+					if !f.StreamEnded() {
-+						for {
-+							df, dErr := fr.ReadFrame()
-+							if dErr != nil {
-+								return
-+							}
-+							if dataF, ok := df.(*http2.DataFrame); ok && dataF.StreamID == streamID && dataF.StreamEnded() {
-+								break
-+							}
-+						}
-+					}
-+				}
-+			}
-+			writeHeaders := func(pairs [][2]string, endStream bool) {
-+				var hbuf bytes.Buffer
-+				enc := hpack.NewEncoder(&hbuf)
-+				for _, kv := range pairs {
-+					_ = enc.WriteField(hpack.HeaderField{Name: kv[0], Value: kv[1]})
-+				}
-+				_ = fr.WriteHeaders(http2.HeadersFrameParam{
-+					StreamID:      streamID,
-+					BlockFragment: hbuf.Bytes(),
-+					EndHeaders:    true,
-+					EndStream:     endStream,
-+				})
-+			}
-+			switch mode {
-+			case "benign_103":
-+				writeHeaders([][2]string{{":status", "103"}, {"link", "</a.css>; rel=preload; as=style"}}, false)
-+			case "103_with_cl":
-+				writeHeaders([][2]string{{":status", "103"}, {"content-length", "5"}}, false)
-+			case "103_with_te":
-+				writeHeaders([][2]string{{":status", "103"}, {"transfer-encoding", "chunked"}}, false)
-+			case "101_h2":
-+				writeHeaders([][2]string{{":status", "101"}, {"upgrade", "websocket"}}, false)
-+			case "too_many_103":
-+				for i := 0; i < maxRawHTTP1InfoCount+1; i++ {
-+					writeHeaders([][2]string{{":status", "103"}, {"link", fmt.Sprintf("</p%d.css>; rel=preload", i)}}, false)
-+				}
-+			case "103_oversized":
-+				bigVal := strings.Repeat("a", 20*1024)
-+				for i := 0; i < 4; i++ {
-+					writeHeaders([][2]string{{":status", "103"}, {"link", bigVal}}, false)
-+				}
-+			case "200_valid_cl_wire":
-+				writeHeaders([][2]string{{":status", "200"}, {"content-type", "text/event-stream"}, {"content-length", fmt.Sprintf("%d", len(sse))}}, false)
-+				_ = fr.WriteData(streamID, true, []byte(sse))
-+				return
-+			case "200_short_body_cl_wire":
-+				writeHeaders([][2]string{{":status", "200"}, {"content-type", "text/event-stream"}, {"content-length", fmt.Sprintf("%d", len(sse)+10)}}, false)
-+				_ = fr.WriteData(streamID, true, []byte(sse))
-+				return
-+			}
-+			writeHeaders([][2]string{{":status", "200"}, {"content-type", "text/event-stream"}}, false)
-+			_ = fr.WriteData(streamID, true, []byte(sse))
-+		}()
-+		defer func() {
-+			_ = ln.Close()
-+			srvWG.Wait()
-+		}()
-+
-+		baseTr := &http.Transport{
-+			ForceAttemptHTTP2: true,
-+			TLSClientConfig: &tls.Config{
-+				RootCAs:    h2Pool,
-+				NextProtos: []string{"h2"},
-+			},
-+			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
-+				var d net.Dialer
-+				return d.DialContext(ctx, network, ln.Addr().String())
-+			},
-+		}
-+		defer baseTr.CloseIdleConnections()
-+
-+		launch := "review-e2230001-2222-4333-8444-55555555" + suffix
-+		session := "11111111-2222-4333-8444-55555555" + suffix
-+		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
-+		if err != nil {
-+			t.Fatalf("%s BeginReview: %v", mode, err)
-+		}
-+		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
-+		if err != nil {
-+			t.Fatalf("%s Start: %v", mode, err)
-+		}
-+		cl := httptransport.Decorate(ctx, &http.Client{Transport: baseTr})
-+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
-+		resp, rtErr := cl.Do(req)
-+		if !wantOK && mode != "200_short_body_cl_wire" {
-+			if !errors.Is(rtErr, ErrUnavailable) {
-+				t.Fatalf("%s RoundTrip err = %v, want ErrUnavailable", mode, rtErr)
-+			}
-+			ex.End()
-+			col.Complete(false)
-+			col.HandlerDone(false)
-+			// Launch MUST be permanently tainted even if a follow-up request attempts to resume it.
-+			if _, _, err2 := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol"); !errors.Is(err2, ErrUnavailable) {
-+				t.Fatalf("%s follow-up BeginReview err = %v, want ErrUnavailable (launch must be tainted)", mode, err2)
-+			}
-+			if st := SealReview(root, launch, session); st != SealRejected {
-+				t.Fatalf("%s seal = %v, want SealRejected", mode, st)
-+			}
-+			return
-+		}
-+		if rtErr != nil {
-+			t.Fatalf("%s unexpected RoundTrip err: %v", mode, rtErr)
-+		}
-+		if resp.ProtoMajor != 2 {
-+			t.Fatalf("%s negotiated HTTP/%d, want HTTP/2", mode, resp.ProtoMajor)
-+		}
-+		raw, rErr := io.ReadAll(resp.Body)
-+		_ = resp.Body.Close()
-+		if mode == "200_short_body_cl_wire" {
-+			if rErr == nil {
-+				t.Fatalf("%s expected ReadAll error on short HTTP/2 body vs Content-Length", mode)
-+			}
-+			if col.UpstreamEOF() {
-+				t.Fatalf("%s marked UpstreamEOF on short HTTP/2 body", mode)
-+			}
-+			ex.End()
-+			col.Complete(false)
-+			col.HandlerDone(false)
-+			if st := SealReview(root, launch, session); st != SealRejected {
-+				t.Fatalf("%s seal = %v, want SealRejected", mode, st)
-+			}
-+			return
-+		}
-+		if rErr != nil {
-+			t.Fatalf("%s ReadAll err: %v", mode, rErr)
-+		}
-+		observeStrictSSEForTest(col, raw)
-+		ex.End()
-+		col.Complete(true)
-+		col.HandlerDone(true)
-+		if st, sha := SealReviewWithDigest(root, launch, session); st != SealOK || sha == "" {
-+			t.Fatalf("%s seal = (%v, %q), want (SealOK, non-empty)", mode, st, sha)
-+		}
-+	}
-+
-+	runRealH2Interim("0001", "benign_103", true)
-+	runRealH2Interim("0002", "103_with_cl", false)
-+	runRealH2Interim("0003", "103_with_te", false)
-+	runRealH2Interim("0004", "101_h2", false)
-+	runRealH2Interim("0005", "too_many_103", false)
-+	runRealH2Interim("0006", "103_oversized", false)
-+	runRealH2Interim("0007", "200_valid_cl_wire", true)
-+	runRealH2Interim("0008", "200_short_body_cl_wire", false)
-+
-+	// Astra P1 #2: Non-2xx framing violation (HTTP/2 304 conflicting CL, HTTP/2 500 TE,
-+	// HTTP/2 500 mismatched CL) MUST taint the launch so a clean retry CANNOT recover & seal,
-+	// whereas a well-formed HTTP/2 503 error MUST remain retryable and seal OK on turn 2.
-+	runTwoTurn := func(suffix, name string, firstResp func() *http.Response, expectFirstRTErr, expectFirstReadErr, expectSecondOK bool) {
-+		t.Helper()
-+		launch := "review-e2230002-2222-4333-8444-55555555" + suffix
-+		session := "11111111-2222-4333-8444-55555555" + suffix
-+		// Turn 1
-+		ctx1, col1, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
-+		if err != nil {
-+			t.Fatalf("%s turn1 BeginReview: %v", name, err)
-+		}
-+		ctx1, ex1, err := col1.Start(ctx1, "codex", "gpt-6.2-sol")
-+		if err != nil {
-+			t.Fatalf("%s turn1 Start: %v", name, err)
-+		}
-+		cl1 := httptransport.Decorate(ctx1, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
-+			return firstResp(), nil
-+		})})
-+		req1, _ := http.NewRequestWithContext(ctx1, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
-+		resp1, rtErr1 := cl1.Do(req1)
-+		if expectFirstRTErr {
-+			if !errors.Is(rtErr1, ErrUnavailable) {
-+				t.Fatalf("%s turn1 RoundTrip err = %v, want ErrUnavailable", name, rtErr1)
-+			}
-+		} else {
-+			if rtErr1 != nil {
-+				t.Fatalf("%s turn1 unexpected RoundTrip err: %v", name, rtErr1)
-+			}
-+			_, rErr1 := io.ReadAll(resp1.Body)
-+			_ = resp1.Body.Close()
-+			if expectFirstReadErr && !errors.Is(rErr1, ErrUnavailable) {
-+				t.Fatalf("%s turn1 ReadAll err = %v, want ErrUnavailable", name, rErr1)
-+			}
-+			if !expectFirstReadErr && rErr1 != nil {
-+				t.Fatalf("%s turn1 unexpected ReadAll err: %v", name, rErr1)
-+			}
-+		}
-+		ex1.End()
-+		col1.Complete(false)
-+		col1.HandlerDone(false)
-+
-+		// Turn 2: attempt clean retry on the SAME launch.
-+		ctx2, col2, err2 := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
-+		if !expectSecondOK {
-+			if !errors.Is(err2, ErrUnavailable) {
-+				t.Fatalf("%s turn2 BeginReview err = %v, want ErrUnavailable (non-2xx framing violation must taint)", name, err2)
-+			}
-+			if st := SealReview(root, launch, session); st != SealRejected {
-+				t.Fatalf("%s seal = %v, want SealRejected", name, st)
-+			}
-+			return
-+		}
-+		if err2 != nil {
-+			t.Fatalf("%s turn2 BeginReview err: %v", name, err2)
-+		}
-+		ctx2, ex2, err := col2.Start(ctx2, "codex", "gpt-6.2-sol")
-+		if err != nil {
-+			t.Fatalf("%s turn2 Start: %v", name, err)
-+		}
-+		cl2 := httptransport.Decorate(ctx2, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
-+			return &http.Response{
-+				StatusCode:    http.StatusOK,
-+				ProtoMajor:    2,
-+				ProtoMinor:    0,
-+				Header:        http.Header{"Content-Type": []string{"text/event-stream"}},
-+				Trailer:       http.Header{},
-+				ContentLength: -1,
-+				Body:          io.NopCloser(strings.NewReader(sse)),
-+				TLS:           verifiedTLSState("chatgpt.com"),
-+			}, nil
-+		})})
-+		req2, _ := http.NewRequestWithContext(ctx2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
-+		resp2, err := cl2.Do(req2)
-+		if err != nil {
-+			t.Fatalf("%s turn2 Do err: %v", name, err)
-+		}
-+		raw2, _ := io.ReadAll(resp2.Body)
-+		_ = resp2.Body.Close()
-+		observeStrictSSEForTest(col2, raw2)
-+		ex2.End()
-+		col2.Complete(true)
-+		col2.HandlerDone(true)
-+		if st, sha := SealReviewWithDigest(root, launch, session); st != SealOK || sha == "" {
-+			t.Fatalf("%s turn2 seal = (%v, %q), want (SealOK, non-empty)", name, st, sha)
-+		}
-+	}
-+
-+	runTwoTurn("0101", "h2_304_conflicting_cl_taints", func() *http.Response {
-+		return &http.Response{
-+			StatusCode:    http.StatusNotModified,
-+			ProtoMajor:    2,
-+			ProtoMinor:    0,
-+			Header:        http.Header{"Content-Length": []string{"10", "20"}},
-+			Trailer:       http.Header{},
-+			ContentLength: -1,
-+			Body:          http.NoBody,
-+			TLS:           verifiedTLSState("chatgpt.com"),
-+		}
-+	}, true, false, false)
-+
-+	runTwoTurn("0102", "h2_500_forbidden_te_taints", func() *http.Response {
-+		return &http.Response{
-+			StatusCode:    http.StatusInternalServerError,
-+			ProtoMajor:    2,
-+			ProtoMinor:    0,
-+			Header:        http.Header{"Transfer-Encoding": []string{"chunked"}},
-+			Trailer:       http.Header{},
-+			ContentLength: -1,
-+			Body:          io.NopCloser(strings.NewReader("err")),
-+			TLS:           verifiedTLSState("chatgpt.com"),
-+		}
-+	}, true, false, false)
-+
-+	runTwoTurn("0103", "h2_500_mismatched_cl_body_taints", func() *http.Response {
-+		return &http.Response{
-+			StatusCode:    http.StatusInternalServerError,
-+			ProtoMajor:    2,
-+			ProtoMinor:    0,
-+			Header:        http.Header{"Content-Length": []string{"50"}},
-+			Trailer:       http.Header{},
-+			ContentLength: -1,
-+			Body:          io.NopCloser(strings.NewReader("short")),
-+			TLS:           verifiedTLSState("chatgpt.com"),
-+		}
-+	}, false, true, false)
-+
-+	runTwoTurn("0104", "h2_503_wellformed_retryable", func() *http.Response {
-+		return &http.Response{
-+			StatusCode:    http.StatusServiceUnavailable,
-+			ProtoMajor:    2,
-+			ProtoMinor:    0,
-+			Header:        http.Header{"Content-Type": []string{"application/json"}, "Content-Length": []string{"15"}},
-+			Trailer:       http.Header{},
-+			ContentLength: 15,
-+			Body:          io.NopCloser(strings.NewReader(`{"error":"503"}`)),
-+			TLS:           verifiedTLSState("chatgpt.com"),
-+		}
-+	}, false, false, true)
-+}
-+
-+func TestR224HTTP2Non200OverlongBodyAndDirect200HeaderCap(t *testing.T) {
-+	// Astra P1 & P2 (PR #2280 R187):
-+	// 1. On real wire HTTP/2, a non-200 response whose DATA exceeds declared Content-Length makes
-+	//    Go's transportResponseBody truncate to exactly Content-Length bytes and return an error;
-+	//    our body wrapper MUST still detect the HTTP/2 Content-Length violation and taint the launch
-+	//    so a subsequent retry CANNOT recover and seal.
-+	// 2. Direct HTTP/2 final responses WITHOUT any 1xx interim responses MUST still enforce the
-+	//    512-header count and 64 KiB byte caps.
-+	h2Key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-+	if err != nil {
-+		t.Fatal(err)
-+	}
-+	h2Tmpl := &x509.Certificate{
-+		SerialNumber:          big.NewInt(224),
-+		Subject:               pkix.Name{CommonName: "chatgpt.com"},
-+		DNSNames:              []string{"chatgpt.com"},
-+		NotBefore:             time.Now().Add(-time.Hour),
-+		NotAfter:              time.Now().Add(time.Hour),
-+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
-+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-+		BasicConstraintsValid: true,
-+		IsCA:                  true,
-+	}
-+	h2DER, err := x509.CreateCertificate(rand.Reader, h2Tmpl, h2Tmpl, &h2Key.PublicKey, h2Key)
-+	if err != nil {
-+		t.Fatal(err)
-+	}
-+	h2Leaf, err := x509.ParseCertificate(h2DER)
-+	if err != nil {
-+		t.Fatal(err)
-+	}
-+	h2Pool := x509.NewCertPool()
-+	h2Pool.AddCert(h2Leaf)
-+
-+	sse := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r224\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
-+	root := filepath.Join(t.TempDir(), "receipts-r224")
++	sse := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r225\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++	root := filepath.Join(t.TempDir(), "receipts-r225")
 +
 +	startRawH2 := func(t *testing.T, respond func(fr *http2.Framer, streamID uint32)) (string, func()) {
 +		t.Helper()
@@ -61975,89 +61567,56 @@ index e69de29..ef56b78 100644
 +		}
 +	}
 +
-+	// Case 1 (Astra P1): Real wire HTTP/2 500 response declaring Content-Length: 5 but sending 10 DATA bytes.
-+	{
-+		addr, cleanup := startRawH2(t, func(fr *http2.Framer, streamID uint32) {
-+			writeH2Headers(fr, streamID, [][2]string{{":status", "500"}, {"content-length", "5"}}, false)
-+			_ = fr.WriteData(streamID, true, []byte("0123456789"))
-+		})
-+		defer cleanup()
-+		tr := newH2Tr(addr)
-+		defer tr.CloseIdleConnections()
-+
-+		launch := "review-e2240001-2222-4333-8444-555555550001"
-+		session := "11111111-2222-4333-8444-555555550001"
-+		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
-+		if err != nil {
-+			t.Fatal(err)
-+		}
-+		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
-+		if err != nil {
-+			t.Fatal(err)
-+		}
-+		cl := httptransport.Decorate(ctx, &http.Client{Transport: tr})
-+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
-+		resp, rtErr := cl.Do(req)
-+		if rtErr != nil {
-+			t.Fatalf("overlong 500 RoundTrip err: %v", rtErr)
-+		}
-+		if resp.ProtoMajor != 2 {
-+			t.Fatalf("overlong 500 negotiated HTTP/%d, want HTTP/2", resp.ProtoMajor)
-+		}
-+		_, readErr := io.ReadAll(resp.Body)
-+		_ = resp.Body.Close()
-+		if readErr == nil {
-+			t.Fatalf("expected ReadAll error on real HTTP/2 500 overlong body")
-+		}
-+		ex.End()
-+		col.Complete(false)
-+		col.HandlerDone(false)
-+
-+		// Follow-up clean turn MUST be blocked because the real HTTP/2 Content-Length violation tainted the launch.
-+		if _, _, err2 := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol"); !errors.Is(err2, ErrUnavailable) {
-+			t.Fatalf("follow-up BeginReview after real HTTP/2 500 overlong body err = %v, want ErrUnavailable", err2)
-+		}
-+		if st := SealReview(root, launch, session); st != SealRejected {
-+			t.Fatalf("seal after real HTTP/2 500 overlong body = %v, want SealRejected", st)
-+		}
-+	}
-+
-+	// Case 2a & 2b (Astra P2): Direct HTTP/2 200 OK (ZERO 1xx interim responses) exceeding 512 headers or 64 KiB.
++	// 1. Real wire HTTP/2 cases MUST ALL fail closed and permanently taint the launch.
 +	for _, tc := range []struct {
-+		name   string
-+		suffix string
-+		pairs  [][2]string
++		name    string
++		suffix  string
++		respond func(fr *http2.Framer, streamID uint32)
 +	}{
 +		{
-+			name:   "direct_h2_200_too_many_headers",
-+			suffix: "0002",
-+			pairs: func() [][2]string {
-+				ps := [][2]string{{":status", "200"}, {"content-type", "text/event-stream"}}
-+				for i := 0; i < maxRawHTTP1HeaderCount+1; i++ {
-+					ps = append(ps, [2]string{fmt.Sprintf("x-h-%d", i), "1"})
-+				}
-+				return ps
-+			}(),
++			name:   "h2_clean_200_sse",
++			suffix: "0001",
++			respond: func(fr *http2.Framer, streamID uint32) {
++				writeH2Headers(fr, streamID, [][2]string{{":status", "200"}, {"content-type", "text/event-stream"}}, false)
++				_ = fr.WriteData(streamID, true, []byte(sse))
++			},
 +		},
 +		{
-+			name:   "direct_h2_200_oversized_headers",
++			name:   "h2_103_with_trailer",
++			suffix: "0002",
++			respond: func(fr *http2.Framer, streamID uint32) {
++				writeH2Headers(fr, streamID, [][2]string{{":status", "103"}, {"trailer", "X-Checksum"}}, false)
++				writeH2Headers(fr, streamID, [][2]string{{":status", "200"}, {"content-type", "text/event-stream"}}, false)
++				_ = fr.WriteData(streamID, true, []byte(sse))
++			},
++		},
++		{
++			name:   "h2_200_connection_upgrade",
 +			suffix: "0003",
-+			pairs: func() [][2]string {
-+				ps := [][2]string{{":status", "200"}, {"content-type", "text/event-stream"}}
-+				big := strings.Repeat("v", 10*1024)
-+				for i := 0; i < 8; i++ {
-+					ps = append(ps, [2]string{fmt.Sprintf("x-big-%d", i), big})
-+				}
-+				return ps
-+			}(),
++			respond: func(fr *http2.Framer, streamID uint32) {
++				writeH2Headers(fr, streamID, [][2]string{{":status", "200"}, {"content-type", "text/event-stream"}, {"connection", "keep-alive"}, {"upgrade", "h2c"}}, false)
++				_ = fr.WriteData(streamID, true, []byte(sse))
++			},
++		},
++		{
++			name:   "h2_500_overlong_body",
++			suffix: "0004",
++			respond: func(fr *http2.Framer, streamID uint32) {
++				writeH2Headers(fr, streamID, [][2]string{{":status", "500"}, {"content-length", "5"}}, false)
++				_ = fr.WriteData(streamID, true, []byte("0123456789"))
++			},
++		},
++		{
++			name:   "h2_pre_header_flow_control_error",
++			suffix: "0005",
++			respond: func(fr *http2.Framer, streamID uint32) {
++				_ = fr.WriteRSTStream(streamID, http2.ErrCodeFlowControl)
++			},
 +		},
 +	} {
-+		addr, cleanup := startRawH2(t, func(fr *http2.Framer, streamID uint32) {
-+			writeH2Headers(fr, streamID, tc.pairs, false)
-+			_ = fr.WriteData(streamID, true, []byte(sse))
-+		})
++		addr, cleanup := startRawH2(t, tc.respond)
 +		tr := newH2Tr(addr)
-+		launch := "review-e2240001-2222-4333-8444-55555555" + tc.suffix
++		launch := "review-e2250001-2222-4333-8444-55555555" + tc.suffix
 +		session := "11111111-2222-4333-8444-55555555" + tc.suffix
 +		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
 +		if err != nil {
@@ -62069,20 +61628,304 @@ index e69de29..ef56b78 100644
 +		}
 +		cl := httptransport.Decorate(ctx, &http.Client{Transport: tr})
 +		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
-+		_, rtErr := cl.Do(req)
++		resp, rtErr := cl.Do(req)
++		if resp != nil && resp.Body != nil {
++			_ = resp.Body.Close()
++		}
 +		tr.CloseIdleConnections()
 +		cleanup()
-+		if !errors.Is(rtErr, ErrUnavailable) {
-+			t.Fatalf("%s RoundTrip err = %v, want ErrUnavailable", tc.name, rtErr)
++		if rtErr == nil {
++			t.Fatalf("%s unexpectedly succeeded over HTTP/2", tc.name)
 +		}
 +		ex.End()
 +		col.Complete(false)
 +		col.HandlerDone(false)
 +		if _, _, err2 := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol"); !errors.Is(err2, ErrUnavailable) {
-+			t.Fatalf("%s follow-up BeginReview err = %v, want ErrUnavailable", tc.name, err2)
++			t.Fatalf("%s follow-up BeginReview err = %v, want ErrUnavailable (must taint)", tc.name, err2)
 +		}
 +		if st := SealReview(root, launch, session); st != SealRejected {
 +			t.Fatalf("%s seal = %v, want SealRejected", tc.name, st)
++		}
++	}
++
++	// 2. Non-http/1.1 ALPN with spoofed ProtoMajor=1 MUST fail closed and taint.
++	{
++		launch := "review-e2250001-2222-4333-8444-555555550006"
++		session := "11111111-2222-4333-8444-555555550006"
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		tlsH2 := verifiedTLSState("chatgpt.com")
++		tlsH2.NegotiatedProtocol = "h2"
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode:       http.StatusOK,
++				ProtoMajor:       1,
++				ProtoMinor:       1,
++				TransferEncoding: []string{"chunked"},
++				ContentLength:    -1,
++				Header:           http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body:             io.NopCloser(strings.NewReader(sse)),
++				TLS:              tlsH2,
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		if _, rtErr := cl.Do(req); !errors.Is(rtErr, ErrUnavailable) {
++			t.Fatalf("h2 ALPN with ProtoMajor=1 err = %v, want ErrUnavailable", rtErr)
++		}
++		ex.End()
++		col.Complete(false)
++		col.HandlerDone(false)
++		if st := SealReview(root, launch, session); st != SealRejected {
++			t.Fatalf("h2 ALPN seal = %v, want SealRejected", st)
++		}
++	}
++
++	// 3. HTTP/1.1 non-2xx framing violation taints while well-formed HTTP/1.1 503 stays retryable.
++	runTwoTurnH1 := func(suffix, name string, firstResp func() *http.Response, expectFirstRTErr, expectFirstReadErr, expectSecondOK bool) {
++		t.Helper()
++		launch := "review-e2250002-2222-4333-8444-55555555" + suffix
++		session := "11111111-2222-4333-8444-55555555" + suffix
++		ctx1, col1, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("%s turn1 BeginReview: %v", name, err)
++		}
++		ctx1, ex1, err := col1.Start(ctx1, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("%s turn1 Start: %v", name, err)
++		}
++		cl1 := httptransport.Decorate(ctx1, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			return firstResp(), nil
++		})})
++		req1, _ := http.NewRequestWithContext(ctx1, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp1, rtErr1 := cl1.Do(req1)
++		if expectFirstRTErr {
++			if !errors.Is(rtErr1, ErrUnavailable) {
++				t.Fatalf("%s turn1 RoundTrip err = %v, want ErrUnavailable", name, rtErr1)
++			}
++		} else {
++			if rtErr1 != nil {
++				t.Fatalf("%s turn1 unexpected RoundTrip err: %v", name, rtErr1)
++			}
++			_, rErr1 := io.ReadAll(resp1.Body)
++			_ = resp1.Body.Close()
++			if expectFirstReadErr && !errors.Is(rErr1, ErrUnavailable) {
++				t.Fatalf("%s turn1 ReadAll err = %v, want ErrUnavailable", name, rErr1)
++			}
++			if !expectFirstReadErr && rErr1 != nil {
++				t.Fatalf("%s turn1 unexpected ReadAll err: %v", name, rErr1)
++			}
++		}
++		ex1.End()
++		col1.Complete(false)
++		col1.HandlerDone(false)
++
++		ctx2, col2, err2 := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if !expectSecondOK {
++			if !errors.Is(err2, ErrUnavailable) {
++				t.Fatalf("%s turn2 BeginReview err = %v, want ErrUnavailable", name, err2)
++			}
++			if st := SealReview(root, launch, session); st != SealRejected {
++				t.Fatalf("%s seal = %v, want SealRejected", name, st)
++			}
++			return
++		}
++		if err2 != nil {
++			t.Fatalf("%s turn2 BeginReview err: %v", name, err2)
++		}
++		ctx2, ex2, err := col2.Start(ctx2, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("%s turn2 Start: %v", name, err)
++		}
++		cl2 := httptransport.Decorate(ctx2, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode:       http.StatusOK,
++				ProtoMajor:       1,
++				ProtoMinor:       1,
++				TransferEncoding: []string{"chunked"},
++				Header:           http.Header{"Content-Type": []string{"text/event-stream"}},
++				Trailer:          http.Header{},
++				ContentLength:    -1,
++				Body:             io.NopCloser(strings.NewReader(sse)),
++				TLS:              verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req2, _ := http.NewRequestWithContext(ctx2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp2, err := cl2.Do(req2)
++		if err != nil {
++			t.Fatalf("%s turn2 Do err: %v", name, err)
++		}
++		raw2, _ := io.ReadAll(resp2.Body)
++		_ = resp2.Body.Close()
++		observeStrictSSEForTest(col2, raw2)
++		ex2.End()
++		col2.Complete(true)
++		col2.HandlerDone(true)
++		if st, sha := SealReviewWithDigest(root, launch, session); st != SealOK || sha == "" {
++			t.Fatalf("%s turn2 seal = (%v, %q), want (SealOK, non-empty)", name, st, sha)
++		}
++	}
++
++	runTwoTurnH1("0101", "h1_304_conflicting_cl_taints", func() *http.Response {
++		return &http.Response{
++			StatusCode:    http.StatusNotModified,
++			ProtoMajor:    1,
++			ProtoMinor:    1,
++			Header:        http.Header{"Content-Length": []string{"10", "20"}},
++			Trailer:       http.Header{},
++			ContentLength: -1,
++			Body:          http.NoBody,
++			TLS:           verifiedTLSState("chatgpt.com"),
++		}
++	}, true, false, false)
++
++	runTwoTurnH1("0102", "h1_500_mismatched_cl_body_taints", func() *http.Response {
++		return &http.Response{
++			StatusCode:    http.StatusInternalServerError,
++			ProtoMajor:    1,
++			ProtoMinor:    1,
++			Header:        http.Header{"Content-Length": []string{"50"}},
++			Trailer:       http.Header{},
++			ContentLength: 50,
++			Body:          io.NopCloser(strings.NewReader("short")),
++			TLS:           verifiedTLSState("chatgpt.com"),
++		}
++	}, false, true, false)
++
++	runTwoTurnH1("0103", "h1_503_wellformed_retryable", func() *http.Response {
++		return &http.Response{
++			StatusCode:    http.StatusServiceUnavailable,
++			ProtoMajor:    1,
++			ProtoMinor:    1,
++			Header:        http.Header{"Content-Type": []string{"application/json"}, "Content-Length": []string{"15"}},
++			Trailer:       http.Header{},
++			ContentLength: 15,
++			Body:          io.NopCloser(strings.NewReader(`{"error":"503"}`)),
++			TLS:           verifiedTLSState("chatgpt.com"),
++		}
++	}, false, false, true)
++
++	// 4. Astra R188 P2 #1: Unwrapped HTTP/1.1 header + initial Trailer declaration + EOF trailer caps.
++	runTwoTurnH1("0201", "h1_declared_trailer_count_cap", func() *http.Response {
++		tr := http.Header{}
++		for i := 0; i < maxRawHTTP1HeaderCount+1; i++ {
++			tr[fmt.Sprintf("X-Decl-%d", i)] = nil
++		}
++		return &http.Response{
++			StatusCode:       http.StatusOK,
++			ProtoMajor:       1,
++			ProtoMinor:       1,
++			TransferEncoding: []string{"chunked"},
++			Header:           http.Header{"Content-Type": []string{"text/event-stream"}},
++			Trailer:          tr,
++			ContentLength:    -1,
++			Body:             io.NopCloser(strings.NewReader(sse)),
++			TLS:              verifiedTLSState("chatgpt.com"),
++		}
++	}, true, false, false)
++
++	runTwoTurnH1("0202", "h1_eof_oversized_benign_trailer_cap", func() *http.Response {
++		resp := &http.Response{
++			StatusCode:       http.StatusOK,
++			ProtoMajor:       1,
++			ProtoMinor:       1,
++			TransferEncoding: []string{"chunked"},
++			Header:           http.Header{"Content-Type": []string{"text/event-stream"}},
++			Trailer:          http.Header{},
++			ContentLength:    -1,
++			TLS:              verifiedTLSState("chatgpt.com"),
++		}
++		resp.Body = &trailerOnEOFBody{
++			r:       strings.NewReader(sse),
++			trailer: resp.Trailer,
++			key:     "X-Benign-Big",
++			val:     strings.Repeat("a", maxRawTrailerBytes+128),
++		}
++		return resp
++	}, false, true, false)
++
++	// 5. Astra R188 P2 #2: reclaimExpiredBucketEntries MUST charge maxReclaimInspectPerCall BEFORE
++	//    Lstat and advance state.cursor cleanly across calls when directories are still fresh.
++	{
++		reclaimRoot := filepath.Join(t.TempDir(), "receipts-r225-reclaim-budget")
++		if err := ensurePrivateRoot(reclaimRoot); err != nil {
++			t.Fatal(err)
++		}
++		ancient := time.Now().Add(-2 * reviewDiskRetention)
++		names := make([]string, 0, 141)
++		for i := 0; i < 141; i++ {
++			name := fmt.Sprintf("review-e2259999-2222-4333-8444-55555555%04d", i)
++			names = append(names, name)
++			dir := filepath.Join(reclaimRoot, name)
++			if err := os.Mkdir(dir, 0700); err != nil {
++				t.Fatal(err)
++			}
++			if i == 130 {
++				// Index 130 is a valid expired producer receipt directory (strictly past 2*64 = 128).
++				rr := ReviewReceipt{
++					Schema:           ReviewSchema,
++					Launch:           name,
++					Session:          "11111111-2222-4333-8444-555555550130",
++					Started:          ancient.UnixNano(),
++					Finished:         ancient.UnixNano(),
++					SealedAt:         ancient.UnixNano(),
++					Complete:         true,
++					Sealed:           true,
++					Requests:         1,
++					Routes:           []string{"codex:gpt-6.2-sol@chatgpt.com"},
++					ResponseIDSHAs:   []string{sha256Hex("resp_r225_130")},
++					LastResponseID:   sha256Hex("resp_r225_130"),
++					LastOutputSHA256: sha256Hex("VERDICT: PASS"),
++				}
++				rawRec, _ := json.Marshal(rr)
++				shaRec := sha256Hex(string(rawRec))
++				rawMarker, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: name, Started: ancient.UnixNano()})
++				recPath := filepath.Join(dir, "receipt.json")
++				sealPath := filepath.Join(dir, "seal.sha256")
++				prodPath := filepath.Join(dir, "producer.json")
++				if err := os.WriteFile(recPath, rawRec, 0600); err != nil {
++					t.Fatal(err)
++				}
++				if err := os.WriteFile(sealPath, []byte(shaRec), 0600); err != nil {
++					t.Fatal(err)
++				}
++				if err := os.WriteFile(prodPath, rawMarker, 0600); err != nil {
++					t.Fatal(err)
++				}
++				for _, p := range []string{recPath, sealPath, prodPath, dir} {
++					_ = os.Chtimes(p, ancient, ancient)
++				}
++			}
++		}
++		lease, err := acquirePrivateRootLease(reclaimRoot)
++		if err != nil {
++			t.Fatalf("acquirePrivateRootLease: %v", err)
++		}
++		defer lease.Close()
++		st := &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)}
++
++		// Call 1 scans indices 0..63 (all fresh): MUST stop at 64 and set cursor=64 without reaching 130.
++		d1, _ := reclaimExpiredBucketEntries(lease.dir, reclaimRoot, names, true, 1, 0, st)
++		if d1 != 0 || st.cursor != maxReclaimInspectPerCall {
++			t.Fatalf("call 1 = (reclaimed=%d, cursor=%d), want (0, %d)", d1, st.cursor, maxReclaimInspectPerCall)
++		}
++		// Call 2 scans indices 64..127 (all fresh): MUST stop at 128 and set cursor=128.
++		d2, _ := reclaimExpiredBucketEntries(lease.dir, reclaimRoot, names, true, 1, 0, st)
++		if d2 != 0 || st.cursor != 2*maxReclaimInspectPerCall {
++			t.Fatalf("call 2 = (reclaimed=%d, cursor=%d), want (0, %d)", d2, st.cursor, 2*maxReclaimInspectPerCall)
++		}
++		// Call 3 starts at cursor 128, reaches index 130, and reclaims it.
++		d3, _ := reclaimExpiredBucketEntries(lease.dir, reclaimRoot, names, true, 1, 0, st)
++		if d3 != 1 {
++			t.Fatalf("call 3 reclaimed = %d, want 1 (index 130)", d3)
++		}
++		if _, statErr := os.Lstat(filepath.Join(reclaimRoot, names[130])); !os.IsNotExist(statErr) {
++			t.Fatalf("expired dir at index 130 was not reclaimed on call 3: %v", statErr)
 +		}
 +	}
 +}
