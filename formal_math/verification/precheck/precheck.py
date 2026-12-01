@@ -200,6 +200,14 @@ def repo_oid_len(gitdir):
     return len(oid)
 
 
+def is_symlink_symref(target):
+    """按 Git 文件引用后端判定：仅当符号链接目标字面以 refs/ 开头且为合法引用名时视作符号引用。"""
+    if not target.startswith(b"refs/") or b"\x00" in target:
+        return False
+    rc, _ = git(None, b"check-ref-format", target, ok=(0, 1))
+    return rc == 0
+
+
 def direct_head_target(gitdir, git_ver):
     """读取 HEAD 的直接（单跳）符号引用目标；分离 HEAD 返回 None，旧版 Git 无法核验单跳目标时报 GIT。"""
     if git_ver >= (2, 39, 0):
@@ -211,10 +219,12 @@ def direct_head_target(gitdir, git_ver):
     head_file = os.path.join(gitdir, b"HEAD")
     try:
         st = os.lstat(head_file)
-        if stat.S_ISLNK(st.st_mode):
-            link = os.readlink(head_file)
-            if link.startswith(b"refs/"):
-                return link
+        link = os.readlink(head_file) if stat.S_ISLNK(st.st_mode) else None
+    except OSError as e:
+        raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))
+    if link is not None and is_symlink_symref(link):
+        return link
+    try:
         with open(head_file, "rb") as f:
             raw = f.read(65537)
     except OSError as e:
@@ -277,10 +287,11 @@ def exact_loose_ref_in_dir(base_dir, ref):
     cur = base_dir
     for part in parts:
         try:
-            entries = os.listdir(cur)
+            with os.scandir(cur) as entries:
+                found = any(entry.name == part for entry in entries)
         except OSError as e:
             raise Fault("GIT", ref, "读取引用目录失败：%s" % (e.strerror or e))
-        if part not in entries:
+        if not found:
             return False
         cur = os.path.join(cur, part)
     return st
@@ -303,8 +314,8 @@ def verify_loose_ref_case(gitdir, ref, orig, git_ver):
                 target = os.readlink(matched_path)
             except OSError as e:
                 raise Fault("GIT", cur_ref, "读取符号链接引用失败：%s" % (e.strerror or e))
-            # Git 仅将目标字面以 refs/ 开头的符号链接视作符号引用；其余相对或绝对链接（含 HEAD、./refs/...）按文件系统跟随读取目标文件。
-            if target.startswith(b"refs/"):
+            # Git 仅将目标字面以 refs/ 开头且通过 check-ref-format 的符号链接视作符号引用；其余链接按文件系统跟随读取目标文件。
+            if is_symlink_symref(target):
                 cur_ref = target
                 continue
         # 普通松散引用或非 refs/ 目标的符号链接：跟随读取文件内容，无法读取、超限或格式不明时故障退 2。

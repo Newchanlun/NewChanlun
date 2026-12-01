@@ -961,6 +961,18 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
     with open(os.path.join(repo.path, b".git/refs/tags/refs/heads/release"), "wb") as f:
         f.write(green.encode() + b"\n")
     os.symlink(b"refs/heads/release", os.path.join(repo.path, b".git/refs/tags/SymExactRefs"))
+    with open(os.path.join(repo.path, b".git/refs/tags/refs/heads/valid.lock"), "wb") as f:
+        f.write(green.encode() + b"\n")
+    os.symlink(b"refs/heads/valid.lock", os.path.join(repo.path, b".git/refs/tags/SymLockOid"))
+    with open(os.path.join(repo.path, b".git/refs/tags/refs/heads/valid"), "wb") as f:
+        f.write(green.encode() + b"\n")
+    os.symlink(b"refs/heads//valid", os.path.join(repo.path, b".git/refs/tags/SymSlash"))
+    with open(os.path.join(repo.path, b".git/refs/tags/refs/heads/bad.lock"), "wb") as f:
+        f.write(green.encode() + b" garbage\n")
+    os.symlink(b"refs/heads/bad.lock", os.path.join(repo.path, b".git/refs/tags/SymLockBad"))
+    with open(os.path.join(repo.path, b".git/refs/tags/refs/heads/case.lock"), "wb") as f:
+        f.write(b"ref: refs/heads/release\n")
+    os.symlink(b"refs/heads/case.lock", os.path.join(repo.path, b".git/refs/tags/SymLockCase"))
     with open(os.path.join(repo.path, b".git/refs/heads/HugeRef"), "wb") as f:
         f.write(b"ref: " + b"a" * 70000 + b"\n")
     git(repo.path, "update-ref", "refs/worktree/Topic", green)
@@ -1419,7 +1431,10 @@ def fake_lstat(p):
                     return real_lstat(os.path.join(parent, e))
         raise
 g["os"].lstat = fake_lstat
+real_git = g["git"]
 def fake_git(gd, *args, **kw):
+    if args and args[0] == b"check-ref-format":
+        return real_git(gd, *args, **kw)
     if args and args[0] == b"symbolic-ref":
         return (1, b"")
     return (0, want + b"\\n", b"") if kw.get("capture_err") else (0, want + b"\\n")
@@ -1427,7 +1442,8 @@ g["git"] = fake_git
 for gd, ref in ((gitdir, b"refs/heads/release"), (wt_gitdir, b"refs/heads/release"),
                 (gitdir, b"refs/heads/AliasCase"), (gitdir, b"refs/heads/ExtSym"),
                 (gitdir, b"refs/tags/SymLocalHead"), (gitdir, b"refs/tags/SymDotRefs"),
-                (gitdir, b"refs/tags/SymExactRefs"), (wt_gitdir, b"refs/worktree/Topic")):
+                (gitdir, b"refs/tags/SymExactRefs"), (gitdir, b"refs/tags/SymLockCase"),
+                (wt_gitdir, b"refs/worktree/Topic")):
     try:
         m["lookup_ref"](gd, ref, ref, len(want))
     except m["Fault"] as f:
@@ -1509,6 +1525,12 @@ for mode in ("oserror", "huge", "nonref"):
                     got_case[0] == 0, got_case))
     expect_green("R57 精确大小写松散引用 refs/heads/Release 正常放行",
                  run(script, [r, base, "refs/heads/Release", "proof/x"]), green)
+    expect_green("R60 真实 Git：以 refs/ 开头但非法引用名符号链接 refs/tags/SymLockOid 按文件系统跟随放行",
+                 run(script, [r, base, "refs/tags/SymLockOid", "proof/x"]), green)
+    expect_green("R60 真实 Git：含双斜杠符号链接 refs/tags/SymSlash 按文件系统跟随放行而非误报 GIT",
+                 run(script, [r, base, "refs/tags/SymSlash", "proof/x"]), green)
+    expect("R60 真实 Git：以 refs/ 开头但非法引用名符号链接 refs/tags/SymLockBad 跟随读取畸形内容报 GIT",
+           run(script, [r, base, "refs/tags/SymLockBad", "proof/x"]), 2, {"GIT"})
     got = run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head, "proof/x"])
     expect("R42 SHA-256 仓库接受完整 64 位提交 OID 并核验非空受管树与 blob", got, 0, set(),
            len(repo.sha256_head) == 64 and
@@ -1961,11 +1983,13 @@ MUTANTS = [
      '    if git_ver >= (2, 39, 0):',
      '    if git_ver >= (2, 38, 0):'),
     ("R42 旧版 HEAD 回退不检查符号链接直接 open",
+     '    try:\n'
      '        st = os.lstat(head_file)\n'
-     '        if stat.S_ISLNK(st.st_mode):\n'
-     '            link = os.readlink(head_file)\n'
-     '            if link.startswith(b"refs/"):\n'
-     '                return link\n', ""),
+     '        link = os.readlink(head_file) if stat.S_ISLNK(st.st_mode) else None\n'
+     '    except OSError as e:\n'
+     '        raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))\n'
+     '    if link is not None and is_symlink_symref(link):\n'
+     '        return link\n', ""),
     ("R42 未按仓库哈希宽度拒绝 40 位 SHA-256 缩写",
      '        if oid_len is not None and len(rev) != oid_len:\n'
      '            raise Fault("BAD_REV", rev, "只接受与仓库哈希格式一致的完整提交对象名")\n', ""),
@@ -2093,16 +2117,19 @@ MUTANTS = [
      '    verify_loose_ref_case(gitdir, ref, orig, git_ver)\n',
      '    pass\n'),
     ("R58 符号链接非 refs/ 目标直接跳过内容核验",
-     '            # Git 仅将目标字面以 refs/ 开头的符号链接视作符号引用；其余相对或绝对链接（含 HEAD、./refs/...）按文件系统跟随读取目标文件。\n'
-     '            if target.startswith(b"refs/"):\n                cur_ref = target\n                continue\n',
-     '            if target.startswith(b"refs/"):\n                cur_ref = target\n                continue\n            return\n'),
+     '            # Git 仅将目标字面以 refs/ 开头且通过 check-ref-format 的符号链接视作符号引用；其余链接按文件系统跟随读取目标文件。\n'
+     '            if is_symlink_symref(target):\n                cur_ref = target\n                continue\n',
+     '            if is_symlink_symref(target):\n                cur_ref = target\n                continue\n            return\n'),
     ("R59 符号链接相对目标 HEAD 或 ./refs/ 误按仓库符号引用解析",
-     '            # Git 仅将目标字面以 refs/ 开头的符号链接视作符号引用；其余相对或绝对链接（含 HEAD、./refs/...）按文件系统跟随读取目标文件。\n'
-     '            if target.startswith(b"refs/"):\n                cur_ref = target\n                continue\n',
+     '            # Git 仅将目标字面以 refs/ 开头且通过 check-ref-format 的符号链接视作符号引用；其余链接按文件系统跟随读取目标文件。\n'
+     '            if is_symlink_symref(target):\n                cur_ref = target\n                continue\n',
      '            if target.startswith(b"./"):\n                target = target[2:]\n'
      '            if target == b"HEAD":\n                head_target = direct_head_target(gitdir, git_ver)\n'
      '                if head_target is None:\n                    return\n                cur_ref = head_target\n                continue\n'
-     '            if target.startswith(b"refs/"):\n                cur_ref = target\n                continue\n'),
+     '            if is_symlink_symref(target):\n                cur_ref = target\n                continue\n'),
+    ("R60 符号链接仅看 refs/ 前缀而不验 check-ref-format",
+     '    rc, _ = git(None, b"check-ref-format", target, ok=(0, 1))\n    return rc == 0\n',
+     '    return True\n'),
     ("R59 松散引用 lstat 权限错误误当缺失静默放行",
      '    except OSError as e:\n        if e.errno in (errno.ENOENT, errno.ENOTDIR):\n            return None\n'
      '        raise Fault("GIT", ref, "检查松散引用失败：%s" % (e.strerror or e))\n',
@@ -2110,17 +2137,20 @@ MUTANTS = [
     ("R59 旧版 Git 读 HEAD 单跳失败或超限回退到递归 symbolic-ref",
      '    rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))\n'
      '    if rc != 0:\n        return None\n    head_file = os.path.join(gitdir, b"HEAD")\n    try:\n'
-     '        st = os.lstat(head_file)\n        if stat.S_ISLNK(st.st_mode):\n            link = os.readlink(head_file)\n'
-     '            if link.startswith(b"refs/"):\n                return link\n        with open(head_file, "rb") as f:\n'
-     '            raw = f.read(65537)\n    except OSError as e:\n'
+     '        st = os.lstat(head_file)\n        link = os.readlink(head_file) if stat.S_ISLNK(st.st_mode) else None\n'
+     '    except OSError as e:\n        raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))\n'
+     '    if link is not None and is_symlink_symref(link):\n        return link\n    try:\n'
+     '        with open(head_file, "rb") as f:\n            raw = f.read(65537)\n    except OSError as e:\n'
      '        raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))\n'
      '    if len(raw) > 65536 or not raw.startswith(b"ref:"):\n'
      '        raise Fault("GIT", b"HEAD", "无法核验 HEAD 单跳符号引用目标")\n    return raw[4:].strip()\n',
      '    rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))\n'
      '    if rc != 0:\n        return None\n    head_file = os.path.join(gitdir, b"HEAD")\n    try:\n'
-     '        st = os.lstat(head_file)\n        if stat.S_ISLNK(st.st_mode):\n            link = os.readlink(head_file)\n'
-     '            if link.startswith(b"refs/"):\n                return link\n        with open(head_file, "rb") as f:\n'
-     '            raw = f.read(65537)\n    except OSError:\n        return out.strip()\n'
+     '        st = os.lstat(head_file)\n        link = os.readlink(head_file) if stat.S_ISLNK(st.st_mode) else None\n'
+     '    except OSError:\n        return out.strip()\n'
+     '    if link is not None and is_symlink_symref(link):\n        return link\n    try:\n'
+     '        with open(head_file, "rb") as f:\n            raw = f.read(65537)\n    except OSError:\n'
+     '        return out.strip()\n'
      '    if len(raw) > 65536 or not raw.startswith(b"ref:"):\n        return out.strip()\n    return raw[4:].strip()\n'),
     ("R58 读松散引用失败或超限静默放行",
      '        except OSError as e:\n            raise Fault("GIT", cur_ref, "读取松散引用失败：%s" % (e.strerror or e))\n'
