@@ -10940,10 +10940,10 @@ index 0000000..9187fd1
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport.go b/sdk/cliproxy/auth/preflight_transport.go
 new file mode 100644
-index 0000000..a1e9da1
+index 0000000..a485df5
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport.go
-@@ -0,0 +1,507 @@
+@@ -0,0 +1,510 @@
 +package auth
 +
 +import (
@@ -10987,6 +10987,7 @@ index 0000000..a1e9da1
 +func (c *controlledPreflightTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 +	c.lastUsedNS.Store(time.Now().UnixNano())
 +	ctx := req.Context()
++	ctxModified := false
 +	if c.resolveProxy != nil {
 +		proxyURL, err := c.resolveProxy(req)
 +		if err != nil {
@@ -10997,13 +10998,15 @@ index 0000000..a1e9da1
 +		}
 +		if proxyURL != nil {
 +			ctx = context.WithValue(ctx, resolvedProxyCtxKey{}, proxyURL)
++			ctxModified = true
 +		}
 +	}
 +	var handshakeTLS atomic.Pointer[tls.ConnectionState]
 +	if req.URL != nil && strings.EqualFold(req.URL.Scheme, "https") {
 +		ctx = context.WithValue(ctx, handshakeTLSCtxKey{}, &handshakeTLS)
++		ctxModified = true
 +	}
-+	if ctx != req.Context() {
++	if ctxModified {
 +		req = req.Clone(ctx)
 +	}
 +	resp, err := c.tr.RoundTrip(req)
@@ -11453,10 +11456,10 @@ index 0000000..a1e9da1
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport_tls_test.go b/sdk/cliproxy/auth/preflight_transport_tls_test.go
 new file mode 100644
-index 0000000..2860201
+index 0000000..cc607f4
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport_tls_test.go
-@@ -0,0 +1,598 @@
+@@ -0,0 +1,632 @@
 +//go:build preflight_test_roots
 +
 +package auth
@@ -12053,6 +12056,40 @@ index 0000000..2860201
 +			_ = respBad.Body.Close()
 +		}
 +		t.Fatalf("untrusted https:// proxy unexpectedly succeeded: resp=%v err=%v", respBad, errBad)
++	}
++}
++
++type uncomparableAuthContext struct {
++	context.Context
++	tags []string
++}
++
++func TestPreflightTransportDirectHTTPUncomparableContextNoPanic(t *testing.T) {
++	// Astra R195 P2 #2: ControlledTransportForProxy direct http:// RoundTrip MUST NOT panic
++	// when req.Context() is a non-comparable value-type context (containing a slice field).
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		w.Header().Set("Content-Type", "text/plain")
++		_, _ = io.WriteString(w, "DIRECT_OK")
++	}))
++	defer srv.Close()
++
++	rt, err := ControlledTransportForProxy("")
++	if err != nil {
++		t.Fatalf("ControlledTransportForProxy(\"\"): %v", err)
++	}
++	uCtx := uncomparableAuthContext{Context: context.Background(), tags: []string{"slice"}}
++	req, err := http.NewRequestWithContext(uCtx, http.MethodGet, srv.URL+"/ok", nil)
++	if err != nil {
++		t.Fatalf("NewRequestWithContext: %v", err)
++	}
++	resp, err := rt.RoundTrip(req)
++	if err != nil {
++		t.Fatalf("RoundTrip with uncomparable value context failed: %v", err)
++	}
++	body, rerr := io.ReadAll(resp.Body)
++	_ = resp.Body.Close()
++	if rerr != nil || resp.StatusCode != http.StatusOK || string(body) != "DIRECT_OK" {
++		t.Fatalf("unexpected direct http response: status=%d err=%v body=%q", resp.StatusCode, rerr, string(body))
 +	}
 +}
 diff --git a/sdk/cliproxy/rtprovider.go b/sdk/cliproxy/rtprovider.go
@@ -13446,10 +13483,10 @@ index 0000000..599eff2
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..9b026d0 100644
+index e69de29..6e1ea91 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20940 @@
+@@ -0,0 +1,21177 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14158,22 +14195,111 @@ index e69de29..9b026d0 100644
 +}
 +
 +type bucketReclaimState struct {
-+	mu     sync.Mutex
-+	scanMu sync.Mutex
-+	cursor int
-+	cache  map[reclaimCacheKey]reclaimCacheEntry
++	mu      sync.Mutex
++	scanMu  sync.Mutex
++	cursor  int
++	cache   map[reclaimCacheKey]reclaimCacheEntry
++	touched atomic.Int64
 +}
 +
++type bucketStateKey struct {
++	root         string
++	reviewBucket bool
++}
++
++const maxRootBucketStates = 64
++
 +var (
-+	reviewBucketState    = &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)}
-+	preflightBucketState = &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)}
++	bucketStatesMu sync.Mutex
++	bucketStates   = make(map[bucketStateKey]*bucketReclaimState)
++
++	stagingQuotaMuMapLock sync.Mutex
++	stagingQuotaMuMap     = make(map[string]*stagingRootQuotaLock)
 +)
 +
-+func bucketStateFor(reviewBucket bool) *bucketReclaimState {
-+	if reviewBucket {
-+		return reviewBucketState
++type stagingRootQuotaLock struct {
++	mu      sync.Mutex
++	touched atomic.Int64
++}
++
++func stagingQuotaMuFor(root string) *sync.Mutex {
++	key := root
++	if clean, ok := cleanPrivateRoot(root); ok {
++		key = clean
 +	}
-+	return preflightBucketState
++	nowNS := time.Now().UnixNano()
++	stagingQuotaMuMapLock.Lock()
++	defer stagingQuotaMuMapLock.Unlock()
++	if cur, ok := stagingQuotaMuMap[key]; ok {
++		cur.touched.Store(nowNS)
++		return &cur.mu
++	}
++	if len(stagingQuotaMuMap) >= maxRootBucketStates {
++		var oldestKey string
++		var oldestTS int64
++		for k, v := range stagingQuotaMuMap {
++			if !v.mu.TryLock() {
++				continue
++			}
++			v.mu.Unlock()
++			ts := v.touched.Load()
++			if oldestKey == "" || ts < oldestTS {
++				oldestKey = k
++				oldestTS = ts
++			}
++		}
++		if oldestKey != "" {
++			delete(stagingQuotaMuMap, oldestKey)
++		}
++	}
++	st := &stagingRootQuotaLock{}
++	st.touched.Store(nowNS)
++	stagingQuotaMuMap[key] = st
++	return &st.mu
++}
++
++func bucketStateFor(root string, reviewBucket bool) *bucketReclaimState {
++	cleanKey := root
++	if clean, ok := cleanPrivateRoot(root); ok {
++		cleanKey = clean
++	}
++	key := bucketStateKey{root: cleanKey, reviewBucket: reviewBucket}
++	nowNS := time.Now().UnixNano()
++	bucketStatesMu.Lock()
++	defer bucketStatesMu.Unlock()
++	if cur, ok := bucketStates[key]; ok {
++		cur.touched.Store(nowNS)
++		return cur
++	}
++	if len(bucketStates) >= maxRootBucketStates {
++		var oldestKey bucketStateKey
++		var oldestTS int64
++		hasOldest := false
++		for k, v := range bucketStates {
++			if !v.mu.TryLock() {
++				continue
++			}
++			if !v.scanMu.TryLock() {
++				v.mu.Unlock()
++				continue
++			}
++			v.scanMu.Unlock()
++			v.mu.Unlock()
++			ts := v.touched.Load()
++			if !hasOldest || ts < oldestTS {
++				oldestKey = k
++				oldestTS = ts
++				hasOldest = true
++			}
++		}
++		if hasOldest {
++			delete(bucketStates, oldestKey)
++		}
++	}
++	st := &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)}
++	st.touched.Store(nowNS)
++	bucketStates[key] = st
++	return st
 +}
 +
 +type PendingReviewGuard struct {
@@ -25614,7 +25740,7 @@ index e69de29..9b026d0 100644
 +				if rerr != nil {
 +					continue
 +				}
-+				bState := bucketStateFor(true)
++				bState := bucketStateFor(candRoot, true)
 +				d, _ := reclaimBucketSliceWithBudget(rootLease.dir, candRoot, candNames, true, 1, 0, bState, &remInspect)
 +				rootLease.Close()
 +				reclaimed += d
@@ -27046,9 +27172,24 @@ index e69de29..9b026d0 100644
 +		return 0, 0
 +	}
 +	// Recover any previously quarantined .staging/reclaim-* dirs whose fsync failed transiently
-+	// before counting active entries, so freed bindings/FDs are reclaimed even if <root> is empty.
-+	sweepOrphanStagingInRootWithMode(rootLease.dir, root, excludeLaunch, false, true)
-+	bState := bucketStateFor(true)
++	// before counting active entries, sharing the caller's single 64-entry budget (capped at half
++	// the total budget when bucket reclaim follows so .staging backlog never starves bucket reclaim).
++	stagingCap := *inspectBudget
++	if half := maxReclaimInspectPerCall / 2; half > 0 && stagingCap > half {
++		stagingCap = half
++	}
++	if stagingCap > 0 {
++		stagingRem := stagingCap
++		sweepOrphanStagingInRootWithBudget(rootLease.dir, root, excludeLaunch, false, true, &stagingRem)
++		*inspectBudget -= (stagingCap - stagingRem)
++		if *inspectBudget < 0 {
++			*inspectBudget = 0
++		}
++	}
++	if *inspectBudget <= 0 {
++		return 0, 0
++	}
++	bState := bucketStateFor(root, true)
 +	bState.mu.Lock()
 +	_, names, truncated, err := countRootBucketEntriesStatus(rootLease.dir, true)
 +	if truncated {
@@ -28723,6 +28864,57 @@ index e69de29..9b026d0 100644
 +			return fmt.Errorf("existing receipt root %q cannot be synced: %w", cleanRoot, ErrUnavailable)
 +		}
 +	}
++	// Read-only startup hygiene verification (Sol R195 P2 #1): fail fast without deleting anything
++	// if an existing root contains foreign entries, legacy unmarked empty receipt directories
++	// (neither receipt.json nor producer.json), or already-exhausted bucket quotas.
++	if err := validateExistingRootEntriesReadOnly(rootFD, cleanRoot); err != nil {
++		return err
++	}
++	return nil
++}
++
++func validateExistingRootEntriesReadOnly(rootFD int, cleanRoot string) error {
++	dupFD, derr := unix.Dup(rootFD)
++	if derr != nil {
++		return fmt.Errorf("cannot inspect existing receipt root %q: %w", cleanRoot, ErrUnavailable)
++	}
++	unix.CloseOnExec(dupFD)
++	df := os.NewFile(uintptr(dupFD), cleanRoot)
++	defer func() { _ = df.Close() }()
++
++	scanLimit := effectiveRootDirScanLimit()
++	names, rerr := df.Readdirnames(scanLimit + 1)
++	if rerr != nil && !errors.Is(rerr, io.EOF) {
++		return fmt.Errorf("cannot enumerate existing receipt root %q: %w", cleanRoot, ErrUnavailable)
++	}
++	if len(names) > scanLimit {
++		return fmt.Errorf("existing receipt root %q exceeds safe scan limit (%d entries); migrate to a fresh empty 0700 receipt root: %w", cleanRoot, scanLimit, ErrUnavailable)
++	}
++	for _, name := range names {
++		if name == ".writer.lock" || name == ".staging" || name == ".staging-key" {
++			continue
++		}
++		isRev := isReviewBucketName(name)
++		isPf := sessionPattern.MatchString(name)
++		if !isRev && !isPf {
++			return fmt.Errorf("existing receipt root %q contains foreign/unverifiable entry %q; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, name, ErrUnavailable)
++		}
++		var entSt unix.Stat_t
++		if unix.Fstatat(rootFD, name, &entSt, unix.AT_SYMLINK_NOFOLLOW) != nil || !isExactPrivateRootStat(entSt) {
++			return fmt.Errorf("existing receipt root %q contains invalid receipt entry %q; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, name, ErrUnavailable)
++		}
++		subFD, oerr := unix.Openat(rootFD, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
++		if oerr != nil {
++			return fmt.Errorf("existing receipt root %q cannot open entry %q; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, name, ErrUnavailable)
++		}
++		var recSt, prodSt unix.Stat_t
++		hasRec := unix.Fstatat(subFD, "receipt.json", &recSt, unix.AT_SYMLINK_NOFOLLOW) == nil
++		hasProd := unix.Fstatat(subFD, "producer.json", &prodSt, unix.AT_SYMLINK_NOFOLLOW) == nil
++		_ = unix.Close(subFD)
++		if !hasRec && !hasProd {
++			return fmt.Errorf("existing receipt root %q contains unverifiable legacy directory %q (missing receipt.json and producer.json); migrate to a fresh empty 0700 receipt root: %w", cleanRoot, name, ErrUnavailable)
++		}
++	}
 +	return nil
 +}
 +
@@ -29060,19 +29252,20 @@ index e69de29..9b026d0 100644
 +	}
 +	defer stagingDirFD.Close()
 +
-+	stagingQuotaMu.Lock()
-+	if qErr := ensureStagingQuotaLocked(rootHandle, stagingRoot, root); qErr != nil {
-+		stagingQuotaMu.Unlock()
++	qMu := stagingQuotaMuFor(root)
++	qMu.Lock()
++	if qErr := ensureStagingQuotaLocked(qMu, rootHandle, stagingRoot, root, nil); qErr != nil {
++		qMu.Unlock()
 +		return qErr
 +	}
 +	trackStagingEntry(root, stagingKeyTempName)
 +	f, oerr := stagingRoot.OpenFile(stagingKeyTempName, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 +	if oerr != nil {
 +		untrackStagingEntry(root, stagingKeyTempName)
-+		stagingQuotaMu.Unlock()
++		qMu.Unlock()
 +		return ErrUnavailable
 +	}
-+	stagingQuotaMu.Unlock()
++	qMu.Unlock()
 +	defer untrackStagingEntry(root, stagingKeyTempName)
 +
 +	_, errW := f.Write(data)
@@ -29142,9 +29335,7 @@ index e69de29..9b026d0 100644
 +	return hex.EncodeToString(buf[:]), nil
 +}
 +
-+var stagingQuotaMu sync.Mutex
-+
-+func ensureStagingQuotaLocked(rootHandle, stagingRoot *os.Root, root string) error {
++func ensureStagingQuotaLocked(qMu *sync.Mutex, rootHandle, stagingRoot *os.Root, root string, inspectBudget *int) error {
 +	if stagingRoot == nil || maxStagingEntries <= 0 {
 +		return nil
 +	}
@@ -29169,12 +29360,12 @@ index e69de29..9b026d0 100644
 +		return nil
 +	}
 +	// Hard ceiling hit (e.g. crash-left half-written staging files or interrupted stage-seal dirs):
-+	// release stagingQuotaMu while performing the bounded disk sweep/fsync so unrelated staging
-+	// operations are not blocked on slow I/O, then reacquire stagingQuotaMu and recount atomically.
++	// release per-root staging quota lock while performing the bounded disk sweep/fsync so unrelated
++	// staging operations are not blocked on slow I/O, then reacquire and recount atomically.
 +	sDev, sIno, hasSID := statDevIno(fi)
-+	stagingQuotaMu.Unlock()
-+	sweepOrphanStagingDir(rootHandle, stagingRoot, root, sDev, sIno, hasSID, false)
-+	stagingQuotaMu.Lock()
++	qMu.Unlock()
++	sweepOrphanStagingDirWithBudget(rootHandle, stagingRoot, root, "", sDev, sIno, hasSID, false, false, inspectBudget)
++	qMu.Lock()
 +	n2, _, err2 := countCapped()
 +	if err2 != nil || n2 >= maxStagingEntries {
 +		return ErrUnavailable
@@ -29186,9 +29377,10 @@ index e69de29..9b026d0 100644
 +	if stagingRoot == nil || gen == nil {
 +		return "", nil, nil, ErrUnavailable
 +	}
-+	stagingQuotaMu.Lock()
-+	defer stagingQuotaMu.Unlock()
-+	if err := ensureStagingQuotaLocked(rootHandle, stagingRoot, root); err != nil {
++	qMu := stagingQuotaMuFor(root)
++	qMu.Lock()
++	defer qMu.Unlock()
++	if err := ensureStagingQuotaLocked(qMu, rootHandle, stagingRoot, root, nil); err != nil {
 +		return "", nil, nil, err
 +	}
 +	for i := 0; i < maxStagingCreateRetries; i++ {
@@ -29230,6 +29422,10 @@ index e69de29..9b026d0 100644
 +}
 +
 +func createNamedStagingDir(rootHandle, stagingRoot *os.Root, root, prefix string) (string, *os.Root, func(), error) {
++	return createNamedStagingDirWithBudget(rootHandle, stagingRoot, root, prefix, nil)
++}
++
++func createNamedStagingDirWithBudget(rootHandle, stagingRoot *os.Root, root, prefix string, inspectBudget *int) (string, *os.Root, func(), error) {
 +	if stagingRoot == nil || !isSingleBaseName(prefix) {
 +		return "", nil, nil, ErrUnavailable
 +	}
@@ -29237,16 +29433,17 @@ index e69de29..9b026d0 100644
 +	if !okKey {
 +		return "", nil, nil, ErrUnavailable
 +	}
-+	stagingQuotaMu.Lock()
-+	if err := ensureStagingQuotaLocked(rootHandle, stagingRoot, root); err != nil {
-+		stagingQuotaMu.Unlock()
++	qMu := stagingQuotaMuFor(root)
++	qMu.Lock()
++	if err := ensureStagingQuotaLocked(qMu, rootHandle, stagingRoot, root, inspectBudget); err != nil {
++		qMu.Unlock()
 +		return "", nil, nil, err
 +	}
 +	var createdName string
 +	for i := 0; i < maxStagingCreateRetries; i++ {
 +		tok, err := randomStagingToken()
 +		if err != nil {
-+			stagingQuotaMu.Unlock()
++			qMu.Unlock()
 +			return "", nil, nil, ErrUnavailable
 +		}
 +		base := fmt.Sprintf("%s-%d-%d-%s", prefix, os.Getpid(), tmpSeq.Add(1), tok)
@@ -29257,13 +29454,13 @@ index e69de29..9b026d0 100644
 +			if os.IsExist(mkErr) {
 +				continue
 +			}
-+			stagingQuotaMu.Unlock()
++			qMu.Unlock()
 +			return "", nil, nil, mkErr
 +		}
 +		createdName = name
 +		break
 +	}
-+	stagingQuotaMu.Unlock()
++	qMu.Unlock()
 +	if createdName == "" {
 +		return "", nil, nil, ErrUnavailable
 +	}
@@ -29281,7 +29478,11 @@ index e69de29..9b026d0 100644
 +}
 +
 +func createStagingDir(rootHandle, stagingRoot *os.Root, root string) (string, *os.Root, func(), error) {
-+	return createNamedStagingDir(rootHandle, stagingRoot, root, "stage-dir")
++	return createNamedStagingDirWithBudget(rootHandle, stagingRoot, root, "stage-dir", nil)
++}
++
++func createStagingDirWithBudget(rootHandle, stagingRoot *os.Root, root string, inspectBudget *int) (string, *os.Root, func(), error) {
++	return createNamedStagingDirWithBudget(rootHandle, stagingRoot, root, "stage-dir", inspectBudget)
 +}
 +
 +type verifiedLeafChild struct {
@@ -30458,10 +30659,14 @@ index e69de29..9b026d0 100644
 +)
 +
 +func sweepOrphanStagingDir(rootHandle, stagingRoot *os.Root, root string, stagingDev, stagingIno uint64, hasStagingID, forceAllInactive bool) int {
-+	return sweepOrphanStagingDirWithMode(rootHandle, stagingRoot, root, "", stagingDev, stagingIno, hasStagingID, forceAllInactive, false)
++	return sweepOrphanStagingDirWithBudget(rootHandle, stagingRoot, root, "", stagingDev, stagingIno, hasStagingID, forceAllInactive, false, nil)
 +}
 +
 +func sweepOrphanStagingDirWithMode(rootHandle, stagingRoot *os.Root, root, excludeLaunch string, stagingDev, stagingIno uint64, hasStagingID, forceAllInactive, canBlockReviewMu bool) int {
++	return sweepOrphanStagingDirWithBudget(rootHandle, stagingRoot, root, excludeLaunch, stagingDev, stagingIno, hasStagingID, forceAllInactive, canBlockReviewMu, nil)
++}
++
++func sweepOrphanStagingDirWithBudget(rootHandle, stagingRoot *os.Root, root, excludeLaunch string, stagingDev, stagingIno uint64, hasStagingID, forceAllInactive, canBlockReviewMu bool, inspectBudget *int) int {
 +	if stagingRoot == nil {
 +		return 0
 +	}
@@ -30480,6 +30685,14 @@ index e69de29..9b026d0 100644
 +	}
 +	if budget <= 0 {
 +		budget = 64
++	}
++	if inspectBudget != nil {
++		if *inspectBudget <= 0 {
++			return 0
++		}
++		if *inspectBudget < budget {
++			budget = *inspectBudget
++		}
 +	}
 +	stagingSweepMu.Lock()
 +	cur := stagingSweepCursors[root]
@@ -30543,6 +30756,12 @@ index e69de29..9b026d0 100644
 +	}
 +	if len(names) == 0 {
 +		return 0
++	}
++	if inspectBudget != nil {
++		*inspectBudget -= len(names)
++		if *inspectBudget < 0 {
++			*inspectBudget = 0
++		}
 +	}
 +	stagingKey, hasStagingKey := readStagingKey(rootHandle)
 +	if !hasStagingKey {
@@ -30698,11 +30917,18 @@ index e69de29..9b026d0 100644
 +}
 +
 +func sweepOrphanStagingInRoot(rootHandle *os.Root, root string, forceAllInactive bool) int {
-+	return sweepOrphanStagingInRootWithMode(rootHandle, root, "", forceAllInactive, false)
++	return sweepOrphanStagingInRootWithBudget(rootHandle, root, "", forceAllInactive, false, nil)
 +}
 +
 +func sweepOrphanStagingInRootWithMode(rootHandle *os.Root, root, excludeLaunch string, forceAllInactive, canBlockReviewMu bool) int {
++	return sweepOrphanStagingInRootWithBudget(rootHandle, root, excludeLaunch, forceAllInactive, canBlockReviewMu, nil)
++}
++
++func sweepOrphanStagingInRootWithBudget(rootHandle *os.Root, root, excludeLaunch string, forceAllInactive, canBlockReviewMu bool, inspectBudget *int) int {
 +	if rootHandle == nil {
++		return 0
++	}
++	if inspectBudget != nil && *inspectBudget <= 0 {
 +		return 0
 +	}
 +	stagingRoot, stagingFI, err := openVerifiedSubdir(rootHandle, ".staging")
@@ -30711,7 +30937,7 @@ index e69de29..9b026d0 100644
 +	}
 +	defer stagingRoot.Close()
 +	stagingDev, stagingIno, hasStagingID := statDevIno(stagingFI)
-+	return sweepOrphanStagingDirWithMode(rootHandle, stagingRoot, root, excludeLaunch, stagingDev, stagingIno, hasStagingID, forceAllInactive, canBlockReviewMu)
++	return sweepOrphanStagingDirWithBudget(rootHandle, stagingRoot, root, excludeLaunch, stagingDev, stagingIno, hasStagingID, forceAllInactive, canBlockReviewMu, inspectBudget)
 +}
 +
 +func ensureStagingDir(rootHandle *os.Root, root string) (*os.Root, error) {
@@ -31057,23 +31283,60 @@ index e69de29..9b026d0 100644
 +)
 +
 +func countRootBucketEntriesStatus(rootHandle *os.Root, reviewBucket bool) (int, []string, bool, error) {
-+	entries, truncated, err := readDirCapped(rootHandle, effectiveRootDirScanLimit())
++	if rootHandle == nil {
++		return 0, nil, false, ErrUnavailable
++	}
++	df, err := rootHandle.Open(".")
 +	if err != nil {
 +		return 0, nil, false, ErrUnavailable
 +	}
-+	if truncated {
-+		return 0, nil, true, ErrUnavailable
++	defer df.Close()
++
++	scanLimit := effectiveRootDirScanLimit()
++	hardScanCap := scanLimit * 16
++	if hardScanCap < 65536 {
++		hardScanCap = 65536
 +	}
-+	names := make([]string, 0, len(entries))
-+	for _, ent := range entries {
-+		name := ent.Name()
-+		if name == ".writer.lock" || name == ".staging" || name == ".staging-key" {
-+			continue
++	// Stream directory entries in fixed 256-entry chunks filtering strictly by bucket:
++	// - Formal review bucket (reviewBucket==true) ignores preflight-<UUIDv4> entries in O(1) memory
++	//   so an unexpired/unreclaimable preflight backlog cannot starve an empty formal review bucket.
++	// - Truly foreign entries exceeding scanLimit still fail closed (truncated=true) for both buckets.
++	const streamChunk = 256
++	names := make([]string, 0)
++	foreignCount := 0
++	totalScanned := 0
++	for {
++		chunk, rerr := df.Readdirnames(streamChunk)
++		for _, name := range chunk {
++			totalScanned++
++			if totalScanned > hardScanCap {
++				return 0, nil, true, ErrUnavailable
++			}
++			if name == ".writer.lock" || name == ".staging" || name == ".staging-key" {
++				continue
++			}
++			isRev := isReviewBucketName(name)
++			isPf := !isRev && sessionPattern.MatchString(name)
++			if !isRev && !isPf {
++				foreignCount++
++				if foreignCount > scanLimit {
++					return 0, nil, true, ErrUnavailable
++				}
++			}
++			if isRev != reviewBucket {
++				continue
++			}
++			if len(names) >= scanLimit {
++				return 0, nil, true, ErrUnavailable
++			}
++			names = append(names, name)
 +		}
-+		if isReviewBucketName(name) != reviewBucket {
-+			continue
++		if errors.Is(rerr, io.EOF) || len(chunk) == 0 {
++			break
 +		}
-+		names = append(names, name)
++		if rerr != nil {
++			return 0, nil, false, ErrUnavailable
++		}
 +	}
 +	return len(names), names, false, nil
 +}
@@ -31271,8 +31534,9 @@ index e69de29..9b026d0 100644
 +	var reclaimName string
 +	var releaseReclaim func()
 +	moved := false
-+	stagingQuotaMu.Lock()
-+	if qErr := ensureStagingQuotaLocked(rootHandle, stagingRoot, root); qErr == nil {
++	qMu := stagingQuotaMuFor(root)
++	qMu.Lock()
++	if qErr := ensureStagingQuotaLocked(qMu, rootHandle, stagingRoot, root, nil); qErr == nil {
 +		for i := 0; i < maxStagingCreateRetries; i++ {
 +			tok, terr := randomQuarantineToken()
 +			if terr != nil {
@@ -31295,7 +31559,7 @@ index e69de29..9b026d0 100644
 +			break
 +		}
 +	}
-+	stagingQuotaMu.Unlock()
++	qMu.Unlock()
 +	if !moved {
 +		_ = subRoot.Close()
 +		return false
@@ -31377,7 +31641,6 @@ index e69de29..9b026d0 100644
 +	if limit <= 0 {
 +		return 0, 0
 +	}
-+	sweepOrphanStagingInRoot(rootHandle, root, false)
 +	now := time.Now()
 +	retention := preflightDiskRetention
 +	if reviewBucket {
@@ -31760,11 +32023,8 @@ index e69de29..9b026d0 100644
 +	if reviewBucket {
 +		capLimit = maxReviewDiskEntries
 +	}
-+	bState := bucketStateFor(reviewBucket)
-+	bState.mu.Lock()
-+	_, statErr := rootHandle.Lstat(name)
-+	if statErr == nil {
-+		bState.mu.Unlock()
++	bState := bucketStateFor(root, reviewBucket)
++	openExisting := func() (*os.Root, os.FileInfo, bool, uint64, uint64, bool, string, error) {
 +		if !allowExisting {
 +			return nil, nil, false, 0, 0, false, "", os.ErrExist
 +		}
@@ -31778,14 +32038,37 @@ index e69de29..9b026d0 100644
 +		}
 +		return subRoot, subFI, false, 0, 0, false, "", nil
 +	}
++	bState.mu.Lock()
++	_, statErr := rootHandle.Lstat(name)
++	if statErr == nil {
++		bState.mu.Unlock()
++		return openExisting()
++	}
 +	if !os.IsNotExist(statErr) {
 +		bState.mu.Unlock()
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +	existingCount, names, truncated, countErr := countRootBucketEntriesStatus(rootHandle, reviewBucket)
++	bState.mu.Unlock()
++
 +	remInspect := maxReclaimInspectPerCall
++	sweepStagingHalfBudget := func() {
++		stagingCap := remInspect
++		if half := maxReclaimInspectPerCall / 2; half > 0 && stagingCap > half {
++			stagingCap = half
++		}
++		if stagingCap <= 0 {
++			return
++		}
++		stagingRem := stagingCap
++		sweepOrphanStagingInRootWithBudget(rootHandle, root, name, false, false, &stagingRem)
++		remInspect -= (stagingCap - stagingRem)
++		if remInspect < 0 {
++			remInspect = 0
++		}
++	}
 +	if truncated {
-+		bState.mu.Unlock()
++		sweepStagingHalfBudget()
 +		if reclaimOversizedRootBatchWithBudget(rootHandle, root, &remInspect) == 0 {
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
@@ -31793,34 +32076,22 @@ index e69de29..9b026d0 100644
 +		_, statErr2 := rootHandle.Lstat(name)
 +		if statErr2 == nil {
 +			bState.mu.Unlock()
-+			if !allowExisting {
-+				return nil, nil, false, 0, 0, false, "", os.ErrExist
-+			}
-+			subRoot, subFI, checkErr := openVerifiedSubdir(rootHandle, name)
-+			if checkErr != nil {
-+				return nil, nil, false, 0, 0, false, "", ErrUnavailable
-+			}
-+			if err := syncPinnedDir(rootHandle, root); err != nil {
-+				_ = subRoot.Close()
-+				return nil, nil, false, 0, 0, false, "", err
-+			}
-+			return subRoot, subFI, false, 0, 0, false, "", nil
++			return openExisting()
 +		}
 +		if !os.IsNotExist(statErr2) {
 +			bState.mu.Unlock()
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
 +		existingCount, names, _, countErr = countRootBucketEntriesStatus(rootHandle, reviewBucket)
++		bState.mu.Unlock()
 +	}
 +	if countErr != nil {
-+		bState.mu.Unlock()
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +	fdNeed := 0
 +	if reviewBucket {
 +		fdBudget := int64(effectivePinnedDirFDBudget())
 +		if fdBudget <= 0 {
-+			bState.mu.Unlock()
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
 +		if cur := pinnedDirFDs.Load(); cur >= fdBudget {
@@ -31831,79 +32102,60 @@ index e69de29..9b026d0 100644
 +	if existingCount >= capLimit {
 +		diskNeed = existingCount - capLimit + 1
 +	}
-+	ranReclaim := false
 +	if (diskNeed > 0 || fdNeed > 0) && remInspect > 0 {
-+		ranReclaim = true
-+		snapshotNames := names
-+		bState.mu.Unlock()
-+		sweepOrphanStagingInRootWithMode(rootHandle, root, name, false, false)
-+		reclaimBucketSliceWithBudget(rootHandle, root, snapshotNames, reviewBucket, diskNeed, fdNeed, bState, &remInspect)
-+		bState.mu.Lock()
++		sweepStagingHalfBudget()
++		reclaimBucketSliceWithBudget(rootHandle, root, names, reviewBucket, diskNeed, fdNeed, bState, &remInspect)
 +	} else if diskNeed == 0 && fdNeed == 0 && remInspect > 0 && capLimit >= 2*maxReclaimInspectPerCall && existingCount >= capLimit-maxReclaimInspectPerCall && bState.scanMu.TryLock() {
 +		// Proactive pre-cap incremental reclaim: when approaching bucket capacity (within 64 slots
 +		// of capLimit), advance ONE bounded 64-entry rotating slice outside bState.mu so expired
 +		// entries are swept incrementally before the bucket hits cap without ever exceeding the
 +		// single-admission 64-entry inspection budget.
-+		ranReclaim = true
-+		snapshotNames := names
-+		bState.mu.Unlock()
-+		reclaimExpiredBucketEntriesWithBudget(rootHandle, root, snapshotNames, reviewBucket, 1, 0, bState, &remInspect)
++		reclaimExpiredBucketEntriesWithBudget(rootHandle, root, names, reviewBucket, 1, 0, bState, &remInspect)
 +		bState.scanMu.Unlock()
-+		bState.mu.Lock()
 +	}
-+	if ranReclaim || diskNeed > 0 || fdNeed > 0 {
++	if diskNeed > 0 || fdNeed > 0 {
++		// Fast pre-check before touching .staging so a full fresh bucket rejects immediately
++		// without creating/cleaning a temporary staging directory.
++		bState.mu.Lock()
 +		_, statErr3 := rootHandle.Lstat(name)
 +		if statErr3 == nil {
 +			bState.mu.Unlock()
-+			if !allowExisting {
-+				return nil, nil, false, 0, 0, false, "", os.ErrExist
-+			}
-+			subRoot, subFI, checkErr := openVerifiedSubdir(rootHandle, name)
-+			if checkErr != nil {
-+				return nil, nil, false, 0, 0, false, "", ErrUnavailable
-+			}
-+			if err := syncPinnedDir(rootHandle, root); err != nil {
-+				_ = subRoot.Close()
-+				return nil, nil, false, 0, 0, false, "", err
-+			}
-+			return subRoot, subFI, false, 0, 0, false, "", nil
++			return openExisting()
 +		}
 +		if !os.IsNotExist(statErr3) {
 +			bState.mu.Unlock()
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
-+		existingCount2, _, truncated2, countErr2 := countRootBucketEntriesStatus(rootHandle, reviewBucket)
-+		if truncated2 || countErr2 != nil || existingCount2 >= capLimit {
-+			bState.mu.Unlock()
++		existingCountPre, _, truncatedPre, countErrPre := countRootBucketEntriesStatus(rootHandle, reviewBucket)
++		bState.mu.Unlock()
++		if truncatedPre || countErrPre != nil || existingCountPre >= capLimit {
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
 +		if reviewBucket && pinnedDirFDs.Load() >= int64(effectivePinnedDirFDBudget()) {
-+			bState.mu.Unlock()
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
 +	}
++
++	// Build and fsync the staged directory + producer.json completely OUTSIDE bState.mu so slow
++	// disk I/O or staging orphan sweeps never block concurrent bucket admissions.
 +	stagingRoot, err := ensureStagingDir(rootHandle, root)
 +	if err != nil {
-+		bState.mu.Unlock()
 +		return nil, nil, false, 0, 0, false, "", err
 +	}
 +	defer stagingRoot.Close()
 +	rootDirFD, _, _, _, err := openPinnedDirFD(rootHandle)
 +	if err != nil {
-+		bState.mu.Unlock()
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +	defer rootDirFD.Close()
 +	stagingDirFD, _, _, _, err := openPinnedDirFD(stagingRoot)
 +	if err != nil {
-+		bState.mu.Unlock()
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +	defer stagingDirFD.Close()
 +
-+	stageDirName, stageSubRoot, releaseStageDir, err := createStagingDir(rootHandle, stagingRoot, root)
++	stageDirName, stageSubRoot, releaseStageDir, err := createStagingDirWithBudget(rootHandle, stagingRoot, root, &remInspect)
 +	if err != nil {
-+		bState.mu.Unlock()
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +	defer releaseStageDir()
@@ -31911,7 +32163,6 @@ index e69de29..9b026d0 100644
 +	if err != nil {
 +		_ = stageSubRoot.Close()
 +		_ = stagingRoot.Remove(stageDirName)
-+		bState.mu.Unlock()
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +	subFI, statSubErr := stageSubFD.Stat()
@@ -31919,7 +32170,6 @@ index e69de29..9b026d0 100644
 +		_ = stageSubFD.Close()
 +		_ = stageSubRoot.Close()
 +		_ = stagingRoot.Remove(stageDirName)
-+		bState.mu.Unlock()
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +
@@ -31928,7 +32178,6 @@ index e69de29..9b026d0 100644
 +		_ = stageSubFD.Close()
 +		_ = stageSubRoot.Close()
 +		_ = stagingRoot.Remove(stageDirName)
-+		bState.mu.Unlock()
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +	mfi, mStatErr := mf.Stat()
@@ -31940,7 +32189,6 @@ index e69de29..9b026d0 100644
 +		_ = stageSubFD.Close()
 +		_ = stageSubRoot.Close()
 +		_ = stagingRoot.Remove(stageDirName)
-+		bState.mu.Unlock()
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +	mDev, mIno, hasMID := statDevIno(mfi)
@@ -31950,8 +32198,34 @@ index e69de29..9b026d0 100644
 +		removeVerifiedMarkerInSubdir(stageSubRoot, mDev, mIno, hasMID, mSHA)
 +		_ = stageSubRoot.Close()
 +		_ = stagingRoot.Remove(stageDirName)
-+		bState.mu.Unlock()
 +		return nil, nil, false, 0, 0, false, "", err
++	}
++
++	cleanupStage := func() {
++		removeVerifiedMarkerInSubdir(stageSubRoot, mDev, mIno, hasMID, mSHA)
++		_ = stageSubRoot.Close()
++		_ = stagingRoot.Remove(stageDirName)
++	}
++	// Narrow critical section under per-root bState.mu: atomically re-verify quota + name absence
++	// and publish via renameatNoReplacePinned with zero fsyncs inside the lock.
++	bState.mu.Lock()
++	_, statErrFinal := rootHandle.Lstat(name)
++	if statErrFinal == nil {
++		bState.mu.Unlock()
++		cleanupStage()
++		return openExisting()
++	}
++	if !os.IsNotExist(statErrFinal) {
++		bState.mu.Unlock()
++		cleanupStage()
++		return nil, nil, false, 0, 0, false, "", ErrUnavailable
++	}
++	existingCount2, _, truncated2, countErr2 := countRootBucketEntriesStatus(rootHandle, reviewBucket)
++	if truncated2 || countErr2 != nil || existingCount2 >= capLimit ||
++		(reviewBucket && pinnedDirFDs.Load() >= int64(effectivePinnedDirFDBudget())) {
++		bState.mu.Unlock()
++		cleanupStage()
++		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +	pubErr := renameatNoReplacePinned(stagingDirFD, stageDirName, rootDirFD, name)
 +	bState.mu.Unlock()
@@ -34391,10 +34665,10 @@ index e69de29..9b026d0 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..87c7824 100644
+index e69de29..5bf100d 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,29699 @@
+@@ -0,0 +1,29960 @@
 +package preflightreceipt
 +
 +import (
@@ -52761,25 +53035,25 @@ index e69de29..87c7824 100644
 +		_ = os.Chtimes(dir, ancient, ancient)
 +	}
 +
-+	// Empty formal review bucket recovers via bounded incremental reclaim (max 64 per call -> succeeds within 3 calls).
++	// Empty formal review bucket succeeds on attempt 1 even when 80 preflight dirs exceed maxRootDirScanEntries=6!
 +	revLaunch := "review-e9030303-2222-4333-8444-555555559901"
-+	var res *ReviewReservation
-+	var rerr error
-+	for attempt := 0; attempt < 4; attempt++ {
-+		res, rerr = ReserveReview(rootOver, revLaunch)
-+		if rerr == nil {
-+			break
-+		}
-+	}
++	res, rerr := ReserveReview(rootOver, revLaunch)
 +	if rerr != nil || res == nil {
-+		t.Fatalf("ReserveReview on oversized legacy preflight root failed after bounded drain retries: %v", rerr)
++		t.Fatalf("ReserveReview on oversized legacy preflight root failed on attempt 1: %v", rerr)
 +	}
 +	res.Release()
 +
-+	// New preflight session also succeeds after draining below preflight cap.
++	// New preflight session recovers cleanly via bounded 64-entry drain retries (80 expired -> <= 3 retries).
 +	pfSess := "preflight-e9030303-2222-4333-8444-555555559902"
-+	if err := reservePrivateDir(filepath.Join(rootOver, pfSess), false); err != nil {
-+		t.Fatalf("preflight reservePrivateDir after legacy drain failed: %v", err)
++	var pfErr error
++	for attempt := 0; attempt < 4; attempt++ {
++		pfErr = reservePrivateDir(filepath.Join(rootOver, pfSess), false)
++		if pfErr == nil {
++			break
++		}
++	}
++	if pfErr != nil {
++		t.Fatalf("preflight reservePrivateDir after bounded legacy drain retries failed: %v", pfErr)
 +	}
 +
 +	// Oversized root filled with foreign dirs MUST fail closed and preserve every foreign dir untouched.
@@ -63004,10 +63278,11 @@ index e69de29..87c7824 100644
 +			}
 +		}
 +
-+		// Reset review bucket cursor to 0; 3 normal pre-cap admissions advance cursor 0->64->128->reclaim 130!
-+		reviewBucketState.scanMu.Lock()
-+		reviewBucketState.cursor = 0
-+		reviewBucketState.scanMu.Unlock()
++		// Reset per-root review bucket cursor to 0; 3 normal pre-cap admissions advance cursor 0->64->128->reclaim 130!
++		capState := bucketStateFor(capRoot, true)
++		capState.scanMu.Lock()
++		capState.cursor = 0
++		capState.scanMu.Unlock()
 +
 +		for step := 0; step < 3; step++ {
 +			newLaunch := fmt.Sprintf("review-e2268888-2222-4333-8444-5555555599%02d", step)
@@ -63016,9 +63291,9 @@ index e69de29..87c7824 100644
 +				t.Fatalf("proactive step %d ReserveReview failed: res=%v err=%v", step, res, err)
 +			}
 +			res.Release()
-+			reviewBucketState.scanMu.Lock()
-+			cur := reviewBucketState.cursor
-+			reviewBucketState.scanMu.Unlock()
++			capState.scanMu.Lock()
++			cur := capState.cursor
++			capState.scanMu.Unlock()
 +			if step == 0 && cur != maxReclaimInspectPerCall {
 +				t.Fatalf("proactive step 0 advanced cursor to %d, want %d (single 64-entry slice)", cur, maxReclaimInspectPerCall)
 +			}
@@ -63039,25 +63314,26 @@ index e69de29..87c7824 100644
 +				t.Fatal(err)
 +			}
 +		}
-+		reviewBucketState.scanMu.Lock()
-+		reviewBucketState.cursor = 0
-+		reviewBucketState.scanMu.Unlock()
++		freshState := bucketStateFor(freshRoot, true)
++		freshState.scanMu.Lock()
++		freshState.cursor = 0
++		freshState.scanMu.Unlock()
 +
 +		if _, err := ReserveReview(freshRoot, "review-e2267777-2222-4333-8444-555555559901"); !errors.Is(err, ErrUnavailable) {
 +			t.Fatalf("full fresh bucket call 1 err = %v, want ErrUnavailable", err)
 +		}
-+		reviewBucketState.scanMu.Lock()
-+		c1 := reviewBucketState.cursor
-+		reviewBucketState.scanMu.Unlock()
++		freshState.scanMu.Lock()
++		c1 := freshState.cursor
++		freshState.scanMu.Unlock()
 +		if c1 != maxReclaimInspectPerCall {
 +			t.Fatalf("full fresh bucket call 1 cursor = %d, want %d (must NOT scan full bucket)", c1, maxReclaimInspectPerCall)
 +		}
 +		if _, err := ReserveReview(freshRoot, "review-e2267777-2222-4333-8444-555555559902"); !errors.Is(err, ErrUnavailable) {
 +			t.Fatalf("full fresh bucket call 2 err = %v, want ErrUnavailable", err)
 +		}
-+		reviewBucketState.scanMu.Lock()
-+		c2 := reviewBucketState.cursor
-+		reviewBucketState.scanMu.Unlock()
++		freshState.scanMu.Lock()
++		c2 := freshState.cursor
++		freshState.scanMu.Unlock()
 +		if c2 != 2*maxReclaimInspectPerCall {
 +			t.Fatalf("full fresh bucket call 2 cursor = %d, want %d (rotating cursor resumes)", c2, 2*maxReclaimInspectPerCall)
 +		}
@@ -63999,14 +64275,25 @@ index e69de29..87c7824 100644
 +			t.Fatal("timed out waiting for slow oversized root reclaim to enter syncDirFn")
 +		}
 +
-+		// Healthy root reservation MUST complete promptly while slowRoot reclaim is blocked in syncDirFn!
++		// Healthy root reservation (actual Collector.Start creating <healthyRoot>/<sess>/producer.json)
++		// MUST complete promptly on disk BEFORE slowRoot's syncDirFn is released!
++		healthySess := "preflight-e2310004-2222-4333-8444-555555550001"
 +		healthyDone := make(chan error, 1)
 +		go func() {
-+			_, colH, berr := Begin(context.Background(), healthyRoot, "preflight-e2310004-2222-4333-8444-555555550001")
-+			if colH != nil {
-+				colH.Complete(false)
++			ctxH, colH, berr := Begin(context.Background(), healthyRoot, healthySess)
++			if berr != nil {
++				healthyDone <- berr
++				return
 +			}
-+			healthyDone <- berr
++			_, exH, serr := colH.Start(ctxH, "kimi", "kimi-k3.1-pro")
++			if serr != nil {
++				colH.Complete(false)
++				healthyDone <- serr
++				return
++			}
++			exH.End()
++			colH.Complete(false)
++			healthyDone <- nil
 +		}()
 +		select {
 +		case berr := <-healthyDone:
@@ -64014,13 +64301,19 @@ index e69de29..87c7824 100644
 +				close(releaseSlowSync)
 +				<-reclaimDone
 +				syncDirFn = oldSync
-+				t.Fatalf("healthy root Begin failed while oversized root reclaim stalled: %v", berr)
++				t.Fatalf("healthy root Begin+Start failed while oversized root reclaim stalled: %v", berr)
++			}
++			if _, statErr := os.Stat(filepath.Join(healthyRoot, healthySess, "producer.json")); statErr != nil {
++				close(releaseSlowSync)
++				<-reclaimDone
++				syncDirFn = oldSync
++				t.Fatalf("healthy root producer.json not created before releasing slow root: %v", statErr)
 +			}
 +		case <-time.After(1 * time.Second):
 +			close(releaseSlowSync)
 +			<-reclaimDone
 +			syncDirFn = oldSync
-+			t.Fatal("healthy root Begin stalled behind oversized root reclaim (bucket admission lock held!)")
++			t.Fatal("healthy root Begin+Start stalled behind oversized root reclaim (bucket admission lock held!)")
 +		}
 +		close(releaseSlowSync)
 +		<-reclaimDone
@@ -64071,9 +64364,10 @@ index e69de29..87c7824 100644
 +		}
 +		defer lease.Close()
 +
-+		reviewBucketState.scanMu.Lock()
-+		reviewBucketState.cursor = 0
-+		reviewBucketState.scanMu.Unlock()
++		rootState := bucketStateFor(root, true)
++		rootState.scanMu.Lock()
++		rootState.cursor = 0
++		rootState.scanMu.Unlock()
 +
 +		budget := maxReclaimInspectPerCall
 +		d, f := reclaimExpiredReviewBindingsForSealWithBudget(lease, root, "review-e2310009-2222-4333-8444-555555550001", true, true, &budget)
@@ -64083,9 +64377,9 @@ index e69de29..87c7824 100644
 +		if budget != 0 {
 +			t.Fatalf("remaining seal budget = %d, want 0", budget)
 +		}
-+		reviewBucketState.scanMu.Lock()
-+		curAfter := reviewBucketState.cursor
-+		reviewBucketState.scanMu.Unlock()
++		rootState.scanMu.Lock()
++		curAfter := rootState.cursor
++		rootState.scanMu.Unlock()
 +		// Pass 1 scanned all 64 bindingNames (wrapping cursor back to 0) and exhausted the shared
 +		// 64-entry budget; pass 2 on the 128 filtered dirs MUST NOT run (if it had run, cursor
 +		// would have advanced to 64!).
@@ -64093,6 +64387,247 @@ index e69de29..87c7824 100644
 +			t.Fatalf("seal pass 2 unexpectedly ran after pass 1 exhausted shared 64-entry budget: cursor=%d, want 0", curAfter)
 +		}
 +	}
++}
++
++func TestR232IndependentFormalBucketStartupHygieneCrossRootIsolationAndUnifiedStagingBudget(t *testing.T) {
++	// 1. Astra R195 P1: Formal review bucket MUST independently count its own quota and admit
++	//    a new launch on attempt 1 even when the preflight bucket overflows effectiveRootDirScanLimit
++	//    with unexpired AND legacy unmarked (unreclaimable) preflight-<UUIDv4> directories.
++	t.Run("independent-formal-bucket", func(t *testing.T) {
++		oldRootLimit := maxRootDirScanEntries
++		oldPfCap := maxPreflightDiskEntries
++		oldRevCap := maxReviewDiskEntries
++		maxRootDirScanEntries = 6
++		maxPreflightDiskEntries = 4
++		maxReviewDiskEntries = 4
++		defer func() {
++			maxRootDirScanEntries = oldRootLimit
++			maxPreflightDiskEntries = oldPfCap
++			maxReviewDiskEntries = oldRevCap
++		}()
++
++		root := filepath.Join(t.TempDir(), "receipts-r232-independent-formal")
++		if err := ensurePrivateRoot(root); err != nil {
++			t.Fatal(err)
++		}
++		for i := 0; i < 80; i++ {
++			sess := fmt.Sprintf("preflight-e2320001-2222-4333-8444-55555555%04d", i)
++			if err := os.Mkdir(filepath.Join(root, sess), 0700); err != nil {
++				t.Fatal(err)
++			}
++		}
++		res, err := ReserveReview(root, "review-e2320001-2222-4333-8444-555555559901")
++		if err != nil || res == nil {
++			t.Fatalf("ReserveReview blocked by unexpired/unmarked preflight backlog: res=%v err=%v", res, err)
++		}
++		res.Release()
++		// All 80 unmarked preflight dirs MUST remain untouched (never auto-deleted).
++		for i := 0; i < 80; i++ {
++			sess := fmt.Sprintf("preflight-e2320001-2222-4333-8444-55555555%04d", i)
++			if _, serr := os.Stat(filepath.Join(root, sess)); serr != nil {
++				t.Fatalf("unmarked preflight dir %s was unexpectedly modified/deleted: %v", sess, serr)
++			}
++		}
++	})
++
++	// 2. Sol R195 P2 #1: ValidateConfiguredRoot MUST fail fast at startup (without deleting anything)
++	//    when an existing root contains (a) a legacy unmarked empty preflight-<UUIDv4> dir,
++	//    (b) a foreign entry, or (c) an already-full bucket, while accepting a valid existing root.
++	t.Run("startup-hygiene", func(t *testing.T) {
++		// (a) Unmarked legacy empty preflight dir rejected at startup and preserved untouched.
++		legacyRoot := filepath.Join(t.TempDir(), "receipts-r232-legacy-unmarked")
++		if err := ensurePrivateRoot(legacyRoot); err != nil {
++			t.Fatal(err)
++		}
++		legacyDir := filepath.Join(legacyRoot, "preflight-e2320002-2222-4333-8444-555555550001")
++		if err := os.Mkdir(legacyDir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := ValidateConfiguredRoot(legacyRoot); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("ValidateConfiguredRoot(unmarked legacy dir) = %v, want ErrUnavailable", err)
++		}
++		if _, serr := os.Stat(legacyDir); serr != nil {
++			t.Fatalf("ValidateConfiguredRoot deleted legacy dir: %v", serr)
++		}
++
++		// (b) Foreign entry rejected at startup and preserved untouched.
++		foreignRoot := filepath.Join(t.TempDir(), "receipts-r232-foreign")
++		if err := ensurePrivateRoot(foreignRoot); err != nil {
++			t.Fatal(err)
++		}
++		foreignFile := filepath.Join(foreignRoot, "notes.txt")
++		if err := os.WriteFile(foreignFile, []byte("keep"), 0600); err != nil {
++			t.Fatal(err)
++		}
++		if err := ValidateConfiguredRoot(foreignRoot); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("ValidateConfiguredRoot(foreign entry) = %v, want ErrUnavailable", err)
++		}
++		if _, serr := os.Stat(foreignFile); serr != nil {
++			t.Fatalf("ValidateConfiguredRoot deleted foreign file: %v", serr)
++		}
++
++		// (c) Valid existing root with a valid producer-marked review dir PASSES startup validation.
++		validRoot := filepath.Join(t.TempDir(), "receipts-r232-valid-existing")
++		resOK, err := ReserveReview(validRoot, "review-e2320002-2222-4333-8444-555555550002")
++		if err != nil {
++			t.Fatalf("ReserveReview validRoot: %v", err)
++		}
++		resOK.Release()
++		if err := ValidateConfiguredRoot(validRoot); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(valid existing root) = %v, want nil", err)
++		}
++	})
++
++	// 3. Sol R195 P2 #2: Per-root bucket locks & staging prep outside bState.mu: a stalled fsync
++	//    inside reserveStagedSubdirWithMarker on slowRoot MUST NOT stall concurrent preflight
++	//    Collector.Start on healthyRoot (which creates producer.json before slowRoot unblocks).
++	t.Run("cross-root-isolation", func(t *testing.T) {
++		slowRoot := filepath.Join(t.TempDir(), "receipts-r232-slow-reserve")
++		healthyRoot := filepath.Join(t.TempDir(), "receipts-r232-healthy-reserve")
++		if err := ensurePrivateRoot(slowRoot); err != nil {
++			t.Fatal(err)
++		}
++		if err := ensurePrivateRoot(healthyRoot); err != nil {
++			t.Fatal(err)
++		}
++		enteredSlow := make(chan struct{}, 1)
++		releaseSlow := make(chan struct{})
++		var blocked atomic.Bool
++		oldSync := syncDirFn
++		syncDirFn = func(path string) error {
++			if strings.Contains(path, slowRoot) && strings.Contains(path, ".staging") && blocked.CompareAndSwap(false, true) {
++				enteredSlow <- struct{}{}
++				<-releaseSlow
++			}
++			if oldSync != nil {
++				return oldSync(path)
++			}
++			return nil
++		}
++		slowSess := "preflight-e2320003-2222-4333-8444-555555550001"
++		slowDone := make(chan error, 1)
++		go func() {
++			ctxS, colS, berr := Begin(context.Background(), slowRoot, slowSess)
++			if berr != nil {
++				slowDone <- berr
++				return
++			}
++			_, exS, serr := colS.Start(ctxS, "kimi", "kimi-k3.1-pro")
++			if serr != nil {
++				colS.Complete(false)
++				slowDone <- serr
++				return
++			}
++			exS.End()
++			colS.Complete(false)
++			slowDone <- nil
++		}()
++		select {
++		case <-enteredSlow:
++		case <-time.After(3 * time.Second):
++			close(releaseSlow)
++			<-slowDone
++			syncDirFn = oldSync
++			t.Fatal("timed out waiting for slowRoot staging fsync")
++		}
++
++		healthySess := "preflight-e2320003-2222-4333-8444-555555550002"
++		healthyDone := make(chan error, 1)
++		go func() {
++			ctxH, colH, berr := Begin(context.Background(), healthyRoot, healthySess)
++			if berr != nil {
++				healthyDone <- berr
++				return
++			}
++			_, exH, serr := colH.Start(ctxH, "kimi", "kimi-k3.1-pro")
++			if serr != nil {
++				colH.Complete(false)
++				healthyDone <- serr
++				return
++			}
++			exH.End()
++			colH.Complete(false)
++			healthyDone <- nil
++		}()
++		select {
++		case herr := <-healthyDone:
++			if herr != nil {
++				close(releaseSlow)
++				<-slowDone
++				syncDirFn = oldSync
++				t.Fatalf("healthyRoot Begin+Start failed while slowRoot staging fsync stalled: %v", herr)
++			}
++			if _, serr := os.Stat(filepath.Join(healthyRoot, healthySess, "producer.json")); serr != nil {
++				close(releaseSlow)
++				<-slowDone
++				syncDirFn = oldSync
++				t.Fatalf("healthyRoot producer.json missing before slowRoot released: %v", serr)
++			}
++		case <-time.After(1 * time.Second):
++			close(releaseSlow)
++			<-slowDone
++			syncDirFn = oldSync
++			t.Fatal("healthyRoot Begin+Start stalled behind slowRoot staging fsync")
++		}
++		close(releaseSlow)
++		<-slowDone
++		syncDirFn = oldSync
++	})
++
++	// 4. Sol R195 P2 #3: Unified single 64-entry total budget across .staging orphan sweep AND
++	//    bucket reclaim: with 32 non-reclaimable entries in .staging and 141 fresh review dirs
++	//    at cap=141, a single ReserveReview inspects at most 32 .staging + 32 bucket = 64 total
++	//    (advancing bucket cursor by 32, NOT 64 on top of 2x64 .staging sweeps).
++	t.Run("unified-staging-bucket-budget", func(t *testing.T) {
++		oldCap := maxReviewDiskEntries
++		maxReviewDiskEntries = 141
++		defer func() { maxReviewDiskEntries = oldCap }()
++
++		root := filepath.Join(t.TempDir(), "receipts-r232-unified-staging-bucket-budget")
++		if err := ensurePrivateRoot(root); err != nil {
++			t.Fatal(err)
++		}
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			lease.Close()
++			t.Fatal(err)
++		}
++		_ = stRoot.Close()
++		lease.Close()
++
++		// Populate .staging with 32 unverified foreign entries (non-reclaimable).
++		for i := 0; i < maxReclaimInspectPerCall/2; i++ {
++			if err := os.WriteFile(filepath.Join(root, ".staging", fmt.Sprintf("keep-staging-%02d", i)), []byte("x"), 0600); err != nil {
++				t.Fatal(err)
++			}
++		}
++		// Populate review bucket to cap (141 fresh dirs).
++		for i := 0; i < 141; i++ {
++			name := fmt.Sprintf("review-e2320004-2222-4333-8444-55555555%04d", i)
++			if err := os.Mkdir(filepath.Join(root, name), 0700); err != nil {
++				t.Fatal(err)
++			}
++		}
++		bState := bucketStateFor(root, true)
++		bState.scanMu.Lock()
++		bState.cursor = 0
++		bState.scanMu.Unlock()
++
++		if _, rerr := ReserveReview(root, "review-e2320004-2222-4333-8444-555555559999"); !errors.Is(rerr, ErrUnavailable) {
++			t.Fatalf("capped ReserveReview with 32 staging entries = %v, want ErrUnavailable", rerr)
++		}
++		bState.scanMu.Lock()
++		cur := bState.cursor
++		bState.scanMu.Unlock()
++		wantBucketBudget := maxReclaimInspectPerCall - maxReclaimInspectPerCall/2
++		if cur != wantBucketBudget {
++			t.Fatalf("bucket cursor advanced by %d after 32 staging inspections, want %d (total staging+bucket MUST stay <= %d)", cur, wantBucketBudget, maxReclaimInspectPerCall)
++		}
++	})
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
