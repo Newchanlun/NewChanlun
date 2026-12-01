@@ -11,6 +11,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -494,11 +495,36 @@ CASES = [
 
 def run(script, argv, env=RUN_ENV, py=(), **kw):
     kw = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "timeout": 30, **kw}
+    timeout = kw.pop("timeout")
+    p = subprocess.Popen([sys.executable, "-I", *py, script, *argv], env=env,
+                         start_new_session=True, **kw)
     try:
-        p = subprocess.run([sys.executable, "-I", *py, script, *argv], env=env, **kw)
+        stdout, stderr = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
+        try:
+            p.terminate()
+            p.wait(timeout=1.0)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            try:
+                p.kill()
+            except OSError:
+                pass
+        try:
+            p.wait()
+        except OSError:
+            pass
+        for stream in (p.stdout, p.stderr):
+            try:
+                if stream is not None:
+                    stream.close()
+            except OSError:
+                pass
         return 124, b"", b""
-    return p.returncode, p.stdout, p.stderr
+    return p.returncode, stdout or b"", stderr or b""
 
 
 def git_fixture(tmp, name, code):
@@ -1586,19 +1612,42 @@ else:
     raise AssertionError("nonstd HEAD symlink accepted as detached HEAD")
 g["git"] = real_git
 g["os"].lstat = real_lstat
-import signal, tempfile, time
+import ctypes, fcntl, signal, subprocess, tempfile, time
+try:
+    ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)
+except Exception:
+    pass
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
 with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
+    def is_gone_or_zombie(gpid):
+        while True:
+            try:
+                wpid, _ = os.waitpid(-1, os.WNOHANG)
+                if wpid == 0:
+                    break
+            except ChildProcessError:
+                break
+        try:
+            os.kill(gpid, 0)
+        except ProcessLookupError:
+            return True
+        try:
+            status = open(f"/proc/{gpid}/status", "r", encoding="ascii", errors="ignore").read()
+        except FileNotFoundError:
+            return True
+        for line in status.splitlines():
+            if line.startswith("State:"):
+                return line.split(":", 1)[1].lstrip().startswith(("Z", "X"))
+        return False
+
     def wait_dead(pid_path, label):
         assert os.path.exists(pid_path), f"child pid file missing: {label}"
         raw_pid = open(pid_path, "r", encoding="ascii").read().strip()
         assert raw_pid.isdigit(), f"invalid child pid {raw_pid!r}: {label}"
         gpid = int(raw_pid)
         for _ in range(50):
-            try:
-                os.kill(gpid, 0)
-            except ProcessLookupError:
+            if is_gone_or_zombie(gpid):
                 return
             time.sleep(0.02)
         try:
@@ -1634,7 +1683,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             "f.flush(); f.close(); time.sleep(30)"
         )
         g["git_argv"] = lambda *a, **kw: (
-            [b"/bin/sh", b"-c", b'"$@"', b"cf-wrap",
+            [b"/bin/sh", b"-c", b'"$@"; exit $?', b"cf-wrap",
              os.fsencode(sys.executable), b"-I", b"-c", cf_hang.encode("ascii")],
             True,
         )
@@ -1658,7 +1707,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             "    sys.stderr.buffer.write(b'w'); sys.stderr.buffer.flush(); time.sleep(0.02)"
         )
         g["git_argv"] = lambda *a, **kw: (
-            [b"/bin/sh", b"-c", b'"$@"', b"cf-wrap",
+            [b"/bin/sh", b"-c", b'"$@"; exit $?', b"cf-wrap",
              os.fsencode(sys.executable), b"-I", b"-c", cf_trickle.encode("ascii")],
             True,
         )
@@ -1673,7 +1722,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             stream.close(check_eof=False)
         wait_dead(pid_cf_err, "cat-file-stderr-trickle")
 
-        # 4) CatFileStream.close(check_eof=True) must time out if proc closes pipes yet hangs before exit.
+        # 4) CatFileStream.close(check_eof=True) direct child closes pipes yet hangs before exit -> must hit proc.wait timeout.
         pid_cf_wait = os.path.join(pg_dir, "cf-wait.pid")
         cf_wait_hang = (
             f"import os, sys, time; f = open({pid_cf_wait!r}, 'w'); f.write(str(os.getpid())); "
@@ -1683,8 +1732,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             "os.close(1); os.close(2); time.sleep(30)"
         )
         g["git_argv"] = lambda *a, **kw: (
-            [b"/bin/sh", b"-c", b'"$@"', b"cf-wrap",
-             os.fsencode(sys.executable), b"-I", b"-c", cf_wait_hang.encode("ascii")],
+            [os.fsencode(sys.executable), b"-I", b"-c", cf_wait_hang.encode("ascii")],
             True,
         )
         stream = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
@@ -1694,17 +1742,100 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             try:
                 stream.close(check_eof=True)
             except m["Fault"] as f:
-                assert f.args[0] == "GIT", f"unexpected fault for cat-file close wait timeout: {f.args}"
+                assert f.args[0] == "GIT" and "\\u9000\\u51fa\\u7b49\\u5f85\\u8d85\\u65f6" in f.args[2], (
+                    f"expected proc.wait timeout fault, got: {f.args}"
+                )
             else:
                 raise AssertionError("hanging cat-file close wait did not time out")
         finally:
             stream.close(check_eof=False)
         wait_dead(pid_cf_wait, "cat-file-close-wait")
+
+        # 5) Full blocking caller stderr pipe must not block forward_stderr or CatFileStream timeout.
+        r_full, w_full = os.pipe()
+        orig_err_fd = g["ERR_FD"]
+        try:
+            fl = fcntl.fcntl(w_full, fcntl.F_GETFL)
+            fcntl.fcntl(w_full, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+            try:
+                while True:
+                    os.write(w_full, b"x" * 4096)
+            except BlockingIOError:
+                pass
+            fcntl.fcntl(w_full, fcntl.F_SETFL, fl)
+            g["ERR_FD"] = w_full
+            t0 = time.monotonic()
+            m["forward_stderr"](b"z" * 16384, deadline=t0 + 0.1)
+            assert time.monotonic() - t0 < 0.5, "forward_stderr blocked on full stderr pipe"
+            pid_cf_full = os.path.join(pg_dir, "cf-full-err.pid")
+            cf_blast = (
+                f"import os, sys, time; f = open({pid_cf_full!r}, 'w'); f.write(str(os.getpid())); "
+                "f.flush(); f.close()\\n"
+                "for _ in range(200):\\n"
+                "    sys.stderr.buffer.write(b'E' * 4096); sys.stderr.buffer.flush(); time.sleep(0.01)"
+            )
+            g["git_argv"] = lambda *a, **kw: (
+                [b"/bin/sh", b"-c", b'"$@"; exit $?', b"cf-wrap",
+                 os.fsencode(sys.executable), b"-I", b"-c", cf_blast.encode("ascii")],
+                True,
+            )
+            stream = m["CatFileStream"](gitdir, m["OBJECT_METADATA"])
+            try:
+                t1 = time.monotonic()
+                stream.query([want])
+            except m["Fault"] as f:
+                assert f.args[0] == "GIT", f"unexpected fault for full-stderr cat-file timeout: {f.args}"
+                assert time.monotonic() - t1 < 2.0, "cat-file exceeded timeout on full stderr pipe"
+            else:
+                raise AssertionError("cat-file did not time out on full stderr pipe")
+            finally:
+                stream.close(check_eof=False)
+            wait_dead(pid_cf_full, "cat-file-full-stderr")
+        finally:
+            g["ERR_FD"] = orig_err_fd
+            os.close(r_full)
+            os.close(w_full)
+
+        # 6) External SIGTERM to precheck main() must kill and reap active child process groups.
+        pid_term = os.path.join(pg_dir, "sigterm-git.pid")
+        term_child = (
+            f"import os, time; f = open({pid_term!r}, 'w'); f.write(str(os.getpid())); "
+            "f.flush(); f.close(); time.sleep(30)"
+        )
+        sh_cmd = b"\\x22$@\\x22; exit $?"
+        term_runner = (
+            "import os, runpy, sys\\n"
+            "m = runpy.run_path(sys.argv[1])\\n"
+            "g = m['main'].__globals__\\n"
+            f"g['git_argv'] = lambda *a, **kw: ([b'/bin/sh', b'-c', {sh_cmd!r}, b'git-term', "
+            f"os.fsencode(sys.executable), b'-I', b'-c', {term_child.encode('ascii')!r}], True)\\n"
+            "raise SystemExit(m['main'](sys.argv[1:]))"
+        )
+        p_term = subprocess.Popen(
+            [sys.executable, "-I", "-c", term_runner, sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        try:
+            for _ in range(100):
+                if os.path.exists(pid_term) and open(pid_term, "r", encoding="ascii").read().strip().isdigit():
+                    break
+                time.sleep(0.02)
+            assert os.path.exists(pid_term), "sigterm child pid file never created"
+            p_term.terminate()
+            term_rc = p_term.wait(timeout=3)
+            assert term_rc == -signal.SIGTERM, f"expected -SIGTERM exit, got {term_rc}"
+            wait_dead(pid_term, "sigterm-git-group")
+        finally:
+            if p_term.poll() is None:
+                p_term.kill()
+                p_term.wait()
+            p_term.stdout.close()
+            p_term.stderr.close()
     finally:
         g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
 """
-    got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink], py=("-c", case_probe), timeout=10)
-    results.append(("R57/R58/R59/R62/R63 大小写不敏感、非标准 HEAD、旧版单跳、git/cat-file 超时与进程组清理",
+    got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink], py=("-c", case_probe), timeout=15)
+    results.append(("R57/R58/R59/R62/R63/R64 大小写不敏感、非标准 HEAD、旧版单跳、满 stderr 非阻塞、SIGTERM 与进程组清理",
                     got_case[0] == 0, got_case))
     expect_green("R57 精确大小写松散引用 refs/heads/Release 正常放行",
                  run(script, [r, base, "refs/heads/Release", "proof/x"]), green)
@@ -2209,22 +2340,40 @@ MUTANTS = [
      '            os.path.isdir(os.path.join(repo_real, b"objects")):',
      '    elif os.path.isfile(os.path.join(repo_real, b"HEAD")) and os.path.isdir(os.path.join(repo_real, b"objects")):'),
     ("R43 转发 Git 标准错误改用 sys.stderr.buffer 导致断管退 120",
-     '    try:\n'
+     '        poller = select.poll()\n'
+     '        poller.register(ERR_FD, select.POLLOUT)\n'
      '        while data:\n'
-     '            data = data[os.write(ERR_FD, data):]\n'
-     '    except OSError:\n'
-     '        pass',
-     '    try:\n'
+     '            rem = limit - time.monotonic()\n'
+     '            if rem <= 0:\n'
+     '                return\n'
+     '            events = poller.poll(max(1, int(rem * 1000)))\n'
+     '            if not events or not (events[0][1] & select.POLLOUT):\n'
+     '                return\n'
+     '            written = os.write(ERR_FD, data[:4096])\n'
+     '            if written <= 0:\n'
+     '                return\n'
+     '            data = data[written:]',
      '        sys.stderr.buffer.write(data)\n'
-     '        sys.stderr.buffer.flush()\n'
-     '    except OSError:\n'
-     '        pass'),
+     '        sys.stderr.buffer.flush()'),
     ("R47 原始标准错误关闭时仍直接写 fd 2 污染复用管道",
      '    if not data or ERR_FD is None:\n'
      '        return\n'
+     '    cap = time.monotonic() + STDERR_FORWARD_TIMEOUT_SEC\n'
+     '    limit = cap if deadline is None else min(deadline, cap)\n'
      '    try:\n'
+     '        poller = select.poll()\n'
+     '        poller.register(ERR_FD, select.POLLOUT)\n'
      '        while data:\n'
-     '            data = data[os.write(ERR_FD, data):]',
+     '            rem = limit - time.monotonic()\n'
+     '            if rem <= 0:\n'
+     '                return\n'
+     '            events = poller.poll(max(1, int(rem * 1000)))\n'
+     '            if not events or not (events[0][1] & select.POLLOUT):\n'
+     '                return\n'
+     '            written = os.write(ERR_FD, data[:4096])\n'
+     '            if written <= 0:\n'
+     '                return\n'
+     '            data = data[written:]',
      '    if not data:\n'
      '        return\n'
      '    try:\n'
@@ -2235,6 +2384,7 @@ MUTANTS = [
      '                                stderr=subprocess.PIPE, start_new_session=True)\n'
      '    except OSError as e:\n'
      '        raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))\n'
+     '    ACTIVE_PROCS.add(proc)\n'
      '    try:\n'
      '        out, err = proc.communicate(input=data, timeout=GIT_TIMEOUT_SEC)\n'
      '    except subprocess.TimeoutExpired:\n'
@@ -2255,19 +2405,24 @@ MUTANTS = [
      '            except OSError:\n'
      '                pass\n'
      '        raise\n'
-     '    forward_stderr(err)',
+     '    finally:\n'
+     '        ACTIVE_PROCS.discard(proc)\n'
+     '    forward_stderr(err, deadline=deadline)',
      '        proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,\n'
      '                                stderr=subprocess.PIPE if capture_err else None, start_new_session=True)\n'
      '    except OSError as e:\n'
      '        raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))\n'
+     '    ACTIVE_PROCS.add(proc)\n'
      '    try:\n'
      '        out, err = proc.communicate(input=data, timeout=GIT_TIMEOUT_SEC)\n'
      '    except subprocess.TimeoutExpired:\n'
      '        kill_process_group(proc)\n'
      '        raise Fault("GIT", args[0], "git 执行超时")\n'
+     '    finally:\n'
+     '        ACTIVE_PROCS.discard(proc)\n'
      '    err = err or b""\n'
      '    if capture_err:\n'
-     '        forward_stderr(err)'),
+     '        forward_stderr(err, deadline=deadline)'),
     ("R43 旧版 HEAD 回退只认带空格的 ref: 漏掉无空格与制表符",
      '    if raw.startswith(b"ref:"):\n'
      '        target = raw[4:].strip()',
@@ -2403,8 +2558,18 @@ MUTANTS = [
     ("R63 CatFileStream 关闭等待 proc.wait 未设超时上限",
      '                try:\n                    rc = proc.wait(timeout=rem)\n'
      '                except subprocess.TimeoutExpired:\n'
-     '                    raise Fault("GIT", b"cat-file", "cat-file 执行超时")\n',
+     '                    raise Fault("GIT", b"cat-file", "cat-file 退出等待超时")\n',
      '                rc = proc.wait()\n'),
+    ("R64 forward_stderr 阻塞写入满管道导致超时失效",
+     '            events = poller.poll(max(1, int(rem * 1000)))\n'
+     '            if not events or not (events[0][1] & select.POLLOUT):\n'
+     '                return\n',
+     ''),
+    ("R64 main 未注册 SIGTERM 清理处理器导致外部取消时残留 Git 进程组",
+     '            if prev != signal.SIG_IGN:\n'
+     '                signal.signal(sig, _terminate_on_signal)\n'
+     '                old_handlers[sig] = prev\n',
+     '            pass\n'),
     ("R63 resolve_git_dir 仍以递归 symbolic-ref 探测仓库导致 HEAD 指向 FIFO 时阻塞",
      '    # 零输入 cat-file --batch-check 核验仓库目录与 HEAD 语法，且不递归解引用 HEAD 目标（跨 Git 2.30+ 均不触碰目标引用）。\n'
      '    git(gitdir, b"cat-file", b"--batch-check")\n',

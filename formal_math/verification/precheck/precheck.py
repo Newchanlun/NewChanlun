@@ -4,6 +4,7 @@
 import errno
 import os
 import re
+import select
 import selectors
 import signal
 import stat
@@ -122,18 +123,33 @@ OUT_FD = open_std_fd(1)
 ERR_FD = open_std_fd(2)
 
 
-def forward_stderr(data):
-    """按原始文件描述符转发 Git 诊断，不经 Python 缓冲流；原始标准错误关闭或写不出时丢弃且不改变退出码。"""
+STDERR_FORWARD_TIMEOUT_SEC = 0.05
+GIT_TIMEOUT_SEC = 30
+ACTIVE_PROCS = set()
+
+
+def forward_stderr(data, deadline=None):
+    """按原始文件描述符有界转发 Git 诊断，不改共享 fd 阻塞标志；标准错误关闭或持续不可写时丢弃且不阻塞判定。"""
     if not data or ERR_FD is None:
         return
+    cap = time.monotonic() + STDERR_FORWARD_TIMEOUT_SEC
+    limit = cap if deadline is None else min(deadline, cap)
     try:
+        poller = select.poll()
+        poller.register(ERR_FD, select.POLLOUT)
         while data:
-            data = data[os.write(ERR_FD, data):]
+            rem = limit - time.monotonic()
+            if rem <= 0:
+                return
+            events = poller.poll(max(1, int(rem * 1000)))
+            if not events or not (events[0][1] & select.POLLOUT):
+                return
+            written = os.write(ERR_FD, data[:4096])
+            if written <= 0:
+                return
+            data = data[written:]
     except OSError:
         pass
-
-
-GIT_TIMEOUT_SEC = 30
 
 
 def kill_process_group(proc):
@@ -151,14 +167,33 @@ def kill_process_group(proc):
         pass
 
 
+def cleanup_active_procs():
+    """清理并回收全部仍登记为活跃的子进程组。"""
+    for proc in list(ACTIVE_PROCS):
+        kill_process_group(proc)
+        ACTIVE_PROCS.discard(proc)
+
+
+def _terminate_on_signal(signum, _frame):
+    cleanup_active_procs()
+    signal.signal(signum, signal.SIG_DFL)
+    try:
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, {signum})
+    except (AttributeError, OSError):
+        pass
+    os.kill(os.getpid(), signum)
+
+
 def git(gitdir, *args, ok=(0,), data=b"", capture_err=False):
     """git 的标准错误统一经管道捕获并以原始 fd 转发，避免断管时普通警告触发 SIGPIPE 改变退出码；单次调用设超时并按进程组清理。"""
     argv, limited = git_argv(gitdir, *args, ok=ok)
+    deadline = time.monotonic() + GIT_TIMEOUT_SEC
     try:
         proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, start_new_session=True)
     except OSError as e:
         raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
+    ACTIVE_PROCS.add(proc)
     try:
         out, err = proc.communicate(input=data, timeout=GIT_TIMEOUT_SEC)
     except subprocess.TimeoutExpired:
@@ -179,7 +214,9 @@ def git(gitdir, *args, ok=(0,), data=b"", capture_err=False):
             except OSError:
                 pass
         raise
-    forward_stderr(err)
+    finally:
+        ACTIVE_PROCS.discard(proc)
+    forward_stderr(err, deadline=deadline)
     if limited and proc.returncode == 1:
         raise Fault("GIT", args[0], "Git 或 prlimit 退出 1")
     rc = 1 if limited and 1 in ok and proc.returncode == 42 else proc.returncode
@@ -614,6 +651,7 @@ class CatFileStream:
                                         start_new_session=True)
             except OSError as e:
                 raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
+            ACTIVE_PROCS.add(proc)
             try:
                 out_fd, err_fd = proc.stdout.fileno(), proc.stderr.fileno()
                 sel = selectors.DefaultSelector()
@@ -621,6 +659,7 @@ class CatFileStream:
                 sel.register(err_fd, selectors.EVENT_READ, "err")
             except BaseException:
                 kill_process_group(proc)
+                ACTIVE_PROCS.discard(proc)
                 for stream in (proc.stdin, proc.stdout, proc.stderr):
                     try:
                         stream.close()
@@ -643,7 +682,7 @@ class CatFileStream:
             if not chunk:
                 self.sel.unregister(self.err_fd)
             else:
-                forward_stderr(chunk)
+                forward_stderr(chunk, deadline=deadline)
 
     def _step(self, deadline):
         rem = deadline - time.monotonic()
@@ -657,7 +696,7 @@ class CatFileStream:
             if not chunk:
                 self.sel.unregister(key.fd)
             elif key.data == "err":
-                forward_stderr(chunk)
+                forward_stderr(chunk, deadline=deadline)
             else:
                 self.buf.extend(chunk)
 
@@ -751,11 +790,11 @@ class CatFileStream:
                 proc.stderr.close()
                 rem = deadline - time.monotonic()
                 if rem <= 0:
-                    raise Fault("GIT", b"cat-file", "cat-file 执行超时")
+                    raise Fault("GIT", b"cat-file", "cat-file 退出等待超时")
                 try:
                     rc = proc.wait(timeout=rem)
                 except subprocess.TimeoutExpired:
-                    raise Fault("GIT", b"cat-file", "cat-file 执行超时")
+                    raise Fault("GIT", b"cat-file", "cat-file 退出等待超时")
                 clean = True
                 if rc != 0:
                     raise Fault("GIT", b"cat-file", "git 退出 %d" % rc)
@@ -779,6 +818,7 @@ class CatFileStream:
                     pass
             if not clean or proc.poll() is None:
                 kill_process_group(proc)
+            ACTIVE_PROCS.discard(proc)
 
 
 def check_commits(repo, oids, *, bad_kind="GIT", reader=None):
@@ -1165,17 +1205,36 @@ def emit(fd, kind, code, obj, msg):
 def main(argv):
     global OUT_FD, ERR_FD
     OUT_FD, ERR_FD = open_std_fd(1), open_std_fd(2)
+    old_handlers = {}
+    for sig in (signal.SIGTERM, signal.SIGINT, getattr(signal, "SIGHUP", None)):
+        if sig is None:
+            continue
+        try:
+            prev = signal.getsignal(sig)
+            if prev != signal.SIG_IGN:
+                signal.signal(sig, _terminate_on_signal)
+                old_handlers[sig] = prev
+        except (OSError, ValueError):
+            pass
     args = [os.fsencode(a) for a in argv[1:]]
     approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)
     reds, fault, head, role = set(), None, b"", None
     try:
-        if len(args) != 4 or any(not a or a.startswith(b"-") for a in args[:3]) or args[3].startswith(b"-"):
-            raise Fault("USAGE", b"-", "用法：[%s] <仓库> <基线> <被审> <分支名>" % FLAG.decode())
-        head, role = check(*args, approved, lambda code, obj, msg: reds.add((code, obj, msg)))
-    except Fault as f:
-        fault = f.args
-    except Exception as e:  # 意外一律归入无法判定，不落成 1
-        fault = ("INTERNAL", b"-", type(e).__name__)
+        try:
+            if len(args) != 4 or any(not a or a.startswith(b"-") for a in args[:3]) or args[3].startswith(b"-"):
+                raise Fault("USAGE", b"-", "用法：[%s] <仓库> <基线> <被审> <分支名>" % FLAG.decode())
+            head, role = check(*args, approved, lambda code, obj, msg: reds.add((code, obj, msg)))
+        except Fault as f:
+            fault = f.args
+        except Exception as e:  # 意外一律归入无法判定，不落成 1
+            fault = ("INTERNAL", b"-", type(e).__name__)
+    finally:
+        cleanup_active_procs()
+        for sig, prev in old_handlers.items():
+            try:
+                signal.signal(sig, prev)
+            except (OSError, ValueError):
+                pass
     for code, obj, msg in sorted(reds):
         emit(OUT_FD, b"RED", code, obj, msg)
     if fault is None and not reds:
