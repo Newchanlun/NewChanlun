@@ -819,7 +819,7 @@ if args[:1] == ["symbolic-ref"] and "--no-recurse" in args:
 args = argv[:]
 while args and args[0] in ("-c", "-C", "--git-dir"):
     args = args[2:]
-if args[:1] == ["show-ref"]:
+if args[:1] in (["show-ref"], ["hash-object"], ["cat-file"], ["symbolic-ref"]):
     sys.stderr.write("warning: core.fsyncObjectFiles is deprecated; use core.fsync instead\\n")
     sys.stderr.flush()
 """)
@@ -1329,6 +1329,13 @@ assert peak < 65536, f"peak={peak}"
     os.close(wr)
     results.append(("R43 show-ref 故障遇标准错误管道断开仍保持退出码 2（不落成 120）",
                     got[0] == 2 and not got[1], got))
+    rd, wr = os.pipe()
+    os.close(rd)
+    got = run(script, [repo.warn_config_repo, base, green, "proof/x"], env=repo.warn_show_ref,
+              stdout=subprocess.PIPE, stderr=wr)
+    os.close(wr)
+    results.append(("R46 绿例遇标准错误管道断开且 Git 输出警告时仍返回退出码 0 与绿行",
+                    got[0] == 0 and got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode(), got))
     close_stdout = "import os, sys; os.close(1); os.execv(sys.argv[1], sys.argv[1:])"
     got = subprocess.run([sys.executable, "-I", "-c", close_stdout,
                           sys.executable, "-I", script, r, base, green, "proof/x"], env=RUN_ENV,
@@ -1515,6 +1522,7 @@ MUTANTS = [
     ("R34 批量 cat-file 先写完再读导致管道背压死锁",
      "        for oid in oids:\n"
      "            # 逐条写入单条 OID 并立即排空对应响应，避免小管道缓冲下与子进程互相阻塞。\n"
+     "            self._drain_stderr()\n"
      "            try:\n"
      "                proc.stdin.write(oid + b\"\\n\")\n"
      "                proc.stdin.flush()\n"
@@ -1632,12 +1640,26 @@ MUTANTS = [
      '    elif (os.path.isfile(os.path.join(repo_real, b"HEAD")) or os.path.islink(os.path.join(repo_real, b"HEAD"))) and \\\n'
      '            os.path.isdir(os.path.join(repo_real, b"objects")):',
      '    elif os.path.isfile(os.path.join(repo_real, b"HEAD")) and os.path.isdir(os.path.join(repo_real, b"objects")):'),
-    ("R43 转发 show-ref 标准错误改用 sys.stderr.buffer 导致断管退 120",
-     '                        pending = err\n'
-     '                        while pending:\n'
-     '                            pending = pending[os.write(2, pending):]',
-     '                        sys.stderr.buffer.write(err)\n'
-     '                        sys.stderr.buffer.flush()'),
+    ("R43 转发 Git 标准错误改用 sys.stderr.buffer 导致断管退 120",
+     '    try:\n'
+     '        while data:\n'
+     '            data = data[os.write(2, data):]\n'
+     '    except OSError:\n'
+     '        pass',
+     '    try:\n'
+     '        sys.stderr.buffer.write(data)\n'
+     '        sys.stderr.buffer.flush()\n'
+     '    except OSError:\n'
+     '        pass'),
+    ("R46 Git 子进程直接继承标准错误导致断管时普通警告误退 2",
+     '            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)\n'
+     '            out, err = p.stdout, p.stderr\n'
+     '            forward_stderr(err)',
+     '            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE,\n'
+     '                               stderr=subprocess.PIPE if capture_err else None)\n'
+     '            out, err = p.stdout, (p.stderr or b"")\n'
+     '            if capture_err:\n'
+     '                forward_stderr(err)'),
     ("R43 旧版 HEAD 回退只认带空格的 ref: 漏掉无空格与制表符",
      '    if len(raw) <= 65536 and raw.startswith(b"ref:"):\n'
      '        return raw[4:].strip()',

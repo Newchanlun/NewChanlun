@@ -149,7 +149,7 @@ python3 -I precheck.py [--trusted-change-approved] <仓库> <基线提交> <被�
 
 - 垃圾声明签署表当前在 `formal_math/verification/garbage-signoffs.yaml`。若迁到 `formal_math/` 顶层预留的同名位置，分别用获放行的 `infra` 和 `decl` 两步处理，或记账放行。
 - `formal_math/.gitignore` 不合形状规则。它只影响未跟踪文件，对按提交审的门禁没有作用，落地时已删除，仓库根 `.gitignore` 用 `/formal_math/.lake` 同时忽略目录和符号链接；受信文件清单中的兼容项可在后续移除。
-- 门禁目录里旧门 1、门 2 的 16 个 Lake 配置名夹具：旧门 1、门 2 在第四片随旧门禁一并删除；若届时仍需配置类夹具，改为在自测里现造，不入库。
+- 历史试跑记录中的旧门 1、门 2 的 16 个 Lake 配置名夹具已在本基线之前随旧门禁清理，不再存在于仓库；后续若需配置类夹具，在自测里现造，不入库。
 - 审计程序包落地时只能用 `verification/auditor/` 下那三个逐字写死的配置路径。
 - `formal_math/Chan/Smoke.lean` 及 `Chan/` 根下的其它文件不属于任何角色，改它们在任何角色下都是 `PATH_SCOPE`（旧表同样如此）。
 - 放行开关的载体与发布通道。

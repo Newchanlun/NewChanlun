@@ -4,6 +4,7 @@
 import os
 import re
 import resource
+import selectors
 import subprocess
 import sys
 from collections import deque
@@ -100,30 +101,47 @@ def git_argv(gitdir, *args, ok=(0,)):
     return argv, limited
 
 
+def forward_stderr(data):
+    """按原始文件描述符转发 Git 诊断，不经 Python 缓冲流；标准错误写不出时丢弃且不改变退出码。"""
+    if not data:
+        return
+    try:
+        while data:
+            data = data[os.write(2, data):]
+    except OSError:
+        pass
+
+
 def git(gitdir, *args, ok=(0,), data=b"", prefix=None, capture_err=False):
-    """git 的标准错误原样透传；退出码不在 ok 内即运行故障。"""
+    """git 的标准错误统一经管道捕获并以原始 fd 转发，避免断管时普通警告触发 SIGPIPE 改变退出码。"""
     argv, limited = git_argv(gitdir, *args, ok=ok)
     err = b""
     try:
         if prefix is None:
-            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE if capture_err else None)
-            out = p.stdout
-            if capture_err:
-                err = p.stderr
-                if err:
-                    try:
-                        pending = err
-                        while pending:
-                            pending = pending[os.write(2, pending):]
-                    except OSError:
-                        pass
+            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            out, err = p.stdout, p.stderr
+            forward_stderr(err)
         else:
-            # 取提交首行；余下提交内容不落入内存，只排空管道并查 Git 状态。
-            with subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as p:
-                out = p.stdout.read(prefix)
-                while p.stdout.read(65536):
-                    pass
+            # 取提交首行；并发排空标准输出与标准错误，避免管道背压或断管 SIGPIPE，且不缓存余下提交正文。
+            with subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+                chunks, got = [], 0
+                out_fd, err_fd = p.stdout.fileno(), p.stderr.fileno()
+                with selectors.DefaultSelector() as sel:
+                    sel.register(out_fd, selectors.EVENT_READ, "out")
+                    sel.register(err_fd, selectors.EVENT_READ, "err")
+                    while sel.get_map():
+                        for key, _ in sel.select():
+                            chunk = os.read(key.fd, 65536)
+                            if not chunk:
+                                sel.unregister(key.fd)
+                            elif key.data == "err":
+                                forward_stderr(chunk)
+                            elif got < prefix:
+                                take = chunk[:prefix - got]
+                                chunks.append(take)
+                                got += len(take)
+                out = b"".join(chunks)
     except OSError as e:
         raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
     if limited and p.returncode == 1:
@@ -285,31 +303,72 @@ def objects(repo, oids, sizes=None, *, want_kind=TREE, missing_kind="GIT"):
         stream.close(check_eof=False)
 
 
-def read_exact(stream, n):
-    chunks, remain = [], n
-    while remain > 0:
-        chunk = stream.read(remain)
-        if not chunk:
-            raise Fault("GIT", b"cat-file", "cat-file 输出提前结束")
-        chunks.append(chunk)
-        remain -= len(chunk)
-    return b"".join(chunks)
-
-
 class CatFileStream:
-    """复用常驻 cat-file 进程，遵守同样的离线配置与 Linux 地址空间限额。"""
+    """复用常驻 cat-file 进程，遵守同样的离线配置与 Linux 地址空间限额，并统一经管道转发标准错误。"""
 
     def __init__(self, repo, mode):
         self.repo, self.mode, self.proc = repo, mode, None
+        self.buf, self.sel, self.out_fd, self.err_fd = bytearray(), None, None, None
 
     def _start(self):
         if self.proc is None:
             argv, _ = git_argv(self.repo, b"cat-file", self.mode)
             try:
-                self.proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+                self.proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE,
+                                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             except OSError as e:
                 raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
+            self.buf = bytearray()
+            self.out_fd, self.err_fd = self.proc.stdout.fileno(), self.proc.stderr.fileno()
+            self.sel = selectors.DefaultSelector()
+            self.sel.register(self.out_fd, selectors.EVENT_READ, "out")
+            self.sel.register(self.err_fd, selectors.EVENT_READ, "err")
         return self.proc
+
+    def _drain_stderr(self):
+        if self.sel is None:
+            return
+        while self.err_fd in self.sel.get_map():
+            ready = [k for k, _ in self.sel.select(0) if k.data == "err"]
+            if not ready:
+                return
+            chunk = os.read(self.err_fd, 65536)
+            if not chunk:
+                self.sel.unregister(self.err_fd)
+            else:
+                forward_stderr(chunk)
+
+    def _step(self):
+        for key, _ in self.sel.select():
+            chunk = os.read(key.fd, 65536)
+            if not chunk:
+                self.sel.unregister(key.fd)
+            elif key.data == "err":
+                forward_stderr(chunk)
+            else:
+                self.buf.extend(chunk)
+
+    def _readline(self):
+        while True:
+            idx = self.buf.find(b"\n")
+            if idx >= 0:
+                line = bytes(self.buf[:idx + 1])
+                del self.buf[:idx + 1]
+                return line
+            if self.out_fd not in self.sel.get_map():
+                line = bytes(self.buf)
+                self.buf.clear()
+                return line
+            self._step()
+
+    def _read_exact(self, n):
+        while len(self.buf) < n:
+            if self.out_fd not in self.sel.get_map():
+                raise Fault("GIT", b"cat-file", "cat-file 输出提前结束")
+            self._step()
+        data = bytes(self.buf[:n])
+        del self.buf[:n]
+        return data
 
     def query(self, oids, sizes=None, *, want_kind=TREE, close_stdin=False, missing_kind="GIT"):
         body = sizes is not None
@@ -319,12 +378,13 @@ class CatFileStream:
         proc = self._start()
         for oid in oids:
             # 逐条写入单条 OID 并立即排空对应响应，避免小管道缓冲下与子进程互相阻塞。
+            self._drain_stderr()
             try:
                 proc.stdin.write(oid + b"\n")
                 proc.stdin.flush()
             except OSError as e:
                 raise Fault("GIT", b"cat-file", "%s: %s" % (type(e).__name__, e.strerror))
-            line = proc.stdout.readline()
+            line = self._readline()
             if not line.endswith(b"\n"):
                 raise Fault("GIT", oid, "cat-file 输出无法解读或对象缺失")
             head = line[:-1].split(b" ")
@@ -336,7 +396,7 @@ class CatFileStream:
             if body:
                 if kind != want_kind or size != sizes[oid]:
                     raise Fault("GIT", oid, "cat-file 正文与已核对的元数据不符")
-                raw = read_exact(proc.stdout, size + 1)
+                raw = self._read_exact(size + 1)
                 if raw[-1:] != b"\n":
                     raise Fault("GIT", oid, "cat-file 正文与已核对的元数据不符")
                 found[oid] = (kind, memoryview(raw)[:-1])
@@ -351,6 +411,7 @@ class CatFileStream:
 
     def close(self, *, check_eof=True):
         proc, self.proc = self.proc, None
+        sel = self.sel
         if proc is None:
             return
         try:
@@ -359,18 +420,38 @@ class CatFileStream:
             except OSError:
                 pass
             if check_eof:
-                tail = proc.stdout.read()
+                if sel is not None:
+                    while sel.get_map():
+                        self._step()
+                    sel.close()
+                    sel = self.sel = None
+                tail = bytes(self.buf)
+                self.buf.clear()
                 proc.stdout.close()
+                proc.stderr.close()
                 rc = proc.wait()
                 if rc != 0:
                     raise Fault("GIT", b"cat-file", "git 退出 %d" % rc)
                 if tail:
                     raise Fault("GIT", b"cat-file", "cat-file 输出有多余字节")
             else:
+                if sel is not None:
+                    sel.close()
+                    sel = self.sel = None
+                self.buf.clear()
                 proc.stdout.close()
+                proc.stderr.close()
                 proc.kill()
                 proc.wait()
         finally:
+            self.sel = None
+            if sel is not None:
+                sel.close()
+            for stream in (proc.stdout, proc.stderr):
+                try:
+                    stream.close()
+                except OSError:
+                    pass
             if proc.poll() is None:
                 proc.kill()
                 proc.wait()
