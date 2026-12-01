@@ -2,7 +2,8 @@
 
 沿用（不调用模型）：新登记的 run 若在同 PR 找到已发布 success、未派核实器的正式双 PASS，且 patch_id、policy_version、
 review_contract 全部相同，就在当前 head 上直接发布 success，outcome.json 的 reused_from 记录原 run 与原审结论。
-任一不同、原结论非 PASS、同一补丁出现过 BLOCK、找不到原 run，或当前 head 上已有别的 run（显式重审）时照常双审。
+同补丁只考虑最新的真实重审，不在证据失效时回退到旧 PASS。任一条件不符、同补丁出现过 BLOCK，
+或当前 head 上已有别的 run（显式重审）时照常双审。
 
 patch_id 是 merge_base..head 每个改动路径的（路径、前后 mode、前后 blob）清单的 sha256，
 即补丁内容逐字相同时才相等。不用 `git patch-id`：它忽略空白，缩进改动会被误判为同一补丁。
@@ -114,7 +115,7 @@ def _verifier_slot() -> str:
 
 
 def _worker_dispatched(worker: Path) -> bool:
-    return any((worker / name).exists() for name in _DISPATCH_MARKERS)
+    return any(os.path.lexists(worker / name) for name in _DISPATCH_MARKERS)
 
 
 def _sent_terminal_states(folder: Path) -> list[str]:
@@ -283,6 +284,36 @@ def _read(path: Path) -> dict:
     if not isinstance(value, dict):
         raise IdentityError("宿主回执不是对象")
     return value
+
+
+def _read_worker_record(path: Path) -> dict | None:
+    try:
+        return _read(path)
+    except (OSError, ValueError, IdentityError):
+        return None
+
+
+def _recorded_supervisor_pid(worker: Path, target: ReviewTarget,
+                             launch: dict | None) -> tuple[int | None, dict | None]:
+    """返回已绑定的 PID，以及用来绑定 PID 的监督记录（若来自 supervisor.json）。"""
+    process = _read_worker_record(worker / "process.json")
+    if process is not None:
+        pid = process.get("pid")
+        if (type(pid) is int and pid > 0
+                and (launch is None or "launch_id" not in process or process["launch_id"] == launch.get("launch_id"))):
+            return pid, None
+        return None, None
+
+    supervisor = _read_worker_record(worker / "supervisor.json")
+    if supervisor is None:
+        return None, None
+    pid, launch_id = supervisor.get("process_pid"), supervisor.get("launch_id")
+    if (type(pid) is not int or pid <= 0 or not isinstance(launch_id, str) or not launch_id
+            or any(supervisor.get(key) != getattr(target, key) for key in ("run_id", "pr_number", "head_sha"))
+            or (launch is not None and (launch_id != launch.get("launch_id")
+                                       or supervisor.get("model") != launch.get("model")))):
+        return None, None
+    return pid, supervisor
 
 
 @contextmanager
@@ -628,8 +659,9 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         sessions = {e.get("thread_id") for e in events if e.get("type") == "thread.started"}
         if sessions != {session}:
             return failed("stdout session 不符")
-        # #1968：两种角色共用补丁取证门，防零调用编造与外部 diff/textconv 伪造；
-        # 宿主不从截断日志和自然语言发现静态证明逐文件读取的完备性。
+        # #1968：两种角色共用取证门。只读 git diff 或 git show 须指向冻结候选并输出真实补丁行，
+        # 防零调用编造与外部 diff/textconv 伪造。不从自然语言发现静态判断涉事文件是否已读；
+        # 执行层的专用补丁读取工具见 #1971。
         if not patch_read:
             if role == "verifier":
                 return failed("核实器未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），"
@@ -691,22 +723,49 @@ class StatusPublisher:
         if any(getattr(self.target, key) != value for key, value in current.items()):
             raise Stale("PR base、head 或目标已漂移")
 
-    def _description(self, state: str, reused_from: str | None) -> str:
+    def _status_binding(self) -> str:
         target = self.target
-        description = f"run={target.run_id} b={target.base_sha[:12]} h={target.head_sha[:12]} {state}"
+        return f"run={target.run_id} b={target.base_sha[:12]} h={target.head_sha[:12]}"
+
+    def _description(self, state: str, reused_from: str | None) -> str:
+        description = f"{self._status_binding()} {state}"
         if reused_from:
-            description += f" reuse={reused_from} p={target.patch_id[7:19]}"
+            description += f" reuse={reused_from} p={self.target.patch_id[7:19]}"
         return description
+
+    def _status_matches_bot(self, status: dict) -> bool:
+        creator = status.get("creator")
+        # GitHub 按完整 SHA 列状态，条目未回传 SHA 时以查询目标为准。
+        sha = self.target.head_sha
+        return (isinstance(creator, dict) and creator.get("login") == self.gateway.bot
+                and creator.get("type") == "Bot" and status.get("sha", sha) == sha)
+
+    def probe_run_terminal(self, reused_from: str | None = None, *, any_reuse: bool = False) -> dict | None:
+        """只读核对当前生效的终态是否绑定本 run。"""
+        sha = self.target.head_sha
+        latest = latest_status(self.gateway, sha)
+        if latest is None or not self._status_matches_bot(latest):
+            return None
+        state, description = latest.get("state"), latest.get("description")
+        if not isinstance(state, str) or state not in _TERMINAL_VERDICTS or not isinstance(description, str):
+            return None
+        if any_reuse:
+            prefix = self._status_binding()
+            matches = description == prefix or description.startswith(prefix + " ")
+        else:
+            matches = description == self._description(state, reused_from)
+        return {"id": latest["id"], "sha": sha, "state": state, "description": description} if matches else None
 
     def probe_published(self, state: str, reused_from: str | None = None) -> dict | None:
         """只读核对冻结 head 上当前生效的本 run 状态。"""
+        if state in _TERMINAL_VERDICTS:
+            terminal = self.probe_run_terminal(reused_from)
+            return terminal if terminal is not None and terminal["state"] == state else None
         sha = self.target.head_sha
         description = self._description(state, reused_from)
         latest = latest_status(self.gateway, sha)
-        # 状态列表本身按完整 SHA 查询；如果响应也带 SHA，必须一致。
-        if (latest and latest.get("state") == state and latest.get("description") == description
-                and (latest.get("creator") or {}).get("login") == self.gateway.bot
-                and (latest.get("creator") or {}).get("type") == "Bot" and latest.get("sha", sha) == sha):
+        if (latest and self._status_matches_bot(latest)
+                and latest.get("state") == state and latest.get("description") == description):
             return {"id": latest["id"], "sha": sha, "state": state, "description": description}
         return None
 
@@ -716,10 +775,14 @@ class StatusPublisher:
         if len(sent) > 1:
             raise EffectPending(f"存在多个已发送终态 journal（{', '.join(sent)}），须人工对账，不发送新终态")
         publication = saved.get("publication")
-        if not sent and publication is None:
-            return None
-        state = publication.get("state") if isinstance(publication, dict) else None
         reused_from = (saved.get("reused_from") or {}).get("run_id")
+        if not sent and publication is None:
+            remote = self.probe_run_terminal(reused_from, any_reuse=True)
+            if remote is not None and (saved.get("state") not in (None, remote["state"])
+                                       or remote["description"] != self._description(remote["state"], reused_from)):
+                raise EffectPending("远端本 run 终态与 outcome 不符，须人工对账，不发送新终态")
+            return remote
+        state = publication.get("state") if isinstance(publication, dict) else None
         if sent:
             if state not in (None, sent[0]):
                 raise EffectPending("outcome.publication 与终态 journal 状态冲突，须人工对账，不发送新终态")
@@ -750,7 +813,26 @@ class StatusPublisher:
                     raise EffectPending("该 run 的状态已被覆盖，不能复用旧 done 或重写")
                 result = found
             else:
-                result = journal.converge(effect, lambda: self.probe_published(state, reused_from),
+                record = journal.load(effect)
+
+                def probe() -> dict | None:
+                    if state not in _TERMINAL_VERDICTS:
+                        return self.probe_published(state, reused_from)
+                    remote = self.probe_run_terminal(reused_from, any_reuse=True)
+                    if remote is not None:
+                        if remote["state"] != state or remote["description"] != description:
+                            raise EffectPending("远端已有本 run 的不同终态，须人工对账，不覆盖")
+                        current = journal.load(effect)
+                        if current is not None and current["state"] == "reconciled_not_applied":
+                            raise EffectPending("远端本 run 终态已生效，与本地未生效对账记录冲突")
+                    return remote
+
+                if state in _TERMINAL_VERDICTS:
+                    remote = probe()
+                    if remote is not None and record is None:
+                        self.check_current()
+                        return remote
+                result = journal.converge(effect, probe,
                     lambda: self.gateway.set_status(target.head_sha, CONTEXT, state, description),
                     idempotent=False, what={"target": asdict(target), "context": CONTEXT, "state": state})
             self.check_current()
@@ -979,15 +1061,15 @@ class ExternalReview:
                 and self._patch_of(row["target"]) in (target.patch_id, None)]
         if any(not self._settled(row) or self._reviewer_blocked(row) for row in same):
             return None
-        # 最新有效裁定：来源只能是同补丁最晚登记的那次真实双 PASS；在它之后登记的同补丁 run
-        # （例如以 FAILED、STALE 收场的显式重审）只要不是 PASS，旧 PASS 就已被取代，不得复活。
+        # 最新真实重审是唯一候选。它的证据失效后不回退到更早的 PASS。
         def registered(row: dict) -> int:
             return int(row["target"].get("registered_at_ns", 0))
-        for row in sorted(rows, key=registered, reverse=True):
+        for row in sorted(same, key=registered, reverse=True):
             saved, old = row["outcome"], row["target"]
-            if (not saved or not self._settled(row) or old["run_id"] == target.run_id
-                    or old["repository_id"] != target.repository_id
-                    or saved.get("verdict") != "PASS" or saved.get("state") != "success" or "reused_from" in saved
+            if "reused_from" in saved and saved.get("verdict") == "PASS":
+                continue
+            if (old["repository_id"] != target.repository_id
+                    or saved.get("verdict") != "PASS" or saved.get("state") != "success"
                     or "migrated" in saved
                     or (saved.get("publication") or {}).get("state") != "success"
                     or [(r["model"], r["verdict"]) for r in saved.get("reviews", [])]
@@ -996,21 +1078,18 @@ class ExternalReview:
                     or old.get("policy_version") != target.policy_version
                     or old.get("review_contract") != target.review_contract
                     or old.get("patch_id") != target.patch_id):
-                continue
+                return None
             old_target = ReviewTarget(**old)
             old_folder = self.state_root / "runs" / old_target.key
             if _worker_dispatched(old_folder / _verifier_slot()):
-                continue
+                return None
             verified = self._reverify_graded(old_target, old_folder, saved)
             if verified is None or verified[:2] != ("PASS", "success"):
-                continue
+                return None
             try:  # 不只信记录：按原 run 冻结的 SHA 重算补丁身份。
                 if patch_identity(self.source, old["merge_base_sha"], old["head_sha"]) != target.patch_id:
-                    continue
+                    return None
             except subprocess.CalledProcessError:
-                continue
-            if any(registered(other) > registered(row) and (other["outcome"] or {}).get("verdict") != "PASS"
-                   for other in same):
                 return None
             return saved
         return None
@@ -1060,6 +1139,8 @@ class ExternalReview:
         intent = worker / "prepare.json"
         if not intent.exists():
             return False
+        if preparing and _worker_dispatched(worker):
+            raise EffectPending("已有派发痕迹，不能按未派工 prepare 回收")
         owned = _read(intent)
         checkout = self.checkout_root / target.run_id / model
         if owned.get("run_id") != target.run_id or owned.get("checkout") != str(checkout):
@@ -1075,8 +1156,6 @@ class ExternalReview:
         if active or (not preparing and (receipt is None or not receipt.get("container_closed"))):
             _save(worker / "checkout-cleanup.json", {"state": "retained", "reason": "activity_or_container_unknown"})
             return False
-        if preparing and ((worker / "launch.json").exists() or (worker / "process.json").exists()):
-            raise EffectPending("已有 launch，不能按未派工 prepare 回收")
         if checkout.exists():
             shutil.rmtree(checkout)
         # 父目录 <run_id> 由同 run 的 reviewer 共用，等全部 reviewer 结束后由 review_pr 收走。
@@ -1208,7 +1287,7 @@ class ExternalReview:
         if worker.is_symlink():
             raise IdentityError("工蜂目录不能是符号链接")
         process = None
-        if not (worker / "launch.json").exists():
+        if not _worker_dispatched(worker):
             env = _review_worker_env(("CLIPROXY_LOCAL_KEY",))
             checkout = self.checkout_root / target.run_id / slot
             # 每次派发前回收已死 launch 的孤儿卷与容器（VM 磁盘在 macOS 系统盘上）；回收失败不挡派发。
@@ -1245,6 +1324,9 @@ class ExternalReview:
                               "failure_reason": "SupervisorNotStarted", "container_closed": True})
             if process is not None:
                 _save(worker / "process.json", {"pid": process.pid, "launch_id": launch["launch_id"]})
+        elif not (worker / "launch.json").exists():
+            self._settle_dispatched(target, slot, folder)
+            return ReviewOutcome(model, "FAILED", None, "工蜂已有派发痕迹但缺少 launch.json，不再重复派发")
         self._settle_dispatched(target, slot, folder, process)
         return self._validate_worker(target, model, worker, role=role, prompt=prompt)
 
@@ -1252,28 +1334,31 @@ class ExternalReview:
                            process: subprocess.Popen[bytes] | None = None) -> None:
         """等待已派发的监督进程；确认退出而无回执时补记失败，再按原规则回收 checkout。"""
         worker = folder / slot
-        while not (worker / "receipt.json").exists():
+        receipt = worker / "receipt.json"
+        while not os.path.lexists(receipt):
             if self._stop.is_set():
                 raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
             rows = _ps_rows()
             if not supervisor_alive(worker, rows):
-                if (worker / "receipt.json").exists():
+                if os.path.lexists(receipt):
                     break
                 if process is not None and process.poll() is None:
                     time.sleep(self.poll_seconds)
                     continue
-                recorded = _read(worker / "process.json") if (worker / "process.json").exists() else None
+                launch = _read_worker_record(worker / "launch.json")
+                pid, supervisor = _recorded_supervisor_pid(worker, target, launch)
                 exited = process is not None and process.returncode is not None
-                if exited or (recorded and not any(p == recorded["pid"] and not state.startswith("Z")
-                                                  for p, _, state, _ in rows)):
-                    try:
-                        binding = {**_read(worker / "launch.json"), "prompt": None}
-                    except (OSError, ValueError, IdentityError):
-                        binding = {"run_id": target.run_id, "pr_number": target.pr_number, "head_sha": target.head_sha,
-                                   "base_sha": target.base_sha, "merge_base_sha": target.merge_base_sha,
-                                   "controller_code_head": target.controller_code_head}
-                    _save(worker / "receipt.json", {**binding, "status": "failed",
-                          "failure_reason": "SupervisorExitedWithoutReceipt", "container_closed": False})
+                if exited or (pid is not None and not any(p == pid and not state.startswith("Z")
+                                                         for p, _, state, _ in rows)):
+                    binding = {key: getattr(target, key) for key in (
+                        "run_id", "pr_number", "head_sha", "base_sha", "merge_base_sha", "controller_code_head")}
+                    if launch is not None:
+                        binding.update(launch, prompt=None)
+                    elif supervisor is not None:
+                        binding.update({key: supervisor[key] for key in ("launch_id", "model") if key in supervisor})
+                    if not os.path.lexists(receipt):
+                        _save(receipt, {**binding, "status": "failed",
+                              "failure_reason": "SupervisorExitedWithoutReceipt", "container_closed": False})
                     break
                 raise EffectPending("监督进程未见终态，请核本次 launch；重试使用新 attempt")
             time.sleep(self.poll_seconds)
@@ -1372,11 +1457,11 @@ class ExternalReview:
         （否则会在另一位仍在运行时写出 outcome）；已有核实派发时只收养，不补派任何发现者。待对账立即上抛。"""
         self._stop.clear()  # 同一实例上次被中断后，恢复不能卡在旧的停止标志上
         verifier_dispatched = _worker_dispatched(folder / _verifier_slot())
-        if verifier_dispatched or any((folder / model).exists() for model in MODELS):
+        if verifier_dispatched or any(os.path.lexists(folder / model) for model in MODELS):
             outcomes: list[ReviewOutcome] = []
             for model in MODELS:
                 worker = folder / model
-                if (not verifier_dispatched and not (worker / "launch.json").exists()
+                if (not verifier_dispatched and not _worker_dispatched(worker)
                         and any(o.verdict == "FAILED" for o in outcomes)):
                     continue
                 try:
@@ -1446,7 +1531,7 @@ class ExternalReview:
                     self.admit_space(target)  # 登记时因可沿用跳过了总准入，现在退回双审，补做
                 if self._superseded_on_head(target):  # 已被同 head 更晚的 attempt 取代：不发 pending、不派模型
                     raise Stale("同 head 已有更晚登记的 attempt，本 run 不再派发")
-                if not verifier_dispatched and any(not (folder / model / "launch.json").exists() for model in MODELS):
+                if not verifier_dispatched and any(not _worker_dispatched(folder / model) for model in MODELS):
                     # 只在发现者派发前准入；同一 run 的核实器不再过额度闸。
                     self.admit_quota()
                 publisher.publish("pending")
@@ -1469,11 +1554,14 @@ class ExternalReview:
                     except (EffectPending, Stale):
                         raise
                     except Exception as error:
-                        if (worker / "launch.json").exists():
+                        if _worker_dispatched(worker):
                             if not (worker / "receipt.json").exists():
                                 raise EffectPending("核实器仍在途，暂无法观察进程") from error
-                            verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
-                                                             prompt=self._verifier_prompt(target, important))
+                            if (worker / "launch.json").exists():
+                                verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
+                                                                 prompt=self._verifier_prompt(target, important))
+                            else:
+                                verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, "核实器已派发但缺少 launch.json")
                         else:
                             verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, str(error))
                 required_slots = _validated_slots(outcomes, verifier)
@@ -1574,7 +1662,7 @@ class ExternalReview:
             return None  # 不能完整重验就不采用原裁决。
 
     def recover_stale(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher, saved: dict,
-                      migration: dict | None = None) -> dict:
+                      migration: dict | None = None, *, before_reverify: Callable[[], None] | None = None) -> dict:
         """受管恢复：旧版本把 GitHub 认证/传输失败误记为 STALE（双审完整却没发布终态）。
         不重跑模型：确认 PR 与 controller 仍是冻结目标后，已发送的终态只读认领，未发送的重验回执再发布。
         原 STALE 记录另存为历史。重验不满足就返回 STALE，
@@ -1603,6 +1691,8 @@ class ExternalReview:
             result.pop("recovery_refused", None)
             _save(folder / "outcome.json", result)
             return result
+        if before_reverify is not None:
+            before_reverify()
         state = saved.get("state")
         expected = saved.get("stale_from_verdict")
         if expected is None:
@@ -1675,20 +1765,23 @@ class ExternalReview:
             if saved.get("migrated") and "publication" not in saved:
                 # 上次迁移已重验并写下结论，但发布中途失败（认证或传输）：取回原 STALE 记录从头再迁移。
                 saved = _read(folder / saved["recovered_from_stale"]["history"])
-            if saved.get("verdict") != "STALE" or "publication" in saved:
+            if saved.get("verdict") != "STALE":
                 raise IdentityError("只迁移未发布终态的 STALE run")
-            if not _sent_terminal_states(folder):
+
+            def check_finder_prompts() -> None:
                 expected_prompt = review_prompt(target, _changed_files(self.source, target))
-                for model in MODELS:  # 只在补发前核对原派发提示词；已发送的终态只读对账。
+                for model in MODELS:
                     launch = folder / model / "launch.json"
                     if not launch.exists() or _read(launch).get("prompt") != expected_prompt:
                         raise IdentityError("原审查不是在当前审查合同下产生（模型或提示词不同），须新审，不迁移")
+
             publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks",
                                         controller=publisher_head)
             migration = {"review_controller": target.controller_code_head, "publisher_controller": publisher_head,
                          "publisher_admission": admission}
             try:
-                return self.recover_stale(target, folder, publisher, saved, migration)
+                return self.recover_stale(target, folder, publisher, saved, migration,
+                                          before_reverify=check_finder_prompts)
             except Stale as error:
                 refused = {**saved, "migration_refused": str(error)}
                 _save(folder / "outcome.json", refused)  # 已写下的迁移结论作废，磁盘回到 STALE
