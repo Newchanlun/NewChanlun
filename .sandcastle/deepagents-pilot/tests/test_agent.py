@@ -4,6 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from conftest import Env
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_openai import ChatOpenAI
@@ -17,6 +18,41 @@ from pilot1742.domain import WorkerKey, WorkerReceipt
 from pilot1742.run import ROLE_MODE, TICKET, ToolRefusal, parse_result
 
 ALLOWED = {"run_worker", "commit_candidate", "check_gate", "run_status", "write_todos", "ls", "read_file", "glob", "grep"}
+
+_SHARED_RUN: tuple[Env, object] | None = None
+_COERCION_SEED: tuple[Env, object, Path, str] | None = None
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _cleanup_module_caches():
+    global _SHARED_RUN, _COERCION_SEED
+    yield
+    for entry in (_SHARED_RUN, _COERCION_SEED):
+        if entry is not None:
+            entry[1].release()
+    _SHARED_RUN = None
+    _COERCION_SEED = None
+
+
+@pytest.fixture
+def shared_run(tmp_path_factory):
+    global _SHARED_RUN
+    if _SHARED_RUN is None:
+        shared_env = Env(tmp_path_factory.mktemp("agent_ro"))
+        _SHARED_RUN = (shared_env, shared_env.create())
+    return _SHARED_RUN
+
+
+@pytest.fixture
+def coercion_seed(tmp_path_factory):
+    global _COERCION_SEED
+    if _COERCION_SEED is None:
+        seed_env = Env(tmp_path_factory.mktemp("agent_coercion"))
+        run = seed_env.create()
+        receipt = run.run_worker("author", "任务")
+        path = Path(receipt.output_dir) / "result.json"
+        _COERCION_SEED = (seed_env, run, path, path.read_text())
+    return _COERCION_SEED
 
 
 class ScriptedOpenAI(ChatOpenAI):
@@ -108,8 +144,8 @@ def worker_tool(run):
 
 
 @pytest.mark.parametrize("role", ["author", "review", "judge", "design"])
-def test_worker_tool_returns_canonical_response_and_preserves_receipt(env, monkeypatch, role):
-    run = env.create()
+def test_worker_tool_returns_canonical_response_and_preserves_receipt(shared_run, monkeypatch, role):
+    env, run = shared_run
     receipt = receipt_for(env, role if role != "design" else "design-a")
     monkeypatch.setattr(run, "run_worker", lambda *_: receipt)
     monkeypatch.setattr(run, "run_design", lambda *_: [receipt, replace(receipt, key=WorkerKey("r1", "design-b", env.base))])
@@ -133,8 +169,8 @@ def test_worker_tool_returns_canonical_response_and_preserves_receipt(env, monke
 
 @pytest.mark.parametrize("args", [{"brief": "任务"}, {"role": "author"},
                                   {"role": "author", "brief": " \n\t"}, {"role": " ", "brief": "任务"}])
-def test_worker_tool_refuses_missing_or_blank_inputs_before_dispatch(env, monkeypatch, args):
-    run = env.create()
+def test_worker_tool_refuses_missing_or_blank_inputs_before_dispatch(shared_run, monkeypatch, args):
+    env, run = shared_run
     dispatches = []
     monkeypatch.setattr(run, "run_worker", lambda *args: dispatches.append(args))
     with pytest.raises(ValidationError):
@@ -144,8 +180,8 @@ def test_worker_tool_refuses_missing_or_blank_inputs_before_dispatch(env, monkey
 
 @pytest.mark.parametrize("change", [{"findings": "不是列表"}, {"findings": (3,)},
                                      {"validation": (None,)}, {"summary": 42}])
-def test_malformed_nonempty_receipt_is_diagnostic_not_success(env, monkeypatch, change):
-    run = env.create()
+def test_malformed_nonempty_receipt_is_diagnostic_not_success(shared_run, monkeypatch, change):
+    env, run = shared_run
     monkeypatch.setattr(run, "run_worker", lambda *_: receipt_for(env, **change))
     result = json.loads(worker_tool(run).invoke({"role": "author", "brief": "任务"}))
     assert result["ok"] is False
@@ -156,8 +192,8 @@ def test_malformed_nonempty_receipt_is_diagnostic_not_success(env, monkeypatch, 
 
 
 @pytest.mark.parametrize("summary", ["", " \n\t"])
-def test_empty_receipt_returns_error(env, monkeypatch, summary):
-    run = env.create()
+def test_empty_receipt_returns_error(shared_run, monkeypatch, summary):
+    env, run = shared_run
     monkeypatch.setattr(run, "run_worker", lambda *_: receipt_for(env, summary=summary))
     result = json.loads(worker_tool(run).invoke({"role": "author", "brief": "任务"}))
     assert result["ok"] is False and "EmptyWorkerResponse" in result
@@ -165,8 +201,8 @@ def test_empty_receipt_returns_error(env, monkeypatch, summary):
 
 
 @pytest.mark.parametrize("status", ["failed", "cancelled"])
-def test_failed_and_cancelled_receipts_keep_failure_caveats(env, monkeypatch, status):
-    run = env.create()
+def test_failed_and_cancelled_receipts_keep_failure_caveats(shared_run, monkeypatch, status):
+    env, run = shared_run
     receipt = receipt_for(env, status=status, failure_reason="实际失败原因")
     monkeypatch.setattr(run, "run_worker", lambda *_: receipt)
     result = json.loads(worker_tool(run).invoke({"role": "review", "brief": "任务"}))
@@ -175,8 +211,8 @@ def test_failed_and_cancelled_receipts_keep_failure_caveats(env, monkeypatch, st
     assert any(status in c for c in result["receipt"]["response"]["caveats"])
 
 
-def null_result_receipt(env, role, status):
-    output = env.home / f"{role}-{status}"
+def null_result_receipt(env, role, status, root=None):
+    output = (root or env.home) / f"{role}-{status}"
     output.mkdir()
     data = {
         "ticket": TICKET, "status": status, "mode": ROLE_MODE[role], "model": "gpt-6.1-sol",
@@ -190,9 +226,9 @@ def null_result_receipt(env, role, status):
 
 @pytest.mark.parametrize("role", ["author", "review", "judge"])
 @pytest.mark.parametrize("status", ["failed", "cancelled"])
-def test_null_failed_result_returns_terminal_diagnostic_after_parse_result(env, monkeypatch, role, status):
-    run = env.create()
-    receipt = null_result_receipt(env, role, status)
+def test_null_failed_result_returns_terminal_diagnostic_after_parse_result(shared_run, tmp_path, monkeypatch, role, status):
+    env, run = shared_run
+    receipt = null_result_receipt(env, role, status, tmp_path)
     assert receipt.summary == ""
     monkeypatch.setattr(run, "run_worker", lambda *_: receipt)
     result = json.loads(worker_tool(run).invoke({"role": role, "brief": "读取真实失败回执"}))
@@ -213,11 +249,11 @@ def test_null_failed_result_returns_terminal_diagnostic_after_parse_result(env, 
 
 @pytest.mark.parametrize("failed_index", [0, 1])
 @pytest.mark.parametrize("status", ["failed", "cancelled"])
-def test_design_retains_both_slots_when_null_result_fails(env, monkeypatch, failed_index, status):
-    run = env.create()
+def test_design_retains_both_slots_when_null_result_fails(shared_run, tmp_path, monkeypatch, failed_index, status):
+    env, run = shared_run
     roles = ["design-a", "design-b"]
     receipts = [receipt_for(env, role) for role in roles]
-    receipts[failed_index] = null_result_receipt(env, roles[failed_index], status)
+    receipts[failed_index] = null_result_receipt(env, roles[failed_index], status, tmp_path)
     monkeypatch.setattr(run, "run_design", lambda *_: receipts)
     result = json.loads(worker_tool(run).invoke({"role": "design", "brief": "保留两份设计"}))
     assert result["ok"] is False
@@ -233,8 +269,8 @@ def test_design_retains_both_slots_when_null_result_fails(env, monkeypatch, fail
 
 
 @pytest.mark.parametrize("empty_index", [0, 1])
-def test_design_retains_other_slot_when_completed_result_is_empty(env, monkeypatch, empty_index):
-    run = env.create()
+def test_design_retains_other_slot_when_completed_result_is_empty(shared_run, monkeypatch, empty_index):
+    env, run = shared_run
     roles = ["design-a", "design-b"]
     receipts = [receipt_for(env, role) for role in roles]
     receipts[empty_index] = replace(receipts[empty_index], summary="")
@@ -263,24 +299,25 @@ def test_canonical_schema_rejects_extra_fields_and_wrong_types():
 
 
 @pytest.mark.parametrize("change", [{"findings": "不是列表"}, {"validation": [3]}, {"summary": 42}, {"extra": True}])
-def test_original_result_fields_are_checked_before_receipt_coercion(env, change):
-    run = env.create()
-    receipt = run.run_worker("author", "任务")
-    path = Path(receipt.output_dir) / "result.json"
-    original = json.loads(path.read_text())
+def test_original_result_fields_are_checked_before_receipt_coercion(coercion_seed, change):
+    env, run, path, clean = coercion_seed
+    original = json.loads(clean)
     original["result"].update(change)
     path.write_text(json.dumps(original))
-    result = json.loads(worker_tool(run).invoke({"role": "author", "brief": "收养"}))
-    assert result["ok"] is False
-    assert any("未通过校验" in c for c in result["receipt"]["response"]["caveats"])
-    assert result["receipt"]["unvalidated_output"] == original["result"]
-    assert json.loads(path.read_text()) == original
-    assert len(env.claims()) == 1
+    try:
+        result = json.loads(worker_tool(run).invoke({"role": "author", "brief": "收养"}))
+        assert result["ok"] is False
+        assert any("未通过校验" in c for c in result["receipt"]["response"]["caveats"])
+        assert result["receipt"]["unvalidated_output"] == original["result"]
+        assert json.loads(path.read_text()) == original
+        assert len(env.claims()) == 1
+    finally:
+        path.write_text(clean)
 
 
 @pytest.mark.parametrize("role", ["author", "design"])
-def test_scripted_main_loop_consumes_each_response_caveat(env, monkeypatch, role):
-    run = env.create()
+def test_scripted_main_loop_consumes_each_response_caveat(shared_run, tmp_path, monkeypatch, role):
+    env, run = shared_run
     receipt = receipt_for(env, failure_reason="本次未检查远端")
     monkeypatch.setattr(run, "run_worker", lambda *_: receipt)
     monkeypatch.setattr(run, "run_design", lambda *_: [receipt, receipt])
@@ -293,7 +330,7 @@ def test_scripted_main_loop_consumes_each_response_caveat(env, monkeypatch, role
                                    for r in receipts))
 
     model = scripted(call("run_worker", role=role, brief="任务"), consume)
-    agent = build_agent(run, SqliteSaver(sqlite3.connect(run.dir / "graph.sqlite", check_same_thread=False)), model)
+    agent = build_agent(run, SqliteSaver(sqlite3.connect(tmp_path / "graph.sqlite", check_same_thread=False)), model)
     result = agent.invoke({"messages": [("user", "开始")]}, {"configurable": {"thread_id": "r1"}}, durability="sync")
     expected = 2 if role == "design" else 1
     assert result["messages"][-1].content.count(LEGACY_CAVEAT) == expected
@@ -301,8 +338,8 @@ def test_scripted_main_loop_consumes_each_response_caveat(env, monkeypatch, role
     assert all(set(request) == ALLOWED for request in model.requests)
 
 
-def test_worker_input_keeps_nonblank_brief_unchanged_and_does_not_accept_host_fields(env, monkeypatch):
-    run = env.create()
+def test_worker_input_keeps_nonblank_brief_unchanged_and_does_not_accept_host_fields(shared_run, monkeypatch):
+    env, run = shared_run
     dispatches = []
 
     def dispatch(role, brief):
