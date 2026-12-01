@@ -34,7 +34,7 @@ python3 -I .sandcastle/deepagents-pilot/review_preflight.py \
   --review-docker-context colima
 ```
 
-收据目录是代理 UID 私有的容器临时目录，不放入 Blackhole 凭据/状态卷，不新增挂载。**部署前置条件**：`CLIPROXY_PREFLIGHT_RECEIPTS` 必须配置为不含 `..` 的绝对路径，普通祖先目录须授予代理 UID 遍历（`+x`）权限，直接父目录须预先存在、非非常规符号链接（仅允许 macOS 固定 OS 链接 `/tmp`、`/var`、`/etc`）且对代理 UID 具备读取（`+r`，供 `O_RDONLY` 打开后执行 `fsync` 校验）与遍历权限（尚需按需创建叶目录时还须具备写入权限 `+w`）；代理不会自动递归创建缺失的多级父目录，而是会在 `Server.Start()` 启动阶段立即校验 `CLIPROXY_PREFLIGHT_RECEIPTS` 并报告配置错误，仅在合法已存在父目录下按需创建单层 `0700` 私有根目录（已有根目录亦须为当前用户独占 `0700`，且即使已预建合规叶目录，直接父目录仍须保持对代理 UID 可读以便启动与封存时 `fsync`）。代理自身写入；宿主用参数数组执行 `docker --context orbstack exec … python3 -I -c … --receipt …`，容器内只读取脱敏收据。Blackhole 当前镜像已装 Python 3。审阅的 `run` 和回收的 `rm -f` 都使用 Colima。两者互不借用 context。
+收据目录是代理 UID 私有的容器临时目录，不放入 Blackhole 凭据/状态卷，不新增挂载。**部署前置条件**：代理进程有效 `RLIMIT_NOFILE` 必须严格大于 `256`（若 `RLIMIT_NOFILE <= 256`，固定目录描述符预算为 `0`，`Server.Start()` 启动即报错拒绝）；`CLIPROXY_PREFLIGHT_RECEIPTS` 必须配置为不含 `..` 的绝对路径，普通祖先目录须授予代理 UID 遍历（`+x`）权限，直接父目录须预先存在、非非常规符号链接（仅允许 macOS 固定 OS 链接 `/tmp`、`/var`、`/etc`）且对代理 UID 具备读取（`+r`，供 `O_RDONLY` 打开后执行 `fsync` 校验）与遍历权限（尚需按需创建叶目录时还须具备写入权限 `+w`）；代理不会自动递归创建缺失的多级父目录，而是会在 `Server.Start()` 启动阶段立即校验 `CLIPROXY_PREFLIGHT_RECEIPTS` 与 `RLIMIT_NOFILE` 并报告配置错误，仅在合法已存在父目录下按需创建单层 `0700` 私有根目录（已有根目录亦须为当前用户独占 `0700`，且即使已预建合规叶目录，直接父目录仍须保持对代理 UID 可读以便启动与封存时 `fsync`）。代理自身写入；宿主用参数数组执行 `docker --context orbstack exec … python3 -I -c … --receipt …`，容器内只读取脱敏收据。Blackhole 当前镜像已装 Python 3。审阅的 `run` 和回收的 `rm -f` 都使用 Colima。两者互不借用 context。
 
 宿主部署的补丁代理可显式使用 `--proxy-receipt-dir <私有收据目录>`；它也在受总 deadline 约束的子进程中读取，防止文件读取阻塞拖住宿主。原 `--proxy-log-dir`、`--proxy-log-container` 和 `--proxy-container-log-dir` 仍表示**旧文本日志**，不能将收据路径填进去冒充迁移。这些旧入口不读取文本并返回无证明，不静默切换格式。
 

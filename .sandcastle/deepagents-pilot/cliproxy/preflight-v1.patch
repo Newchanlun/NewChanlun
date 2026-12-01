@@ -11965,10 +11965,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..35fdf30
+index 0000000..2528951
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,1207 @@
+@@ -0,0 +1,1215 @@
 +package preflightreceipt
 +
 +import (
@@ -12422,6 +12422,14 @@ index 0000000..35fdf30
 +				return 0, ErrHTTP1FramingViolation
 +			}
 +			continue
++		}
++		if code < 200 || code >= 300 {
++			// RFC 9110 §9.3.6 & RFC 9112 §6.3: only successful 2xx CONNECT responses ignore
++			// Transfer-Encoding and Content-Length; non-2xx proxy rejections (e.g. 407/502/503)
++			// must still pass strict HTTP/1.x framing header validation without reading a body.
++			if _, _, _, validNon2xx := validateRawHTTP1HeaderBlock(block); !validNon2xx {
++				return 0, ErrHTTP1FramingViolation
++			}
 +		}
 +		return code, nil
 +	}
@@ -13177,10 +13185,10 @@ index 0000000..35fdf30
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..8909446 100644
+index e69de29..8722caf 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20844 @@
+@@ -0,0 +1,20875 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -28387,6 +28395,9 @@ index e69de29..8909446 100644
 +	if root == "" {
 +		return nil
 +	}
++	if effectivePinnedDirFDBudget() <= 0 {
++		return fmt.Errorf("effective RLIMIT_NOFILE must be > 256 when CLIPROXY_PREFLIGHT_RECEIPTS is enabled (pinned dir FD budget is 0): %w", ErrUnavailable)
++	}
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok {
 +		return fmt.Errorf("receipt root must be an absolute path without '..' segments: %w", ErrUnavailable)
@@ -29831,7 +29842,7 @@ index e69de29..8909446 100644
 +	return cleanOrphanReclaimDirWithHook(stagingRoot, name, subRoot, subDev, subIno, hasSubID, signedOwner, nil)
 +}
 +
-+func cleanOrphanReclaimDirWithHook(stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool, onBeforeRemove func()) bool {
++func cleanOrphanReclaimDirWithHook(stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool, releaseBindings func() bool) bool {
 +	if !signedOwner {
 +		return false
 +	}
@@ -29988,14 +29999,18 @@ index e69de29..8909446 100644
 +				return false
 +			}
 +		}
++		// Release matching inode-pinned bindings/FDs AFTER verifying all inner files and BOTH
++		// directory fsyncs, yet BEFORE deleting inner files or closing subRoot/unlinking name.
++		// If a concurrent repeat seal still holds activeSealingKeys or reviewMu cannot be acquired,
++		// abort immediately leaving the quarantined dir intact in .staging so a subsequent sweep retries.
++		if releaseBindings != nil && !releaseBindings() {
++			return false
++		}
 +		if !removeVerifiedChildrenInSafeOrder(subRoot, verified) {
 +			return false
 +		}
-+	}
-+	// Run inode-pinned in-process binding cleanup BEFORE closing subRoot / unlinking name so
-+	// (subDev, subIno) cannot be reused by a concurrent directory creation before release.
-+	if onBeforeRemove != nil {
-+		onBeforeRemove()
++	} else if releaseBindings != nil && !releaseBindings() {
++		return false
 +	}
 +	_ = subRoot.Close()
 +	curFI, curErr := stagingRoot.Lstat(name)
@@ -30008,13 +30023,13 @@ index e69de29..8909446 100644
 +	return stagingRoot.Remove(name) == nil
 +}
 +
-+func releaseQuarantinedBindingsByInode(root string, rootDev, rootIno, subDev, subIno uint64, hasSubID, canBlockReviewMu bool) {
++func releaseQuarantinedBindingsByInode(root string, rootDev, rootIno, subDev, subIno uint64, hasSubID, canBlockReviewMu bool) bool {
 +	if !hasSubID || (rootDev == 0 && rootIno == 0) {
-+		return
++		return true
 +	}
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok {
-+		return
++		return true
 +	}
 +	prefix := cleanRoot + "\x00"
 +	var fdsToClose []*os.File
@@ -30029,68 +30044,92 @@ index e69de29..8909446 100644
 +		seenFD[fd] = struct{}{}
 +		fdsToClose = append(fdsToClose, fd)
 +	}
-+	releaseLocked := func() {
++	releaseLocked := func() bool {
++		var matchedBindings []string
++		var matchedLedger []string
 +		for k, b := range sealedBindings {
-+			if !strings.HasPrefix(k, prefix) || pendingReviewLaunches[k] != nil || activeSealingKeys[k] > 0 || reclaimingKeys[k] {
++			if !strings.HasPrefix(k, prefix) {
 +				continue
 +			}
-+			if b.rootDev == rootDev && b.rootIno == rootIno && b.hasDirID && b.dirDev == subDev && b.dirIno == subIno {
-+				addFD(b.dirFD)
-+				delete(sealedBindings, k)
-+				if ent := reviewLedger[k]; ent != nil && ent.inFlight == 0 && !ent.sealing && !ent.failurePersistQueued && !ent.failurePersistRunning && !ent.hasUnpersistedTaint() && ent.mu.TryLock() {
-+					if ent.hasBoundDirID && ent.boundRootDev == rootDev && ent.boundRootIno == rootIno && ent.boundDirDev == subDev && ent.boundDirIno == subIno {
-+						delete(reviewLedger, k)
-+						syncActiveCancelKeyLocked(k)
-+						addFD(ent.boundDirFD)
-+						ent.boundDirFD = nil
-+					}
-+					ent.mu.Unlock()
++			if !(b.rootDev == rootDev && b.rootIno == rootIno && b.hasDirID && b.dirDev == subDev && b.dirIno == subIno) {
++				continue
++			}
++			if pendingReviewLaunches[k] != nil || activeSealingKeys[k] > 0 || reclaimingKeys[k] {
++				return false
++			}
++			if ent := reviewLedger[k]; ent != nil {
++				if ent.inFlight > 0 || ent.sealing || ent.failurePersistQueued || ent.failurePersistRunning || ent.hasUnpersistedTaint() {
++					return false
 +				}
 +			}
++			matchedBindings = append(matchedBindings, k)
 +		}
 +		for k, ent := range reviewLedger {
-+			if ent == nil || !strings.HasPrefix(k, prefix) || pendingReviewLaunches[k] != nil || activeSealingKeys[k] > 0 || reclaimingKeys[k] {
++			if ent == nil || !strings.HasPrefix(k, prefix) {
 +				continue
 +			}
-+			if ent.inFlight > 0 || ent.sealing || ent.failurePersistQueued || ent.failurePersistRunning || ent.hasUnpersistedTaint() {
++			if pendingReviewLaunches[k] != nil || ent.inFlight > 0 || ent.failurePersistQueued || ent.failurePersistRunning || ent.hasUnpersistedTaint() {
 +				continue
 +			}
-+			if ent.mu.TryLock() {
-+				if ent.hasBoundDirID && ent.boundRootDev == rootDev && ent.boundRootIno == rootIno && ent.boundDirDev == subDev && ent.boundDirIno == subIno {
-+					delete(reviewLedger, k)
-+					syncActiveCancelKeyLocked(k)
-+					addFD(ent.boundDirFD)
-+					ent.boundDirFD = nil
++			if !ent.mu.TryLock() {
++				if activeSealingKeys[k] > 0 || reclaimingKeys[k] || ent.sealing {
++					return false
 +				}
-+				ent.mu.Unlock()
++				continue
++			}
++			matches := ent.hasBoundDirID && ent.boundRootDev == rootDev && ent.boundRootIno == rootIno && ent.boundDirDev == subDev && ent.boundDirIno == subIno
++			ent.mu.Unlock()
++			if !matches {
++				continue
++			}
++			if activeSealingKeys[k] > 0 || reclaimingKeys[k] || ent.sealing {
++				return false
++			}
++			matchedLedger = append(matchedLedger, k)
++		}
++		// Phase 2: no matched binding/entry is busy; release atomically under reviewMu.
++		for _, k := range matchedLedger {
++			ent := reviewLedger[k]
++			if ent == nil {
++				continue
++			}
++			if !ent.mu.TryLock() {
++				return false
++			}
++			if ent.hasBoundDirID && ent.boundRootDev == rootDev && ent.boundRootIno == rootIno && ent.boundDirDev == subDev && ent.boundDirIno == subIno {
++				delete(reviewLedger, k)
++				syncActiveCancelKeyLocked(k)
++				addFD(ent.boundDirFD)
++				ent.boundDirFD = nil
++			}
++			ent.mu.Unlock()
++		}
++		for _, k := range matchedBindings {
++			if b, ok := sealedBindings[k]; ok && b.rootDev == rootDev && b.rootIno == rootIno && b.hasDirID && b.dirDev == subDev && b.dirIno == subIno {
++				addFD(b.dirFD)
++				delete(sealedBindings, k)
 +			}
 +		}
++		return true
 +	}
 +	if canBlockReviewMu {
 +		reviewMu.Lock()
-+		releaseLocked()
++		released := releaseLocked()
 +		reviewMu.Unlock()
 +		for _, fd := range fdsToClose {
 +			closeBudgetedPinnedDirFD(fd)
 +		}
-+		return
++		return released
 +	}
-+	if reviewMu.TryLock() {
-+		releaseLocked()
-+		reviewMu.Unlock()
-+		for _, fd := range fdsToClose {
-+			closeBudgetedPinnedDirFD(fd)
-+		}
-+		return
++	if !reviewMu.TryLock() {
++		return false
 +	}
-+	go func() {
-+		reviewMu.Lock()
-+		releaseLocked()
-+		reviewMu.Unlock()
-+		for _, fd := range fdsToClose {
-+			closeBudgetedPinnedDirFD(fd)
-+		}
-+	}()
++	released := releaseLocked()
++	reviewMu.Unlock()
++	for _, fd := range fdsToClose {
++		closeBudgetedPinnedDirFD(fd)
++	}
++	return released
 +}
 +
 +type stagingSweepCursor struct {
@@ -30331,8 +30370,8 @@ index e69de29..8909446 100644
 +				_ = subRoot.Close()
 +				continue
 +			}
-+			releaseHook := func() {
-+				releaseQuarantinedBindingsByInode(root, rootDev, rootIno, subDev, subIno, hasSubID, canBlockReviewMu)
++			releaseHook := func() bool {
++				return releaseQuarantinedBindingsByInode(root, rootDev, rootIno, subDev, subIno, hasSubID, canBlockReviewMu)
 +			}
 +			if cleanOrphanReclaimDirWithHook(stagingRoot, name, subRoot, subDev, subIno, hasSubID, true, releaseHook) {
 +				removed++
@@ -31489,7 +31528,7 @@ index e69de29..8909446 100644
 +	if diskNeed > 0 || fdNeed > 0 {
 +		snapshotNames := names
 +		bState.mu.Unlock()
-+		sweepOrphanStagingInRootWithMode(rootHandle, root, false, true)
++		sweepOrphanStagingInRootWithMode(rootHandle, root, false, false)
 +		reclaimBucketWithBatches(rootHandle, root, snapshotNames, reviewBucket, diskNeed, fdNeed, bState)
 +		bState.mu.Lock()
 +		_, statErr3 := rootHandle.Lstat(name)
@@ -34026,10 +34065,10 @@ index e69de29..8909446 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..d74c1f0 100644
+index e69de29..a93e451 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,28784 @@
+@@ -0,0 +1,29054 @@
 +package preflightreceipt
 +
 +import (
@@ -62811,6 +62850,276 @@ index e69de29..d74c1f0 100644
 +		reviewMu.Unlock()
 +		if l1StillBound || !l2Bound || pinnedDirFDs.Load() != 1 {
 +			t.Fatalf("post-recovery bindings invalid: l1StillBound=%v l2Bound=%v pinnedDirFDs=%d", l1StillBound, l2Bound, pinnedDirFDs.Load())
++		}
++	}
++}
++
++func TestR228Non2xxConnectFramingConcurrentSealOrphanRecoveryAndNofileStartup(t *testing.T) {
++	// 1. Astra R191 P1: Non-2xx CONNECT proxy responses (e.g. 407/503) MUST still validate raw
++	//    HTTP/1.x framing headers (returning ErrHTTP1FramingViolation and tainting the launch),
++	//    while valid 407 remains retryable and 200 CONNECT ignores TE/CL per RFC 9110 §9.3.6.
++	{
++		for _, tc := range []struct {
++			name string
++			wire string
++		}{
++			{"407_conflicting_cl", "HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 10\r\nContent-Length: 20\r\n\r\n"},
++			{"503_te_and_cl", "HTTP/1.1 503 Service Unavailable\r\nTransfer-Encoding: chunked\r\nContent-Length: 5\r\n\r\n"},
++			{"407_forbidden_trailer", "HTTP/1.1 407 Proxy Authentication Required\r\nTrailer: Content-Length\r\n\r\n"},
++			{"407_non_chunked_te", "HTTP/1.1 407 Proxy Authentication Required\r\nTransfer-Encoding: gzip\r\n\r\n"},
++		} {
++			if _, err := ReadConnectResponseStatus(bufio.NewReader(strings.NewReader(tc.wire))); !errors.Is(err, ErrHTTP1FramingViolation) {
++				t.Fatalf("ReadConnectResponseStatus(%s) err = %v, want ErrHTTP1FramingViolation", tc.name, err)
++			}
++		}
++		// Valid 407 returns (407, nil); valid 200 CONNECT with CL/TE still returns (200, nil).
++		if code, err := ReadConnectResponseStatus(bufio.NewReader(strings.NewReader("HTTP/1.1 407 Proxy Auth\r\nContent-Length: 12\r\n\r\n"))); err != nil || code != 407 {
++			t.Fatalf("valid 407 CONNECT = (%d, %v), want (407, nil)", code, err)
++		}
++		if code, err := ReadConnectResponseStatus(bufio.NewReader(strings.NewReader("HTTP/1.1 200 Connection Established\r\nContent-Length: 0\r\nTransfer-Encoding: chunked\r\n\r\n"))); err != nil || code != 200 {
++			t.Fatalf("valid 200 CONNECT ignoring TE/CL = (%d, %v), want (200, nil)", code, err)
++		}
++
++		// Through RoundTrip, 407 with conflicting Content-Length MUST taint the formal launch.
++		root := filepath.Join(t.TempDir(), "receipts-r228-connect-407")
++		launch := "review-e2280001-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555550001"
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			_, cErr := ReadConnectResponseStatus(bufio.NewReader(strings.NewReader("HTTP/1.1 407 Proxy Auth\r\nContent-Length: 10\r\nContent-Length: 20\r\n\r\n")))
++			return nil, cErr
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		if _, rtErr := cl.Do(req); !errors.Is(rtErr, ErrHTTP1FramingViolation) {
++			t.Fatalf("407 conflicting CL RoundTrip err = %v, want ErrHTTP1FramingViolation", rtErr)
++		}
++		ex.End()
++		col.Complete(false)
++		col.HandlerDone(false)
++		if _, _, err2 := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol"); !errors.Is(err2, ErrUnavailable) {
++			t.Fatalf("follow-up BeginReview after 407 framing violation err = %v, want ErrUnavailable", err2)
++		}
++		if st := SealReview(root, launch, session); st != SealRejected {
++			t.Fatalf("SealReview after 407 framing violation = %v, want SealRejected", st)
++		}
++	}
++
++	// 2. Sol R191 P1 + Astra R191 P2: When an orphan reclaim sweep overlaps a concurrent repeat
++	//    seal (activeSealingKeys[key1] > 0), the sweep MUST retain the quarantined .staging/reclaim-*
++	//    directory intact rather than deleting it while skipping the binding; once repeat seal ends,
++	//    a subsequent seal attempt MUST recover the orphan, release the binding/FD, and seal OK.
++	{
++		reviewMu.Lock()
++		oldBindings := sealedBindings
++		oldLedger := reviewLedger
++		oldActive := activeSealingKeys
++		oldOverride := pinnedDirFDBudgetOverride
++		oldPinned := pinnedDirFDs.Load()
++		sealedBindings = make(map[string]sealedDirBinding)
++		reviewLedger = make(map[string]*reviewEntry)
++		activeSealingKeys = make(map[string]int)
++		pinnedDirFDBudgetOverride = 1
++		pinnedDirFDs.Store(0)
++		reviewMu.Unlock()
++		defer func() {
++			reviewMu.Lock()
++			for _, b := range sealedBindings {
++				if b.dirFD != nil {
++					_ = b.dirFD.Close()
++				}
++			}
++			for _, e := range reviewLedger {
++				if e != nil && e.boundDirFD != nil {
++					_ = e.boundDirFD.Close()
++				}
++			}
++			sealedBindings = oldBindings
++			reviewLedger = oldLedger
++			activeSealingKeys = oldActive
++			pinnedDirFDBudgetOverride = oldOverride
++			pinnedDirFDs.Store(oldPinned)
++			reviewMu.Unlock()
++		}()
++
++		root := filepath.Join(t.TempDir(), "receipts-r228-concurrent-seal")
++		if err := ensurePrivateRoot(root); err != nil {
++			t.Fatal(err)
++		}
++		cleanRoot, ok := cleanPrivateRoot(root)
++		if !ok {
++			t.Fatal("cleanPrivateRoot failed")
++		}
++		ancient := time.Now().Add(-2 * reviewDiskRetention)
++		l1 := "review-e2280002-2222-4333-8444-555555550001"
++		s1 := "11111111-2222-4333-8444-555555550201"
++		dir1 := filepath.Join(root, l1)
++		if err := os.Mkdir(dir1, 0700); err != nil {
++			t.Fatal(err)
++		}
++		rr1 := ReviewReceipt{
++			Schema: ReviewSchema, Launch: l1, Session: s1,
++			Started: ancient.UnixNano(), Finished: ancient.UnixNano(), SealedAt: ancient.UnixNano(),
++			Complete: true, Sealed: true, Requests: 1,
++			Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++			ResponseIDSHAs: []string{sha256Hex("r_228_1")}, LastResponseID: sha256Hex("r_228_1"), LastOutputSHA256: sha256Hex("ok"),
++		}
++		rawRec1, _ := json.Marshal(rr1)
++		shaRec1 := sha256Hex(string(rawRec1))
++		rawMarker1, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: l1, Started: ancient.UnixNano()})
++		for fn, body := range map[string][]byte{"receipt.json": rawRec1, "seal.sha256": []byte(shaRec1), "producer.json": rawMarker1} {
++			p := filepath.Join(dir1, fn)
++			if err := os.WriteFile(p, body, 0600); err != nil {
++				t.Fatal(err)
++			}
++			_ = os.Chtimes(p, ancient, ancient)
++		}
++		_ = os.Chtimes(dir1, ancient, ancient)
++
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		var rootDev, rootIno uint64
++		if rf, rerr := lease.dir.Open("."); rerr == nil {
++			if rfi, serr := rf.Stat(); serr == nil {
++				rootDev, rootIno, _ = statDevIno(rfi)
++			}
++			_ = rf.Close()
++		}
++		sub1, _, err := openVerifiedSubdir(lease.dir, l1)
++		if err != nil {
++			lease.Close()
++			t.Fatal(err)
++		}
++		pinFD1, dev1, ino1, hasID1, err := openBudgetedPinnedDirFD(sub1)
++		_ = sub1.Close()
++		if err != nil {
++			lease.Close()
++			t.Fatal(err)
++		}
++		key1 := cleanRoot + "\x00" + l1
++		reviewMu.Lock()
++		sealedBindings[key1] = sealedDirBinding{
++			rootDev: rootDev, rootIno: rootIno,
++			dirDev: dev1, dirIno: ino1, hasDirID: hasID1,
++			dirFD: pinFD1, receiptSHA: shaRec1, recordedAt: ancient,
++		}
++		reviewMu.Unlock()
++
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			lease.Close()
++			t.Fatal(err)
++		}
++		_ = stRoot.Close()
++
++		// Quarantine l1 with failing root fsync -> leaves .staging/reclaim-* and keeps binding.
++		oldSync := syncDirFn
++		syncDirFn = func(path string) error {
++			if filepath.Clean(path) == filepath.Clean(root) {
++				return errors.New("injected transient root fsync error")
++			}
++			return nil
++		}
++		reclaimed, _ := reclaimExpiredBucketEntries(lease.dir, root, []string{l1}, true, 1, 1, &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)})
++		syncDirFn = oldSync
++		if reclaimed != 0 {
++			lease.Close()
++			t.Fatalf("reclaim under failing fsync = %d, want 0", reclaimed)
++		}
++
++		// Simulate concurrent repeat seal on l1 while storage has recovered and orphan sweep runs.
++		reviewMu.Lock()
++		activeSealingKeys[key1] = 1
++		reviewMu.Unlock()
++		removedWhileBusy := sweepOrphanStagingInRootWithMode(lease.dir, root, false, true)
++		lease.Close()
++		if removedWhileBusy != 0 {
++			t.Fatalf("orphan sweep deleted quarantined dir while activeSealingKeys[key1]>0: removed=%d", removedWhileBusy)
++		}
++		// Quarantined dir MUST still exist intact inside .staging for retry.
++		entries, err := os.ReadDir(filepath.Join(root, ".staging"))
++		if err != nil {
++			t.Fatal(err)
++		}
++		hasRetained := false
++		for _, ent := range entries {
++			if strings.HasPrefix(ent.Name(), "reclaim-") {
++				if _, errR := os.Stat(filepath.Join(root, ".staging", ent.Name(), "receipt.json")); errR == nil {
++					hasRetained = true
++				}
++			}
++		}
++		if !hasRetained {
++			t.Fatal("expected quarantined reclaim dir to remain intact while repeat seal held activeSealingKeys")
++		}
++
++		// Concurrent repeat seal finishes; now new launch L2 MUST reclaim L1's binding & seal OK!
++		reviewMu.Lock()
++		delete(activeSealingKeys, key1)
++		reviewMu.Unlock()
++
++		sse := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r228_2\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++		l2 := "review-e2280002-2222-4333-8444-555555550002"
++		s2 := "11111111-2222-4333-8444-555555550202"
++		ctx2, col2, err := BeginReview(context.Background(), root, l2, s2, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview l2 after repeat seal finished: %v", err)
++		}
++		ctx2, ex2, err := col2.Start(ctx2, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start l2: %v", err)
++		}
++		cl2 := httptransport.Decorate(ctx2, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode: http.StatusOK, ProtoMajor: 1, ProtoMinor: 1,
++				TransferEncoding: []string{"chunked"}, ContentLength: -1,
++				Header: http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body: io.NopCloser(strings.NewReader(sse)), TLS: verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req2, _ := http.NewRequestWithContext(ctx2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp2, err := cl2.Do(req2)
++		if err != nil {
++			t.Fatalf("Do l2: %v", err)
++		}
++		raw2, _ := io.ReadAll(resp2.Body)
++		_ = resp2.Body.Close()
++		observeStrictSSEForTest(col2, raw2)
++		ex2.End()
++		col2.Complete(true)
++		col2.HandlerDone(true)
++
++		st2, sha2 := SealReviewWithDigest(root, l2, s2)
++		if st2 != SealOK || sha2 == "" {
++			t.Fatalf("SealReviewWithDigest l2 after concurrent seal recovery = (%v, %q), want (SealOK, non-empty)", st2, sha2)
++		}
++	}
++
++	// 3. Sol R191 P2: ValidateConfiguredRoot MUST fail fast at startup when effective RLIMIT_NOFILE <= 256.
++	{
++		oldRlimit := getNofileRlimitFn
++		oldOverride := pinnedDirFDBudgetOverride
++		pinnedDirFDBudgetOverride = -1
++		getNofileRlimitFn = func() (uint64, error) { return 256, nil }
++		defer func() {
++			getNofileRlimitFn = oldRlimit
++			pinnedDirFDBudgetOverride = oldOverride
++		}()
++		validRoot := filepath.Join(t.TempDir(), "receipts-r228-nofile")
++		if err := ValidateConfiguredRoot(validRoot); err == nil || !strings.Contains(err.Error(), "RLIMIT_NOFILE") {
++			t.Fatalf("ValidateConfiguredRoot with RLIMIT_NOFILE=256 err = %v, want RLIMIT_NOFILE error", err)
++		}
++		getNofileRlimitFn = func() (uint64, error) { return 1024, nil }
++		if err := ValidateConfiguredRoot(validRoot); err != nil {
++			t.Fatalf("ValidateConfiguredRoot with RLIMIT_NOFILE=1024 unexpected err: %v", err)
 +		}
 +	}
 +}
