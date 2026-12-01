@@ -891,6 +891,7 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
             ("tree OID 不是十六进制", b"g" * len(root), b""),
             ("命中基线后仍有畸形 parent", root, b"parent bad\n"),
             ("命中基线后紧跟缺少对象名的 parent 头", root, b"parent\n"),
+            ("命中基线后紧跟 CRLF 空值 parent 头", root, b"parent\r\n"),
             ("author 头后再次出现 parent 头", root, b"author t <t@t> 0 +0000\nparent " + base.encode() + b"\n")):
         body = b"tree " + tree_line + b"\nparent " + base.encode() + b"\n" + extra_parent + b"\nfixture\n"
         mid = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally", "--stdin", data=body).strip().decode()
@@ -902,6 +903,8 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
                                         "--stdin", data=child_body).strip().decode()
         if extra_parent == b"parent\n":
             repo.bare_parent_head = mid
+        if extra_parent == b"parent\r\n":
+            repo.crlf_parent_head = mid
         # commit-tree 会解读父对象；只替换合法头中的父提交，保证畸形对象只出现在中间。
         good_body = git(repo.path, "cat-file", "commit", green)
         bad_head = good_body.replace(b"\nparent " + base.encode() + b"\n", b"\nparent " + mid.encode() + b"\n", 1)
@@ -909,7 +912,8 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
         repo.bad_ancestor[label] = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
                                        "--stdin", data=bad_head).strip().decode()
     msg_parent_body = (b"tree " + root + b"\nparent " + base.encode() +
-                       b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000\n\nparent bad\n")
+                       b"\nauthor t <t@t> 0 +0000\ncommitter t <t@t> 0 +0000" +
+                       b"\ngpgsig -----BEGIN PGP SIGNATURE-----\n iQIzBAABCAAd\n -----END PGP SIGNATURE-----\n\nparent bad\n")
     repo.msg_parent_head = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
                                "--stdin", data=msg_parent_body).strip().decode()
     # precheck.py 按 OID 排序取批；让 bad_tail 的 OID 严格大于 green，保证命中基线的提交先被检查。
@@ -1021,6 +1025,9 @@ def special(script, repo, base, heads):
 
     def expect(name, got, rc, want, extra=True):
         results.append((name, got[0] == rc and codes(got[0], got[1], got[2]) == want and extra, got))
+
+    def expect_green(name, got, sha, role="proof"):
+        expect(name, got, 0, set(), got[1] == b"PRECHECK GREEN OK %s role=%s\n" % (sha.encode(), role.encode()))
 
     sibling = heads["proof 改 decl 的路径"]
     expect("规则 1：基线不是祖先", run(script, [r, green, sibling, "proof/x"]), 2, {"NOT_ANCESTOR"})
@@ -1160,7 +1167,7 @@ assert len(res) == len(oids)
     results.append(("R34 小容量管道下批量 cat-file 交替读写不死锁", got_pipe[0] == 0, got_pipe))
     got = run(script, argv, env=repo.old_git)
     expect("R5 Git 2.29.9 被拒且不读取对象", got, 2, {"GIT_VERSION"}, b"old Git" not in got[2])
-    expect("R8 直接引用可用", run(script, [r, "refs/heads/test-base", "HEAD", "proof/x"], env=repo.offline), 0, set())
+    expect_green("R8 直接引用可用", run(script, [r, "refs/heads/test-base", "HEAD", "proof/x"], env=repo.offline), green)
     expect("R8 不解引用附注标签（短名）", run(script, [r, base, "annotated", "proof/x"]), 2, {"BAD_REV"})
     expect("R8 不解引用附注标签（完整引用）", run(script, [r, base, "refs/tags/annotated", "proof/x"]), 2, {"BAD_REV"})
     expect("R8 解析前拒绝历史表达式", run(script, [r, base, "HEAD~1", "proof/x"], env=repo.offline), 2, {"BAD_REV"})
@@ -1168,8 +1175,8 @@ assert len(res) == len(oids)
     expect("R30 拒绝 refs/ 前缀伪造的 git describe",
            run(script, [r, base, "refs/heads/" + repo.describe_rev, "proof/x"], env=repo.no_for_each_ref), 2, {"BAD_REV"})
     expect("R30 拒绝同名分支与标签的歧义短名", run(script, [r, "ambig-ref", green, "proof/x"]), 2, {"BAD_REV"})
-    expect("R30 完整引用名消除歧义",
-           run(script, [r, "refs/heads/ambig-ref", "refs/tags/ambig-ref", "proof/x"]), 0, set())
+    expect_green("R30 完整引用名消除歧义",
+                 run(script, [r, "refs/heads/ambig-ref", "refs/tags/ambig-ref", "proof/x"]), green)
     expect("R30 拒绝十六进制分支名与对象前缀歧义", run(script, [r, base, green[:8], "proof/x"]), 2, {"BAD_REV"})
     expect("R35 拒绝普通分支短名", run(script, [r, "test-base", green, "proof/x"]), 2, {"BAD_REV"})
     expect("R35 拒绝仓库级短名 ORIG_HEAD", run(script, [r, base, "ORIG_HEAD", "proof/x"]), 2, {"BAD_REV"})
@@ -1202,9 +1209,8 @@ assert len(res) == len(oids)
     expect("R36 单引用查询不用 for-each-ref 且拒绝仅有下级引用的前缀",
            run(script, [r, base, "refs/heads/prefix-only", "proof/x"], env=repo.no_for_each_ref),
            2, {"BAD_REV"})
-    expect("R36 单引用查询精确命中完整下级引用",
-           run(script, [r, base, "refs/heads/prefix-only/child", "proof/x"], env=repo.no_for_each_ref),
-           0, set())
+    expect_green("R36 单引用查询精确命中完整下级引用",
+                 run(script, [r, base, "refs/heads/prefix-only/child", "proof/x"], env=repo.no_for_each_ref), green)
     for rname, rhead in repo.reserved_roots.items():
         expect("R37 候选根树含 Git 保留名 " + rname.decode("utf-8", "replace"),
                run(script, [r, base, rhead, "main"]), 1, {"TREE_FORM"})
@@ -1302,8 +1308,8 @@ assert peak < 65536, f"peak={peak}"
     expect("R41 HEAD 经链式符号引用指向已删除分支报 GIT（单跳保留直接目标）",
            run(script, [repo.head_sym_missing, base, "HEAD", "proof/x"], env=repo.no_for_each_ref),
            2, {"GIT"})
-    expect("R42 Git 2.38.5 不传 --no-recurse 正常解析 HEAD",
-           run(script, [r, "refs/heads/test-base", "HEAD", "proof/x"], env=repo.git_238), 0, set())
+    expect_green("R42 Git 2.38.5 不传 --no-recurse 正常解析 HEAD",
+                 run(script, [r, "refs/heads/test-base", "HEAD", "proof/x"], env=repo.git_238), green)
     expect("R42 Git 2.38.5 回退路径下 HEAD 经链式符号引用指向已删除分支报 GIT",
            run(script, [repo.head_sym_missing, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
     expect("R42 Git 2.38.5 回退路径下符号链接 HEAD 指向失效符号引用报 GIT",
@@ -1314,9 +1320,10 @@ assert peak < 65536, f"peak={peak}"
            run(script, [repo.head_ref_tab, base, "HEAD", "proof/x"], env=repo.git_238), 2, {"GIT"})
     got = run(script, [r, base, repo.bare_parent_head, "main"])
     expect("R51 有效 parent 后紧跟空值 parent 头报 GIT 且无绿行", got, 2, {"GIT"}, not got[1])
-    got = run(script, [r, base, repo.msg_parent_head, "proof/x"])
-    expect("R51 提交消息正文中出现 parent bad 行不误拒", got, 0, set(),
-           got[1] == b"PRECHECK GREEN OK %s role=proof\n" % repo.msg_parent_head.encode())
+    got = run(script, [r, base, repo.crlf_parent_head, "proof/x"])
+    expect("R52 有效 parent 后紧跟 CRLF 空值 parent 头报 GIT 且无绿行", got, 2, {"GIT"}, not got[1])
+    expect_green("R51 含 gpgsig 续行且提交消息出现 parent bad 行不误拒",
+                 run(script, [r, base, repo.msg_parent_head, "proof/x"]), repo.msg_parent_head)
     got = run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head, "proof/x"])
     expect("R42 SHA-256 仓库接受完整 64 位提交 OID 并核验非空受管树与 blob", got, 0, set(),
            len(repo.sha256_head) == 64 and
@@ -1341,8 +1348,8 @@ assert peak < 65536, f"peak={peak}"
            run(script, [repo.head_tag_unborn, base, "HEAD", "proof/x"]), 2, {"BAD_REV"})
     expect("R32 缺失完整 SHA 遇同名分支报 BAD_REV",
            run(script, [r, base, repo.missing_sha, "proof/x"]), 2, {"BAD_REV"})
-    expect("R32 同名完整 SHA 的分支用 refs/ 完整引用可用",
-           run(script, [r, base, "refs/heads/" + repo.missing_sha, "proof/x"]), 0, set())
+    expect_green("R32 同名完整 SHA 的分支用 refs/ 完整引用可用",
+                 run(script, [r, base, "refs/heads/" + repo.missing_sha, "proof/x"]), green)
     expect("R32 根树非受管目录条目指向 blob 报 TREE_FORM",
            run(script, [r, base, repo.bad_root_dir, "proof/x"]), 1, {"TREE_FORM"})
     results.append(("R30 输出协议核验拒绝残缺、混排或重复故障记录",
@@ -1583,8 +1590,8 @@ MUTANTS = [
      "len(name) > MAX_SEGMENT_BYTES or len(sub) > MAX_REL_PATH_BYTES",
      "len(sub) > MAX_REL_PATH_BYTES"),
     ("R35 提交头拒绝大写十六进制 parent OID",
-     "if end < 0 or len(parent) != len(oid) or not FULL_OID.fullmatch(parent):",
-     "if end < 0 or len(parent) != len(oid) or not OID.fullmatch(parent):"),
+     "if len(val) != len(oid) or not FULL_OID.fullmatch(val):",
+     "if len(val) != len(oid) or not OID.fullmatch(val):"),
     ("R35 根树头拒绝大写十六进制 tree OID",
      "if len(tree_oid) != len(oid) or not FULL_OID.fullmatch(tree_oid):",
      "if len(tree_oid) != len(oid) or not OID.fullmatch(tree_oid):"),
@@ -1615,9 +1622,9 @@ MUTANTS = [
     ("R50 保留名条目直接 continue 跳过形状与对象核验",
      '                if reserved:\n                    red("TREE_FORM", sub, "树条目使用了 Git 保留名字")\n',
      '                if reserved:\n                    red("TREE_FORM", sub, "树条目使用了 Git 保留名字")\n                    continue\n'),
-    ("R51 缺少对象名的 parent 头被当作父列表结束",
-     '        if line == b"parent" or line.startswith((b"parent ", b"parent\\t")):',
-     '        if line.startswith(b"parent "):'),
+    ("R51 缺少对象名或含 CRLF 的畸形头行被忽略",
+     '        if not sep or not HEADER_KEY.fullmatch(key):\n            raise Fault("GIT", oid, "提交头行格式无法解读")',
+     '        if False:\n            pass'),
     ("R51 author 头后再出现 parent 头未拒绝",
      '            if not in_parents:\n                raise Fault("GIT", oid, "提交的 parent 行未紧跟 tree 行")',
      '            if False:\n                pass'),

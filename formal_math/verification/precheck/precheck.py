@@ -51,6 +51,7 @@ SEGMENT = re.compile(rb"[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*")
 MODULE = re.compile(rb"[A-Za-z][A-Za-z0-9_]*")
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 FULL_OID = re.compile(rb"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
+HEADER_KEY = re.compile(rb"[A-Za-z0-9_-]+")
 ENTRY = re.compile(rb"([0-7]{1,6}) ([^\0/]+)\0")
 HFS_IGNORABLE = frozenset({
     0x200C, 0x200D, 0x200E, 0x200F,
@@ -271,7 +272,7 @@ def resolve(repo, rev, git_ver=(2, 39, 0), oid_len=None):
 
 
 def parse_commit_headers(oid, raw):
-    """校验提交首行 tree 与头区内的全部 parent 行，返回 (tree_oid, parents)（均规范为小写）。"""
+    """按 Git 提交头文法校验首行 tree 与空行前的全部头行，返回 (tree_oid, parents)（均规范为小写）。"""
     # Git 的 parent 行必须连续紧跟 tree 行；不把提交消息（空行之后）误认作父提交。
     first = raw.find(b"\n")
     if first < 0 or not raw.startswith(b"tree "):
@@ -285,17 +286,26 @@ def parse_commit_headers(oid, raw):
         line = raw[pos:] if end < 0 else raw[pos:end]
         if not line:
             break
-        if line == b"parent" or line.startswith((b"parent ", b"parent\t")):
+        if end < 0:
+            raise Fault("GIT", oid, "提交头缺少换行符")
+        if line.startswith(b" "):
+            if in_parents:
+                raise Fault("GIT", oid, "提交头出现意外续行")
+            pos = end + 1
+            continue
+        key, sep, val = line.partition(b" ")
+        if not sep or not HEADER_KEY.fullmatch(key):
+            raise Fault("GIT", oid, "提交头行格式无法解读")
+        if key == b"parent":
             if not in_parents:
                 raise Fault("GIT", oid, "提交的 parent 行未紧跟 tree 行")
-            parent = line[7:] if line.startswith(b"parent ") else b""
-            if end < 0 or len(parent) != len(oid) or not FULL_OID.fullmatch(parent):
+            if len(val) != len(oid) or not FULL_OID.fullmatch(val):
                 raise Fault("GIT", oid, "提交的 parent 行无法解读")
-            parents.append(parent.lower())
+            parents.append(val.lower())
+        elif key == b"tree":
+            raise Fault("GIT", oid, "提交出现重复 tree 行")
         else:
             in_parents = False
-        if end < 0:
-            break
         pos = end + 1
     return tree_oid.lower(), parents
 
