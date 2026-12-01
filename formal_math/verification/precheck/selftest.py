@@ -509,6 +509,7 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
                 p.terminate()
             except OSError:
                 pass
+        reap_lost = False
         if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
             grace_end = time.monotonic() + 1.0
             while time.monotonic() < grace_end:
@@ -516,9 +517,10 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
                     if os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None:
                         break
                 except ChildProcessError:
+                    reap_lost = True
                     break
                 time.sleep(0.01)
-        if p.returncode is None:
+        if p.returncode is None and not reap_lost:
             try:
                 os.killpg(p.pid, signal.SIGKILL)
             except OSError:
@@ -2346,12 +2348,13 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             t_nb.join(timeout=2.0)
             assert err_nb is None, f"inherited O_NONBLOCK write failed on transient EAGAIN: {err_nb!r}"
             assert (fcntl.fcntl(w_nb, fcntl.F_GETFL) & os.O_NONBLOCK) != 0, "O_NONBLOCK flag was cleared on shared fd"
-            # Refill permanently and verify EAGAIN retries stop at idle_timeout without resetting the idle deadline.
-            try:
-                while True:
-                    os.write(w_nb, b"N" * 4096)
-            except BlockingIOError:
-                pass
+            # Refill permanently down to 0 free bytes (portable across 4 KiB / 16 KiB / 64 KiB Linux pages) and verify EAGAIN retries stop at idle_timeout.
+            for blk_nb in (b"N" * 4096, b"N" * 256, b"N"):
+                try:
+                    while True:
+                        os.write(w_nb, blk_nb)
+                except BlockingIOError:
+                    pass
             t0_nb = time.monotonic()
             err_nb2 = m["emit"](w_nb, b"GREEN", "OK", want, "role=proof", idle_timeout=0.08)
             dt_nb = time.monotonic() - t0_nb
@@ -2410,12 +2413,15 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             g["os"].read = old_read_flood
             g["git_argv"] = orig_argv
 
-        # 13a) R70: Inherited SIGCHLD=SIG_IGN must NOT silently turn non-zero Git exit into rc=0, and ECHILD in wait_and_cleanup_group must fail closed with Fault(GIT).
+        # 13a) R70/R71: Inherited SIGCHLD=SIG_IGN must NOT silently turn non-zero Git exit into rc=0, and ECHILD in both git() and CatFileStream.close() must fail closed with Fault(GIT) and ZERO subsequent killpg calls.
         sigchld_script = (
             "import os, runpy, signal, sys\\n"
             "signal.signal(signal.SIGCHLD, signal.SIG_IGN)\\n"
             "m = runpy.run_path(sys.argv[1])\\n"
             "g = m['main'].__globals__\\n"
+            "gitdir = m['resolve_git_dir'](os.fsencode(sys.argv[2]))\\n"
+            "want = os.fsencode(sys.argv[3])\\n"
+            "orig_argv = g['git_argv']\\n"
             "g['git_argv'] = lambda *a, **kw: ([os.fsencode(sys.executable), b'-I', b'-c', b'import sys; print(1); sys.exit(7)'], False)\\n"
             "try:\\n"
             "    m['git'](None, b'--version')\\n"
@@ -2423,27 +2429,53 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             "    assert f.args[0] == 'GIT', f'unexpected fault: {f.args}'\\n"
             "else:\\n"
             "    raise AssertionError('non-zero git exit treated as 0 under inherited SIGCHLD=SIG_IGN')\\n"
+            "g['git_argv'] = orig_argv\\n"
             "orig_waitid = g['os'].waitid\\n"
+            "orig_killpg = g['os'].killpg\\n"
+            "orig_spawn = g['spawn_process']\\n"
+            "killpg_calls = []\\n"
+            "spawned = []\\n"
             "def fake_echild(*a, **kw):\\n"
             "    raise ChildProcessError(10, 'No child processes')\\n"
+            "def spy_killpg(pgid, sig):\\n"
+            "    killpg_calls.append((pgid, sig))\\n"
+            "    return None\\n"
+            "def track_sp(*a, **kw):\\n"
+            "    p = orig_spawn(*a, **kw)\\n"
+            "    spawned.append(p)\\n"
+            "    return p\\n"
             "g['os'].waitid = fake_echild\\n"
+            "g['os'].killpg = spy_killpg\\n"
+            "g['spawn_process'] = track_sp\\n"
             "try:\\n"
-            "    class DummyProc:\\n"
-            "        pid = 99999998\\n"
-            "        returncode = None\\n"
-            "        args = ['git']\\n"
-            "        def wait(self, timeout=None): return 0\\n"
             "    try:\\n"
-            "        m['wait_and_cleanup_group'](DummyProc(), 1e18)\\n"
+            "        m['git'](None, b'--version')\\n"
             "    except m['Fault'] as f2:\\n"
-            "        assert f2.args[0] == 'GIT', f'unexpected ECHILD fault: {f2.args}'\\n"
+            "        assert f2.args[0] == 'GIT', f'unexpected git() ECHILD fault: {f2.args}'\\n"
             "    else:\\n"
-            "        raise AssertionError('ECHILD in wait_and_cleanup_group silently returned 0')\\n"
+            "        raise AssertionError('ECHILD in git() silently returned 0')\\n"
+            "    assert not killpg_calls, f'git() invoked killpg after ECHILD ownership loss: {killpg_calls!r}'\\n"
+            "    st_ec = m['CatFileStream'](gitdir, m['OBJECT_METADATA'])\\n"
+            "    st_ec.query([want])\\n"
+            "    try:\\n"
+            "        st_ec.close(check_eof=True)\\n"
+            "    except m['Fault'] as f3:\\n"
+            "        assert f3.args[0] == 'GIT', f'unexpected CatFileStream.close() ECHILD fault: {f3.args}'\\n"
+            "    else:\\n"
+            "        raise AssertionError('ECHILD in CatFileStream.close() silently returned 0')\\n"
+            "    assert not killpg_calls, f'CatFileStream.close() invoked killpg after ECHILD ownership loss: {killpg_calls!r}'\\n"
+            "    rem_procs = list(g['ACTIVE_PROCS'])\\n"
+            "    assert not rem_procs, f'ACTIVE_PROCS leaked after ECHILD: {rem_procs!r}'\\n"
             "finally:\\n"
             "    g['os'].waitid = orig_waitid\\n"
+            "    g['os'].killpg = orig_killpg\\n"
+            "    g['spawn_process'] = orig_spawn\\n"
+            "    for p in spawned:\\n"
+            "        try: p.wait(timeout=1.0)\\n"
+            "        except Exception: pass\\n"
         )
         p_chld = subprocess.Popen(
-            [sys.executable, "-I", "-c", sigchld_script, sys.argv[1]],
+            [sys.executable, "-I", "-c", sigchld_script, sys.argv[1], sys.argv[2], sys.argv[4]],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
         try:
@@ -3241,11 +3273,11 @@ MUTANTS = [
      '        out, err = proc.communicate(input=data)\n'
      '        ACTIVE_PROCS.discard(proc)\n'),
     ("R63 超时或中止时只杀外层壳进程不清理进程组导致孙子进程残留",
-     '        if proc.returncode is None:\n'
+     '        if proc in ACTIVE_PROCS and proc.returncode is None:\n'
      '            try:\n'
      '                os.killpg(proc.pid, signal.SIGKILL)\n'
      '            except OSError:\n',
-     '        if proc.returncode is None:\n'
+     '        if proc in ACTIVE_PROCS and proc.returncode is None:\n'
      '            try:\n'
      '                proc.kill()\n'
      '            except OSError:\n'),
@@ -3388,6 +3420,9 @@ MUTANTS = [
      '            if len(self.buf) > MAX_CAT_HEADER_BYTES:\n'
      '                raise Fault("GIT", b"cat-file", "cat-file 响应头超长")\n',
      '            pass\n'),
+    ("R71 kill_process_group 忽略 ACTIVE_PROCS 失权状态在 ECHILD 后仍调用 killpg",
+     '        if proc in ACTIVE_PROCS and proc.returncode is None:\n',
+     '        if proc.returncode is None:\n'),
     ("R69 write_bounded_fd 改回一次性 SIGALRM 导致进入 write(2) 前送达信号后阻塞挂起",
      '                    # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n'
      '                    signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',

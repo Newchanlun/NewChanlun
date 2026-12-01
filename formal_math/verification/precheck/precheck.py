@@ -263,7 +263,7 @@ def forward_stderr(data, deadline=None):
 
 
 def kill_process_group(proc):
-    """在屏蔽取消信号的保护下，仅在组长尚未回收时强杀进程组、限时回收退出状态并注销登记，杜绝 PID 复用误杀与不可中断 I/O 挂起。"""
+    """在屏蔽取消信号的保护下，仅在进程仍在活跃登记且组长尚未回收时强杀进程组、限时回收并注销，杜绝失权/PID 复用误杀与不可中断 I/O 挂起。"""
     old_mask = None
     if CANCEL_SIGNALS:
         try:
@@ -271,7 +271,7 @@ def kill_process_group(proc):
         except (AttributeError, OSError):
             old_mask = None
     try:
-        if proc.returncode is None:
+        if proc in ACTIVE_PROCS and proc.returncode is None:
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
             except OSError:
