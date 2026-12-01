@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import {
@@ -327,6 +327,25 @@ test("模型家族表", () => {
     assert.throws(() => modelFamily(bad), /路由别名|不在已知家族表|为空/, bad);
   }
   assert.throws(() => parseCrossFamilyReview(`VERDICT: PASS\nHEAD: ${HEAD}\nREVIEWER_MODEL: gpt-5.5\n`, HEAD), /同属/);
+});
+
+test("异家族核验从 SANDCASTLE_CONFIG_FILE 读取作者模型，无需环境变量覆盖", (t) => {
+  const d = dir();
+  t.after(() => rmSync(d, { recursive: true, force: true }));
+  const config = join(d, "scheduler-config.json");
+  const record = JSON.parse(readFileSync(new URL("./scheduler-config.json", import.meta.url), "utf8"));
+  writeFileSync(config, JSON.stringify({ ...record, values: { ...record.values, mainModel: "grok-4.7" } }));
+  const moduleUrl = new URL("./docker-acceptance.mts", import.meta.url).href;
+  execFileSync(process.execPath, [...process.execArgv, "--input-type=module", "--eval", `
+    import assert from "node:assert/strict";
+    import { modelFamily, parseCrossFamilyReview } from ${JSON.stringify(moduleUrl)};
+    const head = ${JSON.stringify(HEAD)};
+    const report = (model) => ["VERDICT: PASS", "HEAD: " + head, "REVIEWER_MODEL: " + model].join("\\n");
+    const review = parseCrossFamilyReview(report("gpt-6.2-sol"), head);
+    assert.deepEqual(review, { head, model: "gpt-6.2-sol" });
+    assert.equal(modelFamily(review.model), "openai");
+    assert.throws(() => parseCrossFamilyReview(report("grok-4.7"), head), /与作者 grok-4\\.7 同属 xai 家族/);
+  `], { env: { SANDCASTLE_CONFIG_FILE: config }, stdio: "pipe" });
 });
 
 test("受控第 13 行入口：必须显式专用验收票，不读线上队列", () => {

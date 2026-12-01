@@ -2312,6 +2312,8 @@ def test_docker_context_at_admission_supervisor_and_recovery_boundaries(lane, mo
     for key in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN"):
         monkeypatch.setenv(key, "fixture-must-not-pass")
     monkeypatch.setenv("SANDCASTLE_MAIN_MODEL", "fixture-not-the-review-model")
+    config = str(tmp_path / "scheduler-config.json")
+    monkeypatch.setenv("SANDCASTLE_CONFIG_FILE", config)
     monkeypatch.setenv("CLIPROXY_LOCAL_KEY", "fixture-worker-only")
     monkeypatch.setenv("SANDCASTLE_APPARMOR_ABSENT", "accept")  # #2071：部署的 AppArmor 策略声明要到准入与监督子进程
     trace = tmp_path / "docker-calls.jsonl"
@@ -2324,7 +2326,8 @@ assert os.environ.get("DOCKER_CONTEXT") == {context!r}
 assert not any(k in os.environ for k in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN"))
 with open({str(trace)!r}, "a") as f:
     f.write(json.dumps({{"context": os.environ.get("DOCKER_CONTEXT", "orbstack"), "args": sys.argv[1:],
-                         "has_main_model": "SANDCASTLE_MAIN_MODEL" in os.environ}}) + "\\n")
+                         "has_main_model": "SANDCASTLE_MAIN_MODEL" in os.environ,
+                         "has_config_file": "SANDCASTLE_CONFIG_FILE" in os.environ}}) + "\\n")
 if os.environ.get("DOCKER_CONTEXT") == "missing-context":
     sys.exit(7)
 if sys.argv[1:4] == ["ps", "-a", "-q"]:
@@ -2341,6 +2344,7 @@ from pathlib import Path
 assert os.environ.get("DOCKER_CONTEXT") == {context!r}
 assert not any(k in os.environ for k in ("DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "SECRET_TOKEN"))
 assert os.environ.get("SANDCASTLE_MAIN_MODEL") == "fixture-not-the-review-model"
+assert os.environ.get("SANDCASTLE_CONFIG_FILE") == {config!r}
 admission = sys.argv[1:] == ["--admission-only"]
 assert os.environ.get("SANDCASTLE_APPARMOR_ABSENT") == "accept"
 assert os.environ.get("CLIPROXY_LOCAL_KEY") == (None if admission else "fixture-worker-only")
@@ -2365,8 +2369,8 @@ runpy.run_path({lane.launcher[1]!r}, run_name="__main__")
     assert {row["context"] for row in rows} == {selected}
     assert sum(row["args"] == ["info"] for row in rows) == 3  # 准入一次、两位监督各一次
     cleanup = [row for row in rows if row["args"] != ["info"]]  # 全部经真实 Python docker_cli
-    assert cleanup and not any(row["has_main_model"] for row in cleanup)
-    assert all(row["has_main_model"] for row in rows if row["args"] == ["info"])
+    assert cleanup and all(not row["has_main_model"] and not row["has_config_file"] for row in cleanup)
+    assert all(row["has_main_model"] and row["has_config_file"] for row in rows if row["args"] == ["info"])
     destructive = [row for row in rows if row["args"][0] == "rm" or row["args"][:2] == ["volume", "rm"]]
     assert bool(destructive) == (context != "missing-context")
     if destructive:
