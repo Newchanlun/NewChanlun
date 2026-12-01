@@ -131,14 +131,20 @@ def forward_stderr(data):
         pass
 
 
+GIT_TIMEOUT_SEC = 30
+
+
 def git(gitdir, *args, ok=(0,), data=b"", capture_err=False):
-    """git 的标准错误统一经管道捕获并以原始 fd 转发，避免断管时普通警告触发 SIGPIPE 改变退出码。"""
+    """git 的标准错误统一经管道捕获并以原始 fd 转发，避免断管时普通警告触发 SIGPIPE 改变退出码；单次调用设超时防阻塞。"""
     argv, limited = git_argv(gitdir, *args, ok=ok)
     err = b""
     try:
-        p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           timeout=GIT_TIMEOUT_SEC)
         out, err = p.stdout, p.stderr
         forward_stderr(err)
+    except subprocess.TimeoutExpired:
+        raise Fault("GIT", args[0], "git 执行超时")
     except OSError as e:
         raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
     if limited and p.returncode == 1:
@@ -187,6 +193,8 @@ def resolve_git_dir(repo):
     gitdir = os.path.realpath(gitdir)
     if not os.path.isdir(gitdir):
         raise Fault("GIT", gitdir, "Git 目录不存在或不是目录")
+    common_git_dir(gitdir)
+    check_head_entry(gitdir)
     git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
     return gitdir
 
@@ -208,14 +216,8 @@ def is_symlink_symref(target):
     return rc == 0
 
 
-def direct_head_target(gitdir, git_ver):
-    """读取 HEAD 的直接（单跳）符号引用目标；分离 HEAD 返回 None，旧版 Git 无法核验单跳目标时报 GIT。"""
-    if git_ver >= (2, 39, 0):
-        rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))
-        return out.strip() if rc == 0 else None
-    rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
-    if rc != 0:
-        return None
+def check_head_entry(gitdir):
+    """核验 HEAD 文件类型：只接受普通文件或合法 refs/... 符号链接，防止非标准链接伪装分离 HEAD 或特殊文件阻塞。"""
     head_file = os.path.join(gitdir, b"HEAD")
     try:
         st = os.lstat(head_file)
@@ -224,10 +226,25 @@ def direct_head_target(gitdir, git_ver):
         raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))
     if link is not None:
         if is_symlink_symref(link):
-            return link
+            return True, link
         raise Fault("GIT", b"HEAD", "无法核验非标准符号链接 HEAD")
     if not stat.S_ISREG(st.st_mode):
         raise Fault("GIT", b"HEAD", "无法核验非常规文件 HEAD")
+    return False, None
+
+
+def direct_head_target(gitdir, git_ver):
+    """读取 HEAD 的直接（单跳）符号引用目标；先核验 HEAD 文件类型，分离 HEAD 返回 None，无法核验单跳目标时报 GIT。"""
+    is_link, link = check_head_entry(gitdir)
+    if git_ver >= (2, 39, 0):
+        rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))
+        return out.strip() if rc == 0 else None
+    rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))
+    if rc != 0:
+        return None
+    if is_link:
+        return link
+    head_file = os.path.join(gitdir, b"HEAD")
     try:
         with open(head_file, "rb",
                   opener=lambda p, f: os.open(p, f | getattr(os, "O_NOFOLLOW", 0))) as f:
@@ -243,17 +260,34 @@ PER_WORKTREE_REFS = (b"refs/bisect/", b"refs/worktree/", b"refs/rewritten/")
 MAX_SYMREF_HOPS = 16
 
 
-def common_git_dir(gitdir):
-    """返回仓库共享引用根目录（普通/裸仓库为 gitdir，链接工作树为 commondir 指向的目录）。"""
-    common_file = os.path.join(gitdir, b"commondir")
+def check_packed_refs(common_dir):
+    """若共享目录存在 packed-refs，确认其为普通文件，防止 FIFO 或非常规文件在 Git 读取时阻塞。"""
+    packed_refs = os.path.join(common_dir, b"packed-refs")
     try:
-        os.lstat(common_file)
+        pst = os.lstat(packed_refs)
     except OSError as e:
         if e.errno == errno.ENOENT:
+            return
+        raise Fault("GIT", packed_refs, "检查 packed-refs 失败：%s" % (e.strerror or e))
+    if not stat.S_ISREG(pst.st_mode):
+        raise Fault("GIT", packed_refs, "packed-refs 不是普通文件，无法核验")
+
+
+def common_git_dir(gitdir):
+    """返回仓库共享引用根目录（普通/裸仓库为 gitdir，链接工作树为 commondir 指向的目录），并核验 commondir 与 packed-refs 为普通文件。"""
+    common_file = os.path.join(gitdir, b"commondir")
+    try:
+        st = os.lstat(common_file)
+    except OSError as e:
+        if e.errno == errno.ENOENT:
+            check_packed_refs(gitdir)
             return gitdir
         raise Fault("GIT", common_file, "检查 commondir 失败：%s" % (e.strerror or e))
+    if not stat.S_ISREG(st.st_mode):
+        raise Fault("GIT", common_file, "commondir 不是普通文件，无法核验")
     try:
-        with open(common_file, "rb") as f:
+        with open(common_file, "rb",
+                  opener=lambda p, f: os.open(p, f | getattr(os, "O_NOFOLLOW", 0))) as f:
             raw = f.read(65537)
     except OSError as e:
         raise Fault("GIT", common_file, "读取 commondir 失败：%s" % (e.strerror or e))
@@ -266,7 +300,9 @@ def common_git_dir(gitdir):
     target = rel if os.path.isabs(rel) else os.path.join(gitdir, rel)
     if not os.path.isdir(target):
         raise Fault("GIT", common_file, "commondir 指向目录不存在")
-    return os.path.realpath(target)
+    common_real = os.path.realpath(target)
+    check_packed_refs(common_real)
+    return common_real
 
 
 def ref_base_dir(gitdir, common_dir, ref):
@@ -275,32 +311,45 @@ def ref_base_dir(gitdir, common_dir, ref):
 
 
 def exact_loose_ref_in_dir(base_dir, ref):
-    """核对 base_dir 下松散引用 ref 的路径段是否逐字节一致：无松散文件返回 None，仅大小写折叠命中返回 False，精确命中返回 lstat 结果。"""
+    """自顶向下逐段核对 base_dir 下松散引用 ref：已存在的父目录不得为符号链接，无松散叶子返回 None，仅大小写折叠命中返回 False，精确命中返回 lstat 结果。"""
     parts = ref.split(b"/")
     if any(p in (b"", b".", b"..") or b"\x00" in p or b"\n" in p or b"\r" in p for p in parts):
         raise Fault("GIT", ref, "符号引用目标无法核验")
-    loose = os.path.join(base_dir, *parts)
-    try:
-        st = os.lstat(loose)
-    except OSError as e:
-        if e.errno in (errno.ENOENT, errno.ENOTDIR):
-            return None
-        raise Fault("GIT", ref, "检查松散引用失败：%s" % (e.strerror or e))
-    if stat.S_ISDIR(st.st_mode):
-        return None
     cur = base_dir
+    case_mismatch = False
     for idx, part in enumerate(parts):
+        is_leaf = (idx == len(parts) - 1)
+        nxt = os.path.join(cur, part)
+        try:
+            st = os.lstat(nxt)
+        except OSError as e:
+            if e.errno in (errno.ENOENT, errno.ENOTDIR):
+                return None
+            raise Fault("GIT", ref, "检查松散引用失败：%s" % (e.strerror or e))
+        if not is_leaf:
+            if stat.S_ISLNK(st.st_mode):
+                raise Fault("GIT", ref, "引用目录路径含符号链接或非真实目录，无法核验")
+            if not stat.S_ISDIR(st.st_mode):
+                return None
+            try:
+                with os.scandir(cur) as entries:
+                    if not any(entry.name == part for entry in entries):
+                        case_mismatch = True
+            except OSError as e:
+                raise Fault("GIT", ref, "读取引用目录失败：%s" % (e.strerror or e))
+            cur = nxt
+            continue
+        if stat.S_ISDIR(st.st_mode):
+            return None
         try:
             with os.scandir(cur) as entries:
-                matched = next((entry for entry in entries if entry.name == part), None)
-                if matched is None:
-                    return False
-                if idx < len(parts) - 1 and not matched.is_dir(follow_symlinks=False):
-                    raise Fault("GIT", ref, "引用目录路径含符号链接或非真实目录，无法核验")
+                if not any(entry.name == part for entry in entries):
+                    case_mismatch = True
         except OSError as e:
             raise Fault("GIT", ref, "读取引用目录失败：%s" % (e.strerror or e))
-        cur = os.path.join(cur, part)
-    return st
+        if case_mismatch:
+            return False
+        return st
 
 
 def verify_loose_ref_case(gitdir, ref, orig, git_ver):
@@ -357,28 +406,26 @@ def verify_loose_ref_case(gitdir, ref, orig, git_ver):
 
 def lookup_ref(gitdir, ref, orig, oid_len=None, git_ver=(2, 39, 0)):
     """按精确引用名查询单条对象名（show-ref --verify --hash 不做前缀展开，也不解引用附注标签）。"""
+    # 先核对引用名语法（不触碰仓库文件），再在调用 Git 前完成松散引用与非常规文件核验，防止 FIFO 等阻塞或绕过。
+    cf_rc, _ = git(None, b"check-ref-format", ref, ok=(0, 1))
+    if cf_rc:
+        raise Fault("BAD_REV", orig, "解析不出提交")
+    verify_loose_ref_case(gitdir, ref, orig, git_ver)
     rc, out, err = git(gitdir, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128), capture_err=True)
     if rc:
-        # 先核对引用名语法：非法引用名属于调用方参数错（BAD_REV），不是仓库损坏（GIT）。
-        cf_rc, _ = git(None, b"check-ref-format", ref, ok=(0, 1))
-        if cf_rc:
-            raise Fault("BAD_REV", orig, "解析不出提交")
         # 仅凭 O(1) 单引用接口区分缺失与损坏，不调用 rev-parse 或 for-each-ref：
         # 1) symbolic-ref --quiet 退 128 表示引用文件损坏，退 0 表示符号引用存在但目标分支缺失或损坏；
-        # 2) 对应松散位置存在精确条目（含悬空文件系统符号链接）却 show-ref 失败，属仓库损坏（GIT）；
-        # 3) show-ref 在引用存在但对象缺失时报 bad ref；只有精确报 "'<ref>' - not a valid ref"、非符号引用且无松散条目才判 BAD_REV。
+        # 2) show-ref 在引用存在但对象缺失时报 bad ref；只有精确报 "'<ref>' - not a valid ref" 且非符号引用才判 BAD_REV。
         sym_rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", ref, ok=(0, 1))
-        loose_state = exact_loose_ref_in_dir(ref_base_dir(gitdir, common_git_dir(gitdir), ref), ref)
         err_lines = [line for line in err.splitlines() if line]
         missing_ref = bool(err_lines) and err_lines[-1] == b"fatal: '%s' - not a valid ref" % ref and all(
             line.startswith((b"warning:", b"hint:")) for line in err_lines[:-1])
-        if sym_rc == 0 or loose_state not in (None, False) or not missing_ref:
+        if sym_rc == 0 or not missing_ref:
             raise Fault("GIT", ref, "引用指向缺失对象、符号引用失效或仓库损坏")
         raise Fault("BAD_REV", orig, "解析不出提交")
     if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]) or (
             oid_len is not None and len(out[:-1]) != oid_len):
         raise Fault("GIT", b"show-ref", "引用输出无法解读")
-    verify_loose_ref_case(gitdir, ref, orig, git_ver)
     return out[:-1]
 
 

@@ -985,6 +985,34 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
     os.symlink(b"../heads", os.path.join(repo.path, b".git/refs/tags/sym-dir"))
     os.symlink(b"/nonexistent/fm-dangling-ref-target", os.path.join(repo.path, b".git/refs/tags/dangling-symlink"))
     os.makedirs(os.path.join(repo.path, b".git/refs/tags/empty-ns-dir"), exist_ok=True)
+    repo.packed_under_sym_dir = os.path.join(os.path.dirname(repo.path), b"packed-under-sym-dir")
+    shutil.copytree(repo.path, repo.packed_under_sym_dir, symlinks=True)
+    git(repo.packed_under_sym_dir, "update-ref", "refs/tags/sym-dir-packed/packed-only", green)
+    git(repo.packed_under_sym_dir, "pack-refs", "--all")
+    shutil.rmtree(os.path.join(repo.packed_under_sym_dir, b".git/refs/tags/sym-dir-packed"), ignore_errors=True)
+    os.symlink(b"../heads", os.path.join(repo.packed_under_sym_dir, b".git/refs/tags/sym-dir-packed"))
+    repo.head_nonstd_symlink = os.path.join(os.path.dirname(repo.path), b"head-nonstd-symlink")
+    shutil.copytree(repo.path, repo.head_nonstd_symlink, symlinks=True)
+    with open(os.path.join(repo.head_nonstd_symlink, b".git/head-oid"), "wb") as f:
+        f.write(green.encode() + b"\n")
+    os.remove(os.path.join(repo.head_nonstd_symlink, b".git/HEAD"))
+    os.symlink(b"head-oid", os.path.join(repo.head_nonstd_symlink, b".git/HEAD"))
+    repo.fifo_head_repo = os.path.join(os.path.dirname(repo.path), b"fifo-head-repo")
+    shutil.copytree(repo.path, repo.fifo_head_repo, symlinks=True)
+    os.remove(os.path.join(repo.fifo_head_repo, b".git/HEAD"))
+    os.mkfifo(os.path.join(repo.fifo_head_repo, b".git/HEAD"))
+    repo.fifo_packed_repo = os.path.join(os.path.dirname(repo.path), b"fifo-packed-repo")
+    shutil.copytree(repo.path, repo.fifo_packed_repo, symlinks=True)
+    packed_p = os.path.join(repo.fifo_packed_repo, b".git/packed-refs")
+    if os.path.lexists(packed_p):
+        os.remove(packed_p)
+    os.mkfifo(packed_p)
+    repo.fifo_commondir_wt = os.path.join(os.path.dirname(repo.path), b"fifo-commondir-wt")
+    git(repo.path, "worktree", "add", "--detach", repo.fifo_commondir_wt, base)
+    fifo_cd_gd = open(os.path.join(repo.fifo_commondir_wt, b".git"), "rb").read()[8:].rstrip(b"\r\n")
+    os.remove(os.path.join(fifo_cd_gd, b"commondir"))
+    os.mkfifo(os.path.join(fifo_cd_gd, b"commondir"))
+    os.mkfifo(os.path.join(repo.path, b".git/refs/tags/fifo-ref"))
     with open(os.path.join(repo.path, b".git/refs/heads/HugeRef"), "wb") as f:
         f.write(b"ref: " + b"a" * 70000 + b"\n")
     git(repo.path, "update-ref", "refs/worktree/Topic", green)
@@ -1541,9 +1569,30 @@ for mode in ("oserror", "huge", "nonref"):
             raise AssertionError(f"old HEAD fallback accepted: {mode}")
     finally:
         builtins.open = real_open
+nonstd_gd = os.path.join(os.fsencode(sys.argv[5]), b".git")
+g["git"] = fake_git
+try:
+    m["direct_head_target"](nonstd_gd, (2, 39, 0))
+except m["Fault"] as f:
+    assert f.args[0] == "GIT", f"unexpected fault for nonstd HEAD symlink: {f.args}"
+else:
+    raise AssertionError("nonstd HEAD symlink accepted as detached HEAD")
+g["git"] = real_git
+orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
+g["GIT_TIMEOUT_SEC"] = 0.2
+g["git_argv"] = lambda *a, **kw: ([sys.executable, "-c", "import time; time.sleep(3)"], False)
+try:
+    try:
+        m["git"](None, b"--version")
+    except m["Fault"] as f:
+        assert f.args[0] == "GIT", f"unexpected fault for git timeout: {f.args}"
+    else:
+        raise AssertionError("hanging git call did not time out")
+finally:
+    g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
 """
-    got_case = run(script, [r, repo.linked_wt, green], py=("-c", case_probe))
-    results.append(("R57/R58/R59 大小写不敏感文件系统核验松散引用、相对符号链接、lstat/读取与旧版 HEAD 单跳闭环",
+    got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink], py=("-c", case_probe), timeout=5)
+    results.append(("R57/R58/R59/R62 大小写不敏感文件系统、相对符号链接、非标准 HEAD、超时与旧版 HEAD 单跳闭环",
                     got_case[0] == 0, got_case))
     expect_green("R57 精确大小写松散引用 refs/heads/Release 正常放行",
                  run(script, [r, base, "refs/heads/Release", "proof/x"]), green)
@@ -1561,6 +1610,18 @@ for mode in ("oserror", "huge", "nonref"):
            run(script, [r, base, "refs/tags/SymLockBad", "proof/x"]), 2, {"GIT"})
     expect("R61 真实 Git：含符号链接中间目录 refs/tags/sym-dir/Release 闭环报 GIT",
            run(script, [r, base, "refs/tags/sym-dir/Release", "proof/x"]), 2, {"GIT"})
+    expect("R62 真实 Git：打包引用路径经过符号链接中间目录 refs/tags/sym-dir-packed/packed-only 闭环报 GIT",
+           run(script, [repo.packed_under_sym_dir, base, "refs/tags/sym-dir-packed/packed-only", "proof/x"]), 2, {"GIT"})
+    expect("R62 真实 Git：非标准符号链接 HEAD（指向本地 OID 文件）报 GIT 而非当作分离 HEAD 放行",
+           run(script, [repo.head_nonstd_symlink, base, "HEAD", "proof/x"]), 2, {"GIT"})
+    expect("R62 真实 Git：FIFO 松散引用在调用 Git 前即拒并报 GIT 不阻塞",
+           run(script, [r, base, "refs/tags/fifo-ref", "proof/x"], timeout=3), 2, {"GIT"})
+    expect("R62 真实 Git：FIFO commondir 在打开前即拒并报 GIT 不阻塞",
+           run(script, [repo.fifo_commondir_wt, base, "refs/heads/Release", "proof/x"], timeout=3), 2, {"GIT"})
+    expect("R62 真实 Git：FIFO HEAD 在调用 Git 前即拒并报 GIT 不阻塞",
+           run(script, [repo.fifo_head_repo, base, "HEAD", "proof/x"], timeout=3), 2, {"GIT"})
+    expect("R62 真实 Git：FIFO packed-refs 在调用 Git 前即拒并报 GIT 不阻塞",
+           run(script, [repo.fifo_packed_repo, base, "refs/heads/Release", "proof/x"], timeout=3), 2, {"GIT"})
     expect("R61 真实 Git：悬空文件系统符号链接 refs/tags/dangling-symlink 报 GIT 而非 BAD_REV",
            run(script, [r, base, "refs/tags/dangling-symlink", "proof/x"]), 2, {"GIT"})
     expect("R61 真实 Git：空命名空间目录 refs/tags/empty-ns-dir 仍报 BAD_REV 而非 GIT",
@@ -2017,17 +2078,7 @@ MUTANTS = [
      '    if git_ver >= (2, 39, 0):',
      '    if git_ver >= (2, 38, 0):'),
     ("R42 旧版 HEAD 回退不检查符号链接直接 open",
-     '    try:\n'
-     '        st = os.lstat(head_file)\n'
-     '        link = os.readlink(head_file) if stat.S_ISLNK(st.st_mode) else None\n'
-     '    except OSError as e:\n'
-     '        raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))\n'
-     '    if link is not None:\n'
-     '        if is_symlink_symref(link):\n'
-     '            return link\n'
-     '        raise Fault("GIT", b"HEAD", "无法核验非标准符号链接 HEAD")\n'
-     '    if not stat.S_ISREG(st.st_mode):\n'
-     '        raise Fault("GIT", b"HEAD", "无法核验非常规文件 HEAD")\n', ""),
+     '    if is_link:\n        return link\n', ""),
     ("R42 未按仓库哈希宽度拒绝 40 位 SHA-256 缩写",
      '        if oid_len is not None and len(rev) != oid_len:\n'
      '            raise Fault("BAD_REV", rev, "只接受与仓库哈希格式一致的完整提交对象名")\n', ""),
@@ -2058,11 +2109,12 @@ MUTANTS = [
      '        while data:\n'
      '            data = data[os.write(2, data):]'),
     ("R46 Git 子进程直接继承标准错误导致断管时普通警告误退 2",
-     '        p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)\n'
+     '        p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,\n'
+     '                           timeout=GIT_TIMEOUT_SEC)\n'
      '        out, err = p.stdout, p.stderr\n'
      '        forward_stderr(err)',
      '        p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE,\n'
-     '                           stderr=subprocess.PIPE if capture_err else None)\n'
+     '                           stderr=subprocess.PIPE if capture_err else None, timeout=GIT_TIMEOUT_SEC)\n'
      '        out, err = p.stdout, (p.stderr or b"")\n'
      '        if capture_err:\n'
      '            forward_stderr(err)'),
@@ -2081,15 +2133,14 @@ MUTANTS = [
      '    0x200C, 0x200D, 0x200E, 0x200F,',
      '    0x00AD, 0x200C, 0x200D, 0x200E, 0x200F,'),
     ("R39 损坏松散引用误报为 BAD_REV",
-     '        sym_rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", ref, ok=(0, 1))\n'
-     '        loose_state = exact_loose_ref_in_dir(ref_base_dir(gitdir, common_git_dir(gitdir), ref), ref)\n',
-     '        sym_rc, loose_state = 1, None\n'),
+     '        sym_rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", ref, ok=(0, 1))\n',
+     '        sym_rc = 1\n'),
     ("R39 非法引用名 foo.lock 误报为 GIT",
-     '        cf_rc, _ = git(None, b"check-ref-format", ref, ok=(0, 1))\n'
-     '        if cf_rc:\n'
-     '            raise Fault("BAD_REV", orig, "解析不出提交")\n', ""),
+     '    cf_rc, _ = git(None, b"check-ref-format", ref, ok=(0, 1))\n'
+     '    if cf_rc:\n'
+     '        raise Fault("BAD_REV", orig, "解析不出提交")\n', ""),
     ("R40 失效符号引用误报为 BAD_REV",
-     '        if sym_rc == 0 or loose_state not in (None, False) or not missing_ref:',
+     '        if sym_rc == 0 or not missing_ref:',
      '        if not missing_ref:'),
     ("R45 带警告前缀的缺失引用误报为 GIT",
      '        err_lines = [line for line in err.splitlines() if line]\n'
@@ -2097,7 +2148,7 @@ MUTANTS = [
      '            line.startswith((b"warning:", b"hint:")) for line in err_lines[:-1])',
      '        missing_ref = err.strip() == b"fatal: \'%s\' - not a valid ref" % ref'),
     ("R38 悬空引用（引用存在但目标对象缺失）误报为 BAD_REV",
-     '        if sym_rc == 0 or loose_state not in (None, False) or not missing_ref:\n'
+     '        if sym_rc == 0 or not missing_ref:\n'
      '            raise Fault("GIT", ref, "引用指向缺失对象、符号引用失效或仓库损坏")\n', ""),
     ("R8 Git 不设 packedGitLimit", 'b"-c", b"core.packedGitLimit=256m", ', ""),
     ("R8 完整引用解引用附注标签", 'b"show-ref", b"--verify", b"--hash", b"--", ref',
@@ -2105,20 +2156,14 @@ MUTANTS = [
     ("R36 单引用查询退化为前缀匹配 for-each-ref",
      '    rc, out, err = git(gitdir, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128), capture_err=True)\n'
      '    if rc:\n'
-     '        # 先核对引用名语法：非法引用名属于调用方参数错（BAD_REV），不是仓库损坏（GIT）。\n'
-     '        cf_rc, _ = git(None, b"check-ref-format", ref, ok=(0, 1))\n'
-     '        if cf_rc:\n'
-     '            raise Fault("BAD_REV", orig, "解析不出提交")\n'
      '        # 仅凭 O(1) 单引用接口区分缺失与损坏，不调用 rev-parse 或 for-each-ref：\n'
      '        # 1) symbolic-ref --quiet 退 128 表示引用文件损坏，退 0 表示符号引用存在但目标分支缺失或损坏；\n'
-     '        # 2) 对应松散位置存在精确条目（含悬空文件系统符号链接）却 show-ref 失败，属仓库损坏（GIT）；\n'
-     '        # 3) show-ref 在引用存在但对象缺失时报 bad ref；只有精确报 "\'<ref>\' - not a valid ref"、非符号引用且无松散条目才判 BAD_REV。\n'
+     '        # 2) show-ref 在引用存在但对象缺失时报 bad ref；只有精确报 "\'<ref>\' - not a valid ref" 且非符号引用才判 BAD_REV。\n'
      '        sym_rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", ref, ok=(0, 1))\n'
-     '        loose_state = exact_loose_ref_in_dir(ref_base_dir(gitdir, common_git_dir(gitdir), ref), ref)\n'
      '        err_lines = [line for line in err.splitlines() if line]\n'
      '        missing_ref = bool(err_lines) and err_lines[-1] == b"fatal: \'%s\' - not a valid ref" % ref and all(\n'
      '            line.startswith((b"warning:", b"hint:")) for line in err_lines[:-1])\n'
-     '        if sym_rc == 0 or loose_state not in (None, False) or not missing_ref:\n'
+     '        if sym_rc == 0 or not missing_ref:\n'
      '            raise Fault("GIT", ref, "引用指向缺失对象、符号引用失效或仓库损坏")\n'
      '        raise Fault("BAD_REV", orig, "解析不出提交")',
      '    _, out = git(gitdir, b"for-each-ref", b"--format=%(objectname)", b"--", ref)\n'
@@ -2178,35 +2223,46 @@ MUTANTS = [
      '    # Git 读取 commondir 时剥离末尾所有连续 CR/LF（不剥离空格或制表符）。\n    rel = raw.rstrip(b"\\r\\n")\n',
      '    rel = raw[:-1] if raw.endswith(b"\\n") else raw\n    if rel.endswith(b"\\r"):\n        rel = rel[:-1]\n'),
     ("R61 引用目录路径含符号链接未拦截",
-     '                if idx < len(parts) - 1 and not matched.is_dir(follow_symlinks=False):\n'
-     '                    raise Fault("GIT", ref, "引用目录路径含符号链接或非真实目录，无法核验")\n',
-     '                if False:\n                    pass\n'),
-    ("R61 悬空文件系统符号链接引用误报 BAD_REV 而非 GIT",
-     '        loose_state = exact_loose_ref_in_dir(ref_base_dir(gitdir, common_git_dir(gitdir), ref), ref)\n',
-     '        loose_state = None\n'),
+     '            if stat.S_ISLNK(st.st_mode):\n'
+     '                raise Fault("GIT", ref, "引用目录路径含符号链接或非真实目录，无法核验")\n',
+     '            if False:\n                pass\n'),
+    ("R62 仅查完整松散路径导致打包引用绕过父目录符号链接拦截",
+     '    cur = base_dir\n    case_mismatch = False\n',
+     '    if not os.path.lexists(os.path.join(base_dir, *parts)):\n        return None\n'
+     '    cur = base_dir\n    case_mismatch = False\n'),
+    ("R62 分离 HEAD 分支前未先核验 HEAD 文件类型",
+     '    is_link, link = check_head_entry(gitdir)\n    if git_ver >= (2, 39, 0):\n',
+     '    if git_ver >= (2, 39, 0):\n'
+     '        rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))\n'
+     '        return out.strip() if rc == 0 else None\n    is_link, link = check_head_entry(gitdir)\n    if False:\n'),
+    ("R62 松散引用核验放在 show-ref 之后导致 FIFO 阻塞",
+     '    verify_loose_ref_case(gitdir, ref, orig, git_ver)\n'
+     '    rc, out, err = git(gitdir, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128), capture_err=True)\n',
+     '    rc, out, err = git(gitdir, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128), capture_err=True)\n'
+     '    verify_loose_ref_case(gitdir, ref, orig, git_ver)\n'),
+    ("R62 commondir 未先核验普通文件类型",
+     '    if not stat.S_ISREG(st.st_mode):\n'
+     '        raise Fault("GIT", common_file, "commondir 不是普通文件，无法核验")\n', ""),
+    ("R62 git 子进程调用未设超时上限",
+     '                           timeout=GIT_TIMEOUT_SEC)\n',
+     '                           )\n'),
     ("R59 松散引用 lstat 权限错误误当缺失静默放行",
-     '    except OSError as e:\n        if e.errno in (errno.ENOENT, errno.ENOTDIR):\n            return None\n'
-     '        raise Fault("GIT", ref, "检查松散引用失败：%s" % (e.strerror or e))\n',
-     '    except OSError:\n        return None\n'),
+     '        except OSError as e:\n            if e.errno in (errno.ENOENT, errno.ENOTDIR):\n                return None\n'
+     '            raise Fault("GIT", ref, "检查松散引用失败：%s" % (e.strerror or e))\n',
+     '        except OSError:\n            return None\n'),
     ("R59 旧版 Git 读 HEAD 单跳失败或超限回退到递归 symbolic-ref",
      '    rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))\n'
-     '    if rc != 0:\n        return None\n    head_file = os.path.join(gitdir, b"HEAD")\n    try:\n'
-     '        st = os.lstat(head_file)\n        link = os.readlink(head_file) if stat.S_ISLNK(st.st_mode) else None\n'
-     '    except OSError as e:\n        raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))\n'
-     '    if link is not None:\n        if is_symlink_symref(link):\n            return link\n'
-     '        raise Fault("GIT", b"HEAD", "无法核验非标准符号链接 HEAD")\n'
-     '    if not stat.S_ISREG(st.st_mode):\n        raise Fault("GIT", b"HEAD", "无法核验非常规文件 HEAD")\n'
-     '    try:\n        with open(head_file, "rb",\n                  opener=lambda p, f: os.open(p, f | getattr(os, "O_NOFOLLOW", 0))) as f:\n'
+     '    if rc != 0:\n        return None\n    if is_link:\n        return link\n'
+     '    head_file = os.path.join(gitdir, b"HEAD")\n    try:\n'
+     '        with open(head_file, "rb",\n                  opener=lambda p, f: os.open(p, f | getattr(os, "O_NOFOLLOW", 0))) as f:\n'
      '            raw = f.read(65537)\n    except OSError as e:\n'
      '        raise Fault("GIT", b"HEAD", "读取 HEAD 符号引用失败：%s" % (e.strerror or e))\n'
      '    if len(raw) > 65536 or not raw.startswith(b"ref:"):\n'
      '        raise Fault("GIT", b"HEAD", "无法核验 HEAD 单跳符号引用目标")\n    return raw[4:].strip()\n',
      '    rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))\n'
-     '    if rc != 0:\n        return None\n    head_file = os.path.join(gitdir, b"HEAD")\n    try:\n'
-     '        st = os.lstat(head_file)\n        link = os.readlink(head_file) if stat.S_ISLNK(st.st_mode) else None\n'
-     '    except OSError:\n        return out.strip()\n'
-     '    if link is not None and is_symlink_symref(link):\n        return link\n'
-     '    try:\n        with open(head_file, "rb") as f:\n            raw = f.read(65537)\n    except OSError:\n'
+     '    if rc != 0:\n        return None\n    if is_link:\n        return link\n'
+     '    head_file = os.path.join(gitdir, b"HEAD")\n    try:\n'
+     '        with open(head_file, "rb") as f:\n            raw = f.read(65537)\n    except OSError:\n'
      '        return out.strip()\n'
      '    if len(raw) > 65536 or not raw.startswith(b"ref:"):\n        return out.strip()\n    return raw[4:].strip()\n'),
     ("R58 读松散引用失败或超限静默放行",
