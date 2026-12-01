@@ -13018,10 +13018,10 @@ index 0000000..14431b3
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..39b6512 100644
+index e69de29..2a7b89a 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20578 @@
+@@ -0,0 +1,20606 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -32109,7 +32109,7 @@ index e69de29..39b6512 100644
 +	}
 +	if err != nil {
 +		if strict {
-+			if (observed != "other" && isTLSVerificationError(err)) || errors.Is(err, ErrHTTP1FramingViolation) {
++			if (observed != "other" && isTLSVerificationError(err)) || isHTTPFramingError(err) {
 +				c.Taint()
 +			} else {
 +				c.Reject()
@@ -32183,7 +32183,7 @@ index e69de29..39b6512 100644
 +		if len(resp.TransferEncoding) > 0 || hasRawTEHeader {
 +			framingInvalid = true
 +		}
-+		if !framingInvalid && interimCount.Load() > 0 {
++		if !framingInvalid {
 +			totCount := int(interimHdrCount.Load())
 +			totBytes := interimHdrBytes.Load()
 +			for k, vs := range resp.Header {
@@ -32385,6 +32385,28 @@ index e69de29..39b6512 100644
 +	return false
 +}
 +
++func isHTTPFramingError(err error) bool {
++	if err == nil {
++		return false
++	}
++	if errors.Is(err, ErrHTTP1FramingViolation) {
++		return true
++	}
++	msg := strings.ToLower(err.Error())
++	return strings.Contains(msg, "more than declared content-length") ||
++		strings.Contains(msg, "content-length") ||
++		strings.Contains(msg, "protocol error") ||
++		strings.Contains(msg, "protocol_error") ||
++		strings.Contains(msg, "frame_size_error") ||
++		strings.Contains(msg, "compression_error") ||
++		strings.Contains(msg, "malformed response") ||
++		strings.Contains(msg, "malformed http") ||
++		strings.Contains(msg, "header list too large") ||
++		strings.Contains(msg, "response header list larger than advertised limit") ||
++		strings.Contains(msg, "1xx informational response") ||
++		strings.Contains(msg, "invalid header")
++}
++
 +type body struct {
 +	io.ReadCloser
 +	resp                 *http.Response
@@ -32401,6 +32423,7 @@ index e69de29..39b6512 100644
 +	bytesRead            atomic.Int64
 +	sawEOF               atomic.Bool
 +	readErr              atomic.Bool
++	framingErr           atomic.Bool
 +}
 +
 +func (b *body) Read(p []byte) (int, error) {
@@ -32413,6 +32436,7 @@ index e69de29..39b6512 100644
 +	}
 +	if b.expectedBodyLen >= 0 && total > b.expectedBodyLen {
 +		b.readErr.Store(true)
++		b.framingErr.Store(true)
 +		if b.requireEOF && b.taint != nil && (b.taintOnFramingErr || b.taintOnIncompleteEOF || (b.observedCompleted != nil && b.observedCompleted())) {
 +			b.taint()
 +		}
@@ -32422,6 +32446,7 @@ index e69de29..39b6512 100644
 +	if errors.Is(err, io.EOF) {
 +		if (b.expectedBodyLen >= 0 && total != b.expectedBodyLen) || (b.resp != nil && hasForbiddenTrailer(b.resp.Trailer)) {
 +			b.readErr.Store(true)
++			b.framingErr.Store(true)
 +			if b.requireEOF && b.taint != nil && (b.taintOnFramingErr || b.taintOnIncompleteEOF || (b.observedCompleted != nil && b.observedCompleted())) {
 +				b.taint()
 +			}
@@ -32431,8 +32456,11 @@ index e69de29..39b6512 100644
 +		b.sawEOF.Store(true)
 +	} else if err != nil {
 +		b.readErr.Store(true)
-+		if errors.Is(err, ErrHTTP1FramingViolation) && b.taintOnFramingErr && b.taint != nil {
-+			b.taint()
++		if isHTTPFramingError(err) {
++			b.framingErr.Store(true)
++			if b.taintOnFramingErr && b.taint != nil {
++				b.taint()
++			}
 +		}
 +	}
 +	return n, err
@@ -32445,7 +32473,7 @@ index e69de29..39b6512 100644
 +	hasBadTrailer := b.sawEOF.Load() && b.resp != nil && hasForbiddenTrailer(b.resp.Trailer)
 +	hasBadLen := b.expectedBodyLen >= 0 && b.bytesRead.Load() != b.expectedBodyLen
 +	if err != nil || hasBadTrailer || hasBadLen || (b.requireEOF && (b.readErr.Load() || !b.sawEOF.Load())) {
-+		framingErr := hasBadTrailer || hasBadLen || errors.Is(err, ErrHTTP1FramingViolation)
++		framingErr := b.framingErr.Load() || hasBadTrailer || hasBadLen || isHTTPFramingError(err)
 +		if b.requireEOF && b.taint != nil && ((framingErr && b.taintOnFramingErr) || b.taintOnIncompleteEOF || (b.observedCompleted != nil && b.observedCompleted())) {
 +			b.taint()
 +		}
@@ -33601,10 +33629,10 @@ index e69de29..39b6512 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..49f7fd9 100644
+index e69de29..ef56b78 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,28197 @@
+@@ -0,0 +1,28453 @@
 +package preflightreceipt
 +
 +import (
@@ -61801,6 +61829,262 @@ index e69de29..49f7fd9 100644
 +			TLS:           verifiedTLSState("chatgpt.com"),
 +		}
 +	}, false, false, true)
++}
++
++func TestR224HTTP2Non200OverlongBodyAndDirect200HeaderCap(t *testing.T) {
++	// Astra P1 & P2 (PR #2280 R187):
++	// 1. On real wire HTTP/2, a non-200 response whose DATA exceeds declared Content-Length makes
++	//    Go's transportResponseBody truncate to exactly Content-Length bytes and return an error;
++	//    our body wrapper MUST still detect the HTTP/2 Content-Length violation and taint the launch
++	//    so a subsequent retry CANNOT recover and seal.
++	// 2. Direct HTTP/2 final responses WITHOUT any 1xx interim responses MUST still enforce the
++	//    512-header count and 64 KiB byte caps.
++	h2Key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	h2Tmpl := &x509.Certificate{
++		SerialNumber:          big.NewInt(224),
++		Subject:               pkix.Name{CommonName: "chatgpt.com"},
++		DNSNames:              []string{"chatgpt.com"},
++		NotBefore:             time.Now().Add(-time.Hour),
++		NotAfter:              time.Now().Add(time.Hour),
++		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
++		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
++		BasicConstraintsValid: true,
++		IsCA:                  true,
++	}
++	h2DER, err := x509.CreateCertificate(rand.Reader, h2Tmpl, h2Tmpl, &h2Key.PublicKey, h2Key)
++	if err != nil {
++		t.Fatal(err)
++	}
++	h2Leaf, err := x509.ParseCertificate(h2DER)
++	if err != nil {
++		t.Fatal(err)
++	}
++	h2Pool := x509.NewCertPool()
++	h2Pool.AddCert(h2Leaf)
++
++	sse := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r224\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++	root := filepath.Join(t.TempDir(), "receipts-r224")
++
++	startRawH2 := func(t *testing.T, respond func(fr *http2.Framer, streamID uint32)) (string, func()) {
++		t.Helper()
++		tlsCfg := &tls.Config{
++			Certificates: []tls.Certificate{{Certificate: [][]byte{h2DER}, PrivateKey: h2Key}},
++			NextProtos:   []string{"h2"},
++		}
++		ln, err := tls.Listen("tcp", "127.0.0.1:0", tlsCfg)
++		if err != nil {
++			t.Fatal(err)
++		}
++		var wg sync.WaitGroup
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			conn, aErr := ln.Accept()
++			if aErr != nil {
++				return
++			}
++			defer conn.Close()
++			_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
++			preface := make([]byte, len(http2.ClientPreface))
++			if _, rErr := io.ReadFull(conn, preface); rErr != nil || string(preface) != http2.ClientPreface {
++				return
++			}
++			fr := http2.NewFramer(conn, conn)
++			if fr.WriteSettings() != nil {
++				return
++			}
++			var streamID uint32
++			for streamID == 0 {
++				f, fErr := fr.ReadFrame()
++				if fErr != nil {
++					return
++				}
++				switch f := f.(type) {
++				case *http2.SettingsFrame:
++					if !f.IsAck() {
++						_ = fr.WriteSettingsAck()
++					}
++				case *http2.HeadersFrame:
++					streamID = f.StreamID
++					if !f.StreamEnded() {
++						for {
++							df, dErr := fr.ReadFrame()
++							if dErr != nil {
++								return
++							}
++							if dataF, ok := df.(*http2.DataFrame); ok && dataF.StreamID == streamID && dataF.StreamEnded() {
++								break
++							}
++						}
++					}
++				}
++			}
++			respond(fr, streamID)
++		}()
++		return ln.Addr().String(), func() {
++			_ = ln.Close()
++			wg.Wait()
++		}
++	}
++
++	writeH2Headers := func(fr *http2.Framer, streamID uint32, pairs [][2]string, endStream bool) {
++		var hbuf bytes.Buffer
++		enc := hpack.NewEncoder(&hbuf)
++		for _, kv := range pairs {
++			_ = enc.WriteField(hpack.HeaderField{Name: kv[0], Value: kv[1]})
++		}
++		raw := hbuf.Bytes()
++		const maxFrag = 16384
++		first := true
++		for len(raw) > 0 {
++			n := len(raw)
++			if n > maxFrag {
++				n = maxFrag
++			}
++			chunk := raw[:n]
++			raw = raw[n:]
++			endHdrs := len(raw) == 0
++			if first {
++				_ = fr.WriteHeaders(http2.HeadersFrameParam{
++					StreamID:      streamID,
++					BlockFragment: chunk,
++					EndHeaders:    endHdrs,
++					EndStream:     endStream,
++				})
++				first = false
++			} else {
++				_ = fr.WriteContinuation(streamID, endHdrs, chunk)
++			}
++		}
++	}
++
++	newH2Tr := func(addr string) *http.Transport {
++		return &http.Transport{
++			ForceAttemptHTTP2: true,
++			TLSClientConfig: &tls.Config{
++				RootCAs:    h2Pool,
++				NextProtos: []string{"h2"},
++			},
++			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
++				var d net.Dialer
++				return d.DialContext(ctx, network, addr)
++			},
++		}
++	}
++
++	// Case 1 (Astra P1): Real wire HTTP/2 500 response declaring Content-Length: 5 but sending 10 DATA bytes.
++	{
++		addr, cleanup := startRawH2(t, func(fr *http2.Framer, streamID uint32) {
++			writeH2Headers(fr, streamID, [][2]string{{":status", "500"}, {"content-length", "5"}}, false)
++			_ = fr.WriteData(streamID, true, []byte("0123456789"))
++		})
++		defer cleanup()
++		tr := newH2Tr(addr)
++		defer tr.CloseIdleConnections()
++
++		launch := "review-e2240001-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555550001"
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: tr})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, rtErr := cl.Do(req)
++		if rtErr != nil {
++			t.Fatalf("overlong 500 RoundTrip err: %v", rtErr)
++		}
++		if resp.ProtoMajor != 2 {
++			t.Fatalf("overlong 500 negotiated HTTP/%d, want HTTP/2", resp.ProtoMajor)
++		}
++		_, readErr := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		if readErr == nil {
++			t.Fatalf("expected ReadAll error on real HTTP/2 500 overlong body")
++		}
++		ex.End()
++		col.Complete(false)
++		col.HandlerDone(false)
++
++		// Follow-up clean turn MUST be blocked because the real HTTP/2 Content-Length violation tainted the launch.
++		if _, _, err2 := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol"); !errors.Is(err2, ErrUnavailable) {
++			t.Fatalf("follow-up BeginReview after real HTTP/2 500 overlong body err = %v, want ErrUnavailable", err2)
++		}
++		if st := SealReview(root, launch, session); st != SealRejected {
++			t.Fatalf("seal after real HTTP/2 500 overlong body = %v, want SealRejected", st)
++		}
++	}
++
++	// Case 2a & 2b (Astra P2): Direct HTTP/2 200 OK (ZERO 1xx interim responses) exceeding 512 headers or 64 KiB.
++	for _, tc := range []struct {
++		name   string
++		suffix string
++		pairs  [][2]string
++	}{
++		{
++			name:   "direct_h2_200_too_many_headers",
++			suffix: "0002",
++			pairs: func() [][2]string {
++				ps := [][2]string{{":status", "200"}, {"content-type", "text/event-stream"}}
++				for i := 0; i < maxRawHTTP1HeaderCount+1; i++ {
++					ps = append(ps, [2]string{fmt.Sprintf("x-h-%d", i), "1"})
++				}
++				return ps
++			}(),
++		},
++		{
++			name:   "direct_h2_200_oversized_headers",
++			suffix: "0003",
++			pairs: func() [][2]string {
++				ps := [][2]string{{":status", "200"}, {"content-type", "text/event-stream"}}
++				big := strings.Repeat("v", 10*1024)
++				for i := 0; i < 8; i++ {
++					ps = append(ps, [2]string{fmt.Sprintf("x-big-%d", i), big})
++				}
++				return ps
++			}(),
++		},
++	} {
++		addr, cleanup := startRawH2(t, func(fr *http2.Framer, streamID uint32) {
++			writeH2Headers(fr, streamID, tc.pairs, false)
++			_ = fr.WriteData(streamID, true, []byte(sse))
++		})
++		tr := newH2Tr(addr)
++		launch := "review-e2240001-2222-4333-8444-55555555" + tc.suffix
++		session := "11111111-2222-4333-8444-55555555" + tc.suffix
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("%s BeginReview: %v", tc.name, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("%s Start: %v", tc.name, err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: tr})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		_, rtErr := cl.Do(req)
++		tr.CloseIdleConnections()
++		cleanup()
++		if !errors.Is(rtErr, ErrUnavailable) {
++			t.Fatalf("%s RoundTrip err = %v, want ErrUnavailable", tc.name, rtErr)
++		}
++		ex.End()
++		col.Complete(false)
++		col.HandlerDone(false)
++		if _, _, err2 := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol"); !errors.Is(err2, ErrUnavailable) {
++			t.Fatalf("%s follow-up BeginReview err = %v, want ErrUnavailable", tc.name, err2)
++		}
++		if st := SealReview(root, launch, session); st != SealRejected {
++			t.Fatalf("%s seal = %v, want SealRejected", tc.name, st)
++		}
++	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
