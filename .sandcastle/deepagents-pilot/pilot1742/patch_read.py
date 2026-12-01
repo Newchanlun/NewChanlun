@@ -582,30 +582,18 @@ def _leading_diff(output: str) -> list[str]:
 
 @dataclass(frozen=True)
 class FrozenFile:
-    """冻结补丁里的一个文件。`path` 保留发现者从 `+++` 取得的路径；没有文本头的改名另记 `renamed_to`。
-    `evidence` 是该文件的证据行，`added` 是其中由 `+` 加入 head 的行；`removed` 不受证据行长度限制。"""
+    """冻结补丁里的一个文件。header 是 controller 侧的 `diff --git a/… b/…` 行，path 是它在 head 上的路径
+    （删除的文件为 None）；evidence 是这个文件的证据行，added 是其中由 `+` 加进来、head 上这个文件里有的。"""
     header: str
     path: str | None
     evidence: frozenset[str]
     added: frozenset[str]
-    old_path: str | None = None
-    renamed_to: str | None = None
-    removed: frozenset[str] = frozenset()
 
 
-@dataclass
-class _FileDiff:
-    header: str
-    path: str | None = None
-    old_path: str | None = None
-    renamed_to: str | None = None
-    changes: list[tuple[str, str]] = field(default_factory=list)
-
-
-def _split_files(diff: str) -> list[_FileDiff]:
-    """按文件切开 `-U<n>` 补丁，记录两侧路径及带符号的改动行。
+def _split_files(diff: str) -> list[tuple[str, str | None, list[tuple[str, str]]]]:
+    """按文件切开 `-U<n>` 补丁：(header, head 上的路径, [(`+`/`-`, 改动行去掉首尾空白)])。
     hunk 按 `@@ -a,b +c,d @@` 的行数走完，所以内容里形如 `+++ x`、`diff --git` 的改动行不会被当成文件头。"""
-    files: list[_FileDiff] = []
+    files: list[tuple[str, str | None, list[tuple[str, str]]]] = []
     old = new = 0
     for line in _lines(diff):
         if old > 0 or new > 0:
@@ -613,19 +601,12 @@ def _split_files(diff: str) -> list[_FileDiff]:
             old -= sign in ("-", " ")
             new -= sign in ("+", " ")
             if sign in ("+", "-") and not _BREAK.search(line) and (text := line[1:].strip()):
-                files[-1].changes.append((sign, text))
+                files[-1][2].append((sign, text))
         elif line.startswith("diff --git "):
-            files.append(_FileDiff(line))
-        elif files and line.startswith("--- "):
-            path = _unquote(line[4:].removesuffix("\t"))
-            files[-1].old_path = path[2:] if path.startswith("a/") else None
+            files.append((line, None, []))
         elif files and line.startswith("+++ "):
-            path = _unquote(line[4:])
-            files[-1].path = path[2:] if path.startswith("b/") else None
-        elif files and line.startswith("rename from "):
-            files[-1].old_path = _unquote(line.removeprefix("rename from "))
-        elif files and line.startswith("rename to "):
-            files[-1].renamed_to = _unquote(line.removeprefix("rename to "))
+            target = _unquote(line[4:])
+            files[-1] = (files[-1][0], target[2:] if target.startswith("b/") else None, files[-1][2])
         elif files and (hunk := re.match(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", line)):
             old, new = (int(n) if n is not None else 1 for n in hunk.groups())
     return files
@@ -646,13 +627,12 @@ class FrozenPatch:
     def from_diff(cls, head_sha: str, merge_base_sha: str, base_sha: str, diff: str) -> FrozenPatch:
         """diff 须是 controller 用固定 `a/`、`b/` 前缀取的 `git diff -U0 <merge_base> <head>`。"""
         split = _split_files(diff)
-        changed = {text for file in split for _, text in file.changes}
+        changed = {text for _, _, lines in split for _, text in lines}
         least = _DISTINCT if any(len(text) >= _DISTINCT for text in changed) else 0
-        files = tuple(FrozenFile(file.header, file.path,
-                                 frozenset({t for _, t in file.changes if len(t) >= least} if changed else {file.header}),
-                                 frozenset({t for sign, t in file.changes if sign == "+" and len(t) >= least}),
-                                 file.old_path, file.renamed_to,
-                                 frozenset(t for sign, t in file.changes if sign == "-")) for file in split)
+        files = tuple(FrozenFile(header, path,
+                                 frozenset({t for _, t in lines if len(t) >= least} if changed else {header}),
+                                 frozenset({t for sign, t in lines if sign == "+" and len(t) >= least}))
+                      for header, path, lines in split)
         return cls(head_sha, merge_base_sha, base_sha, files)
 
     @property
@@ -692,117 +672,6 @@ def reads_candidate_patch(command: str, output: str, patch: FrozenPatch) -> bool
     """命令按 bash 语义会让 git 输出冻结补丁，且记录的输出里真有冻结补丁的内容，出处与命令读的对象一致。"""
     read = _patch_read(command, patch.head_sha, patch.merge_base_sha, patch.base_sha)
     return read is not None and patch.shown_in(output, read)
-
-
-def _verifier_git(command: str) -> tuple[_Command, _Expanded, _GitCall] | None:
-    """只接受一条 Git 读取，之后只能接 stdout 筛选管道。"""
-    script = _script(command)
-    if script is None:
-        return None
-    if script != command:
-        wrapper = _parse(_lex(command))[0]
-        if not isinstance(wrapper, _Command) or wrapper.redirects or wrapper.op not in ("", "\n"):
-            return None
-    items = _parse(_lex(script))
-    commands = [x for x in items if isinstance(x, _Command)]
-    if not commands or len(items) != len(commands) or commands[-1].op not in ("", "\n") or any(
-        kind == "opaque" for c in commands for word in [*c.words, *(t for _, t in c.redirects)] for kind, _ in word
-    ):
-        return None
-    expanded = _evaluate(items)
-    if any(_OPAQUE in arg or "\n" in arg or _BREAK.search(arg) for e in expanded for arg in e.argv) or any(
-        _SPECIAL_NAME.fullmatch(name) for e in expanded for name in e.env_names
-    ):
-        return None
-    cmd, e = commands[0], expanded[0]
-    call = _git_call(e.argv)
-    if (call is not None and e.argv[0] in ("git", "/usr/bin/git") and not e.redirects and not call.moved
-            and all(c.op == "|" for c in commands[:-1]) and all(_filter(f) for f in expanded[1:])):
-        return cmd, e, call
-    return None
-
-
-def _frozen_diff(e: _Expanded, call: _GitCall, revisions: _Revisions) -> bool:
-    globals_ = e.argv[1:len(e.argv) - len(call.rest) - 1]
-    return (call.subcommand == "diff" and len(globals_) % 2 == 0 and all(o == "-c" for o in globals_[::2])
-            and all(_PLAIN_DIFF.fullmatch(o) for o in call.options)
-            and (len(call.positional) == 2 or any(".." in rev for rev in call.positional))
-            and _git_patch_read(e, revisions) == WHOLE_PATCH)
-
-
-def requests_whole_candidate_patch(command: str, patch: FrozenPatch) -> bool:
-    """只判定独立的全范围 diff 请求；截断日志的补丁证据另行核验。"""
-    if (read := _verifier_git(command)) is None:
-        return False
-    cmd, e, call = read
-    revisions = _Revisions(patch.head_sha, patch.merge_base_sha, patch.base_sha)
-    return cmd.op not in _PIPE and "--" not in call.rest and _frozen_diff(e, call, revisions)
-
-
-def _source_path(path: str) -> str | None:
-    return None if any(part in ("", ".", "..") for part in path.split("/")) else path
-
-
-def _source_lines(output: str, *, diff: bool = False) -> set[str]:
-    lines = set()
-    for raw in _lines(output):
-        if _BREAK.search(raw):
-            continue
-        line = raw.strip()
-        candidates = {line, _LINE_NUMBER.sub("", line, count=1).strip()}
-        lines.update(candidates)
-        if diff:
-            lines.update(c[1:].strip() for c in candidates if c.startswith(("+", "-")))
-    return lines
-
-
-def _file_matches(file: FrozenFile, path: str) -> bool:
-    if path in (file.path, file.old_path, file.renamed_to):
-        return True
-    # 二进制、空文件与权限变更可能只有 `diff --git` 头；改名的旧侧由扩展头记录。
-    header = file.header.removeprefix("diff --git ")
-    return any(_unquote(header[:m.start()]) == "a/" + path and _unquote(header[m.start() + 1:]) == "b/" + path
-               for m in re.finditer(r' (?="?b/)', header))
-
-
-def reads_candidate_source(command: str, output: str, patch: FrozenPatch, target_path: str,
-                           blob_lines: frozenset[str] | None, *, deleted: bool = False,
-                           standalone_show: bool = False) -> bool:
-    """核实一条命令是否直接读了指定冻结文件，而不只是读过全量补丁。"""
-    if (read := _verifier_git(command)) is None:
-        return False
-    cmd, e, call = read
-    if standalone_show and (call.subcommand != "show" or cmd.op in _PIPE):
-        return False
-    revisions = _Revisions(patch.head_sha, patch.merge_base_sha, patch.base_sha)
-    if call.subcommand == "show":
-        # blob 读取不需要输出选项；仅允许不会改变对象来源的全局选项。
-        if (call.options or "--" in call.rest or len(call.positional) != 1
-                or any(o.startswith(("--git-dir", "--work-tree")) for o in e.argv[1:-2])):
-            return False
-        rev, colon, raw_path = call.positional[0].partition(":")
-        if not colon or _source_path(raw_path) != target_path or revisions.kind(rev) != ("merge-base" if deleted else "head"):
-            return False
-        return bool(blob_lines & _source_lines(output)) if blob_lines else cmd.op not in _PIPE
-    if not blob_lines or not _frozen_diff(e, call, revisions) or "--" not in call.rest:
-        return False
-    pathspec = call.rest[call.rest.index("--") + 1:]
-    if len(pathspec) != 1:
-        return False
-    raw = pathspec[0]
-    if raw != f":(literal){target_path}" and (
-        raw.startswith((":", "./")) or any(c in raw for c in "*?[\\") or raw != target_path
-    ):
-        return False
-    visible = _source_lines(output, diff=True)
-    return any((file.evidence - {file.header} or blob_lines) & visible
-               for file in patch.files if _file_matches(file, target_path))
-
-
-def shows_deleted_patch_content(output: str, patch: FrozenPatch, path: str) -> bool:
-    """已核验旧侧文件的直接读取后，只认该文件冻结删除行的正文。"""
-    visible = _source_lines(output)
-    return any(file.removed & visible for file in patch.files if file.path is None and file.old_path == path)
 
 
 def _patch_read(command: str, head_sha: str, merge_base_sha: str, base_sha: str) -> _Read | None:

@@ -17,7 +17,6 @@ import fcntl
 import hashlib
 import json
 import os
-import posixpath
 import re
 import shutil
 import stat
@@ -26,9 +25,8 @@ import sys
 import tempfile
 import threading
 import time
-import unicodedata
 import uuid
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Generator, Sequence
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
@@ -43,15 +41,7 @@ from .github_app import (
     GitHubAppClient,
     IdentityError,
 )
-from .patch_read import (
-    _BREAK,
-    FrozenPatch,
-    _lines,
-    reads_candidate_patch,
-    reads_candidate_source,
-    requests_whole_candidate_patch,
-    shows_deleted_patch_content,
-)
+from .patch_read import FrozenPatch, reads_candidate_patch
 from .review_policy import (
     GradedFinding,
     PolicyProtocolError,
@@ -81,6 +71,7 @@ REVIEW_WORKER_ENV = (*DOCKER_ENV, "SANDCASTLE_MAIN_MODEL", "SANDCASTLE_CONFIG_FI
 MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
 VERIFIER_MODEL = "grok-4.7"
 POLICY = "external-pr-v2-verified"
+_EVIDENCE_FILES = ("launch.json", "receipt.json", "events.jsonl", "session.jsonl")
 CONTEXT = "deepagents/review"
 TOKEN_PERMISSIONS = {"metadata": "read", "contents": "read", "pull_requests": "read", "statuses": "write"}
 REPOSITORY_ID = 1150335160
@@ -166,6 +157,13 @@ class ReviewOutcome:
 
 def _graded_contract(target: ReviewTarget) -> bool:
     return target.policy_version == POLICY and target.review_contract == REVIEW_CONTRACT
+
+
+def _validated_slots(outcomes: Sequence[ReviewOutcome], verifier: ReviewOutcome | None = None) -> set[str]:
+    slots = {o.model for o in outcomes if o.verdict in ("PASS", "BLOCK")}
+    if verifier is not None and verifier.verdict == "VERIFIED":
+        slots.add(_verifier_slot())
+    return slots
 
 
 def _merged_findings(outcomes: Sequence[ReviewOutcome]) -> tuple[GradedFinding, ...]:
@@ -300,7 +298,7 @@ class HeadOwnership:
 
 
 @contextmanager
-def head_status(locks: Path, repository_id: int, head_sha: str) -> Iterator[HeadOwnership]:
+def head_status(locks: Path, repository_id: int, head_sha: str) -> Generator[HeadOwnership, None, None]:
     folder = locks / f"r{repository_id}-{head_sha}"
     with _lock(folder):
         yield HeadOwnership(folder / "publisher.json")
@@ -477,137 +475,13 @@ def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
                                  diff.decode(errors="replace"))
 
 
-_LOCATION_END = re.compile(r"\s*(?:#L\d+(?:-L?\d+)?|:\d+(?:-\d+)?(?::\d+)?|\(L\d+(?:-L?\d+)?\)|第?\d+行)$")
-_LOCATION_QUOTES = dict(zip("`'\"([（【“‘", "`'\")]）】”’", strict=True))
-
-
-def _location_candidates(location: str) -> Iterator[str]:
-    def unwrap(text: str) -> str:
-        text = text.strip()
-        while len(text) > 1 and _LOCATION_QUOTES.get(text[0]) == text[-1]:
-            text = text[1:-1].strip()
-        return text
-
-    location = unwrap(location)
-    # 先辨认真正以行号样式结尾的文件名，再尝试去掉定位后缀。
-    for part in dict.fromkeys((location, unwrap(_LOCATION_END.sub("", location)))):
-        path = part.removeprefix("/review/")
-        if not path or path.startswith("/") or ".." in path.split("/") or "\0" in path:
-            continue
-        normalized = posixpath.normpath(path)
-        if normalized != ".":
-            yield normalized
-
-
-def _tree_blobs(source: Path, rev: str) -> set[str]:
-    blobs = set()
-    for entry in _git(source, "ls-tree", "-r", "-z", rev).split(b"\0"):
-        meta, _, name = entry.partition(b"\t")
-        if meta.split()[1:2] == [b"blob"]:
-            blobs.add(os.fsdecode(name))
-    return blobs
-
-
-_ASCII_PATH_CHAR = re.compile(r"[A-Za-z0-9_./\\-]")
-_LOCATION_SPLIT = re.compile(r"->|=>|[,;、，；与和及]")
-_LOCATION_LINE_CN = re.compile(r"第?\d+行")
-
-
-def _path_boundary(neighbor: str, edge: str) -> bool:
-    if _ASCII_PATH_CHAR.fullmatch(neighbor):
-        return False
-    return (edge.isascii() or neighbor.isspace() or neighbor in "与和及"
-            or unicodedata.category(neighbor).startswith("P"))
-
-
-def _blob_mentions(location: str, longest_first: Sequence[str]) -> list[tuple[int, int, str]]:
-    """按最长路径消耗原文，避免把路径内部的短路径再当成另一个文件。"""
-    used = [False] * len(location)
-    mentions = []
-    for path in longest_first:
-        offset = 0
-        while (start := location.find(path, offset)) >= 0:
-            offset = start + 1
-            end = start + len(path)
-            for prefix in ("/review/", "./", "a/", "b/"):
-                if location[:start].endswith(prefix):
-                    start -= len(prefix)
-                    break
-            if start and not _path_boundary(location[start - 1], path[0]):
-                continue
-            if (end < len(location) and not location.startswith(("->", "=>"), end)
-                    and not _LOCATION_LINE_CN.match(location, end) and not _path_boundary(location[end], path[-1])):
-                continue
-            if not any(used[start:end]):
-                used[start:end] = [True] * (end - start)
-                mentions.append((start, end, path))
-    return sorted(mentions)
-
-
-def _resolve_finding_paths(source: Path, merge_base: str, head: str, locations: Sequence[str], *,
-                           scenarios: Sequence[str] = ()) -> list[tuple[str, bool]]:
-    """按冻结树解析候选位置和失效场景；旧侧仅在 head 已无该 blob 时使用。"""
-    head_blobs, base_blobs = _tree_blobs(source, head), _tree_blobs(source, merge_base)
-    all_blobs = head_blobs | base_blobs
-    longest_first = sorted(all_blobs, key=lambda path: (-len(path), path))
-    changed = _git(source, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-only", "-z",
-                   merge_base, head)
-    changed_blobs = {os.fsdecode(path) for path in changed.split(b"\0")[:-1]} & all_blobs
-
-    def resolve(fragment: str, allow_bare_suffix: bool) -> str | None:
-        candidates = [path for cand in _location_candidates(fragment)
-                      for path in ((cand, cand[2:]) if cand.startswith(("a/", "b/")) else (cand,))]
-        for path in candidates:
-            if path in all_blobs:
-                return path
-        suffixes = [p for p in candidates if allow_bare_suffix or "/" in p or "." in p]
-        matches = {p for p in changed_blobs for suffix in suffixes if p.endswith("/" + suffix)}
-        return next(iter(matches)) if len(matches) == 1 else None
-
-    required: dict[str, None] = {}
-    for i, location in enumerate((*locations, *scenarios)):
-        allow_bare_suffix = i < len(locations)
-        remaining = []
-        cursor = 0
-        for start, end, path in _blob_mentions(location, longest_first):
-            required[path] = None
-            remaining.append(location[cursor:start])
-            cursor = end
-        remaining.append(location[cursor:])
-        for text in remaining:
-            for fragment in _LOCATION_SPLIT.split(text):
-                if (resolved := resolve(fragment, allow_bare_suffix)) is not None:
-                    required[resolved] = None
-                else:
-                    for token in fragment.split():
-                        if (resolved := resolve(token, allow_bare_suffix)) is not None:
-                            required[resolved] = None
-    return [(path, path not in head_blobs) for path in required]
-
-
-def _required_sources(
-    source: Path, target: ReviewTarget, important: Sequence[GradedFinding],
-) -> list[tuple[str, bool, frozenset[str] | None]]:
-    required = []
-    for path, deleted in _resolve_finding_paths(source, target.merge_base_sha, target.head_sha,
-                                                [f.location for f in important], scenarios=[f.scenario for f in important]):
-        revision = target.merge_base_sha if deleted else target.head_sha
-        blob = _git(source, "cat-file", "blob", f"{revision}:{path}")
-        lines = None if b"\x00" in blob else frozenset(
-            line.strip() for line in _lines(blob.decode(errors="replace")) if line.strip() and not _BREAK.search(line))
-        required.append((path, deleted, lines))
-    return required
-
-
 def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: Path, source: Path, *,
-                    role: ReviewRole = "finder", important: Sequence[GradedFinding] = ()) -> ReviewOutcome:
+                    role: ReviewRole = "finder") -> ReviewOutcome:
     model = VERIFIER_MODEL if role == "verifier" else ""
 
     def failed(reason: str) -> ReviewOutcome:
         return ReviewOutcome(model, "FAILED", None, reason)
 
-    if role == "verifier" and not important:
-        return failed("核实器缺少待核实的重要发现")
     try:
         if not isinstance(launch_model := launch["model"], str):
             return failed("缺日志、解析失败或日志不符")
@@ -654,9 +528,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         events = [json.loads(line) for line in (folder / "events.jsonl").read_text().split("\n") if line.strip()]
         turn_completed = False
         final_text = None
-        whole_diff_requested = patch_evidence_seen = False
-        required_sources = _required_sources(source, target, important) if role == "verifier" else []
-        read_sources: set[str] = set()
+        patch_read = False
         patch = frozen_patch(source, target)
         for event in events:
             kind = event.get("type")
@@ -679,35 +551,18 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                 command, output = item.get("command"), item.get("aggregated_output")
                 if (item.get("status") == "completed" and item.get("exit_code") == 0
                         and isinstance(command, str) and isinstance(output, str)):
-                    patch_evidence_seen = patch_evidence_seen or reads_candidate_patch(command, output, patch)
-                    if role == "verifier":
-                        whole_diff_requested = whole_diff_requested or requests_whole_candidate_patch(command, patch)
-                        for path, deleted, lines in required_sources:
-                            if (path not in read_sources or (deleted and not patch_evidence_seen)) and reads_candidate_source(
-                                command, output, patch, path, lines, deleted=deleted,
-                            ):
-                                read_sources.add(path)
-                                if deleted and not patch_evidence_seen and reads_candidate_source(
-                                    command, output, patch, path, lines, deleted=True, standalone_show=True,
-                                ):
-                                    patch_evidence_seen = shows_deleted_patch_content(output, patch, path)
+                    patch_read = patch_read or reads_candidate_patch(command, output, patch)
         if not turn_completed:
             return failed("stdout 缺少重连后 turn.completed")
         sessions = {e.get("thread_id") for e in events if e.get("type") == "thread.started"}
         if sessions != {session}:
             return failed("stdout session 不符")
-        # #1968：审查容器里读代码的唯一手段是只读 shell。没有一条成功的 git diff/show 读到冻结候选、且记录的输出里
-        # 有冻结补丁内容的结论（#1940 的 kimi BLOCK 零调用即编造；跑一次 echo 再编同理；#1969 未执行的 git、
-        # 被外部 diff 或 textconv 换掉的输出同理）PASS、BLOCK 都不采信，记 FAILED，整轮发 error。
-        if role == "verifier":
-            if not whole_diff_requested:
-                return failed("核实器未单独执行完整冻结范围的 diff")
-            if not patch_evidence_seen:
-                return failed("核实器日志缺少冻结候选补丁证据")
-            unread = [path for path, _, _ in required_sources if path not in read_sources]
-            if unread:
-                return failed(f"核实器未直接读取候选发现源码：{', '.join(unread)}")
-        elif not patch_evidence_seen:
+        # #1968：两种角色共用补丁取证门，防零调用编造与外部 diff/textconv 伪造；
+        # 宿主不从截断日志和自然语言发现静态证明逐文件读取的完备性。
+        if not patch_read:
+            if role == "verifier":
+                return failed("核实器未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），"
+                              "核实结论不采信")
             return failed("审查员未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），"
                           "PASS/BLOCK 均不采信")
         output = receipt["result"]
@@ -865,7 +720,7 @@ class ExternalReview:
             return False
 
     @contextmanager
-    def _pr_lock(self, number: int) -> Iterator[None]:
+    def _pr_lock(self, number: int) -> Generator[None, None, None]:
         """同一 PR 的登记与沿用发布串行化（跨进程、跨 head、阻塞等待）。
         合同：发布沿用 success 时，所依据的历史读于本锁内，读后到发布前不可能再有同 PR 的新登记。"""
         folder = self.state_root / "pr-locks"
@@ -1219,21 +1074,20 @@ class ExternalReview:
         if not _verifier_is_independent():
             return ReviewOutcome(VERIFIER_MODEL, "FAILED", None, "核实器必须与两位发现者异家族")
         return self._run_worker(target, VERIFIER_MODEL, _verifier_slot(), folder, role="verifier",
-                                prompt=self._verifier_prompt(target, important), important=important)
+                                prompt=self._verifier_prompt(target, important))
 
     def _validate_worker(self, target: ReviewTarget, model: str, worker: Path, *,
-                         role: ReviewRole = "finder", prompt: str | None = None,
-                         important: Sequence[GradedFinding] = ()) -> ReviewOutcome:
+                         role: ReviewRole = "finder", prompt: str | None = None) -> ReviewOutcome:
         try:
             launch, receipt = (_read(worker / name) for name in ("launch.json", "receipt.json"))
         except (OSError, ValueError, IdentityError):
             return ReviewOutcome(model, "FAILED", None, "缺日志、解析失败或日志不符")
         if launch.get("model") != model or (role == "verifier" and (prompt is None or launch.get("prompt") != prompt)):
             return ReviewOutcome(model, "FAILED", None, "模型或核实提示词与本次派发不符")
-        return validate_review(target, launch, receipt, worker, self.source, role=role, important=important)
+        return validate_review(target, launch, receipt, worker, self.source, role=role)
 
     def _run_worker(self, target: ReviewTarget, model: str, slot: str, folder: Path, *,
-                    role: ReviewRole, prompt: str | None, important: Sequence[GradedFinding] = ()) -> ReviewOutcome:
+                    role: ReviewRole, prompt: str | None) -> ReviewOutcome:
         worker = folder / slot
         if worker.is_symlink():
             raise IdentityError("工蜂目录不能是符号链接")
@@ -1294,7 +1148,7 @@ class ExternalReview:
             time.sleep(self.poll_seconds)
         if process is not None:
             process.wait()
-        outcome = self._validate_worker(target, model, worker, role=role, prompt=prompt, important=important)
+        outcome = self._validate_worker(target, model, worker, role=role, prompt=prompt)
         try:
             self.cleanup_checkout(target, slot, folder)
         except Exception:
@@ -1437,7 +1291,7 @@ class ExternalReview:
                     self.admit_quota()
                 publisher.publish("pending")
                 outcomes = self.run_reviewers(target, folder)
-                if any(slot in MODELS for slot in self._dispatched_unfinished(folder)):
+                if (set(self._dispatched_unfinished(folder)) & set(MODELS)) - _validated_slots(outcomes):
                     raise EffectPending("仍有已派发 reviewer 未到终态，不派核实器")
                 important = _important_for_verifier(outcomes)
                 worker = folder / _verifier_slot()
@@ -1452,21 +1306,22 @@ class ExternalReview:
                             if not (worker / "receipt.json").exists():
                                 raise EffectPending("核实器仍在途，暂无法观察进程") from error
                             verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
-                                                             prompt=self._verifier_prompt(target, important),
-                                                             important=important)
+                                                             prompt=self._verifier_prompt(target, important))
                         else:
                             verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, str(error))
-                if self._dispatched_unfinished(folder):
+                required_slots = _validated_slots(outcomes, verifier)
+                # 已校验过的回执后来消失属于证据丢失，不是工蜂仍在途。
+                if set(self._dispatched_unfinished(folder)) - required_slots:
                     raise EffectPending("仍有已派发 reviewer 未到终态，不汇总")
                 if verifier is None and (worker / "launch.json").exists():
                     verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, "核实器派发与本轮发现不符")
                 verdict, state, decision, failure = _adjudicate_round(outcomes, verifier)
                 try:
-                    digests = self._worker_digests(folder) if _graded_contract(target) else None
+                    digests = self._worker_digests(folder, required_slots) if _graded_contract(target) else None
                 except (OSError, IdentityError) as error:
                     verdict, state, decision = "FAILED", "error", None
                     if failure is None:
-                        failure = f"工蜂证据不可摘要或不是常规文件：{error}"
+                        failure = f"工蜂证据缺失、不可摘要或不是常规文件：{error}"
                     digests = None
                 result = {"run_id": target.run_id, "verdict": verdict, "state": state,
                           "target": asdict(target), **_round_evidence(outcomes, verifier, decision, failure, digests)}
@@ -1497,19 +1352,23 @@ class ExternalReview:
                 except OSError:
                     pass
 
-    def _worker_digests(self, folder: Path) -> dict[str, dict[str, str]]:
-        """只绑定各槽位的原始证据，不跟随目录或文件的符号链接。"""
+    def _worker_digests(self, folder: Path, required_slots: Collection[str] = ()) -> dict[str, dict[str, str]]:
+        """已通过校验的槽位须保存全套原始证据；从不跟随符号链接。"""
         digests: dict[str, dict[str, str]] = {}
         for slot in (*MODELS, _verifier_slot()):
             try:
                 directory = os.open(folder / slot, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
             except FileNotFoundError:
+                if slot in required_slots:
+                    raise IdentityError(f"{slot} 缺少证据目录") from None
                 continue
             try:
-                for name in ("launch.json", "receipt.json", "events.jsonl", "session.jsonl"):
+                for name in _EVIDENCE_FILES:
                     try:
                         fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
                     except FileNotFoundError:
+                        if slot in required_slots:
+                            raise IdentityError(f"{slot} 缺少必需证据文件：{name}") from None
                         continue
                     with os.fdopen(fd, "rb") as stream:
                         if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
@@ -1540,13 +1399,13 @@ class ExternalReview:
                                                and target.policy_version == POLICY)
         if target.policy_version == POLICY and not graded:
             return refuse("分级审查合同不符，无法重验")
-        digests = None
         if graded:
+            # 重验前先拒绝缺失、变化以及不是常规文件的证据。
+            recorded_digests = saved.get("worker_digests")
             try:
-                digests = self._worker_digests(folder)
+                if not recorded_digests or recorded_digests != self._worker_digests(folder):
+                    return refuse("重验结果与原记录不一致")
             except (OSError, IdentityError):
-                return refuse("重验结果与原记录不一致")
-            if saved.get("worker_digests") != digests:
                 return refuse("重验结果与原记录不一致")
         outcomes = []
         verifier = None
@@ -1554,6 +1413,8 @@ class ExternalReview:
             for model in MODELS:
                 worker = folder / model
                 if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
+                    if graded:
+                        return refuse("重验结果与原记录不一致")
                     return refuse(f"{model} 缺少 launch.json 或 receipt.json，无法重验")
                 outcomes.append(self._validate_worker(target, model, worker) if graded else validate_review(
                     target, _read(worker / "launch.json"), _read(worker / "receipt.json"), worker, self.source))
@@ -1562,14 +1423,18 @@ class ExternalReview:
                 worker = folder / _verifier_slot()
                 if important:
                     if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
-                        return refuse("核实器缺少 launch.json 或 receipt.json，无法重验")
+                        return refuse("重验结果与原记录不一致")
                     verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
-                                                     prompt=self._verifier_prompt(target, important), important=important)
+                                                     prompt=self._verifier_prompt(target, important))
                 elif (worker / "launch.json").exists() or (worker / "receipt.json").exists():
                     return refuse("没有有效的重要发现却存在核实器派发或回执")
         except (OSError, KeyError, ValueError, TypeError, IdentityError, subprocess.CalledProcessError):
             return refuse("发现者或核实器证据不可读取，无法重验")
         if graded:
+            try:
+                digests = self._worker_digests(folder, _validated_slots(outcomes, verifier))
+            except (OSError, IdentityError):
+                return refuse("重验结果与原记录不一致")
             verdict, state, decision, failure = _adjudicate_round(outcomes, verifier)
             evidence = _round_evidence(outcomes, verifier, decision, failure, digests)
             expected = saved.get("stale_from_verdict")

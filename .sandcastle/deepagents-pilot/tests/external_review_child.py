@@ -1,8 +1,6 @@
 """独审监督进程替身。只生成测试协议，不发模型请求。"""
 import json
 import os
-import posixpath
-import re
 import shlex
 import subprocess
 import sys
@@ -36,54 +34,14 @@ if verifier and (runs / "fake-verifier-session").exists():
 
 
 def command_event(script, override=None):
-    git_script, *filters = script.split(" | ")
-    args = shlex.split(git_script)
-    assert args[0] == "git"
     if override is None:
+        args = shlex.split(script)
+        assert args[0] == "git" and args[1] in {"diff", "show"}
         stdout = subprocess.check_output(["git", "-C", launch["checkout"], *args[1:]])
     else:
         stdout = override.read_bytes()
-    for line_filter in filters:
-        args = shlex.split(line_filter)
-        assert args[0] in {"nl", "sed", "head", "tail", "grep"}
-        stdout = subprocess.run(args, input=stdout, capture_output=True, check=True).stdout
     return {"type": "item.completed", "item": {"type": "command_execution", "status": "completed", "exit_code": 0,
             "command": f"/bin/bash -lc {shlex.quote(script)}", "aggregated_output": stdout.decode(errors="replace")}}
-
-
-def git_paths(*args):
-    return subprocess.check_output(["git", "-C", launch["checkout"], *args]).split(b"\0")[:-1]
-
-
-def blob_paths(rev):
-    return {os.fsdecode(name) for entry in git_paths("ls-tree", "-r", "-z", rev)
-            for meta, _, name in [entry.partition(b"\t")] if meta.split()[1:2] == [b"blob"]}
-
-
-def source_scripts(candidates):
-    """按测试发现生成真实 Git 读取，不借生产解析器决定预期。"""
-    base, head = launch["merge_base_sha"], launch["head_sha"]
-    head_paths = blob_paths(head)
-    paths = head_paths | blob_paths(base)
-    changed = {os.fsdecode(p) for p in git_paths("diff", "--name-only", "-z", base, head)} & paths
-    found = set()
-    fields = ((field, candidate[field]) for candidate in candidates for field in ("location", "scenario"))
-    for field, remaining in fields:
-        for path in sorted(paths, key=lambda p: (-len(p), p)):
-            boundary = r"[A-Za-z0-9_./\\-]"
-            remaining, count = re.subn(rf"(?<!{boundary})(?:/review/|\./|[ab]/)?{re.escape(path)}"
-                                       rf"(?=第?\d+行|->|(?!{boundary}))", " ", remaining)
-            if count:
-                found.add(path)
-        for token in re.split(r"[\s,;、，；与和及]+|->|=>", remaining):
-            token = re.split(r":\d|#L\d|第?\d+行|\(L\d", token, maxsplit=1)[0].strip("`'\"()[]")
-            suffix = posixpath.normpath(token.removeprefix("/review/"))
-            matches = {p for p in changed if p.endswith("/" + suffix)}
-            if suffix in paths:
-                found.add(suffix)
-            elif len(matches) == 1 and (field == "location" or "/" in suffix or "." in suffix):
-                found.update(matches)
-    return ["git show " + shlex.quote(f"{head if path in head_paths else base}:{path}") for path in sorted(found)]
 
 
 full_diff = "git diff --no-ext-diff --no-textconv {merge_base_sha} {head_sha}".format(**launch)
@@ -95,8 +53,6 @@ if verifier:
         scripts = [cmd.format(**launch) for cmd in json.loads(commands.read_text())]
     elif command.exists():
         scripts = [command.read_text().strip().format(**launch)]
-    elif flag != "notool" and not (runs / "fake-verifier-skip-source").exists():
-        scripts.extend(source_scripts(candidates))
     instruction = runs / "fake-verify"
     judgments = json.loads(instruction.read_text()) if instruction.exists() else "成立"
     findings = judgments if isinstance(judgments, list) else [json.dumps(
