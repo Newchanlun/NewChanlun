@@ -4,7 +4,6 @@
 import errno
 import os
 import re
-import select
 import selectors
 import signal
 import stat
@@ -129,6 +128,7 @@ KILL_WAIT_TIMEOUT_SEC = 1.0
 MAX_RECORD_BYTES = 4096
 GIT_TIMEOUT_SEC = 30
 ACTIVE_PROCS = set()
+STDERR_NEEDS_LF = False
 CANCEL_SIGNALS = tuple(s for s in (signal.SIGTERM, signal.SIGINT, getattr(signal, "SIGHUP", None)) if s is not None)
 
 
@@ -140,7 +140,7 @@ class CancelledBySignal(BaseException):
 
 
 class _WriteTimeout(Exception):
-    """写标准流达到无进展等待上限时，通过 SIGALRM 中断可能阻塞的内核 write(2)。"""
+    """写标准流或子进程管道达到无进展等待上限时，通过 SIGALRM 中断阻塞中的内核 write(2)。"""
 
 
 def _raise_cancel(signum, _frame):
@@ -151,23 +151,12 @@ def _raise_write_timeout(_signum, _frame):
     raise _WriteTimeout()
 
 
-def write_bounded_fd(fd, data, *, idle_timeout=None, deadline=None):
-    """在不修改共享 fd O_NONBLOCK 标志的前提下，以 poll + SIGALRM/ITIMER_REAL 限制无写入进展的等待时间；成功返回 None，失败返回精确 OSError。"""
+def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
+    """在不修改共享 fd O_NONBLOCK 标志且不误信 poll(POLLOUT) 的前提下，以 SIGALRM/ITIMER_REAL 限时写出，返回 (已写字节数, None或OSError)。"""
     if not data:
-        return None
+        return 0, None
     if fd is None:
-        return OSError(errno.EBADF, os.strerror(errno.EBADF))
-    poll_fn = getattr(select, "poll", None)
-    if poll_fn is None:
-        try:
-            while data:
-                written = os.write(fd, data[:4096])
-                if written <= 0:
-                    return OSError(errno.EIO, os.strerror(errno.EIO))
-                data = data[written:]
-            return None
-        except OSError as e:
-            return e
+        return 0, OSError(errno.EBADF, os.strerror(errno.EBADF))
 
     def next_rem():
         now = time.monotonic()
@@ -178,61 +167,41 @@ def write_bounded_fd(fd, data, *, idle_timeout=None, deadline=None):
             lims.append(deadline)
         return (min(lims) - now) if lims else STDOUT_WRITE_TIMEOUT_SEC
 
-    rem = next_rem()
-    if rem <= 0:
-        return OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
     prev_handler = prev_timer = prev_mask = None
     armed = False
     started = time.monotonic()
-    try:
-        poller = poll_fn()
-        poller.register(fd, select.POLLOUT)
-        alrm = getattr(signal, "SIGALRM", None)
-        itimer = getattr(signal, "ITIMER_REAL", None)
-        use_alrm = alrm is not None and itimer is not None and hasattr(signal, "setitimer")
-        if use_alrm:
-            try:
-                prev_timer = signal.getitimer(itimer)
-                prev_handler = signal.signal(alrm, _raise_write_timeout)
-                if hasattr(signal, "pthread_sigmask"):
-                    prev_mask = signal.pthread_sigmask(signal.SIG_UNBLOCK, {alrm})
-                armed = True
-            except (AttributeError, OSError, ValueError):
-                armed = False
+    total = 0
+    alrm = getattr(signal, "SIGALRM", None)
+    itimer = getattr(signal, "ITIMER_REAL", None)
+    if alrm is not None and itimer is not None and hasattr(signal, "setitimer"):
         try:
-            while data:
-                step_rem = next_rem()
-                if step_rem <= 0:
-                    return OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
-                events = poller.poll(max(1, int(step_rem * 1000)))
-                if not events:
-                    return OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
-                ev = events[0][1]
-                if ev & select.POLLNVAL:
-                    return OSError(errno.EBADF, os.strerror(errno.EBADF))
-                if not (ev & select.POLLOUT):
-                    return OSError(errno.EPIPE, os.strerror(errno.EPIPE))
-                write_rem = next_rem()
-                if write_rem <= 0:
-                    return OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
-                if armed:
-                    signal.setitimer(itimer, max(0.001, write_rem))
-                try:
-                    written = os.write(fd, data[:4096])
-                finally:
-                    if armed:
-                        signal.setitimer(itimer, 0)
-                if written <= 0:
-                    return OSError(errno.EIO, os.strerror(errno.EIO))
-                data = data[written:]
-            return None
-        finally:
+            prev_timer = signal.getitimer(itimer)
+            prev_handler = signal.signal(alrm, _raise_write_timeout)
+            if hasattr(signal, "pthread_sigmask"):
+                prev_mask = signal.pthread_sigmask(signal.SIG_UNBLOCK, {alrm})
+            armed = True
+        except (AttributeError, OSError, ValueError):
+            armed = False
+    try:
+        while total < len(data):
+            rem = next_rem()
+            if rem <= 0:
+                return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
             if armed:
-                signal.setitimer(itimer, 0)
+                signal.setitimer(itimer, max(0.001, rem))
+            try:
+                written = os.write(fd, data[total:total + 4096])
+            finally:
+                if armed:
+                    signal.setitimer(itimer, 0)
+            if written <= 0:
+                return total, OSError(errno.EIO, os.strerror(errno.EIO))
+            total += written
+        return total, None
     except _WriteTimeout:
-        return OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
     except OSError as e:
-        return e
+        return total, e
     finally:
         if armed:
             signal.setitimer(itimer, 0)
@@ -244,13 +213,21 @@ def write_bounded_fd(fd, data, *, idle_timeout=None, deadline=None):
                 signal.setitimer(itimer, left, prev_timer[1])
 
 
+def write_bounded_fd(fd, data, *, idle_timeout=None, deadline=None):
+    """按无进展空闲上限或硬截止时间限时写出，成功返回 None，失败返回精确 OSError。"""
+    return _write_bounded(fd, data, idle_timeout=idle_timeout, deadline=deadline)[1]
+
+
 def forward_stderr(data, deadline=None):
-    """按原始文件描述符有界转发 Git 诊断，不改共享 fd 阻塞标志；标准错误关闭或持续不可写时丢弃且不阻塞判定。"""
+    """按原始文件描述符有界转发 Git 诊断，不改共享 fd 阻塞标志；记录已写出末尾是否缺换行，避免后续结构化 FAULT 粘连残行。"""
+    global STDERR_NEEDS_LF
     if not data or ERR_FD is None:
         return
     cap = time.monotonic() + STDERR_FORWARD_TIMEOUT_SEC
     limit = cap if deadline is None else min(deadline, cap)
-    write_bounded_fd(ERR_FD, data, deadline=limit)
+    written, _ = _write_bounded(ERR_FD, data, deadline=limit)
+    if written > 0:
+        STDERR_NEEDS_LF = data[written - 1:written] != b"\n"
 
 
 def kill_process_group(proc):
@@ -332,17 +309,14 @@ def git(gitdir, *args, ok=(0,), data=b"", capture_err=False):
             except OSError:
                 pass
         raise
+    # 无论退出码是否在 ok 内，退出前一律清扫进程组并注销，防止包装进程留下脱离标准流的后台后代。
+    kill_process_group(proc)
+    forward_stderr(err, deadline=deadline)
     if limited and proc.returncode == 1:
-        kill_process_group(proc)
-        forward_stderr(err, deadline=deadline)
         raise Fault("GIT", args[0], "Git 或 prlimit 退出 1")
     rc = 1 if limited and 1 in ok and proc.returncode == 42 else proc.returncode
     if rc not in ok:
-        kill_process_group(proc)
-        forward_stderr(err, deadline=deadline)
         raise Fault("GIT", args[0], "git 退出 %d" % proc.returncode)
-    ACTIVE_PROCS.discard(proc)
-    forward_stderr(err, deadline=deadline)
     return (rc, out, err) if capture_err else (rc, out)
 
 
@@ -761,14 +735,14 @@ class CatFileStream:
 
     def __init__(self, repo, mode):
         self.repo, self.mode, self.proc = repo, mode, None
-        self.buf, self.sel, self.out_fd, self.err_fd = bytearray(), None, None, None
+        self.buf, self.sel, self.in_fd, self.out_fd, self.err_fd = bytearray(), None, None, None, None
 
     def _start(self):
         if self.proc is None:
             argv, _ = git_argv(self.repo, b"cat-file", self.mode)
             proc = spawn_process(argv)
             try:
-                out_fd, err_fd = proc.stdout.fileno(), proc.stderr.fileno()
+                in_fd, out_fd, err_fd = proc.stdin.fileno(), proc.stdout.fileno(), proc.stderr.fileno()
                 sel = selectors.DefaultSelector()
                 sel.register(out_fd, selectors.EVENT_READ, "out")
                 sel.register(err_fd, selectors.EVENT_READ, "err")
@@ -780,7 +754,9 @@ class CatFileStream:
                     except OSError:
                         pass
                 raise
-            self.proc, self.buf, self.out_fd, self.err_fd, self.sel = proc, bytearray(), out_fd, err_fd, sel
+            self.proc, self.buf, self.in_fd, self.out_fd, self.err_fd, self.sel = (
+                proc, bytearray(), in_fd, out_fd, err_fd, sel
+            )
         return self.proc
 
     def _drain_stderr(self, deadline):
@@ -845,13 +821,13 @@ class CatFileStream:
         try:
             for oid in oids:
                 deadline = time.monotonic() + GIT_TIMEOUT_SEC
-                # 逐条写入单条 OID 并立即排空对应响应，避免小管道缓冲下与子进程互相阻塞。
+                # 逐条写入单条 OID 并立即排空对应响应，避免小管道缓冲下与子进程互相阻塞；写入同样受同一截止时间约束。
                 self._drain_stderr(deadline)
-                try:
-                    proc.stdin.write(oid + b"\n")
-                    proc.stdin.flush()
-                except OSError as e:
-                    raise Fault("GIT", b"cat-file", "%s: %s" % (type(e).__name__, e.strerror))
+                werr = write_bounded_fd(self.in_fd, oid + b"\n", deadline=deadline)
+                if werr is not None:
+                    if werr.errno == errno.ETIMEDOUT:
+                        raise Fault("GIT", b"cat-file", "cat-file 输入写入超时")
+                    raise Fault("GIT", b"cat-file", "%s: %s" % (type(werr).__name__, werr.strerror))
                 line = self._readline(deadline)
                 if not line.endswith(b"\n"):
                     raise Fault("GIT", oid, "cat-file 输出无法解读或对象缺失")
@@ -885,7 +861,6 @@ class CatFileStream:
         sel = self.sel
         if proc is None:
             return
-        clean = False
         try:
             try:
                 proc.stdin.close()
@@ -913,8 +888,6 @@ class CatFileStream:
                     raise Fault("GIT", b"cat-file", "git 退出 %d" % rc)
                 if tail:
                     raise Fault("GIT", b"cat-file", "cat-file 输出有多余字节")
-                clean = True
-                ACTIVE_PROCS.discard(proc)
             else:
                 if sel is not None:
                     sel.close()
@@ -931,8 +904,7 @@ class CatFileStream:
                     stream.close()
                 except OSError:
                     pass
-            if not clean or proc.poll() is None:
-                kill_process_group(proc)
+            kill_process_group(proc)
 
 
 def check_commits(repo, oids, *, bad_kind="GIT", reader=None):
@@ -1295,9 +1267,9 @@ def check(repo, base, head, branch, approved, red):
     return head, role
 
 
-def format_record(kind, code, obj, msg):
+def format_record(kind, code, obj, msg, *, leading_lf=False):
     """构造严格不超过 MAX_RECORD_BYTES（PIPE_BUF）的完整单行记录，避免管道背压截断成残行。"""
-    prefix = b"PRECHECK %s %s " % (kind, code.encode())
+    prefix = (b"\n" if leading_lf else b"") + (b"PRECHECK %s %s " % (kind, code.encode()))
     msg_bytes = msg.encode("utf-8")
     if len(msg_bytes) > 1024:
         msg_bytes = msg_bytes[:1021].decode("utf-8", "ignore").encode("utf-8") + b"..."
@@ -1315,11 +1287,11 @@ def format_record(kind, code, obj, msg):
     return prefix + b"".join(parts) + suffix
 
 
-def emit(fd, kind, code, obj, msg, *, idle_timeout=None):
+def emit(fd, kind, code, obj, msg, *, idle_timeout=None, leading_lf=False):
     """构造完整单行记录（<= PIPE_BUF）并按无进展等待上限一次性原子写出；写不出或超时返回精确 OSError。"""
     if fd is None:
         return OSError(errno.EBADF, os.strerror(errno.EBADF))
-    record = format_record(kind, code, obj, msg)
+    record = format_record(kind, code, obj, msg, leading_lf=leading_lf)
     if idle_timeout is not None:
         return write_bounded_fd(fd, record, idle_timeout=idle_timeout)
     try:
@@ -1330,8 +1302,8 @@ def emit(fd, kind, code, obj, msg, *, idle_timeout=None):
 
 
 def main(argv):
-    global OUT_FD, ERR_FD
-    OUT_FD, ERR_FD = open_std_fd(1), open_std_fd(2)
+    global OUT_FD, ERR_FD, STDERR_NEEDS_LF
+    OUT_FD, ERR_FD, STDERR_NEEDS_LF = open_std_fd(1), open_std_fd(2), False
     old_handlers = {}
     for sig in CANCEL_SIGNALS:
         try:
@@ -1363,7 +1335,7 @@ def main(argv):
                 return 0
             fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
         if fault:
-            emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC)
+            emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)
             return 2
         return 1
     except CancelledBySignal as c:
