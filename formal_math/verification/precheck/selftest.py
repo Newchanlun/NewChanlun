@@ -1336,6 +1336,15 @@ assert peak < 65536, f"peak={peak}"
     os.close(wr)
     results.append(("R46 绿例遇标准错误管道断开且 Git 输出警告时仍返回退出码 0 与绿行",
                     got[0] == 0 and got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode(), got))
+    close_in_err = "import os, sys; os.close(0); os.close(2); os.execv(sys.argv[1], sys.argv[1:])"
+    got_closed = subprocess.run(
+        [sys.executable, "-I", "-c", close_in_err,
+         sys.executable, "-I", script, repo.warn_config_repo, base, green, "proof/x"],
+        env=repo.warn_show_ref, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    results.append(("R47 标准输入与标准错误均关闭时 Git 警告不写入复用的 fd 2 管道（绿例仍退 0）",
+                    got_closed.returncode == 0 and
+                    got_closed.stdout == b"PRECHECK GREEN OK %s role=proof\n" % green.encode(),
+                    (got_closed.returncode, got_closed.stdout, b"")))
     close_stdout = "import os, sys; os.close(1); os.execv(sys.argv[1], sys.argv[1:])"
     got = subprocess.run([sys.executable, "-I", "-c", close_stdout,
                           sys.executable, "-I", script, r, base, green, "proof/x"], env=RUN_ENV,
@@ -1643,7 +1652,7 @@ MUTANTS = [
     ("R43 转发 Git 标准错误改用 sys.stderr.buffer 导致断管退 120",
      '    try:\n'
      '        while data:\n'
-     '            data = data[os.write(2, data):]\n'
+     '            data = data[os.write(ERR_FD, data):]\n'
      '    except OSError:\n'
      '        pass',
      '    try:\n'
@@ -1651,6 +1660,17 @@ MUTANTS = [
      '        sys.stderr.buffer.flush()\n'
      '    except OSError:\n'
      '        pass'),
+    ("R47 原始标准错误关闭时仍直接写 fd 2 污染复用管道",
+     '    if not data or ERR_FD is None:\n'
+     '        return\n'
+     '    try:\n'
+     '        while data:\n'
+     '            data = data[os.write(ERR_FD, data):]',
+     '    if not data:\n'
+     '        return\n'
+     '    try:\n'
+     '        while data:\n'
+     '            data = data[os.write(2, data):]'),
     ("R46 Git 子进程直接继承标准错误导致断管时普通警告误退 2",
      '            p = subprocess.run(argv, env=GIT_ENV, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)\n'
      '            out, err = p.stdout, p.stderr\n'

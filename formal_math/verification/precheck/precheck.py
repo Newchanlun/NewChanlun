@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """#2312 第一片：formal_math 合入前的纯静态预检，只读 git 对象。规则与信任前提见同目录 README.md。
 用法：precheck.py [--trusted-change-approved] <仓库> <基线提交> <被审提交> <分支名>；退出码 0 绿、1 红、2 无法判定。"""
+import errno
 import os
 import re
 import resource
@@ -101,13 +102,26 @@ def git_argv(gitdir, *args, ok=(0,)):
     return argv, limited
 
 
+def open_std_fd(fd):
+    """在创建任何子进程管道之前探测标准描述符是否原本打开；关闭时返回 None，避免后续复用 fd 0/1/2。"""
+    try:
+        os.fstat(fd)
+        return fd
+    except OSError:
+        return None
+
+
+OUT_FD = open_std_fd(1)
+ERR_FD = open_std_fd(2)
+
+
 def forward_stderr(data):
-    """按原始文件描述符转发 Git 诊断，不经 Python 缓冲流；标准错误写不出时丢弃且不改变退出码。"""
-    if not data:
+    """按原始文件描述符转发 Git 诊断，不经 Python 缓冲流；原始标准错误关闭或写不出时丢弃且不改变退出码。"""
+    if not data or ERR_FD is None:
         return
     try:
         while data:
-            data = data[os.write(2, data):]
+            data = data[os.write(ERR_FD, data):]
     except OSError:
         pass
 
@@ -799,6 +813,9 @@ def check(repo, base, head, branch, approved, red):
 
 def emit(fd, kind, code, obj, msg):
     """按 UTF-8 字节直接写文件描述符，路径里的空白、反斜杠与非 ASCII 字节转义成 \\xNN；写不出时返回该错误。"""
+    if fd is None:
+        return OSError(errno.EBADF, os.strerror(errno.EBADF))
+
     def write(data):
         while data:
             data = data[os.write(fd, data):]
@@ -816,6 +833,8 @@ def emit(fd, kind, code, obj, msg):
 
 
 def main(argv):
+    global OUT_FD, ERR_FD
+    OUT_FD, ERR_FD = open_std_fd(1), open_std_fd(2)
     args = [os.fsencode(a) for a in argv[1:]]
     approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)
     reds, fault, head, role = set(), None, b"", None
@@ -828,14 +847,14 @@ def main(argv):
     except Exception as e:  # 意外一律归入无法判定，不落成 1
         fault = ("INTERNAL", b"-", type(e).__name__)
     for code, obj, msg in sorted(reds):
-        emit(1, b"RED", code, obj, msg)
+        emit(OUT_FD, b"RED", code, obj, msg)
     if fault is None and not reds:
-        err = emit(1, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))
+        err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))
         if err is None:
             return 0
         fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
     if fault:
-        emit(2, b"FAULT", *fault)
+        emit(ERR_FD, b"FAULT", *fault)
         return 2
     return 1
 
