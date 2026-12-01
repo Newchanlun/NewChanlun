@@ -13446,10 +13446,10 @@ index 0000000..599eff2
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..f0478b5 100644
+index e69de29..9b026d0 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20901 @@
+@@ -0,0 +1,20940 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14883,7 +14883,7 @@ index e69de29..f0478b5 100644
 +	hasCtxCancel := ctx.Done() != nil
 +	startCtx := ctx
 +	var cancels []func()
-+	if turnCtx != nil && turnCtx != ctx {
++	if turnCtx != nil && turnCtx.Done() != nil && turnCtx.Done() != ctx.Done() {
 +		var cancel context.CancelFunc
 +		startCtx, cancel = context.WithCancel(startCtx)
 +		stop := context.AfterFunc(turnCtx, cancel)
@@ -25605,13 +25605,17 @@ index e69de29..f0478b5 100644
 +			reviewMu.Unlock()
 +			locked = false
 +			reclaimed := 0
++			remInspect := maxReclaimInspectPerCall
 +			for candRoot, candNames := range expiredByRoot {
++				if remInspect <= 0 {
++					break
++				}
 +				rootLease, rerr := acquirePrivateRootLease(candRoot)
 +				if rerr != nil {
 +					continue
 +				}
 +				bState := bucketStateFor(true)
-+				d, _ := reclaimBucketSlice(rootLease.dir, candRoot, candNames, true, 1, 0, bState)
++				d, _ := reclaimBucketSliceWithBudget(rootLease.dir, candRoot, candNames, true, 1, 0, bState, &remInspect)
 +				rootLease.Close()
 +				reclaimed += d
 +				if reclaimed > 0 {
@@ -27020,6 +27024,11 @@ index e69de29..f0478b5 100644
 +}
 +
 +func reclaimExpiredReviewBindingsForSeal(rootLease *lockedRootLease, root, excludeLaunch string, needSlot, needFD bool) (int, int) {
++	remInspect := maxReclaimInspectPerCall
++	return reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, excludeLaunch, needSlot, needFD, &remInspect)
++}
++
++func reclaimExpiredReviewBindingsForSealWithBudget(rootLease *lockedRootLease, root, excludeLaunch string, needSlot, needFD bool, inspectBudget *int) (int, int) {
 +	if rootLease == nil || rootLease.dir == nil {
 +		return 0, 0
 +	}
@@ -27027,6 +27036,13 @@ index e69de29..f0478b5 100644
 +		needFD = false
 +	}
 +	if !needSlot && !needFD {
++		return 0, 0
++	}
++	if inspectBudget == nil {
++		b := maxReclaimInspectPerCall
++		inspectBudget = &b
++	}
++	if *inspectBudget <= 0 {
 +		return 0, 0
 +	}
 +	// Recover any previously quarantined .staging/reclaim-* dirs whose fsync failed transiently
@@ -27037,14 +27053,14 @@ index e69de29..f0478b5 100644
 +	_, names, truncated, err := countRootBucketEntriesStatus(rootLease.dir, true)
 +	if truncated {
 +		bState.mu.Unlock()
-+		if reclaimOversizedRootBatch(rootLease.dir, root) == 0 {
++		if reclaimOversizedRootBatchWithBudget(rootLease.dir, root, inspectBudget) == 0 {
 +			return 0, 0
 +		}
 +		bState.mu.Lock()
 +		_, names, _, err = countRootBucketEntriesStatus(rootLease.dir, true)
 +	}
 +	bState.mu.Unlock()
-+	if err != nil || len(names) == 0 {
++	if err != nil || len(names) == 0 || *inspectBudget <= 0 {
 +		return 0, 0
 +	}
 +	filtered := make([]string, 0, len(names))
@@ -27059,7 +27075,7 @@ index e69de29..f0478b5 100644
 +	}
 +	reclaimedDirs := 0
 +	releasedFDs := 0
-+	if needSlot {
++	if needSlot && *inspectBudget > 0 {
 +		var bindingNames []string
 +		if reviewMu.TryLock() {
 +			prefix := root + "\x00"
@@ -27075,13 +27091,13 @@ index e69de29..f0478b5 100644
 +			if needFD {
 +				wantFDs = 1
 +			}
-+			d, f := reclaimBucketSlice(rootLease.dir, root, bindingNames, true, 1, wantFDs, bState)
++			d, f := reclaimBucketSliceWithBudget(rootLease.dir, root, bindingNames, true, 1, wantFDs, bState, inspectBudget)
 +			reclaimedDirs += d
 +			releasedFDs += f
 +		}
 +	}
-+	if needFD && releasedFDs == 0 {
-+		d, f := reclaimBucketSlice(rootLease.dir, root, filtered, true, 0, 1, bState)
++	if needFD && releasedFDs == 0 && *inspectBudget > 0 {
++		d, f := reclaimBucketSliceWithBudget(rootLease.dir, root, filtered, true, 0, 1, bState, inspectBudget)
 +		reclaimedDirs += d
 +		releasedFDs += f
 +	}
@@ -31073,7 +31089,19 @@ index e69de29..f0478b5 100644
 +// this helper so it can safely reclaim expired verified directories from both buckets without risking
 +// lock-order cycles or unbounded directory allocations.
 +func reclaimOversizedRootBatch(rootHandle *os.Root, root string) int {
++	remInspect := maxReclaimInspectPerCall
++	return reclaimOversizedRootBatchWithBudget(rootHandle, root, &remInspect)
++}
++
++func reclaimOversizedRootBatchWithBudget(rootHandle *os.Root, root string, inspectBudget *int) int {
 +	if rootHandle == nil {
++		return 0
++	}
++	if inspectBudget == nil {
++		b := maxReclaimInspectPerCall
++		inspectBudget = &b
++	}
++	if *inspectBudget <= 0 {
 +		return 0
 +	}
 +	var rootDev, rootIno uint64
@@ -31106,15 +31134,15 @@ index e69de29..f0478b5 100644
 +		}
 +		df = opened
 +	}
-+	chunkSize := maxReclaimInspectPerCall
-+	if chunkSize <= 0 {
-+		chunkSize = 64
-+	}
 +	totalReclaimed := 0
 +	keepCursor := false
-+	for step := 0; step < maxOversizedRootChunks; step++ {
-+		names, readErr := df.Readdirnames(chunkSize)
-+		keepCursor = readErr == nil && len(names) == chunkSize
++	for step := 0; step < maxOversizedRootChunks && *inspectBudget > 0; step++ {
++		readN := *inspectBudget
++		if maxReclaimInspectPerCall > 0 && readN > maxReclaimInspectPerCall {
++			readN = maxReclaimInspectPerCall
++		}
++		names, readErr := df.Readdirnames(readN)
++		keepCursor = readErr == nil && len(names) == readN
 +		if len(names) == 0 {
 +			break
 +		}
@@ -31130,23 +31158,12 @@ index e69de29..f0478b5 100644
 +				pfNames = append(pfNames, name)
 +			}
 +		}
-+		remBudget := chunkSize - totalReclaimed
-+		if remBudget <= 0 {
-+			break
-+		}
-+		if len(pfNames) > 0 {
-+			pfState := bucketStateFor(false)
-+			pfState.mu.Lock()
-+			r, _ := reclaimExpiredBucketEntries(rootHandle, root, pfNames, false, remBudget, 0, nil)
-+			pfState.mu.Unlock()
++		if len(pfNames) > 0 && *inspectBudget > 0 {
++			r, _ := reclaimExpiredBucketEntriesWithBudget(rootHandle, root, pfNames, false, *inspectBudget, 0, nil, inspectBudget)
 +			totalReclaimed += r
-+			remBudget -= r
 +		}
-+		if len(revNames) > 0 && remBudget > 0 {
-+			revState := bucketStateFor(true)
-+			revState.mu.Lock()
-+			r, _ := reclaimExpiredBucketEntries(rootHandle, root, revNames, true, remBudget, 0, nil)
-+			revState.mu.Unlock()
++		if len(revNames) > 0 && *inspectBudget > 0 {
++			r, _ := reclaimExpiredBucketEntriesWithBudget(rootHandle, root, revNames, true, *inspectBudget, 0, nil, inspectBudget)
 +			totalReclaimed += r
 +		}
 +		if totalReclaimed > 0 || !keepCursor {
@@ -31326,23 +31343,38 @@ index e69de29..f0478b5 100644
 +	return true
 +}
 +
-+// reclaimBucketSlice runs a SINGLE bounded maxReclaimInspectPerCall (64) slice of
-+// reclaimExpiredBucketEntries WITHOUT holding state.mu (serializing only state.scanMu)
-+// so no single admission or seal call ever exceeds the 64-entry per-call inspection budget;
-+// state.cursor advances across calls so subsequent requests continue from the next slice.
-+func reclaimBucketSlice(rootHandle *os.Root, root string, names []string, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState) (int, int) {
++// reclaimBucketSliceWithBudget runs a bounded slice of reclaimExpiredBucketEntriesWithBudget
++// WITHOUT holding state.mu (serializing only state.scanMu) and deducts actual inspections from
++// inspectBudget so multi-pass callers (oversized root migration, dual slot+FD seal reclaim,
++// multi-root eviction) strictly share one maxReclaimInspectPerCall (64) budget per request.
++func reclaimBucketSliceWithBudget(rootHandle *os.Root, root string, names []string, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState, inspectBudget *int) (int, int) {
 +	if (needDirs <= 0 && needFDs <= 0) || rootHandle == nil || len(names) == 0 {
++		return 0, 0
++	}
++	if inspectBudget != nil && *inspectBudget <= 0 {
 +		return 0, 0
 +	}
 +	if state != nil {
 +		state.scanMu.Lock()
 +		defer state.scanMu.Unlock()
 +	}
-+	return reclaimExpiredBucketEntries(rootHandle, root, names, reviewBucket, needDirs, needFDs, state)
++	return reclaimExpiredBucketEntriesWithBudget(rootHandle, root, names, reviewBucket, needDirs, needFDs, state, inspectBudget)
 +}
 +
 +func reclaimExpiredBucketEntries(rootHandle *os.Root, root string, names []string, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState) (int, int) {
++	rem := maxReclaimInspectPerCall
++	return reclaimExpiredBucketEntriesWithBudget(rootHandle, root, names, reviewBucket, needDirs, needFDs, state, &rem)
++}
++
++func reclaimExpiredBucketEntriesWithBudget(rootHandle *os.Root, root string, names []string, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState, inspectBudget *int) (int, int) {
 +	if (needDirs <= 0 && needFDs <= 0) || rootHandle == nil || len(names) == 0 {
++		return 0, 0
++	}
++	limit := maxReclaimInspectPerCall
++	if inspectBudget != nil {
++		limit = *inspectBudget
++	}
++	if limit <= 0 {
 +		return 0, 0
 +	}
 +	sweepOrphanStagingInRoot(rootHandle, root, false)
@@ -31395,7 +31427,7 @@ index e69de29..f0478b5 100644
 +		// Charge the per-call scan budget BEFORE Lstat so a full bucket of fresh
 +		// directories never performs unbounded Lstat syscalls while holding the bucket lock;
 +		// the caller advances state.cursor so subsequent calls continue from the next slice.
-+		if inspected >= maxReclaimInspectPerCall {
++		if inspected >= limit {
 +			return false
 +		}
 +		inspected++
@@ -31463,7 +31495,7 @@ index e69de29..f0478b5 100644
 +			}
 +		}
 +	}
-+	if (needDirs > 0 || pinnedSet == nil) && inspected < maxReclaimInspectPerCall {
++	if (needDirs > 0 || pinnedSet == nil) && inspected < limit {
 +		for i := 0; i < len(names); i++ {
 +			idx := (startIdx + i) % len(names)
 +			name := names[idx]
@@ -31483,6 +31515,12 @@ index e69de29..f0478b5 100644
 +		}
 +	} else if state != nil && len(names) > 0 && pinnedVisited > 0 {
 +		state.cursor = (startIdx + pinnedVisited) % len(names)
++	}
++	if inspectBudget != nil {
++		*inspectBudget -= inspected
++		if *inspectBudget < 0 {
++			*inspectBudget = 0
++		}
 +	}
 +	if len(candidates) == 0 {
 +		return 0, 0
@@ -31745,9 +31783,10 @@ index e69de29..f0478b5 100644
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +	existingCount, names, truncated, countErr := countRootBucketEntriesStatus(rootHandle, reviewBucket)
++	remInspect := maxReclaimInspectPerCall
 +	if truncated {
 +		bState.mu.Unlock()
-+		if reclaimOversizedRootBatch(rootHandle, root) == 0 {
++		if reclaimOversizedRootBatchWithBudget(rootHandle, root, &remInspect) == 0 {
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
 +		bState.mu.Lock()
@@ -31793,14 +31832,14 @@ index e69de29..f0478b5 100644
 +		diskNeed = existingCount - capLimit + 1
 +	}
 +	ranReclaim := false
-+	if diskNeed > 0 || fdNeed > 0 {
++	if (diskNeed > 0 || fdNeed > 0) && remInspect > 0 {
 +		ranReclaim = true
 +		snapshotNames := names
 +		bState.mu.Unlock()
 +		sweepOrphanStagingInRootWithMode(rootHandle, root, name, false, false)
-+		reclaimBucketSlice(rootHandle, root, snapshotNames, reviewBucket, diskNeed, fdNeed, bState)
++		reclaimBucketSliceWithBudget(rootHandle, root, snapshotNames, reviewBucket, diskNeed, fdNeed, bState, &remInspect)
 +		bState.mu.Lock()
-+	} else if capLimit >= 2*maxReclaimInspectPerCall && existingCount >= capLimit-maxReclaimInspectPerCall && bState.scanMu.TryLock() {
++	} else if diskNeed == 0 && fdNeed == 0 && remInspect > 0 && capLimit >= 2*maxReclaimInspectPerCall && existingCount >= capLimit-maxReclaimInspectPerCall && bState.scanMu.TryLock() {
 +		// Proactive pre-cap incremental reclaim: when approaching bucket capacity (within 64 slots
 +		// of capLimit), advance ONE bounded 64-entry rotating slice outside bState.mu so expired
 +		// entries are swept incrementally before the bucket hits cap without ever exceeding the
@@ -31808,11 +31847,11 @@ index e69de29..f0478b5 100644
 +		ranReclaim = true
 +		snapshotNames := names
 +		bState.mu.Unlock()
-+		reclaimExpiredBucketEntries(rootHandle, root, snapshotNames, reviewBucket, 1, 0, bState)
++		reclaimExpiredBucketEntriesWithBudget(rootHandle, root, snapshotNames, reviewBucket, 1, 0, bState, &remInspect)
 +		bState.scanMu.Unlock()
 +		bState.mu.Lock()
 +	}
-+	if ranReclaim {
++	if ranReclaim || diskNeed > 0 || fdNeed > 0 {
 +		_, statErr3 := rootHandle.Lstat(name)
 +		if statErr3 == nil {
 +			bState.mu.Unlock()
@@ -34352,10 +34391,10 @@ index e69de29..f0478b5 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..2939e44 100644
+index e69de29..87c7824 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,29455 @@
+@@ -0,0 +1,29699 @@
 +package preflightreceipt
 +
 +import (
@@ -63808,6 +63847,250 @@ index e69de29..2939e44 100644
 +		}
 +		for i := 0; i < capSem; i++ {
 +			<-initialPersistSem
++		}
++	}
++}
++
++type uncomparableSliceContext struct {
++	context.Context
++	tags []string
++}
++
++func TestR231OversizedRootSharedBudgetLockFreeAndUncomparableContext(t *testing.T) {
++	// 1. Astra R194 P2 #3: Passing a non-comparable custom value-type context.Context (containing
++	//    a slice field) to BOTH BeginReview and Collector.Start MUST NOT panic in deriveStartContext.
++	{
++		root := filepath.Join(t.TempDir(), "receipts-r231-uncomparable-ctx")
++		launch := "review-e2310001-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555550231"
++		baseCtx, cancel := context.WithCancel(context.Background())
++		defer cancel()
++		customCtx := uncomparableSliceContext{Context: baseCtx, tags: []string{"slice-field"}}
++		ctx, col, err := BeginReview(customCtx, root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview(uncomparable ctx): %v", err)
++		}
++		_, ex, err := col.Start(customCtx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			col.HandlerDone(false)
++			t.Fatalf("Collector.Start(same uncomparable ctx): %v", err)
++		}
++		ex.End()
++		_ = ctx
++		col.Complete(false)
++		col.HandlerDone(false)
++		// Also test with a distinct cancellable uncomparable context so turnCtx.Done() != ctx.Done().
++		launch2 := "review-e2310001-2222-4333-8444-555555550002"
++		_, col2, err := BeginReview(customCtx, root, launch2, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview(uncomparable ctx 2): %v", err)
++		}
++		baseCtx2, cancel2 := context.WithCancel(context.Background())
++		defer cancel2()
++		customCtx2 := uncomparableSliceContext{Context: baseCtx2, tags: []string{"slice-field-2"}}
++		_, ex2, err := col2.Start(customCtx2, "codex", "gpt-6.2-sol")
++		if err != nil {
++			col2.HandlerDone(false)
++			t.Fatalf("Collector.Start(distinct uncomparable ctx): %v", err)
++		}
++		ex2.End()
++		col2.Complete(false)
++		col2.HandlerDone(false)
++	}
++
++	// 2. Sol R194 P2 #1 + Astra R194 P2 #1 & #2:
++	//    (a) Oversized root migration reclaim MUST strictly charge actual inspections against the
++	//        shared 64-entry budget (NOT loop 4x64=256 when all entries are fresh) and save cursor.
++	//    (b) Oversized root migration reclaim MUST NOT hold bucketStateFor(false/true).mu while
++	//        performing slow disk fsyncs so concurrent reservations on a healthy root never stall.
++	{
++		oversizedRoot := filepath.Join(t.TempDir(), "receipts-r231-oversized-budget")
++		if err := ensurePrivateRoot(oversizedRoot); err != nil {
++			t.Fatal(err)
++		}
++		for i := 0; i < 150; i++ {
++			name := fmt.Sprintf("preflight-e2310002-2222-4333-8444-55555555%04d", i)
++			if err := os.Mkdir(filepath.Join(oversizedRoot, name), 0700); err != nil {
++				t.Fatal(err)
++			}
++		}
++		lease, err := acquirePrivateRootLease(oversizedRoot)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease.Close()
++
++		budget := maxReclaimInspectPerCall
++		reclaimed := reclaimOversizedRootBatchWithBudget(lease.dir, oversizedRoot, &budget)
++		if reclaimed != 0 {
++			t.Fatalf("oversized all-fresh reclaim = %d, want 0", reclaimed)
++		}
++		if budget != 0 {
++			t.Fatalf("oversized all-fresh remaining budget = %d, want 0 (exact 64-entry slice charged)", budget)
++		}
++		oversizedRootSweepMu.Lock()
++		cur := oversizedRootCursors[oversizedRoot]
++		oversizedRootSweepMu.Unlock()
++		if cur == nil || cur.dir == nil {
++			t.Fatal("expected oversized root cursor to be saved after exhausting 64-entry slice")
++		}
++		// Clean up saved cursor handle.
++		oversizedRootSweepMu.Lock()
++		if c := oversizedRootCursors[oversizedRoot]; c != nil {
++			_ = c.dir.Close()
++			delete(oversizedRootCursors, oversizedRoot)
++		}
++		oversizedRootSweepMu.Unlock()
++
++		// Lock-free proof: while an oversized root reclaim is blocked inside syncDirFn during
++		// quarantine of an expired preflight dir, a concurrent Begin on a DIFFERENT healthy root
++		// MUST complete immediately without waiting for preflightBucketState.mu!
++		slowRoot := filepath.Join(t.TempDir(), "receipts-r231-oversized-slow")
++		healthyRoot := filepath.Join(t.TempDir(), "receipts-r231-healthy-concurrent")
++		if err := ensurePrivateRoot(slowRoot); err != nil {
++			t.Fatal(err)
++		}
++		if err := ensurePrivateRoot(healthyRoot); err != nil {
++			t.Fatal(err)
++		}
++		ancient := time.Now().Add(-2 * preflightDiskRetention)
++		expName := "preflight-e2310003-2222-4333-8444-555555550001"
++		expDir := filepath.Join(slowRoot, expName)
++		if err := os.Mkdir(expDir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		rawMarker, _ := json.Marshal(preflightReservationMarker{Schema: Schema, Session: expName, Started: ancient.UnixNano()})
++		if err := os.WriteFile(filepath.Join(expDir, "producer.json"), rawMarker, 0600); err != nil {
++			t.Fatal(err)
++		}
++		_ = os.Chtimes(filepath.Join(expDir, "producer.json"), ancient, ancient)
++		_ = os.Chtimes(expDir, ancient, ancient)
++
++		slowLease, err := acquirePrivateRootLease(slowRoot)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer slowLease.Close()
++
++		enteredSlowSync := make(chan struct{}, 1)
++		releaseSlowSync := make(chan struct{})
++		var slowBlocked atomic.Bool
++		oldSync := syncDirFn
++		syncDirFn = func(path string) error {
++			if strings.Contains(path, slowRoot) && slowBlocked.CompareAndSwap(false, true) {
++				enteredSlowSync <- struct{}{}
++				<-releaseSlowSync
++			}
++			if oldSync != nil {
++				return oldSync(path)
++			}
++			return nil
++		}
++		reclaimDone := make(chan int, 1)
++		go func() {
++			reclaimDone <- reclaimOversizedRootBatch(slowLease.dir, slowRoot)
++		}()
++		select {
++		case <-enteredSlowSync:
++		case <-time.After(3 * time.Second):
++			close(releaseSlowSync)
++			<-reclaimDone
++			syncDirFn = oldSync
++			t.Fatal("timed out waiting for slow oversized root reclaim to enter syncDirFn")
++		}
++
++		// Healthy root reservation MUST complete promptly while slowRoot reclaim is blocked in syncDirFn!
++		healthyDone := make(chan error, 1)
++		go func() {
++			_, colH, berr := Begin(context.Background(), healthyRoot, "preflight-e2310004-2222-4333-8444-555555550001")
++			if colH != nil {
++				colH.Complete(false)
++			}
++			healthyDone <- berr
++		}()
++		select {
++		case berr := <-healthyDone:
++			if berr != nil {
++				close(releaseSlowSync)
++				<-reclaimDone
++				syncDirFn = oldSync
++				t.Fatalf("healthy root Begin failed while oversized root reclaim stalled: %v", berr)
++			}
++		case <-time.After(1 * time.Second):
++			close(releaseSlowSync)
++			<-reclaimDone
++			syncDirFn = oldSync
++			t.Fatal("healthy root Begin stalled behind oversized root reclaim (bucket admission lock held!)")
++		}
++		close(releaseSlowSync)
++		<-reclaimDone
++		syncDirFn = oldSync
++	}
++
++	// 3. Sol R194 P2 #2: Dual slot+FD exhaustion in reclaimExpiredReviewBindingsForSealWithBudget
++	//    MUST share ONE 64-entry budget across BOTH the sealedBindings pass and the fallback pass,
++	//    so when pass 1 exhausts all 64 inspections on fresh bindings, pass 2 performs 0 additional
++	//    inspections (cursor advances by at most 64, NOT 128).
++	{
++		root := filepath.Join(t.TempDir(), "receipts-r231-dual-seal-budget")
++		if err := ensurePrivateRoot(root); err != nil {
++			t.Fatal(err)
++		}
++		cleanRoot, _ := cleanPrivateRoot(root)
++		now := time.Now()
++		bindingKeys := make([]string, 0, maxReclaimInspectPerCall)
++		for i := 0; i < maxReclaimInspectPerCall; i++ {
++			name := fmt.Sprintf("review-e2310005-2222-4333-8444-55555555%04d", i)
++			if err := os.Mkdir(filepath.Join(root, name), 0700); err != nil {
++				t.Fatal(err)
++			}
++			k := cleanRoot + "\x00" + name
++			bindingKeys = append(bindingKeys, k)
++			reviewMu.Lock()
++			sealedBindings[k] = sealedDirBinding{recordedAt: now}
++			reviewMu.Unlock()
++		}
++		defer func() {
++			reviewMu.Lock()
++			for _, k := range bindingKeys {
++				delete(sealedBindings, k)
++			}
++			reviewMu.Unlock()
++		}()
++		// Add 64 MORE non-binding fresh dirs so pass 2 would inspect 64 more if budget weren't shared!
++		for i := 0; i < maxReclaimInspectPerCall; i++ {
++			name := fmt.Sprintf("review-e2310006-2222-4333-8444-55555555%04d", i)
++			if err := os.Mkdir(filepath.Join(root, name), 0700); err != nil {
++				t.Fatal(err)
++			}
++		}
++
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease.Close()
++
++		reviewBucketState.scanMu.Lock()
++		reviewBucketState.cursor = 0
++		reviewBucketState.scanMu.Unlock()
++
++		budget := maxReclaimInspectPerCall
++		d, f := reclaimExpiredReviewBindingsForSealWithBudget(lease, root, "review-e2310009-2222-4333-8444-555555550001", true, true, &budget)
++		if d != 0 || f != 0 {
++			t.Fatalf("dual all-fresh seal reclaim = (%d, %d), want (0, 0)", d, f)
++		}
++		if budget != 0 {
++			t.Fatalf("remaining seal budget = %d, want 0", budget)
++		}
++		reviewBucketState.scanMu.Lock()
++		curAfter := reviewBucketState.cursor
++		reviewBucketState.scanMu.Unlock()
++		// Pass 1 scanned all 64 bindingNames (wrapping cursor back to 0) and exhausted the shared
++		// 64-entry budget; pass 2 on the 128 filtered dirs MUST NOT run (if it had run, cursor
++		// would have advanced to 64!).
++		if curAfter != 0 {
++			t.Fatalf("seal pass 2 unexpectedly ran after pass 1 exhausted shared 64-entry budget: cursor=%d, want 0", curAfter)
 +		}
 +	}
 +}
