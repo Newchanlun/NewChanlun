@@ -64,7 +64,7 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍在运行时，控制器继续等，不汇总、不发 `error`。确认进程退出后，若回执路径不存在，控制器补记失败；若路径存在但回执无效，则保留现场，由工蜂校验拒绝。
 
-`outcome.json` 的 `worker_digests` 绑定校验实际读取的 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 原始字节 SHA-256；校验与摘要读取只接受常规文件，并使用 `O_NOFOLLOW | O_NONBLOCK`。正常续跑时，当前策略合同不符则记 `STALE`，不派发新审，也不续发未发送的终态。续发、`STALE` 恢复和跨部署迁移均独立扫描 `status-{success,failure,error}` 三种终态 journal：只有一条为 `pending` 或 `done` 时只读认领，不覆盖远端状态；有多条，或有发送记录但缺 `outcome.json`，则等人工对账。
+`outcome.json` 的 `worker_digests` 绑定校验实际读取的 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 原始字节 SHA-256；校验与摘要读取只接受常规文件，并使用 `O_NOFOLLOW | O_NONBLOCK`。正常续跑时，当前策略合同不符则记 `STALE`，不派发新审，也不续发未发送的终态。续发、`STALE` 恢复和跨部署迁移均独立扫描 `status-{success,failure,error}` 三种终态 journal。只有一条为 `pending` 或 `done` 时，控制器只读认领，不覆盖远端状态。有多条发送记录、缺少对应的 `outcome.json`，或分级裁决与 journal 冲突时，转人工对账。
 
 终态 journal 缺失时，控制器仍先查冻结 head 上当前生效的 `deepagents/review` 状态。它只认本 App 发布、绑定本 run 及冻结 base 和 head 的终态。状态与描述都匹配时，只读认领，即使 `outcome.json` 没有 `publication`。若远端已有本 run 的不同终态、与本地记录不符，或本地有 `publication` 但读不到对应终态，则转人工对账。发布状态前，控制器持同 head 的状态锁探查远端。即使本地只有 `target.json`，远端已有本 run 的终态也不写回 `pending`、不接管发布权、不派工。续发、`STALE` 恢复、跨部署迁移和直接发布都拒绝认领或覆盖与本地 `reconciled_not_applied` 冲突的终态，保留对账记录并等人工处理。
 
@@ -147,7 +147,9 @@ HOST 切换步骤：
 
 新 run 接管同 head 状态后，旧 run 不能覆盖它。BLOCK 不会自动重试到 PASS。
 
-控制器用 `_read_terminal_receipt` 判断已派发工蜂是否到终态。`receipt.json` 必须是属主和权限符合要求的常规文件。文件内容必须是 JSON 对象，且 `status` 为 `completed`、`failed` 或 `cancelled`。回执的 `run_id`、`pr_number`、`head_sha`、`base_sha`、`merge_base_sha`、`controller_code_head` 必须与冻结目标一致。有可读的 `launch.json` 时，回执的 `launch_id` 和 `model` 也必须与派发记录一致。工蜂仍在途且没有匹配的终态回执时，控制器继续等待，不发布终态，也不回收 checkout。
+等待、最终校验和 checkout 回收都核对回执与冻结目标的六个字段：`run_id`、`pr_number`、`head_sha`、`base_sha`、`merge_base_sha`、`controller_code_head`。用于等待的终态回执还须是属主和权限符合要求的常规 JSON 对象，`status` 为 `completed`、`failed` 或 `cancelled`，`launch_id` 为非空字符串，且 `model` 对应该槽位。
+
+控制器优先用 `launch.json` 核对回执的 `launch_id` 和 `model`。若该文件缺失或损坏，则用 `process.json` 中已有的 `launch_id` 核对派发。有可读的 `supervisor.json` 时，也核对它的 `launch_id`、`model` 和冻结目标。有冲突就拒绝回执。没有记录能绑定派发时，只有未见活动监督才接受原回执来结束等待。缺少有效的 `launch.json` 仍记 `FAILED`，原回执保留。
 
 控制器先用 `process.json` 核对 PID。若该文件缺失或不可读，则用 `supervisor.json` 核对 PID、run、PR 和 head。有可读的 `launch.json` 时，监督记录还须匹配 `launch_id` 和 `model`。缺少 `launch.json` 时，监督记录须有非空的 `launch_id`。进程表未见监督且无法确认其已退出时，控制器转待对账，不自动重派。确认退出后，若 `receipt.json` 不存在，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。若已有无效回执（如空对象、损坏 JSON、符号链接或 FIFO），控制器保留原件，由校验拒绝。
 
@@ -157,7 +159,7 @@ HOST 切换步骤：
 "$VENV/bin/python" -m pilot1742.external_review status --pr <PR号>
 ```
 
-状态写请求结果不明时只读回认领，不自动重发。若终态 journal 记录该状态已发送，控制器按 journal 对账。没有发送记录时，不论本地是否有 `publication`，认领本 run 的远端终态前都要核对本地已有的 `state`、有效裁决和 `graded_round.verdict`。当 `verdict` 为 `STALE` 时，有效裁决取 `stale_from_verdict`。冲突时保留原 `outcome.json`，转人工对账。
+状态写请求结果不明时只读回认领，不自动重发。若终态 journal 记录该状态已发送，`graded_round` 不是 `null` 时必须是 JSON 对象，且其中的 `verdict` 须与 journal 对应的裁决一致。没有发送记录时，不论本地是否有 `publication`，认领本 run 的远端终态前都要核对本地已有的 `state`、有效裁决和 `graded_round.verdict`。当 `verdict` 为 `STALE` 时，有效裁决取 `stale_from_verdict`。冲突时保留原 `outcome.json` 和远端终态，转人工对账。
 
 仅当主控已经核实远端未生效，才登记该事实，再原样恢复：
 
@@ -194,7 +196,7 @@ HOST 切换步骤：
 
 监督在等待容器创建期间收到 SIGTERM 或 SIGINT 时，创建返回后立即关闭容器并记录 `cancelled`，不执行容器命令或启动模型；模型启动前也会再次检查取消。创建结果不明时保留 `container_closed: false`。
 
-宿主在终态、进程结束且容器已确认关闭后回收本 run 创建的 checkout，证据目录保持不动。仍有活动进程、PID 身份不明或容器创建与关闭结果不明时保留 checkout，并记录 `checkout-cleanup.json`。同键重跑会再次尝试安全回收。旧版本没有 prepare intent 的 checkout 不自动回收。
+派发后，只有终态回执绑定本次派发、`container_closed` 为 `true` 且没有活动进程，宿主才回收本 run 创建的 checkout。任一条件不满足时，宿主保留 checkout，在 `checkout-cleanup.json` 记为 `retained`，原因是 `activity_or_container_unknown`。证据目录不动。同键重跑会再次尝试安全回收。旧版本没有 prepare intent 的 checkout 不自动回收。
 
 源码和 Git 全只读进容器，但不直接挂宿主 checkout（#1986）。Colima 经 virtiofs 共享宿主目录，VM 会为容器读过的每个文件一直开着宿主句柄：容器删了、宿主删了 checkout 也不关，在容器里删也不关，空间只有重启 VM 才还（实测每轮约 1.3–2.6 GiB）。所以监督每次 launch 建一个 Docker 命名卷 `newchanlun-external-review-<launch_id>`，用 `docker cp` 把 checkout（含 `.git`）经 Docker API 灌进卷，把属主改成容器用户，再把这一个卷只读挂到 `/review`。容器 inspect 必须恰有这一个只读卷挂载。卷的 head、分支和 `git status` 在另起的一次性容器里读（`--network none`、卷 `:ro`、`/bin/sh`、`/usr/bin/env -i`、`/usr/bin/git` 全用绝对路径），不在审查员容器里读：审查员容器的 PATH 前几段可被审查员写入，在那里取的 `after` 可以伪造。建审查容器前先读一次，与宿主 checkout 的快照一致才继续；模型结束后再读一次作 `after`。
 
@@ -208,7 +210,7 @@ HOST 切换步骤：
 - 失败只记录：colima 不在、`sudo` 要密码、超时（colima 60 s、`docker context show` 10 s，超时杀整个进程组）都记 `failed`，不改回执、结论和退出码，不挡派发。只记返回码和 fstrim 的一行回收量，不记 stderr（ssh 报错可能带 VM 登录密钥路径）。
 - 节流：`<checkout_root>/.vm-trim.lock` 上非阻塞 `flock`，拿不到记 `busy`（另一个 trim 正在跑，监督和 reaper 共用这把锁）；拿到后看 `<checkout_root>/.vm-trim.stamp` 的时间，距上次尝试不足 10 分钟记 `throttled`。时间戳在尝试前写，失败也算一次，免得每轮都去撞坏掉的 VM。两个审查并发结束时只有一个真正 trim。
 
-宿主回收 checkout 时若回执写着 `volume_removed=false`，也按 launch 的卷名补删，结果记进 `checkout-cleanup.json` 的 `volume_state`。宿主 home、PEM、GitHub token、状态和 session 目录不挂入。session 从容器临时目录经 SDK 收取，不给 reviewer 可写宿主回执目录。
+宿主回收 checkout 时，若回执写着 `volume_removed=false`，且卷名与 `launch.json` 中的 `launch_id` 对应，宿主补删该卷。缺少可读的 `launch.json` 时保留卷。结果记进 `checkout-cleanup.json` 的 `volume_state`。宿主 home、PEM、GitHub token、状态和 session 目录不挂入。session 从容器临时目录经 SDK 收取，不给 reviewer 可写宿主回执目录。
 
 App token 只申请 metadata/read、contents/read、pull_requests/read、statuses/write（审查专用 App 的安装权限也正是这四项）；token 留在宿主发布进程内存。GitHub 的 statuses/write 不按 context 缩权，宿主发布器及 OS 因此属于受信边界。
 

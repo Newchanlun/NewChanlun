@@ -79,6 +79,7 @@ _DISPATCH_MARKERS = (
     "launch.json", "process.json", "receipt.json", "events.jsonl",
     "session.jsonl", "supervisor.json", "supervisor.lock", "supervisor.log",
 )
+_TARGET_RECEIPT_FIELDS = ("run_id", "pr_number", "head_sha", "base_sha", "merge_base_sha", "controller_code_head")
 _RECEIPT_TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
 _TERMINAL_VERDICTS = {"success": "PASS", "failure": "BLOCK", "error": "FAILED"}
 CONTEXT = "deepagents/review"
@@ -114,6 +115,10 @@ ReviewRole = Literal["finder", "verifier"]
 
 def _verifier_slot() -> str:
     return f"verifier-{VERIFIER_MODEL}"
+
+
+def _slot_model(slot: str) -> str:
+    return VERIFIER_MODEL if slot == _verifier_slot() else slot
 
 
 def _worker_dispatched(worker: Path) -> bool:
@@ -313,19 +318,41 @@ def _read_worker_record(path: Path) -> dict | None:
         return None
 
 
-def _read_terminal_receipt(worker: Path, target: ReviewTarget) -> dict | None:
-    """只把属于本次派发的终态回执用于判断工蜂是否完结。"""
+def _receipt_matches_target(record: dict, target: ReviewTarget) -> bool:
+    return all(record.get(key) == getattr(target, key) for key in _TARGET_RECEIPT_FIELDS)
+
+
+def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispatch_binding: bool = False) -> dict | None:
+    """读取本槽位的终态回执。无法绑定派发时，回执只能用于已退出监督的收尾。"""
     receipt = _read_worker_record(worker / "receipt.json")
     if receipt is None:
         return None
-    status = receipt.get("status")
+    status, launch_id = receipt.get("status"), receipt.get("launch_id")
     if not isinstance(status, str) or status not in _RECEIPT_TERMINAL_STATUSES:
         return None
-    if any(receipt.get(key) != getattr(target, key) for key in (
-            "run_id", "pr_number", "head_sha", "base_sha", "merge_base_sha", "controller_code_head")):
+    expected_model = _slot_model(worker.name)
+    if (not isinstance(launch_id, str) or not launch_id or not _receipt_matches_target(receipt, target)
+            or receipt.get("model") != expected_model):
         return None
+    bound = False
     launch = _read_worker_record(worker / "launch.json")
-    if launch is not None and any(receipt.get(key) != launch.get(key) for key in ("launch_id", "model")):
+    if launch is not None:
+        if launch.get("launch_id") != launch_id or launch.get("model") != expected_model:
+            return None
+        bound = True
+    else:
+        process = _read_worker_record(worker / "process.json")
+        if process is not None and "launch_id" in process:
+            if process["launch_id"] != launch_id:
+                return None
+            bound = True
+        supervisor = _read_worker_record(worker / "supervisor.json")
+        if supervisor is not None:
+            if (supervisor.get("launch_id") != launch_id or supervisor.get("model") != expected_model
+                    or not _receipt_matches_target(supervisor, target)):
+                return None
+            bound = True
+    if not bound and (require_dispatch_binding or supervisor_alive(worker, _ps_rows())):
         return None
     return receipt
 
@@ -629,10 +656,8 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         if role == "finder" and _graded_contract(target):
             if model not in MODELS or launch.get("prompt") != review_prompt(target, _changed_files(source, target)):
                 return failed("发现者模型或派发提示词与当前合同不符")
-        binding = {"run_id": target.run_id, "model": model, "head_sha": target.head_sha,
-                   "base_sha": target.base_sha, "merge_base_sha": target.merge_base_sha,
-                   "controller_code_head": target.controller_code_head, "launch_id": launch["launch_id"]}
-        if any(receipt.get(k) != v for k, v in binding.items()):
+        if (not _receipt_matches_target(receipt, target) or receipt.get("model") != model
+                or receipt.get("launch_id") != launch["launch_id"]):
             return failed("监督回执与本次 launch intent 不符")
         image_id, container_id = receipt.get("image_id"), receipt.get("container_id")
         if (receipt.get("status") != "completed" or receipt.get("mode") != "review"
@@ -846,9 +871,14 @@ class StatusPublisher:
             return remote
         state = publication.get("state") if isinstance(publication, dict) else None
         if sent:
-            if state not in (None, sent[0]):
+            sent_state = sent[0]
+            if state not in (None, sent_state):
                 raise EffectPending("outcome.publication 与终态 journal 状态冲突，须人工对账，不发送新终态")
-            return self.publish(sent[0], reused_from)
+            graded_round = saved.get("graded_round")
+            if (graded_round is not None
+                    and (not isinstance(graded_round, dict) or graded_round.get("verdict") != _TERMINAL_VERDICTS[sent_state])):
+                raise EffectPending("outcome.graded_round 与终态 journal 状态冲突，须人工对账，不发送新终态")
+            return self.publish(sent_state, reused_from)
         if isinstance(state, str) and state in _TERMINAL_VERDICTS:
             matched = self.probe_published(state, reused_from)
             if matched is not None:
@@ -1220,26 +1250,27 @@ class ExternalReview:
             raise IdentityError("checkout 不属于本次 prepare intent")
         if checkout.is_symlink() or checkout.parent.resolve() != checkout.parent.absolute():
             raise IdentityError("checkout 回收路径含符号链接")
+        receipt = None if preparing else _read_terminal_receipt(worker, target, require_dispatch_binding=True)
+        launch = _read_worker_record(worker / "launch.json")
+        pid = _recorded_supervisor_pid(worker, target, launch)[0]
         rows = _ps_rows()
-        receipt = _read(worker / "receipt.json") if (worker / "receipt.json").exists() else None
-        pid = (_read(worker / "process.json") if (worker / "process.json").exists() else {}).get("pid")
         active = supervisor_alive(worker, rows) or any(
             not state.startswith("Z") and (str(checkout) in command or process == pid)
             for process, _, state, command in rows)
-        if active or (not preparing and (receipt is None or not receipt.get("container_closed"))):
+        if active or (not preparing and (receipt is None or receipt.get("container_closed") is not True)):
             _save(worker / "checkout-cleanup.json", {"state": "retained", "reason": "activity_or_container_unknown"})
             return False
         if checkout.exists():
             shutil.rmtree(checkout)
         # 父目录 <run_id> 由同 run 的 reviewer 共用，等全部 reviewer 结束后由 review_pr 收走。
         cleanup: dict[str, Any] = {"state": "removed", "checkout": str(checkout)}
-        # #1986：监督删卷失败（回执 volume_removed=false）时这里补删。卷名只认本次 launch 的，不信回执里别的名字。
-        volume = (receipt or {}).get("volume")
-        if volume is not None and (receipt or {}).get("volume_removed") is not True:
-            launch = _read(worker / "launch.json") if (worker / "launch.json").exists() else {}
-            if volume != REVIEW_VOLUME_PREFIX + str(launch.get("launch_id")):
+        # #1986：补删卷仍须有 launch.json，不能仅凭用于回收 checkout 的派发记录删卷。
+        if receipt is not None and (volume := receipt.get("volume")) is not None and receipt.get("volume_removed") is not True:
+            if volume != REVIEW_VOLUME_PREFIX + receipt["launch_id"]:
                 raise IdentityError("回执里的审阅卷不属于本次 launch")
-            cleanup.update(volume=volume, volume_state="removed" if self.remove_review_volume(volume) else "retained")
+            removed = (launch is not None and launch.get("launch_id") == receipt["launch_id"]
+                       and self.remove_review_volume(volume))
+            cleanup.update(volume=volume, volume_state="removed" if removed else "retained")
         _save(worker / "checkout-cleanup.json", cleanup)
         return True
 
@@ -1423,8 +1454,7 @@ class ExternalReview:
                 exited = process is not None and process.returncode is not None
                 if exited or (pid is not None and not any(p == pid and not state.startswith("Z")
                                                          for p, _, state, _ in rows)):
-                    binding = {key: getattr(target, key) for key in (
-                        "run_id", "pr_number", "head_sha", "base_sha", "merge_base_sha", "controller_code_head")}
+                    binding = {key: getattr(target, key) for key in _TARGET_RECEIPT_FIELDS}
                     if launch is not None:
                         binding.update(launch, prompt=None)
                     elif supervisor is not None:

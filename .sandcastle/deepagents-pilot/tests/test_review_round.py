@@ -442,7 +442,9 @@ def test_verifier_dispatch_without_launch_is_settled_without_redispatch(lane, mo
     assert (result["verifier"]["verdict"], result["verifier"]["reason"]) == ("FAILED", reason)
     if lost == "verifier-receipt":
         assert review._read(worker / "receipt.json")["failure_reason"] == "SupervisorExitedWithoutReceipt"
+    if lost is not None:
         assert review._read(worker / "checkout-cleanup.json")["state"] == "retained"
+        assert (lane.checkout_root / target.run_id / _VERIFIER).is_dir()
     else:
         assert not (lane.checkout_root / target.run_id / _VERIFIER).exists()
 
@@ -835,6 +837,140 @@ def test_checkout_cleanup_failure_keeps_validated_verdict(lane, monkeypatch, jud
     assert lane.gateway.sent == ["pending", state]
 
 
+@pytest.mark.parametrize("slot", [review.MODELS[0], _VERIFIER])
+def test_wrong_pr_receipt_fails_after_supervisor_exit(lane, slot):
+    if slot == _VERIFIER:
+        _important(lane)
+        _put(lane, "fake-verify", json.dumps("不成立"))
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    outcomes = lane.run_reviewers(target, folder)
+    if slot == _VERIFIER:
+        assert lane.run_verifier(target, folder, review._important_for_verifier(outcomes)).verdict == "VERIFIED"
+    else:
+        assert [outcome.verdict for outcome in outcomes] == ["PASS", "PASS"]
+    worker = folder / slot
+    pid = review._read(worker / "process.json")["pid"]
+    assert not any(row[0] == pid for row in review._ps_rows())
+    path = worker / "receipt.json"
+    review._save(path, {**review._read(path), "pr_number": target.pr_number + 1})
+
+    result = lane.review_pr(1810)
+
+    failed = result["verifier"] if slot == _VERIFIER else result["reviews"][0]
+    assert (failed["verdict"], failed["reason"]) == ("FAILED", "监督回执与本次 launch intent 不符")
+    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+    assert lane.gateway.sent == ["pending", "error"]
+
+
+@pytest.mark.parametrize(("corrupt_launch", "fault"), [
+    (False, "finder"), (True, "finder"), (False, "process"), (True, "supervisor"),
+    (False, "supervisor-pr"), (False, "unbound"), (True, "unbound"),
+])
+def test_verifier_with_unreadable_launch_ignores_unbound_receipt_while_live(lane, monkeypatch, corrupt_launch, fault):
+    _important(lane)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    outcomes = lane.run_reviewers(target, folder)
+    assert lane.run_verifier(target, folder, review._important_for_verifier(outcomes)).verdict == "VERIFIED"
+    worker = folder / _VERIFIER
+    launch = worker / "launch.json"
+    process = worker / "process.json"
+    pid = review._read(process)["pid"]
+    path = worker / "receipt.json"
+    receipt = review._read(path)
+    if corrupt_launch:
+        launch.write_text("{")
+    else:
+        launch.unlink()
+    if fault == "finder":
+        receipt = review._read(folder / review.MODELS[0] / "receipt.json")
+        process.unlink()
+    elif fault == "process":
+        receipt["launch_id"] = "previous-launch"
+    elif fault in ("supervisor", "supervisor-pr"):
+        supervisor = {**receipt, "process_pid": pid}
+        field = "launch_id" if fault == "supervisor" else "pr_number"
+        supervisor[field] = "previous-launch" if fault == "supervisor" else target.pr_number + 1
+        review._save(worker / "supervisor.json", supervisor)
+        if fault == "supervisor":
+            process.unlink()
+    else:
+        process.unlink()
+    review._save(path, receipt)
+    saved = path.read_bytes()
+    launched = _launches(lane)
+    monkeypatch.setattr(review, "_ps_rows", lambda: [(pid, pid, "S", f"监督替身 --output-dir {worker}")])
+    monkeypatch.setattr(review.time, "sleep", lambda _: lane._stop.set())
+
+    assert lane._dispatched_unfinished(folder, target=target) == [_VERIFIER]
+    with pytest.raises(EffectPending, match="控制器中断"):
+        lane.review_pr(1810)
+
+    assert lane._dispatched_unfinished(folder, target=target) == [_VERIFIER]
+    assert not (folder / "outcome.json").exists() and lane.gateway.sent == ["pending"]
+    assert path.read_bytes() == saved and _launches(lane) == launched
+
+
+@pytest.mark.parametrize("fault", ["launch_id", "pr_number", "unbound", "container_closed", "live-supervisor-pid"])
+def test_checkout_requires_bound_receipt_closed_container_and_inactive_supervisor(lane, monkeypatch, fault):
+    slot = review.MODELS[0]
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    assert lane.run_review(target, slot, folder).verdict == "PASS"
+    worker = folder / slot
+    checkout = lane.checkout_root / target.run_id / slot
+    checkout.mkdir()
+    path = worker / "receipt.json"
+    receipt = review._read(path)
+    rows = []
+    if fault == "unbound":
+        (worker / "launch.json").unlink()
+        (worker / "process.json").unlink()
+    elif fault == "live-supervisor-pid":
+        (worker / "process.json").write_text("{")
+        review._save(worker / "supervisor.json", {**receipt, "process_pid": 4321})
+        rows.append((4321, 4321, "S", "监督替身"))
+    else:
+        receipt[fault] = {"launch_id": "previous-launch", "pr_number": target.pr_number + 1,
+                          "container_closed": 1}[fault]
+    review._save(path, receipt)
+    monkeypatch.setattr(review, "_ps_rows", lambda: rows)
+
+    assert not lane.cleanup_checkout(target, slot, folder)
+    assert checkout.is_dir()
+    assert review._read(worker / "checkout-cleanup.json") == {
+        "state": "retained", "reason": "activity_or_container_unknown",
+    }
+
+
+@pytest.mark.parametrize("dispatch_record", ["process.json", "supervisor.json"])
+def test_checkout_accepts_bound_dispatch_when_launch_is_corrupt_but_keeps_volume(lane, monkeypatch, dispatch_record):
+    slot = review.MODELS[0]
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    assert lane.run_review(target, slot, folder).verdict == "PASS"
+    worker = folder / slot
+    checkout = lane.checkout_root / target.run_id / slot
+    checkout.mkdir()
+    path = worker / "receipt.json"
+    receipt = review._read(path)
+    volume = review.REVIEW_VOLUME_PREFIX + receipt["launch_id"]
+    review._save(path, {**receipt, "volume": volume, "volume_removed": False})
+    (worker / "launch.json").write_text("{")
+    if dispatch_record == "supervisor.json":
+        (worker / "process.json").write_text("{")
+        review._save(worker / dispatch_record, {**receipt, "process_pid": 4321})
+    removed = []
+    monkeypatch.setattr(lane, "remove_review_volume", lambda name: removed.append(name) or True)
+    monkeypatch.setattr(review, "_ps_rows", lambda: [])
+
+    assert lane.cleanup_checkout(target, slot, folder)
+    assert not checkout.exists()
+    assert removed == []
+    assert review._read(worker / "checkout-cleanup.json")["volume_state"] == "retained"
+
+
 def test_admitted_run_finishes_verifier_after_finders_exhaust_quota(lane, monkeypatch):
     _important(lane)
     _put(lane, "fake-finder-input-tokens", "251")
@@ -1170,6 +1306,45 @@ def test_sent_pass_is_only_reconciled_even_if_evidence_changed(lane, monkeypatch
     assert review._read(folder / "outcome.json") == result
     assert journal.done("status-success") and not list(folder.glob("outcome.evidence-invalidated-*.json"))
     assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("journal_state", ["pending", "done"])
+@pytest.mark.parametrize("stale", [False, True])
+@pytest.mark.parametrize("graded_round", [{"verdict": "BLOCK"}, "PASS"])
+def test_sent_terminal_refuses_conflicting_graded_round(lane, monkeypatch, journal_state, stale, graded_round):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+
+    def interrupt_after_send():
+        if lane.gateway.sent[-1] == "success":
+            raise KeyboardInterrupt
+
+    if journal_state == "pending":
+        with monkeypatch.context() as scoped:
+            scoped.setattr(lane.gateway, "after_write", interrupt_after_send)
+            with pytest.raises(KeyboardInterrupt):
+                lane.review_pr(1810)
+    else:
+        assert lane.review_pr(1810)["verdict"] == "PASS"
+    effect = folder / "effects" / "status-success.json"
+    assert review.Journal(effect.parent).load("status-success")["state"] == journal_state
+    path = folder / "outcome.json"
+    saved = review._read(path)
+    assert saved["graded_round"]["verdict"] == "PASS"
+    if stale:
+        saved.update(verdict="STALE", stale_from_verdict="PASS")
+    review._save(path, {**saved, "graded_round": graded_round})
+    recorded_outcome, recorded_effect = path.read_bytes(), effect.read_bytes()
+    remote = lane.gateway.statuses(target.head_sha)
+    launched = _launches(lane)
+
+    with pytest.raises(EffectPending, match=r"outcome\.graded_round 与终态 journal 状态冲突"):
+        lane.review_pr(1810)
+
+    assert path.read_bytes() == recorded_outcome and effect.read_bytes() == recorded_effect
+    assert not list(folder.glob("outcome.stale-*.json"))
+    assert lane.gateway.statuses(target.head_sha) == remote and lane.gateway.sent == ["pending", "success"]
+    assert _launches(lane) == launched
 
 
 @pytest.mark.parametrize("outcome", ["missing", "conflict", "stale-conflict"])
