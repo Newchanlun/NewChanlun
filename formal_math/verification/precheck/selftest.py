@@ -625,6 +625,12 @@ def build(tmp):
     # 链接工作树（.git 为 gitfile）与裸仓库本身均应合法可用；裸仓库子目录 objects 不应向上发现外层裸仓库。
     repo.linked_wt = os.path.join(os.path.dirname(repo.path), b"linked-wt")
     git(repo.path, "worktree", "add", "--detach", repo.linked_wt, base)
+    # 主仓库位于含换行符的上级目录时，git worktree add 生成的 gitfile 目标内部带 LF，必须照常放行。
+    parent_lf = os.path.join(os.path.dirname(repo.path), b"parent\nline")
+    repo_under_lf = os.path.join(parent_lf, b"repo")
+    shutil.copytree(repo.path, repo_under_lf)
+    repo.linked_wt_lf = os.path.join(os.path.dirname(repo.path), b"linked-wt-lf")
+    git(repo_under_lf, "worktree", "add", "--detach", repo.linked_wt_lf, base)
     # 符号链接加 .. 路径与经符号链接访问相对 gitfile：必须按文件系统语义解析，不得词法折叠到错误的同名仓库。
     wrong_tree = os.path.join(os.path.dirname(repo.path), b"sym-wrong")
     real_tree = os.path.join(os.path.dirname(repo.path), b"sym-real")
@@ -1156,6 +1162,26 @@ assert len(res) == len(oids)
            run(script, [r, base, repo.legit_soft_hyphen, "main"]), 0, set())
     expect("R41 根树含 HFS 字符且带尾点的合法文件名 .g\\u200cit. 不得误拒（NTFS 与 HFS 规则不叠加）",
            run(script, [r, base, repo.legit_hfs_dot, "main"]), 0, set())
+    # 长文件名保留名检查须为常数额外内存，不得整串 decode/join/split 分配大对象。
+    reserved_mem = """\
+import runpy, sys, tracemalloc
+m = runpy.run_path(sys.argv[1])
+fn = m["is_reserved_git_name"]
+samples = [
+    b"a" * (2 * 1024 * 1024),
+    b"\\\\" * (1024 * 1024),
+    ("\\u200c".encode("utf-8") * 300000) + b"x",
+]
+tracemalloc.start()
+for s in samples:
+    assert fn(s) is False
+_, peak = tracemalloc.get_traced_memory()
+tracemalloc.stop()
+assert peak < 65536, f"peak={peak}"
+"""
+    got_mem = run(script, [], py=("-c", reserved_mem))
+    results.append(("R44 保留名检查对百万字节输入保持常数额外内存（不整串 decode/join/split）",
+                    got_mem[0] == 0, got_mem))
     fan_harness = ("import runpy, sys; main = runpy.run_path(sys.argv[1])['main']; "
                    "main.__globals__['MAX_ANCESTOR_COMMITS'] = 3; raise SystemExit(main(sys.argv[1:]))")
     got = run(script, [r, base, repo.fanout_head, "proof/x"], env=repo.fanout_guard, py=("-c", fan_harness))
@@ -1178,6 +1204,8 @@ assert len(res) == len(oids)
            run(script, [repo.nested_colon_fake_git, base, green, "proof/x"]), 2, {"GIT"})
     expect("R39 链接工作树（.git gitfile）正常可用",
            run(script, [repo.linked_wt, base, green, "proof/x"]), 0, set())
+    expect("R44 含内部换行的 gitfile 目标（主仓库上级目录名含换行）正常可用",
+           run(script, [repo.linked_wt_lf, base, green, "proof/x"]), 0, set())
     expect("R40 符号链接加 .. 路径按文件系统语义绑定真实仓库（HEAD=绿例而非误折叠的红例仓库）",
            run(script, [repo.symlink_dotdot_work, base, "HEAD", "proof/x"]), 0, set())
     expect("R40 经符号链接访问相对 gitfile 按真实目录解析（HEAD=绿例而非误折叠的红例仓库）",
@@ -1483,26 +1511,69 @@ MUTANTS = [
     ("R37 允许已读树含 Git 保留名 . / .. / .git",
      'if is_reserved_git_name(name):', "if False:"),
     ("R38 只查字面 .git 漏掉 .git. 等变体",
-     '        if comp.split(b":", 1)[0].rstrip(b". ").lower() in (b".git", b"git~1"):\n'
+     '        colon = name.find(b":", start, end)\n'
+     '        hi = end if colon < 0 else colon\n'
+     '        while hi > start and name[hi - 1] in (46, 32):\n'
+     '            hi -= 1\n'
+     '        if hi - start in (4, 5) and name[start:hi].lower() in (b".git", b"git~1"):\n'
      '            return True\n'
-     '    try:\n'
-     '        cleaned = "".join(c for c in name.decode("utf-8") if ord(c) not in HFS_IGNORABLE)\n'
-     '    except UnicodeDecodeError:\n'
+     '        if end == n:\n'
+     '            break\n'
+     '        start = end + 1\n'
+     '    pos, matched = 0, 0\n'
+     '    while pos < n:\n'
+     '        byte = name[pos]\n'
+     '        if byte < 0x80:\n'
+     '            low = byte | 0x20 if 0x41 <= byte <= 0x5A else byte\n'
+     '            if matched < 4 and low == b".git"[matched]:\n'
+     '                matched += 1\n'
+     '                pos += 1\n'
+     '                continue\n'
+     '            return False\n'
+     '        if pos + 3 <= n and name[pos:pos + 3] in HFS_IGNORABLE_BYTES:\n'
+     '            pos += 3\n'
+     '            continue\n'
      '        return False\n'
-     '    return cleaned.lower() == ".git"',
-     '        if comp.lower() == b".git":\n'
+     '    return matched == 4',
+     '        if seg_len == 4 and name[start:end].lower() == b".git":\n'
      '            return True\n'
+     '        if end == n:\n'
+     '            break\n'
+     '        start = end + 1\n'
      '    return False'),
     ("R39 不拆分反斜杠漏掉 foo\\.git",
-     '    for comp in name.split(b"\\\\"):',
-     '    for comp in (name,):'),
+     '        end = name.find(b"\\\\", start)',
+     '        end = -1'),
     ("R39 误拒合法根树名 git~2",
-     '        if comp.split(b":", 1)[0].rstrip(b". ").lower() in (b".git", b"git~1"):',
-     '        stem = comp.split(b":", 1)[0].rstrip(b". ").lower()\n'
-     '        if stem == b".git" or (stem.startswith(b"git~") and stem[4:].isdigit()):'),
+     '        if hi - start in (4, 5) and name[start:hi].lower() in (b".git", b"git~1"):',
+     '        seg = name[start:hi].lower()\n'
+     '        if seg == b".git" or (seg.startswith(b"git~") and seg[4:].isdigit()):'),
     ("R41 叠加 HFS 忽略与 NTFS 尾点规则误拒 .g\\u200cit.",
-     '    return cleaned.lower() == ".git"',
-     '    return cleaned.split(":", 1)[0].rstrip(". ").lower() == ".git"'),
+     '    return matched == 4',
+     '    return matched == 4 or ("".join(c for c in name.decode("utf-8", "ignore") if ord(c) not in HFS_IGNORABLE).split(":", 1)[0].rstrip(". ").lower() == ".git")'),
+    ("R44 保留名检查整串 decode/join 在百万字节输入上分配过大内存",
+     '    pos, matched = 0, 0\n'
+     '    while pos < n:\n'
+     '        byte = name[pos]\n'
+     '        if byte < 0x80:\n'
+     '            low = byte | 0x20 if 0x41 <= byte <= 0x5A else byte\n'
+     '            if matched < 4 and low == b".git"[matched]:\n'
+     '                matched += 1\n'
+     '                pos += 1\n'
+     '                continue\n'
+     '            return False\n'
+     '        if pos + 3 <= n and name[pos:pos + 3] in HFS_IGNORABLE_BYTES:\n'
+     '            pos += 3\n'
+     '            continue\n'
+     '        return False\n'
+     '    return matched == 4',
+     '    try:\n'
+     '        return "".join(c for c in name.decode("utf-8") if ord(c) not in HFS_IGNORABLE).lower() == ".git"\n'
+     '    except UnicodeDecodeError:\n'
+     '        return False'),
+    ("R44 禁止 gitfile 路径内部换行误拒合法链接工作树",
+     '        if not target or b"\\x00" in target:',
+     '        if not target or b"\\n" in target or b"\\r" in target or b"\\x00" in target:'),
     ("R39 退化为 -C 而不绑定 --git-dir 允许含冒号伪仓库向上发现",
      '        argv.extend((b"--git-dir", gitdir))',
      '        argv.extend((b"-C", os.path.dirname(gitdir) if os.path.basename(gitdir) == b".git" else gitdir))'),

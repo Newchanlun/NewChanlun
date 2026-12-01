@@ -55,6 +55,7 @@ HFS_IGNORABLE = frozenset({
     0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
     0x206A, 0x206B, 0x206C, 0x206D, 0x206E, 0x206F, 0xFEFF,
 })
+HFS_IGNORABLE_BYTES = frozenset(chr(c).encode("utf-8") for c in HFS_IGNORABLE)
 GIT_ENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "GIT_NO_REPLACE_OBJECTS": "1",
            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_GRAFT_FILE": os.devnull,
            "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1",
@@ -158,7 +159,7 @@ def resolve_git_dir(repo):
         if len(raw) > 65536 or not raw.startswith(b"gitdir: "):
             raise Fault("GIT", dotgit, "gitfile 格式无效")
         target = raw[8:].rstrip(b"\r\n")
-        if not target or b"\n" in target or b"\r" in target or b"\x00" in target:
+        if not target or b"\x00" in target:
             raise Fault("GIT", dotgit, "gitfile 目标路径无效")
         gitdir = target if os.path.isabs(target) else os.path.join(repo_real, target)
     elif (os.path.isfile(os.path.join(repo_real, b"HEAD")) or os.path.islink(os.path.join(repo_real, b"HEAD"))) and \
@@ -502,17 +503,40 @@ def tree_bodies(repo, level, red, budget):
 
 
 def is_reserved_git_name(name):
-    """按 Git protectNTFS 与 protectHFS 各自独立的语义识别保留路径名，不叠加两套规则。"""
-    for comp in name.split(b"\\"):
-        if comp in (b".", b".."):
+    """按 Git protectNTFS 与 protectHFS 各自独立的语义流式识别保留路径名，不叠加规则且保持常数额外内存。"""
+    n = len(name)
+    start = 0
+    while start <= n:
+        end = name.find(b"\\", start)
+        if end < 0:
+            end = n
+        seg_len = end - start
+        if (seg_len == 1 and name[start] == 46) or (seg_len == 2 and name[start:end] == b".."):
             return True
-        if comp.split(b":", 1)[0].rstrip(b". ").lower() in (b".git", b"git~1"):
+        colon = name.find(b":", start, end)
+        hi = end if colon < 0 else colon
+        while hi > start and name[hi - 1] in (46, 32):
+            hi -= 1
+        if hi - start in (4, 5) and name[start:hi].lower() in (b".git", b"git~1"):
             return True
-    try:
-        cleaned = "".join(c for c in name.decode("utf-8") if ord(c) not in HFS_IGNORABLE)
-    except UnicodeDecodeError:
+        if end == n:
+            break
+        start = end + 1
+    pos, matched = 0, 0
+    while pos < n:
+        byte = name[pos]
+        if byte < 0x80:
+            low = byte | 0x20 if 0x41 <= byte <= 0x5A else byte
+            if matched < 4 and low == b".git"[matched]:
+                matched += 1
+                pos += 1
+                continue
+            return False
+        if pos + 3 <= n and name[pos:pos + 3] in HFS_IGNORABLE_BYTES:
+            pos += 3
+            continue
         return False
-    return cleaned.lower() == ".git"
+    return matched == 4
 
 
 def managed(path):
