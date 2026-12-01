@@ -947,6 +947,14 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
                              "--stdin", data=plus_ts_child_body).strip().decode()
     git(repo.path, "update-ref", "refs/heads/Release", green)
     git(repo.path, "symbolic-ref", "refs/heads/AliasCase", "refs/heads/release")
+    ext_sym = os.path.join(os.path.dirname(repo.path), b"ext-symref-target")
+    with open(ext_sym, "wb") as f:
+        f.write(b"ref: refs/heads/release\n")
+    os.symlink(ext_sym, os.path.join(repo.path, b".git/refs/heads/ExtSym"))
+    with open(os.path.join(repo.path, b".git/refs/heads/HugeRef"), "wb") as f:
+        f.write(b"ref: " + b"a" * 70000 + b"\n")
+    git(repo.path, "update-ref", "refs/worktree/Topic", green)
+    git(repo.linked_wt, "update-ref", "refs/worktree/topic", green)
     # precheck.py 按 OID 排序取批；让 bad_tail 的 OID 严格大于 green，保证命中基线的提交先被检查。
     bad_tail = ""
     for nonce in range(256):
@@ -1361,27 +1369,29 @@ assert peak < 65536, f"peak={peak}"
                  run(script, [r, base, repo.plus_ts_head, "proof/x"]), repo.plus_ts_head)
     expect_green("R56 中间祖先身份行含 Git 接受的显式正号时间戳正常放行",
                  run(script, [r, base, repo.plus_ts_child, "proof/x"]), repo.plus_ts_child)
-    # R57：非 Linux 平台不得降级为无进程级内存硬限额运行，须直接报 GIT 退 2 且不启动 Git。
+    # R57/R58：非 Linux 平台（含缺少 Unix resource 模块的 Windows）导入与运行均不得报 ModuleNotFoundError 退 1，须直接报 GIT 退 2 且不启动 Git。
     non_linux = """\
-import runpy, sys
-m = runpy.run_path(sys.argv[1])
-m["sys"].platform = "darwin"
+import runpy, subprocess, sys
+sys.platform = "win32"
+sys.modules["resource"] = None
 def boom(*a, **kw):
     raise AssertionError("git should not be launched on non-linux")
-m["subprocess"].run = boom
-m["subprocess"].Popen = boom
-raise SystemExit(m["main"](sys.argv[1:]))
+subprocess.run = boom
+subprocess.Popen = boom
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
 """
     got = run(script, [r, base, green, "proof/x"], py=("-c", non_linux))
-    expect("R57 非 Linux 平台直接报 GIT 退 2 且不启动 Git", got, 2, {"GIT"}, not got[1] and b"prlimit" in got[2])
+    expect("R57 非 Linux 平台（模拟无 resource 的 Windows）直接报 GIT 退 2 且不启动 Git",
+           got, 2, {"GIT"}, not got[1] and b"prlimit" in got[2] and b"Traceback" not in got[2])
     # R57：基线提交头损坏且非祖先时，须在祖先关系判定前即报 GIT 而非 NOT_ANCESTOR。
     got = run(script, [r, repo.bad_parent_self, sibling, "proof/x"])
     expect("R57 坏 parent 基线遇非祖先候选报 GIT 而非 NOT_ANCESTOR", got, 2, {"GIT"}, not got[1])
     got = run(script, [r, repo.bad_commit_heads["缺少 author 头"], sibling, "proof/x"])
     expect("R57 缺 author 基线遇非祖先候选报 GIT 而非 NOT_ANCESTOR", got, 2, {"GIT"}, not got[1])
-    # R57：大小写不敏感文件系统上经大小写折叠命中松散引用（含工作树 commondir 与符号引用链）须报 BAD_REV。
+    # R57/R58：大小写不敏感文件系统上核验松散引用大小写、非 refs/ 符号链接跟随、读取故障/超限闭环与工作树私有引用归属隔离。
     case_probe = """\
-import os, runpy, sys
+import builtins, os, runpy, sys
 m = runpy.run_path(sys.argv[1])
 g = m["lookup_ref"].__globals__
 gitdir = m["resolve_git_dir"](os.fsencode(sys.argv[2]))
@@ -1389,22 +1399,49 @@ wt_gitdir = m["resolve_git_dir"](os.fsencode(sys.argv[3]))
 want = os.fsencode(sys.argv[4])
 real_lexists = g["os"].path.lexists
 def fake_lexists(p):
-    if p.endswith(b"/refs/heads/release"):
+    if real_lexists(p):
         return True
-    return real_lexists(p)
+    parent, leaf = os.path.split(p)
+    if real_lexists(parent) and os.path.isdir(parent):
+        return any(e.lower() == leaf.lower() for e in os.listdir(parent))
+    return False
 g["os"].path.lexists = fake_lexists
 g["git"] = lambda *a, **kw: (0, want + b"\\n", b"") if kw.get("capture_err") else (0, want + b"\\n")
-for gd, ref in ((gitdir, b"refs/heads/release"), (wt_gitdir, b"refs/heads/release"), (gitdir, b"refs/heads/AliasCase")):
+for gd, ref in ((gitdir, b"refs/heads/release"), (wt_gitdir, b"refs/heads/release"),
+                (gitdir, b"refs/heads/AliasCase"), (gitdir, b"refs/heads/ExtSym"),
+                (wt_gitdir, b"refs/worktree/Topic")):
     try:
         m["lookup_ref"](gd, ref, ref, len(want))
     except m["Fault"] as f:
         assert f.args[0] == "BAD_REV", f"unexpected fault for {ref}: {f.args}"
     else:
         raise AssertionError(f"case-folded ref accepted: {ref}")
+assert m["lookup_ref"](wt_gitdir, b"refs/worktree/topic", b"refs/worktree/topic", len(want)) == want
 assert m["lookup_ref"](gitdir, b"refs/heads/Release", b"refs/heads/Release", len(want)) == want
+try:
+    m["lookup_ref"](gitdir, b"refs/heads/HugeRef", b"refs/heads/HugeRef", len(want))
+except m["Fault"] as f:
+    assert f.args[0] == "GIT", f"unexpected fault for HugeRef: {f.args}"
+else:
+    raise AssertionError("oversized loose ref accepted")
+real_open = builtins.open
+def fail_open(path, *a, **kw):
+    if isinstance(path, bytes) and path.endswith(b"/refs/heads/Release"):
+        raise PermissionError(13, "Permission denied")
+    return real_open(path, *a, **kw)
+builtins.open = fail_open
+try:
+    try:
+        m["lookup_ref"](gitdir, b"refs/heads/Release", b"refs/heads/Release", len(want))
+    except m["Fault"] as f:
+        assert f.args[0] == "GIT", f"unexpected fault for unreadable Release: {f.args}"
+    else:
+        raise AssertionError("unreadable loose ref accepted")
+finally:
+    builtins.open = real_open
 """
     got_case = run(script, [r, repo.linked_wt, green], py=("-c", case_probe))
-    results.append(("R57 大小写不敏感文件系统拒绝松散引用及符号引用链大小写折叠误命中",
+    results.append(("R57/R58 大小写不敏感文件系统核验松散引用、非 refs/ 符号链接、读取闭环与工作树私有引用归属",
                     got_case[0] == 0, got_case))
     expect_green("R57 精确大小写松散引用 refs/heads/Release 正常放行",
                  run(script, [r, base, "refs/heads/Release", "proof/x"]), green)
@@ -1983,9 +2020,22 @@ MUTANTS = [
      '    if sys.platform != "linux":\n'
      '        raise Fault("GIT", b"prlimit", "预检仅支持在具备 /usr/bin/prlimit 内存硬限额的 Linux 环境运行")\n',
      '    if False:\n        pass\n'),
+    ("R58 模块顶层无条件导入 resource 导致 Windows 启动失败退 1",
+     'import errno\nimport os\nimport re\n',
+     'import errno\nimport os\nimport re\nimport resource\n'),
     ("R57 未核对松散引用真实大小写",
-     '    verify_loose_ref_case(gitdir, ref, orig)\n',
+     '    verify_loose_ref_case(gitdir, ref, orig, git_ver)\n',
      '    pass\n'),
+    ("R58 符号链接非 refs/ 目标直接跳过内容核验",
+     '            if target.startswith(b"refs/"):\n                cur_ref = target\n                continue\n',
+     '            if target.startswith(b"refs/"):\n                cur_ref = target\n                continue\n            return\n'),
+    ("R58 读松散引用失败或超限静默放行",
+     '        except OSError as e:\n            raise Fault("GIT", cur_ref, "读取松散引用失败：%s" % (e.strerror or e))\n'
+     '        if len(raw) > 65536:\n            raise Fault("GIT", cur_ref, "松散引用文件超过大小上限")\n',
+     '        except OSError:\n            return\n        if len(raw) > 65536:\n            return\n'),
+    ("R58 工作树私有引用未按归属目录隔离",
+     '    return gitdir if ref.startswith(PER_WORKTREE_REFS) else common_dir\n',
+     '    return common_dir\n'),
     ("R57 祖先检查前未校验基线提交头",
      '    base_tree, _ = parse_commit_headers(base, endpoint_bodies[base][1].tobytes())\n'
      '    head_tree, head_parents = parse_commit_headers(head, endpoint_bodies[head][1].tobytes())\n'

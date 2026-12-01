@@ -4,7 +4,6 @@
 import errno
 import os
 import re
-import resource
 import selectors
 import subprocess
 import sys
@@ -89,6 +88,7 @@ class Fault(Exception):
 def git_argv(gitdir, *args, ok=(0,)):
     if sys.platform != "linux":
         raise Fault("GIT", b"prlimit", "预检仅支持在具备 /usr/bin/prlimit 内存硬限额的 Linux 环境运行")
+    import resource
     argv = [b"git", b"-c", b"protocol.allow=never", b"-c", b"advice.graftFileDeprecated=false",
             b"-c", b"core.packedGitLimit=256m", b"-c", b"pack.windowMemory=128m",
             b"-c", b"core.deltaBaseCacheLimit=64m"]
@@ -223,26 +223,36 @@ def direct_head_target(gitdir, git_ver):
     return out.strip()
 
 
-def ref_dirs(gitdir):
-    """返回需要核对松散引用真实大小写的目录列表（gitdir 本身，及链接工作树的 commondir）。"""
-    dirs = [gitdir]
+PER_WORKTREE_REFS = (b"refs/bisect/", b"refs/worktree/", b"refs/rewritten/")
+MAX_SYMREF_HOPS = 16
+
+
+def common_git_dir(gitdir):
+    """返回仓库共享引用根目录（普通/裸仓库为 gitdir，链接工作树为 commondir 指向的目录）。"""
     common_file = os.path.join(gitdir, b"commondir")
-    if os.path.isfile(common_file):
-        try:
-            with open(common_file, "rb") as f:
-                raw = f.read(65537)
-        except OSError as e:
-            raise Fault("GIT", common_file, "读取 commondir 失败：%s" % (e.strerror or e))
-        if len(raw) > 65536 or b"\x00" in raw:
-            raise Fault("GIT", common_file, "commondir 格式无法解读")
-        rel = raw.rstrip(b"\r\n")
-        if rel:
-            target = rel if os.path.isabs(rel) else os.path.join(gitdir, rel)
-            if os.path.isdir(target):
-                real_common = os.path.realpath(target)
-                if real_common != gitdir:
-                    dirs.append(real_common)
-    return dirs
+    if not os.path.lexists(common_file):
+        return gitdir
+    try:
+        with open(common_file, "rb") as f:
+            raw = f.read(65537)
+    except OSError as e:
+        raise Fault("GIT", common_file, "读取 commondir 失败：%s" % (e.strerror or e))
+    if len(raw) > 65536 or b"\x00" in raw:
+        raise Fault("GIT", common_file, "commondir 格式无法解读")
+    rel = raw[:-1] if raw.endswith(b"\n") else raw
+    if rel.endswith(b"\r"):
+        rel = rel[:-1]
+    if not rel:
+        raise Fault("GIT", common_file, "commondir 为空")
+    target = rel if os.path.isabs(rel) else os.path.join(gitdir, rel)
+    if not os.path.isdir(target):
+        raise Fault("GIT", common_file, "commondir 指向目录不存在")
+    return os.path.realpath(target)
+
+
+def ref_base_dir(gitdir, common_dir, ref):
+    """按 Git 工作树引用归属规则返回 ref 唯一对应的松散引用根目录。"""
+    return gitdir if ref.startswith(PER_WORKTREE_REFS) else common_dir
 
 
 def exact_loose_ref_in_dir(base_dir, ref):
@@ -263,42 +273,65 @@ def exact_loose_ref_in_dir(base_dir, ref):
     return True
 
 
-def verify_loose_ref_case(gitdir, ref, orig):
-    """在大小写不敏感的文件系统上拦截经大小写折叠命中的松散引用及符号引用链。"""
-    dirs = ref_dirs(gitdir)
+def verify_loose_ref_case(gitdir, ref, orig, git_ver):
+    """在大小写不敏感的文件系统上按引用真实归属核验松散引用及符号引用链的逐字节大小写，无法核实时故障退 2。"""
+    common_dir = common_git_dir(gitdir)
     cur_ref = ref
-    for _ in range(16):
-        matched_path = None
-        for base_dir in dirs:
-            exact = exact_loose_ref_in_dir(base_dir, cur_ref)
-            if exact is False:
-                raise Fault("BAD_REV", orig, "引用名大小写与仓库松散引用不一致")
-            if exact is True and matched_path is None:
-                matched_path = os.path.join(base_dir, *cur_ref.split(b"/"))
-        if matched_path is None:
+    for _ in range(MAX_SYMREF_HOPS):
+        base_dir = ref_base_dir(gitdir, common_dir, cur_ref)
+        exact = exact_loose_ref_in_dir(base_dir, cur_ref)
+        if exact is False:
+            raise Fault("BAD_REV", orig, "引用名大小写与仓库松散引用不一致")
+        if exact is None:
             return
-        try:
-            if os.path.islink(matched_path):
+        matched_path = os.path.join(base_dir, *cur_ref.split(b"/"))
+        if os.path.islink(matched_path):
+            try:
                 target = os.readlink(matched_path)
-                if target.startswith(b"./"):
-                    target = target[2:]
-                if target.startswith(b"refs/"):
-                    cur_ref = target
-                    continue
-                return
-            with open(matched_path, "rb") as f:
-                raw = f.read(65537)
-        except OSError:
-            return
-        if len(raw) <= 65536 and raw.startswith(b"ref:"):
-            target = raw[4:].strip()
+            except OSError as e:
+                raise Fault("GIT", cur_ref, "读取符号链接引用失败：%s" % (e.strerror or e))
+            if target.startswith(b"./"):
+                target = target[2:]
+            if target == b"HEAD":
+                head_target = direct_head_target(gitdir, git_ver)
+                if head_target is None:
+                    return
+                if not head_target.startswith(b"refs/"):
+                    raise Fault("GIT", cur_ref, "符号引用目标无法核验")
+                cur_ref = head_target
+                continue
             if target.startswith(b"refs/"):
                 cur_ref = target
                 continue
+        # 普通松散引用或非 refs/ 目标的符号链接：跟随读取文件内容，无法读取、超限或格式不明时故障退 2。
+        try:
+            with open(matched_path, "rb") as f:
+                raw = f.read(65537)
+        except OSError as e:
+            raise Fault("GIT", cur_ref, "读取松散引用失败：%s" % (e.strerror or e))
+        if len(raw) > 65536:
+            raise Fault("GIT", cur_ref, "松散引用文件超过大小上限")
+        if raw.startswith(b"ref:"):
+            target = raw[4:].strip()
+            if target == b"HEAD":
+                head_target = direct_head_target(gitdir, git_ver)
+                if head_target is None:
+                    return
+                if not head_target.startswith(b"refs/"):
+                    raise Fault("GIT", cur_ref, "符号引用目标无法核验")
+                cur_ref = head_target
+                continue
+            if not target.startswith(b"refs/"):
+                raise Fault("GIT", cur_ref, "符号引用目标无法核验")
+            cur_ref = target
+            continue
+        if not FULL_OID.fullmatch(raw.strip()):
+            raise Fault("GIT", cur_ref, "松散引用内容无法解读")
         return
+    raise Fault("GIT", ref, "符号引用链超过最大核验深度")
 
 
-def lookup_ref(gitdir, ref, orig, oid_len=None):
+def lookup_ref(gitdir, ref, orig, oid_len=None, git_ver=(2, 39, 0)):
     """按精确引用名查询单条对象名（show-ref --verify --hash 不做前缀展开，也不解引用附注标签）。"""
     rc, out, err = git(gitdir, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128), capture_err=True)
     if rc:
@@ -319,7 +352,7 @@ def lookup_ref(gitdir, ref, orig, oid_len=None):
     if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]) or (
             oid_len is not None and len(out[:-1]) != oid_len):
         raise Fault("GIT", b"show-ref", "引用输出无法解读")
-    verify_loose_ref_case(gitdir, ref, orig)
+    verify_loose_ref_case(gitdir, ref, orig, git_ver)
     return out[:-1]
 
 
@@ -333,7 +366,7 @@ def resolve(repo, rev, git_ver=(2, 39, 0), oid_len=None):
         if target is not None:
             if not target.startswith(b"refs/"):
                 raise Fault("BAD_REV", rev, "解析不出提交")
-            return lookup_ref(repo, target, rev, oid_len)
+            return lookup_ref(repo, target, rev, oid_len, git_ver)
         rc, out = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))
         if rc:
             raise Fault("GIT", b"HEAD", "分离 HEAD 指向缺失对象或仓库损坏")
@@ -342,7 +375,7 @@ def resolve(repo, rev, git_ver=(2, 39, 0), oid_len=None):
             raise Fault("GIT", b"show-ref", "引用输出无法解读")
         return out[:-1]
     if rev.startswith(b"refs/"):
-        return lookup_ref(repo, rev, rev, oid_len)
+        return lookup_ref(repo, rev, rev, oid_len, git_ver)
     if FULL_OID.fullmatch(rev):
         if oid_len is not None and len(rev) != oid_len:
             raise Fault("BAD_REV", rev, "只接受与仓库哈希格式一致的完整提交对象名")
