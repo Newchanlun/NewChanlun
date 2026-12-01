@@ -82,6 +82,9 @@ MAX_TREE_ENTRIES = 200_000
 MAX_TOTAL_PATH_BYTES = 64 * 1024 * 1024
 OBJECT_BATCH_COUNT = 512
 OBJECT_METADATA = b"--batch-check=%(objectname) %(objecttype) %(objectsize)"
+MAX_GIT_STDOUT_BYTES = 256 * 1024
+MAX_GIT_STDERR_CAPTURE_BYTES = 64 * 1024
+MAX_CAT_HEADER_BYTES = 4096
 
 
 class Fault(Exception):
@@ -287,17 +290,16 @@ def kill_process_group(proc):
 
 
 def wait_and_cleanup_group(proc, deadline):
-    """先用 WNOWAIT 确认组长已退出并保持 PID 钉死不回收，在组长未回收时清扫进程组，最后回收组长并注销登记。"""
+    """先用 WNOWAIT 确认组长已退出并保持 PID 钉死不回收，在组长未回收时清扫进程组，最后回收组长并注销登记；若遇 ECHILD 无法确认真实退出码则立即报 GIT 故障。"""
     if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
         wait_sleep = 0.002
-        reap_pinned = False
         while True:
             try:
                 info = os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
             except ChildProcessError:
-                break
+                ACTIVE_PROCS.discard(proc)
+                raise Fault("GIT", b"git", "无法取得 Git 子进程真实退出状态（ECHILD）")
             if info is not None:
-                reap_pinned = True
                 break
             rem = deadline - time.monotonic()
             if rem <= 0:
@@ -312,11 +314,10 @@ def wait_and_cleanup_group(proc, deadline):
                 old_mask = None
         try:
             if proc.returncode is None:
-                if reap_pinned:
-                    try:
-                        os.killpg(proc.pid, signal.SIGKILL)
-                    except OSError:
-                        pass
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except OSError:
+                    pass
                 rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)
             else:
                 rc = proc.returncode
@@ -333,10 +334,11 @@ def wait_and_cleanup_group(proc, deadline):
     return rc
 
 
-def _communicate_unreaped(proc, data, deadline):
-    """在不提前回收子进程组长的前提下收完 stdout/stderr（及可选 stdin），便于先钉死 PID 清扫进程组再 wait 回收。"""
+def _communicate_unreaped(proc, data, deadline, *, capture_err=False):
+    """在不提前回收子进程组长的前提下收完有界 stdout 并流式转发 stderr（仅 capture_err 时保留有界诊断用于分类），杜绝异常输出耗尽主进程内存。"""
     sel = selectors.DefaultSelector()
     out_chunks, err_chunks = [], []
+    out_bytes = err_bytes = 0
     in_view = memoryview(data) if data else None
     in_pos = 0
     try:
@@ -384,14 +386,26 @@ def _communicate_unreaped(proc, data, deadline):
                             proc.stdin.close()
                         except OSError:
                             pass
+                elif key.data == "out":
+                    chunk = os.read(key.fd, 65536)
+                    if not chunk:
+                        sel.unregister(key.fd)
+                    else:
+                        out_bytes += len(chunk)
+                        if out_bytes > MAX_GIT_STDOUT_BYTES:
+                            raise Fault("GIT", b"git", "git 标准输出超过上限")
+                        out_chunks.append(chunk)
                 else:
                     chunk = os.read(key.fd, 65536)
                     if not chunk:
                         sel.unregister(key.fd)
-                    elif key.data == "out":
-                        out_chunks.append(chunk)
                     else:
-                        err_chunks.append(chunk)
+                        forward_stderr(chunk, deadline=deadline)
+                        if capture_err:
+                            err_bytes += len(chunk)
+                            if err_bytes > MAX_GIT_STDERR_CAPTURE_BYTES:
+                                raise Fault("GIT", b"git", "git 标准错误超过上限")
+                            err_chunks.append(chunk)
     finally:
         sel.close()
         for stream in (proc.stdin, proc.stdout, proc.stderr):
@@ -410,7 +424,14 @@ def cleanup_active_procs():
 
 
 def spawn_process(argv, *, stderr=subprocess.PIPE):
-    """在屏蔽取消信号的临界区内启动独立会话子进程并完成登记，消除启动与登记之间的信号竞态窗口。"""
+    """在屏蔽取消信号的临界区内启动独立会话子进程并完成登记，先确保 SIGCHLD 不为 SIG_IGN 以免内核自动回收导致退出码丢失。"""
+    chld = getattr(signal, "SIGCHLD", None)
+    if chld is not None:
+        try:
+            if signal.getsignal(chld) == signal.SIG_IGN:
+                signal.signal(chld, signal.SIG_DFL)
+        except (OSError, ValueError):
+            pass
     old_mask = None
     if CANCEL_SIGNALS:
         try:
@@ -432,12 +453,12 @@ def spawn_process(argv, *, stderr=subprocess.PIPE):
 
 
 def git(gitdir, *args, ok=(0,), data=b"", capture_err=False):
-    """git 的标准错误统一经管道捕获并以原始 fd 转发，避免断管时普通警告触发 SIGPIPE 改变退出码；单次调用设超时并在回收组长前清理进程组。"""
+    """git 的标准错误统一经管道流式转发，避免断管时普通警告触发 SIGPIPE 改变退出码；单次调用设超时、限响应长度并在回收组长前清理进程组。"""
     argv, limited = git_argv(gitdir, *args, ok=ok)
     deadline = time.monotonic() + GIT_TIMEOUT_SEC
     proc = spawn_process(argv)
     try:
-        out, err = _communicate_unreaped(proc, data, deadline)
+        out, err = _communicate_unreaped(proc, data, deadline, capture_err=capture_err)
         wait_and_cleanup_group(proc, deadline)
     except subprocess.TimeoutExpired:
         kill_process_group(proc)
@@ -445,7 +466,6 @@ def git(gitdir, *args, ok=(0,), data=b"", capture_err=False):
     except BaseException:
         kill_process_group(proc)
         raise
-    forward_stderr(err, deadline=deadline)
     if limited and proc.returncode == 1:
         raise Fault("GIT", args[0], "Git 或 prlimit 退出 1")
     rc = 1 if limited and 1 in ok and proc.returncode == 42 else proc.returncode
@@ -908,7 +928,7 @@ class CatFileStream:
             else:
                 forward_stderr(chunk, deadline=deadline)
 
-    def _step(self, deadline):
+    def _step(self, deadline, *, max_out=65536):
         rem = deadline - time.monotonic()
         if rem <= 0:
             raise Fault("GIT", b"cat-file", "cat-file 执行超时")
@@ -916,7 +936,7 @@ class CatFileStream:
         if not events:
             raise Fault("GIT", b"cat-file", "cat-file 执行超时")
         for key, _ in events:
-            chunk = os.read(key.fd, 65536)
+            chunk = os.read(key.fd, 65536 if key.data == "err" else max_out)
             if not chunk:
                 self.sel.unregister(key.fd)
             elif key.data == "err":
@@ -928,14 +948,18 @@ class CatFileStream:
         while True:
             idx = self.buf.find(b"\n")
             if idx >= 0:
+                if idx >= MAX_CAT_HEADER_BYTES:
+                    raise Fault("GIT", b"cat-file", "cat-file 响应头超长")
                 line = bytes(self.buf[:idx + 1])
                 del self.buf[:idx + 1]
                 return line
+            if len(self.buf) > MAX_CAT_HEADER_BYTES:
+                raise Fault("GIT", b"cat-file", "cat-file 响应头超长")
             if self.out_fd not in self.sel.get_map():
                 line = bytes(self.buf)
                 self.buf.clear()
                 return line
-            self._step(deadline)
+            self._step(deadline, max_out=MAX_CAT_HEADER_BYTES + 1)
 
     def _read_exact(self, n, deadline):
         while len(self.buf) < n:
@@ -1457,6 +1481,15 @@ def main(argv):
     global OUT_FD, ERR_FD, STDERR_NEEDS_LF
     OUT_FD, ERR_FD, STDERR_NEEDS_LF = open_std_fd(1), open_std_fd(2), False
     old_handlers = {}
+    chld = getattr(signal, "SIGCHLD", None)
+    if chld is not None:
+        try:
+            prev_chld = signal.getsignal(chld)
+            if prev_chld == signal.SIG_IGN:
+                signal.signal(chld, signal.SIG_DFL)
+                old_handlers[chld] = prev_chld
+        except (OSError, ValueError):
+            pass
     for sig in CANCEL_SIGNALS:
         try:
             prev = signal.getsignal(sig)
