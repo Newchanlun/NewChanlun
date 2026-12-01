@@ -73,6 +73,7 @@ MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
 VERIFIER_MODEL = "grok-4.7"
 POLICY = "external-pr-v2-verified"
 _EVIDENCE_FILES = ("launch.json", "receipt.json", "events.jsonl", "session.jsonl")
+_TERMINAL_VERDICTS = {"success": "PASS", "failure": "BLOCK", "error": "FAILED"}
 CONTEXT = "deepagents/review"
 TOKEN_PERMISSIONS = {"metadata": "read", "contents": "read", "pull_requests": "read", "statuses": "write"}
 REPOSITORY_ID = 1150335160
@@ -106,6 +107,12 @@ ReviewRole = Literal["finder", "verifier"]
 
 def _verifier_slot() -> str:
     return f"verifier-{VERIFIER_MODEL}"
+
+
+def _sent_terminal_states(folder: Path) -> list[str]:
+    journal = Journal(folder / "effects")
+    return [state for state in _TERMINAL_VERDICTS
+            if (record := journal.load(f"status-{state}")) is not None and record["state"] in ("pending", "done")]
 
 
 def _verifier_is_independent() -> bool:
@@ -1044,9 +1051,9 @@ class ExternalReview:
         # 父目录 <run_id> 由同 run 的 reviewer 共用，等全部 reviewer 结束后由 review_pr 收走。
         cleanup: dict[str, Any] = {"state": "removed", "checkout": str(checkout)}
         # #1986：监督删卷失败（回执 volume_removed=false）时这里补删。卷名只认本次 launch 的，不信回执里别的名字。
-        launch = _read(worker / "launch.json") if (worker / "launch.json").exists() else {}
         volume = (receipt or {}).get("volume")
         if volume is not None and (receipt or {}).get("volume_removed") is not True:
+            launch = _read(worker / "launch.json") if (worker / "launch.json").exists() else {}
             if volume != REVIEW_VOLUME_PREFIX + str(launch.get("launch_id")):
                 raise IdentityError("回执里的审阅卷不属于本次 launch")
             cleanup.update(volume=volume, volume_state="removed" if self.remove_review_volume(volume) else "retained")
@@ -1192,9 +1199,9 @@ class ExternalReview:
                       "model": model, "head_sha": target.head_sha, "base_sha": target.base_sha,
                       "merge_base_sha": target.merge_base_sha, "controller_code_head": target.controller_code_head,
                       "checkout": str(checkout), "prompt": frozen.prompt, "mode": "review"}
-            if pre_launch_check is not None:
-                pre_launch_check()
             with self._pr_lock(target.pr_number) if role == "verifier" else nullcontext():
+                if pre_launch_check is not None:
+                    pre_launch_check()
                 if role == "verifier" and self._superseded_on_head(target):
                     raise Stale("同 head 已有更晚登记的 attempt，不再派发核实器")
                 with _open_supervisor_log(worker) as log:
@@ -1214,7 +1221,6 @@ class ExternalReview:
                            process: subprocess.Popen[bytes] | None = None) -> None:
         """等待已派发的监督进程；确认退出而无回执时补记失败，再按原规则回收 checkout。"""
         worker = folder / slot
-        launch = _read(worker / "launch.json")
         while not (worker / "receipt.json").exists():
             if self._stop.is_set():
                 raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
@@ -1229,7 +1235,13 @@ class ExternalReview:
                 exited = process is not None and process.returncode is not None
                 if exited or (recorded and not any(p == recorded["pid"] and not state.startswith("Z")
                                                   for p, _, state, _ in rows)):
-                    _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
+                    try:
+                        binding = {**_read(worker / "launch.json"), "prompt": None}
+                    except (OSError, ValueError, IdentityError):
+                        binding = {"run_id": target.run_id, "pr_number": target.pr_number, "head_sha": target.head_sha,
+                                   "base_sha": target.base_sha, "merge_base_sha": target.merge_base_sha,
+                                   "controller_code_head": target.controller_code_head}
+                    _save(worker / "receipt.json", {**binding, "status": "failed",
                           "failure_reason": "SupervisorExitedWithoutReceipt", "container_closed": False})
                     break
                 raise EffectPending("监督进程未见终态，请核本次 launch；重试使用新 attempt")
@@ -1268,16 +1280,17 @@ class ExternalReview:
         真实双审重验工蜂证据和裁决后走 _publish_final；沿用结果重新做部署准入，并在 PR 锁内重读历史、确认来源未变，任何一项
         失效都不发布 success，记 STALE（原 outcome 另存为历史），由新 attempt 接手。"""
         reused = saved.get("reused_from") or {}
-        state = saved.get("state")
-        record = Journal(folder / "effects").load(f"status-{state}") if state in ("success", "failure", "error") else None
-        if record is not None and record["state"] in ("pending", "done"):
-            # 终态已发出或已发布（journal 为 pending 或 done）：只对账。主控对账为 reconciled_not_applied 的
-            # 等同未发布，下面照常过门（取代检查、沿用重做准入），不直接重发。publish 先读回远端，读到即认领；pending 读不到
-            # 上抛待对账、不重发；done 被覆盖也上抛待对账。不重新过门，免得把远端已有的 success 记成「未发布」。
-            saved["publication"] = publisher.publish(saved["state"], reused.get("run_id"))
-            # 认回后落盘，与正常发布同构；否则 outcome 缺 publication，沿用判定（_reuse_source）永远选不到本 run。
+        sent = _sent_terminal_states(folder)
+        if len(sent) > 1:
+            raise EffectPending(f"存在多个已发送终态 journal（{', '.join(sent)}），须人工对账，不发送新终态")
+        if sent:
+            sent_state = sent[0]
+            # 终态以 journal 为准，不信 outcome 里可能缺失或损坏的 state。读回不符就继续待对账，不重发。
+            saved.update(publication=publisher.publish(sent_state, reused.get("run_id")),
+                         verdict=_TERMINAL_VERDICTS[sent_state], state=sent_state)
             _save(folder / "outcome.json", saved)
             return saved
+        state = saved.get("state")
         if not reused:
             if target.policy_version == POLICY and not _graded_contract(target):
                 raise Stale("分级审查合同不符，拒绝续发")
@@ -1328,15 +1341,25 @@ class ExternalReview:
     def run_reviewers(self, target: ReviewTarget, folder: Path) -> list[ReviewOutcome]:
         """全新派发时各 reviewer 并发（各用自己的 worker 目录和 checkout），全部结束后再汇总。
         已有任何 worker 状态即为恢复，按原顺序串行：第一位 FAILED 后不再派发新的 reviewer，但已派发的照样收养到终态
-        （否则会在另一位仍在运行时写出 outcome）；待对账立即上抛。"""
+        （否则会在另一位仍在运行时写出 outcome）；已有核实派发时只收养，不补派任何发现者。待对账立即上抛。"""
         self._stop.clear()  # 同一实例上次被中断后，恢复不能卡在旧的停止标志上
-        if any((folder / model).exists() for model in MODELS):
+        verifier_dispatched = (folder / _verifier_slot() / "launch.json").exists()
+        if verifier_dispatched or any((folder / model).exists() for model in MODELS):
             outcomes: list[ReviewOutcome] = []
             for model in MODELS:
-                if any(o.verdict == "FAILED" for o in outcomes) and not (folder / model / "launch.json").exists():
-                    continue
+                worker = folder / model
+                if not (worker / "launch.json").exists():
+                    if verifier_dispatched:
+                        outcomes.append(ReviewOutcome(model, "FAILED", None, "核实器已派发但发现者派发记录缺失"))
+                        continue
+                    if any(o.verdict == "FAILED" for o in outcomes):
+                        continue
                 try:
-                    outcomes.append(self.run_review(target, model, folder))
+                    if verifier_dispatched:
+                        self._settle_dispatched(target, model, folder)
+                        outcomes.append(self._validate_worker(target, model, worker))
+                    else:
+                        outcomes.append(self.run_review(target, model, folder))
                 except EffectPending:
                     raise
                 except Exception as error:
@@ -1364,19 +1387,25 @@ class ExternalReview:
         assert self.gateway is not None
         folder = self.state_root / "runs" / target.key
         with _lock(folder):
+            outcome_path = folder / "outcome.json"
+            has_outcome = outcome_path.exists()
+            if not has_outcome and _sent_terminal_states(folder):
+                raise EffectPending("存在已发送终态 journal 但缺少 outcome.json，须人工对账")
             publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks")
             outcomes: list[ReviewOutcome] | None = None
             try:
                 publisher.check_current()
-                if (folder / "outcome.json").exists():
-                    saved = _read(folder / "outcome.json")
+                if has_outcome:
+                    saved = _read(outcome_path)
                     if saved.get("verdict") == "STALE":
                         # 不看原因文案：恢复时先对账已发送终态，未发送才重验。
                         return self.recover_stale(target, folder, publisher, saved)
                     return self._resume_publication(target, folder, publisher, saved)
                 if target.policy_version == POLICY and not _graded_contract(target):
                     raise Stale("分级审查合同不符，不能继续执行")
-                reuse = self.reusable(target) if target.reuse_planned else None
+                worker = folder / _verifier_slot()
+                verifier_dispatched = (worker / "launch.json").exists()
+                reuse = self.reusable(target) if target.reuse_planned and not verifier_dispatched else None
                 if reuse is not None:
                     source, admission = reuse
                     with self._pr_lock(target.pr_number):
@@ -1384,11 +1413,11 @@ class ExternalReview:
                         current = self.reuse_source(target)
                         if current is not None and current["run_id"] == source["run_id"]:
                             return self._publish_reuse(target, folder, publisher, source, admission)
-                if target.reuse_planned and not any((folder / model).exists() for model in MODELS):
+                if target.reuse_planned and not verifier_dispatched and not any((folder / model).exists() for model in MODELS):
                     self.admit_space(target)  # 登记时因可沿用跳过了总准入，现在退回双审，补做
                 if self._superseded_on_head(target):  # 已被同 head 更晚的 attempt 取代：不发 pending、不派模型
                     raise Stale("同 head 已有更晚登记的 attempt，本 run 不再派发")
-                if any(not (folder / model / "launch.json").exists() for model in MODELS):
+                if not verifier_dispatched and any(not (folder / model / "launch.json").exists() for model in MODELS):
                     # 只在发现者派发前准入；同一 run 的核实器不再过额度闸。
                     self.admit_quota()
                 publisher.publish("pending")
@@ -1396,7 +1425,6 @@ class ExternalReview:
                 if (set(self._dispatched_unfinished(folder)) & set(MODELS)) - _validated_slots(outcomes):
                     raise EffectPending("仍有已派发 reviewer 未到终态，不派核实器")
                 important = _important_for_verifier(outcomes)
-                worker = folder / _verifier_slot()
                 verifier = None
                 if important:
                     if not (worker / "launch.json").exists():
@@ -1528,29 +1556,31 @@ class ExternalReview:
             refused = {**saved, "recovery_refused": reason}
             _save(folder / "outcome.json", refused)
             return refused
+
+        sent = _sent_terminal_states(folder)
+        if len(sent) > 1:
+            raise EffectPending(f"存在多个已发送终态 journal（{', '.join(sent)}），须人工对账，不发送新终态")
         try:
             publisher.check_current()  # 精确 head、base、目标与 controller；认证仍坏会上抛 EffectPending
         except Stale as error:
             return refuse(str(error))
+        if sent:
+            sent_state = sent[0]
+            publication = publisher.publish(sent_state, (saved.get("reused_from") or {}).get("run_id"))
+            history = f"outcome.stale-{time.time_ns()}.json"
+            _save(folder / history, saved)
+            result = {**saved, "run_id": target.run_id, "target": asdict(target),
+                      "verdict": _TERMINAL_VERDICTS[sent_state], "state": sent_state, "publication": publication,
+                      "recovered_from_stale": {"reason": saved.get("reason"), "history": history},
+                      **({"migrated": migration} if migration is not None else {})}
+            result.pop("stale_from_verdict", None)
+            result.pop("recovery_refused", None)
+            _save(folder / "outcome.json", result)
+            return result
         state = saved.get("state")
-        terminal_verdicts = {"success": "PASS", "failure": "BLOCK", "error": "FAILED"}
         expected = saved.get("stale_from_verdict")
         if expected is None:
-            expected = terminal_verdicts.get(str(state))
-        if state in ("success", "failure", "error") and expected == terminal_verdicts[state]:
-            record = Journal(folder / "effects").load(f"status-{state}")
-            if record is not None and record["state"] in ("pending", "done"):
-                publication = publisher.publish(state, (saved.get("reused_from") or {}).get("run_id"))
-                history = f"outcome.stale-{time.time_ns()}.json"
-                _save(folder / history, saved)
-                result = {**saved, "run_id": target.run_id, "target": asdict(target), "verdict": expected,
-                          "state": state, "publication": publication,
-                          "recovered_from_stale": {"reason": saved.get("reason"), "history": history},
-                          **({"migrated": migration} if migration is not None else {})}
-                result.pop("stale_from_verdict", None)
-                result.pop("recovery_refused", None)
-                _save(folder / "outcome.json", result)
-                return result
+            expected = _TERMINAL_VERDICTS.get(str(state))
         graded = _graded_contract(target) or (migration is not None and not target.review_contract
                                                and target.policy_version == POLICY)
         if target.policy_version == POLICY and not graded:
@@ -1595,9 +1625,9 @@ class ExternalReview:
         return self._publish_final(target, folder, publisher, result)
 
     def migrate_stale(self, number: int, attempt: int) -> dict:
-        """显式受管迁移：新部署的 controller 补发旧 controller 下双审完整却未发布终态的 STALE run。
+        """显式受管迁移：新部署的 controller 认回旧 STALE run 的已发送终态，或重验后补发未发送终态。
         发布者身份取正在执行的代码（干净、已通过部署准入），与原审查 controller 分开记录，不冒充旧 controller；
-        重验全部回执、当前 PR 与取代关系后补发，不重跑模型。迁移出的结论不作为沿用来源。"""
+        仅补发前重验回执与取代关系，不重跑模型。迁移出的结论不作为沿用来源。"""
         assert self.gateway is not None
         current = load_target(self.gateway, number)
         matches = [p for p in (self.state_root / "runs").glob(
@@ -1614,11 +1644,6 @@ class ExternalReview:
             raise IdentityError("当前发布者未通过部署准入，不迁移")
         if target.policy_version != POLICY or target.review_contract not in ("", REVIEW_CONTRACT):
             raise IdentityError("审查 policy 或合同已变更，须新审，不迁移")
-        expected_prompt = review_prompt(target, _changed_files(self.source, target))
-        for model in MODELS:  # 合同 = policy + 模型 + 提示词；旧 run 的 target 未记合同，以实际派发的提示词为准
-            launch = folder / model / "launch.json"
-            if not launch.exists() or _read(launch).get("prompt") != expected_prompt:
-                raise IdentityError("原审查不是在当前审查合同下产生（模型或提示词不同），须新审，不迁移")
         with _lock(folder):
             saved = _read(folder / "outcome.json") if (folder / "outcome.json").exists() else {}
             if saved.get("migrated") and "publication" not in saved:
@@ -1626,6 +1651,12 @@ class ExternalReview:
                 saved = _read(folder / saved["recovered_from_stale"]["history"])
             if saved.get("verdict") != "STALE" or "publication" in saved:
                 raise IdentityError("只迁移未发布终态的 STALE run")
+            if not _sent_terminal_states(folder):
+                expected_prompt = review_prompt(target, _changed_files(self.source, target))
+                for model in MODELS:  # 只在补发前核对原派发提示词；已发送的终态只读对账。
+                    launch = folder / model / "launch.json"
+                    if not launch.exists() or _read(launch).get("prompt") != expected_prompt:
+                        raise IdentityError("原审查不是在当前审查合同下产生（模型或提示词不同），须新审，不迁移")
             publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks",
                                         controller=publisher_head)
             migration = {"review_controller": target.controller_code_head, "publisher_controller": publisher_head,
@@ -1695,7 +1726,7 @@ def main(argv: list[str] | None = None) -> int:
     review.add_argument("--pr", required=True, type=_positive)
     review.add_argument("--attempt", type=_positive, default=1)
     review.add_argument("--private-key", required=True, type=Path)
-    migrate = sub.add_parser("migrate-stale", help="新部署补发旧 controller 下双审完整却未发布终态的 STALE run")
+    migrate = sub.add_parser("migrate-stale", help="新部署对账旧 STALE run 的终态，未发送的经重验后补发")
     migrate.add_argument("--pr", required=True, type=_positive)
     migrate.add_argument("--attempt", type=_positive, default=1)
     migrate.add_argument("--private-key", required=True, type=Path)

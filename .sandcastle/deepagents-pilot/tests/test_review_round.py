@@ -2,10 +2,12 @@
 import ast
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 
@@ -288,7 +290,50 @@ def test_interrupted_attempt_adopts_verifier_without_new_dispatch_or_quota(lane,
     assert _launches(lane) == launched and lane.gateway.sent == ["pending", "failure"]
 
 
-def test_missing_finder_evidence_settles_exited_verifier_before_aggregation(lane, monkeypatch):
+@pytest.mark.parametrize("lost", ["finder-directory", "verifier-launch-json"])
+def test_dispatched_verifier_with_lost_evidence_finishes_without_redispatch(lane, monkeypatch, lost):
+    _important(lane)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / _VERIFIER
+    run_verifier = lane.run_verifier
+
+    def interrupt_after_receipt(*args, **kwargs):
+        run_verifier(*args, **kwargs)
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(lane, "run_verifier", interrupt_after_receipt)
+        with pytest.raises(KeyboardInterrupt):
+            lane.review_pr(1810)
+    launched = _launches(lane)
+    assert len(launched) == 3 and launched[-1] == review.VERIFIER_MODEL
+    assert (worker / "launch.json").is_file() and not (folder / "outcome.json").exists()
+    receipt = (worker / "receipt.json").read_bytes()
+    quota_checks = []
+    if lost == "finder-directory":
+        shutil.rmtree(folder / review.MODELS[0])
+        monkeypatch.setattr(lane, "admit_quota", lambda: quota_checks.append(True))
+    else:
+        (folder / review.MODELS[0] / "events.jsonl").unlink()
+        (worker / "launch.json").write_text("{")
+
+    result = lane.review_pr(1810)
+
+    assert _launches(lane) == launched and lane.gateway.sent == ["pending", "error"]
+    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+    assert result["reviews"][0]["verdict"] == result["verifier"]["verdict"] == "FAILED"
+    assert result["reviews"][1]["verdict"] == "BLOCK"
+    if lost == "finder-directory":
+        assert not quota_checks
+        assert result["reviews"][0]["reason"] == "核实器已派发但发现者派发记录缺失"
+        assert not (folder / review.MODELS[0]).exists()
+    assert (worker / "receipt.json").read_bytes() == receipt
+    assert review._read(folder / "outcome.json") == result
+
+
+@pytest.mark.parametrize("corrupt_launch", [False, True])
+def test_missing_finder_evidence_settles_exited_verifier_before_aggregation(lane, monkeypatch, corrupt_launch):
     _important(lane)
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
@@ -311,23 +356,31 @@ def test_missing_finder_evidence_settles_exited_verifier_before_aggregation(lane
     assert (worker / "launch.json").is_file() and not (worker / "receipt.json").exists()
     assert not (folder / "outcome.json").exists()
     (folder / review.MODELS[0] / "events.jsonl").unlink()
+    if corrupt_launch:
+        (worker / "launch.json").write_text("{")
 
     result = lane.review_pr(1810)
     assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
     assert result["reviews"][0]["verdict"] == result["verifier"]["verdict"] == "FAILED"
-    assert review._read(worker / "receipt.json")["failure_reason"] == "SupervisorExitedWithoutReceipt"
+    receipt = review._read(worker / "receipt.json")
+    assert receipt["failure_reason"] == "SupervisorExitedWithoutReceipt"
+    assert receipt["status"] == "failed" and receipt["container_closed"] is False
+    for field in ("run_id", "pr_number", "head_sha", "base_sha", "merge_base_sha", "controller_code_head"):
+        assert receipt[field] == getattr(target, field)
     assert review._read(worker / "checkout-cleanup.json")["state"] == "retained"
     assert (lane.checkout_root / target.run_id / _VERIFIER).is_dir()
     assert _launches(lane).count(review.VERIFIER_MODEL) == 1 and lane.gateway.sent == ["pending", "error"]
 
 
-@pytest.mark.parametrize("change", ["head", "attempt", "prepare-attempt", "prepare-head", "pr-read", "prepare-pr-read"])
+@pytest.mark.parametrize("change", ["head", "attempt", "prepare-attempt", "prepare-head", "lock-head", "pr-read",
+                                    "prepare-pr-read"])
 def test_first_verifier_dispatch_rechecks_current_target_and_attempt(lane, monkeypatch, change):
     _important(lane)
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     run_reviewers = lane.run_reviewers
     prepare = review.prepare_review
+    pr_lock = lane._pr_lock
 
     def prepare_then_change(target, source, checkout, **kwargs):
         frozen = prepare(target, source, checkout, **kwargs)
@@ -343,6 +396,14 @@ def test_first_verifier_dispatch_rechecks_current_target_and_attempt(lane, monke
     def unavailable(_number):
         raise IdentityError("GitHub 暂时不可读")
 
+    @contextmanager
+    def lock_after_push(number):
+        if (folder / _VERIFIER / "prepare.json").is_file() and not (folder / _VERIFIER / "launch.json").exists():
+            assert (lane.checkout_root / target.run_id / _VERIFIER).is_dir()
+            lane.gateway.pr["head"]["sha"] = git(lane.source, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "push")
+        with pr_lock(number):
+            yield
+
     def change_after_finders(*args):
         outcomes = run_reviewers(*args)
         assert [o.verdict for o in outcomes] == ["BLOCK", "BLOCK"]
@@ -357,6 +418,8 @@ def test_first_verifier_dispatch_rechecks_current_target_and_attempt(lane, monke
     monkeypatch.setattr(lane, "run_reviewers", change_after_finders)
     if change.startswith("prepare-"):
         monkeypatch.setattr(review, "prepare_review", prepare_then_change)
+    if change == "lock-head":
+        monkeypatch.setattr(lane, "_pr_lock", lock_after_push)
     if change in ("pr-read", "prepare-pr-read"):
         with pytest.raises(EffectPending, match="读取 PR 失败"):
             lane.review_pr(1810)
@@ -374,7 +437,7 @@ def test_first_verifier_dispatch_rechecks_current_target_and_attempt(lane, monke
         refused = lane.review_pr(1810)
         assert refused == review._read(folder / "outcome.json")
         assert refused["verdict"] == "STALE" and refused["recovery_refused"]
-    if change.startswith("prepare-"):
+    if change.startswith("prepare-") or change == "lock-head":
         assert (folder / _VERIFIER / "prepare.json").is_file()
         assert review._read(folder / _VERIFIER / "checkout-cleanup.json")["state"] == "removed"
         assert not (lane.checkout_root / target.run_id / _VERIFIER).exists()
@@ -776,7 +839,8 @@ def test_unpublished_block_recomputes_decision_before_resume(lane, monkeypatch, 
 
 
 @pytest.mark.parametrize("journal_state", ["pending", "done"])
-def test_sent_pass_is_only_reconciled_even_if_evidence_changed(lane, monkeypatch, journal_state):
+@pytest.mark.parametrize("state_damage", [None, "missing", "failure"])
+def test_sent_pass_is_only_reconciled_even_if_evidence_changed(lane, monkeypatch, journal_state, state_damage):
     _important(lane)
     _put(lane, "fake-verify", json.dumps("不成立"))
 
@@ -797,11 +861,48 @@ def test_sent_pass_is_only_reconciled_even_if_evidence_changed(lane, monkeypatch
     (folder / _VERIFIER / "events.jsonl").unlink()
     registration = review._read(folder / "target.json")
     review._save(folder / "target.json", {**registration, "review_contract": ""})
+    if state_damage is not None:
+        saved = review._read(folder / "outcome.json")
+        saved.pop("publication", None)
+        saved["verdict"] = "BLOCK"
+        if state_damage == "missing":
+            del saved["state"]
+        else:
+            saved["state"] = state_damage
+        review._save(folder / "outcome.json", saved)
 
     result = lane.review_pr(1810)
-    assert result["verdict"] == "PASS" and result["publication"]["state"] == "success"
+    assert (result["verdict"], result["state"], result["publication"]["state"]) == ("PASS", "success", "success")
+    assert review._read(folder / "outcome.json") == result
     assert journal.done("status-success") and not list(folder.glob("outcome.evidence-invalidated-*.json"))
     assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("outcome", ["missing", "conflict", "stale-conflict"])
+def test_sent_terminal_journals_require_manual_reconciliation_without_unambiguous_outcome(lane, outcome):
+    published = lane.review_pr(1810)
+    folder = _run_folder(lane, published)
+    path = folder / "outcome.json"
+    journal = review.Journal(folder / "effects")
+    assert journal.done("status-success")
+    if outcome == "missing":
+        path.unlink()
+        reason = "缺少 outcome.json"
+    else:
+        journal._save("status-failure", {"state": "done"})
+        assert journal.done("status-failure")
+        if outcome == "stale-conflict":
+            published.pop("publication")
+            review._save(path, {**published, "verdict": "STALE", "stale_from_verdict": "PASS"})
+        reason = "多个已发送终态 journal"
+    saved = path.read_bytes() if path.exists() else None
+    launches = _launches(lane)
+
+    with pytest.raises(EffectPending, match=reason):
+        lane.review_pr(1810)
+
+    assert (path.read_bytes() if path.exists() else None) == saved
+    assert _launches(lane) == launches and lane.gateway.sent == ["pending", "success"]
 
 
 def test_unexpected_verifier_exception_publishes_terminal_error(lane, monkeypatch):
@@ -972,6 +1073,12 @@ def test_stale_claims_sent_pass_before_revalidating_evidence(lane, monkeypatch, 
             with pytest.raises(EffectPending):
                 lane.review_pr(1810)
         assert review._read(folder / "outcome.json") == stale
+        stale["stale_from_verdict"] = "BLOCK"
+        if journal_state == "done":
+            stale["state"] = "failure"
+        else:
+            del stale["state"]
+        review._save(folder / "outcome.json", stale)
 
     result = lane.review_pr(1810)
     assert _launches(lane) == launched
@@ -984,6 +1091,44 @@ def test_stale_claims_sent_pass_before_revalidating_evidence(lane, monkeypatch, 
     else:
         assert result["verdict"] == "STALE" and result["recovery_refused"] == "重验结果与原记录不一致"
         assert "publication" not in result and lane.gateway.sent == ["pending"]
+
+
+@pytest.mark.parametrize("sent", [True, False])
+def test_migration_with_missing_finder_launch_only_claims_sent_terminal(lane, monkeypatch, sent):
+    _important(lane)
+    _put(lane, "fake-verify", json.dumps("不成立"))
+    if sent:
+        def drift_after_success():
+            if lane.gateway.rows[0]["state"] == "success":
+                lane.gateway.pr["head"]["sha"] = "f" * 40
+
+        with monkeypatch.context() as scoped:
+            scoped.setattr(lane.gateway, "after_write", drift_after_success)
+            stale = lane.review_pr(1810)
+    else:
+        stale = _publish_stale(lane, monkeypatch)
+    assert stale["verdict"] == "STALE" and "publication" not in stale
+    folder = _run_folder(lane, stale)
+    assert review.Journal(folder / "effects").done("status-success") is sent
+    (folder / review.MODELS[0] / "launch.json").unlink()
+    assert git(lane.source, "rev-parse", "HEAD") == stale["target"]["controller_code_head"]
+    git(lane.source, "commit", "--allow-empty", "-qm", "部署新 controller")
+    publisher_head = git(lane.source, "rev-parse", "HEAD")
+    lane.gateway.pr["head"]["sha"] = stale["target"]["head_sha"]
+    launches, writes = _launches(lane), list(lane.gateway.sent)
+
+    if sent:
+        result = lane.migrate_stale(1810, 1)
+        assert (result["verdict"], result["state"], result["publication"]["state"]) == ("PASS", "success", "success")
+        assert result["migrated"]["review_controller"] == stale["target"]["controller_code_head"] != publisher_head
+        assert result["migrated"]["publisher_controller"] == publisher_head
+        assert review._read(folder / result["recovered_from_stale"]["history"]) == stale
+    else:
+        with pytest.raises(IdentityError, match="当前审查合同"):
+            lane.migrate_stale(1810, 1)
+        result = stale
+    assert review._read(folder / "outcome.json") == result
+    assert _launches(lane) == launches and lane.gateway.sent == writes
 
 
 @pytest.mark.parametrize("tamper", ["command", "prompt", "missing", "graded", "extra_failure_reason"])
