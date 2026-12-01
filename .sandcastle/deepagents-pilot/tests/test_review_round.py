@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from conftest import git
-from test_external_review import _advance_main, _modes
+from test_external_review import _advance_main, _interrupt_before_reuse_success, _modes
 from test_external_review import lane as lane  # pytest fixtures
 from test_external_review import vm_trims as vm_trims
 
@@ -252,33 +252,52 @@ def test_shared_finder_session_never_dispatches_verifier(lane, monkeypatch):
 
 
 @pytest.mark.parametrize("finder", review.MODELS)
-def test_verifier_cannot_reuse_a_finder_container_even_with_distinct_sessions(lane, finder):
+@pytest.mark.parametrize("short", [False, True])
+def test_verifier_cannot_reuse_a_finder_container_even_with_distinct_sessions(lane, finder, short):
     _important(lane)
-    _put(lane, "fake-verifier-container", finder)
+    if short:
+        _put(lane, f"fake-finder-container-{finder}", "d" * 64)
+    _put(lane, "fake-verifier-container", f"{finder} 12" if short else finder)
     result = lane.review_pr(1810)
     reviews = {r["model"]: r for r in result["reviews"]}
     verifier = result["verifier"]
-    assert verifier["verdict"] == "VERIFIED" and verifier["container_id"] == reviews[finder]["container_id"]
+    assert verifier["verdict"] == "VERIFIED"
+    if short:
+        assert (len(verifier["container_id"]), len(reviews[finder]["container_id"])) == (12, 64)
+        assert reviews[finder]["container_id"].startswith(verifier["container_id"])
+    else:
+        assert verifier["container_id"] == reviews[finder]["container_id"]
     assert verifier["session_id"] not in {r["session_id"] for r in reviews.values()}
     assert (result["verdict"], result["state"]) == ("FAILED", "error") and "容器" in result["failure_reason"]
     assert lane.gateway.sent == ["pending", "error"]
 
 
-def test_shared_finder_container_is_rejected_before_verifier_dispatch(lane):
+@pytest.mark.parametrize("short", [False, True])
+def test_shared_finder_container_is_rejected_before_verifier_dispatch(lane, short):
     _important(lane)
     _put(lane, "fake-finder-container", "d" * 64)
+    if short:
+        _put(lane, f"fake-finder-container-{review.MODELS[0]}", "d" * 12)
     result = lane.review_pr(1810)
     assert len({r["session_id"] for r in result["reviews"]}) == 2
+    assert [len(r["container_id"]) for r in result["reviews"]] == ([12, 64] if short else [64, 64])
     assert (result["verdict"], result["state"], result["verifier"]) == ("FAILED", "error", None)
     assert "两独审复用了容器" in result["failure_reason"]
     assert sorted(_launches(lane)) == sorted(review.MODELS) and lane.gateway.sent == ["pending", "error"]
 
 
-def test_legacy_stale_recovery_also_rejects_shared_finder_container(lane, monkeypatch):
+def test_container_prefix_check_ignores_case_and_preserves_distinct_short_ids():
+    assert not review._containers_distinct(["a" * 64, "b" * 12, "A" * 12])
+    assert review._containers_distinct(["a" * 12, "b" * 12, "c" * 64])
+
+
+@pytest.mark.parametrize("short", [False, True])
+def test_legacy_stale_recovery_also_rejects_shared_finder_container(lane, monkeypatch, short):
     stale = _publish_stale(lane, monkeypatch)
     folder = _run_folder(lane, stale)
     first, second = (folder / m / "receipt.json" for m in review.MODELS)
-    review._save(second, {**review._read(second), "container_id": review._read(first)["container_id"]})
+    review._save(first, {**review._read(first), "container_id": "e" * 64})
+    review._save(second, {**review._read(second), "container_id": "e" * (12 if short else 64)})
     target = replace(review.ReviewTarget(**stale["target"]), policy_version="external-pr-v1", review_contract="")
     publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
     assert lane.recover_stale(target, folder, publisher, stale)["recovery_refused"] == "两独审复用了容器"
@@ -726,6 +745,63 @@ def test_poll_error_adopts_live_verifier_or_revalidates_written_receipt(lane, mo
         hold.unlink(missing_ok=True)
 
 
+@pytest.mark.parametrize("slot", [review.MODELS[0], _VERIFIER])
+@pytest.mark.parametrize("kind", ["FIFO", "符号链接", "损坏 JSON"])
+def test_invalid_receipt_does_not_settle_live_worker(lane, monkeypatch, slot, kind):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    publisher.publish("pending")
+    if slot == _VERIFIER:
+        _important(lane)
+        assert review._important_for_verifier(lane.run_reviewers(target, folder))
+    worker = folder / slot
+    worker.mkdir()
+    review._save(worker / "launch.json", {"model": review.VERIFIER_MODEL if slot == _VERIFIER else slot})
+    review._save(worker / "process.json", {"pid": 4321})
+    review._save(worker / "prepare.json", {"run_id": target.run_id,
+                                         "checkout": str(lane.checkout_root / target.run_id / slot)})
+    receipt = worker / "receipt.json"
+    if kind == "FIFO":
+        os.mkfifo(receipt)
+    elif kind == "符号链接":
+        other = worker / "other.json"
+        review._save(other, {})
+        receipt.symlink_to(other)
+    else:
+        receipt.write_text("{")
+    inode = receipt.lstat().st_ino
+    launches = _launches(lane) if slot == _VERIFIER else []
+    rows = [(4321, 4321, "S", f"监督替身 --output-dir {worker}")]
+    monkeypatch.setattr(review, "_ps_rows", lambda: rows)
+    assert lane._dispatched_unfinished(folder) == [slot]
+
+    cleanups = []
+    with monkeypatch.context() as scoped:
+        scoped.setattr(lane, "cleanup_checkout", lambda _target, slot, *_args, **_kwargs: cleanups.append(slot))
+        scoped.setattr(review.time, "sleep", lambda _delay: lane._stop.set())
+        with pytest.raises(EffectPending, match="控制器中断"):
+            lane.review_pr(1810)
+        if slot == _VERIFIER:
+            def fail_poll():
+                raise OSError("监督查询失败")
+
+            scoped.setattr(review, "_ps_rows", fail_poll)
+            with pytest.raises(EffectPending, match="核实器仍在途"):
+                lane.review_pr(1810)
+    assert slot not in cleanups
+    assert not (folder / "outcome.json").exists() and lane.gateway.sent == ["pending"]
+
+    rows.clear()
+    assert lane._dispatched_unfinished(folder) == []
+    result = lane.review_pr(1810)
+
+    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+    assert lane.gateway.sent == ["pending", "error"]
+    assert receipt.lstat().st_ino == inode and review._read_worker_record(receipt) is None
+    assert (_launches(lane) if (folder.parent / "launches").exists() else []) == launches
+
+
 @pytest.mark.parametrize(("judgment", "verdict", "state"), [("不成立", "PASS", "success"), ("成立", "BLOCK", "failure")])
 def test_checkout_cleanup_failure_keeps_validated_verdict(lane, monkeypatch, judgment, verdict, state):
     _important(lane)
@@ -1171,6 +1247,73 @@ def test_resume_claims_current_run_terminal_without_local_publication(lane, remo
     assert _launches(lane) == launches and lane.gateway.sent == ["pending", "success"]
 
 
+@pytest.mark.parametrize("reuse", [False, True])
+@pytest.mark.parametrize("state", ["success", "failure"])
+def test_registered_attempt_never_replaces_current_run_terminal_with_pending(lane, env, monkeypatch, reuse, state):
+    source = None
+    if reuse:
+        source = lane.review_pr(1810)["run_id"]
+        _advance_main(lane, env)
+    target = lane.target(1810, 1)
+    assert target.reuse_planned is reuse
+    folder = lane.state_root / "runs" / target.key
+    locks = lane.state_root / "status-locks"
+    publisher = review.StatusPublisher(lane.gateway, target, folder, locks)
+    lane.gateway.set_status(target.head_sha, review.CONTEXT, state, publisher._description(state, source))
+    remote = lane.gateway.rows[0].copy()
+    sent = list(lane.gateway.sent)
+    launches = _launches(lane) if reuse else []
+    reads = []
+    statuses = lane.gateway.statuses
+    monkeypatch.setattr(lane.gateway, "statuses", lambda sha: reads.append(sha) or statuses(sha))
+    if reuse:
+        assert lane.reuse_source(target)["run_id"] == source
+
+    with pytest.raises(EffectPending, match="不能写回 pending"):
+        lane.review_pr(1810)
+
+    assert reads == [target.head_sha]
+    assert lane.gateway.rows[0] == remote and lane.gateway.sent == sent
+    assert not (folder / "outcome.json").exists() and not (folder / "effects").exists()
+    assert not any(p.is_dir() for p in folder.iterdir())
+    assert not list(locks.glob(f"*-{target.head_sha}/publisher.json"))
+    assert (_launches(lane) if reuse else []) == launches
+    if not reuse:
+        assert not (folder.parent / "launches").exists()
+
+
+@pytest.mark.parametrize("recorded", [False, True])
+@pytest.mark.parametrize("entry", ["续发", "STALE 恢复", "跨部署迁移"])
+def test_claim_rejects_visible_terminal_that_conflicts_with_reconciliation(lane, recorded, entry):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    description = publisher._description("success", None)
+    lane.gateway.set_status(target.head_sha, review.CONTEXT, "success", description)
+    journal = review.Journal(folder / "effects")
+    journal._save("status-success", {"state": "pending"})
+    original = journal.reconcile_not_applied("status-success", "当时未见该终态")
+    saved = {"run_id": target.run_id, "verdict": "PASS", "state": "success"}
+    if entry != "续发":
+        saved.update(verdict="STALE", stale_from_verdict="PASS")
+    if recorded:
+        saved["publication"] = {"id": 1, "sha": target.head_sha, "state": "success", "description": description}
+    path = folder / "outcome.json"
+    review._save(path, saved)
+    if entry == "跨部署迁移":
+        git(lane.source, "commit", "--allow-empty", "-qm", "部署新 controller")
+
+    with pytest.raises(EffectPending, match="对账记录冲突"):
+        if entry == "跨部署迁移":
+            lane.migrate_stale(1810, 1)
+        else:
+            lane.review_pr(1810)
+
+    assert journal.load("status-success") == original
+    assert review._read(path) == saved and not list(folder.glob("outcome.*.json"))
+    assert lane.gateway.sent == ["success"] and not (folder.parent / "launches").exists()
+
+
 @pytest.mark.parametrize(("record", "state", "reuse", "expected"), [
     (None, "success", None, "认领"),
     ("pending", "success", None, "收敛"),
@@ -1178,7 +1321,7 @@ def test_resume_claims_current_run_terminal_without_local_publication(lane, remo
     (None, "error", None, "拒绝覆盖"),
     ("pending", "success", "其他来源", "拒绝覆盖"),
 ])
-def test_publish_does_not_overwrite_current_run_terminal(lane, record, state, reuse, expected):
+def test_publish_does_not_overwrite_current_run_terminal(lane, monkeypatch, record, state, reuse, expected):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
@@ -1188,6 +1331,9 @@ def test_publish_does_not_overwrite_current_run_terminal(lane, record, state, re
     effect = f"status-{state}"
     if record is not None:
         journal._save(effect, {"state": record})
+    reads = []
+    statuses = lane.gateway.statuses
+    monkeypatch.setattr(lane.gateway, "statuses", lambda sha: reads.append(sha) or statuses(sha))
 
     if expected in ("认领", "收敛"):
         assert publisher.publish(state, reuse) == {
@@ -1197,8 +1343,81 @@ def test_publish_does_not_overwrite_current_run_terminal(lane, record, state, re
         with pytest.raises(EffectPending, match="对账记录冲突" if expected == "对账冲突" else "不覆盖"):
             publisher.publish(state, reuse)
     stored = journal.load(effect)
-    assert (stored["state"] if stored is not None else None) == ("done" if expected == "收敛" else record)
+    assert (stored["state"] if stored is not None else None) == (
+        "done" if expected in ("认领", "收敛") else record)
+    if expected == "对账冲突":
+        for different in ("pending", "error"):
+            with pytest.raises(EffectPending, match="对账记录冲突"):
+                publisher.publish(different)
+            assert journal.load(effect) == stored
+    assert reads == [target.head_sha] * (3 if expected == "对账冲突" else 1)
     assert lane.gateway.sent == ["success"]
+
+
+@pytest.mark.parametrize(("field", "damaged"), [
+    ("run_id", "另一 run"),
+    ("verdict", "BLOCK"),
+    ("state", "failure"),
+    ("reviews", [{}]),
+    ("verifier", {}),
+    ("failure_reason", "与 PASS 矛盾"),
+    ("target.head_sha", "0" * 40),
+    ("graded_round", {}),
+    ("reused_from", "非对象"),
+    ("reused_from.run_id", "另一原件"),
+    ("reused_from.reviews", []),
+    ("reused_from.publication", {}),
+    ("reused_from.head_sha", "0" * 40),
+    ("reused_from.base_sha", "0" * 40),
+    ("reused_from.merge_base_sha", "0" * 40),
+    ("reused_from.patch_id", "另一补丁"),
+])
+def test_unpublished_reuse_rejects_changed_decision(lane, env, monkeypatch, field, damaged):
+    folder = _interrupt_before_reuse_success(lane, env, monkeypatch)
+    path = folder / "outcome.json"
+    saved = review._read(path)
+    key, _, nested = field.partition(".")
+    if nested:
+        saved[key][nested] = damaged
+    else:
+        saved[key] = damaged
+    review._save(path, saved)
+    sent, launches = list(lane.gateway.sent), _launches(lane)
+
+    result = lane.review_pr(1810)
+
+    assert result["verdict"] == "STALE" and "publication" not in result
+    history = result["invalidated_reuse"]["history"]
+    assert history.startswith("outcome.reuse-invalidated-")
+    assert review._read(folder / history) == saved and review._read(path) == result
+    assert lane.gateway.sent == sent and _launches(lane) == launches
+
+
+def test_unpublished_reuse_publishes_normalized_outcome_with_current_admission(lane, env, monkeypatch):
+    folder = _interrupt_before_reuse_success(lane, env, monkeypatch)
+    path = folder / "outcome.json"
+    saved = review._read(path)
+    original_admission = saved["reused_from"]["admission"]
+    saved["reused_from"]["admission"] = {"旧记录": True}
+    review._save(path, saved)
+    sent, launches = list(lane.gateway.sent), _launches(lane)
+    publish = review.StatusPublisher.publish
+
+    def check_canonical_before_send(publisher, state, reused_from=None):
+        normalized = review._read(path)
+        assert normalized["reused_from"]["admission"] == original_admission
+        assert "publication" not in normalized
+        return publish(publisher, state, reused_from)
+
+    monkeypatch.setattr(review.StatusPublisher, "publish", check_canonical_before_send)
+
+    result = lane.review_pr(1810)
+
+    assert (result["verdict"], result["publication"]["state"]) == ("PASS", "success")
+    assert result["reused_from"]["admission"] == original_admission
+    assert review._read(path) == result
+    assert lane.gateway.sent == [*sent, "success"] and _launches(lane) == launches
+
 
 def test_unexpected_verifier_exception_publishes_terminal_error(lane, monkeypatch):
     _important(lane)

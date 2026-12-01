@@ -106,13 +106,17 @@ record = {**launch, "status": "completed", "sandbox": "docker-read-only", "exit_
 if verifier:
     record["usage"] = {"input_tokens": 333, "commands": len(tool), "reported": True}
     if (runs / "fake-verifier-container").exists():
-        model = (runs / "fake-verifier-container").read_text().strip()
-        record["container_id"] = json.loads((folder.parent / model / "receipt.json").read_text())["container_id"]
+        model, *width = (runs / "fake-verifier-container").read_text().split()
+        container_id = json.loads((folder.parent / model / "receipt.json").read_text())["container_id"]
+        record["container_id"] = container_id[:int(width[0])] if width else container_id
 elif (runs / "fake-finder-input-tokens").exists():
     record["usage"] = {"input_tokens": int((runs / "fake-finder-input-tokens").read_text()),
                        "commands": len(tool), "reported": True}
-if not verifier and (runs / "fake-finder-container").exists():
-    record["container_id"] = (runs / "fake-finder-container").read_text().strip()
+if not verifier:
+    for override in (runs / f"fake-finder-container-{launch['model']}", runs / "fake-finder-container"):
+        if override.exists():
+            record["container_id"] = override.read_text().strip()
+            break
 override = runs / "fake-verifier-receipt"
 if verifier and override.exists():
     mutation = json.loads(override.read_text())

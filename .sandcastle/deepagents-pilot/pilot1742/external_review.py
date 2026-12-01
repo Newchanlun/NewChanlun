@@ -32,6 +32,7 @@ from collections.abc import Callable, Collection, Generator, Sequence
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass, replace
+from itertools import combinations
 from pathlib import Path
 from typing import Any, BinaryIO, Literal, cast
 
@@ -195,6 +196,11 @@ def _verify_validated_digests(outcomes: Sequence[ReviewOutcome], verifier: Revie
             raise IdentityError("工蜂证据在校验后发生变化")
 
 
+def _containers_distinct(containers: Sequence[str]) -> bool:
+    ids = (container.lower() for container in containers)
+    return not any(a.startswith(b) or b.startswith(a) for a, b in combinations(ids, 2))
+
+
 def _merged_findings(outcomes: Sequence[ReviewOutcome]) -> tuple[GradedFinding, ...]:
     if any(o.verdict == "FAILED" for o in outcomes):
         raise PolicyProtocolError("发现者审阅失败")
@@ -202,7 +208,8 @@ def _merged_findings(outcomes: Sequence[ReviewOutcome]) -> tuple[GradedFinding, 
         raise PolicyProtocolError("发现者或 session 缺失")
     if len({o.session_id for o in outcomes}) != len(outcomes):
         raise PolicyProtocolError("两独审复用了 session")
-    if any(not o.container_id for o in outcomes) or len({o.container_id for o in outcomes}) != len(outcomes):
+    containers = [o.container_id for o in outcomes if o.container_id]
+    if len(containers) != len(outcomes) or not _containers_distinct(containers):
         raise PolicyProtocolError("发现者容器缺失或两独审复用了容器")
     groups = []
     for outcome in outcomes:
@@ -235,7 +242,9 @@ def _adjudicate_round(
                 raise PolicyProtocolError("重要发现缺少有效的独立核实结论")
             if not verifier.session_id or verifier.session_id in {o.session_id for o in outcomes}:
                 raise PolicyProtocolError("核实器 session 缺失或与发现者重复")
-            if not verifier.container_id or verifier.container_id in {o.container_id for o in outcomes}:
+            if not verifier.container_id or not _containers_distinct(
+                [verifier.container_id, *(o.container_id for o in outcomes if o.container_id)]
+            ):
                 raise PolicyProtocolError("核实器容器缺失或与发现者重复")
             judgments = parse_verifier_judgments([f.id for f in important], verifier.findings)
         elif verifier is not None:
@@ -257,6 +266,16 @@ def _round_evidence(outcomes: Sequence[ReviewOutcome], verifier: ReviewOutcome |
             "graded_round": serialize_graded_round(decision) if decision else None,
             **({"failure_reason": failure_reason} if failure_reason else {}),
             **({"worker_digests": worker_digests} if worker_digests is not None else {})}
+
+
+def _reuse_outcome(target: ReviewTarget, source: dict, admission: dict) -> dict[str, Any]:
+    old = source["target"]
+    reused_from = {"run_id": source["run_id"], "reviews": source["reviews"],
+                   "publication": source["publication"], "admission": admission,
+                   **{k: old[k] for k in ("head_sha", "base_sha", "merge_base_sha", "patch_id")}}
+    return {"run_id": target.run_id, "verdict": "PASS", "state": "success",
+            "target": asdict(target), "reviews": [], "reused_from": reused_from,
+            "verifier": None, "graded_round": normalize_graded_round(source["graded_round"], "PASS")}
 
 
 def _message_blocks(text: str) -> bool:
@@ -740,34 +759,40 @@ class StatusPublisher:
         return (isinstance(creator, dict) and creator.get("login") == self.gateway.bot
                 and creator.get("type") == "Bot" and status.get("sha", sha) == sha)
 
-    def probe_run_terminal(self, reused_from: str | None = None, *, any_reuse: bool = False) -> dict | None:
-        """只读核对当前生效的终态是否绑定本 run。"""
+    def _probe_status(self, state: str | None, reused_from: str | None) -> tuple[dict | None, dict | None]:
         sha = self.target.head_sha
         latest = latest_status(self.gateway, sha)
         if latest is None or not self._status_matches_bot(latest):
-            return None
-        state, description = latest.get("state"), latest.get("description")
-        if not isinstance(state, str) or state not in _TERMINAL_VERDICTS or not isinstance(description, str):
-            return None
-        if any_reuse:
-            prefix = self._status_binding()
-            matches = description == prefix or description.startswith(prefix + " ")
-        else:
-            matches = description == self._description(state, reused_from)
-        return {"id": latest["id"], "sha": sha, "state": state, "description": description} if matches else None
+            return None, None
+        latest_state, description = latest.get("state"), latest.get("description")
+        if not isinstance(latest_state, str) or not isinstance(description, str):
+            return None, None
+        exact = state is not None and latest_state == state and description == self._description(state, reused_from)
+        prefix = self._status_binding()
+        terminal = latest_state in _TERMINAL_VERDICTS and (
+            description == prefix or description.startswith(prefix + " "))
+        if not (exact or terminal):
+            return None, None
+        result = {"id": latest["id"], "sha": sha, "state": latest_state, "description": description}
+        return result if exact else None, result if terminal else None
+
+    def _probe_latest(self, state: str, reused_from: str | None = None) -> tuple[dict | None, dict | None]:
+        """一次读回同时匹配所求状态和绑定本 run 的任意终态。"""
+        return self._probe_status(state, reused_from)
+
+    def probe_run_terminal(self) -> dict | None:
+        """只读核对当前生效的终态是否绑定本 run。"""
+        return self._probe_status(None, None)[1]
 
     def probe_published(self, state: str, reused_from: str | None = None) -> dict | None:
         """只读核对冻结 head 上当前生效的本 run 状态。"""
-        if state in _TERMINAL_VERDICTS:
-            terminal = self.probe_run_terminal(reused_from)
-            return terminal if terminal is not None and terminal["state"] == state else None
-        sha = self.target.head_sha
-        description = self._description(state, reused_from)
-        latest = latest_status(self.gateway, sha)
-        if (latest and self._status_matches_bot(latest)
-                and latest.get("state") == state and latest.get("description") == description):
-            return {"id": latest["id"], "sha": sha, "state": state, "description": description}
-        return None
+        return self._probe_latest(state, reused_from)[0]
+
+    @staticmethod
+    def _check_reconciled_conflict(journal: Journal, remote_state: str) -> None:
+        record = journal.load(f"status-{remote_state}")
+        if record is not None and record["state"] == "reconciled_not_applied":
+            raise EffectPending("远端本 run 终态已生效，与本地未生效对账记录冲突，须人工对账")
 
     def claim_terminal(self, saved: dict) -> dict | None:
         """认领可能已经发送的终态；有发送证据但无法认领时，停止并等人工对账。"""
@@ -775,12 +800,16 @@ class StatusPublisher:
         if len(sent) > 1:
             raise EffectPending(f"存在多个已发送终态 journal（{', '.join(sent)}），须人工对账，不发送新终态")
         publication = saved.get("publication")
-        reused_from = (saved.get("reused_from") or {}).get("run_id")
+        reuse = saved.get("reused_from")
+        reused_from = reuse.get("run_id") if isinstance(reuse, dict) else None
+        journal = Journal(self.folder / "effects")
         if not sent and publication is None:
-            remote = self.probe_run_terminal(reused_from, any_reuse=True)
-            if remote is not None and (saved.get("state") not in (None, remote["state"])
-                                       or remote["description"] != self._description(remote["state"], reused_from)):
-                raise EffectPending("远端本 run 终态与 outcome 不符，须人工对账，不发送新终态")
+            remote = self.probe_run_terminal()
+            if remote is not None:
+                self._check_reconciled_conflict(journal, remote["state"])
+                if (saved.get("state") not in (None, remote["state"])
+                        or remote["description"] != self._description(remote["state"], reused_from)):
+                    raise EffectPending("远端本 run 终态与 outcome 不符，须人工对账，不发送新终态")
             return remote
         state = publication.get("state") if isinstance(publication, dict) else None
         if sent:
@@ -790,6 +819,7 @@ class StatusPublisher:
         if isinstance(state, str) and state in _TERMINAL_VERDICTS:
             matched = self.probe_published(state, reused_from)
             if matched is not None:
+                self._check_reconciled_conflict(journal, matched["state"])
                 return matched
         raise EffectPending("outcome 已记录 publication 但终态 journal 缺失且远端未见对应终态，须人工对账，不发送新终态")
 
@@ -805,36 +835,35 @@ class StatusPublisher:
                 if (state != "pending" or journal.load(effect) is not None
                         or owner["target"]["registered_at_ns"] >= target.registered_at_ns):
                     raise Stale("同一 head 已由更新的独审 run 接管，旧 run 不能覆盖其状态")
-            if state == "pending" and (not owner or owner["run_id"] != target.run_id):
-                ownership.take(target.run_id, asdict(target))
+            needs_ownership = state == "pending" and (not owner or owner["run_id"] != target.run_id)
+
+            def take_ownership() -> None:
+                nonlocal needs_ownership
+                if needs_ownership:
+                    ownership.take(target.run_id, asdict(target))
+                    needs_ownership = False
+
             if journal.done(effect):
                 found = self.probe_published(state, reused_from)
                 if found is None:
                     raise EffectPending("该 run 的状态已被覆盖，不能复用旧 done 或重写")
                 result = found
             else:
-                record = journal.load(effect)
-
                 def probe() -> dict | None:
-                    if state not in _TERMINAL_VERDICTS:
-                        return self.probe_published(state, reused_from)
-                    remote = self.probe_run_terminal(reused_from, any_reuse=True)
-                    if remote is not None:
-                        if remote["state"] != state or remote["description"] != description:
+                    exact, terminal = self._probe_latest(state, reused_from)
+                    if terminal is not None:
+                        self._check_reconciled_conflict(journal, terminal["state"])
+                        if state not in _TERMINAL_VERDICTS:
+                            raise EffectPending("远端已有本 run 的终态，须人工对账，不能写回 pending")
+                        if exact is None:
                             raise EffectPending("远端已有本 run 的不同终态，须人工对账，不覆盖")
-                        current = journal.load(effect)
-                        if current is not None and current["state"] == "reconciled_not_applied":
-                            raise EffectPending("远端本 run 终态已生效，与本地未生效对账记录冲突")
-                    return remote
+                    return exact
 
-                if state in _TERMINAL_VERDICTS:
-                    remote = probe()
-                    if remote is not None and record is None:
-                        self.check_current()
-                        return remote
                 result = journal.converge(effect, probe,
                     lambda: self.gateway.set_status(target.head_sha, CONTEXT, state, description),
-                    idempotent=False, what={"target": asdict(target), "context": CONTEXT, "state": state})
+                    idempotent=False, what={"target": asdict(target), "context": CONTEXT, "state": state},
+                    prepare=take_ownership)
+            take_ownership()
             self.check_current()
             return result
 
@@ -975,10 +1004,23 @@ class ExternalReview:
         return [*MODELS, *sorted(present - set(MODELS))]
 
     @classmethod
-    def _dispatched_unfinished(cls, folder: Path) -> list[str]:
-        """有派发痕迹却还没有回执的工蜂。只做过 prepare、从未派发的不算。"""
-        return [m for m in cls._reviewers(folder)
-                if _worker_dispatched(folder / m) and not (folder / m / "receipt.json").exists()]
+    def _dispatched_unfinished(cls, folder: Path, slots: Sequence[str] | None = None) -> list[str]:
+        """缺回执，或回执不可读且监督进程仍在运行的已派发工蜂。"""
+        unfinished = []
+        rows = None
+        for model in cls._reviewers(folder) if slots is None else slots:
+            worker = folder / model
+            if not _worker_dispatched(worker):
+                continue
+            receipt = worker / "receipt.json"
+            if not os.path.lexists(receipt):
+                unfinished.append(model)
+            elif _read_worker_record(receipt) is None:
+                if rows is None:
+                    rows = _ps_rows()
+                if supervisor_alive(worker, rows):
+                    unfinished.append(model)
+        return unfinished
 
     def _settled(self, row: dict) -> bool:
         """可参与沿用判断的完结 run：顶层 outcome 存在，且所有已派发 reviewer 都有可读回执（证据完整）。
@@ -986,15 +1028,8 @@ class ExternalReview:
         if not row["outcome"]:
             return False
         folder = self.state_root / "runs" / ReviewTarget(**row["target"]).key
-        if self._dispatched_unfinished(folder):
-            return False
-        try:
-            for model in self._reviewers(folder):
-                if (folder / model / "receipt.json").exists():
-                    _read(folder / model / "receipt.json")
-        except (OSError, ValueError, IdentityError):
-            return False
-        return True
+        return all(not _worker_dispatched(worker) or _read_worker_record(worker / "receipt.json") is not None
+                   for worker in (folder / model for model in self._reviewers(folder)))
 
     def _reviewer_blocked(self, row: dict) -> bool:
         """该 run 任一 reviewer 留下过 BLOCK 证据就算，不只看汇总：outcome 的整轮与逐位结论、各 worker 的
@@ -1335,12 +1370,12 @@ class ExternalReview:
         """等待已派发的监督进程；确认退出而无回执时补记失败，再按原规则回收 checkout。"""
         worker = folder / slot
         receipt = worker / "receipt.json"
-        while not os.path.lexists(receipt):
+        while _read_worker_record(receipt) is None:
             if self._stop.is_set():
                 raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
             rows = _ps_rows()
             if not supervisor_alive(worker, rows):
-                if os.path.lexists(receipt):
+                if _read_worker_record(receipt) is not None:
                     break
                 if process is not None and process.poll() is None:
                     time.sleep(self.poll_seconds)
@@ -1402,9 +1437,8 @@ class ExternalReview:
                          verdict=_TERMINAL_VERDICTS[sent_state], state=sent_state)
             _save(folder / "outcome.json", saved)
             return saved
-        reused = saved.get("reused_from") or {}
         state = saved.get("state")
-        if not reused:
+        if "reused_from" not in saved:
             if target.policy_version == POLICY and not _graded_contract(target):
                 raise Stale("分级审查合同不符，拒绝续发")
             if _graded_contract(target) and not (saved.get("verdict") == "FAILED" and state == "error"
@@ -1418,19 +1452,28 @@ class ExternalReview:
                              "failure_reason": "未发布终态在续跑前证据或裁决不一致", "invalidated_outcome": {"history": history}}
                     _save(folder / "outcome.json", saved)
             return self._publish_final(target, folder, publisher, saved)
-        source = self.reuse_source(target)
-        admission = self.reuse_admission(target, source) if source is not None else None
-        valid = source is not None and admission is not None and source["run_id"] == reused.get("run_id")
-        if valid:
+        reused = saved["reused_from"]
+        source_id = reused.get("run_id") if isinstance(reused, dict) else None
+        source = self.reuse_source(target) if isinstance(source_id, str) and source_id else None
+        admission = self.reuse_admission(target, source) if source is not None and source["run_id"] == source_id else None
+        if admission is not None:
             with self._pr_lock(target.pr_number):
                 current = self.reuse_source(target)
-                if current is not None and current["run_id"] == reused.get("run_id"):
-                    saved["publication"] = publisher.publish("success", reused["run_id"])
-                    _save(folder / "outcome.json", saved)
-                    return saved
+                if current is not None and current["run_id"] == source_id:
+                    expected = _reuse_outcome(target, current, admission)
+                    fields = ["run_id", "verdict", "state", "reviews", "verifier", "failure_reason", "target"]
+                    if _graded_contract(target):
+                        fields.append("graded_round")
+                    if (all(saved.get(k) == expected.get(k) for k in fields)
+                            and all(reused.get(k) == value for k, value in expected["reused_from"].items()
+                                    if k != "admission")):
+                        _save(folder / "outcome.json", expected)
+                        expected["publication"] = publisher.publish("success", current["run_id"])
+                        _save(folder / "outcome.json", expected)
+                        return expected
         history = f"outcome.reuse-invalidated-{time.time_ns()}.json"
         _save(folder / history, saved)
-        result = {**saved, "verdict": "STALE", "reason": "沿用在恢复时已失效（准入、历史或来源改变），未发布 success",
+        result = {**saved, "verdict": "STALE", "reason": "沿用在恢复时未通过准入、来源重验或裁决核对，未发布 success",
                   "invalidated_reuse": {"history": history}}
         _save(folder / "outcome.json", result)
         return result
@@ -1439,13 +1482,7 @@ class ExternalReview:
                        source: dict, admission: dict) -> dict:
         """在 _pr_lock 内调用：发布 pending、写 outcome、发布沿用 success。"""
         publisher.publish("pending")
-        old = source["target"]
-        reused_from = {"run_id": source["run_id"], "reviews": source["reviews"],
-                       "publication": source["publication"], "admission": admission,
-                       **{k: old[k] for k in ("head_sha", "base_sha", "merge_base_sha", "patch_id")}}
-        result: dict[str, Any] = {"run_id": target.run_id, "verdict": "PASS", "state": "success",
-                                  "target": asdict(target), "reviews": [], "reused_from": reused_from,
-                                  "verifier": None, "graded_round": normalize_graded_round(source["graded_round"], "PASS")}
+        result = _reuse_outcome(target, source, admission)
         _save(folder / "outcome.json", result)
         result["publication"] = publisher.publish("success", source["run_id"])
         _save(folder / "outcome.json", result)
@@ -1536,7 +1573,7 @@ class ExternalReview:
                     self.admit_quota()
                 publisher.publish("pending")
                 outcomes = self.run_reviewers(target, folder)
-                if (set(self._dispatched_unfinished(folder)) & set(MODELS)) - _validated_slots(outcomes):
+                if set(self._dispatched_unfinished(folder, MODELS)) - _validated_slots(outcomes):
                     raise EffectPending("仍有已派发 reviewer 未到终态，不派核实器")
                 important = _important_for_verifier(outcomes)
                 verifier = None
@@ -1555,7 +1592,7 @@ class ExternalReview:
                         raise
                     except Exception as error:
                         if _worker_dispatched(worker):
-                            if not (worker / "receipt.json").exists():
+                            if _read_worker_record(worker / "receipt.json") is None:
                                 raise EffectPending("核实器仍在途，暂无法观察进程") from error
                             if (worker / "launch.json").exists():
                                 verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
@@ -1597,7 +1634,7 @@ class ExternalReview:
                     worker = folder / slot
                     try:
                         if (worker / "prepare.json").exists():
-                            if (worker / "receipt.json").exists():
+                            if _read_worker_record(worker / "receipt.json") is not None:
                                 self.cleanup_checkout(target, slot, folder)
                             elif not _worker_dispatched(worker):
                                 self.cleanup_checkout(target, slot, folder, preparing=True)
@@ -1724,7 +1761,7 @@ class ExternalReview:
             if len(sessions) != len(set(sessions)):
                 return refuse("两独审复用了 session")
             containers = [o.container_id for o in outcomes if o.container_id]
-            if len(containers) != len(set(containers)):
+            if not _containers_distinct(containers):
                 return refuse("两独审复用了容器")
             verdict = ("FAILED" if any(o.verdict == "FAILED" for o in outcomes) else
                        "BLOCK" if any(o.verdict == "BLOCK" for o in outcomes) else "PASS")
