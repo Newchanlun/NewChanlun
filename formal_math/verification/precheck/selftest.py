@@ -905,6 +905,7 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
             ("身份行时间戳超界", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> " + b"9" * 5000 + b" +0000\ncommitter t <t@t> 0 +0000\n\nfixture\n", "huge_ts_ident"),
             ("身份行显式正号时间戳超界", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> +9223372036854775808 +0000\ncommitter t <t@t> 0 +0000\n\nfixture\n", "plus_overflow_ident"),
             ("身份行零填充时间戳", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> 01 +0000\ncommitter t <t@t> 0 +0000\n\nfixture\n", "zero_pad_ident"),
+            ("身份行非零负号回绕时间戳", b"tree " + root + b"\nparent " + base_b + b"\nauthor t <t@t> -18446744073709551615 +0000\ncommitter t <t@t> 0 +0000\n\nfixture\n", "neg_wrap_ident"),
             ("普通附加头字段值含 NUL", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"extra a\x00b\n\nfixture\n", "nul_extra"),
             ("gpgsig 续行含 NUL", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b"gpgsig sig\n a\x00b\n\nfixture\n", "nul_cont"),
             ("committer 后紧跟无头续行", b"tree " + root + b"\nparent " + base_b + b"\n" + ident + b" cont\n\nfixture\n", "bad_cont"),
@@ -944,6 +945,8 @@ if "--batch" in argv or any(a.startswith("--batch-check") for a in argv):
     plus_ts_child_body = b"tree " + root + b"\nparent " + repo.plus_ts_head.encode() + b"\n" + ident + b"\nplus-ts-child\n"
     repo.plus_ts_child = git(repo.path, "hash-object", "-t", "commit", "-w", "--literally",
                              "--stdin", data=plus_ts_child_body).strip().decode()
+    git(repo.path, "update-ref", "refs/heads/Release", green)
+    git(repo.path, "symbolic-ref", "refs/heads/AliasCase", "refs/heads/release")
     # precheck.py 按 OID 排序取批；让 bad_tail 的 OID 严格大于 green，保证命中基线的提交先被检查。
     bad_tail = ""
     for nonce in range(256):
@@ -1023,7 +1026,8 @@ if "cat-file" in argv and ("--batch" in argv or any(a.startswith("--batch-check"
     with open({repo.chain_count!r}, "a", encoding="utf-8") as log:
         log.write("body\\n" if "--batch" in argv else "meta\\n")
 """)
-    for name, allowed in (("no-tree-body", [green.encode()]), ("root-only", [green.encode(), root])):
+    for name, allowed in (("no-tree-body", [base.encode(), green.encode()]),
+                          ("root-only", [base.encode(), green.encode(), root])):
         repo.wrapped[name] = git_fixture(tmp, name, f"""\
 if any(a.endswith("^{{tree}}") for a in argv):
     sys.exit("root tree must not be peeled before the metadata check")
@@ -1144,9 +1148,9 @@ raise SystemExit(main(sys.argv[1:]))
         os.unlink(repo.chain_count)
     got = run(script, [r, sibling, repo.chain_head, "proof/x"], env=repo.chain_guard)
     chain_lines = open(repo.chain_count, encoding="utf-8").read().splitlines() if os.path.exists(repo.chain_count) else []
-    # 7 跳非祖先回溯：check_commits 用 1 次 meta，is_ancestor 复用 1 次 meta + 1 次 body（总共 <= 3 次，非 14 次）。
+    # 7 跳非祖先回溯：两端点复用 1 次 meta + 1 次 body，is_ancestor 复用 1 次 meta + 1 次 body（总共 4 次，非 14 次）。
     expect("R33 线性祖先链复用常驻 cat-file 进程", got, 2, {"NOT_ANCESTOR"},
-           chain_lines.count("meta") == 2 and chain_lines.count("body") == 1)
+           chain_lines.count("meta") == 2 and chain_lines.count("body") == 2)
     # 即使子进程把 stdout 管道写满并已读走对应条数，剩余未读的 stdin 仍远超单管容量，先写完再读必死锁。
     small_pipe = """\
 import os, runpy, sys
@@ -1357,6 +1361,53 @@ assert peak < 65536, f"peak={peak}"
                  run(script, [r, base, repo.plus_ts_head, "proof/x"]), repo.plus_ts_head)
     expect_green("R56 中间祖先身份行含 Git 接受的显式正号时间戳正常放行",
                  run(script, [r, base, repo.plus_ts_child, "proof/x"]), repo.plus_ts_child)
+    # R57：非 Linux 平台不得降级为无进程级内存硬限额运行，须直接报 GIT 退 2 且不启动 Git。
+    non_linux = """\
+import runpy, sys
+m = runpy.run_path(sys.argv[1])
+m["sys"].platform = "darwin"
+def boom(*a, **kw):
+    raise AssertionError("git should not be launched on non-linux")
+m["subprocess"].run = boom
+m["subprocess"].Popen = boom
+raise SystemExit(m["main"](sys.argv[1:]))
+"""
+    got = run(script, [r, base, green, "proof/x"], py=("-c", non_linux))
+    expect("R57 非 Linux 平台直接报 GIT 退 2 且不启动 Git", got, 2, {"GIT"}, not got[1] and b"prlimit" in got[2])
+    # R57：基线提交头损坏且非祖先时，须在祖先关系判定前即报 GIT 而非 NOT_ANCESTOR。
+    got = run(script, [r, repo.bad_parent_self, sibling, "proof/x"])
+    expect("R57 坏 parent 基线遇非祖先候选报 GIT 而非 NOT_ANCESTOR", got, 2, {"GIT"}, not got[1])
+    got = run(script, [r, repo.bad_commit_heads["缺少 author 头"], sibling, "proof/x"])
+    expect("R57 缺 author 基线遇非祖先候选报 GIT 而非 NOT_ANCESTOR", got, 2, {"GIT"}, not got[1])
+    # R57：大小写不敏感文件系统上经大小写折叠命中松散引用（含工作树 commondir 与符号引用链）须报 BAD_REV。
+    case_probe = """\
+import os, runpy, sys
+m = runpy.run_path(sys.argv[1])
+g = m["lookup_ref"].__globals__
+gitdir = m["resolve_git_dir"](os.fsencode(sys.argv[2]))
+wt_gitdir = m["resolve_git_dir"](os.fsencode(sys.argv[3]))
+want = os.fsencode(sys.argv[4])
+real_lexists = g["os"].path.lexists
+def fake_lexists(p):
+    if p.endswith(b"/refs/heads/release"):
+        return True
+    return real_lexists(p)
+g["os"].path.lexists = fake_lexists
+g["git"] = lambda *a, **kw: (0, want + b"\\n", b"") if kw.get("capture_err") else (0, want + b"\\n")
+for gd, ref in ((gitdir, b"refs/heads/release"), (wt_gitdir, b"refs/heads/release"), (gitdir, b"refs/heads/AliasCase")):
+    try:
+        m["lookup_ref"](gd, ref, ref, len(want))
+    except m["Fault"] as f:
+        assert f.args[0] == "BAD_REV", f"unexpected fault for {ref}: {f.args}"
+    else:
+        raise AssertionError(f"case-folded ref accepted: {ref}")
+assert m["lookup_ref"](gitdir, b"refs/heads/Release", b"refs/heads/Release", len(want)) == want
+"""
+    got_case = run(script, [r, repo.linked_wt, green], py=("-c", case_probe))
+    results.append(("R57 大小写不敏感文件系统拒绝松散引用及符号引用链大小写折叠误命中",
+                    got_case[0] == 0, got_case))
+    expect_green("R57 精确大小写松散引用 refs/heads/Release 正常放行",
+                 run(script, [r, base, "refs/heads/Release", "proof/x"]), green)
     got = run(script, [repo.sha256_repo, repo.sha256_base, repo.sha256_head, "proof/x"])
     expect("R42 SHA-256 仓库接受完整 64 位提交 OID 并核验非空受管树与 blob", got, 0, set(),
            len(repo.sha256_head) == 64 and
@@ -1511,8 +1562,8 @@ def suite(script, tmp, verbose, fixture=None):
     return len(results), len(failed)
 
 
-HEAD_PART = "    new = normative(repo, head, red, TreeBudget(), with_shape=True)\n"
-BASE_PART = ('    base_form = []\n    old = normative(repo, base, base_red, TreeBudget())\n'
+HEAD_PART = "    new = normative(repo, head, red, TreeBudget(), with_shape=True, root=head_tree)\n"
+BASE_PART = ('    base_form = []\n    old = normative(repo, base, base_red, TreeBudget(), root=base_tree)\n'
              '    if base_form:\n        raise Fault("BASE_FORM", base_form[0][1], "基线树不规范：" + base_form[0][2])\n')
 MUTANTS = [
     ("R15 不查单段 255 字节上限", "or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts)", ""),
@@ -1536,7 +1587,7 @@ MUTANTS = [
     ("去掉树条目次序检查", "if name in names or key <= last:", "if name in names:"),
     ("Lake 配置名只查顶层", "if parts[-1].lower() in LAKE_NAMES", "if len(parts) == 1 and parts[-1].lower() in LAKE_NAMES"),
     ("去掉大小写冲突判断（审阅 M1）", 'if twin != rel:\n        red("PATH_GRAMMAR"', 'if False:\n        red("PATH_GRAMMAR"'),
-    ("祖先检查恒真（审阅 M3）", 'if not is_ancestor(repo, base, head):', "if False:"),
+    ("祖先检查恒真（审阅 M3）", 'if not is_ancestor(repo, base, head, head_size=endpoint_sizes[head], head_parents=head_parents):', "if False:"),
     ("分支名文法放宽（审阅 M4）", 'WORD = rb"[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*"', 'WORD = rb"[A-Za-z0-9._-]+"'),
     ("目录条目不核对对象类型", "if kind != TREE:\n                if not path:", "if False:\n                if not path:"),
     ("去掉对象名截断检查（审阅 R2-M2）", "if not m or m.end() + hash_len > len(body):", "if not m:"),
@@ -1544,25 +1595,27 @@ MUTANTS = [
     ("TRUST_UNAPPROVED 漏掉门禁目录节点自身（审阅 R2-M10）", "any(p == GATE_DIR or within(p, TRUSTED_SURFACE)",
      "any(within(p, TRUSTED_SURFACE)"),
     ("形状检查只在清单有变化时做（审阅 R2-B1）",
-     HEAD_PART + "    base_form = []\n    old = normative(repo, base, base_red, TreeBudget())\n",
-     "    new = normative(repo, head, red, TreeBudget())\n    base_form = []\n"
-     "    old = normative(repo, base, base_red, TreeBudget())\n    shape(new, red) if old != new else None\n"),
+     HEAD_PART + "    base_form = []\n    old = normative(repo, base, base_red, TreeBudget(), root=base_tree)\n",
+     "    new = normative(repo, head, red, TreeBudget(), root=head_tree)\n    base_form = []\n"
+     "    old = normative(repo, base, base_red, TreeBudget(), root=base_tree)\n    shape(new, red) if old != new else None\n"),
     ("对象类型核对先于形状检查（审阅 R3 探针 FILE-OBJ）",
      "    if with_shape:\n        shape(tree, red, pruned, entries_checked=True)\n    file_objects(repo, tree, extra_dirs, red)\n",
      "    file_objects(repo, tree, extra_dirs, red)\n    if with_shape:\n        shape(tree, red, pruned, entries_checked=True)\n"),
     ("祖先目录的出现与消失进改动集合（审阅 R3-B2）", "if p not in ANCESTORS and old.get(p) != new.get(p)",
      "if old.get(p) != new.get(p)"),
     ("基线不核文件条目的对象类型（审阅 R3-B1）",
-     "old = normative(repo, base, base_red, TreeBudget())",
-     "old = inventory(repo, base, base_red, TreeBudget())[0]"),
+     "old = normative(repo, base, base_red, TreeBudget(), root=base_tree)",
+     "old = inventory(repo, base, base_red, TreeBudget(), root=base_tree)[0]"),
     ("基线不规范先于被审红项退 2（审阅 R3-M7）", "%s%s" % (HEAD_PART, BASE_PART), "%s%s" % (BASE_PART, HEAD_PART)),
     ("--batch-check 不核尾随多余字节（审阅 R3-M8）", "if tail:", "if self.mode == b\"--batch\" and tail:"),
     ("去掉文件条目的 blob 类型核对", "if kinds[oid][0] != BLOB:", "if False:"),
     ("Lake 配置名例外不分文件与目录", "(mode != FILE_MODE or path not in LAKE_ALLOWED)", "(path not in LAKE_ALLOWED)"),
     ("R4 类型不符也请求正文", 'red("TREE_FORM", path, "目录条目指向的不是树对象")',
      'objects(repo, [oid], sizes={oid: size})'),
-    ("R4 解析根树对象名时提前读取正文", "root_tree(repo, commit))]",
-     'git(repo, b"rev-parse", commit + b"^{tree}")[1].strip())]'),
+    ("R4 解析根树对象名时提前读取正文",
+     "    head_tree, head_parents = parse_commit_headers(head, endpoint_bodies[head][1].tobytes())",
+     '    _, head_parents = parse_commit_headers(head, endpoint_bodies[head][1].tobytes())\n'
+     '    head_tree = git(repo, b"rev-parse", head + b"^{tree}")[1].strip()'),
     ("R4 去掉单树字节上限", "if size > MAX_TREE_BYTES:", "if False:"),
     ("R4 去掉累计树字节上限", "if self.tree_bytes > MAX_TOTAL_TREE_BYTES:", "if False:"),
     ("R4 去掉树条目上限", "if self.entries > MAX_TREE_ENTRIES:", "if False:"),
@@ -1571,7 +1624,12 @@ MUTANTS = [
     ("R5 放行低于 Git 2.30.0 的版本", "if ver < (2, 30, 0):", "if ver < (2, 29, 9):"),
     ("R4 去掉 Git 传输协议环境白名单", ',\n           "GIT_ALLOW_PROTOCOL": ""', ""),
     ("R4 去掉 Git 协议配置封锁", ', b"-c", b"protocol.allow=never"', ""),
-    ("R8 先遍历历史、后检查提交大小", '    check_commits(repo, [base, head], bad_kind="BAD_REV")\n', ""),
+    ("R8 先遍历历史、后检查提交大小",
+     '    endpoint_sizes = check_commits(repo, [base, head], bad_kind="BAD_REV")\n'
+     '    endpoint_bodies = objects(repo, list(dict.fromkeys([base, head])), sizes=endpoint_sizes, want_kind=b"commit")\n'
+     '    base_tree, _ = parse_commit_headers(base, endpoint_bodies[base][1].tobytes())\n'
+     '    head_tree, head_parents = parse_commit_headers(head, endpoint_bodies[head][1].tobytes())\n',
+     '    base_tree = head_tree = head_parents = None\n    endpoint_sizes = {head: None}\n'),
     ("R8 读提交正文前不检查提交大小", "    sizes = check_commits(repo, [commit])\n",
      "    sizes = {commit: objects(repo, [commit])[commit][1]}\n"),
     ("R8 去掉提交大小上限", "if size > MAX_COMMIT_BYTES:", "if False:"),
@@ -1902,12 +1960,10 @@ MUTANTS = [
      '                        if check_shape:\n                            shape_entry(sub, mode, shape_seen, red)\n',
      ''),
     ("R49 端点根树跳过 parent 头校验",
-     '    return parse_commit_headers(commit, body)[0]\n',
-     '    first = body.find(b"\\n")\n'
-     '    tree_oid = body[5:first]\n'
-     '    if first < 0 or not body.startswith(b"tree ") or len(tree_oid) != len(commit) or not FULL_OID.fullmatch(tree_oid):\n'
-     '        raise Fault("GIT", commit, "读不到提交的根树对象名")\n'
-     '    return tree_oid.lower()\n'),
+     '    base_tree, _ = parse_commit_headers(base, endpoint_bodies[base][1].tobytes())\n',
+     '    raw_b = endpoint_bodies[base][1].tobytes()\n'
+     '    first_b = raw_b.find(b"\\n")\n'
+     '    base_tree = raw_b[5:first_b].lower()\n'),
     ("R49 模式违规时跳过超长路径检查",
      '    if too_long:\n'
      '        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n'
@@ -1919,8 +1975,26 @@ MUTANTS = [
      '    if too_long:\n'
      '        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n'
      '            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n'),
-    *([("R8 Git 不经 prlimit", 'limited = sys.platform == "linux"', "limited = False")] if sys.platform == "linux" else []),
-    *([("R9 Git 软限额抬高到硬限额", "(eff_soft, eff_hard)", "(eff_hard, eff_hard)")] if sys.platform == "linux" else []),
+    ("R8 Git 不经 prlimit",
+     '    argv = [PRLIMIT, b"--as=%d:%d" % (eff_soft, eff_hard), b"--", *argv]\n    return argv, True',
+     '    return argv, False'),
+    ("R9 Git 软限额抬高到硬限额", "(eff_soft, eff_hard)", "(eff_hard, eff_hard)"),
+    ("R57 非 Linux 平台未拒绝运行预检",
+     '    if sys.platform != "linux":\n'
+     '        raise Fault("GIT", b"prlimit", "预检仅支持在具备 /usr/bin/prlimit 内存硬限额的 Linux 环境运行")\n',
+     '    if False:\n        pass\n'),
+    ("R57 未核对松散引用真实大小写",
+     '    verify_loose_ref_case(gitdir, ref, orig)\n',
+     '    pass\n'),
+    ("R57 祖先检查前未校验基线提交头",
+     '    base_tree, _ = parse_commit_headers(base, endpoint_bodies[base][1].tobytes())\n'
+     '    head_tree, head_parents = parse_commit_headers(head, endpoint_bodies[head][1].tobytes())\n'
+     '    if not is_ancestor(repo, base, head, head_size=endpoint_sizes[head], head_parents=head_parents):\n'
+     '        raise Fault("NOT_ANCESTOR", base, "基线不是被审提交的祖先")\n',
+     '    head_tree, head_parents = parse_commit_headers(head, endpoint_bodies[head][1].tobytes())\n'
+     '    if not is_ancestor(repo, base, head, head_size=endpoint_sizes[head], head_parents=head_parents):\n'
+     '        raise Fault("NOT_ANCESTOR", base, "基线不是被审提交的祖先")\n'
+     '    base_tree, _ = parse_commit_headers(base, endpoint_bodies[base][1].tobytes())\n'),
     ("R11 受管入口及祖先的大小写变体直接被过滤", "if exact is not None and sub != exact:", "if False:"),
     ("R11 基线受管入口的大小写变体不判红", 'if code == "PATH_GRAMMAR":\n            red(code, path, detail)',
      'if code == "PATH_GRAMMAR":\n            return'),
@@ -1950,6 +2024,9 @@ def mutants(tmp):
 def main(argv):
     if argv[1:] not in ([], ["--mutants"]):
         out("用法：selftest.py [--mutants]\n")
+        return 2
+    if sys.platform != "linux":
+        out("precheck 自测须在具备 /usr/bin/prlimit 内存硬限额的 Linux 环境运行\n")
         return 2
     tmp = tempfile.mkdtemp(prefix="precheck-selftest-")
     try:

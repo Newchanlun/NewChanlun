@@ -4,7 +4,7 @@
 
 本目录按 `#2312` 分片合入，当前提交包含包骨架与静态预检（`verification/precheck/`）。Lean 审计器、自测夹具、`scripts/` 下的本地环境脚本 `fm_env.sh` 与完整七步运行脚本 `run.py` 随 `#2312` 后续分片交付，当前提交暂不可用。
 
-在已受信的仓库根目录可直接运行当前已交付的预检与预检自测（不要在未受信的候选 PR 检出里执行 `lake build`）：
+在具备 `/usr/bin/prlimit` 内存硬限额的 Linux 受信仓库根目录可直接运行当前已交付的预检与预检自测（不要在未受信的候选 PR 检出里执行 `lake build`）：
 
 ```sh
 python3 -I formal_math/verification/precheck/selftest.py

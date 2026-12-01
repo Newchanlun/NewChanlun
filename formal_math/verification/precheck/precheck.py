@@ -87,23 +87,23 @@ class Fault(Exception):
 
 
 def git_argv(gitdir, *args, ok=(0,)):
+    if sys.platform != "linux":
+        raise Fault("GIT", b"prlimit", "预检仅支持在具备 /usr/bin/prlimit 内存硬限额的 Linux 环境运行")
     argv = [b"git", b"-c", b"protocol.allow=never", b"-c", b"advice.graftFileDeprecated=false",
             b"-c", b"core.packedGitLimit=256m", b"-c", b"pack.windowMemory=128m",
             b"-c", b"core.deltaBaseCacheLimit=64m"]
     if gitdir is not None:
         argv.extend((b"--git-dir", gitdir))
     argv.extend(args)
-    limited = sys.platform == "linux"
-    if limited:
-        cur_soft, cur_hard = resource.getrlimit(resource.RLIMIT_AS)
-        eff_hard = GIT_MAX_AS_BYTES if cur_hard == resource.RLIM_INFINITY else min(GIT_MAX_AS_BYTES, cur_hard)
-        eff_soft = eff_hard if cur_soft == resource.RLIM_INFINITY else min(eff_hard, cur_soft)
-        if 1 in ok:
-            # prlimit 启动失败也退出 1；仅把已经执行的 Git 的退出 1 转为 42。
-            argv = [b"/bin/sh", b"-c", b'"$@"; case $? in 1) exit 42;; 42) exit 125;; *) exit $?;; esac',
-                    b"git-status", *argv]
-        argv = [PRLIMIT, b"--as=%d:%d" % (eff_soft, eff_hard), b"--", *argv]
-    return argv, limited
+    cur_soft, cur_hard = resource.getrlimit(resource.RLIMIT_AS)
+    eff_hard = GIT_MAX_AS_BYTES if cur_hard == resource.RLIM_INFINITY else min(GIT_MAX_AS_BYTES, cur_hard)
+    eff_soft = eff_hard if cur_soft == resource.RLIM_INFINITY else min(eff_hard, cur_soft)
+    if 1 in ok:
+        # prlimit 启动失败也退出 1；仅把已经执行的 Git 的退出 1 转为 42。
+        argv = [b"/bin/sh", b"-c", b'"$@"; case $? in 1) exit 42;; 42) exit 125;; *) exit $?;; esac',
+                b"git-status", *argv]
+    argv = [PRLIMIT, b"--as=%d:%d" % (eff_soft, eff_hard), b"--", *argv]
+    return argv, True
 
 
 def open_std_fd(fd):
@@ -223,6 +223,81 @@ def direct_head_target(gitdir, git_ver):
     return out.strip()
 
 
+def ref_dirs(gitdir):
+    """返回需要核对松散引用真实大小写的目录列表（gitdir 本身，及链接工作树的 commondir）。"""
+    dirs = [gitdir]
+    common_file = os.path.join(gitdir, b"commondir")
+    if os.path.isfile(common_file):
+        try:
+            with open(common_file, "rb") as f:
+                raw = f.read(65537)
+        except OSError as e:
+            raise Fault("GIT", common_file, "读取 commondir 失败：%s" % (e.strerror or e))
+        if len(raw) > 65536 or b"\x00" in raw:
+            raise Fault("GIT", common_file, "commondir 格式无法解读")
+        rel = raw.rstrip(b"\r\n")
+        if rel:
+            target = rel if os.path.isabs(rel) else os.path.join(gitdir, rel)
+            if os.path.isdir(target):
+                real_common = os.path.realpath(target)
+                if real_common != gitdir:
+                    dirs.append(real_common)
+    return dirs
+
+
+def exact_loose_ref_in_dir(base_dir, ref):
+    """核对 base_dir 下松散引用 ref 的路径段是否逐字节一致：无松散文件返回 None，精确命中返回 True，仅大小写折叠命中返回 False。"""
+    parts = ref.split(b"/")
+    loose = os.path.join(base_dir, *parts)
+    if not os.path.lexists(loose):
+        return None
+    cur = base_dir
+    for part in parts:
+        try:
+            entries = os.listdir(cur)
+        except OSError as e:
+            raise Fault("GIT", ref, "读取引用目录失败：%s" % (e.strerror or e))
+        if part not in entries:
+            return False
+        cur = os.path.join(cur, part)
+    return True
+
+
+def verify_loose_ref_case(gitdir, ref, orig):
+    """在大小写不敏感的文件系统上拦截经大小写折叠命中的松散引用及符号引用链。"""
+    dirs = ref_dirs(gitdir)
+    cur_ref = ref
+    for _ in range(16):
+        matched_path = None
+        for base_dir in dirs:
+            exact = exact_loose_ref_in_dir(base_dir, cur_ref)
+            if exact is False:
+                raise Fault("BAD_REV", orig, "引用名大小写与仓库松散引用不一致")
+            if exact is True and matched_path is None:
+                matched_path = os.path.join(base_dir, *cur_ref.split(b"/"))
+        if matched_path is None:
+            return
+        try:
+            if os.path.islink(matched_path):
+                target = os.readlink(matched_path)
+                if target.startswith(b"./"):
+                    target = target[2:]
+                if target.startswith(b"refs/"):
+                    cur_ref = target
+                    continue
+                return
+            with open(matched_path, "rb") as f:
+                raw = f.read(65537)
+        except OSError:
+            return
+        if len(raw) <= 65536 and raw.startswith(b"ref:"):
+            target = raw[4:].strip()
+            if target.startswith(b"refs/"):
+                cur_ref = target
+                continue
+        return
+
+
 def lookup_ref(gitdir, ref, orig, oid_len=None):
     """按精确引用名查询单条对象名（show-ref --verify --hash 不做前缀展开，也不解引用附注标签）。"""
     rc, out, err = git(gitdir, b"show-ref", b"--verify", b"--hash", b"--", ref, ok=(0, 128), capture_err=True)
@@ -244,6 +319,7 @@ def lookup_ref(gitdir, ref, orig, oid_len=None):
     if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]) or (
             oid_len is not None and len(out[:-1]) != oid_len):
         raise Fault("GIT", b"show-ref", "引用输出无法解读")
+    verify_loose_ref_case(gitdir, ref, orig)
     return out[:-1]
 
 
@@ -544,32 +620,48 @@ def check_commits(repo, oids, *, bad_kind="GIT", reader=None):
     return sizes
 
 
-def is_ancestor(repo, base, head):
+def is_ancestor(repo, base, head, *, head_size=None, head_parents=None):
     """从被审提交沿原始 parent 头遍历；复用常驻 cat-file 进程，每批在读取正文前验明类型、大小与累计预算。"""
     if base == head:
         return True
-    pending, seen = deque([head]), {head}
-    total_bytes = 0
+    pending, seen, total_bytes = deque(), {head}, 0
+
+    def charge(size):
+        nonlocal total_bytes
+        total_bytes += size
+        if total_bytes > MAX_ANCESTOR_BYTES:
+            raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交字节超限（%d）" % MAX_ANCESTOR_BYTES)
+
+    def enqueue(parents):
+        for parent in parents:
+            if parent not in seen:
+                if len(seen) >= MAX_ANCESTOR_COMMITS:
+                    raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交数超限（%d）" % MAX_ANCESTOR_COMMITS)
+                seen.add(parent)
+                pending.append(parent)
+
+    if head_parents is not None:
+        charge(head_size)
+        if base in head_parents:
+            return True
+        enqueue(head_parents)
+        if not pending:
+            return False
+    else:
+        pending.append(head)
     meta = CatFileStream(repo, OBJECT_METADATA)
     bodies = CatFileStream(repo, b"--batch")
     try:
         while pending:
             batch = [pending.popleft() for _ in range(min(len(pending), OBJECT_BATCH_COUNT))]
             sizes = check_commits(repo, batch, reader=meta)
-            total_bytes += sum(sizes.values())
-            if total_bytes > MAX_ANCESTOR_BYTES:
-                raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交字节超限（%d）" % MAX_ANCESTOR_BYTES)
+            charge(sum(sizes.values()))
             found = False
             for oid, (_, body) in bodies.query(batch, sizes=sizes, want_kind=b"commit").items():
                 _, parents = parse_commit_headers(oid, body.tobytes())
                 if base in parents:
                     found = True
-                for parent in parents:
-                    if parent not in seen:
-                        if len(seen) >= MAX_ANCESTOR_COMMITS:
-                            raise Fault("COMMIT_LIMIT", head, "祖先遍历累计提交数超限（%d）" % MAX_ANCESTOR_COMMITS)
-                        seen.add(parent)
-                        pending.append(parent)
+                enqueue(parents)
             if found:
                 meta.close(check_eof=True)
                 bodies.close(check_eof=True)
@@ -685,13 +777,13 @@ def managed(path):
     return path == FM_ROOT or path.startswith(FM) or path in OUTSIDE or path in ANCESTORS
 
 
-def inventory(repo, commit, red, budget, *, prune_long=False, check_shape=False):
+def inventory(repo, commit, red, budget, *, prune_long=False, check_shape=False, root=None):
     """第 2 条：从提交的根树起逐层读原始树对象，得受管范围的清单 {路径: (原始模式, 对象)}，目录节点在内。
     读到的每一层都核对：能解析、条目名非空且不含 /、名字唯一、按 git 顺序严格递增、目录条目指向树对象。
     check_shape 为真时，受管条目的单项形状检查在读出该条目时立即执行，早于子树展开。
     prune_long 为真时，候选提交中路径已超长（单段 > 255 或全长 > 1024）的目录只登记节点并校验对象类型，不再继续展开子树。"""
     hash_len, found, extra_dirs, pruned, shape_seen = len(commit) // 2, {}, [], set(), {}
-    level = [(b"", root_tree(repo, commit))]
+    level = [(b"", root if root is not None else root_tree(repo, commit))]
     while level:
         nxt = []
         for path, body in tree_bodies(repo, level, red, budget):
@@ -752,10 +844,11 @@ def file_objects(repo, tree, extra_dirs, red):
                 red("TREE_FORM", path, "目录条目指向的不是树，而是 %s" % kinds[oid][0].decode())
 
 
-def normative(repo, commit, red, budget, with_shape=False):
+def normative(repo, commit, red, budget, with_shape=False, root=None):
     """第 2 条：取清单并核其规范性（树对象逐层核对、文件与已读目录的对象类型）。基线与被审提交走同一个函数。
     with_shape 时逐项形状检查在读树入队前执行，空子树检查在核文件对象类型前执行，使对象缺失退 2 时形状红项已报出。"""
-    tree, extra_dirs, pruned = inventory(repo, commit, red, budget, prune_long=with_shape, check_shape=with_shape)
+    tree, extra_dirs, pruned = inventory(repo, commit, red, budget, prune_long=with_shape,
+                                         check_shape=with_shape, root=root)
     if with_shape:
         shape(tree, red, pruned, entries_checked=True)
     file_objects(repo, tree, extra_dirs, red)
@@ -834,8 +927,11 @@ def check(repo, base, head, branch, approved, red):
     repo = resolve_git_dir(repo)
     oid_len = repo_oid_len(repo)
     base, head = resolve(repo, base, git_ver, oid_len), resolve(repo, head, git_ver, oid_len)
-    check_commits(repo, [base, head], bad_kind="BAD_REV")
-    if not is_ancestor(repo, base, head):
+    endpoint_sizes = check_commits(repo, [base, head], bad_kind="BAD_REV")
+    endpoint_bodies = objects(repo, list(dict.fromkeys([base, head])), sizes=endpoint_sizes, want_kind=b"commit")
+    base_tree, _ = parse_commit_headers(base, endpoint_bodies[base][1].tobytes())
+    head_tree, head_parents = parse_commit_headers(head, endpoint_bodies[head][1].tobytes())
+    if not is_ancestor(repo, base, head, head_size=endpoint_sizes[head], head_parents=head_parents):
         raise Fault("NOT_ANCESTOR", base, "基线不是被审提交的祖先")
     m = BRANCH.fullmatch(branch)
     role = m.group(1) if m else None
@@ -847,9 +943,9 @@ def check(repo, base, head, branch, approved, red):
             base_form.append((code, path, detail))
 
     # 被审清单的第 2、6 条无条件执行，并在读基线清单之前做完：基线不规范退 2 时，被审提交的红项已先报出。
-    new = normative(repo, head, red, TreeBudget(), with_shape=True)
+    new = normative(repo, head, red, TreeBudget(), with_shape=True, root=head_tree)
     base_form = []
-    old = normative(repo, base, base_red, TreeBudget())
+    old = normative(repo, base, base_red, TreeBudget(), root=base_tree)
     if base_form:
         raise Fault("BASE_FORM", base_form[0][1], "基线树不规范：" + base_form[0][2])
     # 第 3 条：受信文件的祖先目录只受形状约束，不进改动集合；受管文件的增删改由其自身条目体现。
