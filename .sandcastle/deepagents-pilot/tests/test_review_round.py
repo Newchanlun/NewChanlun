@@ -746,7 +746,7 @@ def test_poll_error_adopts_live_verifier_or_revalidates_written_receipt(lane, mo
 
 
 @pytest.mark.parametrize("slot", [review.MODELS[0], _VERIFIER])
-@pytest.mark.parametrize("kind", ["FIFO", "符号链接", "损坏 JSON"])
+@pytest.mark.parametrize("kind", ["FIFO", "符号链接", "损坏 JSON", "空对象", "旧 launch_id", "错误模型", "非字符串状态"])
 def test_invalid_receipt_does_not_settle_live_worker(lane, monkeypatch, slot, kind):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
@@ -757,24 +757,38 @@ def test_invalid_receipt_does_not_settle_live_worker(lane, monkeypatch, slot, ki
         assert review._important_for_verifier(lane.run_reviewers(target, folder))
     worker = folder / slot
     worker.mkdir()
-    review._save(worker / "launch.json", {"model": review.VERIFIER_MODEL if slot == _VERIFIER else slot})
-    review._save(worker / "process.json", {"pid": 4321})
+    launch = {"model": review.VERIFIER_MODEL if slot == _VERIFIER else slot, "launch_id": "current-launch"}
+    review._save(worker / "launch.json", launch)
+    review._save(worker / "process.json", {"pid": 4321, "launch_id": launch["launch_id"]})
     review._save(worker / "prepare.json", {"run_id": target.run_id,
                                          "checkout": str(lane.checkout_root / target.run_id / slot)})
     receipt = worker / "receipt.json"
+    saved = None
     if kind == "FIFO":
         os.mkfifo(receipt)
     elif kind == "符号链接":
         other = worker / "other.json"
         review._save(other, {})
         receipt.symlink_to(other)
-    else:
+    elif kind == "损坏 JSON":
         receipt.write_text("{")
+    else:
+        saved = {} if kind == "空对象" else {
+            **{key: getattr(target, key) for key in (
+                "run_id", "pr_number", "head_sha", "base_sha", "merge_base_sha", "controller_code_head")},
+            **launch, "status": "completed",
+        }
+        if kind == "旧 launch_id":
+            saved["launch_id"] = "previous-launch"
+        elif kind == "错误模型":
+            saved["model"] = "different-model"
+        elif kind == "非字符串状态":
+            saved["status"] = []
+        review._save(receipt, saved)
     inode = receipt.lstat().st_ino
     launches = _launches(lane) if slot == _VERIFIER else []
     rows = [(4321, 4321, "S", f"监督替身 --output-dir {worker}")]
     monkeypatch.setattr(review, "_ps_rows", lambda: rows)
-    assert lane._dispatched_unfinished(folder) == [slot]
 
     cleanups = []
     with monkeypatch.context() as scoped:
@@ -789,16 +803,17 @@ def test_invalid_receipt_does_not_settle_live_worker(lane, monkeypatch, slot, ki
             scoped.setattr(review, "_ps_rows", fail_poll)
             with pytest.raises(EffectPending, match="核实器仍在途"):
                 lane.review_pr(1810)
+    assert lane._dispatched_unfinished(folder, target=target) == [slot]
     assert slot not in cleanups
     assert not (folder / "outcome.json").exists() and lane.gateway.sent == ["pending"]
 
     rows.clear()
-    assert lane._dispatched_unfinished(folder) == []
+    assert lane._dispatched_unfinished(folder, target=target) == []
     result = lane.review_pr(1810)
 
     assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
     assert lane.gateway.sent == ["pending", "error"]
-    assert receipt.lstat().st_ino == inode and review._read_worker_record(receipt) is None
+    assert receipt.lstat().st_ino == inode and review._read_worker_record(receipt) == saved
     assert (_launches(lane) if (folder.parent / "launches").exists() else []) == launches
 
 
@@ -1245,6 +1260,34 @@ def test_resume_claims_current_run_terminal_without_local_publication(lane, remo
         assert review._read(path) == saved
     assert list((folder / "effects").glob("*.json")) == [folder / "effects" / "status-pending.json"]
     assert _launches(lane) == launches and lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("recorded", [False, True])
+@pytest.mark.parametrize("decision", [
+    {"verdict": "BLOCK"},
+    {"verdict": "STALE", "stale_from_verdict": "BLOCK"},
+    {"verdict": "PASS", "graded_round": {"verdict": "BLOCK"}},
+    {"verdict": "PASS", "graded_round": "PASS"},
+])
+def test_claim_rejects_local_decision_conflict_without_terminal_journal(lane, recorded, decision):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    lane.gateway.set_status(target.head_sha, review.CONTEXT, "success", publisher._description("success", None))
+    saved = {"run_id": target.run_id, **decision}
+    if recorded:
+        saved["publication"] = publisher.probe_run_terminal()
+        assert saved["publication"]["state"] == "success"
+    path = folder / "outcome.json"
+    review._save(path, saved)
+    before = path.read_bytes()
+
+    with pytest.raises(EffectPending, match="远端本 run 终态与 outcome 不符"):
+        lane.review_pr(1810)
+
+    assert path.read_bytes() == before and not list(folder.glob("outcome.*.json"))
+    assert not list((folder / "effects").glob("status-*.json"))
+    assert lane.gateway.sent == ["success"] and not (folder.parent / "launches").exists()
 
 
 @pytest.mark.parametrize("reuse", [False, True])

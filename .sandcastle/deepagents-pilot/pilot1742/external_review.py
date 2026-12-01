@@ -79,6 +79,7 @@ _DISPATCH_MARKERS = (
     "launch.json", "process.json", "receipt.json", "events.jsonl",
     "session.jsonl", "supervisor.json", "supervisor.lock", "supervisor.log",
 )
+_RECEIPT_TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
 _TERMINAL_VERDICTS = {"success": "PASS", "failure": "BLOCK", "error": "FAILED"}
 CONTEXT = "deepagents/review"
 TOKEN_PERMISSIONS = {"metadata": "read", "contents": "read", "pull_requests": "read", "statuses": "write"}
@@ -310,6 +311,23 @@ def _read_worker_record(path: Path) -> dict | None:
         return _read(path)
     except (OSError, ValueError, IdentityError):
         return None
+
+
+def _read_terminal_receipt(worker: Path, target: ReviewTarget) -> dict | None:
+    """只把属于本次派发的终态回执用于判断工蜂是否完结。"""
+    receipt = _read_worker_record(worker / "receipt.json")
+    if receipt is None:
+        return None
+    status = receipt.get("status")
+    if not isinstance(status, str) or status not in _RECEIPT_TERMINAL_STATUSES:
+        return None
+    if any(receipt.get(key) != getattr(target, key) for key in (
+            "run_id", "pr_number", "head_sha", "base_sha", "merge_base_sha", "controller_code_head")):
+        return None
+    launch = _read_worker_record(worker / "launch.json")
+    if launch is not None and any(receipt.get(key) != launch.get(key) for key in ("launch_id", "model")):
+        return None
+    return receipt
 
 
 def _recorded_supervisor_pid(worker: Path, target: ReviewTarget,
@@ -794,6 +812,21 @@ class StatusPublisher:
         if record is not None and record["state"] == "reconciled_not_applied":
             raise EffectPending("远端本 run 终态已生效，与本地未生效对账记录冲突，须人工对账")
 
+    @staticmethod
+    def _check_outcome_matches_terminal(saved: dict, remote_state: str) -> None:
+        expected_verdict = _TERMINAL_VERDICTS[remote_state]
+        verdict = saved.get("verdict")
+        if verdict == "STALE":
+            verdict = saved.get("stale_from_verdict")
+        graded_round = saved.get("graded_round")
+        if (
+            saved.get("state") not in (None, remote_state)
+            or verdict not in (None, expected_verdict)
+            or (graded_round is not None
+                and (not isinstance(graded_round, dict) or graded_round.get("verdict") != expected_verdict))
+        ):
+            raise EffectPending("远端本 run 终态与 outcome 不符，须人工对账，不发送新终态")
+
     def claim_terminal(self, saved: dict) -> dict | None:
         """认领可能已经发送的终态；有发送证据但无法认领时，停止并等人工对账。"""
         sent = _sent_terminal_states(self.folder)
@@ -807,9 +840,9 @@ class StatusPublisher:
             remote = self.probe_run_terminal()
             if remote is not None:
                 self._check_reconciled_conflict(journal, remote["state"])
-                if (saved.get("state") not in (None, remote["state"])
-                        or remote["description"] != self._description(remote["state"], reused_from)):
+                if remote["description"] != self._description(remote["state"], reused_from):
                     raise EffectPending("远端本 run 终态与 outcome 不符，须人工对账，不发送新终态")
+                self._check_outcome_matches_terminal(saved, remote["state"])
             return remote
         state = publication.get("state") if isinstance(publication, dict) else None
         if sent:
@@ -820,6 +853,7 @@ class StatusPublisher:
             matched = self.probe_published(state, reused_from)
             if matched is not None:
                 self._check_reconciled_conflict(journal, matched["state"])
+                self._check_outcome_matches_terminal(saved, matched["state"])
                 return matched
         raise EffectPending("outcome 已记录 publication 但终态 journal 缺失且远端未见对应终态，须人工对账，不发送新终态")
 
@@ -1004,8 +1038,9 @@ class ExternalReview:
         return [*MODELS, *sorted(present - set(MODELS))]
 
     @classmethod
-    def _dispatched_unfinished(cls, folder: Path, slots: Sequence[str] | None = None) -> list[str]:
-        """缺回执，或回执不可读且监督进程仍在运行的已派发工蜂。"""
+    def _dispatched_unfinished(cls, folder: Path, slots: Sequence[str] | None = None, *,
+                               target: ReviewTarget | None = None) -> list[str]:
+        """列出缺回执的工蜂，以及回执未就绪且监督仍在运行的工蜂。"""
         unfinished = []
         rows = None
         for model in cls._reviewers(folder) if slots is None else slots:
@@ -1015,11 +1050,14 @@ class ExternalReview:
             receipt = worker / "receipt.json"
             if not os.path.lexists(receipt):
                 unfinished.append(model)
-            elif _read_worker_record(receipt) is None:
-                if rows is None:
-                    rows = _ps_rows()
-                if supervisor_alive(worker, rows):
-                    unfinished.append(model)
+                continue
+            record = _read_terminal_receipt(worker, target) if target is not None else _read_worker_record(receipt)
+            if record is not None:
+                continue
+            if rows is None:
+                rows = _ps_rows()
+            if supervisor_alive(worker, rows):
+                unfinished.append(model)
         return unfinished
 
     def _settled(self, row: dict) -> bool:
@@ -1370,12 +1408,12 @@ class ExternalReview:
         """等待已派发的监督进程；确认退出而无回执时补记失败，再按原规则回收 checkout。"""
         worker = folder / slot
         receipt = worker / "receipt.json"
-        while _read_worker_record(receipt) is None:
+        while _read_terminal_receipt(worker, target) is None:
             if self._stop.is_set():
                 raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
             rows = _ps_rows()
             if not supervisor_alive(worker, rows):
-                if _read_worker_record(receipt) is not None:
+                if _read_terminal_receipt(worker, target) is not None:
                     break
                 if process is not None and process.poll() is None:
                     time.sleep(self.poll_seconds)
@@ -1573,7 +1611,7 @@ class ExternalReview:
                     self.admit_quota()
                 publisher.publish("pending")
                 outcomes = self.run_reviewers(target, folder)
-                if set(self._dispatched_unfinished(folder, MODELS)) - _validated_slots(outcomes):
+                if set(self._dispatched_unfinished(folder, MODELS, target=target)) - _validated_slots(outcomes):
                     raise EffectPending("仍有已派发 reviewer 未到终态，不派核实器")
                 important = _important_for_verifier(outcomes)
                 verifier = None
@@ -1592,7 +1630,7 @@ class ExternalReview:
                         raise
                     except Exception as error:
                         if _worker_dispatched(worker):
-                            if _read_worker_record(worker / "receipt.json") is None:
+                            if _read_terminal_receipt(worker, target) is None:
                                 raise EffectPending("核实器仍在途，暂无法观察进程") from error
                             if (worker / "launch.json").exists():
                                 verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
@@ -1603,7 +1641,7 @@ class ExternalReview:
                             verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, str(error))
                 required_slots = _validated_slots(outcomes, verifier)
                 # 已校验过的回执后来消失属于证据丢失，不是工蜂仍在途。
-                if set(self._dispatched_unfinished(folder)) - required_slots:
+                if set(self._dispatched_unfinished(folder, target=target)) - required_slots:
                     raise EffectPending("仍有已派发 reviewer 未到终态，不汇总")
                 verdict, state, decision, failure = _adjudicate_round(outcomes, verifier)
                 digests = None
@@ -1634,7 +1672,7 @@ class ExternalReview:
                     worker = folder / slot
                     try:
                         if (worker / "prepare.json").exists():
-                            if _read_worker_record(worker / "receipt.json") is not None:
+                            if _read_terminal_receipt(worker, target) is not None:
                                 self.cleanup_checkout(target, slot, folder)
                             elif not _worker_dispatched(worker):
                                 self.cleanup_checkout(target, slot, folder, preparing=True)

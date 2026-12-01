@@ -70,6 +70,7 @@ import json
 import math
 import os
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -85,6 +86,7 @@ from .external_review import (
     STATE_ROOT,
     ExternalReview,
     _git,
+    _read_worker_record,
     git_environment,
 )
 from .run import _ps_rows
@@ -366,22 +368,19 @@ class Sweep:
         stamped: list[tuple[float, Path]] = []
         for path in (self.lane.state_root / "runs").glob("*/outcome.json"):
             try:
-                stamped.append((path.stat().st_mtime, path))
+                info = path.lstat()
             except OSError:
                 continue
+            if stat.S_ISREG(info.st_mode):
+                stamped.append((info.st_mtime, path))
         for mtime, path in sorted(stamped, reverse=True):
-            try:
-                outcome = json.loads(path.read_text())
-                if outcome.get("verdict") not in ("PASS", "BLOCK", "FAILED") or not outcome.get("reviews"):
-                    continue
-                limited = False
-                for receipt in path.parent.glob("*/receipt.json"):
-                    try:
-                        limited = limited or json.loads(receipt.read_text()).get("failure_code") == "rate_limited"
-                    except (OSError, ValueError, AttributeError):
-                        continue
-            except (OSError, ValueError, AttributeError):
+            outcome = _read_worker_record(path)
+            if (outcome is None or outcome.get("verdict") not in ("PASS", "BLOCK", "FAILED")
+                    or not outcome.get("reviews")):
                 continue
+            limited = any(receipt.get("failure_code") == "rate_limited"
+                          for receipt_path in path.parent.glob("*/receipt.json")
+                          if (receipt := _read_worker_record(receipt_path)) is not None)
             found.append((mtime, str(outcome.get("run_id")), limited))
             if len(found) == RATE_LIMIT_RUNS:
                 break

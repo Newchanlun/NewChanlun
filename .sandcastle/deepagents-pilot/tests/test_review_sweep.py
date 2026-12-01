@@ -1,6 +1,7 @@
 import copy
 import json
 import os
+import signal
 from datetime import datetime, timezone
 
 import pytest
@@ -220,6 +221,7 @@ def finished_run(lane, name, ended, *, rate_limited=True, verdict=None, reviews=
     outcome.write_text(json.dumps({"run_id": f"run-{name}", "verdict": verdict,
                                    "reviews": [{"model": m} for m in MODELS] if reviews else []}))
     os.utime(outcome, (ended, ended))
+    return folder
 
 
 def test_two_rate_limited_runs_hold_new_reviews_for_30_minutes_with_one_log_line(lane, capsys):
@@ -269,6 +271,38 @@ def test_stale_and_reused_runs_are_not_completed_reviews_for_backoff(lane):
     finished_run(lane, "03", T0 - 300, rate_limited=False, verdict="STALE")
     finished_run(lane, "04", T0 - 200, rate_limited=False, reviews=False)  # 沿用 PASS：没派模型
     assert acts(sweep.tick()) == ["review-backoff"] and host.spawned == []
+
+
+@pytest.mark.parametrize("fifo_slot, symlink_slot", [(MODELS[0], "verifier-grok-4.7"),
+                                                   ("verifier-grok-4.7", MODELS[0])])
+def test_backoff_skips_nonregular_worker_receipts_and_continues_sweep(lane, fifo_slot, symlink_slot):
+    sweep, host, github = make(lane, run=False, now=lambda: datetime.fromtimestamp(T0, timezone.utc))
+    other = copy.deepcopy(lane.gateway.pr)
+    other["number"] = 1811
+    github.extra_pulls = [other]
+    limited = finished_run(lane, "01", T0 - 600)
+    failed = finished_run(lane, "02", T0 - 300, rate_limited=False, verdict="FAILED")
+    fifo = failed / fifo_slot / "receipt.json"
+    link = failed / symlink_slot / "receipt.json"
+    for path in (fifo, link):
+        path.parent.mkdir(exist_ok=True)
+        path.unlink(missing_ok=True)
+    os.mkfifo(fifo, 0o600)
+    link.symlink_to(limited / MODELS[-1] / "receipt.json")
+
+    def blocked(*_):
+        pytest.fail("巡检读取无写端的回执 FIFO 时挂起")
+
+    previous = signal.signal(signal.SIGALRM, blocked)
+    signal.setitimer(signal.ITIMER_REAL, 5)
+    try:
+        assert sweep.rate_limit_backoff() is None
+        actions = sweep.tick()
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+    assert acts(actions, 1810) == acts(actions, 1811) == ["launch"]
+    assert [number for number, _, _ in host.spawned] == [1810, 1811]
 
 
 def test_merges_and_withdrawals_continue_during_rate_limit_backoff(lane):
