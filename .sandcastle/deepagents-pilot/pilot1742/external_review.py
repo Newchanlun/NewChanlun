@@ -32,7 +32,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, BinaryIO, Literal, cast
 
 from .delivery import EffectPending, Journal, RepoGateway, Stale
 from .domain import MODEL_FAMILY, parse_sha
@@ -277,6 +277,23 @@ def _open_evidence_directory(worker: Path) -> Generator[int, None, None]:
         yield directory
     finally:
         os.close(directory)
+
+
+@contextmanager
+def _open_supervisor_log(worker: Path) -> Generator[BinaryIO, None, None]:
+    with _open_evidence_directory(worker) as directory:
+        fd = os.open("supervisor.log", os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK,
+                     0o600, dir_fd=directory)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise IdentityError("监督日志必须是常规文件")
+        fcntl.fcntl(fd, fcntl.F_SETFL, fcntl.fcntl(fd, fcntl.F_GETFL) & ~os.O_NONBLOCK)
+        log = os.fdopen(fd, "ab")
+    except BaseException:
+        os.close(fd)
+        raise
+    with log:
+        yield log
 
 
 def _read_evidence_file(dir_fd: int, name: str) -> bytes:
@@ -1119,11 +1136,12 @@ class ExternalReview:
         return verifier_prompt(target.pr_number, target.base_sha, target.merge_base_sha, target.head_sha,
                                _changed_files(self.source, target), important)
 
-    def run_verifier(self, target: ReviewTarget, folder: Path, important: tuple[GradedFinding, ...]) -> ReviewOutcome:
+    def run_verifier(self, target: ReviewTarget, folder: Path, important: tuple[GradedFinding, ...], *,
+                     pre_launch_check: Callable[[], None] | None = None) -> ReviewOutcome:
         if not _verifier_is_independent():
             return ReviewOutcome(VERIFIER_MODEL, "FAILED", None, "核实器必须与两位发现者异家族")
         return self._run_worker(target, VERIFIER_MODEL, _verifier_slot(), folder, role="verifier",
-                                prompt=self._verifier_prompt(target, important))
+                                prompt=self._verifier_prompt(target, important), pre_launch_check=pre_launch_check)
 
     def _validate_worker(self, target: ReviewTarget, model: str, worker: Path, *,
                          role: ReviewRole = "finder", prompt: str | None = None) -> ReviewOutcome:
@@ -1146,7 +1164,8 @@ class ExternalReview:
         return replace(outcome, evidence_digests=(*evidence_digests, *outcome.evidence_digests))
 
     def _run_worker(self, target: ReviewTarget, model: str, slot: str, folder: Path, *,
-                    role: ReviewRole, prompt: str | None) -> ReviewOutcome:
+                    role: ReviewRole, prompt: str | None,
+                    pre_launch_check: Callable[[], None] | None = None) -> ReviewOutcome:
         worker = folder / slot
         if worker.is_symlink():
             raise IdentityError("工蜂目录不能是符号链接")
@@ -1173,10 +1192,12 @@ class ExternalReview:
                       "model": model, "head_sha": target.head_sha, "base_sha": target.base_sha,
                       "merge_base_sha": target.merge_base_sha, "controller_code_head": target.controller_code_head,
                       "checkout": str(checkout), "prompt": frozen.prompt, "mode": "review"}
+            if pre_launch_check is not None:
+                pre_launch_check()
             with self._pr_lock(target.pr_number) if role == "verifier" else nullcontext():
                 if role == "verifier" and self._superseded_on_head(target):
                     raise Stale("同 head 已有更晚登记的 attempt，不再派发核实器")
-                with open(worker / "supervisor.log", "ab", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW, 0o600)) as log:
+                with _open_supervisor_log(worker) as log:
                     _save(worker / "launch.json", launch)
                     try:
                         process = subprocess.Popen([*self.launcher, "--output-dir", str(worker)], env=env,
@@ -1258,6 +1279,8 @@ class ExternalReview:
             _save(folder / "outcome.json", saved)
             return saved
         if not reused:
+            if target.policy_version == POLICY and not _graded_contract(target):
+                raise Stale("分级审查合同不符，拒绝续发")
             if _graded_contract(target) and not (saved.get("verdict") == "FAILED" and state == "error"
                                                  and "worker_digests" not in saved):
                 verified = self._reverify_graded(target, folder, saved)
@@ -1348,9 +1371,11 @@ class ExternalReview:
                 if (folder / "outcome.json").exists():
                     saved = _read(folder / "outcome.json")
                     if saved.get("verdict") == "STALE":
-                        # 不看原因文案：recover_stale 重验目标、controller、取代关系与全部回执，任何一项不满足原样返回。
+                        # 不看原因文案：恢复时先对账已发送终态，未发送才重验。
                         return self.recover_stale(target, folder, publisher, saved)
                     return self._resume_publication(target, folder, publisher, saved)
+                if target.policy_version == POLICY and not _graded_contract(target):
+                    raise Stale("分级审查合同不符，不能继续执行")
                 reuse = self.reusable(target) if target.reuse_planned else None
                 if reuse is not None:
                     source, admission = reuse
@@ -1379,7 +1404,7 @@ class ExternalReview:
                         if self._superseded_on_head(target):
                             raise Stale("同 head 已有更晚登记的 attempt，不再派发核实器")
                     try:
-                        verifier = self.run_verifier(target, folder, important)
+                        verifier = self.run_verifier(target, folder, important, pre_launch_check=publisher.check_current)
                     except (EffectPending, Stale):
                         raise
                     except Exception as error:
@@ -1494,8 +1519,8 @@ class ExternalReview:
     def recover_stale(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher, saved: dict,
                       migration: dict | None = None) -> dict:
         """受管恢复：旧版本把 GitHub 认证/传输失败误记为 STALE（双审完整却没发布终态）。
-        不重跑模型、不改旧记录：确认 PR 与 controller 仍是冻结目标，逐个重验已有回执且与原记录一致，
-        原 STALE 记录另存为历史，再发布终态。任何一项不满足就返回 STALE，
+        不重跑模型：确认 PR 与 controller 仍是冻结目标后，已发送的终态只读认领，未发送的重验回执再发布。
+        原 STALE 记录另存为历史。重验不满足就返回 STALE，
         并把磁盘 outcome 写回这份 STALE（带上本次拒绝原因 `recovery_refused`）——重试分支可能先把 `saved` 换成历史里更早的
         STALE 记录（见 migrate_stale 的 history 回退），这时磁盘上留着的是上一次迁移写下、未发布的终态，
         原样 `return saved` 不会动磁盘，返回值与磁盘就此分叉（#1944）。"""
@@ -1507,16 +1532,32 @@ class ExternalReview:
             publisher.check_current()  # 精确 head、base、目标与 controller；认证仍坏会上抛 EffectPending
         except Stale as error:
             return refuse(str(error))
+        state = saved.get("state")
+        terminal_verdicts = {"success": "PASS", "failure": "BLOCK", "error": "FAILED"}
+        expected = saved.get("stale_from_verdict")
+        if expected is None:
+            expected = terminal_verdicts.get(str(state))
+        if state in ("success", "failure", "error") and expected == terminal_verdicts[state]:
+            record = Journal(folder / "effects").load(f"status-{state}")
+            if record is not None and record["state"] in ("pending", "done"):
+                publication = publisher.publish(state, (saved.get("reused_from") or {}).get("run_id"))
+                history = f"outcome.stale-{time.time_ns()}.json"
+                _save(folder / history, saved)
+                result = {**saved, "run_id": target.run_id, "target": asdict(target), "verdict": expected,
+                          "state": state, "publication": publication,
+                          "recovered_from_stale": {"reason": saved.get("reason"), "history": history},
+                          **({"migrated": migration} if migration is not None else {})}
+                result.pop("stale_from_verdict", None)
+                result.pop("recovery_refused", None)
+                _save(folder / "outcome.json", result)
+                return result
         graded = _graded_contract(target) or (migration is not None and not target.review_contract
                                                and target.policy_version == POLICY)
         if target.policy_version == POLICY and not graded:
             return refuse("分级审查合同不符，无法重验")
         if graded:
-            expected = saved.get("stale_from_verdict")
-            if expected is None:
-                expected = {"success": "PASS", "failure": "BLOCK", "error": "FAILED"}.get(str(saved.get("state")))
             verified = self._reverify_graded(target, folder, saved)
-            if verified is None or verified[:2] != (expected, saved.get("state")):
+            if verified is None or verified[:2] != (expected, state):
                 return refuse("重验结果与原记录不一致")
             verdict, state, evidence = verified
         else:

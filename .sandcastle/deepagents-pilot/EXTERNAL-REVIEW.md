@@ -58,11 +58,11 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 两种角色共用 #1968 的 `reads_candidate_patch`：工蜂须在隔离容器内成功执行指向冻结候选的只读 `git diff` 或 `git show`，且日志含真实补丁内容。取证门拦截零调用编造及外部 diff/textconv 伪造；宿主不从截断日志和自然语言发现静态证明全仓逐文件读取。核实器在独立只读容器和冻结 checkout 内，按提示词先读全量 diff，再逐条核对源码，遇截断按文件补读。宿主在只载入冻结 head 常规 `.gitattributes` 的干净临时工作树中取对照补丁，不改源仓，兼容 Git 2.39.5。
 
-核实器对照冻结的 `merge_base` 与 `head`，确认失效场景真实、由本 PR 引入且属重要级别，才判「成立」。首次派发前检查 PR 漂移与 attempt 取代，快照就绪后持 PR 锁再次检查取代并登记 `launch.json`；派发前遇漂移或取代则保留两位发现者明细、记 `STALE`，不启动核实器。发现者证据已失效而核实器已派发时，先收养核实器到终态（确认退出却无回执则补记失败），再发布 `error`。
+核实器对照冻结的 `merge_base` 与 `head`，确认失效场景真实、由本 PR 引入且属重要级别，才判「成立」。首次派发前检查 PR 漂移与 attempt 取代；快照就绪后先在 PR 锁外复核冻结目标，再持 PR 锁检查取代并登记 `launch.json`。派发前遇漂移或取代则保留两位发现者明细、记 `STALE`，不启动核实器。发现者证据已失效而核实器已派发时，先收养核实器到终态（确认退出却无回执则补记失败），再发布 `error`。
 
-`outcome.json` 的 `worker_digests` 绑定校验实际读取的 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 原始字节 SHA-256；校验与摘要读取只接受常规文件，并使用 `O_NOFOLLOW | O_NONBLOCK`。续发未发送终态或恢复 `STALE` 前，从已绑定的回执重算裁决，核对 `verdict`、`state`、`graded_round` 和 `worker_digests`；首次汇总证据不符或续发重验不符时降为 `FAILED`、发布 `error` 并省略摘要，恢复重验不符则保留 `STALE`、不补发。已发送终态只对账。
+`outcome.json` 的 `worker_digests` 绑定校验实际读取的 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 原始字节 SHA-256；校验与摘要读取只接受常规文件，并使用 `O_NOFOLLOW | O_NONBLOCK`。正常续跑时，当前策略合同不符则记 `STALE`，不派发新审，也不续发未发送的终态。恢复 `STALE` 时先按 journal 只读对账已发送的终态（`pending` 或 `done`）；仅对未发送或已对账确认未生效的终态重验磁盘证据。重验从已绑定的回执重算裁决，核对 `verdict`、`state`、`graded_round` 和 `worker_digests`；首次汇总证据不符或续发重验不符时降为 `FAILED`、发布 `error` 并省略摘要，恢复重验不符则保留 `STALE`、不补发。
 
-宿主先以不跟随符号链接的方式打开 `supervisor.log`，再写 `launch.json`。日志打不开就不登记 launch，并回收未派发的 checkout；监督进程启动失败则写失败回执，走同一校验。核实器轮询异常时有回执就重验，已派发但无回执则留待收养；清理失败不覆盖已校验的结论。入口只在还有发现者未派发时检查一次额度，同轮核实不重复准入。跨轮历史、增量 diff 和四轮收敛留给 Slice 3B；PR 评论与巡检增强留给 Slice 4。
+宿主以 `O_NOFOLLOW | O_NONBLOCK` 打开 `supervisor.log`，确认是常规文件才登记 `launch.json`。日志打不开就不登记 launch，并回收未派发的 checkout；监督进程启动失败则写失败回执，走同一校验。核实器轮询异常时有回执就重验，已派发但无回执则留待收养；清理失败不覆盖已校验的结论。入口只在还有发现者未派发时检查一次额度，同轮核实不重复准入。跨轮历史、增量 diff 和四轮收敛留给 Slice 3B；PR 评论与巡检增强留给 Slice 4。
 
 ## 启用前完成部署验收
 
