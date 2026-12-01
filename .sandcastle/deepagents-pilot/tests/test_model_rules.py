@@ -8,7 +8,12 @@ from v2env import V2_TASK, V2Env
 
 from pilot1742 import executor, queue
 from pilot1742 import run as run_module
-from pilot1742.domain import parse_model
+from pilot1742.domain import (
+    DEEPAGENTS_OUTPUT_PROTOCOL,
+    WorkerSelfReport,
+    parse_model,
+    parse_verdict,
+)
 from pilot1742.run import PilotRun, RolePlan, plan_roles, read_model_rules
 
 
@@ -40,6 +45,30 @@ def test_current_model_rules_accept_commented_cross_family_roles(reviewer):
     assert plan_roles(_current_rules('gpt-6.2-sol', reviewer)) == RolePlan(
         'gpt-6.2-sol', reviewer, 'gpt-6.2-astra', ('gpt-6.2-sol', 'claude-sonnet-5-5'), 'claude-fable-5-2',
     )
+
+
+@pytest.mark.parametrize('author', ['gpt-6.2-sol', 'claude-opus-5-5', 'kimi-k3.1-pro'])
+def test_grok_cross_family_roles_and_six_key_receipt(env, author):
+    grok = 'grok-4.7'
+    rules = f"""feature, refactoring: {author}
+judgment and prose: {grok}
+hardest tasks: {author}
+architect runners: {author}, {grok}
+arena cross-judge pool: {author}, {grok}
+"""
+    assert plan_roles(rules) == RolePlan(author, grok, author, (author, grok), grok)
+    run = env.create(models=rules)
+    try:
+        env.control({'author': {'write': {'demo/a.py': 'x = 1\n'}}, 'review': {'summary': 'VERDICT: PASS'}})
+        run.run_worker('author', '实现')
+        run.commit_candidate()
+        review = run.run_worker('review', '独审')
+        assert review.model == grok and review.output_protocol == DEEPAGENTS_OUTPUT_PROTOCOL
+        assert review.self_report == WorkerSelfReport('medium', ('仅夹具验证',))
+        assert parse_verdict(review, author).kind == 'PASS'
+        assert parse_verdict(review, grok).kind == 'VERIFIER_BLOCKED'
+    finally:
+        run.release()
 
 
 @pytest.mark.parametrize(('author', 'reviewer'), [

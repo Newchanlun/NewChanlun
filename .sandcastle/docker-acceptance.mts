@@ -283,6 +283,7 @@ function retireNow(dir: string): string | null {
 const FAMILIES: ReadonlyArray<[RegExp, string]> = [
   [/^(gpt|codex|chatgpt|o\d)(-|\.|$|\d)/, "openai"], [/^claude(-|$)/, "anthropic"], [/^gemini(-|$)/, "google"],
   [/^kimi(-|$)/, "moonshot"], [/^glm(-|$)/, "zhipu"], [/^qwen/, "alibaba"], [/^deepseek(-|$)/, "deepseek"],
+  [/^grok(-|$)/, "xai"],
 ];
 const ROUTE_ALIAS = /^(auto|openrouter|router|local)(-|$)|-free$|-auto$/;
 export function modelFamily(model: string): string {
