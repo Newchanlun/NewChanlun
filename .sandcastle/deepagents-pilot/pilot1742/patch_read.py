@@ -37,6 +37,7 @@ from __future__ import annotations
 import posixpath
 import re
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 
 _OPAQUE = "\0"  # 无法静态求值的部分（`$(...)`、未知变量）；含它的词不会匹配任何 SHA 或命令名
@@ -359,6 +360,14 @@ _KNOWN = ("merge-base", "base", "other")
 
 
 @dataclass(frozen=True)
+class _LineSlice:
+    path: str
+    start: int = 0
+    limit: int | None = None
+    piped: bool = False
+
+
+@dataclass(frozen=True)
 class _Read:
     """合格读取让 git 输出的是什么，决定输出里哪些行能当证据（#1969 正式审查 bb8aa92e opus BLOCK）。
     patch：merge-base 与 head 之间的 diff（可带 pathspec），输出的每一行都出自冻结补丁；
@@ -368,6 +377,7 @@ class _Read:
     kind: str
     paths: tuple[str, ...] = ()
     leading: bool = False  # 后面还接了别的段（_trailing）：证据只在输出开头那段 diff 里找，见 _leading_diff
+    line_slice: _LineSlice | None = None  # 仅核实器可用；有管道时，不能用输出尝试整文件匹配
 
 
 WHOLE_PATCH = _Read("patch")
@@ -588,7 +598,7 @@ _NEWLINE_MARKER = r"\ No newline at end of file"
 _FILE_MODE = re.compile(r"(?:old mode|new mode|deleted file mode|new file mode) [0-7]{6}")
 _SIMILARITY = re.compile(r"(?:dis)?similarity index \d{1,3}%")
 _INDEX = re.compile(r"index [a-f0-9]{4,64}\.\.[a-f0-9]{4,64}( [0-7]{6})?")
-_BINARY = re.compile(r"Binary files .+ and .+ differ")
+_BINARY = re.compile(r"Binary files (.+ and .+) differ")
 _PATH_HEADERS = re.compile(r"(--- |\+\+\+ |rename from |rename to |copy from |copy to )")
 _PathPair = tuple[str, str]
 _Change = tuple[str, str]
@@ -621,9 +631,21 @@ def _header_identity(header: str, *, old_path: str | None = None,
     return candidates[0] if len(candidates) == 1 else None
 
 
+def _binary_paths(line: str, identity: _PathPair) -> _PathPair | None:
+    if match := _BINARY.fullmatch(line):
+        paths = match[1]
+        for sep in re.finditer(" and ", paths):
+            old, new = _unquote(paths[:sep.start()]), _unquote(paths[sep.end():])
+            if (old, new) != ("/dev/null", "/dev/null") and (
+                    old in ("/dev/null", "a/" + identity[0]) and new in ("/dev/null", "b/" + identity[1])):
+                return old, new
+    return None
+
+
 @dataclass
 class _DiffFile:
     header: str
+    start: int
     path: str | None = None
     changes: list[_Change] = field(default_factory=list)
     metadata: list[str] = field(default_factory=list)
@@ -659,12 +681,17 @@ class _DiffFile:
             elif _FILE_MODE.fullmatch(line) or _SIMILARITY.fullmatch(line):
                 extensions.append(line)
             elif _BINARY.fullmatch(line):
-                extensions.append("Binary files differ")
+                extensions.append(line)
             else:
                 return None
         identity = _header_identity(self.header, old_path=old_path, new_path=new_path)
         if identity is None or not extensions:
             return None
+        for i, extension in enumerate(extensions):
+            if extension.startswith("Binary files "):
+                if (paths := _binary_paths(extension, identity)) is None:
+                    return None
+                extensions[i] = f"Binary files {paths[0]} and {paths[1]} differ"
         return identity, (tuple(extensions), self.edit_rows, self.newline_markers)
 
 
@@ -678,6 +705,7 @@ class FrozenFile:
     identity: _PathPair = ("", "")
     changes: tuple[_Change, ...] = ()
     _extent: _Extent | None = None
+    u0_lines: tuple[str, ...] = ()
 
 
 def _split_files(lines: list[str]) -> list[_DiffFile]:
@@ -700,11 +728,10 @@ def _split_files(lines: list[str]) -> list[_DiffFile]:
             new -= sign in ("+", " ")
             if sign in ("+", "-"):
                 current.edit_rows += 1
-                if not _BREAK.search(line) and line[1:].strip():
-                    current.changes.append((sign, line[1:]))
+                current.changes.append((sign, line[1:]))
             prev_sign = sign
         elif line.startswith("diff --git "):
-            files.append(_DiffFile(line))
+            files.append(_DiffFile(line, i))
             prev_sign = ""
         elif files:
             current = files[-1]
@@ -744,16 +771,24 @@ class FrozenPatch:
     @classmethod
     def from_diff(cls, head_sha: str, merge_base_sha: str, base_sha: str, diff: str) -> FrozenPatch:
         """diff 须是 controller 用固定 `a/`、`b/` 前缀取的 `git diff -U0 <merge_base> <head>`。"""
-        split = _split_files(_lines(diff))
-        least = _DISTINCT if any(len(t.strip()) >= _DISTINCT for block in split for _, t in block.changes) else 0
-        has_text_changes = any(block.changes for block in split)
+        lines = _lines(diff)
+        if diff.endswith("\n"):
+            lines.pop()
+        split = _split_files(lines)
+        # 发现者仍只认非空且不含额外行分隔符的证据；核实器则逐字核对全部改动。
+        finder_changes = [[(sign, t.strip()) for sign, t in block.changes if not _BREAK.search(t) and t.strip()]
+                          for block in split]
+        least = _DISTINCT if any(len(t) >= _DISTINCT for changes in finder_changes for _, t in changes) else 0
+        has_text_changes = any(finder_changes)
         files = []
-        for block in split:
+        for i, (block, changes) in enumerate(zip(split, finder_changes, strict=True)):
             identity, extent = block.whole_file() or (("", ""), None)
-            finder_lines = [(sign, text.strip()) for sign, text in block.changes if len(text.strip()) >= least]
+            finder_lines = [(sign, t) for sign, t in changes if len(t) >= least]
             evidence = frozenset(t for _, t in finder_lines) if has_text_changes else frozenset({block.header})
             added = frozenset(t for sign, t in finder_lines if sign == "+")
-            files.append(FrozenFile(block.header, block.path, evidence, added, identity, tuple(block.changes), extent))
+            end = split[i + 1].start if i + 1 < len(split) else len(lines)
+            files.append(FrozenFile(block.header, block.path, evidence, added, identity, tuple(block.changes),
+                                    extent, tuple(lines[block.start:end])))
         return cls(head_sha, merge_base_sha, base_sha, tuple(files))
 
     @property
@@ -795,24 +830,94 @@ def reads_candidate_patch(command: str, output: str, patch: FrozenPatch) -> bool
     return read is not None and patch.shown_in(output, read)
 
 
-def covered_whole_patch_files(command: str, output: str, patch: FrozenPatch) -> frozenset[_PathPair]:
-    """只认从冻结两端读到的完整文件，一次读不完可以用 pathspec 分文件补读。"""
+def intervals_cover_all(intervals: Iterable[tuple[int, int]], total: int) -> bool:
+    """半开区间可以重叠，但必须从第 0 行连续覆盖到文件末尾。"""
+    if total <= 0:
+        return False
+    reached = 0
+    for lo, hi in sorted(intervals):
+        if lo > reached:
+            return False
+        reached = max(reached, hi)
+        if reached >= total:
+            return True
+    return False
+
+
+def _matching_slice_line(actual: str, expected: str, frozen: FrozenFile, index: int) -> bool:
+    if actual == expected:
+        return True
+    identity = frozen.identity
+    if index == 0:
+        return _header_identity(actual, old_path=identity[0], new_path=identity[1]) == identity
+    if frozen._extent is None or index > len(frozen._extent[0]):
+        return False  # hunk 正文中的 `--- ` / `+++ ` 不是路径头
+    if expected.startswith("Binary files "):
+        return (paths := _binary_paths(expected, identity)) is not None and _binary_paths(actual, identity) == paths
+    for label in ("--- ", "+++ "):
+        if expected.startswith(label) and actual.startswith(label):
+            return _unquote(actual[len(label):].removesuffix("\t")) == _unquote(expected[len(label):].removesuffix("\t"))
+    return False
+
+
+def _covered_slice(output: str, patch: FrozenPatch, line_slice: _LineSlice) -> dict[_PathPair, list[tuple[int, int]]]:
+    candidates = [f for f in patch.files if line_slice.path in f.identity]
+    if len(candidates) != 1:
+        return {}
+    frozen = candidates[0]
+    start, limit = line_slice.start, line_slice.limit
+    expected = frozen.u0_lines[start:start + limit if limit is not None else None]
+    lines = _lines(output)
+    terminated = output.endswith("\n")
+    if terminated:
+        lines.pop()
+    if not output or len(lines) > len(expected):
+        return {}
+    matched = 0
+    for i, line in enumerate(lines):
+        if _matching_slice_line(line, expected[i], frozen, start + i):
+            matched += 1
+        elif i == len(lines) - 1 and not terminated and expected[i].startswith(line):
+            break  # 截断的末行只允许是下一冻结行的真前缀，且不计入已读范围
+        else:
+            return {}
+    return {frozen.identity: [(start, start + matched)]} if matched else {}
+
+
+def covered_whole_patch_ranges(command: str, output: str, patch: FrozenPatch) -> dict[_PathPair, list[tuple[int, int]]]:
+    """将命令确实读到的完整文件或精确 -U0 行段映射到冻结补丁的行区间。"""
     read = _patch_read(command, patch.head_sha, patch.merge_base_sha, patch.base_sha, whole_files=True)
     if read is None:
-        return frozenset()
+        return {}
+    if read.line_slice is not None and read.line_slice.piped:
+        return _covered_slice(output, patch, read.line_slice)
     lines = _leading_diff(output) if read.leading else _lines(output)
-    if not lines or not lines[0].startswith("diff --git ") or any(_BREAK.search(line) for line in lines):
-        return frozenset()
+    if not lines or not lines[0].startswith("diff --git "):
+        return {}
     # Git 的类型变更（例如普通文件改成符号链接）可给同一身份印出先删后增两个区块。
-    expected: dict[_PathPair, list[_FileProof]] = defaultdict(list)
+    expected: dict[_PathPair, list[FrozenFile]] = defaultdict(list)
     for frozen in patch.files:
-        expected[frozen.identity].append((frozen._extent, frozen.changes))
+        expected[frozen.identity].append(frozen)
     observed: dict[_PathPair, list[_FileProof]] = defaultdict(list)
-    for block in _split_files(lines):
+    blocks = _split_files(lines)
+    if blocks and not output.endswith("\n") and len(lines) == output.count("\n") + 1:
+        blocks[-1].complete = False  # 看似合法的最后一行也可能在行中被截断
+    for block in blocks:
         if whole := block.whole_file():
             identity, extent = whole
             observed[identity].append((extent, tuple(block.changes)))
-    return frozenset(identity for identity, proofs in expected.items() if observed.get(identity) == proofs)
+    covered = {identity: [(0, len(f.u0_lines)) for f in files] for identity, files in expected.items()
+               if observed.get(identity) == [(f._extent, f.changes) for f in files]}
+    if not covered and read.line_slice is not None:
+        return _covered_slice(output, patch, read.line_slice)
+    return covered
+
+
+def covered_whole_patch_files(command: str, output: str, patch: FrozenPatch) -> frozenset[_PathPair]:
+    """只返回这一条命令已从头读到尾的文件。"""
+    ranges = covered_whole_patch_ranges(command, output, patch)
+    return frozenset(f.identity for f in patch.files
+                     if intervals_cover_all(ranges.get(f.identity, ()), len(f.u0_lines)))
 
 
 def _patch_read(command: str, head_sha: str, merge_base_sha: str, base_sha: str, *,
@@ -849,8 +954,15 @@ def _patch_read(command: str, head_sha: str, merge_base_sha: str, base_sha: str,
         call = _git_call(expanded[k].argv)
         if (call is None or call.subcommand != "diff" or read.kind != "patch"
                 or (len(call.positional) == 1 and ".." not in call.positional[0])
-                or not _plain_diff(expanded[k], call) or commands[k].op in _PIPE):
+                or not _plain_diff(expanded[k], call)):
             return None
+        if commands[k].op in _PIPE:
+            if k or len(items) != 2 or len(commands) != 2 or commands[k].op != "|":
+                return None
+            line_slice = _line_slice(call, expanded[k + 1])
+            return replace(read, line_slice=line_slice) if line_slice is not None else None
+        if k + 1 == len(commands):
+            return replace(read, line_slice=_line_slice(call)) if not k and len(items) == 1 else read
     if commands[k].op in _PIPE or k + 1 == len(commands):
         ok = (all(commands[j].op in _PIPE for j in range(k, len(commands) - 1))
               and all(_filter(e) for e in expanded[k + 1:]))
@@ -883,6 +995,37 @@ def _plain_diff(command: _Expanded, call: _GitCall) -> bool:
     return (not command.redirects and len(globals_) % 2 == 0
             and all(option == "-c" for option in globals_[::2])
             and all(_PLAIN_DIFF.fullmatch(o) for o in call.options))
+
+
+_POSITIVE = r"0*[1-9][0-9]*"
+
+
+def _line_slice(call: _GitCall, pipe: _Expanded | None = None) -> _LineSlice | None:
+    """切片只接受显式零上下文、一个确切路径和一条不改变行文本的命令。"""
+    context = [o for o in call.options if o.startswith(("-U", "--unified="))]
+    if not context or context[-1] not in ("-U0", "--unified=0") or "--" not in call.rest:
+        return None
+    paths = call.rest[call.rest.index("--") + 1:]
+    if len(paths) != 1:
+        return None
+    path = paths[0]
+    if path.startswith(":") or any(c in path for c in "*?[]\0") or any(
+            part in ("", ".", "..") for part in path.split("/")):
+        return None
+    if pipe is None:
+        return _LineSlice(path)
+    if pipe.redirects or len(pipe.argv) != 3:
+        return None
+    name, flag, arg = pipe.argv
+    if (name, flag) == ("head", "-n") and re.fullmatch(_POSITIVE, arg):
+        return _LineSlice(path, limit=int(arg), piped=True)
+    if (name, flag) == ("tail", "-n") and re.fullmatch(rf"\+{_POSITIVE}", arg):
+        return _LineSlice(path, start=int(arg[1:]) - 1, piped=True)
+    if (name, flag) == ("sed", "-n") and (match := re.fullmatch(rf"({_POSITIVE})(?:,({_POSITIVE}))?p", arg)):
+        start, end = int(match[1]), int(match[2] or match[1])
+        if start <= end:
+            return _LineSlice(path, start - 1, end - start + 1, piped=True)
+    return None
 
 
 # 后一段格式串只能由这些占位符和分隔符拼成：印出的只有 git 生成的提交元数据，没有审查员能写进去的字面文字

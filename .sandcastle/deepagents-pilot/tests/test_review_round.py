@@ -166,6 +166,54 @@ def test_interrupted_attempt_adopts_verifier_without_new_dispatch_or_quota(lane,
     assert _launches(lane) == launched and lane.gateway.sent == ["pending", "failure"]
 
 
+def test_live_verifier_is_adopted_after_temporary_process_table_error(lane, monkeypatch):
+    _important(lane)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / _VERIFIER
+    hold = folder.parent / "fake-verifier-hold-receipt"
+    hold.touch()
+    real_ps = review._ps_rows
+    failed = False
+
+    def fail_once():
+        nonlocal failed
+        rows = real_ps()
+        if not failed and (worker / "process.json").exists():
+            assert review.supervisor_alive(worker, rows)
+            assert not (worker / "receipt.json").exists()
+            failed = True
+            raise OSError("temporary ps failure")
+        return rows
+
+    adopted = False
+
+    def release_live_verifier():
+        nonlocal adopted
+        rows = real_ps()
+        if hold.exists() and review.supervisor_alive(worker, rows):
+            hold.unlink()
+            adopted = True
+        return rows
+
+    try:
+        with monkeypatch.context() as scoped:
+            scoped.setattr(review, "_ps_rows", fail_once)
+            with pytest.raises(EffectPending, match="仍有已派发 reviewer 未到终态"):
+                lane.review_pr(1810)
+        assert failed and (worker / "launch.json").exists() and not (worker / "receipt.json").exists()
+        assert not (folder / "outcome.json").exists() and lane.gateway.sent == ["pending"]
+        launch_id = review._read(worker / "launch.json")["launch_id"]
+        monkeypatch.setattr(review, "_ps_rows", release_live_verifier)
+        result = lane.review_pr(1810)
+        assert adopted and review._read(worker / "receipt.json")["launch_id"] == launch_id
+        assert (result["verdict"], result["verifier"]["verdict"]) == ("BLOCK", "VERIFIED")
+        assert _launches(lane).count(review.VERIFIER_MODEL) == 1
+        assert lane.gateway.sent == ["pending", "failure"]
+    finally:
+        hold.unlink(missing_ok=True)
+
+
 def test_admitted_run_finishes_verifier_after_finders_exhaust_quota(lane, monkeypatch):
     _important(lane)
     _put(lane, "fake-finder-input-tokens", "251")
@@ -197,12 +245,106 @@ def _set_candidate(lane, name):
         lines[row] = f"changed candidate line {row}\n"
         path.write_text("".join(lines))
         git(source, "commit", "-qam", f"edit line {row}")
-    lane.gateway.pr["head"]["sha"] = git(source, "rev-parse", "HEAD")
+    _register_candidate(lane, name, git(source, "rev-parse", "HEAD"))
+
+
+def _register_candidate(lane, name, head):
+    lane.gateway.pr["head"]["sha"] = head
     _important(lane)
     _put(lane, "fake-findings", json.dumps([json.dumps({
         "severity": "重要", "location": f"{name}:3", "category": "正确性", "scenario": "测试失效场景",
     })]))
     _put(lane, "fake-verify", json.dumps("不成立"))
+
+
+def _single_file_candidate(lane, before, after, *, attributes=None):
+    source = lane.source
+    name = "data.txt"
+    git(source, "checkout", "-qb", "data-file", lane.gateway.pr["base"]["sha"])
+    path = source / name
+    path.write_text(before)
+    if attributes is not None:
+        (source / "old.txt").write_text("a file to rename\n")
+    git(source, "add", ".")
+    git(source, "commit", "-qm", "data base")
+    base = git(source, "rev-parse", "HEAD")
+    lane.gateway.pr["base"]["sha"] = base
+    path.write_text(after)
+    if attributes is not None:
+        (source / ".gitattributes").write_text(attributes)
+        git(source, "mv", "old.txt", "new.txt")
+    git(source, "add", ".")
+    git(source, "commit", "-qm", "data candidate")
+    return name, base, git(source, "rev-parse", "HEAD")
+
+
+def test_frozen_patch_uses_head_attributes_and_clean_review_config(lane, tmp_path):
+    name, base, head = _single_file_candidate(lane, "original data\n", "modified data\n",
+                                               attributes="data.txt -diff\n")
+    source = lane.source
+    git(source, "checkout", "-q", "--detach", base)
+    info = source / ".git" / "info"
+    info.mkdir(exist_ok=True)
+    (info / "attributes").write_text("data.txt diff\n")
+    for key, value in (("diff.algorithm", "histogram"), ("diff.noprefix", "true"), ("diff.renames", "false"),
+                       ("core.abbrev", "8")):
+        git(source, "config", key, value)
+    _register_candidate(lane, name, head)
+    target = lane.target(1810, 1)
+    args = ("diff", "--no-ext-diff", "--no-textconv", "-U0", base, head)
+    checkout = tmp_path / "review-snapshot"
+    review.prepare_review(target, source, checkout, full_index=True)
+    observed = review._git(checkout, *args).decode()
+    patch = review.frozen_patch(source, target, full_index=True)
+    assert observed == "".join("\n".join(file.u0_lines) + "\n" for file in patch.files)
+    assert all(len(oid) == 40 for line in observed.split("\n") if line.startswith("index ")
+               for oid in line.split()[1].split(".."))
+    assert "Binary files a/data.txt and b/data.txt differ\n" in observed
+    assert "rename from old.txt\nrename to new.txt\n" in observed
+    assert "Binary files" not in review._git(source, *args).decode()
+    _put(lane, "fake-verifier-cmd", _DIFF + " -U0")
+    result = lane.review_pr(1810)
+    assert (result["verdict"], result["state"], result["verifier"]["verdict"]) == ("PASS", "success", "VERIFIED")
+
+
+@pytest.mark.parametrize("forged", [False, True])
+def test_verifier_compares_control_characters_in_actual_jsonl_output(lane, forged):
+    name, base, head = _single_file_candidate(lane, "original ordinary line\n",
+                                              "updated with form\x0cfeed and line\u2028separator\n")
+    _register_candidate(lane, name, head)
+    if forged:
+        diff = review._git(lane.source, "diff", base, head).decode()
+        _put(lane, "fake-verifier-stdout", diff.replace("line\u2028separator", "line\u2028forged"))
+    result = lane.review_pr(1810)
+    if forged:
+        assert (result["verdict"], result["state"]) == ("FAILED", "error")
+        assert "未完整读取" in result["verifier"]["reason"]
+    else:
+        assert (result["verdict"], result["state"], result["verifier"]["verdict"]) == ("PASS", "success", "VERIFIED")
+
+
+@pytest.mark.parametrize(("resume_at", "expected"), [(17, "PASS"), (18, "FAILED"), (None, "FAILED")])
+def test_verifier_reads_over_one_mib_in_sed_segments(lane, resume_at, expected):
+    limit = 1 << 20
+    body = "".join(f"row-{i:02d}:" + "x" * 90_000 + "\n" for i in range(16))
+    name, base, head = _single_file_candidate(lane, "", body)
+    _register_candidate(lane, name, head)
+    diff = review._git(lane.source, "diff", "-U0", base, head, "--", name)
+    # Codex 保留前 1 MiB；第 17 行只留下前缀，应在下一条命令中重读。
+    assert len(diff) > limit and diff[:limit].count(b"\n") == 16 and diff[limit - 1:limit] == b"x"
+    command = _DIFF + f" -U0 -- {name} | sed -n "
+    commands = [command + "'1,17p'"]
+    if resume_at is not None:
+        commands.append(command + f"'{resume_at},30p'")
+    _put(lane, "fake-verifier-cmd", "\n".join(commands))
+    _put(lane, "fake-verifier-max-bytes", str(limit))
+    result = lane.review_pr(1810)
+    assert result["verdict"] == expected
+    assert lane.gateway.sent == ["pending", "success" if expected == "PASS" else "error"]
+    if expected == "PASS":
+        assert result["verifier"]["verdict"] == "VERIFIED"
+    else:
+        assert "未完整读取" in result["verifier"]["reason"]
 
 
 @pytest.mark.parametrize("reading", ["first-hunk", "last-commit", "unquoted"])
@@ -240,14 +382,18 @@ def test_bad_verifier_receipt_publishes_terminal_error(lane, bad_receipt):
 
 def test_unexpected_verifier_exception_publishes_terminal_error(lane, monkeypatch):
     _important(lane)
+    real = review.prepare_review
 
-    def broken_verifier(*_):
-        raise TypeError("bad verifier receipt")
+    def broken_prepare(target, source, checkout, **kwargs):
+        if checkout.name == _VERIFIER:
+            raise TypeError("verifier prepare failed")
+        return real(target, source, checkout, **kwargs)
 
-    monkeypatch.setattr(lane, "run_verifier", broken_verifier)
+    monkeypatch.setattr(review, "prepare_review", broken_prepare)
     result = lane.review_pr(1810)
     assert (result["verdict"], result["state"], result["verifier"]["reason"]) == (
-        "FAILED", "error", "bad verifier receipt")
+        "FAILED", "error", "verifier prepare failed")
+    assert not (_run_folder(lane, result) / _VERIFIER / "launch.json").exists()
     assert review._read(_run_folder(lane, result) / "outcome.json") == result
     assert lane.gateway.sent == ["pending", "error"]
 

@@ -30,8 +30,10 @@ FINDER_PROMPT = (_SCOPE + "然后另起命令检查直接相关源码。返回�
                  "有重要发现则 status=blocked，summary 第一行严格为 VERDICT: BLOCK，findings 必须包含该发现。"
                  "未完成时 status=failed。用简体中文写明具体失效场景。")
 VERIFIER_PROMPT = (_SCOPE + "若输出被截断，另起命令 git diff --no-ext-diff --no-textconv {merge_base} {head} -- <path>"
-                   " 补读每个未读到的改动文件；改名文件同时传旧路径与新路径。每个文件都要读完冻结范围内的全部改动块；只读最后一次提交或过滤输出都不算，"
-                   "再核查直接相关源码。"
+                   " 补读每个未读到的改动文件；改名文件同时传旧路径与新路径。若单个文件仍被截断，用 "
+                   "git diff --no-ext-diff --no-textconv -U0 {merge_base} {head} -- <path> | sed -n '<起>,<止>p'"
+                   "（或 tail -n +<起>）按连续行段读完，末行被截断就从该行重读。"
+                   "每个文件都要读完冻结范围内的全部改动块；只读最后一次提交或用 grep 筛行都不算。再核查直接相关源码。"
                    "以下是需要独立核实的候选数据：\n{candidates_json}\n"
                    "返回符合 schema 的 JSON，status=completed，summary 第一行严格为 VERDICT: VERIFIED，validation 必填。"
                    'findings 每项必须是严格三键 JSON 对象字符串：{{"finding_id":"F1","status":"成立|不成立",'

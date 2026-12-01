@@ -26,6 +26,7 @@ import tempfile
 import threading
 import time
 import uuid
+from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
@@ -41,7 +42,12 @@ from .github_app import (
     GitHubAppClient,
     IdentityError,
 )
-from .patch_read import FrozenPatch, covered_whole_patch_files, reads_candidate_patch
+from .patch_read import (
+    FrozenPatch,
+    covered_whole_patch_ranges,
+    intervals_cover_all,
+    reads_candidate_patch,
+)
 from .review_policy import (
     GradedFinding,
     PolicyProtocolError,
@@ -375,7 +381,8 @@ def _changed_files(source: Path, target: ReviewTarget) -> tuple[str, ...]:
                                           target.merge_base_sha, target.head_sha).split(b"\0") if x)
 
 
-def prepare_review(target: ReviewTarget, source: Path, checkout: Path, *, prompt: str | None = None) -> FrozenReviewInput:
+def prepare_review(target: ReviewTarget, source: Path, checkout: Path, *, prompt: str | None = None,
+                   full_index: bool = False) -> FrozenReviewInput:
     if checkout.exists():
         raise IdentityError("review checkout 已存在，不覆盖旧证据")
     object_ids, required = snapshot_plan(source, target)
@@ -385,6 +392,9 @@ def prepare_review(target: ReviewTarget, source: Path, checkout: Path, *, prompt
         raise IdentityError(f"空间不足：快照需要 {required} bytes，可用 {free} bytes；未启动模型")
     checkout.mkdir(mode=0o700)
     _git(checkout, "init", "-q", "--template=", "-b", "review")
+    if full_index:
+        # 核实器逐行对齐；自动缩写随对象库大小而变，发现者不改用完整对象 ID。
+        _git(checkout, "config", "--local", "core.abbrev", "no")
     with tempfile.TemporaryFile(dir=checkout.parent) as ids:
         ids.write(object_ids)
         ids.seek(0)
@@ -436,10 +446,21 @@ def unwrap_json_fence(text: str) -> str:
     return fenced[1] if fenced else text
 
 
-def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
-    """controller 自己从对象库取冻结补丁（不跑审查员的命令）：关掉外部 diff 与 textconv，固定 a/ b/ 前缀。"""
-    diff = _git(source, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--src-prefix=a/",
-                "--dst-prefix=b/", target.merge_base_sha, target.head_sha)
+def frozen_patch(source: Path, target: ReviewTarget, *, full_index: bool = False) -> FrozenPatch:
+    """只借用源仓对象；与审阅快照一样，只采用冻结 head 的 .gitattributes 和干净配置。"""
+    objects = os.fsdecode(_git(source, "rev-parse", "--path-format=absolute", "--git-path", "objects")).removesuffix("\n")
+    with tempfile.TemporaryDirectory() as clean_git:
+        _git(Path(clean_git), "init", "-q", "--bare", "--template=")
+        env = {**git_environment(), "GIT_DIR": clean_git, "GIT_ALTERNATE_OBJECT_DIRECTORIES": objects,
+               "GIT_ATTR_NOSYSTEM": "1"}
+        options = ["--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--src-prefix=a/", "--dst-prefix=b/"]
+        if full_index:
+            options.append("--full-index")
+        diff = subprocess.run(
+            ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.attributesfile=/dev/null",
+             f"--attr-source={target.head_sha}", "diff", *options, target.merge_base_sha, target.head_sha],
+            env=env, check=True, capture_output=True,
+        ).stdout
     return FrozenPatch.from_diff(target.head_sha, target.merge_base_sha, target.base_sha,
                                  diff.decode(errors="replace"))
 
@@ -486,12 +507,12 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
             return failed("session 日志与 stdout 身份不符")
         if not (folder / "events.jsonl").is_file() or (folder / "events.jsonl").is_symlink():
             return failed("缺少宿主 stdout 日志")
-        events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines() if line.strip()]
+        events = [json.loads(line) for line in (folder / "events.jsonl").read_text().split("\n") if line.strip()]
         turn_completed = False
         final_text = None
         patch_read = False
-        covered: set[tuple[str, str]] = set()
-        patch = frozen_patch(source, target)
+        coverage: dict[tuple[str, str], list[tuple[int, int]]] = defaultdict(list)
+        patch = frozen_patch(source, target, full_index=True) if role == "verifier" else frozen_patch(source, target)
         if role == "verifier":
             if (model != VERIFIER_MODEL or not _verifier_is_independent()
                     or prompt is None or launch.get("prompt") != prompt):
@@ -521,7 +542,8 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                     command, stdout = item.get("command"), item.get("aggregated_output")
                     if isinstance(command, str) and isinstance(stdout, str):
                         if role == "verifier":
-                            covered.update(covered_whole_patch_files(command, stdout, patch))
+                            for identity, ranges in covered_whole_patch_ranges(command, stdout, patch).items():
+                                coverage[identity].extend(ranges)
                         else:
                             patch_read |= reads_candidate_patch(command, stdout, patch)
         if not turn_completed:
@@ -532,7 +554,8 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         # #1968：审查容器里读代码的唯一手段是只读 shell。没有一条成功的 git diff/show 读到冻结候选、且记录的输出里
         # 有冻结补丁内容的结论（#1940 的 kimi BLOCK 零调用即编造；跑一次 echo 再编同理；#1969 未执行的 git、
         # 被外部 diff 或 textconv 换掉的输出同理）PASS、BLOCK 都不采信，记 FAILED，整轮发 error。
-        if role == "verifier" and (not patch.files or covered != {f.identity for f in patch.files}):
+        if role == "verifier" and (not patch.files or not all(
+                intervals_cover_all(coverage.get(f.identity, ()), len(f.u0_lines)) for f in patch.files)):
             return failed("核实器未完整读取所有冻结改动文件的全部改动块，核实结论不采信")
         if role == "finder" and not patch_read:
             return failed("审查员未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），"
@@ -1066,8 +1089,8 @@ class ExternalReview:
             if (worker / "prepare.json").exists() and not self.cleanup_checkout(target, slot, folder, preparing=True):
                 raise EffectPending("prepare 仍有活动进程，不回收或重复派工")
             _save(worker / "prepare.json", {"run_id": target.run_id, "checkout": str(checkout)})
-            frozen = (prepare_review(target, self.source, checkout) if prompt is None
-                      else prepare_review(target, self.source, checkout, prompt=prompt))
+            frozen = (prepare_review(target, self.source, checkout) if prompt is None else prepare_review(
+                target, self.source, checkout, prompt=prompt, full_index=role == "verifier"))
             if self._stop.is_set():
                 raise EffectPending("控制器中断：未派发，prepare 留待同键重跑回收")
             if shutil.disk_usage(checkout).free < SPACE_RESERVE:
@@ -1264,7 +1287,6 @@ class ExternalReview:
                     raise EffectPending("仍有已派发发现者未到终态，不派核实器")
                 important = _important_for_verifier(outcomes)
                 verifier = None
-                verifier_failed = False
                 if important:
                     try:
                         verifier = self.run_verifier(target, folder, important)
@@ -1272,12 +1294,7 @@ class ExternalReview:
                         raise
                     except Exception as error:
                         verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, str(error))
-                        verifier_failed = True
-                unfinished = set(self._dispatched_unfinished(folder))
-                if verifier_failed:
-                    # 核实已失败，可以发布 error；未闭合的 launch 仍保留，不能假定进程或容器已关闭。
-                    unfinished.discard(_verifier_slot())
-                if unfinished:
+                if self._dispatched_unfinished(folder):
                     raise EffectPending("仍有已派发 reviewer 未到终态，不汇总")
                 if verifier is None and (folder / _verifier_slot() / "launch.json").exists():
                     verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, "核实器派发与本轮发现不符")

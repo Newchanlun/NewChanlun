@@ -4,6 +4,7 @@ import os
 import shlex
 import subprocess
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -33,25 +34,31 @@ if verifier and (runs / "fake-verifier-session").exists():
 
 
 def command_event(script):
-    git_script, head_filter, count = script.partition(" | head -n ")
+    git_script, pipe, line_filter = script.partition(" | ")
     args = shlex.split(git_script)
     assert args[0] == "git"
     override = runs / "fake-verifier-stdout"
     # 快照未必有 HEAD 父提交的树；用源仓真实 Git 输出模拟一次成功但只读末次提交的命令。
-    stdout = (override.read_text() if verifier and override.exists() else subprocess.run(
-        ["git", "-C", launch["checkout"], *args[1:]], capture_output=True, text=True, check=True).stdout)
-    if head_filter:
-        stdout = "".join(stdout.splitlines(keepends=True)[:int(count)])
+    stdout = (override.read_bytes() if verifier and override.exists() else subprocess.check_output(
+        ["git", "-C", launch["checkout"], *args[1:]]))
+    if pipe:
+        args = shlex.split(line_filter)
+        assert args[0] in ("head", "tail", "sed")
+        stdout = subprocess.run(args, input=stdout, capture_output=True, check=True).stdout
     if verifier and (runs / "fake-verifier-max-lines").exists():
         limit = int((runs / "fake-verifier-max-lines").read_text())
-        stdout = "".join(stdout.splitlines(keepends=True)[:limit])
+        lines = stdout.split(b"\n", limit)
+        if len(lines) > limit:
+            stdout = b"\n".join(lines[:limit]) + b"\n"
+    if verifier and (runs / "fake-verifier-max-bytes").exists():
+        stdout = stdout[:int((runs / "fake-verifier-max-bytes").read_text())]
     return {"type": "item.completed", "item": {"type": "command_execution", "status": "completed", "exit_code": 0,
-            "command": f"/bin/bash -lc {shlex.quote(script)}", "aggregated_output": stdout}}
+            "command": f"/bin/bash -lc {shlex.quote(script)}", "aggregated_output": stdout.decode(errors="replace")}}
 
 
 commands = ["git diff --no-ext-diff --no-textconv {merge_base_sha} {head_sha}"]
 if verifier and (runs / "fake-verifier-cmd").exists():
-    commands = (runs / "fake-verifier-cmd").read_text().splitlines()
+    commands = (runs / "fake-verifier-cmd").read_text().strip("\n").split("\n")
 tool = [] if flag == "notool" else [command_event(cmd.format(**launch)) for cmd in commands]
 if verifier:
     candidates = json.loads(launch["prompt"].split("候选数据：\n", 1)[1].split("\n", 1)[0])
@@ -81,7 +88,7 @@ elif fence:  # whole：整段一个围栏；prose：围栏前有说明文字
 events = [{"type": "thread.started", "thread_id": session}, *tool,
           {"type": "item.completed", "item": {"type": "agent_message", "text": text}},
           {"type": "turn.completed"}]
-(folder / "events.jsonl").write_text("\n".join(json.dumps(e) for e in events) + "\n")
+(folder / "events.jsonl").write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in events) + "\n")
 (folder / "session.jsonl").write_text(json.dumps({"type": "session_meta", "payload": {"id": session}}) + "\n")
 record = {**launch, "status": "completed", "sandbox": "docker-read-only", "exit_code": 0, "container_closed": True,
           "image_id": "sha256:" + "1" * 64, "isolation_contract": isolation_contract, "container_id": uuid.uuid4().hex,
@@ -103,4 +110,10 @@ if verifier and override.exists():
         sys.exit(0)
     record.update(mutation)
 (folder / "receipt.tmp").write_text(json.dumps(record))
+hold = runs / "fake-verifier-hold-receipt"
+deadline = time.monotonic() + 10
+while verifier and hold.exists():
+    if time.monotonic() >= deadline:
+        sys.exit("test did not release verifier receipt")
+    time.sleep(0.01)
 os.replace(folder / "receipt.tmp", folder / "receipt.json")
