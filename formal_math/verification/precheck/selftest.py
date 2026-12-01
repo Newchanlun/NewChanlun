@@ -815,6 +815,17 @@ if args[:1] == ["symbolic-ref"] and "--no-recurse" in args:
     sys.stderr.write("error: unknown option `no-recurse'\\n")
     sys.exit(129)
 """)
+    repo.warn_show_ref = git_fixture(tmp, "warn-show-ref", """\
+args = argv[:]
+while args and args[0] in ("-c", "-C", "--git-dir"):
+    args = args[2:]
+if args[:1] == ["show-ref"]:
+    sys.stderr.write("warning: core.fsyncObjectFiles is deprecated; use core.fsync instead\\n")
+    sys.stderr.flush()
+""")
+    repo.warn_config_repo = os.path.join(os.path.dirname(repo.path), b"warn-config-repo")
+    shutil.copytree(repo.path, repo.warn_config_repo)
+    git(repo.warn_config_repo, "config", "core.fsyncObjectFiles", "true")
     wrong = heads["目录条目指向内容恰似树的 blob"]
     blob = git(repo.path, "rev-parse", wrong + ":" + FM + "Chan/Thm/Sub").strip()
     repo.blob_metadata = git_fixture(tmp, "blob-metadata-git", f"""\
@@ -1232,6 +1243,12 @@ assert peak < 65536, f"peak={peak}"
     expect("R40 符号引用指向已删除分支报 GIT 而非 BAD_REV",
            run(script, [repo.dangling_repo, base, "refs/heads/sym-missing", "proof/x"], env=repo.no_for_each_ref),
            2, {"GIT"})
+    expect("R45 健康仓库带配置弃用警告时不存在的引用仍报 BAD_REV 而非 GIT",
+           run(script, [repo.warn_config_repo, base, "refs/heads/no-such-branch", "proof/x"], env=repo.warn_show_ref),
+           2, {"BAD_REV"})
+    expect("R45 带配置弃用警告时悬空引用仍报 GIT",
+           run(script, [repo.dangling_repo, base, "refs/heads/dangling-ref", "proof/x"], env=repo.warn_show_ref),
+           2, {"GIT"})
     expect("R41 HEAD 经链式符号引用指向已删除分支报 GIT（单跳保留直接目标）",
            run(script, [repo.head_sym_missing, base, "HEAD", "proof/x"], env=repo.no_for_each_ref),
            2, {"GIT"})
@@ -1641,10 +1658,15 @@ MUTANTS = [
      '        if cf_rc:\n'
      '            raise Fault("BAD_REV", orig, "解析不出提交")\n', ""),
     ("R40 失效符号引用误报为 BAD_REV",
-     '        if sym_rc == 0 or err.strip() != b"fatal: \'%s\' - not a valid ref" % ref:',
-     '        if err.strip() != b"fatal: \'%s\' - not a valid ref" % ref:'),
+     '        if sym_rc == 0 or not missing_ref:',
+     '        if not missing_ref:'),
+    ("R45 带警告前缀的缺失引用误报为 GIT",
+     '        err_lines = [line for line in err.splitlines() if line]\n'
+     '        missing_ref = bool(err_lines) and err_lines[-1] == b"fatal: \'%s\' - not a valid ref" % ref and all(\n'
+     '            line.startswith((b"warning:", b"hint:")) for line in err_lines[:-1])',
+     '        missing_ref = err.strip() == b"fatal: \'%s\' - not a valid ref" % ref'),
     ("R38 悬空引用（引用存在但目标对象缺失）误报为 BAD_REV",
-     '        if sym_rc == 0 or err.strip() != b"fatal: \'%s\' - not a valid ref" % ref:\n'
+     '        if sym_rc == 0 or not missing_ref:\n'
      '            raise Fault("GIT", ref, "引用指向缺失对象、符号引用失效或仓库损坏")\n', ""),
     ("R8 Git 不设 packedGitLimit", 'b"-c", b"core.packedGitLimit=256m", ', ""),
     ("R8 完整引用解引用附注标签", 'b"show-ref", b"--verify", b"--hash", b"--", ref',
@@ -1660,7 +1682,10 @@ MUTANTS = [
      '        # 1) symbolic-ref --quiet 退 128 表示引用文件损坏，退 0 表示符号引用存在但目标分支缺失或损坏；\n'
      '        # 2) show-ref 在引用存在但对象缺失时报 bad ref；只有精确报 "\'<ref>\' - not a valid ref" 且非符号引用才判 BAD_REV。\n'
      '        sym_rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", ref, ok=(0, 1))\n'
-     '        if sym_rc == 0 or err.strip() != b"fatal: \'%s\' - not a valid ref" % ref:\n'
+     '        err_lines = [line for line in err.splitlines() if line]\n'
+     '        missing_ref = bool(err_lines) and err_lines[-1] == b"fatal: \'%s\' - not a valid ref" % ref and all(\n'
+     '            line.startswith((b"warning:", b"hint:")) for line in err_lines[:-1])\n'
+     '        if sym_rc == 0 or not missing_ref:\n'
      '            raise Fault("GIT", ref, "引用指向缺失对象、符号引用失效或仓库损坏")\n'
      '        raise Fault("BAD_REV", orig, "解析不出提交")',
      '    _, out = git(gitdir, b"for-each-ref", b"--format=%(objectname)", b"--", ref)\n'

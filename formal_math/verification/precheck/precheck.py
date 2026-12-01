@@ -221,7 +221,10 @@ def lookup_ref(gitdir, ref, orig, oid_len=None):
         # 1) symbolic-ref --quiet 退 128 表示引用文件损坏，退 0 表示符号引用存在但目标分支缺失或损坏；
         # 2) show-ref 在引用存在但对象缺失时报 bad ref；只有精确报 "'<ref>' - not a valid ref" 且非符号引用才判 BAD_REV。
         sym_rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", ref, ok=(0, 1))
-        if sym_rc == 0 or err.strip() != b"fatal: '%s' - not a valid ref" % ref:
+        err_lines = [line for line in err.splitlines() if line]
+        missing_ref = bool(err_lines) and err_lines[-1] == b"fatal: '%s' - not a valid ref" % ref and all(
+            line.startswith((b"warning:", b"hint:")) for line in err_lines[:-1])
+        if sym_rc == 0 or not missing_ref:
             raise Fault("GIT", ref, "引用指向缺失对象、符号引用失效或仓库损坏")
         raise Fault("BAD_REV", orig, "解析不出提交")
     if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]) or (
