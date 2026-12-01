@@ -151,6 +151,26 @@ def test_reuse_source_requires_intact_finder_evidence(lane, env, damage):
     assert sorted(_launches(lane)) == sorted(review.MODELS * 2)
 
 
+def test_reuse_source_revalidates_independence_even_with_matching_digests(lane, env):
+    first = lane.review_pr(1810)
+    assert (first["verdict"], first["publication"]["state"]) == ("PASS", "success")
+    folder = _run_folder(lane, first)
+    receipt = folder / review.MODELS[1] / "receipt.json"
+    shared = first["reviews"][0]["container_id"]
+    review._save(receipt, {**review._read(receipt), "container_id": shared})
+    first["reviews"][1]["container_id"] = shared
+    first["worker_digests"] = lane._worker_digests(folder)
+    review._save(folder / "outcome.json", first)
+    _advance_main(lane, env)
+
+    result = lane.review_pr(1810)
+
+    assert result["target"]["patch_id"] == first["target"]["patch_id"]
+    assert result["target"]["head_sha"] != first["target"]["head_sha"]
+    assert result["verdict"] == "PASS" and "reused_from" not in result
+    assert sorted(_launches(lane)) == sorted(review.MODELS * 2)
+
+
 @pytest.mark.parametrize("command", [
     None,
     "echo 补丁",
@@ -330,6 +350,66 @@ def test_dispatched_verifier_with_lost_evidence_finishes_without_redispatch(lane
         assert not (folder / review.MODELS[0]).exists()
     assert (worker / "receipt.json").read_bytes() == receipt
     assert review._read(folder / "outcome.json") == result
+
+
+@pytest.mark.parametrize("lost", ["finder", "finder-launch", "verifier-receipt", None])
+def test_verifier_dispatch_without_launch_is_settled_without_redispatch(lane, monkeypatch, lost):
+    finder = review.MODELS[0]
+    _modes(lane, **{finder: "BLOCK"})
+    _put(lane, "fake-verify", json.dumps("成立"))
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / _VERIFIER
+    cleanup = lane.cleanup_checkout
+
+    def interrupt_after_exit(target, slot, folder, **kwargs):
+        if slot == _VERIFIER:
+            raise KeyboardInterrupt
+        return cleanup(target, slot, folder, **kwargs)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(lane, "cleanup_checkout", interrupt_after_exit)
+        with pytest.raises(KeyboardInterrupt):
+            lane.review_pr(1810)
+    launches = _launches(lane)
+    pid = review._read(worker / "process.json")["pid"]
+    assert not any(row[0] == pid for row in review._ps_rows())
+    assert not (folder / "outcome.json").exists()
+    findings = review._read(worker / "receipt.json")["result"]["findings"]
+    assert [json.loads(f)["status"] for f in findings] == ["成立"]
+    (worker / "launch.json").unlink()
+    if lost == "finder":
+        shutil.rmtree(folder / finder)
+    elif lost == "finder-launch":
+        (folder / finder / "launch.json").unlink()
+    elif lost == "verifier-receipt":
+        (worker / "receipt.json").unlink()
+        for name in ("events.jsonl", "session.jsonl", "supervisor.json", "supervisor.lock", "supervisor.log"):
+            (worker / name).unlink(missing_ok=True)
+    if lost in ("finder", "finder-launch"):
+        (worker / "process.json").unlink()
+
+    def no_quota():
+        pytest.fail("已有核实器派发痕迹，不得检查发现者派发额度")
+
+    monkeypatch.setattr(lane, "admit_quota", no_quota)
+    result = lane.review_pr(1810)
+
+    assert _launches(lane) == launches and lane.gateway.sent == ["pending", "error"]
+    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+    assert review._read(folder / "outcome.json") == result
+    if lost in ("finder", "finder-launch"):
+        reason = "核实器派发与本轮发现不符"
+        assert result["reviews"][0]["reason"] == "核实器已派发但发现者派发记录缺失"
+    else:
+        reason = "核实器已派发但缺少 launch.json"
+        assert result["reviews"][0]["verdict"] == "BLOCK"
+    assert (result["verifier"]["verdict"], result["verifier"]["reason"]) == ("FAILED", reason)
+    if lost == "verifier-receipt":
+        assert review._read(worker / "receipt.json")["failure_reason"] == "SupervisorExitedWithoutReceipt"
+        assert review._read(worker / "checkout-cleanup.json")["state"] == "retained"
+    else:
+        assert not (lane.checkout_root / target.run_id / _VERIFIER).exists()
 
 
 @pytest.mark.parametrize("corrupt_launch", [False, True])
@@ -905,6 +985,41 @@ def test_sent_terminal_journals_require_manual_reconciliation_without_unambiguou
     assert _launches(lane) == launches and lane.gateway.sent == ["pending", "success"]
 
 
+@pytest.mark.parametrize("stale", [False, True])
+@pytest.mark.parametrize("remote", ["match", "missing", "conflict", "malformed"])
+def test_recorded_publication_is_never_replaced_when_journal_is_lost_or_conflicts(lane, stale, remote):
+    published = lane.review_pr(1810)
+    assert (published["verdict"], published["publication"]["state"]) == ("PASS", "success")
+    folder = _run_folder(lane, published)
+    path = folder / "outcome.json"
+    launches = _launches(lane)
+    if stale:
+        published.update(verdict="STALE", stale_from_verdict="PASS", reason="发布后漂移")
+    if remote == "conflict":
+        published["publication"]["state"] = "failure"
+        reason = "终态 journal 状态冲突"
+    else:
+        (folder / "effects" / "status-success.json").unlink()
+        reason = "终态 journal 缺失"
+    if remote == "missing":
+        lane.gateway.hide = True
+    if remote == "malformed":
+        published["publication"]["state"] = []
+    review._save(path, published)
+    (folder / review.MODELS[0] / "events.jsonl").unlink()
+
+    if remote == "match":
+        result = lane.review_pr(1810)
+        assert (result["verdict"], result["state"], result["publication"]) == (
+            "PASS", "success", published["publication"])
+        assert review._read(path) == result
+    else:
+        with pytest.raises(EffectPending, match=reason):
+            lane.review_pr(1810)
+        assert review._read(path) == published
+    assert _launches(lane) == launches and lane.gateway.sent == ["pending", "success"]
+
+
 def test_unexpected_verifier_exception_publishes_terminal_error(lane, monkeypatch):
     _important(lane)
     real = review.prepare_review
@@ -924,7 +1039,7 @@ def test_unexpected_verifier_exception_publishes_terminal_error(lane, monkeypatc
 
 
 @pytest.mark.parametrize("kind", ["directory", "fifo"])
-def test_supervisor_log_open_failure_never_leaves_a_launch_or_checkout(lane, kind):
+def test_malformed_supervisor_log_does_not_block_open_or_trigger_redispatch(lane, kind):
     _important(lane)
     target = lane.target(1810, 1)
     worker = lane.state_root / "runs" / target.key / _VERIFIER
@@ -941,16 +1056,19 @@ def test_supervisor_log_open_failure_never_leaves_a_launch_or_checkout(lane, kin
     previous = signal.signal(signal.SIGALRM, blocked)
     signal.setitimer(signal.ITIMER_REAL, 10)
     try:
-        result = lane.review_pr(1810)
+        with pytest.raises((OSError, IdentityError)):
+            with review._open_supervisor_log(worker):
+                pytest.fail("监督日志不是常规文件")
+        with pytest.raises(EffectPending, match="监督进程未见终态"):
+            lane.review_pr(1810)
         assert lane.target(1810, 2).registered_at_ns > target.registered_at_ns
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, previous)
-    assert (result["verdict"], result["state"], result["verifier"]["verdict"]) == ("FAILED", "error", "FAILED")
-    assert (worker / "prepare.json").exists() and not (worker / "launch.json").exists()
+    assert not (worker / "prepare.json").exists() and not (worker / "launch.json").exists()
     assert not (lane.checkout_root / target.run_id / _VERIFIER).exists()
-    assert review._read(worker.parent / "outcome.json") == result
-    assert lane.gateway.sent == ["pending", "error"] and sorted(_launches(lane)) == sorted(review.MODELS)
+    assert not (worker.parent / "outcome.json").exists()
+    assert lane.gateway.sent == ["pending"] and not (worker.parent.parent / "launches").exists()
 
 
 def _commit(source, message):

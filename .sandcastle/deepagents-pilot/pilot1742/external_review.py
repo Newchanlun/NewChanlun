@@ -73,6 +73,10 @@ MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
 VERIFIER_MODEL = "grok-4.7"
 POLICY = "external-pr-v2-verified"
 _EVIDENCE_FILES = ("launch.json", "receipt.json", "events.jsonl", "session.jsonl")
+_DISPATCH_MARKERS = (
+    "launch.json", "process.json", "receipt.json", "events.jsonl",
+    "session.jsonl", "supervisor.json", "supervisor.lock", "supervisor.log",
+)
 _TERMINAL_VERDICTS = {"success": "PASS", "failure": "BLOCK", "error": "FAILED"}
 CONTEXT = "deepagents/review"
 TOKEN_PERMISSIONS = {"metadata": "read", "contents": "read", "pull_requests": "read", "statuses": "write"}
@@ -107,6 +111,10 @@ ReviewRole = Literal["finder", "verifier"]
 
 def _verifier_slot() -> str:
     return f"verifier-{VERIFIER_MODEL}"
+
+
+def _worker_dispatched(worker: Path) -> bool:
+    return any((worker / name).exists() for name in _DISPATCH_MARKERS)
 
 
 def _sent_terminal_states(folder: Path) -> list[str]:
@@ -683,19 +691,48 @@ class StatusPublisher:
         if any(getattr(self.target, key) != value for key, value in current.items()):
             raise Stale("PR base、head 或目标已漂移")
 
-    def publish(self, state: str, reused_from: str | None = None) -> dict:
+    def _description(self, state: str, reused_from: str | None) -> str:
         target = self.target
         description = f"run={target.run_id} b={target.base_sha[:12]} h={target.head_sha[:12]} {state}"
         if reused_from:
             description += f" reuse={reused_from} p={target.patch_id[7:19]}"
-        def probe() -> dict | None:
-            latest = latest_status(self.gateway, target.head_sha)
-            if (latest and latest.get("state") == state and latest.get("description") == description
-                    and (latest.get("creator") or {}).get("login") == self.gateway.bot
-                    and (latest.get("creator") or {}).get("type") == "Bot"
-                    and latest.get("sha", target.head_sha) == target.head_sha):
-                return {"id": latest["id"], "sha": target.head_sha, "state": state, "description": description}
+        return description
+
+    def probe_published(self, state: str, reused_from: str | None = None) -> dict | None:
+        """只读核对冻结 head 上当前生效的本 run 状态。"""
+        sha = self.target.head_sha
+        description = self._description(state, reused_from)
+        latest = latest_status(self.gateway, sha)
+        # 状态列表本身按完整 SHA 查询；如果响应也带 SHA，必须一致。
+        if (latest and latest.get("state") == state and latest.get("description") == description
+                and (latest.get("creator") or {}).get("login") == self.gateway.bot
+                and (latest.get("creator") or {}).get("type") == "Bot" and latest.get("sha", sha) == sha):
+            return {"id": latest["id"], "sha": sha, "state": state, "description": description}
+        return None
+
+    def claim_terminal(self, saved: dict) -> dict | None:
+        """认领可能已经发送的终态；有发送证据但无法认领时，停止并等人工对账。"""
+        sent = _sent_terminal_states(self.folder)
+        if len(sent) > 1:
+            raise EffectPending(f"存在多个已发送终态 journal（{', '.join(sent)}），须人工对账，不发送新终态")
+        publication = saved.get("publication")
+        if not sent and publication is None:
             return None
+        state = publication.get("state") if isinstance(publication, dict) else None
+        reused_from = (saved.get("reused_from") or {}).get("run_id")
+        if sent:
+            if state not in (None, sent[0]):
+                raise EffectPending("outcome.publication 与终态 journal 状态冲突，须人工对账，不发送新终态")
+            return self.publish(sent[0], reused_from)
+        if isinstance(state, str) and state in _TERMINAL_VERDICTS:
+            matched = self.probe_published(state, reused_from)
+            if matched is not None:
+                return matched
+        raise EffectPending("outcome 已记录 publication 但终态 journal 缺失且远端未见对应终态，须人工对账，不发送新终态")
+
+    def publish(self, state: str, reused_from: str | None = None) -> dict:
+        target = self.target
+        description = self._description(state, reused_from)
         with head_status(self.locks, target.repository_id, target.head_sha) as ownership:
             self.check_current()
             journal = Journal(self.folder / "effects")
@@ -708,12 +745,12 @@ class StatusPublisher:
             if state == "pending" and (not owner or owner["run_id"] != target.run_id):
                 ownership.take(target.run_id, asdict(target))
             if journal.done(effect):
-                found = probe()
+                found = self.probe_published(state, reused_from)
                 if found is None:
                     raise EffectPending("该 run 的状态已被覆盖，不能复用旧 done 或重写")
                 result = found
             else:
-                result = journal.converge(effect, probe,
+                result = journal.converge(effect, lambda: self.probe_published(state, reused_from),
                     lambda: self.gateway.set_status(target.head_sha, CONTEXT, state, description),
                     idempotent=False, what={"target": asdict(target), "context": CONTEXT, "state": state})
             self.check_current()
@@ -857,9 +894,9 @@ class ExternalReview:
 
     @classmethod
     def _dispatched_unfinished(cls, folder: Path) -> list[str]:
-        """已派发（有 launch.json）却还没有回执的 reviewer。只做过 prepare、从未派发的不算。"""
+        """有派发痕迹却还没有回执的工蜂。只做过 prepare、从未派发的不算。"""
         return [m for m in cls._reviewers(folder)
-                if (folder / m / "launch.json").exists() and not (folder / m / "receipt.json").exists()]
+                if _worker_dispatched(folder / m) and not (folder / m / "receipt.json").exists()]
 
     def _settled(self, row: dict) -> bool:
         """可参与沿用判断的完结 run：顶层 outcome 存在，且所有已派发 reviewer 都有可读回执（证据完整）。
@@ -960,18 +997,12 @@ class ExternalReview:
                     or old.get("review_contract") != target.review_contract
                     or old.get("patch_id") != target.patch_id):
                 continue
-            old_folder = self.state_root / "runs" / ReviewTarget(**old).key
-            if ("verifier" not in saved or saved["verifier"] is not None
-                    or (old_folder / _verifier_slot() / "launch.json").exists()
-                    or normalize_graded_round(saved.get("graded_round"), "PASS")["verified"]):
+            old_target = ReviewTarget(**old)
+            old_folder = self.state_root / "runs" / old_target.key
+            if _worker_dispatched(old_folder / _verifier_slot()):
                 continue
-            recorded_digests = saved.get("worker_digests")
-            if not isinstance(recorded_digests, dict) or set(recorded_digests) != set(MODELS):
-                continue
-            try:
-                if self._worker_digests(old_folder, MODELS) != recorded_digests:
-                    continue
-            except (OSError, IdentityError):
+            verified = self._reverify_graded(old_target, old_folder, saved)
+            if verified is None or verified[:2] != ("PASS", "success"):
                 continue
             try:  # 不只信记录：按原 run 冻结的 SHA 重算补丁身份。
                 if patch_identity(self.source, old["merge_base_sha"], old["head_sha"]) != target.patch_id:
@@ -1279,17 +1310,14 @@ class ExternalReview:
         """outcome 已存在时：终态已发布的只对账（不重新判定、不改写）；尚未发布的按来源分别过门——
         真实双审重验工蜂证据和裁决后走 _publish_final；沿用结果重新做部署准入，并在 PR 锁内重读历史、确认来源未变，任何一项
         失效都不发布 success，记 STALE（原 outcome 另存为历史），由新 attempt 接手。"""
-        reused = saved.get("reused_from") or {}
-        sent = _sent_terminal_states(folder)
-        if len(sent) > 1:
-            raise EffectPending(f"存在多个已发送终态 journal（{', '.join(sent)}），须人工对账，不发送新终态")
-        if sent:
-            sent_state = sent[0]
-            # 终态以 journal 为准，不信 outcome 里可能缺失或损坏的 state。读回不符就继续待对账，不重发。
-            saved.update(publication=publisher.publish(sent_state, reused.get("run_id")),
+        publication = publisher.claim_terminal(saved)
+        if publication is not None:
+            sent_state = publication["state"]
+            saved.update(publication=publication,
                          verdict=_TERMINAL_VERDICTS[sent_state], state=sent_state)
             _save(folder / "outcome.json", saved)
             return saved
+        reused = saved.get("reused_from") or {}
         state = saved.get("state")
         if not reused:
             if target.policy_version == POLICY and not _graded_contract(target):
@@ -1343,21 +1371,22 @@ class ExternalReview:
         已有任何 worker 状态即为恢复，按原顺序串行：第一位 FAILED 后不再派发新的 reviewer，但已派发的照样收养到终态
         （否则会在另一位仍在运行时写出 outcome）；已有核实派发时只收养，不补派任何发现者。待对账立即上抛。"""
         self._stop.clear()  # 同一实例上次被中断后，恢复不能卡在旧的停止标志上
-        verifier_dispatched = (folder / _verifier_slot() / "launch.json").exists()
+        verifier_dispatched = _worker_dispatched(folder / _verifier_slot())
         if verifier_dispatched or any((folder / model).exists() for model in MODELS):
             outcomes: list[ReviewOutcome] = []
             for model in MODELS:
                 worker = folder / model
-                if not (worker / "launch.json").exists():
-                    if verifier_dispatched:
-                        outcomes.append(ReviewOutcome(model, "FAILED", None, "核实器已派发但发现者派发记录缺失"))
-                        continue
-                    if any(o.verdict == "FAILED" for o in outcomes):
-                        continue
+                if (not verifier_dispatched and not (worker / "launch.json").exists()
+                        and any(o.verdict == "FAILED" for o in outcomes)):
+                    continue
                 try:
                     if verifier_dispatched:
-                        self._settle_dispatched(target, model, folder)
-                        outcomes.append(self._validate_worker(target, model, worker))
+                        if _worker_dispatched(worker):
+                            self._settle_dispatched(target, model, folder)
+                        if (worker / "launch.json").exists():
+                            outcomes.append(self._validate_worker(target, model, worker))
+                        else:
+                            outcomes.append(ReviewOutcome(model, "FAILED", None, "核实器已派发但发现者派发记录缺失"))
                     else:
                         outcomes.append(self.run_review(target, model, folder))
                 except EffectPending:
@@ -1404,7 +1433,7 @@ class ExternalReview:
                 if target.policy_version == POLICY and not _graded_contract(target):
                     raise Stale("分级审查合同不符，不能继续执行")
                 worker = folder / _verifier_slot()
-                verifier_dispatched = (worker / "launch.json").exists()
+                verifier_dispatched = _worker_dispatched(worker)
                 reuse = self.reusable(target) if target.reuse_planned and not verifier_dispatched else None
                 if reuse is not None:
                     source, admission = reuse
@@ -1426,8 +1455,12 @@ class ExternalReview:
                     raise EffectPending("仍有已派发 reviewer 未到终态，不派核实器")
                 important = _important_for_verifier(outcomes)
                 verifier = None
-                if important:
-                    if not (worker / "launch.json").exists():
+                if verifier_dispatched and (not important or not (worker / "launch.json").exists()):
+                    self._settle_dispatched(target, _verifier_slot(), folder)
+                    reason = "核实器已派发但缺少 launch.json" if important else "核实器派发与本轮发现不符"
+                    verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, reason)
+                elif important:
+                    if not verifier_dispatched:
                         publisher.check_current()
                         if self._superseded_on_head(target):
                             raise Stale("同 head 已有更晚登记的 attempt，不再派发核实器")
@@ -1443,14 +1476,10 @@ class ExternalReview:
                                                              prompt=self._verifier_prompt(target, important))
                         else:
                             verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, str(error))
-                elif (worker / "launch.json").exists():
-                    self._settle_dispatched(target, _verifier_slot(), folder)
                 required_slots = _validated_slots(outcomes, verifier)
                 # 已校验过的回执后来消失属于证据丢失，不是工蜂仍在途。
                 if set(self._dispatched_unfinished(folder)) - required_slots:
                     raise EffectPending("仍有已派发 reviewer 未到终态，不汇总")
-                if verifier is None and (worker / "launch.json").exists():
-                    verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, "核实器派发与本轮发现不符")
                 verdict, state, decision, failure = _adjudicate_round(outcomes, verifier)
                 digests = None
                 try:
@@ -1482,7 +1511,7 @@ class ExternalReview:
                         if (worker / "prepare.json").exists():
                             if (worker / "receipt.json").exists():
                                 self.cleanup_checkout(target, slot, folder)
-                            elif not (worker / "launch.json").exists():
+                            elif not _worker_dispatched(worker):
                                 self.cleanup_checkout(target, slot, folder, preparing=True)
                     except Exception:
                         pass  # 无法确认可回收时保留现场，不覆盖结果或在途异常。
@@ -1532,7 +1561,7 @@ class ExternalReview:
                     return None
                 verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
                                                  prompt=self._verifier_prompt(target, important))
-            elif (worker / "launch.json").exists() or (worker / "receipt.json").exists():
+            elif _worker_dispatched(worker):
                 return None
             digests = self._worker_digests(folder, _validated_slots(outcomes, verifier))
             _verify_validated_digests(outcomes, verifier, digests)
@@ -1557,16 +1586,13 @@ class ExternalReview:
             _save(folder / "outcome.json", refused)
             return refused
 
-        sent = _sent_terminal_states(folder)
-        if len(sent) > 1:
-            raise EffectPending(f"存在多个已发送终态 journal（{', '.join(sent)}），须人工对账，不发送新终态")
         try:
             publisher.check_current()  # 精确 head、base、目标与 controller；认证仍坏会上抛 EffectPending
         except Stale as error:
             return refuse(str(error))
-        if sent:
-            sent_state = sent[0]
-            publication = publisher.publish(sent_state, (saved.get("reused_from") or {}).get("run_id"))
+        publication = publisher.claim_terminal(saved)
+        if publication is not None:
+            sent_state = publication["state"]
             history = f"outcome.stale-{time.time_ns()}.json"
             _save(folder / history, saved)
             result = {**saved, "run_id": target.run_id, "target": asdict(target),
