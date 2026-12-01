@@ -7534,6 +7534,39 @@ def test_round_trip_http_validates_explicit_model_field_type(monkeypatch):
             b'data: {"type":"response.incomplete","response":{"id":"r_t3","status":"incomplete","output":[{"id":"m1","type":"message","role":"assistant","status":"in_progress","content":[{"type":"output_text","text":"hello"}]}]}}\n\n',
             False,
         ),
+        # Sol P2 #1 (PR #2280 R181): unnamed empty/whitespace data: events (both closed and unclosed)
+        # must fail closed while blank separator lines and SSE comments stay allowed.
+        (
+            "blank_sep_and_comment_ok",
+            b'\n: keepalive\n\nid\nretry\ndata\n\n'
+            b'data: {"type":"response.completed","response":{"id":"r_e0","status":"completed"}}\n\n'
+            b'\n: tail\n\n',
+            True,
+        ),
+        (
+            "post_terminal_closed_empty_data_bad",
+            b'data: {"type":"response.completed","response":{"id":"r_e2","status":"completed"}}\n\n'
+            b'data:\n\n',
+            False,
+        ),
+        (
+            "post_terminal_closed_ws_data_bad",
+            b'data: {"type":"response.completed","response":{"id":"r_e3","status":"completed"}}\n\n'
+            b'data:   \n\n',
+            False,
+        ),
+        (
+            "post_terminal_unclosed_empty_data_bad",
+            b'data: {"type":"response.completed","response":{"id":"r_e4","status":"completed"}}\n\n'
+            b'data:\n',
+            False,
+        ),
+        (
+            "post_terminal_unclosed_ws_data_bad",
+            b'data: {"type":"response.completed","response":{"id":"r_e5","status":"completed"}}\n\n'
+            b'data:   \n',
+            False,
+        ),
     ):
         monkeypatch.setattr(preflight, "_open_http", lambda *a, _p=payload, **kw: _OneShotResp(_p))
         res_k = preflight._round_trip_http("https://proxy.invalid", KEY, "gpt-6.2-sol", f"preflight-r179-{case_name}", preflight.Deadline(5.0))

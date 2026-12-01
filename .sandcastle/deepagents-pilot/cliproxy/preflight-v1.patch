@@ -5365,10 +5365,10 @@ index 85ae6d6..69a1d19 100644
 +}
 diff --git a/internal/runtime/executor/codex_executor_preflight_test.go b/internal/runtime/executor/codex_executor_preflight_test.go
 new file mode 100644
-index 0000000..fc9ee47
+index 0000000..f8e9257
 --- /dev/null
 +++ b/internal/runtime/executor/codex_executor_preflight_test.go
-@@ -0,0 +1,1831 @@
+@@ -0,0 +1,1839 @@
 +package executor
 +
 +import (
@@ -6266,6 +6266,12 @@ index 0000000..fc9ee47
 +		}{
 +			{"review-a4444444-2222-4333-8444-555555555507", "019d0000-0000-7000-8000-555555555547", "event: response.failed\ndata:\n"},
 +			{"review-a4444444-2222-4333-8444-555555555508", "019d0000-0000-7000-8000-555555555548", "event: response.failed\n\n"},
++			// Sol P2 #1 (PR #2280 R181): unnamed empty/whitespace data: events (both closed and unclosed)
++			// after response.completed MUST taint and fail closed rather than be ignored as blank lines.
++			{"review-a4444444-2222-4333-8444-555555555509", "019d0000-0000-7000-8000-555555555549", "data:\n\n"},
++			{"review-a4444444-2222-4333-8444-555555555510", "019d0000-0000-7000-8000-555555555550", "data:   \n\n"},
++			{"review-a4444444-2222-4333-8444-555555555511", "019d0000-0000-7000-8000-555555555551", "data:\n"},
++			{"review-a4444444-2222-4333-8444-555555555512", "019d0000-0000-7000-8000-555555555552", "data:   \n"},
 +		} {
 +			root := filepath.Join(t.TempDir(), "receipts")
 +			launch := tc.launch
@@ -6310,6 +6316,8 @@ index 0000000..fc9ee47
 +			{"preflight-a4444444-2222-4333-8444-555555555501", "event: response.failed\n"},
 +			{"preflight-a4444444-2222-4333-8444-555555555502", "event: response.failed\ndata:\n"},
 +			{"preflight-a4444444-2222-4333-8444-555555555503", "event: response.failed\n\n"},
++			{"preflight-a4444444-2222-4333-8444-555555555504", "data:\n\n"},
++			{"preflight-a4444444-2222-4333-8444-555555555505", "data:\n"},
 +		} {
 +			root := filepath.Join(t.TempDir(), "receipts")
 +			sseTail := "data: " + `{"type":"response.completed","response":{"id":"resp_leg_tail","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}]}}` + "\n\n" + tc.tail
@@ -7201,7 +7209,7 @@ index 0000000..fc9ee47
 +	})
 +}
 diff --git a/internal/runtime/executor/codex_executor_stream.go b/internal/runtime/executor/codex_executor_stream.go
-index 6074124..e70e98f 100644
+index 6074124..0940407 100644
 --- a/internal/runtime/executor/codex_executor_stream.go
 +++ b/internal/runtime/executor/codex_executor_stream.go
 @@ -3,10 +3,12 @@ package executor
@@ -7249,7 +7257,7 @@ index 6074124..e70e98f 100644
  
  	var bufferedChunks [][]byte
  	var initialChunks [][]byte
-@@ -444,19 +455,515 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
+@@ -444,19 +455,512 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
  		}
  	}
  	go func() {
@@ -7340,9 +7348,6 @@ index 6074124..e70e98f 100644
 +					return !tailHasEv
 +				}
 +				joined := bytes.Trim(bytes.Join(tailData, []byte{'\n'}), " \t\r\n")
-+				if len(joined) == 0 {
-+					return !tailHasEv
-+				}
 +				return bytes.Equal(joined, []byte("[DONE]")) && !tailHasEv
 +			}
 +			for scanner.Scan() {
@@ -7597,7 +7602,7 @@ index 6074124..e70e98f 100644
 +						}
 +					} else if hasData {
 +						isDoneMarker := bytes.Equal(joined, []byte("[DONE]"))
-+						if strictReview && (hasEv || isDoneMarker) {
++						if strictReview && (hasEv || isDoneMarker || sawStrictTerminal) {
 +							if pc := preflightreceipt.From(ctx); pc != nil {
 +								if !pc.ValidateStrictEvent(evName, hasEv, joined) {
 +									pendingStrictTerminal = nil
@@ -7614,8 +7619,8 @@ index 6074124..e70e98f 100644
 +								}
 +							}
 +						}
-+						if hasEv || (isDoneMarker && !sawStrictTerminal) {
-+							// Named SSE event with empty data:/[DONE], or premature [DONE] before terminal completion.
++						if hasEv || (isDoneMarker && !sawStrictTerminal) || (!isDoneMarker && sawStrictTerminal) {
++							// Named empty data:/[DONE], premature [DONE], or any post-terminal blank data: event.
 +							pendingStrictTerminal = nil
 +							pendingStrictBytes = 0
 +							failPostTerminal()
@@ -7767,7 +7772,7 @@ index 6074124..e70e98f 100644
  				translatedLine = transformed
  			} else if bytes.HasPrefix(line, dataTag) {
  				data := bytes.TrimSpace(line[5:])
-@@ -546,11 +1053,110 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
+@@ -546,11 +1050,110 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
  				return
  			}
  			helps.RecordAPIResponseError(ctx, e.cfg, errScan)
@@ -7791,8 +7796,8 @@ index 6074124..e70e98f 100644
 +						pc.ValidateStrictEvent(sseEventName, sseHasEvent, joined)
 +					}
 +				}
-+				if (len(joined) > 0 && (!bytes.Equal(joined, []byte("[DONE]")) || !sawStrictTerminal)) || sseHasEvent {
-+					// Unclosed trailing non-[DONE] SSE event, premature [DONE], or named event at EOF.
++				if !bytes.Equal(joined, []byte("[DONE]")) || !sawStrictTerminal || sseHasEvent {
++					// Unclosed trailing empty or non-[DONE] SSE event, premature [DONE], or named event at EOF.
 +					failPostTerminal()
 +					return
 +				}
@@ -13004,10 +13009,10 @@ index 0000000..b35ec5c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..f8e91ea 100644
+index e69de29..89d2406 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,20401 @@
+@@ -0,0 +1,20432 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -18163,7 +18168,10 @@ index e69de29..f8e91ea 100644
 +	}
 +	trimmed := trimJSONSpace(rawEventJSON)
 +	if len(trimmed) == 0 {
-+		if hasEvName {
++		c.mu.Lock()
++		postTerminal := c.producer.sawCompleted || c.producer.sawFailure
++		c.mu.Unlock()
++		if hasEvName || postTerminal {
 +			c.taintStreamAnomaly()
 +			return false
 +		}
@@ -24004,7 +24012,10 @@ index e69de29..f8e91ea 100644
 +		return
 +	}
 +	if len(joined) == 0 {
-+		if hasEvName {
++		c.mu.Lock()
++		postTerminal := c.consumer.sawCompleted || c.consumer.sawFailure || c.observedCompleted
++		c.mu.Unlock()
++		if hasEvName || postTerminal {
 +			c.taintStreamAnomaly()
 +		}
 +		return
@@ -26450,70 +26461,91 @@ index e69de29..f8e91ea 100644
 +	return hasProducer
 +}
 +
-+func verifySealedDiskReceiptInRoot(rootLease *lockedRootLease, dir, root, launch, session, expectedSHA string, expectDirDev, expectDirIno uint64, checkDirID bool, wantPinFD bool, now time.Time) (SealStatus, string, uint64, uint64, bool, *os.File) {
++// sealNowFn is nil in production so seal confirmation always reads time.Now(); unit tests in
++// package preflightreceipt may assign it temporarily to exercise wall-clock rollback deterministically.
++var sealNowFn func() time.Time
++
++func sealNow() time.Time {
++	if fn := sealNowFn; fn != nil {
++		return fn()
++	}
++	return time.Now()
++}
++
++func confirmSealOKTime(digest string, minValidNowNS int64) (SealStatus, string) {
++	if !isSHA256Hex(digest) || sealNow().UnixNano() < minValidNowNS {
++		return SealUnavailable, ""
++	}
++	return SealOK, digest
++}
++
++func verifySealedDiskReceiptInRoot(rootLease *lockedRootLease, dir, root, launch, session, expectedSHA string, expectDirDev, expectDirIno uint64, checkDirID bool, wantPinFD bool, now time.Time) (SealStatus, string, uint64, uint64, bool, *os.File, int64) {
 +	if rootLease == nil || rootLease.dir == nil || rootLease.lock == nil {
-+		return SealUnavailable, "", 0, 0, false, nil
++		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	rootHandle := rootLease.dir
 +	subRoot, subFI, err := openVerifiedSubdir(rootHandle, launch)
 +	if err != nil {
 +		if errors.Is(err, os.ErrNotExist) {
-+			return SealRejected, "", 0, 0, false, nil
++			return SealRejected, "", 0, 0, false, nil, 0
 +		}
-+		return SealUnavailable, "", 0, 0, false, nil
++		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	defer subRoot.Close()
 +	subDev, subIno, hasSubID := statDevIno(subFI)
 +	if checkDirID && (!hasSubID || subDev != expectDirDev || subIno != expectDirIno) {
-+		return SealUnavailable, "", 0, 0, false, nil
++		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	diskEntry, onDisk, err := loadReviewEntryFromSubRoot(subRoot, subFI.ModTime(), dir, launch, session, now)
 +	if err != nil {
-+		return SealUnavailable, "", 0, 0, false, nil
++		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	if !onDisk || diskEntry == nil || !diskEntry.sealed || diskEntry.tainted || diskEntry.session != session {
-+		return SealRejected, "", 0, 0, false, nil
++		return SealRejected, "", 0, 0, false, nil, 0
 +	}
 +	if !isSHA256Hex(diskEntry.sealedReceiptSHA) {
-+		return SealUnavailable, "", 0, 0, false, nil
++		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	savedDigest, ok := readVerifiedSealDigestFromRoot(subRoot)
 +	if !ok || diskEntry.sealedReceiptSHA != savedDigest {
-+		return SealRejected, "", 0, 0, false, nil
++		return SealRejected, "", 0, 0, false, nil, 0
 +	}
 +	if expectedSHA != "" && savedDigest != expectedSHA {
-+		return SealRejected, "", 0, 0, false, nil
++		return SealRejected, "", 0, 0, false, nil, 0
 +	}
 +	// Enforce exact sealed directory shape shared with first seal and inspectProducerReceiptSubdir:
 +	// reject contradictory seal.pending.json, invalid/mismatched producer.json, or unexpected extra files before confirming SealOK.
 +	if !verifyReviewDirAllowedEntries(subRoot, launch, diskEntry.started, true) {
-+		return SealRejected, "", 0, 0, false, nil
++		return SealRejected, "", 0, 0, false, nil, 0
 +	}
 +	// Always confirm launch, root, and pinned root-parent fsyncs plus active root/launch inode binding
 +	// before returning SealOK (never skip fsync via in-memory flags on repeat SealReview calls).
 +	if syncSealAncestorsForSubRoot(rootLease, subRoot, launch, dir, root, subDev, subIno, hasSubID) != nil {
-+		return SealUnavailable, "", 0, 0, false, nil
++		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	// Never confirm SealOK while wall clock is behind finished_ns or sealed_at_ns (clock rollback),
 +	// because formal receipt consumers require finished_ns <= sealed_at_ns <= now_ns.
-+	confirmNowNS := time.Now().UnixNano()
-+	if confirmNowNS < diskEntry.finished || confirmNowNS < diskEntry.sealedAt {
-+		return SealUnavailable, "", 0, 0, false, nil
++	minValidNowNS := diskEntry.finished
++	if diskEntry.sealedAt > minValidNowNS {
++		minValidNowNS = diskEntry.sealedAt
++	}
++	if sealNow().UnixNano() < minValidNowNS {
++		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	var pinFD *os.File
 +	if wantPinFD {
 +		pfd, pDev, pIno, hasPID, pinErr := openBudgetedPinnedDirFD(subRoot)
 +		if pinErr != nil || (hasPID && hasSubID && (pDev != subDev || pIno != subIno)) {
 +			closeBudgetedPinnedDirFD(pfd)
-+			return SealUnavailable, "", 0, 0, false, nil
++			return SealUnavailable, "", 0, 0, false, nil, 0
 +		}
 +		pinFD = pfd
 +	}
-+	if recheckNowNS := time.Now().UnixNano(); recheckNowNS < diskEntry.finished || recheckNowNS < diskEntry.sealedAt {
++	if sealNow().UnixNano() < minValidNowNS {
 +		closeBudgetedPinnedDirFD(pinFD)
-+		return SealUnavailable, "", 0, 0, false, nil
++		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
-+	return SealOK, savedDigest, subDev, subIno, hasSubID, pinFD
++	return SealOK, savedDigest, subDev, subIno, hasSubID, pinFD, minValidNowNS
 +}
 +
 +func reclaimExpiredReviewBindingsForSeal(rootLease *lockedRootLease, root, excludeLaunch string, needSlot, needFD bool) (int, int) {
@@ -26893,7 +26925,7 @@ index e69de29..f8e91ea 100644
 +				entry.mu.Unlock()
 +				return SealUnavailable, ""
 +			}
-+			st, digest, subDev, subIno, hasSubID, pinFD := verifySealedDiskReceiptInRoot(rootLease, entry.directory, root, launch, session, entry.sealedReceiptSHA, entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID, wantPinFD, now)
++			st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRoot(rootLease, entry.directory, root, launch, session, entry.sealedReceiptSHA, entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID, wantPinFD, now)
 +			if st != SealOK {
 +				closeBudgetedPinnedDirFD(pinFD)
 +				entry.mu.Unlock()
@@ -26945,7 +26977,7 @@ index e69de29..f8e91ea 100644
 +			if !recorded {
 +				return SealUnavailable, ""
 +			}
-+			return SealOK, digest
++			return confirmSealOKTime(digest, minValidNowNS)
 +		}
 +		if entry.sealing || entry.inFlight > 0 {
 +			reviewMu.Unlock()
@@ -27022,7 +27054,7 @@ index e69de29..f8e91ea 100644
 +				finishSeal(true)
 +				return SealUnavailable, ""
 +			}
-+			st, digest, subDev, subIno, hasSubID, pinFD := verifySealedDiskReceiptInRoot(rootLease, entry.directory, root, launch, session, expectedSHA, entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID, entry.boundDirFD == nil, now)
++			st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRoot(rootLease, entry.directory, root, launch, session, expectedSHA, entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID, entry.boundDirFD == nil, now)
 +			if st != SealOK {
 +				closeBudgetedPinnedDirFD(pinFD)
 +				entry.mu.Unlock()
@@ -27074,7 +27106,7 @@ index e69de29..f8e91ea 100644
 +			if !recorded {
 +				return SealUnavailable, ""
 +			}
-+			return SealOK, digest
++			return confirmSealOKTime(digest, minValidNowNS)
 +		}
 +		if overflowed {
 +			entry.mu.Unlock()
@@ -27231,7 +27263,10 @@ index e69de29..f8e91ea 100644
 +		}
 +		entry.sealSynced = true
 +		digest := entry.sealedReceiptSHA
-+		sealedAtNS := entry.sealedAt
++		minValidNowNS := entry.finished
++		if entry.sealedAt > minValidNowNS {
++			minValidNowNS = entry.sealedAt
++		}
 +		sRootDev, sRootIno := entry.sealedRootDev, entry.sealedRootIno
 +		sDirDev, sDirIno, sHasID := entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID
 +		pinFD := entry.boundDirFD
@@ -27270,10 +27305,10 @@ index e69de29..f8e91ea 100644
 +		entry.sealedFlag = true
 +		reviewMu.Unlock()
 +		closeBudgetedPinnedDirFD(extraFD)
-+		if !isSHA256Hex(digest) || !recorded || time.Now().UnixNano() < sealedAtNS {
++		if !recorded {
 +			return SealUnavailable, ""
 +		}
-+		return SealOK, digest
++		return confirmSealOKTime(digest, minValidNowNS)
 +	}
 +	binding, hasBinding := sealedBindings[key]
 +	if hasBinding {
@@ -27289,7 +27324,7 @@ index e69de29..f8e91ea 100644
 +			reclaimedForSeal = true
 +			reclaimExpiredReviewBindingsForSeal(rootLease, root, launch, false, true)
 +		}
-+		st, digest, subDev, subIno, hasSubID, pinFD := verifySealedDiskReceiptInRoot(rootLease, dir, root, launch, session, binding.receiptSHA, binding.dirDev, binding.dirIno, binding.hasDirID, binding.dirFD == nil, now)
++		st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRoot(rootLease, dir, root, launch, session, binding.receiptSHA, binding.dirDev, binding.dirIno, binding.hasDirID, binding.dirFD == nil, now)
 +		if st != SealOK {
 +			closeBudgetedPinnedDirFD(pinFD)
 +			return st, ""
@@ -27320,7 +27355,7 @@ index e69de29..f8e91ea 100644
 +		if !recorded {
 +			return SealUnavailable, ""
 +		}
-+		return SealOK, digest
++		return confirmSealOKTime(digest, minValidNowNS)
 +	}
 +	reservedSlot, slotOK := reserveSealedBindingSlotLocked(key)
 +	if !slotOK {
@@ -27350,7 +27385,7 @@ index e69de29..f8e91ea 100644
 +	}
 +
 +	dir := filepath.Join(root, launch)
-+	st, digest, subDev, subIno, hasSubID, pinFD := verifySealedDiskReceiptInRoot(rootLease, dir, root, launch, session, "", 0, 0, false, true, now)
++	st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRoot(rootLease, dir, root, launch, session, "", 0, 0, false, true, now)
 +	if st == SealOK {
 +		reviewMu.Lock()
 +		if reviewLedger[key] != nil {
@@ -27396,6 +27431,7 @@ index e69de29..f8e91ea 100644
 +		if !recorded {
 +			return SealUnavailable, ""
 +		}
++		return confirmSealOKTime(digest, minValidNowNS)
 +	} else if pinFD != nil {
 +		closeBudgetedPinnedDirFD(pinFD)
 +	}
@@ -33410,10 +33446,10 @@ index e69de29..f8e91ea 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..2428f28 100644
+index e69de29..d96215b 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,27234 @@
+@@ -0,0 +1,27360 @@
 +package preflightreceipt
 +
 +import (
@@ -60647,6 +60683,132 @@ index e69de29..2428f28 100644
 +			t.Fatalf("case %s: untainted=%v, want %v", tc.suffix, got, tc.wantOK)
 +		}
 +	}
++}
++
++func TestR219EmptyDataEventsAndRepeatColdStartSealClockRollback(t *testing.T) {
++	// Sol P2 #1 (PR #2280 R181): unnamed empty/whitespace data: events MUST be rejected on both
++	// producer ValidateStrictEvent and consumer ObserveStreamChunk (closed and unclosed), while
++	// blank separator lines and SSE comments remain valid.
++	root := filepath.Join(t.TempDir(), "receipts-r219")
++	completedPayload := "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_r219\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\n\n"
++	runStream := func(suffix, stream string) SealStatus {
++		launch := "review-e2190001-2222-4333-8444-55555555" + suffix
++		session := "11111111-2222-4333-8444-55555555" + suffix
++		ctx, col, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", suffix, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", suffix, err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do %s: %v", suffix, err)
++		}
++		_, _ = io.Copy(io.Discard, resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, []byte(stream))
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++		return SealReview(root, launch, session)
++	}
++	if st := runStream("2191", "\n: keepalive\n\nid\nretry\ndata\n\n"+completedPayload+"\n: tail\n\n"); st != SealOK {
++		t.Fatalf("blank separator, comments, and pre-terminal bare data = %v, want SealOK", st)
++	}
++	for idx, badStream := range []string{
++		completedPayload + "data:\n\n",
++		completedPayload + "data:   \n\n",
++		completedPayload + "data:\n",
++		completedPayload + "data:   \n",
++	} {
++		if st := runStream(fmt.Sprintf("219%d", 2+idx), badStream); st == SealOK {
++			t.Fatalf("malformed empty data stream #%d unexpectedly sealed OK", idx)
++		}
++	}
++
++	// Sol P2 #2 (PR #2280 R181): wall-clock rollback occurring AFTER verifySealedDiskReceiptInRoot
++	// (e.g. while waiting on reviewMu) MUST still return retryable SealUnavailable on repeat-seal
++	// (entry.sealedFlag, sealedBindings) and cold-start reload paths, then SealOK once clock catches up.
++	launchClk := "review-e2190002-2222-4333-8444-555555550001"
++	sessionClk := "11111111-2222-4333-8444-555555552199"
++	ctx, col, err := BeginReview(context.Background(), root, launchClk, sessionClk, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++	if err != nil {
++		t.Fatal(err)
++	}
++	cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(_ *http.Request) (*http.Response, error) {
++		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/event-stream"}}, Body: io.NopCloser(strings.NewReader("")), TLS: verifiedTLSState("chatgpt.com")}, nil
++	})})
++	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	resp, err := cl.Do(req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	_, _ = io.Copy(io.Discard, resp.Body)
++	_ = resp.Body.Close()
++	observeStrictSSEForTest(col, []byte(completedPayload))
++	ex.End()
++	col.Complete(true)
++	col.HandlerDone(true)
++
++	stFirst, wantDigest := SealReviewWithDigest(root, launchClk, sessionClk)
++	if stFirst != SealOK || !isSHA256Hex(wantDigest) {
++		t.Fatalf("initial SealReviewWithDigest = (%v, %q), want (SealOK, 64-hex)", stFirst, wantDigest)
++	}
++
++	// Simulate rollback right on the 3rd sealNow() read (final confirmSealOKTime after verifySealedDiskReceiptInRoot).
++	withLateRollback := func(label string) {
++		calls := 0
++		sealNowFn = func() time.Time {
++			calls++
++			if calls >= 3 {
++				return time.Now().Add(-30 * time.Second)
++			}
++			return time.Now()
++		}
++		st, sha := SealReviewWithDigest(root, launchClk, sessionClk)
++		sealNowFn = nil
++		if st != SealUnavailable || sha != "" {
++			t.Fatalf("%s with post-verify clock rollback = (%v, %q) after %d sealNow calls, want (SealUnavailable, \"\")", label, st, sha, calls)
++		}
++		if calls < 3 {
++			t.Fatalf("%s expected at least 3 sealNow calls, got %d", label, calls)
++		}
++		stOK, shaOK := SealReviewWithDigest(root, launchClk, sessionClk)
++		if stOK != SealOK || shaOK != wantDigest {
++			t.Fatalf("%s after clock recovery = (%v, %q), want (SealOK, %q)", label, stOK, shaOK, wantDigest)
++		}
++	}
++	defer func() { sealNowFn = nil }()
++
++	// Path A: repeat seal via entry.sealedFlag in reviewLedger.
++	withLateRollback("repeat_sealedFlag")
++
++	// Path B: repeat seal via sealedBindings (entry evicted from reviewLedger).
++	key := filepath.Clean(root) + "\x00" + launchClk
++	reviewMu.Lock()
++	delete(reviewLedger, key)
++	reviewMu.Unlock()
++	withLateRollback("repeat_sealedBindings")
++
++	// Path C: cold-start reload from disk (both reviewLedger and sealedBindings evicted).
++	reviewMu.Lock()
++	delete(reviewLedger, key)
++	if b, ok := sealedBindings[key]; ok {
++		closeBudgetedPinnedDirFD(b.dirFD)
++		delete(sealedBindings, key)
++	}
++	reviewMu.Unlock()
++	withLateRollback("cold_start_reload")
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644

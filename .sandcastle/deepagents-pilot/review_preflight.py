@@ -3383,14 +3383,14 @@ def _round_trip_http(
                                     detail = "SSE 存在提前或带事件名的 [DONE]"
                                     break
                                 continue
+                            if terminal is not None:
+                                detail = "终态事件后出现多余数据事件"
+                                break
                             if not joined:
                                 if ev_name is not None:
                                     detail = "SSE 存在空数据事件"
                                     break
                                 continue
-                            if terminal is not None:
-                                detail = "终态事件后出现多余数据事件"
-                                break
                             if not joined.startswith("{"):
                                 detail = "SSE 存在非 JSON 对象数据事件"
                                 break
@@ -5767,7 +5767,7 @@ def _round_trip_http(
                 event_name = None
             if data_lines:
                 trailing = "\n".join(data_lines).strip(" \t\r\n")
-                if (trailing and (trailing != "[DONE]" or terminal is None)) or event_name is not None:
+                if trailing != "[DONE]" or terminal is None or event_name is not None:
                     detail = "流尾存在未闭合 SSE 事件"
             elif event_name is not None:
                 detail = "流尾存在未闭合 SSE 事件头"
