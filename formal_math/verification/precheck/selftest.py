@@ -1616,21 +1616,28 @@ class _ProbeCtx:
         _probe_emit("START", self.pid, "")
         return self
     def __exit__(self, exc_type, exc, tb):
-        try:
-            if exc_type is None:
-                _probe_emit("PASS", self.pid, "")
-                return False
-            if issubclass(exc_type, (KeyboardInterrupt, SystemExit)) or exc_type.__name__ == "CancelledBySignal":
-                return False
+        if exc_type is not None and (issubclass(exc_type, (KeyboardInterrupt, SystemExit)) or exc_type.__name__ == "CancelledBySignal"):
+            m["cleanup_active_procs"]()
+            return False
+        status, detail = "PASS", ""
+        if exc_type is not None:
             if issubclass(exc_type, (_ProbeTimeout, subprocess.TimeoutExpired)):
-                _probe_emit("TIMEOUT", self.pid, f"{exc_type.__name__}: {exc}")
-                return True
-            _probe_emit("FAIL", self.pid, f"{exc_type.__name__}: {exc}")
-            return True
-        finally:
+                status = "TIMEOUT"
+            else:
+                status = "FAIL"
+            detail = f"{exc_type.__name__}: {exc}"
+        try:
             m["cleanup_active_procs"]()
             if self.reset is not None:
                 self.reset()
+        except BaseException as cexc:
+            if isinstance(cexc, (KeyboardInterrupt, SystemExit)) or cexc.__class__.__name__ == "CancelledBySignal":
+                raise
+            if status == "PASS":
+                status = "FAIL"
+                detail = f"cleanup {type(cexc).__name__}: {cexc}"
+        _probe_emit(status, self.pid, detail)
+        return exc_type is not None
 m = runpy.run_path(sys.argv[1])
 g = m["lookup_ref"].__globals__
 for _s in g["CANCEL_SIGNALS"]:
@@ -2201,6 +2208,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         with _ProbeCtx('09d_dstate_wait_bound', _reset_pg):
             # 9d) kill_process_group must bound proc.wait() with KILL_WAIT_TIMEOUT_SEC (D-state uninterruptible I/O) and restore sigmask.
             orig_kill_wait = g["KILL_WAIT_TIMEOUT_SEC"]
+            orig_waitid_09d = g["os"].waitid
             g["KILL_WAIT_TIMEOUT_SEC"] = 0.15
             try:
                 class FakeDStateProc:
@@ -2216,12 +2224,14 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                             raise AssertionError("kill_process_group called unbounded proc.wait()")
                         raise subprocess.TimeoutExpired(["fake"], timeout)
                 fake_d = FakeDStateProc()
+                g["os"].waitid = lambda idtype, pid, opts: None if pid == fake_d.pid else orig_waitid_09d(idtype, pid, opts)
                 g["ACTIVE_PROCS"].add(fake_d)
                 m["kill_process_group"](fake_d)
                 assert fake_d.seen_timeout == 0.15, f"unexpected kill_process_group wait timeout: {fake_d.seen_timeout}"
                 assert fake_d not in g["ACTIVE_PROCS"], "fake_d remained in ACTIVE_PROCS after bounded wait"
                 assert signal.SIGTERM not in signal.pthread_sigmask(signal.SIG_BLOCK, set()), "SIGTERM remained blocked"
             finally:
+                g["os"].waitid = orig_waitid_09d
                 g["ACTIVE_PROCS"].discard(fake_d)
                 g["KILL_WAIT_TIMEOUT_SEC"] = orig_kill_wait
 
@@ -2663,6 +2673,19 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    assert not killpg_calls, f'CatFileStream.close() invoked killpg after ECHILD ownership loss: {killpg_calls!r}'\\n"
                 "    rem_procs = list(g['ACTIVE_PROCS'])\\n"
                 "    assert not rem_procs, f'ACTIVE_PROCS leaked after ECHILD: {rem_procs!r}'\\n"
+                "    class FakeLostProc:\\n"
+                "        pid = 88888888\\n"
+                "        returncode = None\\n"
+                "        def kill(self): killpg_calls.append(('kill', self.pid))\\n"
+                "        def wait(self, timeout=None): return 0\\n"
+                "    lost_p = FakeLostProc()\\n"
+                "    g['ACTIVE_PROCS'].add(lost_p)\\n"
+                "    m['kill_process_group'](lost_p)\\n"
+                "    assert not killpg_calls, f'kill_process_group signaled unowned PID after waitid ECHILD: {killpg_calls!r}'\\n"
+                "    assert lost_p not in g['ACTIVE_PROCS'], 'lost_p remained in ACTIVE_PROCS'\\n"
+                "    g['os'].waitid = lambda *a, **kw: None\\n"
+                "    m['kill_process_group'](lost_p)\\n"
+                "    assert not killpg_calls, f'kill_process_group signaled already-discarded proc (R71): {killpg_calls!r}'\\n"
                 "finally:\\n"
                 "    g['os'].waitid = orig_waitid\\n"
                 "    g['os'].killpg = orig_killpg\\n"
@@ -3120,6 +3143,14 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             pass
     if got_case[0] == 124 and probe_started is not None and probe_started not in probe_done:
         probe_done[probe_started] = ("TIMEOUT", "外层组合探针超时(rc=124)")
+        results.append(("探针:runner", True, (0, b"", b"")))
+    elif got_case[0] == 124:
+        results.append(("探针:runner", False, (124, b"", "组合探针在首个子探针启动前或收尾阶段超时(rc=124)".encode("utf-8"))))
+    elif got_case[0] != 0:
+        detail = got_case[2] or ("组合探针异常退出 rc=%d" % got_case[0]).encode("utf-8")
+        results.append(("探针:runner", False, (125, got_case[1], detail)))
+    else:
+        results.append(("探针:runner", True, (0, b"", b"")))
     for _pid in probe_ids:
         _cname = "探针:" + _pid
         if _pid in probe_done:
@@ -3130,10 +3161,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 results.append((_cname, False, (124, b"", _dt.encode("utf-8"))))
             else:
                 results.append((_cname, False, (1, b"", _dt.encode("utf-8"))))
-        elif got_case[0] == 124:
-            results.append((_cname, False, (1, b"", "前置子探针超时未执行".encode("utf-8"))))
         else:
-            results.append((_cname, False, (got_case[0] if got_case[0] != 0 else 1, got_case[1], got_case[2])))
+            results.append((_cname, False, (125, b"", "子探针未执行".encode("utf-8"))))
     expect_green("R57 精确大小写松散引用 refs/heads/Release 正常放行",
                  run(script, [r, base, "refs/heads/Release", "proof/x"]), green)
     expect_green("R61 真实 Git：标准 refs/... 符号链接引用 refs/tags/SymValidRefs 正常放行",
@@ -3298,15 +3327,20 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     return results
 
 
-def evaluate_mutant_result(expected_cases, allowed_timeouts, failed_names, timeout_names):
-    """按预期目标用例与允许超时集合裁定弱化结果：任何无关或未声明的 rc=124 超时均单列为自测故障，绝不计为已检出。"""
+def evaluate_mutant_result(expected_cases, allowed_timeouts, failed_names, timeout_names,
+                           fault_names=(), skipped_names=()):
+    """按预期目标用例、允许超时、测试进程故障与未执行集合裁定弱化结果：异常退出、未执行或无关超时均单列为自测故障，绝不计为已检出。"""
     failed_set = set(failed_names)
-    timeout_set = set(timeout_names)
     allowed_set = set(allowed_timeouts)
+    skipped_set = set(skipped_names)
+    if fault_names:
+        return "FAULT", "测试进程异常退出：%s" % "、".join(fault_names)
     unexpected_timeouts = [t for t in timeout_names if t not in allowed_set]
     if unexpected_timeouts:
         return "FAULT", "无关或未声明用例超时：%s" % "、".join(unexpected_timeouts)
-    missed = [c for c in expected_cases if c not in failed_set]
+    if skipped_names and not any(t in allowed_set for t in timeout_names):
+        return "FAULT", "存在未执行探针：%s" % "、".join(skipped_names)
+    missed = [c for c in expected_cases if c not in failed_set or c in skipped_set]
     if missed:
         return "SURVIVED", "预期目标用例未失败：%s" % "、".join(missed)
     return "KILLED", "目标用例 %d/%d 已检出" % (len(expected_cases), len(expected_cases))
@@ -3328,6 +3362,11 @@ def _verify_mutant_evaluator():
         evaluate_mutant_result(("c1",), ("c1",), ["c1"], ["c1"])[0] == "KILLED",
         evaluate_mutant_result(("c1",), (), ["c2"], [])[0] == "SURVIVED",
         evaluate_mutant_result(("c1",), (), ["c1"], [])[0] == "KILLED",
+        evaluate_mutant_result(("c1",), (), ["c1"], [], fault_names=["探针:runner"])[0] == "FAULT",
+        evaluate_mutant_result(("c1",), (), [], ["探针:runner"], skipped_names=["c1"])[0] == "FAULT",
+        evaluate_mutant_result(("c1",), (), [], [], skipped_names=["c1"])[0] == "FAULT",
+        evaluate_mutant_result(("c1",), ("c1",), ["c1"], ["c1"], skipped_names=["c2"])[0] == "KILLED",
+        evaluate_mutant_result(("c2",), ("c1",), ["c1"], ["c1"], skipped_names=["c2"])[0] == "SURVIVED",
     ]
     return all(checks)
 
@@ -3367,7 +3406,7 @@ def expected_role(branch):
 
 
 def suite_detail(script, tmp, verbose, fixture=None):
-    """fixture 是 build() 的结果；返回 (用例总数, 失败用例名列表, 超时用例名列表, 全部用例名集合)。"""
+    """fixture 是 build() 的结果；返回 (用例总数, 实际失败用例名列表, 超时用例名列表, 异常进程故障列表, 未执行探针列表, 全部用例名集合)。"""
     repo, base, heads, parents = fixture or build(tmp)
     results = []
     for name, _, branch, approved, rc, want, *_ in CASES:
@@ -3382,21 +3421,24 @@ def suite_detail(script, tmp, verbose, fixture=None):
     results.append(("弱化目标用例名在基线套件中全部存在", not missing_refs,
                     None if not missing_refs else (1, b"", ("缺失目标用例：" + ", ".join(missing_refs)).encode("utf-8"))))
     all_names.add("弱化目标用例名在基线套件中全部存在")
-    failed_names = [name for name, ok, _ in results if not ok]
-    timeout_names = [name for name, _, got in results if got is not None and got[0] == 124]
+    fault_names = [name for name, ok, got in results if not ok and name == "探针:runner" and got is not None and got[0] == 125]
+    skipped_names = [name for name, ok, got in results if not ok and name != "探针:runner" and got is not None and got[0] == 125]
+    timeout_names = [name for name, ok, got in results if not ok and got is not None and got[0] == 124]
+    failed_names = [name for name, ok, got in results if not ok and not (got is not None and got[0] == 125)]
     if verbose:
         for name, ok, got in results:
             if not ok:
-                tag = "TIMEOUT" if (got is not None and got[0] == 124) else "FAIL"
-                out("%s %s: rc=%s\n%s%s" % (tag, name, got and got[0], got and got[1].decode("utf-8", "replace") or "",
+                rc_val = got and got[0]
+                tag = "TIMEOUT" if rc_val == 124 else ("FAULT" if (rc_val == 125 and name == "探针:runner") else ("SKIP" if rc_val == 125 else "FAIL"))
+                out("%s %s: rc=%s\n%s%s" % (tag, name, rc_val, got and got[1].decode("utf-8", "replace") or "",
                                              got and got[2].decode("utf-8", "replace") or ""))
-    return len(results), failed_names, timeout_names, all_names
+    return len(results), failed_names, timeout_names, fault_names, skipped_names, all_names
 
 
 def suite(script, tmp, verbose, fixture=None):
     """fixture 是 build() 的结果；夹具仓库对预检只读，--mutants 各轮复用同一份。"""
-    total, failed_names, _, _ = suite_detail(script, tmp, verbose, fixture=fixture)
-    return total, len(failed_names)
+    total, failed_names, _, fault_names, skipped_names, _ = suite_detail(script, tmp, verbose, fixture=fixture)
+    return total, len(failed_names) + len(fault_names) + len(skipped_names)
 
 
 HEAD_PART = "    new = normative(repo, head, red, TreeBudget(), with_shape=True, root=head_tree)\n"
@@ -4010,8 +4052,8 @@ MUTANTS = [
      ('探针:01_git_timeout',),
      ('探针:01_git_timeout',)),
     ('R63 超时或中止时只杀外层壳进程不清理进程组导致孙子进程残留',
-     '        if proc in ACTIVE_PROCS and proc.returncode is None:\n            try:\n                os.killpg(proc.pid, signal.SIGKILL)\n            except OSError:\n',
-     '        if proc in ACTIVE_PROCS and proc.returncode is None:\n            try:\n                proc.kill()\n            except OSError:\n',
+     '            if owned:\n                try:\n                    os.killpg(proc.pid, signal.SIGKILL)\n                except OSError:\n',
+     '            if owned:\n                try:\n                    proc.kill()\n                except OSError:\n',
      ('探针:01_git_timeout',),
      ()),
     ('R63 CatFileStream 读取等待未设超时上限',
@@ -4065,8 +4107,8 @@ MUTANTS = [
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2',),
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:13e_setitimer_pkill_fallback')),
     ('R67 kill_process_group 回收等待 proc.wait 未设超时上限导致不可中断 I/O 挂起',
-     '            try:\n                proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n            except (OSError, subprocess.TimeoutExpired):\n                pass\n',
-     '            try:\n                proc.wait()\n            except OSError:\n                pass\n',
+     '                try:\n                    proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n                except (OSError, subprocess.TimeoutExpired):\n                    pass\n',
+     '                try:\n                    proc.wait()\n                except OSError:\n                    pass\n',
      ('探针:09d_dstate_wait_bound',),
      ()),
     ('R67/R68 wait_and_cleanup_group 跳过未回收前进程组清理导致脱离管道的后台后代残留',
@@ -4122,6 +4164,11 @@ MUTANTS = [
     ('R71 kill_process_group 忽略 ACTIVE_PROCS 失权状态在 ECHILD 后仍调用 killpg',
      '        if proc in ACTIVE_PROCS and proc.returncode is None:\n',
      '        if proc.returncode is None:\n',
+     ('探针:13a_sigchld_echild',),
+     ()),
+    ('R79 kill_process_group 强杀前未以 waitid 核验归属导致失权 PID 复用后仍发 SIGKILL',
+     '            if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):\n                try:\n                    os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)\n                except OSError:\n                    owned = False\n',
+     '            owned = True\n',
      ('探针:13a_sigchld_echild',),
      ()),
     ('R72 常规文件打开去掉 O_NONBLOCK 与 fstat 导致 lstat 与 open 间替换为 FIFO 时阻塞',
@@ -4251,13 +4298,15 @@ def mutants(tmp):
         os.makedirs(os.path.dirname(script))
         with open(script, "w", encoding="utf-8") as f:
             f.write(source.replace(old, new) if old else source)
-        total, failed_names, timeout_names, _ = suite_detail(script, None, verbose=not old, fixture=fixture)
+        total, failed_names, timeout_names, fault_names, skipped_names, _ = suite_detail(script, None, verbose=not old, fixture=fixture)
         if not old:
-            base_ok = (not failed_names) and (not timeout_names)
-            out("MUTANT %s：%d 例中 %d 例失败、%d 例超时（应全过）\n" % (name, total, len(failed_names), len(timeout_names)))
+            base_ok = (not failed_names) and (not timeout_names) and (not fault_names) and (not skipped_names)
+            out("MUTANT %s：%d 例中 %d 例失败、%d 例超时、%d 例进程故障、%d 例未执行（应全过）\n" % (
+                name, total, len(failed_names), len(timeout_names), len(fault_names), len(skipped_names)))
             ok &= base_ok
             continue
-        verdict, detail = evaluate_mutant_result(expected_cases, allowed_timeouts, failed_names, timeout_names)
+        verdict, detail = evaluate_mutant_result(expected_cases, allowed_timeouts, failed_names, timeout_names,
+                                                 fault_names=fault_names, skipped_names=skipped_names)
         if verdict == "KILLED":
             out("MUTANT %s：%d 例中 %d 例失败，%s（无无关超时）\n" % (name, total, len(failed_names), detail))
         elif verdict == "FAULT":
