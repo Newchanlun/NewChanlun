@@ -27,6 +27,10 @@ with open(runs / "launches", "a") as log:
 per_model = runs / f"fake-mode-{launch['model']}"  # 按模型覆盖，造混合结论
 mode_file = per_model if (per_model.exists() or verifier) else runs / "fake-mode"
 mode, _, flag = (mode_file.read_text().strip() if mode_file.exists() else "VERIFIED" if verifier else "PASS").partition(":")
+if mode == "unbound-failure":
+    (folder / "receipt.tmp").write_text(json.dumps({"status": "failed", "failure_reason": "监督未绑定派发"}))
+    os.replace(folder / "receipt.tmp", folder / "receipt.json")
+    sys.exit(1)
 session = str(uuid.uuid4())
 if verifier and (runs / "fake-verifier-session").exists():
     model = (runs / "fake-verifier-session").read_text().strip()

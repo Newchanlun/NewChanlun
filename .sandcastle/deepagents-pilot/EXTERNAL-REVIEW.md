@@ -56,7 +56,7 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节` 和 `原本就有`。没有重要发现则直接 `PASS`；有则合并去重，交给 `grok-4.7` 核实，至少一条成立才 `BLOCK`。裁决要求各工蜂的 `container_id`、`session_id` 分别存在且互不相同。容器 ID 比较忽略大小写；一个 ID 是另一个 ID 的前缀时，按同一容器处理。发现者或核实器违反独立性要求时，整轮记 `FAILED` 并发布 `error`。策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
 
-只有未派核实器的双 PASS 才可沿用。控制器先核对原 `outcome.json` 的 `run_id` 和 `target` 与登记的 `target.json` 一致，再从该 run 重算双 PASS，复核容器和 session 的独立性，并核对原始证据与 `worker_digests` 一致。部署准入读取同一 run 目录中绑定冻结目标和模型槽位的回执，核对镜像和隔离合同。
+只有未派核实器的双 PASS 才可沿用。控制器先核对同补丁历史的实际目录与目标目录键一致，且仓库和 PR 号相同，否则重新双审，不回退到更早的 PASS。来源的 `outcome.json` 的 `run_id` 和 `target` 须与该目录登记的 `target.json` 一致，再从该目录重算双 PASS，复核容器和 session 的独立性，并核对原始证据与 `worker_digests` 一致。部署准入读取同一 run 目录中绑定冻结目标和模型槽位的回执，核对镜像和隔离合同。
 
 和两位 `MODELS` 发现者使用同一口径：控制器按 `domain.MODEL_FAMILY` 静态校验配置中请求派发的 `grok-4.7` 与两位发现者异家族。`external-review-worker.mts` 回执不记录代理的实际路由，当前 `review_preflight.py` 只探测两位发现者，尚未覆盖核实器。CLIProxyLocal 的上游路由映射属宿主受信边界，由部署负责人在启用前核实。核实器自动路由预检与代理封签回执留待后续切片（见 [#2280](https://github.com/Newchanlun/NewChanlun/pull/2280)）。
 
@@ -68,7 +68,7 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍在运行时，控制器继续等，不汇总、不发 `error`。确认进程退出后，若回执路径不存在，控制器补记失败；若路径存在但回执无效，则保留现场，由工蜂校验拒绝。
 
-卷和容器回收（`reap_review_volumes`）与 checkout 回收共用已绑定 PID 和身份核验。已登记派发后，没有可核验的已绑定 PID 就保留 checkout，不补删卷；只有终态回执是 `SupervisorNotStarted` 且 `process.json`、`supervisor.json` 均不存在时，才可按未启动回收 checkout。监督 PID 存活、身份冲突或监督状态不明时，保留容器与卷。
+卷和容器回收（`reap_review_volumes`）与 checkout 回收共用已绑定 PID 和身份核验。已登记派发后，没有可核验的已绑定 PID 就保留 checkout，不补删卷；只有终态回执是 `SupervisorNotStarted` 且 `process.json`、`supervisor.json` 均不存在时，才可按未启动回收 checkout。卷与容器回收须有有效的 `target.json`，目标目录键一致，且至少有一个已绑定的监督 PID、所有已绑定 PID 均已退出。仅剩 `launch.json` 时以 `supervisor_state_unknown` 保留；监督仍存活或身份冲突时也保留。
 
 `outcome.json` 的 `worker_digests` 绑定校验实际读取的 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 原始字节 SHA-256；校验与摘要读取只接受常规文件，并使用 `O_NOFOLLOW | O_NONBLOCK`。正常续跑时，当前策略合同不符则记 `STALE`，不派发新审，也不续发未发送的终态。续发、`STALE` 恢复和跨部署迁移均独立扫描 `status-{success,failure,error}` 三种终态 journal。只有一条为 `pending` 或 `done` 时，控制器只读认领，不覆盖远端状态。有多条发送记录、缺少对应的 `outcome.json`，或分级裁决与 journal 冲突时，转人工对账。
 
@@ -137,7 +137,7 @@ HOST 切换步骤：
 
 防护边界（威胁模型）：这道门防的是审查员没读补丁就给结论，包括零工具、只读无关文件、空输出、输出被丢掉或吞掉、同一条命令里别的段拼出伪造改动行这类无意或低成本的情形。它不是沙箱，不对抗刻意构造 shell 去骗过静态词法分析的审查员，例如 `GIT_PAGER` 在开了 PTY 时换掉输出；完整防御要在执行层隔离（审查容器只读 home、专用的补丁读取工具），记在 #1971。后续审查按这个边界判断：审查员顺手写出的命令就会碰到的漏洞是阻断；只有存心伪造才写得出的写法记进 #1971，不阻断本门禁的改动。这道门对看不懂的写法一律判未读取，不猜。这样的 run 不是 PASS，不会成为沿用来源；它若声称 BLOCK，仍按上面的沿用规则算作 BLOCK 证据、使同补丁不沿用，代价只是多审一次。全新派发时两位 reviewer 并发，各用自己的 worker 目录和 checkout，全部结束后汇总，任一 FAILED 即整轮 FAILED。恢复（任一 worker 已留下状态）时按原顺序串行：第一位 FAILED 后不再派发新的 reviewer，但已派发的照样收养到终态；待对账立即上抛。汇总时，只要还有已派发工蜂未到终态，就不写 `outcome.json`，转待对账。STALE 可能在 reviewer 仍在运行时写出，所以沿用判断不以 outcome 存在为完结。所有终态发布（新审汇总、中断续发、STALE 恢复）都过同一道门：PR 锁内确认同 head 没有更晚登记的 attempt；沿用结果续发前也过准入和裁决核对（见下文）；终态已发出或已发布（发布记录为 pending 或 done）的只对账：先读回远端，读到即认领，pending 读不到上抛待对账、不重发；若该 head 的状态已归更新的 run，对账会把本 run 记为 STALE（publication 保留），不重发。主控用 `reconcile` 核实为未生效（reconciled_not_applied）的，等同未发布，恢复时照常过上面的门。派发模型前也先查同 head 是否已有更晚登记的 attempt，有就记 STALE、不发 pending、不派模型。STALE 与否按出处判定：controller 身份不符或 PR 内容与冻结目标不符才是漂移；向 GitHub/App 读取 PR 时的任何失败（认证、token 刷新、安装、传输）都不判 STALE，上抛待对账。已记为 STALE 的 run（包括旧版本误记的），用同一 attempt 重跑即受管恢复，是否补发不看原因文案，只看重验：PR 与冻结目标一致、controller 未变、未被取代、全部回执重验且与原记录一致，才补发，不重跑模型，原 STALE 另存为历史。controller 身份始终是正在执行的代码所在仓库的 HEAD 且 .sandcastle 干净，不可由参数替换。新部署要认领或补发旧 controller 下的 STALE 终态，用显式的 `migrate-stale` 子命令：发布者（当前 controller）须干净并通过部署准入，outcome 的 `migrated` 同时记录原审查 controller 与当前发布者及其准入，不冒充旧 controller；迁移只用于审查合同未变的 run：policy 须与当前一致，target 记了合同的须与当前合同相同；未发送终态还须核对发现者实际派发的提示词（旧 controller 未记合同的也按此核对），任一不符就拒绝迁移、须新审。迁移出的结论不作为沿用来源。迁移在发布时中途失败（如 GitHub 401）可再次迁移，从原 STALE 记录重来；迁移被同 head 更晚的 attempt 取代时，磁盘结论回到 STALE。并发进行中控制器被中断（如 Ctrl-C）时，线程不再等回执，立即退出；已派发的 reviewer 之后按 launch 收养恢复，与串行时一致。PR base、head、目标或 controller 代码发生变化时记为 `STALE`，保留已完成的 reviews，旧 run 不把状态写到新 SHA。
 
-新 head 可以沿用旧 PASS，不调用模型。条件：同 PR 某个旧 head 的两位发现者均为 PASS、未派核实器且已发布 success；`patch_id`、`policy_version`、`review_contract`、`controller_code_head` 都相同；并且沿用前通过与正式派发同一组的部署准入（`external-review-worker.mts --admission-only`：controller 已提交且 head 相符、当前镜像和隔离合同有 accepted 记录），且原 run 两份回执的 `image_id` 和 `isolation_contract` 都与本次准入一致。并发合同：同一 PR 的登记（写 target.json）与沿用发布用同一把跨进程 PR 锁串行化；部署准入在锁外先做，锁内重读历史、确认来源仍是同一个 run 后才发布，所以发布时所依据的历史在读后不可能再出现同 PR 的新登记；历史变了就退回双审（补做总准入）。这时新 run 在新 head 上先写 pending 再写 success，描述带 `reuse=<原 run_id> p=<patch_id 前 12 位>`，`outcome.json` 的 `reused_from` 留原 run 的 SHA、patch_id、双审结论、原发布记录和本次准入。对未发送的沿用结果，控制器重做部署准入，并持 PR 锁重验原件。只有本地 run、目标、裁决、分级明细和来源记录均与重验结果一致，才用本次准入记录发布 `success`。不一致则将原 `outcome.json` 另存为 `outcome.reuse-invalidated-*.json`，把当前结果记为 `STALE`，不发布。
+新 head 可以沿用旧 PASS，不调用模型。条件：同 PR 某个旧 head 的两位发现者均为 PASS、未派核实器且已发布 success；`patch_id`、`policy_version`、`review_contract`、`controller_code_head` 都相同；并且沿用前通过与正式派发同一组的部署准入（`external-review-worker.mts --admission-only`：controller 已提交且 head 相符、当前镜像和隔离合同有 accepted 记录），且原 run 两份回执的 `image_id` 和 `isolation_contract` 都与本次准入一致。并发合同：同一 PR 的登记（写 target.json）与沿用发布用同一把跨进程 PR 锁串行化；部署准入在锁外先做，锁内重读历史、确认来源仍是同一个 run 后才发布，所以发布时所依据的历史在读后不可能再出现同 PR 的新登记；历史变了就退回双审（补做总准入）。这时新 run 在新 head 上先写 pending 再写 success，描述带 `reuse=<原 run_id> p=<patch_id 前 12 位>`，`outcome.json` 的 `reused_from` 留原 run 的 SHA、patch_id、双审结论、原发布记录和本次准入。对未发送的沿用结果，控制器重做部署准入，并持 PR 锁重验原件。本地结果通过 run 和冻结目标的归属核对后，只有裁决、分级明细和来源记录均与重验结果一致，才用本次准入记录发布 `success`。重验不一致则将原 `outcome.json` 另存为 `outcome.reuse-invalidated-*.json`，把当前结果记为 `STALE`，不发布。
 
 以下情况照常双审：当前 head 上已经有过别的 run（对同一 head 再发 attempt 就是要求重新独审）；补丁不同；原结论是 BLOCK、FAILED 或 STALE；本 run 已有任何 worker 状态（双审已经开始，只能恢复双审）；同一补丁的任何其他 run 尚未完结——完结指顶层 outcome 存在，并且所有有派发痕迹的工蜂都有可读回执；outcome 存在本身不算完结，它可能写于另一位 reviewer 仍在运行时（包括在途的显式重审、STALE）；作为沿用来源的 PASS run 也必须已完结；按登记时间从新到旧查同补丁 run。第一条真实重审是唯一候选。其状态、合同或证据不符时退回双审，不回退到更早的 PASS；同一补丁的任何 run 里任一 reviewer 留下过 BLOCK 证据——不看整轮结论，逐个读 outcome 的逐位结论、各 worker 的 receipt 结果，以及 events 里的最终消息（receipt 未能消费结果或汇总前中断时 BLOCK 只在这里；能解析成结果对象就按 status 与 summary 首行判定，说明里引用「VERDICT: BLOCK」不算，解析不了才按整段文本匹配），证据读不了（含 `_read` 的权限、属主、符号链接拒绝）按 BLOCK 处理，退回双审，不影响登记；历史 outcome 读不了（JSON 损坏、权限）时不沿用，登记与双审照常；以上判断中，补丁身份算不出的旧 run 一律按同补丁处理（没有 `patch_id` 的旧 run 先按其冻结 SHA 现场重算，`patch_id` 用 plumbing `git diff-tree`，不受本地 diff 配置影响）；policy、模型、提示词或 controller 有变；部署准入不通过，或任一回执的镜像或隔离合同摘要缺失或不符；找不到可重算补丁身份的原 run；原 run 本身就是沿用来的。
 
@@ -160,7 +160,7 @@ HOST 切换步骤：
 
 等待或回收 checkout 时，优先用 `launch.json` 绑定终态回执。若 `launch.json` 中非空的派发身份与回执冲突，控制器拒绝回执。派发身份字段缺失或无效时（例如内容为 `{}`），控制器改用 `process.json` 的非空 `launch_id` 或 `supervisor.json`。此时若存在 `supervisor.json`，它必须可读，`launch_id` 必须匹配回执，`model` 必须匹配槽位，且上述六个冻结目标字段必须全部匹配；否则拒绝回执。没有记录能绑定派发且未见活动监督时，控制器可用原回执结束等待，但不凭该回执回收 checkout。缺少有效的 `launch.json` 仍记 `FAILED`，原回执保留。
 
-控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中的 Node 监督进程 PID，两者可以不同。存在 `supervisor.json` 时，记录必须可读，Node PID 必须为正整数并绑定派发、槽位和全部六个冻结目标字段；不满足就不能仅凭启动器 PID 确认退出。没有有效终态回执时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。身份冲突或无法确认退出时，转人工对账，不补记回执、不发布 `error`。
+控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中的 Node 监督进程 PID，两者可以不同。存在 `supervisor.json` 时，记录必须可读，Node PID 必须为正整数并绑定派发、槽位和全部六个冻结目标字段；不满足就不能仅凭启动器 PID 确认退出。没有有效终态回执时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。身份冲突或无法确认退出时，转人工对账，不补记回执。回执无效且没有已绑定 PID 的槽位仍未完结：不派核实器、不写汇总，也不发布 `error`。
 
 确认退出且 `receipt.json` 不存在时，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。补记回执保存冻结目标、槽位 `model` 及已核对的 `launch_id`，下次续跑可识别该终态，即使原 PID 已被复用。回执或审阅日志的 JSON 嵌套过深时，控制器按无效证据处理。确认监督退出后，保留坏回执，整轮记 `FAILED` 并发布 `error`。
 
@@ -172,7 +172,7 @@ HOST 切换步骤：
 
 控制器通过已校验的 `effects` 目录句柄读取、原子写入或撤销状态 journal。`reconcile` 也通过该句柄列举记录。`effects` 必须是真实目录，归当前用户所有，且组和其他用户均不可写。目录不合格时，控制器抛出 `EffectPending`，不发送状态。
 
-读取 `effects/status-*.json` 时，控制器以非阻塞方式打开文件，只接受常规文件，并核对属主和权限。JSON 的 `state` 只接受 `pending`、`done` 或 `reconciled_not_applied`。遇到无效状态、损坏或嵌套过深的 JSON、FIFO 或符号链接时，控制器保留原文件，抛出 `EffectPending` 并等待人工对账，不重发。状态写请求结果不明时只读回认领，不自动重发。若终态 journal 记录该状态已发送，`graded_round` 不是 `null` 时必须是 JSON 对象，且其中的 `verdict` 须与 journal 对应的裁决一致。没有发送记录时，不论本地是否有 `publication`，认领本 run 的远端终态前都要核对本地已有的 `state`、有效裁决和 `graded_round.verdict`。当 `verdict` 为 `STALE` 时，有效裁决取 `stale_from_verdict`。冲突时保留原 `outcome.json` 和远端终态，转人工对账。
+读取 `effects/status-*.json` 时，控制器以非阻塞方式打开文件，只接受常规文件，并核对属主和权限。JSON 的 `state` 只接受 `pending`、`done` 或 `reconciled_not_applied`。遇到无效状态、损坏或嵌套过深的 JSON、FIFO 或符号链接时，控制器保留原文件，抛出 `EffectPending` 并等待人工对账，不重发。状态写请求结果不明时只读回认领，不自动重发。续跑或恢复先核对 `outcome.json` 的 `run_id` 与完整冻结 `target` 归属当前 run；不符时保留原记录，转人工对账。认领已发送终态时，不论依据是终态 journal、本地 `publication` 还是远端读回，都核对本地已有的 `state`、有效裁决和 `graded_round.verdict`；`graded_round` 非空时必须是 JSON 对象。当 `verdict` 为 `STALE` 时，有效裁决取 `stale_from_verdict`。冲突时保留原 `outcome.json` 和远端终态，转人工对账。
 
 仅当主控已经核实远端未生效，才登记该事实，再原样恢复：
 
@@ -216,7 +216,7 @@ HOST 切换步骤：
 本次 launch 起的卷和每个辅助容器（灌卷、改属主、df、快照）都带标签 `newchanlun.external-review.launch=<launch_id>`。删卷先删仍引用它的容器（Sandcastle 关容器时吞掉 rm 的错误，残留容器会让删卷一直报 in use），再删卷。三层回收：
 1. 监督的 finally：容器关闭后删卷，回执记 `volume` 和 `volume_removed`；删卷失败不改结论。
 2. 监督的退出钩子：收到 SIGTERM/SIGINT 时 Sandcastle 的 shutdown 钩子同步删容器后 `process.exit(1)`，finally 跑不到、回执也不写；退出钩子同步删卷。
-3. 宿主 reaper（`ExternalReview.reap_review_volumes`）：每位 reviewer 派发前按标签列出卷和容器，凡 launch_id 在本 state_root 登记过、监督进程（`--output-dir` 身份）已不在的，先 `rm -f` 容器再删卷；未登记的 launch_id 不碰。被 SIGKILL、OOM、Mac 或 Colima 重启打断的 launch 由它收。结果追加到 `external-review/volume-reaper.jsonl`；docker 不可用时只记 `skipped`，不挡派发。
+3. 宿主 reaper（`ExternalReview.reap_review_volumes`）：每位 reviewer 派发前按标签列出卷和容器，仅回收本 state_root 中目标与目录键一致、未见匹配 `--output-dir` 的监督进程且已确认全部已绑定 PID 退出的 launch：先 `rm -f` 容器再删卷。缺少目标或已绑定 PID 时保留现场；未登记的 launch_id 不碰。结果追加到 `external-review/volume-reaper.jsonl`；docker 不可用时只记 `skipped`，不挡派发。
 
 删卷之后还要 fstrim。VM 的数据盘是 macOS 系统盘上的稀疏文件，VM 里删卷只把块标成空闲，不 trim 宿主就收不回来，系统盘只会越用越少（11-09 实测一次 `fstrim` 回收 5.8 GiB，系统盘剩余从 22 GiB 回到 27 GiB）。上面第 1 层（监督 finally 删卷成功）和第 3 层（reaper 本轮至少删掉一个卷）之后各调一次 `pilot1742/vm_trim.py`：监督在回执落盘之后以 `python3 -I vm_trim.py <checkout_root>` 调用，结果写 `<model>/vm-trim.json`；reaper 直接调用，结果追加一行 `vm_trim` 到 `volume-reaper.jsonl`。第 2 层退出钩子是同步的，不 trim，留给下一次。checkout 补删不 trim。
 - 做法：`docker context show` 为 `colima` 或 `colima-<p>` 时跑 `colima --profile <p> ssh -- sudo -n fstrim -v /var/lib/docker`；别的 context 记 `skipped`。不用 `--privileged` 一次性容器挂 `/var/lib/docker` 去 trim：容器合同不许特权容器、不许挂 Docker 数据目录，审阅镜像也不保证带 `fstrim`；`colima ssh` 走宿主用户本来就有的 VM 登录，不经 Docker daemon。env 与 `docker_cli` 使用同一组 `DOCKER_ENV`：转发 `DOCKER_CONTEXT`，不传 `DOCKER_HOST`、`DOCKER_CONFIG`、TLS 覆盖及凭据，连的是同一个 context。

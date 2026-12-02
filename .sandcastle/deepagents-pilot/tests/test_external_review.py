@@ -54,7 +54,7 @@ class Gateway:
         self.rows, self.sent = [], []
         self.fault, self.hide, self.after_write = False, False, None
     def get_pr(self, number):
-        assert number == 1810
+        assert number == self.pr["number"]
         return copy.deepcopy(self.pr)
     def statuses(self, sha):
         if self.hide:
@@ -679,11 +679,12 @@ def test_reaper_removes_dead_launch_volume_and_containers_before_next_dispatch(l
     assert all(s["retained_volumes"] == 1 and s["live_volumes"] == 1 for s in summaries)
 
 
-def _dead_launch(lane, run):
+def _dead_launch(lane, attempt):
+    target = lane.target(1810, attempt)
     launch_id = str(uuid.uuid4())
-    worker = lane.state_root / "runs" / run / MODELS[0]
-    worker.mkdir(parents=True)
-    module._save(worker / "launch.json", {"launch_id": launch_id})
+    worker = lane.state_root / "runs" / target.key / MODELS[0]
+    module._save(worker / "launch.json", {"launch_id": launch_id, "model": worker.name})
+    module._save(worker / "process.json", {"pid": 2**22 + 7, "launch_id": launch_id})
     return launch_id, module.REVIEW_VOLUME_PREFIX + launch_id
 
 
@@ -697,6 +698,8 @@ def _dead_launch(lane, run):
     ("目标缺失", "supervisor_state_unknown"),
     ("目标 JSON 损坏", "supervisor_state_unknown"),
     ("目标字段不全", "supervisor_state_unknown"),
+    ("目标与目录键不符", "supervisor_state_unknown"),
+    ("只剩 launch 且 Node 无输出目录参数", "supervisor_state_unknown"),
     ("启动器 JSON 损坏且无监督记录", "supervisor_state_unknown"),
     ("仅登记派发且无绑定 PID", "supervisor_state_unknown"),
     ("派发 JSON 过深", "unknown_launch"),
@@ -738,6 +741,13 @@ def test_reaper_requires_bound_supervisor_exit(lane, monkeypatch, vm_trims, scen
         target_path.write_text("{")
     elif scenario == "目标字段不全":
         module._save(target_path, {"run_id": target.run_id})
+    elif scenario == "目标与目录键不符":
+        module._save(target_path, {**asdict(target), "attempt": 2})
+    elif scenario == "只剩 launch 且 Node 无输出目录参数":
+        target_path.unlink()
+        process.unlink()
+        supervisor_path.unlink()
+        rows.append((4200, 1, "S", "node 监督替身"))
     elif scenario == "启动器 JSON 损坏且无监督记录":
         supervisor_path.unlink()
         process.write_text("{")
@@ -774,7 +784,7 @@ def test_reaper_requires_bound_supervisor_exit(lane, monkeypatch, vm_trims, scen
 
 def test_reaper_trims_vm_only_after_removing_a_volume(lane, vm_trims):
     """#1986：本轮删掉了卷才 trim，trim 以 checkout_root 为节流根、结果记进 reaper 日志；没删卷不 trim。"""
-    dead, name = _dead_launch(lane, "dead-run")
+    dead, name = _dead_launch(lane, 1)
     unknown = str(uuid.uuid4())
     lane.docker = FakeDocker({name: dead, module.REVIEW_VOLUME_PREFIX + unknown: unknown}, {"c1": (dead, name)})
     entries = lane.reap_review_volumes()
@@ -783,7 +793,7 @@ def test_reaper_trims_vm_only_after_removing_a_volume(lane, vm_trims):
     # 再跑一轮：死卷已删，只剩未登记 launch 的卷（不碰）——没有删卷，不 trim。
     assert not any(e["action"] == "vm_trim" for e in lane.reap_review_volumes())
     # 卷删不掉（in use）也不 trim。
-    stuck, stuck_name = _dead_launch(lane, "stuck-run")
+    stuck, stuck_name = _dead_launch(lane, 2)
     lane.docker = FakeDocker({stuck_name: stuck}, volume_rm_stderr="volume is in use")
     assert not any(e["action"] == "vm_trim" for e in lane.reap_review_volumes())
     assert vm_trims == [lane.checkout_root]
@@ -793,12 +803,12 @@ def test_reaper_trims_vm_only_after_removing_a_volume(lane, vm_trims):
 
 def test_vm_trim_failure_never_blocks_dispatch_or_changes_verdict(lane):
     """trim 抛错只记日志；派发照常、结论不变。"""
-    dead, name = _dead_launch(lane, "dead-run")
+    dead, name = _dead_launch(lane, 1)
     lane.docker = FakeDocker({name: dead})
     def broken(root):
         raise TimeoutError("colima hung")
     lane.vm_trim = broken
-    assert lane.review_pr(1810)["verdict"] == "PASS"
+    assert lane.review_pr(1810, 2)["verdict"] == "PASS"
     log = [json.loads(line) for line in (lane.state_root / "volume-reaper.jsonl").read_text().splitlines()]
     trims = [e for e in log if e["action"] == "vm_trim"]
     assert trims and trims[0]["state"] == "failed" and trims[0]["reason"] == "TimeoutError"
@@ -2292,6 +2302,9 @@ def test_migration_of_contractless_legacy_target_checks_dispatched_prompt(lane, 
     target = json.loads((folder / "target.json").read_text())
     target["review_contract"] = ""
     (folder / "target.json").write_text(json.dumps(target))
+    stale = module._read(folder / "outcome.json")
+    del stale["target"]["review_contract"]
+    module._save(folder / "outcome.json", stale)
     git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")
     original = module.PROMPT
     monkeypatch.setattr(module, "PROMPT", original + "\n新增一条审查要求")

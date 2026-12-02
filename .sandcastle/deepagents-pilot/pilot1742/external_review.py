@@ -525,15 +525,14 @@ def _reaper_supervisor_state(worker: Path, launch: dict, live_pids: Collection[i
         "dead", "live", "supervisor_identity_conflict", "supervisor_state_unknown"]:
     if worker.resolve() != worker.absolute():
         return "supervisor_state_unknown"
-    target_path = worker.parent / "target.json"
-    if not any(os.path.lexists(path) for path in (target_path, worker / "process.json", worker / "supervisor.json")):
-        return "dead"  # 兼容仅登记 launch.json 的历史记录。
-    target_raw = _read_worker_record(target_path)
+    target_raw = _read_worker_record(worker.parent / "target.json")
     if target_raw is None:
         return "supervisor_state_unknown"
     try:
         target = ReviewTarget(**target_raw)
     except TypeError:
+        return "supervisor_state_unknown"
+    if worker.parent.name != target.key:
         return "supervisor_state_unknown"
     pids, _ = _recorded_supervisor_pids(worker, target, launch)
     if pids is None:
@@ -1021,23 +1020,33 @@ class StatusPublisher:
         if record is not None and record["state"] == "reconciled_not_applied":
             raise EffectPending("远端本 run 终态已生效，与本地未生效对账记录冲突，须人工对账")
 
+    def _check_outcome_identity(self, saved: dict) -> None:
+        raw = saved.get("target")
+        try:
+            if saved.get("run_id") == self.target.run_id and isinstance(raw, dict) and ReviewTarget(**raw) == self.target:
+                return
+        except TypeError:
+            pass
+        raise EffectPending("outcome 与当前 run 不符，须人工对账，不发送新终态")
+
     @staticmethod
-    def _check_outcome_matches_terminal(saved: dict, remote_state: str) -> None:
-        expected_verdict = _TERMINAL_VERDICTS[remote_state]
+    def _check_outcome_matches_terminal(saved: dict, terminal_state: str) -> None:
+        expected_verdict = _TERMINAL_VERDICTS[terminal_state]
         verdict = saved.get("verdict")
         if verdict == "STALE":
             verdict = saved.get("stale_from_verdict")
         graded_round = saved.get("graded_round")
         if (
-            saved.get("state") not in (None, remote_state)
+            saved.get("state") not in (None, terminal_state)
             or verdict not in (None, expected_verdict)
             or (graded_round is not None
                 and (not isinstance(graded_round, dict) or graded_round.get("verdict") != expected_verdict))
         ):
-            raise EffectPending("远端本 run 终态与 outcome 不符，须人工对账，不发送新终态")
+            raise EffectPending("本 run 终态与 outcome 不符，须人工对账，不发送新终态")
 
     def claim_terminal(self, saved: dict) -> dict | None:
         """认领可能已经发送的终态；有发送证据但无法认领时，停止并等人工对账。"""
+        self._check_outcome_identity(saved)
         sent = _sent_terminal_states(self.folder)
         if len(sent) > 1:
             raise EffectPending(f"存在多个已发送终态 journal（{', '.join(sent)}），须人工对账，不发送新终态")
@@ -1057,10 +1066,7 @@ class StatusPublisher:
             sent_state = sent[0]
             if state not in (None, sent_state):
                 raise EffectPending("outcome.publication 与终态 journal 状态冲突，须人工对账，不发送新终态")
-            graded_round = saved.get("graded_round")
-            if (graded_round is not None
-                    and (not isinstance(graded_round, dict) or graded_round.get("verdict") != _TERMINAL_VERDICTS[sent_state])):
-                raise EffectPending("outcome.graded_round 与终态 journal 状态冲突，须人工对账，不发送新终态")
+            self._check_outcome_matches_terminal(saved, sent_state)
             return self.publish(sent_state, reused_from)
         if isinstance(state, str) and state in _TERMINAL_VERDICTS:
             matched = self.probe_published(state, reused_from)
@@ -1276,26 +1282,28 @@ class ExternalReview:
                 unfinished.append(model)
             elif target is not None:
                 pids, _ = _recorded_supervisor_pids(worker, target, _read_worker_record(worker / "launch.json"))
-                if pids is None or any(pid in live_pids for pid in pids):
+                if not pids or any(pid in live_pids for pid in pids):
                     unfinished.append(model)
         return unfinished
 
-    def _settled(self, row: dict) -> bool:
+    def _settled(self, row: dict, *, folder: Path | None = None) -> bool:
         """可参与沿用判断的完结 run：顶层 outcome 存在，且所有已派发 reviewer 都有可读回执（证据完整）。
         outcome 存在本身不算完结：它可能写于另一位 reviewer 仍在运行时（例如 STALE，或旧版本的恢复聚合）。"""
         if not row["outcome"]:
             return False
-        folder = self.state_root / "runs" / ReviewTarget(**row["target"]).key
+        if folder is None:
+            folder = self.state_root / "runs" / ReviewTarget(**row["target"]).key
         return all(not _worker_dispatched(worker) or _read_worker_record(worker / "receipt.json") is not None
                    for worker in (folder / model for model in self._reviewers(folder)))
 
-    def _reviewer_blocked(self, row: dict) -> bool:
+    def _reviewer_blocked(self, row: dict, *, folder: Path | None = None) -> bool:
         """该 run 任一 reviewer 留下过 BLOCK 证据就算，不只看汇总：outcome 的整轮与逐位结论、各 worker 的
         receipt 结果，以及 events 里的最终消息（receipt 未能消费结果时，例如 transcript 失败或汇总前中断）。"""
         saved = row["outcome"] or {}
         if saved.get("verdict") == "BLOCK" or any(r.get("verdict") == "BLOCK" for r in saved.get("reviews", [])):
             return True
-        folder = self.state_root / "runs" / ReviewTarget(**row["target"]).key
+        if folder is None:
+            folder = self.state_root / "runs" / ReviewTarget(**row["target"]).key
         for model in self._reviewers(folder):
             worker = folder / model
             try:
@@ -1340,30 +1348,33 @@ class ExternalReview:
     def _reuse_source(self, target: ReviewTarget) -> dict | None:
         if not target.patch_id or target.review_contract != REVIEW_CONTRACT:
             return None
+        runs = self.state_root / "runs"
         # 本 run 已有任何 worker 状态：双审已经开始，只能恢复双审，不能改走沿用。
-        if any((self.state_root / "runs" / target.key / slot).exists() for slot in (*MODELS, _verifier_slot())):
+        if any((runs / target.key / slot).exists() for slot in (*MODELS, _verifier_slot())):
             return None
-        rows = self.status(target.pr_number)
+        entries = self._status_entries(target.pr_number)
         # 当前 head 上已有别的 run，说明这是对同一 head 的再次 attempt，即要求重新独审，不沿用。
         if any(row["target"].get("head_sha") == target.head_sha and row["target"].get("run_id") != target.run_id
-               for row in rows):
+               for _, row in entries):
             return None
-        # 同一补丁（补丁身份算不出的按同补丁）只要有 run 未完结（见 _settled：所有已派发 reviewer 都有
-        # 可读回执才算，不看 outcome 是否存在），或任一 reviewer 留下过 BLOCK 证据，就不沿用（fail closed）。
-        same = [row for row in rows if row["target"].get("run_id") != target.run_id
-                and self._patch_of(row["target"]) in (target.patch_id, None)]
-        if any(not self._settled(row) or self._reviewer_blocked(row) for row in same):
-            return None
-        # 最新真实重审是唯一候选。它的证据失效后不回退到更早的 PASS。
-        def registered(row: dict) -> int:
-            return int(row["target"].get("registered_at_ns", 0))
-        for row in sorted(same, key=registered, reverse=True):
-            saved, old = row["outcome"], row["target"]
-            if saved.get("verdict") != "PASS":
+        # 同补丁历史（含补丁身份算不出的记录）必须归属本 PR，且从实际扫描到的目录读取证据。
+        same = []
+        for scanned_folder, row in entries:
+            if self._patch_of(row["target"]) not in (target.patch_id, None):
+                continue
+            old_target = ReviewTarget(**row["target"])
+            if (old_target.repository_id != target.repository_id or old_target.pr_number != target.pr_number
+                    or scanned_folder != runs / old_target.key):
                 return None
-            old_target = ReviewTarget(**old)
-            old_folder = self.state_root / "runs" / old_target.key
-            if not _matches_registered_outcome(old_folder, old_target, saved):
+            if old_target.run_id == target.run_id:
+                continue
+            if not self._settled(row, folder=scanned_folder) or self._reviewer_blocked(row, folder=scanned_folder):
+                return None
+            same.append((scanned_folder, row, old_target))
+        # 最新真实重审是唯一候选。它的证据失效后不回退到更早的 PASS。
+        for old_folder, row, old_target in sorted(same, key=lambda entry: int(entry[2].registered_at_ns), reverse=True):
+            saved = row["outcome"]
+            if saved.get("verdict") != "PASS" or not _matches_registered_outcome(old_folder, old_target, saved):
                 return None
             try:
                 if _sent_terminal_states(old_folder) != ["success"]:
@@ -1382,16 +1393,15 @@ class ExternalReview:
                         and not any(_worker_dispatched(old_folder / slot) for slot in self._reviewers(old_folder))):
                     continue
                 return None
-            if (old["repository_id"] != target.repository_id
-                    or saved.get("state") != "success"
+            if (saved.get("state") != "success"
                     or "migrated" in saved
                     or (saved.get("publication") or {}).get("state") != "success"
                     or [(r["model"], r["verdict"]) for r in saved.get("reviews", [])]
                     != [(m, "PASS") for m in MODELS]
-                    or old.get("controller_code_head") != target.controller_code_head
-                    or old.get("policy_version") != target.policy_version
-                    or old.get("review_contract") != target.review_contract
-                    or old.get("patch_id") != target.patch_id):
+                    or old_target.controller_code_head != target.controller_code_head
+                    or old_target.policy_version != target.policy_version
+                    or old_target.review_contract != target.review_contract
+                    or old_target.patch_id != target.patch_id):
                 return None
             if _worker_dispatched(old_folder / _verifier_slot()):
                 return None
@@ -1399,7 +1409,7 @@ class ExternalReview:
             if verified is None or verified[:2] != ("PASS", "success"):
                 return None
             try:  # 不只信记录：按原 run 冻结的 SHA 重算补丁身份。
-                if patch_identity(self.source, old["merge_base_sha"], old["head_sha"]) != target.patch_id:
+                if patch_identity(self.source, old_target.merge_base_sha, old_target.head_sha) != target.patch_id:
                     return None
             except subprocess.CalledProcessError:
                 return None
@@ -1434,6 +1444,8 @@ class ExternalReview:
         """沿用前重做部署准入：原 run 两份回执的镜像和隔离合同都须一致，缺失或不符则照常双审。"""
         try:
             source_target = ReviewTarget(**source["target"])
+            if source_target.repository_id != target.repository_id or source_target.pr_number != target.pr_number:
+                return None
             old_folder = self.state_root / "runs" / source_target.key
             if not _matches_registered_outcome(old_folder, source_target, source):
                 return None
@@ -1843,11 +1855,13 @@ class ExternalReview:
             if not has_outcome and _sent_terminal_states(folder):
                 raise EffectPending("存在已发送终态 journal 但缺少 outcome.json，须人工对账")
             publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks")
+            saved = _read(outcome_path) if has_outcome else None
+            if saved is not None:
+                publisher._check_outcome_identity(saved)  # 漂移处理可能写 STALE，先确认本地结果的归属。
             outcomes: list[ReviewOutcome] | None = None
             try:
                 publisher.check_current()
-                if has_outcome:
-                    saved = _read(outcome_path)
+                if saved is not None:
                     if saved.get("verdict") == "STALE":
                         # 不看原因文案：恢复时先对账已发送终态，未发送才重验。
                         return self.recover_stale(target, folder, publisher, saved)
@@ -2011,6 +2025,7 @@ class ExternalReview:
             _save(folder / "outcome.json", refused)
             return refused
 
+        publisher._check_outcome_identity(saved)
         try:
             publisher.check_current()  # 精确 head、base、目标与 controller；认证仍坏会上抛 EffectPending
         except Stale as error:
@@ -2125,10 +2140,13 @@ class ExternalReview:
                 return refused
 
     def status(self, number: int) -> list[dict]:
+        return [row for _, row in self._status_entries(number)]
+
+    def _status_entries(self, number: int) -> list[tuple[Path, dict]]:
         if number <= 0:
             raise ValueError("PR 号必须是正整数")
-        return [{"target": _read(p), "outcome": _read(p.with_name("outcome.json"))
-                 if p.with_name("outcome.json").exists() else None}
+        return [(p.parent, {"target": _read(p), "outcome": _read(p.with_name("outcome.json"))
+                           if p.with_name("outcome.json").exists() else None})
                 for p in sorted((self.state_root / "runs").glob(f"r*-p{number}-*/target.json"))]
 
     def reconcile(self, run_id: str, note: str) -> dict:
