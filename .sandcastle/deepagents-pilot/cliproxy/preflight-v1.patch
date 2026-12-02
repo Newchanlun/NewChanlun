@@ -13693,10 +13693,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..d6c9355 100644
+index e69de29..d5e4083 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,24034 @@
+@@ -0,0 +1,24103 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13876,6 +13876,7 @@ index e69de29..d6c9355 100644
 +	rollbackExpectedSHA   string
 +	markerOnlyInvalidated bool
 +	markerOnlySynced      bool
++	sealRollbackUnsynced  bool
 +	tainted               bool
 +	taintedPersisted      bool
 +	taintedPersistedAtomic atomic.Bool
@@ -32397,6 +32398,11 @@ index e69de29..d6c9355 100644
 +	if subRoot == nil {
 +		return false
 +	}
++	// Sync the pinned subdir BEFORE unlinking any remaining files so a retry after an earlier
++	// failed-fsync pass flushes prior unlinks durably before deleting later files (e.g. producer.json).
++	if syncPinnedDir(subRoot, subDirPath) != nil {
++		return false
++	}
 +	order := []string{"seal.sha256", "seal.pending.json", "receipt.json", "producer.json"}
 +	for _, cname := range order {
 +		ch, ok := verified[cname]
@@ -32444,6 +32450,10 @@ index e69de29..d6c9355 100644
 +}
 +
 +func removeVerifiedEmptyStagingSubdir(root string, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID bool) bool {
++	if syncPinnedDir(subRoot, stagingSubdirPath(root, name)) != nil {
++		_ = subRoot.Close()
++		return false
++	}
 +	rem, truncR, rerr := readDirCapped(subRoot, 0)
 +	_ = subRoot.Close()
 +	if rerr != nil || truncR || len(rem) != 0 {
@@ -32479,6 +32489,9 @@ index e69de29..d6c9355 100644
 +
 +func cleanSignedPartialStageSealDir(root string, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID bool, children []os.DirEntry) bool {
 +	subDirPath := stagingSubdirPath(root, name)
++	if syncPinnedDir(subRoot, subDirPath) != nil {
++		return false
++	}
 +	names := make(map[string]struct{}, len(children))
 +	for _, ch := range children {
 +		cname := ch.Name()
@@ -33483,6 +33496,10 @@ index e69de29..d6c9355 100644
 +				continue
 +			}
 +			if len(children) != 1 || children[0].Name() != "producer.json" {
++				_ = subRoot.Close()
++				continue
++			}
++			if syncPinnedDir(subRoot, stagingSubdirPath(root, name)) != nil {
 +				_ = subRoot.Close()
 +				continue
 +			}
@@ -36626,7 +36643,14 @@ index e69de29..d6c9355 100644
 +	// fail startup ValidateConfiguredRoot. Retain producer.json so a failed taint persistence still
 +	// leaves the launch directory non-reusable across restarts and safely reclaimable once past reviewDiskRetention.
 +	if !removeStagedSealRollbackFiles(launchRoot, e.directory) {
++		e.sealRollbackUnsynced = true
 +		return
++	}
++	if e.sealRollbackUnsynced {
++		if syncPinnedDir(launchRoot, e.directory) != nil {
++			return
++		}
++		e.sealRollbackUnsynced = false
 +	}
 +	_ = removeInSubdir(launchRoot, e.directory, "receipt.json")
 +	_, recErr := launchRoot.Lstat("receipt.json")
@@ -36824,11 +36848,13 @@ index e69de29..d6c9355 100644
 +		return false, ErrUnavailable
 +	case diskReceiptInterruptedSeal:
 +		if !removeStagedSealRollbackFiles(launchRoot, e.directory) {
++			e.sealRollbackUnsynced = true
 +			e.tainted = true
 +			e.sealed = false
 +			e.sealedAt = 0
 +			e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
 +			if syncPinnedDir(launchRoot, e.directory) == nil {
++				e.sealRollbackUnsynced = false
 +				e.markTaintedPersistedLocked()
 +				closeBudgetedPinnedDirFD(e.boundDirFD)
 +				e.boundDirFD = nil
@@ -36836,6 +36862,7 @@ index e69de29..d6c9355 100644
 +			}
 +			return false, ErrUnavailable
 +		}
++		e.sealRollbackUnsynced = false
 +	case diskReceiptAlreadyTainted:
 +		wasTainted := e.tainted
 +		e.tainted = true
@@ -36849,6 +36876,12 @@ index e69de29..d6c9355 100644
 +			return true, nil
 +		}
 +		return false, ErrUnavailable
++	}
++	if e.sealRollbackUnsynced {
++		if syncPinnedDir(launchRoot, e.directory) != nil {
++			return fail(false, ErrUnavailable)
++		}
++		e.sealRollbackUnsynced = false
 +	}
 +	invalidateOnFail = true
 +	routes := []string{"other"}
@@ -36959,24 +36992,43 @@ index e69de29..d6c9355 100644
 +		cleanupSealStage := func(removePending, removeSHA bool) bool {
 +			stagePath := filepath.Join(root, ".staging", sealDirName)
 +			canRemoveMarker := true
++			syncedStage := false
 +			if removeSHA {
 +				errSHA := removeInSubdir(sealStageRoot, stagePath, "seal.sha256")
 +				if errSHA != nil && !errors.Is(errSHA, os.ErrNotExist) {
 +					canRemoveMarker = false
-+				} else if errSHA == nil && syncPinnedDir(sealStageRoot, stagePath) != nil {
-+					canRemoveMarker = false
++				} else if errSHA == nil {
++					if syncPinnedDir(sealStageRoot, stagePath) != nil {
++						canRemoveMarker = false
++					} else {
++						syncedStage = true
++					}
 +				}
 +			}
 +			if canRemoveMarker && removePending {
 +				errPend := removeInSubdir(sealStageRoot, stagePath, "seal.pending.json")
 +				if errPend != nil && !errors.Is(errPend, os.ErrNotExist) {
 +					canRemoveMarker = false
-+				} else if errPend == nil && syncPinnedDir(sealStageRoot, stagePath) != nil {
-+					canRemoveMarker = false
++				} else if errPend == nil {
++					if syncPinnedDir(sealStageRoot, stagePath) != nil {
++						canRemoveMarker = false
++					} else {
++						syncedStage = true
++					}
 +				}
 +			}
++			// Flush prior rename-out or unlink mutations on stage-seal-* before removing producer.json
++			// so a power loss cannot reorder producer.json removal ahead of seal file removal.
++			if canRemoveMarker && !syncedStage && syncPinnedDir(sealStageRoot, stagePath) != nil {
++				canRemoveMarker = false
++			}
 +			if canRemoveMarker {
-+				_ = removeInSubdir(sealStageRoot, stagePath, "producer.json")
++				errMarker := removeInSubdir(sealStageRoot, stagePath, "producer.json")
++				if errMarker != nil && !errors.Is(errMarker, os.ErrNotExist) {
++					canRemoveMarker = false
++				} else if errMarker == nil && syncPinnedDir(sealStageRoot, stagePath) != nil {
++					canRemoveMarker = false
++				}
 +			}
 +			_ = sealStageFD.Close()
 +			_ = sealStageRoot.Close()
@@ -37056,19 +37108,25 @@ index e69de29..d6c9355 100644
 +		}
 +		if err := syncPinnedDir(launchRoot, e.directory); err != nil {
 +			if cleanupSealStage(false, true) {
-+				_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
++				if !removeStagedSealRollbackFiles(launchRoot, e.directory) {
++					e.sealRollbackUnsynced = true
++				}
 +			}
 +			return fail(false, err)
 +		}
 +		if err := renameatPinned(sealStageFD, "seal.sha256", launchDirFD, "seal.sha256"); err != nil {
 +			if cleanupSealStage(false, true) {
-+				_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
++				if !removeStagedSealRollbackFiles(launchRoot, e.directory) {
++					e.sealRollbackUnsynced = true
++				}
 +			}
 +			return fail(false, err)
 +		}
 +		if err := syncPinnedDir(launchRoot, e.directory); err != nil {
 +			cleanupSealStage(false, false)
-+			_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
++			if !removeStagedSealRollbackFiles(launchRoot, e.directory) {
++				e.sealRollbackUnsynced = true
++			}
 +			return fail(false, err)
 +		}
 +		// Single atomic commit decision point shared with TaintExistingReview / enqueueExistingReviewTurnFailureLocked:
@@ -37078,7 +37136,9 @@ index e69de29..d6c9355 100644
 +		notifySealBeforeCommit()
 +		if !e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionCommitted) {
 +			cleanupSealStage(false, false)
-+			_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
++			if !removeStagedSealRollbackFiles(launchRoot, e.directory) {
++				e.sealRollbackUnsynced = true
++			}
 +			e.tainted = true
 +			e.sealed = false
 +			e.sealedAt = 0
@@ -37087,7 +37147,9 @@ index e69de29..d6c9355 100644
 +		}
 +		if err := renameatPinned(launchDirFD, "seal.pending.json", launchDirFD, "receipt.json"); err != nil {
 +			cleanupSealStage(false, false)
-+			_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
++			if !removeStagedSealRollbackFiles(launchRoot, e.directory) {
++				e.sealRollbackUnsynced = true
++			}
 +			e.sealDecision.Store(sealDecisionTainted)
 +			return fail(false, err)
 +		}
@@ -37728,14 +37790,21 @@ index e69de29..d6c9355 100644
 +	if linkErr != nil {
 +		return
 +	}
++	// Sync the session directory BEFORE unlinking producer.json so receipt.json is durably
++	// linked on disk ahead of marker removal; if sync fails, keep producer.json intact
++	// (matching receipt.json + producer.json passes ValidateConfiguredRoot and reclamation,
++	// whereas a power-loss reorder leaving an empty session dir would block proxy startup).
++	if syncPinnedDir(subRoot, job.directory) != nil {
++		return
++	}
 +	removeVerifiedMarkerInSubdir(subRoot, job.markerDev, job.markerIno, job.hasMarkerID, job.markerSHA256)
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..35a53a2 100644
+index e69de29..e455ea8 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,34776 @@
+@@ -0,0 +1,35017 @@
 +package preflightreceipt
 +
 +import (
@@ -37763,6 +37832,7 @@ index e69de29..35a53a2 100644
 +	"os/exec"
 +	"path/filepath"
 +	"runtime"
++	"slices"
 +	"strings"
 +	"sync"
 +	"sync/atomic"
@@ -72425,21 +72495,19 @@ index e69de29..35a53a2 100644
 +			t.Fatalf("removeVerifiedChildrenInSafeOrder returned false on healthy reclaim dir")
 +		}
 +		syncDirFn = oldSync
-+		if len(syncStates) != 4 {
-+			t.Fatalf("expected 4 per-unlink subdir fsync calls, got %d: %v", len(syncStates), syncStates)
++		if len(syncStates) != 5 {
++			t.Fatalf("expected 5 subdir fsync calls (entry + 4 per-unlink), got %d: %v", len(syncStates), syncStates)
 +		}
-+		// After 1st unlink (seal.sha256): 3 remain (no seal.sha256).
-+		// After 2nd unlink (seal.pending.json): 2 remain (producer.json, receipt.json).
-+		// After 3rd unlink (receipt.json): 1 remains (producer.json).
-+		// After 4th unlink (producer.json): 0 remain.
-+		wantCounts := []int{3, 2, 1, 0}
++		// Entry sync: 4 files; after 1st unlink (seal.sha256): 3; after 2nd (seal.pending.json): 2;
++		// after 3rd (receipt.json): 1 (producer.json); after 4th (producer.json): 0.
++		wantCounts := []int{4, 3, 2, 1, 0}
 +		for i, wantN := range wantCounts {
 +			if len(syncStates[i]) != wantN {
-+				t.Fatalf("after unlink #%d remaining files = %v (len %d), want len %d", i+1, syncStates[i], len(syncStates[i]), wantN)
++				t.Fatalf("sync #%d remaining files = %v (len %d), want len %d", i+1, syncStates[i], len(syncStates[i]), wantN)
 +			}
 +		}
-+		if len(syncStates[2]) != 1 || syncStates[2][0] != "producer.json" {
-+			t.Fatalf("after 3rd unlink expected only producer.json to remain before its unlink, got %v", syncStates[2])
++		if len(syncStates[3]) != 1 || syncStates[3][0] != "producer.json" {
++			t.Fatalf("after 3rd unlink expected only producer.json to remain before its unlink, got %v", syncStates[3])
 +		}
 +	})
 +
@@ -72450,8 +72518,10 @@ index e69de29..35a53a2 100644
 +		defer stRoot.Close()
 +		defer subRoot.Close()
 +
++		var calls atomic.Int32
 +		syncDirFn = func(dir string) error {
-+			if dir == recPath {
++			// Call 1 = entry sync (succeeds); Call 2 = post-1st-unlink sync (fails).
++			if dir == recPath && calls.Add(1) == 2 {
 +				return syscall.EIO
 +			}
 +			if oldSync != nil {
@@ -72490,7 +72560,9 @@ index e69de29..35a53a2 100644
 +
 +		var calls atomic.Int32
 +		syncDirFn = func(dir string) error {
-+			if dir == recPath && calls.Add(1) == 3 {
++			// Call 1 = entry sync, Call 2 = after seal.sha256, Call 3 = after seal.pending.json,
++			// Call 4 = after receipt.json (fails!).
++			if dir == recPath && calls.Add(1) == 4 {
 +				return syscall.EIO
 +			}
 +			if oldSync != nil {
@@ -72500,7 +72572,7 @@ index e69de29..35a53a2 100644
 +		}
 +
 +		if removeVerifiedChildrenInSafeOrder(subRoot, stagingSubdirPath(root, recName), verified) {
-+			t.Fatalf("removeVerifiedChildrenInSafeOrder unexpectedly succeeded despite 3rd subdir fsync failure")
++			t.Fatalf("removeVerifiedChildrenInSafeOrder unexpectedly succeeded despite 3rd unlink subdir fsync failure")
 +		}
 +		syncDirFn = oldSync
 +
@@ -72509,6 +72581,244 @@ index e69de29..35a53a2 100644
 +		}
 +		if _, _, empty, ok := inspectOrphanReclaimDir(subRoot); !ok || empty {
 +			t.Fatalf("remaining marker-only dir after 3rd unlink fsync failure is not reclaimable: ok=%v empty=%v", ok, empty)
++		}
++	})
++}
++
++func TestR250LegacyPublishPreUnlinkSyncAndReclaimRetryEntrySync(t *testing.T) {
++	oldSync := syncDirFn
++	defer func() { syncDirFn = oldSync }()
++
++	// 1. Astra R213 P1: Legacy preflight publication MUST fsync the session directory AFTER
++	//    linkat(receipt.json) and BEFORE unlinking producer.json; if that fsync fails,
++	//    producer.json MUST remain intact so crash recovery never sees an empty session dir.
++	t.Run("legacy-publish-syncs-session-dir-before-unlinking-marker", func(t *testing.T) {
++		// 1a. Healthy publish: first session-dir fsync sees BOTH receipt.json and producer.json.
++		{
++			root := filepath.Join(t.TempDir(), "r250-legacy-ok")
++			sess := "preflight-e2500101-2222-4333-8444-555555550001"
++			sessDir := filepath.Join(root, sess)
++
++			var states [][]string
++			syncDirFn = func(dir string) error {
++				if dir == sessDir {
++					ents, _ := os.ReadDir(sessDir)
++					var names []string
++					for _, e := range ents {
++						names = append(names, e.Name())
++					}
++					states = append(states, names)
++				}
++				if oldSync != nil {
++					return oldSync(dir)
++				}
++				return nil
++			}
++
++			ctx, col, err := Begin(context.Background(), root, sess)
++			if err != nil {
++				t.Fatalf("1a Begin: %v", err)
++			}
++			ctx, ex, err := col.Start(ctx, "claude", "claude-opus-5-5")
++			if err != nil {
++				t.Fatalf("1a Start: %v", err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{
++					StatusCode: http.StatusOK, ProtoMajor: 1, ProtoMinor: 1,
++					Header: http.Header{"Content-Type": []string{"application/json"}},
++					Body:   io.NopCloser(strings.NewReader(`{"ok":true}`)),
++					TLS:    verifiedTLSState("api.anthropic.com"),
++				}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.anthropic.com/v1/messages", strings.NewReader(`{}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("1a Do: %v", err)
++			}
++			_, _ = io.ReadAll(resp.Body)
++			_ = resp.Body.Close()
++			ex.End()
++			col.Complete(true)
++			col.HandlerDone(true)
++			syncDirFn = oldSync
++
++			if len(states) < 2 {
++				t.Fatalf("1a expected >= 2 session-dir fsyncs (pre-unlink and post-unlink), got %d: %v", len(states), states)
++			}
++			firstHasBoth := slices.Contains(states[0], "receipt.json") && slices.Contains(states[0], "producer.json")
++			if !firstHasBoth {
++				t.Fatalf("1a first session-dir fsync did not observe both receipt.json and producer.json: %v", states[0])
++			}
++			lastOnlyReceipt := len(states[len(states)-1]) == 1 && states[len(states)-1][0] == "receipt.json"
++			if !lastOnlyReceipt {
++				t.Fatalf("1a final session-dir fsync expected only receipt.json, got %v", states[len(states)-1])
++			}
++		}
++
++		// 1b. Injected session-dir fsync failure after linkat(receipt.json): producer.json MUST be kept,
++		//     and ValidateConfiguredRoot(root) MUST pass!
++		{
++			root := filepath.Join(t.TempDir(), "r250-legacy-fail-sync")
++			sess := "preflight-e2500102-2222-4333-8444-555555550002"
++			sessDir := filepath.Join(root, sess)
++
++			var failSessSync atomic.Bool
++			syncDirFn = func(dir string) error {
++				if failSessSync.Load() && dir == sessDir {
++					return syscall.EIO
++				}
++				if oldSync != nil {
++					return oldSync(dir)
++				}
++				return nil
++			}
++
++			ctx, col, err := Begin(context.Background(), root, sess)
++			if err != nil {
++				t.Fatalf("1b Begin: %v", err)
++			}
++			ctx, ex, err := col.Start(ctx, "claude", "claude-opus-5-5")
++			if err != nil {
++				t.Fatalf("1b Start: %v", err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++				return &http.Response{
++					StatusCode: http.StatusOK, ProtoMajor: 1, ProtoMinor: 1,
++					Header: http.Header{"Content-Type": []string{"application/json"}},
++					Body:   io.NopCloser(strings.NewReader(`{"ok":true}`)),
++					TLS:    verifiedTLSState("api.anthropic.com"),
++				}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.anthropic.com/v1/messages", strings.NewReader(`{}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("1b Do: %v", err)
++			}
++			_, _ = io.ReadAll(resp.Body)
++			_ = resp.Body.Close()
++			ex.End()
++			col.Complete(true)
++			failSessSync.Store(true)
++			col.HandlerDone(true)
++			syncDirFn = oldSync
++
++			if _, err := os.Lstat(filepath.Join(sessDir, "receipt.json")); err != nil {
++				t.Fatalf("1b expected receipt.json to be linked: %v", err)
++			}
++			if _, err := os.Lstat(filepath.Join(sessDir, "producer.json")); err != nil {
++				t.Fatalf("1b producer.json was unlinked despite pre-unlink session-dir fsync failure: %v", err)
++			}
++			if err := ValidateConfiguredRoot(root); err != nil {
++				t.Fatalf("1b ValidateConfiguredRoot failed with matching receipt.json + producer.json: %v", err)
++			}
++		}
++	})
++
++	// 2. Astra R213 P2: Second reclaim pass (retry) MUST fsync the quarantined subdir BEFORE
++	//    unlinking producer.json when a prior pass unlinked receipt.json and failed fsync,
++	//    so producer.json is NOT unlinked while subdir fsync is still failing, and cleanly
++	//    finishes once fsync recovers.
++	t.Run("reclaim-retry-syncs-subdir-before-unlinking-remaining-marker", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r250-reclaim-retry")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatalf("acquirePrivateRootLease: %v", err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatalf("ensureStagingDir: %v", err)
++		}
++		defer stRoot.Close()
++		key, ok := readStagingKey(lease.dir)
++		if !ok {
++			t.Fatalf("readStagingKey failed")
++		}
++
++		launch := "review-e2500201-2222-4333-8444-555555550001"
++		sess := "11111111-2222-4333-8444-555555550301"
++		started := time.Now().Add(-2 * time.Hour).UnixNano()
++		ridSHA := sha256Hex("resp_r250")
++		rec := ReviewReceipt{
++			Schema: ReviewSchema, Launch: launch, Session: sess,
++			Started: started, Finished: started + int64(time.Second),
++			Complete: true, Sealed: false, Tainted: false, Requests: 1,
++			Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++			ResponseIDSHAs: []string{ridSHA}, LastResponseID: ridSHA, LastOutputSHA256: sha256Hex("ok"),
++		}
++		rawMarker, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: launch, Started: started})
++		rawRec, _ := json.Marshal(rec)
++
++		recName := signStagingDirName(key, "reclaim-1-2-11223344aabbccdd")
++		recPath := filepath.Join(root, ".staging", recName)
++		if err := os.Mkdir(recPath, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(filepath.Join(recPath, "producer.json"), rawMarker, 0600); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(filepath.Join(recPath, "receipt.json"), rawRec, 0600); err != nil {
++			t.Fatal(err)
++		}
++
++		subRoot, subFI, err := openVerifiedSubdir(stRoot, recName)
++		if err != nil {
++			t.Fatal(err)
++		}
++		subDev, subIno, hasSubID := statDevIno(subFI)
++
++		// Round 1: entry sync (call 1) succeeds -> receipt.json unlinked -> post-unlink sync (call 2+) FAILS!
++		var calls atomic.Int32
++		syncDirFn = func(dir string) error {
++			if dir == recPath && calls.Add(1) >= 2 {
++				return syscall.EIO
++			}
++			if oldSync != nil {
++				return oldSync(dir)
++			}
++			return nil
++		}
++		if cleanOrphanReclaimDirWithHook(root, stRoot, recName, subRoot, subDev, subIno, hasSubID, true, nil) {
++			t.Fatalf("round 1 cleanOrphanReclaimDir unexpectedly succeeded despite fsync failure")
++		}
++		if _, err := os.Lstat(filepath.Join(recPath, "receipt.json")); !errors.Is(err, os.ErrNotExist) {
++			t.Fatalf("round 1 expected receipt.json unlinked, err=%v", err)
++		}
++		if _, err := os.Lstat(filepath.Join(recPath, "producer.json")); err != nil {
++			t.Fatalf("round 1 unlinked producer.json despite fsync failure: %v", err)
++		}
++
++		// Round 2 (retry while fsync STILL fails): only producer.json is visible, yet entry sync MUST
++		// fail BEFORE unlinking producer.json so producer.json stays intact!
++		if cleanOrphanReclaimDirWithHook(root, stRoot, recName, subRoot, subDev, subIno, hasSubID, true, nil) {
++			t.Fatalf("round 2 retry unexpectedly succeeded while subdir fsync still failed")
++		}
++		if _, err := os.Lstat(filepath.Join(recPath, "producer.json")); err != nil {
++			t.Fatalf("round 2 retry unlinked producer.json BEFORE subdir fsync succeeded (crash reorder hazard!): %v", err)
++		}
++
++		// Round 3 (recovery: fsync succeeds): entry sync flushes prior receipt.json unlink, then
++		// unlinks producer.json, syncs, and removes reclaim dir cleanly.
++		var recSyncs atomic.Int32
++		syncDirFn = func(dir string) error {
++			if dir == recPath {
++				recSyncs.Add(1)
++			}
++			if oldSync != nil {
++				return oldSync(dir)
++			}
++			return nil
++		}
++		if !cleanOrphanReclaimDirWithHook(root, stRoot, recName, subRoot, subDev, subIno, hasSubID, true, nil) {
++			t.Fatalf("round 3 recovery cleanOrphanReclaimDir failed")
++		}
++		syncDirFn = oldSync
++		if recSyncs.Load() < 2 {
++			t.Fatalf("round 3 expected >= 2 subdir fsyncs (entry + post-unlink), got %d", recSyncs.Load())
++		}
++		if _, err := os.Lstat(recPath); !errors.Is(err, os.ErrNotExist) {
++			t.Fatalf("round 3 reclaim dir still exists after recovery: %v", err)
 +		}
 +	})
 +}
