@@ -148,20 +148,34 @@ class _WriteTimeout(Exception):
 
 _WRITE_ALARM_ARMED = False
 _WRITE_ALARM_REPEAT_SEC = 0.02
+_WRITE_CALLER_TIMER = False
+_WRITE_PREV_HANDLER = None
+_WRITE_WD_SENT = False
+_WRITE_PROBE_SENT = False
 
 
 def _raise_cancel(signum, _frame):
     raise CancelledBySignal(signum)
 
 
-def _raise_write_timeout(_signum, _frame):
+def _raise_write_timeout(signum, frame):
+    if _WRITE_PROBE_SENT:
+        return
+    if _WRITE_CALLER_TIMER and not _WRITE_WD_SENT:
+        prev = _WRITE_PREV_HANDLER
+        if callable(prev):
+            prev(signum, frame)
+        elif prev == signal.SIG_DFL:
+            signal.signal(signum, signal.SIG_DFL)
+            os.kill(os.getpid(), signum)
+        return
     if _WRITE_ALARM_ARMED:
         raise _WriteTimeout()
 
 
 def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblock=False):
     """在不修改共享 fd O_NONBLOCK 标志且不误信 poll(POLLOUT) 的前提下，以周期性 SIGALRM 中断阻塞写、对非阻塞 EAGAIN 退避重试，返回 (已写字节数, None或OSError)；仅预检独占的私有非阻塞管道可走免定时快路径。"""
-    global _WRITE_ALARM_ARMED
+    global _WRITE_ALARM_ARMED, _WRITE_CALLER_TIMER, _WRITE_PREV_HANDLER, _WRITE_WD_SENT, _WRITE_PROBE_SENT
     if not data:
         return 0, None
     if fd is None:
@@ -205,27 +219,49 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
         return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
 
     prev_handler = prev_timer = prev_mask = None
+    handler_installed = False
+    caller_timer_active = False
     armed = False
     can_itimer = False
     can_pkill = False
     alrm = getattr(signal, "SIGALRM", None)
     itimer = getattr(signal, "ITIMER_REAL", None)
     if alrm is not None:
-        can_itimer = itimer is not None and hasattr(signal, "setitimer")
+        can_itimer = itimer is not None and hasattr(signal, "setitimer") and hasattr(signal, "getitimer")
         can_pkill = hasattr(signal, "pthread_kill")
         if can_itimer or can_pkill:
             try:
-                if can_itimer and hasattr(signal, "getitimer"):
+                if can_itimer:
                     try:
                         prev_timer = signal.getitimer(itimer)
+                        if prev_timer and prev_timer[0] > 0:
+                            # 调用方已启用 ITIMER_REAL 时绝不覆盖或占用其定时器，改走 pthread_kill 看门狗并透传更早到期的调用方 SIGALRM。
+                            caller_timer_active = True
+                            can_itimer = False
                     except OSError:
                         can_itimer = False
                 if can_itimer or can_pkill:
+                    _WRITE_CALLER_TIMER = caller_timer_active
+                    _WRITE_PREV_HANDLER = signal.getsignal(alrm)
+                    _WRITE_WD_SENT = False
+                    _WRITE_PROBE_SENT = False
                     prev_handler = signal.signal(alrm, _raise_write_timeout)
+                    handler_installed = True
+                    _WRITE_PREV_HANDLER = prev_handler
                     if hasattr(signal, "pthread_sigmask"):
                         prev_mask = signal.pthread_sigmask(signal.SIG_UNBLOCK, {alrm})
                     armed = True
             except (AttributeError, OSError, ValueError):
+                if handler_installed:
+                    try:
+                        signal.signal(alrm, prev_handler)
+                    except (AttributeError, OSError, ValueError):
+                        pass
+                    handler_installed = False
+                _WRITE_CALLER_TIMER = False
+                _WRITE_PREV_HANDLER = None
+                _WRITE_WD_SENT = False
+                _WRITE_PROBE_SENT = False
                 armed = False
     if not armed:
         # 对阻塞描述符缺乏可用信号中断原语时（无论管道、终端还是阻塞普通文件），一律拒绝进入无保护阻塞写。
@@ -269,6 +305,7 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                     if not pkill_verified:
                         # 先在未设门控时实测一次 pthread_kill(SIGALRM)，确认运行环境允许该系统调用后再进入阻塞写。
                         _WRITE_ALARM_ARMED = False
+                        _WRITE_PROBE_SENT = True
                         try:
                             signal.pthread_kill(main_tid, alrm)
                             time.monotonic()
@@ -276,11 +313,16 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                         except OSError:
                             can_pkill = False
                             return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                        finally:
+                            _WRITE_PROBE_SENT = False
                     stop_ev = threading.Event()
+                    _WRITE_WD_SENT = False
 
                     def _watch(_tid=main_tid, _ev=stop_ev, _wait=max(0.001, rem)):
+                        global _WRITE_WD_SENT
                         if not _ev.wait(_wait):
                             while not _ev.is_set():
+                                _WRITE_WD_SENT = True
                                 try:
                                     signal.pthread_kill(_tid, alrm)
                                 except OSError:
@@ -317,6 +359,8 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                     wd_pair[0].set()
                     if wd_pair[1].is_alive():
                         wd_pair[1].join()
+                    time.monotonic()
+                    _WRITE_WD_SENT = False
             if retry:
                 left = min(lims) - time.monotonic()
                 if left <= 0:
@@ -356,6 +400,10 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                     signal.setitimer(itimer, left, prev_timer[1])
                 except OSError:
                     pass
+        _WRITE_CALLER_TIMER = False
+        _WRITE_PREV_HANDLER = None
+        _WRITE_WD_SENT = False
+        _WRITE_PROBE_SENT = False
 
 
 def write_bounded_fd(fd, data, *, idle_timeout=None, deadline=None, private_nonblock=False):

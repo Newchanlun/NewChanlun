@@ -637,10 +637,13 @@ def _terminate_owned_group(p, grace_sec=6.0):
             old_mask = None
     try:
         has_waitid = hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT")
+        owned = False
+        verify_failed = False
         if p.returncode is None:
-            owned = False
             exited = False
-            if has_waitid:
+            if not has_waitid:
+                verify_failed = True
+            else:
                 while True:
                     try:
                         exited = os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None
@@ -648,8 +651,12 @@ def _terminate_owned_group(p, grace_sec=6.0):
                         break
                     except InterruptedError:
                         continue
-                    except (ChildProcessError, OSError):
+                    except ChildProcessError:
                         owned = False
+                        break
+                    except OSError:
+                        owned = False
+                        verify_failed = True
                         break
             if owned and not exited:
                 try:
@@ -667,8 +674,12 @@ def _terminate_owned_group(p, grace_sec=6.0):
                             break
                     except InterruptedError:
                         continue
-                    except (ChildProcessError, OSError):
+                    except ChildProcessError:
                         owned = False
+                        break
+                    except OSError:
+                        owned = False
+                        verify_failed = True
                         break
                     time.sleep(0.01)
             if owned and p.returncode is None:
@@ -684,13 +695,15 @@ def _terminate_owned_group(p, grace_sec=6.0):
                     p.wait(timeout=1.0)
                 except (OSError, subprocess.TimeoutExpired):
                     pass
-        _drain_outer_descendants()
+        reaped = (p.returncode is not None) or (not owned and not verify_failed)
+        drained = _drain_outer_descendants()
         for stream in (p.stdout, p.stderr):
             try:
                 if stream is not None:
                     stream.close()
             except OSError:
                 pass
+        return reaped and drained
     finally:
         if old_mask is not None:
             signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
@@ -718,7 +731,8 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
                 signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
         stdout, stderr = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        _terminate_owned_group(p, grace_sec=grace_sec)
+        if not _terminate_owned_group(p, grace_sec=grace_sec):
+            return 125, b"", b"outer cleanup failed: descendants survived timeout"
         return 124, b"", b""
     except BaseException:
         if p is not None:
@@ -742,8 +756,10 @@ def git_fixture(tmp, name, code):
 
 
 def codes(rc, stdout, stderr, *, allow_empty_red=False):
-    """按退出码逐行核验完整记录格式与允许类型，返回规则码集合；协议不符或退出 1 无红行（除非显式放行断/满管道）返回 None。"""
+    """按退出码逐行核验完整记录格式与允许类型，返回规则码集合；协议不符、含未捕获 Traceback 或退出 1 无红行（除非显式放行断/满管道）返回 None。"""
     if rc not in (0, 1, 2):
+        return None
+    if b"Traceback (most recent call last):" in stderr:
         return None
     if stdout and not stdout.endswith(b"\n"):
         return None
@@ -792,6 +808,10 @@ def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_rcs=(), allow_pr
 
 
 def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_rcs=(), allow_precheck_prefix=False):
+    if got is not None and b"Traceback (most recent call last):" in got[2]:
+        detail = b"CLI_FAULT(uncaught Python Traceback, rc=%d): %s" % (got[0], got[2][:512])
+        results.append((name, False, (125, got[1], detail), "FAULT"))
+        return
     if ok:
         results.append((name, True, got, "PASS"))
         return
@@ -2227,17 +2247,24 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
 m = runpy.run_path(sys.argv[1])
 g = m["lookup_ref"].__globals__
 _probe_cleanup_emitted = [False]
-def _finish_probe_cleanup(cancel_sig=None):
+def _finish_probe_cleanup(cancel_sig=None, log_path=None):
     old_f = _block_cancel()
+    clean_err = None
+    drained_ok = False
     try:
         try:
             m["cleanup_active_procs"]()
-        except BaseException:
-            pass
-        _drain_descendants()
-        if not _probe_cleanup_emitted[0]:
-            _probe_cleanup_emitted[0] = True
-            _probe_emit("CLEANUP_DONE", "", "")
+        except BaseException as exc:
+            clean_err = f"cleanup_active_procs {type(exc).__name__}: {exc}"
+        drained_ok = bool(_drain_descendants())
+        if log_path is not None or not _probe_cleanup_emitted[0]:
+            if log_path is None:
+                _probe_cleanup_emitted[0] = True
+            if clean_err is None and drained_ok:
+                _probe_emit("CLEANUP_DONE", "", "", log_path=log_path)
+            else:
+                reason = clean_err or "descendants survived _drain_descendants()"
+                _probe_emit("CLEANUP_FAILED", "", reason, log_path=log_path)
     finally:
         if cancel_sig is not None:
             try:
@@ -2248,6 +2275,7 @@ def _finish_probe_cleanup(cancel_sig=None):
             os.kill(os.getpid(), cancel_sig)
         else:
             _restore_cancel(old_f)
+    return clean_err is None and drained_ok
 _orig_excepthook = sys.excepthook
 def _probe_excepthook(etype, eval_obj, etb):
     if etype.__name__ == "CancelledBySignal":
@@ -2582,10 +2610,23 @@ def _probe_fn_00e_probe_supervisor():
                 p_oc.stdout.close()
                 p_oc.stderr.close()
         _run_forked_probe("t_outer_cleanup", _outer_cleanup_checks, limit=7.5, log_path=sub_log)
+        def _cleanup_failed_check():
+            fail_log = os.path.join(td, "fail-cleanup.jsonl")
+            orig_drain = globals()["_drain_descendants"]
+            globals()["_drain_descendants"] = lambda timeout_sec=3.0: False
+            try:
+                ok_cl = _finish_probe_cleanup(None, log_path=fail_log)
+            finally:
+                globals()["_drain_descendants"] = orig_drain
+            assert ok_cl is False, "incomplete _drain_descendants unexpectedly returned True"
+            recs = [_pjson.loads(ln) for ln in open(fail_log, encoding="utf-8")]
+            assert any(r[0] == "CLEANUP_FAILED" for r in recs), f"missing CLEANUP_FAILED record: {recs!r}"
+            assert not any(r[0] == "CLEANUP_DONE" for r in recs), f"emitted CLEANUP_DONE despite drain failure: {recs!r}"
+        _run_forked_probe("t_cleanup_failed", _cleanup_failed_check, limit=2.0, log_path=sub_log)
         sub_done = {}
         for ln in open(sub_log, encoding="utf-8"):
             kind, spid, dt = _pjson.loads(ln)
-            if kind not in ("START", "CLEANUP_DONE"):
+            if kind not in ("START", "CLEANUP_DONE", "CLEANUP_FAILED"):
                 sub_done[spid] = (kind, dt)
         assert sub_done.get("t_detached", (None,))[0] == "TIMEOUT", f"unexpected t_detached status: {sub_done.get('t_detached')!r}"
         assert sub_done.get("t_big_diag", (None,))[0] == "FAIL", f"unexpected t_big_diag status: {sub_done.get('t_big_diag')!r}"
@@ -2595,6 +2636,7 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_runner_exit1_no_marker", (None,))[0] == "FAULT", f"unexpected t_runner_exit1_no_marker status: {sub_done.get('t_runner_exit1_no_marker')!r}"
         assert sub_done.get("t_early_sigkill_ready", (None,))[0] == "FAULT", f"unexpected t_early_sigkill_ready status: {sub_done.get('t_early_sigkill_ready')!r}"
         assert sub_done.get("t_outer_cleanup", (None,))[0] == "PASS", f"unexpected t_outer_cleanup status: {sub_done.get('t_outer_cleanup')!r}"
+        assert sub_done.get("t_cleanup_failed", (None,))[0] == "PASS", f"unexpected t_cleanup_failed status: {sub_done.get('t_cleanup_failed')!r}"
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=12.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
@@ -2923,6 +2965,36 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     assert isinstance(err_exp2, OSError) and err_exp2.errno == _errno.ETIMEDOUT, f"post-arm expired deadline did not return ETIMEDOUT: {err_exp2!r}"
                     rem2, int2 = orig_getitimer_07(signal.ITIMER_REAL)
                     assert rem2 > 0.5 and abs(int2 - 0.5) < 0.01, f"post-arm expired deadline canceled caller ITIMER_REAL: {(rem2, int2)!r}"
+                    # Earlier-expiring caller ITIMER_REAL (0.05s) must fire ON TIME during a longer (0.3s) bounded write, not be overwritten or delayed!
+                    caller_fired_at = []
+                    def caller_alrm_handler(signum, frame):
+                        caller_fired_at.append(time.monotonic())
+                    orig_alrm_07 = signal.signal(signal.SIGALRM, caller_alrm_handler)
+                    try:
+                        t_ca = time.monotonic()
+                        signal.setitimer(signal.ITIMER_REAL, 0.05, 0.0)
+                        err_ca = m["write_bounded_fd"](w_t, b"q" * 8192, idle_timeout=0.3)
+                        assert isinstance(err_ca, OSError) and err_ca.errno == _errno.ETIMEDOUT, f"caller-timer write did not time out: {err_ca!r}"
+                        assert caller_fired_at and (caller_fired_at[0] - t_ca) < 0.2, (
+                            f"caller earlier ITIMER_REAL was overwritten or delayed: fired_at={caller_fired_at!r} t0={t_ca!r}"
+                        )
+                        assert signal.getsignal(signal.SIGALRM) is caller_alrm_handler, "SIGALRM handler not restored after caller-timer write"
+                        # Partial init failure: pthread_sigmask raising OSError after signal.signal(SIGALRM, ...) MUST roll back prev_handler!
+                        orig_psig_07 = g["signal"].pthread_sigmask
+                        def fail_unblock(how, sigs):
+                            raise PermissionError(_errno.EPERM, "Operation not permitted")
+                        g["signal"].pthread_sigmask = fail_unblock
+                        try:
+                            err_rb = m["write_bounded_fd"](w_t, b"q", idle_timeout=0.05)
+                            assert isinstance(err_rb, OSError) and err_rb.errno == _errno.ETIMEDOUT, f"unblock failure did not return ETIMEDOUT: {err_rb!r}"
+                            assert signal.getsignal(signal.SIGALRM) is caller_alrm_handler, (
+                                f"partial init failure leaked SIGALRM handler: {signal.getsignal(signal.SIGALRM)!r}"
+                            )
+                        finally:
+                            g["signal"].pthread_sigmask = orig_psig_07
+                    finally:
+                        signal.setitimer(signal.ITIMER_REAL, 0.0, 0.0)
+                        signal.signal(signal.SIGALRM, orig_alrm_07)
                 finally:
                     g["signal"].getitimer = orig_getitimer_07
                     signal.setitimer(signal.ITIMER_REAL, 0.0, 0.0)
@@ -4206,9 +4278,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     os.close(w_st)
         _run_forked_probe('11b_steady_red_lines', _probe_fn_11b_steady_red_lines)
     finally:
-        m["cleanup_active_procs"]()
         g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
-        _finish_probe_cleanup(None)
+        if not _finish_probe_cleanup(None):
+            raise SystemExit(125)
 """
     probe_ids = ('00a_ref_case_symlink', '00b_ref_lstat_open_err', '00c_old_head_single_hop', '00d_nonstd_head_symlink', '00e_probe_supervisor', '01_git_timeout', '02_cf_query_timeout', '03_cf_stderr_trickle', '04_cf_close_wait', '05_full_stderr_pipe', '06_sigterm_cleanup', '07_blocking_pipe_sigalrm', '08_cli_fault_full_stderr', '09a_sigterm_popen_race', '09b_sigterm_waitpid_lock', '09c_sigterm_timeout_cleanup', '09d_dstate_wait_bound', '10a_nonzero_git_bg', '10b_nonzero_cf_bg', '10c_ok128_bg', '10d_cf_stdin_blk', '11a_pipe_buf_atomic', '11c_pollout_page_slot', '11d_stderr_leading_lf', '12a_prereap_killpg', '12b_repeat_itimer', '12c_nonblock_eagain', '12d_cf_close_flood', '13a_sigchld_echild', '13b_bounded_stdout_hdr', '13c_open_reg_toctou', '13d_no_sigalrm_full_stderr', '13e_setitimer_pkill_fallback', '13g_both_refused', '13f_pack_refs_race', '11b_steady_red_lines')
     with tempfile.NamedTemporaryFile(prefix="precheck-probe-", suffix=".jsonl", delete=False) as _pf:
@@ -4218,6 +4290,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                        py=("-c", case_probe), timeout=180, grace_sec=6.0)
         probe_done = {}
         cleanup_confirmed = False
+        cleanup_failed_detail = None
         if os.path.exists(probe_log):
             with open(probe_log, encoding="utf-8", errors="replace") as _rf:
                 for _ln in _rf:
@@ -4230,6 +4303,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         continue
                     if _kind == "CLEANUP_DONE":
                         cleanup_confirmed = True
+                    elif _kind == "CLEANUP_FAILED":
+                        cleanup_failed_detail = _detail
                     elif _kind != "START":
                         probe_done[_pid] = (_kind, _detail)
     finally:
@@ -4237,8 +4312,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             os.unlink(probe_log)
         except OSError:
             pass
-    if got_case[0] != 0 or not cleanup_confirmed:
-        detail = got_case[2] or ("组合探针运行器异常退出、缺清理确认或总超时 rc=%d" % got_case[0]).encode("utf-8")
+    if got_case[0] != 0 or not cleanup_confirmed or cleanup_failed_detail is not None:
+        detail = (cleanup_failed_detail.encode("utf-8") if cleanup_failed_detail
+                  else got_case[2] or ("组合探针运行器异常退出、清理失败或总超时 rc=%d" % got_case[0]).encode("utf-8"))
         results.append(("探针:runner", False, (125, got_case[1], detail), "FAULT"))
     else:
         results.append(("探针:runner", True, (0, b"", b""), "PASS"))
@@ -4504,10 +4580,13 @@ def _verify_mutant_evaluator():
     cli_red_cls = _classify_results([("c1", False, (1, b"PRECHECK RED PATH_SCOPE x bad\n", b""))])
     cli_green_cls = _classify_results([("c1", False, (0, b"PRECHECK GREEN OK " + b"0" * 40 + b" role=proof\n", b""))])
     cli_fault_cls = _classify_results([("c1", False, (2, b"", b"PRECHECK FAULT GIT x boom\n"))])
-    rec_norec, rec_120_ok, rec_red = [], [], []
+    rec_norec, rec_120_ok, rec_red, rec_red_tb = [], [], [], []
     _record_cli_result(rec_norec, "c1", False, (1, b"", b""))
     _record_cli_result(rec_120_ok, "c1", False, (120, b"", b""), allow_rcs=(120,))
     _record_cli_result(rec_red, "c1", False, (1, b"PRECHECK RED PATH_SCOPE x bad\n", b""))
+    # 正确红行后因未捕获异常崩溃退 1（stderr 含 Traceback）：即使 ok=True 也必须记为 FAULT，绝不判 PASS 或 KILLED。
+    _record_cli_result(rec_red_tb, "c1", True, (1, b"PRECHECK RED PATH_SCOPE x bad\n",
+                                                b"Traceback (most recent call last):\nRuntimeError: boom\n"))
     checks = [
         sigkill_cls == ([], [], ["c1"], []),
         evaluate_mutant_result(("c1",), (), *sigkill_cls)[0] == "FAULT",
@@ -4529,6 +4608,12 @@ def _verify_mutant_evaluator():
         evaluate_mutant_result(("c1",), (), *cli_green_cls)[0] == "KILLED",
         cli_fault_cls == (["c1"], [], [], []),
         evaluate_mutant_result(("c1",), (), *cli_fault_cls)[0] == "KILLED",
+        codes(1, b"PRECHECK RED PATH_SCOPE x bad\n",
+              b"Traceback (most recent call last):\nRuntimeError: boom\n") is None,
+        rec_red_tb[0][1] is False and rec_red_tb[0][3] == "FAULT",
+        _classify_results(rec_red_tb) == ([], [], ["c1"], []),
+        evaluate_mutant_result(("c1",), (), *_classify_results(rec_red_tb))[0] == "FAULT",
+        evaluate_mutant_result(("c1",), ("c1",), *_classify_results([("c1", False, (125, b"", b"outer cleanup failed"), "FAULT")]))[0] == "FAULT",
         _classify_results(rec_norec) == ([], [], ["c1"], []),
         evaluate_mutant_result(("c1",), (), *_classify_results(rec_norec))[0] == "FAULT",
         _classify_results(rec_120_ok) == (["c1"], [], [], []),
@@ -5262,6 +5347,16 @@ MUTANTS = [
      '            if itimer is not None and hasattr(signal, "setitimer"):\n',
      ('探针:07_blocking_pipe_sigalrm',),
      ()),
+    ('R85 _write_bounded 部分初始化失败未回滚 SIGALRM 处理器导致调用方告警被吞',
+     '            except (AttributeError, OSError, ValueError):\n                if handler_installed:\n                    try:\n                        signal.signal(alrm, prev_handler)\n                    except (AttributeError, OSError, ValueError):\n                        pass\n                    handler_installed = False\n',
+     '            except (AttributeError, OSError, ValueError):\n                handler_installed = False\n',
+     ('探针:07_blocking_pipe_sigalrm',),
+     ()),
+    ('R86 _write_bounded 覆盖调用方已启用的 ITIMER_REAL 导致更早到期的调用方告警延迟',
+     '                        if prev_timer and prev_timer[0] > 0:\n                            # 调用方已启用 ITIMER_REAL 时绝不覆盖或占用其定时器，改走 pthread_kill 看门狗并透传更早到期的调用方 SIGALRM。\n                            caller_timer_active = True\n                            can_itimer = False\n',
+     '                        pass\n',
+     ('探针:07_blocking_pipe_sigalrm',),
+     ()),
     ('R65 write_bounded_fd 去掉 SIGALRM 定时中断导致阻塞写满挂起',
      '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',
      '                        pass\n',
@@ -5381,7 +5476,7 @@ MUTANTS = [
      '    if not armed:\n        # 对阻塞描述符缺乏可用信号中断原语时（无论管道、终端还是阻塞普通文件），一律拒绝进入无保护阻塞写。\n        return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
      '    if not armed:\n        return os.write(fd, data), None\n',
      ('探针:13d_no_sigalrm_full_stderr',),
-     ('探针:13d_no_sigalrm_full_stderr',)),
+     ('探针:07_blocking_pipe_sigalrm', '探针:13d_no_sigalrm_full_stderr')),
     ('R76 无可用中断原语时仍允许对阻塞普通文件直写绕过超时拒绝',
      '                        except OSError:\n                            can_pkill = False\n                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
      '                        except OSError:\n                            can_pkill = False\n                            if stat.S_ISREG(os.fstat(fd).st_mode):\n                                return total + os.write(fd, data[total:]), None\n                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
@@ -5408,7 +5503,7 @@ MUTANTS = [
      ('探针:13e_setitimer_pkill_fallback',),
      ()),
     ('R75 跳过 pthread_kill 可用性预检导致 setitimer 与 pthread_kill 同时被拒时满管道挂起',
-     '                    if not pkill_verified:\n                        # 先在未设门控时实测一次 pthread_kill(SIGALRM)，确认运行环境允许该系统调用后再进入阻塞写。\n                        _WRITE_ALARM_ARMED = False\n                        try:\n                            signal.pthread_kill(main_tid, alrm)\n                            time.monotonic()\n                            pkill_verified = True\n                        except OSError:\n                            can_pkill = False\n                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
+     '                    if not pkill_verified:\n                        # 先在未设门控时实测一次 pthread_kill(SIGALRM)，确认运行环境允许该系统调用后再进入阻塞写。\n                        _WRITE_ALARM_ARMED = False\n                        _WRITE_PROBE_SENT = True\n                        try:\n                            signal.pthread_kill(main_tid, alrm)\n                            time.monotonic()\n                            pkill_verified = True\n                        except OSError:\n                            can_pkill = False\n                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n                        finally:\n                            _WRITE_PROBE_SENT = False\n',
      '                    pkill_verified = True\n',
      ('探针:13g_both_refused',),
      ('探针:13g_both_refused',)),
@@ -5540,6 +5635,7 @@ def main(argv):
     tmp = tempfile.mkdtemp(prefix="precheck-selftest-")
     ok = False
     cancelled_sig = None
+    drain_ok = True
     try:
         if argv[1:]:
             ok = mutants(tmp)
@@ -5557,7 +5653,8 @@ def main(argv):
             except (AttributeError, OSError):
                 cleanup_mask = None
         try:
-            _drain_outer_descendants()
+            if not _drain_outer_descendants():
+                drain_ok = False
             shutil.rmtree(tmp, ignore_errors=True)
             for sig, prev in old_handlers.items():
                 try:
@@ -5575,6 +5672,9 @@ def main(argv):
                 os.kill(os.getpid(), cancelled_sig)
             elif cleanup_mask is not None:
                 signal.pthread_sigmask(signal.SIG_SETMASK, cleanup_mask)
+    if not drain_ok:
+        ok = False
+        out("SELFTEST FAULT: 外层后代进程清理未完成\n")
     out("SELFTEST %s\n" % ("PASS" if ok else "FAIL"))
     return 0 if ok else 1
 
