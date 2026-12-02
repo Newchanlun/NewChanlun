@@ -1600,33 +1600,189 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     expect("R57 缺 author 基线遇非祖先候选报 GIT 而非 NOT_ANCESTOR", got, 2, {"GIT"}, not got[1])
     # R57/R58/R59：大小写不敏感文件系统上核验松散引用大小写、相对符号链接跟随、lstat/读取故障闭环、旧版 HEAD 单跳闭环与工作树私有引用归属隔离。
     case_probe = """\
-import builtins, ctypes, errno as _errno, fcntl, io, json as _pjson, os, runpy, shlex, signal, signal as _probe_sig, subprocess, sys, tempfile, time
+import builtins, ctypes, errno as _errno, fcntl, io, json as _pjson, os, runpy, select as _pselect, shlex, signal, signal as _probe_sig, subprocess, sys, tempfile, time
 class _ProbeTimeout(Exception):
     pass
+class _ProbeFault(Exception):
+    pass
+def _check_inner_rc(rc, label, expected_sig=None):
+    if rc is None:
+        raise _ProbeFault(f"{label} did not exit")
+    if rc < 0 and (expected_sig is None or rc != -expected_sig):
+        raise _ProbeFault(f"{label} killed by unexpected signal {rc}")
+_PR_SET_CHILD_SUBREAPER = 36
+_libc = ctypes.CDLL(None)
+if _libc.prctl(_PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
+    raise RuntimeError("PR_SET_CHILD_SUBREAPER failed")
 _probe_log_path = sys.argv[6]
-def _probe_emit(kind, pid, detail=""):
-    with open(_probe_log_path, "a", encoding="utf-8") as _pf:
+def _probe_emit(kind, pid, detail="", log_path=None):
+    target = _probe_log_path if log_path is None else log_path
+    with open(target, "a", encoding="utf-8") as _pf:
         _pf.write(_pjson.dumps([kind, pid, detail], ensure_ascii=False) + chr(10))
         _pf.flush()
-def _run_forked_probe(pid, fn, limit=8.0):
-    _probe_emit("START", pid, "")
+def _list_direct_children():
+    my_pid = os.getpid()
+    pids = set()
+    task_dir = "/proc/self/task"
+    try:
+        for tid in os.listdir(task_dir):
+            try:
+                txt = open(f"{task_dir}/{tid}/children", "r", encoding="ascii").read()
+            except OSError:
+                continue
+            for tok in txt.split():
+                if tok.isdigit():
+                    pids.add(int(tok))
+    except OSError:
+        pass
+    if pids:
+        return pids
+    try:
+        for ent in os.listdir("/proc"):
+            if not ent.isdigit():
+                continue
+            try:
+                stat_s = open(f"/proc/{ent}/stat", "r", encoding="ascii", errors="ignore").read()
+            except OSError:
+                continue
+            rp = stat_s.rfind(")")
+            if rp < 0:
+                continue
+            fields = stat_s[rp + 2:].split()
+            if len(fields) >= 2 and fields[1].isdigit() and int(fields[1]) == my_pid:
+                pids.add(int(ent))
+    except OSError:
+        pass
+    return pids
+def _drain_descendants(timeout_sec=3.0):
+    end = time.monotonic() + timeout_sec
+    while True:
+        reaped_any = False
+        while True:
+            try:
+                wpid, _ = os.waitpid(-1, os.WNOHANG)
+            except ChildProcessError:
+                return True
+            except InterruptedError:
+                continue
+            if wpid == 0:
+                break
+            reaped_any = True
+        for cpid in _list_direct_children():
+            try:
+                if os.getpgid(cpid) == cpid:
+                    os.killpg(cpid, signal.SIGKILL)
+            except OSError:
+                pass
+            try:
+                os.kill(cpid, signal.SIGKILL)
+            except OSError:
+                pass
+        if time.monotonic() >= end:
+            while True:
+                try:
+                    wpid, _ = os.waitpid(-1, os.WNOHANG)
+                except ChildProcessError:
+                    return True
+                except InterruptedError:
+                    continue
+                if wpid == 0:
+                    return False
+        if not reaped_any:
+            time.sleep(0.01)
+def _cap_detail(text, max_bytes=2048):
+    raw = text.encode("utf-8", "replace")
+    if len(raw) <= max_bytes:
+        return text
+    return raw[:max_bytes].decode("utf-8", "ignore") + "...(truncated)"
+def _write_all_fd(fd, data):
+    view = memoryview(data)
+    off = 0
+    while off < len(view):
+        try:
+            n = os.write(fd, view[off:])
+        except InterruptedError:
+            continue
+        if n <= 0:
+            break
+        off += n
+def _drain_nonblock_pipe(fd, chunks, kept_bytes, max_keep=65536):
+    eof = False
+    while True:
+        try:
+            blk = os.read(fd, 65536)
+        except BlockingIOError:
+            break
+        except InterruptedError:
+            continue
+        except OSError:
+            eof = True
+            break
+        if not blk:
+            eof = True
+            break
+        if kept_bytes < max_keep:
+            take = blk[:max_keep - kept_bytes]
+            chunks.append(take)
+            kept_bytes += len(take)
+    return kept_bytes, eof
+def _kill_and_reap_child(child_pid, wait_sec=2.0):
+    try:
+        if os.getpgid(child_pid) == child_pid:
+            os.killpg(child_pid, signal.SIGKILL)
+    except OSError:
+        pass
+    try:
+        os.kill(child_pid, signal.SIGKILL)
+    except OSError:
+        pass
+    end = time.monotonic() + wait_sec
+    while True:
+        try:
+            wpid, st = os.waitpid(child_pid, os.WNOHANG)
+        except ChildProcessError:
+            return None
+        except InterruptedError:
+            continue
+        if wpid == child_pid:
+            return st
+        if time.monotonic() >= end:
+            return None
+        time.sleep(0.01)
+def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
+    _probe_emit("START", pid, "", log_path=log_path)
     r_fd, w_fd = os.pipe()
-    child = os.fork()
+    try:
+        fl_r = fcntl.fcntl(r_fd, fcntl.F_GETFL)
+        fcntl.fcntl(r_fd, fcntl.F_SETFL, fl_r | os.O_NONBLOCK)
+        child = os.fork()
+    except BaseException:
+        os.close(r_fd)
+        os.close(w_fd)
+        raise
     if child == 0:
         os.close(r_fd)
         try:
             os.setpgrp()
         except OSError:
             pass
-        try:
-            ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)
-        except Exception:
-            pass
+        if _libc.prctl(_PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
+            try:
+                _write_all_fd(w_fd, (_pjson.dumps(["FAULT", "child PR_SET_CHILD_SUBREAPER failed"], ensure_ascii=False) + chr(10)).encode("utf-8"))
+            except OSError:
+                pass
+            try:
+                os.close(w_fd)
+            except OSError:
+                pass
+            os._exit(0)
         status, detail = "PASS", ""
         try:
             fn()
         except (_ProbeTimeout, subprocess.TimeoutExpired) as exc:
             status, detail = "TIMEOUT", f"{type(exc).__name__}: {exc}"
+        except _ProbeFault as exc:
+            status, detail = "FAULT", f"{type(exc).__name__}: {exc}"
         except BaseException as exc:
             if isinstance(exc, (KeyboardInterrupt, SystemExit)) or exc.__class__.__name__ == "CancelledBySignal":
                 m["cleanup_active_procs"]()
@@ -1637,8 +1793,10 @@ def _run_forked_probe(pid, fn, limit=8.0):
         except BaseException as cexc:
             if status == "PASS":
                 status, detail = "FAIL", f"cleanup {type(cexc).__name__}: {cexc}"
+        detail = _cap_detail(detail, 2048)
+        payload = (_pjson.dumps([status, detail], ensure_ascii=False) + chr(10)).encode("utf-8")
         try:
-            os.write(w_fd, (_pjson.dumps([status, detail], ensure_ascii=False) + chr(10)).encode("utf-8"))
+            _write_all_fd(w_fd, payload)
         except OSError:
             pass
         try:
@@ -1647,57 +1805,80 @@ def _run_forked_probe(pid, fn, limit=8.0):
             pass
         os._exit(0)
     os.close(w_fd)
+    try:
+        os.setpgid(child, child)
+    except OSError:
+        pass
     deadline = time.monotonic() + limit
     timed_out = False
     wait_st = None
+    chunks = []
+    kept = 0
+    pipe_eof = False
+    drained = True
     try:
         while True:
-            wpid, st = os.waitpid(child, os.WNOHANG)
+            kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept)
+            try:
+                wpid, st = os.waitpid(child, os.WNOHANG)
+            except InterruptedError:
+                continue
             if wpid == child:
                 wait_st = st
                 break
             rem = deadline - time.monotonic()
             if rem <= 0:
                 timed_out = True
+                wait_st = _kill_and_reap_child(child)
+                break
+            if not pipe_eof:
                 try:
-                    os.killpg(child, signal.SIGKILL)
-                except OSError:
-                    try:
-                        os.kill(child, signal.SIGKILL)
-                    except OSError:
-                        pass
-                _, wait_st = os.waitpid(child, 0)
-                break
-            time.sleep(min(0.01, rem))
-        chunks = []
-        while True:
-            blk = os.read(r_fd, 65536)
-            if not blk:
-                break
-            chunks.append(blk)
+                    rlist, _, _ = _pselect.select([r_fd], [], [], min(0.01, rem))
+                except InterruptedError:
+                    continue
+                if rlist:
+                    kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept)
+            else:
+                time.sleep(min(0.01, rem))
     finally:
-        os.close(r_fd)
-        if wait_st is None:
+        old_cm = None
+        if g["CANCEL_SIGNALS"] and hasattr(signal, "pthread_sigmask"):
             try:
-                os.killpg(child, signal.SIGKILL)
+                old_cm = signal.pthread_sigmask(signal.SIG_BLOCK, g["CANCEL_SIGNALS"])
+            except (AttributeError, OSError):
+                old_cm = None
+        try:
+            if wait_st is None:
+                wait_st = _kill_and_reap_child(child)
+            drained = _drain_descendants()
+            if not pipe_eof:
+                kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept)
+            try:
+                os.close(r_fd)
             except OSError:
                 pass
-            try:
-                os.waitpid(child, 0)
-            except OSError:
-                pass
-    if timed_out:
-        _probe_emit("TIMEOUT", pid, f"sub-probe exceeded {limit:.1f}s")
+        finally:
+            if old_cm is not None:
+                signal.pthread_sigmask(signal.SIG_SETMASK, old_cm)
+    if not drained:
+        _probe_emit("FAULT", pid, "sub-probe descendants survived cleanup", log_path=log_path)
         return
-    if not os.WIFEXITED(wait_st) or os.WEXITSTATUS(wait_st) != 0:
-        _probe_emit("FAULT", pid, f"sub-probe exited abnormally wait_status={wait_st}")
+    if timed_out:
+        _probe_emit("TIMEOUT", pid, f"sub-probe exceeded {limit:.1f}s", log_path=log_path)
+        return
+    if wait_st is None or not os.WIFEXITED(wait_st) or os.WEXITSTATUS(wait_st) != 0:
+        _probe_emit("FAULT", pid, f"sub-probe exited abnormally wait_status={wait_st}", log_path=log_path)
         return
     raw = b"".join(chunks).strip()
     if not raw:
-        _probe_emit("FAULT", pid, "sub-probe produced no status")
+        _probe_emit("FAULT", pid, "sub-probe produced no status", log_path=log_path)
         return
-    st_str, dt_str = _pjson.loads(raw.decode("utf-8", "replace"))
-    _probe_emit(st_str, pid, dt_str)
+    try:
+        st_str, dt_str = _pjson.loads(raw.decode("utf-8", "replace"))
+    except Exception as exc:
+        _probe_emit("FAULT", pid, f"sub-probe status decode failed: {type(exc).__name__}: {exc}", log_path=log_path)
+        return
+    _probe_emit(st_str, pid, dt_str, log_path=log_path)
 m = runpy.run_path(sys.argv[1])
 g = m["lookup_ref"].__globals__
 for _s in g["CANCEL_SIGNALS"]:
@@ -1843,10 +2024,51 @@ def _probe_fn_00d_nonstd_head_symlink():
 _run_forked_probe('00d_nonstd_head_symlink', _probe_fn_00d_nonstd_head_symlink)
 g["git"] = real_git
 g["os"].lstat = real_lstat
-try:
-    ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)
-except Exception:
-    pass
+def _probe_fn_00e_probe_supervisor():
+    # P00e: Verify probe supervisor cleans detached new-session descendants on timeout, handles >64KiB diagnostics without pipe deadlock, and turns unexpected inner SIGKILL into FAULT.
+    with tempfile.TemporaryDirectory(prefix="probe-sup-") as td:
+        sub_log = os.path.join(td, "sub.jsonl")
+        det_pid_file = os.path.join(td, "detached.pid")
+        def _hang_detached():
+            subprocess.Popen(
+                [b"/bin/sh", b"-c", b'sleep 30 & echo $! > "$1.tmp" && mv "$1.tmp" "$1"; wait', b"det-sh", os.fsencode(det_pid_file)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            time.sleep(30)
+        _run_forked_probe("t_detached", _hang_detached, limit=0.8, log_path=sub_log)
+        assert os.path.exists(det_pid_file), "detached grandchild did not start before timeout"
+        g_pid = int(open(det_pid_file, "r", encoding="ascii").read().strip())
+        try:
+            os.kill(g_pid, 0)
+            raise AssertionError(f"detached grandchild pid={g_pid} survived probe timeout cleanup")
+        except ProcessLookupError:
+            pass
+        def _fail_big_diag():
+            raise AssertionError("D" * 131072)
+        _run_forked_probe("t_big_diag", _fail_big_diag, limit=2.0, log_path=sub_log)
+        def _sigkill_inner():
+            p_k = subprocess.Popen(
+                [sys.executable, "-I", "-c", "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            try:
+                p_k.communicate(timeout=2.0)
+                _check_inner_rc(p_k.returncode, "t_sigkill_inner")
+                assert p_k.returncode == 0
+            finally:
+                p_k.stdout.close()
+                p_k.stderr.close()
+        _run_forked_probe("t_sigkill_inner", _sigkill_inner, limit=2.0, log_path=sub_log)
+        sub_done = {}
+        for ln in open(sub_log, encoding="utf-8"):
+            kind, spid, dt = _pjson.loads(ln)
+            if kind != "START":
+                sub_done[spid] = (kind, dt)
+        assert sub_done.get("t_detached", (None,))[0] == "TIMEOUT", f"unexpected t_detached status: {sub_done.get('t_detached')!r}"
+        assert sub_done.get("t_big_diag", (None,))[0] == "FAIL", f"unexpected t_big_diag status: {sub_done.get('t_big_diag')!r}"
+        assert sub_done.get("t_sigkill_inner", (None,))[0] == "FAULT", f"unexpected t_sigkill_inner status: {sub_done.get('t_sigkill_inner')!r}"
+_run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
 with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
@@ -2105,6 +2327,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 assert os.path.exists(pid_term), "sigterm child pid file never created"
                 p_term.terminate()
                 term_rc = p_term.wait(timeout=3)
+                _check_inner_rc(term_rc, "06_sigterm_cleanup", expected_sig=signal.SIGTERM)
                 assert term_rc == -signal.SIGTERM, f"expected -SIGTERM exit, got {term_rc}"
                 wait_dead(pid_term, "sigterm-git-group")
             finally:
@@ -2158,6 +2381,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 finally:
                     _stop_inner(p_cli)
                     p_cli.stdout.close()
+                _check_inner_rc(cli_rc, "08_cli_fault_full_stderr")
                 assert cli_rc == 2, f"expected CLI exit 2 on full stderr pipe, got {cli_rc}"
                 assert (fcntl.fcntl(w_cli, fcntl.F_GETFL) & os.O_NONBLOCK) == 0, "CLI modified O_NONBLOCK on stderr"
             finally:
@@ -2195,6 +2419,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             )
             try:
                 win_rc = p_win.wait(timeout=3)
+                _check_inner_rc(win_rc, "09a_sigterm_popen_race", expected_sig=signal.SIGTERM)
                 assert win_rc == -signal.SIGTERM, f"expected -SIGTERM in spawn window, got {win_rc}"
                 wait_dead(pid_win, "sigterm-spawn-window")
             finally:
@@ -2234,6 +2459,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             )
             try:
                 lock_rc = p_lock.wait(timeout=3)
+                _check_inner_rc(lock_rc, "09b_sigterm_waitpid_lock", expected_sig=signal.SIGTERM)
                 assert lock_rc == -signal.SIGTERM, f"expected -SIGTERM under _waitpid_lock, got {lock_rc}"
                 wait_dead(pid_lock, "sigterm-waitpid-lock")
             finally:
@@ -2272,6 +2498,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             )
             try:
                 tc_rc = p_tc.wait(timeout=3)
+                _check_inner_rc(tc_rc, "09c_sigterm_timeout_cleanup", expected_sig=signal.SIGTERM)
                 assert tc_rc == -signal.SIGTERM, f"expected -SIGTERM on timeout/cancel overlap, got {tc_rc}"
                 wait_dead(pid_tc, "sigterm-timeout-overlap")
             finally:
@@ -2604,6 +2831,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             )
             try:
                 rep_out, rep_err = p_rep.communicate(timeout=2.0)
+                _check_inner_rc(p_rep.returncode, "12b_repeat_itimer")
                 assert p_rep.returncode == 0, f"repeating ITIMER_REAL probe failed rc={p_rep.returncode}: {rep_err!r}"
             except subprocess.TimeoutExpired:
                 p_rep.kill()
@@ -2797,6 +3025,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             )
             try:
                 _, chld_err = p_chld.communicate(timeout=5.0)
+                _check_inner_rc(p_chld.returncode, "13a_sigchld_echild")
                 assert p_chld.returncode == 0, f"R70 SIGCHLD/ECHILD probe failed rc={p_chld.returncode}: {chld_err!r}"
             finally:
                 if p_chld.poll() is None:
@@ -2898,6 +3127,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             )
             try:
                 _, t_err = p_toctou.communicate(timeout=2.0)
+                _check_inner_rc(p_toctou.returncode, "13c_open_reg_toctou")
                 assert p_toctou.returncode == 0, f"R72 TOCTOU FIFO probe failed rc={p_toctou.returncode}: {t_err!r}"
             except subprocess.TimeoutExpired:
                 p_toctou.kill()
@@ -2938,6 +3168,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 )
                 try:
                     wf_out, _ = p_wf.communicate(timeout=2.0)
+                    _check_inner_rc(p_wf.returncode, "13d_no_sigalrm_full_stderr")
                     assert p_wf.returncode == 2 and not wf_out, f"expected rc=2 no stdout on no-SIGALRM full stderr, got rc={p_wf.returncode} out={wf_out!r}"
                 except subprocess.TimeoutExpired:
                     p_wf.kill()
@@ -3134,6 +3365,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             )
             try:
                 _, br_err = p_br.communicate(timeout=2.0)
+                _check_inner_rc(p_br.returncode, "13g_both_refused")
                 assert p_br.returncode == 0, f"R75 both-refused probe failed rc={p_br.returncode}: {br_err!r}"
             except subprocess.TimeoutExpired:
                 p_br.kill()
@@ -3218,7 +3450,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         m["cleanup_active_procs"]()
         g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
 """
-    probe_ids = ('00a_ref_case_symlink', '00b_ref_lstat_open_err', '00c_old_head_single_hop', '00d_nonstd_head_symlink', '01_git_timeout', '02_cf_query_timeout', '03_cf_stderr_trickle', '04_cf_close_wait', '05_full_stderr_pipe', '06_sigterm_cleanup', '07_blocking_pipe_sigalrm', '08_cli_fault_full_stderr', '09a_sigterm_popen_race', '09b_sigterm_waitpid_lock', '09c_sigterm_timeout_cleanup', '09d_dstate_wait_bound', '10a_nonzero_git_bg', '10b_nonzero_cf_bg', '10c_ok128_bg', '10d_cf_stdin_blk', '11a_pipe_buf_atomic', '11c_pollout_page_slot', '11d_stderr_leading_lf', '12a_prereap_killpg', '12b_repeat_itimer', '12c_nonblock_eagain', '12d_cf_close_flood', '13a_sigchld_echild', '13b_bounded_stdout_hdr', '13c_open_reg_toctou', '13d_no_sigalrm_full_stderr', '13e_setitimer_pkill_fallback', '13g_both_refused', '13f_pack_refs_race', '11b_steady_red_lines')
+    probe_ids = ('00a_ref_case_symlink', '00b_ref_lstat_open_err', '00c_old_head_single_hop', '00d_nonstd_head_symlink', '00e_probe_supervisor', '01_git_timeout', '02_cf_query_timeout', '03_cf_stderr_trickle', '04_cf_close_wait', '05_full_stderr_pipe', '06_sigterm_cleanup', '07_blocking_pipe_sigalrm', '08_cli_fault_full_stderr', '09a_sigterm_popen_race', '09b_sigterm_waitpid_lock', '09c_sigterm_timeout_cleanup', '09d_dstate_wait_bound', '10a_nonzero_git_bg', '10b_nonzero_cf_bg', '10c_ok128_bg', '10d_cf_stdin_blk', '11a_pipe_buf_atomic', '11c_pollout_page_slot', '11d_stderr_leading_lf', '12a_prereap_killpg', '12b_repeat_itimer', '12c_nonblock_eagain', '12d_cf_close_flood', '13a_sigchld_echild', '13b_bounded_stdout_hdr', '13c_open_reg_toctou', '13d_no_sigalrm_full_stderr', '13e_setitimer_pkill_fallback', '13g_both_refused', '13f_pack_refs_race', '11b_steady_red_lines')
     with tempfile.NamedTemporaryFile(prefix="precheck-probe-", suffix=".jsonl", delete=False) as _pf:
         probe_log = _pf.name
     try:
@@ -3477,11 +3709,14 @@ def _verify_mutant_evaluator():
         if not all(isinstance(c, str) and c for c in allowed_to):
             return False
     sigkill_cls = _classify_results([("c1", False, (-9, b"", b""))])
+    probe_fault_cls = _classify_results([("探针:13a_sigchld_echild", False, (125, b"", b"_ProbeFault: killed by unexpected signal -9"))])
     skip_cls = _classify_results([("探针:c1", False, (125, b"", _SKIP_SENTINEL))])
     runner_cls = _classify_results([("探针:runner", False, (125, b"", b"runner timeout"))])
     checks = [
         sigkill_cls == ([], [], ["c1"], []),
         evaluate_mutant_result(("c1",), (), *sigkill_cls)[0] == "FAULT",
+        probe_fault_cls == ([], [], ["探针:13a_sigchld_echild"], []),
+        evaluate_mutant_result(("探针:13a_sigchld_echild",), (), *probe_fault_cls)[0] == "FAULT",
         skip_cls == ([], [], [], ["探针:c1"]),
         evaluate_mutant_result(("探针:c1",), (), *skip_cls)[0] == "FAULT",
         runner_cls == ([], [], ["探针:runner"], []),
