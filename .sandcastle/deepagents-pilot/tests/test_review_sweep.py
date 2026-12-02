@@ -60,8 +60,7 @@ class FakeGitHub:
         return state
 
     def checks(self, head, bindings):
-        assert bindings in ({**self.required, "DevSkim": 15368},
-                            {review.CONTEXT: self.required.get(review.CONTEXT)})
+        assert bindings == {**self.required, "DevSkim": 15368}
         return {name: state for name, state in self.checks_by_head.get(head, {}).items() if name in bindings}
 
     def review_status(self, head, app_id):
@@ -365,13 +364,21 @@ _FLATTENED_KEY_ARGUMENTS = (
     "--private-key /tmp/dir --attempt old/k.pem --pr {pr}",
     "--pr {pr} --private-key /tmp/dir --pr bad/k.pem",
 )
+_AMBIGUOUS_PR_ARGUMENTS = (
+    (1810, "--pr 1810 --private-key /tmp/keys --pr 1811", {1810, 1811}),
+    (2362, "--pr 2362 --private-key /keys/archive --pr 42 active/key.pem", {2362, 42}),
+)
 
 
-@pytest.mark.parametrize("change", [
-    "新登记", "新进程", "手动重审参数换序", "手动重审等号参数", "手动重审模块紧连",
-    "手动重审路径含引号", *_FLATTENED_KEY_ARGUMENTS, "进程表不可读", "未变化",
+@pytest.mark.parametrize(("change", "number"), [
+    *((change, 1810) for change in (
+        "新登记", "新进程", "手动重审参数换序", "手动重审等号参数", "手动重审模块紧连",
+        "手动重审路径含引号", *_FLATTENED_KEY_ARGUMENTS, "进程表不可读", "未变化",
+    )),
+    *((args, number) for number, args, _ in _AMBIGUOUS_PR_ARGUMENTS),
 ])
-def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change):
+def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change, number):
+    lane.gateway.pr["number"] = number
     sweep, host, github = make(lane, run=False, auto_merge=True)
     target = published_pass(lane, github=github)
     green(github, target.head_sha)
@@ -408,7 +415,7 @@ def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change):
             command = f"{interpreter} {module_arg} review-pr --private-key {key} --attempt 2 {pr_option}"
             host.rows.append((4999, 1, "S", command))
             assert len(lane.status(target.pr_number)) == 1  # 手动重审尚未登记。
-        elif change in _FLATTENED_KEY_ARGUMENTS:
+        elif change.startswith("--"):
             command = "python -m pilot1742.external_review review-pr " + change.format(pr=target.pr_number)
             host.rows.append((4999, 1, "S", command))
             assert len(lane.status(target.pr_number)) == 1
@@ -417,7 +424,7 @@ def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change):
     def read_rows():
         if held and change == "进程表不可读":
             raise OSError("进程表不可读")
-        if held and change in _FLATTENED_KEY_ARGUMENTS:
+        if held and change.startswith("--"):
             with (pytest.raises(review.EffectPending, match="持锁"),
                   review.head_status(lane.state_root / "status-locks", review.REPOSITORY_ID, target.head_sha)):
                 pytest.fail("合入复核时未持 head 锁")
@@ -436,12 +443,12 @@ def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change):
     monkeypatch.setattr(github, "merge", merge_under_lock)
     actions = sweep.tick()
     if change == "未变化":
-        assert acts(actions) == ["done", "merged"] and github.calls == [("merge", target.pr_number, target.head_sha)]
+        assert acts(actions, number) == ["done", "merged"] and github.calls == [("merge", number, target.head_sha)]
         assert merge_locks == [True]
     elif change == "进程表不可读":
-        assert acts(actions) == ["done", "error"] and "进程表不可读" in actions[-1]["reason"] and not github.calls
+        assert acts(actions, number) == ["done", "error"] and "进程表不可读" in actions[-1]["reason"] and not github.calls
     else:
-        assert acts(actions) == ["done", "waiting"] and not github.calls
+        assert acts(actions, number) == ["done", "waiting"] and not github.calls
         assert actions[-1]["review_contract"] == "合入前复核发现新审查或状态变更"
 
 
@@ -502,6 +509,58 @@ def test_merge_rereads_latest_status_under_head_lock(lane, monkeypatch, change):
             assert github.calls == [("disable", number)]
         else:
             assert acts(actions) == ["done", "merged"] and github.calls == [("merge", number, head)]
+    assert reads == [head, head]
+
+
+def _assert_review_write_locks_held(lane, number, head):
+    with pytest.raises(review.EffectPending), lane._pr_lock(number, blocking=False):
+        pytest.fail("写前复核时未持 PR 登记锁")
+    with (pytest.raises(review.EffectPending, match="持锁"),
+          review.head_status(lane.state_root / "status-locks", review.REPOSITORY_ID, head)):
+        pytest.fail("写前复核时未持 head 状态锁")
+
+
+@pytest.mark.parametrize(("check", "state"), [
+    ("DevSkim", "failure"), ("DevSkim", "pending"), ("ci-ok", "failure"),
+    (review.CONTEXT, "failure"), (None, None),
+])
+def test_merge_rereads_all_checks_under_both_locks(lane, monkeypatch, check, state):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    _more_pulls(lane, github, [1811])
+    target = published_pass(lane, github=github)
+    other = published_pass(lane, github._pr(1811), github)
+    for run in (target, other):
+        green(github, run.head_sha)
+    number, head = target.pr_number, target.head_sha
+    checks = github.checks
+    reads = []
+
+    def read_checks(sha, bindings):
+        current = checks(sha, bindings)
+        assert set(bindings) == set(module.MERGE_CHECKS)
+        if sha == head:
+            reads.append(sha)
+            if len(reads) == 2:
+                _assert_review_write_locks_held(lane, number, sha)
+                if check is None:
+                    raise SourceUnreadable("检查", TimeoutError("合入前重读检查超时"))
+                return {**current, check: state}
+        return current
+
+    monkeypatch.setattr(github, "checks", read_checks)
+    pulls = github.open_pulls()
+    states = {pull["number"]: github.pr(pull["number"]) for pull in pulls}
+    out = []
+    if check is None:
+        with pytest.raises(SourceUnreadable, match="合入前重读检查超时"):
+            sweep.merge_actions(pulls, states, out=out)
+        assert acts(out, number) == ["evidence-insufficient"]
+        assert acts(out, other.pr_number) == [] and github.calls == []
+    else:
+        sweep.merge_actions(pulls, states, out=out)
+        assert acts(out, number) == ["waiting"]
+        assert acts(out, other.pr_number) == ["merged"]
+        assert github.calls == [("merge", other.pr_number, other.head_sha)]
     assert reads == [head, head]
 
 
@@ -1040,27 +1099,28 @@ def test_reviewer_identity_rejects_other_prs_zombies_and_unrelated_commands():
     assert reviewing([(42, 42, "S", "vim notes.txt")]) == set()
 
 
-@pytest.mark.parametrize(("command", "number"), [
-    ("pilot1742.external_review review-pr --attempt 2 --pr 7", 7),
-    ("pilot1742.external_review review-pr --pr=7 --private-key /k", 7),
-    ("pilot1742.external_review review-pr --private-key /k --pr 7", 7),
-    ("pilot1742.external_review review-pr --private-key '/path to/key' --pr 7", 7),
-    ("pilot1742.external_review review-pr --pri --pr 99 --pr=7", 7),
-    ("pilot1742.external_review review-pr --pr 9 --pr=7", 7),
-    ("pilot1742.external_review review-pr --private-key /k's --pr 7", 7),
-    ("pilot1742.review_sweep run-review --expect-head abc --pr=7", 7),
-    ("pilot1742.review_sweep run-review --expect-head=abc --pr=7 --private-key=/k", 7),
-    ("pilot1742.external_review review-pr --private-key --pr 7", None),
-    ("pilot1742.external_review review-pr --private-key '--pr=7'", None),
-    ("pilot1742.review_sweep run-review --expect-head --pr=7", None),
-    ("pilot1742.external_review review-pr -- --pr 7", None),
-    ("pilot1742.external_review review-pr --pr=０７", None),
-    ("pilot1742.external_review review-pr --pr=0", None),
+@pytest.mark.parametrize(("command", "numbers"), [
+    ("pilot1742.external_review review-pr --attempt 2 --pr 7", {7}),
+    ("pilot1742.external_review review-pr --pr=7 --private-key /k", {7}),
+    ("pilot1742.external_review review-pr --private-key /k --pr 7", {7}),
+    ("pilot1742.external_review review-pr --private-key '/path to/key' --pr 7", {7}),
+    ("pilot1742.external_review review-pr --pri --pr 99 --pr=7", {7}),
+    ("pilot1742.external_review review-pr --pr 9 --pr=7", {9, 7}),
+    ("pilot1742.external_review review-pr --private-key /k's --pr 7", {7}),
+    ("pilot1742.review_sweep run-review --expect-head abc --pr=7", {7}),
+    ("pilot1742.review_sweep run-review --expect-head=abc --pr=7 --private-key=/k", {7}),
+    ("pilot1742.external_review review-pr --private-key --pr 7", set()),
+    ("pilot1742.external_review review-pr --private-key '--pr=7'", set()),
+    ("pilot1742.review_sweep run-review --expect-head --pr=7", set()),
+    ("pilot1742.external_review review-pr -- --pr 7", set()),
+    ("pilot1742.external_review review-pr --pr=０７", set()),
+    ("pilot1742.external_review review-pr --pr=0", set()),
+    *((f"pilot1742.external_review review-pr {args}", numbers) for _, args, numbers in _AMBIGUOUS_PR_ARGUMENTS),
 ])
-def test_reviewer_processes_share_pr_option_parsing(command, number):
+def test_reviewer_processes_share_pr_option_parsing(command, numbers):
     rows = [(42, 1, "S", f"python -m {command}"), (43, 1, "Z", f"python -m {command}")]
-    assert reviewing(rows) == ({number} if number is not None else set())
-    assert module.reviewer_processes(rows) == int(number is not None)
+    assert reviewing(rows) == numbers
+    assert module.reviewer_processes(rows) == int(bool(numbers))
 
 
 @pytest.mark.parametrize("command", [
@@ -1100,7 +1160,8 @@ def test_review_cli_and_processes_share_positive_integer_syntax(monkeypatch, val
     expected = 7 if value == "07" else None
     for command in (("pilot1742.external_review", "review-pr", *common),
                     ("pilot1742.review_sweep", "run-review", *run_args)):
-        assert module._reviewer_pr_number(" ".join(command)) == (expected if option == "--pr" else 7)
+        numbers = set() if option == "--pr" and expected is None else {7}
+        assert module._reviewer_pr_numbers(" ".join(command)) == numbers
     if expected is None:
         with pytest.raises(SystemExit) as direct, pytest.MonkeyPatch.context() as guard:
             guard.setattr(review, "load_identity", lambda *args: pytest.fail("无效参数不能读取 App 身份"))
@@ -1277,14 +1338,17 @@ def test_behind_pr_with_failed_or_inflight_review_is_not_caught_up(lane):
     assert "behind-waiting" in acts(sweep.tick()) and github.calls == []
 
 
-def test_behind_check_run_failure_with_success_status_yields_queue_head(lane):
+@pytest.mark.parametrize("source", ["commit_status", "check_run"])
+def test_behind_failed_check_yields_queue_head(lane, source):
     sweep, _, github = make(lane, run=False, auto_merge=True)
     _more_pulls(lane, github, [1811])
     pr = lane.gateway.pr
     number, head = pr["number"], pr["head"]["sha"]
     github.states[number] = github.states[1811] = {"mergeable_state": "behind"}
     green(github, head, **{review.CONTEXT: "failure"})
-    github.review_statuses[head] = {"state": "success", "sha": head}
+    github.review_statuses[head] = {"id": 1001, "sha": head, "description": "", "state": "success"}
+    if source == "check_run":
+        github.review_statuses[head].update(state="failure", source="check_run")
     pulls = github.open_pulls()
     actions = sweep.merge_actions(pulls, {pull["number"]: github.pr(pull["number"]) for pull in pulls})
     assert acts(actions) == ["behind-waiting"] and actions[0]["queue_head"] is False
@@ -1292,36 +1356,35 @@ def test_behind_check_run_failure_with_success_status_yields_queue_head(lane):
 
 
 @pytest.mark.parametrize("change", ["check run 失败", "读取超时", "读取失败", "未变化"])
-def test_update_rereads_bound_checks_under_both_locks(lane, monkeypatch, change):
+def test_update_rereads_review_status_once_under_both_locks(lane, monkeypatch, change):
     sweep, _, github = make(lane, run=False, auto_merge=True)
     pr = lane.gateway.pr
     number, head = pr["number"], pr["head"]["sha"]
     github.states[number] = {"mergeable_state": "behind"}
     github.review_statuses[head] = {"state": "success", "sha": head}
     green(github, head)
-    checks = github.checks
-    reads = []
+    checks, status = github.checks, github.review_status
+    check_reads, status_reads = [], []
 
     def read_checks(sha, bindings):
-        reads.append(dict(bindings))
-        if len(reads) == 1:
-            planned = checks(sha, bindings)
-            if change == "check run 失败":
-                github.checks_by_head[head][review.CONTEXT] = "failure"
-            return planned
-        assert bindings == {review.CONTEXT: 5664795}
-        with pytest.raises(review.EffectPending), lane._pr_lock(number, blocking=False):
-            pytest.fail("追平复核时未持 PR 锁")
-        with (pytest.raises(review.EffectPending, match="持锁"),
-              review.head_status(lane.state_root / "status-locks", review.REPOSITORY_ID, sha)):
-            pytest.fail("追平复核时未持 head 锁")
+        check_reads.append(sha)
+        planned = checks(sha, bindings)
+        if change == "check run 失败":
+            github.review_statuses[sha] = {"id": 1002, "sha": sha, "state": "failure",
+                                           "description": "", "source": "check_run"}
+        return planned
+
+    def read_status(sha, app_id):
+        status_reads.append(sha)
+        _assert_review_write_locks_held(lane, number, sha)
         if change == "读取超时":
             _hang()
         if change == "读取失败":
             raise RuntimeError("HTTP 502")
-        return checks(sha, bindings)
+        return status(sha, app_id)
 
     monkeypatch.setattr(github, "checks", read_checks)
+    monkeypatch.setattr(github, "review_status", read_status)
     out = []
     if change == "读取超时":
         with pytest.raises(SourceUnreadable):
@@ -1330,7 +1393,8 @@ def test_update_rereads_bound_checks_under_both_locks(lane, monkeypatch, change)
         sweep.merge_actions([pr], {number: github.pr(number)}, out=out)
     expected = {"check run 失败": "behind-waiting", "读取超时": "evidence-insufficient",
                 "读取失败": "evidence-insufficient", "未变化": "update-branch"}
-    assert acts(out) == [expected[change]] and len(reads) == 2
+    assert acts(out) == [expected[change]]
+    assert check_reads == status_reads == [head]
     assert github.calls == ([("update", number, head)] if change == "未变化" else [])
 
 
@@ -1500,7 +1564,7 @@ def test_terminal_evidence_yields_queue_head_and_blocks_update_recheck(
 
 
 @pytest.mark.parametrize("change", [
-    "未变化", "远端否决", "远端错误", "本地否决", "本地错误", "仅本地发布记录", "登记损坏", "新审进程", "复核超时",
+    "未变化", "check run 失败", "远端否决", "远端错误", "本地否决", "本地错误", "仅本地发布记录", "登记损坏", "新审进程", "复核超时",
 ])
 def test_update_rechecks_old_failure_exemption_under_both_locks(lane, monkeypatch, change):
     sweep, host, github = make(lane, run=False, auto_merge=True)
@@ -1547,7 +1611,10 @@ def test_update_rechecks_old_failure_exemption_under_both_locks(lane, monkeypatc
         if pull["number"] != number:
             return result
         assert result[2] == "update" and not held
-        if change in ("远端否决", "远端错误", "本地否决", "本地错误", "仅本地发布记录", "登记损坏"):
+        if change == "check run 失败":
+            github.review_statuses[head] = {"id": 1002, "sha": head, "state": "failure",
+                                            "description": "", "source": "check_run"}
+        elif change in ("远端否决", "远端错误", "本地否决", "本地错误", "仅本地发布记录", "登记损坏"):
             latest = lane.target(number, 2)
             folder = lane.state_root / "runs" / latest.key
             state = "failure" if change.endswith("否决") else "error"

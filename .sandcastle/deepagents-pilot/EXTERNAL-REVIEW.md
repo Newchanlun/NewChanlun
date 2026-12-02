@@ -52,9 +52,14 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 真实审查的 PASS 须能从保存的发现者和核实器结论重算，结果与 `graded_round` 完全一致。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `reviews == []`、`verifier == null`、`graded_round.verified == {}`。
 
-合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检确认没有在途审查，重读本地登记。已绑定审查 App 时，巡检重读该 App 的 `deepagents/review` 状态明细；追平前还重读同名检查结论。检查报失败时，只在失败本身能绑定旧契约登记的情况下追平。复核读取超时会停止本轮后续合入和追平。
+合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检先确认没有在途审查，再按动作复核：
 
-手动重审尚未写入 `target.json` 时，巡检按进程参数识别。巡检按空白切分 `ps` 展平的命令行，因此路径中的字面单引号和双引号不会吞掉中间参数。模块名可单独写在 `-m` 后，也可紧连写成 `-m<模块>`，或与其他 Python 短选项合写，如 `-um<模块>`。审查入口严格校验 `--pr` 和 `--attempt` 为 ASCII 正整数。进程扫描只校验 `--pr`，接受 `--pr N` 和 `--pr=N`；路径展开出的 `--attempt` 或无效 `--pr` 不会清除已识别的 PR 号。
+- 合入前，重读 `MERGE_CHECKS` 中全部绑定检查（`deepagents/review`、`ci-ok`、`DevSkim`）和审查 App 的 `deepagents/review` 状态明细。只有三项均为 `success`，且状态明细与本地当前契约的 PASS 一致，才发起合入。即使分支保护不要求 `DevSkim`，它仍须通过。
+- 追平前，已绑定审查 App 时只调用一次 `review_status`。巡检用返回的同一条记录判断失败与旧契约豁免。失败的 check run 阻止追平；commit status 的 `failure` 或 `error` 只有能绑定旧契约登记时才可豁免。远端没有失败时，按本地登记和终态 journal 判断。
+
+写前复核读取超时记为 `evidence-insufficient`，并停止本轮后续合入和追平。
+
+手动重审尚未写入 `target.json` 时，巡检按进程参数识别。巡检按空白切分 `ps` 展平的命令行，因此路径中的字面单引号和双引号不会吞掉中间参数。模块名可单独写在 `-m` 后，也可紧连写成 `-m<模块>`，或与其他 Python 短选项合写，如 `-um<模块>`。审查入口严格校验 `--pr` 和 `--attempt` 为 ASCII 正整数。进程扫描只校验 `--pr`，接受 `--pr N` 和 `--pr=N`。如果路径展开后出现额外的合法 `--pr` 候选，巡检把该进程的所有候选 PR 都视为在途。并发上限仍按进程计数，一个进程只占一个名额。
 
 合入前须核对远端 commit status 的 ID、SHA、状态和描述与 `publication` 一致。若同 run 的 `status-failure.json` 或 `status-error.json` 为 `pending` 或 `done`，则不合入。存在 `status-success.json` 时，该记录须为 `done`，其 `result` 须与 `publication` 一致。没有 success journal 的历史记录仍按本地发布记录和远端状态核对；任何终态 journal 损坏或为符号链接时，都不合入。远端绿灯失配且没有在途或排队的新审时，即使本地已记 `done`，该 PR 也让出队首。
 

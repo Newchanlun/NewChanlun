@@ -348,8 +348,8 @@ _REVIEWER_OPTIONS = {
 }
 
 
-def _reviewer_pr_number(command: str) -> int | None:
-    """从审查子命令的展平参数读 PR 号；参数校验由 CLI 负责。"""
+def _reviewer_pr_numbers(command: str) -> set[int]:
+    """从展平的审查子命令收集全部 PR 号候选；参数校验由 CLI 负责。"""
     # ps 已展平参数，路径里的引号是字面字符，不是 shell 的分组符。
     tokens = command.split()
     args = iter(tokens)
@@ -359,8 +359,8 @@ def _reviewer_pr_number(command: str) -> int | None:
         if (options := _REVIEWER_OPTIONS.get((module, subcommand))) is not None:
             break
     else:
-        return None
-    number = None
+        return set()
+    numbers: set[int] = set()
     for arg in args:
         if arg == "--":
             break
@@ -377,22 +377,24 @@ def _reviewer_pr_number(command: str) -> int | None:
                 break
         if name == "--pr":
             try:
-                number = parse_positive_int(value)
+                parsed = parse_positive_int(value)
             except ValueError:
                 continue  # 路径片段可能长得像 --pr，不丢弃已经识别的 PR 号。
-    return number
+            # 展平后的路径也可能含合法的 --pr 值，不能用它覆盖真实参数。
+            numbers.add(parsed)
+    return numbers
 
 
 def reviewer_processes(rows: Rows) -> int:
     """活着（非僵尸）的审查进程数：并发上限按进程数算，同一 PR 的多个 attempt/head 各占一个名额（kimi 审 aa117154）。"""
     return sum(1 for _, _, stat, command in rows
-               if not stat.startswith("Z") and _reviewer_pr_number(command) is not None)
+               if not stat.startswith("Z") and _reviewer_pr_numbers(command))
 
 
 def reviewing(rows: Rows) -> set[int]:
     """正在审查的 PR 号：活着（非僵尸）的 run-review 或 review-pr 进程，含操作员手动起的 review-pr。"""
-    return {number for _, _, stat, command in rows
-            if not stat.startswith("Z") and (number := _reviewer_pr_number(command)) is not None}
+    return {number for _, _, stat, command in rows if not stat.startswith("Z")
+            for number in _reviewer_pr_numbers(command)}
 
 
 def _matches_current_contract(target: dict[str, Any]) -> bool:
@@ -1005,17 +1007,18 @@ class Sweep:
                             with head_status(self.lane.state_root / "status-locks", _external_review.REPOSITORY_ID, head):
                                 result = {"action": waiting, "review_contract": f"{operation}前复核发现新审查或状态变更"}
                                 if number not in reviewing(self.rows()):
-                                    latest_remote = self._read_review_status(head, app_id) if app_id is not None else None
-                                    if write == "merge" and self._current_contract_passed(number, head, latest_remote):
-                                        write_started = True
-                                        self.github.merge(number, head)
-                                        result = {"action": "merged"}
+                                    if write == "merge" and app_id is not None:
+                                        latest_checks = self._read_checks(head, bindings)
+                                        latest_remote = self._read_review_status(head, app_id)
+                                        if (all(latest_checks.get(name) == "success" for name in MERGE_CHECKS)
+                                                and self._current_contract_passed(number, head, latest_remote)):
+                                            write_started = True
+                                            self.github.merge(number, head)
+                                            result = {"action": "merged"}
                                     elif write == "update":
-                                        latest_checks = self._read_checks(head, {CONTEXT: app_id}) if app_id is not None else {}
-                                        can_update = (self._is_old_contract_failure(number, head, latest_remote)
-                                                      if latest_checks.get(CONTEXT) == "failure"
-                                                      else self._can_update_branch(number, head, latest_remote))
-                                        if can_update:
+                                        # 判断失败与旧契约豁免时使用同一条带来源的状态。
+                                        latest_remote = self._read_review_status(head, app_id) if app_id is not None else None
+                                        if self._can_update_branch(number, head, latest_remote):
                                             write_started = True
                                             self.github.update_branch(number, head)
                                             result = {"action": "update-branch"}
