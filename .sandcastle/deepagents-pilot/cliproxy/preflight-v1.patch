@@ -13498,10 +13498,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..9c439f1 100644
+index e69de29..c0b4a11 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,23578 @@
+@@ -0,0 +1,23887 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -13843,6 +13843,13 @@ index e69de29..9c439f1 100644
 +	receiptSHA string
 +	recordedAt time.Time
 +}
++
++const (
++	// Minimum pinned dir FD slots required at proxy startup: a full dual-reviewer cycle
++	// seals 2 preflight seal probes (review-preflight-*) plus 2 formal review launches
++	// (review-*), each holding a pinned dir FD for reviewDiskRetention (24h).
++	minStartupPinnedDirFDBudget = 4
++)
 +
 +var (
 +	maxSealedBindings         = 2048
@@ -25805,9 +25812,64 @@ index e69de29..9c439f1 100644
 +	return f, dev, ino, hasID, nil
 +}
 +
++// renameatPinnedFn and removeInSubdirFn are nil in production; unit tests override them
++// to inject exact syscall failure paths during atomic seal commit and rollback.
++var (
++	renameatPinnedFn func(oldDir *os.File, oldName string, newDir *os.File, newName string) error
++	removeInSubdirFn func(subRoot *os.Root, dir, name string) error
++)
++
++func removeInSubdir(subRoot *os.Root, dir, name string) error {
++	if subRoot == nil || !isSingleBaseName(name) {
++		return ErrUnavailable
++	}
++	if removeInSubdirFn != nil {
++		return removeInSubdirFn(subRoot, dir, name)
++	}
++	return subRoot.Remove(name)
++}
++
++// removeStagedSealRollbackFiles removes staged seal files in strict crash-safe order
++// (seal.sha256 -> dir fsync -> seal.pending.json -> dir fsync). It refuses to unlink
++// seal.pending.json unless seal.sha256 is confirmed removed/absent AND the launch dir is
++// synced before unlinking seal.pending.json, so a failed unlink or power-loss reorder can
++// never leave an unsealed receipt.json alongside an orphan seal.sha256 that bricks startup
++// ValidateConfiguredRoot.
++func removeStagedSealRollbackFiles(launchRoot *os.Root, dir string) bool {
++	if launchRoot == nil {
++		return false
++	}
++	errSeal := removeInSubdir(launchRoot, dir, "seal.sha256")
++	if errSeal != nil && !errors.Is(errSeal, os.ErrNotExist) {
++		return false
++	}
++	if _, pendStatErr := launchRoot.Lstat("seal.pending.json"); pendStatErr == nil {
++		if syncPinnedDir(launchRoot, dir) != nil {
++			return false
++		}
++		errPend := removeInSubdir(launchRoot, dir, "seal.pending.json")
++		if errPend != nil && !errors.Is(errPend, os.ErrNotExist) {
++			return false
++		}
++		if errPend == nil && syncPinnedDir(launchRoot, dir) != nil {
++			return false
++		}
++	} else if !errors.Is(pendStatErr, os.ErrNotExist) {
++		return false
++	} else if errSeal == nil {
++		if syncPinnedDir(launchRoot, dir) != nil {
++			return false
++		}
++	}
++	return true
++}
++
 +func renameatPinned(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
 +	if oldDir == nil || newDir == nil || !isSingleBaseName(oldName) || !isSingleBaseName(newName) {
 +		return ErrUnavailable
++	}
++	if renameatPinnedFn != nil {
++		return renameatPinnedFn(oldDir, oldName, newDir, newName)
 +	}
 +	err := unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
 +	runtime.KeepAlive(oldDir)
@@ -30571,8 +30633,8 @@ index e69de29..9c439f1 100644
 +	if root == "" {
 +		return nil
 +	}
-+	if effectivePinnedDirFDBudget() <= 0 {
-+		return fmt.Errorf("effective RLIMIT_NOFILE must be > 256 when CLIPROXY_PREFLIGHT_RECEIPTS is enabled (pinned dir FD budget is 0): %w", ErrUnavailable)
++	if budget := effectivePinnedDirFDBudget(); budget < minStartupPinnedDirFDBudget {
++		return fmt.Errorf("effective RLIMIT_NOFILE must be >= %d when CLIPROXY_PREFLIGHT_RECEIPTS is enabled (pinned dir FD budget is %d, need >= %d for preflight + dual-reviewer sealing): %w", 256+minStartupPinnedDirFDBudget, budget, minStartupPinnedDirFDBudget, ErrUnavailable)
 +	}
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok {
@@ -30686,6 +30748,7 @@ index e69de29..9c439f1 100644
 +	}
 +	hasStaging := false
 +	hasStagingKey := false
++	var stagingKeyBytes []byte
 +	for _, name := range names {
 +		if name == ".staging" {
 +			var st unix.Stat_t
@@ -30715,7 +30778,12 @@ index e69de29..9c439f1 100644
 +			if readErr != nil || len(rawKey) > 1024 || decodeExactReceiptJSON(rawKey, stagingKeyJSONKeys, &sk) != nil || sk.Schema != stagingKeySchema || !isSHA256Hex(sk.Key) {
 +				return fmt.Errorf("existing receipt root %q has invalid or corrupt .staging-key file; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
 +			}
++			keyBytes, hexErr := hex.DecodeString(sk.Key)
++			if hexErr != nil || len(keyBytes) != 32 {
++				return fmt.Errorf("existing receipt root %q has invalid or corrupt .staging-key file; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++			}
 +			hasStagingKey = true
++			stagingKeyBytes = keyBytes
 +			continue
 +		}
 +		if name == ".writer.lock" {
@@ -30791,6 +30859,52 @@ index e69de29..9c439f1 100644
 +			if effectiveStCount >= maxStagingEntries {
 +				_ = stRoot.Close()
 +				return fmt.Errorf("existing receipt root %q has saturated .staging (%d entries) while .staging-key is absent; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, effectiveStCount, ErrUnavailable)
++			}
++		}
++		_ = stRoot.Close()
++	} else if hasStaging && hasStagingKey && maxStagingEntries > 0 {
++		// When .staging-key IS present and .staging is at or above maxStagingEntries, verify
++		// read-only (without modifying or deleting any file) that enough entries are
++		// cryptographically reclaimable under .staging-key to bring .staging below
++		// maxStagingEntries. If unreclaimable entries alone fill/exceed maxStagingEntries,
++		// fail fast at startup with a migration error while preserving all entries untouched.
++		rh, rhErr := openPinnedRootHandle()
++		if rhErr != nil {
++			return rhErr
++		}
++		stRoot, _, stErr := openVerifiedSubdir(rh, ".staging")
++		if stErr != nil {
++			return fmt.Errorf("existing receipt root %q cannot open .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		}
++		stDF, derr := stRoot.Open(".")
++		if derr != nil {
++			_ = stRoot.Close()
++			return fmt.Errorf("existing receipt root %q cannot enumerate .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		}
++		stScanLimit := scanLimit
++		if stScanLimit < maxStagingEntries {
++			stScanLimit = maxStagingEntries
++		}
++		stNames, rerr := stDF.Readdirnames(stScanLimit + 1)
++		_ = stDF.Close()
++		if rerr != nil && !errors.Is(rerr, io.EOF) {
++			_ = stRoot.Close()
++			return fmt.Errorf("existing receipt root %q cannot enumerate .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		}
++		if len(stNames) > stScanLimit {
++			_ = stRoot.Close()
++			return fmt.Errorf("existing receipt root %q .staging exceeds safe scan limit (%d entries); migrate to a fresh empty 0700 receipt root: %w", cleanRoot, stScanLimit, ErrUnavailable)
++		}
++		if len(stNames) >= maxStagingEntries {
++			unreclaimable := 0
++			for _, stName := range stNames {
++				if !isReclaimableStagingEntryReadOnly(rh, stRoot, stagingKeyBytes, stName) {
++					unreclaimable++
++					if unreclaimable >= maxStagingEntries {
++						_ = stRoot.Close()
++						return fmt.Errorf("existing receipt root %q has saturated .staging (%d unreclaimable entries >= limit %d); migrate to a fresh empty 0700 receipt root: %w", cleanRoot, unreclaimable, maxStagingEntries, ErrUnavailable)
++					}
++				}
 +			}
 +		}
 +		_ = stRoot.Close()
@@ -32234,19 +32348,70 @@ index e69de29..9c439f1 100644
 +	}
 +}
 +
-+func cleanOrphanStageSealDir(root string, rootHandle, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool) bool {
-+	if !signedOwner {
-+		return false
-+	}
-+	children, truncated, err := readDirCapped(subRoot, maxProducerLeafFiles)
-+	if err != nil || truncated {
-+		return false
-+	}
-+	if len(children) == 0 {
-+		if !signedOwner {
++func isSignedPartialStageSealDirReadOnly(subRoot *os.Root, children []os.DirEntry) bool {
++	names := make(map[string]struct{}, len(children))
++	for _, ch := range children {
++		cname := ch.Name()
++		if cname != "producer.json" && cname != "seal.pending.json" && cname != "seal.sha256" {
 +			return false
 +		}
-+		return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
++		names[cname] = struct{}{}
++	}
++	switch len(names) {
++	case 1:
++		if _, ok := names["producer.json"]; !ok {
++			return false
++		}
++		raw, _, _, _, ok := readPrivateRegularFileInSubdirAllowEmpty(subRoot, "producer.json", 4096)
++		return ok && isTruncatedJSONObjectPrefix(raw)
++	case 2:
++		if _, ok1 := names["producer.json"]; !ok1 {
++			return false
++		}
++		_, owner, _, expectedSealSHA, okM := readVerifiedStageSealMarkerFile(subRoot)
++		if !okM || !ValidReviewLaunch(owner) {
++			return false
++		}
++		if _, ok2 := names["seal.pending.json"]; ok2 {
++			raw, _, _, _, okP := readPrivateRegularFileInSubdirAllowEmpty(subRoot, "seal.pending.json", maxReviewReceiptBytes)
++			return okP && isTruncatedJSONObjectPrefix(raw)
++		}
++		if _, ok3 := names["seal.sha256"]; ok3 && expectedSealSHA != "" {
++			sRaw, _, _, _, okS := readPrivateRegularFileInSubdirAllowEmpty(subRoot, "seal.sha256", 64)
++			return okS && len(sRaw) < 64 && strings.HasPrefix(expectedSealSHA, string(sRaw))
++		}
++		return false
++	case 3:
++		_, markerLaunch, markerStarted, expectedSealSHA, okM := readVerifiedStageSealMarkerFile(subRoot)
++		if !okM || !ValidReviewLaunch(markerLaunch) {
++			return false
++		}
++		pRaw, _, _, _, okP := readPrivateRegularFileInSubdir(subRoot, "seal.pending.json", maxReviewReceiptBytes)
++		if !okP {
++			return false
++		}
++		var rr ReviewReceipt
++		if decodeExactReceiptJSON(pRaw, reviewReceiptJSONKeys, &rr) != nil || rr.Launch != markerLaunch || rr.Started != markerStarted || !isValidProducerReviewReceipt(rr, rr.Launch) || !rr.Sealed {
++			return false
++		}
++		pendingSHA := sha256Hex(string(pRaw))
++		if expectedSealSHA != "" && pendingSHA != expectedSealSHA {
++			return false
++		}
++		sRaw, _, _, _, okS := readPrivateRegularFileInSubdirAllowEmpty(subRoot, "seal.sha256", 64)
++		return okS && len(sRaw) < 64 && strings.HasPrefix(pendingSHA, string(sRaw))
++	default:
++		return false
++	}
++}
++
++func inspectOrphanStageSealDir(rootHandle, subRoot *os.Root) (map[string]verifiedLeafChild, bool, bool, []os.DirEntry, bool) {
++	children, truncated, err := readDirCapped(subRoot, maxProducerLeafFiles)
++	if err != nil || truncated {
++		return nil, false, false, nil, false
++	}
++	if len(children) == 0 {
++		return nil, false, true, nil, true
 +	}
 +	verified := make(map[string]verifiedLeafChild, len(children))
 +	var markerLaunch string
@@ -32298,27 +32463,27 @@ index e69de29..9c439f1 100644
 +			hasSeal = true
 +			verified[cname] = verifiedLeafChild{name: cname, dev: dev, ino: ino, hasID: hasID, sha256: sha256Hex(d)}
 +		default:
-+			return false
++			return nil, false, false, nil, false
 +		}
 +		if !strictOK {
 +			break
 +		}
 +	}
 +	if !strictOK {
-+		if signedOwner {
-+			return cleanSignedPartialStageSealDir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID, children)
++		if isSignedPartialStageSealDirReadOnly(subRoot, children) {
++			return nil, true, false, children, true
 +		}
-+		return false
++		return nil, false, false, nil, false
 +	}
 +	// Cross-check launch ownership and started_ns independently of directory enumeration order.
 +	if !hasMarker || markerLaunch == "" {
-+		return false
++		return nil, false, false, nil, false
 +	}
 +	if pendingLaunch != "" && (pendingLaunch != markerLaunch || pendingStarted != markerStarted) {
-+		return false
++		return nil, false, false, nil, false
 +	}
 +	if pendingSHA != "" && expectedSealSHA != "" && pendingSHA != expectedSealSHA {
-+		return false
++		return nil, false, false, nil, false
 +	}
 +	launch := markerLaunch
 +	if hasSeal {
@@ -32357,8 +32522,25 @@ index e69de29..9c439f1 100644
 +			}
 +		}
 +		if !matched {
-+			return false
++			return nil, false, false, nil, false
 +		}
++	}
++	return verified, false, false, nil, true
++}
++
++func cleanOrphanStageSealDir(root string, rootHandle, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool) bool {
++	if !signedOwner {
++		return false
++	}
++	verified, partial, empty, children, ok := inspectOrphanStageSealDir(rootHandle, subRoot)
++	if !ok {
++		return false
++	}
++	if empty {
++		return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
++	}
++	if partial {
++		return cleanSignedPartialStageSealDir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID, children)
 +	}
 +	if !removeVerifiedChildrenInSafeOrder(subRoot, verified) {
 +		return false
@@ -32374,6 +32556,243 @@ index e69de29..9c439f1 100644
 +	return removeStagingEntryTracked(root, stagingRoot, name) == nil
 +}
 +
++func inspectOrphanReclaimDir(subRoot *os.Root) (map[string]verifiedLeafChild, string, bool, bool) {
++	children, truncated, err := readDirCapped(subRoot, maxProducerLeafFiles)
++	if err != nil || truncated {
++		return nil, "", false, false
++	}
++	if len(children) == 0 {
++		return nil, "", true, true
++	}
++	verified := make(map[string]verifiedLeafChild, len(children))
++	var (
++		hasMarker, hasReceipt, hasPending, hasSeal bool
++		markerOwner, receiptOwner, pendingOwner    string
++		markerStarted                              int64
++		markerIsReview, receiptIsReview            bool
++		reviewDisk, pendingDisk                    ReviewReceipt
++		preflightDisk                              Receipt
++		receiptSHA, pendingSHA, sealDigest         string
++	)
++	for _, child := range children {
++		cname := child.Name()
++		switch cname {
++		case "producer.json":
++			ch, owner, started, ok := readVerifiedStagingMarkerFile(subRoot)
++			if !ok || owner == "" {
++				return nil, "", false, false
++			}
++			hasMarker = true
++			markerOwner = owner
++			markerStarted = started
++			markerIsReview = ValidReviewLaunch(owner)
++			verified[cname] = ch
++		case "receipt.json":
++			raw, dev, ino, hasID, ok := readPrivateRegularFileInSubdir(subRoot, cname, maxReviewReceiptBytes)
++			if !ok {
++				return nil, "", false, false
++			}
++			var rr ReviewReceipt
++			var pr Receipt
++			okRR := decodeExactReceiptJSON(raw, reviewReceiptJSONKeys, &rr) == nil && ValidReviewLaunch(rr.Launch) && isValidProducerReviewReceipt(rr, rr.Launch)
++			okPR := !okRR && decodeExactReceiptJSON(raw, preflightReceiptJSONKeys, &pr) == nil && ValidPreflightSession(pr.Session) && isValidProducerPreflightReceipt(pr, pr.Session)
++			if !okRR && !okPR {
++				return nil, "", false, false
++			}
++			hasReceipt = true
++			if okRR {
++				receiptIsReview = true
++				receiptOwner = rr.Launch
++				reviewDisk = rr
++			} else {
++				receiptIsReview = false
++				receiptOwner = pr.Session
++				preflightDisk = pr
++			}
++			receiptSHA = sha256Hex(string(raw))
++			verified[cname] = verifiedLeafChild{name: cname, dev: dev, ino: ino, hasID: hasID, sha256: receiptSHA}
++		case "seal.pending.json":
++			raw, dev, ino, hasID, ok := readPrivateRegularFileInSubdir(subRoot, cname, maxReviewReceiptBytes)
++			if !ok {
++				return nil, "", false, false
++			}
++			var rr ReviewReceipt
++			if decodeExactReceiptJSON(raw, reviewReceiptJSONKeys, &rr) != nil || !ValidReviewLaunch(rr.Launch) || !isValidProducerReviewReceipt(rr, rr.Launch) || !rr.Sealed {
++				return nil, "", false, false
++			}
++			hasPending = true
++			pendingOwner = rr.Launch
++			pendingDisk = rr
++			pendingSHA = sha256Hex(string(raw))
++			verified[cname] = verifiedLeafChild{name: cname, dev: dev, ino: ino, hasID: hasID, sha256: pendingSHA}
++		case "seal.sha256":
++			d, dev, ino, hasID, ok := readVerifiedSealDigestWithIdentityFromRoot(subRoot)
++			if !ok {
++				return nil, "", false, false
++			}
++			sealDigest = d
++			hasSeal = true
++			verified[cname] = verifiedLeafChild{name: cname, dev: dev, ino: ino, hasID: hasID, sha256: sha256Hex(d)}
++		default:
++			return nil, "", false, false
++		}
++	}
++	// Enforce order-independent owner/bucket agreement and full cross-file seal consistency
++	// matching inspectProducerReceiptSubdir + safe deletion order (seal.sha256 -> seal.pending.json -> receipt.json -> producer.json).
++	var commonOwner string
++	var isReview bool
++	haveOwner := false
++	bindOwner := func(owner string, rev bool) bool {
++		if owner == "" {
++			return false
++		}
++		if !haveOwner {
++			commonOwner = owner
++			isReview = rev
++			haveOwner = true
++			return true
++		}
++		return commonOwner == owner && isReview == rev
++	}
++	if hasMarker && !bindOwner(markerOwner, markerIsReview) {
++		return nil, "", false, false
++	}
++	if hasReceipt && !bindOwner(receiptOwner, receiptIsReview) {
++		return nil, "", false, false
++	}
++	if hasPending && !bindOwner(pendingOwner, true) {
++		return nil, "", false, false
++	}
++	if !haveOwner {
++		return nil, "", false, false
++	}
++	// Formal review directories always retain producer.json and removeVerifiedChildrenInSafeOrder
++	// deletes receipt.json BEFORE producer.json, so a formal review reclaim dir missing producer.json
++	// (or with a mismatched started_ns) cannot come from a valid producer deletion state.
++	// Legacy preflight deletes producer.json on publication and remains exempt.
++	if isReview {
++		if !hasMarker {
++			return nil, "", false, false
++		}
++		if hasReceipt && markerStarted != reviewDisk.Started {
++			return nil, "", false, false
++		}
++		if hasPending && markerStarted != pendingDisk.Started {
++			return nil, "", false, false
++		}
++	} else if hasMarker && hasReceipt && markerStarted != preflightDisk.Started {
++		return nil, "", false, false
++	}
++	if !isReview && (hasPending || hasSeal) {
++		return nil, "", false, false
++	}
++	if hasPending && (!hasMarker || !hasReceipt || !reviewSealPendingMatchesReceipt(reviewDisk, pendingDisk)) {
++		return nil, "", false, false
++	}
++	if hasSeal {
++		if hasPending {
++			if sealDigest != pendingSHA {
++				return nil, "", false, false
++			}
++		} else if hasReceipt {
++			if !reviewDisk.Sealed || sealDigest != receiptSHA {
++				return nil, "", false, false
++			}
++		} else {
++			// seal.sha256 is always removed FIRST in removeVerifiedChildrenInSafeOrder;
++			// a standalone seal.sha256 without its receipt/pending file is never valid.
++			return nil, "", false, false
++		}
++	}
++	return verified, commonOwner, false, true
++}
++
++func isReclaimableStagingEntryReadOnly(rootHandle, stagingRoot *os.Root, stagingKey []byte, name string) bool {
++	if stagingRoot == nil || len(stagingKey) != 32 {
++		return false
++	}
++	if signedStagingFilePattern.MatchString(name) {
++		fi, lerr := stagingRoot.Lstat(name)
++		if lerr != nil || !fi.Mode().IsRegular() || fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
++			return false
++		}
++		if !verifyStagingFileName(stagingKey, name) {
++			return false
++		}
++		if _, ok := verifyStagingRegularFile(stagingRoot, name); ok {
++			return true
++		}
++		maxB := int64(maxReviewReceiptBytes)
++		if strings.HasPrefix(name, "pending-marker-") {
++			maxB = 4096
++		}
++		raw, _, _, _, okP := readPrivateRegularFileInSubdirAllowEmpty(stagingRoot, name, maxB)
++		return okP && isTruncatedJSONObjectPrefix(raw)
++	}
++	if signedStagingDirPattern.MatchString(name) {
++		fi, lerr := stagingRoot.Lstat(name)
++		if lerr != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
++			return false
++		}
++		if !verifyStagingDirName(stagingKey, "stage-dir", name) {
++			return false
++		}
++		subRoot, _, oerr := openVerifiedSubdir(stagingRoot, name)
++		if oerr != nil {
++			return false
++		}
++		defer subRoot.Close()
++		children, truncC, cerr := readDirCapped(subRoot, 1)
++		if cerr != nil || truncC {
++			return false
++		}
++		if len(children) == 0 {
++			return true
++		}
++		if len(children) != 1 || children[0].Name() != "producer.json" {
++			return false
++		}
++		if _, _, _, ok := readVerifiedStagingMarkerFile(subRoot); ok {
++			return true
++		}
++		raw, _, _, _, okP := readPrivateRegularFileInSubdirAllowEmpty(subRoot, "producer.json", 4096)
++		return okP && isTruncatedJSONObjectPrefix(raw)
++	}
++	if signedStageSealDirPattern.MatchString(name) {
++		fi, lerr := stagingRoot.Lstat(name)
++		if lerr != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
++			return false
++		}
++		if !verifyStagingDirName(stagingKey, "stage-seal", name) {
++			return false
++		}
++		subRoot, _, oerr := openVerifiedSubdir(stagingRoot, name)
++		if oerr != nil {
++			return false
++		}
++		defer subRoot.Close()
++		_, _, _, _, ok := inspectOrphanStageSealDir(rootHandle, subRoot)
++		return ok
++	}
++	if signedReclaimDirPattern.MatchString(name) {
++		fi, lerr := stagingRoot.Lstat(name)
++		if lerr != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
++			return false
++		}
++		if !verifyStagingDirName(stagingKey, "reclaim", name) {
++			return false
++		}
++		subRoot, _, oerr := openVerifiedSubdir(stagingRoot, name)
++		if oerr != nil {
++			return false
++		}
++		defer subRoot.Close()
++		_, _, _, ok := inspectOrphanReclaimDir(subRoot)
++		return ok
++	}
++	return false
++}
++
 +func cleanOrphanReclaimDir(stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool) bool {
 +	return cleanOrphanReclaimDirWithHook("", stagingRoot, name, subRoot, subDev, subIno, hasSubID, signedOwner, nil)
 +}
@@ -32382,173 +32801,28 @@ index e69de29..9c439f1 100644
 +	if !signedOwner {
 +		return false
 +	}
-+	children, truncated, err := readDirCapped(subRoot, maxProducerLeafFiles)
-+	if err != nil || truncated {
++	verified, commonOwner, empty, ok := inspectOrphanReclaimDir(subRoot)
++	if !ok {
 +		return false
 +	}
-+	if len(children) == 0 {
++	if empty {
 +		// Never delete an unverified/foreign empty directory; reclaim empty dirs ONLY when
 +		// cryptographically authenticated by this root's producer staging key AND all matching
 +		// inode-pinned bindings are released.
-+		if !signedOwner {
-+			return false
-+		}
 +		if releaseBindings != nil && !releaseBindings("") {
 +			return false
 +		}
 +		return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
 +	}
-+	if len(children) > 0 {
-+		verified := make(map[string]verifiedLeafChild, len(children))
-+		var (
-+			hasMarker, hasReceipt, hasPending, hasSeal bool
-+			markerOwner, receiptOwner, pendingOwner    string
-+			markerStarted                              int64
-+			markerIsReview, receiptIsReview            bool
-+			reviewDisk, pendingDisk                    ReviewReceipt
-+			preflightDisk                              Receipt
-+			receiptSHA, pendingSHA, sealDigest         string
-+		)
-+		for _, child := range children {
-+			cname := child.Name()
-+			switch cname {
-+			case "producer.json":
-+				ch, owner, started, ok := readVerifiedStagingMarkerFile(subRoot)
-+				if !ok || owner == "" {
-+					return false
-+				}
-+				hasMarker = true
-+				markerOwner = owner
-+				markerStarted = started
-+				markerIsReview = ValidReviewLaunch(owner)
-+				verified[cname] = ch
-+			case "receipt.json":
-+				raw, dev, ino, hasID, ok := readPrivateRegularFileInSubdir(subRoot, cname, maxReviewReceiptBytes)
-+				if !ok {
-+					return false
-+				}
-+				var rr ReviewReceipt
-+				var pr Receipt
-+				okRR := decodeExactReceiptJSON(raw, reviewReceiptJSONKeys, &rr) == nil && ValidReviewLaunch(rr.Launch) && isValidProducerReviewReceipt(rr, rr.Launch)
-+				okPR := !okRR && decodeExactReceiptJSON(raw, preflightReceiptJSONKeys, &pr) == nil && ValidPreflightSession(pr.Session) && isValidProducerPreflightReceipt(pr, pr.Session)
-+				if !okRR && !okPR {
-+					return false
-+				}
-+				hasReceipt = true
-+				if okRR {
-+					receiptIsReview = true
-+					receiptOwner = rr.Launch
-+					reviewDisk = rr
-+				} else {
-+					receiptIsReview = false
-+					receiptOwner = pr.Session
-+					preflightDisk = pr
-+				}
-+				receiptSHA = sha256Hex(string(raw))
-+				verified[cname] = verifiedLeafChild{name: cname, dev: dev, ino: ino, hasID: hasID, sha256: receiptSHA}
-+			case "seal.pending.json":
-+				raw, dev, ino, hasID, ok := readPrivateRegularFileInSubdir(subRoot, cname, maxReviewReceiptBytes)
-+				if !ok {
-+					return false
-+				}
-+				var rr ReviewReceipt
-+				if decodeExactReceiptJSON(raw, reviewReceiptJSONKeys, &rr) != nil || !ValidReviewLaunch(rr.Launch) || !isValidProducerReviewReceipt(rr, rr.Launch) || !rr.Sealed {
-+					return false
-+				}
-+				hasPending = true
-+				pendingOwner = rr.Launch
-+				pendingDisk = rr
-+				pendingSHA = sha256Hex(string(raw))
-+				verified[cname] = verifiedLeafChild{name: cname, dev: dev, ino: ino, hasID: hasID, sha256: pendingSHA}
-+			case "seal.sha256":
-+				d, dev, ino, hasID, ok := readVerifiedSealDigestWithIdentityFromRoot(subRoot)
-+				if !ok {
-+					return false
-+				}
-+				sealDigest = d
-+				hasSeal = true
-+				verified[cname] = verifiedLeafChild{name: cname, dev: dev, ino: ino, hasID: hasID, sha256: sha256Hex(d)}
-+			default:
-+				return false
-+			}
-+		}
-+		// Enforce order-independent owner/bucket agreement and full cross-file seal consistency
-+		// matching inspectProducerReceiptSubdir + safe deletion order (seal.sha256 -> seal.pending.json -> receipt.json -> producer.json).
-+		var commonOwner string
-+		var isReview bool
-+		haveOwner := false
-+		bindOwner := func(owner string, rev bool) bool {
-+			if owner == "" {
-+				return false
-+			}
-+			if !haveOwner {
-+				commonOwner = owner
-+				isReview = rev
-+				haveOwner = true
-+				return true
-+			}
-+			return commonOwner == owner && isReview == rev
-+		}
-+		if hasMarker && !bindOwner(markerOwner, markerIsReview) {
-+			return false
-+		}
-+		if hasReceipt && !bindOwner(receiptOwner, receiptIsReview) {
-+			return false
-+		}
-+		if hasPending && !bindOwner(pendingOwner, true) {
-+			return false
-+		}
-+		if !haveOwner {
-+			return false
-+		}
-+		// Formal review directories always retain producer.json and removeVerifiedChildrenInSafeOrder
-+		// deletes receipt.json BEFORE producer.json, so a formal review reclaim dir missing producer.json
-+		// (or with a mismatched started_ns) cannot come from a valid producer deletion state.
-+		// Legacy preflight deletes producer.json on publication and remains exempt.
-+		if isReview {
-+			if !hasMarker {
-+				return false
-+			}
-+			if hasReceipt && markerStarted != reviewDisk.Started {
-+				return false
-+			}
-+			if hasPending && markerStarted != pendingDisk.Started {
-+				return false
-+			}
-+		} else if hasMarker && hasReceipt && markerStarted != preflightDisk.Started {
-+			return false
-+		}
-+		if !isReview && (hasPending || hasSeal) {
-+			return false
-+		}
-+		if hasPending && (!hasMarker || !hasReceipt || !reviewSealPendingMatchesReceipt(reviewDisk, pendingDisk)) {
-+			return false
-+		}
-+		if hasSeal {
-+			if hasPending {
-+				if sealDigest != pendingSHA {
-+					return false
-+				}
-+			} else if hasReceipt {
-+				if !reviewDisk.Sealed || sealDigest != receiptSHA {
-+					return false
-+				}
-+			} else {
-+				// seal.sha256 is always removed FIRST in removeVerifiedChildrenInSafeOrder;
-+				// a standalone seal.sha256 without its receipt/pending file is never valid.
-+				return false
-+			}
-+		}
-+		// Release matching launch/inode-pinned bindings and FDs AFTER verifying all inner files
-+		// and BOTH directory fsyncs, yet BEFORE deleting inner files or closing subRoot/unlinking
-+		// name. If the matching launch (sealed or unsealed) is busy or reviewMu cannot be acquired,
-+		// abort immediately leaving the quarantined dir intact in .staging so a later sweep retries.
-+		if releaseBindings != nil && !releaseBindings(commonOwner) {
-+			return false
-+		}
-+		if !removeVerifiedChildrenInSafeOrder(subRoot, verified) {
-+			return false
-+		}
++	// Release matching launch/inode-pinned bindings and FDs AFTER verifying all inner files
++	// and BOTH directory fsyncs, yet BEFORE deleting inner files or closing subRoot/unlinking
++	// name. If the matching launch (sealed or unsealed) is busy or reviewMu cannot be acquired,
++	// abort immediately leaving the quarantined dir intact in .staging so a later sweep retries.
++	if releaseBindings != nil && !releaseBindings(commonOwner) {
++		return false
++	}
++	if !removeVerifiedChildrenInSafeOrder(subRoot, verified) {
++		return false
 +	}
 +	_ = subRoot.Close()
 +	curFI, curErr := stagingRoot.Lstat(name)
@@ -35902,6 +36176,7 @@ index e69de29..9c439f1 100644
 +const (
 +	diskReceiptSafeToWrite diskReceiptState = iota
 +	diskReceiptAlreadyTainted
++	diskReceiptInterruptedSeal
 +	diskReceiptPreserveUntouched
 +)
 +
@@ -35912,15 +36187,17 @@ index e69de29..9c439f1 100644
 +	_, sealErr := launchRoot.Lstat("seal.sha256")
 +	_, pendErr := launchRoot.Lstat("seal.pending.json")
 +	if !errors.Is(sealErr, os.ErrNotExist) || !errors.Is(pendErr, os.ErrNotExist) {
-+		// An existing seal.sha256 or seal.pending.json must never be overwritten or unlinked.
-+		// Distinguish a cryptographically verified producer interrupted-seal directory (treated as
-+		// already tainted & non-foreign so expired reclamation still recovers quota) from foreign files.
++		// An existing seal.sha256 or seal.pending.json must never be overwritten or unlinked blindly.
++		// Distinguish a cryptographically verified producer interrupted-seal directory owned by this
++		// tainted entry from foreign files so recovery can safely complete rollback (seal.sha256 ->
++		// sync -> seal.pending.json -> sync) and persist taint, or preserve the valid interrupted-seal
++		// directory untouched if rollback still fails.
 +		if e.tainted && e.lastPersistedSHA != "" {
 +			if raw, _, _, _, okRec := readPrivateRegularFileInSubdir(launchRoot, "receipt.json", maxReviewReceiptBytes); okRec && sha256Hex(string(raw)) == e.lastPersistedSHA {
 +				var disk ReviewReceipt
 +				if decodeExactReceiptJSON(raw, reviewReceiptJSONKeys, &disk) == nil && isValidProducerReviewReceipt(disk, e.launch) && !disk.Sealed {
 +					if _, okInt := isVerifiedInterruptedSealSubdir(launchRoot, time.Time{}, e.launch, disk); okInt {
-+						return diskReceiptAlreadyTainted
++						return diskReceiptInterruptedSeal
 +					}
 +				}
 +			}
@@ -36026,11 +36303,14 @@ index e69de29..9c439f1 100644
 +	}
 +	// Never call os.Truncate on receipt.json: Truncate follows symlinks, whereas Root.Remove
 +	// unlinks only the directory entry inside the verified, descriptor-pinned launch directory.
-+	// Retain producer.json so a failed taint persistence still leaves the launch directory
-+	// non-reusable across restarts and safely reclaimable once past reviewDiskRetention.
-+	_ = launchRoot.Remove("receipt.json")
-+	_ = launchRoot.Remove("seal.sha256")
-+	_ = launchRoot.Remove("seal.pending.json")
++	// Remove staged seal files in strict safe order (seal.sha256 -> sync -> seal.pending.json -> sync)
++	// BEFORE unlinking receipt.json so a partial failure can never leave orphan seal files that
++	// fail startup ValidateConfiguredRoot. Retain producer.json so a failed taint persistence still
++	// leaves the launch directory non-reusable across restarts and safely reclaimable once past reviewDiskRetention.
++	if !removeStagedSealRollbackFiles(launchRoot, e.directory) {
++		return
++	}
++	_ = removeInSubdir(launchRoot, e.directory, "receipt.json")
 +	_, recErr := launchRoot.Lstat("receipt.json")
 +	_, sealErr := launchRoot.Lstat("seal.sha256")
 +	_, pendErr := launchRoot.Lstat("seal.pending.json")
@@ -36224,6 +36504,20 @@ index e69de29..9c439f1 100644
 +		closeBudgetedPinnedDirFD(e.boundDirFD)
 +		e.boundDirFD = nil
 +		return false, ErrUnavailable
++	case diskReceiptInterruptedSeal:
++		if !removeStagedSealRollbackFiles(launchRoot, e.directory) {
++			e.tainted = true
++			e.sealed = false
++			e.sealedAt = 0
++			e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
++			if syncPinnedDir(launchRoot, e.directory) == nil {
++				e.markTaintedPersistedLocked()
++				closeBudgetedPinnedDirFD(e.boundDirFD)
++				e.boundDirFD = nil
++				return true, nil
++			}
++			return false, ErrUnavailable
++		}
 +	case diskReceiptAlreadyTainted:
 +		wasTainted := e.tainted
 +		e.tainted = true
@@ -36345,18 +36639,34 @@ index e69de29..9c439f1 100644
 +			return fail(false, ErrUnavailable)
 +		}
 +		cleanupSealStage := func(removePending, removeSHA bool) {
++			stagePath := filepath.Join(root, ".staging", sealDirName)
++			canRemoveMarker := true
 +			if removeSHA {
-+				_ = sealStageRoot.Remove("seal.sha256")
++				errSHA := removeInSubdir(sealStageRoot, stagePath, "seal.sha256")
++				if errSHA != nil && !errors.Is(errSHA, os.ErrNotExist) {
++					canRemoveMarker = false
++				} else if errSHA == nil && syncPinnedDir(sealStageRoot, stagePath) != nil {
++					canRemoveMarker = false
++				}
 +			}
 +			if removePending {
-+				_ = sealStageRoot.Remove("seal.pending.json")
++				errPend := removeInSubdir(sealStageRoot, stagePath, "seal.pending.json")
++				if errPend != nil && !errors.Is(errPend, os.ErrNotExist) {
++					canRemoveMarker = false
++				} else if errPend == nil && syncPinnedDir(sealStageRoot, stagePath) != nil {
++					canRemoveMarker = false
++				}
 +			}
-+			_ = sealStageRoot.Remove("producer.json")
++			if canRemoveMarker {
++				_ = removeInSubdir(sealStageRoot, stagePath, "producer.json")
++			}
 +			_ = sealStageFD.Close()
 +			_ = sealStageRoot.Close()
-+			if curSFI, lerr := stagingRoot.Lstat(sealDirName); lerr == nil && curSFI.IsDir() {
-+				if cDev, cIno, okC := statDevIno(curSFI); !okC || !hasSSID || (cDev == ssDev && cIno == ssIno) {
-+					_ = removeStagingEntryTracked(root, stagingRoot, sealDirName)
++			if canRemoveMarker {
++				if curSFI, lerr := stagingRoot.Lstat(sealDirName); lerr == nil && curSFI.IsDir() {
++					if cDev, cIno, okC := statDevIno(curSFI); !okC || !hasSSID || (cDev == ssDev && cIno == ssIno) {
++						_ = removeStagingEntryTracked(root, stagingRoot, sealDirName)
++					}
 +				}
 +			}
 +		}
@@ -36416,17 +36726,17 @@ index e69de29..9c439f1 100644
 +		}
 +		if err := renameatPinned(sealStageFD, "seal.sha256", launchDirFD, "seal.sha256"); err != nil {
 +			cleanupSealStage(false, true)
-+			_ = launchRoot.Remove("seal.pending.json")
++			_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
 +			return fail(false, err)
 +		}
 +		// Single atomic commit decision point shared with TaintExistingReview / enqueueExistingReviewTurnFailureLocked:
-+		// any taint registered before this CAS aborts BEFORE replacing receipt.json, cleans up staged seal files,
-+		// and causes SealReviewWithDigest to persist taint and return SealRejected.
++		// any taint registered before this CAS aborts BEFORE replacing receipt.json, cleans up staged seal files
++		// in safe order (seal.sha256 -> sync -> seal.pending.json), and causes SealReviewWithDigest to persist
++		// taint and return SealRejected.
 +		notifySealBeforeCommit()
 +		if !e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionCommitted) {
 +			cleanupSealStage(false, false)
-+			_ = launchRoot.Remove("seal.sha256")
-+			_ = launchRoot.Remove("seal.pending.json")
++			_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
 +			e.tainted = true
 +			e.sealed = false
 +			e.sealedAt = 0
@@ -36435,8 +36745,7 @@ index e69de29..9c439f1 100644
 +		}
 +		if err := renameatPinned(launchDirFD, "seal.pending.json", launchDirFD, "receipt.json"); err != nil {
 +			cleanupSealStage(false, false)
-+			_ = launchRoot.Remove("seal.sha256")
-+			_ = launchRoot.Remove("seal.pending.json")
++			_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
 +			e.sealDecision.Store(sealDecisionTainted)
 +			return fail(false, err)
 +		}
@@ -37081,10 +37390,10 @@ index e69de29..9c439f1 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..57ddc1f 100644
+index e69de29..9dedb66 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,33292 @@
+@@ -0,0 +1,33786 @@
 +package preflightreceipt
 +
 +import (
@@ -70376,6 +70685,500 @@ index e69de29..57ddc1f 100644
 +	if rootSyncCalls.Load() != beforeWarmCalls {
 +		t.Fatalf("warm ensureStagingDir performed redundant root fsync (%d -> %d)", beforeWarmCalls, rootSyncCalls.Load())
 +	}
++}
++
++func TestR245DualReviewerNofileStartupSealRollbackSafetyAndKeyedStagingSaturation(t *testing.T) {
++	// 1. Sol R208 P2: ValidateConfiguredRoot MUST reject RLIMIT_NOFILE < 260 (budget < 4)
++	//    and accept RLIMIT_NOFILE == 260 (budget == 4), supporting a complete preflight (2) +
++	//    dual-reviewer (2) = 4 distinct launch sealing sequence within 24h retention.
++	t.Run("dual-reviewer-rlimit-nofile-startup-and-sealing", func(t *testing.T) {
++		oldRlimit := getNofileRlimitFn
++		oldOverride := pinnedDirFDBudgetOverride
++		pinnedDirFDBudgetOverride = -1
++
++		reviewMu.Lock()
++		savedBindings := make(map[string]sealedDirBinding, len(sealedBindings))
++		for k, b := range sealedBindings {
++			savedBindings[k] = b
++			delete(sealedBindings, k)
++		}
++		savedLedger := make(map[string]*reviewEntry, len(reviewLedger))
++		for k, ent := range reviewLedger {
++			savedLedger[k] = ent
++			delete(reviewLedger, k)
++		}
++		reviewMu.Unlock()
++		savedFDCount := pinnedDirFDs.Swap(0)
++		defer func() {
++			reviewMu.Lock()
++			for k, b := range sealedBindings {
++				delete(sealedBindings, k)
++				closeBudgetedPinnedDirFD(b.dirFD)
++			}
++			for k, ent := range reviewLedger {
++				delete(reviewLedger, k)
++				ent.mu.Lock()
++				closeBudgetedPinnedDirFD(ent.boundDirFD)
++				ent.boundDirFD = nil
++				ent.mu.Unlock()
++			}
++			for k, b := range savedBindings {
++				sealedBindings[k] = b
++			}
++			for k, ent := range savedLedger {
++				reviewLedger[k] = ent
++			}
++			reviewMu.Unlock()
++			pinnedDirFDs.Add(savedFDCount)
++			getNofileRlimitFn = oldRlimit
++			pinnedDirFDBudgetOverride = oldOverride
++		}()
++
++		root := filepath.Join(t.TempDir(), "receipts-r245-nofile")
++		for _, low := range []uint64{256, 257, 258, 259} {
++			cur := low
++			getNofileRlimitFn = func() (uint64, error) { return cur, nil }
++			if err := ValidateConfiguredRoot(root); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "RLIMIT_NOFILE") {
++				t.Fatalf("ValidateConfiguredRoot(RLIMIT_NOFILE=%d) = %v, want RLIMIT_NOFILE ErrUnavailable", cur, err)
++			}
++		}
++
++		getNofileRlimitFn = func() (uint64, error) { return 260, nil }
++		if err := ValidateConfiguredRoot(root); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(RLIMIT_NOFILE=260) unexpected err: %v", err)
++		}
++
++		runAndSeal := func(launch, sess, model, respID string) (SealStatus, string, error) {
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, model)
++			if err != nil {
++				return SealUnavailable, "", err
++			}
++			ctx, ex, err := col.Start(ctx, "codex", model)
++			if err != nil {
++				col.Complete(false)
++				col.HandlerDone(false)
++				return SealUnavailable, "", err
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++				body := "event: response.completed\ndata: " + `{"type":"response.completed","response":{"id":"` + respID + `","object":"response","status":"completed","model":"` + model + `","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++				return &http.Response{
++					StatusCode:       http.StatusOK,
++					ProtoMajor:       1,
++					ProtoMinor:       1,
++					TransferEncoding: []string{"chunked"},
++					ContentLength:    -1,
++					Header:           http.Header{"Content-Type": []string{"text/event-stream"}},
++					Body:             io.NopCloser(strings.NewReader(body)),
++					TLS:              verifiedTLSState("chatgpt.com"),
++				}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"`+model+`","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				ex.End()
++				col.Complete(false)
++				col.HandlerDone(false)
++				return SealUnavailable, "", err
++			}
++			raw, _ := io.ReadAll(resp.Body)
++			_ = resp.Body.Close()
++			observeStrictSSEForTest(col, raw)
++			ex.End()
++			col.Complete(true)
++			col.HandlerDone(true)
++			st, sha := SealReviewWithDigest(root, launch, sess)
++			return st, sha, nil
++		}
++
++		launches := []struct {
++			launch string
++			sess   string
++			model  string
++			respID string
++		}{
++			{"review-preflight-e2450101-2222-4333-8444-555555550001", "11111111-2222-4333-8444-555555550241", "gpt-6.2-sol", "resp_r245_pf1"},
++			{"review-preflight-e2450102-2222-4333-8444-555555550002", "11111111-2222-4333-8444-555555550242", "gpt-6.2-astra", "resp_r245_pf2"},
++			{"review-e2450103-2222-4333-8444-555555550003", "11111111-2222-4333-8444-555555550243", "gpt-6.2-sol", "resp_r245_rev1"},
++			{"review-e2450104-2222-4333-8444-555555550004", "11111111-2222-4333-8444-555555550244", "gpt-6.2-astra", "resp_r245_rev2"},
++		}
++		for i, tc := range launches {
++			st, sha, err := runAndSeal(tc.launch, tc.sess, tc.model, tc.respID)
++			if err != nil || st != SealOK || !isSHA256Hex(sha) {
++				t.Fatalf("launch #%d (%s) under RLIMIT_NOFILE=260 = (%v, %q, %v), want (SealOK, sha256, nil)", i+1, tc.launch, st, sha, err)
++			}
++		}
++		if got := pinnedDirFDs.Load(); got != 4 {
++			t.Fatalf("pinnedDirFDs after 4 sealed launches = %d, want 4", got)
++		}
++		// 5th distinct launch within 24h retention must fail closed when budget (4) is full.
++		st5, _, err5 := runAndSeal("review-e2450105-2222-4333-8444-555555550005", "11111111-2222-4333-8444-555555550245", "gpt-6.2-sol", "resp_r245_rev5")
++		if err5 == nil && st5 == SealOK {
++			t.Fatalf("5th launch unexpectedly sealed SealOK under RLIMIT_NOFILE=260 (budget=4)")
++		}
++	})
++
++	// 2. Astra R208 P1: Seal rollback (concurrent cancel CAS abort, final renameat failure,
++	//    post-remove dir fsync failure, and invalidateDiskReceiptInRootLocked) MUST confirm
++	//    seal.sha256 removal (+ launch dir fsync) BEFORE unlinking seal.pending.json (and
++	//    receipt.json), so partial rollback NEVER leaves an orphan seal.sha256 that bricks
++	//    ValidateConfiguredRoot on restart.
++	t.Run("seal-rollback-failed-sha-remove-preserves-restartable-root", func(t *testing.T) {
++		oldRename := renameatPinnedFn
++		oldRemove := removeInSubdirFn
++		oldSync := syncDirFn
++		defer func() {
++			renameatPinnedFn = oldRename
++			removeInSubdirFn = oldRemove
++			syncDirFn = oldSync
++		}()
++
++		completeUnsealedTurn := func(root, launch, sess, respID string) {
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview(%s): %v", launch, err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("Start(%s): %v", launch, err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++				body := "event: response.completed\ndata: " + `{"type":"response.completed","response":{"id":"` + respID + `","object":"response","status":"completed","model":"gpt-6.2-sol","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++				return &http.Response{
++					StatusCode:       http.StatusOK,
++					ProtoMajor:       1,
++					ProtoMinor:       1,
++					TransferEncoding: []string{"chunked"},
++					ContentLength:    -1,
++					Header:           http.Header{"Content-Type": []string{"text/event-stream"}},
++					Body:             io.NopCloser(strings.NewReader(body)),
++					TLS:              verifiedTLSState("chatgpt.com"),
++				}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("Do(%s): %v", launch, err)
++			}
++			raw, _ := io.ReadAll(resp.Body)
++			_ = resp.Body.Close()
++			observeStrictSSEForTest(col, raw)
++			ex.End()
++			col.Complete(true)
++			col.HandlerDone(true)
++		}
++
++		// 2a. Concurrent cancel CAS abort with failed Remove("seal.sha256"):
++		{
++			root := filepath.Join(t.TempDir(), "receipts-r245-cancel-rb")
++			launch := "review-e2450201-2222-4333-8444-555555550001"
++			sess := "11111111-2222-4333-8444-555555550251"
++			completeUnsealedTurn(root, launch, sess, "resp_r245_2a")
++
++			var removeSHAFailed atomic.Bool
++			renameatPinnedFn = func(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
++				err := unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
++				runtime.KeepAlive(oldDir)
++				runtime.KeepAlive(newDir)
++				if err == nil && oldName == "seal.sha256" && newName == "seal.sha256" {
++					// Simulate concurrent taint right after seal.sha256 moves into launch dir and before CAS.
++					TaintExistingReview(root, launch)
++				}
++				return err
++			}
++			removeInSubdirFn = func(subRoot *os.Root, dir, name string) error {
++				if name == "seal.sha256" && filepath.Base(dir) == launch {
++					removeSHAFailed.Store(true)
++					return syscall.EIO
++				}
++				return subRoot.Remove(name)
++			}
++
++			st, sha := SealReviewWithDigest(root, launch, sess)
++			renameatPinnedFn = oldRename
++			removeInSubdirFn = oldRemove
++			if st != SealRejected || sha != "" {
++				t.Fatalf("2a SealReviewWithDigest = (%v, %q), want (SealRejected, empty)", st, sha)
++			}
++			if !removeSHAFailed.Load() {
++				t.Fatalf("2a expected removeInSubdirFn to intercept seal.sha256 removal")
++			}
++			if _, err := os.Lstat(filepath.Join(root, launch, "seal.sha256")); err != nil {
++				t.Fatalf("2a expected seal.sha256 to remain on failed remove: %v", err)
++			}
++			if _, err := os.Lstat(filepath.Join(root, launch, "seal.pending.json")); err != nil {
++				t.Fatalf("2a seal.pending.json was removed despite seal.sha256 removal failure (orphan seal.sha256!): %v", err)
++			}
++			if err := ValidateConfiguredRoot(root); err != nil {
++				t.Fatalf("2a ValidateConfiguredRoot failed on restart after partial cancel rollback: %v", err)
++			}
++		}
++
++		// 2b. Final renameatPinned("seal.pending.json" -> "receipt.json") fails with failed Remove("seal.sha256"):
++		{
++			root := filepath.Join(t.TempDir(), "receipts-r245-rename-rb")
++			launch := "review-e2450202-2222-4333-8444-555555550002"
++			sess := "11111111-2222-4333-8444-555555550252"
++			completeUnsealedTurn(root, launch, sess, "resp_r245_2b")
++
++			var removeSHAFailed atomic.Bool
++			renameatPinnedFn = func(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
++				if oldName == "seal.pending.json" && newName == "receipt.json" {
++					return syscall.EIO
++				}
++				err := unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
++				runtime.KeepAlive(oldDir)
++				runtime.KeepAlive(newDir)
++				return err
++			}
++			removeInSubdirFn = func(subRoot *os.Root, dir, name string) error {
++				if name == "seal.sha256" && filepath.Base(dir) == launch {
++					removeSHAFailed.Store(true)
++					return syscall.EIO
++				}
++				return subRoot.Remove(name)
++			}
++
++			st, sha := SealReviewWithDigest(root, launch, sess)
++			renameatPinnedFn = oldRename
++			removeInSubdirFn = oldRemove
++			if st != SealUnavailable || sha != "" {
++				t.Fatalf("2b SealReviewWithDigest = (%v, %q), want (SealUnavailable, empty)", st, sha)
++			}
++			if !removeSHAFailed.Load() {
++				t.Fatalf("2b expected removeInSubdirFn to intercept seal.sha256 removal")
++			}
++			if _, err := os.Lstat(filepath.Join(root, launch, "seal.pending.json")); err != nil {
++				t.Fatalf("2b seal.pending.json was removed despite seal.sha256 removal failure: %v", err)
++			}
++			if err := ValidateConfiguredRoot(root); err != nil {
++				t.Fatalf("2b ValidateConfiguredRoot failed on restart after partial rename rollback: %v", err)
++			}
++		}
++
++		// 2c. Remove("seal.sha256") succeeds but launch dir fsync fails -> seal.pending.json MUST NOT be unlinked.
++		{
++			root := filepath.Join(t.TempDir(), "receipts-r245-sync-rb")
++			launch := "review-e2450203-2222-4333-8444-555555550003"
++			sess := "11111111-2222-4333-8444-555555550253"
++			completeUnsealedTurn(root, launch, sess, "resp_r245_2c")
++
++			var failLaunchSync atomic.Bool
++			renameatPinnedFn = func(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
++				if oldName == "seal.pending.json" && newName == "receipt.json" {
++					failLaunchSync.Store(true)
++					return syscall.EIO
++				}
++				err := unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
++				runtime.KeepAlive(oldDir)
++				runtime.KeepAlive(newDir)
++				return err
++			}
++			syncDirFn = func(dir string) error {
++				if failLaunchSync.Load() && filepath.Base(dir) == launch {
++					return syscall.EIO
++				}
++				if oldSync != nil {
++					return oldSync(dir)
++				}
++				return nil
++			}
++
++			st, sha := SealReviewWithDigest(root, launch, sess)
++			renameatPinnedFn = oldRename
++			syncDirFn = oldSync
++			if st != SealUnavailable || sha != "" {
++				t.Fatalf("2c SealReviewWithDigest = (%v, %q), want (SealUnavailable, empty)", st, sha)
++			}
++			if _, err := os.Lstat(filepath.Join(root, launch, "seal.sha256")); !errors.Is(err, os.ErrNotExist) {
++				t.Fatalf("2c expected seal.sha256 to be unlinked, got err=%v", err)
++			}
++			if _, err := os.Lstat(filepath.Join(root, launch, "seal.pending.json")); err != nil {
++				t.Fatalf("2c expected seal.pending.json to remain when post-remove dir sync failed: %v", err)
++			}
++			if err := ValidateConfiguredRoot(root); err != nil {
++				t.Fatalf("2c ValidateConfiguredRoot failed on restart: %v", err)
++			}
++		}
++
++		// 2d. invalidateDiskReceiptInRootLocked MUST NOT unlink receipt.json or seal.pending.json
++		//     when Remove("seal.sha256") fails.
++		{
++			root := filepath.Join(t.TempDir(), "receipts-r245-inv-rb")
++			launch := "review-e2450204-2222-4333-8444-555555550004"
++			sess := "11111111-2222-4333-8444-555555550254"
++			completeUnsealedTurn(root, launch, sess, "resp_r245_2d")
++
++			// Leave a valid interrupted-seal dir on disk first (via 2b setup).
++			renameatPinnedFn = func(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
++				if oldName == "seal.pending.json" && newName == "receipt.json" {
++					return syscall.EIO
++				}
++				err := unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
++				runtime.KeepAlive(oldDir)
++				runtime.KeepAlive(newDir)
++				return err
++			}
++			removeInSubdirFn = func(subRoot *os.Root, dir, name string) error {
++				if name == "seal.sha256" && filepath.Base(dir) == launch {
++					return syscall.EIO
++				}
++				return subRoot.Remove(name)
++			}
++			_, _ = SealReviewWithDigest(root, launch, sess)
++			renameatPinnedFn = oldRename
++
++			// Now call invalidateDiskReceiptInRootLocked directly while Remove("seal.sha256") still fails.
++			rh, _, _, err := openVerifiedPrivateRoot(root)
++			if err != nil {
++				t.Fatalf("2d openVerifiedPrivateRoot: %v", err)
++			}
++			defer rh.Close()
++			sub, _, err := openVerifiedSubdir(rh, launch)
++			if err != nil {
++				t.Fatalf("2d openVerifiedSubdir: %v", err)
++			}
++			defer sub.Close()
++			ent := &reviewEntry{launch: launch, directory: filepath.Join(root, launch)}
++			ent.invalidateDiskReceiptInRootLocked(sub)
++			removeInSubdirFn = oldRemove
++
++			for _, fn := range []string{"producer.json", "receipt.json", "seal.pending.json", "seal.sha256"} {
++				if _, err := os.Lstat(filepath.Join(root, launch, fn)); err != nil {
++					t.Fatalf("2d invalidateDiskReceiptInRootLocked removed %s despite seal.sha256 unlink failure: %v", fn, err)
++				}
++			}
++			if err := ValidateConfiguredRoot(root); err != nil {
++				t.Fatalf("2d ValidateConfiguredRoot failed: %v", err)
++			}
++		}
++	})
++
++	// 3. Astra R208 P2: When .staging-key IS present and .staging is at/above maxStagingEntries,
++	//    ValidateConfiguredRoot MUST distinguish reclaimable vs unreclaimable saturation read-only:
++	//    rejecting when unreclaimable entries >= maxStagingEntries (preserving all files untouched)
++	//    and accepting when unreclaimable entries < maxStagingEntries (runtime sweep can free slots).
++	t.Run("keyed-saturated-staging-readonly-startup-check", func(t *testing.T) {
++		oldMaxStaging := maxStagingEntries
++		maxStagingEntries = 4
++		defer func() { maxStagingEntries = oldMaxStaging }()
++
++		initKeyedRoot := func(name string) (string, []byte) {
++			root := filepath.Join(t.TempDir(), name)
++			lease, err := acquirePrivateRootLease(root)
++			if err != nil {
++				t.Fatalf("acquirePrivateRootLease(%s): %v", name, err)
++			}
++			defer lease.Close()
++			st, err := ensureStagingDir(lease.dir, root)
++			if err != nil {
++				t.Fatalf("ensureStagingDir(%s): %v", name, err)
++			}
++			_ = st.Close()
++			key, ok := readStagingKey(lease.dir)
++			if !ok || len(key) != 32 {
++				t.Fatalf("readStagingKey(%s) failed", name)
++			}
++			return root, key
++		}
++
++		writeForeign := func(root string, count int) {
++			for i := 0; i < count; i++ {
++				p := filepath.Join(root, ".staging", fmt.Sprintf("foreign-%d.tmp", i))
++				if err := os.WriteFile(p, []byte("foreign-data"), 0600); err != nil {
++					t.Fatalf("write foreign %d: %v", i, err)
++				}
++			}
++		}
++
++		// 3a. 4 foreign entries (>= limit 4) with valid .staging-key -> REJECT & preserve untouched.
++		{
++			root, _ := initKeyedRoot("r245-keyed-sat-foreign")
++			writeForeign(root, 4)
++			if err := ValidateConfiguredRoot(root); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "unreclaimable") {
++				t.Fatalf("3a ValidateConfiguredRoot(4 foreign) = %v, want unreclaimable ErrUnavailable", err)
++			}
++			ents, err := os.ReadDir(filepath.Join(root, ".staging"))
++			if err != nil || len(ents) != 4 {
++				t.Fatalf("3a ValidateConfiguredRoot mutated .staging: len=%d err=%v", len(ents), err)
++			}
++		}
++
++		// 3b. 4 foreign + 1 signed reclaimable orphan (5 total, still 4 unreclaimable >= 4) -> REJECT & preserve all 5.
++		{
++			root, key := initKeyedRoot("r245-keyed-sat-4plus1")
++			writeForeign(root, 4)
++			signedFile := signStagingFileName(key, "pending-1-1-aabbccdd11223344")
++			if err := os.WriteFile(filepath.Join(root, ".staging", signedFile), []byte(`{"schema":"cliproxy-review-v1"`), 0600); err != nil {
++				t.Fatalf("3b write signed pending: %v", err)
++			}
++			if err := ValidateConfiguredRoot(root); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "unreclaimable") {
++				t.Fatalf("3b ValidateConfiguredRoot(4 foreign + 1 signed orphan) = %v, want unreclaimable ErrUnavailable", err)
++			}
++			ents, err := os.ReadDir(filepath.Join(root, ".staging"))
++			if err != nil || len(ents) != 5 {
++				t.Fatalf("3b ValidateConfiguredRoot mutated .staging: len=%d err=%v", len(ents), err)
++			}
++		}
++
++		// 3c. 3 foreign + 1 signed reclaimable entry across ALL 4 signed classes -> ACCEPT & preserve all 4 read-only.
++		for _, kind := range []string{"pending-file", "stage-dir", "stage-seal", "reclaim"} {
++			root, key := initKeyedRoot("r245-keyed-ok-" + kind)
++			writeForeign(root, 3)
++			switch kind {
++			case "pending-file":
++				name := signStagingFileName(key, "pending-1-2-aabbccdd11223344")
++				if err := os.WriteFile(filepath.Join(root, ".staging", name), []byte(`{"schema":"cliproxy-review-v1"`), 0600); err != nil {
++					t.Fatalf("3c %s: %v", kind, err)
++				}
++			case "stage-dir":
++				name := signStagingDirName(key, "stage-dir-1-3-aabbccdd11223344")
++				if err := os.Mkdir(filepath.Join(root, ".staging", name), 0700); err != nil {
++					t.Fatalf("3c %s: %v", kind, err)
++				}
++			case "stage-seal":
++				name := signStagingDirName(key, "stage-seal-1-4-aabbccdd11223344")
++				dirPath := filepath.Join(root, ".staging", name)
++				if err := os.Mkdir(dirPath, 0700); err != nil {
++					t.Fatalf("3c %s mkdir: %v", kind, err)
++				}
++				if err := os.WriteFile(filepath.Join(dirPath, "producer.json"), []byte(`{"schema":"cliproxy-stage-seal-v1"`), 0600); err != nil {
++					t.Fatalf("3c %s marker: %v", kind, err)
++				}
++			case "reclaim":
++				name := signStagingDirName(key, "reclaim-1-5-aabbccdd11223344")
++				if err := os.Mkdir(filepath.Join(root, ".staging", name), 0700); err != nil {
++					t.Fatalf("3c %s mkdir: %v", kind, err)
++				}
++			}
++			if err := ValidateConfiguredRoot(root); err != nil {
++				t.Fatalf("3c ValidateConfiguredRoot(3 foreign + 1 reclaimable %s) = %v, want nil", kind, err)
++			}
++			ents, err := os.ReadDir(filepath.Join(root, ".staging"))
++			if err != nil || len(ents) != 4 {
++				t.Fatalf("3c (%s) ValidateConfiguredRoot mutated .staging: len=%d err=%v", kind, len(ents), err)
++			}
++		}
++
++		// 3d. 3 foreign + 1 signed stage-dir containing an unexpected foreign file (unreclaimable by runtime sweep) -> REJECT.
++		{
++			root, key := initKeyedRoot("r245-keyed-tampered-dir")
++			writeForeign(root, 3)
++			name := signStagingDirName(key, "stage-dir-1-6-aabbccdd11223344")
++			dirPath := filepath.Join(root, ".staging", name)
++			if err := os.Mkdir(dirPath, 0700); err != nil {
++				t.Fatalf("3d mkdir: %v", err)
++			}
++			if err := os.WriteFile(filepath.Join(dirPath, "unexpected.txt"), []byte("keep-me"), 0600); err != nil {
++				t.Fatalf("3d write unexpected: %v", err)
++			}
++			if err := ValidateConfiguredRoot(root); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "unreclaimable") {
++				t.Fatalf("3d ValidateConfiguredRoot(3 foreign + 1 tampered stage-dir) = %v, want unreclaimable ErrUnavailable", err)
++			}
++			if _, err := os.Lstat(filepath.Join(dirPath, "unexpected.txt")); err != nil {
++				t.Fatalf("3d ValidateConfiguredRoot removed unexpected.txt: %v", err)
++			}
++		}
++	})
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
