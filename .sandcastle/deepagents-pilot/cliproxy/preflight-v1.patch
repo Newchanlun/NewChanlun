@@ -12258,10 +12258,10 @@ index 0000000..89341b4
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..599eff2
+index 0000000..fe3799c
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
-@@ -0,0 +1,1220 @@
+@@ -0,0 +1,1235 @@
 +package preflightreceipt
 +
 +import (
@@ -12824,16 +12824,19 @@ index 0000000..599eff2
 +		return code, false, 0, rawHdrCount, true
 +	}
 +	if code == 205 {
-+		// RFC 9110 §15.3.6 / RFC 9112 §6.1: 205 Reset Content forbids payload bytes, so
-+		// Content-Length must be 0 if present, while Transfer-Encoding: chunked is allowed
-+		// only when the chunked body carries zero data bytes (enforced via forbidChunkData).
++		// RFC 9110 §15.3.6 / RFC 9112 §6.1 / §6.3: 205 Reset Content forbids payload bytes, so
++		// Content-Length must be 0 if present, while Transfer-Encoding: chunked is allowed only
++		// when the chunked body carries zero data bytes (enforced via forbidChunkData). When
++		// neither Content-Length nor Transfer-Encoding is present, 205 is close-delimited
++		// (parsed == -1): connection close (with TLS close_notify) is the message boundary while
++		// any body bytes remain forbidden via forbidBodyBytes.
 +		if len(clVals) > 0 && parsed != 0 {
 +			return 0, false, -1, 0, false
 +		}
 +		if isChunked {
 +			return code, true, -1, rawHdrCount, true
 +		}
-+		return code, false, 0, rawHdrCount, true
++		return code, false, parsed, rawHdrCount, true
 +	}
 +	if code == 304 {
 +		// RFC 9112 §6.1 / §6.3: 304 Not Modified may carry Transfer-Encoding or Content-Length
@@ -12918,6 +12921,7 @@ index 0000000..599eff2
 +	fixedLen        bool
 +	fixedRem        int64
 +	fixedDone       bool
++	forbidBodyBytes bool
 +	trailerBytes    int
 +	trailerCount    int
 +	failed          error
@@ -13102,9 +13106,10 @@ index 0000000..599eff2
 +						c.rawBuf = append(c.rawBuf[:0], rem...)
 +						return c.processChunkedBody()
 +					}
-+					if !isChunked && (code == 204 || code == 205 || code == 304 || contentLength == 0) {
-+						// Zero-body response: RFC 9112 §6.3 explicitly terminates the message at
-+						// the end of headers. Normalize validated 304 multi-coding TE metadata and
++					if !isChunked && (code == 204 || code == 304 || contentLength == 0) {
++						// Zero-body response: RFC 9112 §6.3 explicitly terminates 204, 304, and
++						// explicit Content-Length: 0 responses (including 205 with Content-Length: 0)
++						// at the end of headers. Normalize validated 304 multi-coding TE metadata and
 +						// identical comma-separated Content-Length headers for Go's net/http parser
 +						// and still fail closed if any trailing bytes already arrived in rem.
 +						hdrOut := normalizeValidatedHTTP1Headers(block, c.rawBuf[:j+1], code, true)
@@ -13124,7 +13129,14 @@ index 0000000..599eff2
 +						return c.processFixedLenBody()
 +					}
 +					c.ready = append(c.ready, c.rawBuf[:j+1]...)
-+					if len(rem) > 0 {
++					if code == 205 {
++						// Close-delimited 205 (no Content-Length, no Transfer-Encoding):
++						// reject any payload bytes while still requiring clean TLS close_notify on EOF.
++						c.forbidBodyBytes = true
++						if len(rem) > 0 {
++							return c.failClosed()
++						}
++					} else if len(rem) > 0 {
 +						c.ready = append(c.ready, rem...)
 +					}
 +					c.rawBuf = nil
@@ -13400,6 +13412,9 @@ index 0000000..599eff2
 +	}
 +	if c.done && !c.chunked && !c.fixedLen {
 +		n, err := c.Conn.Read(p)
++		if c.forbidBodyBytes && n > 0 {
++			return 0, c.failClosed()
++		}
 +		if c.isRaggedTLSEOF(err) {
 +			return 0, c.failClosed()
 +		}
@@ -13483,10 +13498,10 @@ index 0000000..599eff2
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..a7d4788 100644
+index e69de29..ac8189d 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,23284 @@
+@@ -0,0 +1,23385 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14138,13 +14153,16 @@ index e69de29..a7d4788 100644
 +	crossRootFDCursor             int
 +	tmpSeq                        atomic.Uint64
 +
-+	rootInitGatesMu    sync.Mutex
-+	rootInitGates      = make(map[string]*rootInitGate)
-+	rootLockMu         sync.Mutex
-+	rootLocks          = make(map[string]*heldRootLock)
-+	rootLockInFlight   int
-+	maxCachedRootLocks = 32
-+	lstatRootLockFn    = os.Lstat
++	rootInitGatesMu     sync.Mutex
++	rootInitGates       = make(map[string]*rootInitGate)
++	rootLockMu          sync.Mutex
++	rootLocks           = make(map[string]*heldRootLock)
++	rootLockLiveSlots   int
++	rootLockPruneMu     sync.Mutex
++	rootLockPruneCursor int
++	maxCachedRootLocks  = 32
++	lstatRootLockFn     = os.Lstat
++	fstatatRootLockFn   = unix.Fstatat
 +)
 +
 +type rootInitGate struct {
@@ -15873,6 +15891,7 @@ index e69de29..a7d4788 100644
 +	parentDev uint64
 +	parentIno uint64
 +	refs      int
++	counted   bool
 +	useGen    uint64
 +	lastUsed  time.Time
 +}
@@ -15895,13 +15914,7 @@ index e69de29..a7d4788 100644
 +	shouldClose := lock.refs == 0
 +	rootLockMu.Unlock()
 +	if shouldClose {
-+		_ = lock.file.Close()
-+		if lock.dir != nil {
-+			_ = lock.dir.Close()
-+		}
-+		if lock.parentFD != nil {
-+			_ = lock.parentFD.Close()
-+		}
++		closeHeldRootLockAndReleaseSlot(lock)
 +	}
 +}
 +
@@ -27541,44 +27554,81 @@ index e69de29..a7d4788 100644
 +	return nil
 +}
 +
-+func verifyRootStillBound(lock *heldRootLock, root string) error {
++type rootBindStatus uint8
++
++const (
++	rootBindValid rootBindStatus = iota
++	rootBindReplacedOrAbsent
++	rootBindTransientErr
++)
++
++func isConfirmedAbsentOrNotDir(err error) bool {
++	return errors.Is(err, os.ErrNotExist) || errors.Is(err, unix.ENOENT) ||
++		errors.Is(err, syscall.ENOTDIR) || errors.Is(err, unix.ENOTDIR)
++}
++
++func verifyRootStillBoundStatus(lock *heldRootLock, root string) rootBindStatus {
 +	if lock == nil || lock.dir == nil || lock.parentFD == nil {
-+		return ErrUnavailable
++		return rootBindReplacedOrAbsent
 +	}
 +	base := filepath.Base(root)
 +	parent := filepath.Dir(root)
 +	if !isSingleBaseName(base) || parent == "" || parent == root {
-+		return ErrUnavailable
++		return rootBindTransientErr
 +	}
 +	// Verify base(root) inside the exact pinned parent directory descriptor is still the locked root inode.
 +	var childSt unix.Stat_t
-+	fstatErr := unix.Fstatat(int(lock.parentFD.Fd()), base, &childSt, unix.AT_SYMLINK_NOFOLLOW)
++	fstatErr := fstatatRootLockFn(int(lock.parentFD.Fd()), base, &childSt, unix.AT_SYMLINK_NOFOLLOW)
 +	runtime.KeepAlive(lock.parentFD)
-+	if fstatErr != nil || !isExactPrivateRootStat(childSt) {
-+		return ErrUnavailable
++	if fstatErr != nil {
++		if isConfirmedAbsentOrNotDir(fstatErr) {
++			return rootBindReplacedOrAbsent
++		}
++		return rootBindTransientErr
 +	}
-+	if uint64(childSt.Dev) != lock.rootDev || uint64(childSt.Ino) != lock.rootIno {
-+		return ErrUnavailable
++	if !isExactPrivateRootStat(childSt) || uint64(childSt.Dev) != lock.rootDev || uint64(childSt.Ino) != lock.rootIno {
++		return rootBindReplacedOrAbsent
 +	}
-+	// Also verify the configured path from / still reaches this exact parent & root (no ancestor rotation).
-+	if pathHasDisallowedSymlink(root) {
-+		return ErrUnavailable
-+	}
++	// Verify the configured path from / still reaches this exact parent & root (no ancestor rotation).
++	// Check Stat(parent) and Lstat(root) before symlink walk so transient I/O/permission errors are
++	// classified as rootBindTransientErr (preserving the single-writer flock) rather than replaced.
 +	pfi, perr := os.Stat(parent)
-+	if perr != nil || !pfi.IsDir() {
-+		return ErrUnavailable
++	if perr != nil {
++		if isConfirmedAbsentOrNotDir(perr) {
++			return rootBindReplacedOrAbsent
++		}
++		return rootBindTransientErr
++	}
++	if !pfi.IsDir() {
++		return rootBindReplacedOrAbsent
 +	}
 +	if curPDev, curPIno, okP := statDevIno(pfi); okP && (curPDev != lock.parentDev || curPIno != lock.parentIno) {
-+		return ErrUnavailable
++		return rootBindReplacedOrAbsent
 +	}
-+	rfi, rerr := os.Lstat(root)
-+	if rerr != nil || !isExactPrivateRootFileInfo(rfi) {
-+		return ErrUnavailable
++	rfi, rerr := lstatRootLockFn(root)
++	if rerr != nil {
++		if isConfirmedAbsentOrNotDir(rerr) {
++			return rootBindReplacedOrAbsent
++		}
++		return rootBindTransientErr
++	}
++	if !isExactPrivateRootFileInfo(rfi) {
++		return rootBindReplacedOrAbsent
 +	}
 +	if curRDev, curRIno, okR := statDevIno(rfi); okR && (curRDev != lock.rootDev || curRIno != lock.rootIno) {
-+		return ErrUnavailable
++		return rootBindReplacedOrAbsent
 +	}
-+	return nil
++	if pathHasDisallowedSymlink(root) {
++		return rootBindTransientErr
++	}
++	return rootBindValid
++}
++
++func verifyRootStillBound(lock *heldRootLock, root string) error {
++	if verifyRootStillBoundStatus(lock, root) == rootBindValid {
++		return nil
++	}
++	return ErrUnavailable
 +}
 +
 +func syncSealAncestorsForSubRoot(rootLease *lockedRootLease, subRoot *os.Root, launch, dir, root string, expectDev, expectIno uint64, hasSubID bool) error {
@@ -29657,6 +29707,21 @@ index e69de29..a7d4788 100644
 +	}
 +}
 +
++// closeHeldRootLockAndReleaseSlot closes all three descriptors (flock, *os.Root, parentFD) BEFORE
++// decrementing rootLockLiveSlots so replacement initializations can NEVER open new descriptors
++// while an evicted or retired root's descriptors are still open (Sol R204 P2 #1).
++func closeHeldRootLockAndReleaseSlot(h *heldRootLock) {
++	if h == nil {
++		return
++	}
++	closeHeldRootLock(h)
++	if h.counted {
++		rootLockMu.Lock()
++		rootLockLiveSlots--
++		rootLockMu.Unlock()
++	}
++}
++
 +type rootPruneCandidate struct {
 +	path     string
 +	lock     *heldRootLock
@@ -29722,11 +29787,12 @@ index e69de29..a7d4788 100644
 +// evictStatelessIdleRootLocksAtomic atomically verifies (under reviewMu -> activeStagingMu ->
 +// rootLockMu, using non-blocking reviewMu.TryLock) that each candidate root has zero in-memory
 +// review/binding/staging state, refs == 1, and matching useGen before removing it from rootLocks.
-+// Eliminates any TOCTOU window between state inspection and single-writer flock release.
++// Eliminates any TOCTOU window between state inspection and single-writer flock release, and closes
++// all descriptors BEFORE decrementing rootLockLiveSlots.
 +func evictStatelessIdleRootLocksAtomic(cands []rootPruneCandidate, targetMax int) bool {
 +	if len(cands) == 0 {
 +		rootLockMu.Lock()
-+		enough := len(rootLocks)+rootLockInFlight <= targetMax
++		enough := rootLockLiveSlots <= targetMax
 +		rootLockMu.Unlock()
 +		return enough
 +	}
@@ -29739,7 +29805,7 @@ index e69de29..a7d4788 100644
 +	})
 +	if !reviewMu.TryLock() {
 +		rootLockMu.Lock()
-+		enough := len(rootLocks)+rootLockInFlight <= targetMax
++		enough := rootLockLiveSlots <= targetMax
 +		rootLockMu.Unlock()
 +		return enough
 +	}
@@ -29748,7 +29814,7 @@ index e69de29..a7d4788 100644
 +	activeStagingMu.Lock()
 +	rootLockMu.Lock()
 +	for _, cand := range sorted {
-+		if len(rootLocks)+rootLockInFlight <= targetMax {
++		if rootLockLiveSlots-len(toClose) <= targetMax {
 +			break
 +		}
 +		cur := rootLocks[cand.path]
@@ -29765,7 +29831,6 @@ index e69de29..a7d4788 100644
 +			toClose = append(toClose, cur)
 +		}
 +	}
-+	enough := len(rootLocks)+rootLockInFlight <= targetMax
 +	rootLockMu.Unlock()
 +	activeStagingMu.Unlock()
 +	reviewMu.Unlock()
@@ -29774,8 +29839,11 @@ index e69de29..a7d4788 100644
 +		closeStagingSweepCursorForRoot(p)
 +	}
 +	for _, h := range toClose {
-+		closeHeldRootLock(h)
++		closeHeldRootLockAndReleaseSlot(h)
 +	}
++	rootLockMu.Lock()
++	enough := rootLockLiveSlots <= targetMax
++	rootLockMu.Unlock()
 +	return enough
 +}
 +
@@ -29902,7 +29970,7 @@ index e69de29..a7d4788 100644
 +		targetMax = 0
 +	}
 +	rootLockMu.Lock()
-+	if len(rootLocks)+rootLockInFlight <= targetMax {
++	if rootLockLiveSlots <= targetMax {
 +		rootLockMu.Unlock()
 +		return true
 +	}
@@ -29914,20 +29982,57 @@ index e69de29..a7d4788 100644
 +	}
 +	rootLockMu.Unlock()
 +
-+	// Phase 1: ONLY treat confirmed absence (ENOENT / ENOTDIR) as deleted; transient I/O or
-+	// permission errors (EIO / EACCES / EPERM) MUST preserve the cached single-writer flock.
-+	// Confirmed-absent paths already fail verifyRootStillBound so this process can no longer
-+	// reuse the old descriptor and dropping its idle cache ref (refs==1 && matching useGen) is safe.
++	// Phase 0 (zero filesystem I/O, zero inspectBudget cost): atomically evict oldest-used idle
++	// stateless roots before performing any Lstat probes on disk.
++	if evictStatelessIdleRootLocksAtomic(cands, targetMax) {
++		return true
++	}
++
++	budget := inspectBudget
++	if budget == nil {
++		b := maxReclaimInspectPerCall
++		budget = &b
++	}
++	if *budget <= 0 || len(cands) == 0 {
++		rootLockMu.Lock()
++		ok := rootLockLiveSlots <= targetMax
++		rootLockMu.Unlock()
++		return ok
++	}
++
++	// Phase 1 (budgeted, cursor-rotating Lstat probe): strictly debit inspectBudget BEFORE each
++	// Lstat so root-cache probing never exceeds the caller's 64-entry cap (Sol R204 P2 #2 +
++	// Astra R204 P2 #1). ONLY treat confirmed absence (ENOENT / ENOTDIR) as deleted; transient
++	// I/O or permission errors (EIO / EACCES / EPERM) preserve the single-writer flock untouched.
++	slices.SortFunc(cands, func(a, b rootPruneCandidate) int {
++		return strings.Compare(a.path, b.path)
++	})
++	rootLockPruneMu.Lock()
++	start := rootLockPruneCursor % len(cands)
++	if start < 0 {
++		start += len(cands)
++	}
++	rootLockPruneMu.Unlock()
++
 +	var deadAbsent []rootPruneCandidate
 +	var alive []rootPruneCandidate
-+	for _, cand := range cands {
++	advanced := 0
++	for step := 0; step < len(cands) && *budget > 0; step++ {
++		cand := cands[(start+step)%len(cands)]
++		advanced = step + 1
++		*budget--
 +		_, statErr := lstatRootLockFn(cand.path)
 +		if statErr == nil {
 +			alive = append(alive, cand)
-+		} else if errors.Is(statErr, os.ErrNotExist) || errors.Is(statErr, syscall.ENOTDIR) {
++		} else if isConfirmedAbsentOrNotDir(statErr) {
 +			deadAbsent = append(deadAbsent, cand)
 +		}
 +		// Any other Lstat error (EIO, EACCES, EPERM, ...): keep lock intact.
++	}
++	if advanced > 0 {
++		rootLockPruneMu.Lock()
++		rootLockPruneCursor = (start + advanced) % len(cands)
++		rootLockPruneMu.Unlock()
 +	}
 +	if len(deadAbsent) > 0 {
 +		var toClose []*heldRootLock
@@ -29943,131 +30048,142 @@ index e69de29..a7d4788 100644
 +				}
 +			}
 +		}
-+		enough := len(rootLocks)+rootLockInFlight <= targetMax
 +		rootLockMu.Unlock()
 +		for _, p := range evictedPaths {
 +			closeStagingSweepCursorForRoot(p)
 +		}
 +		for _, h := range toClose {
-+			closeHeldRootLock(h)
++			closeHeldRootLockAndReleaseSlot(h)
 +		}
++		rootLockMu.Lock()
++		enough := rootLockLiveSlots <= targetMax
++		rootLockMu.Unlock()
 +		if enough {
 +			return true
 +		}
 +	}
 +
-+	// Phase 2: atomically evict oldest-used idle stateless roots (refs == 1, matching useGen,
-+	// AND zero in-memory review/binding/staging state checked while holding reviewMu +
-+	// activeStagingMu + rootLockMu together).
-+	if evictStatelessIdleRootLocksAtomic(alive, targetMax) {
-+		return true
-+	}
-+
 +	// Phase 2.5: if cache slots remain full solely with live roots whose in-memory bindings/ledger
 +	// entries are ALL idle and past reviewDiskRetention, run bounded on-disk reclamation using
-+	// tryReuseCachedRootLease (zero recursion) within the caller's 64-entry budget so expired
++	// tryReuseCachedRootLease (zero recursion) within the caller's remaining budget so expired
 +	// historical roots can never permanently wedge new roots.
-+	if len(alive) > 0 {
-+		budget := inspectBudget
-+		if budget == nil {
-+			b := maxReclaimInspectPerCall
-+			budget = &b
-+		}
-+		if *budget > 0 {
-+			expiredRoots := collectFullyExpiredCachedRoots(alive)
-+			for _, item := range expiredRoots {
-+				if *budget <= 0 {
-+					break
-+				}
-+				// Debit 1 inspection before touching the cached root lease / filesystem.
-+				*budget--
-+				otherLease := tryReuseCachedRootLease(item.cand.path)
-+				if otherLease == nil {
-+					continue
-+				}
-+				if *budget <= 0 {
-+					otherLease.Close()
-+					break
-+				}
-+				otherBState, releaseOtherBucket := acquireBucketState(item.cand.path, true)
-+				otherIdx, releaseOtherIdx, _, idxErr := acquireRootDirIndexForHandle(otherLease.dir)
-+				if idxErr == nil {
-+					otherCount, otherTrunc, otherErr := otherIdx.bucketCount(otherLease.dir, true)
-+					if !otherLease.sweptStaging && *budget > 0 {
-+						stagingCap := *budget
-+						if otherErr == nil && !otherTrunc && otherCount > 0 {
-+							if half := maxReclaimInspectPerCall / 2; half > 0 && stagingCap > half {
-+								stagingCap = half
-+							}
-+						}
-+						if stagingCap > 0 {
-+							stagingRem := stagingCap
-+							sweepOrphanStagingInRootWithBudget(otherLease.dir, item.cand.path, "", false, false, &stagingRem)
-+							used := stagingCap - stagingRem
-+							*budget -= used
-+							if *budget < 0 {
-+								*budget = 0
-+							}
-+						}
-+					}
-+					if otherErr == nil && !otherTrunc && otherCount > 0 && *budget > 0 {
-+						present := make([]string, 0, len(item.expiredNames))
-+						for _, n := range item.expiredNames {
-+							if otherIdx.contains(n, true) {
-+								present = append(present, n)
-+							}
-+						}
-+						if len(present) > 0 {
-+							reclaimBucketSliceWithBudget(otherLease.dir, item.cand.path, present, true, len(present), len(present), otherBState, budget)
-+						}
-+					}
-+					releaseOtherIdx()
-+				}
-+				releaseOtherBucket()
++	if len(alive) > 0 && *budget > 0 {
++		expiredRoots := collectFullyExpiredCachedRoots(alive)
++		for _, item := range expiredRoots {
++			if *budget <= 0 {
++				break
++			}
++			// Debit 1 inspection before touching the cached root lease / filesystem.
++			*budget--
++			otherLease := tryReuseCachedRootLease(item.cand.path)
++			if otherLease == nil {
++				continue
++			}
++			if *budget <= 0 {
 +				otherLease.Close()
-+				// Capture the updated useGen from our own tryReuseCachedRootLease above before atomic eviction.
-+				rootLockMu.Lock()
-+				cur := rootLocks[item.cand.path]
-+				var refreshed []rootPruneCandidate
-+				if cur != nil && cur == item.cand.lock {
-+					refreshed = []rootPruneCandidate{{
-+						path:     item.cand.path,
-+						lock:     cur,
-+						useGen:   cur.useGen,
-+						lastUsed: cur.lastUsed,
-+					}}
++				break
++			}
++			otherBState, releaseOtherBucket := acquireBucketState(item.cand.path, true)
++			otherIdx, releaseOtherIdx, _, idxErr := acquireRootDirIndexForHandle(otherLease.dir)
++			if idxErr == nil {
++				otherCount, otherTrunc, otherErr := otherIdx.bucketCount(otherLease.dir, true)
++				if !otherLease.sweptStaging && *budget > 0 {
++					stagingCap := *budget
++					if otherErr == nil && !otherTrunc && otherCount > 0 {
++						if half := maxReclaimInspectPerCall / 2; half > 0 && stagingCap > half {
++							stagingCap = half
++						}
++					}
++					if stagingCap > 0 {
++						stagingRem := stagingCap
++						sweepOrphanStagingInRootWithBudget(otherLease.dir, item.cand.path, "", false, false, &stagingRem)
++						used := stagingCap - stagingRem
++						*budget -= used
++						if *budget < 0 {
++							*budget = 0
++						}
++					}
 +				}
-+				rootLockMu.Unlock()
-+				if len(refreshed) > 0 && evictStatelessIdleRootLocksAtomic(refreshed, targetMax) {
-+					return true
++				if otherErr == nil && !otherTrunc && otherCount > 0 && *budget > 0 {
++					present := make([]string, 0, len(item.expiredNames))
++					for _, n := range item.expiredNames {
++						if otherIdx.contains(n, true) {
++							present = append(present, n)
++						}
++					}
++					if len(present) > 0 {
++						reclaimBucketSliceWithBudget(otherLease.dir, item.cand.path, present, true, len(present), len(present), otherBState, budget)
++					}
 +				}
++				releaseOtherIdx()
++			}
++			releaseOtherBucket()
++			otherLease.Close()
++			// Capture the updated useGen from our own tryReuseCachedRootLease above before atomic eviction.
++			rootLockMu.Lock()
++			cur := rootLocks[item.cand.path]
++			var refreshed []rootPruneCandidate
++			if cur != nil && cur == item.cand.lock {
++				refreshed = []rootPruneCandidate{{
++					path:     item.cand.path,
++					lock:     cur,
++					useGen:   cur.useGen,
++					lastUsed: cur.lastUsed,
++				}}
++			}
++			rootLockMu.Unlock()
++			if len(refreshed) > 0 && evictStatelessIdleRootLocksAtomic(refreshed, targetMax) {
++				return true
 +			}
 +		}
 +	}
 +
 +	rootLockMu.Lock()
-+	ok := len(rootLocks)+rootLockInFlight <= targetMax
++	ok := rootLockLiveSlots <= targetMax
 +	rootLockMu.Unlock()
 +	return ok
 +}
 +
-+func tryReuseCachedRootLease(root string) *lockedRootLease {
++func retireCachedRootLock(root string) {
++	var staleToClose *heldRootLock
++	rootLockMu.Lock()
++	if prev := rootLocks[root]; prev != nil {
++		delete(rootLocks, root)
++		prev.refs--
++		if prev.refs == 0 {
++			staleToClose = prev
++		}
++	}
++	rootLockMu.Unlock()
++	if staleToClose != nil {
++		closeStagingSweepCursorForRoot(root)
++		closeHeldRootLockAndReleaseSlot(staleToClose)
++	}
++}
++
++func tryReuseCachedRootLeaseStatus(root string) (*lockedRootLease, rootBindStatus) {
 +	rootLockMu.Lock()
 +	held := rootLocks[root]
 +	if held == nil || held.file == nil || held.dir == nil || held.parentFD == nil {
 +		rootLockMu.Unlock()
-+		return nil
++		return nil, rootBindReplacedOrAbsent
 +	}
 +	held.refs++
 +	held.useGen++
 +	held.lastUsed = time.Now()
 +	lease := &lockedRootLease{lock: held, dir: held.dir}
 +	rootLockMu.Unlock()
-+	if verifyRootStillBound(held, root) == nil {
-+		return lease
++	st := verifyRootStillBoundStatus(held, root)
++	if st == rootBindValid {
++		return lease, rootBindValid
 +	}
 +	lease.Close()
-+	return nil
++	return nil, st
++}
++
++func tryReuseCachedRootLease(root string) *lockedRootLease {
++	lease, _ := tryReuseCachedRootLeaseStatus(root)
++	return lease
 +}
 +
 +// acquirePrivateRootLease enforces single-writer ownership over a dedicated private receipt root
@@ -30088,34 +30204,32 @@ index e69de29..a7d4788 100644
 +	}
 +	root = cleanRoot
 +	// Fast path: reuse an already-initialized, still-bound root lease without touching any init
-+	// lock or performing disk I/O under global rootLockMu.
-+	if lease := tryReuseCachedRootLease(root); lease != nil {
++	// lock or performing disk I/O under global rootLockMu. If re-verification failed due to a
++	// transient filesystem error (e.g. EIO / EACCES), fail closed WITHOUT retiring the cached
++	// single-writer flock (Astra R204 P1 #1).
++	if lease, st := tryReuseCachedRootLeaseStatus(root); lease != nil {
 +		return lease, nil
++	} else if st == rootBindTransientErr {
++		return nil, ErrUnavailable
 +	}
 +
 +	unlockInit := acquireRootInitLock(root)
-+	if lease := tryReuseCachedRootLease(root); lease != nil {
++	if lease, st := tryReuseCachedRootLeaseStatus(root); lease != nil {
 +		unlockInit()
 +		return lease, nil
++	} else if st == rootBindTransientErr {
++		unlockInit()
++		return nil, ErrUnavailable
 +	}
 +
-+	// Retire any stale cached entry for this root before opening/flocking so an obsolete
-+	// descriptor on the same inode cannot self-conflict with LOCK_EX|LOCK_NB.
-+	var staleToClose *heldRootLock
-+	rootLockMu.Lock()
-+	if prev := rootLocks[root]; prev != nil {
-+		delete(rootLocks, root)
-+		prev.refs--
-+		if prev.refs == 0 {
-+			staleToClose = prev
-+		}
-+	}
-+	rootLockMu.Unlock()
-+	closeHeldRootLock(staleToClose)
++	// Only retire a cached entry for this root once verifyRootStillBoundStatus CONFIRMED the
++	// directory path is absent or replaced on disk, closing FDs BEFORE freeing its live FD slot.
++	retireCachedRootLock(root)
 +
-+	// Atomically reserve a root-lock cache slot BEFORE opening parentFD / candRoot / rootFD
-+	// (Sol R203 P2 #1 + Astra R202 P2 #2): len(rootLocks)+rootLockInFlight NEVER exceeds
-+	// maxCachedRootLocks even across concurrent cold initializations of distinct roots.
++	// Atomically reserve a live FD slot BEFORE opening parentFD / candRoot / rootFD
++	// (Sol R203 P2 #1 + Sol R204 P2 #1 + Astra R202 P2 #2): rootLockLiveSlots counts every live
++	// open root-lock FD triple (including in-flight initializations AND retired leases whose old
++	// descriptors are still open) and is NEVER decremented until all 3 descriptors are closed.
 +	capLimit := maxCachedRootLocks
 +	if capLimit < 1 {
 +		capLimit = 1
@@ -30124,7 +30238,7 @@ index e69de29..a7d4788 100644
 +	releaseReservedSlot := func() {
 +		if reservedRootSlot {
 +			rootLockMu.Lock()
-+			rootLockInFlight--
++			rootLockLiveSlots--
 +			reservedRootSlot = false
 +			rootLockMu.Unlock()
 +		}
@@ -30132,8 +30246,8 @@ index e69de29..a7d4788 100644
 +	defer releaseReservedSlot()
 +	for attempt := 0; attempt < 2; attempt++ {
 +		rootLockMu.Lock()
-+		if len(rootLocks)+rootLockInFlight < capLimit {
-+			rootLockInFlight++
++		if rootLockLiveSlots < capLimit {
++			rootLockLiveSlots++
 +			reservedRootSlot = true
 +			rootLockMu.Unlock()
 +			break
@@ -30156,12 +30270,12 @@ index e69de29..a7d4788 100644
 +	}
 +	candRoot, openDev, openIno, err := openVerifiedPrivateRoot(root)
 +	if err != nil || openDev != rDev || openIno != rIno {
-+		releaseReservedSlot()
-+		unlockInit()
 +		_ = parentFD.Close()
 +		if candRoot != nil {
 +			_ = candRoot.Close()
 +		}
++		releaseReservedSlot()
++		unlockInit()
 +		return nil, ErrUnavailable
 +	}
 +	// Re-verify base(root) inside our pinned parentFD still matches candRoot's exact inode.
@@ -30170,37 +30284,37 @@ index e69de29..a7d4788 100644
 +	runtime.KeepAlive(parentFD)
 +	if pinnedStatErr != nil || !isExactPrivateRootStat(pinnedChildSt) ||
 +		uint64(pinnedChildSt.Dev) != rDev || uint64(pinnedChildSt.Ino) != rIno {
-+		releaseReservedSlot()
-+		unlockInit()
 +		_ = parentFD.Close()
 +		_ = candRoot.Close()
++		releaseReservedSlot()
++		unlockInit()
 +		return nil, ErrUnavailable
 +	}
 +	rootFD, rfDev, rfIno, hasRFID, err := openPinnedDirFD(candRoot)
 +	if err != nil || (hasRFID && (rfDev != rDev || rfIno != rIno)) {
-+		releaseReservedSlot()
-+		unlockInit()
 +		if rootFD != nil {
 +			_ = rootFD.Close()
 +		}
 +		_ = parentFD.Close()
 +		_ = candRoot.Close()
++		releaseReservedSlot()
++		unlockInit()
 +		return nil, ErrUnavailable
 +	}
 +	if err := syscall.Flock(int(rootFD.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-+		releaseReservedSlot()
-+		unlockInit()
 +		_ = rootFD.Close()
 +		_ = parentFD.Close()
 +		_ = candRoot.Close()
++		releaseReservedSlot()
++		unlockInit()
 +		return nil, ErrUnavailable
 +	}
 +	if err := syncPinnedDir(candRoot, root); err != nil {
-+		releaseReservedSlot()
-+		unlockInit()
 +		_ = rootFD.Close()
 +		_ = parentFD.Close()
 +		_ = candRoot.Close()
++		releaseReservedSlot()
++		unlockInit()
 +		return nil, ErrUnavailable
 +	}
 +	held := &heldRootLock{
@@ -30214,13 +30328,14 @@ index e69de29..a7d4788 100644
 +		parentDev: pDev,
 +		parentIno: pIno,
 +		refs:      2, // 1 for rootLocks cache + 1 for returned lease
++		counted:   true,
 +		useGen:    1,
 +		lastUsed:  time.Now(),
 +	}
 +	if err := verifyRootStillBound(held, root); err != nil {
++		closeHeldRootLock(held)
 +		releaseReservedSlot()
 +		unlockInit()
-+		closeHeldRootLock(held)
 +		return nil, ErrUnavailable
 +	}
 +
@@ -30234,13 +30349,12 @@ index e69de29..a7d4788 100644
 +		}
 +	}
 +	rootLocks[root] = held
-+	rootLockInFlight--
-+	reservedRootSlot = false
++	reservedRootSlot = false // ownership of the reserved live FD slot transferred to held.counted
 +	rootLockMu.Unlock()
 +	lease := &lockedRootLease{lock: held, dir: candRoot}
 +	unlockInit()
 +
-+	closeHeldRootLock(prevToClose)
++	closeHeldRootLockAndReleaseSlot(prevToClose)
 +	// Newly acquired exclusive root-directory flock guarantees no other proxy process owns root;
 +	// safely sweep content-verified crash-orphaned producer staging artifacts not active in this process.
 +	// When called inside an admission/seal request with inspectBudget != nil, strictly share that
@@ -35321,11 +35435,13 @@ index e69de29..a7d4788 100644
 +		if (len(resp.TransferEncoding) > 0 || hasRawTEHeader) && hasConflictingCL {
 +			framingInvalid = true
 +		}
-+		if hasResponseBody && resp.ContentLength < 0 && !hasChunkedTE && resp.StatusCode != http.StatusResetContent {
++		if hasResponseBody && resp.ContentLength < 0 && !hasChunkedTE {
 +			// Formal review (strict) and plaintext HTTP (no TLS close_notify) require explicit
-+			// Content-Length or chunked framing. Legacy preflight over verified TLS allows
-+			// close-delimited responses protected by strictHTTP1FramingTLSConn (which still
-+			// rejects ragged TCP FIN without TLS close_notify via rawTLSEOF).
++			// Content-Length or chunked framing (including for 205 Reset Content, which is
++			// close-delimited when neither CL nor TE is present). Legacy preflight over verified
++			// TLS allows close-delimited responses protected by strictHTTP1FramingTLSConn (which
++			// still rejects ragged TCP FIN without TLS close_notify via rawTLSEOF and rejects any
++			// body bytes on 205 via forbidBodyBytes).
 +			if strict || resp.TLS == nil {
 +				framingInvalid = true
 +			}
@@ -36772,10 +36888,10 @@ index e69de29..a7d4788 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..7f99579 100644
+index e69de29..b718e6f 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,32422 @@
+@@ -0,0 +1,32756 @@
 +package preflightreceipt
 +
 +import (
@@ -36811,6 +36927,7 @@ index e69de29..7f99579 100644
 +	"time"
 +
 +	"github.com/klauspost/compress/zstd"
++	"golang.org/x/sys/unix"
 +	"github.com/router-for-me/CLIProxyAPI/v8/sdk/httptransport"
 +	"golang.org/x/net/http2"
 +	"golang.org/x/net/http2/hpack"
@@ -44116,21 +44233,7 @@ index e69de29..7f99579 100644
 +		t.Fatalf("readStagingKey failed")
 +	}
 +	// Evict rootLocks so the next acquirePrivateRootLease runs the cold-restart sweep.
-+	rootLockMu.Lock()
-+	if h := rootLocks[root]; h != nil {
-+		delete(rootLocks, root)
-+		h.refs--
-+		if h.refs == 0 {
-+			_ = h.file.Close()
-+			if h.dir != nil {
-+				_ = h.dir.Close()
-+			}
-+			if h.parentFD != nil {
-+				_ = h.parentFD.Close()
-+			}
-+		}
-+	}
-+	rootLockMu.Unlock()
++	retireCachedRootLock(root)
 +
 +	stagingDir := filepath.Join(root, ".staging")
 +	nowNS := time.Now().UnixNano()
@@ -53922,21 +54025,7 @@ index e69de29..7f99579 100644
 +	lease.Close()
 +
 +	// Evict rootLocks entry to simulate cold restart acquiring exclusive flock.
-+	rootLockMu.Lock()
-+	if h := rootLocks[root]; h != nil {
-+		delete(rootLocks, root)
-+		h.refs--
-+		if h.refs == 0 {
-+			_ = h.file.Close()
-+			if h.dir != nil {
-+				_ = h.dir.Close()
-+			}
-+			if h.parentFD != nil {
-+				_ = h.parentFD.Close()
-+			}
-+		}
-+	}
-+	rootLockMu.Unlock()
++	retireCachedRootLock(root)
 +
 +	lease2, err := acquirePrivateRootLease(root)
 +	if err != nil {
@@ -54537,21 +54626,7 @@ index e69de29..7f99579 100644
 +	_ = stagingRoot.Close()
 +	lease.Close()
 +
-+	rootLockMu.Lock()
-+	if h := rootLocks[root]; h != nil {
-+		delete(rootLocks, root)
-+		h.refs--
-+		if h.refs == 0 {
-+			_ = h.file.Close()
-+			if h.dir != nil {
-+				_ = h.dir.Close()
-+			}
-+			if h.parentFD != nil {
-+				_ = h.parentFD.Close()
-+			}
-+		}
-+	}
-+	rootLockMu.Unlock()
++	retireCachedRootLock(root)
 +
 +	lease2, err := acquirePrivateRootLease(root)
 +	if err != nil {
@@ -54742,21 +54817,7 @@ index e69de29..7f99579 100644
 +	lease.Close()
 +
 +	// Evict rootLocks entry to simulate cold restart sweep.
-+	rootLockMu.Lock()
-+	if h := rootLocks[root]; h != nil {
-+		delete(rootLocks, root)
-+		h.refs--
-+		if h.refs == 0 {
-+			_ = h.file.Close()
-+			if h.dir != nil {
-+				_ = h.dir.Close()
-+			}
-+			if h.parentFD != nil {
-+				_ = h.parentFD.Close()
-+			}
-+		}
-+	}
-+	rootLockMu.Unlock()
++	retireCachedRootLock(root)
 +
 +	lease2, err := acquirePrivateRootLease(root)
 +	if err != nil {
@@ -54980,21 +55041,7 @@ index e69de29..7f99579 100644
 +	}
 +
 +	evictRootLock := func(r string) {
-+		rootLockMu.Lock()
-+		if h := rootLocks[r]; h != nil {
-+			delete(rootLocks, r)
-+			h.refs--
-+			if h.refs == 0 {
-+				_ = h.file.Close()
-+				if h.dir != nil {
-+					_ = h.dir.Close()
-+				}
-+				if h.parentFD != nil {
-+					_ = h.parentFD.Close()
-+				}
-+			}
-+		}
-+		rootLockMu.Unlock()
++		retireCachedRootLock(r)
 +	}
 +	evictRootLock(rootSweep)
 +	lease2, err := acquirePrivateRootLease(rootSweep)
@@ -66963,17 +67010,7 @@ index e69de29..7f99579 100644
 +		if ok {
 +			root = clean
 +		}
-+		var toClose *heldRootLock
-+		rootLockMu.Lock()
-+		if h := rootLocks[root]; h != nil {
-+			delete(rootLocks, root)
-+			h.refs--
-+			if h.refs == 0 {
-+				toClose = h
-+			}
-+		}
-+		rootLockMu.Unlock()
-+		closeHeldRootLock(toClose)
++		retireCachedRootLock(root)
 +		stagingSweepMu.Lock()
 +		if cur := stagingSweepCursors[root]; cur != nil {
 +			delete(stagingSweepCursors, root)
@@ -67296,17 +67333,7 @@ index e69de29..7f99579 100644
 +		if ok {
 +			root = clean
 +		}
-+		var toClose *heldRootLock
-+		rootLockMu.Lock()
-+		if h := rootLocks[root]; h != nil {
-+			delete(rootLocks, root)
-+			h.refs--
-+			if h.refs == 0 {
-+				toClose = h
-+			}
-+		}
-+		rootLockMu.Unlock()
-+		closeHeldRootLock(toClose)
++		retireCachedRootLock(root)
 +		stagingSweepMu.Lock()
 +		if cur := stagingSweepCursors[root]; cur != nil {
 +			delete(stagingSweepCursors, root)
@@ -68783,7 +68810,9 @@ index e69de29..7f99579 100644
 +		oldCap := maxCachedRootLocks
 +		rootLockMu.Lock()
 +		savedLocks := rootLocks
++		savedLiveSlots := rootLockLiveSlots
 +		rootLocks = make(map[string]*heldRootLock)
++		rootLockLiveSlots = 0
 +		rootLockMu.Unlock()
 +		maxCachedRootLocks = 2
 +		defer func() {
@@ -68796,6 +68825,7 @@ index e69de29..7f99579 100644
 +				}
 +			}
 +			rootLocks = savedLocks
++			rootLockLiveSlots = savedLiveSlots
 +			rootLockMu.Unlock()
 +			for _, h := range closeExtra {
 +				closeHeldRootLock(h)
@@ -68857,9 +68887,9 @@ index e69de29..7f99579 100644
 +		oldCap := maxCachedRootLocks
 +		rootLockMu.Lock()
 +		savedLocks := rootLocks
-+		savedInFlight := rootLockInFlight
++		savedLiveSlots := rootLockLiveSlots
 +		rootLocks = make(map[string]*heldRootLock)
-+		rootLockInFlight = 0
++		rootLockLiveSlots = 0
 +		rootLockMu.Unlock()
 +		maxCachedRootLocks = capVal
 +		t.Cleanup(func() {
@@ -68872,7 +68902,7 @@ index e69de29..7f99579 100644
 +				}
 +			}
 +			rootLocks = savedLocks
-+			rootLockInFlight = savedInFlight
++			rootLockLiveSlots = savedLiveSlots
 +			rootLockMu.Unlock()
 +			for _, h := range closeExtra {
 +				closeHeldRootLock(h)
@@ -68973,10 +69003,10 @@ index e69de29..7f99579 100644
 +			t.Fatalf("concurrent cold root inits with held leases succeeded=%d, want <= 2", got)
 +		}
 +		rootLockMu.Lock()
-+		sz, inflight := len(rootLocks), rootLockInFlight
++		sz, liveSlots := len(rootLocks), rootLockLiveSlots
 +		rootLockMu.Unlock()
-+		if sz > 2 || inflight != 0 {
-+			t.Fatalf("post-concurrent rootLocks state invalid: len=%d inFlight=%d, want <=2 and 0", sz, inflight)
++		if sz > 2 || liveSlots != sz {
++			t.Fatalf("post-concurrent rootLocks state invalid: len=%d liveSlots=%d, want <=2 and equal", sz, liveSlots)
 +		}
 +	})
 +
@@ -69195,6 +69225,426 @@ index e69de29..7f99579 100644
 +		}
 +		if _, err := os.Lstat(filepath.Join(realRoot, launchReal)); !os.IsNotExist(err) {
 +			t.Fatalf("realRoot/launchReal survived call 2: %v", err)
++		}
++	})
++}
++
++func TestR241LiveFDSlotCloseSameRootTransientErrBudgetedRootLstatAnd205RaggedEOF(t *testing.T) {
++	isolateRootLocks := func(t *testing.T, capVal int) {
++		t.Helper()
++		oldCap := maxCachedRootLocks
++		rootLockMu.Lock()
++		savedLocks := rootLocks
++		savedLiveSlots := rootLockLiveSlots
++		rootLocks = make(map[string]*heldRootLock)
++		rootLockLiveSlots = 0
++		rootLockMu.Unlock()
++		maxCachedRootLocks = capVal
++		t.Cleanup(func() {
++			rootLockMu.Lock()
++			var closeExtra []*heldRootLock
++			for _, h := range rootLocks {
++				h.refs--
++				if h.refs == 0 {
++					closeExtra = append(closeExtra, h)
++				}
++			}
++			rootLocks = savedLocks
++			rootLockLiveSlots = savedLiveSlots
++			rootLockMu.Unlock()
++			for _, h := range closeExtra {
++				closeHeldRootLock(h)
++			}
++			maxCachedRootLocks = oldCap
++		})
++	}
++
++	// 1. Sol R204 P2 #1: rootLockLiveSlots MUST stay occupied until a retired/evicted root's
++	//    last in-flight lease actually closes all 3 descriptors (flock, *os.Root, parentFD).
++	t.Run("live-slot-held-until-retired-lease-fds-closed", func(t *testing.T) {
++		isolateRootLocks(t, 1)
++		base := t.TempDir()
++		r1 := filepath.Join(base, "r1-live-slot")
++		l1, err := acquirePrivateRootLease(r1)
++		if err != nil {
++			t.Fatalf("initial acquirePrivateRootLease(r1) = %v", err)
++		}
++		// Replace r1 on disk with a brand-new inode while l1 STILL holds the old descriptors open!
++		moved := filepath.Join(base, "r1-moved")
++		if err := os.Rename(r1, moved); err != nil {
++			l1.Close()
++			t.Fatal(err)
++		}
++		if err := os.Mkdir(r1, 0700); err != nil {
++			l1.Close()
++			t.Fatal(err)
++		}
++		// Acquiring r1 retires the stale cache entry, BUT l1 still holds open FDs (refs==1),
++		// so rootLockLiveSlots MUST remain 1 (cap=1) and reject opening a second FD triple!
++		if l2, err2 := acquirePrivateRootLease(r1); !errors.Is(err2, ErrUnavailable) {
++			if l2 != nil {
++				l2.Close()
++			}
++			l1.Close()
++			t.Fatalf("acquirePrivateRootLease(r1) while retired lease FDs still open = (%v, %v), want ErrUnavailable", l2, err2)
++		}
++		rootLockMu.Lock()
++		slotsWhileOpen := rootLockLiveSlots
++		rootLockMu.Unlock()
++		if slotsWhileOpen != 1 {
++			l1.Close()
++			t.Fatalf("rootLockLiveSlots while retired lease still open = %d, want 1", slotsWhileOpen)
++		}
++		// Once l1 closes its FDs, the slot is released and acquiring the replacement r1 succeeds.
++		l1.Close()
++		rootLockMu.Lock()
++		slotsAfterClose := rootLockLiveSlots
++		rootLockMu.Unlock()
++		if slotsAfterClose != 0 {
++			t.Fatalf("rootLockLiveSlots after retired lease Close() = %d, want 0", slotsAfterClose)
++		}
++		l3, err3 := acquirePrivateRootLease(r1)
++		if err3 != nil {
++			t.Fatalf("acquirePrivateRootLease(r1) after old lease closed = %v, want nil", err3)
++		}
++		l3.Close()
++	})
++
++	// 2. Astra R204 P1 #1: Transient Fstatat / Lstat error (e.g. EIO) when re-verifying a cached
++	//    lease for the SAME root MUST fail closed WITHOUT retiring rootLocks[root] or releasing flock.
++	t.Run("same-root-transient-verify-error-preserves-flock", func(t *testing.T) {
++		isolateRootLocks(t, 2)
++		oldFstatat := fstatatRootLockFn
++		defer func() { fstatatRootLockFn = oldFstatat }()
++
++		base := t.TempDir()
++		r1 := filepath.Join(base, "r1-same-eio")
++		res1, err := ReserveReview(r1, "review-e2410201-2222-4333-8444-555555550001")
++		if err != nil {
++			t.Fatalf("ReserveReview(r1) = %v", err)
++		}
++		defer res1.Release()
++
++		cleanR1, _ := cleanPrivateRoot(r1)
++		baseR1 := filepath.Base(cleanR1)
++		fstatatRootLockFn = func(dirfd int, path string, stat *unix.Stat_t, flags int) error {
++			if path == baseR1 {
++				return syscall.EIO
++			}
++			return unix.Fstatat(dirfd, path, stat, flags)
++		}
++		if l, lerr := acquirePrivateRootLease(r1); !errors.Is(lerr, ErrUnavailable) {
++			if l != nil {
++				l.Close()
++			}
++			t.Fatalf("same-root acquirePrivateRootLease under EIO = (%v, %v), want ErrUnavailable", l, lerr)
++		}
++		rootLockMu.Lock()
++		_, stillCached := rootLocks[cleanR1]
++		rootLockMu.Unlock()
++		if !stillCached {
++			t.Fatalf("same-root transient EIO retired rootLocks[r1]")
++		}
++		probeFD, err := os.Open(r1)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer probeFD.Close()
++		if ferr := syscall.Flock(int(probeFD.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); ferr == nil {
++			_ = syscall.Flock(int(probeFD.Fd()), syscall.LOCK_UN)
++			t.Fatalf("same-root transient EIO released active single-writer flock on r1")
++		}
++		// Storage recovers: same-root acquire immediately reuses the intact cached lease.
++		fstatatRootLockFn = oldFstatat
++		lOK, errOK := acquirePrivateRootLease(r1)
++		if errOK != nil {
++			t.Fatalf("same-root acquirePrivateRootLease after EIO recovery = %v, want nil", errOK)
++		}
++		lOK.Close()
++	})
++
++	// 3. Sol R204 P2 #2 + Astra R204 P2 #1: pruneAndEvictRootLocks Phase 1 Lstat probes MUST
++	//    debit inspectBudget before every Lstat and rotate with rootLockPruneCursor across calls.
++	t.Run("root-lock-prune-lstat-charges-shared-inspect-budget-and-rotates", func(t *testing.T) {
++		isolateRootLocks(t, 4)
++		oldLstat := lstatRootLockFn
++		defer func() { lstatRootLockFn = oldLstat }()
++
++		base := t.TempDir()
++		var roots [4]string
++		var resList []*ReviewReservation
++		for i := 0; i < 4; i++ {
++			roots[i] = filepath.Join(base, fmt.Sprintf("zroot-%02d", i))
++			launch := fmt.Sprintf("review-e2410301-2222-4333-8444-55555555000%d", i)
++			r, err := ReserveReview(roots[i], launch)
++			if err != nil {
++				t.Fatalf("ReserveReview %d: %v", i, err)
++			}
++			resList = append(resList, r)
++		}
++		defer func() {
++			for _, r := range resList {
++				r.Release()
++			}
++		}()
++		// Delete only the 4th sorted root (zroot-03) on disk so Phase 1 finds it at index 3.
++		if err := os.RemoveAll(roots[3]); err != nil {
++			t.Fatal(err)
++		}
++		rootLockPruneMu.Lock()
++		rootLockPruneCursor = 0
++		rootLockPruneMu.Unlock()
++
++		var probes atomic.Int32
++		lstatRootLockFn = func(p string) (os.FileInfo, error) {
++			if filepath.Dir(p) == base {
++				probes.Add(1)
++			}
++			return os.Lstat(p)
++		}
++
++		rNew := filepath.Join(base, "zroot-new")
++		// Call 1 with budget=2: probes ONLY zroot-00 and zroot-01 (2 Lstats, budget -> 0), fails closed.
++		b1 := 2
++		if l1, err1 := acquirePrivateRootLeaseWithBudget(rNew, &b1); !errors.Is(err1, ErrUnavailable) {
++			if l1 != nil {
++				l1.Close()
++			}
++			t.Fatalf("call 1 with budget=2 = (%v, %v), want ErrUnavailable", l1, err1)
++		}
++		if b1 != 0 || probes.Load() != 2 {
++			t.Fatalf("call 1 budget/probes = (rem=%d, probes=%d), want (0, 2)", b1, probes.Load())
++		}
++
++		// Call 2 with budget=2: resumes at zroot-02, probes zroot-02 and zroot-03 (finds deleted zroot-03!),
++		// frees its slot, and acquires rNew cleanly!
++		probes.Store(0)
++		b2 := 2
++		l2, err2 := acquirePrivateRootLeaseWithBudget(rNew, &b2)
++		if err2 != nil {
++			t.Fatalf("call 2 resuming prune cursor with budget=2 = %v, want nil", err2)
++		}
++		l2.Close()
++		if b2 != 0 {
++			t.Fatalf("call 2 remaining budget = %d, want 0", b2)
++		}
++	})
++
++	// 4. Astra R204 P1 #2: Close-delimited HTTP/1.1 205 Reset Content (no Content-Length, no
++	//    Transfer-Encoding) MUST require clean TLS close_notify on EOF and fail closed on ragged
++	//    TCP FIN (blocking subsequent retry from publishing a complete legacy receipt), while
++	//    explicit Content-Length: 0 205 and clean-close 205 remain accepted and non-empty 205 fails.
++	t.Run("close-delimited-205-rejects-ragged-tls-eof-and-forbids-body", func(t *testing.T) {
++		caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++		if err != nil {
++			t.Fatal(err)
++		}
++		tmpl := &x509.Certificate{
++			SerialNumber:          big.NewInt(241),
++			Subject:               pkix.Name{CommonName: "chatgpt.com"},
++			DNSNames:              []string{"chatgpt.com"},
++			IPAddresses:           []net.IP{net.ParseIP("127.0.0.1")},
++			NotBefore:             time.Now().Add(-time.Hour),
++			NotAfter:              time.Now().Add(time.Hour),
++			KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
++			ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
++			BasicConstraintsValid: true,
++		}
++		der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &caKey.PublicKey, caKey)
++		if err != nil {
++			t.Fatal(err)
++		}
++		cert, err := x509.ParseCertificate(der)
++		if err != nil {
++			t.Fatal(err)
++		}
++		pool := x509.NewCertPool()
++		pool.AddCert(cert)
++		srvTLS := &tls.Config{
++			Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: caKey}},
++			NextProtos:   []string{"http/1.1"},
++		}
++		ln, err := net.Listen("tcp", "127.0.0.1:0")
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer ln.Close()
++
++		var mode atomic.Value
++		mode.Store("205-ragged")
++		go func() {
++			for {
++				rawConn, aErr := ln.Accept()
++				if aErr != nil {
++					return
++				}
++				go func(rc net.Conn) {
++					defer rc.Close()
++					tc := tls.Server(rc, srvTLS)
++					_ = tc.SetDeadline(time.Now().Add(3 * time.Second))
++					if tc.Handshake() != nil {
++						return
++					}
++					br := bufio.NewReader(tc)
++					req, rErr := http.ReadRequest(br)
++					if rErr == nil && req.Body != nil {
++						_, _ = io.Copy(io.Discard, req.Body)
++						_ = req.Body.Close()
++					}
++					switch mode.Load().(string) {
++					case "205-ragged":
++						// Close raw TCP socket directly WITHOUT TLS close_notify!
++						_, _ = io.WriteString(tc, "HTTP/1.1 205 Reset Content\r\nConnection: close\r\n\r\n")
++						_ = rc.Close()
++					case "205-clean":
++						_, _ = io.WriteString(tc, "HTTP/1.1 205 Reset Content\r\nConnection: close\r\n\r\n")
++						_ = tc.Close()
++					case "205-cl0-ragged":
++						// Explicit Content-Length: 0 terminates message before FIN.
++						_, _ = io.WriteString(tc, "HTTP/1.1 205 Reset Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
++						_ = rc.Close()
++					case "205-body-clean":
++						_, _ = io.WriteString(tc, "HTTP/1.1 205 Reset Content\r\nConnection: close\r\n\r\nx")
++						_ = tc.Close()
++					case "200-ok":
++						_, _ = io.WriteString(tc, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
++						_ = tc.Close()
++					}
++				}(rawConn)
++			}
++		}()
++
++		makeTr := func() (http.RoundTripper, *atomic.Pointer[atomic.Bool], func()) {
++			var hsState atomic.Pointer[tls.ConnectionState]
++			var lastRawEOF atomic.Pointer[atomic.Bool]
++			baseTr := &http.Transport{
++				DialTLSContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
++					raw, derr := (&net.Dialer{Timeout: 3 * time.Second}).DialContext(ctx, "tcp", ln.Addr().String())
++					if derr != nil {
++						return nil, derr
++					}
++					tracked, rawEOF := NewRawTLSEOFTrackingConn(raw)
++					lastRawEOF.Store(rawEOF)
++					tc := tls.Client(tracked, &tls.Config{
++						RootCAs:    pool,
++						ServerName: "chatgpt.com",
++						NextProtos: []string{"http/1.1"},
++					})
++					if herr := tc.HandshakeContext(ctx); herr != nil {
++						_ = raw.Close()
++						return nil, herr
++					}
++					cs := tc.ConnectionState()
++					hsState.Store(&cs)
++					return NewStrictHTTP1FramingTLSConnWithRawEOF(tc, rawEOF), nil
++				},
++				DisableKeepAlives: true,
++				ForceAttemptHTTP2: false,
++			}
++			rt := fakeTransport(func(req *http.Request) (*http.Response, error) {
++				resp, rerr := baseTr.RoundTrip(req)
++				if rerr == nil && resp != nil && resp.TLS == nil {
++					if cs := hsState.Load(); cs != nil {
++						cp := *cs
++						resp.TLS = &cp
++					}
++				}
++				return resp, rerr
++			})
++			return rt, &lastRawEOF, baseTr.CloseIdleConnections
++		}
++
++		// (a) Ragged TLS EOF on close-delimited 205 MUST fail AND poison legacy receipt across retry!
++		root := filepath.Join(t.TempDir(), "r241-205-tls")
++		sessRagged := "preflight-00000000-0000-4000-8000-000000002411"
++		ctxR, cR, err := Begin(context.Background(), root, sessRagged)
++		if err != nil {
++			t.Fatal(err)
++		}
++		tr1, rawEOF1, closeTr1 := makeTr()
++		defer closeTr1()
++		mode.Store("205-ragged")
++		ctx1, ex1, err := cR.Start(ctxR, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		cl1 := httptransport.Decorate(ctx1, &http.Client{Transport: tr1})
++		req1, _ := http.NewRequestWithContext(ctx1, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{}`))
++		resp1, err1 := cl1.Do(req1)
++		if err1 == nil {
++			_, _ = io.ReadAll(resp1.Body)
++			_ = resp1.Body.Close()
++			t.Fatalf("close-delimited 205 with ragged TLS EOF unexpectedly succeeded with status %d", resp1.StatusCode)
++		}
++		if flag := rawEOF1.Load(); flag == nil || !flag.Load() {
++			t.Fatalf("expected 205-ragged to trigger rawTLSEOF (flag=%v), err=%v", flag, err1)
++		}
++		ex1.End()
++
++		// Retry with 200 OK MUST either be rejected immediately at Start (poisoned collector) or
++		// fail to produce a complete receipt on disk!
++		mode.Store("200-ok")
++		if ctx2, ex2, serr := cR.Start(ctxR, "codex", "gpt-6.2-sol"); serr == nil {
++			cl2 := httptransport.Decorate(ctx2, &http.Client{Transport: tr1})
++			req2, _ := http.NewRequestWithContext(ctx2, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{}`))
++			resp2, err2 := cl2.Do(req2)
++			if err2 == nil {
++				_, _ = io.ReadAll(resp2.Body)
++				_ = resp2.Body.Close()
++			}
++			ex2.End()
++		} else if !errors.Is(serr, ErrUnavailable) {
++			t.Fatalf("unexpected retry Start err = %v", serr)
++		}
++		cR.Complete(true)
++		cR.HandlerDone(true)
++		if _, statErr := os.Stat(filepath.Join(root, sessRagged, "receipt.json")); !os.IsNotExist(statErr) {
++			t.Fatalf("legacy receipt was published after ragged-TLS-EOF close-delimited 205 retry: %v", statErr)
++		}
++
++		// (b) Clean TLS close_notify on close-delimited empty 205 succeeds; non-empty 205 fails;
++		//     explicit Content-Length: 0 205 succeeds even on ragged FIN.
++		for i, tc := range []struct {
++			mode    string
++			wantErr bool
++		}{
++			{"205-clean", false},
++			{"205-cl0-ragged", false},
++			{"205-body-clean", true},
++		} {
++			mode.Store(tc.mode)
++			tr, rawEOFPtr, closeTr := makeTr()
++			sess := fmt.Sprintf("preflight-00000000-0000-4000-8000-00000000242%d", i)
++			ctxT, cT, err := Begin(context.Background(), root, sess)
++			if err != nil {
++				t.Fatal(err)
++			}
++			ctxA, exA, err := cT.Start(ctxT, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatal(err)
++			}
++			cl := httptransport.Decorate(ctxA, &http.Client{Transport: tr})
++			req, _ := http.NewRequestWithContext(ctxA, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{}`))
++			resp, rerr := cl.Do(req)
++			if rerr == nil {
++				_, _ = io.ReadAll(resp.Body)
++				_ = resp.Body.Close()
++			}
++			exA.End()
++			cT.Complete(rerr == nil)
++			cT.HandlerDone(rerr == nil)
++			closeTr()
++			if tc.wantErr && rerr == nil {
++				t.Fatalf("mode %s unexpectedly succeeded", tc.mode)
++			}
++			if !tc.wantErr && (rerr != nil || resp == nil || resp.TLS == nil || resp.StatusCode != http.StatusResetContent) {
++				t.Fatalf("mode %s = (%v, %v), want 205 with non-nil resp.TLS and nil err", tc.mode, resp, rerr)
++			}
++			if tc.mode == "205-clean" {
++				if flag := rawEOFPtr.Load(); flag == nil || flag.Load() {
++					t.Fatalf("mode 205-clean saw unexpected rawTLSEOF=%v", flag)
++				}
++			}
 +		}
 +	})
 +}
