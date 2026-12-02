@@ -13483,10 +13483,10 @@ index 0000000..599eff2
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..2796320 100644
+index e69de29..9550f5c 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,22119 @@
+@@ -0,0 +1,22421 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14220,15 +14220,23 @@ index e69de29..2796320 100644
 +)
 +
 +type stagingRootQuotaLock struct {
-+	mu      sync.Mutex
-+	refs    int
-+	touched atomic.Int64
++	refreshMu  sync.Mutex
++	mu         sync.Mutex
++	countValid bool
++	countCap   bool
++	countMeta  rootDirStatMeta
++	entryCount int
++	gen        uint64
++	refs       int
++	touched    atomic.Int64
 +}
 +
-+// acquireStagingQuotaLock pins the per-root staging quota mutex via a reference count so
-+// map eviction under maxRootBucketStates can NEVER evict and recreate a lock while any caller
-+// holds a reference to it across lock/unlock boundaries.
-+func acquireStagingQuotaLock(root string) (*sync.Mutex, func()) {
++var stagingQuotaFullScans atomic.Int64
++
++// acquireStagingQuotaState pins the per-root staging quota state (including its mutex and O(1)
++// fstat-validated entry counter) via a reference count so map eviction under maxRootBucketStates
++// can NEVER evict and recreate the lock while any caller retains a reference across unlock phases.
++func acquireStagingQuotaState(root string) (*stagingRootQuotaLock, func()) {
 +	key := root
 +	if clean, ok := cleanPrivateRoot(root); ok {
 +		key = clean
@@ -14271,7 +14279,150 @@ index e69de29..2796320 100644
 +			stagingQuotaMuMapLock.Unlock()
 +		})
 +	}
-+	return &cur.mu, release
++	return cur, release
++}
++
++func acquireStagingQuotaLock(root string) (*sync.Mutex, func()) {
++	st, rel := acquireStagingQuotaState(root)
++	return &st.mu, rel
++}
++
++func scanStagingEntryCount(stagingRoot *os.Root) (int, bool, error) {
++	if stagingRoot == nil {
++		return 0, false, ErrUnavailable
++	}
++	df, err := stagingRoot.Open(".")
++	if err != nil {
++		return 0, false, ErrUnavailable
++	}
++	defer df.Close()
++	scanCap := effectiveRootDirScanLimit()
++	if minCap := maxStagingEntries + maxReclaimInspectPerCall + 1; minCap > scanCap {
++		scanCap = minCap
++	}
++	const streamChunk = 256
++	total := 0
++	for {
++		chunk, rerr := df.Readdirnames(streamChunk)
++		total += len(chunk)
++		if total > scanCap {
++			return scanCap, true, nil
++		}
++		if rerr != nil {
++			if errors.Is(rerr, io.EOF) {
++				break
++			}
++			return 0, false, ErrUnavailable
++		}
++		if len(chunk) == 0 {
++			break
++		}
++	}
++	return total, false, nil
++}
++
++// ensureStagingCountFresh populates qState's O(1) fstat-validated .staging counter OUTSIDE qState.mu.
++func (q *stagingRootQuotaLock) ensureCountFresh(stagingRoot *os.Root) (int, bool, rootDirStatMeta, error) {
++	curMeta := statRootHandleMeta(stagingRoot)
++	if !curMeta.valid {
++		return 0, false, rootDirStatMeta{}, ErrUnavailable
++	}
++	q.mu.Lock()
++	if q.countValid && q.countMeta == curMeta {
++		n, capped := q.entryCount, q.countCap
++		q.mu.Unlock()
++		return n, capped, curMeta, nil
++	}
++	q.mu.Unlock()
++
++	q.refreshMu.Lock()
++	defer q.refreshMu.Unlock()
++	for attempt := 0; attempt < 8; attempt++ {
++		curMeta = statRootHandleMeta(stagingRoot)
++		if !curMeta.valid {
++			return 0, false, rootDirStatMeta{}, ErrUnavailable
++		}
++		q.mu.Lock()
++		if q.countValid && q.countMeta == curMeta {
++			n, capped := q.entryCount, q.countCap
++			q.mu.Unlock()
++			return n, capped, curMeta, nil
++		}
++		genBefore := q.gen
++		q.mu.Unlock()
++
++		stagingQuotaFullScans.Add(1)
++		n, capped, err := scanStagingEntryCount(stagingRoot)
++		if err != nil {
++			return 0, false, rootDirStatMeta{}, err
++		}
++		afterMeta := statRootHandleMeta(stagingRoot)
++		if !afterMeta.valid {
++			return 0, false, rootDirStatMeta{}, ErrUnavailable
++		}
++		q.mu.Lock()
++		if q.gen == genBefore && afterMeta == curMeta {
++			q.entryCount = n
++			q.countCap = capped
++			q.countMeta = afterMeta
++			q.countValid = true
++			q.mu.Unlock()
++			return n, capped, afterMeta, nil
++		}
++		q.mu.Unlock()
++	}
++	return 0, false, rootDirStatMeta{}, ErrUnavailable
++}
++
++func (q *stagingRootQuotaLock) noteDeltaLocked(stagingRoot *os.Root, beforeMeta rootDirStatMeta, delta int) {
++	if q == nil {
++		return
++	}
++	q.gen++
++	if !q.countValid || !beforeMeta.valid || q.countMeta != beforeMeta {
++		q.countValid = false
++		return
++	}
++	if q.countCap && delta < 0 {
++		q.countValid = false
++		return
++	}
++	q.entryCount += delta
++	if q.entryCount < 0 {
++		q.entryCount = 0
++	}
++	if afterMeta := statRootHandleMeta(stagingRoot); afterMeta.valid {
++		q.countMeta = afterMeta
++	} else {
++		q.countValid = false
++	}
++}
++
++func noteStagingEntryRemoved(root string, stagingRoot *os.Root, beforeMeta rootDirStatMeta, delta int) {
++	if stagingRoot == nil || delta <= 0 {
++		return
++	}
++	qState, releaseQ := acquireStagingQuotaState(root)
++	defer releaseQ()
++	qState.mu.Lock()
++	qState.noteDeltaLocked(stagingRoot, beforeMeta, -delta)
++	qState.mu.Unlock()
++}
++
++func removeStagingEntryTracked(root string, stagingRoot *os.Root, name string) error {
++	if stagingRoot == nil {
++		return ErrUnavailable
++	}
++	qState, releaseQ := acquireStagingQuotaState(root)
++	defer releaseQ()
++	qState.mu.Lock()
++	beforeMeta := statRootHandleMeta(stagingRoot)
++	err := stagingRoot.Remove(name)
++	if err == nil {
++		qState.noteDeltaLocked(stagingRoot, beforeMeta, -1)
++	}
++	qState.mu.Unlock()
++	return err
 +}
 +
 +// acquireBucketState pins the per-root bucket state via a reference count so map eviction
@@ -29504,12 +29655,29 @@ index e69de29..2796320 100644
 +			_ = rootHandle.Close()
 +		}
 +	}()
++	openPinnedRootHandle := func() (*os.Root, error) {
++		if rootHandle != nil {
++			return rootHandle, nil
++		}
++		rh, oDev, oIno, oerr := openVerifiedPrivateRoot(cleanRoot)
++		if oerr != nil || oDev != expectDev || oIno != expectIno {
++			if rh != nil {
++				_ = rh.Close()
++			}
++			return nil, fmt.Errorf("existing receipt root %q changed during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		}
++		rootHandle = rh
++		return rootHandle, nil
++	}
++	hasStaging := false
++	hasStagingKey := false
 +	for _, name := range names {
 +		if name == ".staging" {
 +			var st unix.Stat_t
 +			if unix.Fstatat(rootFD, name, &st, unix.AT_SYMLINK_NOFOLLOW) != nil || !isExactPrivateRootStat(st) {
 +				return fmt.Errorf("existing receipt root %q has invalid .staging entry (must be a 0700 directory owned by current effective user); migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
 +			}
++			hasStaging = true
 +			continue
 +		}
 +		if name == ".staging-key" {
@@ -29532,6 +29700,7 @@ index e69de29..2796320 100644
 +			if readErr != nil || len(rawKey) > 1024 || decodeExactReceiptJSON(rawKey, stagingKeyJSONKeys, &sk) != nil || sk.Schema != stagingKeySchema || !isSHA256Hex(sk.Key) {
 +				return fmt.Errorf("existing receipt root %q has invalid or corrupt .staging-key file; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
 +			}
++			hasStagingKey = true
 +			continue
 +		}
 +		if name == ".writer.lock" {
@@ -29550,21 +29719,41 @@ index e69de29..2796320 100644
 +		if unix.Fstatat(rootFD, name, &entSt, unix.AT_SYMLINK_NOFOLLOW) != nil || !isExactPrivateRootStat(entSt) {
 +			return fmt.Errorf("existing receipt root %q contains invalid receipt entry %q; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, name, ErrUnavailable)
 +		}
-+		if rootHandle == nil {
-+			rh, oDev, oIno, oerr := openVerifiedPrivateRoot(cleanRoot)
-+			if oerr != nil || oDev != expectDev || oIno != expectIno {
-+				if rh != nil {
-+					_ = rh.Close()
-+				}
-+				return fmt.Errorf("existing receipt root %q changed during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
-+			}
-+			rootHandle = rh
++		rh, rhErr := openPinnedRootHandle()
++		if rhErr != nil {
++			return rhErr
 +		}
-+		subRoot, _, _, _, _, okSub := inspectProducerReceiptSubdir(rootHandle, name, isRev)
++		subRoot, _, _, _, _, okSub := inspectProducerReceiptSubdir(rh, name, isRev)
 +		if !okSub {
 +			return fmt.Errorf("existing receipt root %q contains unverifiable or corrupt receipt directory %q; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, name, ErrUnavailable)
 +		}
 +		_ = subRoot.Close()
++	}
++	// When .staging exists without .staging-key, verify read-only that .staging/staging-key.tmp
++	// (if present) is an exact recoverable prefix accepted by ensureStagingKeyLockedWithBudget;
++	// otherwise runtime key initialization would fail permanently on every request.
++	if hasStaging && !hasStagingKey {
++		rh, rhErr := openPinnedRootHandle()
++		if rhErr != nil {
++			return rhErr
++		}
++		stRoot, _, stErr := openVerifiedSubdir(rh, ".staging")
++		if stErr != nil {
++			return fmt.Errorf("existing receipt root %q cannot open .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		}
++		_, lerr := stRoot.Lstat(stagingKeyTempName)
++		if lerr == nil {
++			raw, _, _, _, okTmp := readPrivateRegularFileInSubdirAllowEmpty(stRoot, stagingKeyTempName, 1024)
++			_ = stRoot.Close()
++			if !okTmp || !isRecoverableStagingKeyTemp(raw) {
++				return fmt.Errorf("existing receipt root %q has unrecoverable .staging/%s while .staging-key is absent; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, stagingKeyTempName, ErrUnavailable)
++			}
++		} else {
++			_ = stRoot.Close()
++			if !errors.Is(lerr, os.ErrNotExist) {
++				return fmt.Errorf("existing receipt root %q cannot inspect .staging/%s; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, stagingKeyTempName, ErrUnavailable)
++			}
++		}
 +	}
 +	return nil
 +}
@@ -29629,37 +29818,75 @@ index e69de29..2796320 100644
 +		return nil, 0, 0, 0, 0, ErrUnavailable
 +	}
 +
-+	mkdirErr := unix.Mkdirat(int(parentFD.Fd()), base, 0700)
-+	runtime.KeepAlive(parentFD)
-+	createdRoot := mkdirErr == nil
-+	if mkdirErr != nil && !errors.Is(mkdirErr, unix.EEXIST) {
-+		return nil, 0, 0, 0, 0, mkdirErr
++	// Prepare the new root directory at a hidden sibling path inside parentFD, strip any inherited
++	// special bits (e.g. Linux S_ISGID yielding 02700 under a setgid parent) via Fchmod BEFORE
++	// making the configured leaf path visible, then atomically publish via renameatNoReplacePinned.
++	// A crash before rename leaves base absent (not 02700); a crash after rename leaves exact 0700.
++	var tmpName string
++	var tmpSt unix.Stat_t
++	for i := 0; i < maxStagingCreateRetries; i++ {
++		tok, terr := randomStagingToken()
++		if terr != nil {
++			return nil, 0, 0, 0, 0, ErrUnavailable
++		}
++		cand := fmt.Sprintf(".%s.init-%d-%d-%s", base, os.Getpid(), tmpSeq.Add(1), tok)
++		mkErr := unix.Mkdirat(int(parentFD.Fd()), cand, 0700)
++		runtime.KeepAlive(parentFD)
++		if mkErr != nil {
++			if errors.Is(mkErr, unix.EEXIST) {
++				continue
++			}
++			return nil, 0, 0, 0, 0, mkErr
++		}
++		tmpName = cand
++		break
 +	}
-+	var createdSt unix.Stat_t
-+	cStatErr := unix.Fstatat(int(parentFD.Fd()), base, &createdSt, unix.AT_SYMLINK_NOFOLLOW)
-+	runtime.KeepAlive(parentFD)
-+	if cStatErr != nil {
++	if tmpName == "" {
 +		return nil, 0, 0, 0, 0, ErrUnavailable
 +	}
-+	// On Linux, mkdirat inside a setgid parent inherits S_ISGID (yielding 02700). Strip any
-+	// inherited special bits via Fchmod on the pinned newly-created dir fd so Go and Python
-+	// agree on exact 0700 (zero special bits, owner rwx, zero group/other).
-+	if createdRoot && createdSt.Mode&unix.S_IFMT == unix.S_IFDIR &&
-+		createdSt.Uid == uint32(os.Geteuid()) &&
-+		createdSt.Mode&0777 == 0700 && createdSt.Mode&07777 != 0700 {
-+		childFD, openErr := unix.Openat(int(parentFD.Fd()), base, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
++	cleanupTmp := func() {
++		_ = unix.Unlinkat(int(parentFD.Fd()), tmpName, unix.AT_REMOVEDIR)
 +		runtime.KeepAlive(parentFD)
-+		if openErr != nil {
++	}
++	tmpFD, openErr := unix.Openat(int(parentFD.Fd()), tmpName, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
++	runtime.KeepAlive(parentFD)
++	if openErr != nil {
++		cleanupTmp()
++		return nil, 0, 0, 0, 0, ErrUnavailable
++	}
++	if unix.Fstat(tmpFD, &tmpSt) != nil || tmpSt.Mode&unix.S_IFMT != unix.S_IFDIR || tmpSt.Uid != uint32(os.Geteuid()) {
++		_ = unix.Close(tmpFD)
++		cleanupTmp()
++		return nil, 0, 0, 0, 0, ErrUnavailable
++	}
++	if tmpSt.Mode&07777 != 0700 {
++		if unix.Fchmod(tmpFD, 0700) != nil || unix.Fstat(tmpFD, &tmpSt) != nil {
++			_ = unix.Close(tmpFD)
++			cleanupTmp()
 +			return nil, 0, 0, 0, 0, ErrUnavailable
 +		}
-+		var fdSt unix.Stat_t
-+		if unix.Fstat(childFD, &fdSt) != nil || fdSt.Dev != createdSt.Dev || fdSt.Ino != createdSt.Ino ||
-+			fdSt.Mode&unix.S_IFMT != unix.S_IFDIR || fdSt.Uid != uint32(os.Geteuid()) ||
-+			unix.Fchmod(childFD, 0700) != nil || unix.Fstat(childFD, &createdSt) != nil {
-+			_ = unix.Close(childFD)
++	}
++	_ = unix.Close(tmpFD)
++	if !isExactPrivateRootStat(tmpSt) {
++		cleanupTmp()
++		return nil, 0, 0, 0, 0, ErrUnavailable
++	}
++	createdRoot := false
++	var createdSt unix.Stat_t
++	renErr := renameatNoReplacePinned(parentFD, tmpName, parentFD, base)
++	if renErr == nil {
++		createdRoot = true
++		createdSt = tmpSt
++	} else {
++		cleanupTmp()
++		if !os.IsExist(renErr) && !errors.Is(renErr, syscall.ENOTEMPTY) {
++			return nil, 0, 0, 0, 0, renErr
++		}
++		cStatErr := unix.Fstatat(int(parentFD.Fd()), base, &createdSt, unix.AT_SYMLINK_NOFOLLOW)
++		runtime.KeepAlive(parentFD)
++		if cStatErr != nil {
 +			return nil, 0, 0, 0, 0, ErrUnavailable
 +		}
-+		_ = unix.Close(childFD)
 +	}
 +	if !isExactPrivateRootStat(createdSt) {
 +		return nil, 0, 0, 0, 0, ErrUnavailable
@@ -29878,9 +30105,11 @@ index e69de29..2796320 100644
 +		if !ok || !isRecoverableStagingKeyTemp(raw) {
 +			return ErrUnavailable
 +		}
++		beforeRmMeta := statRootHandleMeta(stagingRoot)
 +		if !removeVerifiedFileInSubdirMode(stagingRoot, stagingKeyTempName, fDev, fIno, fHasID, sha256Hex(string(raw)), 1024, true) {
 +			return ErrUnavailable
 +		}
++		noteStagingEntryRemoved(root, stagingRoot, beforeRmMeta, 1)
 +		_ = syncPinnedDir(stagingRoot, filepath.Join(root, ".staging"))
 +	} else if !errors.Is(lerr, os.ErrNotExist) {
 +		return ErrUnavailable
@@ -29907,34 +30136,37 @@ index e69de29..2796320 100644
 +	}
 +	defer stagingDirFD.Close()
 +
-+	qMu, releaseQMu := acquireStagingQuotaLock(root)
-+	defer releaseQMu()
-+	qMu.Lock()
-+	if qErr := ensureStagingQuotaLocked(qMu, rootHandle, stagingRoot, root, inspectBudget); qErr != nil {
-+		qMu.Unlock()
++	qState, releaseQ := acquireStagingQuotaState(root)
++	defer releaseQ()
++	qState.mu.Lock()
++	if qErr := ensureStagingQuotaLocked(qState, rootHandle, stagingRoot, root, inspectBudget); qErr != nil {
++		qState.mu.Unlock()
 +		return qErr
 +	}
++	beforeCreateMeta := statRootHandleMeta(stagingRoot)
 +	trackStagingEntry(root, stagingKeyTempName)
 +	f, oerr := stagingRoot.OpenFile(stagingKeyTempName, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 +	if oerr != nil {
 +		untrackStagingEntry(root, stagingKeyTempName)
-+		qMu.Unlock()
++		qState.mu.Unlock()
 +		return ErrUnavailable
 +	}
-+	qMu.Unlock()
++	qState.noteDeltaLocked(stagingRoot, beforeCreateMeta, 1)
++	qState.mu.Unlock()
 +	defer untrackStagingEntry(root, stagingKeyTempName)
 +
 +	_, errW := f.Write(data)
 +	errS := f.Sync()
 +	errC := f.Close()
 +	if errW != nil || errS != nil || errC != nil {
-+		_ = stagingRoot.Remove(stagingKeyTempName)
++		_ = removeStagingEntryTracked(root, stagingRoot, stagingKeyTempName)
 +		return ErrUnavailable
 +	}
++	beforeRenMeta := statRootHandleMeta(stagingRoot)
 +	if renErr := syncRootIndexControlMutation(rootHandle, func() error {
 +		return renameatNoReplacePinned(stagingDirFD, stagingKeyTempName, rootDirFD, ".staging-key")
 +	}); renErr != nil {
-+		_ = stagingRoot.Remove(stagingKeyTempName)
++		_ = removeStagingEntryTracked(root, stagingRoot, stagingKeyTempName)
 +		if os.IsExist(renErr) {
 +			if _, ok := readStagingKey(rootHandle); ok {
 +				return nil
@@ -29942,6 +30174,7 @@ index e69de29..2796320 100644
 +		}
 +		return ErrUnavailable
 +	}
++	noteStagingEntryRemoved(root, stagingRoot, beforeRenMeta, 1)
 +	if err := syncPinnedDir(rootHandle, root); err != nil {
 +		return err
 +	}
@@ -29993,28 +30226,43 @@ index e69de29..2796320 100644
 +	return hex.EncodeToString(buf[:]), nil
 +}
 +
-+func ensureStagingQuotaLocked(qMu *sync.Mutex, rootHandle, stagingRoot *os.Root, root string, inspectBudget *int) error {
++func ensureStagingQuotaLocked(qState *stagingRootQuotaLock, rootHandle, stagingRoot *os.Root, root string, inspectBudget *int) error {
 +	if stagingRoot == nil || maxStagingEntries <= 0 {
 +		return nil
 +	}
-+	countCapped := func() (int, os.FileInfo, error) {
-+		df, err := stagingRoot.Open(".")
-+		if err != nil {
-+			return 0, nil, ErrUnavailable
++	// Validate single-writer O(1) fstat-cached .staging entry count; only a cold root or
++	// unexpected external mutation triggers one bounded scan OUTSIDE qState.mu.
++	var curMeta rootDirStatMeta
++	var n int
++	var capped bool
++	fresh := false
++	for attempt := 0; attempt < 4; attempt++ {
++		curMeta = statRootHandleMeta(stagingRoot)
++		if !curMeta.valid {
++			return ErrUnavailable
 +		}
-+		fi, serr := df.Stat()
-+		names, rerr := df.Readdirnames(maxStagingEntries + 1)
-+		_ = df.Close()
-+		if serr != nil || (rerr != nil && !errors.Is(rerr, io.EOF)) {
-+			return 0, nil, ErrUnavailable
++		if qState.countValid && qState.countMeta == curMeta {
++			n, capped = qState.entryCount, qState.countCap
++			fresh = true
++			break
 +		}
-+		return len(names), fi, nil
++		qState.mu.Unlock()
++		var ferr error
++		n, capped, curMeta, ferr = qState.ensureCountFresh(stagingRoot)
++		qState.mu.Lock()
++		if ferr != nil {
++			return ferr
++		}
++		if qState.countValid && qState.countMeta == curMeta {
++			n, capped = qState.entryCount, qState.countCap
++			fresh = true
++			break
++		}
 +	}
-+	n, fi, err := countCapped()
-+	if err != nil {
-+		return err
++	if !fresh {
++		return ErrUnavailable
 +	}
-+	if n < maxStagingEntries {
++	if !capped && n < maxStagingEntries {
 +		return nil
 +	}
 +	if inspectBudget != nil && *inspectBudget <= 0 {
@@ -30022,13 +30270,30 @@ index e69de29..2796320 100644
 +	}
 +	// Hard ceiling hit (e.g. crash-left half-written staging files or interrupted stage-seal dirs):
 +	// release per-root staging quota lock while performing the bounded disk sweep/fsync so unrelated
-+	// staging operations are not blocked on slow I/O, then reacquire and recount atomically.
-+	sDev, sIno, hasSID := statDevIno(fi)
-+	qMu.Unlock()
-+	sweepOrphanStagingDirWithBudget(rootHandle, stagingRoot, root, "", sDev, sIno, hasSID, false, false, inspectBudget)
-+	qMu.Lock()
-+	n2, _, err2 := countCapped()
-+	if err2 != nil || n2 >= maxStagingEntries {
++	// staging operations are not blocked on slow I/O, then recheck via the O(1) updated counter
++	// (avoiding a full post-sweep Readdirnames enumeration on the request path).
++	qState.mu.Unlock()
++	removed := sweepOrphanStagingDirWithBudget(rootHandle, stagingRoot, root, "", curMeta.dev, curMeta.ino, curMeta.valid, false, false, inspectBudget)
++	qState.mu.Lock()
++	if removed == 0 {
++		return ErrUnavailable
++	}
++	postMeta := statRootHandleMeta(stagingRoot)
++	if !postMeta.valid {
++		return ErrUnavailable
++	}
++	if qState.countValid && qState.countMeta == postMeta && !qState.countCap {
++		if qState.entryCount >= maxStagingEntries {
++			return ErrUnavailable
++		}
++		return nil
++	}
++	// Only re-scan outside qState.mu if .staging exceeded the overflow cap (> 4160 entries) or
++	// changed concurrently; otherwise the exact O(1) counter above already settled.
++	qState.mu.Unlock()
++	n2, capped2, _, err2 := qState.ensureCountFresh(stagingRoot)
++	qState.mu.Lock()
++	if err2 != nil || capped2 || n2 >= maxStagingEntries {
 +		return ErrUnavailable
 +	}
 +	return nil
@@ -30042,11 +30307,11 @@ index e69de29..2796320 100644
 +	if stagingRoot == nil || gen == nil {
 +		return "", nil, nil, ErrUnavailable
 +	}
-+	qMu, releaseQMu := acquireStagingQuotaLock(root)
-+	defer releaseQMu()
-+	qMu.Lock()
-+	defer qMu.Unlock()
-+	if err := ensureStagingQuotaLocked(qMu, rootHandle, stagingRoot, root, inspectBudget); err != nil {
++	qState, releaseQ := acquireStagingQuotaState(root)
++	defer releaseQ()
++	qState.mu.Lock()
++	defer qState.mu.Unlock()
++	if err := ensureStagingQuotaLocked(qState, rootHandle, stagingRoot, root, inspectBudget); err != nil {
 +		return "", nil, nil, err
 +	}
 +	for i := 0; i < maxStagingCreateRetries; i++ {
@@ -30054,9 +30319,11 @@ index e69de29..2796320 100644
 +		if err != nil || !isSingleBaseName(name) {
 +			return "", nil, nil, ErrUnavailable
 +		}
++		beforeCreateMeta := statRootHandleMeta(stagingRoot)
 +		trackStagingEntry(root, name)
 +		f, oerr := stagingRoot.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 +		if oerr == nil {
++			qState.noteDeltaLocked(stagingRoot, beforeCreateMeta, 1)
 +			var once sync.Once
 +			release := func() {
 +				once.Do(func() { untrackStagingEntry(root, name) })
@@ -30103,41 +30370,43 @@ index e69de29..2796320 100644
 +	if !okKey {
 +		return "", nil, nil, ErrUnavailable
 +	}
-+	qMu, releaseQMu := acquireStagingQuotaLock(root)
-+	defer releaseQMu()
-+	qMu.Lock()
-+	if err := ensureStagingQuotaLocked(qMu, rootHandle, stagingRoot, root, inspectBudget); err != nil {
-+		qMu.Unlock()
++	qState, releaseQ := acquireStagingQuotaState(root)
++	defer releaseQ()
++	qState.mu.Lock()
++	if err := ensureStagingQuotaLocked(qState, rootHandle, stagingRoot, root, inspectBudget); err != nil {
++		qState.mu.Unlock()
 +		return "", nil, nil, err
 +	}
 +	var createdName string
 +	for i := 0; i < maxStagingCreateRetries; i++ {
 +		tok, err := randomStagingToken()
 +		if err != nil {
-+			qMu.Unlock()
++			qState.mu.Unlock()
 +			return "", nil, nil, ErrUnavailable
 +		}
 +		base := fmt.Sprintf("%s-%d-%d-%s", prefix, os.Getpid(), tmpSeq.Add(1), tok)
 +		name := signStagingDirName(stagingKey, base)
++		beforeCreateMeta := statRootHandleMeta(stagingRoot)
 +		trackStagingEntry(root, name)
 +		if mkErr := stagingRoot.Mkdir(name, 0700); mkErr != nil {
 +			untrackStagingEntry(root, name)
 +			if os.IsExist(mkErr) {
 +				continue
 +			}
-+			qMu.Unlock()
++			qState.mu.Unlock()
 +			return "", nil, nil, mkErr
 +		}
++		qState.noteDeltaLocked(stagingRoot, beforeCreateMeta, 1)
 +		createdName = name
 +		break
 +	}
-+	qMu.Unlock()
++	qState.mu.Unlock()
 +	if createdName == "" {
 +		return "", nil, nil, ErrUnavailable
 +	}
 +	subRoot, _, oerr := openVerifiedSubdir(stagingRoot, createdName)
 +	if oerr != nil {
-+		_ = stagingRoot.Remove(createdName)
++		_ = removeStagingEntryTracked(root, stagingRoot, createdName)
 +		untrackStagingEntry(root, createdName)
 +		return "", nil, nil, ErrUnavailable
 +	}
@@ -31440,6 +31709,7 @@ index e69de29..2796320 100644
 +		return 0
 +	}
 +	now := time.Now()
++	beforeSweepMeta := statRootHandleMeta(stagingRoot)
 +	removed := 0
 +	for _, name := range names {
 +		if isStagingEntryActive(root, name) {
@@ -31582,6 +31852,7 @@ index e69de29..2796320 100644
 +		}
 +	}
 +	if removed > 0 {
++		noteStagingEntryRemoved(root, stagingRoot, beforeSweepMeta, removed)
 +		_ = syncPinnedDir(stagingRoot, filepath.Join(root, ".staging"))
 +	}
 +	return removed
@@ -32233,9 +32504,9 @@ index e69de29..2796320 100644
 +	var reclaimName string
 +	var releaseReclaim func()
 +	moved := false
-+	qMu, releaseQMu := acquireStagingQuotaLock(root)
-+	qMu.Lock()
-+	if qErr := ensureStagingQuotaLocked(qMu, rootHandle, stagingRoot, root, inspectBudget); qErr == nil {
++	qState, releaseQ := acquireStagingQuotaState(root)
++	qState.mu.Lock()
++	if qErr := ensureStagingQuotaLocked(qState, rootHandle, stagingRoot, root, inspectBudget); qErr == nil {
 +		for i := 0; i < maxStagingCreateRetries; i++ {
 +			tok, terr := randomQuarantineToken()
 +			if terr != nil {
@@ -32244,6 +32515,7 @@ index e69de29..2796320 100644
 +			base := fmt.Sprintf("reclaim-%d-%d-%s", os.Getpid(), tmpSeq.Add(1), tok)
 +			cand := signStagingDirName(stagingKey, base)
 +			trackStagingEntry(root, cand)
++			beforeQuarMeta := statRootHandleMeta(stagingRoot)
 +			var renErr error
 +			if idx != nil {
 +				idx.mu.Lock()
@@ -32270,6 +32542,7 @@ index e69de29..2796320 100644
 +				renErr = renameatNoReplacePinned(rootDirFD, name, stagingDirFD, cand)
 +			}
 +			if renErr == nil {
++				qState.noteDeltaLocked(stagingRoot, beforeQuarMeta, 1)
 +				reclaimName = cand
 +				releaseReclaim = func() { untrackStagingEntry(root, cand) }
 +				moved = true
@@ -32282,8 +32555,8 @@ index e69de29..2796320 100644
 +			break
 +		}
 +	}
-+	qMu.Unlock()
-+	releaseQMu()
++	qState.mu.Unlock()
++	releaseQ()
 +	if !moved {
 +		_ = subRoot.Close()
 +		return false
@@ -32291,6 +32564,7 @@ index e69de29..2796320 100644
 +	defer releaseReclaim()
 +
 +	restoreToRoot := func() {
++		beforeRestMeta := statRootHandleMeta(stagingRoot)
 +		if idx != nil {
 +			idx.mu.Lock()
 +			var beforeMeta rootDirStatMeta
@@ -32309,11 +32583,16 @@ index e69de29..2796320 100644
 +				} else if idx.populated {
 +					idx.populated = false
 +				}
++				idx.mu.Unlock()
++				noteStagingEntryRemoved(root, stagingRoot, beforeRestMeta, 1)
++				return
 +			}
 +			idx.mu.Unlock()
 +			return
 +		}
-+		_ = renameatNoReplacePinned(stagingDirFD, reclaimName, rootDirFD, name)
++		if renameatNoReplacePinned(stagingDirFD, reclaimName, rootDirFD, name) == nil {
++			noteStagingEntryRemoved(root, stagingRoot, beforeRestMeta, 1)
++		}
 +	}
 +
 +	// Immediately confirm the directory that landed at .staging/<reclaimName> IS the exact inspected
@@ -32348,7 +32627,7 @@ index e69de29..2796320 100644
 +		qFI2, qErr2 := stagingRoot.Lstat(reclaimName)
 +		if qErr2 == nil && qFI2.IsDir() && qFI2.Mode()&os.ModeSymlink == 0 && qFI2.Mode().Perm()&0077 == 0 && ownedByCurrentUser(qFI2) {
 +			if qDev, qIno, okQ := statDevIno(qFI2); !okQ || (qDev == subDev && qIno == subIno) {
-+				if stagingRoot.Remove(reclaimName) == nil {
++				if removeStagingEntryTracked(root, stagingRoot, reclaimName) == nil {
 +					_ = syncPinnedDir(stagingRoot, filepath.Join(root, ".staging"))
 +				}
 +			}
@@ -33081,15 +33360,17 @@ index e69de29..2796320 100644
 +	cleanupStage := func() {
 +		removeVerifiedMarkerInSubdir(stageSubRoot, mDev, mIno, hasMID, mSHA)
 +		_ = stageSubRoot.Close()
-+		_ = stagingRoot.Remove(stageDirName)
++		_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
 +	}
 +	// Narrow O(1) critical section under per-root leaf lock idx.mu: verify fstat metadata matches
 +	// the single-writer index (reloading outside idx.mu only if an external mutation occurred),
 +	// check quota + name absence in O(1), publish via renameatNoReplacePinned, and update idx in O(1)
 +	// with ZERO Readdirnames and ZERO fsyncs inside the lock.
 +	var pubErr error
++	var beforePubStageMeta rootDirStatMeta
 +	published := false
 +	for pubTry := 0; pubTry < 4; pubTry++ {
++		beforePubStageMeta = statRootHandleMeta(stagingRoot)
 +		idx.mu.Lock()
 +		_, statErrFinal := rootHandle.Lstat(name)
 +		if statErrFinal == nil {
@@ -33147,10 +33428,13 @@ index e69de29..2796320 100644
 +		cleanupStage()
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
++	if pubErr == nil {
++		noteStagingEntryRemoved(root, stagingRoot, beforePubStageMeta, 1)
++	}
 +	if pubErr != nil {
 +		removeVerifiedMarkerInSubdir(stageSubRoot, mDev, mIno, hasMID, mSHA)
 +		_ = stageSubRoot.Close()
-+		_ = stagingRoot.Remove(stageDirName)
++		_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
 +		if allowExisting && (os.IsExist(pubErr) || errors.Is(pubErr, syscall.ENOTEMPTY)) {
 +			subRoot, existFI, checkErr := openVerifiedSubdir(rootHandle, name)
 +			if checkErr != nil {
@@ -34800,9 +35084,22 @@ index e69de29..2796320 100644
 +		lastResp = e.lastResponseIDSHA
 +		lastOut = e.lastOutputSHA
 +	}
++	if e.started <= 0 {
++		return fail(false, ErrUnavailable)
++	}
 +	finished := e.finished
 +	if finished == 0 {
 +		finished = time.Now().UnixNano()
++	}
++	if finished < e.started {
++		if e.tainted {
++			// Tainted receipts preserve durable launch invalidation even across a wall-clock
++			// rollback while keeping finished_ns >= started_ns so startup/reclaim validation
++			// never rejects a producer-written tainted receipt.
++			finished = e.started
++		} else {
++			return fail(false, ErrUnavailable)
++		}
 +	}
 +	sealed := e.sealed && !e.tainted && complete
 +	sealedAt := int64(0)
@@ -34830,6 +35127,9 @@ index e69de29..2796320 100644
 +		ResponseIDSHAs:   respIDs,
 +		LastResponseID:   lastResp,
 +		LastOutputSHA256: lastOut,
++	}
++	if !isValidProducerReviewReceipt(payload, e.launch) {
++		return fail(false, ErrUnavailable)
 +	}
 +	data, err := json.Marshal(payload)
 +	if err != nil {
@@ -34888,7 +35188,7 @@ index e69de29..2796320 100644
 +			_ = sealStageRoot.Close()
 +			if curSFI, lerr := stagingRoot.Lstat(sealDirName); lerr == nil && curSFI.IsDir() {
 +				if cDev, cIno, okC := statDevIno(curSFI); !okC || !hasSSID || (cDev == ssDev && cIno == ssIno) {
-+					_ = stagingRoot.Remove(sealDirName)
++					_ = removeStagingEntryTracked(root, stagingRoot, sealDirName)
 +				}
 +			}
 +		}
@@ -34982,13 +35282,15 @@ index e69de29..2796320 100644
 +		errSync := f.Sync()
 +		errClose := f.Close()
 +		if errWrite != nil || errSync != nil || errClose != nil {
-+			_ = stagingRoot.Remove(tmp)
++			_ = removeStagingEntryTracked(root, stagingRoot, tmp)
 +			return fail(false, ErrUnavailable)
 +		}
++		beforeRenMeta := statRootHandleMeta(stagingRoot)
 +		if err := renameatPinned(stagingDirFD, tmp, launchDirFD, "receipt.json"); err != nil {
-+			_ = stagingRoot.Remove(tmp)
++			_ = removeStagingEntryTracked(root, stagingRoot, tmp)
 +			return fail(false, err)
 +		}
++		noteStagingEntryRemoved(root, stagingRoot, beforeRenMeta, 1)
 +	}
 +	e.lastPersistedSHA = sha256Hex(string(data))
 +	e.markerOnlyInvalidated = false
@@ -35476,7 +35778,7 @@ index e69de29..2796320 100644
 +	c.sealed = true
 +	c.receipt.Complete = true
 +	c.receipt.Finished = now.UnixNano()
-+	if c.receipt.Finished < c.receipt.Started || c.receipt.Finished-c.receipt.Started > int64(Lifetime) {
++	if !isValidProducerPreflightReceipt(c.receipt, c.receipt.Session) {
 +		return nil
 +	}
 +	data, err := json.Marshal(c.receipt)
@@ -35599,7 +35901,7 @@ index e69de29..2796320 100644
 +		return
 +	}
 +	linkErr := linkatPinned(stagingDirFD, tmp, subDirFD, "receipt.json")
-+	_ = stagingRoot.Remove(tmp)
++	_ = removeStagingEntryTracked(rootDir, stagingRoot, tmp)
 +	if linkErr != nil {
 +		return
 +	}
@@ -35607,10 +35909,10 @@ index e69de29..2796320 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..3aa3fc6 100644
+index e69de29..772d461 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,30870 @@
+@@ -0,0 +1,31061 @@
 +package preflightreceipt
 +
 +import (
@@ -66478,6 +66780,197 @@ index e69de29..3aa3fc6 100644
 +		}
 +		if _, serr := os.Stat(extraFile); serr != nil {
 +			t.Fatalf("ValidateConfiguredRoot deleted stray file: %v", serr)
++		}
++	})
++}
++
++func TestR236ClockRollbackInvariantAtomicRootPublishStagingKeyTmpAndO1StagingQuota(t *testing.T) {
++	// 1. Sol R199 P1 #1 + Astra R199 P1: Wall-clock rollback (now < started_ns) MUST NEVER write
++	//    a receipt with finished_ns < started_ns that fails ValidateConfiguredRoot on next start:
++	//    (a) non-tainted initial reserve rejects and rolls back cleanly;
++	//    (b) tainted persist clamps finished_ns = started_ns, writes a valid tainted receipt, and
++	//        ValidateConfiguredRoot PASSES on the resulting root.
++	t.Run("clock-rollback-never-writes-invalid-receipt", func(t *testing.T) {
++		// (a) Non-tainted persist with e.started in the future rejects cleanly and rolls back dir.
++		rootA := filepath.Join(t.TempDir(), "receipts-r236-rollback-reserve")
++		if err := ensurePrivateRoot(rootA); err != nil {
++			t.Fatal(err)
++		}
++		futureNS := time.Now().Add(10 * time.Minute).UnixNano()
++		launchA := "review-e2360001-2222-4333-8444-555555550001"
++		entA := &reviewEntry{
++			directory: filepath.Join(rootA, launchA),
++			launch:    launchA,
++			started:   futureNS,
++		}
++		if err := entA.persistLocked(); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("non-tainted persist with future started_ns = %v, want ErrUnavailable", err)
++		}
++		if _, serr := os.Lstat(filepath.Join(rootA, launchA)); !os.IsNotExist(serr) {
++			t.Fatalf("rollback failed to remove launch dir on clock rollback: %v", serr)
++		}
++		if err := ValidateConfiguredRoot(rootA); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(rootA) after clock-rollback rejection = %v, want nil", err)
++		}
++
++		// (b) Tainted persist with e.started in the future (e.g. first turn saw wall-clock rollback)
++		//     writes finished_ns == started_ns (valid tainted receipt) so restart ValidateConfiguredRoot PASSES.
++		rootB := filepath.Join(t.TempDir(), "receipts-r236-rollback-taint")
++		if err := ensurePrivateRoot(rootB); err != nil {
++			t.Fatal(err)
++		}
++		launchB := "review-e2360001-2222-4333-8444-555555550002"
++		entB := &reviewEntry{
++			directory: filepath.Join(rootB, launchB),
++			launch:    launchB,
++			started:   futureNS,
++			tainted:   true,
++		}
++		if err := entB.persistLocked(); err != nil {
++			t.Fatalf("tainted persist with future started_ns = %v, want nil", err)
++		}
++		rawB, err := os.ReadFile(filepath.Join(rootB, launchB, "receipt.json"))
++		if err != nil {
++			t.Fatalf("read tainted receipt.json: %v", err)
++		}
++		var diskB ReviewReceipt
++		if err := json.Unmarshal(rawB, &diskB); err != nil {
++			t.Fatalf("unmarshal tainted receipt.json: %v", err)
++		}
++		if !diskB.Tainted || diskB.Finished != futureNS || !isValidProducerReviewReceipt(diskB, launchB) {
++			t.Fatalf("tainted clock-rollback receipt invalid: %+v", diskB)
++		}
++		if err := ValidateConfiguredRoot(rootB); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(rootB) after tainted clock rollback = %v, want nil", err)
++		}
++	})
++
++	// 2. Sol R199 P1 #2: ensurePrivateRootAndPinLocked creates new roots via hidden sibling temp dir
++	//    + Fchmod(0700) BEFORE atomic renameatNoReplacePinned into final leaf path (zero 02700 crash
++	//    window under Linux setgid parents, and zero leftover hidden init dirs on success).
++	t.Run("atomic-new-root-publish-under-setgid-parent-leaves-no-init-dir", func(t *testing.T) {
++		sgidParent := filepath.Join(t.TempDir(), "sgid-parent-r236")
++		if err := os.Mkdir(sgidParent, 0700); err != nil {
++			t.Fatal(err)
++		}
++		_ = os.Chmod(sgidParent, 0700|os.ModeSetgid)
++		newRoot := filepath.Join(sgidParent, "receipts")
++		if err := ensurePrivateRoot(newRoot); err != nil {
++			t.Fatalf("ensurePrivateRoot(newRoot) = %v, want nil", err)
++		}
++		fi, err := os.Lstat(newRoot)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if got := fi.Mode() & (os.ModePerm | os.ModeSetuid | os.ModeSetgid | os.ModeSticky); got != 0700 {
++			t.Fatalf("newRoot mode = %#o, want exact 0700", got)
++		}
++		entries, err := os.ReadDir(sgidParent)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if len(entries) != 1 || entries[0].Name() != "receipts" {
++			t.Fatalf("unexpected entries in sgidParent: %v", entries)
++		}
++		if err := ValidateConfiguredRoot(newRoot); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(newRoot) = %v, want nil", err)
++		}
++	})
++
++	// 3. Sol R199 P2 #3 + Astra R199 P2 #2: ValidateConfiguredRoot MUST check .staging/staging-key.tmp
++	//    when .staging exists without .staging-key, rejecting corrupt/non-prefix files while accepting
++	//    exact recoverable truncated prefixes (matching ensureStagingKeyLockedWithBudget).
++	t.Run("startup-validates-staging-key-tmp-when-key-absent", func(t *testing.T) {
++		// (a) Corrupt .staging/staging-key.tmp -> rejected at startup and preserved untouched.
++		rBad := filepath.Join(t.TempDir(), "receipts-r236-bad-key-tmp")
++		if err := ensurePrivateRoot(rBad); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Mkdir(filepath.Join(rBad, ".staging"), 0700); err != nil {
++			t.Fatal(err)
++		}
++		badTmp := filepath.Join(rBad, ".staging", stagingKeyTempName)
++		if err := os.WriteFile(badTmp, []byte("not-a-valid-prefix"), 0600); err != nil {
++			t.Fatal(err)
++		}
++		if err := ValidateConfiguredRoot(rBad); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("ValidateConfiguredRoot(corrupt staging-key.tmp) = %v, want ErrUnavailable", err)
++		}
++		if raw, rerr := os.ReadFile(badTmp); rerr != nil || string(raw) != "not-a-valid-prefix" {
++			t.Fatalf("ValidateConfiguredRoot modified corrupt staging-key.tmp: raw=%q err=%v", string(raw), rerr)
++		}
++
++		// (b) Exact recoverable truncated prefix -> accepted at startup (runtime self-heals it).
++		rOK := filepath.Join(t.TempDir(), "receipts-r236-recoverable-key-tmp")
++		if err := ensurePrivateRoot(rOK); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Mkdir(filepath.Join(rOK, ".staging"), 0700); err != nil {
++			t.Fatal(err)
++		}
++		okTmp := filepath.Join(rOK, ".staging", stagingKeyTempName)
++		if err := os.WriteFile(okTmp, []byte(stagingKeyWirePrefix+"01234567"), 0600); err != nil {
++			t.Fatal(err)
++		}
++		if err := ValidateConfiguredRoot(rOK); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(recoverable staging-key.tmp prefix) = %v, want nil", err)
++		}
++	})
++
++	// 4. Astra R199 P2 #3: O(1) fstat-validated .staging entry counter eliminates per-request
++	//    Readdirnames(513) under qMu across consecutive admissions and seals, and rejects saturated
++	//    .staging with zero remaining budget without any Readdirnames scan.
++	t.Run("o1-staging-quota-counter-no-per-request-readdir", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "receipts-r236-o1-staging")
++		if err := ensurePrivateRoot(root); err != nil {
++			t.Fatal(err)
++		}
++		scansBefore := stagingQuotaFullScans.Load()
++		for i := 0; i < 8; i++ {
++			launch := fmt.Sprintf("review-e2360004-2222-4333-8444-5555555500%02d", i)
++			res, err := ReserveReview(root, launch)
++			if err != nil {
++				t.Fatalf("ReserveReview %d: %v", i, err)
++			}
++			res.Release()
++		}
++		hotScans := stagingQuotaFullScans.Load() - scansBefore
++		if hotScans != 1 {
++			t.Fatalf("8 consecutive warm ReserveReview admissions ran %d full .staging Readdirnames scans, want exactly 1 (initial cold count only)", hotScans)
++		}
++
++		// With saturated .staging and zero remaining budget, createNamedStagingDirWithBudget MUST
++		// reject in O(1) with ZERO additional .staging scans!
++		oldMaxStaging := maxStagingEntries
++		maxStagingEntries = 4
++		defer func() { maxStagingEntries = oldMaxStaging }()
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer stRoot.Close()
++		for i := 0; i < 4; i++ {
++			if err := os.WriteFile(filepath.Join(root, ".staging", fmt.Sprintf("sat-%d", i)), []byte("x"), 0600); err != nil {
++				t.Fatal(err)
++			}
++		}
++		// One external-change refresh populates count=4; subsequent zero-budget calls do ZERO scans.
++		zero1 := 0
++		if _, _, _, serr := createNamedStagingDirWithBudget(lease.dir, stRoot, root, "stage-seal", &zero1); !errors.Is(serr, ErrUnavailable) {
++			t.Fatalf("saturated stage-seal call 1 = %v, want ErrUnavailable", serr)
++		}
++		afterRefresh := stagingQuotaFullScans.Load()
++		zero2 := 0
++		if _, _, _, serr := createNamedStagingDirWithBudget(lease.dir, stRoot, root, "stage-seal", &zero2); !errors.Is(serr, ErrUnavailable) {
++			t.Fatalf("saturated stage-seal call 2 = %v, want ErrUnavailable", serr)
++		}
++		if got := stagingQuotaFullScans.Load() - afterRefresh; got != 0 {
++			t.Fatalf("saturated stage-seal with zero budget ran %d extra .staging Readdirnames scans, want 0", got)
 +		}
 +	})
 +}
