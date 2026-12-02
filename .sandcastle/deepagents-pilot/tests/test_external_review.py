@@ -38,6 +38,12 @@ from pilot1742.github_app import (
 from pilot1742.patch_read import WHOLE_PATCH, FrozenPatch, reads_candidate_patch
 
 
+def _deep_json():
+    # CPython 3.12 的 C JSON 解码器有独立的递归上限。
+    depth = max(sys.getrecursionlimit() + 100, 10_000)
+    return '{"nested":' + "[" * depth + "0" + "]" * depth + "}"
+
+
 class Gateway:
     bot = "newchanlun-deepagents-1742[bot]"
     def __init__(self, env):
@@ -1494,6 +1500,37 @@ def test_deployment_admission_rejects_missing_or_invalid_isolation_contract(lane
         returncode=0, stdout=json.dumps(output)))
     assert lane._deployment_admission(head) is None
 
+
+def test_deep_json_is_rejected_by_identity_and_deployment_admission(lane, monkeypatch, tmp_path):
+    config = tmp_path / "app.json"
+    config.write_text(_deep_json())
+    with pytest.raises(IdentityError, match="无法读取 App 身份配置"):
+        module.load_identity(config, tmp_path / "unused.pem")
+    monkeypatch.setattr(module.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(
+        returncode=0, stdout=_deep_json()))
+    assert lane._deployment_admission("a" * 40) is None
+
+
+@pytest.mark.parametrize("entry", ["session.jsonl", "events.jsonl", "最终消息"])
+def test_deep_json_in_worker_transcript_is_invalid(lane, entry):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    slot = MODELS[0]
+    assert lane.run_review(target, slot, folder).verdict == "PASS"
+    worker = folder / slot
+    if entry == "最终消息":
+        path = worker / "events.jsonl"
+        events = [json.loads(line) for line in path.read_text().splitlines()]
+        final = next(event["item"] for event in reversed(events) if event.get("item", {}).get("type") == "agent_message")
+        final["text"] = _deep_json()
+        path.write_text("".join(json.dumps(event) + "\n" for event in events))
+        assert not module._message_blocks(final["text"])
+    else:
+        (worker / entry).write_text(_deep_json() + "\n")
+    result = lane._validate_worker(target, slot, worker)
+    assert (result.verdict, result.reason) == ("FAILED", "缺日志、解析失败或日志不符")
+    if entry == "events.jsonl":
+        assert lane._reviewer_blocked({"outcome": {}, "target": asdict(target)})
 
 
 def _interrupt_before_aggregation(lane, monkeypatch):

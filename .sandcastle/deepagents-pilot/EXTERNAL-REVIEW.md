@@ -134,6 +134,8 @@ HOST 切换步骤：
 
 以下情况照常双审：当前 head 上已经有过别的 run（对同一 head 再发 attempt 就是要求重新独审）；补丁不同；原结论是 BLOCK、FAILED 或 STALE；本 run 已有任何 worker 状态（双审已经开始，只能恢复双审）；同一补丁的任何其他 run 尚未完结——完结指顶层 outcome 存在，并且所有有派发痕迹的工蜂都有可读回执；outcome 存在本身不算完结，它可能写于另一位 reviewer 仍在运行时（包括在途的显式重审、STALE）；作为沿用来源的 PASS run 也必须已完结；按登记时间从新到旧查同补丁 run，只跳过沿用所得的 PASS，遇到非 PASS 的沿用 run 则停止。第一条真实重审是唯一候选。其状态、合同或证据不符时退回双审，不回退到更早的 PASS；同一补丁的任何 run 里任一 reviewer 留下过 BLOCK 证据——不看整轮结论，逐个读 outcome 的逐位结论、各 worker 的 receipt 结果，以及 events 里的最终消息（receipt 未能消费结果或汇总前中断时 BLOCK 只在这里；能解析成结果对象就按 status 与 summary 首行判定，说明里引用「VERDICT: BLOCK」不算，解析不了才按整段文本匹配），证据读不了（含 `_read` 的权限、属主、符号链接拒绝）按 BLOCK 处理，退回双审，不影响登记；历史 outcome 读不了（JSON 损坏、权限）时不沿用，登记与双审照常；以上判断中，补丁身份算不出的旧 run 一律按同补丁处理（没有 `patch_id` 的旧 run 先按其冻结 SHA 现场重算，`patch_id` 用 plumbing `git diff-tree`，不受本地 diff 配置影响）；policy、模型、提示词或 controller 有变；部署准入不通过，或任一回执的镜像或隔离合同摘要缺失或不符；找不到可重算补丁身份的原 run；原 run 本身就是沿用来的。
 
+原 run 的 `status-success.json` 必须为 `done`，且不能同时有 `pending` 或 `done` 的 `status-failure.json` 或 `status-error.json`。跳过较新的沿用 PASS 前，也检查该 run 的终态 journal。任一检查不通过时，新 head 双审，不使用更早的 PASS。
+
 `patch_id` 是 `merge_base..head` 每个改动路径的路径、前后 mode、前后 blob 清单的 sha256，补丁逐字相同时才相等。不用 `git patch-id`，因为它忽略空白。main 只改了 PR 没碰的文件时 `patch_id` 不变；冲突解决，或 main 也改了 PR 碰过的文件，都会让它变化并触发重审。残余风险：同一补丁放到新 base 上语义可能变（例如 main 改了被调用的函数）。重审时模型会读新 base 上的相关源码，沿用时不读。CI 会在新 head 上重跑；汇总门 `ci-ok` 是 main 的必需检查（#1742 裁定），CI 失败会拦住合入。
 
 退出码：PASS 或离线命令成功为 0，BLOCK/FAILED/STALE 为 1，输入、身份或待对账错误为 2。
@@ -151,7 +153,9 @@ HOST 切换步骤：
 
 等待或回收 checkout 时，优先用 `launch.json` 绑定终态回执。派发身份字段缺失或无效时（例如内容为 `{}`），控制器改用 `process.json` 的非空 `launch_id` 或匹配槽位和冻结目标的 `supervisor.json`。回退时也检查这些记录之间的冲突。若 `launch.json` 中非空的派发身份与回执冲突，则直接拒绝回执。没有记录能绑定派发时，只有未见活动监督才接受原回执来结束等待，不凭该回执回收 checkout。缺少有效的 `launch.json` 仍记 `FAILED`，原回执保留。
 
-控制器先用 `process.json` 核对正整数 PID 和非空 `launch_id`。缺少有效记录时，再用 `supervisor.json` 核对 PID、run、PR、head 和槽位模型。已有的非空派发身份发生冲突时，不用该 PID 确认退出。若无法确认监督已退出，控制器转人工对账，不重派。确认退出且 `receipt.json` 不存在时，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。补记回执保存冻结目标、槽位 `model` 及已核对的 `launch_id`，下次续跑可识别该终态，即使原 PID 已被复用。若已有无效回执，则保留原件，由校验拒绝。
+控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。两份记录都给出有效 PID 时，PID 也必须一致。无冲突时优先使用 `process.json` 的有效记录，否则使用已绑定 run、PR、head 和槽位的 `supervisor.json`。身份冲突或无法确认退出时，转人工对账，不补记回执、不发布 `error`。
+
+确认退出且 `receipt.json` 不存在时，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。补记回执保存冻结目标、槽位 `model` 及已核对的 `launch_id`，下次续跑可识别该终态，即使原 PID 已被复用。回执或审阅日志的 JSON 嵌套过深时，控制器按无效证据处理。确认监督退出后，保留坏回执，整轮记 `FAILED` 并发布 `error`。
 
 以下命令只读本机历史，不联网、不读凭据；其输出不代表当前远端 PR head：
 
@@ -159,7 +163,9 @@ HOST 切换步骤：
 "$VENV/bin/python" -m pilot1742.external_review status --pr <PR号>
 ```
 
-读取 `effects/status-*.json` 时，控制器以非阻塞方式打开文件，只接受常规文件，并核对属主和权限。JSON 的 `state` 只接受 `pending`、`done` 或 `reconciled_not_applied`。遇到无效状态、损坏 JSON、FIFO 或符号链接时，控制器保留原文件，抛出 `EffectPending` 并等待人工对账，不重发。状态写请求结果不明时只读回认领，不自动重发。若终态 journal 记录该状态已发送，`graded_round` 不是 `null` 时必须是 JSON 对象，且其中的 `verdict` 须与 journal 对应的裁决一致。没有发送记录时，不论本地是否有 `publication`，认领本 run 的远端终态前都要核对本地已有的 `state`、有效裁决和 `graded_round.verdict`。当 `verdict` 为 `STALE` 时，有效裁决取 `stale_from_verdict`。冲突时保留原 `outcome.json` 和远端终态，转人工对账。
+控制器通过已校验的 `effects` 目录句柄读取、原子写入或撤销状态 journal。`reconcile` 也通过该句柄列举记录。`effects` 必须是真实目录，归当前用户所有，且组和其他用户均不可写。目录不合格时，控制器抛出 `EffectPending`，不发送状态。
+
+读取 `effects/status-*.json` 时，控制器以非阻塞方式打开文件，只接受常规文件，并核对属主和权限。JSON 的 `state` 只接受 `pending`、`done` 或 `reconciled_not_applied`。遇到无效状态、损坏或嵌套过深的 JSON、FIFO 或符号链接时，控制器保留原文件，抛出 `EffectPending` 并等待人工对账，不重发。状态写请求结果不明时只读回认领，不自动重发。若终态 journal 记录该状态已发送，`graded_round` 不是 `null` 时必须是 JSON 对象，且其中的 `verdict` 须与 journal 对应的裁决一致。没有发送记录时，不论本地是否有 `publication`，认领本 run 的远端终态前都要核对本地已有的 `state`、有效裁决和 `graded_round.verdict`。当 `verdict` 为 `STALE` 时，有效裁决取 `stale_from_verdict`。冲突时保留原 `outcome.json` 和远端终态，转人工对账。
 
 仅当主控已经核实远端未生效，才登记该事实，再原样恢复：
 
@@ -220,7 +226,7 @@ App token 只申请 metadata/read、contents/read、pull_requests/read、statuse
 
 `rate_limited`：限流终态时立即关容器，不等 45 分钟超时。终态指 `turn.failed` 带 `exceeded retry limit, last status: 429`、最后一次重连（`Reconnecting... 5/5 (… 429 …)`，n 等于上限）仍是 429，或非零退出时 stderr 里有同一句。中途的 429 重连（如 `1/5`）只是重试：之后 5 分钟（`RATE_LIMIT_STALL_MS`）内没有任何新事件才按 `rate_limited` 关停，有新事件就继续审。2026-11-09 实测：#1920/#1921/#1935 的 opus 在 `1/5` 之后再无输出、干等到超时；#1942 在 `1/5` 之后又跑了约 190 个事件；#1917 以 `turn.failed` 结束。结论规则不变，只是更早失败。review_sweep 看最近 2 个已完结、真派过模型的 run（按 `outcome.json` 写入时间；STALE 与沿用不算），都有 reviewer 记 `rate_limited` 时，自后一个完结起 30 分钟内不派新审查（`launch`、`resume-review`），每轮记一行 `review-sweep {"action": "rate-limit-backoff", ...}`；发布续跑、追平、合入与撤原生 auto-merge 照常。
 
-`rate_limit_backoff()` 只统计可读的常规 `outcome.json`，并以非阻塞方式读取发现者及核实器的 `receipt.json`。巡检跳过 FIFO、符号链接、损坏 JSON 和其他不可读记录，继续处理其余 PR。
+`rate_limit_backoff()` 只统计可读的常规 `outcome.json`，并以非阻塞方式读取发现者及核实器的 `receipt.json`。巡检跳过 FIFO、符号链接、损坏或嵌套过深的 JSON 和其他不可读记录，继续处理其余 PR。
 
 回执的 `usage` 记 `input_tokens`、`cached_input_tokens`、`output_tokens`、`reasoning_output_tokens`、`commands` 和 `reported`。codex exec 只在整轮结束（`turn.completed`）时报用量，被中途关停的独审 `reported=false`，token 数未知，不是 0。
 

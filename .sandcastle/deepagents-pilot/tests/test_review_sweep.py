@@ -305,6 +305,23 @@ def test_backoff_skips_nonregular_worker_receipts_and_continues_sweep(lane, fifo
     assert [number for number, _, _ in host.spawned] == [1810, 1811]
 
 
+def test_backoff_skips_deep_json_receipt_and_continues_sweep(lane):
+    sweep, host, github = make(lane, run=False, now=lambda: datetime.fromtimestamp(T0, timezone.utc))
+    other = copy.deepcopy(lane.gateway.pr)
+    other["number"] = 1811
+    github.extra_pulls = [other]
+    finished_run(lane, "01", T0 - 600)
+    failed = finished_run(lane, "02", T0 - 300)
+    receipt = failed / MODELS[-1] / "receipt.json"
+    receipt.write_text(_external_review._deep_json())
+
+    assert sweep.rate_limit_backoff() is None
+    actions = sweep.tick()
+    assert acts(actions, 1810) == acts(actions, 1811) == ["launch"]
+    assert [number for number, _, _ in host.spawned] == [1810, 1811]
+    assert receipt.read_text() == _external_review._deep_json()
+
+
 def test_merges_and_withdrawals_continue_during_rate_limit_backoff(lane):
     github = FakeGitHub(lane)
     head = lane.gateway.pr["head"]["sha"]

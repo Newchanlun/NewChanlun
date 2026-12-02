@@ -290,11 +290,12 @@ def _message_blocks(text: str) -> bool:
     说明里引用「VERDICT: BLOCK」不算）；解析不了才退回整段文本匹配（fail closed）。"""
     try:
         value = json.loads(unwrap_json_fence(text))
-    except ValueError:
+    except (ValueError, RecursionError):
         return re.search(r"VERDICT:\s*BLOCK", text) is not None
     if not isinstance(value, dict):
         return re.search(r"VERDICT:\s*BLOCK", text) is not None
-    first = str(value.get("summary", "")).splitlines()[:1]
+    summary = value.get("summary")
+    first = summary.splitlines()[:1] if isinstance(summary, str) else []
     return value.get("status") == "blocked" or first == ["VERDICT: BLOCK"]
 
 
@@ -302,28 +303,79 @@ def _read(path: Path) -> dict:
     if path.parent.resolve() != path.parent.absolute():
         raise IdentityError("宿主回执目录含符号链接")
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(descriptor) as stream:
-        info = os.fstat(stream.fileno())
+    return _read_json_record(descriptor)
+
+
+def _read_json_record(descriptor: int) -> dict:
+    try:
+        info = os.fstat(descriptor)
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
             raise IdentityError("宿主回执文件类型、持有人或权限不符")
-        value = json.load(stream)
+        with os.fdopen(descriptor, closefd=False) as stream:
+            value = json.load(stream)
+    except RecursionError as error:
+        raise ValueError("宿主回执 JSON 嵌套过深") from error
+    finally:
+        os.close(descriptor)
     if not isinstance(value, dict):
         raise IdentityError("宿主回执不是对象")
     return value
 
 
-def _load_journal_record(folder: Path, effect: str) -> dict | None:
-    path = folder / "effects" / f"{effect}.json"
-    if not os.path.lexists(path):
-        return None
+@contextmanager
+def _open_effects_directory(folder: Path, *, create: bool = False) -> Generator[int | None, None, None]:
     try:
-        record = _read(path)
+        resolved = folder.resolve()
+    except (OSError, RuntimeError) as error:
+        raise EffectPending("run 目录含符号链接，须人工对账") from error
+    if resolved != folder.absolute():
+        raise EffectPending("run 目录含符号链接，须人工对账")
+    effects = folder / "effects"
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    message = "effects 目录不能是符号链接、权限不符或非目录，须人工对账"
+    dir_fd = None
+    try:
+        try:
+            try:
+                dir_fd = os.open(effects, flags)
+            except FileNotFoundError:
+                if create:
+                    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    try:
+                        os.mkdir(effects, 0o700)
+                    except FileExistsError:
+                        pass
+                    dir_fd = os.open(effects, flags)
+            if dir_fd is not None:
+                info = os.fstat(dir_fd)
+                if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+                    raise EffectPending(message)
+        except OSError as error:
+            raise EffectPending(message) from error
+        yield dir_fd
+    finally:
+        if dir_fd is not None:
+            os.close(dir_fd)
+
+
+def _load_journal_file(dir_fd: int, effect: str) -> dict | None:
+    try:
+        try:
+            descriptor = os.open(f"{effect}.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
+        except FileNotFoundError:
+            return None
+        record = _read_json_record(descriptor)
         state = record.get("state")
         if not isinstance(state, str) or state not in _JOURNAL_STATES:
             raise ValueError("状态 journal 的 state 无效")
     except (OSError, ValueError, IdentityError) as error:
         raise EffectPending(f"状态 journal 不可读或不是常规文件（{effect}），须人工对账") from error
     return record
+
+
+def _load_journal_record(folder: Path, effect: str) -> dict | None:
+    with _open_effects_directory(folder) as dir_fd:
+        return None if dir_fd is None else _load_journal_file(dir_fd, effect)
 
 
 class _StatusJournal(Journal):
@@ -335,8 +387,42 @@ class _StatusJournal(Journal):
         return _load_journal_record(self.folder.parent, effect)
 
     def _save(self, effect: str, record: dict[str, Any]) -> None:
-        # 复用宿主状态写入，避免 umask 允许组写时生成读回会拒绝的记录。
-        _save(self.path(effect), record)
+        name = f"{effect}.json"
+        tmp = f"{name}.{uuid.uuid4().hex}.tmp"
+        with _open_effects_directory(self.folder.parent, create=True) as dir_fd:
+            assert dir_fd is not None
+            try:
+                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dir_fd)
+                try:
+                    with os.fdopen(fd, "w") as stream:
+                        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                            raise EffectPending("状态 journal 的临时文件不是常规文件，须人工对账")
+                        os.fchmod(stream.fileno(), 0o600)
+                        json.dump(record, stream, ensure_ascii=False, indent=2)
+                        stream.write("\n")
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                    os.replace(tmp, name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+                finally:
+                    try:
+                        os.unlink(tmp, dir_fd=dir_fd)
+                    except FileNotFoundError:
+                        pass
+            except (OSError, ValueError, RecursionError) as error:
+                raise EffectPending(f"无法写入状态 journal（{effect}），须人工对账") from error
+
+    def _restore(self, effect: str, previous: dict[str, Any] | None) -> None:
+        if previous is not None:
+            self._save(effect, previous)
+            return
+        with _open_effects_directory(self.folder.parent) as dir_fd:
+            if dir_fd is not None:
+                try:
+                    os.unlink(f"{effect}.json", dir_fd=dir_fd)
+                except FileNotFoundError:
+                    pass
+                except OSError as error:
+                    raise EffectPending(f"无法撤销状态 journal（{effect}），须人工对账") from error
 
 
 def _read_worker_record(path: Path) -> dict | None:
@@ -393,29 +479,28 @@ def _recorded_supervisor_pid(worker: Path, target: ReviewTarget,
                              launch: dict | None) -> tuple[int | None, dict | None]:
     """返回核对过的监督 PID 和用于绑定补记回执的派发身份。"""
     launch = launch or {}
-    launch_lid = _valid_id(launch.get("launch_id"))
-    launch_model = _valid_id(launch.get("model"))
-    model = _slot_model(worker.name)
-    if launch_model not in (None, model):
-        return None, None
-
     process = _read_worker_record(worker / "process.json") or {}
-    pid, process_lid = process.get("pid"), _valid_id(process.get("launch_id"))
-    if launch_lid is not None and process_lid not in (None, launch_lid):
+    supervisor = _read_worker_record(worker / "supervisor.json") or {}
+    model = _slot_model(worker.name)
+    records = (launch, process, supervisor)
+    if any(_valid_id(record.get("model")) not in (None, model)
+           or any(key in record and record[key] != getattr(target, key) for key in _TARGET_RECEIPT_FIELDS)
+           for record in records):
         return None, None
-    if type(pid) is int and pid > 0 and process_lid is not None:
+    launch_lid, process_lid, supervisor_lid = (_valid_id(record.get("launch_id")) for record in records)
+    if len({lid for lid in (launch_lid, process_lid, supervisor_lid) if lid is not None}) > 1:
+        return None, None
+    pid, supervisor_pid = process.get("pid"), supervisor.get("process_pid")
+    process_pid_valid = type(pid) is int and pid > 0
+    supervisor_pid_valid = type(supervisor_pid) is int and supervisor_pid > 0
+    if process_pid_valid and supervisor_pid_valid and pid != supervisor_pid:
+        return None, None
+    if process_pid_valid and process_lid is not None:
         return pid, {"launch_id": process_lid, "model": model}
-
-    supervisor = _read_worker_record(worker / "supervisor.json")
-    if supervisor is None:
-        return None, None
-    pid, supervisor_lid = supervisor.get("process_pid"), _valid_id(supervisor.get("launch_id"))
-    if (type(pid) is not int or pid <= 0 or supervisor_lid is None
-            or _valid_id(supervisor.get("model")) != model
-            or launch_lid not in (None, supervisor_lid) or process_lid not in (None, supervisor_lid)
-            or any(supervisor.get(key) != getattr(target, key) for key in ("run_id", "pr_number", "head_sha"))):
-        return None, None
-    return pid, {"launch_id": supervisor_lid, "model": model}
+    if (supervisor_pid_valid and supervisor_lid is not None and supervisor.get("model") == model
+            and all(key in supervisor for key in ("run_id", "pr_number", "head_sha"))):
+        return supervisor_pid, {"launch_id": supervisor_lid, "model": model}
+    return None, None
 
 
 @contextmanager
@@ -796,7 +881,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
     except subprocess.CalledProcessError:
         # 来源对象库取不出冻结补丁（如旧 run 的 head 已被 gc）：证不了审查员读过补丁，记 FAILED，不中断流程
         return failed("取不出冻结候选补丁，无法核验审查员是否读取")
-    except (OSError, KeyError, ValueError, TypeError, IndexError, AttributeError, IdentityError):
+    except (OSError, KeyError, ValueError, RecursionError, TypeError, IndexError, AttributeError, IdentityError):
         return failed("缺日志、解析失败或日志不符")
 
 
@@ -1164,7 +1249,7 @@ class ExternalReview:
                             final = str(item.get("text", ""))
                     if final is not None and _message_blocks(final):
                         return True
-            except (OSError, ValueError, AttributeError, IdentityError):
+            except (OSError, ValueError, RecursionError, AttributeError, IdentityError):
                 return True  # 证据读不了（含 _read 的权限、属主、符号链接拒绝）按 BLOCK 处理
         return False
 
@@ -1208,10 +1293,22 @@ class ExternalReview:
             return int(row["target"].get("registered_at_ns", 0))
         for row in sorted(same, key=registered, reverse=True):
             saved, old = row["outcome"], row["target"]
-            if "reused_from" in saved and saved.get("verdict") == "PASS":
+            if saved.get("verdict") != "PASS":
+                return None
+            old_target = ReviewTarget(**old)
+            old_folder = self.state_root / "runs" / old_target.key
+            try:
+                if _sent_terminal_states(old_folder) != ["success"]:
+                    return None
+                success_journal = _load_journal_record(old_folder, "status-success")
+            except EffectPending:
+                return None
+            if success_journal is None or success_journal["state"] != "done":
+                return None
+            if "reused_from" in saved:
                 continue
             if (old["repository_id"] != target.repository_id
-                    or saved.get("verdict") != "PASS" or saved.get("state") != "success"
+                    or saved.get("state") != "success"
                     or "migrated" in saved
                     or (saved.get("publication") or {}).get("state") != "success"
                     or [(r["model"], r["verdict"]) for r in saved.get("reviews", [])]
@@ -1221,8 +1318,6 @@ class ExternalReview:
                     or old.get("review_contract") != target.review_contract
                     or old.get("patch_id") != target.patch_id):
                 return None
-            old_target = ReviewTarget(**old)
-            old_folder = self.state_root / "runs" / old_target.key
             if _worker_dispatched(old_folder / _verifier_slot()):
                 return None
             verified = self._reverify_graded(old_target, old_folder, saved)
@@ -1250,7 +1345,7 @@ class ExternalReview:
             done = subprocess.run([*self.launcher, "--admission-only"], env=env, cwd=SOURCE_REPO, stdin=subprocess.DEVNULL,
                                   capture_output=True, text=True, timeout=300)
             admission = json.loads(done.stdout) if done.returncode == 0 else None
-        except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, IdentityError):
+        except (OSError, subprocess.TimeoutExpired, ValueError, RecursionError, TypeError, IdentityError):
             return None
         if (not isinstance(admission, dict) or admission.get("controller_code_head") != controller
                 or not re.fullmatch(r"sha256:[a-f0-9]{64}", str(admission.get("image_id", "")))):
@@ -1413,7 +1508,7 @@ class ExternalReview:
             launch, receipt = (json.loads(value.decode()) for value in raw.values())
             if not isinstance(launch, dict) or not isinstance(receipt, dict):
                 raise IdentityError("宿主回执不是对象")
-        except (OSError, ValueError, IdentityError):
+        except (OSError, ValueError, RecursionError, IdentityError):
             return ReviewOutcome(model, "FAILED", None, "缺日志、解析失败或日志不符")
         if launch.get("model") != model or (role == "verifier" and (prompt is None or launch.get("prompt") != prompt)):
             return ReviewOutcome(model, "FAILED", None, "模型或核实提示词与本次派发不符")
@@ -1490,8 +1585,8 @@ class ExternalReview:
                     continue
                 launch = _read_worker_record(worker / "launch.json")
                 pid, binding_extra = _recorded_supervisor_pid(worker, target, launch)
-                exited = process is not None and process.returncode is not None
-                if exited or (pid is not None and not any(p == pid and not state.startswith("Z")
+                exited = process is not None and process.returncode is not None and process.pid == pid
+                if pid is not None and (exited or not any(p == pid and not state.startswith("Z")
                                                          for p, _, state, _ in rows)):
                     if not os.path.lexists(receipt):
                         model = _slot_model(slot)
@@ -1950,8 +2045,12 @@ class ExternalReview:
         folder = matches[0].parent
         with _lock(folder):
             journal = _StatusJournal(folder)
-            pending = [p.stem for p in journal.folder.glob("*.json")
-                       if (record := journal.load(p.stem)) is not None and record["state"] == "pending"]
+            with _open_effects_directory(folder) as dir_fd:
+                pending = [] if dir_fd is None else [
+                    name.removesuffix(".json") for name in os.listdir(dir_fd) if name.endswith(".json")
+                    and (record := _load_journal_file(dir_fd, name.removesuffix(".json"))) is not None
+                    and record["state"] == "pending"
+                ]
             if len(pending) != 1:
                 raise EffectPending("没有唯一待对账的状态写")
             return journal.reconcile_not_applied(pending[0], note)
@@ -1969,7 +2068,7 @@ def load_identity(config: Path, private_key: Path) -> AppIdentity:
             raise IdentityError("App 身份配置必须保存在所有 Git 检出之外")
         try:
             values = json.loads(config.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             raise IdentityError("无法读取 App 身份配置") from None
         if not isinstance(values, dict) or set(values) != set(DEFAULT_IDENTITY):
             raise IdentityError("App 身份配置字段必须恰为 " + ", ".join(sorted(DEFAULT_IDENTITY)))

@@ -16,6 +16,7 @@ from conftest import git
 from test_external_review import (
     Gateway,
     _advance_main,
+    _deep_json,
     _interrupt_before_reuse_success,
     _modes,
 )
@@ -81,6 +82,43 @@ def test_nonblocking_findings_take_fast_path(lane, env):
     assert reused["reused_from"]["run_id"] == result["run_id"]
     assert reused["verifier"] is None and reused["graded_round"] == result["graded_round"]
     assert sorted(_launches(lane)) == sorted(review.MODELS)
+
+
+@pytest.mark.parametrize(("reused", "fault"), [
+    (False, "双终态"), (False, "缺 success"), (False, "pending"),
+    (False, "reconciled_not_applied"), (False, "损坏 JSON"), (False, "effects 链接"),
+    (True, "双终态"), (True, "损坏 JSON"),
+])
+def test_reuse_requires_unique_done_success_journal(lane, env, tmp_path, reused, fault):
+    old = lane.review_pr(1810)
+    assert old["publication"]["state"] == "success"
+    if reused:
+        _advance_main(lane, env)
+        original_run = old["run_id"]
+        old = lane.review_pr(1810)
+        assert old["reused_from"]["run_id"] == original_run
+    effects = _run_folder(lane, old) / "effects"
+    path = effects / "status-success.json"
+    assert review.Journal(effects).done("status-success")
+    if fault == "双终态":
+        review._save(effects / "status-failure.json", {"state": "done"})
+    elif fault == "缺 success":
+        path.unlink()
+    elif fault == "损坏 JSON":
+        path.write_text("{")
+    elif fault == "effects 链接":
+        destination = tmp_path / "old-effects"
+        effects.rename(destination)
+        effects.symlink_to(destination, target_is_directory=True)
+    else:
+        review._save(path, {"state": fault})
+    _advance_main(lane, env)
+
+    result = lane.review_pr(1810)
+
+    assert result["publication"]["state"] == "success" and "reused_from" not in result
+    assert [r["verdict"] for r in result["reviews"]] == ["PASS", "PASS"]
+    assert sorted(_launches(lane)) == sorted(review.MODELS * 2)
 
 
 @pytest.mark.parametrize(("judgment", "verdict", "state"), [("不成立", "PASS", "success"), ("成立", "BLOCK", "failure")])
@@ -597,6 +635,51 @@ def test_synthesized_receipt_stays_bound_after_interrupt_and_pid_reuse(lane, mon
     assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
     assert lane.gateway.sent == ["pending", "error"] and _launches(lane) == launches
     assert review._read(path) == receipt
+
+
+@pytest.mark.parametrize("field", ["launch_id", "model", "run_id", "pr_number", "head_sha",
+                                   "base_sha", "merge_base_sha", "controller_code_head", "process_pid"])
+def test_exited_worker_retains_evidence_when_dispatch_identity_conflicts(lane, monkeypatch, field):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    slot = review.MODELS[0]
+    assert lane.run_review(target, slot, folder).verdict == "PASS"
+    worker = folder / slot
+    launch, process, receipt = (worker / f"{name}.json" for name in ("launch", "process", "receipt"))
+    supervisor = {**review._read(launch), "process_pid": review._read(process)["pid"]}
+    supervisor[field] = supervisor[field] + 1 if type(supervisor[field]) is int else "conflicting-identity"
+    review._save(worker / "supervisor.json", supervisor)
+    launch.unlink()
+    receipt.unlink()
+    launches = _launches(lane)
+    monkeypatch.setattr(review, "_ps_rows", lambda: [])
+
+    with pytest.raises(EffectPending, match="监督进程未见终态"):
+        lane.review_pr(1810)
+
+    assert not receipt.exists() and not (folder / "outcome.json").exists()
+    assert lane.gateway.sent == ["pending"] and _launches(lane) == launches
+    assert review._read(worker / "supervisor.json") == supervisor
+
+
+def test_exited_worker_with_deep_json_receipt_finishes_failed_without_overwrite(lane, monkeypatch):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    slot = review.MODELS[0]
+    assert lane.run_review(target, slot, folder).verdict == "PASS"
+    receipt = folder / slot / "receipt.json"
+    original = _deep_json().encode()
+    receipt.write_bytes(original)
+    with pytest.raises(ValueError, match="宿主回执 JSON 嵌套过深"):
+        review._read(receipt)
+    launches = _launches(lane)
+    monkeypatch.setattr(review, "_ps_rows", lambda: [])
+
+    result = lane.review_pr(1810)
+
+    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+    assert receipt.read_bytes() == original
+    assert lane.gateway.sent == ["pending", "error"] and _launches(lane) == launches
 
 
 @pytest.mark.parametrize("variant", [
@@ -1711,7 +1794,7 @@ def test_publisher_can_read_its_own_journal_with_group_write_umask(lane):
     ("发布 pending", "status-pending"),
     ("核对远端终态", "status-success"),
 ])
-@pytest.mark.parametrize("kind", ["FIFO", "符号链接", "悬空符号链接", "损坏 JSON", "无效状态"])
+@pytest.mark.parametrize("kind", ["FIFO", "符号链接", "悬空符号链接", "损坏 JSON", "超深 JSON", "无效状态"])
 def test_status_journal_fails_closed_without_blocking(lane, entry, effect, kind):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
@@ -1725,7 +1808,7 @@ def test_status_journal_fails_closed_without_blocking(lane, entry, effect, kind)
             review._save(other, {"state": "reconciled_not_applied"})
         path.symlink_to(other)
     else:
-        path.write_text("{" if kind == "损坏 JSON" else '{"state":null}')
+        path.write_text({"损坏 JSON": "{", "超深 JSON": _deep_json()}.get(kind, '{"state":null}'))
     before = path.lstat()
 
     publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
@@ -1752,6 +1835,67 @@ def test_status_journal_fails_closed_without_blocking(lane, entry, effect, kind)
     assert list(path.parent.iterdir()) == [path]
     assert lane.gateway.sent == sends
     assert not (folder / "outcome.json").exists() and not (folder.parent / "launches").exists()
+
+
+@pytest.mark.parametrize("kind", ["空目录链接", "有记录的目录链接", "悬空链接", "非目录", "组可写"])
+def test_status_journal_rejects_invalid_effects_directory(lane, tmp_path, kind):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    effects = folder / "effects"
+    destination = tmp_path / "outside-effects"
+    if kind == "非目录":
+        effects.write_text("原件")
+    elif kind == "组可写":
+        effects.mkdir()
+        effects.chmod(0o770)
+    else:
+        if kind != "悬空链接":
+            destination.mkdir(mode=0o700)
+        if kind == "有记录的目录链接":
+            review._save(destination / "status-pending.json", {"state": "pending"})
+        effects.symlink_to(destination, target_is_directory=True)
+    before = {p.name: p.read_bytes() for p in destination.iterdir()} if destination.exists() else None
+    publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    journal = review._StatusJournal(folder)
+    message = "effects 目录不能是符号链接、权限不符或非目录"
+
+    with pytest.raises(EffectPending, match=message):
+        journal.load("status-pending")
+    with pytest.raises(EffectPending, match=message):
+        publisher.publish("pending")
+    with pytest.raises(EffectPending, match=message):
+        journal._save("status-pending", {"state": "done"})
+    with pytest.raises(EffectPending, match=message):
+        journal._restore("status-pending", None)
+    with pytest.raises(EffectPending, match=message):
+        lane.reconcile(target.run_id, "远端未应用")
+
+    after = {p.name: p.read_bytes() for p in destination.iterdir()} if destination.exists() else None
+    assert before == after and not lane.gateway.sent
+
+
+def test_status_journal_replace_stays_in_the_open_effects_directory(lane, tmp_path, monkeypatch):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    effects = folder / "effects"
+    parked = folder / "parked-effects"
+    destination = tmp_path / "outside-effects"
+    baseline = {"state": "reconciled_not_applied"}
+    review._save(destination / "status-pending.json", baseline)
+    replace_file = os.replace
+
+    def swap_before_replace(src, dst, **kwargs):
+        replace_file(effects, parked)
+        effects.symlink_to(destination, target_is_directory=True)
+        replace_file(src, dst, **kwargs)
+
+    monkeypatch.setattr(os, "replace", swap_before_replace)
+    written = {"state": "pending"}
+    review._StatusJournal(folder)._save("status-pending", written)
+
+    assert review._read(parked / "status-pending.json") == written
+    assert list(parked.iterdir()) == [parked / "status-pending.json"]
+    assert review._read(destination / "status-pending.json") == baseline
 
 
 @pytest.mark.parametrize("status", ["success", "error", "pending"])
