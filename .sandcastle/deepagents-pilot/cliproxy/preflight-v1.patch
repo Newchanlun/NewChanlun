@@ -13483,10 +13483,10 @@ index 0000000..599eff2
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..9550f5c 100644
+index e69de29..b5a2d2b 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,22421 @@
+@@ -0,0 +1,22449 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -29729,9 +29729,12 @@ index e69de29..9550f5c 100644
 +		}
 +		_ = subRoot.Close()
 +	}
-+	// When .staging exists without .staging-key, verify read-only that .staging/staging-key.tmp
-+	// (if present) is an exact recoverable prefix accepted by ensureStagingKeyLockedWithBudget;
-+	// otherwise runtime key initialization would fail permanently on every request.
++	// When .staging exists without .staging-key, verify read-only that:
++	// (a) .staging/staging-key.tmp (if present) is an exact recoverable prefix accepted by
++	//     ensureStagingKeyLockedWithBudget; and
++	// (b) .staging is NOT already at/above maxStagingEntries (excluding at most one recoverable
++	//     staging-key.tmp that ensureStagingKeyLockedWithBudget removes before checking quota),
++	//     since runtime cannot sweep .staging without .staging-key.
 +	if hasStaging && !hasStagingKey {
 +		rh, rhErr := openPinnedRootHandle()
 +		if rhErr != nil {
@@ -29741,19 +29744,41 @@ index e69de29..9550f5c 100644
 +		if stErr != nil {
 +			return fmt.Errorf("existing receipt root %q cannot open .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
 +		}
++		hasRecoverableKeyTmp := false
 +		_, lerr := stRoot.Lstat(stagingKeyTempName)
 +		if lerr == nil {
 +			raw, _, _, _, okTmp := readPrivateRegularFileInSubdirAllowEmpty(stRoot, stagingKeyTempName, 1024)
-+			_ = stRoot.Close()
 +			if !okTmp || !isRecoverableStagingKeyTemp(raw) {
++				_ = stRoot.Close()
 +				return fmt.Errorf("existing receipt root %q has unrecoverable .staging/%s while .staging-key is absent; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, stagingKeyTempName, ErrUnavailable)
 +			}
-+		} else {
++			hasRecoverableKeyTmp = true
++		} else if !errors.Is(lerr, os.ErrNotExist) {
 +			_ = stRoot.Close()
-+			if !errors.Is(lerr, os.ErrNotExist) {
-+				return fmt.Errorf("existing receipt root %q cannot inspect .staging/%s; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, stagingKeyTempName, ErrUnavailable)
++			return fmt.Errorf("existing receipt root %q cannot inspect .staging/%s; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, stagingKeyTempName, ErrUnavailable)
++		}
++		if maxStagingEntries > 0 {
++			stDF, derr := stRoot.Open(".")
++			if derr != nil {
++				_ = stRoot.Close()
++				return fmt.Errorf("existing receipt root %q cannot enumerate .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++			}
++			stNames, rerr := stDF.Readdirnames(maxStagingEntries + 2)
++			_ = stDF.Close()
++			if rerr != nil && !errors.Is(rerr, io.EOF) {
++				_ = stRoot.Close()
++				return fmt.Errorf("existing receipt root %q cannot enumerate .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++			}
++			effectiveStCount := len(stNames)
++			if hasRecoverableKeyTmp && effectiveStCount > 0 {
++				effectiveStCount--
++			}
++			if effectiveStCount >= maxStagingEntries {
++				_ = stRoot.Close()
++				return fmt.Errorf("existing receipt root %q has saturated .staging (%d entries) while .staging-key is absent; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, effectiveStCount, ErrUnavailable)
 +			}
 +		}
++		_ = stRoot.Close()
 +	}
 +	return nil
 +}
@@ -29829,7 +29854,7 @@ index e69de29..9550f5c 100644
 +		if terr != nil {
 +			return nil, 0, 0, 0, 0, ErrUnavailable
 +		}
-+		cand := fmt.Sprintf(".%s.init-%d-%d-%s", base, os.Getpid(), tmpSeq.Add(1), tok)
++		cand := fmt.Sprintf(".cliproxy-root-init-%d-%d-%s", os.Getpid(), tmpSeq.Add(1), tok)
 +		mkErr := unix.Mkdirat(int(parentFD.Fd()), cand, 0700)
 +		runtime.KeepAlive(parentFD)
 +		if mkErr != nil {
@@ -30278,25 +30303,28 @@ index e69de29..9550f5c 100644
 +	if removed == 0 {
 +		return ErrUnavailable
 +	}
-+	postMeta := statRootHandleMeta(stagingRoot)
-+	if !postMeta.valid {
-+		return ErrUnavailable
-+	}
-+	if qState.countValid && qState.countMeta == postMeta && !qState.countCap {
-+		if qState.entryCount >= maxStagingEntries {
++	// Always re-verify the locked count and fstat metadata AFTER reacquiring qState.mu so a
++	// concurrent caller that consumed the last freed slot during an unlocked refresh cannot
++	// push .staging past maxStagingEntries.
++	for attempt := 0; attempt < 4; attempt++ {
++		postMeta := statRootHandleMeta(stagingRoot)
++		if !postMeta.valid {
 +			return ErrUnavailable
 +		}
-+		return nil
++		if qState.countValid && qState.countMeta == postMeta {
++			if qState.countCap || qState.entryCount >= maxStagingEntries {
++				return ErrUnavailable
++			}
++			return nil
++		}
++		qState.mu.Unlock()
++		_, _, _, ferr := qState.ensureCountFresh(stagingRoot)
++		qState.mu.Lock()
++		if ferr != nil {
++			return ferr
++		}
 +	}
-+	// Only re-scan outside qState.mu if .staging exceeded the overflow cap (> 4160 entries) or
-+	// changed concurrently; otherwise the exact O(1) counter above already settled.
-+	qState.mu.Unlock()
-+	n2, capped2, _, err2 := qState.ensureCountFresh(stagingRoot)
-+	qState.mu.Lock()
-+	if err2 != nil || capped2 || n2 >= maxStagingEntries {
-+		return ErrUnavailable
-+	}
-+	return nil
++	return ErrUnavailable
 +}
 +
 +func createStagingFileWithGen(rootHandle, stagingRoot *os.Root, root string, gen func() (string, error)) (string, *os.File, func(), error) {
@@ -35909,10 +35937,10 @@ index e69de29..9550f5c 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..772d461 100644
+index e69de29..5232427 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,31061 @@
+@@ -0,0 +1,31203 @@
 +package preflightreceipt
 +
 +import (
@@ -66971,6 +66999,148 @@ index e69de29..772d461 100644
 +		}
 +		if got := stagingQuotaFullScans.Load() - afterRefresh; got != 0 {
 +			t.Fatalf("saturated stage-seal with zero budget ran %d extra .staging Readdirnames scans, want 0", got)
++		}
++	})
++}
++
++func TestR237StagingHardCapConcurrencyLongLeafNameAndSaturatedNoKeyStartup(t *testing.T) {
++	// 1. Sol R200 P2 #1 + Astra R200 P2 #1: Concurrent staging creators racing across a full
++	//    .staging orphan sweep MUST NEVER exceed maxStagingEntries (post-sweep recheck validates
++	//    countValid && countMeta == postMeta inside qState.mu).
++	t.Run("concurrent-staging-sweep-never-exceeds-maxStagingEntries", func(t *testing.T) {
++		oldMaxStaging := maxStagingEntries
++		maxStagingEntries = 4
++		defer func() { maxStagingEntries = oldMaxStaging }()
++
++		root := filepath.Join(t.TempDir(), "receipts-r237-concurrent-staging-cap")
++		if err := ensurePrivateRoot(root); err != nil {
++			t.Fatal(err)
++		}
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer stRoot.Close()
++		key, okKey := readStagingKey(lease.dir)
++		if !okKey {
++			t.Fatal("missing .staging-key")
++		}
++		// Seed 3 permanent foreign files + 1 aged signed orphan file (total 4 == cap, ONLY 1 slot reclaimable).
++		stagingPath := filepath.Join(root, ".staging")
++		for i := 0; i < 3; i++ {
++			if err := os.WriteFile(filepath.Join(stagingPath, fmt.Sprintf("keep-%d", i)), []byte("x"), 0600); err != nil {
++				t.Fatal(err)
++			}
++		}
++		ancient := time.Now().Add(-2 * time.Hour)
++		orphan := signStagingFileName(key, "pending-700-1-abcdef0123456789")
++		orphanRaw := fmt.Sprintf(`{"schema":"cliproxy-preflight-v1","session":"preflight-00000000-0000-4000-8000-000000000237","started_ns":%d,"finished_ns":%d,"complete":true,"routes":["codex:gpt-6.2-sol@chatgpt.com"]}`, ancient.UnixNano(), ancient.UnixNano())
++		if err := os.WriteFile(filepath.Join(stagingPath, orphan), []byte(orphanRaw), 0600); err != nil {
++			t.Fatal(err)
++		}
++		_ = os.Chtimes(filepath.Join(stagingPath, orphan), ancient, ancient)
++
++		// Launch 8 concurrent creators: AT MOST 1 may succeed (bringing count to 4, NEVER 5!).
++		const workers = 8
++		startCh := make(chan struct{})
++		var wg sync.WaitGroup
++		var succeeded atomic.Int32
++		for w := 0; w < workers; w++ {
++			wg.Add(1)
++			go func() {
++				defer wg.Done()
++				<-startCh
++				b := maxReclaimInspectPerCall
++				_, subR, rel, cerr := createNamedStagingDirWithBudget(lease.dir, stRoot, root, "stage-dir", &b)
++				if cerr == nil {
++					succeeded.Add(1)
++					_ = subR.Close()
++					rel()
++				}
++			}()
++		}
++		close(startCh)
++		wg.Wait()
++
++		entries, err := os.ReadDir(stagingPath)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if succeeded.Load() > 1 || len(entries) > maxStagingEntries {
++			t.Fatalf("concurrent staging creators exceeded hard cap: succeeded=%d len(.staging)=%d cap=%d", succeeded.Load(), len(entries), maxStagingEntries)
++		}
++	})
++
++	// 2. Sol R200 P2 #2 + Astra R200 P2 #3: A valid 245-byte receipt root leaf name passes
++	//    ValidateConfiguredRoot AND succeeds on lazy creation via ensurePrivateRoot without ENAMETOOLONG.
++	t.Run("max-length-leaf-name-created-without-enametoolong", func(t *testing.T) {
++		longLeaf := strings.Repeat("r", 245)
++		root := filepath.Join(t.TempDir(), longLeaf)
++		if err := ValidateConfiguredRoot(root); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(245-byte leaf) = %v, want nil", err)
++		}
++		if err := ensurePrivateRoot(root); err != nil {
++			t.Fatalf("ensurePrivateRoot(245-byte leaf) = %v, want nil", err)
++		}
++		if err := ValidateConfiguredRoot(root); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(existing 245-byte leaf) = %v, want nil", err)
++		}
++	})
++
++	// 3. Astra R200 P2 #2: When .staging exists without .staging-key and .staging is already at
++	//    maxStagingEntries (with no recoverable staging-key.tmp freeing a slot), ValidateConfiguredRoot
++	//    MUST fail fast without deleting files; if 1 recoverable staging-key.tmp brings effective
++	//    count below maxStagingEntries, ValidateConfiguredRoot MUST accept it.
++	t.Run("startup-rejects-saturated-staging-without-key", func(t *testing.T) {
++		oldMaxStaging := maxStagingEntries
++		maxStagingEntries = 4
++		defer func() { maxStagingEntries = oldMaxStaging }()
++
++		// (a) 4 foreign files in .staging, no .staging-key -> rejected & files preserved.
++		rSat := filepath.Join(t.TempDir(), "receipts-r237-sat-nokey")
++		if err := ensurePrivateRoot(rSat); err != nil {
++			t.Fatal(err)
++		}
++		stSat := filepath.Join(rSat, ".staging")
++		if err := os.Mkdir(stSat, 0700); err != nil {
++			t.Fatal(err)
++		}
++		for i := 0; i < 4; i++ {
++			if err := os.WriteFile(filepath.Join(stSat, fmt.Sprintf("orphan-%d", i)), []byte("x"), 0600); err != nil {
++				t.Fatal(err)
++			}
++		}
++		if err := ValidateConfiguredRoot(rSat); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("ValidateConfiguredRoot(saturated .staging without .staging-key) = %v, want ErrUnavailable", err)
++		}
++		if ents, err := os.ReadDir(stSat); err != nil || len(ents) != 4 {
++			t.Fatalf("ValidateConfiguredRoot modified saturated .staging: len=%d err=%v", len(ents), err)
++		}
++
++		// (b) 3 foreign files + 1 recoverable staging-key.tmp (effective 3 < 4), no .staging-key -> ACCEPTED!
++		rRec := filepath.Join(t.TempDir(), "receipts-r237-recoverable-slot")
++		if err := ensurePrivateRoot(rRec); err != nil {
++			t.Fatal(err)
++		}
++		stRec := filepath.Join(rRec, ".staging")
++		if err := os.Mkdir(stRec, 0700); err != nil {
++			t.Fatal(err)
++		}
++		for i := 0; i < 3; i++ {
++			if err := os.WriteFile(filepath.Join(stRec, fmt.Sprintf("orphan-%d", i)), []byte("x"), 0600); err != nil {
++				t.Fatal(err)
++			}
++		}
++		if err := os.WriteFile(filepath.Join(stRec, stagingKeyTempName), []byte(stagingKeyWirePrefix+"abcd"), 0600); err != nil {
++			t.Fatal(err)
++		}
++		if err := ValidateConfiguredRoot(rRec); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(3 foreign + 1 recoverable staging-key.tmp) = %v, want nil", err)
 +		}
 +	})
 +}
