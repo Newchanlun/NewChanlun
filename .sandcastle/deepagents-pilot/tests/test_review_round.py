@@ -135,7 +135,11 @@ def test_reuse_requires_unique_done_success_journal(lane, env, tmp_path, reused,
     path = effects / "status-success.json"
     assert review.Journal(effects).done("status-success")
     if fault == "双终态":
-        review._save(effects / "status-failure.json", {"state": "done"})
+        target = review.ReviewTarget(**old["target"])
+        review._save(effects / "status-failure.json", {"state": "done", "result": {
+            **old["publication"], "id": old["publication"]["id"] + 1, "state": "failure",
+            "description": review._status_description(target, "failure"),
+        }})
     elif fault == "缺 success":
         path.unlink()
     elif fault == "损坏 JSON":
@@ -1925,7 +1929,9 @@ def test_revalidation_rejects_conflicting_dispatch_identity(lane, env, monkeypat
         assert not list(folder.glob("outcome.evidence-invalidated-*.json"))
         assert lane.gateway.sent == ["pending"]
     elif entry == "恢复漂移":
-        assert lane.review_pr(1810) == {**saved, "recovery_refused": "重验结果与原记录不一致"}
+        with pytest.raises(EffectPending, match="派发身份冲突"):
+            lane.review_pr(1810)
+        assert review._read(folder / "outcome.json") == saved
         assert lane.gateway.sent == ["pending"]
     else:
         _advance_main(lane, env)
@@ -1936,7 +1942,7 @@ def test_revalidation_rejects_conflicting_dispatch_identity(lane, env, monkeypat
 
 
 @pytest.mark.parametrize("verification", ["不成立", None])
-def test_stale_reverification_rejects_dispatch_conflict_in_verifier(lane, monkeypatch, verification):
+def test_stale_recovery_keeps_dispatch_conflict_in_verifier_for_reconciliation(lane, monkeypatch, verification):
     _put(lane, "fake-supervisor-record", "记录监督身份")
     _important(lane)
     if verification is None:
@@ -1950,7 +1956,9 @@ def test_stale_reverification_rejects_dispatch_conflict_in_verifier(lane, monkey
     review._save(supervisor, {**review._read(supervisor), "launch_id": "另一派发"})
     assert saved["worker_digests"] == lane._worker_digests(folder)
 
-    assert lane.review_pr(1810) == {**saved, "recovery_refused": "重验结果与原记录不一致"}
+    with pytest.raises(EffectPending, match="派发身份冲突"):
+        lane.review_pr(1810)
+    assert review._read(folder / "outcome.json") == saved
     assert lane.gateway.sent == ["pending"]
 
 
@@ -2242,7 +2250,11 @@ def test_sent_terminal_journals_require_manual_reconciliation_without_unambiguou
         path.unlink()
         reason = "缺少 outcome.json"
     else:
-        journal._save("status-failure", {"state": "done"})
+        target = review.ReviewTarget(**published["target"])
+        journal._save("status-failure", {"state": "done", "result": {
+            **published["publication"], "id": published["publication"]["id"] + 1, "state": "failure",
+            "description": review._status_description(target, "failure"),
+        }})
         assert journal.done("status-failure")
         if outcome == "stale-conflict":
             published.pop("publication")
@@ -3115,7 +3127,12 @@ def test_stale_refuses_changed_verifier_evidence(lane, monkeypatch, tamper):
         launch = folder / _VERIFIER / "launch.json"
         review._save(launch, {**review._read(launch), "prompt": "并非本轮候选"})
     elif tamper == "missing":
-        (folder / _VERIFIER / "receipt.json").unlink()
+        worker = folder / _VERIFIER
+        target = review.ReviewTarget(**stale["target"])
+        pids, _ = review._recorded_supervisor_pids(worker, target, review._read(worker / "launch.json"))
+        assert pids  # 回执缺失时，以绑定的 PID 确认监督已退出，再拒绝重验结果。
+        monkeypatch.setattr(review, "_ps_rows", lambda: [])
+        (worker / "receipt.json").unlink()
     elif tamper == "graded":
         stale["graded_round"]["description"] = "与实际裁决不一致"
         review._save(folder / "outcome.json", stale)
@@ -3264,8 +3281,14 @@ def test_stale_refuses_raw_worker_evidence_changes(lane, monkeypatch, tamper):
         path = worker / tamper
         with path.open("ab") as stream:
             stream.write(b"\n")
-    assert lane.review_pr(1810) == {**stale, "recovery_refused": "重验结果与原记录不一致"}
-    assert review._read(folder / "outcome.json") == {**stale, "recovery_refused": "重验结果与原记录不一致"}
+    if tamper == "slot_symlink":
+        with pytest.raises(EffectPending, match="派发身份冲突"):
+            lane.review_pr(1810)
+        assert review._read(folder / "outcome.json") == stale
+    else:
+        refused = {**stale, "recovery_refused": "重验结果与原记录不一致"}
+        assert lane.review_pr(1810) == refused
+        assert review._read(folder / "outcome.json") == refused
     assert lane.gateway.sent == ["pending"] and not list(folder.glob("outcome.stale-*.json"))
 
 

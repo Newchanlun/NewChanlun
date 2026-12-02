@@ -42,11 +42,13 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 巡检先读 `target.json`，按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只读该 run 的 `outcome.json`，再判定完成、续跑审查或补发结论。旧 head 或旧契约的裁决损坏不影响派审。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审；新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。
 
-自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。合入校验先核对各 run 的 `target.json` 归属，再只读取选定 run 的 `outcome.json`；旧 head 的裁决损坏不影响合入，但登记损坏或错放会阻止合入。远端状态须与本地发布记录一致；顶层 PASS 不得与分级裁决矛盾，真实审查中发现者不得为 FAILED，已记录的核实器须为 VERIFIED。最新相关 run 未完结、非 PASS 或证据不可读时，不回退到旧绿灯。
+落后 PR 仍先追平、再审新 head。绑定 App 的 `failure` 或 `error` 只有在描述明确对应同 head 的旧契约登记、且最新当前契约 run 没有已发布终态时，才不挡队首追平。同一描述也对应当前契约、登记损坏或失败来源不明时，不追平。
 
-合入前按 PR 登记锁、head 状态锁的顺序非阻塞取锁；任一锁被占用就记为等待，继续处理其他 PR，下轮再试。两把锁都拿到后，复查在途进程、远端状态和最新登记，再发出合入请求。
+自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。巡检先核对所有 run 的 `target.json` 归属，再只读选定 run 的 `outcome.json`。登记损坏或错放会阻止合入；旧 head 或旧契约的裁决不参与校验。最新 run 未完结、非 PASS 或证据不可读时，不回退到旧绿灯。
 
-发出合入请求前，巡检先持 PR 锁，再取发布者共用的 head 状态锁。它在双锁内复核本机进程表，重读绑定审查 App 的最新 `deepagents/review`，并核对其 ID、SHA、状态和描述与最新相关 run 的 `publication` 一致，才在锁内合入。状态锁已被持有时等待下一轮；复核读取超时记证据不足并停止本轮后续合入和追平。远端绿灯失配且没有在途或排队的新审时，即使本地已记 `done`，该 PR 也让出队首，后面的落后 PR 可以追平。
+真实审查的 PASS 须能从保存的发现者和核实器结论重算，结果与 `graded_round` 完全一致。沿用的 PASS 须有自洽的分级裁决、可解析的来源 run ID、空发现者清单和无核实器结论。
+
+合入前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。巡检在双锁内复查本机进程表和最新登记，重读绑定审查 App 的 `deepagents/review`，核对 ID、SHA、状态和描述与 `publication` 一致后才合入。复核读取超时会停止本轮后续合入和追平。远端绿灯失配且没有在途或排队的新审时，即使本地已记 `done`，该 PR 也让出队首。
 
 kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「我先读 diff」）当成终答，零工具调用就结束回合；PR #1966 上实测带 schema 3/3 零调用，不带 schema、提示词要求只输出 JSON 时 3/3 执行 9–17 条只读命令并给出可解析的结论。名单统一在 `../codex-child.ts` 的 `PROMPT_JSON_MODELS`（`external-review-worker.mts` 保留再导出），包含 `kimi-k3.1-pro` 和 `grok-4.7`。对表内模型，宿主和 Boat 工蜂在提示词末尾追加 `workerOutputInstruction`，独审监督追加 `PROMPT_JSON_INSTRUCTION`；独审回执的 `output_contract` 记 `prompt` 或 `schema`。opus 照旧带 schema。最终消息若整段恰好是一个 ```json（或无语言标注）围栏，先剥掉围栏再解析，TS（`unwrapJsonFence`）与 Python（`unwrap_json_fence`）同一规则；围栏外有其他文字、有多个围栏或 text 不是字符串，仍记 FAILED（fail closed）。
 
@@ -64,7 +66,7 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节` 和 `原本就有`。没有重要发现则直接 `PASS`；有则合并去重，交给 `grok-4.7` 核实，至少一条成立才 `BLOCK`。裁决要求各工蜂的 `container_id`、`session_id` 分别存在且互不相同。容器 ID 比较忽略大小写；一个 ID 是另一个 ID 的前缀时，按同一容器处理。发现者或核实器违反独立性要求时，整轮记 `FAILED` 并发布 `error`。策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
 
-只有未派核实器的双 PASS 才可沿用。控制器先核对同补丁历史的实际目录与目标目录键一致，且仓库和 PR 号相同，否则重新双审，不回退到更早的 PASS。来源的 `outcome.json` 的 `run_id` 和 `target` 须与该目录登记的 `target.json` 一致，再从该目录重算双 PASS，复核容器和 session 的独立性，并核对原始证据与 `worker_digests` 一致。部署准入读取同一 run 目录中绑定冻结目标和模型槽位的回执，核对镜像和隔离合同。
+只有未派核实器的双 PASS 才可沿用。控制器先核对该 PR 的全部登记：仓库、PR 号、实际目录和登记时间都须有效。通过后才按 head 与补丁身份筛选。发现错放登记时重新双审，不回退到更早的 PASS。来源的 `outcome.json` 的 `run_id` 和 `target` 须与该目录登记的 `target.json` 一致，再从该目录重算双 PASS，复核容器和 session 的独立性，并核对原始证据与 `worker_digests` 一致。部署准入读取同一 run 目录中绑定冻结目标和模型槽位的回执，核对镜像和隔离合同。
 
 和两位 `MODELS` 发现者使用同一口径：控制器按 `domain.MODEL_FAMILY` 静态校验配置中请求派发的 `grok-4.7` 与两位发现者异家族。`external-review-worker.mts` 回执不记录代理的实际路由，当前 `review_preflight.py` 只探测两位发现者，尚未覆盖核实器。CLIProxyLocal 的上游路由映射属宿主受信边界，由部署负责人在启用前核实。核实器自动路由预检与代理封签回执留待后续切片（见 [#2280](https://github.com/Newchanlun/NewChanlun/pull/2280)）。
 
@@ -80,11 +82,17 @@ FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍
 
 `outcome.json` 的 `worker_digests` 绑定校验实际读取的 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 原始字节 SHA-256；校验与摘要读取只接受常规文件，并使用 `O_NOFOLLOW | O_NONBLOCK`。正常续跑时，当前策略合同不符则记 `STALE`，不派发新审，也不续发未发送的终态。续发、`STALE` 恢复和跨部署迁移均独立扫描 `status-{success,failure,error}` 三种终态 journal。只有一条为 `pending` 或 `done` 时，控制器只读认领，不覆盖远端状态。有多条发送记录、缺少对应的 `outcome.json`，或分级裁决与 journal 冲突时，转人工对账。
 
-终态 journal 缺失时，`StatusPublisher` 仍查冻结 head 上的 `deepagents/review` 状态。认领时先按状态名、冻结 head 和本 App 的 Bot 账号筛选，再取最新一条。同名状态由其他 App 或普通用户发布时，不会遮蔽本 App 的终态。执行器恢复交付时则用 `latest_status()` 查询全来源的最新同名状态，读到 `failure` 即停止交付。认领终态还须核对本 run 及冻结 base 和 head。状态与描述都匹配时，只读认领，即使 `outcome.json` 没有 `publication`。本地已有 `publication` 时，无论有无终态 journal，都核对状态 ID、SHA、状态和描述；同描述但 ID 不同也不认领。核对在 journal 从 `pending` 更新为 `done` 前完成；不一致时保留原 journal。远端终态不符或读不到对应终态时，保留原 `outcome.json`，不重发，转人工对账。发布状态前，控制器持同 head 的状态锁探查远端。即使本地只有 `target.json`，远端已有本 run 的终态也不写回 `pending`、不接管发布权、不派工。续发、`STALE` 恢复、跨部署迁移和直接发布都拒绝认领或覆盖与本地 `reconciled_not_applied` 冲突的终态，保留对账记录并等人工处理。
+终态 journal 缺失时，`StatusPublisher` 仍查冻结 head 上的 `deepagents/review` 状态。认领时先按状态名、冻结 head 和本 App 的 Bot 账号筛选，再取最新一条。同名状态由其他 App 或普通用户发布时，不会遮蔽本 App 的终态。执行器恢复交付时则用 `latest_status()` 查询全来源的最新同名状态，读到 `failure` 即停止交付。认领终态还须核对本 run 及冻结 base 和 head。
 
-只对未发送或已对账确认未生效的终态重验工蜂证据。跨部署迁移先只读对账，确需重验时才核对发现者派发提示词。重验从已绑定的回执重算裁决，核对 `verdict`、`state`、`graded_round` 和 `worker_digests`；首次汇总证据不符或续发重验不符时降为 `FAILED`、发布 `error` 并省略摘要，恢复重验不符则保留 `STALE`、不补发。
+状态与描述匹配时，控制器可只读认领终态，即使 `outcome.json` 没有 `publication`。有 `done` journal 时，远端 ID、SHA、状态和描述须与 journal 的 `result` 一致；缺少 `result` 或同描述但 ID 不同时，转人工对账。已有 `publication` 时也要核对这四项，包括 journal 缺失时。核对在 journal 从 `pending` 更新为 `done` 前完成。终态失配或读不到对应终态时，保留原 journal 和 `outcome.json`，不重发。
 
-宿主先登记 `launch.json`，再以 `O_NOFOLLOW | O_NONBLOCK` 打开 `supervisor.log`，确认是常规文件后启动监督。未能写入派发记录时不创建监督日志，可用同一 attempt 重跑。打开日志或启动监督失败时，写入绑定本次派发的 `SupervisorNotStarted` 回执，走同一终态校验。已留派发痕迹却无法确认终态时保留现场待对账。收养读到终态回执后仍等监督退出（写回执后可能还在回收 VM 磁盘），再清理 checkout；宿主已确认退出后补记的回执不重复等待。核实器轮询异常时，有可读回执才重验；已派发但没有可读回执时留待收养。清理失败不覆盖已校验的结论。入口只在准备派发发现者时检查一次额度，同轮核实不重复准入。跨轮历史、增量 diff 和四轮收敛留给 Slice 3B；PR 评论与巡检增强留给 Slice 4。
+发布状态前，控制器持同 head 的状态锁探查远端。即使本地只有 `target.json`，远端已有本 run 的终态也不写回 `pending`、不接管发布权、不派工。续发、`STALE` 恢复、跨部署迁移和直接发布都拒绝认领或覆盖与本地 `reconciled_not_applied` 冲突的终态，保留对账记录并等人工处理。
+
+只对未发送或已对账确认未生效的终态重验工蜂证据。`STALE` 恢复和跨部署迁移在重验前先确认已派发的监督退出。监督仍存活、进程表不可读或派发身份冲突时，保留原 `outcome.json`，不补发，转人工对账。跨部署迁移在重验前还会核对发现者的派发提示词。重验从已绑定的回执重算裁决，核对 `verdict`、`state`、`graded_round` 和 `worker_digests`；首次汇总证据不符或续发重验不符时降为 `FAILED`、发布 `error` 并省略摘要，恢复重验不符则保留 `STALE`、不补发。
+
+宿主先登记 `launch.json`，再以 `O_NOFOLLOW | O_NONBLOCK` 打开 `supervisor.log`，确认是常规文件后启动监督。未能写入派发记录时不创建监督日志，可用同一 attempt 重跑。打开日志或启动监督失败时，写入绑定本次派发的 `SupervisorNotStarted` 回执，走同一终态校验。已留派发痕迹却无法确认终态时保留现场待对账。
+
+收养读到终态回执后，控制器等监督退出再清理 checkout。命令行仍匹配本工蜂时继续等 VM 磁盘回收。已登记的 PID 仍活跃、命令行连续 90 秒不匹配，或进程表不可读时，退出等待并转人工对账。宿主确认退出后补记的回执不重复等待。核实器轮询异常时，有可读回执才重验；已派发但没有可读回执时留待收养。清理失败不覆盖已校验的结论。入口只在准备派发发现者时检查一次额度，同轮核实不重复准入。跨轮历史、增量 diff 和四轮收敛留给 Slice 3B；PR 评论与巡检增强留给 Slice 4。
 
 ## 启用前完成部署验收
 

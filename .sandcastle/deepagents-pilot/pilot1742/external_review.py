@@ -97,6 +97,7 @@ IDENTITY_CONFIG = STATE_ROOT / "app-identity.json"
 STATUS_LOCKS = STATE_ROOT / "status-locks"
 CHECKOUT_ROOT = DEFAULT_HOME / "checkouts" / "external-review"
 SPACE_RESERVE = 256 * 1024 * 1024
+ADOPTED_EXIT_GRACE_SECONDS = 90.0
 # #1986：监督把 checkout 经 docker cp 灌进 VM 内的命名卷再只读挂载（不经 virtiofs），卷名与 worker 的 reviewVolumeName 一致。
 REVIEW_VOLUME_PREFIX = "newchanlun-external-review-"
 # worker 给每次 launch 起的卷和容器（辅助、快照、df）都打这个标签，值是 launch_id；reaper 按它回收孤儿。
@@ -1115,9 +1116,13 @@ class StatusPublisher:
                     needs_ownership = False
 
             if record is not None and record["state"] == "done":
+                recorded = record.get("result")
+                if recorded is None:
+                    raise EffectPending("已完成的状态 journal 缺少 result，须人工对账")
                 found = self.probe_published(state, reused_from)
                 if found is None:
                     raise EffectPending("该 run 的状态已被覆盖，不能复用旧 done 或重写")
+                self._check_publication_matches(recorded, found, state, reused_from)
                 self._check_publication_matches(expected_publication, found, state, reused_from)
                 result = found
             else:
@@ -1146,6 +1151,7 @@ class ExternalReview:
     def __init__(self, gateway: RepoGateway | None, *, state_root: Path = STATE_ROOT,
                  checkout_root: Path = CHECKOUT_ROOT, source: Path = SOURCE_REPO,
                  launcher: list[str] | None = None, poll_seconds: float = 1,
+                 adopted_exit_timeout: float = ADOPTED_EXIT_GRACE_SECONDS,
                  docker: Callable[[list[str]], subprocess.CompletedProcess] | None = None,
                  vm_trim: Callable[[Path], dict] | None = None):
         self.gateway, self.state_root, self.checkout_root, self.source = gateway, state_root, checkout_root, source
@@ -1156,6 +1162,7 @@ class ExternalReview:
         self.launcher = launcher or [str(SOURCE_REPO / "node_modules" / ".bin" / "tsx"),
                                      str(SOURCE_REPO / ".sandcastle" / "external-review-worker.mts")]
         self.poll_seconds = poll_seconds
+        self.adopted_exit_timeout = adopted_exit_timeout
         self._stop = threading.Event()
 
     def target(self, number: int, attempt: int) -> ReviewTarget:
@@ -1419,27 +1426,31 @@ class ExternalReview:
         # 本 run 已有任何 worker 状态：双审已经开始，只能恢复双审，不能改走沿用。
         if any((runs / target.key / slot).exists() for slot in (*MODELS, _verifier_slot())):
             return None
-        entries = self._status_entries(target.pr_number)
+        entries = []
+        for scanned_folder, row in self._status_entries(target.pr_number):
+            try:
+                old_target = ReviewTarget(**row["target"])
+            except TypeError:
+                return None
+            if (old_target.repository_id != target.repository_id or old_target.pr_number != target.pr_number
+                    or scanned_folder != runs / old_target.key or type(old_target.registered_at_ns) is not int):
+                return None
+            entries.append((scanned_folder, row, old_target))
         # 当前 head 上已有别的 run，说明这是对同一 head 的再次 attempt，即要求重新独审，不沿用。
-        if any(row["target"].get("head_sha") == target.head_sha and row["target"].get("run_id") != target.run_id
-               for _, row in entries):
+        if any(old.head_sha == target.head_sha and old.run_id != target.run_id for _, _, old in entries):
             return None
-        # 同补丁历史（含补丁身份算不出的记录）必须归属本 PR，且从实际扫描到的目录读取证据。
+        # 全部登记归属核对完再筛补丁；身份算不出的补丁也计入同补丁历史。
         same = []
-        for scanned_folder, row in entries:
+        for scanned_folder, row, old_target in entries:
             if self._patch_of(row["target"]) not in (target.patch_id, None):
                 continue
-            old_target = ReviewTarget(**row["target"])
-            if (old_target.repository_id != target.repository_id or old_target.pr_number != target.pr_number
-                    or scanned_folder != runs / old_target.key):
-                return None
             if old_target.run_id == target.run_id:
                 continue
             if not self._settled(row, folder=scanned_folder) or self._reviewer_blocked(row, folder=scanned_folder):
                 return None
             same.append((scanned_folder, row, old_target))
         # 最新真实重审是唯一候选。它的证据失效后不回退到更早的 PASS。
-        for old_folder, row, old_target in sorted(same, key=lambda entry: int(entry[2].registered_at_ns), reverse=True):
+        for old_folder, row, old_target in sorted(same, key=lambda entry: entry[2].registered_at_ns, reverse=True):
             saved = row["outcome"]
             if saved.get("verdict") != "PASS" or not _matches_registered_outcome(old_folder, old_target, saved):
                 return None
@@ -1824,15 +1835,27 @@ class ExternalReview:
         if (record is not None and record.get("status") == "failed"
                 and record.get("failure_reason") == "SupervisorExitedWithoutReceipt"):
             return  # 宿主补记前已确认退出，不等后来复用相同 PID 的进程。
+        unmatched_since = None
         while not self._stop.is_set():
-            rows = _ps_rows()
+            try:
+                rows = _ps_rows()
+            except (OSError, subprocess.CalledProcessError, ValueError) as error:
+                raise EffectPending("无法核查监督进程表，须人工对账") from error
             launch = _read_worker_record(worker / "launch.json")
             pids, _ = _recorded_supervisor_pids(worker, target, launch)
             if pids is None:
                 raise EffectPending("监督派发身份冲突，须人工对账")
             live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
-            if not supervisor_alive(worker, rows) and not live_pids.intersection(pids):
+            if supervisor_alive(worker, rows):
+                unmatched_since = None
+            elif not live_pids.intersection(pids):
                 return
+            else:
+                now = time.monotonic()
+                if unmatched_since is None:
+                    unmatched_since = now
+                if now - unmatched_since >= self.adopted_exit_timeout:
+                    raise EffectPending("记录的监督 PID 仍存活但命令行不再匹配本工蜂，可能发生 PID 复用，须人工对账")
             time.sleep(self.poll_seconds)
         raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
 
@@ -2172,8 +2195,6 @@ class ExternalReview:
             result.pop("recovery_refused", None)
             _save(folder / "outcome.json", result)
             return result
-        if before_reverify is not None:
-            before_reverify()
         state = saved.get("state")
         expected = saved.get("stale_from_verdict")
         if expected is None:
@@ -2182,6 +2203,10 @@ class ExternalReview:
                                                and target.policy_version == POLICY)
         if target.policy_version == POLICY and not graded:
             return refuse("分级审查合同不符，无法重验")
+        if self._dispatched_unfinished(folder, target=target, ignore_missing_receipt=self._reviewers(folder)):
+            raise EffectPending("仍有已派发工蜂未确认终态或派发身份冲突，须人工对账")
+        if before_reverify is not None:
+            before_reverify()
         if graded:
             verified = self._reverify_graded(target, folder, saved)
             if verified is None or verified[:2] != (expected, state):

@@ -137,7 +137,16 @@ def published_pass(lane, pr=None, github=None):
     review._save(folder / "target.json", asdict(target))
     review._save(folder / "outcome.json", {"run_id": target.run_id, "target": asdict(target),
                                            "verdict": "PASS", "state": "success", "publication": publication,
-                                           "graded_round": {"verdict": "PASS"}, "reviews": []})
+                                           "graded_round": {
+                                               "verdict": "PASS", "description": "无核实成立的重要发现",
+                                               "confirmed_important": [], "non_blocking": [], "verified": {},
+                                           },
+                                           "reviews": [
+                                               {"model": model, "verdict": "PASS", "session_id": f"session-{i}",
+                                                "reason": "VERDICT: PASS", "findings": [], "container_id": f"cid-{i}"}
+                                               for i, model in enumerate(MODELS)
+                                           ],
+                                           "verifier": None})
     if github is not None:
         github.review_statuses[target.head_sha] = dict(publication)
     return target
@@ -442,6 +451,86 @@ def test_merge_rejects_inconsistent_pass(lane, field, value):
     green(github, head)
     assert not sweep._current_contract_passed(target.pr_number, head, github.review_status(head, 5664795))
     assert acts(sweep.tick()) == ["done", "waiting"] and not github.calls
+
+
+@pytest.mark.parametrize("fault", ["裁决缺失", "发现者清单缺失", "发现者清单为空", "有确认成立的重要发现",
+                                  "无核实器", "核实成立", "分级细节不符", "沿用带发现者", "沿用带核实器"])
+def test_merge_rejects_pass_without_matching_round_evidence(lane, fault):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    head = target.head_sha
+    path = lane.state_root / "runs" / target.key / "outcome.json"
+    outcome = review._read(path)
+    if fault == "裁决缺失":
+        del outcome["graded_round"]
+    elif fault == "发现者清单缺失":
+        del outcome["reviews"]
+    elif fault == "发现者清单为空":
+        outcome["reviews"] = []
+    elif fault.startswith("沿用"):
+        source_id = str(uuid.uuid4())
+        outcome["reused_from"] = {"run_id": source_id}
+        status = outcome["publication"]
+        status["description"] = review._status_description(target, "success", source_id)
+        github.review_statuses[head] = dict(status)
+        if fault == "沿用带核实器":
+            outcome.update(reviews=[], verifier={})
+    else:
+        row = outcome["reviews"][0]
+        row["findings"] = [json.dumps({"severity": "重要" if fault != "分级细节不符" else "细节",
+                                      "location": "changed-0:1", "category": "正确性", "scenario": "状态不一致"})]
+        if fault != "分级细节不符":
+            row["verdict"] = "BLOCK"
+        if fault in ("有确认成立的重要发现", "核实成立"):
+            outcome["verifier"] = {"model": review.VERIFIER_MODEL, "verdict": "VERIFIED", "session_id": "verify",
+                                   "reason": "VERDICT: VERIFIED", "container_id": "verify-cid",
+                                   "findings": [json.dumps({"finding_id": "F1", "status": "成立", "evidence": "源码核对"})]}
+        if fault == "有确认成立的重要发现":
+            _, _, decision, _ = review._adjudicate_round(
+                [review.ReviewOutcome(**record) for record in outcome["reviews"]],
+                review.ReviewOutcome(**outcome["verifier"]),
+            )
+            assert decision is not None and decision.verdict == "BLOCK"
+            forged_pass = review.serialize_graded_round(decision)
+            forged_pass.update(verdict="PASS", description=outcome["graded_round"]["description"])
+            outcome["graded_round"] = forged_pass
+            # 保存的发现者结论可重算为 PASS，只有分级裁决声称重要发现成立。
+            outcome["verifier"] = None
+            row.update(verdict="PASS", findings=[])
+    review._save(path, outcome)
+    green(github, head)
+    assert not sweep._current_contract_passed(target.pr_number, head, github.review_status(head, 5664795))
+    assert acts(sweep.tick()) == ["done", "waiting"] and not github.calls
+
+
+@pytest.mark.parametrize("field", ["model", "verdict", "session_id", "reason", "findings", "container_id"])
+@pytest.mark.parametrize("bad", ["缺字段", "类型错误"])
+def test_merge_rejects_malformed_saved_finder(lane, field, bad):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    path = lane.state_root / "runs" / target.key / "outcome.json"
+    outcome = review._read(path)
+    row = outcome["reviews"][0]
+    if bad == "缺字段":
+        del row[field]
+    else:
+        row[field] = [1] if field == "findings" else 1
+    review._save(path, outcome)
+    assert not sweep._current_contract_passed(target.pr_number, target.head_sha,
+                                              github.review_status(target.head_sha, 5664795))
+
+
+def test_merge_accepts_pass_after_verifier_rejects_important_findings(lane):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    _external_review._modes(lane, **{MODELS[0]: "BLOCK"})
+    (lane.state_root / "runs" / "fake-verify").write_text(json.dumps("不成立"))
+    result = lane.review_pr(1810)
+    assert result["verifier"]["verdict"] == "VERIFIED"
+    assert result["graded_round"]["verified"]["F1"]["status"] == "不成立"
+    head = lane.gateway.pr["head"]["sha"]
+    green(github, head)
+    assert acts(sweep.tick()) == ["done", "merged"]
+    assert github.calls == [("merge", 1810, head)]
 
 
 @pytest.mark.parametrize("fault", ["旧裁决损坏", "旧登记损坏", "旧登记错放"])
@@ -773,7 +862,9 @@ def test_merges_and_withdrawals_continue_during_rate_limit_backoff(lane):
     sweep, host, _ = make(lane, run=False, github=github, auto_merge=True,
                           now=lambda: datetime.fromtimestamp(T0, timezone.utc))
     green(github, head)
-    published_pass(lane, github=github)
+    target = published_pass(lane, github=github)
+    outcome = lane.state_root / "runs" / target.key / "outcome.json"
+    os.utime(outcome, (T0 - 900, T0 - 900))  # 已通过的审查早于两轮限流。
     finished_run(lane, "01", T0 - 600)
     finished_run(lane, "02", T0 - 300)
     actions = sweep.tick()
@@ -974,6 +1065,49 @@ def test_behind_pr_with_failed_or_inflight_review_is_not_caught_up(lane):
     github.checks_by_head[lane.gateway.pr["head"]["sha"]] = {"deepagents/review": "failure"}
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     assert "behind-waiting" in acts(sweep.tick()) and github.calls == []
+
+
+@pytest.mark.parametrize("state", ["failure", "error"])
+@pytest.mark.parametrize("case", ["旧契约", "当前契约", "无登记", "旧登记损坏", "旧登记时间非法",
+                                 "同名当前契约", "已有当前终态", "当前裁决不可读"])
+def test_behind_pr_only_ignores_failure_bound_to_old_contract(lane, state, case):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    pr = lane.gateway.pr
+    number, head = pr["number"], pr["head"]["sha"]
+    target = lane.target(number, 1)
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "target.json"
+    if case != "当前契约":
+        target = replace(target, review_contract="旧审查契约")
+        review._save(path, asdict(target))
+        (folder / "outcome.json").write_text("{")  # 旧契约裁决不参与判断。
+    if case == "无登记":
+        (folder / "outcome.json").unlink()
+        path.unlink()
+    elif case == "旧登记损坏":
+        folder.rename(folder.with_name(f"{folder.name}-错放"))
+    elif case == "旧登记时间非法":
+        review._save(path, {**asdict(target), "registered_at_ns": True})
+    elif case in ("同名当前契约", "已有当前终态", "当前裁决不可读"):
+        current = lane.target(number, 2)
+        current_folder = lane.state_root / "runs" / current.key
+        if case == "同名当前契约":
+            review._save(current_folder / "target.json", {**asdict(current), "run_id": target.run_id})
+        elif case == "已有当前终态":
+            review._save(current_folder / "outcome.json", {"verdict": "FAILED", "publication": {"state": "error"}})
+        else:
+            (current_folder / "outcome.json").write_text("{")
+    github.states[number] = {"mergeable_state": "behind"}
+    github.checks_by_head[head] = {"deepagents/review": "failure"}
+    github.review_statuses[head] = {"id": 1001, "sha": head, "state": state,
+                                   "description": review._status_description(target, state)}
+    if case == "旧契约":
+        assert sweep.decide(pr, set(), 0, True) == ("behind-awaiting-update", None)
+    actions = sweep.merge_actions([pr], {number: github.pr(number)},
+                                  review_actions={number: "behind-awaiting-update"})
+    assert acts(actions) == (["update-branch"] if case == "旧契约" else ["behind-waiting"])
+    assert github.calls == ([("update", number, head)] if case == "旧契约" else [])
+    assert not host.spawned
 
 
 def test_sweep_carries_no_app_identity_and_uses_shared_repo():

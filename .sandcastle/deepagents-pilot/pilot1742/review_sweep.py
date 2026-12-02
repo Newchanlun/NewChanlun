@@ -61,7 +61,7 @@ app.id），DevSkim 不是必需检查，只认 GitHub Actions（GATED_APP_IDS�
 撤销本身也超时就停下、下轮再撤。写本身超时记 write-unknown，余下的写不做。本轮中止前已做的动作随异常带出，照常写日志。补对象的 fetch 另有 FETCH_TIMEOUT_SECONDS，
 一轮里失败一次后其余 PR 不再 fetch。
 追平只给队首（CI 节流：同一时刻只让一个 PR 占一整轮 CI）。队首是按 PR 号排第一个仍可能合入的 PR；冲突（dirty）、本 head
-已有失败的独审结论、审查卡在要操作员处理的状态（STUCK_REVIEW）、不落后却有合入检查失败、或不落后且三项检查全绿
+已有失败的独审结论（已证实只属旧契约的除外）、审查卡在要操作员处理的状态（STUCK_REVIEW）、不落后却有合入检查失败、或不落后且三项检查全绿
 却仍不可合入（mergeable_state 停在 blocked/unknown 等，例如 main 另有未满足的保护规则）的 PR 不占队首。远端检查全绿
 但当前审查契约未通过，且没有在途或排队的新审时，也让出队首。队首落后、且本地没有它的在途审查（活进程或本轮刚派出）
 时追平，用 expected_head_sha 绑定 head（服务端 422 拒绝不符）；队首不落后（在等审查或 CI）时，其他落后的 PR 一律不追平。
@@ -94,12 +94,16 @@ from .external_review import (
     STATE_ROOT,
     EffectPending,
     ExternalReview,
+    ReviewOutcome,
+    ReviewTarget,
     _git,
     _read_worker_record,
+    _status_binding,
     _status_description,
     git_environment,
     head_status,
 )
+from .review_round import normalize_graded_round, serialize_graded_round
 from .run import _ps_rows
 from .workunit import REPO
 
@@ -337,6 +341,19 @@ def reviewing(rows: Rows) -> set[int]:
 def _matches_current_contract(target: dict[str, Any]) -> bool:
     return (target.get("policy_version") == _external_review.POLICY
             and target.get("review_contract") == _external_review.REVIEW_CONTRACT)
+
+
+def _saved_review_outcome(raw: Any) -> ReviewOutcome:
+    """还原单个已保存的工蜂结论，不以默认值掩盖缺失字段。"""
+    if not isinstance(raw, dict):
+        raise ValueError("工蜂结论必须是对象")
+    model, verdict, reason = raw["model"], raw["verdict"], raw["reason"]
+    session, container, findings = raw["session_id"], raw["container_id"], raw["findings"]
+    if (not all(isinstance(value, str) for value in (model, verdict, reason))
+            or any(value is not None and not isinstance(value, str) for value in (session, container))
+            or not isinstance(findings, list) or any(not isinstance(finding, str) for finding in findings)):
+        raise ValueError("工蜂结论字段类型不符")
+    return ReviewOutcome(model, verdict, session, reason, tuple(findings), container)
 
 
 class Sweep:
@@ -606,42 +623,59 @@ class Sweep:
                                        "本地也缺对象") from None
         return sorted(p for p in raw.decode().split("\0") if p)
 
+    def _registered_head_runs(self, number: int, head: str) -> list[tuple[Path, ReviewTarget]]:
+        self.lane._check_run_registrations(number)
+        runs = self.lane.state_root / "runs"
+        entries = []
+        for path in sorted(runs.glob(f"r*-p{number}-*/target.json")):
+            target = ReviewTarget(**_external_review._read(path))
+            if (target.repository_id != _external_review.REPOSITORY_ID or target.pr_number != number
+                    or path.parent != runs / target.key or type(target.registered_at_ns) is not int):
+                raise ValueError("run 登记与目录不符或登记时间无效")
+            if target.head_sha == head:
+                entries.append((path.parent, target))
+        return entries
+
+    @staticmethod
+    def _latest_current_run(entries: list[tuple[Path, ReviewTarget]]) -> tuple[Path, ReviewTarget, dict | None] | None:
+        latest = max((entry for entry in entries if _external_review._graded_contract(entry[1])),
+                     key=lambda entry: entry[1].registered_at_ns, default=None)
+        if latest is None:
+            return None
+        folder, target = latest
+        path = folder / "outcome.json"
+        return folder, target, _external_review._read(path) if os.path.lexists(path) else None
+
     def _current_contract_passed(self, number: int, head: str, remote_status: dict[str, Any] | None) -> bool:
         """最新登记的当前契约 run 必须有与远端一致的已发布 PASS；未完结或证据不可读时不回退。"""
         try:
-            self.lane._check_run_registrations(number)
-            runs = self.lane.state_root / "runs"
-            candidates = []
-            for path in sorted(runs.glob(f"r*-p{number}-*/target.json")):
-                target = _external_review.ReviewTarget(**_external_review._read(path))
-                if (target.repository_id != _external_review.REPOSITORY_ID or target.pr_number != number
-                        or path.parent != runs / target.key
-                        or type(target.registered_at_ns) is not int):
-                    return False
-                if target.head_sha == head and _external_review._graded_contract(target):
-                    candidates.append((path.parent, target))
-            if not candidates:
+            latest = self._latest_current_run(self._registered_head_runs(number, head))
+            if latest is None:
                 return False
-            folder, target = max(candidates, key=lambda entry: entry[1].registered_at_ns)
-            outcome_path = folder / "outcome.json"
-            outcome = _external_review._read(outcome_path) if os.path.lexists(outcome_path) else None
+            folder, target, outcome = latest
             if outcome is None or outcome.get("verdict") != "PASS" or outcome.get("state") != "success":
                 return False
-            _external_review.StatusPublisher._check_outcome_matches_terminal(outcome, "success")
-            if "graded_round" in outcome and outcome["graded_round"] is None:
+            graded_round = outcome.get("graded_round")
+            if not isinstance(graded_round, dict):
                 return False
+            normalize_graded_round(graded_round, "PASS")
             reused_from = None
             if "reused_from" in outcome:
                 reused = outcome["reused_from"]
-                if not isinstance(reused, dict) or not isinstance(source_id := reused.get("run_id"), str):
+                if (outcome.get("reviews") != [] or outcome.get("verifier") is not None
+                        or not isinstance(reused, dict) or not isinstance(source_id := reused.get("run_id"), str)):
                     return False
                 reused_from = parse_run_id(source_id)
             else:
-                reviews, verifier = outcome.get("reviews", []), outcome.get("verifier")
-                if not isinstance(reviews, list) or any(
-                        not isinstance(row, dict) or row.get("verdict") == "FAILED" for row in reviews):
+                reviews, verifier = outcome["reviews"], outcome.get("verifier")
+                if not isinstance(reviews, list):
                     return False
-                if verifier is not None and (not isinstance(verifier, dict) or verifier.get("verdict") != "VERIFIED"):
+                verdict, state, decision, failure = _external_review._adjudicate_round(
+                    [_saved_review_outcome(row) for row in reviews],
+                    None if verifier is None else _saved_review_outcome(verifier),
+                )
+                if (verdict != "PASS" or state != "success" or decision is None or failure is not None
+                        or serialize_graded_round(decision) != graded_round):
                     return False
             expected_desc = _status_description(target, "success", reused_from)
             pub = outcome.get("publication")
@@ -652,6 +686,24 @@ class Sweep:
                     and remote_status["id"] == pub["id"] and remote_status.get("sha", head) == head
                     and remote_status.get("state") == "success" and remote_status.get("description") == expected_desc
                     and _external_review._matches_registered_outcome(folder, target, outcome))
+        except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+            return False
+
+    def _is_old_contract_failure(self, number: int, head: str, remote_status: dict[str, Any] | None) -> bool:
+        """仅免除能绑定旧契约登记的本 head 失败；当前契约的已发布终态优先。"""
+        try:
+            entries = self._registered_head_runs(number, head)
+            if (not isinstance(remote_status, dict) or remote_status.get("sha", head) != head
+                    or remote_status.get("state") not in ("failure", "error")
+                    or not isinstance(desc := remote_status.get("description"), str)):
+                return False
+            latest = self._latest_current_run(entries)
+            if latest is not None and (outcome := latest[2]) is not None:
+                if outcome.get("verdict") != "STALE" and "publication" in outcome:
+                    return False
+            matches = [target for _, target in entries if (prefix := _status_binding(target)) == desc
+                       or desc.startswith(prefix + " ")]
+            return bool(matches) and not any(_external_review._graded_contract(target) for target in matches)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return False
 
@@ -695,10 +747,14 @@ class Sweep:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的检查失败：{type(error).__name__}: {error}") from None
         review = checks.get("deepagents/review")
         behind = state["mergeable_state"] == "behind"
+        app_id = (bindings or {}).get(CONTEXT)
+        old_contract_failure = (behind and review == "failure" and app_id is not None
+                                and self._is_old_contract_failure(number, head, self._read_review_status(head, app_id)))
         all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS)
-        # 本 head 已发布失败结论（BLOCK/error）时追平只会换来注定被拦的重审；落后时其余检查失败可能是旧 base 造成的，
-        # 追平给一次新 CI；不落后时检查失败要作者处理；不落后、三项全绿却不可合入（blocked/unknown 等）的也不占队首。
-        candidate = (review != "failure" and state["mergeable_state"] != "dirty" and review_action not in STUCK_REVIEW
+        # 落后时，已证实只属旧契约的审查失败不挡追平重审；其余检查失败可能源于旧 base，追平给一次新 CI。
+        # 不落后时，检查失败或三项全绿仍不可合入的 PR 让出队首。
+        candidate = ((review != "failure" or old_contract_failure)
+                     and state["mergeable_state"] != "dirty" and review_action not in STUCK_REVIEW
                      and (behind or not any(checks.get(name) == "failure" for name in MERGE_CHECKS))
                      and (behind or not all_green or state["mergeable_state"] in ("clean", "unstable")))
         is_head = candidate and head_free
@@ -707,7 +763,6 @@ class Sweep:
                 return {"action": "update-branch"}, True, "update"
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                     "queue_head": is_head}, candidate, None
-        app_id = (bindings or {}).get(CONTEXT)
         merge_ready = gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green
         if merge_ready and not reviewing_now and app_id is not None:
             remote_status = self._read_review_status(head, app_id)

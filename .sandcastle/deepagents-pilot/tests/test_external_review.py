@@ -1706,6 +1706,32 @@ def test_missing_target_cannot_hide_later_block_from_reuse(lane, env):
     assert [r["model"] for r in result["reviews"] if r["verdict"] == "PASS"] == list(MODELS)
 
 
+@pytest.mark.parametrize("fault", ["错放另一补丁登记", "另一补丁登记时间非法"])
+def test_unrelated_patch_registration_cannot_hide_a_later_block(lane, env, fault):
+    first = lane.review_pr(1810)
+    assert first["verdict"] == "PASS"
+    _modes(lane, **{model: "BLOCK" for model in MODELS})
+    blocked = lane.review_pr(1810, 2)
+    original = ReviewTarget(**blocked["target"])
+    assert blocked["verdict"] == "BLOCK" and original.patch_id == first["target"]["patch_id"]
+    folder = lane.state_root / "runs" / original.key
+    unrelated = {**blocked["target"], "patch_id": f"sha256:{'f' * 64}"}
+    if fault == "错放另一补丁登记":
+        unrelated["head_sha"] = "f" * 40
+    else:
+        unrelated["registered_at_ns"] = True
+    module._save(folder / "target.json", unrelated)
+    _clear_modes(lane)
+    _advance_main(lane, env)
+
+    target = lane.target(1810, 1)
+    assert target.patch_id == original.patch_id and target.head_sha != original.head_sha
+    assert not target.reuse_planned and lane.reusable(target) is None
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS" and "reused_from" not in result
+    assert [r["model"] for r in result["reviews"]] == list(MODELS)
+
+
 @pytest.mark.parametrize("entry", ["仅有锁文件", "登记为悬空链接", "run 为空目录的链接"])
 def test_reuse_checks_unregistered_run_directories(lane, env, entry):
     first = lane.review_pr(1810)
@@ -2061,8 +2087,117 @@ def _legacy_auth_stale(lane):
     return folder
 
 
-def test_legacy_auth_stale_is_recovered_by_same_attempt_without_rerunning_models(lane):
+@pytest.mark.parametrize("recovery", ["同部署", "跨部署", "旧策略"])
+@pytest.mark.parametrize("fault", ["记录的监督存活", "命令行匹配", "进程表不可读", "监督身份冲突"])
+def test_unpublished_stale_requires_supervisor_exit(lane, monkeypatch, recovery, fault):
+    if recovery == "旧策略":
+        _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY)
     folder = _legacy_auth_stale(lane)
+    path = folder / "outcome.json"
+    before, sent = path.read_bytes(), list(lane.gateway.sent)
+    target = ReviewTarget(**module._read(folder / "target.json"))
+    worker = folder / module.MODELS[0]
+    receipt = module._read(worker / "receipt.json")
+    if fault in ("记录的监督存活", "监督身份冲突"):
+        supervisor = {**receipt, "process_pid": 4200}
+        if fault == "监督身份冲突":
+            supervisor["launch_id"] = "另一派发"
+        module._save(worker / "supervisor.json", supervisor)
+    if recovery == "跨部署":
+        git(lane.source, "commit", "--allow-empty", "-qm", "部署新控制器")
+
+    def rows():
+        if fault == "进程表不可读":
+            raise OSError("进程表不可读")
+        if fault == "记录的监督存活":
+            return [(4200, 1, "S", "node")]
+        if fault == "命令行匹配":
+            return [(4200, 1, "S", f"监督替身 --output-dir {worker}")]
+        return []
+
+    monkeypatch.setattr(module, "_ps_rows", rows)
+    with pytest.raises(EffectPending, match="人工对账"):
+        if recovery == "跨部署":
+            lane.migrate_stale(target.pr_number, target.attempt)
+        else:
+            lane.review_pr(target.pr_number, target.attempt)
+    assert path.read_bytes() == before
+    assert not list(folder.glob("outcome.stale-*.json")) and lane.gateway.sent == sent
+
+
+@pytest.mark.parametrize("result_id", [1001, 2002, None])
+def test_claim_terminal_requires_done_journal_publication_id(lane, result_id):
+    saved = lane.review_pr(1810)
+    publication = saved.pop("publication")
+    target = ReviewTarget(**saved["target"])
+    folder = lane.state_root / "runs" / target.key
+    module._save(folder / "outcome.json", saved)
+    path = folder / "effects" / "status-success.json"
+    record = module._read(path)
+    assert record["state"] == "done"
+    if result_id is None:
+        del record["result"]
+    else:
+        record["result"] = {**publication, "id": 1001}
+    module._save(path, record)
+    lane.gateway.rows[0]["id"] = result_id if result_id is not None else 1001
+    publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    if result_id == 1001:
+        assert publisher.claim_terminal(saved) == {**publication, "id": 1001}
+    else:
+        with pytest.raises(EffectPending, match="人工对账"):
+            publisher.claim_terminal(saved)
+    assert lane.gateway.sent == ["pending", "success"]
+    assert module._read(path) == record and module._read(folder / "outcome.json") == saved
+
+
+@pytest.mark.parametrize("scenario", ["PID 复用", "监督在清理", "时限按连续失配计", "进程表不可读"])
+def test_adopted_exit_only_times_out_unmatched_pids(lane, monkeypatch, scenario):
+    target = lane.target(1810, 1)
+    worker = lane.state_root / "runs" / target.key / MODELS[0]
+    launch = {**{key: getattr(target, key) for key in module._TARGET_RECEIPT_FIELDS},
+              "launch_id": "本次派发", "model": worker.name}
+    module._save(worker / "launch.json", launch)
+    module._save(worker / "receipt.json", {**launch, "status": "completed"})
+    module._save(worker / "supervisor.json", {**launch, "process_pid": 4200})
+    lane.adopted_exit_timeout = 1.0
+    unmatched = [(4200, 1, "S", "无关进程")]
+    alive = [(4200, 1, "S", f"监督替身 --output-dir {worker}")]
+    sequence = {
+        "PID 复用": [unmatched] * 2,
+        "监督在清理": [alive] * 3 + [[]],
+        "时限按连续失配计": [unmatched, alive, unmatched, []],
+        "进程表不可读": [],
+    }[scenario]
+    rows_read = 0
+
+    def rows():
+        nonlocal rows_read
+        if scenario == "进程表不可读":
+            raise subprocess.CalledProcessError(1, "ps")
+        if rows_read == len(sequence):
+            pytest.fail("监督检查未在预期轮次退出")
+        rows_read += 1
+        return sequence[rows_read - 1]
+
+    monkeypatch.setattr(module, "_ps_rows", rows)
+    times = iter([0.0, 1.0])
+    monkeypatch.setattr(module, "time", SimpleNamespace(monotonic=lambda: next(times), sleep=lambda _: None))
+    if scenario in ("PID 复用", "进程表不可读"):
+        with pytest.raises(EffectPending, match="PID 复用" if scenario == "PID 复用" else "无法核查监督进程表"):
+            lane._wait_adopted_exit(worker, target)
+    else:
+        lane._wait_adopted_exit(worker, target)
+    assert rows_read == len(sequence)
+
+
+@pytest.mark.parametrize("process_recorded", [True, False])
+def test_legacy_auth_stale_is_recovered_by_same_attempt_without_rerunning_models(lane, process_recorded):
+    folder = _legacy_auth_stale(lane)
+    if not process_recorded:
+        for model in MODELS:
+            (folder / model / "process.json").unlink()
+            assert (folder / model / "receipt.json").exists()
     launches = (lane.state_root / "runs" / "launches").read_text()
     result = lane.review_pr(1810)
     assert result["verdict"] == "PASS" and result["publication"]["state"] == "success"
