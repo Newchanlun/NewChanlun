@@ -5,7 +5,7 @@
 //! 记录请求 layout 的实时共存值，不声称 allocator 元数据、realloc 内部暂存、SQLite C malloc、
 //! 线程栈或 RSS 已包括在内。
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
+use std::cell::UnsafeCell;
 
 #[derive(Clone, Copy)]
 struct Ledger {
@@ -16,31 +16,57 @@ struct Ledger {
 }
 std::thread_local! {
     // const 初始化且无析构：访问不分配、不注册 TLS 析构器，可在全局分配器内安全读写。
-    static LEDGER: Cell<Ledger> = const {
-        Cell::new(Ledger { live: 0, peak: 0, allocated: 0, released: 0 })
+    static LEDGER: UnsafeCell<Ledger> = const {
+        UnsafeCell::new(Ledger { live: 0, peak: 0, allocated: 0, released: 0 })
     };
 }
 struct ObservedSystem;
 #[global_allocator]
 static ALLOCATOR: ObservedSystem = ObservedSystem;
+
+#[inline(always)]
 fn add(bytes: usize) {
-    let _ = LEDGER.try_with(|ledger| {
-        let mut l = ledger.get();
-        l.live = l.live.wrapping_add(bytes as i64);
+    LEDGER.with(|cell| {
+        // SAFETY: 本 TLS 变量无析构且按线程独占，不发生重入借用。
+        let l = unsafe { &mut *cell.get() };
+        let live = l.live.wrapping_add(bytes as i64);
+        l.live = live;
         l.allocated = l.allocated.wrapping_add(bytes as u64);
-        l.peak = l.peak.max(l.live);
-        ledger.set(l);
+        if live > l.peak {
+            l.peak = live;
+        }
     });
 }
+
+#[inline(always)]
 fn sub(bytes: usize) {
-    let _ = LEDGER.try_with(|ledger| {
-        let mut l = ledger.get();
+    LEDGER.with(|cell| {
+        // SAFETY: 本 TLS 变量无析构且按线程独占，不发生重入借用。
+        let l = unsafe { &mut *cell.get() };
         l.live = l.live.wrapping_sub(bytes as i64);
         l.released = l.released.wrapping_add(bytes as u64);
-        ledger.set(l);
     });
 }
+
+#[inline(always)]
+fn realloc_update(old_bytes: usize, new_bytes: usize) {
+    LEDGER.with(|cell| {
+        // SAFETY: 本 TLS 变量无析构且按线程独占，不发生重入借用。
+        // 原分配已被 System 终结；先退旧账再记新账，与分步 sub + add 读数逐位一致。
+        let l = unsafe { &mut *cell.get() };
+        let after_sub = l.live.wrapping_sub(old_bytes as i64);
+        let live = after_sub.wrapping_add(new_bytes as i64);
+        l.live = live;
+        l.released = l.released.wrapping_add(old_bytes as u64);
+        l.allocated = l.allocated.wrapping_add(new_bytes as u64);
+        if live > l.peak {
+            l.peak = live;
+        }
+    });
+}
+
 unsafe impl GlobalAlloc for ObservedSystem {
+    #[inline(always)]
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         let p = unsafe { System.alloc(layout) };
         if !p.is_null() {
@@ -48,6 +74,7 @@ unsafe impl GlobalAlloc for ObservedSystem {
         }
         p
     }
+    #[inline(always)]
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         let p = unsafe { System.alloc_zeroed(layout) };
         if !p.is_null() {
@@ -55,27 +82,30 @@ unsafe impl GlobalAlloc for ObservedSystem {
         }
         p
     }
+    #[inline(always)]
     unsafe fn dealloc(&self, p: *mut u8, layout: Layout) {
         unsafe { System.dealloc(p, layout) };
         sub(layout.size());
     }
+    #[inline(always)]
     unsafe fn realloc(&self, p: *mut u8, layout: Layout, size: usize) -> *mut u8 {
         let next = unsafe { System.realloc(p, layout, size) };
         if !next.is_null() {
             // 原分配已被 System 终结；只记可观察的前后布局，不把两者伪称同时存活。
-            sub(layout.size());
-            add(size);
+            realloc_update(layout.size(), size);
         }
         next
     }
 }
 fn ledger() -> Ledger {
-    LEDGER.with(Cell::get)
+    LEDGER.with(|cell| unsafe { *cell.get() })
 }
 /// #1488 P2-4：本线程累计真实释放layout字节；许可普查据此核每张归还许可之前确有对象析构。
 #[allow(dead_code, reason = "#1488：native 测试辅助当前无调用方")]
 pub(crate) fn released_bytes() -> u64 {
-    LEDGER.try_with(Cell::get).map_or(0, |l| l.released)
+    LEDGER
+        .try_with(|cell| unsafe { (*cell.get()).released })
+        .unwrap_or(0)
 }
 /// 当前线程尚未释放的 Rust 请求 layout 字节；用于双前沿的实际驻留采样。
 pub(crate) fn live_bytes() -> i64 {
@@ -90,11 +120,10 @@ pub(crate) struct Window {
 }
 impl Window {
     pub(crate) fn start() -> Self {
-        let l = LEDGER.with(|ledger| {
-            let mut l = ledger.get();
+        let l = LEDGER.with(|cell| {
+            let l = unsafe { &mut *cell.get() };
             l.peak = l.live;
-            ledger.set(l);
-            l
+            *l
         });
         Self {
             live: l.live,
