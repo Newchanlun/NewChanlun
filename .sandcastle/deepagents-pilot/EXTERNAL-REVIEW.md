@@ -44,13 +44,13 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 `registered_at_ns` 必须是正整数。巡检发现同 head 的登记时间无效时，不再为该 PR 选取 run。合入、追平和 PASS 沿用也拒绝无效登记，不回退到更早的 PASS。
 
-落后 PR 先追平，再审新 head。分配队首前，巡检核对本地登记和当前契约最新 run 的终态。失败或错误的终态 journal 为 `pending` 或 `done` 时，不追平，也不占队首。任一终态 journal 为这两种状态却缺少 `outcome.json` 时，保留当前 head，等待人工对账。远端显示 `pending` 或 `success` 不改变这两条规则。
+落后 PR 先追平，再审新 head。分配队首前，巡检核对本地登记和当前契约最新 run 的终态。任一终态 journal 为 `pending`、失败或错误 journal 为 `done`，或已有终态写入记录却无法把 `outcome.json` 绑定到该 run 时，不追平，也不占队首。远端显示 `pending` 或 `success` 不改变这条规则。
 
-`effects/status-success.json` 为 `done` 时，其 `result` 须含正整数 ID，SHA、`success` 状态和描述须匹配登记的 run。沿用的 PASS 还要在描述中绑定 `reused_from` 的来源。有 `publication` 时，两份记录的 ID 必须一致；若 journal 记为 `reconciled_not_applied`，却还留有已发布的 success，则等待人工对账。已发布失败后改记为 `STALE` 仍阻止追平；未发送终态且无 `publication` 的中途 `STALE` 不挡追平。登记或终态 journal 损坏时不追平，也不占队首。符号链接视为不可读。
+已发送或已发布的裁决只有原裁决为 `PASS` 且状态为 `success` 时才允许追平。`publication` 和 `done` journal 的 `result` 均须含正整数 ID，SHA、状态和描述须匹配登记的 run；两份记录并存时，ID 也须一致。沿用 PASS 的描述还须绑定 `reused_from` 的来源。若 journal 已记为 `reconciled_not_applied` 却仍有 `publication`，须先人工对账。归属有效、未发送终态且无 `publication` 的中途 `STALE` 不挡追平。登记、裁决或终态 journal 损坏时不追平，也不占队首。
 
 远端检查报失败时，巡检才在计划追平时读取绑定 App 的状态明细。绑定 App 最新的同名 check run 优先于 commit status。只有 commit status 的 `failure` 或 `error` 能凭描述绑定同 head 的旧契约登记；失败的 check run 不豁免，也不会被旧的 commit status 绿灯覆盖。当前契约最新 run 已有任一终态 journal 为 `pending` 或 `done`，或已有 `publication`，就不豁免。此规则也适用于已改记为 `STALE` 的 run。状态明细或本地证据不可读时不豁免。
 
-自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。巡检先核对该 PR 的全部 `target.json` 归属和登记字段，再只读选定 run 的 `outcome.json`。旧 head 或旧契约的裁决不参与校验。登记损坏、错放，或最新 run 未完结、非 PASS、证据不可读时，不回退到旧绿灯。
+自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。旧 head 或旧契约的裁决不能作为合入凭据。登记损坏、错放，或最新 run 未完结、非 PASS、证据不可读时，不回退到旧绿灯。
 
 真实审查的 PASS 须能从保存的发现者和核实器结论重算，结果与 `graded_round` 完全一致。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `reviews == []`、`verifier == null`、`graded_round.verified == {}`。
 
@@ -59,9 +59,9 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 - 合入前，重读 `MERGE_CHECKS` 中全部绑定检查（`deepagents/review`、`ci-ok`、`DevSkim`）和审查 App 的 `deepagents/review` 状态明细。三项均须为 `success`，且状态明细须与本地当前契约的 PASS 一致。即使分支保护不要求 `DevSkim`，它仍须通过。
 - 追平前，已绑定审查 App 时只调用一次 `review_status`。巡检用返回的同一条记录判断失败与旧契约豁免。失败的 check run 阻止追平；commit status 的 `failure` 或 `error` 只有能绑定旧契约登记时才可豁免。远端没有失败时，按本地登记和终态 journal 判断。
 
-远端读取结束且本地校验通过后，巡检仍持双锁，在发出合入或追平请求前再查一次进程表。若出现新的在途审查，则不发写请求，分别记为 `waiting` 或 `behind-waiting`。写前复核读取超时记为 `evidence-insufficient`，并停止本轮后续合入和追平。
+巡检在计划阶段、持双锁后读远端之前、发出写请求之前都检查在途审查。除了控制器进程，还检查同 head 已登记槽位的独立监督进程，覆盖发现者、核实器和退役槽位。已完结且有终态回执的槽位，不因旧 PID 被复用而视为在途。发现仍在运行的监督时不写入；监督证据损坏时也不写入，且该 PR 在分配队首时让位。每次读取进程表限时 15 秒；双锁内读取失败记为 `evidence-insufficient`，停止本轮后续合入和追平，按失败关闭规则处理原生 auto-merge。
 
-手动重审尚未写入 `target.json` 时，巡检按进程参数识别。巡检按空白切分 `ps` 展平的命令行，先定位审查模块和子命令。模块名可单独写在 `-m` 后，也可紧连写成 `-m<模块>`，或与其他 Python 短选项合写，如 `-um<模块>`。找到子命令后，巡检逐词提取 `--pr N` 和 `--pr=N` 的 ASCII 正整数候选，不把路径中的引号当作分隔符，不在 `--` 处截断，也不跳过看起来像其他选项的词。即使路径贡献了额外候选，也把所有候选 PR 视为在途。CLI 仍独立校验参数，包括 `--pr` 和 `--attempt`。并发上限按进程计数，一个进程只占一个名额。
+即使还没有 `target.json`，巡检也按进程参数识别 `run-review`、`review-pr` 和 `migrate-stale`。巡检按空白切分 `ps` 展平的命令行，先定位审查模块和子命令。模块名可单独写在 `-m` 后，也可紧连写成 `-m<模块>`，或与其他 Python 短选项合写，如 `-um<模块>`。找到子命令后，巡检逐词提取 `--pr N` 和 `--pr=N` 的 ASCII 正整数候选，不把路径中的引号当作分隔符，不在 `--` 处截断，也不跳过看起来像其他选项的词。即使路径贡献了额外候选，也把所有候选 PR 视为在途。CLI 仍独立校验参数，包括 `--pr` 和 `--attempt`。并发上限按进程计数，一个进程只占一个名额。
 
 合入前须核对远端 commit status 的 ID、SHA、状态和描述与 `publication` 一致。若同 run 的 `status-failure.json` 或 `status-error.json` 为 `pending` 或 `done`，则不合入。存在 `status-success.json` 时，该记录须为 `done`，其 `result` 须与 `publication` 一致。没有 success journal 的历史记录仍按本地发布记录和远端状态核对；任何终态 journal 损坏或为符号链接时，都不合入。远端绿灯失配且没有在途或排队的新审时，即使本地已记 `done`，该 PR 也让出队首。
 
@@ -103,7 +103,7 @@ FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍
 
 终态 journal 缺失时，`StatusPublisher` 仍查冻结 head 上的 `deepagents/review` 状态。认领时先按状态名、冻结 head 和本 App 的 Bot 账号筛选，再取最新一条。同名状态由其他 App 或普通用户发布时，不会遮蔽本 App 的终态。执行器恢复交付时则用 `latest_status()` 查询全来源的最新同名状态，读到 `failure` 即停止交付。认领终态还须核对本 run 及冻结 base 和 head。
 
-状态与描述匹配时，控制器可只读认领终态，即使 `outcome.json` 没有 `publication`。有 `done` journal 时，远端 ID、SHA、状态和描述须与 journal 的 `result` 一致；缺少 `result` 或同描述但 ID 不同时，转人工对账。已有 `publication` 时也要核对这四项，包括 journal 缺失时。核对在 journal 从 `pending` 更新为 `done` 前完成。终态失配或读不到对应终态时，保留原 journal 和 `outcome.json`，不重发。
+远端状态和描述匹配、且 ID 为正整数时，控制器可只读认领终态，即使 `outcome.json` 没有 `publication`。有 `done` journal 时，远端 ID、SHA、状态和描述须与 journal 的 `result` 一致；缺少 `result` 或同描述但 ID 不同时，转人工对账。已有 `publication` 时也要核对这四项，包括 journal 缺失时。核对在 journal 从 `pending` 更新为 `done` 前完成。终态失配或读不到对应终态时，保留原 journal 和 `outcome.json`，不重发。
 
 发布状态前，控制器持同 head 的状态锁探查远端。即使本地只有 `target.json`，远端已有本 run 的终态也不写回 `pending`、不接管发布权、不派工。续发、`STALE` 恢复、跨部署迁移和直接发布都拒绝认领或覆盖与本地 `reconciled_not_applied` 冲突的终态，保留对账记录并等人工处理。
 

@@ -501,7 +501,8 @@ def _dispatch_target_conflicts(record: dict, target: ReviewTarget, model: str) -
             or any(key in record and record[key] != getattr(target, key) for key in _TARGET_RECEIPT_FIELDS))
 
 
-def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispatch_binding: bool = False) -> dict | None:
+def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispatch_binding: bool = False,
+                           rows: list[tuple[int, int, str, str]] | None = None) -> dict | None:
     """读取本槽位的终态回执。无法绑定派发时，回执只能用于已退出监督的收尾。"""
     receipt = _read_worker_record(worker / "receipt.json")
     if receipt is None:
@@ -527,7 +528,7 @@ def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispat
                 or supervisor.get("model") != expected_model or not _receipt_matches_target(supervisor, target)):
             return None
         bound = True
-    if not bound and (require_dispatch_binding or supervisor_alive(worker, _ps_rows())):
+    if not bound and (require_dispatch_binding or supervisor_alive(worker, _ps_rows() if rows is None else rows)):
         return None
     return receipt
 
@@ -1053,8 +1054,9 @@ class StatusPublisher:
         latest = self._latest_app_status()
         if latest is None:
             return None, None
-        latest_state, description = latest.get("state"), latest.get("description")
-        if not isinstance(latest_state, str) or not isinstance(description, str):
+        latest_id, latest_state, description = latest.get("id"), latest.get("state"), latest.get("description")
+        if (type(latest_id) is not int or latest_id <= 0
+                or not isinstance(latest_state, str) or not isinstance(description, str)):
             return None, None
         exact = state is not None and latest_state == state and description == self._description(state, reused_from)
         prefix = _status_binding(self.target)
@@ -1062,7 +1064,7 @@ class StatusPublisher:
             description == prefix or description.startswith(prefix + " "))
         if not (exact or terminal):
             return None, None
-        result = {"id": latest["id"], "sha": sha, "state": latest_state, "description": description}
+        result = {"id": latest_id, "sha": sha, "state": latest_state, "description": description}
         return result if exact else None, result if terminal else None
 
     def _probe_latest(self, state: str, reused_from: str | None = None) -> tuple[dict | None, dict | None]:

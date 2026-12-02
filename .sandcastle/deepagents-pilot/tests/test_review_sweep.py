@@ -28,6 +28,12 @@ from pilot1742.review_sweep import (
 
 lane = _external_review.lane  # 复用真实审查 lane 与 PR 替身
 _OLD_CONTRACT = "sha256:" + "0" * 64
+_MIGRATE_COMMANDS = [
+    "python -m pilot1742.external_review migrate-stale --pr {pr} --attempt 2",
+    "python -umpilot1742.external_review migrate-stale --attempt 2 --pr={pr}",
+    "/Users/O'Connor/venv/bin/python -m pilot1742.external_review migrate-stale"
+    " --private-key /Users/A\"B/key.pem --attempt 2 --pr {pr}",
+]
 
 
 class FakeGitHub:
@@ -376,7 +382,7 @@ _AMBIGUOUS_PR_ARGUMENTS = (
 @pytest.mark.parametrize(("change", "number"), [
     *((change, 1810) for change in (
         "新登记", "新进程", "手动重审参数换序", "手动重审等号参数", "手动重审模块紧连",
-        "手动重审路径含引号", *_FLATTENED_KEY_ARGUMENTS, "进程表不可读", "未变化",
+        "手动重审路径含引号", *_FLATTENED_KEY_ARGUMENTS, "未变化",
     )),
     *((args, number) for number, args, _ in _AMBIGUOUS_PR_ARGUMENTS),
 ])
@@ -425,8 +431,6 @@ def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change, numbe
         return result
 
     def read_rows():
-        if held and change == "进程表不可读":
-            raise OSError("进程表不可读")
         if held and change.startswith("--"):
             with (pytest.raises(review.EffectPending, match="持锁"),
                   review.head_status(lane.state_root / "status-locks", review.REPOSITORY_ID, target.head_sha)):
@@ -448,8 +452,6 @@ def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change, numbe
     if change == "未变化":
         assert acts(actions, number) == ["done", "merged"] and github.calls == [("merge", number, target.head_sha)]
         assert merge_locks == [True]
-    elif change == "进程表不可读":
-        assert acts(actions, number) == ["done", "error"] and "进程表不可读" in actions[-1]["reason"] and not github.calls
     else:
         assert acts(actions, number) == ["done", "waiting"] and not github.calls
         assert actions[-1]["review_contract"] == "合入前复核发现新审查或状态变更"
@@ -523,10 +525,230 @@ def _assert_review_write_locks_held(lane, number, head):
         pytest.fail("写前复核时未持 head 状态锁")
 
 
+def test_default_sweep_reads_ps_with_timeout(lane, monkeypatch):
+    calls = []
+
+    def ps(command, **kwargs):
+        calls.append((command, kwargs))
+        return SimpleNamespace(stdout=" 42  1 S /path with spaces/python -m pilot1742.review_sweep\n")
+
+    monkeypatch.setattr(module.subprocess, "run", ps)
+    sweep = Sweep(FakeGitHub(lane), lane, Host(lane).spawn)
+    assert sweep.rows() == [(42, 1, "S", "/path with spaces/python -m pilot1742.review_sweep")]
+    assert calls == [(["ps", "-axww", "-o", "pid=,pgid=,stat=,command="], {
+        "check": True, "capture_output": True, "text": True, "timeout": 15.0,
+    })]
+    assert module.PS_TIMEOUT_SECONDS == 15.0
+
+
+@pytest.mark.parametrize("error", [
+    subprocess.TimeoutExpired(["ps"], 15), OSError("ps 不可用"), subprocess.CalledProcessError(1, ["ps"]),
+    SourceUnreadable("host process table", OSError("进程表不可读")),
+])
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+@pytest.mark.parametrize("locked_read", [1, 2], ids=["远端读取前", "写请求前"])
+def test_locked_ps_failure_aborts_remaining_writes_and_calls_fail_closed(lane, monkeypatch, error, behind, locked_read):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    _more_pulls(lane, github, [1811, 1812])
+    first = published_pass(lane, github=github)
+    other = published_pass(lane, github._pr(1811), github)
+    for target in (first, other):
+        green(github, target.head_sha)
+    number, head = first.pr_number, first.head_sha
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
+    github.states[1812] = {"auto_merge": True}
+    # 该 PR 的分类证据读不到，计划中的撤销须由 fail_closed 执行。
+    files = github.pr_files
+
+    def read_files(n):
+        if n == 1812:
+            raise OSError("文件清单不可读")
+        return files(n)
+
+    reads = []
+
+    def read_rows():
+        reads.append(None)
+        if len(reads) > 1:
+            _assert_review_write_locks_held(lane, number, head)
+        if len(reads) == 1 + locked_read:
+            raise error
+        return []
+
+    monkeypatch.setattr(github, "pr_files", read_files)
+    monkeypatch.setattr(sweep, "rows", read_rows)
+    with pytest.raises(SourceUnreadable) as failed:
+        sweep.tick()
+    assert failed.value.source == "host process table"
+    if isinstance(error, SourceUnreadable):
+        assert failed.value is error
+    else:
+        assert failed.value.__cause__ is error
+    actions = failed.value.actions
+    assert len(reads) == 1 + locked_read  # tick 的初始快照也用于计划。
+    assert acts(actions, number)[-1] == "evidence-insufficient"
+    assert not any(a["action"] == "write-unknown" for a in actions)
+    assert acts(actions, 1811) == ["done"]
+    assert any(a["pr"] == 1812 and a["action"] == "fail-closed-withdraw" and a["auto_merge_withdrawn"]
+               for a in actions)
+    assert github.calls == [("disable", 1812)]
+
+
+@pytest.mark.parametrize("command", _MIGRATE_COMMANDS)
+def test_migrate_stale_prevents_duplicate_dispatch(lane, command):
+    sweep, host, _ = make(lane, run=False)
+    pr = lane.gateway.pr
+    host.rows.append((4999, 1, "S", command.format(pr=pr["number"])))
+    assert acts(sweep.tick()) == ["running"] and not host.spawned
+
+
+def _detached_supervisor(lane, target, slot, *, pid_only):
+    worker = lane.state_root / "runs" / target.key / slot
+    launch = {**{key: getattr(target, key) for key in review._TARGET_RECEIPT_FIELDS},
+              "launch_id": "本次派发", "model": review._slot_model(slot)}
+    review._save(worker / "launch.json", launch)
+    if pid_only:
+        review._save(worker / "supervisor.json", {**launch, "process_pid": 4200})
+    command = "node" if pid_only else f"node supervisor --output-dir {worker}"
+    return worker, launch, (4200, 4200, "S", command)
+
+
+@pytest.mark.parametrize(("slot", "pid_only"), [
+    (review._verifier_slot(), False), (review._verifier_slot(), True),
+    (MODELS[0], False), (MODELS[0], True), ("retired-reviewer", True),
+])
+@pytest.mark.parametrize("stage", ["计划", "远端读取前", "写请求前"])
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+def test_detached_supervisor_blocks_plan_and_locked_write(lane, monkeypatch, slot, pid_only, stage, behind):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    pr = lane.gateway.pr
+    number, head = pr["number"], pr["head"]["sha"]
+    target = lane.target(number, 1) if behind else published_pass(lane, github=github)
+    green(github, head)
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
+    _, _, row = _detached_supervisor(lane, target, slot, pid_only=pid_only)
+    plan_one, read_status = sweep._plan_one, github.review_status
+    reads = []
+
+    def plan(*args, **kwargs):
+        result = plan_one(*args, **kwargs)
+        if stage == "远端读取前":
+            host.rows.append(row)
+        return result
+
+    def status(sha, app_id):
+        reads.append(sha)
+        if stage == "写请求前" and len(reads) == (1 if behind else 2):
+            _assert_review_write_locks_held(lane, number, head)
+            host.rows.append(row)
+        return read_status(sha, app_id)
+
+    if stage == "计划":
+        host.rows.append(row)
+    monkeypatch.setattr(sweep, "_plan_one", plan)
+    monkeypatch.setattr(github, "review_status", status)
+    actions = sweep.merge_actions([pr], {number: github.pr(number)})
+    assert acts(actions, number) == ["behind-waiting" if behind else "waiting"] and not github.calls
+    assert len(reads) == (int(not behind and stage != "计划") + int(stage == "写请求前"))
+    if stage == "计划":
+        if behind:
+            assert actions[0]["reviewing"] is True
+        else:
+            assert actions[0]["review_contract"] == "审查仍在进行"
+
+
+def test_detached_supervisor_does_not_prevent_resume_review(lane):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    pr = lane.gateway.pr
+    number, head = pr["number"], pr["head"]["sha"]
+    target = lane.target(number, 1)
+    _, _, row = _detached_supervisor(lane, target, review._verifier_slot(), pid_only=True)
+    host.rows.append(row)
+    green(github, head, **{review.CONTEXT: "pending"})
+    actions = sweep.tick()
+    assert acts(actions) == ["resume-review", "waiting"] and actions[-1]["review_contract"] == "审查仍在进行"
+    assert host.spawned == [(number, target.attempt, head)] and not github.calls
+
+
+@pytest.mark.parametrize("exited", ["空进程表", "僵尸", "宿主已确认退出"])
+def test_interrupted_run_with_dead_supervisor_can_catch_up(lane, exited):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    pr = lane.gateway.pr
+    number, head = pr["number"], pr["head"]["sha"]
+    target = lane.target(number, 1)
+    worker, launch, row = _detached_supervisor(lane, target, MODELS[0], pid_only=True)
+    if exited == "僵尸":
+        host.rows.append((*row[:2], "Z", f"node --output-dir {worker}"))
+    elif exited == "宿主已确认退出":
+        review._save(worker / "receipt.json", {
+            **launch, "status": "failed", "failure_reason": "SupervisorExitedWithoutReceipt",
+        })
+        host.rows.append(row)
+    github.states[number] = {"mergeable_state": "behind"}
+    assert acts(sweep.merge_actions([pr], {number: github.pr(number)})) == ["update-branch"]
+    assert github.calls == [("update", number, head)]
+
+
+def test_finalized_pass_with_receipt_ignores_reused_pid(lane):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    worker, launch, row = _detached_supervisor(lane, target, review._verifier_slot(), pid_only=True)
+    review._save(worker / "receipt.json", {**launch, "status": "completed"})
+    host.rows.append(row)
+    green(github, head)
+    assert acts(sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)})) == ["merged"]
+    assert github.calls == [("merge", number, head)]
+
+
+@pytest.mark.parametrize("damage", ["损坏", "身份冲突", "悬空槽位链接"])
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+def test_corrupt_supervisor_yields_queue_head(lane, damage, behind):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    _more_pulls(lane, github, [1811])
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    worker, launch, _ = _detached_supervisor(lane, target, "retired-reviewer", pid_only=True)
+    if damage == "损坏":
+        (worker / "supervisor.json").write_text("{")
+    elif damage == "身份冲突":
+        review._save(worker / "supervisor.json", {**launch, "launch_id": "另一轮派发", "process_pid": 4200})
+    else:
+        worker.with_name("retired-link").symlink_to(worker / "missing")
+    green(github, head)
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
+    github.states[1811] = {"mergeable_state": "behind"}
+    pulls = github.open_pulls()
+    actions = sweep.merge_actions(pulls, {p["number"]: github.pr(p["number"]) for p in pulls})
+    assert acts(actions, number) == ["behind-waiting" if behind else "waiting"]
+    assert actions[0]["queue_head"] is False
+    assert github.calls == [("update", 1811, github._pr(1811)["head"]["sha"])]
+
+
+@pytest.mark.parametrize("bad_outcome", ["空对象", "非对象", "其他 run"])
+def test_old_failure_exemption_requires_current_outcome_identity(lane, bad_outcome):
+    sweep, _, _ = make(lane, run=False)
+    target = lane.target(1810, 2)
+    old = replace(target, attempt=1, run_id=str(uuid.uuid4()), review_contract=_OLD_CONTRACT)
+    review._save(lane.state_root / "runs" / old.key / "target.json", asdict(old))
+    remote = {"sha": old.head_sha, "state": "failure", "description": review._status_description(old, "failure")}
+    assert sweep._is_old_contract_failure(target.pr_number, target.head_sha, remote)
+    path = lane.state_root / "runs" / target.key / "outcome.json"
+    if bad_outcome == "非对象":
+        path.write_text("[]")
+    else:
+        review._save(path, {} if bad_outcome == "空对象" else {"run_id": old.run_id, "target": asdict(old)})
+    assert not sweep._is_old_contract_failure(target.pr_number, target.head_sha, remote)
+
+
 @pytest.mark.parametrize(("during", "behind"), [
     ("checks", False), ("review_status", False), ("review_status", True),
 ])
-def test_manual_review_started_during_locked_remote_read_blocks_write(lane, monkeypatch, during, behind):
+@pytest.mark.parametrize("command", ["python -m pilot1742.external_review review-pr --pr {pr}", *_MIGRATE_COMMANDS])
+def test_manual_review_started_during_locked_remote_read_blocks_write(lane, monkeypatch, during, behind, command):
     sweep, host, github = make(lane, run=False, auto_merge=True)
     target = published_pass(lane, github=github)
     number, head = target.pr_number, target.head_sha
@@ -543,7 +765,7 @@ def test_manual_review_started_during_locked_remote_read_blocks_write(lane, monk
         reads.append(args[0])
         if len(reads) == write_read:
             _assert_review_write_locks_held(lane, number, head)
-            host.rows.append((4999, 1, "S", f"python -m pilot1742.external_review review-pr --pr {number}"))
+            host.rows.append((4999, 1, "S", command.format(pr=number)))
             assert len(lane.status(number)) == 1
         return read(*args)
 
@@ -1162,6 +1384,7 @@ def test_reviewer_processes_share_pr_option_parsing(command, numbers):
 
 
 @pytest.mark.parametrize("command", [
+    *(command.format(pr=7) for command in _MIGRATE_COMMANDS),
     "python -mpilot1742.external_review review-pr --pr 7",
     "python -umpilot1742.external_review review-pr --attempt 2 --pr=7",
     "python -mpilot1742.review_sweep run-review --expect-head abc --pr 7",
@@ -1470,7 +1693,7 @@ def test_behind_pr_with_local_failure_or_invalid_registration_yields_queue_head(
 
 
 @pytest.mark.parametrize("state", ["failure", "error"])
-@pytest.mark.parametrize("case", ["旧契约", "旧策略无摘要", "旧策略有摘要", "当前契约", "无登记", "旧登记损坏",
+@pytest.mark.parametrize("case", ["旧契约", "旧策略无摘要", "旧策略有摘要", "当前契约", "无登记", "旧登记损坏", "旧裁决损坏",
                                  "旧登记时间非法", "同名当前契约", "已有当前终态", "当前裁决不可读",
                                  "契约空值", "当前策略空摘要", "契约垃圾串"])
 def test_behind_pr_only_ignores_failure_bound_to_old_contract(lane, state, case):
@@ -1493,7 +1716,8 @@ def test_behind_pr_only_ignores_failure_bound_to_old_contract(lane, state, case)
         if case == "旧策略无摘要":
             raw.pop("review_contract")
         review._save(path, raw)
-        (folder / "outcome.json").write_text("{")  # 旧契约裁决不参与判断。
+        if not old:
+            (folder / "outcome.json").write_text("{")
     if case == "无登记":
         (folder / "outcome.json").unlink()
         path.unlink()
@@ -1514,7 +1738,7 @@ def test_behind_pr_only_ignores_failure_bound_to_old_contract(lane, state, case)
     github.checks_by_head[head] = {"deepagents/review": "failure"}
     github.review_statuses[head] = {"id": 1001, "sha": head, "state": state,
                                    "description": review._status_description(target, state)}
-    assert sweep._is_old_contract_failure(number, head, github.review_statuses[head]) is old
+    assert sweep._is_old_contract_failure(number, head, github.review_statuses[head]) is (old or case == "旧裁决损坏")
     if old:
         assert sweep.decide(pr, set(), 0, True) == ("behind-awaiting-update", None)
     actions = sweep.merge_actions([pr], {number: github.pr(number)},
@@ -1604,7 +1828,9 @@ def test_terminal_evidence_yields_queue_head_and_blocks_update_recheck(
 @pytest.mark.parametrize("case", [
     "无裁决待对账", "无裁决无结果", "无裁决有结果", "无结果", "ID 冲突",
     "ID 非正整数", "SHA 不符", "状态不符", "描述不符", "未生效却已发布",
-    "有效双 PASS", "有效沿用 PASS",
+    "空裁决待对账", "空裁决已发送", "其他 run 的裁决", "PASS 待对账",
+    "裁决缺 verdict", "裁决缺 state", "STALE 缺来源裁决", "发布记录畸形",
+    "有效双 PASS", "有效沿用 PASS", "有效未发布 STALE",
 ])
 def test_update_requires_consistent_success_journal_in_plan_and_under_locks(lane, monkeypatch, case):
     sweep, _, github = make(lane, run=False, auto_merge=True)
@@ -1613,6 +1839,9 @@ def test_update_requires_consistent_success_journal_in_plan_and_under_locks(lane
     number, head = target.pr_number, target.head_sha
     folder = lane.state_root / "runs" / target.key
     green(github, head)
+    if case == "有效未发布 STALE":
+        green(github, head, **{review.CONTEXT: "pending"})
+        github.review_statuses[head] = {"sha": head, "state": "pending"}
     github.states[number] = github.states[1811] = {"mergeable_state": "behind"}
     pulls = github.open_pulls()
     states = {p["number"]: github.pr(p["number"]) for p in pulls}
@@ -1624,6 +1853,22 @@ def test_update_requires_consistent_success_journal_in_plan_and_under_locks(lane
             outcome_path = folder / "outcome.json"
             outcome = review._read(outcome_path)
             result = dict(outcome["publication"])
+            journal = {"state": "done", "result": result}
+            if case in ("空裁决待对账", "空裁决已发送"):
+                review._save(outcome_path, {})
+            elif case == "其他 run 的裁决":
+                review._save(outcome_path, {**outcome, "run_id": str(uuid.uuid4())})
+            elif case.startswith("裁决缺 "):
+                del outcome[case.split()[-1]]
+                review._save(outcome_path, outcome)
+            elif case == "STALE 缺来源裁决":
+                review._save(outcome_path, {**outcome, "verdict": "STALE"})
+            elif case == "发布记录畸形":
+                review._save(outcome_path, {**outcome, "publication": {**result, "description": "未绑定本轮"}})
+            elif case == "有效未发布 STALE":
+                del outcome["publication"]
+                review._save(outcome_path, {**outcome, "verdict": "STALE"})
+                return original_status(sha, app_id)
             if case.startswith("无裁决"):
                 outcome_path.unlink()
             if case == "有效沿用 PASS":
@@ -1632,8 +1877,7 @@ def test_update_requires_consistent_success_journal_in_plan_and_under_locks(lane
                 review._save(outcome_path, {
                     **outcome, "reused_from": {"run_id": source}, "reviews": [], "publication": result,
                 })
-            journal = {"state": "done", "result": result}
-            if case == "无裁决待对账":
+            if case in ("无裁决待对账", "空裁决待对账", "PASS 待对账"):
                 journal = {"state": "pending"}
             elif case in ("无裁决无结果", "无结果"):
                 del journal["result"]
@@ -1725,14 +1969,15 @@ def test_update_rechecks_old_failure_exemption_under_both_locks(lane, monkeypatc
             state = "failure" if change.endswith("否决") else "error"
             terminal = {"id": 1002, "sha": head, "state": state,
                         "description": review._status_description(latest, state)}
+            identity = {"run_id": latest.run_id, "target": asdict(latest)}
             if change.startswith("远端"):
                 github.review_statuses[head] = terminal
             elif change.startswith("本地"):
-                review._save(folder / "outcome.json", {"verdict": "BLOCK" if state == "failure" else "FAILED",
+                review._save(folder / "outcome.json", {**identity, "verdict": "BLOCK" if state == "failure" else "FAILED",
                                                        "state": state, "publication": terminal})
                 github.review_statuses[head] = {"state": "pending"}
             elif change == "仅本地发布记录":
-                review._save(folder / "outcome.json", {"publication": terminal})
+                review._save(folder / "outcome.json", {**identity, "publication": terminal})
                 github.review_statuses[head] = {"state": "pending"}
             else:
                 review._save(folder / "target.json", {**asdict(latest), "review_contract": None})
@@ -1749,7 +1994,8 @@ def test_update_rechecks_old_failure_exemption_under_both_locks(lane, monkeypatc
         return read_status(sha, app)
 
     def rows():
-        assert len(held) == 2
+        if held:
+            assert len(held) == 2
         return read_rows()
 
     def update_under_locks(n, sha):
@@ -1779,7 +2025,7 @@ def test_update_rechecks_old_failure_exemption_under_both_locks(lane, monkeypatc
             assert acts(actions) == ["behind-waiting"]
             assert actions[0]["review_contract"] == "追平前复核发现新审查或状态变更"
             assert github.calls == [("merge", other.pr_number, other.head_sha)]
-    assert reads == ([()] if change == "新审进程" else [(), (number, head)])
+    assert reads == ([()] if change in ("登记损坏", "新审进程") else [(), (number, head)])
 
 
 def test_sweep_carries_no_app_identity_and_uses_shared_repo():

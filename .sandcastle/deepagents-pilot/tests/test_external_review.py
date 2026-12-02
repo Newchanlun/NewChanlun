@@ -2180,6 +2180,50 @@ def test_unpublished_stale_requires_supervisor_exit(lane, monkeypatch, recovery,
     assert not list(folder.glob("outcome.stale-*.json")) and lane.gateway.sent == sent
 
 
+@pytest.mark.parametrize("bad_id", [{"id": None}, {}, {"id": 0}, {"id": -1}, {"id": True}, {"id": "123"}])
+def test_pending_terminal_claim_requires_positive_remote_id(lane, bad_id):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    saved = {"run_id": target.run_id, "target": asdict(target), "verdict": "PASS", "state": "success"}
+    module._save(folder / "outcome.json", saved)
+    journal = folder / "effects" / "status-success.json"
+    pending = {"state": "pending"}
+    module._save(journal, pending)
+    description = module._status_description(target, "success")
+    remote = {"sha": target.head_sha, "context": CONTEXT, "state": "success", "description": description,
+              "creator": {"login": lane.gateway.bot, "type": "Bot"}, **bad_id}
+    lane.gateway.rows.insert(0, remote)
+
+    with pytest.raises(EffectPending, match="结果不明"):
+        publisher.claim_terminal(saved)
+    assert module._read(journal) == pending and not lane.gateway.sent
+    assert module._read(folder / "outcome.json") == saved
+
+    remote["id"] = 123
+    result = publisher.claim_terminal(saved)
+    assert result == {"id": 123, "sha": target.head_sha, "state": "success", "description": description}
+    record = module._read(journal)
+    assert record["state"] == "done" and record["result"] == result and record["recovered"] is True
+    assert not lane.gateway.sent
+
+
+def test_unbound_terminal_receipt_uses_supplied_process_snapshot(lane, monkeypatch):
+    target = lane.target(1810, 1)
+    worker = lane.state_root / "runs" / target.key / MODELS[0]
+    receipt = {**{key: getattr(target, key) for key in module._TARGET_RECEIPT_FIELDS},
+               "launch_id": "本次派发", "model": worker.name, "status": "completed"}
+    module._save(worker / "receipt.json", receipt)
+
+    def unexpected_ps():
+        pytest.fail("已有进程表快照，不应再次调用 ps")
+
+    monkeypatch.setattr(module, "_ps_rows", unexpected_ps)
+    assert module._read_terminal_receipt(worker, target, rows=[]) == receipt
+    rows = [(4200, 4200, "S", f"supervisor --output-dir {worker}")]
+    assert module._read_terminal_receipt(worker, target, rows=rows) is None
+
+
 @pytest.mark.parametrize("result_id", [1001, 2002, None])
 def test_claim_terminal_requires_done_journal_publication_id(lane, result_id):
     saved = lane.review_pr(1810)
