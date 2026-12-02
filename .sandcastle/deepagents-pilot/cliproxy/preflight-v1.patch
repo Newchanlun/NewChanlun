@@ -13693,10 +13693,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..d5e4083 100644
+index e69de29..9699820 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,24103 @@
+@@ -0,0 +1,24109 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -32764,8 +32764,10 @@ index e69de29..d5e4083 100644
 +						}
 +					}
 +					if !matched {
-+						// If seal.pending.json was already rolled back and the launch dir is now a verified
-+						// tainted (or marker-only invalidated) directory matching (launch, markerStarted),
++						// If seal.pending.json is absent from launchDir (e.g. rolled back after an aborted
++						// seal attempt, or superseded by a subsequent seal retry with a newer sealed_at) and
++						// launchDir is a verified directory matching (launch, markerStarted) with either no
++						// receipt.json or a valid producer receipt.json for that same (launch, markerStarted),
 +						// this HMAC-signed stage-seal-* whose seal.sha256 == stageSealMarker.seal_sha256 is
 +						// self-evidently an orphan from that aborted seal attempt and safely reclaimable.
 +						if _, pendErr := lSub.Lstat("seal.pending.json"); errors.Is(pendErr, os.ErrNotExist) {
@@ -32774,7 +32776,7 @@ index e69de29..d5e4083 100644
 +									matched = true
 +								} else if rawRec, _, _, _, okRec := readPrivateRegularFileInSubdir(lSub, "receipt.json", maxReviewReceiptBytes); okRec {
 +									var lr ReviewReceipt
-+									if decodeExactReceiptJSON(rawRec, reviewReceiptJSONKeys, &lr) == nil && isValidProducerReviewReceipt(lr, launch) && lr.Started == markerStarted && lr.Tainted && !lr.Sealed {
++									if decodeExactReceiptJSON(rawRec, reviewReceiptJSONKeys, &lr) == nil && isValidProducerReviewReceipt(lr, launch) && lr.Started == markerStarted {
 +										matched = true
 +									}
 +								}
@@ -37080,6 +37082,10 @@ index e69de29..d5e4083 100644
 +			cleanupSealStage(true, false)
 +			return fail(false, ErrUnavailable)
 +		}
++		if err := syncPinnedDir(sealStageRoot, stagePath); err != nil {
++			cleanupSealStage(true, false)
++			return fail(false, err)
++		}
 +		sf, serr := sealStageRoot.OpenFile("seal.sha256", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 +		if serr != nil {
 +			cleanupSealStage(true, false)
@@ -37801,10 +37807,10 @@ index e69de29..d5e4083 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..e455ea8 100644
+index e69de29..94a4f22 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35017 @@
+@@ -0,0 +1,35210 @@
 +package preflightreceipt
 +
 +import (
@@ -72819,6 +72825,199 @@ index e69de29..e455ea8 100644
 +		}
 +		if _, err := os.Lstat(recPath); !errors.Is(err, os.ErrNotExist) {
 +			t.Fatalf("round 3 reclaim dir still exists after recovery: %v", err)
++		}
++	})
++}
++
++func TestR251StageSealPendingFsyncAndSignedOrphanReclaim(t *testing.T) {
++	oldSync := syncDirFn
++	oldRename := renameatPinnedFn
++	defer func() {
++		syncDirFn = oldSync
++		renameatPinnedFn = oldRename
++	}()
++
++	// 1. Healthy SealReviewWithDigest MUST sync stage-seal-* three times before step 1 rename:
++	//    after producer.json, after seal.pending.json (before seal.sha256 exists), and after seal.sha256.
++	t.Run("stage-seal-syncs-after-pending-before-creating-sha", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r251-stage-seal-sync")
++		launch := "review-e2510101-2222-4333-8444-555555550001"
++		sess := "11111111-2222-4333-8444-555555550401"
++		ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview: %v", err)
++		}
++		exCtx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start: %v", err)
++		}
++		cl := httptransport.Decorate(exCtx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			body := "event: response.completed\ndata: " + `{"type":"response.completed","response":{"id":"resp_r251_1","object":"response","status":"completed","model":"gpt-6.2-sol","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++			return &http.Response{
++				StatusCode:       http.StatusOK,
++				ProtoMajor:       1,
++				ProtoMinor:       1,
++				TransferEncoding: []string{"chunked"},
++				ContentLength:    -1,
++				Header:           http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body:             io.NopCloser(strings.NewReader(body)),
++				TLS:              verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(exCtx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do: %v", err)
++		}
++		raw, _ := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, raw)
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++
++		var mu sync.Mutex
++		var stageStates [][]string
++		var firstRenameSeen atomic.Bool
++		renameatPinnedFn = func(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
++			firstRenameSeen.Store(true)
++			err := unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
++			runtime.KeepAlive(oldDir)
++			runtime.KeepAlive(newDir)
++			return err
++		}
++		syncDirFn = func(dir string) error {
++			if !firstRenameSeen.Load() && strings.HasPrefix(filepath.Base(dir), "stage-seal-") {
++				if ents, rerr := os.ReadDir(dir); rerr == nil {
++					names := make([]string, 0, len(ents))
++					for _, de := range ents {
++						names = append(names, de.Name())
++					}
++					slices.Sort(names)
++					mu.Lock()
++					stageStates = append(stageStates, names)
++					mu.Unlock()
++				}
++			}
++			if oldSync != nil {
++				return oldSync(dir)
++			}
++			return nil
++		}
++		st, sha := SealReviewWithDigest(root, launch, sess)
++		syncDirFn = oldSync
++		renameatPinnedFn = oldRename
++		if st != SealOK || !isSHA256Hex(sha) {
++			t.Fatalf("SealReviewWithDigest = (%v, %q), want (SealOK, sha)", st, sha)
++		}
++		want := [][]string{
++			{"producer.json"},
++			{"producer.json", "seal.pending.json"},
++			{"producer.json", "seal.pending.json", "seal.sha256"},
++		}
++		if len(stageStates) < len(want) {
++			t.Fatalf("stage-seal pre-rename sync snapshots = %v, want at least %v", stageStates, want)
++		}
++		for i := range want {
++			if !slices.Equal(stageStates[i], want[i]) {
++				t.Fatalf("stage-seal sync[%d] = %v, want %v (all=%v)", i, stageStates[i], want[i], stageStates)
++			}
++		}
++	})
++
++	// 2. Signed stage-seal-* orphan with {producer.json(stageSealMarker), seal.sha256(==marker.seal_sha256)}
++	//    MUST pass read-only startup validation and be reclaimed by sweep when launchDir has either an
++	//    unsealed untainted receipt.json or a newer re-sealed receipt.json for the same (launch, started).
++	t.Run("signed-stage-seal-orphan-reclaimable-with-unsealed-or-resealed-launch", func(t *testing.T) {
++		for _, tc := range []struct {
++			name   string
++			sealed bool
++		}{
++			{name: "unsealed-untainted-launch", sealed: false},
++			{name: "resealed-newer-digest-launch", sealed: true},
++		} {
++			t.Run(tc.name, func(t *testing.T) {
++				root := filepath.Join(t.TempDir(), "r251-"+tc.name)
++				lease, err := acquirePrivateRootLease(root)
++				if err != nil {
++					t.Fatalf("acquirePrivateRootLease: %v", err)
++				}
++				stRoot, err := ensureStagingDir(lease.dir, root)
++				if err != nil {
++					lease.Close()
++					t.Fatalf("ensureStagingDir: %v", err)
++				}
++				key, ok := readStagingKey(lease.dir)
++				if !ok {
++					stRoot.Close()
++					lease.Close()
++					t.Fatalf("readStagingKey failed")
++				}
++
++				launch := "review-e2510201-2222-4333-8444-555555550002"
++				sess := "11111111-2222-4333-8444-555555550402"
++				started := time.Now().Add(-time.Minute).UnixNano()
++				ridSHA := sha256Hex("resp_r251_2")
++				launchDir := filepath.Join(root, launch)
++				if err := os.Mkdir(launchDir, 0700); err != nil {
++					t.Fatal(err)
++				}
++				rawLaunchMarker, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: launch, Started: started})
++				if err := os.WriteFile(filepath.Join(launchDir, "producer.json"), rawLaunchMarker, 0600); err != nil {
++					t.Fatal(err)
++				}
++				rec := ReviewReceipt{
++					Schema: ReviewSchema, Launch: launch, Session: sess,
++					Started: started, Finished: started + int64(time.Second),
++					Complete: true, Sealed: tc.sealed, Tainted: false, Requests: 1,
++					Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++					ResponseIDSHAs: []string{ridSHA}, LastResponseID: ridSHA, LastOutputSHA256: sha256Hex("ok"),
++				}
++				if tc.sealed {
++					rec.SealedAt = started + int64(3*time.Second)
++				}
++				rawRec, _ := json.Marshal(rec)
++				if err := os.WriteFile(filepath.Join(launchDir, "receipt.json"), rawRec, 0600); err != nil {
++					t.Fatal(err)
++				}
++				if tc.sealed {
++					if err := os.WriteFile(filepath.Join(launchDir, "seal.sha256"), []byte(sha256Hex(string(rawRec))), 0600); err != nil {
++						t.Fatal(err)
++					}
++				}
++
++				oldSealDigest := sha256Hex("prior-aborted-seal-attempt-payload")
++				stageName := signStagingDirName(key, "stage-seal-1-2-aabbccdd11223344")
++				stageDir := filepath.Join(root, ".staging", stageName)
++				if err := os.Mkdir(stageDir, 0700); err != nil {
++					t.Fatal(err)
++				}
++				rawStageMarker, _ := json.Marshal(stageSealMarker{
++					Schema: stageSealMarkerSchema, Launch: launch, Started: started, SealSHA256: oldSealDigest,
++				})
++				if err := os.WriteFile(filepath.Join(stageDir, "producer.json"), rawStageMarker, 0600); err != nil {
++					t.Fatal(err)
++				}
++				if err := os.WriteFile(filepath.Join(stageDir, "seal.sha256"), []byte(oldSealDigest), 0600); err != nil {
++					t.Fatal(err)
++				}
++
++				// Read-only validation MUST accept the signed stage-seal-* orphan as reclaimable.
++				if !isReclaimableStagingEntryReadOnly(lease.dir, stRoot, key, stageName) {
++					t.Fatalf("isReclaimableStagingEntryReadOnly = false for %s, want true", tc.name)
++				}
++				// Sweep MUST cleanly remove the orphan stage-seal-* dir while preserving launchDir.
++				sweepOrphanStagingInRoot(lease.dir, root, true)
++				stRoot.Close()
++				lease.Close()
++
++				if _, err := os.Lstat(stageDir); !errors.Is(err, os.ErrNotExist) {
++					t.Fatalf("orphan stage-seal dir still exists after sweep: err=%v", err)
++				}
++				if err := ValidateConfiguredRoot(root); err != nil {
++					t.Fatalf("ValidateConfiguredRoot after sweep failed: %v", err)
++				}
++			})
 +		}
 +	})
 +}
