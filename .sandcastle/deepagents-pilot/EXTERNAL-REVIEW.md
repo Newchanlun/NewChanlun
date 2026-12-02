@@ -56,7 +56,7 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节` 和 `原本就有`。没有重要发现则直接 `PASS`；有则合并去重，交给异家族 `grok-4.7` 核实，至少一条成立才 `BLOCK`。裁决要求各工蜂的 `container_id`、`session_id` 分别存在且互不相同。容器 ID 比较忽略大小写；一个 ID 是另一个 ID 的前缀时，按同一容器处理。发现者或核实器违反独立性要求时，整轮记 `FAILED` 并发布 `error`。只有未派核实器的双 PASS 才可沿用。沿用前从原回执重算双 PASS，复核容器和 session 的独立性，并核对原始证据与 `worker_digests` 一致。策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
 
-发现者和核实器共用 #1968 的 `reads_candidate_patch`。工蜂须成功执行指向冻结候选的只读 `git diff` 或 `git show`，且日志中须有真实补丁行。取证门拦截零调用编造与外部 diff 或 textconv 伪造，不从自然语言发现静态判断单条发现涉及的文件是否已读。执行层的专用补丁读取工具见 #1971。核实器在独立只读容器和冻结 checkout 内，按提示词先读全量 diff，再逐条核对源码，遇截断按文件补读。宿主在只载入冻结 head 常规 `.gitattributes` 的干净临时工作树中取对照补丁，不改源仓，兼容 Git 2.39.5。
+发现者和核实器共用 #1968 的 `reads_candidate_patch`。工蜂须成功执行指向冻结候选的只读 `git diff` 或 `git show`，且日志中须有真实补丁行。取证门拦截零调用编造与外部 diff 或 textconv 伪造，不从自然语言发现静态判断单条发现涉及的文件是否已读。执行层的专用补丁读取工具见 #1971。核实器在独立只读容器和冻结 checkout 内，按提示词先读全量 diff，再逐条核对源码，遇截断按文件补读。宿主在只载入冻结 head 常规 `.gitattributes` 的干净临时工作树中取对照补丁，不改源仓，兼容 Git 2.39.5。源仓对象库路径按 Git 的 C 风格加引号，路径里的冒号不会被当成目录分隔符。
 
 核实器对照冻结的 `merge_base` 与 `head`，确认失效场景真实、由本 PR 引入且属重要级别，才判「成立」。首次派发前检查 PR 漂移与 attempt 取代；快照就绪后持 PR 锁复核冻结目标与 attempt 取代关系，再登记 `launch.json`。派发前遇漂移或取代则保留两位发现者明细、记 `STALE`，不启动核实器。
 
@@ -132,9 +132,9 @@ HOST 切换步骤：
 
 新 head 可以沿用旧 PASS，不调用模型。条件：同 PR 某个旧 head 的两位发现者均为 PASS、未派核实器且已发布 success；`patch_id`、`policy_version`、`review_contract`、`controller_code_head` 都相同；并且沿用前通过与正式派发同一组的部署准入（`external-review-worker.mts --admission-only`：controller 已提交且 head 相符、当前镜像和隔离合同有 accepted 记录），且原 run 两份回执的 `image_id` 和 `isolation_contract` 都与本次准入一致。并发合同：同一 PR 的登记（写 target.json）与沿用发布用同一把跨进程 PR 锁串行化；部署准入在锁外先做，锁内重读历史、确认来源仍是同一个 run 后才发布，所以发布时所依据的历史在读后不可能再出现同 PR 的新登记；历史变了就退回双审（补做总准入）。这时新 run 在新 head 上先写 pending 再写 success，描述带 `reuse=<原 run_id> p=<patch_id 前 12 位>`，`outcome.json` 的 `reused_from` 留原 run 的 SHA、patch_id、双审结论、原发布记录和本次准入。对未发送的沿用结果，控制器重做部署准入，并持 PR 锁重验原件。只有本地 run、目标、裁决、分级明细和来源记录均与重验结果一致，才用本次准入记录发布 `success`。不一致则将原 `outcome.json` 另存为 `outcome.reuse-invalidated-*.json`，把当前结果记为 `STALE`，不发布。
 
-以下情况照常双审：当前 head 上已经有过别的 run（对同一 head 再发 attempt 就是要求重新独审）；补丁不同；原结论是 BLOCK、FAILED 或 STALE；本 run 已有任何 worker 状态（双审已经开始，只能恢复双审）；同一补丁的任何其他 run 尚未完结——完结指顶层 outcome 存在，并且所有有派发痕迹的工蜂都有可读回执；outcome 存在本身不算完结，它可能写于另一位 reviewer 仍在运行时（包括在途的显式重审、STALE）；作为沿用来源的 PASS run 也必须已完结；按登记时间从新到旧查同补丁 run，只跳过沿用所得的 PASS，遇到非 PASS 的沿用 run 则停止。第一条真实重审是唯一候选。其状态、合同或证据不符时退回双审，不回退到更早的 PASS；同一补丁的任何 run 里任一 reviewer 留下过 BLOCK 证据——不看整轮结论，逐个读 outcome 的逐位结论、各 worker 的 receipt 结果，以及 events 里的最终消息（receipt 未能消费结果或汇总前中断时 BLOCK 只在这里；能解析成结果对象就按 status 与 summary 首行判定，说明里引用「VERDICT: BLOCK」不算，解析不了才按整段文本匹配），证据读不了（含 `_read` 的权限、属主、符号链接拒绝）按 BLOCK 处理，退回双审，不影响登记；历史 outcome 读不了（JSON 损坏、权限）时不沿用，登记与双审照常；以上判断中，补丁身份算不出的旧 run 一律按同补丁处理（没有 `patch_id` 的旧 run 先按其冻结 SHA 现场重算，`patch_id` 用 plumbing `git diff-tree`，不受本地 diff 配置影响）；policy、模型、提示词或 controller 有变；部署准入不通过，或任一回执的镜像或隔离合同摘要缺失或不符；找不到可重算补丁身份的原 run；原 run 本身就是沿用来的。
+以下情况照常双审：当前 head 上已经有过别的 run（对同一 head 再发 attempt 就是要求重新独审）；补丁不同；原结论是 BLOCK、FAILED 或 STALE；本 run 已有任何 worker 状态（双审已经开始，只能恢复双审）；同一补丁的任何其他 run 尚未完结——完结指顶层 outcome 存在，并且所有有派发痕迹的工蜂都有可读回执；outcome 存在本身不算完结，它可能写于另一位 reviewer 仍在运行时（包括在途的显式重审、STALE）；作为沿用来源的 PASS run 也必须已完结；按登记时间从新到旧查同补丁 run。第一条真实重审是唯一候选。其状态、合同或证据不符时退回双审，不回退到更早的 PASS；同一补丁的任何 run 里任一 reviewer 留下过 BLOCK 证据——不看整轮结论，逐个读 outcome 的逐位结论、各 worker 的 receipt 结果，以及 events 里的最终消息（receipt 未能消费结果或汇总前中断时 BLOCK 只在这里；能解析成结果对象就按 status 与 summary 首行判定，说明里引用「VERDICT: BLOCK」不算，解析不了才按整段文本匹配），证据读不了（含 `_read` 的权限、属主、符号链接拒绝）按 BLOCK 处理，退回双审，不影响登记；历史 outcome 读不了（JSON 损坏、权限）时不沿用，登记与双审照常；以上判断中，补丁身份算不出的旧 run 一律按同补丁处理（没有 `patch_id` 的旧 run 先按其冻结 SHA 现场重算，`patch_id` 用 plumbing `git diff-tree`，不受本地 diff 配置影响）；policy、模型、提示词或 controller 有变；部署准入不通过，或任一回执的镜像或隔离合同摘要缺失或不符；找不到可重算补丁身份的原 run；原 run 本身就是沿用来的。
 
-原 run 的 `status-success.json` 必须为 `done`，且不能同时有 `pending` 或 `done` 的 `status-failure.json` 或 `status-error.json`。跳过较新的沿用 PASS 前，也检查该 run 的终态 journal。任一检查不通过时，新 head 双审，不使用更早的 PASS。
+原 run 的 `status-success.json` 必须为 `done`，且不能同时有 `pending` 或 `done` 的 `status-failure.json` 或 `status-error.json`。跳过较新的沿用 PASS 前，控制器也检查该 run 的终态 journal。只有 `reused_from` 是含非空 `run_id` 的对象，结果和发布状态均为 `success`，`reviews` 为空列表、`verifier` 为 `null`，且无任何工蜂派发痕迹，才跳过该 run。历史记录有 `reused_from` 字段但不满足这些条件时，新 head 双审，不使用更早的 PASS。
 
 `patch_id` 是 `merge_base..head` 每个改动路径的路径、前后 mode、前后 blob 清单的 sha256，补丁逐字相同时才相等。不用 `git patch-id`，因为它忽略空白。main 只改了 PR 没碰的文件时 `patch_id` 不变；冲突解决，或 main 也改了 PR 碰过的文件，都会让它变化并触发重审。残余风险：同一补丁放到新 base 上语义可能变（例如 main 改了被调用的函数）。重审时模型会读新 base 上的相关源码，沿用时不读。CI 会在新 head 上重跑；汇总门 `ci-ok` 是 main 的必需检查（#1742 裁定），CI 失败会拦住合入。
 
@@ -153,7 +153,7 @@ HOST 切换步骤：
 
 等待或回收 checkout 时，优先用 `launch.json` 绑定终态回执。派发身份字段缺失或无效时（例如内容为 `{}`），控制器改用 `process.json` 的非空 `launch_id` 或匹配槽位和冻结目标的 `supervisor.json`。回退时也检查这些记录之间的冲突。若 `launch.json` 中非空的派发身份与回执冲突，则直接拒绝回执。没有记录能绑定派发时，只有未见活动监督才接受原回执来结束等待，不凭该回执回收 checkout。缺少有效的 `launch.json` 仍记 `FAILED`，原回执保留。
 
-控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。两份记录都给出有效 PID 时，PID 也必须一致。无冲突时优先使用 `process.json` 的有效记录，否则使用已绑定 run、PR、head 和槽位的 `supervisor.json`。身份冲突或无法确认退出时，转人工对账，不补记回执、不发布 `error`。
+控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中绑定 run、PR、head 和槽位的 Node 监督进程 PID。两者可以不同。没有有效终态回执时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。任一已绑定 PID 仍在运行时，控制器保留 checkout。身份冲突或无法确认退出时，转人工对账，不补记回执、不发布 `error`。
 
 确认退出且 `receipt.json` 不存在时，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。补记回执保存冻结目标、槽位 `model` 及已核对的 `launch_id`，下次续跑可识别该终态，即使原 PID 已被复用。回执或审阅日志的 JSON 嵌套过深时，控制器按无效证据处理。确认监督退出后，保留坏回执，整轮记 `FAILED` 并发布 `error`。
 

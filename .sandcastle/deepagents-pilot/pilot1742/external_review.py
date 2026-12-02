@@ -475,9 +475,9 @@ def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispat
     return receipt
 
 
-def _recorded_supervisor_pid(worker: Path, target: ReviewTarget,
-                             launch: dict | None) -> tuple[int | None, dict | None]:
-    """返回核对过的监督 PID 和用于绑定补记回执的派发身份。"""
+def _recorded_supervisor_pids(worker: Path, target: ReviewTarget,
+                              launch: dict | None) -> tuple[tuple[int, ...], dict | None]:
+    """返回已绑定的启动器和监督进程 PID，以及补记回执所需的派发身份。"""
     launch = launch or {}
     process = _read_worker_record(worker / "process.json") or {}
     supervisor = _read_worker_record(worker / "supervisor.json") or {}
@@ -486,21 +486,22 @@ def _recorded_supervisor_pid(worker: Path, target: ReviewTarget,
     if any(_valid_id(record.get("model")) not in (None, model)
            or any(key in record and record[key] != getattr(target, key) for key in _TARGET_RECEIPT_FIELDS)
            for record in records):
-        return None, None
+        return (), None
     launch_lid, process_lid, supervisor_lid = (_valid_id(record.get("launch_id")) for record in records)
     if len({lid for lid in (launch_lid, process_lid, supervisor_lid) if lid is not None}) > 1:
-        return None, None
+        return (), None
     pid, supervisor_pid = process.get("pid"), supervisor.get("process_pid")
-    process_pid_valid = type(pid) is int and pid > 0
-    supervisor_pid_valid = type(supervisor_pid) is int and supervisor_pid > 0
-    if process_pid_valid and supervisor_pid_valid and pid != supervisor_pid:
-        return None, None
-    if process_pid_valid and process_lid is not None:
-        return pid, {"launch_id": process_lid, "model": model}
-    if (supervisor_pid_valid and supervisor_lid is not None and supervisor.get("model") == model
+    bound_pids: list[int] = []
+    binding_extra = None
+    if type(pid) is int and pid > 0 and process_lid is not None:
+        bound_pids.append(pid)
+        binding_extra = {"launch_id": process_lid, "model": model}
+    if (type(supervisor_pid) is int and supervisor_pid > 0
+            and supervisor_lid is not None and supervisor.get("model") == model
             and all(key in supervisor for key in ("run_id", "pr_number", "head_sha"))):
-        return supervisor_pid, {"launch_id": supervisor_lid, "model": model}
-    return None, None
+        bound_pids.append(supervisor_pid)
+        binding_extra = {"launch_id": supervisor_lid, "model": model}
+    return tuple(dict.fromkeys(bound_pids)), binding_extra
 
 
 @contextmanager
@@ -738,13 +739,29 @@ def unwrap_json_fence(text: str) -> str:
     return fenced[1] if fenced else text
 
 
+def _quote_git_alternate(path: Path) -> str:
+    """按 Git 的 C 风格引用整个路径，避免冒号被解析为目录分隔符。"""
+    escapes = {"\\": r"\\", '"': r'\"', "\n": r"\n", "\r": r"\r", "\t": r"\t"}
+    parts = ['"']
+    for char in str(path):
+        if char in escapes:
+            parts.append(escapes[char])
+        elif ord(char) < 0x20 or char == "\x7f":
+            parts.append(f"\\{ord(char):03o}")
+        else:
+            parts.append(char)
+    parts.append('"')
+    return "".join(parts)
+
+
 def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
     """只借用源仓对象；在干净工作树里用冻结 head 的常规 .gitattributes 计算补丁。"""
     objects = (source / os.fsdecode(_git(source, "rev-parse", "--git-path", "objects")).removesuffix("\n")).resolve()
     with tempfile.TemporaryDirectory() as temp:
         wt = Path(temp)
         _git(wt, "init", "-q", "--template=")
-        env = {**git_environment(), "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(objects), "GIT_ATTR_NOSYSTEM": "1"}
+        env = {**git_environment(), "GIT_ALTERNATE_OBJECT_DIRECTORIES": _quote_git_alternate(objects),
+               "GIT_ATTR_NOSYSTEM": "1"}
         tree = _git(wt, "ls-tree", "-r", "-z", target.head_sha, env=env)
         for entry in tree.split(b"\0")[:-1]:
             meta, name = entry.split(b"\t", 1)
@@ -1306,7 +1323,14 @@ class ExternalReview:
             if success_journal is None or success_journal["state"] != "done":
                 return None
             if "reused_from" in saved:
-                continue
+                if (isinstance(reused := saved.get("reused_from"), dict)
+                        and _valid_id(reused.get("run_id")) is not None
+                        and saved.get("state") == "success"
+                        and (saved.get("publication") or {}).get("state") == "success"
+                        and saved.get("reviews") == [] and saved.get("verifier") is None
+                        and not any(_worker_dispatched(old_folder / slot) for slot in self._reviewers(old_folder))):
+                    continue
+                return None
             if (old["repository_id"] != target.repository_id
                     or saved.get("state") != "success"
                     or "migrated" in saved
@@ -1386,10 +1410,10 @@ class ExternalReview:
             raise IdentityError("checkout 回收路径含符号链接")
         receipt = None if preparing else _read_terminal_receipt(worker, target, require_dispatch_binding=True)
         launch = _read_worker_record(worker / "launch.json")
-        pid = _recorded_supervisor_pid(worker, target, launch)[0]
+        pids, _ = _recorded_supervisor_pids(worker, target, launch)
         rows = _ps_rows()
         active = supervisor_alive(worker, rows) or any(
-            not state.startswith("Z") and (str(checkout) in command or process == pid)
+            not state.startswith("Z") and (str(checkout) in command or process in pids)
             for process, _, state, command in rows)
         if active or (not preparing and (receipt is None or receipt.get("container_closed") is not True)):
             _save(worker / "checkout-cleanup.json", {"state": "retained", "reason": "activity_or_container_unknown"})
@@ -1584,10 +1608,10 @@ class ExternalReview:
                     time.sleep(self.poll_seconds)
                     continue
                 launch = _read_worker_record(worker / "launch.json")
-                pid, binding_extra = _recorded_supervisor_pid(worker, target, launch)
-                exited = process is not None and process.returncode is not None and process.pid == pid
-                if pid is not None and (exited or not any(p == pid and not state.startswith("Z")
-                                                         for p, _, state, _ in rows)):
+                pids, binding_extra = _recorded_supervisor_pids(worker, target, launch)
+                exited_launcher = process.pid if process is not None and process.returncode is not None else None
+                live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
+                if pids and all(pid == exited_launcher or pid not in live_pids for pid in pids):
                     if not os.path.lexists(receipt):
                         model = _slot_model(slot)
                         binding = {key: getattr(target, key) for key in _TARGET_RECEIPT_FIELDS}

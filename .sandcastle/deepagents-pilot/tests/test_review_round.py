@@ -81,6 +81,8 @@ def test_nonblocking_findings_take_fast_path(lane, env):
     reused = lane.review_pr(1810)
     assert reused["reused_from"]["run_id"] == result["run_id"]
     assert reused["verifier"] is None and reused["graded_round"] == result["graded_round"]
+    _advance_main(lane, env)
+    assert lane.review_pr(1810)["reused_from"]["run_id"] == result["run_id"]
     assert sorted(_launches(lane)) == sorted(review.MODELS)
 
 
@@ -197,13 +199,22 @@ def test_reuse_source_requires_intact_finder_evidence(lane, env, damage):
     assert sorted(_launches(lane)) == sorted(review.MODELS * 2)
 
 
-def test_reuse_does_not_fall_back_to_older_pass_when_latest_review_loses_session(lane, env):
+@pytest.mark.parametrize("reuse_marker", ["缺字段", "空值", "空 run_id", "仍有派发痕迹"])
+def test_reuse_does_not_fall_back_to_older_pass_when_latest_review_loses_session(lane, env, reuse_marker):
     first = lane.review_pr(1810, 1)
     latest = lane.review_pr(1810, 2)
     assert all(r["publication"]["state"] == "success" and "reused_from" not in r for r in (first, latest))
     assert first["target"]["head_sha"] == latest["target"]["head_sha"]
     assert first["target"]["patch_id"] == latest["target"]["patch_id"]
-    (_run_folder(lane, latest) / review.MODELS[0] / "session.jsonl").unlink()
+    folder = _run_folder(lane, latest)
+    (folder / review.MODELS[0] / "session.jsonl").unlink()
+    if reuse_marker != "缺字段":
+        if reuse_marker == "空值":
+            latest["reused_from"] = None
+        else:
+            latest["reused_from"] = {"run_id": first["run_id"] if reuse_marker == "仍有派发痕迹" else ""}
+            latest["reviews"] = []
+        review._save(folder / "outcome.json", latest)
     _advance_main(lane, env)
 
     result = lane.review_pr(1810, 1)
@@ -212,6 +223,7 @@ def test_reuse_does_not_fall_back_to_older_pass_when_latest_review_loses_session
     assert result["target"]["patch_id"] == latest["target"]["patch_id"]
     assert result["publication"]["state"] == "success" and "reused_from" not in result
     assert sorted(_launches(lane)) == sorted(review.MODELS * 3)
+
 
 def test_reuse_source_revalidates_independence_even_with_matching_digests(lane, env):
     first = lane.review_pr(1810)
@@ -638,7 +650,7 @@ def test_synthesized_receipt_stays_bound_after_interrupt_and_pid_reuse(lane, mon
 
 
 @pytest.mark.parametrize("field", ["launch_id", "model", "run_id", "pr_number", "head_sha",
-                                   "base_sha", "merge_base_sha", "controller_code_head", "process_pid"])
+                                   "base_sha", "merge_base_sha", "controller_code_head"])
 def test_exited_worker_retains_evidence_when_dispatch_identity_conflicts(lane, monkeypatch, field):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
@@ -1105,6 +1117,44 @@ def test_verifier_with_unreadable_launch_ignores_unbound_receipt_while_live(lane
     assert path.read_bytes() == saved and _launches(lane) == launched
 
 
+def test_resume_waits_for_distinct_node_supervisor_after_launcher_exits(lane, monkeypatch):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    for model in review.MODELS:
+        assert lane.run_review(target, model, folder).verdict == "PASS"
+    slot = review.MODELS[0]
+    worker = folder / slot
+    checkout = lane.checkout_root / target.run_id / slot
+    checkout.mkdir()
+    launch = review._read(worker / "launch.json")
+    supervisor = {key: launch[key] for key in (*review._TARGET_RECEIPT_FIELDS, "launch_id", "model")}
+    review._save(worker / "process.json", {"pid": 4100, "launch_id": launch["launch_id"]})
+    review._save(worker / "supervisor.json", {**supervisor, "process_pid": 4200})
+    # 命令行不含 --output-dir，只能凭绑定的 PID 判断监督进程仍在运行。
+    rows = [(4200, 4100, "S", "node")]
+    monkeypatch.setattr(review, "_ps_rows", lambda: rows)
+    assert not lane.cleanup_checkout(target, slot, folder)
+    assert checkout.is_dir()
+
+    receipt_path = worker / "receipt.json"
+    receipt_path.unlink()
+    with pytest.raises(EffectPending, match="监督进程未见终态"):
+        lane.review_pr(1810)
+    assert not receipt_path.exists() and not (folder / "outcome.json").exists()
+    assert lane.gateway.sent == ["pending"]
+
+    rows.clear()
+    result = lane.review_pr(1810)
+    receipt = review._read(receipt_path)
+    assert (receipt["status"], receipt["failure_reason"], receipt["container_closed"]) == (
+        "failed", "SupervisorExitedWithoutReceipt", False,
+    )
+    assert all(receipt[key] == value for key, value in supervisor.items())
+    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+    assert lane.gateway.sent == ["pending", "error"] and checkout.is_dir()
+    assert sorted(_launches(lane)) == sorted(review.MODELS)
+
+
 @pytest.mark.parametrize("fault", [
     "launch_id", "pr_number", "unbound", "container_closed", "live-supervisor-pid", "launch 仅有冲突 ID", "launch 仅有冲突模型",
 ])
@@ -1130,7 +1180,7 @@ def test_checkout_requires_bound_receipt_closed_container_and_inactive_superviso
         conflict = {"launch_id": "previous-launch"} if fault == "launch 仅有冲突 ID" else {"model": review.MODELS[1]}
         review._save(worker / "launch.json", conflict)
         assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is None
-        assert review._recorded_supervisor_pid(worker, target, conflict) == (None, None)
+        assert review._recorded_supervisor_pids(worker, target, conflict) == ((), None)
     else:
         receipt[fault] = {"launch_id": "previous-launch", "pr_number": target.pr_number + 1,
                           "container_closed": 1}[fault]
@@ -1231,6 +1281,22 @@ def test_frozen_patch_uses_only_regular_head_attributes(lane, tmp_path, linked):
     assert "Binary files a/link/data.txt" not in observed and "+ordinary modified data" in observed
     assert "Binary files" not in review._git(source, *diff_args).decode()
     assert review.frozen_patch(source, target) == FrozenPatch.from_diff(head, base, base, observed)
+
+
+@pytest.mark.parametrize("repo_name", ["repo:with:colon", 'repo:quote"\\tab\tnewline\nreturn\rcontrol\x07\x7f'])
+def test_frozen_patch_and_review_use_single_alternate_directory(lane, monkeypatch, tmp_path, repo_name):
+    source = lane.source.rename(tmp_path / repo_name)
+    monkeypatch.setattr(lane, "source", source)
+    monkeypatch.setattr(review, "SOURCE_REPO", source)
+    target = lane.target(1810, 1)
+
+    patch = review.frozen_patch(source, target)
+    assert {file.path: file.added for file in patch.files} == {
+        "changed-0": frozenset({"0"}), "changed-1": frozenset({"1"}),
+    }
+    result = lane.review_pr(1810)
+    assert (result["verdict"], result["publication"]["state"]) == ("PASS", "success")
+    assert sorted(_launches(lane)) == sorted(review.MODELS)
 
 
 @pytest.mark.parametrize("bad_receipt", [
