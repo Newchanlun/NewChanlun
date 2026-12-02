@@ -436,6 +436,12 @@ def _read_worker_record(path: Path) -> dict | None:
         return None
 
 
+def _matches_registered_outcome(folder: Path, target: ReviewTarget, outcome: dict) -> bool:
+    registered = asdict(target)
+    return (outcome.get("run_id") == target.run_id and outcome.get("target") == registered
+            and _read(folder / "target.json") == registered and _read(folder / "outcome.json") == outcome)
+
+
 def _valid_id(value: Any) -> str | None:
     return value if isinstance(value, str) and bool(value) else None
 
@@ -1328,7 +1334,7 @@ class ExternalReview:
         登记和双审照常进行。"""
         try:
             return self._reuse_source(target)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, IdentityError):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, IdentityError):
             return None
 
     def _reuse_source(self, target: ReviewTarget) -> dict | None:
@@ -1357,6 +1363,8 @@ class ExternalReview:
                 return None
             old_target = ReviewTarget(**old)
             old_folder = self.state_root / "runs" / old_target.key
+            if not _matches_registered_outcome(old_folder, old_target, saved):
+                return None
             try:
                 if _sent_terminal_states(old_folder) != ["success"]:
                     return None
@@ -1424,17 +1432,22 @@ class ExternalReview:
 
     def reuse_admission(self, target: ReviewTarget, source: dict) -> dict | None:
         """沿用前重做部署准入：原 run 两份回执的镜像和隔离合同都须一致，缺失或不符则照常双审。"""
-        admission = self._deployment_admission(target.controller_code_head)
-        if admission is None:
-            return None
         try:
-            old_folder = self.state_root / "runs" / ReviewTarget(**source["target"]).key
-            receipts = [_read(old_folder / model / "receipt.json") for model in MODELS]
-            images = {receipt.get("image_id") for receipt in receipts}
-            contracts = {receipt.get("isolation_contract") for receipt in receipts}
-        except (OSError, ValueError, TypeError, IdentityError):
-            return None
-        if images != {admission["image_id"]} or contracts != {admission["isolation_contract"]}:
+            source_target = ReviewTarget(**source["target"])
+            old_folder = self.state_root / "runs" / source_target.key
+            if not _matches_registered_outcome(old_folder, source_target, source):
+                return None
+            admission = self._deployment_admission(target.controller_code_head)
+            if admission is None:
+                return None
+            for model in MODELS:
+                receipt = _read_worker_record(old_folder / model / "receipt.json")
+                if (receipt is None or receipt.get("model") != model
+                        or not _receipt_matches_target(receipt, source_target)
+                        or receipt.get("image_id") != admission["image_id"]
+                        or receipt.get("isolation_contract") != admission["isolation_contract"]):
+                    return None
+        except (OSError, ValueError, KeyError, TypeError, RecursionError, IdentityError):
             return None
         return admission
 
@@ -1454,8 +1467,11 @@ class ExternalReview:
         receipt = None if preparing else _read_terminal_receipt(worker, target, require_dispatch_binding=True)
         launch = _read_worker_record(worker / "launch.json")
         pids, _ = _recorded_supervisor_pids(worker, target, launch)
+        unstarted = (receipt is not None and receipt.get("status") == "failed"
+                     and receipt.get("failure_reason") == "SupervisorNotStarted"
+                     and not os.path.lexists(worker / "process.json") and not os.path.lexists(worker / "supervisor.json"))
         rows = _ps_rows()
-        active = pids is None or supervisor_alive(worker, rows) or any(
+        active = pids is None or (not pids and not (preparing or unstarted)) or supervisor_alive(worker, rows) or any(
             not state.startswith("Z") and (str(checkout) in command or process in pids)
             for process, _, state, command in rows)
         if active or (not preparing and (receipt is None or receipt.get("container_closed") is not True)):
@@ -1469,7 +1485,7 @@ class ExternalReview:
         if receipt is not None and (volume := receipt.get("volume")) is not None and receipt.get("volume_removed") is not True:
             if volume != REVIEW_VOLUME_PREFIX + receipt["launch_id"]:
                 raise IdentityError("回执里的审阅卷不属于本次 launch")
-            removed = (launch is not None and launch.get("launch_id") == receipt["launch_id"]
+            removed = (bool(pids) and launch is not None and launch.get("launch_id") == receipt["launch_id"]
                        and self.remove_review_volume(volume))
             cleanup.update(volume=volume, volume_state="removed" if removed else "retained")
         _save(worker / "checkout-cleanup.json", cleanup)
@@ -1626,14 +1642,19 @@ class ExternalReview:
                     pre_launch_check()
                 if role == "verifier" and self._superseded_on_head(target):
                     raise Stale("同 head 已有更晚登记的 attempt，不再派发核实器")
-                with _open_supervisor_log(worker) as log:
+                try:
                     _save(worker / "launch.json", launch)
-                    try:
+                except OSError as error:
+                    raise EffectPending("未能写入 launch.json，未启动监督；修复写入后用同一 attempt 重跑") from error
+                try:
+                    with _open_supervisor_log(worker) as log:
                         process = subprocess.Popen([*self.launcher, "--output-dir", str(worker)], env=env,
                                                    stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
-                    except OSError:
-                        _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
-                              "failure_reason": "SupervisorNotStarted", "container_closed": True})
+                except (OSError, IdentityError):
+                    if process is not None or worker.is_symlink() or worker.resolve() != worker.absolute():
+                        raise
+                    _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
+                          "failure_reason": "SupervisorNotStarted", "container_closed": True})
             if process is not None:
                 _save(worker / "process.json", {"pid": process.pid, "launch_id": launch["launch_id"]})
         elif not (worker / "launch.json").exists():
@@ -1738,7 +1759,7 @@ class ExternalReview:
         if admission is not None:
             with self._pr_lock(target.pr_number):
                 current = self.reuse_source(target)
-                if current is not None and current["run_id"] == source_id:
+                if current is not None and current == source:
                     expected = _reuse_outcome(target, current, admission)
                     fields = ["run_id", "verdict", "state", "reviews", "verifier", "failure_reason", "target"]
                     if _graded_contract(target):
@@ -1839,9 +1860,9 @@ class ExternalReview:
                 if reuse is not None:
                     source, admission = reuse
                     with self._pr_lock(target.pr_number):
-                        # 部署准入在锁外，可能耗时；锁内重读历史，来源仍是同一个才发布。
+                        # 部署准入在锁外，可能耗时；锁内重读历史，来源记录未变才发布。
                         current = self.reuse_source(target)
-                        if current is not None and current["run_id"] == source["run_id"]:
+                        if current is not None and current == source:
                             return self._publish_reuse(target, folder, publisher, source, admission)
                 if target.reuse_planned and not verifier_dispatched and not any((folder / model).exists() for model in MODELS):
                     self.admit_space(target)  # 登记时因可沿用跳过了总准入，现在退回双审，补做

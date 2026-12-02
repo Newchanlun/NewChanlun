@@ -226,6 +226,82 @@ def test_reuse_source_requires_intact_finder_evidence(lane, env, damage):
     assert sorted(_launches(lane)) == sorted(review.MODELS * 2)
 
 
+@pytest.mark.parametrize("replace_run_id", [False, True])
+def test_reuse_cannot_mix_original_review_with_another_runs_admission(lane, env, monkeypatch, replace_run_id):
+    monkeypatch.delenv("SANDCASTLE_APPARMOR_ABSENT", raising=False)
+    first = lane.review_pr(1810)
+    _advance_main(lane, env, rewrite="另一份补丁")
+    monkeypatch.setenv("SANDCASTLE_APPARMOR_ABSENT", "accept")
+    image = "sha256:" + "2" * 64
+    (lane.source / ".git" / "fake-admission").write_text(image)
+    (lane.state_root / "runs" / "fake-worker-image").write_text(image)
+    other = lane.review_pr(1810)
+    assert all([r["verdict"] for r in result["reviews"]] == ["PASS", "PASS"] for result in (first, other))
+    assert first["target"]["patch_id"] != other["target"]["patch_id"]
+    for model in review.MODELS:
+        previous, current = (review._read(_run_folder(lane, result) / model / "receipt.json")
+                             for result in (first, other))
+        assert previous["image_id"] != current["image_id"]
+        assert previous["isolation_contract"] != current["isolation_contract"]
+    mismatched = {**first, "target": other["target"]}
+    if replace_run_id:
+        mismatched["run_id"] = other["run_id"]
+    review._save(_run_folder(lane, first) / "outcome.json", mismatched)
+    _advance_main(lane, env)
+    target = lane.target(1810, 1)
+    assert target.patch_id == first["target"]["patch_id"]
+    assert lane.reuse_admission(target, other) is not None
+    source = lane.reuse_source(target)
+    admission = lane.reuse_admission(target, mismatched)
+
+    result = lane.review_pr(1810)
+
+    assert source is None and admission is None
+    assert result["publication"]["state"] == "success" and "reused_from" not in result
+    assert [r["verdict"] for r in result["reviews"]] == ["PASS", "PASS"]
+    assert sorted(_launches(lane)) == sorted(review.MODELS * 3)
+
+
+@pytest.mark.parametrize("field", ["run_id", "target"])
+def test_mismatched_reused_outcome_prevents_fallback_to_older_pass(lane, env, field):
+    first = lane.review_pr(1810)
+    _advance_main(lane, env)
+    reused = lane.review_pr(1810)
+    assert reused["reused_from"]["run_id"] == first["run_id"]
+    review._save(_run_folder(lane, reused) / "outcome.json", {**reused, field: first[field]})
+    _advance_main(lane, env)
+    target = lane.target(1810, 1)
+    assert target.patch_id == first["target"]["patch_id"]
+
+    assert lane.reuse_source(target) is None
+    result = lane.review_pr(1810)
+
+    assert result["publication"]["state"] == "success" and "reused_from" not in result
+    assert sorted(_launches(lane)) == sorted(review.MODELS * 2)
+
+
+def test_reuse_rejects_historical_row_not_matching_registered_directory(lane, env):
+    first = lane.review_pr(1810)
+    stray = lane.state_root / "runs" / "r0-p1810-重复目录"
+    review._save(stray / "target.json", first["target"])
+    review._save(stray / "outcome.json", {**first, "extra": "另一份记录"})
+    _advance_main(lane, env)
+
+    assert lane.reuse_source(lane.target(1810, 1)) is None
+
+
+@pytest.mark.parametrize("field", ["run_id", "model"])
+def test_reuse_admission_requires_receipts_bound_to_registered_target_and_slot(lane, field):
+    first = lane.review_pr(1810)
+    target = review.ReviewTarget(**first["target"])
+    path = _run_folder(lane, first) / review.MODELS[0] / "receipt.json"
+    receipt = review._read(path)
+    assert lane.reuse_admission(target, first) is not None
+    review._save(path, {**receipt, field: "不匹配"})
+
+    assert lane.reuse_admission(target, first) is None
+
+
 @pytest.mark.parametrize("reuse_marker", ["缺字段", "空值", "空 run_id", "仍有派发痕迹"])
 def test_reuse_does_not_fall_back_to_older_pass_when_latest_review_loses_session(lane, env, reuse_marker):
     first = lane.review_pr(1810, 1)
@@ -1349,6 +1425,42 @@ def test_checkout_requires_bound_receipt_closed_container_and_inactive_superviso
     }
 
 
+@pytest.mark.parametrize(("record", "unstarted"), [
+    ('{"pid":4321}', False), ("{", False), (None, False), ('{"pid":4321}', True), (None, True),
+])
+def test_checkout_without_bound_pid_requires_confirmed_nonstart(lane, monkeypatch, record, unstarted):
+    slot = review.MODELS[0]
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / slot
+    checkout = lane.checkout_root / target.run_id / slot
+    checkout.mkdir(parents=True)
+    launch = {key: getattr(target, key) for key in review._TARGET_RECEIPT_FIELDS}
+    launch.update(model=slot, launch_id=target.run_id)
+    review._save(worker / "prepare.json", {"run_id": target.run_id, "checkout": str(checkout)})
+    review._save(worker / "launch.json", launch)
+    receipt = {**launch, "status": "completed", "container_closed": True, "volume_removed": False,
+               "volume": review.REVIEW_VOLUME_PREFIX + target.run_id}
+    if unstarted:
+        receipt.update(status="failed", failure_reason="SupervisorNotStarted")
+        del receipt["volume"]
+    review._save(worker / "receipt.json", receipt)
+    if record is not None:
+        (worker / "process.json").write_text(record)
+    monkeypatch.setattr(review, "_ps_rows", lambda: [(4321, 1, "S", "无关进程")] if record else [])
+    removed = []
+    monkeypatch.setattr(lane, "remove_review_volume", lambda name: removed.append(name) or True)
+
+    reclaimed = unstarted and record is None
+    assert lane.cleanup_checkout(target, slot, folder) is reclaimed
+    assert checkout.exists() is not reclaimed
+    assert removed == []
+    assert review._read(worker / "checkout-cleanup.json") == (
+        {"state": "removed", "checkout": str(checkout)} if reclaimed
+        else {"state": "retained", "reason": "activity_or_container_unknown"}
+    )
+
+
 @pytest.mark.parametrize("dispatch_record", ["process.json", "supervisor.json"])
 def test_checkout_accepts_bound_dispatch_when_launch_is_corrupt_but_keeps_volume(lane, monkeypatch, dispatch_record):
     slot = review.MODELS[0]
@@ -2315,6 +2427,65 @@ def test_unexpected_verifier_exception_publishes_terminal_error(lane, monkeypatc
     assert not (_run_folder(lane, result) / _VERIFIER / "launch.json").exists()
     assert review._read(_run_folder(lane, result) / "outcome.json") == result
     assert lane.gateway.sent == ["pending", "error"]
+
+
+@pytest.mark.parametrize(("failure", "expected"), [(KeyboardInterrupt, KeyboardInterrupt), (OSError, EffectPending)])
+def test_interrupted_launch_registration_can_retry_same_attempt(lane, monkeypatch, failure, expected):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / review.MODELS[0]
+    save = review._save
+
+    def interrupt_registration(path, value):
+        if path == worker / "launch.json":
+            raise failure("写入派发记录前中断")
+        save(path, value)
+
+    with monkeypatch.context() as paused:
+        paused.setattr(review, "_save", interrupt_registration)
+        with pytest.raises(expected):
+            lane.review_pr(1810)
+
+    assert (worker / "prepare.json").is_file()
+    assert not review._worker_dispatched(worker)
+    assert not (folder / "outcome.json").exists()
+
+    result = lane.review_pr(1810)
+
+    assert result["run_id"] == target.run_id and result["publication"]["state"] == "success"
+    assert [r["verdict"] for r in result["reviews"]] == ["PASS", "PASS"]
+    assert lane.gateway.sent == ["pending", "success"]
+    assert sorted(_launches(lane)) == sorted(review.MODELS)
+
+
+@pytest.mark.parametrize("kind", ["目录", "FIFO"])
+def test_log_open_failure_after_launch_registration_is_terminal(lane, monkeypatch, kind):
+    slot = review.MODELS[0]
+    open_log = review._open_supervisor_log
+
+    def invalid_log(worker):
+        if worker.name == slot:
+            path = worker / "supervisor.log"
+            if kind == "FIFO":
+                os.mkfifo(path, 0o600)
+            else:
+                path.mkdir()
+        return open_log(worker)
+
+    monkeypatch.setattr(review, "_open_supervisor_log", invalid_log)
+    result = lane.review_pr(1810)
+
+    target = review.ReviewTarget(**result["target"])
+    worker = _run_folder(lane, result) / slot
+    receipt = review._read_terminal_receipt(worker, target, require_dispatch_binding=True)
+    assert receipt is not None
+    assert (receipt["status"], receipt["failure_reason"], receipt["container_closed"]) == (
+        "failed", "SupervisorNotStarted", True,
+    )
+    assert review._read(worker / "checkout-cleanup.json")["state"] == "removed"
+    assert not (lane.checkout_root / target.run_id / slot).exists()
+    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+    assert lane.gateway.sent == ["pending", "error"] and _launches(lane) == [review.MODELS[1]]
 
 
 @pytest.mark.parametrize("kind", ["directory", "fifo"])

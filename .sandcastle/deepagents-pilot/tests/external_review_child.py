@@ -97,8 +97,10 @@ events = [{"type": "thread.started", "thread_id": session}, *tool,
           {"type": "turn.completed"}]
 (folder / "events.jsonl").write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in events) + "\n")
 (folder / "session.jsonl").write_text(json.dumps({"type": "session_meta", "payload": {"id": session}}) + "\n")
+image = runs / "fake-worker-image"
 record = {**launch, "status": "completed", "sandbox": "docker-read-only", "exit_code": 0, "container_closed": True,
-          "image_id": "sha256:" + "1" * 64, "isolation_contract": isolation_contract, "container_id": uuid.uuid4().hex,
+          "image_id": image.read_text().strip() if image.exists() else "sha256:" + "1" * 64,
+          "isolation_contract": isolation_contract, "container_id": uuid.uuid4().hex,
           "filesystem": {"source_write": "EROFS", "git_write": "EROFS", "host_read": "ENOENT", "state_write": "ENOENT"},
           "session_id": session, "turn_completed": True, "result": output,
           "before": {"head": launch["head_sha"], "branch": "HEAD", "status": ""},

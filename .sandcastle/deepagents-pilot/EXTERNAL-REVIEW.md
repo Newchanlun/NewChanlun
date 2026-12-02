@@ -54,7 +54,9 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 ## Slice 3A：只阻断核实成立的重要发现
 
-两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节` 和 `原本就有`。没有重要发现则直接 `PASS`；有则合并去重，交给 `grok-4.7` 核实，至少一条成立才 `BLOCK`。裁决要求各工蜂的 `container_id`、`session_id` 分别存在且互不相同。容器 ID 比较忽略大小写；一个 ID 是另一个 ID 的前缀时，按同一容器处理。发现者或核实器违反独立性要求时，整轮记 `FAILED` 并发布 `error`。只有未派核实器的双 PASS 才可沿用。沿用前从原回执重算双 PASS，复核容器和 session 的独立性，并核对原始证据与 `worker_digests` 一致。策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
+两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节` 和 `原本就有`。没有重要发现则直接 `PASS`；有则合并去重，交给 `grok-4.7` 核实，至少一条成立才 `BLOCK`。裁决要求各工蜂的 `container_id`、`session_id` 分别存在且互不相同。容器 ID 比较忽略大小写；一个 ID 是另一个 ID 的前缀时，按同一容器处理。发现者或核实器违反独立性要求时，整轮记 `FAILED` 并发布 `error`。策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
+
+只有未派核实器的双 PASS 才可沿用。控制器先核对原 `outcome.json` 的 `run_id` 和 `target` 与登记的 `target.json` 一致，再从该 run 重算双 PASS，复核容器和 session 的独立性，并核对原始证据与 `worker_digests` 一致。部署准入读取同一 run 目录中绑定冻结目标和模型槽位的回执，核对镜像和隔离合同。
 
 和两位 `MODELS` 发现者使用同一口径：控制器按 `domain.MODEL_FAMILY` 静态校验配置中请求派发的 `grok-4.7` 与两位发现者异家族。`external-review-worker.mts` 回执不记录代理的实际路由，当前 `review_preflight.py` 只探测两位发现者，尚未覆盖核实器。CLIProxyLocal 的上游路由映射属宿主受信边界，由部署负责人在启用前核实。核实器自动路由预检与代理封签回执留待后续切片（见 [#2280](https://github.com/Newchanlun/NewChanlun/pull/2280)）。
 
@@ -66,7 +68,7 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍在运行时，控制器继续等，不汇总、不发 `error`。确认进程退出后，若回执路径不存在，控制器补记失败；若路径存在但回执无效，则保留现场，由工蜂校验拒绝。
 
-卷和容器回收（`reap_review_volumes`）与 checkout 回收共用已绑定 PID 和身份核验；监督 PID 存活、身份冲突或监督状态不明时，保留容器与卷。
+卷和容器回收（`reap_review_volumes`）与 checkout 回收共用已绑定 PID 和身份核验。已登记派发后，没有可核验的已绑定 PID 就保留 checkout，不补删卷；只有终态回执是 `SupervisorNotStarted` 且 `process.json`、`supervisor.json` 均不存在时，才可按未启动回收 checkout。监督 PID 存活、身份冲突或监督状态不明时，保留容器与卷。
 
 `outcome.json` 的 `worker_digests` 绑定校验实际读取的 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 原始字节 SHA-256；校验与摘要读取只接受常规文件，并使用 `O_NOFOLLOW | O_NONBLOCK`。正常续跑时，当前策略合同不符则记 `STALE`，不派发新审，也不续发未发送的终态。续发、`STALE` 恢复和跨部署迁移均独立扫描 `status-{success,failure,error}` 三种终态 journal。只有一条为 `pending` 或 `done` 时，控制器只读认领，不覆盖远端状态。有多条发送记录、缺少对应的 `outcome.json`，或分级裁决与 journal 冲突时，转人工对账。
 
@@ -74,7 +76,7 @@ FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍
 
 只对未发送或已对账确认未生效的终态重验工蜂证据。跨部署迁移先只读对账，确需重验时才核对发现者派发提示词。重验从已绑定的回执重算裁决，核对 `verdict`、`state`、`graded_round` 和 `worker_digests`；首次汇总证据不符或续发重验不符时降为 `FAILED`、发布 `error` 并省略摘要，恢复重验不符则保留 `STALE`、不补发。
 
-宿主以 `O_NOFOLLOW | O_NONBLOCK` 打开 `supervisor.log`，确认是常规文件才登记 `launch.json`。日志打不开就不登记 launch；仅无派发痕迹的 checkout 才按未派发回收。已留痕迹却无法确认终态时保留现场待对账；监督进程启动失败则写失败回执，走同一校验。核实器轮询异常时，有可读回执才重验；已派发但没有可读回执时留待收养。清理失败不覆盖已校验的结论。入口只在准备派发发现者时检查一次额度，同轮核实不重复准入。跨轮历史、增量 diff 和四轮收敛留给 Slice 3B；PR 评论与巡检增强留给 Slice 4。
+宿主先登记 `launch.json`，再以 `O_NOFOLLOW | O_NONBLOCK` 打开 `supervisor.log`，确认是常规文件后启动监督。未能写入派发记录时不创建监督日志，可用同一 attempt 重跑。打开日志或启动监督失败时，写入绑定本次派发的 `SupervisorNotStarted` 回执，走同一终态校验。已留派发痕迹却无法确认终态时保留现场待对账。核实器轮询异常时，有可读回执才重验；已派发但没有可读回执时留待收养。清理失败不覆盖已校验的结论。入口只在准备派发发现者时检查一次额度，同轮核实不重复准入。跨轮历史、增量 diff 和四轮收敛留给 Slice 3B；PR 评论与巡检增强留给 Slice 4。
 
 ## 启用前完成部署验收
 
