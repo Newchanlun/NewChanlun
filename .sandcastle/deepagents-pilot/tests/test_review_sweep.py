@@ -363,6 +363,9 @@ _FLATTENED_KEY_ARGUMENTS = (
     "--pr {pr} --private-key /tmp/dir --attempt old/k.pem",
     "--private-key /tmp/dir --attempt old/k.pem --pr {pr}",
     "--pr {pr} --private-key /tmp/dir --pr bad/k.pem",
+    "--private-key /tmp/dir --attempt --pr {pr}",
+    "--private-key /keys/review -- archive/key.pem --pr {pr}",
+    "--private-key /tmp/dir --pr --pr {pr}",
 )
 _AMBIGUOUS_PR_ARGUMENTS = (
     (1810, "--pr 1810 --private-key /tmp/keys --pr 1811", {1810, 1811}),
@@ -518,6 +521,37 @@ def _assert_review_write_locks_held(lane, number, head):
     with (pytest.raises(review.EffectPending, match="持锁"),
           review.head_status(lane.state_root / "status-locks", review.REPOSITORY_ID, head)):
         pytest.fail("写前复核时未持 head 状态锁")
+
+
+@pytest.mark.parametrize(("during", "behind"), [
+    ("checks", False), ("review_status", False), ("review_status", True),
+])
+def test_manual_review_started_during_locked_remote_read_blocks_write(lane, monkeypatch, during, behind):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    green(github, head)
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
+
+    read = getattr(github, during)
+    # 追平的计划阶段不读状态明细；合入的计划阶段会先读一次。
+    write_read = 1 if behind else 2
+    reads = []
+
+    def start_review_on_read(*args):
+        reads.append(args[0])
+        if len(reads) == write_read:
+            _assert_review_write_locks_held(lane, number, head)
+            host.rows.append((4999, 1, "S", f"python -m pilot1742.external_review review-pr --pr {number}"))
+            assert len(lane.status(number)) == 1
+        return read(*args)
+
+    monkeypatch.setattr(github, during, start_review_on_read)
+    actions = sweep.merge_actions(github.open_pulls(), {number: github.pr(number)})
+    assert reads == [head] * write_read
+    assert acts(actions, number) == ["behind-waiting" if behind else "waiting"]
+    assert not github.calls
 
 
 @pytest.mark.parametrize(("check", "state"), [
@@ -1104,15 +1138,19 @@ def test_reviewer_identity_rejects_other_prs_zombies_and_unrelated_commands():
     ("pilot1742.external_review review-pr --pr=7 --private-key /k", {7}),
     ("pilot1742.external_review review-pr --private-key /k --pr 7", {7}),
     ("pilot1742.external_review review-pr --private-key '/path to/key' --pr 7", {7}),
-    ("pilot1742.external_review review-pr --pri --pr 99 --pr=7", {7}),
+    ("pilot1742.external_review review-pr --pri --pr 99 --pr=7", {7, 99}),
     ("pilot1742.external_review review-pr --pr 9 --pr=7", {9, 7}),
     ("pilot1742.external_review review-pr --private-key /k's --pr 7", {7}),
     ("pilot1742.review_sweep run-review --expect-head abc --pr=7", {7}),
     ("pilot1742.review_sweep run-review --expect-head=abc --pr=7 --private-key=/k", {7}),
-    ("pilot1742.external_review review-pr --private-key --pr 7", set()),
-    ("pilot1742.external_review review-pr --private-key '--pr=7'", set()),
-    ("pilot1742.review_sweep run-review --expect-head --pr=7", set()),
-    ("pilot1742.external_review review-pr -- --pr 7", set()),
+    # ps 没保留参数边界；即便命令可能被 CLI 拒绝，也保守地把候选记为在途。
+    ("pilot1742.external_review review-pr --private-key --pr 7", {7}),
+    ("pilot1742.external_review review-pr --private-key --pr=7", {7}),
+    ("pilot1742.review_sweep run-review --expect-head --pr=7", {7}),
+    ("pilot1742.external_review review-pr -- --pr 7", {7}),
+    ("pilot1742.external_review review-pr --private-key /tmp/dir --attempt --pr 1810", {1810}),
+    ("pilot1742.external_review review-pr --private-key /keys/review -- archive/key.pem --pr 2362", {2362}),
+    ("pilot1742.external_review review-pr --private-key /tmp/dir --pr --pr 1810", {1810}),
     ("pilot1742.external_review review-pr --pr=０７", set()),
     ("pilot1742.external_review review-pr --pr=0", set()),
     *((f"pilot1742.external_review review-pr {args}", numbers) for _, args, numbers in _AMBIGUOUS_PR_ARGUMENTS),
@@ -1561,6 +1599,73 @@ def test_terminal_evidence_yields_queue_head_and_blocks_update_recheck(
     assert acts(actions) == ["behind-waiting"] and actions[0]["queue_head"] is False
     assert acts(actions, 1811) == ["update-branch"]
     assert github.calls == [("update", 1811, github._pr(1811)["head"]["sha"])]
+
+
+@pytest.mark.parametrize("case", [
+    "无裁决待对账", "无裁决无结果", "无裁决有结果", "无结果", "ID 冲突",
+    "ID 非正整数", "SHA 不符", "状态不符", "描述不符", "未生效却已发布",
+    "有效双 PASS", "有效沿用 PASS",
+])
+def test_update_requires_consistent_success_journal_in_plan_and_under_locks(lane, monkeypatch, case):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    _more_pulls(lane, github, [1811])
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    folder = lane.state_root / "runs" / target.key
+    green(github, head)
+    github.states[number] = github.states[1811] = {"mergeable_state": "behind"}
+    pulls = github.open_pulls()
+    states = {p["number"]: github.pr(p["number"]) for p in pulls}
+    original_status = github.review_status
+
+    def read_status(sha, app_id):
+        if sha == head:
+            _assert_review_write_locks_held(lane, number, head)
+            outcome_path = folder / "outcome.json"
+            outcome = review._read(outcome_path)
+            result = dict(outcome["publication"])
+            if case.startswith("无裁决"):
+                outcome_path.unlink()
+            if case == "有效沿用 PASS":
+                source = str(uuid.uuid4())
+                result["description"] = review._status_description(target, "success", source)
+                review._save(outcome_path, {
+                    **outcome, "reused_from": {"run_id": source}, "reviews": [], "publication": result,
+                })
+            journal = {"state": "done", "result": result}
+            if case == "无裁决待对账":
+                journal = {"state": "pending"}
+            elif case in ("无裁决无结果", "无结果"):
+                del journal["result"]
+            elif case == "未生效却已发布":
+                journal = {"state": "reconciled_not_applied"}
+            elif case == "ID 冲突":
+                result["id"] += 1
+            elif case == "ID 非正整数":
+                result["id"] = True
+            elif case == "SHA 不符":
+                result["sha"] = "0" * 40
+            elif case == "状态不符":
+                result["state"] = "failure"
+            elif case == "描述不符":
+                result["description"] = "success"
+            review._save(folder / "effects" / "status-success.json", journal)
+        return original_status(sha, app_id)
+
+    allowed = case.startswith("有效")
+    with monkeypatch.context() as scoped:
+        scoped.setattr(github, "review_status", read_status)
+        actions = sweep.merge_actions(pulls, states)
+    assert acts(actions, number) == ["update-branch" if allowed else "behind-waiting"]
+    assert github.calls == ([("update", number, head)] if allowed else [])
+
+    github.calls.clear()
+    actions = sweep.merge_actions(pulls, states)
+    assert acts(actions, number) == ["update-branch" if allowed else "behind-waiting"]
+    if not allowed:
+        assert actions[0]["queue_head"] is False
+    expected = (number, head) if allowed else (1811, github._pr(1811)["head"]["sha"])
+    assert github.calls == [("update", *expected)]
 
 
 @pytest.mark.parametrize("change", [

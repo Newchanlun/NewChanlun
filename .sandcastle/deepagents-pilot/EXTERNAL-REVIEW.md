@@ -44,7 +44,9 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 `registered_at_ns` 必须是正整数。巡检发现同 head 的登记时间无效时，不再为该 PR 选取 run。合入、追平和 PASS 沿用也拒绝无效登记，不回退到更早的 PASS。
 
-落后 PR 先追平，再审新 head。分配队首前，巡检核对本地登记和当前契约最新 run 的终态。只要 `effects/status-failure.json` 或 `effects/status-error.json` 已是 `pending` 或 `done`，该 PR 就让出队首，不追平。即使 `outcome.json` 不存在、尚未回填 `publication`，或远端显示 `pending` 或 `success`，规则也不变。已发布失败后改记为 `STALE` 同样阻止追平；未发送终态且无 `publication` 的中途 `STALE` 不挡追平。登记或终态 journal 损坏时不追平，也不占队首。符号链接视为不可读。
+落后 PR 先追平，再审新 head。分配队首前，巡检核对本地登记和当前契约最新 run 的终态。失败或错误的终态 journal 为 `pending` 或 `done` 时，不追平，也不占队首。任一终态 journal 为这两种状态却缺少 `outcome.json` 时，保留当前 head，等待人工对账。远端显示 `pending` 或 `success` 不改变这两条规则。
+
+`effects/status-success.json` 为 `done` 时，其 `result` 须含正整数 ID，SHA、`success` 状态和描述须匹配登记的 run。沿用的 PASS 还要在描述中绑定 `reused_from` 的来源。有 `publication` 时，两份记录的 ID 必须一致；若 journal 记为 `reconciled_not_applied`，却还留有已发布的 success，则等待人工对账。已发布失败后改记为 `STALE` 仍阻止追平；未发送终态且无 `publication` 的中途 `STALE` 不挡追平。登记或终态 journal 损坏时不追平，也不占队首。符号链接视为不可读。
 
 远端检查报失败时，巡检才在计划追平时读取绑定 App 的状态明细。绑定 App 最新的同名 check run 优先于 commit status。只有 commit status 的 `failure` 或 `error` 能凭描述绑定同 head 的旧契约登记；失败的 check run 不豁免，也不会被旧的 commit status 绿灯覆盖。当前契约最新 run 已有任一终态 journal 为 `pending` 或 `done`，或已有 `publication`，就不豁免。此规则也适用于已改记为 `STALE` 的 run。状态明细或本地证据不可读时不豁免。
 
@@ -54,12 +56,12 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检先确认没有在途审查，再按动作复核：
 
-- 合入前，重读 `MERGE_CHECKS` 中全部绑定检查（`deepagents/review`、`ci-ok`、`DevSkim`）和审查 App 的 `deepagents/review` 状态明细。只有三项均为 `success`，且状态明细与本地当前契约的 PASS 一致，才发起合入。即使分支保护不要求 `DevSkim`，它仍须通过。
+- 合入前，重读 `MERGE_CHECKS` 中全部绑定检查（`deepagents/review`、`ci-ok`、`DevSkim`）和审查 App 的 `deepagents/review` 状态明细。三项均须为 `success`，且状态明细须与本地当前契约的 PASS 一致。即使分支保护不要求 `DevSkim`，它仍须通过。
 - 追平前，已绑定审查 App 时只调用一次 `review_status`。巡检用返回的同一条记录判断失败与旧契约豁免。失败的 check run 阻止追平；commit status 的 `failure` 或 `error` 只有能绑定旧契约登记时才可豁免。远端没有失败时，按本地登记和终态 journal 判断。
 
-写前复核读取超时记为 `evidence-insufficient`，并停止本轮后续合入和追平。
+远端读取结束且本地校验通过后，巡检仍持双锁，在发出合入或追平请求前再查一次进程表。若出现新的在途审查，则不发写请求，分别记为 `waiting` 或 `behind-waiting`。写前复核读取超时记为 `evidence-insufficient`，并停止本轮后续合入和追平。
 
-手动重审尚未写入 `target.json` 时，巡检按进程参数识别。巡检按空白切分 `ps` 展平的命令行，因此路径中的字面单引号和双引号不会吞掉中间参数。模块名可单独写在 `-m` 后，也可紧连写成 `-m<模块>`，或与其他 Python 短选项合写，如 `-um<模块>`。审查入口严格校验 `--pr` 和 `--attempt` 为 ASCII 正整数。进程扫描只校验 `--pr`，接受 `--pr N` 和 `--pr=N`。如果路径展开后出现额外的合法 `--pr` 候选，巡检把该进程的所有候选 PR 都视为在途。并发上限仍按进程计数，一个进程只占一个名额。
+手动重审尚未写入 `target.json` 时，巡检按进程参数识别。巡检按空白切分 `ps` 展平的命令行，先定位审查模块和子命令。模块名可单独写在 `-m` 后，也可紧连写成 `-m<模块>`，或与其他 Python 短选项合写，如 `-um<模块>`。找到子命令后，巡检逐词提取 `--pr N` 和 `--pr=N` 的 ASCII 正整数候选，不把路径中的引号当作分隔符，不在 `--` 处截断，也不跳过看起来像其他选项的词。即使路径贡献了额外候选，也把所有候选 PR 视为在途。CLI 仍独立校验参数，包括 `--pr` 和 `--attempt`。并发上限按进程计数，一个进程只占一个名额。
 
 合入前须核对远端 commit status 的 ID、SHA、状态和描述与 `publication` 一致。若同 run 的 `status-failure.json` 或 `status-error.json` 为 `pending` 或 `done`，则不合入。存在 `status-success.json` 时，该记录须为 `done`，其 `result` 须与 `publication` 一致。没有 success journal 的历史记录仍按本地发布记录和远端状态核对；任何终态 journal 损坏或为符号链接时，都不合入。远端绿灯失配且没有在途或排队的新审时，即使本地已记 `done`，该 PR 也让出队首。
 
@@ -183,6 +185,8 @@ HOST 切换步骤：
 新 head 可以沿用旧 PASS，不调用模型。条件：同 PR 某个旧 head 的两位发现者均为 PASS、未派核实器且已发布 success；`patch_id`、`policy_version`、`review_contract`、`controller_code_head` 都相同；并且沿用前通过与正式派发同一组的部署准入（`external-review-worker.mts --admission-only`：controller 已提交且 head 相符、当前镜像和隔离合同有 accepted 记录），且原 run 两份回执的 `image_id` 和 `isolation_contract` 都与本次准入一致。并发合同：同一 PR 的登记（写 target.json）与沿用发布用同一把跨进程 PR 锁串行化。写登记时在锁内分配 `registered_at_ns`，取当前时间与该 PR 历史最大登记值加 1 中的较大者，冻结先后或墙钟回拨不会改变登记顺序；部署准入在锁外先做，锁内重读历史、确认来源仍是同一个 run 后才发布，所以发布时所依据的历史在读后不可能再出现同 PR 的新登记；历史变了就退回双审（补做总准入）。这时新 run 在新 head 上先写 pending 再写 success，描述带 `reuse=<原 run_id> p=<patch_id 前 12 位>`，`outcome.json` 的 `reused_from` 留原 run 的 SHA、patch_id、双审结论、原发布记录和本次准入。对未发送的沿用结果，控制器重做部署准入，并持 PR 锁重验原件。本地结果通过 run 和冻结目标的归属核对后，只有裁决、分级明细和来源记录均与重验结果一致，才用本次准入记录发布 `success`。重验不一致则将原 `outcome.json` 另存为 `outcome.reuse-invalidated-*.json`，把当前结果记为 `STALE`，不发布。
 
 以下情况照常双审：当前 head 上已经有过别的 run（对同一 head 再发 attempt 就是要求重新独审）；补丁不同；原结论是 BLOCK、FAILED 或 STALE；本 run 已有任何 worker 状态（双审已经开始，只能恢复双审）；同一补丁的任何其他 run 尚未完结——完结指顶层 outcome 存在，并且所有有派发痕迹的工蜂都有可读回执；outcome 存在本身不算完结，它可能写于另一位 reviewer 仍在运行时（包括在途的显式重审、STALE）；作为沿用来源的 PASS run 也必须已完结；按登记时间从新到旧查同补丁 run。第一条真实重审是唯一候选。其状态、合同或证据不符时退回双审，不回退到更早的 PASS；同一补丁的任何 run 里任一 reviewer 留下过 BLOCK 证据——不看整轮结论，逐个读 outcome 的逐位结论、各 worker 的 receipt 结果，以及 events 里的最终消息（receipt 未能消费结果或汇总前中断时 BLOCK 只在这里；能解析成结果对象就按 status 与 summary 首行判定，说明里引用「VERDICT: BLOCK」不算，解析不了才按整段文本匹配），证据读不了（含 `_read` 的权限、属主、符号链接拒绝）按 BLOCK 处理，退回双审，不影响登记；历史 outcome 读不了（JSON 损坏、权限）时不沿用，登记与双审照常；policy、模型、提示词或 controller 有变；部署准入不通过，或任一回执的镜像或隔离合同摘要缺失或不符；找不到可重算补丁身份的原 run；原 run 本身就是沿用来的。
+
+`_settled()` 同时检查磁盘上的派发痕迹和 `outcome.json` 中登记的派发槽位。即使整个工蜂目录丢失，`dispatched_slots` 或历史裁决记录显示已派发的槽位仍须有可读的 `receipt.json`。派发记录格式损坏、槽位路径非法或缺少应有的回执时，不沿用同补丁 PASS。
 
 原 run 的 `status-success.json` 须为 `done`，且不能同时有 `pending` 或 `done` 的 `status-failure.json` 或 `status-error.json`。原 run 和中间沿用 PASS 都要核对 `result` 与 `outcome.json` 的 `publication`：两者须有相同的正整数 ID，SHA、`success` 状态和描述都须匹配本 run。缺少记录或两份记录冲突时，新 head 双审，不回退到更早的 PASS。
 

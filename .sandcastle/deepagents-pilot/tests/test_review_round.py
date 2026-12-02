@@ -341,6 +341,40 @@ def test_mismatched_reused_outcome_prevents_fallback_to_older_pass(lane, env, fi
     assert sorted(_launches(lane)) == sorted(review.MODELS * 2)
 
 
+@pytest.mark.parametrize("damage", ["工蜂目录丢失", "派发表损坏", "非法槽位路径", None])
+def test_reuse_checks_expected_receipts_even_for_older_stale_run(lane, env, damage):
+    earlier = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / earlier.key
+    worker = folder / _VERIFIER
+    review._save(worker / "launch.json", {})
+    stale = {
+        "run_id": earlier.run_id, "target": asdict(earlier), "verdict": "STALE",
+        "dispatched_slots": {"派发表损坏": _VERIFIER, "非法槽位路径": ["../outside"]}.get(damage, [_VERIFIER]),
+    }
+    review._save(folder / "outcome.json", stale)
+    if damage is None:
+        review._save(worker / "receipt.json", {"status": "failed"})
+    else:
+        shutil.rmtree(worker)
+    passed = lane.review_pr(1810, 2)
+    assert [r["verdict"] for r in passed["reviews"]] == ["PASS", "PASS"]
+    _advance_main(lane, env)
+    target = lane.target(1810, 1)
+    assert target.head_sha != earlier.head_sha
+    assert target.patch_id == earlier.patch_id == passed["target"]["patch_id"]
+
+    assert lane._settled({"target": asdict(earlier), "outcome": stale}) is (damage is None)
+    assert lane._reuse_source(target) == (passed if damage is None else None)
+    result = lane.review_pr(1810)
+    assert result["publication"]["state"] == "success"
+    if damage is None:
+        assert result["reused_from"]["run_id"] == passed["run_id"]
+    else:
+        assert "reused_from" not in result
+        assert [r["verdict"] for r in result["reviews"]] == ["PASS", "PASS"]
+    assert sorted(_launches(lane)) == sorted(review.MODELS * (1 if damage is None else 2))
+
+
 def test_reuse_rejects_historical_row_not_matching_registered_directory(lane, env):
     first = lane.review_pr(1810)
     stray = lane.state_root / "runs" / "r0-p1810-重复目录"

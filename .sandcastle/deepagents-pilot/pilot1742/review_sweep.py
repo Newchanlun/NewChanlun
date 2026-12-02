@@ -342,46 +342,37 @@ def run_review_command(number: int, attempt: int, head: str, private_key: Path) 
             "--attempt", str(attempt), "--expect-head", head, "--private-key", str(private_key)]
 
 
-_REVIEWER_OPTIONS = {
-    ("pilot1742.external_review", "review-pr"): ("--pr", "--attempt", "--private-key"),
-    ("pilot1742.review_sweep", "run-review"): ("--pr", "--attempt", "--private-key", "--expect-head"),
+_REVIEWER_COMMANDS = {
+    ("pilot1742.external_review", "review-pr"),
+    ("pilot1742.review_sweep", "run-review"),
 }
 
 
 def _reviewer_pr_numbers(command: str) -> set[int]:
     """从展平的审查子命令收集全部 PR 号候选；参数校验由 CLI 负责。"""
-    # ps 已展平参数，路径里的引号是字面字符，不是 shell 的分组符。
     tokens = command.split()
-    args = iter(tokens)
-    for module_token, subcommand in pairwise(args):
+    for index, (module_token, subcommand) in enumerate(pairwise(tokens)):
         attached = re.fullmatch(r"-[A-Za-z]*m(pilot1742\..+)", module_token, re.ASCII)
         module = attached[1] if attached else module_token
-        if (options := _REVIEWER_OPTIONS.get((module, subcommand))) is not None:
+        if (module, subcommand) in _REVIEWER_COMMANDS:
+            start = index + 2
             break
     else:
         return set()
+    # ps 已丢失参数边界。路径可包含引号、-- 或伪选项，逐词扫描才能保留真正的 --pr。
     numbers: set[int] = set()
-    for arg in args:
-        if arg == "--":
-            break
-        name, equal, value = arg.partition("=")
-        if name not in options:
-            # argparse 也接受唯一的长选项前缀。
-            matches = [option for option in options if name.startswith("--") and option.startswith(name)]
-            if len(matches) != 1:
-                continue
-            name = matches[0]
-        if not equal:
-            value = next(args, "")
-            if value == "--":
-                break
-        if name == "--pr":
-            try:
-                parsed = parse_positive_int(value)
-            except ValueError:
-                continue  # 路径片段可能长得像 --pr，不丢弃已经识别的 PR 号。
-            # 展平后的路径也可能含合法的 --pr 值，不能用它覆盖真实参数。
-            numbers.add(parsed)
+    for i in range(start, len(tokens)):
+        token = tokens[i]
+        if token == "--pr" and i + 1 < len(tokens):
+            value = tokens[i + 1]
+        elif token.startswith("--pr="):
+            value = token[5:]
+        else:
+            continue
+        try:
+            numbers.add(parse_positive_int(value))
+        except ValueError:
+            continue
     return numbers
 
 
@@ -407,16 +398,34 @@ def _has_published_terminal(folder: Path, outcome: dict | None) -> bool:
     return bool(_external_review._sent_terminal_states(folder)) or (outcome is not None and "publication" in outcome)
 
 
-def _has_published_failure(folder: Path, outcome: dict | None) -> bool:
-    """已发送的失败优先；其余已发布记录按原裁决和发布状态判断。"""
+def _has_published_failure(folder: Path, target: ReviewTarget, outcome: dict | None) -> bool:
+    """已发送的失败或需要人工对账的终态阻止追平。"""
     sent = _external_review._sent_terminal_states(folder)
     if "failure" in sent or "error" in sent:
         return True
-    if outcome is None or (not sent and "publication" not in outcome):
+    if outcome is None:
+        return bool(sent)
+    if not sent and "publication" not in outcome:
         return False
-    if "publication" in outcome:
-        publication = outcome["publication"]
-        if not isinstance(publication, dict) or publication.get("state") != "success":
+    publication = outcome.get("publication")
+    if "publication" in outcome and (not isinstance(publication, dict) or publication.get("state") != "success"):
+        return True
+    success_journal = _external_review._load_journal_record(folder, "status-success")
+    if success_journal is not None:
+        if success_journal["state"] == "done":
+            reused_from = None
+            if "reused_from" in outcome:
+                reused = outcome["reused_from"]
+                reused_from = _external_review._valid_id(reused.get("run_id")) if isinstance(reused, dict) else None
+                if reused_from is None:
+                    return True
+            description = _external_review._status_description(target, "success", reused_from)
+            recorded_id = _external_review._success_publication_id(target, success_journal.get("result"), description)
+            if recorded_id is None:
+                return True
+            if publication is not None and (type(publication.get("id")) is not int or publication["id"] != recorded_id):
+                return True
+        elif success_journal["state"] == "reconciled_not_applied" and publication is not None:
             return True
     return (outcome.get("verdict") in ("BLOCK", "FAILED")
             or outcome.get("stale_from_verdict") in ("BLOCK", "FAILED")
@@ -820,8 +829,8 @@ class Sweep:
             latest = self._latest_current_run(self._registered_head_runs(number, head))
             if latest is None:
                 return True
-            folder, _, outcome = latest
-            return not _has_published_failure(folder, outcome)
+            folder, target, outcome = latest
+            return not _has_published_failure(folder, target, outcome)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return False
 
@@ -1011,14 +1020,16 @@ class Sweep:
                                         latest_checks = self._read_checks(head, bindings)
                                         latest_remote = self._read_review_status(head, app_id)
                                         if (all(latest_checks.get(name) == "success" for name in MERGE_CHECKS)
-                                                and self._current_contract_passed(number, head, latest_remote)):
+                                                and self._current_contract_passed(number, head, latest_remote)
+                                                and number not in reviewing(self.rows())):
                                             write_started = True
                                             self.github.merge(number, head)
                                             result = {"action": "merged"}
                                     elif write == "update":
                                         # 判断失败与旧契约豁免时使用同一条带来源的状态。
                                         latest_remote = self._read_review_status(head, app_id) if app_id is not None else None
-                                        if self._can_update_branch(number, head, latest_remote):
+                                        if (self._can_update_branch(number, head, latest_remote)
+                                                and number not in reviewing(self.rows())):
                                             write_started = True
                                             self.github.update_branch(number, head)
                                             result = {"action": "update-branch"}

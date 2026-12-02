@@ -998,15 +998,19 @@ def _status_description(target: ReviewTarget, state: str, reused_from: str | Non
     return description
 
 
+def _success_publication_id(target: ReviewTarget, result: Any, description: str) -> int | None:
+    if (not isinstance(result, dict) or type(result.get("id")) is not int or result["id"] <= 0
+            or result.get("sha") != target.head_sha or result.get("state") != "success"
+            or result.get("description") != description):
+        return None
+    return result["id"]
+
+
 def _matching_success_publication(target: ReviewTarget, publication: Any, recorded: Any,
                                   reused_from: str | None) -> bool:
     description = _status_description(target, "success", reused_from)
-    for result in (publication, recorded):
-        if (not isinstance(result, dict) or type(result.get("id")) is not int or result["id"] <= 0
-                or result.get("sha") != target.head_sha or result.get("state") != "success"
-                or result.get("description") != description):
-            return False
-    return publication["id"] == recorded["id"]
+    published_id = _success_publication_id(target, publication, description)
+    return published_id is not None and published_id == _success_publication_id(target, recorded, description)
 
 
 class StatusPublisher:
@@ -1401,10 +1405,20 @@ class ExternalReview:
         outcome 存在本身不算完结：它可能写于另一位 reviewer 仍在运行时（例如 STALE，或旧版本的恢复聚合）。"""
         if not row["outcome"]:
             return False
+        try:
+            expected = _expected_dispatched_slots(row["outcome"])
+        except EffectPending:
+            return False
         if folder is None:
             folder = self.state_root / "runs" / ReviewTarget(**row["target"]).key
-        return all(not _worker_dispatched(worker) or _read_worker_record(worker / "receipt.json") is not None
-                   for worker in (folder / model for model in self._reviewers(folder)))
+        slots = dict.fromkeys([*self._reviewers(folder), *expected])
+        for model in slots:
+            if Path(model).name != model or model == "..":
+                return False
+            worker = folder / model
+            if (model in expected or _worker_dispatched(worker)) and _read_worker_record(worker / "receipt.json") is None:
+                return False
+        return True
 
     def _reviewer_blocked(self, row: dict, *, folder: Path | None = None) -> bool:
         """该 run 任一 reviewer 留下过 BLOCK 证据就算，不只看汇总：outcome 的整轮与逐位结论、各 worker 的
