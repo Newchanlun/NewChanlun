@@ -745,6 +745,11 @@ def build(tmp):
     os.makedirs(repo.nested_colon_subdir)
     repo.nested_colon_fake_git = os.path.join(colon_repo, b"nested-fake-git")
     os.makedirs(os.path.join(repo.nested_colon_fake_git, b".git"), exist_ok=True)
+    # 仅含 HEAD、无 objects/refs 的伪 .git 子目录：可通过 HEAD 形态预检，但 --git-dir 精确绑定必须拒绝，若退化为 -C 则会向上发现外层 colon:repo。
+    repo.nested_colon_fake_git_head = os.path.join(colon_repo, b"nested-fake-git-head")
+    os.makedirs(os.path.join(repo.nested_colon_fake_git_head, b".git"), exist_ok=True)
+    with open(os.path.join(repo.nested_colon_fake_git_head, b".git", b"HEAD"), "wb") as f:
+        f.write(b"ref: refs/heads/main\n")
     # 链接工作树（.git 为 gitfile）与裸仓库本身均应合法可用；裸仓库子目录 objects 不应向上发现外层裸仓库。
     repo.linked_wt = os.path.join(os.path.dirname(repo.path), b"linked-wt")
     git(repo.path, "worktree", "add", "--detach", repo.linked_wt, base)
@@ -1483,6 +1488,8 @@ assert peak < 65536, f"peak={peak}"
            run(script, [repo.nested_colon_subdir, base, green, "proof/x"]), 2, {"GIT"})
     expect("R39 含冒号路径且含伪空 .git 的外层仓库子目录不得向上发现外层仓库",
            run(script, [repo.nested_colon_fake_git, base, green, "proof/x"]), 2, {"GIT"})
+    expect("R39 含冒号路径且含仅带 HEAD 伪 .git 的外层仓库子目录不得向上发现外层仓库",
+           run(script, [repo.nested_colon_fake_git_head, base, green, "proof/x"]), 2, {"GIT"})
     expect_green("R39 链接工作树（.git gitfile）正常可用",
                  run(script, [repo.linked_wt, base, green, "proof/x"]), green)
     expect_green("R44 含内部换行的 gitfile 目标（主仓库上级目录名含换行）正常可用",
@@ -1563,6 +1570,14 @@ subprocess.Popen = boom
 sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
+    # 真实阻塞标准错误路径（无 SIGALRM 平台拒进无保护阻塞写，按契约静默退 2 且不启动 Git、不挂起、无 Traceback）。
+    got_blk = run(script, [r, base, green, "proof/x"], py=("-c", non_linux))
+    results.append((
+        "R57/R66 非 Linux 平台（模拟无 resource/poll/SIGALRM 的 Windows）阻塞 stderr 直接退 2 且不启动 Git",
+        got_blk[0] == 2 and not got_blk[1] and not got_blk[2],
+        got_blk,
+    ))
+    # 若调用方提供的是已设 O_NONBLOCK 的标准错误管道，仍按契约输出含 prlimit 说明的 PRECHECK FAULT GIT 诊断并退 2。
     r_nl, w_nl = os.pipe()
     try:
         import fcntl as _nl_fcntl
@@ -1575,7 +1590,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         os.close(r_nl)
         if w_nl is not None:
             os.close(w_nl)
-    expect("R57/R66 非 Linux 平台（模拟无 resource/poll/SIGALRM 的 Windows）直接报 GIT 退 2 且不启动 Git",
+    expect("R57/R66 非 Linux 平台在 O_NONBLOCK stderr 管道上输出 prlimit GIT 故障并退 2",
            got, 2, {"GIT"}, not got[1] and b"prlimit" in got[2] and b"Traceback" not in got[2])
     # R57：基线提交头损坏且非祖先时，须在祖先关系判定前即报 GIT 而非 NOT_ANCESTOR。
     got = run(script, [r, repo.bad_parent_self, sibling, "proof/x"])
@@ -2246,7 +2261,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             try:
                 stream.query([want])
             except m["Fault"] as f:
-                assert f.args[0] == "GIT" and time.monotonic() - t_in < 2.0, f"unexpected stdin block fault: {f.args}"
+                dt_in = time.monotonic() - t_in
+                assert f.args[0] == "GIT" and "\\u8d85\\u65f6" in f.args[2] and 0.08 <= dt_in < 2.0, (
+                    f"unexpected stdin block fault (dt={dt_in:.3f}s): {f.args}"
+                )
             else:
                 raise AssertionError("cat-file query did not time out on blocked stdin")
         finally:
@@ -2877,6 +2895,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             "    assert err_r is not None and err_r.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on blocking regular file, got {err_r!r}'\\n"
             "    reg_f.seek(0)\\n"
             "    assert reg_f.read() == b'', 'blocking regular file was written without interrupt primitive'\\n"
+            "    fl_reg = fcntl.fcntl(reg_f.fileno(), fcntl.F_GETFL)\\n"
+            "    fcntl.fcntl(reg_f.fileno(), fcntl.F_SETFL, fl_reg | os.O_NONBLOCK)\\n"
+            "    err_r_nb = m['write_bounded_fd'](reg_f.fileno(), b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
+            "    assert err_r_nb is not None and err_r_nb.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on O_NONBLOCK regular file, got {err_r_nb!r}'\\n"
+            "    reg_f.seek(0)\\n"
+            "    assert reg_f.read() == b'', 'O_NONBLOCK regular file bypassed timeout guard without interrupt primitive'\\n"
             "gd_br = m['resolve_git_dir'](os.fsencode(sys.argv[2]))\\n"
             "want_br = os.fsencode(sys.argv[3])\\n"
             "st_br = m['CatFileStream'](gd_br, m['OBJECT_METADATA'])\\n"
@@ -3155,8 +3179,42 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     return results
 
 
+def evaluate_mutant_result(expected_cases, allowed_timeouts, failed_names, timeout_names):
+    """按预期目标用例与允许超时集合裁定弱化结果：任何无关或未声明的 rc=124 超时均单列为自测故障，绝不计为已检出。"""
+    failed_set = set(failed_names)
+    timeout_set = set(timeout_names)
+    allowed_set = set(allowed_timeouts)
+    unexpected_timeouts = [t for t in timeout_names if t not in allowed_set]
+    if unexpected_timeouts:
+        return "FAULT", "无关或未声明用例超时：%s" % "、".join(unexpected_timeouts)
+    missed = [c for c in expected_cases if c not in failed_set]
+    if missed:
+        return "SURVIVED", "预期目标用例未失败：%s" % "、".join(missed)
+    return "KILLED", "目标用例 %d/%d 已检出" % (len(expected_cases), len(expected_cases))
+
+
+def _verify_mutant_evaluator():
+    mutant_names = [m[0] for m in MUTANTS]
+    if len(set(mutant_names)) != len(mutant_names) or set(MUTANT_TARGETS) != set(mutant_names):
+        return False
+    for exp, allowed_to in MUTANT_TARGETS.values():
+        if not exp or not all(isinstance(c, str) and c for c in exp):
+            return False
+        if not all(isinstance(c, str) and c for c in allowed_to):
+            return False
+    checks = [
+        evaluate_mutant_result(("c1",), (), ["c2"], ["c2"])[0] == "FAULT",
+        evaluate_mutant_result(("c1",), (), ["c1", "c2"], ["c2"])[0] == "FAULT",
+        evaluate_mutant_result(("c1",), (), ["c1"], ["c1"])[0] == "FAULT",
+        evaluate_mutant_result(("c1",), ("c1",), ["c1"], ["c1"])[0] == "KILLED",
+        evaluate_mutant_result(("c1",), (), ["c2"], [])[0] == "SURVIVED",
+        evaluate_mutant_result(("c1",), (), ["c1"], [])[0] == "KILLED",
+    ]
+    return all(checks)
+
+
 def tables(script):
-    """规则 5 的结构断言：内容角色的表不碰受信面，infra 的表只有受信面加说明文档。"""
+    """规则 5 的结构断言与弱化裁定器自检：内容角色的表不碰受信面，infra 的表只有受信面加说明文档。"""
     m = load(script)
     ok = True
     for role, rules in m.ROLES.items():
@@ -3168,7 +3226,10 @@ def tables(script):
                 ok &= not any((t.startswith(rule) or rule.startswith(t)) and
                               not (t == probe and rule == m.FM + b"ChanTest/") for t in m.TRUSTED)
                 ok &= not rule.startswith(m.GATE_DIR)
-    return [("角色表互斥", bool(ok), None)]
+    return [
+        ("角色表互斥", bool(ok), None),
+        ("弱化目标映射与无关超时单列自测故障裁定器", _verify_mutant_evaluator(), None),
+    ]
 
 
 @functools.lru_cache(maxsize=None)
@@ -3186,8 +3247,8 @@ def expected_role(branch):
     return m.group(1) if m else b"-"
 
 
-def suite(script, tmp, verbose, fixture=None):
-    """fixture 是 build() 的结果；夹具仓库对预检只读，--mutants 各轮复用同一份。"""
+def suite_detail(script, tmp, verbose, fixture=None):
+    """fixture 是 build() 的结果；返回 (用例总数, 失败用例名列表, 超时用例名列表, 全部用例名集合)。"""
     repo, base, heads, parents = fixture or build(tmp)
     results = []
     for name, _, branch, approved, rc, want, *_ in CASES:
@@ -3197,13 +3258,26 @@ def suite(script, tmp, verbose, fixture=None):
                                                                                      expected_role(branch))
         results.append((name, got[0] == rc and codes(got[0], got[1], got[2]) == want and bool(green_line), got))
     results += special(script, repo, base, heads) + tables(script)
-    failed = [r for r in results if not r[1]]
+    all_names = {name for name, _, _ in results}
+    missing_refs = sorted({c for exp, ato in MUTANT_TARGETS.values() for c in (*exp, *ato) if c not in all_names})
+    results.append(("弱化目标用例名在基线套件中全部存在", not missing_refs,
+                    None if not missing_refs else (1, b"", ("缺失目标用例：" + ", ".join(missing_refs)).encode("utf-8"))))
+    all_names.add("弱化目标用例名在基线套件中全部存在")
+    failed_names = [name for name, ok, _ in results if not ok]
+    timeout_names = [name for name, _, got in results if got is not None and got[0] == 124]
     if verbose:
         for name, ok, got in results:
             if not ok:
-                out("FAIL %s: rc=%s\n%s%s" % (name, got and got[0], got and got[1].decode("utf-8", "replace") or "",
-                                              got and got[2].decode("utf-8", "replace") or ""))
-    return len(results), len(failed)
+                tag = "TIMEOUT" if (got is not None and got[0] == 124) else "FAIL"
+                out("%s %s: rc=%s\n%s%s" % (tag, name, got and got[0], got and got[1].decode("utf-8", "replace") or "",
+                                             got and got[2].decode("utf-8", "replace") or ""))
+    return len(results), failed_names, timeout_names, all_names
+
+
+def suite(script, tmp, verbose, fixture=None):
+    """fixture 是 build() 的结果；夹具仓库对预检只读，--mutants 各轮复用同一份。"""
+    total, failed_names, _, _ = suite_detail(script, tmp, verbose, fixture=fixture)
+    return total, len(failed_names)
 
 
 HEAD_PART = "    new = normative(repo, head, red, TreeBudget(), with_shape=True, root=head_tree)\n"
@@ -3572,8 +3646,15 @@ MUTANTS = [
         '        rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))')]
       if HOST_GIT_VER >= (2, 39, 0) else []),
     ("R40 HFS 忽略集多收 U+00AD 误拒合法根树名",
-     '    0x200C, 0x200D, 0x200E, 0x200F,',
-     '    0x00AD, 0x200C, 0x200D, 0x200E, 0x200F,'),
+     '        if pos + 3 <= n and name[pos:pos + 3] in HFS_IGNORABLE_BYTES:\n'
+     '            pos += 3\n'
+     '            continue\n',
+     '        if pos + 3 <= n and name[pos:pos + 3] in HFS_IGNORABLE_BYTES:\n'
+     '            pos += 3\n'
+     '            continue\n'
+     '        if pos + 2 <= n and name[pos:pos + 2] == b"\\xc2\\xad":\n'
+     '            pos += 2\n'
+     '            continue\n'),
     ("R39 损坏松散引用误报为 BAD_REV",
      '        sym_rc, _ = git(gitdir, b"symbolic-ref", b"--quiet", ref, ok=(0, 1))\n',
      '        sym_rc = 1\n'),
@@ -3684,7 +3765,12 @@ MUTANTS = [
      '    verify_loose_ref_case(gitdir, ref, orig, git_ver)\n'),
     ("R62 commondir 未先核验普通文件类型",
      '    if not stat.S_ISREG(st.st_mode):\n'
-     '        raise Fault("GIT", common_file, "commondir 不是普通文件，无法核验")\n', ""),
+     '        raise Fault("GIT", common_file, "commondir 不是普通文件，无法核验")\n'
+     '    try:\n'
+     '        with open(common_file, "rb",\n'
+     '                  opener=lambda p, f: _open_reg(p, f, nofollow=True, fault_obj=common_file, fault_msg="commondir 不是普通文件，无法核验")) as f:\n',
+     '    try:\n'
+     '        with open(common_file, "rb") as f:\n'),
     ("R62 git 子进程调用未设超时上限",
      '        out, err = _communicate_unreaped(proc, data, deadline, capture_err=capture_err)\n'
      '        wait_and_cleanup_group(proc, deadline)\n',
@@ -3880,6 +3966,12 @@ MUTANTS = [
      '                            if stat.S_ISREG(os.fstat(fd).st_mode):\n'
      '                                return total + os.write(fd, data[total:]), None\n'
      '                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n'),
+    ("R78 仅凭 O_NONBLOCK 标志跳过普通文件超时保护导致 NFS/FUSE 普通文件阻塞挂起",
+     '        if fcntl.fcntl(fd, fcntl.F_GETFL) & getattr(os, "O_NONBLOCK", 0):\n'
+     '            st_mode = os.fstat(fd).st_mode\n'
+     '            # 仅对内核严格保证 O_NONBLOCK 写不阻塞的管道/FIFO 与套接字走免信号快路径；普通文件（如 NFS/FUSE）即使带 O_NONBLOCK 仍须受定时中断保护。\n'
+     '            fd_nonblock = stat.S_ISFIFO(st_mode) or stat.S_ISSOCK(st_mode)\n',
+     '        fd_nonblock = bool(fcntl.fcntl(fd, fcntl.F_GETFL) & getattr(os, "O_NONBLOCK", 0))\n'),
     ("R77 CatFileStream 私有输入管道未设 O_NONBLOCK 导致禁用全部信号定时器时查询误超时",
      '                # 私有输入管道设为 O_NONBLOCK：不触碰调用方共享标准流，且即使运行环境禁用全部信号定时器仍可限时写出。\n'
      '                try:\n'
@@ -4033,6 +4125,176 @@ MUTANTS = [
 ]
 
 
+MUTANT_TARGETS = {
+    'R15 不查单段 255 字节上限': (('R15 受管路径 单段 256 字节',), ()),
+    'R15 不查全长 1024 字节上限': (('R15 受管路径 全长 1025 字节',), ()),
+    'R15 基线与候选共用预算': (('R15 超过半额的树同时作为基线和候选：各用一份预算',), ()),
+    '去掉第 7 步': (('proof 改门禁文件', 'audit 加必红夹具'), ()),
+    '去掉模式判断': (('R49 非规范模式超长目录剪枝时同时报告 MODE 与 PATH_GRAMMAR',), ()),
+    '去掉目录节点核对（空目录）': (('R4 超限 blob 冒充目录：只读元数据',), ()),
+    '目录节点的改动不过路径权限': (('R1-B3a proof 删门禁目录里的空子树', 'R1-B3b proof 删 decl 目录里的空子树'), ()),
+    '角色表前缀放宽一项：infra 的门禁目录放宽为 formal_math/': (('infra 带内容文件', 'R5-B2 infra 放行'), ()),
+    '角色表前缀放宽一项：proof 的 Chan/Thm/ 放宽为 Chan/': (('proof 改 decl 的路径',), ()),
+    '第 7 步漏比 lean-toolchain（审阅 M2）': (('内容角色带放行开关改 lean-toolchain', '内容角色改受信文件 formal_math/lean-toolchain'), ()),
+    '放行开关让内容角色跳过第 7 步（审阅 M7）': (('内容角色带放行开关改 lakefile.toml', '内容角色带放行开关改 lean-toolchain'), ()),
+    '去掉树条目重名检查': (('R1-B1a 子模块与同名目录', 'R1-B1a 符号链接与同名目录'), ()),
+    '去掉树条目次序检查': (('树条目乱序',), ()),
+    'Lake 配置名只查顶层': (('Lake 配置名：大小写变体', 'Lake 配置名：例外路径是目录'), ()),
+    '去掉大小写冲突判断（审阅 M1）': (('只差大小写',), ()),
+    '祖先检查恒真（审阅 M3）': (('规则 1：基线是后代', '规则 1：基线不是祖先'), ()),
+    '分支名文法放宽（审阅 M4）': (("分支名畸形 'proof/.x'", "分支名畸形 'proof/x.'"), ()),
+    '目录条目不核对对象类型': (('R4 超限 blob 冒充目录：只读元数据',), ()),
+    '去掉对象名截断检查（审阅 R2-M2）': (('R2-M2 树对象里对象名截断',), ()),
+    '去掉 cat-file 输出多余字节检查（审阅 R2-M4）': (('R2-M4 cat-file --batch 输出尾随多余字节', 'R3-M8 cat-file --batch-check 输出尾随多余字节'), ()),
+    'TRUST_UNAPPROVED 漏掉门禁目录节点自身（审阅 R2-M10）': (('R2-M10 门禁目录节点自身模式改成 040000 infra 无放行',), ()),
+    '形状检查只在清单有变化时做（审阅 R2-B1）': (('R35 候选超长单段目录在入队前剪枝且不读子树正文', 'R35 候选超长全路径目录在入队前剪枝且不读子树正文'), ()),
+    '对象类型核对先于形状检查（审阅 R3 探针 FILE-OBJ）': (('R3 空子树与缺失文件并存：先报 EMPTY_TREE 再退 2',), ()),
+    '祖先目录的出现与消失进改动集合（审阅 R3-B2）': (('R3-B2 无 formal_math：新增第一个 ci.yml（main）', 'R3-B2 无 formal_math：删除最后一个 ci.yml（main）'), ()),
+    '基线不核文件条目的对象类型（审阅 R3-B1）': (('R3-B1 基线 文件条目指向树，被审原样', 'R3-B1 基线 文件条目指向树，被审修复'), ()),
+    '基线不规范先于被审红项退 2（审阅 R3-M7）': (('R3-M7 基线树不规范时被审红项先报出',), ()),
+    '--batch-check 不核尾随多余字节（审阅 R3-M8）': (('R3-M8 cat-file --batch-check 输出尾随多余字节', 'R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行'), ()),
+    '去掉文件条目的 blob 类型核对': (('文件条目指向树对象（内容根）', '文件条目指向树对象（sources）'), ()),
+    'Lake 配置名例外不分文件与目录': (('Lake 配置名：例外路径是目录',), ()),
+    'R4 类型不符也请求正文': (('R4 超限 blob 冒充目录：只读元数据',), ()),
+    'R4 解析根树对象名时提前读取正文': (('R4 树条目超限退 2', 'R4 单树字节超限退 2'), ()),
+    'R4 去掉单树字节上限': (('R4 单树字节超限退 2',), ()),
+    'R4 去掉累计树字节上限': (('R4 累计树字节超限退 2',), ()),
+    'R4 去掉树条目上限': (('R4 树条目超限退 2',), ()),
+    'R4 去掉累计路径字节上限': (('R4 累计路径字节超限退 2',), ()),
+    'R4 不检查 Git 版本': (('R5 Git 2.29.9 被拒且不读取对象', 'R42 Git 2.38.5 不传 --no-recurse 正常解析 HEAD'), ()),
+    'R5 放行低于 Git 2.30.0 的版本': (('R5 Git 2.29.9 被拒且不读取对象',), ()),
+    'R4 去掉 Git 传输协议环境白名单': (('Git 2.30.0、离线策略与宿主 Git 内存限额', 'R8 直接引用可用'), ()),
+    'R4 去掉 Git 协议配置封锁': (('Git 2.30.0、离线策略与宿主 Git 内存限额', 'R8 直接引用可用'), ()),
+    'R8 先遍历历史、后检查提交大小': (('R8 不解引用附注标签（完整引用）', 'R8 base 超限：不遍历历史、不读正文'), ()),
+    'R8 读提交正文前不检查提交大小': (('R8 单独读取根树前仍拒绝超大提交',), ()),
+    'R8 去掉提交大小上限': (('R8 单独读取根树前仍拒绝超大提交', 'R8 base 超限：不遍历历史、不读正文'), ()),
+    'R19 祖先 tree 不查 OID 长度': (('R19 祖先头：tree OID 太短',), ()),
+    'R19 祖先 tree 不查十六进制': (('R19 祖先头：tree OID 不是十六进制',), ()),
+    'R19 遇到基线父提交立即放行': (('R19 祖先头：身份行缺少邮箱', 'R19 祖先头：身份行时间戳超界'), ()),
+    'R29 同批命中基线即提前返回，跳过后续提交校验': (('R19 祖先头：同批命中基线后仍有畸形提交',), ()),
+    'R29 允许非 infra 改动 ChanTest/Probe.lean': (('内容角色改受信文件 formal_math/ChanTest/Probe.lean', '内容角色删受信文件 formal_math/ChanTest/Probe.lean'), ()),
+    'R31 HEAD 回退到 rev-parse 短名解析': (('R31 未出生 HEAD 不回退到 refs/tags/HEAD', 'R38 分离 HEAD 指向缺失对象报 GIT 而非 BAD_REV'), ('R63 真实 Git：HEAD 指向 FIFO 引用时解析 HEAD 在核验阶段即报 GIT 不阻塞', 'R63 旧版 Git 2.38：HEAD 指向 FIFO 引用时解析 HEAD 不先递归 symbolic-ref 报 GIT 不阻塞')),
+    'R35 接受短引用名与缩写对象名（回退 rev-parse）': (('R35 拒绝普通分支短名', 'R35 拒绝仓库级短名 ORIG_HEAD'), ()),
+    'R35 缺失完整 SHA 未按 BAD_REV 报告': (('R32 缺失完整 SHA 遇同名分支报 BAD_REV',), ()),
+    'R35 候选超长全路径目录未在入队前剪枝': (('R35 候选超长单段目录在入队前剪枝且不读子树正文', 'R35 候选超长全路径目录在入队前剪枝且不读子树正文'), ()),
+    'R35 候选超长单段目录未在入队前剪枝': (('R35 候选超长单段目录在入队前剪枝且不读子树正文', 'R49 非规范模式超长目录剪枝时同时报告 MODE 与 PATH_GRAMMAR'), ()),
+    'R35 提交头拒绝大写十六进制 parent OID': (('R35 接受提交头中的大写十六进制 tree 与 parent OID',), ()),
+    'R35 根树头拒绝大写十六进制 tree OID': (('R35 接受提交头中的大写十六进制 tree 与 parent OID',), ()),
+    'R32 不检查已读树里的非受管目录对象类型': (('R32 根树非受管目录条目指向 blob 报 TREE_FORM',), ()),
+    'R18 中间提交没有单对象大小预检': (('R18 超大中间提交只读元数据',), ()),
+    'R33 祖先遍历退化为每批新建 cat-file 进程': (('R33 线性祖先链复用常驻 cat-file 进程',), ()),
+    'R34 批量 cat-file 先写完再读导致管道背压死锁': (('R34 小容量管道下批量 cat-file 交替读写不死锁', 'R8 Git 限额 failed：中止，不降级'), ()),
+    'R18 去掉累计祖先提交数上限': (('R18 累计提交数超限，整批父提交不读正文', 'R37 高扇出祖先在入队前受上限约束且不读父提交正文'), ()),
+    'R18 去掉累计祖先提交字节上限': (('R18 累计提交字节超限，整批父提交不读正文',), ()),
+    'R37 允许已读树含 Git 保留名 . / .. / .git': (('R37 候选根树含 Git 保留名 .', 'R37 候选根树含 Git 保留名 ..'), ()),
+    'R50 保留名条目直接 continue 跳过形状与对象核验': (('R50 受管保留名目录指向合法树：不展开且不误报 EMPTY_TREE', 'R50 受管保留名目录指向缺失树：先报 TREE_FORM 与 PATH_GRAMMAR 再退 2'), ()),
+    'R51 扩展头格式或非法字段名被忽略': (('R19 祖先头：扩展头字段名含非法控制字符', 'R53 候选提交头畸形报 GIT 且无绿行：扩展头字段名含非法控制字符'), ()),
+    'R51 固定字段在 committer 后重复或乱序未拒绝': (('R19 祖先头：author 头后再次出现 parent 头', 'R53 候选提交头畸形报 GIT 且无绿行：author 头后再次出现 parent 头'), ()),
+    'R53 提交头忽略 NUL 字节（nulInHeader）': (('R53 候选提交头畸形报 GIT 且无绿行：普通附加头字段值含 NUL', 'R53 候选提交头畸形报 GIT 且无绿行：gpgsig 续行含 NUL'), ()),
+    'R53 提交头不核对 author 存在性': (('R53 候选提交头畸形报 GIT 且无绿行：缺少 author 头', 'R19 祖先头：缺少 author 头'), ()),
+    'R53 提交头不核对 committer 存在性': (('R53 候选提交头畸形报 GIT 且无绿行：缺少 committer 头', 'R19 祖先头：缺少 committer 头'), ()),
+    'R53 提交身份行跳过邮箱与时间戳校验': (('R53 候选提交头畸形报 GIT 且无绿行：身份行缺少邮箱', 'R53 候选提交头畸形报 GIT 且无绿行：身份行时间戳超界'), ()),
+    'R53 committer 后无附加头的意外续行未拒绝': (('R53 候选提交头畸形报 GIT 且无绿行：committer 后紧跟无头续行', 'R19 祖先头：committer 后紧跟无头续行'), ()),
+    'R54 放行缺少值的扩展提交头': (('R19 祖先头：扩展头续行仅为换页符', 'R19 祖先头：扩展头首行与续行均为空白'), ()),
+    'R55 扩展头首行仅剥离部分 ASCII 空白漏掉垂直制表符': (('R19 祖先头：扩展头值仅为垂直制表符且无续行', 'R53 候选提交头畸形报 GIT 且无绿行：扩展头值仅为垂直制表符且无续行'), ()),
+    'R55 扩展头续行仅剥离部分 ASCII 空白漏掉换页符': (('R19 祖先头：扩展头续行仅为换页符', 'R53 候选提交头畸形报 GIT 且无绿行：扩展头续行仅为换页符'), ()),
+    'R55 模式违规时跳过 LAKE_FILE 检查': (('R55 sources 下可执行 lakefile.toml 同时报 MODE 与 LAKE_FILE',), ()),
+    'R54 扩展头名过窄拒绝 HG:extra': (('R54 合法扩展头 HG:extra 与首行空值但续行非空的 gpgsig 不误拒',), ()),
+    'R56 身份行时间戳拒绝显式正号': (('R56 候选端点身份行含 Git 接受的显式正号时间戳正常放行', 'R56 中间祖先身份行含 Git 接受的显式正号时间戳正常放行'), ()),
+    'R38 只查字面 .git 漏掉 .git. 等变体': (('R38 基线根树含 Git 保留名变体 .git. 报 BASE_FORM', 'R37 候选根树含 Git 保留名 .git.'), ()),
+    'R39 不拆分反斜杠漏掉 foo\\.git': (('R39 基线根树含反斜杠保留名 foo\\.git 报 BASE_FORM', 'R37 候选根树含 Git 保留名 foo\\.git'), ()),
+    'R39 误拒合法根树名 git~2': (('R39 根树合法文件名 git~2 不得误拒', 'R44 保留名检查对百万字节输入保持常数额外内存（不整串 decode/join/split）'), ()),
+    'R41 叠加 HFS 忽略与 NTFS 尾点规则误拒 .g\\u200cit.': (('R41 根树含 HFS 字符且带尾点的合法文件名 .g\\u200cit. 不得误拒（NTFS 与 HFS 规则不叠加）',), ()),
+    'R44 保留名检查整串 decode/join 在百万字节输入上分配过大内存': (('R44 保留名检查对百万字节输入保持常数额外内存（不整串 decode/join/split）',), ()),
+    'R44 禁止 gitfile 路径内部换行误拒合法链接工作树': (('R44 含内部换行的 gitfile 目标（主仓库上级目录名含换行）正常可用',), ()),
+    'R39 退化为 -C 而不绑定 --git-dir 允许含冒号伪仓库向上发现': (('R39 含冒号路径且含仅带 HEAD 伪 .git 的外层仓库子目录不得向上发现外层仓库',), ()),
+    'R39 不支持链接工作树 .git gitfile': (('R39 链接工作树（.git gitfile）正常可用', 'R44 含内部换行的 gitfile 目标（主仓库上级目录名含换行）正常可用'), ()),
+    'R40 词法 abspath 折叠符号链接加 .. 与相对 gitfile': (('R40 符号链接加 .. 路径按文件系统语义绑定真实仓库（HEAD=绿例而非误折叠的红例仓库）',), ()),
+    'R41 先 realpath 再判目录把无效 gitfile 折叠成现存仓库': (('R41 无效 gitfile 目标（不存在中间目录加 ..）报 GIT 而非折叠到现存仓库', 'R41 无效 gitfile 目标（普通文件中间分量加 ..）报 GIT 而非折叠到现存仓库'), ()),
+    'R42 把 symbolic-ref --no-recurse 阈值错写成 2.38.0': (('R42 Git 2.38.5 不传 --no-recurse 正常解析 HEAD', 'R42 Git 2.38.5 回退路径下符号链接 HEAD 指向 packed-refs 分支正常放行'), ()),
+    'R42 旧版 HEAD 回退不检查符号链接直接 open': (('R42 Git 2.38.5 回退路径下符号链接 HEAD 指向 packed-refs 分支正常放行',), ()),
+    'R42 未按仓库哈希宽度拒绝 40 位 SHA-256 缩写': (('R42 SHA-256 仓库拒绝 40 位前缀缩写并报 BAD_REV 而非 GIT',), ()),
+    'R43 裸仓库 HEAD 识别漏掉符号链接（packed-refs 场景误拒）': (('R43 裸仓库 HEAD 为指向 packed-refs 分支的符号链接正常可用', 'R42 Git 2.38.5 回退路径下符号链接 HEAD 指向 packed-refs 分支正常放行'), ()),
+    'R43 转发 Git 标准错误改用 sys.stderr.buffer 导致断管退 120': (('R43 show-ref 故障遇标准错误管道断开仍保持退出码 2（不落成 120）', 'R46 绿例遇标准错误管道断开且 Git 输出警告时仍返回退出码 0 与绿行'), ()),
+    'R47 原始标准错误关闭时仍直接写 fd 2 污染复用管道': (('R47 标准输入与标准错误均关闭时 Git 警告不写入复用的 fd 2 管道（绿例仍退 0）', 'R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行'), ()),
+    'R46 Git 子进程直接继承标准错误导致断管时普通警告误退 2': (('R46 绿例遇标准错误管道断开且 Git 输出警告时仍返回退出码 0 与绿行', 'R47 标准输入与标准错误均关闭时 Git 警告不写入复用的 fd 2 管道（绿例仍退 0）'), ()),
+    'R43 旧版 HEAD 回退只认带空格的 ref: 漏掉无空格与制表符': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R41 HEAD 递归解析把链式失效符号引用误报为 BAD_REV': (('R41 HEAD 经链式符号引用指向已删除分支报 GIT（单跳保留直接目标）',), ('R63 真实 Git：HEAD 指向 FIFO 引用时解析 HEAD 在核验阶段即报 GIT 不阻塞',)),
+    'R40 HFS 忽略集多收 U+00AD 误拒合法根树名': (('R40 根树含 U+00AD 软连字符的合法文件名 .g\\u00adit 不得误拒',), ()),
+    'R39 损坏松散引用误报为 BAD_REV': (('R40 符号引用指向已删除分支报 GIT 而非 BAD_REV', 'R41 HEAD 经链式符号引用指向已删除分支报 GIT（单跳保留直接目标）'), ()),
+    'R39 非法引用名 foo.lock 误报为 GIT': (('R39 非法引用名 refs/heads/foo.lock 报 BAD_REV 而非 GIT', 'R39 非法引用名 refs/heads/foo/ 报 BAD_REV 而非 GIT'), ()),
+    'R40 失效符号引用误报为 BAD_REV': (('R40 符号引用指向已删除分支报 GIT 而非 BAD_REV', 'R41 HEAD 经链式符号引用指向已删除分支报 GIT（单跳保留直接目标）'), ()),
+    'R45 带警告前缀的缺失引用误报为 GIT': (('R45 健康仓库带配置弃用警告时不存在的引用仍报 BAD_REV 而非 GIT',), ()),
+    'R38 悬空引用（引用存在但目标对象缺失）误报为 BAD_REV': (('R38 引用存在但目标对象缺失报 GIT 而非 BAD_REV', 'R40 符号引用指向已删除分支报 GIT 而非 BAD_REV'), ()),
+    'R8 Git 不设 packedGitLimit': (('R8 直接引用可用', 'R8 解析前拒绝历史表达式'), ()),
+    'R8 完整引用解引用附注标签': (('R8 不解引用附注标签（完整引用）',), ()),
+    'R36 单引用查询退化为前缀匹配 for-each-ref': (('R36 单引用查询不用 for-each-ref 且拒绝仅有下级引用的前缀', 'R36 单引用查询精确命中完整下级引用'), ()),
+    'R48 受管条目形状检查推迟到子树展开之后': (('R48 非规范目录模式指向缺失子树：先报 MODE 再退 2', 'R48 内容根非法目录名指向缺失子树：先报 CONTENT_SHAPE 再退 2'), ()),
+    'R49 端点根树跳过 parent 头校验': (('R49 base 的 parent 头畸形且 head 为正常子提交时报 GIT', 'R57 坏 parent 基线遇非祖先候选报 GIT 而非 NOT_ANCESTOR'), ()),
+    'R49 模式违规时跳过超长路径检查': (('R49 非规范模式超长目录剪枝时同时报告 MODE 与 PATH_GRAMMAR',), ()),
+    'R8 Git 不经 prlimit': (('R8 Git 限额 failed：中止，不降级', 'R8 Git 限额 missing：中止，不降级'), ()),
+    'R9 Git 软限额抬高到硬限额': (('R9 预检 Git 继承 512 MiB 地址空间软限额',), ()),
+    'R57 非 Linux 平台未拒绝运行预检': (('R57/R66 非 Linux 平台在 O_NONBLOCK stderr 管道上输出 prlimit GIT 故障并退 2',), ()),
+    'R58 模块顶层无条件导入 resource 导致 Windows 启动失败退 1': (('R57/R66 非 Linux 平台（模拟无 resource/poll/SIGALRM 的 Windows）阻塞 stderr 直接退 2 且不启动 Git', 'R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行'), ()),
+    'R57 未核对松散引用真实大小写': (('R60 真实 Git：含双斜杠符号链接 refs/tags/SymSlash 闭环报 GIT', 'R60 真实 Git：非标准相对符号链接 refs/tags/SymRelOid 直接闭环报 GIT'), ('R62 真实 Git：FIFO 松散引用在调用 Git 前即拒并报 GIT 不阻塞', 'R63 真实 Git：HEAD 指向 FIFO 引用时解析 HEAD 在核验阶段即报 GIT 不阻塞', 'R63 旧版 Git 2.38：HEAD 指向 FIFO 引用时解析 HEAD 不先递归 symbolic-ref 报 GIT 不阻塞')),
+    'R58 非标准符号链接引用直接放行未报 GIT': (('R60 真实 Git：含双斜杠符号链接 refs/tags/SymSlash 闭环报 GIT', 'R60 真实 Git：非标准相对符号链接 refs/tags/SymRelOid 直接闭环报 GIT'), ()),
+    'R59 符号链接相对目标 HEAD 或 ./refs/ 误按仓库符号引用解析': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R60 符号链接仅看 refs/ 前缀而不验 check-ref-format': (('R60 真实 Git：以 refs/ 开头但非法引用名符号链接 refs/tags/SymLockOid 闭环报 GIT', 'R60 真实 Git：以 refs/ 开头但非法引用名符号链接 refs/tags/SymLockBad 闭环报 GIT'), ()),
+    'R61 commondir 只剥离单个换行导致多换行链接工作树误报 GIT': (('R61 真实 Git：commondir 末尾含连续 CR/LF 的链接工作树正常放行',), ()),
+    'R61 引用目录路径含符号链接未拦截': (('R61 真实 Git：含符号链接中间目录 refs/tags/sym-dir/Release 闭环报 GIT', 'R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行'), ()),
+    'R62 仅查完整松散路径导致打包引用绕过父目录符号链接拦截': (('R62 真实 Git：打包引用路径经过符号链接中间目录 refs/tags/sym-dir-packed/packed-only 闭环报 GIT', 'R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行'), ()),
+    'R62 分离 HEAD 分支前未先核验 HEAD 文件类型': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R62 松散引用核验放在 show-ref 之后导致 FIFO 阻塞': (('R62 真实 Git：FIFO 松散引用在调用 Git 前即拒并报 GIT 不阻塞', 'R63 真实 Git：HEAD 指向 FIFO 引用时解析 HEAD 在核验阶段即报 GIT 不阻塞'), ('R62 真实 Git：FIFO 松散引用在调用 Git 前即拒并报 GIT 不阻塞', 'R63 真实 Git：HEAD 指向 FIFO 引用时解析 HEAD 在核验阶段即报 GIT 不阻塞', 'R63 旧版 Git 2.38：HEAD 指向 FIFO 引用时解析 HEAD 不先递归 symbolic-ref 报 GIT 不阻塞')),
+    'R62 commondir 未先核验普通文件类型': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行', 'R62 真实 Git：FIFO commondir 在打开前即拒并报 GIT 不阻塞'), ('R62 真实 Git：FIFO commondir 在打开前即拒并报 GIT 不阻塞',)),
+    'R62 git 子进程调用未设超时上限': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',)),
+    'R63 超时或中止时只杀外层壳进程不清理进程组导致孙子进程残留': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R63 CatFileStream 读取等待未设超时上限': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',)),
+    'R63 CatFileStream 关闭等待 proc.wait 未设超时上限': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',)),
+    'R64 forward_stderr 阻塞写入满管道导致超时失效': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',)),
+    'R64 main 未注册 SIGTERM 清理处理器导致外部取消时残留 Git 进程组': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R65 main 写最终 FAULT 行未使用有界写导致满 stderr 管道阻塞': (('R57/R66 非 Linux 平台（模拟无 resource/poll/SIGALRM 的 Windows）阻塞 stderr 直接退 2 且不启动 Git', 'R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行'), ()),
+    'R65 write_bounded_fd 去掉 SIGALRM 定时中断导致阻塞写满挂起': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行', 'R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2'), ('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行', 'R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2')),
+    'R65 spawn_process 启动与登记期间未屏蔽取消信号导致刚启动进程组残留': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R66 git 超时清理被 SIGTERM 打断时 finally 无条件注销导致进程组残留': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R66 Windows 缺少 signal.SIGALRM 时写 FAULT 抛 AttributeError 误退 1': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R66 stdout 输出未设无进展有界时限导致满管道阻塞': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行', 'R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2'), ('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行', 'R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2')),
+    'R67 kill_process_group 回收等待 proc.wait 未设超时上限导致不可中断 I/O 挂起': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R67/R68 wait_and_cleanup_group 跳过未回收前进程组清理导致脱离管道的后台后代残留': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R67 emit 拆成多段写入导致管道中途背压留下半截残行': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R67 stdout 红行共用固定墙钟上限导致持续可写时静默丢弃余下红行': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R68 write_bounded_fd 以 poll(POLLOUT) 门禁导致管道末页可容绿行时误退 2': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R68 forward_stderr 写出半行后 PRECHECK FAULT 未补前置换行导致诊断粘连': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R68 CatFileStream.query 阻塞写 stdin 未接入 deadline 超时': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R69 wait_and_cleanup_group 先 wait 回收组长再 killpg 引入 PID 复用误杀窗口': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R70 wait_and_cleanup_group 遇 ECHILD 继续 proc.wait 把未知退出码误判为 0': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R70 _communicate_unreaped 去掉 stdout 字节上限导致异常输出耗尽内存': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R70 CatFileStream._readline 去掉响应头长度上限导致无换行输出耗尽内存': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R71 kill_process_group 忽略 ACTIVE_PROCS 失权状态在 ECHILD 后仍调用 killpg': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R72 常规文件打开去掉 O_NONBLOCK 与 fstat 导致 lstat 与 open 间替换为 FIFO 时阻塞': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R72 无 SIGALRM 平台对阻塞描述符未拒直写导致满 stderr 管道永久阻塞': (('R57/R66 非 Linux 平台（模拟无 resource/poll/SIGALRM 的 Windows）阻塞 stderr 直接退 2 且不启动 Git', 'R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行'), ()),
+    'R76 无可用中断原语时仍允许对阻塞普通文件直写导致 NFS/FUSE 挂起': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R78 仅凭 O_NONBLOCK 标志跳过普通文件超时保护导致 NFS/FUSE 普通文件阻塞挂起': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R77 CatFileStream 私有输入管道未设 O_NONBLOCK 导致禁用全部信号定时器时查询误超时': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R73 setitimer 失败时 finally 无条件停表抛出 OSError 覆盖绿行 OUTPUT 故障误退 1': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R74 setitimer 运行期被拒未回退 pthread_kill 看门狗中断导致阻塞或丢诊断': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R75 跳过 pthread_kill 可用性预检导致 setitimer 与 pthread_kill 同时被拒时满管道挂起': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R73 松散引用在 lstat 与 scandir 间并发打包消失误判大小写不一致报 BAD_REV': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R74 松散引用在 scandir 与 open 间并发打包消失误报 GIT': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R69 write_bounded_fd 改回一次性 SIGALRM 导致进入 write(2) 前送达信号后阻塞挂起': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R69 write_bounded_fd 对继承非阻塞 fd 的瞬时 EAGAIN 不重试导致绿例误退 2': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R69 CatFileStream.close 持续把多余 stdout 读入缓冲导致无限输出撑爆内存': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R63 resolve_git_dir 仍以递归 symbolic-ref 探测仓库导致 HEAD 指向 FIFO 时阻塞': (('R63 真实 Git：HEAD 指向 FIFO 引用时传入完整提交 OID 探测仓库不递归且不阻塞', 'R63 真实 Git：HEAD 指向 FIFO 引用时解析 HEAD 在核验阶段即报 GIT 不阻塞'), ('R63 真实 Git：HEAD 指向 FIFO 引用时传入完整提交 OID 探测仓库不递归且不阻塞', 'R63 真实 Git：HEAD 指向 FIFO 引用时解析 HEAD 在核验阶段即报 GIT 不阻塞', 'R63 旧版 Git 2.38：HEAD 指向 FIFO 引用时传入完整提交 OID 不阻塞', 'R63 旧版 Git 2.38：HEAD 指向 FIFO 引用时解析 HEAD 不先递归 symbolic-ref 报 GIT 不阻塞')),
+    'R63 旧版 Git 读 HEAD 单跳目标前先调递归 symbolic-ref 导致 HEAD 指向 FIFO 时阻塞': (('R63 旧版 Git 2.38：HEAD 指向 FIFO 引用时解析 HEAD 不先递归 symbolic-ref 报 GIT 不阻塞',), ('R63 旧版 Git 2.38：HEAD 指向 FIFO 引用时解析 HEAD 不先递归 symbolic-ref 报 GIT 不阻塞',)),
+    'R59 松散引用 lstat 权限错误误当缺失静默放行': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R59 旧版 Git 读 HEAD 单跳失败或超限回退到递归 symbolic-ref': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ('R63 旧版 Git 2.38：HEAD 指向 FIFO 引用时解析 HEAD 不先递归 symbolic-ref 报 GIT 不阻塞',)),
+    'R58 读松散引用失败或超限静默放行': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R58 工作树私有引用未按归属目录隔离': (('R57-R67 大小写不敏感、TOCTOU、CLI 退 2、SIGTERM/D态/异常退出后代清理与中途背压无残行',), ()),
+    'R57 祖先检查前未校验基线提交头': (('R57 坏 parent 基线遇非祖先候选报 GIT 而非 NOT_ANCESTOR', 'R57 缺 author 基线遇非祖先候选报 GIT 而非 NOT_ANCESTOR'), ()),
+    'R11 受管入口及祖先的大小写变体直接被过滤': (('R11 候选只有大小写变体：Formal_Math/x.txt', 'R11 仅基线有大小写变体：Formal_Math/x.txt'), ()),
+    'R11 基线受管入口的大小写变体不判红': (('R11 仅基线有大小写变体：Formal_Math/x.txt', 'R11 仅基线有大小写变体：SCRIPTS/fm_env.sh'), ()),
+}
+
+
 def mutants(tmp):
     source = open(PRECHECK, encoding="utf-8").read()
     fixture = build(os.path.join(tmp, "fixture"))
@@ -4042,14 +4304,30 @@ def mutants(tmp):
             out("MUTANT %s：改弱点在源码里不唯一或不存在\n" % name)
             ok = False
             continue
+        if old and name not in MUTANT_TARGETS:
+            out("MUTANT %s：缺少预期目标用例映射\n" % name)
+            ok = False
+            continue
         script = os.path.join(tmp, "m%d" % i, "precheck.py")
         os.makedirs(os.path.dirname(script))
         with open(script, "w", encoding="utf-8") as f:
             f.write(source.replace(old, new) if old else source)
-        total, failed = suite(script, None, verbose=not old, fixture=fixture)
-        killed = failed > 0
-        out("MUTANT %s：%d 例中 %d 例失败（%s）\n" % (name, total, failed, "应全过" if not old else "应被抓住"))
-        ok &= killed if old else not failed
+        total, failed_names, timeout_names, _ = suite_detail(script, None, verbose=not old, fixture=fixture)
+        if not old:
+            base_ok = (not failed_names) and (not timeout_names)
+            out("MUTANT %s：%d 例中 %d 例失败、%d 例超时（应全过）\n" % (name, total, len(failed_names), len(timeout_names)))
+            ok &= base_ok
+            continue
+        expected_cases, allowed_timeouts = MUTANT_TARGETS[name]
+        verdict, detail = evaluate_mutant_result(expected_cases, allowed_timeouts, failed_names, timeout_names)
+        if verdict == "KILLED":
+            out("MUTANT %s：%d 例中 %d 例失败，%s（无无关超时）\n" % (name, total, len(failed_names), detail))
+        elif verdict == "FAULT":
+            out("MUTANT %s：自测故障：%s（总失败 %d 例，不计为检出）\n" % (name, detail, len(failed_names)))
+            ok = False
+        else:
+            out("MUTANT %s：未检出：%s（总失败 %d 例）\n" % (name, detail, len(failed_names)))
+            ok = False
     return ok
 
 

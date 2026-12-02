@@ -176,11 +176,14 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
     fd_nonblock = False
     try:
         import fcntl
-        fd_nonblock = bool(fcntl.fcntl(fd, fcntl.F_GETFL) & getattr(os, "O_NONBLOCK", 0))
+        if fcntl.fcntl(fd, fcntl.F_GETFL) & getattr(os, "O_NONBLOCK", 0):
+            st_mode = os.fstat(fd).st_mode
+            # 仅对内核严格保证 O_NONBLOCK 写不阻塞的管道/FIFO 与套接字走免信号快路径；普通文件（如 NFS/FUSE）即使带 O_NONBLOCK 仍须受定时中断保护。
+            fd_nonblock = stat.S_ISFIFO(st_mode) or stat.S_ISSOCK(st_mode)
     except (ImportError, OSError):
         fd_nonblock = False
     if fd_nonblock:
-        # 已设 O_NONBLOCK 的描述符（含预检私有 cat-file 输入管道或继承非阻塞标准流）无需信号中断，直接按时限退避重试。
+        # 已设 O_NONBLOCK 的管道或套接字（含预检私有 cat-file 输入管道或继承非阻塞标准流管道）无需信号中断，直接按时限退避重试。
         while total < len(data):
             now = time.monotonic()
             lims = [x for x in (idle_limit, deadline) if x is not None]
