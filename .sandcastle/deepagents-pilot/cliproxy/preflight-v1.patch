@@ -1,8 +1,8 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..97e2e7d 100644
+index e69de29..c2c275c 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
-@@ -0,0 +1,486 @@
+@@ -0,0 +1,512 @@
 +package middleware
 +
 +import (
@@ -110,6 +110,32 @@ index e69de29..97e2e7d 100644
 +		w.Header().Set("Connection", "close")
 +		w.WriteHeader(http.StatusBadRequest)
 +		return true
++	}
++}
++
++// NewUnauthenticatedDisallowedPreflightOrReviewGuard returns a Gin middleware for
++// endpoints that permit unauthenticated traffic (such as dynamic WebSocket routes when
++// wsAuthEnabled is false). It rejects requests carrying preflight or review headers so an
++// unsupported handler never executes under a review/preflight identity, WITHOUT tainting
++// any review launch or mutating ledger/disk state.
++func NewUnauthenticatedDisallowedPreflightOrReviewGuard() gin.HandlerFunc {
++	root := os.Getenv("CLIPROXY_PREFLIGHT_RECEIPTS")
++	return func(c *gin.Context) {
++		if c == nil || c.Request == nil || !HasPreflightOrReviewHeader(c.Request.Header) {
++			c.Next()
++			return
++		}
++		if root == "" {
++			if hasAnyHeaderValue(c.Request.Header, preflightreceipt.ReviewHeader) {
++				c.Header("Connection", "close")
++				c.AbortWithStatus(http.StatusServiceUnavailable)
++				return
++			}
++			c.Next()
++			return
++		}
++		c.Header("Connection", "close")
++		c.AbortWithStatus(http.StatusBadRequest)
 +	}
 +}
 +
@@ -2586,10 +2612,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..63260ca 100644
+index e69de29..fcea4ff 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,2511 @@
+@@ -0,0 +1,2599 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -5101,6 +5127,94 @@ index e69de29..63260ca 100644
 +		})
 +	}
 +}
++
++func TestPreflightReceiptDynamicWebsocketUnauthRejectsWithoutTaint(t *testing.T) {
++	// Astra R211 P1 #1: When wsAuthEnabled=false, dynamic WebSocket routes MUST reject
++	// unauthenticated requests carrying review/preflight headers so the unsupported WS
++	// handler never runs under a review/preflight identity, WITHOUT tainting any launch;
++	// authenticated requests with review headers MUST be rejected AND taint the launch.
++	root := filepath.Join(t.TempDir(), "receipts-ws-r248")
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++
++	server := newTestServer(t)
++	server.wsAuthEnabled.Store(false)
++
++	var handlerHits atomic.Int32
++	server.AttachWebsocketRoute("/v1/ws/test-r248", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		handlerHits.Add(1)
++		w.WriteHeader(http.StatusOK)
++	}))
++
++	// 1. Ordinary unauthenticated request WITHOUT review/preflight headers passes through normally.
++	reqPlain := httptest.NewRequest(http.MethodGet, "/v1/ws/test-r248", nil)
++	resPlain := newDeadlineRecorder()
++	server.server.Handler.ServeHTTP(resPlain, reqPlain)
++	if resPlain.Code != http.StatusOK || handlerHits.Load() != 1 {
++		t.Fatalf("plain unauth WS = (code=%d hits=%d), want (200, 1)", resPlain.Code, handlerHits.Load())
++	}
++
++	// Reserve a real review launch to verify unauthenticated WS traffic cannot taint it.
++	const unauthLaunch = "review-e2480401-2222-4333-8444-555555550001"
++	const unauthSess = "11111111-2222-4333-8444-555555550291"
++	res1, err := preflightreceipt.ReserveReview(root, unauthLaunch)
++	if err != nil {
++		t.Fatalf("ReserveReview(unauthLaunch): %v", err)
++	}
++	res1.Release()
++
++	// 2. Unauthenticated WS request carrying review header -> MUST be rejected (400),
++	//    handler MUST NOT run, and unauthLaunch MUST NOT be tainted!
++	reqUnauthRev := httptest.NewRequest(http.MethodGet, "/v1/ws/test-r248", nil)
++	reqUnauthRev.Header.Set(preflightreceipt.ReviewHeader, unauthLaunch)
++	reqUnauthRev.Header.Set("Session-Id", unauthSess)
++	resUnauthRev := newDeadlineRecorder()
++	server.server.Handler.ServeHTTP(resUnauthRev, reqUnauthRev)
++	if resUnauthRev.Code != http.StatusBadRequest {
++		t.Fatalf("unauth WS with review header status = %d, want 400", resUnauthRev.Code)
++	}
++	if handlerHits.Load() != 1 {
++		t.Fatalf("unauth WS with review header reached handler (hits=%d)", handlerHits.Load())
++	}
++	// Verify unauthLaunch is still usable (not tainted) by opening a new BeginReview turn on it.
++	_, colCheck, err := preflightreceipt.BeginReview(context.Background(), root, unauthLaunch, unauthSess, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatalf("unauthenticated WS request tainted existing review launch: BeginReview err = %v", err)
++	}
++	colCheck.Complete(false)
++	colCheck.HandlerDone(false)
++
++	// 3. Unauthenticated WS request carrying preflight Session-Id -> MUST be rejected (400), handler MUST NOT run.
++	reqUnauthPf := httptest.NewRequest(http.MethodGet, "/v1/ws/test-r248", nil)
++	reqUnauthPf.Header.Set("Session-Id", "preflight-e2480402-2222-4333-8444-555555550002")
++	resUnauthPf := newDeadlineRecorder()
++	server.server.Handler.ServeHTTP(resUnauthPf, reqUnauthPf)
++	if resUnauthPf.Code != http.StatusBadRequest || handlerHits.Load() != 1 {
++		t.Fatalf("unauth WS with preflight header = (code=%d hits=%d), want (400, 1)", resUnauthPf.Code, handlerHits.Load())
++	}
++
++	// 4. Authenticated WS request carrying review header -> MUST be rejected (400), handler MUST NOT run,
++	//    AND launch MUST be tainted so subsequent BeginReview/SealReview rejects!
++	const authLaunch = "review-e2480403-2222-4333-8444-555555550003"
++	const authSess = "11111111-2222-4333-8444-555555550293"
++	res2, err := preflightreceipt.ReserveReview(root, authLaunch)
++	if err != nil {
++		t.Fatalf("ReserveReview(authLaunch): %v", err)
++	}
++	res2.Release()
++
++	reqAuthRev := httptest.NewRequest(http.MethodGet, "/v1/ws/test-r248", nil)
++	reqAuthRev.Header.Set("Authorization", "Bearer test-key")
++	reqAuthRev.Header.Set(preflightreceipt.ReviewHeader, authLaunch)
++	reqAuthRev.Header.Set("Session-Id", authSess)
++	resAuthRev := newDeadlineRecorder()
++	server.server.Handler.ServeHTTP(resAuthRev, reqAuthRev)
++	if resAuthRev.Code != http.StatusBadRequest || handlerHits.Load() != 1 {
++		t.Fatalf("auth WS with review header = (code=%d hits=%d), want (400, 1)", resAuthRev.Code, handlerHits.Load())
++	}
++	if st, _ := preflightreceipt.SealReviewWithDigest(root, authLaunch, authSess); st != preflightreceipt.SealRejected {
++		t.Fatalf("auth WS review launch SealReviewWithDigest = %v, want SealRejected", st)
++	}
++}
 diff --git a/internal/api/server.go b/internal/api/server.go
 index 099b5dd..829b557 100644
 --- a/internal/api/server.go
@@ -5220,7 +5334,7 @@ index 9450038..f73cd1c 100644
  	return accessAuthMiddleware(manager, true)
  }
 diff --git a/internal/api/server_routes.go b/internal/api/server_routes.go
-index e2b039a..5abb343 100644
+index e2b039a..0240724 100644
 --- a/internal/api/server_routes.go
 +++ b/internal/api/server_routes.go
 @@ -65,6 +65,7 @@ func (s *Server) setupRoutes() {
@@ -5295,20 +5409,37 @@ index e2b039a..5abb343 100644
  	{
  		v1beta.GET("/models", s.geminiModelsHandler(geminiHandlers))
  		v1beta.POST("/interactions", geminiHandlers.Interactions)
-@@ -589,6 +595,7 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
+@@ -589,6 +595,8 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
  	s.wsRouteMu.Unlock()
  
  	authMiddleware := AuthMiddleware(s.accessManager)
 +	preflightMW := middleware.PreflightReceipt()
++	unauthWSGuard := middleware.NewUnauthenticatedDisallowedPreflightOrReviewGuard()
  	conditionalAuth := func(c *gin.Context) {
  		if !s.wsAuthEnabled.Load() {
  			middleware.CaptureAuthenticatedRequestBody(c)
-@@ -600,12 +607,19 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
+@@ -600,12 +608,35 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
  		}
  		authMiddleware(c)
  	}
 +	conditionalPreflight := func(c *gin.Context) {
 +		if !s.wsAuthEnabled.Load() {
++			if middleware.HasPreflightOrReviewHeader(c.Request.Header) {
++				// Separate rejecting unsupported WebSocket requests carrying review/preflight
++				// markers from permission to taint a launch: authenticated callers (or open
++				// servers without an accessManager) go through preflightMW and taint, whereas
++				// unauthenticated callers are rejected without mutating the ledger or disk.
++				if s.accessManager == nil {
++					preflightMW(c)
++					return
++				}
++				if _, authErr := s.accessManager.Authenticate(c.Request.Context(), c.Request); authErr == nil {
++					preflightMW(c)
++					return
++				}
++				unauthWSGuard(c)
++				return
++			}
 +			c.Next()
 +			return
 +		}
@@ -13498,10 +13629,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..9679bda 100644
+index e69de29..eab99a1 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,23970 @@
+@@ -0,0 +1,23992 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -36762,6 +36893,7 @@ index e69de29..9679bda 100644
 +			cleanupSealStage(false, false)
 +			return fail(false, ErrUnavailable)
 +		}
++		stagePath := filepath.Join(root, ".staging", sealDirName)
 +		mf, merr := sealStageRoot.OpenFile("producer.json", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 +		if merr != nil {
 +			cleanupSealStage(false, false)
@@ -36773,6 +36905,10 @@ index e69de29..9679bda 100644
 +		if errMW != nil || errMS != nil || errMC != nil {
 +			cleanupSealStage(false, false)
 +			return fail(false, ErrUnavailable)
++		}
++		if err := syncPinnedDir(sealStageRoot, stagePath); err != nil {
++			cleanupSealStage(false, false)
++			return fail(false, err)
 +		}
 +		pf, perr := sealStageRoot.OpenFile("seal.pending.json", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 +		if perr != nil {
@@ -36798,18 +36934,35 @@ index e69de29..9679bda 100644
 +			cleanupSealStage(true, true)
 +			return fail(false, ErrUnavailable)
 +		}
-+		// Descriptor-pinned 3-step atomic commit using verified sealStageFD and launchDirFD:
-+		// 1) sealStageFD/seal.pending.json -> launchDirFD/seal.pending.json
-+		// 2) sealStageFD/seal.sha256 -> launchDirFD/seal.sha256
-+		// 3) launchDirFD/seal.pending.json -> launchDirFD/receipt.json
++		if err := syncPinnedDir(sealStageRoot, stagePath); err != nil {
++			cleanupSealStage(true, true)
++			return fail(false, err)
++		}
++		// Crash-ordered descriptor-pinned 3-step atomic commit using verified sealStageFD and launchDirFD:
++		// 1) sealStageFD/seal.pending.json -> launchDirFD/seal.pending.json  + fsync(launchDir)
++		// 2) sealStageFD/seal.sha256       -> launchDirFD/seal.sha256        + fsync(launchDir)
++		// 3) launchDirFD/seal.pending.json -> launchDirFD/receipt.json       + fsync(launchDir, root, parent)
++		// Syncing launchDir after steps 1 and 2 establishes strict crash ordering so a power loss
++		// can never persist seal.sha256 ahead of seal.pending.json alongside an unsealed receipt.json.
 +		if err := renameatPinned(sealStageFD, "seal.pending.json", launchDirFD, "seal.pending.json"); err != nil {
 +			cleanupSealStage(true, true)
++			return fail(false, err)
++		}
++		if err := syncPinnedDir(launchRoot, e.directory); err != nil {
++			if cleanupSealStage(false, true) {
++				_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
++			}
 +			return fail(false, err)
 +		}
 +		if err := renameatPinned(sealStageFD, "seal.sha256", launchDirFD, "seal.sha256"); err != nil {
 +			if cleanupSealStage(false, true) {
 +				_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
 +			}
++			return fail(false, err)
++		}
++		if err := syncPinnedDir(launchRoot, e.directory); err != nil {
++			cleanupSealStage(false, false)
++			_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
 +			return fail(false, err)
 +		}
 +		// Single atomic commit decision point shared with TaintExistingReview / enqueueExistingReviewTurnFailureLocked:
@@ -37473,10 +37626,10 @@ index e69de29..9679bda 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..1280a1d 100644
+index e69de29..8ae44b8 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,34366 @@
+@@ -0,0 +1,34576 @@
 +package preflightreceipt
 +
 +import (
@@ -39733,7 +39886,11 @@ index e69de29..1280a1d 100644
 +	}
 +	syncDirFn = func(dir string) error {
 +		if dir == launchDir3 {
-+			return errors.New("injected launch dir sync error")
++			// Inject post-rename dir-sync failure (after step 3 replaced receipt.json with sealed=true)
++			// while letting the pre-commit step 1 & step 2 crash-ordering fsyncs proceed.
++			if curRaw, rerr := os.ReadFile(filepath.Join(launchDir3, "receipt.json")); rerr == nil && strings.Contains(string(curRaw), `"sealed":true`) {
++				return errors.New("injected launch dir sync error")
++			}
 +		}
 +		if origSync != nil {
 +			return origSync(dir)
@@ -71840,6 +71997,212 @@ index e69de29..1280a1d 100644
 +			if st != SealRejected || sha != "" {
 +				t.Fatalf("round %d SealReviewWithDigest after Taint+Release = (%v, %q), want (SealRejected, empty)", i, st, sha)
 +			}
++		}
++	})
++}
++
++func TestR248SealCommitPerStepFsyncBoundariesAndCrashSafety(t *testing.T) {
++	// Astra R211 P1 #2: 3-step seal commit MUST establish directory fsync boundaries after
++	// staging (stage-seal-*), after moving seal.pending.json into launchDir (step 1), and
++	// after moving seal.sha256 into launchDir (step 2) BEFORE replacing receipt.json (step 3),
++	// so a power loss can never reorder seal.sha256 ahead of seal.pending.json.
++	oldRename := renameatPinnedFn
++	oldSync := syncDirFn
++	defer func() {
++		renameatPinnedFn = oldRename
++		syncDirFn = oldSync
++	}()
++
++	completeUnsealedTurn := func(root, launch, sess, respID string) {
++		ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview(%s): %v", launch, err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start(%s): %v", launch, err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			body := "event: response.completed\ndata: " + `{"type":"response.completed","response":{"id":"` + respID + `","object":"response","status":"completed","model":"gpt-6.2-sol","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++			return &http.Response{
++				StatusCode:       http.StatusOK,
++				ProtoMajor:       1,
++				ProtoMinor:       1,
++				TransferEncoding: []string{"chunked"},
++				ContentLength:    -1,
++				Header:           http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body:             io.NopCloser(strings.NewReader(body)),
++				TLS:              verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do(%s): %v", launch, err)
++		}
++		raw, _ := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, raw)
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++	}
++
++	// 1. Verify exact chronological ordering of renames and dir fsyncs on a healthy seal.
++	t.Run("healthy-seal-fsync-barrier-ordering", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "receipts-r248-order")
++		launch := "review-e2480101-2222-4333-8444-555555550001"
++		sess := "11111111-2222-4333-8444-555555550281"
++		completeUnsealedTurn(root, launch, sess, "resp_r248_1")
++
++		var evMu sync.Mutex
++		var events []string
++		record := func(ev string) {
++			evMu.Lock()
++			events = append(events, ev)
++			evMu.Unlock()
++		}
++		renameatPinnedFn = func(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
++			record("rename:" + oldName + "->" + newName)
++			err := unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
++			runtime.KeepAlive(oldDir)
++			runtime.KeepAlive(newDir)
++			return err
++		}
++		syncDirFn = func(dir string) error {
++			base := filepath.Base(dir)
++			if strings.HasPrefix(base, "stage-seal-") {
++				record("sync:stage-seal")
++			} else if base == launch {
++				record("sync:launch")
++			}
++			if oldSync != nil {
++				return oldSync(dir)
++			}
++			return nil
++		}
++
++		st, sha := SealReviewWithDigest(root, launch, sess)
++		renameatPinnedFn = oldRename
++		syncDirFn = oldSync
++		if st != SealOK || !isSHA256Hex(sha) {
++			t.Fatalf("SealReviewWithDigest = (%v, %q), want (SealOK, sha256)", st, sha)
++		}
++
++		wantSubseq := []string{
++			"sync:stage-seal",
++			"sync:stage-seal",
++			"rename:seal.pending.json->seal.pending.json",
++			"sync:launch",
++			"rename:seal.sha256->seal.sha256",
++			"sync:launch",
++			"rename:seal.pending.json->receipt.json",
++			"sync:launch",
++		}
++		idx := 0
++		for _, ev := range events {
++			if idx < len(wantSubseq) && ev == wantSubseq[idx] {
++				idx++
++			}
++		}
++		if idx != len(wantSubseq) {
++			t.Fatalf("seal commit ordering missing expected fsync boundaries:\ngot:  %v\nwant subsequence: %v", events, wantSubseq)
++		}
++	})
++
++	// 2. Step 1 post-rename launchDir fsync failure aborts BEFORE moving seal.sha256 and leaves restartable root.
++	t.Run("step1-sync-failure-blocks-step2-and-stays-restartable", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "receipts-r248-step1")
++		launch := "review-e2480102-2222-4333-8444-555555550002"
++		sess := "11111111-2222-4333-8444-555555550282"
++		completeUnsealedTurn(root, launch, sess, "resp_r248_2")
++
++		var sawStep2 atomic.Bool
++		var failLaunchSync atomic.Bool
++		renameatPinnedFn = func(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
++			if oldName == "seal.sha256" && newName == "seal.sha256" {
++				sawStep2.Store(true)
++			}
++			err := unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
++			runtime.KeepAlive(oldDir)
++			runtime.KeepAlive(newDir)
++			if err == nil && oldName == "seal.pending.json" && newName == "seal.pending.json" {
++				failLaunchSync.Store(true)
++			}
++			return err
++		}
++		syncDirFn = func(dir string) error {
++			if failLaunchSync.Load() && filepath.Base(dir) == launch {
++				return syscall.EIO
++			}
++			if oldSync != nil {
++				return oldSync(dir)
++			}
++			return nil
++		}
++
++		st, sha := SealReviewWithDigest(root, launch, sess)
++		renameatPinnedFn = oldRename
++		syncDirFn = oldSync
++		if st != SealUnavailable || sha != "" {
++			t.Fatalf("step1 sync failure SealReviewWithDigest = (%v, %q), want (SealUnavailable, empty)", st, sha)
++		}
++		if sawStep2.Load() {
++			t.Fatalf("step 2 rename(seal.sha256) ran despite step 1 launchDir fsync failure!")
++		}
++		if _, err := os.Lstat(filepath.Join(root, launch, "seal.sha256")); !errors.Is(err, os.ErrNotExist) {
++			t.Fatalf("unexpected seal.sha256 in launchDir after step 1 sync failure: %v", err)
++		}
++		if err := ValidateConfiguredRoot(root); err != nil {
++			t.Fatalf("ValidateConfiguredRoot failed after step 1 sync failure: %v", err)
++		}
++	})
++
++	// 3. Step 2 post-rename launchDir fsync failure aborts BEFORE replacing receipt.json and leaves restartable root.
++	t.Run("step2-sync-failure-blocks-step3-and-stays-restartable", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "receipts-r248-step2")
++		launch := "review-e2480103-2222-4333-8444-555555550003"
++		sess := "11111111-2222-4333-8444-555555550283"
++		completeUnsealedTurn(root, launch, sess, "resp_r248_3")
++
++		var sawStep3 atomic.Bool
++		var failLaunchSync atomic.Bool
++		renameatPinnedFn = func(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
++			if oldName == "seal.pending.json" && newName == "receipt.json" {
++				sawStep3.Store(true)
++			}
++			err := unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
++			runtime.KeepAlive(oldDir)
++			runtime.KeepAlive(newDir)
++			if err == nil && oldName == "seal.sha256" && newName == "seal.sha256" {
++				failLaunchSync.Store(true)
++			}
++			return err
++		}
++		syncDirFn = func(dir string) error {
++			if failLaunchSync.Load() && filepath.Base(dir) == launch {
++				return syscall.EIO
++			}
++			if oldSync != nil {
++				return oldSync(dir)
++			}
++			return nil
++		}
++
++		st, sha := SealReviewWithDigest(root, launch, sess)
++		renameatPinnedFn = oldRename
++		syncDirFn = oldSync
++		if st != SealUnavailable || sha != "" {
++			t.Fatalf("step2 sync failure SealReviewWithDigest = (%v, %q), want (SealUnavailable, empty)", st, sha)
++		}
++		if sawStep3.Load() {
++			t.Fatalf("step 3 rename(seal.pending.json -> receipt.json) ran despite step 2 launchDir fsync failure!")
++		}
++		if _, err := os.Lstat(filepath.Join(root, launch, "seal.pending.json")); err != nil {
++			t.Fatalf("seal.pending.json was removed despite step 2 launchDir sync failure: %v", err)
++		}
++		if err := ValidateConfiguredRoot(root); err != nil {
++			t.Fatalf("ValidateConfiguredRoot failed after step 2 sync failure: %v", err)
 +		}
 +	})
 +}
