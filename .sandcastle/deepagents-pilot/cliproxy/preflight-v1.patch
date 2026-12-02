@@ -2612,10 +2612,10 @@ index 0000000..9cdebe2
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..fcea4ff 100644
+index e69de29..c3a62be 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,2599 @@
+@@ -0,0 +1,2641 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -5214,6 +5214,48 @@ index e69de29..fcea4ff 100644
 +	if st, _ := preflightreceipt.SealReviewWithDigest(root, authLaunch, authSess); st != preflightreceipt.SealRejected {
 +		t.Fatalf("auth WS review launch SealReviewWithDigest = %v, want SealRejected", st)
 +	}
++
++	// 5. Sol R212 P1 + Astra R212 P1: Hot reload flips wsAuthEnabled from false -> true
++	//    BETWEEN conditionalAuth (which skipped auth) and conditionalPreflight.
++	//    The unauthenticated request MUST STILL be rejected (400), handler MUST NOT run,
++	//    AND the existing unsealed review launch MUST NOT be tainted!
++	const hotLaunch = "review-e2480404-2222-4333-8444-555555550004"
++	const hotSess = "11111111-2222-4333-8444-555555550294"
++	res3, err := preflightreceipt.ReserveReview(root, hotLaunch)
++	if err != nil {
++		t.Fatalf("ReserveReview(hotLaunch): %v", err)
++	}
++	res3.Release()
++
++	oldHook := onWSAuthSkippedForTest
++	defer func() { onWSAuthSkippedForTest = oldHook }()
++	var flipped atomic.Bool
++	server.wsAuthEnabled.Store(false)
++	onWSAuthSkippedForTest = func() {
++		server.wsAuthEnabled.Store(true)
++		flipped.Store(true)
++	}
++
++	reqHot := httptest.NewRequest(http.MethodGet, "/v1/ws/test-r248", nil)
++	reqHot.Header.Set(preflightreceipt.ReviewHeader, hotLaunch)
++	reqHot.Header.Set("Session-Id", hotSess)
++	resHot := newDeadlineRecorder()
++	server.server.Handler.ServeHTTP(resHot, reqHot)
++	onWSAuthSkippedForTest = oldHook
++
++	if !flipped.Load() {
++		t.Fatalf("expected onWSAuthSkippedForTest hook to fire between conditionalAuth and conditionalPreflight")
++	}
++	if resHot.Code != http.StatusBadRequest || handlerHits.Load() != 1 {
++		t.Fatalf("hot-reload unauth WS = (code=%d hits=%d), want (400, 1)", resHot.Code, handlerHits.Load())
++	}
++	// hotLaunch MUST still be untainted (BeginReview succeeds)!
++	_, colHot, err := preflightreceipt.BeginReview(context.Background(), root, hotLaunch, hotSess, "gpt-6.2-sol")
++	if err != nil {
++		t.Fatalf("hot-reload unauthenticated WS request tainted existing review launch: BeginReview err = %v", err)
++	}
++	colHot.Complete(false)
++	colHot.HandlerDone(false)
 +}
 diff --git a/internal/api/server.go b/internal/api/server.go
 index 099b5dd..829b557 100644
@@ -5334,7 +5376,7 @@ index 9450038..f73cd1c 100644
  	return accessAuthMiddleware(manager, true)
  }
 diff --git a/internal/api/server_routes.go b/internal/api/server_routes.go
-index e2b039a..0240724 100644
+index e2b039a..4507b18 100644
 --- a/internal/api/server_routes.go
 +++ b/internal/api/server_routes.go
 @@ -65,6 +65,7 @@ func (s *Server) setupRoutes() {
@@ -5409,41 +5451,63 @@ index e2b039a..0240724 100644
  	{
  		v1beta.GET("/models", s.geminiModelsHandler(geminiHandlers))
  		v1beta.POST("/interactions", geminiHandlers.Interactions)
-@@ -589,6 +595,8 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
+@@ -564,6 +570,10 @@ func (s *Server) codexAlphaSearch(c *gin.Context) {
+ 	_, _ = c.Writer.Write(upstreamBody)
+ }
+ 
++// onWSAuthSkippedForTest is nil in production; unit tests assign it to deterministically
++// simulate wsAuthEnabled flipping from false to true between conditionalAuth and conditionalPreflight.
++var onWSAuthSkippedForTest func()
++
+ // AttachWebsocketRoute registers a websocket upgrade handler on the primary Gin engine.
+ // Home mode does not support AI Studio and must not expose its websocket gateway.
+ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
+@@ -589,8 +599,15 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
  	s.wsRouteMu.Unlock()
  
  	authMiddleware := AuthMiddleware(s.accessManager)
 +	preflightMW := middleware.PreflightReceipt()
 +	unauthWSGuard := middleware.NewUnauthenticatedDisallowedPreflightOrReviewGuard()
++	const wsAuthSkippedContextKey = "_cpa_ws_auth_skipped"
  	conditionalAuth := func(c *gin.Context) {
  		if !s.wsAuthEnabled.Load() {
++			c.Set(wsAuthSkippedContextKey, true)
++			if fn := onWSAuthSkippedForTest; fn != nil {
++				fn()
++			}
  			middleware.CaptureAuthenticatedRequestBody(c)
-@@ -600,12 +608,35 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
+ 			if c.IsAborted() {
+ 				return
+@@ -598,14 +615,39 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
+ 			c.Next()
+ 			return
  		}
++		c.Set(wsAuthSkippedContextKey, false)
  		authMiddleware(c)
  	}
 +	conditionalPreflight := func(c *gin.Context) {
-+		if !s.wsAuthEnabled.Load() {
-+			if middleware.HasPreflightOrReviewHeader(c.Request.Header) {
-+				// Separate rejecting unsupported WebSocket requests carrying review/preflight
-+				// markers from permission to taint a launch: authenticated callers (or open
-+				// servers without an accessManager) go through preflightMW and taint, whereas
-+				// unauthenticated callers are rejected without mutating the ledger or disk.
-+				if s.accessManager == nil {
-+					preflightMW(c)
-+					return
-+				}
-+				if _, authErr := s.accessManager.Authenticate(c.Request.Context(), c.Request); authErr == nil {
-+					preflightMW(c)
-+					return
-+				}
-+				unauthWSGuard(c)
-+				return
-+			}
++		if !middleware.HasPreflightOrReviewHeader(c.Request.Header) {
 +			c.Next()
 +			return
 +		}
-+		preflightMW(c)
++		// Never re-read s.wsAuthEnabled here (hot reload can flip it between conditionalAuth
++		// and conditionalPreflight): decide solely from whether this exact request actually
++		// passed authentication. Only authenticated callers (or open servers without an
++		// accessManager) may enter state-mutating preflightMW; unauthenticated callers are
++		// rejected without tainting any launch or mutating ledger/disk state.
++		if skipped, ok := c.Get(wsAuthSkippedContextKey); ok && skipped == false {
++			preflightMW(c)
++			return
++		}
++		if s.accessManager == nil {
++			preflightMW(c)
++			return
++		}
++		if _, authErr := s.accessManager.Authenticate(c.Request.Context(), c.Request); authErr == nil {
++			preflightMW(c)
++			return
++		}
++		unauthWSGuard(c)
 +	}
  	finalHandler := func(c *gin.Context) {
  		handler.ServeHTTP(c.Writer, c.Request)
@@ -13629,10 +13693,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..eab99a1 100644
+index e69de29..d6c9355 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,23992 @@
+@@ -0,0 +1,24034 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -32322,7 +32386,14 @@ index e69de29..eab99a1 100644
 +	return verifiedLeafChild{}, "", 0, false
 +}
 +
-+func removeVerifiedChildrenInSafeOrder(subRoot *os.Root, verified map[string]verifiedLeafChild) bool {
++func stagingSubdirPath(root, name string) string {
++	if root == "" {
++		return name
++	}
++	return filepath.Join(root, ".staging", name)
++}
++
++func removeVerifiedChildrenInSafeOrder(subRoot *os.Root, subDirPath string, verified map[string]verifiedLeafChild) bool {
 +	if subRoot == nil {
 +		return false
 +	}
@@ -32339,6 +32410,12 @@ index e69de29..eab99a1 100644
 +			maxB = 64
 +		}
 +		if !removeVerifiedFileInSubdir(subRoot, ch.name, ch.dev, ch.ino, ch.hasID, ch.sha256, maxB) {
++			return false
++		}
++		// Sync the pinned subdir after each unlink so a power loss can never reorder a later
++		// unlink (e.g. producer.json) ahead of an earlier one (e.g. receipt.json or seal.sha256),
++		// which would otherwise leave a permanent unreclaimable directory in .staging.
++		if syncPinnedDir(subRoot, subDirPath) != nil {
 +			return false
 +		}
 +	}
@@ -32401,6 +32478,7 @@ index e69de29..eab99a1 100644
 +}
 +
 +func cleanSignedPartialStageSealDir(root string, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID bool, children []os.DirEntry) bool {
++	subDirPath := stagingSubdirPath(root, name)
 +	names := make(map[string]struct{}, len(children))
 +	for _, ch := range children {
 +		cname := ch.Name()
@@ -32421,6 +32499,9 @@ index e69de29..eab99a1 100644
 +		if !removeVerifiedFileInSubdirMode(subRoot, "producer.json", dev, ino, hasID, sha256Hex(string(raw)), 4096, true) {
 +			return false
 +		}
++		if syncPinnedDir(subRoot, subDirPath) != nil {
++			return false
++		}
 +		return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
 +	case 2:
 +		if _, ok1 := names["producer.json"]; !ok1 {
@@ -32438,7 +32519,13 @@ index e69de29..eab99a1 100644
 +			if !removeVerifiedFileInSubdirMode(subRoot, "seal.pending.json", dev, ino, hasID, sha256Hex(string(raw)), maxReviewReceiptBytes, true) {
 +				return false
 +			}
++			if syncPinnedDir(subRoot, subDirPath) != nil {
++				return false
++			}
 +			if !removeVerifiedFileInSubdir(subRoot, markerCh.name, markerCh.dev, markerCh.ino, markerCh.hasID, markerCh.sha256, 4096) {
++				return false
++			}
++			if syncPinnedDir(subRoot, subDirPath) != nil {
 +				return false
 +			}
 +			return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
@@ -32451,7 +32538,13 @@ index e69de29..eab99a1 100644
 +			if !removeVerifiedFileInSubdirMode(subRoot, "seal.sha256", sDev, sIno, sHasID, sha256Hex(string(sRaw)), 64, true) {
 +				return false
 +			}
++			if syncPinnedDir(subRoot, subDirPath) != nil {
++				return false
++			}
 +			if !removeVerifiedFileInSubdir(subRoot, markerCh.name, markerCh.dev, markerCh.ino, markerCh.hasID, markerCh.sha256, 4096) {
++				return false
++			}
++			if syncPinnedDir(subRoot, subDirPath) != nil {
 +				return false
 +			}
 +			return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
@@ -32481,10 +32574,19 @@ index e69de29..eab99a1 100644
 +		if !removeVerifiedFileInSubdirMode(subRoot, "seal.sha256", sDev, sIno, sHasID, sha256Hex(string(sRaw)), 64, true) {
 +			return false
 +		}
++		if syncPinnedDir(subRoot, subDirPath) != nil {
++			return false
++		}
 +		if !removeVerifiedFileInSubdir(subRoot, "seal.pending.json", pDev, pIno, pHasID, pendingSHA, maxReviewReceiptBytes) {
 +			return false
 +		}
++		if syncPinnedDir(subRoot, subDirPath) != nil {
++			return false
++		}
 +		if !removeVerifiedFileInSubdir(subRoot, markerCh.name, markerCh.dev, markerCh.ino, markerCh.hasID, markerCh.sha256, 4096) {
++			return false
++		}
++		if syncPinnedDir(subRoot, subDirPath) != nil {
 +			return false
 +		}
 +		return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
@@ -32705,7 +32807,7 @@ index e69de29..eab99a1 100644
 +	if partial {
 +		return cleanSignedPartialStageSealDir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID, children)
 +	}
-+	if !removeVerifiedChildrenInSafeOrder(subRoot, verified) {
++	if !removeVerifiedChildrenInSafeOrder(subRoot, stagingSubdirPath(root, name), verified) {
 +		return false
 +	}
 +	_ = subRoot.Close()
@@ -33022,7 +33124,7 @@ index e69de29..eab99a1 100644
 +	if releaseBindings != nil && !releaseBindings(commonOwner) {
 +		return false
 +	}
-+	if !removeVerifiedChildrenInSafeOrder(subRoot, verified) {
++	if !removeVerifiedChildrenInSafeOrder(subRoot, stagingSubdirPath(root, name), verified) {
 +		return false
 +	}
 +	_ = subRoot.Close()
@@ -33396,6 +33498,10 @@ index e69de29..eab99a1 100644
 +					_ = subRoot.Close()
 +					continue
 +				}
++			}
++			if syncPinnedDir(subRoot, stagingSubdirPath(root, name)) != nil {
++				_ = subRoot.Close()
++				continue
 +			}
 +			if removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID) {
 +				removed++
@@ -34233,7 +34339,7 @@ index e69de29..eab99a1 100644
 +	}
 +
 +	// Delete ONLY the exact files verified during inspection (checked again while held open before unlinkat).
-+	allClean := removeVerifiedChildrenInSafeOrder(subRoot, verified)
++	allClean := removeVerifiedChildrenInSafeOrder(subRoot, stagingSubdirPath(root, reclaimName), verified)
 +	_ = subRoot.Close()
 +	if allClean {
 +		qFI2, qErr2 := stagingRoot.Lstat(reclaimName)
@@ -37626,10 +37732,10 @@ index e69de29..eab99a1 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..8ae44b8 100644
+index e69de29..35a53a2 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,34576 @@
+@@ -0,0 +1,34776 @@
 +package preflightreceipt
 +
 +import (
@@ -45363,7 +45469,7 @@ index e69de29..8ae44b8 100644
 +	if err := os.WriteFile(recPath, []byte("unverified-swapped-content"), 0600); err != nil {
 +		t.Fatal(err)
 +	}
-+	if removeVerifiedChildrenInSafeOrder(subRoot, verified) {
++	if removeVerifiedChildrenInSafeOrder(subRoot, filepath.Join(root, launch), verified) {
 +		t.Fatalf("removeVerifiedChildrenInSafeOrder deleted swapped unverified receipt.json")
 +	}
 +	if got, rerr := os.ReadFile(recPath); rerr != nil || string(got) != "unverified-swapped-content" {
@@ -72203,6 +72309,206 @@ index e69de29..8ae44b8 100644
 +		}
 +		if err := ValidateConfiguredRoot(root); err != nil {
 +			t.Fatalf("ValidateConfiguredRoot failed after step 2 sync failure: %v", err)
++		}
++	})
++}
++
++func TestR249ReclaimPerUnlinkSubdirFsyncBoundaries(t *testing.T) {
++	// Astra R212 P2: removeVerifiedChildrenInSafeOrder and cleanSignedPartialStageSealDir MUST
++	// fsync the pinned subdir after each unlink and stop immediately if fsync fails, so a crash
++	// or fsync failure can never reorder producer.json deletion ahead of receipt.json/seal files
++	// and strand an unreclaimable directory in .staging.
++	oldSync := syncDirFn
++	defer func() { syncDirFn = oldSync }()
++
++	buildInterruptedReclaimDir := func(t *testing.T, name string) (string, string, string, *os.Root, *os.Root, map[string]verifiedLeafChild) {
++		t.Helper()
++		root := filepath.Join(t.TempDir(), name)
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatalf("acquirePrivateRootLease: %v", err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatalf("ensureStagingDir: %v", err)
++		}
++		key, ok := readStagingKey(lease.dir)
++		if !ok {
++			_ = stRoot.Close()
++			t.Fatalf("readStagingKey failed")
++		}
++		launch := "review-e2490101-2222-4333-8444-555555550001"
++		sess := "11111111-2222-4333-8444-555555550299"
++		started := time.Now().Add(-2 * time.Hour).UnixNano()
++		finished := started + int64(time.Second)
++		sealedAt := finished + int64(time.Second)
++		ridSHA := sha256Hex("resp_r249")
++		outSHA := sha256Hex("VERDICT: PASS")
++		baseRec := ReviewReceipt{
++			Schema:           ReviewSchema,
++			Launch:           launch,
++			Session:          sess,
++			Started:          started,
++			Finished:         finished,
++			Complete:         true,
++			Sealed:           false,
++			Tainted:          false,
++			Requests:         1,
++			Routes:           []string{"codex:gpt-6.2-sol@chatgpt.com"},
++			ResponseIDSHAs:   []string{ridSHA},
++			LastResponseID:   ridSHA,
++			LastOutputSHA256: outSHA,
++		}
++		pendRec := baseRec
++		pendRec.Sealed = true
++		pendRec.SealedAt = sealedAt
++		rawMarker, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: launch, Started: started})
++		rawRec, _ := json.Marshal(baseRec)
++		rawPend, _ := json.Marshal(pendRec)
++		pendSHA := sha256Hex(string(rawPend))
++
++		recName := signStagingDirName(key, "reclaim-1-1-aabbccdd11223344")
++		recPath := filepath.Join(root, ".staging", recName)
++		if err := os.Mkdir(recPath, 0700); err != nil {
++			_ = stRoot.Close()
++			t.Fatalf("mkdir reclaim: %v", err)
++		}
++		for fn, body := range map[string][]byte{
++			"producer.json":     rawMarker,
++			"receipt.json":      rawRec,
++			"seal.pending.json": rawPend,
++			"seal.sha256":       []byte(pendSHA),
++		} {
++			if err := os.WriteFile(filepath.Join(recPath, fn), body, 0600); err != nil {
++				_ = stRoot.Close()
++				t.Fatalf("write %s: %v", fn, err)
++			}
++		}
++		subRoot, _, err := openVerifiedSubdir(stRoot, recName)
++		if err != nil {
++			_ = stRoot.Close()
++			t.Fatalf("openVerifiedSubdir: %v", err)
++		}
++		verified, _, empty, okV := inspectOrphanReclaimDir(subRoot)
++		if !okV || empty || len(verified) != 4 {
++			_ = subRoot.Close()
++			_ = stRoot.Close()
++			t.Fatalf("inspectOrphanReclaimDir = (empty=%v ok=%v len=%d), want (false, true, 4)", empty, okV, len(verified))
++		}
++		return root, recName, recPath, stRoot, subRoot, verified
++	}
++
++	// 1. Healthy 4-file reclaim dir MUST invoke subdir fsync after EVERY unlink (4 times) in exact order.
++	t.Run("healthy-reclaim-syncs-after-each-unlink", func(t *testing.T) {
++		root, recName, recPath, stRoot, subRoot, verified := buildInterruptedReclaimDir(t, "r249-healthy")
++		defer stRoot.Close()
++		defer subRoot.Close()
++
++		var syncStates [][]string
++		syncDirFn = func(dir string) error {
++			if dir == recPath {
++				ents, _ := os.ReadDir(recPath)
++				var rem []string
++				for _, e := range ents {
++					rem = append(rem, e.Name())
++				}
++				syncStates = append(syncStates, rem)
++			}
++			if oldSync != nil {
++				return oldSync(dir)
++			}
++			return nil
++		}
++
++		if !removeVerifiedChildrenInSafeOrder(subRoot, stagingSubdirPath(root, recName), verified) {
++			t.Fatalf("removeVerifiedChildrenInSafeOrder returned false on healthy reclaim dir")
++		}
++		syncDirFn = oldSync
++		if len(syncStates) != 4 {
++			t.Fatalf("expected 4 per-unlink subdir fsync calls, got %d: %v", len(syncStates), syncStates)
++		}
++		// After 1st unlink (seal.sha256): 3 remain (no seal.sha256).
++		// After 2nd unlink (seal.pending.json): 2 remain (producer.json, receipt.json).
++		// After 3rd unlink (receipt.json): 1 remains (producer.json).
++		// After 4th unlink (producer.json): 0 remain.
++		wantCounts := []int{3, 2, 1, 0}
++		for i, wantN := range wantCounts {
++			if len(syncStates[i]) != wantN {
++				t.Fatalf("after unlink #%d remaining files = %v (len %d), want len %d", i+1, syncStates[i], len(syncStates[i]), wantN)
++			}
++		}
++		if len(syncStates[2]) != 1 || syncStates[2][0] != "producer.json" {
++			t.Fatalf("after 3rd unlink expected only producer.json to remain before its unlink, got %v", syncStates[2])
++		}
++	})
++
++	// 2. Stopping on subdir fsync failure after unlinking seal.sha256 MUST preserve seal.pending.json,
++	//    receipt.json, and producer.json in a valid, reclaimable state.
++	t.Run("fsync-failure-after-first-unlink-stops-and-stays-reclaimable", func(t *testing.T) {
++		root, recName, recPath, stRoot, subRoot, verified := buildInterruptedReclaimDir(t, "r249-fail-after-1")
++		defer stRoot.Close()
++		defer subRoot.Close()
++
++		syncDirFn = func(dir string) error {
++			if dir == recPath {
++				return syscall.EIO
++			}
++			if oldSync != nil {
++				return oldSync(dir)
++			}
++			return nil
++		}
++
++		if removeVerifiedChildrenInSafeOrder(subRoot, stagingSubdirPath(root, recName), verified) {
++			t.Fatalf("removeVerifiedChildrenInSafeOrder unexpectedly succeeded despite subdir fsync failure")
++		}
++		syncDirFn = oldSync
++
++		if _, err := os.Lstat(filepath.Join(recPath, "seal.sha256")); !errors.Is(err, os.ErrNotExist) {
++			t.Fatalf("expected seal.sha256 to be unlinked before sync failure, err=%v", err)
++		}
++		for _, fn := range []string{"seal.pending.json", "receipt.json", "producer.json"} {
++			if _, err := os.Lstat(filepath.Join(recPath, fn)); err != nil {
++				t.Fatalf("expected %s to remain untouched after 1st unlink fsync failure: %v", fn, err)
++			}
++		}
++		if _, _, empty, ok := inspectOrphanReclaimDir(subRoot); !ok || empty {
++			t.Fatalf("remaining dir after 1st unlink fsync failure is not reclaimable: ok=%v empty=%v", ok, empty)
++		}
++		if err := ValidateConfiguredRoot(root); err != nil {
++			t.Fatalf("ValidateConfiguredRoot failed after 1st unlink fsync failure: %v", err)
++		}
++	})
++
++	// 3. Stopping on subdir fsync failure after unlinking receipt.json MUST preserve producer.json
++	//    so the remaining marker-only reclaim dir stays reclaimable.
++	t.Run("fsync-failure-after-receipt-unlink-preserves-producer-marker", func(t *testing.T) {
++		root, recName, recPath, stRoot, subRoot, verified := buildInterruptedReclaimDir(t, "r249-fail-after-3")
++		defer stRoot.Close()
++		defer subRoot.Close()
++
++		var calls atomic.Int32
++		syncDirFn = func(dir string) error {
++			if dir == recPath && calls.Add(1) == 3 {
++				return syscall.EIO
++			}
++			if oldSync != nil {
++				return oldSync(dir)
++			}
++			return nil
++		}
++
++		if removeVerifiedChildrenInSafeOrder(subRoot, stagingSubdirPath(root, recName), verified) {
++			t.Fatalf("removeVerifiedChildrenInSafeOrder unexpectedly succeeded despite 3rd subdir fsync failure")
++		}
++		syncDirFn = oldSync
++
++		if _, err := os.Lstat(filepath.Join(recPath, "producer.json")); err != nil {
++			t.Fatalf("producer.json was unlinked despite receipt.json unlink fsync failure: %v", err)
++		}
++		if _, _, empty, ok := inspectOrphanReclaimDir(subRoot); !ok || empty {
++			t.Fatalf("remaining marker-only dir after 3rd unlink fsync failure is not reclaimable: ok=%v empty=%v", ok, empty)
 +		}
 +	})
 +}
