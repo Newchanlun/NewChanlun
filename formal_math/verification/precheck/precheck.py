@@ -1805,6 +1805,7 @@ def main(argv):
     global OUT_FD, ERR_FD, STDERR_NEEDS_LF
     OUT_FD, ERR_FD, STDERR_NEEDS_LF = open_std_fd(1), open_std_fd(2), False
     old_handlers = {}
+    orig_cancel_mask = None
     reds, fault, head, role, cancelled_sig = set(), None, b"", None, None
     try:
         try:
@@ -1820,12 +1821,20 @@ def main(argv):
             for sig in CANCEL_SIGNALS:
                 try:
                     prev = signal.getsignal(sig)
-                    if prev != signal.SIG_IGN:
-                        old_handlers[sig] = prev
-                        signal.signal(sig, _raise_cancel)
+                    if prev is None:
+                        raise Fault("GIT", b"cancel", "检测到无法恢复的外部取消信号处理器，拒绝启动 Git 子进程")
+                    old_handlers[sig] = prev
+                    signal.signal(sig, _raise_cancel)
                 except (OSError, ValueError) as e:
                     old_handlers.pop(sig, None)
                     raise Fault("GIT", b"cancel", "无法注册取消信号处理器（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))
+            if CANCEL_SIGNALS:
+                if not hasattr(signal, "pthread_sigmask"):
+                    raise Fault("GIT", b"cancel", "运行环境缺少 pthread_sigmask，无法确保取消信号可送达，拒绝启动 Git 子进程")
+                try:
+                    orig_cancel_mask = signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)
+                except OSError as e:
+                    raise Fault("GIT", b"cancel", "无法解除取消信号屏蔽（%s），拒绝启动 Git 子进程" % (e.strerror or e))
             args = [os.fsencode(a) for a in argv[1:]]
             approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)
             if len(args) != 4 or any(not a or a.startswith(b"-") for a in args[:3]) or args[3].startswith(b"-"):
@@ -1854,9 +1863,11 @@ def main(argv):
             for sig, prev in old_handlers.items():
                 try:
                     signal.signal(sig, prev)
-                except (OSError, ValueError):
-                    pass
+                except (OSError, ValueError, TypeError) as e:
+                    if cleanup_fault is None:
+                        cleanup_fault = Fault("GIT", b"cancel", "恢复信号处理器失败（%s）" % (getattr(e, "strerror", None) or e))
         finally:
+            restore_mask = orig_cancel_mask if orig_cancel_mask is not None else cleanup_mask
             if cancelled_sig is not None:
                 try:
                     signal.signal(cancelled_sig, signal.SIG_DFL)
@@ -1867,9 +1878,9 @@ def main(argv):
                     os.kill(os.getpid(), cancelled_sig)
                 except OSError:
                     pass
-            elif cleanup_mask is not None:
+            elif restore_mask is not None:
                 try:
-                    signal.pthread_sigmask(signal.SIG_SETMASK, cleanup_mask)
+                    signal.pthread_sigmask(signal.SIG_SETMASK, restore_mask)
                 except (AttributeError, OSError) as e:
                     if cleanup_fault is None:
                         cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(e, "strerror", None) or e))

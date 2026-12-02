@@ -794,7 +794,7 @@ def git_fixture(tmp, name, code):
     return {**RUN_ENV, "PATH": d + os.pathsep + RUN_ENV["PATH"]}
 
 
-def codes(rc, stdout, stderr, *, allow_empty_red=False):
+def codes(rc, stdout, stderr, *, allow_empty_red=False, allow_empty_fault=False):
     """按退出码逐行核验完整记录格式与允许类型，返回规则码集合；协议不符、含未捕获 Traceback 或退出 1 无红行（除非显式放行断/满管道）返回 None。"""
     if rc not in (0, 1, 2):
         return None
@@ -825,28 +825,26 @@ def codes(rc, stdout, stderr, *, allow_empty_red=False):
             return None
         fault_codes.add(m.group(1).decode())
         fault_lines += 1
-    if rc == 2 and fault_lines != 1:
+    if rc == 2 and fault_lines != 1 and not (allow_empty_fault and fault_lines == 0 and not stderr):
         return None
     return red_codes | fault_codes
 
 
-def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_rcs=(), allow_precheck_prefix=False):
-    """区分有效预检协议输出（或显式声明的预期异常退出）与进程崩溃/无记录退出 1。"""
+def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=False, allow_rcs=(), allow_precheck_prefix=False):
+    """区分有效预检协议输出（或显式声明的非 0/1/2 预期异常退出）与进程崩溃/无记录退出；退出码 0/1/2 始终校验协议，不得被 allow_rcs 绕过。"""
     if got is None:
         return True
     rc, out_b, err_b = got
     if b"Traceback (most recent call last):" in err_b:
         return False
-    if rc in allow_rcs:
-        return True
     if rc not in (0, 1, 2):
-        return False
+        return rc in allow_rcs
     if allow_precheck_prefix and out_b.startswith(b"PRECHECK "):
         return True
-    return codes(rc, out_b, err_b, allow_empty_red=allow_empty_red) is not None
+    return codes(rc, out_b, err_b, allow_empty_red=allow_empty_red, allow_empty_fault=allow_empty_fault) is not None
 
 
-def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_rcs=(), allow_precheck_prefix=False):
+def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_empty_fault=False, allow_rcs=(), allow_precheck_prefix=False):
     if got is not None and b"Traceback (most recent call last):" in got[2]:
         detail = b"CLI_FAULT(uncaught Python Traceback, rc=%d): %s" % (got[0], got[2][:512])
         results.append((name, False, (125, got[1], detail), "FAULT"))
@@ -864,8 +862,8 @@ def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_r
     if rc < 0 or rc == 125:
         results.append((name, False, got, "FAULT"))
         return
-    if _is_valid_cli_protocol(got, allow_empty_red=allow_empty_red, allow_rcs=allow_rcs,
-                              allow_precheck_prefix=allow_precheck_prefix):
+    if _is_valid_cli_protocol(got, allow_empty_red=allow_empty_red, allow_empty_fault=allow_empty_fault,
+                              allow_rcs=allow_rcs, allow_precheck_prefix=allow_precheck_prefix):
         results.append((name, False, got, "FAIL"))
         return
     detail = b"CLI_FAULT(missing or invalid PRECHECK protocol, rc=%d): %s" % (rc, (got[2] or got[1])[:512])
@@ -3205,7 +3203,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    g = m['main'].__globals__\\n"
                 "    orig_pm = g['signal'].pthread_sigmask\\n"
                 "    def deny_unblock(how, sigs):\\n"
-                "        if how == signal.SIG_UNBLOCK:\\n"
+                "        if how == signal.SIG_UNBLOCK and len(sigs) == 1:\\n"
                 "            raise PermissionError(errno.EPERM, 'Operation not permitted')\\n"
                 "        return orig_pm(how, sigs)\\n"
                 "    g['signal'].pthread_sigmask = deny_unblock\\n"
@@ -3286,6 +3284,114 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 _unlink_quiet(res_ins)
                 p_ins.stdout.close()
                 p_ins.stderr.close()
+            # 6e/6f/6g) R95/R96/R97: Inherited SIGTERM=SIG_IGN and blocked SIGTERM must both still be deliverable during check() (and restored on green exit);
+            # startup SIG_UNBLOCK failure must fail closed with 0 Git spawns; old_handlers restore failure must NOT emit GREEN and must exit 2 with GIT cancel FAULT while restoring remaining handlers.
+            res_c59, tok_c59 = _make_inner_res(pg_dir, "06_c59")
+            c59_body = (
+                "import errno, os, runpy, signal, subprocess, sys\\n"
+                "m = runpy.run_path(sys.argv[1])\\n"
+                "g = m['main'].__globals__\\n"
+                "want_s = os.fsencode(sys.argv[3])\\n"
+                "orig_sig = g['signal'].signal\\n"
+                "orig_pm = g['signal'].pthread_sigmask\\n"
+                "orig_popen = g['subprocess'].Popen\\n"
+                "orig_open_std = g['open_std_fd']\\n"
+                "orig_check = g['check']\\n"
+                "# (1) Inherited SIGTERM=SIG_IGN: green run must install _raise_cancel during check() and restore SIG_IGN on exit.\\n"
+                "seen_hdl = []\\n"
+                "signal.signal(signal.SIGTERM, signal.SIG_IGN)\\n"
+                "r1o, w1o = os.pipe(); r1e, w1e = os.pipe()\\n"
+                "try:\\n"
+                "    def check_seen_hdl(*a, **kw):\\n"
+                "        seen_hdl.append(signal.getsignal(signal.SIGTERM))\\n"
+                "        return want_s, b'proof'\\n"
+                "    g['check'] = check_seen_hdl\\n"
+                "    g['open_std_fd'] = lambda fd: w1o if fd == 1 else (w1e if fd == 2 else orig_open_std(fd))\\n"
+                "    rc1 = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
+                "    assert rc1 == 0, f'inherited SIG_IGN green run failed: rc={rc1}'\\n"
+                "    assert seen_hdl == [g['_raise_cancel']], f'SIGTERM=SIG_IGN skipped cancel handler registration (R95): {seen_hdl!r}'\\n"
+                "    assert signal.getsignal(signal.SIGTERM) == signal.SIG_IGN, 'original SIG_IGN was not restored after green run'\\n"
+                "finally:\\n"
+                "    g['check'] = orig_check; g['open_std_fd'] = orig_open_std\\n"
+                "    signal.signal(signal.SIGTERM, signal.SIG_DFL)\\n"
+                "    os.close(r1o); os.close(w1o); os.close(r1e); os.close(w1e)\\n"
+                "# (2) Inherited blocked SIGTERM: check() must run with SIGTERM unblocked, and green exit must restore blocked mask; startup SIG_UNBLOCK EPERM must fail closed with 0 Popen.\\n"
+                "seen_blk = []\\n"
+                "saved_m = orig_pm(signal.SIG_BLOCK, {signal.SIGTERM})\\n"
+                "r2o, w2o = os.pipe(); r2e, w2e = os.pipe()\\n"
+                "try:\\n"
+                "    def check_unblocked(*a, **kw):\\n"
+                "        seen_blk.append(signal.SIGTERM in orig_pm(signal.SIG_BLOCK, set()))\\n"
+                "        return want_s, b'proof'\\n"
+                "    g['check'] = check_unblocked\\n"
+                "    g['open_std_fd'] = lambda fd: w2o if fd == 1 else (w2e if fd == 2 else orig_open_std(fd))\\n"
+                "    rc2 = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
+                "    assert rc2 == 0, f'inherited blocked SIGTERM green run failed: rc={rc2}'\\n"
+                "    assert seen_blk == [False], f'SIGTERM stayed blocked during check() (R96): {seen_blk!r}'\\n"
+                "    assert signal.SIGTERM in orig_pm(signal.SIG_BLOCK, set()), 'original blocked SIGTERM mask was not restored'\\n"
+                "finally:\\n"
+                "    g['check'] = orig_check; g['open_std_fd'] = orig_open_std\\n"
+                "    orig_pm(signal.SIG_SETMASK, saved_m)\\n"
+                "    os.close(r2o); os.close(w2o); os.close(r2e); os.close(w2e)\\n"
+                "popen_u = [0]\\n"
+                "def count_popen_u(*a, **kw): popen_u[0] += 1; return orig_popen(*a, **kw)\\n"
+                "def deny_start_unblock(how, sigs):\\n"
+                "    if how == signal.SIG_UNBLOCK:\\n"
+                "        raise PermissionError(errno.EPERM, 'Operation not permitted')\\n"
+                "    return orig_pm(how, sigs)\\n"
+                "r3o, w3o = os.pipe(); r3e, w3e = os.pipe()\\n"
+                "try:\\n"
+                "    g['signal'].pthread_sigmask = deny_start_unblock\\n"
+                "    g['subprocess'].Popen = count_popen_u\\n"
+                "    g['open_std_fd'] = lambda fd: w3o if fd == 1 else (w3e if fd == 2 else orig_open_std(fd))\\n"
+                "    rc3 = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
+                "    os.close(w3o); w3o = None; os.close(w3e); w3e = None\\n"
+                "    out3 = os.read(r3o, 4096); err3 = os.read(r3e, 4096)\\n"
+                "    assert rc3 == 2 and popen_u[0] == 0 and out3 == b'' and b'PRECHECK FAULT GIT cancel ' in err3, f'startup SIG_UNBLOCK EPERM did not fail closed: rc={rc3} pop={popen_u[0]} out={out3!r} err={err3!r}'\\n"
+                "finally:\\n"
+                "    g['signal'].pthread_sigmask = orig_pm; g['subprocess'].Popen = orig_popen; g['open_std_fd'] = orig_open_std\\n"
+                "    os.close(r3o); os.close(r3e)\\n"
+                "    if w3o is not None: os.close(w3o)\\n"
+                "    if w3e is not None: os.close(w3e)\\n"
+                "# (3) R97: Restoring old_handlers raising EPERM on GREEN path must suppress GREEN, emit PRECHECK FAULT GIT cancel, return 2, and still attempt remaining restores.\\n"
+                "restored_sigs = []\\n"
+                "def deny_restore_term(sig, hdl):\\n"
+                "    if hdl is not g['_raise_cancel']:\\n"
+                "        restored_sigs.append(sig)\\n"
+                "        if sig == signal.SIGTERM:\\n"
+                "            raise PermissionError(errno.EPERM, 'Operation not permitted')\\n"
+                "    return orig_sig(sig, hdl)\\n"
+                "r4o, w4o = os.pipe(); r4e, w4e = os.pipe()\\n"
+                "try:\\n"
+                "    g['signal'].signal = deny_restore_term\\n"
+                "    g['check'] = lambda *a, **kw: (want_s, b'proof')\\n"
+                "    g['open_std_fd'] = lambda fd: w4o if fd == 1 else (w4e if fd == 2 else orig_open_std(fd))\\n"
+                "    rc4 = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
+                "    os.close(w4o); w4o = None; os.close(w4e); w4e = None\\n"
+                "    out4 = os.read(r4o, 4096); err4 = os.read(r4e, 4096)\\n"
+                "    assert rc4 == 2, f'old_handlers restore EPERM did not return 2 (R97): rc={rc4}'\\n"
+                "    assert out4 == b'', f'GREEN line emitted despite old_handlers restore EPERM (R97): {out4!r}'\\n"
+                "    assert b'PRECHECK FAULT GIT cancel ' in err4, f'missing GIT cancel FAULT on old_handlers restore EPERM: {err4!r}'\\n"
+                "    assert signal.SIGINT in restored_sigs, f'remaining handlers were not restored after SIGTERM restore error: {restored_sigs!r}'\\n"
+                "finally:\\n"
+                "    g['signal'].signal = orig_sig; g['check'] = orig_check; g['open_std_fd'] = orig_open_std\\n"
+                "    orig_sig(signal.SIGTERM, signal.SIG_DFL)\\n"
+                "    os.close(r4o); os.close(r4e)\\n"
+                "    if w4o is not None: os.close(w4o)\\n"
+                "    if w4e is not None: os.close(w4e)\\n"
+            )
+            p_c59 = subprocess.Popen(
+                [sys.executable, "-I", "-c", _wrap_assert_script(c59_body, res_c59, tok_c59), sys.argv[1], sys.argv[2], sys.argv[4]],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            try:
+                _, c59_err = _communicate_inner(p_c59, 4.0, "06_sigterm_r59_cancel", "06_sigterm_r59_cancel hung")
+                _verify_assert_res(p_c59.returncode, "06_sigterm_r59_cancel", res_c59, tok_c59, c59_err)
+            finally:
+                _stop_inner(p_c59)
+                _unlink_quiet(res_c59)
+                p_c59.stdout.close()
+                p_c59.stderr.close()
 
         _run_forked_probe('06_sigterm_cleanup', _probe_fn_06_sigterm_cleanup)
         def _probe_fn_07_blocking_pipe_sigalrm():
@@ -5032,7 +5138,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     got = run(script, [r, base, "refs/heads/no-such-branch", "proof/x"], stdout=subprocess.PIPE, stderr=wr)
     os.close(wr)
     _record_cli_result(results, "R43 show-ref 故障遇标准错误管道断开仍保持退出码 2（不落成 120）",
-                       got[0] == 2 and not got[1], got, allow_rcs=(120,))
+                       got[0] == 2 and not got[1], got, allow_empty_fault=True, allow_rcs=(120,))
     rd, wr = os.pipe()
     os.close(rd)
     got = run(script, [repo.warn_config_repo, base, green, "proof/x"], env=repo.warn_show_ref,
@@ -5040,7 +5146,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     os.close(wr)
     _record_cli_result(results, "R46 绿例遇标准错误管道断开且 Git 输出警告时仍返回退出码 0 与绿行",
                        got[0] == 0 and got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode(),
-                       got, allow_rcs=(2, 120))
+                       got, allow_empty_fault=True, allow_rcs=(120,))
     close_in_err = "import os, sys; os.close(0); os.close(2); os.execv(sys.executable, [sys.executable, '-I', *sys.argv[1:]])"
     got_closed = run(script, [repo.warn_config_repo, base, green, "proof/x"],
                      env=repo.warn_show_ref, py=("-c", close_in_err),
@@ -5048,7 +5154,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     _record_cli_result(results, "R47 标准输入与标准错误均关闭时 Git 警告不写入复用的 fd 2 管道（绿例仍退 0）",
                        got_closed[0] == 0 and
                        got_closed[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode(),
-                       _repack_run(got_closed, stderr=b""), allow_rcs=(0, 2))
+                       _repack_run(got_closed, stderr=b""), allow_empty_fault=True)
     close_stdout = "import os, sys; os.close(1); os.execv(sys.executable, [sys.executable, '-I', *sys.argv[1:]])"
     got = run(script, [r, base, green, "proof/x"], env=RUN_ENV, py=("-c", close_stdout),
               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -5159,11 +5265,21 @@ def _verify_mutant_evaluator():
     # 子进程自行退出 124（未触发监督器 TimeoutExpired）必须判 FAULT，即使在允许超时名单里也不得判 KILLED；真实超时才判 TIMEOUT。
     _record_cli_result(rec_fake124, "c1", False, _RunResult(124, b"", b"", timed_out=False))
     _record_cli_result(rec_real_to, "c1", False, _RunResult(124, b"", b"", timed_out=True))
-    # 组合探针未知终态与未知结果类别一律归为 FAULT，仅显式 FAIL 归为断言失败。
+    # 组合探针未知终态与未知结果类别一律归为 FAULT，仅显式 FAIL 归为断言失败；allow_rcs 不得绕过退出码 0/1/2 的协议校验。
     probe_unk = [_probe_result_entry("探针:c1", "UNKNOWN_STATE", "corrupt")]
     probe_fail = [_probe_result_entry("探针:c1", "FAIL", "assertion failed")]
     probe_weird_kind = [("探针:c1", False, (1, b"", b"corrupt"), "WEIRD_KIND")]
+    rec_rc0_empty, rec_rc2_closed, rec_rc2_badout = [], [], []
+    _record_cli_result(rec_rc0_empty, "c1", False, (0, b"", b""), allow_empty_fault=True, allow_rcs=(0,))
+    _record_cli_result(rec_rc2_closed, "c1", False, (2, b"", b""), allow_empty_fault=True)
+    _record_cli_result(rec_rc2_badout, "c1", False, (2, b"garbage\n", b""), allow_empty_fault=True)
     checks = [
+        _classify_results(rec_rc0_empty) == ([], [], ["c1"], []),
+        evaluate_mutant_result(("c1",), (), *_classify_results(rec_rc0_empty))[0] == "FAULT",
+        _classify_results(rec_rc2_closed) == (["c1"], [], [], []),
+        evaluate_mutant_result(("c1",), (), *_classify_results(rec_rc2_closed))[0] == "KILLED",
+        _classify_results(rec_rc2_badout) == ([], [], ["c1"], []),
+        evaluate_mutant_result(("c1",), (), *_classify_results(rec_rc2_badout))[0] == "FAULT",
         _classify_results(probe_unk) == ([], [], ["探针:c1"], []),
         evaluate_mutant_result(("探针:c1",), (), *_classify_results(probe_unk))[0] == "FAULT",
         _classify_results(probe_fail) == (["探针:c1"], [], [], []),
@@ -5920,8 +6036,23 @@ MUTANTS = [
      ('探针:05_full_stderr_pipe',),
      ('探针:05_full_stderr_pipe', '探针:08_cli_fault_full_stderr')),
     ('R64 main 未注册 SIGTERM 清理处理器导致外部取消时残留 Git 进程组',
-     '                    if prev != signal.SIG_IGN:\n                        old_handlers[sig] = prev\n                        signal.signal(sig, _raise_cancel)\n',
+     '                    old_handlers[sig] = prev\n                    signal.signal(sig, _raise_cancel)\n',
      '                    pass\n',
+     ('探针:06_sigterm_cleanup',),
+     ()),
+    ('R95 main 遇到继承 SIG_IGN 时跳过取消信号处理器注册导致 SIGTERM 失效',
+     '                    prev = signal.getsignal(sig)\n                    if prev is None:\n                        raise Fault("GIT", b"cancel", "检测到无法恢复的外部取消信号处理器，拒绝启动 Git 子进程")\n                    old_handlers[sig] = prev\n                    signal.signal(sig, _raise_cancel)\n',
+     '                    prev = signal.getsignal(sig)\n                    if prev != signal.SIG_IGN:\n                        old_handlers[sig] = prev\n                        signal.signal(sig, _raise_cancel)\n',
+     ('探针:06_sigterm_cleanup',),
+     ()),
+    ('R96 main 启动前未解除继承的取消信号屏蔽导致被屏蔽 SIGTERM 无法送达',
+     '            if CANCEL_SIGNALS:\n                if not hasattr(signal, "pthread_sigmask"):\n                    raise Fault("GIT", b"cancel", "运行环境缺少 pthread_sigmask，无法确保取消信号可送达，拒绝启动 Git 子进程")\n                try:\n                    orig_cancel_mask = signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n                except OSError as e:\n                    raise Fault("GIT", b"cancel", "无法解除取消信号屏蔽（%s），拒绝启动 Git 子进程" % (e.strerror or e))\n',
+     '            pass\n',
+     ('探针:06_sigterm_cleanup',),
+     ()),
+    ('R97 main 恢复原信号处理器失败时忽略异常仍输出绿行退 0',
+     '            for sig, prev in old_handlers.items():\n                try:\n                    signal.signal(sig, prev)\n                except (OSError, ValueError, TypeError) as e:\n                    if cleanup_fault is None:\n                        cleanup_fault = Fault("GIT", b"cancel", "恢复信号处理器失败（%s）" % (getattr(e, "strerror", None) or e))\n',
+     '            for sig, prev in old_handlers.items():\n                try:\n                    signal.signal(sig, prev)\n                except (OSError, ValueError, TypeError):\n                    pass\n',
      ('探针:06_sigterm_cleanup',),
      ()),
     ('R94 main 吞掉取消信号处理器注册失败仍继续启动 Git 子进程',
@@ -5930,13 +6061,13 @@ MUTANTS = [
      ('探针:06_sigterm_cleanup',),
      ()),
     ('R90 main 取消处理器安装在 outer try 之前导致初始化阶段 SIGTERM 落成未捕获异常退 1',
-     '    old_handlers = {}\n    reds, fault, head, role, cancelled_sig = set(), None, b"", None, None\n    try:\n        try:\n            chld = getattr(signal, "SIGCHLD", None)\n            if chld is not None:\n                try:\n                    prev_chld = signal.getsignal(chld)\n                    if prev_chld == signal.SIG_IGN:\n                        old_handlers[chld] = prev_chld\n                        signal.signal(chld, signal.SIG_DFL)\n                except (OSError, ValueError):\n                    old_handlers.pop(chld, None)\n            for sig in CANCEL_SIGNALS:\n                try:\n                    prev = signal.getsignal(sig)\n                    if prev != signal.SIG_IGN:\n                        old_handlers[sig] = prev\n                        signal.signal(sig, _raise_cancel)\n                except (OSError, ValueError) as e:\n                    old_handlers.pop(sig, None)\n                    raise Fault("GIT", b"cancel", "无法注册取消信号处理器（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))\n            args = [os.fsencode(a) for a in argv[1:]]\n            approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)\n',
-     '    old_handlers = {}\n    for sig in CANCEL_SIGNALS:\n        try:\n            prev = signal.getsignal(sig)\n            if prev != signal.SIG_IGN:\n                old_handlers[sig] = prev\n                signal.signal(sig, _raise_cancel)\n        except (OSError, ValueError):\n            old_handlers.pop(sig, None)\n    args = [os.fsencode(a) for a in argv[1:]]\n    approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)\n    reds, fault, head, role, cancelled_sig = set(), None, b"", None, None\n    try:\n        try:\n',
+     '    old_handlers = {}\n    orig_cancel_mask = None\n    reds, fault, head, role, cancelled_sig = set(), None, b"", None, None\n    try:\n        try:\n            chld = getattr(signal, "SIGCHLD", None)\n            if chld is not None:\n                try:\n                    prev_chld = signal.getsignal(chld)\n                    if prev_chld == signal.SIG_IGN:\n                        old_handlers[chld] = prev_chld\n                        signal.signal(chld, signal.SIG_DFL)\n                except (OSError, ValueError):\n                    old_handlers.pop(chld, None)\n            for sig in CANCEL_SIGNALS:\n                try:\n                    prev = signal.getsignal(sig)\n                    if prev is None:\n                        raise Fault("GIT", b"cancel", "检测到无法恢复的外部取消信号处理器，拒绝启动 Git 子进程")\n                    old_handlers[sig] = prev\n                    signal.signal(sig, _raise_cancel)\n                except (OSError, ValueError) as e:\n                    old_handlers.pop(sig, None)\n                    raise Fault("GIT", b"cancel", "无法注册取消信号处理器（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))\n            if CANCEL_SIGNALS:\n                if not hasattr(signal, "pthread_sigmask"):\n                    raise Fault("GIT", b"cancel", "运行环境缺少 pthread_sigmask，无法确保取消信号可送达，拒绝启动 Git 子进程")\n                try:\n                    orig_cancel_mask = signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n                except OSError as e:\n                    raise Fault("GIT", b"cancel", "无法解除取消信号屏蔽（%s），拒绝启动 Git 子进程" % (e.strerror or e))\n            args = [os.fsencode(a) for a in argv[1:]]\n            approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)\n',
+     '    old_handlers = {}\n    orig_cancel_mask = None\n    for sig in CANCEL_SIGNALS:\n        try:\n            prev = signal.getsignal(sig)\n            old_handlers[sig] = prev\n            signal.signal(sig, _raise_cancel)\n        except (OSError, ValueError):\n            old_handlers.pop(sig, None)\n    args = [os.fsencode(a) for a in argv[1:]]\n    approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)\n    reds, fault, head, role, cancelled_sig = set(), None, b"", None, None\n    try:\n        try:\n',
      ('探针:06_sigterm_cleanup',),
      ()),
     ('R89 main 清理阶段未捕获 SIG_SETMASK EPERM 导致基础设施故障覆盖退 2 并落成退 1',
-     '            elif cleanup_mask is not None:\n                try:\n                    signal.pthread_sigmask(signal.SIG_SETMASK, cleanup_mask)\n                except (AttributeError, OSError) as e:\n                    if cleanup_fault is None:\n                        cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(e, "strerror", None) or e))\n',
-     '            elif cleanup_mask is not None:\n                signal.pthread_sigmask(signal.SIG_SETMASK, cleanup_mask)\n',
+     '            elif restore_mask is not None:\n                try:\n                    signal.pthread_sigmask(signal.SIG_SETMASK, restore_mask)\n                except (AttributeError, OSError) as e:\n                    if cleanup_fault is None:\n                        cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(e, "strerror", None) or e))\n',
+     '            elif restore_mask is not None:\n                signal.pthread_sigmask(signal.SIG_SETMASK, restore_mask)\n',
      ('探针:13a_sigchld_echild',),
      ()),
     ('R91 main 取消路径解除屏蔽失败时缺少非零退 2 兜底导致隐式返回 None 退 0',
@@ -5945,8 +6076,8 @@ MUTANTS = [
      ('探针:06_sigterm_cleanup',),
      ()),
     ('R92 main 在最终清理与信号掩码恢复之前写出绿行导致退 2 与绿行矛盾',
-     '        except Exception as e:  # 意外一律归入无法判定，不落成 1\n            fault = ("INTERNAL", b"-", type(e).__name__)\n    except CancelledBySignal as c:\n        cancelled_sig = c.signum\n    finally:\n        cleanup_mask = None\n        if CANCEL_SIGNALS:\n            try:\n                cleanup_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n            except (AttributeError, OSError):\n                cleanup_mask = None\n        cleanup_fault = None\n        try:\n            try:\n                cleanup_active_procs()\n            except Fault as f:\n                cleanup_fault = f\n            for sig, prev in old_handlers.items():\n                try:\n                    signal.signal(sig, prev)\n                except (OSError, ValueError):\n                    pass\n        finally:\n            if cancelled_sig is not None:\n                try:\n                    signal.signal(cancelled_sig, signal.SIG_DFL)\n                    signal.pthread_sigmask(signal.SIG_UNBLOCK, {cancelled_sig})\n                except (AttributeError, OSError, ValueError):\n                    pass\n                try:\n                    os.kill(os.getpid(), cancelled_sig)\n                except OSError:\n                    pass\n            elif cleanup_mask is not None:\n                try:\n                    signal.pthread_sigmask(signal.SIG_SETMASK, cleanup_mask)\n                except (AttributeError, OSError) as e:\n                    if cleanup_fault is None:\n                        cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(e, "strerror", None) or e))\n        if cancelled_sig is not None:\n            # 若解除屏蔽或重新发信号失败导致进程未按原信号终止，按故障退 2，绝不隐式返回 None 退 0。\n            emit(ERR_FD, b"FAULT", "GIT", b"cancel", "取消信号无法按原信号终止，按故障中止",\n                 idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)\n            return 2\n        if cleanup_fault is not None and fault is None:\n            fault = cleanup_fault.args\n    for code, obj, msg in sorted(reds):\n        if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n            break\n    if fault is None and not reds:\n        err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                   idle_timeout=STDOUT_WRITE_TIMEOUT_SEC)\n        if err is None:\n            return 0\n        fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n    if fault:\n        emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)\n        return 2\n    return 1\n',
-     '        except Exception as e:  # 意外一律归入无法判定，不落成 1\n            fault = ("INTERNAL", b"-", type(e).__name__)\n        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC)\n            if err is None:\n                return 0\n            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n        if fault:\n            emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)\n            return 2\n        return 1\n    except CancelledBySignal as c:\n        cancelled_sig = c.signum\n    finally:\n        cleanup_mask = None\n        if CANCEL_SIGNALS:\n            try:\n                cleanup_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n            except (AttributeError, OSError):\n                cleanup_mask = None\n        cleanup_fault = None\n        try:\n            try:\n                cleanup_active_procs()\n            except Fault as f:\n                cleanup_fault = f\n            for sig, prev in old_handlers.items():\n                try:\n                    signal.signal(sig, prev)\n                except (OSError, ValueError):\n                    pass\n        finally:\n            if cancelled_sig is not None:\n                try:\n                    signal.signal(cancelled_sig, signal.SIG_DFL)\n                    signal.pthread_sigmask(signal.SIG_UNBLOCK, {cancelled_sig})\n                except (AttributeError, OSError, ValueError):\n                    pass\n                try:\n                    os.kill(os.getpid(), cancelled_sig)\n                except OSError:\n                    pass\n            elif cleanup_mask is not None:\n                try:\n                    signal.pthread_sigmask(signal.SIG_SETMASK, cleanup_mask)\n                except (AttributeError, OSError) as e:\n                    if cleanup_fault is None:\n                        cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(e, "strerror", None) or e))\n        if cancelled_sig is not None:\n            emit(ERR_FD, b"FAULT", "GIT", b"cancel", "取消信号无法按原信号终止，按故障中止",\n                 idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)\n            return 2\n        if cleanup_fault is not None:\n            if fault is None:\n                emit(ERR_FD, b"FAULT", *cleanup_fault.args, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC,\n                     leading_lf=STDERR_NEEDS_LF)\n            return 2\n',
+     '        except Exception as e:  # 意外一律归入无法判定，不落成 1\n            fault = ("INTERNAL", b"-", type(e).__name__)\n    except CancelledBySignal as c:\n        cancelled_sig = c.signum\n    finally:\n        cleanup_mask = None\n        if CANCEL_SIGNALS:\n            try:\n                cleanup_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n            except (AttributeError, OSError):\n                cleanup_mask = None\n        cleanup_fault = None\n        try:\n            try:\n                cleanup_active_procs()\n            except Fault as f:\n                cleanup_fault = f\n            for sig, prev in old_handlers.items():\n                try:\n                    signal.signal(sig, prev)\n                except (OSError, ValueError, TypeError) as e:\n                    if cleanup_fault is None:\n                        cleanup_fault = Fault("GIT", b"cancel", "恢复信号处理器失败（%s）" % (getattr(e, "strerror", None) or e))\n        finally:\n            restore_mask = orig_cancel_mask if orig_cancel_mask is not None else cleanup_mask\n            if cancelled_sig is not None:\n                try:\n                    signal.signal(cancelled_sig, signal.SIG_DFL)\n                    signal.pthread_sigmask(signal.SIG_UNBLOCK, {cancelled_sig})\n                except (AttributeError, OSError, ValueError):\n                    pass\n                try:\n                    os.kill(os.getpid(), cancelled_sig)\n                except OSError:\n                    pass\n            elif restore_mask is not None:\n                try:\n                    signal.pthread_sigmask(signal.SIG_SETMASK, restore_mask)\n                except (AttributeError, OSError) as e:\n                    if cleanup_fault is None:\n                        cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(e, "strerror", None) or e))\n        if cancelled_sig is not None:\n            # 若解除屏蔽或重新发信号失败导致进程未按原信号终止，按故障退 2，绝不隐式返回 None 退 0。\n            emit(ERR_FD, b"FAULT", "GIT", b"cancel", "取消信号无法按原信号终止，按故障中止",\n                 idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)\n            return 2\n        if cleanup_fault is not None and fault is None:\n            fault = cleanup_fault.args\n    for code, obj, msg in sorted(reds):\n        if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n            break\n    if fault is None and not reds:\n        err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                   idle_timeout=STDOUT_WRITE_TIMEOUT_SEC)\n        if err is None:\n            return 0\n        fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n    if fault:\n        emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)\n        return 2\n    return 1\n',
+     '        except Exception as e:  # 意外一律归入无法判定，不落成 1\n            fault = ("INTERNAL", b"-", type(e).__name__)\n        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC)\n            if err is None:\n                return 0\n            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n        if fault:\n            emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)\n            return 2\n        return 1\n    except CancelledBySignal as c:\n        cancelled_sig = c.signum\n    finally:\n        cleanup_mask = None\n        if CANCEL_SIGNALS:\n            try:\n                cleanup_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n            except (AttributeError, OSError):\n                cleanup_mask = None\n        cleanup_fault = None\n        try:\n            try:\n                cleanup_active_procs()\n            except Fault as f:\n                cleanup_fault = f\n            for sig, prev in old_handlers.items():\n                try:\n                    signal.signal(sig, prev)\n                except (OSError, ValueError, TypeError) as e:\n                    if cleanup_fault is None:\n                        cleanup_fault = Fault("GIT", b"cancel", "恢复信号处理器失败（%s）" % (getattr(e, "strerror", None) or e))\n        finally:\n            restore_mask = orig_cancel_mask if orig_cancel_mask is not None else cleanup_mask\n            if cancelled_sig is not None:\n                try:\n                    signal.signal(cancelled_sig, signal.SIG_DFL)\n                    signal.pthread_sigmask(signal.SIG_UNBLOCK, {cancelled_sig})\n                except (AttributeError, OSError, ValueError):\n                    pass\n                try:\n                    os.kill(os.getpid(), cancelled_sig)\n                except OSError:\n                    pass\n            elif restore_mask is not None:\n                try:\n                    signal.pthread_sigmask(signal.SIG_SETMASK, restore_mask)\n                except (AttributeError, OSError) as e:\n                    if cleanup_fault is None:\n                        cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(e, "strerror", None) or e))\n        if cancelled_sig is not None:\n            emit(ERR_FD, b"FAULT", "GIT", b"cancel", "取消信号无法按原信号终止，按故障中止",\n                 idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)\n            return 2\n        if cleanup_fault is not None:\n            if fault is None:\n                emit(ERR_FD, b"FAULT", *cleanup_fault.args, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC,\n                     leading_lf=STDERR_NEEDS_LF)\n            return 2\n',
      ('探针:13a_sigchld_echild',),
      ()),
     ('R65 main 写最终 FAULT 行未使用有界写导致满 stderr 管道阻塞',
