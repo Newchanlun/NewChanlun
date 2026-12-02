@@ -17,6 +17,7 @@ use super::observe::CandidateObservation;
 pub struct CandidateEventBook {
     streams: CandidateStreams,
     latest: BTreeMap<CandidateKey, (usize, usize)>,
+    live: BTreeSet<CandidateKey>,
 }
 
 impl Default for CandidateEventBook {
@@ -24,6 +25,7 @@ impl Default for CandidateEventBook {
         Self {
             streams: Rc::new(Vec::new()),
             latest: BTreeMap::new(),
+            live: BTreeSet::new(),
         }
     }
 }
@@ -39,7 +41,6 @@ impl CandidateEventBook {
         as_of: usize,
     ) -> Vec<CandidateEvent> {
         let mut delta = Vec::new();
-        let mut seen = BTreeSet::new();
         for observation in observations {
             // #612/#634：此处原有 `reject_unobservable_invalidation` 运行期 assert，守 E2E-D5
             // 禁止边 `∅ → Invalidated` / 「活候选 →（被观察为）Invalidated」。观察侧状态改用
@@ -48,38 +49,50 @@ impl CandidateEventBook {
             // #634 报告。事件侧的深度防御仍在 `event_probe::on_append` 的两处 `unreachable!`
             // （二者的唯一调用点 `event_probe::on_append(..)` 带 `#[cfg(test)]`——只在 test
             // build 下被触发，生产二进制不执行；#634 影子评审 LOW-3 实测在案）。
-            seen.insert(observation.key);
             if let Some(event) = self.advance_observation(observation, as_of) {
                 delta.push(event);
             }
         }
-        delta.extend(self.invalidate_unseen(&seen, as_of));
+        self.invalidate_unseen_into(observations, as_of, &mut delta);
         delta
     }
 
-    fn invalidate_unseen(
+    fn invalidate_unseen_into(
         &mut self,
-        seen: &BTreeSet<CandidateKey>,
+        observations: &[CandidateObservation],
         as_of: usize,
-    ) -> Vec<CandidateEvent> {
-        let mut delta = Vec::new();
-        let active: Vec<CandidateKey> = self.latest.keys().copied().collect();
-        for key in active {
-            if seen.contains(&key) {
-                continue;
+        delta: &mut Vec<CandidateEvent>,
+    ) {
+        if self.live.is_empty() {
+            return;
+        }
+        let mut absent = Vec::new();
+        if observations.len() <= 16 {
+            for &key in &self.live {
+                if !observations.iter().any(|obs| obs.key == key) {
+                    absent.push(key);
+                }
             }
+        } else {
+            let seen: BTreeSet<CandidateKey> = observations.iter().map(|obs| obs.key).collect();
+            for &key in &self.live {
+                if !seen.contains(&key) {
+                    absent.push(key);
+                }
+            }
+        }
+        for key in absent {
             let (level, index) = self.latest[&key];
-            let prior = self.streams[level][index].clone();
-            if prior.state.is_terminal() {
-                continue;
-            }
-            let invalidated = invalidate(&prior, as_of);
-            #[cfg(test)]
-            event_probe::on_invalidate(&prior, event_probe::InvalidationCause::Absent);
+            let invalidated = {
+                let prior = &self.streams[level][index];
+                let invalidated = invalidate(prior, as_of);
+                #[cfg(test)]
+                event_probe::on_invalidate(prior, event_probe::InvalidationCause::Absent);
+                invalidated
+            };
             self.append(invalidated.clone());
             delta.push(invalidated);
         }
-        delta
     }
 
     fn advance_observation(
@@ -87,59 +100,57 @@ impl CandidateEventBook {
         observation: &CandidateObservation,
         as_of: usize,
     ) -> Option<CandidateEvent> {
-        let prior = self.latest_event(observation.key);
-        if prior
-            .as_ref()
-            .is_some_and(|event| event.state.is_terminal())
-        {
+        let next = {
+            let prior = self.latest_event_ref(observation.key);
+            if let Some(event) = prior {
+                if event.state.is_terminal() {
+                    #[cfg(test)]
+                    event_probe::on_terminal_block();
+                    return None;
+                }
+                if observation.interval.1 < event.interval.1 {
+                    let invalidated = invalidate(event, as_of);
+                    #[cfg(test)]
+                    event_probe::on_invalidate(event, event_probe::InvalidationCause::Shrink);
+                    self.append(invalidated.clone());
+                    return Some(invalidated);
+                }
+                if matches_observation_projection(event, observation) {
+                    #[cfg(test)]
+                    event_probe::on_idempotent_skip();
+                    return None;
+                }
+            }
+            let next = make_revision(prior, observation, as_of);
             #[cfg(test)]
-            event_probe::on_terminal_block();
-            return None;
-        }
-        if prior
-            .as_ref()
-            .is_some_and(|event| observation.interval.1 < event.interval.1)
-        {
-            let stale = prior.as_ref().expect("回缩分支蕴含 prior 存在");
-            let invalidated = invalidate(stale, as_of);
-            #[cfg(test)]
-            event_probe::on_invalidate(stale, event_probe::InvalidationCause::Shrink);
-            self.append(invalidated.clone());
-            return Some(invalidated);
-        }
-        let next = make_revision(prior.as_ref(), observation, as_of);
-        if prior
-            .as_ref()
-            .is_some_and(|event| same_projection(event, &next))
-        {
-            #[cfg(test)]
-            event_probe::on_idempotent_skip();
-            return None;
-        }
-        #[cfg(test)]
-        event_probe::on_append(prior.as_ref(), &next);
+            event_probe::on_append(prior, &next);
+            next
+        };
         self.append(next.clone());
         Some(next)
     }
 
-    fn latest_event(&self, key: CandidateKey) -> Option<CandidateEvent> {
-        self.latest.get(&key).copied().and_then(|(level, index)| {
-            self.streams
-                .get(level)
-                .and_then(|stream| stream.get(index))
-                .cloned()
-        })
+    fn latest_event_ref(&self, key: CandidateKey) -> Option<&CandidateEvent> {
+        let &(level, index) = self.latest.get(&key)?;
+        self.streams.get(level)?.get(index)
     }
 
     fn append(&mut self, event: CandidateEvent) {
         let level = event.event_level as usize;
+        let key = event.key;
+        let is_terminal = event.state.is_terminal();
         let streams = Rc::make_mut(&mut self.streams);
         if streams.len() <= level {
             streams.resize_with(level + 1, || Rc::new(Vec::new()));
         }
         let stream = Rc::make_mut(&mut streams[level]);
         let index = stream.len();
-        self.latest.insert(event.key, (level, index));
+        self.latest.insert(key, (level, index));
+        if is_terminal {
+            self.live.remove(&key);
+        } else {
+            self.live.insert(key);
+        }
         stream.push(event);
     }
 }
@@ -344,8 +355,20 @@ fn make_revision(
     }
 }
 
-fn same_projection(a: &CandidateEvent, b: &CandidateEvent) -> bool {
-    a.projection() == b.projection()
+fn matches_observation_projection(
+    event: &CandidateEvent,
+    observation: &CandidateObservation,
+) -> bool {
+    event.kind == observation.kind
+        && event.event_level == observation.key.level
+        && event.center_ids == observation.center_ids
+        && event.candidate_group_id == observation.candidate_group_id
+        && event.pair_id == observation.pair_id
+        && event.structural_predicates == observation.structural_predicates
+        && event.extreme_proof == observation.extreme_proof
+        && event.third_class_proof == observation.third_class_proof
+        && event.interval == observation.interval
+        && event.state == CandidateState::from(observation.state)
 }
 
 #[cfg(test)]
@@ -612,5 +635,44 @@ mod tests {
             probe.to_confirmed, 0,
             "∅→Confirmed 是出生边，不计入状态转移"
         );
+    }
+
+    #[test]
+    fn live_index_and_observation_projection_match_canonical_semantics() {
+        let mut book = CandidateEventBook::default();
+        let mut obs_batch = Vec::new();
+        for idx in 0..20usize {
+            let mut o = observation((30 + idx, 35 + idx), ObservedState::Provisional);
+            o.key.c_start = 30 + idx;
+            obs_batch.push(o);
+        }
+        let delta0 = book.advance(&obs_batch, 100);
+        assert_eq!(delta0.len(), 20);
+        assert_eq!(book.live.len(), 20);
+
+        for (i, o) in obs_batch.iter().enumerate() {
+            let ev = &delta0[i];
+            assert!(matches_observation_projection(ev, o));
+            assert_eq!(
+                matches_observation_projection(ev, o),
+                ev.projection() == make_revision(Some(ev), o, 101).projection()
+            );
+            let mut mutated = o.clone();
+            mutated.interval.1 += 1;
+            assert!(!matches_observation_projection(ev, &mutated));
+        }
+
+        // Idempotent rerun produces zero delta and keeps live set intact.
+        assert!(book.advance(&obs_batch, 101).is_empty());
+        assert_eq!(book.live.len(), 20);
+
+        // Keep only first 10 observations; remaining 10 become Invalidated in key order.
+        let delta1 = book.advance(&obs_batch[..10], 102);
+        assert_eq!(delta1.len(), 10);
+        assert!(delta1
+            .iter()
+            .all(|e| e.state == CandidateState::Invalidated));
+        assert!(delta1.windows(2).all(|w| w[0].key < w[1].key));
+        assert_eq!(book.live.len(), 10);
     }
 }
