@@ -91,7 +91,22 @@ impl RMove {
     pub fn lo(&self) -> Tick {
         match self {
             RMove::Segment { lo, .. } => *lo,
-            RMove::Compose { subs, .. } => subs.iter().map(|m| m.lo()).min().unwrap_or(0),
+            RMove::Compose { subs, .. } => {
+                let slice = subs.as_slice();
+                if slice.is_empty() {
+                    return 0;
+                }
+                let mut best = slice[0].lo();
+                let mut i = 1;
+                while i < slice.len() {
+                    let v = slice[i].lo();
+                    if v < best {
+                        best = v;
+                    }
+                    i += 1;
+                }
+                best
+            }
         }
     }
 
@@ -99,7 +114,22 @@ impl RMove {
     pub fn hi(&self) -> Tick {
         match self {
             RMove::Segment { hi, .. } => *hi,
-            RMove::Compose { subs, .. } => subs.iter().map(|m| m.hi()).max().unwrap_or(0),
+            RMove::Compose { subs, .. } => {
+                let slice = subs.as_slice();
+                if slice.is_empty() {
+                    return 0;
+                }
+                let mut best = slice[0].hi();
+                let mut i = 1;
+                while i < slice.len() {
+                    let v = slice[i].hi();
+                    if v > best {
+                        best = v;
+                    }
+                    i += 1;
+                }
+                best
+            }
         }
     }
 }
@@ -191,7 +221,7 @@ pub fn second_type_via_sublevel_type1(
 ) -> bool {
     descend(parent)
         .iter()
-        .any(|m| sub_level_type1(side, m, &center_of(m), divergence_of(m)))
+        .any(|m| sub_reclassify_broke(side, m, &center_of(m)) && divergence_of(m))
 }
 
 #[cfg(test)]
