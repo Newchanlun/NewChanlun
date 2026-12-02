@@ -98,7 +98,6 @@ IDENTITY_CONFIG = STATE_ROOT / "app-identity.json"
 STATUS_LOCKS = STATE_ROOT / "status-locks"
 CHECKOUT_ROOT = DEFAULT_HOME / "checkouts" / "external-review"
 SPACE_RESERVE = 256 * 1024 * 1024
-MAX_GITATTRIBUTES_BYTES = 1 * 1024 * 1024
 ADOPTED_EXIT_GRACE_SECONDS = 90.0
 # #1986：监督把 checkout 经 docker cp 灌进 VM 内的命名卷再只读挂载（不经 virtiofs），卷名与 worker 的 reviewVolumeName 一致。
 REVIEW_VOLUME_PREFIX = "newchanlun-external-review-"
@@ -259,6 +258,18 @@ def _verify_validated_digests(outcomes: Sequence[ReviewOutcome], verifier: Revie
             raise IdentityError("工蜂证据在校验后发生变化")
 
 
+_CONTAINER_ID_RE = re.compile(r"[a-f0-9]{12,64}", re.ASCII)
+_SESSION_ID_RE = re.compile(r"[a-zA-Z0-9-]{1,100}", re.ASCII)
+
+
+def _valid_container_id(value: Any) -> bool:
+    return isinstance(value, str) and _CONTAINER_ID_RE.fullmatch(value) is not None
+
+
+def _valid_session_id(value: Any) -> bool:
+    return isinstance(value, str) and _SESSION_ID_RE.fullmatch(value) is not None
+
+
 def _containers_distinct(containers: Sequence[str]) -> bool:
     ids = (container.lower() for container in containers)
     return not any(a.startswith(b) or b.startswith(a) for a, b in combinations(ids, 2))
@@ -267,13 +278,13 @@ def _containers_distinct(containers: Sequence[str]) -> bool:
 def _merged_findings(outcomes: Sequence[ReviewOutcome]) -> tuple[GradedFinding, ...]:
     if any(o.verdict == "FAILED" for o in outcomes):
         raise PolicyProtocolError("发现者审阅失败")
-    if tuple(o.model for o in outcomes) != MODELS or any(not o.session_id for o in outcomes):
-        raise PolicyProtocolError("发现者或 session 缺失")
+    if tuple(o.model for o in outcomes) != MODELS or any(not _valid_session_id(o.session_id) for o in outcomes):
+        raise PolicyProtocolError("发现者或 session 缺失或格式不符")
     if len({o.session_id for o in outcomes}) != len(outcomes):
         raise PolicyProtocolError("两独审复用了 session")
-    containers = [o.container_id for o in outcomes if o.container_id]
+    containers = [o.container_id for o in outcomes if o.container_id is not None and _valid_container_id(o.container_id)]
     if len(containers) != len(outcomes) or not _containers_distinct(containers):
-        raise PolicyProtocolError("发现者容器缺失或两独审复用了容器")
+        raise PolicyProtocolError("发现者容器缺失、格式不符或两独审复用了容器")
     groups = []
     for outcome in outcomes:
         verdict = outcome.verdict
@@ -303,12 +314,12 @@ def _adjudicate_round(
         if important:
             if verifier is None or verifier.model != VERIFIER_MODEL or verifier.verdict != "VERIFIED":
                 raise PolicyProtocolError("重要发现缺少有效的独立核实结论")
-            if not verifier.session_id or verifier.session_id in {o.session_id for o in outcomes}:
-                raise PolicyProtocolError("核实器 session 缺失或与发现者重复")
-            if not verifier.container_id or not _containers_distinct(
+            if not _valid_session_id(verifier.session_id) or verifier.session_id in {o.session_id for o in outcomes}:
+                raise PolicyProtocolError("核实器 session 缺失、格式不符或与发现者重复")
+            if verifier.container_id is None or not _valid_container_id(verifier.container_id) or not _containers_distinct(
                 [verifier.container_id, *(o.container_id for o in outcomes if o.container_id)]
             ):
-                raise PolicyProtocolError("核实器容器缺失或与发现者重复")
+                raise PolicyProtocolError("核实器容器缺失、格式不符或与发现者重复")
             judgments = parse_verifier_judgments([f.id for f in important], verifier.findings)
         elif verifier is not None:
             raise PolicyProtocolError("无重要发现却附有核实器回执")
@@ -677,7 +688,7 @@ class HeadOwnership:
     path: Path
 
     def owner(self) -> dict | None:
-        return _read(self.path) if self.path.exists() else None
+        return _read(self.path) if os.path.lexists(self.path) else None
 
     def take(self, run_id: str, target: dict) -> None:
         _save(self.path, {"run_id": run_id, "target": target})
@@ -702,9 +713,9 @@ def git_environment() -> dict[str, str]:
     return env
 
 
-def _git(root: Path, *args: str, data: bytes | None = None, env: dict[str, str] | None = None) -> bytes:
+def _git(root: Path, *args: str, data: bytes | None = None) -> bytes:
     return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
-                           "-C", str(root), *args], env=git_environment() if env is None else env, input=data,
+                           "-C", str(root), *args], env=git_environment(), input=data,
                           check=True, capture_output=True).stdout
 
 
@@ -776,7 +787,7 @@ def _changed_files(source: Path, target: ReviewTarget) -> tuple[str, ...]:
 
 
 def prepare_review(target: ReviewTarget, source: Path, checkout: Path, *, prompt: str | None = None) -> FrozenReviewInput:
-    if checkout.exists():
+    if os.path.lexists(checkout):
         raise IdentityError("review checkout 已存在，不覆盖旧证据")
     object_ids, required = snapshot_plan(source, target)
     checkout.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -836,59 +847,10 @@ def unwrap_json_fence(text: str) -> str:
     return fenced[1] if fenced else text
 
 
-def _quote_git_alternate(path: Path) -> str:
-    """按 Git 的 C 风格引用整个路径，避免冒号被解析为目录分隔符。"""
-    escapes = {"\\": r"\\", '"': r'\"', "\n": r"\n", "\r": r"\r", "\t": r"\t"}
-    parts = ['"']
-    for char in str(path):
-        if char in escapes:
-            parts.append(escapes[char])
-        elif ord(char) < 0x20 or char == "\x7f":
-            parts.append(f"\\{ord(char):03o}")
-        else:
-            parts.append(char)
-    parts.append('"')
-    return "".join(parts)
-
-
-def frozen_patch(source: Path, target: ReviewTarget, *, temp_root: Path | None = None) -> FrozenPatch:
-    """只借用源仓对象；在干净工作树里用冻结 head 的常规 .gitattributes 计算补丁。"""
-    if temp_root is not None:
-        if temp_root.is_symlink() or temp_root.resolve() != temp_root.absolute():
-            raise IdentityError("冻结补丁临时目录根路径含符号链接")
-        temp_root.mkdir(parents=True, exist_ok=True, mode=0o700)
-    objects = (source / os.fsdecode(_git(source, "rev-parse", "--git-path", "objects")).removesuffix("\n")).resolve()
-    with tempfile.TemporaryDirectory(dir=temp_root, prefix=".frozen-patch-") as temp:
-        wt = Path(temp)
-        _git(wt, "init", "-q", "--template=")
-        env = {**git_environment(), "GIT_ALTERNATE_OBJECT_DIRECTORIES": _quote_git_alternate(objects),
-               "GIT_ATTR_NOSYSTEM": "1"}
-        tree = _git(wt, "ls-tree", "-r", "-l", "-z", target.head_sha, env=env)
-        attributes = []
-        total_attr_bytes = 0
-        for entry in tree.split(b"\0")[:-1]:
-            meta, name = entry.split(b"\t", 1)
-            mode, kind, oid, raw_size = meta.split()
-            if mode not in (b"100644", b"100755") or kind != b"blob" or name.rsplit(b"/", 1)[-1] != b".gitattributes":
-                continue
-            path = Path(os.fsdecode(name))
-            if path.is_absolute() or ".." in path.parts:
-                raise ValueError("冻结 .gitattributes 路径不合法")
-            size = int(raw_size)
-            total_attr_bytes += size
-            if size < 0 or total_attr_bytes > MAX_GITATTRIBUTES_BYTES:
-                raise IdentityError("冻结 .gitattributes 累计体积超过上限")
-            attributes.append((path, oid.decode("ascii"), size))
-        # 先核对整棵树的预算，再读取任何属性 blob。
-        for path, oid_text, size in attributes:
-            blob = _git(wt, "cat-file", "blob", oid_text, env=env)
-            if len(blob) != size:
-                raise IdentityError("冻结 .gitattributes 的 blob 体积与树清单不符")
-            attrs = wt / path
-            attrs.parent.mkdir(parents=True, exist_ok=True)
-            attrs.write_bytes(blob)
-        diff = _git(wt, "-c", "core.attributesfile=/dev/null", "diff", "--no-ext-diff", "--no-textconv", "--no-color",
-                    "-U0", "--src-prefix=a/", "--dst-prefix=b/", target.merge_base_sha, target.head_sha, env=env)
+def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
+    """controller 自己从对象库取冻结补丁（不跑审查员的命令）：关掉外部 diff 与 textconv，固定 a/ b/ 前缀。"""
+    diff = _git(source, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--src-prefix=a/",
+                "--dst-prefix=b/", target.merge_base_sha, target.head_sha)
     return FrozenPatch.from_diff(target.head_sha, target.merge_base_sha, target.base_sha,
                                  diff.decode(errors="replace"))
 
@@ -898,7 +860,7 @@ def _jsonl_lines(raw: bytes) -> list[str]:
 
 
 def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: Path, source: Path, *,
-                    role: ReviewRole = "finder", temp_root: Path | None = None) -> ReviewOutcome:
+                    role: ReviewRole = "finder") -> ReviewOutcome:
     model = VERIFIER_MODEL if role == "verifier" else ""
 
     def failed(reason: str) -> ReviewOutcome:
@@ -923,7 +885,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                 or receipt.get("sandbox") != "docker-read-only" or receipt.get("exit_code") != 0
                 or not receipt.get("turn_completed")
                 or not isinstance(image_id, str) or not re.fullmatch(r"sha256:[a-f0-9]{64}", image_id)
-                or not isinstance(container_id, str) or not re.fullmatch(r"[a-f0-9]{12,64}", container_id)):
+                or not _valid_container_id(container_id)):
             details = ", ".join(f"{key}={value}" for key in ("failure_code", "failure_reason")
                                 if isinstance(value := receipt.get(key), str) and value)
             details.encode("utf-8")
@@ -939,7 +901,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                 or fs.get("state_write") not in ("ENOENT", "EACCES", "EROFS")):
             return failed("文件隔离物理探针缺失或未通过")
         session = receipt.get("session_id")
-        if not isinstance(session, str) or not re.fullmatch(r"[a-zA-Z0-9-]{1,100}", session):
+        if not _valid_session_id(session):
             return failed("缺少独立 session")
         with _open_evidence_directory(folder) as directory:
             session_raw = _read_evidence_file(directory, "session.jsonl")
@@ -952,7 +914,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         turn_completed = False
         final_text = None
         patch_read = False
-        patch = frozen_patch(source, target, temp_root=temp_root)
+        patch = frozen_patch(source, target)
         for event in events:
             kind = event.get("type")
             if kind == "error":
@@ -1043,6 +1005,23 @@ def _matching_success_publication(target: ReviewTarget, publication: Any, record
     description = _status_description(target, "success", reused_from)
     published_id = _success_publication_id(target, publication, description)
     return published_id is not None and published_id == _success_publication_id(target, recorded, description)
+
+
+def _head_owner_registered_at(owner: dict, target: ReviewTarget) -> int:
+    """独审和执行器共用发布权文件，各按原有登记格式验明。"""
+    raw = owner.get("target")
+    run_id = owner.get("run_id")
+    if not isinstance(raw, dict) or not isinstance(run_id, str) or not run_id:
+        raise EffectPending("head 发布权记录损坏，无法确认登记先后，须人工对账")
+    owner_target = _target_from_record(raw)
+    review_owner = (owner_target is not None and owner_target.run_id == run_id
+                    and owner_target.repository_id == target.repository_id and owner_target.head_sha == target.head_sha)
+    executor_owner = (raw.keys() == {"ticket", "head_sha", "registered_at_ns"}
+                      and type(raw["ticket"]) is int and raw["ticket"] > 0 and raw["head_sha"] == target.head_sha)
+    registered = raw.get("registered_at_ns")
+    if not (review_owner or executor_owner) or type(registered) is not int or registered <= 0:
+        raise EffectPending("head 发布权记录损坏，无法确认登记先后，须人工对账")
+    return registered
 
 
 class StatusPublisher:
@@ -1200,12 +1179,16 @@ class StatusPublisher:
             journal = _StatusJournal(self.folder)
             effect = f"status-{state}"
             record = _load_journal_record(self.folder, effect)
-            owner = ownership.owner()
-            if owner and owner["run_id"] != target.run_id:
-                if (state != "pending" or record is not None
-                        or owner["target"]["registered_at_ns"] >= target.registered_at_ns):
+            try:
+                owner = ownership.owner()
+            except (OSError, ValueError, IdentityError) as error:
+                raise EffectPending("head 发布权记录不可读，须人工对账") from error
+            owner_run_id = owner.get("run_id") if owner is not None else None
+            if owner is not None and owner_run_id != target.run_id:
+                registered = _head_owner_registered_at(owner, target)
+                if state != "pending" or record is not None or registered >= target.registered_at_ns:
                     raise Stale("同一 head 已由更新的独审 run 接管，旧 run 不能覆盖其状态")
-            needs_ownership = state == "pending" and (not owner or owner["run_id"] != target.run_id)
+            needs_ownership = state == "pending" and owner_run_id != target.run_id
 
             def take_ownership() -> None:
                 nonlocal needs_ownership
@@ -1271,13 +1254,13 @@ class ExternalReview:
         target = self._frozen(load_target(self.gateway, number), attempt)
         folder = self.state_root / "runs" / target.key
         # 以有效 target.json 判断是否已登记：_lock 会先建目录，建目录后、写 target.json 前中断时仍须准入。
-        if not (folder / "target.json").exists():
+        if not os.path.lexists(folder / "target.json"):
             planned = self.reusable(target) is not None
             if not planned:
                 self.admit_space(target)
             target = replace(target, reuse_planned=planned)
         with _lock(folder):
-            if (folder / "target.json").exists():
+            if os.path.lexists(folder / "target.json"):
                 previous = ReviewTarget(**_read(folder / "target.json"))
                 if previous.controller_code_head != target.controller_code_head:
                     raise IdentityError("controller 已变更，请用新 attempt 保留旧证据")
@@ -1507,8 +1490,7 @@ class ExternalReview:
 
     def reuse_source(self, target: ReviewTarget, *, saved_reuse: dict | None = None) -> dict | None:
         """同 PR 中可沿用的正式 PASS 原件；规则见模块文档。只认真实双审，不认沿用产生的 success。
-        同一补丁只要有过 BLOCK，就不沿用任何 PASS。历史读不了（JSON 损坏、权限、属主、符号链接）一律不沿用，
-        登记和双审照常进行。"""
+        同一补丁有过 BLOCK 或历史不可读时，不沿用 PASS；是否可派发双审由登记检查另行决定。"""
         try:
             if saved_reuse is None:
                 return self._reuse_source(target)
@@ -1871,7 +1853,7 @@ class ExternalReview:
             return ReviewOutcome(model, "FAILED", None, "缺日志、解析失败或日志不符")
         if launch.get("model") != model or (role == "verifier" and (prompt is None or launch.get("prompt") != prompt)):
             return ReviewOutcome(model, "FAILED", None, "模型或核实提示词与本次派发不符")
-        outcome = validate_review(target, launch, receipt, worker, self.source, role=role, temp_root=self.checkout_root)
+        outcome = validate_review(target, launch, receipt, worker, self.source, role=role)
         if outcome.verdict == "FAILED":
             return outcome
         if (_read_terminal_receipt(worker, target, require_dispatch_binding=True) != receipt
@@ -2026,16 +2008,34 @@ class ExternalReview:
         raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
 
     def _superseded_on_head(self, target: ReviewTarget) -> bool:
-        """同 head 上是否已有更晚登记的 attempt（显式重审）：有则本 run 的结论不再发布。"""
-        for path in (self.state_root / "runs").glob(f"r*-p{target.pr_number}-*/target.json"):
-            try:  # 只读 target.json；别的 run 的 outcome 损坏与此无关。读不了的无法证明同 head，跳过。
-                other = _read(path)
-                if (other.get("head_sha") == target.head_sha
-                        and int(other.get("registered_at_ns", 0)) > target.registered_at_ns):
-                    return True
-            except (OSError, ValueError, TypeError, IdentityError):
+        """仅用有效登记确认同 head 的取代关系；登记损坏时留待对账。"""
+        if type(target.registered_at_ns) is not int or target.registered_at_ns <= 0:
+            raise EffectPending("当前 run 登记时间无效，须人工对账")
+        runs = self.state_root / "runs"
+        current = runs / target.key
+        try:
+            self._check_run_registrations(target.pr_number, exclude=current)
+        except (IdentityError, OSError) as error:
+            raise EffectPending("PR 登记目录损坏，无法确认登记先后，须人工对账") from error
+        superseded = False
+        for path in runs.glob(f"r*-p{target.pr_number}-*/target.json"):
+            if path.parent == current:
                 continue
-        return False
+            try:
+                other = _read(path)
+            except (OSError, ValueError, IdentityError) as error:
+                raise EffectPending("同 PR 存在不可读的 run 登记，无法确认登记先后，须人工对账") from error
+            head = other.get("head_sha")
+            if isinstance(head, str) and head != target.head_sha:
+                continue
+            other_target = _target_from_record(other)
+            if (other_target is None or not isinstance(head, str)
+                    or other_target.repository_id != target.repository_id or other_target.pr_number != target.pr_number
+                    or not _valid_target_contract(other_target) or path.parent != runs / other_target.key):
+                raise EffectPending("同 head 存在无效或损坏的 run 登记，无法确认登记先后，须人工对账")
+            # 即使已找到更晚的有效登记，也要先排除其余登记损坏。
+            superseded |= other_target.registered_at_ns > target.registered_at_ns
+        return superseded
 
     def _publish_final(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher, result: dict) -> dict:
         """最终发布门（新审汇总、中断续发、STALE 恢复共用）：在 PR 锁内确认同 head 没有更晚登记的
@@ -2167,7 +2167,7 @@ class ExternalReview:
         folder = self.state_root / "runs" / target.key
         with _lock(folder):
             outcome_path = folder / "outcome.json"
-            has_outcome = outcome_path.exists()
+            has_outcome = os.path.lexists(outcome_path)
             if not has_outcome and _sent_terminal_states(folder):
                 raise EffectPending("存在已发送终态 journal 但缺少 outcome.json，须人工对账")
             publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks")
@@ -2272,7 +2272,7 @@ class ExternalReview:
                 _save(folder / "outcome.json", result)
                 return self._publish_final(target, folder, publisher, result)
             except Stale as error:
-                result = _read(folder / "outcome.json") if (folder / "outcome.json").exists() else {}
+                result = _read(folder / "outcome.json") if os.path.lexists(folder / "outcome.json") else {}
                 if not result and outcomes is not None:
                     result = _round_evidence(outcomes, None, None, None, None)
                 if result.get("verdict") in ("PASS", "BLOCK", "FAILED"):
@@ -2414,8 +2414,7 @@ class ExternalReview:
                     if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
                         return refuse(f"{model} 缺少 launch.json 或 receipt.json，无法重验")
                     outcomes.append(validate_review(
-                        target, _read(worker / "launch.json"), _read(worker / "receipt.json"), worker, self.source,
-                        temp_root=self.checkout_root))
+                        target, _read(worker / "launch.json"), _read(worker / "receipt.json"), worker, self.source))
             except (OSError, KeyError, ValueError, TypeError, IdentityError, subprocess.CalledProcessError):
                 return refuse("发现者或核实器证据不可读取，无法重验")
             recorded_reviews = [(r.get("model"), r.get("verdict")) for r in saved.get("reviews", [])]
@@ -2464,7 +2463,7 @@ class ExternalReview:
         if not _graded_contract(target):
             raise IdentityError("审查 policy 或合同已变更，须新审，不迁移")
         with _lock(folder):
-            saved = _read(folder / "outcome.json") if (folder / "outcome.json").exists() else {}
+            saved = _read(folder / "outcome.json") if os.path.lexists(folder / "outcome.json") else {}
             if saved.get("migrated") and "publication" not in saved:
                 # 上次迁移已重验并写下结论，但发布中途失败（认证或传输）：取回原 STALE 记录从头再迁移。
                 saved = _read(folder / saved["recovered_from_stale"]["history"])

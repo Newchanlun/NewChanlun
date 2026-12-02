@@ -14,11 +14,13 @@ from pathlib import Path
 import pytest
 from conftest import git
 from test_external_review import (
+    _BAD_RUN_REGISTRATIONS,
     Gateway,
     _advance_main,
     _deep_json,
     _interrupt_before_reuse_success,
     _modes,
+    _save_bad_sibling_registration,
 )
 from test_external_review import lane as lane  # pytest fixtures
 from test_external_review import vm_trims as vm_trims
@@ -34,7 +36,7 @@ from pilot1742.github_app import (
     RequestNotSent,
     WriteRejected,
 )
-from pilot1742.patch_read import FrozenPatch, reads_candidate_patch
+from pilot1742.patch_read import reads_candidate_patch
 from pilot1742.review_policy import PolicyProtocolError
 from pilot1742.review_round import normalize_graded_round
 from pilot1742.workunit import DedicatedPilot, EligibilityProof, WorkUnit
@@ -1145,6 +1147,71 @@ def test_missing_finder_evidence_settles_exited_verifier_before_aggregation(lane
     assert _launches(lane).count(review.VERIFIER_MODEL) == 1 and lane.gateway.sent == ["pending", "error"]
 
 
+@pytest.mark.parametrize("bad", _BAD_RUN_REGISTRATIONS)
+def test_bad_same_head_registration_blocks_verifier_under_lock(lane, monkeypatch, bad):
+    _important(lane)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / _VERIFIER
+    pr_lock = lane._pr_lock
+
+    @contextmanager
+    def lock_then_damage(number, *, blocking=True):
+        with pr_lock(number, blocking=blocking):
+            assert (worker / "prepare.json").is_file()
+            _save_bad_sibling_registration(lane, target, bad)
+            yield
+
+    monkeypatch.setattr(lane, "_pr_lock", lock_then_damage)
+    with pytest.raises(EffectPending, match="无法确认登记先后"):
+        lane.review_pr(1810)
+
+    assert sorted(_launches(lane)) == sorted(review.MODELS)
+    assert not (worker / "launch.json").exists()
+    assert not (folder / "outcome.json").exists()
+    assert lane.gateway.sent == ["pending"]
+
+
+@pytest.mark.parametrize("bad", _BAD_RUN_REGISTRATIONS)
+def test_bad_same_head_registration_preserves_unpublished_pass(lane, monkeypatch, bad):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    run_reviewers = lane.run_reviewers
+
+    def review_then_damage(*args):
+        outcomes = run_reviewers(*args)
+        assert [o.verdict for o in outcomes] == ["PASS", "PASS"]
+        _save_bad_sibling_registration(lane, target, bad)
+        return outcomes
+
+    monkeypatch.setattr(lane, "run_reviewers", review_then_damage)
+    with pytest.raises(EffectPending, match="无法确认登记先后"):
+        lane.review_pr(1810)
+
+    saved = review._read(folder / "outcome.json")
+    assert saved["verdict"] == "PASS" and "publication" not in saved
+    assert not (folder / "effects" / "status-success.json").exists()
+    assert sorted(_launches(lane)) == sorted(review.MODELS)
+    assert lane.gateway.sent == ["pending"]
+
+
+def test_migrate_stale_preserves_dangling_outcome(lane, monkeypatch):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "outcome.json"
+    path.symlink_to("missing.json")
+    git(lane.source, "commit", "--allow-empty", "-qm", "部署新控制器")
+    monkeypatch.setattr(lane, "_deployment_admission", lambda _: {})
+
+    with pytest.raises(OSError) as refused:
+        lane.migrate_stale(1810, 1)
+
+    assert refused.value.filename == str(path)
+    assert path.readlink() == Path("missing.json") and not path.exists()
+    assert not (folder / "effects").exists()
+    assert not (folder.parent / "launches").exists() and not lane.gateway.sent
+
+
 @pytest.mark.parametrize("change", ["head", "attempt", "prepare-attempt", "prepare-head", "lock-head", "pr-read",
                                     "prepare-pr-read"])
 def test_first_verifier_dispatch_rechecks_current_target_and_attempt(lane, monkeypatch, change):
@@ -1749,53 +1816,8 @@ def test_admitted_run_finishes_verifier_after_finders_exhaust_quota(lane, monkey
     assert _launches(lane) == launched and lane.gateway.sent == ["pending", "failure"]
 
 
-@pytest.mark.parametrize("linked", [False, True])
-def test_frozen_patch_uses_only_regular_head_attributes(lane, tmp_path, linked):
-    source = lane.source
-    (source / ".gitattributes").write_text("data.txt diff\n")
-    nested, linkdir = source / "nested", source / "link"
-    nested.mkdir()
-    linkdir.mkdir()
-    for path in (source / "data.txt", nested / "data.txt", linkdir / "data.txt"):
-        path.write_text("ordinary original data\n")
-    (linkdir / "attrs.txt").write_text("data.txt -diff\n")
-    git(source, "add", ".")
-    git(source, "commit", "-qm", "attributes fixture base")
-    base = git(source, "rev-parse", "HEAD")
-    (source / ".gitattributes").write_text("/data.txt -diff\n")
-    (nested / ".gitattributes").write_text("data.txt -diff\n")
-    (nested / ".gitattributes").chmod(0o755)
-    (linkdir / ".gitattributes").symlink_to("attrs.txt")
-    for path in (source / "data.txt", nested / "data.txt", linkdir / "data.txt"):
-        path.write_text("ordinary modified data\n")
-    git(source, "add", ".")
-    git(source, "commit", "-qm", "candidate head attributes")
-    head = git(source, "rev-parse", "HEAD")
-    git(source, "checkout", "-q", "--detach", base)
-    info = source / ".git" / "info"
-    info.mkdir(exist_ok=True)
-    (info / "attributes").write_text("*.txt diff\n")
-    git(source, "config", "diff.noprefix", "true")
-    if linked:
-        linked_root = tmp_path / "linked-source"
-        git(source, "worktree", "add", "-q", "--detach", str(linked_root), base)
-        source = linked_root
-
-    lane.gateway.pr["base"]["sha"], lane.gateway.pr["head"]["sha"] = base, head
-    target = lane.target(1810, 1)
-    checkout = tmp_path / "review-snapshot"
-    review.prepare_review(target, source, checkout)
-    diff_args = ("diff", "--no-ext-diff", "--no-textconv", "-U0", base, head)
-    observed = review._git(checkout, *diff_args).decode()
-    assert "Binary files a/data.txt and b/data.txt differ" in observed
-    assert "Binary files a/nested/data.txt and b/nested/data.txt differ" in observed
-    assert "Binary files a/link/data.txt" not in observed and "+ordinary modified data" in observed
-    assert "Binary files" not in review._git(source, *diff_args).decode()
-    assert review.frozen_patch(source, target) == FrozenPatch.from_diff(head, base, base, observed)
-
-
 @pytest.mark.parametrize("repo_name", ["repo:with:colon", 'repo:quote"\\tab\tnewline\nreturn\rcontrol\x07\x7f'])
-def test_frozen_patch_and_review_use_single_alternate_directory(lane, monkeypatch, tmp_path, repo_name):
+def test_frozen_patch_and_review_support_special_source_paths(lane, monkeypatch, tmp_path, repo_name):
     source = lane.source.rename(tmp_path / repo_name)
     monkeypatch.setattr(lane, "source", source)
     monkeypatch.setattr(review, "SOURCE_REPO", source)
@@ -1808,6 +1830,30 @@ def test_frozen_patch_and_review_use_single_alternate_directory(lane, monkeypatc
     result = lane.review_pr(1810)
     assert (result["verdict"], result["publication"]["state"]) == ("PASS", "success")
     assert sorted(_launches(lane)) == sorted(review.MODELS)
+
+
+@pytest.mark.parametrize(("field", "value"), [("container_id", "ABCDEF012345"), ("session_id", "非法")])
+@pytest.mark.parametrize("role", ["finder", "verifier"])
+def test_round_rejects_invalid_worker_identity_after_receipt_validation(role, field, value):
+    finders = [
+        review.ReviewOutcome(model, "BLOCK" if i == 0 else "PASS", f"finder-{i}", "",
+                             (_finding("重要"),) if i == 0 else (), f"{i + 1:x}" * 12)
+        for i, model in enumerate(review.MODELS)
+    ]
+    verifier = review.ReviewOutcome(
+        review.VERIFIER_MODEL, "VERIFIED", "verifier-1", "",
+        (json.dumps({"finding_id": "F1", "status": "不成立", "evidence": "源码核对"}),), "a" * 12,
+    )
+    assert review._adjudicate_round(finders, verifier)[0] == "PASS"
+    if role == "finder":
+        finders[0] = replace(finders[0], **{field: value})
+        assert not review._important_for_verifier(finders)
+    else:
+        verifier = replace(verifier, **{field: value})
+
+    verdict, state, decision, failure = review._adjudicate_round(finders, verifier)
+    assert (verdict, state, decision) == ("FAILED", "error", None)
+    assert failure is not None and "格式不符" in failure
 
 
 @pytest.mark.parametrize("bad_receipt", [

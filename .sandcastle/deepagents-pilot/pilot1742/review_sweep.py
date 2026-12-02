@@ -99,7 +99,6 @@ from .external_review import (
     _git,
     _positive,
     _read_worker_record,
-    _status_binding,
     _valid_target_contract,
     git_environment,
     head_status,
@@ -457,9 +456,10 @@ def _saved_review_outcome(raw: Any) -> ReviewOutcome:
     model, verdict, reason = raw["model"], raw["verdict"], raw["reason"]
     session, container, findings = raw["session_id"], raw["container_id"], raw["findings"]
     if (not all(isinstance(value, str) for value in (model, verdict, reason))
-            or any(value is not None and not isinstance(value, str) for value in (session, container))
+            or (session is not None and not _external_review._valid_session_id(session))
+            or (container is not None and not _external_review._valid_container_id(container))
             or not isinstance(findings, list) or any(not isinstance(finding, str) for finding in findings)):
-        raise ValueError("工蜂结论字段类型不符")
+        raise ValueError("工蜂结论字段类型或格式不符")
     return ReviewOutcome(model, verdict, session, reason, tuple(findings), container)
 
 
@@ -885,7 +885,8 @@ class Sweep:
             entries = self._registered_head_runs(number, head)
             if (not isinstance(remote_status, dict) or remote_status.get("sha", head) != head
                     or remote_status.get("source") == "check_run"
-                    or remote_status.get("state") not in ("failure", "error")
+                    or type(remote_status.get("id")) is not int or remote_status["id"] <= 0
+                    or (state := remote_status.get("state")) not in ("failure", "error")
                     or not isinstance(desc := remote_status.get("description"), str)):
                 return False
             latest = self._latest_current_run(entries)
@@ -897,8 +898,7 @@ class Sweep:
                     return False
                 if _has_published_terminal(folder, outcome):
                     return False
-            matches = [target for _, target in entries if (prefix := _status_binding(target)) == desc
-                       or desc.startswith(prefix + " ")]
+            matches = [target for _, target in entries if desc == _external_review._status_description(target, state)]
             return bool(matches) and not any(_external_review._graded_contract(target) for target in matches)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return False

@@ -323,6 +323,115 @@ def test_new_attempt_supersedes_inflight_old_run(lane):
     assert lane.gateway.sent == ["pending", "pending", "failure"]
 
 
+_BAD_REGISTRATION_TIMES = [None, 0, -1, True, "999"]
+_BAD_RUN_REGISTRATIONS = [*_BAD_REGISTRATION_TIMES, "损坏 JSON", "悬空链接"]
+
+
+def _save_bad_sibling_registration(lane, target, bad):
+    other = replace(target, attempt=target.attempt + 1, run_id=str(uuid.uuid4()),
+                    registered_at_ns=target.registered_at_ns + 1)
+    path = lane.state_root / "runs" / other.key / "target.json"
+    path.parent.mkdir()
+    if bad == "损坏 JSON":
+        path.write_text("{")
+    elif bad == "悬空链接":
+        path.symlink_to("missing.json")
+    else:
+        module._save(path, {**asdict(other), "registered_at_ns": bad})
+
+
+@pytest.mark.parametrize("bad", _BAD_RUN_REGISTRATIONS)
+def test_bad_same_head_registration_blocks_finders(lane, bad):
+    target = lane.target(1810, 1)
+    _save_bad_sibling_registration(lane, target, bad)
+    folder = lane.state_root / "runs" / target.key
+
+    with pytest.raises(EffectPending, match="无法确认登记先后"):
+        lane.review_pr(1810)
+
+    assert not lane.gateway.sent and not _launches(lane)
+    assert not (folder / "outcome.json").exists()
+
+
+@pytest.mark.parametrize("value", _BAD_REGISTRATION_TIMES)
+def test_current_bad_registration_time_blocks_finders(lane, value):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    module._save(folder / "target.json", {**asdict(target), "registered_at_ns": value})
+
+    with pytest.raises(EffectPending, match="当前 run 登记时间无效"):
+        lane.review_pr(1810)
+
+    assert not lane.gateway.sent and not _launches(lane)
+    assert not (folder / "outcome.json").exists()
+
+
+@pytest.mark.parametrize("value", _BAD_REGISTRATION_TIMES)
+@pytest.mark.parametrize("owner_kind", ["独审", "执行器"])
+def test_invalid_head_owner_time_blocks_pending_takeover(lane, owner_kind, value):
+    first = lane.target(1810, 1)
+    second = lane.target(1810, 2)
+    locks = lane.state_root / "status-locks"
+    raw = asdict(first) if owner_kind == "独审" else {"ticket": 1928, "head_sha": first.head_sha}
+    with module.head_status(locks, first.repository_id, first.head_sha) as ownership:
+        ownership.take(first.run_id, {**raw, "registered_at_ns": value})
+        before = module._read(ownership.path)
+    folder = lane.state_root / "runs" / second.key
+    publisher = StatusPublisher(lane.gateway, second, folder, locks)
+
+    with pytest.raises(EffectPending, match="head 发布权记录损坏"):
+        publisher.publish("pending")
+
+    assert module._read(ownership.path) == before
+    assert not (folder / "effects").exists()
+    assert not lane.gateway.sent
+
+
+@pytest.mark.parametrize("name", ["outcome.json", "target.json"])
+def test_review_preserves_dangling_run_record(lane, name):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    path = folder / name
+    path.unlink(missing_ok=True)
+    path.symlink_to("missing.json")
+
+    with pytest.raises(OSError) as refused:
+        lane.review_pr(1810)
+
+    assert refused.value.filename == str(path)
+    assert path.readlink() == Path("missing.json") and not path.exists()
+    assert not (folder / "effects").exists()
+    assert not lane.gateway.sent and not _launches(lane)
+
+
+def test_pending_preserves_dangling_publisher_record(lane):
+    target = lane.target(1810, 1)
+    locks = lane.state_root / "status-locks"
+    with module.head_status(locks, target.repository_id, target.head_sha) as ownership:
+        path = ownership.path
+        path.symlink_to("missing.json")
+    folder = lane.state_root / "runs" / target.key
+
+    with pytest.raises(EffectPending, match="head 发布权记录不可读"):
+        lane.review_pr(1810)
+
+    assert path.readlink() == Path("missing.json") and not path.exists()
+    assert not (folder / "effects").exists() and not (folder / "outcome.json").exists()
+    assert not lane.gateway.sent and not _launches(lane)
+
+
+def test_prepare_does_not_reuse_dangling_checkout(lane):
+    target = lane.target(1810, 1)
+    checkout = lane.checkout_root / "checkout"
+    checkout.parent.mkdir()
+    checkout.symlink_to("missing", target_is_directory=True)
+
+    with pytest.raises(IdentityError, match="checkout 已存在"):
+        module.prepare_review(target, lane.source, checkout)
+
+    assert checkout.readlink() == Path("missing") and not checkout.exists()
+
+
 def test_status_transport_pages_are_complete_and_failure_does_not_publish(lane):
     requests = []
     pr = lane.gateway.pr
@@ -1478,65 +1587,32 @@ def test_unreadable_frozen_patch_is_failed_not_raised(lane, monkeypatch):
     assert outcome.verdict == "FAILED" and "取不出冻结候选补丁" in outcome.reason
 
 
-def test_frozen_patch_uses_checkout_volume_and_cleans_temp_dir(lane, monkeypatch, tmp_path):
-    target = lane.target(1810, 1)
-    folder = lane.state_root / "runs" / target.key
-    slot = MODELS[0]
-    system_tmp = tmp_path / "system-tmp"
-    system_tmp.mkdir()
-    monkeypatch.setattr(module.tempfile, "tempdir", str(system_tmp))
-    real_git = module._git
-    scratch = []
-
-    def observe_git(cwd, *args, **kwargs):
-        if args[0] == "ls-tree" and "-l" in args and cwd.name.startswith(".frozen-patch-"):
-            assert cwd.parent == lane.checkout_root and cwd.is_dir()
-            scratch.append(cwd)
-        return real_git(cwd, *args, **kwargs)
-
-    monkeypatch.setattr(module, "_git", observe_git)
-    assert lane.run_review(target, slot, folder).verdict == "PASS"
-    assert len(scratch) == 1 and not scratch[0].exists()
-
-
-@pytest.mark.parametrize("sizes", [(17,), (9, 9)], ids=["单个超限", "累计超限"])
-def test_oversize_git_attributes_are_rejected_before_any_blob_read(lane, monkeypatch, sizes):
+@pytest.mark.parametrize("pattern", ["*", "/data.txt"])
+def test_frozen_patch_retains_text_lines_when_candidate_changes_diff_attributes(lane, pattern):
     source = lane.source
-    for i, size in enumerate(sizes):
-        directory = source / f"attrs-{i}"
-        directory.mkdir()
-        (directory / ".gitattributes").write_bytes(b"#" + b"x" * (size - 2) + b"\n")
-    git(source, "add", ".")
-    git(source, "commit", "-qm", "冻结属性体积夹具")
-    lane.gateway.pr["head"]["sha"] = git(source, "rev-parse", "HEAD")
+    data = source / "data.txt"
+    data.write_text("original fixture contents\n")
+    git(source, "add", "data.txt")
+    git(source, "commit", "-qm", "文本夹具基线")
+    base = git(source, "rev-parse", "HEAD")
+    (source / ".gitattributes").write_text(f"{pattern} -diff\n")
+    data.write_text("updated fixture contents\n")
+    git(source, "add", ".gitattributes", "data.txt")
+    git(source, "commit", "-qm", "候选变更文本和属性")
+    head = git(source, "rev-parse", "HEAD")
+    git(source, "checkout", "-q", "--detach", base)
+    git(source, "config", "diff.noprefix", "true")
+    lane.gateway.pr["base"]["sha"], lane.gateway.pr["head"]["sha"] = base, head
     target = lane.target(1810, 1)
-    folder = lane.state_root / "runs" / target.key
-    model = MODELS[0]
-    assert lane.run_review(target, model, folder).verdict == "PASS"
 
-    monkeypatch.setattr(module, "MAX_GITATTRIBUTES_BYTES", 16)
-    real_git = module._git
-
-    def no_blob_read(cwd, *args, **kwargs):
-        assert args[:2] != ("cat-file", "blob"), "总预算应在读取任何属性 blob 前核完"
-        return real_git(cwd, *args, **kwargs)
-
-    monkeypatch.setattr(module, "_git", no_blob_read)
-    with pytest.raises(IdentityError, match="冻结 .gitattributes 累计体积超过上限"):
-        module.frozen_patch(source, target, temp_root=lane.checkout_root)
-    assert lane._validate_worker(target, model, folder / model).verdict == "FAILED"
-    assert not list(lane.checkout_root.glob(".frozen-patch-*"))
-
-
-@pytest.mark.parametrize("nested", [False, True])
-def test_frozen_patch_does_not_write_under_symlinked_temp_root(lane, tmp_path, nested):
-    target = lane.target(1810, 1)
-    real, link = tmp_path / "real", tmp_path / "link"
-    real.mkdir()
-    link.symlink_to(real, target_is_directory=True)
-    with pytest.raises(IdentityError, match="临时目录根路径含符号链接"):
-        module.frozen_patch(lane.source, target, temp_root=link / "new" if nested else link)
-    assert not list(real.iterdir())
+    patch = module.frozen_patch(source, target)
+    file = next(file for file in patch.files if file.path == "data.txt")
+    header = "diff --git a/data.txt b/data.txt"
+    assert file.header == header
+    assert file.evidence == {"original fixture contents", "updated fixture contents"}
+    command = f"git diff --no-ext-diff --no-textconv {base} {head}"
+    assert not reads_candidate_patch(command, header + "\n", patch)
+    assert reads_candidate_patch(command, header + "\n+updated fixture contents\n", patch)
 
 
 @pytest.mark.parametrize("claim", ["PASS", "BLOCK"])
@@ -1757,7 +1833,7 @@ def _clear_modes(lane):
         p.unlink()
 
 
-def test_missing_target_cannot_hide_later_block_from_reuse(lane, env):
+def test_missing_target_blocks_dispatch_until_registration_is_restored(lane, env):
     first = lane.review_pr(1810)
     assert first["verdict"] == "PASS"
     _modes(lane, **{model: "BLOCK" for model in MODELS})
@@ -1772,6 +1848,14 @@ def test_missing_target_cannot_hide_later_block_from_reuse(lane, env):
     target = lane.target(1810, 1)
     assert target.head_sha != first["target"]["head_sha"] and target.patch_id == first["target"]["patch_id"]
     assert not target.reuse_planned and lane.reuse_source(target) is None
+    sent, launches = list(lane.gateway.sent), _launches(lane)
+    with pytest.raises(EffectPending, match="PR 登记目录损坏"):
+        lane.review_pr(1810)
+    assert lane.gateway.sent == sent and _launches(lane) == launches
+    assert not (lane.state_root / "runs" / target.key / "outcome.json").exists()
+
+    # 补回原件后恢复双审，仍不得沿用被较晚 BLOCK 否决的旧 PASS。
+    module._save(folder / "target.json", blocked["target"])
     result = lane.review_pr(1810)
     assert result["verdict"] == "PASS" and "reused_from" not in result
     assert [r["model"] for r in result["reviews"] if r["verdict"] == "PASS"] == list(MODELS)
