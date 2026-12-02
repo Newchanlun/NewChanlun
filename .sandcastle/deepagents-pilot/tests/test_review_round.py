@@ -547,15 +547,13 @@ def test_invalid_finder_protocol_never_dispatches_verifier(lane, mode, finding):
     assert review.VERIFIER_MODEL not in _launches(lane)
 
 
-def test_shared_finder_session_never_dispatches_verifier(lane, monkeypatch):
-    def duplicate(*_):
-        return [review.ReviewOutcome(m, "BLOCK", "same-session", "VERDICT: BLOCK", (_finding("重要"),), f"{i:012x}")
-                for i, m in enumerate(review.MODELS)]
-
-    monkeypatch.setattr(lane, "run_reviewers", duplicate)
+def test_shared_finder_session_never_dispatches_verifier(lane):
+    _important(lane)
+    _put(lane, "fake-finder-session", "same-session")
     result = lane.review_pr(1810)
+    assert {finder["session_id"] for finder in result["reviews"]} == {"same-session"}
     assert result["state"] == "error" and result["verifier"] is None and "复用" in result["failure_reason"]
-    assert not (lane.state_root / "runs" / "launches").exists()
+    assert sorted(_launches(lane)) == sorted(review.MODELS)
 
 
 @pytest.mark.parametrize("finder", review.MODELS)
@@ -1851,7 +1849,7 @@ def test_digest_failure_publishes_terminal_error(lane, monkeypatch, verifier_fai
     assert result["publication"]["state"] == "error" and lane.gateway.sent == ["pending", "error"]
 
 
-@pytest.mark.parametrize("name", ["launch.json", "receipt.json", "events.jsonl", "session.jsonl", None])
+@pytest.mark.parametrize("name", ["launch.json", "receipt.json", "events.jsonl", "session.jsonl"])
 def test_missing_validated_finder_evidence_publishes_terminal_error(lane, monkeypatch, name):
     _important(lane)
     _put(lane, "fake-verify", json.dumps("不成立"))
@@ -1859,10 +1857,8 @@ def test_missing_validated_finder_evidence_publishes_terminal_error(lane, monkey
 
     def lose_finder_evidence(target, folder, important, **kwargs):
         finder = folder / review.MODELS[0]
-        if name is None:
-            finder.rename(folder.parent / "lost-finder")
-        else:
-            (finder / name).unlink()
+        assert (finder / "process.json").is_file() or (finder / "supervisor.json").is_file()
+        (finder / name).unlink()
         return run_verifier(target, folder, important, **kwargs)
 
     monkeypatch.setattr(lane, "run_verifier", lose_finder_evidence)
@@ -1871,10 +1867,110 @@ def test_missing_validated_finder_evidence_publishes_terminal_error(lane, monkey
     assert result["verifier"]["verdict"] == "VERIFIED"
     assert (result["verdict"], result["state"], result["graded_round"]) == ("FAILED", "error", None)
     assert "worker_digests" not in result
-    detail = f"缺少必需证据文件：{name}" if name else "缺少证据目录"
-    assert f"{review.MODELS[0]} {detail}" in result["failure_reason"]
+    assert f"{review.MODELS[0]} 缺少必需证据文件：{name}" in result["failure_reason"]
     assert review._read(_run_folder(lane, result) / "outcome.json") == result
     assert result["publication"]["state"] == "error" and lane.gateway.sent == ["pending", "error"]
+
+
+@pytest.mark.parametrize(("phase", "slot"), [
+    ("派核实器前", review.MODELS[0]),
+    ("汇总前", review.MODELS[0]),
+    ("汇总前", _VERIFIER),
+])
+def test_missing_validated_slot_directory_requires_exit_evidence(lane, monkeypatch, phase, slot):
+    _important(lane)
+    _put(lane, "fake-verify", json.dumps("不成立"))
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    run_reviewers, run_verifier = lane.run_reviewers, lane.run_verifier
+
+    def after_finders(target, folder):
+        outcomes = run_reviewers(target, folder)
+        assert [o.verdict for o in outcomes] == ["BLOCK", "BLOCK"]
+        (folder / slot).rename(folder.parent / "lost-worker")
+        return outcomes
+
+    def after_verifier(target, folder, important, **kwargs):
+        outcome = run_verifier(target, folder, important, **kwargs)
+        assert outcome.verdict == "VERIFIED"
+        (folder / slot).rename(folder.parent / "lost-worker")
+        return outcome
+
+    if phase == "派核实器前":
+        monkeypatch.setattr(lane, "run_reviewers", after_finders)
+        monkeypatch.setattr(lane, "run_verifier", lambda *args, **kwargs: pytest.fail("发现者退出未举证"))
+        reason = "不派核实器"
+    else:
+        monkeypatch.setattr(lane, "run_verifier", after_verifier)
+        reason = "不汇总"
+    with pytest.raises(EffectPending, match=reason):
+        lane.review_pr(1810)
+    assert not (folder / slot).exists() and not (folder / "outcome.json").exists()
+    assert lane.gateway.sent == ["pending"]
+
+
+@pytest.mark.parametrize("slot", [review.MODELS[0], _VERIFIER], ids=["发现者", "核实器"])
+@pytest.mark.parametrize("activity", ["监督", "checkout", "两者", "进程表不可读"])
+def test_resume_with_untracked_slot_activity_keeps_checkout_and_never_publishes(lane, monkeypatch, slot, activity):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / slot
+    checkout = lane.checkout_root / target.run_id / slot
+    publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    publisher.publish("pending")
+    assert not worker.exists()
+    if activity in ("checkout", "两者"):
+        checkout.mkdir(parents=True)
+        (checkout / "原快照").write_text("保留现场")
+
+    def rows():
+        if activity == "进程表不可读":
+            raise OSError("进程表不可读")
+        return [(4200, 4200, "S", f"node 监督替身 --output-dir {worker}")] if activity in ("监督", "两者") else []
+
+    monkeypatch.setattr(review, "_ps_rows", rows)
+    monkeypatch.setattr(review, "prepare_review", lambda *args, **kwargs: pytest.fail("不能重新准备快照"))
+    reason = "无法核查监督进程表" if activity == "进程表不可读" else "checkout" if activity == "checkout" else "活动监督"
+    with pytest.raises(EffectPending, match=f"{reason}.*须人工对账"):
+        lane.review_pr(1810, attempt=1)
+    assert not worker.exists() and not (folder / "outcome.json").exists()
+    assert lane.gateway.sent == ["pending"]
+    if activity in ("checkout", "两者"):
+        assert (checkout / "原快照").read_text() == "保留现场"
+    if activity in ("监督", "两者"):
+        assert lane._dispatched_unfinished(folder, review.MODELS, target=target) == [slot]
+
+
+@pytest.mark.parametrize("slot", [review.MODELS[0], _VERIFIER], ids=["发现者", "核实器"])
+def test_prepare_intent_allows_resume_with_checkout(lane, slot):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    checkout = lane.checkout_root / target.run_id / slot
+    checkout.mkdir(parents=True)
+    (checkout / "旧快照").touch()
+    review._save(folder / slot / "prepare.json", {"run_id": target.run_id, "checkout": str(checkout)})
+    if slot == _VERIFIER:
+        _important(lane)
+        _put(lane, "fake-verify", json.dumps("不成立"))
+    assert lane.review_pr(1810)["verdict"] == "PASS"
+    assert _launches(lane).count(review._slot_model(slot)) == 1 and not checkout.exists()
+
+
+def test_verifier_activity_appearing_after_finders_is_pending(lane, monkeypatch):
+    _important(lane)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    checkout = lane.checkout_root / target.run_id / _VERIFIER
+
+    def interrupted_verifier(*args, **kwargs):
+        checkout.mkdir(parents=True)
+        raise IdentityError("准备快照失败")
+
+    monkeypatch.setattr(lane, "run_verifier", interrupted_verifier)
+    with pytest.raises(EffectPending, match="checkout.*须人工对账"):
+        lane.review_pr(1810)
+    assert checkout.is_dir() and not (folder / "outcome.json").exists()
+    assert lane.gateway.sent == ["pending"]
 
 
 @pytest.mark.parametrize("phase", ["派核实器前", "汇总前"])

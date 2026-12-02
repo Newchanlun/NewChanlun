@@ -1471,11 +1471,72 @@ def test_unreadable_frozen_patch_is_failed_not_raised(lane, monkeypatch):
     folder = lane.state_root / "runs" / target.key / MODELS[0]
     launch, receipt = json.loads((folder / "launch.json").read_text()), json.loads((folder / "receipt.json").read_text())
     assert validate_review(target, launch, receipt, folder, lane.source).verdict == "PASS"
-    def missing(*_):
+    def missing(*_, **__):
         raise subprocess.CalledProcessError(128, ["git", "diff"])
     monkeypatch.setattr(module, "frozen_patch", missing)
     outcome = validate_review(target, launch, receipt, folder, lane.source)
     assert outcome.verdict == "FAILED" and "取不出冻结候选补丁" in outcome.reason
+
+
+def test_frozen_patch_uses_checkout_volume_and_cleans_temp_dir(lane, monkeypatch, tmp_path):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    slot = MODELS[0]
+    system_tmp = tmp_path / "system-tmp"
+    system_tmp.mkdir()
+    monkeypatch.setattr(module.tempfile, "tempdir", str(system_tmp))
+    real_git = module._git
+    scratch = []
+
+    def observe_git(cwd, *args, **kwargs):
+        if args[0] == "ls-tree" and "-l" in args and cwd.name.startswith(".frozen-patch-"):
+            assert cwd.parent == lane.checkout_root and cwd.is_dir()
+            scratch.append(cwd)
+        return real_git(cwd, *args, **kwargs)
+
+    monkeypatch.setattr(module, "_git", observe_git)
+    assert lane.run_review(target, slot, folder).verdict == "PASS"
+    assert len(scratch) == 1 and not scratch[0].exists()
+
+
+@pytest.mark.parametrize("sizes", [(17,), (9, 9)], ids=["单个超限", "累计超限"])
+def test_oversize_git_attributes_are_rejected_before_any_blob_read(lane, monkeypatch, sizes):
+    source = lane.source
+    for i, size in enumerate(sizes):
+        directory = source / f"attrs-{i}"
+        directory.mkdir()
+        (directory / ".gitattributes").write_bytes(b"#" + b"x" * (size - 2) + b"\n")
+    git(source, "add", ".")
+    git(source, "commit", "-qm", "冻结属性体积夹具")
+    lane.gateway.pr["head"]["sha"] = git(source, "rev-parse", "HEAD")
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    model = MODELS[0]
+    assert lane.run_review(target, model, folder).verdict == "PASS"
+
+    monkeypatch.setattr(module, "MAX_GITATTRIBUTES_BYTES", 16)
+    real_git = module._git
+
+    def no_blob_read(cwd, *args, **kwargs):
+        assert args[:2] != ("cat-file", "blob"), "总预算应在读取任何属性 blob 前核完"
+        return real_git(cwd, *args, **kwargs)
+
+    monkeypatch.setattr(module, "_git", no_blob_read)
+    with pytest.raises(IdentityError, match="冻结 .gitattributes 累计体积超过上限"):
+        module.frozen_patch(source, target, temp_root=lane.checkout_root)
+    assert lane._validate_worker(target, model, folder / model).verdict == "FAILED"
+    assert not list(lane.checkout_root.glob(".frozen-patch-*"))
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_frozen_patch_does_not_write_under_symlinked_temp_root(lane, tmp_path, nested):
+    target = lane.target(1810, 1)
+    real, link = tmp_path / "real", tmp_path / "link"
+    real.mkdir()
+    link.symlink_to(real, target_is_directory=True)
+    with pytest.raises(IdentityError, match="临时目录根路径含符号链接"):
+        module.frozen_patch(lane.source, target, temp_root=link / "new" if nested else link)
+    assert not list(real.iterdir())
 
 
 @pytest.mark.parametrize("claim", ["PASS", "BLOCK"])
@@ -1532,17 +1593,22 @@ def _second_opinion(lane, env, monkeypatch, verdicts, *, stale=False):
     """同一补丁先双 PASS，再在同一 head 上显式重审得到 verdicts（可选让发布时 head 漂移成 STALE），然后追平 main。"""
     first = lane.review_pr(1810)
     real = lane.run_reviewers
+
     def scripted(target, folder):
-        finding = json.dumps({"severity": "重要", "location": "changed-0:1", "category": "正确性", "scenario": "测试失效"})
-        outcomes = [module.ReviewOutcome(m, v, f"s-{m}" if v != "FAILED" else None, f"VERDICT: {v}",
-                                         (finding,) if v == "BLOCK" else ())
-                    for m, v in zip(MODELS, verdicts, strict=True)]
+        outcomes = real(target, folder)
+        assert [outcome.verdict for outcome in outcomes] == verdicts
         if stale:
             _advance_main(lane, env)
         return outcomes
-    monkeypatch.setattr(lane, "run_reviewers", scripted)
-    second = lane.review_pr(1810, 2)
-    monkeypatch.setattr(lane, "run_reviewers", real)
+
+    _modes(lane, **{model: "failed" if verdict == "FAILED" else verdict
+                    for model, verdict in zip(MODELS, verdicts, strict=True)})
+    try:
+        with monkeypatch.context() as scoped:
+            scoped.setattr(lane, "run_reviewers", scripted)
+            second = lane.review_pr(1810, 2)
+    finally:
+        _clear_modes(lane)
     if not stale:
         _advance_main(lane, env)
     return first, second
@@ -1879,6 +1945,40 @@ def test_block_only_in_events_of_failed_receipt_vetoes_reuse(lane, env):
     _advance_main(lane, env)
     result = lane.review_pr(1810)
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
+
+
+@pytest.mark.parametrize("entry", ["退役发现者", "退役核实器", "悬空链接", "残留文件"])
+def test_planned_reuse_refuses_any_other_current_run_entry(lane, env, monkeypatch, entry):
+    assert lane.review_pr(1810)["verdict"] == "PASS"
+    _advance_main(lane, env)
+    target = lane.target(1810, 1)
+    assert target.reuse_planned and lane.reuse_source(target) is not None
+    folder = lane.state_root / "runs" / target.key
+    if entry in ("退役发现者", "退役核实器"):
+        model = "retired-model"
+        slot = module._verifier_slot(model) if entry == "退役核实器" else model
+        launch = {**{key: getattr(target, key) for key in module._TARGET_RECEIPT_FIELDS},
+                  "launch_id": str(uuid.uuid4()), "model": model}
+        module._save(folder / slot / "launch.json", launch)
+        module._save(folder / slot / "receipt.json", {**launch, "status": "completed",
+                     "result": {"status": "blocked", "summary": "VERDICT: BLOCK"}})
+    elif entry == "悬空链接":
+        (folder / "retired").symlink_to(folder / "missing")
+    else:
+        (folder / "retired.log").touch()
+    assert lane._reuse_source(target) is None and lane.reuse_source(target) is None
+
+    # 同一 run 有工作痕迹时回到双审；若总空间不足，不得发沿用 success。
+    sent = list(lane.gateway.sent)
+    with monkeypatch.context() as scoped:
+        scoped.setattr(module.shutil, "disk_usage", lambda path: SimpleNamespace(free=1))
+        with pytest.raises(IdentityError, match="共需"):
+            lane.review_pr(1810)
+    assert lane.gateway.sent == sent and not (folder / "outcome.json").exists()
+    (lane.state_root / "runs" / "fake-mode").write_text("failed")
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "FAILED" and "reused_from" not in result
+    assert lane.gateway.sent[len(sent):] == ["pending", "error"]
 
 
 def test_planned_reuse_falling_back_to_review_runs_total_space_admission(lane, env, monkeypatch):
@@ -2939,6 +3039,7 @@ def test_review_dispatch_refuses_nonabsolute_config_before_launch(lane, monkeypa
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     monkeypatch.setenv("SANDCASTLE_CONFIG_FILE", config)
+    monkeypatch.setattr(module, "_ps_rows", lambda: [])
 
     def unexpected_spawn(*args, **kwargs):
         pytest.fail("配置路径无效时，派审不得启动子进程")

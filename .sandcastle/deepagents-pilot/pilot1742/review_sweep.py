@@ -767,29 +767,39 @@ class Sweep:
             try:
                 if any(path.is_symlink() for path in folder.iterdir() if path.name != "effects"):
                     blocked = True
-                slots = dict.fromkeys([*self.lane._reviewers(folder), _external_review._verifier_slot()])
             except (OSError, RuntimeError):
                 blocked = True
                 continue
             finalized = False
+            expected_dispatched: set[str] = set()
             outcome_path = folder / "outcome.json"
             if os.path.lexists(outcome_path):
                 try:
                     outcome = _external_review._read(outcome_path)
                     if _external_review._matches_registered_outcome(folder, target, outcome):
+                        expected_dispatched = _external_review._expected_dispatched_slots(outcome)
                         finalized = outcome.get("verdict") in ("PASS", "BLOCK", "FAILED")
                     else:
                         blocked = True
-                except (OSError, ValueError, RuntimeError):
+                except (EffectPending, OSError, ValueError, RuntimeError):
                     blocked = True
+            try:
+                slots = dict.fromkeys([*self.lane._reviewers(folder), _external_review._verifier_slot(),
+                                       *expected_dispatched])
+            except (OSError, RuntimeError):
+                blocked = True
+                continue
             for slot in slots:
+                if Path(slot).name != slot or slot == "..":
+                    blocked = True
+                    continue
                 worker = folder / slot
                 if supervisor_alive(worker, rows):
                     return "live"
                 if worker.is_symlink():
                     blocked = True
                     continue
-                if not _external_review._worker_dispatched(worker):
+                if slot not in expected_dispatched and not _external_review._worker_dispatched(worker):
                     continue
                 pids, _ = _external_review._recorded_supervisor_pids(
                     worker, target, _read_worker_record(worker / "launch.json"),
@@ -1108,7 +1118,8 @@ class Sweep:
                     try:
                         with self.lane._pr_lock(number, blocking=False):
                             with head_status(self.lane.state_root / "status-locks", _external_review.REPOSITORY_ID, head):
-                                result = {"action": waiting, "review_contract": f"{operation}前复核发现新审查或状态变更"}
+                                result = {"action": waiting, "queue_head": False,
+                                          "review_contract": f"{operation}前复核发现新审查或状态变更"}
                                 if not self._pr_review_active(number, head, self._read_rows()):
                                     if write == "merge" and app_id is not None:
                                         latest_checks = self._read_checks(head, bindings)

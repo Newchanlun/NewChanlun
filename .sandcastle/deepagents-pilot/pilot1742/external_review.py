@@ -98,6 +98,7 @@ IDENTITY_CONFIG = STATE_ROOT / "app-identity.json"
 STATUS_LOCKS = STATE_ROOT / "status-locks"
 CHECKOUT_ROOT = DEFAULT_HOME / "checkouts" / "external-review"
 SPACE_RESERVE = 256 * 1024 * 1024
+MAX_GITATTRIBUTES_BYTES = 1 * 1024 * 1024
 ADOPTED_EXIT_GRACE_SECONDS = 90.0
 # #1986：监督把 checkout 经 docker cp 灌进 VM 内的命名卷再只读挂载（不经 virtiofs），卷名与 worker 的 reviewVolumeName 一致。
 REVIEW_VOLUME_PREFIX = "newchanlun-external-review-"
@@ -850,26 +851,42 @@ def _quote_git_alternate(path: Path) -> str:
     return "".join(parts)
 
 
-def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
+def frozen_patch(source: Path, target: ReviewTarget, *, temp_root: Path | None = None) -> FrozenPatch:
     """只借用源仓对象；在干净工作树里用冻结 head 的常规 .gitattributes 计算补丁。"""
+    if temp_root is not None:
+        if temp_root.is_symlink() or temp_root.resolve() != temp_root.absolute():
+            raise IdentityError("冻结补丁临时目录根路径含符号链接")
+        temp_root.mkdir(parents=True, exist_ok=True, mode=0o700)
     objects = (source / os.fsdecode(_git(source, "rev-parse", "--git-path", "objects")).removesuffix("\n")).resolve()
-    with tempfile.TemporaryDirectory() as temp:
+    with tempfile.TemporaryDirectory(dir=temp_root, prefix=".frozen-patch-") as temp:
         wt = Path(temp)
         _git(wt, "init", "-q", "--template=")
         env = {**git_environment(), "GIT_ALTERNATE_OBJECT_DIRECTORIES": _quote_git_alternate(objects),
                "GIT_ATTR_NOSYSTEM": "1"}
-        tree = _git(wt, "ls-tree", "-r", "-z", target.head_sha, env=env)
+        tree = _git(wt, "ls-tree", "-r", "-l", "-z", target.head_sha, env=env)
+        attributes = []
+        total_attr_bytes = 0
         for entry in tree.split(b"\0")[:-1]:
             meta, name = entry.split(b"\t", 1)
-            mode, kind, oid = meta.split()
+            mode, kind, oid, raw_size = meta.split()
             if mode not in (b"100644", b"100755") or kind != b"blob" or name.rsplit(b"/", 1)[-1] != b".gitattributes":
                 continue
             path = Path(os.fsdecode(name))
             if path.is_absolute() or ".." in path.parts:
                 raise ValueError("冻结 .gitattributes 路径不合法")
+            size = int(raw_size)
+            total_attr_bytes += size
+            if size < 0 or total_attr_bytes > MAX_GITATTRIBUTES_BYTES:
+                raise IdentityError("冻结 .gitattributes 累计体积超过上限")
+            attributes.append((path, oid.decode("ascii"), size))
+        # 先核对整棵树的预算，再读取任何属性 blob。
+        for path, oid_text, size in attributes:
+            blob = _git(wt, "cat-file", "blob", oid_text, env=env)
+            if len(blob) != size:
+                raise IdentityError("冻结 .gitattributes 的 blob 体积与树清单不符")
             attrs = wt / path
             attrs.parent.mkdir(parents=True, exist_ok=True)
-            attrs.write_bytes(_git(wt, "cat-file", "blob", oid.decode("ascii"), env=env))
+            attrs.write_bytes(blob)
         diff = _git(wt, "-c", "core.attributesfile=/dev/null", "diff", "--no-ext-diff", "--no-textconv", "--no-color",
                     "-U0", "--src-prefix=a/", "--dst-prefix=b/", target.merge_base_sha, target.head_sha, env=env)
     return FrozenPatch.from_diff(target.head_sha, target.merge_base_sha, target.base_sha,
@@ -881,7 +898,7 @@ def _jsonl_lines(raw: bytes) -> list[str]:
 
 
 def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: Path, source: Path, *,
-                    role: ReviewRole = "finder") -> ReviewOutcome:
+                    role: ReviewRole = "finder", temp_root: Path | None = None) -> ReviewOutcome:
     model = VERIFIER_MODEL if role == "verifier" else ""
 
     def failed(reason: str) -> ReviewOutcome:
@@ -935,7 +952,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         turn_completed = False
         final_text = None
         patch_read = False
-        patch = frozen_patch(source, target)
+        patch = frozen_patch(source, target, temp_root=temp_root)
         for event in events:
             kind = event.get("type")
             if kind == "error":
@@ -1387,28 +1404,35 @@ class ExternalReview:
                                expected_dispatched: Collection[str] = ()) -> list[str]:
         """可容许回执消失的槽位仍须凭绑定 PID 确认退出；有回执也核查监督活动和派发身份。"""
         unfinished = []
-        rows = None
-        live_pids: set[int] = set()
-        for model in dict.fromkeys([*(cls._reviewers(folder) if slots is None else slots), *expected_dispatched]):
+        try:
+            rows = _ps_rows()
+        except (OSError, subprocess.CalledProcessError, ValueError) as error:
+            raise EffectPending("无法核查监督进程表，须人工对账") from error
+        live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
+        folder_prefix = f" --output-dir {folder}/"
+        active_slots = {suffix.split(maxsplit=1)[0] for _, _, state, command in rows
+                        if not state.startswith("Z") and (suffix := f" {command}".partition(folder_prefix)[2]).strip()}
+        # 未登记的在途监督可能属于目录已消失的旧槽位；不因本次只检查发现者而漏掉它。
+        for model in dict.fromkeys([*(cls._reviewers(folder) if slots is None else slots), *expected_dispatched,
+                                    *sorted(active_slots)]):
+            check_exit = slots is None or model in slots or model in expected_dispatched
             if Path(model).name != model or model == "..":
                 unfinished.append(model)
                 continue
             worker = folder / model
             if model not in expected_dispatched and not _worker_dispatched(worker):
+                if model in active_slots or supervisor_alive(worker, rows):
+                    unfinished.append(model)
+                continue
+            if not check_exit:
                 continue
             receipt = worker / "receipt.json"
             missing = not os.path.lexists(receipt)
             if missing and model not in ignore_missing_receipt:
                 unfinished.append(model)
                 continue
-            try:
-                record = None if missing else (
-                    _read_terminal_receipt(worker, target) if target is not None else _read_worker_record(receipt))
-                if rows is None:
-                    rows = _ps_rows()
-                    live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
-            except (OSError, subprocess.CalledProcessError, ValueError) as error:
-                raise EffectPending("无法核查监督进程表，须人工对账") from error
+            record = None if missing else (
+                _read_terminal_receipt(worker, target, rows=rows) if target is not None else _read_worker_record(receipt))
             if supervisor_alive(worker, rows):
                 unfinished.append(model)
             elif target is not None:
@@ -1481,12 +1505,18 @@ class ExternalReview:
         recorded = old.get("patch_id")
         return None if recorded and recorded != computed else computed
 
-    def reuse_source(self, target: ReviewTarget) -> dict | None:
+    def reuse_source(self, target: ReviewTarget, *, saved_reuse: dict | None = None) -> dict | None:
         """同 PR 中可沿用的正式 PASS 原件；规则见模块文档。只认真实双审，不认沿用产生的 success。
         同一补丁只要有过 BLOCK，就不沿用任何 PASS。历史读不了（JSON 损坏、权限、属主、符号链接）一律不沿用，
         登记和双审照常进行。"""
         try:
-            return self._reuse_source(target)
+            if saved_reuse is None:
+                return self._reuse_source(target)
+            folder = self.state_root / "runs" / target.key
+            if ("reused_from" not in saved_reuse or not self._allows_reuse(folder, resuming=True)
+                    or not _matches_registered_outcome(folder, target, saved_reuse)):
+                return None
+            return self._reuse_source_from_history(target, folder)
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return None
 
@@ -1516,15 +1546,29 @@ class ExternalReview:
                 if not stat.S_ISREG(mode):
                     raise IdentityError("target.json 不是常规文件")
 
+    @staticmethod
+    def _allows_reuse(folder: Path, *, resuming: bool = False) -> bool:
+        if not os.path.lexists(folder):
+            return True
+        if folder.is_symlink() or not folder.is_dir():
+            return False
+        allowed = {"target.json", "owner.lock", "effects"}
+        if resuming:
+            allowed.add("outcome.json")
+        return all(entry.name in allowed for entry in folder.iterdir())
+
     def _reuse_source(self, target: ReviewTarget) -> dict | None:
+        current_folder = self.state_root / "runs" / target.key
+        # 任意非登记条目（包括退役槽位）都阻止首次沿用。
+        if not self._allows_reuse(current_folder):
+            return None
+        return self._reuse_source_from_history(target, current_folder)
+
+    def _reuse_source_from_history(self, target: ReviewTarget, current_folder: Path) -> dict | None:
         if not target.patch_id or target.review_contract != REVIEW_CONTRACT:
             return None
-        runs = self.state_root / "runs"
-        current_folder = runs / target.key
+        runs = current_folder.parent
         self._check_run_registrations(target.pr_number, exclude=current_folder)
-        # 本 run 已有任何 worker 状态：双审已经开始，只能恢复双审，不能改走沿用。
-        if any((current_folder / slot).exists() for slot in (*MODELS, _verifier_slot())):
-            return None
         entries = []
         for scanned_folder, row in self._status_entries(target.pr_number):
             try:
@@ -1827,7 +1871,7 @@ class ExternalReview:
             return ReviewOutcome(model, "FAILED", None, "缺日志、解析失败或日志不符")
         if launch.get("model") != model or (role == "verifier" and (prompt is None or launch.get("prompt") != prompt)):
             return ReviewOutcome(model, "FAILED", None, "模型或核实提示词与本次派发不符")
-        outcome = validate_review(target, launch, receipt, worker, self.source, role=role)
+        outcome = validate_review(target, launch, receipt, worker, self.source, role=role, temp_root=self.checkout_root)
         if outcome.verdict == "FAILED":
             return outcome
         if (_read_terminal_receipt(worker, target, require_dispatch_binding=True) != receipt
@@ -1835,6 +1879,20 @@ class ExternalReview:
             return ReviewOutcome(model, "FAILED", None, "派发或监督记录与回执冲突")
         evidence_digests = tuple((name, _evidence_digest(value)) for name, value in raw.items())
         return replace(outcome, evidence_digests=(*evidence_digests, *outcome.evidence_digests))
+
+    def _check_untracked_slot_activity(self, target: ReviewTarget, folder: Path, slot: str) -> None:
+        worker = folder / slot
+        if _worker_dispatched(worker):
+            return
+        try:
+            rows = _ps_rows()
+        except (OSError, subprocess.CalledProcessError, ValueError) as error:
+            raise EffectPending("无法核查监督进程表，须人工对账") from error
+        if supervisor_alive(worker, rows):
+            raise EffectPending("该槽位仍有活动监督进程但缺少本地派发记录，须人工对账，不重复派工")
+        checkout = self.checkout_root / target.run_id / slot
+        if os.path.lexists(checkout) and not (worker / "prepare.json").exists():
+            raise EffectPending("该槽位已有审阅 checkout 但缺少本地派发或准备记录，须人工对账，不重复派工")
 
     def _run_worker(self, target: ReviewTarget, model: str, slot: str, folder: Path, *,
                     role: ReviewRole, prompt: str | None,
@@ -1844,6 +1902,7 @@ class ExternalReview:
             raise IdentityError("工蜂目录不能是符号链接")
         process = None
         if not _worker_dispatched(worker):
+            self._check_untracked_slot_activity(target, folder, slot)
             env = _review_worker_env(("CLIPROXY_LOCAL_KEY",))
             checkout = self.checkout_root / target.run_id / slot
             # 每次派发前回收已死 launch 的孤儿卷与容器（VM 磁盘在 macOS 系统盘上）；回收失败不挡派发。
@@ -2023,11 +2082,11 @@ class ExternalReview:
             return self._publish_final(target, folder, publisher, saved)
         reused = saved["reused_from"]
         source_id = reused.get("run_id") if isinstance(reused, dict) else None
-        source = self.reuse_source(target) if isinstance(source_id, str) and source_id else None
+        source = self.reuse_source(target, saved_reuse=saved) if isinstance(source_id, str) and source_id else None
         admission = self.reuse_admission(target, source) if source is not None and source["run_id"] == source_id else None
         if admission is not None:
             with self._pr_lock(target.pr_number):
-                current = self.reuse_source(target)
+                current = self.reuse_source(target, saved_reuse=saved)
                 if current is not None and current == source:
                     expected = _reuse_outcome(target, current, admission)
                     fields = ["run_id", "verdict", "state", "reviews", "verifier", "failure_reason", "target"]
@@ -2116,6 +2175,7 @@ class ExternalReview:
             if saved is not None:
                 publisher._check_outcome_identity(saved)  # 漂移处理可能写 STALE，先确认本地结果的归属。
             outcomes: list[ReviewOutcome] | None = None
+            expected_slots: set[str] = set()
             try:
                 publisher.check_current()
                 if saved is not None:
@@ -2125,8 +2185,12 @@ class ExternalReview:
                     return self._resume_publication(target, folder, publisher, saved)
                 if target.policy_version == POLICY and not _graded_contract(target):
                     raise Stale("分级审查合同不符，不能继续执行")
-                worker = folder / _verifier_slot()
-                verifier_dispatched = _worker_dispatched(worker)
+                verifier_slot = _verifier_slot()
+                worker = folder / verifier_slot
+                expected_slots.update(self._dispatched_slots(folder))
+                for slot in (*MODELS, verifier_slot):
+                    self._check_untracked_slot_activity(target, folder, slot)
+                verifier_dispatched = verifier_slot in expected_slots
                 reuse = self.reusable(target) if target.reuse_planned and not verifier_dispatched else None
                 if reuse is not None:
                     source, admission = reuse
@@ -2134,6 +2198,8 @@ class ExternalReview:
                         # 部署准入在锁外，可能耗时；锁内重读历史，来源记录未变才发布。
                         current = self.reuse_source(target)
                         if current is not None and current == source:
+                            for slot in (*MODELS, verifier_slot):
+                                self._check_untracked_slot_activity(target, folder, slot)
                             return self._publish_reuse(target, folder, publisher, source, admission)
                 if target.reuse_planned and not verifier_dispatched and not any((folder / model).exists() for model in MODELS):
                     self.admit_space(target)  # 登记时因可沿用跳过了总准入，现在退回双审，补做
@@ -2144,13 +2210,19 @@ class ExternalReview:
                     self.admit_quota()
                 publisher.publish("pending")
                 outcomes = self.run_reviewers(target, folder)
+                dispatched_finders = {o.model for o in outcomes if o.verdict != "FAILED" or o.session_id or o.container_id}
+                expected_slots.update(self._dispatched_slots(folder))
+                dispatched_finders.update(expected_slots.intersection(MODELS))
+                validated_finders = _validated_slots(outcomes)
+                expected_slots.update(dispatched_finders | validated_finders)
                 if self._dispatched_unfinished(folder, MODELS, target=target,
-                                               ignore_missing_receipt=_validated_slots(outcomes)):
+                                               expected_dispatched=dispatched_finders | validated_finders,
+                                               ignore_missing_receipt=validated_finders):
                     raise EffectPending("仍有已派发 reviewer 未到终态，不派核实器，须人工对账")
                 important = _important_for_verifier(outcomes)
                 verifier = None
                 if verifier_dispatched and (not important or not (worker / "launch.json").exists()):
-                    self._settle_dispatched(target, _verifier_slot(), folder)
+                    self._settle_dispatched(target, verifier_slot, folder)
                     reason = "核实器已派发但缺少 launch.json" if important else "核实器派发与本轮发现不符"
                     verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, reason)
                 elif important:
@@ -2172,10 +2244,15 @@ class ExternalReview:
                             else:
                                 verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, "核实器已派发但缺少 launch.json")
                         else:
+                            self._check_untracked_slot_activity(target, folder, verifier_slot)
                             verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, str(error))
                 required_slots = _validated_slots(outcomes, verifier)
+                expected_slots.update(required_slots)
+                if verifier is not None and (verifier.verdict != "FAILED" or verifier.session_id or verifier.container_id):
+                    expected_slots.add(verifier_slot)
                 # 已校验的回执消失交由摘要判证据丢失，但派发冲突或活动监督仍待对账。
-                if self._dispatched_unfinished(folder, target=target, ignore_missing_receipt=required_slots):
+                if self._dispatched_unfinished(folder, target=target, expected_dispatched=expected_slots,
+                                               ignore_missing_receipt=required_slots):
                     raise EffectPending("仍有已派发 reviewer 未到终态，不汇总，须人工对账")
                 verdict, state, decision, failure = _adjudicate_round(outcomes, verifier)
                 digests = None
@@ -2189,7 +2266,8 @@ class ExternalReview:
                         failure = f"工蜂证据缺失、不可摘要或不是常规文件：{error}"
                     digests = None
                 result = {"run_id": target.run_id, "verdict": verdict, "state": state,
-                          "target": asdict(target), "dispatched_slots": self._dispatched_slots(folder),
+                          "target": asdict(target),
+                          "dispatched_slots": sorted(expected_slots.union(self._dispatched_slots(folder))),
                           **_round_evidence(outcomes, verifier, decision, failure, digests)}
                 _save(folder / "outcome.json", result)
                 return self._publish_final(target, folder, publisher, result)
@@ -2200,7 +2278,7 @@ class ExternalReview:
                 if result.get("verdict") in ("PASS", "BLOCK", "FAILED"):
                     result["stale_from_verdict"] = result["verdict"]
                 if "dispatched_slots" not in result:
-                    result["dispatched_slots"] = self._dispatched_slots(folder)
+                    result["dispatched_slots"] = sorted(expected_slots.union(self._dispatched_slots(folder)))
                 result.update(run_id=target.run_id, verdict="STALE", reason=str(error), target=asdict(target))
                 _save(folder / "outcome.json", result)
                 return result
@@ -2336,7 +2414,8 @@ class ExternalReview:
                     if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
                         return refuse(f"{model} 缺少 launch.json 或 receipt.json，无法重验")
                     outcomes.append(validate_review(
-                        target, _read(worker / "launch.json"), _read(worker / "receipt.json"), worker, self.source))
+                        target, _read(worker / "launch.json"), _read(worker / "receipt.json"), worker, self.source,
+                        temp_root=self.checkout_root))
             except (OSError, KeyError, ValueError, TypeError, IdentityError, subprocess.CalledProcessError):
                 return refuse("发现者或核实器证据不可读取，无法重验")
             recorded_reviews = [(r.get("model"), r.get("verdict")) for r in saved.get("reviews", [])]

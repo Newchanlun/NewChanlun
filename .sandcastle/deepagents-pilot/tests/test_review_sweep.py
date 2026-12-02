@@ -1,6 +1,7 @@
 import copy
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -127,7 +128,7 @@ def green(github, head, **override):
     github.checks_by_head[head] = {"deepagents/review": "success", "ci-ok": "success", "DevSkim": "success", **override}
 
 
-def published_pass(lane, pr=None, github=None):
+def published_pass(lane, pr=None, github=None, *, reused=False):
     """只验证巡检的用例，建立与远端绿灯对应的本地当前契约终态。"""
     pr = pr or lane.gateway.pr
     base, head = pr["base"], pr["head"]
@@ -140,11 +141,17 @@ def published_pass(lane, pr=None, github=None):
         registered_at_ns=time.time_ns(), review_contract=review.REVIEW_CONTRACT,
     )
     folder = lane.state_root / "runs" / target.key
+    source_id = str(uuid.uuid4()) if reused else None
     publication = {"id": 10_001, "sha": target.head_sha, "state": "success",
-                   "description": review._status_description(target, "success")}
+                   "description": review._status_description(target, "success", source_id)}
     review._save(folder / "target.json", asdict(target))
+    slots = [] if reused else list(MODELS)
+    for slot in slots:
+        _settled_worker(folder, target, slot)
     review._save(folder / "outcome.json", {"run_id": target.run_id, "target": asdict(target),
                                            "verdict": "PASS", "state": "success", "publication": publication,
+                                           "dispatched_slots": slots,
+                                           **({"reused_from": {"run_id": source_id}} if reused else {}),
                                            "graded_round": {
                                                "verdict": "PASS", "description": "无核实成立的重要发现",
                                                "confirmed_important": [], "non_blocking": [], "verified": {},
@@ -152,12 +159,22 @@ def published_pass(lane, pr=None, github=None):
                                            "reviews": [
                                                {"model": model, "verdict": "PASS", "session_id": f"session-{i}",
                                                 "reason": "VERDICT: PASS", "findings": [], "container_id": f"cid-{i}"}
-                                               for i, model in enumerate(MODELS)
+                                               for i, model in enumerate(slots)
                                            ],
                                            "verifier": None})
     if github is not None:
         github.review_statuses[target.head_sha] = dict(publication)
     return target
+
+
+def _settled_worker(folder, target, slot):
+    worker = folder / slot
+    launch = {**{key: getattr(target, key) for key in review._TARGET_RECEIPT_FIELDS},
+              "launch_id": str(uuid.uuid4()), "model": review._slot_model(slot), "mode": "review",
+              "checkout": str(folder / "fixtures" / slot), "prompt": "仅用于巡检测试"}
+    review._save(worker / "launch.json", launch)
+    review._save(worker / "receipt.json", {**launch, "prompt": None, "status": "completed"})
+    assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is not None
 
 
 def test_migrated_current_contract_pass_allows_merge(lane):
@@ -636,7 +653,8 @@ def test_detached_supervisor_blocks_plan_and_locked_write(lane, monkeypatch, slo
     def activate():
         if evidence == "槽位丢失":
             worker = lane.state_root / "runs" / target.key / slot
-            assert not worker.exists()
+            if worker.exists():
+                shutil.rmtree(worker)
             host.rows.append((4200, 4200, "S", f"node supervisor --output-dir {worker}"))
         else:
             _, _, row = _detached_supervisor(lane, target, slot, pid_only=evidence == "绑定PID")
@@ -801,6 +819,79 @@ def test_corrupt_supervisor_yields_queue_head(lane, damage, behind):
     assert acts(actions, number) == ["behind-waiting" if behind else "waiting"]
     assert actions[0]["queue_head"] is False
     assert github.calls == [("update", 1811, github._pr(1811)["head"]["sha"])]
+
+
+@pytest.mark.parametrize("slot", [MODELS[0], review._verifier_slot(), "retired-reviewer"], ids=["发现者", "核实器", "退役槽位"])
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+@pytest.mark.parametrize("late", [False, True], ids=["计划", "双锁复核"])
+def test_missing_registered_slot_yields_queue_and_blocks_write(lane, monkeypatch, slot, behind, late):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    _more_pulls(lane, github, [1811])
+    if slot == review._verifier_slot():
+        _external_review._modes(lane, **{MODELS[0]: "BLOCK"})
+        (lane.state_root / "runs" / "fake-verify").write_text(json.dumps("不成立"))
+        result = lane.review_pr(1810)
+        assert result["verdict"] == "PASS" and result["verifier"]["verdict"] == "VERIFIED"
+        target = ReviewTarget(**result["target"])
+    else:
+        target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    folder = lane.state_root / "runs" / target.key
+    if slot == "retired-reviewer":
+        outcome = review._read(folder / "outcome.json")
+        outcome["dispatched_slots"].append(slot)
+        review._save(folder / "outcome.json", outcome)
+        _settled_worker(folder, target, slot)
+    green(github, head)
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
+    github.states[1811] = {"mergeable_state": "behind"}
+    pulls = github.open_pulls()
+    states = {p["number"]: github.pr(p["number"]) for p in pulls}
+    status = github.review_status
+    reads = []
+
+    def remove_at_locked_read(sha, app):
+        if sha == head:
+            reads.append(sha)
+            if len(reads) == (1 if behind else 2):
+                _assert_review_write_locks_held(lane, number, head)
+                shutil.rmtree(folder / slot)
+        return status(sha, app)
+
+    assert sweep._supervisor_activity(number, head, []) == "none"
+    assert slot in review._expected_dispatched_slots(review._read(folder / "outcome.json"))
+    if late:
+        monkeypatch.setattr(github, "review_status", remove_at_locked_read)
+    else:
+        shutil.rmtree(folder / slot)
+
+    actions = sweep.merge_actions(pulls, states)
+    waiting = "behind-waiting" if behind else "waiting"
+    assert acts(actions, number) == [waiting] and actions[0]["queue_head"] is False
+    assert not (folder / slot).exists() and not any(call[1] == number for call in github.calls)
+    if late:
+        assert actions[0]["review_contract"].startswith("追平前复核" if behind else "合入前复核")
+        github.calls.clear()
+        actions = sweep.merge_actions(pulls, states)
+    assert acts(actions, 1811) == ["update-branch"]
+    assert github.calls == [("update", 1811, github._pr(1811)["head"]["sha"])]
+
+
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+def test_reused_pass_without_worker_directories_can_write(lane, behind):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github, reused=True)
+    number, head = target.pr_number, target.head_sha
+    folder = lane.state_root / "runs" / target.key
+    assert not any(entry.is_dir() for entry in folder.iterdir())
+    assert review._expected_dispatched_slots(review._read(folder / "outcome.json")) == set()
+    green(github, head)
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
+    actions = sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)})
+    assert acts(actions, number) == ["update-branch" if behind else "merged"]
+    assert github.calls == [("update" if behind else "merge", number, head)]
 
 
 @pytest.mark.parametrize("bad_outcome", ["空对象", "非对象", "其他 run"])
@@ -1950,7 +2041,8 @@ def test_update_requires_consistent_success_journal_in_plan_and_under_locks(lane
                 source = str(uuid.uuid4())
                 result["description"] = review._status_description(target, "success", source)
                 review._save(outcome_path, {
-                    **outcome, "reused_from": {"run_id": source}, "reviews": [], "publication": result,
+                    **outcome, "reused_from": {"run_id": source}, "reviews": [], "dispatched_slots": [],
+                    "publication": result,
                 })
             if case in ("无裁决待对账", "空裁决待对账", "PASS 待对账"):
                 journal = {"state": "pending"}
@@ -2048,8 +2140,11 @@ def test_update_rechecks_old_failure_exemption_under_both_locks(lane, monkeypatc
             if change.startswith("远端"):
                 github.review_statuses[head] = terminal
             elif change.startswith("本地"):
+                slots = [*MODELS, review._verifier_slot()] if state == "failure" else []
+                for slot in slots:
+                    _settled_worker(folder, latest, slot)
                 review._save(folder / "outcome.json", {**identity, "verdict": "BLOCK" if state == "failure" else "FAILED",
-                                                       "state": state, "publication": terminal})
+                                                       "state": state, "publication": terminal, "dispatched_slots": slots})
                 github.review_statuses[head] = {"state": "pending"}
             elif change == "仅本地发布记录":
                 review._save(folder / "outcome.json", {**identity, "publication": terminal})

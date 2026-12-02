@@ -35,7 +35,8 @@ if mode == "unbound-failure":
     (folder / "receipt.tmp").write_text(json.dumps({"status": "failed", "failure_reason": "监督未绑定派发"}))
     os.replace(folder / "receipt.tmp", folder / "receipt.json")
     sys.exit(1)
-session = str(uuid.uuid4())
+finder_session = runs / "fake-finder-session"
+session = finder_session.read_text().strip() if not verifier and finder_session.exists() else str(uuid.uuid4())
 if verifier and (runs / "fake-verifier-session").exists():
     model = (runs / "fake-verifier-session").read_text().strip()
     session = json.loads((folder.parent / model / "receipt.json").read_text())["session_id"]
