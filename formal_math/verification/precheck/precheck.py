@@ -1814,19 +1814,6 @@ def main(argv):
             fault = f.args
         except Exception as e:  # 意外一律归入无法判定，不落成 1
             fault = ("INTERNAL", b"-", type(e).__name__)
-        for code, obj, msg in sorted(reds):
-            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:
-                break
-        if fault is None and not reds:
-            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),
-                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC)
-            if err is None:
-                return 0
-            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
-        if fault:
-            emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)
-            return 2
-        return 1
     except CancelledBySignal as c:
         cancelled_sig = c.signum
     finally:
@@ -1854,18 +1841,36 @@ def main(argv):
                     signal.pthread_sigmask(signal.SIG_UNBLOCK, {cancelled_sig})
                 except (AttributeError, OSError, ValueError):
                     pass
-                os.kill(os.getpid(), cancelled_sig)
+                try:
+                    os.kill(os.getpid(), cancelled_sig)
+                except OSError:
+                    pass
             elif cleanup_mask is not None:
                 try:
                     signal.pthread_sigmask(signal.SIG_SETMASK, cleanup_mask)
                 except (AttributeError, OSError) as e:
                     if cleanup_fault is None:
                         cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(e, "strerror", None) or e))
-        if cleanup_fault is not None and cancelled_sig is None:
-            if fault is None:
-                emit(ERR_FD, b"FAULT", *cleanup_fault.args, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC,
-                     leading_lf=STDERR_NEEDS_LF)
+        if cancelled_sig is not None:
+            # 若解除屏蔽或重新发信号失败导致进程未按原信号终止，按故障退 2，绝不隐式返回 None 退 0。
+            emit(ERR_FD, b"FAULT", "GIT", b"cancel", "取消信号无法按原信号终止，按故障中止",
+                 idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)
             return 2
+        if cleanup_fault is not None and fault is None:
+            fault = cleanup_fault.args
+    for code, obj, msg in sorted(reds):
+        if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:
+            break
+    if fault is None and not reds:
+        err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),
+                   idle_timeout=STDOUT_WRITE_TIMEOUT_SEC)
+        if err is None:
+            return 0
+        fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
+    if fault:
+        emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)
+        return 2
+    return 1
 
 
 if __name__ == "__main__":
