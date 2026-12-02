@@ -13693,10 +13693,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..73c2bc5 100644
+index e69de29..24f3104 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,24335 @@
+@@ -0,0 +1,24372 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -31908,37 +31908,26 @@ index e69de29..73c2bc5 100644
 +}
 +
 +func readPrivateRegularFileInSubdir(subRoot *os.Root, childName string, maxBytes int64) ([]byte, uint64, uint64, bool, bool) {
-+	if subRoot == nil || !isSingleBaseName(childName) || maxBytes <= 0 {
-+		return nil, 0, 0, false, false
-+	}
-+	cfi, cerr := subRoot.Lstat(childName)
-+	if cerr != nil || !cfi.Mode().IsRegular() || cfi.Mode()&os.ModeSymlink != 0 || cfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(cfi) || cfi.Size() <= 0 || cfi.Size() > maxBytes {
-+		return nil, 0, 0, false, false
-+	}
-+	f, oerr := subRoot.OpenFile(childName, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-+	if oerr != nil {
-+		return nil, 0, 0, false, false
-+	}
-+	fStat, serr := f.Stat()
-+	if serr != nil || !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() <= 0 || fStat.Size() > maxBytes {
-+		_ = f.Close()
-+		return nil, 0, 0, false, false
-+	}
-+	raw, rerr := io.ReadAll(io.LimitReader(f, maxBytes+1))
-+	_ = f.Close()
-+	if rerr != nil || len(raw) == 0 || int64(len(raw)) > maxBytes {
-+		return nil, 0, 0, false, false
-+	}
-+	dev, ino, hasID := statDevIno(fStat)
-+	return raw, dev, ino, hasID, true
++	return readPrivateRegularFileInSubdirWithLstat(subRoot, childName, maxBytes, false, nil)
 +}
 +
 +func readPrivateRegularFileInSubdirAllowEmpty(subRoot *os.Root, childName string, maxBytes int64) ([]byte, uint64, uint64, bool, bool) {
++	return readPrivateRegularFileInSubdirWithLstat(subRoot, childName, maxBytes, true, nil)
++}
++
++func readPrivateRegularFileInSubdirWithLstat(subRoot *os.Root, childName string, maxBytes int64, allowEmpty bool, preLfi os.FileInfo) ([]byte, uint64, uint64, bool, bool) {
 +	if subRoot == nil || !isSingleBaseName(childName) || maxBytes <= 0 {
 +		return nil, 0, 0, false, false
 +	}
-+	cfi, cerr := subRoot.Lstat(childName)
-+	if cerr != nil || !cfi.Mode().IsRegular() || cfi.Mode()&os.ModeSymlink != 0 || cfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(cfi) || cfi.Size() < 0 || cfi.Size() > maxBytes {
++	cfi := preLfi
++	if cfi == nil {
++		var cerr error
++		cfi, cerr = subRoot.Lstat(childName)
++		if cerr != nil {
++			return nil, 0, 0, false, false
++		}
++	}
++	if !cfi.Mode().IsRegular() || cfi.Mode()&os.ModeSymlink != 0 || cfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(cfi) || cfi.Size() < 0 || (!allowEmpty && cfi.Size() <= 0) || cfi.Size() > maxBytes {
 +		return nil, 0, 0, false, false
 +	}
 +	f, oerr := subRoot.OpenFile(childName, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
@@ -31946,16 +31935,21 @@ index e69de29..73c2bc5 100644
 +		return nil, 0, 0, false, false
 +	}
 +	fStat, serr := f.Stat()
-+	if serr != nil || !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() < 0 || fStat.Size() > maxBytes {
++	if serr != nil || !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() < 0 || (!allowEmpty && fStat.Size() <= 0) || fStat.Size() > maxBytes {
++		_ = f.Close()
++		return nil, 0, 0, false, false
++	}
++	lDev, lIno, okL := statDevIno(cfi)
++	dev, ino, hasID := statDevIno(fStat)
++	if okL && hasID && (lDev != dev || lIno != ino) {
 +		_ = f.Close()
 +		return nil, 0, 0, false, false
 +	}
 +	raw, rerr := io.ReadAll(io.LimitReader(f, maxBytes+1))
 +	_ = f.Close()
-+	if rerr != nil || int64(len(raw)) > maxBytes {
++	if rerr != nil || (!allowEmpty && len(raw) == 0) || int64(len(raw)) > maxBytes {
 +		return nil, 0, 0, false, false
 +	}
-+	dev, ino, hasID := statDevIno(fStat)
 +	return raw, dev, ino, hasID, true
 +}
 +
@@ -32314,6 +32308,10 @@ index e69de29..73c2bc5 100644
 +}
 +
 +func removeVerifiedFileInSubdirMode(subRoot *os.Root, childName string, dev, ino uint64, hasID bool, expectSHA string, maxBytes int64, allowEmpty bool) bool {
++	return removeVerifiedFileInSubdirOptions(subRoot, childName, dev, ino, hasID, expectSHA, maxBytes, allowEmpty, false)
++}
++
++func removeVerifiedFileInSubdirOptions(subRoot *os.Root, childName string, dev, ino uint64, hasID bool, expectSHA string, maxBytes int64, allowEmpty, countTopLevel bool) bool {
 +	if subRoot == nil || !isSingleBaseName(childName) || !hasID || expectSHA == "" || maxBytes <= 0 {
 +		return false
 +	}
@@ -32339,7 +32337,15 @@ index e69de29..73c2bc5 100644
 +	if rerr != nil || (!allowEmpty && len(raw) == 0) || int64(len(raw)) > maxBytes || sha256Hex(string(raw)) != expectSHA {
 +		return false
 +	}
-+	lfi, lerr := subRoot.Lstat(childName)
++	var (
++		lfi  os.FileInfo
++		lerr error
++	)
++	if countTopLevel {
++		lfi, lerr = lstatTopLevel(subRoot, childName)
++	} else {
++		lfi, lerr = subRoot.Lstat(childName)
++	}
 +	if lerr != nil || !lfi.Mode().IsRegular() || lfi.Mode()&os.ModeSymlink != 0 {
 +		return false
 +	}
@@ -32361,12 +32367,11 @@ index e69de29..73c2bc5 100644
 +	return removeVerifiedFileInSubdirMode(subRoot, childName, dev, ino, hasID, expectSHA, maxBytes, false)
 +}
 +
-+func verifyStagingRegularFile(stagingRoot *os.Root, name string) (verifiedLeafChild, bool) {
++func verifyStagingRegularFileContent(name string, raw []byte, dev, ino uint64, hasID bool) (verifiedLeafChild, bool) {
++	if len(raw) == 0 {
++		return verifiedLeafChild{}, false
++	}
 +	if strings.HasPrefix(name, "pending-marker-") {
-+		raw, dev, ino, hasID, ok := readPrivateRegularFileInSubdir(stagingRoot, name, 4096)
-+		if !ok {
-+			return verifiedLeafChild{}, false
-+		}
 +		var rm reviewReservationMarker
 +		if decodeExactReceiptJSON(raw, reviewMarkerJSONKeys, &rm) == nil && rm.Schema == ReviewSchema && ValidReviewLaunch(rm.Launch) && rm.Started > 0 {
 +			return verifiedLeafChild{name: name, dev: dev, ino: ino, hasID: hasID, sha256: sha256Hex(string(raw))}, true
@@ -32378,10 +32383,6 @@ index e69de29..73c2bc5 100644
 +		return verifiedLeafChild{}, false
 +	}
 +	if strings.HasPrefix(name, "pending-") {
-+		raw, dev, ino, hasID, ok := readPrivateRegularFileInSubdir(stagingRoot, name, maxReviewReceiptBytes)
-+		if !ok {
-+			return verifiedLeafChild{}, false
-+		}
 +		var rr ReviewReceipt
 +		if decodeExactReceiptJSON(raw, reviewReceiptJSONKeys, &rr) == nil && ValidReviewLaunch(rr.Launch) && isValidProducerReviewReceipt(rr, rr.Launch) {
 +			return verifiedLeafChild{name: name, dev: dev, ino: ino, hasID: hasID, sha256: sha256Hex(string(raw))}, true
@@ -32393,6 +32394,20 @@ index e69de29..73c2bc5 100644
 +		return verifiedLeafChild{}, false
 +	}
 +	return verifiedLeafChild{}, false
++}
++
++func verifyStagingRegularFile(stagingRoot *os.Root, name string) (verifiedLeafChild, bool) {
++	maxB := int64(maxReviewReceiptBytes)
++	if strings.HasPrefix(name, "pending-marker-") {
++		maxB = 4096
++	} else if !strings.HasPrefix(name, "pending-") {
++		return verifiedLeafChild{}, false
++	}
++	raw, dev, ino, hasID, ok := readPrivateRegularFileInSubdir(stagingRoot, name, maxB)
++	if !ok {
++		return verifiedLeafChild{}, false
++	}
++	return verifyStagingRegularFileContent(name, raw, dev, ino, hasID)
 +}
 +
 +func readVerifiedStagingMarkerFile(subRoot *os.Root) (verifiedLeafChild, string, int64, bool) {
@@ -33536,20 +33551,42 @@ index e69de29..73c2bc5 100644
 +			if strings.HasPrefix(name, "pending-marker-") {
 +				maxB = 4096
 +			}
-+			ch, ok := verifyStagingRegularFile(stagingRoot, name)
-+			if ok {
++			// Reuse the initial lstatTopLevel fi so reading & verifying full or truncated staging
++			// files never issues a second Lstat, and pre-pay the 1 pre-unlink Lstat safety check
++			// before deleting (deferring at stoppedAt = i if budget is exhausted).
++			raw, fDev, fIno, fHasID, okRead := readPrivateRegularFileInSubdirWithLstat(stagingRoot, name, maxB, true, fi)
++			if !okRead {
++				continue
++			}
++			ch, okFull := verifyStagingRegularFileContent(name, raw, fDev, fIno, fHasID)
++			if okFull {
++				if inspectBudget != nil {
++					if *inspectBudget <= 0 {
++						stoppedAt = i
++						break
++					}
++					*inspectBudget--
++				}
 +				if removeStagingEntryWithTracked(root, stagingRoot, func() bool {
-+					return removeVerifiedFileInSubdir(stagingRoot, ch.name, ch.dev, ch.ino, ch.hasID, ch.sha256, maxB)
++					return removeVerifiedFileInSubdirOptions(stagingRoot, ch.name, ch.dev, ch.ino, ch.hasID, ch.sha256, maxB, false, true)
 +				}) {
 +					removed++
 +				}
 +				continue
 +			}
-+			raw, fDev, fIno, fHasID, okP := readPrivateRegularFileInSubdirAllowEmpty(stagingRoot, name, maxB)
-+			if okP && isTruncatedJSONObjectPrefix(raw) && removeStagingEntryWithTracked(root, stagingRoot, func() bool {
-+				return removeVerifiedFileInSubdirMode(stagingRoot, name, fDev, fIno, fHasID, sha256Hex(string(raw)), maxB, true)
-+			}) {
-+				removed++
++			if isTruncatedJSONObjectPrefix(raw) {
++				if inspectBudget != nil {
++					if *inspectBudget <= 0 {
++						stoppedAt = i
++						break
++					}
++					*inspectBudget--
++				}
++				if removeStagingEntryWithTracked(root, stagingRoot, func() bool {
++					return removeVerifiedFileInSubdirOptions(stagingRoot, name, fDev, fIno, fHasID, sha256Hex(string(raw)), maxB, true, true)
++				}) {
++					removed++
++				}
 +			}
 +			continue
 +		}
@@ -38033,10 +38070,10 @@ index e69de29..73c2bc5 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..206e466 100644
+index e69de29..fe2a9e0 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35758 @@
+@@ -0,0 +1,35762 @@
 +package preflightreceipt
 +
 +import (
@@ -68242,15 +68279,18 @@ index e69de29..206e466 100644
 +			t.Fatal(err)
 +		}
 +		removedStaging := 80 - len(remStaging)
-+		if removedStaging != maxReclaimInspectPerCall/2 {
-+			t.Fatalf("cold-root admission swept %d .staging orphans, want %d (must cap cold sweep at half budget, never 256)", removedStaging, maxReclaimInspectPerCall/2)
++		// Each deleted staging regular file performs 2 top-level Lstats (1 screening + 1 pre-unlink verify),
++		// so half-budget (32) sweeps exactly 16 pending-* files and consumes all 32 cold units.
++		wantRemoved := maxReclaimInspectPerCall / 4
++		if removedStaging != wantRemoved {
++			t.Fatalf("cold-root admission swept %d .staging orphans, want %d (must cap cold sweep at half budget = 32 Lstats, never 256)", removedStaging, wantRemoved)
 +		}
 +		bState.scanMu.Lock()
 +		cur := bState.cursor
 +		bState.scanMu.Unlock()
-+		wantBucket := maxReclaimInspectPerCall - removedStaging
++		wantBucket := maxReclaimInspectPerCall - 2*removedStaging
 +		if cur != wantBucket {
-+			t.Fatalf("cold-root admission bucket cursor = %d after %d staging sweeps, want %d (total <= %d)", cur, removedStaging, wantBucket, maxReclaimInspectPerCall)
++			t.Fatalf("cold-root admission bucket cursor = %d after %d staging sweeps (%d Lstats), want %d (total <= %d)", cur, removedStaging, 2*removedStaging, wantBucket, maxReclaimInspectPerCall)
 +		}
 +	})
 +
@@ -68308,10 +68348,13 @@ index e69de29..206e466 100644
 +			t.Fatal("missing .staging-key")
 +		}
 +
-+		// Seed 80 aged signed orphan staging files (> maxStagingEntries=40 and > 64).
++		// Seed 60 aged signed orphan staging files (> maxStagingEntries=40).
++		// Each deleted pending-* file costs 2 top-level Lstats (1 screening + 1 pre-unlink verify):
++		// cold-root open spends 32 units removing 16 files (leaving 44 >= cap 40), then stage-seal
++		// ensureStagingQuotaLocked shares the remaining 32 units removing 16 more files (leaving 28 < 40 -> SealOK).
 +		ancient := time.Now().Add(-2 * time.Hour)
 +		stagingPath := filepath.Join(root, ".staging")
-+		for i := 0; i < 80; i++ {
++		for i := 0; i < 60; i++ {
 +			name := signStagingFileName(key, fmt.Sprintf("pending-888-%d-%016x", i+1, i+1))
 +			p := filepath.Join(stagingPath, name)
 +			raw := fmt.Sprintf(`{"schema":"cliproxy-preflight-v1","session":"preflight-00000000-0000-4000-8000-%012d","started_ns":%d,"finished_ns":%d,"complete":true,"routes":["codex:gpt-6.2-sol@chatgpt.com"]}`, i+1, ancient.UnixNano(), ancient.UnixNano())
@@ -68322,9 +68365,7 @@ index e69de29..206e466 100644
 +		}
 +		evictRootLock(root)
 +
-+		// Cold-root SealReviewWithDigest sweeps at most 32 on cold open (leaving 48 >= cap 40),
-+		// then stage-seal ensureStagingQuotaLocked shares the remaining 32 (leaving 16 < 40 -> SealOK).
-+		// Total swept across both phases MUST be exactly 64 (NEVER > 64 and NEVER 256).
++		// Total swept across both phases MUST be exactly 32 files (= 64 top-level Lstats, NEVER > 64).
 +		st, digest := SealReviewWithDigest(root, launch, session)
 +		if st != SealOK || !isSHA256Hex(digest) {
 +			t.Fatalf("cold-root SealReviewWithDigest = (%v, %q), want (SealOK, sha256)", st, digest)
@@ -68333,9 +68374,9 @@ index e69de29..206e466 100644
 +		if err != nil {
 +			t.Fatal(err)
 +		}
-+		totalSwept := 80 - len(remEntries)
-+		if totalSwept != maxReclaimInspectPerCall {
-+			t.Fatalf("cold-root seal swept %d .staging orphans, want exactly %d (32 cold + 32 stage-seal = 64)", totalSwept, maxReclaimInspectPerCall)
++		totalSwept := 60 - len(remEntries)
++		if totalSwept != maxReclaimInspectPerCall/2 {
++			t.Fatalf("cold-root seal swept %d .staging orphans, want exactly %d (16 cold + 16 stage-seal = 32 files = 64 Lstats)", totalSwept, maxReclaimInspectPerCall/2)
 +		}
 +
 +		// Exhausted budget (0) passed to createNamedStagingDirWithBudget("stage-seal") MUST NOT
@@ -73870,10 +73911,10 @@ index 0000000..21164c6
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..4f3c91f
+index 0000000..f5b5304
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,713 @@
+@@ -0,0 +1,951 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -74584,6 +74625,244 @@ index 0000000..4f3c91f
 +		}
 +		if _, serr := os.Lstat(filepath.Join(root, tailExpired)); !errors.Is(serr, os.ErrNotExist) {
 +			t.Fatalf("tailExpired still exists after pass 2: %v", serr)
++		}
++	})
++}
++
++func TestR255StagingRegularFileFullAndTruncatedBudgetAndLstatCount(t *testing.T) {
++	// Sol R218 P2 + Astra R218 P2:
++	// Sweeping signed pending-* / pending-marker-* regular files in .staging MUST:
++	// 1) Reuse the initial screening lstatTopLevel fi (never issue a duplicate read Lstat),
++	// 2) Route pre-unlink Lstat through lstatTopLevel and pre-pay 1 budget unit before deleting,
++	// 3) Defer at cur.pending[0] when budget hits 0 (preserving cursor for the next pass),
++	// 4) Keep total measured top-level Lstats strictly <= budget (<= 64).
++	ancient := time.Now().Add(-2 * time.Hour)
++
++	writeSignedFull := func(t *testing.T, stagingPath string, key []byte, idx int) string {
++		t.Helper()
++		name := signStagingFileName(key, fmt.Sprintf("pending-255-%d-%016x", idx+1, idx+0x2550))
++		raw := fmt.Sprintf(`{"schema":"cliproxy-preflight-v1","session":"preflight-e2550000-0000-4000-8000-%012d","started_ns":%d,"finished_ns":%d,"complete":true,"routes":["codex:gpt-6.2-sol@chatgpt.com"]}`, idx+1, ancient.UnixNano(), ancient.UnixNano())
++		p := filepath.Join(stagingPath, name)
++		if err := os.WriteFile(p, []byte(raw), 0600); err != nil {
++			t.Fatal(err)
++		}
++		_ = os.Chtimes(p, ancient, ancient)
++		return name
++	}
++
++	writeSignedTruncated := func(t *testing.T, stagingPath string, key []byte, idx int) string {
++		t.Helper()
++		name := signStagingFileName(key, fmt.Sprintf("pending-marker-255-%d-%016x", idx+1, idx+0x3550))
++		p := filepath.Join(stagingPath, name)
++		if err := os.WriteFile(p, []byte(`{"schema":"cliproxy-review-v1","launch":`), 0600); err != nil {
++			t.Fatal(err)
++		}
++		_ = os.Chtimes(p, ancient, ancient)
++		return name
++	}
++
++	t.Run("full-and-truncated-batch-exact-64-lstats-preserves-tail", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r255-batch")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		stRoot.Close()
++		key, ok := readStagingKey(lease.dir)
++		if !ok {
++			t.Fatal("readStagingKey failed")
++		}
++		stagingPath := filepath.Join(root, ".staging")
++		for i := 0; i < 32; i++ {
++			writeSignedFull(t, stagingPath, key, i)
++		}
++		for i := 0; i < 16; i++ {
++			writeSignedTruncated(t, stagingPath, key, i)
++		}
++		var lstats atomic.Int32
++		restore := setTopLevelLstatHook(func(name string) {
++			if name != ".staging" {
++				lstats.Add(1)
++			}
++		})
++		budget := maxReclaimInspectPerCall
++		removed := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &budget)
++		restore()
++		if removed != 32 || budget != 0 {
++			t.Fatalf("pass 1 = (removed=%d, rem=%d), want (32, 0)", removed, budget)
++		}
++		if got := int(lstats.Load()); got != maxReclaimInspectPerCall {
++			t.Fatalf("pass 1 actual top-level Lstats = %d, want exact %d", got, maxReclaimInspectPerCall)
++		}
++		remEntries, err := os.ReadDir(stagingPath)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if len(remEntries) != 16 {
++			t.Fatalf("remaining staging entries = %d, want 16", len(remEntries))
++		}
++		// Pass 2 (no cursor reset) sweeps the remaining 16 files in exact 32 top-level Lstats.
++		var lstats2 atomic.Int32
++		restore2 := setTopLevelLstatHook(func(name string) {
++			if name != ".staging" {
++				lstats2.Add(1)
++			}
++		})
++		budget2 := maxReclaimInspectPerCall
++		removed2 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &budget2)
++		restore2()
++		if removed2 != 16 || budget2 != 32 {
++			t.Fatalf("pass 2 = (removed=%d, rem=%d), want (16, 32)", removed2, budget2)
++		}
++		if got := int(lstats2.Load()); got != 32 {
++			t.Fatalf("pass 2 actual top-level Lstats = %d, want exact 32", got)
++		}
++	})
++
++	t.Run("window-tail-full-file-deferred-then-popped-first-no-cursor-reset", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r255-tail-full")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		stFI, err := stRoot.Open(".")
++		if err != nil {
++			stRoot.Close()
++			t.Fatal(err)
++		}
++		stStat, err := stFI.Stat()
++		_ = stFI.Close()
++		stRoot.Close()
++		if err != nil {
++			t.Fatal(err)
++		}
++		stDev, stIno, hasStID := statDevIno(stStat)
++		key, ok := readStagingKey(lease.dir)
++		if !ok {
++			t.Fatal("readStagingKey failed")
++		}
++		stagingPath := filepath.Join(root, ".staging")
++		pending := make([]string, 0, 32)
++		for i := 0; i < 31; i++ {
++			fn := fmt.Sprintf("foreign-keep-%02d", i)
++			if err := os.WriteFile(filepath.Join(stagingPath, fn), []byte("keep"), 0600); err != nil {
++				t.Fatal(err)
++			}
++			pending = append(pending, fn)
++		}
++		tailFile := writeSignedFull(t, stagingPath, key, 99)
++		pending = append(pending, tailFile)
++
++		stagingSweepMu.Lock()
++		if old := stagingSweepCursors[root]; old != nil && old.dir != nil {
++			_ = old.dir.Close()
++		}
++		stagingSweepCursors[root] = &stagingSweepCursor{
++			pending: pending, dev: stDev, ino: stIno, hasID: hasStID, touched: time.Now(),
++		}
++		stagingSweepMu.Unlock()
++
++		// Pass 1 (budget=32): 31 foreign entries (0 lstats, 31 budget) + tailFile screening (1 lstat, 1 budget)
++		// -> budget hits 0 before pre-unlink -> defers tailFile at cur.pending[0] with actual lstats == 1 <= 32.
++		var lstats1 atomic.Int32
++		restore1 := setTopLevelLstatHook(func(name string) {
++			if name != ".staging" {
++				lstats1.Add(1)
++			}
++		})
++		b1 := 32
++		r1 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &b1)
++		restore1()
++		if r1 != 0 || b1 != 0 {
++			t.Fatalf("tail pass 1 = (removed=%d, rem=%d), want (0, 0)", r1, b1)
++		}
++		if got := int(lstats1.Load()); got != 1 {
++			t.Fatalf("tail pass 1 actual Lstats = %d, want 1", got)
++		}
++		if _, serr := os.Lstat(filepath.Join(stagingPath, tailFile)); serr != nil {
++			t.Fatalf("tailFile unexpectedly removed in pass 1: %v", serr)
++		}
++
++		// Pass 2 (NO cursor reset, budget=2): pops tailFile FIRST from cur.pending[0] and deletes it in 2 Lstats!
++		var lstats2 atomic.Int32
++		restore2 := setTopLevelLstatHook(func(name string) {
++			if name != ".staging" {
++				lstats2.Add(1)
++			}
++		})
++		b2 := 2
++		r2 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &b2)
++		restore2()
++		if r2 != 1 || b2 != 0 {
++			t.Fatalf("tail pass 2 = (removed=%d, rem=%d), want (1, 0)", r2, b2)
++		}
++		if got := int(lstats2.Load()); got != 2 {
++			t.Fatalf("tail pass 2 actual Lstats = %d, want 2", got)
++		}
++		if _, serr := os.Lstat(filepath.Join(stagingPath, tailFile)); !errors.Is(serr, os.ErrNotExist) {
++			t.Fatalf("tailFile still exists after pass 2: %v", serr)
++		}
++	})
++
++	t.Run("truncated-file-defers-at-budget-1-then-deletes-at-budget-2", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r255-truncated")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		stRoot.Close()
++		key, ok := readStagingKey(lease.dir)
++		if !ok {
++			t.Fatal("readStagingKey failed")
++		}
++		stagingPath := filepath.Join(root, ".staging")
++		truncFile := writeSignedTruncated(t, stagingPath, key, 77)
++
++		var lstats1 atomic.Int32
++		restore1 := setTopLevelLstatHook(func(name string) {
++			if name != ".staging" {
++				lstats1.Add(1)
++			}
++		})
++		b1 := 1
++		r1 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &b1)
++		restore1()
++		if r1 != 0 || b1 != 0 || int(lstats1.Load()) != 1 {
++			t.Fatalf("truncated pass 1 = (removed=%d, rem=%d, lstats=%d), want (0, 0, 1)", r1, b1, lstats1.Load())
++		}
++		if _, serr := os.Lstat(filepath.Join(stagingPath, truncFile)); serr != nil {
++			t.Fatalf("truncFile unexpectedly removed at budget=1: %v", serr)
++		}
++
++		var lstats2 atomic.Int32
++		restore2 := setTopLevelLstatHook(func(name string) {
++			if name != ".staging" {
++				lstats2.Add(1)
++			}
++		})
++		b2 := 2
++		r2 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &b2)
++		restore2()
++		if r2 != 1 || b2 != 0 || int(lstats2.Load()) != 2 {
++			t.Fatalf("truncated pass 2 = (removed=%d, rem=%d, lstats=%d), want (1, 0, 2)", r2, b2, lstats2.Load())
++		}
++		if _, serr := os.Lstat(filepath.Join(stagingPath, truncFile)); !errors.Is(serr, os.ErrNotExist) {
++			t.Fatalf("truncFile still exists after pass 2: %v", serr)
 +		}
 +	})
 +}
