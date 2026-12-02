@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """#1404：真实已发布 S 库 → 公共 Q → 冻结账簿；不替代 HTTP/GUI 验收。"""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -77,11 +79,34 @@ def verify(database, case, node=None):
         # 上限放到 600 s（同 tb02w_runtime.py）。只是资源上限，校验内容与判定不变。
         # stdin 是管道：Node 24 的 readFileSync 带 utf8 编码直接读 fd 0 的大管道会破坏堆（#1875 TB02C-18，Boat 上约 1.5% 中止），
         # 先读成 Buffer 再按 UTF-8 解码，得到的字符串相同。test_tb02c_node_stdin.py 防止回退。
+        # 各 cut 的校验互相独立，按序列化字节大小做 LPT 均衡分配到至多 4 个 Node 子进程并行验证全部 28 个 cut。
         script = """const fs=require('node:fs'), A=require(process.argv[1]);
-(async()=>{for(const s of JSON.parse(fs.readFileSync(0).toString('utf8'))){await A.validateTB02Catalog(s.catalog);await A.validateTB02CutSources(s.snapshot);await A.validateTB02Axes(s.snapshot.catalog_evidence.axes,s.snapshot.objects);}console.log('28 cuts');})().catch(e=>{console.error(e);process.exitCode=1;});"""
-        result = subprocess.run([str(node), '-e', script, str(ROOT / 'browser/tb01c-client.js')], input=json.dumps(states), text=True, capture_output=True, timeout=600)
-        if result.returncode:
-            raise ValueError(result.stderr)
+(async()=>{const cuts=JSON.parse(fs.readFileSync(0).toString('utf8'));for(const s of cuts){await A.validateTB02Catalog(s.catalog);await A.validateTB02CutSources(s.snapshot);await A.validateTB02Axes(s.snapshot.catalog_evidence.axes,s.snapshot.objects);}console.log(cuts.length+' cuts');})().catch(e=>{console.error(e);process.exitCode=1;});"""
+        cmd = [str(node), '-e', script, str(ROOT / 'browser/tb01c-client.js')]
+        encoded = [json.dumps(s, separators=(',', ':')) for s in states]
+        workers = min(len(encoded), max(1, min(os.cpu_count() or 1, 4)))
+        if workers <= 1:
+            payloads = ['[' + ','.join(encoded) + ']']
+        else:
+            buckets = [[] for _ in range(workers)]
+            loads = [0] * workers
+            for item in sorted(encoded, key=len, reverse=True):
+                idx = min(range(workers), key=loads.__getitem__)
+                buckets[idx].append(item)
+                loads[idx] += len(item)
+            payloads = ['[' + ','.join(b) + ']' for b in buckets if b]
+
+        def _run_node(payload):
+            result = subprocess.run(cmd, input=payload, text=True, capture_output=True, timeout=600)
+            if result.returncode:
+                raise ValueError(result.stderr)
+
+        if len(payloads) == 1:
+            _run_node(payloads[0])
+        else:
+            with ThreadPoolExecutor(max_workers=len(payloads)) as pool:
+                for future in [pool.submit(_run_node, p) for p in payloads]:
+                    future.result()
     return {'status': 'passed', 'cuts': len(states), 'case': case, 'scope': '真实持久库公共Q/观察器合同，不替代HTTP与GUI'}
 
 
