@@ -13693,10 +13693,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..7e7344c 100644
+index e69de29..73c2bc5 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,24232 @@
+@@ -0,0 +1,24335 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -25950,13 +25950,25 @@ index e69de29..7e7344c 100644
 +	return r, rDev, rIno, nil
 +}
 +
++func lstatTopLevel(rootHandle *os.Root, name string) (os.FileInfo, error) {
++	observeTopLevelLstat(name)
++	return rootHandle.Lstat(name)
++}
++
 +func openVerifiedSubdir(rootHandle *os.Root, name string) (*os.Root, os.FileInfo, error) {
 +	if rootHandle == nil || name == "" || strings.ContainsRune(name, filepath.Separator) || name == "." || name == ".." {
 +		return nil, nil, ErrUnavailable
 +	}
-+	lfi, err := rootHandle.Lstat(name)
++	lfi, err := lstatTopLevel(rootHandle, name)
 +	if err != nil {
 +		return nil, nil, err
++	}
++	return openVerifiedSubdirWithLstat(rootHandle, name, lfi)
++}
++
++func openVerifiedSubdirWithLstat(rootHandle *os.Root, name string, lfi os.FileInfo) (*os.Root, os.FileInfo, error) {
++	if rootHandle == nil || lfi == nil || name == "" || strings.ContainsRune(name, filepath.Separator) || name == "." || name == ".." {
++		return nil, nil, ErrUnavailable
 +	}
 +	if !lfi.IsDir() || lfi.Mode()&os.ModeSymlink != 0 || lfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(lfi) {
 +		return nil, nil, ErrUnavailable
@@ -32471,7 +32483,7 @@ index e69de29..7e7344c 100644
 +	if rerr != nil || truncR || len(rem) != 0 {
 +		return false
 +	}
-+	curFI, curErr := stagingRoot.Lstat(name)
++	curFI, curErr := lstatTopLevel(stagingRoot, name)
 +	if curErr != nil || !curFI.IsDir() || curFI.Mode()&os.ModeSymlink != 0 || curFI.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(curFI) {
 +		return false
 +	}
@@ -32852,6 +32864,14 @@ index e69de29..7e7344c 100644
 +	if !ok {
 +		return false, budgetDeferred
 +	}
++	// Pre-pay the 1 pre-rmdir stagingRoot.Lstat safety check BEFORE removing any children so
++	// actual top-level Lstat calls stay strictly within inspectBudget; defer if exhausted.
++	if inspectBudget != nil {
++		if *inspectBudget <= 0 {
++			return false, true
++		}
++		*inspectBudget--
++	}
 +	if empty {
 +		return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID), false
 +	}
@@ -32862,7 +32882,7 @@ index e69de29..7e7344c 100644
 +		return false, false
 +	}
 +	_ = subRoot.Close()
-+	curFI, curErr := stagingRoot.Lstat(name)
++	curFI, curErr := lstatTopLevel(stagingRoot, name)
 +	if curErr != nil || !curFI.IsDir() || curFI.Mode()&os.ModeSymlink != 0 || curFI.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(curFI) {
 +		return false, false
 +	}
@@ -33179,7 +33199,7 @@ index e69de29..7e7344c 100644
 +		return false
 +	}
 +	_ = subRoot.Close()
-+	curFI, curErr := stagingRoot.Lstat(name)
++	curFI, curErr := lstatTopLevel(stagingRoot, name)
 +	if curErr != nil || !curFI.IsDir() || curFI.Mode()&os.ModeSymlink != 0 || curFI.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(curFI) {
 +		return false
 +	}
@@ -33502,7 +33522,7 @@ index e69de29..7e7344c 100644
 +			continue
 +		}
 +		if signedStagingFilePattern.MatchString(name) {
-+			fi, lerr := stagingRoot.Lstat(name)
++			fi, lerr := lstatTopLevel(stagingRoot, name)
 +			if lerr != nil || !fi.Mode().IsRegular() || fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
 +				continue
 +			}
@@ -33534,7 +33554,7 @@ index e69de29..7e7344c 100644
 +			continue
 +		}
 +		if signedStagingDirPattern.MatchString(name) {
-+			fi, lerr := stagingRoot.Lstat(name)
++			fi, lerr := lstatTopLevel(stagingRoot, name)
 +			if lerr != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
 +				continue
 +			}
@@ -33544,7 +33564,7 @@ index e69de29..7e7344c 100644
 +			if !verifyStagingDirName(stagingKey, "stage-dir", name) {
 +				continue
 +			}
-+			subRoot, subFI, oerr := openVerifiedSubdir(stagingRoot, name)
++			subRoot, subFI, oerr := openVerifiedSubdirWithLstat(stagingRoot, name, fi)
 +			if oerr != nil {
 +				continue
 +			}
@@ -33555,6 +33575,14 @@ index e69de29..7e7344c 100644
 +				continue
 +			}
 +			if len(children) == 0 {
++				if inspectBudget != nil {
++					if *inspectBudget <= 0 {
++						_ = subRoot.Close()
++						stoppedAt = i
++						break
++					}
++					*inspectBudget--
++				}
 +				if removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID) {
 +					removed++
 +				} else {
@@ -33565,6 +33593,14 @@ index e69de29..7e7344c 100644
 +			if len(children) != 1 || children[0].Name() != "producer.json" {
 +				_ = subRoot.Close()
 +				continue
++			}
++			if inspectBudget != nil {
++				if *inspectBudget <= 0 {
++					_ = subRoot.Close()
++					stoppedAt = i
++					break
++				}
++				*inspectBudget--
 +			}
 +			if syncPinnedDir(subRoot, stagingSubdirPath(root, name)) != nil {
 +				_ = subRoot.Close()
@@ -33593,7 +33629,7 @@ index e69de29..7e7344c 100644
 +			continue
 +		}
 +		if signedStageSealDirPattern.MatchString(name) {
-+			fi, lerr := stagingRoot.Lstat(name)
++			fi, lerr := lstatTopLevel(stagingRoot, name)
 +			if lerr != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
 +				continue
 +			}
@@ -33603,7 +33639,7 @@ index e69de29..7e7344c 100644
 +			if !verifyStagingDirName(stagingKey, "stage-seal", name) {
 +				continue
 +			}
-+			subRoot, subFI, oerr := openVerifiedSubdir(stagingRoot, name)
++			subRoot, subFI, oerr := openVerifiedSubdirWithLstat(stagingRoot, name, fi)
 +			if oerr != nil {
 +				continue
 +			}
@@ -33625,7 +33661,7 @@ index e69de29..7e7344c 100644
 +			if !hasRootID {
 +				continue
 +			}
-+			fi, lerr := stagingRoot.Lstat(name)
++			fi, lerr := lstatTopLevel(stagingRoot, name)
 +			if lerr != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
 +				continue
 +			}
@@ -33639,7 +33675,14 @@ index e69de29..7e7344c 100644
 +			if !verifyStagingDirName(stagingKey, "reclaim", name) {
 +				continue
 +			}
-+			subRoot, subFI, oerr := openVerifiedSubdir(stagingRoot, name)
++			if inspectBudget != nil {
++				if *inspectBudget <= 0 {
++					stoppedAt = i
++					break
++				}
++				*inspectBudget--
++			}
++			subRoot, subFI, oerr := openVerifiedSubdirWithLstat(stagingRoot, name, fi)
 +			if oerr != nil {
 +				continue
 +			}
@@ -33828,10 +33871,23 @@ index e69de29..7e7344c 100644
 +}
 +
 +func inspectProducerReceiptSubdir(rootHandle *os.Root, name string, reviewBucket bool) (*os.Root, uint64, uint64, time.Time, map[string]verifiedLeafChild, bool) {
++	return inspectProducerReceiptSubdirWithLstat(rootHandle, name, reviewBucket, nil)
++}
++
++func inspectProducerReceiptSubdirWithLstat(rootHandle *os.Root, name string, reviewBucket bool, preLfi os.FileInfo) (*os.Root, uint64, uint64, time.Time, map[string]verifiedLeafChild, bool) {
 +	if rootHandle == nil || !isProducerBucketDirName(name, reviewBucket) {
 +		return nil, 0, 0, time.Time{}, nil, false
 +	}
-+	subRoot, fi, err := openVerifiedSubdir(rootHandle, name)
++	var (
++		subRoot *os.Root
++		fi      os.FileInfo
++		err     error
++	)
++	if preLfi != nil {
++		subRoot, fi, err = openVerifiedSubdirWithLstat(rootHandle, name, preLfi)
++	} else {
++		subRoot, fi, err = openVerifiedSubdir(rootHandle, name)
++	}
 +	if err != nil {
 +		return nil, 0, 0, time.Time{}, nil, false
 +	}
@@ -34162,29 +34218,45 @@ index e69de29..7e7344c 100644
 +	oversizedRootSweepMu.Unlock()
 +
 +	var df *os.File
-+	if cur != nil && cur.dir != nil {
++	var pending []string
++	if cur != nil {
 +		if !hasRootID || !cur.hasID || (cur.dev == rootDev && cur.ino == rootIno) {
 +			df = cur.dir
-+		} else {
++			pending = cur.pending
++		} else if cur.dir != nil {
 +			_ = cur.dir.Close()
 +		}
 +	}
-+	if df == nil {
-+		opened, err := rootHandle.Open(".")
-+		if err != nil {
-+			return 0
-+		}
-+		df = opened
-+	}
 +	totalReclaimed := 0
-+	keepCursor := false
 +	for step := 0; step < maxOversizedRootChunks && *inspectBudget > 0; step++ {
 +		readN := *inspectBudget
 +		if maxReclaimInspectPerCall > 0 && readN > maxReclaimInspectPerCall {
 +			readN = maxReclaimInspectPerCall
 +		}
-+		names, readErr := df.Readdirnames(readN)
-+		keepCursor = readErr == nil && len(names) == readN
++		var names []string
++		if len(pending) > 0 {
++			if len(pending) > readN {
++				names = pending[:readN]
++				pending = append([]string(nil), pending[readN:]...)
++			} else {
++				names = pending
++				pending = nil
++			}
++		} else {
++			if df == nil {
++				opened, err := rootHandle.Open(".")
++				if err != nil {
++					break
++				}
++				df = opened
++			}
++			readNames, readErr := df.Readdirnames(readN)
++			names = readNames
++			if readErr != nil || len(readNames) < readN {
++				_ = df.Close()
++				df = nil
++			}
++		}
 +		if len(names) == 0 {
 +			break
 +		}
@@ -34200,19 +34272,36 @@ index e69de29..7e7344c 100644
 +				pfNames = append(pfNames, name)
 +			}
 +		}
++		pfConsumed := 0
 +		if len(pfNames) > 0 && *inspectBudget > 0 {
-+			r, _ := reclaimExpiredBucketEntriesWithBudget(rootHandle, root, pfNames, false, *inspectBudget, 0, nil, inspectBudget)
++			r, _, c := reclaimExpiredBucketEntriesWithBudgetCount(rootHandle, root, pfNames, false, *inspectBudget, 0, nil, inspectBudget)
 +			totalReclaimed += r
++			pfConsumed = c
 +		}
++		revConsumed := 0
 +		if len(revNames) > 0 && *inspectBudget > 0 {
-+			r, _ := reclaimExpiredBucketEntriesWithBudget(rootHandle, root, revNames, true, *inspectBudget, 0, nil, inspectBudget)
++			r, _, c := reclaimExpiredBucketEntriesWithBudgetCount(rootHandle, root, revNames, true, *inspectBudget, 0, nil, inspectBudget)
 +			totalReclaimed += r
++			revConsumed = c
 +		}
-+		if totalReclaimed > 0 || !keepCursor {
++		var unvisited []string
++		if pfConsumed < len(pfNames) {
++			unvisited = append(unvisited, pfNames[pfConsumed:]...)
++		}
++		if revConsumed < len(revNames) {
++			unvisited = append(unvisited, revNames[revConsumed:]...)
++		}
++		if len(unvisited) > 0 {
++			if len(pending) > 0 {
++				unvisited = append(unvisited, pending...)
++			}
++			pending = unvisited
++		}
++		if totalReclaimed > 0 || len(unvisited) > 0 || (df == nil && len(pending) == 0) {
 +			break
 +		}
 +	}
-+	if keepCursor {
++	if df != nil || len(pending) > 0 {
 +		var evictDir *os.File
 +		oversizedRootSweepMu.Lock()
 +		if _, exists := oversizedRootCursors[root]; exists {
@@ -34233,6 +34322,7 @@ index e69de29..7e7344c 100644
 +			}
 +			oversizedRootCursors[root] = &stagingSweepCursor{
 +				dir:     df,
++				pending: pending,
 +				dev:     rootDev,
 +				ino:     rootIno,
 +				hasID:   hasRootID,
@@ -34243,7 +34333,7 @@ index e69de29..7e7344c 100644
 +		if evictDir != nil {
 +			_ = evictDir.Close()
 +		}
-+	} else {
++	} else if df != nil {
 +		_ = df.Close()
 +	}
 +	return totalReclaimed
@@ -34314,7 +34404,7 @@ index e69de29..7e7344c 100644
 +	defer stagingDirFD.Close()
 +
 +	// Re-confirm <root>/<name> still refers to the exact verified directory inode right before quarantine.
-+	curFI, err := rootHandle.Lstat(name)
++	curFI, err := lstatTopLevel(rootHandle, name)
 +	if err != nil || !curFI.IsDir() || curFI.Mode()&os.ModeSymlink != 0 || curFI.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(curFI) {
 +		_ = subRoot.Close()
 +		return false
@@ -34429,7 +34519,7 @@ index e69de29..7e7344c 100644
 +
 +	// Immediately confirm the directory that landed at .staging/<reclaimName> IS the exact inspected
 +	// (subDev, subIno) BEFORE syncing, deleting any child, or counting the slot as reclaimed.
-+	qFI, qErr := stagingRoot.Lstat(reclaimName)
++	qFI, qErr := lstatTopLevel(stagingRoot, reclaimName)
 +	if qErr != nil || !qFI.IsDir() || qFI.Mode()&os.ModeSymlink != 0 || qFI.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(qFI) {
 +		restoreToRoot()
 +		_ = subRoot.Close()
@@ -34456,7 +34546,7 @@ index e69de29..7e7344c 100644
 +	allClean := removeVerifiedChildrenInSafeOrder(subRoot, stagingSubdirPath(root, reclaimName), verified)
 +	_ = subRoot.Close()
 +	if allClean {
-+		qFI2, qErr2 := stagingRoot.Lstat(reclaimName)
++		qFI2, qErr2 := lstatTopLevel(stagingRoot, reclaimName)
 +		if qErr2 == nil && qFI2.IsDir() && qFI2.Mode()&os.ModeSymlink == 0 && qFI2.Mode().Perm()&0077 == 0 && ownedByCurrentUser(qFI2) {
 +			if qDev, qIno, okQ := statDevIno(qFI2); !okQ || (qDev == subDev && qIno == subIno) {
 +				if removeStagingEntryTracked(root, stagingRoot, reclaimName) == nil {
@@ -34492,7 +34582,12 @@ index e69de29..7e7344c 100644
 +}
 +
 +func reclaimExpiredBucketEntriesWithBudget(rootHandle *os.Root, root string, names []string, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState, inspectBudget *int) (int, int) {
-+	return reclaimExpiredBucketWindowWithBudget(rootHandle, root, names, -1, 0, reviewBucket, needDirs, needFDs, state, nil, inspectBudget)
++	d, f, _ := reclaimExpiredBucketEntriesWithBudgetCount(rootHandle, root, names, reviewBucket, needDirs, needFDs, state, inspectBudget)
++	return d, f
++}
++
++func reclaimExpiredBucketEntriesWithBudgetCount(rootHandle *os.Root, root string, names []string, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState, inspectBudget *int) (int, int, int) {
++	return reclaimExpiredBucketWindowWithBudgetCount(rootHandle, root, names, -1, 0, reviewBucket, needDirs, needFDs, state, nil, inspectBudget)
 +}
 +
 +func reclaimBucketFromIndexWithBudget(idx *rootDirIndex, rootHandle *os.Root, root string, reviewBucket bool, excludeName string, needDirs, needFDs int, state *bucketReclaimState, inspectBudget *int, scanLocked bool) (int, int) {
@@ -34602,15 +34697,20 @@ index e69de29..7e7344c 100644
 +}
 +
 +func reclaimExpiredBucketWindowWithBudget(rootHandle *os.Root, root string, names []string, windowStartIdx, totalBucketLen int, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState, cursorOverride *int, inspectBudget *int) (int, int) {
++	d, f, _ := reclaimExpiredBucketWindowWithBudgetCount(rootHandle, root, names, windowStartIdx, totalBucketLen, reviewBucket, needDirs, needFDs, state, cursorOverride, inspectBudget)
++	return d, f
++}
++
++func reclaimExpiredBucketWindowWithBudgetCount(rootHandle *os.Root, root string, names []string, windowStartIdx, totalBucketLen int, reviewBucket bool, needDirs, needFDs int, state *bucketReclaimState, cursorOverride *int, inspectBudget *int) (int, int, int) {
 +	if (needDirs <= 0 && needFDs <= 0) || rootHandle == nil || len(names) == 0 {
-+		return 0, 0
++		return 0, 0, 0
 +	}
 +	limit := maxReclaimInspectPerCall
 +	if inspectBudget != nil {
 +		limit = *inspectBudget
 +	}
 +	if limit <= 0 {
-+		return 0, 0
++		return 0, 0, 0
 +	}
 +	now := time.Now()
 +	retention := preflightDiskRetention
@@ -34688,9 +34788,10 @@ index e69de29..7e7344c 100644
 +		}
 +		inspected++
 +		// Fast Lstat pre-filter before any directory open or JSON parse:
-+		// inspectProducerReceiptSubdir sets lastMod >= dir.ModTime(), so a directory whose
-+		// ModTime is still within retention can never be eligible yet.
-+		lfi, lerr := rootHandle.Lstat(name)
++		// inspectProducerReceiptSubdirWithLstat reuses this verified lfi without issuing a second
++		// top-level Lstat and sets lastMod >= dir.ModTime(), so a directory whose ModTime is still
++		// within retention can never be eligible yet.
++		lfi, lerr := lstatTopLevel(rootHandle, name)
 +		if lerr != nil || !lfi.IsDir() || lfi.Mode()&os.ModeSymlink != 0 || lfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(lfi) {
 +			return true
 +		}
@@ -34705,7 +34806,7 @@ index e69de29..7e7344c 100644
 +				return true
 +			}
 +		}
-+		subRoot, subDev, subIno, lastMod, verified, ok := inspectProducerReceiptSubdir(rootHandle, name, reviewBucket)
++		subRoot, subDev, subIno, lastMod, verified, ok := inspectProducerReceiptSubdirWithLstat(rootHandle, name, reviewBucket, lfi)
 +		if !ok {
 +			if state != nil {
 +				state.cache[ck] = reclaimCacheEntry{dev: lDev, ino: lIno, mtimeNS: mtimeNS, skipUntil: now.Add(reclaimNegativeCooldown)}
@@ -34758,6 +34859,7 @@ index e69de29..7e7344c 100644
 +			}
 +		}
 +	}
++	consumed := pinnedVisited
 +	if (needDirs > 0 || pinnedSet == nil) && !stoppedEarly && inspected+reservedForCandidates(len(candidates)) < limit {
 +		for i := 0; i < len(names); i++ {
 +			idx := (startIdx + i) % len(names)
@@ -34773,6 +34875,7 @@ index e69de29..7e7344c 100644
 +				break
 +			}
 +		}
++		consumed = visited
 +		if cursorTarget != nil && len(names) > 0 {
 +			if useWindow {
 +				*cursorTarget = (windowStartIdx + visited) % totalBucketLen
@@ -34800,7 +34903,7 @@ index e69de29..7e7344c 100644
 +		deleteBudget = inspectBudget
 +	}
 +	if len(candidates) == 0 {
-+		return 0, 0
++		return 0, 0, consumed
 +	}
 +	// Selection-sort oldest-first (bounded by maxReclaimInspectPerCall).
 +	for i := 0; i < len(candidates); i++ {
@@ -34980,7 +35083,7 @@ index e69de29..7e7344c 100644
 +			releasedFDs += closedFDs
 +		}
 +	}
-+	return reclaimedDirs, releasedFDs
++	return reclaimedDirs, releasedFDs, consumed
 +}
 +
 +func marshalReservationMarker(name string, started int64) ([]byte, error) {
@@ -37930,10 +38033,10 @@ index e69de29..7e7344c 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..44163aa 100644
+index e69de29..206e466 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35746 @@
+@@ -0,0 +1,35758 @@
 +package preflightreceipt
 +
 +import (
@@ -73235,11 +73338,14 @@ index e69de29..44163aa 100644
 +		}
 +		budget := maxReclaimInspectPerCall // 64
 +		removed := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &budget)
-+		if removed != 32 {
-+			t.Fatalf("removed = %d, want 32", removed)
++		// Each removed {producer.json, seal.sha256} stage-seal-* orphan costs 3 top-level Lstat checks:
++		// 1 entry Lstat + 1 associated launchDir Lstat + 1 pre-rmdir Lstat -> 64/3 = 21 removed (63 checks)
++		// + 1 entry check on #22 before deferring = 64 -> budget == 0!
++		if removed != 21 {
++			t.Fatalf("removed = %d, want 21 (21*3 + 1 deferred = 64 checks)", removed)
 +		}
 +		if budget != 0 {
-+			t.Fatalf("remaining budget after 32 stage-seal + 32 associated launch checks = %d, want 0", budget)
++			t.Fatalf("remaining budget after 64 stage-seal checks = %d, want 0", budget)
 +		}
 +		idx, releaseIdx, _, idxErr := acquireRootDirIndexForHandle(lease.dir)
 +		if idxErr != nil {
@@ -73315,25 +73421,29 @@ index e69de29..44163aa 100644
 +			}
 +		}
 +		removedStageSeal := 32 - remStageSeal
-+		if removedStageSeal != 16 {
-+			t.Fatalf("Phase A removed %d stage-seal orphans (16 staging + 16 launch = 32), want 16 (remaining=%d)", removedStageSeal, remStageSeal)
++		// Phase A half-budget=32 removes floor(32/3) = 10 stage-seal-* orphans (30 checks) +
++		// 2 checks on deferred #11 (entry + launchDir -> budget=0 before pre-rmdir) = 32 checks!
++		if removedStageSeal != 10 {
++			t.Fatalf("Phase A removed %d stage-seal orphans (10*3 + 2 deferred = 32 checks), want 10 (remaining=%d)", removedStageSeal, remStageSeal)
 +		}
 +		if bState.cursor > 32 {
 +			t.Fatalf("Phase B bucket cursor = %d, want <= 32", bState.cursor)
 +		}
-+		totalInspected := removedStageSeal*2 + bState.cursor
++		totalInspected := removedStageSeal*3 + bState.cursor
 +		if totalInspected > maxReclaimInspectPerCall {
-+			t.Fatalf("total inspections (staging+launch+bucket) = %d, exceeds %d", totalInspected, maxReclaimInspectPerCall)
++			t.Fatalf("total inspections (staging+launch+preremove+bucket) = %d, exceeds %d", totalInspected, maxReclaimInspectPerCall)
 +		}
-+		// Remaining 16 stage-seal-* entries MUST be preserved in stagingSweepCursor.pending and
-+		// cleanly reclaimed on the next sweep call (zero skipped entries).
++		// Remaining 22 stage-seal-* entries (including deferred #11 at cur.pending[0]) MUST be preserved
++		// in stagingSweepCursor.pending and reclaimed across subsequent sweeps (zero skipped entries).
 +		nextBudget := maxReclaimInspectPerCall
 +		removed2 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &nextBudget)
-+		if removed2 != 16 {
-+			t.Fatalf("second sweep removed %d remaining stage-seal orphans, want 16", removed2)
++		if removed2 != 21 || nextBudget != 0 {
++			t.Fatalf("second sweep = (removed=%d, remBudget=%d), want (21, 0)", removed2, nextBudget)
 +		}
-+		if nextBudget != maxReclaimInspectPerCall-32 {
-+			t.Fatalf("second sweep remaining budget = %d, want %d", nextBudget, maxReclaimInspectPerCall-32)
++		nextBudget3 := maxReclaimInspectPerCall
++		removed3 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &nextBudget3)
++		if removed3 != 1 || nextBudget3 != maxReclaimInspectPerCall-3 {
++			t.Fatalf("third sweep = (removed=%d, remBudget=%d), want (1, %d)", removed3, nextBudget3, maxReclaimInspectPerCall-3)
 +		}
 +	})
 +
@@ -73367,12 +73477,17 @@ index e69de29..44163aa 100644
 +		if _, lerr := os.Lstat(filepath.Join(root, ".staging", stageName)); lerr != nil {
 +			t.Fatalf("stage-seal orphan unexpectedly removed with budget=1: %v", lerr)
 +		}
-+		// Without closing the cursor, the next sweep with budget=2 MUST pop the deferred
-+		// stage-seal-* orphan FIRST from stagingSweepCursor.pending and reclaim it (budget 2 -> 0).
++		// Without closing the cursor, budget=2 STILL defers before pre-rmdir Lstat, keeping stageName at cur.pending[0];
++		// budget=3 pops stageName FIRST and reclaims it completely (1 entry + 1 launchDir + 1 pre-rmdir = 3 -> budget 0).
 +		budget2 := 2
 +		removed2 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &budget2)
-+		if removed2 != 1 || budget2 != 0 {
-+			t.Fatalf("cursor-preserving budget=2 sweep: removed=%d budget=%d, want 1, 0", removed2, budget2)
++		if removed2 != 0 || budget2 != 0 {
++			t.Fatalf("cursor-preserving budget=2 sweep: removed=%d budget=%d, want 0, 0", removed2, budget2)
++		}
++		budget3 := 3
++		removed3 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &budget3)
++		if removed3 != 1 || budget3 != 0 {
++			t.Fatalf("cursor-preserving budget=3 sweep: removed=%d budget=%d, want 1, 0", removed3, budget3)
 +		}
 +	})
 +}
@@ -73473,11 +73588,11 @@ index e69de29..44163aa 100644
 +		if _, lerr := os.Lstat(stageDir); lerr != nil {
 +			t.Fatalf("pass 1 unexpectedly removed stageName despite budget exhaustion: %v", lerr)
 +		}
-+		// Pass 2 (WITHOUT resetting cursor, budget=32): pops stageName FIRST and reclaims it!
++		// Pass 2 (WITHOUT resetting cursor, budget=32): pops stageName FIRST and reclaims it (3 checks -> rem=29)!
 +		b2 := 32
 +		r2 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &b2)
-+		if r2 != 1 || b2 != 30 {
-+			t.Fatalf("pass 2 cursor-preserving sweep = (removed=%d, remBudget=%d), want (1, 30)", r2, b2)
++		if r2 != 1 || b2 != 29 {
++			t.Fatalf("pass 2 cursor-preserving sweep = (removed=%d, remBudget=%d), want (1, 29)", r2, b2)
 +		}
 +		if _, lerr := os.Lstat(stageDir); !errors.Is(lerr, os.ErrNotExist) {
 +			t.Fatalf("pass 2 failed to remove deferred stageName: err=%v", lerr)
@@ -73682,21 +73797,23 @@ index e69de29..44163aa 100644
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
-index 0000000..fdf1f50
+index 0000000..ce33b38
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_disabled.go
-@@ -0,0 +1,5 @@
+@@ -0,0 +1,7 @@
 +//go:build !preflight_test_roots
 +
 +package preflightreceipt
 +
 +func notifySealBeforeCommit() {}
++
++func observeTopLevelLstat(string) {}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled.go b/sdk/preflightreceipt/seal_hook_enabled.go
 new file mode 100644
-index 0000000..164e818
+index 0000000..21164c6
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled.go
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,54 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -73706,6 +73823,8 @@ index 0000000..164e818
 +var (
 +	beforeSealCommitMu sync.Mutex
 +	beforeSealCommitFn func()
++	topLevelLstatMu    sync.Mutex
++	topLevelLstatFn    func(string)
 +)
 +
 +func setBeforeSealCommitHook(fn func()) func() {
@@ -73728,24 +73847,48 @@ index 0000000..164e818
 +		fn()
 +	}
 +}
++
++func setTopLevelLstatHook(fn func(string)) func() {
++	topLevelLstatMu.Lock()
++	prev := topLevelLstatFn
++	topLevelLstatFn = fn
++	topLevelLstatMu.Unlock()
++	return func() {
++		topLevelLstatMu.Lock()
++		topLevelLstatFn = prev
++		topLevelLstatMu.Unlock()
++	}
++}
++
++func observeTopLevelLstat(name string) {
++	topLevelLstatMu.Lock()
++	fn := topLevelLstatFn
++	topLevelLstatMu.Unlock()
++	if fn != nil {
++		fn(name)
++	}
++}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..2abf65e
+index 0000000..4f3c91f
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,445 @@
+@@ -0,0 +1,713 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
 +
 +import (
 +	"context"
++	"encoding/json"
++	"errors"
 +	"fmt"
 +	"io"
 +	"net/http"
 +	"os"
 +	"path/filepath"
 +	"strings"
++	"sync/atomic"
 +	"testing"
 +	"time"
 +
@@ -74178,4 +74321,269 @@ index 0000000..2abf65e
 +	if !rec.Tainted || rec.Sealed {
 +		t.Fatalf("flushed disk receipt = (tainted=%v, sealed=%v), want (true, false)", rec.Tainted, rec.Sealed)
 +	}
++}
++
++func TestR254ActualTopLevelLstatCountAndOversizedPendingCursor(t *testing.T) {
++	// Sol R217 P2 + Astra R217 P2 #1/#2:
++	// Measure ACTUAL runtime top-level Lstat calls via setTopLevelLstatHook (compiled out of
++	// production binaries) to prove:
++	// 1) 64 dirs with expired dir ModTime + fresh inner receipt -> actual Lstats == 64 (never 128).
++	// 2) 64-entry bucket with 1 expired dir at index 10 -> scans 60 + deletes 1 -> actual Lstats == 64 (never 65).
++	// 3) 32 signed {producer.json, seal.sha256} stage-seal-* orphans -> actual Lstats <= 64 (never 96).
++	// 4) Oversized root drain with 63 fresh dirs + 1 expired dir at position 63 (window tail) ->
++	//    Pass 1 defers tail expired dir with actual Lstats <= 64 and preserves it in
++	//    oversizedRootCursors[root].pending; Pass 2 (WITHOUT resetting cursor) pops it FIRST and reclaims it!
++	ancient := time.Now().Add(-2 * reviewDiskRetention)
++	freshNow := time.Now()
++
++	makeReviewDir := func(t *testing.T, root, name string, dirMod, innerTS time.Time) {
++		t.Helper()
++		dir := filepath.Join(root, name)
++		if err := os.Mkdir(dir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		rr := ReviewReceipt{
++			Schema: ReviewSchema, Launch: name, Session: "44444444-2222-4333-8444-555555550540",
++			Started: innerTS.UnixNano(), Finished: innerTS.UnixNano(), SealedAt: innerTS.UnixNano(),
++			Complete: true, Sealed: true, Requests: 1,
++			Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++			ResponseIDSHAs: []string{sha256Hex("r254-" + name)}, LastResponseID: sha256Hex("r254-" + name), LastOutputSHA256: sha256Hex("ok"),
++		}
++		rawRec, _ := json.Marshal(rr)
++		rawM, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: name, Started: innerTS.UnixNano()})
++		for fn, body := range map[string][]byte{"receipt.json": rawRec, "seal.sha256": []byte(sha256Hex(string(rawRec))), "producer.json": rawM} {
++			p := filepath.Join(dir, fn)
++			if err := os.WriteFile(p, body, 0600); err != nil {
++				t.Fatal(err)
++			}
++			_ = os.Chtimes(p, innerTS, innerTS)
++		}
++		_ = os.Chtimes(dir, dirMod, dirMod)
++	}
++
++	t.Run("64-expired-modtime-fresh-receipt-dirs-exact-64-lstats", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r254-expired-modtime-fresh")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease.Close()
++		names := make([]string, 0, 64)
++		for i := 0; i < 64; i++ {
++			name := fmt.Sprintf("review-e25401%02x-2222-4333-8444-55555555%04x", i, i)
++			names = append(names, name)
++			// Directory ModTime is expired (forces inspectProducerReceiptSubdirWithLstat on every entry),
++			// while inner receipt timestamps are fresh!
++			makeReviewDir(t, root, name, ancient, freshNow)
++		}
++		var lstats atomic.Int32
++		restore := setTopLevelLstatHook(func(string) { lstats.Add(1) })
++		budget := maxReclaimInspectPerCall
++		st := &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)}
++		d, _ := reclaimExpiredBucketEntriesWithBudget(lease.dir, root, names, true, 1, 0, st, &budget)
++		restore()
++		if d != 0 || budget != 0 {
++			t.Fatalf("got (d=%d, rem=%d), want (0, 0)", d, budget)
++		}
++		if got := int(lstats.Load()); got != maxReclaimInspectPerCall {
++			t.Fatalf("actual top-level Lstats = %d, want exactly %d (duplicate Lstat in inspectProducerReceiptSubdir!)", got, maxReclaimInspectPerCall)
++		}
++	})
++
++	t.Run("64-entry-bucket-1-expired-delete-exact-64-lstats", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r254-scan-plus-delete")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		stRoot.Close()
++		names := make([]string, 0, 64)
++		for i := 0; i < 64; i++ {
++			name := fmt.Sprintf("review-e25402%02x-2222-4333-8444-55555555%04x", i, i)
++			names = append(names, name)
++			if i == 10 {
++				makeReviewDir(t, root, name, ancient, ancient)
++			} else {
++				makeReviewDir(t, root, name, freshNow, freshNow)
++			}
++		}
++		var lstats atomic.Int32
++		restore := setTopLevelLstatHook(func(name string) {
++			if name != ".staging" {
++				lstats.Add(1)
++			}
++		})
++		budget := maxReclaimInspectPerCall
++		st := &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)}
++		d, _ := reclaimExpiredBucketEntriesWithBudget(lease.dir, root, names, true, 1, 0, st, &budget)
++		restore()
++		if d != 1 || budget != 0 {
++			t.Fatalf("got (d=%d, rem=%d), want (1, 0)", d, budget)
++		}
++		if got := int(lstats.Load()); got != maxReclaimInspectPerCall {
++			t.Fatalf("actual top-level Lstats across scan+delete = %d, want exactly %d", got, maxReclaimInspectPerCall)
++		}
++	})
++
++	t.Run("32-stage-seal-orphans-actual-lstats-bounded-to-64", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r254-stage-seal-lstats")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		stRoot.Close()
++		key, ok := readStagingKey(lease.dir)
++		if !ok {
++			t.Fatal("readStagingKey failed")
++		}
++		for i := 0; i < 32; i++ {
++			launch := fmt.Sprintf("review-e25403%02x-2222-4333-8444-55555555%04x", i, i)
++			makeReviewDir(t, root, launch, freshNow, freshNow)
++			sealDigest := sha256Hex(fmt.Sprintf("r254-seal-%d", i))
++			stageName := signStagingDirName(key, fmt.Sprintf("stage-seal-%d-2-%016x", i+1, i+0x2540))
++			stageDir := filepath.Join(root, ".staging", stageName)
++			if err := os.Mkdir(stageDir, 0700); err != nil {
++				t.Fatal(err)
++			}
++			rawSM, _ := json.Marshal(stageSealMarker{Schema: stageSealMarkerSchema, Launch: launch, Started: freshNow.UnixNano(), SealSHA256: sealDigest})
++			if err := os.WriteFile(filepath.Join(stageDir, "producer.json"), rawSM, 0600); err != nil {
++				t.Fatal(err)
++			}
++			if err := os.WriteFile(filepath.Join(stageDir, "seal.sha256"), []byte(sealDigest), 0600); err != nil {
++				t.Fatal(err)
++			}
++			_ = os.Chtimes(stageDir, ancient, ancient)
++		}
++		var lstats atomic.Int32
++		restore := setTopLevelLstatHook(func(name string) {
++			if name != ".staging" {
++				lstats.Add(1)
++			}
++		})
++		budget := maxReclaimInspectPerCall
++		removed := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &budget)
++		restore()
++		if removed != 21 || budget != 0 {
++			t.Fatalf("stage-seal sweep = (removed=%d, rem=%d), want (21, 0)", removed, budget)
++		}
++		if got := int(lstats.Load()); got > maxReclaimInspectPerCall {
++			t.Fatalf("actual top-level Lstats during stage-seal sweep = %d, exceeds %d", got, maxReclaimInspectPerCall)
++		}
++	})
++
++	t.Run("oversized-root-cursor-preserves-deferred-tail-expired-dir", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r254-oversized-tail")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		stRoot.Close()
++
++		// Prepare 63 fresh preflight dirs + 1 expired preflight dir deterministically placed at index 63
++		// of the oversized cursor's pending batch.
++		pfAncient := time.Now().Add(-2 * preflightDiskRetention)
++		batch := make([]string, 0, 64)
++		makePreflight := func(idx int, expired bool) string {
++			sess := fmt.Sprintf("preflight-e25404%02x-2222-4333-8444-55555555%04x", idx, idx)
++			dir := filepath.Join(root, sess)
++			if err := os.Mkdir(dir, 0700); err != nil {
++				t.Fatal(err)
++			}
++			ts := freshNow
++			if expired {
++				ts = pfAncient
++			}
++			raw, _ := json.Marshal(Receipt{
++				Schema: Schema, Session: sess, Started: ts.UnixNano(), Finished: ts.UnixNano(),
++				Complete: true, Routes: []string{"claude@api.anthropic.com"},
++			})
++			p := filepath.Join(dir, "receipt.json")
++			if err := os.WriteFile(p, raw, 0600); err != nil {
++				t.Fatal(err)
++			}
++			_ = os.Chtimes(p, ts, ts)
++			_ = os.Chtimes(dir, ts, ts)
++			return sess
++		}
++		for i := 0; i < 63; i++ {
++			batch = append(batch, makePreflight(i, false))
++		}
++		tailExpired := makePreflight(63, true)
++		batch = append(batch, tailExpired)
++
++		rf, err := lease.dir.Open(".")
++		if err != nil {
++			t.Fatal(err)
++		}
++		rfi, err := rf.Stat()
++		_ = rf.Close()
++		if err != nil {
++			t.Fatal(err)
++		}
++		rDev, rIno, hasRID := statDevIno(rfi)
++		oversizedRootSweepMu.Lock()
++		if old := oversizedRootCursors[root]; old != nil && old.dir != nil {
++			_ = old.dir.Close()
++		}
++		oversizedRootCursors[root] = &stagingSweepCursor{
++			pending: batch, dev: rDev, ino: rIno, hasID: hasRID, touched: time.Now(),
++		}
++		oversizedRootSweepMu.Unlock()
++
++		// Pass 1 (budget=64): scans 63 fresh + hits tailExpired on 64th -> defers tailExpired into
++		// oversizedRootCursors[root].pending with actual top-level Lstats == 64 (<= 64).
++		var lstats1 atomic.Int32
++		restore1 := setTopLevelLstatHook(func(name string) {
++			if name != ".staging" {
++				lstats1.Add(1)
++			}
++		})
++		b1 := maxReclaimInspectPerCall
++		r1 := reclaimOversizedRootBatchWithBudget(lease.dir, root, &b1)
++		restore1()
++		if r1 != 0 || b1 != 0 {
++			t.Fatalf("oversized pass 1 = (reclaimed=%d, rem=%d), want (0, 0)", r1, b1)
++		}
++		if got := int(lstats1.Load()); got > maxReclaimInspectPerCall {
++			t.Fatalf("oversized pass 1 actual Lstats = %d, exceeds %d", got, maxReclaimInspectPerCall)
++		}
++		if _, serr := os.Lstat(filepath.Join(root, tailExpired)); serr != nil {
++			t.Fatalf("tailExpired unexpectedly removed in pass 1: %v", serr)
++		}
++
++		// Pass 2 (WITHOUT resetting cursor, budget=64): pops tailExpired FIRST from pending and reclaims it!
++		var lstats2 atomic.Int32
++		restore2 := setTopLevelLstatHook(func(name string) {
++			if name != ".staging" {
++				lstats2.Add(1)
++			}
++		})
++		b2 := maxReclaimInspectPerCall
++		r2 := reclaimOversizedRootBatchWithBudget(lease.dir, root, &b2)
++		restore2()
++		if r2 != 1 {
++			t.Fatalf("oversized pass 2 cursor-preserving reclaim = %d, want 1", r2)
++		}
++		if got := int(lstats2.Load()); got > maxReclaimInspectPerCall {
++			t.Fatalf("oversized pass 2 actual Lstats = %d, exceeds %d", got, maxReclaimInspectPerCall)
++		}
++		if _, serr := os.Lstat(filepath.Join(root, tailExpired)); !errors.Is(serr, os.ErrNotExist) {
++			t.Fatalf("tailExpired still exists after pass 2: %v", serr)
++		}
++	})
 +}
