@@ -13693,10 +13693,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..7f018e9 100644
+index e69de29..12f1ec2 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,24710 @@
+@@ -0,0 +1,24761 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -26171,7 +26171,7 @@ index e69de29..7f018e9 100644
 +		}
 +		_ = rf.Close()
 +	}
-+	lfi, lerr := rootHandle.Lstat(launch)
++	lfi, lerr := lstatTopLevel(rootHandle, launch)
 +	if lerr != nil {
 +		if errors.Is(lerr, os.ErrNotExist) {
 +			return nil, false, nil
@@ -26194,7 +26194,7 @@ index e69de29..7f018e9 100644
 +		ent.taintedPersistedAtomic.Store(true)
 +		return ent, true, nil
 +	}
-+	subRoot, subFI, err := openVerifiedSubdir(rootHandle, launch)
++	subRoot, subFI, err := openVerifiedSubdirWithLstat(rootHandle, launch, lfi)
 +	if err != nil {
 +		if errors.Is(err, os.ErrNotExist) {
 +			return nil, false, nil
@@ -26657,11 +26657,16 @@ index e69de29..7f018e9 100644
 +			evictable := !isUnpersistedTaint && (v.sealed || v.tainted || (v.started > 0 && now.UnixNano()-v.started > int64(MaxReviewDuration)))
 +			v.mu.Unlock()
 +			if !evictable {
-+				if !reclaimingKeys[k] && now.Sub(v.touched) >= reviewDiskRetention {
-+					if sep := strings.IndexByte(k, '\x00'); sep > 0 && sep+1 < len(k) {
-+						candRoot, candLaunch := k[:sep], k[sep+1:]
-+						expiredByRoot[candRoot] = append(expiredByRoot[candRoot], candLaunch)
++				if !reclaimingKeys[k] {
++					if now.Sub(v.touched) >= reviewDiskRetention {
++						if sep := strings.IndexByte(k, '\x00'); sep > 0 && sep+1 < len(k) {
++							candRoot, candLaunch := k[:sep], k[sep+1:]
++							expiredByRoot[candRoot] = append(expiredByRoot[candRoot], candLaunch)
++						}
 +					}
++					// Decouple bounded taint flush retries from the 24h reviewDiskRetention window:
++					// persisting taint to disk does NOT delete any receipt, and allows a recovered
++					// storage volume to flush & evict non-expired tainted entries immediately.
 +					if isUnpersistedTaint {
 +						unpersistedTaint = append(unpersistedTaint, unpersistedTaintCand{
 +							key:     k,
@@ -26722,12 +26727,15 @@ index e69de29..7f018e9 100644
 +			}
 +			slices.Sort(expiredRoots)
 +			const maxUnpersistedFlushBatch = 8
-+			flushReserve := len(unpersistedTaint)
-+			if flushReserve > maxUnpersistedFlushBatch {
++			flushReserve := 0
++			if len(unpersistedTaint) > 0 {
 +				flushReserve = maxUnpersistedFlushBatch
-+			}
-+			if flushReserve >= *inspectBudget {
-+				flushReserve = 0
++				if len(unpersistedTaint)*5 < flushReserve {
++					flushReserve = len(unpersistedTaint) * 5
++				}
++				if flushReserve >= *inspectBudget {
++					flushReserve = 0
++				}
 +			}
 +			startRoot := 0
 +			if len(expiredRoots) > 0 {
@@ -28024,7 +28032,14 @@ index e69de29..7f018e9 100644
 +}
 +
 +func syncSealAncestorsForSubRoot(rootLease *lockedRootLease, subRoot *os.Root, launch, dir, root string, expectDev, expectIno uint64, hasSubID bool) error {
++	return syncSealAncestorsForSubRootWithBudget(rootLease, subRoot, launch, dir, root, expectDev, expectIno, hasSubID, nil)
++}
++
++func syncSealAncestorsForSubRootWithBudget(rootLease *lockedRootLease, subRoot *os.Root, launch, dir, root string, expectDev, expectIno uint64, hasSubID bool, inspectBudget *int) error {
 +	if rootLease == nil || rootLease.dir == nil || rootLease.lock == nil || subRoot == nil {
++		return ErrUnavailable
++	}
++	if inspectBudget != nil && *inspectBudget <= 0 {
 +		return ErrUnavailable
 +	}
 +	if err := syncPinnedDir(subRoot, dir); err != nil {
@@ -28044,7 +28059,13 @@ index e69de29..7f018e9 100644
 +	if err := verifyRootStillBound(rootLease.lock, root); err != nil {
 +		return err
 +	}
-+	curFI, err := rootLease.dir.Lstat(launch)
++	if inspectBudget != nil {
++		if *inspectBudget <= 0 {
++			return ErrUnavailable
++		}
++		*inspectBudget--
++	}
++	curFI, err := lstatTopLevel(rootLease.dir, launch)
 +	if err != nil || !curFI.IsDir() || curFI.Mode()&os.ModeSymlink != 0 || curFI.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(curFI) {
 +		return ErrUnavailable
 +	}
@@ -28243,9 +28264,24 @@ index e69de29..7f018e9 100644
 +	return SealOK, digest
 +}
 +
++// sealVerifyTailReserve reserves the 2 mandatory top-level Lstats performed by
++// verifySealedDiskReceiptInRootWithBudget: (1) openVerifiedSubdir(rootHandle, launch)
++// and (2) syncSealAncestorsForSubRootWithBudget(rootLease.dir, launch).
++const sealVerifyTailReserve = 2
++
 +func verifySealedDiskReceiptInRoot(rootLease *lockedRootLease, dir, root, launch, session, expectedSHA string, expectDirDev, expectDirIno uint64, checkDirID bool, wantPinFD bool, now time.Time) (SealStatus, string, uint64, uint64, bool, *os.File, int64) {
++	return verifySealedDiskReceiptInRootWithBudget(rootLease, dir, root, launch, session, expectedSHA, expectDirDev, expectDirIno, checkDirID, wantPinFD, now, nil)
++}
++
++func verifySealedDiskReceiptInRootWithBudget(rootLease *lockedRootLease, dir, root, launch, session, expectedSHA string, expectDirDev, expectDirIno uint64, checkDirID bool, wantPinFD bool, now time.Time, inspectBudget *int) (SealStatus, string, uint64, uint64, bool, *os.File, int64) {
 +	if rootLease == nil || rootLease.dir == nil || rootLease.lock == nil {
 +		return SealUnavailable, "", 0, 0, false, nil, 0
++	}
++	if inspectBudget != nil {
++		if *inspectBudget <= 0 {
++			return SealUnavailable, "", 0, 0, false, nil, 0
++		}
++		*inspectBudget--
 +	}
 +	rootHandle := rootLease.dir
 +	subRoot, subFI, err := openVerifiedSubdir(rootHandle, launch)
@@ -28284,7 +28320,7 @@ index e69de29..7f018e9 100644
 +	}
 +	// Always confirm launch, root, and pinned root-parent fsyncs plus active root/launch inode binding
 +	// before returning SealOK (never skip fsync via in-memory flags on repeat SealReview calls).
-+	if syncSealAncestorsForSubRoot(rootLease, subRoot, launch, dir, root, subDev, subIno, hasSubID) != nil {
++	if syncSealAncestorsForSubRootWithBudget(rootLease, subRoot, launch, dir, root, subDev, subIno, hasSubID, inspectBudget) != nil {
 +		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	// Never confirm SealOK while wall clock is behind finished_ns or sealed_at_ns (clock rollback),
@@ -29031,7 +29067,9 @@ index e69de29..7f018e9 100644
 +					reclaimedForSeal = true
 +					needFD := wantPinFD && effectivePinnedDirFDBudget() > 0 && pinnedDirFDs.Load() >= int64(effectivePinnedDirFDBudget())
 +					reviewMu.Unlock()
-+					reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, true, needFD, &remInspect)
++					withReservedTailBudget(&remInspect, sealVerifyTailReserve, func(subBudget *int) {
++						reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, true, needFD, subBudget)
++					})
 +					reviewMu.Lock()
 +					goto retrySeal
 +				}
@@ -29054,7 +29092,9 @@ index e69de29..7f018e9 100644
 +			}
 +			if wantPinFD && !reclaimedForSeal && effectivePinnedDirFDBudget() > 0 && pinnedDirFDs.Load() >= int64(effectivePinnedDirFDBudget()) {
 +				reclaimedForSeal = true
-+				reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, false, true, &remInspect)
++				withReservedTailBudget(&remInspect, sealVerifyTailReserve, func(subBudget *int) {
++					reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, false, true, subBudget)
++				})
 +			}
 +
 +			entry.mu.Lock()
@@ -29070,7 +29110,7 @@ index e69de29..7f018e9 100644
 +				entry.mu.Unlock()
 +				return SealUnavailable, ""
 +			}
-+			st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRoot(rootLease, entry.directory, root, launch, session, entry.sealedReceiptSHA, entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID, wantPinFD, now)
++			st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRootWithBudget(rootLease, entry.directory, root, launch, session, entry.sealedReceiptSHA, entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID, wantPinFD, now, &remInspect)
 +			if st != SealOK {
 +				closeBudgetedPinnedDirFD(pinFD)
 +				entry.mu.Unlock()
@@ -29139,7 +29179,11 @@ index e69de29..7f018e9 100644
 +				reclaimedForSeal = true
 +				needFD := effectivePinnedDirFDBudget() > 0 && pinnedDirFDs.Load() >= int64(effectivePinnedDirFDBudget())
 +				reviewMu.Unlock()
-+				reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, true, needFD, &remInspect)
++				// Preserve 7 tail units for first-seal (launch open + up to 2 .staging + pre-commit
++				// launch + stage-seal open + cleanupSealStage + syncSealAncestors) or repeat-seal (2).
++				withReservedTailBudget(&remInspect, 7, func(subBudget *int) {
++					reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, true, needFD, subBudget)
++				})
 +				reviewMu.Lock()
 +				goto retrySeal
 +			}
@@ -29199,7 +29243,7 @@ index e69de29..7f018e9 100644
 +				finishSeal(true)
 +				return SealUnavailable, ""
 +			}
-+			st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRoot(rootLease, entry.directory, root, launch, session, expectedSHA, entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID, entry.boundDirFD == nil, now)
++			st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRootWithBudget(rootLease, entry.directory, root, launch, session, expectedSHA, entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID, entry.boundDirFD == nil, now, &remInspect)
 +			if st != SealOK {
 +				closeBudgetedPinnedDirFD(pinFD)
 +				entry.mu.Unlock()
@@ -29469,9 +29513,11 @@ index e69de29..7f018e9 100644
 +		}
 +		if binding.dirFD == nil && !reclaimedForSeal && effectivePinnedDirFDBudget() > 0 && pinnedDirFDs.Load() >= int64(effectivePinnedDirFDBudget()) {
 +			reclaimedForSeal = true
-+			reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, false, true, &remInspect)
++			withReservedTailBudget(&remInspect, sealVerifyTailReserve, func(subBudget *int) {
++				reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, false, true, subBudget)
++			})
 +		}
-+		st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRoot(rootLease, dir, root, launch, session, binding.receiptSHA, binding.dirDev, binding.dirIno, binding.hasDirID, binding.dirFD == nil, now)
++		st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRootWithBudget(rootLease, dir, root, launch, session, binding.receiptSHA, binding.dirDev, binding.dirIno, binding.hasDirID, binding.dirFD == nil, now, &remInspect)
 +		if st != SealOK {
 +			closeBudgetedPinnedDirFD(pinFD)
 +			return st, ""
@@ -29510,7 +29556,9 @@ index e69de29..7f018e9 100644
 +			reclaimedForSeal = true
 +			needFD := effectivePinnedDirFDBudget() > 0 && pinnedDirFDs.Load() >= int64(effectivePinnedDirFDBudget())
 +			reviewMu.Unlock()
-+			reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, true, needFD, &remInspect)
++			withReservedTailBudget(&remInspect, sealVerifyTailReserve, func(subBudget *int) {
++				reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, true, needFD, subBudget)
++			})
 +			reviewMu.Lock()
 +			goto retrySeal
 +		}
@@ -29528,11 +29576,13 @@ index e69de29..7f018e9 100644
 +	}()
 +	if !reclaimedForSeal && effectivePinnedDirFDBudget() > 0 && pinnedDirFDs.Load() >= int64(effectivePinnedDirFDBudget()) {
 +		reclaimedForSeal = true
-+		reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, false, true, &remInspect)
++		withReservedTailBudget(&remInspect, sealVerifyTailReserve, func(subBudget *int) {
++			reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, false, true, subBudget)
++		})
 +	}
 +
 +	dir := filepath.Join(root, launch)
-+	st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRoot(rootLease, dir, root, launch, session, "", 0, 0, false, true, now)
++	st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRootWithBudget(rootLease, dir, root, launch, session, "", 0, 0, false, true, now, &remInspect)
 +	if st == SealOK {
 +		reviewMu.Lock()
 +		if reviewLedger[key] != nil {
@@ -37340,11 +37390,11 @@ index e69de29..7f018e9 100644
 +	}
 +	if !e.reserved {
 +		// Preserve tail units for persistLocked's own post-reserve top-level Lstats:
-+		// ensureStagingDir(".staging") (1) + pre-commit Lstat(e.launch) (1), plus 2 more if sealing
-+		// (createNamedStagingDir open + cleanupSealStage Lstat).
++		// ensureStagingDir(".staging") (1) + pre-commit Lstat(e.launch) (1), plus 3 more if sealing
++		// (createNamedStagingDir open + cleanupSealStage Lstat + syncSealAncestorsForSubRoot Lstat).
 +		persistTailReserve := 2
 +		if e.sealed {
-+			persistTailReserve = 4
++			persistTailReserve = 5
 +		}
 +		sub, subFI, created, _, _, _, _, rerr := reserveStagedSubdirWithMarkerWithHeld(rootHandle, root, e.launch, true, e.started, inspectBudget, stagingAlreadySwept, heldSnapshot(), persistTailReserve)
 +		if rerr != nil {
@@ -37561,8 +37611,9 @@ index e69de29..7f018e9 100644
 +		// Stage producer.json + seal.pending.json + seal.sha256 together inside a dedicated
 +		// <root>/.staging/stage-seal-<pid>-<seq>-<16hex>/ directory so every staged artifact is
 +		// cryptographically provably producer-owned even on an abrupt crash.
-+		// Reserve 1 extra tail unit for cleanupSealStage's pre-rmdir lstatTopLevel(stagingRoot, sealDirName).
-+		sealDirName, sealStageRoot, releaseSealDir, err := createNamedStagingDirWithOpts(rootHandle, stagingRoot, root, "stage-seal", inspectBudget, heldSnapshot(), 1)
++		// Reserve 2 extra tail units: (1) cleanupSealStage's pre-rmdir lstatTopLevel(stagingRoot, sealDirName)
++		// and (2) syncSealAncestorsForSubRootWithBudget's final lstatTopLevel(rootLease.dir, e.launch).
++		sealDirName, sealStageRoot, releaseSealDir, err := createNamedStagingDirWithOpts(rootHandle, stagingRoot, root, "stage-seal", inspectBudget, heldSnapshot(), 2)
 +		if err != nil {
 +			return fail(false, err)
 +		}
@@ -37780,7 +37831,7 @@ index e69de29..7f018e9 100644
 +		e.hasSealedDirID = hasLaunchID
 +	}
 +	if syncSealAncestors {
-+		if err := syncSealAncestorsForSubRoot(rootLease, launchRoot, e.launch, e.directory, root, launchDev, launchIno, hasLaunchID); err != nil {
++		if err := syncSealAncestorsForSubRootWithBudget(rootLease, launchRoot, e.launch, e.directory, root, launchDev, launchIno, hasLaunchID, inspectBudget); err != nil {
 +			return fail(true, err)
 +		}
 +		if sealed && !verifyReviewDirAllowedEntries(launchRoot, e.launch, e.started, true) {
@@ -38408,10 +38459,10 @@ index e69de29..7f018e9 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..918d522 100644
+index e69de29..96aecb8 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35770 @@
+@@ -0,0 +1,35775 @@
 +package preflightreceipt
 +
 +import (
@@ -39322,8 +39373,7 @@ index e69de29..918d522 100644
 +	sTainted := "019d0000-0000-7000-8000-000000000901"
 +	TaintReview(root, lTainted)
 +
-+	// Storage recovers and the unflushed empty launch dir is absent on disk; entry ages past 2 * ReviewTurnLifetime.
-+	syncDirFn = origSync
++	// While storage is STILL failing and the unflushed launch dir is absent on disk, entry ages past 2 * ReviewTurnLifetime.
 +	_ = os.Remove(filepath.Join(root, lTainted))
 +	if _, statErr := os.Stat(filepath.Join(root, lTainted)); !os.IsNotExist(statErr) {
 +		t.Fatalf("expected zero disk footprint for failed taint persist, got %v", statErr)
@@ -39337,11 +39387,17 @@ index e69de29..918d522 100644
 +	ent.touched = time.Now().Add(-2 * ReviewTurnLifetime)
 +	reviewMu.Unlock()
 +
-+	// Another launch MUST NOT evict the unpersisted tainted entry even after ReviewTurnLifetime.
++	// While storage cannot persist taint, another launch MUST NOT evict the unpersisted tainted entry even after ReviewTurnLifetime.
 +	lOther := "review-9999aaaa-2222-4333-8444-555555555502"
 +	sOther := "019d0000-0000-7000-8000-000000000902"
 +	if _, _, err := BeginReview(context.Background(), root, lOther, sOther, "gpt-6.2-sol"); !errors.Is(err, ErrUnavailable) {
-+		t.Fatalf("expired unpersisted taint was evicted for new launch: err=%v", err)
++		t.Fatalf("unpersisted taint was evicted while storage still failing: err=%v", err)
++	}
++	// Once storage recovers, full-ledger flush persists lTainted to disk before evicting it to admit lOther,
++	// and re-presenting lTainted MUST still fail closed and never become sealable.
++	syncDirFn = origSync
++	if _, _, err := BeginReview(context.Background(), root, lOther, sOther, "gpt-6.2-sol"); err != nil {
++		t.Fatalf("expected recovered storage to flush & evict unpersisted taint for new launch: err=%v", err)
 +	}
 +	// Re-presenting the tainted launch itself MUST still fail closed and never become sealable.
 +	if _, _, err := BeginReview(context.Background(), root, lTainted, sTainted, "gpt-6.2-sol"); !errors.Is(err, ErrUnavailable) {
@@ -48955,17 +49011,17 @@ index e69de29..918d522 100644
 +		return nil
 +	}
 +	TaintReview(root, launch1)
-+	syncDirFn = origSync
-+	_ = os.Remove(stagingDir)
 +
-+	// While launch1 is fresh (<24h), full ledger MUST fail closed (cannot drop unpersisted taint).
++	// While storage outage persists and launch1 is fresh (<24h), full ledger MUST fail closed (cannot drop unpersisted taint).
 +	launch2 := "review-f3030303-2222-4333-8444-555555555502"
 +	if res2, rerr := ReserveReview(root, launch2); !errors.Is(rerr, ErrUnavailable) || res2 != nil {
 +		if res2 != nil {
 +			res2.Release()
 +		}
-+		t.Fatalf("ReserveReview(launch2) while unpersisted taint fresh = (%v, %v), want (nil, ErrUnavailable)", res2, rerr)
++		t.Fatalf("ReserveReview(launch2) while unpersisted taint fresh & storage down = (%v, %v), want (nil, ErrUnavailable)", res2, rerr)
 +	}
++	syncDirFn = origSync
++	_ = os.Remove(stagingDir)
 +
 +	// Age launch1 past 24h retention -> getOrCreateReviewEntry MUST reclaim dir1 from disk,
 +	// free its ledger slot + boundDirFD, and admit launch2 cleanly!
@@ -74257,10 +74313,10 @@ index 0000000..21164c6
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..11e7237
+index 0000000..dea70d5
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,1382 @@
+@@ -0,0 +1,1674 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -75641,5 +75697,297 @@ index 0000000..11e7237
 +		if !recB.Sealed || recB.Tainted {
 +			t.Fatalf("launchB receipt = (sealed=%v, tainted=%v), want (true, false)", recB.Sealed, recB.Tainted)
 +		}
++	})
++}
++
++func TestR258NonExpiredUnpersistedTaintFlushAndDiskOnlySealFDBudget(t *testing.T) {
++	// PR #2280 R221 Sol P1, Sol P2, and Astra P2:
++	// 1) Sol P1: A non-expired entry with tainted=true, taintedPersisted=false, pendingTaint=false
++	//    (fresh ent.touched within 24h reviewDiskRetention) MUST be flushed & evicted by a full-ledger
++	//    ReserveReview as soon as storage recovers, without waiting 24h.
++	// 2) Sol P2: Cold full-staging first seal MUST include syncSealAncestorsForSubRootWithBudget's
++	//    final lstatTopLevel(root, launch) inside the single 64-entry budget (total <= 64, never 65).
++	// 3) Astra P2: Disk-only repeat seal when pinnedDirFDs is exhausted over 64 fresh unreclaimable
++	//    dirs MUST reserve sealVerifyTailReserve=2 before reclaiming so reclaim + open + syncSealAncestors
++	//    total unfiltered top-level Lstats stay strictly <= 64 (never 65/66), and budget==0 fails closed 503.
++	sseOK := "event: response.completed\ndata: " + `{"type":"response.completed","response":{"id":"resp_r258_seal","status":"completed","model":"gpt-6.2-sol","output":[{"type":"message","role":"assistant","phase":"final_answer","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++	ancient := time.Now().Add(-2 * reviewDiskRetention)
++
++	t.Run("non-expired-unpersisted-taint-flushes-and-evicts-on-storage-recovery", func(t *testing.T) {
++		oldMaxStaging := maxStagingEntries
++		oldMaxLedger := maxReviewLedgerEntries
++		oldSyncDirFn := syncDirFn
++		maxStagingEntries = 4
++		defer func() {
++			maxStagingEntries = oldMaxStaging
++			maxReviewLedgerEntries = oldMaxLedger
++			syncDirFn = oldSyncDirFn
++		}()
++
++		root := filepath.Join(t.TempDir(), "r258-nonexpired-taint-flush")
++		launch1 := "review-e2580101-2222-4333-8444-555555550001"
++		session1 := "11111111-2222-4333-8444-555555552581"
++
++		ctx, c, err := BeginReview(context.Background(), root, launch1, session1, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		ctx, e, err := c.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(r *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode: 200,
++				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body:       io.NopCloser(strings.NewReader(sseOK)),
++				TLS:        verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatal(err)
++		}
++		_, _ = io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(c, []byte(sseOK))
++		e.End()
++		c.Complete(true)
++		c.HandlerDone(true)
++
++		cleanRoot, _ := cleanPrivateRoot(root)
++		key := cleanRoot + "\x00" + launch1
++		stagingPath := filepath.Join(root, ".staging")
++		launchDir := filepath.Join(root, launch1)
++		var blockers []string
++
++		fired := false
++		restore := setBeforeSealCommitHook(func() {
++			if !fired {
++				fired = true
++				for i := 0; i < maxStagingEntries; i++ {
++					p := filepath.Join(stagingPath, fmt.Sprintf("block-r258-%d", i))
++					if werr := os.WriteFile(p, []byte("x"), 0600); werr == nil {
++						blockers = append(blockers, p)
++					}
++				}
++				syncDirFn = func(dir string) error {
++					if dir == launchDir {
++						return ErrUnavailable
++					}
++					return nil
++				}
++				TaintExistingReview(root, launch1)
++			}
++		})
++		defer restore()
++
++		st, dig := SealReviewWithDigest(root, launch1, session1)
++		if !fired || st != SealRejected || dig != "" {
++			t.Fatalf("SealReviewWithDigest = (fired=%v, st=%v, dig=%q), want (true, SealRejected, \"\")", fired, st, dig)
++		}
++		waitDeadline := time.Now().Add(2 * time.Second)
++		for {
++			reviewMu.Lock()
++			busy := failurePersistWorkers
++			ent := reviewLedger[key]
++			reviewMu.Unlock()
++			if busy == 0 && ent != nil {
++				break
++			}
++			if time.Now().After(waitDeadline) {
++				t.Fatalf("timed out waiting for failurePersistWorkers")
++			}
++			time.Sleep(5 * time.Millisecond)
++		}
++
++		// Recover storage while keeping ent.touched FRESH (well within 24h reviewDiskRetention)!
++		syncDirFn = oldSyncDirFn
++		for _, p := range blockers {
++			_ = os.Remove(p)
++		}
++		reviewMu.Lock()
++		ent := reviewLedger[key]
++		savedLedger := make(map[string]*reviewEntry, len(reviewLedger))
++		for k, v := range reviewLedger {
++			if k != key {
++				savedLedger[k] = v
++				delete(reviewLedger, k)
++			}
++		}
++		ent.touched = time.Now() // FRESH — NOT expired!
++		maxReviewLedgerEntries = 1
++		reviewMu.Unlock()
++		defer func() {
++			reviewMu.Lock()
++			for k, v := range savedLedger {
++				if _, exists := reviewLedger[k]; !exists {
++					reviewLedger[k] = v
++				}
++			}
++			reviewMu.Unlock()
++		}()
++
++		launch2 := "review-e2580102-2222-4333-8444-555555550002"
++		res2, rerr := ReserveReview(root, launch2)
++		if rerr != nil {
++			t.Fatalf("ReserveReview on full ledger with FRESH unpersisted-taint entry after storage recovery = %v, want nil", rerr)
++		}
++		res2.Release()
++
++		reviewMu.Lock()
++		_, stillInLedger := reviewLedger[key]
++		reviewMu.Unlock()
++		if stillInLedger {
++			t.Fatalf("fresh unpersisted-taint entry stayed pinned in reviewLedger after storage recovery")
++		}
++		rec := readReviewReceiptFile(t, root, launch1)
++		if !rec.Tainted || rec.Sealed {
++			t.Fatalf("flushed disk receipt = (tainted=%v, sealed=%v), want (true, false)", rec.Tainted, rec.Sealed)
++		}
++	})
++
++	t.Run("disk-only-seal-exhausted-fd-budget-unfiltered-lstats-le-64-and-fails-closed", func(t *testing.T) {
++		oldFDBudget := pinnedDirFDBudgetOverride
++		defer func() { pinnedDirFDBudgetOverride = oldFDBudget }()
++
++		root := filepath.Join(t.TempDir(), "r258-disk-only-seal-fd-budget")
++		launchTarget := "review-e2580201-2222-4333-8444-555555550001"
++		sessionTarget := "11111111-2222-4333-8444-555555552582"
++
++		// Create & seal launchTarget cleanly first.
++		res, err := ReserveReview(root, launchTarget)
++		if err != nil {
++			t.Fatal(err)
++		}
++		ctx, col, err := BeginReviewReserved(context.Background(), res, sessionTarget, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		execCtx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatal(err)
++		}
++		cl := httptransport.Decorate(execCtx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode: http.StatusOK, ProtoMajor: 1, ProtoMinor: 1,
++				TransferEncoding: []string{"chunked"}, ContentLength: -1,
++				Header: http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body: io.NopCloser(strings.NewReader(sseOK)), TLS: verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(execCtx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatal(err)
++		}
++		rawResp, _ := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, rawResp)
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++
++		st0, dig0 := SealReviewWithDigest(root, launchTarget, sessionTarget)
++		if st0 != SealOK || !isSHA256Hex(dig0) {
++			t.Fatalf("initial seal = (%v, %q), want (SealOK, sha256)", st0, dig0)
++		}
++
++		// Evict launchTarget from in-memory reviewLedger and sealedBindings (simulating cold restart
++		// where the sealed receipt exists only on disk), and populate 64 fresh unreclaimable dirs.
++		cleanRoot, _ := cleanPrivateRoot(root)
++		key := cleanRoot + "\x00" + launchTarget
++		var fdToClose *os.File
++		reviewMu.Lock()
++		if ent := reviewLedger[key]; ent != nil {
++			fdToClose = ent.boundDirFD
++			ent.boundDirFD = nil
++			delete(reviewLedger, key)
++			syncActiveCancelKeyLocked(key)
++		}
++		if b, ok := sealedBindings[key]; ok {
++			if b.dirFD != nil && b.dirFD != fdToClose {
++				closeBudgetedPinnedDirFD(b.dirFD)
++			}
++			delete(sealedBindings, key)
++		}
++		reviewMu.Unlock()
++		closeBudgetedPinnedDirFD(fdToClose)
++
++		freshNow := time.Now()
++		for i := 0; i < 64; i++ {
++			name := fmt.Sprintf("review-e2580299-2222-4333-8444-55555555%04d", i)
++			d := filepath.Join(root, name)
++			if err := os.Mkdir(d, 0700); err != nil {
++				t.Fatal(err)
++			}
++			_ = os.Chtimes(d, freshNow, freshNow)
++		}
++
++		// Force pinnedDirFDs >= effectivePinnedDirFDBudget() while keeping binding slot budget available,
++		// so SealReviewWithDigest runs disk-only FD reclaim over the 64 fresh dirs AND then calls
++		// verifySealedDiskReceiptInRootWithBudget.
++		curFDs := int(pinnedDirFDs.Load())
++		if curFDs < 1 {
++			// Hold one temporary budgeted FD so effectivePinnedDirFDBudget() == curFDs+1 is positive and saturated.
++			leaseTmp, lerr := acquirePrivateRootLease(root)
++			if lerr != nil {
++				t.Fatal(lerr)
++			}
++			tmpFD, _, _, _, perr := openBudgetedPinnedDirFD(leaseTmp.dir)
++			leaseTmp.Close()
++			if perr != nil {
++				t.Fatal(perr)
++			}
++			defer closeBudgetedPinnedDirFD(tmpFD)
++			curFDs = int(pinnedDirFDs.Load())
++		}
++		// Keep effectivePinnedDirFDBudget() == curFDs (saturated!) with enough binding slots for reserveSealedBindingSlotLocked
++		// by making sealedBindings empty/small? Wait: reserveSealedBindingSlotLocked uses effectivePinnedDirFDBudget() too,
++		// so make maxPinnedDirFDs = curFDs and ensure len(sealedBindings) < curFDs by saturating ONLY pinnedDirFDs!
++		reviewMu.Lock()
++		savedBinds := make(map[string]sealedDirBinding, len(sealedBindings))
++		for k, b := range sealedBindings {
++			savedBinds[k] = b
++			delete(sealedBindings, k)
++		}
++		reviewMu.Unlock()
++		defer func() {
++			reviewMu.Lock()
++			for k, b := range savedBinds {
++				sealedBindings[k] = b
++			}
++			reviewMu.Unlock()
++		}()
++		pinnedDirFDBudgetOverride = curFDs
++
++		var lstats atomic.Int32
++		restore := setTopLevelLstatHook(func(string) { lstats.Add(1) })
++		st1, dig1 := SealReviewWithDigest(root, launchTarget, sessionTarget)
++		restore()
++		if st1 != SealUnavailable || dig1 != "" {
++			t.Fatalf("disk-only seal under saturated pinnedDirFDs = (%v, %q), want (SealUnavailable, \"\")", st1, dig1)
++		}
++		if got := int(lstats.Load()); got > maxReclaimInspectPerCall {
++			t.Fatalf("disk-only seal under exhausted FD budget executed %d unfiltered top-level Lstats, exceeds %d", got, maxReclaimInspectPerCall)
++		}
++
++		// Also prove verifySealedDiskReceiptInRootWithBudget fails closed (503) with 0 Lstats when budget == 0.
++		lease2, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer lease2.Close()
++		var zeroLstats atomic.Int32
++		restoreZero := setTopLevelLstatHook(func(string) { zeroLstats.Add(1) })
++		zeroB := 0
++		stZero, _, _, _, _, pinFDZero, _ := verifySealedDiskReceiptInRootWithBudget(lease2, filepath.Join(root, launchTarget), root, launchTarget, sessionTarget, "", 0, 0, false, false, time.Now(), &zeroB)
++		restoreZero()
++		closeBudgetedPinnedDirFD(pinFDZero)
++		if stZero != SealUnavailable || zeroLstats.Load() != 0 {
++			t.Fatalf("verifySealedDiskReceiptInRootWithBudget(budget=0) = (st=%v, lstats=%d), want (SealUnavailable, 0)", stZero, zeroLstats.Load())
++		}
++		_ = ancient
 +	})
 +}
