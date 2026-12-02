@@ -86,6 +86,33 @@ def test_nonblocking_findings_take_fast_path(lane, env):
     assert sorted(_launches(lane)) == sorted(review.MODELS)
 
 
+def test_reuse_accepts_jsonl_message_with_unicode_separators(lane, env):
+    model = review.MODELS[0]
+    scenario = "行分隔\u2028段分隔\u2029仍是同一条发现"
+    _modes(lane, **{model: "PASS:raw-json"})
+    _put(lane, f"fake-findings-{model}", json.dumps([_finding("细节", scenario=scenario)]))
+    first = lane.review_pr(1810)
+    assert first["publication"]["state"] == "success"
+    assert [r["verdict"] for r in first["reviews"]] == ["PASS", "PASS"]
+
+    target = review.ReviewTarget(**first["target"])
+    worker = _run_folder(lane, first) / model
+    launch, receipt = (review._read(worker / name) for name in ("launch.json", "receipt.json"))
+    messages = [event["item"]["text"] for line in (worker / "events.jsonl").read_bytes().split(b"\n") if line
+                if (event := json.loads(line)).get("item", {}).get("type") == "agent_message"]
+    assert len(messages) == 1 and scenario in messages[0]
+    assert review.validate_review(target, launch, receipt, worker, lane.source).verdict == "PASS"
+
+    _advance_main(lane, env)
+    [source] = lane.status(1810)
+    assert lane._reviewer_blocked(source) is False
+    result = lane.review_pr(1810)
+    assert result["target"]["head_sha"] != first["target"]["head_sha"]
+    assert result["publication"]["state"] == "success"
+    assert result["reused_from"]["run_id"] == first["run_id"]
+    assert sorted(_launches(lane)) == sorted(review.MODELS)
+
+
 @pytest.mark.parametrize(("reused", "fault"), [
     (False, "双终态"), (False, "缺 success"), (False, "pending"),
     (False, "reconciled_not_applied"), (False, "损坏 JSON"), (False, "effects 链接"),
@@ -608,17 +635,25 @@ def test_empty_launch_record_recovers_exited_worker_from_process(lane, monkeypat
         )
 
 
-def test_synthesized_receipt_stays_bound_after_interrupt_and_pid_reuse(lane, monkeypatch):
+@pytest.mark.parametrize("dispatch_record", ["process.json", "supervisor.json"])
+def test_synthesized_receipt_stays_bound_after_interrupt_and_pid_reuse(lane, monkeypatch, dispatch_record):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     slot = review.MODELS[0]
     assert lane.run_review(target, slot, folder).verdict == "PASS"
     worker = folder / slot
+    launch = review._read(worker / "launch.json")
+    process = review._read(worker / "process.json")
+    pid = process["pid"]
     (worker / "launch.json").unlink()
-    (worker / "supervisor.json").unlink(missing_ok=True)
+    if dispatch_record == "supervisor.json":
+        supervisor = {key: launch[key] for key in (*review._TARGET_RECEIPT_FIELDS, "launch_id", "model")}
+        review._save(worker / dispatch_record, {**supervisor, "process_pid": pid})
+        (worker / "process.json").unlink()
+    else:
+        (worker / "supervisor.json").unlink(missing_ok=True)
     path = worker / "receipt.json"
     path.unlink()
-    process = review._read(worker / "process.json")
     launches = _launches(lane)
     monkeypatch.setattr(review, "_ps_rows", lambda: [])
     save = review._save
@@ -639,7 +674,6 @@ def test_synthesized_receipt_stays_bound_after_interrupt_and_pid_reuse(lane, mon
     )
     assert all(receipt[k] == getattr(target, k) for k in review._TARGET_RECEIPT_FIELDS)
 
-    pid = process["pid"]
     monkeypatch.setattr(review, "_ps_rows", lambda: [(pid, pid, "S", "复用了 PID 的无关进程")])
     assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) == receipt
     result = lane.review_pr(1810)
@@ -647,6 +681,38 @@ def test_synthesized_receipt_stays_bound_after_interrupt_and_pid_reuse(lane, mon
     assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
     assert lane.gateway.sent == ["pending", "error"] and _launches(lane) == launches
     assert review._read(path) == receipt
+
+
+@pytest.mark.parametrize("missing", ["base_sha", "merge_base_sha", "controller_code_head"])
+def test_incomplete_supervisor_cannot_settle_or_bind_receipt(lane, monkeypatch, missing):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    slot = review.MODELS[0]
+    assert lane.run_review(target, slot, folder).verdict == "PASS"
+    worker = folder / slot
+    path = worker / "receipt.json"
+    original = review._read(path)
+    launch = review._read(worker / "launch.json")
+    supervisor = {key: launch[key] for key in (*review._TARGET_RECEIPT_FIELDS, "launch_id", "model")}
+    del supervisor[missing]
+    pid = review._read(worker / "process.json")["pid"]
+    review._save(worker / "supervisor.json", {**supervisor, "process_pid": pid})
+    (worker / "launch.json").unlink()
+    (worker / "process.json").unlink()
+    path.unlink()
+    launches = _launches(lane)
+    monkeypatch.setattr(review, "_ps_rows", lambda: [])
+
+    with pytest.raises(EffectPending, match="监督进程未见终态"):
+        lane.review_pr(1810)
+    assert not path.exists()
+
+    review._save(path, original)
+    assert review._read_terminal_receipt(worker, target) is None
+    with pytest.raises(EffectPending, match="监督进程未见终态"):
+        lane.review_pr(1810)
+    assert review._read(path) == original and not (folder / "outcome.json").exists()
+    assert lane.gateway.sent == ["pending"] and _launches(lane) == launches
 
 
 @pytest.mark.parametrize("field", ["launch_id", "model", "run_id", "pr_number", "head_sha",
@@ -716,7 +782,7 @@ def test_verifier_adopts_only_bound_supervisor_pid(lane, monkeypatch, variant):
 
     launch = review._read(worker / "launch.json")
     pid = review._read(worker / "process.json")["pid"]
-    supervisor = {k: launch[k] for k in ("run_id", "pr_number", "head_sha", "launch_id", "model")}
+    supervisor = {k: launch[k] for k in (*review._TARGET_RECEIPT_FIELDS, "launch_id", "model")}
     supervisor["process_pid"] = pid
     (worker / "process.json").unlink()
     (worker / "receipt.json").unlink()
@@ -757,7 +823,7 @@ def test_verifier_adopts_only_bound_supervisor_pid(lane, monkeypatch, variant):
         receipt = review._read(worker / "receipt.json")
         assert receipt["failure_reason"] == "SupervisorExitedWithoutReceipt"
         assert receipt["status"] == "failed" and receipt["container_closed"] is False
-        assert all(receipt[k] == launch[k] for k in ("run_id", "pr_number", "head_sha", "launch_id", "model"))
+        assert all(receipt[k] == launch[k] for k in (*review._TARGET_RECEIPT_FIELDS, "launch_id", "model"))
         assert lane.gateway.sent == ["pending", "error"]
     assert _launches(lane) == launched
 
@@ -1157,6 +1223,7 @@ def test_resume_waits_for_distinct_node_supervisor_after_launcher_exits(lane, mo
 
 @pytest.mark.parametrize("fault", [
     "launch_id", "pr_number", "unbound", "container_closed", "live-supervisor-pid", "launch 仅有冲突 ID", "launch 仅有冲突模型",
+    "process 与 supervisor 派发身份冲突",
 ])
 def test_checkout_requires_bound_receipt_closed_container_and_inactive_supervisor(lane, monkeypatch, fault):
     slot = review.MODELS[0]
@@ -1176,11 +1243,17 @@ def test_checkout_requires_bound_receipt_closed_container_and_inactive_superviso
         (worker / "process.json").write_text("{")
         review._save(worker / "supervisor.json", {**receipt, "process_pid": 4321})
         rows.append((4321, 4321, "S", "监督替身"))
+    elif fault == "process 与 supervisor 派发身份冲突":
+        review._save(worker / "process.json", {"pid": 4320, "launch_id": receipt["launch_id"]})
+        review._save(worker / "supervisor.json", {**receipt, "process_pid": 4321, "launch_id": "previous-launch"})
+        rows.append((4321, 4320, "S", "node"))
+        assert receipt["container_closed"] is True
+        assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) == receipt
     elif fault in ("launch 仅有冲突 ID", "launch 仅有冲突模型"):
         conflict = {"launch_id": "previous-launch"} if fault == "launch 仅有冲突 ID" else {"model": review.MODELS[1]}
         review._save(worker / "launch.json", conflict)
         assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is None
-        assert review._recorded_supervisor_pids(worker, target, conflict) == ((), None)
+        assert review._recorded_supervisor_pids(worker, target, conflict) == (None, None)
     else:
         receipt[fault] = {"launch_id": "previous-launch", "pr_number": target.pr_number + 1,
                           "container_closed": 1}[fault]

@@ -133,6 +133,9 @@ def _sent_terminal_states(folder: Path) -> list[str]:
 
 
 def _verifier_is_independent() -> bool:
+    # 与 MODELS 发现者同口径：MODEL_FAMILY 只校验配置和派发请求的模型家族。
+    # external-review-worker.mts 回执不记录上游路由；启用前由部署验收和独立路由预检
+    # 核实宿主受信的 CLIProxyLocal 映射将 grok-4.7 请求送往与发现者不同的上游家族（#2280）。
     family = MODEL_FAMILY.get(VERIFIER_MODEL)
     return family is not None and family not in {MODEL_FAMILY.get(model) for model in MODELS}
 
@@ -476,8 +479,8 @@ def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispat
 
 
 def _recorded_supervisor_pids(worker: Path, target: ReviewTarget,
-                              launch: dict | None) -> tuple[tuple[int, ...], dict | None]:
-    """返回已绑定的启动器和监督进程 PID，以及补记回执所需的派发身份。"""
+                              launch: dict | None) -> tuple[tuple[int, ...] | None, dict | None]:
+    """返回已绑定 PID 和补记回执所需的派发身份。PID 为 None 表示身份冲突，空元组表示没有已绑定 PID。"""
     launch = launch or {}
     process = _read_worker_record(worker / "process.json") or {}
     supervisor = _read_worker_record(worker / "supervisor.json") or {}
@@ -486,10 +489,10 @@ def _recorded_supervisor_pids(worker: Path, target: ReviewTarget,
     if any(_valid_id(record.get("model")) not in (None, model)
            or any(key in record and record[key] != getattr(target, key) for key in _TARGET_RECEIPT_FIELDS)
            for record in records):
-        return (), None
+        return None, None
     launch_lid, process_lid, supervisor_lid = (_valid_id(record.get("launch_id")) for record in records)
     if len({lid for lid in (launch_lid, process_lid, supervisor_lid) if lid is not None}) > 1:
-        return (), None
+        return None, None
     pid, supervisor_pid = process.get("pid"), supervisor.get("process_pid")
     bound_pids: list[int] = []
     binding_extra = None
@@ -498,7 +501,7 @@ def _recorded_supervisor_pids(worker: Path, target: ReviewTarget,
         binding_extra = {"launch_id": process_lid, "model": model}
     if (type(supervisor_pid) is int and supervisor_pid > 0
             and supervisor_lid is not None and supervisor.get("model") == model
-            and all(key in supervisor for key in ("run_id", "pr_number", "head_sha"))):
+            and _receipt_matches_target(supervisor, target)):
         bound_pids.append(supervisor_pid)
         binding_extra = {"launch_id": supervisor_lid, "model": model}
     return tuple(dict.fromkeys(bound_pids)), binding_extra
@@ -780,6 +783,10 @@ def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
                                  diff.decode(errors="replace"))
 
 
+def _jsonl_lines(raw: bytes) -> list[str]:
+    return [line for line in io.StringIO(raw.decode(), newline=None) if line.strip()]
+
+
 def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: Path, source: Path, *,
                     role: ReviewRole = "finder") -> ReviewOutcome:
     model = VERIFIER_MODEL if role == "verifier" else ""
@@ -831,7 +838,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
             first = json.loads(stream.readline())
         if first.get("type") != "session_meta" or first.get("payload", {}).get("id") != session:
             return failed("session 日志与 stdout 身份不符")
-        events = [json.loads(line) for line in io.StringIO(events_raw.decode(), newline=None) if line.strip()]
+        events = [json.loads(line) for line in _jsonl_lines(events_raw)]
         turn_completed = False
         final_text = None
         patch_read = False
@@ -1257,10 +1264,10 @@ class ExternalReview:
                     return True
                 if (worker / "events.jsonl").exists():
                     with _open_evidence_directory(worker) as directory:
-                        events = _read_evidence_file(directory, "events.jsonl").decode()
+                        events = _read_evidence_file(directory, "events.jsonl")
                     final = None  # 只看最终消息；中间说明里提到 BLOCK 不算
-                    for line in events.splitlines():
-                        event = json.loads(line) if line.strip() else {}
+                    for line in _jsonl_lines(events):
+                        event = json.loads(line)
                         item = event.get("item") or {}
                         if event.get("type") == "item.completed" and item.get("type") == "agent_message":
                             final = str(item.get("text", ""))
@@ -1412,7 +1419,7 @@ class ExternalReview:
         launch = _read_worker_record(worker / "launch.json")
         pids, _ = _recorded_supervisor_pids(worker, target, launch)
         rows = _ps_rows()
-        active = supervisor_alive(worker, rows) or any(
+        active = pids is None or supervisor_alive(worker, rows) or any(
             not state.startswith("Z") and (str(checkout) in command or process in pids)
             for process, _, state, command in rows)
         if active or (not preparing and (receipt is None or receipt.get("container_closed") is not True)):

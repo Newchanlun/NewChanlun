@@ -54,7 +54,9 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 ## Slice 3A：只阻断核实成立的重要发现
 
-两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节` 和 `原本就有`。没有重要发现则直接 `PASS`；有则合并去重，交给异家族 `grok-4.7` 核实，至少一条成立才 `BLOCK`。裁决要求各工蜂的 `container_id`、`session_id` 分别存在且互不相同。容器 ID 比较忽略大小写；一个 ID 是另一个 ID 的前缀时，按同一容器处理。发现者或核实器违反独立性要求时，整轮记 `FAILED` 并发布 `error`。只有未派核实器的双 PASS 才可沿用。沿用前从原回执重算双 PASS，复核容器和 session 的独立性，并核对原始证据与 `worker_digests` 一致。策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
+两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节` 和 `原本就有`。没有重要发现则直接 `PASS`；有则合并去重，交给 `grok-4.7` 核实，至少一条成立才 `BLOCK`。裁决要求各工蜂的 `container_id`、`session_id` 分别存在且互不相同。容器 ID 比较忽略大小写；一个 ID 是另一个 ID 的前缀时，按同一容器处理。发现者或核实器违反独立性要求时，整轮记 `FAILED` 并发布 `error`。只有未派核实器的双 PASS 才可沿用。沿用前从原回执重算双 PASS，复核容器和 session 的独立性，并核对原始证据与 `worker_digests` 一致。策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
+
+控制器按 `domain.MODEL_FAMILY` 比较配置中请求派发的 `grok-4.7` 与两位 `MODELS` 发现者的模型家族。`external-review-worker.mts` 回执不记录代理的实际路由。本机 CLIProxyLocal 的上游路由映射属宿主受信边界，由部署验收和独立路由预检核实。
 
 发现者和核实器共用 #1968 的 `reads_candidate_patch`。工蜂须成功执行指向冻结候选的只读 `git diff` 或 `git show`，且日志中须有真实补丁行。取证门拦截零调用编造与外部 diff 或 textconv 伪造，不从自然语言发现静态判断单条发现涉及的文件是否已读。执行层的专用补丁读取工具见 #1971。核实器在独立只读容器和冻结 checkout 内，按提示词先读全量 diff，再逐条核对源码，遇截断按文件补读。宿主在只载入冻结 head 常规 `.gitattributes` 的干净临时工作树中取对照补丁，不改源仓，兼容 Git 2.39.5。源仓对象库路径按 Git 的 C 风格加引号，路径里的冒号不会被当成目录分隔符。
 
@@ -78,7 +80,8 @@ FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍
 
 部署 owner 须完成当前 head 的真实验收：
 
-- 两位发现者真实运行；用有重要发现的受控 PR 验证 Grok 条件派发。各 worker 的 session 互异，并保存事件与 `turn.completed`。
+- 通过独立路由预检 `review_preflight.py` 核实本机 CLIProxyLocal 将 `grok-4.7` 请求实际送到与两位发现者均不同的上游家族（见 [#2280](https://github.com/Newchanlun/NewChanlun/pull/2280)）。
+- 实际运行两位发现者，用有重要发现的受控 PR 验证 `grok-4.7` 的条件派发。确认各工蜂的 session 互异，并保存事件与 `turn.completed`。
 - 实际容器镜像 Id、挂载、env 符合合同；源码和 Git 写入拒绝，非秘密宿主 canary 读取和宿主状态目录写入拒绝。
 - 一个非执行器拥有的 PR 走通双 PASS、同 head 的 App success 和读回。
 - 在隔离临时分支验证普通用户同名 success 不能满足 App 来源绑定，App 正控及新 head 负控成立。
@@ -151,9 +154,9 @@ HOST 切换步骤：
 
 等待、最终校验和 checkout 回收都核对回执与冻结目标的六个字段：`run_id`、`pr_number`、`head_sha`、`base_sha`、`merge_base_sha`、`controller_code_head`。终态回执须是属主和权限符合要求的常规 JSON 对象，`status` 为 `completed`、`failed` 或 `cancelled`，`launch_id` 为非空字符串，且 `model` 对应该槽位。最终校验还要求 `launch.json` 的 `launch_id` 和 `model` 都是非空字符串，并与回执一致。
 
-等待或回收 checkout 时，优先用 `launch.json` 绑定终态回执。派发身份字段缺失或无效时（例如内容为 `{}`），控制器改用 `process.json` 的非空 `launch_id` 或匹配槽位和冻结目标的 `supervisor.json`。回退时也检查这些记录之间的冲突。若 `launch.json` 中非空的派发身份与回执冲突，则直接拒绝回执。没有记录能绑定派发时，只有未见活动监督才接受原回执来结束等待，不凭该回执回收 checkout。缺少有效的 `launch.json` 仍记 `FAILED`，原回执保留。
+等待或回收 checkout 时，优先用 `launch.json` 绑定终态回执。若 `launch.json` 中非空的派发身份与回执冲突，控制器拒绝回执。派发身份字段缺失或无效时（例如内容为 `{}`），控制器改用 `process.json` 的非空 `launch_id` 或 `supervisor.json`。要用 `supervisor.json`，其 `launch_id` 必须匹配回执，`model` 必须匹配槽位，且以下六个冻结目标字段必须全部匹配：`run_id`、`pr_number`、`head_sha`、`base_sha`、`merge_base_sha`、`controller_code_head`。没有记录能绑定派发且未见活动监督时，控制器可用原回执结束等待，但不凭该回执回收 checkout。缺少有效的 `launch.json` 仍记 `FAILED`，原回执保留。
 
-控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中绑定 run、PR、head 和槽位的 Node 监督进程 PID。两者可以不同。没有有效终态回执时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。任一已绑定 PID 仍在运行时，控制器保留 checkout。身份冲突或无法确认退出时，转人工对账，不补记回执、不发布 `error`。
+控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中的 Node 监督进程 PID。两者可以不同；Node PID 也须绑定同一槽位和全部六个冻结目标字段。没有有效终态回执时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。身份冲突或无法确认退出时，转人工对账，不补记回执、不发布 `error`。
 
 确认退出且 `receipt.json` 不存在时，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。补记回执保存冻结目标、槽位 `model` 及已核对的 `launch_id`，下次续跑可识别该终态，即使原 PID 已被复用。回执或审阅日志的 JSON 嵌套过深时，控制器按无效证据处理。确认监督退出后，保留坏回执，整轮记 `FAILED` 并发布 `error`。
 
@@ -202,7 +205,7 @@ HOST 切换步骤：
 
 监督在等待容器创建期间收到 SIGTERM 或 SIGINT 时，创建返回后立即关闭容器并记录 `cancelled`，不执行容器命令或启动模型；模型启动前也会再次检查取消。创建结果不明时保留 `container_closed: false`。
 
-派发后，只有终态回执绑定本次派发、`container_closed` 为 `true` 且没有活动进程，宿主才回收本 run 创建的 checkout。任一条件不满足时，宿主保留 checkout，在 `checkout-cleanup.json` 记为 `retained`，原因是 `activity_or_container_unknown`。证据目录不动。同键重跑会再次尝试安全回收。旧版本没有 prepare intent 的 checkout 不自动回收。
+派发后，只有终态回执绑定本次派发、`container_closed` 为 `true`、派发身份无冲突且未见活动进程，宿主才回收本 run 创建的 checkout。即使 `launch.json` 和终态回执一致，`process.json` 或 `supervisor.json` 的派发身份冲突仍会阻止回收。任一条件不满足时，宿主保留 checkout，在 `checkout-cleanup.json` 记为 `retained`，原因是 `activity_or_container_unknown`。证据目录不动。同键重跑会再次尝试安全回收。旧版本没有 prepare intent 的 checkout 不自动回收。
 
 源码和 Git 全只读进容器，但不直接挂宿主 checkout（#1986）。Colima 经 virtiofs 共享宿主目录，VM 会为容器读过的每个文件一直开着宿主句柄：容器删了、宿主删了 checkout 也不关，在容器里删也不关，空间只有重启 VM 才还（实测每轮约 1.3–2.6 GiB）。所以监督每次 launch 建一个 Docker 命名卷 `newchanlun-external-review-<launch_id>`，用 `docker cp` 把 checkout（含 `.git`）经 Docker API 灌进卷，把属主改成容器用户，再把这一个卷只读挂到 `/review`。容器 inspect 必须恰有这一个只读卷挂载。卷的 head、分支和 `git status` 在另起的一次性容器里读（`--network none`、卷 `:ro`、`/bin/sh`、`/usr/bin/env -i`、`/usr/bin/git` 全用绝对路径），不在审查员容器里读：审查员容器的 PATH 前几段可被审查员写入，在那里取的 `after` 可以伪造。建审查容器前先读一次，与宿主 checkout 的快照一致才继续；模型结束后再读一次作 `after`。
 

@@ -87,7 +87,7 @@ if not verifier and flag == "quote-block":
     output["summary"] += "\n未发现会导致 VERDICT: BLOCK 的问题"
     output["validation"] = ["检查过 VERDICT: BLOCK 的触发条件"]
 fence = (runs / "fake-fence").read_text().strip() if (runs / "fake-fence").exists() else ""
-text = json.dumps(output)
+text = json.dumps(output, ensure_ascii=flag != "raw-json")
 if fence == "nonstring":  # agent_message.text 不是字符串（结构化内容）
     text = output  # type: ignore[assignment]
 elif fence:  # whole：整段一个围栏；prose：围栏前有说明文字
