@@ -13693,10 +13693,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..9699820 100644
+index e69de29..56ed55c 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,24109 @@
+@@ -0,0 +1,24168 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -32666,6 +32666,10 @@ index e69de29..9699820 100644
 +}
 +
 +func inspectOrphanStageSealDir(rootHandle, subRoot *os.Root) (map[string]verifiedLeafChild, bool, bool, []os.DirEntry, bool) {
++	return inspectOrphanStageSealDirWithBudget(rootHandle, subRoot, nil)
++}
++
++func inspectOrphanStageSealDirWithBudget(rootHandle, subRoot *os.Root, inspectBudget *int) (map[string]verifiedLeafChild, bool, bool, []os.DirEntry, bool) {
 +	children, truncated, err := readDirCapped(subRoot, maxProducerLeafFiles)
 +	if err != nil || truncated {
 +		return nil, false, false, nil, false
@@ -32756,41 +32760,55 @@ index e69de29..9699820 100644
 +			if sealDigest == expectedSealSHA {
 +				if rootHandle == nil {
 +					matched = true
-+				} else if lSub, _, lerr := openVerifiedSubdir(rootHandle, launch); lerr == nil {
-+					for _, target := range []string{"seal.pending.json", "receipt.json"} {
-+						if raw, _, _, _, ok := readPrivateRegularFileInSubdir(lSub, target, maxReviewReceiptBytes); ok && sha256Hex(string(raw)) == sealDigest {
-+							matched = true
-+							break
++				} else {
++					if inspectBudget != nil {
++						if *inspectBudget <= 0 {
++							return nil, false, false, nil, false
 +						}
++						*inspectBudget--
 +					}
-+					if !matched {
-+						// If seal.pending.json is absent from launchDir (e.g. rolled back after an aborted
-+						// seal attempt, or superseded by a subsequent seal retry with a newer sealed_at) and
-+						// launchDir is a verified directory matching (launch, markerStarted) with either no
-+						// receipt.json or a valid producer receipt.json for that same (launch, markerStarted),
-+						// this HMAC-signed stage-seal-* whose seal.sha256 == stageSealMarker.seal_sha256 is
-+						// self-evidently an orphan from that aborted seal attempt and safely reclaimable.
-+						if _, pendErr := lSub.Lstat("seal.pending.json"); errors.Is(pendErr, os.ErrNotExist) {
-+							if mStarted, okM := readVerifiedProducerMarkerInSubdir(lSub, launch); okM && mStarted == markerStarted {
-+								if _, recStatErr := lSub.Lstat("receipt.json"); errors.Is(recStatErr, os.ErrNotExist) {
-+									matched = true
-+								} else if rawRec, _, _, _, okRec := readPrivateRegularFileInSubdir(lSub, "receipt.json", maxReviewReceiptBytes); okRec {
-+									var lr ReviewReceipt
-+									if decodeExactReceiptJSON(rawRec, reviewReceiptJSONKeys, &lr) == nil && isValidProducerReviewReceipt(lr, launch) && lr.Started == markerStarted {
++					if lSub, _, lerr := openVerifiedSubdir(rootHandle, launch); lerr == nil {
++						for _, target := range []string{"seal.pending.json", "receipt.json"} {
++							if raw, _, _, _, ok := readPrivateRegularFileInSubdir(lSub, target, maxReviewReceiptBytes); ok && sha256Hex(string(raw)) == sealDigest {
++								matched = true
++								break
++							}
++						}
++						if !matched {
++							// If seal.pending.json is absent from launchDir (e.g. rolled back after an aborted
++							// seal attempt, or superseded by a subsequent seal retry with a newer sealed_at) and
++							// launchDir is a verified directory matching (launch, markerStarted) with either no
++							// receipt.json or a valid producer receipt.json for that same (launch, markerStarted),
++							// this HMAC-signed stage-seal-* whose seal.sha256 == stageSealMarker.seal_sha256 is
++							// self-evidently an orphan from that aborted seal attempt and safely reclaimable.
++							if _, pendErr := lSub.Lstat("seal.pending.json"); errors.Is(pendErr, os.ErrNotExist) {
++								if mStarted, okM := readVerifiedProducerMarkerInSubdir(lSub, launch); okM && mStarted == markerStarted {
++									if _, recStatErr := lSub.Lstat("receipt.json"); errors.Is(recStatErr, os.ErrNotExist) {
 +										matched = true
++									} else if rawRec, _, _, _, okRec := readPrivateRegularFileInSubdir(lSub, "receipt.json", maxReviewReceiptBytes); okRec {
++										var lr ReviewReceipt
++										if decodeExactReceiptJSON(rawRec, reviewReceiptJSONKeys, &lr) == nil && isValidProducerReviewReceipt(lr, launch) && lr.Started == markerStarted {
++											matched = true
++										}
 +									}
 +								}
 +							}
 +						}
++						_ = lSub.Close()
++					} else if errors.Is(lerr, os.ErrNotExist) {
++						// Launch dir was already expired/reclaimed after seal.pending.json moved out;
++						// seal.sha256 matches stage-seal's own producer.json seal_sha256 independently.
++						matched = true
 +					}
-+					_ = lSub.Close()
-+				} else if errors.Is(lerr, os.ErrNotExist) {
-+					// Launch dir was already expired/reclaimed after seal.pending.json moved out;
-+					// seal.sha256 matches stage-seal's own producer.json seal_sha256 independently.
-+					matched = true
 +				}
 +			}
 +		} else if rootHandle != nil {
++			if inspectBudget != nil {
++				if *inspectBudget <= 0 {
++					return nil, false, false, nil, false
++				}
++				*inspectBudget--
++			}
 +			if lSub, _, lerr := openVerifiedSubdir(rootHandle, launch); lerr == nil {
 +				for _, target := range []string{"seal.pending.json", "receipt.json"} {
 +					if raw, _, _, _, ok := readPrivateRegularFileInSubdir(lSub, target, maxReviewReceiptBytes); ok && sha256Hex(string(raw)) == sealDigest {
@@ -32809,10 +32827,14 @@ index e69de29..9699820 100644
 +}
 +
 +func cleanOrphanStageSealDir(root string, rootHandle, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool) bool {
++	return cleanOrphanStageSealDirWithBudget(root, rootHandle, stagingRoot, name, subRoot, subDev, subIno, hasSubID, signedOwner, nil)
++}
++
++func cleanOrphanStageSealDirWithBudget(root string, rootHandle, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool, inspectBudget *int) bool {
 +	if !signedOwner {
 +		return false
 +	}
-+	verified, partial, empty, children, ok := inspectOrphanStageSealDir(rootHandle, subRoot)
++	verified, partial, empty, children, ok := inspectOrphanStageSealDirWithBudget(rootHandle, subRoot, inspectBudget)
 +	if !ok {
 +		return false
 +	}
@@ -33304,6 +33326,7 @@ index e69de29..9699820 100644
 +
 +type stagingSweepCursor struct {
 +	dir     *os.File
++	pending []string
 +	dev     uint64
 +	ino     uint64
 +	hasID   bool
@@ -33364,25 +33387,44 @@ index e69de29..9699820 100644
 +	stagingSweepMu.Unlock()
 +
 +	var df *os.File
-+	if cur != nil && cur.dir != nil {
++	var names []string
++	var tailPending []string
++	if cur != nil {
 +		if !hasStagingID || !cur.hasID || (cur.dev == stagingDev && cur.ino == stagingIno) {
 +			df = cur.dir
-+		} else {
++			if len(cur.pending) > 0 {
++				if len(cur.pending) > budget {
++					names = cur.pending[:budget]
++					tailPending = append([]string(nil), cur.pending[budget:]...)
++				} else {
++					names = cur.pending
++				}
++			}
++		} else if cur.dir != nil {
 +			_ = cur.dir.Close()
 +		}
 +	}
-+	if df == nil {
-+		opened, err := stagingRoot.Open(".")
-+		if err != nil {
-+			return 0
++	if len(names) == 0 {
++		if df == nil {
++			opened, err := stagingRoot.Open(".")
++			if err != nil {
++				return 0
++			}
++			df = opened
 +		}
-+		df = opened
++		// Bound directory enumeration itself via Readdirnames(budget) so a large crash backlog in
++		// .staging never allocates or sorts the full directory on startup or quota-reclaim paths.
++		readNames, readErr := df.Readdirnames(budget)
++		names = readNames
++		if readErr != nil || len(readNames) < budget {
++			_ = df.Close()
++			df = nil
++		}
 +	}
-+	// Bound directory enumeration itself via Readdirnames(budget) so a large crash backlog in
-+	// .staging never allocates or sorts the full directory on startup or quota-reclaim paths.
-+	names, readErr := df.Readdirnames(budget)
-+	keepCursor := readErr == nil && len(names) == budget
-+	if keepCursor {
++	saveCursor := func(remPending []string) {
++		if df == nil && len(remPending) == 0 {
++			return
++		}
 +		var evictDir *os.File
 +		stagingSweepMu.Lock()
 +		if _, exists := stagingSweepCursors[root]; exists {
@@ -33403,6 +33445,7 @@ index e69de29..9699820 100644
 +			}
 +			stagingSweepCursors[root] = &stagingSweepCursor{
 +				dir:     df,
++				pending: remPending,
 +				dev:     stagingDev,
 +				ino:     stagingIno,
 +				hasID:   hasStagingID,
@@ -33413,26 +33456,34 @@ index e69de29..9699820 100644
 +		if evictDir != nil {
 +			_ = evictDir.Close()
 +		}
-+	} else {
-+		_ = df.Close()
 +	}
 +	if len(names) == 0 {
++		saveCursor(tailPending)
 +		return 0
-+	}
-+	if inspectBudget != nil {
-+		*inspectBudget -= len(names)
-+		if *inspectBudget < 0 {
-+			*inspectBudget = 0
-+		}
 +	}
 +	stagingKey, hasStagingKey := readStagingKey(rootHandle)
 +	if !hasStagingKey {
 +		// Without this root's private .staging-key, no entry in .staging can prove producer ownership.
++		if inspectBudget != nil {
++			*inspectBudget -= len(names)
++			if *inspectBudget < 0 {
++				*inspectBudget = 0
++			}
++		}
++		saveCursor(tailPending)
 +		return 0
 +	}
 +	now := time.Now()
 +	removed := 0
-+	for _, name := range names {
++	stoppedAt := len(names)
++	for i, name := range names {
++		if inspectBudget != nil {
++			if *inspectBudget <= 0 {
++				stoppedAt = i
++				break
++			}
++			*inspectBudget--
++		}
 +		if isStagingEntryActive(root, name) {
 +			continue
 +		}
@@ -33543,7 +33594,7 @@ index e69de29..9699820 100644
 +				continue
 +			}
 +			subDev, subIno, hasSubID := statDevIno(subFI)
-+			if cleanOrphanStageSealDir(root, rootHandle, stagingRoot, name, subRoot, subDev, subIno, hasSubID, true) {
++			if cleanOrphanStageSealDirWithBudget(root, rootHandle, stagingRoot, name, subRoot, subDev, subIno, hasSubID, true, inspectBudget) {
 +				removed++
 +			} else {
 +				_ = subRoot.Close()
@@ -33591,6 +33642,14 @@ index e69de29..9699820 100644
 +			}
 +		}
 +	}
++	var nextPending []string
++	if stoppedAt < len(names) {
++		nextPending = append(nextPending, names[stoppedAt:]...)
++	}
++	if len(tailPending) > 0 {
++		nextPending = append(nextPending, tailPending...)
++	}
++	saveCursor(nextPending)
 +	if removed > 0 {
 +		_ = syncPinnedDir(stagingRoot, filepath.Join(root, ".staging"))
 +	}
@@ -37807,10 +37866,10 @@ index e69de29..9699820 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..94a4f22 100644
+index e69de29..4c7412c 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35210 @@
+@@ -0,0 +1,35434 @@
 +package preflightreceipt
 +
 +import (
@@ -73018,6 +73077,230 @@ index e69de29..94a4f22 100644
 +					t.Fatalf("ValidateConfiguredRoot after sweep failed: %v", err)
 +				}
 +			})
++		}
++	})
++}
++
++func TestR252StageSealAssociatedLaunchInspectionSharesBudget(t *testing.T) {
++	// Sol R215 P2: When sweeping .staging/stage-seal-* orphans that contain only
++	// {producer.json(stageSealMarker), seal.sha256}, inspecting the associated launch
++	// directory MUST debit the same shared 64-entry inspectBudget as .staging and
++	// follow-up bucket reclamation, so two-phase reclaim never exceeds 64 total checks.
++	oldMaxReview := maxReviewDiskEntries
++	defer func() { maxReviewDiskEntries = oldMaxReview }()
++
++	makeSignedStageSealOrphan := func(t *testing.T, root string, key []byte, idx int, launch string, started int64, sealDigest string) string {
++		t.Helper()
++		name := signStagingDirName(key, fmt.Sprintf("stage-seal-%d-2-%016x", idx+1, idx+0x2520))
++		dir := filepath.Join(root, ".staging", name)
++		if err := os.Mkdir(dir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		rawM, _ := json.Marshal(stageSealMarker{
++			Schema: stageSealMarkerSchema, Launch: launch, Started: started, SealSHA256: sealDigest,
++		})
++		if err := os.WriteFile(filepath.Join(dir, "producer.json"), rawM, 0600); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(filepath.Join(dir, "seal.sha256"), []byte(sealDigest), 0600); err != nil {
++			t.Fatal(err)
++		}
++		oldTime := time.Now().Add(-2 * time.Hour)
++		_ = os.Chtimes(dir, oldTime, oldTime)
++		return name
++	}
++
++	makeUnsealedReviewLaunch := func(t *testing.T, root string, launch, sess string, started int64) {
++		t.Helper()
++		dir := filepath.Join(root, launch)
++		if err := os.Mkdir(dir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		rawM, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: launch, Started: started})
++		if err := os.WriteFile(filepath.Join(dir, "producer.json"), rawM, 0600); err != nil {
++			t.Fatal(err)
++		}
++		ridSHA := sha256Hex("resp-" + launch)
++		rec := ReviewReceipt{
++			Schema: ReviewSchema, Launch: launch, Session: sess,
++			Started: started, Finished: started + int64(time.Second),
++			Complete: true, Sealed: false, Tainted: false, Requests: 1,
++			Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++			ResponseIDSHAs: []string{ridSHA}, LastResponseID: ridSHA, LastOutputSHA256: sha256Hex("ok"),
++		}
++		rawRec, _ := json.Marshal(rec)
++		if err := os.WriteFile(filepath.Join(dir, "receipt.json"), rawRec, 0600); err != nil {
++			t.Fatal(err)
++		}
++	}
++
++	// 1. Direct full-budget sweep (budget=64) across 32 distinct stage-seal-* orphans + 32 distinct
++	//    launch dirs consumes all 64 units (32 staging + 32 associated launch dirs = 64), leaving
++	//    budget == 0 so a subsequent bucket scan inspects 0 entries.
++	t.Run("32-stage-seal-and-32-launch-exhausts-64-budget-blocking-bucket-scan", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r252-full-64")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatalf("acquirePrivateRootLease: %v", err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatalf("ensureStagingDir: %v", err)
++		}
++		defer stRoot.Close()
++		key, ok := readStagingKey(lease.dir)
++		if !ok {
++			t.Fatalf("readStagingKey failed")
++		}
++		started := time.Now().Add(-time.Minute).UnixNano()
++		for i := 0; i < 32; i++ {
++			launch := fmt.Sprintf("review-e25201%02x-2222-4333-8444-55555555%04x", i, i)
++			sess := fmt.Sprintf("11111111-2222-4333-8444-55555555%04x", i)
++			makeUnsealedReviewLaunch(t, root, launch, sess, started)
++			makeSignedStageSealOrphan(t, root, key, i, launch, started, sha256Hex(fmt.Sprintf("seal-%d", i)))
++		}
++		budget := maxReclaimInspectPerCall // 64
++		removed := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &budget)
++		if removed != 32 {
++			t.Fatalf("removed = %d, want 32", removed)
++		}
++		if budget != 0 {
++			t.Fatalf("remaining budget after 32 stage-seal + 32 associated launch checks = %d, want 0", budget)
++		}
++		idx, releaseIdx, _, idxErr := acquireRootDirIndexForHandle(lease.dir)
++		if idxErr != nil {
++			t.Fatalf("acquireRootDirIndexForHandle: %v", idxErr)
++		}
++		defer releaseIdx()
++		bState, releaseBucket := acquireBucketState(root, true)
++		defer releaseBucket()
++		if _, _, cerr := idx.bucketCount(lease.dir, true); cerr != nil {
++			t.Fatalf("bucketCount: %v", cerr)
++		}
++		cursorBefore := bState.cursor
++		reclaimedDirs, _ := reclaimBucketFromIndexWithBudget(idx, lease.dir, root, true, "", 1, 0, bState, &budget, false)
++		if reclaimedDirs != 0 || bState.cursor != cursorBefore {
++			t.Fatalf("follow-up bucket scan ran with exhausted budget: reclaimed=%d cursor %d->%d", reclaimedDirs, cursorBefore, bState.cursor)
++		}
++	})
++
++	// 2. Two-phase quota-tight admission (`reserveStagedSubdirWithMarkerWithBudget`) with budget=64,
++	//    40 unexpired review dirs (at cap=40), and 32 distinct stage-seal-* orphans:
++	//    Phase A (staging half-budget = 32) removes at most 16 stage-seal-* orphans (16 staging +
++	//    16 launchDir = 32), preserving unvisited entries in stagingSweepCursor.pending;
++	//    Phase B (bucket half-budget = 32) advances bState.cursor by at most 32 -> total <= 64!
++	t.Run("two-phase-admission-staging-plus-launch-plus-bucket-bounded-to-64", func(t *testing.T) {
++		maxReviewDiskEntries = 40
++		root := filepath.Join(t.TempDir(), "r252-two-phase")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatalf("acquirePrivateRootLease: %v", err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatalf("ensureStagingDir: %v", err)
++		}
++		stRoot.Close()
++		key, ok := readStagingKey(lease.dir)
++		if !ok {
++			t.Fatalf("readStagingKey failed")
++		}
++		started := time.Now().Add(-time.Minute).UnixNano()
++		for i := 0; i < 40; i++ {
++			launch := fmt.Sprintf("review-e25202%02x-2222-4333-8444-55555555%04x", i, i)
++			sess := fmt.Sprintf("22222222-2222-4333-8444-55555555%04x", i)
++			makeUnsealedReviewLaunch(t, root, launch, sess, started)
++			if i < 32 {
++				makeSignedStageSealOrphan(t, root, key, i, launch, started, sha256Hex(fmt.Sprintf("seal2-%d", i)))
++			}
++		}
++		closeStagingSweepCursorForRoot(root)
++		bState, releaseBucket := acquireBucketState(root, true)
++		defer releaseBucket()
++		bState.cursor = 0
++
++		budget := maxReclaimInspectPerCall // 64
++		newLaunch := "review-e25202ff-2222-4333-8444-555555559999"
++		sub, _, _, _, _, _, _, rerr := reserveStagedSubdirWithMarkerWithBudget(lease.dir, root, newLaunch, true, time.Now().UnixNano(), &budget, false)
++		if sub != nil {
++			_ = sub.Close()
++		}
++		if rerr == nil {
++			t.Fatalf("expected ErrUnavailable when all 40 review dirs are unexpired, got nil")
++		}
++		// Count remaining stage-seal-* dirs in .staging: at most 16 of 32 could be removed in half-budget 32.
++		ents, err := os.ReadDir(filepath.Join(root, ".staging"))
++		if err != nil {
++			t.Fatal(err)
++		}
++		remStageSeal := 0
++		for _, de := range ents {
++			if strings.HasPrefix(de.Name(), "stage-seal-") {
++				remStageSeal++
++			}
++		}
++		removedStageSeal := 32 - remStageSeal
++		if removedStageSeal != 16 {
++			t.Fatalf("Phase A removed %d stage-seal orphans (16 staging + 16 launch = 32), want 16 (remaining=%d)", removedStageSeal, remStageSeal)
++		}
++		if bState.cursor > 32 {
++			t.Fatalf("Phase B bucket cursor = %d, want <= 32", bState.cursor)
++		}
++		totalInspected := removedStageSeal*2 + bState.cursor
++		if totalInspected > maxReclaimInspectPerCall {
++			t.Fatalf("total inspections (staging+launch+bucket) = %d, exceeds %d", totalInspected, maxReclaimInspectPerCall)
++		}
++		// Remaining 16 stage-seal-* entries MUST be preserved in stagingSweepCursor.pending and
++		// cleanly reclaimed on the next sweep call (zero skipped entries).
++		nextBudget := maxReclaimInspectPerCall
++		removed2 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &nextBudget)
++		if removed2 != 16 {
++			t.Fatalf("second sweep removed %d remaining stage-seal orphans, want 16", removed2)
++		}
++		if nextBudget != maxReclaimInspectPerCall-32 {
++			t.Fatalf("second sweep remaining budget = %d, want %d", nextBudget, maxReclaimInspectPerCall-32)
++		}
++	})
++
++	// 3. Budget == 1 stops BEFORE touching associated launchDir (defers cleanly without overrun).
++	t.Run("budget-1-defers-before-associated-launch-inspection", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r252-budget-1")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatalf("acquirePrivateRootLease: %v", err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatalf("ensureStagingDir: %v", err)
++		}
++		stRoot.Close()
++		key, ok := readStagingKey(lease.dir)
++		if !ok {
++			t.Fatalf("readStagingKey failed")
++		}
++		started := time.Now().Add(-time.Minute).UnixNano()
++		launch := "review-e2520301-2222-4333-8444-555555550001"
++		makeUnsealedReviewLaunch(t, root, launch, "33333333-2222-4333-8444-555555550001", started)
++		stageName := makeSignedStageSealOrphan(t, root, key, 0, launch, started, sha256Hex("seal3-0"))
++
++		budget := 1
++		removed := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &budget)
++		if removed != 0 || budget != 0 {
++			t.Fatalf("budget=1 sweep: removed=%d budget=%d, want 0, 0", removed, budget)
++		}
++		if _, lerr := os.Lstat(filepath.Join(root, ".staging", stageName)); lerr != nil {
++			t.Fatalf("stage-seal orphan unexpectedly removed with budget=1: %v", lerr)
++		}
++		// Drain the EOF cursor left by Readdirnames(1) and sweep with budget=2:
++		// the deferred orphan is cleanly reclaimed (1 staging + 1 launch = 2 -> budget 0).
++		closeStagingSweepCursorForRoot(root)
++		budget2 := 2
++		removed2 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &budget2)
++		if removed2 != 1 || budget2 != 0 {
++			t.Fatalf("budget=2 sweep: removed=%d budget=%d, want 1, 0", removed2, budget2)
 +		}
 +	})
 +}
