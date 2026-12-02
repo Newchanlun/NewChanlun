@@ -13693,10 +13693,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..12f1ec2 100644
+index e69de29..6b766f7 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,24761 @@
+@@ -0,0 +1,24843 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -26160,6 +26160,10 @@ index e69de29..12f1ec2 100644
 +}
 +
 +func loadReviewEntryFromRoot(rootHandle *os.Root, dir, launch, session string, now time.Time) (*reviewEntry, bool, error) {
++	return loadReviewEntryFromRootWithBudget(rootHandle, dir, launch, session, now, nil)
++}
++
++func loadReviewEntryFromRootWithBudget(rootHandle *os.Root, dir, launch, session string, now time.Time, inspectBudget *int) (*reviewEntry, bool, error) {
 +	if rootHandle == nil {
 +		return nil, true, ErrUnavailable
 +	}
@@ -26170,6 +26174,12 @@ index e69de29..12f1ec2 100644
 +			rootDev, rootIno, hasRootID = statDevIno(rfi)
 +		}
 +		_ = rf.Close()
++	}
++	if inspectBudget != nil {
++		if *inspectBudget <= 0 {
++			return nil, true, ErrUnavailable
++		}
++		*inspectBudget--
 +	}
 +	lfi, lerr := lstatTopLevel(rootHandle, launch)
 +	if lerr != nil {
@@ -26220,6 +26230,10 @@ index e69de29..12f1ec2 100644
 +}
 +
 +func loadReviewEntryFromDisk(dir, launch, session string, now time.Time) (*reviewEntry, bool, error) {
++	return loadReviewEntryFromDiskWithBudget(dir, launch, session, now, nil)
++}
++
++func loadReviewEntryFromDiskWithBudget(dir, launch, session string, now time.Time, inspectBudget *int) (*reviewEntry, bool, error) {
 +	root := filepath.Dir(dir)
 +	rootHandle, _, _, err := openVerifiedPrivateRoot(root)
 +	if err != nil {
@@ -26229,7 +26243,7 @@ index e69de29..12f1ec2 100644
 +		return nil, true, ErrUnavailable
 +	}
 +	defer rootHandle.Close()
-+	return loadReviewEntryFromRoot(rootHandle, dir, launch, session, now)
++	return loadReviewEntryFromRootWithBudget(rootHandle, dir, launch, session, now, inspectBudget)
 +}
 +
 +func verifyProducerMarkerOnlySubdir(subRoot *os.Root, dirMod time.Time, launch string) (int64, time.Time, bool) {
@@ -26581,7 +26595,11 @@ index e69de29..12f1ec2 100644
 +	dir := filepath.Join(root, launch)
 +	reviewMu.Unlock()
 +	locked = false
-+	diskEntry, onDisk, err := loadReviewEntryFromDisk(dir, launch, session, now)
++	if inspectBudget == nil {
++		b := maxReclaimInspectPerCall
++		inspectBudget = &b
++	}
++	diskEntry, onDisk, err := loadReviewEntryFromDiskWithBudget(dir, launch, session, now, inspectBudget)
 +	if err != nil {
 +		return nil, err
 +	}
@@ -26727,145 +26745,148 @@ index e69de29..12f1ec2 100644
 +			}
 +			slices.Sort(expiredRoots)
 +			const maxUnpersistedFlushBatch = 8
-+			flushReserve := 0
-+			if len(unpersistedTaint) > 0 {
-+				flushReserve = maxUnpersistedFlushBatch
-+				if len(unpersistedTaint)*5 < flushReserve {
-+					flushReserve = len(unpersistedTaint) * 5
-+				}
-+				if flushReserve >= *inspectBudget {
-+					flushReserve = 0
-+				}
-+			}
-+			startRoot := 0
-+			if len(expiredRoots) > 0 {
-+				ledgerReclaimRootMu.Lock()
-+				startRoot = ledgerReclaimRootCursor % len(expiredRoots)
-+				if startRoot < 0 {
-+					startRoot += len(expiredRoots)
-+				}
-+				ledgerReclaimRootMu.Unlock()
-+			}
-+			advancedRoots := 0
-+			for step := 0; step < len(expiredRoots) && *inspectBudget > flushReserve; step++ {
-+				candRoot := expiredRoots[(startRoot+step)%len(expiredRoots)]
-+				candNames := expiredByRoot[candRoot]
-+				// Debit 1 inspection BEFORE any filesystem probe so inaccessible or deleted roots
-+				// strictly count against the 64-entry per-call cap, and use an existing-only root
-+				// lease so probing a deleted historical root can never recreate it on disk.
-+				*inspectBudget--
-+				exists, cerr := checkPrivateDir(candRoot, true)
-+				if cerr != nil || !exists {
-+					advancedRoots = step + 1
-+					continue
-+				}
-+				if *inspectBudget <= flushReserve {
-+					// Budget ran out on probing candRoot before leasing/reclaiming it; keep cursor AT candRoot
-+					// so the next retry starts directly on candRoot rather than skipping past it.
-+					advancedRoots = step
-+					break
-+				}
-+				rootCap := *inspectBudget - flushReserve
-+				rootRem := rootCap
-+				rootLease, rerr := acquireExistingPrivateRootLeaseWithBudget(candRoot, &rootRem)
-+				*inspectBudget -= (rootCap - rootRem)
-+				if *inspectBudget < 0 {
-+					*inspectBudget = 0
-+				}
-+				if rerr != nil {
-+					advancedRoots = step + 1
-+					continue
-+				}
-+				if rootLease.sweptStaging && candRoot == cleanTargetRoot {
-+					swept = true
-+					if stagingAlreadySwept != nil {
-+						*stagingAlreadySwept = true
-+					}
-+				}
-+				if *inspectBudget <= flushReserve {
-+					rootLease.Close()
-+					advancedRoots = step
-+					break
-+				}
-+				sliceCap := *inspectBudget - flushReserve
-+				sliceRem := sliceCap
-+				bState, releaseBucket := acquireBucketState(candRoot, true)
-+				d, _ := reclaimBucketSliceWithBudget(rootLease.dir, candRoot, candNames, true, 1, 0, bState, &sliceRem)
-+				releaseBucket()
-+				rootLease.Close()
-+				*inspectBudget -= (sliceCap - sliceRem)
-+				if *inspectBudget < 0 {
-+					*inspectBudget = 0
-+				}
-+				advancedRoots = step + 1
-+				reclaimed += d
-+				if reclaimed > 0 {
-+					break
-+				}
-+			}
-+			if advancedRoots > 0 && len(expiredRoots) > 0 {
-+				ledgerReclaimRootMu.Lock()
-+				ledgerReclaimRootCursor = (startRoot + advancedRoots) % len(expiredRoots)
-+				ledgerReclaimRootMu.Unlock()
-+			}
 +			var lastTried unpersistedTaintCand
 +			triedAny := false
-+			if reclaimed == 0 && len(unpersistedTaint) > 0 && *inspectBudget > 0 {
-+				slices.SortFunc(unpersistedTaint, func(a, b unpersistedTaintCand) int {
-+					if c := a.touched.Compare(b.touched); c != 0 {
-+						return c
++			// Reserve 1 tail unit for the mandatory post-reclaim loadReviewEntryFromDiskWithBudget refresh.
++			withReservedTailBudget(inspectBudget, 1, func(reclaimBudget *int) {
++				flushReserve := 0
++				if len(unpersistedTaint) > 0 {
++					flushReserve = maxUnpersistedFlushBatch
++					if len(unpersistedTaint)*5 < flushReserve {
++						flushReserve = len(unpersistedTaint) * 5
 +					}
-+					return strings.Compare(a.key, b.key)
-+				})
-+				start := 0
-+				if hasCurFlush {
-+					for i, cand := range unpersistedTaint {
-+						if cand.touched.After(curFlushTouched) || (cand.touched.Equal(curFlushTouched) && cand.key > curFlushKey) {
-+							start = i
++					if flushReserve >= *reclaimBudget {
++						flushReserve = 0
++					}
++				}
++				startRoot := 0
++				if len(expiredRoots) > 0 {
++					ledgerReclaimRootMu.Lock()
++					startRoot = ledgerReclaimRootCursor % len(expiredRoots)
++					if startRoot < 0 {
++						startRoot += len(expiredRoots)
++					}
++					ledgerReclaimRootMu.Unlock()
++				}
++				advancedRoots := 0
++				for step := 0; step < len(expiredRoots) && *reclaimBudget > flushReserve; step++ {
++					candRoot := expiredRoots[(startRoot+step)%len(expiredRoots)]
++					candNames := expiredByRoot[candRoot]
++					// Debit 1 inspection BEFORE any filesystem probe so inaccessible or deleted roots
++					// strictly count against the 64-entry per-call cap, and use an existing-only root
++					// lease so probing a deleted historical root can never recreate it on disk.
++					*reclaimBudget--
++					exists, cerr := checkPrivateDir(candRoot, true)
++					if cerr != nil || !exists {
++						advancedRoots = step + 1
++						continue
++					}
++					if *reclaimBudget <= flushReserve {
++						// Budget ran out on probing candRoot before leasing/reclaiming it; keep cursor AT candRoot
++						// so the next retry starts directly on candRoot rather than skipping past it.
++						advancedRoots = step
++						break
++					}
++					rootCap := *reclaimBudget - flushReserve
++					rootRem := rootCap
++					rootLease, rerr := acquireExistingPrivateRootLeaseWithBudget(candRoot, &rootRem)
++					*reclaimBudget -= (rootCap - rootRem)
++					if *reclaimBudget < 0 {
++						*reclaimBudget = 0
++					}
++					if rerr != nil {
++						advancedRoots = step + 1
++						continue
++					}
++					if rootLease.sweptStaging && candRoot == cleanTargetRoot {
++						swept = true
++						if stagingAlreadySwept != nil {
++							*stagingAlreadySwept = true
++						}
++					}
++					if *reclaimBudget <= flushReserve {
++						rootLease.Close()
++						advancedRoots = step
++						break
++					}
++					sliceCap := *reclaimBudget - flushReserve
++					sliceRem := sliceCap
++					bState, releaseBucket := acquireBucketState(candRoot, true)
++					d, _ := reclaimBucketSliceWithBudget(rootLease.dir, candRoot, candNames, true, 1, 0, bState, &sliceRem)
++					releaseBucket()
++					rootLease.Close()
++					*reclaimBudget -= (sliceCap - sliceRem)
++					if *reclaimBudget < 0 {
++						*reclaimBudget = 0
++					}
++					advancedRoots = step + 1
++					reclaimed += d
++					if reclaimed > 0 {
++						break
++					}
++				}
++				if advancedRoots > 0 && len(expiredRoots) > 0 {
++					ledgerReclaimRootMu.Lock()
++					ledgerReclaimRootCursor = (startRoot + advancedRoots) % len(expiredRoots)
++					ledgerReclaimRootMu.Unlock()
++				}
++				if reclaimed == 0 && len(unpersistedTaint) > 0 && *reclaimBudget > 0 {
++					slices.SortFunc(unpersistedTaint, func(a, b unpersistedTaintCand) int {
++						if c := a.touched.Compare(b.touched); c != 0 {
++							return c
++						}
++						return strings.Compare(a.key, b.key)
++					})
++					start := 0
++					if hasCurFlush {
++						for i, cand := range unpersistedTaint {
++							if cand.touched.After(curFlushTouched) || (cand.touched.Equal(curFlushTouched) && cand.key > curFlushKey) {
++								start = i
++								break
++							}
++						}
++					}
++					limit := len(unpersistedTaint)
++					if limit > maxUnpersistedFlushBatch {
++						limit = maxUnpersistedFlushBatch
++					}
++					for step := 0; step < limit && *reclaimBudget > 0; step++ {
++						cand := unpersistedTaint[(start+step)%len(unpersistedTaint)]
++						lastTried = cand
++						triedAny = true
++						reviewMu.Lock()
++						cur := reviewLedger[cand.key]
++						if cur == nil || cur != cand.entry || cur.inFlight > 0 || cur.sealing || cur.failurePersistQueued || cur.failurePersistRunning || activeSealingKeys[cand.key] > 0 || reclaimingKeys[cand.key] {
++							reviewMu.Unlock()
++							continue
++						}
++						cur.inFlight++
++						candRoot, okCandRoot := cleanPrivateRoot(filepath.Dir(cur.directory))
++						reviewMu.Unlock()
++						*reclaimBudget--
++						persisted := false
++						if okCandRoot {
++							if exists, cerr := checkPrivateDir(candRoot, true); cerr == nil && exists {
++								if candLease, lerr := acquireExistingPrivateRootLeaseWithBudget(candRoot, reclaimBudget); lerr == nil {
++									cur.mu.Lock()
++									if cur.tainted && !cur.taintedPersisted && !cur.sealed {
++										cur.taintAndPersistInRootLockedWithBudget(candLease, candRoot, reclaimBudget, candLease.sweptStaging || (swept && candRoot == cleanTargetRoot))
++									}
++									persisted = cur.taintedPersisted || cur.sealed
++									cur.mu.Unlock()
++									candLease.Close()
++								}
++							}
++						}
++						releaseReview(cur)
++						if persisted {
 +							break
 +						}
 +					}
 +				}
-+				limit := len(unpersistedTaint)
-+				if limit > maxUnpersistedFlushBatch {
-+					limit = maxUnpersistedFlushBatch
-+				}
-+				for step := 0; step < limit && *inspectBudget > 0; step++ {
-+					cand := unpersistedTaint[(start+step)%len(unpersistedTaint)]
-+					lastTried = cand
-+					triedAny = true
-+					reviewMu.Lock()
-+					cur := reviewLedger[cand.key]
-+					if cur == nil || cur != cand.entry || cur.inFlight > 0 || cur.sealing || cur.failurePersistQueued || cur.failurePersistRunning || activeSealingKeys[cand.key] > 0 || reclaimingKeys[cand.key] {
-+						reviewMu.Unlock()
-+						continue
-+					}
-+					cur.inFlight++
-+					candRoot, okCandRoot := cleanPrivateRoot(filepath.Dir(cur.directory))
-+					reviewMu.Unlock()
-+					*inspectBudget--
-+					persisted := false
-+					if okCandRoot {
-+						if exists, cerr := checkPrivateDir(candRoot, true); cerr == nil && exists {
-+							if candLease, lerr := acquireExistingPrivateRootLeaseWithBudget(candRoot, inspectBudget); lerr == nil {
-+								cur.mu.Lock()
-+								if cur.tainted && !cur.taintedPersisted && !cur.sealed {
-+									cur.taintAndPersistInRootLockedWithBudget(candLease, candRoot, inspectBudget, candLease.sweptStaging || (swept && candRoot == cleanTargetRoot))
-+								}
-+								persisted = cur.taintedPersisted || cur.sealed
-+								cur.mu.Unlock()
-+								candLease.Close()
-+							}
-+						}
-+					}
-+					releaseReview(cur)
-+					if persisted {
-+						break
-+					}
-+				}
-+			}
++			})
 +			// Refresh disk view outside reviewMu before reacquiring the global lock.
-+			diskEntry, onDisk, err = loadReviewEntryFromDisk(dir, launch, session, now)
++			diskEntry, onDisk, err = loadReviewEntryFromDiskWithBudget(dir, launch, session, now, inspectBudget)
 +			if err != nil {
 +				return nil, err
 +			}
@@ -27803,7 +27824,7 @@ index e69de29..12f1ec2 100644
 +	}
 +	defer rootLease.Close()
 +	dir := filepath.Join(root, launch)
-+	diskEntry, onDisk, loadErr := loadReviewEntryFromRoot(rootLease.dir, dir, launch, "", now)
++	diskEntry, onDisk, loadErr := loadReviewEntryFromRootWithBudget(rootLease.dir, dir, launch, "", now, &remInspect)
 +	if loadErr != nil {
 +		reviewMu.Lock()
 +		taintWriteOverflow = true
@@ -30185,9 +30206,25 @@ index e69de29..12f1ec2 100644
 +	if cur != nil {
 +		delete(stagingSweepCursors, root)
 +	}
++	if tok := stagingSweepActive[root]; tok != nil {
++		tok.invalidated = true
++	}
 +	stagingSweepMu.Unlock()
 +	if cur != nil && cur.dir != nil {
 +		_ = cur.dir.Close()
++	}
++
++	oversizedRootSweepMu.Lock()
++	ocur := oversizedRootCursors[root]
++	if ocur != nil {
++		delete(oversizedRootCursors, root)
++	}
++	if tok := oversizedRootSweepActive[root]; tok != nil {
++		tok.invalidated = true
++	}
++	oversizedRootSweepMu.Unlock()
++	if ocur != nil && ocur.dir != nil {
++		_ = ocur.dir.Close()
 +	}
 +}
 +
@@ -33643,10 +33680,15 @@ index e69de29..12f1ec2 100644
 +	touched time.Time
 +}
 +
++type activeSweepToken struct {
++	invalidated bool
++}
++
 +var (
 +	maxStagingSweepHandles   = 4
 +	stagingSweepMu           sync.Mutex
 +	stagingSweepCursors      = make(map[string]*stagingSweepCursor)
++	stagingSweepActive       = make(map[string]*activeSweepToken)
 +	statRootHandleForSweepFn func(rootHandle *os.Root) (uint64, uint64, bool)
 +)
 +
@@ -33694,6 +33736,15 @@ index e69de29..12f1ec2 100644
 +		}
 +	}
 +	stagingSweepMu.Lock()
++	if stagingSweepActive[root] != nil {
++		// Another sweeper is already advancing this root's staging cursor; skip duplicate sweep
++		// so we never restart at offset 0 or overwrite its farther-along progress. Callers such as
++		// ensureStagingQuotaLocked will still recheck occupancy under qState.mu.
++		stagingSweepMu.Unlock()
++		return 0
++	}
++	tok := &activeSweepToken{}
++	stagingSweepActive[root] = tok
 +	cur := stagingSweepCursors[root]
 +	if cur != nil {
 +		delete(stagingSweepCursors, root)
@@ -33703,6 +33754,49 @@ index e69de29..12f1ec2 100644
 +	var df *os.File
 +	var names []string
 +	var tailPending []string
++	var savePending []string
++	saveReady := false
++	defer func() {
++		var closeDir, evictDir *os.File
++		stagingSweepMu.Lock()
++		if stagingSweepActive[root] == tok {
++			delete(stagingSweepActive, root)
++		}
++		if !saveReady || tok.invalidated || (df == nil && len(savePending) == 0) {
++			closeDir = df
++		} else if _, exists := stagingSweepCursors[root]; exists {
++			closeDir = df
++		} else {
++			if len(stagingSweepCursors) >= maxStagingSweepHandles {
++				var oldestKey string
++				var oldestTime time.Time
++				for k, c := range stagingSweepCursors {
++					if oldestKey == "" || c.touched.Before(oldestTime) {
++						oldestKey, oldestTime = k, c.touched
++					}
++				}
++				if oldestKey != "" {
++					evictDir = stagingSweepCursors[oldestKey].dir
++					delete(stagingSweepCursors, oldestKey)
++				}
++			}
++			stagingSweepCursors[root] = &stagingSweepCursor{
++				dir:     df,
++				pending: savePending,
++				dev:     stagingDev,
++				ino:     stagingIno,
++				hasID:   hasStagingID,
++				touched: time.Now(),
++			}
++		}
++		stagingSweepMu.Unlock()
++		if closeDir != nil {
++			_ = closeDir.Close()
++		}
++		if evictDir != nil {
++			_ = evictDir.Close()
++		}
++	}()
 +	if cur != nil {
 +		if !hasStagingID || !cur.hasID || (cur.dev == stagingDev && cur.ino == stagingIno) {
 +			df = cur.dir
@@ -33735,44 +33829,9 @@ index e69de29..12f1ec2 100644
 +			df = nil
 +		}
 +	}
-+	saveCursor := func(remPending []string) {
-+		if df == nil && len(remPending) == 0 {
-+			return
-+		}
-+		var evictDir *os.File
-+		stagingSweepMu.Lock()
-+		if _, exists := stagingSweepCursors[root]; exists {
-+			evictDir = df
-+		} else {
-+			if len(stagingSweepCursors) >= maxStagingSweepHandles {
-+				var oldestKey string
-+				var oldestTime time.Time
-+				for k, c := range stagingSweepCursors {
-+					if oldestKey == "" || c.touched.Before(oldestTime) {
-+						oldestKey, oldestTime = k, c.touched
-+					}
-+				}
-+				if oldestKey != "" {
-+					evictDir = stagingSweepCursors[oldestKey].dir
-+					delete(stagingSweepCursors, oldestKey)
-+				}
-+			}
-+			stagingSweepCursors[root] = &stagingSweepCursor{
-+				dir:     df,
-+				pending: remPending,
-+				dev:     stagingDev,
-+				ino:     stagingIno,
-+				hasID:   hasStagingID,
-+				touched: time.Now(),
-+			}
-+		}
-+		stagingSweepMu.Unlock()
-+		if evictDir != nil {
-+			_ = evictDir.Close()
-+		}
-+	}
 +	if len(names) == 0 {
-+		saveCursor(tailPending)
++		savePending = tailPending
++		saveReady = true
 +		return 0
 +	}
 +	stagingKey, hasStagingKey := readStagingKey(rootHandle)
@@ -33784,7 +33843,8 @@ index e69de29..12f1ec2 100644
 +				*inspectBudget = 0
 +			}
 +		}
-+		saveCursor(tailPending)
++		savePending = tailPending
++		saveReady = true
 +		return 0
 +	}
 +	now := time.Now()
@@ -34014,7 +34074,8 @@ index e69de29..12f1ec2 100644
 +	if len(tailPending) > 0 {
 +		nextPending = append(nextPending, tailPending...)
 +	}
-+	saveCursor(nextPending)
++	savePending = nextPending
++	saveReady = true
 +	if removed > 0 {
 +		_ = syncPinnedDir(stagingRoot, filepath.Join(root, ".staging"))
 +	}
@@ -34431,9 +34492,10 @@ index e69de29..12f1ec2 100644
 +}
 +
 +var (
-+	oversizedRootSweepMu   sync.Mutex
-+	oversizedRootCursors   = make(map[string]*stagingSweepCursor)
-+	maxOversizedRootChunks = 4
++	oversizedRootSweepMu     sync.Mutex
++	oversizedRootCursors     = make(map[string]*stagingSweepCursor)
++	oversizedRootSweepActive = make(map[string]*activeSweepToken)
++	maxOversizedRootChunks   = 4
 +)
 +
 +func countRootBucketEntriesStatus(rootHandle *os.Root, reviewBucket bool) (int, []string, bool, error) {
@@ -34540,6 +34602,14 @@ index e69de29..12f1ec2 100644
 +		_ = rf.Close()
 +	}
 +	oversizedRootSweepMu.Lock()
++	if oversizedRootSweepActive[root] != nil {
++		// Another sweeper is already advancing this oversized root's cursor; skip duplicate scan
++		// so we never restart at offset 0 or discard its farther-along progress.
++		oversizedRootSweepMu.Unlock()
++		return 0
++	}
++	tok := &activeSweepToken{}
++	oversizedRootSweepActive[root] = tok
 +	cur := oversizedRootCursors[root]
 +	if cur != nil {
 +		delete(oversizedRootCursors, root)
@@ -34548,6 +34618,47 @@ index e69de29..12f1ec2 100644
 +
 +	var df *os.File
 +	var pending []string
++	defer func() {
++		var closeDir, evictDir *os.File
++		oversizedRootSweepMu.Lock()
++		if oversizedRootSweepActive[root] == tok {
++			delete(oversizedRootSweepActive, root)
++		}
++		if tok.invalidated || (df == nil && len(pending) == 0) {
++			closeDir = df
++		} else if _, exists := oversizedRootCursors[root]; exists {
++			closeDir = df
++		} else {
++			if len(oversizedRootCursors) >= maxStagingSweepHandles {
++				var oldestKey string
++				var oldestTime time.Time
++				for k, c := range oversizedRootCursors {
++					if oldestKey == "" || c.touched.Before(oldestTime) {
++						oldestKey, oldestTime = k, c.touched
++					}
++				}
++				if oldestKey != "" {
++					evictDir = oversizedRootCursors[oldestKey].dir
++					delete(oversizedRootCursors, oldestKey)
++				}
++			}
++			oversizedRootCursors[root] = &stagingSweepCursor{
++				dir:     df,
++				pending: pending,
++				dev:     rootDev,
++				ino:     rootIno,
++				hasID:   hasRootID,
++				touched: time.Now(),
++			}
++		}
++		oversizedRootSweepMu.Unlock()
++		if closeDir != nil {
++			_ = closeDir.Close()
++		}
++		if evictDir != nil {
++			_ = evictDir.Close()
++		}
++	}()
 +	if cur != nil {
 +		if !hasRootID || !cur.hasID || (cur.dev == rootDev && cur.ino == rootIno) {
 +			df = cur.dir
@@ -34629,41 +34740,6 @@ index e69de29..12f1ec2 100644
 +		if totalReclaimed > 0 || len(unvisited) > 0 || (df == nil && len(pending) == 0) {
 +			break
 +		}
-+	}
-+	if df != nil || len(pending) > 0 {
-+		var evictDir *os.File
-+		oversizedRootSweepMu.Lock()
-+		if _, exists := oversizedRootCursors[root]; exists {
-+			evictDir = df
-+		} else {
-+			if len(oversizedRootCursors) >= maxStagingSweepHandles {
-+				var oldestKey string
-+				var oldestTime time.Time
-+				for k, c := range oversizedRootCursors {
-+					if oldestKey == "" || c.touched.Before(oldestTime) {
-+						oldestKey, oldestTime = k, c.touched
-+					}
-+				}
-+				if oldestKey != "" {
-+					evictDir = oversizedRootCursors[oldestKey].dir
-+					delete(oversizedRootCursors, oldestKey)
-+				}
-+			}
-+			oversizedRootCursors[root] = &stagingSweepCursor{
-+				dir:     df,
-+				pending: pending,
-+				dev:     rootDev,
-+				ino:     rootIno,
-+				hasID:   hasRootID,
-+				touched: time.Now(),
-+			}
-+		}
-+		oversizedRootSweepMu.Unlock()
-+		if evictDir != nil {
-+			_ = evictDir.Close()
-+		}
-+	} else if df != nil {
-+		_ = df.Close()
 +	}
 +	return totalReclaimed
 +}
@@ -35630,14 +35706,6 @@ index e69de29..12f1ec2 100644
 +				}
 +			}
 +		})
-+	} else if diskNeed == 0 && fdNeed == 0 && *inspectBudget > admissionTailReserve && capLimit >= 2*maxReclaimInspectPerCall && existingCount >= capLimit-maxReclaimInspectPerCall && bState.scanMu.TryLock() {
-+		// Proactive pre-cap incremental reclaim: when approaching bucket capacity (within 64 slots
-+		// of capLimit), advance ONE bounded rotating slice from rootDirIndex without holding idx.mu,
-+		// preserving admissionTailReserve for subsequent .staging / stage-dir / final Lstat checks.
-+		withReservedTailBudget(inspectBudget, admissionTailReserve, func(subBudget *int) {
-+			reclaimBucketFromIndexWithBudget(idx, rootHandle, root, reviewBucket, name, 1, 0, bState, subBudget, true)
-+		})
-+		bState.scanMu.Unlock()
 +	}
 +	if diskNeed > 0 || fdNeed > 0 {
 +		// Fast O(1) pre-check before touching .staging so a full fresh bucket rejects immediately
@@ -35824,6 +35892,10 @@ index e69de29..12f1ec2 100644
 +		_ = stageSubRoot.Close()
 +		_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
 +		if allowExisting && (os.IsExist(pubErr) || errors.Is(pubErr, syscall.ENOTEMPTY)) {
++			if *inspectBudget <= 0 {
++				return nil, nil, false, 0, 0, false, "", ErrUnavailable
++			}
++			*inspectBudget--
 +			subRoot, existFI, checkErr := openVerifiedSubdir(rootHandle, name)
 +			if checkErr != nil {
 +				return nil, nil, false, 0, 0, false, "", ErrUnavailable
@@ -35847,6 +35919,16 @@ index e69de29..12f1ec2 100644
 +		// rollback deletion cleanly and leave the valid producer.json-marked dir for future sweeps.
 +		_ = removeVerifiedLeafSubdirWithOpts(rootHandle, root, name, reviewBucket, subDev, subIno, hasSubID, 0, false, "", inspectBudget != nil, inspectBudget, held)
 +		return nil, nil, false, 0, 0, false, "", err
++	}
++	if diskNeed == 0 && fdNeed == 0 && *inspectBudget > extraTailReserve && capLimit >= 2*maxReclaimInspectPerCall && existingCount >= capLimit-maxReclaimInspectPerCall && bState.scanMu.TryLock() {
++		// Proactive pre-cap incremental reclaim runs AFTER .staging creation/reclaim and atomic
++		// publication so a full .staging directory (e.g. a stage-seal-* orphan requiring 3 top-level
++		// checks) gets full reclaim priority before optional near-cap bucket maintenance, while
++		// preserving extraTailReserve for caller post-reserve checks.
++		withReservedTailBudget(inspectBudget, extraTailReserve, func(subBudget *int) {
++			reclaimBucketFromIndexWithBudget(idx, rootHandle, root, reviewBucket, name, 1, 0, bState, subBudget, true)
++		})
++		bState.scanMu.Unlock()
 +	}
 +	return stageSubRoot, subFI, true, mDev, mIno, hasMID, mSHA, nil
 +}
@@ -38459,7 +38541,7 @@ index e69de29..12f1ec2 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..96aecb8 100644
+index e69de29..242a969 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
 @@ -0,0 +1,35775 @@
@@ -68686,10 +68768,10 @@ index e69de29..96aecb8 100644
 +		bState.scanMu.Lock()
 +		cur := bState.cursor
 +		bState.scanMu.Unlock()
-+		// 32 cold sweep + 1 phase1 Lstat + 7 reserved tail = 40 -> 24 bucket entries scanned (total <= 64).
-+		wantBucket := maxReclaimInspectPerCall/2 - 1 - 7
++		// 32 cold sweep + 1 loadReviewEntryFromDisk + 1 phase1 Lstat + 7 reserved tail = 41 -> 23 bucket entries scanned (total <= 64).
++		wantBucket := maxReclaimInspectPerCall/2 - 1 - 1 - 7
 +		if cur != wantBucket {
-+			t.Fatalf("cold-root admission bucket cursor = %d after %d staging sweeps (32 cold Lstats + 1 phase1 + 7 tail reserve), want %d (total <= %d)", cur, removedStaging, wantBucket, maxReclaimInspectPerCall)
++			t.Fatalf("cold-root admission bucket cursor = %d after %d staging sweeps (32 cold Lstats + 1 load + 1 phase1 + 7 tail reserve), want %d (total <= %d)", cur, removedStaging, wantBucket, maxReclaimInspectPerCall)
 +		}
 +	})
 +
@@ -74313,10 +74395,10 @@ index 0000000..21164c6
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..dea70d5
+index 0000000..afb6e4a
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,1674 @@
+@@ -0,0 +1,2056 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -75989,5 +76071,387 @@ index 0000000..dea70d5
 +			t.Fatalf("verifySealedDiskReceiptInRootWithBudget(budget=0) = (st=%v, lstats=%d), want (SealUnavailable, 0)", stZero, zeroLstats.Load())
 +		}
 +		_ = ancient
++	})
++}
++
++func TestR259NearCapFullStagingStageSealLoadBudgetAndSingleSweeperCursor(t *testing.T) {
++	// 1. Sol R222 #1 + Sol/Astra R222 #2:
++	//    When a warm review bucket is near cap (within 64 slots of capLimit, all fresh) AND
++	//    .staging is at hard cap (512) with a reclaimable stage-seal-* orphan (needing 3 top-level
++	//    checks: staging Lstat, associated launch check, pre-rmdir check) at cursor head:
++	//    - ReserveReview MUST give full .staging reclaim priority BEFORE optional proactive bucket
++	//      maintenance so admission succeeds on the first try (no infinite 503 loop), AND
++	//    - Total unfiltered top-level Lstats (including loadReviewEntryFromDisk) MUST be <= 64!
++	t.Run("near-cap-full-staging-stage-seal-reclaims-and-unfiltered-lstats-le-64", func(t *testing.T) {
++		oldCap := maxReviewDiskEntries
++		maxReviewDiskEntries = 144
++		defer func() { maxReviewDiskEntries = oldCap }()
++
++		root := filepath.Join(t.TempDir(), "r259-near-cap-stage-seal")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer func() {
++			lease.Close()
++			retireCachedRootLock(root)
++		}()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		stRoot.Close()
++		key, ok := readStagingKey(lease.dir)
++		if !ok {
++			t.Fatal("readStagingKey failed")
++		}
++
++		// Populate 141 fresh review dirs (near cap 144, within 64 slots).
++		started := time.Now().Add(-time.Minute).UnixNano()
++		var assocLaunch string
++		for i := 0; i < 141; i++ {
++			launch := fmt.Sprintf("review-e25901%02x-2222-4333-8444-55555555%04x", i, i)
++			dir := filepath.Join(root, launch)
++			if err := os.Mkdir(dir, 0700); err != nil {
++				t.Fatal(err)
++			}
++			if i == 0 {
++				assocLaunch = launch
++				rawM, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: launch, Started: started})
++				if err := os.WriteFile(filepath.Join(dir, "producer.json"), rawM, 0600); err != nil {
++					t.Fatal(err)
++				}
++				ridSHA := sha256Hex("resp-r259-0")
++				rec := ReviewReceipt{
++					Schema: ReviewSchema, Launch: launch, Session: "22222222-2222-4333-8444-555555552590",
++					Started: started, Finished: started + int64(time.Second),
++					Complete: true, Sealed: false, Tainted: false, Requests: 1,
++					Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++					ResponseIDSHAs: []string{ridSHA}, LastResponseID: ridSHA, LastOutputSHA256: sha256Hex("ok"),
++				}
++				rawRec, _ := json.Marshal(rec)
++				if err := os.WriteFile(filepath.Join(dir, "receipt.json"), rawRec, 0600); err != nil {
++					t.Fatal(err)
++				}
++			}
++		}
++
++		// Fill .staging to exact maxStagingEntries (512): 511 foreign files + 1 aged stage-seal-* orphan
++		// whose seal.pending.json already moved out (retaining producer.json + seal.sha256 -> 3 checks).
++		stagingPath := filepath.Join(root, ".staging")
++		for i := 0; i < maxStagingEntries-1; i++ {
++			if err := os.WriteFile(filepath.Join(stagingPath, fmt.Sprintf("foreign-%04d", i)), []byte("keep"), 0600); err != nil {
++				t.Fatal(err)
++			}
++		}
++		stageSealName := signStagingDirName(key, "stage-seal-1-2-aabbccdd25900001")
++		stageSealDir := filepath.Join(stagingPath, stageSealName)
++		if err := os.Mkdir(stageSealDir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		sealDigest := sha256Hex("r259-stage-seal-pending")
++		rawSM, _ := json.Marshal(stageSealMarker{
++			Schema: stageSealMarkerSchema, Launch: assocLaunch, Started: started, SealSHA256: sealDigest,
++		})
++		if err := os.WriteFile(filepath.Join(stageSealDir, "producer.json"), rawSM, 0600); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(filepath.Join(stageSealDir, "seal.sha256"), []byte(sealDigest), 0600); err != nil {
++			t.Fatal(err)
++		}
++		oldTime := time.Now().Add(-2 * time.Hour)
++		_ = os.Chtimes(stageSealDir, oldTime, oldTime)
++
++		// Pin stage-seal-* at cursor head and ensure root/staging caches are warm.
++		stagingSweepMu.Lock()
++		if old := stagingSweepCursors[root]; old != nil && old.dir != nil {
++			_ = old.dir.Close()
++		}
++		stagingSweepCursors[root] = &stagingSweepCursor{
++			pending: []string{stageSealName},
++			touched: time.Now(),
++		}
++		stagingSweepMu.Unlock()
++
++		var lstats atomic.Int32
++		restore := setTopLevelLstatHook(func(string) { lstats.Add(1) })
++		res, err := ReserveReview(root, "review-e25901ff-2222-4333-8444-555555559901")
++		restore()
++		if err != nil || res == nil {
++			t.Fatalf("near-cap ReserveReview with full .staging stage-seal-* failed: res=%v err=%v", res, err)
++		}
++		res.Release()
++		if got := int(lstats.Load()); got > maxReclaimInspectPerCall {
++			t.Fatalf("near-cap ReserveReview with full .staging stage-seal-* executed %d unfiltered Lstats, exceeds %d", got, maxReclaimInspectPerCall)
++		}
++		if _, statErr := os.Lstat(stageSealDir); !errors.Is(statErr, os.ErrNotExist) {
++			t.Fatalf("expected stage-seal-* orphan %s to be reclaimed, statErr=%v", stageSealName, statErr)
++		}
++
++		// Also test warm near-cap bucket + full .staging with expired pending-* file (Sol #2 exact repro):
++		// previously loadReviewEntryFromDisk was uncharged, allowing 65 top-level Lstats.
++		pendingName := signStagingFileName(key, "pending-259-1-0000000000002591")
++		pendingPath := filepath.Join(stagingPath, pendingName)
++		pendingBody := fmt.Sprintf(`{"schema":"cliproxy-preflight-v1","session":"preflight-e2590000-0000-4000-8000-000000002591","started_ns":%d,"finished_ns":%d,"complete":true,"routes":["codex:gpt-6.2-sol@chatgpt.com"]}`, oldTime.UnixNano(), oldTime.UnixNano())
++		if err := os.WriteFile(pendingPath, []byte(pendingBody), 0600); err != nil {
++			t.Fatal(err)
++		}
++		_ = os.Chtimes(pendingPath, oldTime, oldTime)
++		stagingSweepMu.Lock()
++		if old := stagingSweepCursors[root]; old != nil && old.dir != nil {
++			_ = old.dir.Close()
++		}
++		stagingSweepCursors[root] = &stagingSweepCursor{
++			pending: []string{pendingName},
++			touched: time.Now(),
++		}
++		stagingSweepMu.Unlock()
++
++		var lstats2 atomic.Int32
++		restore2 := setTopLevelLstatHook(func(string) { lstats2.Add(1) })
++		res2, err2 := ReserveReview(root, "review-e25901ff-2222-4333-8444-555555559902")
++		restore2()
++		if err2 != nil || res2 == nil {
++			t.Fatalf("near-cap ReserveReview with full .staging pending-* failed: res=%v err=%v", res2, err2)
++		}
++		res2.Release()
++		if got := int(lstats2.Load()); got > maxReclaimInspectPerCall {
++			t.Fatalf("near-cap ReserveReview with full .staging pending-* executed %d unfiltered Lstats, exceeds %d", got, maxReclaimInspectPerCall)
++		}
++	})
++
++	// 2. Sol + Astra R222 #2:
++	//    loadReviewEntryFromDiskWithBudget MUST debit shared inspectBudget on BOTH initial lookup
++	//    and post-reclaim refresh (with 1 unit reserved across full-ledger reclaim), and fail closed
++	//    with 0 Lstats when inspectBudget == 0.
++	t.Run("load-review-entry-budgeted-and-post-reclaim-refresh-reserved", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r259-load-budget")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatal(err)
++		}
++		defer retireCachedRootLock(root)
++
++		var zeroLstats atomic.Int32
++		restoreZero := setTopLevelLstatHook(func(string) { zeroLstats.Add(1) })
++		zeroB := 0
++		swept := false
++		_, err := getOrCreateReviewEntryContextWithBudget(
++			context.Background(), root, "review-e2590200-2222-4333-8444-555555559901", "11111111-2222-4333-8444-555555552591",
++			time.Now(), true, false, false, &zeroB, &swept,
++		)
++		restoreZero()
++		if !errors.Is(err, ErrUnavailable) || zeroLstats.Load() != 0 {
++			t.Fatalf("getOrCreate(budget=0) = (err=%v, lstats=%d), want (ErrUnavailable, 0)", err, zeroLstats.Load())
++		}
++
++		// Full ledger with 80 deleted roots: initial load (1) + reclaim/flush (62) + reserved post-reclaim
++		// refresh (1) = exact 64 budget consumed and actual unfiltered Lstats <= 64.
++		origCap := maxReviewLedgerEntries
++		reviewMu.Lock()
++		savedLedger := reviewLedger
++		savedBindings := sealedBindings
++		reviewLedger = make(map[string]*reviewEntry)
++		sealedBindings = make(map[string]sealedDirBinding)
++		reviewMu.Unlock()
++		maxReviewLedgerEntries = 80
++		defer func() {
++			maxReviewLedgerEntries = origCap
++			reviewMu.Lock()
++			reviewLedger = savedLedger
++			sealedBindings = savedBindings
++			reviewMu.Unlock()
++		}()
++		baseDir := t.TempDir()
++		oldTime := time.Now().Add(-reviewDiskRetention - time.Hour)
++		reviewMu.Lock()
++		for i := 0; i < 80; i++ {
++			r := filepath.Join(baseDir, fmt.Sprintf("gone-%03d", i))
++			cleanR, _ := cleanPrivateRoot(r)
++			l := fmt.Sprintf("review-e25902%02x-2222-4333-8444-55555555%04x", i, i)
++			reviewLedger[cleanR+"\x00"+l] = &reviewEntry{
++				directory: filepath.Join(cleanR, l), launch: l,
++				tainted: true, taintedPersisted: false, touched: oldTime,
++			}
++		}
++		reviewMu.Unlock()
++
++		var fullLstats atomic.Int32
++		restoreFull := setTopLevelLstatHook(func(string) { fullLstats.Add(1) })
++		budget := maxReclaimInspectPerCall
++		sweptFull := false
++		_, errFull := getOrCreateReviewEntryContextWithBudget(
++			context.Background(), root, "review-e25902ff-2222-4333-8444-555555559902", "11111111-2222-4333-8444-555555552592",
++			time.Now(), true, false, false, &budget, &sweptFull,
++		)
++		restoreFull()
++		if !errors.Is(errFull, ErrUnavailable) {
++			t.Fatalf("full-ledger getOrCreate err = %v, want ErrUnavailable", errFull)
++		}
++		if budget != 0 {
++			t.Fatalf("full-ledger remaining budget = %d, want 0 (initial 1 + 62 reclaim + 1 reserved refresh)", budget)
++		}
++		if got := int(fullLstats.Load()); got > maxReclaimInspectPerCall {
++			t.Fatalf("full-ledger getOrCreate executed %d unfiltered Lstats, exceeds %d", got, maxReclaimInspectPerCall)
++		}
++	})
++
++	// 3. Astra R222 #1 + oversizedRootCursors sibling:
++	//    Only ONE sweeper per root may advance stagingSweepCursors / oversizedRootCursors at a time;
++	//    a concurrent sweeper MUST return 0 immediately without opening offset 0 or discarding the
++	//    active sweeper's farther-along cursor & pending items.
++	t.Run("concurrent-staging-and-oversized-sweepers-preserve-cursor-progress", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r259-concurrent-sweeper")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer func() {
++			lease.Close()
++			retireCachedRootLock(root)
++		}()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer stRoot.Close()
++		key, ok := readStagingKey(lease.dir)
++		if !ok {
++			t.Fatal("readStagingKey failed")
++		}
++		stagingPath := filepath.Join(root, ".staging")
++		oldTime := time.Now().Add(-2 * time.Hour)
++		firstOrphan := signStagingFileName(key, "pending-259-3-0000000000000001")
++		tailOrphan := signStagingFileName(key, "pending-259-3-0000000000000002")
++		for _, fn := range []string{firstOrphan, tailOrphan} {
++			p := filepath.Join(stagingPath, fn)
++			body := fmt.Sprintf(`{"schema":"cliproxy-preflight-v1","session":"preflight-e2590000-0000-4000-8000-%012d","started_ns":%d,"finished_ns":%d,"complete":true,"routes":["codex:gpt-6.2-sol@chatgpt.com"]}`, len(fn), oldTime.UnixNano(), oldTime.UnixNano())
++			if err := os.WriteFile(p, []byte(body), 0600); err != nil {
++				t.Fatal(err)
++			}
++			_ = os.Chtimes(p, oldTime, oldTime)
++		}
++		// Seed cursor with [firstOrphan, tailOrphan]; sweeper 1 has budget=2 (removes firstOrphan,
++		// leaves tailOrphan in nextPending). While sweeper 1 is paused mid-sweep, sweeper 2 enters
++		// concurrently and MUST return 0 without overwriting the cursor with offset 0.
++		stagingSweepMu.Lock()
++		if old := stagingSweepCursors[root]; old != nil && old.dir != nil {
++			_ = old.dir.Close()
++		}
++		stagingSweepCursors[root] = &stagingSweepCursor{
++			pending: []string{firstOrphan, tailOrphan},
++			touched: time.Now(),
++		}
++		stagingSweepMu.Unlock()
++
++		entered := make(chan struct{})
++		release := make(chan struct{})
++		var pausedOnce atomic.Bool
++		restore := setTopLevelLstatHook(func(name string) {
++			if name == firstOrphan && pausedOnce.CompareAndSwap(false, true) {
++				close(entered)
++				<-release
++			}
++		})
++		defer restore()
++
++		stMeta := statRootHandleMeta(stRoot)
++		done1 := make(chan int, 1)
++		go func() {
++			b1 := 2
++			done1 <- sweepOrphanStagingDirWithOpts(lease.dir, stRoot, root, "", stMeta.dev, stMeta.ino, stMeta.valid, false, false, &b1, nil)
++		}()
++		<-entered
++
++		// Concurrent sweeper 2 MUST skip without touching cursor or scanning offset 0.
++		b2 := 64
++		r2 := sweepOrphanStagingDirWithOpts(lease.dir, stRoot, root, "", stMeta.dev, stMeta.ino, stMeta.valid, false, false, &b2, nil)
++		if r2 != 0 || b2 != 64 {
++			close(release)
++			<-done1
++			t.Fatalf("concurrent staging sweeper 2 = (removed=%d, remBudget=%d), want (0, 64)", r2, b2)
++		}
++		close(release)
++		r1 := <-done1
++		restore()
++		if r1 != 1 {
++			t.Fatalf("staging sweeper 1 removed = %d, want 1", r1)
++		}
++		stagingSweepMu.Lock()
++		cur := stagingSweepCursors[root]
++		var gotPending []string
++		if cur != nil {
++			gotPending = append([]string(nil), cur.pending...)
++		}
++		stagingSweepMu.Unlock()
++		if len(gotPending) != 1 || gotPending[0] != tailOrphan {
++			t.Fatalf("staging cursor after concurrent sweep = %v, want [%s]", gotPending, tailOrphan)
++		}
++
++		// Same guarantee for oversizedRootCursors: concurrent sweeper skips instead of resetting offset 0.
++		overRoot := filepath.Join(t.TempDir(), "r259-concurrent-oversized")
++		overLease, err := acquirePrivateRootLease(overRoot)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer func() {
++			overLease.Close()
++			retireCachedRootLock(overRoot)
++		}()
++		lA := "review-e2590301-2222-4333-8444-555555550001"
++		lB := "review-e2590302-2222-4333-8444-555555550002"
++		for _, ln := range []string{lA, lB} {
++			if err := os.Mkdir(filepath.Join(overRoot, ln), 0700); err != nil {
++				t.Fatal(err)
++			}
++		}
++		oversizedRootSweepMu.Lock()
++		if old := oversizedRootCursors[overRoot]; old != nil && old.dir != nil {
++			_ = old.dir.Close()
++		}
++		oversizedRootCursors[overRoot] = &stagingSweepCursor{
++			pending: []string{lA, lB},
++			touched: time.Now(),
++		}
++		oversizedRootSweepMu.Unlock()
++
++		enteredO := make(chan struct{})
++		releaseO := make(chan struct{})
++		var pausedO atomic.Bool
++		restoreO := setTopLevelLstatHook(func(name string) {
++			if name == lA && pausedO.CompareAndSwap(false, true) {
++				close(enteredO)
++				<-releaseO
++			}
++		})
++		defer restoreO()
++
++		doneO1 := make(chan int, 1)
++		go func() {
++			ob1 := 1
++			doneO1 <- reclaimOversizedRootBatchWithBudget(overLease.dir, overRoot, &ob1)
++		}()
++		<-enteredO
++
++		ob2 := 64
++		ro2 := reclaimOversizedRootBatchWithBudget(overLease.dir, overRoot, &ob2)
++		if ro2 != 0 || ob2 != 64 {
++			close(releaseO)
++			<-doneO1
++			t.Fatalf("concurrent oversized sweeper 2 = (reclaimed=%d, remBudget=%d), want (0, 64)", ro2, ob2)
++		}
++		close(releaseO)
++		<-doneO1
++		restoreO()
++
++		oversizedRootSweepMu.Lock()
++		ocur := oversizedRootCursors[overRoot]
++		var gotOPending []string
++		if ocur != nil {
++			gotOPending = append([]string(nil), ocur.pending...)
++		}
++		oversizedRootSweepMu.Unlock()
++		if len(gotOPending) != 1 || gotOPending[0] != lB {
++			t.Fatalf("oversized cursor after concurrent sweep = %v, want [%s]", gotOPending, lB)
++		}
 +	})
 +}
