@@ -8,22 +8,168 @@
 # 用法：在 rust/ 目录下运行。
 set -uo pipefail
 
-check() {
-  local cfg="$1" file="$2" test_flag="$3" codes="${4:-E0308}" expected="${5:-}"
-  local start
-  start=$(grep -n "${cfg})" "$file" | grep -m1 '#\[cfg' | cut -d: -f1)
+# 四条负例共享同一 s_structure_session 依赖图：用 --profile test 复用前步 cargo test 已编好的
+# libnewchan_rust，并在 RUSTC_WRAPPER 拦截最终 bin 的 rustc 命令行后并发执行 4 路 --emit=metadata
+# 类型检查（各用独立 --out-dir，零污染 target/），校验与输出顺序与串行版逐字一致。
+WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/compile-negatives-1394.XXXXXX")
+trap 'rm -rf "$WORK_DIR"' EXIT
+
+CFGS=(
+  "issue1394_capture_callback_refusal"
+  "issue1394_closed_owner_refusal"
+  "issue1890_read_snapshot_refusal"
+  "issue1890_snapshot_query_refusal"
+)
+FILES=(
+  "src/bin/s_session_v2/content_store.rs"
+  "src/bin/s_session_v3/audit_store.rs"
+  "src/bin/s_session_v3/history.rs"
+  "src/bin/s_session_v3/history.rs"
+)
+TEST_FLAGS=(
+  "--test"
+  ""
+  ""
+  ""
+)
+CODES=(
+  "E0308"
+  "E0308"
+  "E0308|E0599|E0616"
+  "E0451"
+)
+EXPECTED=(
+  ""
+  ""
+  "9"
+  "1"
+)
+
+STARTS=()
+: > "$WORK_DIR/jobs.tsv"
+for i in "${!CFGS[@]}"; do
+  start=$(grep -n "${CFGS[$i]})" "${FILES[$i]}" | grep -m1 '#\[cfg' | cut -d: -f1)
   if [ -z "$start" ]; then
-    echo "FAIL ${cfg}: ${file} 中找不到 #[cfg(...${cfg}...)]"; return 1
+    echo "FAIL ${CFGS[$i]}: ${FILES[$i]} 中找不到 #[cfg(...${CFGS[$i]}...)]"
+    exit 1
   fi
+  STARTS+=("$start")
+  printf '%s\t%s\t%s\n' "$i" "${CFGS[$i]}" "${TEST_FLAGS[$i]}" >> "$WORK_DIR/jobs.tsv"
+done
+
+WRAPPER="$WORK_DIR/rustc_wrapper.sh"
+cat > "$WRAPPER" <<'WRAPPER_EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+
+is_target=0
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "--crate-name" ] && [ "$arg" = "s_structure_session" ]; then
+    is_target=1
+    break
+  fi
+  prev="$arg"
+done
+
+if [ "$is_target" -eq 0 ]; then
+  if [ -n "${CN1394_ORIG_WRAPPER:-}" ]; then
+    exec "$CN1394_ORIG_WRAPPER" "$@"
+  fi
+  exec "$@"
+fi
+
+RUSTC_BIN="$1"
+shift
+
+BASE_ARGS=()
+skip_next=0
+while [ "$#" -gt 0 ]; do
+  arg="$1"
+  shift
+  if [ "$skip_next" -eq 1 ]; then
+    skip_next=0
+    continue
+  fi
+  case "$arg" in
+    --test)
+      continue
+      ;;
+    --error-format=*|--error-format|--json=*|--json)
+      if [ "$arg" = "--error-format" ] || [ "$arg" = "--json" ]; then skip_next=1; fi
+      continue
+      ;;
+    --emit=*|--emit)
+      if [ "$arg" = "--emit" ]; then skip_next=1; fi
+      continue
+      ;;
+    --out-dir|-o)
+      skip_next=1
+      continue
+      ;;
+    --out-dir=*)
+      continue
+      ;;
+    --cfg)
+      if [ "$#" -gt 0 ] && [ "$1" = "hc_compile_negatives_1394_probe" ]; then
+        skip_next=1
+        continue
+      fi
+      ;;
+  esac
+  BASE_ARGS+=("$arg")
+done
+
+run_one() {
+  local idx="$1" cfg="$2" test_flag="$3"
+  local out_dir="$CN1394_WORK_DIR/rmeta_${idx}"
+  mkdir -p "$out_dir"
+  local extra=(--emit=metadata --out-dir "$out_dir")
+  if [ -n "$test_flag" ]; then
+    extra+=("$test_flag")
+  fi
+  extra+=(--cfg "$cfg")
+  "$RUSTC_BIN" "${BASE_ARGS[@]}" "${extra[@]}" > "$CN1394_WORK_DIR/out_${idx}" 2>&1
+  printf '%s\n' "$?" > "$CN1394_WORK_DIR/rc_${idx}"
+}
+
+pids=()
+while IFS=$'\t' read -r idx cfg test_flag; do
+  run_one "$idx" "$cfg" "$test_flag" &
+  pids+=("$!")
+done < "$CN1394_WORK_DIR/jobs.tsv"
+for pid in "${pids[@]}"; do
+  wait "$pid" || true
+done
+touch "$CN1394_WORK_DIR/captured_ok"
+exit 99
+WRAPPER_EOF
+chmod +x "$WRAPPER"
+
+cargo_out=$(
+  CN1394_WORK_DIR="$WORK_DIR" \
+  CN1394_ORIG_WRAPPER="${RUSTC_WRAPPER:-}" \
+  RUSTC_WRAPPER="$WRAPPER" \
+  cargo rustc --profile test --locked --features s_session --bin s_structure_session -- --cfg hc_compile_negatives_1394_probe 2>&1
+)
+cargo_rc=$?
+
+if [ ! -f "$WORK_DIR/captured_ok" ]; then
+  printf '%s\n' "$cargo_out" | tail -60
+  echo "FAIL check-compile-negatives-1394: 依赖或入口编译未到达 s_structure_session（rc=${cargo_rc}）"
+  exit 1
+fi
+
+validate() {
+  local idx="$1" cfg="$2" file="$3" start="$4" codes="${5:-E0308}" expected="${6:-}"
   local out rc
-  # shellcheck disable=SC2086
-  out=$(cargo rustc --locked --features s_session --bin s_structure_session -- ${test_flag} --cfg "$cfg" 2>&1)
-  rc=$?
+  out=$(cat "$WORK_DIR/out_${idx}")
+  rc=$(cat "$WORK_DIR/rc_${idx}")
   if [ "$rc" -eq 0 ]; then
     echo "FAIL ${cfg}: 负例编译通过，类型边界不再拒绝旧写法"; return 1
   fi
   local errors locations
-  errors=$(printf '%s\n' "$out" | grep -E '^error(\[E[0-9]+\])?: ' | grep -v '^error: could not compile' || true)
+  errors=$(printf '%s\n' "$out" | grep -E '^error(\[E[0-9]+\])?: ' | grep -v '^error: could not compile' | grep -v '^error: aborting due to ' || true)
   if [ -z "$errors" ]; then
     printf '%s\n' "$out" | tail -40
     echo "FAIL ${cfg}: rustc 失败但没有编译错误（rc=${rc}）"; return 1
@@ -51,8 +197,7 @@ check() {
 }
 
 status=0
-check issue1394_capture_callback_refusal src/bin/s_session_v2/content_store.rs --test || status=1
-check issue1394_closed_owner_refusal src/bin/s_session_v3/audit_store.rs "" || status=1
-check issue1890_read_snapshot_refusal src/bin/s_session_v3/history.rs "" "E0308|E0599|E0616" 9 || status=1
-check issue1890_snapshot_query_refusal src/bin/s_session_v3/history.rs "" "E0451" 1 || status=1
+for i in "${!CFGS[@]}"; do
+  validate "$i" "${CFGS[$i]}" "${FILES[$i]}" "${STARTS[$i]}" "${CODES[$i]}" "${EXPECTED[$i]}" || status=1
+done
 exit $status
