@@ -13483,10 +13483,10 @@ index 0000000..599eff2
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..3f8d8c5 100644
+index e69de29..a7d4788 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,23035 @@
+@@ -0,0 +1,23284 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14142,7 +14142,9 @@ index e69de29..3f8d8c5 100644
 +	rootInitGates      = make(map[string]*rootInitGate)
 +	rootLockMu         sync.Mutex
 +	rootLocks          = make(map[string]*heldRootLock)
++	rootLockInFlight   int
 +	maxCachedRootLocks = 32
++	lstatRootLockFn    = os.Lstat
 +)
 +
 +type rootInitGate struct {
@@ -15871,6 +15873,7 @@ index e69de29..3f8d8c5 100644
 +	parentDev uint64
 +	parentIno uint64
 +	refs      int
++	useGen    uint64
 +	lastUsed  time.Time
 +}
 +
@@ -28031,6 +28034,10 @@ index e69de29..3f8d8c5 100644
 +		}
 +		candRoot := otherRoots[(start+step)%len(otherRoots)]
 +		advanced = step + 1
++		// Debit 1 inspection BEFORE touching the filesystem (checkPrivateDir / lease acquire)
++		// so missing, inaccessible, or unleasable candidate roots strictly count against the
++		// 64-entry per-call cap and cursor rotation resumes at the next uninspected root.
++		*inspectBudget--
 +		// Never recreate a deleted root while reclaiming global bindings/FDs.
 +		exists, cerr := checkPrivateDir(candRoot, true)
 +		if cerr != nil || !exists {
@@ -29653,6 +29660,7 @@ index e69de29..3f8d8c5 100644
 +type rootPruneCandidate struct {
 +	path     string
 +	lock     *heldRootLock
++	useGen   uint64
 +	lastUsed time.Time
 +}
 +
@@ -29668,79 +29676,265 @@ index e69de29..3f8d8c5 100644
 +	}
 +}
 +
-+func snapshotBusyRootsNonBlocking() (map[string]struct{}, bool) {
-+	busy := make(map[string]struct{})
-+	if !reviewMu.TryLock() {
-+		return nil, false
-+	}
-+	addRootFromKey := func(k string) {
-+		if sep := strings.IndexByte(k, '\x00'); sep > 0 {
-+			busy[k[:sep]] = struct{}{}
-+		}
-+	}
++// hasRootInMemoryStateLocked reports whether root currently has ANY in-memory review, binding,
++// pending, sealing, reclaiming, disk-taint, or active-staging state. Caller MUST hold both
++// reviewMu and activeStagingMu (canonical lock order: reviewMu -> activeStagingMu -> rootLockMu).
++func hasRootInMemoryStateLocked(root string) bool {
++	prefix := root + "\x00"
 +	for k := range reviewLedger {
-+		addRootFromKey(k)
++		if strings.HasPrefix(k, prefix) {
++			return true
++		}
 +	}
 +	for k := range sealedBindings {
-+		addRootFromKey(k)
-+	}
-+	for k := range pendingReviewLaunches {
-+		addRootFromKey(k)
-+	}
-+	for k := range activeSealingKeys {
-+		addRootFromKey(k)
-+	}
-+	for k := range reclaimingKeys {
-+		addRootFromKey(k)
-+	}
-+	for k := range pendingDiskTaintKeys {
-+		addRootFromKey(k)
-+	}
-+	reviewMu.Unlock()
-+
-+	activeStagingMu.Lock()
-+	for k := range activeStaging {
-+		if sep := strings.IndexByte(k, '\x00'); sep > 0 {
-+			busy[k[:sep]] = struct{}{}
++		if strings.HasPrefix(k, prefix) {
++			return true
 +		}
 +	}
-+	activeStagingMu.Unlock()
-+	return busy, true
++	for k := range pendingReviewLaunches {
++		if strings.HasPrefix(k, prefix) {
++			return true
++		}
++	}
++	for k := range activeSealingKeys {
++		if strings.HasPrefix(k, prefix) {
++			return true
++		}
++	}
++	for k := range reclaimingKeys {
++		if strings.HasPrefix(k, prefix) {
++			return true
++		}
++	}
++	for k := range pendingDiskTaintKeys {
++		if strings.HasPrefix(k, prefix) {
++			return true
++		}
++	}
++	for k := range activeStaging {
++		if strings.HasPrefix(k, prefix) {
++			return true
++		}
++	}
++	return false
 +}
 +
-+func pruneAndEvictRootLocks(excludeRoot string, targetMax int) bool {
++// evictStatelessIdleRootLocksAtomic atomically verifies (under reviewMu -> activeStagingMu ->
++// rootLockMu, using non-blocking reviewMu.TryLock) that each candidate root has zero in-memory
++// review/binding/staging state, refs == 1, and matching useGen before removing it from rootLocks.
++// Eliminates any TOCTOU window between state inspection and single-writer flock release.
++func evictStatelessIdleRootLocksAtomic(cands []rootPruneCandidate, targetMax int) bool {
++	if len(cands) == 0 {
++		rootLockMu.Lock()
++		enough := len(rootLocks)+rootLockInFlight <= targetMax
++		rootLockMu.Unlock()
++		return enough
++	}
++	sorted := append([]rootPruneCandidate(nil), cands...)
++	slices.SortFunc(sorted, func(a, b rootPruneCandidate) int {
++		if c := a.lastUsed.Compare(b.lastUsed); c != 0 {
++			return c
++		}
++		return strings.Compare(a.path, b.path)
++	})
++	if !reviewMu.TryLock() {
++		rootLockMu.Lock()
++		enough := len(rootLocks)+rootLockInFlight <= targetMax
++		rootLockMu.Unlock()
++		return enough
++	}
++	var toClose []*heldRootLock
++	var evictedPaths []string
++	activeStagingMu.Lock()
++	rootLockMu.Lock()
++	for _, cand := range sorted {
++		if len(rootLocks)+rootLockInFlight <= targetMax {
++			break
++		}
++		cur := rootLocks[cand.path]
++		if cur == nil || cur != cand.lock || cur.refs != 1 || cur.useGen != cand.useGen {
++			continue
++		}
++		if hasRootInMemoryStateLocked(cand.path) {
++			continue
++		}
++		delete(rootLocks, cand.path)
++		evictedPaths = append(evictedPaths, cand.path)
++		cur.refs--
++		if cur.refs == 0 {
++			toClose = append(toClose, cur)
++		}
++	}
++	enough := len(rootLocks)+rootLockInFlight <= targetMax
++	rootLockMu.Unlock()
++	activeStagingMu.Unlock()
++	reviewMu.Unlock()
++
++	for _, p := range evictedPaths {
++		closeStagingSweepCursorForRoot(p)
++	}
++	for _, h := range toClose {
++		closeHeldRootLock(h)
++	}
++	return enough
++}
++
++type expiredCachedRootCandidate struct {
++	cand         rootPruneCandidate
++	expiredNames []string
++}
++
++// collectFullyExpiredCachedRoots finds alive cached roots whose entire in-memory review/binding
++// state is idle and past reviewDiskRetention (with zero active/pending/staging/unpersisted-taint
++// work), ordered oldest-used first so bounded reclamation can drain one cached root and evict it.
++func collectFullyExpiredCachedRoots(alive []rootPruneCandidate) []expiredCachedRootCandidate {
++	if len(alive) == 0 || !reviewMu.TryLock() {
++		return nil
++	}
++	activeStagingMu.Lock()
++	now := time.Now()
++	retention := reviewDiskRetention
++	candByPath := make(map[string]rootPruneCandidate, len(alive))
++	for _, c := range alive {
++		candByPath[c.path] = c
++	}
++	blocked := make(map[string]bool, len(alive))
++	namesByRoot := make(map[string]map[string]struct{})
++	markBlockedFromKey := func(k string) {
++		if sep := strings.IndexByte(k, '\x00'); sep > 0 {
++			r := k[:sep]
++			if _, ok := candByPath[r]; ok {
++				blocked[r] = true
++			}
++		}
++	}
++	for k := range pendingReviewLaunches {
++		markBlockedFromKey(k)
++	}
++	for k := range activeSealingKeys {
++		markBlockedFromKey(k)
++	}
++	for k := range reclaimingKeys {
++		markBlockedFromKey(k)
++	}
++	for k := range pendingDiskTaintKeys {
++		markBlockedFromKey(k)
++	}
++	for k := range activeStaging {
++		markBlockedFromKey(k)
++	}
++	for k, b := range sealedBindings {
++		sep := strings.IndexByte(k, '\x00')
++		if sep <= 0 || sep+1 >= len(k) {
++			continue
++		}
++		r, name := k[:sep], k[sep+1:]
++		if _, ok := candByPath[r]; !ok || blocked[r] {
++			continue
++		}
++		if now.Sub(b.recordedAt) < retention {
++			blocked[r] = true
++			continue
++		}
++		if namesByRoot[r] == nil {
++			namesByRoot[r] = make(map[string]struct{})
++		}
++		namesByRoot[r][name] = struct{}{}
++	}
++	for k, ent := range reviewLedger {
++		sep := strings.IndexByte(k, '\x00')
++		if sep <= 0 || sep+1 >= len(k) {
++			continue
++		}
++		r, name := k[:sep], k[sep+1:]
++		if _, ok := candByPath[r]; !ok || blocked[r] {
++			continue
++		}
++		if ent == nil || ent.inFlight > 0 || ent.sealing || ent.failurePersistQueued || ent.failurePersistRunning ||
++			ent.hasUnpersistedTaint() || now.Sub(ent.touched) < retention {
++			blocked[r] = true
++			continue
++		}
++		if !ent.mu.TryLock() {
++			blocked[r] = true
++			continue
++		}
++		unpersisted := !ent.sealed && ent.tainted && !ent.taintedPersisted
++		ent.mu.Unlock()
++		if unpersisted {
++			blocked[r] = true
++			continue
++		}
++		if namesByRoot[r] == nil {
++			namesByRoot[r] = make(map[string]struct{})
++		}
++		namesByRoot[r][name] = struct{}{}
++	}
++	activeStagingMu.Unlock()
++	reviewMu.Unlock()
++
++	var out []expiredCachedRootCandidate
++	for r, nameSet := range namesByRoot {
++		if blocked[r] || len(nameSet) == 0 {
++			continue
++		}
++		names := make([]string, 0, len(nameSet))
++		for n := range nameSet {
++			names = append(names, n)
++		}
++		slices.Sort(names)
++		out = append(out, expiredCachedRootCandidate{
++			cand:         candByPath[r],
++			expiredNames: names,
++		})
++	}
++	slices.SortFunc(out, func(a, b expiredCachedRootCandidate) int {
++		if c := a.cand.lastUsed.Compare(b.cand.lastUsed); c != 0 {
++			return c
++		}
++		return strings.Compare(a.cand.path, b.cand.path)
++	})
++	return out
++}
++
++func pruneAndEvictRootLocks(excludeRoot string, targetMax int, inspectBudget *int) bool {
 +	if targetMax < 0 {
 +		targetMax = 0
 +	}
 +	rootLockMu.Lock()
-+	if len(rootLocks) <= targetMax {
++	if len(rootLocks)+rootLockInFlight <= targetMax {
 +		rootLockMu.Unlock()
 +		return true
 +	}
 +	cands := make([]rootPruneCandidate, 0, len(rootLocks))
 +	for k, v := range rootLocks {
 +		if k != excludeRoot {
-+			cands = append(cands, rootPruneCandidate{path: k, lock: v, lastUsed: v.lastUsed})
++			cands = append(cands, rootPruneCandidate{path: k, lock: v, useGen: v.useGen, lastUsed: v.lastUsed})
 +		}
 +	}
 +	rootLockMu.Unlock()
 +
-+	// Phase 1: prune roots whose directory path no longer exists on disk.
-+	var dead []rootPruneCandidate
++	// Phase 1: ONLY treat confirmed absence (ENOENT / ENOTDIR) as deleted; transient I/O or
++	// permission errors (EIO / EACCES / EPERM) MUST preserve the cached single-writer flock.
++	// Confirmed-absent paths already fail verifyRootStillBound so this process can no longer
++	// reuse the old descriptor and dropping its idle cache ref (refs==1 && matching useGen) is safe.
++	var deadAbsent []rootPruneCandidate
 +	var alive []rootPruneCandidate
 +	for _, cand := range cands {
-+		if _, statErr := os.Lstat(cand.path); statErr != nil {
-+			dead = append(dead, cand)
-+		} else {
++		_, statErr := lstatRootLockFn(cand.path)
++		if statErr == nil {
 +			alive = append(alive, cand)
++		} else if errors.Is(statErr, os.ErrNotExist) || errors.Is(statErr, syscall.ENOTDIR) {
++			deadAbsent = append(deadAbsent, cand)
 +		}
++		// Any other Lstat error (EIO, EACCES, EPERM, ...): keep lock intact.
 +	}
-+	var toClose []*heldRootLock
-+	var evictedPaths []string
-+	if len(dead) > 0 {
++	if len(deadAbsent) > 0 {
++		var toClose []*heldRootLock
++		var evictedPaths []string
 +		rootLockMu.Lock()
-+		for _, cand := range dead {
-+			if cur := rootLocks[cand.path]; cur == cand.lock {
++		for _, cand := range deadAbsent {
++			if cur := rootLocks[cand.path]; cur == cand.lock && cur.refs == 1 && cur.useGen == cand.useGen {
 +				delete(rootLocks, cand.path)
 +				evictedPaths = append(evictedPaths, cand.path)
 +				cur.refs--
@@ -29749,7 +29943,7 @@ index e69de29..3f8d8c5 100644
 +				}
 +			}
 +		}
-+		enough := len(rootLocks) <= targetMax
++		enough := len(rootLocks)+rootLockInFlight <= targetMax
 +		rootLockMu.Unlock()
 +		for _, p := range evictedPaths {
 +			closeStagingSweepCursorForRoot(p)
@@ -29760,58 +29954,99 @@ index e69de29..3f8d8c5 100644
 +		if enough {
 +			return true
 +		}
-+		toClose = nil
-+		evictedPaths = nil
 +	}
 +
-+	// Phase 2: evict oldest-used idle stateless roots (refs == 1 AND zero in-memory review/binding/
-+	// staging state in this process) so sequential multi-root usage stays strictly within the hard FD cap
-+	// while never dropping single-writer flock on any root with live in-memory state or active leases.
-+	busyRoots, okSnap := snapshotBusyRootsNonBlocking()
-+	if okSnap && len(alive) > 0 {
-+		var evictable []rootPruneCandidate
-+		for _, cand := range alive {
-+			if _, busy := busyRoots[cand.path]; !busy {
-+				evictable = append(evictable, cand)
-+			}
++	// Phase 2: atomically evict oldest-used idle stateless roots (refs == 1, matching useGen,
++	// AND zero in-memory review/binding/staging state checked while holding reviewMu +
++	// activeStagingMu + rootLockMu together).
++	if evictStatelessIdleRootLocksAtomic(alive, targetMax) {
++		return true
++	}
++
++	// Phase 2.5: if cache slots remain full solely with live roots whose in-memory bindings/ledger
++	// entries are ALL idle and past reviewDiskRetention, run bounded on-disk reclamation using
++	// tryReuseCachedRootLease (zero recursion) within the caller's 64-entry budget so expired
++	// historical roots can never permanently wedge new roots.
++	if len(alive) > 0 {
++		budget := inspectBudget
++		if budget == nil {
++			b := maxReclaimInspectPerCall
++			budget = &b
 +		}
-+		slices.SortFunc(evictable, func(a, b rootPruneCandidate) int {
-+			if c := a.lastUsed.Compare(b.lastUsed); c != 0 {
-+				return c
-+			}
-+			return strings.Compare(a.path, b.path)
-+		})
-+		if len(evictable) > 0 {
-+			rootLockMu.Lock()
-+			for _, cand := range evictable {
-+				if len(rootLocks) <= targetMax {
++		if *budget > 0 {
++			expiredRoots := collectFullyExpiredCachedRoots(alive)
++			for _, item := range expiredRoots {
++				if *budget <= 0 {
 +					break
 +				}
-+				if cur := rootLocks[cand.path]; cur == cand.lock && cur.refs == 1 {
-+					delete(rootLocks, cand.path)
-+					evictedPaths = append(evictedPaths, cand.path)
-+					cur.refs--
-+					if cur.refs == 0 {
-+						toClose = append(toClose, cur)
-+					}
++				// Debit 1 inspection before touching the cached root lease / filesystem.
++				*budget--
++				otherLease := tryReuseCachedRootLease(item.cand.path)
++				if otherLease == nil {
++					continue
 +				}
-+			}
-+			enough := len(rootLocks) <= targetMax
-+			rootLockMu.Unlock()
-+			for _, p := range evictedPaths {
-+				closeStagingSweepCursorForRoot(p)
-+			}
-+			for _, h := range toClose {
-+				closeHeldRootLock(h)
-+			}
-+			if enough {
-+				return true
++				if *budget <= 0 {
++					otherLease.Close()
++					break
++				}
++				otherBState, releaseOtherBucket := acquireBucketState(item.cand.path, true)
++				otherIdx, releaseOtherIdx, _, idxErr := acquireRootDirIndexForHandle(otherLease.dir)
++				if idxErr == nil {
++					otherCount, otherTrunc, otherErr := otherIdx.bucketCount(otherLease.dir, true)
++					if !otherLease.sweptStaging && *budget > 0 {
++						stagingCap := *budget
++						if otherErr == nil && !otherTrunc && otherCount > 0 {
++							if half := maxReclaimInspectPerCall / 2; half > 0 && stagingCap > half {
++								stagingCap = half
++							}
++						}
++						if stagingCap > 0 {
++							stagingRem := stagingCap
++							sweepOrphanStagingInRootWithBudget(otherLease.dir, item.cand.path, "", false, false, &stagingRem)
++							used := stagingCap - stagingRem
++							*budget -= used
++							if *budget < 0 {
++								*budget = 0
++							}
++						}
++					}
++					if otherErr == nil && !otherTrunc && otherCount > 0 && *budget > 0 {
++						present := make([]string, 0, len(item.expiredNames))
++						for _, n := range item.expiredNames {
++							if otherIdx.contains(n, true) {
++								present = append(present, n)
++							}
++						}
++						if len(present) > 0 {
++							reclaimBucketSliceWithBudget(otherLease.dir, item.cand.path, present, true, len(present), len(present), otherBState, budget)
++						}
++					}
++					releaseOtherIdx()
++				}
++				releaseOtherBucket()
++				otherLease.Close()
++				// Capture the updated useGen from our own tryReuseCachedRootLease above before atomic eviction.
++				rootLockMu.Lock()
++				cur := rootLocks[item.cand.path]
++				var refreshed []rootPruneCandidate
++				if cur != nil && cur == item.cand.lock {
++					refreshed = []rootPruneCandidate{{
++						path:     item.cand.path,
++						lock:     cur,
++						useGen:   cur.useGen,
++						lastUsed: cur.lastUsed,
++					}}
++				}
++				rootLockMu.Unlock()
++				if len(refreshed) > 0 && evictStatelessIdleRootLocksAtomic(refreshed, targetMax) {
++					return true
++				}
 +			}
 +		}
 +	}
 +
 +	rootLockMu.Lock()
-+	ok := len(rootLocks) <= targetMax
++	ok := len(rootLocks)+rootLockInFlight <= targetMax
 +	rootLockMu.Unlock()
 +	return ok
 +}
@@ -29824,6 +30059,7 @@ index e69de29..3f8d8c5 100644
 +		return nil
 +	}
 +	held.refs++
++	held.useGen++
 +	held.lastUsed = time.Now()
 +	lease := &lockedRootLease{lock: held, dir: held.dir}
 +	rootLockMu.Unlock()
@@ -29877,25 +30113,50 @@ index e69de29..3f8d8c5 100644
 +	rootLockMu.Unlock()
 +	closeHeldRootLock(staleToClose)
 +
-+	// Enforce hard cap on cached root leases BEFORE opening new directory descriptors / flocks
-+	// (Astra R202 P2 #2): prune dead paths and LRU-evict idle stateless roots; if all slots are
-+	// held by live/stateful roots, fail closed without opening unbounded extra root FDs.
++	// Atomically reserve a root-lock cache slot BEFORE opening parentFD / candRoot / rootFD
++	// (Sol R203 P2 #1 + Astra R202 P2 #2): len(rootLocks)+rootLockInFlight NEVER exceeds
++	// maxCachedRootLocks even across concurrent cold initializations of distinct roots.
 +	capLimit := maxCachedRootLocks
 +	if capLimit < 1 {
 +		capLimit = 1
 +	}
-+	if !pruneAndEvictRootLocks(root, capLimit-1) {
++	reservedRootSlot := false
++	releaseReservedSlot := func() {
++		if reservedRootSlot {
++			rootLockMu.Lock()
++			rootLockInFlight--
++			reservedRootSlot = false
++			rootLockMu.Unlock()
++		}
++	}
++	defer releaseReservedSlot()
++	for attempt := 0; attempt < 2; attempt++ {
++		rootLockMu.Lock()
++		if len(rootLocks)+rootLockInFlight < capLimit {
++			rootLockInFlight++
++			reservedRootSlot = true
++			rootLockMu.Unlock()
++			break
++		}
++		rootLockMu.Unlock()
++		if attempt == 0 {
++			pruneAndEvictRootLocks(root, capLimit-1, inspectBudget)
++		}
++	}
++	if !reservedRootSlot {
 +		unlockInit()
 +		return nil, ErrUnavailable
 +	}
 +
 +	parentFD, pDev, pIno, rDev, rIno, err := ensurePrivateRootAndPinLocked(root)
 +	if err != nil {
++		releaseReservedSlot()
 +		unlockInit()
 +		return nil, ErrUnavailable
 +	}
 +	candRoot, openDev, openIno, err := openVerifiedPrivateRoot(root)
 +	if err != nil || openDev != rDev || openIno != rIno {
++		releaseReservedSlot()
 +		unlockInit()
 +		_ = parentFD.Close()
 +		if candRoot != nil {
@@ -29909,6 +30170,7 @@ index e69de29..3f8d8c5 100644
 +	runtime.KeepAlive(parentFD)
 +	if pinnedStatErr != nil || !isExactPrivateRootStat(pinnedChildSt) ||
 +		uint64(pinnedChildSt.Dev) != rDev || uint64(pinnedChildSt.Ino) != rIno {
++		releaseReservedSlot()
 +		unlockInit()
 +		_ = parentFD.Close()
 +		_ = candRoot.Close()
@@ -29916,6 +30178,7 @@ index e69de29..3f8d8c5 100644
 +	}
 +	rootFD, rfDev, rfIno, hasRFID, err := openPinnedDirFD(candRoot)
 +	if err != nil || (hasRFID && (rfDev != rDev || rfIno != rIno)) {
++		releaseReservedSlot()
 +		unlockInit()
 +		if rootFD != nil {
 +			_ = rootFD.Close()
@@ -29925,6 +30188,7 @@ index e69de29..3f8d8c5 100644
 +		return nil, ErrUnavailable
 +	}
 +	if err := syscall.Flock(int(rootFD.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
++		releaseReservedSlot()
 +		unlockInit()
 +		_ = rootFD.Close()
 +		_ = parentFD.Close()
@@ -29932,6 +30196,7 @@ index e69de29..3f8d8c5 100644
 +		return nil, ErrUnavailable
 +	}
 +	if err := syncPinnedDir(candRoot, root); err != nil {
++		releaseReservedSlot()
 +		unlockInit()
 +		_ = rootFD.Close()
 +		_ = parentFD.Close()
@@ -29949,45 +30214,29 @@ index e69de29..3f8d8c5 100644
 +		parentDev: pDev,
 +		parentIno: pIno,
 +		refs:      2, // 1 for rootLocks cache + 1 for returned lease
++		useGen:    1,
 +		lastUsed:  time.Now(),
 +	}
 +	if err := verifyRootStillBound(held, root); err != nil {
++		releaseReservedSlot()
 +		unlockInit()
 +		closeHeldRootLock(held)
 +		return nil, ErrUnavailable
 +	}
 +
 +	var prevToClose *heldRootLock
-+	inserted := false
-+	for attempt := 0; attempt < 2; attempt++ {
-+		rootLockMu.Lock()
-+		prev := rootLocks[root]
-+		if prev == nil && len(rootLocks) >= capLimit {
-+			rootLockMu.Unlock()
-+			if attempt == 0 && pruneAndEvictRootLocks(root, capLimit-1) {
-+				continue
-+			}
-+			unlockInit()
-+			closeHeldRootLock(held)
-+			return nil, ErrUnavailable
++	rootLockMu.Lock()
++	if prev := rootLocks[root]; prev != nil {
++		delete(rootLocks, root)
++		prev.refs--
++		if prev.refs == 0 {
++			prevToClose = prev
 +		}
-+		if prev != nil {
-+			delete(rootLocks, root)
-+			prev.refs--
-+			if prev.refs == 0 {
-+				prevToClose = prev
-+			}
-+		}
-+		rootLocks[root] = held
-+		inserted = true
-+		rootLockMu.Unlock()
-+		break
 +	}
-+	if !inserted {
-+		unlockInit()
-+		closeHeldRootLock(held)
-+		return nil, ErrUnavailable
-+	}
++	rootLocks[root] = held
++	rootLockInFlight--
++	reservedRootSlot = false
++	rootLockMu.Unlock()
 +	lease := &lockedRootLease{lock: held, dir: candRoot}
 +	unlockInit()
 +
@@ -36523,10 +36772,10 @@ index e69de29..3f8d8c5 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..e165d53 100644
+index e69de29..7f99579 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,32004 @@
+@@ -0,0 +1,32422 @@
 +package preflightreceipt
 +
 +import (
@@ -66192,6 +66441,18 @@ index e69de29..e165d53 100644
 +		cleanRoot, _ := cleanPrivateRoot(root)
 +		now := time.Now()
 +		bindingKeys := make([]string, 0, maxReclaimInspectPerCall)
++		savedOtherBindings := make(map[string]sealedDirBinding)
++		savedOtherLedger := make(map[string]*reviewEntry)
++		reviewMu.Lock()
++		for k, b := range sealedBindings {
++			savedOtherBindings[k] = b
++			delete(sealedBindings, k)
++		}
++		for k, ent := range reviewLedger {
++			savedOtherLedger[k] = ent
++			delete(reviewLedger, k)
++		}
++		reviewMu.Unlock()
 +		for i := 0; i < maxReclaimInspectPerCall; i++ {
 +			name := fmt.Sprintf("review-e2310005-2222-4333-8444-55555555%04d", i)
 +			if err := os.Mkdir(filepath.Join(root, name), 0700); err != nil {
@@ -66207,6 +66468,16 @@ index e69de29..e165d53 100644
 +			reviewMu.Lock()
 +			for _, k := range bindingKeys {
 +				delete(sealedBindings, k)
++			}
++			for k, b := range savedOtherBindings {
++				if _, exists := sealedBindings[k]; !exists {
++					sealedBindings[k] = b
++				}
++			}
++			for k, ent := range savedOtherLedger {
++				if _, exists := reviewLedger[k]; !exists {
++					reviewLedger[k] = ent
++				}
 +			}
 +			reviewMu.Unlock()
 +		}()
@@ -67926,7 +68197,31 @@ index e69de29..e165d53 100644
 +		oldBudget := pinnedDirFDBudgetOverride
 +		oldRetention := reviewDiskRetention
 +		reviewDiskRetention = 20 * time.Millisecond
++		savedBindings := make(map[string]sealedDirBinding)
++		savedLedger := make(map[string]*reviewEntry)
++		reviewMu.Lock()
++		for k, b := range sealedBindings {
++			savedBindings[k] = b
++			delete(sealedBindings, k)
++		}
++		for k, ent := range reviewLedger {
++			savedLedger[k] = ent
++			delete(reviewLedger, k)
++		}
++		reviewMu.Unlock()
 +		defer func() {
++			reviewMu.Lock()
++			for k, b := range savedBindings {
++				if _, exists := sealedBindings[k]; !exists {
++					sealedBindings[k] = b
++				}
++			}
++			for k, ent := range savedLedger {
++				if _, exists := reviewLedger[k]; !exists {
++					reviewLedger[k] = ent
++				}
++			}
++			reviewMu.Unlock()
 +			pinnedDirFDBudgetOverride = oldBudget
 +			reviewDiskRetention = oldRetention
 +		}()
@@ -68385,7 +68680,31 @@ index e69de29..e165d53 100644
 +		oldRetention := reviewDiskRetention
 +		oldSyncDirFn := syncDirFn
 +		reviewDiskRetention = 20 * time.Millisecond
++		savedBindings := make(map[string]sealedDirBinding)
++		savedLedger := make(map[string]*reviewEntry)
++		reviewMu.Lock()
++		for k, b := range sealedBindings {
++			savedBindings[k] = b
++			delete(sealedBindings, k)
++		}
++		for k, ent := range reviewLedger {
++			savedLedger[k] = ent
++			delete(reviewLedger, k)
++		}
++		reviewMu.Unlock()
 +		defer func() {
++			reviewMu.Lock()
++			for k, b := range savedBindings {
++				if _, exists := sealedBindings[k]; !exists {
++					sealedBindings[k] = b
++				}
++			}
++			for k, ent := range savedLedger {
++				if _, exists := reviewLedger[k]; !exists {
++					reviewLedger[k] = ent
++				}
++			}
++			reviewMu.Unlock()
 +			pinnedDirFDBudgetOverride = oldBudget
 +			reviewDiskRetention = oldRetention
 +			syncDirFn = oldSyncDirFn
@@ -68528,6 +68847,354 @@ index e69de29..e165d53 100644
 +		rootLockMu.Unlock()
 +		if szFinal != maxCachedRootLocks {
 +			t.Fatalf("final len(rootLocks) = %d, want %d", szFinal, maxCachedRootLocks)
++		}
++	})
++}
++
++func TestR240ConcurrentRootLockCapSafePruneExpiredRootEvictAndCrossRootProbeBudget(t *testing.T) {
++	isolateRootLocks := func(t *testing.T, capVal int) {
++		t.Helper()
++		oldCap := maxCachedRootLocks
++		rootLockMu.Lock()
++		savedLocks := rootLocks
++		savedInFlight := rootLockInFlight
++		rootLocks = make(map[string]*heldRootLock)
++		rootLockInFlight = 0
++		rootLockMu.Unlock()
++		maxCachedRootLocks = capVal
++		t.Cleanup(func() {
++			rootLockMu.Lock()
++			var closeExtra []*heldRootLock
++			for _, h := range rootLocks {
++				h.refs--
++				if h.refs == 0 {
++					closeExtra = append(closeExtra, h)
++				}
++			}
++			rootLocks = savedLocks
++			rootLockInFlight = savedInFlight
++			rootLockMu.Unlock()
++			for _, h := range closeExtra {
++				closeHeldRootLock(h)
++			}
++			maxCachedRootLocks = oldCap
++		})
++	}
++
++	runTurn := func(root, launch, sess, respID string) {
++		ctx, c, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview %s: %v", launch, err)
++		}
++		ctx, e, err := c.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start %s: %v", launch, err)
++		}
++		sse := fmt.Sprintf(`data: {"type":"response.completed","response":{"id":%q,"status":"completed","model":"gpt-6.2-sol","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}`+"\n\n", respID)
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: fakeTransport(func(r *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode: 200,
++				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body:       io.NopCloser(strings.NewReader(sse)),
++				TLS:        verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do %s: %v", launch, err)
++		}
++		_, _ = io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(c, []byte(sse))
++		e.End()
++		c.Complete(true)
++		c.HandlerDone(true)
++	}
++
++	// 1. Sol R203 P2 #1: Concurrent cold initializations across many distinct roots MUST reserve
++	//    rootLockInFlight slots BEFORE opening parentFD/candRoot/rootFD so at most maxCachedRootLocks
++	//    roots hold open descriptors simultaneously.
++	t.Run("concurrent-cold-root-inits-respect-hard-fd-slot-cap", func(t *testing.T) {
++		isolateRootLocks(t, 2)
++		oldSyncDirFn := syncDirFn
++		defer func() { syncDirFn = oldSyncDirFn }()
++
++		base := t.TempDir()
++		var activeInSync atomic.Int32
++		var maxInSync atomic.Int32
++		syncDirFn = func(dir string) error {
++			// Only count root-dir syncs (leaf directories directly under base).
++			if filepath.Dir(dir) == base {
++				cur := activeInSync.Add(1)
++				for {
++					prev := maxInSync.Load()
++					if cur <= prev || maxInSync.CompareAndSwap(prev, cur) {
++						break
++					}
++				}
++				time.Sleep(40 * time.Millisecond)
++				activeInSync.Add(-1)
++			}
++			return nil
++		}
++
++		const workers = 12
++		startCh := make(chan struct{})
++		var wg sync.WaitGroup
++		var succeeded atomic.Int32
++		var leasesMu sync.Mutex
++		var leases []*lockedRootLease
++		for i := 0; i < workers; i++ {
++			wg.Add(1)
++			r := filepath.Join(base, fmt.Sprintf("conc-%02d", i))
++			go func(rootPath string) {
++				defer wg.Done()
++				<-startCh
++				l, err := acquirePrivateRootLease(rootPath)
++				if err == nil {
++					succeeded.Add(1)
++					leasesMu.Lock()
++					leases = append(leases, l)
++					leasesMu.Unlock()
++				}
++			}(r)
++		}
++		close(startCh)
++		wg.Wait()
++		for _, l := range leases {
++			l.Close()
++		}
++
++		if got := maxInSync.Load(); got > 2 {
++			t.Fatalf("concurrent cold root inits exceeded cap=2 before opening FDs: maxConcurrentInSync=%d", got)
++		}
++		if got := succeeded.Load(); got > 2 {
++			t.Fatalf("concurrent cold root inits with held leases succeeded=%d, want <= 2", got)
++		}
++		rootLockMu.Lock()
++		sz, inflight := len(rootLocks), rootLockInFlight
++		rootLockMu.Unlock()
++		if sz > 2 || inflight != 0 {
++			t.Fatalf("post-concurrent rootLocks state invalid: len=%d inFlight=%d, want <=2 and 0", sz, inflight)
++		}
++	})
++
++	// 2. Astra R203 P1 #1: Transient non-ENOENT Lstat error (e.g. EIO) MUST NOT evict an existing
++	//    root from rootLocks or release its single-writer flock.
++	t.Run("non-enoent-lstat-error-preserves-single-writer-flock", func(t *testing.T) {
++		isolateRootLocks(t, 1)
++		oldLstat := lstatRootLockFn
++		defer func() { lstatRootLockFn = oldLstat }()
++
++		base := t.TempDir()
++		r1 := filepath.Join(base, "r1-eio")
++		r2 := filepath.Join(base, "r2-new")
++		res1, err := ReserveReview(r1, "review-e2400201-2222-4333-8444-555555550001")
++		if err != nil {
++			t.Fatalf("ReserveReview(r1) = %v", err)
++		}
++		defer res1.Release()
++
++		cleanR1, _ := cleanPrivateRoot(r1)
++		lstatRootLockFn = func(p string) (os.FileInfo, error) {
++			if p == cleanR1 {
++				return nil, &os.PathError{Op: "lstat", Path: p, Err: syscall.EIO}
++			}
++			return os.Lstat(p)
++		}
++		if l2, err2 := acquirePrivateRootLease(r2); !errors.Is(err2, ErrUnavailable) {
++			if l2 != nil {
++				l2.Close()
++			}
++			t.Fatalf("acquirePrivateRootLease(r2) while r1 hit EIO = (%v, %v), want ErrUnavailable", l2, err2)
++		}
++		rootLockMu.Lock()
++		_, stillCached := rootLocks[cleanR1]
++		rootLockMu.Unlock()
++		if !stillCached {
++			t.Fatalf("r1 was evicted from rootLocks on transient EIO")
++		}
++		// Prove single-writer flock on r1 is STILL actively held by attempting a fresh LOCK_EX|LOCK_NB.
++		probeFD, err := os.Open(r1)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer probeFD.Close()
++		if ferr := syscall.Flock(int(probeFD.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); ferr == nil {
++			_ = syscall.Flock(int(probeFD.Fd()), syscall.LOCK_UN)
++			t.Fatalf("r1 single-writer flock was released after transient EIO")
++		}
++	})
++
++	// 3. Astra R203 P1 #2: Atomic check+eviction under reviewMu -> activeStagingMu -> rootLockMu
++	//    NEVER drops a root's single-writer flock once reviewLedger holds an entry for that root.
++	t.Run("atomic-eviction-never-drops-flock-for-stateful-root", func(t *testing.T) {
++		isolateRootLocks(t, 2)
++		base := t.TempDir()
++		r1 := filepath.Join(base, "atomic-r1")
++		cleanR1, _ := cleanPrivateRoot(r1)
++		l1, err := acquirePrivateRootLease(r1)
++		if err != nil {
++			t.Fatal(err)
++		}
++		l1.Close()
++
++		// Concurrently reserve a review in r1 while hammering pruneAndEvictRootLocks from other roots.
++		done := make(chan struct{})
++		var hammerWG sync.WaitGroup
++		hammerWG.Add(1)
++		go func() {
++			defer hammerWG.Done()
++			for i := 0; ; i++ {
++				select {
++				case <-done:
++					return
++				default:
++					rOther := filepath.Join(base, fmt.Sprintf("other-%d", i%6))
++					if lo, lerr := acquirePrivateRootLease(rOther); lerr == nil {
++						lo.Close()
++					}
++				}
++			}
++		}()
++
++		res1, rerr := ReserveReview(r1, "review-e2400301-2222-4333-8444-555555550001")
++		// After ReserveReview succeeds (and even after Release while reviewLedger still holds r1),
++		// r1 MUST stay cached in rootLocks under continuous eviction pressure.
++		if rerr == nil {
++			res1.Release()
++			time.Sleep(40 * time.Millisecond)
++			rootLockMu.Lock()
++			_, kept := rootLocks[cleanR1]
++			rootLockMu.Unlock()
++			if !kept {
++				close(done)
++				hammerWG.Wait()
++				t.Fatalf("stateful root r1 was evicted from rootLocks while reviewLedger still held its launch")
++			}
++		}
++		close(done)
++		hammerWG.Wait()
++	})
++
++	// 4. Astra R203 P2 #1: When all maxCachedRootLocks slots are occupied by live roots whose
++	//    sealed bindings are ALL expired past reviewDiskRetention, opening a new root MUST perform
++	//    bounded expired-root reclamation and evict an expired root instead of permanently wedging.
++	t.Run("full-rootlocks-reclaims-expired-cached-root-instead-of-wedging", func(t *testing.T) {
++		isolateRootLocks(t, 2)
++		oldRetention := reviewDiskRetention
++		reviewDiskRetention = 20 * time.Millisecond
++		defer func() { reviewDiskRetention = oldRetention }()
++
++		base := t.TempDir()
++		r1 := filepath.Join(base, "exp-r1")
++		r2 := filepath.Join(base, "exp-r2")
++		r3 := filepath.Join(base, "exp-r3")
++		l1 := "review-e2400401-2222-4333-8444-555555550001"
++		s1 := "019d0000-0000-7000-8000-e24004010001"
++		l2 := "review-e2400401-2222-4333-8444-555555550002"
++		s2 := "019d0000-0000-7000-8000-e24004010002"
++		l3 := "review-e2400401-2222-4333-8444-555555550003"
++		s3 := "019d0000-0000-7000-8000-e24004010003"
++
++		runTurn(r1, l1, s1, "resp_r240_1")
++		if st, dig := SealReviewWithDigest(r1, l1, s1); st != SealOK || dig == "" {
++			t.Fatalf("SealReviewWithDigest(r1) = (%v, %q)", st, dig)
++		}
++		runTurn(r2, l2, s2, "resp_r240_2")
++		if st, dig := SealReviewWithDigest(r2, l2, s2); st != SealOK || dig == "" {
++			t.Fatalf("SealReviewWithDigest(r2) = (%v, %q)", st, dig)
++		}
++
++		// Both r1 and r2 expire past retention: r3 MUST reclaim one of them and succeed!
++		time.Sleep(35 * time.Millisecond)
++		runTurn(r3, l3, s3, "resp_r240_3")
++		if st, dig := SealReviewWithDigest(r3, l3, s3); st != SealOK || dig == "" {
++			t.Fatalf("SealReviewWithDigest(r3) after r1+r2 expired = (%v, %q), want SealOK", st, dig)
++		}
++		rootLockMu.Lock()
++		sz := len(rootLocks)
++		rootLockMu.Unlock()
++		if sz > 2 {
++			t.Fatalf("len(rootLocks) = %d, want <= 2", sz)
++		}
++	})
++
++	// 5. Astra R203 P2 #2: Cross-root reclaim MUST charge inspectBudget BEFORE checkPrivateDir
++	//    so >= 64 missing/inaccessible candidate roots stop at 64 probes and rotate to the remaining
++	//    valid expired root on the next call.
++	t.Run("cross-root-reclaim-charges-budget-on-missing-roots-and-rotates", func(t *testing.T) {
++		oldRetention := reviewDiskRetention
++		reviewDiskRetention = 20 * time.Millisecond
++		defer func() { reviewDiskRetention = oldRetention }()
++
++		base := t.TempDir()
++		realRoot := filepath.Join(base, "zzz-real-expired")
++		exclRoot := filepath.Join(base, "zzz-exclude")
++		launchReal := "review-e2400501-2222-4333-8444-555555550001"
++		sessReal := "019d0000-0000-7000-8000-e24005010001"
++
++		runTurn(realRoot, launchReal, sessReal, "resp_r240_5")
++		if st, dig := SealReviewWithDigest(realRoot, launchReal, sessReal); st != SealOK || dig == "" {
++			t.Fatalf("SealReviewWithDigest(realRoot) = (%v, %q)", st, dig)
++		}
++		time.Sleep(35 * time.Millisecond)
++
++		cleanReal, _ := cleanPrivateRoot(realRoot)
++		keyReal := cleanReal + "\x00" + launchReal
++		savedBindings := make(map[string]sealedDirBinding)
++		var missingKeys []string
++		ancient := time.Now().Add(-time.Hour)
++		reviewMu.Lock()
++		for k, b := range sealedBindings {
++			if k != keyReal {
++				savedBindings[k] = b
++				delete(sealedBindings, k)
++			}
++		}
++		for i := 0; i < 70; i++ {
++			mr := filepath.Join(base, fmt.Sprintf("aaa-missing-%03d", i))
++			mk := mr + "\x00" + fmt.Sprintf("review-e2400502-2222-4333-8444-55555555%04d", i)
++			sealedBindings[mk] = sealedDirBinding{recordedAt: ancient}
++			missingKeys = append(missingKeys, mk)
++		}
++		reviewMu.Unlock()
++		defer func() {
++			reviewMu.Lock()
++			for _, mk := range missingKeys {
++				delete(sealedBindings, mk)
++			}
++			for k, b := range savedBindings {
++				if _, exists := sealedBindings[k]; !exists {
++					sealedBindings[k] = b
++				}
++			}
++			reviewMu.Unlock()
++		}()
++
++		crossRootFDMu.Lock()
++		crossRootFDCursor = 0
++		crossRootFDMu.Unlock()
++
++		// Call 1: probes strictly 64 missing roots (0..63), exhausts budget=0, does NOT reach realRoot yet.
++		b1 := maxReclaimInspectPerCall
++		d1, f1 := reclaimExpiredReviewBindingsAcrossOtherRoots(exclRoot, 1, 0, true, &b1)
++		if d1 != 0 || f1 != 0 || b1 != 0 {
++			t.Fatalf("call 1 across 70 missing roots + 1 real root = (d=%d, f=%d, remBudget=%d), want (0, 0, 0)", d1, f1, b1)
++		}
++		if _, err := os.Lstat(filepath.Join(realRoot, launchReal)); err != nil {
++			t.Fatalf("realRoot was unexpectedly reclaimed before call 2 despite 70 preceding missing roots: %v", err)
++		}
++
++		// Call 2: resumes from cursor=64 (probing remaining 6 missing roots), then reaches and reclaims realRoot!
++		b2 := maxReclaimInspectPerCall
++		d2, _ := reclaimExpiredReviewBindingsAcrossOtherRoots(exclRoot, 1, 0, true, &b2)
++		if d2 != 1 {
++			t.Fatalf("call 2 resuming cross-root cursor = (d=%d, remBudget=%d), want d=1", d2, b2)
++		}
++		if _, err := os.Lstat(filepath.Join(realRoot, launchReal)); !os.IsNotExist(err) {
++			t.Fatalf("realRoot/launchReal survived call 2: %v", err)
 +		}
 +	})
 +}
