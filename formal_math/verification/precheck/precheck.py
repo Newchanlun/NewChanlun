@@ -178,7 +178,7 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
         import fcntl
         if fcntl.fcntl(fd, fcntl.F_GETFL) & getattr(os, "O_NONBLOCK", 0):
             st_mode = os.fstat(fd).st_mode
-            # 仅对内核严格保证 O_NONBLOCK 写不阻塞的管道/FIFO 与套接字走免信号快路径；普通文件（如 NFS/FUSE）即使带 O_NONBLOCK 仍须受定时中断保护。
+            # 仅对内核保证 O_NONBLOCK 写不阻塞的管道/FIFO 与套接字走免信号快路径；普通文件即使带 O_NONBLOCK 仍不保证非阻塞，继续走定时中断保护（内核不可中断 D 态不在单进程信号边界内）。
             fd_nonblock = stat.S_ISFIFO(st_mode) or stat.S_ISSOCK(st_mode)
     except (ImportError, OSError):
         fd_nonblock = False
@@ -233,7 +233,7 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
             except (AttributeError, OSError, ValueError):
                 armed = False
     if not armed:
-        # 对阻塞描述符缺乏可用信号中断原语时（无论管道、终端还是可能挂起的 NFS/FUSE 普通文件），一律拒绝进入无保护阻塞写。
+        # 对阻塞描述符缺乏可用信号中断原语时（无论管道、终端还是阻塞普通文件），一律拒绝进入无保护阻塞写。
         return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
 
     pkill_verified = False
