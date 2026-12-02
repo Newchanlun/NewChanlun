@@ -177,21 +177,33 @@ fn map_src_range_to_close_idx(
     if start > end {
         return None;
     }
-    // lo = 首个 source_index >= start 的 closes 下标（升序 ⟹ `s < start` 是前缀，二分其长度）。
-    let lo = src_to_idx.partition_point(|&s| s < start);
-    if lo >= src_to_idx.len() {
-        return None; // 无 source_index >= start（全部 < start）。
+    let len = src_to_idx.len();
+    // lo = 首个 source_index >= start 的 closes 下标。
+    let mut lo = 0usize;
+    let mut right = len;
+    while lo < right {
+        let mid = lo + (right - lo) / 2;
+        if src_to_idx[mid] < start {
+            lo = mid + 1;
+        } else {
+            right = mid;
+        }
     }
-    // hi = 末个 source_index <= end 的 closes 下标（升序 ⟹ `s <= end` 是前缀，末元素 = 前缀长 - 1）。
-    let cnt_le_end = src_to_idx.partition_point(|&s| s <= end);
-    if cnt_le_end == 0 {
-        return None; // 无 source_index <= end（全部 > end）。
-    }
-    let hi = cnt_le_end - 1;
-    if lo > hi {
+    if lo >= len || src_to_idx[lo] > end {
         return None;
     }
-    Some((lo, hi))
+    // hi = 末个 source_index <= end 的 closes 下标（已知 src_to_idx[lo] <= end）。
+    let mut left = lo + 1;
+    let mut r2 = len;
+    while left < r2 {
+        let mid = left + (r2 - left) / 2;
+        if src_to_idx[mid] <= end {
+            left = mid + 1;
+        } else {
+            r2 = mid;
+        }
+    }
+    Some((lo, left - 1))
 }
 
 /// 某线段归属的「最近已确认中枢」（第18课定理三「该中枢」+ 第49课「当下之前最后一个中枢」）。
@@ -240,12 +252,17 @@ fn nearest_confirmed_center(centers: &[Center], seg_start: usize) -> Option<&Cen
 /// `c`（last_center）仍取 `centers_sorted[c_idx]`（最近中枢语义正确）。`bit_exact_battery_digest`
 /// 测试 D（重复三元组）锁定此路径。
 pub(crate) fn nearest_confirmed_center_idx(centers: &[Center], seg_start: usize) -> Option<usize> {
-    let hi = centers.partition_point(|c| c.end_index <= seg_start);
-    if hi == 0 {
-        None
-    } else {
-        Some(hi - 1)
+    let mut lo = 0usize;
+    let mut hi = centers.len();
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if centers[mid].end_index <= seg_start {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
     }
+    lo.checked_sub(1)
 }
 
 // ── #1176（B01）：第一类结构门 + 一类判定已迁至 `signal::gates`（零行为）──────────────────
@@ -954,10 +971,18 @@ pub fn extract_signals_with_hist_anchored(
     let sorted: &[Segment];
     let anchors_in: Option<&[Option<Direction>]>;
     let departure_in: Option<&[usize]>;
-    if segments
-        .windows(2)
-        .all(|w| w[0].start_index <= w[1].start_index)
+    let mut segments_sorted = true;
     {
+        let mut i = 1;
+        while i < segments.len() {
+            if segments[i - 1].start_index > segments[i].start_index {
+                segments_sorted = false;
+                break;
+            }
+            i += 1;
+        }
+    }
+    if segments_sorted {
         sorted = segments;
         anchors_in = anchor_dirs;
         departure_in = departure_ends;
@@ -982,9 +1007,101 @@ pub fn extract_signals_with_hist_anchored(
             None => None,
         };
     }
-    // 锚资格平行数组（与 `sorted` 等长）：anchors_self = 结构方向（L0 语义 + 盘整背驰路径专用）。
-    let anchors_self: Vec<Option<Direction>> = sorted.iter().map(|s| Some(s.direction)).collect();
-    let anchors: &[Option<Direction>] = anchors_in.unwrap_or(&anchors_self);
+
+    if sorted.is_empty() || centers.is_empty() {
+        return (Vec::new(), Vec::new());
+    }
+
+    // ★中枢归属用 centers 按 end_index 升序（`detect_centers_with` 非重叠扫描已保证，mod.rs:136；
+    // 公开函数不假设入参有序 ⟹ 本入口稳定排序，`nearest_confirmed_center` 二分前缀依赖升序）。
+    let centers_owned: Vec<Center>;
+    let mut centers_is_sorted = true;
+    let mut centers_strict_end = true;
+    {
+        let mut i = 1;
+        while i < centers.len() {
+            let prev = centers[i - 1].end_index;
+            let curr = centers[i].end_index;
+            if prev > curr {
+                centers_is_sorted = false;
+                centers_strict_end = false;
+                break;
+            }
+            if prev == curr {
+                centers_strict_end = false;
+            }
+            i += 1;
+        }
+    }
+    let centers_sorted: &[Center] = if centers_is_sorted {
+        centers
+    } else {
+        centers_owned = {
+            let mut v = centers.to_vec();
+            v.sort_by_key(|c| c.end_index);
+            v
+        };
+        centers_strict_end = true;
+        let mut i = 1;
+        while i < centers_owned.len() {
+            if centers_owned[i - 1].end_index == centers_owned[i].end_index {
+                centers_strict_end = false;
+                break;
+            }
+            i += 1;
+        }
+        &centers_owned
+    };
+
+    // ★局部趋势门（Q1/Q8 裁决，task #143）+ Q4 盘整门（#898 lift==0）。
+    // strict_end 时 pos==c_idx，直接按 c_idx 缓存逐点查 blocks，省去 O(C) 三向量分配。
+    let blocks = decompose(centers_sorted);
+    let any_trend = blocks.iter().any(|b| b.kind == MoveKind::Trend);
+    let any_consol = blocks
+        .iter()
+        .any(|b| b.kind == MoveKind::Consolidation && b.level_lift == 0);
+    let center_gate = if any_trend && !centers_strict_end {
+        center_trend_gate(centers_sorted.len(), &blocks)
+    } else {
+        Vec::new()
+    };
+    let (center_kind, center_lift) = if any_consol && !centers_strict_end {
+        (
+            center_block_kind(centers_sorted.len(), &blocks),
+            center_block_lift(centers_sorted.len(), &blocks),
+        )
+    } else {
+        (Vec::new(), Vec::new())
+    };
+
+    // 锚资格平行数组（与 `sorted` 等长）：若 anchor_dirs 已等于结构方向锚，直接借用零分配。
+    let anchors_self_owned: Vec<Option<Direction>>;
+    let (anchors, anchors_self): (&[Option<Direction>], &[Option<Direction>]) = match anchors_in {
+        Some(a) if !any_trend && !any_consol => (a, &[]),
+        Some(a) => {
+            let mut matches_self = a.len() == sorted.len();
+            if matches_self {
+                let mut i = 0;
+                while i < a.len() {
+                    if a[i] != Some(sorted[i].direction) {
+                        matches_self = false;
+                        break;
+                    }
+                    i += 1;
+                }
+            }
+            if matches_self {
+                (a, a)
+            } else {
+                anchors_self_owned = sorted.iter().map(|s| Some(s.direction)).collect();
+                (a, &anchors_self_owned)
+            }
+        }
+        None => {
+            anchors_self_owned = sorted.iter().map(|s| Some(s.direction)).collect();
+            (&anchors_self_owned, &anchors_self_owned)
+        }
+    };
     debug_assert_eq!(
         anchors.len(),
         sorted.len(),
@@ -995,128 +1112,81 @@ pub fn extract_signals_with_hist_anchored(
         "departure_ends 与 segments 必等长（#1028 平行数组）"
     );
 
-    // ★中枢归属用 centers 按 end_index 升序（`detect_centers_with` 非重叠扫描已保证，mod.rs:136；
-    // 公开函数不假设入参有序 ⟹ 本入口稳定排序，`nearest_confirmed_center` 二分前缀依赖升序）。
-    let centers_owned: Vec<Center>;
-    let centers_sorted: &[Center] = if centers.windows(2).all(|w| w[0].end_index <= w[1].end_index)
-    {
-        centers
-    } else {
-        centers_owned = {
-            let mut v = centers.to_vec();
-            v.sort_by_key(|c| c.end_index);
-            v
-        };
-        &centers_owned
-    };
-
-    // ★局部趋势门（Q1/Q8 裁决，task #143）：τ 从「全历史累积链 AllTrend」（吸收锁死谓词，
-    // PDF §2 + 外审漏斗坐实）换为「段当时所在走势类型块」。分解块前缀稳定（decompose.rs 模块头）
-    // ⟹ 批式逐段查表 = 因果判定：段的最近已确认中枢 c 在其当时的当前块中恒为尾中枢；
-    // gate[pos]=Some(d) ⟺ 该块为 Trend(d) 且 pos>块首（prev=pos-1 同块前驱，A 段所在，PDF §7）。
-    // 盘整/扩张 run 内不产第一类（盘整背驰承接路由归 #145；「刚完成趋势块」时限窗口归 #144）。
-    let blocks = decompose(centers_sorted);
-    let center_gate = center_trend_gate(centers_sorted.len(), &blocks);
-    let any_trend = center_gate.iter().any(|g| g.is_some());
-    // ★Q4（task #145）：每中枢 ownership 块类别（与趋势门同一 decompose 单一来源，不 fork 第二套
-    // 分解）——段的最近中枢落在 Consolidation 块 ⟹ 走盘整背驰证书路径（不产第一类 bit）。
-    // #898 起另查 level_lift：只有本级别盘整块（lift==0）放行，扩展高一级块被拦。
-    let center_kind = center_block_kind(centers_sorted.len(), &blocks);
-    // ★#898（#815 M-1 落地）：盘整背驰是**本级别**盘整的判据——扩展折出的高一级盘整块
-    // （level_lift=1，核心分离∧外缘重叠 `020:58`）不得触发本级盘背路由，只放行 lift==0 块
-    // （单中枢块 + 中枢延伸块，「延伸的时候只有一个中枢」030:92【答疑】）。级别标注在此被真消费。
-    let center_lift = center_block_lift(centers_sorted.len(), &blocks);
-    let any_consol = center_kind
-        .iter()
-        .zip(center_lift.iter())
-        .any(|(k, l)| *k == Some(MoveKind::Consolidation) && *l == Some(0));
-
-    // ★单趟扫描（消解旧 `for c in centers` 对前驱中枢重复产出，codex 裁决 2026-06-27）：每个线段端点
-    // 只相对其**最近已确认中枢**（"当下之前最后一个中枢"，第18课定理三「该中枢」+ 第49课）判第一/三
-    // 类**一次**，不对所有阈值更低/更高的前驱中枢重复认领。
-    //
-    // ★复杂度 O(S·logC + S·logS)（#93 性能工位修复后，profile 坐实近线性）：
-    // - 每段 `nearest_confirmed_center_idx` 二分 O(logC) 定位归属中枢下标 + `first_match_idx` O(1)
-    //   查表取首匹配 `pos`（替代旧 `.position()` O(C) 线性反查——热点①，exp≈1.98 已 profile 坐实，
-    //   见 `scale_timing_position_hotspot`）。
-    // - 第一类 A 段定位（`locate_trend_seg_a`）O(S) 线性扫，但**按 last_center_idx 缓存**——趋势 τ 下
-    //   多段共享同一 `(prev_center, last_center)` 对 ⟹ A 段每对至多算一次，替代旧每段重算（热点②，
-    //   `scale_timing_breaking_path` exp≈1.99 已 profile 坐实）。
     let mut points = Vec::new();
 
-    // ★首匹配下标表（热点① bit-exact 修复，#93）：旧 `.position(|x| 三元组==c 三元组)` 在重复三元组下
-    // 返回**首匹配**（最小下标），非 `nearest_confirmed_center_idx` 给出的前缀末下标。为严格 bit-exact
-    // 保留旧语义，正向扫 `centers_sorted`、仅在 key 不存在时插入 ⟹ 保留首匹配下标。主循环 O(1) 查表取
-    // `pos`（替代旧 O(C) 线性反查），`c`（last_center）仍取 `centers_sorted[c_idx]`（最近中枢语义正确）。
-    // 建表 O(C)。
-    // ★B1 性能（algo-opt-plan-20260702 泳道B）：唯一消费点在 :632 `if let Some(dir) = trend_dir` 分支内
-    // ⟹ 非趋势 τ（trend_dir=None）永不查表。建表移入 trend_dir.is_some() 守卫——非趋势时略过 O(C) 建表 +
-    // 分配（空表从不被 get 查询 ⟹ 逐位恒等 bit-exact；仅趋势 τ 才产第一类，非趋势无第一类路径）。
-    let mut first_match_idx: std::collections::HashMap<(usize, Tick, Tick), usize> =
-        std::collections::HashMap::new();
-    if any_trend {
-        first_match_idx.reserve(centers_sorted.len());
+    // ★首匹配下标表（热点① bit-exact 修复，#93）：当 centers_sorted.end_index 严格递增时三元组
+    // 必唯一 ⟹ pos==c_idx，无需分配/哈希 HashMap；仅存在重复 end_index 时建表保首匹配语义。
+    let mut first_match_idx: Option<std::collections::HashMap<(usize, Tick, Tick), usize>> = None;
+    if any_trend && !centers_strict_end {
+        let mut map = std::collections::HashMap::with_capacity(centers_sorted.len());
         for (idx, c) in centers_sorted.iter().enumerate() {
-            // 仅在 key 不存在时插入 ⟹ 首匹配（最小 idx）胜出，与旧 `.position()` 逐位一致。
-            first_match_idx
-                .entry((c.end_index, c.zd, c.zg))
-                .or_insert(idx);
+            map.entry((c.end_index, c.zd, c.zg)).or_insert(idx);
         }
+        first_match_idx = Some(map);
     }
 
-    // ★A 段缓存（热点②修复，#93）：key = last_center_idx（趋势 τ 下 prev_center = centers_sorted[pos-1]
-    // 由 c 三元组经 first_match_idx 唯一决定 ⟹ 同 c_idx 下 (pos-1, c_idx) 配对唯一），val =
-    // `locate_trend_seg_a` 结果 + 其包络（p117 037:20：b 包络随 I(A) 同槽缓存，每 c_idx 至多算
-    // 一次，`move_range_envelope` 单一来源；与 C 段无关，仅依赖 `(segments, prev_center,
-    // last_center, trend_dir)`）。
-    // 趋势 τ 必 ≥2 同向中枢 ⟹ 所有触发第一类的段的 last_center_idx ∈ [1, C-1]，缓存规模至多 C 条。
-    // 每段查缓存 O(1)（HashMap），首次 miss 才调 O(S) 的 `locate_trend_seg_a`——总成本从 O(S²)（每段
-    // 重算）降为 O(C·S + S)（每中枢对一次 + 每段查缓存），C ≪ S 时近线性。
-    let mut a_seg_cache: std::collections::HashMap<usize, Option<((usize, usize), (Tick, Tick))>> =
-        std::collections::HashMap::new();
-    // ★Q5 λ_C（codex ac4 #2 修复）：episode 语义下 λ_C 依赖 seg 前的回中枢段集合 ⟹ 不再可按
-    // c_idx 缓存（旧 c_start_cache 无 reentry 检测，「失败离开→回中枢→重新离开」时 λ_C 过早污染
-    // I(C) 面积）。逐段调 departure_move_c_start：O(窗口)（partition_point 定界 + 窗口线性扫），
-    // 窗口 = c 之后至 seg 的段（生产量级中枢均段数 ~3，与 judge_pan_div 同成本类）。
-    // ★Q4：盘整背驰证书收集（不产 BspPoint，不置 six-bit——承接路由在 econ 层）。
+    // ★A 段单槽缓存（sorted/centers_sorted 升序 ⟹ c_idx 单调不降 ⟹ 单槽缓存等价 HashMap，零分配）。
+    let mut a_seg_cache: Option<(usize, Option<((usize, usize), (Tick, Tick))>)> = None;
     let mut pan_divs: Vec<PanDivCert> = Vec::new();
+    let mut center_cursor = 0usize;
+    let mut prev_c_idx: Option<usize> = None;
+    let mut cached_gate: Option<(usize, Option<(usize, Direction)>, bool)> = None;
 
     for (i, seg) in sorted.iter().enumerate() {
+        while center_cursor < centers_sorted.len()
+            && centers_sorted[center_cursor].end_index <= seg.start_index
+        {
+            center_cursor += 1;
+        }
+        let c_opt = center_cursor.checked_sub(1);
+        let prev_for_third = prev_c_idx;
+        prev_c_idx = c_opt;
         // 该段归属的最近已确认中枢下标（"当下之前最后一个中枢"）。无 ⟹ 该段在所有中枢之前 ⟹ 非第一/三类。
-        let Some(c_idx) = nearest_confirmed_center_idx(&centers_sorted, seg.start_index) else {
+        let Some(c_idx) = c_opt else {
             continue;
         };
-        // 第一类门（趋势方向）：`pos` 由 `first_match_idx` O(1) 查表给出（首匹配下标，bit-exact 等价旧
-        // `.position()`）——重复三元组下返回最小下标，prev_center=pos-1、gate=center_gate[pos]。
-        let gate_dir = if any_trend {
-            first_match_idx
-                .get(&{
-                    let c = &centers_sorted[c_idx];
-                    (c.end_index, c.zd, c.zg)
-                })
-                .and_then(|&pos| center_gate[pos].map(|d| (pos, d)))
+        let (gate_dir, kind_consol) = if centers_strict_end {
+            match cached_gate {
+                Some((cached_idx, g, k)) if cached_idx == c_idx => (g, k),
+                _ => {
+                    let g = if any_trend {
+                        center_own_dir_at(&blocks, c_idx).map(|d| (c_idx, d))
+                    } else {
+                        None
+                    };
+                    let k = any_consol
+                        && center_block_kind_at(&blocks, c_idx) == Some(MoveKind::Consolidation)
+                        && center_block_lift_at(&blocks, c_idx) == Some(0);
+                    cached_gate = Some((c_idx, g, k));
+                    (g, k)
+                }
+            }
         } else {
-            None
+            let g = if any_trend {
+                let c = &centers_sorted[c_idx];
+                first_match_idx
+                    .as_ref()
+                    .and_then(|map| map.get(&(c.end_index, c.zd, c.zg)).copied())
+                    .and_then(|pos| center_gate[pos].map(|d| (pos, d)))
+            } else {
+                None
+            };
+            let k = any_consol
+                && center_kind[c_idx] == Some(MoveKind::Consolidation)
+                && center_lift[c_idx] == Some(0);
+            (g, k)
         };
-        // #898：本级盘背只认本级别盘整块（lift==0）。
-        let kind_consol = any_consol
-            && center_kind[c_idx] == Some(MoveKind::Consolidation)
-            && center_lift[c_idx] == Some(0);
-        // ★on2w3-07a：单段判定核（第一/盘整/三类）——full 路径与 resume 路径共享，逐字段等价
-        // （gate/kind 由 caller 按 O(C) 数组或 pointwise 查询解析后传入，判定逻辑同一份）。
-        // `level: None`——本入口是全量 fallback（也是 `extract_first_third_resume` 内部
-        // debug_assert 对拍重算路径），非生产 incremental 逐 bar 调用点，不参与 sidecar 捕获
-        // （见 `judge_segment` 文档 `level` 参数说明）。
         judge_segment(
             i,
             seg,
             c_idx,
+            prev_for_third,
             gate_dir,
             kind_consol,
-            &sorted,
+            sorted,
             anchors,
-            &anchors_self,
-            &centers_sorted,
+            anchors_self,
+            centers_sorted,
             &mut a_seg_cache,
             hist,
             dif,
@@ -1133,9 +1203,15 @@ pub fn extract_signals_with_hist_anchored(
     }
     // 按 source_index 升序（reference:16 平局裁决键的时间序分量）。force 已收进各 BspPoint.force。
     // 分级记录同键排序（#885：一类候选 source_index 在本级提取内唯一，稳定排序 canonical）。
-    points.sort_by_key(|p: &BspPoint| p.source_index);
-    pan_divs.sort_by_key(|p: &PanDivCert| p.source_index);
-    grade_sink.sort_by_key(|g: &FirstClassGradeRecord| g.source_index);
+    if points.len() > 1 {
+        points.sort_by_key(|p: &BspPoint| p.source_index);
+    }
+    if pan_divs.len() > 1 {
+        pan_divs.sort_by_key(|p: &PanDivCert| p.source_index);
+    }
+    if grade_sink.len() > 1 {
+        grade_sink.sort_by_key(|g: &FirstClassGradeRecord| g.source_index);
+    }
     (points, pan_divs)
 }
 
@@ -1252,57 +1328,81 @@ pub fn extract_first_third_resume(
     }
 
     // 逐段判定核（advance 与 tail 共享）：pointwise 解析门/类别后调 [`judge_segment`]。
-    let mut a_seg_cache: std::collections::HashMap<usize, Option<((usize, usize), (Tick, Tick))>> =
-        std::collections::HashMap::new();
-    let judge_range = |from: usize,
-                       to: usize,
-                       pts: &mut Vec<BspPoint>,
-                       pans: &mut Vec<PanDivCert>,
-                       grades: &mut Vec<FirstClassGradeRecord>,
-                       a_cache: &mut std::collections::HashMap<
-        usize,
-        Option<((usize, usize), (Tick, Tick))>,
-    >| {
-        for i in from..to {
-            let seg = &segments[i];
-            let Some(c_idx) = nearest_confirmed_center_idx(centers, seg.start_index) else {
-                continue;
-            };
-            // pos==c_idx（end_index 严格递增 ⟹ 三元组唯一）；门 = pointwise ownership 方向。
-            let gate_dir = if any_trend {
-                center_own_dir_at(blocks, c_idx).map(|d| (c_idx, d))
+    let mut a_seg_cache: Option<(usize, Option<((usize, usize), (Tick, Tick))>)> = None;
+    let judge_range =
+        |from: usize,
+         to: usize,
+         pts: &mut Vec<BspPoint>,
+         pans: &mut Vec<PanDivCert>,
+         grades: &mut Vec<FirstClassGradeRecord>,
+         a_cache: &mut Option<(usize, Option<((usize, usize), (Tick, Tick))>)>| {
+            if from >= to {
+                return;
+            }
+            let mut center_cursor =
+                centers.partition_point(|c| c.end_index <= segments[from].start_index);
+            let mut prev_c_idx = if from > 0 {
+                nearest_confirmed_center_idx(centers, segments[from - 1].start_index)
             } else {
                 None
             };
-            // #898：本级盘背只认本级别盘整块（lift==0）。
-            let kind_consol = any_consol
-                && center_block_kind_at(blocks, c_idx) == Some(MoveKind::Consolidation)
-                && center_block_lift_at(blocks, c_idx) == Some(0);
-            judge_segment(
-                i,
-                seg,
-                c_idx,
-                gate_dir,
-                kind_consol,
-                segments,
-                anchors,
-                &anchors_self,
-                centers,
-                a_cache,
-                hist,
-                dif,
-                closes_tick,
-                close_src,
-                gauge,
-                strokes,
-                Some(level),
-                departure_ends,
-                pts,
-                pans,
-                grades,
-            );
-        }
-    };
+            let mut cached_gate: Option<(usize, Option<(usize, Direction)>, bool)> = None;
+            for i in from..to {
+                let seg = &segments[i];
+                while center_cursor < centers.len()
+                    && centers[center_cursor].end_index <= seg.start_index
+                {
+                    center_cursor += 1;
+                }
+                let c_opt = center_cursor.checked_sub(1);
+                let prev_for_third = prev_c_idx;
+                prev_c_idx = c_opt;
+                let Some(c_idx) = c_opt else {
+                    continue;
+                };
+                let (gate_dir, kind_consol) = match cached_gate {
+                    Some((cached_idx, g, k)) if cached_idx == c_idx => (g, k),
+                    _ => {
+                        // pos==c_idx（end_index 严格递增 ⟹ 三元组唯一）；门 = pointwise ownership 方向。
+                        let g = if any_trend {
+                            center_own_dir_at(blocks, c_idx).map(|d| (c_idx, d))
+                        } else {
+                            None
+                        };
+                        // #898：本级盘背只认本级别盘整块（lift==0）。
+                        let k = any_consol
+                            && center_block_kind_at(blocks, c_idx) == Some(MoveKind::Consolidation)
+                            && center_block_lift_at(blocks, c_idx) == Some(0);
+                        cached_gate = Some((c_idx, g, k));
+                        (g, k)
+                    }
+                };
+                judge_segment(
+                    i,
+                    seg,
+                    c_idx,
+                    prev_for_third,
+                    gate_dir,
+                    kind_consol,
+                    segments,
+                    anchors,
+                    &anchors_self,
+                    centers,
+                    a_cache,
+                    hist,
+                    dif,
+                    closes_tick,
+                    close_src,
+                    gauge,
+                    strokes,
+                    Some(level),
+                    departure_ends,
+                    pts,
+                    pans,
+                    grades,
+                );
+            }
+        };
 
     // 推进：新晋 confirmed 的段 [cached_count..stable_seg) 一次性判入缓存（一生一算，push 序）。
     if *cached_count < stable_seg {
@@ -1321,10 +1421,7 @@ pub fn extract_first_third_resume(
     let mut points = cached_pts.clone();
     let mut pan_divs = cached_pans.clone();
     let mut grades = cached_grades.clone(); // #885：分级记录同口径合并。
-                                            // tail 的 a_seg_cache 独立（advance 已消耗，tail 段最近中枢多在 frontier）——新建，与 full
-                                            // 路径每调用一份 a_seg_cache 同语义（key=c_idx，命中即复用；跨 advance/tail 不复用不影响 bit）。
-    let mut tail_a_cache: std::collections::HashMap<usize, Option<((usize, usize), (Tick, Tick))>> =
-        std::collections::HashMap::new();
+    let mut tail_a_cache: Option<(usize, Option<((usize, usize), (Tick, Tick))>)> = None;
     judge_range(
         stable_seg,
         segments.len(),
@@ -1334,9 +1431,15 @@ pub fn extract_first_third_resume(
         &mut tail_a_cache,
     );
 
-    points.sort_by_key(|p: &BspPoint| p.source_index);
-    pan_divs.sort_by_key(|p: &PanDivCert| p.source_index);
-    grades.sort_by_key(|g: &FirstClassGradeRecord| g.source_index); // #885：与点同键 canonical。
+    if points.len() > 1 {
+        points.sort_by_key(|p: &BspPoint| p.source_index);
+    }
+    if pan_divs.len() > 1 {
+        pan_divs.sort_by_key(|p: &PanDivCert| p.source_index);
+    }
+    if grades.len() > 1 {
+        grades.sort_by_key(|g: &FirstClassGradeRecord| g.source_index); // #885：与点同键 canonical。
+    }
 
     debug_assert!(
         {
@@ -1384,13 +1487,14 @@ fn judge_segment(
     i: usize,
     seg: &Segment,
     c_idx: usize,
+    prev_c_idx: Option<usize>,
     gate_dir: Option<(usize, Direction)>,
     kind_consol: bool,
     sorted: &[Segment],
     anchors: &[Option<Direction>],
     anchors_self: &[Option<Direction>],
     centers_sorted: &[Center],
-    a_seg_cache: &mut std::collections::HashMap<usize, Option<((usize, usize), (Tick, Tick))>>,
+    a_seg_cache: &mut Option<(usize, Option<((usize, usize), (Tick, Tick))>)>,
     hist: &[f64],
     dif: &[f64],
     closes_tick: &[Tick],
@@ -1408,51 +1512,53 @@ fn judge_segment(
     let c = &centers_sorted[c_idx];
     // ★#1028 裁定 A：本段的 departure 单元终点（调用方预算，索引随 sorted 平行）。
     let departure_end = departure_ends.map(|d| d[i]);
-    // 第一类（趋势背驰，A/B/C 框架）：仅段所在趋势块 + 破最后中枢段触发（Q8：「最后一个中枢」=
-    // 当前走势类型的最后中枢 = c）；prev_center = pos-1（同块前驱，A 段所在）。
+    // 第一类（趋势背驰，A/B/C 框架）：仅段所在趋势块 + 破最后中枢段触发。
     if let Some((pos, dir)) = gate_dir {
-        let prev_center = &centers_sorted[pos - 1];
-        // ★p117 + ADR 补充十三 / #486 / Spec #485：L≥1 一/三类均获单元结构方向锚。
-        // 第一类在此消费 `anchors_self`。定义域「趋势中」（037:16/027:14）由本分支 τ 门
-        // （gate_dir，级别-N decompose Trend 块）承担；行程方向=τ（037:20 单元级对应）
-        // 与破核心几何在判据函数内保留——授权非去除，方向匹配检查整体保留。
-        // 三消费点同源切换（禁部分修：broke 门/λ_C/A 段是同一「第一类方向锚」语义，部分切换
-        // 会使 judge_first_cached「broke ⟹ λ_C 必 Some」契约出现模糊地带）。三类分支读取
-        // `anchors[i-1]`；L≥1 生产调用已由上层传入结构锚，与 p117 一类处于同级授权层次。
-        // provenance 仅留上游平行数组长度契约/诊断，不再作为一类或三类的方向否决。
-        // 热点②修复：A 区间按 last_center_idx=c_idx 缓存（与 C 段 `seg` 无关）。首次 miss 才调
-        // `locate_departure_move_a` O(窗口)，后续 hit O(1) 复用——消解每段重算的 O(S²)。
-        // ★p117 037:20（裁定 T3）：b 包络（`move_range_envelope`，单一来源）随 I(A) 同槽缓存——
-        // 每 c_idx 至多算一次；包络 None 构造性不可能（I(A) 首/末段恒整支落入 span），
-        // `and_then` 塌陷为「无 A」处理 = 无参照极值诚实判负（与 None 语义一致）。
-        let a_seg_entry = *a_seg_cache.entry(c_idx).or_insert_with(|| {
-            locate_departure_move_a(sorted, anchors_self, prev_center, c, dir)
-                .and_then(|span| move_range_envelope(sorted, span).map(|env| (span, env)))
-        });
-        // Q5 λ_C（codex ac4 #2）：当前 episode 首同向段起点（共享 helper，逐段计算）。
-        let c_start_entry = departure_move_c_start(sorted, anchors_self, c, dir, seg.start_index);
-        if let Some(pf) = judge_first_cached(
-            c,
-            dir,
-            seg,
-            anchors_self[i],
-            hist,
-            dif,
-            closes_tick,
-            close_src,
-            a_seg_entry,
-            c_start_entry,
-            departure_end,
-            gauge,
-            strokes,
-            sorted,
-            level,
-            grade_sink,
-        ) {
-            // ★#607 S2：D4 观测面 sidecar 捕获已挪进 `judge_first_cached` 本体（按 `diverged`
-            // 门控在 T3-in-c 二次门控**之前**捕获，避免 D2 切换后仅凭 `pf.bits` 观测漏记否则域
-            // 点，见该函数内注记）。此处不再重复捕获。
-            points.push(pf);
+        let anchor_dir = anchors_self[i];
+        let broke = match (anchor_dir, dir) {
+            (Some(Direction::Down), Direction::Down) => seg.end_price < c.zd,
+            (Some(Direction::Up), Direction::Up) => c.zg < seg.end_price,
+            _ => false,
+        };
+        if broke {
+            let prev_center = &centers_sorted[pos - 1];
+            let a_seg_entry = match *a_seg_cache {
+                Some((cached_idx, cached_val)) if cached_idx == c_idx => cached_val,
+                _ => {
+                    let computed =
+                        locate_departure_move_a(sorted, anchors_self, prev_center, c, dir)
+                            .and_then(|span| {
+                                move_range_envelope(sorted, span).map(|env| (span, env))
+                            });
+                    *a_seg_cache = Some((c_idx, computed));
+                    computed
+                }
+            };
+            if a_seg_entry.is_some() {
+                // Q5 λ_C（codex ac4 #2）：当前 episode 首同向段起点（共享 helper，逐段计算）。
+                let c_start_entry =
+                    departure_move_c_start(sorted, anchors_self, c, dir, seg.start_index);
+                if let Some(pf) = judge_first_cached(
+                    c,
+                    dir,
+                    seg,
+                    anchor_dir,
+                    hist,
+                    dif,
+                    closes_tick,
+                    close_src,
+                    a_seg_entry,
+                    c_start_entry,
+                    departure_end,
+                    gauge,
+                    strokes,
+                    sorted,
+                    level,
+                    grade_sink,
+                ) {
+                    points.push(pf);
+                }
+            }
         }
     }
 
@@ -1468,10 +1574,8 @@ fn judge_segment(
     // 「该中枢」），故用 leave 段 start_index 定位中枢，retest 相对**同一**中枢判一次。
     // ★#487 不改这条既有最近归属路径；四边框时间配对只用于接线层额外给出的挂起历史候选。
     if i > 0 {
-        let leave_seg = &sorted[i - 1];
-        if let Some(c_leave_idx) =
-            nearest_confirmed_center_idx(centers_sorted, leave_seg.start_index)
-        {
+        if let Some(c_leave_idx) = prev_c_idx {
+            let leave_seg = &sorted[i - 1];
             let c_leave = &centers_sorted[c_leave_idx];
             // ★#816 B-3（020:62【正文】「必须是第一次」= 判据级必要条件，显式名分）：
             // `first_retrace_pair` —— leave 必须是该中枢右边之后的**第一条**段（其前一
