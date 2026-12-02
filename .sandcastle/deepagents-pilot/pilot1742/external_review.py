@@ -197,16 +197,23 @@ def _valid_target_contract(target: ReviewTarget) -> bool:
             and (re.fullmatch(r"sha256:[0-9a-f]{64}", target.review_contract, re.ASCII) is not None
                  or (target.policy_version != POLICY and target.review_contract == ""))
             and type(target.attempt) is int and target.attempt > 0
+            and type(target.registered_at_ns) is int and target.registered_at_ns > 0
             and isinstance(target.run_id, str) and bool(target.run_id))
 
 
 def _expected_dispatched_slots(saved: dict) -> set[str]:
-    """从已保存的裁决识别已派发槽位，即使工蜂目录已丢失。"""
+    """读取已登记的派发槽位，并兼容未显式记录槽位的历史裁决。"""
     def dispatched(row: dict) -> bool:
         return row.get("verdict") != "FAILED" or bool(row.get("session_id") or row.get("container_id"))
 
     digests = saved.get("worker_digests")
     slots = {slot for slot in digests if _valid_id(slot) is not None} if isinstance(digests, dict) else set()
+    if "dispatched_slots" in saved:
+        recorded = saved["dispatched_slots"]
+        if not isinstance(recorded, list) or any(
+                _valid_id(slot) is None or Path(slot).name != slot or slot == ".." for slot in recorded):
+            raise EffectPending("outcome.dispatched_slots 格式无效，须人工对账")
+        slots.update(recorded)
     reviews = saved.get("reviews")
     if isinstance(reviews, list):
         slots.update(model for row in reviews if isinstance(row, dict) and dispatched(row)
@@ -1345,6 +1352,9 @@ class ExternalReview:
         present = {p.name for p in folder.iterdir() if p.name != "effects" and p.is_dir()} if folder.is_dir() else set()
         return [*MODELS, *sorted(present - set(MODELS))]
 
+    def _dispatched_slots(self, folder: Path) -> list[str]:
+        return sorted(slot for slot in self._reviewers(folder) if _worker_dispatched(folder / slot))
+
     @classmethod
     def _dispatched_unfinished(cls, folder: Path, slots: Sequence[str] | None = None, *,
                                target: ReviewTarget | None = None,
@@ -1488,7 +1498,7 @@ class ExternalReview:
                 return None
             if (old_target.repository_id != target.repository_id or old_target.pr_number != target.pr_number
                     or not _valid_target_contract(old_target)
-                    or scanned_folder != runs / old_target.key or type(old_target.registered_at_ns) is not int):
+                    or scanned_folder != runs / old_target.key):
                 return None
             entries.append((scanned_folder, row, old_target))
         # 当前 head 上已有别的 run，说明这是对同一 head 的再次 attempt，即要求重新独审，不沿用。
@@ -1972,6 +1982,7 @@ class ExternalReview:
                     _save(folder / history, saved)
                     saved = {"run_id": target.run_id, "verdict": "FAILED", "state": "error", "target": saved["target"],
                              "reviews": saved.get("reviews", []), "verifier": saved.get("verifier"), "graded_round": None,
+                             "dispatched_slots": sorted(expected_slots.union(self._dispatched_slots(folder))),
                              "failure_reason": "未发布终态在续跑前证据或裁决不一致", "invalidated_outcome": {"history": history}}
                     _save(folder / "outcome.json", saved)
             return self._publish_final(target, folder, publisher, saved)
@@ -2143,7 +2154,8 @@ class ExternalReview:
                         failure = f"工蜂证据缺失、不可摘要或不是常规文件：{error}"
                     digests = None
                 result = {"run_id": target.run_id, "verdict": verdict, "state": state,
-                          "target": asdict(target), **_round_evidence(outcomes, verifier, decision, failure, digests)}
+                          "target": asdict(target), "dispatched_slots": self._dispatched_slots(folder),
+                          **_round_evidence(outcomes, verifier, decision, failure, digests)}
                 _save(folder / "outcome.json", result)
                 return self._publish_final(target, folder, publisher, result)
             except Stale as error:
@@ -2152,6 +2164,8 @@ class ExternalReview:
                     result = _round_evidence(outcomes, None, None, None, None)
                 if result.get("verdict") in ("PASS", "BLOCK", "FAILED"):
                     result["stale_from_verdict"] = result["verdict"]
+                if "dispatched_slots" not in result:
+                    result["dispatched_slots"] = self._dispatched_slots(folder)
                 result.update(run_id=target.run_id, verdict="STALE", reason=str(error), target=asdict(target))
                 _save(folder / "outcome.json", result)
                 return result
@@ -2308,6 +2322,8 @@ class ExternalReview:
         _save(folder / history, saved)
         result = {"run_id": target.run_id, "verdict": verdict, "state": state, "target": asdict(target),
                   **evidence,
+                  "dispatched_slots": (saved["dispatched_slots"] if "dispatched_slots" in saved
+                                       else self._dispatched_slots(folder)),
                   "recovered_from_stale": {"reason": saved.get("reason"), "history": history},
                   **({"migrated": migration} if migration else {})}
         _save(folder / "outcome.json", result)

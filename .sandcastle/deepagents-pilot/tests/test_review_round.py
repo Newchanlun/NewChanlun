@@ -2171,6 +2171,7 @@ def test_missing_dispatched_directory_leaves_unpublished_outcome_intact(lane, mo
     folder = _run_folder(lane, saved)
     slot = _VERIFIER if verifier else review.MODELS[0]
     assert slot in saved["worker_digests"] and "publication" not in saved
+    del saved["dispatched_slots"]  # 验证旧裁决仍能依靠摘要和裁决记录识别派发。
     if evidence.endswith("仅摘要"):
         saved["verifier"] = None
     else:
@@ -2194,19 +2195,62 @@ def test_missing_dispatched_directory_leaves_unpublished_outcome_intact(lane, mo
     assert lane.gateway.sent == ["pending"] and _launches(lane) == launches
 
 
-def test_resume_unpublished_failed_before_dispatch_still_publishes_error(lane):
+def test_resume_failed_with_lost_dispatched_finder_requires_reconciliation(lane, monkeypatch):
+    slot = review.MODELS[0]
+    _modes(lane, **{slot: "PASS:log-directory"})
+    send = lane.gateway.set_status
+
+    def fail_before_sending(sha, context, state, description):
+        if state == "error":
+            raise RequestNotSent("终态未发出")
+        return send(sha, context, state, description)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(lane.gateway, "set_status", fail_before_sending)
+        with pytest.raises(RequestNotSent, match="终态未发出"):
+            lane.review_pr(1810)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / slot
+    path = folder / "outcome.json"
+    before, launched = path.read_bytes(), _launches(lane)
+    saved = review._read(path)
+    failed = next(r for r in saved["reviews"] if r["model"] == slot)
+    assert (failed["verdict"], failed["session_id"], failed["container_id"]) == ("FAILED", None, None)
+    assert worker.joinpath("launch.json").is_file() and worker.joinpath("events.jsonl").is_dir()
+    assert (saved["verdict"], saved["state"]) == ("FAILED", "error")
+    assert "worker_digests" not in saved and "publication" not in saved
+    assert saved["dispatched_slots"] == sorted(launched) and slot in saved["dispatched_slots"]
+    shutil.rmtree(worker)
+
+    with pytest.raises(EffectPending, match="未确认终态或派发身份冲突"):
+        lane.review_pr(1810)
+    assert path.read_bytes() == before and _launches(lane) == launched
+    assert lane.gateway.sent == ["pending"]
+
+
+@pytest.mark.parametrize("slots", [None, [], "not-a-list", ["../other"], [".."], [1]])
+def test_resume_unpublished_failed_before_dispatch_still_publishes_error(lane, slots):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     saved = {"run_id": target.run_id, "target": asdict(target), "verdict": "FAILED", "state": "error",
              "reviews": [{"model": model, "verdict": "FAILED", "session_id": None,
                           "container_id": None, "reason": "派发前准入失败"} for model in review.MODELS],
              "verifier": None, "graded_round": None}
-    review._save(folder / "outcome.json", saved)
+    if slots is not None:
+        saved["dispatched_slots"] = slots
+    path = folder / "outcome.json"
+    review._save(path, saved)
 
-    result = lane.review_pr(1810)
-
-    assert result == {**saved, "publication": result["publication"]}
-    assert result["publication"]["state"] == "error" and lane.gateway.sent == ["error"]
+    if slots is None or slots == []:
+        result = lane.review_pr(1810)
+        assert result == {**saved, "publication": result["publication"]}
+        assert result["publication"]["state"] == "error" and lane.gateway.sent == ["error"]
+    else:
+        before = path.read_bytes()
+        with pytest.raises(EffectPending, match="outcome.dispatched_slots 格式无效"):
+            lane.review_pr(1810)
+        assert path.read_bytes() == before and not lane.gateway.sent
     assert not any((folder / model).exists() for model in review.MODELS)
 
 
@@ -3119,6 +3163,7 @@ def test_stale_revalidates_all_receipts_and_republishes_same_decision(lane, monk
     assert stale["stale_from_verdict"] == expected
     recovered = lane.review_pr(1810)
     assert recovered["verdict"] == expected and recovered["graded_round"] == stale["graded_round"]
+    assert recovered["dispatched_slots"] == stale["dispatched_slots"] == sorted((*review.MODELS, _VERIFIER))
     assert recovered["publication"]["state"] == state and "recovered_from_stale" in recovered
     assert _launches(lane) == launched and lane.gateway.sent == ["pending", state]
 

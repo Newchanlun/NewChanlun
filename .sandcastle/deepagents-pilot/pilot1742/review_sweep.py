@@ -101,7 +101,6 @@ from .external_review import (
     _positive,
     _read_worker_record,
     _status_binding,
-    _status_description,
     _valid_target_contract,
     git_environment,
     head_status,
@@ -255,6 +254,22 @@ class GhCli:
                                   and json.loads(self._gh("api", f"apps/{slug}")).get("id") == app_id else None)
         return self._bots[app_id]
 
+    def _bound_check_runs(self, head: str, bindings: dict[str, int]) -> dict[str, dict[str, Any]]:
+        runs = self._json_lines("api", "--paginate", f"repos/{self.repository}/commits/{head}/check-runs?per_page=100",
+                                "--jq", ".check_runs[] | @json")
+        latest = {}
+        for run in sorted(runs, key=lambda r: (r.get("started_at") or "", r["id"])):
+            name = run["name"]
+            if name in bindings and (run.get("app") or {}).get("id") == bindings[name]:
+                latest[name] = run
+        return latest
+
+    @staticmethod
+    def _check_run_state(run: dict[str, Any]) -> str:
+        if run["status"] != "completed":
+            return "pending"
+        return "success" if run["conclusion"] in ("success", "skipped", "neutral") else "failure"
+
     def checks(self, head: str, bindings: dict[str, int]) -> dict[str, str]:
         """该 head 上每个受绑定检查名的最新结论（success / failure / pending），只认 bindings 给出的来源 App；
         同名但出自别的 App 的 status 或 check run 不算，没有绑定 App 的结论就当没有。"""
@@ -266,28 +281,27 @@ class GhCli:
             if name in bindings and name not in result and \
                     (item.get("creator") or {}).get("login") == self._bot(bindings[name]):
                 result[name] = {"success": "success", "pending": "pending"}.get(item["state"], "failure")
-        runs = self._json_lines("api", "--paginate", f"repos/{self.repository}/commits/{head}/check-runs?per_page=100",
-                                "--jq", ".check_runs[] | @json")
-        for run in sorted(runs, key=lambda r: (r.get("started_at") or "", r["id"])):  # 重跑时后者覆盖前者
-            if run["name"] not in bindings or (run.get("app") or {}).get("id") != bindings[run["name"]]:
-                continue
-            result[run["name"]] = ("pending" if run["status"] != "completed" else
-                                   "success" if run["conclusion"] in ("success", "skipped", "neutral") else "failure")
+        result.update((name, self._check_run_state(run)) for name, run in self._bound_check_runs(head, bindings).items())
         return result
 
     def review_status(self, head: str, app_id: int) -> dict[str, Any] | None:
-        """按发布顺序读取绑定 App 的最新审查状态；只接受该 App 的机器人在冻结 head 上写入的状态。"""
+        """读取绑定 App 的审查状态；同名 check run 优先，只有 commit status 带 run 绑定描述。"""
         bot = self._bot(app_id)
-        if bot is None:
-            return None
-        statuses = self._json_lines("api", "--paginate", f"repos/{self.repository}/commits/{head}/statuses?per_page=100",
-                                    "--jq", ".[] | @json")
-        for item in statuses:
-            if (item.get("context") == CONTEXT and isinstance(creator := item.get("creator"), dict)
-                    and creator.get("login") == bot and creator.get("type") == "Bot" and item.get("sha", head) == head):
-                return {"id": item.get("id"), "sha": item.get("sha", head), "state": item.get("state"),
-                        "description": item.get("description")}
-        return None
+        status = None
+        if bot is not None:
+            statuses = self._json_lines("api", "--paginate", f"repos/{self.repository}/commits/{head}/statuses?per_page=100",
+                                        "--jq", ".[] | @json")
+            for item in statuses:
+                if (item.get("context") == CONTEXT and isinstance(creator := item.get("creator"), dict)
+                        and creator.get("login") == bot and creator.get("type") == "Bot" and item.get("sha", head) == head):
+                    status = {"id": item.get("id"), "sha": head, "state": item.get("state"),
+                              "description": item.get("description")}
+                    break
+        run = self._bound_check_runs(head, {CONTEXT: app_id}).get(CONTEXT)
+        if run is not None:
+            return {"id": run["id"], "sha": head, "state": self._check_run_state(run),
+                    "description": "", "source": "check_run"}
+        return status
 
     def required_checks(self) -> dict[str, int]:
         """main 上可信的必需检查及其绑定的来源 app_id。strict（要求 PR 先与 base 追平）或 enforce_admins 关着就
@@ -335,7 +349,7 @@ _REVIEWER_OPTIONS = {
 
 
 def _reviewer_pr_number(command: str) -> int | None:
-    """从审查子命令的参数读 PR 号，并校验显式指定的 attempt。"""
+    """从审查子命令的展平参数读 PR 号；参数校验由 CLI 负责。"""
     # ps 已展平参数，路径里的引号是字面字符，不是 shell 的分组符。
     tokens = command.split()
     args = iter(tokens)
@@ -361,13 +375,11 @@ def _reviewer_pr_number(command: str) -> int | None:
             value = next(args, "")
             if value == "--":
                 break
-        if name in ("--pr", "--attempt"):
+        if name == "--pr":
             try:
-                parsed = parse_positive_int(value)
+                number = parse_positive_int(value)
             except ValueError:
-                return None
-            if name == "--pr":
-                number = parsed
+                continue  # 路径片段可能长得像 --pr，不丢弃已经识别的 PR 号。
     return number
 
 
@@ -537,6 +549,8 @@ class Sweep:
         for path in sorted((self.lane.state_root / "runs").glob(f"r*-p{number}-*/target.json")):
             target = _external_review._read(path)
             if target.get("head_sha") == head:
+                if type(target.get("registered_at_ns")) is not int or target["registered_at_ns"] <= 0:
+                    raise ValueError("run 登记时间必须是正整数")
                 all_targets.append((path.parent, target))
         runs = (entry for entry in all_targets if _matches_current_contract(entry[1]))
         latest = max(runs, key=lambda entry: entry[1]["registered_at_ns"], default=None)
@@ -697,7 +711,7 @@ class Sweep:
             target = ReviewTarget(**_external_review._read(path))
             if (target.repository_id != _external_review.REPOSITORY_ID or target.pr_number != number
                     or not _valid_target_contract(target)
-                    or path.parent != runs / target.key or type(target.registered_at_ns) is not int):
+                    or path.parent != runs / target.key):
                 raise ValueError("run 登记与目录不符或登记字段无效")
             if target.head_sha == head:
                 entries.append((path.parent, target))
@@ -745,15 +759,19 @@ class Sweep:
                 if (verdict != "PASS" or state != "success" or decision is None or failure is not None
                         or serialize_graded_round(decision) != graded_round):
                     return False
-            expected_desc = _status_description(target, "success", reused_from)
             pub = outcome.get("publication")
-            return (isinstance(pub, dict) and type(pub.get("id")) is int and pub["id"] > 0
-                    and pub.get("sha") == head and pub.get("state") == "success"
-                    and pub.get("description") == expected_desc
-                    and isinstance(remote_status, dict) and type(remote_status.get("id")) is int
-                    and remote_status["id"] == pub["id"] and remote_status.get("sha", head) == head
-                    and remote_status.get("state") == "success" and remote_status.get("description") == expected_desc
-                    and _external_review._matches_registered_outcome(folder, target, outcome))
+            if not (isinstance(remote_status, dict) and remote_status.get("source") != "check_run"
+                    and _external_review._matching_success_publication(target, pub, remote_status, reused_from)):
+                return False
+            sent = _external_review._sent_terminal_states(folder)
+            if "failure" in sent or "error" in sent:
+                return False
+            success_journal = _external_review._load_journal_record(folder, "status-success")
+            if success_journal is not None and (
+                    success_journal["state"] != "done" or not _external_review._matching_success_publication(
+                        target, pub, success_journal.get("result"), reused_from)):
+                return False
+            return _external_review._matches_registered_outcome(folder, target, outcome)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return False
 
@@ -762,6 +780,7 @@ class Sweep:
         try:
             entries = self._registered_head_runs(number, head)
             if (not isinstance(remote_status, dict) or remote_status.get("sha", head) != head
+                    or remote_status.get("source") == "check_run"
                     or remote_status.get("state") not in ("failure", "error")
                     or not isinstance(desc := remote_status.get("description"), str)):
                 return False
@@ -783,6 +802,14 @@ class Sweep:
             raise
         except Exception as error:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的审查状态失败：{type(error).__name__}: {error}") from None
+
+    def _read_checks(self, head: str, bindings: dict[str, int]) -> dict[str, str]:
+        try:
+            return self.github.checks(head, bindings)
+        except SourceUnreadable:
+            raise
+        except Exception as error:
+            raise EvidenceInsufficient(f"读取 {head[:12]} 的检查失败：{type(error).__name__}: {error}") from None
 
     def _can_update_branch(self, number: int, head: str, remote_status: dict[str, Any] | None) -> bool:
         if remote_status is not None and remote_status.get("state") in ("failure", "error"):
@@ -820,21 +847,15 @@ class Sweep:
         if gated:
             return ({"action": "needs-human-confirm", "gated": gated}, False,
                     "disable" if state["auto_merge"] or again["auto_merge"] else None)
-        try:
-            checks = self.github.checks(head, bindings or {})
-        except SourceUnreadable:
-            raise
-        except Exception as error:
-            raise EvidenceInsufficient(f"读取 {head[:12]} 的检查失败：{type(error).__name__}: {error}") from None
-        review = checks.get("deepagents/review")
+        checks = self._read_checks(head, bindings or {})
+        review = checks.get(CONTEXT)
         app_id = (bindings or {}).get(CONTEXT)
         if state["mergeable_state"] == "behind":
             # 先应用追平门，再分配队首。只有远端检查报失败才在计划阶段读取状态明细。
             if review == "failure":
                 remote = self._read_review_status(head, app_id) if app_id is not None else None
                 # 检查报失败但读不到绑定的状态明细，不能证明可追平。
-                can_update = (app_id is not None and self._can_update_branch(number, head, remote)
-                              and remote is not None)
+                can_update = app_id is not None and self._is_old_contract_failure(number, head, remote)
             else:
                 can_update = self._can_update_branch(number, head, None)
             candidate = can_update and review_action not in STUCK_REVIEW
@@ -989,10 +1010,15 @@ class Sweep:
                                         write_started = True
                                         self.github.merge(number, head)
                                         result = {"action": "merged"}
-                                    elif write == "update" and self._can_update_branch(number, head, latest_remote):
-                                        write_started = True
-                                        self.github.update_branch(number, head)
-                                        result = {"action": "update-branch"}
+                                    elif write == "update":
+                                        latest_checks = self._read_checks(head, {CONTEXT: app_id}) if app_id is not None else {}
+                                        can_update = (self._is_old_contract_failure(number, head, latest_remote)
+                                                      if latest_checks.get(CONTEXT) == "failure"
+                                                      else self._can_update_branch(number, head, latest_remote))
+                                        if can_update:
+                                            write_started = True
+                                            self.github.update_branch(number, head)
+                                            result = {"action": "update-branch"}
                     except EffectPending:
                         if write_started:
                             raise

@@ -1711,6 +1711,25 @@ def test_missing_target_cannot_hide_later_block_from_reuse(lane, env):
     assert [r["model"] for r in result["reviews"] if r["verdict"] == "PASS"] == list(MODELS)
 
 
+@pytest.mark.parametrize("registered_at_ns", [0, -1])
+def test_nonpositive_reattempt_registration_blocks_reuse_of_earlier_pass(lane, env, registered_at_ns):
+    first = lane.review_pr(1810)
+    assert first["verdict"] == "PASS"
+    second = lane.review_pr(1810, 2)
+    same_head = ReviewTarget(**second["target"])
+    assert second["verdict"] == "PASS" and same_head.head_sha == first["target"]["head_sha"]
+    assert same_head.registered_at_ns > first["target"]["registered_at_ns"]
+    folder = lane.state_root / "runs" / same_head.key
+    damaged = {**asdict(same_head), "registered_at_ns": registered_at_ns}
+    module._save(folder / "target.json", damaged)
+    module._save(folder / "outcome.json", {**second, "target": damaged})
+    _advance_main(lane, env)
+
+    candidate = lane.target(1810, 1)
+    assert candidate.head_sha != same_head.head_sha and candidate.patch_id == same_head.patch_id
+    assert not candidate.reuse_planned and lane._reuse_source(candidate) is None
+
+
 @pytest.mark.parametrize("fault", ["错放另一补丁登记", "另一补丁登记时间非法", "只改补丁摘要", "冻结对象丢失"])
 def test_unrelated_patch_registration_cannot_hide_a_later_block(lane, env, fault):
     first = lane.review_pr(1810)

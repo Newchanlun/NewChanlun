@@ -42,19 +42,21 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 巡检先读 `target.json`，按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只读该 run 的 `outcome.json`，再判定完成、续跑审查或补发结论。旧 head 或旧契约的裁决损坏不影响派审。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审；新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。
 
+`registered_at_ns` 必须是正整数。巡检发现同 head 的登记时间无效时，不再为该 PR 选取 run。合入、追平和 PASS 沿用也拒绝无效登记，不回退到更早的 PASS。
+
 落后 PR 先追平，再审新 head。分配队首前，巡检核对本地登记和当前契约最新 run 的终态。只要 `effects/status-failure.json` 或 `effects/status-error.json` 已是 `pending` 或 `done`，该 PR 就让出队首，不追平。即使 `outcome.json` 不存在、尚未回填 `publication`，或远端显示 `pending` 或 `success`，规则也不变。已发布失败后改记为 `STALE` 同样阻止追平；未发送终态且无 `publication` 的中途 `STALE` 不挡追平。登记或终态 journal 损坏时不追平，也不占队首。符号链接视为不可读。
 
-远端检查报失败时，巡检才在计划阶段读取绑定 App 的状态明细。远端 `failure` 或 `error` 只有在描述明确对应同 head 的旧契约登记时才可能豁免。当前契约最新 run 已有任一终态 journal 为 `pending` 或 `done`，或已有 `publication`，就不豁免。此规则也适用于已改记为 `STALE` 的 run。状态明细或本地证据不可读时不豁免。
+远端检查报失败时，巡检才在计划追平时读取绑定 App 的状态明细。绑定 App 最新的同名 check run 优先于 commit status。只有 commit status 的 `failure` 或 `error` 能凭描述绑定同 head 的旧契约登记；失败的 check run 不豁免，也不会被旧的 commit status 绿灯覆盖。当前契约最新 run 已有任一终态 journal 为 `pending` 或 `done`，或已有 `publication`，就不豁免。此规则也适用于已改记为 `STALE` 的 run。状态明细或本地证据不可读时不豁免。
 
 自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。巡检先核对该 PR 的全部 `target.json` 归属和登记字段，再只读选定 run 的 `outcome.json`。旧 head 或旧契约的裁决不参与校验。登记损坏、错放，或最新 run 未完结、非 PASS、证据不可读时，不回退到旧绿灯。
 
 真实审查的 PASS 须能从保存的发现者和核实器结论重算，结果与 `graded_round` 完全一致。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `reviews == []`、`verifier == null`、`graded_round.verified == {}`。
 
-合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检确认没有在途审查，重读本地登记；已绑定审查 App 时，也重读该 App 的 `deepagents/review`。
+合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检确认没有在途审查，重读本地登记。已绑定审查 App 时，巡检重读该 App 的 `deepagents/review` 状态明细；追平前还重读同名检查结论。检查报失败时，只在失败本身能绑定旧契约登记的情况下追平。复核读取超时会停止本轮后续合入和追平。
 
-手动重审尚未写入 `target.json` 时，巡检按进程参数识别。巡检按空白切分 `ps` 展平的命令行，因此路径中的字面单引号和双引号不会吞掉中间参数。模块名可单独写在 `-m` 后，也可紧连写成 `-m<模块>`，或与其他 Python 短选项合写，如 `-um<模块>`。审查入口和巡检都要求 `--pr` 与 `--attempt` 只含 ASCII 数字且值大于零，接受 `--pr N` 和 `--pr=N`，参数顺序不限。
+手动重审尚未写入 `target.json` 时，巡检按进程参数识别。巡检按空白切分 `ps` 展平的命令行，因此路径中的字面单引号和双引号不会吞掉中间参数。模块名可单独写在 `-m` 后，也可紧连写成 `-m<模块>`，或与其他 Python 短选项合写，如 `-um<模块>`。审查入口严格校验 `--pr` 和 `--attempt` 为 ASCII 正整数。进程扫描只校验 `--pr`，接受 `--pr N` 和 `--pr=N`；路径展开出的 `--attempt` 或无效 `--pr` 不会清除已识别的 PR 号。
 
-合入前须核对远端 ID、SHA、状态和描述与 `publication` 一致。追平前若远端仍是 `failure` 或 `error`，须再次确认它只属于旧契约。本地登记和当前契约终态也在双锁内复核。复核读取超时会停止本轮后续合入和追平。远端绿灯失配且没有在途或排队的新审时，即使本地已记 `done`，该 PR 也让出队首。
+合入前须核对远端 commit status 的 ID、SHA、状态和描述与 `publication` 一致。若同 run 的 `status-failure.json` 或 `status-error.json` 为 `pending` 或 `done`，则不合入。存在 `status-success.json` 时，该记录须为 `done`，其 `result` 须与 `publication` 一致。没有 success journal 的历史记录仍按本地发布记录和远端状态核对；任何终态 journal 损坏或为符号链接时，都不合入。远端绿灯失配且没有在途或排队的新审时，即使本地已记 `done`，该 PR 也让出队首。
 
 kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「我先读 diff」）当成终答，零工具调用就结束回合；PR #1966 上实测带 schema 3/3 零调用，不带 schema、提示词要求只输出 JSON 时 3/3 执行 9–17 条只读命令并给出可解析的结论。名单统一在 `../codex-child.ts` 的 `PROMPT_JSON_MODELS`（`external-review-worker.mts` 保留再导出），包含 `kimi-k3.1-pro` 和 `grok-4.7`。对表内模型，宿主和 Boat 工蜂在提示词末尾追加 `workerOutputInstruction`，独审监督追加 `PROMPT_JSON_INSTRUCTION`；独审回执的 `output_contract` 记 `prompt` 或 `schema`。opus 照旧带 schema。最终消息若整段恰好是一个 ```json（或无语言标注）围栏，先剥掉围栏再解析，TS（`unwrapJsonFence`）与 Python（`unwrap_json_fence`）同一规则；围栏外有其他文字、有多个围栏或 text 不是字符串，仍记 FAILED（fail closed）。
 
@@ -170,6 +172,8 @@ HOST 切换步骤：
 发布者须使用干净的 checkout 并通过部署准入。`outcome.json` 的 `migrated` 记录原审查 controller、当前发布者及其准入。已迁移的结论不作为沿用来源。若发布中途失败（如 GitHub 401），可从原 `STALE` 记录重试。若同 head 已登记更晚的 attempt，磁盘结论回到 `STALE`。
 
 并发进行中控制器被中断（如 Ctrl-C）时，线程不再等回执，立即退出；已派发的 reviewer 之后按 launch 收养恢复，与串行时一致。PR base、head、目标或 controller 代码发生变化时记为 `STALE`，保留已完成的 reviews，旧 run 不把状态写到新 SHA。
+
+汇总裁决或记录 `STALE` 时，控制器在 `outcome.json` 的 `dispatched_slots` 保存有实际派发痕迹的槽位，即使工蜂未通过校验或没有生成摘要。恢复时保留这份名单。补发终态前，如果名单损坏或已派发的槽位丢失，控制器保留原裁决，等待人工对账，不发送新的 `error`。未派发便失败的槽位不挡补发。旧版裁决缺少此字段时，仍从工蜂摘要和裁决明细识别已派发槽位。
 
 新 head 可以沿用旧 PASS，不调用模型。条件：同 PR 某个旧 head 的两位发现者均为 PASS、未派核实器且已发布 success；`patch_id`、`policy_version`、`review_contract`、`controller_code_head` 都相同；并且沿用前通过与正式派发同一组的部署准入（`external-review-worker.mts --admission-only`：controller 已提交且 head 相符、当前镜像和隔离合同有 accepted 记录），且原 run 两份回执的 `image_id` 和 `isolation_contract` 都与本次准入一致。并发合同：同一 PR 的登记（写 target.json）与沿用发布用同一把跨进程 PR 锁串行化。写登记时在锁内分配 `registered_at_ns`，取当前时间与该 PR 历史最大登记值加 1 中的较大者，冻结先后或墙钟回拨不会改变登记顺序；部署准入在锁外先做，锁内重读历史、确认来源仍是同一个 run 后才发布，所以发布时所依据的历史在读后不可能再出现同 PR 的新登记；历史变了就退回双审（补做总准入）。这时新 run 在新 head 上先写 pending 再写 success，描述带 `reuse=<原 run_id> p=<patch_id 前 12 位>`，`outcome.json` 的 `reused_from` 留原 run 的 SHA、patch_id、双审结论、原发布记录和本次准入。对未发送的沿用结果，控制器重做部署准入，并持 PR 锁重验原件。本地结果通过 run 和冻结目标的归属核对后，只有裁决、分级明细和来源记录均与重验结果一致，才用本次准入记录发布 `success`。重验不一致则将原 `outcome.json` 另存为 `outcome.reuse-invalidated-*.json`，把当前结果记为 `STALE`，不发布。
 
