@@ -941,6 +941,17 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         return failed("缺日志、解析失败或日志不符")
 
 
+def _status_binding(target: ReviewTarget) -> str:
+    return f"run={target.run_id} b={target.base_sha[:12]} h={target.head_sha[:12]}"
+
+
+def _status_description(target: ReviewTarget, state: str, reused_from: str | None = None) -> str:
+    description = f"{_status_binding(target)} {state}"
+    if reused_from:
+        description += f" reuse={reused_from} p={target.patch_id[7:19]}"
+    return description
+
+
 class StatusPublisher:
     def __init__(self, gateway: RepoGateway, target: ReviewTarget, folder: Path, locks: Path,
                  controller: str | None = None):
@@ -966,15 +977,8 @@ class StatusPublisher:
         if any(getattr(self.target, key) != value for key, value in current.items()):
             raise Stale("PR base、head 或目标已漂移")
 
-    def _status_binding(self) -> str:
-        target = self.target
-        return f"run={target.run_id} b={target.base_sha[:12]} h={target.head_sha[:12]}"
-
     def _description(self, state: str, reused_from: str | None) -> str:
-        description = f"{self._status_binding()} {state}"
-        if reused_from:
-            description += f" reuse={reused_from} p={self.target.patch_id[7:19]}"
-        return description
+        return _status_description(self.target, state, reused_from)
 
     def _latest_app_status(self) -> dict | None:
         sha = self.target.head_sha
@@ -992,7 +996,7 @@ class StatusPublisher:
         if not isinstance(latest_state, str) or not isinstance(description, str):
             return None, None
         exact = state is not None and latest_state == state and description == self._description(state, reused_from)
-        prefix = self._status_binding()
+        prefix = _status_binding(self.target)
         terminal = latest_state in _TERMINAL_VERDICTS and (
             description == prefix or description.startswith(prefix + " "))
         if not (exact or terminal):
@@ -1669,6 +1673,9 @@ class ExternalReview:
         outcome = validate_review(target, launch, receipt, worker, self.source, role=role)
         if outcome.verdict == "FAILED":
             return outcome
+        if (_read_terminal_receipt(worker, target, require_dispatch_binding=True) != receipt
+                or _recorded_supervisor_pids(worker, target, launch)[0] is None):
+            return ReviewOutcome(model, "FAILED", None, "派发或监督记录与回执冲突")
         evidence_digests = tuple((name, _evidence_digest(value)) for name, value in raw.items())
         return replace(outcome, evidence_digests=(*evidence_digests, *outcome.evidence_digests))
 
@@ -1807,6 +1814,8 @@ class ExternalReview:
         if "reused_from" not in saved:
             if target.policy_version == POLICY and not _graded_contract(target):
                 raise Stale("分级审查合同不符，拒绝续发")
+            if _graded_contract(target) and self._dispatched_unfinished(folder, target=target):
+                raise EffectPending("仍有已派发工蜂未确认终态或派发身份冲突，须人工对账")
             if _graded_contract(target) and not (saved.get("verdict") == "FAILED" and state == "error"
                                                  and "worker_digests" not in saved):
                 verified = self._reverify_graded(target, folder, saved)
@@ -2036,6 +2045,11 @@ class ExternalReview:
 
     def _reverify_graded(self, target: ReviewTarget, folder: Path, saved: dict) -> tuple[str, str, dict[str, Any]] | None:
         """以已绑定的回执重算分级裁决，确认证据与原记录一致。"""
+        def dispatch_records_consistent(worker: Path) -> bool:
+            launch = worker / "launch.json"
+            return (launch.exists() and (worker / "receipt.json").exists()
+                    and _recorded_supervisor_pids(worker, target, _read_worker_record(launch))[0] is not None)
+
         try:
             recorded_digests = saved.get("worker_digests")
             if not recorded_digests or self._worker_digests(folder) != recorded_digests:
@@ -2043,14 +2057,14 @@ class ExternalReview:
             outcomes = []
             for model in MODELS:
                 worker = folder / model
-                if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
+                if not dispatch_records_consistent(worker):
                     return None
                 outcomes.append(self._validate_worker(target, model, worker))
             important = _important_for_verifier(outcomes)
             worker = folder / _verifier_slot()
             verifier = None
             if important:
-                if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
+                if not dispatch_records_consistent(worker):
                     return None
                 verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
                                                  prompt=self._verifier_prompt(target, important))

@@ -22,6 +22,10 @@ folder = Path(sys.argv[sys.argv.index("--output-dir") + 1])
 launch = json.loads((folder / "launch.json").read_text())
 runs = folder.parents[1]
 verifier = folder.name.startswith("verifier-")
+if (runs / "fake-supervisor-record").exists():
+    supervisor = {**launch, "process_pid": os.getpid()}
+    (folder / "supervisor.tmp").write_text(json.dumps(supervisor))
+    os.replace(folder / "supervisor.tmp", folder / "supervisor.json")
 with open(runs / "launches", "a") as log:
     log.write(launch["model"] + "\n")
 per_model = runs / f"fake-mode-{launch['model']}"  # 按模型覆盖，造混合结论

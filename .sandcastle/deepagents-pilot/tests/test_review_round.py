@@ -1781,6 +1781,74 @@ def test_resume_with_worker_fifo_fails_without_waiting_for_writer(lane, monkeypa
     assert "worker_digests" not in result and lane.gateway.sent == ["pending", "error"]
 
 
+@pytest.mark.parametrize("record", ["process.json", "supervisor.json"])
+@pytest.mark.parametrize("entry", ["续发", "恢复漂移", "沿用"])
+def test_revalidation_rejects_conflicting_dispatch_identity(lane, env, monkeypatch, record, entry):
+    _put(lane, "fake-supervisor-record", "记录监督身份")
+    send = lane.gateway.set_status
+
+    def stop_before_success(sha, context, state, description):
+        if state == "pending":
+            return send(sha, context, state, description)
+        assert state == "success"
+        raise RequestNotSent("暂未发布")
+
+    if entry == "续发":
+        with monkeypatch.context() as scoped:
+            scoped.setattr(lane.gateway, "set_status", stop_before_success)
+            with pytest.raises(RequestNotSent, match="暂未发布"):
+                lane.review_pr(1810)
+        target = lane.target(1810, 1)
+        folder = lane.state_root / "runs" / target.key
+        saved = review._read(folder / "outcome.json")
+        assert saved["verdict"] == "PASS" and "publication" not in saved
+    else:
+        saved = _publish_stale(lane, monkeypatch) if entry == "恢复漂移" else lane.review_pr(1810)
+        folder = _run_folder(lane, saved)
+        target = review.ReviewTarget(**saved["target"])
+    assert [r["verdict"] for r in saved["reviews"]] == ["PASS", "PASS"]
+    worker = folder / review.MODELS[0]
+    path = worker / record
+    review._save(path, {**review._read(path), "launch_id": "另一派发"})
+    assert saved["worker_digests"] == lane._worker_digests(folder)
+    assert lane._dispatched_unfinished(folder, target=target) == [worker.name]
+
+    if entry == "续发":
+        with pytest.raises(EffectPending, match="仍有已派发工蜂未确认终态或派发身份冲突，须人工对账"):
+            lane.review_pr(1810)
+        assert review._read(folder / "outcome.json") == saved
+        assert not list(folder.glob("outcome.evidence-invalidated-*.json"))
+        assert lane.gateway.sent == ["pending"]
+    elif entry == "恢复漂移":
+        assert lane.review_pr(1810) == {**saved, "recovery_refused": "重验结果与原记录不一致"}
+        assert lane.gateway.sent == ["pending"]
+    else:
+        _advance_main(lane, env)
+        next_target = lane.target(1810, 1)
+        assert next_target.patch_id == target.patch_id and next_target.head_sha != target.head_sha
+        assert not next_target.reuse_planned and lane.reuse_source(next_target) is None
+        assert lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("verification", ["不成立", None])
+def test_stale_reverification_rejects_dispatch_conflict_in_verifier(lane, monkeypatch, verification):
+    _put(lane, "fake-supervisor-record", "记录监督身份")
+    _important(lane)
+    if verification is None:
+        _put(lane, "fake-mode-grok-4.7", "VERIFIED:notool")
+    else:
+        _put(lane, "fake-verify", json.dumps(verification))
+    saved = _publish_stale(lane, monkeypatch)
+    assert saved["stale_from_verdict"] == ("FAILED" if verification is None else "PASS")
+    folder = _run_folder(lane, saved)
+    supervisor = folder / _VERIFIER / "supervisor.json"
+    review._save(supervisor, {**review._read(supervisor), "launch_id": "另一派发"})
+    assert saved["worker_digests"] == lane._worker_digests(folder)
+
+    assert lane.review_pr(1810) == {**saved, "recovery_refused": "重验结果与原记录不一致"}
+    assert lane.gateway.sent == ["pending"]
+
+
 @pytest.mark.parametrize(("journal_state", "change"), [
     (None, "missing"), (None, "changed"), (None, "no-manifest"), (None, "fifo"),
     ("reconciled_not_applied", "changed"),

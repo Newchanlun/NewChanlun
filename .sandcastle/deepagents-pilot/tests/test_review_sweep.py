@@ -4,6 +4,7 @@ import os
 import signal
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import datetime, timezone
 
@@ -32,6 +33,7 @@ class FakeGitHub:
         self.required = {name: {"deepagents/review": review_app, "ci-ok": 15368}[name] for name in required}
         self.extra_pulls = []
         self.states, self.checks_by_head, self.files, self.calls, self.fail = {}, {}, {}, [], {}
+        self.review_statuses = {}
         self.committed = {}  # head → committer 时间；没登记的 head 都按建替身时刚推送（同一时刻，按号码排）
         self.pushed = datetime.now(timezone.utc).isoformat()
 
@@ -56,6 +58,13 @@ class FakeGitHub:
     def checks(self, head, bindings):
         assert bindings.get("DevSkim") == 15368 and all(bindings.get(k) == v for k, v in self.required.items())
         return dict(self.checks_by_head.get(head, {}))
+
+    def review_status(self, head, app_id):
+        assert app_id == self.required["deepagents/review"]
+        if head in self.review_statuses:
+            return copy.deepcopy(self.review_statuses[head])
+        return next((copy.deepcopy(row) for row in self.lane.gateway.rows
+                     if row["sha"] == head and row["context"] == "deepagents/review"), None)
 
     def required_checks(self):
         return dict(self.required)
@@ -108,7 +117,7 @@ def green(github, head, **override):
     github.checks_by_head[head] = {"deepagents/review": "success", "ci-ok": "success", "DevSkim": "success", **override}
 
 
-def published_pass(lane, pr=None):
+def published_pass(lane, pr=None, github=None):
     """只验证巡检的用例，建立与远端绿灯对应的本地当前契约终态。"""
     pr = pr or lane.gateway.pr
     base, head = pr["base"], pr["head"]
@@ -121,9 +130,14 @@ def published_pass(lane, pr=None):
         registered_at_ns=time.time_ns(), review_contract=review.REVIEW_CONTRACT,
     )
     folder = lane.state_root / "runs" / target.key
+    publication = {"id": 10_001, "sha": target.head_sha, "state": "success",
+                   "description": review._status_description(target, "success")}
     review._save(folder / "target.json", asdict(target))
     review._save(folder / "outcome.json", {"run_id": target.run_id, "target": asdict(target),
-                                           "verdict": "PASS", "state": "success", "publication": {"state": "success"}})
+                                           "verdict": "PASS", "state": "success", "publication": publication})
+    if github is not None:
+        github.review_statuses[target.head_sha] = dict(publication)
+    return target
 
 
 @pytest.mark.parametrize(("field", "value"), [("POLICY", "external-pr-v1-kimi"), ("REVIEW_CONTRACT", "旧审查契约")])
@@ -175,7 +189,8 @@ def test_old_contract_run_is_not_resumed(lane, monkeypatch, old_outcome):
 @pytest.mark.parametrize("later", ["BLOCK", "未完结", "终态损坏", "登记悬空", "目录链接", "终态归属错误"])
 def test_old_current_pass_cannot_outvote_later_run(lane, later):
     head = lane.gateway.pr["head"]["sha"]
-    published_pass(lane)
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    published_pass(lane, github=github)
     if later == "BLOCK":
         _external_review._modes(lane, **{MODELS[0]: "BLOCK", MODELS[1]: "BLOCK"})
         assert lane.review_pr(1810, 2)["verdict"] == "BLOCK"
@@ -195,11 +210,144 @@ def test_old_current_pass_cannot_outvote_later_run(lane, later):
             review._save(folder / "outcome.json", {"run_id": "另一轮", "target": asdict(second),
                                                    "verdict": "PASS", "state": "success",
                                                    "publication": {"state": "success"}})
-    sweep, _, github = make(lane, run=False, auto_merge=True)
     green(github, head)  # 远端仍显示上一轮的绿灯，不能放行。
     waiting = next(a for a in sweep.tick() if a["action"] == "waiting")
-    assert waiting["review_contract"] == "当前审查契约未通过"
+    assert waiting["review_contract"] == ("审查仍在进行" if later == "未完结" else "当前审查契约未通过")
     assert not github.calls
+
+
+@pytest.mark.parametrize("change", ["新登记", "新进程", "进程表不可读", "未变化"])
+def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    green(github, target.head_sha)
+    plan_one = sweep._plan_one
+    lock = lane._pr_lock
+    rows = sweep.rows
+    held = False
+
+    @contextmanager
+    def tracked_lock(number):
+        nonlocal held
+        assert not held and number == target.pr_number
+        with lock(number):
+            held = True
+            try:
+                yield
+            finally:
+                held = False
+
+    def plan(*args, **kwargs):
+        result = plan_one(*args, **kwargs)
+        assert result[2] == "merge" and not held
+        if change == "新登记":
+            registered = lane.target(target.pr_number, 2)
+            assert registered.head_sha == target.head_sha and not lane.gateway.sent
+        elif change == "新进程":
+            host.spawn(target.pr_number, 2, target.head_sha, None)
+        return result
+
+    def read_rows():
+        if held and change == "进程表不可读":
+            raise OSError("进程表不可读")
+        return rows()
+
+    merge = github.merge
+    merge_locks = []
+
+    def merge_under_lock(number, head):
+        merge_locks.append(held)
+        merge(number, head)
+
+    monkeypatch.setattr(lane, "_pr_lock", tracked_lock)
+    monkeypatch.setattr(sweep, "_plan_one", plan)
+    monkeypatch.setattr(sweep, "rows", read_rows)
+    monkeypatch.setattr(github, "merge", merge_under_lock)
+    actions = sweep.tick()
+    if change == "未变化":
+        assert acts(actions) == ["done", "merged"] and github.calls == [("merge", target.pr_number, target.head_sha)]
+        assert merge_locks == [True]
+    elif change == "进程表不可读":
+        assert acts(actions) == ["done", "error"] and "进程表不可读" in actions[-1]["reason"] and not github.calls
+    else:
+        assert acts(actions) == ["done", "waiting"] and not github.calls
+        assert actions[-1]["review_contract"] == "合入前复核发现新审查或状态变更"
+
+
+@pytest.mark.parametrize("fault", ["只有状态", "前一轮发布", "远端编号", "远端描述", "远端冻结头", "远端状态",
+                                   "无远端记录", "无效沿用来源"])
+def test_merge_requires_remote_status_bound_to_latest_publication(lane, fault):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    previous = lane.review_pr(1810)
+    latest = lane.review_pr(1810, 2)
+    target = ReviewTarget(**latest["target"])
+    remote = github.review_status(target.head_sha, 5664795)
+    green(github, target.head_sha)
+    if fault == "只有状态":
+        latest["publication"] = {"state": "success"}
+    elif fault == "前一轮发布":
+        # 即使本地与远端都读到同一条旧绿灯，也不属于刚登记的 run。
+        latest["publication"] = previous["publication"]
+        remote = previous["publication"]
+    elif fault == "远端编号":
+        remote["id"] += 1
+    elif fault == "远端描述":
+        remote["description"] = previous["publication"]["description"]
+    elif fault == "远端冻结头":
+        remote["sha"] = "f" * 40
+    elif fault == "远端状态":
+        remote["state"] = "pending"
+    elif fault == "无效沿用来源":
+        latest["reused_from"] = {"run_id": ""}
+    else:
+        remote = None
+    github.review_statuses[target.head_sha] = remote
+    review._save(lane.state_root / "runs" / target.key / "outcome.json", latest)
+    actions = sweep.tick()
+    assert acts(actions) == ["done", "waiting"] and not github.calls
+    assert actions[-1]["review_contract"] == "当前审查契约未通过"
+
+
+def test_merge_accepts_matching_reused_status(lane, env):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    original = lane.review_pr(1810)
+    _external_review._advance_main(lane, env)
+    reused = lane.review_pr(1810)
+    target = ReviewTarget(**reused["target"])
+    assert reused["reused_from"]["run_id"] == original["run_id"]
+    assert reused["publication"]["description"] == (
+        f"run={target.run_id} b={target.base_sha[:12]} h={target.head_sha[:12]} success"
+        f" reuse={original['run_id']} p={target.patch_id[7:19]}"
+    )
+    green(github, target.head_sha)
+    assert acts(sweep.tick()) == ["done", "merged"]
+    assert github.calls == [("merge", 1810, target.head_sha)]
+
+
+def test_misfiled_other_head_cannot_hide_latest_run(lane):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    first = published_pass(lane, github=github)
+    second = lane.target(first.pr_number, 2)
+    folder = lane.state_root / "runs" / second.key
+    review._save(folder / "target.json", {**asdict(second), "head_sha": "f" * 40})
+    green(github, first.head_sha)
+    assert not sweep._current_contract_passed(first.pr_number, first.head_sha,
+                                               github.review_status(first.head_sha, 5664795))
+    assert acts(sweep.tick())[-1] == "waiting" and not github.calls
+
+
+@pytest.mark.parametrize("action", ["review", "publish"])
+def test_decide_resumes_latest_run_instead_of_older_published_pass(lane, action):
+    published_pass(lane)
+    target = lane.target(1810, 2)
+    if action == "publish":
+        folder = lane.state_root / "runs" / target.key
+        review._save(folder / "outcome.json", {"run_id": target.run_id, "target": asdict(target),
+                                               "verdict": "PASS", "state": "success"})
+    sweep, host, _ = make(lane, run=False)
+    decision, record = sweep.decide(lane.gateway.pr, set(), 0, False)
+    assert decision == f"resume-{action}" and record["attempt"] == 2
+    assert host.spawned == [(1810, 2, target.head_sha)]
 
 
 # ---- 审查派发 ----
@@ -431,7 +579,7 @@ def test_merges_and_withdrawals_continue_during_rate_limit_backoff(lane):
     sweep, host, _ = make(lane, run=False, github=github, auto_merge=True,
                           now=lambda: datetime.fromtimestamp(T0, timezone.utc))
     green(github, head)
-    published_pass(lane)
+    published_pass(lane, github=github)
     finished_run(lane, "01", T0 - 600)
     finished_run(lane, "02", T0 - 300)
     actions = sweep.tick()
@@ -502,7 +650,7 @@ def test_no_merge_unless_ci_ok_is_required(lane):
     github = FakeGitHub(lane, required=("deepagents/review",))
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     green(github, lane.gateway.pr["head"]["sha"])
-    published_pass(lane)
+    published_pass(lane, github=github)
     actions = sweep.tick()
     assert any(a["action"] == "auto-merge-unsafe" for a in actions)
     assert not [c for c in github.calls if c[0] == "merge"]
@@ -600,7 +748,7 @@ def test_one_prs_failure_does_not_stop_others(lane):
     github.fail[1805] = {"pr"}
     head = lane.gateway.pr["head"]["sha"]
     green(github, head)
-    published_pass(lane)
+    published_pass(lane, github=github)
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     actions = sweep.tick()
     assert acts(actions, 1805) == ["error", "evidence-insufficient"]   # 状态读不到：失败关闭
@@ -772,7 +920,7 @@ def test_ci_only_pr_auto_merges(lane, path):
     head = lane.gateway.pr["head"]["sha"]
     github.files[1810] = [{"filename": path, "status": "modified", "changes": 3}]
     green(github, head)
-    published_pass(lane)
+    published_pass(lane, github=github)
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     actions = acts(sweep.tick())
     assert "needs-human-confirm" not in actions and "merged" in actions
@@ -889,7 +1037,7 @@ def test_serve_round_runs_one_sweep_per_round_and_logs_one_line_per_action(lane,
     clock = Clock()
     github = FakeGitHub(lane)
     green(github, lane.gateway.pr["head"]["sha"])
-    published_pass(lane)
+    published_pass(lane, github=github)
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     ticks = _counting(sweep)
     hook = ServeRound(sweep, clock=clock)
@@ -1313,7 +1461,8 @@ def test_gh_calls_have_a_timeout_and_a_timeout_is_an_unreadable_source(monkeypat
         raise subprocess.TimeoutExpired(command, kwargs["timeout"])
     monkeypatch.setattr(module.subprocess, "run", run)
     cli = module.GhCli("Newchanlun/NewChanlun", timeout=7)
-    for call in (cli.open_pulls, lambda: cli.pr(5), lambda: cli.checks("a" * 40, BINDINGS), cli.required_checks,
+    for call in (cli.open_pulls, lambda: cli.pr(5), lambda: cli.checks("a" * 40, BINDINGS),
+                 lambda: cli.review_status("a" * 40, 5664795), cli.required_checks,
                  lambda: cli.pr_files(5), lambda: cli.merge(5, "a" * 40), lambda: cli.update_branch(5, "a" * 40),
                  lambda: cli.disable_auto_merge(5)):
         with pytest.raises(SourceUnreadable) as caught:
@@ -1323,13 +1472,13 @@ def test_gh_calls_have_a_timeout_and_a_timeout_is_an_unreadable_source(monkeypat
     assert module.GhCli().timeout == module.GH_TIMEOUT_SECONDS > 0
 
 
-@pytest.mark.parametrize("where", ["pr", "checks", "required_checks"])
+@pytest.mark.parametrize("where", ["pr", "checks", "review_status", "required_checks"])
 def test_timeout_mid_round_skips_the_round_without_merging(lane, capsys, where):
     """超时发生在本轮中途：整轮作废、记一行写明哪个源，不合入；serve 钩子不抛出，下一轮照常。"""
     clock = Clock()
     github = FakeGitHub(lane)
     green(github, lane.gateway.pr["head"]["sha"])
-    published_pass(lane)
+    published_pass(lane, github=github)
     def hang(*args, **kwargs):
         raise SourceUnreadable(f"github ({where}) timed out after 60s", TimeoutError())
     healthy = getattr(github, where)
@@ -1390,7 +1539,7 @@ def _armed_sensitive_and_green_neighbour(lane, github):
     _more_pulls(lane, github, [1805])
     github.extra_pulls[0]["auto_merge"] = None
     green(github, f"{1805:040d}")
-    published_pass(lane, github._pr(1805))
+    published_pass(lane, github._pr(1805), github)
 
 
 @pytest.mark.parametrize("where", ["pr", "pr_files", "checks", "required_checks"])
@@ -1441,8 +1590,8 @@ def test_actions_done_before_a_timeout_are_still_logged(lane, capsys):
     _more_pulls(lane, github, [1805])
     green(github, f"{1805:040d}")
     green(github, lane.gateway.pr["head"]["sha"])
-    published_pass(lane, github._pr(1805))
-    published_pass(lane)
+    published_pass(lane, github._pr(1805), github)
+    published_pass(lane, github=github)
     merges = []
     def merge(number, head):
         if number == 1810:
@@ -1562,7 +1711,7 @@ def test_repo_allowing_native_auto_merge_blocks_all_merges_and_updates(lane, set
     github = FakeGitHub(lane)
     _more_pulls(lane, github, [1805, 1811])
     green(github, f"{1805:040d}")                                   # 本可合入
-    published_pass(lane, github._pr(1805))
+    published_pass(lane, github._pr(1805), github)
     github.states[1811] = {"mergeable_state": "behind"}             # 本可追平
     _sensitive_armed(lane, github)                                  # 1810：须撤 auto-merge
     if setting == "enabled":
@@ -1579,7 +1728,7 @@ def test_repo_allowing_native_auto_merge_blocks_all_merges_and_updates(lane, set
 def test_repo_with_native_auto_merge_disabled_merges_normally(lane):
     github = FakeGitHub(lane)
     green(github, lane.gateway.pr["head"]["sha"])
-    published_pass(lane)
+    published_pass(lane, github=github)
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     actions = sweep.tick()
     assert "native-auto-merge-enabled" not in [a["action"] for a in actions] and "merged" in acts(actions)
@@ -1621,6 +1770,34 @@ def _gh_fake(statuses, runs, apps=None):
 
 def _status(context, state, login):
     return {"context": context, "state": state, "creator": {"login": login, "type": "Bot"}}
+
+
+@pytest.mark.parametrize("resolved_app_id", [5664795, 1])
+def test_gh_review_status_reads_latest_bound_bot_status(monkeypatch, resolved_app_id):
+    cli = module.GhCli("Newchanlun/NewChanlun")
+    head = "a" * 40
+    bot = "newchanlun-review-gate"
+    genuine = {**_status("deepagents/review", "pending", f"{bot}[bot]"), "id": 3, "description": "当前轮"}
+    statuses = [{**genuine, "id": 7, "context": "ci-ok"},
+                {**genuine, "id": 6, "creator": {"login": f"{bot}[bot]", "type": "User"}},
+                {**genuine, "id": 5, "creator": {"login": "其他应用[bot]", "type": "Bot"}},
+                {**genuine, "id": 4, "sha": "b" * 40}, genuine,
+                {**genuine, "id": 2, "sha": head, "state": "success", "description": "前一轮"}]
+    gh = _gh_fake(statuses, [], {bot: resolved_app_id})
+    paths = []
+
+    def fetch(*args):
+        paths.append(next(a for a in args if a.startswith(("repos/", "apps/"))))
+        return gh(*args)
+
+    monkeypatch.setattr(cli, "_gh", fetch)
+    status = cli.review_status(head, 5664795)
+    assert f"apps/{bot}" in paths
+    if resolved_app_id == 5664795:
+        assert f"repos/Newchanlun/NewChanlun/commits/{head}/statuses?per_page=100" in paths
+        assert status == {"id": 3, "sha": head, "state": "pending", "description": "当前轮"}
+    else:
+        assert status is None
 
 
 def _run(name, conclusion, app_id, run_id=1):
@@ -1695,7 +1872,7 @@ def test_reviewer_app_binding_merges_when_green(lane):
     github = FakeGitHub(lane)
     head = lane.gateway.pr["head"]["sha"]
     green(github, head)
-    published_pass(lane)
+    published_pass(lane, github=github)
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     sweep.tick()
     assert ("merge", 1810, head) in github.calls

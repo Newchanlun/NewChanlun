@@ -40,7 +40,9 @@ Python 控制器通过 `REVIEW_WORKER_ENV` 向宿主准入和监督进程透传 
 
 POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不能沿用，旧组合的 STALE 也不能 `migrate-stale`，都须在新组合下重审。旧 run 里已退役 reviewer 留下的派发与 BLOCK 证据仍计入完结与否决判断：控制器按 run 目录里实有的 worker 读，不只读当前 `MODELS`。
 
-巡检只用当前 `POLICY` 和 `REVIEW_CONTRACT` 下的记录判定 `done` 或续跑。只有旧契约记录时，即使 GitHub 的检查全绿，也须重新派审；新 attempt 的编号从同 base、同 head 的全部历史（含旧契约）往后取。自动合入除远端检查全绿外，还要求本地无在途审查，且同 head 在当前契约下最新登记的 run 有归属核验通过的已发布 PASS。最新 run 未完结、非 PASS 或证据不可读时，不回退到旧绿灯；限流退避期间也一样。
+巡检按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，再判定完成、续跑审查或补发结论，不用较早的已发布结果盖过新登记。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审；新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。
+
+自动合入要求远端检查全绿、本地无在途审查，且最新当前契约 run 有归属核验通过的已发布 PASS。绑定审查 App 发出的最新 `deepagents/review=success`，其状态 ID、冻结 head 和绑定描述必须与该 run 的 `publication` 一致。合入前持登记共用的 PR 锁，再核对本机进程表和最新 run；仍与计划阶段读取的远端状态一致才在锁内合入。最新 run 未完结、非 PASS 或证据不可读时，不回退到旧绿灯，限流退避期间也一样。
 
 kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「我先读 diff」）当成终答，零工具调用就结束回合；PR #1966 上实测带 schema 3/3 零调用，不带 schema、提示词要求只输出 JSON 时 3/3 执行 9–17 条只读命令并给出可解析的结论。名单统一在 `../codex-child.ts` 的 `PROMPT_JSON_MODELS`（`external-review-worker.mts` 保留再导出），包含 `kimi-k3.1-pro` 和 `grok-4.7`。对表内模型，宿主和 Boat 工蜂在提示词末尾追加 `workerOutputInstruction`，独审监督追加 `PROMPT_JSON_INSTRUCTION`；独审回执的 `output_contract` 记 `prompt` 或 `schema`。opus 照旧带 schema。最终消息若整段恰好是一个 ```json（或无语言标注）围栏，先剥掉围栏再解析，TS（`unwrapJsonFence`）与 Python（`unwrap_json_fence`）同一规则；围栏外有其他文字、有多个围栏或 text 不是字符串，仍记 FAILED（fail closed）。
 
@@ -167,6 +169,8 @@ HOST 切换步骤：
 控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中的 Node 监督进程 PID，两者可以不同。存在 `supervisor.json` 时，记录必须可读，Node PID 必须为正整数并绑定派发、槽位和全部六个冻结目标字段；不满足就不能仅凭启动器 PID 确认退出。没有有效终态回执时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。身份冲突或无法确认退出时，转人工对账，不补记回执。回执无效且没有已绑定 PID 的槽位仍未完结：不派核实器、不写汇总，也不发布 `error`。
 
 确认退出且 `receipt.json` 不存在时，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。补记回执保存冻结目标、槽位 `model` 及已核对的 `launch_id`，下次续跑可识别该终态，即使原 PID 已被复用。回执或审阅日志的 JSON 嵌套过深时，控制器按无效证据处理。确认监督退出后，保留坏回执，整轮记 `FAILED` 并发布 `error`。
+
+恢复未发布的双审裁决时，发现者和已参与的核实器同样重验 `process.json`、`supervisor.json` 与回执的派发身份。仍有工蜂未确认终态或派发身份冲突时，保留 `outcome.json` 并转人工对账，不发布终态。只有日志等证据损坏、且没有未确认的工蜂时，才把裁决降为 `FAILED` 并发布 `error`。
 
 以下命令只读本机历史，不联网、不读凭据；其输出不代表当前远端 PR head：
 
