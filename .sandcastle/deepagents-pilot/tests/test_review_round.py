@@ -1269,10 +1269,17 @@ def test_invalid_receipt_does_not_settle_live_worker(lane, monkeypatch, slot, ki
         with pytest.raises(EffectPending, match="控制器中断"):
             lane.review_pr(1810)
         if slot == _VERIFIER:
+            run_verifier = lane.run_verifier
+
             def fail_poll():
                 raise OSError("监督查询失败")
 
-            scoped.setattr(review, "_ps_rows", fail_poll)
+            def lose_process_table_during_verification(*args, **kwargs):
+                with monkeypatch.context() as verification:
+                    verification.setattr(review, "_ps_rows", fail_poll)
+                    return run_verifier(*args, **kwargs)
+
+            scoped.setattr(lane, "run_verifier", lose_process_table_during_verification)
             with pytest.raises(EffectPending, match="核实器仍在途"):
                 lane.review_pr(1810)
     assert lane._dispatched_unfinished(folder, target=target) == [slot]
@@ -1722,6 +1729,70 @@ def test_missing_validated_finder_evidence_publishes_terminal_error(lane, monkey
     assert result["publication"]["state"] == "error" and lane.gateway.sent == ["pending", "error"]
 
 
+@pytest.mark.parametrize("phase", ["派核实器前", "汇总前"])
+@pytest.mark.parametrize("fault", [
+    "process.json", "supervisor.json", "活动监督", "活动监督 PID", "监督记录损坏", "进程表不可读",
+])
+@pytest.mark.parametrize("receipt_missing", [False, True])
+def test_validated_finder_still_requires_settled_dispatch(lane, monkeypatch, phase, fault, receipt_missing):
+    _important(lane)
+    _put(lane, "fake-verify", json.dumps("不成立"))
+    model = review.MODELS[0]
+    run_reviewers, run_verifier = lane.run_reviewers, lane.run_verifier
+    rows = []
+    read_rows = review._ps_rows
+    monkeypatch.setattr(review, "_ps_rows", lambda: rows or read_rows())
+
+    def lose_process_table():
+        raise OSError("监督查询失败")
+
+    def change_dispatch(folder):
+        worker = folder / model
+        launch = review._read(worker / "launch.json")
+        if fault == "process.json":
+            review._save(worker / fault, {"launch_id": "另一派发", "pid": 4200})
+        elif fault == "supervisor.json":
+            review._save(worker / fault, {**launch, "launch_id": "另一派发", "process_pid": 4200})
+        elif fault == "监督记录损坏":
+            (worker / "supervisor.json").write_text("{")
+        elif fault == "活动监督 PID":
+            review._save(worker / "supervisor.json", {**launch, "process_pid": 4200})
+            rows.append((4200, 4199, "S", "node"))
+        elif fault == "进程表不可读":
+            monkeypatch.setattr(review, "_ps_rows", lose_process_table)
+        else:
+            rows.append((4200, 4199, "S", f"监督替身 --output-dir {worker}"))
+        if receipt_missing:
+            (worker / "receipt.json").unlink()
+
+    def after_finders(target, folder):
+        outcomes = run_reviewers(target, folder)
+        assert [outcome.verdict for outcome in outcomes] == ["BLOCK", "BLOCK"]
+        change_dispatch(folder)
+        return outcomes
+
+    def after_verifier(target, folder, important, **kwargs):
+        outcome = run_verifier(target, folder, important, **kwargs)
+        assert outcome.verdict == "VERIFIED"
+        change_dispatch(folder)
+        return outcome
+
+    if phase == "派核实器前":
+        monkeypatch.setattr(lane, "run_reviewers", after_finders)
+        monkeypatch.setattr(lane, "run_verifier", lambda *args, **kwargs: pytest.fail("仍有未完结发现者，不应派核实器"))
+        reason, expected_models = "不派核实器", review.MODELS
+    else:
+        monkeypatch.setattr(lane, "run_verifier", after_verifier)
+        reason, expected_models = "不汇总", (*review.MODELS, review.VERIFIER_MODEL)
+    if fault == "进程表不可读":
+        reason = "无法核查监督进程表"
+    with pytest.raises(EffectPending, match=f"{reason}.*须人工对账"):
+        lane.review_pr(1810)
+    assert sorted(_launches(lane)) == sorted(expected_models)
+    assert lane.gateway.sent == ["pending"]
+    assert not list((lane.state_root / "runs").glob("*/outcome.json"))
+
+
 @pytest.mark.parametrize("name", ["launch.json", "receipt.json", "events.jsonl", "session.jsonl"])
 def test_edited_validated_finder_evidence_publishes_terminal_error(lane, monkeypatch, name):
     _important(lane)
@@ -2122,7 +2193,7 @@ def test_recorded_publication_is_never_replaced_when_journal_is_lost_or_conflict
         published.update(verdict="STALE", stale_from_verdict="PASS", reason="发布后漂移")
     if remote == "conflict":
         published["publication"]["state"] = "failure"
-        reason = "终态 journal 状态冲突"
+        reason = "outcome.publication 与远端终态不一致"
     else:
         (folder / "effects" / "status-success.json").unlink()
         reason = "终态 journal 缺失"
@@ -2143,6 +2214,37 @@ def test_recorded_publication_is_never_replaced_when_journal_is_lost_or_conflict
             lane.review_pr(1810)
         assert review._read(path) == published
     assert _launches(lane) == launches and lane.gateway.sent == ["pending", "success"]
+
+
+@pytest.mark.parametrize("journal", ["done", "pending", "缺失"])
+@pytest.mark.parametrize("field", ["远端 ID", "本地 ID", "本地 SHA", "本地描述"])
+def test_claim_does_not_replace_recorded_publication(lane, journal, field):
+    published = lane.review_pr(1810)
+    publication = published["publication"]
+    folder = _run_folder(lane, published)
+    effect = folder / "effects" / "status-success.json"
+    if journal == "缺失":
+        effect.unlink()
+    elif journal == "pending":
+        recorded = review._read(effect)
+        review._save(effect, {**recorded, "state": "pending"})
+    if field == "远端 ID":
+        lane.gateway.set_status(publication["sha"], review.CONTEXT, "success", publication["description"])
+        assert lane.gateway.rows[0]["id"] != publication["id"]
+    else:
+        key, value = {"本地 ID": ("id", True), "本地 SHA": ("sha", "f" * 40),
+                      "本地描述": ("description", "另一轮的绑定描述")}[field]
+        publication[key] = value
+    path = folder / "outcome.json"
+    review._save(path, published)
+    before = path.read_bytes()
+    sent, launched = list(lane.gateway.sent), _launches(lane)
+
+    with pytest.raises(EffectPending, match="outcome.publication 与远端终态不一致，须人工对账，不发送新终态"):
+        lane.review_pr(1810)
+
+    assert path.read_bytes() == before
+    assert lane.gateway.sent == sent and _launches(lane) == launched
 
 
 @pytest.mark.parametrize("remote", ["匹配", "另一终态", "描述不符"])

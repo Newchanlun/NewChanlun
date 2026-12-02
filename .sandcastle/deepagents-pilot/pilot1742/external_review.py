@@ -1045,6 +1045,20 @@ class StatusPublisher:
         ):
             raise EffectPending("本 run 终态与 outcome 不符，须人工对账，不发送新终态")
 
+    def _check_publication_matches(self, publication: Any, remote: dict | None,
+                                   state: str, reused_from: str | None) -> None:
+        if publication is None:
+            return
+        if (not isinstance(publication, dict) or type(publication.get("id")) is not int or publication["id"] <= 0
+                or publication.get("sha") != self.target.head_sha or publication.get("state") != state
+                or publication.get("description") != self._description(state, reused_from)
+                or (remote is not None and (
+                    type(remote.get("id")) is not int or remote["id"] != publication["id"]
+                    or remote.get("sha", self.target.head_sha) != publication["sha"]
+                    or remote.get("state") != publication["state"]
+                    or remote.get("description") != publication["description"]))):
+            raise EffectPending("outcome.publication 与远端终态不一致，须人工对账，不发送新终态")
+
     def claim_terminal(self, saved: dict) -> dict | None:
         """认领可能已经发送的终态；有发送证据但无法认领时，停止并等人工对账。"""
         self._check_outcome_identity(saved)
@@ -1062,16 +1076,19 @@ class StatusPublisher:
                     raise EffectPending("远端本 run 终态与 outcome 不符，须人工对账，不发送新终态")
                 self._check_outcome_matches_terminal(saved, remote["state"])
             return remote
-        state = publication.get("state") if isinstance(publication, dict) else None
         if sent:
             sent_state = sent[0]
-            if state not in (None, sent_state):
-                raise EffectPending("outcome.publication 与终态 journal 状态冲突，须人工对账，不发送新终态")
+            self._check_publication_matches(publication, None, sent_state, reused_from)
             self._check_outcome_matches_terminal(saved, sent_state)
-            return self.publish(sent_state, reused_from)
+            claimed = self.publish(sent_state, reused_from)
+            self._check_publication_matches(publication, claimed, sent_state, reused_from)
+            return claimed
+        state = publication.get("state") if isinstance(publication, dict) else None
         if isinstance(state, str) and state in _TERMINAL_VERDICTS:
+            self._check_publication_matches(publication, None, state, reused_from)
             matched = self.probe_published(state, reused_from)
             if matched is not None:
+                self._check_publication_matches(publication, matched, state, reused_from)
                 self._check_reconciled_conflict(matched["state"])
                 self._check_outcome_matches_terminal(saved, matched["state"])
                 return matched
@@ -1260,8 +1277,9 @@ class ExternalReview:
 
     @classmethod
     def _dispatched_unfinished(cls, folder: Path, slots: Sequence[str] | None = None, *,
-                               target: ReviewTarget | None = None) -> list[str]:
-        """列出缺回执的工蜂，以及回执未就绪且监督仍存活或身份无法确认的工蜂。"""
+                               target: ReviewTarget | None = None,
+                               ignore_missing_receipt: Collection[str] = ()) -> list[str]:
+        """仅已校验的槽位可容许回执消失；无论回执是否有效，都核查监督活动和派发身份。"""
         unfinished = []
         rows = None
         live_pids: set[int] = set()
@@ -1270,20 +1288,27 @@ class ExternalReview:
             if not _worker_dispatched(worker):
                 continue
             receipt = worker / "receipt.json"
-            if not os.path.lexists(receipt):
+            missing = not os.path.lexists(receipt)
+            if missing and model not in ignore_missing_receipt:
                 unfinished.append(model)
                 continue
-            record = _read_terminal_receipt(worker, target) if target is not None else _read_worker_record(receipt)
-            if record is not None:
-                continue
-            if rows is None:
-                rows = _ps_rows()
-                live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
+            try:
+                record = None if missing else (
+                    _read_terminal_receipt(worker, target) if target is not None else _read_worker_record(receipt))
+                if rows is None:
+                    rows = _ps_rows()
+                    live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
+            except (OSError, subprocess.CalledProcessError, ValueError) as error:
+                raise EffectPending("无法核查监督进程表，须人工对账") from error
             if supervisor_alive(worker, rows):
                 unfinished.append(model)
             elif target is not None:
                 pids, _ = _recorded_supervisor_pids(worker, target, _read_worker_record(worker / "launch.json"))
-                if not pids or any(pid in live_pids for pid in pids):
+                # 宿主补记回执前已确认监督退出；之后单凭 PID 复用不判在途。
+                observed_exit = (record is not None and record.get("status") == "failed"
+                                 and record.get("failure_reason") == "SupervisorExitedWithoutReceipt")
+                if (pids is None or (not observed_exit and any(pid in live_pids for pid in pids))
+                        or (not pids and record is None and not missing)):
                     unfinished.append(model)
         return unfinished
 
@@ -1950,8 +1975,9 @@ class ExternalReview:
                     self.admit_quota()
                 publisher.publish("pending")
                 outcomes = self.run_reviewers(target, folder)
-                if set(self._dispatched_unfinished(folder, MODELS, target=target)) - _validated_slots(outcomes):
-                    raise EffectPending("仍有已派发 reviewer 未到终态，不派核实器")
+                if self._dispatched_unfinished(folder, MODELS, target=target,
+                                               ignore_missing_receipt=_validated_slots(outcomes)):
+                    raise EffectPending("仍有已派发 reviewer 未到终态，不派核实器，须人工对账")
                 important = _important_for_verifier(outcomes)
                 verifier = None
                 if verifier_dispatched and (not important or not (worker / "launch.json").exists()):
@@ -1979,9 +2005,9 @@ class ExternalReview:
                         else:
                             verifier = ReviewOutcome(VERIFIER_MODEL, "FAILED", None, str(error))
                 required_slots = _validated_slots(outcomes, verifier)
-                # 已校验过的回执后来消失属于证据丢失，不是工蜂仍在途。
-                if set(self._dispatched_unfinished(folder, target=target)) - required_slots:
-                    raise EffectPending("仍有已派发 reviewer 未到终态，不汇总")
+                # 已校验的回执消失交由摘要判证据丢失，但派发冲突或活动监督仍待对账。
+                if self._dispatched_unfinished(folder, target=target, ignore_missing_receipt=required_slots):
+                    raise EffectPending("仍有已派发 reviewer 未到终态，不汇总，须人工对账")
                 verdict, state, decision, failure = _adjudicate_round(outcomes, verifier)
                 digests = None
                 try:

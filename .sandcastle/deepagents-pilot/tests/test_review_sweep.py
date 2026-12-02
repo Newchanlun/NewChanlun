@@ -2,6 +2,8 @@ import copy
 import json
 import os
 import signal
+import subprocess
+import sys
 import time
 import uuid
 from contextlib import contextmanager
@@ -272,6 +274,119 @@ def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change):
     else:
         assert acts(actions) == ["done", "waiting"] and not github.calls
         assert actions[-1]["review_contract"] == "合入前复核发现新审查或状态变更"
+
+
+@pytest.mark.parametrize("change", ["另一张 PR 发布", "读回超时", "读回失败", "未变化"])
+def test_merge_rereads_latest_status_under_head_lock(lane, monkeypatch, change):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    head, number = target.head_sha, target.pr_number
+    green(github, head)
+    if change == "读回失败":
+        github.states[number] = {"auto_merge": True}
+    status, merge = github.review_status, github.merge
+    locks = lane.state_root / "status-locks"
+    reads = []
+
+    def read_status(sha, app_id):
+        reads.append(sha)
+        if len(reads) == 1:
+            planned = status(sha, app_id)
+            if change == "另一张 PR 发布":
+                _more_pulls(lane, github, [1811])
+                other = github.extra_pulls[-1]
+                other["head"]["sha"] = sha
+                with review.head_status(locks, review.REPOSITORY_ID, sha):
+                    published_pass(lane, other, github)
+                    github.review_statuses[sha]["id"] = planned["id"] + 1
+            return planned
+        with pytest.raises(review.EffectPending, match="持锁"):
+            with review.head_status(locks, review.REPOSITORY_ID, sha):
+                pytest.fail("合入复核时未持 head 锁")
+        if change == "读回超时":
+            _hang()
+        if change == "读回失败":
+            raise RuntimeError("HTTP 502")
+        return status(sha, app_id)
+
+    def merge_under_lock(number, sha):
+        with pytest.raises(review.EffectPending, match="持锁"):
+            with review.head_status(locks, review.REPOSITORY_ID, sha):
+                pytest.fail("合入请求发出前释放了 head 锁")
+        merge(number, sha)
+
+    monkeypatch.setattr(github, "review_status", read_status)
+    monkeypatch.setattr(github, "merge", merge_under_lock)
+    if change == "读回超时":
+        with pytest.raises(SourceUnreadable) as caught:
+            sweep.tick()
+        assert acts(caught.value.actions) == ["done", "evidence-insufficient"]
+        assert caught.value.actions[-1]["reason"] == str(caught.value) and not github.calls
+    else:
+        actions = sweep.tick()
+        if change == "另一张 PR 发布":
+            assert acts(actions) == ["done", "waiting"] and not github.calls
+            assert actions[-1]["review_contract"] == "合入前复核发现新审查或状态变更"
+        elif change == "读回失败":
+            assert acts(actions) == ["done", "evidence-insufficient"]
+            assert "HTTP 502" in actions[-1]["reason"] and actions[-1]["auto_merge_withdrawn"]
+            assert github.calls == [("disable", number)]
+        else:
+            assert acts(actions) == ["done", "merged"] and github.calls == [("merge", number, head)]
+    assert reads == [head, head]
+
+
+def test_merge_waits_for_another_process_holding_head_lock(lane):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    green(github, head)
+    program = """
+import sys
+from pathlib import Path
+from pilot1742.external_review import REPOSITORY_ID, head_status
+with head_status(Path(sys.argv[1]), REPOSITORY_ID, sys.argv[2]):
+    print("已持锁", flush=True)
+    sys.stdin.read()
+"""
+    pilot = str(review.__file__.rsplit("/pilot1742/", 1)[0])
+    child = subprocess.Popen([sys.executable, "-c", program, str(lane.state_root / "status-locks"), head],
+                             cwd=pilot, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert child.stdout.readline().strip() == "已持锁"
+        actions = sweep.tick()
+        assert acts(actions) == ["done", "waiting"] and not github.calls
+        assert actions[-1]["review_contract"] == "同 head 正在发布审查状态"
+    finally:
+        child.stdin.close()
+        assert child.wait(timeout=10) == 0
+        child.stdout.close()
+    assert acts(sweep.tick()) == ["done", "merged"]
+    assert github.calls == [("merge", number, head)]
+
+
+@pytest.mark.parametrize("fault", ["旧裁决损坏", "旧登记损坏", "旧登记错放"])
+def test_merge_reads_outcome_only_for_latest_relevant_run(lane, fault):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    old = ReviewTarget(**lane.review_pr(1810)["target"])
+    folder = lane.state_root / "runs" / old.key
+    (folder / "outcome.json").write_text("{")
+    (lane.source / "changed-0").write_text("更新候选")
+    git(lane.source, "add", "changed-0")
+    git(lane.source, "commit", "-qm", "更新候选")
+    head = git(lane.source, "rev-parse", "HEAD")
+    lane.gateway.pr["head"]["sha"] = head
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS" and "reused_from" not in result
+    green(github, head)
+    if fault == "旧登记损坏":
+        (folder / "target.json").write_text("{")
+    elif fault == "旧登记错放":
+        folder.rename(folder.with_name(f"{folder.name}-错放"))
+    passed = fault == "旧裁决损坏"
+    assert sweep._current_contract_passed(1810, head, github.review_status(head, 5664795)) is passed
+    assert acts(sweep.tick())[-1] == ("merged" if passed else "waiting")
+    assert github.calls == ([("merge", 1810, head)] if passed else [])
 
 
 @pytest.mark.parametrize("fault", ["只有状态", "前一轮发布", "远端编号", "远端描述", "远端冻结头", "远端状态",
@@ -1505,6 +1620,22 @@ def test_green_but_unmergeable_pr_does_not_hold_the_queue_head(lane):
     actions = sweep.tick()
     assert updates(github) == [("update", 1811, f"{1811:040d}")]
     assert next(a for a in actions if a.get("pr") == 1810 and a["action"] == "waiting")["queue_head"] is False
+
+
+def test_done_with_mismatched_remote_status_does_not_hold_queue_head(lane):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    _more_pulls(lane, github, [1811])
+    github.states[1811] = {"mergeable_state": "behind"}
+    target = published_pass(lane, github=github)
+    head = target.head_sha
+    green(github, head)
+    github.review_statuses[head].update(id=10_002, description="另一轮在同一 head 发布的终态")
+
+    actions = sweep.tick()
+    assert acts(actions) == ["done", "waiting"] and not host.spawned
+    assert next(a for a in actions if a.get("pr") == 1810 and a["action"] == "waiting")["queue_head"] is False
+    assert acts(actions, 1811)[-1] == "update-branch"
+    assert github.calls == [("update", 1811, f"{1811:040d}")]
 
 
 def test_failed_fetch_is_tried_once_per_round(lane):
