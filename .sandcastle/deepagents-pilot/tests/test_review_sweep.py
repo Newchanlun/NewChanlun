@@ -7,7 +7,7 @@ import sys
 import time
 import uuid
 from contextlib import contextmanager
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 
 import pytest
@@ -136,7 +136,8 @@ def published_pass(lane, pr=None, github=None):
                    "description": review._status_description(target, "success")}
     review._save(folder / "target.json", asdict(target))
     review._save(folder / "outcome.json", {"run_id": target.run_id, "target": asdict(target),
-                                           "verdict": "PASS", "state": "success", "publication": publication})
+                                           "verdict": "PASS", "state": "success", "publication": publication,
+                                           "graded_round": {"verdict": "PASS"}, "reviews": []})
     if github is not None:
         github.review_statuses[target.head_sha] = dict(publication)
     return target
@@ -188,6 +189,42 @@ def test_old_contract_run_is_not_resumed(lane, monkeypatch, old_outcome):
     assert acts(sweep.tick()) == ["launch"] and [attempt for _, attempt, _ in host.spawned] == [2]
 
 
+@pytest.mark.parametrize("old_head", [False, True], ids=["同头旧契约", "旧头当前契约"])
+def test_decide_ignores_corrupt_outcome_of_irrelevant_run(lane, monkeypatch, old_head):
+    with monkeypatch.context() as old:
+        old.setattr(review, "POLICY", "external-pr-v1-kimi")
+        target = lane.target(1810, 1)
+    if old_head:
+        target = replace(target, head_sha="f" * 40, attempt=90, policy_version=review.POLICY)
+        review._save(lane.state_root / "runs" / target.key / "target.json", asdict(target))
+    (lane.state_root / "runs" / target.key / "outcome.json").write_text("{")
+    sweep, host, _ = make(lane, run=False)
+    action, detail = sweep.decide(lane.gateway.pr, set(), 0, False)
+    assert action == "launch" and detail["attempt"] == 2
+    assert host.spawned == [(1810, 2, lane.gateway.pr["head"]["sha"])]
+
+
+def test_registration_order_outweighs_freeze_order_and_clock(lane, monkeypatch):
+    number = 1810
+    first_frozen = lane._frozen(review.load_target(lane.gateway, number), 1)
+    later_frozen = ReviewTarget(**lane.review_pr(number, 2)["target"])
+    assert first_frozen.registered_at_ns < later_frozen.registered_at_ns
+
+    # 先冻结的尝试后登记，且登记时墙钟回拨；只登记，不发布任何结论。
+    with monkeypatch.context() as delayed:
+        delayed.setattr(lane, "_frozen", lambda *_: first_frozen)
+        delayed.setattr(review.time, "time_ns", lambda: first_frozen.registered_at_ns)
+        latest = lane.target(number, 1)
+    assert latest.registered_at_ns == later_frozen.registered_at_ns + 1
+    assert review._read(lane.state_root / "runs" / latest.key / "target.json") == asdict(latest)
+
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    head = latest.head_sha
+    green(github, head)
+    assert not sweep._current_contract_passed(number, head, github.review_status(head, 5664795))
+    assert acts(sweep.tick()) == ["resume-review", "waiting"] and not github.calls
+
+
 @pytest.mark.parametrize("later", ["BLOCK", "未完结", "终态损坏", "登记悬空", "目录链接", "终态归属错误"])
 def test_old_current_pass_cannot_outvote_later_run(lane, later):
     head = lane.gateway.pr["head"]["sha"]
@@ -229,10 +266,10 @@ def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change):
     held = False
 
     @contextmanager
-    def tracked_lock(number):
+    def tracked_lock(number, *, blocking=True):
         nonlocal held
         assert not held and number == target.pr_number
-        with lock(number):
+        with lock(number, blocking=blocking):
             held = True
             try:
                 yield
@@ -336,33 +373,75 @@ def test_merge_rereads_latest_status_under_head_lock(lane, monkeypatch, change):
     assert reads == [head, head]
 
 
-def test_merge_waits_for_another_process_holding_head_lock(lane):
+@pytest.mark.parametrize("kind", ["PR 登记", "head 状态"])
+def test_merge_skips_locked_pr_and_continues_with_next(lane, kind):
     sweep, _, github = make(lane, run=False, auto_merge=True)
     target = published_pass(lane, github=github)
     number, head = target.pr_number, target.head_sha
     green(github, head)
+    _more_pulls(lane, github, [1811])
+    other = published_pass(lane, github._pr(1811), github)
+    green(github, other.head_sha)
     program = """
+import fcntl
+import select
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from pilot1742.external_review import REPOSITORY_ID, head_status
-with head_status(Path(sys.argv[1]), REPOSITORY_ID, sys.argv[2]):
+
+@contextmanager
+def pr_lock(root, number):
+    path = root / "pr-locks" / f"p{number}.lock"
+    path.parent.mkdir()
+    with path.open("wb") as fd:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+
+root = Path(sys.argv[1])
+lock = (pr_lock(root, sys.argv[3]) if sys.argv[4] == "PR 登记"
+        else head_status(root / "status-locks", REPOSITORY_ID, sys.argv[2]))
+with lock:
     print("已持锁", flush=True)
-    sys.stdin.read()
+    select.select([sys.stdin], [], [], 5)
 """
     pilot = str(review.__file__.rsplit("/pilot1742/", 1)[0])
-    child = subprocess.Popen([sys.executable, "-c", program, str(lane.state_root / "status-locks"), head],
+    child = subprocess.Popen([sys.executable, "-c", program, str(lane.state_root), head, str(number), kind],
                              cwd=pilot, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     try:
         assert child.stdout.readline().strip() == "已持锁"
         actions = sweep.tick()
-        assert acts(actions) == ["done", "waiting"] and not github.calls
-        assert actions[-1]["review_contract"] == "同 head 正在发布审查状态"
+        assert child.poll() is None
+        assert acts(actions) == ["done", "waiting"]
+        assert acts(actions, other.pr_number) == ["done", "merged"]
+        waiting = next(a for a in actions if a["pr"] == number and a["action"] == "waiting")
+        assert waiting["review_contract"] == "PR 登记锁或 head 状态锁正被占用"
+        assert github.calls == [("merge", other.pr_number, other.head_sha)]
     finally:
         child.stdin.close()
         assert child.wait(timeout=10) == 0
         child.stdout.close()
+    github.extra_pulls.clear()
     assert acts(sweep.tick()) == ["done", "merged"]
-    assert github.calls == [("merge", number, head)]
+    assert github.calls[-1] == ("merge", number, head)
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("graded_round", {"verdict": "BLOCK"}),
+    ("graded_round", None),
+    ("graded_round", []),
+    ("reviews", [{"verdict": "FAILED"}]),
+    ("verifier", {"verdict": "FAILED"}),
+], ids=["分级否决", "分级空值", "分级非对象", "发现者失败", "核实器失败"])
+def test_merge_rejects_inconsistent_pass(lane, field, value):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    head = target.head_sha
+    path = lane.state_root / "runs" / target.key / "outcome.json"
+    review._save(path, {**review._read(path), field: value})
+    green(github, head)
+    assert not sweep._current_contract_passed(target.pr_number, head, github.review_status(head, 5664795))
+    assert acts(sweep.tick()) == ["done", "waiting"] and not github.calls
 
 
 @pytest.mark.parametrize("fault", ["旧裁决损坏", "旧登记损坏", "旧登记错放"])

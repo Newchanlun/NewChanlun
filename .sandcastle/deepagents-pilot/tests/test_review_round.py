@@ -28,7 +28,12 @@ from pilot1742.claims import ClaimStore
 from pilot1742.delivery import EffectPending, Journal, RepoGateway, Stale
 from pilot1742.domain import MODEL_FAMILY, parse_run_id, parse_sha
 from pilot1742.executor import TicketExecutor
-from pilot1742.github_app import IdentityError, OutcomeUnknown, RequestNotSent
+from pilot1742.github_app import (
+    IdentityError,
+    OutcomeUnknown,
+    RequestNotSent,
+    WriteRejected,
+)
 from pilot1742.patch_read import FrozenPatch, reads_candidate_patch
 from pilot1742.review_policy import PolicyProtocolError
 from pilot1742.review_round import normalize_graded_round
@@ -1428,6 +1433,35 @@ def test_resume_waits_for_distinct_node_supervisor_after_launcher_exits(lane, mo
     assert sorted(_launches(lane)) == sorted(review.MODELS)
 
 
+@pytest.mark.parametrize("by_pid", [False, True], ids=["命令行", "绑定PID"])
+def test_adopted_worker_waits_for_exit_after_writing_receipt(lane, monkeypatch, by_pid):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    for model in review.MODELS:
+        assert lane.run_review(target, model, folder).verdict == "PASS"
+    slot = review.MODELS[0]
+    worker = folder / slot
+    checkout = lane.checkout_root / target.run_id / slot
+    checkout.mkdir()
+    launch = review._read(worker / "launch.json")
+    review._save(worker / "process.json", {"pid": 4200, "launch_id": launch["launch_id"]})
+    rows = [(4200, 4100, "S", "node")] if by_pid else [(4300, 4100, "S", f"监督替身 --output-dir {worker}")]
+    monkeypatch.setattr(review, "_ps_rows", lambda: rows)
+    polls = []
+
+    def finish_trim(seconds):
+        assert (worker / "receipt.json").is_file() and checkout.is_dir()
+        polls.append(seconds)
+        rows.clear()
+
+    monkeypatch.setattr(review.time, "sleep", finish_trim)
+    result = lane.review_pr(1810)
+    assert polls == [lane.poll_seconds] and not checkout.exists()
+    assert (result["verdict"], result["publication"]["state"]) == ("PASS", "success")
+    assert lane.gateway.sent == ["pending", "success"]
+    assert sorted(_launches(lane)) == sorted(review.MODELS)
+
+
 @pytest.mark.parametrize("record", ["process.json", "supervisor.json"])
 def test_matching_launch_does_not_hide_conflicting_live_dispatch(lane, monkeypatch, record):
     target = lane.target(1810, 1)
@@ -1982,6 +2016,49 @@ def test_unpublished_pass_is_invalidated_before_resume(lane, monkeypatch, journa
     assert _launches(lane) == launched and lane.gateway.sent == ["pending", "error"]
 
 
+@pytest.mark.parametrize("supervision", ["已退出", "无绑定PID", "存活", "身份冲突"])
+def test_resume_unpublished_pass_with_lost_receipt(lane, monkeypatch, supervision):
+    send = lane.gateway.set_status
+
+    def reject_success(sha, context, state, description):
+        if state == "success":
+            raise WriteRejected("首次终态发布被拒绝")
+        return send(sha, context, state, description)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(lane.gateway, "set_status", reject_success)
+        with pytest.raises(WriteRejected, match="首次终态发布被拒绝"):
+            lane.review_pr(1810)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "outcome.json"
+    saved = review._read(path)
+    assert [r["verdict"] for r in saved["reviews"]] == ["PASS", "PASS"]
+    assert saved["verdict"] == "PASS" and "publication" not in saved
+    worker = folder / review.MODELS[0]
+    (worker / "receipt.json").unlink()
+    process = worker / "process.json"
+    rows = []
+    if supervision == "无绑定PID":
+        process.unlink()
+    elif supervision == "存活":
+        rows.append((review._read(process)["pid"], 1, "S", "node"))
+    elif supervision == "身份冲突":
+        review._save(process, {**review._read(process), "launch_id": "另一派发"})
+    monkeypatch.setattr(review, "_ps_rows", lambda: rows)
+
+    if supervision == "已退出":
+        result = lane.review_pr(1810)
+        assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+        assert review._read(folder / result["invalidated_outcome"]["history"]) == saved
+        assert lane.gateway.sent == ["pending", "error"]
+    else:
+        with pytest.raises(EffectPending, match="未确认终态或派发身份冲突"):
+            lane.review_pr(1810)
+        assert review._read(path) == saved and lane.gateway.sent == ["pending"]
+    assert sorted(_launches(lane)) == sorted(review.MODELS)
+
+
 @pytest.mark.parametrize("change", [None, "state", "pending", "missing-state", "verdict", "graded-round", "failed-without-digests"])
 def test_unpublished_block_recomputes_decision_before_resume(lane, monkeypatch, change):
     _important(lane)
@@ -2238,12 +2315,16 @@ def test_claim_does_not_replace_recorded_publication(lane, journal, field):
     path = folder / "outcome.json"
     review._save(path, published)
     before = path.read_bytes()
+    journal_before = effect.read_bytes() if effect.exists() else None
     sent, launched = list(lane.gateway.sent), _launches(lane)
 
     with pytest.raises(EffectPending, match="outcome.publication 与远端终态不一致，须人工对账，不发送新终态"):
         lane.review_pr(1810)
 
     assert path.read_bytes() == before
+    assert (effect.read_bytes() if effect.exists() else None) == journal_before
+    if journal == "pending":
+        assert review._read(effect)["state"] == "pending"
     assert lane.gateway.sent == sent and _launches(lane) == launched
 
 

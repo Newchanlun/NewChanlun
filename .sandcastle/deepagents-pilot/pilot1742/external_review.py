@@ -1080,9 +1080,7 @@ class StatusPublisher:
             sent_state = sent[0]
             self._check_publication_matches(publication, None, sent_state, reused_from)
             self._check_outcome_matches_terminal(saved, sent_state)
-            claimed = self.publish(sent_state, reused_from)
-            self._check_publication_matches(publication, claimed, sent_state, reused_from)
-            return claimed
+            return self.publish(sent_state, reused_from, expected_publication=publication)
         state = publication.get("state") if isinstance(publication, dict) else None
         if isinstance(state, str) and state in _TERMINAL_VERDICTS:
             self._check_publication_matches(publication, None, state, reused_from)
@@ -1094,7 +1092,8 @@ class StatusPublisher:
                 return matched
         raise EffectPending("outcome 已记录 publication 但终态 journal 缺失且远端未见对应终态，须人工对账，不发送新终态")
 
-    def publish(self, state: str, reused_from: str | None = None) -> dict:
+    def publish(self, state: str, reused_from: str | None = None, *,
+                expected_publication: dict | None = None) -> dict:
         target = self.target
         description = self._description(state, reused_from)
         with head_status(self.locks, target.repository_id, target.head_sha) as ownership:
@@ -1119,6 +1118,7 @@ class StatusPublisher:
                 found = self.probe_published(state, reused_from)
                 if found is None:
                     raise EffectPending("该 run 的状态已被覆盖，不能复用旧 done 或重写")
+                self._check_publication_matches(expected_publication, found, state, reused_from)
                 result = found
             else:
                 def probe() -> dict | None:
@@ -1129,6 +1129,8 @@ class StatusPublisher:
                             raise EffectPending("远端已有本 run 的终态，须人工对账，不能写回 pending")
                         if exact is None:
                             raise EffectPending("远端已有本 run 的不同终态，须人工对账，不覆盖")
+                    if exact is not None:
+                        self._check_publication_matches(expected_publication, exact, state, reused_from)
                     return exact
 
                 result = journal.converge(effect, probe,
@@ -1176,6 +1178,15 @@ class ExternalReview:
                     raise IdentityError("controller 已变更，请用新 attempt 保留旧证据")
                 return previous
             with self._pr_lock(target.pr_number):
+                previous_max = 0
+                for path in folder.parent.glob(f"r*-p{number}-*/target.json"):
+                    try:
+                        registered = _read(path).get("registered_at_ns")
+                    except (OSError, ValueError, IdentityError):
+                        continue
+                    if type(registered) is int:
+                        previous_max = max(previous_max, registered)
+                target = replace(target, registered_at_ns=max(time.time_ns(), previous_max + 1))
                 _save(folder / "target.json", asdict(target))
         return target
 
@@ -1204,13 +1215,16 @@ class ExternalReview:
             return False
 
     @contextmanager
-    def _pr_lock(self, number: int) -> Generator[None, None, None]:
+    def _pr_lock(self, number: int, *, blocking: bool = True) -> Generator[None, None, None]:
         """串行化同一 PR 的登记、核实器派发和发布门，避免取代检查与后续动作之间插入新登记。"""
         folder = self.state_root / "pr-locks"
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd = os.open(folder / f"p{number}.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX if blocking else fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as error:
+                raise EffectPending("PR 登记锁正被占用") from error
             yield
         finally:
             os.close(fd)
@@ -1279,7 +1293,7 @@ class ExternalReview:
     def _dispatched_unfinished(cls, folder: Path, slots: Sequence[str] | None = None, *,
                                target: ReviewTarget | None = None,
                                ignore_missing_receipt: Collection[str] = ()) -> list[str]:
-        """仅已校验的槽位可容许回执消失；无论回执是否有效，都核查监督活动和派发身份。"""
+        """可容许回执消失的槽位仍须凭绑定 PID 确认退出；有回执也核查监督活动和派发身份。"""
         unfinished = []
         rows = None
         live_pids: set[int] = set()
@@ -1308,7 +1322,7 @@ class ExternalReview:
                 observed_exit = (record is not None and record.get("status") == "failed"
                                  and record.get("failure_reason") == "SupervisorExitedWithoutReceipt")
                 if (pids is None or (not observed_exit and any(pid in live_pids for pid in pids))
-                        or (not pids and record is None and not missing)):
+                        or (not pids and record is None)):
                     unfinished.append(model)
         return unfinished
 
@@ -1797,10 +1811,30 @@ class ExternalReview:
             time.sleep(self.poll_seconds)
         if process is not None:
             process.wait()
+        else:
+            self._wait_adopted_exit(worker, target)
         try:
             self.cleanup_checkout(target, slot, folder)
         except Exception:
             pass  # 保留现场；回执校验不依赖 checkout 清理。
+
+    def _wait_adopted_exit(self, worker: Path, target: ReviewTarget) -> None:
+        """收养时也等监督退出；监督写终态回执后还可能在回收 VM 磁盘。"""
+        record = _read_terminal_receipt(worker, target)
+        if (record is not None and record.get("status") == "failed"
+                and record.get("failure_reason") == "SupervisorExitedWithoutReceipt"):
+            return  # 宿主补记前已确认退出，不等后来复用相同 PID 的进程。
+        while not self._stop.is_set():
+            rows = _ps_rows()
+            launch = _read_worker_record(worker / "launch.json")
+            pids, _ = _recorded_supervisor_pids(worker, target, launch)
+            if pids is None:
+                raise EffectPending("监督派发身份冲突，须人工对账")
+            live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
+            if not supervisor_alive(worker, rows) and not live_pids.intersection(pids):
+                return
+            time.sleep(self.poll_seconds)
+        raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
 
     def _superseded_on_head(self, target: ReviewTarget) -> bool:
         """同 head 上是否已有更晚登记的 attempt（显式重审）：有则本 run 的结论不再发布。"""
@@ -1839,7 +1873,8 @@ class ExternalReview:
         if "reused_from" not in saved:
             if target.policy_version == POLICY and not _graded_contract(target):
                 raise Stale("分级审查合同不符，拒绝续发")
-            if _graded_contract(target) and self._dispatched_unfinished(folder, target=target):
+            if _graded_contract(target) and self._dispatched_unfinished(
+                    folder, target=target, ignore_missing_receipt=self._reviewers(folder)):
                 raise EffectPending("仍有已派发工蜂未确认终态或派发身份冲突，须人工对账")
             if _graded_contract(target) and not (saved.get("verdict") == "FAILED" and state == "error"
                                                  and "worker_digests" not in saved):

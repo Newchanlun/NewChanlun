@@ -43,7 +43,8 @@ allow_auto_merge=false，2026-11-09 由主控关闭），GitHub 原生 auto-merg
 都不合入、不追平，并撤掉它的原生 auto-merge（状态读不到、不知道挂没挂时也撤）——否则一个读失败的敏感 PR
 会靠原生 auto-merge 在检查转绿后绕过 HUMAN_GATED。
 合入阶段分两段：先把所有 PR 的证据读完、定好动作，再按序执行写（合入、追平、撤 auto-merge）。
-合入前先持 PR 锁，再持发布者共用的 head 状态锁；复核进程表、重读远端状态并与最新相关 run 核对，在双锁内合入。
+合入前非阻塞地先取 PR 锁，再取发布者共用的 head 状态锁；任一锁被占用便跳过该 PR。在双锁内复核进程表、
+重读远端状态并与最新相关 run 核对，再发起合入。
 每个 gh 调用都有 GH_TIMEOUT_SECONDS 上限；超时按输入源读不到处理（SourceUnreadable），整轮作废、下轮重试，
 读阶段最多卡一个超时；之后 fail_closed 撤 auto-merge 时最多再卡一个，补对象的 fetch 另有自己的上限，
 所以一轮的耗时有界，不会无限期拖住 executor serve 的派票循环。
@@ -333,8 +334,7 @@ def reviewing(rows: Rows) -> set[int]:
             for m in [_REVIEWER.search(command + " ")] if m}
 
 
-def _matches_current_contract(row: dict[str, Any]) -> bool:
-    target = row["target"]
+def _matches_current_contract(target: dict[str, Any]) -> bool:
     return (target.get("policy_version") == _external_review.POLICY
             and target.get("review_contract") == _external_review.REVIEW_CONTRACT)
 
@@ -450,19 +450,28 @@ class Sweep:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy:
             return "running", None
-        all_runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
-        runs = [row for row in all_runs if _matches_current_contract(row)]
-        latest = max(runs, key=lambda r: r["target"]["registered_at_ns"], default=None)
-        outcome = latest["outcome"] if latest is not None else None
+        all_targets = []
+        for path in sorted((self.lane.state_root / "runs").glob(f"r*-p{number}-*/target.json")):
+            target = _external_review._read(path)
+            if target.get("head_sha") == head:
+                all_targets.append((path.parent, target))
+        runs = (entry for entry in all_targets if _matches_current_contract(entry[1]))
+        latest = max(runs, key=lambda entry: entry[1]["registered_at_ns"], default=None)
+        outcome, latest_target = None, None
+        if latest is not None:
+            folder, latest_target = latest
+            outcome_path = folder / "outcome.json"
+            if os.path.lexists(outcome_path):
+                outcome = _external_review._read(outcome_path)
         final = outcome if outcome and outcome.get("verdict") != "STALE" else None
         if final and "publication" in final:
             return "done", None
         if running >= self.max_running:
             return "queued", None
-        if latest is not None and final:  # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
-            if latest["target"].get("base_sha") != base:
+        if latest_target is not None and final:  # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
+            if latest_target.get("base_sha") != base:
                 return "needs-reconcile", None
-            return self._resume_once(number, head, latest["target"]["attempt"], "publish")
+            return self._resume_once(number, head, latest_target["attempt"], "publish")
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
             return "behind-awaiting-update", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
@@ -483,9 +492,9 @@ class Sweep:
                                              "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
             if not self._has_commits(base, head):
                 return "needs-source-sync", None
-        if latest is not None and not outcome and latest["target"].get("base_sha") == base:
-            return self._resume_once(number, head, latest["target"]["attempt"], "review")
-        attempt = max((r["target"]["attempt"] for r in all_runs if r["target"].get("base_sha") == base), default=0) + 1
+        if latest_target is not None and not outcome and latest_target.get("base_sha") == base:
+            return self._resume_once(number, head, latest_target["attempt"], "review")
+        attempt = max((target["attempt"] for _, target in all_targets if target.get("base_sha") == base), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
         marker = self.folder / f"p{number}-{head}-{base}-a{attempt}.launched"
@@ -618,12 +627,22 @@ class Sweep:
             outcome = _external_review._read(outcome_path) if os.path.lexists(outcome_path) else None
             if outcome is None or outcome.get("verdict") != "PASS" or outcome.get("state") != "success":
                 return False
+            _external_review.StatusPublisher._check_outcome_matches_terminal(outcome, "success")
+            if "graded_round" in outcome and outcome["graded_round"] is None:
+                return False
             reused_from = None
             if "reused_from" in outcome:
                 reused = outcome["reused_from"]
                 if not isinstance(reused, dict) or not isinstance(source_id := reused.get("run_id"), str):
                     return False
                 reused_from = parse_run_id(source_id)
+            else:
+                reviews, verifier = outcome.get("reviews", []), outcome.get("verifier")
+                if not isinstance(reviews, list) or any(
+                        not isinstance(row, dict) or row.get("verdict") == "FAILED" for row in reviews):
+                    return False
+                if verifier is not None and (not isinstance(verifier, dict) or verifier.get("verdict") != "VERIFIED"):
+                    return False
             expected_desc = _status_description(target, "success", reused_from)
             pub = outcome.get("publication")
             return (isinstance(pub, dict) and type(pub.get("id")) is int and pub["id"] > 0
@@ -633,7 +652,7 @@ class Sweep:
                     and remote_status["id"] == pub["id"] and remote_status.get("sha", head) == head
                     and remote_status.get("state") == "success" and remote_status.get("description") == expected_desc
                     and _external_review._matches_registered_outcome(folder, target, outcome))
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+        except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return False
 
     def _read_review_status(self, head: str, app_id: int) -> dict[str, Any] | None:
@@ -817,8 +836,8 @@ class Sweep:
             write_started = False
             try:
                 if write == "merge":
-                    with self.lane._pr_lock(number):
-                        try:
+                    try:
+                        with self.lane._pr_lock(number, blocking=False):
                             with head_status(self.lane.state_root / "status-locks", _external_review.REPOSITORY_ID, head):
                                 result = {"action": "waiting", "review_contract": "合入前复核发现新审查或状态变更"}
                                 if number not in reviewing(self.rows()) and app_id is not None:
@@ -827,10 +846,10 @@ class Sweep:
                                         write_started = True
                                         self.github.merge(number, head)
                                         result = {"action": "merged"}
-                        except EffectPending:
-                            if write_started:
-                                raise
-                            result = {"action": "waiting", "review_contract": "同 head 正在发布审查状态"}
+                    except EffectPending:
+                        if write_started:
+                            raise
+                        result = {"action": "waiting", "review_contract": "PR 登记锁或 head 状态锁正被占用"}
                 elif write == "update":
                     write_started = True
                     self.github.update_branch(number, head)

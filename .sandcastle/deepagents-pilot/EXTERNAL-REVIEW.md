@@ -40,9 +40,11 @@ Python 控制器通过 `REVIEW_WORKER_ENV` 向宿主准入和监督进程透传 
 
 POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不能沿用，旧组合的 STALE 也不能 `migrate-stale`，都须在新组合下重审。旧 run 里已退役 reviewer 留下的派发与 BLOCK 证据仍计入完结与否决判断：控制器按 run 目录里实有的 worker 读，不只读当前 `MODELS`。
 
-巡检按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，再判定完成、续跑审查或补发结论，不用较早的已发布结果盖过新登记。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审；新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。
+巡检先读 `target.json`，按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只读该 run 的 `outcome.json`，再判定完成、续跑审查或补发结论。旧 head 或旧契约的裁决损坏不影响派审。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审；新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。
 
-自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。合入校验先核对各 run 的 `target.json` 归属，再只读取选定 run 的 `outcome.json`；旧 head 的裁决损坏不影响合入，但登记损坏或错放会阻止合入。最新相关 run 未完结、非 PASS 或证据不可读时，不回退到旧绿灯。
+自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。合入校验先核对各 run 的 `target.json` 归属，再只读取选定 run 的 `outcome.json`；旧 head 的裁决损坏不影响合入，但登记损坏或错放会阻止合入。远端状态须与本地发布记录一致；顶层 PASS 不得与分级裁决矛盾，真实审查中发现者不得为 FAILED，已记录的核实器须为 VERIFIED。最新相关 run 未完结、非 PASS 或证据不可读时，不回退到旧绿灯。
+
+合入前按 PR 登记锁、head 状态锁的顺序非阻塞取锁；任一锁被占用就记为等待，继续处理其他 PR，下轮再试。两把锁都拿到后，复查在途进程、远端状态和最新登记，再发出合入请求。
 
 发出合入请求前，巡检先持 PR 锁，再取发布者共用的 head 状态锁。它在双锁内复核本机进程表，重读绑定审查 App 的最新 `deepagents/review`，并核对其 ID、SHA、状态和描述与最新相关 run 的 `publication` 一致，才在锁内合入。状态锁已被持有时等待下一轮；复核读取超时记证据不足并停止本轮后续合入和追平。远端绿灯失配且没有在途或排队的新审时，即使本地已记 `done`，该 PR 也让出队首，后面的落后 PR 可以追平。
 
@@ -78,11 +80,11 @@ FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍
 
 `outcome.json` 的 `worker_digests` 绑定校验实际读取的 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 原始字节 SHA-256；校验与摘要读取只接受常规文件，并使用 `O_NOFOLLOW | O_NONBLOCK`。正常续跑时，当前策略合同不符则记 `STALE`，不派发新审，也不续发未发送的终态。续发、`STALE` 恢复和跨部署迁移均独立扫描 `status-{success,failure,error}` 三种终态 journal。只有一条为 `pending` 或 `done` 时，控制器只读认领，不覆盖远端状态。有多条发送记录、缺少对应的 `outcome.json`，或分级裁决与 journal 冲突时，转人工对账。
 
-终态 journal 缺失时，`StatusPublisher` 仍查冻结 head 上的 `deepagents/review` 状态。认领时先按状态名、冻结 head 和本 App 的 Bot 账号筛选，再取最新一条。同名状态由其他 App 或普通用户发布时，不会遮蔽本 App 的终态。执行器恢复交付时则用 `latest_status()` 查询全来源的最新同名状态，读到 `failure` 即停止交付。认领终态还须核对本 run 及冻结 base 和 head。状态与描述都匹配时，只读认领，即使 `outcome.json` 没有 `publication`。本地已有 `publication` 时，无论有无终态 journal，都核对状态 ID、SHA、状态和描述；同描述但 ID 不同也不认领。远端终态不符或读不到对应终态时，保留原 `outcome.json`，不重发，转人工对账。发布状态前，控制器持同 head 的状态锁探查远端。即使本地只有 `target.json`，远端已有本 run 的终态也不写回 `pending`、不接管发布权、不派工。续发、`STALE` 恢复、跨部署迁移和直接发布都拒绝认领或覆盖与本地 `reconciled_not_applied` 冲突的终态，保留对账记录并等人工处理。
+终态 journal 缺失时，`StatusPublisher` 仍查冻结 head 上的 `deepagents/review` 状态。认领时先按状态名、冻结 head 和本 App 的 Bot 账号筛选，再取最新一条。同名状态由其他 App 或普通用户发布时，不会遮蔽本 App 的终态。执行器恢复交付时则用 `latest_status()` 查询全来源的最新同名状态，读到 `failure` 即停止交付。认领终态还须核对本 run 及冻结 base 和 head。状态与描述都匹配时，只读认领，即使 `outcome.json` 没有 `publication`。本地已有 `publication` 时，无论有无终态 journal，都核对状态 ID、SHA、状态和描述；同描述但 ID 不同也不认领。核对在 journal 从 `pending` 更新为 `done` 前完成；不一致时保留原 journal。远端终态不符或读不到对应终态时，保留原 `outcome.json`，不重发，转人工对账。发布状态前，控制器持同 head 的状态锁探查远端。即使本地只有 `target.json`，远端已有本 run 的终态也不写回 `pending`、不接管发布权、不派工。续发、`STALE` 恢复、跨部署迁移和直接发布都拒绝认领或覆盖与本地 `reconciled_not_applied` 冲突的终态，保留对账记录并等人工处理。
 
 只对未发送或已对账确认未生效的终态重验工蜂证据。跨部署迁移先只读对账，确需重验时才核对发现者派发提示词。重验从已绑定的回执重算裁决，核对 `verdict`、`state`、`graded_round` 和 `worker_digests`；首次汇总证据不符或续发重验不符时降为 `FAILED`、发布 `error` 并省略摘要，恢复重验不符则保留 `STALE`、不补发。
 
-宿主先登记 `launch.json`，再以 `O_NOFOLLOW | O_NONBLOCK` 打开 `supervisor.log`，确认是常规文件后启动监督。未能写入派发记录时不创建监督日志，可用同一 attempt 重跑。打开日志或启动监督失败时，写入绑定本次派发的 `SupervisorNotStarted` 回执，走同一终态校验。已留派发痕迹却无法确认终态时保留现场待对账。核实器轮询异常时，有可读回执才重验；已派发但没有可读回执时留待收养。清理失败不覆盖已校验的结论。入口只在准备派发发现者时检查一次额度，同轮核实不重复准入。跨轮历史、增量 diff 和四轮收敛留给 Slice 3B；PR 评论与巡检增强留给 Slice 4。
+宿主先登记 `launch.json`，再以 `O_NOFOLLOW | O_NONBLOCK` 打开 `supervisor.log`，确认是常规文件后启动监督。未能写入派发记录时不创建监督日志，可用同一 attempt 重跑。打开日志或启动监督失败时，写入绑定本次派发的 `SupervisorNotStarted` 回执，走同一终态校验。已留派发痕迹却无法确认终态时保留现场待对账。收养读到终态回执后仍等监督退出（写回执后可能还在回收 VM 磁盘），再清理 checkout；宿主已确认退出后补记的回执不重复等待。核实器轮询异常时，有可读回执才重验；已派发但没有可读回执时留待收养。清理失败不覆盖已校验的结论。入口只在准备派发发现者时检查一次额度，同轮核实不重复准入。跨轮历史、增量 diff 和四轮收敛留给 Slice 3B；PR 评论与巡检增强留给 Slice 4。
 
 ## 启用前完成部署验收
 
@@ -143,7 +145,7 @@ HOST 切换步骤：
 
 防护边界（威胁模型）：这道门防的是审查员没读补丁就给结论，包括零工具、只读无关文件、空输出、输出被丢掉或吞掉、同一条命令里别的段拼出伪造改动行这类无意或低成本的情形。它不是沙箱，不对抗刻意构造 shell 去骗过静态词法分析的审查员，例如 `GIT_PAGER` 在开了 PTY 时换掉输出；完整防御要在执行层隔离（审查容器只读 home、专用的补丁读取工具），记在 #1971。后续审查按这个边界判断：审查员顺手写出的命令就会碰到的漏洞是阻断；只有存心伪造才写得出的写法记进 #1971，不阻断本门禁的改动。这道门对看不懂的写法一律判未读取，不猜。这样的 run 不是 PASS，不会成为沿用来源；它若声称 BLOCK，仍按上面的沿用规则算作 BLOCK 证据、使同补丁不沿用，代价只是多审一次。全新派发时两位 reviewer 并发，各用自己的 worker 目录和 checkout，全部结束后汇总，任一 FAILED 即整轮 FAILED。恢复（任一 worker 已留下状态）时按原顺序串行：第一位 FAILED 后不再派发新的 reviewer，但已派发的照样收养到终态；待对账立即上抛。汇总时，只要还有已派发工蜂未到终态，就不写 `outcome.json`，转待对账。STALE 可能在 reviewer 仍在运行时写出，所以沿用判断不以 outcome 存在为完结。所有终态发布（新审汇总、中断续发、STALE 恢复）都过同一道门：PR 锁内确认同 head 没有更晚登记的 attempt；沿用结果续发前也过准入和裁决核对（见下文）；终态已发出或已发布（发布记录为 pending 或 done）的只对账：先读回远端，读到即认领，pending 读不到上抛待对账、不重发；若该 head 的状态已归更新的 run，对账会把本 run 记为 STALE（publication 保留），不重发。主控用 `reconcile` 核实为未生效（reconciled_not_applied）的，等同未发布，恢复时照常过上面的门。派发模型前也先查同 head 是否已有更晚登记的 attempt，有就记 STALE、不发 pending、不派模型。STALE 与否按出处判定：controller 身份不符或 PR 内容与冻结目标不符才是漂移；向 GitHub/App 读取 PR 时的任何失败（认证、token 刷新、安装、传输）都不判 STALE，上抛待对账。已记为 STALE 的 run（包括旧版本误记的），用同一 attempt 重跑即受管恢复，是否补发不看原因文案，只看重验：PR 与冻结目标一致、controller 未变、未被取代、全部回执重验且与原记录一致，才补发，不重跑模型，原 STALE 另存为历史。controller 身份始终是正在执行的代码所在仓库的 HEAD 且 .sandcastle 干净，不可由参数替换。新部署要认领或补发旧 controller 下的 STALE 终态，用显式的 `migrate-stale` 子命令：发布者（当前 controller）须干净并通过部署准入，outcome 的 `migrated` 同时记录原审查 controller 与当前发布者及其准入，不冒充旧 controller；迁移只用于审查合同未变的 run：policy 须与当前一致，target 记了合同的须与当前合同相同；未发送终态还须核对发现者实际派发的提示词（旧 controller 未记合同的也按此核对），任一不符就拒绝迁移、须新审。迁移出的结论不作为沿用来源。迁移在发布时中途失败（如 GitHub 401）可再次迁移，从原 STALE 记录重来；迁移被同 head 更晚的 attempt 取代时，磁盘结论回到 STALE。并发进行中控制器被中断（如 Ctrl-C）时，线程不再等回执，立即退出；已派发的 reviewer 之后按 launch 收养恢复，与串行时一致。PR base、head、目标或 controller 代码发生变化时记为 `STALE`，保留已完成的 reviews，旧 run 不把状态写到新 SHA。
 
-新 head 可以沿用旧 PASS，不调用模型。条件：同 PR 某个旧 head 的两位发现者均为 PASS、未派核实器且已发布 success；`patch_id`、`policy_version`、`review_contract`、`controller_code_head` 都相同；并且沿用前通过与正式派发同一组的部署准入（`external-review-worker.mts --admission-only`：controller 已提交且 head 相符、当前镜像和隔离合同有 accepted 记录），且原 run 两份回执的 `image_id` 和 `isolation_contract` 都与本次准入一致。并发合同：同一 PR 的登记（写 target.json）与沿用发布用同一把跨进程 PR 锁串行化；部署准入在锁外先做，锁内重读历史、确认来源仍是同一个 run 后才发布，所以发布时所依据的历史在读后不可能再出现同 PR 的新登记；历史变了就退回双审（补做总准入）。这时新 run 在新 head 上先写 pending 再写 success，描述带 `reuse=<原 run_id> p=<patch_id 前 12 位>`，`outcome.json` 的 `reused_from` 留原 run 的 SHA、patch_id、双审结论、原发布记录和本次准入。对未发送的沿用结果，控制器重做部署准入，并持 PR 锁重验原件。本地结果通过 run 和冻结目标的归属核对后，只有裁决、分级明细和来源记录均与重验结果一致，才用本次准入记录发布 `success`。重验不一致则将原 `outcome.json` 另存为 `outcome.reuse-invalidated-*.json`，把当前结果记为 `STALE`，不发布。
+新 head 可以沿用旧 PASS，不调用模型。条件：同 PR 某个旧 head 的两位发现者均为 PASS、未派核实器且已发布 success；`patch_id`、`policy_version`、`review_contract`、`controller_code_head` 都相同；并且沿用前通过与正式派发同一组的部署准入（`external-review-worker.mts --admission-only`：controller 已提交且 head 相符、当前镜像和隔离合同有 accepted 记录），且原 run 两份回执的 `image_id` 和 `isolation_contract` 都与本次准入一致。并发合同：同一 PR 的登记（写 target.json）与沿用发布用同一把跨进程 PR 锁串行化。写登记时在锁内分配 `registered_at_ns`，取当前时间与该 PR 历史最大登记值加 1 中的较大者，冻结先后或墙钟回拨不会改变登记顺序；部署准入在锁外先做，锁内重读历史、确认来源仍是同一个 run 后才发布，所以发布时所依据的历史在读后不可能再出现同 PR 的新登记；历史变了就退回双审（补做总准入）。这时新 run 在新 head 上先写 pending 再写 success，描述带 `reuse=<原 run_id> p=<patch_id 前 12 位>`，`outcome.json` 的 `reused_from` 留原 run 的 SHA、patch_id、双审结论、原发布记录和本次准入。对未发送的沿用结果，控制器重做部署准入，并持 PR 锁重验原件。本地结果通过 run 和冻结目标的归属核对后，只有裁决、分级明细和来源记录均与重验结果一致，才用本次准入记录发布 `success`。重验不一致则将原 `outcome.json` 另存为 `outcome.reuse-invalidated-*.json`，把当前结果记为 `STALE`，不发布。
 
 以下情况照常双审：当前 head 上已经有过别的 run（对同一 head 再发 attempt 就是要求重新独审）；补丁不同；原结论是 BLOCK、FAILED 或 STALE；本 run 已有任何 worker 状态（双审已经开始，只能恢复双审）；同一补丁的任何其他 run 尚未完结——完结指顶层 outcome 存在，并且所有有派发痕迹的工蜂都有可读回执；outcome 存在本身不算完结，它可能写于另一位 reviewer 仍在运行时（包括在途的显式重审、STALE）；作为沿用来源的 PASS run 也必须已完结；按登记时间从新到旧查同补丁 run。第一条真实重审是唯一候选。其状态、合同或证据不符时退回双审，不回退到更早的 PASS；同一补丁的任何 run 里任一 reviewer 留下过 BLOCK 证据——不看整轮结论，逐个读 outcome 的逐位结论、各 worker 的 receipt 结果，以及 events 里的最终消息（receipt 未能消费结果或汇总前中断时 BLOCK 只在这里；能解析成结果对象就按 status 与 summary 首行判定，说明里引用「VERDICT: BLOCK」不算，解析不了才按整段文本匹配），证据读不了（含 `_read` 的权限、属主、符号链接拒绝）按 BLOCK 处理，退回双审，不影响登记；历史 outcome 读不了（JSON 损坏、权限）时不沿用，登记与双审照常；以上判断中，补丁身份算不出的旧 run 一律按同补丁处理（没有 `patch_id` 的旧 run 先按其冻结 SHA 现场重算，`patch_id` 用 plumbing `git diff-tree`，不受本地 diff 配置影响）；policy、模型、提示词或 controller 有变；部署准入不通过，或任一回执的镜像或隔离合同摘要缺失或不符；找不到可重算补丁身份的原 run；原 run 本身就是沿用来的。
 
@@ -172,7 +174,7 @@ HOST 切换步骤：
 
 确认退出且 `receipt.json` 不存在时，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。补记回执保存冻结目标、槽位 `model` 及已核对的 `launch_id`，下次续跑可识别该终态，即使原 PID 已被复用。回执或审阅日志的 JSON 嵌套过深时，控制器按无效证据处理。确认监督退出后，保留坏回执，整轮记 `FAILED` 并发布 `error`。
 
-派核实器前、汇总前及恢复未发布裁决时，控制器重查已派发槽位的 `process.json`、`supervisor.json`、回执和监督进程。即使槽位已通过校验，后来发生派发身份冲突或监督仍活跃，也不派核实器、不汇总，转人工对账。只有已校验槽位的回执后来消失，且无活动监督或身份冲突时，才交给证据摘要判为缺失。仍有工蜂未确认终态或派发身份冲突时，保留 `outcome.json` 并转人工对账，不发布终态。只有日志等证据损坏、且没有未确认的工蜂时，才把裁决降为 `FAILED` 并发布 `error`。
+派核实器前、汇总前及恢复未发布裁决时，控制器重查已派发槽位的 `process.json`、`supervisor.json`、回执和监督进程。即使槽位已通过校验，后来发生派发身份冲突或监督仍活跃，也不派核实器、不汇总，转人工对账。已校验槽位的回执消失时，须有绑定 PID、这些 PID 均已退出，且未见活动监督或身份冲突，才按证据缺失处理。续发时已有 `outcome.json`，也用同一条件区分已退出与未确认退出：确认退出后，缺失回执使重验降为 `FAILED` 并发布 `error`；仍存活、身份冲突或没有绑定 PID 可供核实时，保留原结果并转人工对账，不发布终态。
 
 以下命令只读本机历史，不联网、不读凭据；其输出不代表当前远端 PR head：
 
