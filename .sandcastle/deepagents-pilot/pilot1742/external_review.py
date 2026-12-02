@@ -310,14 +310,22 @@ def _round_evidence(outcomes: Sequence[ReviewOutcome], verifier: ReviewOutcome |
             **({"worker_digests": worker_digests} if worker_digests is not None else {})}
 
 
+def _reuse_graded_round(source: dict) -> dict[str, Any]:
+    graded_round = normalize_graded_round(source.get("graded_round"), "PASS")
+    if source.get("verifier") is not None or graded_round["verified"] != {}:
+        raise PolicyProtocolError("带核实器结论的 PASS 不能沿用")
+    return graded_round
+
+
 def _reuse_outcome(target: ReviewTarget, source: dict, admission: dict) -> dict[str, Any]:
+    graded_round = _reuse_graded_round(source)
     old = source["target"]
     reused_from = {"run_id": source["run_id"], "reviews": source["reviews"],
                    "publication": source["publication"], "admission": admission,
                    **{k: old[k] for k in ("head_sha", "base_sha", "merge_base_sha", "patch_id")}}
     return {"run_id": target.run_id, "verdict": "PASS", "state": "success",
             "target": asdict(target), "reviews": [], "reused_from": reused_from,
-            "verifier": None, "graded_round": normalize_graded_round(source["graded_round"], "PASS")}
+            "verifier": None, "graded_round": graded_round}
 
 
 def _message_blocks(text: str) -> bool:
@@ -1523,8 +1531,12 @@ class ExternalReview:
             if not _matching_success_publication(old_target, saved.get("publication"),
                                                  success_journal.get("result"), reused_from):
                 return None
+            try:
+                _reuse_graded_round(saved)
+            except PolicyProtocolError:
+                return None
             if reused_from is not None:
-                if (saved.get("reviews") == [] and saved.get("verifier") is None
+                if (saved.get("reviews") == []
                         and not any(_worker_dispatched(old_folder / slot) for slot in self._reviewers(old_folder))):
                     continue
                 return None
@@ -1992,8 +2004,8 @@ class ExternalReview:
     def _publish_reuse(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher,
                        source: dict, admission: dict) -> dict:
         """在 _pr_lock 内调用：发布 pending、写 outcome、发布沿用 success。"""
-        publisher.publish("pending")
         result = _reuse_outcome(target, source, admission)
+        publisher.publish("pending")
         _save(folder / "outcome.json", result)
         result["publication"] = publisher.publish("success", source["run_id"])
         _save(folder / "outcome.json", result)

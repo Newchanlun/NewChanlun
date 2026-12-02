@@ -75,7 +75,6 @@ import json
 import math
 import os
 import re
-import shlex
 import stat
 import subprocess
 import sys
@@ -337,13 +336,13 @@ _REVIEWER_OPTIONS = {
 
 def _reviewer_pr_number(command: str) -> int | None:
     """从审查子命令的参数读 PR 号，并校验显式指定的 attempt。"""
-    try:
-        tokens = shlex.split(command)
-    except ValueError:
-        tokens = command.split()  # ps 不保证保留原有引号。
+    # ps 已展平参数，路径里的引号是字面字符，不是 shell 的分组符。
+    tokens = command.split()
     args = iter(tokens)
-    for pair in pairwise(args):
-        if (options := _REVIEWER_OPTIONS.get(pair)) is not None:
+    for module_token, subcommand in pairwise(args):
+        attached = re.fullmatch(r"-[A-Za-z]*m(pilot1742\..+)", module_token, re.ASCII)
+        module = attached[1] if attached else module_token
+        if (options := _REVIEWER_OPTIONS.get((module, subcommand))) is not None:
             break
     else:
         return None
@@ -387,6 +386,27 @@ def reviewing(rows: Rows) -> set[int]:
 def _matches_current_contract(target: dict[str, Any]) -> bool:
     return (target.get("policy_version") == _external_review.POLICY
             and target.get("review_contract") == _external_review.REVIEW_CONTRACT)
+
+
+def _has_published_terminal(folder: Path, outcome: dict | None) -> bool:
+    """终态已发送或已发布，即使尚未回填 publication 或已改记 STALE。"""
+    return bool(_external_review._sent_terminal_states(folder)) or (outcome is not None and "publication" in outcome)
+
+
+def _has_published_failure(folder: Path, outcome: dict | None) -> bool:
+    """已发送的失败优先；其余已发布记录按原裁决和发布状态判断。"""
+    sent = _external_review._sent_terminal_states(folder)
+    if "failure" in sent or "error" in sent:
+        return True
+    if outcome is None or (not sent and "publication" not in outcome):
+        return False
+    if "publication" in outcome:
+        publication = outcome["publication"]
+        if not isinstance(publication, dict) or publication.get("state") != "success":
+            return True
+    return (outcome.get("verdict") in ("BLOCK", "FAILED")
+            or outcome.get("stale_from_verdict") in ("BLOCK", "FAILED")
+            or outcome.get("state") in ("failure", "error"))
 
 
 def _saved_review_outcome(raw: Any) -> ReviewOutcome:
@@ -710,6 +730,7 @@ class Sweep:
             if "reused_from" in outcome:
                 reused = outcome["reused_from"]
                 if (outcome.get("reviews") != [] or outcome.get("verifier") is not None
+                        or graded_round.get("verified") != {}
                         or not isinstance(reused, dict) or not isinstance(source_id := reused.get("run_id"), str)):
                     return False
                 reused_from = parse_run_id(source_id)
@@ -745,8 +766,9 @@ class Sweep:
                     or not isinstance(desc := remote_status.get("description"), str)):
                 return False
             latest = self._latest_current_run(entries)
-            if latest is not None and (outcome := latest[2]) is not None:
-                if outcome.get("verdict") != "STALE" and "publication" in outcome:
+            if latest is not None:
+                folder, _, outcome = latest
+                if _has_published_terminal(folder, outcome):
                     return False
             matches = [target for _, target in entries if (prefix := _status_binding(target)) == desc
                        or desc.startswith(prefix + " ")]
@@ -767,12 +789,10 @@ class Sweep:
             return self._is_old_contract_failure(number, head, remote_status)
         try:
             latest = self._latest_current_run(self._registered_head_runs(number, head))
-            outcome = latest[2] if latest is not None else None
-            if outcome is None or "publication" not in outcome or outcome.get("verdict") == "STALE":
+            if latest is None:
                 return True
-            publication = outcome["publication"]
-            return not (outcome.get("verdict") in ("BLOCK", "FAILED") or outcome.get("state") in ("failure", "error")
-                        or (isinstance(publication, dict) and publication.get("state") in ("failure", "error")))
+            folder, _, outcome = latest
+            return not _has_published_failure(folder, outcome)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return False
 

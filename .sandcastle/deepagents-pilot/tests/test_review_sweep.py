@@ -302,7 +302,8 @@ def test_invalid_new_registration_cannot_fall_back_to_earlier_pass(lane, field, 
 
 
 @pytest.mark.parametrize("change", [
-    "新登记", "新进程", "手动重审参数换序", "手动重审等号参数", "进程表不可读", "未变化",
+    "新登记", "新进程", "手动重审参数换序", "手动重审等号参数", "手动重审模块紧连",
+    "手动重审路径含引号", "进程表不可读", "未变化",
 ])
 def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change):
     sweep, host, github = make(lane, run=False, auto_merge=True)
@@ -332,9 +333,13 @@ def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change):
             assert registered.head_sha == target.head_sha and not lane.gateway.sent
         elif change == "新进程":
             host.spawn(target.pr_number, 2, target.head_sha, None)
-        elif change in ("手动重审参数换序", "手动重审等号参数"):
+        elif change.startswith("手动重审"):
             pr_option = (f"--pr {target.pr_number}" if change == "手动重审参数换序" else f"--pr={target.pr_number}")
-            command = f"python -m pilot1742.external_review review-pr --private-key /k --attempt 2 {pr_option}"
+            interpreter, key = ("python", "/k")
+            if change == "手动重审路径含引号":
+                interpreter, key = "/Users/O'Connor/venv/bin/python", "/Users/O'Connor/key.pem"
+            module_arg = "-mpilot1742.external_review" if change == "手动重审模块紧连" else "-m pilot1742.external_review"
+            command = f"{interpreter} {module_arg} review-pr --private-key {key} --attempt 2 {pr_option}"
             host.rows.append((4999, 1, "S", command))
             assert len(lane.status(target.pr_number)) == 1  # 手动重审尚未登记。
         return result
@@ -502,7 +507,8 @@ def test_merge_rejects_inconsistent_pass(lane, field, value):
 
 
 @pytest.mark.parametrize("fault", ["裁决缺失", "发现者清单缺失", "发现者清单为空", "有确认成立的重要发现",
-                                  "无核实器", "核实成立", "分级细节不符", "沿用带发现者", "沿用带核实器"])
+                                  "无核实器", "核实成立", "分级细节不符",
+                                  "沿用带发现者", "沿用带核实器", "沿用带分级核实结论"])
 def test_merge_rejects_pass_without_matching_round_evidence(lane, fault):
     sweep, _, github = make(lane, run=False, auto_merge=True)
     target = published_pass(lane, github=github)
@@ -523,6 +529,12 @@ def test_merge_rejects_pass_without_matching_round_evidence(lane, fault):
         github.review_statuses[head] = dict(status)
         if fault == "沿用带核实器":
             outcome.update(reviews=[], verifier={})
+        elif fault == "沿用带分级核实结论":
+            outcome.update(reviews=[], verifier=None)
+            outcome["graded_round"]["verified"] = {
+                "F1": {"finding_id": "F1", "status": "不成立", "evidence": "源码核对"},
+            }
+            assert module.normalize_graded_round(outcome["graded_round"], "PASS") == outcome["graded_round"]
     else:
         row = outcome["reviews"][0]
         row["findings"] = [json.dumps({"severity": "重要" if fault != "分级细节不符" else "细节",
@@ -575,8 +587,10 @@ def test_merge_accepts_pass_after_verifier_rejects_important_findings(lane):
     result = lane.review_pr(1810)
     assert result["verifier"]["verdict"] == "VERIFIED"
     assert result["graded_round"]["verified"]["F1"]["status"] == "不成立"
+    assert "reused_from" not in result
     head = lane.gateway.pr["head"]["sha"]
     green(github, head)
+    assert sweep._current_contract_passed(1810, head, github.review_status(head, 5664795))
     assert acts(sweep.tick()) == ["done", "merged"]
     assert github.calls == [("merge", 1810, head)]
 
@@ -975,6 +989,19 @@ def test_reviewer_processes_share_pr_option_parsing(command, number):
     assert module.reviewer_processes(rows) == int(number is not None)
 
 
+@pytest.mark.parametrize("command", [
+    "python -mpilot1742.external_review review-pr --pr 7",
+    "python -umpilot1742.external_review review-pr --attempt 2 --pr=7",
+    "python -mpilot1742.review_sweep run-review --expect-head abc --pr 7",
+    "/Users/O'Connor/venv/bin/python -m pilot1742.external_review review-pr --pr 7 --private-key /Users/O'Connor/key.pem",
+    "/Users/O'Connor/venv/bin/python -mpilot1742.external_review review-pr --pr 7 --private-key /Users/O'Connor/key.pem",
+    '/Users/A"B/venv/bin/python -m pilot1742.external_review review-pr --pr 7 --private-key /Users/A"B/key.pem',
+])
+def test_reviewer_processes_parse_flattened_ps_arguments(command):
+    rows = [(42, 1, "S", command)]
+    assert reviewing(rows) == {7} and module.reviewer_processes(rows) == 1
+
+
 @pytest.mark.parametrize("value", ["０７", "+7", "0_7", "0", "-1", "07"])
 @pytest.mark.parametrize("option", ["--pr", "--attempt"])
 @pytest.mark.parametrize("equals", [False, True])
@@ -1261,6 +1288,83 @@ def test_behind_pr_only_ignores_failure_bound_to_old_contract(lane, state, case)
     assert acts(actions) == (["update-branch"] if old else ["behind-waiting"])
     assert github.calls == ([("update", number, head)] if old else [])
     assert not host.spawned
+
+
+@pytest.mark.parametrize("remote_state", ["pending", "success", "failure"])
+@pytest.mark.parametrize(("state", "journal_state", "outcome_kind"), [
+    *((state, journal_state, outcome_kind)
+      for state in ("failure", "error") for journal_state in ("pending", "done")
+      for outcome_kind in ("未回填发布", "无裁决")),
+    ("failure", "done", "已发布后漂移"),
+    ("failure", None, "已发布后漂移"),
+    ("failure", "损坏", "无裁决"),
+    ("failure", "符号链接", "无裁决"),
+])
+def test_terminal_evidence_yields_queue_head_and_blocks_update_recheck(
+        lane, monkeypatch, remote_state, state, journal_state, outcome_kind):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    _more_pulls(lane, github, [1811])
+    pr = lane.gateway.pr
+    number, head = pr["number"], pr["head"]["sha"]
+    old = replace(lane.target(number, 1), review_contract=_OLD_CONTRACT)
+    review._save(lane.state_root / "runs" / old.key / "target.json", asdict(old))
+    target = lane.target(number, 2)
+    folder = lane.state_root / "runs" / target.key
+    github.states[number] = github.states[1811] = {"mergeable_state": "behind"}
+    green(github, head, **{review.CONTEXT: remote_state})
+    old_failure = {"id": 1001, "sha": head, "state": "failure",
+                   "description": review._status_description(old, "failure")}
+    github.review_statuses[head] = (old_failure if remote_state == "failure"
+                                   else {"sha": head, "state": remote_state})
+    assert sweep._is_old_contract_failure(number, head, old_failure)
+
+    def record_terminal():
+        publication = {"id": 1002, "sha": head, "state": state,
+                       "description": review._status_description(target, state)}
+        journal = folder / "effects" / f"status-{state}.json"
+        if journal_state == "done":
+            review._save(journal, {"state": "done", "result": publication})
+        elif journal_state == "pending":
+            review._save(journal, {"state": "pending"})
+        elif journal_state == "损坏":
+            journal.parent.mkdir()
+            journal.write_text("{")
+        elif journal_state == "符号链接":
+            original = journal.with_name("original.json")
+            review._save(original, {"state": "done", "result": publication})
+            journal.symlink_to(original)
+        if outcome_kind == "已发布后漂移":
+            review._save(folder / "outcome.json", {
+                "verdict": "STALE", "stale_from_verdict": "BLOCK", "state": state, "publication": publication,
+            })
+        elif outcome_kind == "未回填发布":
+            review._save(folder / "outcome.json", {
+                "verdict": "BLOCK" if state == "failure" else "FAILED", "state": state,
+            })
+
+    pulls = github.open_pulls()
+    states = {p["number"]: github.pr(p["number"]) for p in pulls}
+    plan_one = sweep._plan_one
+
+    def plan(pull, *args, **kwargs):
+        result = plan_one(pull, *args, **kwargs)
+        if pull["number"] == number:
+            assert result[2] == "update"
+            # 模拟控制器在巡检计划已选定追平后落下终态。
+            record_terminal()
+        return result
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(sweep, "_plan_one", plan)
+        actions = sweep.merge_actions(pulls, states)
+    assert acts(actions) == ["behind-waiting"] and not github.calls
+    assert actions[0]["review_contract"] == "追平前复核发现新审查或状态变更"
+    assert not sweep._is_old_contract_failure(number, head, old_failure)
+
+    actions = sweep.merge_actions(pulls, states)
+    assert acts(actions) == ["behind-waiting"] and actions[0]["queue_head"] is False
+    assert acts(actions, 1811) == ["update-branch"]
+    assert github.calls == [("update", 1811, github._pr(1811)["head"]["sha"])]
 
 
 @pytest.mark.parametrize("change", [

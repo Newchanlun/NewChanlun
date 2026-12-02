@@ -42,13 +42,17 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 巡检先读 `target.json`，按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只读该 run 的 `outcome.json`，再判定完成、续跑审查或补发结论。旧 head 或旧契约的裁决损坏不影响派审。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审；新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。
 
-落后 PR 先追平，再审新 head。分配队首前，巡检先核对本地登记。登记损坏，或当前契约最新 run 已发布 `BLOCK` 或 `FAILED` 时，该 PR 让出队首，即使远端状态已改为 `pending` 或 `success`。远端检查报失败时，巡检才在计划阶段读取绑定 App 的状态明细。若明细仍为 `failure` 或 `error`，仅当描述明确对应同 head 的旧契约登记、且当前契约最新 run 没有已发布终态时，才可追平。明细不明时不追平。
+落后 PR 先追平，再审新 head。分配队首前，巡检核对本地登记和当前契约最新 run 的终态。只要 `effects/status-failure.json` 或 `effects/status-error.json` 已是 `pending` 或 `done`，该 PR 就让出队首，不追平。即使 `outcome.json` 不存在、尚未回填 `publication`，或远端显示 `pending` 或 `success`，规则也不变。已发布失败后改记为 `STALE` 同样阻止追平；未发送终态且无 `publication` 的中途 `STALE` 不挡追平。登记或终态 journal 损坏时不追平，也不占队首。符号链接视为不可读。
+
+远端检查报失败时，巡检才在计划阶段读取绑定 App 的状态明细。远端 `failure` 或 `error` 只有在描述明确对应同 head 的旧契约登记时才可能豁免。当前契约最新 run 已有任一终态 journal 为 `pending` 或 `done`，或已有 `publication`，就不豁免。此规则也适用于已改记为 `STALE` 的 run。状态明细或本地证据不可读时不豁免。
 
 自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。巡检先核对该 PR 的全部 `target.json` 归属和登记字段，再只读选定 run 的 `outcome.json`。旧 head 或旧契约的裁决不参与校验。登记损坏、错放，或最新 run 未完结、非 PASS、证据不可读时，不回退到旧绿灯。
 
-真实审查的 PASS 须能从保存的发现者和核实器结论重算，结果与 `graded_round` 完全一致。沿用的 PASS 须有自洽的分级裁决、可解析的来源 run ID、空发现者清单和无核实器结论。
+真实审查的 PASS 须能从保存的发现者和核实器结论重算，结果与 `graded_round` 完全一致。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `reviews == []`、`verifier == null`、`graded_round.verified == {}`。
 
-合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检确认没有在途审查，重读本地登记；已绑定审查 App 时，也重读该 App 的 `deepagents/review`。手动重审尚未写入 `target.json` 时，巡检按进程参数识别。审查入口和巡检都要求 `--pr` 与 `--attempt` 只含 ASCII 数字且值大于零，接受 `--pr N` 和 `--pr=N`，参数顺序不限。
+合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检确认没有在途审查，重读本地登记；已绑定审查 App 时，也重读该 App 的 `deepagents/review`。
+
+手动重审尚未写入 `target.json` 时，巡检按进程参数识别。巡检按空白切分 `ps` 展平的命令行，因此路径中的字面单引号和双引号不会吞掉中间参数。模块名可单独写在 `-m` 后，也可紧连写成 `-m<模块>`，或与其他 Python 短选项合写，如 `-um<模块>`。审查入口和巡检都要求 `--pr` 与 `--attempt` 只含 ASCII 数字且值大于零，接受 `--pr N` 和 `--pr=N`，参数顺序不限。
 
 合入前须核对远端 ID、SHA、状态和描述与 `publication` 一致。追平前若远端仍是 `failure` 或 `error`，须再次确认它只属于旧契约。本地登记和当前契约终态也在双锁内复核。复核读取超时会停止本轮后续合入和追平。远端绿灯失配且没有在途或排队的新审时，即使本地已记 `done`，该 PR 也让出队首。
 
@@ -68,7 +72,7 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节` 和 `原本就有`。没有重要发现则直接 `PASS`；有则合并去重，交给 `grok-4.7` 核实，至少一条成立才 `BLOCK`。裁决要求各工蜂的 `container_id`、`session_id` 分别存在且互不相同。容器 ID 比较忽略大小写；一个 ID 是另一个 ID 的前缀时，按同一容器处理。发现者或核实器违反独立性要求时，整轮记 `FAILED` 并发布 `error`。策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
 
-只有未派核实器的双 PASS 才可沿用。控制器先核对该 PR 的全部登记，包括仓库、PR 号、实际目录和登记时间。`policy_version` 和 `run_id` 须为非空字符串，`attempt` 须为正整数。`review_contract` 须为 `sha256:` 后跟 64 位小写十六进制字符；只有旧策略可以缺省或留空。登记损坏或错放时重新双审，不回退到更早的 PASS。
+只有未派核实器的双 PASS 才可沿用。来源的 `verifier` 须为 `null`，归一化后的 `graded_round.verified` 须为空对象。控制器先核对该 PR 的全部登记，包括仓库、PR 号、实际目录和登记时间。`policy_version` 和 `run_id` 须为非空字符串，`attempt` 须为正整数。`review_contract` 须为 `sha256:` 后跟 64 位小写十六进制字符；只有旧策略可以缺省或留空。登记损坏或错放时重新双审，不回退到更早的 PASS。
 
 登记有效后，控制器按 head 与补丁身份筛选。每份历史登记的补丁身份都用冻结的 merge-base SHA 和 head SHA 重算，只有证实是不同补丁才跳过。已登记的 `patch_id` 与重算值不同或无法重算时，直接退回双审。未登记 `patch_id` 的旧 run 若无法重算，按同补丁核对。
 
@@ -173,7 +177,7 @@ HOST 切换步骤：
 
 原 run 的 `status-success.json` 须为 `done`，且不能同时有 `pending` 或 `done` 的 `status-failure.json` 或 `status-error.json`。原 run 和中间沿用 PASS 都要核对 `result` 与 `outcome.json` 的 `publication`：两者须有相同的正整数 ID，SHA、`success` 状态和描述都须匹配本 run。缺少记录或两份记录冲突时，新 head 双审，不回退到更早的 PASS。
 
-中间沿用 PASS 还须满足这些条件才可跳过：`reused_from` 包含非空 `run_id`，`reviews` 为空列表，`verifier` 为 `null`，且无工蜂派发痕迹。该 run 的发布描述须包含沿用来源。
+中间沿用 PASS 还须满足这些条件才可跳过：`reused_from` 包含非空 `run_id`，`reviews` 为空列表，`verifier` 为 `null`，`graded_round.verified` 为空对象，且无工蜂派发痕迹。该 run 的发布描述须包含沿用来源。
 
 沿用前先枚举该 PR 的全部历史 run 目录。若路径是符号链接、`target.json` 不是常规文件（包括悬空符号链接），或目录内已有派发、裁决等证据却缺少 `target.json`，直接退回双审。空目录或仅有 `owner.lock` 的未登记目录不影响沿用。
 

@@ -214,6 +214,44 @@ def test_verified_pass_is_not_a_reuse_source(lane, env):
     assert len(_launches(lane)) == 5
 
 
+@pytest.mark.parametrize("intermediate", [False, True])
+def test_reuse_rejects_saved_pass_with_verifier_judgments(lane, env, intermediate):
+    first = lane.review_pr(1810)
+    corrupted = first
+    if intermediate:
+        _advance_main(lane, env)
+        corrupted = lane.review_pr(1810)
+        assert corrupted["reused_from"]["run_id"] == first["run_id"]
+    assert corrupted["verifier"] is None
+    graded = {**corrupted["graded_round"], "verified": {
+        "F1": {"finding_id": "F1", "status": "不成立", "evidence": "源码核对"},
+    }}
+    assert normalize_graded_round(graded, "PASS") == graded
+    review._save(_run_folder(lane, corrupted) / "outcome.json", {**corrupted, "graded_round": graded})
+    _advance_main(lane, env)
+    target = lane.target(1810, 1)
+    assert target.patch_id == first["target"]["patch_id"]
+
+    assert lane.reuse_source(target) is None
+    result = lane.review_pr(1810)
+    assert result["publication"]["state"] == "success" and "reused_from" not in result
+    assert sorted(_launches(lane)) == sorted(review.MODELS * 2)
+
+
+@pytest.mark.parametrize("field", ["verifier", "graded_round"])
+def test_reuse_outcome_cannot_copy_verifier_evidence(lane, field):
+    source = lane.review_pr(1810)
+    judgment = {"finding_id": "F1", "status": "不成立", "evidence": "源码核对"}
+    if field == "verifier":
+        source[field] = {"verdict": "VERIFIED", "findings": [json.dumps(judgment)]}
+    else:
+        source[field]["verified"] = {"F1": judgment}
+    target = review.ReviewTarget(**source["target"])
+
+    with pytest.raises(PolicyProtocolError, match="沿用"):
+        review._reuse_outcome(target, source, {})
+
+
 @pytest.mark.parametrize("damage", ["missing-session", "truncated-session", "linked-session", "fifo-events"])
 def test_reuse_source_requires_intact_finder_evidence(lane, env, damage):
     first = lane.review_pr(1810)
