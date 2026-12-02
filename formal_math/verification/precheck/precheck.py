@@ -200,6 +200,10 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                 idle_limit = time.monotonic() + idle_timeout
         return total, None
 
+    early_lims = [x for x in (idle_limit, deadline) if x is not None]
+    if min(early_lims) - started <= 0:
+        return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+
     prev_handler = prev_timer = prev_mask = None
     armed = False
     can_itimer = False
@@ -330,7 +334,7 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
     finally:
         _WRITE_ALARM_ARMED = False
         if armed:
-            if itimer is not None and hasattr(signal, "setitimer"):
+            if any_timer_started and itimer is not None and hasattr(signal, "setitimer"):
                 try:
                     signal.setitimer(itimer, 0.0, 0.0)
                 except OSError:
