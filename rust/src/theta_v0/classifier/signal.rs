@@ -971,18 +971,7 @@ pub fn extract_signals_with_hist_anchored(
     let sorted: &[Segment];
     let anchors_in: Option<&[Option<Direction>]>;
     let departure_in: Option<&[usize]>;
-    let mut segments_sorted = true;
-    {
-        let mut i = 1;
-        while i < segments.len() {
-            if segments[i - 1].start_index > segments[i].start_index {
-                segments_sorted = false;
-                break;
-            }
-            i += 1;
-        }
-    }
-    if segments_sorted {
+    if segments_are_sorted(segments) {
         sorted = segments;
         anchors_in = anchor_dirs;
         departure_in = departure_ends;
@@ -1007,32 +996,13 @@ pub fn extract_signals_with_hist_anchored(
             None => None,
         };
     }
-
     if sorted.is_empty() || centers.is_empty() {
         return (Vec::new(), Vec::new());
     }
 
-    // ★中枢归属用 centers 按 end_index 升序（`detect_centers_with` 非重叠扫描已保证，mod.rs:136；
-    // 公开函数不假设入参有序 ⟹ 本入口稳定排序，`nearest_confirmed_center` 二分前缀依赖升序）。
+    // ★中枢归属用 centers 按 end_index 升序（公开函数不假设入参有序，必要时稳定排序）。
     let centers_owned: Vec<Center>;
-    let mut centers_is_sorted = true;
-    let mut centers_strict_end = true;
-    {
-        let mut i = 1;
-        while i < centers.len() {
-            let prev = centers[i - 1].end_index;
-            let curr = centers[i].end_index;
-            if prev > curr {
-                centers_is_sorted = false;
-                centers_strict_end = false;
-                break;
-            }
-            if prev == curr {
-                centers_strict_end = false;
-            }
-            i += 1;
-        }
-    }
+    let (centers_is_sorted, mut centers_strict_end) = centers_order_flags(centers);
     let centers_sorted: &[Center] = if centers_is_sorted {
         centers
     } else {
@@ -1041,20 +1011,11 @@ pub fn extract_signals_with_hist_anchored(
             v.sort_by_key(|c| c.end_index);
             v
         };
-        centers_strict_end = true;
-        let mut i = 1;
-        while i < centers_owned.len() {
-            if centers_owned[i - 1].end_index == centers_owned[i].end_index {
-                centers_strict_end = false;
-                break;
-            }
-            i += 1;
-        }
+        centers_strict_end = centers_order_flags(&centers_owned).1;
         &centers_owned
     };
 
-    // ★局部趋势门（Q1/Q8 裁决，task #143）+ Q4 盘整门（#898 lift==0）。
-    // strict_end 时 pos==c_idx，直接按 c_idx 缓存逐点查 blocks，省去 O(C) 三向量分配。
+    // ★局部趋势门（Q1/Q8）+ Q4 盘整门（#898 lift==0）。strict_end 时按 c_idx 缓存逐点查 blocks。
     let blocks = decompose(centers_sorted);
     let any_trend = blocks.iter().any(|b| b.kind == MoveKind::Trend);
     let any_consol = blocks
@@ -1075,33 +1036,14 @@ pub fn extract_signals_with_hist_anchored(
     };
 
     // 锚资格平行数组（与 `sorted` 等长）：若 anchor_dirs 已等于结构方向锚，直接借用零分配。
-    let anchors_self_owned: Vec<Option<Direction>>;
-    let (anchors, anchors_self): (&[Option<Direction>], &[Option<Direction>]) = match anchors_in {
-        Some(a) if !any_trend && !any_consol => (a, &[]),
-        Some(a) => {
-            let mut matches_self = a.len() == sorted.len();
-            if matches_self {
-                let mut i = 0;
-                while i < a.len() {
-                    if a[i] != Some(sorted[i].direction) {
-                        matches_self = false;
-                        break;
-                    }
-                    i += 1;
-                }
-            }
-            if matches_self {
-                (a, a)
-            } else {
-                anchors_self_owned = sorted.iter().map(|s| Some(s.direction)).collect();
-                (a, &anchors_self_owned)
-            }
-        }
-        None => {
-            anchors_self_owned = sorted.iter().map(|s| Some(s.direction)).collect();
-            (&anchors_self_owned, &anchors_self_owned)
-        }
-    };
+    let mut anchors_self_owned = Vec::new();
+    let (anchors, anchors_self) = resolve_anchors_self(
+        sorted,
+        anchors_in,
+        any_trend,
+        any_consol,
+        &mut anchors_self_owned,
+    );
     debug_assert_eq!(
         anchors.len(),
         sorted.len(),
@@ -1114,8 +1056,7 @@ pub fn extract_signals_with_hist_anchored(
 
     let mut points = Vec::new();
 
-    // ★首匹配下标表（热点① bit-exact 修复，#93）：当 centers_sorted.end_index 严格递增时三元组
-    // 必唯一 ⟹ pos==c_idx，无需分配/哈希 HashMap；仅存在重复 end_index 时建表保首匹配语义。
+    // ★首匹配下标表（热点① bit-exact 修复，#93）：严格递增时三元组必唯一 ⟹ pos==c_idx，免建 HashMap。
     let mut first_match_idx: Option<std::collections::HashMap<(usize, Tick, Tick), usize>> = None;
     if any_trend && !centers_strict_end {
         let mut map = std::collections::HashMap::with_capacity(centers_sorted.len());
@@ -1124,8 +1065,7 @@ pub fn extract_signals_with_hist_anchored(
         }
         first_match_idx = Some(map);
     }
-
-    // ★A 段单槽缓存（sorted/centers_sorted 升序 ⟹ c_idx 单调不降 ⟹ 单槽缓存等价 HashMap，零分配）。
+    // ★A 段单槽缓存（sorted/centers_sorted 升序 ⟹ c_idx 单调不降 ⟹ 等价 HashMap，零分配）。
     let mut a_seg_cache: Option<(usize, Option<((usize, usize), (Tick, Tick))>)> = None;
     let mut pan_divs: Vec<PanDivCert> = Vec::new();
     let mut center_cursor = 0usize;
@@ -1329,86 +1269,27 @@ pub fn extract_first_third_resume(
 
     // 逐段判定核（advance 与 tail 共享）：pointwise 解析门/类别后调 [`judge_segment`]。
     let mut a_seg_cache: Option<(usize, Option<((usize, usize), (Tick, Tick))>)> = None;
-    let judge_range =
-        |from: usize,
-         to: usize,
-         pts: &mut Vec<BspPoint>,
-         pans: &mut Vec<PanDivCert>,
-         grades: &mut Vec<FirstClassGradeRecord>,
-         a_cache: &mut Option<(usize, Option<((usize, usize), (Tick, Tick))>)>| {
-            if from >= to {
-                return;
-            }
-            let mut center_cursor =
-                centers.partition_point(|c| c.end_index <= segments[from].start_index);
-            let mut prev_c_idx = if from > 0 {
-                nearest_confirmed_center_idx(centers, segments[from - 1].start_index)
-            } else {
-                None
-            };
-            let mut cached_gate: Option<(usize, Option<(usize, Direction)>, bool)> = None;
-            for i in from..to {
-                let seg = &segments[i];
-                while center_cursor < centers.len()
-                    && centers[center_cursor].end_index <= seg.start_index
-                {
-                    center_cursor += 1;
-                }
-                let c_opt = center_cursor.checked_sub(1);
-                let prev_for_third = prev_c_idx;
-                prev_c_idx = c_opt;
-                let Some(c_idx) = c_opt else {
-                    continue;
-                };
-                let (gate_dir, kind_consol) = match cached_gate {
-                    Some((cached_idx, g, k)) if cached_idx == c_idx => (g, k),
-                    _ => {
-                        // pos==c_idx（end_index 严格递增 ⟹ 三元组唯一）；门 = pointwise ownership 方向。
-                        let g = if any_trend {
-                            center_own_dir_at(blocks, c_idx).map(|d| (c_idx, d))
-                        } else {
-                            None
-                        };
-                        // #898：本级盘背只认本级别盘整块（lift==0）。
-                        let k = any_consol
-                            && center_block_kind_at(blocks, c_idx) == Some(MoveKind::Consolidation)
-                            && center_block_lift_at(blocks, c_idx) == Some(0);
-                        cached_gate = Some((c_idx, g, k));
-                        (g, k)
-                    }
-                };
-                judge_segment(
-                    i,
-                    seg,
-                    c_idx,
-                    prev_for_third,
-                    gate_dir,
-                    kind_consol,
-                    segments,
-                    anchors,
-                    &anchors_self,
-                    centers,
-                    a_cache,
-                    hist,
-                    dif,
-                    closes_tick,
-                    close_src,
-                    gauge,
-                    strokes,
-                    Some(level),
-                    departure_ends,
-                    pts,
-                    pans,
-                    grades,
-                );
-            }
-        };
 
     // 推进：新晋 confirmed 的段 [cached_count..stable_seg) 一次性判入缓存（一生一算，push 序）。
     if *cached_count < stable_seg {
-        judge_range(
+        judge_range_resume(
             *cached_count,
             stable_seg,
+            centers,
+            segments,
+            anchors,
+            &anchors_self,
+            blocks,
+            any_trend,
+            any_consol,
+            hist,
+            dif,
+            closes_tick,
+            close_src,
+            gauge,
+            strokes,
+            level,
+            departure_ends,
             cached_pts,
             cached_pans,
             cached_grades,
@@ -1422,9 +1303,24 @@ pub fn extract_first_third_resume(
     let mut pan_divs = cached_pans.clone();
     let mut grades = cached_grades.clone(); // #885：分级记录同口径合并。
     let mut tail_a_cache: Option<(usize, Option<((usize, usize), (Tick, Tick))>)> = None;
-    judge_range(
+    judge_range_resume(
         stable_seg,
         segments.len(),
+        centers,
+        segments,
+        anchors,
+        &anchors_self,
+        blocks,
+        any_trend,
+        any_consol,
+        hist,
+        dif,
+        closes_tick,
+        close_src,
+        gauge,
+        strokes,
+        level,
+        departure_ends,
         &mut points,
         &mut pan_divs,
         &mut grades,
@@ -5799,5 +5695,161 @@ mod tests {
         );
         assert_eq!(f.s_mapped, 2, "两个 broke 段均配对 A 并映射到 closes");
         assert_eq!(f.s_diverge, 0, "C 段急涨强于 A ⟹ 无背驰");
+    }
+}
+
+fn segments_are_sorted(segments: &[Segment]) -> bool {
+    let mut i = 1;
+    while i < segments.len() {
+        if segments[i - 1].start_index > segments[i].start_index {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+fn centers_order_flags(centers: &[Center]) -> (bool, bool) {
+    let mut strict_end = true;
+    let mut i = 1;
+    while i < centers.len() {
+        let prev = centers[i - 1].end_index;
+        let curr = centers[i].end_index;
+        if prev > curr {
+            return (false, false);
+        }
+        if prev == curr {
+            strict_end = false;
+        }
+        i += 1;
+    }
+    (true, strict_end)
+}
+
+fn resolve_anchors_self<'a>(
+    sorted: &[Segment],
+    anchors_in: Option<&'a [Option<Direction>]>,
+    any_trend: bool,
+    any_consol: bool,
+    owned: &'a mut Vec<Option<Direction>>,
+) -> (&'a [Option<Direction>], &'a [Option<Direction>]) {
+    match anchors_in {
+        Some(a) if !any_trend && !any_consol => (a, &[]),
+        Some(a) => {
+            let mut matches_self = a.len() == sorted.len();
+            if matches_self {
+                let mut i = 0;
+                while i < a.len() {
+                    if a[i] != Some(sorted[i].direction) {
+                        matches_self = false;
+                        break;
+                    }
+                    i += 1;
+                }
+            }
+            if matches_self {
+                (a, a)
+            } else {
+                owned.reserve(sorted.len());
+                for s in sorted {
+                    owned.push(Some(s.direction));
+                }
+                (a, owned.as_slice())
+            }
+        }
+        None => {
+            owned.reserve(sorted.len());
+            for s in sorted {
+                owned.push(Some(s.direction));
+            }
+            (owned.as_slice(), owned.as_slice())
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn judge_range_resume(
+    from: usize,
+    to: usize,
+    centers: &[Center],
+    segments: &[Segment],
+    anchors: &[Option<Direction>],
+    anchors_self: &[Option<Direction>],
+    blocks: &[MoveBlock],
+    any_trend: bool,
+    any_consol: bool,
+    hist: &[f64],
+    dif: &[f64],
+    closes_tick: &[Tick],
+    close_src: &[usize],
+    gauge: DivergenceGauge,
+    strokes: &[Stroke],
+    level: u32,
+    departure_ends: Option<&[usize]>,
+    pts: &mut Vec<BspPoint>,
+    pans: &mut Vec<PanDivCert>,
+    grades: &mut Vec<FirstClassGradeRecord>,
+    a_cache: &mut Option<(usize, Option<((usize, usize), (Tick, Tick))>)>,
+) {
+    if from >= to {
+        return;
+    }
+    let mut center_cursor = centers.partition_point(|c| c.end_index <= segments[from].start_index);
+    let mut prev_c_idx = if from > 0 {
+        nearest_confirmed_center_idx(centers, segments[from - 1].start_index)
+    } else {
+        None
+    };
+    let mut cached_gate: Option<(usize, Option<(usize, Direction)>, bool)> = None;
+    for i in from..to {
+        let seg = &segments[i];
+        while center_cursor < centers.len() && centers[center_cursor].end_index <= seg.start_index {
+            center_cursor += 1;
+        }
+        let c_opt = center_cursor.checked_sub(1);
+        let prev_for_third = prev_c_idx;
+        prev_c_idx = c_opt;
+        let Some(c_idx) = c_opt else {
+            continue;
+        };
+        let (gate_dir, kind_consol) = match cached_gate {
+            Some((cached_idx, g, k)) if cached_idx == c_idx => (g, k),
+            _ => {
+                let g = if any_trend {
+                    center_own_dir_at(blocks, c_idx).map(|d| (c_idx, d))
+                } else {
+                    None
+                };
+                let k = any_consol
+                    && center_block_kind_at(blocks, c_idx) == Some(MoveKind::Consolidation)
+                    && center_block_lift_at(blocks, c_idx) == Some(0);
+                cached_gate = Some((c_idx, g, k));
+                (g, k)
+            }
+        };
+        judge_segment(
+            i,
+            seg,
+            c_idx,
+            prev_for_third,
+            gate_dir,
+            kind_consol,
+            segments,
+            anchors,
+            anchors_self,
+            centers,
+            a_cache,
+            hist,
+            dif,
+            closes_tick,
+            close_src,
+            gauge,
+            strokes,
+            Some(level),
+            departure_ends,
+            pts,
+            pans,
+            grades,
+        );
     }
 }
