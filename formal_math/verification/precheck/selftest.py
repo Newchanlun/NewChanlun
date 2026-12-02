@@ -866,6 +866,20 @@ def _record_assert_script_result(results, name, got):
     results.append((name, False, (125, out_b, detail), "FAULT"))
 
 
+def _probe_result_entry(cname, status, detail):
+    """将组合探针日志中的终态记录规整为结果元组；仅显式 FAIL 记为断言失败，未知终态一律归为协议故障 FAULT。"""
+    detail_s = detail if isinstance(detail, str) else repr(detail)
+    if status == "PASS":
+        return (cname, True, (0, b"", b""), "PASS")
+    if status == "FAIL":
+        return (cname, False, (1, b"", detail_s.encode("utf-8")), "FAIL")
+    if status == "TIMEOUT":
+        return (cname, False, (124, b"", detail_s.encode("utf-8")), "TIMEOUT")
+    if status == "FAULT":
+        return (cname, False, (125, b"", detail_s.encode("utf-8")), "FAULT")
+    return (cname, False, (125, b"", ("未知探针终态 %r: %s" % (status, detail_s)).encode("utf-8")), "FAULT")
+
+
 def apply(files, edits):
     files = dict(files)
     for k, v in edits.items():
@@ -1585,6 +1599,14 @@ try:
         "    sys.stdout.buffer.flush()\\n"
     )
     real_popen = m["subprocess"].Popen
+    spawned_fd = [None]
+    wrote_in = [0]
+    real_os_write = m["os"].write
+    def track_write(fd, buf):
+        n = real_os_write(fd, buf)
+        if fd == spawned_fd[0]:
+            wrote_in[0] += n
+        return n
     def backpressure_popen(argv, **kw):
         p = real_popen([sys.executable, "-I", "-c", stub], **{k: v for k, v in kw.items() if k != "env"})
         if sys.platform == "linux":
@@ -1594,15 +1616,22 @@ try:
                         fcntl.fcntl(s.fileno(), 1031, cap)
                     except OSError:
                         pass
+        spawned_fd[0] = p.stdin.fileno()
         return p
     m["subprocess"].Popen = backpressure_popen
+    m["os"].write = track_write
     count = (cap // 40) * 3 + 64
     oids = [f"{i:040x}".encode() for i in range(count)]
     assert len(oids) * 41 > cap * 3 and len(oids) * 48 > cap * 3
+    backpressure_msg = "cat-file " + bytes.fromhex("e8be93e585a5e58699e585a5e8b685e697b6").decode("utf-8")
     try:
         res = m["objects"](os.fsencode(sys.argv[2]), oids)
     except m["Fault"] as exc:
-        raise AssertionError(f"objects deadlocked or faulted: {exc.args}")
+        if spawned_fd[0] is not None and wrote_in[0] > 0 and exc.args == ("GIT", b"cat-file", backpressure_msg):
+            raise AssertionError(f"objects deadlocked on backpressure pipe: {exc.args}")
+        raise
+    finally:
+        m["os"].write = real_os_write
     assert len(res) == len(oids)
     sys.stdout.write("SELFTEST_PASS\\n")
 except AssertionError as exc:
@@ -3033,6 +3062,61 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         assert signal.getsignal(signal.SIGALRM) == signal.SIG_IGN, "SIGALRM handler mutated on pthread_sigmask EPERM"
                     finally:
                         g["signal"].pthread_sigmask = orig_psig_07
+
+                    # (e) Missing setitimer with pthread_kill available + active caller ITIMER_REAL: getitimer must still be checked and refuse SIGALRM borrow!
+                    import types as _types
+                    orig_sig_mod_07 = g["signal"]
+                    try:
+                        signal.signal(signal.SIGALRM, signal.SIG_IGN)
+                        signal.setitimer(signal.ITIMER_REAL, 5.0, 0.5)
+                        noset_calls = []
+                        def spy_noset_signal(sig, hdl):
+                            if sig == signal.SIGALRM:
+                                noset_calls.append(hdl)
+                            return orig_sig_07(sig, hdl)
+                        ns_noset = _types.SimpleNamespace(**{k: getattr(orig_sig_mod_07, k) for k in dir(orig_sig_mod_07) if k != "setitimer"})
+                        ns_noset.signal = spy_noset_signal
+                        g["signal"] = ns_noset
+                        t_noset = time.monotonic()
+                        err_noset = m["write_bounded_fd"](w_t, b"q" * 8192, idle_timeout=0.3)
+                        assert isinstance(err_noset, OSError) and err_noset.errno == _errno.ETIMEDOUT, f"missing-setitimer active-timer did not return ETIMEDOUT: {err_noset!r}"
+                        assert time.monotonic() - t_noset < 0.2, "missing-setitimer active-timer blocked instead of failing fast"
+                        assert not noset_calls, f"write_bounded_fd replaced SIGALRM handler despite active timer when setitimer absent: {noset_calls!r}"
+                        rem2, int2 = orig_sig_mod_07.getitimer(signal.ITIMER_REAL)
+                        assert rem2 > 0.5 and abs(int2 - 0.5) < 0.01, f"active timer disturbed when setitimer absent: {(rem2, int2)!r}"
+                        orig_sig_mod_07.setitimer(signal.ITIMER_REAL, 0.0, 0.0)
+
+                        # (f) Missing getitimer with pthread_kill available: cannot prove timer idle -> must refuse SIGALRM borrow without calling signal.signal!
+                        noget_calls = []
+                        def spy_noget_signal(sig, hdl):
+                            if sig == signal.SIGALRM:
+                                noget_calls.append(hdl)
+                            return orig_sig_07(sig, hdl)
+                        ns_noget = _types.SimpleNamespace(**{k: getattr(orig_sig_mod_07, k) for k in dir(orig_sig_mod_07) if k != "getitimer"})
+                        ns_noget.signal = spy_noget_signal
+                        g["signal"] = ns_noget
+                        err_noget = m["write_bounded_fd"](w_t, b"q", idle_timeout=0.05)
+                        assert isinstance(err_noget, OSError) and err_noget.errno == _errno.ETIMEDOUT, f"missing-getitimer did not return ETIMEDOUT: {err_noget!r}"
+                        assert not noget_calls, f"write_bounded_fd replaced SIGALRM handler when getitimer absent: {noget_calls!r}"
+
+                        # (g) getitimer raising EPERM with pthread_kill available: must refuse SIGALRM borrow without calling signal.signal!
+                        eperm_get_calls = []
+                        def spy_eperm_get_signal(sig, hdl):
+                            if sig == signal.SIGALRM:
+                                eperm_get_calls.append(hdl)
+                            return orig_sig_07(sig, hdl)
+                        def deny_getitimer(which):
+                            raise PermissionError(_errno.EPERM, "Operation not permitted")
+                        ns_eget = _types.SimpleNamespace(**{k: getattr(orig_sig_mod_07, k) for k in dir(orig_sig_mod_07)})
+                        ns_eget.getitimer = deny_getitimer
+                        ns_eget.signal = spy_eperm_get_signal
+                        g["signal"] = ns_eget
+                        err_eget = m["write_bounded_fd"](w_t, b"q", idle_timeout=0.05)
+                        assert isinstance(err_eget, OSError) and err_eget.errno == _errno.ETIMEDOUT, f"getitimer EPERM did not return ETIMEDOUT: {err_eget!r}"
+                        assert not eperm_get_calls, f"write_bounded_fd replaced SIGALRM handler on getitimer EPERM: {eperm_get_calls!r}"
+                    finally:
+                        g["signal"] = orig_sig_mod_07
+                        signal.setitimer(signal.ITIMER_REAL, 0.0, 0.0)
                 finally:
                     g["signal"].signal = orig_sig_07
                     g["signal"].pthread_sigmask = orig_psig_07
@@ -3821,6 +3905,31 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        raise AssertionError('git() spawned subprocess despite pthread_sigmask EPERM')\\n"
                 "    assert popen_calls[0] == before_pop2, 'Popen was called despite pthread_sigmask EPERM'\\n"
                 "    g['signal'].pthread_sigmask = orig_sigmask\\n"
+                "    def custom_chld_hdl(signum, frame): pass\\n"
+                "    signal.signal(signal.SIGCHLD, custom_chld_hdl)\\n"
+                "    before_pop_chld = popen_calls[0]\\n"
+                "    try:\\n"
+                "        m['git'](None, b'--version')\\n"
+                "    except m['Fault'] as f_chld:\\n"
+                "        assert f_chld.args[0] == 'GIT' and f_chld.args[1] == b'sigchld', f'unexpected custom SIGCHLD fault: {f_chld.args}'\\n"
+                "    else:\\n"
+                "        raise AssertionError('git() spawned subprocess despite custom SIGCHLD handler')\\n"
+                "    assert popen_calls[0] == before_pop_chld, 'Popen was called despite custom SIGCHLD handler'\\n"
+                "    assert signal.getsignal(signal.SIGCHLD) is custom_chld_hdl, 'custom SIGCHLD handler was overwritten'\\n"
+                "    orig_getsig = g['signal'].getsignal\\n"
+                "    g['signal'].getsignal = lambda sig: None if sig == signal.SIGCHLD else orig_getsig(sig)\\n"
+                "    try:\\n"
+                "        before_pop_cchld = popen_calls[0]\\n"
+                "        try:\\n"
+                "            m['git'](None, b'--version')\\n"
+                "        except m['Fault'] as f_cchld:\\n"
+                "            assert f_cchld.args[0] == 'GIT' and f_cchld.args[1] == b'sigchld', f'unexpected C-level SIGCHLD fault: {f_cchld.args}'\\n"
+                "        else:\\n"
+                "            raise AssertionError('git() spawned subprocess despite unknown C-level SIGCHLD handler')\\n"
+                "        assert popen_calls[0] == before_pop_cchld, 'Popen was called despite unknown C-level SIGCHLD handler'\\n"
+                "    finally:\\n"
+                "        g['signal'].getsignal = orig_getsig\\n"
+                "        signal.signal(signal.SIGCHLD, signal.SIG_DFL)\\n"
                 "    def deny_killpg(pgid, sig): raise PermissionError(errno.EPERM, 'Operation not permitted')\\n"
                 "    g['os'].killpg = deny_killpg\\n"
                 "    try:\\n"
@@ -3847,6 +3956,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    g['spawn_process'] = orig_spawn\\n"
                 "    g['subprocess'].Popen = orig_popen\\n"
                 "    g['signal'].pthread_sigmask = orig_sigmask\\n"
+                "    signal.signal(signal.SIGCHLD, signal.SIG_DFL)\\n"
                 "    for p in spawned:\\n"
                 "        try: p.wait(timeout=1.0)\\n"
                 "        except Exception: pass\\n"
@@ -4194,6 +4304,13 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    assert reg_f.read() == b'', 'O_NONBLOCK regular file bypassed timeout guard without interrupt primitive'\\n"
                 "gd_br = m['resolve_git_dir'](os.fsencode(sys.argv[2]))\\n"
                 "want_br = os.fsencode(sys.argv[3])\\n"
+                "orig_spawn_br = g['spawn_process']\\n"
+                "st_br_spawned = [False]\\n"
+                "def track_spawn_br(*a, **kw):\\n"
+                "    p = orig_spawn_br(*a, **kw)\\n"
+                "    st_br_spawned[0] = True\\n"
+                "    return p\\n"
+                "g['spawn_process'] = track_spawn_br\\n"
                 "st_br = m['CatFileStream'](gd_br, m['OBJECT_METADATA'])\\n"
                 "try:\\n"
                 "    try:\\n"
@@ -4201,8 +4318,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        assert want_br in meta_br and meta_br[want_br][0] == b'commit', f'unexpected CatFileStream meta: {meta_br!r}'\\n"
                 "        st_br.close(check_eof=True)\\n"
                 "    except m['Fault'] as f_br:\\n"
-                "        raise AssertionError(f'CatFileStream failed on private O_NONBLOCK pipe: {f_br.args}')\\n"
+                "        _bp_msg = 'cat-file ' + bytes.fromhex('e8be93e585a5e58699e585a5e8b685e697b6').decode('utf-8')\\n"
+                "        if st_br_spawned[0] and f_br.args == ('GIT', b'cat-file', _bp_msg):\\n"
+                "            raise AssertionError(f'CatFileStream failed on private O_NONBLOCK pipe: {f_br.args}')\\n"
+                "        raise\\n"
                 "finally:\\n"
+                "    g['spawn_process'] = orig_spawn_br\\n"
                 "    st_br.close(check_eof=False)\\n"
                 "g['signal'].pthread_kill = orig_pkill\\n"
                 "orig_tstart = threading.Thread.start\\n"
@@ -4323,14 +4444,19 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             raise SystemExit(125)
 """
     probe_ids = ('00a_ref_case_symlink', '00b_ref_lstat_open_err', '00c_old_head_single_hop', '00d_nonstd_head_symlink', '00e_probe_supervisor', '01_git_timeout', '02_cf_query_timeout', '03_cf_stderr_trickle', '04_cf_close_wait', '05_full_stderr_pipe', '06_sigterm_cleanup', '07_blocking_pipe_sigalrm', '08_cli_fault_full_stderr', '09a_sigterm_popen_race', '09b_sigterm_waitpid_lock', '09c_sigterm_timeout_cleanup', '09d_dstate_wait_bound', '10a_nonzero_git_bg', '10b_nonzero_cf_bg', '10c_ok128_bg', '10d_cf_stdin_blk', '11a_pipe_buf_atomic', '11c_pollout_page_slot', '11d_stderr_leading_lf', '12a_prereap_killpg', '12b_repeat_itimer', '12c_nonblock_eagain', '12d_cf_close_flood', '13a_sigchld_echild', '13b_bounded_stdout_hdr', '13c_open_reg_toctou', '13d_no_sigalrm_full_stderr', '13e_setitimer_pkill_fallback', '13g_both_refused', '13f_pack_refs_race', '11b_steady_red_lines')
-    with tempfile.NamedTemporaryFile(prefix="precheck-probe-", suffix=".jsonl", delete=False) as _pf:
-        probe_log = _pf.name
+    probe_log = None
+    probe_script = None
+    probe_done = {}
+    cleanup_confirmed = False
+    cleanup_failed_detail = None
     try:
-        got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink, probe_log, os.path.abspath(__file__)],
-                       py=("-c", case_probe), timeout=180, grace_sec=6.0)
-        probe_done = {}
-        cleanup_confirmed = False
-        cleanup_failed_detail = None
+        with tempfile.NamedTemporaryFile(prefix="precheck-probe-", suffix=".jsonl", delete=False) as _pf:
+            probe_log = _pf.name
+        with tempfile.NamedTemporaryFile(prefix="precheck-probe-", suffix=".py", mode="w", encoding="utf-8", delete=False) as _psf:
+            _psf.write(case_probe)
+            probe_script = _psf.name
+        got_case = run(probe_script, [script, r, repo.linked_wt, green, repo.head_nonstd_symlink, probe_log, os.path.abspath(__file__)],
+                       timeout=180, grace_sec=6.0)
         if os.path.exists(probe_log):
             with open(probe_log, encoding="utf-8", errors="replace") as _rf:
                 for _ln in _rf:
@@ -4338,20 +4464,26 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     if not _ln:
                         continue
                     try:
-                        _kind, _pid, _detail = json.loads(_ln)
+                        _rec = json.loads(_ln)
+                        if not isinstance(_rec, list) or len(_rec) != 3:
+                            raise ValueError("invalid probe log record")
+                        _kind, _pid, _detail = _rec
                     except Exception:
+                        cleanup_failed_detail = cleanup_failed_detail or ("探针日志损坏：%r" % _ln[:120])
                         continue
                     if _kind == "CLEANUP_DONE":
                         cleanup_confirmed = True
                     elif _kind == "CLEANUP_FAILED":
-                        cleanup_failed_detail = _detail
+                        cleanup_failed_detail = _detail if isinstance(_detail, str) else repr(_detail)
                     elif _kind != "START":
                         probe_done[_pid] = (_kind, _detail)
     finally:
-        try:
-            os.unlink(probe_log)
-        except OSError:
-            pass
+        for _tmp_p in (probe_log, probe_script):
+            if _tmp_p:
+                try:
+                    os.unlink(_tmp_p)
+                except OSError:
+                    pass
     if got_case[0] != 0 or not cleanup_confirmed or cleanup_failed_detail is not None:
         detail = (cleanup_failed_detail.encode("utf-8") if cleanup_failed_detail
                   else got_case[2] or ("组合探针运行器异常退出、清理失败或总超时 rc=%d" % got_case[0]).encode("utf-8"))
@@ -4362,14 +4494,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         _cname = "探针:" + _pid
         if _pid in probe_done:
             _st, _dt = probe_done[_pid]
-            if _st == "PASS":
-                results.append((_cname, True, (0, b"", b""), "PASS"))
-            elif _st == "TIMEOUT":
-                results.append((_cname, False, (124, b"", _dt.encode("utf-8")), "TIMEOUT"))
-            elif _st == "FAULT":
-                results.append((_cname, False, (125, b"", _dt.encode("utf-8")), "FAULT"))
-            else:
-                results.append((_cname, False, (1, b"", _dt.encode("utf-8")), "FAIL"))
+            results.append(_probe_result_entry(_cname, _st, _dt))
         else:
             results.append((_cname, False, (125, b"", "子探针未执行".encode("utf-8")), "SKIP"))
     expect_green("R57 精确大小写松散引用 refs/heads/Release 正常放行",
@@ -4564,6 +4689,9 @@ def _classify_results(results):
         if kind == "FAIL":
             failed_names.append(name)
             continue
+        if kind is not None:
+            fault_names.append(name)
+            continue
         rc_val = got[0] if got is not None else None
         if getattr(got, "timed_out", False):
             timeout_names.append(name)
@@ -4630,7 +4758,17 @@ def _verify_mutant_evaluator():
     # 子进程自行退出 124（未触发监督器 TimeoutExpired）必须判 FAULT，即使在允许超时名单里也不得判 KILLED；真实超时才判 TIMEOUT。
     _record_cli_result(rec_fake124, "c1", False, _RunResult(124, b"", b"", timed_out=False))
     _record_cli_result(rec_real_to, "c1", False, _RunResult(124, b"", b"", timed_out=True))
+    # 组合探针未知终态与未知结果类别一律归为 FAULT，仅显式 FAIL 归为断言失败。
+    probe_unk = [_probe_result_entry("探针:c1", "UNKNOWN_STATE", "corrupt")]
+    probe_fail = [_probe_result_entry("探针:c1", "FAIL", "assertion failed")]
+    probe_weird_kind = [("探针:c1", False, (1, b"", b"corrupt"), "WEIRD_KIND")]
     checks = [
+        _classify_results(probe_unk) == ([], [], ["探针:c1"], []),
+        evaluate_mutant_result(("探针:c1",), (), *_classify_results(probe_unk))[0] == "FAULT",
+        _classify_results(probe_fail) == (["探针:c1"], [], [], []),
+        evaluate_mutant_result(("探针:c1",), (), *_classify_results(probe_fail))[0] == "KILLED",
+        _classify_results(probe_weird_kind) == ([], [], ["探针:c1"], []),
+        evaluate_mutant_result(("探针:c1",), (), *_classify_results(probe_weird_kind))[0] == "FAULT",
         sigkill_cls == ([], [], ["c1"], []),
         evaluate_mutant_result(("c1",), (), *sigkill_cls)[0] == "FAULT",
         probe_fault_cls == ([], [], ["探针:13a_sigchld_echild"], []),
@@ -5404,6 +5542,16 @@ MUTANTS = [
      'cur_handler in (signal.SIG_DFL, signal.SIG_IGN) and alrm not in cur_mask and alrm not in pending and not (cur_timer and cur_timer[0] > 0)',
      'cur_handler in (signal.SIG_DFL, signal.SIG_IGN) and alrm not in cur_mask and alrm not in pending',
      ('探针:07_blocking_pipe_sigalrm',),
+     ()),
+    ('R88 _write_bounded 缺少 setitimer 或 getitimer 时伪造空闲定时器仍借用 SIGALRM',
+     '        can_itimer = itimer is not None and hasattr(signal, "setitimer")\n        can_pkill = hasattr(signal, "pthread_kill")\n        if can_itimer or can_pkill:\n            # 仅在调用方未占用 SIGALRM/ITIMER_REAL（无自定义处理器、无活动定时器、未被屏蔽且无待处理信号）时才借用 SIGALRM；\n            # 定时器占用核验独立于能否启表，全部核验为只读且先于任何信号变更，无法确认空闲时拒绝借用。\n            try:\n                cur_handler = signal.getsignal(alrm)\n                if not (itimer is not None and hasattr(signal, "getitimer") and hasattr(signal, "pthread_sigmask") and hasattr(signal, "sigpending")):\n                    sigalrm_free = False\n                else:\n                    cur_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set())\n                    pending = signal.sigpending()\n                    cur_timer = signal.getitimer(itimer)\n',
+     '        can_itimer = itimer is not None and hasattr(signal, "setitimer") and hasattr(signal, "getitimer")\n        can_pkill = hasattr(signal, "pthread_kill")\n        if can_itimer or can_pkill:\n            try:\n                cur_handler = signal.getsignal(alrm)\n                if not (hasattr(signal, "pthread_sigmask") and hasattr(signal, "sigpending")):\n                    sigalrm_free = False\n                else:\n                    cur_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set())\n                    pending = signal.sigpending()\n                    cur_timer = signal.getitimer(itimer) if can_itimer else (0.0, 0.0)\n',
+     ('探针:07_blocking_pipe_sigalrm',),
+     ()),
+    ('R87 spawn_process 存在自定义 SIGCHLD 处理器时仍启动 Git 子进程',
+     '        cur_chld = signal.getsignal(chld)\n        if cur_chld == signal.SIG_IGN:\n            signal.signal(chld, signal.SIG_DFL)\n        elif cur_chld != signal.SIG_DFL:\n            raise Fault("GIT", b"sigchld", "检测到非默认 SIGCHLD 处理器，无法保证子进程归属，拒绝启动 Git 子进程")\n',
+     '        cur_chld = signal.getsignal(chld)\n        if cur_chld == signal.SIG_IGN:\n            signal.signal(chld, signal.SIG_DFL)\n',
+     ('探针:13a_sigchld_echild',),
      ()),
     ('R65 write_bounded_fd 去掉 SIGALRM 定时中断导致阻塞写满挂起',
      '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',

@@ -210,19 +210,19 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
     alrm = getattr(signal, "SIGALRM", None)
     itimer = getattr(signal, "ITIMER_REAL", None)
     if alrm is not None:
-        can_itimer = itimer is not None and hasattr(signal, "setitimer") and hasattr(signal, "getitimer")
+        can_itimer = itimer is not None and hasattr(signal, "setitimer")
         can_pkill = hasattr(signal, "pthread_kill")
         if can_itimer or can_pkill:
             # 仅在调用方未占用 SIGALRM/ITIMER_REAL（无自定义处理器、无活动定时器、未被屏蔽且无待处理信号）时才借用 SIGALRM；
-            # 全部核验为只读且先于任何信号变更，避免部分初始化泄漏或吞掉/延迟调用方告警信号。
+            # 定时器占用核验独立于能否启表，全部核验为只读且先于任何信号变更，无法确认空闲时拒绝借用。
             try:
                 cur_handler = signal.getsignal(alrm)
-                if not (hasattr(signal, "pthread_sigmask") and hasattr(signal, "sigpending")):
+                if not (itimer is not None and hasattr(signal, "getitimer") and hasattr(signal, "pthread_sigmask") and hasattr(signal, "sigpending")):
                     sigalrm_free = False
                 else:
                     cur_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set())
                     pending = signal.sigpending()
-                    cur_timer = signal.getitimer(itimer) if can_itimer else (0.0, 0.0)
+                    cur_timer = signal.getitimer(itimer)
                     if cur_handler in (signal.SIG_DFL, signal.SIG_IGN) and alrm not in cur_mask and alrm not in pending and not (cur_timer and cur_timer[0] > 0):
                         sigalrm_free = True
             except (AttributeError, OSError, ValueError):
@@ -613,12 +613,16 @@ def spawn_process(argv, *, stderr=subprocess.PIPE):
     """在屏蔽取消信号的临界区内启动独立会话子进程并完成登记，先确保 waitid(WNOWAIT)、SIGCHLD 默认处置与 pthread_sigmask 均可用，任一失败立即报 GIT 故障而不启动子进程。"""
     _require_waitid()
     chld = getattr(signal, "SIGCHLD", None)
-    if chld is not None:
-        try:
-            if signal.getsignal(chld) == signal.SIG_IGN:
-                signal.signal(chld, signal.SIG_DFL)
-        except (OSError, ValueError) as e:
-            raise Fault("GIT", b"sigchld", "无法恢复 SIGCHLD 默认处置（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))
+    if chld is None:
+        raise Fault("GIT", b"sigchld", "运行环境缺少 SIGCHLD，无法确认默认处置，拒绝启动 Git 子进程")
+    try:
+        cur_chld = signal.getsignal(chld)
+        if cur_chld == signal.SIG_IGN:
+            signal.signal(chld, signal.SIG_DFL)
+        elif cur_chld != signal.SIG_DFL:
+            raise Fault("GIT", b"sigchld", "检测到非默认 SIGCHLD 处理器，无法保证子进程归属，拒绝启动 Git 子进程")
+    except (OSError, ValueError) as e:
+        raise Fault("GIT", b"sigchld", "无法确认或恢复 SIGCHLD 默认处置（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))
     old_mask = None
     if CANCEL_SIGNALS:
         if not hasattr(signal, "pthread_sigmask"):
