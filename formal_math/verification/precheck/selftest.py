@@ -3234,6 +3234,58 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 _unlink_quiet(res_ub)
                 p_ub.stdout.close()
                 p_ub.stderr.close()
+            # 6d) R94: Failing to install SIGTERM/SIGINT/SIGHUP handler must fail closed with GIT cancel FAULT (rc=2) BEFORE spawning any Git subprocess.
+            res_ins, tok_ins = _make_inner_res(pg_dir, "06_ins")
+            ins_body = (
+                "import errno, os, runpy, signal, sys\\n"
+                "m = runpy.run_path(sys.argv[1])\\n"
+                "g = m['main'].__globals__\\n"
+                "orig_sig = g['signal'].signal\\n"
+                "orig_popen = g['subprocess'].Popen\\n"
+                "orig_open_std = g['open_std_fd']\\n"
+                "popen_n = [0]\\n"
+                "def count_popen(*a, **kw):\\n"
+                "    popen_n[0] += 1\\n"
+                "    return orig_popen(*a, **kw)\\n"
+                "def deny_sigterm(sig, hdl):\\n"
+                "    if sig == signal.SIGTERM and hdl is g['_raise_cancel']:\\n"
+                "        raise PermissionError(errno.EPERM, 'Operation not permitted')\\n"
+                "    return orig_sig(sig, hdl)\\n"
+                "r_io, w_io = os.pipe()\\n"
+                "r_ie, w_ie = os.pipe()\\n"
+                "g['signal'].signal = deny_sigterm\\n"
+                "g['subprocess'].Popen = count_popen\\n"
+                "g['open_std_fd'] = lambda fd: w_io if fd == 1 else (w_ie if fd == 2 else orig_open_std(fd))\\n"
+                "try:\\n"
+                "    rc_ins = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
+                "    os.close(w_io); w_io = None\\n"
+                "    os.close(w_ie); w_ie = None\\n"
+                "    out_ins = os.read(r_io, 4096)\\n"
+                "    err_ins = os.read(r_ie, 4096)\\n"
+                "    assert rc_ins == 2, f'expected rc=2 when SIGTERM handler install fails, got {rc_ins}'\\n"
+                "    assert popen_n[0] == 0, f'Git subprocess launched despite SIGTERM handler install failure: {popen_n[0]}'\\n"
+                "    assert out_ins == b'', f'unexpected stdout when cancel handler install failed: {out_ins!r}'\\n"
+                "    assert b'PRECHECK FAULT GIT cancel ' in err_ins, f'missing GIT cancel FAULT on handler install failure: {err_ins!r}'\\n"
+                "finally:\\n"
+                "    g['signal'].signal = orig_sig\\n"
+                "    g['subprocess'].Popen = orig_popen\\n"
+                "    g['open_std_fd'] = orig_open_std\\n"
+                "    os.close(r_io); os.close(r_ie)\\n"
+                "    if w_io is not None: os.close(w_io)\\n"
+                "    if w_ie is not None: os.close(w_ie)\\n"
+            )
+            p_ins = subprocess.Popen(
+                [sys.executable, "-I", "-c", _wrap_assert_script(ins_body, res_ins, tok_ins), sys.argv[1], sys.argv[2], sys.argv[4]],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            try:
+                _, ins_err = _communicate_inner(p_ins, 3.0, "06_sigterm_install_fail", "06_sigterm_install_fail hung")
+                _verify_assert_res(p_ins.returncode, "06_sigterm_install_fail", res_ins, tok_ins, ins_err)
+            finally:
+                _stop_inner(p_ins)
+                _unlink_quiet(res_ins)
+                p_ins.stdout.close()
+                p_ins.stderr.close()
 
         _run_forked_probe('06_sigterm_cleanup', _probe_fn_06_sigterm_cleanup)
         def _probe_fn_07_blocking_pipe_sigalrm():
@@ -3370,6 +3422,38 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     finally:
                         g["signal"] = orig_sig_mod_07
                         signal.setitimer(signal.ITIMER_REAL, 0.0, 0.0)
+
+                    # (h) R93: SIGALRM firing AFTER kernel write(2) succeeded and BEFORE return/assignment to written MUST NOT misclassify written GREEN line as ETIMEDOUT!
+                    signal.signal(signal.SIGALRM, signal.SIG_IGN)
+                    r_ok, w_ok = os.pipe()
+                    orig_raw_w = g.get("_raw_write_once")
+                    orig_os_w = g["os"].write
+                    try:
+                        def post_write_alrm_raw(fd, buf):
+                            n = orig_raw_w(fd, buf)
+                            if fd == w_ok:
+                                os.kill(os.getpid(), signal.SIGALRM)
+                            return n
+                        def post_write_alrm_os(fd, buf):
+                            n = orig_os_w(fd, buf)
+                            if fd == w_ok:
+                                os.kill(os.getpid(), signal.SIGALRM)
+                            return n
+                        if orig_raw_w is not None:
+                            g["_raw_write_once"] = post_write_alrm_raw
+                        g["os"].write = post_write_alrm_os
+                        green_msg = b"PRECHECK GREEN OK " + want + b" role=proof\\n"
+                        err_pw = m["write_bounded_fd"](w_ok, green_msg, idle_timeout=0.5)
+                        assert err_pw is None, f"SIGALRM after successful write(2) misclassified GREEN as failure (R93): {err_pw!r}"
+                        os.close(w_ok); w_ok = None
+                        assert os.read(r_ok, 4096) == green_msg, "post-write SIGALRM corrupted GREEN payload"
+                    finally:
+                        if orig_raw_w is not None:
+                            g["_raw_write_once"] = orig_raw_w
+                        g["os"].write = orig_os_w
+                        os.close(r_ok)
+                        if w_ok is not None:
+                            os.close(w_ok)
                 finally:
                     g["signal"].signal = orig_sig_07
                     g["signal"].pthread_sigmask = orig_psig_07
@@ -3913,16 +3997,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        while True: os.write(w_fd, b'R' * 4096)\\n"
                 "    except BlockingIOError: pass\\n"
                 "    fcntl.fcntl(w_fd, fcntl.F_SETFL, fl)\\n"
-                "    real_write = g['os'].write\\n"
-                "    WT = g['_WriteTimeout']\\n"
+                "    real_write = g['_raw_write_once']\\n"
                 "    def pre_delivered_write(fd, buf):\\n"
                 "        if fd == w_fd:\\n"
-                "            try:\\n"
-                "                time.sleep(0.15)\\n"
-                "            except WT:\\n"
-                "                pass\\n"
+                "            time.sleep(0.15)\\n"
                 "        return real_write(fd, buf)\\n"
-                "    g['os'].write = pre_delivered_write\\n"
+                "    g['_raw_write_once'] = pre_delivered_write\\n"
                 "    t0 = time.monotonic()\\n"
                 "    err = m['write_bounded_fd'](w_fd, b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
                 "    dt = time.monotonic() - t0\\n"
@@ -4509,7 +4589,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 fcntl.fcntl(r_ti_out, fcntl.F_SETFL, fcntl.fcntl(r_ti_out, fcntl.F_GETFL) & ~os.O_NONBLOCK)
                 got_ti_green = b"".join(got_ti_chunks)[pre_ti:]
                 assert got_ti_green.startswith(b"PRECHECK GREEN OK "), f"missing GREEN line on last-page pipe: {got_ti_green!r}"
-                # (2) Shared-pipe TOCTOU: stdout starts EMPTY (writable), then another writer fills it right before os.write(w_ti_out, ...).
+                # (2) Shared-pipe TOCTOU: stdout starts EMPTY (writable), then another writer fills it right before _raw_write_once(w_ti_out, ...).
+                orig_raw_r73 = g["_raw_write_once"]
                 raced_once = [False]
                 def toctou_fill_write(fd, buf):
                     if fd == w_ti_out and not raced_once[0]:
@@ -4523,10 +4604,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                             except BlockingIOError:
                                 pass
                         fcntl.fcntl(w_ti_out, fcntl.F_SETFL, fl_x)
-                    return orig_write_r73(fd, buf)
-                g["os"].write = toctou_fill_write
-                rc_ti = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
-                g["os"].write = orig_write_r73
+                    return orig_raw_r73(fd, buf)
+                g["_raw_write_once"] = toctou_fill_write
+                try:
+                    rc_ti = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
+                finally:
+                    g["_raw_write_once"] = orig_raw_r73
                 assert rc_ti == 2, f"expected rc=2 OUTPUT fault on shared-pipe TOCTOU when setitimer fails, got rc={rc_ti}"
                 os.close(w_ti_err); w_ti_err = None
                 got_ti_err = os.read(r_ti_err, 4096)
@@ -4726,7 +4809,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             r_st, w_st = os.pipe()
             orig_out_timeout = g["STDOUT_WRITE_TIMEOUT_SEC"]
             orig_check = g["check"]
-            orig_write = g["os"].write
+            orig_raw_w11 = g["_raw_write_once"]
             orig_open_std = g["open_std_fd"]
             try:
                 g["STDOUT_WRITE_TIMEOUT_SEC"] = 0.2
@@ -4738,9 +4821,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 def slow_writable_write(fd, buf):
                     if fd == w_st:
                         time.sleep(0.055)
-                    return orig_write(fd, buf)
+                    return orig_raw_w11(fd, buf)
                 g["check"] = fake_check
-                g["os"].write = slow_writable_write
+                g["_raw_write_once"] = slow_writable_write
                 rc_st = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
                 assert rc_st == 1, f"expected rc=1 for steady reds, got {rc_st}"
                 os.close(w_st)
@@ -4750,7 +4833,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             finally:
                 g["STDOUT_WRITE_TIMEOUT_SEC"] = orig_out_timeout
                 g["check"] = orig_check
-                g["os"].write = orig_write
+                g["_raw_write_once"] = orig_raw_w11
                 g["open_std_fd"] = orig_open_std
                 os.close(r_st)
                 if w_st is not None:
@@ -5837,12 +5920,17 @@ MUTANTS = [
      ('探针:05_full_stderr_pipe',),
      ('探针:05_full_stderr_pipe', '探针:08_cli_fault_full_stderr')),
     ('R64 main 未注册 SIGTERM 清理处理器导致外部取消时残留 Git 进程组',
-     '                if prev != signal.SIG_IGN:\n                    old_handlers[sig] = prev\n                    signal.signal(sig, _raise_cancel)\n',
-     '                pass\n',
+     '                    if prev != signal.SIG_IGN:\n                        old_handlers[sig] = prev\n                        signal.signal(sig, _raise_cancel)\n',
+     '                    pass\n',
+     ('探针:06_sigterm_cleanup',),
+     ()),
+    ('R94 main 吞掉取消信号处理器注册失败仍继续启动 Git 子进程',
+     '                except (OSError, ValueError) as e:\n                    old_handlers.pop(sig, None)\n                    raise Fault("GIT", b"cancel", "无法注册取消信号处理器（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))\n',
+     '                except (OSError, ValueError):\n                    old_handlers.pop(sig, None)\n',
      ('探针:06_sigterm_cleanup',),
      ()),
     ('R90 main 取消处理器安装在 outer try 之前导致初始化阶段 SIGTERM 落成未捕获异常退 1',
-     '    old_handlers = {}\n    reds, fault, head, role, cancelled_sig = set(), None, b"", None, None\n    try:\n        chld = getattr(signal, "SIGCHLD", None)\n        if chld is not None:\n            try:\n                prev_chld = signal.getsignal(chld)\n                if prev_chld == signal.SIG_IGN:\n                    old_handlers[chld] = prev_chld\n                    signal.signal(chld, signal.SIG_DFL)\n            except (OSError, ValueError):\n                old_handlers.pop(chld, None)\n        for sig in CANCEL_SIGNALS:\n            try:\n                prev = signal.getsignal(sig)\n                if prev != signal.SIG_IGN:\n                    old_handlers[sig] = prev\n                    signal.signal(sig, _raise_cancel)\n            except (OSError, ValueError):\n                old_handlers.pop(sig, None)\n        try:\n            args = [os.fsencode(a) for a in argv[1:]]\n            approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)\n',
+     '    old_handlers = {}\n    reds, fault, head, role, cancelled_sig = set(), None, b"", None, None\n    try:\n        try:\n            chld = getattr(signal, "SIGCHLD", None)\n            if chld is not None:\n                try:\n                    prev_chld = signal.getsignal(chld)\n                    if prev_chld == signal.SIG_IGN:\n                        old_handlers[chld] = prev_chld\n                        signal.signal(chld, signal.SIG_DFL)\n                except (OSError, ValueError):\n                    old_handlers.pop(chld, None)\n            for sig in CANCEL_SIGNALS:\n                try:\n                    prev = signal.getsignal(sig)\n                    if prev != signal.SIG_IGN:\n                        old_handlers[sig] = prev\n                        signal.signal(sig, _raise_cancel)\n                except (OSError, ValueError) as e:\n                    old_handlers.pop(sig, None)\n                    raise Fault("GIT", b"cancel", "无法注册取消信号处理器（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))\n            args = [os.fsencode(a) for a in argv[1:]]\n            approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)\n',
      '    old_handlers = {}\n    for sig in CANCEL_SIGNALS:\n        try:\n            prev = signal.getsignal(sig)\n            if prev != signal.SIG_IGN:\n                old_handlers[sig] = prev\n                signal.signal(sig, _raise_cancel)\n        except (OSError, ValueError):\n            old_handlers.pop(sig, None)\n    args = [os.fsencode(a) for a in argv[1:]]\n    approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)\n    reds, fault, head, role, cancelled_sig = set(), None, b"", None, None\n    try:\n        try:\n',
      ('探针:06_sigterm_cleanup',),
      ()),
@@ -5882,8 +5970,13 @@ MUTANTS = [
      ('探针:07_blocking_pipe_sigalrm',),
      ()),
     ('R88 _write_bounded 缺少 setitimer 或 getitimer 时伪造空闲定时器仍借用 SIGALRM',
-     '        can_itimer = itimer is not None and hasattr(signal, "setitimer")\n        can_pkill = hasattr(signal, "pthread_kill")\n        if can_itimer or can_pkill:\n            # 仅在调用方未占用 SIGALRM/ITIMER_REAL（无自定义处理器、无活动定时器、未被屏蔽且无待处理信号）时才借用 SIGALRM；\n            # 定时器占用核验独立于能否启表，全部核验为只读且先于任何信号变更，无法确认空闲时拒绝借用。\n            try:\n                cur_handler = signal.getsignal(alrm)\n                if not (itimer is not None and hasattr(signal, "getitimer") and hasattr(signal, "pthread_sigmask") and hasattr(signal, "sigpending")):\n                    sigalrm_free = False\n                else:\n                    cur_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set())\n                    pending = signal.sigpending()\n                    cur_timer = signal.getitimer(itimer)\n',
-     '        can_itimer = itimer is not None and hasattr(signal, "setitimer") and hasattr(signal, "getitimer")\n        can_pkill = hasattr(signal, "pthread_kill")\n        if can_itimer or can_pkill:\n            try:\n                cur_handler = signal.getsignal(alrm)\n                if not (hasattr(signal, "pthread_sigmask") and hasattr(signal, "sigpending")):\n                    sigalrm_free = False\n                else:\n                    cur_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set())\n                    pending = signal.sigpending()\n                    cur_timer = signal.getitimer(itimer) if can_itimer else (0.0, 0.0)\n',
+     '        can_itimer = itimer is not None and hasattr(signal, "setitimer")\n        can_pkill = hasattr(signal, "pthread_kill")\n        if can_itimer or can_pkill:\n            # 仅在调用方未占用 SIGALRM/ITIMER_REAL（无自定义处理器、无活动定时器、未被屏蔽且无待处理信号）\n            # 且具备单次内核 write(2) 与 siginterrupt 能力时才借用 SIGALRM；\n            # 定时器占用核验独立于能否启表，全部核验为只读且先于任何信号变更，无法确认空闲时拒绝借用。\n            try:\n                cur_handler = signal.getsignal(alrm)\n                if not (_get_libc_write() is not None and hasattr(signal, "siginterrupt") and itimer is not None and hasattr(signal, "getitimer") and hasattr(signal, "pthread_sigmask") and hasattr(signal, "sigpending")):\n                    sigalrm_free = False\n                else:\n                    cur_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set())\n                    pending = signal.sigpending()\n                    cur_timer = signal.getitimer(itimer)\n',
+     '        can_itimer = itimer is not None and hasattr(signal, "setitimer") and hasattr(signal, "getitimer")\n        can_pkill = hasattr(signal, "pthread_kill")\n        if can_itimer or can_pkill:\n            try:\n                cur_handler = signal.getsignal(alrm)\n                if not (_get_libc_write() is not None and hasattr(signal, "siginterrupt") and hasattr(signal, "pthread_sigmask") and hasattr(signal, "sigpending")):\n                    sigalrm_free = False\n                else:\n                    cur_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set())\n                    pending = signal.sigpending()\n                    cur_timer = signal.getitimer(itimer) if can_itimer else (0.0, 0.0)\n',
+     ('探针:07_blocking_pipe_sigalrm',),
+     ()),
+    ('R93 _write_bounded 用抛异常 SIGALRM 处理器导致写出后赋值前收到信号误判超时',
+     '                written = _raw_write_once(fd, chunk)\n            except OSError as e:\n',
+     '                class _MutWT(Exception):\n                    pass\n                signal.signal(alrm, lambda _s, _f: (_ for _ in ()).throw(_MutWT()))\n                try:\n                    written = _raw_write_once(fd, chunk)\n                finally:\n                    signal.signal(alrm, _noop_write_alarm)\n            except _MutWT:\n                if written <= 0:\n                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n            except OSError as e:\n',
      ('探针:07_blocking_pipe_sigalrm',),
      ()),
     ('R87 spawn_process 存在自定义 SIGCHLD 处理器时仍启动 Git 子进程',
@@ -5942,8 +6035,8 @@ MUTANTS = [
      ('探针:11b_steady_red_lines',),
      ()),
     ('R68 write_bounded_fd 以 poll(POLLOUT) 门禁导致管道末页可容绿行时误退 2',
-     '                if can_itimer:\n                    _WRITE_ALARM_ARMED = True\n                    # 先登记 timer_started 再启表，消除启表后与登记前收到 SIGALRM 跳过停表的信号窗口。\n                    timer_started = True\n                    try:\n                        # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n                        any_timer_started = True\n                    except OSError:\n                        timer_started = False\n                        _WRITE_ALARM_ARMED = False\n                        can_itimer = False\n',
-     '                import select as _sel\n                _p = _sel.poll(); _p.register(fd, _sel.POLLOUT)\n                if not _p.poll(max(1, int(rem * 1000))):\n                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n                if can_itimer:\n                    _WRITE_ALARM_ARMED = True\n                    timer_started = True\n                    try:\n                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n                        any_timer_started = True\n                    except OSError:\n                        timer_started = False\n                        _WRITE_ALARM_ARMED = False\n                        can_itimer = False\n',
+     '                if can_itimer:\n                    # 先登记 timer_started 再启表，确保任何异常路径都停表。\n                    timer_started = True\n                    try:\n                        # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n                        any_timer_started = True\n                    except OSError:\n                        timer_started = False\n                        can_itimer = False\n',
+     '                import select as _sel\n                _p = _sel.poll(); _p.register(fd, _sel.POLLOUT)\n                if not _p.poll(max(1, int(rem * 1000))):\n                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n                if can_itimer:\n                    timer_started = True\n                    try:\n                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n                        any_timer_started = True\n                    except OSError:\n                        timer_started = False\n                        can_itimer = False\n',
      ('探针:11c_pollout_page_slot',),
      ()),
     ('R68 forward_stderr 写出半行后 PRECHECK FAULT 未补前置换行导致诊断粘连',
@@ -6037,7 +6130,7 @@ MUTANTS = [
      ('探针:13e_setitimer_pkill_fallback',),
      ()),
     ('R75 跳过 pthread_kill 可用性预检导致 setitimer 与 pthread_kill 同时被拒时满管道挂起',
-     '                    if not pkill_verified:\n                        # 先在未设门控时实测一次 pthread_kill(SIGALRM)，确认运行环境允许该系统调用后再进入阻塞写。\n                        _WRITE_ALARM_ARMED = False\n                        try:\n                            signal.pthread_kill(main_tid, alrm)\n                            time.monotonic()\n                            pkill_verified = True\n                        except OSError:\n                            can_pkill = False\n                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
+     '                    if not pkill_verified:\n                        # 先实测一次 pthread_kill(SIGALRM)，确认运行环境允许该系统调用后再进入阻塞写。\n                        try:\n                            signal.pthread_kill(main_tid, alrm)\n                            time.monotonic()\n                            pkill_verified = True\n                        except OSError:\n                            can_pkill = False\n                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
      '                    pkill_verified = True\n',
      ('探针:13g_both_refused',),
      ('探针:13g_both_refused',)),

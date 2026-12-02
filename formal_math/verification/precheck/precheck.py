@@ -142,26 +142,50 @@ class CancelledBySignal(BaseException):
         self.signum = signum
 
 
-class _WriteTimeout(Exception):
-    """写标准流或子进程管道达到无进展等待上限时，通过 SIGALRM 中断阻塞中的内核 write(2)。"""
-
-
-_WRITE_ALARM_ARMED = False
 _WRITE_ALARM_REPEAT_SEC = 0.02
+_LIBC_WRITE = False
+
+
+def _get_libc_write():
+    """惰性解析带线程局部 errno 的 libc write(2)，避开 os.write 的 PEP 475 自动重试以原子区分成功写出与 EINTR 中断。"""
+    global _LIBC_WRITE
+    if _LIBC_WRITE is False:
+        try:
+            import ctypes
+            fn = ctypes.CDLL(None, use_errno=True).write
+            fn.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_size_t)
+            fn.restype = ctypes.c_ssize_t
+            _LIBC_WRITE = fn
+        except (AttributeError, ImportError, OSError):
+            _LIBC_WRITE = None
+    return _LIBC_WRITE
 
 
 def _raise_cancel(signum, _frame):
     raise CancelledBySignal(signum)
 
 
-def _raise_write_timeout(_signum, _frame):
-    if _WRITE_ALARM_ARMED:
-        raise _WriteTimeout()
+def _noop_write_alarm(_signum, _frame):
+    """空操作 SIGALRM 处理器：仅借 SA_RESTART=0 让阻塞中的内核 write(2) 返回 EINTR，绝不抛异常覆盖已成功写入的字节数。"""
+    return None
+
+
+def _raw_write_once(fd, chunk):
+    """直接执行单次内核 write(2)（不经 PEP 475 重试）：成功返回已写字节数，中断或错误抛出对应 OSError（含 EINTR）。"""
+    import ctypes
+    fn = _get_libc_write()
+    if fn is None:
+        raise OSError(errno.ENOSYS, os.strerror(errno.ENOSYS))
+    ctypes.set_errno(0)
+    n = fn(fd, chunk, len(chunk))
+    if n < 0:
+        err = ctypes.get_errno()
+        raise OSError(err, os.strerror(err))
+    return n
 
 
 def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblock=False):
-    """在不修改共享 fd O_NONBLOCK 标志且不误信 poll(POLLOUT) 的前提下，以周期性 SIGALRM 中断阻塞写、对非阻塞 EAGAIN 退避重试，返回 (已写字节数, None或OSError)；仅预检独占的私有非阻塞管道可走免定时快路径。"""
-    global _WRITE_ALARM_ARMED
+    """在不修改共享 fd O_NONBLOCK 标志且不误信 poll(POLLOUT) 的前提下，以无异常周期性 SIGALRM + 单次内核 write(2) 中断阻塞写、对非阻塞 EAGAIN 退避重试，返回 (已写字节数, None或OSError)；仅预检独占的私有非阻塞管道可走免定时快路径。"""
     if not data:
         return 0, None
     if fd is None:
@@ -213,11 +237,12 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
         can_itimer = itimer is not None and hasattr(signal, "setitimer")
         can_pkill = hasattr(signal, "pthread_kill")
         if can_itimer or can_pkill:
-            # 仅在调用方未占用 SIGALRM/ITIMER_REAL（无自定义处理器、无活动定时器、未被屏蔽且无待处理信号）时才借用 SIGALRM；
+            # 仅在调用方未占用 SIGALRM/ITIMER_REAL（无自定义处理器、无活动定时器、未被屏蔽且无待处理信号）
+            # 且具备单次内核 write(2) 与 siginterrupt 能力时才借用 SIGALRM；
             # 定时器占用核验独立于能否启表，全部核验为只读且先于任何信号变更，无法确认空闲时拒绝借用。
             try:
                 cur_handler = signal.getsignal(alrm)
-                if not (itimer is not None and hasattr(signal, "getitimer") and hasattr(signal, "pthread_sigmask") and hasattr(signal, "sigpending")):
+                if not (_get_libc_write() is not None and hasattr(signal, "siginterrupt") and itimer is not None and hasattr(signal, "getitimer") and hasattr(signal, "pthread_sigmask") and hasattr(signal, "sigpending")):
                     sigalrm_free = False
                 else:
                     cur_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set())
@@ -236,7 +261,8 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
     any_timer_started = False
     try:
         try:
-            prev_handler = signal.signal(alrm, _raise_write_timeout)
+            prev_handler = signal.signal(alrm, _noop_write_alarm)
+            signal.siginterrupt(alrm, True)
         except (AttributeError, OSError, ValueError):
             return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
         while total < len(data):
@@ -253,10 +279,10 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
             retry = False
             timer_started = False
             wd_pair = None
+            chunk = bytes(data[total:total + 4096])
             try:
                 if can_itimer:
-                    _WRITE_ALARM_ARMED = True
-                    # 先登记 timer_started 再启表，消除启表后与登记前收到 SIGALRM 跳过停表的信号窗口。
+                    # 先登记 timer_started 再启表，确保任何异常路径都停表。
                     timer_started = True
                     try:
                         # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。
@@ -264,7 +290,6 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                         any_timer_started = True
                     except OSError:
                         timer_started = False
-                        _WRITE_ALARM_ARMED = False
                         can_itimer = False
                 if not timer_started:
                     if not can_pkill:
@@ -272,8 +297,7 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                     import threading
                     main_tid = threading.get_ident()
                     if not pkill_verified:
-                        # 先在未设门控时实测一次 pthread_kill(SIGALRM)，确认运行环境允许该系统调用后再进入阻塞写。
-                        _WRITE_ALARM_ARMED = False
+                        # 先实测一次 pthread_kill(SIGALRM)，确认运行环境允许该系统调用后再进入阻塞写。
                         try:
                             signal.pthread_kill(main_tid, alrm)
                             time.monotonic()
@@ -293,26 +317,24 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                                 _ev.wait(_WRITE_ALARM_REPEAT_SEC)
 
                     wd = threading.Thread(target=_watch, daemon=True)
-                    # 先登记停止事件与线程句柄再启动，确保任何时刻收到 SIGALRM 都能在 finally 停止并回收看门狗。
+                    # 先登记停止事件与线程句柄再启动，确保任何时刻都能在 finally 停止并回收看门狗。
                     wd_pair = (stop_ev, wd)
-                    _WRITE_ALARM_ARMED = True
                     try:
                         wd.start()
                     except RuntimeError:
                         wd_pair = None
-                        _WRITE_ALARM_ARMED = False
                         return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
-                written = os.write(fd, data[total:total + 4096])
-            except _WriteTimeout:
-                if written <= 0:
-                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                written = _raw_write_once(fd, chunk)
             except OSError as e:
-                if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                if e.errno == errno.EINTR:
+                    if min(lims) - time.monotonic() <= 0:
+                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                    retry = True
+                elif e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
                     retry = True
                 else:
                     return total, e
             finally:
-                _WRITE_ALARM_ARMED = False
                 if timer_started:
                     try:
                         signal.setitimer(itimer, 0.0, 0.0)
@@ -337,14 +359,13 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                 idle_limit = time.monotonic() + idle_timeout
         return total, None
     finally:
-        _WRITE_ALARM_ARMED = False
         if prev_handler is not None:
             if any_timer_started and itimer is not None and hasattr(signal, "setitimer"):
                 try:
                     signal.setitimer(itimer, 0.0, 0.0)
                 except OSError:
                     pass
-            # 在安全处理器仍生效时触发一次求值点，排净停表或看门狗发出的滞后信号后再恢复原处理器。
+            # 在安全空处理器仍生效时触发一次求值点，排净停表或看门狗发出的滞后信号后再恢复原处理器。
             time.monotonic()
             try:
                 signal.signal(alrm, prev_handler)
@@ -1786,24 +1807,25 @@ def main(argv):
     old_handlers = {}
     reds, fault, head, role, cancelled_sig = set(), None, b"", None, None
     try:
-        chld = getattr(signal, "SIGCHLD", None)
-        if chld is not None:
-            try:
-                prev_chld = signal.getsignal(chld)
-                if prev_chld == signal.SIG_IGN:
-                    old_handlers[chld] = prev_chld
-                    signal.signal(chld, signal.SIG_DFL)
-            except (OSError, ValueError):
-                old_handlers.pop(chld, None)
-        for sig in CANCEL_SIGNALS:
-            try:
-                prev = signal.getsignal(sig)
-                if prev != signal.SIG_IGN:
-                    old_handlers[sig] = prev
-                    signal.signal(sig, _raise_cancel)
-            except (OSError, ValueError):
-                old_handlers.pop(sig, None)
         try:
+            chld = getattr(signal, "SIGCHLD", None)
+            if chld is not None:
+                try:
+                    prev_chld = signal.getsignal(chld)
+                    if prev_chld == signal.SIG_IGN:
+                        old_handlers[chld] = prev_chld
+                        signal.signal(chld, signal.SIG_DFL)
+                except (OSError, ValueError):
+                    old_handlers.pop(chld, None)
+            for sig in CANCEL_SIGNALS:
+                try:
+                    prev = signal.getsignal(sig)
+                    if prev != signal.SIG_IGN:
+                        old_handlers[sig] = prev
+                        signal.signal(sig, _raise_cancel)
+                except (OSError, ValueError) as e:
+                    old_handlers.pop(sig, None)
+                    raise Fault("GIT", b"cancel", "无法注册取消信号处理器（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))
             args = [os.fsencode(a) for a in argv[1:]]
             approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)
             if len(args) != 4 or any(not a or a.startswith(b"-") for a in args[:3]) or args[3].startswith(b"-"):
