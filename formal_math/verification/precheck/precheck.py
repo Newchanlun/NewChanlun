@@ -375,37 +375,59 @@ def forward_stderr(data, deadline=None):
 
 
 def kill_process_group(proc):
-    """在屏蔽取消信号的保护下，仅在进程仍在活跃登记、组长未回收且内核 waitid(WNOWAIT) 确认归属仍属本进程时强杀进程组、限时回收并注销，杜绝失权/PID 复用误杀与不可中断 I/O 挂起。"""
+    """在屏蔽取消信号的保护下，仅在进程仍在活跃登记、组长未回收且内核 waitid(WNOWAIT) 确认归属仍属本进程时强杀进程组、限时回收并注销；若 waitid 不可用或返回非 ECHILD 错误则拒绝凭数字 PGID 发信号并报 GIT 清理故障。"""
     old_mask = None
     if CANCEL_SIGNALS:
         try:
             old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
         except (AttributeError, OSError):
             old_mask = None
+    cleanup_err = None
     try:
         if proc in ACTIVE_PROCS and proc.returncode is None:
-            owned = True
-            if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
+            owned = False
+            if not (hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT")):
+                cleanup_err = Fault("GIT", b"waitid", "清理阶段缺少 waitid(WNOWAIT) 能力，拒绝凭数字 PGID 发信号")
+            else:
                 while True:
                     try:
                         os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
+                        owned = True
                         break
                     except InterruptedError:
                         continue
                     except ChildProcessError:
                         owned = False
                         break
-                    except OSError:
-                        # spawn_process 已预验 waitid(WNOWAIT) 可用；运行期非 ECHILD 异常不得当作已失权而遗留活跃进程组。
+                    except OSError as e:
+                        cleanup_err = Fault("GIT", b"waitid", "清理阶段 waitid 核验归属失败（%s），拒绝凭数字 PGID 发信号" % (e.strerror or e))
                         break
             if owned:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
-                except OSError:
+                except ProcessLookupError:
                     try:
                         proc.kill()
-                    except OSError:
+                    except ProcessLookupError:
                         pass
+                    except OSError as e:
+                        if e.errno != errno.ESRCH:
+                            cleanup_err = Fault("GIT", b"git", "清理 Git 进程失败：%s" % (e.strerror or e))
+                except OSError as e:
+                    if e.errno == errno.ESRCH:
+                        try:
+                            proc.kill()
+                        except ProcessLookupError:
+                            pass
+                        except OSError as e2:
+                            if e2.errno != errno.ESRCH:
+                                cleanup_err = Fault("GIT", b"git", "清理 Git 进程失败：%s" % (e2.strerror or e2))
+                    else:
+                        cleanup_err = Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (e.strerror or e))
+                        try:
+                            proc.kill()
+                        except OSError:
+                            pass
                 try:
                     proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)
                 except (OSError, subprocess.TimeoutExpired):
@@ -414,61 +436,61 @@ def kill_process_group(proc):
     finally:
         if old_mask is not None:
             signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+    if cleanup_err is not None:
+        raise cleanup_err
 
 
 def wait_and_cleanup_group(proc, deadline):
-    """先用 WNOWAIT 确认组长已退出并保持 PID 钉死不回收，在组长未回收时清扫进程组，最后回收组长并注销登记；若遇 ECHILD 无法确认真实退出码或 killpg 无权清扫则立即报 GIT 故障。"""
-    if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
-        wait_sleep = 0.002
-        while True:
-            try:
-                info = os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
-            except InterruptedError:
-                continue
-            except ChildProcessError:
-                ACTIVE_PROCS.discard(proc)
-                raise Fault("GIT", b"git", "无法取得 Git 子进程真实退出状态（ECHILD）")
-            except OSError as e:
-                raise Fault("GIT", b"git", "waitid 核验子进程状态失败：%s" % (e.strerror or e))
-            if info is not None:
-                break
-            rem = deadline - time.monotonic()
-            if rem <= 0:
-                raise subprocess.TimeoutExpired(proc.args, GIT_TIMEOUT_SEC)
-            time.sleep(min(wait_sleep, rem))
-            wait_sleep = min(wait_sleep * 2, 0.01)
-        old_mask = None
-        if CANCEL_SIGNALS:
-            try:
-                old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
-            except (AttributeError, OSError):
-                old_mask = None
+    """先用 WNOWAIT 确认组长已退出并保持 PID 钉死不回收，在组长未回收时清扫进程组，最后回收组长并注销登记；若遇 ECHILD、waitid/sigmask 故障或 killpg 无权清扫则立即报 GIT 故障。"""
+    if not (hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT")):
+        raise Fault("GIT", b"waitid", "运行环境缺少 waitid(WNOWAIT) 能力，无法安全清理 Git 进程组")
+    wait_sleep = 0.002
+    while True:
         try:
-            kill_err = None
-            if proc.returncode is None:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                except OSError as e:
-                    if e.errno != errno.ESRCH:
-                        kill_err = e
-                rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)
-            else:
-                rc = proc.returncode
+            info = os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
+        except InterruptedError:
+            continue
+        except ChildProcessError:
             ACTIVE_PROCS.discard(proc)
-            if kill_err is not None:
-                raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))
-            return rc
-        finally:
-            if old_mask is not None:
-                signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
-    rem = deadline - time.monotonic()
-    if rem <= 0:
-        raise subprocess.TimeoutExpired(proc.args, GIT_TIMEOUT_SEC)
-    rc = proc.wait(timeout=rem)
-    ACTIVE_PROCS.discard(proc)
-    return rc
+            raise Fault("GIT", b"git", "无法取得 Git 子进程真实退出状态（ECHILD）")
+        except OSError as e:
+            raise Fault("GIT", b"waitid", "waitid 核验子进程状态失败：%s" % (e.strerror or e))
+        if info is not None:
+            break
+        rem = deadline - time.monotonic()
+        if rem <= 0:
+            raise subprocess.TimeoutExpired(proc.args, GIT_TIMEOUT_SEC)
+        time.sleep(min(wait_sleep, rem))
+        wait_sleep = min(wait_sleep * 2, 0.01)
+    old_mask = None
+    mask_err = None
+    if CANCEL_SIGNALS:
+        try:
+            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
+        except (AttributeError, OSError) as e:
+            mask_err = e
+    try:
+        kill_err = None
+        if proc.returncode is None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            except OSError as e:
+                if e.errno != errno.ESRCH:
+                    kill_err = e
+            rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)
+        else:
+            rc = proc.returncode
+        ACTIVE_PROCS.discard(proc)
+        if mask_err is not None:
+            raise Fault("GIT", b"sigmask", "清理 Git 进程组时无法屏蔽取消信号：%s" % (getattr(mask_err, "strerror", None) or mask_err))
+        if kill_err is not None:
+            raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))
+        return rc
+    finally:
+        if old_mask is not None:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
 
 
 def _communicate_unreaped(proc, data, deadline, *, capture_err=False):
@@ -555,19 +577,26 @@ def _communicate_unreaped(proc, data, deadline, *, capture_err=False):
 
 
 def cleanup_active_procs():
-    """在屏蔽取消信号的保护下清理并回收全部仍登记为活跃的子进程组。"""
+    """在屏蔽取消信号的保护下清理并回收全部仍登记为活跃的子进程组；单项清理故障不中断其余项清理，汇总后上抛首个故障。"""
     old_mask = None
     if CANCEL_SIGNALS:
         try:
             old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
         except (AttributeError, OSError):
             old_mask = None
+    first_err = None
     try:
         for proc in list(ACTIVE_PROCS):
-            kill_process_group(proc)
+            try:
+                kill_process_group(proc)
+            except Fault as f:
+                if first_err is None:
+                    first_err = f
     finally:
         if old_mask is not None:
             signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+    if first_err is not None:
+        raise first_err
 
 
 def _require_waitid():
@@ -583,28 +612,30 @@ def _require_waitid():
 
 
 def spawn_process(argv, *, stderr=subprocess.PIPE):
-    """在屏蔽取消信号的临界区内启动独立会话子进程并完成登记，先确保 waitid(WNOWAIT) 可用且 SIGCHLD 不为 SIG_IGN 以免失权或退出码丢失。"""
+    """在屏蔽取消信号的临界区内启动独立会话子进程并完成登记，先确保 waitid(WNOWAIT)、SIGCHLD 默认处置与 pthread_sigmask 均可用，任一失败立即报 GIT 故障而不启动子进程。"""
     _require_waitid()
     chld = getattr(signal, "SIGCHLD", None)
     if chld is not None:
         try:
             if signal.getsignal(chld) == signal.SIG_IGN:
                 signal.signal(chld, signal.SIG_DFL)
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as e:
+            raise Fault("GIT", b"sigchld", "无法恢复 SIGCHLD 默认处置（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))
     old_mask = None
     if CANCEL_SIGNALS:
+        if not hasattr(signal, "pthread_sigmask"):
+            raise Fault("GIT", b"sigmask", "运行环境缺少 pthread_sigmask，拒绝启动 Git 子进程")
         try:
             old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
-        except (AttributeError, OSError):
-            old_mask = None
+        except OSError as e:
+            raise Fault("GIT", b"sigmask", "运行环境拒绝屏蔽取消信号（%s），拒绝启动 Git 子进程" % (e.strerror or e))
     preexec = (lambda: signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)) if old_mask is not None else None
     try:
         try:
             proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                     stderr=stderr, start_new_session=True, preexec_fn=preexec)
-        except OSError as e:
-            raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror))
+        except (OSError, subprocess.SubprocessError) as e:
+            raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, getattr(e, "strerror", None) or e))
         ACTIVE_PROCS.add(proc)
     finally:
         if old_mask is not None:
@@ -623,8 +654,12 @@ def git(gitdir, *args, ok=(0,), data=b"", capture_err=False):
     except subprocess.TimeoutExpired:
         kill_process_group(proc)
         raise Fault("GIT", args[0], "git 执行超时")
-    except BaseException:
-        kill_process_group(proc)
+    except BaseException as exc:
+        try:
+            kill_process_group(proc)
+        except Fault:
+            if not isinstance(exc, (CancelledBySignal, KeyboardInterrupt, SystemExit)):
+                raise
         raise
     if limited and proc.returncode == 1:
         raise Fault("GIT", args[0], "Git 或 prlimit 退出 1")
@@ -1072,12 +1107,20 @@ def is_tree(mode):
 def objects(repo, oids, sizes=None, *, want_kind=TREE, missing_kind="GIT"):
     """默认仅取 {对象: (类型, 字节数)}；给出已核准的大小时才读取指定类型的正文。"""
     stream = CatFileStream(repo, b"--batch" if sizes is not None else OBJECT_METADATA)
+    in_cancel = False
     try:
         found = stream.query(oids, sizes=sizes, want_kind=want_kind, close_stdin=True, missing_kind=missing_kind)
         stream.close(check_eof=True)
         return found
+    except (CancelledBySignal, KeyboardInterrupt, SystemExit):
+        in_cancel = True
+        raise
     finally:
-        stream.close(check_eof=False)
+        try:
+            stream.close(check_eof=False)
+        except Fault:
+            if not in_cancel:
+                raise
 
 
 class CatFileStream:
@@ -1106,13 +1149,18 @@ class CatFileStream:
                 sel = selectors.DefaultSelector()
                 sel.register(out_fd, selectors.EVENT_READ, "out")
                 sel.register(err_fd, selectors.EVENT_READ, "err")
-            except BaseException:
-                kill_process_group(proc)
-                for stream in (proc.stdin, proc.stdout, proc.stderr):
-                    try:
-                        stream.close()
-                    except OSError:
-                        pass
+            except BaseException as exc:
+                try:
+                    kill_process_group(proc)
+                except Fault:
+                    if not isinstance(exc, (CancelledBySignal, KeyboardInterrupt, SystemExit)):
+                        raise
+                finally:
+                    for stream in (proc.stdin, proc.stdout, proc.stderr):
+                        try:
+                            stream.close()
+                        except OSError:
+                            pass
                 raise
             self.proc, self.buf, self.in_fd, self.out_fd, self.err_fd, self.sel, self.in_nonblock = (
                 proc, bytearray(), in_fd, out_fd, err_fd, sel, in_nonblock
@@ -1216,8 +1264,12 @@ class CatFileStream:
                 except OSError:
                     pass
             return found
-        except BaseException:
-            self.close(check_eof=False)
+        except BaseException as exc:
+            try:
+                self.close(check_eof=False)
+            except Fault:
+                if not isinstance(exc, (CancelledBySignal, KeyboardInterrupt, SystemExit)):
+                    raise
             raise
 
     def close(self, *, check_eof=True):
@@ -1225,6 +1277,7 @@ class CatFileStream:
         sel = self.sel
         if proc is None:
             return
+        in_cancel = False
         try:
             try:
                 proc.stdin.close()
@@ -1277,6 +1330,9 @@ class CatFileStream:
                 self.buf.clear()
                 proc.stdout.close()
                 proc.stderr.close()
+        except (CancelledBySignal, KeyboardInterrupt, SystemExit):
+            in_cancel = True
+            raise
         finally:
             self.sel = None
             if sel is not None:
@@ -1286,7 +1342,11 @@ class CatFileStream:
                     stream.close()
                 except OSError:
                     pass
-            kill_process_group(proc)
+            try:
+                kill_process_group(proc)
+            except Fault:
+                if not in_cancel:
+                    raise
 
 
 def check_commits(repo, oids, *, bad_kind="GIT", reader=None):
@@ -1333,6 +1393,7 @@ def is_ancestor(repo, base, head, *, head_size=None, head_parents=None):
         pending.append(head)
     meta = CatFileStream(repo, OBJECT_METADATA)
     bodies = CatFileStream(repo, b"--batch")
+    in_cancel = False
     try:
         while pending:
             batch = [pending.popleft() for _ in range(min(len(pending), OBJECT_BATCH_COUNT))]
@@ -1351,9 +1412,19 @@ def is_ancestor(repo, base, head, *, head_size=None, head_parents=None):
         meta.close(check_eof=True)
         bodies.close(check_eof=True)
         return False
+    except (CancelledBySignal, KeyboardInterrupt, SystemExit):
+        in_cancel = True
+        raise
     finally:
-        meta.close(check_eof=False)
-        bodies.close(check_eof=False)
+        close_err = None
+        for st in (meta, bodies):
+            try:
+                st.close(check_eof=False)
+            except Fault as f:
+                if close_err is None:
+                    close_err = f
+        if close_err is not None and not in_cancel:
+            raise close_err
 
 
 def batches(items):
@@ -1712,6 +1783,7 @@ def main(argv):
             if len(args) != 4 or any(not a or a.startswith(b"-") for a in args[:3]) or args[3].startswith(b"-"):
                 raise Fault("USAGE", b"-", "用法：[%s] <仓库> <基线> <被审> <分支名>" % FLAG.decode())
             head, role = check(*args, approved, lambda code, obj, msg: reds.add((code, obj, msg)))
+            cleanup_active_procs()
         except Fault as f:
             fault = f.args
         except Exception as e:  # 意外一律归入无法判定，不落成 1
@@ -1738,8 +1810,12 @@ def main(argv):
                 cleanup_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
             except (AttributeError, OSError):
                 cleanup_mask = None
+        cleanup_fault = None
         try:
-            cleanup_active_procs()
+            try:
+                cleanup_active_procs()
+            except Fault as f:
+                cleanup_fault = f
             for sig, prev in old_handlers.items():
                 try:
                     signal.signal(sig, prev)
@@ -1755,6 +1831,11 @@ def main(argv):
                 os.kill(os.getpid(), cancelled_sig)
             elif cleanup_mask is not None:
                 signal.pthread_sigmask(signal.SIG_SETMASK, cleanup_mask)
+        if cleanup_fault is not None and cancelled_sig is None:
+            if fault is None:
+                emit(ERR_FD, b"FAULT", *cleanup_fault.args, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC,
+                     leading_lf=STDERR_NEEDS_LF)
+            return 2
 
 
 if __name__ == "__main__":
