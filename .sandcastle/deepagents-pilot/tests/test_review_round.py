@@ -715,6 +715,63 @@ def test_incomplete_supervisor_cannot_settle_or_bind_receipt(lane, monkeypatch, 
     assert lane.gateway.sent == ["pending"] and _launches(lane) == launches
 
 
+@pytest.mark.parametrize("kind", [
+    "缺 base_sha", "无效 PID", "损坏 JSON", "非对象 JSON", "深层 JSON", "悬空符号链接", "FIFO",
+])
+def test_invalid_supervisor_never_falls_back_to_exited_launcher(lane, monkeypatch, kind):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    slot = review.MODELS[0]
+    assert lane.run_review(target, slot, folder).verdict == "PASS"
+    worker = folder / slot
+    checkout = lane.checkout_root / target.run_id / slot
+    checkout.mkdir()
+    launch = review._read(worker / "launch.json")
+    receipt = worker / "receipt.json"
+    terminal = review._read(receipt)
+    receipt.unlink()
+    supervisor = {key: launch[key] for key in (*review._TARGET_RECEIPT_FIELDS, "launch_id", "model")}
+    supervisor["process_pid"] = 4200
+    path = worker / "supervisor.json"
+    if kind == "缺 base_sha":
+        del supervisor["base_sha"]
+        review._save(path, supervisor)
+    elif kind == "无效 PID":
+        review._save(path, {**supervisor, "process_pid": True})
+    elif kind == "悬空符号链接":
+        path.symlink_to(worker / "不存在")
+    elif kind == "FIFO":
+        os.mkfifo(path, 0o600)
+    else:
+        path.write_text({"损坏 JSON": "{", "非对象 JSON": "[]", "深层 JSON": _deep_json()}[kind])
+    launches = _launches(lane)
+    monkeypatch.setattr(review, "_ps_rows", lambda: [])
+
+    def blocked(*_):
+        pytest.fail("读取 supervisor.json 时阻塞")
+
+    previous = signal.signal(signal.SIGALRM, blocked)
+    signal.setitimer(signal.ITIMER_REAL, 10)
+    try:
+        assert review._recorded_supervisor_pids(worker, target, launch) == (None, None)
+        with pytest.raises(EffectPending, match="监督进程未见终态"):
+            lane.review_pr(1810)
+        assert not receipt.exists() and not (folder / "outcome.json").exists()
+        assert lane.gateway.sent == ["pending"] and _launches(lane) == launches
+
+        # 即使收到可绑定且容器已关闭的回执，监督状态尚未确认也不能回收 checkout。
+        assert terminal["container_closed"] is True
+        review._save(receipt, terminal)
+        assert not lane.cleanup_checkout(target, slot, folder) and checkout.is_dir()
+        if kind != "无效 PID":
+            # 缺 launch 时不能用 process.json 遮蔽坏的监督记录。
+            (worker / "launch.json").unlink()
+            assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is None
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
 @pytest.mark.parametrize("field", ["launch_id", "model", "run_id", "pr_number", "head_sha",
                                    "base_sha", "merge_base_sha", "controller_code_head"])
 def test_exited_worker_retains_evidence_when_dispatch_identity_conflicts(lane, monkeypatch, field):
@@ -1219,6 +1276,31 @@ def test_resume_waits_for_distinct_node_supervisor_after_launcher_exits(lane, mo
     assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
     assert lane.gateway.sent == ["pending", "error"] and checkout.is_dir()
     assert sorted(_launches(lane)) == sorted(review.MODELS)
+
+
+@pytest.mark.parametrize("slot", [review.MODELS[0], _VERIFIER])
+@pytest.mark.parametrize("supervisor_valid", [True, False])
+@pytest.mark.parametrize("receipt_body", ['{"status":"running"}', "{"])
+def test_unfinished_checks_recorded_node_pid_when_receipt_is_not_terminal(
+        lane, monkeypatch, slot, supervisor_valid, receipt_body):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / slot
+    launch = {"launch_id": "本次派发", "model": review._slot_model(slot)}
+    review._save(worker / "launch.json", launch)
+    review._save(worker / "process.json", {"pid": 4100, "launch_id": launch["launch_id"]})
+    supervisor = {**launch, **{key: getattr(target, key) for key in review._TARGET_RECEIPT_FIELDS}}
+    if not supervisor_valid:
+        del supervisor["base_sha"]
+    review._save(worker / "supervisor.json", {**supervisor, "process_pid": 4200})
+    (worker / "receipt.json").write_text(receipt_body)
+    rows = [(4200, 4100, "S", "node")] if supervisor_valid else []
+    monkeypatch.setattr(review, "_ps_rows", lambda: rows)
+
+    assert lane._dispatched_unfinished(folder, target=target) == [slot]
+    if supervisor_valid:
+        rows[0] = (4200, 4100, "Z", "node")
+        assert lane._dispatched_unfinished(folder, target=target) == []
 
 
 @pytest.mark.parametrize("fault", [

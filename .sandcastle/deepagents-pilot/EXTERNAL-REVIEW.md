@@ -56,7 +56,7 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节` 和 `原本就有`。没有重要发现则直接 `PASS`；有则合并去重，交给 `grok-4.7` 核实，至少一条成立才 `BLOCK`。裁决要求各工蜂的 `container_id`、`session_id` 分别存在且互不相同。容器 ID 比较忽略大小写；一个 ID 是另一个 ID 的前缀时，按同一容器处理。发现者或核实器违反独立性要求时，整轮记 `FAILED` 并发布 `error`。只有未派核实器的双 PASS 才可沿用。沿用前从原回执重算双 PASS，复核容器和 session 的独立性，并核对原始证据与 `worker_digests` 一致。策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
 
-控制器按 `domain.MODEL_FAMILY` 比较配置中请求派发的 `grok-4.7` 与两位 `MODELS` 发现者的模型家族。`external-review-worker.mts` 回执不记录代理的实际路由。本机 CLIProxyLocal 的上游路由映射属宿主受信边界，由部署验收和独立路由预检核实。
+和两位 `MODELS` 发现者使用同一口径：控制器按 `domain.MODEL_FAMILY` 静态校验配置中请求派发的 `grok-4.7` 与两位发现者异家族。`external-review-worker.mts` 回执不记录代理的实际路由，当前 `review_preflight.py` 只探测两位发现者，尚未覆盖核实器。CLIProxyLocal 的上游路由映射属宿主受信边界，由部署负责人在启用前核实。核实器自动路由预检与代理封签回执留待后续切片（见 [#2280](https://github.com/Newchanlun/NewChanlun/pull/2280)）。
 
 发现者和核实器共用 #1968 的 `reads_candidate_patch`。工蜂须成功执行指向冻结候选的只读 `git diff` 或 `git show`，且日志中须有真实补丁行。取证门拦截零调用编造与外部 diff 或 textconv 伪造，不从自然语言发现静态判断单条发现涉及的文件是否已读。执行层的专用补丁读取工具见 #1971。核实器在独立只读容器和冻结 checkout 内，按提示词先读全量 diff，再逐条核对源码，遇截断按文件补读。宿主在只载入冻结 head 常规 `.gitattributes` 的干净临时工作树中取对照补丁，不改源仓，兼容 Git 2.39.5。源仓对象库路径按 Git 的 C 风格加引号，路径里的冒号不会被当成目录分隔符。
 
@@ -65,6 +65,8 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 发现者和核实器共用派发判据。槽位中有 `launch.json`、`process.json`、`receipt.json`、`events.jsonl`、`session.jsonl`、`supervisor.json`、`supervisor.lock` 或 `supervisor.log`，即视为已派发。悬空符号链接也算痕迹，不算有效证据。已派发的槽位只收养，不重新准备 checkout、写 launch 或启动监督。若缺少 `launch.json`，先收养至终态，再把该工蜂记为 `FAILED`，原回执保留。核实器已派发时，续跑也不补派发现者。
 
 FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍在运行时，控制器继续等，不汇总、不发 `error`。确认进程退出后，若回执路径不存在，控制器补记失败；若路径存在但回执无效，则保留现场，由工蜂校验拒绝。
+
+卷和容器回收（`reap_review_volumes`）与 checkout 回收共用已绑定 PID 和身份核验；监督 PID 存活、身份冲突或监督状态不明时，保留容器与卷。
 
 `outcome.json` 的 `worker_digests` 绑定校验实际读取的 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 原始字节 SHA-256；校验与摘要读取只接受常规文件，并使用 `O_NOFOLLOW | O_NONBLOCK`。正常续跑时，当前策略合同不符则记 `STALE`，不派发新审，也不续发未发送的终态。续发、`STALE` 恢复和跨部署迁移均独立扫描 `status-{success,failure,error}` 三种终态 journal。只有一条为 `pending` 或 `done` 时，控制器只读认领，不覆盖远端状态。有多条发送记录、缺少对应的 `outcome.json`，或分级裁决与 journal 冲突时，转人工对账。
 
@@ -80,7 +82,7 @@ FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍
 
 部署 owner 须完成当前 head 的真实验收：
 
-- 通过独立路由预检 `review_preflight.py` 核实本机 CLIProxyLocal 将 `grok-4.7` 请求实际送到与两位发现者均不同的上游家族（见 [#2280](https://github.com/Newchanlun/NewChanlun/pull/2280)）。
+- 核对本机 CLIProxyLocal 配置与受控验收期间的上游路由日志，确认 `grok-4.7` 请求实际送到与两位 `MODELS` 发现者均不同的上游家族。
 - 实际运行两位发现者，用有重要发现的受控 PR 验证 `grok-4.7` 的条件派发。确认各工蜂的 session 互异，并保存事件与 `turn.completed`。
 - 实际容器镜像 Id、挂载、env 符合合同；源码和 Git 写入拒绝，非秘密宿主 canary 读取和宿主状态目录写入拒绝。
 - 一个非执行器拥有的 PR 走通双 PASS、同 head 的 App success 和读回。
@@ -154,9 +156,9 @@ HOST 切换步骤：
 
 等待、最终校验和 checkout 回收都核对回执与冻结目标的六个字段：`run_id`、`pr_number`、`head_sha`、`base_sha`、`merge_base_sha`、`controller_code_head`。终态回执须是属主和权限符合要求的常规 JSON 对象，`status` 为 `completed`、`failed` 或 `cancelled`，`launch_id` 为非空字符串，且 `model` 对应该槽位。最终校验还要求 `launch.json` 的 `launch_id` 和 `model` 都是非空字符串，并与回执一致。
 
-等待或回收 checkout 时，优先用 `launch.json` 绑定终态回执。若 `launch.json` 中非空的派发身份与回执冲突，控制器拒绝回执。派发身份字段缺失或无效时（例如内容为 `{}`），控制器改用 `process.json` 的非空 `launch_id` 或 `supervisor.json`。要用 `supervisor.json`，其 `launch_id` 必须匹配回执，`model` 必须匹配槽位，且以下六个冻结目标字段必须全部匹配：`run_id`、`pr_number`、`head_sha`、`base_sha`、`merge_base_sha`、`controller_code_head`。没有记录能绑定派发且未见活动监督时，控制器可用原回执结束等待，但不凭该回执回收 checkout。缺少有效的 `launch.json` 仍记 `FAILED`，原回执保留。
+等待或回收 checkout 时，优先用 `launch.json` 绑定终态回执。若 `launch.json` 中非空的派发身份与回执冲突，控制器拒绝回执。派发身份字段缺失或无效时（例如内容为 `{}`），控制器改用 `process.json` 的非空 `launch_id` 或 `supervisor.json`。此时若存在 `supervisor.json`，它必须可读，`launch_id` 必须匹配回执，`model` 必须匹配槽位，且上述六个冻结目标字段必须全部匹配；否则拒绝回执。没有记录能绑定派发且未见活动监督时，控制器可用原回执结束等待，但不凭该回执回收 checkout。缺少有效的 `launch.json` 仍记 `FAILED`，原回执保留。
 
-控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中的 Node 监督进程 PID。两者可以不同；Node PID 也须绑定同一槽位和全部六个冻结目标字段。没有有效终态回执时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。身份冲突或无法确认退出时，转人工对账，不补记回执、不发布 `error`。
+控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中的 Node 监督进程 PID，两者可以不同。存在 `supervisor.json` 时，记录必须可读，Node PID 必须为正整数并绑定派发、槽位和全部六个冻结目标字段；不满足就不能仅凭启动器 PID 确认退出。没有有效终态回执时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。身份冲突或无法确认退出时，转人工对账，不补记回执、不发布 `error`。
 
 确认退出且 `receipt.json` 不存在时，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。补记回执保存冻结目标、槽位 `model` 及已核对的 `launch_id`，下次续跑可识别该终态，即使原 PID 已被复用。回执或审阅日志的 JSON 嵌套过深时，控制器按无效证据处理。确认监督退出后，保留坏回执，整轮记 `FAILED` 并发布 `error`。
 

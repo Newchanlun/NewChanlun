@@ -687,6 +687,91 @@ def _dead_launch(lane, run):
     return launch_id, module.REVIEW_VOLUME_PREFIX + launch_id
 
 
+@pytest.mark.parametrize(("scenario", "state"), [
+    ("仅 Node 存活", "live"),
+    ("绑定 PID 均退出", "dead"),
+    ("监督派发身份冲突", "supervisor_identity_conflict"),
+    ("监督缺绑定字段", "supervisor_identity_conflict"),
+    ("监督 JSON 损坏", "supervisor_identity_conflict"),
+    ("重复派发登记", "supervisor_identity_conflict"),
+    ("目标缺失", "supervisor_state_unknown"),
+    ("目标 JSON 损坏", "supervisor_state_unknown"),
+    ("目标字段不全", "supervisor_state_unknown"),
+    ("启动器 JSON 损坏且无监督记录", "supervisor_state_unknown"),
+    ("仅登记派发且无绑定 PID", "supervisor_state_unknown"),
+    ("派发 JSON 过深", "unknown_launch"),
+    ("派发 ID 非字符串", "unknown_launch"),
+])
+def test_reaper_requires_bound_supervisor_exit(lane, monkeypatch, vm_trims, scenario, state):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / MODELS[0]
+    launch_id = str(uuid.uuid4())
+    volume = module.REVIEW_VOLUME_PREFIX + launch_id
+    launch = {"launch_id": launch_id, "model": worker.name}
+    launch_path = worker / "launch.json"
+    module._save(launch_path, launch)
+    process = worker / "process.json"
+    module._save(process, {"pid": 4100, "launch_id": launch_id})
+    supervisor_path = worker / "supervisor.json"
+    supervisor = {**launch, **{key: getattr(target, key) for key in module._TARGET_RECEIPT_FIELDS},
+                  "process_pid": 4200}
+    module._save(supervisor_path, supervisor)
+    target_path = folder / "target.json"
+    rows = []
+    if scenario == "仅 Node 存活":
+        rows.append((4200, 4100, "S", "node"))
+    elif scenario == "绑定 PID 均退出":
+        rows.append((4200, 4100, "Z", "node"))
+    elif scenario == "监督派发身份冲突":
+        module._save(supervisor_path, {**supervisor, "launch_id": "另一次派发"})
+    elif scenario == "监督缺绑定字段":
+        del supervisor["base_sha"]
+        module._save(supervisor_path, supervisor)
+    elif scenario == "监督 JSON 损坏":
+        supervisor_path.write_text("{")
+    elif scenario == "重复派发登记":
+        module._save(folder.parent / "重复登记" / worker.name / "launch.json", launch)
+    elif scenario == "目标缺失":
+        target_path.unlink()
+    elif scenario == "目标 JSON 损坏":
+        target_path.write_text("{")
+    elif scenario == "目标字段不全":
+        module._save(target_path, {"run_id": target.run_id})
+    elif scenario == "启动器 JSON 损坏且无监督记录":
+        supervisor_path.unlink()
+        process.write_text("{")
+    elif scenario == "仅登记派发且无绑定 PID":
+        supervisor_path.unlink()
+        process.unlink()
+    elif scenario == "派发 JSON 过深":
+        launch_path.write_text(_deep_json())
+    elif scenario == "派发 ID 非字符串":
+        module._save(launch_path, {**launch, "launch_id": True})
+    monkeypatch.setattr(module, "_ps_rows", lambda: rows)
+    lane.docker = FakeDocker({volume: launch_id}, {"reviewer": (launch_id, volume)})
+
+    entries = lane.reap_review_volumes()
+
+    assert next(e for e in entries if e["action"] == "summary") == {
+        "action": "summary", "reaped_volumes": int(state == "dead"), "live_volumes": int(state == "live"),
+        "retained_volumes": int(state not in ("dead", "live")),
+    }
+    if state == "dead":
+        assert ["rm", "-f", "reviewer"] in lane.docker.calls
+        assert ["volume", "rm", volume] in lane.docker.calls
+        assert not lane.docker.volumes and not lane.docker.containers
+        assert vm_trims == [lane.checkout_root] and entries[-1]["action"] == "vm_trim"
+    else:
+        assert len(lane.docker.calls) == 2  # 只允许列举卷和容器。
+        assert lane.docker.volumes == {volume: launch_id}
+        assert lane.docker.containers == {"reviewer": (launch_id, volume)}
+        assert vm_trims == []
+        if state != "live":
+            assert entries[0] == {"action": "retained", "reason": state, "launch_id": launch_id,
+                                  "volumes": [volume], "containers": ["reviewer"]}
+
+
 def test_reaper_trims_vm_only_after_removing_a_volume(lane, vm_trims):
     """#1986：本轮删掉了卷才 trim，trim 以 checkout_root 为节流根、结果记进 reaper 日志；没删卷不 trim。"""
     dead, name = _dead_launch(lane, "dead-run")

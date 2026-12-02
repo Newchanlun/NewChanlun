@@ -134,8 +134,9 @@ def _sent_terminal_states(folder: Path) -> list[str]:
 
 def _verifier_is_independent() -> bool:
     # 与 MODELS 发现者同口径：MODEL_FAMILY 只校验配置和派发请求的模型家族。
-    # external-review-worker.mts 回执不记录上游路由；启用前由部署验收和独立路由预检
-    # 核实宿主受信的 CLIProxyLocal 映射将 grok-4.7 请求送往与发现者不同的上游家族（#2280）。
+    # external-review-worker.mts 回执不记录上游路由；review_preflight.py 只探测发现者。
+    # CLIProxyLocal 映射属宿主受信边界；启用前由部署负责人核对本机配置与受控验收的上游路由日志，
+    # 确认 grok-4.7 送往与两位发现者不同的上游家族。核实器自动预检与代理封签回执留待后续切片（#2280）。
     family = MODEL_FAMILY.get(VERIFIER_MODEL)
     return family is not None and family not in {MODEL_FAMILY.get(model) for model in MODELS}
 
@@ -466,9 +467,11 @@ def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispat
         if process_lid not in (None, launch_id):
             return None
         bound = process_lid is not None
-        supervisor = _read_worker_record(worker / "supervisor.json")
-        if supervisor is not None:
-            if (_valid_id(supervisor.get("launch_id")) != launch_id
+        supervisor_path = worker / "supervisor.json"
+        if os.path.lexists(supervisor_path):
+            supervisor = _read_worker_record(supervisor_path)
+            if (supervisor is None
+                    or _valid_id(supervisor.get("launch_id")) != launch_id
                     or _valid_id(supervisor.get("model")) != expected_model
                     or not _receipt_matches_target(supervisor, target)):
                 return None
@@ -480,10 +483,14 @@ def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispat
 
 def _recorded_supervisor_pids(worker: Path, target: ReviewTarget,
                               launch: dict | None) -> tuple[tuple[int, ...] | None, dict | None]:
-    """返回已绑定 PID 和补记回执所需的派发身份。PID 为 None 表示身份冲突，空元组表示没有已绑定 PID。"""
+    """返回已绑定 PID 和补记回执所需的派发身份。None 表示身份冲突或监督记录不可信，空元组表示无绑定 PID。"""
     launch = launch or {}
     process = _read_worker_record(worker / "process.json") or {}
-    supervisor = _read_worker_record(worker / "supervisor.json") or {}
+    supervisor_path = worker / "supervisor.json"
+    supervisor_present = os.path.lexists(supervisor_path)
+    supervisor = _read_worker_record(supervisor_path) if supervisor_present else {}
+    if supervisor is None:
+        return None, None
     model = _slot_model(worker.name)
     records = (launch, process, supervisor)
     if any(_valid_id(record.get("model")) not in (None, model)
@@ -499,12 +506,35 @@ def _recorded_supervisor_pids(worker: Path, target: ReviewTarget,
     if type(pid) is int and pid > 0 and process_lid is not None:
         bound_pids.append(pid)
         binding_extra = {"launch_id": process_lid, "model": model}
-    if (type(supervisor_pid) is int and supervisor_pid > 0
-            and supervisor_lid is not None and supervisor.get("model") == model
-            and _receipt_matches_target(supervisor, target)):
+    if supervisor_present:
+        if (type(supervisor_pid) is not int or supervisor_pid <= 0 or supervisor_lid is None
+                or supervisor.get("model") != model or not _receipt_matches_target(supervisor, target)):
+            return None, None
         bound_pids.append(supervisor_pid)
         binding_extra = {"launch_id": supervisor_lid, "model": model}
     return tuple(dict.fromkeys(bound_pids)), binding_extra
+
+
+def _reaper_supervisor_state(worker: Path, launch: dict, live_pids: Collection[int]) -> Literal[
+        "dead", "live", "supervisor_identity_conflict", "supervisor_state_unknown"]:
+    if worker.resolve() != worker.absolute():
+        return "supervisor_state_unknown"
+    target_path = worker.parent / "target.json"
+    if not any(os.path.lexists(path) for path in (target_path, worker / "process.json", worker / "supervisor.json")):
+        return "dead"  # 兼容仅登记 launch.json 的历史记录。
+    target_raw = _read_worker_record(target_path)
+    if target_raw is None:
+        return "supervisor_state_unknown"
+    try:
+        target = ReviewTarget(**target_raw)
+    except TypeError:
+        return "supervisor_state_unknown"
+    pids, _ = _recorded_supervisor_pids(worker, target, launch)
+    if pids is None:
+        return "supervisor_identity_conflict"
+    if any(pid in live_pids for pid in pids):
+        return "live"
+    return "dead" if pids else "supervisor_state_unknown"
 
 
 @contextmanager
@@ -1218,9 +1248,10 @@ class ExternalReview:
     @classmethod
     def _dispatched_unfinished(cls, folder: Path, slots: Sequence[str] | None = None, *,
                                target: ReviewTarget | None = None) -> list[str]:
-        """列出缺回执的工蜂，以及回执未就绪且监督仍在运行的工蜂。"""
+        """列出缺回执的工蜂，以及回执未就绪且监督仍存活或身份无法确认的工蜂。"""
         unfinished = []
         rows = None
+        live_pids: set[int] = set()
         for model in cls._reviewers(folder) if slots is None else slots:
             worker = folder / model
             if not _worker_dispatched(worker):
@@ -1234,8 +1265,13 @@ class ExternalReview:
                 continue
             if rows is None:
                 rows = _ps_rows()
+                live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
             if supervisor_alive(worker, rows):
                 unfinished.append(model)
+            elif target is not None:
+                pids, _ = _recorded_supervisor_pids(worker, target, _read_worker_record(worker / "launch.json"))
+                if pids is None or any(pid in live_pids for pid in pids):
+                    unfinished.append(model)
         return unfinished
 
     def _settled(self, row: dict) -> bool:
@@ -1471,21 +1507,28 @@ class ExternalReview:
         if not owned:
             return []
         rows = _ps_rows()
-        workers: dict[str, Path] = {}
+        live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
+        workers: dict[str, list[tuple[Path, dict]]] = {}
         for path in (self.state_root / "runs").glob("*/*/launch.json"):
-            try:
-                workers[str(_read(path)["launch_id"])] = path.parent
-            except (OSError, ValueError, KeyError, TypeError, IdentityError):
-                continue
+            launch = _read_worker_record(path)
+            if launch is not None and (launch_id := _valid_id(launch.get("launch_id"))) is not None:
+                workers.setdefault(launch_id, []).append((path.parent, launch))
         entries: list[dict[str, Any]] = []
         live_volumes = 0
         for launch_id, items in sorted(owned.items()):
-            worker = workers.get(launch_id)
-            if worker is not None and supervisor_alive(worker, rows):
+            matches = workers.get(launch_id)
+            if matches is None:
+                state = "unknown_launch"
+            elif len(matches) != 1:
+                state = "supervisor_identity_conflict"
+            else:
+                (worker, launch), = matches
+                state = "live" if supervisor_alive(worker, rows) else _reaper_supervisor_state(worker, launch, live_pids)
+            if state == "live":
                 live_volumes += len(items["volumes"])
                 continue
-            if worker is None:
-                entries.append({"action": "retained", "reason": "unknown_launch", "launch_id": launch_id, **items})
+            if state != "dead":
+                entries.append({"action": "retained", "reason": state, "launch_id": launch_id, **items})
                 continue
             for container in items["containers"]:
                 self.docker(["rm", "-f", container])
