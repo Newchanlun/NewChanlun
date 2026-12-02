@@ -13498,10 +13498,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..42d19d8 100644
+index e69de29..d8269ba 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,23488 @@
+@@ -0,0 +1,23521 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14437,20 +14437,37 @@ index e69de29..42d19d8 100644
 +	}
 +}
 +
-+func noteStagingEntryRemoved(root string, stagingRoot *os.Root, beforeMeta rootDirStatMeta, delta int) {
-+	if stagingRoot == nil || delta <= 0 {
-+		return
++// removeStagingEntryWithTracked executes fn while holding per-root qState.mu so that
++// beforeMeta capture, the .staging unlink/rename-out, and qState.noteDeltaLocked(-1)
++// (including q.gen++) are atomic with respect to ensureCountFresh scans. This prevents
++// a concurrent rescan between unlink and accounting from observing the post-delete
++// directory and then having a delayed delta double-subtract the same entry on
++// coarse-mtime filesystems.
++func removeStagingEntryWithTracked(root string, stagingRoot *os.Root, fn func() bool) bool {
++	if stagingRoot == nil || fn == nil {
++		return false
++	}
++	if root == "" {
++		return fn()
 +	}
 +	qState, releaseQ := acquireStagingQuotaState(root)
 +	defer releaseQ()
 +	qState.mu.Lock()
-+	qState.noteDeltaLocked(stagingRoot, beforeMeta, -delta)
++	beforeMeta := statRootHandleMeta(stagingRoot)
++	ok := fn()
++	if ok {
++		qState.noteDeltaLocked(stagingRoot, beforeMeta, -1)
++	}
 +	qState.mu.Unlock()
++	return ok
 +}
 +
 +func removeStagingEntryTracked(root string, stagingRoot *os.Root, name string) error {
 +	if stagingRoot == nil {
 +		return ErrUnavailable
++	}
++	if root == "" {
++		return stagingRoot.Remove(name)
 +	}
 +	qState, releaseQ := acquireStagingQuotaState(root)
 +	defer releaseQ()
@@ -31151,11 +31168,11 @@ index e69de29..42d19d8 100644
 +		if !ok || !isRecoverableStagingKeyTemp(raw) {
 +			return ErrUnavailable
 +		}
-+		beforeRmMeta := statRootHandleMeta(stagingRoot)
-+		if !removeVerifiedFileInSubdirMode(stagingRoot, stagingKeyTempName, fDev, fIno, fHasID, sha256Hex(string(raw)), 1024, true) {
++		if !removeStagingEntryWithTracked(root, stagingRoot, func() bool {
++			return removeVerifiedFileInSubdirMode(stagingRoot, stagingKeyTempName, fDev, fIno, fHasID, sha256Hex(string(raw)), 1024, true)
++		}) {
 +			return ErrUnavailable
 +		}
-+		noteStagingEntryRemoved(root, stagingRoot, beforeRmMeta, 1)
 +		_ = syncPinnedDir(stagingRoot, filepath.Join(root, ".staging"))
 +	} else if !errors.Is(lerr, os.ErrNotExist) {
 +		return ErrUnavailable
@@ -31208,10 +31225,14 @@ index e69de29..42d19d8 100644
 +		_ = removeStagingEntryTracked(root, stagingRoot, stagingKeyTempName)
 +		return ErrUnavailable
 +	}
-+	beforeRenMeta := statRootHandleMeta(stagingRoot)
-+	if renErr := syncRootIndexControlMutation(rootHandle, func() error {
-+		return renameatNoReplacePinned(stagingDirFD, stagingKeyTempName, rootDirFD, ".staging-key")
-+	}); renErr != nil {
++	var renErr error
++	removeStagingEntryWithTracked(root, stagingRoot, func() bool {
++		renErr = syncRootIndexControlMutation(rootHandle, func() error {
++			return renameatNoReplacePinned(stagingDirFD, stagingKeyTempName, rootDirFD, ".staging-key")
++		})
++		return renErr == nil
++	})
++	if renErr != nil {
 +		_ = removeStagingEntryTracked(root, stagingRoot, stagingKeyTempName)
 +		if os.IsExist(renErr) {
 +			if _, ok := readStagingKey(rootHandle); ok {
@@ -31220,7 +31241,6 @@ index e69de29..42d19d8 100644
 +		}
 +		return ErrUnavailable
 +	}
-+	noteStagingEntryRemoved(root, stagingRoot, beforeRenMeta, 1)
 +	if err := syncPinnedDir(rootHandle, root); err != nil {
 +		return err
 +	}
@@ -32030,7 +32050,7 @@ index e69de29..42d19d8 100644
 +		sealPendingDisk.SealedAt >= reviewDisk.Finished
 +}
 +
-+func removeVerifiedEmptyStagingSubdir(stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID bool) bool {
++func removeVerifiedEmptyStagingSubdir(root string, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID bool) bool {
 +	rem, truncR, rerr := readDirCapped(subRoot, 0)
 +	_ = subRoot.Close()
 +	if rerr != nil || truncR || len(rem) != 0 {
@@ -32043,7 +32063,7 @@ index e69de29..42d19d8 100644
 +	if curDev, curIno, okCur := statDevIno(curFI); okCur && hasSubID && (curDev != subDev || curIno != subIno) {
 +		return false
 +	}
-+	return stagingRoot.Remove(name) == nil
++	return removeStagingEntryTracked(root, stagingRoot, name) == nil
 +}
 +
 +func readVerifiedStageSealMarkerFile(subRoot *os.Root) (verifiedLeafChild, string, int64, string, bool) {
@@ -32064,7 +32084,7 @@ index e69de29..42d19d8 100644
 +	return verifiedLeafChild{}, "", 0, "", false
 +}
 +
-+func cleanSignedPartialStageSealDir(stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID bool, children []os.DirEntry) bool {
++func cleanSignedPartialStageSealDir(root string, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID bool, children []os.DirEntry) bool {
 +	names := make(map[string]struct{}, len(children))
 +	for _, ch := range children {
 +		cname := ch.Name()
@@ -32085,7 +32105,7 @@ index e69de29..42d19d8 100644
 +		if !removeVerifiedFileInSubdirMode(subRoot, "producer.json", dev, ino, hasID, sha256Hex(string(raw)), 4096, true) {
 +			return false
 +		}
-+		return removeVerifiedEmptyStagingSubdir(stagingRoot, name, subRoot, subDev, subIno, hasSubID)
++		return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
 +	case 2:
 +		if _, ok1 := names["producer.json"]; !ok1 {
 +			return false
@@ -32105,7 +32125,7 @@ index e69de29..42d19d8 100644
 +			if !removeVerifiedFileInSubdir(subRoot, markerCh.name, markerCh.dev, markerCh.ino, markerCh.hasID, markerCh.sha256, 4096) {
 +				return false
 +			}
-+			return removeVerifiedEmptyStagingSubdir(stagingRoot, name, subRoot, subDev, subIno, hasSubID)
++			return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
 +		}
 +		if _, ok3 := names["seal.sha256"]; ok3 && expectedSealSHA != "" {
 +			sRaw, sDev, sIno, sHasID, okS := readPrivateRegularFileInSubdirAllowEmpty(subRoot, "seal.sha256", 64)
@@ -32118,7 +32138,7 @@ index e69de29..42d19d8 100644
 +			if !removeVerifiedFileInSubdir(subRoot, markerCh.name, markerCh.dev, markerCh.ino, markerCh.hasID, markerCh.sha256, 4096) {
 +				return false
 +			}
-+			return removeVerifiedEmptyStagingSubdir(stagingRoot, name, subRoot, subDev, subIno, hasSubID)
++			return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
 +		}
 +		return false
 +	case 3:
@@ -32151,13 +32171,13 @@ index e69de29..42d19d8 100644
 +		if !removeVerifiedFileInSubdir(subRoot, markerCh.name, markerCh.dev, markerCh.ino, markerCh.hasID, markerCh.sha256, 4096) {
 +			return false
 +		}
-+		return removeVerifiedEmptyStagingSubdir(stagingRoot, name, subRoot, subDev, subIno, hasSubID)
++		return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
 +	default:
 +		return false
 +	}
 +}
 +
-+func cleanOrphanStageSealDir(rootHandle, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool) bool {
++func cleanOrphanStageSealDir(root string, rootHandle, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool) bool {
 +	if !signedOwner {
 +		return false
 +	}
@@ -32169,7 +32189,7 @@ index e69de29..42d19d8 100644
 +		if !signedOwner {
 +			return false
 +		}
-+		return removeVerifiedEmptyStagingSubdir(stagingRoot, name, subRoot, subDev, subIno, hasSubID)
++		return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
 +	}
 +	verified := make(map[string]verifiedLeafChild, len(children))
 +	var markerLaunch string
@@ -32229,7 +32249,7 @@ index e69de29..42d19d8 100644
 +	}
 +	if !strictOK {
 +		if signedOwner {
-+			return cleanSignedPartialStageSealDir(stagingRoot, name, subRoot, subDev, subIno, hasSubID, children)
++			return cleanSignedPartialStageSealDir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID, children)
 +		}
 +		return false
 +	}
@@ -32294,14 +32314,14 @@ index e69de29..42d19d8 100644
 +	if curDev, curIno, okCur := statDevIno(curFI); okCur && hasSubID && (curDev != subDev || curIno != subIno) {
 +		return false
 +	}
-+	return stagingRoot.Remove(name) == nil
++	return removeStagingEntryTracked(root, stagingRoot, name) == nil
 +}
 +
 +func cleanOrphanReclaimDir(stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool) bool {
-+	return cleanOrphanReclaimDirWithHook(stagingRoot, name, subRoot, subDev, subIno, hasSubID, signedOwner, nil)
++	return cleanOrphanReclaimDirWithHook("", stagingRoot, name, subRoot, subDev, subIno, hasSubID, signedOwner, nil)
 +}
 +
-+func cleanOrphanReclaimDirWithHook(stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool, releaseBindings func(owner string) bool) bool {
++func cleanOrphanReclaimDirWithHook(root string, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool, releaseBindings func(owner string) bool) bool {
 +	if !signedOwner {
 +		return false
 +	}
@@ -32319,7 +32339,7 @@ index e69de29..42d19d8 100644
 +		if releaseBindings != nil && !releaseBindings("") {
 +			return false
 +		}
-+		return removeVerifiedEmptyStagingSubdir(stagingRoot, name, subRoot, subDev, subIno, hasSubID)
++		return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
 +	}
 +	if len(children) > 0 {
 +		verified := make(map[string]verifiedLeafChild, len(children))
@@ -32481,7 +32501,7 @@ index e69de29..42d19d8 100644
 +	if curDev, curIno, okCur := statDevIno(curFI); okCur && hasSubID && (curDev != subDev || curIno != subIno) {
 +		return false
 +	}
-+	return stagingRoot.Remove(name) == nil
++	return removeStagingEntryTracked(root, stagingRoot, name) == nil
 +}
 +
 +func releaseQuarantinedBindingsByInode(root, owner, excludeLaunch string, rootDev, rootIno, subDev, subIno uint64, hasSubID, canBlockReviewMu bool) bool {
@@ -32758,7 +32778,6 @@ index e69de29..42d19d8 100644
 +		return 0
 +	}
 +	now := time.Now()
-+	beforeSweepMeta := statRootHandleMeta(stagingRoot)
 +	removed := 0
 +	for _, name := range names {
 +		if isStagingEntryActive(root, name) {
@@ -32781,13 +32800,17 @@ index e69de29..42d19d8 100644
 +			}
 +			ch, ok := verifyStagingRegularFile(stagingRoot, name)
 +			if ok {
-+				if removeVerifiedFileInSubdir(stagingRoot, ch.name, ch.dev, ch.ino, ch.hasID, ch.sha256, maxB) {
++				if removeStagingEntryWithTracked(root, stagingRoot, func() bool {
++					return removeVerifiedFileInSubdir(stagingRoot, ch.name, ch.dev, ch.ino, ch.hasID, ch.sha256, maxB)
++				}) {
 +					removed++
 +				}
 +				continue
 +			}
 +			raw, fDev, fIno, fHasID, okP := readPrivateRegularFileInSubdirAllowEmpty(stagingRoot, name, maxB)
-+			if okP && isTruncatedJSONObjectPrefix(raw) && removeVerifiedFileInSubdirMode(stagingRoot, name, fDev, fIno, fHasID, sha256Hex(string(raw)), maxB, true) {
++			if okP && isTruncatedJSONObjectPrefix(raw) && removeStagingEntryWithTracked(root, stagingRoot, func() bool {
++				return removeVerifiedFileInSubdirMode(stagingRoot, name, fDev, fIno, fHasID, sha256Hex(string(raw)), maxB, true)
++			}) {
 +				removed++
 +			}
 +			continue
@@ -32814,7 +32837,7 @@ index e69de29..42d19d8 100644
 +				continue
 +			}
 +			if len(children) == 0 {
-+				if removeVerifiedEmptyStagingSubdir(stagingRoot, name, subRoot, subDev, subIno, hasSubID) {
++				if removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID) {
 +					removed++
 +				} else {
 +					_ = subRoot.Close()
@@ -32838,7 +32861,7 @@ index e69de29..42d19d8 100644
 +					continue
 +				}
 +			}
-+			if removeVerifiedEmptyStagingSubdir(stagingRoot, name, subRoot, subDev, subIno, hasSubID) {
++			if removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID) {
 +				removed++
 +			}
 +			continue
@@ -32859,7 +32882,7 @@ index e69de29..42d19d8 100644
 +				continue
 +			}
 +			subDev, subIno, hasSubID := statDevIno(subFI)
-+			if cleanOrphanStageSealDir(rootHandle, stagingRoot, name, subRoot, subDev, subIno, hasSubID, true) {
++			if cleanOrphanStageSealDir(root, rootHandle, stagingRoot, name, subRoot, subDev, subIno, hasSubID, true) {
 +				removed++
 +			} else {
 +				_ = subRoot.Close()
@@ -32893,7 +32916,7 @@ index e69de29..42d19d8 100644
 +			releaseHook := func(owner string) bool {
 +				return releaseQuarantinedBindingsByInode(root, owner, excludeLaunch, rootDev, rootIno, subDev, subIno, hasSubID, canBlockReviewMu)
 +			}
-+			if cleanOrphanReclaimDirWithHook(stagingRoot, name, subRoot, subDev, subIno, hasSubID, true, releaseHook) {
++			if cleanOrphanReclaimDirWithHook(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID, true, releaseHook) {
 +				removed++
 +			} else {
 +				_ = subRoot.Close()
@@ -32901,7 +32924,6 @@ index e69de29..42d19d8 100644
 +		}
 +	}
 +	if removed > 0 {
-+		noteStagingEntryRemoved(root, stagingRoot, beforeSweepMeta, removed)
 +		_ = syncPinnedDir(stagingRoot, filepath.Join(root, ".staging"))
 +	}
 +	return removed
@@ -33613,35 +33635,33 @@ index e69de29..42d19d8 100644
 +	defer releaseReclaim()
 +
 +	restoreToRoot := func() {
-+		beforeRestMeta := statRootHandleMeta(stagingRoot)
-+		if idx != nil {
-+			idx.mu.Lock()
-+			var beforeMeta rootDirStatMeta
-+			if bfi, berr := rootDirFD.Stat(); berr == nil {
-+				beforeMeta = statFileInfoRootMeta(bfi)
-+			}
-+			if renameatNoReplacePinned(stagingDirFD, reclaimName, rootDirFD, name) == nil {
-+				idx.addLocked(name)
-+				idx.mutationGen++
-+				if idx.populated && beforeMeta.valid && idx.lastMeta == beforeMeta {
-+					if afi, aerr := rootDirFD.Stat(); aerr == nil {
-+						idx.lastMeta = statFileInfoRootMeta(afi)
-+					} else {
++		removeStagingEntryWithTracked(root, stagingRoot, func() bool {
++			if idx != nil {
++				idx.mu.Lock()
++				var beforeMeta rootDirStatMeta
++				if bfi, berr := rootDirFD.Stat(); berr == nil {
++					beforeMeta = statFileInfoRootMeta(bfi)
++				}
++				if renameatNoReplacePinned(stagingDirFD, reclaimName, rootDirFD, name) == nil {
++					idx.addLocked(name)
++					idx.mutationGen++
++					if idx.populated && beforeMeta.valid && idx.lastMeta == beforeMeta {
++						if afi, aerr := rootDirFD.Stat(); aerr == nil {
++							idx.lastMeta = statFileInfoRootMeta(afi)
++						} else {
++							idx.populated = false
++						}
++					} else if idx.populated {
 +						idx.populated = false
 +					}
-+				} else if idx.populated {
-+					idx.populated = false
++					idx.mu.Unlock()
++					return true
 +				}
 +				idx.mu.Unlock()
-+				noteStagingEntryRemoved(root, stagingRoot, beforeRestMeta, 1)
-+				return
++				return false
 +			}
-+			idx.mu.Unlock()
-+			return
-+		}
-+		if renameatNoReplacePinned(stagingDirFD, reclaimName, rootDirFD, name) == nil {
-+			noteStagingEntryRemoved(root, stagingRoot, beforeRestMeta, 1)
-+		}
++			return renameatNoReplacePinned(stagingDirFD, reclaimName, rootDirFD, name) == nil
++		})
 +	}
 +
 +	// Immediately confirm the directory that landed at .staging/<reclaimName> IS the exact inspected
@@ -34441,41 +34461,49 @@ index e69de29..42d19d8 100644
 +		_ = stageSubRoot.Close()
 +		_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
 +	}
-+	// Narrow O(1) critical section under per-root leaf lock idx.mu: verify fstat metadata matches
-+	// the single-writer index (reloading outside idx.mu only if an external mutation occurred),
-+	// check quota + name absence in O(1), publish via renameatNoReplacePinned, and update idx in O(1)
-+	// with ZERO Readdirnames and ZERO fsyncs inside the lock.
++	// Narrow O(1) critical section under canonical lock order qState.mu -> idx.mu: verify fstat
++	// metadata matches the single-writer index (reloading outside both locks only if an external
++	// mutation occurred), check quota + name absence in O(1), publish via renameatNoReplacePinned,
++	// update idx in O(1), and update qState atomically before unlocking so no concurrent .staging
++	// rescan can double-subtract the published entry.
++	qStatePub, releasePubQ := acquireStagingQuotaState(root)
++	defer releasePubQ()
 +	var pubErr error
-+	var beforePubStageMeta rootDirStatMeta
 +	published := false
 +	for pubTry := 0; pubTry < 4; pubTry++ {
-+		beforePubStageMeta = statRootHandleMeta(stagingRoot)
++		qStatePub.mu.Lock()
++		beforePubStageMeta := statRootHandleMeta(stagingRoot)
 +		idx.mu.Lock()
 +		_, statErrFinal := rootHandle.Lstat(name)
 +		if statErrFinal == nil {
 +			idx.mu.Unlock()
++			qStatePub.mu.Unlock()
 +			cleanupStage()
 +			return openExisting()
 +		}
 +		if !os.IsNotExist(statErrFinal) {
 +			idx.mu.Unlock()
++			qStatePub.mu.Unlock()
 +			cleanupStage()
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
 +		rfi, rstatErr := rootDirFD.Stat()
 +		if rstatErr != nil {
 +			idx.mu.Unlock()
++			qStatePub.mu.Unlock()
 +			cleanupStage()
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
 +		curMeta := statFileInfoRootMeta(rfi)
 +		if !curMeta.valid {
 +			idx.mu.Unlock()
++			qStatePub.mu.Unlock()
 +			cleanupStage()
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
 +		if !idx.populated || idx.lastMeta != curMeta {
 +			idx.mu.Unlock()
++			qStatePub.mu.Unlock()
 +			if _, ferr := idx.ensureFresh(rootHandle); ferr != nil {
 +				cleanupStage()
 +				return nil, nil, false, 0, 0, false, "", ErrUnavailable
@@ -34486,6 +34514,7 @@ index e69de29..42d19d8 100644
 +		if truncated2 || countErr2 != nil || existingCount2 >= capLimit ||
 +			(reviewBucket && pinnedDirFDs.Load() >= int64(effectivePinnedDirFDBudget())) {
 +			idx.mu.Unlock()
++			qStatePub.mu.Unlock()
 +			cleanupStage()
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
@@ -34500,15 +34529,16 @@ index e69de29..42d19d8 100644
 +			}
 +		}
 +		idx.mu.Unlock()
++		if pubErr == nil {
++			qStatePub.noteDeltaLocked(stagingRoot, beforePubStageMeta, -1)
++		}
++		qStatePub.mu.Unlock()
 +		published = true
 +		break
 +	}
 +	if !published {
 +		cleanupStage()
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
-+	}
-+	if pubErr == nil {
-+		noteStagingEntryRemoved(root, stagingRoot, beforePubStageMeta, 1)
 +	}
 +	if pubErr != nil {
 +		removeVerifiedMarkerInSubdir(stageSubRoot, mDev, mIno, hasMID, mSHA)
@@ -36367,12 +36397,15 @@ index e69de29..42d19d8 100644
 +			_ = removeStagingEntryTracked(root, stagingRoot, tmp)
 +			return fail(false, ErrUnavailable)
 +		}
-+		beforeRenMeta := statRootHandleMeta(stagingRoot)
-+		if err := renameatPinned(stagingDirFD, tmp, launchDirFD, "receipt.json"); err != nil {
++		var renErr error
++		removeStagingEntryWithTracked(root, stagingRoot, func() bool {
++			renErr = renameatPinned(stagingDirFD, tmp, launchDirFD, "receipt.json")
++			return renErr == nil
++		})
++		if renErr != nil {
 +			_ = removeStagingEntryTracked(root, stagingRoot, tmp)
-+			return fail(false, err)
++			return fail(false, renErr)
 +		}
-+		noteStagingEntryRemoved(root, stagingRoot, beforeRenMeta, 1)
 +	}
 +	e.lastPersistedSHA = sha256Hex(string(data))
 +	e.markerOnlyInvalidated = false
@@ -36991,10 +37024,10 @@ index e69de29..42d19d8 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..0f239cb 100644
+index e69de29..0579520 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,32992 @@
+@@ -0,0 +1,33202 @@
 +package preflightreceipt
 +
 +import (
@@ -69984,6 +70017,216 @@ index e69de29..0f239cb 100644
 +			if _, statErr := os.Lstat(initSlot); !os.IsNotExist(statErr) {
 +				t.Fatalf("root init slot %s was created during ledger-full reclaim probe: %v", initSlot, statErr)
 +			}
++		}
++	})
++}
++
++func TestR243StagingQuotaAtomicRemoveVsConcurrentRescan(t *testing.T) {
++	t.Run("sweep-unlink-and-rescan-interleaving-never-undercounts-or-exceeds-cap", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r243-staging-sweep-race")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer func() {
++			lease.Close()
++			retireCachedRootLock(root)
++		}()
++		stagingRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer stagingRoot.Close()
++
++		// Fill .staging with maxStagingEntries-1 (511) foreign files so 1 orphan staging file
++		// brings the directory right to the exact 512 hard ceiling.
++		stPath := filepath.Join(root, ".staging")
++		for i := 0; i < maxStagingEntries-1; i++ {
++			if err := os.WriteFile(filepath.Join(stPath, fmt.Sprintf("foreign-%04d", i)), []byte("keep"), 0600); err != nil {
++				t.Fatal(err)
++			}
++		}
++
++		qState, releaseQ := acquireStagingQuotaState(root)
++		defer releaseQ()
++		oldTime := time.Now().Add(-stagingOrphanAge - time.Hour)
++
++		for round := 0; round < 20; round++ {
++			// Create 1 authentic signed staging file (bringing count to exact 512) and age it into an orphan.
++			orphanName, f, rel, err := createStagingFile(lease.dir, stagingRoot, root, "pending")
++			if err != nil {
++				t.Fatalf("round %d createStagingFile(512th): %v", round, err)
++			}
++			_, _ = f.Write([]byte(`{"truncated":`))
++			_ = f.Close()
++			rel()
++			_ = os.Chtimes(filepath.Join(stPath, orphanName), oldTime, oldTime)
++
++			if _, _, _, ferr := qState.ensureCountFresh(stagingRoot); ferr != nil {
++				t.Fatalf("round %d ensureCountFresh: %v", round, ferr)
++			}
++
++			// Hammer concurrent rescan invalidation while sweepOrphanStagingInRoot unlinks the orphan.
++			stopScan := make(chan struct{})
++			var wg sync.WaitGroup
++			wg.Add(1)
++			go func() {
++				defer wg.Done()
++				for {
++					select {
++					case <-stopScan:
++						return
++					default:
++						qState.mu.Lock()
++						qState.countValid = false
++						qState.mu.Unlock()
++						_, _, _, _ = qState.ensureCountFresh(stagingRoot)
++					}
++				}
++			}()
++
++			removed := 0
++			for tries := 0; tries < 20 && removed == 0; tries++ {
++				removed += sweepOrphanStagingInRoot(lease.dir, root, true)
++			}
++			close(stopScan)
++			wg.Wait()
++			if removed != 1 {
++				t.Fatalf("round %d sweepOrphanStagingInRoot removed=%d, want 1", round, removed)
++			}
++
++			ents, rerr := os.ReadDir(stPath)
++			if rerr != nil {
++				t.Fatal(rerr)
++			}
++			diskCount := len(ents)
++			if diskCount != maxStagingEntries-1 {
++				t.Fatalf("round %d diskCount=%d, want %d", round, diskCount, maxStagingEntries-1)
++			}
++			qState.mu.Lock()
++			valid := qState.countValid
++			cached := qState.entryCount
++			qState.mu.Unlock()
++			if valid && cached < diskCount {
++				t.Fatalf("round %d cached staging count under-counted disk: cached=%d < disk=%d", round, cached, diskCount)
++			}
++
++			// Admitting 1 new entry MUST succeed (512); admitting a 2nd MUST fail (NEVER 513!).
++			n1, f1, rel1, err1 := createStagingFile(lease.dir, stagingRoot, root, "pending")
++			if err1 != nil {
++				t.Fatalf("round %d 512th createStagingFile after sweep failed: %v", round, err1)
++			}
++			_ = f1.Close()
++
++			if n2, f2, rel2, err2 := createStagingFile(lease.dir, stagingRoot, root, "pending"); err2 == nil {
++				_ = f2.Close()
++				rel2()
++				_ = removeStagingEntryTracked(root, stagingRoot, n2)
++				rel1()
++				_ = removeStagingEntryTracked(root, stagingRoot, n1)
++				t.Fatalf("round %d 513th createStagingFile unexpectedly succeeded, breaching maxStagingEntries=%d", round, maxStagingEntries)
++			}
++			entsAtCap, _ := os.ReadDir(stPath)
++			if len(entsAtCap) > maxStagingEntries {
++				t.Fatalf("round %d disk entries %d exceeded maxStagingEntries=%d", round, len(entsAtCap), maxStagingEntries)
++			}
++			rel1()
++			if err := removeStagingEntryTracked(root, stagingRoot, n1); err != nil {
++				t.Fatalf("round %d cleanup %s: %v", round, n1, err)
++			}
++		}
++	})
++
++	t.Run("coarse-mtime-same-meta-remove-vs-concurrent-rescan-never-double-subtracts", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r243-coarse-mtime")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer func() {
++			lease.Close()
++			retireCachedRootLock(root)
++		}()
++		stagingRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer stagingRoot.Close()
++
++		stPath := filepath.Join(root, ".staging")
++		for i := 0; i < maxStagingEntries-1; i++ {
++			if err := os.WriteFile(filepath.Join(stPath, fmt.Sprintf("foreign-%04d", i)), []byte("keep"), 0600); err != nil {
++				t.Fatal(err)
++			}
++		}
++		targetName, f, rel, err := createStagingFile(lease.dir, stagingRoot, root, "pending")
++		if err != nil {
++			t.Fatal(err)
++		}
++		_ = f.Close()
++		rel()
++
++		qState, releaseQ := acquireStagingQuotaState(root)
++		defer releaseQ()
++		origFI, err := os.Stat(stPath)
++		if err != nil {
++			t.Fatal(err)
++		}
++		origMtime := origFI.ModTime()
++		if n, capped, _, ferr := qState.ensureCountFresh(stagingRoot); ferr != nil || capped || n != maxStagingEntries {
++			t.Fatalf("initial ensureCountFresh = (%d, %v, %v), want (%d, false, nil)", n, capped, ferr, maxStagingEntries)
++		}
++
++		// Simulate an unlink + coarse-mtime tick (beforeMeta == afterMeta) while a concurrent
++		// ensureCountFresh attempts to rescan immediately after the unlink. Because
++		// removeStagingEntryWithTracked holds qState.mu across unlink AND noteDeltaLocked(-1),
++		// the concurrent rescan CANNOT observe the post-delete directory before the delta runs.
++		unlinked := make(chan struct{})
++		rescanDone := make(chan struct{})
++		go func() {
++			defer close(rescanDone)
++			<-unlinked
++			_, _, _, _ = qState.ensureCountFresh(stagingRoot)
++		}()
++
++		ok := removeStagingEntryWithTracked(root, stagingRoot, func() bool {
++			if rerr := stagingRoot.Remove(targetName); rerr != nil {
++				return false
++			}
++			// Restore exact prior directory mtime to simulate same-tick coarse mtime.
++			_ = os.Chtimes(stPath, origMtime, origMtime)
++			close(unlinked)
++			time.Sleep(15 * time.Millisecond)
++			return true
++		})
++		<-rescanDone
++		if !ok {
++			t.Fatalf("removeStagingEntryWithTracked failed")
++		}
++
++		qState.mu.Lock()
++		valid := qState.countValid
++		cached := qState.entryCount
++		qState.mu.Unlock()
++		if valid && cached != maxStagingEntries-1 {
++			t.Fatalf("cached staging count after coarse-mtime remove + concurrent rescan = %d, want %d (double-subtracted!)", cached, maxStagingEntries-1)
++		}
++
++		// Admitting 1 file reaches exact 512; admitting a 2nd MUST fail.
++		n1, f1, rel1, err1 := createStagingFile(lease.dir, stagingRoot, root, "pending")
++		if err1 != nil {
++			t.Fatalf("512th createStagingFile failed: %v", err1)
++		}
++		_ = f1.Close()
++		defer func() {
++			rel1()
++			_ = removeStagingEntryTracked(root, stagingRoot, n1)
++		}()
++		if n2, f2, rel2, err2 := createStagingFile(lease.dir, stagingRoot, root, "pending"); err2 == nil {
++			_ = f2.Close()
++			rel2()
++			_ = removeStagingEntryTracked(root, stagingRoot, n2)
++			t.Fatalf("513th createStagingFile succeeded after coarse-mtime remove + concurrent rescan!")
 +		}
 +	})
 +}
