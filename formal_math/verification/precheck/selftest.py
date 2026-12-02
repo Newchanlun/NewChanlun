@@ -585,9 +585,9 @@ def _list_outer_direct_children():
 
 
 def _drain_outer_descendants(timeout_sec=3.0):
-    """在启用 subreaper 后清扫并回收全部直接与回挂后代（含独立进程组与独立会话后代），直至 ECHILD。"""
+    """在启用 subreaper 后清扫并回收全部直接与回挂后代（含独立进程组与独立会话后代），直至 ECHILD；未启用 subreaper 时不得虚报已清理。"""
     if not _SUBREAPER_ARMED:
-        return True
+        return False
     end = time.monotonic() + timeout_sec
     while True:
         reaped_any = False
@@ -709,6 +709,24 @@ def _terminate_owned_group(p, grace_sec=6.0):
             signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
 
 
+class _RunResult(tuple):
+    """run() 返回的 3 元组 (rc, stdout, stderr)，附带监督器实际捕获 TimeoutExpired 的不可伪造标记 timed_out。"""
+
+    def __new__(cls, rc, stdout, stderr, *, timed_out=False):
+        obj = super().__new__(cls, (rc, stdout, stderr))
+        obj.timed_out = timed_out
+        return obj
+
+
+def _repack_run(got, *, stdout=None, stderr=None):
+    return _RunResult(
+        got[0],
+        got[1] if stdout is None else stdout,
+        got[2] if stderr is None else stderr,
+        timed_out=getattr(got, "timed_out", False),
+    )
+
+
 def run(script, argv, env=RUN_ENV, py=(), **kw):
     _ensure_reapable_sigchld()
     kw = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "timeout": 30, **kw}
@@ -732,13 +750,13 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
         stdout, stderr = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         if not _terminate_owned_group(p, grace_sec=grace_sec):
-            return 125, b"", b"outer cleanup failed: descendants survived timeout"
-        return 124, b"", b""
+            return _RunResult(125, b"", b"outer cleanup failed: descendants survived timeout")
+        return _RunResult(124, b"", b"", timed_out=True)
     except BaseException:
         if p is not None:
             _terminate_owned_group(p, grace_sec=grace_sec)
         raise
-    return p.returncode, stdout or b"", stderr or b""
+    return _RunResult(p.returncode, stdout or b"", stderr or b"")
 
 
 def git_fixture(tmp, name, code):
@@ -819,7 +837,7 @@ def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_r
         results.append((name, False, None, "FAIL"))
         return
     rc = got[0]
-    if rc == 124:
+    if getattr(got, "timed_out", False):
         results.append((name, False, got, "TIMEOUT"))
         return
     if rc < 0 or rc == 125:
@@ -838,7 +856,7 @@ def _record_assert_script_result(results, name, got):
     if rc == 0 and out_b == b"SELFTEST_PASS\n":
         results.append((name, True, got, "PASS"))
         return
-    if rc == 124:
+    if getattr(got, "timed_out", False):
         results.append((name, False, got, "TIMEOUT"))
         return
     if rc == 10 and b"SELFTEST_FAIL:" in err_b:
@@ -1812,7 +1830,7 @@ except ModuleNotFoundError as exc:
         got_nl = run(script, [r, base, green, "proof/x"], py=("-c", non_linux), stderr=w_nl)
         os.close(w_nl); w_nl = None
         nl_err = os.read(r_nl, 65536)
-        got = (got_nl[0], got_nl[1], nl_err)
+        got = _repack_run(got_nl, stderr=nl_err)
     finally:
         os.close(r_nl)
         if w_nl is not None:
@@ -2147,7 +2165,7 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
                     try:
                         m["cleanup_active_procs"]()
                     except BaseException as cexc:
-                        if status in ("PASS", "FAIL"):
+                        if status != "FAULT":
                             status, detail = "FAULT", f"cleanup {type(cexc).__name__}: {cexc}"
                     detail = _cap_detail(detail, 2048)
                     payload = (_pjson.dumps([status, detail], ensure_ascii=False) + chr(10)).encode("utf-8")
@@ -2569,6 +2587,7 @@ def _probe_fn_00e_probe_supervisor():
                 "spec = importlib.util.spec_from_file_location('st_mod', sys.argv[1])\\n"
                 "st = importlib.util.module_from_spec(spec)\\n"
                 "spec.loader.exec_module(st)\\n"
+                "assert st._drain_outer_descendants() is False, 'unarmed subreaper falsely reported drained'\\n"
                 "assert st._arm_subreaper(), 'outer _arm_subreaper failed'\\n"
                 "gc_py, mg_py, mw_py, gc_g, done_g, gc_k = sys.argv[2:8]\\n"
                 "p1 = subprocess.Popen([sys.executable, '-I', mg_py, gc_py, gc_g, done_g], start_new_session=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)\\n"
@@ -2623,6 +2642,12 @@ def _probe_fn_00e_probe_supervisor():
             assert any(r[0] == "CLEANUP_FAILED" for r in recs), f"missing CLEANUP_FAILED record: {recs!r}"
             assert not any(r[0] == "CLEANUP_DONE" for r in recs), f"emitted CLEANUP_DONE despite drain failure: {recs!r}"
         _run_forked_probe("t_cleanup_failed", _cleanup_failed_check, limit=2.0, log_path=sub_log)
+        def _timeout_cleanup_fault():
+            def _boom_cleanup():
+                raise RuntimeError("cleanup boom after timeout")
+            m["cleanup_active_procs"] = _boom_cleanup
+            raise _ProbeTimeout("simulated timeout before cleanup failure")
+        _run_forked_probe("t_timeout_cleanup_fault", _timeout_cleanup_fault, limit=2.0, log_path=sub_log)
         sub_done = {}
         for ln in open(sub_log, encoding="utf-8"):
             kind, spid, dt = _pjson.loads(ln)
@@ -2637,6 +2662,7 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_early_sigkill_ready", (None,))[0] == "FAULT", f"unexpected t_early_sigkill_ready status: {sub_done.get('t_early_sigkill_ready')!r}"
         assert sub_done.get("t_outer_cleanup", (None,))[0] == "PASS", f"unexpected t_outer_cleanup status: {sub_done.get('t_outer_cleanup')!r}"
         assert sub_done.get("t_cleanup_failed", (None,))[0] == "PASS", f"unexpected t_cleanup_failed status: {sub_done.get('t_cleanup_failed')!r}"
+        assert sub_done.get("t_timeout_cleanup_fault", (None,))[0] == "FAULT", f"unexpected t_timeout_cleanup_fault status: {sub_done.get('t_timeout_cleanup_fault')!r}"
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=12.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
@@ -2947,57 +2973,71 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     f"blocking write not interrupted by SIGALRM: {err_write!r}"
                 )
                 assert (fcntl.fcntl(w_t, fcntl.F_GETFL) & os.O_NONBLOCK) == 0, "O_NONBLOCK leaked onto shared fd"
-                # Active caller ITIMER_REAL must NOT be canceled when deadline is already expired OR expires after arming before setitimer.
-                orig_getitimer_07 = g["signal"].getitimer
-                signal.setitimer(signal.ITIMER_REAL, 5.0, 0.5)
+                # When caller owns SIGALRM/ITIMER_REAL (custom handler, active timer, or blocked/pending SIGALRM),
+                # write_bounded_fd must fail closed (ETIMEDOUT) WITHOUT mutating signal handler, mask, pending set, or timer.
+                orig_alrm_07 = signal.getsignal(signal.SIGALRM)
+                orig_psig_07 = g["signal"].pthread_sigmask
+                orig_sig_07 = g["signal"].signal
                 try:
-                    err_exp = m["write_bounded_fd"](w_t, b"q", deadline=time.monotonic() - 1.0)
-                    assert isinstance(err_exp, OSError) and err_exp.errno == _errno.ETIMEDOUT, f"expired deadline did not return ETIMEDOUT: {err_exp!r}"
-                    rem1, int1 = orig_getitimer_07(signal.ITIMER_REAL)
-                    assert rem1 > 0.5 and abs(int1 - 0.5) < 0.01, f"already-expired deadline canceled caller ITIMER_REAL: {(rem1, int1)!r}"
-                    def slow_getitimer(which):
-                        res = orig_getitimer_07(which)
-                        time.sleep(0.01)
-                        return res
-                    g["signal"].getitimer = slow_getitimer
-                    err_exp2 = m["write_bounded_fd"](w_t, b"q", idle_timeout=0.002)
-                    g["signal"].getitimer = orig_getitimer_07
-                    assert isinstance(err_exp2, OSError) and err_exp2.errno == _errno.ETIMEDOUT, f"post-arm expired deadline did not return ETIMEDOUT: {err_exp2!r}"
-                    rem2, int2 = orig_getitimer_07(signal.ITIMER_REAL)
-                    assert rem2 > 0.5 and abs(int2 - 0.5) < 0.01, f"post-arm expired deadline canceled caller ITIMER_REAL: {(rem2, int2)!r}"
-                    # Earlier-expiring caller ITIMER_REAL (0.05s) must fire ON TIME during a longer (0.3s) bounded write, not be overwritten or delayed!
+                    # (a) Active caller ITIMER_REAL (5.0, 0.5) with SIG_IGN: must NOT be overwritten or canceled!
+                    signal.signal(signal.SIGALRM, signal.SIG_IGN)
+                    signal.setitimer(signal.ITIMER_REAL, 5.0, 0.5)
+                    t_act = time.monotonic()
+                    err_act = m["write_bounded_fd"](w_t, b"q" * 8192, idle_timeout=0.3)
+                    assert isinstance(err_act, OSError) and err_act.errno == _errno.ETIMEDOUT, f"active-timer write did not return ETIMEDOUT: {err_act!r}"
+                    assert time.monotonic() - t_act < 0.2, "active-timer write blocked instead of failing fast without touching ITIMER_REAL"
+                    rem1, int1 = signal.getitimer(signal.ITIMER_REAL)
+                    assert rem1 > 0.5 and abs(int1 - 0.5) < 0.01, f"active caller ITIMER_REAL overwritten or canceled: {(rem1, int1)!r}"
+                    signal.setitimer(signal.ITIMER_REAL, 0.0, 0.0)
+
+                    # (b) Custom caller SIGALRM handler (even with getitimer == (0, 0)): signal.signal must NOT be called to replace it!
                     caller_fired_at = []
                     def caller_alrm_handler(signum, frame):
                         caller_fired_at.append(time.monotonic())
-                    orig_alrm_07 = signal.signal(signal.SIGALRM, caller_alrm_handler)
+                    signal.signal(signal.SIGALRM, caller_alrm_handler)
+                    sig_replace_calls = []
+                    def spy_signal(sig, hdl):
+                        if sig == signal.SIGALRM:
+                            sig_replace_calls.append(hdl)
+                        return orig_sig_07(sig, hdl)
+                    g["signal"].signal = spy_signal
                     try:
-                        t_ca = time.monotonic()
-                        signal.setitimer(signal.ITIMER_REAL, 0.05, 0.0)
-                        err_ca = m["write_bounded_fd"](w_t, b"q" * 8192, idle_timeout=0.3)
-                        assert isinstance(err_ca, OSError) and err_ca.errno == _errno.ETIMEDOUT, f"caller-timer write did not time out: {err_ca!r}"
-                        assert caller_fired_at and (caller_fired_at[0] - t_ca) < 0.2, (
-                            f"caller earlier ITIMER_REAL was overwritten or delayed: fired_at={caller_fired_at!r} t0={t_ca!r}"
-                        )
-                        assert signal.getsignal(signal.SIGALRM) is caller_alrm_handler, "SIGALRM handler not restored after caller-timer write"
-                        # Partial init failure: pthread_sigmask raising OSError after signal.signal(SIGALRM, ...) MUST roll back prev_handler!
-                        orig_psig_07 = g["signal"].pthread_sigmask
-                        def fail_unblock(how, sigs):
-                            raise PermissionError(_errno.EPERM, "Operation not permitted")
-                        g["signal"].pthread_sigmask = fail_unblock
-                        try:
-                            err_rb = m["write_bounded_fd"](w_t, b"q", idle_timeout=0.05)
-                            assert isinstance(err_rb, OSError) and err_rb.errno == _errno.ETIMEDOUT, f"unblock failure did not return ETIMEDOUT: {err_rb!r}"
-                            assert signal.getsignal(signal.SIGALRM) is caller_alrm_handler, (
-                                f"partial init failure leaked SIGALRM handler: {signal.getsignal(signal.SIGALRM)!r}"
-                            )
-                        finally:
-                            g["signal"].pthread_sigmask = orig_psig_07
+                        err_ch = m["write_bounded_fd"](w_t, b"q", idle_timeout=0.05)
+                        assert isinstance(err_ch, OSError) and err_ch.errno == _errno.ETIMEDOUT, f"custom-handler write did not return ETIMEDOUT: {err_ch!r}"
+                        assert not sig_replace_calls, f"write_bounded_fd replaced custom caller SIGALRM handler: {sig_replace_calls!r}"
+                        assert orig_sig_07(signal.SIGALRM, caller_alrm_handler) is caller_alrm_handler
                     finally:
-                        signal.setitimer(signal.ITIMER_REAL, 0.0, 0.0)
-                        signal.signal(signal.SIGALRM, orig_alrm_07)
+                        g["signal"].signal = orig_sig_07
+
+                    # (c) Blocked + pending one-shot SIGALRM (getitimer == (0, 0), SIG_IGN/SIG_DFL handler): must NOT unblock or swallow pending SIGALRM!
+                    signal.signal(signal.SIGALRM, signal.SIG_IGN)
+                    old_blk_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGALRM})
+                    try:
+                        os.kill(os.getpid(), signal.SIGALRM)
+                        assert signal.SIGALRM in signal.sigpending(), "failed to stage pending SIGALRM"
+                        err_bp = m["write_bounded_fd"](w_t, b"q", idle_timeout=0.05)
+                        assert isinstance(err_bp, OSError) and err_bp.errno == _errno.ETIMEDOUT, f"blocked-pending write did not return ETIMEDOUT: {err_bp!r}"
+                        assert signal.SIGALRM in signal.pthread_sigmask(signal.SIG_BLOCK, set()), "blocked SIGALRM was unblocked"
+                        assert signal.SIGALRM in signal.sigpending(), "pending caller SIGALRM was swallowed"
+                    finally:
+                        signal.pthread_sigmask(signal.SIG_SETMASK, old_blk_mask)
+                        time.monotonic()
+
+                    # (d) pthread_sigmask raising EPERM during readiness check: must return ETIMEDOUT without touching SIGALRM handler!
+                    def fail_psig(how, sigs):
+                        raise PermissionError(_errno.EPERM, "Operation not permitted")
+                    g["signal"].pthread_sigmask = fail_psig
+                    try:
+                        err_rb = m["write_bounded_fd"](w_t, b"q", idle_timeout=0.05)
+                        assert isinstance(err_rb, OSError) and err_rb.errno == _errno.ETIMEDOUT, f"psigmask EPERM did not return ETIMEDOUT: {err_rb!r}"
+                        assert signal.getsignal(signal.SIGALRM) == signal.SIG_IGN, "SIGALRM handler mutated on pthread_sigmask EPERM"
+                    finally:
+                        g["signal"].pthread_sigmask = orig_psig_07
                 finally:
-                    g["signal"].getitimer = orig_getitimer_07
+                    g["signal"].signal = orig_sig_07
+                    g["signal"].pthread_sigmask = orig_psig_07
                     signal.setitimer(signal.ITIMER_REAL, 0.0, 0.0)
+                    signal.signal(signal.SIGALRM, orig_alrm_07)
             finally:
                 os.close(r_t)
                 os.close(w_t)
@@ -4432,12 +4472,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     os.close(rd)
     got = run(script, [r, base, green, "proof/x"], stdout=wr, stderr=subprocess.PIPE)
     os.close(wr)
-    expect("绿例遇管道断开", (got[0], b"", got[2]), 2, {"OUTPUT"}, b"Broken pipe" in got[2])
+    expect("绿例遇管道断开", _repack_run(got, stdout=b""), 2, {"OUTPUT"}, b"Broken pipe" in got[2])
     rd, wr = os.pipe()
     os.close(rd)
     got = run(script, [r, base, red, "decl/x"], stdout=wr, stderr=subprocess.PIPE)
     os.close(wr)
-    expect("红例遇管道断开", (got[0], b"", got[2]), 1, set(), allow_empty_red=True)
+    expect("红例遇管道断开", _repack_run(got, stdout=b""), 1, set(), allow_empty_red=True)
     import fcntl
     for label, cli_args, want_rc, want_codes in (
         ("R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2", [r, base, green, "proof/x"], 2, {"OUTPUT"}),
@@ -4460,7 +4500,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         finally:
             os.close(r_out)
             os.close(w_out)
-        expect(label, (got[0], b"", got[2]), want_rc, want_codes, still_blocking, allow_empty_red=(want_rc == 1))
+        expect(label, _repack_run(got, stdout=b""), want_rc, want_codes, still_blocking, allow_empty_red=(want_rc == 1))
     rd, wr = os.pipe()
     os.close(rd)
     got = run(script, [r, base, "refs/heads/no-such-branch", "proof/x"], stdout=subprocess.PIPE, stderr=wr)
@@ -4482,11 +4522,11 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     _record_cli_result(results, "R47 标准输入与标准错误均关闭时 Git 警告不写入复用的 fd 2 管道（绿例仍退 0）",
                        got_closed[0] == 0 and
                        got_closed[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode(),
-                       (got_closed[0], got_closed[1], b""), allow_rcs=(0, 2))
+                       _repack_run(got_closed, stderr=b""), allow_rcs=(0, 2))
     close_stdout = "import os, sys; os.close(1); os.execv(sys.executable, [sys.executable, '-I', *sys.argv[1:]])"
     got = run(script, [r, base, green, "proof/x"], env=RUN_ENV, py=("-c", close_stdout),
               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    expect("绿例遇标准输出关闭", (got[0], b"", got[2]), 2, {"OUTPUT"},
+    expect("绿例遇标准输出关闭", _repack_run(got, stdout=b""), 2, {"OUTPUT"},
            b"Bad file descriptor" in got[2])
     ascii_env = {"PATH": RUN_ENV["PATH"], "LC_ALL": "C"}
     got = run(script, [r, base, green, "proof/x"], env=ascii_env, py=("-X", "utf8=0"))
@@ -4525,7 +4565,7 @@ def _classify_results(results):
             failed_names.append(name)
             continue
         rc_val = got[0] if got is not None else None
-        if rc_val == 124:
+        if getattr(got, "timed_out", False):
             timeout_names.append(name)
             failed_names.append(name)
         elif rc_val is not None and rc_val < 0:
@@ -4580,13 +4620,16 @@ def _verify_mutant_evaluator():
     cli_red_cls = _classify_results([("c1", False, (1, b"PRECHECK RED PATH_SCOPE x bad\n", b""))])
     cli_green_cls = _classify_results([("c1", False, (0, b"PRECHECK GREEN OK " + b"0" * 40 + b" role=proof\n", b""))])
     cli_fault_cls = _classify_results([("c1", False, (2, b"", b"PRECHECK FAULT GIT x boom\n"))])
-    rec_norec, rec_120_ok, rec_red, rec_red_tb = [], [], [], []
+    rec_norec, rec_120_ok, rec_red, rec_red_tb, rec_fake124, rec_real_to = [], [], [], [], [], []
     _record_cli_result(rec_norec, "c1", False, (1, b"", b""))
     _record_cli_result(rec_120_ok, "c1", False, (120, b"", b""), allow_rcs=(120,))
     _record_cli_result(rec_red, "c1", False, (1, b"PRECHECK RED PATH_SCOPE x bad\n", b""))
     # 正确红行后因未捕获异常崩溃退 1（stderr 含 Traceback）：即使 ok=True 也必须记为 FAULT，绝不判 PASS 或 KILLED。
     _record_cli_result(rec_red_tb, "c1", True, (1, b"PRECHECK RED PATH_SCOPE x bad\n",
                                                 b"Traceback (most recent call last):\nRuntimeError: boom\n"))
+    # 子进程自行退出 124（未触发监督器 TimeoutExpired）必须判 FAULT，即使在允许超时名单里也不得判 KILLED；真实超时才判 TIMEOUT。
+    _record_cli_result(rec_fake124, "c1", False, _RunResult(124, b"", b"", timed_out=False))
+    _record_cli_result(rec_real_to, "c1", False, _RunResult(124, b"", b"", timed_out=True))
     checks = [
         sigkill_cls == ([], [], ["c1"], []),
         evaluate_mutant_result(("c1",), (), *sigkill_cls)[0] == "FAULT",
@@ -4613,6 +4656,11 @@ def _verify_mutant_evaluator():
         rec_red_tb[0][1] is False and rec_red_tb[0][3] == "FAULT",
         _classify_results(rec_red_tb) == ([], [], ["c1"], []),
         evaluate_mutant_result(("c1",), (), *_classify_results(rec_red_tb))[0] == "FAULT",
+        _classify_results(rec_fake124) == ([], [], ["c1"], []),
+        evaluate_mutant_result(("c1",), ("c1",), *_classify_results(rec_fake124))[0] == "FAULT",
+        _classify_results([("c1", False, (124, b"", b""))]) == ([], [], ["c1"], []),
+        _classify_results(rec_real_to) == (["c1"], ["c1"], [], []),
+        evaluate_mutant_result(("c1",), ("c1",), *_classify_results(rec_real_to))[0] == "KILLED",
         evaluate_mutant_result(("c1",), ("c1",), *_classify_results([("c1", False, (125, b"", b"outer cleanup failed"), "FAULT")]))[0] == "FAULT",
         _classify_results(rec_norec) == ([], [], ["c1"], []),
         evaluate_mutant_result(("c1",), (), *_classify_results(rec_norec))[0] == "FAULT",
@@ -5342,19 +5390,19 @@ MUTANTS = [
      '        emit(ERR_FD, b"FAULT", *fault)\n',
      ('R57/R66 非 Linux 平台（模拟无 resource/poll/SIGALRM 的 Windows）阻塞 stderr 直接退 2 且不启动 Git', '探针:08_cli_fault_full_stderr'),
      ('探针:08_cli_fault_full_stderr', '探针:13d_no_sigalrm_full_stderr')),
-    ('R84 _write_bounded 未启表时无条件清零 ITIMER_REAL 取消调用方原有定时器',
-     '            if any_timer_started and itimer is not None and hasattr(signal, "setitimer"):\n',
-     '            if itimer is not None and hasattr(signal, "setitimer"):\n',
+    ('R84 _write_bounded 未拒自定义 SIGALRM 处理器覆盖调用方处理器',
+     'cur_handler in (signal.SIG_DFL, signal.SIG_IGN) and alrm not in cur_mask and alrm not in pending and not (cur_timer and cur_timer[0] > 0)',
+     'alrm not in cur_mask and alrm not in pending and not (cur_timer and cur_timer[0] > 0)',
      ('探针:07_blocking_pipe_sigalrm',),
      ()),
-    ('R85 _write_bounded 部分初始化失败未回滚 SIGALRM 处理器导致调用方告警被吞',
-     '            except (AttributeError, OSError, ValueError):\n                if handler_installed:\n                    try:\n                        signal.signal(alrm, prev_handler)\n                    except (AttributeError, OSError, ValueError):\n                        pass\n                    handler_installed = False\n',
-     '            except (AttributeError, OSError, ValueError):\n                handler_installed = False\n',
+    ('R85 _write_bounded 忽略已屏蔽或待处理 SIGALRM 吞掉调用方信号',
+     'cur_handler in (signal.SIG_DFL, signal.SIG_IGN) and alrm not in cur_mask and alrm not in pending and not (cur_timer and cur_timer[0] > 0)',
+     'cur_handler in (signal.SIG_DFL, signal.SIG_IGN) and not (cur_timer and cur_timer[0] > 0)',
      ('探针:07_blocking_pipe_sigalrm',),
-     ()),
-    ('R86 _write_bounded 覆盖调用方已启用的 ITIMER_REAL 导致更早到期的调用方告警延迟',
-     '                        if prev_timer and prev_timer[0] > 0:\n                            # 调用方已启用 ITIMER_REAL 时绝不覆盖或占用其定时器，改走 pthread_kill 看门狗并透传更早到期的调用方 SIGALRM。\n                            caller_timer_active = True\n                            can_itimer = False\n',
-     '                        pass\n',
+     ('探针:07_blocking_pipe_sigalrm',)),
+    ('R86 _write_bounded 覆盖调用方已启用的 ITIMER_REAL 导致定时器被篡改',
+     'cur_handler in (signal.SIG_DFL, signal.SIG_IGN) and alrm not in cur_mask and alrm not in pending and not (cur_timer and cur_timer[0] > 0)',
+     'cur_handler in (signal.SIG_DFL, signal.SIG_IGN) and alrm not in cur_mask and alrm not in pending',
      ('探针:07_blocking_pipe_sigalrm',),
      ()),
     ('R65 write_bounded_fd 去掉 SIGALRM 定时中断导致阻塞写满挂起',
@@ -5473,8 +5521,8 @@ MUTANTS = [
      ('探针:13c_open_reg_toctou',),
      ('探针:13c_open_reg_toctou',)),
     ('R72 无 SIGALRM 平台对阻塞描述符未拒直写导致满 stderr 管道永久阻塞',
-     '    if not armed:\n        # 对阻塞描述符缺乏可用信号中断原语时（无论管道、终端还是阻塞普通文件），一律拒绝进入无保护阻塞写。\n        return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
-     '    if not armed:\n        return os.write(fd, data), None\n',
+     '    if not sigalrm_free:\n        # 对阻塞描述符缺乏可用信号中断原语或调用方已占用 SIGALRM 时（无论管道、终端还是阻塞普通文件），一律拒绝进入无保护阻塞写且不触碰调用方信号状态。\n        return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
+     '    if not sigalrm_free:\n        return os.write(fd, data), None\n',
      ('探针:13d_no_sigalrm_full_stderr',),
      ('探针:07_blocking_pipe_sigalrm', '探针:13d_no_sigalrm_full_stderr')),
     ('R76 无可用中断原语时仍允许对阻塞普通文件直写绕过超时拒绝',
@@ -5494,7 +5542,7 @@ MUTANTS = [
      ()),
     ('R73 setitimer 失败时 finally 无条件停表抛出 OSError 覆盖绿行 OUTPUT 故障误退 1',
      '                if timer_started:\n                    try:\n                        signal.setitimer(itimer, 0.0, 0.0)\n                    except OSError:\n                        pass\n',
-     '                if armed:\n                    signal.setitimer(itimer, 0.0, 0.0)\n',
+     '                if sigalrm_free:\n                    signal.setitimer(itimer, 0.0, 0.0)\n',
      ('探针:13e_setitimer_pkill_fallback',),
      ()),
     ('R74 setitimer 运行期被拒未回退 pthread_kill 看门狗中断导致阻塞或丢诊断',
@@ -5503,7 +5551,7 @@ MUTANTS = [
      ('探针:13e_setitimer_pkill_fallback',),
      ()),
     ('R75 跳过 pthread_kill 可用性预检导致 setitimer 与 pthread_kill 同时被拒时满管道挂起',
-     '                    if not pkill_verified:\n                        # 先在未设门控时实测一次 pthread_kill(SIGALRM)，确认运行环境允许该系统调用后再进入阻塞写。\n                        _WRITE_ALARM_ARMED = False\n                        _WRITE_PROBE_SENT = True\n                        try:\n                            signal.pthread_kill(main_tid, alrm)\n                            time.monotonic()\n                            pkill_verified = True\n                        except OSError:\n                            can_pkill = False\n                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n                        finally:\n                            _WRITE_PROBE_SENT = False\n',
+     '                    if not pkill_verified:\n                        # 先在未设门控时实测一次 pthread_kill(SIGALRM)，确认运行环境允许该系统调用后再进入阻塞写。\n                        _WRITE_ALARM_ARMED = False\n                        try:\n                            signal.pthread_kill(main_tid, alrm)\n                            time.monotonic()\n                            pkill_verified = True\n                        except OSError:\n                            can_pkill = False\n                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
      '                    pkill_verified = True\n',
      ('探针:13g_both_refused',),
      ('探针:13g_both_refused',)),
@@ -5622,7 +5670,9 @@ def main(argv):
     if sys.platform != "linux":
         out("precheck 自测须在具备 /usr/bin/prlimit 内存硬限额的 Linux 环境运行\n")
         return 2
-    _arm_subreaper()
+    if not _arm_subreaper():
+        out("precheck 自测需要 Linux PR_SET_CHILD_SUBREAPER 能力以保证后代进程回收，当前环境拒绝启用\n")
+        return 2
     old_handlers = {}
     for sig in _CANCEL_SIGS:
         try:
