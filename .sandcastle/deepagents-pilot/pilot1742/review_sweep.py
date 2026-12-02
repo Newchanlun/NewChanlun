@@ -75,6 +75,7 @@ import json
 import math
 import os
 import re
+import shlex
 import stat
 import subprocess
 import sys
@@ -82,6 +83,7 @@ import time
 import traceback
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -100,6 +102,7 @@ from .external_review import (
     _read_worker_record,
     _status_binding,
     _status_description,
+    _valid_target_contract,
     git_environment,
     head_status,
 )
@@ -324,18 +327,61 @@ def run_review_command(number: int, attempt: int, head: str, private_key: Path) 
             "--attempt", str(attempt), "--expect-head", head, "--private-key", str(private_key)]
 
 
-_REVIEWER = re.compile(r"pilot1742\.(review_sweep run-review|external_review review-pr) --pr (\d+) ")
+_REVIEWER_OPTIONS = {
+    ("pilot1742.external_review", "review-pr"): ("--pr", "--attempt", "--private-key"),
+    ("pilot1742.review_sweep", "run-review"): ("--pr", "--attempt", "--private-key", "--expect-head"),
+}
+
+
+def _reviewer_pr_number(command: str) -> int | None:
+    """从审查子命令的参数读 PR 号，跳过其他选项的值。"""
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        tokens = command.split()  # ps 不保证保留原有引号。
+    args = iter(tokens)
+    for pair in pairwise(args):
+        if (options := _REVIEWER_OPTIONS.get(pair)) is not None:
+            break
+    else:
+        return None
+    number = None
+    for arg in args:
+        if arg == "--":
+            break
+        name, equal, value = arg.partition("=")
+        if name not in options:
+            # argparse 也接受唯一的长选项前缀。
+            matches = [option for option in options if name.startswith("--") and option.startswith(name)]
+            if len(matches) != 1:
+                continue
+            name = matches[0]
+        if not equal:
+            value = next(args, "")
+            if value == "--":
+                break
+        if name == "--pr":
+            if re.fullmatch(r"[0-9]+", value) is None:
+                return None
+            try:
+                number = int(value)
+            except ValueError:
+                return None
+            if number <= 0:
+                return None
+    return number
 
 
 def reviewer_processes(rows: Rows) -> int:
     """活着（非僵尸）的审查进程数：并发上限按进程数算，同一 PR 的多个 attempt/head 各占一个名额（kimi 审 aa117154）。"""
-    return sum(1 for _, _, stat, command in rows if not stat.startswith("Z") and _REVIEWER.search(command + " "))
+    return sum(1 for _, _, stat, command in rows
+               if not stat.startswith("Z") and _reviewer_pr_number(command) is not None)
 
 
 def reviewing(rows: Rows) -> set[int]:
     """正在审查的 PR 号：活着（非僵尸）的 run-review 或 review-pr 进程，含操作员手动起的 review-pr。"""
-    return {int(m.group(2)) for _, _, stat, command in rows if not stat.startswith("Z")
-            for m in [_REVIEWER.search(command + " ")] if m}
+    return {number for _, _, stat, command in rows
+            if not stat.startswith("Z") and (number := _reviewer_pr_number(command)) is not None}
 
 
 def _matches_current_contract(target: dict[str, Any]) -> bool:
@@ -630,8 +676,9 @@ class Sweep:
         for path in sorted(runs.glob(f"r*-p{number}-*/target.json")):
             target = ReviewTarget(**_external_review._read(path))
             if (target.repository_id != _external_review.REPOSITORY_ID or target.pr_number != number
+                    or not _valid_target_contract(target)
                     or path.parent != runs / target.key or type(target.registered_at_ns) is not int):
-                raise ValueError("run 登记与目录不符或登记时间无效")
+                raise ValueError("run 登记与目录不符或登记字段无效")
             if target.head_sha == head:
                 entries.append((path.parent, target))
         return entries
@@ -714,6 +761,20 @@ class Sweep:
             raise
         except Exception as error:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的审查状态失败：{type(error).__name__}: {error}") from None
+
+    def _can_update_branch(self, number: int, head: str, remote_status: dict[str, Any] | None) -> bool:
+        if remote_status is not None and remote_status.get("state") in ("failure", "error"):
+            return self._is_old_contract_failure(number, head, remote_status)
+        try:
+            latest = self._latest_current_run(self._registered_head_runs(number, head))
+            outcome = latest[2] if latest is not None else None
+            if outcome is None or "publication" not in outcome or outcome.get("verdict") == "STALE":
+                return True
+            publication = outcome["publication"]
+            return not (outcome.get("verdict") in ("BLOCK", "FAILED") or outcome.get("state") in ("failure", "error")
+                        or (isinstance(publication, dict) and publication.get("state") in ("failure", "error")))
+        except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+            return False
 
     def _plan_one(self, pr: dict[str, Any], state: dict[str, Any], gate_ok: bool, head_free: bool,
                   reviewing_now: bool = False, review_action: str | None = None,
@@ -890,31 +951,34 @@ class Sweep:
             number, head = entry["pr"], entry["head"]
             write_started = False
             try:
-                if write == "merge":
+                if write in ("merge", "update"):
+                    waiting = "waiting" if write == "merge" else "behind-waiting"
+                    operation = "合入" if write == "merge" else "追平"
                     try:
                         with self.lane._pr_lock(number, blocking=False):
                             with head_status(self.lane.state_root / "status-locks", _external_review.REPOSITORY_ID, head):
-                                result = {"action": "waiting", "review_contract": "合入前复核发现新审查或状态变更"}
-                                if number not in reviewing(self.rows()) and app_id is not None:
-                                    latest_remote = self._read_review_status(head, app_id)
-                                    if self._current_contract_passed(number, head, latest_remote):
+                                result = {"action": waiting, "review_contract": f"{operation}前复核发现新审查或状态变更"}
+                                if number not in reviewing(self.rows()):
+                                    latest_remote = self._read_review_status(head, app_id) if app_id is not None else None
+                                    if write == "merge" and self._current_contract_passed(number, head, latest_remote):
                                         write_started = True
                                         self.github.merge(number, head)
                                         result = {"action": "merged"}
+                                    elif write == "update" and self._can_update_branch(number, head, latest_remote):
+                                        write_started = True
+                                        self.github.update_branch(number, head)
+                                        result = {"action": "update-branch"}
                     except EffectPending:
                         if write_started:
                             raise
-                        result = {"action": "waiting", "review_contract": "PR 登记锁或 head 状态锁正被占用"}
-                elif write == "update":
-                    write_started = True
-                    self.github.update_branch(number, head)
+                        result = {"action": waiting, "review_contract": "PR 登记锁或 head 状态锁正被占用"}
                 elif write == "disable":
                     write_started = True
                     result = {**result, **self._withdraw(number, True)}
                     if result.get("auto_merge_withdrawn"):
                         withdrawn.add(number)
             except SourceUnreadable as error:
-                # 复核读超时时还未发合入请求；写请求超时则结果不明。两种情况都停止后续写。
+                # 复核读超时时还未发写请求；写请求超时则结果不明。两种情况都停止后续写。
                 timeout = {"action": "write-unknown", "write": write} if write_started else {"action": "evidence-insufficient"}
                 actions.append({**entry, **timeout, "reason": str(error)})
                 raise

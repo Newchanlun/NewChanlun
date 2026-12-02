@@ -122,6 +122,8 @@ def test_reuse_accepts_jsonl_message_with_unicode_separators(lane, env):
     (False, "双终态"), (False, "缺 success"), (False, "pending"),
     (False, "reconciled_not_applied"), (False, "损坏 JSON"), (False, "effects 链接"),
     (True, "双终态"), (True, "损坏 JSON"),
+    *((reused, fault) for reused in (False, True)
+      for fault in ("缺 result", "ID 不符", "ID 为布尔值", "SHA 不符", "状态不符", "描述不符", "共同描述不符")),
 ])
 def test_reuse_requires_unique_done_success_journal(lane, env, tmp_path, reused, fault):
     old = lane.review_pr(1810)
@@ -148,6 +150,18 @@ def test_reuse_requires_unique_done_success_journal(lane, env, tmp_path, reused,
         destination = tmp_path / "old-effects"
         effects.rename(destination)
         effects.symlink_to(destination, target_is_directory=True)
+    elif fault == "缺 result":
+        review._save(path, {"state": "done"})
+    elif fault in ("ID 不符", "ID 为布尔值", "SHA 不符", "状态不符", "描述不符", "共同描述不符"):
+        field, value = {"ID 不符": ("id", old["publication"]["id"] + 1),
+                        "ID 为布尔值": ("id", True),
+                        "SHA 不符": ("sha", "0" * 40), "状态不符": ("state", "pending"),
+                        "描述不符": ("description", "另一轮的描述"),
+                        "共同描述不符": ("description", "两份记录一致，但不绑定本轮")}[fault]
+        publication = {**old["publication"], field: value}
+        if fault == "共同描述不符":
+            review._save(_run_folder(lane, old) / "outcome.json", {**old, "publication": publication})
+        review._save(path, {"state": "done", "result": publication})
     else:
         review._save(path, {"state": fault})
     _advance_main(lane, env)
@@ -297,6 +311,25 @@ def test_reuse_rejects_historical_row_not_matching_registered_directory(lane, en
     _advance_main(lane, env)
 
     assert lane.reuse_source(lane.target(1810, 1)) is None
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("review_contract", None), ("review_contract", ""), ("review_contract", "非摘要"),
+    ("policy_version", None), ("policy_version", ""), ("attempt", True), ("run_id", ""),
+    ("review_contract", "sha256:" + "0" * 64),
+])
+def test_reuse_checks_all_registrations_before_filtering_by_patch(lane, env, field, value):
+    first = lane.review_pr(1810)
+    original = review.ReviewTarget(**first["target"])
+    unrelated = replace(original, head_sha="f" * 40, patch_id="sha256:" + "1" * 64,
+                        attempt=2, registered_at_ns=original.registered_at_ns + 1)
+    damaged = replace(unrelated, **{field: value})
+    review._save(lane.state_root / "runs" / damaged.key / "target.json", asdict(damaged))
+    _advance_main(lane, env)
+    target = lane.target(1810, 1)
+    assert target.patch_id == original.patch_id != unrelated.patch_id
+    expected = first if value == "sha256:" + "0" * 64 else None
+    assert lane.reuse_source(target) == expected
 
 
 def test_misfiled_cross_pr_pass_prevents_reuse_even_with_original_directory(lane, env, monkeypatch):
@@ -2065,6 +2098,73 @@ def test_resume_unpublished_pass_with_lost_receipt(lane, monkeypatch, supervisio
             lane.review_pr(1810)
         assert review._read(path) == saved and lane.gateway.sent == ["pending"]
     assert sorted(_launches(lane)) == sorted(review.MODELS)
+
+
+@pytest.mark.parametrize("phase", ["续发", "恢复", "迁移"])
+@pytest.mark.parametrize("evidence", ["发现者仅裁决", "发现者回退", "核实器仅摘要", "核实器仅裁决"])
+def test_missing_dispatched_directory_leaves_unpublished_outcome_intact(lane, monkeypatch, phase, evidence):
+    verifier = evidence.startswith("核实器")
+    if verifier:
+        _important(lane)
+        _put(lane, "fake-verify", json.dumps("不成立"))
+    if phase == "续发":
+        send = lane.gateway.set_status
+
+        def reject_success(sha, context, state, description):
+            if state == "success":
+                raise WriteRejected("首次终态发布被拒绝")
+            return send(sha, context, state, description)
+
+        with monkeypatch.context() as scoped:
+            scoped.setattr(lane.gateway, "set_status", reject_success)
+            with pytest.raises(WriteRejected, match="首次终态发布被拒绝"):
+                lane.review_pr(1810)
+        saved = lane.status(1810)[0]["outcome"]
+        assert saved["verdict"] == "PASS"
+    else:
+        saved = _publish_stale(lane, monkeypatch)
+        assert saved["stale_from_verdict"] == "PASS"
+
+    folder = _run_folder(lane, saved)
+    slot = _VERIFIER if verifier else review.MODELS[0]
+    assert slot in saved["worker_digests"] and "publication" not in saved
+    if evidence.endswith("仅摘要"):
+        saved["verifier"] = None
+    else:
+        del saved["worker_digests"]
+        if evidence.endswith("回退"):
+            saved["reviews"] = []
+    path = folder / "outcome.json"
+    review._save(path, saved)
+    before, launches = path.read_bytes(), _launches(lane)
+    shutil.rmtree(folder / slot)
+    monkeypatch.setattr(review, "_ps_rows", lambda: [])
+
+    if phase == "迁移":
+        git(lane.source, "commit", "--allow-empty", "-qm", "部署新控制器")
+    with pytest.raises(EffectPending, match="未确认终态或派发身份冲突"):
+        if phase == "迁移":
+            lane.migrate_stale(1810, 1)
+        else:
+            lane.review_pr(1810)
+    assert path.read_bytes() == before
+    assert lane.gateway.sent == ["pending"] and _launches(lane) == launches
+
+
+def test_resume_unpublished_failed_before_dispatch_still_publishes_error(lane):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    saved = {"run_id": target.run_id, "target": asdict(target), "verdict": "FAILED", "state": "error",
+             "reviews": [{"model": model, "verdict": "FAILED", "session_id": None,
+                          "container_id": None, "reason": "派发前准入失败"} for model in review.MODELS],
+             "verifier": None, "graded_round": None}
+    review._save(folder / "outcome.json", saved)
+
+    result = lane.review_pr(1810)
+
+    assert result == {**saved, "publication": result["publication"]}
+    assert result["publication"]["state"] == "error" and lane.gateway.sent == ["error"]
+    assert not any((folder / model).exists() for model in review.MODELS)
 
 
 @pytest.mark.parametrize("change", [None, "state", "pending", "missing-state", "verdict", "graded-round", "failed-without-digests"])

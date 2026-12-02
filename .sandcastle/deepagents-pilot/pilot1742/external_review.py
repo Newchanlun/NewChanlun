@@ -190,6 +190,36 @@ def _graded_contract(target: ReviewTarget) -> bool:
     return target.policy_version == POLICY and target.review_contract == REVIEW_CONTRACT
 
 
+def _valid_target_contract(target: ReviewTarget) -> bool:
+    """登记字段有效后，才可把不匹配的契约视为历史契约。"""
+    return (isinstance(target.policy_version, str) and bool(target.policy_version)
+            and isinstance(target.review_contract, str)
+            and (re.fullmatch(r"sha256:[0-9a-f]{64}", target.review_contract, re.ASCII) is not None
+                 or (target.policy_version != POLICY and target.review_contract == ""))
+            and type(target.attempt) is int and target.attempt > 0
+            and isinstance(target.run_id, str) and bool(target.run_id))
+
+
+def _expected_dispatched_slots(saved: dict) -> set[str]:
+    """从已保存的裁决识别已派发槽位，即使工蜂目录已丢失。"""
+    def dispatched(row: dict) -> bool:
+        return row.get("verdict") != "FAILED" or bool(row.get("session_id") or row.get("container_id"))
+
+    digests = saved.get("worker_digests")
+    slots = {slot for slot in digests if _valid_id(slot) is not None} if isinstance(digests, dict) else set()
+    reviews = saved.get("reviews")
+    if isinstance(reviews, list):
+        slots.update(model for row in reviews if isinstance(row, dict) and dispatched(row)
+                     and (model := _valid_id(row.get("model"))) is not None)
+    verifier = saved.get("verifier")
+    if isinstance(verifier, dict) and dispatched(verifier) and (model := _valid_id(verifier.get("model"))) is not None:
+        slots.add(f"verifier-{model}")
+    if "reused_from" not in saved and (saved.get("verdict") in ("PASS", "BLOCK")
+                                      or saved.get("stale_from_verdict") in ("PASS", "BLOCK")):
+        slots.update(MODELS)
+    return slots
+
+
 def _validated_slots(outcomes: Sequence[ReviewOutcome], verifier: ReviewOutcome | None = None) -> set[str]:
     slots = {o.model for o in outcomes if o.verdict in ("PASS", "BLOCK")}
     if verifier is not None and verifier.verdict == "VERIFIED":
@@ -953,6 +983,17 @@ def _status_description(target: ReviewTarget, state: str, reused_from: str | Non
     return description
 
 
+def _matching_success_publication(target: ReviewTarget, publication: Any, recorded: Any,
+                                  reused_from: str | None) -> bool:
+    description = _status_description(target, "success", reused_from)
+    for result in (publication, recorded):
+        if (not isinstance(result, dict) or type(result.get("id")) is not int or result["id"] <= 0
+                or result.get("sha") != target.head_sha or result.get("state") != "success"
+                or result.get("description") != description):
+            return False
+    return publication["id"] == recorded["id"]
+
+
 class StatusPublisher:
     def __init__(self, gateway: RepoGateway, target: ReviewTarget, folder: Path, locks: Path,
                  controller: str | None = None):
@@ -1299,14 +1340,18 @@ class ExternalReview:
     @classmethod
     def _dispatched_unfinished(cls, folder: Path, slots: Sequence[str] | None = None, *,
                                target: ReviewTarget | None = None,
-                               ignore_missing_receipt: Collection[str] = ()) -> list[str]:
+                               ignore_missing_receipt: Collection[str] = (),
+                               expected_dispatched: Collection[str] = ()) -> list[str]:
         """可容许回执消失的槽位仍须凭绑定 PID 确认退出；有回执也核查监督活动和派发身份。"""
         unfinished = []
         rows = None
         live_pids: set[int] = set()
-        for model in cls._reviewers(folder) if slots is None else slots:
+        for model in dict.fromkeys([*(cls._reviewers(folder) if slots is None else slots), *expected_dispatched]):
+            if Path(model).name != model or model == "..":
+                unfinished.append(model)
+                continue
             worker = folder / model
-            if not _worker_dispatched(worker):
+            if model not in expected_dispatched and not _worker_dispatched(worker):
                 continue
             receipt = worker / "receipt.json"
             missing = not os.path.lexists(receipt)
@@ -1433,6 +1478,7 @@ class ExternalReview:
             except TypeError:
                 return None
             if (old_target.repository_id != target.repository_id or old_target.pr_number != target.pr_number
+                    or not _valid_target_contract(old_target)
                     or scanned_folder != runs / old_target.key or type(old_target.registered_at_ns) is not int):
                 return None
             entries.append((scanned_folder, row, old_target))
@@ -1452,7 +1498,8 @@ class ExternalReview:
         # 最新真实重审是唯一候选。它的证据失效后不回退到更早的 PASS。
         for old_folder, row, old_target in sorted(same, key=lambda entry: entry[2].registered_at_ns, reverse=True):
             saved = row["outcome"]
-            if saved.get("verdict") != "PASS" or not _matches_registered_outcome(old_folder, old_target, saved):
+            if (saved.get("verdict") != "PASS" or saved.get("state") != "success"
+                    or not _matches_registered_outcome(old_folder, old_target, saved)):
                 return None
             try:
                 if _sent_terminal_states(old_folder) != ["success"]:
@@ -1462,18 +1509,21 @@ class ExternalReview:
                 return None
             if success_journal is None or success_journal["state"] != "done":
                 return None
+            reused_from = None
             if "reused_from" in saved:
-                if (isinstance(reused := saved.get("reused_from"), dict)
-                        and _valid_id(reused.get("run_id")) is not None
-                        and saved.get("state") == "success"
-                        and (saved.get("publication") or {}).get("state") == "success"
-                        and saved.get("reviews") == [] and saved.get("verifier") is None
+                reused = saved["reused_from"]
+                reused_from = _valid_id(reused.get("run_id")) if isinstance(reused, dict) else None
+                if reused_from is None:
+                    return None
+            if not _matching_success_publication(old_target, saved.get("publication"),
+                                                 success_journal.get("result"), reused_from):
+                return None
+            if reused_from is not None:
+                if (saved.get("reviews") == [] and saved.get("verifier") is None
                         and not any(_worker_dispatched(old_folder / slot) for slot in self._reviewers(old_folder))):
                     continue
                 return None
-            if (saved.get("state") != "success"
-                    or "migrated" in saved
-                    or (saved.get("publication") or {}).get("state") != "success"
+            if ("migrated" in saved
                     or [(r["model"], r["verdict"]) for r in saved.get("reviews", [])]
                     != [(m, "PASS") for m in MODELS]
                     or old_target.controller_code_head != target.controller_code_head
@@ -1896,9 +1946,12 @@ class ExternalReview:
         if "reused_from" not in saved:
             if target.policy_version == POLICY and not _graded_contract(target):
                 raise Stale("分级审查合同不符，拒绝续发")
-            if _graded_contract(target) and self._dispatched_unfinished(
-                    folder, target=target, ignore_missing_receipt=self._reviewers(folder)):
-                raise EffectPending("仍有已派发工蜂未确认终态或派发身份冲突，须人工对账")
+            if _graded_contract(target):
+                expected_slots = _expected_dispatched_slots(saved)
+                if self._dispatched_unfinished(
+                        folder, target=target, expected_dispatched=expected_slots,
+                        ignore_missing_receipt={*self._reviewers(folder), *expected_slots}):
+                    raise EffectPending("仍有已派发工蜂未确认终态或派发身份冲突，须人工对账")
             if _graded_contract(target) and not (saved.get("verdict") == "FAILED" and state == "error"
                                                  and "worker_digests" not in saved):
                 verified = self._reverify_graded(target, folder, saved)
@@ -2203,7 +2256,10 @@ class ExternalReview:
                                                and target.policy_version == POLICY)
         if target.policy_version == POLICY and not graded:
             return refuse("分级审查合同不符，无法重验")
-        if self._dispatched_unfinished(folder, target=target, ignore_missing_receipt=self._reviewers(folder)):
+        expected_slots = _expected_dispatched_slots(saved)
+        if self._dispatched_unfinished(
+                folder, target=target, expected_dispatched=expected_slots,
+                ignore_missing_receipt={*self._reviewers(folder), *expected_slots}):
             raise EffectPending("仍有已派发工蜂未确认终态或派发身份冲突，须人工对账")
         if before_reverify is not None:
             before_reverify()
