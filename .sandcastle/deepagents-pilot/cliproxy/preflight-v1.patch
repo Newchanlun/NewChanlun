@@ -13498,10 +13498,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..c0b4a11 100644
+index e69de29..7743359 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,23887 @@
+@@ -0,0 +1,23962 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -30824,8 +30824,11 @@ index e69de29..c0b4a11 100644
 +			return rhErr
 +		}
 +		stRoot, _, stErr := openVerifiedSubdir(rh, ".staging")
-+		if stErr != nil {
-+			return fmt.Errorf("existing receipt root %q cannot open .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		if stErr != nil || !isWritablePrivateSubdir(stRoot) {
++			if stRoot != nil {
++				_ = stRoot.Close()
++			}
++			return fmt.Errorf("existing receipt root %q cannot open writable .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
 +		}
 +		hasRecoverableKeyTmp := false
 +		_, lerr := stRoot.Lstat(stagingKeyTempName)
@@ -30873,8 +30876,11 @@ index e69de29..c0b4a11 100644
 +			return rhErr
 +		}
 +		stRoot, _, stErr := openVerifiedSubdir(rh, ".staging")
-+		if stErr != nil {
-+			return fmt.Errorf("existing receipt root %q cannot open .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		if stErr != nil || !isWritablePrivateSubdir(stRoot) {
++			if stRoot != nil {
++				_ = stRoot.Close()
++			}
++			return fmt.Errorf("existing receipt root %q cannot open writable .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
 +		}
 +		stDF, derr := stRoot.Open(".")
 +		if derr != nil {
@@ -32503,6 +32509,24 @@ index e69de29..c0b4a11 100644
 +							break
 +						}
 +					}
++					if !matched {
++						// If seal.pending.json was already rolled back and the launch dir is now a verified
++						// tainted (or marker-only invalidated) directory matching (launch, markerStarted),
++						// this HMAC-signed stage-seal-* whose seal.sha256 == stageSealMarker.seal_sha256 is
++						// self-evidently an orphan from that aborted seal attempt and safely reclaimable.
++						if _, pendErr := lSub.Lstat("seal.pending.json"); errors.Is(pendErr, os.ErrNotExist) {
++							if mStarted, okM := readVerifiedProducerMarkerInSubdir(lSub, launch); okM && mStarted == markerStarted {
++								if _, recStatErr := lSub.Lstat("receipt.json"); errors.Is(recStatErr, os.ErrNotExist) {
++									matched = true
++								} else if rawRec, _, _, _, okRec := readPrivateRegularFileInSubdir(lSub, "receipt.json", maxReviewReceiptBytes); okRec {
++									var lr ReviewReceipt
++									if decodeExactReceiptJSON(rawRec, reviewReceiptJSONKeys, &lr) == nil && isValidProducerReviewReceipt(lr, launch) && lr.Started == markerStarted && lr.Tainted && !lr.Sealed {
++										matched = true
++									}
++								}
++							}
++						}
++					}
 +					_ = lSub.Close()
 +				} else if errors.Is(lerr, os.ErrNotExist) {
 +					// Launch dir was already expired/reclaimed after seal.pending.json moved out;
@@ -32707,6 +32731,29 @@ index e69de29..c0b4a11 100644
 +	return verified, commonOwner, false, true
 +}
 +
++func isWritablePrivateSubdir(subRoot *os.Root) bool {
++	if subRoot == nil {
++		return false
++	}
++	df, err := subRoot.Open(".")
++	if err != nil {
++		return false
++	}
++	defer func() { _ = df.Close() }()
++	var st unix.Stat_t
++	if unix.Fstat(int(df.Fd()), &st) != nil {
++		runtime.KeepAlive(df)
++		return false
++	}
++	if !isExactPrivateRootStat(st) {
++		runtime.KeepAlive(df)
++		return false
++	}
++	accessErr := unix.Faccessat(int(df.Fd()), ".", unix.R_OK|unix.W_OK|unix.X_OK, unix.AT_EACCESS)
++	runtime.KeepAlive(df)
++	return accessErr == nil
++}
++
 +func isReclaimableStagingEntryReadOnly(rootHandle, stagingRoot *os.Root, stagingKey []byte, name string) bool {
 +	if stagingRoot == nil || len(stagingKey) != 32 {
 +		return false
@@ -32749,6 +32796,9 @@ index e69de29..c0b4a11 100644
 +		if len(children) == 0 {
 +			return true
 +		}
++		if !isWritablePrivateSubdir(subRoot) {
++			return false
++		}
 +		if len(children) != 1 || children[0].Name() != "producer.json" {
 +			return false
 +		}
@@ -32771,8 +32821,14 @@ index e69de29..c0b4a11 100644
 +			return false
 +		}
 +		defer subRoot.Close()
-+		_, _, _, _, ok := inspectOrphanStageSealDir(rootHandle, subRoot)
-+		return ok
++		_, _, empty, _, ok := inspectOrphanStageSealDir(rootHandle, subRoot)
++		if !ok {
++			return false
++		}
++		if !empty && !isWritablePrivateSubdir(subRoot) {
++			return false
++		}
++		return true
 +	}
 +	if signedReclaimDirPattern.MatchString(name) {
 +		fi, lerr := stagingRoot.Lstat(name)
@@ -32787,8 +32843,14 @@ index e69de29..c0b4a11 100644
 +			return false
 +		}
 +		defer subRoot.Close()
-+		_, _, _, ok := inspectOrphanReclaimDir(subRoot)
-+		return ok
++		_, _, empty, ok := inspectOrphanReclaimDir(subRoot)
++		if !ok {
++			return false
++		}
++		if !empty && !isWritablePrivateSubdir(subRoot) {
++			return false
++		}
++		return true
 +	}
 +	return false
 +}
@@ -32837,11 +32899,11 @@ index e69de29..c0b4a11 100644
 +
 +func releaseQuarantinedBindingsByInode(root, owner, excludeLaunch string, rootDev, rootIno, subDev, subIno uint64, hasSubID, canBlockReviewMu bool) bool {
 +	if !hasSubID || (rootDev == 0 && rootIno == 0) {
-+		return true
++		return false
 +	}
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok {
-+		return true
++		return false
 +	}
 +	prefix := cleanRoot + "\x00"
 +	excludeKey := ""
@@ -32993,9 +33055,10 @@ index e69de29..c0b4a11 100644
 +}
 +
 +var (
-+	maxStagingSweepHandles = 4
-+	stagingSweepMu         sync.Mutex
-+	stagingSweepCursors    = make(map[string]*stagingSweepCursor)
++	maxStagingSweepHandles   = 4
++	stagingSweepMu           sync.Mutex
++	stagingSweepCursors      = make(map[string]*stagingSweepCursor)
++	statRootHandleForSweepFn func(rootHandle *os.Root) (uint64, uint64, bool)
 +)
 +
 +func sweepOrphanStagingDir(rootHandle, stagingRoot *os.Root, root string, stagingDev, stagingIno uint64, hasStagingID, forceAllInactive bool) int {
@@ -33011,10 +33074,13 @@ index e69de29..c0b4a11 100644
 +		return 0
 +	}
 +	var rootDev, rootIno uint64
-+	if rootHandle != nil {
++	var hasRootID bool
++	if statRootHandleForSweepFn != nil {
++		rootDev, rootIno, hasRootID = statRootHandleForSweepFn(rootHandle)
++	} else if rootHandle != nil {
 +		if rf, rerr := rootHandle.Open("."); rerr == nil {
 +			if rfi, serr := rf.Stat(); serr == nil {
-+				rootDev, rootIno, _ = statDevIno(rfi)
++				rootDev, rootIno, hasRootID = statDevIno(rfi)
 +			}
 +			_ = rf.Close()
 +		}
@@ -33221,6 +33287,9 @@ index e69de29..c0b4a11 100644
 +			continue
 +		}
 +		if signedReclaimDirPattern.MatchString(name) {
++			if !hasRootID {
++				continue
++			}
 +			fi, lerr := stagingRoot.Lstat(name)
 +			if lerr != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
 +				continue
@@ -33240,6 +33309,10 @@ index e69de29..c0b4a11 100644
 +				continue
 +			}
 +			subDev, subIno, hasSubID := statDevIno(subFI)
++			if !hasSubID {
++				_ = subRoot.Close()
++				continue
++			}
 +			if syncPinnedDir(rootHandle, root) != nil || syncPinnedDir(stagingRoot, filepath.Join(root, ".staging")) != nil {
 +				_ = subRoot.Close()
 +				continue
@@ -36638,7 +36711,7 @@ index e69de29..c0b4a11 100644
 +			_ = removeStagingEntryTracked(root, stagingRoot, sealDirName)
 +			return fail(false, ErrUnavailable)
 +		}
-+		cleanupSealStage := func(removePending, removeSHA bool) {
++		cleanupSealStage := func(removePending, removeSHA bool) bool {
 +			stagePath := filepath.Join(root, ".staging", sealDirName)
 +			canRemoveMarker := true
 +			if removeSHA {
@@ -36649,7 +36722,7 @@ index e69de29..c0b4a11 100644
 +					canRemoveMarker = false
 +				}
 +			}
-+			if removePending {
++			if canRemoveMarker && removePending {
 +				errPend := removeInSubdir(sealStageRoot, stagePath, "seal.pending.json")
 +				if errPend != nil && !errors.Is(errPend, os.ErrNotExist) {
 +					canRemoveMarker = false
@@ -36669,6 +36742,7 @@ index e69de29..c0b4a11 100644
 +					}
 +				}
 +			}
++			return canRemoveMarker
 +		}
 +		markerBytes, merr := json.Marshal(stageSealMarker{
 +			Schema:     stageSealMarkerSchema,
@@ -36725,8 +36799,9 @@ index e69de29..c0b4a11 100644
 +			return fail(false, err)
 +		}
 +		if err := renameatPinned(sealStageFD, "seal.sha256", launchDirFD, "seal.sha256"); err != nil {
-+			cleanupSealStage(false, true)
-+			_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
++			if cleanupSealStage(false, true) {
++				_ = removeStagedSealRollbackFiles(launchRoot, e.directory)
++			}
 +			return fail(false, err)
 +		}
 +		// Single atomic commit decision point shared with TaintExistingReview / enqueueExistingReviewTurnFailureLocked:
@@ -37390,10 +37465,10 @@ index e69de29..c0b4a11 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..9dedb66 100644
+index e69de29..339ca74 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,33786 @@
+@@ -0,0 +1,34166 @@
 +package preflightreceipt
 +
 +import (
@@ -71176,6 +71251,386 @@ index e69de29..9dedb66 100644
 +			}
 +			if _, err := os.Lstat(filepath.Join(dirPath, "unexpected.txt")); err != nil {
 +				t.Fatalf("3d ValidateConfiguredRoot removed unexpected.txt: %v", err)
++			}
++		}
++	})
++}
++
++func TestR246StageSealRollbackSweepIdentityFailClosedAndSubdirWriteability(t *testing.T) {
++	// 1. Sol R209 + Astra R209 #1: cleanupSealStage(true, true) MUST NOT unlink seal.pending.json
++	//    when removing seal.sha256 (or syncing stage-seal-*) fails, so the surviving stage-seal-*
++	//    stays reclaimable by runtime sweep and startup ValidateConfiguredRoot even at cap.
++	t.Run("cleanup-seal-stage-failed-sha-remove-keeps-pending-reclaimable", func(t *testing.T) {
++		oldRename := renameatPinnedFn
++		oldRemove := removeInSubdirFn
++		oldMaxStaging := maxStagingEntries
++		defer func() {
++			renameatPinnedFn = oldRename
++			removeInSubdirFn = oldRemove
++			maxStagingEntries = oldMaxStaging
++		}()
++
++		completeUnsealedTurn := func(root, launch, sess, respID string) {
++			ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview(%s): %v", launch, err)
++			}
++			ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("Start(%s): %v", launch, err)
++			}
++			cl := httptransport.Decorate(ctx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++				body := "event: response.completed\ndata: " + `{"type":"response.completed","response":{"id":"` + respID + `","object":"response","status":"completed","model":"gpt-6.2-sol","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++				return &http.Response{
++					StatusCode:       http.StatusOK,
++					ProtoMajor:       1,
++					ProtoMinor:       1,
++					TransferEncoding: []string{"chunked"},
++					ContentLength:    -1,
++					Header:           http.Header{"Content-Type": []string{"text/event-stream"}},
++					Body:             io.NopCloser(strings.NewReader(body)),
++					TLS:              verifiedTLSState("chatgpt.com"),
++				}, nil
++			})})
++			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++			resp, err := cl.Do(req)
++			if err != nil {
++				t.Fatalf("Do(%s): %v", launch, err)
++			}
++			raw, _ := io.ReadAll(resp.Body)
++			_ = resp.Body.Close()
++			observeStrictSSEForTest(col, raw)
++			ex.End()
++			col.Complete(true)
++			col.HandlerDone(true)
++		}
++
++		// 1a. First rename (seal.pending.json -> launchDir) fails + Remove("seal.sha256") fails in stage-seal-*.
++		{
++			root := filepath.Join(t.TempDir(), "receipts-r246-stage-seal-1a")
++			launch := "review-e2460101-2222-4333-8444-555555550001"
++			sess := "11111111-2222-4333-8444-555555550261"
++			completeUnsealedTurn(root, launch, sess, "resp_r246_1a")
++
++			var intercepted atomic.Bool
++			renameatPinnedFn = func(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
++				if oldName == "seal.pending.json" && newName == "seal.pending.json" {
++					return syscall.EIO
++				}
++				err := unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
++				runtime.KeepAlive(oldDir)
++				runtime.KeepAlive(newDir)
++				return err
++			}
++			removeInSubdirFn = func(subRoot *os.Root, dir, name string) error {
++				if name == "seal.sha256" && strings.HasPrefix(filepath.Base(dir), "stage-seal-") {
++					intercepted.Store(true)
++					return syscall.EIO
++				}
++				return subRoot.Remove(name)
++			}
++
++			st, sha := SealReviewWithDigest(root, launch, sess)
++			renameatPinnedFn = oldRename
++			removeInSubdirFn = oldRemove
++			if st != SealUnavailable || sha != "" {
++				t.Fatalf("1a SealReviewWithDigest = (%v, %q), want (SealUnavailable, empty)", st, sha)
++			}
++			if !intercepted.Load() {
++				t.Fatalf("1a expected removeInSubdirFn to intercept stage-seal seal.sha256 removal")
++			}
++
++			ents, err := os.ReadDir(filepath.Join(root, ".staging"))
++			if err != nil {
++				t.Fatalf("1a ReadDir .staging: %v", err)
++			}
++			var stageDirName string
++			for _, ent := range ents {
++				if strings.HasPrefix(ent.Name(), "stage-seal-") {
++					stageDirName = ent.Name()
++				}
++			}
++			if stageDirName == "" {
++				t.Fatalf("1a expected surviving stage-seal-* dir in .staging, got %v", ents)
++			}
++			for _, fn := range []string{"producer.json", "seal.pending.json", "seal.sha256"} {
++				if _, err := os.Lstat(filepath.Join(root, ".staging", stageDirName, fn)); err != nil {
++					t.Fatalf("1a expected %s to remain inside %s after seal.sha256 remove failure: %v", fn, stageDirName, err)
++				}
++			}
++			// Even at maxStagingEntries = 1, ValidateConfiguredRoot MUST recognize stage-seal-* as reclaimable.
++			maxStagingEntries = 1
++			if err := ValidateConfiguredRoot(root); err != nil {
++				t.Fatalf("1a ValidateConfiguredRoot at cap=1 failed: %v", err)
++			}
++			maxStagingEntries = oldMaxStaging
++
++			lease, err := acquirePrivateRootLease(root)
++			if err != nil {
++				t.Fatalf("1a acquirePrivateRootLease: %v", err)
++			}
++			removed := sweepOrphanStagingInRoot(lease.dir, root, true)
++			lease.Close()
++			if removed != 1 {
++				t.Fatalf("1a sweepOrphanStagingInRoot removed = %d, want 1", removed)
++			}
++		}
++
++		// 1b. Second rename (seal.sha256 -> launchDir) fails + Remove("seal.sha256") fails in stage-seal-*:
++		//     surviving stage-seal-* MUST stay reclaimable even after launch is tainted.
++		{
++			root := filepath.Join(t.TempDir(), "receipts-r246-stage-seal-1b")
++			launch := "review-e2460102-2222-4333-8444-555555550002"
++			sess := "11111111-2222-4333-8444-555555550262"
++			completeUnsealedTurn(root, launch, sess, "resp_r246_1b")
++
++			renameatPinnedFn = func(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
++				if oldName == "seal.sha256" && newName == "seal.sha256" {
++					return syscall.EIO
++				}
++				err := unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
++				runtime.KeepAlive(oldDir)
++				runtime.KeepAlive(newDir)
++				return err
++			}
++			removeInSubdirFn = func(subRoot *os.Root, dir, name string) error {
++				if name == "seal.sha256" && strings.HasPrefix(filepath.Base(dir), "stage-seal-") {
++					return syscall.EIO
++				}
++				return subRoot.Remove(name)
++			}
++
++			st, sha := SealReviewWithDigest(root, launch, sess)
++			renameatPinnedFn = oldRename
++			removeInSubdirFn = oldRemove
++			if st != SealUnavailable || sha != "" {
++				t.Fatalf("1b SealReviewWithDigest = (%v, %q), want (SealUnavailable, empty)", st, sha)
++			}
++			maxStagingEntries = 1
++			if err := ValidateConfiguredRoot(root); err != nil {
++				t.Fatalf("1b ValidateConfiguredRoot at cap=1 failed: %v", err)
++			}
++			maxStagingEntries = oldMaxStaging
++
++			lease, err := acquirePrivateRootLease(root)
++			if err != nil {
++				t.Fatalf("1b acquirePrivateRootLease: %v", err)
++			}
++			removed := sweepOrphanStagingInRoot(lease.dir, root, true)
++			lease.Close()
++			if removed != 1 {
++				t.Fatalf("1b sweepOrphanStagingInRoot removed = %d, want 1", removed)
++			}
++		}
++	})
++
++	// 2. Astra R209 #2: releaseQuarantinedBindingsByInode and sweepOrphanStagingDirWithBudget
++	//    MUST fail closed (keep quarantined reclaim-* dir intact) when root or subdir inode
++	//    identity cannot be read, and MUST release sealedBindings + pinned FD once identity recovers.
++	t.Run("reclaim-sweep-missing-root-identity-defers-until-bindings-released", func(t *testing.T) {
++		oldStatFn := statRootHandleForSweepFn
++		defer func() { statRootHandleForSweepFn = oldStatFn }()
++
++		root := filepath.Join(t.TempDir(), "receipts-r246-reclaim-id")
++		launch := "review-e2460201-2222-4333-8444-555555550001"
++		sess := "11111111-2222-4333-8444-555555550263"
++
++		// Direct fail-closed unit checks on releaseQuarantinedBindingsByInode.
++		if releaseQuarantinedBindingsByInode(root, launch, "", 0, 0, 1, 2, true, true) {
++			t.Fatalf("releaseQuarantinedBindingsByInode(rootDev=0, rootIno=0) returned true, want false")
++		}
++		if releaseQuarantinedBindingsByInode(root, launch, "", 1, 2, 0, 0, false, true) {
++			t.Fatalf("releaseQuarantinedBindingsByInode(hasSubID=false) returned true, want false")
++		}
++		if releaseQuarantinedBindingsByInode("relative/root", launch, "", 1, 2, 3, 4, true, true) {
++			t.Fatalf("releaseQuarantinedBindingsByInode(relative root) returned true, want false")
++		}
++
++		// Create & seal a real launch so sealedBindings holds a pinned dirFD.
++		ctx, col, err := BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview: %v", err)
++		}
++		ctx, ex, err := col.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start: %v", err)
++		}
++		cl := httptransport.Decorate(ctx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			body := "event: response.completed\ndata: " + `{"type":"response.completed","response":{"id":"resp_r246_2","object":"response","status":"completed","model":"gpt-6.2-sol","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++			return &http.Response{
++				StatusCode:       http.StatusOK,
++				ProtoMajor:       1,
++				ProtoMinor:       1,
++				TransferEncoding: []string{"chunked"},
++				ContentLength:    -1,
++				Header:           http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body:             io.NopCloser(strings.NewReader(body)),
++				TLS:              verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do: %v", err)
++		}
++		raw, _ := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(col, raw)
++		ex.End()
++		col.Complete(true)
++		col.HandlerDone(true)
++
++		st, sha := SealReviewWithDigest(root, launch, sess)
++		if st != SealOK || sha == "" {
++			t.Fatalf("SealReviewWithDigest = (%v, %q), want SealOK", st, sha)
++		}
++
++		cleanRoot, _ := cleanPrivateRoot(root)
++		key := cleanRoot + "\x00" + launch
++		reviewMu.Lock()
++		_, hasBindBefore := sealedBindings[key]
++		reviewMu.Unlock()
++		if !hasBindBefore {
++			t.Fatalf("expected sealedBindings[%q] to exist after SealOK", key)
++		}
++		fdsBefore := pinnedDirFDs.Load()
++
++		// Quarantine the sealed launch directory into .staging/reclaim-* preserving its inode.
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatalf("acquirePrivateRootLease: %v", err)
++		}
++		stagingKey, okKey := readStagingKey(lease.dir)
++		if !okKey {
++			lease.Close()
++			t.Fatalf("readStagingKey failed")
++		}
++		reclaimName := signStagingDirName(stagingKey, "reclaim-1-9-11223344aabbccdd")
++		reclaimPath := filepath.Join(root, ".staging", reclaimName)
++		if err := os.Rename(filepath.Join(root, launch), reclaimPath); err != nil {
++			lease.Close()
++			t.Fatalf("rename launch to reclaim dir: %v", err)
++		}
++
++		// Simulate transient rootHandle.Open(".")/Stat() failure during sweep: reclaim dir MUST be preserved
++		// and sealedBindings + pinned FD MUST stay intact (not silently leaked via deletion).
++		statRootHandleForSweepFn = func(*os.Root) (uint64, uint64, bool) { return 0, 0, false }
++		if got := sweepOrphanStagingInRootWithMode(lease.dir, root, "", true, true); got != 0 {
++			lease.Close()
++			t.Fatalf("sweep with missing root identity removed %d entries, want 0", got)
++		}
++		if _, err := os.Lstat(reclaimPath); err != nil {
++			lease.Close()
++			t.Fatalf("reclaim dir was deleted while root identity was missing: %v", err)
++		}
++		reviewMu.Lock()
++		_, stillBound := sealedBindings[key]
++		reviewMu.Unlock()
++		if !stillBound || pinnedDirFDs.Load() != fdsBefore {
++			lease.Close()
++			t.Fatalf("binding/FD changed unexpectedly while root identity missing: bound=%v fds=%d want %d", stillBound, pinnedDirFDs.Load(), fdsBefore)
++		}
++
++		// Once rootHandle identity recovers, sweep MUST release binding + pinned FD and remove reclaim dir.
++		statRootHandleForSweepFn = nil
++		if got := sweepOrphanStagingInRootWithMode(lease.dir, root, "", true, true); got != 1 {
++			lease.Close()
++			t.Fatalf("sweep after root identity recovery removed %d entries, want 1", got)
++		}
++		lease.Close()
++		if _, err := os.Lstat(reclaimPath); !errors.Is(err, os.ErrNotExist) {
++			t.Fatalf("reclaim dir still exists after recovery sweep: %v", err)
++		}
++		reviewMu.Lock()
++		_, boundAfter := sealedBindings[key]
++		reviewMu.Unlock()
++		if boundAfter {
++			t.Fatalf("sealedBindings[%q] was not released after recovery sweep", key)
++		}
++		if got := pinnedDirFDs.Load(); got != fdsBefore-1 {
++			t.Fatalf("pinnedDirFDs after recovery sweep = %d, want %d", got, fdsBefore-1)
++		}
++	})
++
++	// 3. Astra R209 #3: Read-only startup validation MUST NOT count a non-empty signed staging subdir
++	//    (stage-dir, stage-seal, reclaim) with mode 0500 (missing owner write permission) as reclaimable.
++	t.Run("readonly-startup-rejects-0500-nonempty-staging-subdirs", func(t *testing.T) {
++		oldMaxStaging := maxStagingEntries
++		maxStagingEntries = 4
++		defer func() { maxStagingEntries = oldMaxStaging }()
++
++		for _, kind := range []string{"stage-dir", "stage-seal", "reclaim"} {
++			root := filepath.Join(t.TempDir(), "r246-0500-"+kind)
++			lease, err := acquirePrivateRootLease(root)
++			if err != nil {
++				t.Fatalf("%s acquirePrivateRootLease: %v", kind, err)
++			}
++			st, err := ensureStagingDir(lease.dir, root)
++			if err != nil {
++				lease.Close()
++				t.Fatalf("%s ensureStagingDir: %v", kind, err)
++			}
++			_ = st.Close()
++			key, ok := readStagingKey(lease.dir)
++			lease.Close()
++			if !ok {
++				t.Fatalf("%s readStagingKey failed", kind)
++			}
++			for i := 0; i < 3; i++ {
++				if err := os.WriteFile(filepath.Join(root, ".staging", fmt.Sprintf("foreign-%d.tmp", i)), []byte("x"), 0600); err != nil {
++					t.Fatalf("%s write foreign %d: %v", kind, i, err)
++				}
++			}
++
++			var subPath string
++			switch kind {
++			case "stage-dir":
++				name := signStagingDirName(key, "stage-dir-1-1-aabbccdd11223344")
++				subPath = filepath.Join(root, ".staging", name)
++				if err := os.Mkdir(subPath, 0700); err != nil {
++					t.Fatalf("%s mkdir: %v", kind, err)
++				}
++				if err := os.WriteFile(filepath.Join(subPath, "producer.json"), []byte(`{"schema":"cliproxy-review-v1"`), 0600); err != nil {
++					t.Fatalf("%s write marker: %v", kind, err)
++				}
++			case "stage-seal":
++				name := signStagingDirName(key, "stage-seal-1-2-aabbccdd11223344")
++				subPath = filepath.Join(root, ".staging", name)
++				if err := os.Mkdir(subPath, 0700); err != nil {
++					t.Fatalf("%s mkdir: %v", kind, err)
++				}
++				if err := os.WriteFile(filepath.Join(subPath, "producer.json"), []byte(`{"schema":"cliproxy-stage-seal-v1"`), 0600); err != nil {
++					t.Fatalf("%s write marker: %v", kind, err)
++				}
++			case "reclaim":
++				name := signStagingDirName(key, "reclaim-1-3-aabbccdd11223344")
++				subPath = filepath.Join(root, ".staging", name)
++				if err := os.Mkdir(subPath, 0700); err != nil {
++					t.Fatalf("%s mkdir: %v", kind, err)
++				}
++				launch := "review-e2460301-2222-4333-8444-555555550001"
++				mBytes, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: launch, Started: time.Now().Add(-time.Hour).UnixNano()})
++				if err := os.WriteFile(filepath.Join(subPath, "producer.json"), mBytes, 0600); err != nil {
++					t.Fatalf("%s write marker: %v", kind, err)
++				}
++			}
++
++			// Lock the non-empty subdir to 0500 (readable/traversable, NOT writable by non-root):
++			// restore 0700 on cleanup so TempDir removal succeeds.
++			if err := os.Chmod(subPath, 0500); err != nil {
++				t.Fatalf("%s chmod 0500: %v", kind, err)
++			}
++			defer func(p string) { _ = os.Chmod(p, 0700) }(subPath)
++
++			if err := ValidateConfiguredRoot(root); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "unreclaimable") {
++				t.Fatalf("%s ValidateConfiguredRoot(3 foreign + 1 non-empty 0500 %s) = %v, want unreclaimable ErrUnavailable", kind, kind, err)
++			}
++			// Restoring 0700 makes the non-empty signed subdir writable and reclaimable -> startup passes!
++			if err := os.Chmod(subPath, 0700); err != nil {
++				t.Fatalf("%s chmod 0700: %v", kind, err)
++			}
++			if err := ValidateConfiguredRoot(root); err != nil {
++				t.Fatalf("%s ValidateConfiguredRoot(3 foreign + 1 non-empty 0700 %s) = %v, want nil", kind, kind, err)
 +			}
 +		}
 +	})
