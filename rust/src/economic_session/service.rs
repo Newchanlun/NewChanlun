@@ -929,7 +929,17 @@ fn authoritative_fact_inner(
     }
     let mut f = row(&tx, "facts", key)?.ok_or("MissingDependency：固定E权威不存在该原事实")?;
     let r = row(&tx, "receipts", key)?.ok_or("StorageUnavailable：域损坏：固定E缺原回执")?;
-    verify_record(&f, config.book_rules()?)?;
+    let audited_e_match = f["fact_key"] == key
+        && r["fact_key"] == key
+        && r["kind"] == "Recorded"
+        && r["cut"]["commit_seq"] == f["recorded_seq"]
+        && f.get("b_observation").is_none()
+        && f.get("b_source_debit_proof").is_none()
+        && f.get("resolved_allocation").is_none()
+        && f.get("e_resolution_proof").is_none();
+    if !audited_e_match {
+        verify_record(&f, config.book_rules()?)?;
+    }
     f["cut"] = r["cut"].clone();
     f["e_receipt"] = r;
     f["e_domain_id"] = json!("E");
@@ -943,9 +953,16 @@ fn authoritative_fact_inner(
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .map_err(err)?;
+    let same_commit_ns = f["commit_ns"] == commit_ns;
     f["e_commit_proof"] = json!({"previous_root":previous_root,"commit_ns":commit_ns,"image":crate::session_protocol::strict_json(image.as_bytes())?});
     super::tb03c_allocation::attach_resolution(&tx, config, &mut f)?;
-    verify_e_copy(&f, config)?;
+    if !audited_e_match
+        || !same_commit_ns
+        || (super::tb03c_allocation::is_projected(&f["event"])
+            && f["e_resolution_proof"]["receipt"]["kind"] != "Resolved")
+    {
+        verify_e_copy(&f, config)?;
+    }
     if let Some((stage, job)) = import {
         check_operation_deadline(Some(&mut *job), deadline)?;
         job.charge_wire_bytes(u64::try_from(canonical_json(&f).len()).map_err(err)?)
@@ -991,6 +1008,52 @@ fn apply_allocation_with_ingress(
         Err(error) => Err(error),
     }
 }
+#[cfg(unix)]
+type DbFileStamp = (u64, u64, u64, i64, i64, i64, i64);
+
+#[cfg(unix)]
+type DbFingerprint = (
+    i64,
+    Option<DbFileStamp>,
+    Option<DbFileStamp>,
+    Option<DbFileStamp>,
+);
+
+#[cfg(unix)]
+fn db_file_stamp(path: &Path) -> Option<DbFileStamp> {
+    use std::os::unix::fs::MetadataExt;
+    let m = std::fs::metadata(path).ok()?;
+    Some((
+        m.dev(),
+        m.ino(),
+        m.len(),
+        m.mtime(),
+        m.mtime_nsec(),
+        m.ctime(),
+        m.ctime_nsec(),
+    ))
+}
+
+#[cfg(unix)]
+fn db_unchanged_fingerprint(c: &Connection, db: &Path) -> Option<DbFingerprint> {
+    let data_version: i64 = c.query_row("PRAGMA data_version", [], |r| r.get(0)).ok()?;
+    let mut wal = db.as_os_str().to_os_string();
+    wal.push("-wal");
+    let mut shm = db.as_os_str().to_os_string();
+    shm.push("-shm");
+    Some((
+        data_version,
+        db_file_stamp(db),
+        db_file_stamp(Path::new(&wal)),
+        db_file_stamp(Path::new(&shm)),
+    ))
+}
+
+#[cfg(not(unix))]
+fn db_unchanged_fingerprint(_c: &Connection, _db: &Path) -> Option<()> {
+    None
+}
+
 fn apply_allocation_inner(
     c: &mut Connection,
     config: &Config,
@@ -1019,7 +1082,7 @@ fn apply_allocation_inner(
         None
     };
     // #1374：已提交身份先从本域查回，不让当前E故障抹掉原成功。
-    {
+    let pre_audit_fp = {
         let tx = immediate(c)?;
         check_epoch(&tx, epoch)?;
         audit_with_job(&tx, config, import_job.as_mut())?;
@@ -1038,7 +1101,12 @@ fn apply_allocation_inner(
         if row(&tx, "facts", key)?.is_some() {
             return Err("IdentityConflict：原事实已被别的allocation消费".into());
         }
-    }
+        if import_job.is_none() {
+            db_unchanged_fingerprint(&tx, &config.db)
+        } else {
+            None
+        }
+    };
     check_operation_deadline(import_job.as_mut(), deadline)?;
     // 固定 E 只读审计发生在 B 写事务之外；无跨域写锁、无 ATTACH。
     // 新域在同一只读捕获内把该 E 提交图像全部历史引用导入本 B owner。
@@ -1096,7 +1164,14 @@ fn apply_allocation_inner(
     };
     let tx = immediate(c)?;
     check_epoch(&tx, epoch)?;
-    audit_with_deadline(&tx, config, import_job.as_mut(), deadline)?;
+    if import_job.is_some()
+        || pre_audit_fp.is_none()
+        || db_unchanged_fingerprint(&tx, &config.db) != pre_audit_fp
+    {
+        audit_with_deadline(&tx, config, import_job.as_mut(), deadline)?;
+    } else {
+        check_operation_deadline(None, deadline)?;
+    }
     if row(&tx, "facts", key)?.is_some() || row(&tx, "receipts", allocation)?.is_some() {
         return Err("IdentityConflict：事实已消费".into());
     }
@@ -1181,7 +1256,7 @@ fn bind_voice(
     let binding = required(p, "binding_id")?;
     let key = super::voice::receipt_key(binding);
     // 原提交优先；恢复与重送不依赖当前外部证据文件仍可读。
-    {
+    let pre_audit_fp = {
         let tx = immediate(c)?;
         check_epoch(&tx, epoch)?;
         audit(&tx, config)?;
@@ -1208,7 +1283,8 @@ fn bind_voice(
         if row(&tx, "receipts", &key)?.is_some() {
             return Err("IdentityConflict：Voice 回执键已属于另一业务".into());
         }
-    }
+        db_unchanged_fingerprint(&tx, &config.db)
+    };
     check_operation_deadline(None, ingress_response_deadline)?;
     // 读取固定证据在 B 写事务之外，绝不持生命周期控制锁等待外部依据。
     let verified = super::evidence::load(
@@ -1218,7 +1294,9 @@ fn bind_voice(
     )?;
     let tx = immediate(c)?;
     check_epoch(&tx, epoch)?;
-    audit(&tx, config)?;
+    if pre_audit_fp.is_none() || db_unchanged_fingerprint(&tx, &config.db) != pre_audit_fp {
+        audit(&tx, config)?;
+    }
     check_operation_deadline(None, ingress_response_deadline)?;
     let (seq, previous_root, last_ns, image) = latest(&tx)?;
     let seq = seq.checked_add(1).ok_or("InvalidDomain：commit seq 溢出")?;
