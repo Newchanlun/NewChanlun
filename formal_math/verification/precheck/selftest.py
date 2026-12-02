@@ -1600,7 +1600,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     expect("R57 缺 author 基线遇非祖先候选报 GIT 而非 NOT_ANCESTOR", got, 2, {"GIT"}, not got[1])
     # R57/R58/R59：大小写不敏感文件系统上核验松散引用大小写、相对符号链接跟随、lstat/读取故障闭环、旧版 HEAD 单跳闭环与工作树私有引用归属隔离。
     case_probe = """\
-import builtins, io, json as _pjson, os, runpy, signal as _probe_sig, subprocess, sys
+import builtins, ctypes, errno as _errno, fcntl, io, json as _pjson, os, runpy, shlex, signal, signal as _probe_sig, subprocess, sys, tempfile, time
 class _ProbeTimeout(Exception):
     pass
 _probe_log_path = sys.argv[6]
@@ -1608,36 +1608,96 @@ def _probe_emit(kind, pid, detail=""):
     with open(_probe_log_path, "a", encoding="utf-8") as _pf:
         _pf.write(_pjson.dumps([kind, pid, detail], ensure_ascii=False) + chr(10))
         _pf.flush()
-class _ProbeCtx:
-    def __init__(self, pid, reset=None):
-        self.pid = pid
-        self.reset = reset
-    def __enter__(self):
-        _probe_emit("START", self.pid, "")
-        return self
-    def __exit__(self, exc_type, exc, tb):
-        if exc_type is not None and (issubclass(exc_type, (KeyboardInterrupt, SystemExit)) or exc_type.__name__ == "CancelledBySignal"):
-            m["cleanup_active_procs"]()
-            return False
+def _run_forked_probe(pid, fn, limit=8.0):
+    _probe_emit("START", pid, "")
+    r_fd, w_fd = os.pipe()
+    child = os.fork()
+    if child == 0:
+        os.close(r_fd)
+        try:
+            os.setpgrp()
+        except OSError:
+            pass
+        try:
+            ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)
+        except Exception:
+            pass
         status, detail = "PASS", ""
-        if exc_type is not None:
-            if issubclass(exc_type, (_ProbeTimeout, subprocess.TimeoutExpired)):
-                status = "TIMEOUT"
-            else:
-                status = "FAIL"
-            detail = f"{exc_type.__name__}: {exc}"
+        try:
+            fn()
+        except (_ProbeTimeout, subprocess.TimeoutExpired) as exc:
+            status, detail = "TIMEOUT", f"{type(exc).__name__}: {exc}"
+        except BaseException as exc:
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)) or exc.__class__.__name__ == "CancelledBySignal":
+                m["cleanup_active_procs"]()
+                os._exit(130)
+            status, detail = "FAIL", f"{type(exc).__name__}: {exc}"
         try:
             m["cleanup_active_procs"]()
-            if self.reset is not None:
-                self.reset()
         except BaseException as cexc:
-            if isinstance(cexc, (KeyboardInterrupt, SystemExit)) or cexc.__class__.__name__ == "CancelledBySignal":
-                raise
             if status == "PASS":
-                status = "FAIL"
-                detail = f"cleanup {type(cexc).__name__}: {cexc}"
-        _probe_emit(status, self.pid, detail)
-        return exc_type is not None
+                status, detail = "FAIL", f"cleanup {type(cexc).__name__}: {cexc}"
+        try:
+            os.write(w_fd, (_pjson.dumps([status, detail], ensure_ascii=False) + chr(10)).encode("utf-8"))
+        except OSError:
+            pass
+        try:
+            os.close(w_fd)
+        except OSError:
+            pass
+        os._exit(0)
+    os.close(w_fd)
+    deadline = time.monotonic() + limit
+    timed_out = False
+    wait_st = None
+    try:
+        while True:
+            wpid, st = os.waitpid(child, os.WNOHANG)
+            if wpid == child:
+                wait_st = st
+                break
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                timed_out = True
+                try:
+                    os.killpg(child, signal.SIGKILL)
+                except OSError:
+                    try:
+                        os.kill(child, signal.SIGKILL)
+                    except OSError:
+                        pass
+                _, wait_st = os.waitpid(child, 0)
+                break
+            time.sleep(min(0.01, rem))
+        chunks = []
+        while True:
+            blk = os.read(r_fd, 65536)
+            if not blk:
+                break
+            chunks.append(blk)
+    finally:
+        os.close(r_fd)
+        if wait_st is None:
+            try:
+                os.killpg(child, signal.SIGKILL)
+            except OSError:
+                pass
+            try:
+                os.waitpid(child, 0)
+            except OSError:
+                pass
+    if timed_out:
+        _probe_emit("TIMEOUT", pid, f"sub-probe exceeded {limit:.1f}s")
+        return
+    if not os.WIFEXITED(wait_st) or os.WEXITSTATUS(wait_st) != 0:
+        _probe_emit("FAULT", pid, f"sub-probe exited abnormally wait_status={wait_st}")
+        return
+    raw = b"".join(chunks).strip()
+    if not raw:
+        _probe_emit("FAULT", pid, "sub-probe produced no status")
+        return
+    st_str, dt_str = _pjson.loads(raw.decode("utf-8", "replace"))
+    _probe_emit(st_str, pid, dt_str)
 m = runpy.run_path(sys.argv[1])
 g = m["lookup_ref"].__globals__
 for _s in g["CANCEL_SIGNALS"]:
@@ -1668,7 +1728,7 @@ def fake_git(gd, *args, **kw):
         return (1, b"")
     return (0, want + b"\\n", b"") if kw.get("capture_err") else (0, want + b"\\n")
 real_open = builtins.open
-with _ProbeCtx('00a_ref_case_symlink', lambda: (g.__setitem__("git", real_git), setattr(g["os"], "lstat", real_lstat), setattr(builtins, "open", real_open))):
+def _probe_fn_00a_ref_case_symlink():
     # P00a
     g["os"].lstat = fake_lstat
     g["git"] = fake_git
@@ -1699,7 +1759,8 @@ with _ProbeCtx('00a_ref_case_symlink', lambda: (g.__setitem__("git", real_git), 
         assert f.args[0] == "GIT", f"unexpected fault for HugeRef: {f.args}"
     else:
         raise AssertionError("oversized loose ref accepted")
-with _ProbeCtx('00b_ref_lstat_open_err', lambda: (g.__setitem__("git", real_git), setattr(g["os"], "lstat", real_lstat), setattr(builtins, "open", real_open))):
+_run_forked_probe('00a_ref_case_symlink', _probe_fn_00a_ref_case_symlink)
+def _probe_fn_00b_ref_lstat_open_err():
     # P00b
     g["os"].lstat = fake_lstat
     g["git"] = fake_git
@@ -1733,7 +1794,8 @@ with _ProbeCtx('00b_ref_lstat_open_err', lambda: (g.__setitem__("git", real_git)
             raise AssertionError("unreadable loose ref accepted")
     finally:
         builtins.open = real_open
-with _ProbeCtx('00c_old_head_single_hop', lambda: (g.__setitem__("git", real_git), setattr(g["os"], "lstat", real_lstat), setattr(builtins, "open", real_open))):
+_run_forked_probe('00b_ref_lstat_open_err', _probe_fn_00b_ref_lstat_open_err)
+def _probe_fn_00c_old_head_single_hop():
     # P00c
     g["os"].lstat = fake_lstat
     g["git"] = lambda gd, *args, **kw: (0, b"refs/heads/Release\\n")
@@ -1766,7 +1828,8 @@ with _ProbeCtx('00c_old_head_single_hop', lambda: (g.__setitem__("git", real_git
                 raise AssertionError(f"old HEAD fallback accepted: {mode}")
         finally:
             builtins.open = real_open
-with _ProbeCtx('00d_nonstd_head_symlink', lambda: (g.__setitem__("git", real_git), setattr(g["os"], "lstat", real_lstat), setattr(builtins, "open", real_open))):
+_run_forked_probe('00c_old_head_single_hop', _probe_fn_00c_old_head_single_hop)
+def _probe_fn_00d_nonstd_head_symlink():
     # P00d
     g["os"].lstat = fake_lstat
     nonstd_gd = os.path.join(os.fsencode(sys.argv[5]), b".git")
@@ -1777,9 +1840,9 @@ with _ProbeCtx('00d_nonstd_head_symlink', lambda: (g.__setitem__("git", real_git
         assert f.args[0] == "GIT", f"unexpected fault for nonstd HEAD symlink: {f.args}"
     else:
         raise AssertionError("nonstd HEAD symlink accepted as detached HEAD")
+_run_forked_probe('00d_nonstd_head_symlink', _probe_fn_00d_nonstd_head_symlink)
 g["git"] = real_git
 g["os"].lstat = real_lstat
-import ctypes, fcntl, shlex, signal, subprocess, tempfile, time
 try:
     ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)
 except Exception:
@@ -1860,11 +1923,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             if old_m is not None:
                 signal.pthread_sigmask(signal.SIG_SETMASK, old_m)
 
+    sh_cmd = b"\\x22$@\\x22; exit $?"
     def _reset_pg():
         g["GIT_TIMEOUT_SEC"] = 0.4
         g["git_argv"] = orig_argv
     try:
-        with _ProbeCtx('01_git_timeout', _reset_pg):
+        def _probe_fn_01_git_timeout():
             # 1) git() wrapped in /bin/sh (ok=(0, 1)) must kill the whole process group on timeout.
             pid_git = os.path.join(pg_dir, "git.pid")
             child_sleep = (
@@ -1884,7 +1948,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 raise AssertionError("hanging git call did not time out")
             wait_dead(pid_git, "git-sh-wrapper")
 
-        with _ProbeCtx('02_cf_query_timeout', _reset_pg):
+        _run_forked_probe('01_git_timeout', _probe_fn_01_git_timeout)
+        def _probe_fn_02_cf_query_timeout():
             # 2) CatFileStream.query() must time out when stdout stalls and kill its process group.
             pid_cf_q = os.path.join(pg_dir, "cf-query.pid")
             cf_hang = (
@@ -1907,7 +1972,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stream.close(check_eof=False)
             wait_dead(pid_cf_q, "cat-file-query")
 
-        with _ProbeCtx('03_cf_stderr_trickle', _reset_pg):
+        _run_forked_probe('02_cf_query_timeout', _probe_fn_02_cf_query_timeout)
+        def _probe_fn_03_cf_stderr_trickle():
             # 3) CatFileStream.query() must still time out under continuous stderr trickle.
             pid_cf_err = os.path.join(pg_dir, "cf-err.pid")
             cf_trickle = (
@@ -1932,7 +1998,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stream.close(check_eof=False)
             wait_dead(pid_cf_err, "cat-file-stderr-trickle")
 
-        with _ProbeCtx('04_cf_close_wait', _reset_pg):
+        _run_forked_probe('03_cf_stderr_trickle', _probe_fn_03_cf_stderr_trickle)
+        def _probe_fn_04_cf_close_wait():
             # 4) CatFileStream.close(check_eof=True) direct child closes pipes yet hangs before exit -> must hit proc.wait timeout.
             pid_cf_wait = os.path.join(pg_dir, "cf-wait.pid")
             cf_wait_hang = (
@@ -1962,7 +2029,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stream.close(check_eof=False)
             wait_dead(pid_cf_wait, "cat-file-close-wait")
 
-        with _ProbeCtx('05_full_stderr_pipe', _reset_pg):
+        _run_forked_probe('04_cf_close_wait', _probe_fn_04_cf_close_wait)
+        def _probe_fn_05_full_stderr_pipe():
             # 5) Full blocking caller stderr pipe must not block forward_stderr or CatFileStream timeout.
             r_full, w_full = os.pipe()
             orig_err_fd = g["ERR_FD"]
@@ -2008,7 +2076,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 os.close(r_full)
                 os.close(w_full)
 
-        with _ProbeCtx('06_sigterm_cleanup', _reset_pg):
+        _run_forked_probe('05_full_stderr_pipe', _probe_fn_05_full_stderr_pipe)
+        def _probe_fn_06_sigterm_cleanup():
             # 6) External SIGTERM to precheck main() must kill and reap active child process groups.
             pid_term = os.path.join(pg_dir, "sigterm-git.pid")
             term_child = (
@@ -2043,7 +2112,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 p_term.stdout.close()
                 p_term.stderr.close()
 
-        with _ProbeCtx('07_blocking_pipe_sigalrm', _reset_pg):
+        _run_forked_probe('06_sigterm_cleanup', _probe_fn_06_sigterm_cleanup)
+        def _probe_fn_07_blocking_pipe_sigalrm():
             # 7) Full blocking pipe: SIGALRM must break blocking os.write directly without poll() and without setting O_NONBLOCK.
             r_t, w_t = os.pipe()
             try:
@@ -2066,7 +2136,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 os.close(r_t)
                 os.close(w_t)
 
-        with _ProbeCtx('08_cli_fault_full_stderr', _reset_pg):
+        _run_forked_probe('07_blocking_pipe_sigalrm', _probe_fn_07_blocking_pipe_sigalrm)
+        def _probe_fn_08_cli_fault_full_stderr():
             # 8) End-to-end CLI writing final PRECHECK FAULT onto a full blocking stderr pipe must still exit 2 quickly.
             r_cli, w_cli = os.pipe()
             try:
@@ -2093,7 +2164,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 os.close(r_cli)
                 os.close(w_cli)
 
-        with _ProbeCtx('09a_sigterm_popen_race', _reset_pg):
+        _run_forked_probe('08_cli_fault_full_stderr', _probe_fn_08_cli_fault_full_stderr)
+        def _probe_fn_09a_sigterm_popen_race():
             # 9a) SIGTERM arriving between Popen() returning and ACTIVE_PROCS.add() must be deferred until registered and still kill grandchild.
             pid_win = os.path.join(pg_dir, "sigterm-win.pid")
             win_child = (
@@ -2130,7 +2202,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 p_win.stdout.close()
                 p_win.stderr.close()
 
-        with _ProbeCtx('09b_sigterm_waitpid_lock', _reset_pg):
+        _run_forked_probe('09a_sigterm_popen_race', _probe_fn_09a_sigterm_popen_race)
+        def _probe_fn_09b_sigterm_waitpid_lock():
             # 9b) SIGTERM arriving while holding proc._waitpid_lock must unwind cleanly without self-deadlock.
             pid_lock = os.path.join(pg_dir, "sigterm-lock.pid")
             lock_child = (
@@ -2168,7 +2241,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 p_lock.stdout.close()
                 p_lock.stderr.close()
 
-        with _ProbeCtx('09c_sigterm_timeout_cleanup', _reset_pg):
+        _run_forked_probe('09b_sigterm_waitpid_lock', _probe_fn_09b_sigterm_waitpid_lock)
+        def _probe_fn_09c_sigterm_timeout_cleanup():
             # 9c) SIGTERM arriving right after TimeoutExpired before kill_process_group sends SIGKILL must not deregister proc early.
             pid_tc = os.path.join(pg_dir, "sigterm-timeout-overlap.pid")
             tc_child = (
@@ -2205,7 +2279,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 p_tc.stdout.close()
                 p_tc.stderr.close()
 
-        with _ProbeCtx('09d_dstate_wait_bound', _reset_pg):
+        _run_forked_probe('09c_sigterm_timeout_cleanup', _probe_fn_09c_sigterm_timeout_cleanup)
+        def _probe_fn_09d_dstate_wait_bound():
             # 9d) kill_process_group must bound proc.wait() with KILL_WAIT_TIMEOUT_SEC (D-state uninterruptible I/O) and restore sigmask.
             orig_kill_wait = g["KILL_WAIT_TIMEOUT_SEC"]
             orig_waitid_09d = g["os"].waitid
@@ -2235,7 +2310,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 g["ACTIVE_PROCS"].discard(fake_d)
                 g["KILL_WAIT_TIMEOUT_SEC"] = orig_kill_wait
 
-        with _ProbeCtx('10a_nonzero_git_bg', _reset_pg):
+        _run_forked_probe('09d_dstate_wait_bound', _probe_fn_09d_dstate_wait_bound)
+        def _probe_fn_10a_nonzero_git_bg():
             # 10a) Non-zero git() exit with detached background descendant (closed stdio) must still kill the process group.
             pid_bg_git = os.path.join(pg_dir, "bg-git.pid")
             bg_grandchild = (
@@ -2255,7 +2331,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 raise AssertionError("nonzero git exit unexpectedly succeeded")
             wait_dead(pid_bg_git, "git-nonzero-bg-descendant")
 
-        with _ProbeCtx('10b_nonzero_cf_bg', _reset_pg):
+        _run_forked_probe('10a_nonzero_git_bg', _probe_fn_10a_nonzero_git_bg)
+        def _probe_fn_10b_nonzero_cf_bg():
             # 10b) Non-zero CatFileStream.close(check_eof=True) exit with detached background descendant must also kill the process group.
             pid_bg_cf = os.path.join(pg_dir, "bg-cf.pid")
             bg_cf_child = (
@@ -2287,7 +2364,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stream.close(check_eof=False)
             wait_dead(pid_bg_cf, "cat-file-nonzero-bg-descendant")
 
-        with _ProbeCtx('10c_ok128_bg', _reset_pg):
+        _run_forked_probe('10b_nonzero_cf_bg', _probe_fn_10b_nonzero_cf_bg)
+        def _probe_fn_10c_ok128_bg():
             # 10c) Exit code in ok=(0, 128) (e.g. show-ref exit 128) with detached background descendant must still kill the process group.
             pid_bg_ok = os.path.join(pg_dir, "bg-ok128.pid")
             bg_ok_child = (
@@ -2303,7 +2381,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             assert rc_ok128 == 128, f"expected rc=128, got {rc_ok128}"
             wait_dead(pid_bg_ok, "git-ok128-bg-descendant")
 
-        with _ProbeCtx('10d_cf_stdin_blk', _reset_pg):
+        _run_forked_probe('10c_ok128_bg', _probe_fn_10c_ok128_bg)
+        def _probe_fn_10d_cf_stdin_blk():
             # 10d) CatFileStream.query() must time out when writing OID to a full blocked stdin pipe and kill its process group.
             pid_stdin_blk = os.path.join(pg_dir, "cf-stdin-blk.pid")
             stdin_blk_child = (
@@ -2344,7 +2423,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stream.close(check_eof=False)
             wait_dead(pid_stdin_blk, "cat-file-stdin-blocked")
 
-        with _ProbeCtx('11a_pipe_buf_atomic', _reset_pg):
+        _run_forked_probe('10d_cf_stdin_blk', _probe_fn_10d_cf_stdin_blk)
+        def _probe_fn_11a_pipe_buf_atomic():
             # 11a) Mid-stream pipe backpressure must emit complete records only (zero truncated lines) and cap record length <= 4096.
             huge_rec = m["format_record"](b"RED", "PATH_GRAMMAR", b"formal_math/" + b"x" * 10000, "m" * 2000)
             assert len(huge_rec) <= 4096 and huge_rec.endswith(b"\\n"), f"record exceeded PIPE_BUF or missing LF: {len(huge_rec)}"
@@ -2392,7 +2472,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 if w_bp is not None:
                     os.close(w_bp)
 
-        with _ProbeCtx('11c_pollout_page_slot', _reset_pg):
+        _run_forked_probe('11a_pipe_buf_atomic', _probe_fn_11a_pipe_buf_atomic)
+        def _probe_fn_11c_pollout_page_slot():
             # 11c) Pipe with all page slots allocated yet 2000B free in last page (poll(POLLOUT) == []) must still write a green line immediately.
             r_lp, w_lp = os.pipe()
             try:
@@ -2420,7 +2501,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 os.close(r_lp)
                 os.close(w_lp)
 
-        with _ProbeCtx('11d_stderr_leading_lf', _reset_pg):
+        _run_forked_probe('11c_pollout_page_slot', _probe_fn_11c_pollout_page_slot)
+        def _probe_fn_11d_stderr_leading_lf():
             # 11d) Partial stderr diagnostic without trailing LF must cause subsequent PRECHECK FAULT to prepend LF so it sits on its own line.
             r_sf, w_sf = os.pipe()
             orig_err_fd2 = g["ERR_FD"]
@@ -2443,7 +2525,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 if w_sf is not None:
                     os.close(w_sf)
 
-        with _ProbeCtx('12a_prereap_killpg', _reset_pg):
+        _run_forked_probe('11d_stderr_leading_lf', _probe_fn_11d_stderr_leading_lf)
+        def _probe_fn_12a_prereap_killpg():
             # 12a) R69: killpg must run strictly BEFORE leader proc is reaped (proc.returncode is None) on git() and CatFileStream.close(), and never after reaping.
             g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
             reaped_killpg = []
@@ -2482,7 +2565,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 g["spawn_process"] = orig_spawn_r69
                 g["os"].killpg = orig_killpg_r69
 
-        with _ProbeCtx('12b_repeat_itimer', _reset_pg):
+        _run_forked_probe('12a_prereap_killpg', _probe_fn_12a_prereap_killpg)
+        def _probe_fn_12b_repeat_itimer():
             # 12b) R69: Repeating ITIMER_REAL must interrupt blocking os.write even if the first SIGALRM fires before write(2) enters the kernel.
             rep_script = (
                 "import errno, fcntl, os, runpy, sys, time\\n"
@@ -2529,7 +2613,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 p_rep.stdout.close()
                 p_rep.stderr.close()
 
-        with _ProbeCtx('12c_nonblock_eagain', _reset_pg):
+        _run_forked_probe('12b_repeat_itimer', _probe_fn_12b_repeat_itimer)
+        def _probe_fn_12c_nonblock_eagain():
             # 12c) R69: Inherited O_NONBLOCK stdout/stderr must retry EAGAIN up to idle_timeout without mutating FD flags, and time out cleanly if permanently full.
             import threading
             r_nb, w_nb = os.pipe()
@@ -2570,7 +2655,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 os.close(r_nb)
                 os.close(w_nb)
 
-        with _ProbeCtx('12d_cf_close_flood', _reset_pg):
+        _run_forked_probe('12c_nonblock_eagain', _probe_fn_12c_nonblock_eagain)
+        def _probe_fn_12d_cf_close_flood():
             # 12d) R69: CatFileStream.close(check_eof=True) must stop immediately on first trailing stdout byte without unbounded buffering.
             flood_code = (
                 "import sys\\n"
@@ -2619,7 +2705,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 g["os"].read = old_read_flood
                 g["git_argv"] = orig_argv
 
-        with _ProbeCtx('13a_sigchld_echild', _reset_pg):
+        _run_forked_probe('12d_cf_close_flood', _probe_fn_12d_cf_close_flood)
+        def _probe_fn_13a_sigchld_echild():
             # 13a) R70/R71: Inherited SIGCHLD=SIG_IGN must NOT silently turn non-zero Git exit into rc=0, and ECHILD in both git() and CatFileStream.close() must fail closed with Fault(GIT) and ZERO subsequent killpg calls.
             sigchld_script = (
                 "import os, runpy, signal, sys\\n"
@@ -2686,6 +2773,16 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    g['os'].waitid = lambda *a, **kw: None\\n"
                 "    m['kill_process_group'](lost_p)\\n"
                 "    assert not killpg_calls, f'kill_process_group signaled already-discarded proc (R71): {killpg_calls!r}'\\n"
+                "    def deny_waitid(*a, **kw): raise PermissionError(1, 'Operation not permitted')\\n"
+                "    g['os'].waitid = deny_waitid\\n"
+                "    before_sp = len(spawned)\\n"
+                "    try:\\n"
+                "        m['git'](None, b'--version')\\n"
+                "    except m['Fault'] as f4:\\n"
+                "        assert f4.args[0] == 'GIT' and f4.args[1] == b'waitid', f'unexpected waitid EPERM fault: {f4.args}'\\n"
+                "    else:\\n"
+                "        raise AssertionError('git() spawned subprocess despite waitid EPERM')\\n"
+                "    assert len(spawned) == before_sp, 'Popen was called despite waitid EPERM'\\n"
                 "finally:\\n"
                 "    g['os'].waitid = orig_waitid\\n"
                 "    g['os'].killpg = orig_killpg\\n"
@@ -2708,7 +2805,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 p_chld.stdout.close()
                 p_chld.stderr.close()
 
-        with _ProbeCtx('13b_bounded_stdout_hdr', _reset_pg):
+        _run_forked_probe('13a_sigchld_echild', _probe_fn_13a_sigchld_echild)
+        def _probe_fn_13b_bounded_stdout_hdr():
             # 13b) R70: Bounded stdout in git() and bounded header line in CatFileStream._readline must reject oversized output before OOM.
             big_out_code = (
                 "import sys\\n"
@@ -2753,7 +2851,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             finally:
                 g["git_argv"] = orig_argv
 
-        with _ProbeCtx('13c_open_reg_toctou', _reset_pg):
+        _run_forked_probe('13b_bounded_stdout_hdr', _probe_fn_13b_bounded_stdout_hdr)
+        def _probe_fn_13c_open_reg_toctou():
             # 13c) R72: lstat->open TOCTOU swapping commondir or loose ref to a FIFO must fail immediately via O_NONBLOCK + fstat without blocking open(2).
             fifo_toctou_script = (
                 "import os, runpy, sys, tempfile\\n"
@@ -2808,7 +2907,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 p_toctou.stdout.close()
                 p_toctou.stderr.close()
 
-        with _ProbeCtx('13d_no_sigalrm_full_stderr', _reset_pg):
+        _run_forked_probe('13c_open_reg_toctou', _probe_fn_13c_open_reg_toctou)
+        def _probe_fn_13d_no_sigalrm_full_stderr():
             # 13d) R66/R72: Platform without SIGALRM/setitimer/pthread_kill (simulated Windows) with a full stderr pipe must return ETIMEDOUT (not AttributeError/EIO) and exit 2 promptly instead of hanging.
             win_full_script = (
                 "import errno, runpy, select, signal, sys, types\\n"
@@ -2849,7 +2949,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 os.close(r_wf)
                 os.close(w_wf)
 
-        with _ProbeCtx('13e_setitimer_pkill_fallback', _reset_pg):
+        _run_forked_probe('13d_no_sigalrm_full_stderr', _probe_fn_13d_no_sigalrm_full_stderr)
+        def _probe_fn_13e_setitimer_pkill_fallback():
             # 13e) R73/R74/R75: When setitimer() fails with OSError at runtime, pthread_kill(SIGALRM) watchdog must keep os.write synchronous on main thread:
             #   (1) last-page-writable pipe (2000B free where select/poll == []) still emits GREEN rc=0;
             #   (2) shared-pipe TOCTOU (pipe becomes full right before os.write) interrupts cleanly rc=2, writes PRECHECK FAULT OUTPUT to writable stderr, and emits ZERO late GREEN after drain.
@@ -2957,7 +3058,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 if w_ti_err is not None:
                     os.close(w_ti_err)
 
-        with _ProbeCtx('13g_both_refused', _reset_pg):
+        _run_forked_probe('13e_setitimer_pkill_fallback', _probe_fn_13e_setitimer_pkill_fallback)
+        def _probe_fn_13g_both_refused():
             # 13g) R75/R76/R77: When BOTH setitimer() and pthread_kill() are refused, full pipe, PTY AND blocking regular-file writes must fail fast with ETIMEDOUT (0 bytes written), while CatFileStream.query() MUST still succeed via its private O_NONBLOCK in_fd; Thread.start RuntimeError must still exit 2 cleanly.
             both_refused_script = (
                 "import errno, fcntl, os, pty, runpy, signal, sys, tempfile, threading, time\\n"
@@ -3041,7 +3143,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 p_br.stdout.close()
                 p_br.stderr.close()
 
-        with _ProbeCtx('13f_pack_refs_race', _reset_pg):
+        _run_forked_probe('13g_both_refused', _probe_fn_13g_both_refused)
+        def _probe_fn_13f_pack_refs_race():
             # 13f) R73/R74: Concurrent git pack-refs removing loose ref between lstat->scandir OR scandir->open must return None/cleanly (allow packed-refs resolution), NOT BAD_REV or GIT.
             with tempfile.TemporaryDirectory(prefix="r73-packrace-") as pr_dir:
                 pr_gd = os.path.join(os.fsencode(pr_dir), b"repo.git")
@@ -3075,7 +3178,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 finally:
                     builtins.open = real_open_pr
 
-        with _ProbeCtx('11b_steady_red_lines', _reset_pg):
+        _run_forked_probe('13f_pack_refs_race', _probe_fn_13f_pack_refs_race)
+        def _probe_fn_11b_steady_red_lines():
             # 11b) Steady writable stdout emitting many red lines beyond STDOUT_WRITE_TIMEOUT_SEC total wall time must NOT drop trailing lines.
             r_st, w_st = os.pipe()
             orig_out_timeout = g["STDOUT_WRITE_TIMEOUT_SEC"]
@@ -3109,6 +3213,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 os.close(r_st)
                 if w_st is not None:
                     os.close(w_st)
+        _run_forked_probe('11b_steady_red_lines', _probe_fn_11b_steady_red_lines)
     finally:
         m["cleanup_active_procs"]()
         g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
@@ -3117,9 +3222,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     with tempfile.NamedTemporaryFile(prefix="precheck-probe-", suffix=".jsonl", delete=False) as _pf:
         probe_log = _pf.name
     try:
-        got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink, probe_log], py=("-c", case_probe), timeout=25)
+        got_case = run(script, [r, repo.linked_wt, green, repo.head_nonstd_symlink, probe_log], py=("-c", case_probe), timeout=180)
         probe_done = {}
-        probe_started = None
         if os.path.exists(probe_log):
             with open(probe_log, encoding="utf-8", errors="replace") as _rf:
                 for _ln in _rf:
@@ -3130,24 +3234,15 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         _kind, _pid, _detail = json.loads(_ln)
                     except Exception:
                         continue
-                    if _kind == "START":
-                        probe_started = _pid
-                    else:
+                    if _kind != "START":
                         probe_done[_pid] = (_kind, _detail)
-                        if probe_started == _pid:
-                            probe_started = None
     finally:
         try:
             os.unlink(probe_log)
         except OSError:
             pass
-    if got_case[0] == 124 and probe_started is not None and probe_started not in probe_done:
-        probe_done[probe_started] = ("TIMEOUT", "外层组合探针超时(rc=124)")
-        results.append(("探针:runner", True, (0, b"", b"")))
-    elif got_case[0] == 124:
-        results.append(("探针:runner", False, (124, b"", "组合探针在首个子探针启动前或收尾阶段超时(rc=124)".encode("utf-8"))))
-    elif got_case[0] != 0:
-        detail = got_case[2] or ("组合探针异常退出 rc=%d" % got_case[0]).encode("utf-8")
+    if got_case[0] != 0:
+        detail = got_case[2] or ("组合探针运行器异常退出或总超时 rc=%d" % got_case[0]).encode("utf-8")
         results.append(("探针:runner", False, (125, got_case[1], detail)))
     else:
         results.append(("探针:runner", True, (0, b"", b"")))
@@ -3159,6 +3254,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 results.append((_cname, True, (0, b"", b"")))
             elif _st == "TIMEOUT":
                 results.append((_cname, False, (124, b"", _dt.encode("utf-8"))))
+            elif _st == "FAULT":
+                results.append((_cname, False, (125, b"", _dt.encode("utf-8"))))
             else:
                 results.append((_cname, False, (1, b"", _dt.encode("utf-8"))))
         else:
@@ -3327,20 +3424,44 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     return results
 
 
+_SKIP_SENTINEL = "子探针未执行".encode("utf-8")
+
+
+def _classify_results(results):
+    """将用例结果四分：正常断言失败/允许超时 failed_names、超时 timeout_names（rc=124）、进程信号终止或运行器故障 fault_names（rc<0 或 rc=125）、未执行 skipped_names。"""
+    failed_names, timeout_names, fault_names, skipped_names = [], [], [], []
+    for name, ok, got in results:
+        if ok:
+            continue
+        rc_val = got[0] if got is not None else None
+        if rc_val == 124:
+            timeout_names.append(name)
+            failed_names.append(name)
+        elif rc_val is not None and rc_val < 0:
+            fault_names.append(name)
+        elif rc_val == 125:
+            if name.startswith("探针:") and got[2] == _SKIP_SENTINEL:
+                skipped_names.append(name)
+            else:
+                fault_names.append(name)
+        else:
+            failed_names.append(name)
+    return failed_names, timeout_names, fault_names, skipped_names
+
+
 def evaluate_mutant_result(expected_cases, allowed_timeouts, failed_names, timeout_names,
                            fault_names=(), skipped_names=()):
-    """按预期目标用例、允许超时、测试进程故障与未执行集合裁定弱化结果：异常退出、未执行或无关超时均单列为自测故障，绝不计为已检出。"""
+    """按预期目标用例、允许超时、进程故障与未执行集合裁定弱化结果：任何信号终止、异常退出、未执行或无关超时均单列为自测故障，绝不计为已检出。"""
     failed_set = set(failed_names)
     allowed_set = set(allowed_timeouts)
-    skipped_set = set(skipped_names)
     if fault_names:
-        return "FAULT", "测试进程异常退出：%s" % "、".join(fault_names)
+        return "FAULT", "测试进程异常终止或故障：%s" % "、".join(fault_names)
+    if skipped_names:
+        return "FAULT", "存在未执行探针：%s" % "、".join(skipped_names)
     unexpected_timeouts = [t for t in timeout_names if t not in allowed_set]
     if unexpected_timeouts:
         return "FAULT", "无关或未声明用例超时：%s" % "、".join(unexpected_timeouts)
-    if skipped_names and not any(t in allowed_set for t in timeout_names):
-        return "FAULT", "存在未执行探针：%s" % "、".join(skipped_names)
-    missed = [c for c in expected_cases if c not in failed_set or c in skipped_set]
+    missed = [c for c in expected_cases if c not in failed_set]
     if missed:
         return "SURVIVED", "预期目标用例未失败：%s" % "、".join(missed)
     return "KILLED", "目标用例 %d/%d 已检出" % (len(expected_cases), len(expected_cases))
@@ -3355,18 +3476,23 @@ def _verify_mutant_evaluator():
             return False
         if not all(isinstance(c, str) and c for c in allowed_to):
             return False
+    sigkill_cls = _classify_results([("c1", False, (-9, b"", b""))])
+    skip_cls = _classify_results([("探针:c1", False, (125, b"", _SKIP_SENTINEL))])
+    runner_cls = _classify_results([("探针:runner", False, (125, b"", b"runner timeout"))])
     checks = [
+        sigkill_cls == ([], [], ["c1"], []),
+        evaluate_mutant_result(("c1",), (), *sigkill_cls)[0] == "FAULT",
+        skip_cls == ([], [], [], ["探针:c1"]),
+        evaluate_mutant_result(("探针:c1",), (), *skip_cls)[0] == "FAULT",
+        runner_cls == ([], [], ["探针:runner"], []),
+        evaluate_mutant_result(("c1",), (), *runner_cls)[0] == "FAULT",
         evaluate_mutant_result(("c1",), (), ["c2"], ["c2"])[0] == "FAULT",
         evaluate_mutant_result(("c1",), (), ["c1", "c2"], ["c2"])[0] == "FAULT",
         evaluate_mutant_result(("c1",), (), ["c1"], ["c1"])[0] == "FAULT",
         evaluate_mutant_result(("c1",), ("c1",), ["c1"], ["c1"])[0] == "KILLED",
         evaluate_mutant_result(("c1",), (), ["c2"], [])[0] == "SURVIVED",
         evaluate_mutant_result(("c1",), (), ["c1"], [])[0] == "KILLED",
-        evaluate_mutant_result(("c1",), (), ["c1"], [], fault_names=["探针:runner"])[0] == "FAULT",
-        evaluate_mutant_result(("c1",), (), [], ["探针:runner"], skipped_names=["c1"])[0] == "FAULT",
-        evaluate_mutant_result(("c1",), (), [], [], skipped_names=["c1"])[0] == "FAULT",
-        evaluate_mutant_result(("c1",), ("c1",), ["c1"], ["c1"], skipped_names=["c2"])[0] == "KILLED",
-        evaluate_mutant_result(("c2",), ("c1",), ["c1"], ["c1"], skipped_names=["c2"])[0] == "SURVIVED",
+        evaluate_mutant_result(("c1",), ("c1",), ["c1"], ["c1"], skipped_names=["c2"])[0] == "FAULT",
     ]
     return all(checks)
 
@@ -3421,15 +3547,12 @@ def suite_detail(script, tmp, verbose, fixture=None):
     results.append(("弱化目标用例名在基线套件中全部存在", not missing_refs,
                     None if not missing_refs else (1, b"", ("缺失目标用例：" + ", ".join(missing_refs)).encode("utf-8"))))
     all_names.add("弱化目标用例名在基线套件中全部存在")
-    fault_names = [name for name, ok, got in results if not ok and name == "探针:runner" and got is not None and got[0] == 125]
-    skipped_names = [name for name, ok, got in results if not ok and name != "探针:runner" and got is not None and got[0] == 125]
-    timeout_names = [name for name, ok, got in results if not ok and got is not None and got[0] == 124]
-    failed_names = [name for name, ok, got in results if not ok and not (got is not None and got[0] == 125)]
+    failed_names, timeout_names, fault_names, skipped_names = _classify_results(results)
     if verbose:
         for name, ok, got in results:
             if not ok:
                 rc_val = got and got[0]
-                tag = "TIMEOUT" if rc_val == 124 else ("FAULT" if (rc_val == 125 and name == "探针:runner") else ("SKIP" if rc_val == 125 else "FAIL"))
+                tag = "TIMEOUT" if rc_val == 124 else ("SKIP" if (rc_val == 125 and got[2] == _SKIP_SENTINEL) else ("FAULT" if (rc_val is not None and (rc_val < 0 or rc_val == 125)) else "FAIL"))
                 out("%s %s: rc=%s\n%s%s" % (tag, name, rc_val, got and got[1].decode("utf-8", "replace") or "",
                                              got and got[2].decode("utf-8", "replace") or ""))
     return len(results), failed_names, timeout_names, fault_names, skipped_names, all_names
@@ -4050,7 +4173,7 @@ MUTANTS = [
      '        out, err = _communicate_unreaped(proc, data, deadline, capture_err=capture_err)\n        wait_and_cleanup_group(proc, deadline)\n',
      '        out, err = proc.communicate(input=data)\n        ACTIVE_PROCS.discard(proc)\n',
      ('探针:01_git_timeout',),
-     ('探针:01_git_timeout',)),
+     ('探针:01_git_timeout', '探针:09b_sigterm_waitpid_lock', '探针:09c_sigterm_timeout_cleanup')),
     ('R63 超时或中止时只杀外层壳进程不清理进程组导致孙子进程残留',
      '            if owned:\n                try:\n                    os.killpg(proc.pid, signal.SIGKILL)\n                except OSError:\n',
      '            if owned:\n                try:\n                    proc.kill()\n                except OSError:\n',
@@ -4070,7 +4193,7 @@ MUTANTS = [
      '    written, _ = _write_bounded(ERR_FD, data, deadline=limit)\n    if written > 0:\n        STDERR_NEEDS_LF = data[written - 1:written] != b"\\n"\n',
      '    try:\n        while data:\n            data = data[os.write(ERR_FD, data):]\n    except OSError:\n        pass\n',
      ('探针:05_full_stderr_pipe',),
-     ('探针:05_full_stderr_pipe',)),
+     ('探针:05_full_stderr_pipe', '探针:08_cli_fault_full_stderr')),
     ('R64 main 未注册 SIGTERM 清理处理器导致外部取消时残留 Git 进程组',
      '            if prev != signal.SIG_IGN:\n                signal.signal(sig, _raise_cancel)\n                old_handlers[sig] = prev\n',
      '            pass\n',
@@ -4085,7 +4208,7 @@ MUTANTS = [
      '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',
      '                        pass\n',
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2',),
-     ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:05_full_stderr_pipe')),
+     ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:05_full_stderr_pipe', '探针:07_blocking_pipe_sigalrm', '探针:08_cli_fault_full_stderr', '探针:11a_pipe_buf_atomic', '探针:12b_repeat_itimer', '探针:13e_setitimer_pkill_fallback', '探针:13g_both_refused')),
     ('R65 spawn_process 启动与登记期间未屏蔽取消信号导致刚启动进程组残留',
      '            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n        except (AttributeError, OSError):\n            old_mask = None\n    preexec =',
      '            old_mask = None\n        except (AttributeError, OSError):\n            old_mask = None\n    preexec =',
@@ -4167,8 +4290,13 @@ MUTANTS = [
      ('探针:13a_sigchld_echild',),
      ()),
     ('R79 kill_process_group 强杀前未以 waitid 核验归属导致失权 PID 复用后仍发 SIGKILL',
-     '            if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):\n                try:\n                    os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)\n                except OSError:\n                    owned = False\n',
+     '            if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):\n                while True:\n                    try:\n                        os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)\n                        break\n                    except InterruptedError:\n                        continue\n                    except ChildProcessError:\n                        owned = False\n                        break\n                    except OSError:\n                        # spawn_process 已预验 waitid(WNOWAIT) 可用；运行期非 ECHILD 异常不得当作已失权而遗留活跃进程组。\n                        break\n',
      '            owned = True\n',
+     ('探针:13a_sigchld_echild',),
+     ()),
+    ('R80 spawn_process 启动 Git 前未预验 waitid(WNOWAIT) 可用性导致沙箱 EPERM 时遗留活跃进程组',
+     '    _require_waitid()\n',
+     '    pass\n',
      ('探针:13a_sigchld_echild',),
      ()),
     ('R72 常规文件打开去掉 O_NONBLOCK 与 fstat 导致 lstat 与 open 间替换为 FIFO 时阻塞',

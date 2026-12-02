@@ -395,10 +395,18 @@ def kill_process_group(proc):
         if proc in ACTIVE_PROCS and proc.returncode is None:
             owned = True
             if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
-                try:
-                    os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
-                except OSError:
-                    owned = False
+                while True:
+                    try:
+                        os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
+                        break
+                    except InterruptedError:
+                        continue
+                    except ChildProcessError:
+                        owned = False
+                        break
+                    except OSError:
+                        # spawn_process 已预验 waitid(WNOWAIT) 可用；运行期非 ECHILD 异常不得当作已失权而遗留活跃进程组。
+                        break
             if owned:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
@@ -561,8 +569,21 @@ def cleanup_active_procs():
             signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
 
 
+def _require_waitid():
+    """启动任何 Git 子进程前确认内核与沙箱允许 waitid(WNOWAIT)，避免运行期 EPERM/ENOSYS 导致无法安全核验归属或遗留进程组。"""
+    if not (hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT")):
+        raise Fault("GIT", b"waitid", "运行环境缺少 waitid(WNOWAIT) 能力，拒绝启动 Git 子进程")
+    try:
+        os.waitid(os.P_PID, os.getpid(), os.WEXITED | os.WNOWAIT | os.WNOHANG)
+    except ChildProcessError:
+        return
+    except OSError as e:
+        raise Fault("GIT", b"waitid", "运行环境拒绝 waitid(WNOWAIT)（%s），拒绝启动 Git 子进程" % (e.strerror or e))
+
+
 def spawn_process(argv, *, stderr=subprocess.PIPE):
-    """在屏蔽取消信号的临界区内启动独立会话子进程并完成登记，先确保 SIGCHLD 不为 SIG_IGN 以免内核自动回收导致退出码丢失。"""
+    """在屏蔽取消信号的临界区内启动独立会话子进程并完成登记，先确保 waitid(WNOWAIT) 可用且 SIGCHLD 不为 SIG_IGN 以免失权或退出码丢失。"""
+    _require_waitid()
     chld = getattr(signal, "SIGCHLD", None)
     if chld is not None:
         try:
