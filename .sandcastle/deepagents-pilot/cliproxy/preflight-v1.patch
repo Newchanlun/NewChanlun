@@ -13498,10 +13498,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..d8269ba 100644
+index e69de29..9c439f1 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,23521 @@
+@@ -0,0 +1,23578 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14259,15 +14259,20 @@ index e69de29..d8269ba 100644
 +)
 +
 +type stagingRootQuotaLock struct {
-+	refreshMu  sync.Mutex
-+	mu         sync.Mutex
-+	countValid bool
-+	countCap   bool
-+	countMeta  rootDirStatMeta
-+	entryCount int
-+	gen        uint64
-+	refs       int
-+	touched    atomic.Int64
++	refreshMu         sync.Mutex
++	mu                sync.Mutex
++	countValid        bool
++	countCap          bool
++	countMeta         rootDirStatMeta
++	entryCount        int
++	gen               uint64
++	stagingKeySynced  bool
++	stagingKeyRootDev uint64
++	stagingKeyRootIno uint64
++	stagingKeyDev     uint64
++	stagingKeyIno     uint64
++	refs              int
++	touched           atomic.Int64
 +}
 +
 +var stagingQuotaFullScans atomic.Int64
@@ -31034,23 +31039,28 @@ index e69de29..d8269ba 100644
 +	activeStaging   = make(map[string]int)
 +)
 +
-+func readStagingKey(rootHandle *os.Root) ([]byte, bool) {
++func readStagingKeyWithIdentity(rootHandle *os.Root) ([]byte, uint64, uint64, bool) {
 +	if rootHandle == nil {
-+		return nil, false
++		return nil, 0, 0, false
 +	}
-+	raw, _, _, _, ok := readPrivateRegularFileInSubdir(rootHandle, ".staging-key", 1024)
-+	if !ok {
-+		return nil, false
++	raw, keyDev, keyIno, hasKeyID, ok := readPrivateRegularFileInSubdir(rootHandle, ".staging-key", 1024)
++	if !ok || !hasKeyID {
++		return nil, 0, 0, false
 +	}
 +	var sk stagingKeyFile
 +	if decodeExactReceiptJSON(raw, stagingKeyJSONKeys, &sk) != nil || sk.Schema != stagingKeySchema || !isSHA256Hex(sk.Key) {
-+		return nil, false
++		return nil, 0, 0, false
 +	}
 +	keyBytes, err := hex.DecodeString(sk.Key)
 +	if err != nil || len(keyBytes) != 32 {
-+		return nil, false
++		return nil, 0, 0, false
 +	}
-+	return keyBytes, true
++	return keyBytes, keyDev, keyIno, true
++}
++
++func readStagingKey(rootHandle *os.Root) ([]byte, bool) {
++	keyBytes, _, _, ok := readStagingKeyWithIdentity(rootHandle)
++	return keyBytes, ok
 +}
 +
 +func signStagingEntryName(key []byte, domain, base string) string {
@@ -31153,11 +31163,62 @@ index e69de29..d8269ba 100644
 +	if rootHandle == nil || stagingRoot == nil {
 +		return ErrUnavailable
 +	}
-+	if _, err := rootHandle.Lstat(".staging-key"); err == nil {
-+		if _, ok := readStagingKey(rootHandle); !ok {
++	qState, releaseQ := acquireStagingQuotaState(root)
++	defer releaseQ()
++
++	// confirmStagingKeyDurable ensures .staging-key is both readable/valid AND durably
++	// fsynced into rootHandle for this exact (rootDev, rootIno, keyDev, keyIno) BEFORE any
++	// caller may sign or create staging entries with it. If an earlier publish failed at
++	// syncPinnedDir(rootHandle, root) leaving .staging-key visible in page cache, subsequent
++	// retries MUST re-run and pass syncPinnedDir(rootHandle, root) rather than skipping sync.
++	confirmStagingKeyDurable := func(forceSync bool) error {
++		_, keyDev, keyIno, ok := readStagingKeyWithIdentity(rootHandle)
++		if !ok {
 +			return ErrUnavailable
 +		}
++		rootMeta := statRootHandleMeta(rootHandle)
++		if !rootMeta.valid {
++			return ErrUnavailable
++		}
++		if !forceSync {
++			qState.mu.Lock()
++			alreadySynced := qState.stagingKeySynced &&
++				qState.stagingKeyRootDev == rootMeta.dev &&
++				qState.stagingKeyRootIno == rootMeta.ino &&
++				qState.stagingKeyDev == keyDev &&
++				qState.stagingKeyIno == keyIno
++			qState.mu.Unlock()
++			if alreadySynced {
++				return nil
++			}
++		} else {
++			qState.mu.Lock()
++			qState.stagingKeySynced = false
++			qState.mu.Unlock()
++		}
++		if err := syncPinnedDir(rootHandle, root); err != nil {
++			return err
++		}
++		_, keyDev2, keyIno2, ok2 := readStagingKeyWithIdentity(rootHandle)
++		if !ok2 || keyDev2 != keyDev || keyIno2 != keyIno {
++			return ErrUnavailable
++		}
++		rootMeta2 := statRootHandleMeta(rootHandle)
++		if !rootMeta2.valid || rootMeta2.dev != rootMeta.dev || rootMeta2.ino != rootMeta.ino {
++			return ErrUnavailable
++		}
++		qState.mu.Lock()
++		qState.stagingKeySynced = true
++		qState.stagingKeyRootDev = rootMeta2.dev
++		qState.stagingKeyRootIno = rootMeta2.ino
++		qState.stagingKeyDev = keyDev2
++		qState.stagingKeyIno = keyIno2
++		qState.mu.Unlock()
 +		return nil
++	}
++
++	if _, err := rootHandle.Lstat(".staging-key"); err == nil {
++		return confirmStagingKeyDurable(false)
 +	} else if !errors.Is(err, os.ErrNotExist) {
 +		return ErrUnavailable
 +	}
@@ -31199,8 +31260,6 @@ index e69de29..d8269ba 100644
 +	}
 +	defer stagingDirFD.Close()
 +
-+	qState, releaseQ := acquireStagingQuotaState(root)
-+	defer releaseQ()
 +	qState.mu.Lock()
 +	if qErr := ensureStagingQuotaLocked(qState, rootHandle, stagingRoot, root, inspectBudget); qErr != nil {
 +		qState.mu.Unlock()
@@ -31235,13 +31294,11 @@ index e69de29..d8269ba 100644
 +	if renErr != nil {
 +		_ = removeStagingEntryTracked(root, stagingRoot, stagingKeyTempName)
 +		if os.IsExist(renErr) {
-+			if _, ok := readStagingKey(rootHandle); ok {
-+				return nil
-+			}
++			return confirmStagingKeyDurable(false)
 +		}
 +		return ErrUnavailable
 +	}
-+	if err := syncPinnedDir(rootHandle, root); err != nil {
++	if err := confirmStagingKeyDurable(true); err != nil {
 +		return err
 +	}
 +	_ = syncPinnedDir(stagingRoot, filepath.Join(root, ".staging"))
@@ -37024,10 +37081,10 @@ index e69de29..d8269ba 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..0579520 100644
+index e69de29..57ddc1f 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,33202 @@
+@@ -0,0 +1,33292 @@
 +package preflightreceipt
 +
 +import (
@@ -70229,6 +70286,96 @@ index e69de29..0579520 100644
 +			t.Fatalf("513th createStagingFile succeeded after coarse-mtime remove + concurrent rescan!")
 +		}
 +	})
++}
++
++func TestR244StagingKeyRootFsyncFailureBlocksReuseUntilSynced(t *testing.T) {
++	oldSyncDirFn := syncDirFn
++	defer func() { syncDirFn = oldSyncDirFn }()
++
++	root := filepath.Join(t.TempDir(), "r244-staging-key-fsync")
++	lease, err := acquirePrivateRootLease(root)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer func() {
++		lease.Close()
++		retireCachedRootLock(root)
++	}()
++	cleanRoot, _ := cleanPrivateRoot(root)
++
++	// Allow .staging directory creation + root sync to succeed first, then fail the root fsync
++	// immediately after .staging-key is renamed into root.
++	var failRootSync atomic.Bool
++	var rootSyncCalls atomic.Int32
++	syncDirFn = func(dir string) error {
++		cleanDir, ok := cleanPrivateRoot(dir)
++		if !ok {
++			cleanDir = filepath.Clean(dir)
++		}
++		if cleanDir == cleanRoot {
++			n := rootSyncCalls.Add(1)
++			// Call 1: after Mkdir(".staging"); fail calls 2+ until recovery is enabled.
++			if n >= 2 && failRootSync.Load() {
++				return errors.New("simulated root fsync failure after .staging-key publish")
++			}
++		}
++		if oldSyncDirFn != nil {
++			return oldSyncDirFn(dir)
++		}
++		return nil
++	}
++	failRootSync.Store(true)
++
++	// 1. First ensureStagingDir publishes .staging-key into root, then fails at root fsync.
++	if st, serr := ensureStagingDir(lease.dir, root); serr == nil {
++		_ = st.Close()
++		t.Fatalf("first ensureStagingDir unexpectedly succeeded despite root fsync failure after .staging-key publish")
++	}
++	if _, statErr := os.Lstat(filepath.Join(root, ".staging-key")); statErr != nil {
++		t.Fatalf("expected .staging-key to exist in page cache after rename: %v", statErr)
++	}
++
++	// 2. Same-process retry while root fsync STILL fails MUST NOT skip root sync or reuse the unsynced key.
++	beforeRetryCalls := rootSyncCalls.Load()
++	if st, serr := ensureStagingDir(lease.dir, root); serr == nil {
++		_ = st.Close()
++		t.Fatalf("same-process retry ensureStagingDir reused unsynced .staging-key while root fsync still failed!")
++	}
++	if rootSyncCalls.Load() <= beforeRetryCalls {
++		t.Fatalf("same-process retry skipped root fsync (calls=%d -> %d)", beforeRetryCalls, rootSyncCalls.Load())
++	}
++
++	// 3. Storage recovers: retry MUST run root fsync, mark .staging-key durable, and succeed.
++	failRootSync.Store(false)
++	beforeRecoverCalls := rootSyncCalls.Load()
++	st, err := ensureStagingDir(lease.dir, root)
++	if err != nil {
++		t.Fatalf("ensureStagingDir after root fsync recovery failed: %v", err)
++	}
++	defer st.Close()
++	if rootSyncCalls.Load() <= beforeRecoverCalls {
++		t.Fatalf("recovery ensureStagingDir did not execute root fsync (calls=%d -> %d)", beforeRecoverCalls, rootSyncCalls.Load())
++	}
++	name, f, rel, err := createStagingFile(lease.dir, st, root, "pending")
++	if err != nil {
++		t.Fatalf("createStagingFile after .staging-key durability recovery failed: %v", err)
++	}
++	_ = f.Close()
++	rel()
++	if err := removeStagingEntryTracked(root, st, name); err != nil {
++		t.Fatalf("cleanup staging file: %v", err)
++	}
++
++	// 4. Subsequent warm call hits O(1) fast path without redundant root fsync.
++	beforeWarmCalls := rootSyncCalls.Load()
++	st2, err := ensureStagingDir(lease.dir, root)
++	if err != nil {
++		t.Fatalf("warm ensureStagingDir failed: %v", err)
++	}
++	_ = st2.Close()
++	if rootSyncCalls.Load() != beforeWarmCalls {
++		t.Fatalf("warm ensureStagingDir performed redundant root fsync (%d -> %d)", beforeWarmCalls, rootSyncCalls.Load())
++	}
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
