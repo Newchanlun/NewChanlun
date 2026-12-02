@@ -99,12 +99,14 @@ from .external_review import (
     ReviewOutcome,
     ReviewTarget,
     _git,
+    _positive,
     _read_worker_record,
     _status_binding,
     _status_description,
     _valid_target_contract,
     git_environment,
     head_status,
+    parse_positive_int,
 )
 from .review_round import normalize_graded_round, serialize_graded_round
 from .run import _ps_rows
@@ -334,7 +336,7 @@ _REVIEWER_OPTIONS = {
 
 
 def _reviewer_pr_number(command: str) -> int | None:
-    """从审查子命令的参数读 PR 号，跳过其他选项的值。"""
+    """从审查子命令的参数读 PR 号，并校验显式指定的 attempt。"""
     try:
         tokens = shlex.split(command)
     except ValueError:
@@ -360,15 +362,13 @@ def _reviewer_pr_number(command: str) -> int | None:
             value = next(args, "")
             if value == "--":
                 break
-        if name == "--pr":
-            if re.fullmatch(r"[0-9]+", value) is None:
-                return None
+        if name in ("--pr", "--attempt"):
             try:
-                number = int(value)
+                parsed = parse_positive_int(value)
             except ValueError:
                 return None
-            if number <= 0:
-                return None
+            if name == "--pr":
+                number = parsed
     return number
 
 
@@ -807,23 +807,28 @@ class Sweep:
         except Exception as error:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的检查失败：{type(error).__name__}: {error}") from None
         review = checks.get("deepagents/review")
-        behind = state["mergeable_state"] == "behind"
         app_id = (bindings or {}).get(CONTEXT)
-        old_contract_failure = (behind and review == "failure" and app_id is not None
-                                and self._is_old_contract_failure(number, head, self._read_review_status(head, app_id)))
-        all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS)
-        # 落后时，已证实只属旧契约的审查失败不挡追平重审；其余检查失败可能源于旧 base，追平给一次新 CI。
-        # 不落后时，检查失败或三项全绿仍不可合入的 PR 让出队首。
-        candidate = ((review != "failure" or old_contract_failure)
-                     and state["mergeable_state"] != "dirty" and review_action not in STUCK_REVIEW
-                     and (behind or not any(checks.get(name) == "failure" for name in MERGE_CHECKS))
-                     and (behind or not all_green or state["mergeable_state"] in ("clean", "unstable")))
-        is_head = candidate and head_free
-        if behind:
+        if state["mergeable_state"] == "behind":
+            # 先应用追平门，再分配队首。只有远端检查报失败才在计划阶段读取状态明细。
+            if review == "failure":
+                remote = self._read_review_status(head, app_id) if app_id is not None else None
+                # 检查报失败但读不到绑定的状态明细，不能证明可追平。
+                can_update = (app_id is not None and self._can_update_branch(number, head, remote)
+                              and remote is not None)
+            else:
+                can_update = self._can_update_branch(number, head, None)
+            candidate = can_update and review_action not in STUCK_REVIEW
+            is_head = candidate and head_free
             if is_head and not reviewing_now:  # 本地有在途审查时不追平
                 return {"action": "update-branch"}, True, "update"
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                     "queue_head": is_head}, candidate, None
+        # 不落后时，检查失败或三项全绿仍不可合入的 PR 让出队首。
+        all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS)
+        candidate = (state["mergeable_state"] != "dirty" and review_action not in STUCK_REVIEW
+                     and not any(checks.get(name) == "failure" for name in MERGE_CHECKS)
+                     and (not all_green or state["mergeable_state"] in ("clean", "unstable")))
+        is_head = candidate and head_free
         merge_ready = gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green
         if merge_ready and not reviewing_now and app_id is not None:
             remote_status = self._read_review_status(head, app_id)
@@ -1086,8 +1091,8 @@ def spawner(private_key: Path) -> Spawn:
 def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
     """子进程入口：先核对 PR 仍是决策时的 head，再交给 external_review review-pr（身份由它负责）。"""
     parser = argparse.ArgumentParser(prog="pilot1742.review_sweep run-review")
-    parser.add_argument("--pr", required=True, type=int)
-    parser.add_argument("--attempt", required=True, type=int)
+    parser.add_argument("--pr", required=True, type=_positive)
+    parser.add_argument("--attempt", required=True, type=_positive)
     parser.add_argument("--expect-head", required=True)
     parser.add_argument("--private-key", required=True, type=Path)
     args = parser.parse_args(argv)

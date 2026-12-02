@@ -373,11 +373,16 @@ def test_cli_help_is_offline(args):
     assert caught.value.code == 0
 
 
-@pytest.mark.parametrize("number", ["0", "-1", "abc"])
-def test_cli_rejects_invalid_pr_before_auth(number):
+@pytest.mark.parametrize("option", ["--pr", "--attempt"])
+@pytest.mark.parametrize("number", ["０７", "+7", "0_7", "0", "-1", "abc"])
+def test_cli_rejects_invalid_review_number_before_auth(option, number, monkeypatch, capsys):
+    monkeypatch.setattr(module, "load_identity", lambda *args: pytest.fail("无效参数不能读取 App 身份"))
+    integers = {"--pr": "7", "--attempt": "2", option: number}
     with pytest.raises(SystemExit) as caught:
-        module.main(["review-pr", "--pr", number, "--private-key", "/never-read.pem"])
+        module.main(["review-pr", *(f"{key}={value}" for key, value in integers.items()),
+                     "--private-key", "/never-read.pem"])
     assert caught.value.code == 2
+    assert "必须为正整数" in capsys.readouterr().err
 
 
 def test_cli_status_uses_no_auth(lane, monkeypatch, capsys):
@@ -1557,11 +1562,11 @@ def test_reviewer_block_hidden_by_stale_run_still_vetoes_reuse(lane, env, monkey
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
 
 
-def test_block_on_legacy_run_without_patch_id_still_vetoes_reuse(lane, env, monkeypatch):
+def test_block_on_run_without_patch_id_still_vetoes_reuse(lane, env, monkeypatch):
     _, second = _second_opinion(lane, env, monkeypatch, ["BLOCK", "BLOCK"])
     path = lane.state_root / "runs" / ReviewTarget(**second["target"]).key / "target.json"
     legacy = json.loads(path.read_text())
-    legacy.pop("patch_id"), legacy.pop("review_contract")
+    del legacy["patch_id"]
     path.write_text(json.dumps(legacy))
     result = lane.review_pr(1810)
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
@@ -1706,10 +1711,13 @@ def test_missing_target_cannot_hide_later_block_from_reuse(lane, env):
     assert [r["model"] for r in result["reviews"] if r["verdict"] == "PASS"] == list(MODELS)
 
 
-@pytest.mark.parametrize("fault", ["错放另一补丁登记", "另一补丁登记时间非法"])
+@pytest.mark.parametrize("fault", ["错放另一补丁登记", "另一补丁登记时间非法", "只改补丁摘要", "冻结对象丢失"])
 def test_unrelated_patch_registration_cannot_hide_a_later_block(lane, env, fault):
     first = lane.review_pr(1810)
     assert first["verdict"] == "PASS"
+    if fault == "冻结对象丢失":
+        git(lane.source, "commit", "--allow-empty", "-qm", "同一补丁的另一个 head")
+        lane.gateway.pr["head"]["sha"] = git(lane.source, "rev-parse", "HEAD")
     _modes(lane, **{model: "BLOCK" for model in MODELS})
     blocked = lane.review_pr(1810, 2)
     original = ReviewTarget(**blocked["target"])
@@ -1718,8 +1726,14 @@ def test_unrelated_patch_registration_cannot_hide_a_later_block(lane, env, fault
     unrelated = {**blocked["target"], "patch_id": f"sha256:{'f' * 64}"}
     if fault == "错放另一补丁登记":
         unrelated["head_sha"] = "f" * 40
-    else:
+    elif fault == "另一补丁登记时间非法":
         unrelated["registered_at_ns"] = True
+    elif fault == "冻结对象丢失":
+        # 只删除夹具中的空提交对象，保留较早 PASS 及新 head 所需的对象。
+        git(lane.source, "checkout", "-q", first["target"]["head_sha"])
+        (lane.source / ".git" / "objects" / original.head_sha[:2] / original.head_sha[2:]).unlink()
+        with pytest.raises(subprocess.CalledProcessError):
+            git(lane.source, "cat-file", "-e", original.head_sha)
     module._save(folder / "target.json", unrelated)
     _clear_modes(lane)
     _advance_main(lane, env)
@@ -1730,6 +1744,28 @@ def test_unrelated_patch_registration_cannot_hide_a_later_block(lane, env, fault
     result = lane.review_pr(1810)
     assert result["verdict"] == "PASS" and "reused_from" not in result
     assert [r["model"] for r in result["reviews"]] == list(MODELS)
+
+
+@pytest.mark.parametrize("record_patch", [True, False])
+def test_verified_different_patch_does_not_veto_reuse(lane, env, record_patch):
+    first = lane.review_pr(1810)
+    _advance_main(lane, env, rewrite="另一份补丁\n")
+    _modes(lane, **{model: "BLOCK" for model in MODELS})
+    blocked = lane.review_pr(1810)
+    old = ReviewTarget(**blocked["target"])
+    assert blocked["verdict"] == "BLOCK"
+    assert old.patch_id == module.patch_identity(lane.source, old.merge_base_sha, old.head_sha)
+    assert old.patch_id != first["target"]["patch_id"]
+    if not record_patch:
+        row = asdict(old)
+        del row["patch_id"]
+        module._save(lane.state_root / "runs" / old.key / "target.json", row)
+    _clear_modes(lane)
+    _advance_main(lane, env)
+
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS" and result["reviews"] == []
+    assert result["reused_from"]["run_id"] == first["run_id"]
 
 
 @pytest.mark.parametrize("entry", ["仅有锁文件", "登记为悬空链接", "run 为空目录的链接"])
@@ -2511,22 +2547,39 @@ def test_migration_refuses_changed_review_contract(lane, monkeypatch):
         lane.migrate_stale(1810, 1)
 
 
-def test_migration_of_contractless_legacy_target_checks_dispatched_prompt(lane, monkeypatch):
-    """旧 controller 登记的 target 未记合同：以实际派发给模型的提示词核对，提示词不同就不迁移。"""
+def test_migration_rejects_current_policy_without_contract(lane):
     folder = _legacy_auth_stale(lane)
-    target = json.loads((folder / "target.json").read_text())
+    target = module._read(folder / "target.json")
+    assert target["policy_version"] == module.POLICY
     target["review_contract"] = ""
-    (folder / "target.json").write_text(json.dumps(target))
+    module._save(folder / "target.json", target)
     stale = module._read(folder / "outcome.json")
-    del stale["target"]["review_contract"]
+    stale["target"] = target
     module._save(folder / "outcome.json", stale)
     git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")
-    original = module.PROMPT
-    monkeypatch.setattr(module, "PROMPT", original + "\n新增一条审查要求")
+    before = list(lane.gateway.sent)
+
     with pytest.raises(IdentityError, match="合同"):
         lane.migrate_stale(1810, 1)
-    monkeypatch.setattr(module, "PROMPT", original)
+    assert lane.gateway.sent == before and module._read(folder / "outcome.json") == stale
+
+
+def test_migration_checks_dispatched_prompts_even_with_current_contract(lane):
+    folder = _legacy_auth_stale(lane)
+    assert module._read(folder / "target.json")["review_contract"] == module.REVIEW_CONTRACT
+    git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")
+    path = folder / MODELS[1] / "launch.json"
+    launch = module._read(path)
+    module._save(path, {**launch, "prompt": launch["prompt"] + "\n新增一条审查要求"})
+    before = list(lane.gateway.sent)
+    launches = _launches(lane)
+
+    with pytest.raises(IdentityError, match="提示词不同"):
+        lane.migrate_stale(1810, 1)
+    assert lane.gateway.sent == before
+    module._save(path, launch)
     assert lane.migrate_stale(1810, 1)["publication"]["state"] == "success"
+    assert _launches(lane) == launches
 
 
 def test_nb_residual_retry_early_return_leaves_disk_pass(lane, monkeypatch):

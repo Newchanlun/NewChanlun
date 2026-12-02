@@ -1420,13 +1420,13 @@ class ExternalReview:
         return False
 
     def _patch_of(self, old: dict) -> str | None:
-        """旧 run 的补丁身份；没有 patch_id 字段的旧 run 按其冻结 SHA 现场重算，算不出时返回 None（调用方按同补丁处理）。"""
-        if old.get("patch_id"):
-            return old["patch_id"]
+        """按冻结 SHA 重算旧 run 的补丁身份。算不出或与登记冲突时返回 None。"""
         try:
-            return patch_identity(self.source, old["merge_base_sha"], old["head_sha"])
-        except (subprocess.CalledProcessError, KeyError):
+            computed = patch_identity(self.source, parse_sha(old["merge_base_sha"]), parse_sha(old["head_sha"]))
+        except (subprocess.CalledProcessError, KeyError, TypeError, ValueError):
             return None
+        recorded = old.get("patch_id")
+        return None if recorded and recorded != computed else computed
 
     def reuse_source(self, target: ReviewTarget) -> dict | None:
         """同 PR 中可沿用的正式 PASS 原件；规则见模块文档。只认真实双审，不认沿用产生的 success。
@@ -1467,9 +1467,10 @@ class ExternalReview:
         if not target.patch_id or target.review_contract != REVIEW_CONTRACT:
             return None
         runs = self.state_root / "runs"
-        self._check_run_registrations(target.pr_number, exclude=runs / target.key)
+        current_folder = runs / target.key
+        self._check_run_registrations(target.pr_number, exclude=current_folder)
         # 本 run 已有任何 worker 状态：双审已经开始，只能恢复双审，不能改走沿用。
-        if any((runs / target.key / slot).exists() for slot in (*MODELS, _verifier_slot())):
+        if any((current_folder / slot).exists() for slot in (*MODELS, _verifier_slot())):
             return None
         entries = []
         for scanned_folder, row in self._status_entries(target.pr_number):
@@ -1483,14 +1484,18 @@ class ExternalReview:
                 return None
             entries.append((scanned_folder, row, old_target))
         # 当前 head 上已有别的 run，说明这是对同一 head 的再次 attempt，即要求重新独审，不沿用。
-        if any(old.head_sha == target.head_sha and old.run_id != target.run_id for _, _, old in entries):
+        if any(old.head_sha == target.head_sha and (folder != current_folder or old.run_id != target.run_id)
+               for folder, _, old in entries):
             return None
-        # 全部登记归属核对完再筛补丁；身份算不出的补丁也计入同补丁历史。
+        # 只排除已证实不同的补丁。已登记的摘要无法核实则拒绝沿用；无摘要的旧 run 按同补丁处理。
         same = []
         for scanned_folder, row, old_target in entries:
-            if self._patch_of(row["target"]) not in (target.patch_id, None):
+            if scanned_folder == current_folder:
                 continue
-            if old_target.run_id == target.run_id:
+            patch = self._patch_of(row["target"])
+            if patch is None and old_target.patch_id:
+                return None
+            if patch is not None and patch != target.patch_id:
                 continue
             if not self._settled(row, folder=scanned_folder) or self._reviewer_blocked(row, folder=scanned_folder):
                 return None
@@ -1535,11 +1540,6 @@ class ExternalReview:
                 return None
             verified = self._reverify_graded(old_target, old_folder, saved)
             if verified is None or verified[:2] != ("PASS", "success"):
-                return None
-            try:  # 不只信记录：按原 run 冻结的 SHA 重算补丁身份。
-                if patch_identity(self.source, old_target.merge_base_sha, old_target.head_sha) != target.patch_id:
-                    return None
-            except subprocess.CalledProcessError:
                 return None
             return saved
         return None
@@ -2252,8 +2252,7 @@ class ExternalReview:
         expected = saved.get("stale_from_verdict")
         if expected is None:
             expected = _TERMINAL_VERDICTS.get(str(state))
-        graded = _graded_contract(target) or (migration is not None and not target.review_contract
-                                               and target.policy_version == POLICY)
+        graded = _graded_contract(target)
         if target.policy_version == POLICY and not graded:
             return refuse("分级审查合同不符，无法重验")
         expected_slots = _expected_dispatched_slots(saved)
@@ -2320,7 +2319,7 @@ class ExternalReview:
         admission = self._deployment_admission(publisher_head)
         if admission is None:
             raise IdentityError("当前发布者未通过部署准入，不迁移")
-        if target.policy_version != POLICY or target.review_contract not in ("", REVIEW_CONTRACT):
+        if not _graded_contract(target):
             raise IdentityError("审查 policy 或合同已变更，须新审，不迁移")
         with _lock(folder):
             saved = _read(folder / "outcome.json") if (folder / "outcome.json").exists() else {}
@@ -2401,11 +2400,24 @@ def load_identity(config: Path, private_key: Path) -> AppIdentity:
                        values["app_slug"], private_key, values["installation_permissions"])
 
 
+def parse_positive_int(value: str) -> int:
+    """审查命令和进程识别共用的 ASCII 正整数语法。"""
+    if re.fullmatch(r"[0-9]+", value, re.ASCII) is not None:
+        try:
+            number = int(value)
+        except ValueError:
+            pass  # 超出 Python 的整数字符串长度限制。
+        else:
+            if number > 0:
+                return number
+    raise ValueError("必须为正整数")
+
+
 def _positive(value: str) -> int:
-    number = int(value)
-    if number <= 0:
-        raise argparse.ArgumentTypeError("必须为正整数")
-    return number
+    try:
+        return parse_positive_int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
 
 
 def main(argv: list[str] | None = None) -> int:

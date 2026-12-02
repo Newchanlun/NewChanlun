@@ -6,9 +6,10 @@ import subprocess
 import sys
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, replace
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pytest
 import test_external_review as _external_review
@@ -151,6 +152,22 @@ def published_pass(lane, pr=None, github=None):
     if github is not None:
         github.review_statuses[target.head_sha] = dict(publication)
     return target
+
+
+def test_migrated_current_contract_pass_allows_merge(lane):
+    folder = _external_review._legacy_auth_stale(lane)
+    git(lane.source, "commit", "--allow-empty", "-qm", "部署新控制器")
+    migrated = lane.migrate_stale(1810, 1)
+    assert migrated["verdict"] == "PASS" and "migrated" in migrated
+    target = ReviewTarget(**migrated["target"])
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    green(github, target.head_sha)
+    remote = github.review_status(target.head_sha, github.required[review.CONTEXT])
+
+    assert sweep._registered_head_runs(1810, target.head_sha) == [(folder, target)]
+    assert sweep._current_contract_passed(1810, target.head_sha, remote)
+    assert acts(sweep.tick()) == ["done", "merged"]
+    assert github.calls == [("merge", 1810, target.head_sha)] and not host.spawned
 
 
 @pytest.mark.parametrize(("field", "value"), [("POLICY", "external-pr-v1-kimi"), ("REVIEW_CONTRACT", _OLD_CONTRACT)])
@@ -958,6 +975,43 @@ def test_reviewer_processes_share_pr_option_parsing(command, number):
     assert module.reviewer_processes(rows) == int(number is not None)
 
 
+@pytest.mark.parametrize("value", ["０７", "+7", "0_7", "0", "-1", "07"])
+@pytest.mark.parametrize("option", ["--pr", "--attempt"])
+@pytest.mark.parametrize("equals", [False, True])
+def test_review_cli_and_processes_share_positive_integer_syntax(monkeypatch, value, option, equals):
+    values = {"--pr": "7", "--attempt": "2", option: value}
+    head = "a" * 40
+    if equals:
+        common = ["--private-key=/k", f"--attempt={values['--attempt']}", f"--pr={values['--pr']}"]
+    else:
+        common = ["--pr", values["--pr"], "--private-key", "/k", "--attempt", values["--attempt"]]
+    run_args = ["--expect-head", head, *common]
+    reviewed, looked_up = [], []
+    monkeypatch.setattr(review, "load_identity", lambda *args: None)
+    monkeypatch.setattr(review, "GitHubAppClient", lambda *args, **kwargs: nullcontext(
+        SimpleNamespace(verify=lambda: None, identity=SimpleNamespace(repository=review.REPOSITORY),
+                        bot_login="reviewer[bot]")))
+    monkeypatch.setattr(review, "ExternalReview", lambda gateway: SimpleNamespace(
+        review_pr=lambda pr, attempt: reviewed.append((pr, attempt)) or {"verdict": "PASS"}))
+    github = SimpleNamespace(pr=lambda pr: looked_up.append(pr) or {"head": head})
+
+    expected = 7 if value == "07" else None
+    for command in (("pilot1742.external_review", "review-pr", *common),
+                    ("pilot1742.review_sweep", "run-review", *run_args)):
+        assert module._reviewer_pr_number(" ".join(command)) == expected
+    if expected is None:
+        with pytest.raises(SystemExit) as direct, pytest.MonkeyPatch.context() as guard:
+            guard.setattr(review, "load_identity", lambda *args: pytest.fail("无效参数不能读取 App 身份"))
+            review.main(["review-pr", *common])
+        with pytest.raises(SystemExit) as swept:
+            module.run_review(run_args, github)
+        assert direct.value.code == swept.value.code == 2
+        assert reviewed == looked_up == []
+    else:
+        assert review.main(["review-pr", *common]) == module.run_review(run_args, github) == 0
+        assert reviewed == [(7, int(values["--attempt"]))] * 2 and looked_up == [7]
+
+
 def test_run_review_refuses_when_head_moved(monkeypatch):
     """F5：子进程绑定决策时的 head；head 已变就不审（不登记、不派模型）。"""
     called = []
@@ -1119,6 +1173,39 @@ def test_behind_pr_with_failed_or_inflight_review_is_not_caught_up(lane):
     github.checks_by_head[lane.gateway.pr["head"]["sha"]] = {"deepagents/review": "failure"}
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     assert "behind-waiting" in acts(sweep.tick()) and github.calls == []
+
+
+@pytest.mark.parametrize("remote_state", ["pending", "success"])
+@pytest.mark.parametrize("local", ["BLOCK", "FAILED", "登记损坏"])
+def test_behind_pr_with_local_failure_or_invalid_registration_yields_queue_head(lane, monkeypatch, remote_state, local):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    _more_pulls(lane, github, [1811])
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    if local == "登记损坏":
+        review._save(folder / "target.json", {**asdict(target), "review_contract": ""})
+    else:
+        state = "failure" if local == "BLOCK" else "error"
+        review._save(folder / "outcome.json", {
+            "run_id": target.run_id, "target": asdict(target), "verdict": local, "state": state,
+            "publication": {"id": 1, "sha": target.head_sha, "state": state,
+                            "description": review._status_description(target, state)},
+        })
+    for number in (1810, 1811):
+        github.states[number] = {"mergeable_state": "behind"}
+    github.checks_by_head[target.head_sha] = {review.CONTEXT: remote_state}
+    github.review_statuses[target.head_sha] = {"state": remote_state, "sha": target.head_sha}
+    status_reads = []
+    read_status = github.review_status
+    monkeypatch.setattr(github, "review_status", lambda head, app: status_reads.append(head) or read_status(head, app))
+
+    actions = sweep.tick()
+
+    assert next(a for a in actions if a.get("pr") == 1810 and a["action"] == "behind-waiting")["queue_head"] is False
+    assert acts(actions, 1811)[-1] == "update-branch"
+    other_head = github._pr(1811)["head"]["sha"]
+    assert github.calls == [("update", 1811, other_head)] and not host.spawned
+    assert status_reads == [other_head]  # 计划阶段不为非失败状态再读远端；唯一读取发生在追平前。
 
 
 @pytest.mark.parametrize("state", ["failure", "error"])

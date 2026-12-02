@@ -321,7 +321,12 @@ def test_reuse_rejects_historical_row_not_matching_registered_directory(lane, en
 def test_reuse_checks_all_registrations_before_filtering_by_patch(lane, env, field, value):
     first = lane.review_pr(1810)
     original = review.ReviewTarget(**first["target"])
-    unrelated = replace(original, head_sha="f" * 40, patch_id="sha256:" + "1" * 64,
+    (lane.source / "changed-0").write_text("另一份补丁\n")
+    git(lane.source, "commit", "-qam", "登记另一份可重算的补丁")
+    unrelated_head = git(lane.source, "rev-parse", "HEAD")
+    git(lane.source, "checkout", "-q", original.head_sha)
+    patch = review.patch_identity(lane.source, original.merge_base_sha, unrelated_head)
+    unrelated = replace(original, head_sha=unrelated_head, patch_id=patch,
                         attempt=2, registered_at_ns=original.registered_at_ns + 1)
     damaged = replace(unrelated, **{field: value})
     review._save(lane.state_root / "runs" / damaged.key / "target.json", asdict(damaged))
