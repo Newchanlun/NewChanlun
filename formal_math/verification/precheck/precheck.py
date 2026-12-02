@@ -433,7 +433,11 @@ def kill_process_group(proc):
         ACTIVE_PROCS.discard(proc)
     finally:
         if old_mask is not None:
-            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+            try:
+                signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+            except (AttributeError, OSError) as e:
+                if cleanup_err is None:
+                    cleanup_err = Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(e, "strerror", None) or e))
     if cleanup_err is not None:
         raise cleanup_err
 
@@ -467,6 +471,7 @@ def wait_and_cleanup_group(proc, deadline):
             old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
         except (AttributeError, OSError) as e:
             mask_err = e
+    restore_err = None
     try:
         kill_err = None
         if proc.returncode is None:
@@ -485,10 +490,15 @@ def wait_and_cleanup_group(proc, deadline):
             raise Fault("GIT", b"sigmask", "清理 Git 进程组时无法屏蔽取消信号：%s" % (getattr(mask_err, "strerror", None) or mask_err))
         if kill_err is not None:
             raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))
-        return rc
     finally:
         if old_mask is not None:
-            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+            try:
+                signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+            except (AttributeError, OSError) as e:
+                restore_err = e
+    if restore_err is not None:
+        raise Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(restore_err, "strerror", None) or restore_err))
+    return rc
 
 
 def _communicate_unreaped(proc, data, deadline, *, capture_err=False):
@@ -592,7 +602,11 @@ def cleanup_active_procs():
                     first_err = f
     finally:
         if old_mask is not None:
-            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+            try:
+                signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+            except (AttributeError, OSError) as e:
+                if first_err is None:
+                    first_err = Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(e, "strerror", None) or e))
     if first_err is not None:
         raise first_err
 
@@ -632,6 +646,7 @@ def spawn_process(argv, *, stderr=subprocess.PIPE):
         except OSError as e:
             raise Fault("GIT", b"sigmask", "运行环境拒绝屏蔽取消信号（%s），拒绝启动 Git 子进程" % (e.strerror or e))
     preexec = (lambda: signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)) if old_mask is not None else None
+    restore_err = None
     try:
         try:
             proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -641,7 +656,16 @@ def spawn_process(argv, *, stderr=subprocess.PIPE):
         ACTIVE_PROCS.add(proc)
     finally:
         if old_mask is not None:
-            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+            try:
+                signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+            except (AttributeError, OSError) as e:
+                restore_err = e
+    if restore_err is not None:
+        try:
+            kill_process_group(proc)
+        except Fault:
+            pass
+        raise Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(restore_err, "strerror", None) or restore_err))
     return proc
 
 
@@ -1760,28 +1784,28 @@ def main(argv):
     global OUT_FD, ERR_FD, STDERR_NEEDS_LF
     OUT_FD, ERR_FD, STDERR_NEEDS_LF = open_std_fd(1), open_std_fd(2), False
     old_handlers = {}
-    chld = getattr(signal, "SIGCHLD", None)
-    if chld is not None:
-        try:
-            prev_chld = signal.getsignal(chld)
-            if prev_chld == signal.SIG_IGN:
-                signal.signal(chld, signal.SIG_DFL)
-                old_handlers[chld] = prev_chld
-        except (OSError, ValueError):
-            pass
-    for sig in CANCEL_SIGNALS:
-        try:
-            prev = signal.getsignal(sig)
-            if prev != signal.SIG_IGN:
-                signal.signal(sig, _raise_cancel)
-                old_handlers[sig] = prev
-        except (OSError, ValueError):
-            pass
-    args = [os.fsencode(a) for a in argv[1:]]
-    approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)
     reds, fault, head, role, cancelled_sig = set(), None, b"", None, None
     try:
+        chld = getattr(signal, "SIGCHLD", None)
+        if chld is not None:
+            try:
+                prev_chld = signal.getsignal(chld)
+                if prev_chld == signal.SIG_IGN:
+                    old_handlers[chld] = prev_chld
+                    signal.signal(chld, signal.SIG_DFL)
+            except (OSError, ValueError):
+                old_handlers.pop(chld, None)
+        for sig in CANCEL_SIGNALS:
+            try:
+                prev = signal.getsignal(sig)
+                if prev != signal.SIG_IGN:
+                    old_handlers[sig] = prev
+                    signal.signal(sig, _raise_cancel)
+            except (OSError, ValueError):
+                old_handlers.pop(sig, None)
         try:
+            args = [os.fsencode(a) for a in argv[1:]]
+            approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)
             if len(args) != 4 or any(not a or a.startswith(b"-") for a in args[:3]) or args[3].startswith(b"-"):
                 raise Fault("USAGE", b"-", "用法：[%s] <仓库> <基线> <被审> <分支名>" % FLAG.decode())
             head, role = check(*args, approved, lambda code, obj, msg: reds.add((code, obj, msg)))
@@ -1832,7 +1856,11 @@ def main(argv):
                     pass
                 os.kill(os.getpid(), cancelled_sig)
             elif cleanup_mask is not None:
-                signal.pthread_sigmask(signal.SIG_SETMASK, cleanup_mask)
+                try:
+                    signal.pthread_sigmask(signal.SIG_SETMASK, cleanup_mask)
+                except (AttributeError, OSError) as e:
+                    if cleanup_fault is None:
+                        cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(e, "strerror", None) or e))
         if cleanup_fault is not None and cancelled_sig is None:
             if fault is None:
                 emit(ERR_FD, b"FAULT", *cleanup_fault.args, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC,
