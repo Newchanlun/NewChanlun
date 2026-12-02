@@ -1374,7 +1374,8 @@ def test_verifier_with_unreadable_launch_ignores_unbound_receipt_while_live(lane
     monkeypatch.setattr(review.time, "sleep", lambda _: lane._stop.set())
 
     assert lane._dispatched_unfinished(folder, target=target) == [_VERIFIER]
-    with pytest.raises(EffectPending, match="控制器中断"):
+    reason = "派发身份冲突或不明" if fault == "supervisor-pr" else "控制器中断"
+    with pytest.raises(EffectPending, match=reason):
         lane.review_pr(1810)
 
     assert lane._dispatched_unfinished(folder, target=target) == [_VERIFIER]
@@ -1418,6 +1419,30 @@ def test_resume_waits_for_distinct_node_supervisor_after_launcher_exits(lane, mo
     assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
     assert lane.gateway.sent == ["pending", "error"] and checkout.is_dir()
     assert sorted(_launches(lane)) == sorted(review.MODELS)
+
+
+@pytest.mark.parametrize("record", ["process.json", "supervisor.json"])
+def test_matching_launch_does_not_hide_conflicting_live_dispatch(lane, monkeypatch, record):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    slot = review.MODELS[0]
+    worker = folder / slot
+    assert lane.run_review(target, slot, folder).verdict == "PASS"
+    receipt = review._read(worker / "receipt.json")
+    launch = review._read(worker / "launch.json")
+    assert launch["launch_id"] == receipt["launch_id"]
+    review._save(worker / record, {**{key: launch[key] for key in review._TARGET_RECEIPT_FIELDS},
+                                    "launch_id": "另一在途派发", "model": slot,
+                                    "pid": 4200, "process_pid": 4200})
+    monkeypatch.setattr(review, "_ps_rows", lambda: [(4200, 1, "S", f"监督替身 --output-dir {worker}")])
+    monkeypatch.setattr(review.time, "sleep", lambda _: pytest.fail("派发身份冲突后不应继续轮询"))
+
+    assert review._read_terminal_receipt(worker, target) is None
+    assert lane._dispatched_unfinished(folder, target=target) == [slot]
+    with pytest.raises(EffectPending, match="派发身份冲突或不明，须人工对账"):
+        lane.review_pr(1810)
+    assert lane.gateway.sent == ["pending"] and not (folder / "outcome.json").exists()
+    assert review._read(worker / "receipt.json") == receipt and _launches(lane) == [slot]
 
 
 @pytest.mark.parametrize("slot", [review.MODELS[0], _VERIFIER])
@@ -1472,7 +1497,7 @@ def test_checkout_requires_bound_receipt_closed_container_and_inactive_superviso
         review._save(worker / "supervisor.json", {**receipt, "process_pid": 4321, "launch_id": "previous-launch"})
         rows.append((4321, 4320, "S", "node"))
         assert receipt["container_closed"] is True
-        assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) == receipt
+        assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is None
     elif fault in ("launch 仅有冲突 ID", "launch 仅有冲突模型"):
         conflict = {"launch_id": "previous-launch"} if fault == "launch 仅有冲突 ID" else {"model": review.MODELS[1]}
         review._save(worker / "launch.json", conflict)

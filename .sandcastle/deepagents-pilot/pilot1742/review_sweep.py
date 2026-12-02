@@ -6,10 +6,11 @@
 
 审查（按 head 判定，不按 base；main 前进不会把已审完的同一 head 拉回 pending）：
 - 这个 PR 已有审查进程在跑：等待（同一 PR 同时只跑一个，与 head 无关，免得重复派发）；
-- 本 head 上有已发布终态（非 STALE 且有 publication）：完成；
+- 本 head 上有当前审查契约的已发布终态（非 STALE 且有 publication）：完成；
 - 本 head 上有结论但没发布（outcome 已存、publication 缺失）：同一 attempt 续跑一次走受管对账与发布，再不成交操作员；
 - 本 head 上有登记、无结论、进程已不在（中断）：同一 attempt 续跑一次，再不成交操作员；
-- 其余（没有 run，或本 head 上只有 STALE）：派发下一个 attempt；子进程登记前就退出的同一 attempt 退避 10 分钟再派。
+- 其余（没有当前契约的 run，或当前契约下只有 STALE）：派发下一个 attempt，编号不复用旧契约占用的 attempt；
+  子进程登记前就退出的同一 attempt 退避 10 分钟再派。
 派发先后（launch_order，并发上限内谁先拿名额）：能沿用已发布 PASS 的 head 先，其余按 head 提交的 committer 时间从新到旧，
 head 提交早于 48 小时的垫底；只改先后，不改派不派。合入、追平与兜底撤销仍按 PR 号。
 限流退避：最近 2 个已完结的审查 run 都有 reviewer 以 failure_code=rate_limited 失败时，30 分钟内不派新审查
@@ -26,6 +27,7 @@ sync(number, base, head)，未注入报 needs-source-sync。
   deepagents/review=success；绑定它时 draft 一标 ready，同一轮刚派出的正式审查还没发 pending 就会被合入）；
   不满足或身份文件缺失、读不了时记 auto-merge-unsafe，本轮不合入；
 - 该精确 head 上 deepagents/review、ci-ok、DevSkim 都是 success，且 GitHub 判定可合入（clean/unstable）；
+- 本地无在途审查，且该 head 在当前审查契约下最新登记的 run 已发布 PASS；
 - 该 head 的完整改动清单可判定且不触及人工确认两类（HUMAN_GATED：实盘下单或资金、密钥或凭证）。
 两类的出处：用户裁定留痕 https://github.com/Newchanlun/NewChanlun/issues/1742#issuecomment-6719202631
 唯一的自动合入路径是本模块带 sha 的 REST 合入：仓库设置 allow_auto_merge 已关（GET /repos/{owner}/{repo} 的
@@ -80,6 +82,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Protocol
 
+from . import external_review as _external_review
 from .external_review import (
     DEFAULT_IDENTITY,
     IDENTITY_CONFIG,
@@ -308,6 +311,12 @@ def reviewing(rows: Rows) -> set[int]:
             for m in [_REVIEWER.search(command + " ")] if m}
 
 
+def _matches_current_contract(row: dict[str, Any]) -> bool:
+    target = row["target"]
+    return (target.get("policy_version") == _external_review.POLICY
+            and target.get("review_contract") == _external_review.REVIEW_CONTRACT)
+
+
 class Sweep:
     def __init__(self, github: GitHubPort, lane: ExternalReview, spawn: Spawn, *,
                  state_root: Path = STATE_ROOT, max_running: int = 2, rows: Callable[[], Rows] = _ps_rows,
@@ -419,7 +428,8 @@ class Sweep:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy:
             return "running", None
-        runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
+        all_runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
+        runs = [row for row in all_runs if _matches_current_contract(row)]
         final = [r for r in runs if r["outcome"] and r["outcome"].get("verdict") != "STALE"]
         if any("publication" in r["outcome"] for r in final):
             return "done", None
@@ -454,7 +464,7 @@ class Sweep:
         live = [r for r in current if not r["outcome"]]
         if live:  # 中断：同一 attempt 续跑一次
             return self._resume_once(number, head, max(r["target"]["attempt"] for r in live), "review")
-        attempt = max((r["target"]["attempt"] for r in current), default=0) + 1
+        attempt = max((r["target"]["attempt"] for r in all_runs if r["target"].get("base_sha") == base), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
         marker = self.folder / f"p{number}-{head}-{base}-a{attempt}.launched"
@@ -566,6 +576,30 @@ class Sweep:
                                        "本地也缺对象") from None
         return sorted(p for p in raw.decode().split("\0") if p)
 
+    def _current_contract_passed(self, number: int, head: str) -> bool:
+        """最新登记的当前契约 run 必须已发布 PASS；未完结或证据不可读时不回退。"""
+        try:
+            self.lane._check_run_registrations(number)
+            candidates = []
+            for folder, row in self.lane._status_entries(number):
+                if row["target"].get("head_sha") != head or not _matches_current_contract(row):
+                    continue
+                target = _external_review.ReviewTarget(**row["target"])
+                if (target.repository_id != _external_review.REPOSITORY_ID or target.pr_number != number
+                        or folder != self.lane.state_root / "runs" / target.key
+                        or type(target.registered_at_ns) is not int):
+                    return False
+                candidates.append((folder, target, row["outcome"]))
+            if not candidates:
+                return False
+            folder, target, outcome = max(candidates, key=lambda entry: entry[1].registered_at_ns)
+            return (outcome is not None
+                    and outcome.get("verdict") == "PASS" and outcome.get("state") == "success"
+                    and (outcome.get("publication") or {}).get("state") == "success"
+                    and _external_review._matches_registered_outcome(folder, target, outcome))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+            return False
+
     def _plan_one(self, pr: dict[str, Any], state: dict[str, Any], gate_ok: bool, head_free: bool,
                   reviewing_now: bool = False, review_action: str | None = None,
                   bindings: dict[str, int] | None = None) -> tuple[dict[str, Any], bool, str | None]:
@@ -610,10 +644,13 @@ class Sweep:
                 return {"action": "update-branch"}, True, "update"
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                     "queue_head": is_head}, candidate, None
-        if gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green:
+        contract_passed = not reviewing_now and all_green and self._current_contract_passed(number, head)
+        if gate_ok and state["mergeable_state"] in ("clean", "unstable") and contract_passed:
             return {"action": "merged"}, candidate, "merge"
         return {"action": "waiting", "checks": {name: checks.get(name) for name in MERGE_CHECKS},
                 "mergeable_state": state["mergeable_state"], "queue_head": is_head,
+                **({"review_contract": "审查仍在进行" if reviewing_now else "当前审查契约未通过"}
+                   if all_green and not contract_passed else {}),
                 **({} if gate_ok else {"gate": "ci-ok 未设为必需检查"})}, candidate, None
 
     def _withdraw(self, number: int, armed: bool) -> dict[str, Any]:

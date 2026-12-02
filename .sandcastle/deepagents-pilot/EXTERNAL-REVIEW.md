@@ -40,6 +40,8 @@ Python 控制器通过 `REVIEW_WORKER_ENV` 向宿主准入和监督进程透传 
 
 POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不能沿用，旧组合的 STALE 也不能 `migrate-stale`，都须在新组合下重审。旧 run 里已退役 reviewer 留下的派发与 BLOCK 证据仍计入完结与否决判断：控制器按 run 目录里实有的 worker 读，不只读当前 `MODELS`。
 
+巡检只用当前 `POLICY` 和 `REVIEW_CONTRACT` 下的记录判定 `done` 或续跑。只有旧契约记录时，即使 GitHub 的检查全绿，也须重新派审；新 attempt 的编号从同 base、同 head 的全部历史（含旧契约）往后取。自动合入除远端检查全绿外，还要求本地无在途审查，且同 head 在当前契约下最新登记的 run 有归属核验通过的已发布 PASS。最新 run 未完结、非 PASS 或证据不可读时，不回退到旧绿灯；限流退避期间也一样。
+
 kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「我先读 diff」）当成终答，零工具调用就结束回合；PR #1966 上实测带 schema 3/3 零调用，不带 schema、提示词要求只输出 JSON 时 3/3 执行 9–17 条只读命令并给出可解析的结论。名单统一在 `../codex-child.ts` 的 `PROMPT_JSON_MODELS`（`external-review-worker.mts` 保留再导出），包含 `kimi-k3.1-pro` 和 `grok-4.7`。对表内模型，宿主和 Boat 工蜂在提示词末尾追加 `workerOutputInstruction`，独审监督追加 `PROMPT_JSON_INSTRUCTION`；独审回执的 `output_contract` 记 `prompt` 或 `schema`。opus 照旧带 schema。最终消息若整段恰好是一个 ```json（或无语言标注）围栏，先剥掉围栏再解析，TS（`unwrapJsonFence`）与 Python（`unwrap_json_fence`）同一规则；围栏外有其他文字、有多个围栏或 text 不是字符串，仍记 FAILED（fail closed）。
 
 部署：Sandcastle 主模型另行切换，设 `SANDCASTLE_MAIN_MODEL=kimi-k3.1-pro`。审查员派发不依赖主模型取值，`.sandcastle/codex-child.ts` 的 `EXTERNAL_REVIEW_MODELS` 总在 `ALLOWED_MODELS` 里。部署后照常先跑 `review_preflight.py`，它探测的就是当前两位。
@@ -143,6 +145,8 @@ HOST 切换步骤：
 
 原 run 的 `status-success.json` 必须为 `done`，且不能同时有 `pending` 或 `done` 的 `status-failure.json` 或 `status-error.json`。跳过较新的沿用 PASS 前，控制器也检查该 run 的终态 journal。只有 `reused_from` 是含非空 `run_id` 的对象，结果和发布状态均为 `success`，`reviews` 为空列表、`verifier` 为 `null`，且无任何工蜂派发痕迹，才跳过该 run。历史记录有 `reused_from` 字段但不满足这些条件时，新 head 双审，不使用更早的 PASS。
 
+沿用前先枚举该 PR 的全部历史 run 目录。若路径是符号链接、`target.json` 不是常规文件（包括悬空符号链接），或目录内已有派发、裁决等证据却缺少 `target.json`，直接退回双审。空目录或仅有 `owner.lock` 的未登记目录不影响沿用。
+
 `patch_id` 是 `merge_base..head` 每个改动路径的路径、前后 mode、前后 blob 清单的 sha256，补丁逐字相同时才相等。不用 `git patch-id`，因为它忽略空白。main 只改了 PR 没碰的文件时 `patch_id` 不变；冲突解决，或 main 也改了 PR 碰过的文件，都会让它变化并触发重审。残余风险：同一补丁放到新 base 上语义可能变（例如 main 改了被调用的函数）。重审时模型会读新 base 上的相关源码，沿用时不读。CI 会在新 head 上重跑；汇总门 `ci-ok` 是 main 的必需检查（#1742 裁定），CI 失败会拦住合入。
 
 退出码：PASS 或离线命令成功为 0，BLOCK/FAILED/STALE 为 1，输入、身份或待对账错误为 2。
@@ -158,7 +162,7 @@ HOST 切换步骤：
 
 等待、最终校验和 checkout 回收都核对回执与冻结目标的六个字段：`run_id`、`pr_number`、`head_sha`、`base_sha`、`merge_base_sha`、`controller_code_head`。终态回执须是属主和权限符合要求的常规 JSON 对象，`status` 为 `completed`、`failed` 或 `cancelled`，`launch_id` 为非空字符串，且 `model` 对应该槽位。最终校验还要求 `launch.json` 的 `launch_id` 和 `model` 都是非空字符串，并与回执一致。
 
-等待或回收 checkout 时，优先用 `launch.json` 绑定终态回执。若 `launch.json` 中非空的派发身份与回执冲突，控制器拒绝回执。派发身份字段缺失或无效时（例如内容为 `{}`），控制器改用 `process.json` 的非空 `launch_id` 或 `supervisor.json`。此时若存在 `supervisor.json`，它必须可读，`launch_id` 必须匹配回执，`model` 必须匹配槽位，且上述六个冻结目标字段必须全部匹配；否则拒绝回执。没有记录能绑定派发且未见活动监督时，控制器可用原回执结束等待，但不凭该回执回收 checkout。缺少有效的 `launch.json` 仍记 `FAILED`，原回执保留。
+等待或回收 checkout 时，控制器始终核对 `launch.json`、`process.json` 和 `supervisor.json`，不因 `launch.json` 已匹配而跳过其他记录。前两份记录的非空派发身份和已有的冻结目标字段不能冲突；若存在 `supervisor.json`，它必须可读，`launch_id` 必须匹配回执，`model` 必须匹配槽位，且上述六个冻结目标字段必须全部匹配。任一冲突或监督记录不完整时，拒绝回执；派发身份冲突或不明时转人工对账。三份记录任一可提供匹配绑定。没有记录能绑定派发且未见活动监督时，控制器可用原回执结束等待，但不凭该回执回收 checkout。缺少有效的 `launch.json` 仍记 `FAILED`，原回执保留。
 
 控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中的 Node 监督进程 PID，两者可以不同。存在 `supervisor.json` 时，记录必须可读，Node PID 必须为正整数并绑定派发、槽位和全部六个冻结目标字段；不满足就不能仅凭启动器 PID 确认退出。没有有效终态回执时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。身份冲突或无法确认退出时，转人工对账，不补记回执。回执无效且没有已绑定 PID 的槽位仍未完结：不派核实器、不写汇总，也不发布 `error`。
 
@@ -216,14 +220,14 @@ HOST 切换步骤：
 本次 launch 起的卷和每个辅助容器（灌卷、改属主、df、快照）都带标签 `newchanlun.external-review.launch=<launch_id>`。删卷先删仍引用它的容器（Sandcastle 关容器时吞掉 rm 的错误，残留容器会让删卷一直报 in use），再删卷。三层回收：
 1. 监督的 finally：容器关闭后删卷，回执记 `volume` 和 `volume_removed`；删卷失败不改结论。
 2. 监督的退出钩子：收到 SIGTERM/SIGINT 时 Sandcastle 的 shutdown 钩子同步删容器后 `process.exit(1)`，finally 跑不到、回执也不写；退出钩子同步删卷。
-3. 宿主 reaper（`ExternalReview.reap_review_volumes`）：每位 reviewer 派发前按标签列出卷和容器，仅回收本 state_root 中目标与目录键一致、未见匹配 `--output-dir` 的监督进程且已确认全部已绑定 PID 退出的 launch：先 `rm -f` 容器再删卷。缺少目标或已绑定 PID 时保留现场；未登记的 launch_id 不碰。结果追加到 `external-review/volume-reaper.jsonl`；docker 不可用时只记 `skipped`，不挡派发。
+3. 宿主 reaper（`ExternalReview.reap_review_volumes`）：每位 reviewer 派发前按标签列出卷和容器。仅当 `launch_id` 在本 state_root 的真实工蜂槽位中归属唯一，且有匹配的 `launch.json`、目标与目录键一致、未见匹配 `--output-dir` 的监督进程，并确认全部已绑定 PID 退出，才先 `rm -f` 容器再删卷。归属核验收集每个槽位的 `launch.json`、`process.json` 和 `supervisor.json`；同槽位去重，跨槽位重复则保留。仅存进程或监督记录也不删卷，未登记的 `launch_id` 不碰。结果追加到 `external-review/volume-reaper.jsonl`；Docker 不可用时只记 `skipped`，不挡派发。
 
 删卷之后还要 fstrim。VM 的数据盘是 macOS 系统盘上的稀疏文件，VM 里删卷只把块标成空闲，不 trim 宿主就收不回来，系统盘只会越用越少（11-09 实测一次 `fstrim` 回收 5.8 GiB，系统盘剩余从 22 GiB 回到 27 GiB）。上面第 1 层（监督 finally 删卷成功）和第 3 层（reaper 本轮至少删掉一个卷）之后各调一次 `pilot1742/vm_trim.py`：监督在回执落盘之后以 `python3 -I vm_trim.py <checkout_root>` 调用，结果写 `<model>/vm-trim.json`；reaper 直接调用，结果追加一行 `vm_trim` 到 `volume-reaper.jsonl`。第 2 层退出钩子是同步的，不 trim，留给下一次。checkout 补删不 trim。
 - 做法：`docker context show` 为 `colima` 或 `colima-<p>` 时跑 `colima --profile <p> ssh -- sudo -n fstrim -v /var/lib/docker`；别的 context 记 `skipped`。不用 `--privileged` 一次性容器挂 `/var/lib/docker` 去 trim：容器合同不许特权容器、不许挂 Docker 数据目录，审阅镜像也不保证带 `fstrim`；`colima ssh` 走宿主用户本来就有的 VM 登录，不经 Docker daemon。env 与 `docker_cli` 使用同一组 `DOCKER_ENV`：转发 `DOCKER_CONTEXT`，不传 `DOCKER_HOST`、`DOCKER_CONFIG`、TLS 覆盖及凭据，连的是同一个 context。
 - 失败只记录：colima 不在、`sudo` 要密码、超时（colima 60 s、`docker context show` 10 s，超时杀整个进程组）都记 `failed`，不改回执、结论和退出码，不挡派发。只记返回码和 fstrim 的一行回收量，不记 stderr（ssh 报错可能带 VM 登录密钥路径）。
 - 节流：`<checkout_root>/.vm-trim.lock` 上非阻塞 `flock`，拿不到记 `busy`（另一个 trim 正在跑，监督和 reaper 共用这把锁）；拿到后看 `<checkout_root>/.vm-trim.stamp` 的时间，距上次尝试不足 10 分钟记 `throttled`。时间戳在尝试前写，失败也算一次，免得每轮都去撞坏掉的 VM。两个审查并发结束时只有一个真正 trim。
 
-宿主回收 checkout 时，若回执写着 `volume_removed=false`，且卷名与 `launch.json` 中的 `launch_id` 对应，宿主补删该卷。缺少可读的 `launch.json` 时保留卷。结果记进 `checkout-cleanup.json` 的 `volume_state`。宿主 home、PEM、GitHub token、状态和 session 目录不挂入。session 从容器临时目录经 SDK 收取，不给 reviewer 可写宿主回执目录。
+宿主回收 checkout 时，若回执写着 `volume_removed=false`，只有卷名与 `launch.json` 中的 `launch_id` 对应、已确认绑定 PID 退出、目标与目录键一致，且上述归属核验指向唯一的本槽位，才补删该卷。卷不能确认归属时，checkout 仍可按自己的回收条件删除，卷保留并在 `checkout-cleanup.json` 记 `volume_state=retained`。宿主 home、PEM、GitHub token、状态和 session 目录不挂入。session 从容器临时目录经 SDK 收取，不给 reviewer 可写宿主回执目录。
 
 App token 只申请 metadata/read、contents/read、pull_requests/read、statuses/write（审查专用 App 的安装权限也正是这四项）；token 留在宿主发布进程内存。GitHub 的 statuses/write 不按 context 缩权，宿主发布器及 OS 因此属于受信边界。
 

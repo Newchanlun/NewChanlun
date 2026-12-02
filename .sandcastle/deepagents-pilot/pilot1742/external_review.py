@@ -450,6 +450,11 @@ def _receipt_matches_target(record: dict, target: ReviewTarget) -> bool:
     return all(record.get(key) == getattr(target, key) for key in _TARGET_RECEIPT_FIELDS)
 
 
+def _dispatch_target_conflicts(record: dict, target: ReviewTarget, model: str) -> bool:
+    return (_valid_id(record.get("model")) not in (None, model)
+            or any(key in record and record[key] != getattr(target, key) for key in _TARGET_RECEIPT_FIELDS))
+
+
 def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispatch_binding: bool = False) -> dict | None:
     """读取本槽位的终态回执。无法绑定派发时，回执只能用于已退出监督的收尾。"""
     receipt = _read_worker_record(worker / "receipt.json")
@@ -462,26 +467,20 @@ def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispat
     if launch_id is None or receipt.get("model") != expected_model or not _receipt_matches_target(receipt, target):
         return None
     launch = _read_worker_record(worker / "launch.json") or {}
+    process = _read_worker_record(worker / "process.json") or {}
     launch_lid = _valid_id(launch.get("launch_id"))
-    launch_model = _valid_id(launch.get("model"))
-    if launch_lid not in (None, launch_id) or launch_model not in (None, expected_model):
+    process_lid = _valid_id(process.get("launch_id"))
+    if (launch_lid not in (None, launch_id) or process_lid not in (None, launch_id)
+            or any(_dispatch_target_conflicts(record, target, expected_model) for record in (launch, process))):
         return None
-    bound = launch_lid is not None and launch_model is not None
-    if not bound:
-        process = _read_worker_record(worker / "process.json") or {}
-        process_lid = _valid_id(process.get("launch_id"))
-        if process_lid not in (None, launch_id):
+    bound = (launch_lid is not None and launch.get("model") == expected_model) or process_lid is not None
+    supervisor_path = worker / "supervisor.json"
+    if os.path.lexists(supervisor_path):
+        supervisor = _read_worker_record(supervisor_path)
+        if (supervisor is None or supervisor.get("launch_id") != launch_id
+                or supervisor.get("model") != expected_model or not _receipt_matches_target(supervisor, target)):
             return None
-        bound = process_lid is not None
-        supervisor_path = worker / "supervisor.json"
-        if os.path.lexists(supervisor_path):
-            supervisor = _read_worker_record(supervisor_path)
-            if (supervisor is None
-                    or _valid_id(supervisor.get("launch_id")) != launch_id
-                    or _valid_id(supervisor.get("model")) != expected_model
-                    or not _receipt_matches_target(supervisor, target)):
-                return None
-            bound = True
+        bound = True
     if not bound and (require_dispatch_binding or supervisor_alive(worker, _ps_rows())):
         return None
     return receipt
@@ -499,9 +498,7 @@ def _recorded_supervisor_pids(worker: Path, target: ReviewTarget,
         return None, None
     model = _slot_model(worker.name)
     records = (launch, process, supervisor)
-    if any(_valid_id(record.get("model")) not in (None, model)
-           or any(key in record and record[key] != getattr(target, key) for key in _TARGET_RECEIPT_FIELDS)
-           for record in records):
+    if any(_dispatch_target_conflicts(record, target, model) for record in records):
         return None, None
     launch_lid, process_lid, supervisor_lid = (_valid_id(record.get("launch_id")) for record in records)
     if len({lid for lid in (launch_lid, process_lid, supervisor_lid) if lid is not None}) > 1:
@@ -1342,13 +1339,40 @@ class ExternalReview:
         登记和双审照常进行。"""
         try:
             return self._reuse_source(target)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, IdentityError):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return None
+
+    def _check_run_registrations(self, number: int, *, exclude: Path | None = None) -> None:
+        """有派发或裁决痕迹却没有可用的 run 登记时，不能据剩余历史认定通过。"""
+        runs = self.state_root / "runs"
+        try:
+            mode = runs.lstat().st_mode
+        except FileNotFoundError:
+            return
+        if not stat.S_ISDIR(mode) or runs.resolve() != runs.absolute():
+            raise IdentityError("run 根目录不是真实目录")
+        for folder in runs.iterdir():
+            if folder == exclude or not folder.match(f"r*-p{number}-*"):
+                continue
+            mode = folder.lstat().st_mode
+            if stat.S_ISLNK(mode):
+                raise IdentityError("run 目录不能是符号链接")
+            if not stat.S_ISDIR(mode):
+                continue
+            try:
+                mode = (folder / "target.json").lstat().st_mode
+            except FileNotFoundError:
+                if any(path.name != "owner.lock" for path in folder.iterdir()):
+                    raise IdentityError("有运行证据的目录缺少 target.json") from None
+            else:
+                if not stat.S_ISREG(mode):
+                    raise IdentityError("target.json 不是常规文件")
 
     def _reuse_source(self, target: ReviewTarget) -> dict | None:
         if not target.patch_id or target.review_contract != REVIEW_CONTRACT:
             return None
         runs = self.state_root / "runs"
+        self._check_run_registrations(target.pr_number, exclude=runs / target.key)
         # 本 run 已有任何 worker 状态：双审已经开始，只能恢复双审，不能改走沿用。
         if any((runs / target.key / slot).exists() for slot in (*MODELS, _verifier_slot())):
             return None
@@ -1493,12 +1517,19 @@ class ExternalReview:
             shutil.rmtree(checkout)
         # 父目录 <run_id> 由同 run 的 reviewer 共用，等全部 reviewer 结束后由 review_pr 收走。
         cleanup: dict[str, Any] = {"state": "removed", "checkout": str(checkout)}
-        # #1986：补删卷仍须有 launch.json，不能仅凭用于回收 checkout 的派发记录删卷。
+        # #1986：补删卷与 reaper 共用归属判据；回收 checkout 的派发记录不足以证明卷唯一归属本槽位。
         if receipt is not None and (volume := receipt.get("volume")) is not None and receipt.get("volume_removed") is not True:
             if volume != REVIEW_VOLUME_PREFIX + receipt["launch_id"]:
                 raise IdentityError("回执里的审阅卷不属于本次 launch")
-            removed = (bool(pids) and launch is not None and launch.get("launch_id") == receipt["launch_id"]
-                       and self.remove_review_volume(volume))
+            removed = False
+            if (pids and launch is not None and launch.get("launch_id") == receipt["launch_id"]
+                    and worker.parent == self.state_root / "runs" / target.key):
+                try:
+                    matches = self._launch_owners().get(receipt["launch_id"], [])
+                except (OSError, RuntimeError):
+                    matches = []  # 无法枚举归属时只保留卷，不影响已完成的 checkout 回收。
+                if len(matches) == 1 and matches[0][0] == worker:
+                    removed = self.remove_review_volume(volume)
             cleanup.update(volume=volume, volume_state="removed" if removed else "retained")
         _save(worker / "checkout-cleanup.json", cleanup)
         return True
@@ -1515,6 +1546,24 @@ class ExternalReview:
             self.docker(["rm", "-f", container])
         done = self.docker(["volume", "rm", name])
         return done.returncode == 0 or "no such volume" in done.stderr.lower()
+
+    def _launch_owners(self) -> dict[str, list[tuple[Path, dict | None]]]:
+        """按派发 ID 统计槽位归属；同一槽位的多条记录只算一次。"""
+        owners: dict[str, list[tuple[Path, dict | None]]] = {}
+        runs = self.state_root / "runs"
+        for folder in runs.glob("*"):
+            if folder.is_symlink() or not folder.is_dir():
+                continue
+            for worker in folder.iterdir():
+                if worker.name == "effects" or worker.is_symlink() or not worker.is_dir():
+                    continue
+                launch = _read_worker_record(worker / "launch.json")
+                records = (launch, _read_worker_record(worker / "process.json"),
+                           _read_worker_record(worker / "supervisor.json"))
+                for launch_id in {_valid_id(record.get("launch_id")) for record in records if record is not None}:
+                    if launch_id is not None:
+                        owners.setdefault(launch_id, []).append((worker, launch))
+        return owners
 
     def reap_review_volumes(self) -> list[dict]:
         """#1986：回收已死 launch 留下的审阅卷与容器。监督被 SIGKILL、OOM、Mac 或 Colima 重启打断时，
@@ -1536,11 +1585,7 @@ class ExternalReview:
             return []
         rows = _ps_rows()
         live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
-        workers: dict[str, list[tuple[Path, dict]]] = {}
-        for path in (self.state_root / "runs").glob("*/*/launch.json"):
-            launch = _read_worker_record(path)
-            if launch is not None and (launch_id := _valid_id(launch.get("launch_id"))) is not None:
-                workers.setdefault(launch_id, []).append((path.parent, launch))
+        workers = self._launch_owners()
         entries: list[dict[str, Any]] = []
         live_volumes = 0
         for launch_id, items in sorted(owned.items()):
@@ -1551,7 +1596,14 @@ class ExternalReview:
                 state = "supervisor_identity_conflict"
             else:
                 (worker, launch), = matches
-                state = "live" if supervisor_alive(worker, rows) else _reaper_supervisor_state(worker, launch, live_pids)
+                if supervisor_alive(worker, rows):
+                    state = "live"
+                elif launch is None or _valid_id(launch.get("launch_id")) is None:
+                    state = "supervisor_state_unknown"
+                elif launch["launch_id"] != launch_id:
+                    state = "supervisor_identity_conflict"
+                else:
+                    state = _reaper_supervisor_state(worker, launch, live_pids)
             if state == "live":
                 live_volumes += len(items["volumes"])
                 continue
@@ -1684,14 +1736,16 @@ class ExternalReview:
             if self._stop.is_set():
                 raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
             rows = _ps_rows()
+            launch = _read_worker_record(worker / "launch.json")
+            pids, binding_extra = _recorded_supervisor_pids(worker, target, launch)
+            if pids is None and _read_terminal_receipt(worker, target) is None:
+                raise EffectPending("监督进程未见终态，派发身份冲突或不明，须人工对账")
             if not supervisor_alive(worker, rows):
                 if _read_terminal_receipt(worker, target) is not None:
                     break
                 if process is not None and process.poll() is None:
                     time.sleep(self.poll_seconds)
                     continue
-                launch = _read_worker_record(worker / "launch.json")
-                pids, binding_extra = _recorded_supervisor_pids(worker, target, launch)
                 exited_launcher = process.pid if process is not None and process.returncode is not None else None
                 live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
                 if pids and all(pid == exited_launcher or pid not in live_pids for pid in pids):
@@ -2146,7 +2200,7 @@ class ExternalReview:
         if number <= 0:
             raise ValueError("PR 号必须是正整数")
         return [(p.parent, {"target": _read(p), "outcome": _read(p.with_name("outcome.json"))
-                           if p.with_name("outcome.json").exists() else None})
+                           if os.path.lexists(p.with_name("outcome.json")) else None})
                 for p in sorted((self.state_root / "runs").glob(f"r*-p{number}-*/target.json"))]
 
     def reconcile(self, run_id: str, note: str) -> dict:

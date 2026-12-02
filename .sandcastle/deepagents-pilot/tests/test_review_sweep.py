@@ -2,12 +2,16 @@ import copy
 import json
 import os
 import signal
+import time
+import uuid
+from dataclasses import asdict
 from datetime import datetime, timezone
 
 import pytest
 import test_external_review as _external_review
 from conftest import git
 
+from pilot1742 import external_review as review
 from pilot1742 import review_sweep as module
 from pilot1742.external_review import MODELS, ReviewTarget
 from pilot1742.review_sweep import (
@@ -102,6 +106,100 @@ def acts(actions, pr=1810):
 
 def green(github, head, **override):
     github.checks_by_head[head] = {"deepagents/review": "success", "ci-ok": "success", "DevSkim": "success", **override}
+
+
+def published_pass(lane, pr=None):
+    """只验证巡检的用例，建立与远端绿灯对应的本地当前契约终态。"""
+    pr = pr or lane.gateway.pr
+    base, head = pr["base"], pr["head"]
+    target = ReviewTarget(
+        repository_id=review.REPOSITORY_ID, pr_number=pr["number"],
+        base_repository_id=base["repo"]["id"], base_ref=base["ref"], base_sha=base["sha"],
+        head_repository_id=head["repo"]["id"], head_ref=head["ref"], head_sha=head["sha"],
+        merge_base_sha=base["sha"], run_id=str(uuid.uuid4()), attempt=1,
+        policy_version=review.POLICY, controller_code_head=base["sha"],
+        registered_at_ns=time.time_ns(), review_contract=review.REVIEW_CONTRACT,
+    )
+    folder = lane.state_root / "runs" / target.key
+    review._save(folder / "target.json", asdict(target))
+    review._save(folder / "outcome.json", {"run_id": target.run_id, "target": asdict(target),
+                                           "verdict": "PASS", "state": "success", "publication": {"state": "success"}})
+
+
+@pytest.mark.parametrize(("field", "value"), [("POLICY", "external-pr-v1-kimi"), ("REVIEW_CONTRACT", "旧审查契约")])
+@pytest.mark.parametrize("mode", ["限流退避", "派发后在途", "派发当轮已完成"])
+def test_old_contract_green_requires_new_published_pass(lane, monkeypatch, field, value, mode):
+    with monkeypatch.context() as old:
+        old.setattr(review, field, value)
+        assert lane.review_pr(1810)["verdict"] == "PASS"
+    head = lane.gateway.pr["head"]["sha"]
+    sweep, host, github = make(lane, run=mode == "派发当轮已完成", auto_merge=True)
+    green(github, head)
+    if mode == "限流退避":
+        now = datetime.now(timezone.utc).timestamp() + 900  # 两轮限流发生在旧 PASS 之后。
+        sweep.now = lambda: datetime.fromtimestamp(now, timezone.utc)
+        finished_run(lane, "01", now - 600)
+        finished_run(lane, "02", now - 300)
+        actions = sweep.tick()
+        assert acts(actions) == ["review-backoff", "waiting"]
+        assert next(a for a in actions if a["action"] == "waiting")["review_contract"] == "当前审查契约未通过"
+        assert ("merge", 1810, head) not in github.calls and not host.spawned
+        sweep.now = lambda: datetime.fromtimestamp(now + module.RATE_LIMIT_BACKOFF_SECONDS, timezone.utc)
+
+    actions = sweep.tick()
+    assert acts(actions) == ["launch", "waiting"] and host.spawned == [(1810, 2, head)]
+    assert next(a for a in actions if a["action"] == "waiting")["review_contract"] == "审查仍在进行"
+    assert not github.calls
+    if not host.run:
+        assert acts(sweep.tick()) == ["running", "waiting"] and not github.calls
+        host.rows.clear()
+        result = lane.review_pr(1810, 2)
+        assert result["verdict"] == "PASS" and result["publication"]["state"] == "success"
+    assert acts(sweep.tick()) == ["done", "merged"]
+    assert github.calls == [("merge", 1810, head)]
+
+
+@pytest.mark.parametrize("old_outcome", ["中断", "未发布"])
+def test_old_contract_run_is_not_resumed(lane, monkeypatch, old_outcome):
+    with monkeypatch.context() as old:
+        old.setattr(review, "REVIEW_CONTRACT", "旧审查契约")
+        target = lane.target(1810, 1)
+        if old_outcome == "未发布":
+            folder = lane.state_root / "runs" / target.key
+            review._save(folder / "outcome.json", {"run_id": target.run_id, "target": asdict(target),
+                                                   "verdict": "PASS", "state": "success"})
+    sweep, host, _ = make(lane, run=False)
+    assert acts(sweep.tick()) == ["launch"] and [attempt for _, attempt, _ in host.spawned] == [2]
+
+
+@pytest.mark.parametrize("later", ["BLOCK", "未完结", "终态损坏", "登记悬空", "目录链接", "终态归属错误"])
+def test_old_current_pass_cannot_outvote_later_run(lane, later):
+    head = lane.gateway.pr["head"]["sha"]
+    published_pass(lane)
+    if later == "BLOCK":
+        _external_review._modes(lane, **{MODELS[0]: "BLOCK", MODELS[1]: "BLOCK"})
+        assert lane.review_pr(1810, 2)["verdict"] == "BLOCK"
+    else:
+        second = lane.target(1810, 2)
+        folder = lane.state_root / "runs" / second.key
+        if later == "终态损坏":
+            (folder / "outcome.json").write_text("{")
+        elif later == "登记悬空":
+            (folder / "target.json").unlink()
+            (folder / "target.json").symlink_to(folder / "missing.json")
+        elif later == "目录链接":
+            moved = folder.with_name("移走的运行目录")
+            folder.rename(moved)
+            folder.symlink_to(moved, target_is_directory=True)
+        elif later == "终态归属错误":
+            review._save(folder / "outcome.json", {"run_id": "另一轮", "target": asdict(second),
+                                                   "verdict": "PASS", "state": "success",
+                                                   "publication": {"state": "success"}})
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    green(github, head)  # 远端仍显示上一轮的绿灯，不能放行。
+    waiting = next(a for a in sweep.tick() if a["action"] == "waiting")
+    assert waiting["review_contract"] == "当前审查契约未通过"
+    assert not github.calls
 
 
 # ---- 审查派发 ----
@@ -333,6 +431,7 @@ def test_merges_and_withdrawals_continue_during_rate_limit_backoff(lane):
     sweep, host, _ = make(lane, run=False, github=github, auto_merge=True,
                           now=lambda: datetime.fromtimestamp(T0, timezone.utc))
     green(github, head)
+    published_pass(lane)
     finished_run(lane, "01", T0 - 600)
     finished_run(lane, "02", T0 - 300)
     actions = sweep.tick()
@@ -403,6 +502,7 @@ def test_no_merge_unless_ci_ok_is_required(lane):
     github = FakeGitHub(lane, required=("deepagents/review",))
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     green(github, lane.gateway.pr["head"]["sha"])
+    published_pass(lane)
     actions = sweep.tick()
     assert any(a["action"] == "auto-merge-unsafe" for a in actions)
     assert not [c for c in github.calls if c[0] == "merge"]
@@ -500,6 +600,7 @@ def test_one_prs_failure_does_not_stop_others(lane):
     github.fail[1805] = {"pr"}
     head = lane.gateway.pr["head"]["sha"]
     green(github, head)
+    published_pass(lane)
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     actions = sweep.tick()
     assert acts(actions, 1805) == ["error", "evidence-insufficient"]   # 状态读不到：失败关闭
@@ -671,6 +772,7 @@ def test_ci_only_pr_auto_merges(lane, path):
     head = lane.gateway.pr["head"]["sha"]
     github.files[1810] = [{"filename": path, "status": "modified", "changes": 3}]
     green(github, head)
+    published_pass(lane)
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     actions = acts(sweep.tick())
     assert "needs-human-confirm" not in actions and "merged" in actions
@@ -787,6 +889,7 @@ def test_serve_round_runs_one_sweep_per_round_and_logs_one_line_per_action(lane,
     clock = Clock()
     github = FakeGitHub(lane)
     green(github, lane.gateway.pr["head"]["sha"])
+    published_pass(lane)
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     ticks = _counting(sweep)
     hook = ServeRound(sweep, clock=clock)
@@ -1226,6 +1329,7 @@ def test_timeout_mid_round_skips_the_round_without_merging(lane, capsys, where):
     clock = Clock()
     github = FakeGitHub(lane)
     green(github, lane.gateway.pr["head"]["sha"])
+    published_pass(lane)
     def hang(*args, **kwargs):
         raise SourceUnreadable(f"github ({where}) timed out after 60s", TimeoutError())
     healthy = getattr(github, where)
@@ -1286,6 +1390,7 @@ def _armed_sensitive_and_green_neighbour(lane, github):
     _more_pulls(lane, github, [1805])
     github.extra_pulls[0]["auto_merge"] = None
     green(github, f"{1805:040d}")
+    published_pass(lane, github._pr(1805))
 
 
 @pytest.mark.parametrize("where", ["pr", "pr_files", "checks", "required_checks"])
@@ -1336,6 +1441,8 @@ def test_actions_done_before_a_timeout_are_still_logged(lane, capsys):
     _more_pulls(lane, github, [1805])
     green(github, f"{1805:040d}")
     green(github, lane.gateway.pr["head"]["sha"])
+    published_pass(lane, github._pr(1805))
+    published_pass(lane)
     merges = []
     def merge(number, head):
         if number == 1810:
@@ -1455,6 +1562,7 @@ def test_repo_allowing_native_auto_merge_blocks_all_merges_and_updates(lane, set
     github = FakeGitHub(lane)
     _more_pulls(lane, github, [1805, 1811])
     green(github, f"{1805:040d}")                                   # 本可合入
+    published_pass(lane, github._pr(1805))
     github.states[1811] = {"mergeable_state": "behind"}             # 本可追平
     _sensitive_armed(lane, github)                                  # 1810：须撤 auto-merge
     if setting == "enabled":
@@ -1471,6 +1579,7 @@ def test_repo_allowing_native_auto_merge_blocks_all_merges_and_updates(lane, set
 def test_repo_with_native_auto_merge_disabled_merges_normally(lane):
     github = FakeGitHub(lane)
     green(github, lane.gateway.pr["head"]["sha"])
+    published_pass(lane)
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     actions = sweep.tick()
     assert "native-auto-merge-enabled" not in [a["action"] for a in actions] and "merged" in acts(actions)
@@ -1586,6 +1695,7 @@ def test_reviewer_app_binding_merges_when_green(lane):
     github = FakeGitHub(lane)
     head = lane.gateway.pr["head"]["sha"]
     green(github, head)
+    published_pass(lane)
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     sweep.tick()
     assert ("merge", 1810, head) in github.calls

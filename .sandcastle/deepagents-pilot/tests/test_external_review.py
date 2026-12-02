@@ -625,6 +625,38 @@ class FakeDocker:
         raise AssertionError(args)
 
 
+@pytest.mark.parametrize("record", ["launch.json", "process.json", "supervisor.json"])
+def test_checkout_and_reaper_keep_volume_with_two_launch_owners(lane, monkeypatch, record):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / MODELS[0]
+    checkout = lane.checkout_root / target.run_id / worker.name
+    checkout.mkdir(parents=True)
+    launch_id = str(uuid.uuid4())
+    volume = module.REVIEW_VOLUME_PREFIX + launch_id
+    launch = {**{key: getattr(target, key) for key in module._TARGET_RECEIPT_FIELDS},
+              "launch_id": launch_id, "model": worker.name}
+    module._save(worker / "prepare.json", {"run_id": target.run_id, "checkout": str(checkout)})
+    module._save(worker / "launch.json", launch)
+    module._save(worker / "process.json", {"launch_id": launch_id, "pid": 4100})
+    module._save(worker / "receipt.json", {**launch, "status": "completed", "container_closed": True,
+                                          "volume": volume, "volume_removed": False})
+    other = lane.target(1810, 2)
+    live_worker = folder.parent / other.key / MODELS[1]
+    module._save(live_worker / record, {**{key: getattr(other, key) for key in module._TARGET_RECEIPT_FIELDS},
+                                        "launch_id": launch_id, "model": live_worker.name,
+                                        "pid": 4200, "process_pid": 4200})
+    monkeypatch.setattr(module, "_ps_rows", lambda: [(4200, 1, "S", f"监督替身 --output-dir {live_worker}")])
+    lane.docker = FakeDocker({volume: launch_id}, {"另一槽位容器": (launch_id, volume)})
+
+    assert lane.cleanup_checkout(target, worker.name, folder)
+    assert not checkout.exists() and not lane.docker.calls
+    assert module._read(worker / "checkout-cleanup.json")["volume_state"] == "retained"
+    assert lane.reap_review_volumes()[0]["reason"] == "supervisor_identity_conflict"
+    assert ["rm", "-f", "另一槽位容器"] not in lane.docker.calls
+    assert lane.docker.volumes == {volume: launch_id} and "另一槽位容器" in lane.docker.containers
+
+
 def test_remove_review_volume_removes_holders_first_and_only_accepts_review_names(lane):
     with pytest.raises(IdentityError):
         lane.remove_review_volume("f3-controller-data")
@@ -702,8 +734,9 @@ def _dead_launch(lane, attempt):
     ("只剩 launch 且 Node 无输出目录参数", "supervisor_state_unknown"),
     ("启动器 JSON 损坏且无监督记录", "supervisor_state_unknown"),
     ("仅登记派发且无绑定 PID", "supervisor_state_unknown"),
-    ("派发 JSON 过深", "unknown_launch"),
-    ("派发 ID 非字符串", "unknown_launch"),
+    ("派发 JSON 过深", "supervisor_state_unknown"),
+    ("派发 ID 非字符串", "supervisor_state_unknown"),
+    ("无 launch 且监督存活", "live"),
 ])
 def test_reaper_requires_bound_supervisor_exit(lane, monkeypatch, vm_trims, scenario, state):
     target = lane.target(1810, 1)
@@ -758,6 +791,9 @@ def test_reaper_requires_bound_supervisor_exit(lane, monkeypatch, vm_trims, scen
         launch_path.write_text(_deep_json())
     elif scenario == "派发 ID 非字符串":
         module._save(launch_path, {**launch, "launch_id": True})
+    elif scenario == "无 launch 且监督存活":
+        launch_path.unlink()
+        rows.append((4200, 4100, "S", f"监督替身 --output-dir {worker}"))
     monkeypatch.setattr(module, "_ps_rows", lambda: rows)
     lane.docker = FakeDocker({volume: launch_id}, {"reviewer": (launch_id, volume)})
 
@@ -1648,6 +1684,50 @@ def _modes(lane, **by_model):
 def _clear_modes(lane):
     for p in (lane.state_root / "runs").glob("fake-mode-*"):
         p.unlink()
+
+
+def test_missing_target_cannot_hide_later_block_from_reuse(lane, env):
+    first = lane.review_pr(1810)
+    assert first["verdict"] == "PASS"
+    _modes(lane, **{model: "BLOCK" for model in MODELS})
+    blocked = lane.review_pr(1810, 2)
+    assert blocked["verdict"] == "BLOCK"
+    folder = lane.state_root / "runs" / ReviewTarget(**blocked["target"]).key
+    (folder / "target.json").unlink()
+    assert (folder / "outcome.json").is_file() and all((folder / model).is_dir() for model in MODELS)
+    _clear_modes(lane)
+    _advance_main(lane, env)
+
+    target = lane.target(1810, 1)
+    assert target.head_sha != first["target"]["head_sha"] and target.patch_id == first["target"]["patch_id"]
+    assert not target.reuse_planned and lane.reuse_source(target) is None
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS" and "reused_from" not in result
+    assert [r["model"] for r in result["reviews"] if r["verdict"] == "PASS"] == list(MODELS)
+
+
+@pytest.mark.parametrize("entry", ["仅有锁文件", "登记为悬空链接", "run 为空目录的链接"])
+def test_reuse_checks_unregistered_run_directories(lane, env, entry):
+    first = lane.review_pr(1810)
+    old = ReviewTarget(**first["target"])
+    orphan_key = old.key.removesuffix("a1") + "a2"
+    folder = lane.state_root / "runs" / orphan_key
+    if entry == "run 为空目录的链接":
+        empty = lane.state_root / "空目录"
+        empty.mkdir()
+        folder.symlink_to(empty, target_is_directory=True)
+    else:
+        folder.mkdir()
+        (folder / "owner.lock").touch()
+        if entry == "登记为悬空链接":
+            (folder / "target.json").symlink_to(folder / "missing.json")
+    _advance_main(lane, env)
+
+    target = lane.target(1810, 1)
+    if entry == "仅有锁文件":
+        assert target.reuse_planned and lane.reuse_source(target)["run_id"] == old.run_id
+    else:
+        assert not target.reuse_planned and lane.reuse_source(target) is None
 
 
 def test_seq_sol_interrupted_reattempt_with_unaggregated_block_vetoes_reuse(lane, env, monkeypatch):
