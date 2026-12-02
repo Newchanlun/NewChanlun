@@ -13693,10 +13693,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..56ed55c 100644
+index e69de29..7e7344c 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,24168 @@
+@@ -0,0 +1,24232 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -26726,16 +26726,19 @@ index e69de29..56ed55c 100644
 +			for step := 0; step < len(expiredRoots) && *inspectBudget > flushReserve; step++ {
 +				candRoot := expiredRoots[(startRoot+step)%len(expiredRoots)]
 +				candNames := expiredByRoot[candRoot]
-+				advancedRoots = step + 1
 +				// Debit 1 inspection BEFORE any filesystem probe so inaccessible or deleted roots
 +				// strictly count against the 64-entry per-call cap, and use an existing-only root
 +				// lease so probing a deleted historical root can never recreate it on disk.
 +				*inspectBudget--
 +				exists, cerr := checkPrivateDir(candRoot, true)
 +				if cerr != nil || !exists {
++					advancedRoots = step + 1
 +					continue
 +				}
 +				if *inspectBudget <= flushReserve {
++					// Budget ran out on probing candRoot before leasing/reclaiming it; keep cursor AT candRoot
++					// so the next retry starts directly on candRoot rather than skipping past it.
++					advancedRoots = step
 +					break
 +				}
 +				rootCap := *inspectBudget - flushReserve
@@ -26746,6 +26749,7 @@ index e69de29..56ed55c 100644
 +					*inspectBudget = 0
 +				}
 +				if rerr != nil {
++					advancedRoots = step + 1
 +					continue
 +				}
 +				if rootLease.sweptStaging && candRoot == cleanTargetRoot {
@@ -26756,6 +26760,7 @@ index e69de29..56ed55c 100644
 +				}
 +				if *inspectBudget <= flushReserve {
 +					rootLease.Close()
++					advancedRoots = step
 +					break
 +				}
 +				sliceCap := *inspectBudget - flushReserve
@@ -26768,6 +26773,7 @@ index e69de29..56ed55c 100644
 +				if *inspectBudget < 0 {
 +					*inspectBudget = 0
 +				}
++				advancedRoots = step + 1
 +				reclaimed += d
 +				if reclaimed > 0 {
 +					break
@@ -28453,25 +28459,30 @@ index e69de29..56ed55c 100644
 +			break
 +		}
 +		candRoot := otherRoots[(start+step)%len(otherRoots)]
-+		advanced = step + 1
 +		// Debit 1 inspection BEFORE touching the filesystem (checkPrivateDir / lease acquire)
 +		// so missing, inaccessible, or unleasable candidate roots strictly count against the
-+		// 64-entry per-call cap and cursor rotation resumes at the next uninspected root.
++		// 64-entry per-call cap. Only advance past candRoot when it is inaccessible/unleasable or
++		// after its reclaim pass actually ran; if budget hits 0 right after probing/leasing candRoot
++		// before bucket reclaim runs, keep crossRootFDCursor AT candRoot so the next retry resumes there.
 +		*inspectBudget--
 +		// Never recreate a deleted root while reclaiming global bindings/FDs.
 +		exists, cerr := checkPrivateDir(candRoot, true)
 +		if cerr != nil || !exists {
++			advanced = step + 1
 +			continue
 +		}
 +		if *inspectBudget <= 0 {
++			advanced = step
 +			break
 +		}
 +		otherLease, lerr := acquireExistingPrivateRootLeaseWithBudget(candRoot, inspectBudget)
 +		if lerr != nil {
++			advanced = step + 1
 +			continue
 +		}
 +		if *inspectBudget <= 0 {
 +			otherLease.Close()
++			advanced = step
 +			break
 +		}
 +		otherBState, releaseOtherBucket := acquireBucketState(candRoot, true)
@@ -28552,6 +28563,7 @@ index e69de29..56ed55c 100644
 +		}
 +		releaseOtherBucket()
 +		otherLease.Close()
++		advanced = step + 1
 +	}
 +	if advanced > 0 {
 +		crossRootFDMu.Lock()
@@ -32666,16 +32678,17 @@ index e69de29..56ed55c 100644
 +}
 +
 +func inspectOrphanStageSealDir(rootHandle, subRoot *os.Root) (map[string]verifiedLeafChild, bool, bool, []os.DirEntry, bool) {
-+	return inspectOrphanStageSealDirWithBudget(rootHandle, subRoot, nil)
++	verified, partial, empty, children, ok, _ := inspectOrphanStageSealDirWithBudget(rootHandle, subRoot, nil)
++	return verified, partial, empty, children, ok
 +}
 +
-+func inspectOrphanStageSealDirWithBudget(rootHandle, subRoot *os.Root, inspectBudget *int) (map[string]verifiedLeafChild, bool, bool, []os.DirEntry, bool) {
++func inspectOrphanStageSealDirWithBudget(rootHandle, subRoot *os.Root, inspectBudget *int) (map[string]verifiedLeafChild, bool, bool, []os.DirEntry, bool, bool) {
 +	children, truncated, err := readDirCapped(subRoot, maxProducerLeafFiles)
 +	if err != nil || truncated {
-+		return nil, false, false, nil, false
++		return nil, false, false, nil, false, false
 +	}
 +	if len(children) == 0 {
-+		return nil, false, true, nil, true
++		return nil, false, true, nil, true, false
 +	}
 +	verified := make(map[string]verifiedLeafChild, len(children))
 +	var markerLaunch string
@@ -32727,7 +32740,7 @@ index e69de29..56ed55c 100644
 +			hasSeal = true
 +			verified[cname] = verifiedLeafChild{name: cname, dev: dev, ino: ino, hasID: hasID, sha256: sha256Hex(d)}
 +		default:
-+			return nil, false, false, nil, false
++			return nil, false, false, nil, false, false
 +		}
 +		if !strictOK {
 +			break
@@ -32735,19 +32748,19 @@ index e69de29..56ed55c 100644
 +	}
 +	if !strictOK {
 +		if isSignedPartialStageSealDirReadOnly(subRoot, children) {
-+			return nil, true, false, children, true
++			return nil, true, false, children, true, false
 +		}
-+		return nil, false, false, nil, false
++		return nil, false, false, nil, false, false
 +	}
 +	// Cross-check launch ownership and started_ns independently of directory enumeration order.
 +	if !hasMarker || markerLaunch == "" {
-+		return nil, false, false, nil, false
++		return nil, false, false, nil, false, false
 +	}
 +	if pendingLaunch != "" && (pendingLaunch != markerLaunch || pendingStarted != markerStarted) {
-+		return nil, false, false, nil, false
++		return nil, false, false, nil, false, false
 +	}
 +	if pendingSHA != "" && expectedSealSHA != "" && pendingSHA != expectedSealSHA {
-+		return nil, false, false, nil, false
++		return nil, false, false, nil, false, false
 +	}
 +	launch := markerLaunch
 +	if hasSeal {
@@ -32763,7 +32776,7 @@ index e69de29..56ed55c 100644
 +				} else {
 +					if inspectBudget != nil {
 +						if *inspectBudget <= 0 {
-+							return nil, false, false, nil, false
++							return nil, false, false, nil, false, true
 +						}
 +						*inspectBudget--
 +					}
@@ -32805,7 +32818,7 @@ index e69de29..56ed55c 100644
 +		} else if rootHandle != nil {
 +			if inspectBudget != nil {
 +				if *inspectBudget <= 0 {
-+					return nil, false, false, nil, false
++					return nil, false, false, nil, false, true
 +				}
 +				*inspectBudget--
 +			}
@@ -32820,42 +32833,43 @@ index e69de29..56ed55c 100644
 +			}
 +		}
 +		if !matched {
-+			return nil, false, false, nil, false
++			return nil, false, false, nil, false, false
 +		}
 +	}
-+	return verified, false, false, nil, true
++	return verified, false, false, nil, true, false
 +}
 +
 +func cleanOrphanStageSealDir(root string, rootHandle, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool) bool {
-+	return cleanOrphanStageSealDirWithBudget(root, rootHandle, stagingRoot, name, subRoot, subDev, subIno, hasSubID, signedOwner, nil)
++	removed, _ := cleanOrphanStageSealDirWithBudget(root, rootHandle, stagingRoot, name, subRoot, subDev, subIno, hasSubID, signedOwner, nil)
++	return removed
 +}
 +
-+func cleanOrphanStageSealDirWithBudget(root string, rootHandle, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool, inspectBudget *int) bool {
++func cleanOrphanStageSealDirWithBudget(root string, rootHandle, stagingRoot *os.Root, name string, subRoot *os.Root, subDev, subIno uint64, hasSubID, signedOwner bool, inspectBudget *int) (bool, bool) {
 +	if !signedOwner {
-+		return false
++		return false, false
 +	}
-+	verified, partial, empty, children, ok := inspectOrphanStageSealDirWithBudget(rootHandle, subRoot, inspectBudget)
++	verified, partial, empty, children, ok, budgetDeferred := inspectOrphanStageSealDirWithBudget(rootHandle, subRoot, inspectBudget)
 +	if !ok {
-+		return false
++		return false, budgetDeferred
 +	}
 +	if empty {
-+		return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID)
++		return removeVerifiedEmptyStagingSubdir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID), false
 +	}
 +	if partial {
-+		return cleanSignedPartialStageSealDir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID, children)
++		return cleanSignedPartialStageSealDir(root, stagingRoot, name, subRoot, subDev, subIno, hasSubID, children), false
 +	}
 +	if !removeVerifiedChildrenInSafeOrder(subRoot, stagingSubdirPath(root, name), verified) {
-+		return false
++		return false, false
 +	}
 +	_ = subRoot.Close()
 +	curFI, curErr := stagingRoot.Lstat(name)
 +	if curErr != nil || !curFI.IsDir() || curFI.Mode()&os.ModeSymlink != 0 || curFI.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(curFI) {
-+		return false
++		return false, false
 +	}
 +	if curDev, curIno, okCur := statDevIno(curFI); okCur && hasSubID && (curDev != subDev || curIno != subIno) {
-+		return false
++		return false, false
 +	}
-+	return removeStagingEntryTracked(root, stagingRoot, name) == nil
++	return removeStagingEntryTracked(root, stagingRoot, name) == nil, false
 +}
 +
 +func inspectOrphanReclaimDir(subRoot *os.Root) (map[string]verifiedLeafChild, string, bool, bool) {
@@ -33594,10 +33608,16 @@ index e69de29..56ed55c 100644
 +				continue
 +			}
 +			subDev, subIno, hasSubID := statDevIno(subFI)
-+			if cleanOrphanStageSealDirWithBudget(root, rootHandle, stagingRoot, name, subRoot, subDev, subIno, hasSubID, true, inspectBudget) {
++			if cleaned, deferred := cleanOrphanStageSealDirWithBudget(root, rootHandle, stagingRoot, name, subRoot, subDev, subIno, hasSubID, true, inspectBudget); cleaned {
 +				removed++
 +			} else {
 +				_ = subRoot.Close()
++				if deferred {
++					// Keep this unfinished stage-seal-* entry at the head of cur.pending so the next
++					// sweep inspects it FIRST with fresh budget instead of skipping past window tails.
++					stoppedAt = i
++					break
++				}
 +			}
 +			continue
 +		}
@@ -34229,6 +34249,12 @@ index e69de29..56ed55c 100644
 +	return totalReclaimed
 +}
 +
++// reclaimDeleteVerifyChecks accounts for the 4 filesystem verification/Lstat checks inside
++// removeVerifiedLeafSubdirWithBudget when removing an expired bucket directory:
++// (1) inspectProducerReceiptSubdir, (2) pre-rename rootHandle.Lstat,
++// (3) post-rename stagingRoot.Lstat, (4) pre-rmdir stagingRoot.Lstat.
++const reclaimDeleteVerifyChecks = 4
++
 +// removeVerifiedLeafSubdir atomically quarantines a verified, expired bucket directory out of
 +// <root> into <root>/.staging/reclaim-<random> via descriptor-pinned renameatNoReplace BEFORE
 +// deleting any child file, immediately confirms the quarantined directory matches the exact
@@ -34239,6 +34265,16 @@ index e69de29..56ed55c 100644
 +}
 +
 +func removeVerifiedLeafSubdirWithBudget(rootHandle *os.Root, root, name string, reviewBucket bool, expectDev, expectIno uint64, checkExpectedID bool, retention time.Duration, checkRetention bool, expectedReceiptSHA string, inspectBudget *int) bool {
++	return removeVerifiedLeafSubdirWithOptions(rootHandle, root, name, reviewBucket, expectDev, expectIno, checkExpectedID, retention, checkRetention, expectedReceiptSHA, false, inspectBudget)
++}
++
++func removeVerifiedLeafSubdirWithOptions(rootHandle *os.Root, root, name string, reviewBucket bool, expectDev, expectIno uint64, checkExpectedID bool, retention time.Duration, checkRetention bool, expectedReceiptSHA string, chargeVerifyChecks bool, inspectBudget *int) bool {
++	if chargeVerifyChecks && inspectBudget != nil {
++		if *inspectBudget < reclaimDeleteVerifyChecks {
++			return false
++		}
++		*inspectBudget -= reclaimDeleteVerifyChecks
++	}
 +	subRoot, subDev, subIno, lastMod, verified, ok := inspectProducerReceiptSubdir(rootHandle, name, reviewBucket)
 +	if !ok {
 +		return false
@@ -34629,13 +34665,25 @@ index e69de29..56ed55c 100644
 +		}
 +	}
 +	candidates := make([]expiredDiskCandidate, 0)
++	wantReclaim := needDirs + needFDs
++	if wantReclaim < 1 {
++		wantReclaim = 1
++	}
++	reservedForCandidates := func(n int) int {
++		if n > wantReclaim {
++			n = wantReclaim
++		}
++		return n * reclaimDeleteVerifyChecks
++	}
 +	inspected := 0
 +	visited := 0
++	stoppedEarly := false
 +	inspectName := func(name string) bool {
-+		// Charge the per-call scan budget BEFORE Lstat so a full bucket of fresh
-+		// directories never performs unbounded Lstat syscalls while holding the bucket lock;
-+		// the caller advances state.cursor so subsequent calls continue from the next slice.
-+		if inspected >= limit {
++		// Charge the per-call scan budget BEFORE Lstat and reserve reclaimDeleteVerifyChecks
++		// for candidates already slated for deletion so scan + safety re-checks during deletion
++		// strictly stay within limit (max 64) without omitting any pre/post-quarantine check.
++		if inspected+reservedForCandidates(len(candidates)) >= limit {
++			stoppedEarly = true
 +			return false
 +		}
 +		inspected++
@@ -34674,6 +34722,13 @@ index e69de29..56ed55c 100644
 +		if state != nil {
 +			delete(state.cache, ck)
 +		}
++		// Reserve budget for the 4 safety re-checks inside removeVerifiedLeafSubdirWithOptions;
++		// if remaining budget cannot afford deleting this candidate, stop without advancing the
++		// cursor past it so the next call starts directly on it with fresh budget.
++		if inspected+reservedForCandidates(len(candidates)+1) > limit {
++			stoppedEarly = true
++			return false
++		}
 +		candidates = append(candidates, expiredDiskCandidate{
 +			name:       name,
 +			dir:        filepath.Join(root, name),
@@ -34703,7 +34758,7 @@ index e69de29..56ed55c 100644
 +			}
 +		}
 +	}
-+	if (needDirs > 0 || pinnedSet == nil) && inspected < limit {
++	if (needDirs > 0 || pinnedSet == nil) && !stoppedEarly && inspected+reservedForCandidates(len(candidates)) < limit {
 +		for i := 0; i < len(names); i++ {
 +			idx := (startIdx + i) % len(names)
 +			name := names[idx]
@@ -34732,11 +34787,17 @@ index e69de29..56ed55c 100644
 +			*cursorTarget = (startIdx + pinnedVisited) % len(names)
 +		}
 +	}
++	localRem := limit - inspected
++	if localRem < 0 {
++		localRem = 0
++	}
++	deleteBudget := &localRem
 +	if inspectBudget != nil {
 +		*inspectBudget -= inspected
 +		if *inspectBudget < 0 {
 +			*inspectBudget = 0
 +		}
++		deleteBudget = inspectBudget
 +	}
 +	if len(candidates) == 0 {
 +		return 0, 0
@@ -34757,6 +34818,9 @@ index e69de29..56ed55c 100644
 +	releasedFDs := 0
 +	for _, cand := range candidates {
 +		if reclaimedDirs >= needDirs && releasedFDs >= needFDs {
++			break
++		}
++		if *deleteBudget < reclaimDeleteVerifyChecks {
 +			break
 +		}
 +		var (
@@ -34855,7 +34919,7 @@ index e69de29..56ed55c 100644
 +				reviewMu.Unlock()
 +			}
 +		}
-+		removed := removeVerifiedLeafSubdirWithBudget(rootHandle, root, cand.name, reviewBucket, cand.dev, cand.ino, cand.hasID, retention, true, expectedReceiptSHA, inspectBudget)
++		removed := removeVerifiedLeafSubdirWithOptions(rootHandle, root, cand.name, reviewBucket, cand.dev, cand.ino, cand.hasID, retention, true, expectedReceiptSHA, true, deleteBudget)
 +		closedFDs := 0
 +		if reviewBucket {
 +			k := key
@@ -37866,10 +37930,10 @@ index e69de29..56ed55c 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..4c7412c 100644
+index e69de29..44163aa 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35434 @@
+@@ -0,0 +1,35746 @@
 +package preflightreceipt
 +
 +import (
@@ -47725,10 +47789,11 @@ index e69de29..4c7412c 100644
 +		t.Fatalf("targetA %s was not reclaimed on call 1: %v", targetA, statErr)
 +	}
 +
-+	// Sub-scenario B: 64 disk-expired dirs whose recordedAt IS aged (so they enter pinnedSet and
-+	// consume all 64 inspection slots) yet skip at reclaim due to digest mismatch, followed by
-+	// entry #65 which IS genuinely reclaimable! Call 1 MUST advance state.cursor to 64 so Call 2
-+	// reaches and reclaims #65 instead of looping on indices 0..63 forever.
++	// Sub-scenario B: 64 disk-expired dirs whose recordedAt IS aged (so they enter pinnedSet) yet
++	// skip at reclaim due to digest mismatch, followed by entry #65 which IS genuinely reclaimable!
++	// Call 1 scans up to (64 - reclaimDeleteVerifyChecks = 60) entries while reserving 4 checks for
++	// candidate deletion, advancing stateB.cursor to 60; Call 2 resumes at 60, skips 60..63, and
++	// reclaims #65 within the single 64-entry budget instead of looping on indices 0..59 forever.
 +	for i := 0; i < 64; i++ {
 +		l, _ := makeBoundAgedDir(100+i, ancient, true, false)
 +		names = append(names, l)
@@ -47739,14 +47804,15 @@ index e69de29..4c7412c 100644
 +	stateB := &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)}
 +	dirsB1, fdsB1 := reclaimExpiredBucketEntries(lease.dir, root, names, true, 0, 1, stateB)
 +	if dirsB1 != 0 || fdsB1 != 0 {
-+		t.Fatalf("FD-only reclaim call 1 over 64 mismatched entries = (%d, %d), want (0, 0)", dirsB1, fdsB1)
++		t.Fatalf("FD-only reclaim call 1 over mismatched entries = (%d, %d), want (0, 0)", dirsB1, fdsB1)
 +	}
-+	if stateB.cursor != 64 {
-+		t.Fatalf("FD-only reclaim did not advance cursor past first 64 pinned entries: cursor=%d, want 64", stateB.cursor)
++	wantCursorB1 := maxReclaimInspectPerCall - reclaimDeleteVerifyChecks
++	if stateB.cursor != wantCursorB1 {
++		t.Fatalf("FD-only reclaim did not advance cursor by budgeted slice: cursor=%d, want %d", stateB.cursor, wantCursorB1)
 +	}
 +	dirsB2, fdsB2 := reclaimExpiredBucketEntries(lease.dir, root, names, true, 0, 1, stateB)
 +	if dirsB2 != 1 || fdsB2 != 1 {
-+		t.Fatalf("FD-only reclaim call 2 starting at cursor 64 = (%d, %d), want (1, 1)", dirsB2, fdsB2)
++		t.Fatalf("FD-only reclaim call 2 starting at cursor %d = (%d, %d), want (1, 1)", wantCursorB1, dirsB2, fdsB2)
 +	}
 +	if _, statErr := os.Lstat(filepath.Join(root, targetB)); !os.IsNotExist(statErr) {
 +		t.Fatalf("targetB %s was not reclaimed on call 2: %v", targetB, statErr)
@@ -56180,10 +56246,11 @@ index e69de29..4c7412c 100644
 +	}
 +	res.Release()
 +
-+	// New preflight session recovers cleanly via bounded 64-entry drain retries (80 expired -> <= 3 retries).
++	// New preflight session recovers cleanly via bounded 64-entry drain retries
++	// (each deleted dir budgets 1 scan + 4 safety checks = 5 -> up to 12 dirs/call -> <= 8 retries for 80 dirs).
 +	pfSess := "preflight-e9030303-2222-4333-8444-555555559902"
 +	var pfErr error
-+	for attempt := 0; attempt < 4; attempt++ {
++	for attempt := 0; attempt < 10; attempt++ {
 +		pfErr = reservePrivateDir(filepath.Join(rootOver, pfSess), false)
 +		if pfErr == nil {
 +			break
@@ -67881,15 +67948,21 @@ index e69de29..4c7412c 100644
 +		if budget != 0 {
 +			t.Fatalf("remaining shared budget = %d, want 0 (3 bucket + 4 staging = 7)", budget)
 +		}
-+		// With budget=3 (exactly consumed by 3 bucket inspections -> 0 left for quarantine),
++		// With budget=5 (1 bucket scan + 4 deletion safety checks = 5 -> 0 left for quarantine),
 +		// ensureStagingQuotaLocked MUST skip sweep entirely when *inspectBudget == 0!
-+		budgetZeroAfterScan := 3
++		budgetZeroAfterDeleteChecks := 1 + reclaimDeleteVerifyChecks
 +		stagingSweepMu.Lock()
 +		delete(stagingSweepCursors, root)
 +		stagingSweepMu.Unlock()
-+		d2, _ := reclaimExpiredBucketEntriesWithBudget(lease.dir, root, names, true, 3, 0, nil, &budgetZeroAfterScan)
-+		if d2 != 0 || budgetZeroAfterScan != 0 {
-+			t.Fatalf("zero-rem budget quarantine = (d=%d, rem=%d), want (0, 0)", d2, budgetZeroAfterScan)
++		d2, _ := reclaimExpiredBucketEntriesWithBudget(lease.dir, root, names, true, 1, 0, nil, &budgetZeroAfterDeleteChecks)
++		if d2 != 0 || budgetZeroAfterDeleteChecks != 0 {
++			t.Fatalf("zero-rem budget quarantine = (d=%d, rem=%d), want (0, 0)", d2, budgetZeroAfterDeleteChecks)
++		}
++		// With budget=4 (< 1 scan + 4 deletion safety checks), deletion MUST NOT even start!
++		budgetTooSmall := reclaimDeleteVerifyChecks
++		d3, _ := reclaimExpiredBucketEntriesWithBudget(lease.dir, root, names, true, 1, 0, nil, &budgetTooSmall)
++		if d3 != 0 || budgetTooSmall != reclaimDeleteVerifyChecks-1 {
++			t.Fatalf("too-small budget quarantine = (d=%d, rem=%d), want (0, %d)", d3, budgetTooSmall, reclaimDeleteVerifyChecks-1)
 +		}
 +	})
 +
@@ -73294,13 +73367,316 @@ index e69de29..4c7412c 100644
 +		if _, lerr := os.Lstat(filepath.Join(root, ".staging", stageName)); lerr != nil {
 +			t.Fatalf("stage-seal orphan unexpectedly removed with budget=1: %v", lerr)
 +		}
-+		// Drain the EOF cursor left by Readdirnames(1) and sweep with budget=2:
-+		// the deferred orphan is cleanly reclaimed (1 staging + 1 launch = 2 -> budget 0).
-+		closeStagingSweepCursorForRoot(root)
++		// Without closing the cursor, the next sweep with budget=2 MUST pop the deferred
++		// stage-seal-* orphan FIRST from stagingSweepCursor.pending and reclaim it (budget 2 -> 0).
 +		budget2 := 2
 +		removed2 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &budget2)
 +		if removed2 != 1 || budget2 != 0 {
-+			t.Fatalf("budget=2 sweep: removed=%d budget=%d, want 1, 0", removed2, budget2)
++			t.Fatalf("cursor-preserving budget=2 sweep: removed=%d budget=%d, want 1, 0", removed2, budget2)
++		}
++	})
++}
++
++func TestR253ReclaimVerifyBudgetAndCursorContinuation(t *testing.T) {
++	// 1. Astra R216 P2: A stage-seal-* orphan placed at the exact tail of a 32-entry budget
++	//    (after 31 foreign entries) exhausts the 32nd budget unit on itself, defers BEFORE
++	//    touching launchDir, and stays at the head of stagingSweepCursor.pending so the very
++	//    next sweep (WITHOUT closing/resetting the cursor) reclaims it immediately.
++	t.Run("staging-cursor-preserves-window-tail-budget-deferred-stage-seal", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r253-stage-seal-tail")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatalf("acquirePrivateRootLease: %v", err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatalf("ensureStagingDir: %v", err)
++		}
++		stRoot.Close()
++		key, ok := readStagingKey(lease.dir)
++		if !ok {
++			t.Fatalf("readStagingKey failed")
++		}
++		started := time.Now().Add(-time.Minute).UnixNano()
++		launch := "review-e2530101-2222-4333-8444-555555550001"
++		launchDir := filepath.Join(root, launch)
++		if err := os.Mkdir(launchDir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		rawLM, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: launch, Started: started})
++		if err := os.WriteFile(filepath.Join(launchDir, "producer.json"), rawLM, 0600); err != nil {
++			t.Fatal(err)
++		}
++		rid := sha256Hex("resp-r253-1")
++		rec := ReviewReceipt{
++			Schema: ReviewSchema, Launch: launch, Session: "11111111-2222-4333-8444-555555550501",
++			Started: started, Finished: started + int64(time.Second),
++			Complete: true, Sealed: false, Tainted: false, Requests: 1,
++			Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++			ResponseIDSHAs: []string{rid}, LastResponseID: rid, LastOutputSHA256: sha256Hex("ok"),
++		}
++		rawRec, _ := json.Marshal(rec)
++		if err := os.WriteFile(filepath.Join(launchDir, "receipt.json"), rawRec, 0600); err != nil {
++			t.Fatal(err)
++		}
++
++		// Populate 31 foreign entries + 1 signed stage-seal-* orphan.
++		for i := 0; i < 31; i++ {
++			if err := os.WriteFile(filepath.Join(root, ".staging", fmt.Sprintf("foreign-tail-%02d", i)), []byte("x"), 0600); err != nil {
++				t.Fatal(err)
++			}
++		}
++		sealDigest := sha256Hex("r253-tail-seal")
++		stageName := signStagingDirName(key, "stage-seal-1-2-aabbccdd25300001")
++		stageDir := filepath.Join(root, ".staging", stageName)
++		if err := os.Mkdir(stageDir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		rawSM, _ := json.Marshal(stageSealMarker{Schema: stageSealMarkerSchema, Launch: launch, Started: started, SealSHA256: sealDigest})
++		if err := os.WriteFile(filepath.Join(stageDir, "producer.json"), rawSM, 0600); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(filepath.Join(stageDir, "seal.sha256"), []byte(sealDigest), 0600); err != nil {
++			t.Fatal(err)
++		}
++		oldTime := time.Now().Add(-2 * time.Hour)
++		_ = os.Chtimes(stageDir, oldTime, oldTime)
++
++		// Deterministically place stageName at the 32nd (last) position of the cursor's pending queue.
++		ordered := make([]string, 0, 32)
++		for i := 0; i < 31; i++ {
++			ordered = append(ordered, fmt.Sprintf("foreign-tail-%02d", i))
++		}
++		ordered = append(ordered, stageName)
++		stFI, err := lease.dir.Lstat(".staging")
++		if err != nil {
++			t.Fatal(err)
++		}
++		stDev, stIno, hasStID := statDevIno(stFI)
++		stagingSweepMu.Lock()
++		if old := stagingSweepCursors[root]; old != nil && old.dir != nil {
++			_ = old.dir.Close()
++		}
++		stagingSweepCursors[root] = &stagingSweepCursor{
++			pending: ordered, dev: stDev, ino: stIno, hasID: hasStID, touched: time.Now(),
++		}
++		stagingSweepMu.Unlock()
++
++		// Pass 1 (budget=32): consumes 31 foreign + 1 on stageName -> budget=0 -> defers stageName
++		// WITHOUT opening launchDir, keeping stageName at cur.pending[0].
++		b1 := 32
++		r1 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &b1)
++		if r1 != 0 || b1 != 0 {
++			t.Fatalf("pass 1 = (removed=%d, remBudget=%d), want (0, 0)", r1, b1)
++		}
++		if _, lerr := os.Lstat(stageDir); lerr != nil {
++			t.Fatalf("pass 1 unexpectedly removed stageName despite budget exhaustion: %v", lerr)
++		}
++		// Pass 2 (WITHOUT resetting cursor, budget=32): pops stageName FIRST and reclaims it!
++		b2 := 32
++		r2 := sweepOrphanStagingInRootWithBudget(lease.dir, root, "", false, false, &b2)
++		if r2 != 1 || b2 != 30 {
++			t.Fatalf("pass 2 cursor-preserving sweep = (removed=%d, remBudget=%d), want (1, 30)", r2, b2)
++		}
++		if _, lerr := os.Lstat(stageDir); !errors.Is(lerr, os.ErrNotExist) {
++			t.Fatalf("pass 2 failed to remove deferred stageName: err=%v", lerr)
++		}
++	})
++
++	// 2. Sol R216 P2 #1: Bucket reclaim reserves reclaimDeleteVerifyChecks (4) for deletion
++	//    safety re-checks so scan + delete checks NEVER exceed 64, and a tail expired candidate
++	//    with < 4 remaining checks is deferred without advancing the cursor past it.
++	t.Run("bucket-reclaim-reserves-delete-verify-budget-and-defers-tail-without-skip", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r253-bucket-verify-budget")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatalf("acquirePrivateRootLease: %v", err)
++		}
++		defer lease.Close()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatalf("ensureStagingDir: %v", err)
++		}
++		stRoot.Close()
++
++		ancient := time.Now().Add(-2 * reviewDiskRetention)
++		makeDir := func(idx int, expired bool) string {
++			name := fmt.Sprintf("review-e25302%02x-2222-4333-8444-55555555%04x", idx, idx)
++			dir := filepath.Join(root, name)
++			if err := os.Mkdir(dir, 0700); err != nil {
++				t.Fatal(err)
++			}
++			ts := time.Now()
++			if expired {
++				ts = ancient
++			}
++			rr := ReviewReceipt{
++				Schema: ReviewSchema, Launch: name, Session: "22222222-2222-4333-8444-555555550502",
++				Started: ts.UnixNano(), Finished: ts.UnixNano(), SealedAt: ts.UnixNano(),
++				Complete: true, Sealed: true, Requests: 1,
++				Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++				ResponseIDSHAs: []string{sha256Hex("r253-" + name)}, LastResponseID: sha256Hex("r253-" + name), LastOutputSHA256: sha256Hex("ok"),
++			}
++			rawRec, _ := json.Marshal(rr)
++			rawM, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: name, Started: ts.UnixNano()})
++			for fn, body := range map[string][]byte{"receipt.json": rawRec, "seal.sha256": []byte(sha256Hex(string(rawRec))), "producer.json": rawM} {
++				p := filepath.Join(dir, fn)
++				if err := os.WriteFile(p, body, 0600); err != nil {
++					t.Fatal(err)
++				}
++				_ = os.Chtimes(p, ts, ts)
++			}
++			_ = os.Chtimes(dir, ts, ts)
++			return name
++		}
++
++		// Case 2a: 64 entries with expired dir at index 10 -> scans 60 (cursor=60) + deletes 1 (4 checks) = 64!
++		namesA := make([]string, 0, 64)
++		for i := 0; i < 64; i++ {
++			namesA = append(namesA, makeDir(i, i == 10))
++		}
++		stA := &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)}
++		bA := maxReclaimInspectPerCall // 64
++		dA, _ := reclaimExpiredBucketEntriesWithBudget(lease.dir, root, namesA, true, 1, 0, stA, &bA)
++		if dA != 1 || bA != 0 || stA.cursor != maxReclaimInspectPerCall-reclaimDeleteVerifyChecks {
++			t.Fatalf("case 2a = (d=%d, rem=%d, cursor=%d), want (1, 0, %d)", dA, bA, stA.cursor, maxReclaimInspectPerCall-reclaimDeleteVerifyChecks)
++		}
++
++		// Case 2b: 64 entries with 62 fresh + 1 expired at index 62 -> Call 1 scans 63 (rem=1 < 4),
++		// does NOT delete with unbudgeted Lstats, keeps cursor=62; Call 2 starts at 62 and reclaims it!
++		namesB := make([]string, 0, 64)
++		for i := 0; i < 64; i++ {
++			namesB = append(namesB, makeDir(100+i, i == 62))
++		}
++		stB := &bucketReclaimState{cache: make(map[reclaimCacheKey]reclaimCacheEntry)}
++		bB1 := maxReclaimInspectPerCall // 64
++		dB1, _ := reclaimExpiredBucketEntriesWithBudget(lease.dir, root, namesB, true, 1, 0, stB, &bB1)
++		if dB1 != 0 || bB1 != 1 || stB.cursor != 62 {
++			t.Fatalf("case 2b call 1 = (d=%d, rem=%d, cursor=%d), want (0, 1, 62)", dB1, bB1, stB.cursor)
++		}
++		bB2 := maxReclaimInspectPerCall
++		dB2, _ := reclaimExpiredBucketEntriesWithBudget(lease.dir, root, namesB, true, 1, 0, stB, &bB2)
++		if dB2 != 1 {
++			t.Fatalf("case 2b call 2 from cursor=62 reclaimed %d, want 1", dB2)
++		}
++		if _, serr := os.Lstat(filepath.Join(root, namesB[62])); !errors.Is(serr, os.ErrNotExist) {
++			t.Fatalf("case 2b index 62 still exists after call 2: %v", serr)
++		}
++	})
++
++	// 3. Sol R216 P2 #2: Cross-root reclaim with 64 candidate roots (63 missing/inaccessible +
++	//    1 valid root at index 63 holding an expired sealed binding): Call 1 exhausts budget on
++	//    probing index 63 before reclaiming it, MUST keep crossRootFDCursor at 63 (NOT 0), so
++	//    Call 2 starts directly on index 63 and reclaims its binding!
++	t.Run("cross-root-cursor-keeps-unreclaimed-64th-root-on-budget-exhaustion", func(t *testing.T) {
++		base := t.TempDir()
++		excludeRoot := filepath.Join(base, "r253-exclude")
++		if err := ensurePrivateRoot(excludeRoot); err != nil {
++			t.Fatal(err)
++		}
++		validRoot := filepath.Join(base, "zzz-r253-valid-64th")
++		if err := ensurePrivateRoot(validRoot); err != nil {
++			t.Fatal(err)
++		}
++		validLease, err := acquirePrivateRootLease(validRoot)
++		if err != nil {
++			t.Fatal(err)
++		}
++		stRoot, err := ensureStagingDir(validLease.dir, validRoot)
++		if err != nil {
++			validLease.Close()
++			t.Fatal(err)
++		}
++		stRoot.Close()
++
++		ancient := time.Now().Add(-2 * reviewDiskRetention)
++		launch := "review-e2530301-2222-4333-8444-555555550001"
++		launchDir := filepath.Join(validRoot, launch)
++		if err := os.Mkdir(launchDir, 0700); err != nil {
++			validLease.Close()
++			t.Fatal(err)
++		}
++		rr := ReviewReceipt{
++			Schema: ReviewSchema, Launch: launch, Session: "33333333-2222-4333-8444-555555550503",
++			Started: ancient.UnixNano(), Finished: ancient.UnixNano(), SealedAt: ancient.UnixNano(),
++			Complete: true, Sealed: true, Requests: 1,
++			Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++			ResponseIDSHAs: []string{sha256Hex("r253-cross")}, LastResponseID: sha256Hex("r253-cross"), LastOutputSHA256: sha256Hex("ok"),
++		}
++		rawRec, _ := json.Marshal(rr)
++		recSHA := sha256Hex(string(rawRec))
++		rawM, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: launch, Started: ancient.UnixNano()})
++		for fn, body := range map[string][]byte{"receipt.json": rawRec, "seal.sha256": []byte(recSHA), "producer.json": rawM} {
++			p := filepath.Join(launchDir, fn)
++			if err := os.WriteFile(p, body, 0600); err != nil {
++				validLease.Close()
++				t.Fatal(err)
++			}
++			_ = os.Chtimes(p, ancient, ancient)
++		}
++		_ = os.Chtimes(launchDir, ancient, ancient)
++		lFI, err := validLease.dir.Lstat(launch)
++		if err != nil {
++			validLease.Close()
++			t.Fatal(err)
++		}
++		lDev, lIno, hasLID := statDevIno(lFI)
++		rDev, rIno := validLease.lock.rootDev, validLease.lock.rootIno
++		validLease.Close()
++
++		// Register 63 missing roots sorting lexicographically BEFORE validRoot + 1 validRoot = 64 total.
++		missingKeys := make([]string, 0, 63)
++		reviewMu.Lock()
++		for i := 0; i < 63; i++ {
++			mr := filepath.Join(base, fmt.Sprintf("aaa-missing-%02d", i))
++			k := mr + "\x00" + fmt.Sprintf("review-e25303%02x-2222-4333-8444-555555550000", i)
++			missingKeys = append(missingKeys, k)
++			sealedBindings[k] = sealedDirBinding{
++				rootDev: 1, rootIno: uint64(i + 1), receiptSHA: sha256Hex(k), recordedAt: ancient,
++			}
++		}
++		validKey := validRoot + "\x00" + launch
++		sealedBindings[validKey] = sealedDirBinding{
++			rootDev: rDev, rootIno: rIno, dirDev: lDev, dirIno: lIno, hasDirID: hasLID,
++			receiptSHA: recSHA, recordedAt: ancient,
++		}
++		reviewMu.Unlock()
++		defer func() {
++			reviewMu.Lock()
++			for _, k := range missingKeys {
++				delete(sealedBindings, k)
++			}
++			delete(sealedBindings, validKey)
++			reviewMu.Unlock()
++		}()
++
++		crossRootFDMu.Lock()
++		crossRootFDCursor = 0
++		crossRootFDMu.Unlock()
++
++		// Pass 1 (budget=64): probes 63 missing roots + 1 probe on validRoot -> budget hits 0 BEFORE
++		// reclaiming validRoot; crossRootFDCursor MUST stay at 63 (NOT wrap back to 0!).
++		b1 := maxReclaimInspectPerCall // 64
++		d1, _ := reclaimExpiredReviewBindingsAcrossOtherRoots(excludeRoot, 1, 0, true, &b1)
++		if d1 != 0 || b1 != 0 {
++			t.Fatalf("cross-root pass 1 = (d=%d, rem=%d), want (0, 0)", d1, b1)
++		}
++		crossRootFDMu.Lock()
++		curAfter1 := crossRootFDCursor
++		crossRootFDMu.Unlock()
++		if curAfter1 != 63 {
++			t.Fatalf("crossRootFDCursor after pass 1 = %d, want 63 (must NOT skip unreclaimed 64th root)", curAfter1)
++		}
++
++		// Pass 2 (fresh budget=64): starts directly at index 63 (validRoot) and reclaims its binding!
++		b2 := maxReclaimInspectPerCall
++		d2, _ := reclaimExpiredReviewBindingsAcrossOtherRoots(excludeRoot, 1, 0, true, &b2)
++		if d2 != 1 {
++			t.Fatalf("cross-root pass 2 starting at cursor 63 reclaimed %d, want 1", d2)
++		}
++		if _, serr := os.Lstat(launchDir); !errors.Is(serr, os.ErrNotExist) {
++			t.Fatalf("validRoot expired launchDir still exists after pass 2: %v", serr)
 +		}
 +	})
 +}
