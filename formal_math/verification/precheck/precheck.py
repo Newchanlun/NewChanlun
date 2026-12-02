@@ -159,8 +159,8 @@ def _raise_write_timeout(_signum, _frame):
         raise _WriteTimeout()
 
 
-def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
-    """在不修改共享 fd O_NONBLOCK 标志且不误信 poll(POLLOUT) 的前提下，以周期性 SIGALRM 中断阻塞写、对非阻塞 EAGAIN 退避重试，返回 (已写字节数, None或OSError)。"""
+def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblock=False):
+    """在不修改共享 fd O_NONBLOCK 标志且不误信 poll(POLLOUT) 的前提下，以周期性 SIGALRM 中断阻塞写、对非阻塞 EAGAIN 退避重试，返回 (已写字节数, None或OSError)；仅预检独占的私有非阻塞管道可走免定时快路径。"""
     global _WRITE_ALARM_ARMED
     if not data:
         return 0, None
@@ -173,17 +173,8 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
     idle_limit = (started + idle_timeout) if idle_timeout is not None else None
     total = 0
     retry_sleep = 0.002
-    fd_nonblock = False
-    try:
-        import fcntl
-        if fcntl.fcntl(fd, fcntl.F_GETFL) & getattr(os, "O_NONBLOCK", 0):
-            st_mode = os.fstat(fd).st_mode
-            # 仅对内核保证 O_NONBLOCK 写不阻塞的管道/FIFO 与套接字走免信号快路径；普通文件即使带 O_NONBLOCK 仍不保证非阻塞，继续走定时中断保护（内核不可中断 D 态不在单进程信号边界内）。
-            fd_nonblock = stat.S_ISFIFO(st_mode) or stat.S_ISSOCK(st_mode)
-    except (ImportError, OSError):
-        fd_nonblock = False
-    if fd_nonblock:
-        # 已设 O_NONBLOCK 的管道或套接字（含预检私有 cat-file 输入管道或继承非阻塞标准流管道）无需信号中断，直接按时限退避重试。
+    if private_nonblock:
+        # 仅预检独占且已成功设置 O_NONBLOCK 的内部管道（如常驻 cat-file 私有输入管道）走免信号快路径，绝不对调用方共享描述符假设 O_NONBLOCK 标志不会被并发清除。
         while total < len(data):
             now = time.monotonic()
             lims = [x for x in (idle_limit, deadline) if x is not None]
@@ -363,10 +354,10 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None):
                     pass
 
 
-def write_bounded_fd(fd, data, *, idle_timeout=None, deadline=None):
+def write_bounded_fd(fd, data, *, idle_timeout=None, deadline=None, private_nonblock=False):
     """按无进展空闲上限或硬截止时间限时写出，成功返回 None，失败或运行期基础设施异常返回 OSError（绝不泄露未捕获 Exception 覆盖退出码 2）。"""
     try:
-        return _write_bounded(fd, data, idle_timeout=idle_timeout, deadline=deadline)[1]
+        return _write_bounded(fd, data, idle_timeout=idle_timeout, deadline=deadline, private_nonblock=private_nonblock)[1]
     except Exception as e:
         return OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))
 
@@ -426,15 +417,19 @@ def kill_process_group(proc):
 
 
 def wait_and_cleanup_group(proc, deadline):
-    """先用 WNOWAIT 确认组长已退出并保持 PID 钉死不回收，在组长未回收时清扫进程组，最后回收组长并注销登记；若遇 ECHILD 无法确认真实退出码则立即报 GIT 故障。"""
+    """先用 WNOWAIT 确认组长已退出并保持 PID 钉死不回收，在组长未回收时清扫进程组，最后回收组长并注销登记；若遇 ECHILD 无法确认真实退出码或 killpg 无权清扫则立即报 GIT 故障。"""
     if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
         wait_sleep = 0.002
         while True:
             try:
                 info = os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
+            except InterruptedError:
+                continue
             except ChildProcessError:
                 ACTIVE_PROCS.discard(proc)
                 raise Fault("GIT", b"git", "无法取得 Git 子进程真实退出状态（ECHILD）")
+            except OSError as e:
+                raise Fault("GIT", b"git", "waitid 核验子进程状态失败：%s" % (e.strerror or e))
             if info is not None:
                 break
             rem = deadline - time.monotonic()
@@ -449,15 +444,21 @@ def wait_and_cleanup_group(proc, deadline):
             except (AttributeError, OSError):
                 old_mask = None
         try:
+            kill_err = None
             if proc.returncode is None:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
-                except OSError:
+                except ProcessLookupError:
                     pass
+                except OSError as e:
+                    if e.errno != errno.ESRCH:
+                        kill_err = e
                 rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)
             else:
                 rc = proc.returncode
             ACTIVE_PROCS.discard(proc)
+            if kill_err is not None:
+                raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))
             return rc
         finally:
             if old_mask is not None:
@@ -1085,6 +1086,7 @@ class CatFileStream:
     def __init__(self, repo, mode):
         self.repo, self.mode, self.proc = repo, mode, None
         self.buf, self.sel, self.in_fd, self.out_fd, self.err_fd = bytearray(), None, None, None, None
+        self.in_nonblock = False
 
     def _start(self):
         if self.proc is None:
@@ -1092,11 +1094,13 @@ class CatFileStream:
             proc = spawn_process(argv)
             try:
                 in_fd, out_fd, err_fd = proc.stdin.fileno(), proc.stdout.fileno(), proc.stderr.fileno()
+                in_nonblock = False
                 # 私有输入管道设为 O_NONBLOCK：不触碰调用方共享标准流，且即使运行环境禁用全部信号定时器仍可限时写出。
                 try:
                     import fcntl
                     fl = fcntl.fcntl(in_fd, fcntl.F_GETFL)
                     fcntl.fcntl(in_fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+                    in_nonblock = True
                 except (ImportError, OSError):
                     pass
                 sel = selectors.DefaultSelector()
@@ -1110,8 +1114,8 @@ class CatFileStream:
                     except OSError:
                         pass
                 raise
-            self.proc, self.buf, self.in_fd, self.out_fd, self.err_fd, self.sel = (
-                proc, bytearray(), in_fd, out_fd, err_fd, sel
+            self.proc, self.buf, self.in_fd, self.out_fd, self.err_fd, self.sel, self.in_nonblock = (
+                proc, bytearray(), in_fd, out_fd, err_fd, sel, in_nonblock
             )
         return self.proc
 
@@ -1183,7 +1187,7 @@ class CatFileStream:
                 deadline = time.monotonic() + GIT_TIMEOUT_SEC
                 # 逐条写入单条 OID 并立即排空对应响应，避免小管道缓冲下与子进程互相阻塞；写入同样受同一截止时间约束。
                 self._drain_stderr(deadline)
-                werr = write_bounded_fd(self.in_fd, oid + b"\n", deadline=deadline)
+                werr = write_bounded_fd(self.in_fd, oid + b"\n", deadline=deadline, private_nonblock=self.in_nonblock)
                 if werr is not None:
                     if werr.errno == errno.ETIMEDOUT:
                         raise Fault("GIT", b"cat-file", "cat-file 输入写入超时")

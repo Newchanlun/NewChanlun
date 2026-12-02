@@ -1578,7 +1578,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         got_blk[0] == 2 and not got_blk[1] and not got_blk[2],
         got_blk,
     ))
-    # 若调用方提供的是已设 O_NONBLOCK 的标准错误管道，仍按契约输出含 prlimit 说明的 PRECHECK FAULT GIT 诊断并退 2。
+    # 即使调用方提供已设 O_NONBLOCK 的共享标准错误管道，无 SIGALRM 平台也不得走免定时快路径，仍按契约拒进无保护写并静默退 2 且不启动 Git。
     r_nl, w_nl = os.pipe()
     try:
         import fcntl as _nl_fcntl
@@ -1591,8 +1591,24 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         os.close(r_nl)
         if w_nl is not None:
             os.close(w_nl)
-    expect("R57/R66 非 Linux 平台在 O_NONBLOCK stderr 管道上输出 prlimit GIT 故障并退 2",
-           got, 2, {"GIT"}, not got[1] and b"prlimit" in got[2] and b"Traceback" not in got[2])
+    results.append((
+        "R57/R66 非 Linux 平台共享 O_NONBLOCK stderr 管道不跳过定时保护且直接退 2 不启动 Git",
+        got[0] == 2 and not got[1] and not got[2],
+        got,
+    ))
+    darwin_sim = """\
+import runpy, subprocess, sys
+sys.platform = "darwin"
+def boom(*a, **kw):
+    raise AssertionError("git should not be launched on non-linux")
+subprocess.run = boom
+subprocess.Popen = boom
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+    got_dar = run(script, [r, base, green, "proof/x"], py=("-c", darwin_sim))
+    expect("R57 非 Linux 平台（模拟 darwin 含 SIGALRM）输出 prlimit GIT 故障并退 2 且不启动 Git",
+           got_dar, 2, {"GIT"}, not got_dar[1] and b"prlimit" in got_dar[2] and b"Traceback" not in got_dar[2])
     # R57：基线提交头损坏且非祖先时，须在祖先关系判定前即报 GIT 而非 NOT_ANCESTOR。
     got = run(script, [r, repo.bad_parent_self, sibling, "proof/x"])
     expect("R57 坏 parent 基线遇非祖先候选报 GIT 而非 NOT_ANCESTOR", got, 2, {"GIT"}, not got[1])
@@ -1608,8 +1624,37 @@ class _ProbeFault(Exception):
 def _check_inner_rc(rc, label, expected_sig=None):
     if rc is None:
         raise _ProbeFault(f"{label} did not exit")
+    if rc == 125:
+        raise _ProbeFault(f"{label} reported infrastructure fault rc=125")
     if rc < 0 and (expected_sig is None or rc != -expected_sig):
         raise _ProbeFault(f"{label} killed by unexpected signal {rc}")
+def _block_cancel():
+    sigs = g["CANCEL_SIGNALS"] if "g" in globals() else ()
+    if sigs and hasattr(signal, "pthread_sigmask"):
+        try:
+            return signal.pthread_sigmask(signal.SIG_BLOCK, sigs)
+        except (AttributeError, OSError):
+            return None
+    return None
+def _restore_cancel(old_mask):
+    if old_mask is not None and hasattr(signal, "pthread_sigmask"):
+        try:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+        except (AttributeError, OSError):
+            pass
+def _is_owned_child(pid):
+    if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
+        while True:
+            try:
+                os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
+                return True
+            except InterruptedError:
+                continue
+            except ChildProcessError:
+                return False
+            except OSError:
+                return False
+    return False
 _PR_SET_CHILD_SUBREAPER = 36
 _libc = ctypes.CDLL(None)
 if _libc.prctl(_PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
@@ -1669,6 +1714,8 @@ def _drain_descendants(timeout_sec=3.0):
                 break
             reaped_any = True
         for cpid in _list_direct_children():
+            if not _is_owned_child(cpid):
+                continue
             try:
                 if os.getpgid(cpid) == cpid:
                     os.killpg(cpid, signal.SIGKILL)
@@ -1727,6 +1774,8 @@ def _drain_nonblock_pipe(fd, chunks, kept_bytes, max_keep=65536):
             kept_bytes += len(take)
     return kept_bytes, eof
 def _kill_and_reap_child(child_pid, wait_sec=2.0):
+    if not _is_owned_child(child_pid):
+        return None, True
     try:
         if os.getpgid(child_pid) == child_pid:
             os.killpg(child_pid, signal.SIGKILL)
@@ -1741,75 +1790,19 @@ def _kill_and_reap_child(child_pid, wait_sec=2.0):
         try:
             wpid, st = os.waitpid(child_pid, os.WNOHANG)
         except ChildProcessError:
-            return None
+            return None, True
         except InterruptedError:
             continue
         if wpid == child_pid:
-            return st
+            return st, True
         if time.monotonic() >= end:
-            return None
+            return None, False
         time.sleep(0.01)
 def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
     _probe_emit("START", pid, "", log_path=log_path)
     r_fd, w_fd = os.pipe()
-    try:
-        fl_r = fcntl.fcntl(r_fd, fcntl.F_GETFL)
-        fcntl.fcntl(r_fd, fcntl.F_SETFL, fl_r | os.O_NONBLOCK)
-        child = os.fork()
-    except BaseException:
-        os.close(r_fd)
-        os.close(w_fd)
-        raise
-    if child == 0:
-        os.close(r_fd)
-        try:
-            os.setpgrp()
-        except OSError:
-            pass
-        if _libc.prctl(_PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
-            try:
-                _write_all_fd(w_fd, (_pjson.dumps(["FAULT", "child PR_SET_CHILD_SUBREAPER failed"], ensure_ascii=False) + chr(10)).encode("utf-8"))
-            except OSError:
-                pass
-            try:
-                os.close(w_fd)
-            except OSError:
-                pass
-            os._exit(0)
-        status, detail = "PASS", ""
-        try:
-            fn()
-        except (_ProbeTimeout, subprocess.TimeoutExpired) as exc:
-            status, detail = "TIMEOUT", f"{type(exc).__name__}: {exc}"
-        except _ProbeFault as exc:
-            status, detail = "FAULT", f"{type(exc).__name__}: {exc}"
-        except BaseException as exc:
-            if isinstance(exc, (KeyboardInterrupt, SystemExit)) or exc.__class__.__name__ == "CancelledBySignal":
-                m["cleanup_active_procs"]()
-                os._exit(130)
-            status, detail = "FAIL", f"{type(exc).__name__}: {exc}"
-        try:
-            m["cleanup_active_procs"]()
-        except BaseException as cexc:
-            if status == "PASS":
-                status, detail = "FAIL", f"cleanup {type(cexc).__name__}: {cexc}"
-        detail = _cap_detail(detail, 2048)
-        payload = (_pjson.dumps([status, detail], ensure_ascii=False) + chr(10)).encode("utf-8")
-        try:
-            _write_all_fd(w_fd, payload)
-        except OSError:
-            pass
-        try:
-            os.close(w_fd)
-        except OSError:
-            pass
-        os._exit(0)
-    os.close(w_fd)
-    try:
-        os.setpgid(child, child)
-    except OSError:
-        pass
-    deadline = time.monotonic() + limit
+    child = None
+    child_reaped = False
     timed_out = False
     wait_st = None
     chunks = []
@@ -1817,19 +1810,95 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
     pipe_eof = False
     drained = True
     try:
+        old_fm = _block_cancel()
+        try:
+            fl_r = fcntl.fcntl(r_fd, fcntl.F_GETFL)
+            fcntl.fcntl(r_fd, fcntl.F_SETFL, fl_r | os.O_NONBLOCK)
+            child = os.fork()
+            if child == 0:
+                try:
+                    os.close(r_fd)
+                    try:
+                        os.setpgrp()
+                    except OSError:
+                        pass
+                    _restore_cancel(old_fm)
+                    if _libc.prctl(_PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
+                        try:
+                            _write_all_fd(w_fd, (_pjson.dumps(["FAULT", "child PR_SET_CHILD_SUBREAPER failed"], ensure_ascii=False) + chr(10)).encode("utf-8"))
+                        except OSError:
+                            pass
+                        try:
+                            os.close(w_fd)
+                        except OSError:
+                            pass
+                        os._exit(0)
+                    status, detail = "PASS", ""
+                    try:
+                        fn()
+                    except AssertionError as exc:
+                        status, detail = "FAIL", f"{type(exc).__name__}: {exc}"
+                    except (_ProbeTimeout, subprocess.TimeoutExpired) as exc:
+                        status, detail = "TIMEOUT", f"{type(exc).__name__}: {exc}"
+                    except BaseException as exc:
+                        if isinstance(exc, (KeyboardInterrupt, SystemExit)) or exc.__class__.__name__ == "CancelledBySignal":
+                            try:
+                                m["cleanup_active_procs"]()
+                            except BaseException:
+                                pass
+                            os._exit(130)
+                        status, detail = "FAULT", f"{type(exc).__name__}: {exc}"
+                    try:
+                        m["cleanup_active_procs"]()
+                    except BaseException as cexc:
+                        if status in ("PASS", "FAIL"):
+                            status, detail = "FAULT", f"cleanup {type(cexc).__name__}: {cexc}"
+                    detail = _cap_detail(detail, 2048)
+                    payload = (_pjson.dumps([status, detail], ensure_ascii=False) + chr(10)).encode("utf-8")
+                    try:
+                        _write_all_fd(w_fd, payload)
+                    except OSError:
+                        pass
+                    try:
+                        os.close(w_fd)
+                    except OSError:
+                        pass
+                    os._exit(0)
+                finally:
+                    os._exit(130)
+            os.close(w_fd)
+            w_fd = None
+            try:
+                os.setpgid(child, child)
+            except OSError:
+                pass
+        finally:
+            if child != 0:
+                _restore_cancel(old_fm)
+        deadline = time.monotonic() + limit
         while True:
             kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept)
+            old_wm = _block_cancel()
             try:
-                wpid, st = os.waitpid(child, os.WNOHANG)
-            except InterruptedError:
-                continue
-            if wpid == child:
-                wait_st = st
+                try:
+                    wpid, st = os.waitpid(child, os.WNOHANG)
+                except InterruptedError:
+                    wpid, st = 0, 0
+                if wpid == child:
+                    wait_st = st
+                    child_reaped = True
+            finally:
+                _restore_cancel(old_wm)
+            if child_reaped:
                 break
             rem = deadline - time.monotonic()
             if rem <= 0:
                 timed_out = True
-                wait_st = _kill_and_reap_child(child)
+                old_km = _block_cancel()
+                try:
+                    wait_st, child_reaped = _kill_and_reap_child(child)
+                finally:
+                    _restore_cancel(old_km)
                 break
             if not pipe_eof:
                 try:
@@ -1841,16 +1910,17 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
             else:
                 time.sleep(min(0.01, rem))
     finally:
-        old_cm = None
-        if g["CANCEL_SIGNALS"] and hasattr(signal, "pthread_sigmask"):
-            try:
-                old_cm = signal.pthread_sigmask(signal.SIG_BLOCK, g["CANCEL_SIGNALS"])
-            except (AttributeError, OSError):
-                old_cm = None
+        old_cm = _block_cancel()
         try:
-            if wait_st is None:
-                wait_st = _kill_and_reap_child(child)
-            drained = _drain_descendants()
+            if w_fd is not None:
+                try:
+                    os.close(w_fd)
+                except OSError:
+                    pass
+            if child is not None and child != 0 and not child_reaped:
+                wait_st, child_reaped = _kill_and_reap_child(child)
+            if child is not None and child != 0:
+                drained = _drain_descendants()
             if not pipe_eof:
                 kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept)
             try:
@@ -1858,9 +1928,8 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
             except OSError:
                 pass
         finally:
-            if old_cm is not None:
-                signal.pthread_sigmask(signal.SIG_SETMASK, old_cm)
-    if not drained:
+            _restore_cancel(old_cm)
+    if not drained or not child_reaped:
         _probe_emit("FAULT", pid, "sub-probe descendants survived cleanup", log_path=log_path)
         return
     if timed_out:
@@ -1932,8 +2001,11 @@ def _probe_fn_00a_ref_case_symlink():
             assert f.args[0] == "GIT", f"unexpected fault for non-standard symlink {ref}: {f.args}"
         else:
             raise AssertionError(f"non-standard symlink ref accepted: {ref}")
-    assert m["lookup_ref"](wt_gitdir, b"refs/worktree/topic", b"refs/worktree/topic", len(want)) == want
-    assert m["lookup_ref"](gitdir, b"refs/heads/Release", b"refs/heads/Release", len(want)) == want
+    try:
+        assert m["lookup_ref"](wt_gitdir, b"refs/worktree/topic", b"refs/worktree/topic", len(want)) == want
+        assert m["lookup_ref"](gitdir, b"refs/heads/Release", b"refs/heads/Release", len(want)) == want
+    except m["Fault"] as f_ok:
+        raise AssertionError(f"valid loose ref rejected: {f_ok.args}")
     try:
         m["lookup_ref"](gitdir, b"refs/heads/HugeRef", b"refs/heads/HugeRef", len(want))
     except m["Fault"] as f:
@@ -1987,7 +2059,11 @@ def _probe_fn_00c_old_head_single_hop():
             return real_open(path, *a, **kw)
         builtins.open = head_ok
         try:
-            assert m["direct_head_target"](gitdir, (2, 38, 0)) == b"refs/heads/Release"
+            try:
+                got_ht = m["direct_head_target"](gitdir, (2, 38, 0))
+            except m["Fault"] as f_ht:
+                raise AssertionError(f"valid old HEAD {raw_head!r} rejected: {f_ht.args}")
+            assert got_ht == b"refs/heads/Release", f"unexpected old HEAD target: {got_ht!r}"
         finally:
             builtins.open = real_open
     for mode in ("oserror", "huge", "nonref"):
@@ -2060,6 +2136,9 @@ def _probe_fn_00e_probe_supervisor():
                 p_k.stdout.close()
                 p_k.stderr.close()
         _run_forked_probe("t_sigkill_inner", _sigkill_inner, limit=2.0, log_path=sub_log)
+        def _oserror_eagain():
+            raise OSError(_errno.EAGAIN, "Resource temporarily unavailable")
+        _run_forked_probe("t_oserror_eagain", _oserror_eagain, limit=2.0, log_path=sub_log)
         sub_done = {}
         for ln in open(sub_log, encoding="utf-8"):
             kind, spid, dt = _pjson.loads(ln)
@@ -2068,6 +2147,7 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_detached", (None,))[0] == "TIMEOUT", f"unexpected t_detached status: {sub_done.get('t_detached')!r}"
         assert sub_done.get("t_big_diag", (None,))[0] == "FAIL", f"unexpected t_big_diag status: {sub_done.get('t_big_diag')!r}"
         assert sub_done.get("t_sigkill_inner", (None,))[0] == "FAULT", f"unexpected t_sigkill_inner status: {sub_done.get('t_sigkill_inner')!r}"
+        assert sub_done.get("t_oserror_eagain", (None,))[0] == "FAULT", f"unexpected t_oserror_eagain status: {sub_done.get('t_oserror_eagain')!r}"
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
@@ -2797,33 +2877,41 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             # 12b) R69: Repeating ITIMER_REAL must interrupt blocking os.write even if the first SIGALRM fires before write(2) enters the kernel.
             rep_script = (
                 "import errno, fcntl, os, runpy, sys, time\\n"
-                "m = runpy.run_path(sys.argv[1])\\n"
-                "g = m['main'].__globals__\\n"
-                "r_fd, w_fd = os.pipe()\\n"
-                "try:\\n"
-                "    fl = fcntl.fcntl(w_fd, fcntl.F_GETFL)\\n"
-                "    fcntl.fcntl(w_fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)\\n"
+                "def _run():\\n"
+                "    m = runpy.run_path(sys.argv[1])\\n"
+                "    g = m['main'].__globals__\\n"
+                "    r_fd, w_fd = os.pipe()\\n"
                 "    try:\\n"
-                "        while True: os.write(w_fd, b'R' * 4096)\\n"
-                "    except BlockingIOError: pass\\n"
-                "    fcntl.fcntl(w_fd, fcntl.F_SETFL, fl)\\n"
-                "    real_write = g['os'].write\\n"
-                "    WT = g['_WriteTimeout']\\n"
-                "    def pre_delivered_write(fd, buf):\\n"
-                "        if fd == w_fd:\\n"
-                "            try:\\n"
-                "                time.sleep(0.15)\\n"
-                "            except WT:\\n"
-                "                pass\\n"
-                "        return real_write(fd, buf)\\n"
-                "    g['os'].write = pre_delivered_write\\n"
-                "    t0 = time.monotonic()\\n"
-                "    err = m['write_bounded_fd'](w_fd, b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
-                "    dt = time.monotonic() - t0\\n"
-                "    assert err is not None and err.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT, got {err!r}'\\n"
-                "    assert dt < 1.0, f'repeat ITIMER_REAL too slow: {dt:.3f}s'\\n"
-                "finally:\\n"
-                "    os.close(r_fd); os.close(w_fd)\\n"
+                "        fl = fcntl.fcntl(w_fd, fcntl.F_GETFL)\\n"
+                "        fcntl.fcntl(w_fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)\\n"
+                "        try:\\n"
+                "            while True: os.write(w_fd, b'R' * 4096)\\n"
+                "        except BlockingIOError: pass\\n"
+                "        fcntl.fcntl(w_fd, fcntl.F_SETFL, fl)\\n"
+                "        real_write = g['os'].write\\n"
+                "        WT = g['_WriteTimeout']\\n"
+                "        def pre_delivered_write(fd, buf):\\n"
+                "            if fd == w_fd:\\n"
+                "                try:\\n"
+                "                    time.sleep(0.15)\\n"
+                "                except WT:\\n"
+                "                    pass\\n"
+                "            return real_write(fd, buf)\\n"
+                "        g['os'].write = pre_delivered_write\\n"
+                "        t0 = time.monotonic()\\n"
+                "        err = m['write_bounded_fd'](w_fd, b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
+                "        dt = time.monotonic() - t0\\n"
+                "        assert err is not None and err.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT, got {err!r}'\\n"
+                "        assert dt < 1.0, f'repeat ITIMER_REAL too slow: {dt:.3f}s'\\n"
+                "    finally:\\n"
+                "        os.close(r_fd); os.close(w_fd)\\n"
+                "try:\\n"
+                "    _run()\\n"
+                "except AssertionError:\\n"
+                "    raise\\n"
+                "except BaseException as _exc:\\n"
+                "    sys.stderr.write(f'INFRA_FAULT: {type(_exc).__name__}: {_exc}' + chr(10))\\n"
+                "    raise SystemExit(125)\\n"
             )
             p_rep = subprocess.Popen(
                 [sys.executable, "-I", "-c", rep_script, sys.argv[1]],
@@ -2937,87 +3025,116 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         def _probe_fn_13a_sigchld_echild():
             # 13a) R70/R71: Inherited SIGCHLD=SIG_IGN must NOT silently turn non-zero Git exit into rc=0, and ECHILD in both git() and CatFileStream.close() must fail closed with Fault(GIT) and ZERO subsequent killpg calls.
             sigchld_script = (
-                "import os, runpy, signal, sys\\n"
-                "signal.signal(signal.SIGCHLD, signal.SIG_IGN)\\n"
-                "m = runpy.run_path(sys.argv[1])\\n"
-                "g = m['main'].__globals__\\n"
-                "gitdir = m['resolve_git_dir'](os.fsencode(sys.argv[2]))\\n"
-                "want = os.fsencode(sys.argv[3])\\n"
-                "orig_argv = g['git_argv']\\n"
-                "g['git_argv'] = lambda *a, **kw: ([os.fsencode(sys.executable), b'-I', b'-c', b'import sys; print(1); sys.exit(7)'], False)\\n"
-                "try:\\n"
-                "    m['git'](None, b'--version')\\n"
-                "except m['Fault'] as f:\\n"
-                "    assert f.args[0] == 'GIT', f'unexpected fault: {f.args}'\\n"
-                "else:\\n"
-                "    raise AssertionError('non-zero git exit treated as 0 under inherited SIGCHLD=SIG_IGN')\\n"
-                "g['git_argv'] = orig_argv\\n"
-                "orig_waitid = g['os'].waitid\\n"
-                "orig_killpg = g['os'].killpg\\n"
-                "orig_spawn = g['spawn_process']\\n"
-                "killpg_calls = []\\n"
-                "spawned = []\\n"
-                "def fake_echild(*a, **kw):\\n"
-                "    raise ChildProcessError(10, 'No child processes')\\n"
-                "def spy_killpg(pgid, sig):\\n"
-                "    killpg_calls.append((pgid, sig))\\n"
-                "    return None\\n"
-                "def track_sp(*a, **kw):\\n"
-                "    p = orig_spawn(*a, **kw)\\n"
-                "    spawned.append(p)\\n"
-                "    return p\\n"
-                "g['os'].waitid = fake_echild\\n"
-                "g['os'].killpg = spy_killpg\\n"
-                "g['spawn_process'] = track_sp\\n"
-                "try:\\n"
+                "import errno, os, runpy, signal, sys\\n"
+                "def _run():\\n"
+                "    signal.signal(signal.SIGCHLD, signal.SIG_IGN)\\n"
+                "    m = runpy.run_path(sys.argv[1])\\n"
+                "    g = m['main'].__globals__\\n"
+                "    gitdir = m['resolve_git_dir'](os.fsencode(sys.argv[2]))\\n"
+                "    want = os.fsencode(sys.argv[3])\\n"
+                "    orig_argv = g['git_argv']\\n"
+                "    g['git_argv'] = lambda *a, **kw: ([os.fsencode(sys.executable), b'-I', b'-c', b'import sys; print(1); sys.exit(7)'], False)\\n"
                 "    try:\\n"
                 "        m['git'](None, b'--version')\\n"
-                "    except m['Fault'] as f2:\\n"
-                "        assert f2.args[0] == 'GIT', f'unexpected git() ECHILD fault: {f2.args}'\\n"
+                "    except m['Fault'] as f:\\n"
+                "        assert f.args[0] == 'GIT', f'unexpected fault: {f.args}'\\n"
                 "    else:\\n"
-                "        raise AssertionError('ECHILD in git() silently returned 0')\\n"
-                "    assert not killpg_calls, f'git() invoked killpg after ECHILD ownership loss: {killpg_calls!r}'\\n"
-                "    st_ec = m['CatFileStream'](gitdir, m['OBJECT_METADATA'])\\n"
-                "    st_ec.query([want])\\n"
+                "        raise AssertionError('non-zero git exit treated as 0 under inherited SIGCHLD=SIG_IGN')\\n"
+                "    g['git_argv'] = orig_argv\\n"
+                "    orig_waitid = g['os'].waitid\\n"
+                "    orig_killpg = g['os'].killpg\\n"
+                "    orig_spawn = g['spawn_process']\\n"
+                "    killpg_calls = []\\n"
+                "    spawned = []\\n"
+                "    def fake_echild(*a, **kw):\\n"
+                "        raise ChildProcessError(10, 'No child processes')\\n"
+                "    def spy_killpg(pgid, sig):\\n"
+                "        killpg_calls.append((pgid, sig))\\n"
+                "        return None\\n"
+                "    def track_sp(*a, **kw):\\n"
+                "        p = orig_spawn(*a, **kw)\\n"
+                "        spawned.append(p)\\n"
+                "        return p\\n"
+                "    g['os'].waitid = fake_echild\\n"
+                "    g['os'].killpg = spy_killpg\\n"
+                "    g['spawn_process'] = track_sp\\n"
                 "    try:\\n"
-                "        st_ec.close(check_eof=True)\\n"
-                "    except m['Fault'] as f3:\\n"
-                "        assert f3.args[0] == 'GIT', f'unexpected CatFileStream.close() ECHILD fault: {f3.args}'\\n"
-                "    else:\\n"
-                "        raise AssertionError('ECHILD in CatFileStream.close() silently returned 0')\\n"
-                "    assert not killpg_calls, f'CatFileStream.close() invoked killpg after ECHILD ownership loss: {killpg_calls!r}'\\n"
-                "    rem_procs = list(g['ACTIVE_PROCS'])\\n"
-                "    assert not rem_procs, f'ACTIVE_PROCS leaked after ECHILD: {rem_procs!r}'\\n"
-                "    class FakeLostProc:\\n"
-                "        pid = 88888888\\n"
-                "        returncode = None\\n"
-                "        def kill(self): killpg_calls.append(('kill', self.pid))\\n"
-                "        def wait(self, timeout=None): return 0\\n"
-                "    lost_p = FakeLostProc()\\n"
-                "    g['ACTIVE_PROCS'].add(lost_p)\\n"
-                "    m['kill_process_group'](lost_p)\\n"
-                "    assert not killpg_calls, f'kill_process_group signaled unowned PID after waitid ECHILD: {killpg_calls!r}'\\n"
-                "    assert lost_p not in g['ACTIVE_PROCS'], 'lost_p remained in ACTIVE_PROCS'\\n"
-                "    g['os'].waitid = lambda *a, **kw: None\\n"
-                "    m['kill_process_group'](lost_p)\\n"
-                "    assert not killpg_calls, f'kill_process_group signaled already-discarded proc (R71): {killpg_calls!r}'\\n"
-                "    def deny_waitid(*a, **kw): raise PermissionError(1, 'Operation not permitted')\\n"
-                "    g['os'].waitid = deny_waitid\\n"
-                "    before_sp = len(spawned)\\n"
-                "    try:\\n"
-                "        m['git'](None, b'--version')\\n"
-                "    except m['Fault'] as f4:\\n"
-                "        assert f4.args[0] == 'GIT' and f4.args[1] == b'waitid', f'unexpected waitid EPERM fault: {f4.args}'\\n"
-                "    else:\\n"
-                "        raise AssertionError('git() spawned subprocess despite waitid EPERM')\\n"
-                "    assert len(spawned) == before_sp, 'Popen was called despite waitid EPERM'\\n"
-                "finally:\\n"
-                "    g['os'].waitid = orig_waitid\\n"
-                "    g['os'].killpg = orig_killpg\\n"
-                "    g['spawn_process'] = orig_spawn\\n"
-                "    for p in spawned:\\n"
-                "        try: p.wait(timeout=1.0)\\n"
-                "        except Exception: pass\\n"
+                "        try:\\n"
+                "            m['git'](None, b'--version')\\n"
+                "        except m['Fault'] as f2:\\n"
+                "            assert f2.args[0] == 'GIT', f'unexpected git() ECHILD fault: {f2.args}'\\n"
+                "        else:\\n"
+                "            raise AssertionError('ECHILD in git() silently returned 0')\\n"
+                "        assert not killpg_calls, f'git() invoked killpg after ECHILD ownership loss: {killpg_calls!r}'\\n"
+                "        st_ec = m['CatFileStream'](gitdir, m['OBJECT_METADATA'])\\n"
+                "        st_ec.query([want])\\n"
+                "        try:\\n"
+                "            st_ec.close(check_eof=True)\\n"
+                "        except m['Fault'] as f3:\\n"
+                "            assert f3.args[0] == 'GIT', f'unexpected CatFileStream.close() ECHILD fault: {f3.args}'\\n"
+                "        else:\\n"
+                "            raise AssertionError('ECHILD in CatFileStream.close() silently returned 0')\\n"
+                "        assert not killpg_calls, f'CatFileStream.close() invoked killpg after ECHILD ownership loss: {killpg_calls!r}'\\n"
+                "        rem_procs = list(g['ACTIVE_PROCS'])\\n"
+                "        assert not rem_procs, f'ACTIVE_PROCS leaked after ECHILD: {rem_procs!r}'\\n"
+                "        class FakeLostProc:\\n"
+                "            pid = 88888888\\n"
+                "            returncode = None\\n"
+                "            def kill(self): killpg_calls.append(('kill', self.pid))\\n"
+                "            def wait(self, timeout=None): return 0\\n"
+                "        lost_p = FakeLostProc()\\n"
+                "        g['ACTIVE_PROCS'].add(lost_p)\\n"
+                "        m['kill_process_group'](lost_p)\\n"
+                "        assert not killpg_calls, f'kill_process_group signaled unowned PID after waitid ECHILD: {killpg_calls!r}'\\n"
+                "        assert lost_p not in g['ACTIVE_PROCS'], 'lost_p remained in ACTIVE_PROCS'\\n"
+                "        g['os'].waitid = lambda *a, **kw: None\\n"
+                "        m['kill_process_group'](lost_p)\\n"
+                "        assert not killpg_calls, f'kill_process_group signaled already-discarded proc (R71): {killpg_calls!r}'\\n"
+                "        def deny_waitid(*a, **kw): raise PermissionError(errno.EPERM, 'Operation not permitted')\\n"
+                "        g['os'].waitid = deny_waitid\\n"
+                "        before_sp = len(spawned)\\n"
+                "        try:\\n"
+                "            m['git'](None, b'--version')\\n"
+                "        except m['Fault'] as f4:\\n"
+                "            assert f4.args[0] == 'GIT' and f4.args[1] == b'waitid', f'unexpected waitid EPERM fault: {f4.args}'\\n"
+                "        else:\\n"
+                "            raise AssertionError('git() spawned subprocess despite waitid EPERM')\\n"
+                "        assert len(spawned) == before_sp, 'Popen was called despite waitid EPERM'\\n"
+                "        g['os'].waitid = orig_waitid\\n"
+                "        def deny_killpg(pgid, sig): raise PermissionError(errno.EPERM, 'Operation not permitted')\\n"
+                "        g['os'].killpg = deny_killpg\\n"
+                "        try:\\n"
+                "            m['git'](None, b'--version')\\n"
+                "        except m['Fault'] as f5:\\n"
+                "            assert f5.args[0] == 'GIT', f'unexpected killpg EPERM fault in git(): {f5.args}'\\n"
+                "        else:\\n"
+                "            raise AssertionError('git() returned rc=0 despite killpg EPERM in wait_and_cleanup_group')\\n"
+                "        rem_ep = list(g['ACTIVE_PROCS'])\\n"
+                "        assert not rem_ep, f'ACTIVE_PROCS leaked after killpg EPERM: {rem_ep!r}'\\n"
+                "        st_ep = m['CatFileStream'](gitdir, m['OBJECT_METADATA'])\\n"
+                "        st_ep.query([want])\\n"
+                "        try:\\n"
+                "            st_ep.close(check_eof=True)\\n"
+                "        except m['Fault'] as f6:\\n"
+                "            assert f6.args[0] == 'GIT', f'unexpected killpg EPERM fault in CatFileStream.close(): {f6.args}'\\n"
+                "        else:\\n"
+                "            raise AssertionError('CatFileStream.close() succeeded despite killpg EPERM')\\n"
+                "        rem_ep2 = list(g['ACTIVE_PROCS'])\\n"
+                "        assert not rem_ep2, f'ACTIVE_PROCS leaked after CatFileStream killpg EPERM: {rem_ep2!r}'\\n"
+                "    finally:\\n"
+                "        g['os'].waitid = orig_waitid\\n"
+                "        g['os'].killpg = orig_killpg\\n"
+                "        g['spawn_process'] = orig_spawn\\n"
+                "        for p in spawned:\\n"
+                "            try: p.wait(timeout=1.0)\\n"
+                "            except Exception: pass\\n"
+                "try:\\n"
+                "    _run()\\n"
+                "except AssertionError:\\n"
+                "    raise\\n"
+                "except BaseException as _exc:\\n"
+                "    sys.stderr.write(f'INFRA_FAULT: {type(_exc).__name__}: {_exc}' + chr(10))\\n"
+                "    raise SystemExit(125)\\n"
             )
             p_chld = subprocess.Popen(
                 [sys.executable, "-I", "-c", sigchld_script, sys.argv[1], sys.argv[2], sys.argv[4]],
@@ -3085,41 +3202,49 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             # 13c) R72: lstat->open TOCTOU swapping commondir or loose ref to a FIFO must fail immediately via O_NONBLOCK + fstat without blocking open(2).
             fifo_toctou_script = (
                 "import os, runpy, sys, tempfile\\n"
-                "m = runpy.run_path(sys.argv[1])\\n"
-                "g = m['main'].__globals__\\n"
-                "with tempfile.TemporaryDirectory(prefix='r72-toctou-') as td:\\n"
-                "    gd = os.path.join(os.fsencode(td), b'wt')\\n"
-                "    os.makedirs(os.path.join(gd, b'refs', b'heads'))\\n"
-                "    cd = os.path.join(gd, b'commondir')\\n"
-                "    refp = os.path.join(gd, b'refs', b'heads', b'topic')\\n"
-                "    open(cd, 'wb').write(b'.')\\n"
-                "    open(refp, 'wb').write(b'0' * 40)\\n"
-                "    real_lstat = g['os'].lstat\\n"
-                "    swapped = set()\\n"
-                "    def swap_to_fifo(p):\\n"
-                "        st = real_lstat(p)\\n"
-                "        if p in (cd, refp) and p not in swapped:\\n"
-                "            swapped.add(p)\\n"
-                "            os.unlink(p)\\n"
-                "            os.mkfifo(p)\\n"
-                "        return st\\n"
-                "    g['os'].lstat = swap_to_fifo\\n"
-                "    try:\\n"
+                "def _run():\\n"
+                "    m = runpy.run_path(sys.argv[1])\\n"
+                "    g = m['main'].__globals__\\n"
+                "    with tempfile.TemporaryDirectory(prefix='r72-toctou-') as td:\\n"
+                "        gd = os.path.join(os.fsencode(td), b'wt')\\n"
+                "        os.makedirs(os.path.join(gd, b'refs', b'heads'))\\n"
+                "        cd = os.path.join(gd, b'commondir')\\n"
+                "        refp = os.path.join(gd, b'refs', b'heads', b'topic')\\n"
+                "        open(cd, 'wb').write(b'.')\\n"
+                "        open(refp, 'wb').write(b'0' * 40)\\n"
+                "        real_lstat = g['os'].lstat\\n"
+                "        swapped = set()\\n"
+                "        def swap_to_fifo(p):\\n"
+                "            st = real_lstat(p)\\n"
+                "            if p in (cd, refp) and p not in swapped:\\n"
+                "                swapped.add(p)\\n"
+                "                os.unlink(p)\\n"
+                "                os.mkfifo(p)\\n"
+                "            return st\\n"
+                "        g['os'].lstat = swap_to_fifo\\n"
                 "        try:\\n"
-                "            m['common_git_dir'](gd)\\n"
-                "        except m['Fault'] as f1:\\n"
-                "            assert f1.args[0] == 'GIT', f1.args\\n"
-                "        else:\\n"
-                "            raise AssertionError('commondir TOCTOU FIFO not rejected')\\n"
-                "        os.unlink(cd)\\n"
-                "        try:\\n"
-                "            m['verify_loose_ref_case'](gd, b'refs/heads/topic', b'refs/heads/topic', (2, 40, 0))\\n"
-                "        except m['Fault'] as f2:\\n"
-                "            assert f2.args[0] == 'GIT', f2.args\\n"
-                "        else:\\n"
-                "            raise AssertionError('loose ref TOCTOU FIFO not rejected')\\n"
-                "    finally:\\n"
-                "        g['os'].lstat = real_lstat\\n"
+                "            try:\\n"
+                "                m['common_git_dir'](gd)\\n"
+                "            except m['Fault'] as f1:\\n"
+                "                assert f1.args[0] == 'GIT', f1.args\\n"
+                "            else:\\n"
+                "                raise AssertionError('commondir TOCTOU FIFO not rejected')\\n"
+                "            os.unlink(cd)\\n"
+                "            try:\\n"
+                "                m['verify_loose_ref_case'](gd, b'refs/heads/topic', b'refs/heads/topic', (2, 40, 0))\\n"
+                "            except m['Fault'] as f2:\\n"
+                "                assert f2.args[0] == 'GIT', f2.args\\n"
+                "            else:\\n"
+                "                raise AssertionError('loose ref TOCTOU FIFO not rejected')\\n"
+                "        finally:\\n"
+                "            g['os'].lstat = real_lstat\\n"
+                "try:\\n"
+                "    _run()\\n"
+                "except AssertionError:\\n"
+                "    raise\\n"
+                "except BaseException as _exc:\\n"
+                "    sys.stderr.write(f'INFRA_FAULT: {type(_exc).__name__}: {_exc}' + chr(10))\\n"
+                "    raise SystemExit(125)\\n"
             )
             p_toctou = subprocess.Popen(
                 [sys.executable, "-I", "-c", fifo_toctou_script, sys.argv[1]],
@@ -3294,70 +3419,92 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             # 13g) R75/R76/R77: When BOTH setitimer() and pthread_kill() are refused, full pipe, PTY AND blocking regular-file writes must fail fast with ETIMEDOUT (0 bytes written), while CatFileStream.query() MUST still succeed via its private O_NONBLOCK in_fd; Thread.start RuntimeError must still exit 2 cleanly.
             both_refused_script = (
                 "import errno, fcntl, os, pty, runpy, signal, sys, tempfile, threading, time\\n"
-                "m = runpy.run_path(sys.argv[1])\\n"
-                "g = m['main'].__globals__\\n"
-                "def deny(*a, **kw): raise PermissionError(errno.EPERM, 'denied')\\n"
-                "orig_pkill = g['signal'].pthread_kill\\n"
-                "g['signal'].setitimer = deny\\n"
-                "g['signal'].pthread_kill = deny\\n"
-                "r_fd, w_fd = os.pipe()\\n"
-                "try:\\n"
-                "    fl = fcntl.fcntl(w_fd, fcntl.F_GETFL)\\n"
-                "    fcntl.fcntl(w_fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)\\n"
+                "def _run():\\n"
+                "    m = runpy.run_path(sys.argv[1])\\n"
+                "    g = m['main'].__globals__\\n"
+                "    def deny(*a, **kw): raise PermissionError(errno.EPERM, 'denied')\\n"
+                "    orig_pkill = g['signal'].pthread_kill\\n"
+                "    g['signal'].setitimer = deny\\n"
+                "    g['signal'].pthread_kill = deny\\n"
+                "    r_fd, w_fd = os.pipe()\\n"
                 "    try:\\n"
-                "        while True: os.write(w_fd, b'B' * 4096)\\n"
-                "    except BlockingIOError: pass\\n"
-                "    fcntl.fcntl(w_fd, fcntl.F_SETFL, fl)\\n"
-                "    t0 = time.monotonic()\\n"
-                "    err = m['write_bounded_fd'](w_fd, b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
-                "    assert err is not None and err.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on pipe, got {err!r}'\\n"
-                "    assert time.monotonic() - t0 < 0.5, 'both-refused pipe write took too long'\\n"
-                "finally:\\n"
-                "    os.close(r_fd); os.close(w_fd)\\n"
-                "m_pty, s_pty = pty.openpty()\\n"
-                "try:\\n"
-                "    t1 = time.monotonic()\\n"
-                "    err_p = m['write_bounded_fd'](s_pty, b'PRECHECK FAULT GIT x' + bytes([10]), idle_timeout=0.05)\\n"
-                "    assert err_p is not None and err_p.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on PTY, got {err_p!r}'\\n"
-                "    assert time.monotonic() - t1 < 0.5, 'both-refused PTY write took too long'\\n"
-                "finally:\\n"
-                "    os.close(m_pty); os.close(s_pty)\\n"
-                "with tempfile.TemporaryFile() as reg_f:\\n"
-                "    err_r = m['write_bounded_fd'](reg_f.fileno(), b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
-                "    assert err_r is not None and err_r.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on blocking regular file, got {err_r!r}'\\n"
-                "    reg_f.seek(0)\\n"
-                "    assert reg_f.read() == b'', 'blocking regular file was written without interrupt primitive'\\n"
-                "    fl_reg = fcntl.fcntl(reg_f.fileno(), fcntl.F_GETFL)\\n"
-                "    fcntl.fcntl(reg_f.fileno(), fcntl.F_SETFL, fl_reg | os.O_NONBLOCK)\\n"
-                "    err_r_nb = m['write_bounded_fd'](reg_f.fileno(), b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
-                "    assert err_r_nb is not None and err_r_nb.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on O_NONBLOCK regular file, got {err_r_nb!r}'\\n"
-                "    reg_f.seek(0)\\n"
-                "    assert reg_f.read() == b'', 'O_NONBLOCK regular file bypassed timeout guard without interrupt primitive'\\n"
-                "gd_br = m['resolve_git_dir'](os.fsencode(sys.argv[2]))\\n"
-                "want_br = os.fsencode(sys.argv[3])\\n"
-                "st_br = m['CatFileStream'](gd_br, m['OBJECT_METADATA'])\\n"
-                "try:\\n"
-                "    meta_br = st_br.query([want_br])\\n"
-                "    assert want_br in meta_br and meta_br[want_br][0] == b'commit', f'unexpected CatFileStream meta: {meta_br!r}'\\n"
-                "    st_br.close(check_eof=True)\\n"
-                "finally:\\n"
-                "    st_br.close(check_eof=False)\\n"
-                "g['signal'].pthread_kill = orig_pkill\\n"
-                "orig_tstart = threading.Thread.start\\n"
-                "def fail_tstart(self): raise RuntimeError('can not start new thread')\\n"
-                "threading.Thread.start = fail_tstart\\n"
-                "try:\\n"
-                "    g['check'] = lambda *a, **kw: (b'0' * 40, b'proof')\\n"
-                "    r_rt, w_rt = os.pipe()\\n"
-                "    try:\\n"
-                "        orig_open_std = g['open_std_fd']\\n"
-                "        g['open_std_fd'] = lambda fd: w_rt if fd in (1, 2) else orig_open_std(fd)\\n"
-                "        rc_rt = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
-                "        assert rc_rt == 2, f'expected rc=2 on Thread.start RuntimeError, got {rc_rt}'\\n"
+                "        fl = fcntl.fcntl(w_fd, fcntl.F_GETFL)\\n"
+                "        fcntl.fcntl(w_fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)\\n"
+                "        try:\\n"
+                "            while True: os.write(w_fd, b'B' * 4096)\\n"
+                "        except BlockingIOError: pass\\n"
+                "        fcntl.fcntl(w_fd, fcntl.F_SETFL, fl)\\n"
+                "        t0 = time.monotonic()\\n"
+                "        err = m['write_bounded_fd'](w_fd, b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
+                "        assert err is not None and err.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on pipe, got {err!r}'\\n"
+                "        assert time.monotonic() - t0 < 0.5, 'both-refused pipe write took too long'\\n"
                 "    finally:\\n"
-                "        os.close(r_rt); os.close(w_rt)\\n"
-                "finally:\\n"
-                "    threading.Thread.start = orig_tstart\\n"
+                "        os.close(r_fd); os.close(w_fd)\\n"
+                "    r_nbp, w_nbp = os.pipe()\\n"
+                "    try:\\n"
+                "        fl_nbp = fcntl.fcntl(w_nbp, fcntl.F_GETFL)\\n"
+                "        fcntl.fcntl(w_nbp, fcntl.F_SETFL, fl_nbp | os.O_NONBLOCK)\\n"
+                "        err_nbp = m['write_bounded_fd'](w_nbp, b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
+                "        assert err_nbp is not None and err_nbp.errno == errno.ETIMEDOUT, f'shared O_NONBLOCK pipe bypassed timeout guard: {err_nbp!r}'\\n"
+                "        os.close(w_nbp); w_nbp = None\\n"
+                "        assert os.read(r_nbp, 1024) == b'', 'shared O_NONBLOCK pipe was written without interrupt primitive'\\n"
+                "    finally:\\n"
+                "        os.close(r_nbp)\\n"
+                "        if w_nbp is not None: os.close(w_nbp)\\n"
+                "    m_pty, s_pty = pty.openpty()\\n"
+                "    try:\\n"
+                "        t1 = time.monotonic()\\n"
+                "        err_p = m['write_bounded_fd'](s_pty, b'PRECHECK FAULT GIT x' + bytes([10]), idle_timeout=0.05)\\n"
+                "        assert err_p is not None and err_p.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on PTY, got {err_p!r}'\\n"
+                "        assert time.monotonic() - t1 < 0.5, 'both-refused PTY write took too long'\\n"
+                "    finally:\\n"
+                "        os.close(m_pty); os.close(s_pty)\\n"
+                "    with tempfile.TemporaryFile() as reg_f:\\n"
+                "        err_r = m['write_bounded_fd'](reg_f.fileno(), b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
+                "        assert err_r is not None and err_r.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on blocking regular file, got {err_r!r}'\\n"
+                "        reg_f.seek(0)\\n"
+                "        assert reg_f.read() == b'', 'blocking regular file was written without interrupt primitive'\\n"
+                "        fl_reg = fcntl.fcntl(reg_f.fileno(), fcntl.F_GETFL)\\n"
+                "        fcntl.fcntl(reg_f.fileno(), fcntl.F_SETFL, fl_reg | os.O_NONBLOCK)\\n"
+                "        err_r_nb = m['write_bounded_fd'](reg_f.fileno(), b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.05)\\n"
+                "        assert err_r_nb is not None and err_r_nb.errno == errno.ETIMEDOUT, f'expected ETIMEDOUT on O_NONBLOCK regular file, got {err_r_nb!r}'\\n"
+                "        reg_f.seek(0)\\n"
+                "        assert reg_f.read() == b'', 'O_NONBLOCK regular file bypassed timeout guard without interrupt primitive'\\n"
+                "    gd_br = m['resolve_git_dir'](os.fsencode(sys.argv[2]))\\n"
+                "    want_br = os.fsencode(sys.argv[3])\\n"
+                "    st_br = m['CatFileStream'](gd_br, m['OBJECT_METADATA'])\\n"
+                "    try:\\n"
+                "        try:\\n"
+                "            meta_br = st_br.query([want_br])\\n"
+                "            assert want_br in meta_br and meta_br[want_br][0] == b'commit', f'unexpected CatFileStream meta: {meta_br!r}'\\n"
+                "            st_br.close(check_eof=True)\\n"
+                "        except m['Fault'] as f_br:\\n"
+                "            raise AssertionError(f'CatFileStream failed on private O_NONBLOCK pipe: {f_br.args}')\\n"
+                "    finally:\\n"
+                "        st_br.close(check_eof=False)\\n"
+                "    g['signal'].pthread_kill = orig_pkill\\n"
+                "    orig_tstart = threading.Thread.start\\n"
+                "    def fail_tstart(self): raise RuntimeError('can not start new thread')\\n"
+                "    threading.Thread.start = fail_tstart\\n"
+                "    try:\\n"
+                "        g['check'] = lambda *a, **kw: (b'0' * 40, b'proof')\\n"
+                "        r_rt, w_rt = os.pipe()\\n"
+                "        try:\\n"
+                "            orig_open_std = g['open_std_fd']\\n"
+                "            g['open_std_fd'] = lambda fd: w_rt if fd in (1, 2) else orig_open_std(fd)\\n"
+                "            rc_rt = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
+                "            assert rc_rt == 2, f'expected rc=2 on Thread.start RuntimeError, got {rc_rt}'\\n"
+                "        finally:\\n"
+                "            os.close(r_rt); os.close(w_rt)\\n"
+                "    finally:\\n"
+                "        threading.Thread.start = orig_tstart\\n"
+                "try:\\n"
+                "    _run()\\n"
+                "except AssertionError:\\n"
+                "    raise\\n"
+                "except BaseException as _exc:\\n"
+                "    sys.stderr.write(f'INFRA_FAULT: {type(_exc).__name__}: {_exc}' + chr(10))\\n"
+                "    raise SystemExit(125)\\n"
             )
             p_br = subprocess.Popen(
                 [sys.executable, "-I", "-c", both_refused_script, sys.argv[1], sys.argv[2], sys.argv[4]],
@@ -3393,7 +3540,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     return st
                 g["os"].lstat = pack_remove_lstat
                 try:
-                    res_pr = m["exact_loose_ref_in_dir"](pr_gd, b"refs/heads/main")
+                    try:
+                        res_pr = m["exact_loose_ref_in_dir"](pr_gd, b"refs/heads/main")
+                    except m["Fault"] as f_pr1:
+                        raise AssertionError(f"concurrent pack-refs lstat->scandir raised Fault: {f_pr1.args}")
                     assert res_pr is None, f"concurrent pack-refs lstat->scandir disappearance misclassified as {res_pr!r}"
                 finally:
                     g["os"].lstat = real_lstat_pr
@@ -3406,7 +3556,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     return real_open_pr(p, *a, **kw)
                 builtins.open = pack_remove_open
                 try:
-                    m["verify_loose_ref_case"](pr_gd, b"refs/heads/main", b"refs/heads/main", (2, 40, 0))
+                    try:
+                        m["verify_loose_ref_case"](pr_gd, b"refs/heads/main", b"refs/heads/main", (2, 40, 0))
+                    except m["Fault"] as f_pr2:
+                        raise AssertionError(f"concurrent pack-refs scandir->open raised Fault: {f_pr2.args}")
                 finally:
                     builtins.open = real_open_pr
 
@@ -4089,7 +4242,7 @@ MUTANTS = [
      ('R33 线性祖先链复用常驻 cat-file 进程',),
      ()),
     ('R34 批量 cat-file 先写完再读导致管道背压死锁',
-     '            for oid in oids:\n                deadline = time.monotonic() + GIT_TIMEOUT_SEC\n                # 逐条写入单条 OID 并立即排空对应响应，避免小管道缓冲下与子进程互相阻塞；写入同样受同一截止时间约束。\n                self._drain_stderr(deadline)\n                werr = write_bounded_fd(self.in_fd, oid + b"\\n", deadline=deadline)\n                if werr is not None:\n                    if werr.errno == errno.ETIMEDOUT:\n                        raise Fault("GIT", b"cat-file", "cat-file 输入写入超时")\n                    raise Fault("GIT", b"cat-file", "%s: %s" % (type(werr).__name__, werr.strerror))',
+     '            for oid in oids:\n                deadline = time.monotonic() + GIT_TIMEOUT_SEC\n                # 逐条写入单条 OID 并立即排空对应响应，避免小管道缓冲下与子进程互相阻塞；写入同样受同一截止时间约束。\n                self._drain_stderr(deadline)\n                werr = write_bounded_fd(self.in_fd, oid + b"\\n", deadline=deadline, private_nonblock=self.in_nonblock)\n                if werr is not None:\n                    if werr.errno == errno.ETIMEDOUT:\n                        raise Fault("GIT", b"cat-file", "cat-file 输入写入超时")\n                    raise Fault("GIT", b"cat-file", "%s: %s" % (type(werr).__name__, werr.strerror))',
      '            proc.stdin.write(b"".join(o + b"\\n" for o in oids))\n            proc.stdin.flush()\n            for oid in oids:\n                deadline = time.monotonic() + GIT_TIMEOUT_SEC',
      ('R34 小容量管道下批量 cat-file 交替读写不死锁',),
      ()),
@@ -4347,7 +4500,7 @@ MUTANTS = [
     ('R57 非 Linux 平台未拒绝运行预检',
      '    if sys.platform != "linux":\n        raise Fault("GIT", b"prlimit", "预检仅支持在具备 /usr/bin/prlimit 内存硬限额的 Linux 环境运行")\n',
      '    if False:\n        pass\n',
-     ('R57/R66 非 Linux 平台在 O_NONBLOCK stderr 管道上输出 prlimit GIT 故障并退 2',),
+     ('R57 非 Linux 平台（模拟 darwin 含 SIGALRM）输出 prlimit GIT 故障并退 2 且不启动 Git',),
      ()),
     ('R58 模块顶层无条件导入 resource 导致 Windows 启动失败退 1',
      'import errno\nimport os\nimport re\n',
@@ -4470,7 +4623,7 @@ MUTANTS = [
      ('探针:09d_dstate_wait_bound',),
      ()),
     ('R67/R68 wait_and_cleanup_group 跳过未回收前进程组清理导致脱离管道的后台后代残留',
-     '            if proc.returncode is None:\n                try:\n                    os.killpg(proc.pid, signal.SIGKILL)\n                except OSError:\n                    pass\n                rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n',
+     '            if proc.returncode is None:\n                try:\n                    os.killpg(proc.pid, signal.SIGKILL)\n                except ProcessLookupError:\n                    pass\n                except OSError as e:\n                    if e.errno != errno.ESRCH:\n                        kill_err = e\n                rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n',
      '            if proc.returncode is None:\n                rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n',
      ('探针:10a_nonzero_git_bg',),
      ()),
@@ -4495,13 +4648,13 @@ MUTANTS = [
      ('探针:11d_stderr_leading_lf',),
      ()),
     ('R68 CatFileStream.query 阻塞写 stdin 未接入 deadline 超时',
-     '                werr = write_bounded_fd(self.in_fd, oid + b"\\n", deadline=deadline)\n',
+     '                werr = write_bounded_fd(self.in_fd, oid + b"\\n", deadline=deadline, private_nonblock=self.in_nonblock)\n',
      '                werr = None\n                try:\n                    proc.stdin.write(oid + b"\\n"); proc.stdin.flush()\n                except OSError as _e:\n                    werr = _e\n',
      ('探针:10d_cf_stdin_blk',),
      ()),
     ('R69 wait_and_cleanup_group 先 wait 回收组长再 killpg 引入 PID 复用误杀窗口',
-     '            if proc.returncode is None:\n                try:\n                    os.killpg(proc.pid, signal.SIGKILL)\n                except OSError:\n                    pass\n                rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n            else:\n',
-     '            if proc.returncode is None:\n                rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n                try:\n                    os.killpg(proc.pid, signal.SIGKILL)\n                except OSError:\n                    pass\n            else:\n',
+     '            if proc.returncode is None:\n                try:\n                    os.killpg(proc.pid, signal.SIGKILL)\n                except ProcessLookupError:\n                    pass\n                except OSError as e:\n                    if e.errno != errno.ESRCH:\n                        kill_err = e\n                rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n            else:\n',
+     '            if proc.returncode is None:\n                rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n                try:\n                    os.killpg(proc.pid, signal.SIGKILL)\n                except ProcessLookupError:\n                    pass\n                except OSError as e:\n                    if e.errno != errno.ESRCH:\n                        kill_err = e\n            else:\n',
      ('探针:12a_prereap_killpg',),
      ()),
     ('R70 wait_and_cleanup_group 遇 ECHILD 继续 proc.wait 把未知退出码误判为 0',
@@ -4534,6 +4687,11 @@ MUTANTS = [
      '    pass\n',
      ('探针:13a_sigchld_echild',),
      ()),
+    ('R81 wait_and_cleanup_group 忽略 killpg 的 EPERM 权限错误仍按正常退出返回',
+     '            if kill_err is not None:\n                raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))\n',
+     '            pass\n',
+     ('探针:13a_sigchld_echild',),
+     ()),
     ('R72 常规文件打开去掉 O_NONBLOCK 与 fstat 导致 lstat 与 open 间替换为 FIFO 时阻塞',
      '    extra = getattr(os, "O_NONBLOCK", 0) | (getattr(os, "O_NOFOLLOW", 0) if nofollow else 0)\n    fd = os.open(path, flags | extra)\n    try:\n        if not stat.S_ISREG(os.fstat(fd).st_mode):\n            raise Fault("GIT", fault_obj, fault_msg)\n        return fd\n',
      '    extra = getattr(os, "O_NOFOLLOW", 0) if nofollow else 0\n    fd = os.open(path, flags | extra)\n    try:\n        return fd\n',
@@ -4549,13 +4707,13 @@ MUTANTS = [
      '                        except OSError:\n                            can_pkill = False\n                            if stat.S_ISREG(os.fstat(fd).st_mode):\n                                return total + os.write(fd, data[total:]), None\n                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
      ('探针:13g_both_refused',),
      ()),
-    ('R78 仅凭 O_NONBLOCK 标志跳过普通文件定时中断保护',
-     '        if fcntl.fcntl(fd, fcntl.F_GETFL) & getattr(os, "O_NONBLOCK", 0):\n            st_mode = os.fstat(fd).st_mode\n            # 仅对内核保证 O_NONBLOCK 写不阻塞的管道/FIFO 与套接字走免信号快路径；普通文件即使带 O_NONBLOCK 仍不保证非阻塞，继续走定时中断保护（内核不可中断 D 态不在单进程信号边界内）。\n            fd_nonblock = stat.S_ISFIFO(st_mode) or stat.S_ISSOCK(st_mode)\n',
-     '        fd_nonblock = bool(fcntl.fcntl(fd, fcntl.F_GETFL) & getattr(os, "O_NONBLOCK", 0))\n',
+    ('R78 对调用方共享 O_NONBLOCK 描述符走免信号快路径引入并发清标志阻塞窗口',
+     '    if private_nonblock:\n',
+     '    import fcntl as _m_fcntl\n    if private_nonblock or bool(_m_fcntl.fcntl(fd, _m_fcntl.F_GETFL) & getattr(os, "O_NONBLOCK", 0)):\n',
      ('探针:13g_both_refused',),
      ()),
     ('R77 CatFileStream 私有输入管道未设 O_NONBLOCK 导致禁用全部信号定时器时查询误超时',
-     '                # 私有输入管道设为 O_NONBLOCK：不触碰调用方共享标准流，且即使运行环境禁用全部信号定时器仍可限时写出。\n                try:\n                    import fcntl\n                    fl = fcntl.fcntl(in_fd, fcntl.F_GETFL)\n                    fcntl.fcntl(in_fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)\n                except (ImportError, OSError):\n                    pass\n',
+     '                # 私有输入管道设为 O_NONBLOCK：不触碰调用方共享标准流，且即使运行环境禁用全部信号定时器仍可限时写出。\n                try:\n                    import fcntl\n                    fl = fcntl.fcntl(in_fd, fcntl.F_GETFL)\n                    fcntl.fcntl(in_fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)\n                    in_nonblock = True\n                except (ImportError, OSError):\n                    pass\n',
      '                pass\n',
      ('探针:13g_both_refused',),
      ()),
