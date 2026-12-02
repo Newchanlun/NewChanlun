@@ -38,7 +38,7 @@ Python 控制器通过 `REVIEW_WORKER_ENV` 向宿主准入和监督进程透传 
 
 当前发现者仍为 `MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")`，分属 moonshot 与 anthropic。`kimi-k3.1-pro` 经同一个 CLIProxyLocal 走 OAuth 直连，CLIProxy 在国内 `kimi@api.kimi.com` 与国际 `kimi-ai@api.kimi.ai` 两个上游间切换，预检两者都认。
 
-POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不能沿用，旧组合的 STALE 也不能 `migrate-stale`，都须在新组合下重审。旧 run 里已退役 reviewer 留下的派发与 BLOCK 证据仍计入完结与否决判断：控制器按 run 目录里实有的 worker 读，不只读当前 `MODELS`。
+POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不能沿用，旧组合的 STALE 也不能 `migrate-stale`，都须在新组合下重审。旧 run 按其登记、裁决和磁盘上的派发槽位核对回执，不补入当前 `MODELS`；退役发现者与核实器留下的派发和 BLOCK 证据仍计入完结与否决判断。核实器模型名取自槽位的 `verifier-` 前缀之后，不取当前配置。
 
 巡检先读 `target.json`，按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只读该 run 的 `outcome.json`，再判定完成、续跑审查或补发结论。旧 head 或旧契约的裁决损坏不影响派审。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审；新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。
 
@@ -59,7 +59,7 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 - 合入前，重读 `MERGE_CHECKS` 中全部绑定检查（`deepagents/review`、`ci-ok`、`DevSkim`）和审查 App 的 `deepagents/review` 状态明细。三项均须为 `success`，且状态明细须与本地当前契约的 PASS 一致。即使分支保护不要求 `DevSkim`，它仍须通过。
 - 追平前，已绑定审查 App 时只调用一次 `review_status`。巡检用返回的同一条记录判断失败与旧契约豁免。失败的 check run 阻止追平；commit status 的 `failure` 或 `error` 只有能绑定旧契约登记时才可豁免。远端没有失败时，按本地登记和终态 journal 判断。
 
-巡检在计划阶段、持双锁后读远端之前、发出写请求之前都检查在途审查。除了控制器进程，还检查同 head 已登记槽位的独立监督进程，覆盖发现者、核实器和退役槽位。已完结且有终态回执的槽位，不因旧 PID 被复用而视为在途。发现仍在运行的监督时不写入；监督证据损坏时也不写入，且该 PR 在分配队首时让位。每次读取进程表限时 15 秒；双锁内读取失败记为 `evidence-insufficient`，停止本轮后续合入和追平，按失败关闭规则处理原生 auto-merge。
+巡检在计划阶段、持双锁后读远端之前、发出写请求之前都检查在途审查。先从进程表查同 head 已登记 run 下的独立监督，即使发现者、核实器或退役槽位的目录已丢失也能拦截，再检查磁盘派发记录。已派发却既无有效终态回执、也无绑定 PID，或监督证据损坏时，不合入、不追平，并让出队首。有有效回执（包括 `SupervisorNotStarted`）或确认绑定 PID 全部退出时，不因缺另一类证据而阻塞。已完结且有终态回执的槽位，不因旧 PID 被复用而视为在途。每次读取进程表限时 15 秒；双锁内读取失败记为 `evidence-insufficient`，停止本轮后续合入和追平，按失败关闭规则处理原生 auto-merge。
 
 即使还没有 `target.json`，巡检也按进程参数识别 `run-review`、`review-pr` 和 `migrate-stale`。巡检按空白切分 `ps` 展平的命令行，先定位审查模块和子命令。模块名可单独写在 `-m` 后，也可紧连写成 `-m<模块>`，或与其他 Python 短选项合写，如 `-um<模块>`。找到子命令后，巡检逐词提取 `--pr N` 和 `--pr=N` 的 ASCII 正整数候选，不把路径中的引号当作分隔符，不在 `--` 处截断，也不跳过看起来像其他选项的词。即使路径贡献了额外候选，也把所有候选 PR 视为在途。CLI 仍独立校验参数，包括 `--pr` 和 `--attempt`。并发上限按进程计数，一个进程只占一个名额。
 
@@ -81,11 +81,11 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 两位发现者并发审阅，区分 `重要`（本 PR 引入的实质缺陷）、`细节` 和 `原本就有`。没有重要发现则直接 `PASS`；有则合并去重，交给 `grok-4.7` 核实，至少一条成立才 `BLOCK`。裁决要求各工蜂的 `container_id`、`session_id` 分别存在且互不相同。容器 ID 比较忽略大小写；一个 ID 是另一个 ID 的前缀时，按同一容器处理。发现者或核实器违反独立性要求时，整轮记 `FAILED` 并发布 `error`。策略 `external-pr-v2-verified` 将模型与两份提示词纳入合同，发现者名单和 App 权限不变。
 
-只有未派核实器的双 PASS 才可沿用。来源的 `verifier` 须为 `null`，归一化后的 `graded_round.verified` 须为空对象。控制器先核对该 PR 的全部登记，包括仓库、PR 号、实际目录和登记时间。`policy_version` 和 `run_id` 须为非空字符串，`attempt` 须为正整数。`review_contract` 须为 `sha256:` 后跟 64 位小写十六进制字符；只有旧策略可以缺省或留空。登记损坏或错放时重新双审，不回退到更早的 PASS。
+只有未派核实器、也未派当前发现者组合之外槽位的双 PASS 才可沿用。来源的 `verifier` 须为 `null`，归一化后的 `graded_round.verified` 须为空对象。控制器先核对该 PR 的全部登记，包括仓库、PR 号、实际目录和登记时间。`policy_version` 和 `run_id` 须为非空字符串，`attempt` 须为正整数。`review_contract` 须为 `sha256:` 后跟 64 位小写十六进制字符；只有旧策略可以缺省或留空。登记损坏或错放时重新双审，不回退到更早的 PASS。
 
 登记有效后，控制器按 head 与补丁身份筛选。每份历史登记的补丁身份都用冻结的 merge-base SHA 和 head SHA 重算，只有证实是不同补丁才跳过。已登记的 `patch_id` 与重算值不同或无法重算时，直接退回双审。未登记 `patch_id` 的旧 run 若无法重算，按同补丁核对。
 
-`outcome.json` 的 `run_id` 和 `target` 须与来源目录的 `target.json` 一致。控制器从该目录重算双 PASS，复核容器和 session 的独立性，并核对原始证据与 `worker_digests` 一致。部署准入读取同一 run 目录中绑定冻结目标和模型槽位的回执，核对镜像和隔离合同。
+`outcome.json` 的 `run_id` 和 `target` 须与实际 run 目录的 `target.json` 一致。比较时按冻结目标的默认值解释历史记录省略的 `review_contract`、`patch_id` 与 `reuse_planned`，不接受额外字段或值不符。控制器从来源目录重算双 PASS，复核容器和 session 的独立性，并核对原始证据与 `worker_digests` 一致。部署准入读取同一 run 目录中绑定冻结目标和模型槽位的回执，核对镜像和隔离合同。
 
 和两位 `MODELS` 发现者使用同一口径：控制器按 `domain.MODEL_FAMILY` 静态校验配置中请求派发的 `grok-4.7` 与两位发现者异家族。`external-review-worker.mts` 回执不记录代理的实际路由，当前 `review_preflight.py` 只探测两位发现者，尚未覆盖核实器。CLIProxyLocal 的上游路由映射属宿主受信边界，由部署负责人在启用前核实。核实器自动路由预检与代理封签回执留待后续切片（见 [#2280](https://github.com/Newchanlun/NewChanlun/pull/2280)）。
 
@@ -103,9 +103,9 @@ FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍
 
 终态 journal 缺失时，`StatusPublisher` 仍查冻结 head 上的 `deepagents/review` 状态。认领时先按状态名、冻结 head 和本 App 的 Bot 账号筛选，再取最新一条。同名状态由其他 App 或普通用户发布时，不会遮蔽本 App 的终态。执行器恢复交付时则用 `latest_status()` 查询全来源的最新同名状态，读到 `failure` 即停止交付。认领终态还须核对本 run 及冻结 base 和 head。
 
-远端状态和描述匹配、且 ID 为正整数时，控制器可只读认领终态，即使 `outcome.json` 没有 `publication`。有 `done` journal 时，远端 ID、SHA、状态和描述须与 journal 的 `result` 一致；缺少 `result` 或同描述但 ID 不同时，转人工对账。已有 `publication` 时也要核对这四项，包括 journal 缺失时。核对在 journal 从 `pending` 更新为 `done` 前完成。终态失配或读不到对应终态时，保留原 journal 和 `outcome.json`，不重发。
+远端状态和描述匹配、且 ID 为正整数时，控制器可只读认领终态，即使 `outcome.json` 没有 `publication`。有 `done` journal 时，远端 ID、SHA、状态和描述须与 journal 的 `result` 一致；缺少 `result` 或同描述但 ID 不同时，转人工对账。已有 `publication` 时也要核对这四项，包括 journal 缺失时；`publication: null`、其他非对象值或无效的 `reused_from` 都须人工对账，不能按缺失处理并重验。核对在 journal 从 `pending` 更新为 `done` 前完成。终态失配或读不到对应终态时，保留原 journal 和 `outcome.json`，不重发。
 
-发布状态前，控制器持同 head 的状态锁探查远端。即使本地只有 `target.json`，远端已有本 run 的终态也不写回 `pending`、不接管发布权、不派工。续发、`STALE` 恢复、跨部署迁移和直接发布都拒绝认领或覆盖与本地 `reconciled_not_applied` 冲突的终态，保留对账记录并等人工处理。
+发布状态前，控制器持同 head 的状态锁探查远端。即使本地只有 `target.json`，远端已有本 run 的终态也不写回 `pending`、不接管发布权、不派工。远端状态已绑定本 run 但缺少有效正整数 ID 时，停止写入、保留原 journal，等待人工对账。续发、`STALE` 恢复、跨部署迁移和直接发布都拒绝认领或覆盖与本地 `reconciled_not_applied` 冲突的终态，保留对账记录并等人工处理。
 
 只对未发送或已对账确认未生效的终态重验工蜂证据。续发、`STALE` 恢复和跨部署迁移先确认已派发工蜂的监督都已退出。控制器同时查磁盘和 `outcome.json` 记录的工蜂槽位：已派发槽位整目录丢失时，缺少回执和绑定 PID，保留原裁决并转人工对账。监督仍存活、进程表不可读或派发身份冲突时也不补发。
 

@@ -2995,8 +2995,10 @@ def test_unpublished_reuse_rejects_changed_decision(lane, env, monkeypatch, fiel
     review._save(path, saved)
     sent, launches = list(lane.gateway.sent), _launches(lane)
 
-    if key in ("run_id", "target"):
-        with pytest.raises(EffectPending, match="outcome 与当前 run 不符"):
+    pending_reason = {"run_id": "outcome 与当前 run 不符", "target.head_sha": "outcome 与当前 run 不符",
+                      "reused_from": "outcome.reused_from 来源无效"}.get(field)
+    if pending_reason is not None:
+        with pytest.raises(EffectPending, match=pending_reason):
             lane.review_pr(1810)
         assert review._read(path) == saved and not list(folder.glob("outcome.reuse-invalidated-*.json"))
     else:

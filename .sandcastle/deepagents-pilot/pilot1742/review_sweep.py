@@ -760,6 +760,10 @@ class Sweep:
         blocked = False
         live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
         for folder, target in entries:
+            # 进程表上的本 run 监督仍在运行，槽位即使已丢失也不能写。
+            folder_prefix = f" --output-dir {folder}/"
+            if any(not state.startswith("Z") and folder_prefix in f" {command}" for _, _, state, command in rows):
+                return "live"
             try:
                 if any(path.is_symlink() for path in folder.iterdir() if path.name != "effects"):
                     blocked = True
@@ -780,13 +784,13 @@ class Sweep:
                     blocked = True
             for slot in slots:
                 worker = folder / slot
+                if supervisor_alive(worker, rows):
+                    return "live"
                 if worker.is_symlink():
                     blocked = True
                     continue
                 if not _external_review._worker_dispatched(worker):
                     continue
-                if supervisor_alive(worker, rows):
-                    return "live"
                 pids, _ = _external_review._recorded_supervisor_pids(
                     worker, target, _read_worker_record(worker / "launch.json"),
                 )
@@ -794,6 +798,9 @@ class Sweep:
                     blocked = True
                     continue
                 record = _external_review._read_terminal_receipt(worker, target, rows=rows)
+                if not pids and record is None:
+                    blocked = True
+                    continue
                 observed_exit = (record is not None and record.get("status") == "failed"
                                  and record.get("failure_reason") == "SupervisorExitedWithoutReceipt")
                 # 已结案且回执完整时，旧 PID 单独出现不等于监督仍在运行。

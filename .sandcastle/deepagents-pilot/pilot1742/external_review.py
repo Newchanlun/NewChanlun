@@ -73,6 +73,7 @@ REVIEW_WORKER_ENV = (*DOCKER_ENV, "SANDCASTLE_MAIN_MODEL", "SANDCASTLE_CONFIG_FI
 # 两位发现者须属不同家族。
 MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
 VERIFIER_MODEL = "grok-4.7"
+_VERIFIER_SLOT_PREFIX = "verifier-"
 POLICY = "external-pr-v2-verified"
 _EVIDENCE_FILES = ("launch.json", "receipt.json", "events.jsonl", "session.jsonl")
 _DISPATCH_MARKERS = (
@@ -115,12 +116,14 @@ REVIEW_CONTRACT = "sha256:" + hashlib.sha256(
 ReviewRole = Literal["finder", "verifier"]
 
 
-def _verifier_slot() -> str:
-    return f"verifier-{VERIFIER_MODEL}"
+def _verifier_slot(model: str | None = None) -> str:
+    return _VERIFIER_SLOT_PREFIX + (VERIFIER_MODEL if model is None else model)
 
 
 def _slot_model(slot: str) -> str:
-    return VERIFIER_MODEL if slot == _verifier_slot() else slot
+    if slot.startswith(_VERIFIER_SLOT_PREFIX) and len(slot) > len(_VERIFIER_SLOT_PREFIX):
+        return slot[len(_VERIFIER_SLOT_PREFIX):]
+    return slot
 
 
 def _worker_dispatched(worker: Path) -> bool:
@@ -186,6 +189,15 @@ class ReviewOutcome:
     evidence_digests: tuple[tuple[str, str], ...] = ()
 
 
+def _target_from_record(raw: Any) -> ReviewTarget | None:
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return ReviewTarget(**raw)
+    except TypeError:
+        return None
+
+
 def _graded_contract(target: ReviewTarget) -> bool:
     return target.policy_version == POLICY and target.review_contract == REVIEW_CONTRACT
 
@@ -220,9 +232,10 @@ def _expected_dispatched_slots(saved: dict) -> set[str]:
                      and (model := _valid_id(row.get("model"))) is not None)
     verifier = saved.get("verifier")
     if isinstance(verifier, dict) and dispatched(verifier) and (model := _valid_id(verifier.get("model"))) is not None:
-        slots.add(f"verifier-{model}")
-    if "reused_from" not in saved and (saved.get("verdict") in ("PASS", "BLOCK")
-                                      or saved.get("stale_from_verdict") in ("PASS", "BLOCK")):
+        slots.add(_verifier_slot(model))
+    target = _target_from_record(saved.get("target"))
+    if (target is not None and _graded_contract(target) and "reused_from" not in saved
+            and (saved.get("verdict") in ("PASS", "BLOCK") or saved.get("stale_from_verdict") in ("PASS", "BLOCK"))):
         slots.update(MODELS)
     return slots
 
@@ -483,9 +496,10 @@ def _read_worker_record(path: Path) -> dict | None:
 
 
 def _matches_registered_outcome(folder: Path, target: ReviewTarget, outcome: dict) -> bool:
-    registered = asdict(target)
-    return (outcome.get("run_id") == target.run_id and outcome.get("target") == registered
-            and _read(folder / "target.json") == registered and _read(folder / "outcome.json") == outcome)
+    return (isinstance(outcome, dict) and outcome.get("run_id") == target.run_id and _valid_target_contract(target)
+            and _target_from_record(outcome.get("target")) == target and folder == folder.parent / target.key
+            and _target_from_record(_read(folder / "target.json")) == target
+            and _read(folder / "outcome.json") == outcome)
 
 
 def _valid_id(value: Any) -> str | None:
@@ -1054,9 +1068,8 @@ class StatusPublisher:
         latest = self._latest_app_status()
         if latest is None:
             return None, None
-        latest_id, latest_state, description = latest.get("id"), latest.get("state"), latest.get("description")
-        if (type(latest_id) is not int or latest_id <= 0
-                or not isinstance(latest_state, str) or not isinstance(description, str)):
+        latest_state, description = latest.get("state"), latest.get("description")
+        if not isinstance(latest_state, str) or not isinstance(description, str):
             return None, None
         exact = state is not None and latest_state == state and description == self._description(state, reused_from)
         prefix = _status_binding(self.target)
@@ -1064,6 +1077,9 @@ class StatusPublisher:
             description == prefix or description.startswith(prefix + " "))
         if not (exact or terminal):
             return None, None
+        latest_id = latest.get("id")
+        if type(latest_id) is not int or latest_id <= 0:
+            raise EffectPending("远端本 run 状态缺少有效正整数 ID，无法认领，须人工对账")
         result = {"id": latest_id, "sha": sha, "state": latest_state, "description": description}
         return result if exact else None, result if terminal else None
 
@@ -1085,12 +1101,8 @@ class StatusPublisher:
             raise EffectPending("远端本 run 终态已生效，与本地未生效对账记录冲突，须人工对账")
 
     def _check_outcome_identity(self, saved: dict) -> None:
-        raw = saved.get("target")
-        try:
-            if saved.get("run_id") == self.target.run_id and isinstance(raw, dict) and ReviewTarget(**raw) == self.target:
-                return
-        except TypeError:
-            pass
+        if saved.get("run_id") == self.target.run_id and _target_from_record(saved.get("target")) == self.target:
+            return
         raise EffectPending("outcome 与当前 run 不符，须人工对账，不发送新终态")
 
     @staticmethod
@@ -1125,13 +1137,20 @@ class StatusPublisher:
     def claim_terminal(self, saved: dict) -> dict | None:
         """认领可能已经发送的终态；有发送证据但无法认领时，停止并等人工对账。"""
         self._check_outcome_identity(saved)
+        has_publication = "publication" in saved
+        publication = saved.get("publication")
+        if has_publication and not isinstance(publication, dict):
+            raise EffectPending("outcome.publication 格式无效，须人工对账，不发送新终态")
+        reused_from = None
+        if "reused_from" in saved:
+            reuse = saved["reused_from"]
+            reused_from = _valid_id(reuse.get("run_id")) if isinstance(reuse, dict) else None
+            if reused_from is None:
+                raise EffectPending("outcome.reused_from 来源无效，须人工对账，不发送新终态")
         sent = _sent_terminal_states(self.folder)
         if len(sent) > 1:
             raise EffectPending(f"存在多个已发送终态 journal（{', '.join(sent)}），须人工对账，不发送新终态")
-        publication = saved.get("publication")
-        reuse = saved.get("reused_from")
-        reused_from = reuse.get("run_id") if isinstance(reuse, dict) else None
-        if not sent and publication is None:
+        if not sent and not has_publication:
             remote = self.probe_run_terminal()
             if remote is not None:
                 self._check_reconciled_conflict(remote["state"])
@@ -1574,7 +1593,7 @@ class ExternalReview:
                     or old_target.review_contract != target.review_contract
                     or old_target.patch_id != target.patch_id):
                 return None
-            if _worker_dispatched(old_folder / _verifier_slot()):
+            if any(slot not in MODELS for slot in self._dispatched_slots(old_folder)):
                 return None
             verified = self._reverify_graded(old_target, old_folder, saved)
             if verified is None or verified[:2] != ("PASS", "success"):

@@ -5,7 +5,7 @@ import shlex
 import subprocess
 import sys
 import uuid
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -2195,7 +2195,7 @@ def test_pending_terminal_claim_requires_positive_remote_id(lane, bad_id):
               "creator": {"login": lane.gateway.bot, "type": "Bot"}, **bad_id}
     lane.gateway.rows.insert(0, remote)
 
-    with pytest.raises(EffectPending, match="结果不明"):
+    with pytest.raises(EffectPending, match="正整数 ID"):
         publisher.claim_terminal(saved)
     assert module._read(journal) == pending and not lane.gateway.sent
     assert module._read(folder / "outcome.json") == saved
@@ -2206,6 +2206,91 @@ def test_pending_terminal_claim_requires_positive_remote_id(lane, bad_id):
     record = module._read(journal)
     assert record["state"] == "done" and record["result"] == result and record["recovered"] is True
     assert not lane.gateway.sent
+
+
+@pytest.mark.parametrize("entry", ["缺终态 journal", "仅登记", "只读认领"])
+def test_bound_terminal_with_invalid_id_cannot_be_treated_as_missing(lane, entry):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "outcome.json"
+    saved = {"run_id": target.run_id, "target": asdict(target), "verdict": "BLOCK", "state": "failure"}
+    if entry != "仅登记":
+        module._save(path, saved)
+    publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    description = module._status_description(target, "failure")
+    remote = {"sha": target.head_sha, "context": CONTEXT, "state": "failure", "description": description,
+              "creator": {"login": lane.gateway.bot, "type": "Bot"}, "id": None}
+    lane.gateway.rows.append(remote)
+    def claim():
+        if entry == "只读认领":
+            return publisher.claim_terminal(saved)
+        return publisher.publish("pending" if entry == "仅登记" else "failure")
+
+    before = path.read_bytes() if path.exists() else None
+    with pytest.raises(EffectPending, match="正整数 ID"):
+        claim()
+    assert lane.gateway.sent == [] and lane.gateway.rows == [remote]
+    assert not (folder / "effects").exists()
+    assert (path.read_bytes() if path.exists() else None) == before
+    with module.head_status(lane.state_root / "status-locks", target.repository_id, target.head_sha) as ownership:
+        assert ownership.owner() is None
+
+    remote["id"] = 123
+    if entry == "仅登记":
+        with pytest.raises(EffectPending, match="不能写回 pending"):
+            claim()
+        assert publisher.probe_run_terminal()["id"] == 123
+    else:
+        assert claim()["id"] == 123
+    assert lane.gateway.sent == []
+
+
+def test_invalid_id_on_another_run_does_not_prevent_pending(lane):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    lane.gateway.rows.append({"sha": target.head_sha, "context": CONTEXT, "state": "failure",
+                              "description": "run=另一轮 b=old h=old failure",
+                              "creator": {"login": lane.gateway.bot, "type": "Bot"}, "id": None})
+    assert publisher.publish("pending")["state"] == "pending"
+    assert lane.gateway.sent == ["pending"]
+
+
+@pytest.mark.parametrize("damage", [
+    {"publication": None}, {"publication": {}}, {"publication": []},
+    {"reused_from": None}, {"reused_from": {}}, {"reused_from": {"run_id": ""}},
+], ids=["空发布", "空发布对象", "非对象发布", "空沿用", "空沿用对象", "空来源ID"])
+@pytest.mark.parametrize("sent", [False, True], ids=["无终态记录", "已发送"])
+@pytest.mark.parametrize("stale", [False, True], ids=["续跑", "恢复STALE"])
+def test_damaged_publication_or_reuse_cannot_trigger_reverification(lane, monkeypatch, damage, sent, stale):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    saved = {"run_id": target.run_id, "target": asdict(target), "verdict": "PASS", "state": "success", **damage}
+    if stale:
+        saved.update(verdict="STALE", stale_from_verdict="PASS")
+    outcome_path = folder / "outcome.json"
+    module._save(outcome_path, saved)
+    journal = folder / "effects" / "status-success.json"
+    if sent:
+        lane.gateway.rows.append({"id": 123, "sha": target.head_sha, "context": CONTEXT, "state": "success",
+                                  "description": module._status_description(target, "success"),
+                                  "creator": {"login": lane.gateway.bot, "type": "Bot"}})
+        module._save(journal, {"state": "done", "result": publisher.probe_published("success")})
+    before = journal.read_bytes() if sent else None
+
+    def unexpected_reverify(*args):
+        pytest.fail("发布或沿用记录无效时不能重验工蜂")
+
+    monkeypatch.setattr(lane, "_reverify_graded", unexpected_reverify)
+    field = next(iter(damage))
+    with pytest.raises(EffectPending, match=field):
+        publisher.claim_terminal(saved)
+    with pytest.raises(EffectPending, match=field):
+        lane.review_pr(1810)
+    assert module._read(outcome_path) == saved and lane.gateway.sent == []
+    assert (journal.read_bytes() if journal.exists() else None) == before
+    assert not list(folder.glob("outcome.*.json"))
 
 
 def test_unbound_terminal_receipt_uses_supplied_process_snapshot(lane, monkeypatch):
@@ -2729,6 +2814,77 @@ def test_pass_under_legacy_contract_is_not_reused_after_switch(lane, env, monkey
     assert "reused_from" not in result and [r["model"] for r in result["reviews"]] == list(MODELS)
     assert result["target"]["policy_version"] == "external-pr-v2-verified"
     assert sorted((lane.state_root / "runs" / "launches").read_text().splitlines()[2:]) == sorted(MODELS)
+
+
+def test_completed_old_finders_do_not_veto_reusing_new_pair(lane, env, monkeypatch):
+    current = (module.MODELS, module.POLICY)
+    old_models = ("legacy-a", "legacy-b")
+    with monkeypatch.context() as old:
+        _use_contract(old, old_models, current[1])
+        historical = lane.review_pr(1810)
+    assert historical["verdict"] == "PASS"
+    assert set(historical["dispatched_slots"]) == set(old_models)
+    assert module._expected_dispatched_slots(historical) == set(old_models)
+    assert lane._settled({"target": historical["target"], "outcome": historical})
+
+    _advance_main(lane, env)
+    first_current = lane.review_pr(1810)
+    assert first_current["verdict"] == "PASS"
+    assert "reused_from" not in first_current and [r["model"] for r in first_current["reviews"]] == list(MODELS)
+    _advance_main(lane, env)
+    reused = lane.review_pr(1810)
+    assert reused["reused_from"]["run_id"] == first_current["run_id"]
+    assert _launches(lane) == len(old_models) + len(MODELS)
+
+    target = ReviewTarget(**first_current["target"])
+    folder = lane.state_root / "runs" / target.key
+    unlisted = {**first_current, "reviews": [], "worker_digests": {}, "dispatched_slots": []}
+    (folder / MODELS[0] / "receipt.json").unlink()
+    assert module._expected_dispatched_slots(unlisted) == set(MODELS)
+    assert not lane._settled({"target": first_current["target"], "outcome": unlisted}, folder=folder)
+
+
+@pytest.mark.parametrize("side", ["登记", "裁决"])
+@pytest.mark.parametrize("mutation", [{}, {"未知字段": "值"}, {"patch_id": "错误补丁"}],
+                         ids=["省略默认值", "未知字段", "不同字段值"])
+def test_registered_outcome_normalizes_only_known_default_fields(lane, monkeypatch, side, mutation):
+    with monkeypatch.context() as old:
+        old.setattr(module, "POLICY", LEGACY_POLICY)
+        target = lane.target(1810, 1)
+    target = replace(target, review_contract="", patch_id="", reuse_planned=False)
+    folder = lane.state_root / "runs" / target.key
+    raw = asdict(target)
+    for field in ("review_contract", "patch_id", "reuse_planned"):
+        del raw[field]
+    raw.update(mutation)
+    disk_target = raw if side == "登记" else asdict(target)
+    outcome = {"run_id": target.run_id, "target": raw if side == "裁决" else asdict(target)}
+    module._save(folder / "target.json", disk_target)
+    module._save(folder / "outcome.json", outcome)
+    assert module._matches_registered_outcome(folder, target, outcome) is (not mutation)
+
+
+@pytest.mark.parametrize("slot", ["verifier-grok-4.7", "retired-finder"])
+def test_extra_dispatched_slot_prevents_reusing_two_passes(lane, env, monkeypatch, slot):
+    monkeypatch.setattr(module, "VERIFIER_MODEL", "grok-next")
+    monkeypatch.setattr(module, "REVIEW_CONTRACT", _contract(module.POLICY, module.MODELS))
+    assert module._verifier_slot() == "verifier-grok-next"
+    first = lane.review_pr(1810)
+    target = ReviewTarget(**first["target"])
+    worker = lane.state_root / "runs" / target.key / slot
+    model = "grok-4.7" if slot.startswith("verifier-") else slot
+    launch = {**{field: getattr(target, field) for field in module._TARGET_RECEIPT_FIELDS},
+              "launch_id": "历史派发", "model": model}
+    module._save(worker / "launch.json", launch)
+    module._save(worker / "supervisor.json", {**launch, "process_pid": 4200})
+    receipt = {**launch, "status": "completed"}
+    module._save(worker / "receipt.json", receipt)
+    assert module._recorded_supervisor_pids(worker, target, launch)[0] == (4200,)
+    assert module._read_terminal_receipt(worker, target, rows=[]) == receipt
+    _advance_main(lane, env)
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS" and "reused_from" not in result
+    assert _launches(lane) == 2 * len(MODELS)
 
 
 @pytest.mark.parametrize("recorded_contract", [True, False])

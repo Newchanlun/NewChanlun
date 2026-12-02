@@ -614,13 +614,15 @@ def _detached_supervisor(lane, target, slot, *, pid_only):
     return worker, launch, (4200, 4200, "S", command)
 
 
-@pytest.mark.parametrize(("slot", "pid_only"), [
-    (review._verifier_slot(), False), (review._verifier_slot(), True),
-    (MODELS[0], False), (MODELS[0], True), ("retired-reviewer", True),
+@pytest.mark.parametrize(("slot", "evidence"), [
+    (review._verifier_slot(), "命令行"), (review._verifier_slot(), "绑定PID"),
+    (MODELS[0], "命令行"), (MODELS[0], "绑定PID"), ("retired-reviewer", "绑定PID"),
+    (review._verifier_slot(), "槽位丢失"), (MODELS[0], "槽位丢失"), ("retired-reviewer", "槽位丢失"),
+    ("verifier-retired", "槽位丢失"), (MODELS[0], "仅派发登记"),
 ])
 @pytest.mark.parametrize("stage", ["计划", "远端读取前", "写请求前"])
 @pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
-def test_detached_supervisor_blocks_plan_and_locked_write(lane, monkeypatch, slot, pid_only, stage, behind):
+def test_detached_supervisor_blocks_plan_and_locked_write(lane, monkeypatch, slot, evidence, stage, behind):
     sweep, host, github = make(lane, run=False, auto_merge=True)
     pr = lane.gateway.pr
     number, head = pr["number"], pr["head"]["sha"]
@@ -628,32 +630,44 @@ def test_detached_supervisor_blocks_plan_and_locked_write(lane, monkeypatch, slo
     green(github, head)
     if behind:
         github.states[number] = {"mergeable_state": "behind"}
-    _, _, row = _detached_supervisor(lane, target, slot, pid_only=pid_only)
     plan_one, read_status = sweep._plan_one, github.review_status
     reads = []
+
+    def activate():
+        if evidence == "槽位丢失":
+            worker = lane.state_root / "runs" / target.key / slot
+            assert not worker.exists()
+            host.rows.append((4200, 4200, "S", f"node supervisor --output-dir {worker}"))
+        else:
+            _, _, row = _detached_supervisor(lane, target, slot, pid_only=evidence == "绑定PID")
+            if evidence != "仅派发登记":
+                host.rows.append(row)
 
     def plan(*args, **kwargs):
         result = plan_one(*args, **kwargs)
         if stage == "远端读取前":
-            host.rows.append(row)
+            activate()
         return result
 
     def status(sha, app_id):
         reads.append(sha)
         if stage == "写请求前" and len(reads) == (1 if behind else 2):
             _assert_review_write_locks_held(lane, number, head)
-            host.rows.append(row)
+            activate()
         return read_status(sha, app_id)
 
     if stage == "计划":
-        host.rows.append(row)
+        activate()
     monkeypatch.setattr(sweep, "_plan_one", plan)
     monkeypatch.setattr(github, "review_status", status)
     actions = sweep.merge_actions([pr], {number: github.pr(number)})
     assert acts(actions, number) == ["behind-waiting" if behind else "waiting"] and not github.calls
+    assert sweep._supervisor_activity(number, head, host.rows) == ("blocked" if evidence == "仅派发登记" else "live")
     assert len(reads) == (int(not behind and stage != "计划") + int(stage == "写请求前"))
     if stage == "计划":
-        if behind:
+        if evidence == "仅派发登记":
+            assert actions[0]["queue_head"] is False
+        elif behind:
             assert actions[0]["reviewing"] is True
         else:
             assert actions[0]["review_contract"] == "审查仍在进行"
@@ -689,6 +703,67 @@ def test_interrupted_run_with_dead_supervisor_can_catch_up(lane, exited):
     github.states[number] = {"mergeable_state": "behind"}
     assert acts(sweep.merge_actions([pr], {number: github.pr(number)})) == ["update-branch"]
     assert github.calls == [("update", number, head)]
+
+
+def test_confirmed_supervisor_not_started_allows_catch_up(lane):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    target = lane.target(1810, 1)
+    worker, launch, _ = _detached_supervisor(lane, target, MODELS[0], pid_only=False)
+    review._save(worker / "receipt.json", {**launch, "status": "failed", "failure_reason": "SupervisorNotStarted"})
+    number, head = target.pr_number, target.head_sha
+    github.states[number] = {"mergeable_state": "behind"}
+    assert sweep._supervisor_activity(number, head, host.rows) == "none"
+    assert acts(sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)})) == ["update-branch"]
+    assert github.calls == [("update", number, head)]
+
+
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+def test_retired_verifier_and_early_registration_survive_model_switch(lane, monkeypatch, behind):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    number = lane.gateway.pr["number"]
+    with monkeypatch.context() as old:
+        old.setattr(review, "POLICY", "external-pr-v1")
+        old_target = lane.target(number, 1)
+    folder = lane.state_root / "runs" / old_target.key
+    old_target = replace(old_target, review_contract="", patch_id="", reuse_planned=False)
+    raw = asdict(old_target)
+    for field in ("review_contract", "patch_id", "reuse_planned"):
+        del raw[field]
+    review._save(folder / "target.json", raw)
+    head = old_target.head_sha
+    publication = {"id": 1000, "sha": head, "state": "failure",
+                   "description": review._status_description(old_target, "failure")}
+    review._save(folder / "outcome.json", {"run_id": old_target.run_id, "target": raw,
+                                          "verdict": "BLOCK", "state": "failure", "publication": publication})
+    monkeypatch.setattr(review, "VERIFIER_MODEL", "grok-next")
+    monkeypatch.setattr(review, "REVIEW_CONTRACT", _external_review._contract(review.POLICY, review.MODELS))
+    worker = folder / "verifier-grok-4.7"
+    launch = {**{key: getattr(old_target, key) for key in review._TARGET_RECEIPT_FIELDS},
+              "launch_id": "旧核实器派发", "model": "grok-4.7"}
+    review._save(worker / "launch.json", launch)
+    review._save(worker / "supervisor.json", {**launch, "process_pid": 4200})
+    review._save(worker / "receipt.json", {**launch, "status": "completed"})
+
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
+        github.checks_by_head[head] = {review.CONTEXT: "failure"}
+        github.review_statuses[head] = publication
+    else:
+        current = lane.review_pr(number, 2)
+        assert current["verdict"] == "PASS" and current["publication"]["state"] == "success"
+        green(github, head)
+
+    host.rows.append((4200, 4200, "S", f"node supervisor --output-dir {worker}"))
+    assert sweep._supervisor_activity(number, head, host.rows) == "live"
+    assert acts(sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)})) == [
+        "behind-waiting" if behind else "waiting"]
+    assert not github.calls
+
+    host.rows.clear()
+    assert sweep._supervisor_activity(number, head, host.rows) == "none"
+    assert acts(sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)})) == [
+        "update-branch" if behind else "merged"]
+    assert github.calls == [("update" if behind else "merge", number, head)]
 
 
 def test_finalized_pass_with_receipt_ignores_reused_pid(lane):
