@@ -145,6 +145,7 @@ class CancelledBySignal(BaseException):
 
 _WRITE_ALARM_REPEAT_SEC = 0.02
 _LIBC_WRITE = False
+_LIBC_CLOSE_RANGE = False
 
 
 def _get_libc_write():
@@ -160,6 +161,21 @@ def _get_libc_write():
         except (AttributeError, ImportError, OSError):
             _LIBC_WRITE = None
     return _LIBC_WRITE
+
+
+def _get_libc_close_range():
+    """惰性解析带线程局部 errno 的 libc close_range(2)，供 /proc/self/fd 与 /dev/fd 不可用时在内核直接关闭全部高号描述符。"""
+    global _LIBC_CLOSE_RANGE
+    if _LIBC_CLOSE_RANGE is False:
+        try:
+            import ctypes
+            fn = ctypes.CDLL(None, use_errno=True).close_range
+            fn.argtypes = (ctypes.c_uint, ctypes.c_uint, ctypes.c_int)
+            fn.restype = ctypes.c_int
+            _LIBC_CLOSE_RANGE = fn
+        except (AttributeError, ImportError, OSError):
+            _LIBC_CLOSE_RANGE = None
+    return _LIBC_CLOSE_RANGE
 
 
 def _raise_cancel(signum, _frame):
@@ -304,18 +320,34 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                     import threading
                     main_tid = threading.get_ident()
                     if not pkill_verified:
-                        # 先实测一次 pthread_kill(SIGALRM)，确认运行环境允许该系统调用后再进入阻塞写。
+                        # 先从独立工作线程实测一次跨线程 pthread_kill(main_tid, SIGALRM)，确认运行环境既允许建线程又允许跨线程发信号后再进入阻塞写。
+                        probe_ok = [False]
+
+                        def _probe_pkill(_tid=main_tid):
+                            try:
+                                signal.pthread_kill(_tid, alrm)
+                                probe_ok[0] = True
+                            except Exception:
+                                pass
+
+                        pt = threading.Thread(target=_probe_pkill, daemon=True)
                         try:
-                            signal.pthread_kill(main_tid, alrm)
-                            time.monotonic()
-                            pkill_verified = True
-                        except OSError:
+                            pt.start()
+                        except RuntimeError:
                             can_pkill = False
                             result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
                             break
+                        pt.join()
+                        time.monotonic()
+                        if not probe_ok[0]:
+                            can_pkill = False
+                            result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                            break
+                        pkill_verified = True
                     stop_ev = threading.Event()
+                    wd_wait = max(0.001, min(lims) - time.monotonic())
 
-                    def _watch(_tid=main_tid, _ev=stop_ev, _wait=max(0.001, rem)):
+                    def _watch(_tid=main_tid, _ev=stop_ev, _wait=wd_wait):
                         if not _ev.wait(_wait):
                             while not _ev.is_set():
                                 try:
@@ -747,7 +779,7 @@ def _lift_pipe_fd(fd):
 
 
 def _close_nonstd_fds(keep_fd):
-    """仅关闭 >= 3 且非 keep_fd 的实际打开描述符；优先遍历 /proc/self/fd（不依赖 close_range 系统调用），不可用时按 RLIMIT_NOFILE 软上限收口，绝不遍历到 2^31。"""
+    """仅关闭 >= 3 且非 keep_fd 的实际打开描述符；优先遍历 /proc/self/fd 与 /dev/fd，不可用时改用内核 close_range(2) 覆盖至 UINT_MAX，二者皆不可用时闭环失败。"""
     names = None
     for fd_dir in ("/proc/self/fd", "/dev/fd"):
         try:
@@ -767,18 +799,21 @@ def _close_nonstd_fds(keep_fd):
                 except OSError:
                     pass
         return
-    max_fd = 4096
-    try:
-        import resource
-        soft, _ = resource.getrlimit(resource.RLIMIT_NOFILE)
-        if soft > 0 and soft != resource.RLIM_INFINITY:
-            max_fd = min(soft, 131072)
-    except Exception:
-        pass
+    fn = _get_libc_close_range()
+    if fn is None:
+        raise OSError(errno.ENOSYS, "无法枚举 /proc/self/fd 且运行环境缺少 close_range，拒绝继续启动子进程")
+    import ctypes
     if keep_fd > 3:
-        os.closerange(3, keep_fd)
-    if keep_fd + 1 < max_fd:
-        os.closerange(keep_fd + 1, max_fd)
+        ctypes.set_errno(0)
+        if fn(3, keep_fd - 1, 0) != 0:
+            err = ctypes.get_errno() or errno.ENOSYS
+            raise OSError(err, "无法枚举 /proc/self/fd 且 close_range 失败：%s" % os.strerror(err))
+    start_hi = max(3, keep_fd + 1)
+    if start_hi <= 0xFFFFFFFF:
+        ctypes.set_errno(0)
+        if fn(start_hi, 0xFFFFFFFF, 0) != 0:
+            err = ctypes.get_errno() or errno.ENOSYS
+            raise OSError(err, "无法枚举 /proc/self/fd 且 close_range 失败：%s" % os.strerror(err))
 
 
 def spawn_process(argv, *, stderr=subprocess.PIPE, deadline=None):
@@ -801,6 +836,8 @@ def spawn_process(argv, *, stderr=subprocess.PIPE, deadline=None):
         raise Fault("GIT", b"sigmask", "运行环境缺少 pthread_sigmask，拒绝启动 Git 子进程")
     if deadline is not None and deadline - time.monotonic() <= 0:
         raise subprocess.TimeoutExpired(argv, GIT_TIMEOUT_SEC)
+    # 在 fork 前预热 libc close_range 与 ctypes，避免子进程缺少 /proc/self/fd 时在 fork 后加载动态库。
+    _get_libc_close_range()
     argv_bytes = [os.fsencode(a) for a in argv]
     exe = argv_bytes[0]
     exec_paths = (exe,) if b"/" in exe else tuple(os.path.join(os.fsencode(d), exe) for d in os.get_exec_path(GIT_ENV))
@@ -2054,12 +2091,20 @@ def format_record(kind, code, obj, msg, *, leading_lf=False):
     return prefix + b"".join(parts) + suffix
 
 
-def emit(fd, kind, code, obj, msg, *, idle_timeout=None, leading_lf=False):
+def emit(fd, kind, code, obj, msg, *, idle_timeout=None, leading_lf=False, commit_on_full_write=False):
     """构造完整单行记录（<= PIPE_BUF）并按无进展等待上限一次性原子写出；写不出或超时返回精确 OSError。"""
     if fd is None:
         return OSError(errno.EBADF, os.strerror(errno.EBADF))
     record = format_record(kind, code, obj, msg, leading_lf=leading_lf)
     if idle_timeout is not None:
+        if commit_on_full_write:
+            try:
+                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout)
+            except Exception as e:
+                return OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))
+            if written == len(record):
+                return None
+            return err or OSError(errno.EIO, os.strerror(errno.EIO))
         return write_bounded_fd(fd, record, idle_timeout=idle_timeout)
     try:
         while record:
@@ -2159,7 +2204,7 @@ def main(argv):
                 break
         if fault is None and not reds:
             err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),
-                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC)
+                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)
             if err is None:
                 return 0
             fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
