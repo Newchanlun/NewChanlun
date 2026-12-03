@@ -1,5 +1,5 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..90fd9f4 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..90fd9f48d141fa96e71a0bf49e0f840b796a13a5 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
 @@ -0,0 +1,608 @@
@@ -613,7 +613,7 @@ index e69de29..90fd9f4 100644
 +}
 diff --git a/internal/api/middleware/preflight_receipt_test.go b/internal/api/middleware/preflight_receipt_test.go
 new file mode 100644
-index 0000000..ba6d72f
+index 0000000000000000000000000000000000000000..ba6d72f76a28f3b9c8061a8f4df6a70bbd38d742
 --- /dev/null
 +++ b/internal/api/middleware/preflight_receipt_test.go
 @@ -0,0 +1,1919 @@
@@ -2538,7 +2538,7 @@ index 0000000..ba6d72f
 +}
 diff --git a/internal/api/middleware/seal_hook_disabled.go b/internal/api/middleware/seal_hook_disabled.go
 new file mode 100644
-index 0000000..d910f83
+index 0000000000000000000000000000000000000000..d910f83b31449807a7fd0317bb87ffdd29e19a3c
 --- /dev/null
 +++ b/internal/api/middleware/seal_hook_disabled.go
 @@ -0,0 +1,13 @@
@@ -2557,7 +2557,7 @@ index 0000000..d910f83
 +}
 diff --git a/internal/api/middleware/seal_hook_enabled.go b/internal/api/middleware/seal_hook_enabled.go
 new file mode 100644
-index 0000000..6a3f821
+index 0000000000000000000000000000000000000000..6a3f821bfa27db527517bdd453043edeb5d16fc1
 --- /dev/null
 +++ b/internal/api/middleware/seal_hook_enabled.go
 @@ -0,0 +1,37 @@
@@ -2600,7 +2600,7 @@ index 0000000..6a3f821
 +}
 diff --git a/internal/api/middleware/seal_hook_enabled_test.go b/internal/api/middleware/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..71013f4
+index 0000000000000000000000000000000000000000..71013f42c6ea25586403bfac41b8601a2382804c
 --- /dev/null
 +++ b/internal/api/middleware/seal_hook_enabled_test.go
 @@ -0,0 +1,298 @@
@@ -2903,7 +2903,7 @@ index 0000000..71013f4
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..baf3445 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..baf3445cfdee3784b2ef36a04ab6b34a4eac613a 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
 @@ -0,0 +1,3278 @@
@@ -6186,7 +6186,7 @@ index e69de29..baf3445 100644
 +	}
 +}
 diff --git a/internal/api/server.go b/internal/api/server.go
-index 099b5dd..05a0a4a 100644
+index 099b5dda52fed52946192f08d28c87f04e61b5b6..05a0a4ad5ebeca6c67aafa77e375dc3b771c8c73 100644
 --- a/internal/api/server.go
 +++ b/internal/api/server.go
 @@ -31,6 +31,7 @@ import (
@@ -6314,7 +6314,7 @@ index 099b5dd..05a0a4a 100644
  	addr := s.server.Addr
  	listener, errListen := net.Listen("tcp", addr)
 diff --git a/internal/api/server_middleware.go b/internal/api/server_middleware.go
-index 9450038..5340c2f 100644
+index 945003859f4a01f3c529c1e451ddf9c5924d32da..5340c2f51a8cf23e757b134efe7f195dbf472454 100644
 --- a/internal/api/server_middleware.go
 +++ b/internal/api/server_middleware.go
 @@ -20,6 +20,7 @@ import (
@@ -6517,7 +6517,7 @@ index 9450038..5340c2f 100644
  		c.Set("accessProvider", provider)
  		reqCtx := coreusage.WithAPIKey(c.Request.Context(), principal)
 diff --git a/internal/api/server_routes.go b/internal/api/server_routes.go
-index e2b039a..acff5d9 100644
+index e2b039a85631bff4fbd2c54a4dacc7b3ce3f5ab8..acff5d920b8bbbd96457195c52ed3786167f7a4e 100644
 --- a/internal/api/server_routes.go
 +++ b/internal/api/server_routes.go
 @@ -33,6 +33,7 @@ import (
@@ -6693,7 +6693,7 @@ index e2b039a..acff5d9 100644
  
  // isAnthropicModelsRequest reports whether a /v1/models request should be served in
 diff --git a/internal/pluginhost/preflight_receipt_test.go b/internal/pluginhost/preflight_receipt_test.go
-index e69de29..6cebb36 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..6cebb3601c90b8736d1e91ced70c7ebaf5c6f567 100644
 --- a/internal/pluginhost/preflight_receipt_test.go
 +++ b/internal/pluginhost/preflight_receipt_test.go
 @@ -0,0 +1,19 @@
@@ -6717,7 +6717,7 @@ index e69de29..6cebb36 100644
 +	}
 +}
 diff --git a/internal/pluginhost/snapshot.go b/internal/pluginhost/snapshot.go
-index 85ae6d6..69a1d19 100644
+index 85ae6d60862f83ae7638ff66421876459a17494c..69a1d19b9d7a794dbeb243b42b88a8528533b024 100644
 --- a/internal/pluginhost/snapshot.go
 +++ b/internal/pluginhost/snapshot.go
 @@ -192,3 +192,10 @@ func cloneConfigFieldValue(value any) any {
@@ -6733,7 +6733,7 @@ index 85ae6d6..69a1d19 100644
 +}
 diff --git a/internal/runtime/executor/codex_executor_preflight_test.go b/internal/runtime/executor/codex_executor_preflight_test.go
 new file mode 100644
-index 0000000..f8e9257
+index 0000000000000000000000000000000000000000..f8e9257b1daa4b2d4ee3fdafe9cf67b7934d96ef
 --- /dev/null
 +++ b/internal/runtime/executor/codex_executor_preflight_test.go
 @@ -0,0 +1,1839 @@
@@ -8577,7 +8577,7 @@ index 0000000..f8e9257
 +	})
 +}
 diff --git a/internal/runtime/executor/codex_executor_stream.go b/internal/runtime/executor/codex_executor_stream.go
-index 6074124..0940407 100644
+index 6074124a5309eae2e2ebd644bd089d0175c40567..0940407d04524d186843f4a67a80ec77e8f886bd 100644
 --- a/internal/runtime/executor/codex_executor_stream.go
 +++ b/internal/runtime/executor/codex_executor_stream.go
 @@ -3,10 +3,12 @@ package executor
@@ -9252,7 +9252,7 @@ index 6074124..0940407 100644
  		}
  		streamErr := newCodexIncompleteStreamError()
 diff --git a/internal/runtime/executor/codex_executor_terminal.go b/internal/runtime/executor/codex_executor_terminal.go
-index 6e513dd..d1065a6 100644
+index 6e513dd6460f36f323f1d352c7fd28f332fea8d3..d1065a60727d280f33b3b5713ebc40048a5a804d 100644
 --- a/internal/runtime/executor/codex_executor_terminal.go
 +++ b/internal/runtime/executor/codex_executor_terminal.go
 @@ -46,6 +46,24 @@ func (codexEmptyIncompleteStreamError) IsRequestScoped() bool {
@@ -9333,7 +9333,7 @@ index 6e513dd..d1065a6 100644
  	var doc *ojson.Doc
  	changed := false
 diff --git a/internal/runtime/executor/helps/codex_sse_scanner.go b/internal/runtime/executor/helps/codex_sse_scanner.go
-index 35f5532..9a2368d 100644
+index 35f553290d78c79faf9e728e9a77cfcc728f76a1..9a2368d21c402861a1e65091724cff566c4bf709 100644
 --- a/internal/runtime/executor/helps/codex_sse_scanner.go
 +++ b/internal/runtime/executor/helps/codex_sse_scanner.go
 @@ -74,10 +74,89 @@ type CodexSSEScanner struct {
@@ -9427,7 +9427,7 @@ index 35f5532..9a2368d 100644
  	return &CodexSSEScanner{ctx: ctx, lines: lines, maxBytes: maxBytes}
  }
 diff --git a/internal/runtime/executor/helps/codex_sse_scanner_test.go b/internal/runtime/executor/helps/codex_sse_scanner_test.go
-index 289dd2e..fde43d5 100644
+index 289dd2e9336dc61a54d31ae9cff65fa355d692cf..fde43d54bfe52e65c186e7d4142bdd1997dfd774 100644
 --- a/internal/runtime/executor/helps/codex_sse_scanner_test.go
 +++ b/internal/runtime/executor/helps/codex_sse_scanner_test.go
 @@ -339,3 +339,174 @@ func TestCodexSSEScannerMatchesBufioScannerOnWellFormedStreams(t *testing.T) {
@@ -9606,7 +9606,7 @@ index 289dd2e..fde43d5 100644
 +	})
 +}
 diff --git a/internal/runtime/executor/helps/proxy_helpers.go b/internal/runtime/executor/helps/proxy_helpers.go
-index cd725e8..c02be99 100644
+index cd725e88a6205fd0c21986ce8677e034d700199a..c02be99c03ca740fabc4aa7425f1a87a43a8e789 100644
 --- a/internal/runtime/executor/helps/proxy_helpers.go
 +++ b/internal/runtime/executor/helps/proxy_helpers.go
 @@ -15,6 +15,7 @@ import (
@@ -9645,7 +9645,7 @@ index cd725e8..c02be99 100644
  	if proxyURL != "" {
  		if transport := pooledProxyTransport(proxyURL, cfg, auth); transport != nil {
 diff --git a/sdk/api/handlers/handlers.go b/sdk/api/handlers/handlers.go
-index 2f1b89a..6a60a14 100644
+index 2f1b89a507202cd233e5554b2109eb8cd1ada6cb..6a60a147f344bdba0e18c46248e6a6e8beb4e28c 100644
 --- a/sdk/api/handlers/handlers.go
 +++ b/sdk/api/handlers/handlers.go
 @@ -7,6 +7,7 @@ import (
@@ -9691,7 +9691,7 @@ index 2f1b89a..6a60a14 100644
  	if requestCtx != nil && logging.GetRequestID(parentCtx) == "" {
  		if requestID := logging.GetRequestID(requestCtx); requestID != "" {
 diff --git a/sdk/api/handlers/handlers_execution.go b/sdk/api/handlers/handlers_execution.go
-index dff03be..158e564 100644
+index dff03be5f687e16cd9b639176b5dabcfa472ab01..158e564e387612936867d57a1840792815806f25 100644
 --- a/sdk/api/handlers/handlers_execution.go
 +++ b/sdk/api/handlers/handlers_execution.go
 @@ -4,6 +4,7 @@ import (
@@ -9755,7 +9755,7 @@ index dff03be..158e564 100644
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, false, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/handlers_interceptors.go b/sdk/api/handlers/handlers_interceptors.go
-index 16203c4..2ff818a 100644
+index 16203c447b7ee6f2e569fc77dee6afb22859d5b5..2ff818a76b91a9afd2758dd168b7153ca3eec112 100644
 --- a/sdk/api/handlers/handlers_interceptors.go
 +++ b/sdk/api/handlers/handlers_interceptors.go
 @@ -2,8 +2,10 @@ package handlers
@@ -9922,7 +9922,7 @@ index 16203c4..2ff818a 100644
  			completion.Error = err.Error()
  		}
 diff --git a/sdk/api/handlers/handlers_model_router_test.go b/sdk/api/handlers/handlers_model_router_test.go
-index 9c8d01a..dfd405e 100644
+index 9c8d01a748fbd46e4de771dcf986092e14f8c3ef..dfd405e84319cc116bd2537b26dfd64545459cde 100644
 --- a/sdk/api/handlers/handlers_model_router_test.go
 +++ b/sdk/api/handlers/handlers_model_router_test.go
 @@ -2,10 +2,13 @@ package handlers
@@ -10231,7 +10231,7 @@ index 9c8d01a..dfd405e 100644
 +	return func() bool { return true }
 +}
 diff --git a/sdk/api/handlers/handlers_routing.go b/sdk/api/handlers/handlers_routing.go
-index 671aa51..a222b56 100644
+index 671aa5118dab54859333c1b95b0a8df3d6c6f7a1..a222b5622ccefd117c854706eab25d4629496631 100644
 --- a/sdk/api/handlers/handlers_routing.go
 +++ b/sdk/api/handlers/handlers_routing.go
 @@ -14,6 +14,7 @@ import (
@@ -10263,7 +10263,7 @@ index 671aa51..a222b56 100644
  	if host == nil || !modelRoutersEnabled(host, execOptions.SkipRouterPluginID) {
  		return decision
 diff --git a/sdk/api/handlers/handlers_stream.go b/sdk/api/handlers/handlers_stream.go
-index e04fe3b..b383ec4 100644
+index e04fe3bb043d7f6e995688e9b3afdaac1c65c15d..b383ec4866ecb0880e36a416ec9a52ec2dadd997 100644
 --- a/sdk/api/handlers/handlers_stream.go
 +++ b/sdk/api/handlers/handlers_stream.go
 @@ -5,6 +5,7 @@ import (
@@ -10328,7 +10328,7 @@ index e04fe3b..b383ec4 100644
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, allowImageModel, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/openai/openai_responses_handlers.go b/sdk/api/handlers/openai/openai_responses_handlers.go
-index 0dd4aea..12d1552 100644
+index 0dd4aea02a2abd62f7903fb071660a31b5b42d8a..12d15528d104f2e3c4ec54b52cfa0b584db2f33e 100644
 --- a/sdk/api/handlers/openai/openai_responses_handlers.go
 +++ b/sdk/api/handlers/openai/openai_responses_handlers.go
 @@ -29,6 +29,7 @@ import (
@@ -10564,7 +10564,7 @@ index 0dd4aea..12d1552 100644
 +	}
  }
 diff --git a/sdk/cliproxy/auth/conductor_execution.go b/sdk/cliproxy/auth/conductor_execution.go
-index b1a8e8c..05f948b 100644
+index b1a8e8c626f135ad557eab8b5a2b8b4dba460123..05f948be8400752a4be281e873a1c1419ce11627 100644
 --- a/sdk/cliproxy/auth/conductor_execution.go
 +++ b/sdk/cliproxy/auth/conductor_execution.go
 @@ -5,6 +5,7 @@ import (
@@ -10705,7 +10705,7 @@ index b1a8e8c..05f948b 100644
  			if rerrExec != nil {
  				rerrExec.Message = sanitizeRenewalMessage(rerrExec.Message)
 diff --git a/sdk/cliproxy/auth/conductor_home.go b/sdk/cliproxy/auth/conductor_home.go
-index 26e8511..ceafacb 100644
+index 26e85115fa5b55adeee1c2b451279da39392bf6e..ceafacb5a0458487e2898ca4a18738edcf591311 100644
 --- a/sdk/cliproxy/auth/conductor_home.go
 +++ b/sdk/cliproxy/auth/conductor_home.go
 @@ -1513,7 +1513,7 @@ func (m *Manager) tryAntigravityCreditsExecute(ctx context.Context, req cliproxy
@@ -10718,7 +10718,7 @@ index 26e8511..ceafacb 100644
  			if errExec != nil {
  				result.Error = resultErrorFromError(errExec)
 diff --git a/sdk/cliproxy/auth/conductor_home_execution.go b/sdk/cliproxy/auth/conductor_home_execution.go
-index 8bccc58..e78a6e2 100644
+index 8bccc582b0d896bf084e7dce03300074c2d5e6f8..e78a6e27690796cac8fa741c9b22ba1d331e61a7 100644
 --- a/sdk/cliproxy/auth/conductor_home_execution.go
 +++ b/sdk/cliproxy/auth/conductor_home_execution.go
 @@ -139,7 +139,7 @@ func (m *Manager) executeHomeOnce(ctx context.Context, providers []string, req c
@@ -10743,7 +10743,7 @@ index 8bccc58..e78a6e2 100644
  			startHomeExec := time.Now()
  			response, errExecute = execute()
 diff --git a/sdk/cliproxy/auth/conductor_stream.go b/sdk/cliproxy/auth/conductor_stream.go
-index 47f87de..3a1a2d4 100644
+index 47f87de43f9f2fb7379312637b09888cfd1a05ab..3a1a2d46b9029285fd452fe40882cc7dacd8c441 100644
 --- a/sdk/cliproxy/auth/conductor_stream.go
 +++ b/sdk/cliproxy/auth/conductor_stream.go
 @@ -438,7 +438,7 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
@@ -10774,7 +10774,7 @@ index 47f87de..3a1a2d4 100644
  					retryStream, retryErr = validateStreamResult(retryStream, retryErr)
  					retryErr = markUpstreamExecutionAttemptFromContext(ctx, retryErr)
 diff --git a/sdk/cliproxy/auth/preflight_execution.go b/sdk/cliproxy/auth/preflight_execution.go
-index e69de29..356306e 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..356306ef86f5dfcc0efc1df94f6f0468ce9b5a58 100644
 --- a/sdk/cliproxy/auth/preflight_execution.go
 +++ b/sdk/cliproxy/auth/preflight_execution.go
 @@ -0,0 +1,277 @@
@@ -11056,7 +11056,7 @@ index e69de29..356306e 100644
 +	return &copyResult, nil
 +}
 diff --git a/sdk/cliproxy/auth/preflight_execution_test.go b/sdk/cliproxy/auth/preflight_execution_test.go
-index e69de29..6ebbbc1 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..6ebbbc1aade53683cfc74e891cf29d7265410a7d 100644
 --- a/sdk/cliproxy/auth/preflight_execution_test.go
 +++ b/sdk/cliproxy/auth/preflight_execution_test.go
 @@ -0,0 +1,527 @@
@@ -11589,7 +11589,7 @@ index e69de29..6ebbbc1 100644
 +}
 diff --git a/sdk/cliproxy/auth/preflight_roots_prod.go b/sdk/cliproxy/auth/preflight_roots_prod.go
 new file mode 100644
-index 0000000..123bf01
+index 0000000000000000000000000000000000000000..123bf0164999b37b0d735004ae1b62da80255962
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_roots_prod.go
 @@ -0,0 +1,14 @@
@@ -11609,7 +11609,7 @@ index 0000000..123bf01
 +}
 diff --git a/sdk/cliproxy/auth/preflight_roots_test_hook.go b/sdk/cliproxy/auth/preflight_roots_test_hook.go
 new file mode 100644
-index 0000000..59f4fa7
+index 0000000000000000000000000000000000000000..59f4fa73b46aa77d72b36077df1f216e0e536a04
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_roots_test_hook.go
 @@ -0,0 +1,79 @@
@@ -11694,7 +11694,7 @@ index 0000000..59f4fa7
 +}
 diff --git a/sdk/cliproxy/auth/preflight_stream_test.go b/sdk/cliproxy/auth/preflight_stream_test.go
 new file mode 100644
-index 0000000..9187fd1
+index 0000000000000000000000000000000000000000..9187fd17c479102784da12daae13910a503740c4
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_stream_test.go
 @@ -0,0 +1,608 @@
@@ -12308,7 +12308,7 @@ index 0000000..9187fd1
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport.go b/sdk/cliproxy/auth/preflight_transport.go
 new file mode 100644
-index 0000000..32aef81
+index 0000000000000000000000000000000000000000..32aef81500d762b6b5944a2eb45e6f034270bb0c
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport.go
 @@ -0,0 +1,630 @@
@@ -12944,7 +12944,7 @@ index 0000000..32aef81
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport_tls_test.go b/sdk/cliproxy/auth/preflight_transport_tls_test.go
 new file mode 100644
-index 0000000..84c8b3a
+index 0000000000000000000000000000000000000000..84c8b3a96324bc6876eee4fc451794ceeec1cdec
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport_tls_test.go
 @@ -0,0 +1,805 @@
@@ -13754,7 +13754,7 @@ index 0000000..84c8b3a
 +	})
 +}
 diff --git a/sdk/cliproxy/rtprovider.go b/sdk/cliproxy/rtprovider.go
-index ddbd342..8b39a1f 100644
+index ddbd342de7b44e86912b326202a94177f6cf0db9..8b39a1f6da766c4f079ddc4b8b1528764430843f 100644
 --- a/sdk/cliproxy/rtprovider.go
 +++ b/sdk/cliproxy/rtprovider.go
 @@ -6,6 +6,7 @@ import (
@@ -13788,7 +13788,7 @@ index ddbd342..8b39a1f 100644
 +	return controlled
 +}
 diff --git a/sdk/cliproxy/rtprovider_test.go b/sdk/cliproxy/rtprovider_test.go
-index 8a29e48..1d47e33 100644
+index 8a29e48cbeafe96270b84a9be5a7d6523a537c11..1d47e33cedd57a3d0def357a99fa344e0f66d245 100644
 --- a/sdk/cliproxy/rtprovider_test.go
 +++ b/sdk/cliproxy/rtprovider_test.go
 @@ -20,3 +20,35 @@ func TestRoundTripperForDirectBypassesProxy(t *testing.T) {
@@ -13829,7 +13829,7 @@ index 8a29e48..1d47e33 100644
 +}
 diff --git a/sdk/preflightreceipt/acl_test_darwin.go b/sdk/preflightreceipt/acl_test_darwin.go
 new file mode 100644
-index 0000000..0d477c6
+index 0000000000000000000000000000000000000000..0d477c6c8c84632bf65e2e35d27f276599265c92
 --- /dev/null
 +++ b/sdk/preflightreceipt/acl_test_darwin.go
 @@ -0,0 +1,33 @@
@@ -13868,7 +13868,7 @@ index 0000000..0d477c6
 +}
 diff --git a/sdk/preflightreceipt/acl_test_linux.go b/sdk/preflightreceipt/acl_test_linux.go
 new file mode 100644
-index 0000000..55a5191
+index 0000000000000000000000000000000000000000..55a5191459a894061a4a403229cf8dc80386e529
 --- /dev/null
 +++ b/sdk/preflightreceipt/acl_test_linux.go
 @@ -0,0 +1,70 @@
@@ -13944,7 +13944,7 @@ index 0000000..55a5191
 +}
 diff --git a/sdk/preflightreceipt/ancestor_flags_darwin.go b/sdk/preflightreceipt/ancestor_flags_darwin.go
 new file mode 100644
-index 0000000..a8a3016
+index 0000000000000000000000000000000000000000..a8a30165de41f71481d9b69e50a461106bb8b61f
 --- /dev/null
 +++ b/sdk/preflightreceipt/ancestor_flags_darwin.go
 @@ -0,0 +1,11 @@
@@ -13961,7 +13961,7 @@ index 0000000..a8a3016
 +const ancestorTraverseOpenFlags = darwinOSearch | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_CLOEXEC
 diff --git a/sdk/preflightreceipt/ancestor_flags_linux.go b/sdk/preflightreceipt/ancestor_flags_linux.go
 new file mode 100644
-index 0000000..25214d9
+index 0000000000000000000000000000000000000000..25214d99f9b2b005bc20f3a24d558cb3014ac054
 --- /dev/null
 +++ b/sdk/preflightreceipt/ancestor_flags_linux.go
 @@ -0,0 +1,9 @@
@@ -13976,7 +13976,7 @@ index 0000000..25214d9
 +const ancestorTraverseOpenFlags = unix.O_PATH | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_CLOEXEC
 diff --git a/sdk/preflightreceipt/ancestor_flags_other.go b/sdk/preflightreceipt/ancestor_flags_other.go
 new file mode 100644
-index 0000000..7c85974
+index 0000000000000000000000000000000000000000..7c85974ab25562f7d3be8aa763d44731bcd5778e
 --- /dev/null
 +++ b/sdk/preflightreceipt/ancestor_flags_other.go
 @@ -0,0 +1,7 @@
@@ -13989,7 +13989,7 @@ index 0000000..7c85974
 +const ancestorTraverseOpenFlags = unix.O_RDONLY | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_CLOEXEC
 diff --git a/sdk/preflightreceipt/fdops_darwin.go b/sdk/preflightreceipt/fdops_darwin.go
 new file mode 100644
-index 0000000..af81960
+index 0000000000000000000000000000000000000000..af81960d84cda36a0e9246d53f836d6ca4a99e07
 --- /dev/null
 +++ b/sdk/preflightreceipt/fdops_darwin.go
 @@ -0,0 +1,159 @@
@@ -14154,7 +14154,7 @@ index 0000000..af81960
 +}
 diff --git a/sdk/preflightreceipt/fdops_linux.go b/sdk/preflightreceipt/fdops_linux.go
 new file mode 100644
-index 0000000..8a20308
+index 0000000000000000000000000000000000000000..8a203083df73fa2a05e0004adc7dcd5ad2ec5abc
 --- /dev/null
 +++ b/sdk/preflightreceipt/fdops_linux.go
 @@ -0,0 +1,61 @@
@@ -14221,7 +14221,7 @@ index 0000000..8a20308
 +}
 diff --git a/sdk/preflightreceipt/fdops_other.go b/sdk/preflightreceipt/fdops_other.go
 new file mode 100644
-index 0000000..1fa1fab
+index 0000000000000000000000000000000000000000..1fa1fabb33714a1f11cecd0401cda985dcfdbcc7
 --- /dev/null
 +++ b/sdk/preflightreceipt/fdops_other.go
 @@ -0,0 +1,17 @@
@@ -14244,7 +14244,7 @@ index 0000000..1fa1fab
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000..fe3799c
+index 0000000000000000000000000000000000000000..fe3799c195f558e0f338f55355a1353812d5bcb0
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
 @@ -0,0 +1,1235 @@
@@ -15484,10 +15484,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..ae6ac65 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..08569535c64d5cca52ae08431cf3326bd59eaae4 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,27212 @@
+@@ -0,0 +1,27235 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -15639,30 +15639,39 @@ index e69de29..ae6ac65 100644
 +	return false
 +}
 +
-+func computeReviewOwnerTag(stagingKey []byte, owner string) string {
-+	if !isSHA256Hex(owner) || len(stagingKey) != 32 {
++func computeReviewOwnerTag(stagingKey []byte, launch string, startedNS int64, owner string) string {
++	if !isSHA256Hex(owner) || len(stagingKey) != 32 || !ValidReviewLaunch(launch) || startedNS <= 0 {
 +		return ""
 +	}
 +	mac := hmac.New(sha256.New, stagingKey)
-+	_, _ = mac.Write([]byte("cpa-review-owner-tag-v1:"))
++	_, _ = mac.Write([]byte("cpa-review-owner-tag-v2\x00"))
++	_, _ = mac.Write([]byte(ReviewSchema))
++	_, _ = mac.Write([]byte{0})
++	_, _ = mac.Write([]byte(launch))
++	_, _ = mac.Write([]byte{0})
++	_, _ = mac.Write([]byte(strconv.FormatInt(startedNS, 10)))
++	_, _ = mac.Write([]byte{0})
 +	_, _ = mac.Write([]byte(owner))
 +	return hex.EncodeToString(mac.Sum(nil))
 +}
 +
-+func reviewOwnerTagMatches(stagingKey []byte, storedOwnerTag, callerOwner string) (matched bool, unavailable bool) {
++func reviewOwnerTagMatches(stagingKey []byte, launch string, startedNS int64, storedOwnerTag, callerOwner string) (matched bool, unavailable bool) {
 +	if storedOwnerTag == "" && callerOwner == "" {
 +		return true, false
 +	}
 +	if storedOwnerTag == "" || callerOwner == "" {
 +		return false, false
 +	}
-+	if !isSHA256Hex(storedOwnerTag) {
++	if !isSHA256Hex(storedOwnerTag) || !ValidReviewLaunch(launch) || startedNS <= 0 {
 +		return false, false
 +	}
 +	if len(stagingKey) != 32 {
 +		return false, true
 +	}
-+	want := computeReviewOwnerTag(stagingKey, callerOwner)
++	want := computeReviewOwnerTag(stagingKey, launch, startedNS, callerOwner)
++	if want == "" {
++		return false, false
++	}
 +	return subtle.ConstantTimeCompare([]byte(storedOwnerTag), []byte(want)) == 1, false
 +}
 +
@@ -18083,6 +18092,9 @@ index e69de29..ae6ac65 100644
 +// failures purely in memory BEFORE running any filesystem Lstat checks, and bounds the post-admission
 +// symlink check by ctx so stalled receipt storage cannot accumulate unbounded waiters beyond 32.
 +func BeginPendingReviewContext(ctx context.Context, root, launch string) (*PendingReviewGuard, error) {
++	// Astra R245 P2: Sample launch arrival time BEFORE waiting on reviewMu or draining queued
++	// cancel failures so global lock contention is counted toward MaxReviewDuration.
++	arrivalNS := time.Now().UnixNano()
 +	if ctx == nil {
 +		ctx = context.Background()
 +	}
@@ -18190,6 +18202,9 @@ index e69de29..ae6ac65 100644
 +			return nil, ErrUnavailable
 +		}
 +		st.count++
++		if arrivalNS > 0 && (st.started <= 0 || arrivalNS < st.started) {
++			st.started = arrivalNS
++		}
 +		pendingReviewTotal++
 +		publishedPending = true
 +	} else {
@@ -18205,18 +18220,17 @@ index e69de29..ae6ac65 100644
 +		}
 +		pendingReviewTotal++
 +		if ownerVerifiedInMemory {
-+			pendingReviewLaunches[key] = &pendingReviewState{count: 1, owner: callerOwner, started: time.Now().UnixNano()}
++			pendingReviewLaunches[key] = &pendingReviewState{count: 1, owner: callerOwner, started: arrivalNS}
 +			syncActiveCancelKeyLocked(key)
 +			publishedPending = true
 +		} else {
-+			nowNS := time.Now().UnixNano()
 +			cp := pendingColdProbes[cpKey]
 +			if cp == nil {
-+				cp = &pendingColdProbeState{started: nowNS}
++				cp = &pendingColdProbeState{started: arrivalNS}
 +				pendingColdProbes[cpKey] = cp
 +				syncActiveColdProbeLocked(cpKey)
-+			} else if cp.started <= 0 || nowNS < cp.started {
-+				cp.started = nowNS
++			} else if cp.started <= 0 || arrivalNS < cp.started {
++				cp.started = arrivalNS
 +			}
 +			cp.count++
 +		}
@@ -18459,7 +18473,7 @@ index e69de29..ae6ac65 100644
 +			}
 +			cp := pendingColdProbes[cpKey]
 +			var mergedFailedSeq uint64
-+			startedNS := time.Now().UnixNano()
++			startedNS := arrivalNS
 +			if cp != nil {
 +				mergedFailedSeq = cp.failedTurnSeq
 +				if cp.started > 0 && cp.started < startedNS {
@@ -39481,6 +39495,9 @@ index e69de29..ae6ac65 100644
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +
++	if started <= 0 {
++		started = time.Now().UnixNano()
++	}
 +	ownerTag := ""
 +	if reviewBucket && owner != "" {
 +		stagingKey, okKey := readStagingKey(rootHandle)
@@ -39490,7 +39507,13 @@ index e69de29..ae6ac65 100644
 +			_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
-+		ownerTag = computeReviewOwnerTag(stagingKey, owner)
++		ownerTag = computeReviewOwnerTag(stagingKey, name, started, owner)
++		if ownerTag == "" {
++			_ = stageSubFD.Close()
++			_ = stageSubRoot.Close()
++			_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
++			return nil, nil, false, 0, 0, false, "", ErrUnavailable
++		}
 +	}
 +	markerData, err := marshalReservationMarkerWithOwner(name, started, ownerTag)
 +	if err != nil {
@@ -41146,7 +41169,7 @@ index e69de29..ae6ac65 100644
 +	if keyErr != nil {
 +		return "", ErrUnavailable
 +	}
-+	matched, unavail := reviewOwnerTagMatches(stagingKey, marker.OwnerTag, callerOwner)
++	matched, unavail := reviewOwnerTagMatches(stagingKey, marker.Launch, marker.Started, marker.OwnerTag, callerOwner)
 +	if unavail {
 +		return "", ErrUnavailable
 +	}
@@ -42701,7 +42724,7 @@ index e69de29..ae6ac65 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..b892d82 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..b892d82eb39b44c2db8de2c19e06e0e6bd0eff29 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
 @@ -0,0 +1,35811 @@
@@ -78518,7 +78541,7 @@ index e69de29..b892d82 100644
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
-index 0000000..f46c0f2
+index 0000000000000000000000000000000000000000..f46c0f290fe876de5742717223256f0ecc952c46
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_disabled.go
 @@ -0,0 +1,11 @@
@@ -78535,7 +78558,7 @@ index 0000000..f46c0f2
 +func notifyColdDiskOwnerProbe(string) {}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled.go b/sdk/preflightreceipt/seal_hook_enabled.go
 new file mode 100644
-index 0000000..92bf4fe
+index 0000000000000000000000000000000000000000..92bf4fe6a97031332843255a2121a9f1adfe3235
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled.go
 @@ -0,0 +1,166 @@
@@ -78707,10 +78730,10 @@ index 0000000..92bf4fe
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..3b1baff
+index 0000000000000000000000000000000000000000..5cad4d40f2cb276a3196a2bfb6d69e04940c6b06
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,5427 @@
+@@ -0,0 +1,5511 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -83366,14 +83389,20 @@ index 0000000..3b1baff
 +	if errT := TaintExistingReviewOwnedContext(canceledCtxB, root, launch); !errors.Is(errT, ErrUnavailable) {
 +		t.Fatalf("cold TaintExistingReviewOwnedContext(canceled ctxB) = %v, want ErrUnavailable", errT)
 +	}
-+	// Saturate initialPersistSem so probeColdDiskOwnerContext cannot acquire a probe worker.
++	// Saturate all initialPersistSem slots (fencing any unwinding probe worker from 5d) so
++	// probeColdDiskOwnerContext cannot acquire a probe worker.
 +	heldSem := 0
++	semWaitDeadline := time.NewTimer(2 * time.Second)
++	defer semWaitDeadline.Stop()
 +	for heldSem < cap(initialPersistSem) {
 +		select {
 +		case initialPersistSem <- struct{}{}:
 +			heldSem++
-+		default:
-+			heldSem = cap(initialPersistSem)
++		case <-semWaitDeadline.C:
++			for i := 0; i < heldSem; i++ {
++				<-initialPersistSem
++			}
++			t.Fatalf("timed out acquiring all initialPersistSem slots (%d/%d)", heldSem, cap(initialPersistSem))
 +		}
 +	}
 +	semCtxB, semCancelB := context.WithTimeout(ctxB, 100*time.Millisecond)
@@ -84041,8 +84070,9 @@ index 0000000..3b1baff
 +		t.Fatalf("ValidateConfiguredRoot unexpectedly accepted owner-tagged review root without .staging-key")
 +	}
 +
-+	// 5q. Astra R244 P2 #1: Brand-new launch arrival timestamp MUST be captured at cold-probe entry
-+	//     BEFORE slow disk probing runs, so cold probe latency does not extend the 2-hour review window.
++	// 5q. Astra R244 P2 #1 + R245 P2: Brand-new launch arrival timestamp MUST be captured at
++	//     BeginPendingReviewContext entry BEFORE waiting on reviewMu OR running slow cold disk
++	//     probing, so neither lock contention nor probe latency extends the 2-hour review window.
 +	slowStartRoot := filepath.Join(t.TempDir(), "r272-cold-started-arrival")
 +	if err := os.Mkdir(slowStartRoot, 0o700); err != nil {
 +		t.Fatalf("mkdir slowStartRoot: %v", err)
@@ -84054,13 +84084,26 @@ index 0000000..3b1baff
 +	var afterSleepNS atomic.Int64
 +	restoreSlowStartHook := setColdDiskOwnerProbeHook(func(probeOwner string) {
 +		if probeOwner == ownerA && slowProbeOnce.CompareAndSwap(false, true) {
-+			time.Sleep(40 * time.Millisecond)
++			time.Sleep(25 * time.Millisecond)
 +			afterSleepNS.Store(time.Now().UnixNano())
 +		}
 +	})
++	reviewMu.Lock()
 +	beforeArrivalNS := time.Now().UnixNano()
-+	gSlow, errSlow := BeginPendingReviewContext(ctxA, slowStartRoot, slowStartLaunch)
++	slowStartedCh := make(chan struct{})
++	slowResCh := make(chan pendRes, 1)
++	go func() {
++		close(slowStartedCh)
++		g, perr := BeginPendingReviewContext(ctxA, slowStartRoot, slowStartLaunch)
++		slowResCh <- pendRes{g: g, err: perr}
++	}()
++	<-slowStartedCh
++	time.Sleep(40 * time.Millisecond)
++	beforeUnlockNS := time.Now().UnixNano()
++	reviewMu.Unlock()
++	slowRes := <-slowResCh
 +	restoreSlowStartHook()
++	gSlow, errSlow := slowRes.g, slowRes.err
 +	if errSlow != nil || gSlow == nil {
 +		t.Fatalf("slow cold BeginPendingReviewContext = (%v, %v), want guard", gSlow, errSlow)
 +	}
@@ -84071,9 +84114,9 @@ index 0000000..3b1baff
 +	}
 +	reviewMu.Unlock()
 +	gSlow.ReleaseClean()
-+	if gotPendingStarted < beforeArrivalNS || gotPendingStarted >= afterSleepNS.Load() {
-+		t.Fatalf("cold pending started=%d was shifted past probe sleep (beforeArrival=%d, afterSleep=%d)",
-+			gotPendingStarted, beforeArrivalNS, afterSleepNS.Load())
++	if gotPendingStarted < beforeArrivalNS || gotPendingStarted >= beforeUnlockNS || gotPendingStarted >= afterSleepNS.Load() {
++		t.Fatalf("cold pending started=%d missed lock wait or probe sleep (beforeArrival=%d, beforeUnlock=%d, afterSleep=%d)",
++			gotPendingStarted, beforeArrivalNS, beforeUnlockNS, afterSleepNS.Load())
 +	}
 +
 +	// 5r. Astra R244 P2 #3: On cold SealReview NotFound re-check, if another principal (ownerA)
@@ -84136,5 +84179,69 @@ index 0000000..3b1baff
 +	}
 +	if !errors.Is(bPendRaceRes.err, ErrForbidden) {
 +		t.Fatalf("ownerB BeginPendingReviewContext after concurrent ownerA claim = (%v, %v), want (nil, ErrForbidden)", bPendRaceRes.g, bPendRaceRes.err)
++	}
++
++	// 5s. Astra R245 P1: owner_tag MUST bind (schema, launch, started_ns, owner) under .staging-key
++	//     so splicing a genuine owner_tag from another launch in the SAME root (same .staging-key)
++	//     or tampering started_ns MUST be rejected with SealForbidden after cold restart.
++	spliceRoot := filepath.Join(t.TempDir(), "r272-owner-tag-launch-binding")
++	if err := os.Mkdir(spliceRoot, 0o700); err != nil {
++		t.Fatalf("mkdir spliceRoot: %v", err)
++	}
++	defer retireCachedRootLock(spliceRoot)
++	spliceLaunchA1 := "review-e2720180-2222-4333-8444-555555550080"
++	spliceSessA1 := "11111111-2222-4333-8444-555555557280"
++	runCompleteReviewTurnOwnedForTest(t, ctxA, spliceRoot, spliceLaunchA1, spliceSessA1, "resp_r272_splice_a1")
++	if stA1, digA1 := SealReviewWithDigestContext(ctxA, spliceRoot, spliceLaunchA1, spliceSessA1); stA1 != SealOK || !isSHA256Hex(digA1) {
++		t.Fatalf("seal spliceLaunchA1 = (%v, %q), want (SealOK, sha256)", stA1, digA1)
++	}
++	spliceLaunchA2 := "review-e2720181-2222-4333-8444-555555550081"
++	spliceSessA2 := "11111111-2222-4333-8444-555555557281"
++	runCompleteReviewTurnOwnedForTest(t, ctxA, spliceRoot, spliceLaunchA2, spliceSessA2, "resp_r272_splice_a2")
++	if stA2, digA2 := SealReviewWithDigestContext(ctxA, spliceRoot, spliceLaunchA2, spliceSessA2); stA2 != SealOK || !isSHA256Hex(digA2) {
++		t.Fatalf("seal spliceLaunchA2 = (%v, %q), want (SealOK, sha256)", stA2, digA2)
++	}
++	spliceLaunchB := "review-e2720182-2222-4333-8444-555555550082"
++	spliceSessB := "11111111-2222-4333-8444-555555557282"
++	runCompleteReviewTurnOwnedForTest(t, ctxB, spliceRoot, spliceLaunchB, spliceSessB, "resp_r272_splice_b")
++
++	readMarker := func(targetLaunch string) reviewReservationMarker {
++		t.Helper()
++		raw, rerr := os.ReadFile(filepath.Join(spliceRoot, targetLaunch, "producer.json"))
++		if rerr != nil {
++			t.Fatalf("read producer.json for %s: %v", targetLaunch, rerr)
++		}
++		m, okM := decodeReviewReservationMarker(raw)
++		if !okM {
++			t.Fatalf("decode producer.json for %s failed: %s", targetLaunch, string(raw))
++		}
++		return m
++	}
++	mA1 := readMarker(spliceLaunchA1)
++	mA2 := readMarker(spliceLaunchA2)
++	mB := readMarker(spliceLaunchB)
++	if mA1.OwnerTag == mA2.OwnerTag {
++		t.Fatalf("two distinct launches by same owner in same root shared identical owner_tag %q", mA1.OwnerTag)
++	}
++	// Splice ownerB's genuine same-root owner_tag into ownerA's sealed launch A1 (launch & started_ns unchanged).
++	rewriteOwnerTag(spliceRoot, spliceLaunchA1, mB.OwnerTag)
++	// Tamper ONLY started_ns in ownerA's sealed launch A2 (keeping genuine owner_tag & launch unchanged).
++	mA2Tampered := mA2
++	mA2Tampered.Started -= 1000
++	if rawA2T, merr := json.Marshal(mA2Tampered); merr != nil {
++		t.Fatalf("marshal tampered mA2: %v", merr)
++	} else if werr := os.WriteFile(filepath.Join(spliceRoot, spliceLaunchA2, "producer.json"), rawA2T, 0o600); werr != nil {
++		t.Fatalf("write tampered mA2: %v", werr)
++	}
++
++	ResetReviewStateForTest(spliceRoot)
++	if stBOnA1, digBOnA1 := SealReviewWithDigestContext(ctxB, spliceRoot, spliceLaunchA1, spliceSessA1); stBOnA1 != SealForbidden || digBOnA1 != "" {
++		t.Fatalf("cold seal(ownerB) on A1 with spliced same-root ownerB tag = (%v, %q), want (SealForbidden, \"\")", stBOnA1, digBOnA1)
++	}
++	if stAOnA1, digAOnA1 := SealReviewWithDigestContext(ctxA, spliceRoot, spliceLaunchA1, spliceSessA1); stAOnA1 != SealForbidden || digAOnA1 != "" {
++		t.Fatalf("cold seal(ownerA) on A1 with spliced same-root ownerB tag = (%v, %q), want (SealForbidden, \"\")", stAOnA1, digAOnA1)
++	}
++	if stAOnA2, digAOnA2 := SealReviewWithDigestContext(ctxA, spliceRoot, spliceLaunchA2, spliceSessA2); stAOnA2 != SealForbidden || digAOnA2 != "" {
++		t.Fatalf("cold seal(ownerA) on A2 with tampered started_ns = (%v, %q), want (SealForbidden, \"\")", stAOnA2, digAOnA2)
 +	}
 +}
