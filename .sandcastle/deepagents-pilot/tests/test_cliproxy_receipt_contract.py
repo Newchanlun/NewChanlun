@@ -521,6 +521,48 @@ def test_generated_go_codex_and_review_receipts_consumed_by_python():
             min_requests=2,
         ) is None
 
+    # Sol R236 non-blocking gap: consume Go-exported sealed review-preflight-* fixture via Python CLI --review-preflight-receipt.
+    import subprocess
+    pf_rev_dir = root / "review-preflight-codex-sol"
+    pf_rev_launch = "review-preflight-12345678-1234-4234-8234-123456789aa0"
+    pf_rev_session = "019d0000-0000-7000-8000-000000000aa0"
+    pf_rev_raw = (pf_rev_dir / pf_rev_launch / "receipt.json").read_bytes()
+    pf_rev_payload = json.loads(pf_rev_raw)
+    pf_rev_seal = json.loads((pf_rev_dir / pf_rev_launch / "seal-response.json").read_text(encoding="utf-8"))
+    assert pf_rev_seal == {
+        "status": "sealed",
+        "launch": pf_rev_launch,
+        "session": pf_rev_session,
+        "receipt_sha256": hashlib.sha256(pf_rev_raw).hexdigest(),
+    }
+    pf_rev_since = pf_rev_payload["started_ns"] / 1e9
+    known_json = json.dumps([[f"codex:{SOL}", "chatgpt.com"]])
+    expires = str(time.time() + 5.0)
+    cli_script = Path(__file__).resolve().parents[1] / "_review_preflight_log.py"
+    ok_proc = subprocess.run(
+        [
+            sys.executable, "-I", str(cli_script), "--review-preflight-receipt",
+            str(pf_rev_dir), pf_rev_launch, pf_rev_session, str(pf_rev_since), expires, "10",
+            known_json, pf_rev_seal["receipt_sha256"],
+        ],
+        capture_output=True, text=True, check=True,
+    )
+    ok_out = json.loads(ok_proc.stdout)
+    assert ok_out["preflight_sealed"] is True and ok_out["sealed"] is True
+    assert "complete_stable" not in ok_out
+    assert ok_out["routes"] == [f"codex:{SOL}@chatgpt.com"]
+    assert ok_out["requests"] == 2
+    bad_proc = subprocess.run(
+        [
+            sys.executable, "-I", str(cli_script), "--review-preflight-receipt",
+            str(pf_rev_dir), pf_rev_launch, pf_rev_session, str(pf_rev_since), str(time.time() + 5.0), "10",
+            known_json, hashlib.sha256(b"wrong-preflight-seal-digest").hexdigest(),
+        ],
+        capture_output=True, text=True, check=True,
+    )
+    bad_out = json.loads(bad_proc.stdout)
+    assert bad_out["preflight_sealed"] is False and bad_out["sealed"] is False
+
     tainted_launch = "review-12345678-1234-4234-8234-123456789aa3"
     tainted_session = "019d0000-0000-7000-8000-000000000aa3"
     tainted_raw = (root / "review-codex-tainted" / tainted_launch / "receipt.json").read_bytes()
@@ -1261,6 +1303,32 @@ def test_r236_receipt_reader_rejects_extended_acl_and_unverifiable_platform(tmp_
         expected_response_id_sha256=resp_sha,
         expected_output_sha256=out_sha,
     ) is None
+    monkeypatch.undo()
+
+    # Astra R236 P1 #2: Linux ENOTSUP/EOPNOTSUPP (e.g. NFSv4 ACL mount) MUST fail closed,
+    # whereas ENODATA confirms absence of POSIX ACL xattrs.
+    import errno as _errno
+    monkeypatch.setattr(log_mod.sys, "platform", "linux")
+    monkeypatch.setattr(
+        log_mod.os,
+        "getxattr",
+        lambda _fd, _attr: (_ for _ in ()).throw(OSError(_errno.ENOTSUP, "Operation not supported")),
+        raising=False,
+    )
+    assert log_mod.route_from_receipt(root, pf_session, since, 0) is None
+    assert log_mod.review_from_receipt(
+        root, rev_launch, rev_session, since, 0,
+        expected_receipt_sha256=rev_sha,
+        expected_response_id_sha256=resp_sha,
+        expected_output_sha256=out_sha,
+    ) is None
+    monkeypatch.setattr(
+        log_mod.os,
+        "getxattr",
+        lambda _fd, _attr: (_ for _ in ()).throw(OSError(_errno.ENODATA, "No data available")),
+        raising=False,
+    )
+    assert log_mod.route_from_receipt(root, pf_session, since, 0) == [("codex:gpt-6.2-sol", "chatgpt.com")]
     monkeypatch.undo()
 
     # Real macOS APFS extended ACL on 0600 file and 0700 dir MUST be rejected and recover after chmod -N.

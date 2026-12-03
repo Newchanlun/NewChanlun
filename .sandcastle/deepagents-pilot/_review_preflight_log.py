@@ -93,7 +93,9 @@ def _fd_has_no_extended_acl(fd: int) -> bool:
                 getxattr(fd, attr)
                 return False
             except OSError as exc:
-                if exc.errno in (errno.ENODATA, errno.ENOTSUP, errno.EOPNOTSUPP):
+                # 仅 ENODATA 证明当前文件系统支持 POSIX ACL 接口且该对象未设 ACL；
+                # ENOTSUP/EOPNOTSUPP（如 NFSv4 ACL 等非 POSIX 权限机制）一律失败闭合。
+                if exc.errno == errno.ENODATA:
                     continue
                 return False
         return True
