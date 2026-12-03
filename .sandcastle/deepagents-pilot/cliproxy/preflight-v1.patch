@@ -15484,10 +15484,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..9f3db43 100644
+index e69de29..fef86fc 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,26883 @@
+@@ -0,0 +1,27067 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -15932,6 +15932,17 @@ index e69de29..9f3db43 100644
 +	started       int64
 +}
 +
++type coldProbeKey struct {
++	key   string
++	owner string
++}
++
++type pendingColdProbeState struct {
++	count         int
++	failedTurnSeq uint64
++	tainted       bool
++}
++
 +type sealedDirBinding struct {
 +	rootDev    uint64
 +	rootIno    uint64
@@ -16191,7 +16202,7 @@ index e69de29..9f3db43 100644
 +	cancelOpFailAndReleasePendingSlot cancelOpKind = iota
 +	cancelOpReleasePendingGuard
 +	cancelOpReleasePendingGuardClean
-+	cancelOpReleasePendingTotalOnly
++	cancelOpReleaseColdProbe
 +	cancelOpFailAndReleaseReservation
 +	cancelOpReleaseReviewWithSlot
 +	cancelOpRollbackUnpersisted
@@ -16245,9 +16256,10 @@ index e69de29..9f3db43 100644
 +	finalizeWorkers               atomic.Int64
 +	cancelFailMu                  sync.Mutex
 +	activeCancelKeys              = make(map[string]bool)
++	activeColdProbeKeys           = make(map[coldProbeKey]bool)
 +	activeLedgerEntries           = make(map[string]*reviewEntry)
 +	activePendingStates           = make(map[string]*pendingReviewState)
-+	cancelFailPending             = make(map[string]cancelFailRecord)
++	cancelFailPending             = make(map[coldProbeKey]cancelFailRecord)
 +	cancelFailEntries             = make(map[*reviewEntry]cancelFailEntryReq)
 +	cancelTaintPending            = make(map[string]diskTaintJob)
 +	cancelTaintDroppedRoots       = make(map[string]struct{})
@@ -16262,6 +16274,7 @@ index e69de29..9f3db43 100644
 +	diskTaintWorkers              int
 +	reclaimingKeys                = make(map[string]bool)
 +	pendingReviewLaunches         = make(map[string]*pendingReviewState)
++	pendingColdProbes             = make(map[coldProbeKey]*pendingColdProbeState)
 +	pendingReviewTotal            int
 +	reviewTurnSeqGen              uint64
 +	taintWriteOverflow            bool
@@ -17463,27 +17476,60 @@ index e69de29..9f3db43 100644
 +	cancelFailMu.Unlock()
 +}
 +
-+func releasePendingTotalOnlyLocked() {
++func syncActiveColdProbeLocked(cpKey coldProbeKey) {
++	alive := pendingColdProbes[cpKey] != nil
++	cancelFailMu.Lock()
++	if alive {
++		activeColdProbeKeys[cpKey] = true
++	} else {
++		delete(activeColdProbeKeys, cpKey)
++	}
++	cancelFailMu.Unlock()
++}
++
++func releaseColdProbeLocked(cpKey coldProbeKey, failTurnSeq uint64) {
 +	if pendingReviewTotal > 0 {
 +		pendingReviewTotal--
 +	}
++	if failTurnSeq > 0 {
++		if st := pendingReviewLaunches[cpKey.key]; st != nil && reviewOwnerMatches(st.owner, cpKey.owner) && failTurnSeq > st.failedTurnSeq {
++			st.failedTurnSeq = failTurnSeq
++		}
++		if entry := reviewLedger[cpKey.key]; entry != nil && entryOwnerKnownMatches(entry, cpKey.owner) {
++			st := pendingReviewLaunches[cpKey.key]
++			enqueueExistingReviewTurnFailureLocked(entry, failTurnSeq, st != nil && reviewOwnerMatches(st.owner, cpKey.owner) && st.tainted.Load())
++		}
++	}
++	if cp := pendingColdProbes[cpKey]; cp != nil {
++		if failTurnSeq > 0 && failTurnSeq > cp.failedTurnSeq {
++			cp.failedTurnSeq = failTurnSeq
++		}
++		cp.count--
++		if cp.count <= 0 {
++			delete(pendingColdProbes, cpKey)
++			syncActiveColdProbeLocked(cpKey)
++		}
++	}
 +}
 +
-+func releasePendingTotalOnly() {
++func releaseColdProbe(cpKey coldProbeKey, failTurnSeq uint64) {
 +	reviewMu.Lock()
-+	releasePendingTotalOnlyLocked()
++	releaseColdProbeLocked(cpKey, failTurnSeq)
 +	reviewMu.Unlock()
 +}
 +
-+func releasePendingTotalOnlyNonBlocking() {
++func releaseColdProbeNonBlocking(cpKey coldProbeKey, failTurnSeq uint64) {
 +	if reviewMu.TryLock() {
 +		drainCancelFailLocked()
-+		releasePendingTotalOnlyLocked()
++		releaseColdProbeLocked(cpKey, failTurnSeq)
 +		reviewMu.Unlock()
 +		return
 +	}
 +	enqueueCancelSlotRelease(cancelSlotReleaseOp{
-+		kind: cancelOpReleasePendingTotalOnly,
++		kind:    cancelOpReleaseColdProbe,
++		key:     cpKey.key,
++		owner:   cpKey.owner,
++		turnSeq: failTurnSeq,
 +	})
 +}
 +
@@ -17536,8 +17582,10 @@ index e69de29..9f3db43 100644
 +	if st != nil && !reviewOwnerMatches(st.owner, rec.owner) {
 +		st = nil
 +	}
++	cpKey := coldProbeKey{key: rec.key, owner: rec.owner}
++	cp := pendingColdProbes[cpKey]
 +	existed := entry != nil && !entry.sealedFlag && (!entry.sealing || entry == allowSealingEntry)
-+	if !existed && (!rec.allowNewSeq || st == nil) {
++	if !existed && (!rec.allowNewSeq || (st == nil && cp == nil)) {
 +		return false
 +	}
 +	failSeq := rec.turnSeq
@@ -17550,6 +17598,9 @@ index e69de29..9f3db43 100644
 +	if st != nil && failSeq > st.failedTurnSeq {
 +		st.failedTurnSeq = failSeq
 +	}
++	if cp != nil && failSeq > cp.failedTurnSeq {
++		cp.failedTurnSeq = failSeq
++	}
 +	if existed {
 +		enqueueExistingReviewTurnFailureLocked(entry, failSeq, st != nil && st.tainted.Load())
 +	}
@@ -17558,24 +17609,28 @@ index e69de29..9f3db43 100644
 +
 +func enqueueCancelFail(rec cancelFailRecord) {
 +	cancelFailMu.Lock()
-+	// Only active, non-sealing launches tracked in reviewLedger or pendingReviewLaunches can be
-+	// affected by a canceled admission. Filtering against activeCancelKeys bounds cancelFailPending
-+	// strictly by len(reviewLedger)+len(pendingReviewLaunches) without ever overflowing or touching
-+	// unrelated launches.
++	// Only active, non-sealing launches tracked in reviewLedger, pendingReviewLaunches, or
++	// owner-scoped pendingColdProbes can be affected by a canceled admission. Filtering against
++	// activeCancelKeys/activeColdProbeKeys strictly bounds cancelFailPending without touching
++	// unrelated launches or cross-principal state.
++	cpKey := coldProbeKey{key: rec.key, owner: rec.owner}
 +	sealingOrSealed, active := activeCancelKeys[rec.key]
-+	if !active || sealingOrSealed {
++	coldActive := activeColdProbeKeys[cpKey]
++	if (!active || sealingOrSealed) && !coldActive {
 +		cancelFailMu.Unlock()
 +		return
 +	}
-+	if ent := activeLedgerEntries[rec.key]; ent != nil && !entryOwnerKnownMatches(ent, rec.owner) {
-+		cancelFailMu.Unlock()
-+		return
++	if active && !sealingOrSealed {
++		if ent := activeLedgerEntries[rec.key]; ent != nil && !entryOwnerKnownMatches(ent, rec.owner) && !coldActive {
++			cancelFailMu.Unlock()
++			return
++		}
++		if st := activePendingStates[rec.key]; st != nil && !reviewOwnerMatches(st.owner, rec.owner) && !coldActive {
++			cancelFailMu.Unlock()
++			return
++		}
 +	}
-+	if st := activePendingStates[rec.key]; st != nil && !reviewOwnerMatches(st.owner, rec.owner) {
-+		cancelFailMu.Unlock()
-+		return
-+	}
-+	if prev, ok := cancelFailPending[rec.key]; ok {
++	if prev, ok := cancelFailPending[cpKey]; ok {
 +		if rec.turnSeq > prev.turnSeq {
 +			prev.turnSeq = rec.turnSeq
 +		}
@@ -17585,9 +17640,9 @@ index e69de29..9f3db43 100644
 +		if rec.needFreshSeq {
 +			prev.needFreshSeq = true
 +		}
-+		cancelFailPending[rec.key] = prev
++		cancelFailPending[cpKey] = prev
 +	} else {
-+		cancelFailPending[rec.key] = rec
++		cancelFailPending[cpKey] = rec
 +	}
 +	cancelFailNonEmpty.Store(true)
 +	if !cancelFailRunning {
@@ -17834,8 +17889,8 @@ index e69de29..9f3db43 100644
 +			releasePendingGuardLocked(op.key, op.owner, op.turnSeq, op.holdsSlot)
 +		case cancelOpReleasePendingGuardClean:
 +			releasePendingGuardCleanLocked(op.key, op.owner, op.holdsSlot)
-+		case cancelOpReleasePendingTotalOnly:
-+			releasePendingTotalOnlyLocked()
++		case cancelOpReleaseColdProbe:
++			releaseColdProbeLocked(coldProbeKey{key: op.key, owner: op.owner}, op.turnSeq)
 +		case cancelOpFailAndReleaseReservation:
 +			failAndReleaseReservationEntryLocked(op.entry, op.turnSeq, op.pendingTainted, op.pendingFailedSeq, op.holdsSlot)
 +		case cancelOpReleaseReviewWithSlot:
@@ -18042,6 +18097,7 @@ index e69de29..9f3db43 100644
 +		reviewMu.Unlock()
 +		return nil, errReviewSealed
 +	}
++	cpKey := coldProbeKey{key: key, owner: callerOwner}
 +	reviewTurnSeqGen++
 +	turnSeq := reviewTurnSeqGen
 +	// Reject unloaded launches while the disk-taint backlog is still draining after a queue
@@ -18053,6 +18109,9 @@ index e69de29..9f3db43 100644
 +				if st != nil && turnSeq > st.failedTurnSeq {
 +					st.failedTurnSeq = turnSeq
 +				}
++				if cp := pendingColdProbes[cpKey]; cp != nil && turnSeq > cp.failedTurnSeq {
++					cp.failedTurnSeq = turnSeq
++				}
 +				reviewMu.Unlock()
 +				return nil, ErrUnavailable
 +			}
@@ -18063,16 +18122,20 @@ index e69de29..9f3db43 100644
 +		if st != nil && turnSeq > st.failedTurnSeq {
 +			st.failedTurnSeq = turnSeq
 +		}
++		if cp := pendingColdProbes[cpKey]; cp != nil && turnSeq > cp.failedTurnSeq {
++			cp.failedTurnSeq = turnSeq
++		}
 +		if entry != nil {
 +			enqueueExistingReviewTurnFailureLocked(entry, turnSeq, false)
 +		}
 +		reviewMu.Unlock()
 +		return nil, ErrUnavailable
 +	}
-+	// Sol/Astra R240 P1 #1: For cold launches whose ownership is NOT yet established in memory
-+	// (no pendingReviewLaunches[key] and no owner-known reviewLedger[key]), reserve ONLY the global
-+	// 32-slot pendingReviewTotal cap here and defer publishing pendingReviewLaunches[key] until after
-+	// read-only disk owner verification succeeds, so a non-owner cannot preempt a real owner's Seal.
++	// Sol/Astra R240 P1 #1 + Astra R241 P1 #1: For cold launches whose ownership is NOT yet
++	// established in memory (no pendingReviewLaunches[key] and no owner-known reviewLedger[key]),
++	// reserve the global 32-slot cap and track per-(key, callerOwner) cold probe state in
++	// pendingColdProbes (invisible to SealReview and other owners) so later same-owner overload
++	// rejections preserve failedTurnSeq without letting a non-owner preempt a real owner's Seal.
 +	ownerVerifiedInMemory := st != nil || (entry != nil && (entry.owner != "" || entry.ownerTag == ""))
 +	publishedPending := false
 +	if st != nil {
@@ -18088,6 +18151,9 @@ index e69de29..9f3db43 100644
 +		publishedPending = true
 +	} else {
 +		if len(pendingReviewLaunches) >= maxPendingReviewLaunches {
++			if cp := pendingColdProbes[cpKey]; cp != nil && turnSeq > cp.failedTurnSeq {
++				cp.failedTurnSeq = turnSeq
++			}
 +			if entry != nil {
 +				enqueueExistingReviewTurnFailureLocked(entry, turnSeq, false)
 +			}
@@ -18099,6 +18165,14 @@ index e69de29..9f3db43 100644
 +			pendingReviewLaunches[key] = &pendingReviewState{count: 1, owner: callerOwner, started: time.Now().UnixNano()}
 +			syncActiveCancelKeyLocked(key)
 +			publishedPending = true
++		} else {
++			cp := pendingColdProbes[cpKey]
++			if cp == nil {
++				cp = &pendingColdProbeState{}
++				pendingColdProbes[cpKey] = cp
++				syncActiveColdProbeLocked(cpKey)
++			}
++			cp.count++
 +		}
 +	}
 +	waitDiskTaint := pendingDiskTaintKeys[taintKey]
@@ -18112,14 +18186,18 @@ index e69de29..9f3db43 100644
 +				releasePendingSlotLocked(key)
 +			}
 +		} else {
-+			releasePendingTotalOnlyLocked()
++			if fail {
++				releaseColdProbeLocked(cpKey, turnSeq)
++			} else {
++				releaseColdProbeLocked(cpKey, 0)
++			}
 +		}
 +	}
 +	releaseUnpublishedOrFailNonBlocking := func() {
 +		if publishedPending {
 +			failAndReleasePendingSlotNonBlocking(key, turnSeq)
 +		} else {
-+			releasePendingTotalOnlyNonBlocking()
++			releaseColdProbeNonBlocking(cpKey, turnSeq)
 +		}
 +	}
 +
@@ -18155,7 +18233,7 @@ index e69de29..9f3db43 100644
 +				if publishedPending {
 +					releasePendingGuardCleanLocked(key, callerOwner, true)
 +				} else {
-+					releasePendingTotalOnlyLocked()
++					releaseColdProbeLocked(cpKey, 0)
 +				}
 +				reviewMu.Unlock()
 +				return nil, ErrForbidden
@@ -18169,7 +18247,7 @@ index e69de29..9f3db43 100644
 +				if publishedPending {
 +					releasePendingGuardCleanLocked(key, callerOwner, true)
 +				} else {
-+					releasePendingTotalOnlyLocked()
++					releaseColdProbeLocked(cpKey, 0)
 +				}
 +				reviewMu.Unlock()
 +				return nil, ErrForbidden
@@ -18190,7 +18268,7 @@ index e69de29..9f3db43 100644
 +				if publishedPending {
 +					releasePendingGuardCleanLocked(key, callerOwner, true)
 +				} else {
-+					releasePendingTotalOnlyLocked()
++					releaseColdProbeLocked(cpKey, 0)
 +				}
 +				reviewMu.Unlock()
 +				return nil, ErrForbidden
@@ -18204,7 +18282,7 @@ index e69de29..9f3db43 100644
 +				if publishedPending {
 +					releasePendingGuardCleanLocked(key, callerOwner, true)
 +				} else {
-+					releasePendingTotalOnlyLocked()
++					releaseColdProbeLocked(cpKey, 0)
 +				}
 +				reviewMu.Unlock()
 +				return nil, ErrForbidden
@@ -18254,7 +18332,7 @@ index e69de29..9f3db43 100644
 +			if publishedPending {
 +				failAndReleasePendingSlot(key, turnSeq)
 +			} else {
-+				releasePendingTotalOnly()
++				releaseColdProbe(cpKey, turnSeq)
 +			}
 +		}
 +	}()
@@ -18266,25 +18344,25 @@ index e69de29..9f3db43 100644
 +		}
 +		if !publishedPending {
 +			if res.coldSt == coldDiskOwnerForbidden {
-+				releasePendingTotalOnlyNonBlocking()
++				releaseColdProbeNonBlocking(cpKey, 0)
 +				return nil, ErrForbidden
 +			}
 +			if res.coldSt != coldDiskOwnerNotFound && res.coldSt != coldDiskOwnerMatched {
-+				releasePendingTotalOnlyNonBlocking()
++				releaseColdProbeNonBlocking(cpKey, turnSeq)
 +				return nil, ErrUnavailable
 +			}
 +			if !reviewMu.LockContext(ctx) {
-+				releasePendingTotalOnlyNonBlocking()
++				releaseColdProbeNonBlocking(cpKey, turnSeq)
 +				return nil, ErrUnavailable
 +			}
 +			drainCancelFailLocked()
 +			if reclaimingKeys[key] || taintWriteOverflow || pendingDiskTaintKeys[taintKey] != nil {
-+				releasePendingTotalOnlyLocked()
++				releaseColdProbeLocked(cpKey, turnSeq)
 +				reviewMu.Unlock()
 +				return nil, ErrUnavailable
 +			}
 +			if af := activeSealFlights[key]; af != nil {
-+				releasePendingTotalOnlyLocked()
++				releaseColdProbeLocked(cpKey, 0)
 +				reviewMu.Unlock()
 +				if !reviewOwnerMatches(af.owner, callerOwner) {
 +					return nil, ErrForbidden
@@ -18293,49 +18371,86 @@ index e69de29..9f3db43 100644
 +			}
 +			if ent := reviewLedger[key]; ent != nil {
 +				if (ent.owner != "" || ent.ownerTag == "") && !reviewOwnerMatches(ent.owner, callerOwner) {
-+					releasePendingTotalOnlyLocked()
++					releaseColdProbeLocked(cpKey, 0)
 +					reviewMu.Unlock()
 +					return nil, ErrForbidden
 +				}
 +				if ent.sealedFlag || ent.sealing {
-+					releasePendingTotalOnlyLocked()
++					releaseColdProbeLocked(cpKey, 0)
 +					reviewMu.Unlock()
 +					return nil, errReviewSealed
 +				}
 +				if ent.pendingTaint.Load() || ent.sealDecision.Load() == sealDecisionTainted {
-+					releasePendingTotalOnlyLocked()
++					releaseColdProbeLocked(cpKey, turnSeq)
 +					reviewMu.Unlock()
 +					return nil, ErrUnavailable
 +				}
 +			}
 +			if bind, sealedBound := sealedBindings[key]; sealedBound {
-+				releasePendingTotalOnlyLocked()
++				releaseColdProbeLocked(cpKey, 0)
 +				reviewMu.Unlock()
 +				if bind.owner != "" && !reviewOwnerMatches(bind.owner, callerOwner) {
 +					return nil, ErrForbidden
 +				}
 +				return nil, errReviewSealed
 +			}
-+			if curSt := pendingReviewLaunches[key]; curSt != nil {
++			curSt := pendingReviewLaunches[key]
++			if curSt != nil {
 +				if !reviewOwnerMatches(curSt.owner, callerOwner) {
-+					releasePendingTotalOnlyLocked()
++					releaseColdProbeLocked(cpKey, 0)
 +					reviewMu.Unlock()
 +					return nil, ErrForbidden
 +				}
 +				if curSt.tainted.Load() {
-+					releasePendingTotalOnlyLocked()
++					releaseColdProbeLocked(cpKey, turnSeq)
 +					reviewMu.Unlock()
 +					return nil, ErrUnavailable
 +				}
++			} else if len(pendingReviewLaunches) >= maxPendingReviewLaunches {
++				releaseColdProbeLocked(cpKey, turnSeq)
++				reviewMu.Unlock()
++				return nil, ErrUnavailable
++			}
++			var mergedFailedSeq uint64
++			var mergedTainted bool
++			if cp := pendingColdProbes[cpKey]; cp != nil {
++				mergedFailedSeq = cp.failedTurnSeq
++				mergedTainted = cp.tainted
++				cp.count--
++				if cp.count <= 0 {
++					delete(pendingColdProbes, cpKey)
++					syncActiveColdProbeLocked(cpKey)
++				}
++			}
++			if mergedTainted {
++				if pendingReviewTotal > 0 {
++					pendingReviewTotal--
++				}
++				if curSt != nil {
++					curSt.tainted.Store(true)
++				}
++				if ent := reviewLedger[key]; ent != nil && entryOwnerKnownMatches(ent, callerOwner) {
++					enqueueExistingReviewTurnFailureLocked(ent, turnSeq, true)
++				}
++				reviewMu.Unlock()
++				return nil, ErrUnavailable
++			}
++			if curSt != nil {
 +				curSt.count++
-+			} else {
-+				if len(pendingReviewLaunches) >= maxPendingReviewLaunches {
-+					releasePendingTotalOnlyLocked()
-+					reviewMu.Unlock()
-+					return nil, ErrUnavailable
++				if mergedFailedSeq > curSt.failedTurnSeq {
++					curSt.failedTurnSeq = mergedFailedSeq
 +				}
-+				pendingReviewLaunches[key] = &pendingReviewState{count: 1, owner: callerOwner, started: time.Now().UnixNano()}
++			} else {
++				pendingReviewLaunches[key] = &pendingReviewState{
++					count:         1,
++					owner:         callerOwner,
++					failedTurnSeq: mergedFailedSeq,
++					started:       time.Now().UnixNano(),
++				}
 +				syncActiveCancelKeyLocked(key)
++			}
++			if ent := reviewLedger[key]; ent != nil && mergedFailedSeq > 0 && entryOwnerKnownMatches(ent, callerOwner) {
++				enqueueExistingReviewTurnFailureLocked(ent, mergedFailedSeq, false)
 +			}
 +			reviewMu.Unlock()
 +		}
@@ -30141,6 +30256,9 @@ index e69de29..9f3db43 100644
 +	if st := pendingReviewLaunches[key]; st != nil {
 +		st.tainted.Store(true)
 +	}
++	if cp := pendingColdProbes[coldProbeKey{key: key, owner: callerOwner}]; cp != nil {
++		cp.tainted = true
++	}
 +	if entry != nil {
 +		if entry.sealedFlag || entry.sealDecision.Load() == sealDecisionCommitted {
 +			return nil
@@ -30211,6 +30329,9 @@ index e69de29..9f3db43 100644
 +	}
 +	if st := pendingReviewLaunches[key]; st != nil {
 +		st.tainted.Store(true)
++	}
++	if cp := pendingColdProbes[coldProbeKey{key: key, owner: callerOwner}]; cp != nil {
++		cp.tainted = true
 +	}
 +	if entry != nil {
 +		if !entry.sealedFlag && entry.sealDecision.Load() != sealDecisionCommitted {
@@ -30742,29 +30863,37 @@ index e69de29..9f3db43 100644
 +// O_RDONLY only on the final target directory that requires fsync, allowing ONLY macOS's fixed
 +// OS-level /var, /tmp, /etc -> private/* links (verified via Readlinkat on the pinned "/" fd).
 +func openPinnedDirNoFollow(absPath string) (*os.File, error) {
++	f, _, err := openPinnedDirNoFollowStatus(absPath)
++	return f, err
++}
++
++// openPinnedDirNoFollowStatus behaves like openPinnedDirNoFollow and additionally reports
++// notExist=true ONLY when traversal failed with a confirmed ENOENT (so callers can distinguish
++// a non-existent receipt root from permission/I/O/symlink failures).
++func openPinnedDirNoFollowStatus(absPath string) (*os.File, bool, error) {
 +	if absPath == "" || !filepath.IsAbs(absPath) || hasDotDotSegment(absPath) {
-+		return nil, ErrUnavailable
++		return nil, false, ErrUnavailable
 +	}
 +	cleaned := filepath.Clean(absPath)
 +	if cleaned == "" || !filepath.IsAbs(cleaned) {
-+		return nil, ErrUnavailable
++		return nil, false, ErrUnavailable
 +	}
 +	finalFlags := unix.O_RDONLY | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_CLOEXEC
 +	if cleaned == "/" {
 +		rootFD, err := unix.Open("/", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 +		if err != nil {
-+			return nil, ErrUnavailable
++			return nil, false, ErrUnavailable
 +		}
 +		var finalSt unix.Stat_t
 +		if ferr := unix.Fstat(rootFD, &finalSt); ferr != nil || finalSt.Mode&unix.S_IFMT != unix.S_IFDIR {
 +			_ = unix.Close(rootFD)
-+			return nil, ErrUnavailable
++			return nil, false, ErrUnavailable
 +		}
-+		return os.NewFile(uintptr(rootFD), "/"), nil
++		return os.NewFile(uintptr(rootFD), "/"), false, nil
 +	}
 +	curFD, err := unix.Open("/", ancestorTraverseOpenFlags&^unix.O_NOFOLLOW, 0)
 +	if err != nil {
-+		return nil, ErrUnavailable
++		return nil, false, ErrUnavailable
 +	}
 +	closeCur := true
 +	defer func() {
@@ -30784,7 +30913,7 @@ index e69de29..9f3db43 100644
 +	}
 +	for i, part := range parts {
 +		if part == "" || part == "." || part == ".." {
-+			return nil, ErrUnavailable
++			return nil, false, ErrUnavailable
 +		}
 +		stepFlags := ancestorTraverseOpenFlags
 +		if i == len(parts)-1 {
@@ -30793,38 +30922,38 @@ index e69de29..9f3db43 100644
 +		if i == 0 && runtime.GOOS == "darwin" && (part == "var" || part == "tmp" || part == "etc") {
 +			var st unix.Stat_t
 +			if ferr := unix.Fstatat(curFD, part, &st, unix.AT_SYMLINK_NOFOLLOW); ferr != nil {
-+				return nil, ErrUnavailable
++				return nil, errors.Is(ferr, syscall.ENOENT) || errors.Is(ferr, os.ErrNotExist), ErrUnavailable
 +			}
 +			if st.Mode&unix.S_IFMT == unix.S_IFLNK {
 +				var linkBuf [128]byte
 +				n, rerr := unix.Readlinkat(curFD, part, linkBuf[:])
 +				if rerr != nil || n <= 0 || n >= len(linkBuf) {
-+					return nil, ErrUnavailable
++					return nil, false, ErrUnavailable
 +				}
 +				target := string(linkBuf[:n])
 +				want := "private/" + part
 +				if target != want && target != "/"+want {
-+					return nil, ErrUnavailable
++					return nil, false, ErrUnavailable
 +				}
 +				if serr := stepNoFollow("private", ancestorTraverseOpenFlags); serr != nil {
-+					return nil, ErrUnavailable
++					return nil, errors.Is(serr, syscall.ENOENT) || errors.Is(serr, os.ErrNotExist), ErrUnavailable
 +				}
 +				if serr := stepNoFollow(part, stepFlags); serr != nil {
-+					return nil, ErrUnavailable
++					return nil, errors.Is(serr, syscall.ENOENT) || errors.Is(serr, os.ErrNotExist), ErrUnavailable
 +				}
 +				continue
 +			}
 +		}
 +		if serr := stepNoFollow(part, stepFlags); serr != nil {
-+			return nil, ErrUnavailable
++			return nil, errors.Is(serr, syscall.ENOENT) || errors.Is(serr, os.ErrNotExist), ErrUnavailable
 +		}
 +	}
 +	var finalSt unix.Stat_t
 +	if ferr := unix.Fstat(curFD, &finalSt); ferr != nil || finalSt.Mode&unix.S_IFMT != unix.S_IFDIR {
-+		return nil, ErrUnavailable
++		return nil, false, ErrUnavailable
 +	}
 +	closeCur = false
-+	return os.NewFile(uintptr(curFD), cleaned), nil
++	return os.NewFile(uintptr(curFD), cleaned), false, nil
 +}
 +
 +func syncPinnedParentFD(parentFD *os.File, parentPath string) error {
@@ -31335,6 +31464,15 @@ index e69de29..9f3db43 100644
 +		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	if !verifyCommittedSealedFilesInSubRoot(subRoot, savedDigest) {
++		return SealUnavailable, "", 0, 0, false, nil, 0
++	}
++	if _, ownerErrPost := checkSubRootOwnerAccess(rootHandle, subRoot, launch, callerOwner); ownerErrPost != nil {
++		if errors.Is(ownerErrPost, ErrForbidden) {
++			return SealForbidden, "", 0, 0, false, nil, 0
++		}
++		if errors.Is(ownerErrPost, errInvalidProducerMarker) {
++			return SealRejected, "", 0, 0, false, nil, 0
++		}
 +		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	// Never confirm SealOK while wall clock is behind finished_ns or sealed_at_ns (clock rollback),
@@ -32578,6 +32716,9 @@ index e69de29..9f3db43 100644
 +			// and pendingTaint=false so repeat seals still reject (SealRejected), subsequent failure-persist
 +			// jobs are not dropped, and ledger full-eviction flushes taint once storage recovers.
 +			finishSeal(taintedPersisted)
++			if errors.Is(err, ErrForbidden) {
++				return SealForbidden, ""
++			}
 +			return SealRejected, ""
 +		}
 +		if !renamed {
@@ -32640,6 +32781,9 @@ index e69de29..9f3db43 100644
 +			reviewMu.Unlock()
 +			if extraFD != nil {
 +				closeBudgetedPinnedDirFD(extraFD)
++			}
++			if errors.Is(err, ErrForbidden) {
++				return SealForbidden, ""
 +			}
 +			return SealUnavailable, ""
 +		}
@@ -40972,13 +41116,18 @@ index e69de29..9f3db43 100644
 +	return held
 +}
 +
++var peerFlockProbeFn = func(fd int) error {
++	return unix.Flock(fd, unix.LOCK_SH|unix.LOCK_NB)
++}
++
 +// peerHoldsRootFlockReadOnlyContext checks without mutating root or sweeping .staging whether
 +// another process currently holds the exclusive single-writer BSD flock on root's directory inode.
-+// Waiting on the per-root init gate is strictly bounded by ctx.
++// Waiting on the per-root init gate is strictly bounded by ctx, and any open/flock error other than
++// a confirmed ENOENT root returns unavailable=true so transient storage errors never turn into 409.
 +func peerHoldsRootFlockReadOnlyContext(ctx context.Context, root string) (held bool, unavailable bool) {
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok {
-+		return false, false
++		return false, true
 +	}
 +	if hasCachedRootLock(cleanRoot) {
 +		return false, false
@@ -40991,14 +41140,20 @@ index e69de29..9f3db43 100644
 +	if hasCachedRootLock(cleanRoot) {
 +		return false, false
 +	}
-+	f, err := openPinnedDirNoFollow(cleanRoot)
++	f, notExist, err := openPinnedDirNoFollowStatus(cleanRoot)
 +	if err != nil {
-+		return false, false
++		if notExist {
++			return false, false
++		}
++		return false, true
 +	}
 +	defer f.Close()
-+	if err := unix.Flock(int(f.Fd()), unix.LOCK_SH|unix.LOCK_NB); err != nil {
++	if err := peerFlockProbeFn(int(f.Fd())); err != nil {
 +		runtime.KeepAlive(f)
-+		return errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN), false
++		if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
++			return true, false
++		}
++		return false, true
 +	}
 +	_ = unix.Flock(int(f.Fd()), unix.LOCK_UN)
 +	runtime.KeepAlive(f)
@@ -41366,6 +41521,29 @@ index e69de29..9f3db43 100644
 +			return fail(false, ErrUnavailable)
 +		}
 +		e.sealRollbackUnsynced = false
++	}
++	// Astra R241 P1 #2: Before staging/committing first seal, verify disk producer.json owner_tag
++	// against rootHandle/.staging-key and e.owner (matching repeat/cold seal verification) so a
++	// tampered or missing owner_tag cannot produce a sealed receipt or digest.
++	if e.sealed && !e.tainted {
++		if _, ownerErr := checkSubRootOwnerAccess(rootHandle, launchRoot, e.launch, e.owner); ownerErr != nil {
++			if errors.Is(ownerErr, ErrForbidden) || errors.Is(ownerErr, errInvalidProducerMarker) {
++				e.tainted = true
++				e.sealed = false
++				e.sealedAt = 0
++				e.sealedReceiptSHA = ""
++				e.foreignDisk = true
++				e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
++				e.markTaintedPersistedLocked()
++				closeBudgetedPinnedDirFD(e.boundDirFD)
++				e.boundDirFD = nil
++				return false, ownerErr
++			}
++			e.sealed = false
++			e.sealedAt = 0
++			e.sealedReceiptSHA = ""
++			return false, errPreWriteTransientInspect
++		}
 +	}
 +	invalidateOnFail = true
 +	routes := []string{"other"}
@@ -41752,10 +41930,16 @@ index e69de29..9f3db43 100644
 +				e.boundDirFD = nil
 +				return false, ErrUnavailable
 +			}
-+			// Sol R237 P1 + Astra R238 P1: Re-open and verify both committed files (receipt.json +
-+			// seal.sha256) through the pinned launchRoot (ownership, 0600 mode, no extended ACL,
-+			// exact sealed digest) via the shared post-fsync helper BEFORE returning SealOK.
++			// Sol R237 P1 + Astra R238 P1 + Astra R241 P1 #2: Re-open and verify both committed files
++			// (receipt.json + seal.sha256) AND producer.json owner_tag through the pinned launchRoot
++			// AFTER directory fsyncs complete BEFORE returning SealOK.
 +			if !verifyCommittedSealedFilesInSubRoot(launchRoot, sealedDigest) {
++				return true, ErrUnavailable
++			}
++			if _, ownerErrPost := checkSubRootOwnerAccess(rootHandle, launchRoot, e.launch, e.owner); ownerErrPost != nil {
++				if errors.Is(ownerErrPost, ErrForbidden) {
++					return true, ErrForbidden
++				}
 +				return true, ErrUnavailable
 +			}
 +		}
@@ -78204,10 +78388,10 @@ index 0000000..f46c0f2
 +func notifyColdDiskOwnerProbe(string) {}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled.go b/sdk/preflightreceipt/seal_hook_enabled.go
 new file mode 100644
-index 0000000..be7391e
+index 0000000..92bf4fe
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled.go
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,166 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -78352,6 +78536,13 @@ index 0000000..be7391e
 +		delete(reviewLedger, k)
 +		syncActiveCancelKeyLocked(k)
 +	}
++	for cpKey := range pendingColdProbes {
++		if !strings.HasPrefix(cpKey.key, prefix) {
++			continue
++		}
++		delete(pendingColdProbes, cpKey)
++		syncActiveColdProbeLocked(cpKey)
++	}
 +	for k, b := range sealedBindings {
 +		if !strings.HasPrefix(k, prefix) {
 +			continue
@@ -78369,10 +78560,10 @@ index 0000000..be7391e
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..56f0f5c
+index 0000000..135ccc5
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,4761 @@
+@@ -0,0 +1,4947 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -83132,5 +83323,191 @@ index 0000000..56f0f5c
 +	}
 +	if hasCachedRootLock(corruptRoot) {
 +		t.Fatalf("invalid producer.json cold requests unexpectedly acquired cached root lock on %s", corruptRoot)
++	}
++
++	// 5g. Astra R241 P1 #1: While a brand-new launch's first request (Turn 1) is inside cold disk probe,
++	//     a later same-owner request (Turn 2) rejected by global concurrency overload MUST preserve its
++	//     failedTurnSeq and merge it when Turn 1 publishes, so Turn 1 completing cannot SealOK!
++	coldSeqRoot := filepath.Join(t.TempDir(), "r272-cold-overload-seq")
++	defer retireCachedRootLock(coldSeqRoot)
++	if err := os.Mkdir(coldSeqRoot, 0o700); err != nil {
++		t.Fatalf("mkdir coldSeqRoot: %v", err)
++	}
++	coldSeqLaunch := "review-e2720120-2222-4333-8444-555555550020"
++	coldSeqSess := "11111111-2222-4333-8444-555555557220"
++
++	t1EnteredCold := make(chan struct{})
++	t1ReleaseCold := make(chan struct{})
++	var t1ColdOnce atomic.Bool
++	restoreT1Hook := setColdDiskOwnerProbeHook(func(probeOwner string) {
++		if probeOwner == ownerA && t1ColdOnce.CompareAndSwap(false, true) {
++			close(t1EnteredCold)
++			<-t1ReleaseCold
++		}
++	})
++	defer restoreT1Hook()
++
++	t1Ch := make(chan pendRes, 1)
++	go func() {
++		g, perr := BeginPendingReviewContext(ctxA, coldSeqRoot, coldSeqLaunch)
++		t1Ch <- pendRes{g: g, err: perr}
++	}()
++	<-t1EnteredCold
++	restoreT1Hook()
++
++	// Fill remaining 31 global slots so Turn 2 for the SAME (coldSeqLaunch, ownerA) hits 503 overload!
++	fillerGuards := make([]*PendingReviewGuard, 0, maxPendingReviewInFlight-1)
++	for i := 0; i < maxPendingReviewInFlight-1; i++ {
++		fg, ferr := BeginPendingReviewContext(ctxA, coldSeqRoot, fmt.Sprintf("review-e2720121-2222-4333-8444-55555555%04d", i))
++		if ferr != nil || fg == nil {
++			close(t1ReleaseCold)
++			for _, g := range fillerGuards {
++				g.ReleaseClean()
++			}
++			t.Fatalf("filler BeginPendingReviewContext #%d failed: (%v, %v)", i, fg, ferr)
++		}
++		fillerGuards = append(fillerGuards, fg)
++	}
++	// Turn 2 arrives AFTER Turn 1, hits global overload -> MUST return ErrUnavailable AND record failedTurnSeq > Turn 1!
++	if g2, err2 := BeginPendingReviewContext(ctxA, coldSeqRoot, coldSeqLaunch); g2 != nil || !errors.Is(err2, ErrUnavailable) {
++		if g2 != nil {
++			g2.ReleaseClean()
++		}
++		close(t1ReleaseCold)
++		for _, g := range fillerGuards {
++			g.ReleaseClean()
++		}
++		t.Fatalf("Turn 2 during Turn 1 cold probe = (%v, %v), want (nil, ErrUnavailable)", g2, err2)
++	}
++	close(t1ReleaseCold)
++	t1Res := <-t1Ch
++	for _, g := range fillerGuards {
++		g.ReleaseClean()
++	}
++	if t1Res.err != nil || t1Res.g == nil {
++		t.Fatalf("Turn 1 BeginPendingReviewContext = (%v, %v), want guard", t1Res.g, t1Res.err)
++	}
++	resT1, errT1 := ReserveReviewContext(ctxA, coldSeqRoot, coldSeqLaunch, t1Res.g.TurnSeq())
++	if errT1 != nil || resT1 == nil {
++		t1Res.g.Release()
++		t.Fatalf("Turn 1 ReserveReviewContext = (%v, %v), want reservation", resT1, errT1)
++	}
++	resT1.SetTurnSeq(t1Res.g.TurnSeq())
++	resT1.AttachPendingSlot(t1Res.g)
++	t1Res.g.Release()
++	ctxT1, colT1, errB1 := BeginReviewReserved(ctxA, resT1, coldSeqSess, "gpt-6.2-sol")
++	if errB1 != nil {
++		resT1.Release()
++		t.Fatalf("Turn 1 BeginReviewReserved: %v", errB1)
++	}
++	ctxT1, exT1, errS1 := colT1.Start(ctxT1, "codex", "gpt-6.2-sol")
++	if errS1 != nil {
++		colT1.HandlerDone(false)
++		t.Fatalf("Turn 1 Start: %v", errS1)
++	}
++	sseT1 := `data: {"type":"response.completed","response":{"id":"resp_r272_cold_seq","status":"completed","model":"gpt-6.2-sol","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++	clT1 := httptransport.Decorate(ctxT1, &http.Client{Transport: fakeTransport(func(req *http.Request) (*http.Response, error) {
++		return &http.Response{
++			StatusCode: http.StatusOK,
++			Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++			Body:       io.NopCloser(strings.NewReader(sseT1)),
++			TLS:        verifiedTLSState("chatgpt.com"),
++		}, nil
++	})})
++	reqT1, _ := http.NewRequestWithContext(ctxT1, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	respT1, errDo1 := clT1.Do(reqT1)
++	if errDo1 != nil {
++		exT1.End()
++		colT1.HandlerDone(false)
++		t.Fatalf("Turn 1 Do: %v", errDo1)
++	}
++	_, _ = io.ReadAll(respT1.Body)
++	_ = respT1.Body.Close()
++	observeStrictSSEForTest(colT1, []byte(sseT1))
++	exT1.End()
++	colT1.Complete(true)
++	colT1.HandlerDone(true)
++	if stSeq, digSeq := SealReviewWithDigestContext(ctxA, coldSeqRoot, coldSeqLaunch, coldSeqSess); stSeq != SealRejected || digSeq != "" {
++		t.Fatalf("SealReviewWithDigestContext after later Turn 2 overload during Turn 1 cold probe = (%v, %q), want (SealRejected, \"\")", stSeq, digSeq)
++	}
++
++	// 5h. Astra R241 P1 #2: First seal MUST verify producer.json owner_tag both pre-commit AND post-sync
++	//     (even when tampered owner_tag is still valid 64-hex with intact launch + started_unix_ns).
++	tamperRoot := filepath.Join(t.TempDir(), "r272-first-seal-owner-tamper")
++	defer retireCachedRootLock(tamperRoot)
++	tamperPreLaunch := "review-e2720130-2222-4333-8444-555555550030"
++	tamperPreSess := "11111111-2222-4333-8444-555555557230"
++	runCompleteReviewTurnOwnedForTest(t, ctxA, tamperRoot, tamperPreLaunch, tamperPreSess, "resp_r272_tamper_pre")
++	rewriteOwnerTag := func(targetRoot, targetLaunch, badTag string) {
++		t.Helper()
++		p := filepath.Join(targetRoot, targetLaunch, "producer.json")
++		raw, rerr := os.ReadFile(p)
++		if rerr != nil {
++			t.Fatalf("read producer.json %s: %v", p, rerr)
++		}
++		m, okM := decodeReviewReservationMarker(raw)
++		if !okM {
++			t.Fatalf("decode producer.json %s failed: %s", p, string(raw))
++		}
++		m.OwnerTag = badTag
++		out, merr := json.Marshal(m)
++		if merr != nil {
++			t.Fatalf("marshal tampered producer.json: %v", merr)
++		}
++		if werr := os.WriteFile(p, out, 0o600); werr != nil {
++			t.Fatalf("write tampered producer.json: %v", werr)
++		}
++	}
++	wrongHexTag := strings.Repeat("a", 64)
++	rewriteOwnerTag(tamperRoot, tamperPreLaunch, wrongHexTag)
++	if stPre, digPre := SealReviewWithDigestContext(ctxA, tamperRoot, tamperPreLaunch, tamperPreSess); stPre != SealForbidden || digPre != "" {
++		t.Fatalf("first seal with pre-commit tampered owner_tag = (%v, %q), want (SealForbidden, \"\")", stPre, digPre)
++	}
++	if _, statErr := os.Lstat(filepath.Join(tamperRoot, tamperPreLaunch, "seal.sha256")); !errors.Is(statErr, os.ErrNotExist) {
++		t.Fatalf("pre-commit tampered owner_tag unexpectedly wrote seal.sha256: err=%v", statErr)
++	}
++
++	// Post-sync owner_tag tamper: pass pre-commit check, tamper producer.json inside before-commit hook,
++	// and verify post-sync check still refuses to return SealOK or any digest!
++	tamperPostLaunch := "review-e2720131-2222-4333-8444-555555550031"
++	tamperPostSess := "11111111-2222-4333-8444-555555557231"
++	runCompleteReviewTurnOwnedForTest(t, ctxA, tamperRoot, tamperPostLaunch, tamperPostSess, "resp_r272_tamper_post")
++	var tamperPostOnce atomic.Bool
++	restoreBeforeCommit := setBeforeSealCommitHook(func() {
++		if tamperPostOnce.CompareAndSwap(false, true) {
++			rewriteOwnerTag(tamperRoot, tamperPostLaunch, strings.Repeat("b", 64))
++		}
++	})
++	stPost, digPost := SealReviewWithDigestContext(ctxA, tamperRoot, tamperPostLaunch, tamperPostSess)
++	restoreBeforeCommit()
++	if stPost != SealForbidden || digPost != "" {
++		t.Fatalf("first seal with post-sync tampered owner_tag = (%v, %q), want (SealForbidden, \"\")", stPost, digPost)
++	}
++
++	// 5i. Astra R241 P2: Cold peer-flock probe MUST return retryable SealUnavailable (503) on flock
++	//     errors like ENOLCK or EIO, while preserving SealRejected (409) when root is confirmed ENOENT.
++	nonexistentRoot := filepath.Join(t.TempDir(), "r272-never-created-root")
++	if stNoRoot, digNoRoot := SealReviewWithDigestContext(ctxA, nonexistentRoot, "review-e2720140-2222-4333-8444-555555550040", sess); stNoRoot != SealRejected || digNoRoot != "" {
++		t.Fatalf("cold seal on confirmed nonexistent root = (%v, %q), want (SealRejected, \"\")", stNoRoot, digNoRoot)
++	}
++	flockErrRoot := filepath.Join(t.TempDir(), "r272-peer-flock-error")
++	if err := os.Mkdir(flockErrRoot, 0o700); err != nil {
++		t.Fatalf("mkdir flockErrRoot: %v", err)
++	}
++	defer retireCachedRootLock(flockErrRoot)
++	invalidInFlockRoot := "review-e2720141-2222-4333-8444-555555550041"
++	if err := os.Mkdir(filepath.Join(flockErrRoot, invalidInFlockRoot), 0o700); err != nil {
++		t.Fatalf("mkdir invalidInFlockRoot: %v", err)
++	}
++	oldPeerFlockFn := peerFlockProbeFn
++	peerFlockProbeFn = func(int) error { return syscall.ENOLCK }
++	stMissingEnolck, digMissingEnolck := SealReviewWithDigestContext(ctxA, flockErrRoot, "review-e2720142-2222-4333-8444-555555550042", sess)
++	stInvalidEnolck, digInvalidEnolck := SealReviewWithDigestContext(ctxA, flockErrRoot, invalidInFlockRoot, sess)
++	peerFlockProbeFn = oldPeerFlockFn
++	if stMissingEnolck != SealUnavailable || digMissingEnolck != "" {
++		t.Fatalf("cold seal on missing launch with ENOLCK peer flock = (%v, %q), want (SealUnavailable, \"\")", stMissingEnolck, digMissingEnolck)
++	}
++	if stInvalidEnolck != SealUnavailable || digInvalidEnolck != "" {
++		t.Fatalf("cold seal on invalid marker with ENOLCK peer flock = (%v, %q), want (SealUnavailable, \"\")", stInvalidEnolck, digInvalidEnolck)
 +	}
 +}
