@@ -316,7 +316,7 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                         timer_armed = False
                         can_itimer = False
                 if not timer_started:
-                    if not can_pkill:
+                    if not can_pkill or ACTIVE_PROCS:
                         result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
                         break
                     import threading
@@ -371,30 +371,9 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                                         except OSError:
                                             delivered = False
                                 if not delivered:
-                                    if _ev.is_set():
+                                    if _ev.is_set() or ACTIVE_PROCS:
                                         return
-                                    # 进程内 SIGALRM 唤醒原语均失效且主线程仍阻塞超时：核验归属清扫活跃子进程组后直接退 2，绝不永久挂起或报绿。
-                                    has_wid = hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT")
-                                    for _ap in list(ACTIVE_PROCS):
-                                        if _ap.returncode is not None or not has_wid:
-                                            continue
-                                        owned_ap = False
-                                        while True:
-                                            try:
-                                                os.waitid(os.P_PID, _ap.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
-                                                owned_ap = True
-                                                break
-                                            except InterruptedError:
-                                                continue
-                                            except OSError:
-                                                break
-                                        if owned_ap:
-                                            try:
-                                                os.killpg(_ap.pid, signal.SIGKILL)
-                                            except OSError:
-                                                pass
-                                    if _ev.is_set():
-                                        return
+                                    # 仅在 ACTIVE_PROCS 为空（无活跃 Git 子进程）时允许进入看门狗回退；若两种唤醒原语均失效且主线程仍阻塞超时，直接退 2 失败闭合，绝不挂起或遗留子进程。
                                     os._exit(2)
                                 _ev.wait(_WRITE_ALARM_REPEAT_SEC)
 
@@ -756,6 +735,17 @@ def _require_waitid():
         raise Fault("GIT", b"waitid", "运行环境拒绝 waitid(WNOWAIT)（%s），拒绝启动 Git 子进程" % (e.strerror or e))
 
 
+def _waitstatus_to_exitcode(st):
+    """兼容 Python 3.8（无 os.waitstatus_to_exitcode）将 waitpid 原始状态解码为返回码。"""
+    if hasattr(os, "waitstatus_to_exitcode"):
+        return os.waitstatus_to_exitcode(st)
+    if os.WIFEXITED(st):
+        return os.WEXITSTATUS(st)
+    if os.WIFSIGNALED(st):
+        return -os.WTERMSIG(st)
+    raise ValueError("invalid wait status: %r" % (st,))
+
+
 class _ChildProc:
     """受控独立会话子进程句柄：保证 fork 后立即入册，启动握手受截止时间与取消信号约束。"""
 
@@ -781,7 +771,7 @@ class _ChildProc:
             except InterruptedError:
                 continue
         if wpid == self.pid:
-            self.returncode = os.waitstatus_to_exitcode(st)
+            self.returncode = _waitstatus_to_exitcode(st)
         return self.returncode
 
     def wait(self, timeout=None):
@@ -2252,16 +2242,26 @@ def main(argv):
         for code, obj, msg in sorted(reds):
             if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:
                 break
+        rc = 1
         if fault is None and not reds:
             err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),
                        idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)
             if err is None:
-                return 0
-            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
+                rc = 0
+            else:
+                fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
         if fault:
             emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)
-            return 2
-        return 1
+            rc = 2
+        # 活跃子进程已全部清扫：先触发可能已入队的 Python 取消处理器，再交回内核 SIG_DFL，
+        # 避免 main 返回后在 atexit 或解释器关闭阶段收到取消信号被吞成原退出码或打成未捕获异常。
+        time.monotonic()
+        for sig in CANCEL_SIGNALS:
+            try:
+                signal.signal(sig, signal.SIG_DFL)
+            except (OSError, ValueError):
+                pass
+        return rc
     except CancelledBySignal as c:
         _IN_CANCEL_CLEANUP = True
         if CANCEL_SIGNALS:
