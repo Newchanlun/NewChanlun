@@ -179,7 +179,9 @@ def _get_libc_close_range():
 
 
 def _raise_cancel(signum, _frame):
+    global _IN_CANCEL_CLEANUP
     if not _IN_CANCEL_CLEANUP:
+        _IN_CANCEL_CLEANUP = True
         raise CancelledBySignal(signum)
 
 
@@ -348,12 +350,52 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                     wd_wait = max(0.001, min(lims) - time.monotonic())
 
                     def _watch(_tid=main_tid, _ev=stop_ev, _wait=wd_wait):
+                        alrm_blocked = False
+                        if hasattr(signal, "pthread_sigmask"):
+                            try:
+                                signal.pthread_sigmask(signal.SIG_BLOCK, {alrm, *CANCEL_SIGNALS})
+                                alrm_blocked = True
+                            except OSError:
+                                pass
                         if not _ev.wait(_wait):
                             while not _ev.is_set():
+                                delivered = False
                                 try:
                                     signal.pthread_kill(_tid, alrm)
+                                    delivered = True
                                 except OSError:
-                                    return
+                                    if alrm_blocked:
+                                        try:
+                                            os.kill(os.getpid(), alrm)
+                                            delivered = True
+                                        except OSError:
+                                            delivered = False
+                                if not delivered:
+                                    if _ev.is_set():
+                                        return
+                                    # 进程内 SIGALRM 唤醒原语均失效且主线程仍阻塞超时：核验归属清扫活跃子进程组后直接退 2，绝不永久挂起或报绿。
+                                    has_wid = hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT")
+                                    for _ap in list(ACTIVE_PROCS):
+                                        if _ap.returncode is not None or not has_wid:
+                                            continue
+                                        owned_ap = False
+                                        while True:
+                                            try:
+                                                os.waitid(os.P_PID, _ap.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
+                                                owned_ap = True
+                                                break
+                                            except InterruptedError:
+                                                continue
+                                            except OSError:
+                                                break
+                                        if owned_ap:
+                                            try:
+                                                os.killpg(_ap.pid, signal.SIGKILL)
+                                            except OSError:
+                                                pass
+                                    if _ev.is_set():
+                                        return
+                                    os._exit(2)
                                 _ev.wait(_WRITE_ALARM_REPEAT_SEC)
 
                     wd = threading.Thread(target=_watch, daemon=True)
@@ -2198,6 +2240,7 @@ def main(argv):
                 else:
                     for sig in CANCEL_SIGNALS:
                         if sig in pending:
+                            _IN_CANCEL_CLEANUP = True
                             raise CancelledBySignal(sig)
             try:
                 signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)
