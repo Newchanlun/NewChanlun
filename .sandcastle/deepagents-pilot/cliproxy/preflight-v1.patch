@@ -13924,10 +13924,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..2a838f2 100644
+index e69de29..4c99eb4 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,25216 @@
+@@ -0,0 +1,25363 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -26194,6 +26194,43 @@ index e69de29..2a838f2 100644
 +	return rootHandle.Lstat(name)
 +}
 +
++// fchmodPinnedDir0700 normalizes a newly-created private subdirectory to exact mode 0700 via
++// fchmod on its pinned "." descriptor, neutralizing restrictive process umasks (e.g. 0277 -> 0500)
++// or inherited special bits (e.g. setgid 02700) without path-based chmod races.
++func fchmodPinnedDir0700(subRoot *os.Root) (os.FileInfo, error) {
++	if subRoot == nil {
++		return nil, ErrUnavailable
++	}
++	df, err := subRoot.Open(".")
++	if err != nil {
++		return nil, err
++	}
++	defer df.Close()
++	if err := unix.Fchmod(int(df.Fd()), 0700); err != nil {
++		runtime.KeepAlive(df)
++		return nil, err
++	}
++	runtime.KeepAlive(df)
++	return df.Stat()
++}
++
++// ensureCreatedPrivateFileMode0600 normalizes a newly-created O_EXCL file descriptor to exact
++// mode 0600 via fchmod so restrictive process umasks (e.g. 0277 -> 0400) never leave read-only
++// or non-0600 private receipt/key files on disk.
++func ensureCreatedPrivateFileMode0600(f *os.File) error {
++	if f == nil {
++		return ErrUnavailable
++	}
++	fi, err := f.Stat()
++	if err != nil {
++		return err
++	}
++	if fi.Mode().Perm() != 0600 || fi.Mode()&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky) != 0 {
++		return f.Chmod(0600)
++	}
++	return nil
++}
++
 +func openVerifiedSubdir(rootHandle *os.Root, name string) (*os.Root, os.FileInfo, error) {
 +	if rootHandle == nil || name == "" || strings.ContainsRune(name, filepath.Separator) || name == "." || name == ".." {
 +		return nil, nil, ErrUnavailable
@@ -26478,27 +26515,44 @@ index e69de29..2a838f2 100644
 +}
 +
 +func verifyProducerMarkerOnlySubdir(subRoot *os.Root, dirMod time.Time, launch string) (int64, time.Time, bool) {
++	started, lastMod, ok, _ := verifyProducerMarkerOnlySubdirStatus(subRoot, dirMod, launch)
++	return started, lastMod, ok
++}
++
++func verifyProducerMarkerOnlySubdirStatus(subRoot *os.Root, dirMod time.Time, launch string) (int64, time.Time, bool, bool) {
 +	if subRoot == nil || !ValidReviewLaunch(launch) {
-+		return 0, time.Time{}, false
++		return 0, time.Time{}, false, false
 +	}
 +	children, truncated, err := readDirCapped(subRoot, 1)
-+	if err != nil || truncated || len(children) != 1 || children[0].Name() != "producer.json" {
-+		return 0, time.Time{}, false
++	if err != nil {
++		return 0, time.Time{}, false, true
++	}
++	if truncated || len(children) != 1 || children[0].Name() != "producer.json" {
++		return 0, time.Time{}, false, false
 +	}
 +	mfi, merr := subRoot.Lstat("producer.json")
-+	if merr != nil || !mfi.Mode().IsRegular() || mfi.Mode()&os.ModeSymlink != 0 || mfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(mfi) {
-+		return 0, time.Time{}, false
++	if merr != nil {
++		if errors.Is(merr, os.ErrNotExist) {
++			return 0, time.Time{}, false, false
++		}
++		return 0, time.Time{}, false, true
 +	}
-+	raw, _, _, _, ok := readPrivateRegularFileInSubdir(subRoot, "producer.json", 4096)
++	if !mfi.Mode().IsRegular() || mfi.Mode()&os.ModeSymlink != 0 || mfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(mfi) {
++		return 0, time.Time{}, false, false
++	}
++	raw, _, _, _, ok, trans := readPrivateRegularFileInSubdirWithLstatStatus(subRoot, "producer.json", 4096, false, mfi)
++	if trans {
++		return 0, time.Time{}, false, true
++	}
 +	if !ok {
-+		return 0, time.Time{}, false
++		return 0, time.Time{}, false, false
 +	}
 +	var marker reviewReservationMarker
 +	if decodeExactReceiptJSON(raw, reviewMarkerJSONKeys, &marker) != nil ||
 +		marker.Schema != ReviewSchema ||
 +		marker.Launch != launch ||
 +		marker.Started <= 0 {
-+		return 0, time.Time{}, false
++		return 0, time.Time{}, false, false
 +	}
 +	lastMod := dirMod
 +	if mfi.ModTime().After(lastMod) {
@@ -26507,7 +26561,7 @@ index e69de29..2a838f2 100644
 +	if ts := time.Unix(0, marker.Started); ts.After(lastMod) {
 +		lastMod = ts
 +	}
-+	return marker.Started, lastMod, true
++	return marker.Started, lastMod, true, false
 +}
 +
 +func isVerifiedInterruptedSealSubdir(subRoot *os.Root, dirMod time.Time, launch string, disk ReviewReceipt) (time.Time, bool) {
@@ -26586,9 +26640,18 @@ index e69de29..2a838f2 100644
 +
 +func loadReviewEntryFromSubRoot(subRoot *os.Root, dirMod time.Time, dir, launch, session string, now time.Time) (*reviewEntry, bool, error) {
 +	finfo, err := subRoot.Lstat("receipt.json")
++	if err != nil && !errors.Is(err, os.ErrNotExist) {
++		// Transient I/O or permission failure inspecting receipt.json MUST return ErrUnavailable
++		// rather than fabricating and caching a foreignDisk/tainted ledger entry.
++		return nil, true, ErrUnavailable
++	}
 +	if err != nil || !finfo.Mode().IsRegular() || finfo.Mode()&os.ModeSymlink != 0 || finfo.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(finfo) || finfo.Size() <= 0 || finfo.Size() > maxReviewReceiptBytes {
 +		if errors.Is(err, os.ErrNotExist) {
-+			if markerStarted, markerLastMod, okMarker := verifyProducerMarkerOnlySubdir(subRoot, dirMod, launch); okMarker {
++			markerStarted, markerLastMod, okMarker, transMarker := verifyProducerMarkerOnlySubdirStatus(subRoot, dirMod, launch)
++			if transMarker {
++				return nil, true, ErrUnavailable
++			}
++			if okMarker {
 +				// Crash-leftover or invalidated producer marker-only directory: non-reusable and
 +				// unsealable, yet distinguished from genuinely foreign directories so expired
 +				// quota reclamation can safely remove it after retention.
@@ -26675,7 +26738,10 @@ index e69de29..2a838f2 100644
 +		if validProducer && !disk.Sealed {
 +			_, sealErr := subRoot.Lstat("seal.sha256")
 +			_, pendErr := subRoot.Lstat("seal.pending.json")
-+			if !errors.Is(sealErr, os.ErrNotExist) || !errors.Is(pendErr, os.ErrNotExist) {
++			if (sealErr != nil && !errors.Is(sealErr, os.ErrNotExist)) || (pendErr != nil && !errors.Is(pendErr, os.ErrNotExist)) {
++				return nil, true, ErrUnavailable
++			}
++			if sealErr == nil || pendErr == nil {
 +				if intLastMod, okInt := isVerifiedInterruptedSealSubdir(subRoot, dirMod, launch, disk); okInt {
 +					taintedPersisted = true
 +					touched = intLastMod
@@ -26707,7 +26773,10 @@ index e69de29..2a838f2 100644
 +	if validProducer && disk.Sealed {
 +		// A clean sealed directory cannot simultaneously contain an unfinished seal.pending.json,
 +		// a corrupted/foreign/timestamp-mismatched producer.json marker, or any unexpected extra files.
-+		if !verifyReviewDirAllowedEntries(subRoot, launch, disk.Started, true) {
++		if okDir, transDir := verifyReviewDirAllowedEntriesStatus(subRoot, launch, disk.Started, true); !okDir {
++			if transDir {
++				return nil, true, ErrUnavailable
++			}
 +			return &reviewEntry{
 +				directory:        dir,
 +				launch:           launch,
@@ -28550,33 +28619,57 @@ index e69de29..2a838f2 100644
 +}
 +
 +func readVerifiedSealDigestWithIdentityFromRoot(subRoot *os.Root) (string, uint64, uint64, bool, bool) {
++	digest, dev, ino, hasID, ok, _ := readVerifiedSealDigestWithIdentityFromRootStatus(subRoot)
++	return digest, dev, ino, hasID, ok
++}
++
++// readVerifiedSealDigestWithIdentityFromRootStatus distinguishes transient I/O/permission errors
++// (transientErr=true -> SealUnavailable) from confirmed missing/malformed/foreign seal.sha256
++// (ok=false, transientErr=false -> SealRejected).
++func readVerifiedSealDigestWithIdentityFromRootStatus(subRoot *os.Root) (string, uint64, uint64, bool, bool, bool) {
 +	if subRoot == nil {
-+		return "", 0, 0, false, false
++		return "", 0, 0, false, false, true
 +	}
 +	finfo, err := subRoot.Lstat("seal.sha256")
-+	if err != nil || !finfo.Mode().IsRegular() || finfo.Mode()&os.ModeSymlink != 0 || finfo.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(finfo) || finfo.Size() != 64 {
-+		return "", 0, 0, false, false
++	if err != nil {
++		if errors.Is(err, os.ErrNotExist) {
++			return "", 0, 0, false, false, false
++		}
++		return "", 0, 0, false, false, true
++	}
++	if !finfo.Mode().IsRegular() || finfo.Mode()&os.ModeSymlink != 0 || finfo.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(finfo) || finfo.Size() != 64 {
++		return "", 0, 0, false, false, false
 +	}
 +	f, err := subRoot.OpenFile("seal.sha256", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 +	if err != nil {
-+		return "", 0, 0, false, false
++		if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ELOOP) {
++			return "", 0, 0, false, false, false
++		}
++		return "", 0, 0, false, false, true
 +	}
 +	fStat, statErr := f.Stat()
-+	if statErr != nil || !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() != 64 {
++	if statErr != nil {
 +		_ = f.Close()
-+		return "", 0, 0, false, false
++		return "", 0, 0, false, false, true
++	}
++	if !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() != 64 {
++		_ = f.Close()
++		return "", 0, 0, false, false, false
 +	}
 +	raw, readErr := io.ReadAll(io.LimitReader(f, 65))
 +	_ = f.Close()
-+	if readErr != nil || len(raw) != 64 {
-+		return "", 0, 0, false, false
++	if readErr != nil {
++		return "", 0, 0, false, false, true
++	}
++	if len(raw) != 64 {
++		return "", 0, 0, false, false, false
 +	}
 +	digest := string(raw)
 +	if !isSHA256Hex(digest) {
-+		return "", 0, 0, false, false
++		return "", 0, 0, false, false, false
 +	}
 +	dev, ino, hasID := statDevIno(fStat)
-+	return digest, dev, ino, hasID, true
++	return digest, dev, ino, hasID, true, false
 +}
 +
 +func readVerifiedSealDigestFromRoot(subRoot *os.Root) (string, bool) {
@@ -28794,8 +28887,11 @@ index e69de29..2a838f2 100644
 +	if !isSHA256Hex(diskEntry.sealedReceiptSHA) {
 +		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
-+	savedDigest, ok := readVerifiedSealDigestFromRoot(subRoot)
-+	if !ok || diskEntry.sealedReceiptSHA != savedDigest {
++	savedDigest, _, _, _, okSeal, transSeal := readVerifiedSealDigestWithIdentityFromRootStatus(subRoot)
++	if transSeal {
++		return SealUnavailable, "", 0, 0, false, nil, 0
++	}
++	if !okSeal || diskEntry.sealedReceiptSHA != savedDigest {
 +		return SealRejected, "", 0, 0, false, nil, 0
 +	}
 +	if expectedSHA != "" && savedDigest != expectedSHA {
@@ -28803,7 +28899,10 @@ index e69de29..2a838f2 100644
 +	}
 +	// Enforce exact sealed directory shape shared with first seal and inspectProducerReceiptSubdir:
 +	// reject contradictory seal.pending.json, invalid/mismatched producer.json, or unexpected extra files before confirming SealOK.
-+	if !verifyReviewDirAllowedEntries(subRoot, launch, diskEntry.started, true) {
++	if okDir, transDir := verifyReviewDirAllowedEntriesStatus(subRoot, launch, diskEntry.started, true); !okDir {
++		if transDir {
++			return SealUnavailable, "", 0, 0, false, nil, 0
++		}
 +		return SealRejected, "", 0, 0, false, nil, 0
 +	}
 +	// Always confirm launch, root, and pinned root-parent fsyncs plus active root/launch inode binding
@@ -32366,10 +32465,11 @@ index e69de29..2a838f2 100644
 +	qState.mu.Unlock()
 +	defer untrackStagingEntry(root, stagingKeyTempName)
 +
++	errCh := ensureCreatedPrivateFileMode0600(f)
 +	_, errW := f.Write(data)
 +	errS := f.Sync()
 +	errC := f.Close()
-+	if errW != nil || errS != nil || errC != nil {
++	if errCh != nil || errW != nil || errS != nil || errC != nil {
 +		_ = removeStagingEntryTracked(root, stagingRoot, stagingKeyTempName)
 +		return ErrUnavailable
 +	}
@@ -32541,6 +32641,12 @@ index e69de29..2a838f2 100644
 +		trackStagingEntry(root, name)
 +		f, oerr := stagingRoot.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 +		if oerr == nil {
++			if errCh := ensureCreatedPrivateFileMode0600(f); errCh != nil {
++				_ = f.Close()
++				_ = stagingRoot.Remove(name)
++				untrackStagingEntry(root, name)
++				return "", nil, nil, ErrUnavailable
++			}
 +			qState.noteDeltaLocked(stagingRoot, beforeCreateMeta, 1)
 +			var once sync.Once
 +			release := func() {
@@ -32665,11 +32771,20 @@ index e69de29..2a838f2 100644
 +		}
 +		*inspectBudget--
 +	}
-+	subRoot, _, oerr := openVerifiedSubdir(stagingRoot, createdName)
++	subRoot, subFI, oerr := openVerifiedSubdir(stagingRoot, createdName)
 +	if oerr != nil {
 +		_ = removeStagingEntryTracked(root, stagingRoot, createdName)
 +		untrackStagingEntry(root, createdName)
 +		return "", nil, nil, ErrUnavailable
++	}
++	if subFI.Mode().Perm() != 0700 || subFI.Mode()&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky) != 0 {
++		newFI, chErr := fchmodPinnedDir0700(subRoot)
++		if chErr != nil || newFI == nil || newFI.Mode().Perm() != 0700 {
++			_ = subRoot.Close()
++			_ = removeStagingEntryTracked(root, stagingRoot, createdName)
++			untrackStagingEntry(root, createdName)
++			return "", nil, nil, ErrUnavailable
++		}
 +	}
 +	var once sync.Once
 +	release := func() {
@@ -34706,6 +34821,30 @@ index e69de29..2a838f2 100644
 +			if cfi, serr := lstatTopLevel(rootHandle, ".staging"); serr == nil && cfi.IsDir() && cfi.Mode()&os.ModeSymlink == 0 {
 +				createdDev, createdIno, hasCreatedID = statDevIno(cfi)
 +				stFI = cfi
++				if cfi.Mode().Perm() != 0700 || cfi.Mode()&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky) != 0 {
++					stagingTmp, _, oerr := openVerifiedSubdirWithLstat(rootHandle, ".staging", cfi)
++					if oerr != nil {
++						if hasCreatedID {
++							_ = syncRootIndexControlMutation(rootHandle, func() error {
++								removeVerifiedEmptySubdirWithBudget(rootHandle, ".staging", createdDev, createdIno, true, inspectBudget)
++								return nil
++							})
++						}
++						return nil, ErrUnavailable
++					}
++					newFI, chErr := fchmodPinnedDir0700(stagingTmp)
++					_ = stagingTmp.Close()
++					if chErr != nil || newFI == nil || newFI.Mode().Perm() != 0700 {
++						if hasCreatedID {
++							_ = syncRootIndexControlMutation(rootHandle, func() error {
++								removeVerifiedEmptySubdirWithBudget(rootHandle, ".staging", createdDev, createdIno, true, inspectBudget)
++								return nil
++							})
++						}
++						return nil, ErrUnavailable
++					}
++					stFI = newFI
++				}
 +			}
 +		}
 +		if syncErr := syncPinnedDir(rootHandle, root); syncErr != nil {
@@ -36326,11 +36465,12 @@ index e69de29..2a838f2 100644
 +		_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
++	errCh := ensureCreatedPrivateFileMode0600(mf)
 +	mfi, mStatErr := mf.Stat()
 +	_, errW := mf.Write(markerData)
 +	errS := mf.Sync()
 +	errC := mf.Close()
-+	if mStatErr != nil || errW != nil || errS != nil || errC != nil {
++	if errCh != nil || mStatErr != nil || errW != nil || errS != nil || errC != nil {
 +		_ = stageSubRoot.Remove("producer.json")
 +		_ = stageSubFD.Close()
 +		_ = stageSubRoot.Close()
@@ -38374,10 +38514,11 @@ index e69de29..2a838f2 100644
 +			cleanupSealStage(false, false)
 +			return fail(false, merr)
 +		}
++		errMCh := ensureCreatedPrivateFileMode0600(mf)
 +		_, errMW := mf.Write(markerBytes)
 +		errMS := mf.Sync()
 +		errMC := mf.Close()
-+		if errMW != nil || errMS != nil || errMC != nil {
++		if errMCh != nil || errMW != nil || errMS != nil || errMC != nil {
 +			cleanupSealStage(false, false)
 +			return fail(false, ErrUnavailable)
 +		}
@@ -38390,10 +38531,11 @@ index e69de29..2a838f2 100644
 +			cleanupSealStage(false, false)
 +			return fail(false, perr)
 +		}
++		errPCh := ensureCreatedPrivateFileMode0600(pf)
 +		_, errPW := pf.Write(data)
 +		errPS := pf.Sync()
 +		errPC := pf.Close()
-+		if errPW != nil || errPS != nil || errPC != nil {
++		if errPCh != nil || errPW != nil || errPS != nil || errPC != nil {
 +			cleanupSealStage(true, false)
 +			return fail(false, ErrUnavailable)
 +		}
@@ -38406,10 +38548,11 @@ index e69de29..2a838f2 100644
 +			cleanupSealStage(true, false)
 +			return fail(false, serr)
 +		}
++		errSCh := ensureCreatedPrivateFileMode0600(sf)
 +		_, errSW := sf.WriteString(sealedDigest)
 +		errSS := sf.Sync()
 +		errSC := sf.Close()
-+		if errSW != nil || errSS != nil || errSC != nil {
++		if errSCh != nil || errSW != nil || errSS != nil || errSC != nil {
 +			cleanupSealStage(true, true)
 +			return fail(false, ErrUnavailable)
 +		}
@@ -38517,13 +38660,17 @@ index e69de29..2a838f2 100644
 +		}
 +		if sealed {
 +			if okDir, transDir := verifyReviewDirAllowedEntriesStatus(launchRoot, e.launch, e.started, true); !okDir {
++				if transDir {
++					// Final rename (seal.pending.json -> receipt.json) and ancestor fsyncs ALREADY
++					// succeeded on disk. Preserve committed sealed state and return (true, ErrUnavailable)
++					// so SealReviewWithDigest records the sealed binding and returns retryable 503
++					// instead of tainting the launch as 409!
++					return true, ErrUnavailable
++				}
++				e.tainted = true
 +				e.sealed = false
 +				e.sealedAt = 0
 +				e.sealedReceiptSHA = ""
-+				if transDir {
-+					return false, ErrUnavailable
-+				}
-+				e.tainted = true
 +				e.foreignDisk = true
 +				e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
 +				e.markTaintedPersistedLocked()
@@ -75016,10 +75163,10 @@ index 0000000..664f6de
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..1d91d50
+index 0000000..d03bf34
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,2534 @@
+@@ -0,0 +1,2778 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -77551,6 +77698,250 @@ index 0000000..1d91d50
 +				t.Fatalf("ensurePrivateRoot after restoring umask failed: %v", errRetry)
 +			}
 +			defer retireCachedRootLock(root000)
++		}
++	})
++}
++
++func TestR262TransientSealIOAndRestrictiveUmaskEndToEnd(t *testing.T) {
++	runCompleteReviewTurn := func(t *testing.T, root, launch, session, respID string) {
++		t.Helper()
++		ctx, c, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview(%s): %v", launch, err)
++		}
++		ctxExec, ex, err := c.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start(%s): %v", launch, err)
++		}
++		sse := fmt.Sprintf(`data: {"type":"response.completed","response":{"id":%q,"status":"completed","model":"gpt-6.2-sol","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`+"\n\n", respID)
++		cl := httptransport.Decorate(ctxExec, &http.Client{Transport: fakeTransport(func(req *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode: http.StatusOK,
++				Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body:       io.NopCloser(strings.NewReader(sse)),
++				TLS:        verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(ctxExec, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do(%s): %v", launch, err)
++		}
++		_, _ = io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(c, []byte(sse))
++		ex.End()
++		c.Complete(true)
++		c.HandlerDone(true)
++	}
++
++	// 1. Sol R225 P2 #1:
++	//    When final rename (seal.pending.json -> receipt.json) and syncSealAncestors have already
++	//    succeeded, a transient I/O/permission error in post-sync verifyReviewDirAllowedEntriesStatus
++	//    MUST preserve committed sealed state and return SealUnavailable (503) so repeat SealReview
++	//    in the same process confirms SealOK (200) once storage recovers (never tainting as 409).
++	t.Run("post-rename-transient-dir-read-preserves-seal-and-recovers-in-same-process", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r262-post-rename-transient")
++		launch := "review-e2620101-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555552621"
++		runCompleteReviewTurn(t, root, launch, session, "resp_r262_1")
++		defer retireCachedRootLock(root)
++
++		if os.Geteuid() != 0 {
++			// Wait until syncSealAncestors's final lstatTopLevel(rootLease.dir, launch) (AFTER final
++			// rename has already committed sealed receipt.json + seal.sha256!) then make producer.json
++			// temporarily unreadable (0000) so post-sync verifyReviewDirAllowedEntriesStatus gets EACCES.
++			prodPath := filepath.Join(root, launch, "producer.json")
++			sealPath := filepath.Join(root, launch, "seal.sha256")
++			var flipped atomic.Bool
++			restore := setTopLevelLstatHook(func(name string) {
++				if name == launch && !flipped.Load() {
++					if _, err := os.Lstat(sealPath); err == nil {
++						if flipped.CompareAndSwap(false, true) {
++							_ = os.Chmod(prodPath, 0000)
++						}
++					}
++				}
++			})
++			defer func() {
++				restore()
++				_ = os.Chmod(prodPath, 0600)
++			}()
++			st1, dig1 := SealReviewWithDigest(root, launch, session)
++			restore()
++			if !flipped.Load() {
++				t.Fatal("expected post-rename lstatTopLevel hook to fire after seal.sha256 landed")
++			}
++			if st1 != SealUnavailable || dig1 != "" {
++				t.Fatalf("first SealReviewWithDigest on post-rename EACCES = (%v, %q), want (SealUnavailable, \"\")", st1, dig1)
++			}
++			// Restore producer.json readability -> same-process retry MUST confirm SealOK (NOT 409)!
++			if err := os.Chmod(prodPath, 0600); err != nil {
++				t.Fatal(err)
++			}
++			st2, dig2 := SealReviewWithDigest(root, launch, session)
++			if st2 != SealOK || !isSHA256Hex(dig2) {
++				t.Fatalf("retry SealReviewWithDigest after storage recovery = (%v, %q), want (SealOK, 64hex)", st2, dig2)
++			}
++		}
++	})
++
++	// 2. Sol R225 P2 #2 + Astra R225 P2 #2:
++	//    Transient I/O errors during cold-load (loadReviewEntryFromSubRoot) or repeat seal
++	//    (readVerifiedSealDigestWithIdentityFromRootStatus / verifyReviewDirAllowedEntriesStatus)
++	//    MUST return ErrUnavailable / SealUnavailable (never caching foreignDisk=true or returning 409).
++	t.Run("cold-load-and-repeat-seal-transient-io-never-caches-foreign-or-rejects", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r262-cold-load-transient")
++		launch := "review-e2620201-2222-4333-8444-555555550001"
++		session := "22222222-2222-4333-8444-555555552622"
++		runCompleteReviewTurn(t, root, launch, session, "resp_r262_2")
++		defer retireCachedRootLock(root)
++
++		st0, dig0 := SealReviewWithDigest(root, launch, session)
++		if st0 != SealOK || !isSHA256Hex(dig0) {
++			t.Fatalf("initial SealReviewWithDigest = (%v, %q), want SealOK", st0, dig0)
++		}
++
++		// Deterministic closed-*os.Root check (runs on BOTH Linux root Docker and non-root macOS):
++		// loadReviewEntryFromSubRoot and readVerifiedSealDigestWithIdentityFromRootStatus MUST
++		// report transient error instead of foreignDisk / non-transient mismatch.
++		closedSub, err := os.OpenRoot(filepath.Join(root, launch))
++		if err != nil {
++			t.Fatal(err)
++		}
++		_ = closedSub.Close()
++		entClosed, _, errClosed := loadReviewEntryFromSubRoot(closedSub, time.Now(), filepath.Join(root, launch), launch, session, time.Now())
++		if !errors.Is(errClosed, ErrUnavailable) || entClosed != nil {
++			t.Fatalf("loadReviewEntryFromSubRoot(closedSub) = (%v, %v), want (nil, ErrUnavailable)", entClosed, errClosed)
++		}
++		if _, _, _, _, okS, transS := readVerifiedSealDigestWithIdentityFromRootStatus(closedSub); okS || !transS {
++			t.Fatalf("readVerifiedSealDigestWithIdentityFromRootStatus(closedSub) = (ok=%v, trans=%v), want (false, true)", okS, transS)
++		}
++
++		// On non-root, simulate cold restart + real EACCES on receipt.json / seal.sha256 / producer.json:
++		// cold-load admission MUST NOT cache a foreignDisk ledger entry, and repeat seal MUST return
++		// SealUnavailable (503) during EACCES and SealOK (200) once 0600 is restored.
++		if os.Geteuid() != 0 {
++			key := filepath.Clean(root) + "\x00" + launch
++			reviewMu.Lock()
++			if e := reviewLedger[key]; e != nil {
++				closeBudgetedPinnedDirFD(e.boundDirFD)
++				e.boundDirFD = nil
++				delete(reviewLedger, key)
++			}
++			if b, ok := sealedBindings[key]; ok {
++				closeBudgetedPinnedDirFD(b.dirFD)
++				delete(sealedBindings, key)
++			}
++			reviewMu.Unlock()
++
++			prodPath := filepath.Join(root, launch, "producer.json")
++			sealPath := filepath.Join(root, launch, "seal.sha256")
++			if err := os.Chmod(prodPath, 0000); err != nil {
++				t.Fatal(err)
++			}
++			defer func() {
++				_ = os.Chmod(prodPath, 0600)
++				_ = os.Chmod(sealPath, 0600)
++			}()
++
++			// Admission probe hitting cold-load while producer.json is unreadable MUST return ErrUnavailable
++			// and MUST NOT insert a foreignDisk=true entry into reviewLedger!
++			if rBad, errBad := ReserveReview(root, launch); errBad == nil || rBad != nil {
++				if rBad != nil {
++					rBad.Release()
++				}
++				t.Fatalf("ReserveReview on unreadable producer.json unexpectedly succeeded")
++			}
++			reviewMu.Lock()
++			cached := reviewLedger[key]
++			reviewMu.Unlock()
++			if cached != nil {
++				t.Fatalf("cold-load transient EACCES poisoned reviewLedger with foreignDisk=%v entry!", cached.foreignDisk)
++			}
++			// Repeat seal while producer.json is 0000 -> SealUnavailable (503), NOT SealRejected (409)!
++			if stProd, _ := SealReviewWithDigest(root, launch, session); stProd != SealUnavailable {
++				t.Fatalf("SealReviewWithDigest with 0000 producer.json = %v, want SealUnavailable", stProd)
++			}
++			if err := os.Chmod(prodPath, 0600); err != nil {
++				t.Fatal(err)
++			}
++			// Repeat seal while seal.sha256 is 0000 -> SealUnavailable (503), NOT SealRejected (409)!
++			if err := os.Chmod(sealPath, 0000); err != nil {
++				t.Fatal(err)
++			}
++			if stSeal, _ := SealReviewWithDigest(root, launch, session); stSeal != SealUnavailable {
++				t.Fatalf("SealReviewWithDigest with 0000 seal.sha256 = %v, want SealUnavailable", stSeal)
++			}
++			if err := os.Chmod(sealPath, 0600); err != nil {
++				t.Fatal(err)
++			}
++			// Storage recovered -> cold-restart SealReviewWithDigest confirms SealOK with original digest!
++			stRec, digRec := SealReviewWithDigest(root, launch, session)
++			if stRec != SealOK || digRec != dig0 {
++				t.Fatalf("SealReviewWithDigest after EACCES recovery = (%v, %q), want (SealOK, %q)", stRec, digRec, dig0)
++			}
++		}
++	})
++
++	// 3. Astra R225 P2 #1:
++	//    Non-root end-to-end first admission, turn persistence, sealing, and restart startup validation
++	//    under restrictive umask 0277 (which strips owner write bit 0200 on Mkdir/OpenFile):
++	//    all created dirs (.staging, stage-dir-*, stage-seal-*, launch dir) MUST be normalized to 0700
++	//    and all created private files (.staging-key, producer.json, receipt.json, seal.sha256) to 0600.
++	t.Run("restrictive-umask-0277-full-admission-seal-and-restart-validation", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r262-umask-0277-e2e")
++		launch := "review-e2620301-2222-4333-8444-555555550001"
++		session := "33333333-2222-4333-8444-555555552623"
++
++		oldMask := syscall.Umask(0277)
++		runCompleteReviewTurn(t, root, launch, session, "resp_r262_umask")
++		st, dig := SealReviewWithDigest(root, launch, session)
++		syscall.Umask(oldMask)
++		defer retireCachedRootLock(root)
++
++		if st != SealOK || !isSHA256Hex(dig) {
++			t.Fatalf("end-to-end SealReviewWithDigest under umask 0277 = (%v, %q), want (SealOK, 64hex)", st, dig)
++		}
++		for _, dirP := range []string{root, filepath.Join(root, ".staging"), filepath.Join(root, launch)} {
++			fi, err := os.Lstat(dirP)
++			if err != nil || fi.Mode().Perm() != 0700 {
++				t.Fatalf("dir %s mode under umask 0277 = (%v, %v), want exact 0700", dirP, fi, err)
++			}
++		}
++		for _, fileP := range []string{
++			filepath.Join(root, ".staging-key"),
++			filepath.Join(root, launch, "producer.json"),
++			filepath.Join(root, launch, "receipt.json"),
++			filepath.Join(root, launch, "seal.sha256"),
++		} {
++			fi, err := os.Lstat(fileP)
++			if err != nil || fi.Mode().Perm() != 0600 {
++				t.Fatalf("file %s mode under umask 0277 = (%v, %v), want exact 0600", fileP, fi, err)
++			}
++		}
++
++		// Simulate restart under normal umask: ValidateConfiguredRoot + cold-restart SealReviewWithDigest MUST succeed!
++		retireCachedRootLock(root)
++		key := filepath.Clean(root) + "\x00" + launch
++		reviewMu.Lock()
++		if e := reviewLedger[key]; e != nil {
++			closeBudgetedPinnedDirFD(e.boundDirFD)
++			e.boundDirFD = nil
++			delete(reviewLedger, key)
++		}
++		if b, ok := sealedBindings[key]; ok {
++			closeBudgetedPinnedDirFD(b.dirFD)
++			delete(sealedBindings, key)
++		}
++		reviewMu.Unlock()
++
++		if err := ValidateConfiguredRoot(root); err != nil {
++			t.Fatalf("ValidateConfiguredRoot after umask 0277 run failed: %v", err)
++		}
++		stRestart, digRestart := SealReviewWithDigest(root, launch, session)
++		if stRestart != SealOK || digRestart != dig {
++			t.Fatalf("cold-restart SealReviewWithDigest after umask 0277 = (%v, %q), want (SealOK, %q)", stRestart, digRestart, dig)
 +		}
 +	})
 +}
