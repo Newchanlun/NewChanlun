@@ -48,9 +48,9 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 已发送或已发布的裁决只有原裁决为 `PASS` 且状态为 `success` 时才允许追平。`publication` 和 `done` journal 的 `result` 均须含正整数 ID，SHA、状态和描述须匹配登记的 run；两份记录并存时，ID 也须一致。沿用 PASS 的描述还须绑定 `reused_from` 的来源。若 journal 已记为 `reconciled_not_applied` 却仍有 `publication`，须先人工对账。归属有效、未发送终态且无 `publication` 的中途 `STALE` 不挡追平。登记、裁决或终态 journal 损坏时不追平，也不占队首。
 
-读取绑定 App 的审查状态时，失败或在途的最新同名 check run 优先。若 check run 成功，则保留现有的 commit status（含 ID 和描述），无论该 status 成功或失败；没有 commit status 时，成功的 check run 不能代替合入所需的发布回执。
+读取绑定 App 的审查状态时，失败或在途的最新同名 check run 优先。若 check run 成功，则保留现有的 commit status（含 ID 和描述），无论该 status 成功或失败；没有 commit status 时，成功的 check run 不能代替合入所需的发布回执。同名 check run 有 `started_at` 时按开始时间取最新，同一时间按 ID 决胜；缺少有效 `started_at` 的记录中取最大 ID，若该记录仍在途或 ID 更新，就不让旧记录覆盖它。
 
-远端检查报失败时，巡检才在计划追平时读取状态明细。仅当 commit status 的 `id` 是正整数，且 `failure` 或 `error` 的描述与同 head 旧契约 run 的对应终态描述完全一致时，才豁免追平；失败或在途的 check run 不豁免，也不会被 commit status 绿灯覆盖。当前契约最新 run 已有任一终态 journal 为 `pending` 或 `done`，或已有 `publication`，就不豁免。此规则也适用于已改记为 `STALE` 的 run。状态明细或本地证据不可读时不豁免。
+计划追平时，若未被本地监督或登记门拦下，且该 head 存在绑定 App 的审查检查或 commit status，巡检就读取 `review_status`，用与双锁复核相同的有效状态判断能否占队首；尚无绑定检查或状态时，计划阶段只查本地证据。仅当 commit status 的 `id` 是正整数，且 `failure` 或 `error` 的描述与同 head 旧契约 run 的对应终态描述完全一致时，才豁免追平；失败或在途的 check run 不豁免，也不会被 commit status 绿灯覆盖。当前契约最新 run 已有任一终态 journal 为 `pending` 或 `done`，或已有 `publication`，就不豁免。此规则也适用于已改记为 `STALE` 的 run。状态明细或本地证据不可读时不豁免。
 
 自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。旧 head 或旧契约的裁决不能作为合入凭据。登记损坏、错放，或最新 run 未完结、非 PASS、证据不可读时，不回退到旧绿灯。
 
@@ -197,6 +197,8 @@ HOST 切换步骤：
 中间沿用 PASS 还须满足这些条件才可跳过：`reused_from` 包含非空 `run_id`，`reviews` 为空列表，`verifier` 为 `null`，`graded_round.verified` 为空对象，且无工蜂派发痕迹。该 run 的发布描述须包含沿用来源。
 
 沿用和新派发前都核对该 PR 的历史 run 目录。若 run 目录是符号链接、`target.json` 不是常规文件（包括悬空符号链接），或已有派发、裁决等证据却缺少 `target.json`，不沿用、不派工；恢复有效登记后再继续。若当前 attempt 已有运行证据但缺少 `target.json`，控制器持目录锁拒绝生成新身份；恢复原登记后再跑。空目录或仅有 `owner.lock` 时照常准入、登记，也不影响沿用。
+
+派核实器或发布终态前，控制器持 PR 登记锁重读本轮 `target.json`，确认目录真实、文件可读且为常规文件，登记有效并与冻结目标一致。登记缺失、是链接或内容变更时，保留现有证据，停止派发或发布，等待人工对账。
 
 `patch_id` 是 `merge_base..head` 每个改动路径的路径、前后 mode、前后 blob 清单的 sha256，补丁逐字相同时才相等。控制器用 `git diff-tree` 生成清单，不受本地 diff 配置影响。不用 `git patch-id`，因为它忽略空白。main 只改了 PR 没碰的文件时 `patch_id` 不变；冲突解决，或 main 也改了 PR 碰过的文件，都会让它变化并触发重审。残余风险：同一补丁放到新 base 上语义可能变（例如 main 改了被调用的函数）。重审时模型会读新 base 上的相关源码，沿用时不读。CI 会在新 head 上重跑；汇总门 `ci-ok` 是 main 的必需检查（#1742 裁定），CI 失败会拦住合入。
 

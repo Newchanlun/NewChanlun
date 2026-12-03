@@ -327,6 +327,46 @@ _BAD_REGISTRATION_TIMES = [None, 0, -1, True, "999"]
 _BAD_RUN_REGISTRATIONS = [*_BAD_REGISTRATION_TIMES, "损坏 JSON", "悬空链接", "错放另一 head", "并列时间"]
 
 
+_CURRENT_REGISTRATION_DAMAGE = [
+    "删除", "时间为零", "时间为空", "时间改为另一个正整数", "符号链接", "篡改 head_ref", "损坏 JSON",
+]
+
+
+def _damage_current_registration(folder, damage):
+    path = folder / "target.json"
+    if damage == "删除":
+        path.unlink()
+    elif damage == "符号链接":
+        original = folder / "original-target.json"
+        path.rename(original)
+        path.symlink_to(original)
+    elif damage == "损坏 JSON":
+        path.write_text("{")
+    else:
+        record = module._read(path)
+        if damage == "篡改 head_ref":
+            record["head_ref"] += "-changed"
+        else:
+            record["registered_at_ns"] = {
+                "时间为零": 0, "时间为空": None, "时间改为另一个正整数": record["registered_at_ns"] + 1,
+            }[damage]
+        module._save(path, record)
+
+
+def test_supersession_rejects_current_run_directory_symlink(lane):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    moved = lane.state_root / "original-run"
+    folder.rename(moved)
+    folder.symlink_to(moved, target_is_directory=True)
+
+    with lane._pr_lock(target.pr_number), pytest.raises(EffectPending, match="当前 run 登记不可读"):
+        lane._superseded_on_head(target)
+
+    assert module._read(moved / "target.json") == asdict(target)
+    assert not lane.gateway.sent
+
+
 def _save_bad_sibling_registration(lane, target, bad):
     other = replace(target, attempt=target.attempt + 1, run_id=str(uuid.uuid4()),
                     registered_at_ns=target.registered_at_ns + 1)
@@ -1644,12 +1684,13 @@ def test_zero_tool_pass_is_never_reused(lane, env):
     assert lane.gateway.sent == ["pending", "error", "pending", "success"]
 
 
-@pytest.mark.parametrize("field", ["POLICY", "REVIEW_CONTRACT"])
-def test_policy_or_contract_change_is_not_reused(lane, env, monkeypatch, field):
+@pytest.mark.parametrize(("field", "value"), [("POLICY", "changed"), ("REVIEW_CONTRACT", "sha256:" + "f" * 64)])
+def test_policy_or_contract_change_is_not_reused(lane, env, monkeypatch, field, value):
     lane.review_pr(1810)
-    monkeypatch.setattr(module, field, "changed")
+    monkeypatch.setattr(module, field, value)
     _advance_main(lane, env)
     result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS"
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
 
 

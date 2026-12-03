@@ -368,7 +368,7 @@ def test_tied_latest_registrations_fail_closed_in_plan_and_under_both_locks(lane
     def register_on_recheck(sha, app_id):
         if sha == head:
             reads.append(sha)
-            if len(reads) == (1 if behind else 2):
+            if len(reads) == 2:
                 _assert_review_write_locks_held(lane, number, head)
                 review._save(path, asdict(pending))
         return read_status(sha, app_id)
@@ -379,7 +379,7 @@ def test_tied_latest_registrations_fail_closed_in_plan_and_under_both_locks(lane
     with monkeypatch.context() as scoped:
         scoped.setattr(github, "review_status", register_on_recheck)
         actions = sweep.merge_actions(pulls, states)
-    assert reads == [head] * (1 if behind else 2) and not github.calls
+    assert reads == [head, head] and not github.calls
     assert acts(actions, number) == [waiting] and actions[0]["queue_head"] is False
 
     with pytest.raises(ValueError, match="并列最新登记时间"):
@@ -741,7 +741,7 @@ def test_detached_supervisor_blocks_plan_and_locked_write(lane, monkeypatch, slo
 
     def status(sha, app_id):
         reads.append(sha)
-        if stage == "写请求前" and len(reads) == (1 if behind else 2):
+        if stage == "写请求前" and len(reads) == 2:
             _assert_review_write_locks_held(lane, number, head)
             activate()
         return read_status(sha, app_id)
@@ -753,7 +753,8 @@ def test_detached_supervisor_blocks_plan_and_locked_write(lane, monkeypatch, slo
     actions = sweep.merge_actions([pr], {number: github.pr(number)})
     assert acts(actions, number) == ["behind-waiting" if behind else "waiting"] and not github.calls
     assert sweep._supervisor_activity(number, head, host.rows) == ("blocked" if evidence == "仅派发登记" else "live")
-    assert len(reads) == (int(not behind and stage != "计划") + int(stage == "写请求前"))
+    plan_read = stage != "计划" or (behind and evidence != "仅派发登记")
+    assert len(reads) == int(plan_read) + int(stage == "写请求前")
     if stage == "计划":
         if evidence == "仅派发登记":
             assert actions[0]["queue_head"] is False
@@ -964,7 +965,7 @@ def test_missing_registered_slot_yields_queue_and_blocks_write(lane, monkeypatch
     def remove_at_locked_read(sha, app):
         if sha == head:
             reads.append(sha)
-            if len(reads) == (1 if behind else 2):
+            if len(reads) == 2:
                 _assert_review_write_locks_held(lane, number, head)
                 shutil.rmtree(folder / slot)
         return status(sha, app)
@@ -1033,8 +1034,8 @@ def test_manual_review_started_during_locked_remote_read_blocks_write(lane, monk
         github.states[number] = {"mergeable_state": "behind"}
 
     read = getattr(github, during)
-    # 追平的计划阶段不读状态明细；合入的计划阶段会先读一次。
-    write_read = 1 if behind else 2
+    # 此处计划阶段先读一次，双锁内才模拟新审查启动。
+    write_read = 2
     reads = []
 
     def start_review_on_read(*args):
@@ -1271,14 +1272,15 @@ def test_update_requires_same_graded_pass_evidence_in_plan_and_under_both_locks(
 
     def damage_on_recheck(sha, app_id):
         assert sha == head
-        _assert_review_write_locks_held(lane, number, head)
         checked.append(sha)
-        review._save(path, invalid)
+        if len(checked) == 2:
+            _assert_review_write_locks_held(lane, number, head)
+            review._save(path, invalid)
         return read_status(sha, app_id)
 
     monkeypatch.setattr(github, "review_status", damage_on_recheck)
     actions = sweep.merge_actions(pulls, states)
-    assert checked == [head] and not github.calls
+    assert checked == [head, head] and not github.calls
     assert acts(actions, number) == ["behind-waiting"] and actions[0]["queue_head"] is False
 
 
@@ -1991,19 +1993,18 @@ def test_update_rereads_review_status_once_under_both_locks(lane, monkeypatch, c
 
     def read_checks(sha, bindings):
         check_reads.append(sha)
-        planned = checks(sha, bindings)
-        if change == "check run 失败":
-            github.review_statuses[sha] = {"id": 1002, "sha": sha, "state": "failure",
-                                           "description": "", "source": "check_run"}
-        return planned
+        return checks(sha, bindings)
 
     def read_status(sha, app_id):
         status_reads.append(sha)
-        _assert_review_write_locks_held(lane, number, sha)
-        if change == "读取超时":
-            _hang()
-        if change == "读取失败":
-            raise RuntimeError("HTTP 502")
+        if len(status_reads) == 2:
+            _assert_review_write_locks_held(lane, number, sha)
+            if change == "check run 失败":
+                return {"id": 1002, "sha": sha, "state": "failure", "description": "", "source": "check_run"}
+            if change == "读取超时":
+                _hang()
+            if change == "读取失败":
+                raise RuntimeError("HTTP 502")
         return status(sha, app_id)
 
     monkeypatch.setattr(github, "checks", read_checks)
@@ -2017,7 +2018,7 @@ def test_update_rereads_review_status_once_under_both_locks(lane, monkeypatch, c
     expected = {"check run 失败": "behind-waiting", "读取超时": "evidence-insufficient",
                 "读取失败": "evidence-insufficient", "未变化": "update-branch"}
     assert acts(out) == [expected[change]]
-    assert check_reads == status_reads == [head]
+    assert check_reads == [head] and status_reads == [head, head]
     assert github.calls == ([("update", number, head)] if change == "未变化" else [])
 
 
@@ -2051,7 +2052,8 @@ def test_behind_pr_with_local_failure_or_invalid_registration_yields_queue_head(
     assert acts(actions, 1811)[-1] == "update-branch"
     other_head = github._pr(1811)["head"]["sha"]
     assert github.calls == [("update", 1811, other_head)] and not host.spawned
-    assert status_reads == [other_head]  # 计划阶段不为非失败状态再读远端；唯一读取发生在追平前。
+    # BLOCK 缺派发证据、登记损坏：都先被本地门拦下。1811 无绑定检查，只在双锁内读取。
+    assert status_reads == ([target.head_sha, other_head] if local == "FAILED" else [other_head])
 
 
 @pytest.mark.parametrize("state", ["failure", "error"])
@@ -2161,14 +2163,15 @@ def test_malformed_old_failure_blocks_update_in_plan_and_under_both_locks(lane, 
 
 
 @pytest.mark.parametrize("recheck", [None, "pending", "success", "check-failure", "check-pending", "failure"])
-def test_update_planned_on_old_failure_requires_old_failure_under_both_locks(lane, monkeypatch, recheck):
+@pytest.mark.parametrize("check_state", ["failure", "success"])
+def test_update_planned_on_old_failure_requires_old_failure_under_both_locks(lane, monkeypatch, recheck, check_state):
     sweep, _, github = make(lane, run=False, auto_merge=True)
     pr = lane.gateway.pr
     number, head = pr["number"], pr["head"]["sha"]
     old = replace(lane.target(number, 1), review_contract=_OLD_CONTRACT)
     review._save(lane.state_root / "runs" / old.key / "target.json", asdict(old))
     github.states[number] = {"mergeable_state": "behind"}
-    green(github, head, **{review.CONTEXT: "failure"})
+    green(github, head, **{review.CONTEXT: check_state})
     old_failure = {"id": 1001, "sha": head, "state": "failure",
                    "description": review._status_description(old, "failure")}
     reads = []
@@ -2294,9 +2297,12 @@ def test_update_requires_consistent_success_journal_in_plan_and_under_locks(lane
     pulls = github.open_pulls()
     states = {p["number"]: github.pr(p["number"]) for p in pulls}
     original_status = github.review_status
+    reads = []
 
     def read_status(sha, app_id):
         if sha == head:
+            reads.append(sha)
+        if sha == head and len(reads) == 2:
             _assert_review_write_locks_held(lane, number, head)
             outcome_path = folder / "outcome.json"
             outcome = review._read(outcome_path)
@@ -3594,6 +3600,97 @@ def test_review_status_combines_bound_check_run_and_commit_receipt(
     actions = sweep.merge_actions([pr], {number: github.pr(number)})
     assert acts(actions) == (["update-branch"] if update_ok else ["behind-waiting"])
     assert github.calls == ([("update", number, head)] if update_ok else [])
+
+
+@pytest.mark.parametrize(("status", "run_id", "started_at", "winner", "state"), [
+    ("queued", 8, None, 8, "pending"),
+    ("queued", 2, "", 2, "pending"),
+    ("queued", 2, 7, 2, "pending"),
+    ("completed", 8, None, 8, "failure"),
+    ("completed", 2, None, 4, "success"),
+])
+def test_gh_bound_check_run_without_start_time(monkeypatch, status, run_id, started_at, winner, state):
+    head, app_id, slug = "a" * 40, 5664795, "newchanlun-review-gate"
+    cli = module.GhCli("Newchanlun/NewChanlun")
+    completed = _run(review.CONTEXT, "success", app_id, 4)
+    unstarted = {**_run(review.CONTEXT, "failure", app_id, run_id), "status": status, "started_at": started_at}
+    bindings = {review.CONTEXT: app_id}
+    monkeypatch.setattr(cli, "_gh", _gh_fake([], [unstarted, completed], {slug: app_id}))
+
+    assert cli._bound_check_runs(head, bindings)[review.CONTEXT]["id"] == winner
+    assert cli.checks(head, bindings) == {review.CONTEXT: state}
+    assert cli.review_status(head, app_id) == {
+        "id": winner, "sha": head, "state": state, "description": "", "source": "check_run",
+    }
+
+
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+def test_queued_check_without_start_time_blocks_write_under_both_locks(lane, monkeypatch, behind):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    app_id, slug = github.required[review.CONTEXT], "newchanlun-review-gate"
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
+    cli = module.GhCli("Newchanlun/NewChanlun")
+    completed = _run(review.CONTEXT, "success", app_id, 4)
+    runs = [completed, _run("ci-ok", "success", 15368), _run("DevSkim", "success", 15368)]
+    publication = {**_status(review.CONTEXT, "success", f"{slug}[bot]"), **github.review_statuses[head]}
+    monkeypatch.setattr(cli, "_gh", _gh_fake([publication], runs, {slug: app_id}))
+    monkeypatch.setattr(github, "checks", cli.checks)
+    reads = []
+
+    def read_status(sha, app):
+        if reads:
+            _assert_review_write_locks_held(lane, number, head)
+            runs.append({**_run(review.CONTEXT, None, app_id, 8), "status": "queued", "started_at": None})
+        remote = cli.review_status(sha, app)
+        reads.append(remote)
+        return remote
+
+    monkeypatch.setattr(github, "review_status", read_status)
+    actions = sweep.merge_actions(github.open_pulls(), {number: github.pr(number)})
+
+    assert reads == [github.review_statuses[head],
+                     {"id": 8, "sha": head, "state": "pending", "description": "", "source": "check_run"}]
+    assert acts(actions) == ["behind-waiting" if behind else "waiting"]
+    assert github.calls == []
+
+
+@pytest.mark.parametrize(("check_state", "commit_state"), [
+    ("pending", None), (None, "pending"), ("success", "failure"), ("success", "error"),
+], ids=["在途检查", "普通待审状态", "绿检查配失败状态", "绿检查配错误状态"])
+def test_behind_queue_uses_effective_bound_review_status(lane, monkeypatch, check_state, commit_state):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    _more_pulls(lane, github, [1811])
+    number, head = lane.gateway.pr["number"], lane.gateway.pr["head"]["sha"]
+    other_head = github._pr(1811)["head"]["sha"]
+    github.states[number] = github.states[1811] = {"mergeable_state": "behind"}
+    app_id, slug = github.required[review.CONTEXT], "newchanlun-review-gate"
+    cli = module.GhCli("Newchanlun/NewChanlun")
+    statuses = [] if commit_state is None else [
+        {**_status(review.CONTEXT, commit_state, f"{slug}[bot]"), "id": 1001, "sha": head, "description": "未绑定本地登记"},
+    ]
+    runs = [] if check_state is None else [_run(review.CONTEXT, check_state, app_id)]
+    if check_state == "pending":
+        runs[0].update(status="in_progress", conclusion=None)
+    first = _gh_fake(statuses, runs, {slug: app_id})
+    second = _gh_fake([], [], {slug: app_id})
+    monkeypatch.setattr(cli, "_gh", lambda *args: (second if any(other_head in arg for arg in args) else first)(*args))
+    monkeypatch.setattr(github, "checks", cli.checks)
+    monkeypatch.setattr(github, "review_status", cli.review_status)
+
+    pulls = github.open_pulls()
+    actions = sweep.merge_actions(pulls, {pull["number"]: github.pr(pull["number"]) for pull in pulls})
+
+    if check_state is None:
+        assert acts(actions, number) == ["update-branch"]
+        assert github.calls == [("update", number, head)]
+    else:
+        assert acts(actions, number) == ["behind-waiting"]
+        assert actions[0]["queue_head"] is False and "review_contract" not in actions[0]
+        assert acts(actions, 1811) == ["update-branch"]
+        assert github.calls == [("update", 1811, other_head)]
 
 
 def test_spoofed_same_name_checks_from_other_apps_do_not_count(monkeypatch):

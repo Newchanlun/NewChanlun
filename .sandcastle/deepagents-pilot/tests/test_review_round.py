@@ -15,8 +15,10 @@ import pytest
 from conftest import git
 from test_external_review import (
     _BAD_RUN_REGISTRATIONS,
+    _CURRENT_REGISTRATION_DAMAGE,
     Gateway,
     _advance_main,
+    _damage_current_registration,
     _deep_json,
     _empty_pass_round,
     _interrupt_before_reuse_success,
@@ -1199,6 +1201,47 @@ def test_bad_same_head_registration_preserves_unpublished_pass(lane, monkeypatch
     assert saved["verdict"] == "PASS" and "publication" not in saved
     assert not (folder / "effects" / "status-success.json").exists()
     assert sorted(_launches(lane)) == sorted(review.MODELS)
+    assert lane.gateway.sent == ["pending"]
+
+
+@pytest.mark.parametrize("damage", _CURRENT_REGISTRATION_DAMAGE)
+@pytest.mark.parametrize("before_verifier", [True, False], ids=["派核实器前", "发布终态前"])
+def test_current_registration_damage_under_pr_lock_preserves_evidence(lane, monkeypatch, damage, before_verifier):
+    if before_verifier:
+        _important(lane)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / _VERIFIER
+    outcome = folder / "outcome.json"
+    pr_lock = lane._pr_lock
+    evidence = {}
+
+    @contextmanager
+    def lock_then_damage(number, *, blocking=True):
+        with pr_lock(number, blocking=blocking):
+            assert sorted(_launches(lane)) == sorted(review.MODELS)
+            paths = [folder / model / name for model in review.MODELS
+                     for name in ("launch.json", "receipt.json", "events.jsonl", "session.jsonl")]
+            paths.append(folder / "effects" / "status-pending.json")
+            if before_verifier:
+                paths.append(worker / "prepare.json")
+            else:
+                assert review._read(outcome)["verdict"] == "PASS"
+                paths.append(outcome)
+            evidence.update({path: path.read_bytes() for path in paths})
+            _damage_current_registration(folder, damage)
+            yield
+
+    monkeypatch.setattr(lane, "_pr_lock", lock_then_damage)
+    with pytest.raises(EffectPending, match="当前 run"):
+        lane.review_pr(1810)
+
+    assert evidence and all(path.read_bytes() == contents for path, contents in evidence.items())
+    assert sorted(_launches(lane)) == sorted(review.MODELS)
+    assert not (worker / "launch.json").exists()
+    assert outcome.exists() == (not before_verifier)
+    assert not any((folder / "effects" / f"status-{state}.json").exists()
+                   for state in ("success", "failure", "error"))
     assert lane.gateway.sent == ["pending"]
 
 

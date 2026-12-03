@@ -2032,13 +2032,23 @@ class ExternalReview:
         raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
 
     def _superseded_on_head(self, target: ReviewTarget) -> bool:
-        """仅用有效登记确认同 head 的取代关系；登记损坏时留待对账。"""
+        """重读本轮冻结登记，再用有效登记确认同 head 的取代关系。"""
         if type(target.registered_at_ns) is not int or target.registered_at_ns <= 0:
             raise EffectPending("当前 run 登记时间无效，须人工对账")
         runs = self.state_root / "runs"
         current = runs / target.key
+        current_path = current / "target.json"
+        if not os.path.lexists(current_path):
+            raise EffectPending("当前 run 缺少 target.json，须人工对账")
         try:
-            self._check_run_registrations(target.pr_number, exclude=current)
+            record = _read(current_path)
+        except (OSError, ValueError, IdentityError) as error:
+            raise EffectPending("当前 run 登记不可读，须人工对账") from error
+        current_target = _target_from_record(record)
+        if current_target is None or current_target != target or not _valid_target_contract(current_target):
+            raise EffectPending("当前 run 登记与冻结目标不符或无效，须人工对账")
+        try:
+            self._check_run_registrations(target.pr_number)
         except (IdentityError, OSError) as error:
             raise EffectPending("PR 登记目录损坏，无法确认登记先后，须人工对账") from error
         superseded = False

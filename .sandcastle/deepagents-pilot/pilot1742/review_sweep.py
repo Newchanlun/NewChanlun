@@ -256,11 +256,28 @@ class GhCli:
     def _bound_check_runs(self, head: str, bindings: dict[str, int]) -> dict[str, dict[str, Any]]:
         runs = self._json_lines("api", "--paginate", f"repos/{self.repository}/commits/{head}/check-runs?per_page=100",
                                 "--jq", ".check_runs[] | @json")
-        latest = {}
-        for run in sorted(runs, key=lambda r: (r.get("started_at") or "", r["id"])):
+        groups: dict[str, list[dict[str, Any]]] = {}
+        for run in runs:
             name = run["name"]
             if name in bindings and (run.get("app") or {}).get("id") == bindings[name]:
-                latest[name] = run
+                groups.setdefault(name, []).append(run)
+
+        latest = {}
+        for name, group in groups.items():
+            with_started: list[dict[str, Any]] = []
+            without_started: list[dict[str, Any]] = []
+            for run in group:
+                bucket = with_started if isinstance(run.get("started_at"), str) and run["started_at"] else without_started
+                bucket.append(run)
+            best_started = max(with_started, key=lambda r: (r["started_at"], r["id"]), default=None)
+            best_unstarted = max(without_started, key=lambda r: r["id"], default=None)
+            # 无法按开始时间排除的在途检查，以及更新 ID 的记录，都不能被旧完成记录覆盖。
+            if best_unstarted is not None and (
+                    best_started is None or best_unstarted["status"] != "completed"
+                    or best_unstarted["id"] > best_started["id"]):
+                latest[name] = best_unstarted
+            elif best_started is not None:
+                latest[name] = best_started
         return latest
 
     @staticmethod
@@ -970,7 +987,7 @@ class Sweep:
         review = checks.get(CONTEXT)
         app_id = (bindings or {}).get(CONTEXT)
         if state["mergeable_state"] == "behind":
-            # 先应用追平门，再分配队首。只有远端检查报失败才在计划阶段读取状态明细。
+            # 有绑定检查时，先按实际审查状态判断能否追平，再分配队首。
             if supervisor_blocked:
                 can_update = False
             elif review == "failure":
@@ -978,6 +995,12 @@ class Sweep:
                 # 检查报失败但读不到绑定的状态明细，不能证明可追平。
                 can_update = app_id is not None and self._is_old_contract_failure(number, head, remote)
                 if can_update and old_failure is not None:
+                    old_failure.add(number)
+            elif review is not None and app_id is not None:
+                remote = self._read_review_status(head, app_id)
+                can_update = self._can_update_branch(number, head, remote)
+                if (can_update and old_failure is not None and remote is not None
+                        and remote.get("state") in ("failure", "error")):
                     old_failure.add(number)
             else:
                 can_update = self._can_update_branch(number, head, None)
