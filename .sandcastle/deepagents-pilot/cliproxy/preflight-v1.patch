@@ -6929,10 +6929,10 @@ index 85ae6d60862f83ae7638ff66421876459a17494c..69a1d19b9d7a794dbeb243b42b88a852
 +}
 diff --git a/internal/runtime/executor/codex_executor_preflight_test.go b/internal/runtime/executor/codex_executor_preflight_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..f8e9257b1daa4b2d4ee3fdafe9cf67b7934d96ef
+index 0000000000000000000000000000000000000000..f5a8aa60c6c2d45d75f1a37998ebdb7f050edc3f
 --- /dev/null
 +++ b/internal/runtime/executor/codex_executor_preflight_test.go
-@@ -0,0 +1,1839 @@
+@@ -0,0 +1,1859 @@
 +package executor
 +
 +import (
@@ -8690,6 +8690,26 @@ index 0000000000000000000000000000000000000000..f8e9257b1daa4b2d4ee3fdafe9cf67b7
 +		}
 +	})
 +
++	t.Run("r249-post-terminal-extension-lines-enforce-raw-cap", func(t *testing.T) {
++		// Astra R249 P2 #1: SSE extension lines separated by blank lines after a terminal
++		// response.completed MUST count toward the raw 4096-line / 8 MiB post-terminal cap
++		// even though extension lines are discarded and blank lines reset per-event counters.
++		extTail := completedSSE + strings.Repeat("x-ext: meta\n\n", 2100) + "data: [DONE]\n\n"
++		_, st, items, ok := runCase(
++			t,
++			"review-a2490001-2222-4333-8444-555555550001",
++			"11111111-2222-4333-8444-555555550249",
++			"r249-ext-tail-cap",
++			func() io.ReadCloser { return io.NopCloser(strings.NewReader(extTail)) },
++		)
++		if st != preflightreceipt.SealRejected {
++			t.Fatalf("post-terminal 4200 raw extension+blank lines seal = %v, want SealRejected", st)
++		}
++		if ok || len(items) > 0 {
++			t.Fatalf("reasoning replay cache was polluted after over-limit post-terminal extension tail: ok=%v len=%d", ok, len(items))
++		}
++	})
++
 +	t.Run("r162-preflight-zero-frame-eof-and-pre-terminal-scan-error-emit-chunk-err", func(t *testing.T) {
 +		// Sol P2 (PR #2280 R161): holdTerminalUntilEOF must not swallow zero-frame EOF or
 +		// pre-terminal scanner errors; both must deliver StreamChunk.Err (502 / scan error)
@@ -8773,7 +8793,7 @@ index 0000000000000000000000000000000000000000..f8e9257b1daa4b2d4ee3fdafe9cf67b7
 +	})
 +}
 diff --git a/internal/runtime/executor/codex_executor_stream.go b/internal/runtime/executor/codex_executor_stream.go
-index 6074124a5309eae2e2ebd644bd089d0175c40567..0940407d04524d186843f4a67a80ec77e8f886bd 100644
+index 6074124a5309eae2e2ebd644bd089d0175c40567..1ca5ee0343dbe56a666e6c06235f3d9597dc423b 100644
 --- a/internal/runtime/executor/codex_executor_stream.go
 +++ b/internal/runtime/executor/codex_executor_stream.go
 @@ -3,10 +3,12 @@ package executor
@@ -8821,7 +8841,7 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..0940407d04524d186843f4a67a80ec77
  
  	var bufferedChunks [][]byte
  	var initialChunks [][]byte
-@@ -444,19 +455,512 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
+@@ -444,19 +455,527 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
  		}
  	}
  	go func() {
@@ -8870,6 +8890,8 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..0940407d04524d186843f4a67a80ec77
 +		const maxPendingStrictTerminalLines = 4096
 +		var pendingStrictTerminal []cliproxyexecutor.StreamChunk
 +		pendingStrictBytes := 0
++		postTerminalRawLines := 0
++		postTerminalRawBytes := 0
 +		var currentEventMeta [][]byte
 +		currentEventMetaBytes := 0
 +		var sseEventName string
@@ -9018,6 +9040,19 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..0940407d04524d186843f4a67a80ec77
  
 -			if transformed, ok := grokbuild.TransformKeepaliveSSELine(line, isGrokClient); ok {
 +			if holdTerminalUntilEOF {
++				if sawStrictTerminal {
++					// Astra R249 P2 #1: Count EVERY raw physical line and byte after a terminal
++					// event BEFORE filtering/dropping SSE extension fields or resetting per-event
++					// counters on blank lines, matching drainAndValidateFailureTail's caps.
++					postTerminalRawLines++
++					postTerminalRawBytes += len(line) + 1
++					if postTerminalRawLines > maxPendingStrictTerminalLines || postTerminalRawBytes > maxPendingStrictTerminalBytes {
++						pendingStrictTerminal = nil
++						pendingStrictBytes = 0
++						failPostTerminal()
++						return
++					}
++				}
 +				if len(line) == 0 {
 +					var joined []byte
 +					hasData := len(sseEventData) > 0
@@ -9336,7 +9371,7 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..0940407d04524d186843f4a67a80ec77
  				translatedLine = transformed
  			} else if bytes.HasPrefix(line, dataTag) {
  				data := bytes.TrimSpace(line[5:])
-@@ -546,11 +1050,110 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
+@@ -546,11 +1065,110 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
  				return
  			}
  			helps.RecordAPIResponseError(ctx, e.cfg, errScan)
@@ -15680,10 +15715,10 @@ index 0000000000000000000000000000000000000000..fe3799c195f558e0f338f55355a13538
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b754175409 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..d09bd744015128fdd5ec7da6c9c8b3ec680d1526 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,27405 @@
+@@ -0,0 +1,27515 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -16612,7 +16647,89 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +
 +	stagingQuotaMuMapLock sync.Mutex
 +	stagingQuotaMuMap     = make(map[string]*stagingRootQuotaLock)
++
++	pinnedStagingKeyMu sync.Mutex
++	pinnedStagingKeys  = make(map[pinnedStagingKeyID]pinnedStagingKeyEntry)
 +)
++
++type pinnedStagingKeyID struct {
++	root string
++	dev  uint64
++	ino  uint64
++}
++
++type pinnedStagingKeyEntry struct {
++	sha     [32]byte
++	touched int64
++}
++
++func pinnedStagingKeyFor(root string, dev, ino uint64) pinnedStagingKeyID {
++	cleanRoot := filepath.Clean(root)
++	return pinnedStagingKeyID{root: cleanRoot, dev: dev, ino: ino}
++}
++
++func checkPinnedStagingKeyHash(root string, dev, ino uint64, keyBytes []byte) bool {
++	if len(keyBytes) != 32 {
++		return false
++	}
++	digest := sha256.Sum256(keyBytes)
++	key := pinnedStagingKeyFor(root, dev, ino)
++	pinnedStagingKeyMu.Lock()
++	entry, ok := pinnedStagingKeys[key]
++	if ok {
++		entry.touched = time.Now().UnixNano()
++		pinnedStagingKeys[key] = entry
++	}
++	pinnedStagingKeyMu.Unlock()
++	if !ok {
++		return true
++	}
++	return subtle.ConstantTimeCompare(entry.sha[:], digest[:]) == 1
++}
++
++func pinStagingKeyHash(root string, dev, ino uint64, keyBytes []byte) bool {
++	if len(keyBytes) != 32 {
++		return false
++	}
++	digest := sha256.Sum256(keyBytes)
++	key := pinnedStagingKeyFor(root, dev, ino)
++	nowNS := time.Now().UnixNano()
++	pinnedStagingKeyMu.Lock()
++	defer pinnedStagingKeyMu.Unlock()
++	if entry, ok := pinnedStagingKeys[key]; ok {
++		if subtle.ConstantTimeCompare(entry.sha[:], digest[:]) != 1 {
++			return false
++		}
++		entry.touched = nowNS
++		pinnedStagingKeys[key] = entry
++		return true
++	}
++	if len(pinnedStagingKeys) >= maxRootBucketStates {
++		var oldestKey pinnedStagingKeyID
++		var oldestTS int64
++		first := true
++		for k, v := range pinnedStagingKeys {
++			if first || v.touched < oldestTS {
++				oldestKey = k
++				oldestTS = v.touched
++				first = false
++			}
++		}
++		if !first {
++			delete(pinnedStagingKeys, oldestKey)
++		}
++	}
++	pinnedStagingKeys[key] = pinnedStagingKeyEntry{sha: digest, touched: nowNS}
++	return true
++}
++
++func hasPinnedStagingKey(root string, dev, ino uint64) bool {
++	key := pinnedStagingKeyFor(root, dev, ino)
++	pinnedStagingKeyMu.Lock()
++	_, ok := pinnedStagingKeys[key]
++	pinnedStagingKeyMu.Unlock()
++	return ok
++}
 +
 +type stagingRootQuotaLock struct {
 +	refreshMu         sync.Mutex
@@ -20810,7 +20927,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +	return true
 +}
 +
-+func isValidOutputAnnotation(fields map[string]json.RawMessage) bool {
++func isValidOutputAnnotation(fields map[string]json.RawMessage, maxRuneLen int64) bool {
 +	if len(fields) == 0 {
 +		return false
 +	}
@@ -20845,14 +20962,14 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +		}
 +		sIdx, okS := checkReqInt("start_index")
 +		eIdx, okE := checkReqInt("end_index")
-+		if !okS || !okE || sIdx > eIdx {
++		if !okS || !okE || sIdx > eIdx || (maxRuneLen >= 0 && eIdx > maxRuneLen) {
 +			return false
 +		}
 +	case "file_citation":
 +		if !checkReqStr("file_id") || !checkReqStr("filename") {
 +			return false
 +		}
-+		if _, okI := checkReqInt("index"); !okI {
++		if idx, okI := checkReqInt("index"); !okI || (maxRuneLen >= 0 && idx > maxRuneLen) {
 +			return false
 +		}
 +	case "container_file_citation":
@@ -20861,14 +20978,14 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +		}
 +		sIdx, okS := checkReqInt("start_index")
 +		eIdx, okE := checkReqInt("end_index")
-+		if !okS || !okE || sIdx > eIdx {
++		if !okS || !okE || sIdx > eIdx || (maxRuneLen >= 0 && eIdx > maxRuneLen) {
 +			return false
 +		}
 +	case "file_path":
 +		if !checkReqStr("file_id") {
 +			return false
 +		}
-+		if _, okI := checkReqInt("index"); !okI {
++		if idx, okI := checkReqInt("index"); !okI || (maxRuneLen >= 0 && idx > maxRuneLen) {
 +			return false
 +		}
 +	default:
@@ -20877,7 +20994,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +	return true
 +}
 +
-+func decodeExactAnnotations(raw json.RawMessage) ([]string, bool) {
++func decodeExactAnnotations(raw json.RawMessage, maxRuneLen int64) ([]string, bool) {
 +	trimmed := trimJSONSpace(raw)
 +	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 +		return nil, true
@@ -20885,7 +21002,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +	var anns []string
 +	ok := forEachJSONArrayElement(trimmed, maxTrackedContentParts, func(elem json.RawMessage) bool {
 +		obj, err := decodeExactJSONObject(elem, nil)
-+		if err != nil || !isValidOutputAnnotation(obj) {
++		if err != nil || !isValidOutputAnnotation(obj, maxRuneLen) {
 +			return false
 +		}
 +		canon, okCanon := canonicalJSONDigest(elem)
@@ -20932,7 +21049,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +	return hasData, dataBytes, dataSHA, hasTranscript, transcript, transcriptSHA, true
 +}
 +
-+func decodeExactAssistantContentParts(raw json.RawMessage) ([]responseOutputContentPart, bool) {
++func decodeExactAssistantContentParts(raw json.RawMessage, checkAnnotationBounds bool) ([]responseOutputContentPart, bool) {
 +	trimmed := trimJSONSpace(raw)
 +	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 +		return nil, true
@@ -20965,8 +21082,12 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +				return false
 +			}
 +			if rawAnns, hasAnns := fields["annotations"]; hasAnns {
++				maxRuneLen := int64(-1)
++				if checkAnnotationBounds {
++					maxRuneLen = int64(utf8.RuneCountInString(txt))
++				}
 +				var okAnns bool
-+				anns, okAnns = decodeExactAnnotations(rawAnns)
++				anns, okAnns = decodeExactAnnotations(rawAnns, maxRuneLen)
 +				if !okAnns {
 +					return false
 +				}
@@ -21337,7 +21458,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +				return false
 +			}
 +			rawContent, hasContent := fields["content"]
-+			parts, okParts := decodeExactAssistantContentParts(rawContent)
++			parts, okParts := decodeExactAssistantContentParts(rawContent, status != "in_progress")
 +			if !okParts {
 +				return false
 +			}
@@ -21475,7 +21596,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +				return false
 +			}
 +			if rawContent, hasContent := frame.itemFields["content"]; hasContent && hasResponseError(rawContent) {
-+				if _, okParts := decodeExactAssistantContentParts(rawContent); !okParts {
++				if _, okParts := decodeExactAssistantContentParts(rawContent, false); !okParts {
 +					return false
 +				}
 +			}
@@ -21506,7 +21627,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +			if !hasContent || !hasResponseError(rawContent) {
 +				return false
 +			}
-+			if _, okParts := decodeExactAssistantContentParts(rawContent); !okParts {
++			if _, okParts := decodeExactAssistantContentParts(rawContent, true); !okParts {
 +				return false
 +			}
 +		}
@@ -22039,7 +22160,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +			return out, false
 +		}
 +		annObj, errAnn := decodeExactJSONObject(rawAnn, nil)
-+		if errAnn != nil || !isValidOutputAnnotation(annObj) {
++		if errAnn != nil || !isValidOutputAnnotation(annObj, -1) {
 +			c.taintStreamAnomaly()
 +			return out, false
 +		}
@@ -22088,13 +22209,14 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +			return out, false
 +		}
 +		if pType == "output_text" {
-+			if _, hasPText, okPText := exactOptionalStringPresent(partFields, "text"); !okPText || !hasPText {
++			pText, hasPText, okPText := exactOptionalStringPresent(partFields, "text")
++			if !okPText || !hasPText {
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
 +			if rawPAnns, hasPAnns := partFields["annotations"]; hasPAnns {
 +				var okPAnns bool
-+				partAnnotations, okPAnns = decodeExactAnnotations(rawPAnns)
++				partAnnotations, okPAnns = decodeExactAnnotations(rawPAnns, int64(utf8.RuneCountInString(pText)))
 +				if !okPAnns {
 +					c.taintStreamAnomaly()
 +					return out, false
@@ -22154,7 +22276,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +			}
 +			if rawPAnns, hasPAnns := partFields["annotations"]; hasPAnns {
 +				var okPAnns bool
-+				partAnnotations, okPAnns = decodeExactAnnotations(rawPAnns)
++				partAnnotations, okPAnns = decodeExactAnnotations(rawPAnns, -1)
 +				if !okPAnns {
 +					c.taintStreamAnomaly()
 +					return out, false
@@ -26358,7 +26480,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +			if rawContent, hasContent := frame.itemFields["content"]; hasContent {
 +				if hasResponseError(rawContent) {
 +					var okParts bool
-+					addedParts, okParts = decodeExactAssistantContentParts(rawContent)
++					addedParts, okParts = decodeExactAssistantContentParts(rawContent, false)
 +					if !okParts {
 +						c.taintStreamAnomaly()
 +						return
@@ -26783,7 +26905,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +		var doneReasonContent []string
 +		if isAssistantMsg {
 +			var okParts bool
-+			parts, okParts = decodeExactAssistantContentParts(frame.itemFields["content"])
++			parts, okParts = decodeExactAssistantContentParts(frame.itemFields["content"], true)
 +			if !okParts {
 +				c.taintStreamAnomaly()
 +				return
@@ -35052,11 +35174,14 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +		}
 +		_ = stRoot.Close()
 +	}
-+	// Astra R248 P2: Record that this root already had a valid .staging-key at startup so a
-+	// deletion between ValidateConfiguredRoot and the first runtime request (even when .staging
-+	// is empty and no owner_tag review dirs exist yet) fails closed instead of silently generating
-+	// a mismatched new key.
++	// Astra R248 P2 + Astra R249 P1: Pin the startup-validated .staging-key SHA-256 fingerprint
++	// for (expectDev, expectIno) so runtime deletion OR replacement with a different key (even
++	// before the first runtime request or via in-place overwrite) fails closed with ErrUnavailable
++	// instead of silently regenerating or mixing keys.
 +	if hasStagingKey {
++		if !pinStagingKeyHash(cleanRoot, expectDev, expectIno, stagingKeyBytes) {
++			return fmt.Errorf("existing receipt root %q .staging-key fingerprint changed during startup validation; restore original .staging-key or restart against a clean root: %w", cleanRoot, ErrUnavailable)
++		}
 +		qSt, relQ := acquireStagingQuotaState(cleanRoot)
 +		qSt.mu.Lock()
 +		if qSt.stagingKeyRootDev != expectDev || qSt.stagingKeyRootIno != expectIno {
@@ -35395,6 +35520,17 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +	if err != nil || len(keyBytes) != 32 {
 +		return nil, 0, 0, ErrUnavailable
 +	}
++	rootMeta := statRootHandleMeta(rootHandle)
++	if !rootMeta.valid {
++		return nil, 0, 0, errPreWriteTransientInspect
++	}
++	// Astra R249 P1: Reject any in-place overwrite or inode replacement of .staging-key with a
++	// different key fingerprint on this (dev, ino) as retryable storage-unavailable (503) so
++	// callers neither mint tags under a mismatched key nor taint/403 legitimate launches while
++	// the operator restores the original key.
++	if !checkPinnedStagingKeyHash(rootHandle.Name(), rootMeta.dev, rootMeta.ino, keyBytes) {
++		return nil, 0, 0, errPreWriteTransientInspect
++	}
 +	return keyBytes, keyDev, keyIno, nil
 +}
 +
@@ -35617,12 +35753,15 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +	// syncPinnedDir(rootHandle, root) leaving .staging-key visible in page cache, subsequent
 +	// retries MUST re-run and pass syncPinnedDir(rootHandle, root) rather than skipping sync.
 +	confirmStagingKeyDurable := func(forceSync bool) error {
-+		_, keyDev, keyIno, rerr := readStagingKeyWithIdentityErr(rootHandle)
++		keyBytes, keyDev, keyIno, rerr := readStagingKeyWithIdentityErr(rootHandle)
 +		if rerr != nil {
 +			return rerr
 +		}
 +		rootMeta := statRootHandleMeta(rootHandle)
 +		if !rootMeta.valid {
++			return errPreWriteTransientInspect
++		}
++		if !pinStagingKeyHash(root, rootMeta.dev, rootMeta.ino, keyBytes) {
 +			return errPreWriteTransientInspect
 +		}
 +		qState.mu.Lock()
@@ -35645,15 +35784,15 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +		if err := syncPinnedDir(rootHandle, root); err != nil {
 +			return err
 +		}
-+		_, keyDev2, keyIno2, rerr2 := readStagingKeyWithIdentityErr(rootHandle)
++		keyBytes2, keyDev2, keyIno2, rerr2 := readStagingKeyWithIdentityErr(rootHandle)
 +		if rerr2 != nil {
 +			if errors.Is(rerr2, errPreWriteTransientInspect) {
 +				return rerr2
 +			}
 +			return ErrUnavailable
 +		}
-+		if keyDev2 != keyDev || keyIno2 != keyIno {
-+			return ErrUnavailable
++		if keyDev2 != keyDev || keyIno2 != keyIno || subtle.ConstantTimeCompare(keyBytes, keyBytes2) != 1 {
++			return errPreWriteTransientInspect
 +		}
 +		rootMeta2 := statRootHandleMeta(rootHandle)
 +		if !rootMeta2.valid {
@@ -35690,9 +35829,10 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +		return errPreWriteTransientInspect
 +	}
 +	qState.mu.Lock()
-+	seenKeyBefore := qState.stagingKeySeen &&
-+		qState.stagingKeyRootDev == missingKeyRootMeta.dev &&
-+		qState.stagingKeyRootIno == missingKeyRootMeta.ino
++	seenKeyBefore := hasPinnedStagingKey(root, missingKeyRootMeta.dev, missingKeyRootMeta.ino) ||
++		(qState.stagingKeySeen &&
++			qState.stagingKeyRootDev == missingKeyRootMeta.dev &&
++			qState.stagingKeyRootIno == missingKeyRootMeta.ino)
 +	qState.mu.Unlock()
 +	if seenKeyBefore {
 +		return ErrUnavailable
@@ -41532,6 +41672,11 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +	if !matched {
 +		return marker.OwnerTag, ErrForbidden
 +	}
++	if rootMeta := statRootHandleMeta(rootHandle); rootMeta.valid {
++		if !pinStagingKeyHash(rootHandle.Name(), rootMeta.dev, rootMeta.ino, stagingKey) {
++			return "", ErrUnavailable
++		}
++	}
 +	return marker.OwnerTag, nil
 +}
 +
@@ -43090,10 +43235,10 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b7
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..7b219f3cb85eb4a553e0f3dc5d07ab4149770db4 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..603b0c518edafa1b28e042c766968a1a64bfa6d1 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35877 @@
+@@ -0,0 +1,35917 @@
 +package preflightreceipt
 +
 +import (
@@ -67610,6 +67755,46 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..7b219f3cb85eb4a553e0f3dc5d07ab41
 +				}
 +			}
 +
++			// 3b2. Astra R249 P2 #2: Citation annotation index/range bounds MUST be validated against
++			//      the output_text character count (Unicode code points) when full text is available,
++			//      even when annotation.added and response.completed carry the identical out-of-bounds span!
++			for _, tcSpan := range []struct {
++				suffix string
++				text   string
++				ann    string
++				want   SealStatus
++			}{
++				// ASCII "ok" (2 runes): end_index=3 is out of bounds.
++				{"e3", "ok", `{"type":"url_citation","url":"https://example.com","title":"T","start_index":0,"end_index":3}`, SealRejected},
++				// Multi-byte UTF-8 "中文" (6 bytes, 2 runes): end_index=2 is valid, end_index=3 (within 6 bytes!) MUST reject.
++				{"e4", "中文", `{"type":"url_citation","url":"https://example.com","title":"T","start_index":0,"end_index":2}`, SealOK},
++				{"e5", "中文", `{"type":"url_citation","url":"https://example.com","title":"T","start_index":0,"end_index":3}`, SealRejected},
++				// Non-BMP emoji "a中😀" (8 UTF-8 bytes, 3 runes): end_index=3 valid, end_index=4 rejected.
++				{"e6", "a中😀", `{"type":"url_citation","url":"https://example.com","title":"T","start_index":0,"end_index":3}`, SealOK},
++				{"e7", "a中😀", `{"type":"url_citation","url":"https://example.com","title":"T","start_index":0,"end_index":4}`, SealRejected},
++				// container_file_citation, file_citation, file_path bounds on multi-byte "中文" (2 runes).
++				{"e8", "中文", `{"type":"container_file_citation","container_id":"c1","file_id":"f1","filename":"a.txt","start_index":0,"end_index":2}`, SealOK},
++				{"e9", "中文", `{"type":"container_file_citation","container_id":"c1","file_id":"f1","filename":"a.txt","start_index":0,"end_index":3}`, SealRejected},
++				{"ea", "中文", `{"type":"file_citation","file_id":"f1","filename":"a.txt","index":2}`, SealOK},
++				{"eb", "中文", `{"type":"file_citation","file_id":"f1","filename":"a.txt","index":3}`, SealRejected},
++				{"ec", "中文", `{"type":"file_path","file_id":"f1","index":2}`, SealOK},
++				{"ed", "中文", `{"type":"file_path","file_id":"f1","index":3}`, SealRejected},
++			} {
++				stSpan, _ := runDone(
++					t,
++					"review-e1670001-2222-4333-8444-5555555500"+tcSpan.suffix,
++					"11111111-2222-4333-8444-5555555597"+tcSpan.suffix,
++					[][2]string{
++						{"response.created", `{"type":"response.created","sequence_number":0,"response":{"id":"r_annspan_` + tcSpan.suffix + `","model":"gpt-6.2-sol","status":"in_progress"}}`},
++						{"response.output_text.annotation.added", `{"type":"response.output_text.annotation.added","sequence_number":1,"item_id":"m_span","output_index":0,"content_index":0,"annotation_index":0,"annotation":` + tcSpan.ann + `}`},
++						{"response.completed", `{"type":"response.completed","sequence_number":2,"response":{"id":"r_annspan_` + tcSpan.suffix + `","model":"gpt-6.2-sol","status":"completed","output":[{"id":"m_span","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"` + tcSpan.text + `","annotations":[` + tcSpan.ann + `]}]}]}}`},
++					},
++				)
++				if stSpan != tcSpan.want {
++					t.Fatalf("citation span %s (text=%q ann=%s) seal = %v, want %v", tcSpan.suffix, tcSpan.text, tcSpan.ann, stSpan, tcSpan.want)
++				}
++			}
++
 +			// 3d. Astra P2 #1 & #2 (PR #2280 R168): image_generation_call.partial_image MUST validate
 +			// partial_image_b64 + partial_image_index, and web_search_call open_page MUST share strict
 +			// citation URL validation (rejecting %ZZ and pct-encoded host %65).
@@ -78990,10 +79175,10 @@ index 0000000000000000000000000000000000000000..f46c0f290fe876de5742717223256f0e
 +func notifyColdDiskOwnerProbe(string) {}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled.go b/sdk/preflightreceipt/seal_hook_enabled.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..92bf4fe6a97031332843255a2121a9f1adfe3235
+index 0000000000000000000000000000000000000000..dec4209d565bb6b795aa85e77206cd8f22bc6a91
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled.go
-@@ -0,0 +1,166 @@
+@@ -0,0 +1,173 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -79159,13 +79344,20 @@ index 0000000000000000000000000000000000000000..92bf4fe6a97031332843255a2121a9f1
 +		closeBudgetedPinnedDirFD(fd)
 +	}
 +	retireCachedRootLock(cleanRoot)
++	pinnedStagingKeyMu.Lock()
++	for k := range pinnedStagingKeys {
++		if k.root == cleanRoot {
++			delete(pinnedStagingKeys, k)
++		}
++	}
++	pinnedStagingKeyMu.Unlock()
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..aba2cd404c8ccca523c3815503ecb8adde6f8349
+index 0000000000000000000000000000000000000000..dce81eb9689f644bc16e1c6b48fe936c8f5e6705
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,5824 @@
+@@ -0,0 +1,5918 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -84988,5 +85180,99 @@ index 0000000000000000000000000000000000000000..aba2cd404c8ccca523c3815503ecb8ad
 +		t.Fatalf("ReserveReviewContext after restoring startup-observed .staging-key = (%v, %v), want reservation", resSLOK, errSLOK)
 +	} else {
 +		resSLOK.Release()
++	}
++
++	// 5y. Astra R249 P1: Pin .staging-key SHA-256 content fingerprint per (rootDev, rootIno) so
++	//     replacing .staging-key with a different valid key (either in-place overwrite with same
++	//     inode OR replacement with a new inode) fails closed with ErrUnavailable / SealUnavailable
++	//     (503) WITHOUT minting mismatched tags and WITHOUT tainting an unsealed legitimate launch,
++	//     and restoring the original .staging-key lets both first seal and repeat seal recover SealOK!
++	swapKeyRoot := filepath.Join(t.TempDir(), "r272-staging-key-content-pin")
++	if err := ensurePrivateRoot(swapKeyRoot); err != nil {
++		t.Fatalf("ensurePrivateRoot(swapKeyRoot): %v", err)
++	}
++	defer retireCachedRootLock(swapKeyRoot)
++	swapLaunch1 := "review-e2720203-2222-4333-8444-555555550001"
++	swapSess1 := "11111111-2222-4333-8444-555555557301"
++	runCompleteReviewTurnOwnedForTest(t, ctxA, swapKeyRoot, swapLaunch1, swapSess1, "resp_r272_swap_key_1")
++
++	swapKeyPath := filepath.Join(swapKeyRoot, ".staging-key")
++	origSwapKeyRaw, errOrigSwap := os.ReadFile(swapKeyPath)
++	if errOrigSwap != nil {
++		t.Fatalf("read original swapKeyRoot .staging-key: %v", errOrigSwap)
++	}
++	otherSwapKeyRaw, errOtherSwap := json.Marshal(stagingKeyFile{
++		Schema: stagingKeySchema,
++		Key:    strings.Repeat("9a", 32),
++	})
++	if errOtherSwap != nil {
++		t.Fatalf("marshal alternate .staging-key: %v", errOtherSwap)
++	}
++	if string(origSwapKeyRaw) == string(otherSwapKeyRaw) {
++		t.Fatalf("alternate key unexpectedly matched original key")
++	}
++
++	// (a) In-place overwrite (SAME dev/ino) with different valid key -> new admission fails 503 AND
++	//     first seal of unsealed swapLaunch1 returns retryable SealUnavailable (NOT SealForbidden/tainted)!
++	if kf, kerr := os.OpenFile(swapKeyPath, os.O_WRONLY|os.O_TRUNC, 0o600); kerr != nil {
++		t.Fatalf("open .staging-key for in-place overwrite: %v", kerr)
++	} else {
++		_, werr := kf.Write(otherSwapKeyRaw)
++		cerr := kf.Close()
++		if werr != nil || cerr != nil {
++			t.Fatalf("in-place overwrite .staging-key: werr=%v cerr=%v", werr, cerr)
++		}
++	}
++	swapLaunch2 := "review-e2720203-2222-4333-8444-555555550002"
++	if resInPlace, errInPlace := ReserveReviewContext(ctxA, swapKeyRoot, swapLaunch2, 0); resInPlace != nil || !errors.Is(errInPlace, ErrUnavailable) {
++		if resInPlace != nil {
++			resInPlace.Release()
++		}
++		t.Fatalf("ReserveReviewContext after in-place .staging-key overwrite = (%v, %v), want (nil, ErrUnavailable)", resInPlace, errInPlace)
++	}
++	if stInPlace, digInPlace := SealReviewWithDigestContext(ctxA, swapKeyRoot, swapLaunch1, swapSess1); stInPlace != SealUnavailable || digInPlace != "" {
++		t.Fatalf("first seal after in-place .staging-key overwrite = (%v, %q), want (SealUnavailable, \"\")", stInPlace, digInPlace)
++	}
++
++	// (b) Replace .staging-key with a NEW inode carrying a different valid key -> STILL 503 and un-tainted!
++	if err := os.Remove(swapKeyPath); err != nil {
++		t.Fatalf("remove .staging-key before inode swap: %v", err)
++	}
++	if err := os.WriteFile(swapKeyPath, otherSwapKeyRaw, 0o600); err != nil {
++		t.Fatalf("write replacement .staging-key (new inode): %v", err)
++	}
++	if resNewIno, errNewIno := ReserveReviewContext(ctxA, swapKeyRoot, swapLaunch2, 0); resNewIno != nil || !errors.Is(errNewIno, ErrUnavailable) {
++		if resNewIno != nil {
++			resNewIno.Release()
++		}
++		t.Fatalf("ReserveReviewContext after new-inode .staging-key swap = (%v, %v), want (nil, ErrUnavailable)", resNewIno, errNewIno)
++	}
++	if stNewIno, digNewIno := SealReviewWithDigestContext(ctxA, swapKeyRoot, swapLaunch1, swapSess1); stNewIno != SealUnavailable || digNewIno != "" {
++		t.Fatalf("first seal after new-inode .staging-key swap = (%v, %q), want (SealUnavailable, \"\")", stNewIno, digNewIno)
++	}
++
++	// (c) Restore original .staging-key -> first seal succeeds SealOK, then a subsequent swap makes repeat
++	//     seal return retryable SealUnavailable (503) and restoring again recovers SealOK with same digest!
++	if err := os.Remove(swapKeyPath); err != nil {
++		t.Fatalf("remove swapped .staging-key: %v", err)
++	}
++	if err := os.WriteFile(swapKeyPath, origSwapKeyRaw, 0o600); err != nil {
++		t.Fatalf("restore original .staging-key: %v", err)
++	}
++	stSwapOK, digSwapOK := SealReviewWithDigestContext(ctxA, swapKeyRoot, swapLaunch1, swapSess1)
++	if stSwapOK != SealOK || !isSHA256Hex(digSwapOK) {
++		t.Fatalf("first seal after restoring original .staging-key = (%v, %q), want (SealOK, sha256)", stSwapOK, digSwapOK)
++	}
++	if err := os.WriteFile(swapKeyPath, otherSwapKeyRaw, 0o600); err != nil {
++		t.Fatalf("overwrite .staging-key post-seal: %v", err)
++	}
++	if stRepSwap, digRepSwap := SealReviewWithDigestContext(ctxA, swapKeyRoot, swapLaunch1, swapSess1); stRepSwap != SealUnavailable || digRepSwap != "" {
++		t.Fatalf("repeat seal with swapped .staging-key = (%v, %q), want (SealUnavailable, \"\")", stRepSwap, digRepSwap)
++	}
++	if err := os.WriteFile(swapKeyPath, origSwapKeyRaw, 0o600); err != nil {
++		t.Fatalf("re-restore original .staging-key: %v", err)
++	}
++	if stRepOK, digRepOK := SealReviewWithDigestContext(ctxA, swapKeyRoot, swapLaunch1, swapSess1); stRepOK != SealOK || digRepOK != digSwapOK {
++		t.Fatalf("repeat seal after re-restoring original .staging-key = (%v, %q), want (SealOK, %q)", stRepOK, digRepOK, digSwapOK)
 +	}
 +}
