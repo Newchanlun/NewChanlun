@@ -14500,10 +14500,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..c4a41f7 100644
+index e69de29..2869346 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,25683 @@
+@@ -0,0 +1,25689 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -33332,7 +33332,7 @@ index e69de29..c4a41f7 100644
 +		return nil
 +	}
 +	if inspectBudget != nil && *inspectBudget <= 0 {
-+		return ErrUnavailable
++		return errPreWriteTransientInspect
 +	}
 +	// Hard ceiling hit (e.g. crash-left half-written staging files or interrupted stage-seal dirs):
 +	// release per-root staging quota lock while performing the bounded disk sweep/fsync so unrelated
@@ -33353,7 +33353,7 @@ index e69de29..c4a41f7 100644
 +		}
 +		if qState.countValid && qState.countMeta == postMeta {
 +			if qState.countCap || qState.entryCount >= maxStagingEntries {
-+				return ErrUnavailable
++				return errPreWriteTransientInspect
 +			}
 +			return nil
 +		}
@@ -39298,6 +39298,12 @@ index e69de29..c4a41f7 100644
 +	}
 +	// Confirm e.launch inside rootHandle still refers to the exact verified launchRoot before committing into it.
 +	if *inspectBudget <= 0 {
++		if e.sealed && !e.tainted {
++			e.sealed = false
++			e.sealedAt = 0
++			e.sealedReceiptSHA = ""
++			return false, errPreWriteTransientInspect
++		}
 +		return fail(false, ErrUnavailable)
 +	}
 +	*inspectBudget--
@@ -40188,10 +40194,10 @@ index e69de29..c4a41f7 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..48a1bbf 100644
+index e69de29..9a5e3ef 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35779 @@
+@@ -0,0 +1,35806 @@
 +package preflightreceipt
 +
 +import (
@@ -70679,14 +70685,18 @@ index e69de29..48a1bbf 100644
 +		stagingSweepMu.Unlock()
 +	}
 +
-+	// 1. Sol R198 P2 #1: When SealReviewWithDigest fails before replacing receipt.json because
-+	//    .staging is saturated and the 64-entry budget is exhausted, the subsequent
-+	//    taintAndPersistInRootLockedWithBudget MUST share the same exhausted budget (0 extra
-+	//    .staging sweeps) while STILL durably invalidating the old unsealed receipt.json on disk.
++	// 1. Sol R198 P2 #1: When a post-staging pre-rename seal commit fails while .staging is saturated
++	//    with foreign files, the subsequent taintAndPersistInRootLockedWithBudget MUST share the same
++	//    64-entry budget (never resetting to a fresh 64) while STILL durably invalidating the old
++	//    unsealed receipt.json on disk.
 +	t.Run("seal-failure-taint-shares-exhausted-budget-and-invalidates-old-receipt", func(t *testing.T) {
 +		oldMaxStaging := maxStagingEntries
-+		maxStagingEntries = 4
-+		defer func() { maxStagingEntries = oldMaxStaging }()
++		oldRenameatFn := renameatPinnedFn
++		maxStagingEntries = 81
++		defer func() {
++			maxStagingEntries = oldMaxStaging
++			renameatPinnedFn = oldRenameatFn
++		}()
 +
 +		root := filepath.Join(t.TempDir(), "receipts-r235-seal-taint-budget")
 +		launch := "review-e2350001-2222-4333-8444-555555550001"
@@ -70730,23 +70740,33 @@ index e69de29..48a1bbf 100644
 +			t.Fatalf("expected unsealed receipt.json before seal: %v", serr)
 +		}
 +
-+		// Fill .staging with 80 non-reclaimable foreign files (> 64, > maxStagingEntries=4).
++		// Fill .staging with 80 non-reclaimable foreign files (1 slot left for stage-seal-*).
 +		stagingPath := filepath.Join(root, ".staging")
 +		for i := 0; i < 80; i++ {
 +			if err := os.WriteFile(filepath.Join(stagingPath, fmt.Sprintf("foreign-seal-%03d", i)), []byte("x"), 0600); err != nil {
 +				t.Fatal(err)
 +			}
 +		}
-+		// Evict rootLocks so cold-root open takes 32, stage-seal takes 32 -> remInspect == 0!
++		// Inject a post-staging pre-rename seal failure and fill the 81st staging slot so the
++		// ensuing taintAndPersist path hits saturated .staging with only the remaining shared budget.
++		renameatPinnedFn = func(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
++			if oldName == "seal.pending.json" {
++				_ = os.WriteFile(filepath.Join(stagingPath, "foreign-seal-080"), []byte("x"), 0600)
++				return ErrUnavailable
++			}
++			return unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
++		}
++		// Evict rootLocks so cold-root open takes 32 of the 64-entry budget; taintAndPersist can only
++		// spend the remaining <32 entries (total <= 64 < 81 -> cursor MUST remain open).
 +		evictRootLock(root)
 +
 +		st, digest := SealReviewWithDigest(root, launch, session)
 +		if st != SealUnavailable || digest != "" {
-+			t.Fatalf("SealReviewWithDigest with saturated foreign .staging = (%v, %q), want (SealUnavailable, empty)", st, digest)
++			t.Fatalf("SealReviewWithDigest with post-staging rename failure = (%v, %q), want (SealUnavailable, empty)", st, digest)
 +		}
-+		// Wait: the stagingSweepCursor for root MUST still be open (only 64 of 80 entries read across
-+		// cold-root 32 + stage-seal 32; if taintAndPersist had reset budget to 64 it would have read
-+		// the remaining 16 to EOF and closed/deleted the cursor!).
++		// Wait: the stagingSweepCursor for root MUST still be open (cold-root 32 + remaining taint
++		// budget <= 64 < 81; if taintAndPersist had reset budget to 64 it would have read all 81
++		// entries to EOF and closed/deleted the cursor!).
 +		stagingSweepMu.Lock()
 +		curStillOpen := stagingSweepCursors[root] != nil
 +		stagingSweepMu.Unlock()
@@ -71373,6 +71393,7 @@ index e69de29..48a1bbf 100644
 +		oldMaxLedger := maxReviewLedgerEntries
 +		oldRetention := reviewDiskRetention
 +		oldSyncDirFn := syncDirFn
++		oldRenameatFn := renameatPinnedFn
 +		maxStagingEntries = 4
 +		reviewDiskRetention = 20 * time.Millisecond
 +		defer func() {
@@ -71380,6 +71401,7 @@ index e69de29..48a1bbf 100644
 +			maxReviewLedgerEntries = oldMaxLedger
 +			reviewDiskRetention = oldRetention
 +			syncDirFn = oldSyncDirFn
++			renameatPinnedFn = oldRenameatFn
 +		}()
 +
 +		root := filepath.Join(t.TempDir(), "receipts-r238-prerename-taint")
@@ -71415,16 +71437,26 @@ index e69de29..48a1bbf 100644
 +		c.Complete(true)
 +		c.HandlerDone(true)
 +
-+		// Saturate .staging AND fail launchDir sync so seal staging, taint persist, and markerOnlySynced
-+		// invalidation all fail transiently even when running as uid 0.
++		// Leave 1 staging slot so stage-seal-* starts, then inject a post-staging pre-rename failure
++		// while filling the last staging slot and failing launchDir sync so both taint persist and
++		// markerOnlySynced invalidation fail transiently even when running as uid 0.
 +		stagingPath := filepath.Join(root, ".staging")
 +		var blockers []string
-+		for i := 0; i < maxStagingEntries; i++ {
++		for i := 0; i < maxStagingEntries-1; i++ {
 +			p := filepath.Join(stagingPath, fmt.Sprintf("block-%d", i))
 +			if err := os.WriteFile(p, []byte("x"), 0600); err != nil {
 +				t.Fatal(err)
 +			}
 +			blockers = append(blockers, p)
++		}
++		extraBlocker := filepath.Join(stagingPath, fmt.Sprintf("block-%d", maxStagingEntries-1))
++		blockers = append(blockers, extraBlocker)
++		renameatPinnedFn = func(oldDir *os.File, oldName string, newDir *os.File, newName string) error {
++			if oldName == "seal.pending.json" {
++				_ = os.WriteFile(extraBlocker, []byte("x"), 0600)
++				return ErrUnavailable
++			}
++			return unix.Renameat(int(oldDir.Fd()), oldName, int(newDir.Fd()), newName)
 +		}
 +		launchDir := filepath.Join(root, launch)
 +		syncDirFn = func(dir string) error {
@@ -71434,7 +71466,7 @@ index e69de29..48a1bbf 100644
 +			return nil
 +		}
 +		if st, dig := SealReviewWithDigest(root, launch, sess); st != SealUnavailable || dig != "" {
-+			t.Fatalf("SealReviewWithDigest with saturated .staging = (%v, %q), want (SealUnavailable, \"\")", st, dig)
++			t.Fatalf("SealReviewWithDigest with pre-rename failure = (%v, %q), want (SealUnavailable, \"\")", st, dig)
 +		}
 +
 +		cleanRoot, _ := cleanPrivateRoot(root)
@@ -71454,6 +71486,7 @@ index e69de29..48a1bbf 100644
 +
 +		// Storage recovers: repeat SealReview MUST reject AND persist taint on disk; then full-ledger
 +		// ReserveReview MUST evict the entry cleanly.
++		renameatPinnedFn = oldRenameatFn
 +		syncDirFn = oldSyncDirFn
 +		for _, p := range blockers {
 +			_ = os.Remove(p)
@@ -76088,10 +76121,10 @@ index 0000000..6caaddd
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..ab58e6b
+index 0000000..742d830
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,3708 @@
+@@ -0,0 +1,3857 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -79797,6 +79830,155 @@ index 0000000..ab58e6b
 +		}
 +		if stOK2, digOK2 := SealReviewWithDigest(root, launchClean, sessClean); stOK2 != SealOK || digOK2 != digOK {
 +			t.Fatalf("repeat SealReviewWithDigest after root restored = (%v, %q), want (SealOK, %q)", stOK2, digOK2, digOK)
++		}
++	})
++}
++
++func TestR269StagingSaturationAndBudgetExhaustionFirstSealRetryable(t *testing.T) {
++	// Sol + Astra R233: Pre-write .staging saturation (ensureStagingQuotaLocked hitting
++	// maxStagingEntries or *inspectBudget <= 0) and pre-commit *inspectBudget <= 0 before
++	// lstatTopLevel(rootHandle, launch) MUST return errPreWriteTransientInspect so first seal
++	// returns retryable SealUnavailable (503) WITHOUT tainting the clean launch or deleting
++	// receipt.json, and succeeds with SealOK once staging capacity / budget recovers.
++	t.Run("first-seal-staging-saturated-retries-without-taint", func(t *testing.T) {
++		oldMaxStaging := maxStagingEntries
++		maxStagingEntries = 4
++		defer func() { maxStagingEntries = oldMaxStaging }()
++
++		root := filepath.Join(t.TempDir(), "r269-staging-saturated")
++		defer retireCachedRootLock(root)
++		launch := "review-e2690101-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555556901"
++		runCompleteReviewTurnForTest(t, root, launch, session, "resp_r269_1")
++
++		recPath := filepath.Join(root, launch, "receipt.json")
++		origRec, err := os.ReadFile(recPath)
++		if err != nil {
++			t.Fatalf("ReadFile(receipt.json): %v", err)
++		}
++
++		// Fill .staging to cap (4/4) with blockers.
++		stagingPath := filepath.Join(root, ".staging")
++		var blockers []string
++		for i := 0; i < maxStagingEntries; i++ {
++			p := filepath.Join(stagingPath, fmt.Sprintf("r269-blocker-%d", i))
++			if err := os.WriteFile(p, []byte("x"), 0600); err != nil {
++				t.Fatal(err)
++			}
++			blockers = append(blockers, p)
++		}
++
++		// First seal MUST return retryable SealUnavailable without tainting or touching receipt.json.
++		st1, dig1 := SealReviewWithDigest(root, launch, session)
++		if st1 != SealUnavailable || dig1 != "" {
++			t.Fatalf("first seal with saturated .staging = (%v, %q), want (SealUnavailable, \"\")", st1, dig1)
++		}
++		afterRec, err := os.ReadFile(recPath)
++		if err != nil || string(afterRec) != string(origRec) {
++			t.Fatalf("receipt.json mutated after saturated-.staging first seal: err=%v changed=%v", err, string(afterRec) != string(origRec))
++		}
++		key := filepath.Clean(root) + "\x00" + launch
++		reviewMu.Lock()
++		ent := reviewLedger[key]
++		reviewMu.Unlock()
++		if ent == nil {
++			t.Fatal("reviewLedger entry missing after saturated-.staging first seal")
++		}
++		ent.mu.Lock()
++		tainted := ent.tainted
++		sealed := ent.sealed
++		hasPinFD := ent.boundDirFD != nil
++		ent.mu.Unlock()
++		if tainted || sealed || !hasPinFD {
++			t.Fatalf("clean entry state corrupted after saturated-.staging first seal: tainted=%v sealed=%v hasPinFD=%v", tainted, sealed, hasPinFD)
++		}
++
++		// Free 1 staging slot -> retry seal MUST succeed with SealOK!
++		if err := os.Remove(blockers[0]); err != nil {
++			t.Fatal(err)
++		}
++		stOK, digOK := SealReviewWithDigest(root, launch, session)
++		if stOK != SealOK || !isSHA256Hex(digOK) {
++			t.Fatalf("retry SealReviewWithDigest after staging slot freed = (%v, %q), want (SealOK, sha256)", stOK, digOK)
++		}
++		sealedRaw, err := os.ReadFile(recPath)
++		if err != nil || sha256Hex(string(sealedRaw)) != digOK {
++			t.Fatalf("sealed receipt digest mismatch: err=%v got=%q want=%q", err, sha256Hex(string(sealedRaw)), digOK)
++		}
++	})
++
++	t.Run("first-seal-budget-exhausted-before-staging-and-precommit-lstat-retries-ok", func(t *testing.T) {
++		oldMaxStaging := maxStagingEntries
++		maxStagingEntries = 4
++		defer func() { maxStagingEntries = oldMaxStaging }()
++
++		root := filepath.Join(t.TempDir(), "r269-budget-exhausted")
++		defer retireCachedRootLock(root)
++		launch := "review-e2690201-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555556902"
++		runCompleteReviewTurnForTest(t, root, launch, session, "resp_r269_2")
++
++		recPath := filepath.Join(root, launch, "receipt.json")
++		origRec, err := os.ReadFile(recPath)
++		if err != nil {
++			t.Fatalf("ReadFile(receipt.json): %v", err)
++		}
++
++		// Direct test of pre-commit *inspectBudget == 0 right before lstatTopLevel(rootHandle, e.launch):
++		// budget=2 covers openVerifiedSubdir(launch) (1) + ensureStagingDir(.staging) (1), leaving 0.
++		cleanRoot, _ := cleanPrivateRoot(root)
++		key := cleanRoot + "\x00" + launch
++		reviewMu.Lock()
++		ent := reviewLedger[key]
++		reviewMu.Unlock()
++		if ent == nil {
++			t.Fatal("missing ledger entry")
++		}
++		bLease := maxReclaimInspectPerCall
++		lease, lerr := acquireExistingPrivateRootLeaseWithBudget(root, &bLease)
++		if lerr != nil {
++			t.Fatalf("acquireExistingPrivateRootLeaseWithBudget: %v", lerr)
++		}
++		ent.mu.Lock()
++		ent.sealed = true
++		ent.sealedAt = time.Now().UnixNano()
++		tightBudget := 2
++		renamed, perr := ent.persistWithStatusInRootLockedWithBudget(lease, root, true, &tightBudget, true)
++		taintedAfter := ent.tainted
++		sealedAfter := ent.sealed
++		ent.mu.Unlock()
++		lease.Close()
++		if renamed || !errors.Is(perr, errPreWriteTransientInspect) || taintedAfter || sealedAfter {
++			t.Fatalf("pre-commit zero-budget persist = (renamed=%v, err=%v, tainted=%v, sealed=%v), want (false, errPreWriteTransientInspect, false, false)", renamed, perr, taintedAfter, sealedAfter)
++		}
++
++		// Also verify full SealReviewWithDigest when 80 foreign entries exhaust the 64-entry budget:
++		// cold-root sweep uses 32, ensureStagingQuotaLocked uses remaining budget -> SealUnavailable without taint.
++		stagingPath := filepath.Join(root, ".staging")
++		var foreign []string
++		for i := 0; i < 80; i++ {
++			p := filepath.Join(stagingPath, fmt.Sprintf("r269-foreign-%03d", i))
++			if err := os.WriteFile(p, []byte("x"), 0600); err != nil {
++				t.Fatal(err)
++			}
++			foreign = append(foreign, p)
++		}
++		retireCachedRootLock(root)
++		st1, dig1 := SealReviewWithDigest(root, launch, session)
++		if st1 != SealUnavailable || dig1 != "" {
++			t.Fatalf("first seal with 80 foreign .staging entries = (%v, %q), want (SealUnavailable, \"\")", st1, dig1)
++		}
++		afterRec, err := os.ReadFile(recPath)
++		if err != nil || string(afterRec) != string(origRec) {
++			t.Fatalf("receipt.json mutated after budget-exhausted first seal: err=%v changed=%v", err, string(afterRec) != string(origRec))
++		}
++
++		for _, p := range foreign {
++			_ = os.Remove(p)
++		}
++		stOK, digOK := SealReviewWithDigest(root, launch, session)
++		if stOK != SealOK || !isSHA256Hex(digOK) {
++			t.Fatalf("retry SealReviewWithDigest after clearing .staging = (%v, %q), want (SealOK, sha256)", stOK, digOK)
 +		}
 +	})
 +}
