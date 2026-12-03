@@ -890,10 +890,10 @@ def _dead_launch(lane, attempt):
     ("目标字段不全", "supervisor_state_unknown"),
     ("目标与目录键不符", "supervisor_state_unknown"),
     ("只剩 launch 且 Node 无输出目录参数", "supervisor_state_unknown"),
-    ("启动器 JSON 损坏且无监督记录", "supervisor_state_unknown"),
+    ("启动器 JSON 损坏且无监督记录", "supervisor_identity_conflict"),
     ("仅登记派发且无绑定 PID", "supervisor_state_unknown"),
-    ("派发 JSON 过深", "supervisor_state_unknown"),
-    ("派发 ID 非字符串", "supervisor_state_unknown"),
+    ("派发 JSON 过深", "supervisor_identity_conflict"),
+    ("派发 ID 非字符串", "supervisor_identity_conflict"),
     ("无 launch 且监督存活", "live"),
 ])
 def test_reaper_requires_bound_supervisor_exit(lane, monkeypatch, vm_trims, scenario, state):
@@ -3344,3 +3344,190 @@ runpy.run_path({lane.launcher[1]!r}, run_name="__main__")
     assert bool(destructive) == (context != "missing-context")
     if destructive:
         assert [row["args"] for row in destructive] == [["rm", "-f", "a" * 64], ["volume", "rm", volume]]
+
+
+@pytest.mark.parametrize(("filename", "damage"), [
+    ("process.json", "json"), ("process.json", "link"), ("process.json", "permissions"),
+    ("process.json", "pid"), ("process.json", "launch_id"), ("launch.json", "json"),
+    ("launch.json", "link"), ("launch.json", "permissions"), ("launch.json", "launch_id"),
+])
+def test_r41_invalid_dispatch_record_retains_checkout_and_docker_objects(lane, monkeypatch, filename, damage):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    slot = MODELS[0]
+    worker = folder / slot
+    checkout = lane.checkout_root / target.run_id / slot
+    checkout.mkdir(parents=True)
+    launch_id = str(uuid.uuid4())
+    launch = {**{key: getattr(target, key) for key in module._TARGET_RECEIPT_FIELDS},
+              "launch_id": launch_id, "model": slot}
+    volume = module.REVIEW_VOLUME_PREFIX + launch_id
+    module._save(worker / "prepare.json", {"run_id": target.run_id, "checkout": str(checkout)})
+    module._save(worker / "launch.json", launch)
+    module._save(worker / "process.json", {"launch_id": launch_id, "pid": 4100})
+    module._save(worker / "supervisor.json", {**launch, "process_pid": 4200})
+    receipt = {**launch, "status": "completed", "container_closed": True, "volume": volume}
+    module._save(worker / "receipt.json", receipt)
+
+    path = worker / filename
+    if damage == "json":
+        path.write_text("{")
+    elif damage == "link":
+        path.unlink()
+        path.symlink_to(worker / "missing.json")
+    elif damage == "permissions":
+        path.chmod(0o622)
+    else:
+        record = module._read(path)
+        if damage == "pid":
+            record["pid"] = True
+        else:
+            del record[damage]
+        module._save(path, record)
+
+    monkeypatch.setattr(module, "_ps_rows", lambda: [])
+    lane.docker = FakeDocker({volume: launch_id}, {"reviewer": (launch_id, volume)})
+    recorded_launch = module._read_worker_record(worker / "launch.json")
+    assert module._recorded_supervisor_pids(worker, target, recorded_launch) == (None, None)
+    assert module._read_terminal_receipt(worker, target, require_dispatch_binding=True) is None
+    assert not lane.cleanup_checkout(target, slot, folder)
+    assert checkout.is_dir()
+    assert module._read(worker / "checkout-cleanup.json")["state"] == "retained"
+    assert not lane.docker.calls
+    entries = lane.reap_review_volumes()
+    assert entries[0]["reason"] == "supervisor_identity_conflict"
+    assert lane.docker.volumes == {volume: launch_id}
+    assert lane.docker.containers == {"reviewer": (launch_id, volume)}
+
+
+def _r41_terminal_publisher(lane, target, folder, saved, state, *, pending=False):
+    publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks",
+                                checkout_root=lane.checkout_root)
+    source = saved.get("reused_from", {}).get("run_id")
+    lane.gateway.rows[:] = [{"id": 123, "sha": target.head_sha, "context": CONTEXT, "state": state,
+                            "description": module._status_description(target, state, source),
+                            "creator": {"login": lane.gateway.bot, "type": "Bot"}}]
+    if pending:
+        module._save(folder / "effects" / f"status-{state}.json", {"state": "pending"})
+    module._save(folder / "outcome.json", saved)
+    return publisher
+
+
+def _r41_assert_terminal_pending(lane, target, folder, saved, state, publisher):
+    path = folder / "outcome.json"
+    journal = folder / "effects" / f"status-{state}.json"
+    before = path.read_bytes()
+    existing = journal.read_bytes() if journal.exists() else None
+    sent = list(lane.gateway.sent)
+    with pytest.raises(EffectPending):
+        publisher.claim_terminal(saved)
+    with pytest.raises(EffectPending):
+        lane._resume_publication(target, folder, publisher, saved)
+    assert path.read_bytes() == before and module._read(path) == saved
+    assert (journal.read_bytes() if journal.exists() else None) == existing
+    assert lane.gateway.sent == sent
+
+
+@pytest.mark.parametrize("pending", [False, True])
+@pytest.mark.parametrize(("state", "fields"), [
+    ("success", {}),
+    ("failure", {}),
+    ("success", {"graded_round": _empty_pass_round()}),
+    ("success", {"verdict": "PASS", "graded_round": _empty_pass_round(), "reviews": []}),
+], ids=["缺明细的PASS", "缺明细的BLOCK", "缺结论和工蜂的PASS", "工蜂裁决冲突"])
+def test_r41_terminal_claim_requires_local_graded_evidence(lane, pending, state, fields):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    saved = {"run_id": target.run_id, "target": asdict(target), **fields}
+    publisher = _r41_terminal_publisher(lane, target, folder, saved, state, pending=pending)
+    _r41_assert_terminal_pending(lane, target, folder, saved, state, publisher)
+
+
+@pytest.mark.parametrize("current", [False, True], ids=["旧契约无明细", "当前契约工蜂裁决一致"])
+@pytest.mark.parametrize("pending", [False, True])
+def test_r41_terminal_claim_can_recover_missing_verdict(lane, monkeypatch, current, pending):
+    if current:
+        saved = lane.review_pr(1810)
+        target = ReviewTarget(**saved["target"])
+        folder = lane.state_root / "runs" / target.key
+        (folder / "effects" / "status-success.json").unlink()
+        saved.pop("verdict")
+        saved.pop("publication")
+    else:
+        with monkeypatch.context() as old:
+            old.setattr(module, "POLICY", LEGACY_POLICY)
+            target = lane.target(1810, 1)
+        folder = lane.state_root / "runs" / target.key
+        saved = {"run_id": target.run_id, "target": asdict(target)}
+    publisher = _r41_terminal_publisher(lane, target, folder, saved, "success", pending=pending)
+    sent = list(lane.gateway.sent)
+    result = lane._resume_publication(target, folder, publisher, saved)
+    assert result["verdict"] == "PASS" and result["publication"]["id"] == 123
+    assert lane.gateway.sent == sent
+
+
+_R41_REUSE_CONFLICTS = ("verifier receipt", "finder receipt", "slots", "digests", "prepare", "checkout", "link",
+                        "untracked checkout", "verifier field", "reviews")
+
+
+def _r41_add_reuse_conflict(lane, target, folder, outcome, conflict):
+    if conflict in ("verifier receipt", "finder receipt"):
+        slot = module._verifier_slot() if conflict == "verifier receipt" else "retired-finder"
+        worker = folder / slot
+        launch = {**{key: getattr(target, key) for key in module._TARGET_RECEIPT_FIELDS},
+                  "launch_id": str(uuid.uuid4()), "model": module._slot_model(slot)}
+        module._save(worker / "launch.json", launch)
+        module._save(worker / "process.json", {**launch, "pid": 4200})
+        module._save(worker / "receipt.json", {**launch, "status": "completed"})
+    elif conflict == "slots":
+        outcome["dispatched_slots"] = [MODELS[0]]
+    elif conflict == "digests":
+        outcome["worker_digests"] = {}
+    elif conflict == "prepare":
+        module._save(folder / "retired-finder" / "prepare.json", {})
+    elif conflict in ("checkout", "untracked checkout"):
+        slot = module._verifier_slot() if conflict == "checkout" else "only-in-checkouts"
+        (lane.checkout_root / target.run_id / slot).mkdir(parents=True)
+    elif conflict == "link":
+        (folder / "retired-finder").symlink_to(folder / "missing")
+    elif conflict == "verifier field":
+        outcome["verifier"] = {}
+    elif conflict == "reviews":
+        outcome["reviews"] = [{}]
+
+
+@pytest.mark.parametrize("conflict", _R41_REUSE_CONFLICTS)
+def test_r41_reused_pass_with_dispatch_conflict_cannot_be_claimed_or_resumed(lane, monkeypatch, conflict):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    saved = {"run_id": target.run_id, "target": asdict(target), "reviews": [], "verifier": None,
+             "verdict": "PASS", "state": "success", "graded_round": _empty_pass_round(),
+             "reused_from": {"run_id": str(uuid.uuid4())}}
+    _r41_add_reuse_conflict(lane, target, folder, saved, conflict)
+    publisher = _r41_terminal_publisher(lane, target, folder, saved, "success", pending=True)
+    _r41_assert_terminal_pending(lane, target, folder, saved, "success", publisher)
+
+    lane.gateway.rows.clear()
+    (folder / "effects" / "status-success.json").unlink()
+    # 没有远端终态时也不能把冲突裁决改记 STALE 或重发。
+    before = (folder / "outcome.json").read_bytes()
+    monkeypatch.setattr(module, "_ps_rows", lambda: [])
+    with pytest.raises(EffectPending):
+        lane._resume_publication(target, folder, publisher, saved)
+    assert (folder / "outcome.json").read_bytes() == before and not lane.gateway.sent
+
+
+@pytest.mark.parametrize("conflict", ["clean", *_R41_REUSE_CONFLICTS])
+def test_r41_history_can_only_skip_reused_pass_without_dispatch_conflict(lane, env, conflict):
+    source = lane.review_pr(1810)
+    _advance_main(lane, env)
+    reused = lane.review_pr(1810)
+    assert reused["reused_from"]["run_id"] == source["run_id"]
+    target = ReviewTarget(**reused["target"])
+    folder = lane.state_root / "runs" / target.key
+    _r41_add_reuse_conflict(lane, target, folder, reused, conflict)
+    module._save(folder / "outcome.json", reused)
+
+    _advance_main(lane, env)
+    newly_registered = lane.target(1810, 1)
+    assert lane.reuse_source(newly_registered) == (source if conflict == "clean" else None)

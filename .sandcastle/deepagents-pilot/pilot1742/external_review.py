@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, Literal, cast
 
 from .delivery import EffectPending, Journal, RepoGateway, Stale
-from .domain import MODEL_FAMILY, parse_sha
+from .domain import MODEL_FAMILY, parse_run_id, parse_sha
 from .github_app import (
     INSTALLATION_PERMISSIONS,
     AppIdentity,
@@ -329,6 +329,35 @@ def _adjudicate_round(
         return "FAILED", "error", None, str(error)
 
 
+def _saved_review_outcome(raw: Any) -> ReviewOutcome:
+    """还原单个已保存的工蜂结论，不以默认值掩盖缺失字段。"""
+    if not isinstance(raw, dict):
+        raise ValueError("工蜂结论必须是对象")
+    model, verdict, reason = raw["model"], raw["verdict"], raw["reason"]
+    session, container, findings = raw["session_id"], raw["container_id"], raw["findings"]
+    if (not all(isinstance(value, str) for value in (model, verdict, reason))
+            or (session is not None and not _valid_session_id(session))
+            or (container is not None and not _valid_container_id(container))
+            or not isinstance(findings, list) or any(not isinstance(finding, str) for finding in findings)):
+        raise ValueError("工蜂结论字段类型或格式不符")
+    return ReviewOutcome(model, verdict, session, reason, tuple(findings), container)
+
+
+def _saved_pass_matches_round(saved: dict, graded_round: dict) -> bool:
+    try:
+        reviews, verifier = saved["reviews"], saved.get("verifier")
+        if not isinstance(reviews, list):
+            return False
+        verdict, state, decision, failure = _adjudicate_round(
+            [_saved_review_outcome(row) for row in reviews],
+            None if verifier is None else _saved_review_outcome(verifier),
+        )
+        return (verdict == "PASS" and state == "success" and decision is not None and failure is None
+                and serialize_graded_round(decision) == graded_round)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def _round_evidence(outcomes: Sequence[ReviewOutcome], verifier: ReviewOutcome | None,
                     decision: RoundDecision | None, failure_reason: str | None,
                     worker_digests: dict[str, dict[str, str]] | None) -> dict[str, Any]:
@@ -347,6 +376,31 @@ def _reuse_graded_round(source: dict) -> dict[str, Any]:
     if source.get("verifier") is not None or graded_round["verified"] != {}:
         raise PolicyProtocolError("带核实器结论的 PASS 不能沿用")
     return graded_round
+
+
+def _reuse_outcome_has_dispatch_evidence(outcome: dict) -> bool:
+    return (outcome.get("reviews") != [] or outcome.get("verifier") is not None
+            or outcome.get("dispatched_slots", []) != [] or "worker_digests" in outcome)
+
+
+def _reuse_dispatch_conflict(outcome: dict, folder: Path, target: ReviewTarget, checkout_root: Path) -> str | None:
+    if _reuse_outcome_has_dispatch_evidence(outcome):
+        return "沿用 PASS 记录存在工蜂派发或摘要证据"
+    if any(entry.is_symlink() for entry in folder.iterdir() if entry.name != "effects"):
+        return "沿用目录含符号链接"
+    slots = dict.fromkeys([*ExternalReview._reviewers(folder), _verifier_slot()])
+    if any(_worker_dispatched(folder / slot) for slot in slots):
+        return "沿用目录存在已派发工蜂"
+    if any(os.path.lexists(folder / slot / "prepare.json") for slot in slots):
+        return "沿用目录存在准备记录"
+    # 已退役槽位的 checkout 可能没有对应的工蜂目录。
+    checkouts = checkout_root / parse_run_id(target.run_id)
+    try:
+        if checkouts.is_symlink() or next(checkouts.iterdir(), None) is not None:
+            return "沿用 run 已有审阅 checkout"
+    except FileNotFoundError:
+        pass
+    return None
 
 
 def _reuse_outcome(target: ReviewTarget, source: dict, admission: dict) -> dict[str, Any]:
@@ -527,6 +581,24 @@ def _dispatch_target_conflicts(record: dict, target: ReviewTarget, model: str) -
             or any(key in record and record[key] != getattr(target, key) for key in _TARGET_RECEIPT_FIELDS))
 
 
+def _read_dispatch_records(worker: Path, launch: dict | None) -> tuple[dict, dict] | None:
+    """缺失记录返回空对象；已有记录不可读、缺派发 ID 或 PID 无效时拒绝。"""
+    if launch is None:
+        if os.path.lexists(worker / "launch.json"):
+            return None
+        launch = {}
+    elif _valid_id(launch.get("launch_id")) is None:
+        return None
+    process_path = worker / "process.json"
+    if not os.path.lexists(process_path):
+        return launch, {}
+    process = _read_worker_record(process_path)
+    if (process is None or type(pid := process.get("pid")) is not int or pid <= 0
+            or _valid_id(process.get("launch_id")) is None):
+        return None
+    return launch, process
+
+
 def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispatch_binding: bool = False,
                            rows: list[tuple[int, int, str, str]] | None = None) -> dict | None:
     """读取本槽位的终态回执。无法绑定派发时，回执只能用于已退出监督的收尾。"""
@@ -539,8 +611,10 @@ def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispat
     expected_model = _slot_model(worker.name)
     if launch_id is None or receipt.get("model") != expected_model or not _receipt_matches_target(receipt, target):
         return None
-    launch = _read_worker_record(worker / "launch.json") or {}
-    process = _read_worker_record(worker / "process.json") or {}
+    records = _read_dispatch_records(worker, _read_worker_record(worker / "launch.json"))
+    if records is None:
+        return None
+    launch, process = records
     launch_lid = _valid_id(launch.get("launch_id"))
     process_lid = _valid_id(process.get("launch_id"))
     if (launch_lid not in (None, launch_id) or process_lid not in (None, launch_id)
@@ -562,8 +636,10 @@ def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispat
 def _recorded_supervisor_pids(worker: Path, target: ReviewTarget,
                               launch: dict | None) -> tuple[tuple[int, ...] | None, dict | None]:
     """返回已绑定 PID 和补记回执所需的派发身份。None 表示身份冲突或监督记录不可信，空元组表示无绑定 PID。"""
-    launch = launch or {}
-    process = _read_worker_record(worker / "process.json") or {}
+    dispatch = _read_dispatch_records(worker, launch)
+    if dispatch is None:
+        return None, None
+    launch, process = dispatch
     supervisor_path = worker / "supervisor.json"
     supervisor_present = os.path.lexists(supervisor_path)
     supervisor = _read_worker_record(supervisor_path) if supervisor_present else {}
@@ -1026,11 +1102,12 @@ def _head_owner_registered_at(owner: dict, target: ReviewTarget) -> int:
 
 class StatusPublisher:
     def __init__(self, gateway: RepoGateway, target: ReviewTarget, folder: Path, locks: Path,
-                 controller: str | None = None):
+                 controller: str | None = None, *, checkout_root: Path = CHECKOUT_ROOT):
         """controller：发布者（正在执行的代码）应有的身份，默认就是本 run 登记时的 controller；
         受管迁移由新部署补发旧 run 时，传入已准入的当前 controller。"""
         self.gateway, self.target, self.folder, self.locks = gateway, target, folder, locks
         self.controller = controller or target.controller_code_head
+        self.checkout_root = checkout_root
 
     def check_current(self) -> None:
         try:
@@ -1108,16 +1185,28 @@ class StatusPublisher:
             verdict = saved.get("stale_from_verdict")
         if saved.get("state") not in (None, terminal_state) or verdict not in (None, expected_verdict):
             raise EffectPending("本 run 终态与 outcome 不符，须人工对账，不发送新终态")
+        reused = "reused_from" in saved
+        if reused:
+            try:
+                conflict = _reuse_dispatch_conflict(saved, self.folder, self.target, self.checkout_root)
+            except (OSError, ValueError, RuntimeError) as error:
+                raise EffectPending("沿用 PASS 的派发证据无法核查，须人工对账") from error
+            if conflict:
+                raise EffectPending(f"{conflict}，须人工对账")
         graded_round = saved.get("graded_round")
+        current = _graded_contract(self.target)
         try:
             if graded_round is not None:
                 if expected_verdict not in ("PASS", "BLOCK"):
                     raise PolicyProtocolError("非 PASS/BLOCK 终态不能有分级裁决明细")
                 normalized = normalize_graded_round(graded_round, expected_verdict)
-                if "reused_from" in saved and (expected_verdict != "PASS" or normalized["verified"] != {}):
+                if reused and (expected_verdict != "PASS" or normalized["verified"] != {}):
                     raise PolicyProtocolError("沿用只能是无核实结论的 PASS")
-            elif (expected_verdict in ("PASS", "BLOCK") and verdict is not None
-                  and ("graded_round" in saved or _graded_contract(self.target))):
+                if (current and expected_verdict == "PASS" and not reused
+                        and (verdict is None or "reviews" in saved)
+                        and not _saved_pass_matches_round(saved, normalized)):
+                    raise PolicyProtocolError("工蜂结论与分级 PASS 不一致")
+            elif expected_verdict in ("PASS", "BLOCK") and ("graded_round" in saved or current):
                 raise PolicyProtocolError("PASS/BLOCK 缺少分级裁决明细")
         except PolicyProtocolError as error:
             raise EffectPending("本 run 终态与 graded_round 明细不符，须人工对账，不发送新终态") from error
@@ -1515,6 +1604,7 @@ class ExternalReview:
                 return self._reuse_source(target)
             folder = self.state_root / "runs" / target.key
             if ("reused_from" not in saved_reuse or not self._allows_reuse(folder, resuming=True)
+                    or _reuse_dispatch_conflict(saved_reuse, folder, target, self.checkout_root) is not None
                     or not _matches_registered_outcome(folder, target, saved_reuse)):
                 return None
             return self._reuse_source_from_history(target, folder)
@@ -1631,8 +1721,7 @@ class ExternalReview:
             except PolicyProtocolError:
                 return None
             if reused_from is not None:
-                if (saved.get("reviews") == []
-                        and not any(_worker_dispatched(old_folder / slot) for slot in self._reviewers(old_folder))):
+                if _reuse_dispatch_conflict(saved, old_folder, old_target, self.checkout_root) is None:
                     continue
                 return None
             if ("migrated" in saved
@@ -1809,9 +1898,10 @@ class ExternalReview:
                 (worker, launch), = matches
                 if supervisor_alive(worker, rows):
                     state = "live"
-                elif launch is None or _valid_id(launch.get("launch_id")) is None:
-                    state = "supervisor_state_unknown"
-                elif launch["launch_id"] != launch_id:
+                elif launch is None:
+                    state = ("supervisor_identity_conflict" if os.path.lexists(worker / "launch.json")
+                             else "supervisor_state_unknown")
+                elif _valid_id(launch.get("launch_id")) != launch_id:
                     state = "supervisor_identity_conflict"
                 else:
                     state = _reaper_supervisor_state(worker, launch, live_pids)
@@ -2083,14 +2173,15 @@ class ExternalReview:
         return result
 
     def _check_unpublished_reuse_activity(self, target: ReviewTarget, folder: Path, saved: dict) -> None:
-        if (_expected_dispatched_slots(saved)
-                or ("dispatched_slots" in saved and saved["dispatched_slots"] != [])
-                or "worker_digests" in saved):
-            raise EffectPending("沿用 PASS 记录存在工蜂派发或摘要证据，须人工对账，不发布")
-        if self._dispatched_slots(folder):
-            raise EffectPending("沿用目录存在已派发工蜂，须人工对账，不发布")
-        for slot in (*MODELS, _verifier_slot()):
-            self._check_untracked_slot_activity(target, folder, slot)
+        try:
+            conflict = _reuse_dispatch_conflict(saved, folder, target, self.checkout_root)
+        except (OSError, ValueError, RuntimeError) as error:
+            raise EffectPending("沿用 PASS 的派发证据无法核查，须人工对账") from error
+        if conflict:
+            raise EffectPending(f"{conflict}，须人工对账，不发布")
+        slots = [*self._reviewers(folder), _verifier_slot()]
+        if self._dispatched_unfinished(folder, slots, target=target):
+            raise EffectPending("沿用目录有活动监督进程或未确认终态的派发，须人工对账")
 
     def _resume_publication(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher, saved: dict) -> dict:
         """outcome 已存在时：终态已发布的只对账（不重新判定、不改写）；尚未发布的按来源分别过门——
@@ -2157,6 +2248,7 @@ class ExternalReview:
                        source: dict, admission: dict) -> dict:
         """在 _pr_lock 内调用：发布 pending、写 outcome、发布沿用 success。"""
         result = _reuse_outcome(target, source, admission)
+        self._check_unpublished_reuse_activity(target, folder, result)
         publisher.publish("pending")
         _save(folder / "outcome.json", result)
         result["publication"] = publisher.publish("success", source["run_id"])
@@ -2217,7 +2309,8 @@ class ExternalReview:
             has_outcome = os.path.lexists(outcome_path)
             if not has_outcome and _sent_terminal_states(folder):
                 raise EffectPending("存在已发送终态 journal 但缺少 outcome.json，须人工对账")
-            publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks")
+            publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks",
+                                        checkout_root=self.checkout_root)
             saved = _read(outcome_path) if has_outcome else None
             if saved is not None:
                 publisher._check_outcome_identity(saved)  # 漂移处理可能写 STALE，先确认本地结果的归属。
@@ -2245,8 +2338,6 @@ class ExternalReview:
                         # 部署准入在锁外，可能耗时；锁内重读历史，来源记录未变才发布。
                         current = self.reuse_source(target)
                         if current is not None and current == source:
-                            for slot in (*MODELS, verifier_slot):
-                                self._check_untracked_slot_activity(target, folder, slot)
                             return self._publish_reuse(target, folder, publisher, source, admission)
                 if target.reuse_planned and not verifier_dispatched and not any((folder / model).exists() for model in MODELS):
                     self.admit_space(target)  # 登记时因可沿用跳过了总准入，现在退回双审，补做
@@ -2525,7 +2616,7 @@ class ExternalReview:
                         raise IdentityError("原审查不是在当前审查合同下产生（模型或提示词不同），须新审，不迁移")
 
             publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks",
-                                        controller=publisher_head)
+                                        controller=publisher_head, checkout_root=self.checkout_root)
             migration = {"review_controller": target.controller_code_head, "publisher_controller": publisher_head,
                          "publisher_admission": admission}
             try:

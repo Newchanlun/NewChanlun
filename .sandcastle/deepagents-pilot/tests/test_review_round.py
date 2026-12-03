@@ -688,7 +688,7 @@ def test_dispatched_verifier_with_lost_evidence_finishes_without_redispatch(lane
         monkeypatch.setattr(lane, "admit_quota", lambda: quota_checks.append(True))
     else:
         (folder / review.MODELS[0] / "events.jsonl").unlink()
-        (worker / "launch.json").write_text("{")
+        (worker / "launch.json").unlink()
 
     result = lane.review_pr(1810)
 
@@ -829,22 +829,20 @@ def test_empty_launch_id_cannot_pass_final_validation_or_round(lane, monkeypatch
     assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is None
     direct = review.validate_review(target, launch, receipt, worker, lane.source)
     assert (direct.verdict, direct.reason) == ("FAILED", "监督回执与本次 launch intent 不符")
-    result = lane.review_pr(1810)
-
-    assert result["reviews"][0]["verdict"] == "FAILED"
-    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
-    assert lane.gateway.sent == ["pending", "error"] and _launches(lane) == launches
+    with pytest.raises(EffectPending, match="派发身份冲突或不明"):
+        lane.review_pr(1810)
+    assert not (folder / "outcome.json").exists()
+    assert lane.gateway.sent == ["pending"] and _launches(lane) == launches
 
 
 @pytest.mark.parametrize("has_receipt", [True, False])
-def test_empty_launch_record_recovers_exited_worker_from_process(lane, monkeypatch, has_receipt):
+def test_empty_launch_record_never_falls_back_to_exited_process(lane, monkeypatch, has_receipt):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     slot = review.MODELS[0]
     assert lane.run_review(target, slot, folder).verdict == "PASS"
     worker = folder / slot
     path = worker / "receipt.json"
-    process = review._read(worker / "process.json")
     original = path.read_bytes()
     launches = _launches(lane)
     (worker / "launch.json").write_text("{}")
@@ -852,19 +850,13 @@ def test_empty_launch_record_recovers_exited_worker_from_process(lane, monkeypat
         path.unlink()
     monkeypatch.setattr(review, "_ps_rows", lambda: [])
 
-    if has_receipt:
-        assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is not None
-    result = lane.review_pr(1810)
+    assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is None
+    with pytest.raises(EffectPending, match="派发身份冲突或不明"):
+        lane.review_pr(1810)
 
-    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
-    assert lane.gateway.sent == ["pending", "error"] and _launches(lane) == launches
-    if has_receipt:
-        assert path.read_bytes() == original
-    else:
-        receipt = review._read(path)
-        assert (receipt["failure_reason"], receipt["launch_id"], receipt["model"]) == (
-            "SupervisorExitedWithoutReceipt", process["launch_id"], slot,
-        )
+    assert (path.read_bytes() if path.exists() else None) == (original if has_receipt else None)
+    assert not (folder / "outcome.json").exists()
+    assert lane.gateway.sent == ["pending"] and _launches(lane) == launches
 
 
 @pytest.mark.parametrize("dispatch_record", ["process.json", "supervisor.json"])
@@ -1101,7 +1093,7 @@ def test_verifier_adopts_only_bound_supervisor_pid(lane, monkeypatch, variant):
     monkeypatch.setattr(review, "_ps_rows", lambda: rows)
     launched = _launches(lane)
 
-    if variant in changes or variant in ("PID 在途", "process 身份冲突"):
+    if variant not in ("已退出", "僵尸进程", "缺 launch"):
         with pytest.raises(EffectPending, match="监督进程未见终态"):
             lane.review_pr(1810)
         assert not (worker / "receipt.json").exists() and not (folder / "outcome.json").exists()
@@ -1142,6 +1134,12 @@ def test_missing_finder_evidence_settles_exited_verifier_before_aggregation(lane
     (folder / review.MODELS[0] / "events.jsonl").unlink()
     if corrupt_launch:
         (worker / "launch.json").write_text("{")
+        with pytest.raises(EffectPending, match="派发身份冲突或不明"):
+            lane.review_pr(1810)
+        assert not (worker / "receipt.json").exists() and not (folder / "outcome.json").exists()
+        assert (lane.checkout_root / target.run_id / _VERIFIER).is_dir()
+        assert _launches(lane).count(review.VERIFIER_MODEL) == 1 and lane.gateway.sent == ["pending"]
+        return
 
     result = lane.review_pr(1810)
     assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
@@ -1615,7 +1613,7 @@ def test_verifier_with_unreadable_launch_ignores_unbound_receipt_while_live(lane
     monkeypatch.setattr(review.time, "sleep", lambda _: lane._stop.set())
 
     assert lane._dispatched_unfinished(folder, target=target) == [_VERIFIER]
-    reason = "派发身份冲突或不明" if fault == "supervisor-pr" else "控制器中断"
+    reason = "派发身份冲突或不明" if corrupt_launch or fault == "supervisor-pr" else "控制器中断"
     with pytest.raises(EffectPending, match=reason):
         lane.review_pr(1810)
 
@@ -1823,7 +1821,8 @@ def test_checkout_without_bound_pid_requires_confirmed_nonstart(lane, monkeypatc
 
 
 @pytest.mark.parametrize("dispatch_record", ["process.json", "supervisor.json"])
-def test_checkout_accepts_bound_dispatch_when_launch_is_corrupt_but_keeps_volume(lane, monkeypatch, dispatch_record):
+@pytest.mark.parametrize("corrupt", [False, True])
+def test_checkout_distinguishes_missing_launch_from_corrupt_launch(lane, monkeypatch, dispatch_record, corrupt):
     slot = review.MODELS[0]
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
@@ -1835,18 +1834,27 @@ def test_checkout_accepts_bound_dispatch_when_launch_is_corrupt_but_keeps_volume
     receipt = review._read(path)
     volume = review.REVIEW_VOLUME_PREFIX + receipt["launch_id"]
     review._save(path, {**receipt, "volume": volume, "volume_removed": False})
-    (worker / "launch.json").write_text("{")
+    launch = worker / "launch.json"
+    if corrupt:
+        launch.write_text("{")
+    else:
+        launch.unlink()
     if dispatch_record == "supervisor.json":
-        (worker / "process.json").write_text("{")
+        (worker / "process.json").unlink()
         review._save(worker / dispatch_record, {**receipt, "process_pid": 4321})
+    else:
+        (worker / "supervisor.json").unlink(missing_ok=True)
     removed = []
     monkeypatch.setattr(lane, "remove_review_volume", lambda name: removed.append(name) or True)
     monkeypatch.setattr(review, "_ps_rows", lambda: [])
 
-    assert lane.cleanup_checkout(target, slot, folder)
-    assert not checkout.exists()
-    assert removed == []
-    assert review._read(worker / "checkout-cleanup.json")["volume_state"] == "retained"
+    assert lane.cleanup_checkout(target, slot, folder) is not corrupt
+    assert checkout.exists() is corrupt and not removed
+    cleanup = review._read(worker / "checkout-cleanup.json")
+    if corrupt:
+        assert cleanup["state"] == "retained"
+    else:
+        assert cleanup["state"] == "removed" and cleanup["volume_state"] == "retained"
 
 
 def test_admitted_run_finishes_verifier_after_finders_exhaust_quota(lane, monkeypatch):
@@ -3239,7 +3247,8 @@ def test_unpublished_reuse_rejects_changed_decision(lane, env, monkeypatch, fiel
     sent, launches = list(lane.gateway.sent), _launches(lane)
 
     pending_reason = {"run_id": "outcome 与当前 run 不符", "target.head_sha": "outcome 与当前 run 不符",
-                      "reused_from": "outcome.reused_from 来源无效"}.get(field)
+                      "reused_from": "outcome.reused_from 来源无效",
+                      "reviews": "存在工蜂派发或摘要证据", "verifier": "存在工蜂派发或摘要证据"}.get(field)
     if pending_reason is not None:
         with pytest.raises(EffectPending, match=pending_reason):
             lane.review_pr(1810)
@@ -3255,7 +3264,7 @@ def test_unpublished_reuse_rejects_changed_decision(lane, env, monkeypatch, fiel
 
 @pytest.mark.parametrize(("field", "value", "reason"), [
     ("dispatched_slots", [review.MODELS[0]], "存在工蜂派发或摘要证据"),
-    ("dispatched_slots", "损坏", "dispatched_slots 格式无效"),
+    ("dispatched_slots", "损坏", "存在工蜂派发或摘要证据"),
     ("worker_digests", {}, "存在工蜂派发或摘要证据"),
 ])
 def test_unpublished_reuse_preserves_conflicting_dispatch_evidence(lane, env, monkeypatch, field, value, reason):
