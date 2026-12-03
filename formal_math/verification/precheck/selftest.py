@@ -2086,7 +2086,7 @@ def _wrap_assert_script(body_code, res_path, tok):
         "def _write_res(tag, msg=''):\\n"
         "    try:\\n"
         "        with open(_RES_PATH, 'w', encoding='utf-8') as _rf:\\n"
-        "            _rf.write(_RES_TOK + ':' + tag + (':' + msg if msg else '') + chr(10))\\n"
+        "            _rf.write(_RES_TOK + ':' + tag + (':' + msg if (msg or tag in ('FAIL', 'FAULT')) else '') + chr(10))\\n"
         "            _rf.flush()\\n"
         "    except BaseException:\\n"
         "        pass\\n"
@@ -2105,8 +2105,9 @@ def _verify_assert_res(rc, label, res_path, tok, err_bytes=b""):
     txt = _read_inner_res(res_path).strip()
     if rc == 0 and txt == f"{tok}:PASS":
         return
-    if rc == 10 and txt.startswith(f"{tok}:FAIL:"):
-        raise AssertionError(f"{label} failed: {txt[len(tok) + 6:]}")
+    if rc == 10 and (txt == f"{tok}:FAIL" or txt.startswith(f"{tok}:FAIL:")):
+        msg = txt[len(tok) + 6:] if txt.startswith(f"{tok}:FAIL:") else "(empty assertion message)"
+        raise AssertionError(f"{label} failed: {msg}")
     raise _ProbeFault(f"{label} exited without valid assertion marker rc={rc} res={txt!r} stderr={err_bytes[:256]!r}")
 def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=None, require_armed=False, require_enter=False, err_bytes=b""):
     _check_inner_rc(rc, label, expected_sig=expected_sig)
@@ -3009,6 +3010,18 @@ def _probe_fn_00e_probe_supervisor():
                 st_mod["subprocess"].Popen.terminate = orig_term_sf
                 st_mod["subprocess"].Popen.kill = orig_kill_sf
         _run_forked_probe("t_run_send_fail_fault", _run_send_fail_fault_check, limit=4.0, log_path=sub_log)
+        def _empty_assert_fail():
+            # Message-less AssertionError in _wrap_assert_script must classify as FAIL, never FAULT.
+            rp_ea, tk_ea = _make_inner_res(td, "ea")
+            p_ea = subprocess.Popen([sys.executable, "-I", "-c", _wrap_assert_script("assert False", rp_ea, tk_ea)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                _, ea_err = _communicate_inner(p_ea, 2.0, "t_empty_assert_fail", "t_empty_assert_fail hung")
+                _verify_assert_res(p_ea.returncode, "t_empty_assert_fail", rp_ea, tk_ea, ea_err)
+            finally:
+                _unlink_quiet(rp_ea)
+                p_ea.stdout.close()
+                p_ea.stderr.close()
+        _run_forked_probe("t_empty_assert_fail", _empty_assert_fail, limit=3.0, log_path=sub_log)
         sub_done = {}
         for ln in open(sub_log, encoding="utf-8"):
             kind, spid, dt = _pjson.loads(ln)
@@ -3030,6 +3043,7 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_crash_at_deadline", (None,))[0] == "FAULT", f"unexpected t_crash_at_deadline status (non-SIGKILL exit masked as TIMEOUT): {sub_done.get('t_crash_at_deadline')!r}"
         assert sub_done.get("t_run_grace_crash", (None,))[0] == "PASS", f"unexpected t_run_grace_crash status: {sub_done.get('t_run_grace_crash')!r}"
         assert sub_done.get("t_run_send_fail_fault", (None,))[0] == "PASS", f"unexpected t_run_send_fail_fault status: {sub_done.get('t_run_send_fail_fault')!r}"
+        assert sub_done.get("t_empty_assert_fail", (None,))[0] == "FAIL", f"empty AssertionError misclassified instead of FAIL: {sub_done.get('t_empty_assert_fail')!r}"
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=18.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
@@ -3592,7 +3606,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "            assert os.read(r_rd, 1) == b'R', f'backpressure child ({mode}) did not reach emit(GREEN)'\\n"
                 "            time.sleep(0.05)\\n"
                 "            os.kill(p_bp.pid, signal.SIGTERM)\\n"
-                "            p_bp.wait(timeout=3.0)\\n"
+                "            try:\\n"
+                "                p_bp.wait(timeout=1.5)\\n"
+                "            except subprocess.TimeoutExpired:\\n"
+                "                raise AssertionError(f'backpressure SIGTERM ({mode}) hung without cancelling (R98)')\\n"
                 "            buf = bytearray()\\n"
                 "            while True:\\n"
                 "                ch = os.read(r_bp, 65536)\\n"
@@ -3909,11 +3926,15 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                             if w_g3 is not None: os.close(w_g3)
                             os.close(r_ge3)
                             if w_ge3 is not None: os.close(w_ge3)
-                        # (k) R109: SIGTERM arriving AFTER kernel write(2) committed full GREEN line (before emit/main return or during post-write cleanup) must return 0 (never contradictory GREEN + signal exit), while SIGTERM arriving BEFORE write commits on a full pipe still cancels with zero GREEN bytes.
+                        # (k) R109a/R109b: Kernel-blocked GREEN commit guarantees:
+                        # (k1) SIGTERM arriving right after kernel write(2) or during post-write cleanup exits 0 with SIG_IGN + SIG_BLOCK;
+                        # (k2) real CLI subprocess receiving SIGTERM both after write(2) AND in atexit after main() returns 0 still exits 0 with exact GREEN;
+                        # (k3) real CLI subprocess receiving SIGTERM before write(2) on a WRITABLE stdout pipe aborts via -SIGTERM with ZERO GREEN;
+                        # (k4) SIGTERM arriving while blocked on a full stdout pipe cancels promptly (<= 0.5s) under both setitimer and pthread_kill fallback with ZERO GREEN.
                         orig_raw_109 = g["_raw_write_once"]
                         orig_tc_109 = g["_terminate_cancelled"]
                         orig_out_to_109 = g["STDOUT_WRITE_TIMEOUT_SEC"]
-                        # (k1) SIGTERM delivered right after kernel write(2) returns len(record), before _raw_write_once returns.
+                        # (k1) SIGTERM delivered right after kernel write(2) returns len(record), and during post-write setitimer(0, 0) cleanup.
                         r_k1, w_k1 = os.pipe()
                         r_ke1, w_ke1 = os.pipe()
                         term_called_k1 = []
@@ -3931,89 +3952,130 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                             os.close(w_ke1); w_ke1 = None
                             out_k1 = os.read(r_k1, 4096)
                             err_k1 = os.read(r_ke1, 4096)
-                            assert rc_k1 == 0 and not term_called_k1, f"post-write SIGTERM contradicted committed GREEN (R109 k1): rc={rc_k1} term={term_called_k1!r} out={out_k1!r} err={err_k1!r}"
-                            assert out_k1 == want_green_105 and err_k1 == b"", f"unexpected output in R109 k1: out={out_k1!r} err={err_k1!r}"
-                            assert g["_DEFER_CANCEL"] is False, "R109 k1 left _DEFER_CANCEL armed"
+                            assert rc_k1 == 0 and not term_called_k1, f"post-write SIGTERM contradicted committed GREEN (R109a k1): rc={rc_k1} term={term_called_k1!r} out={out_k1!r} err={err_k1!r}"
+                            assert out_k1 == want_green_105 and err_k1 == b"", f"unexpected output in R109a k1: out={out_k1!r} err={err_k1!r}"
+                            assert signal.getsignal(signal.SIGTERM) == signal.SIG_IGN, f"SIGTERM not set to SIG_IGN after committed GREEN (R109a k1): {signal.getsignal(signal.SIGTERM)!r}"
+                            assert signal.SIGTERM in signal.pthread_sigmask(signal.SIG_BLOCK, set()), "SIGTERM not kept kernel-blocked after committed GREEN (R109a k1)"
                         finally:
                             g["_raw_write_once"] = orig_raw_109
                             g["_terminate_cancelled"] = orig_tc_109
+                            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                            signal.pthread_sigmask(signal.SIG_UNBLOCK, set(g["CANCEL_SIGNALS"]))
                             signal.signal(signal.SIGTERM, signal.SIG_DFL)
                             os.close(r_k1)
                             if w_k1 is not None: os.close(w_k1)
                             os.close(r_ke1)
                             if w_ke1 is not None: os.close(w_ke1)
-                        # (k2) SIGTERM delivered during post-write setitimer(0, 0) cleanup after full GREEN write.
-                        r_k2, w_k2 = os.pipe()
-                        r_ke2, w_ke2 = os.pipe()
-                        term_called_k2 = []
+                        # (k2) Real CLI subprocess: SIGTERM delivered after write(2) AND in atexit after main() returns 0 MUST exit 0 (never -SIGTERM).
+                        k2_code = (
+                            "import atexit, os, runpy, signal, sys\\n"
+                            "m = runpy.run_path(sys.argv[1])\\n"
+                            "g = m['main'].__globals__\\n"
+                            "want_c = os.fsencode(sys.argv[3])\\n"
+                            "g['check'] = lambda *a, **kw: (want_c, b'proof')\\n"
+                            "orig_rw = g['_raw_write_once']\\n"
+                            "def post_rw(fd, buf):\\n"
+                            "    n = orig_rw(fd, buf)\\n"
+                            "    if fd == g['OUT_FD']:\\n"
+                            "        os.kill(os.getpid(), signal.SIGTERM)\\n"
+                            "    return n\\n"
+                            "g['_raw_write_once'] = post_rw\\n"
+                            "atexit.register(lambda: os.kill(os.getpid(), signal.SIGTERM))\\n"
+                            "raise SystemExit(m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x']))\\n"
+                        )
+                        p_k2 = subprocess.Popen(
+                            [sys.executable, "-I", "-c", k2_code, sys.argv[1], sys.argv[2], sys.argv[4]],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        )
                         try:
-                            g["open_std_fd"] = lambda fd: w_k2 if fd == 1 else (w_ke2 if fd == 2 else orig_std_105(fd))
-                            g["_terminate_cancelled"] = lambda s: (term_called_k2.append(s), 143)[1]
-                            def disarm_term_109(which, sec, iv=0.0):
-                                res = orig_setit_07(which, sec, iv)
-                                if sec == 0.0 and iv == 0.0:
-                                    os.kill(os.getpid(), signal.SIGTERM)
-                                return res
-                            g["signal"].setitimer = disarm_term_109
-                            rc_k2 = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
-                            os.close(w_k2); w_k2 = None
-                            os.close(w_ke2); w_ke2 = None
-                            out_k2 = os.read(r_k2, 4096)
-                            err_k2 = os.read(r_ke2, 4096)
-                            assert rc_k2 == 0 and not term_called_k2, f"cleanup-window SIGTERM contradicted committed GREEN (R109 k2): rc={rc_k2} term={term_called_k2!r} out={out_k2!r} err={err_k2!r}"
-                            assert out_k2 == want_green_105 and err_k2 == b"", f"unexpected output in R109 k2: out={out_k2!r} err={err_k2!r}"
-                            assert g["_DEFER_CANCEL"] is False, "R109 k2 left _DEFER_CANCEL armed"
+                            out_k2, err_k2 = _communicate_inner(p_k2, 3.0, "07_r109a_atexit", "R109a atexit subprocess hung")
+                            assert p_k2.returncode == 0, f"post-commit/atexit SIGTERM terminated CLI after GREEN (R109a k2): rc={p_k2.returncode} out={out_k2!r} err={err_k2!r}"
+                            assert out_k2 == want_green_105 and err_k2 == b"", f"unexpected output in R109a k2: out={out_k2!r} err={err_k2!r}"
                         finally:
-                            g["signal"].setitimer = orig_setit_07
-                            g["_terminate_cancelled"] = orig_tc_109
-                            signal.signal(signal.SIGTERM, signal.SIG_DFL)
-                            os.close(r_k2)
-                            if w_k2 is not None: os.close(w_k2)
-                            os.close(r_ke2)
-                            if w_ke2 is not None: os.close(w_ke2)
-                        # (k3) SIGTERM arriving BEFORE write commits (while blocked on full stdout pipe) still triggers cancellation with zero GREEN written.
-                        r_k3, w_k3 = os.pipe()
-                        r_ke3, w_ke3 = os.pipe()
-                        term_called_k3 = []
+                            _stop_inner(p_k2)
+                            p_k2.stdout.close()
+                            p_k2.stderr.close()
+                        # (k3) Real CLI subprocess on WRITABLE stdout pipe: SIGTERM queued after SIG_BLOCK and before _raw_write_once MUST cancel with -SIGTERM and ZERO GREEN.
+                        k3_code = (
+                            "import os, runpy, signal, sys\\n"
+                            "m = runpy.run_path(sys.argv[1])\\n"
+                            "g = m['main'].__globals__\\n"
+                            "want_c = os.fsencode(sys.argv[3])\\n"
+                            "g['check'] = lambda *a, **kw: (want_c, b'proof')\\n"
+                            "orig_si = g['signal'].setitimer\\n"
+                            "fired = [False]\\n"
+                            "def send_before_write(which, sec, iv=0.0):\\n"
+                            "    res = orig_si(which, sec, iv)\\n"
+                            "    if sec > 0 and not fired[0]:\\n"
+                            "        fired[0] = True\\n"
+                            "        os.kill(os.getpid(), signal.SIGTERM)\\n"
+                            "    return res\\n"
+                            "g['signal'].setitimer = send_before_write\\n"
+                            "raise SystemExit(m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x']))\\n"
+                        )
+                        p_k3 = subprocess.Popen(
+                            [sys.executable, "-I", "-c", k3_code, sys.argv[1], sys.argv[2], sys.argv[4]],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        )
                         try:
-                            fl_k3 = fcntl.fcntl(w_k3, fcntl.F_GETFL)
-                            fcntl.fcntl(w_k3, fcntl.F_SETFL, fl_k3 | os.O_NONBLOCK)
-                            filled_k3 = 0
+                            out_k3, err_k3 = _communicate_inner(p_k3, 3.0, "07_r109b_writable_prewrite", "R109b pre-write subprocess hung")
+                            assert p_k3.returncode == -signal.SIGTERM, f"pre-write SIGTERM on writable pipe did not cancel (R109b k3): rc={p_k3.returncode} out={out_k3!r} err={err_k3!r}"
+                            assert out_k3 == b"", f"pre-write SIGTERM on writable pipe leaked GREEN (R109b k3): {out_k3!r}"
+                        finally:
+                            _stop_inner(p_k3)
+                            p_k3.stdout.close()
+                            p_k3.stderr.close()
+                        # (k4) SIGTERM arriving while blocked on a full stdout pipe cancels promptly under both setitimer and pthread_kill fallback with zero GREEN written.
+                        for fb_mode in (False, True):
+                            r_k4, w_k4 = os.pipe()
+                            r_ke4, w_ke4 = os.pipe()
+                            term_called_k4 = []
                             try:
+                                fl_k4 = fcntl.fcntl(w_k4, fcntl.F_GETFL)
+                                fcntl.fcntl(w_k4, fcntl.F_SETFL, fl_k4 | os.O_NONBLOCK)
+                                filled_k4 = 0
+                                try:
+                                    while True:
+                                        filled_k4 += os.write(w_k4, b"Z" * 4096)
+                                except BlockingIOError:
+                                    pass
+                                fcntl.fcntl(w_k4, fcntl.F_SETFL, fl_k4)
+                                g["open_std_fd"] = lambda fd: w_k4 if fd == 1 else (w_ke4 if fd == 2 else orig_std_105(fd))
+                                g["STDOUT_WRITE_TIMEOUT_SEC"] = 2.0
+                                g["_terminate_cancelled"] = lambda s: (term_called_k4.append(s), 143)[1]
+                                if fb_mode:
+                                    g["signal"].setitimer = lambda *a, **kw: (_ for _ in ()).throw(PermissionError(_errno.EPERM, "denied"))
+                                import threading as _th109
+                                t_k4_0 = time.monotonic()
+                                t_k4 = _th109.Timer(0.05, lambda: os.kill(os.getpid(), signal.SIGTERM))
+                                t_k4.start()
+                                try:
+                                    rc_k4 = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
+                                finally:
+                                    t_k4.cancel()
+                                dt_k4 = time.monotonic() - t_k4_0
+                                os.close(w_k4); w_k4 = None
+                                os.close(w_ke4); w_ke4 = None
+                                got_k4 = b""
                                 while True:
-                                    filled_k3 += os.write(w_k3, b"Z" * 4096)
-                            except BlockingIOError:
-                                pass
-                            fcntl.fcntl(w_k3, fcntl.F_SETFL, fl_k3)
-                            g["open_std_fd"] = lambda fd: w_k3 if fd == 1 else (w_ke3 if fd == 2 else orig_std_105(fd))
-                            g["STDOUT_WRITE_TIMEOUT_SEC"] = 2.0
-                            g["_terminate_cancelled"] = lambda s: (term_called_k3.append(s), 143)[1]
-                            import threading as _th109
-                            t_k3 = _th109.Timer(0.05, lambda: os.kill(os.getpid(), signal.SIGTERM))
-                            t_k3.start()
-                            try:
-                                rc_k3 = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
+                                    ch_k4 = os.read(r_k4, 65536)
+                                    if not ch_k4:
+                                        break
+                                    got_k4 += ch_k4
+                                assert rc_k4 == 143 and term_called_k4 == [signal.SIGTERM], f"full-pipe SIGTERM failed to cancel (R109 k4 fb={fb_mode}): rc={rc_k4} term={term_called_k4!r}"
+                                assert dt_k4 < 0.8, f"full-pipe SIGTERM waited too long instead of 20ms wake (R109 k4 fb={fb_mode}): {dt_k4:.3f}s"
+                                assert len(got_k4) == filled_k4 and b"PRECHECK GREEN" not in got_k4, f"cancelled full-pipe GREEN leaked bytes (R109 k4 fb={fb_mode}): extra={got_k4[filled_k4:]!r}"
                             finally:
-                                t_k3.cancel()
-                            os.close(w_k3); w_k3 = None
-                            os.close(w_ke3); w_ke3 = None
-                            got_k3 = b""
-                            while True:
-                                ch_k3 = os.read(r_k3, 65536)
-                                if not ch_k3:
-                                    break
-                                got_k3 += ch_k3
-                            assert rc_k3 == 143 and term_called_k3 == [signal.SIGTERM], f"pre-write SIGTERM on full stdout failed to cancel (R109 k3): rc={rc_k3} term={term_called_k3!r}"
-                            assert len(got_k3) == filled_k3 and b"PRECHECK GREEN" not in got_k3, f"pre-write cancelled GREEN wrote stdout bytes (R109 k3): extra={got_k3[filled_k3:]!r}"
-                            assert g["_DEFER_CANCEL"] is False, "R109 k3 left _DEFER_CANCEL armed"
-                        finally:
-                            g["STDOUT_WRITE_TIMEOUT_SEC"] = orig_out_to_109
-                            g["_terminate_cancelled"] = orig_tc_109
-                            signal.signal(signal.SIGTERM, signal.SIG_DFL)
-                            os.close(r_k3)
-                            if w_k3 is not None: os.close(w_k3)
-                            os.close(r_ke3)
-                            if w_ke3 is not None: os.close(w_ke3)
+                                g["signal"].setitimer = orig_setit_07
+                                g["STDOUT_WRITE_TIMEOUT_SEC"] = orig_out_to_109
+                                g["_terminate_cancelled"] = orig_tc_109
+                                signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                                signal.pthread_sigmask(signal.SIG_UNBLOCK, set(g["CANCEL_SIGNALS"]))
+                                signal.signal(signal.SIGTERM, signal.SIG_DFL)
+                                os.close(r_k4)
+                                if w_k4 is not None: os.close(w_k4)
+                                os.close(r_ke4)
+                                if w_ke4 is not None: os.close(w_ke4)
                     finally:
                         g["check"] = orig_chk_105
                         g["open_std_fd"] = orig_std_105
@@ -6897,8 +6959,8 @@ MUTANTS = [
      ('探针:06_sigterm_cleanup',),
      ()),
     ('R98 main 输出前将取消信号恢复为 SIG_IGN 导致 stdout 背压期间 SIGTERM 被吞并报绿',
-     '        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            _DEFER_CANCEL = True\n            _DEFERRED_CANCEL_SIG = None\n            deferred_sig = None\n            try:\n                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n',
-     '        for _s in CANCEL_SIGNALS:\n            try:\n                signal.signal(_s, signal.SIG_IGN)\n            except (OSError, ValueError):\n                pass\n        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            _DEFER_CANCEL = True\n            _DEFERRED_CANCEL_SIG = None\n            deferred_sig = None\n            try:\n                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n',
+     '        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            green_blocked = False\n            if CANCEL_SIGNALS:\n                try:\n                    signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n                    green_blocked = True\n                except (AttributeError, OSError) as e:\n                    fault = ("GIT", b"sigmask", "写出绿行前屏蔽取消信号失败（%s）" % (getattr(e, "strerror", None) or e))\n            if fault is None:\n                try:\n                    sig = _pending_cancel_signal()\n                except OSError as e:\n                    fault = ("GIT", b"cancel", "写出绿行前核验取消信号失败（%s）" % (e.strerror or e))\n                else:\n                    if sig is not None:\n                        raise CancelledBySignal(sig)\n            if fault is None:\n                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n                if err is None:\n                    # 绿行已完整原子写入标准输出：在取消信号仍被内核屏蔽状态下置为 SIG_IGN（按 POSIX 丢弃写后排队的取消并阻断进程退出前误杀），保持屏蔽直接退 0。\n                    for sig in CANCEL_SIGNALS:\n                        try:\n                            signal.signal(sig, signal.SIG_IGN)\n                        except (OSError, ValueError):\n                            pass\n                    return 0\n                try:\n                    sig = _pending_cancel_signal()\n                except OSError:\n                    sig = None\n                if sig is not None:\n                    raise CancelledBySignal(sig)\n                fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n            if green_blocked:\n                try:\n                    signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n                except (AttributeError, OSError):\n                    pass\n',
+     '        for _s in CANCEL_SIGNALS:\n            try:\n                signal.signal(_s, signal.SIG_IGN)\n            except (OSError, ValueError):\n                pass\n        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC)\n            if err is None:\n                return 0\n            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n',
      ('探针:06_sigterm_cleanup',),
      ()),
     ('R105 main 绿行完整写出后遇写后恢复失败仍矛盾追加 FAULT 并退 2',
@@ -6906,9 +6968,14 @@ MUTANTS = [
      '                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=False)\n',
      ('探针:07_blocking_pipe_sigalrm',),
      ()),
-    ('R109 绿行写出期间未延迟取消导致写后 SIGTERM 矛盾打断已提交绿行',
-     '    if _DEFER_CANCEL:\n        if _DEFERRED_CANCEL_SIG is None:\n            _DEFERRED_CANCEL_SIG = signum\n        return\n',
-     '    pass\n',
+    ('R109a main 绿行提交后退出前解除取消屏蔽并恢复处理器导致写后 SIGTERM 矛盾非零退出',
+     '                    # 绿行已完整原子写入标准输出：在取消信号仍被内核屏蔽状态下置为 SIG_IGN（按 POSIX 丢弃写后排队的取消并阻断进程退出前误杀），保持屏蔽直接退 0。\n                    for sig in CANCEL_SIGNALS:\n                        try:\n                            signal.signal(sig, signal.SIG_IGN)\n                        except (OSError, ValueError):\n                            pass\n                    return 0\n',
+     '                    if green_blocked:\n                        signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n                    return 0\n',
+     ('探针:07_blocking_pipe_sigalrm',),
+     ()),
+    ('R109b _write_bounded 写绿行前跳过待决取消核验导致可写管道先收 SIGTERM 仍报绿',
+     '                if check_pending_cancel:\n                    try:\n                        if _pending_cancel_signal() is not None:\n                            break\n                    except OSError as e:\n                        result_err = e\n                        break\n                written = _raw_write_once(fd, chunk)\n',
+     '                written = _raw_write_once(fd, chunk)\n',
      ('探针:07_blocking_pipe_sigalrm',),
      ()),
     ('R94 main 吞掉取消信号处理器注册失败仍继续启动 Git 子进程',
@@ -6932,7 +6999,7 @@ MUTANTS = [
      ('探针:06_sigterm_cleanup',),
      ()),
     ('R92 main 在最终清理与信号掩码恢复之前写出绿行导致退 2 与绿行矛盾',
-     '            try:\n                signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n            except (AttributeError, OSError) as e:\n                if cleanup_fault is None:\n                    cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号可送达状态失败（%s）" % (getattr(e, "strerror", None) or e))\n        if cleanup_fault is not None and fault is None:\n            fault = cleanup_fault.args\n        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            _DEFER_CANCEL = True\n            _DEFERRED_CANCEL_SIG = None\n            deferred_sig = None\n            try:\n                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n                if err is None:\n                    return 0\n                deferred_sig = _DEFERRED_CANCEL_SIG\n            finally:\n                _DEFER_CANCEL = False\n                _DEFERRED_CANCEL_SIG = None\n            if deferred_sig is not None:\n                raise CancelledBySignal(deferred_sig)\n            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n',
+     '            try:\n                signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n            except (AttributeError, OSError) as e:\n                if cleanup_fault is None:\n                    cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号可送达状态失败（%s）" % (getattr(e, "strerror", None) or e))\n        if cleanup_fault is not None and fault is None:\n            fault = cleanup_fault.args\n        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            green_blocked = False\n            if CANCEL_SIGNALS:\n                try:\n                    signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n                    green_blocked = True\n                except (AttributeError, OSError) as e:\n                    fault = ("GIT", b"sigmask", "写出绿行前屏蔽取消信号失败（%s）" % (getattr(e, "strerror", None) or e))\n            if fault is None:\n                try:\n                    sig = _pending_cancel_signal()\n                except OSError as e:\n                    fault = ("GIT", b"cancel", "写出绿行前核验取消信号失败（%s）" % (e.strerror or e))\n                else:\n                    if sig is not None:\n                        raise CancelledBySignal(sig)\n            if fault is None:\n                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n                if err is None:\n                    # 绿行已完整原子写入标准输出：在取消信号仍被内核屏蔽状态下置为 SIG_IGN（按 POSIX 丢弃写后排队的取消并阻断进程退出前误杀），保持屏蔽直接退 0。\n                    for sig in CANCEL_SIGNALS:\n                        try:\n                            signal.signal(sig, signal.SIG_IGN)\n                        except (OSError, ValueError):\n                            pass\n                    return 0\n                try:\n                    sig = _pending_cancel_signal()\n                except OSError:\n                    sig = None\n                if sig is not None:\n                    raise CancelledBySignal(sig)\n                fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n            if green_blocked:\n                try:\n                    signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n                except (AttributeError, OSError):\n                    pass\n',
      '        if cleanup_fault is not None and fault is None:\n            fault = cleanup_fault.args\n        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n            if err is None:\n                try:\n                    if CANCEL_SIGNALS:\n                        signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n                except (AttributeError, OSError) as e:\n                    emit(ERR_FD, b"FAULT", "GIT", b"sigmask", "恢复取消信号可送达状态失败（%s）" % (getattr(e, "strerror", None) or e),\n                         idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)\n                    return 2\n                return 0\n            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n',
      ('探针:13a_sigchld_echild',),
      ()),
@@ -6972,10 +7039,10 @@ MUTANTS = [
      ('探针:13a_sigchld_echild',),
      ()),
     ('R65 write_bounded_fd 去掉 SIGALRM 定时中断导致阻塞写满挂起',
-     '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',
+     '                        signal.setitimer(itimer, first_wait, _WRITE_ALARM_REPEAT_SEC)\n',
      '                        pass\n',
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2',),
-     ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:05_full_stderr_pipe', '探针:07_blocking_pipe_sigalrm', '探针:08_cli_fault_full_stderr', '探针:11a_pipe_buf_atomic', '探针:12b_repeat_itimer', '探针:13e_setitimer_pkill_fallback', '探针:13g_both_refused')),
+     ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:05_full_stderr_pipe', '探针:06_sigterm_cleanup', '探针:07_blocking_pipe_sigalrm', '探针:08_cli_fault_full_stderr', '探针:11a_pipe_buf_atomic', '探针:12b_repeat_itimer', '探针:13e_setitimer_pkill_fallback', '探针:13g_both_refused')),
     ('R65 spawn_process 启动与登记期间未屏蔽取消信号导致刚启动进程组残留',
      '        if CANCEL_SIGNALS:\n            try:\n                old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n            except OSError as e:\n                raise Fault("GIT", b"sigmask", "运行环境拒绝屏蔽取消信号（%s），拒绝启动 Git 子进程" % (e.strerror or e))\n',
      '        old_mask = None\n',
@@ -7007,8 +7074,8 @@ MUTANTS = [
      ('探针:13d_no_sigalrm_full_stderr',),
      ('探针:13d_no_sigalrm_full_stderr',)),
     ('R66 stdout 输出未设无进展有界时限导致满管道阻塞',
-     '        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            _DEFER_CANCEL = True\n            _DEFERRED_CANCEL_SIG = None\n            deferred_sig = None\n            try:\n                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n                if err is None:\n                    return 0\n                deferred_sig = _DEFERRED_CANCEL_SIG\n            finally:\n                _DEFER_CANCEL = False\n                _DEFERRED_CANCEL_SIG = None\n            if deferred_sig is not None:\n                raise CancelledBySignal(deferred_sig)\n',
-     '        for code, obj, msg in sorted(reds):\n            emit(OUT_FD, b"RED", code, obj, msg)\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))\n            if err is None:\n                return 0\n',
+     '        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            green_blocked = False\n            if CANCEL_SIGNALS:\n                try:\n                    signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n                    green_blocked = True\n                except (AttributeError, OSError) as e:\n                    fault = ("GIT", b"sigmask", "写出绿行前屏蔽取消信号失败（%s）" % (getattr(e, "strerror", None) or e))\n            if fault is None:\n                try:\n                    sig = _pending_cancel_signal()\n                except OSError as e:\n                    fault = ("GIT", b"cancel", "写出绿行前核验取消信号失败（%s）" % (e.strerror or e))\n                else:\n                    if sig is not None:\n                        raise CancelledBySignal(sig)\n            if fault is None:\n                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n                if err is None:\n                    # 绿行已完整原子写入标准输出：在取消信号仍被内核屏蔽状态下置为 SIG_IGN（按 POSIX 丢弃写后排队的取消并阻断进程退出前误杀），保持屏蔽直接退 0。\n                    for sig in CANCEL_SIGNALS:\n                        try:\n                            signal.signal(sig, signal.SIG_IGN)\n                        except (OSError, ValueError):\n                            pass\n                    return 0\n                try:\n                    sig = _pending_cancel_signal()\n                except OSError:\n                    sig = None\n                if sig is not None:\n                    raise CancelledBySignal(sig)\n                fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n            if green_blocked:\n                try:\n                    signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n                except (AttributeError, OSError):\n                    pass\n',
+     '        for code, obj, msg in sorted(reds):\n            emit(OUT_FD, b"RED", code, obj, msg)\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))\n            if err is None:\n                return 0\n            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n',
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2',),
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:13e_setitimer_pkill_fallback')),
     ('R103 _close_nonstd_fds 跳过 /proc/self/fd 直接按 2^31 上界调用 closerange',
@@ -7047,7 +7114,7 @@ MUTANTS = [
      ('探针:10a_nonzero_git_bg',),
      ()),
     ('R67 emit 拆成多段写入导致管道中途背压留下半截残行',
-     '    record = format_record(kind, code, obj, msg, leading_lf=leading_lf)\n    if idle_timeout is not None:\n        if commit_on_full_write:\n            global _DEFER_CANCEL, _DEFERRED_CANCEL_SIG\n            prev_defer = _DEFER_CANCEL\n            if not prev_defer:\n                _DEFER_CANCEL = True\n                _DEFERRED_CANCEL_SIG = None\n            try:\n                try:\n                    written, err = _write_bounded(fd, record, idle_timeout=idle_timeout)\n                except Exception as e:\n                    written, err = 0, OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))\n                if written == len(record):\n                    return None\n                sig = _DEFERRED_CANCEL_SIG\n                if sig is not None:\n                    raise CancelledBySignal(sig)\n                return err or OSError(errno.EIO, os.strerror(errno.EIO))\n            finally:\n                _DEFER_CANCEL = prev_defer\n                if not prev_defer:\n                    _DEFERRED_CANCEL_SIG = None\n        return write_bounded_fd(fd, record, idle_timeout=idle_timeout)\n',
+     '    record = format_record(kind, code, obj, msg, leading_lf=leading_lf)\n    if idle_timeout is not None:\n        if commit_on_full_write:\n            try:\n                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout, check_pending_cancel=True)\n            except Exception as e:\n                return OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))\n            if written == len(record):\n                return None\n            return err or OSError(errno.EIO, os.strerror(errno.EIO))\n        return write_bounded_fd(fd, record, idle_timeout=idle_timeout)\n',
      '    record = format_record(kind, code, obj, msg, leading_lf=leading_lf)\n    if idle_timeout is not None:\n        for pos in range(0, len(record), 200):\n            err = write_bounded_fd(fd, record[pos:pos + 200], idle_timeout=idle_timeout)\n            if err is not None:\n                return err\n        return None\n',
      ('探针:11a_pipe_buf_atomic',),
      ()),
@@ -7057,8 +7124,8 @@ MUTANTS = [
      ('探针:11b_steady_red_lines',),
      ()),
     ('R68 write_bounded_fd 以 poll(POLLOUT) 门禁导致管道末页可容绿行时误退 2',
-     '                if can_itimer:\n                    # 先登记 timer_started 与 timer_armed 再启表，确保任何异常路径都尝试停表。\n                    timer_started = True\n                    timer_armed = True\n                    try:\n                        # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n                    except OSError:\n                        timer_started = False\n                        timer_armed = False\n                        can_itimer = False\n',
-     '                import select as _sel\n                _p = _sel.poll(); _p.register(fd, _sel.POLLOUT)\n                if not _p.poll(max(1, int(rem * 1000))):\n                    result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n                    break\n                if can_itimer:\n                    timer_started = True\n                    timer_armed = True\n                    try:\n                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n                    except OSError:\n                        timer_started = False\n                        timer_armed = False\n                        can_itimer = False\n',
+     '                if can_itimer:\n                    # 先登记 timer_started 与 timer_armed 再启表，确保任何异常路径都尝试停表。\n                    timer_started = True\n                    timer_armed = True\n                    try:\n                        # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n                        signal.setitimer(itimer, first_wait, _WRITE_ALARM_REPEAT_SEC)\n                    except OSError:\n                        timer_started = False\n                        timer_armed = False\n                        can_itimer = False\n',
+     '                import select as _sel\n                _p = _sel.poll(); _p.register(fd, _sel.POLLOUT)\n                if not _p.poll(max(1, int(rem * 1000))):\n                    result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n                    break\n                if can_itimer:\n                    timer_started = True\n                    timer_armed = True\n                    try:\n                        signal.setitimer(itimer, first_wait, _WRITE_ALARM_REPEAT_SEC)\n                    except OSError:\n                        timer_started = False\n                        timer_armed = False\n                        can_itimer = False\n',
      ('探针:11c_pollout_page_slot',),
      ()),
     ('R68 forward_stderr 写出半行后 PRECHECK FAULT 未补前置换行导致诊断粘连',
@@ -7182,8 +7249,8 @@ MUTANTS = [
      ('探针:13f_pack_refs_race',),
      ()),
     ('R69 write_bounded_fd 改回一次性 SIGALRM 导致进入 write(2) 前送达信号后阻塞挂起',
-     '                        # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',
-     '                        signal.setitimer(itimer, max(0.001, rem))\n',
+     '                        # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。\n                        signal.setitimer(itimer, first_wait, _WRITE_ALARM_REPEAT_SEC)\n',
+     '                        signal.setitimer(itimer, first_wait)\n',
      ('探针:12b_repeat_itimer',),
      ('探针:12b_repeat_itimer',)),
     ('R69 write_bounded_fd 对继承非阻塞 fd 的瞬时 EAGAIN 不重试导致绿例误退 2',

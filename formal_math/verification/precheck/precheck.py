@@ -133,8 +133,6 @@ GIT_TIMEOUT_SEC = 30
 ACTIVE_PROCS = set()
 STDERR_NEEDS_LF = False
 _IN_CANCEL_CLEANUP = False
-_DEFER_CANCEL = False
-_DEFERRED_CANCEL_SIG = None
 CANCEL_SIGNALS = tuple(s for s in (signal.SIGTERM, signal.SIGINT, getattr(signal, "SIGHUP", None)) if s is not None)
 
 
@@ -181,14 +179,21 @@ def _get_libc_close_range():
 
 
 def _raise_cancel(signum, _frame):
-    global _DEFERRED_CANCEL_SIG
-    if _IN_CANCEL_CLEANUP:
-        return
-    if _DEFER_CANCEL:
-        if _DEFERRED_CANCEL_SIG is None:
-            _DEFERRED_CANCEL_SIG = signum
-        return
-    raise CancelledBySignal(signum)
+    if not _IN_CANCEL_CLEANUP:
+        raise CancelledBySignal(signum)
+
+
+def _pending_cancel_signal():
+    """检查当前是否已有待决取消信号；若 sigpending 不可用或出错则抛出 OSError，绝不静默放行。"""
+    if not CANCEL_SIGNALS:
+        return None
+    if not hasattr(signal, "sigpending"):
+        raise OSError(errno.ENOSYS, os.strerror(errno.ENOSYS))
+    pending = signal.sigpending() & set(CANCEL_SIGNALS)
+    for sig in CANCEL_SIGNALS:
+        if sig in pending:
+            return sig
+    return None
 
 
 def _noop_write_alarm(_signum, _frame):
@@ -210,7 +215,7 @@ def _raw_write_once(fd, chunk):
     return n
 
 
-def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblock=False):
+def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblock=False, check_pending_cancel=False):
     """在不修改共享 fd O_NONBLOCK 标志且不误信 poll(POLLOUT) 的前提下，以无异常周期性 SIGALRM + 单次内核 write(2) 中断阻塞写、对非阻塞 EAGAIN 退避重试，返回 (已写字节数, None或OSError)；仅预检独占的私有非阻塞管道可走免定时快路径。"""
     if not data:
         return 0, None
@@ -294,8 +299,13 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
         except (AttributeError, OSError, ValueError):
             result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
         while result_err is None and total < len(data):
-            if _DEFER_CANCEL and _DEFERRED_CANCEL_SIG is not None:
-                break
+            if check_pending_cancel:
+                try:
+                    if _pending_cancel_signal() is not None:
+                        break
+                except OSError as e:
+                    result_err = e
+                    break
             now = time.monotonic()
             lims = []
             if idle_limit is not None:
@@ -312,13 +322,14 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
             wd_pair = None
             chunk = bytes(data[total:total + 4096])
             try:
+                first_wait = min(max(0.001, rem), _WRITE_ALARM_REPEAT_SEC) if check_pending_cancel else max(0.001, rem)
                 if can_itimer:
                     # 先登记 timer_started 与 timer_armed 再启表，确保任何异常路径都尝试停表。
                     timer_started = True
                     timer_armed = True
                     try:
                         # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。
-                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)
+                        signal.setitimer(itimer, first_wait, _WRITE_ALARM_REPEAT_SEC)
                     except OSError:
                         timer_started = False
                         timer_armed = False
@@ -355,7 +366,8 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                             break
                         pkill_verified = True
                     stop_ev = threading.Event()
-                    wd_wait = max(0.001, min(lims) - time.monotonic())
+                    wd_rem = max(0.001, min(lims) - time.monotonic())
+                    wd_wait = min(wd_rem, _WRITE_ALARM_REPEAT_SEC) if check_pending_cancel else wd_rem
 
                     def _watch(_tid=main_tid, _ev=stop_ev, _wait=wd_wait):
                         if not _ev.wait(_wait):
@@ -375,13 +387,23 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                         wd_pair = None
                         result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
                         break
-                if _DEFER_CANCEL and _DEFERRED_CANCEL_SIG is not None:
-                    break
+                if check_pending_cancel:
+                    try:
+                        if _pending_cancel_signal() is not None:
+                            break
+                    except OSError as e:
+                        result_err = e
+                        break
                 written = _raw_write_once(fd, chunk)
             except OSError as e:
                 if e.errno == errno.EINTR:
-                    if _DEFER_CANCEL and _DEFERRED_CANCEL_SIG is not None:
-                        break
+                    if check_pending_cancel:
+                        try:
+                            if _pending_cancel_signal() is not None:
+                                break
+                        except OSError as e2:
+                            result_err = e2
+                            break
                     if min(lims) - time.monotonic() <= 0:
                         result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
                         break
@@ -411,8 +433,13 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
             if timer_armed:
                 break
             if retry:
-                if _DEFER_CANCEL and _DEFERRED_CANCEL_SIG is not None:
-                    break
+                if check_pending_cancel:
+                    try:
+                        if _pending_cancel_signal() is not None:
+                            break
+                    except OSError as e2:
+                        result_err = e2
+                        break
                 left = min(lims) - time.monotonic()
                 if left <= 0:
                     result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
@@ -2115,26 +2142,13 @@ def emit(fd, kind, code, obj, msg, *, idle_timeout=None, leading_lf=False, commi
     record = format_record(kind, code, obj, msg, leading_lf=leading_lf)
     if idle_timeout is not None:
         if commit_on_full_write:
-            global _DEFER_CANCEL, _DEFERRED_CANCEL_SIG
-            prev_defer = _DEFER_CANCEL
-            if not prev_defer:
-                _DEFER_CANCEL = True
-                _DEFERRED_CANCEL_SIG = None
             try:
-                try:
-                    written, err = _write_bounded(fd, record, idle_timeout=idle_timeout)
-                except Exception as e:
-                    written, err = 0, OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))
-                if written == len(record):
-                    return None
-                sig = _DEFERRED_CANCEL_SIG
-                if sig is not None:
-                    raise CancelledBySignal(sig)
-                return err or OSError(errno.EIO, os.strerror(errno.EIO))
-            finally:
-                _DEFER_CANCEL = prev_defer
-                if not prev_defer:
-                    _DEFERRED_CANCEL_SIG = None
+                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout, check_pending_cancel=True)
+            except Exception as e:
+                return OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))
+            if written == len(record):
+                return None
+            return err or OSError(errno.EIO, os.strerror(errno.EIO))
         return write_bounded_fd(fd, record, idle_timeout=idle_timeout)
     try:
         while record:
@@ -2160,8 +2174,8 @@ def _terminate_cancelled(cancelled_sig):
 
 
 def main(argv):
-    global OUT_FD, ERR_FD, STDERR_NEEDS_LF, _IN_CANCEL_CLEANUP, _DEFER_CANCEL, _DEFERRED_CANCEL_SIG
-    OUT_FD, ERR_FD, STDERR_NEEDS_LF, _IN_CANCEL_CLEANUP, _DEFER_CANCEL, _DEFERRED_CANCEL_SIG = open_std_fd(1), open_std_fd(2), False, False, False, None
+    global OUT_FD, ERR_FD, STDERR_NEEDS_LF, _IN_CANCEL_CLEANUP
+    OUT_FD, ERR_FD, STDERR_NEEDS_LF, _IN_CANCEL_CLEANUP = open_std_fd(1), open_std_fd(2), False, False
     reds, fault, head, role = set(), None, b"", None
     try:
         try:
@@ -2233,21 +2247,44 @@ def main(argv):
             if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:
                 break
         if fault is None and not reds:
-            _DEFER_CANCEL = True
-            _DEFERRED_CANCEL_SIG = None
-            deferred_sig = None
-            try:
+            green_blocked = False
+            if CANCEL_SIGNALS:
+                try:
+                    signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
+                    green_blocked = True
+                except (AttributeError, OSError) as e:
+                    fault = ("GIT", b"sigmask", "写出绿行前屏蔽取消信号失败（%s）" % (getattr(e, "strerror", None) or e))
+            if fault is None:
+                try:
+                    sig = _pending_cancel_signal()
+                except OSError as e:
+                    fault = ("GIT", b"cancel", "写出绿行前核验取消信号失败（%s）" % (e.strerror or e))
+                else:
+                    if sig is not None:
+                        raise CancelledBySignal(sig)
+            if fault is None:
                 err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),
                            idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)
                 if err is None:
+                    # 绿行已完整原子写入标准输出：在取消信号仍被内核屏蔽状态下置为 SIG_IGN（按 POSIX 丢弃写后排队的取消并阻断进程退出前误杀），保持屏蔽直接退 0。
+                    for sig in CANCEL_SIGNALS:
+                        try:
+                            signal.signal(sig, signal.SIG_IGN)
+                        except (OSError, ValueError):
+                            pass
                     return 0
-                deferred_sig = _DEFERRED_CANCEL_SIG
-            finally:
-                _DEFER_CANCEL = False
-                _DEFERRED_CANCEL_SIG = None
-            if deferred_sig is not None:
-                raise CancelledBySignal(deferred_sig)
-            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
+                try:
+                    sig = _pending_cancel_signal()
+                except OSError:
+                    sig = None
+                if sig is not None:
+                    raise CancelledBySignal(sig)
+                fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
+            if green_blocked:
+                try:
+                    signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)
+                except (AttributeError, OSError):
+                    pass
         if fault:
             emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)
             return 2
