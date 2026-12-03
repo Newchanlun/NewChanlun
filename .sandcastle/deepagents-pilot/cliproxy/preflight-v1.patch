@@ -15680,10 +15680,10 @@ index 0000000000000000000000000000000000000000..fe3799c195f558e0f338f55355a13538
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f5364cde5ee 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..524dacb29adb3545d9b2dc549d18c8b754175409 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,27371 @@
+@@ -0,0 +1,27405 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -16622,14 +16622,12 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +	countMeta         rootDirStatMeta
 +	entryCount        int
 +	gen               uint64
-+	stagingKeySeen          bool
-+	stagingKeySynced        bool
-+	stagingKeyRootDev       uint64
-+	stagingKeyRootIno       uint64
-+	stagingKeyDev           uint64
-+	stagingKeyIno           uint64
-+	validatedNoOwnerTagRoot bool
-+	validatedNoOwnerTagMeta rootDirStatMeta
++	stagingKeySeen    bool
++	stagingKeySynced  bool
++	stagingKeyRootDev uint64
++	stagingKeyRootIno uint64
++	stagingKeyDev     uint64
++	stagingKeyIno     uint64
 +	refs              int
 +	touched           atomic.Int64
 +}
@@ -35054,17 +35052,21 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +		}
 +		_ = stRoot.Close()
 +	}
-+	if !hasStagingKey && !hasOwnerTaggedReview {
-+		if rootFI, serr := df.Stat(); serr == nil {
-+			if rootMeta := statFileInfoRootMeta(rootFI); rootMeta.valid && rootMeta.dev == expectDev && rootMeta.ino == expectIno {
-+				qSt, relQ := acquireStagingQuotaState(cleanRoot)
-+				qSt.mu.Lock()
-+				qSt.validatedNoOwnerTagRoot = true
-+				qSt.validatedNoOwnerTagMeta = rootMeta
-+				qSt.mu.Unlock()
-+				relQ()
-+			}
++	// Astra R248 P2: Record that this root already had a valid .staging-key at startup so a
++	// deletion between ValidateConfiguredRoot and the first runtime request (even when .staging
++	// is empty and no owner_tag review dirs exist yet) fails closed instead of silently generating
++	// a mismatched new key.
++	if hasStagingKey {
++		qSt, relQ := acquireStagingQuotaState(cleanRoot)
++		qSt.mu.Lock()
++		if qSt.stagingKeyRootDev != expectDev || qSt.stagingKeyRootIno != expectIno {
++			qSt.stagingKeySynced = false
 +		}
++		qSt.stagingKeySeen = true
++		qSt.stagingKeyRootDev = expectDev
++		qSt.stagingKeyRootIno = expectIno
++		qSt.mu.Unlock()
++		relQ()
 +	}
 +	return nil
 +}
@@ -35549,17 +35551,16 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +	}
 +	totalEntries := 0
 +	for {
-+		entries, rerr := dirFD.ReadDir(256)
-+		for _, de := range entries {
++		// Sol R248 P2: Use Readdirnames (never ReadDir, which triggers unbudgeted internal
++		// lstat calls on DT_UNKNOWN filesystems), filter review-* names in memory, and debit
++		// inspectBudget BEFORE each explicit lstatTopLevel check.
++		names, rerr := dirFD.Readdirnames(256)
++		for _, name := range names {
 +			totalEntries++
 +			if totalEntries > scanCap {
 +				return false, ErrUnavailable
 +			}
-+			name := de.Name()
 +			if !ValidReviewLaunch(name) {
-+				continue
-+			}
-+			if !de.IsDir() {
 +				continue
 +			}
 +			if inspectBudget != nil {
@@ -35568,12 +35569,19 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +				}
 +				*inspectBudget--
 +			}
++			fi, lerr := lstatTopLevel(rootHandle, name)
++			if lerr != nil {
++				if isConfirmedPathInvalidErr(lerr) {
++					continue
++				}
++				return false, ErrUnavailable
++			}
++			if !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
++				continue
++			}
 +			subRoot, oerr := rootHandle.OpenRoot(name)
 +			if oerr != nil {
 +				if isConfirmedPathInvalidErr(oerr) {
-+					continue
-+				}
-+				if fi, lerr := rootHandle.Lstat(name); lerr == nil && !fi.IsDir() {
 +					continue
 +				}
 +				return false, ErrUnavailable
@@ -35670,13 +35678,13 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +	} else if !errors.Is(err, os.ErrNotExist) {
 +		return err
 +	}
-+	// Astra R246 P1 + Sol/Astra R247 P1 + Astra R247 P2 #1: Distinguish first-ever initialization
-+	// of a fresh root from runtime or cold-restart loss of an existing .staging-key. Regenerating
-+	// a fresh random key on a root that already had a key (observed in-process, evidenced by any
-+	// non-empty .staging beyond a single recoverable staging-key.tmp, OR evidenced by existing
-+	// owner_tag review dirs on disk) would turn original owners' repeat seals into permanent 403s
-+	// and strand signed .staging entries permanently. Fail closed with ErrUnavailable (503) and
-+	// leave the directory untouched so the original .staging-key can be restored.
++	// Astra R246 P1 + Sol/Astra R247 P1 + Sol/Astra R248 P1: Distinguish first-ever initialization
++	// of a fresh root from runtime or cold-restart loss of an existing .staging-key. Always verify
++	// under the active root flock + rootInitLock (never caching an unlocked startup scan across
++	// child producer.json mutations) that:
++	//  1. No .staging-key was previously observed on this (dev, ino) at startup or runtime;
++	//  2. .staging is empty or contains solely a single recoverable staging-key.tmp; and
++	//  3. No existing review-* dir on disk carries an owner_tag (strictly bounded by inspectBudget).
 +	missingKeyRootMeta := statRootHandleMeta(rootHandle)
 +	if !missingKeyRootMeta.valid {
 +		return errPreWriteTransientInspect
@@ -35685,8 +35693,6 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +	seenKeyBefore := qState.stagingKeySeen &&
 +		qState.stagingKeyRootDev == missingKeyRootMeta.dev &&
 +		qState.stagingKeyRootIno == missingKeyRootMeta.ino
-+	startupVerifiedNoOwnerTag := qState.validatedNoOwnerTagRoot &&
-+		qState.validatedNoOwnerTagMeta == missingKeyRootMeta
 +	qState.mu.Unlock()
 +	if seenKeyBefore {
 +		return ErrUnavailable
@@ -35694,10 +35700,8 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +	if stagingCleanForInit, stScanErr := stagingDirHasOnlyEmptyOrKeyTemp(stagingRoot); stScanErr != nil || !stagingCleanForInit {
 +		return ErrUnavailable
 +	}
-+	if !startupVerifiedNoOwnerTag {
-+		if hasOwnerTagged, scanErr := rootHasExistingOwnerTaggedReviewDir(rootHandle, inspectBudget); scanErr != nil || hasOwnerTagged {
-+			return ErrUnavailable
-+		}
++	if hasOwnerTagged, scanErr := rootHasExistingOwnerTaggedReviewDir(rootHandle, inspectBudget); scanErr != nil || hasOwnerTagged {
++		return ErrUnavailable
 +	}
 +	// Recover any single-slot interrupted staging-key.tmp left by a prior crash before .staging-key
 +	// was atomically published. Foreign or corrupted content fails closed and is preserved untouched.
@@ -35768,11 +35772,20 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +	qState.mu.Unlock()
 +	defer untrackStagingEntry(root, stagingKeyTempName)
 +
-+	errCh := ensureCreatedPrivateFileMode0600(f)
++	// Astra R248 P1 #1: Verify mode/ACL BEFORE writing key material or syncing so an ACL/mode
++	// failure never writes secret HMAC key bytes to disk.
++	if errCh := ensureCreatedPrivateFileMode0600(f); errCh != nil {
++		_ = f.Close()
++		_ = removeStagingEntryTracked(root, stagingRoot, stagingKeyTempName)
++		return ErrUnavailable
++	}
 +	_, errW := f.Write(data)
-+	errS := f.Sync()
++	var errS error
++	if errW == nil {
++		errS = f.Sync()
++	}
 +	errC := f.Close()
-+	if errCh != nil || errW != nil || errS != nil || errC != nil {
++	if errW != nil || errS != nil || errC != nil {
 +		_ = removeStagingEntryTracked(root, stagingRoot, stagingKeyTempName)
 +		return ErrUnavailable
 +	}
@@ -38126,22 +38139,10 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +			}
 +			*inspectBudget--
 +		}
-+		beforeMkMeta := statRootHandleMeta(rootHandle)
 +		mkErr := syncRootIndexControlMutation(rootHandle, func() error {
 +			return rootHandle.Mkdir(".staging", 0700)
 +		})
 +		createdStaging := mkErr == nil
-+		if createdStaging && beforeMkMeta.valid {
-+			if afterMkMeta := statRootHandleMeta(rootHandle); afterMkMeta.valid {
-+				qSt, relQ := acquireStagingQuotaState(root)
-+				qSt.mu.Lock()
-+				if qSt.validatedNoOwnerTagRoot && qSt.validatedNoOwnerTagMeta == beforeMkMeta {
-+					qSt.validatedNoOwnerTagMeta = afterMkMeta
-+				}
-+				qSt.mu.Unlock()
-+				relQ()
-+			}
-+		}
 +		if mkErr != nil && !os.IsExist(mkErr) {
 +			return nil, false, ErrUnavailable
 +		}
@@ -39873,12 +39874,24 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +		_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
-+	errCh := ensureCreatedPrivateFileMode0600(mf)
++	if errCh := ensureCreatedPrivateFileMode0600(mf); errCh != nil {
++		_ = mf.Close()
++		_ = stageSubRoot.Remove("producer.json")
++		_ = stageSubFD.Close()
++		_ = stageSubRoot.Close()
++		_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
++		return nil, nil, false, 0, 0, false, "", ErrUnavailable
++	}
 +	mfi, mStatErr := mf.Stat()
-+	_, errW := mf.Write(markerData)
-+	errS := mf.Sync()
++	var errW, errS error
++	if mStatErr == nil {
++		_, errW = mf.Write(markerData)
++		if errW == nil {
++			errS = mf.Sync()
++		}
++	}
 +	errC := mf.Close()
-+	if errCh != nil || mStatErr != nil || errW != nil || errS != nil || errC != nil {
++	if mStatErr != nil || errW != nil || errS != nil || errC != nil {
 +		_ = stageSubRoot.Remove("producer.json")
 +		_ = stageSubFD.Close()
 +		_ = stageSubRoot.Close()
@@ -42277,11 +42290,18 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +			cleanupSealStage(false, false)
 +			return fail(false, merr)
 +		}
-+		errMCh := ensureCreatedPrivateFileMode0600(mf)
++		if errMCh := ensureCreatedPrivateFileMode0600(mf); errMCh != nil {
++			_ = mf.Close()
++			cleanupSealStage(false, false)
++			return fail(false, ErrUnavailable)
++		}
 +		_, errMW := mf.Write(markerBytes)
-+		errMS := mf.Sync()
++		var errMS error
++		if errMW == nil {
++			errMS = mf.Sync()
++		}
 +		errMC := mf.Close()
-+		if errMCh != nil || errMW != nil || errMS != nil || errMC != nil {
++		if errMW != nil || errMS != nil || errMC != nil {
 +			cleanupSealStage(false, false)
 +			return fail(false, ErrUnavailable)
 +		}
@@ -42294,11 +42314,18 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +			cleanupSealStage(false, false)
 +			return fail(false, perr)
 +		}
-+		errPCh := ensureCreatedPrivateFileMode0600(pf)
++		if errPCh := ensureCreatedPrivateFileMode0600(pf); errPCh != nil {
++			_ = pf.Close()
++			cleanupSealStage(true, false)
++			return fail(false, ErrUnavailable)
++		}
 +		_, errPW := pf.Write(data)
-+		errPS := pf.Sync()
++		var errPS error
++		if errPW == nil {
++			errPS = pf.Sync()
++		}
 +		errPC := pf.Close()
-+		if errPCh != nil || errPW != nil || errPS != nil || errPC != nil {
++		if errPW != nil || errPS != nil || errPC != nil {
 +			cleanupSealStage(true, false)
 +			return fail(false, ErrUnavailable)
 +		}
@@ -42311,11 +42338,18 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f53
 +			cleanupSealStage(true, false)
 +			return fail(false, serr)
 +		}
-+		errSCh := ensureCreatedPrivateFileMode0600(sf)
++		if errSCh := ensureCreatedPrivateFileMode0600(sf); errSCh != nil {
++			_ = sf.Close()
++			cleanupSealStage(true, true)
++			return fail(false, ErrUnavailable)
++		}
 +		_, errSW := sf.WriteString(sealedDigest)
-+		errSS := sf.Sync()
++		var errSS error
++		if errSW == nil {
++			errSS = sf.Sync()
++		}
 +		errSC := sf.Close()
-+		if errSCh != nil || errSW != nil || errSS != nil || errSC != nil {
++		if errSW != nil || errSS != nil || errSC != nil {
 +			cleanupSealStage(true, true)
 +			return fail(false, ErrUnavailable)
 +		}
@@ -79128,10 +79162,10 @@ index 0000000000000000000000000000000000000000..92bf4fe6a97031332843255a2121a9f1
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..5e6f1f29f45431a4172802ddac893b3e4aaf3c8d
+index 0000000000000000000000000000000000000000..aba2cd404c8ccca523c3815503ecb8adde6f8349
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,5737 @@
+@@ -0,0 +1,5824 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -84826,9 +84860,11 @@ index 0000000000000000000000000000000000000000..5e6f1f29f45431a4172802ddac893b3e
 +		resStOK.Release()
 +	}
 +
-+	// 5w. Astra R247 P2 #1: Missing-.staging-key scan MUST obey inspectBudget (stopping when >64
-+	//     unvalidated review-* dirs exist without creating .staging-key), AND MUST reuse startup
-+	//     ValidateConfiguredRoot's verified no-owner-tag state when root metadata is unchanged!
++	// 5w. Astra R247 P2 #1 + Sol/Astra R248 P1 + Sol R248 P2: Missing-.staging-key scan MUST always
++	//     run under the root flock/initLock (never trusting unlocked root metadata across child
++	//     producer.json mutations), MUST strictly debit inspectBudget BEFORE each lstatTopLevel
++	//     (stopping at <=64 Lstats without creating .staging-key), and MUST detect an owner_tag
++	//     written into a child launch/producer.json even after ValidateConfiguredRoot ran!
 +	budgetNoKeyRoot := filepath.Join(t.TempDir(), "r272-nokey-scan-budget")
 +	if err := ensurePrivateRoot(budgetNoKeyRoot); err != nil {
 +		t.Fatalf("ensurePrivateRoot(budgetNoKeyRoot): %v", err)
@@ -84846,26 +84882,111 @@ index 0000000000000000000000000000000000000000..5e6f1f29f45431a4172802ddac893b3e
 +			t.Fatalf("write producer.json %s: %v", ld, err)
 +		}
 +	}
-+	// Without ValidateConfiguredRoot, 70 review-* dirs exceed 64-entry inspectBudget -> fails closed without creating .staging-key!
++	var noKeyLstats atomic.Int32
++	restoreNoKeyLstat := setTopLevelLstatHook(func(string) { noKeyLstats.Add(1) })
 +	budgetNoKeyLaunch := "review-e2720200-2222-4333-8444-555555559901"
-+	if resB, errB := ReserveReviewContext(ctxA, budgetNoKeyRoot, budgetNoKeyLaunch, 0); resB != nil || !errors.Is(errB, ErrUnavailable) {
++	resB, errB := ReserveReviewContext(ctxA, budgetNoKeyRoot, budgetNoKeyLaunch, 0)
++	restoreNoKeyLstat()
++	if resB != nil || !errors.Is(errB, ErrUnavailable) {
 +		if resB != nil {
 +			resB.Release()
 +		}
-+		t.Fatalf("unvalidated 70-dir no-key ReserveReviewContext = (%v, %v), want (nil, ErrUnavailable)", resB, errB)
++		t.Fatalf("70-dir no-key ReserveReviewContext = (%v, %v), want (nil, ErrUnavailable)", resB, errB)
++	}
++	if gotL := int(noKeyLstats.Load()); gotL > maxReclaimInspectPerCall {
++		t.Fatalf("70-dir no-key scan executed %d top-level Lstats, want <= %d", gotL, maxReclaimInspectPerCall)
 +	}
 +	if _, statErr := os.Lstat(filepath.Join(budgetNoKeyRoot, ".staging-key")); !errors.Is(statErr, os.ErrNotExist) {
 +		t.Fatalf("budget-exhausted scan unexpectedly created .staging-key: statErr=%v", statErr)
 +	}
-+	// Remove empty .staging created before key check, run ValidateConfiguredRoot (which verifies all 70
-+	// unowned legacy dirs at startup), and verify ReserveReviewContext now succeeds O(1) via cached startup proof!
-+	_ = os.Remove(filepath.Join(budgetNoKeyRoot, ".staging"))
-+	if err := ValidateConfiguredRoot(budgetNoKeyRoot); err != nil {
-+		t.Fatalf("ValidateConfiguredRoot(70 valid unowned legacy review dirs) = %v, want nil", err)
++	// Astra R248 P1 #2: Replacing child launch/producer.json with an owner_tag AFTER ValidateConfiguredRoot
++	// (leaving root directory metadata completely untouched!) MUST still be caught under root flock!
++	childMutRoot := filepath.Join(t.TempDir(), "r272-child-producer-mutation")
++	if err := ensurePrivateRoot(childMutRoot); err != nil {
++		t.Fatalf("ensurePrivateRoot(childMutRoot): %v", err)
 +	}
-+	if resBOK, errBOK := ReserveReviewContext(ctxA, budgetNoKeyRoot, budgetNoKeyLaunch, 0); errBOK != nil || resBOK == nil {
-+		t.Fatalf("startup-validated 70-dir no-key ReserveReviewContext = (%v, %v), want reservation", resBOK, errBOK)
++	defer retireCachedRootLock(childMutRoot)
++	childMutExisting := "review-e2720201-2222-4333-8444-555555550001"
++	childMutDir := filepath.Join(childMutRoot, childMutExisting)
++	if err := os.Mkdir(childMutDir, 0o700); err != nil {
++		t.Fatalf("mkdir childMutDir: %v", err)
++	}
++	unownedRaw, _ := marshalReservationMarker(childMutExisting, nowNoKeyNS)
++	if err := os.WriteFile(filepath.Join(childMutDir, "producer.json"), unownedRaw, 0o600); err != nil {
++		t.Fatalf("write unowned producer.json: %v", err)
++	}
++	if err := ValidateConfiguredRoot(childMutRoot); err != nil {
++		t.Fatalf("ValidateConfiguredRoot(childMutRoot before mutation) = %v, want nil", err)
++	}
++	// Mutate ONLY child producer.json to add an owner_tag (root dir mtime/nlink stays unchanged!).
++	ownedRaw, _ := marshalReservationMarkerWithOwner(childMutExisting, nowNoKeyNS, strings.Repeat("c", 64))
++	if err := os.WriteFile(filepath.Join(childMutDir, "producer.json"), ownedRaw, 0o600); err != nil {
++		t.Fatalf("mutate child producer.json with owner_tag: %v", err)
++	}
++	childMutNew := "review-e2720201-2222-4333-8444-555555550002"
++	if resCM, errCM := ReserveReviewContext(ctxA, childMutRoot, childMutNew, 0); resCM != nil || !errors.Is(errCM, ErrUnavailable) {
++		if resCM != nil {
++			resCM.Release()
++		}
++		t.Fatalf("ReserveReviewContext after post-startup child owner_tag mutation = (%v, %v), want (nil, ErrUnavailable)", resCM, errCM)
++	}
++	if _, statErr := os.Lstat(filepath.Join(childMutRoot, ".staging-key")); !errors.Is(statErr, os.ErrNotExist) {
++		t.Fatalf("post-startup child owner_tag mutation unexpectedly created .staging-key: statErr=%v", statErr)
++	}
++
++	// 5x. Astra R248 P2: If ValidateConfiguredRoot observed a valid .staging-key at startup, and
++	//     .staging-key is deleted BEFORE the very first runtime request (even when .staging is empty
++	//     and ZERO review-* dirs exist), runtime admission MUST fail closed (ErrUnavailable) without
++	//     regenerating .staging-key, and restoring the original .staging-key MUST recover!
++	startupLostRoot := filepath.Join(t.TempDir(), "r272-startup-seen-then-lost-key")
++	if err := ensurePrivateRoot(startupLostRoot); err != nil {
++		t.Fatalf("ensurePrivateRoot(startupLostRoot): %v", err)
++	}
++	defer retireCachedRootLock(startupLostRoot)
++	if leaseSL, lerr := acquirePrivateRootLease(startupLostRoot); lerr != nil {
++		t.Fatalf("acquirePrivateRootLease(startupLostRoot): %v", lerr)
 +	} else {
-+		resBOK.Release()
++		if stSL, serr := ensureStagingDir(leaseSL.dir, startupLostRoot); serr != nil {
++			leaseSL.Close()
++			t.Fatalf("ensureStagingDir(startupLostRoot): %v", serr)
++		} else {
++			_ = stSL.Close()
++		}
++		leaseSL.Close()
++	}
++	startupLostKeyPath := filepath.Join(startupLostRoot, ".staging-key")
++	origSLKey, errSLRead := os.ReadFile(startupLostKeyPath)
++	if errSLRead != nil {
++		t.Fatalf("read startupLostRoot .staging-key: %v", errSLRead)
++	}
++	// Simulate clean process startup: clear stagingQuotaMuMap, run ValidateConfiguredRoot (observes .staging-key),
++	// then delete .staging-key BEFORE any runtime request touches the root!
++	ResetReviewStateForTest(startupLostRoot)
++	stagingQuotaMuMapLock.Lock()
++	delete(stagingQuotaMuMap, filepath.Clean(startupLostRoot))
++	stagingQuotaMuMapLock.Unlock()
++	if err := ValidateConfiguredRoot(startupLostRoot); err != nil {
++		t.Fatalf("ValidateConfiguredRoot(startupLostRoot) = %v, want nil", err)
++	}
++	if err := os.Remove(startupLostKeyPath); err != nil {
++		t.Fatalf("remove startupLostRoot .staging-key after startup check: %v", err)
++	}
++	startupLostLaunch := "review-e2720202-2222-4333-8444-555555550001"
++	if resSL, errSL := ReserveReviewContext(ctxA, startupLostRoot, startupLostLaunch, 0); resSL != nil || !errors.Is(errSL, ErrUnavailable) {
++		if resSL != nil {
++			resSL.Release()
++		}
++		t.Fatalf("first runtime ReserveReviewContext after post-startup .staging-key loss = (%v, %v), want (nil, ErrUnavailable)", resSL, errSL)
++	}
++	if _, statErr := os.Lstat(startupLostKeyPath); !errors.Is(statErr, os.ErrNotExist) {
++		t.Fatalf("first runtime admission regenerated .staging-key after startup observed it: statErr=%v", statErr)
++	}
++	if err := os.WriteFile(startupLostKeyPath, origSLKey, 0o600); err != nil {
++		t.Fatalf("restore startupLostRoot .staging-key: %v", err)
++	}
++	if resSLOK, errSLOK := ReserveReviewContext(ctxA, startupLostRoot, startupLostLaunch, 0); errSLOK != nil || resSLOK == nil {
++		t.Fatalf("ReserveReviewContext after restoring startup-observed .staging-key = (%v, %v), want reservation", resSLOK, errSLOK)
++	} else {
++		resSLOK.Release()
 +	}
 +}
