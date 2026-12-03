@@ -1,8 +1,8 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..477e75a 100644
+index e69de29..f48eb49 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
-@@ -0,0 +1,569 @@
+@@ -0,0 +1,600 @@
 +package middleware
 +
 +import (
@@ -128,23 +128,28 @@ index e69de29..477e75a 100644
 +			}
 +			return false
 +		}
++		status := http.StatusBadRequest
 +		if hasReviewHeader {
 +			earlyCtx, earlyCancel := context.WithTimeout(r.Context(), preflightreceipt.ReviewBodyReadTimeout)
 +			defer earlyCancel()
 +			launch, _, launchAmbiguous := singleHeaderValue(r.Header, preflightreceipt.ReviewHeader)
++			var taintErr error
 +			if launchAmbiguous || !preflightreceipt.ValidReviewLaunch(launch) {
 +				if attrLaunch, ok := uniqueValidReviewLaunch(r.Header); ok {
-+					preflightreceipt.TaintExistingReviewContext(earlyCtx, root, attrLaunch)
++					taintErr = preflightreceipt.TaintExistingReviewOwnedContext(earlyCtx, root, attrLaunch)
 +				}
 +			} else {
-+				preflightreceipt.TaintExistingReviewContext(earlyCtx, root, launch)
++				taintErr = preflightreceipt.TaintExistingReviewOwnedContext(earlyCtx, root, launch)
++			}
++			if errors.Is(taintErr, preflightreceipt.ErrForbidden) {
++				status = http.StatusForbidden
 +			}
 +		}
 +		rc := http.NewResponseController(w)
 +		_ = rc.SetReadDeadline(time.Now())
 +		_ = rc.SetWriteDeadline(time.Now().Add(5 * time.Second))
 +		w.Header().Set("Connection", "close")
-+		w.WriteHeader(http.StatusBadRequest)
++		w.WriteHeader(status)
 +		return true
 +	}
 +}
@@ -254,19 +259,25 @@ index e69de29..477e75a 100644
 +				c.AbortWithStatus(status)
 +			}
 +			if launchAmbiguous || !preflightreceipt.ValidReviewLaunch(launch) {
++				status := http.StatusBadRequest
 +				if attrLaunch, ok := uniqueValidReviewLaunch(c.Request.Header); ok {
 +					earlyCtx, earlyCancel := context.WithTimeout(c.Request.Context(), preflightreceipt.ReviewBodyReadTimeout)
-+					preflightreceipt.TaintExistingReviewContext(earlyCtx, root, attrLaunch)
++					if errors.Is(preflightreceipt.TaintExistingReviewOwnedContext(earlyCtx, root, attrLaunch), preflightreceipt.ErrForbidden) {
++						status = http.StatusForbidden
++					}
 +					earlyCancel()
 +				}
-+				abortClose(http.StatusBadRequest)
++				abortClose(status)
 +				return
 +			}
 +			if sessionAmbiguous || !sessionPresent || anyPreflightNamespace || isPreflight || c.Request.Method != http.MethodPost || !canonOK || canonPath != "/v1/responses" || hasAnyHeaderValue(c.Request.Header, "Upgrade") || !preflightreceipt.ValidReviewSession(session) {
++				status := http.StatusBadRequest
 +				earlyCtx, earlyCancel := context.WithTimeout(c.Request.Context(), preflightreceipt.ReviewBodyReadTimeout)
-+				preflightreceipt.TaintExistingReviewContext(earlyCtx, root, launch)
++				if errors.Is(preflightreceipt.TaintExistingReviewOwnedContext(earlyCtx, root, launch), preflightreceipt.ErrForbidden) {
++					status = http.StatusForbidden
++				}
 +				earlyCancel()
-+				abortClose(http.StatusBadRequest)
++				abortClose(status)
 +				return
 +			}
 +			baseCtx := c.Request.Context()
@@ -284,14 +295,23 @@ index e69de29..477e75a 100644
 +			preBodyCtx = preflightreceipt.WithReviewAdmissionBudget(preBodyCtx)
 +			pending, pendErr := preflightreceipt.BeginPendingReviewContext(preBodyCtx, root, launch)
 +			if pendErr != nil {
-+				abortClose(http.StatusServiceUnavailable)
++				if errors.Is(pendErr, preflightreceipt.ErrForbidden) {
++					abortClose(http.StatusForbidden)
++				} else {
++					abortClose(http.StatusServiceUnavailable)
++				}
 +				return
 +			}
 +			defer pending.Release()
 +
 +			res, existed, resErr := preflightreceipt.ReserveExistingReviewContext(preBodyCtx, root, launch, pending.TurnSeq())
 +			if resErr != nil {
-+				abortClose(http.StatusServiceUnavailable)
++				if errors.Is(resErr, preflightreceipt.ErrForbidden) {
++					pending.ReleaseClean()
++					abortClose(http.StatusForbidden)
++				} else {
++					abortClose(http.StatusServiceUnavailable)
++				}
 +				return
 +			}
 +			if existed {
@@ -323,7 +343,7 @@ index e69de29..477e75a 100644
 +				if existed {
 +					res.TaintContext(preBodyCtx)
 +				} else {
-+					preflightreceipt.TaintExistingReviewContext(preBodyCtx, root, launch)
++					_ = preflightreceipt.TaintExistingReviewOwnedContext(preBodyCtx, root, launch)
 +				}
 +			}
 +			if preBodyCtx.Err() != nil || !time.Now().Before(bodyDeadline) {
@@ -368,10 +388,15 @@ index e69de29..477e75a 100644
 +			if !existed {
 +				res, resErr = preflightreceipt.ReserveReviewContext(preBodyCtx, root, launch, pending.TurnSeq())
 +				if resErr != nil {
-+					// Record only this turn's failure via defer pending.Release() (preserving original
-+					// TurnSeq) rather than permanently tainting the launch, so a concurrent later valid
-+					// turn starting the same brand-new launch can still complete and seal cleanly.
-+					abortClose(http.StatusServiceUnavailable)
++					if errors.Is(resErr, preflightreceipt.ErrForbidden) {
++						pending.ReleaseClean()
++						abortClose(http.StatusForbidden)
++					} else {
++						// Record only this turn's failure via defer pending.Release() (preserving original
++						// TurnSeq) rather than permanently tainting the launch, so a concurrent later valid
++						// turn starting the same brand-new launch can still complete and seal cleanly.
++						abortClose(http.StatusServiceUnavailable)
++					}
 +					return
 +				}
 +				defer res.Release()
@@ -385,7 +410,11 @@ index e69de29..477e75a 100644
 +			pending.Release()
 +			ctx, collector, err = preflightreceipt.BeginReviewReserved(turnCtx, res, session, requestedModel)
 +			if err != nil {
-+				abortClose(http.StatusServiceUnavailable)
++				if errors.Is(err, preflightreceipt.ErrForbidden) {
++					abortClose(http.StatusForbidden)
++				} else {
++					abortClose(http.StatusServiceUnavailable)
++				}
 +				return
 +			}
 +			if colDeadline := collector.Deadline(); !colDeadline.IsZero() && colDeadline.Before(turnDeadline) {
@@ -567,6 +596,8 @@ index e69de29..477e75a 100644
 +			c.AbortWithStatusJSON(http.StatusConflict, gin.H{"status": "in_flight"})
 +		case preflightreceipt.SealUnavailable:
 +			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"status": "unavailable"})
++		case preflightreceipt.SealForbidden:
++			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"status": "forbidden"})
 +		default:
 +			c.AbortWithStatusJSON(http.StatusConflict, gin.H{"status": "rejected"})
 +		}
@@ -2864,10 +2895,10 @@ index 0000000..71013f4
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..f955973 100644
+index e69de29..9bddcaf 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,3019 @@
+@@ -0,0 +1,3243 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -2909,6 +2940,7 @@ index e69de29..f955973 100644
 +	openai "github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers/openai"
 +	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 +	coreexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
++	sdkconfig "github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
 +	"github.com/router-for-me/CLIProxyAPI/v8/sdk/preflightreceipt"
 +)
 +
@@ -5448,12 +5480,16 @@ index e69de29..f955973 100644
 +	}
 +
 +	// 4. Authenticated WS request carrying review header -> MUST be rejected (400), handler MUST NOT run,
-+	//    AND launch MUST be tainted so subsequent BeginReview/SealReview rejects!
++	//    AND launch MUST be tainted when sent by the owning principal so subsequent BeginReview/SealReview rejects!
 +	const authLaunch = "review-e2480403-2222-4333-8444-555555550003"
 +	const authSess = "11111111-2222-4333-8444-555555550293"
-+	res2, err := preflightreceipt.ReserveReview(root, authLaunch)
++	ownerTestKeyCtx := preflightreceipt.WithRequestOwner(
++		context.Background(),
++		preflightreceipt.PrincipalOwnerHash(sdkaccess.DefaultAccessProviderName, "test-key"),
++	)
++	res2, err := preflightreceipt.ReserveReviewContext(ownerTestKeyCtx, root, authLaunch, 0)
 +	if err != nil {
-+		t.Fatalf("ReserveReview(authLaunch): %v", err)
++		t.Fatalf("ReserveReviewContext(authLaunch): %v", err)
 +	}
 +	res2.Release()
 +
@@ -5466,8 +5502,8 @@ index e69de29..f955973 100644
 +	if resAuthRev.Code != http.StatusBadRequest || handlerHits.Load() != 1 {
 +		t.Fatalf("auth WS with review header = (code=%d hits=%d), want (400, 1)", resAuthRev.Code, handlerHits.Load())
 +	}
-+	if st, _ := preflightreceipt.SealReviewWithDigest(root, authLaunch, authSess); st != preflightreceipt.SealRejected {
-+		t.Fatalf("auth WS review launch SealReviewWithDigest = %v, want SealRejected", st)
++	if st, _ := preflightreceipt.SealReviewWithDigestContext(ownerTestKeyCtx, root, authLaunch, authSess); st != preflightreceipt.SealRejected {
++		t.Fatalf("auth WS review launch SealReviewWithDigestContext = %v, want SealRejected", st)
 +	}
 +
 +	// 5. Sol R212 P1 + Astra R212 P1: Hot reload flips wsAuthEnabled from false -> true
@@ -5887,8 +5923,227 @@ index e69de29..f955973 100644
 +		col.HandlerDone(false)
 +	})
 +}
++
++func TestPreflightReceiptPrincipalOwnershipAndRealtimeClientSecretIsolation(t *testing.T) {
++	// Sol R238 P1:
++	// 1. Another valid API key ("key-beta") knowing Principal A's ("key-alpha") review launch MUST
++	//    receive 403 Forbidden across disallowed endpoints, malformed /v1/responses, valid /v1/responses,
++	//    dynamic WS routes, and /v1/review-receipts/seal (matching or mismatched session), WITHOUT
++	//    tainting Principal A's unsealed launch or leaking the sealed digest (before or after cold restart).
++	// 2. An ephemeral Realtime client secret (even when issued by Principal A itself!) MUST NOT set
++	//    preflightRequestAuthenticatedKey or touch/taint review/preflight state: /v1/realtime* requests
++	//    carrying review or preflight headers MUST abort 403 without tainting, and /v1/responses +
++	//    /v1/review-receipts/seal MUST abort 401 without tainting.
++	root := filepath.Join(t.TempDir(), "r272-http-owner-isolation")
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++
++	var seq atomic.Int32
++	upstream, transport := newHostTLSServer(t, "chatgpt.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		n := seq.Add(1)
++		w.Header().Set("Content-Type", "text/event-stream")
++		ev, _ := json.Marshal(map[string]any{
++			"type": "response.completed",
++			"response": map[string]any{
++				"id":     fmt.Sprintf("resp_r272_%d", n),
++				"object": "response",
++				"status": "completed",
++				"model":  "gpt-6.2-sol",
++				"output": []map[string]any{{
++					"type": "message", "role": "assistant", "phase": "final_answer", "status": "completed",
++					"content": []map[string]any{{"type": "output_text", "text": `{"status":"completed","summary":"VERDICT: PASS"}`}},
++				}},
++				"usage": map[string]any{"input_tokens": 1, "output_tokens": 1},
++			},
++		})
++		_, _ = fmt.Fprintf(w, "data: %s\n\n", ev)
++	}))
++	defer upstream.Close()
++	defer transport.CloseIdleConnections()
++
++	cfg := &proxyconfig.Config{
++		SDKConfig: sdkconfig.SDKConfig{
++			APIKeys: []string{"key-alpha", "key-beta"},
++		},
++	}
++	srv := newTestServerWithConfig(t, cfg)
++	manager := srv.handlers.AuthManager
++	manager.SetRoundTripperProvider(preflightTransportProvider{transport})
++	manager.RegisterExecutor(runtimeexecutor.NewCodexAutoExecutor(srv.cfg))
++	const credID = "review-r272-codex"
++	credential := &auth.Auth{
++		ID:         credID,
++		Provider:   "codex",
++		Status:     auth.StatusActive,
++		Attributes: map[string]string{auth.AttributeAuthKind: auth.AuthKindOAuth},
++		Metadata:   map[string]any{"access_token": "offline-fake", "websockets": true},
++	}
++	if _, err := manager.Register(context.Background(), credential); err != nil {
++		t.Fatal(err)
++	}
++	registry.GetGlobalRegistry().RegisterClient(credID, "codex", []*registry.ModelInfo{{ID: "gpt-6.2-sol"}, {ID: "gpt-6.2-astra"}})
++	t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(credID) })
++
++	var wsHits atomic.Int32
++	srv.AttachWebsocketRoute("/v1/ws/r272-owner", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		wsHits.Add(1)
++		w.WriteHeader(http.StatusOK)
++	}))
++
++	// Issue a real Realtime ephemeral client secret from Principal A ("key-alpha").
++	reqCS := httptest.NewRequest(http.MethodPost, "/v1/realtime/client_secrets", strings.NewReader(`{
++		"session":{"type":"realtime","model":"gpt-realtime","instructions":"test"},
++		"expires_after":{"anchor":"created_at","seconds":60}
++	}`))
++	reqCS.Header.Set("Authorization", "Bearer key-alpha")
++	reqCS.Header.Set("Content-Type", "application/json")
++	recCS := newDeadlineRecorder()
++	srv.Handler().ServeHTTP(recCS, reqCS)
++	if recCS.Code != http.StatusOK {
++		t.Fatalf("CreateClientSecret status = %d, want 200; body=%s", recCS.Code, recCS.Body.String())
++	}
++	var csResp struct {
++		Value string `json:"value"`
++	}
++	if err := json.Unmarshal(recCS.Body.Bytes(), &csResp); err != nil || !strings.HasPrefix(csResp.Value, "ek_") {
++		t.Fatalf("unexpected client secret response: err=%v value=%q body=%s", err, csResp.Value, recCS.Body.String())
++	}
++	realtimeSecret := csResp.Value
++
++	const (
++		alphaLaunch = "review-e2720201-2222-4333-8444-555555550001"
++		alphaSess   = "11111111-2222-4333-8444-555555557211"
++		wrongSess   = "11111111-2222-4333-8444-555555557299"
++	)
++
++	send := func(h http.Handler, key, method, target, rawRequestURI, launch, session, body string) *httptest.ResponseRecorder {
++		var rdr io.Reader
++		if body != "" {
++			rdr = strings.NewReader(body)
++		}
++		req := httptest.NewRequest(method, target, rdr)
++		if rawRequestURI != "" {
++			req.RequestURI = rawRequestURI
++		}
++		if key != "" {
++			req.Header.Set("Authorization", "Bearer "+key)
++		}
++		if body != "" {
++			req.Header.Set("Content-Type", "application/json")
++		}
++		if launch != "" {
++			req.Header.Set(preflightreceipt.ReviewHeader, launch)
++		}
++		if session != "" {
++			req.Header.Set("Session-Id", session)
++		}
++		rec := newDeadlineRecorder()
++		h.ServeHTTP(rec, req)
++		return rec.ResponseRecorder
++	}
++
++	// 1. Principal A ("key-alpha") completes one turn for alphaLaunch.
++	recTurn1 := send(srv.Handler(), "key-alpha", http.MethodPost, "/v1/responses", "", alphaLaunch, alphaSess, `{"model":"gpt-6.2-sol","stream":true,"input":"turn1"}`)
++	if recTurn1.Code != http.StatusOK {
++		t.Fatalf("alpha turn 1 status = %d, want 200; body=%s", recTurn1.Code, recTurn1.Body.String())
++	}
++
++	// 2. Principal B ("key-beta") attacks across disallowed endpoints, malformed/valid /v1/responses,
++	//    dynamic WS, and /v1/review-receipts/seal (both matching and mismatched session):
++	//    EVERY attack MUST return 403 Forbidden and leave alphaLaunch completely untainted!
++	for _, atk := range []struct {
++		name          string
++		h             http.Handler
++		method        string
++		target        string
++		rawRequestURI string
++		launch        string
++		session       string
++		body          string
++	}{
++		{"beta-outer-chat", srv.Handler(), http.MethodPost, "/v1/chat/completions", "", alphaLaunch, alphaSess, `{"model":"gpt-6.2-sol"}`},
++		{"beta-engine-chat", srv.engine, http.MethodPost, "/v1/chat/completions", "", alphaLaunch, alphaSess, `{"model":"gpt-6.2-sol"}`},
++		{"beta-outer-compact", srv.Handler(), http.MethodPost, "/v1/responses/compact", "", alphaLaunch, alphaSess, `{"model":"gpt-6.2-sol","input":[]}`},
++		{"beta-outer-options-star", srv.Handler(), http.MethodOptions, "/", "*", alphaLaunch, alphaSess, ""},
++		{"beta-outer-models", srv.Handler(), http.MethodGet, "/v1/models", "", alphaLaunch, alphaSess, ""},
++		{"beta-outer-ws", srv.Handler(), http.MethodGet, "/v1/ws/r272-owner", "", alphaLaunch, alphaSess, ""},
++		{"beta-outer-realtime", srv.Handler(), http.MethodPost, "/v1/realtime", "", alphaLaunch, alphaSess, `{}`},
++		{"beta-responses-bad-session", srv.Handler(), http.MethodPost, "/v1/responses", "", alphaLaunch, "not-a-uuid", `{"model":"gpt-6.2-sol","stream":true}`},
++		{"beta-responses-ambiguous-launch", srv.Handler(), http.MethodPost, "/v1/responses", "", alphaLaunch + ", invalid-launch", alphaSess, `{"model":"gpt-6.2-sol","stream":true}`},
++		{"beta-responses-disallowed-model", srv.Handler(), http.MethodPost, "/v1/responses", "", alphaLaunch, alphaSess, `{"model":"gpt-4o","stream":true}`},
++		{"beta-responses-valid-join", srv.Handler(), http.MethodPost, "/v1/responses", "", alphaLaunch, alphaSess, `{"model":"gpt-6.2-sol","stream":true,"input":"hijack"}`},
++		{"beta-seal-wrong-session", srv.Handler(), http.MethodPost, "/v1/review-receipts/seal", "", alphaLaunch, wrongSess, ""},
++		{"beta-seal-matching-session", srv.Handler(), http.MethodPost, "/v1/review-receipts/seal", "", alphaLaunch, alphaSess, ""},
++	} {
++		rec := send(atk.h, "key-beta", atk.method, atk.target, atk.rawRequestURI, atk.launch, atk.session, atk.body)
++		if rec.Code != http.StatusForbidden {
++			t.Fatalf("%s returned %d (body=%s), want 403", atk.name, rec.Code, rec.Body.String())
++		}
++		if strings.Contains(rec.Body.String(), "receipt_sha256") {
++			t.Fatalf("%s unexpectedly leaked receipt_sha256: %s", atk.name, rec.Body.String())
++		}
++	}
++	if wsHits.Load() != 0 {
++		t.Fatalf("dynamic WS handler ran %d times on cross-principal attack, want 0", wsHits.Load())
++	}
++
++	// 3. Realtime ephemeral client secret (EVEN though issued by Principal A!) MUST NOT touch
++	//    review/preflight receipt state: /v1/realtime* with review/preflight headers -> 403,
++	//    /v1/responses & /v1/review-receipts/seal -> 401, and alphaLaunch remains completely untainted!
++	for _, rt := range []struct {
++		name     string
++		method   string
++		target   string
++		launch   string
++		session  string
++		body     string
++		wantCode int
++	}{
++		{"realtime-post-review", http.MethodPost, "/v1/realtime", alphaLaunch, alphaSess, `{}`, http.StatusForbidden},
++		{"realtime-get-review", http.MethodGet, "/v1/realtime", alphaLaunch, alphaSess, "", http.StatusForbidden},
++		{"realtime-calls-review", http.MethodPost, "/v1/realtime/calls", alphaLaunch, alphaSess, `{}`, http.StatusForbidden},
++		{"realtime-translations-review", http.MethodPost, "/v1/realtime/translations", alphaLaunch, alphaSess, `{}`, http.StatusForbidden},
++		{"realtime-post-preflight", http.MethodPost, "/v1/realtime", "", "preflight-11111111-2222-4333-8444-555555557201", `{}`, http.StatusForbidden},
++		{"realtime-responses-review", http.MethodPost, "/v1/responses", alphaLaunch, alphaSess, `{"model":"gpt-6.2-sol","stream":true}`, http.StatusUnauthorized},
++		{"realtime-seal-review", http.MethodPost, "/v1/review-receipts/seal", alphaLaunch, alphaSess, "", http.StatusUnauthorized},
++	} {
++		rec := send(srv.Handler(), realtimeSecret, rt.method, rt.target, "", rt.launch, rt.session, rt.body)
++		if rec.Code != rt.wantCode {
++			t.Fatalf("%s returned %d (body=%s), want %d", rt.name, rec.Code, rec.Body.String(), rt.wantCode)
++		}
++	}
++
++	// 4. Principal A seals alphaLaunch -> MUST succeed with 200 sealed and valid receipt_sha256!
++	recSealA := send(srv.Handler(), "key-alpha", http.MethodPost, "/v1/review-receipts/seal", "", alphaLaunch, alphaSess, "")
++	if recSealA.Code != http.StatusOK {
++		t.Fatalf("alpha seal after beta + realtime attacks = %d (body=%s), want 200", recSealA.Code, recSealA.Body.String())
++	}
++	var sealBody struct {
++		Status        string `json:"status"`
++		ReceiptSHA256 string `json:"receipt_sha256"`
++	}
++	if err := json.Unmarshal(recSealA.Body.Bytes(), &sealBody); err != nil || sealBody.Status != "sealed" || len(sealBody.ReceiptSHA256) != 64 {
++		t.Fatalf("unexpected alpha seal response: err=%v body=%s", err, recSealA.Body.String())
++	}
++
++	// 5. Post-seal repeat seal AND cold-restart seal: Principal B MUST still get 403 (no digest leak),
++	//    while Principal A gets 200 with exact matching receipt_sha256!
++	recBetaPostSeal := send(srv.Handler(), "key-beta", http.MethodPost, "/v1/review-receipts/seal", "", alphaLaunch, alphaSess, "")
++	if recBetaPostSeal.Code != http.StatusForbidden || strings.Contains(recBetaPostSeal.Body.String(), sealBody.ReceiptSHA256) {
++		t.Fatalf("beta post-seal = %d (body=%s), want 403 without digest", recBetaPostSeal.Code, recBetaPostSeal.Body.String())
++	}
++
++	preflightreceipt.ResetReviewStateForTest(root)
++	recBetaCold := send(srv.Handler(), "key-beta", http.MethodPost, "/v1/review-receipts/seal", "", alphaLaunch, alphaSess, "")
++	if recBetaCold.Code != http.StatusForbidden || strings.Contains(recBetaCold.Body.String(), sealBody.ReceiptSHA256) {
++		t.Fatalf("beta cold-restart seal = %d (body=%s), want 403 without digest", recBetaCold.Code, recBetaCold.Body.String())
++	}
++	recAlphaCold := send(srv.Handler(), "key-alpha", http.MethodPost, "/v1/review-receipts/seal", "", alphaLaunch, alphaSess, "")
++	if recAlphaCold.Code != http.StatusOK || !strings.Contains(recAlphaCold.Body.String(), sealBody.ReceiptSHA256) {
++		t.Fatalf("alpha cold-restart seal = %d (body=%s), want 200 with %s", recAlphaCold.Code, recAlphaCold.Body.String(), sealBody.ReceiptSHA256)
++	}
++}
 diff --git a/internal/api/server.go b/internal/api/server.go
-index 099b5dd..970ee20 100644
+index 099b5dd..05a0a4a 100644
 --- a/internal/api/server.go
 +++ b/internal/api/server.go
 @@ -31,6 +31,7 @@ import (
@@ -5967,7 +6222,7 @@ index 099b5dd..970ee20 100644
  	}
  
  	return s
-@@ -292,6 +304,25 @@ func (s *Server) Handler() http.Handler {
+@@ -292,6 +304,32 @@ func (s *Server) Handler() http.Handler {
  	return s.server.Handler
  }
  
@@ -5982,18 +6237,25 @@ index 099b5dd..970ee20 100644
 +	return s != nil && s.accessManager != nil && len(s.accessManager.Providers()) > 0
 +}
 +
-+func (s *Server) authenticateForPreflightReceipt(r *http.Request) bool {
++func (s *Server) authenticateForPreflightReceipt(r *http.Request) (string, bool) {
 +	if !s.hasActiveReceiptAuth() || r == nil {
-+		return false
++		return "", false
 +	}
 +	res, authErr := s.accessManager.Authenticate(r.Context(), r)
-+	return authErr == nil && res != nil
++	if authErr != nil || res == nil {
++		return "", false
++	}
++	owner := preflightreceipt.PrincipalOwnerHash(res.Provider, res.Principal)
++	if owner == "" {
++		return "", false
++	}
++	return owner, true
 +}
 +
  // Start begins listening for and serving HTTP or HTTPS requests.
  // It's a blocking call and will only return on an unrecoverable error.
  //
-@@ -301,6 +332,14 @@ func (s *Server) Start() error {
+@@ -301,6 +339,14 @@ func (s *Server) Start() error {
  	if s == nil || s.server == nil {
  		return fmt.Errorf("failed to start HTTP server: server not initialized")
  	}
@@ -6009,14 +6271,23 @@ index 099b5dd..970ee20 100644
  	addr := s.server.Addr
  	listener, errListen := net.Listen("tcp", addr)
 diff --git a/internal/api/server_middleware.go b/internal/api/server_middleware.go
-index 9450038..05b6c44 100644
+index 9450038..5340c2f 100644
 --- a/internal/api/server_middleware.go
 +++ b/internal/api/server_middleware.go
-@@ -485,6 +485,131 @@ func AuthMiddleware(manager *sdkaccess.Manager) gin.HandlerFunc {
+@@ -20,6 +20,7 @@ import (
+ 	sdkaccess "github.com/router-for-me/CLIProxyAPI/v8/sdk/access"
+ 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
+ 	coreusage "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/usage"
++	"github.com/router-for-me/CLIProxyAPI/v8/sdk/preflightreceipt"
+ 	log "github.com/sirupsen/logrus"
+ )
+ 
+@@ -485,6 +486,161 @@ func AuthMiddleware(manager *sdkaccess.Manager) gin.HandlerFunc {
  	return accessAuthMiddleware(manager, false)
  }
  
 +const preflightRequestAuthenticatedKey = "_cpa_preflight_request_authenticated"
++const preflightRequestRealtimeClientSecretKey = "_cpa_preflight_request_realtime_client_secret"
 +
 +func requestAuthenticatedForPreflightReceipt(c *gin.Context) bool {
 +	if c == nil {
@@ -6027,14 +6298,31 @@ index 9450038..05b6c44 100644
 +	return ok && authOK
 +}
 +
++func requestUsedRealtimeClientSecret(c *gin.Context) bool {
++	if c == nil {
++		return false
++	}
++	v, ok := c.Get(preflightRequestRealtimeClientSecretKey)
++	rtSecret, _ := v.(bool)
++	return ok && rtSecret
++}
++
 +func (s *Server) preflightReceiptMiddleware(receiptRoot string) gin.HandlerFunc {
 +	inner := middleware.PreflightReceiptForRoot(receiptRoot)
 +	return func(c *gin.Context) {
-+		if receiptRoot != "" && c != nil && c.Request != nil && middleware.HasPreflightOrReviewHeader(c.Request.Header) && !requestAuthenticatedForPreflightReceipt(c) {
-+			closeUnconsumedRequestOnAbort(c)
-+			c.Header("Connection", "close")
-+			c.AbortWithStatus(http.StatusUnauthorized)
-+			return
++		if receiptRoot != "" && c != nil && c.Request != nil && middleware.HasPreflightOrReviewHeader(c.Request.Header) {
++			if requestUsedRealtimeClientSecret(c) {
++				closeUnconsumedRequestOnAbort(c)
++				c.Header("Connection", "close")
++				c.AbortWithStatus(http.StatusForbidden)
++				return
++			}
++			if !requestAuthenticatedForPreflightReceipt(c) || preflightreceipt.RequestOwnerFrom(c.Request.Context()) == "" {
++				closeUnconsumedRequestOnAbort(c)
++				c.Header("Connection", "close")
++				c.AbortWithStatus(http.StatusUnauthorized)
++				return
++			}
 +		}
 +		inner(c)
 +	}
@@ -6043,11 +6331,19 @@ index 9450038..05b6c44 100644
 +func (s *Server) sealReviewReceiptHandler(receiptRoot string) gin.HandlerFunc {
 +	inner := middleware.SealReviewReceiptHandlerForRoot(receiptRoot)
 +	return func(c *gin.Context) {
-+		if receiptRoot != "" && !requestAuthenticatedForPreflightReceipt(c) {
-+			closeUnconsumedRequestOnAbort(c)
-+			c.Header("Connection", "close")
-+			c.AbortWithStatus(http.StatusUnauthorized)
-+			return
++		if receiptRoot != "" {
++			if requestUsedRealtimeClientSecret(c) {
++				closeUnconsumedRequestOnAbort(c)
++				c.Header("Connection", "close")
++				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"status": "forbidden"})
++				return
++			}
++			if !requestAuthenticatedForPreflightReceipt(c) || c == nil || c.Request == nil || preflightreceipt.RequestOwnerFrom(c.Request.Context()) == "" {
++				closeUnconsumedRequestOnAbort(c)
++				c.Header("Connection", "close")
++				c.AbortWithStatus(http.StatusUnauthorized)
++				return
++			}
 +		}
 +		inner(c)
 +	}
@@ -6071,10 +6367,12 @@ index 9450038..05b6c44 100644
 +			c.Next()
 +			return
 +		}
-+		if !s.authenticateForPreflightReceipt(c.Request) {
++		owner, authOK := s.authenticateForPreflightReceipt(c.Request)
++		if !authOK {
 +			c.Next()
 +			return
 +		}
++		c.Request = c.Request.WithContext(preflightreceipt.WithRequestOwner(c.Request.Context(), owner))
 +		guard(c)
 +	}
 +}
@@ -6124,13 +6422,15 @@ index 9450038..05b6c44 100644
 +			next.ServeHTTP(w, r)
 +			return
 +		}
-+		if !s.authenticateForPreflightReceipt(r) {
++		owner, authOK := s.authenticateForPreflightReceipt(r)
++		if !authOK {
 +			if writeDefaultGeneralOptions(w, r) {
 +				return
 +			}
 +			next.ServeHTTP(w, r)
 +			return
 +		}
++		r = r.WithContext(preflightreceipt.WithRequestOwner(r.Context(), owner))
 +		if reject(w, r) {
 +			return
 +		}
@@ -6144,27 +6444,48 @@ index 9450038..05b6c44 100644
  func realtimeStandardAuthMiddleware(manager *sdkaccess.Manager) gin.HandlerFunc {
  	return accessAuthMiddleware(manager, true)
  }
-@@ -513,6 +638,7 @@ func accessAuthMiddleware(manager *sdkaccess.Manager, realtimeError bool) gin.Ha
+@@ -513,6 +669,10 @@ func accessAuthMiddleware(manager *sdkaccess.Manager, realtimeError bool) gin.Ha
  		result, err := manager.Authenticate(c.Request.Context(), c.Request)
  		if err == nil {
  			if result != nil {
-+				c.Set(preflightRequestAuthenticatedKey, true)
++				owner := preflightreceipt.PrincipalOwnerHash(result.Provider, result.Principal)
++				if owner != "" {
++					c.Set(preflightRequestAuthenticatedKey, true)
++				}
  				c.Set("userApiKey", result.Principal)
  				c.Set("accessProvider", result.Provider)
  				if len(result.Metadata) > 0 {
-@@ -584,6 +710,7 @@ func realtimeAuthMiddleware(manager *sdkaccess.Manager, handler *codexlive.Handl
+@@ -521,6 +681,9 @@ func accessAuthMiddleware(manager *sdkaccess.Manager, realtimeError bool) gin.Ha
+ 				reqCtx := coreusage.WithAPIKey(c.Request.Context(), result.Principal)
+ 				reqCtx = coreusage.WithAccessProvider(reqCtx, result.Provider)
+ 				reqCtx = coreusage.WithIsNativeKey(reqCtx, coreusage.IsNativeAccessProvider(result.Provider))
++				if owner != "" {
++					reqCtx = preflightreceipt.WithRequestOwner(reqCtx, owner)
++				}
+ 				c.Request = c.Request.WithContext(reqCtx)
+ 			}
+ 			middleware.CaptureAuthenticatedRequestBody(c)
+@@ -584,6 +747,7 @@ func realtimeAuthMiddleware(manager *sdkaccess.Manager, handler *codexlive.Handl
  		if provider == "" {
  			provider = "realtime-client-secret"
  		}
-+		c.Set(preflightRequestAuthenticatedKey, true)
++		c.Set(preflightRequestRealtimeClientSecretKey, true)
  		c.Set("userApiKey", principal)
  		c.Set("accessProvider", provider)
  		reqCtx := coreusage.WithAPIKey(c.Request.Context(), principal)
 diff --git a/internal/api/server_routes.go b/internal/api/server_routes.go
-index e2b039a..20fb9fe 100644
+index e2b039a..acff5d9 100644
 --- a/internal/api/server_routes.go
 +++ b/internal/api/server_routes.go
-@@ -62,9 +62,11 @@ func (s *Server) setupRoutes() {
+@@ -33,6 +33,7 @@ import (
+ 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+ 	coreexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
+ 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
++	"github.com/router-for-me/CLIProxyAPI/v8/sdk/preflightreceipt"
+ 	log "github.com/sirupsen/logrus"
+ )
+ 
+@@ -62,9 +63,11 @@ func (s *Server) setupRoutes() {
  	openaiResponsesHandlers.AccessManager = s.accessManager
  	s.codexLiveHandler = codexlive.NewHandler(s.handlers.AuthManager, s.cfg)
  
@@ -6176,7 +6497,7 @@ index e2b039a..20fb9fe 100644
  	{
  		v1.GET("/models", s.unifiedModelsHandler(openaiHandlers, claudeCodeHandlers))
  		v1.GET("/models/*model", func(c *gin.Context) {
-@@ -87,6 +89,7 @@ func (s *Server) setupRoutes() {
+@@ -87,6 +90,7 @@ func (s *Server) setupRoutes() {
  		v1.GET("/responses", openaiResponsesHandlers.ResponsesWebsocket)
  		v1.POST("/responses", openaiResponsesHandlers.Responses)
  		v1.POST("/responses/compact", openaiResponsesHandlers.Compact)
@@ -6184,7 +6505,7 @@ index e2b039a..20fb9fe 100644
  		v1.POST("/alpha/search", s.codexAlphaSearch)
  		v1.POST("/live", s.codexLiveHandler.Handle)
  		v1.GET("/live/:call_id", s.codexLiveHandler.HandleSideband)
-@@ -94,23 +97,25 @@ func (s *Server) setupRoutes() {
+@@ -94,23 +98,25 @@ func (s *Server) setupRoutes() {
  
  	realtimeAuth := realtimeAuthMiddleware(s.accessManager, s.codexLiveHandler)
  	standardAuth := realtimeStandardAuthMiddleware(s.accessManager)
@@ -6224,7 +6545,7 @@ index e2b039a..20fb9fe 100644
  	{
  		openaiV1.POST("/videos", openaiHandlers.VideosCreate)
  		openaiV1.GET("/videos/:video_id/content", openaiHandlers.VideosContent)
-@@ -120,6 +125,7 @@ func (s *Server) setupRoutes() {
+@@ -120,6 +126,7 @@ func (s *Server) setupRoutes() {
  	// Codex CLI direct route aliases (chatgpt_base_url compatible)
  	codexDirect := s.engine.Group("/backend-api/codex")
  	codexDirect.Use(AuthMiddleware(s.accessManager))
@@ -6232,7 +6553,7 @@ index e2b039a..20fb9fe 100644
  	{
  		codexDirect.GET("/responses", openaiResponsesHandlers.ResponsesWebsocket)
  		codexDirect.POST("/responses", openaiResponsesHandlers.Responses)
-@@ -130,6 +136,7 @@ func (s *Server) setupRoutes() {
+@@ -130,6 +137,7 @@ func (s *Server) setupRoutes() {
  	// Gemini compatible API routes
  	v1beta := s.engine.Group("/v1beta")
  	v1beta.Use(AuthMiddleware(s.accessManager))
@@ -6240,7 +6561,7 @@ index e2b039a..20fb9fe 100644
  	{
  		v1beta.GET("/models", s.geminiModelsHandler(geminiHandlers))
  		v1beta.POST("/interactions", geminiHandlers.Interactions)
-@@ -564,6 +571,10 @@ func (s *Server) codexAlphaSearch(c *gin.Context) {
+@@ -564,6 +572,10 @@ func (s *Server) codexAlphaSearch(c *gin.Context) {
  	_, _ = c.Writer.Write(upstreamBody)
  }
  
@@ -6251,7 +6572,7 @@ index e2b039a..20fb9fe 100644
  // AttachWebsocketRoute registers a websocket upgrade handler on the primary Gin engine.
  // Home mode does not support AI Studio and must not expose its websocket gateway.
  func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
-@@ -589,8 +600,16 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
+@@ -589,8 +601,16 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
  	s.wsRouteMu.Unlock()
  
  	authMiddleware := AuthMiddleware(s.accessManager)
@@ -6268,7 +6589,7 @@ index e2b039a..20fb9fe 100644
  			middleware.CaptureAuthenticatedRequestBody(c)
  			if c.IsAborted() {
  				return
-@@ -598,14 +617,57 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
+@@ -598,14 +618,58 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
  			c.Next()
  			return
  		}
@@ -6310,8 +6631,9 @@ index e2b039a..20fb9fe 100644
 +			unauthWSGuard(c)
 +			return
 +		}
-+		if s.authenticateForPreflightReceipt(c.Request) {
++		if owner, ok := s.authenticateForPreflightReceipt(c.Request); ok {
 +			c.Set(preflightRequestAuthenticatedKey, true)
++			c.Request = c.Request.WithContext(preflightreceipt.WithRequestOwner(c.Request.Context(), owner))
 +			preflightMW(c)
 +			return
 +		}
@@ -13624,7 +13946,7 @@ index 0000000..7c85974
 +const ancestorTraverseOpenFlags = unix.O_RDONLY | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_CLOEXEC
 diff --git a/sdk/preflightreceipt/fdops_darwin.go b/sdk/preflightreceipt/fdops_darwin.go
 new file mode 100644
-index 0000000..c6d90f5
+index 0000000..af81960
 --- /dev/null
 +++ b/sdk/preflightreceipt/fdops_darwin.go
 @@ -0,0 +1,159 @@
@@ -13655,6 +13977,7 @@ index 0000000..c6d90f5
 +}
 +
 +const (
++	darwinFSOptReportFullSize   = 0x00000004
 +	darwinKauthFilesecMagic     = 0x012cc16d
 +	darwinKauthFilesecNoACL     = 0xffffffff
 +	darwinKauthACEFileInherit   = 0x00000020
@@ -13679,7 +14002,7 @@ index 0000000..c6d90f5
 +				uintptr(unsafe.Pointer(&al)),
 +				uintptr(unsafe.Pointer(&buf[0])),
 +				uintptr(len(buf)),
-+				0,
++				uintptr(darwinFSOptReportFullSize),
 +				0,
 +			)
 +			if errno != unix.EINTR {
@@ -13700,36 +14023,35 @@ index 0000000..c6d90f5
 +
 +	var stackBuf [256]byte
 +	buf := stackBuf[:]
-+	totalLen, dataOff, attrLen, err := call(buf)
-+	if err != nil {
-+		return nil, err
-+	}
-+	if totalLen < 12 {
-+		return nil, ErrUnavailable
-+	}
-+	if attrLen == 0 && totalLen == 12 {
-+		return nil, nil
-+	}
-+	if int(totalLen) > len(buf) {
-+		if totalLen > darwinMaxExtendedSecuritySz {
-+			return nil, ErrUnavailable
-+		}
-+		buf = make([]byte, totalLen)
++	var (
++		totalLen uint32
++		dataOff  uint32
++		attrLen  uint32
++		err      error
++	)
++	for attempt := 0; attempt < 3; attempt++ {
 +		totalLen, dataOff, attrLen, err = call(buf)
 +		if err != nil {
 +			return nil, err
 +		}
-+		if totalLen < 12 || int(totalLen) > len(buf) {
++		if totalLen < 12 {
 +			return nil, ErrUnavailable
 +		}
 +		if attrLen == 0 && totalLen == 12 {
 +			return nil, nil
 +		}
++		if int(totalLen) <= len(buf) {
++			break
++		}
++		if totalLen > darwinMaxExtendedSecuritySz || attempt == 2 {
++			return nil, ErrUnavailable
++		}
++		buf = make([]byte, totalLen)
 +	}
 +	// attrreference_t dataOff is relative to the start of the attrreference_t field (offset 4).
 +	start := 4 + int(dataOff)
 +	end := start + int(attrLen)
-+	if dataOff < 8 || start < 12 || end < start || end > len(buf) {
++	if dataOff < 8 || start < 12 || end < start || end > int(totalLen) || end > len(buf) {
 +		return nil, ErrUnavailable
 +	}
 +	out := make([]byte, attrLen)
@@ -15119,10 +15441,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..ed6f909 100644
+index e69de29..8ed0b86 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,25852 @@
+@@ -0,0 +1,26358 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -15134,6 +15456,7 @@ index e69de29..ed6f909 100644
 +	"crypto/hmac"
 +	"crypto/rand"
 +	"crypto/sha256"
++	"crypto/subtle"
 +	"crypto/tls"
 +	"crypto/x509"
 +	"encoding/base64"
@@ -15205,8 +15528,107 @@ index e69de29..ed6f909 100644
 +var maxStagingEntries = 512
 +
 +var ErrUnavailable = errors.New("preflight evidence unavailable")
++var ErrForbidden = errors.New("preflight receipt forbidden")
 +var ErrHTTP1FramingViolation = fmt.Errorf("%w: http1 framing violation", ErrUnavailable)
 +var errReviewSealed = errors.New("review receipt sealed or sealing")
++
++type requestOwnerContextKey struct{}
++
++// PrincipalOwnerHash derives a domain-separated SHA-256 hex identifier for an authenticated
++// API caller without storing plaintext credentials in memory or on disk. Returns "" when
++// principal is empty so callers fail closed.
++func PrincipalOwnerHash(provider, principal string) string {
++	if principal == "" {
++		return ""
++	}
++	h := sha256.New()
++	_, _ = h.Write([]byte("cpa-review-owner-v1:"))
++	_, _ = h.Write([]byte(strconv.Itoa(len(provider))))
++	_, _ = h.Write([]byte(":"))
++	_, _ = h.Write([]byte(provider))
++	_, _ = h.Write([]byte(":"))
++	_, _ = h.Write([]byte(strconv.Itoa(len(principal))))
++	_, _ = h.Write([]byte(":"))
++	_, _ = h.Write([]byte(principal))
++	return hex.EncodeToString(h.Sum(nil))
++}
++
++// WithRequestOwner attaches a caller principal owner hash (from PrincipalOwnerHash) to ctx.
++func WithRequestOwner(ctx context.Context, owner string) context.Context {
++	if ctx == nil {
++		ctx = context.Background()
++	}
++	if !isSHA256Hex(owner) {
++		owner = ""
++	}
++	return context.WithValue(ctx, requestOwnerContextKey{}, owner)
++}
++
++// RequestOwnerFrom extracts the caller principal owner hash attached via WithRequestOwner.
++func RequestOwnerFrom(ctx context.Context) string {
++	if ctx == nil {
++		return ""
++	}
++	owner, _ := ctx.Value(requestOwnerContextKey{}).(string)
++	if !isSHA256Hex(owner) {
++		return ""
++	}
++	return owner
++}
++
++func reviewOwnerMatches(storedOwner, callerOwner string) bool {
++	if storedOwner == "" && callerOwner == "" {
++		return true
++	}
++	if storedOwner == "" || callerOwner == "" {
++		return false
++	}
++	return subtle.ConstantTimeCompare([]byte(storedOwner), []byte(callerOwner)) == 1
++}
++
++func entryOwnerKnownMatches(entry *reviewEntry, callerOwner string) bool {
++	if entry == nil {
++		return true
++	}
++	if entry.owner != "" || entry.ownerTag == "" {
++		return reviewOwnerMatches(entry.owner, callerOwner)
++	}
++	return false
++}
++
++func computeReviewOwnerTag(stagingKey []byte, owner string) string {
++	if !isSHA256Hex(owner) || len(stagingKey) != 32 {
++		return ""
++	}
++	mac := hmac.New(sha256.New, stagingKey)
++	_, _ = mac.Write([]byte("cpa-review-owner-tag-v1:"))
++	_, _ = mac.Write([]byte(owner))
++	return hex.EncodeToString(mac.Sum(nil))
++}
++
++func reviewOwnerTagMatches(stagingKey []byte, storedOwnerTag, callerOwner string) (matched bool, unavailable bool) {
++	if storedOwnerTag == "" && callerOwner == "" {
++		return true, false
++	}
++	if storedOwnerTag == "" || callerOwner == "" {
++		return false, false
++	}
++	if !isSHA256Hex(storedOwnerTag) {
++		return false, false
++	}
++	if len(stagingKey) != 32 {
++		return false, true
++	}
++	want := computeReviewOwnerTag(stagingKey, callerOwner)
++	return subtle.ConstantTimeCompare([]byte(storedOwnerTag), []byte(want)) == 1, false
++}
++
++func diskTaintKey(key, owner string) string {
++	if owner == "" {
++		return key
++	}
++	return key + "\x00" + owner
++}
 +var sessionPattern = regexp.MustCompile(`^preflight-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 +var reviewLaunchPattern = regexp.MustCompile(`^review-(?:preflight-)?[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 +var reviewSessionPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -15262,6 +15684,7 @@ index e69de29..ed6f909 100644
 +	SealInFlight
 +	SealRejected
 +	SealUnavailable
++	SealForbidden
 +)
 +
 +type reviewPublishedTurn struct {
@@ -15281,6 +15704,8 @@ index e69de29..ed6f909 100644
 +	mu                    ctxMutex
 +	directory             string
 +	launch                string
++	owner                 string
++	ownerTag              string
 +	session               string
 +	route                 string
 +	started               int64
@@ -15458,6 +15883,7 @@ index e69de29..ed6f909 100644
 +
 +type pendingReviewState struct {
 +	count         int
++	owner         string
 +	tainted       atomic.Bool
 +	failedTurnSeq uint64
 +	started       int64
@@ -15470,6 +15896,7 @@ index e69de29..ed6f909 100644
 +	dirIno     uint64
 +	hasDirID   bool
 +	dirFD      *os.File
++	owner      string
 +	receiptSHA string
 +	recordedAt time.Time
 +}
@@ -15561,6 +15988,7 @@ index e69de29..ed6f909 100644
 +type sealFlight struct {
 +	done          chan struct{}
 +	session       string
++	owner         string
 +	status        SealStatus
 +	digest        string
 +	minValidNowNS int64
@@ -15629,9 +16057,11 @@ index e69de29..ed6f909 100644
 +}
 +
 +type diskTaintJob struct {
++	taintKey string
 +	key      string
 +	root     string
 +	launch   string
++	owner    string
 +	attempts int
 +}
 +
@@ -15701,6 +16131,7 @@ index e69de29..ed6f909 100644
 +
 +type cancelFailRecord struct {
 +	key          string
++	owner        string
 +	turnSeq      uint64
 +	allowNewSeq  bool
 +	needFreshSeq bool
@@ -15716,6 +16147,7 @@ index e69de29..ed6f909 100644
 +const (
 +	cancelOpFailAndReleasePendingSlot cancelOpKind = iota
 +	cancelOpReleasePendingGuard
++	cancelOpReleasePendingGuardClean
 +	cancelOpFailAndReleaseReservation
 +	cancelOpReleaseReviewWithSlot
 +	cancelOpRollbackUnpersisted
@@ -15724,6 +16156,7 @@ index e69de29..ed6f909 100644
 +type cancelSlotReleaseOp struct {
 +	kind             cancelOpKind
 +	key              string
++	owner            string
 +	turnSeq          uint64
 +	pendingTainted   bool
 +	pendingFailedSeq uint64
@@ -16635,6 +17068,7 @@ index e69de29..ed6f909 100644
 +
 +type PendingReviewGuard struct {
 +	key       string
++	owner     string
 +	turnSeq   uint64
 +	holdsSlot atomic.Bool
 +	once      sync.Once
@@ -16647,30 +17081,68 @@ index e69de29..ed6f909 100644
 +	return g.turnSeq
 +}
 +
-+func releasePendingGuardLocked(key string, turnSeq uint64, wasHoldingSlot bool) {
++func releasePendingGuardLocked(key, owner string, turnSeq uint64, wasHoldingSlot bool) {
 +	if wasHoldingSlot {
 +		// Guard was never handed off via AttachPendingSlot; publish this turn's original
 +		// TurnSeq failure BEFORE making the pending slot invisible to concurrent SealReview.
 +		if turnSeq > 0 {
 +			st := pendingReviewLaunches[key]
-+			if st != nil && turnSeq > st.failedTurnSeq {
++			if st != nil && reviewOwnerMatches(st.owner, owner) && turnSeq > st.failedTurnSeq {
 +				st.failedTurnSeq = turnSeq
 +			}
-+			if entry := reviewLedger[key]; entry != nil {
-+				enqueueExistingReviewTurnFailureLocked(entry, turnSeq, st != nil && st.tainted.Load())
++			if entry := reviewLedger[key]; entry != nil && entryOwnerKnownMatches(entry, owner) {
++				enqueueExistingReviewTurnFailureLocked(entry, turnSeq, st != nil && reviewOwnerMatches(st.owner, owner) && st.tainted.Load())
 +			}
 +		}
 +		if pendingReviewTotal > 0 {
 +			pendingReviewTotal--
 +		}
 +	}
-+	if st := pendingReviewLaunches[key]; st != nil {
++	if st := pendingReviewLaunches[key]; st != nil && reviewOwnerMatches(st.owner, owner) {
 +		st.count--
 +		if st.count <= 0 {
 +			delete(pendingReviewLaunches, key)
 +			syncActiveCancelKeyLocked(key)
 +		}
 +	}
++}
++
++func releasePendingGuardCleanLocked(key, owner string, wasHoldingSlot bool) {
++	if wasHoldingSlot {
++		if pendingReviewTotal > 0 {
++			pendingReviewTotal--
++		}
++	}
++	if st := pendingReviewLaunches[key]; st != nil && reviewOwnerMatches(st.owner, owner) {
++		st.count--
++		if st.count <= 0 {
++			delete(pendingReviewLaunches, key)
++			syncActiveCancelKeyLocked(key)
++		}
++	}
++}
++
++// ReleaseClean releases the pre-admission slot without recording a turn failure or taint,
++// used when a request is rejected for cross-principal ownership mismatch (ErrForbidden).
++func (g *PendingReviewGuard) ReleaseClean() {
++	if g == nil {
++		return
++	}
++	g.once.Do(func() {
++		wasHoldingSlot := g.holdsSlot.Swap(false)
++		if reviewMu.TryLock() {
++			drainCancelFailLocked()
++			releasePendingGuardCleanLocked(g.key, g.owner, wasHoldingSlot)
++			reviewMu.Unlock()
++			return
++		}
++		enqueueCancelSlotRelease(cancelSlotReleaseOp{
++			kind:      cancelOpReleasePendingGuardClean,
++			key:       g.key,
++			owner:     g.owner,
++			holdsSlot: wasHoldingSlot,
++		})
++	})
 +}
 +
 +func (g *PendingReviewGuard) Release() {
@@ -16681,13 +17153,14 @@ index e69de29..ed6f909 100644
 +		wasHoldingSlot := g.holdsSlot.Swap(false)
 +		if reviewMu.TryLock() {
 +			drainCancelFailLocked()
-+			releasePendingGuardLocked(g.key, g.turnSeq, wasHoldingSlot)
++			releasePendingGuardLocked(g.key, g.owner, g.turnSeq, wasHoldingSlot)
 +			reviewMu.Unlock()
 +			return
 +		}
 +		enqueueCancelSlotRelease(cancelSlotReleaseOp{
 +			kind:      cancelOpReleasePendingGuard,
 +			key:       g.key,
++			owner:     g.owner,
 +			turnSeq:   g.turnSeq,
 +			holdsSlot: wasHoldingSlot,
 +		})
@@ -16866,7 +17339,7 @@ index e69de29..ed6f909 100644
 +
 +		existsDir, uncertain := diskTaintCheckFn(job.root, job.launch)
 +		if existsDir {
-+			TaintReview(job.root, job.launch)
++			taintReviewForOwner(job.root, job.launch, job.owner)
 +		}
 +		if uncertain {
 +			job.attempts++
@@ -16880,20 +17353,24 @@ index e69de29..ed6f909 100644
 +		}
 +
 +		reviewMu.Lock()
-+		if entry := reviewLedger[job.key]; entry != nil && !entry.sealedFlag && entry.sealDecision.Load() != sealDecisionCommitted {
++		if entry := reviewLedger[job.key]; entry != nil && !entry.sealedFlag && entry.sealDecision.Load() != sealDecisionCommitted && entryOwnerKnownMatches(entry, job.owner) {
 +			enqueueExistingReviewTurnFailureLocked(entry, 0, true)
 +		}
 +		if uncertain {
 +			diskTaintDroppedRoots[job.root] = struct{}{}
 +		}
-+		if dt := pendingDiskTaintKeys[job.key]; dt != nil {
++		tk := job.taintKey
++		if tk == "" {
++			tk = diskTaintKey(job.key, job.owner)
++		}
++		if dt := pendingDiskTaintKeys[tk]; dt != nil {
 +			if uncertain {
 +				dt.uncertain = true
 +			}
 +			// Always remove resolved or retry-exhausted keys from pendingDiskTaintKeys so the
 +			// 256-slot map never leaks permanently; exhausted transient errors hand off to
 +			// diskTaintDroppedRoots[root] for bounded recovery once storage heals.
-+			delete(pendingDiskTaintKeys, job.key)
++			delete(pendingDiskTaintKeys, tk)
 +			close(dt.done)
 +		}
 +		reviewMu.Unlock()
@@ -16942,7 +17419,7 @@ index e69de29..ed6f909 100644
 +	if st != nil && turnSeq > st.failedTurnSeq {
 +		st.failedTurnSeq = turnSeq
 +	}
-+	if entry := reviewLedger[key]; entry != nil {
++	if entry := reviewLedger[key]; entry != nil && (st == nil || entryOwnerKnownMatches(entry, st.owner)) {
 +		enqueueExistingReviewTurnFailureLocked(entry, turnSeq, st != nil && st.tainted.Load())
 +	}
 +	releasePendingSlotLocked(key)
@@ -16967,6 +17444,12 @@ index e69de29..ed6f909 100644
 +	}
 +	entry := reviewLedger[rec.key]
 +	st := pendingReviewLaunches[rec.key]
++	if entry != nil && !entryOwnerKnownMatches(entry, rec.owner) {
++		entry = nil
++	}
++	if st != nil && !reviewOwnerMatches(st.owner, rec.owner) {
++		st = nil
++	}
 +	existed := entry != nil && !entry.sealedFlag && (!entry.sealing || entry == allowSealingEntry)
 +	if !existed && (!rec.allowNewSeq || st == nil) {
 +		return false
@@ -16998,6 +17481,14 @@ index e69de29..ed6f909 100644
 +		cancelFailMu.Unlock()
 +		return
 +	}
++	if ent := activeLedgerEntries[rec.key]; ent != nil && !entryOwnerKnownMatches(ent, rec.owner) {
++		cancelFailMu.Unlock()
++		return
++	}
++	if st := activePendingStates[rec.key]; st != nil && !reviewOwnerMatches(st.owner, rec.owner) {
++		cancelFailMu.Unlock()
++		return
++	}
 +	if prev, ok := cancelFailPending[rec.key]; ok {
 +		if rec.turnSeq > prev.turnSeq {
 +			prev.turnSeq = rec.turnSeq
@@ -17020,12 +17511,29 @@ index e69de29..ed6f909 100644
 +	cancelFailMu.Unlock()
 +}
 +
-+func taintActiveInMemoryNonBlocking(key string) bool {
++func taintActiveInMemoryNonBlocking(key, callerOwner string) (bool, error) {
 +	cancelFailMu.Lock()
-+	if st := activePendingStates[key]; st != nil {
++	st := activePendingStates[key]
++	entry := activeLedgerEntries[key]
++	if st != nil && !reviewOwnerMatches(st.owner, callerOwner) {
++		cancelFailMu.Unlock()
++		return true, ErrForbidden
++	}
++	if entry != nil {
++		if entry.owner != "" || entry.ownerTag == "" {
++			if !reviewOwnerMatches(entry.owner, callerOwner) {
++				cancelFailMu.Unlock()
++				return true, ErrForbidden
++			}
++		} else {
++			cancelFailMu.Unlock()
++			return false, nil
++		}
++	}
++	if st != nil {
 +		st.tainted.Store(true)
 +	}
-+	if entry := activeLedgerEntries[key]; entry != nil {
++	if entry != nil {
 +		// Active ledger entries share the single atomic sealDecision CAS with SealReview commit
 +		// and queue onto cancelFailEntries (bounded by len(reviewLedger)) so flooding cancelTaintPending
 +		// with unloaded launches or holding reviewMu during a non-expired TaintExistingReviewContext
@@ -17043,18 +17551,36 @@ index e69de29..ed6f909 100644
 +			}
 +		}
 +		cancelFailMu.Unlock()
-+		return true
++		return true, nil
 +	}
 +	cancelFailMu.Unlock()
-+	return false
++	return false, nil
 +}
 +
-+func enqueueCancelTaintExisting(key, root, launch string) {
++func enqueueCancelTaintExisting(key, root, launch, callerOwner string) error {
 +	cancelFailMu.Lock()
-+	if st := activePendingStates[key]; st != nil {
++	st := activePendingStates[key]
++	entry := activeLedgerEntries[key]
++	if st != nil && !reviewOwnerMatches(st.owner, callerOwner) {
++		cancelFailMu.Unlock()
++		return ErrForbidden
++	}
++	if entry != nil {
++		if entry.owner != "" || entry.ownerTag == "" {
++			if !reviewOwnerMatches(entry.owner, callerOwner) {
++				cancelFailMu.Unlock()
++				return ErrForbidden
++			}
++		} else {
++			// Disk-loaded entry with ownerTag only: do not taint optimistically; let cancel worker
++			// queue a disk taint check that verifies owner_tag against stagingKey.
++			entry = nil
++		}
++	}
++	if st != nil {
 +		st.tainted.Store(true)
 +	}
-+	if entry := activeLedgerEntries[key]; entry != nil {
++	if entry != nil {
 +		if entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted) ||
 +			entry.sealDecision.Load() == sealDecisionTainted {
 +			entry.requestPendingTaint()
@@ -17068,11 +17594,12 @@ index e69de29..ed6f909 100644
 +			}
 +		}
 +		cancelFailMu.Unlock()
-+		return
++		return nil
 +	}
-+	if _, exists := cancelTaintPending[key]; !exists {
++	taintKey := diskTaintKey(key, callerOwner)
++	if _, exists := cancelTaintPending[taintKey]; !exists {
 +		if len(cancelTaintPending) < maxDiskTaintQueue {
-+			cancelTaintPending[key] = diskTaintJob{key: key, root: root, launch: launch}
++			cancelTaintPending[taintKey] = diskTaintJob{taintKey: taintKey, key: key, root: root, launch: launch, owner: callerOwner}
 +		} else if len(cancelTaintDroppedRoots) < maxDiskTaintQueue {
 +			cancelTaintDroppedRoots[root] = struct{}{}
 +		} else {
@@ -17085,6 +17612,7 @@ index e69de29..ed6f909 100644
 +		go runCancelFailWorker()
 +	}
 +	cancelFailMu.Unlock()
++	return nil
 +}
 +
 +func enqueueCancelSlotRelease(op cancelSlotReleaseOp) {
@@ -17204,7 +17732,7 @@ index e69de29..ed6f909 100644
 +		diskTaintDroppedRoots[r] = struct{}{}
 +	}
 +	for _, job := range taintBatch.jobs {
-+		taintExistingReviewLocked(job.key, job.root, job.launch)
++		_ = taintExistingReviewLocked(job.key, job.root, job.launch, job.owner)
 +	}
 +	for _, rec := range keyBatch {
 +		applyCanceledFailureLocked(rec, allowSealingEntry)
@@ -17217,7 +17745,9 @@ index e69de29..ed6f909 100644
 +		case cancelOpFailAndReleasePendingSlot:
 +			failAndReleasePendingSlotLocked(op.key, op.turnSeq)
 +		case cancelOpReleasePendingGuard:
-+			releasePendingGuardLocked(op.key, op.turnSeq, op.holdsSlot)
++			releasePendingGuardLocked(op.key, op.owner, op.turnSeq, op.holdsSlot)
++		case cancelOpReleasePendingGuardClean:
++			releasePendingGuardCleanLocked(op.key, op.owner, op.holdsSlot)
 +		case cancelOpFailAndReleaseReservation:
 +			failAndReleaseReservationEntryLocked(op.entry, op.turnSeq, op.pendingTainted, op.pendingFailedSeq, op.holdsSlot)
 +		case cancelOpReleaseReviewWithSlot:
@@ -17280,9 +17810,10 @@ index e69de29..ed6f909 100644
 +	}
 +}
 +
-+func recordCanceledFailureNonBlocking(key string, turnSeq uint64, allowNewSeq bool) bool {
++func recordCanceledFailureNonBlocking(key, owner string, turnSeq uint64, allowNewSeq bool) bool {
 +	rec := cancelFailRecord{
 +		key:          key,
++		owner:        owner,
 +		turnSeq:      turnSeq,
 +		allowNewSeq:  allowNewSeq,
 +		needFreshSeq: turnSeq == 0,
@@ -17373,13 +17904,15 @@ index e69de29..ed6f909 100644
 +	if !ok || !reviewLaunchPattern.MatchString(launch) {
 +		return nil, ErrUnavailable
 +	}
++	callerOwner := RequestOwnerFrom(ctx)
 +	key := cleanRoot + "\x00" + launch
++	taintKey := diskTaintKey(key, callerOwner)
 +	if ctx.Err() != nil {
-+		recordCanceledFailureNonBlocking(key, 0, true)
++		recordCanceledFailureNonBlocking(key, callerOwner, 0, true)
 +		return nil, ErrUnavailable
 +	}
 +	if !reviewMu.LockContext(ctx) {
-+		recordCanceledFailureNonBlocking(key, 0, true)
++		recordCanceledFailureNonBlocking(key, callerOwner, 0, true)
 +		return nil, ErrUnavailable
 +	}
 +	drainCancelFailLocked()
@@ -17387,22 +17920,34 @@ index e69de29..ed6f909 100644
 +		reviewMu.Unlock()
 +		return nil, ErrUnavailable
 +	}
-+	if dt := pendingDiskTaintKeys[key]; dt != nil && dt.uncertain {
-+		reviewMu.Unlock()
-+		return nil, ErrUnavailable
-+	}
 +	entry := reviewLedger[key]
-+	if entry != nil && (entry.sealedFlag || entry.sealing) {
++	if entry != nil && (entry.owner != "" || entry.ownerTag == "") && !reviewOwnerMatches(entry.owner, callerOwner) {
++		reviewMu.Unlock()
++		return nil, ErrForbidden
++	}
++	if bind, sealedBound := sealedBindings[key]; sealedBound {
++		if bind.owner != "" && !reviewOwnerMatches(bind.owner, callerOwner) {
++			reviewMu.Unlock()
++			return nil, ErrForbidden
++		}
 +		reviewMu.Unlock()
 +		return nil, errReviewSealed
 +	}
-+	if _, sealedBound := sealedBindings[key]; sealedBound {
++	st := pendingReviewLaunches[key]
++	if st != nil && !reviewOwnerMatches(st.owner, callerOwner) {
++		reviewMu.Unlock()
++		return nil, ErrForbidden
++	}
++	if dt := pendingDiskTaintKeys[taintKey]; dt != nil && dt.uncertain {
++		reviewMu.Unlock()
++		return nil, ErrUnavailable
++	}
++	if entry != nil && (entry.sealedFlag || entry.sealing) {
 +		reviewMu.Unlock()
 +		return nil, errReviewSealed
 +	}
 +	reviewTurnSeqGen++
 +	turnSeq := reviewTurnSeqGen
-+	st := pendingReviewLaunches[key]
 +	// Reject unloaded launches while the disk-taint backlog is still draining after a queue
 +	// saturation or transient storage error; once drained, verify root health inside the 32-slot cap.
 +	needRootRecoveryCheck := false
@@ -17446,11 +17991,11 @@ index e69de29..ed6f909 100644
 +			reviewMu.Unlock()
 +			return nil, ErrUnavailable
 +		}
-+		pendingReviewLaunches[key] = &pendingReviewState{count: 1, started: time.Now().UnixNano()}
++		pendingReviewLaunches[key] = &pendingReviewState{count: 1, owner: callerOwner, started: time.Now().UnixNano()}
 +		syncActiveCancelKeyLocked(key)
 +		pendingReviewTotal++
 +	}
-+	waitDiskTaint := pendingDiskTaintKeys[key]
++	waitDiskTaint := pendingDiskTaintKeys[taintKey]
 +	reviewMu.Unlock()
 +
 +	if waitDiskTaint != nil {
@@ -17470,7 +18015,7 @@ index e69de29..ed6f909 100644
 +			reviewMu.Unlock()
 +			return nil, ErrUnavailable
 +		}
-+		if dt := pendingDiskTaintKeys[key]; dt != nil {
++		if dt := pendingDiskTaintKeys[taintKey]; dt != nil {
 +			failAndReleasePendingSlotLocked(key, turnSeq)
 +			reviewMu.Unlock()
 +			return nil, ErrUnavailable
@@ -17481,6 +18026,11 @@ index e69de29..ed6f909 100644
 +			return nil, ErrUnavailable
 +		}
 +		if ent := reviewLedger[key]; ent != nil {
++			if (ent.owner != "" || ent.ownerTag == "") && !reviewOwnerMatches(ent.owner, callerOwner) {
++				releasePendingGuardCleanLocked(key, callerOwner, true)
++				reviewMu.Unlock()
++				return nil, ErrForbidden
++			}
 +			if ent.sealedFlag || ent.sealing {
 +				releasePendingSlotLocked(key)
 +				reviewMu.Unlock()
@@ -17492,7 +18042,12 @@ index e69de29..ed6f909 100644
 +				return nil, ErrUnavailable
 +			}
 +		}
-+		if _, sealedBound := sealedBindings[key]; sealedBound {
++		if bind, sealedBound := sealedBindings[key]; sealedBound {
++			if bind.owner != "" && !reviewOwnerMatches(bind.owner, callerOwner) {
++				releasePendingGuardCleanLocked(key, callerOwner, true)
++				reviewMu.Unlock()
++				return nil, ErrForbidden
++			}
 +			releasePendingSlotLocked(key)
 +			reviewMu.Unlock()
 +			return nil, errReviewSealed
@@ -17539,7 +18094,7 @@ index e69de29..ed6f909 100644
 +			failAndReleasePendingSlotNonBlocking(key, turnSeq)
 +			return nil, ErrUnavailable
 +		}
-+		g := &PendingReviewGuard{key: key, turnSeq: turnSeq}
++		g := &PendingReviewGuard{key: key, owner: callerOwner, turnSeq: turnSeq}
 +		g.holdsSlot.Store(true)
 +		return g, nil
 +	case <-ctx.Done():
@@ -27136,6 +27691,12 @@ index e69de29..ed6f909 100644
 +		"launch":     receiptJSONString,
 +		"started_ns": receiptJSONInt64,
 +	}
++	reviewMarkerWithOwnerJSONKeys = map[string]receiptJSONKind{
++		"schema":     receiptJSONString,
++		"launch":     receiptJSONString,
++		"started_ns": receiptJSONInt64,
++		"owner_tag":  receiptJSONString,
++	}
 +	stagingKeyJSONKeys = map[string]receiptJSONKind{
 +		"schema": receiptJSONString,
 +		"key":    receiptJSONString,
@@ -27722,10 +28283,10 @@ index e69de29..ed6f909 100644
 +}
 +
 +func loadReviewEntryFromRoot(rootHandle *os.Root, dir, launch, session string, now time.Time) (*reviewEntry, bool, error) {
-+	return loadReviewEntryFromRootWithBudget(rootHandle, dir, launch, session, now, nil)
++	return loadReviewEntryFromRootWithBudget(rootHandle, dir, launch, session, "", now, nil)
 +}
 +
-+func loadReviewEntryFromRootWithBudget(rootHandle *os.Root, dir, launch, session string, now time.Time, inspectBudget *int) (*reviewEntry, bool, error) {
++func loadReviewEntryFromRootWithBudget(rootHandle *os.Root, dir, launch, session, callerOwner string, now time.Time, inspectBudget *int) (*reviewEntry, bool, error) {
 +	if rootHandle == nil {
 +		return nil, true, ErrUnavailable
 +	}
@@ -27774,8 +28335,14 @@ index e69de29..ed6f909 100644
 +		return nil, true, ErrUnavailable
 +	}
 +	defer subRoot.Close()
++	ownerTag, ownerErr := checkSubRootOwnerAccess(rootHandle, subRoot, launch, callerOwner)
++	if ownerErr != nil {
++		return nil, true, ownerErr
++	}
 +	ent, onDisk, loadErr := loadReviewEntryFromSubRoot(subRoot, subFI.ModTime(), dir, launch, session, now)
 +	if ent != nil {
++		ent.owner = callerOwner
++		ent.ownerTag = ownerTag
 +		if ent.tainted && !ent.sealed {
 +			ent.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
 +		}
@@ -27792,10 +28359,10 @@ index e69de29..ed6f909 100644
 +}
 +
 +func loadReviewEntryFromDisk(dir, launch, session string, now time.Time) (*reviewEntry, bool, error) {
-+	return loadReviewEntryFromDiskWithBudget(dir, launch, session, now, nil)
++	return loadReviewEntryFromDiskWithBudget(dir, launch, session, "", now, nil)
 +}
 +
-+func loadReviewEntryFromDiskWithBudget(dir, launch, session string, now time.Time, inspectBudget *int) (*reviewEntry, bool, error) {
++func loadReviewEntryFromDiskWithBudget(dir, launch, session, callerOwner string, now time.Time, inspectBudget *int) (*reviewEntry, bool, error) {
 +	root := filepath.Dir(dir)
 +	rootHandle, _, _, err := openVerifiedPrivateRoot(root)
 +	if err != nil {
@@ -27805,7 +28372,7 @@ index e69de29..ed6f909 100644
 +		return nil, true, ErrUnavailable
 +	}
 +	defer rootHandle.Close()
-+	return loadReviewEntryFromRootWithBudget(rootHandle, dir, launch, session, now, inspectBudget)
++	return loadReviewEntryFromRootWithBudget(rootHandle, dir, launch, session, callerOwner, now, inspectBudget)
 +}
 +
 +func verifyProducerMarkerOnlySubdir(subRoot *os.Root, dirMod time.Time, launch string) (int64, time.Time, bool) {
@@ -27841,11 +28408,8 @@ index e69de29..ed6f909 100644
 +	if !ok {
 +		return 0, time.Time{}, false, false
 +	}
-+	var marker reviewReservationMarker
-+	if decodeExactReceiptJSON(raw, reviewMarkerJSONKeys, &marker) != nil ||
-+		marker.Schema != ReviewSchema ||
-+		marker.Launch != launch ||
-+		marker.Started <= 0 {
++	marker, okMarker := decodeReviewReservationMarker(raw)
++	if !okMarker || marker.Launch != launch {
 +		return 0, time.Time{}, false, false
 +	}
 +	lastMod := dirMod
@@ -27919,10 +28483,8 @@ index e69de29..ed6f909 100644
 +	if !okM {
 +		return time.Time{}, false, false
 +	}
-+	var marker reviewReservationMarker
-+	if decodeExactReceiptJSON(markerRaw, reviewMarkerJSONKeys, &marker) != nil ||
-+		marker.Schema != ReviewSchema || marker.Launch != launch || marker.Started <= 0 ||
-+		marker.Started != disk.Started {
++	marker, okMarker := decodeReviewReservationMarker(markerRaw)
++	if !okMarker || marker.Launch != launch || marker.Started != disk.Started {
 +		return time.Time{}, false, false
 +	}
 +	if ts := time.Unix(0, marker.Started); ts.After(lastMod) {
@@ -28308,7 +28870,9 @@ index e69de29..ed6f909 100644
 +		return nil, ErrUnavailable
 +	}
 +	root = cleanRoot
++	callerOwner := RequestOwnerFrom(ctx)
 +	key := root + "\x00" + launch
++	taintKey := diskTaintKey(key, callerOwner)
 +	if !reviewMu.LockContext(ctx) {
 +		return nil, ErrUnavailable
 +	}
@@ -28324,6 +28888,9 @@ index e69de29..ed6f909 100644
 +			return nil, ErrUnavailable, true
 +		}
 +		if entry := reviewLedger[key]; entry != nil {
++			if (entry.owner != "" || entry.ownerTag == "") && !reviewOwnerMatches(entry.owner, callerOwner) {
++				return nil, ErrForbidden, true
++			}
 +			if rejectSealed && (entry.sealedFlag || entry.sealing) {
 +				return nil, errReviewSealed, true
 +			}
@@ -28341,17 +28908,23 @@ index e69de29..ed6f909 100644
 +			}
 +			return entry, nil, true
 +		}
-+		if _, sealedBound := sealedBindings[key]; sealedBound {
++		if bind, sealedBound := sealedBindings[key]; sealedBound {
++			if bind.owner != "" && !reviewOwnerMatches(bind.owner, callerOwner) {
++				return nil, ErrForbidden, true
++			}
 +			if rejectSealed {
 +				return nil, errReviewSealed, true
 +			}
 +			return nil, ErrUnavailable, true
 +		}
++		if st := pendingReviewLaunches[key]; st != nil && !reviewOwnerMatches(st.owner, callerOwner) {
++			return nil, ErrForbidden, true
++		}
 +		if taintWriteOverflow {
 +			return nil, ErrUnavailable, true
 +		}
 +		if !forTaint {
-+			if _, diskTainted := pendingDiskTaintKeys[key]; diskTainted {
++			if _, diskTainted := pendingDiskTaintKeys[taintKey]; diskTainted {
 +				return nil, ErrUnavailable, true
 +			}
 +			if _, rootDropped := diskTaintDroppedRoots[root]; rootDropped {
@@ -28372,7 +28945,7 @@ index e69de29..ed6f909 100644
 +		b := maxReclaimInspectPerCall
 +		inspectBudget = &b
 +	}
-+	diskEntry, onDisk, err := loadReviewEntryFromDiskWithBudget(dir, launch, session, now, inspectBudget)
++	diskEntry, onDisk, err := loadReviewEntryFromDiskWithBudget(dir, launch, session, callerOwner, now, inspectBudget)
 +	if err != nil {
 +		return nil, err
 +	}
@@ -28606,7 +29179,7 @@ index e69de29..ed6f909 100644
 +				}
 +			})
 +			// Refresh disk view outside reviewMu before reacquiring the global lock.
-+			diskEntry, onDisk, err = loadReviewEntryFromDiskWithBudget(dir, launch, session, now, inspectBudget)
++			diskEntry, onDisk, err = loadReviewEntryFromDiskWithBudget(dir, launch, session, callerOwner, now, inspectBudget)
 +			if err != nil {
 +				return nil, err
 +			}
@@ -28675,7 +29248,7 @@ index e69de29..ed6f909 100644
 +						*flushBudget = 0
 +					}
 +				})
-+				diskEntry, onDisk, err = loadReviewEntryFromDiskWithBudget(dir, launch, session, now, inspectBudget)
++				diskEntry, onDisk, err = loadReviewEntryFromDiskWithBudget(dir, launch, session, callerOwner, now, inspectBudget)
 +				if err != nil {
 +					return nil, err
 +				}
@@ -28712,6 +29285,7 @@ index e69de29..ed6f909 100644
 +		entry = &reviewEntry{
 +			directory: dir,
 +			launch:    launch,
++			owner:     callerOwner,
 +			session:   session,
 +			started:   startedNS,
 +			touched:   now,
@@ -28981,7 +29555,7 @@ index e69de29..ed6f909 100644
 +				} else if failSeq > 0 {
 +					recordEntryFailureNonBlocking(entry, failSeq, false)
 +				} else {
-+					recordCanceledFailureNonBlocking(key, 0, false)
++					recordCanceledFailureNonBlocking(key, entry.owner, 0, false)
 +				}
 +				stateMu.Lock()
 +				select {
@@ -29166,13 +29740,15 @@ index e69de29..ed6f909 100644
 +		return nil, false, ErrUnavailable
 +	}
 +	root = cleanRoot
++	callerOwner := RequestOwnerFrom(ctx)
 +	key := root + "\x00" + launch
++	taintKey := diskTaintKey(key, callerOwner)
 +	if ctx.Err() != nil {
-+		existed := recordCanceledFailureNonBlocking(key, turnSeq, false)
++		existed := recordCanceledFailureNonBlocking(key, callerOwner, turnSeq, false)
 +		return nil, existed, ErrUnavailable
 +	}
 +	if !reviewMu.LockContext(ctx) {
-+		existed := recordCanceledFailureNonBlocking(key, turnSeq, false)
++		existed := recordCanceledFailureNonBlocking(key, callerOwner, turnSeq, false)
 +		return nil, existed, ErrUnavailable
 +	}
 +	drainCancelFailLocked()
@@ -29181,7 +29757,7 @@ index e69de29..ed6f909 100644
 +			reviewMu.Unlock()
 +			return nil, true, ErrUnavailable
 +		}
-+		if dt := pendingDiskTaintKeys[key]; dt != nil {
++		if dt := pendingDiskTaintKeys[taintKey]; dt != nil {
 +			if dt.uncertain {
 +				reviewMu.Unlock()
 +				return nil, true, ErrUnavailable
@@ -29201,6 +29777,22 @@ index e69de29..ed6f909 100644
 +			continue
 +		}
 +		break
++	}
++	if entry := reviewLedger[key]; entry != nil {
++		if (entry.owner != "" || entry.ownerTag == "") && !reviewOwnerMatches(entry.owner, callerOwner) {
++			reviewMu.Unlock()
++			return nil, false, ErrForbidden
++		}
++	}
++	if bind, sealedBound := sealedBindings[key]; sealedBound {
++		if bind.owner != "" && !reviewOwnerMatches(bind.owner, callerOwner) {
++			reviewMu.Unlock()
++			return nil, false, ErrForbidden
++		}
++	}
++	if st := pendingReviewLaunches[key]; st != nil && !reviewOwnerMatches(st.owner, callerOwner) {
++		reviewMu.Unlock()
++		return nil, false, ErrForbidden
 +	}
 +	pendingTainted := pendingReviewLaunches[key] != nil && pendingReviewLaunches[key].tainted.Load()
 +	var pendingFailedSeq uint64
@@ -29255,41 +29847,63 @@ index e69de29..ed6f909 100644
 +		return nil, false, nil
 +	}
 +	res, resErr := ReserveReviewContext(ctx, root, launch, turnSeq)
++	if errors.Is(resErr, ErrForbidden) {
++		return nil, false, ErrForbidden
++	}
 +	return res, true, resErr
 +}
 +
-+func taintExistingReviewLocked(key, root, launch string) {
++func taintExistingReviewLocked(key, root, launch, callerOwner string) error {
 +	if reclaimingKeys[key] {
-+		return
++		return nil
 +	}
-+	if _, sealedBound := sealedBindings[key]; sealedBound {
-+		return
++	if bind, sealedBound := sealedBindings[key]; sealedBound {
++		if bind.owner != "" && !reviewOwnerMatches(bind.owner, callerOwner) {
++			return ErrForbidden
++		}
++		return nil
++	}
++	if st := pendingReviewLaunches[key]; st != nil && !reviewOwnerMatches(st.owner, callerOwner) {
++		return ErrForbidden
++	}
++	entry := reviewLedger[key]
++	if entry != nil {
++		if entry.owner != "" || entry.ownerTag == "" {
++			if !reviewOwnerMatches(entry.owner, callerOwner) {
++				return ErrForbidden
++			}
++		} else {
++			// Disk-loaded entry with ownerTag only: verify owner_tag via disk taint worker.
++			entry = nil
++		}
 +	}
 +	if st := pendingReviewLaunches[key]; st != nil {
 +		st.tainted.Store(true)
 +	}
-+	if entry := reviewLedger[key]; entry != nil {
++	if entry != nil {
 +		if entry.sealedFlag || entry.sealDecision.Load() == sealDecisionCommitted {
-+			return
++			return nil
 +		}
 +		enqueueExistingReviewTurnFailureLocked(entry, 0, true)
-+		return
++		return nil
 +	}
-+	if _, queued := pendingDiskTaintKeys[key]; !queued {
++	taintKey := diskTaintKey(key, callerOwner)
++	if _, queued := pendingDiskTaintKeys[taintKey]; !queued {
 +		if len(pendingDiskTaintKeys) >= maxDiskTaintQueue {
 +			// Distinguish transient queue saturation on unverified launches from confirmed
 +			// unpersistable taints: mark only this root for bounded re-verification rather
 +			// than permanently latching process-wide taintWriteOverflow.
 +			diskTaintDroppedRoots[root] = struct{}{}
 +		} else {
-+			pendingDiskTaintKeys[key] = &pendingDiskTaint{done: make(chan struct{})}
-+			diskTaintQueue = append(diskTaintQueue, diskTaintJob{key: key, root: root, launch: launch})
++			pendingDiskTaintKeys[taintKey] = &pendingDiskTaint{done: make(chan struct{})}
++			diskTaintQueue = append(diskTaintQueue, diskTaintJob{taintKey: taintKey, key: key, root: root, launch: launch, owner: callerOwner})
 +			if diskTaintWorkers < maxFailurePersistWorkers {
 +				diskTaintWorkers++
 +				go runDiskTaintWorker()
 +			}
 +		}
 +	}
++	return nil
 +}
 +
 +// TaintExistingReview taints launch if it already exists in the pending pre-admission wave,
@@ -29305,24 +29919,32 @@ index e69de29..ed6f909 100644
 +// has a deadline or is already canceled and reviewMu is contended, it queues an ordered
 +// non-blocking taint op onto cancelSlotReleases (drained before any seal or subsequent admission
 +// under reviewMu) so timed-out request handlers can return and release slots on time.
++// Respects RequestOwnerFrom(ctx) so another principal can never taint an existing launch.
 +func TaintExistingReviewContext(ctx context.Context, root, launch string) {
++	_ = TaintExistingReviewOwnedContext(ctx, root, launch)
++}
++
++// TaintExistingReviewOwnedContext behaves like TaintExistingReviewContext and returns ErrForbidden
++// without mutating any state when launch is currently owned by a different caller principal.
++func TaintExistingReviewOwnedContext(ctx context.Context, root, launch string) error {
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok || !reviewLaunchPattern.MatchString(launch) {
-+		return
++		return nil
 +	}
 +	root = cleanRoot
++	callerOwner := RequestOwnerFrom(ctx)
 +	key := root + "\x00" + launch
 +	if reviewMu.TryLock() {
 +		drainCancelFailLocked()
-+		taintExistingReviewLocked(key, root, launch)
++		err := taintExistingReviewLocked(key, root, launch, callerOwner)
 +		reviewMu.Unlock()
-+		return
++		return err
 +	}
 +	// Under reviewMu contention, immediately flip any active pending state or ledger entry's
 +	// atomic sealDecision CAS via cancelFailMu before waiting on reviewMu so a non-expired ctx
 +	// can never be delayed past an in-flight SealReview commit.
-+	if taintActiveInMemoryNonBlocking(key) {
-+		return
++	if handled, err := taintActiveInMemoryNonBlocking(key, callerOwner); handled {
++		return err
 +	}
 +	acquired := false
 +	if ctx != nil {
@@ -29339,12 +29961,12 @@ index e69de29..ed6f909 100644
 +		acquired = true
 +	}
 +	if !acquired {
-+		enqueueCancelTaintExisting(key, root, launch)
-+		return
++		return enqueueCancelTaintExisting(key, root, launch, callerOwner)
 +	}
 +	drainCancelFailLocked()
-+	taintExistingReviewLocked(key, root, launch)
++	err := taintExistingReviewLocked(key, root, launch, callerOwner)
 +	reviewMu.Unlock()
++	return err
 +}
 +
 +// ReserveReview atomically checks that the launch is neither sealed nor sealing nor rejected by
@@ -29364,7 +29986,9 @@ index e69de29..ed6f909 100644
 +		return nil, ErrUnavailable
 +	}
 +	root = cleanRoot
++	callerOwner := RequestOwnerFrom(ctx)
 +	key := root + "\x00" + launch
++	taintKey := diskTaintKey(key, callerOwner)
 +	if !reviewMu.LockContext(ctx) {
 +		return nil, ErrUnavailable
 +	}
@@ -29374,7 +29998,7 @@ index e69de29..ed6f909 100644
 +			reviewMu.Unlock()
 +			return nil, ErrUnavailable
 +		}
-+		if dt := pendingDiskTaintKeys[key]; dt != nil {
++		if dt := pendingDiskTaintKeys[taintKey]; dt != nil {
 +			if dt.uncertain {
 +				reviewMu.Unlock()
 +				return nil, ErrUnavailable
@@ -29395,13 +30019,29 @@ index e69de29..ed6f909 100644
 +		}
 +		break
 +	}
++	if entry := reviewLedger[key]; entry != nil {
++		if (entry.owner != "" || entry.ownerTag == "") && !reviewOwnerMatches(entry.owner, callerOwner) {
++			reviewMu.Unlock()
++			return nil, ErrForbidden
++		}
++	}
++	if bind, sealedBound := sealedBindings[key]; sealedBound {
++		if bind.owner != "" && !reviewOwnerMatches(bind.owner, callerOwner) {
++			reviewMu.Unlock()
++			return nil, ErrForbidden
++		}
++	}
++	if st := pendingReviewLaunches[key]; st != nil && !reviewOwnerMatches(st.owner, callerOwner) {
++		reviewMu.Unlock()
++		return nil, ErrForbidden
++	}
 +	pendingTainted := pendingReviewLaunches[key] != nil && pendingReviewLaunches[key].tainted.Load()
 +	_, sealedBound := sealedBindings[key]
 +	_, inLedger := reviewLedger[key]
 +	_, rootDropped := diskTaintDroppedRoots[root]
 +	rootDropDrained := len(pendingDiskTaintKeys) == 0 && diskTaintWorkers == 0
 +	if !sealedBound && pendingTainted {
-+		taintExistingReviewLocked(key, root, launch)
++		_ = taintExistingReviewLocked(key, root, launch, callerOwner)
 +		reviewMu.Unlock()
 +		return nil, ErrUnavailable
 +	}
@@ -29475,7 +30115,8 @@ index e69de29..ed6f909 100644
 +			if lockErr != nil {
 +				lerr = ErrUnavailable
 +			} else {
-+				ent, lerr = getOrCreateReviewEntryContextWithBudget(context.Background(), root, launch, "", time.Now(), true, true, false, &localBudget, &localSwept)
++				loadCtx := WithRequestOwner(context.Background(), callerOwner)
++				ent, lerr = getOrCreateReviewEntryContextWithBudget(loadCtx, root, launch, "", time.Now(), true, true, false, &localBudget, &localSwept)
 +			}
 +			stateMu.Lock()
 +			left := callerLeft
@@ -29516,6 +30157,9 @@ index e69de29..ed6f909 100644
 +		entry, err = getOrCreateReviewEntryContextWithBudget(ctx, root, launch, "", time.Now(), true, true, false, &remInspect, &sweptStaging)
 +	}
 +	if err != nil {
++		if errors.Is(err, ErrForbidden) {
++			return nil, ErrForbidden
++		}
 +		return nil, ErrUnavailable
 +	}
 +	if !reviewMu.LockContext(ctx) {
@@ -29661,6 +30305,10 @@ index e69de29..ed6f909 100644
 +// and taint persistence also fails on disk, taintWriteOverflow latches fail-closed for new sessions and seals.
 +// Callers must invoke this only after request authentication.
 +func TaintReview(root, launch string) {
++	taintReviewForOwner(root, launch, "")
++}
++
++func taintReviewForOwner(root, launch, owner string) {
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok || !reviewLaunchPattern.MatchString(launch) {
 +		return
@@ -29669,8 +30317,9 @@ index e69de29..ed6f909 100644
 +	now := time.Now()
 +	remInspect := maxReclaimInspectPerCall
 +	sweptStaging := false
-+	entry, err := getOrCreateReviewEntryContextWithBudget(context.Background(), root, launch, "", now, true, true, true, &remInspect, &sweptStaging)
-+	if errors.Is(err, errReviewSealed) {
++	ctx := WithRequestOwner(context.Background(), owner)
++	entry, err := getOrCreateReviewEntryContextWithBudget(ctx, root, launch, "", now, true, true, true, &remInspect, &sweptStaging)
++	if errors.Is(err, errReviewSealed) || errors.Is(err, ErrForbidden) {
 +		return
 +	}
 +	if err == nil && entry != nil {
@@ -29689,7 +30338,10 @@ index e69de29..ed6f909 100644
 +	}
 +	defer rootLease.Close()
 +	dir := filepath.Join(root, launch)
-+	diskEntry, onDisk, loadErr := loadReviewEntryFromRootWithBudget(rootLease.dir, dir, launch, "", now, &remInspect)
++	diskEntry, onDisk, loadErr := loadReviewEntryFromRootWithBudget(rootLease.dir, dir, launch, "", owner, now, &remInspect)
++	if errors.Is(loadErr, ErrForbidden) {
++		return
++	}
 +	if loadErr != nil {
 +		reviewMu.Lock()
 +		taintWriteOverflow = true
@@ -29710,6 +30362,7 @@ index e69de29..ed6f909 100644
 +	temp := &reviewEntry{
 +		directory: dir,
 +		launch:    launch,
++		owner:     owner,
 +		started:   now.UnixNano(),
 +		tainted:   true,
 +	}
@@ -30086,6 +30739,9 @@ index e69de29..ed6f909 100644
 +	if existing.receiptSHA != candidate.receiptSHA {
 +		return false
 +	}
++	if !reviewOwnerMatches(existing.owner, candidate.owner) {
++		return false
++	}
 +	if existing.hasDirID {
 +		if !candidate.hasDirID || existing.dirDev != candidate.dirDev || existing.dirIno != candidate.dirIno {
 +			return false
@@ -30220,11 +30876,30 @@ index e69de29..ed6f909 100644
 +// and (2) syncSealAncestorsForSubRootWithBudget(rootLease.dir, launch).
 +const sealVerifyTailReserve = 2
 +
-+func verifySealedDiskReceiptInRoot(rootLease *lockedRootLease, dir, root, launch, session, expectedSHA string, expectDirDev, expectDirIno uint64, checkDirID bool, wantPinFD bool, now time.Time) (SealStatus, string, uint64, uint64, bool, *os.File, int64) {
-+	return verifySealedDiskReceiptInRootWithBudget(rootLease, dir, root, launch, session, expectedSHA, expectDirDev, expectDirIno, checkDirID, wantPinFD, now, nil)
++// verifyCommittedSealedFilesInSubRoot re-opens and verifies both committed files
++// (receipt.json and seal.sha256) through the pinned launch subRoot (ownership, 0600 mode,
++// no extended ACL, exact expectedDigest) AFTER directory fsyncs complete. Shared by first seal,
++// repeat seal, and cold-restart seal confirmation.
++func verifyCommittedSealedFilesInSubRoot(subRoot *os.Root, expectedDigest string) bool {
++	if subRoot == nil || !isSHA256Hex(expectedDigest) {
++		return false
++	}
++	recRaw, _, _, _, okRec, transRec := readPrivateRegularFileInSubdirWithLstatStatus(subRoot, "receipt.json", maxReviewReceiptBytes, false, nil)
++	if transRec || !okRec || sha256Hex(string(recRaw)) != expectedDigest {
++		return false
++	}
++	diskSealSHA, _, _, _, okSeal, transSeal := readVerifiedSealDigestWithIdentityFromRootStatus(subRoot)
++	if transSeal || !okSeal || diskSealSHA != expectedDigest {
++		return false
++	}
++	return true
 +}
 +
-+func verifySealedDiskReceiptInRootWithBudget(rootLease *lockedRootLease, dir, root, launch, session, expectedSHA string, expectDirDev, expectDirIno uint64, checkDirID bool, wantPinFD bool, now time.Time, inspectBudget *int) (SealStatus, string, uint64, uint64, bool, *os.File, int64) {
++func verifySealedDiskReceiptInRoot(rootLease *lockedRootLease, dir, root, launch, session, expectedSHA string, expectDirDev, expectDirIno uint64, checkDirID bool, wantPinFD bool, now time.Time) (SealStatus, string, uint64, uint64, bool, *os.File, int64) {
++	return verifySealedDiskReceiptInRootWithBudget(rootLease, dir, root, launch, session, "", expectedSHA, expectDirDev, expectDirIno, checkDirID, wantPinFD, now, nil)
++}
++
++func verifySealedDiskReceiptInRootWithBudget(rootLease *lockedRootLease, dir, root, launch, session, callerOwner, expectedSHA string, expectDirDev, expectDirIno uint64, checkDirID bool, wantPinFD bool, now time.Time, inspectBudget *int) (SealStatus, string, uint64, uint64, bool, *os.File, int64) {
 +	if rootLease == nil || rootLease.dir == nil || rootLease.lock == nil {
 +		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
@@ -30245,6 +30920,12 @@ index e69de29..ed6f909 100644
 +	defer subRoot.Close()
 +	subDev, subIno, hasSubID := statDevIno(subFI)
 +	if checkDirID && (!hasSubID || subDev != expectDirDev || subIno != expectDirIno) {
++		return SealUnavailable, "", 0, 0, false, nil, 0
++	}
++	if _, ownerErr := checkSubRootOwnerAccess(rootHandle, subRoot, launch, callerOwner); ownerErr != nil {
++		if errors.Is(ownerErr, ErrForbidden) {
++			return SealForbidden, "", 0, 0, false, nil, 0
++		}
 +		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	diskEntry, onDisk, err := loadReviewEntryFromSubRoot(subRoot, subFI.ModTime(), dir, launch, session, now)
@@ -30278,6 +30959,15 @@ index e69de29..ed6f909 100644
 +	// Always confirm launch, root, and pinned root-parent fsyncs plus active root/launch inode binding
 +	// before returning SealOK (never skip fsync via in-memory flags on repeat SealReview calls).
 +	if syncSealAncestorsForSubRootWithBudget(rootLease, subRoot, launch, dir, root, subDev, subIno, hasSubID, inspectBudget) != nil {
++		return SealUnavailable, "", 0, 0, false, nil, 0
++	}
++	// Astra R238 P1: Re-verify sealed directory shape AND re-open/verify committed receipt.json +
++	// seal.sha256 AFTER directory fsyncs complete (matching first seal), so post-sync removal,
++	// drift, or extended ACL attachment NEVER returns SealOK with a stale digest.
++	if okDirPost, _ := verifyReviewDirAllowedEntriesStatus(subRoot, launch, diskEntry.started, true); !okDirPost {
++		return SealUnavailable, "", 0, 0, false, nil, 0
++	}
++	if !verifyCommittedSealedFilesInSubRoot(subRoot, savedDigest) {
 +		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	// Never confirm SealOK while wall clock is behind finished_ns or sealed_at_ns (clock rollback),
@@ -30893,6 +31583,7 @@ index e69de29..ed6f909 100644
 +		}
 +	}()
 +	root = cleanRoot
++	callerOwner := RequestOwnerFrom(ctx)
 +	key := root + "\x00" + launch
 +	if !reviewMu.LockContext(ctx) {
 +		return SealUnavailable, ""
@@ -30903,6 +31594,10 @@ index e69de29..ed6f909 100644
 +		return SealUnavailable, ""
 +	}
 +	if existingFlight := activeSealFlights[key]; existingFlight != nil {
++		if !reviewOwnerMatches(existingFlight.owner, callerOwner) {
++			reviewMu.Unlock()
++			return SealForbidden, ""
++		}
 +		if existingFlight.session != session {
 +			reviewMu.Unlock()
 +			return SealInFlight, ""
@@ -30921,17 +31616,34 @@ index e69de29..ed6f909 100644
 +			return SealUnavailable, ""
 +		}
 +	}
-+	if st := pendingReviewLaunches[key]; st != nil && st.count > 0 {
-+		reviewMu.Unlock()
-+		return SealInFlight, ""
++	if st := pendingReviewLaunches[key]; st != nil {
++		if !reviewOwnerMatches(st.owner, callerOwner) {
++			reviewMu.Unlock()
++			return SealForbidden, ""
++		}
++		if st.count > 0 {
++			reviewMu.Unlock()
++			return SealInFlight, ""
++		}
 +	}
-+	if ent := reviewLedger[key]; ent != nil && !ent.sealedFlag && (ent.sealing || ent.inFlight > 0) {
++	if ent := reviewLedger[key]; ent != nil {
++		if (ent.owner != "" || ent.ownerTag == "") && !reviewOwnerMatches(ent.owner, callerOwner) {
++			reviewMu.Unlock()
++			return SealForbidden, ""
++		}
++		if !ent.sealedFlag && (ent.sealing || ent.inFlight > 0) {
++			reviewMu.Unlock()
++			return SealInFlight, ""
++		}
++	}
++	if bind, hasBind := sealedBindings[key]; hasBind && bind.owner != "" && !reviewOwnerMatches(bind.owner, callerOwner) {
 +		reviewMu.Unlock()
-+		return SealInFlight, ""
++		return SealForbidden, ""
 +	}
 +	flight := &sealFlight{
 +		done:    make(chan struct{}),
 +		session: session,
++		owner:   callerOwner,
 +	}
 +	activeSealFlights[key] = flight
 +	activeSealingKeys[key]++
@@ -30965,7 +31677,7 @@ index e69de29..ed6f909 100644
 +			}
 +			close(flight.done)
 +		}()
-+		finalStatus, finalDigest = sealReviewWithDigestCore(root, key, launch, session, &finalMinValidNowNS)
++		finalStatus, finalDigest = sealReviewWithDigestCore(root, key, launch, session, callerOwner, &finalMinValidNowNS)
 +	}()
 +
 +	select {
@@ -30982,7 +31694,8 @@ index e69de29..ed6f909 100644
 +	}
 +}
 +
-+func sealReviewWithDigestCore(root, key, launch, session string, minValidNowOut *int64) (SealStatus, string) {
++func sealReviewWithDigestCore(root, key, launch, session, callerOwner string, minValidNowOut *int64) (SealStatus, string) {
++	taintKey := diskTaintKey(key, callerOwner)
 +	confirmOK := func(digest string, minValidNowNS int64) (SealStatus, string) {
 +		st, dig := confirmSealOKTime(digest, minValidNowNS)
 +		if st == SealOK && minValidNowOut != nil {
@@ -31004,16 +31717,32 @@ index e69de29..ed6f909 100644
 +			reviewMu.Unlock()
 +			return SealUnavailable, true
 +		}
-+		if st := pendingReviewLaunches[key]; st != nil && st.count > 0 {
-+			reviewMu.Unlock()
-+			return SealInFlight, true
++		if st := pendingReviewLaunches[key]; st != nil {
++			if !reviewOwnerMatches(st.owner, callerOwner) {
++				reviewMu.Unlock()
++				return SealForbidden, true
++			}
++			if st.count > 0 {
++				reviewMu.Unlock()
++				return SealInFlight, true
++			}
 +		}
 +		ent := reviewLedger[key]
-+		if ent != nil && !ent.sealedFlag && (ent.sealing || ent.inFlight > 0) {
-+			reviewMu.Unlock()
-+			return SealInFlight, true
++		if ent != nil {
++			if (ent.owner != "" || ent.ownerTag == "") && !reviewOwnerMatches(ent.owner, callerOwner) {
++				reviewMu.Unlock()
++				return SealForbidden, true
++			}
++			if !ent.sealedFlag && (ent.sealing || ent.inFlight > 0) {
++				reviewMu.Unlock()
++				return SealInFlight, true
++			}
 +		}
-+		_, hasBind := sealedBindings[key]
++		bind, hasBind := sealedBindings[key]
++		if hasBind && bind.owner != "" && !reviewOwnerMatches(bind.owner, callerOwner) {
++			reviewMu.Unlock()
++			return SealForbidden, true
++		}
 +		reviewMu.Unlock()
 +		if ent != nil {
 +			ent.mu.Lock()
@@ -31059,18 +31788,32 @@ index e69de29..ed6f909 100644
 +		reviewMu.Unlock()
 +		return SealUnavailable, ""
 +	}
-+	if st := pendingReviewLaunches[key]; st != nil && st.count > 0 {
-+		reviewMu.Unlock()
-+		return SealInFlight, ""
++	if st := pendingReviewLaunches[key]; st != nil {
++		if !reviewOwnerMatches(st.owner, callerOwner) {
++			reviewMu.Unlock()
++			return SealForbidden, ""
++		}
++		if st.count > 0 {
++			reviewMu.Unlock()
++			return SealInFlight, ""
++		}
 +	}
 +	overflowed := taintWriteOverflow
 +	entry := reviewLedger[key]
 +	if entry != nil {
++		if (entry.owner != "" || entry.ownerTag == "") && !reviewOwnerMatches(entry.owner, callerOwner) {
++			reviewMu.Unlock()
++			return SealForbidden, ""
++		}
 +		if entry.sealedFlag {
 +			var wantPinFD bool
 +			var preBind sealedDirBinding
 +			var hasPreBind bool
 +			if existing, hasBind := sealedBindings[key]; hasBind {
++				if existing.owner != "" && !reviewOwnerMatches(existing.owner, callerOwner) {
++					reviewMu.Unlock()
++					return SealForbidden, ""
++				}
 +				preBind = existing
 +				hasPreBind = true
 +				wantPinFD = existing.dirFD == nil
@@ -31126,7 +31869,7 @@ index e69de29..ed6f909 100644
 +				entry.mu.Unlock()
 +				return SealUnavailable, ""
 +			}
-+			st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRootWithBudget(rootLease, entry.directory, root, launch, session, entry.sealedReceiptSHA, entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID, wantPinFD, now, &remInspect)
++			st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRootWithBudget(rootLease, entry.directory, root, launch, session, callerOwner, entry.sealedReceiptSHA, entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID, wantPinFD, now, &remInspect)
 +			if st != SealOK {
 +				closeBudgetedPinnedDirFD(pinFD)
 +				entry.mu.Unlock()
@@ -31167,6 +31910,7 @@ index e69de29..ed6f909 100644
 +				dirIno:     subIno,
 +				hasDirID:   hasSubID,
 +				dirFD:      pinFD,
++				owner:      callerOwner,
 +				receiptSHA: digest,
 +				recordedAt: now,
 +			}, now, reservedSlot, preBind.dirFD)
@@ -31184,7 +31928,7 @@ index e69de29..ed6f909 100644
 +			reviewMu.Unlock()
 +			return SealInFlight, ""
 +		}
-+		if _, diskTainted := pendingDiskTaintKeys[key]; diskTainted {
++		if _, diskTainted := pendingDiskTaintKeys[taintKey]; diskTainted {
 +			enqueueExistingReviewTurnFailureLocked(entry, 0, true)
 +			reviewMu.Unlock()
 +			return SealRejected, ""
@@ -31259,7 +32003,7 @@ index e69de29..ed6f909 100644
 +				finishSeal(true)
 +				return SealUnavailable, ""
 +			}
-+			st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRootWithBudget(rootLease, entry.directory, root, launch, session, expectedSHA, entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID, entry.boundDirFD == nil, now, &remInspect)
++			st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRootWithBudget(rootLease, entry.directory, root, launch, session, callerOwner, expectedSHA, entry.sealedDirDev, entry.sealedDirIno, entry.hasSealedDirID, entry.boundDirFD == nil, now, &remInspect)
 +			if st != SealOK {
 +				closeBudgetedPinnedDirFD(pinFD)
 +				entry.mu.Unlock()
@@ -31298,6 +32042,7 @@ index e69de29..ed6f909 100644
 +				dirIno:     subIno,
 +				hasDirID:   hasSubID,
 +				dirFD:      pinFD,
++				owner:      callerOwner,
 +				receiptSHA: digest,
 +				recordedAt: now,
 +			}, now, reservedSlot, existingFD)
@@ -31461,6 +32206,7 @@ index e69de29..ed6f909 100644
 +					dirIno:     sDirIno,
 +					hasDirID:   sHasID,
 +					dirFD:      pinFD,
++					owner:      callerOwner,
 +					receiptSHA: digest,
 +					recordedAt: now,
 +				}, now, reservedSlot, existingBind.dirFD)
@@ -31516,6 +32262,7 @@ index e69de29..ed6f909 100644
 +			dirIno:     sDirIno,
 +			hasDirID:   sHasID,
 +			dirFD:      pinFD,
++			owner:      callerOwner,
 +			receiptSHA: digest,
 +			recordedAt: now,
 +		}, now, reservedSlot, existingBind.dirFD)
@@ -31531,6 +32278,10 @@ index e69de29..ed6f909 100644
 +	}
 +	binding, hasBinding := sealedBindings[key]
 +	if hasBinding {
++		if binding.owner != "" && !reviewOwnerMatches(binding.owner, callerOwner) {
++			reviewMu.Unlock()
++			return SealForbidden, ""
++		}
 +		reviewMu.Unlock()
 +		if binding.dirFD != nil && !verifyPinnedDirFDAlive(binding.dirFD, binding.dirDev, binding.dirIno) {
 +			return SealUnavailable, ""
@@ -31545,7 +32296,7 @@ index e69de29..ed6f909 100644
 +				reclaimExpiredReviewBindingsForSealWithBudget(rootLease, root, launch, false, true, subBudget)
 +			})
 +		}
-+		st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRootWithBudget(rootLease, dir, root, launch, session, binding.receiptSHA, binding.dirDev, binding.dirIno, binding.hasDirID, binding.dirFD == nil, now, &remInspect)
++		st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRootWithBudget(rootLease, dir, root, launch, session, callerOwner, binding.receiptSHA, binding.dirDev, binding.dirIno, binding.hasDirID, binding.dirFD == nil, now, &remInspect)
 +		if st != SealOK {
 +			closeBudgetedPinnedDirFD(pinFD)
 +			return st, ""
@@ -31568,6 +32319,7 @@ index e69de29..ed6f909 100644
 +			dirIno:     subIno,
 +			hasDirID:   hasSubID,
 +			dirFD:      pinFD,
++			owner:      callerOwner,
 +			receiptSHA: digest,
 +			recordedAt: now,
 +		}, now, false, binding.dirFD)
@@ -31610,7 +32362,7 @@ index e69de29..ed6f909 100644
 +	}
 +
 +	dir := filepath.Join(root, launch)
-+	st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRootWithBudget(rootLease, dir, root, launch, session, "", 0, 0, false, true, now, &remInspect)
++	st, digest, subDev, subIno, hasSubID, pinFD, minValidNowNS := verifySealedDiskReceiptInRootWithBudget(rootLease, dir, root, launch, session, callerOwner, "", 0, 0, false, true, now, &remInspect)
 +	if st == SealOK {
 +		reviewMu.Lock()
 +		if reviewLedger[key] != nil {
@@ -31647,6 +32399,7 @@ index e69de29..ed6f909 100644
 +			dirIno:     subIno,
 +			hasDirID:   hasSubID,
 +			dirFD:      pinFD,
++			owner:      callerOwner,
 +			receiptSHA: digest,
 +			recordedAt: now,
 +		}, now, reservedSlot, existingBind.dirFD)
@@ -31671,6 +32424,10 @@ index e69de29..ed6f909 100644
 +	}
 +	if res == nil || res.entry == nil {
 +		return ctx, nil, ErrUnavailable
++	}
++	if (res.entry.owner != "" || res.entry.ownerTag == "") && !reviewOwnerMatches(res.entry.owner, RequestOwnerFrom(ctx)) {
++		res.Release()
++		return ctx, nil, ErrForbidden
 +	}
 +	if !reviewSessionPattern.MatchString(session) || (requestedModel != "gpt-6.2-sol" && requestedModel != "gpt-6.2-astra") {
 +		res.TaintContext(ctx)
@@ -31783,6 +32540,9 @@ index e69de29..ed6f909 100644
 +	}
 +	res, err := ReserveReviewContext(ctx, root, launch, 0)
 +	if err != nil {
++		if errors.Is(err, ErrForbidden) {
++			return ctx, nil, ErrForbidden
++		}
 +		return ctx, nil, ErrUnavailable
 +	}
 +	return BeginReviewReserved(ctx, res, session, requestedModel)
@@ -33630,9 +34390,27 @@ index e69de29..ed6f909 100644
 +}
 +
 +type reviewReservationMarker struct {
-+	Schema  string `json:"schema"`
-+	Launch  string `json:"launch"`
-+	Started int64  `json:"started_ns"`
++	Schema   string `json:"schema"`
++	Launch   string `json:"launch"`
++	Started  int64  `json:"started_ns"`
++	OwnerTag string `json:"owner_tag,omitempty"`
++}
++
++func decodeReviewReservationMarker(raw []byte) (reviewReservationMarker, bool) {
++	var marker reviewReservationMarker
++	if decodeExactReceiptJSON(raw, reviewMarkerWithOwnerJSONKeys, &marker) == nil {
++		if marker.Schema == ReviewSchema && ValidReviewLaunch(marker.Launch) && marker.Started > 0 && isSHA256Hex(marker.OwnerTag) {
++			return marker, true
++		}
++		return reviewReservationMarker{}, false
++	}
++	marker = reviewReservationMarker{}
++	if decodeExactReceiptJSON(raw, reviewMarkerJSONKeys, &marker) == nil {
++		if marker.Schema == ReviewSchema && ValidReviewLaunch(marker.Launch) && marker.Started > 0 && marker.OwnerTag == "" {
++			return marker, true
++		}
++	}
++	return reviewReservationMarker{}, false
 +}
 +
 +const stagingKeySchema = "cliproxy-staging-key-v1"
@@ -34816,8 +35594,7 @@ index e69de29..ed6f909 100644
 +		return verifiedLeafChild{}, false
 +	}
 +	if strings.HasPrefix(name, "pending-marker-") {
-+		var rm reviewReservationMarker
-+		if decodeExactReceiptJSON(raw, reviewMarkerJSONKeys, &rm) == nil && rm.Schema == ReviewSchema && ValidReviewLaunch(rm.Launch) && rm.Started > 0 {
++		if _, okRM := decodeReviewReservationMarker(raw); okRM {
 +			return verifiedLeafChild{name: name, dev: dev, ino: ino, hasID: hasID, sha256: sha256Hex(string(raw))}, true
 +		}
 +		var pm preflightReservationMarker
@@ -34859,8 +35636,7 @@ index e69de29..ed6f909 100644
 +	if !ok {
 +		return verifiedLeafChild{}, "", 0, false
 +	}
-+	var rm reviewReservationMarker
-+	if decodeExactReceiptJSON(raw, reviewMarkerJSONKeys, &rm) == nil && rm.Schema == ReviewSchema && ValidReviewLaunch(rm.Launch) && rm.Started > 0 {
++	if rm, okRM := decodeReviewReservationMarker(raw); okRM {
 +		return verifiedLeafChild{name: "producer.json", dev: dev, ino: ino, hasID: hasID, sha256: sha256Hex(string(raw))}, rm.Launch, rm.Started, true
 +	}
 +	var pm preflightReservationMarker
@@ -34962,9 +35738,7 @@ index e69de29..ed6f909 100644
 +		sm.Schema == stageSealMarkerSchema && ValidReviewLaunch(sm.Launch) && sm.Started > 0 && isSHA256Hex(sm.SealSHA256) {
 +		return verifiedLeafChild{name: "producer.json", dev: dev, ino: ino, hasID: hasID, sha256: sha256Hex(string(raw))}, sm.Launch, sm.Started, sm.SealSHA256, true
 +	}
-+	var rm reviewReservationMarker
-+	if decodeExactReceiptJSON(raw, reviewMarkerJSONKeys, &rm) == nil &&
-+		rm.Schema == ReviewSchema && ValidReviewLaunch(rm.Launch) && rm.Started > 0 {
++	if rm, okRM := decodeReviewReservationMarker(raw); okRM {
 +		return verifiedLeafChild{name: "producer.json", dev: dev, ino: ino, hasID: hasID, sha256: sha256Hex(string(raw))}, rm.Launch, rm.Started, "", true
 +	}
 +	return verifiedLeafChild{}, "", 0, "", false
@@ -36650,8 +37424,8 @@ index e69de29..ed6f909 100644
 +				return nil, 0, 0, time.Time{}, nil, false
 +			}
 +			if reviewBucket {
-+				var marker reviewReservationMarker
-+				if decodeExactReceiptJSON(raw, reviewMarkerJSONKeys, &marker) != nil || marker.Schema != ReviewSchema || marker.Launch != name || marker.Started <= 0 {
++				marker, okMarker := decodeReviewReservationMarker(raw)
++				if !okMarker || marker.Launch != name {
 +					_ = subRoot.Close()
 +					return nil, 0, 0, time.Time{}, nil, false
 +				}
@@ -37758,14 +38532,22 @@ index e69de29..ed6f909 100644
 +}
 +
 +func marshalReservationMarker(name string, started int64) ([]byte, error) {
++	return marshalReservationMarkerWithOwner(name, started, "")
++}
++
++func marshalReservationMarkerWithOwner(name string, started int64, ownerTag string) ([]byte, error) {
 +	if started <= 0 {
 +		started = time.Now().UnixNano()
 +	}
 +	if ValidReviewLaunch(name) {
++		if ownerTag != "" && !isSHA256Hex(ownerTag) {
++			return nil, ErrUnavailable
++		}
 +		return json.Marshal(reviewReservationMarker{
-+			Schema:  ReviewSchema,
-+			Launch:  name,
-+			Started: started,
++			Schema:   ReviewSchema,
++			Launch:   name,
++			Started:  started,
++			OwnerTag: ownerTag,
 +		})
 +	}
 +	if ValidPreflightSession(name) {
@@ -37811,11 +38593,11 @@ index e69de29..ed6f909 100644
 +}
 +
 +func reserveStagedSubdirWithMarkerWithHeld(rootHandle *os.Root, root, name string, allowExisting bool, started int64, inspectBudget *int, stagingAlreadySwept bool, held *heldReviewLock, extraTailReserve int) (*os.Root, os.FileInfo, bool, uint64, uint64, bool, string, error) {
-+	if rootHandle == nil || !isSingleBaseName(name) {
-+		return nil, nil, false, 0, 0, false, "", ErrUnavailable
-+	}
-+	markerData, err := marshalReservationMarker(name, started)
-+	if err != nil {
++	return reserveStagedSubdirWithMarkerOwnedWithHeld(rootHandle, root, name, allowExisting, started, "", inspectBudget, stagingAlreadySwept, held, extraTailReserve)
++}
++
++func reserveStagedSubdirWithMarkerOwnedWithHeld(rootHandle *os.Root, root, name string, allowExisting bool, started int64, owner string, inspectBudget *int, stagingAlreadySwept bool, held *heldReviewLock, extraTailReserve int) (*os.Root, os.FileInfo, bool, uint64, uint64, bool, string, error) {
++	if rootHandle == nil || !isSingleBaseName(name) || (!ValidReviewLaunch(name) && !ValidPreflightSession(name)) {
 +		return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +	}
 +	if inspectBudget == nil {
@@ -38022,6 +38804,25 @@ index e69de29..ed6f909 100644
 +	}
 +	subFI, statSubErr := stageSubFD.Stat()
 +	if statSubErr != nil {
++		_ = stageSubFD.Close()
++		_ = stageSubRoot.Close()
++		_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
++		return nil, nil, false, 0, 0, false, "", ErrUnavailable
++	}
++
++	ownerTag := ""
++	if reviewBucket && owner != "" {
++		stagingKey, okKey := readStagingKey(rootHandle)
++		if !okKey {
++			_ = stageSubFD.Close()
++			_ = stageSubRoot.Close()
++			_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
++			return nil, nil, false, 0, 0, false, "", ErrUnavailable
++		}
++		ownerTag = computeReviewOwnerTag(stagingKey, owner)
++	}
++	markerData, err := marshalReservationMarkerWithOwner(name, started, ownerTag)
++	if err != nil {
 +		_ = stageSubFD.Close()
 +		_ = stageSubRoot.Close()
 +		_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
@@ -38296,7 +39097,7 @@ index e69de29..ed6f909 100644
 +					if lerr != nil {
 +						rerr = lerr
 +					} else {
-+						subRoot, _, _, _, _, _, _, err := reserveStagedSubdirWithMarkerWithHeld(rootLease.dir, rootDir, entry.launch, true, entry.started, &remInspect, rootLease.sweptStaging, held, 0)
++						subRoot, _, _, _, _, _, _, err := reserveStagedSubdirWithMarkerOwnedWithHeld(rootLease.dir, rootDir, entry.launch, true, entry.started, entry.owner, &remInspect, rootLease.sweptStaging, held, 0)
 +						rootLease.Close()
 +						if err != nil {
 +							rerr = err
@@ -38329,7 +39130,7 @@ index e69de29..ed6f909 100644
 +					c.mu.Unlock()
 +					return ctx, nil, ErrUnavailable
 +				}
-+				subRoot, _, _, _, _, _, _, rerr := reserveStagedSubdirWithMarkerWithHeld(rootLease.dir, rootDir, entry.launch, true, entry.started, &remInspect, rootLease.sweptStaging, held, 0)
++				subRoot, _, _, _, _, _, _, rerr := reserveStagedSubdirWithMarkerOwnedWithHeld(rootLease.dir, rootDir, entry.launch, true, entry.started, entry.owner, &remInspect, rootLease.sweptStaging, held, 0)
 +				rootLease.Close()
 +				if rerr != nil {
 +					unlockEntry()
@@ -39619,30 +40420,65 @@ index e69de29..ed6f909 100644
 +	return diskReceiptSafeToWrite
 +}
 +
++func readVerifiedProducerMarkerFullInSubdirStatus(subRoot *os.Root, launch string) (reviewReservationMarker, bool, bool) {
++	if subRoot == nil || !ValidReviewLaunch(launch) {
++		return reviewReservationMarker{}, false, false
++	}
++	raw, _, _, _, ok, trans := readPrivateRegularFileInSubdirWithLstatStatus(subRoot, "producer.json", 4096, false, nil)
++	if trans {
++		return reviewReservationMarker{}, false, true
++	}
++	if !ok {
++		return reviewReservationMarker{}, false, false
++	}
++	marker, okMarker := decodeReviewReservationMarker(raw)
++	if !okMarker || marker.Launch != launch {
++		return reviewReservationMarker{}, false, false
++	}
++	return marker, true, false
++}
++
 +func readVerifiedProducerMarkerInSubdir(subRoot *os.Root, launch string) (int64, bool) {
 +	started, ok, _ := readVerifiedProducerMarkerInSubdirStatus(subRoot, launch)
 +	return started, ok
 +}
 +
 +func readVerifiedProducerMarkerInSubdirStatus(subRoot *os.Root, launch string) (int64, bool, bool) {
-+	if subRoot == nil || !ValidReviewLaunch(launch) {
-+		return 0, false, false
-+	}
-+	raw, _, _, _, ok, trans := readPrivateRegularFileInSubdirWithLstatStatus(subRoot, "producer.json", 4096, false, nil)
-+	if trans {
-+		return 0, false, true
-+	}
++	marker, ok, trans := readVerifiedProducerMarkerFullInSubdirStatus(subRoot, launch)
 +	if !ok {
-+		return 0, false, false
-+	}
-+	var marker reviewReservationMarker
-+	if decodeExactReceiptJSON(raw, reviewMarkerJSONKeys, &marker) != nil ||
-+		marker.Schema != ReviewSchema ||
-+		marker.Launch != launch ||
-+		marker.Started <= 0 {
-+		return 0, false, false
++		return 0, false, trans
 +	}
 +	return marker.Started, true, false
++}
++
++// checkSubRootOwnerAccess verifies whether callerOwner is permitted to access an existing
++// review launch subdir on disk by checking producer.json's owner_tag against rootHandle's .staging-key.
++func checkSubRootOwnerAccess(rootHandle, subRoot *os.Root, launch, callerOwner string) (string, error) {
++	marker, ok, trans := readVerifiedProducerMarkerFullInSubdirStatus(subRoot, launch)
++	if trans {
++		return "", ErrUnavailable
++	}
++	if !ok {
++		return "", nil
++	}
++	if marker.OwnerTag == "" && callerOwner == "" {
++		return "", nil
++	}
++	if marker.OwnerTag == "" || callerOwner == "" {
++		return marker.OwnerTag, ErrForbidden
++	}
++	stagingKey, _, _, keyErr := readStagingKeyWithIdentityErr(rootHandle)
++	if keyErr != nil {
++		return "", ErrUnavailable
++	}
++	matched, unavail := reviewOwnerTagMatches(stagingKey, marker.OwnerTag, callerOwner)
++	if unavail {
++		return "", ErrUnavailable
++	}
++	if !matched {
++		return marker.OwnerTag, ErrForbidden
++	}
++	return marker.OwnerTag, nil
 +}
 +
 +func verifyProducerMarkerInSubdir(subRoot *os.Root, launch string) bool {
@@ -39799,7 +40635,7 @@ index e69de29..ed6f909 100644
 +		if e.sealed {
 +			persistTailReserve = 5
 +		}
-+		sub, subFI, created, _, _, _, _, rerr := reserveStagedSubdirWithMarkerWithHeld(rootHandle, root, e.launch, true, e.started, inspectBudget, stagingAlreadySwept, heldSnapshot(), persistTailReserve)
++		sub, subFI, created, _, _, _, _, rerr := reserveStagedSubdirWithMarkerOwnedWithHeld(rootHandle, root, e.launch, true, e.started, e.owner, inspectBudget, stagingAlreadySwept, heldSnapshot(), persistTailReserve)
 +		if rerr != nil {
 +			return fail(false, rerr)
 +		}
@@ -40348,18 +41184,10 @@ index e69de29..ed6f909 100644
 +				e.boundDirFD = nil
 +				return false, ErrUnavailable
 +			}
-+			// Sol R237 P1: Re-open and verify both committed files (receipt.json + seal.sha256)
-+			// through the pinned launchRoot (ownership, 0600 mode, no extended ACL, exact sealed
-+			// digest) BEFORE returning SealOK + receipt_sha256. On any post-rename mismatch,
-+			// missing file, mode/ACL drift, or transient read error, return (true, ErrUnavailable)
-+			// so SealReviewWithDigest never returns 200 sealed with a digest while preserving the
-+			// irreversible committed seal boundary (repeat seals re-verify disk state).
-+			recRaw, _, _, _, okRec, transRec := readPrivateRegularFileInSubdirWithLstatStatus(launchRoot, "receipt.json", maxReviewReceiptBytes, false, nil)
-+			if transRec || !okRec || sha256Hex(string(recRaw)) != sealedDigest {
-+				return true, ErrUnavailable
-+			}
-+			diskSealSHA, _, _, _, okSeal, transSeal := readVerifiedSealDigestWithIdentityFromRootStatus(launchRoot)
-+			if transSeal || !okSeal || diskSealSHA != sealedDigest {
++			// Sol R237 P1 + Astra R238 P1: Re-open and verify both committed files (receipt.json +
++			// seal.sha256) through the pinned launchRoot (ownership, 0600 mode, no extended ACL,
++			// exact sealed digest) via the shared post-fsync helper BEFORE returning SealOK.
++			if !verifyCommittedSealedFilesInSubRoot(launchRoot, sealedDigest) {
 +				return true, ErrUnavailable
 +			}
 +		}
@@ -76803,15 +77631,19 @@ index 0000000..05ebe65
 +func observeTopLevelLstat(string) {}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled.go b/sdk/preflightreceipt/seal_hook_enabled.go
 new file mode 100644
-index 0000000..6caaddd
+index 0000000..b6ee2eb
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled.go
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,136 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
 +
-+import "sync"
++import (
++	"os"
++	"strings"
++	"sync"
++)
 +
 +var (
 +	beforeSealCommitMu   sync.Mutex
@@ -76901,12 +77733,50 @@ index 0000000..6caaddd
 +		maxReviewDiskEntries = old
 +	}
 +}
++
++// ResetReviewStateForTest clears in-memory review ledger entries, sealed bindings, and cached
++// root lock state for root to simulate a clean proxy cold restart. Compiled only under
++// -tags preflight_test_roots.
++func ResetReviewStateForTest(root string) {
++	cleanRoot, ok := cleanPrivateRoot(root)
++	if !ok {
++		return
++	}
++	prefix := cleanRoot + "\x00"
++	var toClose []*os.File
++	reviewMu.Lock()
++	for k, ent := range reviewLedger {
++		if !strings.HasPrefix(k, prefix) {
++			continue
++		}
++		if ent != nil && ent.boundDirFD != nil {
++			toClose = append(toClose, ent.boundDirFD)
++			ent.boundDirFD = nil
++		}
++		delete(reviewLedger, k)
++		syncActiveCancelKeyLocked(k)
++	}
++	for k, b := range sealedBindings {
++		if !strings.HasPrefix(k, prefix) {
++			continue
++		}
++		if b.dirFD != nil {
++			toClose = append(toClose, b.dirFD)
++		}
++		delete(sealedBindings, k)
++	}
++	reviewMu.Unlock()
++	for _, fd := range toClose {
++		closeBudgetedPinnedDirFD(fd)
++	}
++	retireCachedRootLock(cleanRoot)
++}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..ec706c6
+index 0000000..a4e27a5
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,4192 @@
+@@ -0,0 +1,4485 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -78589,7 +79459,7 @@ index 0000000..ec706c6
 +		var zeroLstats atomic.Int32
 +		restoreZero := setTopLevelLstatHook(func(string) { zeroLstats.Add(1) })
 +		zeroB := 0
-+		stZero, _, _, _, _, pinFDZero, _ := verifySealedDiskReceiptInRootWithBudget(lease2, filepath.Join(root, launchTarget), root, launchTarget, sessionTarget, "", 0, 0, false, false, time.Now(), &zeroB)
++		stZero, _, _, _, _, pinFDZero, _ := verifySealedDiskReceiptInRootWithBudget(lease2, filepath.Join(root, launchTarget), root, launchTarget, sessionTarget, "", "", 0, 0, false, false, time.Now(), &zeroB)
 +		restoreZero()
 +		closeBudgetedPinnedDirFD(pinFDZero)
 +		if stZero != SealUnavailable || zeroLstats.Load() != 0 {
@@ -79460,7 +80330,12 @@ index 0000000..ec706c6
 +
 +func runCompleteReviewTurnForTest(t *testing.T, root, launch, session, respID string) {
 +	t.Helper()
-+	ctx, c, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++	runCompleteReviewTurnOwnedForTest(t, context.Background(), root, launch, session, respID)
++}
++
++func runCompleteReviewTurnOwnedForTest(t *testing.T, baseCtx context.Context, root, launch, session, respID string) {
++	t.Helper()
++	ctx, c, err := BeginReview(baseCtx, root, launch, session, "gpt-6.2-sol")
 +	if err != nil {
 +		t.Fatalf("BeginReview(%s): %v", launch, err)
 +	}
@@ -81004,6 +81879,28 @@ index 0000000..ec706c6
 +				t.Fatalf("ValidateConfiguredRoot rejected parent with non-inheritable ACL: %v", err)
 +			}
 +			clearTestACL(t, inhParent)
++			// Astra R238 P2: Attach 12 non-inheritable ACEs so kauth_filesec exceeds the initial
++			// 256-byte stackBuf (12 + 44 + 12*24 = 344 bytes) and exercises FSOPT_REPORT_FULLSIZE
++			// buffer resize in darwinGetExtendedSecurity.
++			for i := 0; i < 12; i++ {
++				if out, err := exec.Command("/bin/chmod", "+a#", "0", "everyone allow readattr", inhParent).CombinedOutput(); err != nil {
++					t.Fatalf("chmod +a# 0 non-inheritable ACE #%d on parent: %v (%s)", i, err, string(out))
++				}
++			}
++			if err := ValidateConfiguredRoot(filepath.Join(inhParent, "new-root")); err != nil {
++				clearTestACLBestEffort(inhParent)
++				t.Fatalf("ValidateConfiguredRoot rejected parent with 12 non-inheritable ACEs (>256B): %v", err)
++			}
++			// Appending a 13th inheritable ACE past the 256-byte boundary MUST now be detected and rejected.
++			if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read,file_inherit", inhParent).CombinedOutput(); err != nil {
++				clearTestACLBestEffort(inhParent)
++				t.Fatalf("chmod +a 13th inheritable ACE on parent: %v (%s)", err, string(out))
++			}
++			if err := ValidateConfiguredRoot(filepath.Join(inhParent, "new-root")); err == nil {
++				clearTestACLBestEffort(inhParent)
++				t.Fatalf("ValidateConfiguredRoot accepted parent with 12 non-inheritable + 1 inheritable ACE (>256B)")
++			}
++			clearTestACL(t, inhParent)
 +		}
 +
 +		// 2b. Startup ValidateConfiguredRoot MUST reject a pre-existing empty init-slot dir carrying an ACL.
@@ -81097,5 +81994,271 @@ index 0000000..ec706c6
 +		if stB1 != SealUnavailable || digB1 != "" {
 +			t.Fatalf("first seal with missing post-rename seal.sha256 = (%v, %q), want (SealUnavailable, \"\")", stB1, digB1)
 +		}
++
++		// 3c. Astra R238 P1: Repeat seal (both in-memory ledger and evicted sealedBindings) MUST
++		//     re-verify committed receipt.json + seal.sha256 AFTER directory fsyncs so post-sync
++		//     ACL attachment or seal.sha256 removal NEVER returns SealOK with a stale digest.
++		for _, evictLedger := range []bool{false, true} {
++			modeName := "repeat-seal-ledger"
++			launchC := "review-e2710303-2222-4333-8444-555555550003"
++			sessC := "11111111-2222-4333-8444-555555557104"
++			if evictLedger {
++				modeName = "repeat-seal-binding"
++				launchC = "review-e2710304-2222-4333-8444-555555550004"
++				sessC = "11111111-2222-4333-8444-555555557105"
++			}
++			rootC := filepath.Join(t.TempDir(), "r271-"+modeName)
++			defer retireCachedRootLock(rootC)
++			runCompleteReviewTurnForTest(t, rootC, launchC, sessC, "resp_r271_"+modeName)
++			stC0, digC0 := SealReviewWithDigest(rootC, launchC, sessC)
++			if stC0 != SealOK || !isSHA256Hex(digC0) {
++				t.Fatalf("%s initial seal = (%v, %q), want (SealOK, sha256)", modeName, stC0, digC0)
++			}
++			if evictLedger {
++				cleanC, _ := cleanPrivateRoot(rootC)
++				reviewMu.Lock()
++				delete(reviewLedger, cleanC+"\x00"+launchC)
++				syncActiveCancelKeyLocked(cleanC + "\x00" + launchC)
++				reviewMu.Unlock()
++			}
++			launchDirC := filepath.Join(rootC, launchC)
++			recPathC := filepath.Join(launchDirC, "receipt.json")
++			sealSHAC := filepath.Join(launchDirC, "seal.sha256")
++			var injACL atomic.Bool
++			syncDirFn = func(dir string) error {
++				if dir == launchDirC && injACL.CompareAndSwap(false, true) {
++					setTestAccessACL(t, recPathC, false)
++				}
++				return nil
++			}
++			stCACL, digCACL := SealReviewWithDigest(rootC, launchC, sessC)
++			syncDirFn = oldSyncDirFn
++			if !injACL.Load() || stCACL != SealUnavailable || digCACL != "" {
++				clearTestACLBestEffort(recPathC)
++				t.Fatalf("%s post-sync ACL = (inj=%v st=%v dig=%q), want (true, SealUnavailable, \"\")", modeName, injACL.Load(), stCACL, digCACL)
++			}
++			clearTestACL(t, recPathC)
++			if stCRec, digCRec := SealReviewWithDigest(rootC, launchC, sessC); stCRec != SealOK || digCRec != digC0 {
++				t.Fatalf("%s recovery after clearing ACL = (%v, %q), want (SealOK, %q)", modeName, stCRec, digCRec, digC0)
++			}
++			var injRm atomic.Bool
++			syncDirFn = func(dir string) error {
++				if dir == launchDirC && injRm.CompareAndSwap(false, true) {
++					_ = os.Remove(sealSHAC)
++				}
++				return nil
++			}
++			stCRm, digCRm := SealReviewWithDigest(rootC, launchC, sessC)
++			syncDirFn = oldSyncDirFn
++			if !injRm.Load() || stCRm != SealUnavailable || digCRm != "" {
++				t.Fatalf("%s post-sync removed seal.sha256 = (inj=%v st=%v dig=%q), want (true, SealUnavailable, \"\")", modeName, injRm.Load(), stCRm, digCRm)
++			}
++			if stCAfter, digCAfter := SealReviewWithDigest(rootC, launchC, sessC); stCAfter != SealRejected || digCAfter != "" {
++				t.Fatalf("%s follow-up after seal.sha256 removed = (%v, %q), want (SealRejected, \"\")", modeName, stCAfter, digCAfter)
++			}
++		}
++
++		// 3d. Astra R238 P1: Cold restart (empty in-memory ledger & bindings) MUST also re-verify
++		//     committed receipt.json + seal.sha256 AFTER directory fsyncs.
++		rootD := filepath.Join(t.TempDir(), "r271-cold-restart-postsync")
++		defer retireCachedRootLock(rootD)
++		launchD := "review-e2710305-2222-4333-8444-555555550005"
++		sessD := "11111111-2222-4333-8444-555555557106"
++		runCompleteReviewTurnForTest(t, rootD, launchD, sessD, "resp_r271_cold")
++		stD0, digD0 := SealReviewWithDigest(rootD, launchD, sessD)
++		if stD0 != SealOK || !isSHA256Hex(digD0) {
++			t.Fatalf("cold-restart initial seal = (%v, %q), want (SealOK, sha256)", stD0, digD0)
++		}
++		ResetReviewStateForTest(rootD)
++		launchDirD := filepath.Join(rootD, launchD)
++		recPathD := filepath.Join(launchDirD, "receipt.json")
++		sealSHAD := filepath.Join(launchDirD, "seal.sha256")
++		var injDACL atomic.Bool
++		syncDirFn = func(dir string) error {
++			if dir == launchDirD && injDACL.CompareAndSwap(false, true) {
++				setTestAccessACL(t, recPathD, false)
++			}
++			return nil
++		}
++		stDACL, digDACL := SealReviewWithDigest(rootD, launchD, sessD)
++		syncDirFn = oldSyncDirFn
++		if !injDACL.Load() || stDACL != SealUnavailable || digDACL != "" {
++			clearTestACLBestEffort(recPathD)
++			t.Fatalf("cold-restart post-sync ACL = (inj=%v st=%v dig=%q), want (true, SealUnavailable, \"\")", injDACL.Load(), stDACL, digDACL)
++		}
++		clearTestACL(t, recPathD)
++		if stDRec, digDRec := SealReviewWithDigest(rootD, launchD, sessD); stDRec != SealOK || digDRec != digD0 {
++			t.Fatalf("cold-restart recovery after clearing ACL = (%v, %q), want (SealOK, %q)", stDRec, digDRec, digD0)
++		}
++		ResetReviewStateForTest(rootD)
++		var injDRm atomic.Bool
++		syncDirFn = func(dir string) error {
++			if dir == launchDirD && injDRm.CompareAndSwap(false, true) {
++				_ = os.Remove(sealSHAD)
++			}
++			return nil
++		}
++		stDRm, digDRm := SealReviewWithDigest(rootD, launchD, sessD)
++		syncDirFn = oldSyncDirFn
++		if !injDRm.Load() || stDRm != SealUnavailable || digDRm != "" {
++			t.Fatalf("cold-restart post-sync removed seal.sha256 = (inj=%v st=%v dig=%q), want (true, SealUnavailable, \"\")", injDRm.Load(), stDRm, digDRm)
++		}
++		if stDAfter, digDAfter := SealReviewWithDigest(rootD, launchD, sessD); stDAfter != SealRejected || digDAfter != "" {
++			t.Fatalf("cold-restart follow-up after seal.sha256 removed = (%v, %q), want (SealRejected, \"\")", stDAfter, digDAfter)
++		}
 +	})
++}
++
++func TestR272ReviewPrincipalOwnershipIsolation(t *testing.T) {
++	// Sol R238 P1: Review launches MUST be bound to the authenticated caller principal across
++	// pending admission, active reservation/taint (including under reviewMu contention), active
++	// seal-flight coalescing, repeat seals, and cold-restart disk verification via HMAC owner_tag.
++	if h := PrincipalOwnerHash("config-api-key", ""); h != "" {
++		t.Fatalf("PrincipalOwnerHash with empty principal = %q, want empty", h)
++	}
++	ownerA := PrincipalOwnerHash("config-api-key", "secret-key-alpha")
++	ownerB := PrincipalOwnerHash("config-api-key", "secret-key-beta")
++	ownerC := PrincipalOwnerHash("other-provider", "secret-key-alpha")
++	if !isSHA256Hex(ownerA) || !isSHA256Hex(ownerB) || ownerA == ownerB || ownerA == ownerC {
++		t.Fatalf("PrincipalOwnerHash collision or invalid format: A=%q B=%q C=%q", ownerA, ownerB, ownerC)
++	}
++	ctxA := WithRequestOwner(context.Background(), ownerA)
++	ctxB := WithRequestOwner(context.Background(), ownerB)
++
++	root := filepath.Join(t.TempDir(), "r272-owner-isolation")
++	defer retireCachedRootLock(root)
++	launch := "review-e2720101-2222-4333-8444-555555550001"
++	sess := "11111111-2222-4333-8444-555555557201"
++	wrongSess := "11111111-2222-4333-8444-555555557299"
++
++	// 1. Pre-admission pending wave isolation: Principal B cannot join, taint, or observe SealInFlight.
++	pendA, err := BeginPendingReviewContext(ctxA, root, launch)
++	if err != nil {
++		t.Fatalf("BeginPendingReviewContext(ownerA): %v", err)
++	}
++	if pendB, errB := BeginPendingReviewContext(ctxB, root, launch); pendB != nil || !errors.Is(errB, ErrForbidden) {
++		if pendB != nil {
++			pendB.ReleaseClean()
++		}
++		pendA.ReleaseClean()
++		t.Fatalf("BeginPendingReviewContext(ownerB on ownerA pending) = (%v, %v), want (nil, ErrForbidden)", pendB, errB)
++	}
++	if errT := TaintExistingReviewOwnedContext(ctxB, root, launch); !errors.Is(errT, ErrForbidden) {
++		pendA.ReleaseClean()
++		t.Fatalf("TaintExistingReviewOwnedContext(ownerB on ownerA pending) = %v, want ErrForbidden", errT)
++	}
++	if stS, digS := SealReviewWithDigestContext(ctxB, root, launch, sess); stS != SealForbidden || digS != "" {
++		pendA.ReleaseClean()
++		t.Fatalf("SealReviewWithDigestContext(ownerB on ownerA pending) = (%v, %q), want (SealForbidden, \"\")", stS, digS)
++	}
++	pendA.ReleaseClean()
++
++	// 2. Complete one turn under ownerA, then verify ownerB cannot reserve, taint (uncontended or
++	//    under reviewMu contention), or seal (matching or wrong session) ownerA's unsealed launch.
++	runCompleteReviewTurnOwnedForTest(t, ctxA, root, launch, sess, "resp_r272_alpha_1")
++
++	if resB, existedB, errB := ReserveExistingReviewContext(ctxB, root, launch, 0); resB != nil || existedB || !errors.Is(errB, ErrForbidden) {
++		if resB != nil {
++			resB.Release()
++		}
++		t.Fatalf("ReserveExistingReviewContext(ownerB) = (%v, %v, %v), want (nil, false, ErrForbidden)", resB, existedB, errB)
++	}
++	if resB, errB := ReserveReviewContext(ctxB, root, launch, 0); resB != nil || !errors.Is(errB, ErrForbidden) {
++		if resB != nil {
++			resB.Release()
++		}
++		t.Fatalf("ReserveReviewContext(ownerB) = (%v, %v), want (nil, ErrForbidden)", resB, errB)
++	}
++	if errT := TaintExistingReviewOwnedContext(ctxB, root, launch); !errors.Is(errT, ErrForbidden) {
++		t.Fatalf("TaintExistingReviewOwnedContext(ownerB uncontended) = %v, want ErrForbidden", errT)
++	}
++	// Contended reviewMu path (taintActiveInMemoryNonBlocking) MUST also return ErrForbidden without tainting.
++	reviewMu.Lock()
++	errContended := TaintExistingReviewOwnedContext(ctxB, root, launch)
++	reviewMu.Unlock()
++	if !errors.Is(errContended, ErrForbidden) {
++		t.Fatalf("TaintExistingReviewOwnedContext(ownerB contended) = %v, want ErrForbidden", errContended)
++	}
++	// Wrong-session seal attempt by ownerB MUST return SealForbidden and MUST NOT taint ownerA's launch!
++	if stW, digW := SealReviewWithDigestContext(ctxB, root, launch, wrongSess); stW != SealForbidden || digW != "" {
++		t.Fatalf("SealReviewWithDigestContext(ownerB wrong session) = (%v, %q), want (SealForbidden, \"\")", stW, digW)
++	}
++	if stM, digM := SealReviewWithDigestContext(ctxB, root, launch, sess); stM != SealForbidden || digM != "" {
++		t.Fatalf("SealReviewWithDigestContext(ownerB matching session) = (%v, %q), want (SealForbidden, \"\")", stM, digM)
++	}
++
++	// 3. Concurrent activeSealFlights coalescing isolation: while ownerA's seal is in flight
++	//    (paused at setAfterSealRootCheckHook, outside reviewMu), ownerB sealing the SAME
++	//    (launch, session) MUST get SealForbidden (never coalesce & steal digest).
++	enteredSeal := make(chan struct{})
++	releaseSeal := make(chan struct{})
++	var sealHookOnce atomic.Bool
++	restoreSealHook := setAfterSealRootCheckHook(func() {
++		if sealHookOnce.CompareAndSwap(false, true) {
++			close(enteredSeal)
++			<-releaseSeal
++		}
++	})
++	defer restoreSealHook()
++
++	type sealRes struct {
++		st  SealStatus
++		dig string
++	}
++	sealACh := make(chan sealRes, 1)
++	go func() {
++		st, dig := SealReviewWithDigestContext(ctxA, root, launch, sess)
++		sealACh <- sealRes{st: st, dig: dig}
++	}()
++	<-enteredSeal
++	stCoalesceB, digCoalesceB := SealReviewWithDigestContext(ctxB, root, launch, sess)
++	close(releaseSeal)
++	restoreSealHook()
++	resA := <-sealACh
++	if stCoalesceB != SealForbidden || digCoalesceB != "" {
++		t.Fatalf("concurrent ownerB seal during ownerA flight = (%v, %q), want (SealForbidden, \"\")", stCoalesceB, digCoalesceB)
++	}
++	if resA.st != SealOK || !isSHA256Hex(resA.dig) {
++		t.Fatalf("ownerA seal after ownerB attacks = (%v, %q), want (SealOK, sha256)", resA.st, resA.dig)
++	}
++
++	// 4. Verify producer.json carries HMAC owner_tag (never plaintext key or unsalted ownerA hash)
++	//    and passes startup ValidateConfiguredRoot.
++	markerRaw, err := os.ReadFile(filepath.Join(root, launch, "producer.json"))
++	if err != nil {
++		t.Fatalf("read producer.json: %v", err)
++	}
++	if strings.Contains(string(markerRaw), "secret-key-alpha") || strings.Contains(string(markerRaw), ownerA) {
++		t.Fatalf("producer.json leaked raw credential or unsalted owner hash: %s", string(markerRaw))
++	}
++	marker, okMarker := decodeReviewReservationMarker(markerRaw)
++	if !okMarker || !isSHA256Hex(marker.OwnerTag) {
++		t.Fatalf("producer.json missing valid owner_tag: %s", string(markerRaw))
++	}
++	if err := ValidateConfiguredRoot(root); err != nil {
++		t.Fatalf("ValidateConfiguredRoot rejected root with owner_tag producer.json: %v", err)
++	}
++
++	// 5. Repeat seal (in-memory) & cold restart (disk owner_tag verification) isolation.
++	if stB2, digB2 := SealReviewWithDigestContext(ctxB, root, launch, sess); stB2 != SealForbidden || digB2 != "" {
++		t.Fatalf("repeat seal by ownerB = (%v, %q), want (SealForbidden, \"\")", stB2, digB2)
++	}
++	ResetReviewStateForTest(root)
++	if stBCold, digBCold := SealReviewWithDigestContext(ctxB, root, launch, sess); stBCold != SealForbidden || digBCold != "" {
++		t.Fatalf("cold-restart seal by ownerB = (%v, %q), want (SealForbidden, \"\")", stBCold, digBCold)
++	}
++	if stUnownedCold, digUnownedCold := SealReviewWithDigestContext(context.Background(), root, launch, sess); stUnownedCold != SealForbidden || digUnownedCold != "" {
++		t.Fatalf("cold-restart seal without owner = (%v, %q), want (SealForbidden, \"\")", stUnownedCold, digUnownedCold)
++	}
++	if resBCold, errBCold := ReserveReviewContext(ctxB, root, launch, 0); resBCold != nil || !errors.Is(errBCold, ErrForbidden) {
++		if resBCold != nil {
++			resBCold.Release()
++		}
++		t.Fatalf("cold-restart ReserveReviewContext(ownerB) = (%v, %v), want (nil, ErrForbidden)", resBCold, errBCold)
++	}
++	// Disk taint triggered by ownerB on cold restart MUST NOT touch ownerA's sealed receipt on disk.
++	_ = TaintExistingReviewOwnedContext(ctxB, root, launch)
++	if stACold, digACold := SealReviewWithDigestContext(ctxA, root, launch, sess); stACold != SealOK || digACold != resA.dig {
++		t.Fatalf("cold-restart seal by ownerA = (%v, %q), want (SealOK, %q)", stACold, digACold, resA.dig)
++	}
 +}
