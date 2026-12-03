@@ -14500,10 +14500,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..dc5aaee 100644
+index e69de29..c4a41f7 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,25657 @@
+@@ -0,0 +1,25683 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -15356,11 +15356,11 @@ index e69de29..dc5aaee 100644
 +
 +func scanStagingEntryCount(stagingRoot *os.Root) (int, bool, error) {
 +	if stagingRoot == nil {
-+		return 0, false, ErrUnavailable
++		return 0, false, errPreWriteTransientInspect
 +	}
 +	df, err := stagingRoot.Open(".")
 +	if err != nil {
-+		return 0, false, ErrUnavailable
++		return 0, false, errPreWriteTransientInspect
 +	}
 +	defer df.Close()
 +	scanCap := effectiveRootDirScanLimit()
@@ -15379,7 +15379,7 @@ index e69de29..dc5aaee 100644
 +			if errors.Is(rerr, io.EOF) {
 +				break
 +			}
-+			return 0, false, ErrUnavailable
++			return 0, false, errPreWriteTransientInspect
 +		}
 +		if len(chunk) == 0 {
 +			break
@@ -15392,7 +15392,7 @@ index e69de29..dc5aaee 100644
 +func (q *stagingRootQuotaLock) ensureCountFresh(stagingRoot *os.Root) (int, bool, rootDirStatMeta, error) {
 +	curMeta := statRootHandleMeta(stagingRoot)
 +	if !curMeta.valid {
-+		return 0, false, rootDirStatMeta{}, ErrUnavailable
++		return 0, false, rootDirStatMeta{}, errPreWriteTransientInspect
 +	}
 +	q.mu.Lock()
 +	if q.countValid && q.countMeta == curMeta {
@@ -15407,7 +15407,7 @@ index e69de29..dc5aaee 100644
 +	for attempt := 0; attempt < 8; attempt++ {
 +		curMeta = statRootHandleMeta(stagingRoot)
 +		if !curMeta.valid {
-+			return 0, false, rootDirStatMeta{}, ErrUnavailable
++			return 0, false, rootDirStatMeta{}, errPreWriteTransientInspect
 +		}
 +		q.mu.Lock()
 +		if q.countValid && q.countMeta == curMeta {
@@ -15425,7 +15425,7 @@ index e69de29..dc5aaee 100644
 +		}
 +		afterMeta := statRootHandleMeta(stagingRoot)
 +		if !afterMeta.valid {
-+			return 0, false, rootDirStatMeta{}, ErrUnavailable
++			return 0, false, rootDirStatMeta{}, errPreWriteTransientInspect
 +		}
 +		q.mu.Lock()
 +		if q.gen == genBefore && afterMeta == curMeta {
@@ -15438,7 +15438,7 @@ index e69de29..dc5aaee 100644
 +		}
 +		q.mu.Unlock()
 +	}
-+	return 0, false, rootDirStatMeta{}, ErrUnavailable
++	return 0, false, rootDirStatMeta{}, errPreWriteTransientInspect
 +}
 +
 +func (q *stagingRootQuotaLock) noteDeltaLocked(stagingRoot *os.Root, beforeMeta rootDirStatMeta, delta int) {
@@ -30271,21 +30271,42 @@ index e69de29..dc5aaee 100644
 +		}
 +		return st, dig
 +	}
-+	// Check in-memory pending/in-flight state BEFORE checking root existence on disk:
-+	// on a fresh deployment, BeginPendingReview registers the launch before reading the body
-+	// and before root is created, so a concurrent seal must see SealInFlight, never SealRejected.
-+	checkEarlyInFlight := func() (SealStatus, bool) {
++	// Check in-memory pending/in-flight and known-launch state BEFORE reporting root absence as
++	// SealRejected:
++	// - on a fresh deployment, BeginPendingReview registers the launch before root is created, so a
++	//   concurrent seal must see SealInFlight, never SealRejected;
++	// - if a known untainted ledger entry or sealed binding already exists in memory while root is
++	//   temporarily missing/unmounted, return retryable SealUnavailable (503) rather than 409 rejected,
++	//   matching the mid-call root-disappearance behavior while keeping unknown/tainted launches 409.
++	checkEarlyRootMissing := func() (SealStatus, bool) {
 +		reviewMu.Lock()
-+		defer reviewMu.Unlock()
 +		drainCancelFailLocked()
 +		if reclaimingKeys[key] {
++			reviewMu.Unlock()
 +			return SealUnavailable, true
 +		}
 +		if st := pendingReviewLaunches[key]; st != nil && st.count > 0 {
++			reviewMu.Unlock()
 +			return SealInFlight, true
 +		}
-+		if ent := reviewLedger[key]; ent != nil && !ent.sealedFlag && (ent.sealing || ent.inFlight > 0) {
++		ent := reviewLedger[key]
++		if ent != nil && !ent.sealedFlag && (ent.sealing || ent.inFlight > 0) {
++			reviewMu.Unlock()
 +			return SealInFlight, true
++		}
++		_, hasBind := sealedBindings[key]
++		reviewMu.Unlock()
++		if ent != nil {
++			ent.mu.Lock()
++			knownTainted := ent.tainted
++			ent.mu.Unlock()
++			if knownTainted {
++				return SealRejected, true
++			}
++			return SealUnavailable, true
++		}
++		if hasBind {
++			return SealUnavailable, true
 +		}
 +		return SealRejected, false
 +	}
@@ -30294,7 +30315,7 @@ index e69de29..dc5aaee 100644
 +		return SealUnavailable, ""
 +	}
 +	if !rootExists {
-+		if earlySt, hit := checkEarlyInFlight(); hit {
++		if earlySt, hit := checkEarlyRootMissing(); hit {
 +			return earlySt, ""
 +		}
 +		return SealRejected, ""
@@ -33077,7 +33098,7 @@ index e69de29..dc5aaee 100644
 +		}
 +		rootMeta := statRootHandleMeta(rootHandle)
 +		if !rootMeta.valid {
-+			return ErrUnavailable
++			return errPreWriteTransientInspect
 +		}
 +		if !forceSync {
 +			qState.mu.Lock()
@@ -33109,7 +33130,10 @@ index e69de29..dc5aaee 100644
 +			return ErrUnavailable
 +		}
 +		rootMeta2 := statRootHandleMeta(rootHandle)
-+		if !rootMeta2.valid || rootMeta2.dev != rootMeta.dev || rootMeta2.ino != rootMeta.ino {
++		if !rootMeta2.valid {
++			return errPreWriteTransientInspect
++		}
++		if rootMeta2.dev != rootMeta.dev || rootMeta2.ino != rootMeta.ino {
 +			return ErrUnavailable
 +		}
 +		qState.mu.Lock()
@@ -33281,7 +33305,7 @@ index e69de29..dc5aaee 100644
 +	for attempt := 0; attempt < 4; attempt++ {
 +		curMeta = statRootHandleMeta(stagingRoot)
 +		if !curMeta.valid {
-+			return ErrUnavailable
++			return errPreWriteTransientInspect
 +		}
 +		if qState.countValid && qState.countMeta == curMeta {
 +			n, capped = qState.entryCount, qState.countCap
@@ -33302,7 +33326,7 @@ index e69de29..dc5aaee 100644
 +		}
 +	}
 +	if !fresh {
-+		return ErrUnavailable
++		return errPreWriteTransientInspect
 +	}
 +	if !capped && n < maxStagingEntries {
 +		return nil
@@ -33325,7 +33349,7 @@ index e69de29..dc5aaee 100644
 +	for attempt := 0; attempt < 4; attempt++ {
 +		postMeta := statRootHandleMeta(stagingRoot)
 +		if !postMeta.valid {
-+			return ErrUnavailable
++			return errPreWriteTransientInspect
 +		}
 +		if qState.countValid && qState.countMeta == postMeta {
 +			if qState.countCap || qState.entryCount >= maxStagingEntries {
@@ -33340,7 +33364,7 @@ index e69de29..dc5aaee 100644
 +			return ferr
 +		}
 +	}
-+	return ErrUnavailable
++	return errPreWriteTransientInspect
 +}
 +
 +func createStagingFileWithGen(rootHandle, stagingRoot *os.Root, root string, gen func() (string, error)) (string, *os.File, func(), error) {
@@ -33438,7 +33462,7 @@ index e69de29..dc5aaee 100644
 +	// post-create top-level Lstat checks (e.g. cleanupSealStage or admission final Lstat(name)).
 +	reserve := 1 + extraTailReserve
 +	if inspectBudget != nil && *inspectBudget < reserve {
-+		return "", nil, nil, ErrUnavailable
++		return "", nil, nil, errPreWriteTransientInspect
 +	}
 +	stagingKey, _, _, keyErr := readStagingKeyWithIdentityErr(rootHandle)
 +	if keyErr != nil {
@@ -33477,7 +33501,7 @@ index e69de29..dc5aaee 100644
 +		tok, err := randomStagingToken()
 +		if err != nil {
 +			qState.mu.Unlock()
-+			return "", nil, nil, ErrUnavailable
++			return "", nil, nil, errPreWriteTransientInspect
 +		}
 +		base := fmt.Sprintf("%s-%d-%d-%s", prefix, os.Getpid(), tmpSeq.Add(1), tok)
 +		name := signStagingDirName(stagingKey, base)
@@ -38939,7 +38963,9 @@ index e69de29..dc5aaee 100644
 +	}
 +	// Acquire single-writer root-directory flock FIRST and pin all disk mutations to the locked root lease.
 +	// Never unlink or modify any file under root unless this process holds exclusive flock on root's inode.
-+	rootLease, err := acquirePrivateRootLeaseWithHeld(root, inspectBudget, e.heldLockSnapshot(0, 0, 0, 0, false))
++	// Once an entry is already bound to a specific root inode (hasBoundDirID), forbid recreating a
++	// removed/unmounted root directory (which could never match boundRootDev/boundRootIno anyway).
++	rootLease, err := acquirePrivateRootLeaseWithOptions(root, inspectBudget, !e.hasBoundDirID, e.heldLockSnapshot(0, 0, 0, 0, false))
 +	if err != nil {
 +		return false, ErrUnavailable
 +	}
@@ -40162,10 +40188,10 @@ index e69de29..dc5aaee 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..242a969 100644
+index e69de29..48a1bbf 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35775 @@
+@@ -0,0 +1,35779 @@
 +package preflightreceipt
 +
 +import (
@@ -43325,12 +43351,16 @@ index e69de29..242a969 100644
 +	if st4d, digest4d := SealReviewWithDigest(slashRoot, lOK, sOK); st4d != SealRejected || digest4d != "" {
 +		t.Fatalf("post-restart SealReviewWithDigest without seal.sha256 = (%v, %q), want (SealRejected, \"\")", st4d, digest4d)
 +	}
-+	// Removing the entire root directory causes repeat seal to fail closed without recreating root.
++	// Removing the entire root directory causes repeat seal on a known sealed binding to return
++	// retryable SealUnavailable (503) without recreating root, while an unknown launch returns SealRejected (409).
 +	if err := os.RemoveAll(filepath.Clean(slashRoot)); err != nil {
 +		t.Fatal(err)
 +	}
-+	if st5, digest5 := SealReviewWithDigest(slashRoot, lOK, sOK); st5 != SealRejected || digest5 != "" {
-+		t.Fatalf("repeat SealReviewWithDigest after root deleted = (%v, %q), want (SealRejected, \"\")", st5, digest5)
++	if st5, digest5 := SealReviewWithDigest(slashRoot, lOK, sOK); st5 != SealUnavailable || digest5 != "" {
++		t.Fatalf("repeat SealReviewWithDigest after root deleted = (%v, %q), want (SealUnavailable, \"\")", st5, digest5)
++	}
++	if st5Unk, digest5Unk := SealReviewWithDigest(slashRoot, "review-c1111111-2222-4333-8444-555555559999", sOK); st5Unk != SealRejected || digest5Unk != "" {
++		t.Fatalf("unknown SealReviewWithDigest after root deleted = (%v, %q), want (SealRejected, \"\")", st5Unk, digest5Unk)
 +	}
 +	if _, statErr := os.Stat(filepath.Clean(slashRoot)); !os.IsNotExist(statErr) {
 +		t.Fatalf("SealReviewWithDigest recreated deleted root directory: %v", statErr)
@@ -76058,10 +76088,10 @@ index 0000000..6caaddd
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..a635ea4
+index 0000000..ab58e6b
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,3541 @@
+@@ -0,0 +1,3708 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -79602,4 +79632,171 @@ index 0000000..a635ea4
 +	if err != nil || sha256Hex(string(sealedRaw)) != digOK {
 +		t.Fatalf("sealed receipt digest mismatch: err=%v got=%q want=%q", err, sha256Hex(string(sealedRaw)), digOK)
 +	}
++}
++
++func TestR268StagingQuotaTransientIORetryAndKnownLaunchMissingRoot(t *testing.T) {
++	// 1. Astra R231 P1 #1:
++	//    Read-only metadata/scan failures inside ensureStagingQuotaLocked / ensureCountFresh
++	//    (e.g. statRootHandleMeta / scanStagingEntryCount hitting EACCES/EMFILE/EIO on .staging
++	//    BEFORE creating stage-seal-*) MUST stay errPreWriteTransientInspect so first seal returns
++	//    retryable SealUnavailable (503) with receipt.json untouched and succeeds on retry.
++	t.Run("first-seal-staging-quota-transient-io-retries-ok", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r268-staging-quota-transient")
++		defer retireCachedRootLock(root)
++		launch := "review-e2680101-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555556801"
++		runCompleteReviewTurnForTest(t, root, launch, session, "resp_r268_1")
++
++		// Deterministic closed-root check on ensureStagingQuotaLocked (runs as root and non-root).
++		closedSt, err := os.OpenRoot(filepath.Join(root, ".staging"))
++		if err != nil {
++			t.Fatal(err)
++		}
++		_ = closedSt.Close()
++		qState, releaseQ := acquireStagingQuotaState(root)
++		qState.mu.Lock()
++		qErr := ensureStagingQuotaLocked(qState, nil, closedSt, root, nil, nil)
++		qState.mu.Unlock()
++		releaseQ()
++		if !errors.Is(qErr, errPreWriteTransientInspect) {
++			t.Fatalf("ensureStagingQuotaLocked(closed stagingRoot) = %v, want errPreWriteTransientInspect", qErr)
++		}
++
++		// Real non-root EACCES right before createNamedStagingDirWithOpts -> ensureStagingQuotaLocked
++		// calls statRootHandleMeta(stagingRoot) / scanStagingEntryCount(stagingRoot)!
++		if requireNonRoot(t) {
++			recPath := filepath.Join(root, launch, "receipt.json")
++			origRec, err := os.ReadFile(recPath)
++			if err != nil {
++				t.Fatalf("ReadFile(receipt.json): %v", err)
++			}
++			stagingDir := filepath.Join(root, ".staging")
++			defer func() { _ = os.Chmod(stagingDir, 0700) }()
++
++			// Invalidate cached count so ensureStagingQuotaLocked must stat & scan .staging;
++			// flip .staging to 0000 on the 2nd lstatTopLevel(launch) (AFTER ensureStagingDirWithOptionsStatus
++			// and openPinnedDirFDStatus(stagingRoot) already succeeded!).
++			var launchLstats atomic.Int32
++			var flipped atomic.Bool
++			restore := setTopLevelLstatHook(func(name string) {
++				if name == launch && launchLstats.Add(1) == 2 && flipped.CompareAndSwap(false, true) {
++					qs, rel := acquireStagingQuotaState(root)
++					qs.mu.Lock()
++					qs.countValid = false
++					qs.mu.Unlock()
++					rel()
++					_ = os.Chmod(stagingDir, 0000)
++				}
++			})
++			defer restore()
++
++			st1, dig1 := SealReviewWithDigest(root, launch, session)
++			restore()
++			if !flipped.Load() {
++				t.Fatalf("expected 2nd lstatTopLevel(%s) hook to fire before createNamedStagingDirWithOpts", launch)
++			}
++			if st1 != SealUnavailable || dig1 != "" {
++				t.Fatalf("first seal with transient .staging quota EACCES = (%v, %q), want (SealUnavailable, \"\")", st1, dig1)
++			}
++			if err := os.Chmod(stagingDir, 0700); err != nil {
++				t.Fatal(err)
++			}
++			afterRec, err := os.ReadFile(recPath)
++			if err != nil || string(afterRec) != string(origRec) {
++				t.Fatalf("receipt.json mutated after transient .staging quota EACCES: err=%v changed=%v", err, string(afterRec) != string(origRec))
++			}
++			stOK, digOK := SealReviewWithDigest(root, launch, session)
++			if stOK != SealOK || !isSHA256Hex(digOK) {
++				t.Fatalf("retry SealReviewWithDigest after .staging recovery = (%v, %q), want (SealOK, sha256)", stOK, digOK)
++			}
++			sealedRaw, err := os.ReadFile(recPath)
++			if err != nil || sha256Hex(string(sealedRaw)) != digOK {
++				t.Fatalf("sealed receipt digest mismatch: err=%v got=%q want=%q", err, sha256Hex(string(sealedRaw)), digOK)
++			}
++		}
++	})
++
++	// 2. Astra R231 P2 #2:
++	//    When root is temporarily missing BEFORE SealReviewWithDigest begins:
++	//    - known untainted idle ledger entry MUST return SealUnavailable (503) without recreating root,
++	//      and succeed with SealOK once root returns;
++	//    - known sealed binding (even after ledger eviction) MUST return SealUnavailable (503), and
++	//      confirm SealOK once root returns;
++	//    - unknown launch and known tainted launch MUST still return SealRejected (409).
++	t.Run("known-launch-missing-root-returns-503-unknown-and-tainted-return-409", func(t *testing.T) {
++		parent := t.TempDir()
++		root := filepath.Join(parent, "r268-missing-root")
++		moved := filepath.Join(parent, "r268-missing-root-aside")
++		defer retireCachedRootLock(root)
++
++		launchClean := "review-e2680201-2222-4333-8444-555555550001"
++		sessClean := "11111111-2222-4333-8444-555555556802"
++		runCompleteReviewTurnForTest(t, root, launchClean, sessClean, "resp_r268_clean")
++
++		launchTainted := "review-e2680202-2222-4333-8444-555555550002"
++		sessTainted := "11111111-2222-4333-8444-555555556803"
++		runCompleteReviewTurnForTest(t, root, launchTainted, sessTainted, "resp_r268_tainted")
++		TaintExistingReview(root, launchTainted)
++
++		// Move root aside BEFORE calling SealReviewWithDigest!
++		retireCachedRootLock(root)
++		if err := os.Rename(root, moved); err != nil {
++			t.Fatal(err)
++		}
++		defer func() {
++			if _, err := os.Lstat(moved); err == nil {
++				_ = os.Rename(moved, root)
++			}
++		}()
++
++		// 2a. Known clean idle entry -> SealUnavailable (503), root NOT recreated!
++		if st, dig := SealReviewWithDigest(root, launchClean, sessClean); st != SealUnavailable || dig != "" {
++			t.Fatalf("known idle launch with missing root = (%v, %q), want (SealUnavailable, \"\")", st, dig)
++		}
++		if _, statErr := os.Lstat(root); !errors.Is(statErr, os.ErrNotExist) {
++			t.Fatalf("SealReviewWithDigest recreated missing root: %v", statErr)
++		}
++
++		// 2b. Unknown launch -> SealRejected (409)!
++		if st, dig := SealReviewWithDigest(root, "review-e2689999-2222-4333-8444-555555559999", sessClean); st != SealRejected || dig != "" {
++			t.Fatalf("unknown launch with missing root = (%v, %q), want (SealRejected, \"\")", st, dig)
++		}
++
++		// 2c. Known tainted launch -> SealRejected (409)!
++		if st, dig := SealReviewWithDigest(root, launchTainted, sessTainted); st != SealRejected || dig != "" {
++			t.Fatalf("known tainted launch with missing root = (%v, %q), want (SealRejected, \"\")", st, dig)
++		}
++
++		// Restore root -> clean launch seals SealOK!
++		if err := os.Rename(moved, root); err != nil {
++			t.Fatal(err)
++		}
++		stOK, digOK := SealReviewWithDigest(root, launchClean, sessClean)
++		if stOK != SealOK || !isSHA256Hex(digOK) {
++			t.Fatalf("SealReviewWithDigest after root restored = (%v, %q), want (SealOK, sha256)", stOK, digOK)
++		}
++
++		// 2d. Evict sealed entry from reviewLedger (leaving only sealedBindings[key]), move root aside
++		//     -> repeat SealReviewWithDigest MUST return SealUnavailable (503), and SealOK once restored!
++		key := filepath.Clean(root) + "\x00" + launchClean
++		reviewMu.Lock()
++		delete(reviewLedger, key)
++		reviewMu.Unlock()
++		retireCachedRootLock(root)
++		if err := os.Rename(root, moved); err != nil {
++			t.Fatal(err)
++		}
++		if stB, digB := SealReviewWithDigest(root, launchClean, sessClean); stB != SealUnavailable || digB != "" {
++			t.Fatalf("sealed-binding-only launch with missing root = (%v, %q), want (SealUnavailable, \"\")", stB, digB)
++		}
++		if _, statErr := os.Lstat(root); !errors.Is(statErr, os.ErrNotExist) {
++			t.Fatalf("repeat SealReviewWithDigest recreated missing root: %v", statErr)
++		}
++		if err := os.Rename(moved, root); err != nil {
++			t.Fatal(err)
++		}
++		if stOK2, digOK2 := SealReviewWithDigest(root, launchClean, sessClean); stOK2 != SealOK || digOK2 != digOK {
++			t.Fatalf("repeat SealReviewWithDigest after root restored = (%v, %q), want (SealOK, %q)", stOK2, digOK2, digOK)
++		}
++	})
 +}
