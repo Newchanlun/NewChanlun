@@ -399,11 +399,6 @@ def reviewing(rows: Rows) -> set[int]:
             for number in _reviewer_pr_numbers(command)}
 
 
-def _matches_current_contract(target: dict[str, Any]) -> bool:
-    return (target.get("policy_version") == _external_review.POLICY
-            and target.get("review_contract") == _external_review.REVIEW_CONTRACT)
-
-
 def _has_published_terminal(folder: Path, outcome: dict | None) -> bool:
     """终态已发送或已发布，即使尚未回填 publication 或已改记 STALE。"""
     return bool(_external_review._sent_terminal_states(folder)) or (outcome is not None and "publication" in outcome)
@@ -420,8 +415,16 @@ def _has_published_failure(folder: Path, target: ReviewTarget, outcome: dict | N
         return True
     if not sent and "publication" not in outcome:
         return False
-    reused_from = None
-    if "reused_from" in outcome:
+    verdict = outcome.get("verdict")
+    effective_verdict = outcome.get("stale_from_verdict") if verdict == "STALE" else verdict
+    if effective_verdict != "PASS" or outcome.get("state") != "success":
+        return True
+    reused_from: str | None = None
+    if _external_review._graded_contract(target) or "graded_round" in outcome:
+        valid, reused_from = _valid_graded_pass_outcome(outcome)
+        if not valid:
+            return True
+    elif "reused_from" in outcome:
         reused = outcome["reused_from"]
         if not isinstance(reused, dict) or not isinstance(source_id := reused.get("run_id"), str):
             return True
@@ -444,9 +447,7 @@ def _has_published_failure(folder: Path, target: ReviewTarget, outcome: dict | N
             return True
     elif success_journal["state"] == "reconciled_not_applied" and publication is not None:
         return True
-    verdict = outcome.get("verdict")
-    effective_verdict = outcome.get("stale_from_verdict") if verdict == "STALE" else verdict
-    return effective_verdict != "PASS" or outcome.get("state") != "success"
+    return False
 
 
 def _saved_review_outcome(raw: Any) -> ReviewOutcome:
@@ -461,6 +462,30 @@ def _saved_review_outcome(raw: Any) -> ReviewOutcome:
             or not isinstance(findings, list) or any(not isinstance(finding, str) for finding in findings)):
         raise ValueError("工蜂结论字段类型或格式不符")
     return ReviewOutcome(model, verdict, session, reason, tuple(findings), container)
+
+
+def _valid_graded_pass_outcome(outcome: dict[str, Any]) -> tuple[bool, str | None]:
+    """追平和合入共用相同的分级 PASS 证据门。"""
+    try:
+        graded_round = normalize_graded_round(outcome.get("graded_round"), "PASS")
+        if "reused_from" in outcome:
+            reused = outcome["reused_from"]
+            if (outcome.get("reviews") != [] or outcome.get("verifier") is not None
+                    or graded_round["verified"] != {}
+                    or not isinstance(reused, dict) or not isinstance(source_id := reused.get("run_id"), str)):
+                return False, None
+            return True, parse_run_id(source_id)
+        reviews, verifier = outcome["reviews"], outcome.get("verifier")
+        if not isinstance(reviews, list):
+            return False, None
+        verdict, state, decision, failure = _external_review._adjudicate_round(
+            [_saved_review_outcome(row) for row in reviews],
+            None if verifier is None else _saved_review_outcome(verifier),
+        )
+        return (verdict == "PASS" and state == "success" and decision is not None and failure is None
+                and serialize_graded_round(decision) == graded_round), None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False, None
 
 
 class Sweep:
@@ -582,30 +607,18 @@ class Sweep:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy:
             return "running", None
-        all_targets = []
-        for path in sorted((self.lane.state_root / "runs").glob(f"r*-p{number}-*/target.json")):
-            target = _external_review._read(path)
-            if target.get("head_sha") == head:
-                if type(target.get("registered_at_ns")) is not int or target["registered_at_ns"] <= 0:
-                    raise ValueError("run 登记时间必须是正整数")
-                all_targets.append((path.parent, target))
-        runs = (entry for entry in all_targets if _matches_current_contract(entry[1]))
-        latest = max(runs, key=lambda entry: entry[1]["registered_at_ns"], default=None)
-        outcome, latest_target = None, None
-        if latest is not None:
-            folder, latest_target = latest
-            outcome_path = folder / "outcome.json"
-            if os.path.lexists(outcome_path):
-                outcome = _external_review._read(outcome_path)
+        all_targets = self._registered_head_runs(number, head)
+        latest = self._latest_current_run(all_targets)
+        latest_target, outcome = latest[1:] if latest is not None else (None, None)
         final = outcome if outcome and outcome.get("verdict") != "STALE" else None
         if final and "publication" in final:
             return "done", None
         if running >= self.max_running:
             return "queued", None
         if latest_target is not None and final:  # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
-            if latest_target.get("base_sha") != base:
+            if latest_target.base_sha != base:
                 return "needs-reconcile", None
-            return self._resume_once(number, head, latest_target["attempt"], "publish")
+            return self._resume_once(number, head, latest_target.attempt, "publish")
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
             return "behind-awaiting-update", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
@@ -626,9 +639,9 @@ class Sweep:
                                              "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
             if not self._has_commits(base, head):
                 return "needs-source-sync", None
-        if latest_target is not None and not outcome and latest_target.get("base_sha") == base:
-            return self._resume_once(number, head, latest_target["attempt"], "review")
-        attempt = max((target["attempt"] for _, target in all_targets if target.get("base_sha") == base), default=0) + 1
+        if latest_target is not None and not outcome and latest_target.base_sha == base:
+            return self._resume_once(number, head, latest_target.attempt, "review")
+        attempt = max((target.attempt for _, target in all_targets if target.base_sha == base), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
         marker = self.folder / f"p{number}-{head}-{base}-a{attempt}.launched"
@@ -743,6 +756,8 @@ class Sweep:
         entries = []
         for path in sorted(runs.glob(f"r*-p{number}-*/target.json")):
             target = ReviewTarget(**_external_review._read(path))
+            if type(target.registered_at_ns) is not int or target.registered_at_ns <= 0:
+                raise ValueError("run 登记时间必须是正整数")
             if (target.repository_id != _external_review.REPOSITORY_ID or target.pr_number != number
                     or not _valid_target_contract(target)
                     or path.parent != runs / target.key):
@@ -778,7 +793,9 @@ class Sweep:
                     outcome = _external_review._read(outcome_path)
                     if _external_review._matches_registered_outcome(folder, target, outcome):
                         expected_dispatched = _external_review._expected_dispatched_slots(outcome)
-                        finalized = outcome.get("verdict") in ("PASS", "BLOCK", "FAILED")
+                        verdict = outcome.get("verdict")
+                        effective_verdict = outcome.get("stale_from_verdict") if verdict == "STALE" else verdict
+                        finalized = effective_verdict in ("PASS", "BLOCK", "FAILED")
                     else:
                         blocked = True
                 except (EffectPending, OSError, ValueError, RuntimeError):
@@ -823,11 +840,12 @@ class Sweep:
 
     @staticmethod
     def _latest_current_run(entries: list[tuple[Path, ReviewTarget]]) -> tuple[Path, ReviewTarget, dict | None] | None:
-        latest = max((entry for entry in entries if _external_review._graded_contract(entry[1])),
-                     key=lambda entry: entry[1].registered_at_ns, default=None)
-        if latest is None:
+        current = [entry for entry in entries if _external_review._graded_contract(entry[1])]
+        if not current:
             return None
-        folder, target = latest
+        folder, target = max(current, key=lambda entry: entry[1].registered_at_ns)
+        if sum(t.registered_at_ns == target.registered_at_ns for _, t in current) != 1:
+            raise ValueError("同 head 存在并列最新登记时间的 run，无法确定最新审查")
         path = folder / "outcome.json"
         return folder, target, _external_review._read(path) if os.path.lexists(path) else None
 
@@ -840,29 +858,9 @@ class Sweep:
             folder, target, outcome = latest
             if outcome is None or outcome.get("verdict") != "PASS" or outcome.get("state") != "success":
                 return False
-            graded_round = outcome.get("graded_round")
-            if not isinstance(graded_round, dict):
+            valid, reused_from = _valid_graded_pass_outcome(outcome)
+            if not valid:
                 return False
-            normalize_graded_round(graded_round, "PASS")
-            reused_from = None
-            if "reused_from" in outcome:
-                reused = outcome["reused_from"]
-                if (outcome.get("reviews") != [] or outcome.get("verifier") is not None
-                        or graded_round.get("verified") != {}
-                        or not isinstance(reused, dict) or not isinstance(source_id := reused.get("run_id"), str)):
-                    return False
-                reused_from = parse_run_id(source_id)
-            else:
-                reviews, verifier = outcome["reviews"], outcome.get("verifier")
-                if not isinstance(reviews, list):
-                    return False
-                verdict, state, decision, failure = _external_review._adjudicate_round(
-                    [_saved_review_outcome(row) for row in reviews],
-                    None if verifier is None else _saved_review_outcome(verifier),
-                )
-                if (verdict != "PASS" or state != "success" or decision is None or failure is not None
-                        or serialize_graded_round(decision) != graded_round):
-                    return False
             pub = outcome.get("publication")
             if not (isinstance(remote_status, dict) and remote_status.get("source") != "check_run"
                     and _external_review._matching_success_publication(target, pub, remote_status, reused_from)):

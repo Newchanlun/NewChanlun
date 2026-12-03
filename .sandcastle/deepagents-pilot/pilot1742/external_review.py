@@ -1101,20 +1101,26 @@ class StatusPublisher:
             return
         raise EffectPending("outcome 与当前 run 不符，须人工对账，不发送新终态")
 
-    @staticmethod
-    def _check_outcome_matches_terminal(saved: dict, terminal_state: str) -> None:
+    def _check_outcome_matches_terminal(self, saved: dict, terminal_state: str) -> None:
         expected_verdict = _TERMINAL_VERDICTS[terminal_state]
         verdict = saved.get("verdict")
         if verdict == "STALE":
             verdict = saved.get("stale_from_verdict")
-        graded_round = saved.get("graded_round")
-        if (
-            saved.get("state") not in (None, terminal_state)
-            or verdict not in (None, expected_verdict)
-            or (graded_round is not None
-                and (not isinstance(graded_round, dict) or graded_round.get("verdict") != expected_verdict))
-        ):
+        if saved.get("state") not in (None, terminal_state) or verdict not in (None, expected_verdict):
             raise EffectPending("本 run 终态与 outcome 不符，须人工对账，不发送新终态")
+        graded_round = saved.get("graded_round")
+        try:
+            if graded_round is not None:
+                if expected_verdict not in ("PASS", "BLOCK"):
+                    raise PolicyProtocolError("非 PASS/BLOCK 终态不能有分级裁决明细")
+                normalized = normalize_graded_round(graded_round, expected_verdict)
+                if "reused_from" in saved and (expected_verdict != "PASS" or normalized["verified"] != {}):
+                    raise PolicyProtocolError("沿用只能是无核实结论的 PASS")
+            elif (expected_verdict in ("PASS", "BLOCK") and verdict is not None
+                  and ("graded_round" in saved or _graded_contract(self.target))):
+                raise PolicyProtocolError("PASS/BLOCK 缺少分级裁决明细")
+        except PolicyProtocolError as error:
+            raise EffectPending("本 run 终态与 graded_round 明细不符，须人工对账，不发送新终态") from error
 
     def _check_publication_matches(self, publication: Any, remote: dict | None,
                                    state: str, reused_from: str | None) -> None:
@@ -1253,18 +1259,31 @@ class ExternalReview:
             raise IdentityError("在线独审需要宿主 App 客户端")
         target = self._frozen(load_target(self.gateway, number), attempt)
         folder = self.state_root / "runs" / target.key
-        # 以有效 target.json 判断是否已登记：_lock 会先建目录，建目录后、写 target.json 前中断时仍须准入。
-        if not os.path.lexists(folder / "target.json"):
+
+        def plan_registration() -> bool:
             planned = self.reusable(target) is not None
             if not planned:
                 self.admit_space(target)
-            target = replace(target, reuse_planned=planned)
+            return planned
+
+        planned = None
+        # 空目录或只有锁文件仍须准入；已有运行证据或目录异常时，直接交给持锁检查。
+        if not os.path.lexists(folder / "target.json") and (
+                not os.path.lexists(folder)
+                or (not folder.is_symlink() and folder.is_dir()
+                    and all(entry.name == "owner.lock" for entry in folder.iterdir()))):
+            planned = plan_registration()
         with _lock(folder):
             if os.path.lexists(folder / "target.json"):
                 previous = ReviewTarget(**_read(folder / "target.json"))
                 if previous.controller_code_head != target.controller_code_head:
                     raise IdentityError("controller 已变更，请用新 attempt 保留旧证据")
                 return previous
+            if any(entry.name != "owner.lock" for entry in folder.iterdir()):
+                raise EffectPending("该 attempt 目录已有运行证据但缺少 target.json，须人工对账，不生成新身份")
+            if planned is None:
+                # 锁外跳过准入的依据已消失；不能以此直接登记。
+                planned = plan_registration()
             with self._pr_lock(target.pr_number):
                 previous_max = 0
                 for path in folder.parent.glob(f"r*-p{number}-*/target.json"):
@@ -1272,9 +1291,9 @@ class ExternalReview:
                         registered = _read(path).get("registered_at_ns")
                     except (OSError, ValueError, IdentityError):
                         continue
-                    if type(registered) is int:
+                    if type(registered) is int and registered > 0:
                         previous_max = max(previous_max, registered)
-                target = replace(target, registered_at_ns=max(time.time_ns(), previous_max + 1))
+                target = replace(target, reuse_planned=planned, registered_at_ns=max(time.time_ns(), previous_max + 1))
                 _save(folder / "target.json", asdict(target))
         return target
 
@@ -1579,6 +1598,8 @@ class ExternalReview:
             if not self._settled(row, folder=scanned_folder) or self._reviewer_blocked(row, folder=scanned_folder):
                 return None
             same.append((scanned_folder, row, old_target))
+        if len({old.registered_at_ns for _, _, old in same}) != len(same):
+            return None
         # 最新真实重审是唯一候选。它的证据失效后不回退到更早的 PASS。
         for old_folder, row, old_target in sorted(same, key=lambda entry: entry[2].registered_at_ns, reverse=True):
             saved = row["outcome"]
@@ -2025,14 +2046,15 @@ class ExternalReview:
                 other = _read(path)
             except (OSError, ValueError, IdentityError) as error:
                 raise EffectPending("同 PR 存在不可读的 run 登记，无法确认登记先后，须人工对账") from error
-            head = other.get("head_sha")
-            if isinstance(head, str) and head != target.head_sha:
-                continue
             other_target = _target_from_record(other)
-            if (other_target is None or not isinstance(head, str)
+            if (other_target is None
                     or other_target.repository_id != target.repository_id or other_target.pr_number != target.pr_number
                     or not _valid_target_contract(other_target) or path.parent != runs / other_target.key):
-                raise EffectPending("同 head 存在无效或损坏的 run 登记，无法确认登记先后，须人工对账")
+                raise EffectPending("同 PR 存在无效或错放的 run 登记，无法确认登记先后，须人工对账")
+            if other_target.head_sha != target.head_sha:
+                continue
+            if other_target.registered_at_ns == target.registered_at_ns:
+                raise EffectPending("同 head 存在并列登记时间的 run，无法确认登记先后，须人工对账")
             # 即使已找到更晚的有效登记，也要先排除其余登记损坏。
             superseded |= other_target.registered_at_ns > target.registered_at_ns
         return superseded

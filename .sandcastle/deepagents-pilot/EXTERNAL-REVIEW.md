@@ -42,7 +42,7 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 巡检先读 `target.json`，按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只读该 run 的 `outcome.json`，再判定完成、续跑审查或补发结论。旧 head 或旧契约的裁决损坏不影响派审。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审；新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。
 
-`registered_at_ns` 必须是正整数。巡检发现同 head 的登记时间无效时，不再为该 PR 选取 run。合入、追平和 PASS 沿用也拒绝无效登记，不回退到更早的 PASS。
+`registered_at_ns` 必须是正整数。先核对同 PR 的完整登记与目录键，再按 head 过滤；错放的登记不能靠改成另一 head 跳过。当前契约的最新登记时间并列时，巡检不派审、不合入、不追平，也不让该 PR 占队首。发布和派核实器时，本 run 与另一同 head run 的登记时间并列即转人工对账；同补丁历史存在并列登记时间时不沿用，退回双审。
 
 落后 PR 先追平，再审新 head。分配队首前，巡检核对本地登记和当前契约最新 run 的终态。任一终态 journal 为 `pending`、失败或错误 journal 为 `done`，或已有终态写入记录却无法把 `outcome.json` 绑定到该 run 时，不追平，也不占队首。远端显示 `pending` 或 `success` 不改变这条规则。
 
@@ -52,14 +52,14 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。旧 head 或旧契约的裁决不能作为合入凭据。登记损坏、错放，或最新 run 未完结、非 PASS、证据不可读时，不回退到旧绿灯。
 
-真实审查的 PASS 须能从保存的发现者和核实器结论重算，结果与 `graded_round` 完全一致。重验沿用首次回执校验的格式：容器 ID 为 12–64 位小写十六进制，session ID 为 1–100 位 ASCII 字母、数字或连字符。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `reviews == []`、`verifier == null`、`graded_round.verified == {}`。
+合入与追平使用同一套分级 PASS 校验；已发布 PASS 即使后来改记 `STALE`，追平也照此校验。真实审查的 PASS 须能从保存的发现者和核实器结论重算，结果与 `graded_round` 完全一致。重验沿用首次回执校验的格式：容器 ID 为 12–64 位小写十六进制，session ID 为 1–100 位 ASCII 字母、数字或连字符。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `reviews == []`、`verifier == null`、`graded_round.verified == {}`。
 
 合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检先确认没有在途审查，再按动作复核：
 
 - 合入前，重读 `MERGE_CHECKS` 中全部绑定检查（`deepagents/review`、`ci-ok`、`DevSkim`）和审查 App 的 `deepagents/review` 状态明细。三项均须为 `success`，且状态明细须与本地当前契约的 PASS 一致。即使分支保护不要求 `DevSkim`，它仍须通过。
 - 追平前，已绑定审查 App 时只调用一次 `review_status`。巡检用返回的同一条记录判断失败与旧契约豁免。失败的 check run 阻止追平；commit status 的 `failure` 或 `error` 仍按上述 ID 和终态描述规则核对旧契约。远端没有失败时，按本地登记和终态 journal 判断。
 
-巡检在计划阶段、持双锁后读远端之前、发出写请求之前都检查在途审查。先从进程表查同 head 已登记 run 下的独立监督，即使发现者、核实器或退役槽位的目录已丢失也能拦截，再合并磁盘派发痕迹和同 run 的 `outcome.json` 已派发槽位（含历史裁决可推知的槽位）。已派发槽位即使整目录丢失，若既无有效终态回执、也无绑定 PID，或监督证据损坏，巡检也不合入、不追平，并让出队首。无派发槽位的沿用 PASS 不受此门影响。有有效回执（包括 `SupervisorNotStarted`）或确认绑定 PID 全部退出时，不因缺另一类证据而阻塞。已完结且有终态回执的槽位，不因旧 PID 被复用而视为在途。每次读取进程表限时 15 秒；双锁内读取失败记为 `evidence-insufficient`，停止本轮后续合入和追平，按失败关闭规则处理原生 auto-merge。
+巡检在计划阶段、持双锁后读远端之前、发出写请求之前都检查在途审查。先从进程表查同 head 已登记 run 下的独立监督，即使发现者、核实器或退役槽位的目录已丢失也能拦截，再合并磁盘派发痕迹和同 run 的 `outcome.json` 已派发槽位（含历史裁决可推知的槽位）。已派发槽位即使整目录丢失，若既无有效终态回执、也无绑定 PID，或监督证据损坏，巡检也不合入、不追平，并让出队首。无派发槽位的沿用 PASS 不受此门影响。有有效回执（包括 `SupervisorNotStarted`）或确认绑定 PID 全部退出时，不因缺另一类证据而阻塞。真实监督命令行仍在时一律视为在途。裁决已完成且槽位有终态回执时，旧 PID 被无关进程复用不挡追平；裁决后改记 STALE（有 PASS、BLOCK 或 FAILED 的 `stale_from_verdict`）也照此判断。中途 STALE 或缺终态回执时，仍核对绑定 PID 是否存活。每次读取进程表限时 15 秒；双锁内读取失败记为 `evidence-insufficient`，停止本轮后续合入和追平，按失败关闭规则处理原生 auto-merge。
 
 即使还没有 `target.json`，巡检也按进程参数识别 `run-review`、`review-pr` 和 `migrate-stale`。巡检按空白切分 `ps` 展平的命令行，先定位审查模块和子命令。模块名可单独写在 `-m` 后，也可紧连写成 `-m<模块>`，或与其他 Python 短选项合写，如 `-um<模块>`。找到子命令后，巡检逐词提取 `--pr N` 和 `--pr=N` 的 ASCII 正整数候选，不把路径中的引号当作分隔符，不在 `--` 处截断，也不跳过看起来像其他选项的词。即使路径贡献了额外候选，也把所有候选 PR 视为在途。CLI 仍独立校验参数，包括 `--pr` 和 `--attempt`。并发上限按进程计数，一个进程只占一个名额。
 
@@ -192,7 +192,7 @@ HOST 切换步骤：
 
 中间沿用 PASS 还须满足这些条件才可跳过：`reused_from` 包含非空 `run_id`，`reviews` 为空列表，`verifier` 为 `null`，`graded_round.verified` 为空对象，且无工蜂派发痕迹。该 run 的发布描述须包含沿用来源。
 
-沿用和新派发前都核对该 PR 的历史 run 目录。若 run 目录是符号链接、`target.json` 不是常规文件（包括悬空符号链接），或已有派发、裁决等证据却缺少 `target.json`，不沿用、不派工；恢复有效登记后再继续。空目录或仅有 `owner.lock` 的未登记目录不影响沿用。
+沿用和新派发前都核对该 PR 的历史 run 目录。若 run 目录是符号链接、`target.json` 不是常规文件（包括悬空符号链接），或已有派发、裁决等证据却缺少 `target.json`，不沿用、不派工；恢复有效登记后再继续。若当前 attempt 已有运行证据但缺少 `target.json`，控制器持目录锁拒绝生成新身份；恢复原登记后再跑。空目录或仅有 `owner.lock` 时照常准入、登记，也不影响沿用。
 
 `patch_id` 是 `merge_base..head` 每个改动路径的路径、前后 mode、前后 blob 清单的 sha256，补丁逐字相同时才相等。控制器用 `git diff-tree` 生成清单，不受本地 diff 配置影响。不用 `git patch-id`，因为它忽略空白。main 只改了 PR 没碰的文件时 `patch_id` 不变；冲突解决，或 main 也改了 PR 碰过的文件，都会让它变化并触发重审。残余风险：同一补丁放到新 base 上语义可能变（例如 main 改了被调用的函数）。重审时模型会读新 base 上的相关源码，沿用时不读。CI 会在新 head 上重跑；汇总门 `ci-ok` 是 main 的必需检查（#1742 裁定），CI 失败会拦住合入。
 
@@ -225,7 +225,7 @@ HOST 切换步骤：
 
 控制器通过已校验的 `effects` 目录句柄读取、原子写入或撤销状态 journal。`reconcile` 也通过该句柄列举记录。`effects` 必须是真实目录，归当前用户所有，且组和其他用户均不可写。目录不合格时，控制器抛出 `EffectPending`，不发送状态。
 
-读取 `effects/status-*.json` 时，控制器以非阻塞方式打开文件，只接受常规文件，并核对属主和权限。JSON 的 `state` 只接受 `pending`、`done` 或 `reconciled_not_applied`。遇到无效状态、损坏或嵌套过深的 JSON、FIFO 或符号链接时，控制器保留原文件，抛出 `EffectPending` 并等待人工对账，不重发。状态写请求结果不明时只读回认领，不自动重发。续跑或迁移发现 `outcome.json` 是悬空符号链接时，保留链接待对账，不派工、不发布状态。读到裁决后先核对 `run_id` 与完整冻结 `target` 归属当前 run；不符时保留原记录，转人工对账。认领已发送终态时，不论依据是终态 journal、本地 `publication` 还是远端读回，都核对本地已有的 `state`、有效裁决和 `graded_round.verdict`；`graded_round` 非空时必须是 JSON 对象。当 `verdict` 为 `STALE` 时，有效裁决取 `stale_from_verdict`。冲突时保留原 `outcome.json` 和远端终态，转人工对账。
+读取 `effects/status-*.json` 时，控制器以非阻塞方式打开文件，只接受常规文件，并核对属主和权限。JSON 的 `state` 只接受 `pending`、`done` 或 `reconciled_not_applied`。遇到无效状态、损坏或嵌套过深的 JSON、FIFO 或符号链接时，控制器保留原文件，抛出 `EffectPending` 并等待人工对账，不重发。状态写请求结果不明时只读回认领，不自动重发。续跑或迁移发现 `outcome.json` 是悬空符号链接时，保留链接待对账，不派工、不发布状态。读到裁决后先核对 `run_id` 与完整冻结 `target` 归属当前 run；不符时保留原记录，转人工对账。认领已发送终态时，不论依据是终态 journal、本地 `publication` 还是远端读回，都核对本地已有的 `state`、有效裁决，并重算已有的 `graded_round` 核对其是否支持该终态。当 `verdict` 为 `STALE` 时，有效裁决取 `stale_from_verdict`。当前分级契约的 PASS/BLOCK 须有完整明细；沿用只允许没有核实结论的 PASS。冲突时保留原 `outcome.json`、journal 和远端终态，转人工对账。
 
 仅当主控已经核实远端未生效，才登记该事实，再原样恢复：
 

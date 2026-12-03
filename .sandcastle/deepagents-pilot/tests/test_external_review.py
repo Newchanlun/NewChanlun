@@ -324,7 +324,7 @@ def test_new_attempt_supersedes_inflight_old_run(lane):
 
 
 _BAD_REGISTRATION_TIMES = [None, 0, -1, True, "999"]
-_BAD_RUN_REGISTRATIONS = [*_BAD_REGISTRATION_TIMES, "损坏 JSON", "悬空链接"]
+_BAD_RUN_REGISTRATIONS = [*_BAD_REGISTRATION_TIMES, "损坏 JSON", "悬空链接", "错放另一 head", "并列时间"]
 
 
 def _save_bad_sibling_registration(lane, target, bad):
@@ -336,6 +336,10 @@ def _save_bad_sibling_registration(lane, target, bad):
         path.write_text("{")
     elif bad == "悬空链接":
         path.symlink_to("missing.json")
+    elif bad == "错放另一 head":
+        module._save(path, asdict(replace(other, head_sha="f" * 40)))
+    elif bad == "并列时间":
+        module._save(path, asdict(replace(other, registered_at_ns=target.registered_at_ns)))
     else:
         module._save(path, {**asdict(other), "registered_at_ns": bad})
 
@@ -1861,8 +1865,46 @@ def test_missing_target_blocks_dispatch_until_registration_is_restored(lane, env
     assert [r["model"] for r in result["reviews"] if r["verdict"] == "PASS"] == list(MODELS)
 
 
-@pytest.mark.parametrize("registered_at_ns", [0, -1])
-def test_nonpositive_reattempt_registration_blocks_reuse_of_earlier_pass(lane, env, registered_at_ns):
+@pytest.mark.parametrize("evidence", ["outcome.json", f"{MODELS[0]}/launch.json", "effects/status-success.json"])
+def test_missing_target_with_own_evidence_does_not_register_or_dispatch(lane, monkeypatch, evidence):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    registration = folder / "target.json"
+    registration.unlink()
+    path = folder / evidence
+    module._save(path, {"run_id": target.run_id})
+    before = path.read_bytes()
+
+    def unexpected(*args):
+        pytest.fail("已有运行证据，不能探查沿用或做空间准入")
+
+    monkeypatch.setattr(lane, "reusable", unexpected)
+    monkeypatch.setattr(lane, "admit_space", unexpected)
+    for entry in (lane.target, lane.review_pr):
+        with pytest.raises(EffectPending, match="已有运行证据但缺少 target.json"):
+            entry(1810, 1)
+    assert not registration.exists() and path.read_bytes() == before
+    assert not lane.gateway.sent and not _launches(lane)
+
+
+@pytest.mark.parametrize("has_lock", [False, True], ids=["空目录", "仅锁文件"])
+def test_missing_target_without_evidence_still_runs_admission(lane, monkeypatch, has_lock):
+    frozen = lane._frozen(load_target(lane.gateway, 1810), 1)
+    folder = lane.state_root / "runs" / frozen.key
+    folder.mkdir(parents=True, mode=0o700)
+    if has_lock:
+        (folder / "owner.lock").touch(mode=0o600)
+    admitted = []
+    monkeypatch.setattr(lane, "admit_space", admitted.append)
+
+    target = lane.target(1810, 1)
+
+    assert [candidate.run_id for candidate in admitted] == [target.run_id]
+    assert module._read(folder / "target.json") == asdict(target)
+
+
+@pytest.mark.parametrize("registration", [0, -1, "并列时间"])
+def test_unordered_reattempt_registration_blocks_reuse_of_earlier_pass(lane, env, registration):
     first = lane.review_pr(1810)
     assert first["verdict"] == "PASS"
     second = lane.review_pr(1810, 2)
@@ -1870,11 +1912,14 @@ def test_nonpositive_reattempt_registration_blocks_reuse_of_earlier_pass(lane, e
     assert second["verdict"] == "PASS" and same_head.head_sha == first["target"]["head_sha"]
     assert same_head.registered_at_ns > first["target"]["registered_at_ns"]
     folder = lane.state_root / "runs" / same_head.key
-    damaged = {**asdict(same_head), "registered_at_ns": registered_at_ns}
+    _advance_main(lane, env)
+    candidate = lane._frozen(load_target(lane.gateway, 1810), 1)
+    assert candidate.head_sha != same_head.head_sha and candidate.patch_id == same_head.patch_id
+    assert lane._reuse_source(candidate)["run_id"] == same_head.run_id
+    timestamp = first["target"]["registered_at_ns"] if registration == "并列时间" else registration
+    damaged = {**asdict(same_head), "registered_at_ns": timestamp}
     module._save(folder / "target.json", damaged)
     module._save(folder / "outcome.json", {**second, "target": damaged})
-    _advance_main(lane, env)
-
     candidate = lane.target(1810, 1)
     assert candidate.head_sha != same_head.head_sha and candidate.patch_id == same_head.patch_id
     assert not candidate.reuse_planned and lane._reuse_source(candidate) is None
@@ -1910,6 +1955,12 @@ def test_unrelated_patch_registration_cannot_hide_a_later_block(lane, env, fault
     target = lane.target(1810, 1)
     assert target.patch_id == original.patch_id and target.head_sha != original.head_sha
     assert not target.reuse_planned and lane.reusable(target) is None
+    if fault in ("错放另一补丁登记", "另一补丁登记时间非法"):
+        before = (list(lane.gateway.sent), _launches(lane))
+        with pytest.raises(EffectPending, match="同 PR 存在无效或错放的 run 登记"):
+            lane.review_pr(1810)
+        assert (lane.gateway.sent, _launches(lane)) == before
+        return
     result = lane.review_pr(1810)
     assert result["verdict"] == "PASS" and "reused_from" not in result
     assert [r["model"] for r in result["reviews"]] == list(MODELS)
@@ -2005,11 +2056,17 @@ def test_seq_opus_in_flight_reattempt_of_same_patch_vetoes_reuse(lane, env):
 def test_block_run_with_unknown_patch_vetoes_reuse(lane, env, monkeypatch):
     """补丁身份算不出的 BLOCK run 按同补丁处理（fail closed）。"""
     _, second = _second_opinion(lane, env, monkeypatch, ["BLOCK", "BLOCK"])
-    path = lane.state_root / "runs" / ReviewTarget(**second["target"]).key / "target.json"
-    legacy = json.loads(path.read_text())
-    legacy.pop("patch_id"), legacy.pop("review_contract")
-    legacy["head_sha"] = "e" * 40                                   # 冻结 head 已不在对象库
-    path.write_text(json.dumps(legacy))
+    original = ReviewTarget(**second["target"])
+    legacy = replace(original, head_sha="e" * 40, policy_version="external-pr-v1-kimi", patch_id="", review_contract="")
+    runs = lane.state_root / "runs"
+    folder = (runs / original.key).rename(runs / legacy.key)
+    registered = asdict(legacy)
+    del registered["patch_id"], registered["review_contract"]
+    saved = {**second, "target": registered}
+    module._save(folder / "target.json", registered)
+    module._save(folder / "outcome.json", saved)
+    assert module._valid_target_contract(legacy) and lane._patch_of(registered) is None
+    assert lane._settled({"outcome": saved}, folder=folder) and saved["verdict"] == "BLOCK"
     result = lane.review_pr(1810)
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
 
@@ -2364,12 +2421,17 @@ def test_unpublished_stale_requires_supervisor_exit(lane, monkeypatch, recovery,
     assert not list(folder.glob("outcome.stale-*.json")) and lane.gateway.sent == sent
 
 
+def _empty_pass_round():
+    return module.serialize_graded_round(module.evaluate_round(module.SINGLE_ROUND, (), {}))
+
+
 @pytest.mark.parametrize("bad_id", [{"id": None}, {}, {"id": 0}, {"id": -1}, {"id": True}, {"id": "123"}])
 def test_pending_terminal_claim_requires_positive_remote_id(lane, bad_id):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
-    saved = {"run_id": target.run_id, "target": asdict(target), "verdict": "PASS", "state": "success"}
+    saved = {"run_id": target.run_id, "target": asdict(target), "verdict": "PASS", "state": "success",
+             "graded_round": _empty_pass_round()}
     module._save(folder / "outcome.json", saved)
     journal = folder / "effects" / "status-success.json"
     pending = {"state": "pending"}
@@ -2393,8 +2455,11 @@ def test_pending_terminal_claim_requires_positive_remote_id(lane, bad_id):
 
 
 @pytest.mark.parametrize("entry", ["缺终态 journal", "仅登记", "只读认领"])
-def test_bound_terminal_with_invalid_id_cannot_be_treated_as_missing(lane, entry):
-    target = lane.target(1810, 1)
+def test_bound_terminal_with_invalid_id_cannot_be_treated_as_missing(lane, monkeypatch, entry):
+    # 本例只验证读回身份：缺分级明细的旧契约 BLOCK 仍可以对账。
+    with monkeypatch.context() as legacy:
+        legacy.setattr(module, "POLICY", "external-pr-v1-kimi")
+        target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     path = folder / "outcome.json"
     saved = {"run_id": target.run_id, "target": asdict(target), "verdict": "BLOCK", "state": "failure"}

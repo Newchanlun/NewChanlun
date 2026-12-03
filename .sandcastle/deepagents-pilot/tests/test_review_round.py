@@ -18,6 +18,7 @@ from test_external_review import (
     Gateway,
     _advance_main,
     _deep_json,
+    _empty_pass_round,
     _interrupt_before_reuse_success,
     _modes,
     _save_bad_sibling_registration,
@@ -411,7 +412,7 @@ def test_reuse_checks_all_registrations_before_filtering_by_patch(lane, env, fie
     assert lane.reuse_source(target) == expected
 
 
-def test_misfiled_cross_pr_pass_prevents_reuse_even_with_original_directory(lane, env, monkeypatch):
+def test_misfiled_cross_pr_pass_prevents_reuse_even_with_original_directory(lane, env, monkeypatch, tmp_path):
     first = lane.review_pr(1810)
     with monkeypatch.context() as scoped:
         scoped.setitem(lane.gateway.pr, "number", 1811)
@@ -431,6 +432,12 @@ def test_misfiled_cross_pr_pass_prevents_reuse_even_with_original_directory(lane
 
     assert lane.reuse_source(target) is None
     assert lane.reuse_admission(target, foreign) is None
+    sent, launches = list(lane.gateway.sent), _launches(lane)
+    with pytest.raises(EffectPending, match="同 PR 存在无效或错放的 run 登记"):
+        lane.review_pr(1810)
+    assert lane.gateway.sent == sent and _launches(lane) == launches
+
+    misplaced.rename(tmp_path / "misplaced")
     result = lane.review_pr(1810)
 
     assert result["publication"]["state"] == "success" and "reused_from" not in result
@@ -2550,13 +2557,63 @@ def test_sent_terminal_refuses_conflicting_decision(lane, monkeypatch, journal_s
     remote = lane.gateway.statuses(target.head_sha)
     launched = _launches(lane)
 
-    with pytest.raises(EffectPending, match="本 run 终态与 outcome 不符"):
+    message = "graded_round 明细不符" if "graded_round" in damage else "本 run 终态与 outcome 不符"
+    with pytest.raises(EffectPending, match=message):
         lane.review_pr(1810)
 
     assert path.read_bytes() == recorded_outcome and effect.read_bytes() == recorded_effect
     assert not list(folder.glob("outcome.stale-*.json"))
     assert lane.gateway.statuses(target.head_sha) == remote and lane.gateway.sent == ["pending", "success"]
     assert _launches(lane) == launched
+
+
+@pytest.mark.parametrize("stale", [False, True], ids=["续跑", "裁决后转STALE"])
+@pytest.mark.parametrize("damage", ["重要发现成立", "空明细", "缺明细", "字段损坏", "沿用带核实"])
+def test_pending_terminal_does_not_claim_inconsistent_graded_pass(lane, stale, damage):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
+    graded = _empty_pass_round()
+    saved = {"run_id": target.run_id, "target": asdict(target), "verdict": "PASS", "state": "success",
+             "graded_round": graded}
+    source = None
+    if damage == "重要发现成立":
+        findings = review.merge_and_dedupe_findings([
+            review.parse_finder_findings(review.MODELS[0], "BLOCK", [_finding("重要")]),
+        ])
+        finding = findings[0]
+        judgments = review.parse_verifier_judgments(
+            [finding.id], [json.dumps({"finding_id": finding.id, "status": "成立", "evidence": "源码核对"})],
+        )
+        blocked = review.serialize_graded_round(review.evaluate_round(review.SINGLE_ROUND, findings, judgments))
+        assert blocked["verdict"] == "BLOCK"
+        graded.update(confirmed_important=blocked["confirmed_important"], verified=blocked["verified"])
+    elif damage == "空明细":
+        saved["graded_round"] = None
+    elif damage == "缺明细":
+        del saved["graded_round"]
+    elif damage == "字段损坏":
+        graded["non_blocking"] = {}
+    else:
+        source = "valid-source"
+        saved.update(reviews=[], verifier=None, reused_from={"run_id": source})
+        graded["verified"] = {"F1": {"finding_id": "F1", "status": "不成立", "evidence": "源码核对"}}
+        assert normalize_graded_round(graded, "PASS") == graded
+    if stale:
+        saved.update(verdict="STALE", stale_from_verdict="PASS")
+    path, journal = folder / "outcome.json", folder / "effects" / "status-success.json"
+    review._save(path, saved)
+    review._save(journal, {"state": "pending"})
+    lane.gateway.set_status(target.head_sha, review.CONTEXT, "success", publisher._description("success", source))
+    before = (path.read_bytes(), journal.read_bytes(), lane.gateway.statuses(target.head_sha))
+
+    with pytest.raises(EffectPending, match="graded_round 明细不符"):
+        publisher.claim_terminal(saved)
+    with pytest.raises(EffectPending, match="graded_round 明细不符"):
+        lane.review_pr(1810)
+
+    assert (path.read_bytes(), journal.read_bytes(), lane.gateway.statuses(target.head_sha)) == before
+    assert not list(folder.glob("outcome.*.json")) and lane.gateway.sent == ["success"]
 
 
 @pytest.mark.parametrize("stale", [False, True])
@@ -2751,7 +2808,8 @@ def test_claim_rejects_local_decision_conflict_without_terminal_journal(lane, re
     review._save(path, saved)
     before = path.read_bytes()
 
-    with pytest.raises(EffectPending, match="本 run 终态与 outcome 不符"):
+    message = "graded_round 明细不符" if "graded_round" in decision else "本 run 终态与 outcome 不符"
+    with pytest.raises(EffectPending, match=message):
         lane.review_pr(1810)
 
     assert path.read_bytes() == before and not list(folder.glob("outcome.*.json"))
