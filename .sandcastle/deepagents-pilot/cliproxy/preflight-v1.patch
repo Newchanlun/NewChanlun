@@ -15484,10 +15484,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..fef86fc 100644
+index e69de29..c48edcb 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,27067 @@
+@@ -0,0 +1,27132 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -15940,7 +15940,7 @@ index e69de29..fef86fc 100644
 +type pendingColdProbeState struct {
 +	count         int
 +	failedTurnSeq uint64
-+	tainted       bool
++	tainted       atomic.Bool
 +}
 +
 +type sealedDirBinding struct {
@@ -16256,7 +16256,7 @@ index e69de29..fef86fc 100644
 +	finalizeWorkers               atomic.Int64
 +	cancelFailMu                  sync.Mutex
 +	activeCancelKeys              = make(map[string]bool)
-+	activeColdProbeKeys           = make(map[coldProbeKey]bool)
++	activeColdProbes              = make(map[coldProbeKey]*pendingColdProbeState)
 +	activeLedgerEntries           = make(map[string]*reviewEntry)
 +	activePendingStates           = make(map[string]*pendingReviewState)
 +	cancelFailPending             = make(map[coldProbeKey]cancelFailRecord)
@@ -17477,12 +17477,12 @@ index e69de29..fef86fc 100644
 +}
 +
 +func syncActiveColdProbeLocked(cpKey coldProbeKey) {
-+	alive := pendingColdProbes[cpKey] != nil
++	cp := pendingColdProbes[cpKey]
 +	cancelFailMu.Lock()
-+	if alive {
-+		activeColdProbeKeys[cpKey] = true
++	if cp != nil {
++		activeColdProbes[cpKey] = cp
 +	} else {
-+		delete(activeColdProbeKeys, cpKey)
++		delete(activeColdProbes, cpKey)
 +	}
 +	cancelFailMu.Unlock()
 +}
@@ -17491,16 +17491,23 @@ index e69de29..fef86fc 100644
 +	if pendingReviewTotal > 0 {
 +		pendingReviewTotal--
 +	}
-+	if failTurnSeq > 0 {
-+		if st := pendingReviewLaunches[cpKey.key]; st != nil && reviewOwnerMatches(st.owner, cpKey.owner) && failTurnSeq > st.failedTurnSeq {
-+			st.failedTurnSeq = failTurnSeq
++	cp := pendingColdProbes[cpKey]
++	cpTainted := cp != nil && cp.tainted.Load()
++	if failTurnSeq > 0 || cpTainted {
++		st := pendingReviewLaunches[cpKey.key]
++		if st != nil && reviewOwnerMatches(st.owner, cpKey.owner) {
++			if failTurnSeq > st.failedTurnSeq {
++				st.failedTurnSeq = failTurnSeq
++			}
++			if cpTainted {
++				st.tainted.Store(true)
++			}
 +		}
 +		if entry := reviewLedger[cpKey.key]; entry != nil && entryOwnerKnownMatches(entry, cpKey.owner) {
-+			st := pendingReviewLaunches[cpKey.key]
-+			enqueueExistingReviewTurnFailureLocked(entry, failTurnSeq, st != nil && reviewOwnerMatches(st.owner, cpKey.owner) && st.tainted.Load())
++			enqueueExistingReviewTurnFailureLocked(entry, failTurnSeq, cpTainted || (st != nil && reviewOwnerMatches(st.owner, cpKey.owner) && st.tainted.Load()))
 +		}
 +	}
-+	if cp := pendingColdProbes[cpKey]; cp != nil {
++	if cp != nil {
 +		if failTurnSeq > 0 && failTurnSeq > cp.failedTurnSeq {
 +			cp.failedTurnSeq = failTurnSeq
 +		}
@@ -17615,7 +17622,7 @@ index e69de29..fef86fc 100644
 +	// unrelated launches or cross-principal state.
 +	cpKey := coldProbeKey{key: rec.key, owner: rec.owner}
 +	sealingOrSealed, active := activeCancelKeys[rec.key]
-+	coldActive := activeColdProbeKeys[cpKey]
++	coldActive := activeColdProbes[cpKey] != nil
 +	if (!active || sealingOrSealed) && !coldActive {
 +		cancelFailMu.Unlock()
 +		return
@@ -17674,6 +17681,9 @@ index e69de29..fef86fc 100644
 +	if st != nil {
 +		st.tainted.Store(true)
 +	}
++	if cp := activeColdProbes[coldProbeKey{key: key, owner: callerOwner}]; cp != nil {
++		cp.tainted.Store(true)
++	}
 +	if entry != nil {
 +		// Active ledger entries share the single atomic sealDecision CAS with SealReview commit
 +		// and queue onto cancelFailEntries (bounded by len(reviewLedger)) so flooding cancelTaintPending
@@ -17720,6 +17730,9 @@ index e69de29..fef86fc 100644
 +	}
 +	if st != nil {
 +		st.tainted.Store(true)
++	}
++	if cp := activeColdProbes[coldProbeKey{key: key, owner: callerOwner}]; cp != nil {
++		cp.tainted.Store(true)
 +	}
 +	if entry != nil {
 +		if entry.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted) ||
@@ -18411,43 +18424,53 @@ index e69de29..fef86fc 100644
 +				reviewMu.Unlock()
 +				return nil, ErrUnavailable
 +			}
++			cp := pendingColdProbes[cpKey]
 +			var mergedFailedSeq uint64
-+			var mergedTainted bool
-+			if cp := pendingColdProbes[cpKey]; cp != nil {
++			if cp != nil {
 +				mergedFailedSeq = cp.failedTurnSeq
-+				mergedTainted = cp.tainted
-+				cp.count--
-+				if cp.count <= 0 {
-+					delete(pendingColdProbes, cpKey)
-+					syncActiveColdProbeLocked(cpKey)
-+				}
 +			}
-+			if mergedTainted {
-+				if pendingReviewTotal > 0 {
-+					pendingReviewTotal--
-+				}
-+				if curSt != nil {
-+					curSt.tainted.Store(true)
-+				}
-+				if ent := reviewLedger[key]; ent != nil && entryOwnerKnownMatches(ent, callerOwner) {
-+					enqueueExistingReviewTurnFailureLocked(ent, turnSeq, true)
-+				}
-+				reviewMu.Unlock()
-+				return nil, ErrUnavailable
-+			}
++			// Publish pendingReviewLaunches[key] (and sync activePendingStates[key]) BEFORE removing
++			// activeColdProbes[cpKey] and loading cp.tainted so a concurrent non-blocking taint under
++			// reviewMu contention cannot fall into a gap between the two maps.
 +			if curSt != nil {
 +				curSt.count++
 +				if mergedFailedSeq > curSt.failedTurnSeq {
 +					curSt.failedTurnSeq = mergedFailedSeq
 +				}
 +			} else {
-+				pendingReviewLaunches[key] = &pendingReviewState{
++				curSt = &pendingReviewState{
 +					count:         1,
 +					owner:         callerOwner,
 +					failedTurnSeq: mergedFailedSeq,
 +					started:       time.Now().UnixNano(),
 +				}
++				pendingReviewLaunches[key] = curSt
 +				syncActiveCancelKeyLocked(key)
++			}
++			mergedTainted := false
++			if cp != nil {
++				cp.count--
++				if cp.count <= 0 {
++					delete(pendingColdProbes, cpKey)
++					syncActiveColdProbeLocked(cpKey)
++				}
++				mergedTainted = cp.tainted.Load()
++			}
++			if mergedTainted || curSt.tainted.Load() {
++				curSt.tainted.Store(true)
++				if ent := reviewLedger[key]; ent != nil && entryOwnerKnownMatches(ent, callerOwner) {
++					enqueueExistingReviewTurnFailureLocked(ent, turnSeq, true)
++				}
++				curSt.count--
++				if curSt.count <= 0 {
++					delete(pendingReviewLaunches, key)
++					syncActiveCancelKeyLocked(key)
++				}
++				if pendingReviewTotal > 0 {
++					pendingReviewTotal--
++				}
++				reviewMu.Unlock()
++				return nil, ErrUnavailable
 +			}
 +			if ent := reviewLedger[key]; ent != nil && mergedFailedSeq > 0 && entryOwnerKnownMatches(ent, callerOwner) {
 +				enqueueExistingReviewTurnFailureLocked(ent, mergedFailedSeq, false)
@@ -30257,7 +30280,7 @@ index e69de29..fef86fc 100644
 +		st.tainted.Store(true)
 +	}
 +	if cp := pendingColdProbes[coldProbeKey{key: key, owner: callerOwner}]; cp != nil {
-+		cp.tainted = true
++		cp.tainted.Store(true)
 +	}
 +	if entry != nil {
 +		if entry.sealedFlag || entry.sealDecision.Load() == sealDecisionCommitted {
@@ -30331,7 +30354,7 @@ index e69de29..fef86fc 100644
 +		st.tainted.Store(true)
 +	}
 +	if cp := pendingColdProbes[coldProbeKey{key: key, owner: callerOwner}]; cp != nil {
-+		cp.tainted = true
++		cp.tainted.Store(true)
 +	}
 +	if entry != nil {
 +		if !entry.sealedFlag && entry.sealDecision.Load() != sealDecisionCommitted {
@@ -30568,7 +30591,7 @@ index e69de29..fef86fc 100644
 +			var preloadedDisk *reviewEntry
 +			var preloadedOnDisk bool
 +			hasPreloaded := false
-+			if !inLedger && !hasCachedRootLock(root) {
++			if !inLedger && !hasCachedRootLockMatchingCurrentDir(root) {
 +				preloadedDisk, preloadedOnDisk, lerr = loadReviewEntryFromDiskWithBudget(filepath.Join(root, launch), launch, "", callerOwner, nowLoad, &localBudget)
 +				if lerr == nil && preloadedOnDisk && preloadedDisk != nil && preloadedDisk.foreignDisk {
 +					lerr = ErrUnavailable
@@ -30621,7 +30644,7 @@ index e69de29..fef86fc 100644
 +		var preloadedDisk *reviewEntry
 +		var preloadedOnDisk bool
 +		hasPreloaded := false
-+		if !inLedger && !hasCachedRootLock(root) {
++		if !inLedger && !hasCachedRootLockMatchingCurrentDir(root) {
 +			preloadedDisk, preloadedOnDisk, err = loadReviewEntryFromDiskWithBudget(filepath.Join(root, launch), launch, "", callerOwner, nowLoad, &remInspect)
 +			if err != nil {
 +				if errors.Is(err, ErrForbidden) {
@@ -32136,6 +32159,13 @@ index e69de29..fef86fc 100644
 +				return SealInFlight, ""
 +			}
 +		}
++		// Astra R242 P1 #1: Same-owner requests still in cold disk probe for this launch MUST
++		// block SealReview with SealInFlight so a sibling turn cannot seal prematurely while
++		// another turn from the same principal is starting; other principals' probes remain isolated.
++		if cp := pendingColdProbes[coldProbeKey{key: key, owner: callerOwner}]; cp != nil && cp.count > 0 {
++			reviewMu.Unlock()
++			return SealInFlight, ""
++		}
 +		ent := reviewLedger[key]
 +		if ent != nil {
 +			if (ent.owner != "" || ent.ownerTag == "") && !reviewOwnerMatches(ent.owner, callerOwner) {
@@ -32179,7 +32209,7 @@ index e69de29..fef86fc 100644
 +					return SealUnavailable, ""
 +				}
 +				_, hasPBind := sealedBindings[key]
-+				if activeSealFlights[key] != nil || pendingReviewLaunches[key] != nil || reviewLedger[key] != nil || hasPBind {
++				if activeSealFlights[key] != nil || pendingReviewLaunches[key] != nil || pendingColdProbes[coldProbeKey{key: key, owner: callerOwner}] != nil || reviewLedger[key] != nil || hasPBind {
 +					reviewMu.Unlock()
 +					coldPreChecked = true
 +					continue
@@ -41116,30 +41146,57 @@ index e69de29..fef86fc 100644
 +	return held
 +}
 +
++func cachedRootLockMatchesStat(cleanRoot string, dev, ino uint64, hasID bool) bool {
++	if !hasID {
++		return false
++	}
++	rootLockMu.Lock()
++	held := rootLocks[cleanRoot]
++	matched := held != nil && held.rootDev == dev && held.rootIno == ino
++	rootLockMu.Unlock()
++	return matched
++}
++
++func hasCachedRootLockMatchingCurrentDir(root string) bool {
++	cleanRoot, ok := cleanPrivateRoot(root)
++	if !ok {
++		return false
++	}
++	rootLockMu.Lock()
++	held := rootLocks[cleanRoot]
++	if held == nil {
++		rootLockMu.Unlock()
++		return false
++	}
++	wantDev, wantIno := held.rootDev, held.rootIno
++	rootLockMu.Unlock()
++	lfi, err := lstatRootLockFn(cleanRoot)
++	if err != nil || !lfi.IsDir() || lfi.Mode()&os.ModeSymlink != 0 {
++		return false
++	}
++	curDev, curIno, hasID := statDevIno(lfi)
++	return hasID && curDev == wantDev && curIno == wantIno
++}
++
 +var peerFlockProbeFn = func(fd int) error {
 +	return unix.Flock(fd, unix.LOCK_SH|unix.LOCK_NB)
 +}
 +
 +// peerHoldsRootFlockReadOnlyContext checks without mutating root or sweeping .staging whether
-+// another process currently holds the exclusive single-writer BSD flock on root's directory inode.
-+// Waiting on the per-root init gate is strictly bounded by ctx, and any open/flock error other than
++// another process currently holds the exclusive single-writer BSD flock on root's current directory
++// inode. Cached root locks are only trusted when their (dev, ino) matches the pinned open directory,
++// waiting on the per-root init gate is strictly bounded by ctx, and any open/flock error other than
 +// a confirmed ENOENT root returns unavailable=true so transient storage errors never turn into 409.
 +func peerHoldsRootFlockReadOnlyContext(ctx context.Context, root string) (held bool, unavailable bool) {
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok {
 +		return false, true
 +	}
-+	if hasCachedRootLock(cleanRoot) {
-+		return false, false
-+	}
 +	unlockInit, okInit := acquireRootInitLockContext(ctx, cleanRoot)
 +	if !okInit {
 +		return false, true
 +	}
 +	defer unlockInit()
-+	if hasCachedRootLock(cleanRoot) {
-+		return false, false
-+	}
 +	f, notExist, err := openPinnedDirNoFollowStatus(cleanRoot)
 +	if err != nil {
 +		if notExist {
@@ -41148,6 +41205,14 @@ index e69de29..fef86fc 100644
 +		return false, true
 +	}
 +	defer f.Close()
++	fi, statErr := f.Stat()
++	if statErr != nil || !fi.IsDir() {
++		return false, true
++	}
++	curDev, curIno, hasID := statDevIno(fi)
++	if cachedRootLockMatchesStat(cleanRoot, curDev, curIno, hasID) {
++		return false, false
++	}
 +	if err := peerFlockProbeFn(int(f.Fd())); err != nil {
 +		runtime.KeepAlive(f)
 +		if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
@@ -78560,10 +78625,10 @@ index 0000000..92bf4fe
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..135ccc5
+index 0000000..7063e7c
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,4947 @@
+@@ -0,0 +1,5133 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -78586,6 +78651,7 @@ index 0000000..135ccc5
 +	"time"
 +
 +	"github.com/router-for-me/CLIProxyAPI/v8/sdk/httptransport"
++	"golang.org/x/sys/unix"
 +)
 +
 +// requireNonRoot checks whether the test is running under a non-root effective UID so real
@@ -83509,5 +83575,190 @@ index 0000000..135ccc5
 +	}
 +	if stInvalidEnolck != SealUnavailable || digInvalidEnolck != "" {
 +		t.Fatalf("cold seal on invalid marker with ENOLCK peer flock = (%v, %q), want (SealUnavailable, \"\")", stInvalidEnolck, digInvalidEnolck)
++	}
++
++	// 5j. Astra R242 P1 #1: Two concurrent same-owner cold BeginPendingReviewContext requests for the
++	//     same brand-new launch MUST prevent SealReviewWithDigestContext from returning SealOK while
++	//     the second request is still inside pendingColdProbes (SealInFlight instead!).
++	sameOwnerColdRoot := filepath.Join(t.TempDir(), "r272-same-owner-cold-inflight")
++	if err := os.Mkdir(sameOwnerColdRoot, 0o700); err != nil {
++		t.Fatalf("mkdir sameOwnerColdRoot: %v", err)
++	}
++	defer retireCachedRootLock(sameOwnerColdRoot)
++	sameOwnerColdLaunch := "review-e2720150-2222-4333-8444-555555550050"
++	sameOwnerColdSess := "11111111-2222-4333-8444-555555557250"
++
++	bothEntered := make(chan struct{}, 2)
++	releaseFirst := make(chan struct{})
++	releaseSecond := make(chan struct{})
++	var probeCallNum atomic.Int32
++	restoreTwoProbe := setColdDiskOwnerProbeHook(func(probeOwner string) {
++		if probeOwner != ownerA {
++			return
++		}
++		n := probeCallNum.Add(1)
++		bothEntered <- struct{}{}
++		if n == 1 {
++			<-releaseFirst
++		} else if n == 2 {
++			<-releaseSecond
++		}
++	})
++	defer restoreTwoProbe()
++
++	pCh := make(chan pendRes, 2)
++	for i := 0; i < 2; i++ {
++		go func() {
++			g, perr := BeginPendingReviewContext(ctxA, sameOwnerColdRoot, sameOwnerColdLaunch)
++			pCh <- pendRes{g: g, err: perr}
++		}()
++	}
++	<-bothEntered
++	<-bothEntered
++	close(releaseFirst)
++	p1Res := <-pCh
++	if p1Res.err != nil || p1Res.g == nil {
++		close(releaseSecond)
++		restoreTwoProbe()
++		t.Fatalf("first cold BeginPendingReviewContext = (%v, %v), want guard", p1Res.g, p1Res.err)
++	}
++	// Complete Turn 1 cleanly while Turn 2 (same ownerA!) is STILL paused in pendingColdProbes.
++	resP1, errRP1 := ReserveReviewContext(ctxA, sameOwnerColdRoot, sameOwnerColdLaunch, p1Res.g.TurnSeq())
++	if errRP1 != nil || resP1 == nil {
++		p1Res.g.ReleaseClean()
++		close(releaseSecond)
++		restoreTwoProbe()
++		t.Fatalf("ReserveReviewContext(Turn 1) = (%v, %v)", resP1, errRP1)
++	}
++	resP1.SetTurnSeq(p1Res.g.TurnSeq())
++	resP1.AttachPendingSlot(p1Res.g)
++	p1Res.g.Release()
++	ctxP1, colP1, errBP1 := BeginReviewReserved(ctxA, resP1, sameOwnerColdSess, "gpt-6.2-sol")
++	if errBP1 != nil {
++		resP1.Release()
++		close(releaseSecond)
++		restoreTwoProbe()
++		t.Fatalf("BeginReviewReserved(Turn 1): %v", errBP1)
++	}
++	ctxP1, exP1, errSP1 := colP1.Start(ctxP1, "codex", "gpt-6.2-sol")
++	if errSP1 != nil {
++		colP1.HandlerDone(false)
++		close(releaseSecond)
++		restoreTwoProbe()
++		t.Fatalf("Start(Turn 1): %v", errSP1)
++	}
++	sseP1 := `data: {"type":"response.completed","response":{"id":"resp_r272_same_cold_1","status":"completed","model":"gpt-6.2-sol","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}]}]}}` + "\n\n"
++	clP1 := httptransport.Decorate(ctxP1, &http.Client{Transport: fakeTransport(func(req *http.Request) (*http.Response, error) {
++		return &http.Response{
++			StatusCode: http.StatusOK,
++			Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
++			Body:       io.NopCloser(strings.NewReader(sseP1)),
++			TLS:        verifiedTLSState("chatgpt.com"),
++		}, nil
++	})})
++	reqP1, _ := http.NewRequestWithContext(ctxP1, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	respP1, errDoP1 := clP1.Do(reqP1)
++	if errDoP1 != nil {
++		exP1.End()
++		colP1.HandlerDone(false)
++		close(releaseSecond)
++		restoreTwoProbe()
++		t.Fatalf("Do(Turn 1): %v", errDoP1)
++	}
++	_, _ = io.ReadAll(respP1.Body)
++	_ = respP1.Body.Close()
++	observeStrictSSEForTest(colP1, []byte(sseP1))
++	exP1.End()
++	colP1.Complete(true)
++	colP1.HandlerDone(true)
++
++	// While Turn 2 is STILL in pendingColdProbes, ownerA sealing MUST get SealInFlight (NOT SealOK!).
++	stWhileCold2, digWhileCold2 := SealReviewWithDigestContext(ctxA, sameOwnerColdRoot, sameOwnerColdLaunch, sameOwnerColdSess)
++	close(releaseSecond)
++	restoreTwoProbe()
++	p2Res := <-pCh
++	if p2Res.g != nil {
++		p2Res.g.ReleaseClean()
++	}
++	if stWhileCold2 != SealInFlight || digWhileCold2 != "" {
++		t.Fatalf("SealReview while same-owner sibling still in pendingColdProbes = (%v, %q), want (SealInFlight, \"\")", stWhileCold2, digWhileCold2)
++	}
++
++	// 5k. Astra R242 P1 #2: Under contended reviewMu, non-blocking TaintExistingReviewOwnedContext by
++	//     the same owner while Turn 1 is still in pendingColdProbes (brand-new launch, not on disk)
++	//     MUST mark activeColdProbes[(key, owner)].tainted so Turn 1 fails closed when promoting!
++	taintColdRoot := filepath.Join(t.TempDir(), "r272-contended-cold-taint")
++	if err := os.Mkdir(taintColdRoot, 0o700); err != nil {
++		t.Fatalf("mkdir taintColdRoot: %v", err)
++	}
++	defer retireCachedRootLock(taintColdRoot)
++	taintColdLaunch := "review-e2720151-2222-4333-8444-555555550051"
++
++	taintColdEntered := make(chan struct{})
++	taintColdRelease := make(chan struct{})
++	var taintColdOnce atomic.Bool
++	restoreTaintColdHook := setColdDiskOwnerProbeHook(func(probeOwner string) {
++		if probeOwner == ownerA && taintColdOnce.CompareAndSwap(false, true) {
++			close(taintColdEntered)
++			<-taintColdRelease
++		}
++	})
++	defer restoreTaintColdHook()
++
++	taintColdCh := make(chan pendRes, 1)
++	go func() {
++		g, perr := BeginPendingReviewContext(ctxA, taintColdRoot, taintColdLaunch)
++		taintColdCh <- pendRes{g: g, err: perr}
++	}()
++	<-taintColdEntered
++	restoreTaintColdHook()
++
++	// Hold reviewMu while same-owner TaintExistingReviewOwnedContext runs for the brand-new launch!
++	reviewMu.Lock()
++	errContColdTaint := TaintExistingReviewOwnedContext(ctxA, taintColdRoot, taintColdLaunch)
++	reviewMu.Unlock()
++	close(taintColdRelease)
++	taintColdRes := <-taintColdCh
++	if taintColdRes.g != nil {
++		taintColdRes.g.ReleaseClean()
++	}
++	if errContColdTaint != nil {
++		t.Fatalf("contended TaintExistingReviewOwnedContext(same owner, cold brand-new) = %v, want nil", errContColdTaint)
++	}
++	if taintColdRes.g != nil || !errors.Is(taintColdRes.err, ErrUnavailable) {
++		t.Fatalf("cold BeginPendingReviewContext after contended same-owner taint = (%v, %v), want (nil, ErrUnavailable)", taintColdRes.g, taintColdRes.err)
++	}
++
++	// 5l. Astra R242 P2: If receipt root is replaced on disk (new inode at same path) while rootLocks
++	//     still caches the old inode, peerHoldsRootFlockReadOnlyContext MUST NOT trust the stale path
++	//     cache entry and MUST probe flock on the NEW inode (returning SealUnavailable when locked).
++	replaceParent := t.TempDir()
++	replaceRoot := filepath.Join(replaceParent, "r272-replaced-root")
++	replaceOld := filepath.Join(replaceParent, "r272-replaced-root-old")
++	defer retireCachedRootLock(replaceRoot)
++	runCompleteReviewTurnOwnedForTest(t, ctxA, replaceRoot, "review-e2720152-2222-4333-8444-555555550052", "11111111-2222-4333-8444-555555557252", "resp_r272_replace_seed")
++	if !hasCachedRootLock(replaceRoot) {
++		t.Fatalf("expected cached root lock on %s before replacement", replaceRoot)
++	}
++	if err := os.Rename(replaceRoot, replaceOld); err != nil {
++		t.Fatalf("rename replaceRoot -> replaceOld: %v", err)
++	}
++	if err := os.Mkdir(replaceRoot, 0o700); err != nil {
++		t.Fatalf("mkdir new replaceRoot: %v", err)
++	}
++	// Hold an independent exclusive flock on the NEW directory inode (simulating another proxy process).
++	peerFD, errPeerOpen := openPinnedDirNoFollow(replaceRoot)
++	if errPeerOpen != nil {
++		t.Fatalf("open new replaceRoot for peer flock: %v", errPeerOpen)
++	}
++	if errFlock := unix.Flock(int(peerFD.Fd()), unix.LOCK_EX|unix.LOCK_NB); errFlock != nil {
++		_ = peerFD.Close()
++		t.Fatalf("LOCK_EX on new replaceRoot: %v", errFlock)
++	}
++	stReplaced, digReplaced := SealReviewWithDigestContext(ctxA, replaceRoot, "review-e2720153-2222-4333-8444-555555550053", sess)
++	_ = unix.Flock(int(peerFD.Fd()), unix.LOCK_UN)
++	_ = peerFD.Close()
++	if stReplaced != SealUnavailable || digReplaced != "" {
++		t.Fatalf("cold seal after root dir replacement with peer LOCK_EX = (%v, %q), want (SealUnavailable, \"\")", stReplaced, digReplaced)
 +	}
 +}
