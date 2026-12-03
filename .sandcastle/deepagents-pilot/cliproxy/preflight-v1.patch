@@ -16187,10 +16187,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..08473d9 100644
+index e69de29..7e89113 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,27585 @@
+@@ -0,0 +1,27660 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -16340,6 +16340,23 @@ index e69de29..08473d9 100644
 +		return reviewOwnerMatches(entry.owner, callerOwner)
 +	}
 +	return false
++}
++
++func computeStagingKeyID(stagingKey []byte) string {
++	if len(stagingKey) != 32 {
++		return ""
++	}
++	mac := hmac.New(sha256.New, stagingKey)
++	_, _ = mac.Write([]byte("cpa-staging-key-id-v1\x00"))
++	return hex.EncodeToString(mac.Sum(nil))
++}
++
++func stagingKeyIDMatches(stagingKey []byte, storedKeyID string) bool {
++	if len(stagingKey) != 32 || !isSHA256Hex(storedKeyID) {
++		return false
++	}
++	want := computeStagingKeyID(stagingKey)
++	return want != "" && subtle.ConstantTimeCompare([]byte(storedKeyID), []byte(want)) == 1
 +}
 +
 +func computeReviewOwnerTag(stagingKey []byte, launch string, startedNS int64, owner string) string {
@@ -17112,6 +17129,12 @@ index e69de29..08473d9 100644
 +}
 +
 +const maxRootBucketStates = 64
++
++// maxUnkeyedReviewDirsForColdInit is the maximum number of existing unowned review-* directories
++// permitted at startup when .staging-key is absent, reserving 16 inspections out of
++// maxReclaimInspectPerCall (64) for cold admission setup (preload, .staging probe/mkdir, optional
++// staging-key.tmp recovery, staged dir open, and post-init index refresh).
++const maxUnkeyedReviewDirsForColdInit = maxReclaimInspectPerCall - 16
 +
 +var maxPinnedStagingKeys = maxReviewLedgerEntries
 +
@@ -21001,6 +21024,16 @@ index e69de29..08473d9 100644
 +	sseContentPartSchemaKeys = map[string]struct{}{
 +		"type": {}, "text": {}, "refusal": {}, "annotations": {}, "data": {}, "transcript": {},
 +	}
++	sseAnnotationSchemaKeys = map[string]struct{}{
++		"type": {}, "url": {}, "title": {}, "start_index": {}, "end_index": {},
++		"file_id": {}, "filename": {}, "container_id": {}, "index": {},
++	}
++	sseWebSearchActionSchemaKeys = map[string]struct{}{
++		"type": {}, "query": {}, "queries": {}, "sources": {}, "url": {}, "pattern": {},
++	}
++	sseWebSearchSourceSchemaKeys = map[string]struct{}{
++		"type": {}, "url": {},
++	}
 +)
 +
 +const maxStrictJSONNodes = 32768
@@ -21525,7 +21558,7 @@ index e69de29..08473d9 100644
 +	}
 +	var anns []string
 +	ok := forEachJSONArrayElement(trimmed, maxTrackedContentParts, func(elem json.RawMessage) bool {
-+		obj, err := decodeExactJSONObject(elem, nil)
++		obj, err := decodeExactJSONObject(elem, sseAnnotationSchemaKeys)
 +		if err != nil || !isValidOutputAnnotation(obj, maxRuneLen) {
 +			return false
 +		}
@@ -21692,7 +21725,9 @@ index e69de29..08473d9 100644
 +	if !hasResponseError(rawAction) {
 +		return false
 +	}
-+	actionFields, err := decodeExactJSONObject(rawAction, nil)
++	// Astra R251 P2 #1: Reject case-insensitive aliases of protocol fields (e.g. "Query" alongside
++	// "query") on action and its sources objects while preserving nested free-form metadata.
++	actionFields, err := decodeExactJSONObject(rawAction, sseWebSearchActionSchemaKeys)
 +	if err != nil {
 +		return false
 +	}
@@ -21730,7 +21765,7 @@ index e69de29..08473d9 100644
 +		}
 +		if rawSrcs, exists := actionFields["sources"]; exists && hasResponseError(rawSrcs) {
 +			okSrcs := forEachJSONArrayElement(trimJSONSpace(rawSrcs), maxTrackedContentParts, func(elem json.RawMessage) bool {
-+				srcFields, err := decodeExactJSONObject(elem, nil)
++				srcFields, err := decodeExactJSONObject(elem, sseWebSearchSourceSchemaKeys)
 +				if err != nil {
 +					return false
 +				}
@@ -21738,11 +21773,15 @@ index e69de29..08473d9 100644
 +				if !okST || !hasST || strings.TrimSpace(srcType) == "" || strings.TrimSpace(srcType) != srcType || len(srcType) > maxStrictIdentityBytes {
 +					return false
 +				}
-+				if srcType == "url" {
++				// Astra R251 P1: Fail closed on unknown or wrong-case source types instead of
++				// skipping URL verification for non-"url" types.
++				switch srcType {
++				case "url":
 +					u, hasU, okU := exactOptionalStringPresent(srcFields, "url")
 +					return okU && hasU && isValidWebSearchHTTPURL(u)
++				default:
++					return false
 +				}
-+				return true
 +			})
 +			if !okSrcs {
 +				return false
@@ -22701,7 +22740,7 @@ index e69de29..08473d9 100644
 +			c.taintStreamAnomaly()
 +			return out, false
 +		}
-+		annObj, errAnn := decodeExactJSONObject(rawAnn, nil)
++		annObj, errAnn := decodeExactJSONObject(rawAnn, sseAnnotationSchemaKeys)
 +		if errAnn != nil || !isValidOutputAnnotation(annObj, -1) {
 +			c.taintStreamAnomaly()
 +			return out, false
@@ -28993,10 +29032,11 @@ index e69de29..08473d9 100644
 +		"started_ns": receiptJSONInt64,
 +	}
 +	reviewMarkerWithOwnerJSONKeys = map[string]receiptJSONKind{
-+		"schema":     receiptJSONString,
-+		"launch":     receiptJSONString,
-+		"started_ns": receiptJSONInt64,
-+		"owner_tag":  receiptJSONString,
++		"schema":       receiptJSONString,
++		"launch":       receiptJSONString,
++		"started_ns":   receiptJSONInt64,
++		"owner_tag":    receiptJSONString,
++		"owner_key_id": receiptJSONString,
 +	}
 +	stagingKeyJSONKeys = map[string]receiptJSONKind{
 +		"schema": receiptJSONString,
@@ -35489,6 +35529,9 @@ index e69de29..08473d9 100644
 +	stagingExact0700 := false
 +	hasStagingKey := false
 +	hasOwnerTaggedReview := false
++	existingReviewDirCount := 0
++	firstOwnerKeyID := ""
++	ownerKeyIDConflict := false
 +	var stagingKeyBytes []byte
 +	for _, name := range names {
 +		if name == ".staging" {
@@ -35579,6 +35622,7 @@ index e69de29..08473d9 100644
 +			return fmt.Errorf("existing receipt root %q contains unverifiable or corrupt receipt directory %q; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, name, ErrUnavailable)
 +		}
 +		if isRev {
++			existingReviewDirCount++
 +			marker, okMarker, transMarker := readVerifiedProducerMarkerFullInSubdirStatus(subRoot, name)
 +			if transMarker || !okMarker {
 +				_ = subRoot.Close()
@@ -35586,15 +35630,33 @@ index e69de29..08473d9 100644
 +			}
 +			if marker.OwnerTag != "" {
 +				hasOwnerTaggedReview = true
++				if firstOwnerKeyID == "" {
++					firstOwnerKeyID = marker.OwnerKeyID
++				} else if subtle.ConstantTimeCompare([]byte(firstOwnerKeyID), []byte(marker.OwnerKeyID)) != 1 {
++					ownerKeyIDConflict = true
++				}
 +			}
 +		}
 +		_ = subRoot.Close()
 +	}
-+	// Astra R243 P2 #2: Any existing review directory carrying an HMAC owner_tag requires the
-+	// matching .staging-key to be present at startup; otherwise cold repeat seals fail 503 and
-+	// regenerating a fresh random .staging-key would turn prior owners into permanent 403s.
++	// Astra R243 P2 #2 + Astra R251 P2 #3: Any existing review directory carrying an HMAC owner_tag
++	// requires the matching .staging-key to be present at startup (verified via owner_key_id BEFORE
++	// listening and BEFORE pinning .staging-key's fingerprint), otherwise cold repeat seals would
++	// fail or misclassify legitimate owners as 403 and require a restart even after restoring the key.
 +	if hasOwnerTaggedReview && !hasStagingKey {
 +		return fmt.Errorf("existing receipt root %q contains owner-tagged review receipts without .staging-key; restore .staging-key or migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++	}
++	if hasOwnerTaggedReview && (ownerKeyIDConflict || !stagingKeyIDMatches(stagingKeyBytes, firstOwnerKeyID)) {
++		return fmt.Errorf("existing receipt root %q .staging-key does not match existing review owner_key_id; restore the matching .staging-key or migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++	}
++	// Astra R251 P2 #2: When .staging-key is absent, the first runtime request must scan every
++	// existing review-* directory within the per-request inspectBudget (maxReclaimInspectPerCall)
++	// alongside cold-root setup (preload, .staging probe/mkdir, optional staging-key.tmp recovery,
++	// staged dir verification, and post-init index refresh). Fail fast before listening if the
++	// existing review-* count exceeds maxUnkeyedReviewDirsForColdInit so startup never accepts a
++	// root that cannot initialize .staging-key on its first request.
++	if !hasStagingKey && existingReviewDirCount > maxUnkeyedReviewDirsForColdInit {
++		return fmt.Errorf("existing receipt root %q has %d review directories without .staging-key (exceeds cold-init scan budget %d); restore .staging-key or migrate to a fresh empty 0700 receipt root: %w", cleanRoot, existingReviewDirCount, maxUnkeyedReviewDirsForColdInit, ErrUnavailable)
 +	}
 +	// When .staging exists without .staging-key, verify read-only that:
 +	// (a) .staging/staging-key.tmp (if present) is an exact recoverable prefix accepted by
@@ -35957,23 +36019,24 @@ index e69de29..08473d9 100644
 +}
 +
 +type reviewReservationMarker struct {
-+	Schema   string `json:"schema"`
-+	Launch   string `json:"launch"`
-+	Started  int64  `json:"started_ns"`
-+	OwnerTag string `json:"owner_tag,omitempty"`
++	Schema     string `json:"schema"`
++	Launch     string `json:"launch"`
++	Started    int64  `json:"started_ns"`
++	OwnerTag   string `json:"owner_tag,omitempty"`
++	OwnerKeyID string `json:"owner_key_id,omitempty"`
 +}
 +
 +func decodeReviewReservationMarker(raw []byte) (reviewReservationMarker, bool) {
 +	var marker reviewReservationMarker
 +	if decodeExactReceiptJSON(raw, reviewMarkerWithOwnerJSONKeys, &marker) == nil {
-+		if marker.Schema == ReviewSchema && ValidReviewLaunch(marker.Launch) && marker.Started > 0 && isSHA256Hex(marker.OwnerTag) {
++		if marker.Schema == ReviewSchema && ValidReviewLaunch(marker.Launch) && marker.Started > 0 && isSHA256Hex(marker.OwnerTag) && isSHA256Hex(marker.OwnerKeyID) {
 +			return marker, true
 +		}
 +		return reviewReservationMarker{}, false
 +	}
 +	marker = reviewReservationMarker{}
 +	if decodeExactReceiptJSON(raw, reviewMarkerJSONKeys, &marker) == nil {
-+		if marker.Schema == ReviewSchema && ValidReviewLaunch(marker.Launch) && marker.Started > 0 && marker.OwnerTag == "" {
++		if marker.Schema == ReviewSchema && ValidReviewLaunch(marker.Launch) && marker.Started > 0 && marker.OwnerTag == "" && marker.OwnerKeyID == "" {
 +			return marker, true
 +		}
 +	}
@@ -40243,22 +40306,26 @@ index e69de29..08473d9 100644
 +}
 +
 +func marshalReservationMarker(name string, started int64) ([]byte, error) {
-+	return marshalReservationMarkerWithOwner(name, started, "")
++	return marshalReservationMarkerWithOwner(name, started, "", "")
 +}
 +
-+func marshalReservationMarkerWithOwner(name string, started int64, ownerTag string) ([]byte, error) {
++func marshalReservationMarkerWithOwner(name string, started int64, ownerTag, ownerKeyID string) ([]byte, error) {
 +	if started <= 0 {
 +		started = time.Now().UnixNano()
 +	}
 +	if ValidReviewLaunch(name) {
-+		if ownerTag != "" && !isSHA256Hex(ownerTag) {
++		if (ownerTag == "") != (ownerKeyID == "") {
++			return nil, ErrUnavailable
++		}
++		if ownerTag != "" && (!isSHA256Hex(ownerTag) || !isSHA256Hex(ownerKeyID)) {
 +			return nil, ErrUnavailable
 +		}
 +		return json.Marshal(reviewReservationMarker{
-+			Schema:   ReviewSchema,
-+			Launch:   name,
-+			Started:  started,
-+			OwnerTag: ownerTag,
++			Schema:     ReviewSchema,
++			Launch:     name,
++			Started:    started,
++			OwnerTag:   ownerTag,
++			OwnerKeyID: ownerKeyID,
 +		})
 +	}
 +	if ValidPreflightSession(name) {
@@ -40525,6 +40592,7 @@ index e69de29..08473d9 100644
 +		started = time.Now().UnixNano()
 +	}
 +	ownerTag := ""
++	ownerKeyID := ""
 +	if reviewBucket && owner != "" {
 +		stagingKey, okKey := readStagingKey(rootHandle)
 +		if !okKey {
@@ -40534,14 +40602,15 @@ index e69de29..08473d9 100644
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
 +		ownerTag = computeReviewOwnerTag(stagingKey, name, started, owner)
-+		if ownerTag == "" {
++		ownerKeyID = computeStagingKeyID(stagingKey)
++		if ownerTag == "" || ownerKeyID == "" {
 +			_ = stageSubFD.Close()
 +			_ = stageSubRoot.Close()
 +			_ = removeStagingEntryTracked(root, stagingRoot, stageDirName)
 +			return nil, nil, false, 0, 0, false, "", ErrUnavailable
 +		}
 +	}
-+	markerData, err := marshalReservationMarkerWithOwner(name, started, ownerTag)
++	markerData, err := marshalReservationMarkerWithOwner(name, started, ownerTag, ownerKeyID)
 +	if err != nil {
 +		_ = stageSubFD.Close()
 +		_ = stageSubRoot.Close()
@@ -42207,6 +42276,12 @@ index e69de29..08473d9 100644
 +	if keyErr != nil {
 +		return "", ErrUnavailable
 +	}
++	// Astra R251 P2 #3: Verify that .staging-key matches the marker's owner_key_id BEFORE checking
++	// owner_tag or pinning the key fingerprint, so a mismatched .staging-key backup returns retryable
++	// 503 (ErrUnavailable) without turning legitimate owners into 403 or pinning the wrong key.
++	if !stagingKeyIDMatches(stagingKey, marker.OwnerKeyID) {
++		return "", ErrUnavailable
++	}
 +	matched, unavail := reviewOwnerTagMatches(stagingKey, marker.Launch, marker.Started, marker.OwnerTag, callerOwner)
 +	if unavail {
 +		return "", ErrUnavailable
@@ -43777,10 +43852,10 @@ index e69de29..08473d9 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..046cc98 100644
+index e69de29..e1b231d 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35929 @@
+@@ -0,0 +1,35936 @@
 +package preflightreceipt
 +
 +import (
@@ -61320,6 +61395,11 @@ index e69de29..046cc98 100644
 +		{"search_empty_queries", `{"type":"search","queries":[]}`},
 +		{"search_bad_source_url", `{"type":"search","sources":[{"type":"url","url":"javascript:alert(1)"}]}`},
 +		{"search_non_array_sources", `{"type":"search","sources":"bad"}`},
++		{"search_source_wrong_case_type", `{"type":"search","sources":[{"type":"URL","url":"https://platform.openai.com/docs"}]}`},
++		{"search_source_unknown_type", `{"type":"search","sources":[{"type":"unknown"}]}`},
++		{"search_case_alias_query", `{"type":"search","query":"safe","Query":"evil"}`},
++		{"search_wrong_case_query_only", `{"type":"search","Query":"evil"}`},
++		{"search_source_case_alias_url", `{"type":"search","sources":[{"type":"url","url":"https://platform.openai.com/docs","URL":"javascript:alert(1)"}]}`},
 +		{"open_page_empty_url", `{"type":"open_page","url":""}`},
 +		{"open_page_non_string_url", `{"type":"open_page","url":123}`},
 +		{"open_page_non_http_url", `{"type":"open_page","url":"javascript:alert(1)"}`},
@@ -61352,6 +61432,7 @@ index e69de29..046cc98 100644
 +		{"search_empty_sources", `{"type":"search","sources":[]}`},
 +		{"search_null_query_and_queries", `{"type":"search","query":null,"queries":null,"sources":[{"type":"url","url":"https://platform.openai.com/docs"}]}`},
 +		{"search_type_only", `{"type":"search"}`},
++		{"search_with_freeform_nested_meta", `{"type":"search","query":"chanlun","meta":{"a":1,"A":2}}`},
 +		{"open_page", `{"type":"open_page","url":"https://platform.openai.com/docs"}`},
 +		{"open_page_missing_url", `{"type":"open_page"}`},
 +		{"open_page_null_url", `{"type":"open_page","url":null}`},
@@ -68333,6 +68414,7 @@ index e69de29..046cc98 100644
 +				{"ed", "通过", `{"type":"file_path","file_id":"f1","index":3}`, SealOK},
 +				{"ee", "通过", `{"type":"file_citation","file_id":"f1","filename":"a.txt","index":-1}`, SealRejected},
 +				{"ef", "通过", `{"type":"file_path","file_id":"f1","index":-1}`, SealRejected},
++				{"f0", "通过", `{"type":"url_citation","url":"https://example.com","URL":"https://evil.example","title":"T","start_index":0,"end_index":2}`, SealRejected},
 +			} {
 +				stSpan, _ := runDone(
 +					t,
@@ -79908,10 +79990,10 @@ index 0000000..dec4209
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..63ee4c3
+index 0000000..2a95936
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,6060 @@
+@@ -0,0 +1,6159 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -85645,6 +85727,55 @@ index 0000000..63ee4c3
 +	if _, statErr := os.Lstat(filepath.Join(budgetNoKeyRoot, ".staging-key")); !errors.Is(statErr, os.ErrNotExist) {
 +		t.Fatalf("budget-exhausted scan unexpectedly created .staging-key: statErr=%v", statErr)
 +	}
++	// Astra R251 P2 #2: Startup ValidateConfiguredRoot MUST also reject the same 70-dir unkeyed
++	// root BEFORE listening (and enforce the cold-init budget headroom boundary:
++	// maxUnkeyedReviewDirsForColdInit passes both startup and cold admission, while +1 fails fast at startup).
++	if err := ValidateConfiguredRoot(budgetNoKeyRoot); !errors.Is(err, ErrUnavailable) {
++		t.Fatalf("ValidateConfiguredRoot(70-dir no-key root) = %v, want ErrUnavailable", err)
++	}
++	const coldInitUnkeyedCap = maxUnkeyedReviewDirsForColdInit
++	boundaryOKRoot := filepath.Join(t.TempDir(), "r272-nokey-boundary-ok")
++	if err := ensurePrivateRoot(boundaryOKRoot); err != nil {
++		t.Fatalf("ensurePrivateRoot(boundaryOKRoot): %v", err)
++	}
++	defer retireCachedRootLock(boundaryOKRoot)
++	for i := 0; i < coldInitUnkeyedCap; i++ {
++		ln := fmt.Sprintf("review-e2720256-2222-4333-8444-55555555%04d", i)
++		ld := filepath.Join(boundaryOKRoot, ln)
++		if err := os.Mkdir(ld, 0o700); err != nil {
++			t.Fatal(err)
++		}
++		mRaw, _ := marshalReservationMarker(ln, nowNoKeyNS)
++		if err := os.WriteFile(filepath.Join(ld, "producer.json"), mRaw, 0o600); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if err := ValidateConfiguredRoot(boundaryOKRoot); err != nil {
++		t.Fatalf("ValidateConfiguredRoot(%d-dir no-key root) = %v, want nil", coldInitUnkeyedCap, err)
++	}
++	// Adding one more (57th) unowned review-* dir pushes it past cold-init budget headroom -> startup rejects.
++	extraLn := fmt.Sprintf("review-e2720256-2222-4333-8444-55555555%04d", coldInitUnkeyedCap)
++	extraDir := filepath.Join(boundaryOKRoot, extraLn)
++	if err := os.Mkdir(extraDir, 0o700); err != nil {
++		t.Fatal(err)
++	}
++	extraMRaw, _ := marshalReservationMarker(extraLn, nowNoKeyNS)
++	if err := os.WriteFile(filepath.Join(extraDir, "producer.json"), extraMRaw, 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if err := ValidateConfiguredRoot(boundaryOKRoot); !errors.Is(err, ErrUnavailable) {
++		t.Fatalf("ValidateConfiguredRoot(%d-dir no-key root) = %v, want ErrUnavailable", coldInitUnkeyedCap+1, err)
++	}
++	if err := os.RemoveAll(extraDir); err != nil {
++		t.Fatal(err)
++	}
++	// With 56 unowned dirs, first cold ReserveReviewContext succeeds and initializes .staging-key.
++	if res56, err56 := ReserveReviewContext(ctxA, boundaryOKRoot, "review-e2720256-2222-4333-8444-555555559901", 0); res56 == nil || err56 != nil {
++		t.Fatalf("cold ReserveReviewContext(%d-dir no-key root) = (%v, %v), want reservation", coldInitUnkeyedCap, res56, err56)
++	} else {
++		res56.Release()
++	}
++
 +	// Astra R248 P1 #2: Replacing child launch/producer.json with an owner_tag AFTER ValidateConfiguredRoot
 +	// (leaving root directory metadata completely untouched!) MUST still be caught under root flock!
 +	childMutRoot := filepath.Join(t.TempDir(), "r272-child-producer-mutation")
@@ -85665,7 +85796,7 @@ index 0000000..63ee4c3
 +		t.Fatalf("ValidateConfiguredRoot(childMutRoot before mutation) = %v, want nil", err)
 +	}
 +	// Mutate ONLY child producer.json to add an owner_tag (root dir mtime/nlink stays unchanged!).
-+	ownedRaw, _ := marshalReservationMarkerWithOwner(childMutExisting, nowNoKeyNS, strings.Repeat("c", 64))
++	ownedRaw, _ := marshalReservationMarkerWithOwner(childMutExisting, nowNoKeyNS, strings.Repeat("c", 64), strings.Repeat("d", 64))
 +	if err := os.WriteFile(filepath.Join(childMutDir, "producer.json"), ownedRaw, 0o600); err != nil {
 +		t.Fatalf("mutate child producer.json with owner_tag: %v", err)
 +	}
@@ -85969,6 +86100,56 @@ index 0000000..63ee4c3
 +		retireCachedRootLock(idleRoot4)
 +		if err := ValidateConfiguredRoot(fifthRoot); err != nil {
 +			t.Fatalf("ValidateConfiguredRoot(fifthRoot) after idling root 4 = %v, want nil", err)
++		}
++	})
++
++	// 6a. Astra R251 P2 #3: Cold startup ValidateConfiguredRoot and cold runtime checkSubRootOwnerAccess
++	//     MUST detect a mismatched .staging-key backup against producer.json's owner_key_id BEFORE
++	//     pinning the mismatched key or turning legitimate owners into 403; restoring the matching
++	//     .staging-key recovers both ValidateConfiguredRoot and repeat SealOK in the SAME process!
++	t.Run("r251-cold-start-mismatched-staging-key-detected-via-owner-key-id", func(t *testing.T) {
++		mmRoot := filepath.Join(t.TempDir(), "r251-mismatched-staging-key")
++		if err := ensurePrivateRoot(mmRoot); err != nil {
++			t.Fatalf("ensurePrivateRoot(mmRoot): %v", err)
++		}
++		t.Cleanup(func() { ResetReviewStateForTest(mmRoot) })
++		mmLaunch := "review-e2720251-2222-4333-8444-555555550001"
++		mmSess := "11111111-2222-4333-8444-555555557511"
++		runCompleteReviewTurnOwnedForTest(t, ctxA, mmRoot, mmLaunch, mmSess, "resp_r251_mm")
++		stOrig, digOrig := SealReviewWithDigestContext(ctxA, mmRoot, mmLaunch, mmSess)
++		if stOrig != SealOK || !isSHA256Hex(digOrig) {
++			t.Fatalf("initial seal = (%v, %q), want (SealOK, sha256)", stOrig, digOrig)
++		}
++		mmKeyPath := filepath.Join(mmRoot, ".staging-key")
++		origKeyRaw, err := os.ReadFile(mmKeyPath)
++		if err != nil {
++			t.Fatal(err)
++		}
++
++		// Simulate cold restart with a valid but MISMATCHED backup .staging-key.
++		ResetReviewStateForTest(mmRoot)
++		if err := os.WriteFile(mmKeyPath, otherSwapKeyRaw, 0o600); err != nil {
++			t.Fatal(err)
++		}
++		if err := ValidateConfiguredRoot(mmRoot); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("ValidateConfiguredRoot with mismatched .staging-key backup = %v, want ErrUnavailable", err)
++		}
++		// Cold repeat seal under mismatched backup MUST return retryable SealUnavailable (503, NOT SealForbidden/403)
++		// and MUST NOT pin the mismatched key.
++		if stMM, digMM := SealReviewWithDigestContext(ctxA, mmRoot, mmLaunch, mmSess); stMM != SealUnavailable || digMM != "" {
++			t.Fatalf("cold seal with mismatched .staging-key backup = (%v, %q), want (SealUnavailable, \"\")", stMM, digMM)
++		}
++
++		// Restore matching .staging-key in the SAME process (no ResetReviewStateForTest!) ->
++		// ValidateConfiguredRoot and repeat SealOK both recover immediately!
++		if err := os.WriteFile(mmKeyPath, origKeyRaw, 0o600); err != nil {
++			t.Fatal(err)
++		}
++		if err := ValidateConfiguredRoot(mmRoot); err != nil {
++			t.Fatalf("ValidateConfiguredRoot after restoring matching .staging-key = %v, want nil", err)
++		}
++		if stRec, digRec := SealReviewWithDigestContext(ctxA, mmRoot, mmLaunch, mmSess); stRec != SealOK || digRec != digOrig {
++			t.Fatalf("repeat seal after restoring matching .staging-key = (%v, %q), want (SealOK, %q)", stRec, digRec, digOrig)
 +		}
 +	})
 +}
