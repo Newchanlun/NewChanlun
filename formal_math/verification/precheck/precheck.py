@@ -126,12 +126,15 @@ ERR_FD = open_std_fd(2)
 
 
 STDERR_FORWARD_TIMEOUT_SEC = 0.05
+STDERR_FORWARD_TOTAL_BUDGET_SEC = 0.25
 STDOUT_WRITE_TIMEOUT_SEC = 1.0
 KILL_WAIT_TIMEOUT_SEC = 1.0
 MAX_RECORD_BYTES = 4096
 GIT_TIMEOUT_SEC = 30
 ACTIVE_PROCS = set()
 STDERR_NEEDS_LF = False
+STDERR_FORWARD_WAIT_SPENT = 0.0
+STDERR_FORWARD_MUTED = False
 _IN_CANCEL_CLEANUP = False
 CANCEL_SIGNALS = tuple(s for s in (signal.SIGTERM, signal.SIGINT, getattr(signal, "SIGHUP", None)) if s is not None)
 
@@ -457,15 +460,27 @@ def write_bounded_fd(fd, data, *, idle_timeout=None, deadline=None, private_nonb
 
 
 def forward_stderr(data, deadline=None):
-    """按原始文件描述符有界转发 Git 诊断，不改共享 fd 阻塞标志；记录已写出末尾是否缺换行，避免后续结构化 FAULT 粘连残行。"""
-    global STDERR_NEEDS_LF
-    if not data or ERR_FD is None:
+    """按原始文件描述符有界转发 Git 诊断，不改共享 fd 阻塞标志；全进程累计转发等待受总预算约束，耗尽后丢弃剩余诊断以免持续背压耗尽 Git 期限；记录已写出末尾是否缺换行，避免后续结构化 FAULT 粘连残行。"""
+    global STDERR_NEEDS_LF, STDERR_FORWARD_WAIT_SPENT, STDERR_FORWARD_MUTED
+    if not data or ERR_FD is None or STDERR_FORWARD_MUTED:
         return
-    cap = time.monotonic() + STDERR_FORWARD_TIMEOUT_SEC
+    rem_budget = STDERR_FORWARD_TOTAL_BUDGET_SEC - STDERR_FORWARD_WAIT_SPENT
+    if rem_budget <= 0:
+        STDERR_FORWARD_MUTED = True
+        return
+    t0 = time.monotonic()
+    cap = t0 + min(STDERR_FORWARD_TIMEOUT_SEC, rem_budget)
     limit = cap if deadline is None else min(deadline, cap)
-    written, _ = _write_bounded(ERR_FD, data, deadline=limit)
+    written, err = _write_bounded(ERR_FD, data, deadline=limit)
     if written > 0:
         STDERR_NEEDS_LF = data[written - 1:written] != b"\n"
+    if err is not None:
+        if err.errno in (errno.EPIPE, errno.EBADF):
+            STDERR_FORWARD_MUTED = True
+        else:
+            STDERR_FORWARD_WAIT_SPENT += max(time.monotonic() - t0, 0.005)
+            if STDERR_FORWARD_WAIT_SPENT >= STDERR_FORWARD_TOTAL_BUDGET_SEC:
+                STDERR_FORWARD_MUTED = True
 
 
 def kill_process_group(proc):
@@ -2143,8 +2158,10 @@ def _terminate_cancelled(cancelled_sig):
 
 
 def main(argv):
-    global OUT_FD, ERR_FD, STDERR_NEEDS_LF, _IN_CANCEL_CLEANUP
-    OUT_FD, ERR_FD, STDERR_NEEDS_LF, _IN_CANCEL_CLEANUP = open_std_fd(1), open_std_fd(2), False, False
+    global OUT_FD, ERR_FD, STDERR_NEEDS_LF, STDERR_FORWARD_WAIT_SPENT, STDERR_FORWARD_MUTED, _IN_CANCEL_CLEANUP
+    OUT_FD, ERR_FD, STDERR_NEEDS_LF, STDERR_FORWARD_WAIT_SPENT, STDERR_FORWARD_MUTED, _IN_CANCEL_CLEANUP = (
+        open_std_fd(1), open_std_fd(2), False, 0.0, False, False
+    )
     reds, fault, head, role = set(), None, b"", None
     try:
         try:
