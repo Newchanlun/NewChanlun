@@ -628,48 +628,66 @@ def _drain_outer_descendants(timeout_sec=3.0):
             time.sleep(0.01)
 
 
-def _drain_stream_bounded(stream, chunks, kept_bytes, max_keep=65536, max_read=262144):
-    """非阻塞有界排空子进程管道（用于超时清理宽限期与强杀后收集晚到故障诊断，绝不阻塞）。"""
-    if stream is None:
+_OUTER_FAULT_MARKERS = (b"Traceback (most recent call last):", b"SELFTEST_FAULT:")
+_OUTER_FAULT_OVERLAP = max(len(m) for m in _OUTER_FAULT_MARKERS) - 1
+
+
+def _scan_fault_chunk(scan_state, chunk):
+    if not scan_state[1] and chunk:
+        win = scan_state[0] + chunk
+        if any(mk in win for mk in _OUTER_FAULT_MARKERS):
+            scan_state[1] = True
+            scan_state[0] = b""
+        else:
+            scan_state[0] = win[-_OUTER_FAULT_OVERLAP:]
+
+
+def _drain_stream_bounded(stream, chunks, kept_bytes, scan_state=None, max_keep=65536, max_read=262144, until_eof=False):
+    """非阻塞排空子进程管道：保留不超过 max_keep 字节诊断文本，同时对全部已读字节流式扫描跨块故障标记；已关闭流视为 EOF，永不因 ValueError/OSError 中断回收。"""
+    if stream is None or getattr(stream, "closed", False):
         return kept_bytes
     try:
         import fcntl
     except ImportError:
         return kept_bytes
-    fd = stream.fileno()
+    try:
+        fd = stream.fileno()
+    except (OSError, ValueError):
+        return kept_bytes
     fl = None
     total_read = 0
+    end_t = time.monotonic() + 0.5
     try:
         fl = fcntl.fcntl(fd, fcntl.F_GETFL)
         fcntl.fcntl(fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
-        while total_read < max_read:
+        while (until_eof or total_read < max_read) and time.monotonic() < end_t:
             try:
                 chunk = os.read(fd, 8192)
             except BlockingIOError:
                 break
-            except OSError as e:
-                if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
-                    break
+            except OSError:
                 break
             if not chunk:
                 break
             total_read += len(chunk)
+            if scan_state is not None:
+                _scan_fault_chunk(scan_state, chunk)
             if kept_bytes < max_keep:
                 take = chunk[:max_keep - kept_bytes]
                 chunks.append(take)
                 kept_bytes += len(take)
-    except OSError:
+    except (OSError, ValueError):
         pass
     finally:
         if fl is not None:
             try:
                 fcntl.fcntl(fd, fcntl.F_SETFL, fl)
-            except OSError:
+            except (OSError, ValueError):
                 pass
     return kept_bytes
 
 
-def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_out=None):
+def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_out=None, stderr_scan_state=None):
     """在屏蔽取消信号的不可打断临界区内，先以 waitid(WNOWAIT) 核验子进程归属再发 SIGTERM 等待其完成清理，超时后强杀并由外层 subreaper 兜底清扫跨进程组后代；遇 ECHILD 或 waitid 失败绝不向未核验 PGID 发信号。"""
     old_mask = None
     if _CANCEL_SIGS and hasattr(signal, "pthread_sigmask"):
@@ -719,7 +737,7 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_o
                 grace_end = time.monotonic() + grace_sec
                 while time.monotonic() < grace_end:
                     if stderr_chunks_out is not None:
-                        err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept)
+                        err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept, scan_state=stderr_scan_state)
                     try:
                         if os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None:
                             exited = True
@@ -757,7 +775,7 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_o
         reaped = (p.returncode is not None) or (not owned and not verify_failed)
         drained = _drain_outer_descendants()
         if stderr_chunks_out is not None:
-            err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept)
+            err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept, scan_state=stderr_scan_state, until_eof=(reaped and drained))
         for stream in (p.stdout, p.stderr):
             try:
                 if stream is not None:
@@ -828,7 +846,8 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
                     break
         sent_sigs = set()
         extra_err = []
-        if not _terminate_owned_group(p, grace_sec=grace_sec, sent_sigs_out=sent_sigs, stderr_chunks_out=extra_err):
+        err_scan = [err_b[-_OUTER_FAULT_OVERLAP:], any(mk in err_b for mk in _OUTER_FAULT_MARKERS)]
+        if not _terminate_owned_group(p, grace_sec=grace_sec, sent_sigs_out=sent_sigs, stderr_chunks_out=extra_err, stderr_scan_state=err_scan):
             if extra_err:
                 err_b = err_b + b"".join(extra_err)
             return _RunResult(125, out_b, err_b + b"\nouter cleanup failed: descendants survived timeout")
@@ -844,9 +863,11 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
             detail = (b"process exited abnormally during timeout cleanup (rc=%r, sent=%r)\n" % (
                 p.returncode, sorted(sent_sigs))) + err_b
             return _RunResult(125, out_b, detail, timed_out=False)
-        if b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
-            # 超时前或清理宽限期内子进程已输出未捕获 Traceback 或 SELFTEST_FAULT 诊断，归为 FAULT，绝不记为普通 TIMEOUT。
+        if err_scan[1] or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+            # 超时前或清理宽限期内子进程已输出未捕获 Traceback 或 SELFTEST_FAULT 诊断（含超过保留上限后的跨块标记），归为 FAULT，绝不记为普通 TIMEOUT。
             detail = b"process emitted fault diagnostic during timeout cleanup\n" + err_b
+            if b"Traceback (most recent call last):" not in detail and b"SELFTEST_FAULT:" not in detail:
+                detail = detail + b"\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\n"
             return _RunResult(125, out_b, detail, timed_out=False)
         return _RunResult(124, out_b, err_b, timed_out=True)
     except BaseException:
@@ -2158,7 +2179,7 @@ def _communicate_inner(proc, timeout, label, timeout_msg):
             proc.wait(timeout=1.0)
         except (OSError, subprocess.TimeoutExpired) as re_exc:
             reap_err = re_exc
-        late_err = _read_nonblock_stream(proc.stderr)
+        late_err = _read_nonblock_stream(proc.stderr, seed=err_b)
         if late_err:
             err_b = err_b + late_err
         if pre_exited:
@@ -2172,25 +2193,56 @@ def _communicate_inner(proc, timeout, label, timeout_msg):
         if b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
             raise _ProbeFault(f"{label} inner process crashed before timeout stderr={err_b[:256]!r}")
         raise _ProbeTimeout(timeout_msg)
-def _read_nonblock_stream(stream, max_keep=65536):
-    if stream is None:
+_INNER_FAULT_MARKERS = (b"Traceback (most recent call last):", b"SELFTEST_FAULT:")
+_INNER_FAULT_OVERLAP = max(len(m) for m in _INNER_FAULT_MARKERS) - 1
+def _read_nonblock_stream(stream, max_keep=65536, *, seed=b"", scan_fault=True):
+    if stream is None or getattr(stream, "closed", False):
         return b""
-    fd = stream.fileno()
+    try:
+        fd = stream.fileno()
+    except (OSError, ValueError):
+        return b""
     chunks = []
+    kept = 0
+    tail = seed[-_INNER_FAULT_OVERLAP:] if (scan_fault and _INNER_FAULT_OVERLAP) else b""
+    fault_seen = scan_fault and any(mk in seed for mk in _INNER_FAULT_MARKERS)
     fl = None
+    end_t = time.monotonic() + 0.5
     try:
         fl = fcntl.fcntl(fd, fcntl.F_GETFL)
         fcntl.fcntl(fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
-        _drain_nonblock_pipe(fd, chunks, 0, max_keep=max_keep, max_read=262144)
-    except OSError:
+        while time.monotonic() < end_t:
+            try:
+                chunk = os.read(fd, 8192)
+            except BlockingIOError:
+                break
+            except OSError:
+                break
+            if not chunk:
+                break
+            if scan_fault and not fault_seen:
+                win = tail + chunk
+                if any(mk in win for mk in _INNER_FAULT_MARKERS):
+                    fault_seen = True
+                    tail = b""
+                else:
+                    tail = win[-_INNER_FAULT_OVERLAP:]
+            if kept < max_keep:
+                take = chunk[:max_keep - kept]
+                chunks.append(take)
+                kept += len(take)
+    except (OSError, ValueError):
         pass
     finally:
         if fl is not None:
             try:
                 fcntl.fcntl(fd, fcntl.F_SETFL, fl)
-            except OSError:
+            except (OSError, ValueError):
                 pass
-    return b"".join(chunks)
+    out = b"".join(chunks)
+    if scan_fault and fault_seen and not any(mk in out for mk in _INNER_FAULT_MARKERS) and not any(mk in seed for mk in _INNER_FAULT_MARKERS):
+        out = out + b"\\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\\n"
+    return out
 def _wait_inner(proc, timeout, label, timeout_msg):
     try:
         return proc.wait(timeout=timeout)
@@ -3347,22 +3399,39 @@ def _probe_fn_00e_probe_supervisor():
             raise AssertionError("_verify_child_status accepted unexpected -SIGSEGV instead of raising _ProbeFault")
         except _ProbeFault:
             pass
-        # Outer run() must drain cleanup-phase stderr and classify Traceback/SELFTEST_FAULT written during SIGTERM grace before SIGKILL as FAULT (rc=125, timed_out=False), never TIMEOUT.
+        # Outer run() must drain cleanup-phase stderr (even past the 64 KiB cap and across chunk boundaries) and classify Traceback/SELFTEST_FAULT written during SIGTERM grace before SIGKILL as FAULT (rc=125, timed_out=False), never TIMEOUT;
+        # and when a child closes stderr before timing out (so communicate() closes p.stderr), both outer run() and inner _communicate_inner() must still kill, reap, and return TIMEOUT without raising ValueError.
         def _run_cleanup_fault_check():
             st_mod_cf = runpy.run_path(sys.argv[7])
             assert st_mod_cf["_arm_subreaper"](), "subreaper arm failed in t_run_cleanup_fault_not_timeout"
             cf_code = (
                 "import signal, sys, time\\n"
                 "def _on_term(s, f):\\n"
-                "    sys.stderr.write('Traceback (most recent call last):' + chr(10) + 'RuntimeError: cleanup crash' + chr(10))\\n"
-                "    sys.stderr.flush()\\n"
+                "    sys.stderr.buffer.write(b'x' * 70000 + b'Traceback (most recent call last):' + bytes([10]) + b'RuntimeError: late cleanup crash' + bytes([10]))\\n"
+                "    sys.stderr.buffer.flush()\\n"
                 "signal.signal(signal.SIGTERM, _on_term)\\n"
                 "time.sleep(10)\\n"
             )
-            got_cf = st_mod_cf["run"]("-", [], py=("-c", cf_code), timeout=0.1, grace_sec=0.15)
-            assert got_cf[0] == 125 and not getattr(got_cf, "timed_out", False), f"cleanup-phase Traceback misclassified as TIMEOUT: rc={got_cf[0]} to={getattr(got_cf, 'timed_out', None)} err={got_cf[2]!r}"
-            assert b"Traceback (most recent call last):" in got_cf[2], f"cleanup-phase Traceback missing from run() stderr: {got_cf[2]!r}"
-        _run_forked_probe("t_run_cleanup_fault_not_timeout", _run_cleanup_fault_check, limit=4.0, log_path=sub_log)
+            got_cf = st_mod_cf["run"]("-", [], py=("-c", cf_code), timeout=0.1, grace_sec=0.25)
+            assert got_cf[0] == 125 and not getattr(got_cf, "timed_out", False), f"cleanup-phase Traceback past 64 KiB misclassified as TIMEOUT: rc={got_cf[0]} to={getattr(got_cf, 'timed_out', None)} err={got_cf[2][:256]!r}"
+            assert b"Traceback (most recent call last):" in got_cf[2] or b"SELFTEST_FAULT:" in got_cf[2], f"cleanup-phase fault marker missing from run() stderr: {got_cf[2][:256]!r}"
+            closed_err_code = "import os, time\\nos.close(2)\\ntime.sleep(10)\\n"
+            got_ce = st_mod_cf["run"]("-", [], py=("-c", closed_err_code), timeout=0.1, grace_sec=0.1)
+            assert got_ce[0] == 124 and getattr(got_ce, "timed_out", False), f"closed-stderr timeout did not cleanly return TIMEOUT: rc={got_ce[0]} to={getattr(got_ce, 'timed_out', None)} err={got_ce[2]!r}"
+            p_ce = subprocess.Popen([sys.executable, "-I", "-c", closed_err_code], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                try:
+                    _communicate_inner(p_ce, 0.1, "t_inner_closed_stderr", "closed stderr inner timeout")
+                    raise AssertionError("_communicate_inner did not raise _ProbeTimeout on closed-stderr hang")
+                except _ProbeTimeout:
+                    pass
+            finally:
+                if p_ce.poll() is None:
+                    p_ce.kill()
+                    p_ce.wait()
+                p_ce.stdout.close()
+                p_ce.stderr.close()
+        _run_forked_probe("t_run_cleanup_fault_not_timeout", _run_cleanup_fault_check, limit=5.0, log_path=sub_log)
         def _raw_timeout_expired_probe():
             raise subprocess.TimeoutExpired(["git"], 1.0)
         _run_forked_probe("t_raw_timeout_expired_fault", _raw_timeout_expired_probe, limit=3.0, log_path=sub_log)
