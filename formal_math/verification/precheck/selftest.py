@@ -790,11 +790,12 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_o
 
 
 class _RunResult(tuple):
-    """run() 返回的 3 元组 (rc, stdout, stderr)，附带监督器实际捕获 TimeoutExpired 的不可伪造标记 timed_out。"""
+    """run() 返回的 3 元组 (rc, stdout, stderr)，附带监督器超时标记 timed_out 与全量 stderr 协议摘要 err_proto。"""
 
-    def __new__(cls, rc, stdout, stderr, *, timed_out=False):
+    def __new__(cls, rc, stdout, stderr, *, timed_out=False, err_proto=None):
         obj = super().__new__(cls, (rc, stdout, stderr))
         obj.timed_out = timed_out
+        obj.err_proto = err_proto
         return obj
 
 
@@ -804,7 +805,130 @@ def _repack_run(got, *, stdout=None, stderr=None):
         got[1] if stdout is None else stdout,
         got[2] if stderr is None else stderr,
         timed_out=getattr(got, "timed_out", False),
+        err_proto=getattr(got, "err_proto", None) if stderr is None else None,
     )
+
+
+class _StderrProtocolScanner:
+    """O(1) 内存流式核验全量 stderr 上的 PRECHECK 协议行，语义与 bytes.splitlines(keepends=True) + codes() 完全等价。"""
+
+    _PREFIX = b"PRECHECK"
+    _LINE_CAP = 65536
+
+    def __init__(self):
+        self.total_bytes = 0
+        self.fault_lines = 0
+        self.fault_code = None
+        self.invalid_precheck = False
+        self._mode = "start"
+        self._buf = bytearray()
+        self._in_line = False
+        self._pending_cr = False
+        self._valid_tail_code = None
+
+    def _feed_seg(self, seg):
+        if not seg:
+            return
+        self._in_line = True
+        if self._mode in ("skip", "precheck_valid_tail"):
+            return
+        if self._mode == "start":
+            need = len(self._PREFIX) - len(self._buf)
+            head = seg[:need]
+            self._buf.extend(head)
+            if not self._PREFIX.startswith(bytes(self._buf)):
+                self._mode = "skip"
+                self._buf.clear()
+                return
+            if len(self._buf) < len(self._PREFIX):
+                return
+            self._mode = "precheck"
+            seg = seg[need:]
+            if not seg:
+                return
+        rem = self._LINE_CAP - len(self._buf)
+        if rem > 0:
+            take = seg[:rem]
+            self._buf.extend(take)
+            seg = seg[len(take):]
+        if seg:
+            m = FAULT_LINE.fullmatch(bytes(self._buf))
+            if m:
+                self._mode = "precheck_valid_tail"
+                self._valid_tail_code = m.group(1).decode()
+                self._buf.clear()
+            else:
+                self.invalid_precheck = True
+                self._mode = "skip"
+                self._buf.clear()
+
+    def _finish_line(self, ended_lf, had_cr=False):
+        if self._mode == "precheck":
+            if not ended_lf:
+                self.invalid_precheck = True
+            else:
+                line = bytes(self._buf) + (b"\r" if had_cr else b"")
+                m = FAULT_LINE.fullmatch(line)
+                if not m:
+                    self.invalid_precheck = True
+                else:
+                    self.fault_code = m.group(1).decode()
+                    self.fault_lines += 1
+        elif self._mode == "precheck_valid_tail":
+            if not ended_lf:
+                self.invalid_precheck = True
+            else:
+                self.fault_code = self._valid_tail_code
+                self.fault_lines += 1
+        self._mode = "start"
+        self._buf.clear()
+        self._in_line = False
+        self._valid_tail_code = None
+
+    def feed(self, chunk):
+        if not chunk:
+            return
+        self.total_bytes += len(chunk)
+        i = 0
+        n = len(chunk)
+        if self._pending_cr:
+            self._pending_cr = False
+            if chunk[0] == 10:
+                self._finish_line(ended_lf=True, had_cr=True)
+                i = 1
+            else:
+                self._finish_line(ended_lf=False, had_cr=True)
+        while i < n:
+            nl = chunk.find(b"\n", i)
+            cr = chunk.find(b"\r", i)
+            if nl == -1 and cr == -1:
+                self._feed_seg(chunk[i:])
+                break
+            if cr != -1 and (nl == -1 or cr < nl):
+                self._feed_seg(chunk[i:cr])
+                if cr + 1 == n:
+                    self._pending_cr = True
+                    break
+                if chunk[cr + 1] == 10:
+                    self._finish_line(ended_lf=True, had_cr=True)
+                    i = cr + 2
+                else:
+                    self._finish_line(ended_lf=False, had_cr=True)
+                    i = cr + 1
+            else:
+                self._feed_seg(chunk[i:nl])
+                self._finish_line(ended_lf=True, had_cr=False)
+                i = nl + 1
+
+    def finish(self):
+        if self._pending_cr:
+            self._pending_cr = False
+            self._finish_line(ended_lf=False, had_cr=True)
+        elif self._in_line:
+            self._finish_line(ended_lf=False, had_cr=False)
+
+    def summary(self):
+        return (self.total_bytes, self.fault_lines, self.fault_code, self.invalid_precheck)
 
 
 class _BoundedTimeout(Exception):
@@ -819,12 +943,13 @@ class _BoundedTimeout(Exception):
 
 
 def _communicate_bounded(p, timeout, *, max_out=4 * 1024 * 1024, max_err=65536):
-    """全程限量采集 stdout/stderr 并对全部 stderr 字节流式扫描跨块故障标记，杜绝无上限缓冲 OOM 与管道先 EOF 后 wait 超时丢诊断。"""
+    """全程限量采集 stdout/stderr，并对全量 stderr 字节流式核验 PRECHECK 协议与跨块故障标记，杜绝无上限缓冲 OOM、跨限静默丢弃与管道先 EOF 后 wait 超时丢诊断。"""
     import fcntl
     out_chunks, err_chunks = [], []
     out_kept, err_kept = 0, 0
     out_truncated = False
     err_scan = [b"", False]
+    err_proto = _StderrProtocolScanner()
     deadline = time.monotonic() + timeout
     sel = selectors.DefaultSelector()
     saved_fl = []
@@ -869,6 +994,7 @@ def _communicate_bounded(p, timeout, *, max_out=4 * 1024 * 1024, max_err=65536):
                     batch += len(chunk)
                     if tag == "err":
                         _scan_fault_chunk(err_scan, chunk)
+                        err_proto.feed(chunk)
                         if err_kept < max_err:
                             take = chunk[:max_err - err_kept]
                             err_chunks.append(take)
@@ -878,6 +1004,8 @@ def _communicate_bounded(p, timeout, *, max_out=4 * 1024 * 1024, max_err=65536):
                             take = chunk[:max_out - out_kept]
                             out_chunks.append(take)
                             out_kept += len(take)
+                            if len(take) < len(chunk):
+                                out_truncated = True
                         else:
                             out_truncated = True
                 if eof:
@@ -897,13 +1025,14 @@ def _communicate_bounded(p, timeout, *, max_out=4 * 1024 * 1024, max_err=65536):
         p.wait(timeout=rem)
     except subprocess.TimeoutExpired:
         raise _BoundedTimeout(b"".join(out_chunks), b"".join(err_chunks), err_scan, out_truncated)
+    err_proto.finish()
     out_b = b"".join(out_chunks)
     err_b = b"".join(err_chunks)
     if err_scan[1] and not any(mk in err_b for mk in _OUTER_FAULT_MARKERS):
         err_b = err_b + b"\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\n"
     if out_truncated:
         err_b = err_b + b"\nSELFTEST_FAULT: stdout exceeded bounded capture cap\n"
-    return out_b, err_b
+    return out_b, err_b, err_proto.summary()
 
 
 def run(script, argv, env=RUN_ENV, py=(), **kw):
@@ -926,7 +1055,7 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
         finally:
             if old_mask is not None:
                 signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
-        stdout, stderr = _communicate_bounded(p, timeout)
+        stdout, stderr, err_proto = _communicate_bounded(p, timeout)
     except _BoundedTimeout as exc:
         out_b = exc.out_b
         err_b = exc.err_b
@@ -976,7 +1105,7 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
                 stream.close()
         except OSError:
             pass
-    return _RunResult(p.returncode, stdout or b"", stderr or b"")
+    return _RunResult(p.returncode, stdout or b"", stderr or b"", err_proto=err_proto)
 
 
 def git_fixture(tmp, name, code):
@@ -993,11 +1122,11 @@ def git_fixture(tmp, name, code):
     return {**RUN_ENV, "PATH": d + os.pathsep + RUN_ENV["PATH"]}
 
 
-def codes(rc, stdout, stderr, *, allow_empty_red=False, allow_empty_fault=False):
-    """按退出码逐行核验完整记录格式与允许类型，分别返回 (RED 规则码集合, 唯一 FAULT 故障码或 None)；协议不符、含未捕获 Traceback 或退出 1 无红行（除非显式放行断/满管道）返回 None。"""
+def codes(rc, stdout, stderr, *, allow_empty_red=False, allow_empty_fault=False, err_proto=None):
+    """按退出码逐行核验完整记录格式与允许类型，分别返回 (RED 规则码集合, 唯一 FAULT 故障码或 None)；协议不符、含未捕获 Traceback/SELFTEST_FAULT 或退出 1 无红行（除非显式放行断/满管道）返回 None。"""
     if rc not in (0, 1, 2):
         return None
-    if b"Traceback (most recent call last):" in stderr:
+    if b"Traceback (most recent call last):" in stderr or b"SELFTEST_FAULT:" in stderr:
         return None
     if stdout and not stdout.endswith(b"\n"):
         return None
@@ -1014,6 +1143,15 @@ def codes(rc, stdout, stderr, *, allow_empty_red=False, allow_empty_fault=False)
             red_codes.add(m.group(1).decode())
         if rc == 1 and not red_codes and not allow_empty_red:
             return None
+    if err_proto is not None:
+        err_total, fault_lines, fault_code, invalid_precheck = err_proto
+        if invalid_precheck:
+            return None
+        if rc != 2 and fault_lines > 0:
+            return None
+        if rc == 2 and fault_lines != 1 and not (allow_empty_fault and fault_lines == 0 and err_total == 0):
+            return None
+        return red_codes, fault_code
     for raw in stderr.splitlines(keepends=True):
         if not raw.startswith(b"PRECHECK"):
             continue
@@ -1053,13 +1191,14 @@ def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=Fals
     if got is None:
         return True
     rc, out_b, err_b = got
-    if b"Traceback (most recent call last):" in err_b:
+    if b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
         return False
     if rc not in (0, 1, 2):
         return rc in allow_rcs
     if allow_precheck_prefix and out_b.startswith(b"PRECHECK "):
         return True
-    return codes(rc, out_b, err_b, allow_empty_red=allow_empty_red, allow_empty_fault=allow_empty_fault) is not None
+    return codes(rc, out_b, err_b, allow_empty_red=allow_empty_red, allow_empty_fault=allow_empty_fault,
+                 err_proto=getattr(got, "err_proto", None)) is not None
 
 
 def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_empty_fault=False, allow_rcs=(), allow_precheck_prefix=False):
@@ -1728,7 +1867,8 @@ def special(script, repo, base, heads):
     results = []
 
     def expect(name, got, rc, want, extra=True, *, allow_empty_red=False, allow_rcs=(), allow_precheck_prefix=False):
-        ok = got[0] == rc and codes(got[0], got[1], got[2], allow_empty_red=allow_empty_red) == _expect_codes(rc, want) and extra
+        ok = got[0] == rc and codes(got[0], got[1], got[2], allow_empty_red=allow_empty_red,
+                                    err_proto=getattr(got, "err_proto", None)) == _expect_codes(rc, want) and extra
         _record_cli_result(results, name, ok, got, allow_empty_red=allow_empty_red,
                            allow_rcs=allow_rcs, allow_precheck_prefix=allow_precheck_prefix)
 
@@ -2321,6 +2461,8 @@ def _communicate_bounded_inner(proc, timeout, *, max_out=4 * 1024 * 1024, max_er
                             take = chunk[:max_out - out_kept]
                             out_chunks.append(take)
                             out_kept += len(take)
+                            if len(take) < len(chunk):
+                                out_truncated = True
                         else:
                             out_truncated = True
                 if eof:
@@ -2446,51 +2588,157 @@ def _read_nonblock_stream(stream, max_keep=65536, *, seed=b"", scan_fault=True, 
     if scan_fault and st[1] and not any(mk in out for mk in _INNER_FAULT_MARKERS) and not any(mk in seed for mk in _INNER_FAULT_MARKERS):
         out = out + b"\\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\\n"
     return out
-def _wait_inner(proc, timeout, label, timeout_msg):
+def _wait_inner(proc, timeout, label, timeout_msg, *, max_out=4 * 1024 * 1024, max_err=65536):
+    out_chunks, err_chunks = [], []
+    out_kept, err_kept = 0, 0
+    out_truncated = False
+    err_scan = [b"", False]
+    deadline = time.monotonic() + timeout
+    sel = _pselectors.DefaultSelector()
+    saved_fl = []
+    timed_out = False
     try:
-        return proc.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        pre_exited = proc.returncode is not None
-        if not pre_exited and hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
-            while True:
+        for tag, stream in (("out", proc.stdout), ("err", proc.stderr)):
+            if stream is None or getattr(stream, "closed", False):
+                continue
+            try:
+                fd = stream.fileno()
+                fl = fcntl.fcntl(fd, fcntl.F_GETFL)
+                fcntl.fcntl(fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+                saved_fl.append((fd, fl))
+                sel.register(fd, _pselectors.EVENT_READ, tag)
+            except (OSError, ValueError):
+                continue
+        def _drain_ready(events):
+            nonlocal out_kept, err_kept, out_truncated
+            for key, _ in events:
+                tag = key.data
+                fd = key.fd
+                batch = 0
+                eof = False
+                while batch < 65536:
+                    try:
+                        chunk = os.read(fd, 8192)
+                    except BlockingIOError:
+                        break
+                    except InterruptedError:
+                        continue
+                    except OSError:
+                        eof = True
+                        break
+                    if not chunk:
+                        eof = True
+                        break
+                    batch += len(chunk)
+                    if tag == "err":
+                        _scan_inner_fault_chunk(err_scan, chunk)
+                        if err_kept < max_err:
+                            take = chunk[:max_err - err_kept]
+                            err_chunks.append(take)
+                            err_kept += len(take)
+                    else:
+                        if out_kept < max_out:
+                            take = chunk[:max_out - out_kept]
+                            out_chunks.append(take)
+                            out_kept += len(take)
+                            if len(take) < len(chunk):
+                                out_truncated = True
+                        else:
+                            out_truncated = True
+                if eof:
+                    try:
+                        sel.unregister(fd)
+                    except (KeyError, ValueError):
+                        pass
+        while True:
+            if proc.poll() is not None:
+                break
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                timed_out = True
+                break
+            if sel.get_map():
                 try:
-                    pre_exited = os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None
-                    break
+                    events = sel.select(min(rem, 0.01))
                 except InterruptedError:
                     continue
-                except OSError:
-                    break
-        kill_sent = False
-        kill_err = None
-        if not pre_exited:
-            if proc.poll() is not None:
-                pre_exited = True
+                if events:
+                    _drain_ready(events)
             else:
                 try:
-                    proc.kill()
-                    if proc.returncode is not None:
-                        pre_exited = True
-                    else:
-                        kill_sent = True
-                except OSError as ke:
-                    kill_err = ke
-        reap_err = None
-        try:
-            proc.wait(timeout=1.0)
-        except (OSError, subprocess.TimeoutExpired) as re_exc:
-            reap_err = re_exc
-        err_b = _read_nonblock_stream(proc.stderr)
-        if pre_exited:
-            raise _ProbeFault(f"{label} inner process exited before wait timeout rc={proc.returncode} stderr={err_b[:256]!r}")
-        if not kill_sent:
-            raise _ProbeFault(f"{label} inner wait timeout kill failed err={kill_err!r} rc={proc.returncode} stderr={err_b[:256]!r}")
-        if reap_err is not None or proc.returncode is None:
-            raise _ProbeFault(f"{label} inner process reap failed after wait timeout kill err={reap_err!r} rc={proc.returncode} stderr={err_b[:256]!r}")
-        if proc.returncode != -signal.SIGKILL:
-            raise _ProbeFault(f"{label} inner process exited abnormally before/during wait timeout kill rc={proc.returncode} stderr={err_b[:256]!r}")
-        if b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
-            raise _ProbeFault(f"{label} inner process crashed before wait timeout stderr={err_b[:256]!r}")
-        raise _ProbeTimeout(timeout_msg)
+                    proc.wait(timeout=rem)
+                    break
+                except subprocess.TimeoutExpired:
+                    timed_out = True
+                    break
+        if not timed_out and sel.get_map():
+            end_d = time.monotonic() + 0.2
+            while sel.get_map() and time.monotonic() < end_d:
+                try:
+                    events = sel.select(0)
+                except InterruptedError:
+                    continue
+                if not events:
+                    break
+                _drain_ready(events)
+    finally:
+        sel.close()
+        for fd, fl in saved_fl:
+            try:
+                fcntl.fcntl(fd, fcntl.F_SETFL, fl)
+            except (OSError, ValueError):
+                pass
+    out_b = b"".join(out_chunks)
+    err_b = b"".join(err_chunks)
+    if not timed_out:
+        if err_scan[1] and not any(mk in err_b for mk in _INNER_FAULT_MARKERS):
+            err_b = err_b + b"\\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\\n"
+        if out_truncated:
+            err_b = err_b + b"\\nSELFTEST_FAULT: stdout exceeded bounded capture cap\\n"
+        return proc.returncode, out_b, err_b
+    pre_exited = proc.returncode is not None
+    if not pre_exited and hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
+        while True:
+            try:
+                pre_exited = os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None
+                break
+            except InterruptedError:
+                continue
+            except OSError:
+                break
+    kill_sent = False
+    kill_err = None
+    if not pre_exited:
+        if proc.poll() is not None:
+            pre_exited = True
+        else:
+            try:
+                proc.kill()
+                if proc.returncode is not None:
+                    pre_exited = True
+                else:
+                    kill_sent = True
+            except OSError as ke:
+                kill_err = ke
+    reap_err = None
+    try:
+        proc.wait(timeout=1.0)
+    except (OSError, subprocess.TimeoutExpired) as re_exc:
+        reap_err = re_exc
+    late_err = _read_nonblock_stream(proc.stderr, seed=err_b, scan_state=err_scan)
+    if late_err:
+        err_b = err_b + late_err
+    if pre_exited:
+        raise _ProbeFault(f"{label} inner process exited before wait timeout rc={proc.returncode} stderr={err_b[:256]!r}")
+    if not kill_sent:
+        raise _ProbeFault(f"{label} inner wait timeout kill failed err={kill_err!r} rc={proc.returncode} stderr={err_b[:256]!r}")
+    if reap_err is not None or proc.returncode is None:
+        raise _ProbeFault(f"{label} inner process reap failed after wait timeout kill err={reap_err!r} rc={proc.returncode} stderr={err_b[:256]!r}")
+    if proc.returncode != -signal.SIGKILL:
+        raise _ProbeFault(f"{label} inner process exited abnormally before/during wait timeout kill rc={proc.returncode} stderr={err_b[:256]!r}")
+    if err_scan[1] or out_truncated or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+        raise _ProbeFault(f"{label} inner process crashed before wait timeout stderr={err_b[:256]!r}")
+    raise _ProbeTimeout(timeout_msg)
 def _wrap_assert_script(body_code, res_path, tok):
     indented = "\\n".join(("    " + ln if ln else "") for ln in body_code.splitlines())
     return (
@@ -3745,6 +3993,132 @@ def _probe_fn_00e_probe_supervisor():
                 p_ce.stdout.close()
                 p_ce.stderr.close()
         _run_forked_probe("t_run_cleanup_fault_not_timeout", _run_cleanup_fault_check, limit=5.0, log_path=sub_log)
+        # Bounded stdout capture must pass exact cap without truncation and immediately flag a final chunk crossing cap by 1 byte in both outer and inner communicators.
+        def _stdout_cap_boundary_check():
+            st_mod_sc = runpy.run_path(sys.argv[7])
+            for n_bytes, want_trunc in ((1024, False), (1025, True)):
+                code_sc = f"import sys\\nsys.stdout.buffer.write(b'A' * {n_bytes})\\nsys.stdout.buffer.flush()\\n"
+                p_o = subprocess.Popen([sys.executable, "-I", "-c", code_sc], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                try:
+                    ob, eb, _ = st_mod_sc["_communicate_bounded"](p_o, 2.0, max_out=1024)
+                    assert len(ob) == 1024, f"outer max_out len mismatch for {n_bytes}: {len(ob)}"
+                    has_sf = b"SELFTEST_FAULT: stdout exceeded bounded capture cap" in eb
+                    assert has_sf is want_trunc, f"outer truncation flag wrong for {n_bytes} (want={want_trunc}): err={eb!r}"
+                finally:
+                    if p_o.poll() is None:
+                        p_o.kill()
+                        p_o.wait()
+                    p_o.stdout.close()
+                    p_o.stderr.close()
+                p_i = subprocess.Popen([sys.executable, "-I", "-c", code_sc], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                try:
+                    ob_i, eb_i = _communicate_bounded_inner(p_i, 2.0, max_out=1024)
+                    assert len(ob_i) == 1024, f"inner max_out len mismatch for {n_bytes}: {len(ob_i)}"
+                    has_sfi = b"SELFTEST_FAULT: stdout exceeded bounded capture cap" in eb_i
+                    assert has_sfi is want_trunc, f"inner truncation flag wrong for {n_bytes} (want={want_trunc}): err={eb_i!r}"
+                finally:
+                    if p_i.poll() is None:
+                        p_i.kill()
+                        p_i.wait()
+                    p_i.stdout.close()
+                    p_i.stderr.close()
+        _run_forked_probe("t_stdout_cap_exact_and_plus1", _stdout_cap_boundary_check, limit=5.0, log_path=sub_log)
+        # Full-stream stderr PRECHECK protocol validation must catch protocol violations past the 64 KiB retained display cap (and accept valid rc=2 FAULT past 64 KiB).
+        def _stderr_precheck_past_64k_check():
+            st_mod_sp = runpy.run_path(sys.argv[7])
+            assert st_mod_sp["_arm_subreaper"](), "subreaper arm failed in t_stderr_precheck_past_64k"
+            green_ln = b"PRECHECK GREEN OK " + want + b" role=proof\\n"
+            # (a) rc=0 + valid GREEN + 70 KiB warnings + late PRECHECK FAULT past 64 KiB -> MUST be rejected (codes() -> None).
+            c_a = (
+                f"import sys\\nsys.stdout.buffer.write({green_ln!r})\\nsys.stdout.buffer.flush()\\n"
+                "sys.stderr.buffer.write((b'warn' + bytes([10])) * 14000 + b'PRECHECK FAULT GIT obj late' + bytes([10]))\\nsys.stderr.buffer.flush()\\n"
+            )
+            got_a = st_mod_sp["run"]("-", [], py=("-c", c_a), timeout=3.0)
+            assert got_a[0] == 0 and st_mod_sp["codes"](got_a[0], got_a[1], got_a[2], err_proto=got_a.err_proto) is None and not st_mod_sp["_is_valid_cli_protocol"](got_a), f"late PRECHECK FAULT on rc=0 escaped validation: proto={got_a.err_proto!r}"
+            # (b) rc=0 + valid GREEN + 70 KiB warnings + malformed PRECHECK line past 64 KiB -> MUST be rejected.
+            c_b = (
+                f"import sys\\nsys.stdout.buffer.write({green_ln!r})\\nsys.stdout.buffer.flush()\\n"
+                "sys.stderr.buffer.write((b'warn' + bytes([10])) * 14000 + b'PRECHECK BROKEN')\\nsys.stderr.buffer.flush()\\n"
+            )
+            got_b = st_mod_sp["run"]("-", [], py=("-c", c_b), timeout=3.0)
+            assert got_b[0] == 0 and st_mod_sp["codes"](got_b[0], got_b[1], got_b[2], err_proto=got_b.err_proto) is None, f"late malformed PRECHECK on rc=0 escaped validation: proto={got_b.err_proto!r}"
+            # (c) rc=2 + empty stdout + 70 KiB warnings + valid PRECHECK FAULT GIT past 64 KiB -> MUST succeed with (set(), 'GIT').
+            c_c = (
+                "import sys\\nsys.stderr.buffer.write((b'warn' + bytes([10])) * 14000 + b'PRECHECK FAULT GIT obj late' + bytes([10]))\\n"
+                "sys.stderr.buffer.flush()\\nraise SystemExit(2)\\n"
+            )
+            got_c = st_mod_sp["run"]("-", [], py=("-c", c_c), timeout=3.0)
+            assert got_c[0] == 2 and st_mod_sp["codes"](got_c[0], got_c[1], got_c[2], err_proto=got_c.err_proto) == (set(), "GIT") and st_mod_sp["_is_valid_cli_protocol"](got_c), f"valid late PRECHECK FAULT on rc=2 rejected: proto={got_c.err_proto!r}"
+            # (d) rc=2 + 70 KiB warnings + TWO PRECHECK FAULT lines past 64 KiB -> MUST be rejected.
+            c_d = (
+                "import sys\\nsys.stderr.buffer.write((b'warn' + bytes([10])) * 14000 + b'PRECHECK FAULT GIT a m' + bytes([10]) + b'PRECHECK FAULT GIT b m' + bytes([10]))\\n"
+                "sys.stderr.buffer.flush()\\nraise SystemExit(2)\\n"
+            )
+            got_d = st_mod_sp["run"]("-", [], py=("-c", c_d), timeout=3.0)
+            assert got_d[0] == 2 and st_mod_sp["codes"](got_d[0], got_d[1], got_d[2], err_proto=got_d.err_proto) is None, f"duplicate late PRECHECK FAULT on rc=2 escaped validation: proto={got_d.err_proto!r}"
+            # (e) 1-byte chunk parity check between _StderrProtocolScanner and codes() across LF, CRLF, lone CR, and EOF without LF.
+            for sample in (
+                b"ok\\r\\nPRECHECK FAULT GIT a m\\r\\n",
+                b"ok\\rPRECHECK FAULT GIT a m\\rnext\\n",
+                b"PRECHECK FAULT GIT a m",
+                b"xPRECHECK FAULT GIT a m\\nPRECHECK FAULT BASE_FORM b n\\n",
+            ):
+                sc = st_mod_sp["_StderrProtocolScanner"]()
+                for idx in range(len(sample)):
+                    sc.feed(sample[idx:idx + 1])
+                sc.finish()
+                for rcv in (0, 2):
+                    out_s = green_ln if rcv == 0 else b""
+                    assert st_mod_sp["codes"](rcv, out_s, sample, err_proto=sc.summary()) == st_mod_sp["codes"](rcv, out_s, sample), f"scanner parity mismatch for rc={rcv} sample={sample!r} proto={sc.summary()!r}"
+        _run_forked_probe("t_stderr_precheck_past_64k", _stderr_precheck_past_64k_check, limit=5.0, log_path=sub_log)
+        # _wait_inner must concurrently drain captured stderr=PIPE so >64 KiB diagnostics never deadlock the child into false TIMEOUT, while leaving intentional non-PIPE backpressure fds untouched.
+        def _wait_inner_stderr_flood_check():
+            r_bp_w, w_bp_w = os.pipe()
+            try:
+                fl_w = fcntl.fcntl(w_bp_w, fcntl.F_GETFL)
+                fcntl.fcntl(w_bp_w, fcntl.F_SETFL, fl_w | os.O_NONBLOCK)
+                filled_w = 0
+                try:
+                    while True:
+                        filled_w += os.write(w_bp_w, b"B" * 4096)
+                except BlockingIOError:
+                    pass
+                fcntl.fcntl(w_bp_w, fcntl.F_SETFL, fl_w)
+                flood_ok = "import sys\\nsys.stderr.buffer.write(b'D' * 131072)\\nsys.stderr.buffer.flush()\\n"
+                p_wf1 = subprocess.Popen([sys.executable, "-I", "-c", flood_ok], stdout=w_bp_w, stderr=subprocess.PIPE)
+                os.close(w_bp_w); w_bp_w = None
+                try:
+                    rc_f1, _, err_f1 = _wait_inner(p_wf1, 2.0, "t_wait_inner_flood_ok", "stderr flood deadlocked _wait_inner")
+                    assert rc_f1 == 0 and b"SELFTEST_FAULT:" not in err_f1, f"unexpected _wait_inner flood result: rc={rc_f1} err={err_f1[:128]!r}"
+                finally:
+                    if p_wf1.poll() is None:
+                        p_wf1.kill()
+                        p_wf1.wait()
+                    p_wf1.stderr.close()
+                # Verify intentional backpressure pipe was never drained by _wait_inner.
+                buf_w = bytearray()
+                while True:
+                    ch_w = os.read(r_bp_w, 65536)
+                    if not ch_w:
+                        break
+                    buf_w.extend(ch_w)
+                assert len(buf_w) == filled_w, f"intentional backpressure pipe mutated: got={len(buf_w)} want={filled_w}"
+                flood_tb = "import sys\\nsys.stderr.buffer.write(b'D' * 131072 + b'Traceback (most recent call last):' + bytes([10]) + b'RuntimeError: late' + bytes([10]))\\nsys.stderr.buffer.flush()\\n"
+                p_wf2 = subprocess.Popen([sys.executable, "-I", "-c", flood_tb], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                try:
+                    rc_f2, _, err_f2 = _wait_inner(p_wf2, 2.0, "t_wait_inner_flood_tb", "stderr flood tb deadlocked _wait_inner")
+                    assert rc_f2 == 0 and (b"Traceback (most recent call last):" in err_f2 or b"SELFTEST_FAULT:" in err_f2), f"_wait_inner missed late Traceback past 64 KiB: rc={rc_f2} err={err_f2[:128]!r}"
+                finally:
+                    if p_wf2.poll() is None:
+                        p_wf2.kill()
+                        p_wf2.wait()
+                    p_wf2.stdout.close()
+                    p_wf2.stderr.close()
+            finally:
+                os.close(r_bp_w)
+                if w_bp_w is not None:
+                    os.close(w_bp_w)
+        _run_forked_probe("t_wait_inner_stderr_flood", _wait_inner_stderr_flood_check, limit=5.0, log_path=sub_log)
         # Child probe that already wrote a complete JSON ["FAULT", ...] record to its result pipe before stalling past limit must emit FAULT, never TIMEOUT.
         orig_waf_ft = globals()["_write_all_fd"]
         def _stall_after_fault_write(fd, data):
@@ -3790,7 +4164,10 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_raw_timeout_expired_fault", (None,))[0] == "FAULT", f"raw uncaught subprocess.TimeoutExpired misclassified instead of FAULT: {sub_done.get('t_raw_timeout_expired_fault')!r}"
         assert sub_done.get("t_probe_fault_before_timeout", (None,))[0] == "FAULT" and "injected pre-timeout probe fault" in str(sub_done.get("t_probe_fault_before_timeout", (None, ""))[1]), f"pre-timeout FAULT record masked as TIMEOUT: {sub_done.get('t_probe_fault_before_timeout')!r}"
         assert sub_done.get("t_run_cleanup_fault_not_timeout", (None,))[0] == "PASS", f"unexpected t_run_cleanup_fault_not_timeout status: {sub_done.get('t_run_cleanup_fault_not_timeout')!r}"
-_run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=18.0)
+        assert sub_done.get("t_stdout_cap_exact_and_plus1", (None,))[0] == "PASS", f"unexpected t_stdout_cap_exact_and_plus1 status: {sub_done.get('t_stdout_cap_exact_and_plus1')!r}"
+        assert sub_done.get("t_stderr_precheck_past_64k", (None,))[0] == "PASS", f"unexpected t_stderr_precheck_past_64k status: {sub_done.get('t_stderr_precheck_past_64k')!r}"
+        assert sub_done.get("t_wait_inner_stderr_flood", (None,))[0] == "PASS", f"unexpected t_wait_inner_stderr_flood status: {sub_done.get('t_wait_inner_stderr_flood')!r}"
+_run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=25.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
 with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
@@ -4071,8 +4448,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     rc_early = p_term.poll()
                     raise _ProbeFault(f"06_sigterm_cleanup inner process not ready before SIGTERM rc={rc_early}")
                 p_term.terminate()
-                term_rc = _wait_inner(p_term, 3.0, "06_sigterm_cleanup", "06_sigterm_cleanup inner process hung")
-                term_err = _read_nonblock_stream(p_term.stderr)
+                term_rc, _, term_err = _wait_inner(p_term, 3.0, "06_sigterm_cleanup", "06_sigterm_cleanup inner process hung")
                 _verify_runner_res(term_rc, "06_sigterm_cleanup", res_term, tok_term, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=term_err)
                 wait_dead(pid_term, "sigterm-git-group")
             finally:
@@ -4117,8 +4493,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                init_rc = _wait_inner(p_init, 3.0, "06_sigterm_init", "06_sigterm_init inner process hung")
-                init_err = _read_nonblock_stream(p_init.stderr)
+                init_rc, _, init_err = _wait_inner(p_init, 3.0, "06_sigterm_init", "06_sigterm_init inner process hung")
                 _verify_runner_res(init_rc, "06_sigterm_init", res_init, tok_init, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=init_err)
             finally:
                 _stop_inner(p_init)
@@ -4395,8 +4770,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         assert os.read(r_rd, 1) == b"R", f"backpressure child ({mode}) did not reach emit(GREEN)"
                         time.sleep(0.05)
                         os.kill(p_bp.pid, signal.SIGTERM)
-                        bp_rc = _wait_inner(p_bp, 3.0, f"06_r98_{mode}", f"backpressure SIGTERM ({mode}) hung without cancelling (R98)")
-                        bp_err = _read_nonblock_stream(p_bp.stderr)
+                        bp_rc, _, bp_err = _wait_inner(p_bp, 3.0, f"06_r98_{mode}", f"backpressure SIGTERM ({mode}) hung without cancelling (R98)")
                         _verify_runner_res(bp_rc, f"06_r98_{mode}", res_bp, tok_bp, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=bp_err)
                         buf = bytearray()
                         while True:
@@ -4439,9 +4813,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                rc_112 = _wait_inner(p_112, 4.0, "06_r112_dual_cancel", "06_r112_dual_cancel subprocess hung")
-                o112 = _read_nonblock_stream(p_112.stdout)
-                e112 = _read_nonblock_stream(p_112.stderr)
+                rc_112, o112, e112 = _wait_inner(p_112, 4.0, "06_r112_dual_cancel", "06_r112_dual_cancel subprocess hung")
                 _verify_runner_res(rc_112, "06_r112_dual_cancel", res_112, tok_112, expected_sig=signal.SIGTERM, allowed_sigs=(signal.SIGINT,), require_enter=True, err_bytes=e112)
                 assert o112 == b"", f"R112 leaked stdout: {o112!r}"
                 assert os.path.exists(pid_112), "R112 child never started active subprocess"
@@ -4827,7 +5199,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                                     time.sleep(0.03)
                                     os.kill(p_k2.pid, signal.SIGTERM)
                                     if not drain_concurrent:
-                                        rc_k2 = _wait_inner(p_k2, 3.0, "07_r109_k2a", "blocked-reader SIGTERM hung without cancelling (R109 k2a)")
+                                        rc_k2, _, err_k2 = _wait_inner(p_k2, 3.0, "07_r109_k2a", "blocked-reader SIGTERM hung without cancelling (R109 k2a)")
                                     else:
                                         time.sleep(0.002)
                                     got_k2 = bytearray()
@@ -4837,8 +5209,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                                             break
                                         got_k2.extend(ch_k2)
                                     if drain_concurrent:
-                                        rc_k2 = _wait_inner(p_k2, 3.0, "07_r109_k2b", "concurrent-drain SIGTERM hung without cancelling (R109 k2b)")
-                                    err_k2 = _read_nonblock_stream(p_k2.stderr)
+                                        rc_k2, _, err_k2 = _wait_inner(p_k2, 3.0, "07_r109_k2b", "concurrent-drain SIGTERM hung without cancelling (R109 k2b)")
                                     _verify_runner_res(rc_k2, f"07_r109_k2_{drain_concurrent}", res_k2, tok_k2, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_k2)
                                     assert b"PRECHECK FAULT" not in err_k2, f"backpressure SIGTERM (drain={drain_concurrent}) emitted FAULT: {err_k2!r}"
                                     if not drain_concurrent:
@@ -5024,11 +5395,11 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     stdout=subprocess.PIPE, stderr=w_cli,
                 )
                 try:
-                    cli_rc = _wait_inner(p_cli, 3.0, "08_cli_fault_full_stderr", "08_cli_fault_full_stderr hung on full stderr pipe")
+                    cli_rc, _, cli_err = _wait_inner(p_cli, 3.0, "08_cli_fault_full_stderr", "08_cli_fault_full_stderr hung on full stderr pipe")
                 finally:
                     _stop_inner(p_cli)
                     p_cli.stdout.close()
-                _verify_runner_res(cli_rc, "08_cli_fault_full_stderr", res_cli, tok_cli, expected_rc=2)
+                _verify_runner_res(cli_rc, "08_cli_fault_full_stderr", res_cli, tok_cli, expected_rc=2, err_bytes=cli_err)
                 assert (fcntl.fcntl(w_cli, fcntl.F_GETFL) & os.O_NONBLOCK) == 0, "CLI modified O_NONBLOCK on stderr"
             finally:
                 _unlink_quiet(res_cli)
@@ -5085,8 +5456,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                win_rc = _wait_inner(p_win, 3.0, "09a_sigterm_popen_race", "09a_sigterm_popen_race inner process hung")
-                win_err = _read_nonblock_stream(p_win.stderr)
+                win_rc, _, win_err = _wait_inner(p_win, 3.0, "09a_sigterm_popen_race", "09a_sigterm_popen_race inner process hung")
                 _verify_runner_res(win_rc, "09a_sigterm_popen_race", res_win, tok_win, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=win_err)
                 wait_dead(pid_win, "sigterm-spawn-window")
             finally:
@@ -5151,8 +5521,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                lock_rc = _wait_inner(p_lock, 3.0, "09b_sigterm_waitpid_lock", "09b_sigterm_waitpid_lock inner process hung")
-                lock_err = _read_nonblock_stream(p_lock.stderr)
+                lock_rc, _, lock_err = _wait_inner(p_lock, 3.0, "09b_sigterm_waitpid_lock", "09b_sigterm_waitpid_lock inner process hung")
                 _verify_runner_res(lock_rc, "09b_sigterm_waitpid_lock", res_lock, tok_lock, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=lock_err)
                 wait_dead(pid_lock, "sigterm-waitpid-lock")
             finally:
@@ -5213,8 +5582,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                tc_rc = _wait_inner(p_tc, 3.0, "09c_sigterm_timeout_cleanup", "09c_sigterm_timeout_cleanup inner process hung")
-                tc_err = _read_nonblock_stream(p_tc.stderr)
+                tc_rc, _, tc_err = _wait_inner(p_tc, 3.0, "09c_sigterm_timeout_cleanup", "09c_sigterm_timeout_cleanup inner process hung")
                 _verify_runner_res(tc_rc, "09c_sigterm_timeout_cleanup", res_tc, tok_tc, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=tc_err)
                 wait_dead(pid_tc, "sigterm-timeout-overlap")
             finally:
@@ -5359,8 +5727,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     time.sleep(0.02)
                 assert ready_st, "pre-execve stalled child did not reach execve hook (R102)"
                 os.kill(p_st.pid, signal.SIGTERM)
-                st_rc = _wait_inner(p_st, 3.0, "09e_spawn_startup_bounds", "09e_spawn_startup_bounds inner process hung")
-                st_err = _read_nonblock_stream(p_st.stderr)
+                st_rc, _, st_err = _wait_inner(p_st, 3.0, "09e_spawn_startup_bounds", "09e_spawn_startup_bounds inner process hung")
                 _verify_runner_res(st_rc, "09e_spawn_startup_bounds", res_st, tok_st, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=st_err)
                 wait_dead(pid_term, "spawn-stall-sigterm")
             finally:
@@ -6787,8 +7154,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 )
                 os.close(w_w2); w_w2 = None
                 try:
-                    rc_w2 = _wait_inner(p_w2, 1.5, "13g_r113_dual_fail", "watchdog dual signal failure hung instead of failing closed with rc=2 (R113)")
-                    err_w2 = _read_nonblock_stream(p_w2.stderr)
+                    rc_w2, _, err_w2 = _wait_inner(p_w2, 1.5, "13g_r113_dual_fail", "watchdog dual signal failure hung instead of failing closed with rc=2 (R113)")
                     _verify_runner_res(rc_w2, "13g_r113_dual_fail", res_w2, tok_w2, expected_rc=2, allow_direct_exit_rcs=(2,), err_bytes=err_w2)
                 finally:
                     _stop_inner(p_w2)
@@ -7305,7 +7671,7 @@ def suite_detail(script, tmp, verbose, fixture=None):
         got = run(script, (["--trusted-change-approved"] if approved else []) + argv)
         green_line = got[0] != 0 or got[1] == b"PRECHECK GREEN OK %s role=%s\n" % (heads[name].encode(),
                                                                                      expected_role(branch))
-        ok = got[0] == rc and codes(got[0], got[1], got[2]) == _expect_codes(rc, want) and bool(green_line)
+        ok = got[0] == rc and codes(got[0], got[1], got[2], err_proto=getattr(got, "err_proto", None)) == _expect_codes(rc, want) and bool(green_line)
         _record_cli_result(results, name, ok, got)
     results += special(script, repo, base, heads) + tables(script)
     all_names = {entry[0] for entry in results}
