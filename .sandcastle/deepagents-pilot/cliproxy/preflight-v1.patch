@@ -15484,10 +15484,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..721110b 100644
+index e69de29..ae6ac65 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,27196 @@
+@@ -0,0 +1,27212 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -15940,6 +15940,7 @@ index e69de29..721110b 100644
 +type pendingColdProbeState struct {
 +	count         int
 +	failedTurnSeq uint64
++	started       int64
 +	tainted       atomic.Bool
 +}
 +
@@ -17164,6 +17165,9 @@ index e69de29..721110b 100644
 +		if st.failedTurnSeq > cp.failedTurnSeq {
 +			cp.failedTurnSeq = st.failedTurnSeq
 +		}
++		if st.started > 0 && (cp.started <= 0 || st.started < cp.started) {
++			cp.started = st.started
++		}
 +		if st.tainted.Load() {
 +			cp.tainted.Store(true)
 +		}
@@ -18205,11 +18209,14 @@ index e69de29..721110b 100644
 +			syncActiveCancelKeyLocked(key)
 +			publishedPending = true
 +		} else {
++			nowNS := time.Now().UnixNano()
 +			cp := pendingColdProbes[cpKey]
 +			if cp == nil {
-+				cp = &pendingColdProbeState{}
++				cp = &pendingColdProbeState{started: nowNS}
 +				pendingColdProbes[cpKey] = cp
 +				syncActiveColdProbeLocked(cpKey)
++			} else if cp.started <= 0 || nowNS < cp.started {
++				cp.started = nowNS
 +			}
 +			cp.count++
 +		}
@@ -18452,14 +18459,21 @@ index e69de29..721110b 100644
 +			}
 +			cp := pendingColdProbes[cpKey]
 +			var mergedFailedSeq uint64
++			startedNS := time.Now().UnixNano()
 +			if cp != nil {
 +				mergedFailedSeq = cp.failedTurnSeq
++				if cp.started > 0 && cp.started < startedNS {
++					startedNS = cp.started
++				}
 +			}
 +			// Publish pendingReviewLaunches[key] (and sync activePendingStates[key]) BEFORE removing
 +			// activeColdProbes[cpKey] and loading cp.tainted so a concurrent non-blocking taint under
 +			// reviewMu contention cannot fall into a gap between the two maps.
 +			if curSt != nil {
 +				curSt.count++
++				if startedNS > 0 && (curSt.started <= 0 || startedNS < curSt.started) {
++					curSt.started = startedNS
++				}
 +				if mergedFailedSeq > curSt.failedTurnSeq {
 +					curSt.failedTurnSeq = mergedFailedSeq
 +				}
@@ -18468,7 +18482,7 @@ index e69de29..721110b 100644
 +					count:         1,
 +					owner:         callerOwner,
 +					failedTurnSeq: mergedFailedSeq,
-+					started:       time.Now().UnixNano(),
++					started:       startedNS,
 +				}
 +				pendingReviewLaunches[key] = curSt
 +				syncActiveCancelKeyLocked(key)
@@ -20646,6 +20660,8 @@ index e69de29..721110b 100644
 +		if _, okI := checkReqInt("index"); !okI {
 +			return false
 +		}
++	default:
++		return false
 +	}
 +	return true
 +}
@@ -32241,12 +32257,6 @@ index e69de29..721110b 100644
 +					reviewMu.Unlock()
 +					return SealUnavailable, ""
 +				}
-+				if coldSt == coldDiskOwnerNotFound {
-+					if cp := pendingColdProbes[coldProbeKey{key: key, owner: callerOwner}]; cp != nil && cp.count > 0 {
-+						reviewMu.Unlock()
-+						return SealInFlight, ""
-+					}
-+				}
 +				_, hasPBind := sealedBindings[key]
 +				if activeSealFlights[key] != nil || pendingReviewLaunches[key] != nil || reviewLedger[key] != nil || hasPBind {
 +					reviewMu.Unlock()
@@ -32255,6 +32265,12 @@ index e69de29..721110b 100644
 +						return SealUnavailable, ""
 +					}
 +					continue
++				}
++				if coldSt == coldDiskOwnerNotFound {
++					if cp := pendingColdProbes[coldProbeKey{key: key, owner: callerOwner}]; cp != nil && cp.count > 0 {
++						reviewMu.Unlock()
++						return SealInFlight, ""
++					}
 +				}
 +				reviewMu.Unlock()
 +				return SealRejected, ""
@@ -42685,10 +42701,10 @@ index e69de29..721110b 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..57fafcf 100644
+index e69de29..b892d82 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35809 @@
+@@ -0,0 +1,35811 @@
 +package preflightreceipt
 +
 +import (
@@ -67159,6 +67175,8 @@ index e69de29..57fafcf 100644
 +				{"dc", `{"type":"file_citation","file_id":"f1","filename":"a.txt"}`},
 +				{"dd", `{"type":"container_file_citation","container_id":"c1","file_id":"f1","filename":"a.txt","start_index":0}`},
 +				{"de", `{"type":"file_path","file_id":"f1"}`},
++				{"e1", `{"type":"url_citatoin"}`},
++				{"e2", `{"type":"unknown_custom_annotation","payload":"x"}`},
 +			} {
 +				stAnn, _ := runDone(
 +					t,
@@ -78689,10 +78707,10 @@ index 0000000..92bf4fe
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..c318284
+index 0000000..3b1baff
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,5330 @@
+@@ -0,0 +1,5427 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -84021,5 +84039,102 @@ index 0000000..c318284
 +	}
 +	if err := ValidateConfiguredRoot(missingKeyRoot); err == nil {
 +		t.Fatalf("ValidateConfiguredRoot unexpectedly accepted owner-tagged review root without .staging-key")
++	}
++
++	// 5q. Astra R244 P2 #1: Brand-new launch arrival timestamp MUST be captured at cold-probe entry
++	//     BEFORE slow disk probing runs, so cold probe latency does not extend the 2-hour review window.
++	slowStartRoot := filepath.Join(t.TempDir(), "r272-cold-started-arrival")
++	if err := os.Mkdir(slowStartRoot, 0o700); err != nil {
++		t.Fatalf("mkdir slowStartRoot: %v", err)
++	}
++	defer retireCachedRootLock(slowStartRoot)
++	slowStartLaunch := "review-e2720170-2222-4333-8444-555555550070"
++	slowStartKey := filepath.Clean(slowStartRoot) + "\x00" + slowStartLaunch
++	var slowProbeOnce atomic.Bool
++	var afterSleepNS atomic.Int64
++	restoreSlowStartHook := setColdDiskOwnerProbeHook(func(probeOwner string) {
++		if probeOwner == ownerA && slowProbeOnce.CompareAndSwap(false, true) {
++			time.Sleep(40 * time.Millisecond)
++			afterSleepNS.Store(time.Now().UnixNano())
++		}
++	})
++	beforeArrivalNS := time.Now().UnixNano()
++	gSlow, errSlow := BeginPendingReviewContext(ctxA, slowStartRoot, slowStartLaunch)
++	restoreSlowStartHook()
++	if errSlow != nil || gSlow == nil {
++		t.Fatalf("slow cold BeginPendingReviewContext = (%v, %v), want guard", gSlow, errSlow)
++	}
++	reviewMu.Lock()
++	gotPendingStarted := int64(0)
++	if stSlow := pendingReviewLaunches[slowStartKey]; stSlow != nil {
++		gotPendingStarted = stSlow.started
++	}
++	reviewMu.Unlock()
++	gSlow.ReleaseClean()
++	if gotPendingStarted < beforeArrivalNS || gotPendingStarted >= afterSleepNS.Load() {
++		t.Fatalf("cold pending started=%d was shifted past probe sleep (beforeArrival=%d, afterSleep=%d)",
++			gotPendingStarted, beforeArrivalNS, afterSleepNS.Load())
++	}
++
++	// 5r. Astra R244 P2 #3: On cold SealReview NotFound re-check, if another principal (ownerA)
++	//     claimed the brand-new launch concurrently while ownerB had an active pendingColdProbes,
++	//     ownerB's SealReview MUST see ownerA's in-memory ownership FIRST and return SealForbidden (403),
++	//     NOT SealInFlight (409)!
++	claimRaceRoot := filepath.Join(t.TempDir(), "r272-notfound-claim-race")
++	if err := os.Mkdir(claimRaceRoot, 0o700); err != nil {
++		t.Fatalf("mkdir claimRaceRoot: %v", err)
++	}
++	defer retireCachedRootLock(claimRaceRoot)
++	claimRaceLaunch := "review-e2720171-2222-4333-8444-555555550071"
++	claimRaceKey := filepath.Clean(claimRaceRoot) + "\x00" + claimRaceLaunch
++
++	bProbeInFlight := make(chan struct{})
++	bProbeDone := make(chan struct{})
++	var bClaimRaceCalls atomic.Int32
++	var claimedByA atomic.Bool
++	var gClaimA *PendingReviewGuard
++	restoreClaimRaceHook := setColdDiskOwnerProbeHook(func(probeOwner string) {
++		if probeOwner != ownerB {
++			return
++		}
++		n := bClaimRaceCalls.Add(1)
++		if n == 1 {
++			// Call 1: ownerB's BeginPendingReviewContext pauses inside cold probe (so pendingColdProbes[{key, ownerB}] is active).
++			close(bProbeInFlight)
++			<-bProbeDone
++		} else if n == 2 && claimedByA.CompareAndSwap(false, true) {
++			// Call 2: ownerB's SealReviewWithDigestContext is inside cold probe (about to see NotFound);
++			// concurrently publish ownerA as the real owner in pendingReviewLaunches[key]!
++			reviewMu.Lock()
++			pendingReviewLaunches[claimRaceKey] = &pendingReviewState{count: 1, owner: ownerA, started: time.Now().UnixNano()}
++			syncActiveCancelKeyLocked(claimRaceKey)
++			reviewMu.Unlock()
++		}
++	})
++	defer restoreClaimRaceHook()
++
++	bPendRaceCh := make(chan pendRes, 1)
++	go func() {
++		g, perr := BeginPendingReviewContext(ctxB, claimRaceRoot, claimRaceLaunch)
++		bPendRaceCh <- pendRes{g: g, err: perr}
++	}()
++	<-bProbeInFlight
++	stClaimRace, digClaimRace := SealReviewWithDigestContext(ctxB, claimRaceRoot, claimRaceLaunch, sess)
++	close(bProbeDone)
++	restoreClaimRaceHook()
++	bPendRaceRes := <-bPendRaceCh
++	if bPendRaceRes.g != nil {
++		bPendRaceRes.g.ReleaseClean()
++	}
++	_ = gClaimA
++	reviewMu.Lock()
++	delete(pendingReviewLaunches, claimRaceKey)
++	syncActiveCancelKeyLocked(claimRaceKey)
++	reviewMu.Unlock()
++	if stClaimRace != SealForbidden || digClaimRace != "" {
++		t.Fatalf("cold SealReview(ownerB) after concurrent ownerA claim = (%v, %q), want (SealForbidden, \"\")", stClaimRace, digClaimRace)
++	}
++	if !errors.Is(bPendRaceRes.err, ErrForbidden) {
++		t.Fatalf("ownerB BeginPendingReviewContext after concurrent ownerA claim = (%v, %v), want (nil, ErrForbidden)", bPendRaceRes.g, bPendRaceRes.err)
 +	}
 +}

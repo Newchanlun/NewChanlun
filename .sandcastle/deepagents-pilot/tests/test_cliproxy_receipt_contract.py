@@ -1399,3 +1399,27 @@ def test_r236_receipt_reader_rejects_extended_acl_and_unverifiable_platform(tmp_
             expected_response_id_sha256=resp_sha,
             expected_output_sha256=out_sha,
         ) is not None
+
+
+def test_build_docker_output_spec_csv_escapes_commas_and_quotes():
+    import csv
+    import importlib.util
+    import io
+
+    build_path = Path(__file__).resolve().parents[1] / "cliproxy" / "build.py"
+    spec = importlib.util.spec_from_file_location("cliproxy_build_mod", build_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    plain = mod._docker_output_spec(Path("/tmp/cliproxy-out"))
+    assert plain == "type=local,dest=/tmp/cliproxy-out"
+
+    with_comma = mod._docker_output_spec(Path("/tmp/a,b/out"))
+    assert list(csv.reader(io.StringIO(with_comma))) == [["type=local", "dest=/tmp/a,b/out"]]
+
+    with_quote = mod._docker_output_spec(Path('/tmp/a"b,c/out'))
+    assert list(csv.reader(io.StringIO(with_quote))) == [["type=local", 'dest=/tmp/a"b,c/out']]
+
+    with pytest.raises(ValueError):
+        mod._docker_output_spec(Path("/tmp/bad\npath"))

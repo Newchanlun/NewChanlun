@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """下载固定公开源、应用补丁，在指定 Docker context 离线验证并导出 Linux 产物。"""
 import argparse
+import csv
 import hashlib
+import io
 import shutil
 import subprocess
 import tarfile
@@ -13,6 +15,15 @@ SOURCE_URL = "https://codeload.github.com/router-for-me/CLIProxyAPI/tar.gz/6db7d
 ASSETS = Path(__file__).resolve().parent
 
 
+def _docker_output_spec(output: Path) -> str:
+    raw = str(output)
+    if any(ch in raw for ch in ("\n", "\r", "\x00")):
+        raise ValueError("output 路径不能包含换行或空字符")
+    buf = io.StringIO()
+    csv.writer(buf, lineterminator="").writerow(["type=local", f"dest={raw}"])
+    return buf.getvalue()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--docker-context", required=True)
@@ -21,6 +32,10 @@ def main():
     output = args.output.resolve()
     if output.exists():
         parser.error("output 必须是新目录")
+    try:
+        output_spec = _docker_output_spec(output)
+    except ValueError as error:
+        parser.error(str(error))
     with tempfile.TemporaryDirectory(prefix="cliproxy-preflight-build-") as temp:
         root = Path(temp)
         source = root / "source"
@@ -36,7 +51,7 @@ def main():
         subprocess.run(["patch", "--batch", "--forward", "-p1"], cwd=source, input=patch_bytes, check=True)
         subprocess.run(["docker", "--context", args.docker_context, "build", "--target", "artifacts",
                         "--build-arg", f"PATCH_REV=preflight-v2-{patch_sha}",
-                        "-f", str(ASSETS / "Dockerfile"), "--output", f"type=local,dest={output}", str(source)], check=True)
+                        "-f", str(ASSETS / "Dockerfile"), "--output", output_spec, str(source)], check=True)
 
 
 if __name__ == "__main__":
