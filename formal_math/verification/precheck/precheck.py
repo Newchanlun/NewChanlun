@@ -444,37 +444,48 @@ def kill_process_group(proc):
                         cleanup_err = Fault("GIT", b"waitid", "清理阶段 waitid 核验归属失败（%s），拒绝凭数字 PGID 发信号" % (e.strerror or e))
                         break
             reaped = False
+            pg_cleared = False
             if owned:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
+                    pg_cleared = True
                 except OSError as e:
-                    if e.errno != errno.ESRCH:
-                        cleanup_err = Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (e.strerror or e))
-                    try:
-                        proc.kill()
-                    except ProcessLookupError:
-                        pass
-                    except OSError as e2:
-                        if e2.errno != errno.ESRCH and cleanup_err is None:
-                            cleanup_err = Fault("GIT", b"git", "清理 Git 进程失败：%s" % (e2.strerror or e2))
                     if e.errno == errno.ESRCH:
+                        kill_self_err = None
+                        try:
+                            proc.kill()
+                        except ProcessLookupError:
+                            pass
+                        except OSError as e2:
+                            if e2.errno != errno.ESRCH:
+                                kill_self_err = e2
+                                cleanup_err = Fault("GIT", b"git", "清理 Git 进程失败：%s" % (e2.strerror or e2))
                         try:
                             os.killpg(proc.pid, signal.SIGKILL)
+                            if kill_self_err is None:
+                                pg_cleared = True
                         except OSError as e3:
-                            if e3.errno != errno.ESRCH and cleanup_err is None:
+                            if e3.errno == errno.ESRCH:
+                                if kill_self_err is None:
+                                    pg_cleared = True
+                            elif cleanup_err is None:
                                 cleanup_err = Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (e3.strerror or e3))
-                try:
-                    proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)
-                    reaped = True
-                except subprocess.TimeoutExpired:
-                    if cleanup_err is None:
-                        cleanup_err = Fault("GIT", b"git", "回收 Git 子进程超时")
-                except OSError as e:
-                    if e.errno == errno.ECHILD:
+                    else:
+                        # 进程组尚未确认清空时不回收组长、不注销登记，保持组长 PID 钉死以便后续有界重试安全核验归属。
+                        cleanup_err = Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (e.strerror or e))
+                if pg_cleared:
+                    try:
+                        proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)
                         reaped = True
-                    elif cleanup_err is None:
-                        cleanup_err = Fault("GIT", b"git", "回收 Git 子进程失败：%s" % (e.strerror or e))
-            if proc.returncode is not None or reaped or (not owned and cleanup_err is None):
+                    except subprocess.TimeoutExpired:
+                        if cleanup_err is None:
+                            cleanup_err = Fault("GIT", b"git", "回收 Git 子进程超时")
+                    except OSError as e:
+                        if e.errno == errno.ECHILD:
+                            reaped = True
+                        elif cleanup_err is None:
+                            cleanup_err = Fault("GIT", b"git", "回收 Git 子进程失败：%s" % (e.strerror or e))
+            if (pg_cleared and (proc.returncode is not None or reaped)) or (not owned and cleanup_err is None):
                 ACTIVE_PROCS.discard(proc)
         else:
             ACTIVE_PROCS.discard(proc)
@@ -529,14 +540,15 @@ def wait_and_cleanup_group(proc, deadline):
             except OSError as e:
                 if e.errno != errno.ESRCH:
                     kill_err = e
+            if kill_err is not None:
+                # 进程组清扫失败时不提前回收组长、不注销登记，保留未回收组长供上层异常路径与最终清理安全重试。
+                raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))
             rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)
         else:
             rc = proc.returncode
         ACTIVE_PROCS.discard(proc)
         if mask_err is not None:
             raise Fault("GIT", b"sigmask", "清理 Git 进程组时无法屏蔽取消信号：%s" % (getattr(mask_err, "strerror", None) or mask_err))
-        if kill_err is not None:
-            raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))
     finally:
         if old_mask is not None:
             try:
@@ -734,6 +746,41 @@ def _lift_pipe_fd(fd):
     return fd
 
 
+def _close_nonstd_fds(keep_fd):
+    """仅关闭 >= 3 且非 keep_fd 的实际打开描述符；优先遍历 /proc/self/fd（不依赖 close_range 系统调用），不可用时按 RLIMIT_NOFILE 软上限收口，绝不遍历到 2^31。"""
+    names = None
+    for fd_dir in ("/proc/self/fd", "/dev/fd"):
+        try:
+            names = os.listdir(fd_dir)
+            break
+        except OSError:
+            continue
+    if names is not None:
+        for name in names:
+            try:
+                fd = int(name)
+            except ValueError:
+                continue
+            if fd >= 3 and fd != keep_fd:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+        return
+    max_fd = 4096
+    try:
+        import resource
+        soft, _ = resource.getrlimit(resource.RLIMIT_NOFILE)
+        if soft > 0 and soft != resource.RLIM_INFINITY:
+            max_fd = min(soft, 131072)
+    except Exception:
+        pass
+    if keep_fd > 3:
+        os.closerange(3, keep_fd)
+    if keep_fd + 1 < max_fd:
+        os.closerange(keep_fd + 1, max_fd)
+
+
 def spawn_process(argv, *, stderr=subprocess.PIPE, deadline=None):
     """在极短屏蔽取消信号的临界区内 fork 并登记独立会话子进程，随后解除屏蔽并按截止时间等待 exec 握手，启动超时或取消时仍可强杀并回收尚未完成 exec 的子进程。"""
     _require_waitid()
@@ -806,8 +853,7 @@ def spawn_process(argv, *, stderr=subprocess.PIPE, deadline=None):
                         os.dup2(out_w, 1)
                         if err_w is not None:
                             os.dup2(err_w, 2)
-                        os.closerange(3, ep_w)
-                        os.closerange(ep_w + 1, 2147483647)
+                        _close_nonstd_fds(ep_w)
                         last_err = None
                         for cand in exec_paths:
                             try:

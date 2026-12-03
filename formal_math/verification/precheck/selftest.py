@@ -627,7 +627,7 @@ def _drain_outer_descendants(timeout_sec=3.0):
             time.sleep(0.01)
 
 
-def _terminate_owned_group(p, grace_sec=6.0):
+def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None):
     """在屏蔽取消信号的不可打断临界区内，先以 waitid(WNOWAIT) 核验子进程归属再发 SIGTERM 等待其完成清理，超时后强杀并由外层 subreaper 兜底清扫跨进程组后代；遇 ECHILD 或 waitid 失败绝不向未核验 PGID 发信号。"""
     old_mask = None
     if _CANCEL_SIGS and hasattr(signal, "pthread_sigmask"):
@@ -659,6 +659,8 @@ def _terminate_owned_group(p, grace_sec=6.0):
                         verify_failed = True
                         break
             if owned and not exited:
+                if sent_sigs_out is not None:
+                    sent_sigs_out.add(signal.SIGTERM)
                 try:
                     os.killpg(p.pid, signal.SIGTERM)
                 except OSError:
@@ -684,6 +686,8 @@ def _terminate_owned_group(p, grace_sec=6.0):
                     time.sleep(0.01)
             if owned and p.returncode is None:
                 if not exited:
+                    if sent_sigs_out is not None:
+                        sent_sigs_out.add(signal.SIGKILL)
                     try:
                         os.killpg(p.pid, signal.SIGKILL)
                     except OSError:
@@ -765,12 +769,18 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
                     continue
                 except OSError:
                     break
-        if not _terminate_owned_group(p, grace_sec=grace_sec):
+        sent_sigs = set()
+        if not _terminate_owned_group(p, grace_sec=grace_sec, sent_sigs_out=sent_sigs):
             return _RunResult(125, out_b, err_b + b"\nouter cleanup failed: descendants survived timeout")
         if pre_exited:
             # 主进程在 communicate() 超时前已退出，仅因遗留后代仍持有输出管道才触发超时：
             # 绝不伪装为 TIMEOUT 掩盖崩溃，也绝不按正常退出判通过，保留真实退出码与已收诊断归为 FAULT。
             detail = (b"main process exited before pipe timeout (rc=%r)\n" % (p.returncode,)) + err_b
+            return _RunResult(125, out_b, detail, timed_out=False)
+        if p.returncode is None or p.returncode >= 0 or (-p.returncode) not in sent_sigs:
+            # 清理期间子进程以非监督器所发信号或非信号方式异常退出（如宽限期内崩溃），按 FAULT 上报，绝不误判为 TIMEOUT。
+            detail = (b"process exited abnormally during timeout cleanup (rc=%r, sent=%r)\n" % (
+                p.returncode, sorted(sent_sigs))) + err_b
             return _RunResult(125, out_b, detail, timed_out=False)
         return _RunResult(124, out_b, err_b, timed_out=True)
     except BaseException:
@@ -2876,9 +2886,9 @@ def _probe_fn_00e_probe_supervisor():
                 p_ip.stderr.close()
         _run_forked_probe("t_inner_pipe_timeout_fault", _inner_pipe_timeout_fault, limit=3.0, log_path=sub_log)
         def _crash_before_kill():
-            # Crash with SIGSEGV when deadline expires: even if supervisor reaches timeout kill race, non-SIGKILL termination must be FAULT, never TIMEOUT.
-            signal.signal(signal.SIGSEGV, signal.SIG_DFL)
-            os.kill(os.getpid(), signal.SIGSEGV)
+            # Exit by non-core signal SIGUSR1 when deadline expires: even if supervisor reaches timeout kill race, non-SIGKILL termination must be FAULT, never TIMEOUT, and must never write core dumps.
+            signal.signal(signal.SIGUSR1, signal.SIG_DFL)
+            os.kill(os.getpid(), signal.SIGUSR1)
         in_kill_reap = [False]
         orig_kr = globals()["_kill_and_reap_child"]
         orig_wp = os.waitpid
@@ -2896,6 +2906,20 @@ def _probe_fn_00e_probe_supervisor():
         finally:
             globals()["_kill_and_reap_child"] = orig_kr
             os.waitpid = orig_wp
+        def _run_grace_crash_check():
+            # Child hangs past run() timeout, then dies by non-core SIGUSR1 during SIGTERM grace period: run() must classify as FAULT (rc=125, timed_out=False), never TIMEOUT (124).
+            st_mod = runpy.run_path(sys.argv[7])
+            grace_crash_code = (
+                "import os, signal, time\\n"
+                "def on_term(_s, _f):\\n"
+                "    signal.signal(signal.SIGUSR1, signal.SIG_DFL)\\n"
+                "    os.kill(os.getpid(), signal.SIGUSR1)\\n"
+                "signal.signal(signal.SIGTERM, on_term)\\n"
+                "time.sleep(10)\\n"
+            )
+            got_gc = st_mod["run"]("-", [], py=("-c", grace_crash_code), timeout=0.15, grace_sec=2.0)
+            assert got_gc[0] == 125 and not getattr(got_gc, "timed_out", False), f"run() misclassified grace-period SIGUSR1 crash as TIMEOUT: rc={got_gc[0]} to={getattr(got_gc, 'timed_out', None)} err={got_gc[2]!r}"
+        _run_forked_probe("t_run_grace_crash", _run_grace_crash_check, limit=4.0, log_path=sub_log)
         sub_done = {}
         for ln in open(sub_log, encoding="utf-8"):
             kind, spid, dt = _pjson.loads(ln)
@@ -2913,7 +2937,8 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_timeout_cleanup_fault", (None,))[0] == "FAULT", f"unexpected t_timeout_cleanup_fault status: {sub_done.get('t_timeout_cleanup_fault')!r}"
         assert sub_done.get("t_pipe_flood", (None,))[0] == "TIMEOUT", f"unexpected t_pipe_flood status: {sub_done.get('t_pipe_flood')!r}"
         assert sub_done.get("t_inner_pipe_timeout_fault", (None,))[0] == "FAULT", f"unexpected t_inner_pipe_timeout_fault status: {sub_done.get('t_inner_pipe_timeout_fault')!r}"
-        assert sub_done.get("t_crash_at_deadline", (None,))[0] == "FAULT", f"unexpected t_crash_at_deadline status (SIGSEGV masked as TIMEOUT): {sub_done.get('t_crash_at_deadline')!r}"
+        assert sub_done.get("t_crash_at_deadline", (None,))[0] == "FAULT", f"unexpected t_crash_at_deadline status (non-SIGKILL exit masked as TIMEOUT): {sub_done.get('t_crash_at_deadline')!r}"
+        assert sub_done.get("t_run_grace_crash", (None,))[0] == "PASS", f"unexpected t_run_grace_crash status: {sub_done.get('t_run_grace_crash')!r}"
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=18.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
@@ -4098,6 +4123,54 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 _unlink_quiet(res_st)
                 p_st.stdout.close()
                 p_st.stderr.close()
+            # R103: _close_nonstd_fds must enumerate open FDs via /proc/self/fd without calling closerange(..., 2^31),
+            # and fallback (if /proc/self/fd unavailable) must stay bounded by RLIMIT_NOFILE, never 2147483647.
+            res_fd, tok_fd = _make_inner_res(pg_dir, "09e_fd")
+            fd_body = (
+                "import errno, os, runpy, sys\\n"
+                "m = runpy.run_path(sys.argv[1])\\n"
+                "g = m['main'].__globals__\\n"
+                "cr_calls = []\\n"
+                "orig_cr = g['os'].closerange\\n"
+                "orig_ld = g['os'].listdir\\n"
+                "def spy_cr(lo, hi):\\n"
+                "    cr_calls.append((lo, hi))\\n"
+                "r_ex, w_ex = os.pipe()\\n"
+                "r_kp, w_kp = os.pipe()\\n"
+                "g['os'].closerange = spy_cr\\n"
+                "try:\\n"
+                "    m['_close_nonstd_fds'](r_kp)\\n"
+                "    assert not cr_calls, f'_close_nonstd_fds called closerange despite /proc/self/fd (R103): {cr_calls!r}'\\n"
+                "    os.fstat(r_kp)\\n"
+                "    for cfd in (r_ex, w_ex, w_kp):\\n"
+                "        try:\\n"
+                "            os.fstat(cfd)\\n"
+                "            raise AssertionError(f'non-std fd {cfd} remained open after _close_nonstd_fds')\\n"
+                "        except OSError as e_fd:\\n"
+                "            assert e_fd.errno == errno.EBADF\\n"
+                "    def no_proc(p): raise FileNotFoundError(errno.ENOENT, 'no proc', p)\\n"
+                "    g['os'].listdir = no_proc\\n"
+                "    m['_close_nonstd_fds'](r_kp)\\n"
+                "    assert cr_calls and all(hi <= 131072 for _, hi in cr_calls), f'fallback closerange upper bound too large (R103): {cr_calls!r}'\\n"
+                "finally:\\n"
+                "    g['os'].closerange = orig_cr\\n"
+                "    g['os'].listdir = orig_ld\\n"
+                "    for cfd in (r_ex, w_ex, r_kp, w_kp):\\n"
+                "        try: os.close(cfd)\\n"
+                "        except OSError: pass\\n"
+            )
+            p_fd = subprocess.Popen(
+                [sys.executable, "-I", "-c", _wrap_assert_script(fd_body, res_fd, tok_fd), sys.argv[1]],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            try:
+                _, fd_err = _communicate_inner(p_fd, 3.0, "09e_close_nonstd_fds", "09e_close_nonstd_fds hung")
+                _verify_assert_res(p_fd.returncode, "09e_close_nonstd_fds", res_fd, tok_fd, fd_err)
+            finally:
+                _stop_inner(p_fd)
+                _unlink_quiet(res_fd)
+                p_fd.stdout.close()
+                p_fd.stderr.close()
 
         _run_forked_probe('09e_spawn_startup_bounds', _probe_fn_09e_spawn_startup_bounds)
         def _probe_fn_10a_nonzero_git_bg():
@@ -4503,7 +4576,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             # 13a) R70/R71/R79/R80/R81/R82/R83: Inherited SIGCHLD=SIG_IGN, ECHILD, waitid EPERM, pthread_sigmask EPERM, and killpg EPERM must all fail closed without unverified signaling or leaked ACTIVE_PROCS.
             res_chld, tok_chld = _make_inner_res(pg_dir, "13a_chld")
             sigchld_body = (
-                "import errno, os, runpy, signal, sys\\n"
+                "import errno, os, runpy, signal, sys, time\\n"
                 "m = runpy.run_path(sys.argv[1])\\n"
                 "g = m['main'].__globals__\\n"
                 "gitdir = m['resolve_git_dir'](os.fsencode(sys.argv[2]))\\n"
@@ -4714,6 +4787,50 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        os.close(r_sm_o); os.close(r_sm_e)\\n"
                 "        if w_sm_o is not None: os.close(w_sm_o)\\n"
                 "        if w_sm_e is not None: os.close(w_sm_e)\\n"
+                "    # R104: Transient killpg EPERM in wait_and_cleanup_group must NOT reap leader or discard ACTIVE_PROCS early so git() exception cleanup can safely retry and kill surviving background grandchild.\\n"
+                "    import tempfile as _tf_13a\\n"
+                "    bg_kpg_pid = os.path.join(_tf_13a.gettempdir(), f'precheck-kpg-bg-{os.getpid()}.pid')\\n"
+                "    try: os.unlink(bg_kpg_pid)\\n"
+                "    except OSError: pass\\n"
+                "    bg_py = f'import os, time; f=open({bg_kpg_pid!r}, chr(119)); f.write(str(os.getpid())); f.flush(); f.close(); time.sleep(30)'\\n"
+                "    bg_sh = b'\\"$1\\" -I -c \\"$2\\" </dev/null >/dev/null 2>&1 & i=0; while [ ! -s \\"$3\\" ] && [ $i -lt 100 ]; do sleep 0.02; i=$((i+1)); done; exit 0'\\n"
+                "    g['git_argv'] = lambda *a, **kw: ([b'/bin/sh', b'-c', bg_sh, b'bg-kpg', os.fsencode(sys.executable), os.fsencode(bg_py), os.fsencode(bg_kpg_pid)], True)\\n"
+                "    kpg_tries = [0]\\n"
+                "    def transient_killpg(pgid, sig):\\n"
+                "        kpg_tries[0] += 1\\n"
+                "        if kpg_tries[0] == 1:\\n"
+                "            raise PermissionError(errno.EPERM, 'Operation not permitted')\\n"
+                "        return orig_killpg(pgid, sig)\\n"
+                "    g['os'].killpg = transient_killpg\\n"
+                "    try:\\n"
+                "        try:\\n"
+                "            m['git'](None, b'--version')\\n"
+                "        except m['Fault'] as f_tr:\\n"
+                "            assert f_tr.args[0] == 'GIT', f'unexpected transient killpg fault: {f_tr.args}'\\n"
+                "        else:\\n"
+                "            raise AssertionError('git() returned rc=0 despite transient killpg EPERM')\\n"
+                "        assert kpg_tries[0] >= 2, f'killpg was not retried after transient EPERM (R104): tries={kpg_tries[0]}'\\n"
+                "        rem_tr = list(g['ACTIVE_PROCS'])\\n"
+                "        assert not rem_tr, f'ACTIVE_PROCS not cleared after retry succeeded: {rem_tr!r}'\\n"
+                "        bg_p = int(open(bg_kpg_pid, encoding='ascii').read().strip())\\n"
+                "        bg_dead = False\\n"
+                "        for _ in range(100):\\n"
+                "            try:\\n"
+                "                os.kill(bg_p, 0)\\n"
+                "            except ProcessLookupError:\\n"
+                "                bg_dead = True; break\\n"
+                "            try:\\n"
+                "                st_txt = open(f'/proc/{bg_p}/status', 'r', encoding='ascii', errors='ignore').read()\\n"
+                "            except FileNotFoundError:\\n"
+                "                bg_dead = True; break\\n"
+                "            if any(ln.startswith('State:') and ln.split(':', 1)[1].lstrip().startswith(('Z', 'X')) for ln in st_txt.splitlines()):\\n"
+                "                bg_dead = True; break\\n"
+                "            time.sleep(0.02)\\n"
+                "        assert bg_dead, f'background grandchild {bg_p} survived transient killpg EPERM (R104)'\\n"
+                "    finally:\\n"
+                "        g['git_argv'] = orig_argv\\n"
+                "        try: os.unlink(bg_kpg_pid)\\n"
+                "        except OSError: pass\\n"
                 "    def deny_killpg(pgid, sig): raise PermissionError(errno.EPERM, 'Operation not permitted')\\n"
                 "    g['os'].killpg = deny_killpg\\n"
                 "    try:\\n"
@@ -4723,7 +4840,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    else:\\n"
                 "        raise AssertionError('git() returned rc=0 despite killpg EPERM in wait_and_cleanup_group')\\n"
                 "    rem_ep = list(g['ACTIVE_PROCS'])\\n"
-                "    assert not rem_ep, f'ACTIVE_PROCS leaked after killpg EPERM: {rem_ep!r}'\\n"
+                "    assert len(rem_ep) == 1 and rem_ep[0].returncode is None, f'persistent killpg EPERM must keep leader pinned unreaped in ACTIVE_PROCS (R104): {rem_ep!r}'\\n"
                 "    st_ep = m['CatFileStream'](gitdir, m['OBJECT_METADATA'])\\n"
                 "    st_ep.query([want])\\n"
                 "    try:\\n"
@@ -4733,7 +4850,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    else:\\n"
                 "        raise AssertionError('CatFileStream.close() succeeded despite killpg EPERM')\\n"
                 "    rem_ep2 = list(g['ACTIVE_PROCS'])\\n"
-                "    assert not rem_ep2, f'ACTIVE_PROCS leaked after CatFileStream killpg EPERM: {rem_ep2!r}'\\n"
+                "    assert len(rem_ep2) == 2 and all(p.returncode is None for p in rem_ep2), f'CatFileStream persistent killpg EPERM must keep leaders pinned unreaped (R104): {rem_ep2!r}'\\n"
+                "    g['os'].killpg = orig_killpg\\n"
+                "    m['cleanup_active_procs']()\\n"
+                "    rem_ep3 = list(g['ACTIVE_PROCS'])\\n"
+                "    assert not rem_ep3, f'ACTIVE_PROCS still non-empty after killpg recovered: {rem_ep3!r}'\\n"
+                "    assert all(p.returncode is not None for p in rem_ep2), f'retained leaders were not reaped on retry: {rem_ep2!r}'\\n"
                 "finally:\\n"
                 "    g['os'].waitid = orig_waitid\\n"
                 "    g['os'].killpg = orig_killpg\\n"
@@ -6292,12 +6414,12 @@ MUTANTS = [
      ('R62 真实 Git：FIFO commondir 在打开前即拒并报 GIT 不阻塞', '探针:13c_open_reg_toctou')),
     ('R62 git 子进程调用未设超时上限',
      '        out, err = _communicate_unreaped(proc, data, deadline, capture_err=capture_err)\n        wait_and_cleanup_group(proc, deadline)\n',
-     '        out, err = proc.communicate(input=data)\n        ACTIVE_PROCS.discard(proc)\n',
+     '        out, err = _communicate_unreaped(proc, data, time.monotonic() + 3600, capture_err=capture_err)\n        wait_and_cleanup_group(proc, time.monotonic() + 3600)\n',
      ('探针:01_git_timeout',),
      ('探针:01_git_timeout', '探针:09b_sigterm_waitpid_lock', '探针:09c_sigterm_timeout_cleanup')),
     ('R63 超时或中止时只杀外层壳进程不清理进程组导致孙子进程残留',
-     '            reaped = False\n            if owned:\n                try:\n                    os.killpg(proc.pid, signal.SIGKILL)\n                except OSError as e:\n',
-     '            reaped = False\n            if owned:\n                try:\n                    proc.kill()\n                except OSError as e:\n',
+     '            reaped = False\n            pg_cleared = False\n            if owned:\n                try:\n                    os.killpg(proc.pid, signal.SIGKILL)\n                    pg_cleared = True\n                except OSError as e:\n',
+     '            reaped = False\n            pg_cleared = False\n            if owned:\n                try:\n                    proc.kill()\n                    pg_cleared = True\n                except OSError as e:\n',
      ('探针:01_git_timeout',),
      ()),
     ('R63 CatFileStream 读取等待未设超时上限',
@@ -6440,18 +6562,23 @@ MUTANTS = [
      '        for code, obj, msg in sorted(reds):\n            emit(OUT_FD, b"RED", code, obj, msg)\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))\n',
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2',),
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:13e_setitimer_pkill_fallback')),
+    ('R103 _close_nonstd_fds 跳过 /proc/self/fd 直接按 2^31 上界调用 closerange',
+     '    if names is not None:\n        for name in names:\n            try:\n                fd = int(name)\n            except ValueError:\n                continue\n            if fd >= 3 and fd != keep_fd:\n                try:\n                    os.close(fd)\n                except OSError:\n                    pass\n        return\n',
+     '    os.closerange(keep_fd + 1, 2147483647)\n    return\n',
+     ('探针:09e_spawn_startup_bounds',),
+     ()),
     ('R67 kill_process_group 回收等待 proc.wait 未设超时上限导致不可中断 I/O 挂起',
-     '                try:\n                    proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n                    reaped = True\n                except subprocess.TimeoutExpired:\n                    if cleanup_err is None:\n                        cleanup_err = Fault("GIT", b"git", "回收 Git 子进程超时")\n                except OSError as e:\n                    if e.errno == errno.ECHILD:\n                        reaped = True\n                    elif cleanup_err is None:\n                        cleanup_err = Fault("GIT", b"git", "回收 Git 子进程失败：%s" % (e.strerror or e))\n',
-     '                try:\n                    proc.wait()\n                    reaped = True\n                except OSError:\n                    pass\n',
+     '                if pg_cleared:\n                    try:\n                        proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n                        reaped = True\n                    except subprocess.TimeoutExpired:\n                        if cleanup_err is None:\n                            cleanup_err = Fault("GIT", b"git", "回收 Git 子进程超时")\n                    except OSError as e:\n                        if e.errno == errno.ECHILD:\n                            reaped = True\n                        elif cleanup_err is None:\n                            cleanup_err = Fault("GIT", b"git", "回收 Git 子进程失败：%s" % (e.strerror or e))\n',
+     '                if pg_cleared:\n                    try:\n                        proc.wait()\n                        reaped = True\n                    except OSError:\n                        pass\n',
      ('探针:09d_dstate_wait_bound',),
      ()),
     ('R99 kill_process_group 吞掉回收超时且未确认回收即注销活跃进程',
-     '                try:\n                    proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n                    reaped = True\n                except subprocess.TimeoutExpired:\n                    if cleanup_err is None:\n                        cleanup_err = Fault("GIT", b"git", "回收 Git 子进程超时")\n                except OSError as e:\n                    if e.errno == errno.ECHILD:\n                        reaped = True\n                    elif cleanup_err is None:\n                        cleanup_err = Fault("GIT", b"git", "回收 Git 子进程失败：%s" % (e.strerror or e))\n            if proc.returncode is not None or reaped or (not owned and cleanup_err is None):\n                ACTIVE_PROCS.discard(proc)\n',
-     '                try:\n                    proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n                except (OSError, subprocess.TimeoutExpired):\n                    pass\n            ACTIVE_PROCS.discard(proc)\n',
+     '                if pg_cleared:\n                    try:\n                        proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n                        reaped = True\n                    except subprocess.TimeoutExpired:\n                        if cleanup_err is None:\n                            cleanup_err = Fault("GIT", b"git", "回收 Git 子进程超时")\n                    except OSError as e:\n                        if e.errno == errno.ECHILD:\n                            reaped = True\n                        elif cleanup_err is None:\n                            cleanup_err = Fault("GIT", b"git", "回收 Git 子进程失败：%s" % (e.strerror or e))\n            if (pg_cleared and (proc.returncode is not None or reaped)) or (not owned and cleanup_err is None):\n                ACTIVE_PROCS.discard(proc)\n',
+     '                if pg_cleared:\n                    try:\n                        proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n                    except (OSError, subprocess.TimeoutExpired):\n                        pass\n            ACTIVE_PROCS.discard(proc)\n',
      ('探针:09d_dstate_wait_bound',),
      ()),
     ('R67/R68 wait_and_cleanup_group 跳过未回收前进程组清理导致脱离管道的后台后代残留',
-     '        if proc.returncode is None:\n            try:\n                os.killpg(proc.pid, signal.SIGKILL)\n            except ProcessLookupError:\n                pass\n            except OSError as e:\n                if e.errno != errno.ESRCH:\n                    kill_err = e\n            rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n',
+     '        if proc.returncode is None:\n            try:\n                os.killpg(proc.pid, signal.SIGKILL)\n            except ProcessLookupError:\n                pass\n            except OSError as e:\n                if e.errno != errno.ESRCH:\n                    kill_err = e\n            if kill_err is not None:\n                # 进程组清扫失败时不提前回收组长、不注销登记，保留未回收组长供上层异常路径与最终清理安全重试。\n                raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))\n            rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n',
      '        if proc.returncode is None:\n            rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n',
      ('探针:10a_nonzero_git_bg',),
      ()),
@@ -6481,8 +6608,8 @@ MUTANTS = [
      ('探针:10d_cf_stdin_blk',),
      ()),
     ('R69 wait_and_cleanup_group 先 wait 回收组长再 killpg 引入 PID 复用误杀窗口',
-     '        if proc.returncode is None:\n            try:\n                os.killpg(proc.pid, signal.SIGKILL)\n            except ProcessLookupError:\n                pass\n            except OSError as e:\n                if e.errno != errno.ESRCH:\n                    kill_err = e\n            rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n        else:\n',
-     '        if proc.returncode is None:\n            rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n            try:\n                os.killpg(proc.pid, signal.SIGKILL)\n            except ProcessLookupError:\n                pass\n            except OSError as e:\n                if e.errno != errno.ESRCH:\n                    kill_err = e\n        else:\n',
+     '        if proc.returncode is None:\n            try:\n                os.killpg(proc.pid, signal.SIGKILL)\n            except ProcessLookupError:\n                pass\n            except OSError as e:\n                if e.errno != errno.ESRCH:\n                    kill_err = e\n            if kill_err is not None:\n                # 进程组清扫失败时不提前回收组长、不注销登记，保留未回收组长供上层异常路径与最终清理安全重试。\n                raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))\n            rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n        else:\n',
+     '        if proc.returncode is None:\n            rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n            try:\n                os.killpg(proc.pid, signal.SIGKILL)\n            except ProcessLookupError:\n                pass\n            except OSError as e:\n                if e.errno != errno.ESRCH:\n                    kill_err = e\n            if kill_err is not None:\n                raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))\n        else:\n',
      ('探针:12a_prereap_killpg',),
      ()),
     ('R70 wait_and_cleanup_group 遇 ECHILD 继续 proc.wait 把未知退出码误判为 0',
@@ -6521,8 +6648,13 @@ MUTANTS = [
      ('探针:13a_sigchld_echild',),
      ()),
     ('R81 wait_and_cleanup_group 忽略 killpg 的 EPERM 权限错误仍按正常退出返回',
-     '        if kill_err is not None:\n            raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))\n',
-     '        pass\n',
+     '            if kill_err is not None:\n                # 进程组清扫失败时不提前回收组长、不注销登记，保留未回收组长供上层异常路径与最终清理安全重试。\n                raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))\n',
+     '            pass\n',
+     ('探针:13a_sigchld_echild',),
+     ()),
+    ('R104 wait_and_cleanup_group 在 killpg 失败后仍提前回收组长并注销登记导致无法重试清理后代',
+     '            if kill_err is not None:\n                # 进程组清扫失败时不提前回收组长、不注销登记，保留未回收组长供上层异常路径与最终清理安全重试。\n                raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))\n            rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n        else:\n            rc = proc.returncode\n        ACTIVE_PROCS.discard(proc)\n',
+     '            rc = proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)\n        else:\n            rc = proc.returncode\n        ACTIVE_PROCS.discard(proc)\n        if kill_err is not None:\n            raise Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (kill_err.strerror or kill_err))\n',
      ('探针:13a_sigchld_echild',),
      ()),
     ('R72 常规文件打开去掉 O_NONBLOCK 与 fstat 导致 lstat 与 open 间替换为 FIFO 时阻塞',
