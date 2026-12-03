@@ -912,15 +912,15 @@ def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_e
 
 def _record_assert_script_result(results, name, got):
     rc, out_b, err_b = got
-    if rc == 0 and out_b == b"SELFTEST_PASS\n":
-        results.append((name, True, got, "PASS"))
-        return
     if b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
         detail = b"SCRIPT_FAULT(crashed or faulted, rc=%d): %s" % (rc, (err_b or out_b)[:512])
         results.append((name, False, (125, out_b, detail), "FAULT"))
         return
     if getattr(got, "timed_out", False):
         results.append((name, False, got, "TIMEOUT"))
+        return
+    if rc == 0 and out_b == b"SELFTEST_PASS\n":
+        results.append((name, True, got, "PASS"))
         return
     if rc == 10 and b"SELFTEST_FAIL:" in err_b:
         results.append((name, False, got, "FAIL"))
@@ -2119,6 +2119,8 @@ def _wrap_assert_script(body_code, res_path, tok):
     )
 def _verify_assert_res(rc, label, res_path, tok, err_bytes=b""):
     _check_inner_rc(rc, label)
+    if b"Traceback (most recent call last):" in err_bytes or b"SELFTEST_FAULT:" in err_bytes:
+        raise _ProbeFault(f"{label} inner script emitted fault diagnostic rc={rc} stderr={err_bytes[:256]!r}")
     txt = _read_inner_res(res_path).strip()
     if rc == 0 and txt == f"{tok}:PASS":
         return
@@ -3155,6 +3157,23 @@ def _probe_fn_00e_probe_supervisor():
         finally:
             globals()["_kill_and_reap_child"] = orig_kr_ext
         assert "TMPDIR" in os.environ and os.path.realpath(tempfile.gettempdir()) == os.path.realpath(os.environ["TMPDIR"]), f"probe did not inherit TMPDIR: env={os.environ.get('TMPDIR')!r} tempdir={tempfile.gettempdir()!r}"
+        # rc=0 + PASS marker with stderr Traceback or SELFTEST_FAULT: (e.g., atexit crash) must classify as FAULT, never PASS.
+        st_mod_tb = runpy.run_path(sys.argv[7])
+        tb_res = []
+        st_mod_tb["_record_assert_script_result"](tb_res, "t_pass_with_tb", (0, b"SELFTEST_PASS\\n", b"Error in atexit:\\nTraceback (most recent call last):\\nRuntimeError: boom\\n"))
+        st_mod_tb["_record_assert_script_result"](tb_res, "t_pass_with_sf", (0, b"SELFTEST_PASS\\n", b"SELFTEST_FAULT: late error\\n"))
+        assert len(tb_res) == 2 and all(r[3] == "FAULT" and r[1] is False for r in tb_res), f"_record_assert_script_result accepted PASS despite stderr fault: {tb_res!r}"
+        rp_tb, tk_tb = _make_inner_res(td, "tb")
+        try:
+            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                _f_tb.write(f"{tk_tb}:PASS\\n")
+            try:
+                _verify_assert_res(0, "t_verify_pass_with_tb", rp_tb, tk_tb, b"Traceback (most recent call last):\\nRuntimeError: boom\\n")
+                raise AssertionError("_verify_assert_res accepted PASS despite stderr Traceback")
+            except _ProbeFault:
+                pass
+        finally:
+            _unlink_quiet(rp_tb)
         sub_done = {}
         for ln in open(sub_log, encoding="utf-8"):
             kind, spid, dt = _pjson.loads(ln)
@@ -4819,57 +4838,67 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "            except OSError as e_fb2:\\n"
                 "                assert e_fb2.errno == errno.EBADF\\n"
                 "        resource.setrlimit(resource.RLIMIT_NOFILE, orig_nofile)\\n"
-                "    # (b) Fallback verified /proc/self/fd path when close_range is absent or returns ENOSYS/EPERM (R103/R110/R111).\\n"
-                "    g['os'].listdir = orig_ld\\n"
-                "    g['_LIBC_CLOSE_RANGE'] = None\\n"
+                "    # (b) Fail closed whenever kernel close_range(2) is absent or fails (ENOSYS/EPERM/EINVAL), EVEN when /proc/self/fd is present (complete OR partial) or /dev/fd exists (R108/R111).\\n"
+                "    # First test the exact combination: close_range unavailable/denied + partial /proc/self/fd view hiding an extra open FD.\\n"
                 "    r_fb, w_fb = os.pipe()\\n"
-                "    m['_close_nonstd_fds'](r_kp)\\n"
-                "    assert not cr_calls, f'/proc/self/fd fallback called os.closerange (R103): {cr_calls!r}'\\n"
-                "    os.fstat(r_kp)\\n"
-                "    for cfd in (r_fb, w_fb):\\n"
-                "        try:\\n"
-                "            os.fstat(cfd)\\n"
-                "            raise AssertionError(f'/proc/self/fd fallback left fd {cfd} open')\\n"
-                "        except OSError as e_fd:\\n"
-                "            assert e_fd.errno == errno.EBADF\\n"
-                "    r_fb = w_fb = None\\n"
-                "    # (b2) R110: Non-EBADF os.close error during /proc/self/fd fallback must fail closed in both _close_nonstd_fds and spawn_process (before execve).\\n"
-                "    r_ep, w_ep = os.pipe()\\n"
-                "    def deny_close_one(fd):\\n"
-                "        if fd == r_ep:\\n"
-                "            raise PermissionError(errno.EPERM, 'close denied')\\n"
-                "        return orig_cl(fd)\\n"
-                "    g['os'].close = deny_close_one\\n"
+                "    g['os'].listdir = partial_proc\\n"
+                "    g['_LIBC_CLOSE_RANGE'] = None\\n"
                 "    try:\\n"
                 "        m['_close_nonstd_fds'](r_kp)\\n"
-                "    except PermissionError as e_cl:\\n"
-                "        assert e_cl.errno == errno.EPERM, f'unexpected errno on close EPERM (R110): {e_cl!r}'\\n"
+                "    except OSError as e_part_none:\\n"
+                "        assert e_part_none.errno == errno.ENOSYS, f'unexpected errno on close_range=None + partial /proc/self/fd (R111): {e_part_none!r}'\\n"
                 "    else:\\n"
-                "        raise AssertionError('_close_nonstd_fds ignored non-EBADF os.close EPERM (R110)')\\n"
+                "        raise AssertionError('_close_nonstd_fds fell back to partial /proc/self/fd when close_range was None (R111)')\\n"
+                "    def deny_libc_cr(lo, hi, flags):\\n"
+                "        ctypes.set_errno(errno.EPERM)\\n"
+                "        return -1\\n"
+                "    g['_LIBC_CLOSE_RANGE'] = deny_libc_cr\\n"
                 "    try:\\n"
-                "        m['spawn_process']([b'/bin/true'])\\n"
-                "    except m['Fault'] as f_cl:\\n"
-                "        assert f_cl.args[0] == 'GIT', f'unexpected spawn_process fault on close EPERM (R110): {f_cl.args}'\\n"
+                "        m['_close_nonstd_fds'](r_kp)\\n"
+                "    except OSError as e_part_eperm:\\n"
+                "        assert e_part_eperm.errno == errno.EPERM, f'unexpected errno on close_range=EPERM + partial /proc/self/fd (R111): {e_part_eperm!r}'\\n"
                 "    else:\\n"
-                "        raise AssertionError('spawn_process executed child despite non-EBADF os.close EPERM (R110)')\\n"
-                "    g['os'].close = orig_cl\\n"
-                "    for cfd in (r_ep, w_ep):\\n"
+                "        raise AssertionError('_close_nonstd_fds fell back to partial /proc/self/fd when close_range returned EPERM (R111)')\\n"
+                "    def enosys_libc_cr(lo, hi, flags):\\n"
+                "        ctypes.set_errno(errno.ENOSYS)\\n"
+                "        return -1\\n"
+                "    g['_LIBC_CLOSE_RANGE'] = enosys_libc_cr\\n"
+                "    try:\\n"
+                "        m['_close_nonstd_fds'](r_kp)\\n"
+                "    except OSError as e_part_enosys:\\n"
+                "        assert e_part_enosys.errno == errno.ENOSYS, f'unexpected errno on close_range=ENOSYS + partial /proc/self/fd (R111): {e_part_enosys!r}'\\n"
+                "    else:\\n"
+                "        raise AssertionError('_close_nonstd_fds fell back to partial /proc/self/fd when close_range returned ENOSYS (R111)')\\n"
+                "    for cfd in (r_fb, w_fb):\\n"
                 "        try: orig_cl(cfd)\\n"
                 "        except OSError: pass\\n"
-                "    r_ep = w_ep = None\\n"
-                "    # (c) Fail closed when close_range returns non-fallback EINVAL (even with live /proc/self/fd), or when close_range is unavailable/EPERM and /proc/self/fd is missing/unverified (R108/R111).\\n"
+                "    r_fb = w_fb = None\\n"
+                "    # Even with full live /proc/self/fd, unavailable or failing close_range(2) MUST fail closed (never trust unprovably complete /proc/self/fd).\\n"
+                "    g['os'].listdir = orig_ld\\n"
+                "    for bad_cr, want_err in ((None, errno.ENOSYS), (enosys_libc_cr, errno.ENOSYS), (deny_libc_cr, errno.EPERM)):\\n"
+                "        g['_LIBC_CLOSE_RANGE'] = bad_cr\\n"
+                "        try:\\n"
+                "            m['_close_nonstd_fds'](r_kp)\\n"
+                "        except OSError as e_full:\\n"
+                "            assert e_full.errno == want_err, f'unexpected errno on full /proc/self/fd with failed close_range: {e_full!r}'\\n"
+                "        else:\\n"
+                "            raise AssertionError('_close_nonstd_fds trusted /proc/self/fd when close_range was unavailable/denied (R108/R111)')\\n"
                 "    def einval_libc_cr(lo, hi, flags):\\n"
                 "        ctypes.set_errno(errno.EINVAL)\\n"
                 "        return -1\\n"
-                "    g['_LIBC_CLOSE_RANGE'] = einval_libc_cr\\n"
-                "    try:\\n"
-                "        m['_close_nonstd_fds'](r_kp)\\n"
-                "    except OSError as e_inv:\\n"
-                "        assert e_inv.errno == errno.EINVAL, f'unexpected errno on close_range EINVAL: {e_inv!r}'\\n"
-                "    else:\\n"
-                "        raise AssertionError('_close_nonstd_fds swallowed close_range EINVAL')\\n"
-                "    def no_proc(p): raise FileNotFoundError(errno.ENOENT, 'no proc', p)\\n"
-                "    # R111: Even if /dev/fd lists an empty static directory when /proc/self/fd is missing and close_range is absent, _close_nonstd_fds must NOT trust /dev/fd.\\n"
+                "    def hi_only_eperm_cr(lo, hi, flags):\\n"
+                "        if hi == 0xFFFFFFFF:\\n"
+                "            ctypes.set_errno(errno.EPERM)\\n"
+                "            return -1\\n"
+                "        return 0\\n"
+                "    for err_cr, want_ec in ((einval_libc_cr, errno.EINVAL), (hi_only_eperm_cr, errno.EPERM)):\\n"
+                "        g['_LIBC_CLOSE_RANGE'] = err_cr\\n"
+                "        try:\\n"
+                "            m['_close_nonstd_fds'](r_kp)\\n"
+                "        except OSError as e_inv:\\n"
+                "            assert e_inv.errno == want_ec, f'unexpected errno on close_range failure: {e_inv!r}'\\n"
+                "        else:\\n"
+                "            raise AssertionError('_close_nonstd_fds swallowed close_range failure (R108)')\\n"
                 "    def only_empty_devfd(p):\\n"
                 "        if p == '/dev/fd':\\n"
                 "            return []\\n"
@@ -4881,53 +4910,18 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    except OSError as e_devfd:\\n"
                 "        assert e_devfd.errno == errno.ENOSYS, f'unexpected errno on /dev/fd rejection (R111): {e_devfd!r}'\\n"
                 "    else:\\n"
-                "        raise AssertionError('_close_nonstd_fds trusted static /dev/fd instead of failing closed (R111)')\\n"
-                "    # R111: Static /proc/self/fd missing keep_fd or failing symlink/stat identity check must fail closed when close_range is absent.\\n"
-                "    g['os'].listdir = lambda p: ['0', '1', '2'] if p == '/proc/self/fd' else []\\n"
-                "    try:\\n"
-                "        m['_close_nonstd_fds'](r_kp)\\n"
-                "    except OSError as e_fake1:\\n"
-                "        assert e_fake1.errno == errno.ENOSYS, f'unexpected errno on static /proc/self/fd (R111): {e_fake1!r}'\\n"
-                "    else:\\n"
-                "        raise AssertionError('_close_nonstd_fds trusted /proc/self/fd missing keep_fd (R111)')\\n"
-                "    orig_stat_fd = g['os'].stat\\n"
-                "    g['os'].listdir = orig_ld\\n"
-                "    g['os'].stat = lambda p: orig_stat_fd('/dev/null') if p == f'/proc/self/fd/{r_kp}' else orig_stat_fd(p)\\n"
-                "    try:\\n"
+                "        raise AssertionError('_close_nonstd_fds trusted static /dev/fd when close_range was None (R111)')\\n"
+                "    # End-to-end spawn_process must fail closed with Fault(GIT) before execve when close_range is unavailable or denied (even under partial /proc/self/fd).\\n"
+                "    g['os'].listdir = partial_proc\\n"
+                "    for bad_cr_sp in (None, deny_libc_cr):\\n"
+                "        g['_LIBC_CLOSE_RANGE'] = bad_cr_sp\\n"
                 "        try:\\n"
-                "            m['_close_nonstd_fds'](r_kp)\\n"
-                "        except OSError as e_fake2:\\n"
-                "            assert e_fake2.errno == errno.ENOSYS, f'unexpected errno on mismatched /proc/self/fd stat (R111): {e_fake2!r}'\\n"
+                "            m['spawn_process']([b'/bin/true'])\\n"
+                "        except m['Fault'] as f_sp:\\n"
+                "            assert f_sp.args[0] == 'GIT', f'unexpected spawn_process fail-closed fault: {f_sp.args}'\\n"
                 "        else:\\n"
-                "            raise AssertionError('_close_nonstd_fds trusted /proc/self/fd with mismatched (st_dev, st_ino) (R111)')\\n"
-                "    finally:\\n"
-                "        g['os'].stat = orig_stat_fd\\n"
-                "    g['os'].listdir = no_proc\\n"
-                "    g['_LIBC_CLOSE_RANGE'] = None\\n"
-                "    try:\\n"
-                "        m['_close_nonstd_fds'](r_kp)\\n"
-                "    except OSError as e_nosys:\\n"
-                "        assert e_nosys.errno == errno.ENOSYS, f'unexpected errno on missing close_range: {e_nosys!r}'\\n"
-                "    else:\\n"
-                "        raise AssertionError('_close_nonstd_fds succeeded silently without /proc/self/fd or close_range (R108)')\\n"
-                "    def deny_libc_cr(lo, hi, flags):\\n"
-                "        ctypes.set_errno(errno.EPERM)\\n"
-                "        return -1\\n"
-                "    g['_LIBC_CLOSE_RANGE'] = deny_libc_cr\\n"
-                "    try:\\n"
-                "        m['_close_nonstd_fds'](r_kp)\\n"
-                "    except OSError as e_crp:\\n"
-                "        assert e_crp.errno == errno.EPERM, f'unexpected errno on close_range EPERM: {e_crp!r}'\\n"
-                "    else:\\n"
-                "        raise AssertionError('_close_nonstd_fds swallowed close_range EPERM (R108)')\\n"
-                "    # End-to-end spawn_process must fail closed with Fault(GIT) before execve when both /proc/self/fd and close_range are unavailable.\\n"
-                "    g['_LIBC_CLOSE_RANGE'] = None\\n"
-                "    try:\\n"
-                "        m['spawn_process']([b'/bin/true'])\\n"
-                "    except m['Fault'] as f_sp:\\n"
-                "        assert f_sp.args[0] == 'GIT', f'unexpected spawn_process fail-closed fault: {f_sp.args}'\\n"
-                "    else:\\n"
-                "        raise AssertionError('spawn_process executed child despite unavailable /proc/self/fd and close_range (R108)')\\n"
+                "            raise AssertionError('spawn_process executed child despite unavailable/denied close_range (R108/R111)')\\n"
+                "    assert not cr_calls, f'_close_nonstd_fds unexpectedly called os.closerange (R103): {cr_calls!r}'\\n"
                 "    # Python 3.8 compatibility: _waitstatus_to_exitcode must decode normal exit and signaled status when os.waitstatus_to_exitcode is absent.\\n"
                 "    import types as _types_38, signal as _sig_38\\n"
                 "    orig_os_38 = g['os']\\n"
@@ -7501,33 +7495,28 @@ MUTANTS = [
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2',),
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:13e_setitimer_pkill_fallback')),
     ('R117 _close_nonstd_fds 优先采信可能不完整的 /proc/self/fd 而跳过内核 close_range',
-     '    cr_err = None\n    fn = _get_libc_close_range()\n    if fn is None:\n        cr_err = errno.ENOSYS\n    else:\n        import ctypes\n        cr_ok = True\n        if keep_fd > 3:\n            ctypes.set_errno(0)\n            if fn(3, keep_fd - 1, 0) != 0:\n                cr_err = ctypes.get_errno() or errno.ENOSYS\n                if cr_err not in (errno.ENOSYS, errno.EPERM):\n                    raise OSError(cr_err, "close_range 关闭子进程非标准描述符失败：%s" % os.strerror(cr_err))\n                cr_ok = False\n        start_hi = max(3, keep_fd + 1)\n        if cr_ok and start_hi <= 0xFFFFFFFF:\n            ctypes.set_errno(0)\n            if fn(start_hi, 0xFFFFFFFF, 0) != 0:\n                cr_err = ctypes.get_errno() or errno.ENOSYS\n                if cr_err not in (errno.ENOSYS, errno.EPERM):\n                    raise OSError(cr_err, "close_range 关闭子进程非标准描述符失败：%s" % os.strerror(cr_err))\n                cr_ok = False\n        if cr_ok:\n            return\n',
-     '    cr_err = None\n    fn = _get_libc_close_range()\n    try:\n        cand0 = os.listdir("/proc/self/fd")\n        if str(keep_fd) in cand0:\n            for n0 in cand0:\n                try:\n                    fd0 = int(n0)\n                except ValueError:\n                    continue\n                if fd0 >= 3 and fd0 != keep_fd:\n                    try:\n                        os.close(fd0)\n                    except OSError as e0:\n                        if e0.errno != errno.EBADF:\n                            raise\n            return\n    except OSError:\n        pass\n    if fn is None:\n        cr_err = errno.ENOSYS\n    else:\n        import ctypes\n        cr_ok = True\n        if keep_fd > 3:\n            ctypes.set_errno(0)\n            if fn(3, keep_fd - 1, 0) != 0:\n                cr_err = ctypes.get_errno() or errno.ENOSYS\n                if cr_err not in (errno.ENOSYS, errno.EPERM):\n                    raise OSError(cr_err, "close_range 关闭子进程非标准描述符失败：%s" % os.strerror(cr_err))\n                cr_ok = False\n        start_hi = max(3, keep_fd + 1)\n        if cr_ok and start_hi <= 0xFFFFFFFF:\n            ctypes.set_errno(0)\n            if fn(start_hi, 0xFFFFFFFF, 0) != 0:\n                cr_err = ctypes.get_errno() or errno.ENOSYS\n                if cr_err not in (errno.ENOSYS, errno.EPERM):\n                    raise OSError(cr_err, "close_range 关闭子进程非标准描述符失败：%s" % os.strerror(cr_err))\n                cr_ok = False\n        if cr_ok:\n            return\n',
+     '    fn = _get_libc_close_range()\n    if fn is None:\n        raise OSError(errno.ENOSYS, "运行环境缺少内核 close_range(2)，无法保证完整关闭子进程非标准描述符，拒绝继续启动子进程")\n',
+     '    try:\n        cand0 = os.listdir("/proc/self/fd")\n        if str(keep_fd) in cand0:\n            for n0 in cand0:\n                try:\n                    fd0 = int(n0)\n                except ValueError:\n                    continue\n                if fd0 >= 3 and fd0 != keep_fd:\n                    try:\n                        os.close(fd0)\n                    except OSError as e0:\n                        if e0.errno != errno.EBADF:\n                            raise\n            return\n    except OSError:\n        pass\n    fn = _get_libc_close_range()\n    if fn is None:\n        raise OSError(errno.ENOSYS, "运行环境缺少内核 close_range(2)，无法保证完整关闭子进程非标准描述符，拒绝继续启动子进程")\n',
      ('探针:09e_spawn_startup_bounds',),
      ()),
-    ('R111 _close_nonstd_fds 回退轻信静态 /dev/fd 或跳过 /proc/self/fd 本进程身份核验',
-     '    try:\n        cand = os.listdir("/proc/self/fd")\n        cand_set = set(cand)\n        check_fds = [keep_fd]\n        for sfd in (0, 1, 2):\n            try:\n                os.fstat(sfd)\n                check_fds.append(sfd)\n            except OSError:\n                pass\n        verified = True\n        for chk_fd in check_fds:\n            chk_name = str(chk_fd)\n            if chk_name not in cand_set:\n                verified = False\n                break\n            chk_path = "/proc/self/fd/" + chk_name\n            st_k = os.fstat(chk_fd)\n            st_l = os.lstat(chk_path)\n            st_p = os.stat(chk_path)\n            if not (stat.S_ISLNK(st_l.st_mode) and (st_p.st_dev, st_p.st_ino) == (st_k.st_dev, st_k.st_ino)):\n                verified = False\n                break\n        if verified:\n            names = cand\n    except OSError:\n        names = None\n',
-     '    for fd_dir in ("/proc/self/fd", "/dev/fd"):\n        try:\n            names = os.listdir(fd_dir)\n            break\n        except OSError:\n            continue\n',
+    ('R111 _close_nonstd_fds 在 close_range 不可用时回退不完整的 /proc/self/fd 或 /dev/fd 视图',
+     '    if fn is None:\n        raise OSError(errno.ENOSYS, "运行环境缺少内核 close_range(2)，无法保证完整关闭子进程非标准描述符，拒绝继续启动子进程")\n',
+     '    if fn is None:\n        for fd_dir in ("/proc/self/fd", "/dev/fd"):\n            try:\n                cand1 = os.listdir(fd_dir)\n                for n1 in cand1:\n                    try:\n                        fd1 = int(n1)\n                    except ValueError:\n                        continue\n                    if fd1 >= 3 and fd1 != keep_fd:\n                        try:\n                            os.close(fd1)\n                        except OSError:\n                            pass\n                return\n            except OSError:\n                continue\n        raise OSError(errno.ENOSYS, "运行环境缺少内核 close_range(2)，无法保证完整关闭子进程非标准描述符，拒绝继续启动子进程")\n',
      ('探针:09e_spawn_startup_bounds',),
      ()),
-    ('R103 _close_nonstd_fds 跳过 /proc/self/fd 回退直接按 2^31 上界调用 closerange',
-     '    if names is not None:\n        for name in names:\n            try:\n                fd = int(name)\n            except ValueError:\n                continue\n            if fd >= 3 and fd != keep_fd:\n                try:\n                    os.close(fd)\n                except OSError as e:\n                    if e.errno != errno.EBADF:\n                        raise\n        return\n',
+    ('R103 _close_nonstd_fds 跳过内核 close_range 直接按 2^31 上界调用 closerange',
+     '    fn = _get_libc_close_range()\n    if fn is None:\n        raise OSError(errno.ENOSYS, "运行环境缺少内核 close_range(2)，无法保证完整关闭子进程非标准描述符，拒绝继续启动子进程")\n    import ctypes\n    if keep_fd > 3:\n        ctypes.set_errno(0)\n        if fn(3, keep_fd - 1, 0) != 0:\n            err = ctypes.get_errno() or errno.ENOSYS\n            raise OSError(err, "内核 close_range(2) 关闭子进程非标准描述符失败：%s" % os.strerror(err))\n    start_hi = max(3, keep_fd + 1)\n    if start_hi <= 0xFFFFFFFF:\n        ctypes.set_errno(0)\n        if fn(start_hi, 0xFFFFFFFF, 0) != 0:\n            err = ctypes.get_errno() or errno.ENOSYS\n            raise OSError(err, "内核 close_range(2) 关闭子进程非标准描述符失败：%s" % os.strerror(err))\n',
      '    os.closerange(keep_fd + 1, 2147483647)\n    return\n',
      ('探针:09e_spawn_startup_bounds',),
      ()),
-    ('R110 _close_nonstd_fds 忽略非 EBADF 的 os.close 错误继续执行 execve',
-     '                except OSError as e:\n                    if e.errno != errno.EBADF:\n                        raise\n',
-     '                except OSError:\n                    pass\n',
-     ('探针:09e_spawn_startup_bounds',),
-     ()),
     ('R107 _close_nonstd_fds 按 RLIMIT_NOFILE 封顶 closerange 漏关高号描述符',
-     '    cr_err = None\n    fn = _get_libc_close_range()\n    if fn is None:\n        cr_err = errno.ENOSYS\n    else:\n        import ctypes\n        cr_ok = True\n        if keep_fd > 3:\n            ctypes.set_errno(0)\n            if fn(3, keep_fd - 1, 0) != 0:\n                cr_err = ctypes.get_errno() or errno.ENOSYS\n                if cr_err not in (errno.ENOSYS, errno.EPERM):\n                    raise OSError(cr_err, "close_range 关闭子进程非标准描述符失败：%s" % os.strerror(cr_err))\n                cr_ok = False\n        start_hi = max(3, keep_fd + 1)\n        if cr_ok and start_hi <= 0xFFFFFFFF:\n            ctypes.set_errno(0)\n            if fn(start_hi, 0xFFFFFFFF, 0) != 0:\n                cr_err = ctypes.get_errno() or errno.ENOSYS\n                if cr_err not in (errno.ENOSYS, errno.EPERM):\n                    raise OSError(cr_err, "close_range 关闭子进程非标准描述符失败：%s" % os.strerror(cr_err))\n                cr_ok = False\n        if cr_ok:\n            return\n',
-     '    cr_err = errno.ENOSYS\n    max_fd = 4096\n    try:\n        import resource\n        soft, _ = resource.getrlimit(resource.RLIMIT_NOFILE)\n        if soft > 0 and soft != resource.RLIM_INFINITY:\n            max_fd = min(soft, 131072)\n    except Exception:\n        pass\n    if keep_fd > 3:\n        os.closerange(3, keep_fd)\n    if keep_fd + 1 < max_fd:\n        os.closerange(keep_fd + 1, max_fd)\n    return\n',
+     '    fn = _get_libc_close_range()\n    if fn is None:\n        raise OSError(errno.ENOSYS, "运行环境缺少内核 close_range(2)，无法保证完整关闭子进程非标准描述符，拒绝继续启动子进程")\n    import ctypes\n    if keep_fd > 3:\n        ctypes.set_errno(0)\n        if fn(3, keep_fd - 1, 0) != 0:\n            err = ctypes.get_errno() or errno.ENOSYS\n            raise OSError(err, "内核 close_range(2) 关闭子进程非标准描述符失败：%s" % os.strerror(err))\n    start_hi = max(3, keep_fd + 1)\n    if start_hi <= 0xFFFFFFFF:\n        ctypes.set_errno(0)\n        if fn(start_hi, 0xFFFFFFFF, 0) != 0:\n            err = ctypes.get_errno() or errno.ENOSYS\n            raise OSError(err, "内核 close_range(2) 关闭子进程非标准描述符失败：%s" % os.strerror(err))\n',
+     '    max_fd = 4096\n    try:\n        import resource\n        soft, _ = resource.getrlimit(resource.RLIMIT_NOFILE)\n        if soft > 0 and soft != resource.RLIM_INFINITY:\n            max_fd = min(soft, 131072)\n    except Exception:\n        pass\n    if keep_fd > 3:\n        os.closerange(3, keep_fd)\n    if keep_fd + 1 < max_fd:\n        os.closerange(keep_fd + 1, max_fd)\n    return\n',
      ('探针:09e_spawn_startup_bounds',),
      ()),
-    ('R108 _close_nonstd_fds 吞掉 close_range 不可用且无 /proc/self/fd 失败继续 execve',
-     '    raise OSError(cr_err, "close_range 不可用或失败（%s）且无法核验 /proc/self/fd，拒绝继续启动子进程" % os.strerror(cr_err))\n',
-     '    return\n',
+    ('R108 _close_nonstd_fds 吞掉内核 close_range 不可用或失败继续 execve',
+     '    if start_hi <= 0xFFFFFFFF:\n        ctypes.set_errno(0)\n        if fn(start_hi, 0xFFFFFFFF, 0) != 0:\n            err = ctypes.get_errno() or errno.ENOSYS\n            raise OSError(err, "内核 close_range(2) 关闭子进程非标准描述符失败：%s" % os.strerror(err))\n',
+     '    if start_hi <= 0xFFFFFFFF:\n        ctypes.set_errno(0)\n        fn(start_hi, 0xFFFFFFFF, 0)\n',
      ('探针:09e_spawn_startup_bounds',),
      ()),
     ('R67 kill_process_group 回收等待 proc.wait 未设超时上限导致不可中断 I/O 挂起',

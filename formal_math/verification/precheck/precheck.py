@@ -811,73 +811,22 @@ def _lift_pipe_fd(fd):
 
 
 def _close_nonstd_fds(keep_fd):
-    """仅关闭 >= 3 且非 keep_fd 的实际打开描述符：优先调用预热的内核 close_range(2) 直接按 [3, keep_fd-1] 与 [keep_fd+1, UINT_MAX] 关闭，不依赖可能不完整的 /proc/self/fd 视图；仅当运行环境缺少 close_range 或返回 ENOSYS/EPERM 时，回退到经 keep_fd 与在用标准描述符符号链接及 (st_dev, st_ino) 核验的 /proc/self/fd 遍历关闭（仅忽略 EBADF）；二者皆不可用或失败时闭环报错。"""
-    cr_err = None
+    """仅经 fork 前预热的内核 close_range(2) 直接关闭 [3, keep_fd-1] 与 [keep_fd+1, UINT_MAX] 全部非标准描述符，不信任可能不完整的 /proc/self/fd 或 /dev/fd 视图，也不按 RLIMIT_NOFILE 封顶；内核 close_range 不可用或失败时一律在 execve 前闭环报错。"""
     fn = _get_libc_close_range()
     if fn is None:
-        cr_err = errno.ENOSYS
-    else:
-        import ctypes
-        cr_ok = True
-        if keep_fd > 3:
-            ctypes.set_errno(0)
-            if fn(3, keep_fd - 1, 0) != 0:
-                cr_err = ctypes.get_errno() or errno.ENOSYS
-                if cr_err not in (errno.ENOSYS, errno.EPERM):
-                    raise OSError(cr_err, "close_range 关闭子进程非标准描述符失败：%s" % os.strerror(cr_err))
-                cr_ok = False
-        start_hi = max(3, keep_fd + 1)
-        if cr_ok and start_hi <= 0xFFFFFFFF:
-            ctypes.set_errno(0)
-            if fn(start_hi, 0xFFFFFFFF, 0) != 0:
-                cr_err = ctypes.get_errno() or errno.ENOSYS
-                if cr_err not in (errno.ENOSYS, errno.EPERM):
-                    raise OSError(cr_err, "close_range 关闭子进程非标准描述符失败：%s" % os.strerror(cr_err))
-                cr_ok = False
-        if cr_ok:
-            return
-    names = None
-    try:
-        cand = os.listdir("/proc/self/fd")
-        cand_set = set(cand)
-        check_fds = [keep_fd]
-        for sfd in (0, 1, 2):
-            try:
-                os.fstat(sfd)
-                check_fds.append(sfd)
-            except OSError:
-                pass
-        verified = True
-        for chk_fd in check_fds:
-            chk_name = str(chk_fd)
-            if chk_name not in cand_set:
-                verified = False
-                break
-            chk_path = "/proc/self/fd/" + chk_name
-            st_k = os.fstat(chk_fd)
-            st_l = os.lstat(chk_path)
-            st_p = os.stat(chk_path)
-            if not (stat.S_ISLNK(st_l.st_mode) and (st_p.st_dev, st_p.st_ino) == (st_k.st_dev, st_k.st_ino)):
-                verified = False
-                break
-        if verified:
-            names = cand
-    except OSError:
-        names = None
-    if names is not None:
-        for name in names:
-            try:
-                fd = int(name)
-            except ValueError:
-                continue
-            if fd >= 3 and fd != keep_fd:
-                try:
-                    os.close(fd)
-                except OSError as e:
-                    if e.errno != errno.EBADF:
-                        raise
-        return
-    raise OSError(cr_err, "close_range 不可用或失败（%s）且无法核验 /proc/self/fd，拒绝继续启动子进程" % os.strerror(cr_err))
+        raise OSError(errno.ENOSYS, "运行环境缺少内核 close_range(2)，无法保证完整关闭子进程非标准描述符，拒绝继续启动子进程")
+    import ctypes
+    if keep_fd > 3:
+        ctypes.set_errno(0)
+        if fn(3, keep_fd - 1, 0) != 0:
+            err = ctypes.get_errno() or errno.ENOSYS
+            raise OSError(err, "内核 close_range(2) 关闭子进程非标准描述符失败：%s" % os.strerror(err))
+    start_hi = max(3, keep_fd + 1)
+    if start_hi <= 0xFFFFFFFF:
+        ctypes.set_errno(0)
+        if fn(start_hi, 0xFFFFFFFF, 0) != 0:
+            err = ctypes.get_errno() or errno.ENOSYS
+            raise OSError(err, "内核 close_range(2) 关闭子进程非标准描述符失败：%s" % os.strerror(err))
 
 
 def spawn_process(argv, *, stderr=subprocess.PIPE, deadline=None):
@@ -900,7 +849,7 @@ def spawn_process(argv, *, stderr=subprocess.PIPE, deadline=None):
         raise Fault("GIT", b"sigmask", "运行环境缺少 pthread_sigmask，拒绝启动 Git 子进程")
     if deadline is not None and deadline - time.monotonic() <= 0:
         raise subprocess.TimeoutExpired(argv, GIT_TIMEOUT_SEC)
-    # 在 fork 前预热 libc close_range 与 ctypes，避免子进程缺少 /proc/self/fd 时在 fork 后加载动态库。
+    # 在 fork 前预热 libc close_range 与 ctypes，避免子进程在 fork 后加载动态库。
     _get_libc_close_range()
     argv_bytes = [os.fsencode(a) for a in argv]
     exe = argv_bytes[0]
