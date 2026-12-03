@@ -659,15 +659,18 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None):
                         verify_failed = True
                         break
             if owned and not exited:
-                if sent_sigs_out is not None:
-                    sent_sigs_out.add(signal.SIGTERM)
+                term_sent = False
                 try:
                     os.killpg(p.pid, signal.SIGTERM)
+                    term_sent = True
                 except OSError:
                     try:
                         p.terminate()
+                        term_sent = True
                     except OSError:
                         pass
+                if term_sent and sent_sigs_out is not None:
+                    sent_sigs_out.add(signal.SIGTERM)
                 grace_end = time.monotonic() + grace_sec
                 while time.monotonic() < grace_end:
                     try:
@@ -686,15 +689,18 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None):
                     time.sleep(0.01)
             if owned and p.returncode is None:
                 if not exited:
-                    if sent_sigs_out is not None:
-                        sent_sigs_out.add(signal.SIGKILL)
+                    kill_sent = False
                     try:
                         os.killpg(p.pid, signal.SIGKILL)
+                        kill_sent = True
                     except OSError:
                         try:
                             p.kill()
+                            kill_sent = True
                         except OSError:
                             pass
+                    if kill_sent and sent_sigs_out is not None:
+                        sent_sigs_out.add(signal.SIGKILL)
                 try:
                     p.wait(timeout=1.0)
                 except (OSError, subprocess.TimeoutExpired):
@@ -2957,6 +2963,52 @@ def _probe_fn_00e_probe_supervisor():
             assert b"process exited abnormally during timeout cleanup" in got_gc[2], f"missing abnormal-exit diagnostic in t_run_grace_crash: {got_gc[2]!r}"
             assert f"rc={-signal.SIGUSR1}".encode() in got_gc[2], f"missing SIGUSR1 rc in t_run_grace_crash diagnostic: {got_gc[2]!r}"
         _run_forked_probe("t_run_grace_crash", _run_grace_crash_check, limit=4.0, log_path=sub_log)
+        def _run_send_fail_fault_check():
+            # When both killpg and fallback terminate()/kill() fail with EPERM, sent_sigs_out must NOT record the signal:
+            # an external same-signal termination must be classified as FAULT (rc=125, timed_out=False), never TIMEOUT (124).
+            st_mod = runpy.run_path(sys.argv[7])
+            assert st_mod["_arm_subreaper"](), "subreaper arm failed in t_run_send_fail_fault"
+            orig_kpg_sf = st_mod["os"].killpg
+            orig_term_sf = st_mod["subprocess"].Popen.terminate
+            orig_kill_sf = st_mod["subprocess"].Popen.kill
+            try:
+                # (1) SIGTERM delivery fails on both killpg and terminate(), while external SIGTERM terminates child.
+                def deny_term_kpg(pgid, sig):
+                    if sig == signal.SIGTERM:
+                        raise PermissionError(_errno.EPERM, "Operation not permitted")
+                    return orig_kpg_sf(pgid, sig)
+                def deny_term_ext(self):
+                    os.kill(self.pid, signal.SIGTERM)
+                    raise PermissionError(_errno.EPERM, "Operation not permitted")
+                st_mod["os"].killpg = deny_term_kpg
+                st_mod["subprocess"].Popen.terminate = deny_term_ext
+                got_sf1 = st_mod["run"]("-", [], py=("-c", "import time\\ntime.sleep(10)\\n"), timeout=0.1, grace_sec=1.0)
+                assert got_sf1[0] == 125 and not getattr(got_sf1, "timed_out", False), f"failed SIGTERM send misclassified external SIGTERM as TIMEOUT: rc={got_sf1[0]} to={getattr(got_sf1, 'timed_out', None)} err={got_sf1[2]!r}"
+                assert b"outer cleanup failed" not in got_sf1[2], f"t_run_send_fail_fault(SIGTERM) hit outer cleanup failed: {got_sf1[2]!r}"
+                assert b"process exited abnormally during timeout cleanup" in got_sf1[2], f"missing abnormal-exit diagnostic for failed SIGTERM send: {got_sf1[2]!r}"
+                assert f"rc={-signal.SIGTERM}".encode() in got_sf1[2], f"missing SIGTERM rc in diagnostic: {got_sf1[2]!r}"
+                # (2) Child ignores SIGTERM, then both killpg(SIGKILL) and kill() fail while external SIGKILL terminates child.
+                def deny_kill_kpg(pgid, sig):
+                    if sig == signal.SIGKILL:
+                        raise PermissionError(_errno.EPERM, "Operation not permitted")
+                    return orig_kpg_sf(pgid, sig)
+                def deny_kill_ext(self):
+                    os.kill(self.pid, signal.SIGKILL)
+                    raise PermissionError(_errno.EPERM, "Operation not permitted")
+                st_mod["os"].killpg = deny_kill_kpg
+                st_mod["subprocess"].Popen.terminate = orig_term_sf
+                st_mod["subprocess"].Popen.kill = deny_kill_ext
+                ign_term_code = "import signal, time\\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\\ntime.sleep(10)\\n"
+                got_sf2 = st_mod["run"]("-", [], py=("-c", ign_term_code), timeout=0.1, grace_sec=0.1)
+                assert got_sf2[0] == 125 and not getattr(got_sf2, "timed_out", False), f"failed SIGKILL send misclassified external SIGKILL as TIMEOUT: rc={got_sf2[0]} to={getattr(got_sf2, 'timed_out', None)} err={got_sf2[2]!r}"
+                assert b"outer cleanup failed" not in got_sf2[2], f"t_run_send_fail_fault(SIGKILL) hit outer cleanup failed: {got_sf2[2]!r}"
+                assert b"process exited abnormally during timeout cleanup" in got_sf2[2], f"missing abnormal-exit diagnostic for failed SIGKILL send: {got_sf2[2]!r}"
+                assert f"rc={-signal.SIGKILL}".encode() in got_sf2[2], f"missing SIGKILL rc in diagnostic: {got_sf2[2]!r}"
+            finally:
+                st_mod["os"].killpg = orig_kpg_sf
+                st_mod["subprocess"].Popen.terminate = orig_term_sf
+                st_mod["subprocess"].Popen.kill = orig_kill_sf
+        _run_forked_probe("t_run_send_fail_fault", _run_send_fail_fault_check, limit=4.0, log_path=sub_log)
         sub_done = {}
         for ln in open(sub_log, encoding="utf-8"):
             kind, spid, dt = _pjson.loads(ln)
@@ -2977,6 +3029,7 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_inner_kill_race_crash", (None,))[0] == "FAULT" and f"rc={-signal.SIGUSR1}" in str(sub_done.get("t_inner_kill_race_crash", (None, ""))[1]), f"unexpected t_inner_kill_race_crash status: {sub_done.get('t_inner_kill_race_crash')!r}"
         assert sub_done.get("t_crash_at_deadline", (None,))[0] == "FAULT", f"unexpected t_crash_at_deadline status (non-SIGKILL exit masked as TIMEOUT): {sub_done.get('t_crash_at_deadline')!r}"
         assert sub_done.get("t_run_grace_crash", (None,))[0] == "PASS", f"unexpected t_run_grace_crash status: {sub_done.get('t_run_grace_crash')!r}"
+        assert sub_done.get("t_run_send_fail_fault", (None,))[0] == "PASS", f"unexpected t_run_send_fail_fault status: {sub_done.get('t_run_send_fail_fault')!r}"
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=18.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
@@ -3856,6 +3909,111 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                             if w_g3 is not None: os.close(w_g3)
                             os.close(r_ge3)
                             if w_ge3 is not None: os.close(w_ge3)
+                        # (k) R109: SIGTERM arriving AFTER kernel write(2) committed full GREEN line (before emit/main return or during post-write cleanup) must return 0 (never contradictory GREEN + signal exit), while SIGTERM arriving BEFORE write commits on a full pipe still cancels with zero GREEN bytes.
+                        orig_raw_109 = g["_raw_write_once"]
+                        orig_tc_109 = g["_terminate_cancelled"]
+                        orig_out_to_109 = g["STDOUT_WRITE_TIMEOUT_SEC"]
+                        # (k1) SIGTERM delivered right after kernel write(2) returns len(record), before _raw_write_once returns.
+                        r_k1, w_k1 = os.pipe()
+                        r_ke1, w_ke1 = os.pipe()
+                        term_called_k1 = []
+                        try:
+                            g["open_std_fd"] = lambda fd: w_k1 if fd == 1 else (w_ke1 if fd == 2 else orig_std_105(fd))
+                            g["_terminate_cancelled"] = lambda s: (term_called_k1.append(s), 143)[1]
+                            def post_write_term_raw(fd, buf):
+                                n = orig_raw_109(fd, buf)
+                                if fd == w_k1:
+                                    os.kill(os.getpid(), signal.SIGTERM)
+                                return n
+                            g["_raw_write_once"] = post_write_term_raw
+                            rc_k1 = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
+                            os.close(w_k1); w_k1 = None
+                            os.close(w_ke1); w_ke1 = None
+                            out_k1 = os.read(r_k1, 4096)
+                            err_k1 = os.read(r_ke1, 4096)
+                            assert rc_k1 == 0 and not term_called_k1, f"post-write SIGTERM contradicted committed GREEN (R109 k1): rc={rc_k1} term={term_called_k1!r} out={out_k1!r} err={err_k1!r}"
+                            assert out_k1 == want_green_105 and err_k1 == b"", f"unexpected output in R109 k1: out={out_k1!r} err={err_k1!r}"
+                            assert g["_DEFER_CANCEL"] is False, "R109 k1 left _DEFER_CANCEL armed"
+                        finally:
+                            g["_raw_write_once"] = orig_raw_109
+                            g["_terminate_cancelled"] = orig_tc_109
+                            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+                            os.close(r_k1)
+                            if w_k1 is not None: os.close(w_k1)
+                            os.close(r_ke1)
+                            if w_ke1 is not None: os.close(w_ke1)
+                        # (k2) SIGTERM delivered during post-write setitimer(0, 0) cleanup after full GREEN write.
+                        r_k2, w_k2 = os.pipe()
+                        r_ke2, w_ke2 = os.pipe()
+                        term_called_k2 = []
+                        try:
+                            g["open_std_fd"] = lambda fd: w_k2 if fd == 1 else (w_ke2 if fd == 2 else orig_std_105(fd))
+                            g["_terminate_cancelled"] = lambda s: (term_called_k2.append(s), 143)[1]
+                            def disarm_term_109(which, sec, iv=0.0):
+                                res = orig_setit_07(which, sec, iv)
+                                if sec == 0.0 and iv == 0.0:
+                                    os.kill(os.getpid(), signal.SIGTERM)
+                                return res
+                            g["signal"].setitimer = disarm_term_109
+                            rc_k2 = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
+                            os.close(w_k2); w_k2 = None
+                            os.close(w_ke2); w_ke2 = None
+                            out_k2 = os.read(r_k2, 4096)
+                            err_k2 = os.read(r_ke2, 4096)
+                            assert rc_k2 == 0 and not term_called_k2, f"cleanup-window SIGTERM contradicted committed GREEN (R109 k2): rc={rc_k2} term={term_called_k2!r} out={out_k2!r} err={err_k2!r}"
+                            assert out_k2 == want_green_105 and err_k2 == b"", f"unexpected output in R109 k2: out={out_k2!r} err={err_k2!r}"
+                            assert g["_DEFER_CANCEL"] is False, "R109 k2 left _DEFER_CANCEL armed"
+                        finally:
+                            g["signal"].setitimer = orig_setit_07
+                            g["_terminate_cancelled"] = orig_tc_109
+                            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+                            os.close(r_k2)
+                            if w_k2 is not None: os.close(w_k2)
+                            os.close(r_ke2)
+                            if w_ke2 is not None: os.close(w_ke2)
+                        # (k3) SIGTERM arriving BEFORE write commits (while blocked on full stdout pipe) still triggers cancellation with zero GREEN written.
+                        r_k3, w_k3 = os.pipe()
+                        r_ke3, w_ke3 = os.pipe()
+                        term_called_k3 = []
+                        try:
+                            fl_k3 = fcntl.fcntl(w_k3, fcntl.F_GETFL)
+                            fcntl.fcntl(w_k3, fcntl.F_SETFL, fl_k3 | os.O_NONBLOCK)
+                            filled_k3 = 0
+                            try:
+                                while True:
+                                    filled_k3 += os.write(w_k3, b"Z" * 4096)
+                            except BlockingIOError:
+                                pass
+                            fcntl.fcntl(w_k3, fcntl.F_SETFL, fl_k3)
+                            g["open_std_fd"] = lambda fd: w_k3 if fd == 1 else (w_ke3 if fd == 2 else orig_std_105(fd))
+                            g["STDOUT_WRITE_TIMEOUT_SEC"] = 2.0
+                            g["_terminate_cancelled"] = lambda s: (term_called_k3.append(s), 143)[1]
+                            import threading as _th109
+                            t_k3 = _th109.Timer(0.05, lambda: os.kill(os.getpid(), signal.SIGTERM))
+                            t_k3.start()
+                            try:
+                                rc_k3 = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
+                            finally:
+                                t_k3.cancel()
+                            os.close(w_k3); w_k3 = None
+                            os.close(w_ke3); w_ke3 = None
+                            got_k3 = b""
+                            while True:
+                                ch_k3 = os.read(r_k3, 65536)
+                                if not ch_k3:
+                                    break
+                                got_k3 += ch_k3
+                            assert rc_k3 == 143 and term_called_k3 == [signal.SIGTERM], f"pre-write SIGTERM on full stdout failed to cancel (R109 k3): rc={rc_k3} term={term_called_k3!r}"
+                            assert len(got_k3) == filled_k3 and b"PRECHECK GREEN" not in got_k3, f"pre-write cancelled GREEN wrote stdout bytes (R109 k3): extra={got_k3[filled_k3:]!r}"
+                            assert g["_DEFER_CANCEL"] is False, "R109 k3 left _DEFER_CANCEL armed"
+                        finally:
+                            g["STDOUT_WRITE_TIMEOUT_SEC"] = orig_out_to_109
+                            g["_terminate_cancelled"] = orig_tc_109
+                            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+                            os.close(r_k3)
+                            if w_k3 is not None: os.close(w_k3)
+                            os.close(r_ke3)
+                            if w_ke3 is not None: os.close(w_ke3)
                     finally:
                         g["check"] = orig_chk_105
                         g["open_std_fd"] = orig_std_105
@@ -4246,37 +4404,38 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 _unlink_quiet(res_st)
                 p_st.stdout.close()
                 p_st.stderr.close()
-            # R103/R107/R108: _close_nonstd_fds must enumerate open FDs via /proc/self/fd without calling closerange/close_range;
-            # when /proc/self/fd and /dev/fd are unavailable, fallback must invoke kernel close_range(2) up to UINT_MAX
-            # closing even high FDs above a lowered RLIMIT_NOFILE soft limit; if close_range is also unavailable/denied, fail closed with OSError before execve.
+            # R103/R107/R108/R110: _close_nonstd_fds must enumerate open FDs via /proc/self/fd without calling closerange/close_range
+            # and fail closed on non-EBADF os.close errors; when /proc/self/fd and /dev/fd are unavailable, fallback must invoke close_range(2)
+            # up to UINT_MAX (verified portably with mocked close_range + dynamic RLIMIT_NOFILE, plus real syscall integration when host kernel/libc supports it);
+            # if close_range is also unavailable/denied, fail closed with OSError before execve.
             res_fd, tok_fd = _make_inner_res(pg_dir, "09e_fd")
             fd_body = (
                 "import ctypes, errno, os, resource, runpy, sys\\n"
                 "m = runpy.run_path(sys.argv[1])\\n"
                 "g = m['main'].__globals__\\n"
                 "cr_calls = []\\n"
-                "libc_cr_calls = []\\n"
+                "mock_cr_calls = []\\n"
                 "orig_cr = g['os'].closerange\\n"
                 "orig_ld = g['os'].listdir\\n"
+                "orig_cl = g['os'].close\\n"
                 "real_libc_cr = m['_get_libc_close_range']()\\n"
-                "assert real_libc_cr is not None, 'Linux container missing libc close_range'\\n"
                 "def spy_cr(lo, hi):\\n"
                 "    cr_calls.append((lo, hi))\\n"
                 "    return orig_cr(lo, hi)\\n"
-                "def spy_libc_cr(lo, hi, flags):\\n"
-                "    libc_cr_calls.append((lo, hi, flags))\\n"
-                "    return real_libc_cr(lo, hi, flags)\\n"
                 "r_ex, w_ex = os.pipe()\\n"
                 "r_kp, w_kp = os.pipe()\\n"
                 "g['os'].closerange = spy_cr\\n"
-                "g['_LIBC_CLOSE_RANGE'] = spy_libc_cr\\n"
                 "orig_nofile = resource.getrlimit(resource.RLIMIT_NOFILE)\\n"
-                "r_fb = w_fb = hi_fd = None\\n"
+                "r_ep = w_ep = r_fb = w_fb = hi_fd = r_fb2 = w_fb2 = hi_fd2 = None\\n"
                 "try:\\n"
                 "    # (a) Primary /proc/self/fd path closes extra FDs without calling closerange or close_range.\\n"
+                "    def guard_no_cr(lo, hi, flags):\\n"
+                "        mock_cr_calls.append((lo, hi, flags))\\n"
+                "        return 0\\n"
+                "    g['_LIBC_CLOSE_RANGE'] = guard_no_cr\\n"
                 "    m['_close_nonstd_fds'](r_kp)\\n"
                 "    assert not cr_calls, f'_close_nonstd_fds called closerange despite /proc/self/fd (R103): {cr_calls!r}'\\n"
-                "    assert not libc_cr_calls, f'_close_nonstd_fds called close_range despite /proc/self/fd (R103): {libc_cr_calls!r}'\\n"
+                "    assert not mock_cr_calls, f'_close_nonstd_fds called close_range despite /proc/self/fd (R103): {mock_cr_calls!r}'\\n"
                 "    os.fstat(r_kp)\\n"
                 "    for cfd in (r_ex, w_ex, w_kp):\\n"
                 "        try:\\n"
@@ -4284,28 +4443,95 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "            raise AssertionError(f'non-std fd {cfd} remained open after _close_nonstd_fds')\\n"
                 "        except OSError as e_fd:\\n"
                 "            assert e_fd.errno == errno.EBADF\\n"
-                "    # (b) Fallback with /proc/self/fd and /dev/fd unavailable: real close_range must close FDs above lowered RLIMIT_NOFILE soft limit while keeping keep_fd open.\\n"
+                "    # (a2) R110: Non-EBADF os.close error during /proc/self/fd cleanup must fail closed in both _close_nonstd_fds and spawn_process (before execve).\\n"
+                "    r_ep, w_ep = os.pipe()\\n"
+                "    def deny_close_one(fd):\\n"
+                "        if fd == r_ep:\\n"
+                "            raise PermissionError(errno.EPERM, 'close denied')\\n"
+                "        return orig_cl(fd)\\n"
+                "    g['os'].close = deny_close_one\\n"
+                "    try:\\n"
+                "        m['_close_nonstd_fds'](r_kp)\\n"
+                "    except PermissionError as e_cl:\\n"
+                "        assert e_cl.errno == errno.EPERM, f'unexpected errno on close EPERM (R110): {e_cl!r}'\\n"
+                "    else:\\n"
+                "        raise AssertionError('_close_nonstd_fds ignored non-EBADF os.close EPERM (R110)')\\n"
+                "    try:\\n"
+                "        m['spawn_process']([b'/bin/true'])\\n"
+                "    except m['Fault'] as f_cl:\\n"
+                "        assert f_cl.args[0] == 'GIT', f'unexpected spawn_process fault on close EPERM (R110): {f_cl.args}'\\n"
+                "    else:\\n"
+                "        raise AssertionError('spawn_process executed child despite non-EBADF os.close EPERM (R110)')\\n"
+                "    g['os'].close = orig_cl\\n"
+                "    for cfd in (r_ep, w_ep):\\n"
+                "        try: orig_cl(cfd)\\n"
+                "        except OSError: pass\\n"
+                "    r_ep = w_ep = None\\n"
+                "    # (b) Portable fallback contract test (no host libc close_range or RLIMIT_NOFILE > 320 required):\\n"
+                "    # dynamically pick hi_fd from current soft limit, lower soft limit below hi_fd when possible, and verify UINT_MAX close_range call.\\n"
                 "    r_fb, w_fb = os.pipe()\\n"
                 "    soft0, hard0 = orig_nofile\\n"
-                "    assert soft0 > 320, f'unexpectedly low RLIMIT_NOFILE soft={soft0}'\\n"
-                "    hi_fd = 300\\n"
-                "    os.dup2(w_fb, hi_fd)\\n"
-                "    low_soft = max(r_kp + 16, 64)\\n"
-                "    assert low_soft < hi_fd, f'cannot lower soft limit below hi_fd: low={low_soft} hi={hi_fd}'\\n"
-                "    resource.setrlimit(resource.RLIMIT_NOFILE, (low_soft, hard0))\\n"
+                "    fb_fds = [r_fb, w_fb]\\n"
+                "    low_soft = None\\n"
+                "    if soft0 == resource.RLIM_INFINITY or soft0 > r_kp + 20:\\n"
+                "        hi_fd = 300 if soft0 == resource.RLIM_INFINITY else min(300, soft0 - 8)\\n"
+                "        os.dup2(w_fb, hi_fd)\\n"
+                "        fb_fds.append(hi_fd)\\n"
+                "        low_soft = max(r_kp + 8, min(64, hi_fd - 8))\\n"
+                "        if low_soft < hi_fd:\\n"
+                "            resource.setrlimit(resource.RLIMIT_NOFILE, (low_soft, hard0))\\n"
+                "    def mock_close_range(lo, hi, flags):\\n"
+                "        mock_cr_calls.append((lo, hi, flags))\\n"
+                "        for tfd in list(fb_fds):\\n"
+                "            if lo <= tfd <= hi:\\n"
+                "                try: orig_cl(tfd)\\n"
+                "                except OSError: pass\\n"
+                "        return 0\\n"
                 "    def no_proc(p): raise FileNotFoundError(errno.ENOENT, 'no proc', p)\\n"
                 "    g['os'].listdir = no_proc\\n"
+                "    g['_LIBC_CLOSE_RANGE'] = mock_close_range\\n"
                 "    m['_close_nonstd_fds'](r_kp)\\n"
                 "    assert not cr_calls, f'fallback called os.closerange instead of kernel close_range (R107): {cr_calls!r}'\\n"
-                "    assert libc_cr_calls and any(hi == 0xFFFFFFFF for _, hi, _ in libc_cr_calls), f'fallback close_range did not cover UINT_MAX (R107): {libc_cr_calls!r}'\\n"
+                "    assert mock_cr_calls and any(hi == 0xFFFFFFFF for _, hi, _ in mock_cr_calls), f'fallback close_range did not cover UINT_MAX (R107): {mock_cr_calls!r}'\\n"
                 "    os.fstat(r_kp)\\n"
-                "    for cfd in (r_fb, w_fb, hi_fd):\\n"
+                "    for cfd in fb_fds:\\n"
                 "        try:\\n"
                 "            os.fstat(cfd)\\n"
-                "            raise AssertionError(f'fallback left fd {cfd} open above lowered RLIMIT_NOFILE (R107)')\\n"
+                "            raise AssertionError(f'fallback left fd {cfd} open (R107)')\\n"
                 "        except OSError as e_fb:\\n"
                 "            assert e_fb.errno == errno.EBADF\\n"
                 "    resource.setrlimit(resource.RLIMIT_NOFILE, orig_nofile)\\n"
+                "    # (b2) Real kernel close_range(2) integration check when host libc/kernel supports it.\\n"
+                "    host_cr_ok = False\\n"
+                "    if real_libc_cr is not None:\\n"
+                "        pr_cr, pw_cr = os.pipe()\\n"
+                "        try:\\n"
+                "            ctypes.set_errno(0)\\n"
+                "            host_cr_ok = (real_libc_cr(pw_cr, pw_cr, 0) == 0)\\n"
+                "        finally:\\n"
+                "            for pfd in (pr_cr, pw_cr):\\n"
+                "                try: orig_cl(pfd)\\n"
+                "                except OSError: pass\\n"
+                "    if host_cr_ok:\\n"
+                "        r_fb2, w_fb2 = os.pipe()\\n"
+                "        fb2_fds = [r_fb2, w_fb2]\\n"
+                "        if soft0 == resource.RLIM_INFINITY or soft0 > r_kp + 20:\\n"
+                "            hi_fd2 = 300 if soft0 == resource.RLIM_INFINITY else min(300, soft0 - 8)\\n"
+                "            os.dup2(w_fb2, hi_fd2)\\n"
+                "            fb2_fds.append(hi_fd2)\\n"
+                "            low2 = max(r_kp + 8, min(64, hi_fd2 - 8))\\n"
+                "            if low2 < hi_fd2:\\n"
+                "                resource.setrlimit(resource.RLIMIT_NOFILE, (low2, hard0))\\n"
+                "        g['_LIBC_CLOSE_RANGE'] = real_libc_cr\\n"
+                "        m['_close_nonstd_fds'](r_kp)\\n"
+                "        os.fstat(r_kp)\\n"
+                "        for cfd in fb2_fds:\\n"
+                "            try:\\n"
+                "                os.fstat(cfd)\\n"
+                "                raise AssertionError(f'real close_range left fd {cfd} open')\\n"
+                "            except OSError as e_fb2:\\n"
+                "                assert e_fb2.errno == errno.EBADF\\n"
+                "        resource.setrlimit(resource.RLIMIT_NOFILE, orig_nofile)\\n"
                 "    # (c) Fail closed when both /proc/self/fd and close_range are unavailable or return EPERM.\\n"
                 "    g['_LIBC_CLOSE_RANGE'] = None\\n"
                 "    try:\\n"
@@ -4334,12 +4560,13 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        raise AssertionError('spawn_process executed child despite unavailable /proc/self/fd and close_range (R108)')\\n"
                 "finally:\\n"
                 "    resource.setrlimit(resource.RLIMIT_NOFILE, orig_nofile)\\n"
+                "    g['os'].close = orig_cl\\n"
                 "    g['os'].closerange = orig_cr\\n"
                 "    g['os'].listdir = orig_ld\\n"
                 "    g['_LIBC_CLOSE_RANGE'] = real_libc_cr\\n"
-                "    for cfd in (r_ex, w_ex, r_kp, w_kp, r_fb, w_fb, hi_fd):\\n"
+                "    for cfd in (r_ex, w_ex, r_kp, w_kp, r_ep, w_ep, r_fb, w_fb, hi_fd, r_fb2, w_fb2, hi_fd2):\\n"
                 "        if cfd is not None:\\n"
-                "            try: os.close(cfd)\\n"
+                "            try: orig_cl(cfd)\\n"
                 "            except OSError: pass\\n"
             )
             p_fd = subprocess.Popen(
@@ -6670,13 +6897,18 @@ MUTANTS = [
      ('探针:06_sigterm_cleanup',),
      ()),
     ('R98 main 输出前将取消信号恢复为 SIG_IGN 导致 stdout 背压期间 SIGTERM 被吞并报绿',
-     '        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n',
-     '        for _s in CANCEL_SIGNALS:\n            try:\n                signal.signal(_s, signal.SIG_IGN)\n            except (OSError, ValueError):\n                pass\n        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n',
+     '        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            _DEFER_CANCEL = True\n            _DEFERRED_CANCEL_SIG = None\n            deferred_sig = None\n            try:\n                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n',
+     '        for _s in CANCEL_SIGNALS:\n            try:\n                signal.signal(_s, signal.SIG_IGN)\n            except (OSError, ValueError):\n                pass\n        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            _DEFER_CANCEL = True\n            _DEFERRED_CANCEL_SIG = None\n            deferred_sig = None\n            try:\n                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n',
      ('探针:06_sigterm_cleanup',),
      ()),
     ('R105 main 绿行完整写出后遇写后恢复失败仍矛盾追加 FAULT 并退 2',
-     '            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n',
-     '            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=False)\n',
+     '                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n',
+     '                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=False)\n',
+     ('探针:07_blocking_pipe_sigalrm',),
+     ()),
+    ('R109 绿行写出期间未延迟取消导致写后 SIGTERM 矛盾打断已提交绿行',
+     '    if _DEFER_CANCEL:\n        if _DEFERRED_CANCEL_SIG is None:\n            _DEFERRED_CANCEL_SIG = signum\n        return\n',
+     '    pass\n',
      ('探针:07_blocking_pipe_sigalrm',),
      ()),
     ('R94 main 吞掉取消信号处理器注册失败仍继续启动 Git 子进程',
@@ -6700,7 +6932,7 @@ MUTANTS = [
      ('探针:06_sigterm_cleanup',),
      ()),
     ('R92 main 在最终清理与信号掩码恢复之前写出绿行导致退 2 与绿行矛盾',
-     '            try:\n                signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n            except (AttributeError, OSError) as e:\n                if cleanup_fault is None:\n                    cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号可送达状态失败（%s）" % (getattr(e, "strerror", None) or e))\n        if cleanup_fault is not None and fault is None:\n            fault = cleanup_fault.args\n        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n            if err is None:\n                return 0\n            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n',
+     '            try:\n                signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n            except (AttributeError, OSError) as e:\n                if cleanup_fault is None:\n                    cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号可送达状态失败（%s）" % (getattr(e, "strerror", None) or e))\n        if cleanup_fault is not None and fault is None:\n            fault = cleanup_fault.args\n        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            _DEFER_CANCEL = True\n            _DEFERRED_CANCEL_SIG = None\n            deferred_sig = None\n            try:\n                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n                if err is None:\n                    return 0\n                deferred_sig = _DEFERRED_CANCEL_SIG\n            finally:\n                _DEFER_CANCEL = False\n                _DEFERRED_CANCEL_SIG = None\n            if deferred_sig is not None:\n                raise CancelledBySignal(deferred_sig)\n            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n',
      '        if cleanup_fault is not None and fault is None:\n            fault = cleanup_fault.args\n        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n            if err is None:\n                try:\n                    if CANCEL_SIGNALS:\n                        signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n                except (AttributeError, OSError) as e:\n                    emit(ERR_FD, b"FAULT", "GIT", b"sigmask", "恢复取消信号可送达状态失败（%s）" % (getattr(e, "strerror", None) or e),\n                         idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)\n                    return 2\n                return 0\n            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))\n',
      ('探针:13a_sigchld_echild',),
      ()),
@@ -6775,13 +7007,18 @@ MUTANTS = [
      ('探针:13d_no_sigalrm_full_stderr',),
      ('探针:13d_no_sigalrm_full_stderr',)),
     ('R66 stdout 输出未设无进展有界时限导致满管道阻塞',
-     '        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n',
-     '        for code, obj, msg in sorted(reds):\n            emit(OUT_FD, b"RED", code, obj, msg)\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))\n',
+     '        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            _DEFER_CANCEL = True\n            _DEFERRED_CANCEL_SIG = None\n            deferred_sig = None\n            try:\n                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n                if err is None:\n                    return 0\n                deferred_sig = _DEFERRED_CANCEL_SIG\n            finally:\n                _DEFER_CANCEL = False\n                _DEFERRED_CANCEL_SIG = None\n            if deferred_sig is not None:\n                raise CancelledBySignal(deferred_sig)\n',
+     '        for code, obj, msg in sorted(reds):\n            emit(OUT_FD, b"RED", code, obj, msg)\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))\n            if err is None:\n                return 0\n',
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2',),
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:13e_setitimer_pkill_fallback')),
     ('R103 _close_nonstd_fds 跳过 /proc/self/fd 直接按 2^31 上界调用 closerange',
-     '    if names is not None:\n        for name in names:\n            try:\n                fd = int(name)\n            except ValueError:\n                continue\n            if fd >= 3 and fd != keep_fd:\n                try:\n                    os.close(fd)\n                except OSError:\n                    pass\n        return\n',
+     '    if names is not None:\n        for name in names:\n            try:\n                fd = int(name)\n            except ValueError:\n                continue\n            if fd >= 3 and fd != keep_fd:\n                try:\n                    os.close(fd)\n                except OSError as e:\n                    if e.errno != errno.EBADF:\n                        raise\n        return\n',
      '    os.closerange(keep_fd + 1, 2147483647)\n    return\n',
+     ('探针:09e_spawn_startup_bounds',),
+     ()),
+    ('R110 _close_nonstd_fds 忽略非 EBADF 的 os.close 错误继续执行 execve',
+     '                except OSError as e:\n                    if e.errno != errno.EBADF:\n                        raise\n',
+     '                except OSError:\n                    pass\n',
      ('探针:09e_spawn_startup_bounds',),
      ()),
     ('R107 _close_nonstd_fds 缺 /proc/self/fd 回退按 RLIMIT_NOFILE 封顶漏关高号描述符',
@@ -6810,7 +7047,7 @@ MUTANTS = [
      ('探针:10a_nonzero_git_bg',),
      ()),
     ('R67 emit 拆成多段写入导致管道中途背压留下半截残行',
-     '    record = format_record(kind, code, obj, msg, leading_lf=leading_lf)\n    if idle_timeout is not None:\n        if commit_on_full_write:\n            try:\n                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout)\n            except Exception as e:\n                return OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))\n            if written == len(record):\n                return None\n            return err or OSError(errno.EIO, os.strerror(errno.EIO))\n        return write_bounded_fd(fd, record, idle_timeout=idle_timeout)\n',
+     '    record = format_record(kind, code, obj, msg, leading_lf=leading_lf)\n    if idle_timeout is not None:\n        if commit_on_full_write:\n            global _DEFER_CANCEL, _DEFERRED_CANCEL_SIG\n            prev_defer = _DEFER_CANCEL\n            if not prev_defer:\n                _DEFER_CANCEL = True\n                _DEFERRED_CANCEL_SIG = None\n            try:\n                try:\n                    written, err = _write_bounded(fd, record, idle_timeout=idle_timeout)\n                except Exception as e:\n                    written, err = 0, OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))\n                if written == len(record):\n                    return None\n                sig = _DEFERRED_CANCEL_SIG\n                if sig is not None:\n                    raise CancelledBySignal(sig)\n                return err or OSError(errno.EIO, os.strerror(errno.EIO))\n            finally:\n                _DEFER_CANCEL = prev_defer\n                if not prev_defer:\n                    _DEFERRED_CANCEL_SIG = None\n        return write_bounded_fd(fd, record, idle_timeout=idle_timeout)\n',
      '    record = format_record(kind, code, obj, msg, leading_lf=leading_lf)\n    if idle_timeout is not None:\n        for pos in range(0, len(record), 200):\n            err = write_bounded_fd(fd, record[pos:pos + 200], idle_timeout=idle_timeout)\n            if err is not None:\n                return err\n        return None\n',
      ('探针:11a_pipe_buf_atomic',),
      ()),

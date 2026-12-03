@@ -133,6 +133,8 @@ GIT_TIMEOUT_SEC = 30
 ACTIVE_PROCS = set()
 STDERR_NEEDS_LF = False
 _IN_CANCEL_CLEANUP = False
+_DEFER_CANCEL = False
+_DEFERRED_CANCEL_SIG = None
 CANCEL_SIGNALS = tuple(s for s in (signal.SIGTERM, signal.SIGINT, getattr(signal, "SIGHUP", None)) if s is not None)
 
 
@@ -179,8 +181,14 @@ def _get_libc_close_range():
 
 
 def _raise_cancel(signum, _frame):
-    if not _IN_CANCEL_CLEANUP:
-        raise CancelledBySignal(signum)
+    global _DEFERRED_CANCEL_SIG
+    if _IN_CANCEL_CLEANUP:
+        return
+    if _DEFER_CANCEL:
+        if _DEFERRED_CANCEL_SIG is None:
+            _DEFERRED_CANCEL_SIG = signum
+        return
+    raise CancelledBySignal(signum)
 
 
 def _noop_write_alarm(_signum, _frame):
@@ -286,6 +294,8 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
         except (AttributeError, OSError, ValueError):
             result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
         while result_err is None and total < len(data):
+            if _DEFER_CANCEL and _DEFERRED_CANCEL_SIG is not None:
+                break
             now = time.monotonic()
             lims = []
             if idle_limit is not None:
@@ -365,9 +375,13 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                         wd_pair = None
                         result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
                         break
+                if _DEFER_CANCEL and _DEFERRED_CANCEL_SIG is not None:
+                    break
                 written = _raw_write_once(fd, chunk)
             except OSError as e:
                 if e.errno == errno.EINTR:
+                    if _DEFER_CANCEL and _DEFERRED_CANCEL_SIG is not None:
+                        break
                     if min(lims) - time.monotonic() <= 0:
                         result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
                         break
@@ -397,6 +411,8 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
             if timer_armed:
                 break
             if retry:
+                if _DEFER_CANCEL and _DEFERRED_CANCEL_SIG is not None:
+                    break
                 left = min(lims) - time.monotonic()
                 if left <= 0:
                     result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
@@ -796,8 +812,9 @@ def _close_nonstd_fds(keep_fd):
             if fd >= 3 and fd != keep_fd:
                 try:
                     os.close(fd)
-                except OSError:
-                    pass
+                except OSError as e:
+                    if e.errno != errno.EBADF:
+                        raise
         return
     fn = _get_libc_close_range()
     if fn is None:
@@ -2098,13 +2115,26 @@ def emit(fd, kind, code, obj, msg, *, idle_timeout=None, leading_lf=False, commi
     record = format_record(kind, code, obj, msg, leading_lf=leading_lf)
     if idle_timeout is not None:
         if commit_on_full_write:
+            global _DEFER_CANCEL, _DEFERRED_CANCEL_SIG
+            prev_defer = _DEFER_CANCEL
+            if not prev_defer:
+                _DEFER_CANCEL = True
+                _DEFERRED_CANCEL_SIG = None
             try:
-                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout)
-            except Exception as e:
-                return OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))
-            if written == len(record):
-                return None
-            return err or OSError(errno.EIO, os.strerror(errno.EIO))
+                try:
+                    written, err = _write_bounded(fd, record, idle_timeout=idle_timeout)
+                except Exception as e:
+                    written, err = 0, OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))
+                if written == len(record):
+                    return None
+                sig = _DEFERRED_CANCEL_SIG
+                if sig is not None:
+                    raise CancelledBySignal(sig)
+                return err or OSError(errno.EIO, os.strerror(errno.EIO))
+            finally:
+                _DEFER_CANCEL = prev_defer
+                if not prev_defer:
+                    _DEFERRED_CANCEL_SIG = None
         return write_bounded_fd(fd, record, idle_timeout=idle_timeout)
     try:
         while record:
@@ -2130,8 +2160,8 @@ def _terminate_cancelled(cancelled_sig):
 
 
 def main(argv):
-    global OUT_FD, ERR_FD, STDERR_NEEDS_LF, _IN_CANCEL_CLEANUP
-    OUT_FD, ERR_FD, STDERR_NEEDS_LF, _IN_CANCEL_CLEANUP = open_std_fd(1), open_std_fd(2), False, False
+    global OUT_FD, ERR_FD, STDERR_NEEDS_LF, _IN_CANCEL_CLEANUP, _DEFER_CANCEL, _DEFERRED_CANCEL_SIG
+    OUT_FD, ERR_FD, STDERR_NEEDS_LF, _IN_CANCEL_CLEANUP, _DEFER_CANCEL, _DEFERRED_CANCEL_SIG = open_std_fd(1), open_std_fd(2), False, False, False, None
     reds, fault, head, role = set(), None, b"", None
     try:
         try:
@@ -2203,10 +2233,20 @@ def main(argv):
             if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:
                 break
         if fault is None and not reds:
-            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),
-                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)
-            if err is None:
-                return 0
+            _DEFER_CANCEL = True
+            _DEFERRED_CANCEL_SIG = None
+            deferred_sig = None
+            try:
+                err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),
+                           idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)
+                if err is None:
+                    return 0
+                deferred_sig = _DEFERRED_CANCEL_SIG
+            finally:
+                _DEFER_CANCEL = False
+                _DEFERRED_CANCEL_SIG = None
+            if deferred_sig is not None:
+                raise CancelledBySignal(deferred_sig)
             fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
         if fault:
             emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)
