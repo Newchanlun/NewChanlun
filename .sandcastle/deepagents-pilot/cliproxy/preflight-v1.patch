@@ -14096,10 +14096,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..ed4548f 100644
+index e69de29..7fc49ad 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,25505 @@
+@@ -0,0 +1,25600 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -14511,15 +14511,20 @@ index e69de29..ed4548f 100644
 +}
 +
 +func openBudgetedPinnedDirFD(r *os.Root) (*os.File, uint64, uint64, bool, error) {
++	fd, dev, ino, hasID, _, err := openBudgetedPinnedDirFDStatus(r)
++	return fd, dev, ino, hasID, err
++}
++
++func openBudgetedPinnedDirFDStatus(r *os.Root) (*os.File, uint64, uint64, bool, bool, error) {
 +	if !tryReservePinnedDirFD() {
-+		return nil, 0, 0, false, ErrUnavailable
++		return nil, 0, 0, false, true, ErrUnavailable
 +	}
-+	fd, dev, ino, hasID, err := openPinnedDirFD(r)
++	fd, dev, ino, hasID, trans, err := openPinnedDirFDStatus(r)
 +	if err != nil {
 +		pinnedDirFDs.Add(-1)
-+		return nil, 0, 0, false, err
++		return nil, 0, 0, false, trans, err
 +	}
-+	return fd, dev, ino, hasID, nil
++	return fd, dev, ino, hasID, false, nil
 +}
 +
 +func closeBudgetedPinnedDirFD(fd *os.File) {
@@ -26403,46 +26408,67 @@ index e69de29..ed4548f 100644
 +	return nil
 +}
 +
++func isConfirmedPathInvalidErr(err error) bool {
++	return errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || errors.Is(err, syscall.ELOOP)
++}
++
 +func openVerifiedSubdir(rootHandle *os.Root, name string) (*os.Root, os.FileInfo, error) {
++	sub, fi, _, err := openVerifiedSubdirStatus(rootHandle, name)
++	return sub, fi, err
++}
++
++// openVerifiedSubdirStatus distinguishes transient directory open/stat I/O or permission errors
++// (transientErr=true) from confirmed missing/non-dir/symlink/bad-mode/wrong-owner/swapped dirs
++// (transientErr=false) so pre-write first-seal inspection never taints a clean launch on transient I/O.
++func openVerifiedSubdirStatus(rootHandle *os.Root, name string) (*os.Root, os.FileInfo, bool, error) {
 +	if rootHandle == nil || name == "" || strings.ContainsRune(name, filepath.Separator) || name == "." || name == ".." {
-+		return nil, nil, ErrUnavailable
++		return nil, nil, false, ErrUnavailable
 +	}
 +	lfi, err := lstatTopLevel(rootHandle, name)
 +	if err != nil {
-+		return nil, nil, err
++		return nil, nil, !isConfirmedPathInvalidErr(err), err
 +	}
-+	return openVerifiedSubdirWithLstat(rootHandle, name, lfi)
++	return openVerifiedSubdirWithLstatStatus(rootHandle, name, lfi)
 +}
 +
 +func openVerifiedSubdirWithLstat(rootHandle *os.Root, name string, lfi os.FileInfo) (*os.Root, os.FileInfo, error) {
++	sub, fi, _, err := openVerifiedSubdirWithLstatStatus(rootHandle, name, lfi)
++	return sub, fi, err
++}
++
++func openVerifiedSubdirWithLstatStatus(rootHandle *os.Root, name string, lfi os.FileInfo) (*os.Root, os.FileInfo, bool, error) {
 +	if rootHandle == nil || lfi == nil || name == "" || strings.ContainsRune(name, filepath.Separator) || name == "." || name == ".." {
-+		return nil, nil, ErrUnavailable
++		return nil, nil, false, ErrUnavailable
 +	}
 +	if !lfi.IsDir() || lfi.Mode()&os.ModeSymlink != 0 || lfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(lfi) {
-+		return nil, nil, ErrUnavailable
++		return nil, nil, false, ErrUnavailable
 +	}
 +	sub, err := rootHandle.OpenRoot(name)
 +	if err != nil {
-+		return nil, nil, ErrUnavailable
++		return nil, nil, !isConfirmedPathInvalidErr(err), ErrUnavailable
 +	}
 +	df, err := sub.Open(".")
 +	if err != nil {
 +		_ = sub.Close()
-+		return nil, nil, ErrUnavailable
++		return nil, nil, !isConfirmedPathInvalidErr(err), ErrUnavailable
 +	}
 +	fi, err := df.Stat()
 +	_ = df.Close()
-+	if err != nil || !fi.IsDir() || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
++	if err != nil {
 +		_ = sub.Close()
-+		return nil, nil, ErrUnavailable
++		return nil, nil, !isConfirmedPathInvalidErr(err), ErrUnavailable
++	}
++	if !fi.IsDir() || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
++		_ = sub.Close()
++		return nil, nil, false, ErrUnavailable
 +	}
 +	lDev, lIno, okL := statDevIno(lfi)
 +	sDev, sIno, okS := statDevIno(fi)
 +	if okL && okS && (lDev != sDev || lIno != sIno) {
 +		_ = sub.Close()
-+		return nil, nil, ErrUnavailable
++		return nil, nil, false, ErrUnavailable
 +	}
-+	return sub, fi, nil
++	return sub, fi, false, nil
 +}
 +
 +func isSingleBaseName(name string) bool {
@@ -26453,20 +26479,29 @@ index e69de29..ed4548f 100644
 +}
 +
 +func openPinnedDirFD(r *os.Root) (*os.File, uint64, uint64, bool, error) {
++	f, dev, ino, hasID, _, err := openPinnedDirFDStatus(r)
++	return f, dev, ino, hasID, err
++}
++
++func openPinnedDirFDStatus(r *os.Root) (*os.File, uint64, uint64, bool, bool, error) {
 +	if r == nil {
-+		return nil, 0, 0, false, ErrUnavailable
++		return nil, 0, 0, false, false, ErrUnavailable
 +	}
 +	f, err := r.Open(".")
 +	if err != nil {
-+		return nil, 0, 0, false, ErrUnavailable
++		return nil, 0, 0, false, !isConfirmedPathInvalidErr(err), ErrUnavailable
 +	}
 +	fi, statErr := f.Stat()
-+	if statErr != nil || !fi.IsDir() || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
++	if statErr != nil {
 +		_ = f.Close()
-+		return nil, 0, 0, false, ErrUnavailable
++		return nil, 0, 0, false, !isConfirmedPathInvalidErr(statErr), ErrUnavailable
++	}
++	if !fi.IsDir() || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
++		_ = f.Close()
++		return nil, 0, 0, false, false, ErrUnavailable
 +	}
 +	dev, ino, hasID := statDevIno(fi)
-+	return f, dev, ino, hasID, nil
++	return f, dev, ino, hasID, false, nil
 +}
 +
 +// renameatPinnedFn and removeInSubdirFn are nil in production; unit tests override them
@@ -28896,21 +28931,29 @@ index e69de29..ed4548f 100644
 +}
 +
 +func verifyPinnedDirFDAlive(fd *os.File, expectDev, expectIno uint64) bool {
++	alive, _ := verifyPinnedDirFDAliveStatus(fd, expectDev, expectIno)
++	return alive
++}
++
++func verifyPinnedDirFDAliveStatus(fd *os.File, expectDev, expectIno uint64) (alive bool, transientErr bool) {
 +	if fd == nil {
-+		return false
++		return false, false
 +	}
 +	fi, err := fd.Stat()
-+	if err != nil || !fi.IsDir() {
-+		return false
++	if err != nil {
++		return false, !errors.Is(err, syscall.EBADF) && !errors.Is(err, os.ErrClosed)
++	}
++	if !fi.IsDir() {
++		return false, false
 +	}
 +	dev, ino, hasID := statDevIno(fi)
 +	if !hasID || dev != expectDev || ino != expectIno {
-+		return false
++		return false, false
 +	}
 +	if st, ok := fi.Sys().(*syscall.Stat_t); ok && st.Nlink == 0 {
-+		return false
++		return false, false
 +	}
-+	return true
++	return true, false
 +}
 +
 +func sealedBindingMatches(existing, candidate sealedDirBinding) bool {
@@ -38557,15 +38600,39 @@ index e69de29..ed4548f 100644
 +		if e.hasBoundDirID && (rootLease.lock == nil || rootLease.lock.rootDev != e.boundRootDev || rootLease.lock.rootIno != e.boundRootIno) {
 +			return fail(false, ErrUnavailable)
 +		}
-+		if e.boundDirFD != nil && !verifyPinnedDirFDAlive(e.boundDirFD, e.boundDirDev, e.boundDirIno) {
-+			return fail(false, ErrUnavailable)
++		if e.boundDirFD != nil {
++			alive, transAlive := verifyPinnedDirFDAliveStatus(e.boundDirFD, e.boundDirDev, e.boundDirIno)
++			if !alive {
++				if transAlive {
++					if e.sealed {
++						e.sealed = false
++						e.sealedAt = 0
++						e.sealedReceiptSHA = ""
++					}
++					return false, errPreWriteTransientInspect
++				}
++				return fail(false, ErrUnavailable)
++			}
 +		}
 +		if *inspectBudget <= 0 {
-+			return fail(false, ErrUnavailable)
++			if e.sealed {
++				e.sealed = false
++				e.sealedAt = 0
++				e.sealedReceiptSHA = ""
++			}
++			return false, errPreWriteTransientInspect
 +		}
 +		*inspectBudget--
-+		sub, subFI, serr := openVerifiedSubdir(rootHandle, e.launch)
++		sub, subFI, transSub, serr := openVerifiedSubdirStatus(rootHandle, e.launch)
 +		if serr != nil {
++			if transSub {
++				if e.sealed {
++					e.sealed = false
++					e.sealedAt = 0
++					e.sealedReceiptSHA = ""
++				}
++				return false, errPreWriteTransientInspect
++			}
 +			return fail(false, ErrUnavailable)
 +		}
 +		launchRoot = sub
@@ -38579,8 +38646,20 @@ index e69de29..ed4548f 100644
 +			e.setBoundDirIDLocked(rootLease.lock.rootDev, rootLease.lock.rootIno, launchDev, launchIno)
 +		}
 +		if !e.tainted && e.boundDirFD == nil && hasLaunchID {
-+			pinFD, pDev, pIno, hasPID, pinErr := openBudgetedPinnedDirFD(launchRoot)
-+			if pinErr != nil || (hasPID && (pDev != launchDev || pIno != launchIno)) {
++			pinFD, pDev, pIno, hasPID, transPin, pinErr := openBudgetedPinnedDirFDStatus(launchRoot)
++			if pinErr != nil {
++				closeBudgetedPinnedDirFD(pinFD)
++				if transPin {
++					if e.sealed {
++						e.sealed = false
++						e.sealedAt = 0
++						e.sealedReceiptSHA = ""
++					}
++					return false, errPreWriteTransientInspect
++				}
++				return fail(false, ErrUnavailable)
++			}
++			if hasPID && (pDev != launchDev || pIno != launchIno) {
 +				closeBudgetedPinnedDirFD(pinFD)
 +				return fail(false, ErrUnavailable)
 +			}
@@ -38722,8 +38801,14 @@ index e69de29..ed4548f 100644
 +		return fail(false, ErrUnavailable)
 +	}
 +	defer stagingDirFD.Close()
-+	launchDirFD, lFDDev, lFDIno, hasLFDID, err := openPinnedDirFD(launchRoot)
++	launchDirFD, lFDDev, lFDIno, hasLFDID, transLFD, err := openPinnedDirFDStatus(launchRoot)
 +	if err != nil {
++		if transLFD && e.sealed && !e.tainted {
++			e.sealed = false
++			e.sealedAt = 0
++			e.sealedReceiptSHA = ""
++			return false, errPreWriteTransientInspect
++		}
 +		return fail(false, ErrUnavailable)
 +	}
 +	defer launchDirFD.Close()
@@ -38735,7 +38820,17 @@ index e69de29..ed4548f 100644
 +		return fail(false, ErrUnavailable)
 +	}
 +	*inspectBudget--
-+	if curFI, lerr := lstatTopLevel(rootHandle, e.launch); lerr != nil || !curFI.IsDir() || curFI.Mode()&os.ModeSymlink != 0 || curFI.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(curFI) {
++	curFI, lerr := lstatTopLevel(rootHandle, e.launch)
++	if lerr != nil {
++		if !isConfirmedPathInvalidErr(lerr) && e.sealed && !e.tainted {
++			e.sealed = false
++			e.sealedAt = 0
++			e.sealedReceiptSHA = ""
++			return false, errPreWriteTransientInspect
++		}
++		return fail(false, ErrUnavailable)
++	}
++	if !curFI.IsDir() || curFI.Mode()&os.ModeSymlink != 0 || curFI.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(curFI) {
 +		return fail(false, ErrUnavailable)
 +	} else if curDev, curIno, okCur := statDevIno(curFI); okCur && hasLaunchID && (curDev != launchDev || curIno != launchIno) {
 +		return fail(false, ErrUnavailable)
@@ -75477,10 +75572,10 @@ index 0000000..664f6de
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..35282aa
+index 0000000..0a07dcc
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,3222 @@
+@@ -0,0 +1,3344 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -78700,6 +78795,128 @@ index 0000000..35282aa
 +			if string(got) != string(want) {
 +				t.Fatalf("contradictory interrupted-seal file %s was modified", fn)
 +			}
++		}
++	})
++}
++
++func TestR265FirstSealLaunchDirTransientIORetryAndConfirmedTamperRejection(t *testing.T) {
++	// Sol R228 + Astra R228:
++	// First SealReviewWithDigest opening the bound launch directory MUST distinguish transient
++	// directory open/stat permission/I/O errors (e.g. chmod 0000 / 0100 -> EACCES) from confirmed
++	// missing, mode-tampered (0755), or replaced directories:
++	// - transient directory EACCES returns SealUnavailable (503) WITHOUT tainting or releasing boundDirFD,
++	//   so restoring 0700 and retrying SealReviewWithDigest returns SealOK with valid digest;
++	// - confirmed directory replacement or insecure 0755 mode taints the launch and rejects retries (409).
++	t.Run("first-seal-launch-dir-transient-eacces-retries-ok", func(t *testing.T) {
++		if !requireNonRoot(t) {
++			return
++		}
++		root := filepath.Join(t.TempDir(), "r265-launch-dir-transient")
++		defer retireCachedRootLock(root)
++		launch := "review-e2650101-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555556501"
++		runCompleteReviewTurnForTest(t, root, launch, session, "resp_r265_1")
++
++		dir := filepath.Join(root, launch)
++		recPath := filepath.Join(dir, "receipt.json")
++		origRec, err := os.ReadFile(recPath)
++		if err != nil {
++			t.Fatalf("ReadFile(receipt.json): %v", err)
++		}
++		defer func() { _ = os.Chmod(dir, 0700) }()
++
++		// 1a. chmod 0000 launchDir -> OpenRoot / Open(".") returns EACCES -> SealUnavailable (503) without taint!
++		if err := os.Chmod(dir, 0000); err != nil {
++			t.Fatal(err)
++		}
++		if st1, dig1 := SealReviewWithDigest(root, launch, session); st1 != SealUnavailable || dig1 != "" {
++			t.Fatalf("first seal with 0000 launchDir = (%v, %q), want (SealUnavailable, \"\")", st1, dig1)
++		}
++
++		// 1b. chmod 0100 launchDir -> OpenRoot(O_PATH) may succeed on Linux while Open(".") returns EACCES -> SealUnavailable (503)!
++		if err := os.Chmod(dir, 0100); err != nil {
++			t.Fatal(err)
++		}
++		if st2, dig2 := SealReviewWithDigest(root, launch, session); st2 != SealUnavailable || dig2 != "" {
++			t.Fatalf("first seal with 0100 launchDir = (%v, %q), want (SealUnavailable, \"\")", st2, dig2)
++		}
++
++		// Restore 0700 -> unsealed receipt.json MUST still be untouched, and retry SealReviewWithDigest MUST succeed!
++		if err := os.Chmod(dir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		afterRec, err := os.ReadFile(recPath)
++		if err != nil || string(afterRec) != string(origRec) {
++			t.Fatalf("receipt.json mutated after transient launchDir EACCES: err=%v changed=%v", err, string(afterRec) != string(origRec))
++		}
++		stOK, digOK := SealReviewWithDigest(root, launch, session)
++		if stOK != SealOK || !isSHA256Hex(digOK) {
++			t.Fatalf("retry SealReviewWithDigest after launchDir 0700 recovery = (%v, %q), want (SealOK, sha256)", stOK, digOK)
++		}
++		sealedRaw, err := os.ReadFile(recPath)
++		if err != nil || sha256Hex(string(sealedRaw)) != digOK {
++			t.Fatalf("sealed receipt digest mismatch: err=%v got=%q want=%q", err, sha256Hex(string(sealedRaw)), digOK)
++		}
++	})
++
++	t.Run("confirmed-launch-dir-replace-and-insecure-mode-still-taint-and-reject", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r265-launch-dir-tamper")
++		defer retireCachedRootLock(root)
++
++		// 2a. Confirmed directory mode tamper (0755) -> taints launch; restoring 0700 still yields SealRejected!
++		launchMode := "review-e2650201-2222-4333-8444-555555550001"
++		sessMode := "11111111-2222-4333-8444-555555556502"
++		runCompleteReviewTurnForTest(t, root, launchMode, sessMode, "resp_r265_mode")
++		dirMode := filepath.Join(root, launchMode)
++		if err := os.Chmod(dirMode, 0755); err != nil {
++			t.Fatal(err)
++		}
++		defer func() { _ = os.Chmod(dirMode, 0700) }()
++		if stBad, digBad := SealReviewWithDigest(root, launchMode, sessMode); stBad == SealOK || digBad != "" {
++			t.Fatalf("first seal with 0755 launchDir = (%v, %q), want non-SealOK", stBad, digBad)
++		}
++		if err := os.Chmod(dirMode, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if stRetry, digRetry := SealReviewWithDigest(root, launchMode, sessMode); stRetry != SealRejected || digRetry != "" {
++			t.Fatalf("retry seal after confirmed 0755 tamper = (%v, %q), want (SealRejected, \"\")", stRetry, digRetry)
++		}
++
++		// 2b. Confirmed directory replacement (new inode) -> taints launch permanently!
++		launchSwap := "review-e2650202-2222-4333-8444-555555550002"
++		sessSwap := "11111111-2222-4333-8444-555555556503"
++		runCompleteReviewTurnForTest(t, root, launchSwap, sessSwap, "resp_r265_swap")
++		dirSwap := filepath.Join(root, launchSwap)
++		movedAside := filepath.Join(t.TempDir(), "moved-aside")
++		if err := os.Rename(dirSwap, movedAside); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Mkdir(dirSwap, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if stSwap, digSwap := SealReviewWithDigest(root, launchSwap, sessSwap); stSwap == SealOK || digSwap != "" {
++			t.Fatalf("first seal with replaced launchDir = (%v, %q), want non-SealOK", stSwap, digSwap)
++		}
++		// Even putting the original directory back MUST NOT allow sealing!
++		_ = os.RemoveAll(dirSwap)
++		if err := os.Rename(movedAside, dirSwap); err != nil {
++			t.Fatal(err)
++		}
++		if stRetry2, digRetry2 := SealReviewWithDigest(root, launchSwap, sessSwap); stRetry2 != SealRejected || digRetry2 != "" {
++			t.Fatalf("retry seal after confirmed dir swap = (%v, %q), want (SealRejected, \"\")", stRetry2, digRetry2)
++		}
++
++		// 2c. openVerifiedSubdirStatus directly classifies ENOENT as non-transient and closed root as transient.
++		rHandle, err := os.OpenRoot(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if _, _, transMissing, merr := openVerifiedSubdirStatus(rHandle, "review-e2659999-2222-4333-8444-555555559999"); merr == nil || transMissing {
++			t.Fatalf("openVerifiedSubdirStatus(missing) = (trans=%v, err=%v), want (false, ENOENT)", transMissing, merr)
++		}
++		_ = rHandle.Close()
++		if _, _, transClosed, cerr := openVerifiedSubdirStatus(rHandle, launchSwap); cerr == nil || !transClosed {
++			t.Fatalf("openVerifiedSubdirStatus(closed root) = (trans=%v, err=%v), want (true, non-nil)", transClosed, cerr)
 +		}
 +	})
 +}
