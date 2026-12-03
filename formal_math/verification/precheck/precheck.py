@@ -132,6 +132,7 @@ MAX_RECORD_BYTES = 4096
 GIT_TIMEOUT_SEC = 30
 ACTIVE_PROCS = set()
 STDERR_NEEDS_LF = False
+_IN_CANCEL_CLEANUP = False
 CANCEL_SIGNALS = tuple(s for s in (signal.SIGTERM, signal.SIGINT, getattr(signal, "SIGHUP", None)) if s is not None)
 
 
@@ -162,7 +163,8 @@ def _get_libc_write():
 
 
 def _raise_cancel(signum, _frame):
-    raise CancelledBySignal(signum)
+    if not _IN_CANCEL_CLEANUP:
+        raise CancelledBySignal(signum)
 
 
 def _noop_write_alarm(_signum, _frame):
@@ -258,14 +260,16 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
 
     prev_handler = None
     pkill_verified = False
-    any_timer_started = False
+    timer_armed = False
+    result_err = None
+    restore_err = None
     try:
         try:
             prev_handler = signal.signal(alrm, _noop_write_alarm)
             signal.siginterrupt(alrm, True)
         except (AttributeError, OSError, ValueError):
-            return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
-        while total < len(data):
+            result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+        while result_err is None and total < len(data):
             now = time.monotonic()
             lims = []
             if idle_limit is not None:
@@ -274,7 +278,8 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                 lims.append(deadline)
             rem = min(lims) - now
             if rem <= 0:
-                return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                break
             written = -1
             retry = False
             timer_started = False
@@ -282,18 +287,20 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
             chunk = bytes(data[total:total + 4096])
             try:
                 if can_itimer:
-                    # 先登记 timer_started 再启表，确保任何异常路径都停表。
+                    # 先登记 timer_started 与 timer_armed 再启表，确保任何异常路径都尝试停表。
                     timer_started = True
+                    timer_armed = True
                     try:
                         # 周期重复间隔消除一次性 SIGALRM 在进入内核 write(2) 前送达导致的阻塞挂起窗口。
                         signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)
-                        any_timer_started = True
                     except OSError:
                         timer_started = False
+                        timer_armed = False
                         can_itimer = False
                 if not timer_started:
                     if not can_pkill:
-                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                        result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                        break
                     import threading
                     main_tid = threading.get_ident()
                     if not pkill_verified:
@@ -304,7 +311,8 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                             pkill_verified = True
                         except OSError:
                             can_pkill = False
-                            return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                            result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                            break
                     stop_ev = threading.Event()
 
                     def _watch(_tid=main_tid, _ev=stop_ev, _wait=max(0.001, rem)):
@@ -323,54 +331,68 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                         wd.start()
                     except RuntimeError:
                         wd_pair = None
-                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                        result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                        break
                 written = _raw_write_once(fd, chunk)
             except OSError as e:
                 if e.errno == errno.EINTR:
                     if min(lims) - time.monotonic() <= 0:
-                        return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                        result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                        break
                     retry = True
                 elif e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
                     retry = True
                 else:
-                    return total, e
+                    result_err = e
+                    break
             finally:
                 if timer_started:
                     try:
                         signal.setitimer(itimer, 0.0, 0.0)
-                    except OSError:
-                        pass
+                        timer_armed = False
+                    except OSError as e:
+                        if restore_err is None:
+                            restore_err = e
                 if wd_pair is not None:
                     wd_pair[0].set()
                     if wd_pair[1].is_alive():
                         wd_pair[1].join()
+            if written > 0:
+                total += written
+                retry_sleep = 0.002
+                if idle_timeout is not None:
+                    idle_limit = time.monotonic() + idle_timeout
+            if timer_armed:
+                break
             if retry:
                 left = min(lims) - time.monotonic()
                 if left <= 0:
-                    return total, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                    result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+                    break
                 time.sleep(min(retry_sleep, left))
                 retry_sleep = min(retry_sleep * 2, 0.02)
                 continue
             if written <= 0:
-                return total, OSError(errno.EIO, os.strerror(errno.EIO))
-            total += written
-            retry_sleep = 0.002
-            if idle_timeout is not None:
-                idle_limit = time.monotonic() + idle_timeout
-        return total, None
+                result_err = OSError(errno.EIO, os.strerror(errno.EIO))
+                break
     finally:
         if prev_handler is not None:
-            if any_timer_started and itimer is not None and hasattr(signal, "setitimer"):
+            if timer_armed and itimer is not None and hasattr(signal, "setitimer"):
                 try:
                     signal.setitimer(itimer, 0.0, 0.0)
-                except OSError:
-                    pass
-            # 在安全空处理器仍生效时触发一次求值点，排净停表或看门狗发出的滞后信号后再恢复原处理器。
-            time.monotonic()
-            try:
-                signal.signal(alrm, prev_handler)
-            except (AttributeError, OSError, ValueError):
-                pass
+                    timer_armed = False
+                except OSError as e:
+                    if restore_err is None:
+                        restore_err = e
+            if not timer_armed:
+                # 仅在确认定时器已停用后才排净滞后信号并恢复原处理器，避免活跃周期定时器命中 SIG_DFL 误杀进程。
+                time.monotonic()
+                try:
+                    signal.signal(alrm, prev_handler)
+                except (AttributeError, OSError, ValueError) as e:
+                    if restore_err is None:
+                        restore_err = e if isinstance(e, OSError) else OSError(errno.EIO, str(e))
+    return total, (result_err if result_err is not None else restore_err)
 
 
 def write_bounded_fd(fd, data, *, idle_timeout=None, deadline=None, private_nonblock=False):
@@ -421,37 +443,41 @@ def kill_process_group(proc):
                     except OSError as e:
                         cleanup_err = Fault("GIT", b"waitid", "清理阶段 waitid 核验归属失败（%s），拒绝凭数字 PGID 发信号" % (e.strerror or e))
                         break
+            reaped = False
             if owned:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
+                except OSError as e:
+                    if e.errno != errno.ESRCH:
+                        cleanup_err = Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (e.strerror or e))
                     try:
                         proc.kill()
                     except ProcessLookupError:
                         pass
-                    except OSError as e:
-                        if e.errno != errno.ESRCH:
-                            cleanup_err = Fault("GIT", b"git", "清理 Git 进程失败：%s" % (e.strerror or e))
-                except OSError as e:
+                    except OSError as e2:
+                        if e2.errno != errno.ESRCH and cleanup_err is None:
+                            cleanup_err = Fault("GIT", b"git", "清理 Git 进程失败：%s" % (e2.strerror or e2))
                     if e.errno == errno.ESRCH:
                         try:
-                            proc.kill()
-                        except ProcessLookupError:
-                            pass
-                        except OSError as e2:
-                            if e2.errno != errno.ESRCH:
-                                cleanup_err = Fault("GIT", b"git", "清理 Git 进程失败：%s" % (e2.strerror or e2))
-                    else:
-                        cleanup_err = Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (e.strerror or e))
-                        try:
-                            proc.kill()
-                        except OSError:
-                            pass
+                            os.killpg(proc.pid, signal.SIGKILL)
+                        except OSError as e3:
+                            if e3.errno != errno.ESRCH and cleanup_err is None:
+                                cleanup_err = Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (e3.strerror or e3))
                 try:
                     proc.wait(timeout=KILL_WAIT_TIMEOUT_SEC)
-                except (OSError, subprocess.TimeoutExpired):
-                    pass
-        ACTIVE_PROCS.discard(proc)
+                    reaped = True
+                except subprocess.TimeoutExpired:
+                    if cleanup_err is None:
+                        cleanup_err = Fault("GIT", b"git", "回收 Git 子进程超时")
+                except OSError as e:
+                    if e.errno == errno.ECHILD:
+                        reaped = True
+                    elif cleanup_err is None:
+                        cleanup_err = Fault("GIT", b"git", "回收 Git 子进程失败：%s" % (e.strerror or e))
+            if proc.returncode is not None or reaped or (not owned and cleanup_err is None):
+                ACTIVE_PROCS.discard(proc)
+        else:
+            ACTIVE_PROCS.discard(proc)
     finally:
         if old_mask is not None:
             try:
@@ -644,9 +670,75 @@ def _require_waitid():
         raise Fault("GIT", b"waitid", "运行环境拒绝 waitid(WNOWAIT)（%s），拒绝启动 Git 子进程" % (e.strerror or e))
 
 
-def spawn_process(argv, *, stderr=subprocess.PIPE):
-    """在屏蔽取消信号的临界区内启动独立会话子进程并完成登记，先确保 waitid(WNOWAIT)、SIGCHLD 默认处置与 pthread_sigmask 均可用，任一失败立即报 GIT 故障而不启动子进程。"""
+class _ChildProc:
+    """受控独立会话子进程句柄：保证 fork 后立即入册，启动握手受截止时间与取消信号约束。"""
+
+    def __init__(self, pid, args):
+        self.pid = pid
+        self.args = args
+        self.stdin = None
+        self.stdout = None
+        self.stderr = None
+        self.returncode = None
+
+    def kill(self):
+        if self.returncode is None:
+            os.kill(self.pid, signal.SIGKILL)
+
+    def poll(self):
+        if self.returncode is not None:
+            return self.returncode
+        while True:
+            try:
+                wpid, st = os.waitpid(self.pid, os.WNOHANG)
+                break
+            except InterruptedError:
+                continue
+        if wpid == self.pid:
+            self.returncode = os.waitstatus_to_exitcode(st)
+        return self.returncode
+
+    def wait(self, timeout=None):
+        if self.returncode is not None:
+            return self.returncode
+        end = None if timeout is None else (time.monotonic() + timeout)
+        sleep_s = 0.002
+        while True:
+            if self.poll() is not None:
+                return self.returncode
+            if end is not None:
+                rem = end - time.monotonic()
+                if rem <= 0:
+                    raise subprocess.TimeoutExpired(self.args, timeout)
+                time.sleep(min(sleep_s, rem))
+            else:
+                time.sleep(sleep_s)
+            sleep_s = min(sleep_s * 2, 0.01)
+
+
+def _close_fd_quiet(fd):
+    if fd is not None:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
+
+def _lift_pipe_fd(fd):
+    """把低于 3 的管道描述符抬升到 >= 3 且保持 O_CLOEXEC，避免调用方关闭 0/1/2 时子进程 dup2 撞号。"""
+    if fd < 3:
+        import fcntl
+        nfd = fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 3)
+        os.close(fd)
+        return nfd
+    return fd
+
+
+def spawn_process(argv, *, stderr=subprocess.PIPE, deadline=None):
+    """在极短屏蔽取消信号的临界区内 fork 并登记独立会话子进程，随后解除屏蔽并按截止时间等待 exec 握手，启动超时或取消时仍可强杀并回收尚未完成 exec 的子进程。"""
     _require_waitid()
+    if not hasattr(os, "fork"):
+        raise Fault("GIT", b"git", "运行环境缺少 fork，拒绝启动 Git 子进程")
     chld = getattr(signal, "SIGCHLD", None)
     if chld is None:
         raise Fault("GIT", b"sigchld", "运行环境缺少 SIGCHLD，无法确认默认处置，拒绝启动 Git 子进程")
@@ -658,43 +750,169 @@ def spawn_process(argv, *, stderr=subprocess.PIPE):
             raise Fault("GIT", b"sigchld", "检测到非默认 SIGCHLD 处理器，无法保证子进程归属，拒绝启动 Git 子进程")
     except (OSError, ValueError) as e:
         raise Fault("GIT", b"sigchld", "无法确认或恢复 SIGCHLD 默认处置（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))
-    old_mask = None
-    if CANCEL_SIGNALS:
-        if not hasattr(signal, "pthread_sigmask"):
-            raise Fault("GIT", b"sigmask", "运行环境缺少 pthread_sigmask，拒绝启动 Git 子进程")
-        try:
-            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
-        except OSError as e:
-            raise Fault("GIT", b"sigmask", "运行环境拒绝屏蔽取消信号（%s），拒绝启动 Git 子进程" % (e.strerror or e))
-    preexec = (lambda: signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)) if old_mask is not None else None
-    restore_err = None
+    if CANCEL_SIGNALS and not hasattr(signal, "pthread_sigmask"):
+        raise Fault("GIT", b"sigmask", "运行环境缺少 pthread_sigmask，拒绝启动 Git 子进程")
+    if deadline is not None and deadline - time.monotonic() <= 0:
+        raise subprocess.TimeoutExpired(argv, GIT_TIMEOUT_SEC)
+    argv_bytes = [os.fsencode(a) for a in argv]
+    exe = argv_bytes[0]
+    exec_paths = (exe,) if b"/" in exe else tuple(os.path.join(os.fsencode(d), exe) for d in os.get_exec_path(GIT_ENV))
+    in_r = in_w = out_r = out_w = err_r = err_w = ep_r = ep_w = None
+    proc = None
     try:
         try:
-            proc = subprocess.Popen(argv, env=GIT_ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                    stderr=stderr, start_new_session=True, preexec_fn=preexec)
-        except (OSError, subprocess.SubprocessError) as e:
-            raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, getattr(e, "strerror", None) or e))
-        ACTIVE_PROCS.add(proc)
-    finally:
-        if old_mask is not None:
+            in_r, in_w = os.pipe()
+            in_r = _lift_pipe_fd(in_r)
+            in_w = _lift_pipe_fd(in_w)
+            out_r, out_w = os.pipe()
+            out_r = _lift_pipe_fd(out_r)
+            out_w = _lift_pipe_fd(out_w)
+            if stderr == subprocess.PIPE:
+                err_r, err_w = os.pipe()
+                err_r = _lift_pipe_fd(err_r)
+                err_w = _lift_pipe_fd(err_w)
+            ep_r, ep_w = os.pipe()
+            ep_r = _lift_pipe_fd(ep_r)
+            ep_w = _lift_pipe_fd(ep_w)
+            os.set_inheritable(ep_w, False)
+        except OSError as e:
+            raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror or e))
+        old_mask = None
+        if CANCEL_SIGNALS:
             try:
-                signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
-            except (AttributeError, OSError) as e:
-                restore_err = e
-    if restore_err is not None:
+                old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
+            except OSError as e:
+                raise Fault("GIT", b"sigmask", "运行环境拒绝屏蔽取消信号（%s），拒绝启动 Git 子进程" % (e.strerror or e))
+        restore_err = None
         try:
-            kill_process_group(proc)
-        except Fault:
-            pass
-        raise Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(restore_err, "strerror", None) or restore_err))
-    return proc
+            try:
+                pid = os.fork()
+            except OSError as e:
+                raise Fault("GIT", b"git", "%s: %s" % (type(e).__name__, e.strerror or e))
+            if pid == 0:
+                try:
+                    try:
+                        os.setsid()
+                        for rsig in (signal.SIGPIPE, getattr(signal, "SIGXCPU", None), getattr(signal, "SIGXFSZ", None),
+                                     getattr(signal, "SIGALRM", None), *CANCEL_SIGNALS):
+                            if rsig is not None:
+                                try:
+                                    signal.signal(rsig, signal.SIG_DFL)
+                                except (OSError, ValueError):
+                                    pass
+                        if old_mask is not None:
+                            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+                        os.dup2(in_r, 0)
+                        os.dup2(out_w, 1)
+                        if err_w is not None:
+                            os.dup2(err_w, 2)
+                        os.closerange(3, ep_w)
+                        os.closerange(ep_w + 1, 2147483647)
+                        last_err = None
+                        for cand in exec_paths:
+                            try:
+                                os.execve(cand, argv_bytes, GIT_ENV)
+                            except (FileNotFoundError, NotADirectoryError) as e:
+                                last_err = e
+                        if last_err is not None:
+                            raise last_err
+                        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), exe)
+                    except OSError as e:
+                        msg = b"%d:%s" % (e.errno or 0, (e.strerror or "").encode("utf-8", "replace"))
+                        try:
+                            pos = 0
+                            while pos < len(msg):
+                                pos += os.write(ep_w, msg[pos:])
+                        except OSError:
+                            pass
+                    except BaseException as e:
+                        msg = b"0:%s" % type(e).__name__.encode("ascii", "replace")
+                        try:
+                            pos = 0
+                            while pos < len(msg):
+                                pos += os.write(ep_w, msg[pos:])
+                        except OSError:
+                            pass
+                finally:
+                    os._exit(255)
+            proc = _ChildProc(pid, argv)
+            ACTIVE_PROCS.add(proc)
+        finally:
+            if old_mask is not None:
+                try:
+                    signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+                except (AttributeError, OSError) as e:
+                    restore_err = e
+        _close_fd_quiet(in_r); in_r = None
+        _close_fd_quiet(out_w); out_w = None
+        _close_fd_quiet(err_w); err_w = None
+        _close_fd_quiet(ep_w); ep_w = None
+        if restore_err is not None:
+            raise Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(restore_err, "strerror", None) or restore_err))
+        proc.stdin = os.fdopen(in_w, "wb", buffering=0); in_w = None
+        proc.stdout = os.fdopen(out_r, "rb", buffering=0); out_r = None
+        if err_r is not None:
+            proc.stderr = os.fdopen(err_r, "rb", buffering=0); err_r = None
+        err_chunks = []
+        err_bytes = 0
+        sel = selectors.DefaultSelector()
+        try:
+            sel.register(ep_r, selectors.EVENT_READ)
+            while sel.get_map():
+                if deadline is not None:
+                    rem = deadline - time.monotonic()
+                    if rem <= 0:
+                        raise subprocess.TimeoutExpired(argv, GIT_TIMEOUT_SEC)
+                    events = sel.select(rem)
+                    if not events:
+                        raise subprocess.TimeoutExpired(argv, GIT_TIMEOUT_SEC)
+                else:
+                    sel.select()
+                chunk = os.read(ep_r, 4096)
+                if not chunk:
+                    sel.unregister(ep_r)
+                else:
+                    err_chunks.append(chunk)
+                    err_bytes += len(chunk)
+                    if err_bytes >= 4096:
+                        sel.unregister(ep_r)
+        finally:
+            sel.close()
+            _close_fd_quiet(ep_r); ep_r = None
+        if err_chunks:
+            err_raw = b"".join(err_chunks)
+            parts = err_raw.split(b":", 1)
+            detail = parts[1].decode("utf-8", "replace") if len(parts) == 2 and parts[1] else err_raw.decode("utf-8", "replace")
+            raise Fault("GIT", b"git", "启动子进程失败：%s" % detail)
+        return proc
+    except BaseException as exc:
+        if proc is not None:
+            try:
+                kill_process_group(proc)
+            except Fault:
+                if not isinstance(exc, (CancelledBySignal, KeyboardInterrupt, SystemExit)):
+                    raise
+            finally:
+                for stream in (proc.stdin, proc.stdout, proc.stderr):
+                    try:
+                        if stream is not None:
+                            stream.close()
+                    except OSError:
+                        pass
+        raise
+    finally:
+        for fd in (in_r, in_w, out_r, out_w, err_r, err_w, ep_r, ep_w):
+            _close_fd_quiet(fd)
 
 
 def git(gitdir, *args, ok=(0,), data=b"", capture_err=False):
     """git 的标准错误统一经管道流式转发，避免断管时普通警告触发 SIGPIPE 改变退出码；单次调用设超时、限响应长度并在回收组长前清理进程组。"""
     argv, limited = git_argv(gitdir, *args, ok=ok)
     deadline = time.monotonic() + GIT_TIMEOUT_SEC
-    proc = spawn_process(argv)
+    try:
+        proc = spawn_process(argv, deadline=deadline)
+    except subprocess.TimeoutExpired:
+        raise Fault("GIT", args[0], "git 启动超时")
     try:
         out, err = _communicate_unreaped(proc, data, deadline, capture_err=capture_err)
         wait_and_cleanup_group(proc, deadline)
@@ -1178,10 +1396,13 @@ class CatFileStream:
         self.buf, self.sel, self.in_fd, self.out_fd, self.err_fd = bytearray(), None, None, None, None
         self.in_nonblock = False
 
-    def _start(self):
+    def _start(self, deadline=None):
         if self.proc is None:
             argv, _ = git_argv(self.repo, b"cat-file", self.mode)
-            proc = spawn_process(argv)
+            try:
+                proc = spawn_process(argv, deadline=deadline if deadline is not None else time.monotonic() + GIT_TIMEOUT_SEC)
+            except subprocess.TimeoutExpired:
+                raise Fault("GIT", b"cat-file", "cat-file 启动超时")
             try:
                 in_fd, out_fd, err_fd = proc.stdin.fileno(), proc.stdout.fileno(), proc.stderr.fileno()
                 in_nonblock = False
@@ -1276,7 +1497,7 @@ class CatFileStream:
         oids, found = sorted(set(oids)), {}
         if not oids:
             return found
-        proc = self._start()
+        proc = self._start(time.monotonic() + GIT_TIMEOUT_SEC)
         try:
             for oid in oids:
                 deadline = time.monotonic() + GIT_TIMEOUT_SEC
@@ -1801,38 +2022,47 @@ def emit(fd, kind, code, obj, msg, *, idle_timeout=None, leading_lf=False):
         return e
 
 
+def _terminate_cancelled(cancelled_sig):
+    try:
+        signal.signal(cancelled_sig, signal.SIG_DFL)
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, {cancelled_sig})
+    except (AttributeError, OSError, ValueError):
+        pass
+    try:
+        os.kill(os.getpid(), cancelled_sig)
+    except OSError:
+        pass
+    # 若解除屏蔽或重新发信号失败导致进程未按原信号终止，按故障退 2，绝不隐式返回 None 退 0。
+    emit(ERR_FD, b"FAULT", "GIT", b"cancel", "取消信号无法按原信号终止，按故障中止",
+         idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)
+    return 2
+
+
 def main(argv):
-    global OUT_FD, ERR_FD, STDERR_NEEDS_LF
-    OUT_FD, ERR_FD, STDERR_NEEDS_LF = open_std_fd(1), open_std_fd(2), False
-    old_handlers = {}
-    orig_cancel_mask = None
-    reds, fault, head, role, cancelled_sig = set(), None, b"", None, None
+    global OUT_FD, ERR_FD, STDERR_NEEDS_LF, _IN_CANCEL_CLEANUP
+    OUT_FD, ERR_FD, STDERR_NEEDS_LF, _IN_CANCEL_CLEANUP = open_std_fd(1), open_std_fd(2), False, False
+    reds, fault, head, role = set(), None, b"", None
     try:
         try:
             chld = getattr(signal, "SIGCHLD", None)
             if chld is not None:
                 try:
-                    prev_chld = signal.getsignal(chld)
-                    if prev_chld == signal.SIG_IGN:
-                        old_handlers[chld] = prev_chld
+                    if signal.getsignal(chld) == signal.SIG_IGN:
                         signal.signal(chld, signal.SIG_DFL)
                 except (OSError, ValueError):
-                    old_handlers.pop(chld, None)
+                    pass
             for sig in CANCEL_SIGNALS:
                 try:
-                    prev = signal.getsignal(sig)
-                    if prev is None:
-                        raise Fault("GIT", b"cancel", "检测到无法恢复的外部取消信号处理器，拒绝启动 Git 子进程")
-                    old_handlers[sig] = prev
                     signal.signal(sig, _raise_cancel)
+                    if hasattr(signal, "siginterrupt"):
+                        signal.siginterrupt(sig, True)
                 except (OSError, ValueError) as e:
-                    old_handlers.pop(sig, None)
                     raise Fault("GIT", b"cancel", "无法注册取消信号处理器（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))
             if CANCEL_SIGNALS:
                 if not hasattr(signal, "pthread_sigmask"):
                     raise Fault("GIT", b"cancel", "运行环境缺少 pthread_sigmask，无法确保取消信号可送达，拒绝启动 Git 子进程")
                 try:
-                    orig_cancel_mask = signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)
+                    signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)
                 except OSError as e:
                     raise Fault("GIT", b"cancel", "无法解除取消信号屏蔽（%s），拒绝启动 Git 子进程" % (e.strerror or e))
             args = [os.fsencode(a) for a in argv[1:]]
@@ -1840,70 +2070,69 @@ def main(argv):
             if len(args) != 4 or any(not a or a.startswith(b"-") for a in args[:3]) or args[3].startswith(b"-"):
                 raise Fault("USAGE", b"-", "用法：[%s] <仓库> <基线> <被审> <分支名>" % FLAG.decode())
             head, role = check(*args, approved, lambda code, obj, msg: reds.add((code, obj, msg)))
-            cleanup_active_procs()
         except Fault as f:
             fault = f.args
         except Exception as e:  # 意外一律归入无法判定，不落成 1
             fault = ("INTERNAL", b"-", type(e).__name__)
-    except CancelledBySignal as c:
-        cancelled_sig = c.signum
-    finally:
-        cleanup_mask = None
+        # 独立 CLI 进程在最终清理与结果写出全过程保持取消信号可送达（不恢复调用方 SIG_IGN 或阻塞掩码），
+        # 先在屏蔽期内完成活跃子进程清理并核验待决取消，再解除屏蔽写出判定，杜绝清理期或输出背压期间吞掉取消信号并报绿。
+        cleanup_fault = None
         if CANCEL_SIGNALS:
             try:
-                cleanup_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
-            except (AttributeError, OSError):
-                cleanup_mask = None
-        cleanup_fault = None
+                signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
+            except (AttributeError, OSError) as e:
+                cleanup_fault = Fault("GIT", b"sigmask", "清理前屏蔽取消信号失败（%s）" % (getattr(e, "strerror", None) or e))
         try:
-            try:
-                cleanup_active_procs()
-            except Fault as f:
+            cleanup_active_procs()
+        except Fault as f:
+            if cleanup_fault is None:
                 cleanup_fault = f
-            for sig, prev in old_handlers.items():
+        if CANCEL_SIGNALS:
+            if not hasattr(signal, "sigpending"):
+                if cleanup_fault is None:
+                    cleanup_fault = Fault("GIT", b"cancel", "运行环境缺少 sigpending，无法核验清理期取消信号")
+            else:
                 try:
-                    signal.signal(sig, prev)
-                except (OSError, ValueError, TypeError) as e:
+                    pending = signal.sigpending() & set(CANCEL_SIGNALS)
+                except OSError as e:
                     if cleanup_fault is None:
-                        cleanup_fault = Fault("GIT", b"cancel", "恢复信号处理器失败（%s）" % (getattr(e, "strerror", None) or e))
-        finally:
-            restore_mask = orig_cancel_mask if orig_cancel_mask is not None else cleanup_mask
-            if cancelled_sig is not None:
-                try:
-                    signal.signal(cancelled_sig, signal.SIG_DFL)
-                    signal.pthread_sigmask(signal.SIG_UNBLOCK, {cancelled_sig})
-                except (AttributeError, OSError, ValueError):
-                    pass
-                try:
-                    os.kill(os.getpid(), cancelled_sig)
-                except OSError:
-                    pass
-            elif restore_mask is not None:
-                try:
-                    signal.pthread_sigmask(signal.SIG_SETMASK, restore_mask)
-                except (AttributeError, OSError) as e:
-                    if cleanup_fault is None:
-                        cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(e, "strerror", None) or e))
-        if cancelled_sig is not None:
-            # 若解除屏蔽或重新发信号失败导致进程未按原信号终止，按故障退 2，绝不隐式返回 None 退 0。
-            emit(ERR_FD, b"FAULT", "GIT", b"cancel", "取消信号无法按原信号终止，按故障中止",
-                 idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)
-            return 2
+                        cleanup_fault = Fault("GIT", b"cancel", "核验清理期取消信号失败（%s）" % (e.strerror or e))
+                else:
+                    for sig in CANCEL_SIGNALS:
+                        if sig in pending:
+                            raise CancelledBySignal(sig)
+            try:
+                signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)
+            except (AttributeError, OSError) as e:
+                if cleanup_fault is None:
+                    cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号可送达状态失败（%s）" % (getattr(e, "strerror", None) or e))
         if cleanup_fault is not None and fault is None:
             fault = cleanup_fault.args
-    for code, obj, msg in sorted(reds):
-        if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:
-            break
-    if fault is None and not reds:
-        err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),
-                   idle_timeout=STDOUT_WRITE_TIMEOUT_SEC)
-        if err is None:
-            return 0
-        fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
-    if fault:
-        emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)
-        return 2
-    return 1
+        for code, obj, msg in sorted(reds):
+            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:
+                break
+        if fault is None and not reds:
+            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),
+                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC)
+            if err is None:
+                return 0
+            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
+        if fault:
+            emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)
+            return 2
+        return 1
+    except CancelledBySignal as c:
+        _IN_CANCEL_CLEANUP = True
+        if CANCEL_SIGNALS:
+            try:
+                signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
+            except (AttributeError, OSError):
+                pass
+        try:
+            cleanup_active_procs()
+        except Fault:
+            pass
+        return _terminate_cancelled(c.signum)
 
 
 if __name__ == "__main__":
