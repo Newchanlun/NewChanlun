@@ -2619,10 +2619,10 @@ index 0000000000000000000000000000000000000000..6a3f821bfa27db527517bdd453043ede
 +}
 diff --git a/internal/api/middleware/seal_hook_enabled_test.go b/internal/api/middleware/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..71013f42c6ea25586403bfac41b8601a2382804c
+index 0000000000000000000000000000000000000000..b1f8cd87b6471dd9b2fbb1fc211acf120c731d6c
 --- /dev/null
 +++ b/internal/api/middleware/seal_hook_enabled_test.go
-@@ -0,0 +1,298 @@
+@@ -0,0 +1,310 @@
 +//go:build preflight_test_roots
 +
 +package middleware
@@ -2746,6 +2746,18 @@ index 0000000000000000000000000000000000000000..71013f42c6ea25586403bfac41b8601a
 +		t.Fatal(err)
 +	}
 +	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++
++	// Initialize .staging + .staging-key as in production before seeding 141 review dirs.
++	const initLaunch = "review-e2609900-2222-4333-8444-555555550000"
++	if resInit, initErr := preflightreceipt.ReserveReview(root, initLaunch); initErr != nil {
++		t.Fatalf("bootstrap staging key: %v", initErr)
++	} else {
++		resInit.Release()
++	}
++	preflightreceipt.ResetReviewStateForTest(root)
++	if err := os.RemoveAll(filepath.Join(root, initLaunch)); err != nil {
++		t.Fatalf("cleanup bootstrap launch: %v", err)
++	}
 +
 +	// Populate 141 fresh review dirs (within 64 slots of cap=144 -> triggers proactive bucket scan).
 +	for i := 0; i < 141; i++ {
@@ -2922,10 +2934,10 @@ index 0000000000000000000000000000000000000000..71013f42c6ea25586403bfac41b8601a
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4acfae711ae9d4e7de1d5392e17baa53c6e0b909 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..f7d87b9b9a3b3c79c40e2a4401316005f3e64911 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,3332 @@
+@@ -0,0 +1,3411 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -6258,8 +6270,87 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4acfae711ae9d4e7de1d5392e17baa53
 +		t.Fatalf("POST /v1/responses/compact with single-use token + legacy preflight Session-Id returned 401 (body=%s)", rec.Body.String())
 +	}
 +}
++
++type countingInvalidAccessProvider struct {
++	calls atomic.Int32
++}
++
++func (p *countingInvalidAccessProvider) Identifier() string { return "counting-invalid-test" }
++
++func (p *countingInvalidAccessProvider) Authenticate(_ context.Context, _ *http.Request) (*sdkaccess.Result, *sdkaccess.AuthError) {
++	p.calls.Add(1)
++	return nil, sdkaccess.NewInvalidCredentialError()
++}
++
++// TestPreflightReceiptInvalidCredentialSingleAuthCall verifies Astra R247 P2 #2:
++// an invalid credential on a disallowed protected route carrying review/preflight headers
++// MUST invoke AccessManager.Authenticate AT MOST ONCE per HTTP request across the outer
++// HTTP wrapper, the global Gin guard, and the route's AuthMiddleware, while preserving
++// each route's original 401 response format (standard vs Realtime JSON).
++func TestPreflightReceiptInvalidCredentialSingleAuthCall(t *testing.T) {
++	root := filepath.Join(t.TempDir(), "receipts-single-auth")
++	if err := os.Mkdir(root, 0o700); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++	gin.SetMode(gin.TestMode)
++
++	cfg := &proxyconfig.Config{Port: 0}
++	authManager := auth.NewManager(nil, nil, nil)
++	provider := &countingInvalidAccessProvider{}
++	accMgr := sdkaccess.NewManager()
++	srv := NewServer(cfg, authManager, accMgr, filepath.Join(t.TempDir(), "config.yaml"))
++	accMgr.SetProviders([]sdkaccess.Provider{provider})
++
++	cases := []struct {
++		name         string
++		method       string
++		target       string
++		body         string
++		reviewHeader string
++		sessionID    string
++		wantRealtime bool
++	}{
++		{"models-review", http.MethodGet, "/v1/models", "", "review-e2830001-2222-4333-8444-555555550001", "", false},
++		{"models-preflight", http.MethodGet, "/v1/models", "", "", "preflight-e2830001-2222-4333-8444-555555550002", false},
++		{"compact-review", http.MethodPost, "/v1/responses/compact", `{"model":"gpt-6.2-sol","input":[]}`, "review-e2830001-2222-4333-8444-555555550003", "", false},
++		{"realtime-review", http.MethodPost, "/v1/realtime", `{}`, "review-e2830001-2222-4333-8444-555555550004", "", true},
++	}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			provider.calls.Store(0)
++			var body io.Reader
++			if tc.body != "" {
++				body = strings.NewReader(tc.body)
++			}
++			req := httptest.NewRequest(tc.method, tc.target, body)
++			if tc.body != "" {
++				req.Header.Set("Content-Type", "application/json")
++			}
++			req.Header.Set("Authorization", "Bearer bogus-invalid-key")
++			if tc.reviewHeader != "" {
++				req.Header.Set(preflightreceipt.ReviewHeader, tc.reviewHeader)
++			}
++			if tc.sessionID != "" {
++				req.Header.Set("Session-Id", tc.sessionID)
++			}
++			rec := httptest.NewRecorder()
++			srv.Handler().ServeHTTP(rec, req)
++
++			if rec.Code != http.StatusUnauthorized {
++				t.Fatalf("%s status = %d (body=%s), want 401", tc.name, rec.Code, rec.Body.String())
++			}
++			if got := provider.calls.Load(); got != 1 {
++				t.Fatalf("%s Authenticate calls = %d, want 1 (body=%s)", tc.name, got, rec.Body.String())
++			}
++			if tc.wantRealtime && !strings.Contains(rec.Body.String(), `"type":"authentication_error"`) {
++				t.Fatalf("%s lost Realtime JSON error format: body=%s", tc.name, rec.Body.String())
++			}
++		})
++	}
++}
 diff --git a/internal/api/server.go b/internal/api/server.go
-index 099b5dda52fed52946192f08d28c87f04e61b5b6..05a0a4ad5ebeca6c67aafa77e375dc3b771c8c73 100644
+index 099b5dda52fed52946192f08d28c87f04e61b5b6..db3c44ae28ffcc637bd6d924d4a92a42057334c1 100644
 --- a/internal/api/server.go
 +++ b/internal/api/server.go
 @@ -31,6 +31,7 @@ import (
@@ -6338,7 +6429,7 @@ index 099b5dda52fed52946192f08d28c87f04e61b5b6..05a0a4ad5ebeca6c67aafa77e375dc3b
  	}
  
  	return s
-@@ -292,6 +304,32 @@ func (s *Server) Handler() http.Handler {
+@@ -292,6 +304,56 @@ func (s *Server) Handler() http.Handler {
  	return s.server.Handler
  }
  
@@ -6353,25 +6444,49 @@ index 099b5dda52fed52946192f08d28c87f04e61b5b6..05a0a4ad5ebeca6c67aafa77e375dc3b
 +	return s != nil && s.accessManager != nil && len(s.accessManager.Providers()) > 0
 +}
 +
-+func (s *Server) authenticateForPreflightReceipt(r *http.Request) (string, bool) {
-+	if !s.hasActiveReceiptAuth() || r == nil {
-+		return "", false
++type cachedPreflightAuthKey struct{}
++
++type cachedPreflightAuth struct {
++	manager *sdkaccess.Manager
++	result  *sdkaccess.Result
++	err     *sdkaccess.AuthError
++}
++
++func authenticateWithRequestCache(r *http.Request, manager *sdkaccess.Manager) (*http.Request, *sdkaccess.Result, *sdkaccess.AuthError) {
++	if r == nil || manager == nil {
++		return r, nil, nil
 +	}
-+	res, authErr := s.accessManager.Authenticate(r.Context(), r)
++	if cached, ok := r.Context().Value(cachedPreflightAuthKey{}).(*cachedPreflightAuth); ok && cached != nil && cached.manager == manager {
++		return r, cached.result, cached.err
++	}
++	res, err := manager.Authenticate(r.Context(), r)
++	ctx := context.WithValue(r.Context(), cachedPreflightAuthKey{}, &cachedPreflightAuth{
++		manager: manager,
++		result:  res,
++		err:     err,
++	})
++	return r.WithContext(ctx), res, err
++}
++
++func (s *Server) authenticateForPreflightReceiptCached(r *http.Request) (*http.Request, string, bool) {
++	if !s.hasActiveReceiptAuth() || r == nil {
++		return r, "", false
++	}
++	r, res, authErr := authenticateWithRequestCache(r, s.accessManager)
 +	if authErr != nil || res == nil {
-+		return "", false
++		return r, "", false
 +	}
 +	owner := preflightreceipt.PrincipalOwnerHash(res.Provider, res.Principal)
 +	if owner == "" {
-+		return "", false
++		return r, "", false
 +	}
-+	return owner, true
++	return r, owner, true
 +}
 +
  // Start begins listening for and serving HTTP or HTTPS requests.
  // It's a blocking call and will only return on an unrecoverable error.
  //
-@@ -301,6 +339,14 @@ func (s *Server) Start() error {
+@@ -301,6 +363,14 @@ func (s *Server) Start() error {
  	if s == nil || s.server == nil {
  		return fmt.Errorf("failed to start HTTP server: server not initialized")
  	}
@@ -6387,7 +6502,7 @@ index 099b5dda52fed52946192f08d28c87f04e61b5b6..05a0a4ad5ebeca6c67aafa77e375dc3b
  	addr := s.server.Addr
  	listener, errListen := net.Listen("tcp", addr)
 diff --git a/internal/api/server_middleware.go b/internal/api/server_middleware.go
-index 945003859f4a01f3c529c1e451ddf9c5924d32da..aa9423adb7994f2b6fe360b852c153ef7775211e 100644
+index 945003859f4a01f3c529c1e451ddf9c5924d32da..0b6464b436af2dea2c8f2a0432c2717f598787d0 100644
 --- a/internal/api/server_middleware.go
 +++ b/internal/api/server_middleware.go
 @@ -20,6 +20,7 @@ import (
@@ -6398,7 +6513,7 @@ index 945003859f4a01f3c529c1e451ddf9c5924d32da..aa9423adb7994f2b6fe360b852c153ef
  	log "github.com/sirupsen/logrus"
  )
  
-@@ -485,6 +486,161 @@ func AuthMiddleware(manager *sdkaccess.Manager) gin.HandlerFunc {
+@@ -485,6 +486,162 @@ func AuthMiddleware(manager *sdkaccess.Manager) gin.HandlerFunc {
  	return accessAuthMiddleware(manager, false)
  }
  
@@ -6483,7 +6598,8 @@ index 945003859f4a01f3c529c1e451ddf9c5924d32da..aa9423adb7994f2b6fe360b852c153ef
 +			c.Next()
 +			return
 +		}
-+		owner, authOK := s.authenticateForPreflightReceipt(c.Request)
++		req, owner, authOK := s.authenticateForPreflightReceiptCached(c.Request)
++		c.Request = req
 +		if !authOK {
 +			c.Next()
 +			return
@@ -6538,7 +6654,7 @@ index 945003859f4a01f3c529c1e451ddf9c5924d32da..aa9423adb7994f2b6fe360b852c153ef
 +			next.ServeHTTP(w, r)
 +			return
 +		}
-+		owner, authOK := s.authenticateForPreflightReceipt(r)
++		r, owner, authOK := s.authenticateForPreflightReceiptCached(r)
 +		if !authOK {
 +			if writeDefaultGeneralOptions(w, r) {
 +				return
@@ -6560,8 +6676,13 @@ index 945003859f4a01f3c529c1e451ddf9c5924d32da..aa9423adb7994f2b6fe360b852c153ef
  func realtimeStandardAuthMiddleware(manager *sdkaccess.Manager) gin.HandlerFunc {
  	return accessAuthMiddleware(manager, true)
  }
-@@ -513,6 +669,10 @@ func accessAuthMiddleware(manager *sdkaccess.Manager, realtimeError bool) gin.Ha
- 		result, err := manager.Authenticate(c.Request.Context(), c.Request)
+@@ -510,9 +667,14 @@ func accessAuthMiddleware(manager *sdkaccess.Manager, realtimeError bool) gin.Ha
+ 			return
+ 		}
+ 
+-		result, err := manager.Authenticate(c.Request.Context(), c.Request)
++		req, result, err := authenticateWithRequestCache(c.Request, manager)
++		c.Request = req
  		if err == nil {
  			if result != nil {
 +				owner := preflightreceipt.PrincipalOwnerHash(result.Provider, result.Principal)
@@ -6571,7 +6692,7 @@ index 945003859f4a01f3c529c1e451ddf9c5924d32da..aa9423adb7994f2b6fe360b852c153ef
  				c.Set("userApiKey", result.Principal)
  				c.Set("accessProvider", result.Provider)
  				if len(result.Metadata) > 0 {
-@@ -521,6 +681,9 @@ func accessAuthMiddleware(manager *sdkaccess.Manager, realtimeError bool) gin.Ha
+@@ -521,6 +683,9 @@ func accessAuthMiddleware(manager *sdkaccess.Manager, realtimeError bool) gin.Ha
  				reqCtx := coreusage.WithAPIKey(c.Request.Context(), result.Principal)
  				reqCtx = coreusage.WithAccessProvider(reqCtx, result.Provider)
  				reqCtx = coreusage.WithIsNativeKey(reqCtx, coreusage.IsNativeAccessProvider(result.Provider))
@@ -6581,7 +6702,7 @@ index 945003859f4a01f3c529c1e451ddf9c5924d32da..aa9423adb7994f2b6fe360b852c153ef
  				c.Request = c.Request.WithContext(reqCtx)
  			}
  			middleware.CaptureAuthenticatedRequestBody(c)
-@@ -584,6 +747,7 @@ func realtimeAuthMiddleware(manager *sdkaccess.Manager, handler *codexlive.Handl
+@@ -584,6 +749,7 @@ func realtimeAuthMiddleware(manager *sdkaccess.Manager, handler *codexlive.Handl
  		if provider == "" {
  			provider = "realtime-client-secret"
  		}
@@ -6590,7 +6711,7 @@ index 945003859f4a01f3c529c1e451ddf9c5924d32da..aa9423adb7994f2b6fe360b852c153ef
  		c.Set("accessProvider", provider)
  		reqCtx := coreusage.WithAPIKey(c.Request.Context(), principal)
 diff --git a/internal/api/server_routes.go b/internal/api/server_routes.go
-index e2b039a85631bff4fbd2c54a4dacc7b3ce3f5ab8..16b349183292530054c8b54874647576f1e8e964 100644
+index e2b039a85631bff4fbd2c54a4dacc7b3ce3f5ab8..ecbebf3b312a9b77b4bea07e75ebc01b83bff850 100644
 --- a/internal/api/server_routes.go
 +++ b/internal/api/server_routes.go
 @@ -33,6 +33,7 @@ import (
@@ -6705,7 +6826,7 @@ index e2b039a85631bff4fbd2c54a4dacc7b3ce3f5ab8..16b349183292530054c8b54874647576
  			middleware.CaptureAuthenticatedRequestBody(c)
  			if c.IsAborted() {
  				return
-@@ -598,14 +618,58 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
+@@ -598,14 +618,60 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
  			c.Next()
  			return
  		}
@@ -6747,7 +6868,9 @@ index e2b039a85631bff4fbd2c54a4dacc7b3ce3f5ab8..16b349183292530054c8b54874647576
 +			unauthWSGuard(c)
 +			return
 +		}
-+		if owner, ok := s.authenticateForPreflightReceipt(c.Request); ok {
++		req, owner, ok := s.authenticateForPreflightReceiptCached(c.Request)
++		c.Request = req
++		if ok {
 +			c.Set(preflightRequestAuthenticatedKey, true)
 +			c.Request = c.Request.WithContext(preflightreceipt.WithRequestOwner(c.Request.Context(), owner))
 +			preflightMW(c)
@@ -15557,10 +15680,10 @@ index 0000000000000000000000000000000000000000..fe3799c195f558e0f338f55355a13538
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4212470f38e0a8a54f4a1d0ab7b62467c1e6e8e1 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..23502c0a7b25736abb0f3b5ea66b7f5364cde5ee 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,27303 @@
+@@ -0,0 +1,27371 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -16499,12 +16622,14 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4212470f38e0a8a54f4a1d0ab7b62467
 +	countMeta         rootDirStatMeta
 +	entryCount        int
 +	gen               uint64
-+	stagingKeySeen    bool
-+	stagingKeySynced  bool
-+	stagingKeyRootDev uint64
-+	stagingKeyRootIno uint64
-+	stagingKeyDev     uint64
-+	stagingKeyIno     uint64
++	stagingKeySeen          bool
++	stagingKeySynced        bool
++	stagingKeyRootDev       uint64
++	stagingKeyRootIno       uint64
++	stagingKeyDev           uint64
++	stagingKeyIno           uint64
++	validatedNoOwnerTagRoot bool
++	validatedNoOwnerTagMeta rootDirStatMeta
 +	refs              int
 +	touched           atomic.Int64
 +}
@@ -34839,6 +34964,12 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4212470f38e0a8a54f4a1d0ab7b62467
 +			return fmt.Errorf("existing receipt root %q has non-empty non-0700 .staging; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
 +		}
 +	} else if hasStaging && !hasStagingKey {
++		// Sol R247 P1 + Astra R247 P1: When .staging-key is absent, distinguish first-ever
++		// initialization from key loss. Only an empty .staging or a .staging containing solely
++		// a single recoverable staging-key.tmp is valid without .staging-key; any other entry
++		// (including signed stage-dir-*/stage-seal-*/pending-*/reclaim-* entries left by a lost
++		// key) MUST fail fast at startup and preserve .staging untouched so the original key
++		// can be restored.
 +		rh, rhErr := openPinnedRootHandle()
 +		if rhErr != nil {
 +			return rhErr
@@ -34850,38 +34981,26 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4212470f38e0a8a54f4a1d0ab7b62467
 +			}
 +			return fmt.Errorf("existing receipt root %q cannot open writable .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
 +		}
-+		hasRecoverableKeyTmp := false
-+		_, lerr := stRoot.Lstat(stagingKeyTempName)
-+		if lerr == nil {
++		stDF, derr := stRoot.Open(".")
++		if derr != nil {
++			_ = stRoot.Close()
++			return fmt.Errorf("existing receipt root %q cannot enumerate .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		}
++		stNames, rerr := stDF.Readdirnames(2)
++		_ = stDF.Close()
++		if rerr != nil && !errors.Is(rerr, io.EOF) {
++			_ = stRoot.Close()
++			return fmt.Errorf("existing receipt root %q cannot enumerate .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		}
++		if len(stNames) > 1 || (len(stNames) == 1 && stNames[0] != stagingKeyTempName) {
++			_ = stRoot.Close()
++			return fmt.Errorf("existing receipt root %q has non-empty .staging while .staging-key is absent; restore .staging-key or migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		}
++		if len(stNames) == 1 {
 +			raw, _, _, _, okTmp := readPrivateRegularFileInSubdirAllowEmpty(stRoot, stagingKeyTempName, 1024)
 +			if !okTmp || !isRecoverableStagingKeyTemp(raw) {
 +				_ = stRoot.Close()
 +				return fmt.Errorf("existing receipt root %q has unrecoverable .staging/%s while .staging-key is absent; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, stagingKeyTempName, ErrUnavailable)
-+			}
-+			hasRecoverableKeyTmp = true
-+		} else if !errors.Is(lerr, os.ErrNotExist) {
-+			_ = stRoot.Close()
-+			return fmt.Errorf("existing receipt root %q cannot inspect .staging/%s; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, stagingKeyTempName, ErrUnavailable)
-+		}
-+		if maxStagingEntries > 0 {
-+			stDF, derr := stRoot.Open(".")
-+			if derr != nil {
-+				_ = stRoot.Close()
-+				return fmt.Errorf("existing receipt root %q cannot enumerate .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
-+			}
-+			stNames, rerr := stDF.Readdirnames(maxStagingEntries + 2)
-+			_ = stDF.Close()
-+			if rerr != nil && !errors.Is(rerr, io.EOF) {
-+				_ = stRoot.Close()
-+				return fmt.Errorf("existing receipt root %q cannot enumerate .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
-+			}
-+			effectiveStCount := len(stNames)
-+			if hasRecoverableKeyTmp && effectiveStCount > 0 {
-+				effectiveStCount--
-+			}
-+			if effectiveStCount >= maxStagingEntries {
-+				_ = stRoot.Close()
-+				return fmt.Errorf("existing receipt root %q has saturated .staging (%d entries) while .staging-key is absent; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, effectiveStCount, ErrUnavailable)
 +			}
 +		}
 +		_ = stRoot.Close()
@@ -34934,6 +35053,18 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4212470f38e0a8a54f4a1d0ab7b62467
 +			}
 +		}
 +		_ = stRoot.Close()
++	}
++	if !hasStagingKey && !hasOwnerTaggedReview {
++		if rootFI, serr := df.Stat(); serr == nil {
++			if rootMeta := statFileInfoRootMeta(rootFI); rootMeta.valid && rootMeta.dev == expectDev && rootMeta.ino == expectIno {
++				qSt, relQ := acquireStagingQuotaState(cleanRoot)
++				qSt.mu.Lock()
++				qSt.validatedNoOwnerTagRoot = true
++				qSt.validatedNoOwnerTagMeta = rootMeta
++				qSt.mu.Unlock()
++				relQ()
++			}
++		}
 +	}
 +	return nil
 +}
@@ -35378,7 +35509,29 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4212470f38e0a8a54f4a1d0ab7b62467
 +	return ensureStagingKeyLockedWithOptions(rootHandle, stagingRoot, root, inspectBudget, nil)
 +}
 +
-+func rootHasExistingOwnerTaggedReviewDir(rootHandle *os.Root) (bool, error) {
++func stagingDirHasOnlyEmptyOrKeyTemp(stagingRoot *os.Root) (bool, error) {
++	if stagingRoot == nil {
++		return false, ErrUnavailable
++	}
++	stDF, derr := stagingRoot.Open(".")
++	if derr != nil {
++		return false, ErrUnavailable
++	}
++	stNames, rerr := stDF.Readdirnames(2)
++	_ = stDF.Close()
++	if rerr != nil && !errors.Is(rerr, io.EOF) {
++		return false, ErrUnavailable
++	}
++	if len(stNames) == 0 {
++		return true, nil
++	}
++	if len(stNames) == 1 && stNames[0] == stagingKeyTempName {
++		return true, nil
++	}
++	return false, nil
++}
++
++func rootHasExistingOwnerTaggedReviewDir(rootHandle *os.Root, inspectBudget *int) (bool, error) {
 +	if rootHandle == nil {
 +		return false, ErrUnavailable
 +	}
@@ -35387,15 +35540,33 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4212470f38e0a8a54f4a1d0ab7b62467
 +		return false, ErrUnavailable
 +	}
 +	defer dirFD.Close()
++	scanCap := effectiveRootDirScanLimit()
++	if minCap := maxReviewDiskEntries + maxPreflightDiskEntries + 64; scanCap < minCap {
++		scanCap = minCap
++	}
++	if scanCap < 1024 {
++		scanCap = 1024
++	}
++	totalEntries := 0
 +	for {
-+		entries, rerr := dirFD.ReadDir(1024)
++		entries, rerr := dirFD.ReadDir(256)
 +		for _, de := range entries {
++			totalEntries++
++			if totalEntries > scanCap {
++				return false, ErrUnavailable
++			}
 +			name := de.Name()
 +			if !ValidReviewLaunch(name) {
 +				continue
 +			}
 +			if !de.IsDir() {
 +				continue
++			}
++			if inspectBudget != nil {
++				if *inspectBudget <= 0 {
++					return false, ErrUnavailable
++				}
++				*inspectBudget--
 +			}
 +			subRoot, oerr := rootHandle.OpenRoot(name)
 +			if oerr != nil {
@@ -35499,12 +35670,13 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4212470f38e0a8a54f4a1d0ab7b62467
 +	} else if !errors.Is(err, os.ErrNotExist) {
 +		return err
 +	}
-+	// Astra R246 P1: Distinguish first-ever initialization of a fresh root from runtime loss of
-+	// an existing .staging-key. Regenerating a fresh random key on a root that already had a key
-+	// (observed in-process OR evidenced by existing owner_tag review dirs on disk) would turn
-+	// original owners' repeat seals into permanent 403s and orphan signed .staging entries.
-+	// Fail closed with ErrUnavailable (503) and leave the directory untouched so the original
-+	// .staging-key can be restored.
++	// Astra R246 P1 + Sol/Astra R247 P1 + Astra R247 P2 #1: Distinguish first-ever initialization
++	// of a fresh root from runtime or cold-restart loss of an existing .staging-key. Regenerating
++	// a fresh random key on a root that already had a key (observed in-process, evidenced by any
++	// non-empty .staging beyond a single recoverable staging-key.tmp, OR evidenced by existing
++	// owner_tag review dirs on disk) would turn original owners' repeat seals into permanent 403s
++	// and strand signed .staging entries permanently. Fail closed with ErrUnavailable (503) and
++	// leave the directory untouched so the original .staging-key can be restored.
 +	missingKeyRootMeta := statRootHandleMeta(rootHandle)
 +	if !missingKeyRootMeta.valid {
 +		return errPreWriteTransientInspect
@@ -35513,12 +35685,19 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4212470f38e0a8a54f4a1d0ab7b62467
 +	seenKeyBefore := qState.stagingKeySeen &&
 +		qState.stagingKeyRootDev == missingKeyRootMeta.dev &&
 +		qState.stagingKeyRootIno == missingKeyRootMeta.ino
++	startupVerifiedNoOwnerTag := qState.validatedNoOwnerTagRoot &&
++		qState.validatedNoOwnerTagMeta == missingKeyRootMeta
 +	qState.mu.Unlock()
 +	if seenKeyBefore {
 +		return ErrUnavailable
 +	}
-+	if hasOwnerTagged, scanErr := rootHasExistingOwnerTaggedReviewDir(rootHandle); scanErr != nil || hasOwnerTagged {
++	if stagingCleanForInit, stScanErr := stagingDirHasOnlyEmptyOrKeyTemp(stagingRoot); stScanErr != nil || !stagingCleanForInit {
 +		return ErrUnavailable
++	}
++	if !startupVerifiedNoOwnerTag {
++		if hasOwnerTagged, scanErr := rootHasExistingOwnerTaggedReviewDir(rootHandle, inspectBudget); scanErr != nil || hasOwnerTagged {
++			return ErrUnavailable
++		}
 +	}
 +	// Recover any single-slot interrupted staging-key.tmp left by a prior crash before .staging-key
 +	// was atomically published. Foreign or corrupted content fails closed and is preserved untouched.
@@ -37947,10 +38126,22 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4212470f38e0a8a54f4a1d0ab7b62467
 +			}
 +			*inspectBudget--
 +		}
++		beforeMkMeta := statRootHandleMeta(rootHandle)
 +		mkErr := syncRootIndexControlMutation(rootHandle, func() error {
 +			return rootHandle.Mkdir(".staging", 0700)
 +		})
 +		createdStaging := mkErr == nil
++		if createdStaging && beforeMkMeta.valid {
++			if afterMkMeta := statRootHandleMeta(rootHandle); afterMkMeta.valid {
++				qSt, relQ := acquireStagingQuotaState(root)
++				qSt.mu.Lock()
++				if qSt.validatedNoOwnerTagRoot && qSt.validatedNoOwnerTagMeta == beforeMkMeta {
++					qSt.validatedNoOwnerTagMeta = afterMkMeta
++				}
++				qSt.mu.Unlock()
++				relQ()
++			}
++		}
 +		if mkErr != nil && !os.IsExist(mkErr) {
 +			return nil, false, ErrUnavailable
 +		}
@@ -42865,10 +43056,10 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4212470f38e0a8a54f4a1d0ab7b62467
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..b892d82eb39b44c2db8de2c19e06e0e6bd0eff29 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..7b219f3cb85eb4a553e0f3dc5d07ab4149770db4 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35811 @@
+@@ -0,0 +1,35877 @@
 +package preflightreceipt
 +
 +import (
@@ -52628,6 +52819,11 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..b892d82eb39b44c2db8de2c19e06e0e6
 +		t.Fatal(err)
 +	}
 +	defer lease.Close()
++	if stInit, serr := ensureStagingDir(lease.dir, root); serr != nil {
++		t.Fatal(serr)
++	} else {
++		_ = stInit.Close()
++	}
 +	var rootDev, rootIno uint64
 +	if rf, rerr := lease.dir.Open("."); rerr == nil {
 +		if rfi, serr := rf.Stat(); serr == nil {
@@ -71146,6 +71342,17 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..b892d82eb39b44c2db8de2c19e06e0e6
 +		if err := ensurePrivateRoot(reclaimRoot); err != nil {
 +			t.Fatal(err)
 +		}
++		if leaseInit, lerr := acquirePrivateRootLease(reclaimRoot); lerr != nil {
++			t.Fatal(lerr)
++		} else {
++			if stInit, serr := ensureStagingDir(leaseInit.dir, reclaimRoot); serr != nil {
++				leaseInit.Close()
++				t.Fatal(serr)
++			} else {
++				_ = stInit.Close()
++			}
++			leaseInit.Close()
++		}
 +		ancient := time.Now().Add(-2 * reviewDiskRetention)
 +		names := make([]string, 0, 141)
 +		for i := 0; i < 141; i++ {
@@ -71397,6 +71604,17 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..b892d82eb39b44c2db8de2c19e06e0e6
 +		capRoot := filepath.Join(t.TempDir(), "receipts-r226-proactive-and-bounded")
 +		if err := ensurePrivateRoot(capRoot); err != nil {
 +			t.Fatal(err)
++		}
++		if leaseInit, lerr := acquirePrivateRootLease(capRoot); lerr != nil {
++			t.Fatal(lerr)
++		} else {
++			if stInit, serr := ensureStagingDir(leaseInit.dir, capRoot); serr != nil {
++				leaseInit.Close()
++				t.Fatal(serr)
++			} else {
++				_ = stInit.Close()
++			}
++			leaseInit.Close()
 +		}
 +		ancient := time.Now().Add(-2 * reviewDiskRetention)
 +		var expiredName string
@@ -73294,6 +73512,17 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..b892d82eb39b44c2db8de2c19e06e0e6
 +		if err := ensurePrivateRoot(root); err != nil {
 +			t.Fatal(err)
 +		}
++		if leaseInit, lerr := acquirePrivateRootLease(root); lerr != nil {
++			t.Fatal(lerr)
++		} else {
++			if stInit, serr := ensureStagingDir(leaseInit.dir, root); serr != nil {
++				leaseInit.Close()
++				t.Fatal(serr)
++			} else {
++				_ = stInit.Close()
++			}
++			leaseInit.Close()
++		}
 +		for i := 0; i < 100; i++ {
 +			name := fmt.Sprintf("review-e2340004-2222-4333-8444-55555555%04d", i)
 +			if err := os.Mkdir(filepath.Join(root, name), 0700); err != nil {
@@ -73580,6 +73809,11 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..b892d82eb39b44c2db8de2c19e06e0e6
 +			reviewMu.Unlock()
 +		}()
 +
++		if stInit, serr := ensureStagingDir(lease.dir, root); serr != nil {
++			t.Fatal(serr)
++		} else {
++			_ = stInit.Close()
++		}
 +		for i := 0; i < maxReclaimInspectPerCall+1; i++ {
 +			name := fmt.Sprintf("review-e2350003-2222-4333-8444-55555555%04d", i)
 +			dir := filepath.Join(root, name)
@@ -74007,10 +74241,12 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..b892d82eb39b44c2db8de2c19e06e0e6
 +		}
 +	})
 +
-+	// 3. Astra R200 P2 #2: When .staging exists without .staging-key and .staging is already at
-+	//    maxStagingEntries (with no recoverable staging-key.tmp freeing a slot), ValidateConfiguredRoot
-+	//    MUST fail fast without deleting files; if 1 recoverable staging-key.tmp brings effective
-+	//    count below maxStagingEntries, ValidateConfiguredRoot MUST accept it.
++	// 3. Astra R200 P2 #2 + Sol/Astra R247 P1: When .staging exists without .staging-key,
++	//    ValidateConfiguredRoot MUST reject any non-empty .staging that contains entries other
++	//    than a single recoverable staging-key.tmp (even below maxStagingEntries, since lost
++	//    .staging-key must never be mistaken for first-time initialization) while preserving all
++	//    files untouched, and MUST accept a .staging containing solely a single recoverable
++	//    staging-key.tmp even at maxStagingEntries=1.
 +	t.Run("startup-rejects-saturated-staging-without-key", func(t *testing.T) {
 +		oldMaxStaging := maxStagingEntries
 +		maxStagingEntries = 4
@@ -74037,8 +74273,9 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..b892d82eb39b44c2db8de2c19e06e0e6
 +			t.Fatalf("ValidateConfiguredRoot modified saturated .staging: len=%d err=%v", len(ents), err)
 +		}
 +
-+		// (b) 3 foreign files + 1 recoverable staging-key.tmp (effective 3 < 4), no .staging-key -> ACCEPTED!
-+		rRec := filepath.Join(t.TempDir(), "receipts-r237-recoverable-slot")
++		// (b) Even below maxStagingEntries, any entry in .staging other than a single recoverable
++		//     staging-key.tmp while .staging-key is absent -> rejected & files preserved!
++		rRec := filepath.Join(t.TempDir(), "receipts-r237-nonempty-nokey")
 +		if err := ensurePrivateRoot(rRec); err != nil {
 +			t.Fatal(err)
 +		}
@@ -74046,7 +74283,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..b892d82eb39b44c2db8de2c19e06e0e6
 +		if err := os.Mkdir(stRec, 0700); err != nil {
 +			t.Fatal(err)
 +		}
-+		for i := 0; i < 3; i++ {
++		for i := 0; i < 2; i++ {
 +			if err := os.WriteFile(filepath.Join(stRec, fmt.Sprintf("orphan-%d", i)), []byte("x"), 0600); err != nil {
 +				t.Fatal(err)
 +			}
@@ -74054,8 +74291,28 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..b892d82eb39b44c2db8de2c19e06e0e6
 +		if err := os.WriteFile(filepath.Join(stRec, stagingKeyTempName), []byte(stagingKeyWirePrefix+"abcd"), 0600); err != nil {
 +			t.Fatal(err)
 +		}
-+		if err := ValidateConfiguredRoot(rRec); err != nil {
-+			t.Fatalf("ValidateConfiguredRoot(3 foreign + 1 recoverable staging-key.tmp) = %v, want nil", err)
++		if err := ValidateConfiguredRoot(rRec); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("ValidateConfiguredRoot(non-empty .staging alongside staging-key.tmp without .staging-key) = %v, want ErrUnavailable", err)
++		}
++		if ents, err := os.ReadDir(stRec); err != nil || len(ents) != 3 {
++			t.Fatalf("ValidateConfiguredRoot modified non-empty .staging: len=%d err=%v", len(ents), err)
++		}
++
++		// (c) Solely 1 recoverable staging-key.tmp in .staging without .staging-key -> ACCEPTED (even at cap=1)!
++		maxStagingEntries = 1
++		rOnlyTmp := filepath.Join(t.TempDir(), "receipts-r237-only-key-tmp")
++		if err := ensurePrivateRoot(rOnlyTmp); err != nil {
++			t.Fatal(err)
++		}
++		stOnlyTmp := filepath.Join(rOnlyTmp, ".staging")
++		if err := os.Mkdir(stOnlyTmp, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(filepath.Join(stOnlyTmp, stagingKeyTempName), []byte(stagingKeyWirePrefix+"abcd"), 0600); err != nil {
++			t.Fatal(err)
++		}
++		if err := ValidateConfiguredRoot(rOnlyTmp); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(only recoverable staging-key.tmp without .staging-key) = %v, want nil", err)
 +		}
 +	})
 +}
@@ -78871,10 +79128,10 @@ index 0000000000000000000000000000000000000000..92bf4fe6a97031332843255a2121a9f1
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..fbd5a783da6ec446214f310c81179d19d76bd4d3
+index 0000000000000000000000000000000000000000..5e6f1f29f45431a4172802ddac893b3e4aaf3c8d
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,5613 @@
+@@ -0,0 +1,5737 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -80119,6 +80376,17 @@ index 0000000000000000000000000000000000000000..fbd5a783da6ec446214f310c81179d19
 +		root := filepath.Join(t.TempDir(), "r257-e2e-proactive-admission")
 +		if err := ensurePrivateRoot(root); err != nil {
 +			t.Fatal(err)
++		}
++		if leaseInit, lerr := acquirePrivateRootLease(root); lerr != nil {
++			t.Fatal(lerr)
++		} else {
++			if stInit, serr := ensureStagingDir(leaseInit.dir, root); serr != nil {
++				leaseInit.Close()
++				t.Fatal(serr)
++			} else {
++				_ = stInit.Close()
++			}
++			leaseInit.Close()
 +		}
 +		for i := 0; i < 145; i++ {
 +			name := fmt.Sprintf("review-e2570101-2222-4333-8444-55555555%04d", i)
@@ -84486,5 +84754,118 @@ index 0000000000000000000000000000000000000000..fbd5a783da6ec446214f310c81179d19
 +	runCompleteReviewTurnOwnedForTest(t, ctxA, lostKeyRoot, lostKeyLaunch2, lostKeySess2, "resp_r272_lost_key_2")
 +	if stLost2, digLost2 := SealReviewWithDigestContext(ctxA, lostKeyRoot, lostKeyLaunch2, lostKeySess2); stLost2 != SealOK || !isSHA256Hex(digLost2) {
 +		t.Fatalf("new launch after restoring original .staging-key = (%v, %q), want (SealOK, sha256)", stLost2, digLost2)
++	}
++
++	// 5v. Sol R247 P1 + Astra R247 P1: Even when ZERO review-* directories exist on disk, if
++	//     .staging contains signed leftover entries (e.g. stage-dir-* / pending-*) while .staging-key
++	//     is missing, BOTH ValidateConfiguredRoot and cold-start ReserveReviewContext MUST refuse
++	//     (ErrUnavailable) without generating a new .staging-key and preserve .staging untouched;
++	//     restoring the original .staging-key lets ValidateConfiguredRoot and admissions recover.
++	lostStagRoot := filepath.Join(t.TempDir(), "r272-lost-key-with-signed-staging")
++	if err := ensurePrivateRoot(lostStagRoot); err != nil {
++		t.Fatalf("ensurePrivateRoot(lostStagRoot): %v", err)
++	}
++	defer retireCachedRootLock(lostStagRoot)
++	leaseLostSt, errLeaseLostSt := acquirePrivateRootLease(lostStagRoot)
++	if errLeaseLostSt != nil {
++		t.Fatalf("acquirePrivateRootLease(lostStagRoot): %v", errLeaseLostSt)
++	}
++	stRootLost, errStLost := ensureStagingDir(leaseLostSt.dir, lostStagRoot)
++	if errStLost != nil {
++		leaseLostSt.Close()
++		t.Fatalf("ensureStagingDir(lostStagRoot): %v", errStLost)
++	}
++	lostStKeyBytes, okLostStKey := readStagingKey(leaseLostSt.dir)
++	_ = stRootLost.Close()
++	leaseLostSt.Close()
++	if !okLostStKey {
++		t.Fatalf("expected initialized .staging-key in %s", lostStagRoot)
++	}
++	signedLeftover := signStagingFileName(lostStKeyBytes, "pending-9-1-abcdef0123456789")
++	leftoverPath := filepath.Join(lostStagRoot, ".staging", signedLeftover)
++	if err := os.WriteFile(leftoverPath, []byte(`{"schema":`), 0o600); err != nil {
++		t.Fatalf("write signed leftover staging file: %v", err)
++	}
++	lostStKeyPath := filepath.Join(lostStagRoot, ".staging-key")
++	origStKeyRaw, errReadStKey := os.ReadFile(lostStKeyPath)
++	if errReadStKey != nil {
++		t.Fatalf("read .staging-key: %v", errReadStKey)
++	}
++	if err := os.Remove(lostStKeyPath); err != nil {
++		t.Fatalf("remove .staging-key: %v", err)
++	}
++	ResetReviewStateForTest(lostStagRoot)
++	stagingQuotaMuMapLock.Lock()
++	delete(stagingQuotaMuMap, filepath.Clean(lostStagRoot))
++	stagingQuotaMuMapLock.Unlock()
++	if err := ValidateConfiguredRoot(lostStagRoot); !errors.Is(err, ErrUnavailable) {
++		t.Fatalf("ValidateConfiguredRoot(signed .staging leftover without .staging-key) = %v, want ErrUnavailable", err)
++	}
++	lostStLaunch := "review-e2720193-2222-4333-8444-555555550093"
++	if resSt, errSt := ReserveReviewContext(ctxA, lostStagRoot, lostStLaunch, 0); resSt != nil || !errors.Is(errSt, ErrUnavailable) {
++		if resSt != nil {
++			resSt.Release()
++		}
++		t.Fatalf("cold ReserveReviewContext(signed .staging leftover without .staging-key) = (%v, %v), want (nil, ErrUnavailable)", resSt, errSt)
++	}
++	if _, statErr := os.Lstat(lostStKeyPath); !errors.Is(statErr, os.ErrNotExist) {
++		t.Fatalf("cold admission regenerated .staging-key despite non-empty .staging: statErr=%v", statErr)
++	}
++	if _, statErr := os.Lstat(leftoverPath); statErr != nil {
++		t.Fatalf("leftover .staging entry was modified/removed: %v", statErr)
++	}
++	if err := os.WriteFile(lostStKeyPath, origStKeyRaw, 0o600); err != nil {
++		t.Fatalf("restore original .staging-key: %v", err)
++	}
++	if err := ValidateConfiguredRoot(lostStagRoot); err != nil {
++		t.Fatalf("ValidateConfiguredRoot after restoring original .staging-key = %v, want nil", err)
++	}
++	if resStOK, errStOK := ReserveReviewContext(ctxA, lostStagRoot, lostStLaunch, 0); errStOK != nil || resStOK == nil {
++		t.Fatalf("ReserveReviewContext after restoring original .staging-key = (%v, %v), want reservation", resStOK, errStOK)
++	} else {
++		resStOK.Release()
++	}
++
++	// 5w. Astra R247 P2 #1: Missing-.staging-key scan MUST obey inspectBudget (stopping when >64
++	//     unvalidated review-* dirs exist without creating .staging-key), AND MUST reuse startup
++	//     ValidateConfiguredRoot's verified no-owner-tag state when root metadata is unchanged!
++	budgetNoKeyRoot := filepath.Join(t.TempDir(), "r272-nokey-scan-budget")
++	if err := ensurePrivateRoot(budgetNoKeyRoot); err != nil {
++		t.Fatalf("ensurePrivateRoot(budgetNoKeyRoot): %v", err)
++	}
++	defer retireCachedRootLock(budgetNoKeyRoot)
++	nowNoKeyNS := time.Now().UnixNano()
++	for i := 0; i < 70; i++ {
++		ln := fmt.Sprintf("review-e2720200-2222-4333-8444-55555555%04d", i)
++		ld := filepath.Join(budgetNoKeyRoot, ln)
++		if err := os.Mkdir(ld, 0o700); err != nil {
++			t.Fatalf("mkdir %s: %v", ld, err)
++		}
++		mRaw, _ := marshalReservationMarker(ln, nowNoKeyNS)
++		if err := os.WriteFile(filepath.Join(ld, "producer.json"), mRaw, 0o600); err != nil {
++			t.Fatalf("write producer.json %s: %v", ld, err)
++		}
++	}
++	// Without ValidateConfiguredRoot, 70 review-* dirs exceed 64-entry inspectBudget -> fails closed without creating .staging-key!
++	budgetNoKeyLaunch := "review-e2720200-2222-4333-8444-555555559901"
++	if resB, errB := ReserveReviewContext(ctxA, budgetNoKeyRoot, budgetNoKeyLaunch, 0); resB != nil || !errors.Is(errB, ErrUnavailable) {
++		if resB != nil {
++			resB.Release()
++		}
++		t.Fatalf("unvalidated 70-dir no-key ReserveReviewContext = (%v, %v), want (nil, ErrUnavailable)", resB, errB)
++	}
++	if _, statErr := os.Lstat(filepath.Join(budgetNoKeyRoot, ".staging-key")); !errors.Is(statErr, os.ErrNotExist) {
++		t.Fatalf("budget-exhausted scan unexpectedly created .staging-key: statErr=%v", statErr)
++	}
++	// Remove empty .staging created before key check, run ValidateConfiguredRoot (which verifies all 70
++	// unowned legacy dirs at startup), and verify ReserveReviewContext now succeeds O(1) via cached startup proof!
++	_ = os.Remove(filepath.Join(budgetNoKeyRoot, ".staging"))
++	if err := ValidateConfiguredRoot(budgetNoKeyRoot); err != nil {
++		t.Fatalf("ValidateConfiguredRoot(70 valid unowned legacy review dirs) = %v, want nil", err)
++	}
++	if resBOK, errBOK := ReserveReviewContext(ctxA, budgetNoKeyRoot, budgetNoKeyLaunch, 0); errBOK != nil || resBOK == nil {
++		t.Fatalf("startup-validated 70-dir no-key ReserveReviewContext = (%v, %v), want reservation", resBOK, errBOK)
++	} else {
++		resBOK.Release()
 +	}
 +}
