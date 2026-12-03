@@ -1,8 +1,8 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..0b28380 100644
+index e69de29..71d0b88 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
-@@ -0,0 +1,513 @@
+@@ -0,0 +1,548 @@
 +package middleware
 +
 +import (
@@ -53,18 +53,48 @@ index e69de29..0b28380 100644
 +	return false
 +}
 +
++// exactCanonicalRequestPath returns the request path ONLY when the raw wire request target
++// matches r.URL.Path byte-for-byte (rejecting percent-encoded separators/characters such as
++// /v1%2Fresponses or /v1/%72esponses, dot segments, duplicate slashes, and RawPath divergence).
++func exactCanonicalRequestPath(r *http.Request) (string, bool) {
++	if r == nil || r.URL == nil {
++		return "", false
++	}
++	if r.URL.RawPath != "" {
++		return "", false
++	}
++	path := r.URL.Path
++	if path == "" || r.URL.EscapedPath() != path {
++		return "", false
++	}
++	if r.RequestURI != "" {
++		rawTarget := r.RequestURI
++		if q := strings.IndexByte(rawTarget, '?'); q >= 0 {
++			rawTarget = rawTarget[:q]
++		}
++		if rawTarget != path {
++			return "", false
++		}
++	}
++	return path, true
++}
++
 +// IsAllowedPreflightOrReviewEntry reports whether r targets one of the exact
 +// supported entry points handled by the /v1 route group (POST /v1/responses, or
 +// POST /v1/review-receipts/seal when carrying the review launch header), without
-+// a WebSocket/protocol Upgrade header.
++// a WebSocket/protocol Upgrade header or non-canonical/percent-encoded raw path.
 +func IsAllowedPreflightOrReviewEntry(r *http.Request) bool {
 +	if r == nil || r.URL == nil || r.Method != http.MethodPost || hasAnyHeaderValue(r.Header, "Upgrade") {
 +		return false
 +	}
-+	if r.URL.Path == "/v1/responses" {
++	path, ok := exactCanonicalRequestPath(r)
++	if !ok {
++		return false
++	}
++	if path == "/v1/responses" {
 +		return true
 +	}
-+	if r.URL.Path == "/v1/review-receipts/seal" && len(r.Header.Values(preflightreceipt.ReviewHeader)) > 0 {
++	if path == "/v1/review-receipts/seal" && len(r.Header.Values(preflightreceipt.ReviewHeader)) > 0 {
 +		return true
 +	}
 +	return false
@@ -189,7 +219,8 @@ index e69de29..0b28380 100644
 +			c.Next()
 +			return
 +		}
-+		if hasReviewHeader && c.Request.Method == http.MethodPost && c.Request.URL.Path == "/v1/review-receipts/seal" && !hasAnyHeaderValue(c.Request.Header, "Upgrade") {
++		canonPath, canonOK := exactCanonicalRequestPath(c.Request)
++		if hasReviewHeader && c.Request.Method == http.MethodPost && canonOK && canonPath == "/v1/review-receipts/seal" && !hasAnyHeaderValue(c.Request.Header, "Upgrade") {
 +			c.Next()
 +			return
 +		}
@@ -215,7 +246,7 @@ index e69de29..0b28380 100644
 +				abortClose(http.StatusBadRequest)
 +				return
 +			}
-+			if sessionAmbiguous || !sessionPresent || anyPreflightNamespace || isPreflight || c.Request.Method != http.MethodPost || c.Request.URL.Path != "/v1/responses" || hasAnyHeaderValue(c.Request.Header, "Upgrade") || !preflightreceipt.ValidReviewSession(session) {
++			if sessionAmbiguous || !sessionPresent || anyPreflightNamespace || isPreflight || c.Request.Method != http.MethodPost || !canonOK || canonPath != "/v1/responses" || hasAnyHeaderValue(c.Request.Header, "Upgrade") || !preflightreceipt.ValidReviewSession(session) {
 +				earlyCtx, earlyCancel := context.WithTimeout(c.Request.Context(), preflightreceipt.ReviewBodyReadTimeout)
 +				preflightreceipt.TaintExistingReviewContext(earlyCtx, root, launch)
 +				earlyCancel()
@@ -354,7 +385,7 @@ index e69de29..0b28380 100644
 +				}
 +			}
 +		} else {
-+			if sessionAmbiguous || !isPreflight || c.Request.Method != http.MethodPost || c.Request.URL.Path != "/v1/responses" || hasAnyHeaderValue(c.Request.Header, "Upgrade") {
++			if sessionAmbiguous || !isPreflight || c.Request.Method != http.MethodPost || !canonOK || canonPath != "/v1/responses" || hasAnyHeaderValue(c.Request.Header, "Upgrade") {
 +				c.AbortWithStatus(http.StatusBadRequest)
 +				return
 +			}
@@ -408,6 +439,10 @@ index e69de29..0b28380 100644
 +		}
 +		if root == "" {
 +			rejectClose(http.StatusServiceUnavailable, "unavailable")
++			return
++		}
++		if canonPath, canonOK := exactCanonicalRequestPath(c.Request); !canonOK || canonPath != "/v1/review-receipts/seal" {
++			rejectClose(http.StatusBadRequest, "rejected")
 +			return
 +		}
 +		// Reject any seal request carrying a body (positive Content-Length, unknown/chunked -1,
@@ -2505,10 +2540,10 @@ index 0000000..6a3f821
 +}
 diff --git a/internal/api/middleware/seal_hook_enabled_test.go b/internal/api/middleware/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..271a2a5
+index 0000000..71013f4
 --- /dev/null
 +++ b/internal/api/middleware/seal_hook_enabled_test.go
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,298 @@
 +//go:build preflight_test_roots
 +
 +package middleware
@@ -2711,6 +2746,100 @@ index 0000000..271a2a5
 +	}
 +	if gotFull > 64 {
 +		t.Fatalf("full-bucket HTTP admission executed %d unfiltered top-level Lstats (probe+reserve), exceeds 64", gotFull)
++	}
++}
++
++func TestPreflightReceiptRejectsNonCanonicalRawPathAndTaintsLaunch(t *testing.T) {
++	// Astra R224 P1:
++	// Both IsAllowedPreflightOrReviewEntry (outer guard) and PreflightReceipt / SealReviewReceiptHandler
++	// MUST validate the raw wire request target (rejecting percent-encoded separators/characters,
++	// dot segments, and duplicate slashes), taint attributable launches, and never produce or seal
++	// receipts via non-canonical paths. Named TestPreflightReceipt* so Dockerfile executes it.
++	gin.SetMode(gin.TestMode)
++	root := filepath.Join(t.TempDir(), "non-canonical-raw-path")
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++
++	const (
++		launch  = "review-e2610001-2222-4333-8444-555555550001"
++		session = "019d0000-0000-7000-8000-000000002611"
++	)
++	badTargets := []string{
++		"/v1%2Fresponses",
++		"/v1/%72esponses",
++		"/v1/../v1/responses",
++		"/v1//responses",
++		"/v1/review-receipts%2Fseal",
++		"/v1/review-receipts/%73eal",
++	}
++	for _, rawTarget := range badTargets {
++		req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1"+rawTarget, strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		req.RequestURI = rawTarget
++		req.Header.Set(preflightreceipt.ReviewHeader, launch)
++		req.Header.Set("Session-Id", session)
++		if IsAllowedPreflightOrReviewEntry(req) {
++			t.Fatalf("IsAllowedPreflightOrReviewEntry(%q) = true, want false", rawTarget)
++		}
++	}
++
++	// Reserve an existing review launch, then hit PreflightReceipt() with a percent-encoded
++	// /v1%2Fresponses request: MUST be rejected 400 (never reaching downstream) AND taint launch!
++	res, err := preflightreceipt.ReserveReview(root, launch)
++	if err != nil || res == nil {
++		t.Fatalf("ReserveReview failed: res=%v err=%v", res, err)
++	}
++	res.Release()
++
++	var downstreamCalled atomic.Bool
++	router := gin.New()
++	router.Use(PreflightReceipt())
++	router.POST("/v1/responses", func(c *gin.Context) {
++		downstreamCalled.Store(true)
++		c.String(http.StatusOK, "ok")
++	})
++	router.POST("/v1/review-receipts/seal", SealReviewReceiptHandler())
++
++	rejecter := NewDisallowedPreflightOrReviewRejecter()
++	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		if HasPreflightOrReviewHeader(r.Header) && !IsAllowedPreflightOrReviewEntry(r) {
++			if rejecter(w, r) {
++				return
++			}
++		}
++		router.ServeHTTP(w, r)
++	})
++
++	// 1) Outer guard rejects /v1%2Fresponses and taints the existing launch.
++	rec1 := httptest.NewRecorder()
++	req1 := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/v1%2Fresponses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++	req1.RequestURI = "/v1%2Fresponses"
++	req1.Header.Set(preflightreceipt.ReviewHeader, launch)
++	req1.Header.Set("Session-Id", session)
++	handler.ServeHTTP(rec1, req1)
++	if rec1.Code != http.StatusBadRequest || downstreamCalled.Load() {
++		t.Fatalf("outer guard on /v1%%2Fresponses = (code=%d, downstream=%v), want (400, false)", rec1.Code, downstreamCalled.Load())
++	}
++	if st := preflightreceipt.SealReview(root, launch, session); st != preflightreceipt.SealRejected {
++		t.Fatalf("SealReview after /v1%%2Fresponses taint = %v, want SealRejected", st)
++	}
++
++	// 2) Even directly invoking Gin router (bypassing outer guard), PreflightReceipt() and
++	//    SealReviewReceiptHandler() reject /v1/%72esponses and /v1/review-receipts/%73eal with 400.
++	for _, tc := range []struct {
++		rawURI string
++		body   string
++	}{
++		{"/v1/%72esponses", `{"model":"gpt-6.2-sol","stream":true}`},
++		{"/v1/review-receipts/%73eal", ""},
++	} {
++		rec := httptest.NewRecorder()
++		req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1"+tc.rawURI, strings.NewReader(tc.body))
++		req.RequestURI = tc.rawURI
++		req.Header.Set(preflightreceipt.ReviewHeader, "review-e2610002-2222-4333-8444-555555550002")
++		req.Header.Set("Session-Id", session)
++		router.ServeHTTP(rec, req)
++		if rec.Code != http.StatusBadRequest || downstreamCalled.Load() {
++			t.Fatalf("direct router on %q = (code=%d, downstream=%v), want (400, false)", tc.rawURI, rec.Code, downstreamCalled.Load())
++		}
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
@@ -13795,10 +13924,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..601f6fb 100644
+index e69de29..2a838f2 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,25102 @@
+@@ -0,0 +1,25216 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -28566,29 +28695,43 @@ index e69de29..601f6fb 100644
 +// shared by pre-write inspection, first seal, cold-restart loading, repeat seal verification,
 +// and expired-directory reclamation.
 +func verifyReviewDirAllowedEntries(subRoot *os.Root, launch string, expectedStarted int64, allowSealedFiles bool) bool {
++	ok, _ := verifyReviewDirAllowedEntriesStatus(subRoot, launch, expectedStarted, allowSealedFiles)
++	return ok
++}
++
++// verifyReviewDirAllowedEntriesStatus distinguishes confirmed non-producer/foreign directory
++// state (ok=false, transientErr=false) from transient I/O/permission failures (ok=false,
++// transientErr=true) so callers never misclassify temporary storage outages as foreignDisk.
++func verifyReviewDirAllowedEntriesStatus(subRoot *os.Root, launch string, expectedStarted int64, allowSealedFiles bool) (bool, bool) {
 +	entries, trunc, err := readDirCapped(subRoot, maxProducerLeafFiles)
-+	if err != nil || trunc {
-+		return false
++	if err != nil {
++		return false, true
++	}
++	if trunc {
++		return false, false
 +	}
 +	hasProducer := false
 +	for _, de := range entries {
 +		switch de.Name() {
 +		case "receipt.json":
 +		case "producer.json":
-+			markerStarted, ok := readVerifiedProducerMarkerInSubdir(subRoot, launch)
++			markerStarted, ok, transientErr := readVerifiedProducerMarkerInSubdirStatus(subRoot, launch)
++			if transientErr {
++				return false, true
++			}
 +			if !ok || (expectedStarted > 0 && markerStarted != expectedStarted) {
-+				return false
++				return false, false
 +			}
 +			hasProducer = true
 +		case "seal.sha256":
 +			if !allowSealedFiles {
-+				return false
++				return false, false
 +			}
 +		default:
-+			return false
++			return false, false
 +		}
 +	}
-+	return hasProducer
++	return hasProducer, false
 +}
 +
 +// sealNowFn is nil in production so seal confirmation always reads time.Now(); unit tests in
@@ -31357,6 +31500,14 @@ index e69de29..601f6fb 100644
 +// 02700) directory. Returns (nil, unix.Stat_t{}, nil) when tmpName does not exist; returns
 +// ErrUnavailable without modifying or deleting foreign, non-empty, or symlink entries.
 +func openReusableRootInitSlotReadOnly(parentFD *os.File, tmpName string) (*os.File, unix.Stat_t, error) {
++	return openRootInitSlotReadOnly(parentFD, tmpName, false)
++}
++
++// openRootInitSlotReadOnly validates a root-init temporary directory slot. When createdThisCall
++// is true (the caller just created tmpName via Mkdirat(0700)), owner permission bits stripped by
++// a restrictive process umask (e.g. 0500) are tolerated so the caller can Fchmod(0700) after
++// verifying directory type, UID ownership, zero group/other bits, and emptiness.
++func openRootInitSlotReadOnly(parentFD *os.File, tmpName string, createdThisCall bool) (*os.File, unix.Stat_t, error) {
 +	var st unix.Stat_t
 +	tmpFD, openErr := unix.Openat(int(parentFD.Fd()), tmpName, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 +	runtime.KeepAlive(parentFD)
@@ -31374,7 +31525,8 @@ index e69de29..601f6fb 100644
 +	if unix.Fstat(int(tmpFile.Fd()), &st) != nil ||
 +		st.Mode&unix.S_IFMT != unix.S_IFDIR ||
 +		st.Uid != uint32(os.Geteuid()) ||
-+		st.Mode&0777 != 0700 {
++		st.Mode&0077 != 0 ||
++		(!createdThisCall && st.Mode&0777 != 0700) {
 +		runtime.KeepAlive(tmpFile)
 +		_ = tmpFile.Close()
 +		return nil, unix.Stat_t{}, ErrUnavailable
@@ -31776,8 +31928,20 @@ index e69de29..601f6fb 100644
 +		}
 +		runtime.KeepAlive(parentFD)
 +	}
-+	tmpFile, openedSt, openErr := openReusableRootInitSlotReadOnly(parentFD, tmpName)
++	cleanupCreatedTmpUnopened := func() {
++		var curTmpSt unix.Stat_t
++		curErr := unix.Fstatat(int(parentFD.Fd()), tmpName, &curTmpSt, unix.AT_SYMLINK_NOFOLLOW)
++		if curErr == nil && curTmpSt.Mode&unix.S_IFMT == unix.S_IFDIR &&
++			curTmpSt.Uid == uint32(os.Geteuid()) && curTmpSt.Mode&0077 == 0 {
++			_ = unix.Unlinkat(int(parentFD.Fd()), tmpName, unix.AT_REMOVEDIR)
++		}
++		runtime.KeepAlive(parentFD)
++	}
++	tmpFile, openedSt, openErr := openRootInitSlotReadOnly(parentFD, tmpName, createdTmp)
 +	if openErr != nil {
++		if createdTmp {
++			cleanupCreatedTmpUnopened()
++		}
 +		return nil, 0, 0, 0, 0, ErrUnavailable
 +	}
 +	if tmpFile == nil {
@@ -32543,41 +32707,59 @@ index e69de29..601f6fb 100644
 +}
 +
 +func readPrivateRegularFileInSubdirWithLstat(subRoot *os.Root, childName string, maxBytes int64, allowEmpty bool, preLfi os.FileInfo) ([]byte, uint64, uint64, bool, bool) {
++	raw, dev, ino, hasID, ok, _ := readPrivateRegularFileInSubdirWithLstatStatus(subRoot, childName, maxBytes, allowEmpty, preLfi)
++	return raw, dev, ino, hasID, ok
++}
++
++func readPrivateRegularFileInSubdirWithLstatStatus(subRoot *os.Root, childName string, maxBytes int64, allowEmpty bool, preLfi os.FileInfo) ([]byte, uint64, uint64, bool, bool, bool) {
 +	if subRoot == nil || !isSingleBaseName(childName) || maxBytes <= 0 {
-+		return nil, 0, 0, false, false
++		return nil, 0, 0, false, false, false
 +	}
 +	cfi := preLfi
 +	if cfi == nil {
 +		var cerr error
 +		cfi, cerr = subRoot.Lstat(childName)
 +		if cerr != nil {
-+			return nil, 0, 0, false, false
++			if errors.Is(cerr, os.ErrNotExist) {
++				return nil, 0, 0, false, false, false
++			}
++			return nil, 0, 0, false, false, true
 +		}
 +	}
 +	if !cfi.Mode().IsRegular() || cfi.Mode()&os.ModeSymlink != 0 || cfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(cfi) || cfi.Size() < 0 || (!allowEmpty && cfi.Size() <= 0) || cfi.Size() > maxBytes {
-+		return nil, 0, 0, false, false
++		return nil, 0, 0, false, false, false
 +	}
 +	f, oerr := subRoot.OpenFile(childName, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 +	if oerr != nil {
-+		return nil, 0, 0, false, false
++		if errors.Is(oerr, os.ErrNotExist) || errors.Is(oerr, syscall.ELOOP) {
++			return nil, 0, 0, false, false, false
++		}
++		return nil, 0, 0, false, false, true
 +	}
 +	fStat, serr := f.Stat()
-+	if serr != nil || !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() < 0 || (!allowEmpty && fStat.Size() <= 0) || fStat.Size() > maxBytes {
++	if serr != nil {
 +		_ = f.Close()
-+		return nil, 0, 0, false, false
++		return nil, 0, 0, false, false, true
++	}
++	if !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() < 0 || (!allowEmpty && fStat.Size() <= 0) || fStat.Size() > maxBytes {
++		_ = f.Close()
++		return nil, 0, 0, false, false, false
 +	}
 +	lDev, lIno, okL := statDevIno(cfi)
 +	dev, ino, hasID := statDevIno(fStat)
 +	if okL && hasID && (lDev != dev || lIno != ino) {
 +		_ = f.Close()
-+		return nil, 0, 0, false, false
++		return nil, 0, 0, false, false, false
 +	}
 +	raw, rerr := io.ReadAll(io.LimitReader(f, maxBytes+1))
 +	_ = f.Close()
-+	if rerr != nil || (!allowEmpty && len(raw) == 0) || int64(len(raw)) > maxBytes {
-+		return nil, 0, 0, false, false
++	if rerr != nil {
++		return nil, 0, 0, false, false, true
 +	}
-+	return raw, dev, ino, hasID, true
++	if (!allowEmpty && len(raw) == 0) || int64(len(raw)) > maxBytes {
++		return nil, 0, 0, false, false, false
++	}
++	return raw, dev, ino, hasID, true, false
 +}
 +
 +func isJSONHexByte(b byte) bool {
@@ -34529,7 +34711,7 @@ index e69de29..601f6fb 100644
 +		if syncErr := syncPinnedDir(rootHandle, root); syncErr != nil {
 +			if createdStaging && hasCreatedID {
 +				_ = syncRootIndexControlMutation(rootHandle, func() error {
-+					removeVerifiedEmptySubdir(rootHandle, ".staging", createdDev, createdIno, true)
++					removeVerifiedEmptySubdirWithBudget(rootHandle, ".staging", createdDev, createdIno, true, inspectBudget)
 +					return nil
 +				})
 +			}
@@ -34578,10 +34760,22 @@ index e69de29..601f6fb 100644
 +}
 +
 +func removeVerifiedEmptySubdir(rootHandle *os.Root, name string, expectDev, expectIno uint64, hasID bool) {
++	removeVerifiedEmptySubdirWithBudget(rootHandle, name, expectDev, expectIno, hasID, nil)
++}
++
++func removeVerifiedEmptySubdirWithBudget(rootHandle *os.Root, name string, expectDev, expectIno uint64, hasID bool, inspectBudget *int) {
 +	if rootHandle == nil || name == "" {
 +		return
 +	}
-+	curFI, err := rootHandle.Lstat(name)
++	if inspectBudget != nil {
++		if *inspectBudget <= 0 {
++			// Budget exhausted: skip rollback Lstat and leave the newly-created empty 0700 dir
++			// intact for future self-healing rather than exceeding the shared 64-check cap.
++			return
++		}
++		*inspectBudget--
++	}
++	curFI, err := lstatTopLevel(rootHandle, name)
 +	if err != nil || !curFI.IsDir() || curFI.Mode()&os.ModeSymlink != 0 || curFI.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(curFI) {
 +		return
 +	}
@@ -35212,63 +35406,44 @@ index e69de29..601f6fb 100644
 +			cand := signStagingDirName(stagingKey, base)
 +			trackStagingEntry(root, cand)
 +			beforeQuarMeta := statRootHandleMeta(stagingRoot)
-+			var renErr error
++			// Verify the quarantined inode inside the same canonical qState.mu -> idx.mu critical
++			// section BEFORE removing name from idx, and atomically restore it if verification fails
++			// (e.g. transient Lstat I/O error or inode mismatch). Holding idx.mu across the verify/
++			// rollback prevents any concurrent admission from allocating the freed bucket slot and
++			// pushing the bucket to capLimit+1 when rollback restores name to root.
 +			if idx != nil {
 +				idx.mu.Lock()
-+				var beforeMeta rootDirStatMeta
++			}
++			var beforeMeta rootDirStatMeta
++			if idx != nil {
 +				if bfi, berr := rootDirFD.Stat(); berr == nil {
 +					beforeMeta = statFileInfoRootMeta(bfi)
 +				}
-+				renErr = renameatNoReplacePinned(rootDirFD, name, stagingDirFD, cand)
-+				if renErr == nil {
-+					idx.removeLocked(name)
-+					idx.mutationGen++
-+					if idx.populated && beforeMeta.valid && idx.lastMeta == beforeMeta {
-+						if afi, aerr := rootDirFD.Stat(); aerr == nil {
-+							idx.lastMeta = statFileInfoRootMeta(afi)
-+						} else {
-+							idx.populated = false
-+						}
-+					} else if idx.populated {
-+						idx.populated = false
-+					}
-+				}
-+				idx.mu.Unlock()
-+			} else {
-+				renErr = renameatNoReplacePinned(rootDirFD, name, stagingDirFD, cand)
 +			}
-+			if renErr == nil {
-+				qState.noteDeltaLocked(stagingRoot, beforeQuarMeta, 1)
-+				reclaimName = cand
-+				releaseReclaim = func() { untrackStagingEntry(root, cand) }
-+				moved = true
++			renErr := renameatNoReplacePinned(rootDirFD, name, stagingDirFD, cand)
++			if renErr != nil {
++				if idx != nil {
++					idx.mu.Unlock()
++				}
++				untrackStagingEntry(root, cand)
++				if os.IsExist(renErr) || errors.Is(renErr, syscall.ENOTEMPTY) {
++					continue
++				}
 +				break
 +			}
-+			untrackStagingEntry(root, cand)
-+			if os.IsExist(renErr) || errors.Is(renErr, syscall.ENOTEMPTY) {
-+				continue
-+			}
-+			break
-+		}
-+	}
-+	qState.mu.Unlock()
-+	releaseQ()
-+	if !moved {
-+		_ = subRoot.Close()
-+		return false
-+	}
-+	defer releaseReclaim()
-+
-+	restoreToRoot := func() {
-+		removeStagingEntryWithTracked(root, stagingRoot, func() bool {
-+			if idx != nil {
-+				idx.mu.Lock()
-+				var beforeMeta rootDirStatMeta
-+				if bfi, berr := rootDirFD.Stat(); berr == nil {
-+					beforeMeta = statFileInfoRootMeta(bfi)
++			qFI, qErr := lstatTopLevel(stagingRoot, cand)
++			verifiedQuarantine := qErr == nil && qFI.IsDir() && qFI.Mode()&os.ModeSymlink == 0 && qFI.Mode().Perm()&0077 == 0 && ownedByCurrentUser(qFI)
++			if verifiedQuarantine {
++				if qDev, qIno, okQ := statDevIno(qFI); !okQ || qDev != subDev || qIno != subIno {
++					verifiedQuarantine = false
 +				}
-+				if renameatNoReplacePinned(stagingDirFD, reclaimName, rootDirFD, name) == nil {
-+					idx.addLocked(name)
++			}
++			if !verifiedQuarantine {
++				restored := renameatNoReplacePinned(stagingDirFD, cand, rootDirFD, name) == nil
++				if idx != nil {
++					if !restored {
++						idx.removeLocked(name)
++					}
 +					idx.mutationGen++
 +					if idx.populated && beforeMeta.valid && idx.lastMeta == beforeMeta {
 +						if afi, aerr := rootDirFD.Stat(); aerr == nil {
@@ -35280,28 +35455,43 @@ index e69de29..601f6fb 100644
 +						idx.populated = false
 +					}
 +					idx.mu.Unlock()
-+					return true
++				}
++				if !restored {
++					qState.noteDeltaLocked(stagingRoot, beforeQuarMeta, 1)
++				} else {
++					qState.noteDeltaLocked(stagingRoot, beforeQuarMeta, 0)
++				}
++				untrackStagingEntry(root, cand)
++				break
++			}
++			if idx != nil {
++				idx.removeLocked(name)
++				idx.mutationGen++
++				if idx.populated && beforeMeta.valid && idx.lastMeta == beforeMeta {
++					if afi, aerr := rootDirFD.Stat(); aerr == nil {
++						idx.lastMeta = statFileInfoRootMeta(afi)
++					} else {
++						idx.populated = false
++					}
++				} else if idx.populated {
++					idx.populated = false
 +				}
 +				idx.mu.Unlock()
-+				return false
 +			}
-+			return renameatNoReplacePinned(stagingDirFD, reclaimName, rootDirFD, name) == nil
-+		})
++			qState.noteDeltaLocked(stagingRoot, beforeQuarMeta, 1)
++			reclaimName = cand
++			releaseReclaim = func() { untrackStagingEntry(root, cand) }
++			moved = true
++			break
++		}
 +	}
-+
-+	// Immediately confirm the directory that landed at .staging/<reclaimName> IS the exact inspected
-+	// (subDev, subIno) BEFORE syncing, deleting any child, or counting the slot as reclaimed.
-+	qFI, qErr := lstatTopLevel(stagingRoot, reclaimName)
-+	if qErr != nil || !qFI.IsDir() || qFI.Mode()&os.ModeSymlink != 0 || qFI.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(qFI) {
-+		restoreToRoot()
++	qState.mu.Unlock()
++	releaseQ()
++	if !moved {
 +		_ = subRoot.Close()
 +		return false
 +	}
-+	if qDev, qIno, okQ := statDevIno(qFI); !okQ || qDev != subDev || qIno != subIno {
-+		restoreToRoot()
-+		_ = subRoot.Close()
-+		return false
-+	}
++	defer releaseReclaim()
 +	if err := syncPinnedDir(rootHandle, root); err != nil {
 +		// Leave quarantined directory intact in .staging and report reclaim incomplete:
 +		// deleting inner receipt/marker files before both rename endpoints are durably synced
@@ -37573,22 +37763,30 @@ index e69de29..601f6fb 100644
 +	diskReceiptAlreadyTainted
 +	diskReceiptInterruptedSeal
 +	diskReceiptPreserveUntouched
++	diskReceiptTransientUnavailable
 +)
 +
 +func (e *reviewEntry) inspectDiskReceiptBeforeWriteLocked(launchRoot *os.Root) diskReceiptState {
 +	if launchRoot == nil {
-+		return diskReceiptPreserveUntouched
++		return diskReceiptTransientUnavailable
 +	}
 +	_, sealErr := launchRoot.Lstat("seal.sha256")
 +	_, pendErr := launchRoot.Lstat("seal.pending.json")
-+	if !errors.Is(sealErr, os.ErrNotExist) || !errors.Is(pendErr, os.ErrNotExist) {
++	if (sealErr != nil && !errors.Is(sealErr, os.ErrNotExist)) || (pendErr != nil && !errors.Is(pendErr, os.ErrNotExist)) {
++		return diskReceiptTransientUnavailable
++	}
++	if sealErr == nil || pendErr == nil {
 +		// An existing seal.sha256 or seal.pending.json must never be overwritten or unlinked blindly.
 +		// Distinguish a cryptographically verified producer interrupted-seal directory owned by this
 +		// tainted entry from foreign files so recovery can safely complete rollback (seal.sha256 ->
 +		// sync -> seal.pending.json -> sync) and persist taint, or preserve the valid interrupted-seal
 +		// directory untouched if rollback still fails.
 +		if e.tainted && e.lastPersistedSHA != "" {
-+			if raw, _, _, _, okRec := readPrivateRegularFileInSubdir(launchRoot, "receipt.json", maxReviewReceiptBytes); okRec && sha256Hex(string(raw)) == e.lastPersistedSHA {
++			raw, _, _, _, okRec, transRec := readPrivateRegularFileInSubdirWithLstatStatus(launchRoot, "receipt.json", maxReviewReceiptBytes, false, nil)
++			if transRec {
++				return diskReceiptTransientUnavailable
++			}
++			if okRec && sha256Hex(string(raw)) == e.lastPersistedSHA {
 +				var disk ReviewReceipt
 +				if decodeExactReceiptJSON(raw, reviewReceiptJSONKeys, &disk) == nil && isValidProducerReviewReceipt(disk, e.launch) && !disk.Sealed {
 +					if _, okInt := isVerifiedInterruptedSealSubdir(launchRoot, time.Time{}, e.launch, disk); okInt {
@@ -37602,13 +37800,25 @@ index e69de29..601f6fb 100644
 +	// Enforce the same directory entry allowlist and producer.json validation as repeat/cold-restart
 +	// seal verification before writing or first-sealing so corrupted markers or pre-existing unexpected
 +	// files never get confirmed SealOK once and then rejected on repeat verification or reclamation.
-+	if !verifyReviewDirAllowedEntries(launchRoot, e.launch, e.started, false) {
++	if okDir, transDir := verifyReviewDirAllowedEntriesStatus(launchRoot, e.launch, e.started, false); !okDir {
++		if transDir {
++			return diskReceiptTransientUnavailable
++		}
 +		return diskReceiptPreserveUntouched
 +	}
 +	finfo, err := launchRoot.Lstat("receipt.json")
++	if err != nil && !errors.Is(err, os.ErrNotExist) {
++		return diskReceiptTransientUnavailable
++	}
 +	if e.markerOnlyInvalidated && e.tainted {
-+		if errors.Is(err, os.ErrNotExist) && verifyProducerMarkerInSubdir(launchRoot, e.launch) {
-+			return diskReceiptSafeToWrite
++		if errors.Is(err, os.ErrNotExist) {
++			_, okM, transM := readVerifiedProducerMarkerInSubdirStatus(launchRoot, e.launch)
++			if transM {
++				return diskReceiptTransientUnavailable
++			}
++			if okM {
++				return diskReceiptSafeToWrite
++			}
 +		}
 +		return diskReceiptPreserveUntouched
 +	}
@@ -37627,16 +37837,26 @@ index e69de29..601f6fb 100644
 +	}
 +	f, err := launchRoot.OpenFile("receipt.json", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 +	if err != nil {
-+		return diskReceiptPreserveUntouched
++		if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ELOOP) {
++			return diskReceiptPreserveUntouched
++		}
++		return diskReceiptTransientUnavailable
 +	}
 +	fStat, statErr := f.Stat()
-+	if statErr != nil || !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() <= 0 || fStat.Size() > maxReviewReceiptBytes {
++	if statErr != nil {
++		_ = f.Close()
++		return diskReceiptTransientUnavailable
++	}
++	if !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() <= 0 || fStat.Size() > maxReviewReceiptBytes {
 +		_ = f.Close()
 +		return diskReceiptPreserveUntouched
 +	}
 +	raw, readErr := io.ReadAll(io.LimitReader(f, maxReviewReceiptBytes+1))
 +	_ = f.Close()
-+	if readErr != nil || len(raw) == 0 || int64(len(raw)) > maxReviewReceiptBytes {
++	if readErr != nil {
++		return diskReceiptTransientUnavailable
++	}
++	if len(raw) == 0 || int64(len(raw)) > maxReviewReceiptBytes {
 +		return diskReceiptPreserveUntouched
 +	}
 +	if e.lastPersistedSHA == "" || sha256Hex(string(raw)) != e.lastPersistedSHA {
@@ -37670,21 +37890,29 @@ index e69de29..601f6fb 100644
 +}
 +
 +func readVerifiedProducerMarkerInSubdir(subRoot *os.Root, launch string) (int64, bool) {
++	started, ok, _ := readVerifiedProducerMarkerInSubdirStatus(subRoot, launch)
++	return started, ok
++}
++
++func readVerifiedProducerMarkerInSubdirStatus(subRoot *os.Root, launch string) (int64, bool, bool) {
 +	if subRoot == nil || !ValidReviewLaunch(launch) {
-+		return 0, false
++		return 0, false, false
 +	}
-+	raw, _, _, _, ok := readPrivateRegularFileInSubdir(subRoot, "producer.json", 4096)
++	raw, _, _, _, ok, trans := readPrivateRegularFileInSubdirWithLstatStatus(subRoot, "producer.json", 4096, false, nil)
++	if trans {
++		return 0, false, true
++	}
 +	if !ok {
-+		return 0, false
++		return 0, false, false
 +	}
 +	var marker reviewReservationMarker
 +	if decodeExactReceiptJSON(raw, reviewMarkerJSONKeys, &marker) != nil ||
 +		marker.Schema != ReviewSchema ||
 +		marker.Launch != launch ||
 +		marker.Started <= 0 {
-+		return 0, false
++		return 0, false, false
 +	}
-+	return marker.Started, true
++	return marker.Started, true, false
 +}
 +
 +func verifyProducerMarkerInSubdir(subRoot *os.Root, launch string) bool {
@@ -37908,6 +38136,16 @@ index e69de29..601f6fb 100644
 +		}
 +	}
 +	switch e.inspectDiskReceiptBeforeWriteLocked(launchRoot) {
++	case diskReceiptTransientUnavailable:
++		// Transient I/O or permission error inspecting receipt.json / directory entries:
++		// fail closed for this attempt WITHOUT latching foreignDisk or taintedPersisted so
++		// taint persistence retries cleanly once storage recovers.
++		if e.sealed {
++			e.sealed = false
++			e.sealedAt = 0
++			e.sealedReceiptSHA = ""
++		}
++		return false, ErrUnavailable
 +	case diskReceiptPreserveUntouched:
 +		e.tainted = true
 +		e.sealed = false
@@ -38277,17 +38515,22 @@ index e69de29..601f6fb 100644
 +		if err := syncSealAncestorsForSubRootWithBudget(rootLease, launchRoot, e.launch, e.directory, root, launchDev, launchIno, hasLaunchID, inspectBudget); err != nil {
 +			return fail(true, err)
 +		}
-+		if sealed && !verifyReviewDirAllowedEntries(launchRoot, e.launch, e.started, true) {
-+			e.tainted = true
-+			e.sealed = false
-+			e.sealedAt = 0
-+			e.sealedReceiptSHA = ""
-+			e.foreignDisk = true
-+			e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
-+			e.markTaintedPersistedLocked()
-+			closeBudgetedPinnedDirFD(e.boundDirFD)
-+			e.boundDirFD = nil
-+			return false, ErrUnavailable
++		if sealed {
++			if okDir, transDir := verifyReviewDirAllowedEntriesStatus(launchRoot, e.launch, e.started, true); !okDir {
++				e.sealed = false
++				e.sealedAt = 0
++				e.sealedReceiptSHA = ""
++				if transDir {
++					return false, ErrUnavailable
++				}
++				e.tainted = true
++				e.foreignDisk = true
++				e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
++				e.markTaintedPersistedLocked()
++				closeBudgetedPinnedDirFD(e.boundDirFD)
++				e.boundDirFD = nil
++				return false, ErrUnavailable
++			}
 +		}
 +	} else {
 +		if err := syncPinnedDir(launchRoot, e.directory); err != nil {
@@ -74773,10 +75016,10 @@ index 0000000..664f6de
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..4533e2f
+index 0000000..1d91d50
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,2252 @@
+@@ -0,0 +1,2534 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -74792,6 +75035,7 @@ index 0000000..4533e2f
 +	"path/filepath"
 +	"strings"
 +	"sync/atomic"
++	"syscall"
 +	"testing"
 +	"time"
 +
@@ -77026,6 +77270,287 @@ index 0000000..4533e2f
 +		res.Release()
 +		if got := int(lstats.Load()); got > maxReclaimInspectPerCall {
 +			t.Fatalf("probe + ReserveReviewContext executed %d unfiltered top-level Lstats, exceeds %d", got, maxReclaimInspectPerCall)
++		}
++	})
++}
++
++func TestR261QuarantineAtomicQuotaStagingRollbackBudgetTransientReceiptIOAndUmaskInitSlot(t *testing.T) {
++	// 1. Sol R224 P2 #1:
++	//    Quarantine identity Lstat & rollback inside removeVerifiedLeafSubdirWithOpts MUST hold
++	//    idx.mu until identity is verified (never releasing the bucket slot before rollback), so
++	//    a concurrent admission cannot allocate the slot and push the bucket to capLimit+1.
++	t.Run("quarantine-holds-idx-mu-across-verify-and-rollback-preserves-cap", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r261-quarantine-atomic-idx")
++		lease, err := acquirePrivateRootLease(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer func() {
++			lease.Close()
++			retireCachedRootLock(root)
++		}()
++		stRoot, err := ensureStagingDir(lease.dir, root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		stRoot.Close()
++
++		launch := "review-e2610101-2222-4333-8444-555555550001"
++		dir := filepath.Join(root, launch)
++		if err := os.Mkdir(dir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		ancient := time.Now().Add(-48 * time.Hour)
++		rawM, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: launch, Started: ancient.UnixNano()})
++		if err := os.WriteFile(filepath.Join(dir, "producer.json"), rawM, 0600); err != nil {
++			t.Fatal(err)
++		}
++		_ = os.Chtimes(filepath.Join(dir, "producer.json"), ancient, ancient)
++		_ = os.Chtimes(dir, ancient, ancient)
++
++		idx, releaseIdx, _, err := acquireRootDirIndexForHandle(lease.dir)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer releaseIdx()
++		cntBefore, _, err := idx.bucketCount(lease.dir, true)
++		if err != nil || cntBefore != 1 {
++			t.Fatalf("initial bucketCount = (%d, %v), want (1, nil)", cntBefore, err)
++		}
++
++		// Observe the quarantine Lstat inside .staging/reclaim-*: idx.mu MUST already be held
++		// (TryLock == false) AND simulating a quarantine verify failure (removing/replacing or
++		// checking rollback) MUST restore launch atomically without dropping idx count below 1.
++		var sawQuarantineLstat atomic.Bool
++		var idxLockedDuringVerify atomic.Bool
++		restore := setTopLevelLstatHook(func(name string) {
++			if strings.HasPrefix(name, "reclaim-") && sawQuarantineLstat.CompareAndSwap(false, true) {
++				if idx.mu.TryLock() {
++					idx.mu.Unlock()
++					idxLockedDuringVerify.Store(false)
++				} else {
++					idxLockedDuringVerify.Store(true)
++				}
++			}
++		})
++		defer restore()
++
++		fi, err := os.Lstat(dir)
++		if err != nil {
++			t.Fatal(err)
++		}
++		dev, ino, hasID := statDevIno(fi)
++		budget := maxReclaimInspectPerCall
++		ok := removeVerifiedLeafSubdirWithOpts(lease.dir, root, launch, true, dev, ino, hasID, reviewDiskRetention, true, "", true, &budget, nil)
++		restore()
++		if !ok {
++			t.Fatalf("removeVerifiedLeafSubdirWithOpts failed unexpectedly")
++		}
++		if !sawQuarantineLstat.Load() || !idxLockedDuringVerify.Load() {
++			t.Fatalf("quarantine verify: saw=%v idxLocked=%v, want (true, true)", sawQuarantineLstat.Load(), idxLockedDuringVerify.Load())
++		}
++	})
++
++	// 2. Sol R224 P2 #2 + Astra R224 P2 #4:
++	//    Cold .staging creation rollback on syncPinnedDir failure MUST route through lstatTopLevel
++	//    and honor inspectBudget: with budget=2 (exhausted by ENOENT + post-Mkdir Lstat), rollback
++	//    skips its Lstat cleanly (actual Lstats == 2, never 3); with budget=64, rollback debits 1
++	//    (actual Lstats == 3, rem == 61) and removes the empty .staging dir.
++	t.Run("cold-staging-rollback-honors-budget-and-hooks-lstat", func(t *testing.T) {
++		rootTight := filepath.Join(t.TempDir(), "r261-staging-rollback-tight")
++		if err := ensurePrivateRoot(rootTight); err != nil {
++			t.Fatal(err)
++		}
++		defer retireCachedRootLock(rootTight)
++		rhTight, _, _, err := openVerifiedPrivateRoot(rootTight)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer rhTight.Close()
++
++		origSync := syncDirFn
++		syncDirFn = func(dir string) error {
++			if filepath.Clean(dir) == filepath.Clean(rootTight) {
++				return errors.New("injected root sync failure after Mkdir .staging")
++			}
++			if origSync != nil {
++				return origSync(dir)
++			}
++			return nil
++		}
++		defer func() { syncDirFn = origSync }()
++
++		var tightLstats atomic.Int32
++		restoreTight := setTopLevelLstatHook(func(string) { tightLstats.Add(1) })
++		bTight := 2
++		stTight, errTight := ensureStagingDirWithOptions(rhTight, rootTight, &bTight, nil)
++		restoreTight()
++		if stTight != nil {
++			stTight.Close()
++		}
++		if errTight == nil {
++			t.Fatalf("expected sync error from ensureStagingDirWithOptions")
++		}
++		if bTight != 0 || tightLstats.Load() != 2 {
++			t.Fatalf("tight budget=2 cold .staging sync fail: rem=%d lstats=%d, want (0, 2)", bTight, tightLstats.Load())
++		}
++
++		// With ample budget=64, rollback runs through lstatTopLevel (3 total Lstats, rem=61) and cleans .staging.
++		rootAmple := filepath.Join(t.TempDir(), "r261-staging-rollback-ample")
++		if err := ensurePrivateRoot(rootAmple); err != nil {
++			t.Fatal(err)
++		}
++		defer retireCachedRootLock(rootAmple)
++		rhAmple, _, _, err := openVerifiedPrivateRoot(rootAmple)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer rhAmple.Close()
++		syncDirFn = func(dir string) error {
++			if filepath.Clean(dir) == filepath.Clean(rootAmple) {
++				return errors.New("injected root sync failure")
++			}
++			if origSync != nil {
++				return origSync(dir)
++			}
++			return nil
++		}
++		var ampleLstats atomic.Int32
++		restoreAmple := setTopLevelLstatHook(func(string) { ampleLstats.Add(1) })
++		bAmple := 64
++		stAmple, errAmple := ensureStagingDirWithOptions(rhAmple, rootAmple, &bAmple, nil)
++		restoreAmple()
++		if stAmple != nil {
++			stAmple.Close()
++		}
++		if errAmple == nil {
++			t.Fatalf("expected sync error from ensureStagingDirWithOptions (ample)")
++		}
++		if bAmple != 61 || ampleLstats.Load() != 3 {
++			t.Fatalf("ample budget=64 cold .staging sync fail: rem=%d lstats=%d, want (61, 3)", bAmple, ampleLstats.Load())
++		}
++		if _, statErr := os.Lstat(filepath.Join(rootAmple, ".staging")); !errors.Is(statErr, os.ErrNotExist) {
++			t.Fatalf("expected .staging rolled back cleanly with ample budget, statErr=%v", statErr)
++		}
++	})
++
++	// 3. Astra R224 P2 #2:
++	//    Transient I/O / permission error reading receipt.json MUST return diskReceiptTransientUnavailable
++	//    and MUST NOT latch foreignDisk=true or taintedPersisted=true so taint persistence retries
++	//    once storage recovers.
++	t.Run("transient-receipt-io-error-never-latches-foreignDisk-or-skips-taint-retry", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r261-transient-receipt-io")
++		launch := "review-e2610301-2222-4333-8444-555555550001"
++		res, err := ReserveReview(root, launch)
++		if err != nil || res == nil {
++			t.Fatalf("ReserveReview failed: res=%v err=%v", res, err)
++		}
++		defer retireCachedRootLock(root)
++		// Closed *os.Root triggers deterministic non-ENOENT error on both root (Linux Docker) and non-root.
++		closedRoot, err := os.OpenRoot(filepath.Join(root, launch))
++		if err != nil {
++			res.Release()
++			t.Fatal(err)
++		}
++		_ = closedRoot.Close()
++		if got := res.entry.inspectDiskReceiptBeforeWriteLocked(closedRoot); got != diskReceiptTransientUnavailable {
++			res.Release()
++			t.Fatalf("inspectDiskReceiptBeforeWriteLocked(closedRoot) = %v, want diskReceiptTransientUnavailable", got)
++		}
++		res.Release()
++
++		// On non-root hosts, verify real EACCES on receipt.json preserves retryable taint state until chmod 0600.
++		if os.Geteuid() != 0 {
++			launch2 := "review-e2610302-2222-4333-8444-555555550002"
++			sess2 := "22222222-2222-4333-8444-555555552612"
++			ctx2, c2, err := BeginReview(context.Background(), root, launch2, sess2, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview: %v", err)
++			}
++			_ = ctx2
++			c2.Complete(false)
++			c2.HandlerDone(false)
++			// Persist an initial valid receipt.json first, then make receipt.json temporarily unreadable (0000).
++			recPath := filepath.Join(root, launch2, "receipt.json")
++			if _, statErr := os.Lstat(recPath); statErr != nil {
++				t.Fatalf("expected receipt.json on disk: %v", statErr)
++			}
++			key2 := filepath.Clean(root) + "\x00" + launch2
++			reviewMu.Lock()
++			ent2 := reviewLedger[key2]
++			reviewMu.Unlock()
++			if ent2 == nil {
++				t.Fatal("missing ledger entry for launch2")
++			}
++			// Reset tainted state to simulate a fresh taint hitting EACCES on receipt.json.
++			ent2.mu.Lock()
++			ent2.tainted = false
++			ent2.taintedPersisted = false
++			ent2.taintedPersistedAtomic.Store(false)
++			ent2.foreignDisk = false
++			ent2.mu.Unlock()
++			if err := os.Chmod(recPath, 0000); err != nil {
++				t.Fatal(err)
++			}
++			defer func() { _ = os.Chmod(recPath, 0600) }()
++
++			ent2.mu.Lock()
++			ent2.taintAndPersistLocked()
++			gotForeign := ent2.foreignDisk
++			gotPersisted := ent2.taintedPersisted
++			ent2.mu.Unlock()
++			if gotForeign || gotPersisted {
++				t.Fatalf("EACCES on receipt.json latched foreignDisk=%v taintedPersisted=%v, want (false, false)", gotForeign, gotPersisted)
++			}
++			// Restore readability -> retry MUST succeed and persist taint!
++			if err := os.Chmod(recPath, 0600); err != nil {
++				t.Fatal(err)
++			}
++			ent2.mu.Lock()
++			ent2.taintAndPersistLocked()
++			gotPersisted2 := ent2.taintedPersisted
++			ent2.mu.Unlock()
++			if !gotPersisted2 {
++				t.Fatalf("taint retry after restoring 0600 did not persist taint")
++			}
++		}
++	})
++
++	// 4. Astra R224 P2 #3:
++	//    A restrictive process umask stripping owner write bit (0277 -> 0500) MUST NOT wedge the
++	//    fixed .cliproxy-root-init-* slot: newly-created empty slots are Fchmod(0700)'d and
++	//    published cleanly, and an unreadable 0777 umask cleans up its newly-created empty slot.
++	t.Run("restrictive-umask-init-slot-fchmod-and-cleanup", func(t *testing.T) {
++		parent := t.TempDir()
++		root500 := filepath.Join(parent, "r261-umask-0277")
++		oldMask := syscall.Umask(0277)
++		err500 := ensurePrivateRoot(root500)
++		syscall.Umask(oldMask)
++		if err500 != nil {
++			t.Fatalf("ensurePrivateRoot under umask 0277 failed: %v", err500)
++		}
++		defer retireCachedRootLock(root500)
++		fi, err := os.Lstat(root500)
++		if err != nil || fi.Mode().Perm() != 0700 {
++			t.Fatalf("root500 mode = (%v, %v), want 0700", fi, err)
++		}
++
++		if os.Geteuid() != 0 {
++			root000 := filepath.Join(parent, "r261-umask-0777")
++			slotPath := filepath.Join(parent, rootInitSlotName(filepath.Base(root000)))
++			m2 := syscall.Umask(0777)
++			err000 := ensurePrivateRoot(root000)
++			syscall.Umask(m2)
++			if err000 == nil {
++				t.Fatalf("expected ensurePrivateRoot under umask 0777 to fail closed on non-root")
++			}
++			if _, statErr := os.Lstat(slotPath); !errors.Is(statErr, os.ErrNotExist) {
++				t.Fatalf("newly-created unreadable init slot %s was left behind after umask 0777 failure: %v", slotPath, statErr)
++			}
++			if errRetry := ensurePrivateRoot(root000); errRetry != nil {
++				t.Fatalf("ensurePrivateRoot after restoring umask failed: %v", errRetry)
++			}
++			defer retireCachedRootLock(root000)
 +		}
 +	})
 +}
