@@ -1,8 +1,8 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29..f48eb49 100644
+index e69de29..90fd9f4 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
-@@ -0,0 +1,600 @@
+@@ -0,0 +1,608 @@
 +package middleware
 +
 +import (
@@ -143,6 +143,8 @@ index e69de29..f48eb49 100644
 +			}
 +			if errors.Is(taintErr, preflightreceipt.ErrForbidden) {
 +				status = http.StatusForbidden
++			} else if errors.Is(taintErr, preflightreceipt.ErrUnavailable) {
++				status = http.StatusServiceUnavailable
 +			}
 +		}
 +		rc := http.NewResponseController(w)
@@ -262,8 +264,11 @@ index e69de29..f48eb49 100644
 +				status := http.StatusBadRequest
 +				if attrLaunch, ok := uniqueValidReviewLaunch(c.Request.Header); ok {
 +					earlyCtx, earlyCancel := context.WithTimeout(c.Request.Context(), preflightreceipt.ReviewBodyReadTimeout)
-+					if errors.Is(preflightreceipt.TaintExistingReviewOwnedContext(earlyCtx, root, attrLaunch), preflightreceipt.ErrForbidden) {
++					taintErr := preflightreceipt.TaintExistingReviewOwnedContext(earlyCtx, root, attrLaunch)
++					if errors.Is(taintErr, preflightreceipt.ErrForbidden) {
 +						status = http.StatusForbidden
++					} else if errors.Is(taintErr, preflightreceipt.ErrUnavailable) {
++						status = http.StatusServiceUnavailable
 +					}
 +					earlyCancel()
 +				}
@@ -273,8 +278,11 @@ index e69de29..f48eb49 100644
 +			if sessionAmbiguous || !sessionPresent || anyPreflightNamespace || isPreflight || c.Request.Method != http.MethodPost || !canonOK || canonPath != "/v1/responses" || hasAnyHeaderValue(c.Request.Header, "Upgrade") || !preflightreceipt.ValidReviewSession(session) {
 +				status := http.StatusBadRequest
 +				earlyCtx, earlyCancel := context.WithTimeout(c.Request.Context(), preflightreceipt.ReviewBodyReadTimeout)
-+				if errors.Is(preflightreceipt.TaintExistingReviewOwnedContext(earlyCtx, root, launch), preflightreceipt.ErrForbidden) {
++				taintErr := preflightreceipt.TaintExistingReviewOwnedContext(earlyCtx, root, launch)
++				if errors.Is(taintErr, preflightreceipt.ErrForbidden) {
 +					status = http.StatusForbidden
++				} else if errors.Is(taintErr, preflightreceipt.ErrUnavailable) {
++					status = http.StatusServiceUnavailable
 +				}
 +				earlyCancel()
 +				abortClose(status)
@@ -2895,10 +2903,10 @@ index 0000000..71013f4
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..720c7de 100644
+index e69de29..baf3445 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,3262 @@
+@@ -0,0 +1,3278 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -6152,6 +6160,10 @@ index e69de29..720c7de 100644
 +			t.Fatalf("%s returned %d (body=%s), want 403", coldAtk.name, rec.Code, rec.Body.String())
 +		}
 +	}
++	recBetaColdResponses := send(srv.Handler(), "key-beta", http.MethodPost, "/v1/responses", "", alphaLaunch, alphaSess, `{"model":"gpt-6.2-sol","stream":true,"input":"cold-hijack"}`)
++	if recBetaColdResponses.Code != http.StatusForbidden {
++		t.Fatalf("beta cold-restart /v1/responses = %d (body=%s), want 403", recBetaColdResponses.Code, recBetaColdResponses.Body.String())
++	}
 +	recBetaCold := send(srv.Handler(), "key-beta", http.MethodPost, "/v1/review-receipts/seal", "", alphaLaunch, alphaSess, "")
 +	if recBetaCold.Code != http.StatusForbidden || strings.Contains(recBetaCold.Body.String(), sealBody.ReceiptSHA256) {
 +		t.Fatalf("beta cold-restart seal = %d (body=%s), want 403 without digest", recBetaCold.Code, recBetaCold.Body.String())
@@ -6159,6 +6171,18 @@ index e69de29..720c7de 100644
 +	recAlphaCold := send(srv.Handler(), "key-alpha", http.MethodPost, "/v1/review-receipts/seal", "", alphaLaunch, alphaSess, "")
 +	if recAlphaCold.Code != http.StatusOK || !strings.Contains(recAlphaCold.Body.String(), sealBody.ReceiptSHA256) {
 +		t.Fatalf("alpha cold-restart seal = %d (body=%s), want 200 with %s", recAlphaCold.Code, recAlphaCold.Body.String(), sealBody.ReceiptSHA256)
++	}
++
++	// Astra R240 P1 #2 + P2: Cold disallowed request targeting a corrupt launch dir (missing producer.json)
++	// MUST return 503 Service Unavailable without enqueueing any disk taint job or mutating root state.
++	const corruptHTTPLaunch = "review-e2720209-2222-4333-8444-555555550009"
++	if err := os.Mkdir(filepath.Join(root, corruptHTTPLaunch), 0o700); err != nil {
++		t.Fatalf("mkdir corruptHTTPLaunch: %v", err)
++	}
++	preflightreceipt.ResetReviewStateForTest(root)
++	recCorruptDisallowed := send(srv.Handler(), "key-beta", http.MethodPost, "/v1/chat/completions", "", corruptHTTPLaunch, alphaSess, `{"model":"gpt-6.2-sol"}`)
++	if recCorruptDisallowed.Code != http.StatusServiceUnavailable {
++		t.Fatalf("beta cold-restart corrupt launch disallowed endpoint = %d (body=%s), want 503", recCorruptDisallowed.Code, recCorruptDisallowed.Body.String())
 +	}
 +}
 diff --git a/internal/api/server.go b/internal/api/server.go
@@ -15460,10 +15484,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..979a7f1 100644
+index e69de29..9f3db43 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,26634 @@
+@@ -0,0 +1,26883 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -16167,6 +16191,7 @@ index e69de29..979a7f1 100644
 +	cancelOpFailAndReleasePendingSlot cancelOpKind = iota
 +	cancelOpReleasePendingGuard
 +	cancelOpReleasePendingGuardClean
++	cancelOpReleasePendingTotalOnly
 +	cancelOpFailAndReleaseReservation
 +	cancelOpReleaseReviewWithSlot
 +	cancelOpRollbackUnpersisted
@@ -16262,13 +16287,23 @@ index e69de29..979a7f1 100644
 +)
 +
 +type rootInitGate struct {
-+	mu      sync.Mutex
++	mu      ctxMutex
 +	waiters int
 +}
 +
 +// acquireRootInitLock serializes cold root/staging initialization per clean root path without
 +// ever holding a global mutex across disk syscalls (mkdir/lstat/flock/fsync).
 +func acquireRootInitLock(root string) func() {
++	unlock, _ := acquireRootInitLockContext(nil, root)
++	return unlock
++}
++
++// acquireRootInitLockContext is the context-bounded variant of acquireRootInitLock.
++// It returns (nil, false) promptly if ctx expires while another goroutine holds the gate.
++func acquireRootInitLockContext(ctx context.Context, root string) (func(), bool) {
++	if ctx != nil && ctx.Err() != nil {
++		return nil, false
++	}
 +	rootInitGatesMu.Lock()
 +	g := rootInitGates[root]
 +	if g == nil {
@@ -16278,7 +16313,15 @@ index e69de29..979a7f1 100644
 +	g.waiters++
 +	rootInitGatesMu.Unlock()
 +
-+	g.mu.Lock()
++	if !g.mu.LockContext(ctx) {
++		rootInitGatesMu.Lock()
++		g.waiters--
++		if g.waiters == 0 && rootInitGates[root] == g {
++			delete(rootInitGates, root)
++		}
++		rootInitGatesMu.Unlock()
++		return nil, false
++	}
 +	return func() {
 +		g.mu.Unlock()
 +		rootInitGatesMu.Lock()
@@ -16287,7 +16330,7 @@ index e69de29..979a7f1 100644
 +			delete(rootInitGates, root)
 +		}
 +		rootInitGatesMu.Unlock()
-+	}
++	}, true
 +}
 +
 +func trimJSONSpace(b []byte) []byte {
@@ -17420,6 +17463,30 @@ index e69de29..979a7f1 100644
 +	cancelFailMu.Unlock()
 +}
 +
++func releasePendingTotalOnlyLocked() {
++	if pendingReviewTotal > 0 {
++		pendingReviewTotal--
++	}
++}
++
++func releasePendingTotalOnly() {
++	reviewMu.Lock()
++	releasePendingTotalOnlyLocked()
++	reviewMu.Unlock()
++}
++
++func releasePendingTotalOnlyNonBlocking() {
++	if reviewMu.TryLock() {
++		drainCancelFailLocked()
++		releasePendingTotalOnlyLocked()
++		reviewMu.Unlock()
++		return
++	}
++	enqueueCancelSlotRelease(cancelSlotReleaseOp{
++		kind: cancelOpReleasePendingTotalOnly,
++	})
++}
++
 +func releasePendingSlotLocked(key string) {
 +	if pendingReviewTotal > 0 {
 +		pendingReviewTotal--
@@ -17767,6 +17834,8 @@ index e69de29..979a7f1 100644
 +			releasePendingGuardLocked(op.key, op.owner, op.turnSeq, op.holdsSlot)
 +		case cancelOpReleasePendingGuardClean:
 +			releasePendingGuardCleanLocked(op.key, op.owner, op.holdsSlot)
++		case cancelOpReleasePendingTotalOnly:
++			releasePendingTotalOnlyLocked()
 +		case cancelOpFailAndReleaseReservation:
 +			failAndReleaseReservationEntryLocked(op.entry, op.turnSeq, op.pendingTainted, op.pendingFailedSeq, op.holdsSlot)
 +		case cancelOpReleaseReviewWithSlot:
@@ -17939,6 +18008,14 @@ index e69de29..979a7f1 100644
 +		reviewMu.Unlock()
 +		return nil, ErrUnavailable
 +	}
++	if af := activeSealFlights[key]; af != nil {
++		if !reviewOwnerMatches(af.owner, callerOwner) {
++			reviewMu.Unlock()
++			return nil, ErrForbidden
++		}
++		reviewMu.Unlock()
++		return nil, errReviewSealed
++	}
 +	entry := reviewLedger[key]
 +	if entry != nil && (entry.owner != "" || entry.ownerTag == "") && !reviewOwnerMatches(entry.owner, callerOwner) {
 +		reviewMu.Unlock()
@@ -17992,6 +18069,12 @@ index e69de29..979a7f1 100644
 +		reviewMu.Unlock()
 +		return nil, ErrUnavailable
 +	}
++	// Sol/Astra R240 P1 #1: For cold launches whose ownership is NOT yet established in memory
++	// (no pendingReviewLaunches[key] and no owner-known reviewLedger[key]), reserve ONLY the global
++	// 32-slot pendingReviewTotal cap here and defer publishing pendingReviewLaunches[key] until after
++	// read-only disk owner verification succeeds, so a non-owner cannot preempt a real owner's Seal.
++	ownerVerifiedInMemory := st != nil || (entry != nil && (entry.owner != "" || entry.ownerTag == ""))
++	publishedPending := false
 +	if st != nil {
 +		if st.tainted.Load() {
 +			if entry != nil {
@@ -18002,6 +18085,7 @@ index e69de29..979a7f1 100644
 +		}
 +		st.count++
 +		pendingReviewTotal++
++		publishedPending = true
 +	} else {
 +		if len(pendingReviewLaunches) >= maxPendingReviewLaunches {
 +			if entry != nil {
@@ -18010,76 +18094,135 @@ index e69de29..979a7f1 100644
 +			reviewMu.Unlock()
 +			return nil, ErrUnavailable
 +		}
-+		pendingReviewLaunches[key] = &pendingReviewState{count: 1, owner: callerOwner, started: time.Now().UnixNano()}
-+		syncActiveCancelKeyLocked(key)
 +		pendingReviewTotal++
++		if ownerVerifiedInMemory {
++			pendingReviewLaunches[key] = &pendingReviewState{count: 1, owner: callerOwner, started: time.Now().UnixNano()}
++			syncActiveCancelKeyLocked(key)
++			publishedPending = true
++		}
 +	}
 +	waitDiskTaint := pendingDiskTaintKeys[taintKey]
 +	reviewMu.Unlock()
++
++	releaseUnpublishedOrFailLocked := func(fail bool) {
++		if publishedPending {
++			if fail {
++				failAndReleasePendingSlotLocked(key, turnSeq)
++			} else {
++				releasePendingSlotLocked(key)
++			}
++		} else {
++			releasePendingTotalOnlyLocked()
++		}
++	}
++	releaseUnpublishedOrFailNonBlocking := func() {
++		if publishedPending {
++			failAndReleasePendingSlotNonBlocking(key, turnSeq)
++		} else {
++			releasePendingTotalOnlyNonBlocking()
++		}
++	}
 +
 +	if waitDiskTaint != nil {
 +		select {
 +		case <-waitDiskTaint.done:
 +		case <-ctx.Done():
-+			failAndReleasePendingSlotNonBlocking(key, turnSeq)
++			releaseUnpublishedOrFailNonBlocking()
 +			return nil, ErrUnavailable
 +		}
 +		if !reviewMu.LockContext(ctx) {
-+			failAndReleasePendingSlotNonBlocking(key, turnSeq)
++			releaseUnpublishedOrFailNonBlocking()
 +			return nil, ErrUnavailable
 +		}
 +		drainCancelFailLocked()
 +		if waitDiskTaint.uncertain {
-+			failAndReleasePendingSlotLocked(key, turnSeq)
++			releaseUnpublishedOrFailLocked(true)
 +			reviewMu.Unlock()
 +			return nil, ErrUnavailable
 +		}
 +		if dt := pendingDiskTaintKeys[taintKey]; dt != nil {
-+			failAndReleasePendingSlotLocked(key, turnSeq)
++			releaseUnpublishedOrFailLocked(true)
 +			reviewMu.Unlock()
 +			return nil, ErrUnavailable
 +		}
 +		if taintWriteOverflow {
-+			failAndReleasePendingSlotLocked(key, turnSeq)
++			releaseUnpublishedOrFailLocked(true)
 +			reviewMu.Unlock()
 +			return nil, ErrUnavailable
 +		}
++		if af := activeSealFlights[key]; af != nil {
++			if !reviewOwnerMatches(af.owner, callerOwner) {
++				if publishedPending {
++					releasePendingGuardCleanLocked(key, callerOwner, true)
++				} else {
++					releasePendingTotalOnlyLocked()
++				}
++				reviewMu.Unlock()
++				return nil, ErrForbidden
++			}
++			releaseUnpublishedOrFailLocked(false)
++			reviewMu.Unlock()
++			return nil, errReviewSealed
++		}
 +		if ent := reviewLedger[key]; ent != nil {
 +			if (ent.owner != "" || ent.ownerTag == "") && !reviewOwnerMatches(ent.owner, callerOwner) {
-+				releasePendingGuardCleanLocked(key, callerOwner, true)
++				if publishedPending {
++					releasePendingGuardCleanLocked(key, callerOwner, true)
++				} else {
++					releasePendingTotalOnlyLocked()
++				}
 +				reviewMu.Unlock()
 +				return nil, ErrForbidden
 +			}
 +			if ent.sealedFlag || ent.sealing {
-+				releasePendingSlotLocked(key)
++				releaseUnpublishedOrFailLocked(false)
 +				reviewMu.Unlock()
 +				return nil, errReviewSealed
 +			}
 +			if ent.pendingTaint.Load() || ent.sealDecision.Load() == sealDecisionTainted {
-+				failAndReleasePendingSlotLocked(key, turnSeq)
++				releaseUnpublishedOrFailLocked(true)
 +				reviewMu.Unlock()
 +				return nil, ErrUnavailable
 +			}
 +		}
 +		if bind, sealedBound := sealedBindings[key]; sealedBound {
 +			if bind.owner != "" && !reviewOwnerMatches(bind.owner, callerOwner) {
-+				releasePendingGuardCleanLocked(key, callerOwner, true)
++				if publishedPending {
++					releasePendingGuardCleanLocked(key, callerOwner, true)
++				} else {
++					releasePendingTotalOnlyLocked()
++				}
 +				reviewMu.Unlock()
 +				return nil, ErrForbidden
 +			}
-+			releasePendingSlotLocked(key)
++			releaseUnpublishedOrFailLocked(false)
 +			reviewMu.Unlock()
 +			return nil, errReviewSealed
 +		}
-+		if curSt := pendingReviewLaunches[key]; curSt != nil && curSt.tainted.Load() {
-+			failAndReleasePendingSlotLocked(key, turnSeq)
-+			reviewMu.Unlock()
-+			return nil, ErrUnavailable
++		if curSt := pendingReviewLaunches[key]; curSt != nil {
++			if !reviewOwnerMatches(curSt.owner, callerOwner) {
++				if publishedPending {
++					releasePendingGuardCleanLocked(key, callerOwner, true)
++				} else {
++					releasePendingTotalOnlyLocked()
++				}
++				reviewMu.Unlock()
++				return nil, ErrForbidden
++			}
++			if curSt.tainted.Load() {
++				releaseUnpublishedOrFailLocked(true)
++				reviewMu.Unlock()
++				return nil, ErrUnavailable
++			}
 +		}
 +		reviewMu.Unlock()
 +	}
 +
-+	doneCh := make(chan bool, 1)
++	type pendingCheckRes struct {
++		bad    bool
++		coldSt coldDiskOwnerStatus
++	}
++	doneCh := make(chan pendingCheckRes, 1)
 +	var stateMu sync.Mutex
 +	callerLeft := false
 +	go func() {
@@ -18097,34 +18240,117 @@ index e69de29..979a7f1 100644
 +				reviewMu.Unlock()
 +			}
 +		}
++		coldSt := coldDiskOwnerNotFound
++		if !bad && !publishedPending {
++			coldSt, _ = probeColdDiskOwnerReadOnlyWithCtxBudget(ctx, cleanRoot, launch, callerOwner, nil)
++		}
 +		stateMu.Lock()
 +		left := callerLeft
 +		if !left {
-+			doneCh <- bad
++			doneCh <- pendingCheckRes{bad: bad, coldSt: coldSt}
 +		}
 +		stateMu.Unlock()
 +		if left {
-+			failAndReleasePendingSlot(key, turnSeq)
++			if publishedPending {
++				failAndReleasePendingSlot(key, turnSeq)
++			} else {
++				releasePendingTotalOnly()
++			}
 +		}
 +	}()
 +	select {
-+	case bad := <-doneCh:
-+		if bad {
-+			failAndReleasePendingSlotNonBlocking(key, turnSeq)
++	case res := <-doneCh:
++		if res.bad {
++			releaseUnpublishedOrFailNonBlocking()
 +			return nil, ErrUnavailable
++		}
++		if !publishedPending {
++			if res.coldSt == coldDiskOwnerForbidden {
++				releasePendingTotalOnlyNonBlocking()
++				return nil, ErrForbidden
++			}
++			if res.coldSt != coldDiskOwnerNotFound && res.coldSt != coldDiskOwnerMatched {
++				releasePendingTotalOnlyNonBlocking()
++				return nil, ErrUnavailable
++			}
++			if !reviewMu.LockContext(ctx) {
++				releasePendingTotalOnlyNonBlocking()
++				return nil, ErrUnavailable
++			}
++			drainCancelFailLocked()
++			if reclaimingKeys[key] || taintWriteOverflow || pendingDiskTaintKeys[taintKey] != nil {
++				releasePendingTotalOnlyLocked()
++				reviewMu.Unlock()
++				return nil, ErrUnavailable
++			}
++			if af := activeSealFlights[key]; af != nil {
++				releasePendingTotalOnlyLocked()
++				reviewMu.Unlock()
++				if !reviewOwnerMatches(af.owner, callerOwner) {
++					return nil, ErrForbidden
++				}
++				return nil, errReviewSealed
++			}
++			if ent := reviewLedger[key]; ent != nil {
++				if (ent.owner != "" || ent.ownerTag == "") && !reviewOwnerMatches(ent.owner, callerOwner) {
++					releasePendingTotalOnlyLocked()
++					reviewMu.Unlock()
++					return nil, ErrForbidden
++				}
++				if ent.sealedFlag || ent.sealing {
++					releasePendingTotalOnlyLocked()
++					reviewMu.Unlock()
++					return nil, errReviewSealed
++				}
++				if ent.pendingTaint.Load() || ent.sealDecision.Load() == sealDecisionTainted {
++					releasePendingTotalOnlyLocked()
++					reviewMu.Unlock()
++					return nil, ErrUnavailable
++				}
++			}
++			if bind, sealedBound := sealedBindings[key]; sealedBound {
++				releasePendingTotalOnlyLocked()
++				reviewMu.Unlock()
++				if bind.owner != "" && !reviewOwnerMatches(bind.owner, callerOwner) {
++					return nil, ErrForbidden
++				}
++				return nil, errReviewSealed
++			}
++			if curSt := pendingReviewLaunches[key]; curSt != nil {
++				if !reviewOwnerMatches(curSt.owner, callerOwner) {
++					releasePendingTotalOnlyLocked()
++					reviewMu.Unlock()
++					return nil, ErrForbidden
++				}
++				if curSt.tainted.Load() {
++					releasePendingTotalOnlyLocked()
++					reviewMu.Unlock()
++					return nil, ErrUnavailable
++				}
++				curSt.count++
++			} else {
++				if len(pendingReviewLaunches) >= maxPendingReviewLaunches {
++					releasePendingTotalOnlyLocked()
++					reviewMu.Unlock()
++					return nil, ErrUnavailable
++				}
++				pendingReviewLaunches[key] = &pendingReviewState{count: 1, owner: callerOwner, started: time.Now().UnixNano()}
++				syncActiveCancelKeyLocked(key)
++			}
++			reviewMu.Unlock()
 +		}
 +		g := &PendingReviewGuard{key: key, owner: callerOwner, turnSeq: turnSeq}
 +		g.holdsSlot.Store(true)
 +		return g, nil
 +	case <-ctx.Done():
-+		// Keep the pending slot active (blocking SealReview via st.count > 0) until either
-+		// the path-check goroutine atomically records failure then releases the slot (left=true),
-+		// or the ordered non-blocking cancel-cleanup queue does so (doneCh already delivered).
++		// Keep the pending slot active (blocking SealReview via st.count > 0 when already published,
++		// or holding only the global pendingReviewTotal slot while cold probing) until either the
++		// worker goroutine finishes cleanup (left=true) or non-blocking cleanup runs (doneCh ready).
 +		stateMu.Lock()
 +		select {
 +		case <-doneCh:
 +			stateMu.Unlock()
-+			failAndReleasePendingSlotNonBlocking(key, turnSeq)
++			releaseUnpublishedOrFailNonBlocking()
 +			return nil, ErrUnavailable
 +		default:
 +			callerLeft = true
@@ -28355,7 +28581,7 @@ index e69de29..979a7f1 100644
 +	}
 +	defer subRoot.Close()
 +	ownerTag, ownerErr := checkSubRootOwnerAccess(rootHandle, subRoot, launch, callerOwner)
-+	if ownerErr != nil {
++	if ownerErr != nil && !errors.Is(ownerErr, errInvalidProducerMarker) {
 +		return nil, true, ownerErr
 +	}
 +	ent, onDisk, loadErr := loadReviewEntryFromSubRoot(subRoot, subFI.ModTime(), dir, launch, session, now)
@@ -30023,11 +30249,15 @@ index e69de29..979a7f1 100644
 +	}
 +	// Launch is not resolved in memory: run a strictly read-only, lock-free disk owner probe
 +	// BEFORE queueing any background disk taint job so a cross-principal request on a cold-restarted
-+	// launch immediately receives ErrForbidden (403) with zero disk mutation or taint-queue usage.
-+	coldSt, _, probeDone := probeColdDiskOwnerContext(ctx, root, launch, callerOwner)
++	// launch immediately receives ErrForbidden (403) and an unverified/corrupt cold probe fails closed
++	// with ErrUnavailable (503) without mutating diskTaintQueue or diskTaintDroppedRoots.
++	coldSt, _, probeDone := probeColdDiskOwnerContext(ctx, root, launch, callerOwner, false)
 +	if probeDone {
 +		if coldSt == coldDiskOwnerForbidden {
 +			return ErrForbidden
++		}
++		if coldSt == coldDiskOwnerInvalidMarker {
++			return ErrUnavailable
 +		}
 +		if coldSt == coldDiskOwnerNotFound && callerOwner != "" {
 +			// Re-check in-memory state once in case the real owner started launch concurrently.
@@ -30038,9 +30268,14 @@ index e69de29..979a7f1 100644
 +				if handled {
 +					return err
 +				}
++			} else if handled, err := taintActiveInMemoryNonBlocking(key, callerOwner); handled {
++				return err
 +			}
 +			return nil
 +		}
++	}
++	if callerOwner != "" && (!probeDone || coldSt != coldDiskOwnerMatched) {
++		return ErrUnavailable
 +	}
 +	acquired := false
 +	if ctx != nil {
@@ -30214,7 +30449,9 @@ index e69de29..979a7f1 100644
 +			hasPreloaded := false
 +			if !inLedger && !hasCachedRootLock(root) {
 +				preloadedDisk, preloadedOnDisk, lerr = loadReviewEntryFromDiskWithBudget(filepath.Join(root, launch), launch, "", callerOwner, nowLoad, &localBudget)
-+				if lerr == nil {
++				if lerr == nil && preloadedOnDisk && preloadedDisk != nil && preloadedDisk.foreignDisk {
++					lerr = ErrUnavailable
++				} else if lerr == nil {
 +					hasPreloaded = true
 +				}
 +			}
@@ -30269,6 +30506,9 @@ index e69de29..979a7f1 100644
 +				if errors.Is(err, ErrForbidden) {
 +					return nil, ErrForbidden
 +				}
++				return nil, ErrUnavailable
++			}
++			if preloadedOnDisk && preloadedDisk != nil && preloadedDisk.foreignDisk {
 +				return nil, ErrUnavailable
 +			}
 +			hasPreloaded = true
@@ -31050,6 +31290,9 @@ index e69de29..979a7f1 100644
 +		if errors.Is(ownerErr, ErrForbidden) {
 +			return SealForbidden, "", 0, 0, false, nil, 0
 +		}
++		if errors.Is(ownerErr, errInvalidProducerMarker) {
++			return SealRejected, "", 0, 0, false, nil, 0
++		}
 +		return SealUnavailable, "", 0, 0, false, nil, 0
 +	}
 +	diskEntry, onDisk, err := loadReviewEntryFromSubRoot(subRoot, subFI.ModTime(), dir, launch, session, now)
@@ -31771,13 +32014,13 @@ index e69de29..979a7f1 100644
 +			reviewMu.Unlock()
 +			return SealForbidden, ""
 +		}
-+		// Sol R239 P1 #1 & #2: For cold launches not present in memory (reviewLedger / pendingReviewLaunches /
-+		// sealedBindings), verify disk ownership strictly read-only BEFORE registering activeSealFlights[key],
-+		// acquiring root flock, sweeping .staging, or reclaiming expired receipts. A non-owner arriving first
-+		// on cold restart can neither register a blocking flight nor trigger any disk mutation.
++		// Sol R239 P1 #1 & #2 + Sol/Astra R240 P1 #2/#4 + P2: For cold launches not present in memory
++		// (reviewLedger / pendingReviewLaunches / sealedBindings), verify disk ownership AND peer flock
++		// strictly read-only inside a single ctx-bounded probe BEFORE registering activeSealFlights[key],
++		// acquiring root flock, sweeping .staging, or reclaiming expired receipts.
 +		if !coldPreChecked && st == nil && ent == nil && !hasBind {
 +			reviewMu.Unlock()
-+			coldSt, lstatUsed, probeDone := probeColdDiskOwnerContext(ctx, root, launch, callerOwner)
++			coldSt, lstatUsed, probeDone := probeColdDiskOwnerContext(ctx, root, launch, callerOwner, true)
 +			if lstatUsed && initialInspectBudget > 0 {
 +				initialInspectBudget--
 +			}
@@ -31787,10 +32030,7 @@ index e69de29..979a7f1 100644
 +			if coldSt == coldDiskOwnerForbidden {
 +				return SealForbidden, ""
 +			}
-+			if coldSt == coldDiskOwnerNotFound {
-+				if peerHoldsRootFlockReadOnly(root) {
-+					return SealUnavailable, ""
-+				}
++			if coldSt == coldDiskOwnerNotFound || coldSt == coldDiskOwnerInvalidMarker {
 +				// Re-check in-memory state once in case the launch appeared concurrently while probing.
 +				if !reviewMu.LockContext(ctx) {
 +					return SealUnavailable, ""
@@ -40628,15 +40868,19 @@ index e69de29..979a7f1 100644
 +	return marker.Started, true, false
 +}
 +
++var errInvalidProducerMarker = errors.New("invalid producer marker")
++
 +// checkSubRootOwnerAccess verifies whether callerOwner is permitted to access an existing
 +// review launch subdir on disk by checking producer.json's owner_tag against rootHandle's .staging-key.
++// Missing, malformed, or launch-mismatched producer.json returns errInvalidProducerMarker so cold
++// read-only probes reject foreign/corrupt subdirs before touching root locks or .staging.
 +func checkSubRootOwnerAccess(rootHandle, subRoot *os.Root, launch, callerOwner string) (string, error) {
 +	marker, ok, trans := readVerifiedProducerMarkerFullInSubdirStatus(subRoot, launch)
 +	if trans {
 +		return "", ErrUnavailable
 +	}
 +	if !ok {
-+		return "", nil
++		return "", errInvalidProducerMarker
 +	}
 +	if marker.OwnerTag == "" && callerOwner == "" {
 +		return "", nil
@@ -40664,6 +40908,7 @@ index e69de29..979a7f1 100644
 +	coldDiskOwnerNotFound coldDiskOwnerStatus = iota
 +	coldDiskOwnerMatched
 +	coldDiskOwnerForbidden
++	coldDiskOwnerInvalidMarker
 +	coldDiskOwnerUnavailable
 +)
 +
@@ -40672,6 +40917,10 @@ index e69de29..979a7f1 100644
 +// sweeping .staging, WITHOUT reclaiming expired receipts, and WITHOUT mutating disk or ledger.
 +// Returns (status, lstatUsed) where lstatUsed is true iff a top-level lstatTopLevel was executed.
 +func probeColdDiskOwnerReadOnlyWithBudget(root, launch, callerOwner string, inspectBudget *int) (coldDiskOwnerStatus, bool) {
++	return probeColdDiskOwnerReadOnlyWithCtxBudget(nil, root, launch, callerOwner, inspectBudget)
++}
++
++func probeColdDiskOwnerReadOnlyWithCtxBudget(ctx context.Context, root, launch, callerOwner string, inspectBudget *int) (coldDiskOwnerStatus, bool) {
 +	notifyColdDiskOwnerProbe(callerOwner)
 +	rootHandle, _, _, err := openVerifiedPrivateRoot(root)
 +	if err != nil {
@@ -40686,6 +40935,10 @@ index e69de29..979a7f1 100644
 +			return coldDiskOwnerUnavailable, false
 +		}
 +		*inspectBudget--
++	} else if ctx != nil {
++		if !debitAdmissionBudget(ctx) {
++			return coldDiskOwnerUnavailable, false
++		}
 +	}
 +	subRoot, _, err := openVerifiedSubdir(rootHandle, launch)
 +	if err != nil {
@@ -40698,6 +40951,9 @@ index e69de29..979a7f1 100644
 +	_, ownerErr := checkSubRootOwnerAccess(rootHandle, subRoot, launch, callerOwner)
 +	if errors.Is(ownerErr, ErrForbidden) {
 +		return coldDiskOwnerForbidden, true
++	}
++	if errors.Is(ownerErr, errInvalidProducerMarker) {
++		return coldDiskOwnerInvalidMarker, true
 +	}
 +	if ownerErr != nil {
 +		return coldDiskOwnerUnavailable, true
@@ -40716,38 +40972,52 @@ index e69de29..979a7f1 100644
 +	return held
 +}
 +
-+// peerHoldsRootFlockReadOnly checks without mutating root or sweeping .staging whether another
-+// process currently holds the exclusive single-writer BSD flock on root's directory inode.
-+func peerHoldsRootFlockReadOnly(root string) bool {
++// peerHoldsRootFlockReadOnlyContext checks without mutating root or sweeping .staging whether
++// another process currently holds the exclusive single-writer BSD flock on root's directory inode.
++// Waiting on the per-root init gate is strictly bounded by ctx.
++func peerHoldsRootFlockReadOnlyContext(ctx context.Context, root string) (held bool, unavailable bool) {
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok {
-+		return false
++		return false, false
 +	}
 +	if hasCachedRootLock(cleanRoot) {
-+		return false
++		return false, false
 +	}
-+	unlockInit := acquireRootInitLock(cleanRoot)
++	unlockInit, okInit := acquireRootInitLockContext(ctx, cleanRoot)
++	if !okInit {
++		return false, true
++	}
 +	defer unlockInit()
 +	if hasCachedRootLock(cleanRoot) {
-+		return false
++		return false, false
 +	}
 +	f, err := openPinnedDirNoFollow(cleanRoot)
 +	if err != nil {
-+		return false
++		return false, false
 +	}
 +	defer f.Close()
 +	if err := unix.Flock(int(f.Fd()), unix.LOCK_SH|unix.LOCK_NB); err != nil {
 +		runtime.KeepAlive(f)
-+		return errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN)
++		return errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN), false
 +	}
 +	_ = unix.Flock(int(f.Fd()), unix.LOCK_UN)
 +	runtime.KeepAlive(f)
-+	return false
++	return false, false
 +}
 +
-+func probeColdDiskOwnerContext(ctx context.Context, root, launch, callerOwner string) (coldDiskOwnerStatus, bool, bool) {
-+	if ctx == nil || ctx.Done() == nil {
++func probeColdDiskOwnerContext(ctx context.Context, root, launch, callerOwner string, checkPeerFlock bool) (coldDiskOwnerStatus, bool, bool) {
++	runProbe := func(probeCtx context.Context) (coldDiskOwnerStatus, bool) {
 +		st, used := probeColdDiskOwnerReadOnlyWithBudget(root, launch, callerOwner, nil)
++		if checkPeerFlock && (st == coldDiskOwnerNotFound || st == coldDiskOwnerInvalidMarker) {
++			peerHeld, peerUnavail := peerHoldsRootFlockReadOnlyContext(probeCtx, root)
++			if peerHeld || peerUnavail {
++				st = coldDiskOwnerUnavailable
++			}
++		}
++		return st, used
++	}
++	if ctx == nil || ctx.Done() == nil {
++		st, used := runProbe(nil)
 +		return st, used, true
 +	}
 +	if ctx.Err() != nil {
@@ -40765,11 +41035,14 @@ index e69de29..979a7f1 100644
 +	doneCh := make(chan probeRes, 1)
 +	go func() {
 +		defer func() { <-initialPersistSem }()
-+		st, used := probeColdDiskOwnerReadOnlyWithBudget(root, launch, callerOwner, nil)
++		st, used := runProbe(ctx)
 +		doneCh <- probeRes{st: st, used: used}
 +	}()
 +	select {
 +	case r := <-doneCh:
++		if ctx.Err() != nil {
++			return coldDiskOwnerUnavailable, r.used, false
++		}
 +		return r.st, r.used, true
 +	case <-ctx.Done():
 +		return coldDiskOwnerUnavailable, false, false
@@ -78096,10 +78369,10 @@ index 0000000..be7391e
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..4ae0d87
+index 0000000..56f0f5c
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,4563 @@
+@@ -0,0 +1,4761 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -82661,5 +82934,203 @@ index 0000000..4ae0d87
 +	}
 +	if stAColdConc != SealOK || digAColdConc != resA.dig {
 +		t.Fatalf("cold-restart ownerA concurrent with non-owner-first = (%v, %q), want (SealOK, %q)", stAColdConc, digAColdConc, resA.dig)
++	}
++
++	// 5c. Sol/Astra R240 P1 #1: Non-owner arriving FIRST on cold restart via BeginPendingReviewContext
++	//     (the real HTTP /v1/responses entry) MUST NOT publish pendingReviewLaunches[key] before disk
++	//     ownership verification, so ownerA's concurrent SealReviewWithDigestContext succeeds (SealOK).
++	ResetReviewStateForTest(root)
++	bPendingEntered := make(chan struct{})
++	bPendingRelease := make(chan struct{})
++	var bPendingOnce atomic.Bool
++	restorePendingHook := setColdDiskOwnerProbeHook(func(probeOwner string) {
++		if probeOwner == ownerB && bPendingOnce.CompareAndSwap(false, true) {
++			close(bPendingEntered)
++			<-bPendingRelease
++		}
++	})
++	defer restorePendingHook()
++
++	type pendRes struct {
++		g   *PendingReviewGuard
++		err error
++	}
++	pendBCh := make(chan pendRes, 1)
++	go func() {
++		g, perr := BeginPendingReviewContext(ctxB, root, launch)
++		pendBCh <- pendRes{g: g, err: perr}
++	}()
++	<-bPendingEntered
++	// While ownerB is paused inside cold BeginPendingReviewContext, ownerA's seal MUST NOT see
++	// ownerB in pendingReviewLaunches[key] and MUST succeed with SealOK!
++	stADuringBPend, digADuringBPend := SealReviewWithDigestContext(ctxA, root, launch, sess)
++	close(bPendingRelease)
++	restorePendingHook()
++	resBPend := <-pendBCh
++	if resBPend.g != nil {
++		resBPend.g.ReleaseClean()
++	}
++	if !errors.Is(resBPend.err, ErrForbidden) {
++		t.Fatalf("cold-restart BeginPendingReviewContext(ownerB) = (%v, %v), want (nil, ErrForbidden)", resBPend.g, resBPend.err)
++	}
++	if stADuringBPend != SealOK || digADuringBPend != resA.dig {
++		t.Fatalf("ownerA seal during cold BeginPendingReviewContext(ownerB) = (%v, %q), want (SealOK, %q)", stADuringBPend, digADuringBPend, resA.dig)
++	}
++	reviewMu.Lock()
++	leakedPendTotal := pendingReviewTotal
++	reviewMu.Unlock()
++	if leakedPendTotal != 0 {
++		t.Fatalf("pendingReviewTotal after rejected cold BeginPendingReviewContext = %d, want 0", leakedPendTotal)
++	}
++
++	// 5d. Sol/Astra R240 P1 #2/#4: Cold seal on missing launch MUST respect ctx deadline even while
++	//     another goroutine holds rootInitGate across slow disk I/O, and MUST immediately release activeSealTotal.
++	initLockRoot := filepath.Join(t.TempDir(), "r272-root-init-lock")
++	if err := os.Mkdir(initLockRoot, 0o700); err != nil {
++		t.Fatalf("mkdir initLockRoot: %v", err)
++	}
++	defer retireCachedRootLock(initLockRoot)
++	unlockInit := acquireRootInitLock(filepath.Clean(initLockRoot))
++	shortSealCtx, shortSealCancel := context.WithTimeout(ctxA, 60*time.Millisecond)
++	defer shortSealCancel()
++	startInitWait := time.Now()
++	stInitWait, digInitWait := SealReviewWithDigestContext(shortSealCtx, initLockRoot, "review-e2720109-2222-4333-8444-555555550009", sess)
++	elapsedInitWait := time.Since(startInitWait)
++	unlockInit()
++	if stInitWait != SealUnavailable || digInitWait != "" {
++		t.Fatalf("cold seal blocked on rootInitGate = (%v, %q), want (SealUnavailable, \"\")", stInitWait, digInitWait)
++	}
++	if elapsedInitWait > 600*time.Millisecond {
++		t.Fatalf("cold seal blocked on rootInitGate ignored ctx deadline: elapsed=%v", elapsedInitWait)
++	}
++	if active := activeSealTotal.Load(); active != 0 {
++		t.Fatalf("activeSealTotal after timed-out cold seal = %d, want 0", active)
++	}
++
++	// 5e. Astra R240 P1 #2: Cold TaintExistingReviewOwnedContext MUST fail closed with ErrUnavailable
++	//     and perform ZERO diskTaintQueue / diskTaintDroppedRoots / cancelTaintPending mutations when
++	//     the read-only cold owner probe cannot verify ownership (canceled ctx or saturated initialPersistSem).
++	ResetReviewStateForTest(root)
++	cleanR272Root := filepath.Clean(root)
++	r272TaintKeyB := diskTaintKey(cleanR272Root+"\x00"+launch, ownerB)
++	reviewMu.Lock()
++	beforePendingTaints := len(pendingDiskTaintKeys)
++	beforeDroppedRoots := len(diskTaintDroppedRoots)
++	reviewMu.Unlock()
++	cancelFailMu.Lock()
++	beforeCancelTaints := len(cancelTaintPending)
++	beforeCancelDropped := len(cancelTaintDroppedRoots)
++	cancelFailMu.Unlock()
++
++	canceledCtxB, cancelB := context.WithCancel(ctxB)
++	cancelB()
++	if errT := TaintExistingReviewOwnedContext(canceledCtxB, root, launch); !errors.Is(errT, ErrUnavailable) {
++		t.Fatalf("cold TaintExistingReviewOwnedContext(canceled ctxB) = %v, want ErrUnavailable", errT)
++	}
++	// Saturate initialPersistSem so probeColdDiskOwnerContext cannot acquire a probe worker.
++	heldSem := 0
++	for heldSem < cap(initialPersistSem) {
++		select {
++		case initialPersistSem <- struct{}{}:
++			heldSem++
++		default:
++			heldSem = cap(initialPersistSem)
++		}
++	}
++	semCtxB, semCancelB := context.WithTimeout(ctxB, 100*time.Millisecond)
++	errTSem := TaintExistingReviewOwnedContext(semCtxB, root, launch)
++	semCancelB()
++	for i := 0; i < heldSem; i++ {
++		<-initialPersistSem
++	}
++	if !errors.Is(errTSem, ErrUnavailable) {
++		t.Fatalf("cold TaintExistingReviewOwnedContext(saturated sem) = %v, want ErrUnavailable", errTSem)
++	}
++	reviewMu.Lock()
++	gotPendingTaints := len(pendingDiskTaintKeys)
++	gotDroppedRoots := len(diskTaintDroppedRoots)
++	_, rootInDropped := diskTaintDroppedRoots[cleanR272Root]
++	_, keyInPending := pendingDiskTaintKeys[r272TaintKeyB]
++	reviewMu.Unlock()
++	cancelFailMu.Lock()
++	gotCancelTaints := len(cancelTaintPending)
++	gotCancelDropped := len(cancelTaintDroppedRoots)
++	_, rootInCancelDropped := cancelTaintDroppedRoots[cleanR272Root]
++	_, keyInCancelPending := cancelTaintPending[r272TaintKeyB]
++	cancelFailMu.Unlock()
++	if gotPendingTaints != beforePendingTaints || gotDroppedRoots != beforeDroppedRoots ||
++		gotCancelTaints != beforeCancelTaints || gotCancelDropped != beforeCancelDropped ||
++		rootInDropped || keyInPending || rootInCancelDropped || keyInCancelPending {
++		t.Fatalf("unverified cold taint mutated queues/roots: pending=%d->%d dropped=%d->%d cancelPending=%d->%d cancelDropped=%d->%d flags=(%v,%v,%v,%v)",
++			beforePendingTaints, gotPendingTaints, beforeDroppedRoots, gotDroppedRoots,
++			beforeCancelTaints, gotCancelTaints, beforeCancelDropped, gotCancelDropped,
++			rootInDropped, keyInPending, rootInCancelDropped, keyInCancelPending)
++	}
++
++	// 5f. Astra R240 P2: Missing, malformed, or launch-mismatched producer.json on a cold root MUST be
++	//     rejected directly in the read-only probe with ZERO .staging sweep and ZERO root lock acquisition.
++	corruptRoot := filepath.Join(t.TempDir(), "r272-corrupt-marker")
++	defer retireCachedRootLock(corruptRoot)
++	// Bootstrap .staging-key via a temporary valid launch, then remove that launch and seed orphan .staging.
++	seedLaunch := "review-e2720110-2222-4333-8444-555555550010"
++	seedSess := "11111111-2222-4333-8444-555555557210"
++	runCompleteReviewTurnOwnedForTest(t, ctxA, corruptRoot, seedLaunch, seedSess, "resp_r272_corrupt_seed")
++	rhCorrupt, _, _, err := openVerifiedPrivateRoot(corruptRoot)
++	if err != nil {
++		t.Fatalf("openVerifiedPrivateRoot(corruptRoot): %v", err)
++	}
++	skCorrupt, okSKCorrupt := readStagingKey(rhCorrupt)
++	_ = rhCorrupt.Close()
++	if !okSKCorrupt {
++		t.Fatalf("missing .staging-key in %s", corruptRoot)
++	}
++	corruptOrphan := filepath.Join(corruptRoot, ".staging", signStagingFileName(skCorrupt, "pending-2-2-fedcba9876543210"))
++	if err := os.WriteFile(corruptOrphan, []byte(`{"schema":`), 0o600); err != nil {
++		t.Fatalf("seed corruptOrphan: %v", err)
++	}
++	if err := os.Chtimes(corruptOrphan, staleTS, staleTS); err != nil {
++		t.Fatalf("chtimes corruptOrphan: %v", err)
++	}
++	missingMarkerLaunch := "review-e2720111-2222-4333-8444-555555550011"
++	badJSONLaunch := "review-e2720112-2222-4333-8444-555555550012"
++	wrongLaunchMarker := "review-e2720113-2222-4333-8444-555555550013"
++	for _, d := range []string{missingMarkerLaunch, badJSONLaunch, wrongLaunchMarker} {
++		if err := os.Mkdir(filepath.Join(corruptRoot, d), 0o700); err != nil {
++			t.Fatalf("mkdir %s: %v", d, err)
++		}
++	}
++	if err := os.WriteFile(filepath.Join(corruptRoot, badJSONLaunch, "producer.json"), []byte(`{corrupt`), 0o600); err != nil {
++		t.Fatalf("write bad producer.json: %v", err)
++	}
++	if err := os.WriteFile(filepath.Join(corruptRoot, wrongLaunchMarker, "producer.json"), []byte(`{"schema":"cliproxy.review_producer.v1","launch":"review-e2720199-2222-4333-8444-555555550099","started_unix_ns":1}`), 0o600); err != nil {
++		t.Fatalf("write mismatched producer.json: %v", err)
++	}
++	ResetReviewStateForTest(corruptRoot)
++
++	for _, badLaunch := range []string{missingMarkerLaunch, badJSONLaunch, wrongLaunchMarker} {
++		if stBad, digBad := SealReviewWithDigestContext(ctxA, corruptRoot, badLaunch, sess); stBad != SealRejected || digBad != "" {
++			t.Fatalf("cold seal on invalid producer.json %s = (%v, %q), want (SealRejected, \"\")", badLaunch, stBad, digBad)
++		}
++		if gBad, errBad := BeginPendingReviewContext(ctxA, corruptRoot, badLaunch); gBad != nil || !errors.Is(errBad, ErrUnavailable) {
++			if gBad != nil {
++				gBad.ReleaseClean()
++			}
++			t.Fatalf("cold BeginPendingReviewContext on invalid producer.json %s = (%v, %v), want (nil, ErrUnavailable)", badLaunch, gBad, errBad)
++		}
++		if resBad, errBad := ReserveReviewContext(ctxA, corruptRoot, badLaunch, 0); resBad != nil || !errors.Is(errBad, ErrUnavailable) {
++			if resBad != nil {
++				resBad.Release()
++			}
++			t.Fatalf("cold ReserveReviewContext on invalid producer.json %s = (%v, %v), want (nil, ErrUnavailable)", badLaunch, resBad, errBad)
++		}
++		if errTBad := TaintExistingReviewOwnedContext(ctxA, corruptRoot, badLaunch); !errors.Is(errTBad, ErrUnavailable) {
++			t.Fatalf("cold TaintExistingReviewOwnedContext on invalid producer.json %s = %v, want ErrUnavailable", badLaunch, errTBad)
++		}
++	}
++	if _, statErr := os.Lstat(corruptOrphan); statErr != nil {
++		t.Fatalf("invalid producer.json cold requests unexpectedly swept .staging orphan %s: %v", corruptOrphan, statErr)
++	}
++	if hasCachedRootLock(corruptRoot) {
++		t.Fatalf("invalid producer.json cold requests unexpectedly acquired cached root lock on %s", corruptRoot)
 +	}
 +}
