@@ -343,16 +343,16 @@ def _saved_review_outcome(raw: Any) -> ReviewOutcome:
     return ReviewOutcome(model, verdict, session, reason, tuple(findings), container)
 
 
-def _saved_pass_matches_round(saved: dict, graded_round: dict) -> bool:
+def _saved_round_matches(saved: dict, expected_verdict: str, expected_state: str, graded_round: dict) -> bool:
     try:
-        reviews, verifier = saved["reviews"], saved.get("verifier")
+        reviews, verifier = saved.get("reviews"), saved.get("verifier")
         if not isinstance(reviews, list):
             return False
         verdict, state, decision, failure = _adjudicate_round(
             [_saved_review_outcome(row) for row in reviews],
             None if verifier is None else _saved_review_outcome(verifier),
         )
-        return (verdict == "PASS" and state == "success" and decision is not None and failure is None
+        return (verdict == expected_verdict and state == expected_state and decision is not None and failure is None
                 and serialize_graded_round(decision) == graded_round)
     except (ValueError, KeyError, TypeError, AttributeError):
         return False
@@ -1202,10 +1202,8 @@ class StatusPublisher:
                 normalized = normalize_graded_round(graded_round, expected_verdict)
                 if reused and (expected_verdict != "PASS" or normalized["verified"] != {}):
                     raise PolicyProtocolError("沿用只能是无核实结论的 PASS")
-                if (current and expected_verdict == "PASS" and not reused
-                        and (verdict is None or "reviews" in saved)
-                        and not _saved_pass_matches_round(saved, normalized)):
-                    raise PolicyProtocolError("工蜂结论与分级 PASS 不一致")
+                if current and not reused and not _saved_round_matches(saved, expected_verdict, terminal_state, normalized):
+                    raise PolicyProtocolError("工蜂结论与分级裁决不一致")
             elif expected_verdict in ("PASS", "BLOCK") and ("graded_round" in saved or current):
                 raise PolicyProtocolError("PASS/BLOCK 缺少分级裁决明细")
         except PolicyProtocolError as error:
@@ -1524,7 +1522,7 @@ class ExternalReview:
                 continue
             record = None if missing else (
                 _read_terminal_receipt(worker, target, rows=rows) if target is not None else _read_worker_record(receipt))
-            if supervisor_alive(worker, rows):
+            if (not missing and record is None) or supervisor_alive(worker, rows):
                 unfinished.append(model)
             elif target is not None:
                 pids, _ = _recorded_supervisor_pids(worker, target, _read_worker_record(worker / "launch.json"))

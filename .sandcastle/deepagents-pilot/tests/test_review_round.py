@@ -1021,7 +1021,7 @@ def test_exited_worker_retains_evidence_when_dispatch_identity_conflicts(lane, m
     assert review._read(worker / "supervisor.json") == supervisor
 
 
-def test_exited_worker_with_deep_json_receipt_finishes_failed_without_overwrite(lane, monkeypatch):
+def test_exited_worker_with_deep_json_receipt_requires_reconciliation(lane, monkeypatch):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     slot = review.MODELS[0]
@@ -1034,11 +1034,12 @@ def test_exited_worker_with_deep_json_receipt_finishes_failed_without_overwrite(
     launches = _launches(lane)
     monkeypatch.setattr(review, "_ps_rows", lambda: [])
 
-    result = lane.review_pr(1810)
+    with pytest.raises(EffectPending, match="须人工对账"):
+        lane.review_pr(1810)
 
-    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
     assert receipt.read_bytes() == original
-    assert lane.gateway.sent == ["pending", "error"] and _launches(lane) == launches
+    assert not (folder / "outcome.json").exists()
+    assert lane.gateway.sent == ["pending"] and _launches(lane) == launches
 
 
 @pytest.mark.parametrize("variant", [
@@ -1451,7 +1452,7 @@ def test_process_save_failure_with_unbound_receipt_stays_pending(lane, monkeypat
 
 @pytest.mark.parametrize("slot", [review.MODELS[0], _VERIFIER])
 @pytest.mark.parametrize("kind", ["FIFO", "符号链接", "损坏 JSON", "空对象", "旧 launch_id", "错误模型", "非字符串状态"])
-def test_invalid_receipt_does_not_settle_live_worker(lane, monkeypatch, slot, kind):
+def test_invalid_receipt_does_not_settle_worker_even_after_exit(lane, monkeypatch, slot, kind):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     publisher = review.StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
@@ -1519,11 +1520,11 @@ def test_invalid_receipt_does_not_settle_live_worker(lane, monkeypatch, slot, ki
     assert not (folder / "outcome.json").exists() and lane.gateway.sent == ["pending"]
 
     rows.clear()
-    assert lane._dispatched_unfinished(folder, target=target) == []
-    result = lane.review_pr(1810)
+    assert lane._dispatched_unfinished(folder, target=target) == [slot]
+    with pytest.raises(EffectPending, match="须人工对账"):
+        lane.review_pr(1810)
 
-    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
-    assert lane.gateway.sent == ["pending", "error"]
+    assert not (folder / "outcome.json").exists() and lane.gateway.sent == ["pending"]
     assert receipt.lstat().st_ino == inode and review._read_worker_record(receipt) == saved
     assert (_launches(lane) if (folder.parent / "launches").exists() else []) == launches
 
@@ -1547,7 +1548,7 @@ def test_checkout_cleanup_failure_keeps_validated_verdict(lane, monkeypatch, jud
 
 
 @pytest.mark.parametrize("slot", [review.MODELS[0], _VERIFIER])
-def test_wrong_pr_receipt_fails_after_supervisor_exit(lane, slot):
+def test_wrong_pr_receipt_requires_reconciliation_after_supervisor_exit(lane, slot):
     if slot == _VERIFIER:
         _important(lane)
         _put(lane, "fake-verify", json.dumps("不成立"))
@@ -1563,13 +1564,13 @@ def test_wrong_pr_receipt_fails_after_supervisor_exit(lane, slot):
     assert not any(row[0] == pid for row in review._ps_rows())
     path = worker / "receipt.json"
     review._save(path, {**review._read(path), "pr_number": target.pr_number + 1})
+    before = path.read_bytes()
 
-    result = lane.review_pr(1810)
+    with pytest.raises(EffectPending, match="须人工对账"):
+        lane.review_pr(1810)
 
-    failed = result["verifier"] if slot == _VERIFIER else result["reviews"][0]
-    assert (failed["verdict"], failed["reason"]) == ("FAILED", "监督回执与本次 launch intent 不符")
-    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
-    assert lane.gateway.sent == ["pending", "error"]
+    assert path.read_bytes() == before
+    assert not (folder / "outcome.json").exists() and lane.gateway.sent == ["pending"]
 
 
 @pytest.mark.parametrize(("corrupt_launch", "fault"), [
@@ -1715,8 +1716,8 @@ def test_matching_launch_does_not_hide_conflicting_live_dispatch(lane, monkeypat
 
 @pytest.mark.parametrize("slot", [review.MODELS[0], _VERIFIER])
 @pytest.mark.parametrize("supervisor_valid", [True, False])
-@pytest.mark.parametrize("receipt_body", ['{"status":"running"}', "{"])
-def test_unfinished_checks_recorded_node_pid_when_receipt_is_not_terminal(
+@pytest.mark.parametrize("receipt_body", ['{"status":"running"}', "{", None])
+def test_unfinished_requires_terminal_receipt_and_supervisor_exit(
         lane, monkeypatch, slot, supervisor_valid, receipt_body):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
@@ -1728,14 +1729,17 @@ def test_unfinished_checks_recorded_node_pid_when_receipt_is_not_terminal(
     if not supervisor_valid:
         del supervisor["base_sha"]
     review._save(worker / "supervisor.json", {**supervisor, "process_pid": 4200})
-    (worker / "receipt.json").write_text(receipt_body)
+    if receipt_body is None:
+        review._save(worker / "receipt.json", {**supervisor, "status": "completed"})
+    else:
+        (worker / "receipt.json").write_text(receipt_body)
     rows = [(4200, 4100, "S", "node")] if supervisor_valid else []
     monkeypatch.setattr(review, "_ps_rows", lambda: rows)
 
     assert lane._dispatched_unfinished(folder, target=target) == [slot]
     if supervisor_valid:
         rows[0] = (4200, 4100, "Z", "node")
-        assert lane._dispatched_unfinished(folder, target=target) == []
+        assert lane._dispatched_unfinished(folder, target=target) == ([] if receipt_body is None else [slot])
 
 
 @pytest.mark.parametrize("fault", [
@@ -1915,15 +1919,26 @@ def test_round_rejects_invalid_worker_identity_after_receipt_validation(role, fi
 
 
 @pytest.mark.parametrize("bad_receipt", [
-    '{"image_id": null}', '{"container_id": 123}', '{"before": 123}', '"malformed JSON"',
+    '{"image_id": null}', '{"container_id": 123}', '{"before": 123}',
 ])
-def test_bad_verifier_receipt_publishes_terminal_error(lane, bad_receipt):
+def test_terminal_verifier_receipt_with_invalid_evidence_publishes_error(lane, bad_receipt):
     _important(lane)
     _put(lane, "fake-verifier-receipt", bad_receipt)
     result = lane.review_pr(1810)
     assert (result["verdict"], result["state"], result["verifier"]["verdict"]) == ("FAILED", "error", "FAILED")
     assert review._read(_run_folder(lane, result) / "outcome.json") == result
     assert lane.gateway.sent == ["pending", "error"]
+
+
+def test_non_object_verifier_receipt_requires_reconciliation(lane):
+    _important(lane)
+    _put(lane, "fake-verifier-receipt", '"malformed JSON"')
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    with pytest.raises(EffectPending, match="不汇总，须人工对账"):
+        lane.review_pr(1810)
+    assert (folder / _VERIFIER / "receipt.json").exists()
+    assert not (folder / "outcome.json").exists() and lane.gateway.sent == ["pending"]
 
 
 @pytest.mark.parametrize("verifier_failed", [False, True])
@@ -2189,15 +2204,19 @@ def test_resume_with_worker_fifo_fails_without_waiting_for_writer(lane, monkeypa
     previous = signal.signal(signal.SIGALRM, blocked)
     signal.setitimer(signal.ITIMER_REAL, 5)
     try:
-        if name != "receipt.json":
+        if name == "receipt.json":
+            with pytest.raises(EffectPending, match="须人工对账"):
+                lane.review_pr(1810)
+            assert not (worker.parent / "outcome.json").exists() and lane.gateway.sent == ["pending"]
+        else:
             assert review.validate_review(target, launch, receipt, worker, lane.source).verdict == "FAILED"
-        result = lane.review_pr(1810)
+            result = lane.review_pr(1810)
+            assert result["reviews"][0]["verdict"] == "FAILED"
+            assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+            assert "worker_digests" not in result and lane.gateway.sent == ["pending", "error"]
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, previous)
-    assert result["reviews"][0]["verdict"] == "FAILED"
-    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
-    assert "worker_digests" not in result and lane.gateway.sent == ["pending", "error"]
 
 
 @pytest.mark.parametrize("record", ["process.json", "supervisor.json"])
@@ -3820,7 +3839,7 @@ def test_stale_refuses_raw_worker_evidence_changes(lane, monkeypatch, tamper):
         path = worker / tamper
         with path.open("ab") as stream:
             stream.write(b"\n")
-    if tamper == "slot_symlink":
+    if tamper in ("symlink", "slot_symlink"):
         with pytest.raises(EffectPending, match="派发身份冲突"):
             lane.review_pr(1810)
         assert review._read(folder / "outcome.json") == stale

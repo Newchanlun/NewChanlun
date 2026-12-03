@@ -128,7 +128,7 @@ def green(github, head, **override):
     github.checks_by_head[head] = {"deepagents/review": "success", "ci-ok": "success", "DevSkim": "success", **override}
 
 
-def published_pass(lane, pr=None, github=None, *, reused=False):
+def published_pass(lane, pr=None, github=None, *, reused=False, attempt=1):
     """只验证巡检的用例，建立与远端绿灯对应的本地当前契约终态。"""
     pr = pr or lane.gateway.pr
     base, head = pr["base"], pr["head"]
@@ -136,7 +136,7 @@ def published_pass(lane, pr=None, github=None, *, reused=False):
         repository_id=review.REPOSITORY_ID, pr_number=pr["number"],
         base_repository_id=base["repo"]["id"], base_ref=base["ref"], base_sha=base["sha"],
         head_repository_id=head["repo"]["id"], head_ref=head["ref"], head_sha=head["sha"],
-        merge_base_sha=base["sha"], run_id=str(uuid.uuid4()), attempt=1,
+        merge_base_sha=base["sha"], run_id=str(uuid.uuid4()), attempt=attempt,
         policy_version=review.POLICY, controller_code_head=base["sha"],
         registered_at_ns=time.time_ns(), review_contract=review.REVIEW_CONTRACT,
     )
@@ -325,16 +325,13 @@ def test_invalid_new_registration_cannot_fall_back_to_earlier_pass(lane, field, 
 
 
 @pytest.mark.parametrize("registered_at_ns", [0, -1])
-def test_nonpositive_registration_blocks_pass_sorting_and_old_failure_exemption(lane, registered_at_ns):
+def test_nonpositive_registration_blocks_pass_sorting_and_catchup(lane, registered_at_ns):
     sweep, _, github = make(lane, run=False, auto_merge=True)
     current = published_pass(lane, github=github)
     number, head = current.pr_number, current.head_sha
     pr = lane.gateway.pr
-    old = replace(current, review_contract=_OLD_CONTRACT, attempt=2, run_id=str(uuid.uuid4()))
-    review._save(lane.state_root / "runs" / old.key / "target.json", asdict(old))
     pending = replace(current, attempt=3, run_id=str(uuid.uuid4()), registered_at_ns=registered_at_ns)
     review._save(lane.state_root / "runs" / pending.key / "target.json", asdict(pending))
-    old_failure = {"id": 1001, "sha": head, "state": "failure", "description": review._status_description(old, "failure")}
     green(github, head)
     remote = github.review_statuses[head]
 
@@ -346,8 +343,6 @@ def test_nonpositive_registration_blocks_pass_sorting_and_old_failure_exemption(
     github.states[number] = {"mergeable_state": "behind"}
     assert acts(sweep.merge_actions([pr], {number: github.pr(number)})) == ["behind-waiting"]
     assert not github.calls
-    (lane.state_root / "runs" / current.key / "outcome.json").unlink()
-    assert not sweep._is_old_contract_failure(number, head, old_failure)
 
 
 @pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
@@ -391,15 +386,6 @@ def test_tied_latest_registrations_fail_closed_in_plan_and_under_both_locks(lane
     assert acts(actions, number) == ["error", waiting]
     assert next(a for a in actions if a.get("pr") == number and a["action"] == waiting)["queue_head"] is False
     assert github.calls == [("update", 1811, github._pr(1811)["head"]["sha"])] and not host.spawned
-
-    old = replace(target, attempt=3, review_contract=_OLD_CONTRACT, run_id=str(uuid.uuid4()))
-    review._save(lane.state_root / "runs" / old.key / "target.json", asdict(old))
-    old_failure = {"id": 1001, "sha": head, "state": "failure",
-                   "description": review._status_description(old, "failure")}
-    (lane.state_root / "runs" / target.key / "outcome.json").unlink()
-    assert not sweep._is_old_contract_failure(number, head, old_failure)
-    path.unlink()
-    assert sweep._is_old_contract_failure(number, head, old_failure)
 
 
 def test_running_pr_with_tied_registration_and_pending_ci_yields_queue_head(lane):
@@ -729,7 +715,8 @@ def test_detached_supervisor_blocks_plan_and_locked_write(lane, monkeypatch, slo
                 shutil.rmtree(worker)
             host.rows.append((4200, 4200, "S", f"node supervisor --output-dir {worker}"))
         else:
-            _, _, row = _detached_supervisor(lane, target, slot, pid_only=evidence == "绑定PID")
+            worker, _, row = _detached_supervisor(lane, target, slot, pid_only=evidence == "绑定PID")
+            (worker / "receipt.json").unlink(missing_ok=True)
             if evidence != "仅派发登记":
                 host.rows.append(row)
 
@@ -837,8 +824,8 @@ def test_retired_verifier_and_early_registration_survive_model_switch(lane, monk
 
     if behind:
         github.states[number] = {"mergeable_state": "behind"}
-        github.checks_by_head[head] = {review.CONTEXT: "failure"}
-        github.review_statuses[head] = publication
+        github.checks_by_head[head] = {review.CONTEXT: "pending"}
+        github.review_statuses[head] = {"state": "pending", "sha": head}
     else:
         current = lane.review_pr(number, 2)
         assert current["verdict"] == "PASS" and current["publication"]["state"] == "success"
@@ -1006,19 +993,17 @@ def test_reused_pass_without_worker_directories_can_write(lane, behind):
 
 
 @pytest.mark.parametrize("bad_outcome", ["空对象", "非对象", "其他 run"])
-def test_old_failure_exemption_requires_current_outcome_identity(lane, bad_outcome):
+def test_latest_outcome_must_match_its_registration(lane, bad_outcome):
     sweep, _, _ = make(lane, run=False)
-    target = lane.target(1810, 2)
-    old = replace(target, attempt=1, run_id=str(uuid.uuid4()), review_contract=_OLD_CONTRACT)
-    review._save(lane.state_root / "runs" / old.key / "target.json", asdict(old))
-    remote = {"id": 1001, "sha": old.head_sha, "state": "failure", "description": review._status_description(old, "failure")}
-    assert sweep._is_old_contract_failure(target.pr_number, target.head_sha, remote)
+    target = lane.target(1810, 1)
+    assert sweep._supervisor_activity(target.pr_number, target.head_sha, []) == "none"
     path = lane.state_root / "runs" / target.key / "outcome.json"
     if bad_outcome == "非对象":
         path.write_text("[]")
     else:
-        review._save(path, {} if bad_outcome == "空对象" else {"run_id": old.run_id, "target": asdict(old)})
-    assert not sweep._is_old_contract_failure(target.pr_number, target.head_sha, remote)
+        review._save(path, {} if bad_outcome == "空对象" else {"run_id": str(uuid.uuid4()), "target": asdict(target)})
+    assert sweep._supervisor_activity(target.pr_number, target.head_sha, []) == "blocked"
+    assert not sweep._can_update_branch(target.pr_number, target.head_sha, None)
 
 
 @pytest.mark.parametrize(("during", "behind"), [
@@ -2018,7 +2003,7 @@ def test_update_rereads_review_status_once_under_both_locks(lane, monkeypatch, c
     expected = {"check run 失败": "behind-waiting", "读取超时": "evidence-insufficient",
                 "读取失败": "evidence-insufficient", "未变化": "update-branch"}
     assert acts(out) == [expected[change]]
-    assert check_reads == [head] and status_reads == [head, head]
+    assert check_reads == status_reads == [head, head]
     assert github.calls == ([("update", number, head)] if change == "未变化" else [])
 
 
@@ -2056,150 +2041,7 @@ def test_behind_pr_with_local_failure_or_invalid_registration_yields_queue_head(
     assert status_reads == ([target.head_sha, other_head] if local == "FAILED" else [other_head])
 
 
-@pytest.mark.parametrize("state", ["failure", "error"])
-@pytest.mark.parametrize("case", ["旧契约", "旧策略无摘要", "旧策略有摘要", "当前契约", "无登记", "旧登记损坏", "旧裁决损坏",
-                                 "旧登记时间非法", "同名当前契约", "已有当前终态", "当前裁决不可读",
-                                 "契约空值", "当前策略空摘要", "契约垃圾串"])
-def test_behind_pr_only_ignores_failure_bound_to_old_contract(lane, state, case):
-    sweep, host, github = make(lane, run=False, auto_merge=True)
-    pr = lane.gateway.pr
-    number, head = pr["number"], pr["head"]["sha"]
-    target = lane.target(number, 1)
-    folder = lane.state_root / "runs" / target.key
-    path = folder / "target.json"
-    old = case in ("旧契约", "旧策略无摘要", "旧策略有摘要", "旧裁决损坏")
-    if case != "当前契约":
-        contract = {"契约空值": None, "当前策略空摘要": "", "契约垃圾串": "非摘要", "旧策略无摘要": ""}
-        policy = "external-pr-v1" if case in ("旧策略无摘要", "旧策略有摘要") else target.policy_version
-        target = replace(target, policy_version=policy, review_contract=contract.get(case, _OLD_CONTRACT))
-        new_folder = lane.state_root / "runs" / target.key
-        if new_folder != folder:
-            folder = folder.rename(new_folder)
-            path = folder / "target.json"
-        raw = asdict(target)
-        if case == "旧策略无摘要":
-            raw.pop("review_contract")
-        review._save(path, raw)
-        if not old or case == "旧裁决损坏":
-            (folder / "outcome.json").write_text("{")
-    if case == "无登记":
-        (folder / "outcome.json").unlink()
-        path.unlink()
-    elif case == "旧登记损坏":
-        folder.rename(folder.with_name(f"{folder.name}-错放"))
-    elif case == "旧登记时间非法":
-        review._save(path, {**asdict(target), "registered_at_ns": True})
-    elif case in ("同名当前契约", "已有当前终态", "当前裁决不可读"):
-        current = lane.target(number, 2)
-        current_folder = lane.state_root / "runs" / current.key
-        if case == "同名当前契约":
-            review._save(current_folder / "target.json", {**asdict(current), "run_id": target.run_id})
-        elif case == "已有当前终态":
-            review._save(current_folder / "outcome.json", {"verdict": "FAILED", "publication": {"state": "error"}})
-        else:
-            (current_folder / "outcome.json").write_text("{")
-    github.states[number] = {"mergeable_state": "behind"}
-    github.checks_by_head[head] = {"deepagents/review": "failure"}
-    github.review_statuses[head] = {"id": 1001, "sha": head, "state": state,
-                                   "description": review._status_description(target, state)}
-    assert sweep._is_old_contract_failure(number, head, github.review_statuses[head]) is old
-    if old:
-        assert sweep.decide(pr, set(), 0, True) == ("behind-awaiting-update", None)
-    actions = sweep.merge_actions([pr], {number: github.pr(number)},
-                                  review_actions={number: "behind-awaiting-update"})
-    assert acts(actions) == (["update-branch"] if old else ["behind-waiting"])
-    assert github.calls == ([("update", number, head)] if old else [])
-    assert not host.spawned
-
-
-@pytest.mark.parametrize(("field", "value"), [
-    ("id", "缺失"), ("id", None), ("id", 0), ("id", -1), ("id", True), ("id", "1001"),
-    ("description", "pending"), ("description", "error"), ("description", "success"),
-    ("description", "failure 多余尾缀"),
-])
-def test_malformed_old_failure_blocks_update_in_plan_and_under_both_locks(lane, monkeypatch, field, value):
-    sweep, _, github = make(lane, run=False, auto_merge=True)
-    number, head = lane.gateway.pr["number"], lane.gateway.pr["head"]["sha"]
-    old = replace(lane.target(number, 1), review_contract=_OLD_CONTRACT)
-    review._save(lane.state_root / "runs" / old.key / "target.json", asdict(old))
-    _more_pulls(lane, github, [1811])
-    github.states[number] = github.states[1811] = {"mergeable_state": "behind"}
-    green(github, head, **{review.CONTEXT: "failure"})
-    valid = {"id": 1001, "sha": head, "state": "failure", "description": review._status_description(old, "failure")}
-    invalid = dict(valid)
-    if (field, value) == ("id", "缺失"):
-        del invalid[field]
-    else:
-        invalid[field] = review._status_description(old, value) if field == "description" else value
-    assert sweep._is_old_contract_failure(number, head, valid)
-    assert not sweep._is_old_contract_failure(number, head, invalid)
-    pulls = github.open_pulls()
-    states = {pr["number"]: github.pr(pr["number"]) for pr in pulls}
-
-    github.review_statuses[head] = invalid
-    actions = sweep.merge_actions(pulls, states)
-    assert acts(actions, number) == ["behind-waiting"] and actions[0]["queue_head"] is False
-    assert acts(actions, 1811) == ["update-branch"]
-    assert github.calls == [("update", 1811, github._pr(1811)["head"]["sha"])]
-
-    github.calls.clear()
-    github.review_statuses[head] = valid
-    read_status = github.review_status
-    reads = []
-
-    def status_changes_between_reads(sha, app):
-        if sha == head:
-            reads.append(sha)
-            if len(reads) == 2:
-                _assert_review_write_locks_held(lane, number, head)
-                return invalid
-        return read_status(sha, app)
-
-    monkeypatch.setattr(github, "review_status", status_changes_between_reads)
-    actions = sweep.merge_actions(pulls, states)
-    assert reads == [head, head] and not github.calls
-    assert acts(actions, number) == ["behind-waiting"] and actions[0]["queue_head"] is False
-    assert actions[0]["review_contract"] == "追平前复核发现新审查或状态变更"
-
-
-@pytest.mark.parametrize("recheck", [None, "pending", "success", "check-failure", "check-pending", "failure"])
-@pytest.mark.parametrize("check_state", ["failure", "success"])
-def test_update_planned_on_old_failure_requires_old_failure_under_both_locks(lane, monkeypatch, recheck, check_state):
-    sweep, _, github = make(lane, run=False, auto_merge=True)
-    pr = lane.gateway.pr
-    number, head = pr["number"], pr["head"]["sha"]
-    old = replace(lane.target(number, 1), review_contract=_OLD_CONTRACT)
-    review._save(lane.state_root / "runs" / old.key / "target.json", asdict(old))
-    github.states[number] = {"mergeable_state": "behind"}
-    green(github, head, **{review.CONTEXT: check_state})
-    old_failure = {"id": 1001, "sha": head, "state": "failure",
-                   "description": review._status_description(old, "failure")}
-    reads = []
-
-    def read_status(sha, app_id):
-        reads.append((sha, app_id))
-        if len(reads) == 1:
-            return old_failure
-        _assert_review_write_locks_held(lane, number, head)
-        if recheck is None:
-            return None
-        if recheck.startswith("check-"):
-            return {"id": 1002, "sha": head, "state": recheck.removeprefix("check-"), "source": "check_run"}
-        return {**old_failure, "state": recheck}
-
-    monkeypatch.setattr(github, "review_status", read_status)
-    actions = sweep.merge_actions([pr], {number: github.pr(number)})
-
-    assert reads == [(head, github.required[review.CONTEXT])] * 2
-    if recheck == "failure":
-        assert acts(actions) == ["update-branch"]
-        assert github.calls == [("update", number, head)]
-    else:
-        assert acts(actions) == ["behind-waiting"] and actions[0]["queue_head"] is False
-        assert github.calls == []
-
-
-@pytest.mark.parametrize("remote_state", ["pending", "success", "failure"])
+@pytest.mark.parametrize("remote_state", ["pending", "success"])
 @pytest.mark.parametrize(("state", "journal_state", "outcome_kind"), [
     *((state, journal_state, outcome_kind)
       for state in ("failure", "error") for journal_state in ("pending", "done")
@@ -2215,17 +2057,11 @@ def test_terminal_evidence_yields_queue_head_and_blocks_update_recheck(
     _more_pulls(lane, github, [1811])
     pr = lane.gateway.pr
     number, head = pr["number"], pr["head"]["sha"]
-    old = replace(lane.target(number, 1), review_contract=_OLD_CONTRACT)
-    review._save(lane.state_root / "runs" / old.key / "target.json", asdict(old))
-    target = lane.target(number, 2)
+    target = lane.target(number, 1)
     folder = lane.state_root / "runs" / target.key
     github.states[number] = github.states[1811] = {"mergeable_state": "behind"}
     green(github, head, **{review.CONTEXT: remote_state})
-    old_failure = {"id": 1001, "sha": head, "state": "failure",
-                   "description": review._status_description(old, "failure")}
-    github.review_statuses[head] = (old_failure if remote_state == "failure"
-                                   else {"sha": head, "state": remote_state})
-    assert sweep._is_old_contract_failure(number, head, old_failure)
+    github.review_statuses[head] = {"sha": head, "state": remote_state}
 
     def record_terminal():
         publication = {"id": 1002, "sha": head, "state": state,
@@ -2242,13 +2078,17 @@ def test_terminal_evidence_yields_queue_head_and_blocks_update_recheck(
             original = journal.with_name("original.json")
             review._save(original, {"state": "done", "result": publication})
             journal.symlink_to(original)
+        identity = {"run_id": target.run_id, "target": asdict(target)}
         if outcome_kind == "已发布后漂移":
+            _settled_worker(folder, target, review._verifier_slot())
             review._save(folder / "outcome.json", {
-                "verdict": "STALE", "stale_from_verdict": "BLOCK", "state": state, "publication": publication,
+                **identity, "verdict": "STALE", "stale_from_verdict": "BLOCK", "state": state, "publication": publication,
             })
         elif outcome_kind == "未回填发布":
+            if state == "failure":
+                _settled_worker(folder, target, review._verifier_slot())
             review._save(folder / "outcome.json", {
-                "verdict": "BLOCK" if state == "failure" else "FAILED", "state": state,
+                **identity, "verdict": "BLOCK" if state == "failure" else "FAILED", "state": state,
             })
 
     pulls = github.open_pulls()
@@ -2268,7 +2108,6 @@ def test_terminal_evidence_yields_queue_head_and_blocks_update_recheck(
         actions = sweep.merge_actions(pulls, states)
     assert acts(actions) == ["behind-waiting"] and not github.calls
     assert actions[0]["review_contract"] == "追平前复核发现新审查或状态变更"
-    assert not sweep._is_old_contract_failure(number, head, old_failure)
 
     actions = sweep.merge_actions(pulls, states)
     assert acts(actions) == ["behind-waiting"] and actions[0]["queue_head"] is False
@@ -2363,16 +2202,14 @@ def test_update_requires_consistent_success_journal_in_plan_and_under_locks(lane
 @pytest.mark.parametrize("change", [
     "未变化", "check run 失败", "远端否决", "远端错误", "本地否决", "本地错误", "仅本地发布记录", "登记损坏", "新审进程", "复核超时",
 ])
-def test_update_rechecks_old_failure_exemption_under_both_locks(lane, monkeypatch, change):
+def test_update_rechecks_local_and_remote_gate_under_both_locks(lane, monkeypatch, change):
     sweep, host, github = make(lane, run=False, auto_merge=True)
     pr = lane.gateway.pr
     number, head = pr["number"], pr["head"]["sha"]
-    old = replace(lane.target(number, 1), review_contract=_OLD_CONTRACT)
-    review._save(lane.state_root / "runs" / old.key / "target.json", asdict(old))
+    lane.target(number, 1)
     github.states[number] = {"mergeable_state": "behind"}
-    green(github, head, **{"deepagents/review": "failure"})
-    github.review_statuses[head] = {"id": 1001, "sha": head, "state": "failure",
-                                   "description": review._status_description(old, "failure")}
+    green(github, head, **{review.CONTEXT: "pending"})
+    github.review_statuses[head] = {"sha": head, "state": "pending"}
     _more_pulls(lane, github, [1811])
     other = published_pass(lane, github._pr(1811), github)
     green(github, other.head_sha)
@@ -3548,9 +3385,9 @@ def test_gh_review_status_bound_check_run_overrides_commit_status(lane, monkeypa
     old = replace(target, review_contract=_OLD_CONTRACT)
     review._save(folder / "target.json", asdict(old))
     old_status = {**remote, "description": review._status_description(old, "failure")}
-    assert sweep._is_old_contract_failure(number, head, {k: v for k, v in old_status.items() if k != "source"})
-    assert not sweep._is_old_contract_failure(number, head, old_status)
-    assert not sweep._is_old_contract_failure(number, head, remote)
+    assert not sweep._can_update_branch(number, head, {k: v for k, v in old_status.items() if k != "source"})
+    assert not sweep._can_update_branch(number, head, old_status)
+    assert not sweep._can_update_branch(number, head, remote)
 
 
 @pytest.mark.parametrize(("run_state", "commit_state", "merge_ok", "update_ok"), [
@@ -3838,15 +3675,21 @@ def test_manual_loop_logs_actions_taken_before_a_timeout(lane, monkeypatch, caps
 
 
 @pytest.mark.parametrize("condition", [
-    "clean exit", "mismatched outcome", "live pid", "bad process", "bad launch", "no pid or receipt",
-    "symlink", "bad current outcome",
+    "clean exit", "mismatched outcome", "live pid", "live command", "bad process", "bad launch", "wrong receipt",
+    "no pid or receipt", "symlink", "bad current outcome", "damaged reused source",
 ])
-def test_r41_old_outcome_damage_is_not_supervisor_damage(lane, condition):
+@pytest.mark.parametrize("current_contract", [False, True], ids=["退役契约", "较早当前契约"])
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+def test_superseded_outcome_damage_is_not_supervisor_damage(lane, condition, current_contract, behind):
     sweep, host, github = make(lane, run=False, auto_merge=True)
     pr = lane.gateway.pr
     number, head = pr["number"], pr["head"]["sha"]
-    current = published_pass(lane, github=github)
-    old = replace(current, attempt=2, review_contract=_OLD_CONTRACT, run_id=str(uuid.uuid4()),
+    current = published_pass(lane, github=github, attempt=2, reused=condition == "damaged reused source")
+    current_path = lane.state_root / "runs" / current.key / "outcome.json"
+    source_id = (review._read(current_path)["reused_from"]["run_id"] if condition == "damaged reused source"
+                 else str(uuid.uuid4()))
+    old = replace(current, attempt=1, review_contract=review.REVIEW_CONTRACT if current_contract else _OLD_CONTRACT,
+                  run_id=source_id,
                   registered_at_ns=current.registered_at_ns - 1)
     folder = lane.state_root / "runs" / old.key
     review._save(folder / "target.json", asdict(old))
@@ -3862,25 +3705,169 @@ def test_r41_old_outcome_damage_is_not_supervisor_damage(lane, condition):
     review._save(worker / "supervisor.json", {**launch, "process_pid": 4200})
     if condition == "live pid":
         host.rows.append((4200, 4200, "S", "node"))
+    elif condition == "live command":
+        host.rows.append((4201, 4201, "S", f"node supervisor --output-dir {folder}/missing-slot"))
     elif condition == "bad process":
         (worker / "process.json").write_text("{")
     elif condition == "bad launch":
         (worker / "launch.json").write_text("{")
+    elif condition == "wrong receipt":
+        review._save(worker / "receipt.json", {**launch, "status": "completed", "launch_id": "另一派发"})
     elif condition == "no pid or receipt":
         (worker / "supervisor.json").unlink()
         (worker / "receipt.json").unlink()
     elif condition == "symlink":
         (folder / "retired-verifier").symlink_to(folder / "missing")
     elif condition == "bad current outcome":
-        (lane.state_root / "runs" / current.key / "outcome.json").write_text("{")
+        current_path.write_text("{")
 
     green(github, head)
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
     clean_exit = condition in ("clean exit", "mismatched outcome")
-    expected = "none" if clean_exit else "live" if condition == "live pid" else "blocked"
+    expected = "none" if clean_exit else "live" if condition in ("live pid", "live command") else "blocked"
     assert sweep._supervisor_activity(number, head, host.rows) == expected
     actions = sweep.merge_actions([pr], {number: github.pr(number)})
-    assert acts(actions) == (["merged"] if clean_exit else ["waiting"])
-    assert github.calls == ([("merge", number, head)] if clean_exit else [])
+    assert acts(actions) == (["update-branch" if behind else "merged"] if clean_exit
+                             else ["behind-waiting" if behind else "waiting"])
+    assert github.calls == ([("update" if behind else "merge", number, head)] if clean_exit else [])
+
+
+@pytest.mark.parametrize("damage", ["launch_id", "target", "non-terminal", "json", "dangling symlink"])
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+def test_conflicting_receipt_blocks_after_all_registered_pids_exit(lane, monkeypatch, damage, behind):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    worker, launch, _ = _detached_supervisor(lane, target, MODELS[0], pid_only=True)
+    path = worker / "receipt.json"
+    if damage == "json":
+        path.write_text("{")
+    elif damage == "dangling symlink":
+        path.unlink()
+        path.symlink_to(worker / "missing")
+    else:
+        fields = {"launch_id": {"launch_id": "另一派发"}, "target": {"head_sha": "0" * 40},
+                  "non-terminal": {"status": "running"}}
+        review._save(path, {**launch, "status": "completed", **fields[damage]})
+    green(github, head)
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
+    monkeypatch.setattr(review, "_ps_rows", lambda: [])
+
+    assert sweep._supervisor_activity(number, head, []) == "blocked"
+    assert lane._dispatched_unfinished(worker.parent, target=target) == [worker.name]
+    assert acts(sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)})) == [
+        "behind-waiting" if behind else "waiting"]
+    assert not github.calls
+
+
+@pytest.mark.parametrize("state", ["failure", "error"])
+@pytest.mark.parametrize("local_conflict", [False, True])
+@pytest.mark.parametrize("check_state", ["failure", "success"], ids=["检查失败", "检查成功但状态失败"])
+def test_old_contract_remote_failure_never_allows_catchup(lane, state, local_conflict, check_state):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = lane.target(1810, 1)
+    old = replace(target, review_contract=_OLD_CONTRACT)
+    review._save(lane.state_root / "runs" / old.key / "target.json", asdict(old))
+    number, head = target.pr_number, target.head_sha
+    github.review_statuses[head] = {"id": 1001, "sha": head, "state": state,
+                                   "description": review._status_description(old, state)}
+    green(github, head, **{review.CONTEXT: check_state})
+    github.states[number] = {"mergeable_state": "behind"}
+    if local_conflict:
+        latest = lane.target(number, 2)
+        folder = lane.state_root / "runs" / latest.key
+        review._save(folder / "outcome.json", {"run_id": latest.run_id, "target": asdict(latest),
+                                               "verdict": "STALE", "stale_from_verdict": "PASS", "state": "success",
+                                               "reused_from": {"run_id": old.run_id}})
+        (lane.checkout_root / latest.run_id / MODELS[0]).mkdir(parents=True)
+    actions = sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)})
+    assert acts(actions) == ["behind-waiting"] and actions[0]["queue_head"] is False
+    assert not github.calls
+
+
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+@pytest.mark.parametrize("change", ["strict", "ci-ok", "app", "native", "required unreadable", "native unreadable",
+                                    "gate timeout", "new trusted app", "review check failure"])
+def test_merge_gate_is_read_again_under_both_write_locks(lane, monkeypatch, behind, change):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    green(github, head)
+    github.states[number] = {"mergeable_state": "behind" if behind else "clean", "auto_merge": change != "native"}
+    required, checks, status, plan_one = github.required_checks, github.checks, github.review_status, sweep._plan_one
+    ready = False
+
+    def plan(*args, **kwargs):
+        nonlocal ready
+        result = plan_one(*args, **kwargs)
+        assert result[2] == ("update" if behind else "merge")
+        ready = True
+        return result
+
+    def read_required():
+        if ready:
+            _assert_review_write_locks_held(lane, number, head)
+            if change == "strict":
+                return {}  # GhCli.required_checks 在 strict 关闭时不返回可信绑定。
+            if change == "ci-ok":
+                return {review.CONTEXT: github.required[review.CONTEXT]}
+            if change in ("app", "new trusted app"):
+                return {**required(), review.CONTEXT: 42}
+            if change == "required unreadable":
+                raise RuntimeError("保护规则不可读")
+            if change == "gate timeout":
+                _hang()
+        return required()
+
+    def read_native():
+        if ready:
+            _assert_review_write_locks_held(lane, number, head)
+            if change == "native unreadable":
+                raise RuntimeError("仓库设置不可读")
+        return ready and change == "native"
+
+    reads = []
+
+    def read_checks(sha, bindings):
+        if ready and change == "new trusted app":
+            reads.append(("checks", bindings[review.CONTEXT]))
+            return {review.CONTEXT: "failure"}
+        if ready and change == "review check failure":
+            return {**checks(sha, bindings), review.CONTEXT: "failure"}
+        return checks(sha, bindings)
+
+    def read_status(sha, app_id):
+        if ready and change == "new trusted app":
+            reads.append(("status", app_id))
+            return {"state": "failure"}
+        return status(sha, app_id)
+
+    if change == "new trusted app":
+        monkeypatch.setattr(sweep, "review_app", lambda: 42 if ready else github.required[review.CONTEXT])
+    monkeypatch.setattr(sweep, "_plan_one", plan)
+    monkeypatch.setattr(github, "required_checks", read_required)
+    monkeypatch.setattr(github, "allow_auto_merge", read_native)
+    monkeypatch.setattr(github, "checks", read_checks)
+    monkeypatch.setattr(github, "review_status", read_status)
+    out = []
+    if change == "gate timeout":
+        with pytest.raises(SourceUnreadable):
+            sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)}, out=out)
+        assert acts(out) == ["evidence-insufficient"] and not github.calls
+    else:
+        actions = sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)})
+        if change in ("native", "required unreadable", "native unreadable"):
+            assert acts(actions) == ["evidence-insufficient"]
+            assert actions[-1]["auto_merge_withdrawn"] and github.calls == [("disable", number)]
+        else:
+            assert acts(actions) == ["behind-waiting" if behind else "waiting"]
+            assert actions[-1]["queue_head"] is False and not github.calls
+            if change not in ("new trusted app", "review check failure"):
+                assert actions[-1]["gate"]
+    if change == "new trusted app":
+        assert reads == [("checks", 42), ("status", 42)]
 
 
 @pytest.mark.parametrize("unsafe", ["missing ci-ok", "unsafe app"])
@@ -3902,7 +3889,6 @@ def test_r41_unsafe_branch_protection_never_plans_catchup(lane, unsafe, old_fail
             "id": 12, "sha": head, "state": "failure", "description": review._status_description(old, "failure"),
         }
         github.checks_by_head[head] = {review.CONTEXT: "failure"}
-        assert sweep._is_old_contract_failure(number, head, github.review_statuses[head])
     github.states[number] = {"mergeable_state": "behind"}
 
     actions = sweep.merge_actions([pr], {number: github.pr(number)})

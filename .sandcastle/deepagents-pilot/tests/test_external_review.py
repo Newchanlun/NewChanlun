@@ -2491,7 +2491,11 @@ def test_pending_terminal_claim_requires_positive_remote_id(lane, bad_id):
     folder = lane.state_root / "runs" / target.key
     publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "status-locks")
     saved = {"run_id": target.run_id, "target": asdict(target), "verdict": "PASS", "state": "success",
-             "graded_round": _empty_pass_round()}
+             "graded_round": _empty_pass_round(), "verifier": None, "reviews": [
+                 {"model": model, "verdict": "PASS", "session_id": f"session-{i}", "reason": "VERDICT: PASS",
+                  "findings": [], "container_id": f"{i + 1:x}" * 12}
+                 for i, model in enumerate(MODELS)
+             ]}
     module._save(folder / "outcome.json", saved)
     journal = folder / "effects" / "status-success.json"
     pending = {"state": "pending"}
@@ -3441,6 +3445,38 @@ def test_r41_terminal_claim_requires_local_graded_evidence(lane, pending, state,
     saved = {"run_id": target.run_id, "target": asdict(target), **fields}
     publisher = _r41_terminal_publisher(lane, target, folder, saved, state, pending=pending)
     _r41_assert_terminal_pending(lane, target, folder, saved, state, publisher)
+
+
+@pytest.mark.parametrize("state", ["success", "failure"])
+@pytest.mark.parametrize("pending", [False, True])
+def test_terminal_claim_cannot_recover_when_reviews_are_missing(lane, state, pending):
+    if state == "failure":
+        _modes(lane, **{MODELS[0]: "BLOCK"})
+    saved = lane.review_pr(1810)
+    assert saved["verdict"] == {"success": "PASS", "failure": "BLOCK"}[state]
+    assert saved["graded_round"] is not None
+    target = ReviewTarget(**saved["target"])
+    folder = lane.state_root / "runs" / target.key
+    (folder / "effects" / f"status-{state}.json").unlink()
+    saved.pop("publication")
+    publisher = _r41_terminal_publisher(lane, target, folder, saved, state, pending=pending)
+    assert publisher.claim_terminal(saved)["state"] == state
+
+    if pending:
+        module._save(folder / "effects" / f"status-{state}.json", {"state": "pending"})
+    saved.pop("reviews")
+    module._save(folder / "outcome.json", saved)
+    _r41_assert_terminal_pending(lane, target, folder, saved, state, publisher)
+
+
+def test_dispatched_unfinished_without_target_rejects_unreadable_receipt(lane, monkeypatch):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / MODELS[0]
+    worker.mkdir()
+    (worker / "receipt.json").write_text("{")
+    monkeypatch.setattr(module, "_ps_rows", lambda: [])
+    assert lane._dispatched_unfinished(folder, [worker.name]) == [worker.name]
 
 
 @pytest.mark.parametrize("current", [False, True], ids=["旧契约无明细", "当前契约工蜂裁决一致"])
