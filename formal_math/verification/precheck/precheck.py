@@ -2148,6 +2148,8 @@ def main(argv):
     reds, fault, head, role = set(), None, b"", None
     try:
         try:
+            if sys.platform == "linux" and os.getpid() == 1:
+                raise Fault("GIT", b"pid1", "拒绝以 Linux PID 1 运行预检（PID 1 内核忽略 SIG_DFL 取消信号），请经 init 或外壳启动")
             chld = getattr(signal, "SIGCHLD", None)
             if chld is not None:
                 try:

@@ -628,7 +628,48 @@ def _drain_outer_descendants(timeout_sec=3.0):
             time.sleep(0.01)
 
 
-def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None):
+def _drain_stream_bounded(stream, chunks, kept_bytes, max_keep=65536, max_read=262144):
+    """非阻塞有界排空子进程管道（用于超时清理宽限期与强杀后收集晚到故障诊断，绝不阻塞）。"""
+    if stream is None:
+        return kept_bytes
+    try:
+        import fcntl
+    except ImportError:
+        return kept_bytes
+    fd = stream.fileno()
+    fl = None
+    total_read = 0
+    try:
+        fl = fcntl.fcntl(fd, fcntl.F_GETFL)
+        fcntl.fcntl(fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+        while total_read < max_read:
+            try:
+                chunk = os.read(fd, 8192)
+            except BlockingIOError:
+                break
+            except OSError as e:
+                if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                    break
+                break
+            if not chunk:
+                break
+            total_read += len(chunk)
+            if kept_bytes < max_keep:
+                take = chunk[:max_keep - kept_bytes]
+                chunks.append(take)
+                kept_bytes += len(take)
+    except OSError:
+        pass
+    finally:
+        if fl is not None:
+            try:
+                fcntl.fcntl(fd, fcntl.F_SETFL, fl)
+            except OSError:
+                pass
+    return kept_bytes
+
+
+def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_out=None):
     """在屏蔽取消信号的不可打断临界区内，先以 waitid(WNOWAIT) 核验子进程归属再发 SIGTERM 等待其完成清理，超时后强杀并由外层 subreaper 兜底清扫跨进程组后代；遇 ECHILD 或 waitid 失败绝不向未核验 PGID 发信号。"""
     old_mask = None
     if _CANCEL_SIGS and hasattr(signal, "pthread_sigmask"):
@@ -636,6 +677,7 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None):
             old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, _CANCEL_SIGS)
         except (AttributeError, OSError):
             old_mask = None
+    err_kept = 0
     try:
         has_waitid = hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT")
         owned = False
@@ -676,6 +718,8 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None):
                     sent_sigs_out.add(signal.SIGTERM)
                 grace_end = time.monotonic() + grace_sec
                 while time.monotonic() < grace_end:
+                    if stderr_chunks_out is not None:
+                        err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept)
                     try:
                         if os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None:
                             exited = True
@@ -712,6 +756,8 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None):
                     pass
         reaped = (p.returncode is not None) or (not owned and not verify_failed)
         drained = _drain_outer_descendants()
+        if stderr_chunks_out is not None:
+            err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept)
         for stream in (p.stdout, p.stderr):
             try:
                 if stream is not None:
@@ -781,8 +827,13 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
                 except OSError:
                     break
         sent_sigs = set()
-        if not _terminate_owned_group(p, grace_sec=grace_sec, sent_sigs_out=sent_sigs):
+        extra_err = []
+        if not _terminate_owned_group(p, grace_sec=grace_sec, sent_sigs_out=sent_sigs, stderr_chunks_out=extra_err):
+            if extra_err:
+                err_b = err_b + b"".join(extra_err)
             return _RunResult(125, out_b, err_b + b"\nouter cleanup failed: descendants survived timeout")
+        if extra_err:
+            err_b = err_b + b"".join(extra_err)
         if pre_exited:
             # 主进程在 communicate() 超时前已退出，仅因遗留后代仍持有输出管道才触发超时：
             # 绝不伪装为 TIMEOUT 掩盖崩溃，也绝不按正常退出判通过，保留真实退出码与已收诊断归为 FAULT。
@@ -792,6 +843,10 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
             # 清理期间子进程以非监督器所发信号或非信号方式异常退出（如宽限期内崩溃），按 FAULT 上报，绝不误判为 TIMEOUT。
             detail = (b"process exited abnormally during timeout cleanup (rc=%r, sent=%r)\n" % (
                 p.returncode, sorted(sent_sigs))) + err_b
+            return _RunResult(125, out_b, detail, timed_out=False)
+        if b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+            # 超时前或清理宽限期内子进程已输出未捕获 Traceback 或 SELFTEST_FAULT 诊断，归为 FAULT，绝不记为普通 TIMEOUT。
+            detail = b"process emitted fault diagnostic during timeout cleanup\n" + err_b
             return _RunResult(125, out_b, detail, timed_out=False)
         return _RunResult(124, out_b, err_b, timed_out=True)
     except BaseException:
@@ -2035,12 +2090,15 @@ class _ProbeTimeout(Exception):
     pass
 class _ProbeFault(Exception):
     pass
-def _check_inner_rc(rc, label, expected_sig=None):
+def _check_inner_rc(rc, label, expected_sig=None, allowed_sigs=()):
     if rc is None:
         raise _ProbeFault(f"{label} did not exit")
     if rc == 125:
         raise _ProbeFault(f"{label} reported infrastructure fault rc=125")
-    if rc < 0 and (expected_sig is None or rc != -expected_sig):
+    ok_sigs = set(allowed_sigs)
+    if expected_sig is not None:
+        ok_sigs.add(expected_sig)
+    if rc < 0 and (-rc) not in ok_sigs:
         raise _ProbeFault(f"{label} killed by unexpected signal {rc}")
 def _make_inner_res(base_dir, label):
     tok = f"PROBE_TOK_{os.getpid()}_{label}_{time.monotonic_ns()}"
@@ -2100,6 +2158,9 @@ def _communicate_inner(proc, timeout, label, timeout_msg):
             proc.wait(timeout=1.0)
         except (OSError, subprocess.TimeoutExpired) as re_exc:
             reap_err = re_exc
+        late_err = _read_nonblock_stream(proc.stderr)
+        if late_err:
+            err_b = err_b + late_err
         if pre_exited:
             raise _ProbeFault(f"{label} inner process exited before pipe timeout rc={proc.returncode} stderr={err_b[:256]!r}")
         if not kill_sent:
@@ -2208,6 +2269,10 @@ def _verify_assert_res(rc, label, res_path, tok, err_bytes=b""):
         msg = txt[len(tok) + 6:] if txt.startswith(f"{tok}:FAIL:") else "(empty assertion message)"
         raise AssertionError(f"{label} failed: {msg}")
     raise _ProbeFault(f"{label} exited without valid assertion marker rc={rc} res={txt!r} stderr={err_bytes[:256]!r}")
+def _verify_child_status(rc, err_bytes, label, *, expected_sig=None, allowed_sigs=()):
+    if b"Traceback (most recent call last):" in err_bytes or b"SELFTEST_FAULT:" in err_bytes:
+        raise _ProbeFault(f"{label} inner subprocess emitted fault diagnostic rc={rc} stderr={err_bytes[:256]!r}")
+    _check_inner_rc(rc, label, expected_sig=expected_sig, allowed_sigs=allowed_sigs)
 def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=None, require_armed=False, require_enter=False, err_bytes=b""):
     _check_inner_rc(rc, label, expected_sig=expected_sig)
     if b"Traceback (most recent call last):" in err_bytes or b"SELFTEST_FAULT:" in err_bytes:
@@ -3271,6 +3336,33 @@ def _probe_fn_00e_probe_supervisor():
         cpr_tb = st_mod_tb["_eval_combined_probe_runner"]((0, b"", b"Error in atexit:\\nTraceback (most recent call last):\\nRuntimeError: boom\\n"), True, None)
         cpr_sf = st_mod_tb["_eval_combined_probe_runner"]((0, b"", b"SELFTEST_FAULT: late error\\n"), True, None)
         assert cpr_tb[3] == "FAULT" and cpr_tb[1] is False and cpr_sf[3] == "FAULT" and cpr_sf[1] is False, f"_eval_combined_probe_runner accepted PASS despite stderr fault: tb={cpr_tb!r} sf={cpr_sf!r}"
+        # _verify_child_status must reject stderr Traceback/SELFTEST_FAULT even on expected rc=2 and reject unexpected signals as FAULT (never AssertionError).
+        try:
+            _verify_child_status(2, b"PRECHECK FAULT GIT cancel msg\\nTraceback (most recent call last):\\nRuntimeError: atexit\\n", "t_child_rc2_tb")
+            raise AssertionError("_verify_child_status accepted rc=2 despite stderr Traceback")
+        except _ProbeFault:
+            pass
+        try:
+            _verify_child_status(-signal.SIGSEGV, b"", "t_child_sigsegv", expected_sig=signal.SIGTERM)
+            raise AssertionError("_verify_child_status accepted unexpected -SIGSEGV instead of raising _ProbeFault")
+        except _ProbeFault:
+            pass
+        # Outer run() must drain cleanup-phase stderr and classify Traceback/SELFTEST_FAULT written during SIGTERM grace before SIGKILL as FAULT (rc=125, timed_out=False), never TIMEOUT.
+        def _run_cleanup_fault_check():
+            st_mod_cf = runpy.run_path(sys.argv[7])
+            assert st_mod_cf["_arm_subreaper"](), "subreaper arm failed in t_run_cleanup_fault_not_timeout"
+            cf_code = (
+                "import signal, sys, time\\n"
+                "def _on_term(s, f):\\n"
+                "    sys.stderr.write('Traceback (most recent call last):' + chr(10) + 'RuntimeError: cleanup crash' + chr(10))\\n"
+                "    sys.stderr.flush()\\n"
+                "signal.signal(signal.SIGTERM, _on_term)\\n"
+                "time.sleep(10)\\n"
+            )
+            got_cf = st_mod_cf["run"]("-", [], py=("-c", cf_code), timeout=0.1, grace_sec=0.15)
+            assert got_cf[0] == 125 and not getattr(got_cf, "timed_out", False), f"cleanup-phase Traceback misclassified as TIMEOUT: rc={got_cf[0]} to={getattr(got_cf, 'timed_out', None)} err={got_cf[2]!r}"
+            assert b"Traceback (most recent call last):" in got_cf[2], f"cleanup-phase Traceback missing from run() stderr: {got_cf[2]!r}"
+        _run_forked_probe("t_run_cleanup_fault_not_timeout", _run_cleanup_fault_check, limit=4.0, log_path=sub_log)
         def _raw_timeout_expired_probe():
             raise subprocess.TimeoutExpired(["git"], 1.0)
         _run_forked_probe("t_raw_timeout_expired_fault", _raw_timeout_expired_probe, limit=3.0, log_path=sub_log)
@@ -3302,6 +3394,7 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_forked_kill_send_fail", (None,))[0] == "FAULT", f"failed forked kill misclassified external SIGKILL as TIMEOUT: {sub_done.get('t_forked_kill_send_fail')!r}"
         assert sub_done.get("t_forked_ext_sigkill_before_kill", (None,))[0] == "FAULT", f"external SIGKILL zombie before timeout kill misclassified as TIMEOUT: {sub_done.get('t_forked_ext_sigkill_before_kill')!r}"
         assert sub_done.get("t_raw_timeout_expired_fault", (None,))[0] == "FAULT", f"raw uncaught subprocess.TimeoutExpired misclassified instead of FAULT: {sub_done.get('t_raw_timeout_expired_fault')!r}"
+        assert sub_done.get("t_run_cleanup_fault_not_timeout", (None,))[0] == "PASS", f"unexpected t_run_cleanup_fault_not_timeout status: {sub_done.get('t_run_cleanup_fault_not_timeout')!r}"
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=18.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
@@ -3747,6 +3840,24 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "orig_fork = g['os'].fork\\n"
                 "orig_open_std = g['open_std_fd']\\n"
                 "orig_check = g['check']\\n"
+                "# (0) R118: Linux PID 1 (os.getpid() == 1) must fail closed with GIT pid1 FAULT (rc=2), 0 forks, 0 stdout.\\n"
+                "orig_getpid = g['os'].getpid\\n"
+                "fork_p1 = [0]\\n"
+                "def count_fork_p1(): fork_p1[0] += 1; return orig_fork()\\n"
+                "rp1o, wp1o = os.pipe(); rp1e, wp1e = os.pipe()\\n"
+                "try:\\n"
+                "    g['os'].getpid = lambda: 1\\n"
+                "    g['os'].fork = count_fork_p1\\n"
+                "    g['open_std_fd'] = lambda fd: wp1o if fd == 1 else (wp1e if fd == 2 else orig_open_std(fd))\\n"
+                "    rc_p1 = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
+                "    os.close(wp1o); wp1o = None; os.close(wp1e); wp1e = None\\n"
+                "    out_p1 = os.read(rp1o, 4096); err_p1 = os.read(rp1e, 4096)\\n"
+                "    assert rc_p1 == 2 and fork_p1[0] == 0 and out_p1 == b'' and b'PRECHECK FAULT GIT pid1 ' in err_p1, f'PID 1 was not rejected (R118): rc={rc_p1} fork={fork_p1[0]} out={out_p1!r} err={err_p1!r}'\\n"
+                "finally:\\n"
+                "    g['os'].getpid = orig_getpid; g['os'].fork = orig_fork; g['open_std_fd'] = orig_open_std\\n"
+                "    os.close(rp1o); os.close(rp1e)\\n"
+                "    if wp1o is not None: os.close(wp1o)\\n"
+                "    if wp1e is not None: os.close(wp1e)\\n"
                 "# (1) Inherited SIGTERM=SIG_IGN: green run must install _raise_cancel during check().\\n"
                 "seen_hdl = []\\n"
                 "signal.signal(signal.SIGTERM, signal.SIG_IGN)\\n"
@@ -3801,135 +3912,6 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    os.close(r3o); os.close(r3e)\\n"
                 "    if w3o is not None: os.close(w3o)\\n"
                 "    if w3e is not None: os.close(w3e)\\n"
-                "# (3) R97: SIGTERM arriving during final cleanup while blocked (under inherited SIG_IGN or blocked SIGTERM) must terminate with -SIGTERM and ZERO GREEN.\\n"
-                "for mode in ('ign', 'blk'):\\n"
-                "    child_cl = chr(10).join([\\n"
-                "        'import os, runpy, signal, sys',\\n"
-                "        'if sys.argv[4] == \\"ign\\": signal.signal(signal.SIGTERM, signal.SIG_IGN)',\\n"
-                "        'else: signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})',\\n"
-                "        'm = runpy.run_path(sys.argv[1])',\\n"
-                "        'g = m[\\"main\\"].__globals__',\\n"
-                "        'want_c = os.fsencode(sys.argv[3])',\\n"
-                "        'g[\\"check\\"] = lambda *a, **kw: (want_c, b\\"proof\\")',\\n"
-                "        'orig_cl = g[\\"cleanup_active_procs\\"]',\\n"
-                "        'sent = [False]',\\n"
-                "        'def send_during_cleanup():',\\n"
-                "        '    orig_cl()',\\n"
-                "        '    if not sent[0]:',\\n"
-                "        '        sent[0] = True',\\n"
-                "        '        os.kill(os.getpid(), signal.SIGTERM)',\\n"
-                "        'g[\\"cleanup_active_procs\\"] = send_during_cleanup',\\n"
-                "        'raise SystemExit(m[\\"main\\"]([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], \\"proof/x\\"]))',\\n"
-                "    ])\\n"
-                "    p_cl = subprocess.Popen([sys.executable, '-I', '-c', child_cl, sys.argv[1], sys.argv[2], sys.argv[3], mode], stdout=subprocess.PIPE, stderr=subprocess.PIPE)\\n"
-                "    try:\\n"
-                "        co, ce = p_cl.communicate(timeout=3.0)\\n"
-                "        assert p_cl.returncode == -signal.SIGTERM, f'cleanup pending SIGTERM ({mode}) not cancelled (R97): rc={p_cl.returncode} out={co!r} err={ce!r}'\\n"
-                "        assert co == b'', f'cleanup pending SIGTERM ({mode}) leaked stdout (R97): {co!r}'\\n"
-                "    finally:\\n"
-                "        if p_cl.poll() is None: p_cl.kill(); p_cl.wait()\\n"
-                "        p_cl.stdout.close(); p_cl.stderr.close()\\n"
-                "# (4) R98: SIGTERM arriving during stdout backpressure in emit(GREEN) (under inherited SIG_IGN or blocked SIGTERM) must terminate with -SIGTERM and ZERO GREEN.\\n"
-                "for mode in ('ign', 'blk'):\\n"
-                "    r_bp, w_bp = os.pipe()\\n"
-                "    r_rd, w_rd = os.pipe()\\n"
-                "    try:\\n"
-                "        fl = fcntl.fcntl(w_bp, fcntl.F_GETFL)\\n"
-                "        fcntl.fcntl(w_bp, fcntl.F_SETFL, fl | os.O_NONBLOCK)\\n"
-                "        try:\\n"
-                "            while True: os.write(w_bp, b'Z' * 4096)\\n"
-                "        except BlockingIOError: pass\\n"
-                "        fcntl.fcntl(w_bp, fcntl.F_SETFL, fl)\\n"
-                "        child_bp = chr(10).join([\\n"
-                "            'import os, runpy, signal, sys',\\n"
-                "            'if sys.argv[4] == \\"ign\\": signal.signal(signal.SIGTERM, signal.SIG_IGN)',\\n"
-                "            'else: signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})',\\n"
-                "            'm = runpy.run_path(sys.argv[1])',\\n"
-                "            'g = m[\\"main\\"].__globals__',\\n"
-                "            'g[\\"STDOUT_WRITE_TIMEOUT_SEC\\"] = 3.0',\\n"
-                "            'want_c = os.fsencode(sys.argv[3])',\\n"
-                "            'g[\\"check\\"] = lambda *a, **kw: (want_c, b\\"proof\\")',\\n"
-                "            'orig_emit = g[\\"emit\\"]',\\n"
-                "            'ready_fd = int(sys.argv[5])',\\n"
-                "            'def notify_emit(fd, kind, *a, **kw):',\\n"
-                "            '    if kind == b\\"GREEN\\":',\\n"
-                "            '        os.write(ready_fd, b\\"R\\")',\\n"
-                "            '        os.close(ready_fd)',\\n"
-                "            '    return orig_emit(fd, kind, *a, **kw)',\\n"
-                "            'g[\\"emit\\"] = notify_emit',\\n"
-                "            'raise SystemExit(m[\\"main\\"]([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], \\"proof/x\\"]))',\\n"
-                "        ])\\n"
-                "        p_bp = subprocess.Popen([sys.executable, '-I', '-c', child_bp, sys.argv[1], sys.argv[2], sys.argv[3], mode, str(w_rd)], stdout=w_bp, stderr=subprocess.PIPE, pass_fds=(w_rd,))\\n"
-                "        os.close(w_rd); w_rd = None\\n"
-                "        os.close(w_bp); w_bp = None\\n"
-                "        try:\\n"
-                "            assert os.read(r_rd, 1) == b'R', f'backpressure child ({mode}) did not reach emit(GREEN)'\\n"
-                "            time.sleep(0.05)\\n"
-                "            os.kill(p_bp.pid, signal.SIGTERM)\\n"
-                "            try:\\n"
-                "                p_bp.wait(timeout=1.5)\\n"
-                "            except subprocess.TimeoutExpired:\\n"
-                "                raise AssertionError(f'backpressure SIGTERM ({mode}) hung without cancelling (R98)')\\n"
-                "            buf = bytearray()\\n"
-                "            while True:\\n"
-                "                ch = os.read(r_bp, 65536)\\n"
-                "                if not ch: break\\n"
-                "                buf.extend(ch)\\n"
-                "            assert p_bp.returncode == -signal.SIGTERM, f'backpressure SIGTERM ({mode}) not cancelled (R98): rc={p_bp.returncode}'\\n"
-                "            assert b'PRECHECK GREEN' not in buf, f'backpressure SIGTERM ({mode}) emitted GREEN (R98): {bytes(buf[-128:])!r}'\\n"
-                "        finally:\\n"
-                "            if p_bp.poll() is None: p_bp.kill(); p_bp.wait()\\n"
-                "            p_bp.stderr.close()\\n"
-                "    finally:\\n"
-                "        os.close(r_bp); os.close(r_rd)\\n"
-                "        if w_bp is not None: os.close(w_bp)\\n"
-                "        if w_rd is not None: os.close(w_rd)\\n"
-                "# (5) R112: Consecutive cancel signals (SIGTERM followed by SIGINT during stack unwinding before main()'s except handler) must NOT re-raise to abort cleanup_active_procs() or replace -SIGTERM.\\n"
-                "import tempfile as _tf_112\\n"
-                "pid_112 = os.path.join(_tf_112.gettempdir(), f'precheck-r112-{os.getpid()}.pid')\\n"
-                "try: os.unlink(pid_112)\\n"
-                "except OSError: pass\\n"
-                "child_112 = chr(10).join([\\n"
-                "    'import os, runpy, signal, sys, time',\\n"
-                "    'm = runpy.run_path(sys.argv[1])',\\n"
-                "    'g = m[\\\"main\\\"].__globals__',\\n"
-                "    'pid_file = sys.argv[4]',\\n"
-                "    'def mock_check(*a, **kw):',\\n"
-                "    '    bg = g[\\\"spawn_process\\\"]([os.fsencode(sys.executable), b\\\"-I\\\", b\\\"-c\\\", (\\\"import os, time; open(\\\" + repr(pid_file) + \\\", chr(119)).write(str(os.getpid())); time.sleep(30)\\\").encode()])',\\n"
-                "    '    for _ in range(100):',\\n"
-                "    '        if os.path.exists(pid_file) and open(pid_file).read().strip().isdigit(): break',\\n"
-                "    '        time.sleep(0.02)',\\n"
-                "    '    try:',\\n"
-                "    '        os.kill(os.getpid(), signal.SIGTERM)',\\n"
-                "    '    finally:',\\n"
-                "    '        # Second cancel signal arrives during unwinding BEFORE main() except CancelledBySignal runs.',\\n"
-                "    '        os.kill(os.getpid(), signal.SIGINT)',\\n"
-                "    '    return (os.fsencode(sys.argv[3]), b\\\"proof\\\")',\\n"
-                "    'g[\\\"check\\\"] = mock_check',\\n"
-                "    'raise SystemExit(m[\\\"main\\\"]([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], \\\"proof/x\\\"]))',\\n"
-                "])\\n"
-                "p_112 = subprocess.Popen([sys.executable, '-I', '-c', child_112, sys.argv[1], sys.argv[2], sys.argv[3], pid_112], stdout=subprocess.PIPE, stderr=subprocess.PIPE)\\n"
-                "try:\\n"
-                "    o112, e112 = p_112.communicate(timeout=4.0)\\n"
-                "    assert p_112.returncode == -signal.SIGTERM, f'second cancel signal during unwinding broke cancel latch (R112): rc={p_112.returncode} out={o112!r} err={e112!r}'\\n"
-                "    assert o112 == b'', f'R112 leaked stdout: {o112!r}'\\n"
-                "    assert os.path.exists(pid_112), 'R112 child never started active subprocess'\\n"
-                "    bg_pid_112 = int(open(pid_112).read().strip())\\n"
-                "    dead_112 = False\\n"
-                "    for _ in range(50):\\n"
-                "        try:\\n"
-                "            os.kill(bg_pid_112, 0)\\n"
-                "            st_p = f'/proc/{bg_pid_112}/status'\\n"
-                "            if os.path.exists(st_p) and any(ln.startswith('State:') and ln.split()[1] in ('Z', 'X') for ln in open(st_p)) : dead_112 = True; break\\n"
-                "        except ProcessLookupError:\\n"
-                "            dead_112 = True; break\\n"
-                "        time.sleep(0.02)\\n"
-                "    assert dead_112, f'R112 active subprocess {bg_pid_112} survived dual cancel'\\n"
-                "finally:\\n"
-                "    if p_112.poll() is None: p_112.kill(); p_112.wait()\\n"
-                "    p_112.stdout.close(); p_112.stderr.close()\\n"
-                "    try: os.unlink(pid_112)\\n"
-                "    except OSError: pass\\n"
             )
             p_c59 = subprocess.Popen(
                 [sys.executable, "-I", "-c", _wrap_assert_script(c59_body, res_c59, tok_c59), sys.argv[1], sys.argv[2], sys.argv[4]],
@@ -3943,6 +3925,138 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 _unlink_quiet(res_c59)
                 p_c59.stdout.close()
                 p_c59.stderr.close()
+            # (3) R97: SIGTERM arriving during final cleanup while blocked (under inherited SIG_IGN or blocked SIGTERM) must terminate with -SIGTERM and ZERO GREEN.
+            for mode in ("ign", "blk"):
+                child_cl = "\\n".join([
+                    "import os, runpy, signal, sys",
+                    "if sys.argv[4] == 'ign': signal.signal(signal.SIGTERM, signal.SIG_IGN)",
+                    "else: signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})",
+                    "m = runpy.run_path(sys.argv[1])",
+                    "g = m['main'].__globals__",
+                    "want_c = os.fsencode(sys.argv[3])",
+                    "g['check'] = lambda *a, **kw: (want_c, b'proof')",
+                    "orig_cl = g['cleanup_active_procs']",
+                    "sent = [False]",
+                    "def send_during_cleanup():",
+                    "    orig_cl()",
+                    "    if not sent[0]:",
+                    "        sent[0] = True",
+                    "        os.kill(os.getpid(), signal.SIGTERM)",
+                    "g['cleanup_active_procs'] = send_during_cleanup",
+                    "raise SystemExit(m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x']))",
+                ])
+                p_cl = subprocess.Popen(
+                    [sys.executable, "-I", "-c", child_cl, sys.argv[1], sys.argv[2], sys.argv[4], mode],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                )
+                try:
+                    co, ce = _communicate_inner(p_cl, 3.0, f"06_r97_{mode}", f"06_r97_{mode} subprocess hung")
+                    _verify_child_status(p_cl.returncode, ce, f"06_r97_{mode}", expected_sig=signal.SIGTERM)
+                    assert p_cl.returncode == -signal.SIGTERM, f"cleanup pending SIGTERM ({mode}) not cancelled (R97): rc={p_cl.returncode} out={co!r} err={ce!r}"
+                    assert co == b"", f"cleanup pending SIGTERM ({mode}) leaked stdout (R97): {co!r}"
+                finally:
+                    _stop_inner(p_cl)
+                    p_cl.stdout.close()
+                    p_cl.stderr.close()
+            # (4) R98: SIGTERM arriving during stdout backpressure in emit(GREEN) (under inherited SIG_IGN or blocked SIGTERM) must terminate with -SIGTERM and ZERO GREEN.
+            for mode in ("ign", "blk"):
+                r_bp, w_bp = os.pipe()
+                r_rd, w_rd = os.pipe()
+                try:
+                    fl = fcntl.fcntl(w_bp, fcntl.F_GETFL)
+                    fcntl.fcntl(w_bp, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+                    try:
+                        while True:
+                            os.write(w_bp, b"Z" * 4096)
+                    except BlockingIOError:
+                        pass
+                    fcntl.fcntl(w_bp, fcntl.F_SETFL, fl)
+                    child_bp = "\\n".join([
+                        "import os, runpy, signal, sys",
+                        "if sys.argv[4] == 'ign': signal.signal(signal.SIGTERM, signal.SIG_IGN)",
+                        "else: signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})",
+                        "m = runpy.run_path(sys.argv[1])",
+                        "g = m['main'].__globals__",
+                        "g['STDOUT_WRITE_TIMEOUT_SEC'] = 0.4",
+                        "want_c = os.fsencode(sys.argv[3])",
+                        "g['check'] = lambda *a, **kw: (want_c, b'proof')",
+                        "orig_emit = g['emit']",
+                        "ready_fd = int(sys.argv[5])",
+                        "def notify_emit(fd, kind, *a, **kw):",
+                        "    if kind == b'GREEN':",
+                        "        os.write(ready_fd, b'R')",
+                        "        os.close(ready_fd)",
+                        "    return orig_emit(fd, kind, *a, **kw)",
+                        "g['emit'] = notify_emit",
+                        "raise SystemExit(m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x']))",
+                    ])
+                    p_bp = subprocess.Popen(
+                        [sys.executable, "-I", "-c", child_bp, sys.argv[1], sys.argv[2], sys.argv[4], mode, str(w_rd)],
+                        stdout=w_bp, stderr=subprocess.PIPE, pass_fds=(w_rd,),
+                    )
+                    os.close(w_rd); w_rd = None
+                    os.close(w_bp); w_bp = None
+                    try:
+                        assert os.read(r_rd, 1) == b"R", f"backpressure child ({mode}) did not reach emit(GREEN)"
+                        time.sleep(0.05)
+                        os.kill(p_bp.pid, signal.SIGTERM)
+                        bp_rc = _wait_inner(p_bp, 3.0, f"06_r98_{mode}", f"backpressure SIGTERM ({mode}) hung without cancelling (R98)")
+                        bp_err = _read_nonblock_stream(p_bp.stderr)
+                        _verify_child_status(bp_rc, bp_err, f"06_r98_{mode}", expected_sig=signal.SIGTERM)
+                        buf = bytearray()
+                        while True:
+                            ch = os.read(r_bp, 65536)
+                            if not ch:
+                                break
+                            buf.extend(ch)
+                        assert bp_rc == -signal.SIGTERM, f"backpressure SIGTERM ({mode}) not cancelled (R98): rc={bp_rc} err={bp_err!r}"
+                        assert b"PRECHECK GREEN" not in buf, f"backpressure SIGTERM ({mode}) emitted GREEN (R98): {bytes(buf[-128:])!r}"
+                    finally:
+                        _stop_inner(p_bp)
+                        p_bp.stderr.close()
+                finally:
+                    os.close(r_bp); os.close(r_rd)
+                    if w_bp is not None: os.close(w_bp)
+                    if w_rd is not None: os.close(w_rd)
+            # (5) R112: Consecutive cancel signals (SIGTERM followed by SIGINT during stack unwinding before main()'s except handler) must NOT re-raise to abort cleanup_active_procs() or replace -SIGTERM.
+            pid_112 = os.path.join(pg_dir, f"precheck-r112-{os.getpid()}.pid")
+            _unlink_quiet(pid_112)
+            child_112 = "\\n".join([
+                "import os, runpy, signal, sys, time",
+                "m = runpy.run_path(sys.argv[1])",
+                "g = m['main'].__globals__",
+                "pid_file = sys.argv[4]",
+                "def mock_check(*a, **kw):",
+                "    bg = g['spawn_process']([os.fsencode(sys.executable), b'-I', b'-c', ('import os, time; open(' + repr(pid_file) + ', chr(119)).write(str(os.getpid())); time.sleep(30)').encode()])",
+                "    for _ in range(100):",
+                "        if os.path.exists(pid_file) and open(pid_file).read().strip().isdigit(): break",
+                "        time.sleep(0.02)",
+                "    try:",
+                "        os.kill(os.getpid(), signal.SIGTERM)",
+                "    finally:",
+                "        os.kill(os.getpid(), signal.SIGINT)",
+                "    return (os.fsencode(sys.argv[3]), b'proof')",
+                "g['check'] = mock_check",
+                "raise SystemExit(m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x']))",
+            ])
+            p_112 = subprocess.Popen(
+                [sys.executable, "-I", "-c", child_112, sys.argv[1], sys.argv[2], sys.argv[4], pid_112],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            try:
+                rc_112 = _wait_inner(p_112, 4.0, "06_r112_dual_cancel", "06_r112_dual_cancel subprocess hung")
+                o112 = _read_nonblock_stream(p_112.stdout)
+                e112 = _read_nonblock_stream(p_112.stderr)
+                _verify_child_status(rc_112, e112, "06_r112_dual_cancel", expected_sig=signal.SIGTERM, allowed_sigs=(signal.SIGINT,))
+                assert rc_112 == -signal.SIGTERM, f"second cancel signal during unwinding broke cancel latch (R112): rc={rc_112} out={o112!r} err={e112!r}"
+                assert o112 == b"", f"R112 leaked stdout: {o112!r}"
+                assert os.path.exists(pid_112), "R112 child never started active subprocess"
+                wait_dead(pid_112, "r112-dual-cancel")
+            finally:
+                _stop_inner(p_112)
+                p_112.stdout.close()
+                p_112.stderr.close()
+                _unlink_quiet(pid_112)
 
         _run_forked_probe('06_sigterm_cleanup', _probe_fn_06_sigterm_cleanup)
         def _probe_fn_07_blocking_pipe_sigalrm():
@@ -4268,6 +4382,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                             )
                             try:
                                 _, err_k1 = _communicate_inner(p_k1, 3.0, f"07_r109_{stage_k1}", f"R109 {stage_k1} subprocess hung")
+                                _verify_child_status(p_k1.returncode, err_k1, f"07_r109_{stage_k1}", expected_sig=signal.SIGTERM)
                                 assert p_k1.returncode == -signal.SIGTERM, f"post-write SIGTERM ({stage_k1}) swallowed into rc={p_k1.returncode} instead of fail-closed -SIGTERM (R109): err={err_k1!r}"
                                 assert b"PRECHECK FAULT" not in err_k1, f"post-write SIGTERM ({stage_k1}) emitted contradictory FAULT: {err_k1!r}"
                             finally:
@@ -4294,7 +4409,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                                     "m = runpy.run_path(sys.argv[1])\\n"
                                     "g = m['main'].__globals__\\n"
                                     "want_c = os.fsencode(sys.argv[3])\\n"
-                                    "g['STDOUT_WRITE_TIMEOUT_SEC'] = 3.0\\n"
+                                    "g['STDOUT_WRITE_TIMEOUT_SEC'] = 0.4\\n"
                                     "g['check'] = lambda *a, **kw: (want_c, b'proof')\\n"
                                     "orig_rw = g['_raw_write_once']\\n"
                                     "rdy_fd = int(sys.argv[4])\\n"
@@ -4317,10 +4432,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                                     time.sleep(0.03)
                                     os.kill(p_k2.pid, signal.SIGTERM)
                                     if not drain_concurrent:
-                                        try:
-                                            p_k2.wait(timeout=3.0)
-                                        except subprocess.TimeoutExpired:
-                                            raise AssertionError("blocked-reader SIGTERM hung without cancelling (R109 k2a)")
+                                        rc_k2 = _wait_inner(p_k2, 3.0, "07_r109_k2a", "blocked-reader SIGTERM hung without cancelling (R109 k2a)")
                                     else:
                                         time.sleep(0.002)
                                     got_k2 = bytearray()
@@ -4330,12 +4442,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                                             break
                                         got_k2.extend(ch_k2)
                                     if drain_concurrent:
-                                        try:
-                                            p_k2.wait(timeout=3.0)
-                                        except subprocess.TimeoutExpired:
-                                            raise AssertionError("concurrent-drain SIGTERM hung without cancelling (R109 k2b)")
-                                    err_k2 = p_k2.stderr.read()
-                                    assert p_k2.returncode == -signal.SIGTERM, f"backpressure SIGTERM (drain={drain_concurrent}) did not cancel with -SIGTERM (R109 k2): rc={p_k2.returncode} err={err_k2!r}"
+                                        rc_k2 = _wait_inner(p_k2, 3.0, "07_r109_k2b", "concurrent-drain SIGTERM hung without cancelling (R109 k2b)")
+                                    err_k2 = _read_nonblock_stream(p_k2.stderr)
+                                    _verify_child_status(rc_k2, err_k2, f"07_r109_k2_{drain_concurrent}", expected_sig=signal.SIGTERM)
+                                    assert rc_k2 == -signal.SIGTERM, f"backpressure SIGTERM (drain={drain_concurrent}) did not cancel with -SIGTERM (R109 k2): rc={rc_k2} err={err_k2!r}"
                                     assert b"PRECHECK FAULT" not in err_k2, f"backpressure SIGTERM (drain={drain_concurrent}) emitted FAULT: {err_k2!r}"
                                     if not drain_concurrent:
                                         assert len(got_k2) == filled_k2 and b"PRECHECK GREEN" not in got_k2, f"blocked-reader SIGTERM leaked GREEN (R109 k2a): extra={bytes(got_k2[filled_k2:])!r}"
@@ -4370,6 +4480,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         )
                         try:
                             out_k3, err_k3 = _communicate_inner(p_k3, 3.0, "07_r109_writable_prewrite", "R109 pre-write subprocess hung")
+                            _verify_child_status(p_k3.returncode, err_k3, "07_r109_writable_prewrite", expected_sig=signal.SIGTERM)
                             assert p_k3.returncode == -signal.SIGTERM, f"pre-write SIGTERM on writable pipe did not cancel (R109 k3): rc={p_k3.returncode} out={out_k3!r} err={err_k3!r}"
                             assert out_k3 == b"", f"pre-write SIGTERM on writable pipe leaked GREEN (R109 k3): {out_k3!r}"
                         finally:
@@ -4397,8 +4508,16 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         )
                         try:
                             _, err_k4 = _communicate_inner(p_k4, 3.0, "07_r115_atexit_sigdfl", "R115 atexit subprocess hung")
+                            # On R115 mutant (SIG_DFL handoff removed), Python's atexit catches CancelledBySignal, prints traceback and exits 0;
+                            # allow only that specific bug signature to fail the rc==-SIGTERM assertion below, while treating all other tracebacks or crashes as FAULT.
+                            if b"SELFTEST_FAULT:" in err_k4 or (
+                                b"Traceback (most recent call last):" in err_k4
+                                and not (p_k4.returncode == 0 and b"atexit" in err_k4 and b"CancelledBySignal" in err_k4)
+                            ):
+                                raise _ProbeFault(f"07_r115_atexit_sigdfl inner subprocess emitted fault diagnostic rc={p_k4.returncode} stderr={err_k4[:256]!r}")
+                            _check_inner_rc(p_k4.returncode, "07_r115_atexit_sigdfl", expected_sig=signal.SIGTERM)
                             assert p_k4.returncode == -signal.SIGTERM, f"atexit SIGTERM after GREEN return 0 did not terminate with -SIGTERM (R115): rc={p_k4.returncode} err={err_k4!r}"
-                            assert b"NOT_SIG_DFL" not in err_k4 and b"Error in atexit" not in err_k4 and b"PRECHECK FAULT" not in err_k4, f"atexit SIGTERM handler handoff failed (R115): err={err_k4!r}"
+                            assert b"NOT_SIG_DFL" not in err_k4 and b"atexit" not in err_k4 and b"PRECHECK FAULT" not in err_k4, f"atexit SIGTERM handler handoff failed (R115): err={err_k4!r}"
                         finally:
                             _stop_inner(p_k4)
                             p_k4.stdout.close()
@@ -4424,6 +4543,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         )
                         try:
                             out_k4b, err_k4b = _communicate_inner(p_k4b, 3.0, "07_r116_sigdfl_fail", "R116 SIG_DFL failure subprocess hung")
+                            _verify_child_status(p_k4b.returncode, err_k4b, "07_r116_sigdfl_fail")
                             assert p_k4b.returncode == 2, f"SIG_DFL handoff failure returned rc={p_k4b.returncode} instead of 2 (R116): out={out_k4b!r} err={err_k4b!r}"
                             assert out_k4b == b"", f"SIG_DFL handoff failure emitted GREEN/stdout (R116): {out_k4b!r}"
                             assert b"PRECHECK FAULT GIT cancel " in err_k4b, f"missing GIT cancel FAULT on SIG_DFL handoff failure (R116): {err_k4b!r}"
@@ -4458,6 +4578,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         )
                         try:
                             out_k4c, err_k4c = _communicate_inner(p_k4c, 3.0, "07_r116_blocked_switch", "R116 blocked switch subprocess hung")
+                            _verify_child_status(p_k4c.returncode, err_k4c, "07_r116_blocked_switch", expected_sig=signal.SIGTERM)
                             assert b"UNBLOCKED_SIG_DFL" not in err_k4c, f"SIG_DFL handoff ran while SIGTERM was unblocked (R116): err={err_k4c!r}"
                             assert p_k4c.returncode == -signal.SIGTERM, f"SIGTERM queued during blocked SIG_DFL switch did not terminate with -SIGTERM (R116): rc={p_k4c.returncode} out={out_k4c!r} err={err_k4c!r}"
                             assert out_k4c == b"", f"SIGTERM queued during blocked SIG_DFL switch leaked stdout (R116): {out_k4c!r}"
@@ -6200,51 +6321,6 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "finally:\\n"
                 "    g['signal'].pthread_kill = orig_pkill\\n"
                 "    os.close(r_w1); os.close(w_w1)\\n"
-                "# R113(b): When BOTH watchdog pthread_kill and os.kill(pid, SIGALRM) fail after probe succeeded, CLI subprocess on full stdout must fail closed with rc=2 (never hang).\\n"
-                "import subprocess as _sub_113\\n"
-                "r_w2, w_w2 = os.pipe()\\n"
-                "try:\\n"
-                "    fl_w2 = fcntl.fcntl(w_w2, fcntl.F_GETFL)\\n"
-                "    fcntl.fcntl(w_w2, fcntl.F_SETFL, fl_w2 | os.O_NONBLOCK)\\n"
-                "    try:\\n"
-                "        while True: os.write(w_w2, b'K' * 4096)\\n"
-                "    except BlockingIOError: pass\\n"
-                "    fcntl.fcntl(w_w2, fcntl.F_SETFL, fl_w2)\\n"
-                "    sub113_code = chr(10).join([\\n"
-                "        'import errno, os, runpy, signal, sys',\\n"
-                "        'm = runpy.run_path(sys.argv[1])',\\n"
-                "        'g = m[\\\"main\\\"].__globals__',\\n"
-                "        'g[\\\"STDOUT_WRITE_TIMEOUT_SEC\\\"] = 0.06',\\n"
-                "        'g[\\\"check\\\"] = lambda *a, **kw: (os.fsencode(sys.argv[3]), b\\\"proof\\\")',\\n"
-                "        'g[\\\"signal\\\"].setitimer = lambda *a, **kw: (_ for _ in ()).throw(PermissionError(errno.EPERM, \\\"no itimer\\\"))',\\n"
-                "        'orig_pk = g[\\\"signal\\\"].pthread_kill',\\n"
-                "        'cnt = [0]',\\n"
-                "        'def pk_fail_after_probe(tid, sig):',\\n"
-                "        '    cnt[0] += 1',\\n"
-                "        '    if cnt[0] == 1: return orig_pk(tid, sig)',\\n"
-                "        '    raise PermissionError(errno.EPERM, \\\"wd pk fail\\\")',\\n"
-                "        'g[\\\"signal\\\"].pthread_kill = pk_fail_after_probe',\\n"
-                "        'orig_ok = g[\\\"os\\\"].kill',\\n"
-                "        'def ok_deny_alrm(pid, sig):',\\n"
-                "        '    if sig == signal.SIGALRM: raise PermissionError(errno.EPERM, \\\"wd kill fail\\\")',\\n"
-                "        '    return orig_ok(pid, sig)',\\n"
-                "        'g[\\\"os\\\"].kill = ok_deny_alrm',\\n"
-                "        'raise SystemExit(m[\\\"main\\\"]([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], \\\"proof/x\\\"]))',\\n"
-                "    ])\\n"
-                "    p_w2 = _sub_113.Popen([sys.executable, '-I', '-c', sub113_code, sys.argv[1], sys.argv[2], sys.argv[3]], stdout=w_w2, stderr=_sub_113.PIPE)\\n"
-                "    os.close(w_w2); w_w2 = None\\n"
-                "    try:\\n"
-                "        try:\\n"
-                "            p_w2.wait(timeout=1.5)\\n"
-                "        except _sub_113.TimeoutExpired:\\n"
-                "            raise AssertionError('watchdog dual signal failure hung instead of failing closed with rc=2 (R113)')\\n"
-                "        assert p_w2.returncode == 2, f'watchdog dual signal failure returned rc={p_w2.returncode} instead of 2 (R113)'\\n"
-                "    finally:\\n"
-                "        if p_w2.poll() is None: p_w2.kill(); p_w2.wait()\\n"
-                "        p_w2.stderr.close()\\n"
-                "finally:\\n"
-                "    os.close(r_w2)\\n"
-                "    if w_w2 is not None: os.close(w_w2)\\n"
                 "# R114: While ACTIVE_PROCS is non-empty (e.g. forward_stderr during live Git child), setitimer EPERM MUST refuse pthread_kill watchdog fallback immediately (ETIMEDOUT) without spawning threads or calling os._exit(2), leaving active child for normal cleanup.\\n"
                 "g['signal'].setitimer = deny\\n"
                 "g['signal'].pthread_kill = orig_pkill\\n"
@@ -6285,6 +6361,54 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 _unlink_quiet(res_br)
                 p_br.stdout.close()
                 p_br.stderr.close()
+            # R113(b): When BOTH watchdog pthread_kill and os.kill(pid, SIGALRM) fail after probe succeeded, CLI subprocess on full stdout must fail closed with rc=2 (if it hangs, _wait_inner raises supervisor-verified _ProbeTimeout).
+            r_w2, w_w2 = os.pipe()
+            try:
+                fl_w2 = fcntl.fcntl(w_w2, fcntl.F_GETFL)
+                fcntl.fcntl(w_w2, fcntl.F_SETFL, fl_w2 | os.O_NONBLOCK)
+                try:
+                    while True:
+                        os.write(w_w2, b"K" * 4096)
+                except BlockingIOError:
+                    pass
+                fcntl.fcntl(w_w2, fcntl.F_SETFL, fl_w2)
+                sub113_code = "\\n".join([
+                    "import errno, os, runpy, signal, sys",
+                    "m = runpy.run_path(sys.argv[1])",
+                    "g = m['main'].__globals__",
+                    "g['STDOUT_WRITE_TIMEOUT_SEC'] = 0.06",
+                    "g['check'] = lambda *a, **kw: (os.fsencode(sys.argv[3]), b'proof')",
+                    "g['signal'].setitimer = lambda *a, **kw: (_ for _ in ()).throw(PermissionError(errno.EPERM, 'no itimer'))",
+                    "orig_pk = g['signal'].pthread_kill",
+                    "cnt = [0]",
+                    "def pk_fail_after_probe(tid, sig):",
+                    "    cnt[0] += 1",
+                    "    if cnt[0] == 1: return orig_pk(tid, sig)",
+                    "    raise PermissionError(errno.EPERM, 'wd pk fail')",
+                    "g['signal'].pthread_kill = pk_fail_after_probe",
+                    "orig_ok = g['os'].kill",
+                    "def ok_deny_alrm(pid, sig):",
+                    "    if sig == signal.SIGALRM: raise PermissionError(errno.EPERM, 'wd kill fail')",
+                    "    return orig_ok(pid, sig)",
+                    "g['os'].kill = ok_deny_alrm",
+                    "raise SystemExit(m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x']))",
+                ])
+                p_w2 = subprocess.Popen(
+                    [sys.executable, "-I", "-c", sub113_code, sys.argv[1], sys.argv[2], sys.argv[4]],
+                    stdout=w_w2, stderr=subprocess.PIPE,
+                )
+                os.close(w_w2); w_w2 = None
+                try:
+                    rc_w2 = _wait_inner(p_w2, 1.5, "13g_r113_dual_fail", "watchdog dual signal failure hung instead of failing closed with rc=2 (R113)")
+                    err_w2 = _read_nonblock_stream(p_w2.stderr)
+                    _verify_child_status(rc_w2, err_w2, "13g_r113_dual_fail")
+                    assert rc_w2 == 2, f"watchdog dual signal failure returned rc={rc_w2} instead of 2 (R113): err={err_w2!r}"
+                finally:
+                    _stop_inner(p_w2)
+                    p_w2.stderr.close()
+            finally:
+                os.close(r_w2)
+                if w_w2 is not None: os.close(w_w2)
 
         _run_forked_probe('13g_both_refused', _probe_fn_13g_both_refused)
         def _probe_fn_13f_pack_refs_race():
@@ -7506,8 +7630,13 @@ MUTANTS = [
      '                except (OSError, ValueError):\n                    pass\n',
      ('探针:06_sigterm_cleanup',),
      ()),
+    ('R118 main 允许在 Linux PID 1 下运行导致交回 SIG_DFL 后取消信号被忽略并报绿',
+     '            if sys.platform == "linux" and os.getpid() == 1:\n                raise Fault("GIT", b"pid1", "拒绝以 Linux PID 1 运行预检（PID 1 内核忽略 SIG_DFL 取消信号），请经 init 或外壳启动")\n',
+     '            pass\n',
+     ('探针:06_sigterm_cleanup',),
+     ()),
     ('R90 main 取消处理器安装在 outer try 之前导致初始化阶段 SIGTERM 落成未捕获异常退 1',
-     '    reds, fault, head, role = set(), None, b"", None\n    try:\n        try:\n            chld = getattr(signal, "SIGCHLD", None)\n            if chld is not None:\n                try:\n                    if signal.getsignal(chld) == signal.SIG_IGN:\n                        signal.signal(chld, signal.SIG_DFL)\n                except (OSError, ValueError):\n                    pass\n            for sig in CANCEL_SIGNALS:\n                try:\n                    signal.signal(sig, _raise_cancel)\n                    if hasattr(signal, "siginterrupt"):\n                        signal.siginterrupt(sig, True)\n                except (OSError, ValueError) as e:\n                    raise Fault("GIT", b"cancel", "无法注册取消信号处理器（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))\n            if CANCEL_SIGNALS:\n                if not hasattr(signal, "pthread_sigmask"):\n                    raise Fault("GIT", b"cancel", "运行环境缺少 pthread_sigmask，无法确保取消信号可送达，拒绝启动 Git 子进程")\n                try:\n                    signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n                except OSError as e:\n                    raise Fault("GIT", b"cancel", "无法解除取消信号屏蔽（%s），拒绝启动 Git 子进程" % (e.strerror or e))\n            args = [os.fsencode(a) for a in argv[1:]]\n            approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)\n',
+     '    reds, fault, head, role = set(), None, b"", None\n    try:\n        try:\n            if sys.platform == "linux" and os.getpid() == 1:\n                raise Fault("GIT", b"pid1", "拒绝以 Linux PID 1 运行预检（PID 1 内核忽略 SIG_DFL 取消信号），请经 init 或外壳启动")\n            chld = getattr(signal, "SIGCHLD", None)\n            if chld is not None:\n                try:\n                    if signal.getsignal(chld) == signal.SIG_IGN:\n                        signal.signal(chld, signal.SIG_DFL)\n                except (OSError, ValueError):\n                    pass\n            for sig in CANCEL_SIGNALS:\n                try:\n                    signal.signal(sig, _raise_cancel)\n                    if hasattr(signal, "siginterrupt"):\n                        signal.siginterrupt(sig, True)\n                except (OSError, ValueError) as e:\n                    raise Fault("GIT", b"cancel", "无法注册取消信号处理器（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))\n            if CANCEL_SIGNALS:\n                if not hasattr(signal, "pthread_sigmask"):\n                    raise Fault("GIT", b"cancel", "运行环境缺少 pthread_sigmask，无法确保取消信号可送达，拒绝启动 Git 子进程")\n                try:\n                    signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n                except OSError as e:\n                    raise Fault("GIT", b"cancel", "无法解除取消信号屏蔽（%s），拒绝启动 Git 子进程" % (e.strerror or e))\n            args = [os.fsencode(a) for a in argv[1:]]\n            approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)\n',
      '    for sig in CANCEL_SIGNALS:\n        try:\n            signal.signal(sig, _raise_cancel)\n        except (OSError, ValueError):\n            pass\n    args = [os.fsencode(a) for a in argv[1:]]\n    approved, args = (True, args[1:]) if args[:1] == [FLAG] else (False, args)\n    reds, fault, head, role = set(), None, b"", None\n    try:\n        try:\n',
      ('探针:06_sigterm_cleanup',),
      ()),
