@@ -1371,7 +1371,15 @@ def resolve(repo, rev, git_ver=(2, 39, 0), oid_len=None):
         if target is not None:
             if not target.startswith(b"refs/"):
                 raise Fault("BAD_REV", rev, "解析不出提交")
-            return lookup_ref(repo, target, rev, oid_len, git_ver)
+            oid = lookup_ref(repo, target, rev, oid_len, git_ver)
+            # 防止两次读取间工作树切换 HEAD 且原分支前移导致审中从未成为该工作树 HEAD 的提交：
+            # 采信前复核 HEAD 直接目标与当前 show-ref --verify --hash HEAD 快照完全一致，否则报 GIT 退 2。
+            if direct_head_target(repo, git_ver) != target:
+                raise Fault("GIT", b"HEAD", "解析期间 HEAD 目标发生变更，拒绝采信不一致快照")
+            rc_h, out_h = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))
+            if rc_h or not out_h.endswith(b"\n") or out_h.count(b"\n") != 1 or out_h[:-1] != oid:
+                raise Fault("GIT", b"HEAD", "解析期间 HEAD 指向的提交发生变更，拒绝采信不一致快照")
+            return oid
         rc, out = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))
         if rc:
             raise Fault("GIT", b"HEAD", "分离 HEAD 指向缺失对象或仓库损坏")

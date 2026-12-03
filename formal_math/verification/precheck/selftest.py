@@ -644,8 +644,8 @@ def _scan_fault_chunk(scan_state, chunk):
             scan_state[0] = win[-_OUTER_FAULT_OVERLAP:]
 
 
-def _drain_stream_bounded(stream, chunks, kept_bytes, scan_state=None, max_keep=65536, max_read=262144, until_eof=False, io_errors_out=None):
-    """非阻塞排空子进程管道：保留不超过 max_keep 字节诊断文本，同时对全部已读字节流式扫描跨块故障标记；读取故障单独记录至 io_errors_out，永不因 ValueError/OSError 中断进程回收，亦不与正常 EOF 混同。"""
+def _drain_stream_bounded(stream, chunks, kept_bytes, scan_state=None, max_keep=65536, max_read=262144, until_eof=False, io_errors_out=None, proto_scanner=None):
+    """非阻塞排空子进程管道：保留不超过 max_keep 字节诊断文本，同时对全部已读字节流式扫描跨块故障标记与 PRECHECK 协议；读取故障单独记录至 io_errors_out，永不因 ValueError/OSError 中断进程回收，亦不与正常 EOF 混同。"""
     if stream is None:
         return kept_bytes
     if getattr(stream, "closed", False):
@@ -684,6 +684,8 @@ def _drain_stream_bounded(stream, chunks, kept_bytes, scan_state=None, max_keep=
             total_read += len(chunk)
             if scan_state is not None:
                 _scan_fault_chunk(scan_state, chunk)
+            if proto_scanner is not None:
+                proto_scanner.feed(chunk)
             if kept_bytes < max_keep:
                 take = chunk[:max_keep - kept_bytes]
                 chunks.append(take)
@@ -700,7 +702,7 @@ def _drain_stream_bounded(stream, chunks, kept_bytes, scan_state=None, max_keep=
     return kept_bytes
 
 
-def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_out=None, stderr_scan_state=None, stderr_io_errors_out=None):
+def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_out=None, stderr_scan_state=None, stderr_io_errors_out=None, stderr_proto=None):
     """在屏蔽取消信号的不可打断临界区内，先以 waitid(WNOWAIT) 核验子进程归属再发 SIGTERM 等待其完成清理，超时后强杀并由外层 subreaper 兜底清扫跨进程组后代；遇 ECHILD 或 waitid 失败绝不向未核验 PGID 发信号。"""
     old_mask = None
     if _CANCEL_SIGS and hasattr(signal, "pthread_sigmask"):
@@ -750,7 +752,7 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_o
                 grace_end = time.monotonic() + grace_sec
                 while time.monotonic() < grace_end:
                     if stderr_chunks_out is not None:
-                        err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept, scan_state=stderr_scan_state, io_errors_out=stderr_io_errors_out)
+                        err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept, scan_state=stderr_scan_state, io_errors_out=stderr_io_errors_out, proto_scanner=stderr_proto)
                     try:
                         if os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None:
                             exited = True
@@ -788,7 +790,7 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_o
         reaped = (p.returncode is not None) or (not owned and not verify_failed)
         drained = _drain_outer_descendants()
         if stderr_chunks_out is not None:
-            err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept, scan_state=stderr_scan_state, until_eof=(reaped and drained), io_errors_out=stderr_io_errors_out)
+            err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept, scan_state=stderr_scan_state, until_eof=(reaped and drained), io_errors_out=stderr_io_errors_out, proto_scanner=stderr_proto)
         for stream in (p.stdout, p.stderr):
             try:
                 if stream is not None:
@@ -802,22 +804,30 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_o
 
 
 class _RunResult(tuple):
-    """run() 返回的 3 元组 (rc, stdout, stderr)，附带监督器超时标记 timed_out 与全量 stderr 协议摘要 err_proto。"""
+    """run() 返回的 3 元组 (rc, stdout, stderr)，附带监督器超时标记 timed_out、全量 stderr 协议摘要 err_proto 与采集故障标记 capture_fault。"""
 
-    def __new__(cls, rc, stdout, stderr, *, timed_out=False, err_proto=None):
+    def __new__(cls, rc, stdout, stderr, *, timed_out=False, err_proto=None, capture_fault=None):
         obj = super().__new__(cls, (rc, stdout, stderr))
         obj.timed_out = timed_out
         obj.err_proto = err_proto
+        obj.capture_fault = capture_fault
         return obj
 
 
 def _repack_run(got, *, stdout=None, stderr=None):
+    cap_fault = getattr(got, "capture_fault", None)
+    if cap_fault is None and b"SELFTEST_FAULT:" in got[2]:
+        cap_fault = "preserved SELFTEST_FAULT from original run"
+    new_err = got[2] if stderr is None else stderr
+    if stderr is not None and cap_fault and b"SELFTEST_FAULT:" not in new_err:
+        new_err = new_err + b"\nSELFTEST_FAULT: " + cap_fault.encode("utf-8", "replace") + b"\n"
     return _RunResult(
         got[0],
         got[1] if stdout is None else stdout,
-        got[2] if stderr is None else stderr,
+        new_err,
         timed_out=getattr(got, "timed_out", False),
         err_proto=getattr(got, "err_proto", None) if stderr is None else None,
+        capture_fault=cap_fault,
     )
 
 
@@ -929,15 +939,16 @@ class _StderrProtocolScanner:
 
 
 class _BoundedTimeout(Exception):
-    """限量流式采集超时：即使 stdout/stderr 已先关闭再在 wait() 超时，仍完整保留已读输出、流式故障扫描状态与采集 I/O 故障标记。"""
+    """限量流式采集超时：即使 stdout/stderr 已先关闭再在 wait() 超时，仍完整保留已读输出、流式故障扫描状态、全量 stderr 协议扫描器与采集 I/O 故障标记。"""
 
-    def __init__(self, out_b, err_b, err_scan, out_truncated=False, io_fault=False):
+    def __init__(self, out_b, err_b, err_scan, out_truncated=False, io_fault=False, err_proto=None):
         super().__init__("bounded communicate timeout")
         self.out_b = out_b
         self.err_b = err_b
         self.err_scan = err_scan
         self.out_truncated = out_truncated
         self.io_fault = io_fault
+        self.err_proto = err_proto
 
 
 def _communicate_bounded(p, timeout, *, max_out=4 * 1024 * 1024, max_err=65536):
@@ -980,7 +991,7 @@ def _communicate_bounded(p, timeout, *, max_out=4 * 1024 * 1024, max_err=65536):
         while sel.get_map():
             rem = deadline - time.monotonic()
             if rem <= 0:
-                raise _BoundedTimeout(b"".join(out_chunks), _build_err_b(), err_scan, out_truncated, bool(io_errors))
+                raise _BoundedTimeout(b"".join(out_chunks), _build_err_b(), err_scan, out_truncated, bool(io_errors), err_proto)
             try:
                 events = sel.select(min(rem, 0.05))
             except InterruptedError:
@@ -1037,7 +1048,7 @@ def _communicate_bounded(p, timeout, *, max_out=4 * 1024 * 1024, max_err=65536):
     try:
         p.wait(timeout=rem)
     except subprocess.TimeoutExpired:
-        raise _BoundedTimeout(b"".join(out_chunks), _build_err_b(), err_scan, out_truncated, bool(io_errors))
+        raise _BoundedTimeout(b"".join(out_chunks), _build_err_b(), err_scan, out_truncated, bool(io_errors), err_proto)
     err_proto.finish()
     return b"".join(out_chunks), _build_err_b(), err_proto.summary()
 
@@ -1067,6 +1078,7 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
         out_b = exc.out_b
         err_b = exc.err_b
         err_scan = exc.err_scan
+        err_proto_obj = exc.err_proto
         pre_exited = p.returncode is not None
         if not pre_exited and hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
             while True:
@@ -1080,32 +1092,40 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
         sent_sigs = set()
         extra_err = []
         cleanup_io_errors = []
-        if not _terminate_owned_group(p, grace_sec=grace_sec, sent_sigs_out=sent_sigs, stderr_chunks_out=extra_err, stderr_scan_state=err_scan, stderr_io_errors_out=cleanup_io_errors):
+        if not _terminate_owned_group(p, grace_sec=grace_sec, sent_sigs_out=sent_sigs, stderr_chunks_out=extra_err, stderr_scan_state=err_scan, stderr_io_errors_out=cleanup_io_errors, stderr_proto=err_proto_obj):
             if extra_err:
                 err_b = err_b + b"".join(extra_err)
             if cleanup_io_errors:
                 err_b = err_b + b"\nSELFTEST_FAULT: cleanup stderr I/O error: " + "; ".join(cleanup_io_errors).encode("utf-8", "replace") + b"\n"
-            return _RunResult(125, out_b, err_b + b"\nouter cleanup failed: descendants survived timeout")
+            return _RunResult(125, out_b, err_b + b"\nouter cleanup failed: descendants survived timeout", capture_fault="outer cleanup failed")
         if extra_err:
             err_b = err_b + b"".join(extra_err)
         if cleanup_io_errors:
             err_b = err_b + b"\nSELFTEST_FAULT: cleanup stderr I/O error: " + "; ".join(cleanup_io_errors).encode("utf-8", "replace") + b"\n"
+        proto_bad = False
+        if err_proto_obj is not None:
+            err_proto_obj.finish()
+            _, p_fault_lines, _, p_invalid = err_proto_obj.summary()
+            proto_bad = bool(p_invalid or p_fault_lines > 1)
         if pre_exited:
             # 主进程在超时前已退出，仅因遗留后代仍持有输出管道才触发超时：
             # 绝不伪装为 TIMEOUT 掩盖崩溃，也绝不按正常退出判通过，保留真实退出码与已收诊断归为 FAULT。
             detail = (b"main process exited before pipe timeout (rc=%r)\n" % (p.returncode,)) + err_b
-            return _RunResult(125, out_b, detail, timed_out=False)
+            return _RunResult(125, out_b, detail, timed_out=False, capture_fault="main process exited before pipe timeout")
         if p.returncode is None or p.returncode >= 0 or (-p.returncode) not in sent_sigs:
             # 清理期间子进程以非监督器所发信号或非信号方式异常退出（如宽限期内崩溃），按 FAULT 上报，绝不误判为 TIMEOUT。
             detail = (b"process exited abnormally during timeout cleanup (rc=%r, sent=%r)\n" % (
                 p.returncode, sorted(sent_sigs))) + err_b
-            return _RunResult(125, out_b, detail, timed_out=False)
-        if err_scan[1] or exc.out_truncated or exc.io_fault or cleanup_io_errors or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
-            # 超时前或清理宽限期内子进程已输出未捕获 Traceback、SELFTEST_FAULT 诊断（含管道先 EOF 后 wait 超时与超过保留上限后的跨块标记）或输出超限，归为 FAULT，绝不记为普通 TIMEOUT。
+            return _RunResult(125, out_b, detail, timed_out=False, capture_fault="process exited abnormally during timeout cleanup")
+        if err_scan[1] or exc.out_truncated or exc.io_fault or cleanup_io_errors or proto_bad or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+            # 超时前或清理宽限期内子进程已输出未捕获 Traceback、SELFTEST_FAULT、畸形 PRECHECK 记录或采集 I/O 故障，归为 FAULT，绝不记为普通 TIMEOUT。
             detail = b"process emitted fault diagnostic during timeout cleanup\n" + err_b
             if b"Traceback (most recent call last):" not in detail and b"SELFTEST_FAULT:" not in detail:
-                detail = detail + b"\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\n"
-            return _RunResult(125, out_b, detail, timed_out=False)
+                if proto_bad:
+                    detail = detail + b"\nSELFTEST_FAULT: malformed PRECHECK record on stderr before timeout\n"
+                else:
+                    detail = detail + b"\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\n"
+            return _RunResult(125, out_b, detail, timed_out=False, capture_fault="fault diagnostic or protocol violation during timeout")
         return _RunResult(124, out_b, err_b, timed_out=True)
     except BaseException:
         if p is not None:
@@ -1117,7 +1137,9 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
                 stream.close()
         except OSError:
             pass
-    return _RunResult(p.returncode, stdout or b"", stderr or b"", err_proto=err_proto)
+    err_out = stderr or b""
+    cap_fault = "capture fault in stderr" if b"SELFTEST_FAULT:" in err_out else None
+    return _RunResult(p.returncode, stdout or b"", err_out, err_proto=err_proto, capture_fault=cap_fault)
 
 
 def git_fixture(tmp, name, code):
@@ -1205,7 +1227,7 @@ def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=Fals
     if got is None:
         return True
     rc, out_b, err_b = got
-    if b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+    if getattr(got, "capture_fault", None) or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
         return False
     if rc not in (0, 1, 2):
         return rc in allow_rcs
@@ -1216,7 +1238,7 @@ def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=Fals
 
 
 def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_empty_fault=False, allow_rcs=(), allow_precheck_prefix=False):
-    if got is not None and (b"Traceback (most recent call last):" in got[2] or b"SELFTEST_FAULT:" in got[2]):
+    if got is not None and (getattr(got, "capture_fault", None) or b"Traceback (most recent call last):" in got[2] or b"SELFTEST_FAULT:" in got[2]):
         detail = b"CLI_FAULT(uncaught Python Traceback, rc=%d): %s" % (got[0], got[2][:512])
         results.append((name, False, (125, got[1], detail), "FAULT"))
         return
@@ -2312,7 +2334,7 @@ raise SystemExit(exit_code)
     _record_cli_result(
         results,
         "R57/R66 非 Linux 平台共享 O_NONBLOCK stderr 管道不跳过定时保护且直接退 2 不启动 Git",
-        got[0] == 2 and not got[1] and not got[2] and not win_nb_launched,
+        got[0] == 2 and not getattr(got, "capture_fault", None) and not got[1] and not got[2] and not win_nb_launched,
         got,
         allow_rcs=(10,) if b"SELFTEST_FAIL:" in got[2] else (),
     )
@@ -2842,7 +2864,7 @@ def _write_all_fd(fd, data):
         if n <= 0:
             break
         off += n
-def _drain_nonblock_pipe(fd, chunks, kept_bytes, max_keep=65536, max_read=262144, deadline=None):
+def _drain_nonblock_pipe(fd, chunks, kept_bytes, max_keep=65536, max_read=262144, deadline=None, io_errors=None):
     eof = False
     read_total = 0
     while read_total < max_read:
@@ -2854,7 +2876,9 @@ def _drain_nonblock_pipe(fd, chunks, kept_bytes, max_keep=65536, max_read=262144
             break
         except InterruptedError:
             continue
-        except OSError:
+        except OSError as exc:
+            if io_errors is not None:
+                io_errors.append(f"result pipe read failed: {exc}")
             eof = True
             break
         if not blk:
@@ -2907,6 +2931,7 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
     chunks = []
     kept = 0
     pipe_eof = False
+    pipe_io_errors = []
     drained = True
     try:
         old_fm = _block_cancel()
@@ -2976,7 +3001,7 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
                 _restore_cancel(old_fm)
         deadline = time.monotonic() + limit
         while True:
-            kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept, deadline=deadline)
+            kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept, deadline=deadline, io_errors=pipe_io_errors)
             old_wm = _block_cancel()
             try:
                 try:
@@ -3013,7 +3038,7 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
                 except InterruptedError:
                     continue
                 if rlist:
-                    kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept, deadline=deadline)
+                    kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept, deadline=deadline, io_errors=pipe_io_errors)
             else:
                 time.sleep(min(0.01, rem))
     finally:
@@ -3029,7 +3054,7 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
             if child is not None and child != 0:
                 drained = _drain_descendants()
             if not pipe_eof:
-                kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept, deadline=time.monotonic() + 0.2)
+                kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept, deadline=time.monotonic() + 0.2, io_errors=pipe_io_errors)
             try:
                 os.close(r_fd)
             except OSError:
@@ -3038,6 +3063,9 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
             _restore_cancel(old_cm)
     if not drained or not child_reaped:
         _probe_emit("FAULT", pid, "sub-probe descendants survived cleanup", log_path=log_path)
+        return
+    if pipe_io_errors:
+        _probe_emit("FAULT", pid, f"sub-probe result pipe I/O error: {'; '.join(pipe_io_errors)}", log_path=log_path)
         return
     raw = b"".join(chunks).strip()
     parsed = None
@@ -3253,6 +3281,43 @@ def _probe_fn_00c_old_head_single_hop():
                 raise AssertionError(f"old HEAD fallback accepted: {mode}")
         finally:
             builtins.open = real_open
+    # R121: resolve(HEAD) must re-verify direct HEAD target and show-ref --verify --hash HEAD snapshot consistency before accepting the resolved OID.
+    orig_dht_121 = g["direct_head_target"]
+    orig_lref_121 = g["lookup_ref"]
+    orig_git_121 = g["git"]
+    other_oid = (b"0" if want[:1] != b"0" else b"1") + want[1:]
+    try:
+        # (a) HEAD switched target branch between direct_head_target and post-check -> GIT fault.
+        dht_calls = [0]
+        def _switch_dht(repo_arg, gv):
+            dht_calls[0] += 1
+            return b"refs/heads/a" if dht_calls[0] == 1 else b"refs/heads/b"
+        g["direct_head_target"] = _switch_dht
+        g["lookup_ref"] = lambda *a, **kw: want
+        g["git"] = lambda gd, *args, **kw: (0, want + b"\\n")
+        try:
+            m["resolve"](gitdir, b"HEAD", (2, 39, 0), len(want))
+        except m["Fault"] as f_sw:
+            assert f_sw.args[0] == "GIT" and f_sw.args[1] == b"HEAD", f"unexpected fault on HEAD target switch (R121): {f_sw.args}"
+        else:
+            raise AssertionError("resolve(HEAD) accepted stale commit after HEAD switched branch (R121)")
+        # (b) HEAD target stayed same, but current show-ref HEAD OID moved -> GIT fault.
+        g["direct_head_target"] = lambda repo_arg, gv: b"refs/heads/a"
+        g["lookup_ref"] = lambda *a, **kw: want
+        g["git"] = lambda gd, *args, **kw: (0, other_oid + b"\\n")
+        try:
+            m["resolve"](gitdir, b"HEAD", (2, 39, 0), len(want))
+        except m["Fault"] as f_mv:
+            assert f_mv.args[0] == "GIT" and f_mv.args[1] == b"HEAD", f"unexpected fault on HEAD OID move (R121): {f_mv.args}"
+        else:
+            raise AssertionError("resolve(HEAD) accepted stale commit after HEAD OID changed (R121)")
+        # (c) Consistent HEAD target and OID -> succeeds with want.
+        g["git"] = lambda gd, *args, **kw: (0, want + b"\\n")
+        assert m["resolve"](gitdir, b"HEAD", (2, 39, 0), len(want)) == want, "consistent HEAD snapshot failed resolve()"
+    finally:
+        g["direct_head_target"] = orig_dht_121
+        g["lookup_ref"] = orig_lref_121
+        g["git"] = orig_git_121
 _run_forked_probe('00c_old_head_single_hop', _probe_fn_00c_old_head_single_hop)
 def _probe_fn_00d_nonstd_head_symlink():
     # P00d
@@ -3974,6 +4039,15 @@ def _probe_fn_00e_probe_supervisor():
             pr_4096 = pr_prefix + b"m" * (4096 - len(pr_prefix) - 1) + b"\\n"
             pr_4097 = pr_prefix + b"m" * (4097 - len(pr_prefix) - 1) + b"\\n"
             assert st_mod_sp["codes"](1, pr_4096, b"") == ({"PATH_SCOPE"}, None) and st_mod_sp["codes"](1, pr_4097, b"") is None, "direct codes() failed 4096/4097 stdout record length check"
+            # (g) Malformed PRECHECK record past 64 KiB followed by hang past timeout must preserve stderr protocol scanner and classify as FAULT (rc=125, timed_out=False), never TIMEOUT.
+            c_mft = (
+                "import sys, time\\n"
+                "sys.stderr.buffer.write((b'warn' + bytes([10])) * 14000 + b'PRECHECK BROKEN' + bytes([10]))\\n"
+                "sys.stderr.buffer.flush()\\n"
+                "time.sleep(10)\\n"
+            )
+            got_mft = st_mod_sp["run"]("-", [], py=("-c", c_mft), timeout=0.25, grace_sec=0.1)
+            assert got_mft[0] == 125 and not getattr(got_mft, "timed_out", False) and b"SELFTEST_FAULT: malformed PRECHECK record" in got_mft[2], f"malformed PRECHECK before timeout masked as TIMEOUT: rc={got_mft[0]} to={getattr(got_mft, 'timed_out', None)} err={got_mft[2][:256]!r}"
         _run_forked_probe("t_stderr_precheck_past_64k", _stderr_precheck_past_64k_check, limit=5.0, log_path=sub_log)
         # _communicate_inner must concurrently drain captured stderr=PIPE (>64 KiB without deadlock) while leaving intentional non-PIPE backpressure fds untouched,
         # detect late Traceback past 64 KiB, AND raise _ProbeFault (never returning early success) if a silent descendant holds stderr open past deadline.
@@ -4142,7 +4216,36 @@ def _probe_fn_00e_probe_supervisor():
                     p_io4.wait()
                 p_io4.stdout.close()
                 p_io4.stderr.close()
+            # (f) _repack_run(..., stderr=b"") must preserve capture_fault / SELFTEST_FAULT from original run so replacing stderr never hides a stdout capture error on rc=2 empty-stream tests.
+            fake_cap_run = st_mod_io["_RunResult"](2, b"", b"SELFTEST_FAULT: capture I/O error: out read failed\\n", capture_fault="capture fault in stderr")
+            repacked_cap = st_mod_io["_repack_run"](fake_cap_run, stderr=b"")
+            assert getattr(repacked_cap, "capture_fault", None) and b"SELFTEST_FAULT:" in repacked_cap[2], f"_repack_run dropped capture_fault: {repacked_cap!r}"
+            cap_recs = []
+            st_mod_io["_record_cli_result"](cap_recs, "t_repack_cap", True, repacked_cap, allow_empty_fault=True)
+            assert len(cap_recs) == 1 and cap_recs[0][3] == "FAULT" and cap_recs[0][1] is False, f"_record_cli_result accepted repacked capture_fault as PASS: {cap_recs!r}"
         _run_forked_probe("t_capture_io_error_fault", _capture_io_error_check, limit=5.0, log_path=sub_log)
+        # Sub-probe result pipe non-retryable OSError must report FAULT (never PASS even if PASS JSON was read first, and never TIMEOUT on hang).
+        orig_dnp_io = globals()["_drain_nonblock_pipe"]
+        def _eio_after_pass(fd, chunks, kept_bytes, **kw):
+            k2, eof2 = orig_dnp_io(fd, chunks, kept_bytes, **kw)
+            if chunks and kw.get("io_errors") is not None:
+                kw["io_errors"].append("injected result pipe EIO after PASS")
+                return k2, True
+            return k2, eof2
+        globals()["_drain_nonblock_pipe"] = _eio_after_pass
+        try:
+            _run_forked_probe("t_forked_pipe_io_error", lambda: None, limit=2.0, log_path=sub_log)
+        finally:
+            globals()["_drain_nonblock_pipe"] = orig_dnp_io
+        def _eio_on_hang(fd, chunks, kept_bytes, **kw):
+            if kw.get("io_errors") is not None:
+                kw["io_errors"].append("injected result pipe EIO during hang")
+            return kept_bytes, True
+        globals()["_drain_nonblock_pipe"] = _eio_on_hang
+        try:
+            _run_forked_probe("t_forked_pipe_io_error_timeout", lambda: time.sleep(10), limit=0.1, log_path=sub_log)
+        finally:
+            globals()["_drain_nonblock_pipe"] = orig_dnp_io
         # Child probe that already wrote a complete JSON ["FAULT", ...] record to its result pipe before stalling past limit must emit FAULT, never TIMEOUT.
         orig_waf_ft = globals()["_write_all_fd"]
         def _stall_after_fault_write(fd, data):
@@ -4192,6 +4295,8 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_stderr_precheck_past_64k", (None,))[0] == "PASS", f"unexpected t_stderr_precheck_past_64k status: {sub_done.get('t_stderr_precheck_past_64k')!r}"
         assert sub_done.get("t_comm_inner_stderr_flood", (None,))[0] == "PASS", f"unexpected t_comm_inner_stderr_flood status: {sub_done.get('t_comm_inner_stderr_flood')!r}"
         assert sub_done.get("t_capture_io_error_fault", (None,))[0] == "PASS", f"unexpected t_capture_io_error_fault status: {sub_done.get('t_capture_io_error_fault')!r}"
+        assert sub_done.get("t_forked_pipe_io_error", (None,))[0] == "FAULT", f"result pipe EIO after PASS was not classified as FAULT: {sub_done.get('t_forked_pipe_io_error')!r}"
+        assert sub_done.get("t_forked_pipe_io_error_timeout", (None,))[0] == "FAULT", f"result pipe EIO before timeout was masked as TIMEOUT: {sub_done.get('t_forked_pipe_io_error_timeout')!r}"
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=25.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
@@ -4409,40 +4514,52 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 dt_dir = time.monotonic() - t_dir
                 assert dt_dir < 0.45 and g["STDERR_FORWARD_MUTED"] is True, f"direct multi-call forward_stderr on full pipe exceeded budget (R119): dt={dt_dir:.3f}s muted={g['STDERR_FORWARD_MUTED']}"
                 # R120: Slow intermittent downstream reader (each write blocks ~25ms then SUCCEEDS with err=None inside single-write cap) must still accrue wait time into cumulative budget and mute.
+                # Size reads/writes to OS page size (4K/16K/64K Linux kernels) so each reader drain reliably frees a full pipe page slot, and assert >=2 writes actually succeeded before muting.
+                page_sz = os.sysconf("SC_PAGESIZE") if hasattr(os, "sysconf") else 4096
+                chunk_sz = max(4096, page_sz)
+                drain_sz = chunk_sz
                 r_slow, w_slow = os.pipe()
                 r_sync, w_sync = os.pipe()
                 orig_fwd_to_05 = g["STDERR_FORWARD_TIMEOUT_SEC"]
+                orig_wb_05 = g["_write_bounded"]
                 p_slow = None
                 try:
                     fl_s = fcntl.fcntl(w_slow, fcntl.F_GETFL)
                     fcntl.fcntl(w_slow, fcntl.F_SETFL, fl_s | os.O_NONBLOCK)
                     try:
                         while True:
-                            os.write(w_slow, b"S" * 4096)
+                            os.write(w_slow, b"S" * chunk_sz)
                     except BlockingIOError:
                         pass
                     fcntl.fcntl(w_slow, fcntl.F_SETFL, fl_s)
                     slow_reader_code = (
                         "import os, sys, time\\n"
-                        "sr, dr = int(sys.argv[1]), int(sys.argv[2])\\n"
+                        "sr, dr, dsz = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])\\n"
                         "while True:\\n"
                         "    tok = os.read(sr, 1)\\n"
                         "    if not tok: break\\n"
                         "    time.sleep(0.025)\\n"
-                        "    rem = 4096\\n"
+                        "    rem = dsz\\n"
                         "    while rem > 0:\\n"
                         "        blk = os.read(dr, rem)\\n"
                         "        if not blk: break\\n"
                         "        rem -= len(blk)\\n"
                     )
                     p_slow = subprocess.Popen(
-                        [sys.executable, "-I", "-c", slow_reader_code, str(r_sync), str(r_slow)],
+                        [sys.executable, "-I", "-c", slow_reader_code, str(r_sync), str(r_slow), str(drain_sz)],
                         pass_fds=(r_sync, r_slow),
                     )
                     os.close(r_sync); r_sync = None
                     os.close(r_slow); r_slow = None
+                    ok_writes = [0]
+                    def _spy_wb(fd_w, data_w, **kw_w):
+                        wt_n, err_w = orig_wb_05(fd_w, data_w, **kw_w)
+                        if fd_w == w_slow and err_w is None and wt_n == len(data_w):
+                            ok_writes[0] += 1
+                        return wt_n, err_w
+                    g["_write_bounded"] = _spy_wb
                     g["ERR_FD"] = w_slow
-                    g["STDERR_FORWARD_TIMEOUT_SEC"] = 0.2
+                    g["STDERR_FORWARD_TIMEOUT_SEC"] = 0.25
                     g["STDERR_FORWARD_TOTAL_BUDGET_SEC"] = 0.08
                     g["STDERR_FORWARD_WAIT_SPENT"] = 0.0
                     g["STDERR_FORWARD_MUTED"] = False
@@ -4450,10 +4567,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     for _ in range(12):
                         if not g["STDERR_FORWARD_MUTED"]:
                             os.write(w_sync, b"G")
-                        m["forward_stderr"](b"W" * 4096)
+                        m["forward_stderr"](b"W" * chunk_sz)
                     dt_sl = time.monotonic() - t_sl
-                    assert g["STDERR_FORWARD_MUTED"] is True and dt_sl < 0.45, f"slow intermittent reader succeeding writes escaped cumulative budget (R120): dt={dt_sl:.3f}s spent={g['STDERR_FORWARD_WAIT_SPENT']:.3f}s muted={g['STDERR_FORWARD_MUTED']}"
+                    assert ok_writes[0] >= 2, f"slow intermittent reader did not complete >=2 successful writes before muting (R120): ok_writes={ok_writes[0]} chunk_sz={chunk_sz}"
+                    assert g["STDERR_FORWARD_MUTED"] is True and dt_sl < 0.5, f"slow intermittent reader succeeding writes escaped cumulative budget (R120): dt={dt_sl:.3f}s spent={g['STDERR_FORWARD_WAIT_SPENT']:.3f}s muted={g['STDERR_FORWARD_MUTED']} ok_writes={ok_writes[0]}"
                 finally:
+                    g["_write_bounded"] = orig_wb_05
                     g["ERR_FD"] = w_full
                     g["STDERR_FORWARD_TIMEOUT_SEC"] = orig_fwd_to_05
                     if w_sync is not None:
@@ -8516,6 +8635,11 @@ MUTANTS = [
      '    if err is not None and err.errno in (errno.EPIPE, errno.EBADF):\n        STDERR_FORWARD_MUTED = True\n    else:\n        STDERR_FORWARD_WAIT_SPENT += max(elapsed, 0.005) if err is not None else elapsed\n        if STDERR_FORWARD_WAIT_SPENT >= STDERR_FORWARD_TOTAL_BUDGET_SEC:\n            STDERR_FORWARD_MUTED = True\n',
      '    if err is not None:\n        if err.errno in (errno.EPIPE, errno.EBADF):\n            STDERR_FORWARD_MUTED = True\n        else:\n            STDERR_FORWARD_WAIT_SPENT += max(elapsed, 0.005)\n            if STDERR_FORWARD_WAIT_SPENT >= STDERR_FORWARD_TOTAL_BUDGET_SEC:\n                STDERR_FORWARD_MUTED = True\n',
      ('探针:05_full_stderr_pipe',),
+     ()),
+    ('R121 resolve(HEAD) 解析目标分支后未复核 HEAD 快照一致性导致并发切分支审错提交',
+     '            oid = lookup_ref(repo, target, rev, oid_len, git_ver)\n            # 防止两次读取间工作树切换 HEAD 且原分支前移导致审中从未成为该工作树 HEAD 的提交：\n            # 采信前复核 HEAD 直接目标与当前 show-ref --verify --hash HEAD 快照完全一致，否则报 GIT 退 2。\n            if direct_head_target(repo, git_ver) != target:\n                raise Fault("GIT", b"HEAD", "解析期间 HEAD 目标发生变更，拒绝采信不一致快照")\n            rc_h, out_h = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))\n            if rc_h or not out_h.endswith(b"\\n") or out_h.count(b"\\n") != 1 or out_h[:-1] != oid:\n                raise Fault("GIT", b"HEAD", "解析期间 HEAD 指向的提交发生变更，拒绝采信不一致快照")\n            return oid\n',
+     '            return lookup_ref(repo, target, rev, oid_len, git_ver)\n',
+     ('探针:00c_old_head_single_hop',),
      ()),
     ('R64 main 未注册 SIGTERM 清理处理器导致外部取消时残留 Git 进程组',
      '            for sig in CANCEL_SIGNALS:\n                try:\n                    signal.signal(sig, _raise_cancel)\n                    if hasattr(signal, "siginterrupt"):\n                        signal.siginterrupt(sig, True)\n                except (OSError, ValueError) as e:\n                    raise Fault("GIT", b"cancel", "无法注册取消信号处理器（%s），拒绝启动 Git 子进程" % (getattr(e, "strerror", None) or e))\n',
