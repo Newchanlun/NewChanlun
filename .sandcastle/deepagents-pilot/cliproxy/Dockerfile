@@ -16,7 +16,7 @@ RUN --network=none go test -tags preflight_test_roots -race -c -o /tmp/preflight
     setpriv --reuid=1000 --regid=1000 --clear-groups \
       env HOME=/tmp/nonroot-test TMPDIR=/tmp/nonroot-test PREFLIGHT_REQUIRE_NONROOT=1 \
       /tmp/preflightreceipt.test -test.count=1 -test.timeout=120s -test.v \
-      -test.run 'TestR261|TestR262|TestR263|TestR264|TestR265|TestR266|TestR267|TestR268|TestR269' >> /out/go-test.txt 2>&1 || (cat /out/go-test.txt; exit 1) && \
+      -test.run 'TestR261|TestR262|TestR263|TestR264|TestR265|TestR266|TestR267|TestR268|TestR269|TestR270' >> /out/go-test.txt 2>&1 || (cat /out/go-test.txt; exit 1) && \
     rm -rf /tmp/preflightreceipt.test /tmp/nonroot-test
 RUN --network=none PREFLIGHT_FIXTURES=/out/receipts go test -tags preflight_test_roots -race -count=1 -timeout=120s \
       ./sdk/cliproxy/auth ./sdk/api/handlers ./internal/api ./internal/api/middleware ./internal/pluginhost ./internal/runtime/executor ./internal/runtime/executor/helps \

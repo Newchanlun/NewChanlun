@@ -1,4 +1,5 @@
 """#1742 私有日志读取器；宿主与容器使用同一解析实现。"""
+import ctypes
 import errno
 import hashlib
 import json
@@ -46,11 +47,66 @@ def _unique_object(pairs):
     return result
 
 
+_DARWIN_ACL_TYPE_EXTENDED = 0x00000100
+_DARWIN_LIBSYSTEM = None
+_DARWIN_LIBSYSTEM_FAILED = False
+_LINUX_POSIX_ACL_ATTRS = ("system.posix_acl_access", "system.posix_acl_default")
+
+
+def _darwin_acl_lib():
+    global _DARWIN_LIBSYSTEM, _DARWIN_LIBSYSTEM_FAILED
+    if _DARWIN_LIBSYSTEM is not None:
+        return _DARWIN_LIBSYSTEM
+    if _DARWIN_LIBSYSTEM_FAILED:
+        return None
+    try:
+        lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
+        lib.acl_get_fd_np.argtypes = [ctypes.c_int, ctypes.c_int]
+        lib.acl_get_fd_np.restype = ctypes.c_void_p
+        lib.acl_free.argtypes = [ctypes.c_void_p]
+        lib.acl_free.restype = ctypes.c_int
+        _DARWIN_LIBSYSTEM = lib
+        return lib
+    except (OSError, AttributeError):
+        _DARWIN_LIBSYSTEM_FAILED = True
+        return None
+
+
+def _fd_has_no_extended_acl(fd: int) -> bool:
+    """校验已打开描述符不存在扩展 ACL（macOS 经 acl_get_fd_np，Linux 经 fgetxattr）；无法验证时失败闭合。"""
+    if sys.platform == "darwin":
+        lib = _darwin_acl_lib()
+        if lib is None:
+            return False
+        ctypes.set_errno(0)
+        acl = lib.acl_get_fd_np(fd, _DARWIN_ACL_TYPE_EXTENDED)
+        if acl:
+            lib.acl_free(acl)
+            return False
+        return ctypes.get_errno() == errno.ENOENT
+    if sys.platform.startswith("linux"):
+        getxattr = getattr(os, "getxattr", None)
+        if getxattr is None:
+            return False
+        for attr in _LINUX_POSIX_ACL_ATTRS:
+            try:
+                getxattr(fd, attr)
+                return False
+            except OSError as exc:
+                if exc.errno in (errno.ENODATA, errno.ENOTSUP, errno.EOPNOTSUPP):
+                    continue
+                return False
+        return True
+    return False
+
+
 def _trusted_fd(fd: int, *, is_dir: bool) -> os.stat_result | None:
-    """校验已打开描述符的属主与私有权限（仅当前有效用户可读写，禁止 group/other 任何位），防止非受信账户伪造收据。"""
+    """校验已打开描述符的属主、私有权限与无扩展 ACL（仅当前有效用户可读写，禁止 group/other 任何位），防止非受信账户伪造收据。"""
     info = os.fstat(fd)
     ok_type = stat.S_ISDIR(info.st_mode) if is_dir else stat.S_ISREG(info.st_mode)
     if not ok_type or info.st_uid != os.geteuid() or (info.st_mode & 0o077):
+        return None
+    if not _fd_has_no_extended_acl(fd):
         return None
     return info
 

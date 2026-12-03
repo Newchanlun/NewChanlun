@@ -11942,10 +11942,10 @@ index 0000000..9187fd1
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport.go b/sdk/cliproxy/auth/preflight_transport.go
 new file mode 100644
-index 0000000..d6c1207
+index 0000000..32aef81
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport.go
-@@ -0,0 +1,623 @@
+@@ -0,0 +1,630 @@
 +package auth
 +
 +import (
@@ -11959,6 +11959,7 @@ index 0000000..d6c1207
 +	"io"
 +	"net"
 +	"net/http"
++	"net/netip"
 +	"net/url"
 +	"strconv"
 +	"strings"
@@ -12039,12 +12040,18 @@ index 0000000..d6c1207
 +	if strings.Contains(raw, "://") {
 +		parsed, err = url.Parse(raw)
 +	} else {
-+		// Mirror golang.org/x/net/http/httpproxy's host[:port] shorthand without silently
-+		// accepting malformed schemes (e.g. "://bad", "http:host", "mailto:a@b").
++		// Mirror golang.org/x/net/http/httpproxy's host[:port] shorthand (including bracketed
++		// IPv6 literals without explicit port such as "[::1]") without silently accepting
++		// malformed schemes (e.g. "://bad", "http:host", "mailto:a@b", bare "::1").
 +		if strings.ContainsAny(raw, "/?#@") {
 +			return nil, preflightreceipt.ErrUnavailable
 +		}
-+		if strings.Contains(raw, ":") {
++		if strings.HasPrefix(raw, "[") && strings.HasSuffix(raw, "]") {
++			addr, addrErr := netip.ParseAddr(raw[1 : len(raw)-1])
++			if addrErr != nil || !addr.Is6() || addr.Zone() != "" {
++				return nil, preflightreceipt.ErrUnavailable
++			}
++		} else if strings.Contains(raw, ":") {
 +			host, port, splitErr := net.SplitHostPort(raw)
 +			if splitErr != nil || host == "" || port == "" {
 +				return nil, preflightreceipt.ErrUnavailable
@@ -12571,10 +12578,10 @@ index 0000000..d6c1207
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport_tls_test.go b/sdk/cliproxy/auth/preflight_transport_tls_test.go
 new file mode 100644
-index 0000000..96bb3cf
+index 0000000..84c8b3a
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport_tls_test.go
-@@ -0,0 +1,785 @@
+@@ -0,0 +1,805 @@
 +//go:build preflight_test_roots
 +
 +package auth
@@ -13240,11 +13247,27 @@ index 0000000..96bb3cf
 +			t.Fatalf("non-exempted target = (%v, %v), want https://proxy.internal:8443", u, err)
 +		}
 +
-+		// Valid host:port shorthand and socks5h:// URL
++		// Valid host:port shorthand, bracketed IPv6 without port ([::1] == http://[::1]), and socks5h:// URL
 +		t.Setenv("NO_PROXY", "")
 +		t.Setenv("HTTPS_PROXY", "proxy.internal:8080")
 +		if u, err := strictEnvProxyFunc(reqChatGPT); err != nil || u == nil || u.String() != "http://proxy.internal:8080" {
 +			t.Fatalf("host:port shorthand = (%v, %v), want http://proxy.internal:8080", u, err)
++		}
++		t.Setenv("HTTPS_PROXY", "[::1]")
++		uBracketed, errBracketed := strictEnvProxyFunc(reqChatGPT)
++		t.Setenv("HTTPS_PROXY", "http://[::1]")
++		uExplicit, errExplicit := strictEnvProxyFunc(reqChatGPT)
++		if errBracketed != nil || errExplicit != nil || uBracketed == nil || uExplicit == nil ||
++			uBracketed.String() != "http://[::1]" || uBracketed.String() != uExplicit.String() {
++			t.Fatalf("IPv6 shorthand parity failed: [::1]=(%v,%v) http://[::1]=(%v,%v)", uBracketed, errBracketed, uExplicit, errExplicit)
++		}
++		t.Setenv("HTTPS_PROXY", "[::1]:8080")
++		uBracketedPort, errBP := strictEnvProxyFunc(reqChatGPT)
++		t.Setenv("HTTPS_PROXY", "http://[::1]:8080")
++		uExplicitPort, errEP := strictEnvProxyFunc(reqChatGPT)
++		if errBP != nil || errEP != nil || uBracketedPort == nil || uExplicitPort == nil ||
++			uBracketedPort.String() != "http://[::1]:8080" || uBracketedPort.String() != uExplicitPort.String() {
++			t.Fatalf("IPv6 host:port parity failed: [::1]:8080=(%v,%v) http://[::1]:8080=(%v,%v)", uBracketedPort, errBP, uExplicitPort, errEP)
 +		}
 +		t.Setenv("HTTPS_PROXY", "socks5h://127.0.0.1:1080")
 +		if u, err := strictEnvProxyFunc(reqChatGPT); err != nil || u == nil || u.String() != "socks5h://127.0.0.1:1080" {
@@ -13284,6 +13307,10 @@ index 0000000..96bb3cf
 +			"http://proxy.internal:0",
 +			"http://proxy.internal:",
 +			"http://[::1",
++			"::1",
++			"[::1]:",
++			"[127.0.0.1]",
++			"[bad]",
 +			"ftp://proxy.internal:21",
 +			"socks4://proxy.internal:1080",
 +			"   ",
@@ -13481,40 +13508,137 @@ index 0000000..7c85974
 +const ancestorTraverseOpenFlags = unix.O_RDONLY | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_CLOEXEC
 diff --git a/sdk/preflightreceipt/fdops_darwin.go b/sdk/preflightreceipt/fdops_darwin.go
 new file mode 100644
-index 0000000..b6589f6
+index 0000000..79e1a85
 --- /dev/null
 +++ b/sdk/preflightreceipt/fdops_darwin.go
-@@ -0,0 +1,9 @@
+@@ -0,0 +1,70 @@
 +//go:build darwin
 +
 +package preflightreceipt
 +
-+import "golang.org/x/sys/unix"
++import (
++	"encoding/binary"
++	"errors"
++	"unsafe"
++
++	"golang.org/x/sys/unix"
++)
 +
 +func renameatNoReplace(oldfd int, oldname string, newfd int, newname string) error {
 +	return unix.RenameatxNp(oldfd, oldname, newfd, newname, unix.RENAME_EXCL)
 +}
++
++type darwinExtendedSecurityAttrList struct {
++	bitmapcount uint16
++	reserved    uint16
++	commonattr  uint32
++	volattr     uint32
++	dirattr     uint32
++	fileattr    uint32
++	forkattr    uint32
++}
++
++// fdHasNoExtendedACL verifies via Darwin fgetattrlist(ATTR_CMN_EXTENDED_SECURITY) that an open
++// file or directory descriptor carries no macOS extended ACL / extended security descriptor.
++// Returns (true, nil) only when confirmed absent; (false, nil) when present; (false, err) when
++// verification cannot complete (fail closed).
++func fdHasNoExtendedACL(fd int) (bool, error) {
++	if fd < 0 {
++		return false, ErrUnavailable
++	}
++	al := darwinExtendedSecurityAttrList{
++		bitmapcount: unix.ATTR_BIT_MAP_COUNT,
++		commonattr:  unix.ATTR_CMN_EXTENDED_SECURITY,
++	}
++	var buf [128]byte
++	var errno unix.Errno
++	for i := 0; i < 8; i++ {
++		_, _, errno = unix.Syscall6(
++			unix.SYS_FGETATTRLIST,
++			uintptr(fd),
++			uintptr(unsafe.Pointer(&al)),
++			uintptr(unsafe.Pointer(&buf[0])),
++			uintptr(len(buf)),
++			0,
++			0,
++		)
++		if errno != unix.EINTR {
++			break
++		}
++	}
++	if errno != 0 {
++		if errors.Is(errno, unix.ENOTSUP) || errors.Is(errno, unix.EOPNOTSUPP) || errors.Is(errno, unix.ENOSYS) {
++			return false, errors.ErrUnsupported
++		}
++		return false, errno
++	}
++	totalLen := binary.LittleEndian.Uint32(buf[0:4])
++	attrLen := binary.LittleEndian.Uint32(buf[8:12])
++	if totalLen < 12 {
++		return false, ErrUnavailable
++	}
++	if totalLen > 12 || attrLen > 0 {
++		return false, nil
++	}
++	return true, nil
++}
 diff --git a/sdk/preflightreceipt/fdops_linux.go b/sdk/preflightreceipt/fdops_linux.go
 new file mode 100644
-index 0000000..705aa4b
+index 0000000..22a751e
 --- /dev/null
 +++ b/sdk/preflightreceipt/fdops_linux.go
-@@ -0,0 +1,9 @@
+@@ -0,0 +1,45 @@
 +//go:build linux
 +
 +package preflightreceipt
 +
-+import "golang.org/x/sys/unix"
++import (
++	"errors"
++
++	"golang.org/x/sys/unix"
++)
 +
 +func renameatNoReplace(oldfd int, oldname string, newfd int, newname string) error {
 +	return unix.Renameat2(oldfd, oldname, newfd, newname, unix.RENAME_NOREPLACE)
 +}
++
++var linuxPOSIXACLAttrs = [...]string{
++	"system.posix_acl_access",
++	"system.posix_acl_default",
++}
++
++// fdHasNoExtendedACL verifies via Linux fgetxattr that an open descriptor has no POSIX ACL
++// (neither access ACL nor default ACL). Returns (false, nil) if an ACL exists, (true, nil) if
++// confirmed absent or the filesystem does not support POSIX ACL xattrs, and (false, err) on
++// unexpected verification errors (fail closed).
++func fdHasNoExtendedACL(fd int) (bool, error) {
++	if fd < 0 {
++		return false, ErrUnavailable
++	}
++	for _, attr := range linuxPOSIXACLAttrs {
++		var err error
++		for i := 0; i < 8; i++ {
++			_, err = unix.Fgetxattr(fd, attr, nil)
++			if !errors.Is(err, unix.EINTR) {
++				break
++			}
++		}
++		if err == nil || errors.Is(err, unix.ERANGE) {
++			return false, nil
++		}
++		if errors.Is(err, unix.ENODATA) || errors.Is(err, unix.ENOTSUP) || errors.Is(err, unix.EOPNOTSUPP) {
++			continue
++		}
++		return false, err
++	}
++	return true, nil
++}
 diff --git a/sdk/preflightreceipt/fdops_other.go b/sdk/preflightreceipt/fdops_other.go
 new file mode 100644
-index 0000000..89341b4
+index 0000000..a6533ab
 --- /dev/null
 +++ b/sdk/preflightreceipt/fdops_other.go
-@@ -0,0 +1,9 @@
+@@ -0,0 +1,13 @@
 +//go:build !linux && !darwin
 +
 +package preflightreceipt
@@ -13523,6 +13647,10 @@ index 0000000..89341b4
 +
 +func renameatNoReplace(oldfd int, oldname string, newfd int, newname string) error {
 +	return errors.ErrUnsupported
++}
++
++func fdHasNoExtendedACL(fd int) (bool, error) {
++	return false, errors.ErrUnsupported
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
@@ -14766,10 +14894,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..2869346 100644
+index e69de29..f31ee11 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,25689 @@
+@@ -0,0 +1,25817 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -18823,18 +18951,26 @@ index e69de29..2869346 100644
 +	}
 +)
 +
-+func validateStrictJSONValue(dec *json.Decoder, depth int) error {
++const maxStrictJSONNodes = 32768
++
++func validateStrictJSONValue(dec *json.Decoder, depth int, nodes *int) error {
 +	if depth > 128 {
 +		return errStrictJSONFormat
++	}
++	if nodes != nil {
++		*nodes++
++		if *nodes > maxStrictJSONNodes {
++			return errStrictJSONFormat
++		}
 +	}
 +	tok, err := dec.Token()
 +	if err != nil {
 +		return err
 +	}
-+	return validateStrictJSONToken(dec, tok, depth, nil)
++	return validateStrictJSONToken(dec, tok, depth, nil, nodes)
 +}
 +
-+func validateStrictJSONToken(dec *json.Decoder, tok json.Token, depth int, schemaKeys map[string]struct{}) error {
++func validateStrictJSONToken(dec *json.Decoder, tok json.Token, depth int, schemaKeys map[string]struct{}, nodes *int) error {
 +	delim, ok := tok.(json.Delim)
 +	if !ok {
 +		return nil
@@ -18849,6 +18985,12 @@ index e69de29..2869346 100644
 +			seenExact = make(map[string]struct{})
 +		}
 +		for dec.More() {
++			if nodes != nil {
++				*nodes++
++				if *nodes > maxStrictJSONNodes {
++					return errStrictJSONFormat
++				}
++			}
 +			keyTok, err := dec.Token()
 +			if err != nil {
 +				return err
@@ -18874,7 +19016,7 @@ index e69de29..2869346 100644
 +				}
 +				seenExact[key] = struct{}{}
 +			}
-+			if err := validateStrictJSONValue(dec, depth+1); err != nil {
++			if err := validateStrictJSONValue(dec, depth+1, nodes); err != nil {
 +				return err
 +			}
 +		}
@@ -18888,7 +19030,7 @@ index e69de29..2869346 100644
 +		return nil
 +	case '[':
 +		for dec.More() {
-+			if err := validateStrictJSONValue(dec, depth+1); err != nil {
++			if err := validateStrictJSONValue(dec, depth+1, nodes); err != nil {
 +				return err
 +			}
 +		}
@@ -18905,9 +19047,22 @@ index e69de29..2869346 100644
 +	}
 +}
 +
++func validateStrictJSONValueBudget(raw []byte, nodes *int) bool {
++	dec := json.NewDecoder(bytes.NewReader(raw))
++	dec.UseNumber()
++	if err := validateStrictJSONValue(dec, 0, nodes); err != nil {
++		return false
++	}
++	if _, err := dec.Token(); err != io.EOF {
++		return false
++	}
++	return true
++}
++
 +func validateStrictJSONObject(raw []byte, schemaKeys map[string]struct{}) error {
 +	dec := json.NewDecoder(bytes.NewReader(raw))
 +	dec.UseNumber()
++	nodes := 1
 +	tok, err := dec.Token()
 +	if err != nil {
 +		return err
@@ -18916,7 +19071,7 @@ index e69de29..2869346 100644
 +	if !ok || delim != '{' {
 +		return errStrictJSONFormat
 +	}
-+	if err := validateStrictJSONToken(dec, tok, 0, schemaKeys); err != nil {
++	if err := validateStrictJSONToken(dec, tok, 0, schemaKeys, &nodes); err != nil {
 +		return err
 +	}
 +	if _, err := dec.Token(); err != io.EOF {
@@ -19630,12 +19785,17 @@ index e69de29..2869346 100644
 +		return "", false
 +	}
 +	itemType, _ := exactOptionalString(fields, "type")
++	nodes := 1
 +	norm := make(map[string]any, len(fields))
 +	for k, raw := range fields {
 +		// id, status, and response_id are verified separately (identity binding,
 +		// status compatibility/terminal checks, and response_id consistency).
 +		if k == "id" || k == "status" || k == "response_id" {
 +			continue
++		}
++		nodes++
++		if nodes > maxStrictJSONNodes || !validateStrictJSONValueBudget(raw, &nodes) {
++			return "", false
 +		}
 +		dec := json.NewDecoder(bytes.NewReader(raw))
 +		dec.UseNumber()
@@ -22187,25 +22347,23 @@ index e69de29..2869346 100644
 +	case json.Number:
 +		return canonicalJSONNumber(string(val))
 +	case []any:
-+		out := make([]any, len(val))
 +		for i, elem := range val {
 +			ce, ok := canonicalizeJSONValue(elem)
 +			if !ok {
 +				return nil, false
 +			}
-+			out[i] = ce
++			val[i] = ce
 +		}
-+		return out, true
++		return val, true
 +	case map[string]any:
-+		out := make(map[string]any, len(val))
 +		for k, elem := range val {
 +			ce, ok := canonicalizeJSONValue(elem)
 +			if !ok {
 +				return nil, false
 +			}
-+			out[k] = ce
++			val[k] = ce
 +		}
-+		return out, true
++		return val, true
 +	default:
 +		return v, true
 +	}
@@ -22213,6 +22371,10 @@ index e69de29..2869346 100644
 +
 +func canonicalJSONDigest(raw []byte) (string, bool) {
 +	if !utf8.Valid(raw) || !hasNoUnpairedJSONSurrogates(raw) {
++		return "", false
++	}
++	nodes := 0
++	if !validateStrictJSONValueBudget(raw, &nodes) {
 +		return "", false
 +	}
 +	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -26999,6 +27161,21 @@ index e69de29..2869346 100644
 +		ownedByCurrentUser(fi)
 +}
 +
++func fileHasNoExtendedACLStatus(f *os.File) (ok bool, transientErr bool) {
++	if f == nil {
++		return false, false
++	}
++	noACL, err := fdHasNoExtendedACL(int(f.Fd()))
++	runtime.KeepAlive(f)
++	if err != nil {
++		if errors.Is(err, errors.ErrUnsupported) || errors.Is(err, syscall.EBADF) || errors.Is(err, os.ErrClosed) {
++			return false, false
++		}
++		return false, !isConfirmedPathInvalidErr(err)
++	}
++	return noACL, false
++}
++
 +func openVerifiedPrivateRoot(root string) (*os.Root, uint64, uint64, error) {
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok || pathHasDisallowedSymlink(cleanRoot) {
@@ -27014,8 +27191,9 @@ index e69de29..2869346 100644
 +		return nil, 0, 0, ErrUnavailable
 +	}
 +	fi, err := df.Stat()
++	aclOK, _ := fileHasNoExtendedACLStatus(df)
 +	_ = df.Close()
-+	if err != nil || !isExactPrivateRootFileInfo(fi) {
++	if err != nil || !isExactPrivateRootFileInfo(fi) || !aclOK {
 +		_ = r.Close()
 +		return nil, 0, 0, ErrUnavailable
 +	}
@@ -27073,7 +27251,12 @@ index e69de29..2869346 100644
 +		return err
 +	}
 +	if fi.Mode().Perm() != 0600 || fi.Mode()&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky) != 0 {
-+		return f.Chmod(0600)
++		if err := f.Chmod(0600); err != nil {
++			return err
++		}
++	}
++	if aclOK, _ := fileHasNoExtendedACLStatus(f); !aclOK {
++		return ErrUnavailable
 +	}
 +	return nil
 +}
@@ -27123,6 +27306,7 @@ index e69de29..2869346 100644
 +		return nil, nil, !isConfirmedPathInvalidErr(err), ErrUnavailable
 +	}
 +	fi, err := df.Stat()
++	aclOK, transACL := fileHasNoExtendedACLStatus(df)
 +	_ = df.Close()
 +	if err != nil {
 +		_ = sub.Close()
@@ -27131,6 +27315,10 @@ index e69de29..2869346 100644
 +	if !fi.IsDir() || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
 +		_ = sub.Close()
 +		return nil, nil, false, ErrUnavailable
++	}
++	if !aclOK {
++		_ = sub.Close()
++		return nil, nil, transACL, ErrUnavailable
 +	}
 +	lDev, lIno, okL := statDevIno(lfi)
 +	sDev, sIno, okS := statDevIno(fi)
@@ -27169,6 +27357,10 @@ index e69de29..2869346 100644
 +	if !fi.IsDir() || fi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fi) {
 +		_ = f.Close()
 +		return nil, 0, 0, false, false, ErrUnavailable
++	}
++	if aclOK, transACL := fileHasNoExtendedACLStatus(f); !aclOK {
++		_ = f.Close()
++		return nil, 0, 0, false, transACL, ErrUnavailable
 +	}
 +	dev, ino, hasID := statDevIno(fi)
 +	return f, dev, ino, hasID, false, nil
@@ -27612,6 +27804,23 @@ index e69de29..2869346 100644
 +	}
 +	if !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() <= 0 || fStat.Size() > maxReviewReceiptBytes {
 +		_ = f.Close()
++		return &reviewEntry{
++			directory:        dir,
++			launch:           launch,
++			session:          session,
++			started:          now.UnixNano(),
++			tainted:          true,
++			taintedPersisted: true,
++			foreignDisk:      true,
++			reserved:         true,
++			touched:          now,
++		}, true, nil
++	}
++	if aclOK, transACL := fileHasNoExtendedACLStatus(f); !aclOK {
++		_ = f.Close()
++		if transACL {
++			return nil, true, ErrUnavailable
++		}
 +		return &reviewEntry{
 +			directory:        dir,
 +			launch:           launch,
@@ -29565,6 +29774,10 @@ index e69de29..2869346 100644
 +		_ = f.Close()
 +		return "", 0, 0, false, false, false
 +	}
++	if aclOK, transACL := fileHasNoExtendedACLStatus(f); !aclOK {
++		_ = f.Close()
++		return "", 0, 0, false, false, transACL
++	}
 +	raw, readErr := io.ReadAll(io.LimitReader(f, 65))
 +	_ = f.Close()
 +	if readErr != nil {
@@ -29622,6 +29835,9 @@ index e69de29..2869346 100644
 +	}
 +	if st, ok := fi.Sys().(*syscall.Stat_t); ok && st.Nlink == 0 {
 +		return false, false
++	}
++	if aclOK, transACL := fileHasNoExtendedACLStatus(fd); !aclOK {
++		return false, transACL
 +	}
 +	return true, false
 +}
@@ -32666,6 +32882,9 @@ index e69de29..2869346 100644
 +		pinnedRootSt.Dev != childSt.Dev || pinnedRootSt.Ino != childSt.Ino {
 +		return fmt.Errorf("existing receipt root %q changed or failed 0700 verification: %w", cleanRoot, ErrUnavailable)
 +	}
++	if noACL, aclErr := fdHasNoExtendedACL(rootFD); aclErr != nil || !noACL {
++		return fmt.Errorf("existing receipt root %q has extended ACL or failed ACL verification: %w", cleanRoot, ErrUnavailable)
++	}
 +	if accessErr := unix.Faccessat(rootFD, ".", unix.W_OK|unix.X_OK, unix.AT_EACCESS); accessErr != nil {
 +		return fmt.Errorf("existing receipt root %q is not writable by current user: %w", cleanRoot, ErrUnavailable)
 +	}
@@ -32729,9 +32948,16 @@ index e69de29..2869346 100644
 +	var stagingKeyBytes []byte
 +	for _, name := range names {
 +		if name == ".staging" {
-+			var st unix.Stat_t
-+			if unix.Fstatat(rootFD, name, &st, unix.AT_SYMLINK_NOFOLLOW) != nil {
++			stFD, serr := unix.Openat(rootFD, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
++			if serr != nil {
 +				return fmt.Errorf("existing receipt root %q has invalid .staging entry (must be a 0700 directory owned by current effective user); migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++			}
++			var st unix.Stat_t
++			fstatErr := unix.Fstat(stFD, &st)
++			noACL, aclErr := fdHasNoExtendedACL(stFD)
++			_ = unix.Close(stFD)
++			if fstatErr != nil || aclErr != nil || !noACL {
++				return fmt.Errorf("existing receipt root %q has invalid .staging entry (must be a 0700 directory without extended ACL owned by current effective user); migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
 +			}
 +			if isExactPrivateRootStat(st) {
 +				hasStaging = true
@@ -32755,10 +32981,11 @@ index e69de29..2869346 100644
 +			}
 +			var kst unix.Stat_t
 +			statErr := unix.Fstat(keyFD, &kst)
++			noKeyACL, keyACLErr := fdHasNoExtendedACL(keyFD)
 +			kf := os.NewFile(uintptr(keyFD), name)
 +			var rawKey []byte
 +			var readErr error
-+			if statErr == nil && isExactPrivateRegularStat(kst, true) && kst.Size <= 1024 {
++			if statErr == nil && keyACLErr == nil && noKeyACL && isExactPrivateRegularStat(kst, true) && kst.Size <= 1024 {
 +				rawKey, readErr = io.ReadAll(io.LimitReader(kf, 1025))
 +			} else {
 +				readErr = ErrUnavailable
@@ -32777,8 +33004,15 @@ index e69de29..2869346 100644
 +			continue
 +		}
 +		if name == ".writer.lock" {
++			lockFD, lerr := unix.Openat(rootFD, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
++			if lerr != nil {
++				return fmt.Errorf("existing receipt root %q has invalid .writer.lock entry; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++			}
 +			var lst unix.Stat_t
-+			if unix.Fstatat(rootFD, name, &lst, unix.AT_SYMLINK_NOFOLLOW) != nil || !isExactPrivateRegularStat(lst, false) {
++			statErr := unix.Fstat(lockFD, &lst)
++			noLockACL, lockACLErr := fdHasNoExtendedACL(lockFD)
++			_ = unix.Close(lockFD)
++			if statErr != nil || lockACLErr != nil || !noLockACL || !isExactPrivateRegularStat(lst, false) {
 +				return fmt.Errorf("existing receipt root %q has invalid .writer.lock entry; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
 +			}
 +			continue
@@ -33069,8 +33303,9 @@ index e69de29..2869346 100644
 +		}
 +		runtime.KeepAlive(tmpFile)
 +	}
++	tmpACLOK, _ := fileHasNoExtendedACLStatus(tmpFile)
 +	_ = tmpFile.Close()
-+	if !isExactPrivateRootStat(tmpSt) {
++	if !isExactPrivateRootStat(tmpSt) || !tmpACLOK {
 +		if createdTmp {
 +			cleanupVerifiedTmp(uint64(tmpSt.Dev), uint64(tmpSt.Ino))
 +		}
@@ -33210,6 +33445,13 @@ index e69de29..2869346 100644
 +	}
 +	if !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() <= 0 || fStat.Size() > 1024 {
 +		_ = f.Close()
++		return nil, 0, 0, ErrUnavailable
++	}
++	if aclOK, transACL := fileHasNoExtendedACLStatus(f); !aclOK {
++		_ = f.Close()
++		if transACL {
++			return nil, 0, 0, errPreWriteTransientInspect
++		}
 +		return nil, 0, 0, ErrUnavailable
 +	}
 +	keyDev, keyIno, hasKeyID := statDevIno(fStat)
@@ -33421,7 +33663,8 @@ index e69de29..2869346 100644
 +	// was atomically published. Foreign or corrupted content fails closed and is preserved untouched.
 +	if tf, toerr := stagingRoot.OpenFile(stagingKeyTempName, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0); toerr == nil {
 +		tfStat, tserr := tf.Stat()
-+		if tserr != nil || !tfStat.Mode().IsRegular() || tfStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(tfStat) || tfStat.Size() < 0 || tfStat.Size() > 1024 {
++		tfACLOK, _ := fileHasNoExtendedACLStatus(tf)
++		if tserr != nil || !tfACLOK || !tfStat.Mode().IsRegular() || tfStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(tfStat) || tfStat.Size() < 0 || tfStat.Size() > 1024 {
 +			_ = tf.Close()
 +			return ErrUnavailable
 +		}
@@ -33886,6 +34129,10 @@ index e69de29..2869346 100644
 +		_ = f.Close()
 +		return nil, 0, 0, false, false, false
 +	}
++	if aclOK, transACL := fileHasNoExtendedACLStatus(f); !aclOK {
++		_ = f.Close()
++		return nil, 0, 0, false, false, transACL
++	}
 +	lDev, lIno, okL := statDevIno(cfi)
 +	dev, ino, hasID := statDevIno(fStat)
 +	if okL && hasID && (lDev != dev || lIno != ino) {
@@ -34276,7 +34523,8 @@ index e69de29..2869346 100644
 +	}
 +	defer f.Close()
 +	fStat, serr := f.Stat()
-+	if serr != nil || !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() > maxBytes || (!allowEmpty && fStat.Size() <= 0) || fStat.Size() < 0 {
++	fACLOK, _ := fileHasNoExtendedACLStatus(f)
++	if serr != nil || !fACLOK || !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() > maxBytes || (!allowEmpty && fStat.Size() <= 0) || fStat.Size() < 0 {
 +		return false
 +	}
 +	curDev, curIno, curHasID := statDevIno(fStat)
@@ -35955,7 +36203,8 @@ index e69de29..2869346 100644
 +	}
 +	defer mf.Close()
 +	mfi, serr := mf.Stat()
-+	if serr != nil || !mfi.Mode().IsRegular() || mfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(mfi) || mfi.Size() <= 0 || mfi.Size() > 4096 {
++	mACLOK, _ := fileHasNoExtendedACLStatus(mf)
++	if serr != nil || !mACLOK || !mfi.Mode().IsRegular() || mfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(mfi) || mfi.Size() <= 0 || mfi.Size() > 4096 {
 +		return false
 +	}
 +	mDev, mIno, okM := statDevIno(mfi)
@@ -39077,6 +39326,13 @@ index e69de29..2869346 100644
 +	}
 +	if !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() <= 0 || fStat.Size() > maxReviewReceiptBytes {
 +		_ = f.Close()
++		return diskReceiptPreserveUntouched
++	}
++	if aclOK, transACL := fileHasNoExtendedACLStatus(f); !aclOK {
++		_ = f.Close()
++		if transACL {
++			return diskReceiptTransientUnavailable
++		}
 +		return diskReceiptPreserveUntouched
 +	}
 +	raw, readErr := io.ReadAll(io.LimitReader(f, maxReviewReceiptBytes+1))
@@ -76387,10 +76643,10 @@ index 0000000..6caaddd
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..742d830
+index 0000000..84d76c5
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,3857 @@
+@@ -0,0 +1,4027 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -76403,7 +76659,9 @@ index 0000000..742d830
 +	"io"
 +	"net/http"
 +	"os"
++	"os/exec"
 +	"path/filepath"
++	"runtime"
 +	"strings"
 +	"sync/atomic"
 +	"syscall"
@@ -80245,6 +80503,174 @@ index 0000000..742d830
 +		stOK, digOK := SealReviewWithDigest(root, launch, session)
 +		if stOK != SealOK || !isSHA256Hex(digOK) {
 +			t.Fatalf("retry SealReviewWithDigest after clearing .staging = (%v, %q), want (SealOK, sha256)", stOK, digOK)
++		}
++	})
++}
++
++func TestR270ExtendedACLRejectionAndJSONNodeBudget(t *testing.T) {
++	// 1. Astra R235 P1 #2: Wide JSON arrays/objects well under the 8 MiB frame byte cap MUST be
++	//    rejected by the shared per-frame JSON node budget (maxStrictJSONNodes) BEFORE any `any`
++	//    object-tree allocation in validateStrictJSONObject / canonicalJSONDigest / canonicalCompletedItemDigest,
++	//    while normal frames within budget keep identical canonical digests with in-place canonicalization.
++	t.Run("json-node-budget-rejects-wide-array-before-tree-allocation", func(t *testing.T) {
++		var sb strings.Builder
++		sb.Grow((maxStrictJSONNodes+100)*2 + 16)
++		sb.WriteByte('[')
++		for i := 0; i < maxStrictJSONNodes+100; i++ {
++			if i > 0 {
++				sb.WriteByte(',')
++			}
++			sb.WriteByte('0')
++		}
++		sb.WriteByte(']')
++		wideArr := sb.String()
++
++		wideItem := fmt.Sprintf(`{"id":"msg_wide","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"VERDICT: PASS"}],"ext":%s}`, wideArr)
++		wideFrame := fmt.Sprintf(`{"type":"response.completed","response":{"id":"resp_r270_wide","object":"response","status":"completed","model":"gpt-6.2-sol","output":[%s]}}`, wideItem)
++		if len(wideFrame) >= maxSSEEventBytes {
++			t.Fatalf("test precondition broken: wideFrame size %d >= cap %d", len(wideFrame), maxSSEEventBytes)
++		}
++
++		if err := validateStrictJSONObject([]byte(wideFrame), nil); err == nil {
++			t.Fatalf("validateStrictJSONObject accepted frame with %d > %d nodes", maxStrictJSONNodes+100, maxStrictJSONNodes)
++		}
++		if dig, ok := canonicalJSONDigest([]byte(wideItem)); ok || dig != "" {
++			t.Fatalf("canonicalJSONDigest accepted wide item (%v, %q), want (false, \"\")", ok, dig)
++		}
++		if dig, ok := canonicalCompletedItemDigest(map[string]json.RawMessage{
++			"type": json.RawMessage(`"message"`),
++			"ext":  json.RawMessage(wideArr),
++		}); ok || dig != "" {
++			t.Fatalf("canonicalCompletedItemDigest accepted wide field (%v, %q), want (false, \"\")", ok, dig)
++		}
++
++		// Feed the wide frame through a live strict review Collector -> MUST taint/reject!
++		root := filepath.Join(t.TempDir(), "r270-wide-json")
++		defer retireCachedRootLock(root)
++		launch := "review-e2700101-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555557001"
++		ctx, c, err := BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("BeginReview: %v", err)
++		}
++		execCtx, ex, err := c.Start(ctx, "codex", "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("Start: %v", err)
++		}
++		ssePayload := "event: response.completed\ndata: " + wideFrame + "\n\n"
++		cl := httptransport.Decorate(execCtx, &http.Client{Transport: h2TestRTFunc(func(_ *http.Request) (*http.Response, error) {
++			return &http.Response{
++				StatusCode: http.StatusOK, ProtoMajor: 1, ProtoMinor: 1,
++				TransferEncoding: []string{"chunked"}, ContentLength: -1,
++				Header: http.Header{"Content-Type": []string{"text/event-stream"}},
++				Body: io.NopCloser(strings.NewReader(ssePayload)), TLS: verifiedTLSState("chatgpt.com"),
++			}, nil
++		})})
++		req, _ := http.NewRequestWithContext(execCtx, http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		resp, err := cl.Do(req)
++		if err != nil {
++			t.Fatalf("Do: %v", err)
++		}
++		rawResp, _ := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		observeStrictSSEForTest(c, rawResp)
++		ex.End()
++		c.Complete(true)
++		c.HandlerDone(true)
++		if st, dig := SealReviewWithDigest(root, launch, session); st != SealRejected || dig != "" {
++			t.Fatalf("SealReviewWithDigest on wide-array SSE frame = (%v, %q), want (SealRejected, \"\")", st, dig)
++		}
++
++		// Sanity: in-place canonicalizeJSONValue preserves canonical number equivalence within budget.
++		d1, ok1 := canonicalJSONDigest([]byte(`{"a":[1.0,2e0],"b":{"x":0.0}}`))
++		d2, ok2 := canonicalJSONDigest([]byte(`{"b":{"x":0},"a":[1,2]}`))
++		if !ok1 || !ok2 || d1 != d2 {
++			t.Fatalf("in-place canonicalJSONDigest mismatch: (%v,%q) vs (%v,%q)", ok1, d1, ok2, d2)
++		}
++	})
++
++	// 2. Astra R235 P1 #1: Open-FD extended ACL verification rejects ACL-exposed 0700/0600 paths
++	//    on macOS (fgetattrlist ATTR_CMN_EXTENDED_SECURITY) and verifies clean FDs on Linux.
++	t.Run("extended-acl-rejected-on-root-launch-and-receipt", func(t *testing.T) {
++		if ok, err := fdHasNoExtendedACL(-1); ok || err == nil {
++			t.Fatalf("fdHasNoExtendedACL(-1) = (%v, %v), want (false, err)", ok, err)
++		}
++		if runtime.GOOS != "darwin" {
++			// On Linux (e.g. Docker CI), verify normal 0700 dir and 0600 file pass fdHasNoExtendedACL.
++			td := t.TempDir()
++			if err := os.Chmod(td, 0700); err != nil {
++				t.Fatal(err)
++			}
++			fp := filepath.Join(td, "clean.json")
++			if err := os.WriteFile(fp, []byte("{}"), 0600); err != nil {
++				t.Fatal(err)
++			}
++			for _, p := range []string{td, fp} {
++				f, err := os.Open(p)
++				if err != nil {
++					t.Fatal(err)
++				}
++				ok, aclErr := fdHasNoExtendedACL(int(f.Fd()))
++				_ = f.Close()
++				if !ok || aclErr != nil {
++					t.Fatalf("clean Linux path %s fdHasNoExtendedACL = (%v, %v), want (true, nil)", p, ok, aclErr)
++				}
++			}
++			return
++		}
++
++		// Real macOS APFS extended ACL tests via /bin/chmod +a / -N.
++		// 2a. Existing 0700 root with extended ACL -> ValidateConfiguredRoot & ReserveReview reject.
++		rootA := filepath.Join(t.TempDir(), "r270-acl-root")
++		defer retireCachedRootLock(rootA)
++		if err := os.Mkdir(rootA, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read", rootA).CombinedOutput(); err != nil {
++			t.Fatalf("chmod +a on root failed: %v (%s)", err, string(out))
++		}
++		if err := ValidateConfiguredRoot(rootA); err == nil {
++			t.Fatalf("ValidateConfiguredRoot accepted 0700 root with macOS extended ACL")
++		}
++		if res, err := ReserveReview(rootA, "review-e2700201-2222-4333-8444-555555550001"); err == nil {
++			res.Release()
++			t.Fatalf("ReserveReview accepted 0700 root with macOS extended ACL")
++		}
++		if out, err := exec.Command("/bin/chmod", "-N", rootA).CombinedOutput(); err != nil {
++			t.Fatalf("chmod -N on root failed: %v (%s)", err, string(out))
++		}
++		if err := ValidateConfiguredRoot(rootA); err != nil {
++			t.Fatalf("ValidateConfiguredRoot rejected clean root after chmod -N: %v", err)
++		}
++
++		// 2b. Extended ACL added to a 0600 receipt.json inside a valid 0700 launch dir -> Seal rejects.
++		rootB := filepath.Join(t.TempDir(), "r270-acl-receipt")
++		defer retireCachedRootLock(rootB)
++		launchB := "review-e2700202-2222-4333-8444-555555550002"
++		sessB := "11111111-2222-4333-8444-555555557002"
++		runCompleteReviewTurnForTest(t, rootB, launchB, sessB, "resp_r270_acl")
++		recB := filepath.Join(rootB, launchB, "receipt.json")
++		if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read", recB).CombinedOutput(); err != nil {
++			t.Fatalf("chmod +a on receipt.json failed: %v (%s)", err, string(out))
++		}
++		if st, dig := SealReviewWithDigest(rootB, launchB, sessB); st == SealOK || dig != "" {
++			t.Fatalf("SealReviewWithDigest sealed receipt.json with macOS extended ACL: (%v, %q)", st, dig)
++		}
++
++		// 2c. Parent dir with inheritable ACL -> ReserveReview refuses to publish ACL-inherited root.
++		inhParent := filepath.Join(t.TempDir(), "r270-inh-parent")
++		if err := os.Mkdir(inhParent, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read,file_inherit,directory_inherit", inhParent).CombinedOutput(); err != nil {
++			t.Fatalf("chmod +a inheritable on parent failed: %v (%s)", err, string(out))
++		}
++		defer func() { _ = exec.Command("/bin/chmod", "-N", inhParent).Run() }()
++		rootC := filepath.Join(inhParent, "inherited-root")
++		defer retireCachedRootLock(rootC)
++		if res, err := ReserveReview(rootC, "review-e2700203-2222-4333-8444-555555550003"); err == nil {
++			res.Release()
++			t.Fatalf("ReserveReview published root inheriting macOS extended ACL from parent")
 +		}
 +	})
 +}

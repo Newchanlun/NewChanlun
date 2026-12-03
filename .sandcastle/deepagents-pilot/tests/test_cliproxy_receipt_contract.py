@@ -1187,3 +1187,105 @@ def test_receipt_reader_loops_os_read_to_eof_and_verifies_fstat_size(tmp_path, m
         expected_output_sha256=want_out,
     ) is None
     assert rlog.route_from_receipt(root, pf_session, since=time.time() - 5.0, wait=0.0) is None
+
+
+def test_r236_receipt_reader_rejects_extended_acl_and_unverifiable_platform(tmp_path: Path, monkeypatch):
+    """Astra R235 P1 #1: 收据读取器须在已打开描述符上拒绝存在扩展 ACL 的 0700/0600 路径，并在无法验证 ACL 的平台上失败闭合。"""
+    import subprocess
+    import time
+
+    root = tmp_path / "receipts-acl"
+    root.mkdir(mode=0o700)
+    os.chmod(root, 0o700)
+
+    now_ns = time.time_ns()
+    since = now_ns / 1e9 - 5.0
+    pf_session = "preflight-e2360001-bbbb-4ccc-8ddd-eeeeeeeeeee1"
+    pf_dir = root / pf_session
+    pf_dir.mkdir(mode=0o700)
+    os.chmod(pf_dir, 0o700)
+    pf_path = pf_dir / "receipt.json"
+    pf_path.write_bytes(json.dumps({
+        "schema": log_mod.SCHEMA,
+        "session": pf_session,
+        "started_ns": now_ns,
+        "finished_ns": now_ns,
+        "complete": True,
+        "routes": ["codex:gpt-6.2-sol@chatgpt.com"],
+    }).encode("utf-8"))
+    os.chmod(pf_path, 0o600)
+
+    rev_launch = "review-e2360002-bbbb-4ccc-8ddd-eeeeeeeeeee2"
+    rev_session = "019d0000-0000-7000-8000-e23600020002"
+    resp_sha = hashlib.sha256(b"resp-acl-test").hexdigest()
+    out_sha = hashlib.sha256(b"VERDICT: PASS").hexdigest()
+    rev_dir = root / rev_launch
+    rev_dir.mkdir(mode=0o700)
+    os.chmod(rev_dir, 0o700)
+    rev_raw = json.dumps({
+        "schema": log_mod.REVIEW_SCHEMA,
+        "launch": rev_launch,
+        "session": rev_session,
+        "started_ns": now_ns,
+        "finished_ns": now_ns,
+        "sealed_at_ns": now_ns,
+        "complete": True,
+        "sealed": True,
+        "tainted": False,
+        "requests": 1,
+        "routes": ["codex:gpt-6.2-sol@chatgpt.com"],
+        "response_id_sha256s": [resp_sha],
+        "last_response_id_sha256": resp_sha,
+        "last_output_sha256": out_sha,
+    }).encode("utf-8")
+    rev_path = rev_dir / "receipt.json"
+    rev_path.write_bytes(rev_raw)
+    os.chmod(rev_path, 0o600)
+    rev_sha = hashlib.sha256(rev_raw).hexdigest()
+
+    # Baseline clean 0700/0600 without extended ACL succeeds on both macOS and Linux.
+    assert log_mod.route_from_receipt(root, pf_session, since, 0) == [("codex:gpt-6.2-sol", "chatgpt.com")]
+    assert log_mod.review_from_receipt(
+        root, rev_launch, rev_session, since, 0,
+        expected_receipt_sha256=rev_sha,
+        expected_response_id_sha256=resp_sha,
+        expected_output_sha256=out_sha,
+    ) is not None
+
+    # Unverifiable platform MUST fail closed (reject host backend).
+    monkeypatch.setattr(log_mod.sys, "platform", "freebsd14")
+    assert log_mod.route_from_receipt(root, pf_session, since, 0) is None
+    assert log_mod.review_from_receipt(
+        root, rev_launch, rev_session, since, 0,
+        expected_receipt_sha256=rev_sha,
+        expected_response_id_sha256=resp_sha,
+        expected_output_sha256=out_sha,
+    ) is None
+    monkeypatch.undo()
+
+    # Real macOS APFS extended ACL on 0600 file and 0700 dir MUST be rejected and recover after chmod -N.
+    if sys.platform == "darwin":
+        for target in (pf_path, pf_dir, root):
+            subprocess.run(["/bin/chmod", "+a", "everyone allow read", str(target)], check=True)
+            try:
+                assert log_mod.route_from_receipt(root, pf_session, since, 0) is None
+            finally:
+                subprocess.run(["/bin/chmod", "-N", str(target)], check=True)
+            assert log_mod.route_from_receipt(root, pf_session, since, 0) == [("codex:gpt-6.2-sol", "chatgpt.com")]
+
+        subprocess.run(["/bin/chmod", "+a", "everyone allow read", str(rev_path)], check=True)
+        try:
+            assert log_mod.review_from_receipt(
+                root, rev_launch, rev_session, since, 0,
+                expected_receipt_sha256=rev_sha,
+                expected_response_id_sha256=resp_sha,
+                expected_output_sha256=out_sha,
+            ) is None
+        finally:
+            subprocess.run(["/bin/chmod", "-N", str(rev_path)], check=True)
+        assert log_mod.review_from_receipt(
+            root, rev_launch, rev_session, since, 0,
+            expected_receipt_sha256=rev_sha,
+            expected_response_id_sha256=resp_sha,
+            expected_output_sha256=out_sha,
+        ) is not None
