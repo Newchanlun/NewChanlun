@@ -1,5 +1,5 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..db20f2d565d5a6a35308bee74c10e912fb0ee4a9 100644
+index e69de29..db20f2d 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
 @@ -0,0 +1,627 @@
@@ -632,7 +632,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..db20f2d565d5a6a35308bee74c10e912
 +}
 diff --git a/internal/api/middleware/preflight_receipt_test.go b/internal/api/middleware/preflight_receipt_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..ba6d72f76a28f3b9c8061a8f4df6a70bbd38d742
+index 0000000..ba6d72f
 --- /dev/null
 +++ b/internal/api/middleware/preflight_receipt_test.go
 @@ -0,0 +1,1919 @@
@@ -2557,7 +2557,7 @@ index 0000000000000000000000000000000000000000..ba6d72f76a28f3b9c8061a8f4df6a70b
 +}
 diff --git a/internal/api/middleware/seal_hook_disabled.go b/internal/api/middleware/seal_hook_disabled.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..d910f83b31449807a7fd0317bb87ffdd29e19a3c
+index 0000000..d910f83
 --- /dev/null
 +++ b/internal/api/middleware/seal_hook_disabled.go
 @@ -0,0 +1,13 @@
@@ -2576,7 +2576,7 @@ index 0000000000000000000000000000000000000000..d910f83b31449807a7fd0317bb87ffdd
 +}
 diff --git a/internal/api/middleware/seal_hook_enabled.go b/internal/api/middleware/seal_hook_enabled.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..6a3f821bfa27db527517bdd453043edeb5d16fc1
+index 0000000..6a3f821
 --- /dev/null
 +++ b/internal/api/middleware/seal_hook_enabled.go
 @@ -0,0 +1,37 @@
@@ -2619,7 +2619,7 @@ index 0000000000000000000000000000000000000000..6a3f821bfa27db527517bdd453043ede
 +}
 diff --git a/internal/api/middleware/seal_hook_enabled_test.go b/internal/api/middleware/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..b1f8cd87b6471dd9b2fbb1fc211acf120c731d6c
+index 0000000..b1f8cd8
 --- /dev/null
 +++ b/internal/api/middleware/seal_hook_enabled_test.go
 @@ -0,0 +1,310 @@
@@ -2934,7 +2934,7 @@ index 0000000000000000000000000000000000000000..b1f8cd87b6471dd9b2fbb1fc211acf12
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..f7d87b9b9a3b3c79c40e2a4401316005f3e64911 100644
+index e69de29..f7d87b9 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
 @@ -0,0 +1,3411 @@
@@ -6350,7 +6350,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..f7d87b9b9a3b3c79c40e2a4401316005
 +	}
 +}
 diff --git a/internal/api/server.go b/internal/api/server.go
-index 099b5dda52fed52946192f08d28c87f04e61b5b6..db3c44ae28ffcc637bd6d924d4a92a42057334c1 100644
+index 099b5dd..db3c44a 100644
 --- a/internal/api/server.go
 +++ b/internal/api/server.go
 @@ -31,6 +31,7 @@ import (
@@ -6502,7 +6502,7 @@ index 099b5dda52fed52946192f08d28c87f04e61b5b6..db3c44ae28ffcc637bd6d924d4a92a42
  	addr := s.server.Addr
  	listener, errListen := net.Listen("tcp", addr)
 diff --git a/internal/api/server_middleware.go b/internal/api/server_middleware.go
-index 945003859f4a01f3c529c1e451ddf9c5924d32da..0b6464b436af2dea2c8f2a0432c2717f598787d0 100644
+index 9450038..0b6464b 100644
 --- a/internal/api/server_middleware.go
 +++ b/internal/api/server_middleware.go
 @@ -20,6 +20,7 @@ import (
@@ -6711,7 +6711,7 @@ index 945003859f4a01f3c529c1e451ddf9c5924d32da..0b6464b436af2dea2c8f2a0432c2717f
  		c.Set("accessProvider", provider)
  		reqCtx := coreusage.WithAPIKey(c.Request.Context(), principal)
 diff --git a/internal/api/server_routes.go b/internal/api/server_routes.go
-index e2b039a85631bff4fbd2c54a4dacc7b3ce3f5ab8..ecbebf3b312a9b77b4bea07e75ebc01b83bff850 100644
+index e2b039a..ecbebf3 100644
 --- a/internal/api/server_routes.go
 +++ b/internal/api/server_routes.go
 @@ -33,6 +33,7 @@ import (
@@ -6889,7 +6889,7 @@ index e2b039a85631bff4fbd2c54a4dacc7b3ce3f5ab8..ecbebf3b312a9b77b4bea07e75ebc01b
  
  // isAnthropicModelsRequest reports whether a /v1/models request should be served in
 diff --git a/internal/pluginhost/preflight_receipt_test.go b/internal/pluginhost/preflight_receipt_test.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..6cebb3601c90b8736d1e91ced70c7ebaf5c6f567 100644
+index e69de29..6cebb36 100644
 --- a/internal/pluginhost/preflight_receipt_test.go
 +++ b/internal/pluginhost/preflight_receipt_test.go
 @@ -0,0 +1,19 @@
@@ -6913,7 +6913,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..6cebb3601c90b8736d1e91ced70c7eba
 +	}
 +}
 diff --git a/internal/pluginhost/snapshot.go b/internal/pluginhost/snapshot.go
-index 85ae6d60862f83ae7638ff66421876459a17494c..69a1d19b9d7a794dbeb243b42b88a8528533b024 100644
+index 85ae6d6..69a1d19 100644
 --- a/internal/pluginhost/snapshot.go
 +++ b/internal/pluginhost/snapshot.go
 @@ -192,3 +192,10 @@ func cloneConfigFieldValue(value any) any {
@@ -6929,10 +6929,10 @@ index 85ae6d60862f83ae7638ff66421876459a17494c..69a1d19b9d7a794dbeb243b42b88a852
 +}
 diff --git a/internal/runtime/executor/codex_executor_preflight_test.go b/internal/runtime/executor/codex_executor_preflight_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..f5a8aa60c6c2d45d75f1a37998ebdb7f050edc3f
+index 0000000..c4dea4b
 --- /dev/null
 +++ b/internal/runtime/executor/codex_executor_preflight_test.go
-@@ -0,0 +1,1859 @@
+@@ -0,0 +1,2091 @@
 +package executor
 +
 +import (
@@ -8710,6 +8710,219 @@ index 0000000000000000000000000000000000000000..f5a8aa60c6c2d45d75f1a37998ebdb7f
 +		}
 +	})
 +
++	t.Run("r250-post-terminal-and-failure-tail-crlf-exact-byte-cap", func(t *testing.T) {
++		// Sol/Astra R250 P2: Both success-terminal and failure-terminal post-terminal tails MUST
++		// account for exact raw wire bytes consumed by the SSE line splitter (including 2 bytes for
++		// CRLF and split-chunk trailing LF at EOF), NOT len(line)+1 which under-counts CRLF by 1 byte/line.
++		const maxTailBytes = 8 << 20 // 8,388,608
++		buildCRLFTail := func(totalBytes int) string {
++			// Use SSE extension lines separated by blank lines so neither pendingStrictTerminal
++			// nor currentEventMeta accumulates them — isolating postTerminalRawBytes / tailBytes:
++			// 2046 pairs of ("x-ext: " + 4085 'a' + "\r\n" [4094 B] + "\r\n" [2 B]) = 4092 lines, 8,380,416 B,
++			// + 1 final ("x-ext: " + padding + "\r\n" + "\r\n") [2 lines],
++			// + "data: [DONE]\r\n" (14 B) + "\r\n" (2 B) [2 lines] = 4096 raw CRLF lines total.
++			base := strings.Repeat("x-ext: "+strings.Repeat("a", 4085)+"\r\n\r\n", 2046)
++			rem := totalBytes - len(base) - len("data: [DONE]\r\n\r\n")
++			if rem < len("x-ext: x\r\n\r\n") {
++				t.Fatalf("invalid rem=%d for totalBytes=%d", rem, totalBytes)
++			}
++			mid := "x-ext: " + strings.Repeat("b", rem-len("x-ext: \r\n\r\n")) + "\r\n\r\n"
++			tail := base + mid + "data: [DONE]\r\n\r\n"
++			if len(tail) != totalBytes {
++				t.Fatalf("built CRLF tail len=%d, want %d", len(tail), totalBytes)
++			}
++			return tail
++		}
++
++		runOpenAIReviewTurn := func(t *testing.T, launch, session string, bodyFn func() io.ReadCloser) (bool, preflightreceipt.SealStatus) {
++			t.Helper()
++			req := cliproxyexecutor.Request{
++				Model:   "gpt-6.2-sol",
++				Payload: []byte(`{"model":"gpt-6.2-sol","stream":true,"input":"review"}`),
++			}
++			opts := cliproxyexecutor.Options{
++				SourceFormat:   sdktranslator.FormatOpenAIResponse,
++				ResponseFormat: sdktranslator.FormatOpenAIResponse,
++				Stream:         true,
++			}
++			ctx, c, err := preflightreceipt.BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview: %v", err)
++			}
++			ctx1, lease1, err := c.Start(ctx, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("Start: %v", err)
++			}
++			rt := preflightCodexTestRT{tlsState: tlsState, bodyFn: bodyFn}
++			ctx1 = context.WithValue(ctx1, "cliproxy.roundtripper", http.RoundTripper(rt))
++			stream, err := exec.ExecuteStream(ctx1, auth, req, opts)
++			if err != nil {
++				t.Fatalf("ExecuteStream: %v", err)
++			}
++			sawErr := false
++			for ch := range stream.Chunks {
++				if ch.Err != nil {
++					sawErr = true
++				}
++				if ch.Payload != nil {
++					c.ObserveStreamChunk(ch.Payload)
++				}
++			}
++			lease1.End()
++			c.Complete(!sawErr)
++			c.HandlerDone(!sawErr)
++			return sawErr, preflightreceipt.SealReview(root, launch, session)
++		}
++
++		completedCRLF := strings.ReplaceAll(completedSSE, "\n", "\r\n")
++		// 1a. Success terminal + exact 8 MiB CRLF tail (4096 lines, 8,388,608 raw bytes) -> SealOK.
++		exactTail := buildCRLFTail(maxTailBytes)
++		if sawErr, st := runOpenAIReviewTurn(
++			t,
++			"review-a2500001-2222-4333-8444-555555550001",
++			"11111111-2222-4333-8444-555555550250",
++			func() io.ReadCloser { return io.NopCloser(strings.NewReader(completedCRLF + exactTail)) },
++		); sawErr || st != preflightreceipt.SealOK {
++			t.Fatalf("success-terminal exact 8 MiB CRLF tail = (sawErr=%v, seal=%v), want (false, SealOK)", sawErr, st)
++		}
++
++		// 1b. Success terminal + (8 MiB + 1) CRLF tail (4096 lines; old len(line)+1 counted 8,384,513) -> SealRejected.
++		overTail := buildCRLFTail(maxTailBytes + 1)
++		if _, st := runOpenAIReviewTurn(
++			t,
++			"review-a2500001-2222-4333-8444-555555550002",
++			"11111111-2222-4333-8444-555555550251",
++			func() io.ReadCloser { return io.NopCloser(strings.NewReader(completedCRLF + overTail)) },
++		); st != preflightreceipt.SealRejected {
++			t.Fatalf("success-terminal (8 MiB + 1) CRLF tail seal = %v, want SealRejected", st)
++		}
++
++		// 1c. Success terminal + chunk-split final "\r" + "\n" at EOF pushing raw bytes from 8 MiB to 8 MiB + 1 -> SealRejected.
++		splitPrefix := completedCRLF + overTail[:len(overTail)-1] // ends with '\r' at exact 8 MiB
++		if _, st := runOpenAIReviewTurn(
++			t,
++			"review-a2500001-2222-4333-8444-555555550003",
++			"11111111-2222-4333-8444-555555550252",
++			func() io.ReadCloser {
++				return io.NopCloser(&preflightChunkedStreamReader{chunks: []string{splitPrefix, "\n"}})
++			},
++		); st != preflightreceipt.SealRejected {
++			t.Fatalf("success-terminal split-CRLF EOF (8 MiB + 1) seal = %v, want SealRejected", st)
++		}
++
++		failedCRLF := "data: {\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"id\":\"resp_r250_fail\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\"}}\r\n\r\n" +
++			"data: {\"type\":\"response.failed\",\"sequence_number\":1,\"response\":{\"id\":\"resp_r250_fail\",\"status\":\"failed\",\"model\":\"gpt-6.2-sol\",\"error\":{\"code\":\"server_error\",\"message\":\"transient\"}}}\r\n\r\n"
++		cleanRetrySSE := "data: {\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"id\":\"resp_r250_ok\",\"status\":\"in_progress\",\"model\":\"gpt-6.2-sol\"}}\r\n\r\n" +
++			"data: {\"type\":\"response.completed\",\"sequence_number\":1,\"response\":{\"id\":\"resp_r250_ok\",\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"id\":\"msg_r250\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"VERDICT: PASS\"}]}]}}\r\n\r\n" +
++			"data: [DONE]\r\n\r\n"
++
++		runFailureThenRetry := func(t *testing.T, launch, session string, failBodyFn func() io.ReadCloser, wantSeal preflightreceipt.SealStatus) {
++			t.Helper()
++			req := cliproxyexecutor.Request{
++				Model:   "gpt-6.2-sol",
++				Payload: []byte(`{"model":"gpt-6.2-sol","stream":true,"input":"review"}`),
++			}
++			opts := cliproxyexecutor.Options{
++				SourceFormat:   sdktranslator.FormatOpenAIResponse,
++				ResponseFormat: sdktranslator.FormatOpenAIResponse,
++				Stream:         true,
++			}
++			// Turn 1: response.failed + CRLF tail under test.
++			ctx1, c1, err := preflightreceipt.BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("BeginReview turn1: %v", err)
++			}
++			ctx1, lease1, err := c1.Start(ctx1, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("Start turn1: %v", err)
++			}
++			ctx1 = context.WithValue(ctx1, "cliproxy.roundtripper", http.RoundTripper(preflightCodexTestRT{tlsState: tlsState, bodyFn: failBodyFn}))
++			s1, err := exec.ExecuteStream(ctx1, auth, req, opts)
++			if err != nil {
++				t.Fatalf("ExecuteStream turn1: %v", err)
++			}
++			sawErr1 := false
++			for ch := range s1.Chunks {
++				if ch.Err != nil {
++					sawErr1 = true
++				}
++				if ch.Payload != nil {
++					c1.ObserveStreamChunk(ch.Payload)
++				}
++			}
++			lease1.End()
++			c1.Complete(false)
++			c1.HandlerDone(false)
++			if !sawErr1 {
++				t.Fatalf("turn1 expected stream error chunk on response.failed")
++			}
++
++			// Turn 2: clean retry on same launch -> SealOK iff Turn 1 did NOT taint launch.
++			ctx2, c2, err := preflightreceipt.BeginReview(context.Background(), root, launch, session, "gpt-6.2-sol")
++			if err != nil {
++				if wantSeal == preflightreceipt.SealRejected {
++					return
++				}
++				t.Fatalf("BeginReview turn2: %v", err)
++			}
++			ctx2, lease2, err := c2.Start(ctx2, "codex", "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("Start turn2: %v", err)
++			}
++			ctx2 = context.WithValue(ctx2, "cliproxy.roundtripper", http.RoundTripper(preflightCodexTestRT{
++				tlsState: tlsState,
++				bodyFn:   func() io.ReadCloser { return io.NopCloser(strings.NewReader(cleanRetrySSE)) },
++			}))
++			s2, err := exec.ExecuteStream(ctx2, auth, req, opts)
++			if err != nil {
++				t.Fatalf("ExecuteStream turn2: %v", err)
++			}
++			sawErr2 := false
++			for ch := range s2.Chunks {
++				if ch.Err != nil {
++					sawErr2 = true
++				}
++				if ch.Payload != nil {
++					c2.ObserveStreamChunk(ch.Payload)
++				}
++			}
++			lease2.End()
++			c2.Complete(!sawErr2)
++			c2.HandlerDone(!sawErr2)
++			if st := preflightreceipt.SealReview(root, launch, session); st != wantSeal {
++				t.Fatalf("failure-tail retry seal = %v, want %v", st, wantSeal)
++			}
++		}
++
++		// 2a. Failure terminal + exact 8 MiB CRLF tail -> retryable, clean retry seals SealOK.
++		runFailureThenRetry(
++			t,
++			"review-a2500001-2222-4333-8444-555555550004",
++			"11111111-2222-4333-8444-555555550253",
++			func() io.ReadCloser { return io.NopCloser(strings.NewReader(failedCRLF + exactTail)) },
++			preflightreceipt.SealOK,
++		)
++		// 2b. Failure terminal + (8 MiB + 1) CRLF tail -> taints launch, retry cannot seal.
++		runFailureThenRetry(
++			t,
++			"review-a2500001-2222-4333-8444-555555550005",
++			"11111111-2222-4333-8444-555555550254",
++			func() io.ReadCloser { return io.NopCloser(strings.NewReader(failedCRLF + overTail)) },
++			preflightreceipt.SealRejected,
++		)
++		// 2c. Failure terminal + split-CRLF EOF (8 MiB + 1) -> taints launch, retry cannot seal.
++		failSplitPrefix := failedCRLF + overTail[:len(overTail)-1]
++		runFailureThenRetry(
++			t,
++			"review-a2500001-2222-4333-8444-555555550006",
++			"11111111-2222-4333-8444-555555550255",
++			func() io.ReadCloser {
++				return io.NopCloser(&preflightChunkedStreamReader{chunks: []string{failSplitPrefix, "\n"}})
++			},
++			preflightreceipt.SealRejected,
++		)
++	})
++
 +	t.Run("r162-preflight-zero-frame-eof-and-pre-terminal-scan-error-emit-chunk-err", func(t *testing.T) {
 +		// Sol P2 (PR #2280 R161): holdTerminalUntilEOF must not swallow zero-frame EOF or
 +		// pre-terminal scanner errors; both must deliver StreamChunk.Err (502 / scan error)
@@ -8792,8 +9005,27 @@ index 0000000000000000000000000000000000000000..f5a8aa60c6c2d45d75f1a37998ebdb7f
 +		}
 +	})
 +}
++
++type preflightChunkedStreamReader struct {
++	chunks []string
++	idx    int
++	off    int
++}
++
++func (r *preflightChunkedStreamReader) Read(p []byte) (int, error) {
++	for r.idx < len(r.chunks) && r.off >= len(r.chunks[r.idx]) {
++		r.idx++
++		r.off = 0
++	}
++	if r.idx >= len(r.chunks) {
++		return 0, io.EOF
++	}
++	n := copy(p, r.chunks[r.idx][r.off:])
++	r.off += n
++	return n, nil
++}
 diff --git a/internal/runtime/executor/codex_executor_stream.go b/internal/runtime/executor/codex_executor_stream.go
-index 6074124a5309eae2e2ebd644bd089d0175c40567..1ca5ee0343dbe56a666e6c06235f3d9597dc423b 100644
+index 6074124..9ed2124 100644
 --- a/internal/runtime/executor/codex_executor_stream.go
 +++ b/internal/runtime/executor/codex_executor_stream.go
 @@ -3,10 +3,12 @@ package executor
@@ -8841,7 +9073,7 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..1ca5ee0343dbe56a666e6c06235f3d95
  
  	var bufferedChunks [][]byte
  	var initialChunks [][]byte
-@@ -444,19 +455,527 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
+@@ -444,19 +455,543 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
  		}
  	}
  	go func() {
@@ -8925,6 +9157,9 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..1ca5ee0343dbe56a666e6c06235f3d95
 +			if pc == nil {
 +				return
 +			}
++			// Sol/Astra R250 P2: Disable multi-line JSON assembly in post-terminal failure tail
++			// and account for exact raw wire bytes consumed by the SSE splitter (including CRLF).
++			scanner.SetAssembly(false)
 +			tailLines := 0
 +			tailBytes := 0
 +			var tailData [][]byte
@@ -8942,8 +9177,12 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..1ca5ee0343dbe56a666e6c06235f3d95
 +					failPostTerminal()
 +					return
 +				}
++				prevDef, curRaw := scanner.LastLineRawBytes()
++				if tailLines > 0 {
++					tailBytes += prevDef
++				}
++				tailBytes += curRaw
 +				tailLines++
-+				tailBytes += len(tl) + 1
 +				if tailLines > maxPendingStrictTerminalLines || tailBytes > maxPendingStrictTerminalBytes {
 +					failPostTerminal()
 +					return
@@ -8979,7 +9218,10 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..1ca5ee0343dbe56a666e6c06235f3d95
 +				failPostTerminal()
 +				return
 +			}
-+			if scanner.Err() != nil || !validateTailEvent() {
++			if tailLines > 0 {
++				tailBytes += scanner.PendingTrailingBytes()
++			}
++			if scanner.Err() != nil || tailBytes > maxPendingStrictTerminalBytes || !validateTailEvent() {
 +				failPostTerminal()
 +				return
 +			}
@@ -9041,11 +9283,16 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..1ca5ee0343dbe56a666e6c06235f3d95
 -			if transformed, ok := grokbuild.TransformKeepaliveSSELine(line, isGrokClient); ok {
 +			if holdTerminalUntilEOF {
 +				if sawStrictTerminal {
-+					// Astra R249 P2 #1: Count EVERY raw physical line and byte after a terminal
-+					// event BEFORE filtering/dropping SSE extension fields or resetting per-event
-+					// counters on blank lines, matching drainAndValidateFailureTail's caps.
++					// Astra R249 P2 #1 + Sol/Astra R250 P2: Count EVERY raw physical line and exact
++					// wire byte consumed by the SSE splitter (including 2-byte CRLF and split-chunk
++					// trailing LF) after a terminal event BEFORE filtering extension fields or
++					// resetting per-event counters on blank lines.
++					prevDef, curRaw := scanner.LastLineRawBytes()
++					if postTerminalRawLines > 0 {
++						postTerminalRawBytes += prevDef
++					}
++					postTerminalRawBytes += curRaw
 +					postTerminalRawLines++
-+					postTerminalRawBytes += len(line) + 1
 +					if postTerminalRawLines > maxPendingStrictTerminalLines || postTerminalRawBytes > maxPendingStrictTerminalBytes {
 +						pendingStrictTerminal = nil
 +						pendingStrictBytes = 0
@@ -9274,6 +9521,7 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..1ca5ee0343dbe56a666e6c06235f3d95
 +						}
 +						sawStrictTerminal = true
 +						sawStrictTerminalBlankLine = true
++						scanner.SetAssembly(false)
 +					} else {
 +						for _, ch := range eventChunks {
 +							select {
@@ -9371,7 +9619,7 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..1ca5ee0343dbe56a666e6c06235f3d95
  				translatedLine = transformed
  			} else if bytes.HasPrefix(line, dataTag) {
  				data := bytes.TrimSpace(line[5:])
-@@ -546,11 +1065,110 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
+@@ -546,11 +1081,119 @@ func (e *CodexExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.Au
  				return
  			}
  			helps.RecordAPIResponseError(ctx, e.cfg, errScan)
@@ -9388,6 +9636,15 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..1ca5ee0343dbe56a666e6c06235f3d95
 +			}
 +		}
 +		if holdTerminalUntilEOF {
++			if sawStrictTerminal && postTerminalRawLines > 0 {
++				postTerminalRawBytes += scanner.PendingTrailingBytes()
++				if postTerminalRawBytes > maxPendingStrictTerminalBytes {
++					pendingStrictTerminal = nil
++					pendingStrictBytes = 0
++					failPostTerminal()
++					return
++				}
++			}
 +			if len(sseEventData) > 0 {
 +				joined := bytes.Trim(bytes.Join(sseEventData, []byte{'\n'}), " \t\r\n")
 +				if strictReview {
@@ -9483,7 +9740,7 @@ index 6074124a5309eae2e2ebd644bd089d0175c40567..1ca5ee0343dbe56a666e6c06235f3d95
  		}
  		streamErr := newCodexIncompleteStreamError()
 diff --git a/internal/runtime/executor/codex_executor_terminal.go b/internal/runtime/executor/codex_executor_terminal.go
-index 6e513dd6460f36f323f1d352c7fd28f332fea8d3..d1065a60727d280f33b3b5713ebc40048a5a804d 100644
+index 6e513dd..d1065a6 100644
 --- a/internal/runtime/executor/codex_executor_terminal.go
 +++ b/internal/runtime/executor/codex_executor_terminal.go
 @@ -46,6 +46,24 @@ func (codexEmptyIncompleteStreamError) IsRequestScoped() bool {
@@ -9564,17 +9821,65 @@ index 6e513dd6460f36f323f1d352c7fd28f332fea8d3..d1065a60727d280f33b3b5713ebc4004
  	var doc *ojson.Doc
  	changed := false
 diff --git a/internal/runtime/executor/helps/codex_sse_scanner.go b/internal/runtime/executor/helps/codex_sse_scanner.go
-index 35f553290d78c79faf9e728e9a77cfcc728f76a1..9a2368d21c402861a1e65091724cff566c4bf709 100644
+index 35f5532..984a0b6 100644
 --- a/internal/runtime/executor/helps/codex_sse_scanner.go
 +++ b/internal/runtime/executor/helps/codex_sse_scanner.go
-@@ -74,10 +74,89 @@ type CodexSSEScanner struct {
+@@ -19,9 +19,11 @@ const codexSSEDiagnosticLines = 8
+ var codexSSEDataPrefix = []byte("data:")
+ 
+ type codexSSEQueuedItem struct {
+-	payload  []byte
+-	rawLines int
+-	rawBytes int
++	payload           []byte
++	rawLines          int
++	rawBytes          int
++	prevDeferredBytes int
++	curLineBytes      int
+ }
+ 
+ // CodexSSEScanner reads an upstream Responses SSE stream line by line, as bufio.Scanner does, but
+@@ -55,31 +57,140 @@ type codexSSEQueuedItem struct {
+ type CodexSSEScanner struct {
+ 	ctx      context.Context
+ 	lines    *bufio.Scanner
++	splitter *sseLineSplitter
+ 	maxBytes int
+ 	// stock is set while assembly is off.
+ 	stock bool
+ 	// held is the event being collected: its data lines as read, joined with "\n" in one buffer, so
+ 	// its memory follows its bytes, not its line count. count is how many lines it holds and size
+ 	// their bytes. joined is their joined value, and nesting follows it.
+-	held    []byte
+-	count   int
+-	size    int
+-	joined  []byte
+-	nesting codexJSONNesting
+-	queue   []codexSSEQueuedItem
+-	current codexSSEQueuedItem
++	held          []byte
++	count         int
++	size          int
++	heldPrevBytes int
++	heldCurBytes  int
++	joined        []byte
++	nesting       codexJSONNesting
++	queue         []codexSSEQueuedItem
++	current       codexSSEQueuedItem
+ 	// warned is set once the stream has had its invalid-event warning.
+ 	warned      bool
+ 	onLine      func(line []byte)
  	budgetCheck func(line []byte, heldLines int, heldBytes int) bool
  }
  
 +type sseLineSplitter struct {
-+	checkedBOM bool
-+	pendingCR  bool
-+	scanned    int
++	checkedBOM        bool
++	pendingCR         bool
++	scanned           int
++	deferredPrevBytes int
++	pendingCurBytes   int
++	lastPrevBytes     int
++	lastCurBytes      int
 +}
 +
 +// Split implements WHATWG EventSource line splitting: CRLF, standalone CR, and LF,
@@ -9588,6 +9893,7 @@ index 35f553290d78c79faf9e728e9a77cfcc728f76a1..9a2368d21c402861a1e65091724cff56
 +		return 0, nil, nil
 +	}
 +	start := 0
++	fromPendingCR := false
 +	if !s.checkedBOM {
 +		if !atEOF && ((len(data) == 1 && data[0] == 0xEF) || (len(data) == 2 && data[0] == 0xEF && data[1] == 0xBB)) {
 +			s.scanned = 0
@@ -9598,6 +9904,7 @@ index 35f553290d78c79faf9e728e9a77cfcc728f76a1..9a2368d21c402861a1e65091724cff56
 +			start = 3
 +			if start == len(data) {
 +				s.scanned = 0
++				s.pendingCurBytes += 3
 +				return 3, nil, nil
 +			}
 +		}
@@ -9605,11 +9912,27 @@ index 35f553290d78c79faf9e728e9a77cfcc728f76a1..9a2368d21c402861a1e65091724cff56
 +		s.pendingCR = false
 +		if data[0] == '\n' {
 +			start = 1
++			fromPendingCR = true
 +			if start == len(data) {
 +				s.scanned = 0
++				s.deferredPrevBytes++
 +				return 1, nil, nil
 +			}
 +		}
++	}
++	emit := func(adv int, tok []byte) (int, []byte, error) {
++		if fromPendingCR {
++			s.lastPrevBytes = s.deferredPrevBytes + 1
++			s.deferredPrevBytes = 0
++			s.lastCurBytes = s.pendingCurBytes + (adv - 1)
++			s.pendingCurBytes = 0
++		} else {
++			s.lastPrevBytes = s.deferredPrevBytes
++			s.deferredPrevBytes = 0
++			s.lastCurBytes = s.pendingCurBytes + adv
++			s.pendingCurBytes = 0
++		}
++		return adv, tok, nil
 +	}
 +	scanFrom := start
 +	if start == 0 && s.scanned > 0 {
@@ -9622,26 +9945,31 @@ index 35f553290d78c79faf9e728e9a77cfcc728f76a1..9a2368d21c402861a1e65091724cff56
 +	for i := scanFrom; i < len(data); i++ {
 +		if data[i] == '\n' {
 +			s.scanned = 0
-+			return i + 1, data[start:i], nil
++			return emit(i+1, data[start:i])
 +		}
 +		if data[i] == '\r' {
 +			s.scanned = 0
 +			if i+1 < len(data) {
 +				if data[i+1] == '\n' {
-+					return i + 2, data[start:i], nil
++					return emit(i+2, data[start:i])
 +				}
-+				return i + 1, data[start:i], nil
++				return emit(i+1, data[start:i])
 +			}
 +			s.pendingCR = true
-+			return i + 1, data[start:i], nil
++			return emit(i+1, data[start:i])
 +		}
 +	}
 +	if atEOF {
 +		s.scanned = 0
-+		return len(data), data[start:], nil
++		return emit(len(data), data[start:])
 +	}
 +	if start > 0 {
 +		s.scanned = 0
++		if fromPendingCR {
++			s.deferredPrevBytes++
++		} else {
++			s.pendingCurBytes += start
++		}
 +		return start, nil, nil
 +	}
 +	s.scanned = len(data)
@@ -9655,13 +9983,126 @@ index 35f553290d78c79faf9e728e9a77cfcc728f76a1..9a2368d21c402861a1e65091724cff56
 +	splitter := &sseLineSplitter{}
 +	lines.Split(splitter.Split)
  	lines.Buffer(nil, maxBytes)
- 	return &CodexSSEScanner{ctx: ctx, lines: lines, maxBytes: maxBytes}
+-	return &CodexSSEScanner{ctx: ctx, lines: lines, maxBytes: maxBytes}
++	return &CodexSSEScanner{ctx: ctx, lines: lines, splitter: splitter, maxBytes: maxBytes}
  }
+ 
+ // SetOnLine sets a callback invoked for every physical line read from upstream.
+@@ -117,29 +228,33 @@ func (s *CodexSSEScanner) Scan() bool {
+ 	}
+ 	for s.lines.Scan() {
+ 		line := s.lines.Bytes()
++		prevDef, curRaw := 0, len(line)
++		if s.splitter != nil {
++			prevDef, curRaw = s.splitter.lastPrevBytes, s.splitter.lastCurBytes
++		}
+ 		if s.onLine != nil {
+ 			s.onLine(line)
+ 		}
+ 		if !bytes.HasPrefix(line, codexSSEDataPrefix) {
+ 			if len(line) == 0 && s.count > 0 {
+-				s.release([]byte{})
++				s.release(codexSSEQueuedItem{payload: []byte{}, rawLines: 1, rawBytes: 0, prevDeferredBytes: prevDef, curLineBytes: curRaw})
+ 				return s.Scan()
+ 			}
+-			s.current = codexSSEQueuedItem{payload: line, rawLines: 1, rawBytes: len(line)}
++			s.current = codexSSEQueuedItem{payload: line, rawLines: 1, rawBytes: len(line), prevDeferredBytes: prevDef, curLineBytes: curRaw}
+ 			return true
+ 		}
+ 		if s.count == 0 {
+ 			if s.stock || !codexSSEIncompleteJSON(bytes.TrimSpace(line[len(codexSSEDataPrefix):])) {
+-				s.current = codexSSEQueuedItem{payload: line, rawLines: 1, rawBytes: len(line)}
++				s.current = codexSSEQueuedItem{payload: line, rawLines: 1, rawBytes: len(line), prevDeferredBytes: prevDef, curLineBytes: curRaw}
+ 				return true
+ 			}
+ 		} else if s.size+len(line) > s.maxBytes {
+ 			// Bounded like a single line: stop collecting and let this line be read on its own.
+-			s.release(bytes.Clone(line))
++			s.release(codexSSEQueuedItem{payload: bytes.Clone(line), rawLines: 1, rawBytes: len(line), prevDeferredBytes: prevDef, curLineBytes: curRaw})
+ 			return s.Scan()
+ 		}
+ 
+-		closed := s.hold(line)
++		closed := s.hold(line, prevDef, curRaw)
+ 		if !closed && s.budgetCheck != nil && s.budgetCheck(line, s.count, s.size) {
+ 			s.budgetCheck = nil
+ 			s.current = codexSSEQueuedItem{payload: nil, rawLines: 0, rawBytes: 0}
+@@ -158,12 +273,16 @@ func (s *CodexSSEScanner) Scan() bool {
+ }
+ 
+ // hold adds a data line to the event being collected and reports whether its data has closed.
+-func (s *CodexSSEScanner) hold(line []byte) bool {
++func (s *CodexSSEScanner) hold(line []byte, prevDef int, curRaw int) bool {
+ 	value := codexSSEValue(line)
+ 	if s.count > 0 {
+ 		s.held = append(s.held, '\n')
+ 		s.joined = append(s.joined, '\n')
+ 		s.nesting.feed([]byte{'\n'})
++		s.heldCurBytes += prevDef + curRaw
++	} else {
++		s.heldPrevBytes = prevDef
++		s.heldCurBytes = curRaw
+ 	}
+ 	s.held = append(s.held, line...)
+ 	s.joined = append(s.joined, value...)
+@@ -174,21 +293,17 @@ func (s *CodexSSEScanner) hold(line []byte) bool {
+ 
+ // release ends the collection and queues the event as one line, followed by the line that ended
+ // it, if any.
+-func (s *CodexSSEScanner) release(end ...[]byte) {
++func (s *CodexSSEScanner) release(end ...codexSSEQueuedItem) {
+ 	assembled := s.assemble(s.held, s.count, s.joined)
+ 	s.queue = append(s.queue, codexSSEQueuedItem{
+-		payload:  assembled,
+-		rawLines: s.count,
+-		rawBytes: s.size,
++		payload:           assembled,
++		rawLines:          s.count,
++		rawBytes:          s.size,
++		prevDeferredBytes: s.heldPrevBytes,
++		curLineBytes:      s.heldCurBytes,
+ 	})
+-	for _, e := range end {
+-		s.queue = append(s.queue, codexSSEQueuedItem{
+-			payload:  e,
+-			rawLines: 1,
+-			rawBytes: len(e),
+-		})
+-	}
+-	s.held, s.count, s.size, s.joined, s.nesting = nil, 0, 0, nil, codexJSONNesting{}
++	s.queue = append(s.queue, end...)
++	s.held, s.count, s.size, s.heldPrevBytes, s.heldCurBytes, s.joined, s.nesting = nil, 0, 0, 0, 0, nil, codexJSONNesting{}
+ }
+ 
+ // codexSSEValue is one data line's value: the text after "data:" without the one leading space.
+@@ -269,6 +384,22 @@ func (s *CodexSSEScanner) RawBytes() int {
+ 	return s.current.rawBytes
+ }
+ 
++// LastLineRawBytes returns the exact upstream wire bytes consumed by the SSE line splitter for the
++// current item: prevDeferred is any deferred LF byte completing the prior CR-terminated line across
++// a read boundary, and curLine is the raw byte length (including line terminator) of the current item.
++func (s *CodexSSEScanner) LastLineRawBytes() (prevDeferred int, curLine int) {
++	return s.current.prevDeferredBytes, s.current.curLineBytes
++}
++
++// PendingTrailingBytes returns any deferred LF byte consumed by the splitter after the final line
++// before EOF (e.g. when the stream's last CRLF is split across two Read calls).
++func (s *CodexSSEScanner) PendingTrailingBytes() int {
++	if s.splitter == nil {
++		return 0
++	}
++	return s.splitter.deferredPrevBytes
++}
++
+ // Err returns the error that stopped the scan, as bufio.Scanner does.
+ func (s *CodexSSEScanner) Err() error { return s.lines.Err() }
+ 
 diff --git a/internal/runtime/executor/helps/codex_sse_scanner_test.go b/internal/runtime/executor/helps/codex_sse_scanner_test.go
-index 289dd2e9336dc61a54d31ae9cff65fa355d692cf..fde43d54bfe52e65c186e7d4142bdd1997dfd774 100644
+index 289dd2e..88eca61 100644
 --- a/internal/runtime/executor/helps/codex_sse_scanner_test.go
 +++ b/internal/runtime/executor/helps/codex_sse_scanner_test.go
-@@ -339,3 +339,174 @@ func TestCodexSSEScannerMatchesBufioScannerOnWellFormedStreams(t *testing.T) {
+@@ -339,3 +339,205 @@ func TestCodexSSEScannerMatchesBufioScannerOnWellFormedStreams(t *testing.T) {
  		})
  	}
  }
@@ -9835,9 +10276,40 @@ index 289dd2e9336dc61a54d31ae9cff65fa355d692cf..fde43d54bfe52e65c186e7d4142bdd19
 +			t.Fatalf("post-CR LF = (%d, %q, %v, scanned=%d, pendingCR=%v)", adv, tok, err, sp.scanned, sp.pendingCR)
 +		}
 +	})
++
++	t.Run("exact wire bytes tracked across BOM LF CRLF CR split-CRLF and EOF", func(t *testing.T) {
++		chunks := []string{
++			"\xef\xbb\xbf", // 3-byte BOM before first line
++			"a\r\n",        // 3 bytes (plus 3 BOM = 6)
++			"bb\n",         // 3 bytes
++			"ccc\r",        // 4 bytes (pendingCR=true)
++			"\ndddd\r",     // 1 deferred LF for "ccc" + 5 bytes for "dddd\r"
++			"\n",           // 1 deferred LF for "dddd" before EOF
++		}
++		rawTotal := 0
++		for _, c := range chunks {
++			rawTotal += len(c)
++		}
++		scanner := NewCodexSSEScanner(context.Background(), &codexSSEChunkReader{chunks: chunks}, 1<<20)
++		scanner.SetAssembly(false)
++		sum := 0
++		lines := 0
++		for scanner.Scan() {
++			prevDef, curRaw := scanner.LastLineRawBytes()
++			sum += prevDef + curRaw
++			lines++
++		}
++		sum += scanner.PendingTrailingBytes()
++		if err := scanner.Err(); err != nil {
++			t.Fatalf("scanner.Err() = %v", err)
++		}
++		if lines != 4 || sum != rawTotal {
++			t.Fatalf("exact wire bytes = (lines=%d, sum=%d), want (4, %d)", lines, sum, rawTotal)
++		}
++	})
 +}
 diff --git a/internal/runtime/executor/helps/proxy_helpers.go b/internal/runtime/executor/helps/proxy_helpers.go
-index cd725e88a6205fd0c21986ce8677e034d700199a..c02be99c03ca740fabc4aa7425f1a87a43a8e789 100644
+index cd725e8..c02be99 100644
 --- a/internal/runtime/executor/helps/proxy_helpers.go
 +++ b/internal/runtime/executor/helps/proxy_helpers.go
 @@ -15,6 +15,7 @@ import (
@@ -9876,7 +10348,7 @@ index cd725e88a6205fd0c21986ce8677e034d700199a..c02be99c03ca740fabc4aa7425f1a87a
  	if proxyURL != "" {
  		if transport := pooledProxyTransport(proxyURL, cfg, auth); transport != nil {
 diff --git a/sdk/api/handlers/handlers.go b/sdk/api/handlers/handlers.go
-index 2f1b89a507202cd233e5554b2109eb8cd1ada6cb..6a60a147f344bdba0e18c46248e6a6e8beb4e28c 100644
+index 2f1b89a..6a60a14 100644
 --- a/sdk/api/handlers/handlers.go
 +++ b/sdk/api/handlers/handlers.go
 @@ -7,6 +7,7 @@ import (
@@ -9922,7 +10394,7 @@ index 2f1b89a507202cd233e5554b2109eb8cd1ada6cb..6a60a147f344bdba0e18c46248e6a6e8
  	if requestCtx != nil && logging.GetRequestID(parentCtx) == "" {
  		if requestID := logging.GetRequestID(requestCtx); requestID != "" {
 diff --git a/sdk/api/handlers/handlers_execution.go b/sdk/api/handlers/handlers_execution.go
-index dff03be5f687e16cd9b639176b5dabcfa472ab01..158e564e387612936867d57a1840792815806f25 100644
+index dff03be..158e564 100644
 --- a/sdk/api/handlers/handlers_execution.go
 +++ b/sdk/api/handlers/handlers_execution.go
 @@ -4,6 +4,7 @@ import (
@@ -9986,7 +10458,7 @@ index dff03be5f687e16cd9b639176b5dabcfa472ab01..158e564e387612936867d57a18407928
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, false, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/handlers_interceptors.go b/sdk/api/handlers/handlers_interceptors.go
-index 16203c447b7ee6f2e569fc77dee6afb22859d5b5..2ff818a76b91a9afd2758dd168b7153ca3eec112 100644
+index 16203c4..2ff818a 100644
 --- a/sdk/api/handlers/handlers_interceptors.go
 +++ b/sdk/api/handlers/handlers_interceptors.go
 @@ -2,8 +2,10 @@ package handlers
@@ -10153,7 +10625,7 @@ index 16203c447b7ee6f2e569fc77dee6afb22859d5b5..2ff818a76b91a9afd2758dd168b7153c
  			completion.Error = err.Error()
  		}
 diff --git a/sdk/api/handlers/handlers_model_router_test.go b/sdk/api/handlers/handlers_model_router_test.go
-index 9c8d01a748fbd46e4de771dcf986092e14f8c3ef..dfd405e84319cc116bd2537b26dfd64545459cde 100644
+index 9c8d01a..dfd405e 100644
 --- a/sdk/api/handlers/handlers_model_router_test.go
 +++ b/sdk/api/handlers/handlers_model_router_test.go
 @@ -2,10 +2,13 @@ package handlers
@@ -10462,7 +10934,7 @@ index 9c8d01a748fbd46e4de771dcf986092e14f8c3ef..dfd405e84319cc116bd2537b26dfd645
 +	return func() bool { return true }
 +}
 diff --git a/sdk/api/handlers/handlers_routing.go b/sdk/api/handlers/handlers_routing.go
-index 671aa5118dab54859333c1b95b0a8df3d6c6f7a1..a222b5622ccefd117c854706eab25d4629496631 100644
+index 671aa51..a222b56 100644
 --- a/sdk/api/handlers/handlers_routing.go
 +++ b/sdk/api/handlers/handlers_routing.go
 @@ -14,6 +14,7 @@ import (
@@ -10494,7 +10966,7 @@ index 671aa5118dab54859333c1b95b0a8df3d6c6f7a1..a222b5622ccefd117c854706eab25d46
  	if host == nil || !modelRoutersEnabled(host, execOptions.SkipRouterPluginID) {
  		return decision
 diff --git a/sdk/api/handlers/handlers_stream.go b/sdk/api/handlers/handlers_stream.go
-index e04fe3bb043d7f6e995688e9b3afdaac1c65c15d..b383ec4866ecb0880e36a416ec9a52ec2dadd997 100644
+index e04fe3b..b383ec4 100644
 --- a/sdk/api/handlers/handlers_stream.go
 +++ b/sdk/api/handlers/handlers_stream.go
 @@ -5,6 +5,7 @@ import (
@@ -10559,7 +11031,7 @@ index e04fe3bb043d7f6e995688e9b3afdaac1c65c15d..b383ec4866ecb0880e36a416ec9a52ec
  	}
  	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, allowImageModel, routeDecision, execOptions)
 diff --git a/sdk/api/handlers/openai/openai_responses_handlers.go b/sdk/api/handlers/openai/openai_responses_handlers.go
-index 0dd4aea02a2abd62f7903fb071660a31b5b42d8a..12d15528d104f2e3c4ec54b52cfa0b584db2f33e 100644
+index 0dd4aea..12d1552 100644
 --- a/sdk/api/handlers/openai/openai_responses_handlers.go
 +++ b/sdk/api/handlers/openai/openai_responses_handlers.go
 @@ -29,6 +29,7 @@ import (
@@ -10795,7 +11267,7 @@ index 0dd4aea02a2abd62f7903fb071660a31b5b42d8a..12d15528d104f2e3c4ec54b52cfa0b58
 +	}
  }
 diff --git a/sdk/cliproxy/auth/conductor_execution.go b/sdk/cliproxy/auth/conductor_execution.go
-index b1a8e8c626f135ad557eab8b5a2b8b4dba460123..05f948be8400752a4be281e873a1c1419ce11627 100644
+index b1a8e8c..05f948b 100644
 --- a/sdk/cliproxy/auth/conductor_execution.go
 +++ b/sdk/cliproxy/auth/conductor_execution.go
 @@ -5,6 +5,7 @@ import (
@@ -10936,7 +11408,7 @@ index b1a8e8c626f135ad557eab8b5a2b8b4dba460123..05f948be8400752a4be281e873a1c141
  			if rerrExec != nil {
  				rerrExec.Message = sanitizeRenewalMessage(rerrExec.Message)
 diff --git a/sdk/cliproxy/auth/conductor_home.go b/sdk/cliproxy/auth/conductor_home.go
-index 26e85115fa5b55adeee1c2b451279da39392bf6e..ceafacb5a0458487e2898ca4a18738edcf591311 100644
+index 26e8511..ceafacb 100644
 --- a/sdk/cliproxy/auth/conductor_home.go
 +++ b/sdk/cliproxy/auth/conductor_home.go
 @@ -1513,7 +1513,7 @@ func (m *Manager) tryAntigravityCreditsExecute(ctx context.Context, req cliproxy
@@ -10949,7 +11421,7 @@ index 26e85115fa5b55adeee1c2b451279da39392bf6e..ceafacb5a0458487e2898ca4a18738ed
  			if errExec != nil {
  				result.Error = resultErrorFromError(errExec)
 diff --git a/sdk/cliproxy/auth/conductor_home_execution.go b/sdk/cliproxy/auth/conductor_home_execution.go
-index 8bccc582b0d896bf084e7dce03300074c2d5e6f8..e78a6e27690796cac8fa741c9b22ba1d331e61a7 100644
+index 8bccc58..e78a6e2 100644
 --- a/sdk/cliproxy/auth/conductor_home_execution.go
 +++ b/sdk/cliproxy/auth/conductor_home_execution.go
 @@ -139,7 +139,7 @@ func (m *Manager) executeHomeOnce(ctx context.Context, providers []string, req c
@@ -10974,7 +11446,7 @@ index 8bccc582b0d896bf084e7dce03300074c2d5e6f8..e78a6e27690796cac8fa741c9b22ba1d
  			startHomeExec := time.Now()
  			response, errExecute = execute()
 diff --git a/sdk/cliproxy/auth/conductor_stream.go b/sdk/cliproxy/auth/conductor_stream.go
-index 47f87de43f9f2fb7379312637b09888cfd1a05ab..3a1a2d46b9029285fd452fe40882cc7dacd8c441 100644
+index 47f87de..3a1a2d4 100644
 --- a/sdk/cliproxy/auth/conductor_stream.go
 +++ b/sdk/cliproxy/auth/conductor_stream.go
 @@ -438,7 +438,7 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
@@ -11005,7 +11477,7 @@ index 47f87de43f9f2fb7379312637b09888cfd1a05ab..3a1a2d46b9029285fd452fe40882cc7d
  					retryStream, retryErr = validateStreamResult(retryStream, retryErr)
  					retryErr = markUpstreamExecutionAttemptFromContext(ctx, retryErr)
 diff --git a/sdk/cliproxy/auth/preflight_execution.go b/sdk/cliproxy/auth/preflight_execution.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..356306ef86f5dfcc0efc1df94f6f0468ce9b5a58 100644
+index e69de29..356306e 100644
 --- a/sdk/cliproxy/auth/preflight_execution.go
 +++ b/sdk/cliproxy/auth/preflight_execution.go
 @@ -0,0 +1,277 @@
@@ -11287,7 +11759,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..356306ef86f5dfcc0efc1df94f6f0468
 +	return &copyResult, nil
 +}
 diff --git a/sdk/cliproxy/auth/preflight_execution_test.go b/sdk/cliproxy/auth/preflight_execution_test.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..6ebbbc1aade53683cfc74e891cf29d7265410a7d 100644
+index e69de29..6ebbbc1 100644
 --- a/sdk/cliproxy/auth/preflight_execution_test.go
 +++ b/sdk/cliproxy/auth/preflight_execution_test.go
 @@ -0,0 +1,527 @@
@@ -11820,7 +12292,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..6ebbbc1aade53683cfc74e891cf29d72
 +}
 diff --git a/sdk/cliproxy/auth/preflight_roots_prod.go b/sdk/cliproxy/auth/preflight_roots_prod.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..123bf0164999b37b0d735004ae1b62da80255962
+index 0000000..123bf01
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_roots_prod.go
 @@ -0,0 +1,14 @@
@@ -11840,7 +12312,7 @@ index 0000000000000000000000000000000000000000..123bf0164999b37b0d735004ae1b62da
 +}
 diff --git a/sdk/cliproxy/auth/preflight_roots_test_hook.go b/sdk/cliproxy/auth/preflight_roots_test_hook.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..59f4fa73b46aa77d72b36077df1f216e0e536a04
+index 0000000..59f4fa7
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_roots_test_hook.go
 @@ -0,0 +1,79 @@
@@ -11925,7 +12397,7 @@ index 0000000000000000000000000000000000000000..59f4fa73b46aa77d72b36077df1f216e
 +}
 diff --git a/sdk/cliproxy/auth/preflight_stream_test.go b/sdk/cliproxy/auth/preflight_stream_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..9187fd17c479102784da12daae13910a503740c4
+index 0000000..9187fd1
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_stream_test.go
 @@ -0,0 +1,608 @@
@@ -12539,7 +13011,7 @@ index 0000000000000000000000000000000000000000..9187fd17c479102784da12daae13910a
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport.go b/sdk/cliproxy/auth/preflight_transport.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..32aef81500d762b6b5944a2eb45e6f034270bb0c
+index 0000000..32aef81
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport.go
 @@ -0,0 +1,630 @@
@@ -13175,7 +13647,7 @@ index 0000000000000000000000000000000000000000..32aef81500d762b6b5944a2eb45e6f03
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport_tls_test.go b/sdk/cliproxy/auth/preflight_transport_tls_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..84c8b3a96324bc6876eee4fc451794ceeec1cdec
+index 0000000..84c8b3a
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport_tls_test.go
 @@ -0,0 +1,805 @@
@@ -13985,7 +14457,7 @@ index 0000000000000000000000000000000000000000..84c8b3a96324bc6876eee4fc451794ce
 +	})
 +}
 diff --git a/sdk/cliproxy/rtprovider.go b/sdk/cliproxy/rtprovider.go
-index ddbd342de7b44e86912b326202a94177f6cf0db9..8b39a1f6da766c4f079ddc4b8b1528764430843f 100644
+index ddbd342..8b39a1f 100644
 --- a/sdk/cliproxy/rtprovider.go
 +++ b/sdk/cliproxy/rtprovider.go
 @@ -6,6 +6,7 @@ import (
@@ -14019,7 +14491,7 @@ index ddbd342de7b44e86912b326202a94177f6cf0db9..8b39a1f6da766c4f079ddc4b8b152876
 +	return controlled
 +}
 diff --git a/sdk/cliproxy/rtprovider_test.go b/sdk/cliproxy/rtprovider_test.go
-index 8a29e48cbeafe96270b84a9be5a7d6523a537c11..1d47e33cedd57a3d0def357a99fa344e0f66d245 100644
+index 8a29e48..1d47e33 100644
 --- a/sdk/cliproxy/rtprovider_test.go
 +++ b/sdk/cliproxy/rtprovider_test.go
 @@ -20,3 +20,35 @@ func TestRoundTripperForDirectBypassesProxy(t *testing.T) {
@@ -14060,7 +14532,7 @@ index 8a29e48cbeafe96270b84a9be5a7d6523a537c11..1d47e33cedd57a3d0def357a99fa344e
 +}
 diff --git a/sdk/preflightreceipt/acl_test_darwin.go b/sdk/preflightreceipt/acl_test_darwin.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..0d477c6c8c84632bf65e2e35d27f276599265c92
+index 0000000..0d477c6
 --- /dev/null
 +++ b/sdk/preflightreceipt/acl_test_darwin.go
 @@ -0,0 +1,33 @@
@@ -14099,7 +14571,7 @@ index 0000000000000000000000000000000000000000..0d477c6c8c84632bf65e2e35d27f2765
 +}
 diff --git a/sdk/preflightreceipt/acl_test_linux.go b/sdk/preflightreceipt/acl_test_linux.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..55a5191459a894061a4a403229cf8dc80386e529
+index 0000000..55a5191
 --- /dev/null
 +++ b/sdk/preflightreceipt/acl_test_linux.go
 @@ -0,0 +1,70 @@
@@ -14175,7 +14647,7 @@ index 0000000000000000000000000000000000000000..55a5191459a894061a4a403229cf8dc8
 +}
 diff --git a/sdk/preflightreceipt/ancestor_flags_darwin.go b/sdk/preflightreceipt/ancestor_flags_darwin.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..a8a30165de41f71481d9b69e50a461106bb8b61f
+index 0000000..a8a3016
 --- /dev/null
 +++ b/sdk/preflightreceipt/ancestor_flags_darwin.go
 @@ -0,0 +1,11 @@
@@ -14192,7 +14664,7 @@ index 0000000000000000000000000000000000000000..a8a30165de41f71481d9b69e50a46110
 +const ancestorTraverseOpenFlags = darwinOSearch | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_CLOEXEC
 diff --git a/sdk/preflightreceipt/ancestor_flags_linux.go b/sdk/preflightreceipt/ancestor_flags_linux.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..25214d99f9b2b005bc20f3a24d558cb3014ac054
+index 0000000..25214d9
 --- /dev/null
 +++ b/sdk/preflightreceipt/ancestor_flags_linux.go
 @@ -0,0 +1,9 @@
@@ -14207,7 +14679,7 @@ index 0000000000000000000000000000000000000000..25214d99f9b2b005bc20f3a24d558cb3
 +const ancestorTraverseOpenFlags = unix.O_PATH | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_CLOEXEC
 diff --git a/sdk/preflightreceipt/ancestor_flags_other.go b/sdk/preflightreceipt/ancestor_flags_other.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..7c85974ab25562f7d3be8aa763d44731bcd5778e
+index 0000000..7c85974
 --- /dev/null
 +++ b/sdk/preflightreceipt/ancestor_flags_other.go
 @@ -0,0 +1,7 @@
@@ -14220,7 +14692,7 @@ index 0000000000000000000000000000000000000000..7c85974ab25562f7d3be8aa763d44731
 +const ancestorTraverseOpenFlags = unix.O_RDONLY | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_CLOEXEC
 diff --git a/sdk/preflightreceipt/fdops_darwin.go b/sdk/preflightreceipt/fdops_darwin.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..af81960d84cda36a0e9246d53f836d6ca4a99e07
+index 0000000..af81960
 --- /dev/null
 +++ b/sdk/preflightreceipt/fdops_darwin.go
 @@ -0,0 +1,159 @@
@@ -14385,7 +14857,7 @@ index 0000000000000000000000000000000000000000..af81960d84cda36a0e9246d53f836d6c
 +}
 diff --git a/sdk/preflightreceipt/fdops_linux.go b/sdk/preflightreceipt/fdops_linux.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..8a203083df73fa2a05e0004adc7dcd5ad2ec5abc
+index 0000000..8a20308
 --- /dev/null
 +++ b/sdk/preflightreceipt/fdops_linux.go
 @@ -0,0 +1,61 @@
@@ -14452,7 +14924,7 @@ index 0000000000000000000000000000000000000000..8a203083df73fa2a05e0004adc7dcd5a
 +}
 diff --git a/sdk/preflightreceipt/fdops_other.go b/sdk/preflightreceipt/fdops_other.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..1fa1fabb33714a1f11cecd0401cda985dcfdbcc7
+index 0000000..1fa1fab
 --- /dev/null
 +++ b/sdk/preflightreceipt/fdops_other.go
 @@ -0,0 +1,17 @@
@@ -14475,7 +14947,7 @@ index 0000000000000000000000000000000000000000..1fa1fabb33714a1f11cecd0401cda985
 +}
 diff --git a/sdk/preflightreceipt/http1_framing.go b/sdk/preflightreceipt/http1_framing.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..fe3799c195f558e0f338f55355a1353812d5bcb0
+index 0000000..fe3799c
 --- /dev/null
 +++ b/sdk/preflightreceipt/http1_framing.go
 @@ -0,0 +1,1235 @@
@@ -15715,10 +16187,10 @@ index 0000000000000000000000000000000000000000..fe3799c195f558e0f338f55355a13538
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..d09bd744015128fdd5ec7da6c9c8b3ec680d1526 100644
+index e69de29..08473d9 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,27515 @@
+@@ -0,0 +1,27585 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -16641,6 +17113,8 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..d09bd744015128fdd5ec7da6c9c8b3ec
 +
 +const maxRootBucketStates = 64
 +
++var maxPinnedStagingKeys = maxReviewLedgerEntries
++
 +var (
 +	bucketStatesMu sync.Mutex
 +	bucketStates   = make(map[bucketStateKey]*bucketReclaimState)
@@ -16687,6 +17161,11 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..d09bd744015128fdd5ec7da6c9c8b3ec
 +	return subtle.ConstantTimeCompare(entry.sha[:], digest[:]) == 1
 +}
 +
++// pinStagingKeyHash pins the SHA-256 fingerprint of a root's .staging-key for (cleanRoot, dev, ino).
++// When the table is at capacity (maxPinnedStagingKeys), it NEVER evicts any root that still has
++// in-memory review/binding/pending/sealing/staging state, an active cached root lock, or an active
++// staging-quota reference (Astra R250 P2 #3). If no idle stateless root can be evicted safely, or
++// if reviewMu cannot be acquired non-blockingly to verify idleness, it fails closed (returns false).
 +func pinStagingKeyHash(root string, dev, ino uint64, keyBytes []byte) bool {
 +	if len(keyBytes) != 32 {
 +		return false
@@ -16694,8 +17173,42 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..d09bd744015128fdd5ec7da6c9c8b3ec
 +	digest := sha256.Sum256(keyBytes)
 +	key := pinnedStagingKeyFor(root, dev, ino)
 +	nowNS := time.Now().UnixNano()
++
++	pinnedStagingKeyMu.Lock()
++	if entry, ok := pinnedStagingKeys[key]; ok {
++		if subtle.ConstantTimeCompare(entry.sha[:], digest[:]) != 1 {
++			pinnedStagingKeyMu.Unlock()
++			return false
++		}
++		entry.touched = nowNS
++		pinnedStagingKeys[key] = entry
++		pinnedStagingKeyMu.Unlock()
++		return true
++	}
++	if len(pinnedStagingKeys) < maxPinnedStagingKeys {
++		pinnedStagingKeys[key] = pinnedStagingKeyEntry{sha: digest, touched: nowNS}
++		pinnedStagingKeyMu.Unlock()
++		return true
++	}
++	pinnedStagingKeyMu.Unlock()
++
++	// Slow path: table is full. Verify idle/stateless eviction candidates atomically under the
++	// canonical lock order (reviewMu -> activeStagingMu -> rootLockMu -> stagingQuotaMuMapLock ->
++	// pinnedStagingKeyMu), using non-blocking reviewMu.TryLock so callers holding e.mu cannot
++	// invert reviewMu -> e.mu.
++	if !reviewMu.TryLock() {
++		return false
++	}
++	defer reviewMu.Unlock()
++	activeStagingMu.Lock()
++	defer activeStagingMu.Unlock()
++	rootLockMu.Lock()
++	defer rootLockMu.Unlock()
++	stagingQuotaMuMapLock.Lock()
++	defer stagingQuotaMuMapLock.Unlock()
 +	pinnedStagingKeyMu.Lock()
 +	defer pinnedStagingKeyMu.Unlock()
++
 +	if entry, ok := pinnedStagingKeys[key]; ok {
 +		if subtle.ConstantTimeCompare(entry.sha[:], digest[:]) != 1 {
 +			return false
@@ -16704,20 +17217,27 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..d09bd744015128fdd5ec7da6c9c8b3ec
 +		pinnedStagingKeys[key] = entry
 +		return true
 +	}
-+	if len(pinnedStagingKeys) >= maxRootBucketStates {
++	if len(pinnedStagingKeys) >= maxPinnedStagingKeys {
 +		var oldestKey pinnedStagingKeyID
 +		var oldestTS int64
-+		first := true
++		found := false
 +		for k, v := range pinnedStagingKeys {
-+			if first || v.touched < oldestTS {
++			if hasRootInMemoryStateLocked(k.root) || rootLocks[k.root] != nil {
++				continue
++			}
++			if q := stagingQuotaMuMap[k.root]; q != nil && q.refs > 0 {
++				continue
++			}
++			if !found || v.touched < oldestTS {
 +				oldestKey = k
 +				oldestTS = v.touched
-+				first = false
++				found = true
 +			}
 +		}
-+		if !first {
-+			delete(pinnedStagingKeys, oldestKey)
++		if !found {
++			return false
 +		}
++		delete(pinnedStagingKeys, oldestKey)
 +	}
 +	pinnedStagingKeys[key] = pinnedStagingKeyEntry{sha: digest, touched: nowNS}
 +	return true
@@ -20969,7 +21489,9 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..d09bd744015128fdd5ec7da6c9c8b3ec
 +		if !checkReqStr("file_id") || !checkReqStr("filename") {
 +			return false
 +		}
-+		if idx, okI := checkReqInt("index"); !okI || (maxRuneLen >= 0 && idx > maxRuneLen) {
++		// Sol/Astra R250 P2: file_citation.index is a file index (not bounded by output_text
++		// character length); require a non-negative integer only.
++		if _, okI := checkReqInt("index"); !okI {
 +			return false
 +		}
 +	case "container_file_citation":
@@ -20985,7 +21507,9 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..d09bd744015128fdd5ec7da6c9c8b3ec
 +		if !checkReqStr("file_id") {
 +			return false
 +		}
-+		if idx, okI := checkReqInt("index"); !okI || (maxRuneLen >= 0 && idx > maxRuneLen) {
++		// Sol/Astra R250 P2: file_path.index is the index in the file list (not a text offset);
++		// require a non-negative integer only.
++		if _, okI := checkReqInt("index"); !okI {
 +			return false
 +		}
 +	default:
@@ -21178,15 +21702,14 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..d09bd744015128fdd5ec7da6c9c8b3ec
 +	}
 +	switch actionType {
 +	case "search":
-+		hasValidQuery := false
++		// Astra R250 P2: In Responses ActionSearch, query, queries, and sources are all optional;
++		// validate each field when present and non-null, without requiring query/queries to appear.
 +		if rawQ, exists := actionFields["query"]; exists && hasResponseError(rawQ) {
 +			qStr, hasQ, okQ := exactOptionalStringPresent(actionFields, "query")
 +			if !okQ || !hasQ || strings.TrimSpace(qStr) == "" {
 +				return false
 +			}
-+			hasValidQuery = true
 +		}
-+		hasValidQueries := false
 +		if rawQs, exists := actionFields["queries"]; exists && hasResponseError(rawQs) {
 +			qCount := 0
 +			okQs := forEachJSONArrayElement(trimJSONSpace(rawQs), maxTrackedContentParts, func(elem json.RawMessage) bool {
@@ -21204,9 +21727,28 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..d09bd744015128fdd5ec7da6c9c8b3ec
 +			if !okQs || qCount == 0 {
 +				return false
 +			}
-+			hasValidQueries = true
 +		}
-+		return hasValidQuery || hasValidQueries
++		if rawSrcs, exists := actionFields["sources"]; exists && hasResponseError(rawSrcs) {
++			okSrcs := forEachJSONArrayElement(trimJSONSpace(rawSrcs), maxTrackedContentParts, func(elem json.RawMessage) bool {
++				srcFields, err := decodeExactJSONObject(elem, nil)
++				if err != nil {
++					return false
++				}
++				srcType, hasST, okST := exactOptionalStringPresent(srcFields, "type")
++				if !okST || !hasST || strings.TrimSpace(srcType) == "" || strings.TrimSpace(srcType) != srcType || len(srcType) > maxStrictIdentityBytes {
++					return false
++				}
++				if srcType == "url" {
++					u, hasU, okU := exactOptionalStringPresent(srcFields, "url")
++					return okU && hasU && isValidWebSearchHTTPURL(u)
++				}
++				return true
++			})
++			if !okSrcs {
++				return false
++			}
++		}
++		return true
 +	case "open_page":
 +		u, hasU, okU := exactOptionalNullableString(actionFields, "url")
 +		if !okU {
@@ -35180,7 +35722,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..d09bd744015128fdd5ec7da6c9c8b3ec
 +	// instead of silently regenerating or mixing keys.
 +	if hasStagingKey {
 +		if !pinStagingKeyHash(cleanRoot, expectDev, expectIno, stagingKeyBytes) {
-+			return fmt.Errorf("existing receipt root %q .staging-key fingerprint changed during startup validation; restore original .staging-key or restart against a clean root: %w", cleanRoot, ErrUnavailable)
++			return fmt.Errorf("existing receipt root %q .staging-key fingerprint could not be pinned or changed during startup validation; restore original .staging-key or restart against a clean root: %w", cleanRoot, ErrUnavailable)
 +		}
 +		qSt, relQ := acquireStagingQuotaState(cleanRoot)
 +		qSt.mu.Lock()
@@ -43235,10 +43777,10 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..d09bd744015128fdd5ec7da6c9c8b3ec
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..603b0c518edafa1b28e042c766968a1a64bfa6d1 100644
+index e69de29..046cc98 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35917 @@
+@@ -0,0 +1,35929 @@
 +package preflightreceipt
 +
 +import (
@@ -60773,9 +61315,11 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..603b0c518edafa1b28e042c766968a1a
 +		action string
 +	}{
 +		{"unknown_enum", `{"type":"bogus","query":"x"}`},
-+		{"search_missing_query", `{"type":"search"}`},
 +		{"search_blank_query", `{"type":"search","query":"   "}`},
++		{"search_non_string_query", `{"type":"search","query":123}`},
 +		{"search_empty_queries", `{"type":"search","queries":[]}`},
++		{"search_bad_source_url", `{"type":"search","sources":[{"type":"url","url":"javascript:alert(1)"}]}`},
++		{"search_non_array_sources", `{"type":"search","sources":"bad"}`},
 +		{"open_page_empty_url", `{"type":"open_page","url":""}`},
 +		{"open_page_non_string_url", `{"type":"open_page","url":123}`},
 +		{"open_page_non_http_url", `{"type":"open_page","url":"javascript:alert(1)"}`},
@@ -60804,6 +61348,10 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..603b0c518edafa1b28e042c766968a1a
 +	}{
 +		{"search_query", `{"type":"search","query":"chanlun"}`},
 +		{"search_queries", `{"type":"search","queries":["chanlun","beichi"]}`},
++		{"search_sources_only", `{"type":"search","sources":[{"type":"url","url":"https://platform.openai.com/docs"}]}`},
++		{"search_empty_sources", `{"type":"search","sources":[]}`},
++		{"search_null_query_and_queries", `{"type":"search","query":null,"queries":null,"sources":[{"type":"url","url":"https://platform.openai.com/docs"}]}`},
++		{"search_type_only", `{"type":"search"}`},
 +		{"open_page", `{"type":"open_page","url":"https://platform.openai.com/docs"}`},
 +		{"open_page_missing_url", `{"type":"open_page"}`},
 +		{"open_page_null_url", `{"type":"open_page","url":null}`},
@@ -67755,9 +68303,11 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..603b0c518edafa1b28e042c766968a1a
 +				}
 +			}
 +
-+			// 3b2. Astra R249 P2 #2: Citation annotation index/range bounds MUST be validated against
-+			//      the output_text character count (Unicode code points) when full text is available,
-+			//      even when annotation.added and response.completed carry the identical out-of-bounds span!
++			// 3b2. Astra R249 P2 #2 + Sol/Astra R250 P2: Text-range citation annotations
++			//      (url_citation, container_file_citation) MUST validate start_index..end_index
++			//      against output_text Unicode rune length when full text is available, while
++			//      file_citation.index and file_path.index are file-list indices (non-negative
++			//      integers NOT bounded by output_text length).
 +			for _, tcSpan := range []struct {
 +				suffix string
 +				text   string
@@ -67772,13 +68322,17 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..603b0c518edafa1b28e042c766968a1a
 +				// Non-BMP emoji "a中😀" (8 UTF-8 bytes, 3 runes): end_index=3 valid, end_index=4 rejected.
 +				{"e6", "a中😀", `{"type":"url_citation","url":"https://example.com","title":"T","start_index":0,"end_index":3}`, SealOK},
 +				{"e7", "a中😀", `{"type":"url_citation","url":"https://example.com","title":"T","start_index":0,"end_index":4}`, SealRejected},
-+				// container_file_citation, file_citation, file_path bounds on multi-byte "中文" (2 runes).
++				// container_file_citation text-range bounds on multi-byte "中文" (2 runes).
 +				{"e8", "中文", `{"type":"container_file_citation","container_id":"c1","file_id":"f1","filename":"a.txt","start_index":0,"end_index":2}`, SealOK},
 +				{"e9", "中文", `{"type":"container_file_citation","container_id":"c1","file_id":"f1","filename":"a.txt","start_index":0,"end_index":3}`, SealRejected},
-+				{"ea", "中文", `{"type":"file_citation","file_id":"f1","filename":"a.txt","index":2}`, SealOK},
-+				{"eb", "中文", `{"type":"file_citation","file_id":"f1","filename":"a.txt","index":3}`, SealRejected},
-+				{"ec", "中文", `{"type":"file_path","file_id":"f1","index":2}`, SealOK},
-+				{"ed", "中文", `{"type":"file_path","file_id":"f1","index":3}`, SealRejected},
++				// file_citation and file_path carry file-list indices: index=3 on 2-rune "通过" MUST seal,
++				// while negative index=-1 MUST still reject.
++				{"ea", "通过", `{"type":"file_citation","file_id":"f1","filename":"a.txt","index":2}`, SealOK},
++				{"eb", "通过", `{"type":"file_citation","file_id":"f1","filename":"a.txt","index":3}`, SealOK},
++				{"ec", "通过", `{"type":"file_path","file_id":"f1","index":2}`, SealOK},
++				{"ed", "通过", `{"type":"file_path","file_id":"f1","index":3}`, SealOK},
++				{"ee", "通过", `{"type":"file_citation","file_id":"f1","filename":"a.txt","index":-1}`, SealRejected},
++				{"ef", "通过", `{"type":"file_path","file_id":"f1","index":-1}`, SealRejected},
 +			} {
 +				stSpan, _ := runDone(
 +					t,
@@ -79158,7 +79712,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..603b0c518edafa1b28e042c766968a1a
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..f46c0f290fe876de5742717223256f0ecc952c46
+index 0000000..f46c0f2
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_disabled.go
 @@ -0,0 +1,11 @@
@@ -79175,7 +79729,7 @@ index 0000000000000000000000000000000000000000..f46c0f290fe876de5742717223256f0e
 +func notifyColdDiskOwnerProbe(string) {}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled.go b/sdk/preflightreceipt/seal_hook_enabled.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..dec4209d565bb6b795aa85e77206cd8f22bc6a91
+index 0000000..dec4209
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled.go
 @@ -0,0 +1,173 @@
@@ -79354,10 +79908,10 @@ index 0000000000000000000000000000000000000000..dec4209d565bb6b795aa85e77206cd8f
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..dce81eb9689f644bc16e1c6b48fe936c8f5e6705
+index 0000000..63ee4c3
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,5918 @@
+@@ -0,0 +1,6060 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -85275,4 +85829,146 @@ index 0000000000000000000000000000000000000000..dce81eb9689f644bc16e1c6b48fe936c
 +	if stRepOK, digRepOK := SealReviewWithDigestContext(ctxA, swapKeyRoot, swapLaunch1, swapSess1); stRepOK != SealOK || digRepOK != digSwapOK {
 +		t.Fatalf("repeat seal after re-restoring original .staging-key = (%v, %q), want (SealOK, %q)", stRepOK, digRepOK, digSwapOK)
 +	}
++
++	// 5z. Astra R250 P2 #3: pinnedStagingKeys MUST NEVER evict an active root (with in-memory
++	//     review/binding/staging state, cached root lock, or active staging quota ref) when other
++	//     idle roots are validated, and MUST fail closed (ErrUnavailable) when all slots are in use.
++	t.Run("r250-pinned-staging-key-preserves-active-roots-and-fails-closed-when-full", func(t *testing.T) {
++		origMax := maxPinnedStagingKeys
++		pinnedStagingKeyMu.Lock()
++		origPinned := pinnedStagingKeys
++		pinnedStagingKeys = make(map[pinnedStagingKeyID]pinnedStagingKeyEntry)
++		pinnedStagingKeyMu.Unlock()
++		maxPinnedStagingKeys = 4
++		t.Cleanup(func() {
++			pinnedStagingKeyMu.Lock()
++			pinnedStagingKeys = origPinned
++			pinnedStagingKeyMu.Unlock()
++			maxPinnedStagingKeys = origMax
++		})
++
++		// (a) Active root A has an unsealed launch in reviewLedger. Validating 65 OTHER idle roots
++		//     via ValidateConfiguredRoot MUST evict only idle entries and NEVER evict A's pinned hash.
++		activeRootA := filepath.Join(t.TempDir(), "r250-active-root-a")
++		if err := ensurePrivateRoot(activeRootA); err != nil {
++			t.Fatalf("ensurePrivateRoot(activeRootA): %v", err)
++		}
++		t.Cleanup(func() { ResetReviewStateForTest(activeRootA) })
++		actLaunchA := "review-e2720250-2222-4333-8444-555555550001"
++		actSessA := "11111111-2222-4333-8444-555555557501"
++		runCompleteReviewTurnOwnedForTest(t, ctxA, activeRootA, actLaunchA, actSessA, "resp_r250_pin_a")
++
++		idleBase := t.TempDir()
++		for i := 0; i < 65; i++ {
++			ir := filepath.Join(idleBase, fmt.Sprintf("idle-%02d", i))
++			if err := os.MkdirAll(ir, 0o700); err != nil {
++				t.Fatal(err)
++			}
++			idleKeyRaw, _ := json.Marshal(stagingKeyFile{
++				Schema: stagingKeySchema,
++				Key:    fmt.Sprintf("%064x", i+1),
++			})
++			if err := os.WriteFile(filepath.Join(ir, ".staging-key"), idleKeyRaw, 0o600); err != nil {
++				t.Fatal(err)
++			}
++			if err := ValidateConfiguredRoot(ir); err != nil {
++				t.Fatalf("ValidateConfiguredRoot(idle %d) failed: %v", i, err)
++			}
++		}
++
++		// Overwrite activeRootA's .staging-key in-place -> MUST STILL be caught (503, NOT re-pinned!).
++		actKeyPathA := filepath.Join(activeRootA, ".staging-key")
++		origKeyA, err := os.ReadFile(actKeyPathA)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if kf, kerr := os.OpenFile(actKeyPathA, os.O_WRONLY|os.O_TRUNC, 0o600); kerr != nil {
++			t.Fatal(kerr)
++		} else {
++			_, werr := kf.Write(otherSwapKeyRaw)
++			cerr := kf.Close()
++			if werr != nil || cerr != nil {
++				t.Fatalf("overwrite activeRootA .staging-key: werr=%v cerr=%v", werr, cerr)
++			}
++		}
++		if stA, digA := SealReviewWithDigestContext(ctxA, activeRootA, actLaunchA, actSessA); stA != SealUnavailable || digA != "" {
++			t.Fatalf("seal activeRootA after 65 idle validations + key swap = (%v, %q), want (SealUnavailable, \"\")", stA, digA)
++		}
++		// Restore original key -> activeRootA seals cleanly.
++		if err := os.WriteFile(actKeyPathA, origKeyA, 0o600); err != nil {
++			t.Fatal(err)
++		}
++		if stAOK, digAOK := SealReviewWithDigestContext(ctxA, activeRootA, actLaunchA, actSessA); stAOK != SealOK || !isSHA256Hex(digAOK) {
++			t.Fatalf("seal activeRootA after key restore = (%v, %q), want (SealOK, sha256)", stAOK, digAOK)
++		}
++
++		// (b) Fill all 4 slots with 4 active roots (activeRootA + 3 more active roots).
++		activeRoots := []string{activeRootA}
++		for i := 2; i <= 4; i++ {
++			ar := filepath.Join(t.TempDir(), fmt.Sprintf("r250-active-root-%d", i))
++			if err := ensurePrivateRoot(ar); err != nil {
++				t.Fatalf("ensurePrivateRoot(active %d): %v", i, err)
++			}
++			arCopy := ar
++			t.Cleanup(func() { ResetReviewStateForTest(arCopy) })
++			l := fmt.Sprintf("review-e2720250-2222-4333-8444-55555555000%d", i)
++			s := fmt.Sprintf("11111111-2222-4333-8444-55555555750%d", i)
++			runCompleteReviewTurnOwnedForTest(t, ctxA, ar, l, s, fmt.Sprintf("resp_r250_pin_%d", i))
++			activeRoots = append(activeRoots, ar)
++		}
++
++		// A 5th root MUST be rejected fail-closed (ErrUnavailable) when all 4 pinned slots are active.
++		fifthRoot := filepath.Join(t.TempDir(), "r250-fifth-root-rejected")
++		if err := os.MkdirAll(fifthRoot, 0o700); err != nil {
++			t.Fatal(err)
++		}
++		fifthKeyRaw, _ := json.Marshal(stagingKeyFile{Schema: stagingKeySchema, Key: strings.Repeat("55", 32)})
++		if err := os.WriteFile(filepath.Join(fifthRoot, ".staging-key"), fifthKeyRaw, 0o600); err != nil {
++			t.Fatal(err)
++		}
++		if err := ValidateConfiguredRoot(fifthRoot); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("ValidateConfiguredRoot(fifthRoot) with all 4 slots active = %v, want ErrUnavailable", err)
++		}
++		if res5, err5 := ReserveReviewContext(ctxA, fifthRoot, "review-e2720250-2222-4333-8444-555555550005", 0); res5 != nil || !errors.Is(err5, ErrUnavailable) {
++			if res5 != nil {
++				res5.Release()
++			}
++			t.Fatalf("ReserveReviewContext(fifthRoot) with all 4 slots active = (%v, %v), want (nil, ErrUnavailable)", res5, err5)
++		}
++
++		// Confirm none of the 4 active roots were evicted (activeRootA still catches a post-seal key swap).
++		if err := os.WriteFile(actKeyPathA, otherSwapKeyRaw, 0o600); err != nil {
++			t.Fatal(err)
++		}
++		if stStill, _ := SealReviewWithDigestContext(ctxA, activeRootA, actLaunchA, actSessA); stStill != SealUnavailable {
++			t.Fatalf("activeRootA repeat seal after rejected 5th root + key swap = %v, want SealUnavailable", stStill)
++		}
++		if err := os.WriteFile(actKeyPathA, origKeyA, 0o600); err != nil {
++			t.Fatal(err)
++		}
++
++		// (c) Clear activeRoot4's in-memory review/lock state (leaving its pinnedStagingKeys slot
++		//     present as an idle root) -> fifthRoot can now safely evict that idle slot and succeed.
++		idleRoot4 := activeRoots[3]
++		prefix4 := filepath.Clean(idleRoot4) + "\x00"
++		reviewMu.Lock()
++		for k := range reviewLedger {
++			if strings.HasPrefix(k, prefix4) {
++				delete(reviewLedger, k)
++			}
++		}
++		for k, b := range sealedBindings {
++			if strings.HasPrefix(k, prefix4) {
++				if b.dirFD != nil {
++					closeBudgetedPinnedDirFD(b.dirFD)
++				}
++				delete(sealedBindings, k)
++			}
++		}
++		reviewMu.Unlock()
++		retireCachedRootLock(idleRoot4)
++		if err := ValidateConfiguredRoot(fifthRoot); err != nil {
++			t.Fatalf("ValidateConfiguredRoot(fifthRoot) after idling root 4 = %v, want nil", err)
++		}
++	})
 +}
