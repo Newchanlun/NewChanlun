@@ -460,7 +460,7 @@ def write_bounded_fd(fd, data, *, idle_timeout=None, deadline=None, private_nonb
 
 
 def forward_stderr(data, deadline=None):
-    """按原始文件描述符有界转发 Git 诊断，不改共享 fd 阻塞标志；全进程累计转发等待受总预算约束，耗尽后丢弃剩余诊断以免持续背压耗尽 Git 期限；记录已写出末尾是否缺换行，避免后续结构化 FAULT 粘连残行。"""
+    """按原始文件描述符有界转发 Git 诊断，不改共享 fd 阻塞标志；全进程累计转发耗时受总预算约束（含慢速间歇读出导致的成功写等待），耗尽后丢弃剩余诊断以免持续背压耗尽 Git 期限；记录已写出末尾是否缺换行，避免后续结构化 FAULT 粘连残行。"""
     global STDERR_NEEDS_LF, STDERR_FORWARD_WAIT_SPENT, STDERR_FORWARD_MUTED
     if not data or ERR_FD is None or STDERR_FORWARD_MUTED:
         return
@@ -472,15 +472,15 @@ def forward_stderr(data, deadline=None):
     cap = t0 + min(STDERR_FORWARD_TIMEOUT_SEC, rem_budget)
     limit = cap if deadline is None else min(deadline, cap)
     written, err = _write_bounded(ERR_FD, data, deadline=limit)
+    elapsed = max(0.0, time.monotonic() - t0)
     if written > 0:
         STDERR_NEEDS_LF = data[written - 1:written] != b"\n"
-    if err is not None:
-        if err.errno in (errno.EPIPE, errno.EBADF):
+    if err is not None and err.errno in (errno.EPIPE, errno.EBADF):
+        STDERR_FORWARD_MUTED = True
+    else:
+        STDERR_FORWARD_WAIT_SPENT += max(elapsed, 0.005) if err is not None else elapsed
+        if STDERR_FORWARD_WAIT_SPENT >= STDERR_FORWARD_TOTAL_BUDGET_SEC:
             STDERR_FORWARD_MUTED = True
-        else:
-            STDERR_FORWARD_WAIT_SPENT += max(time.monotonic() - t0, 0.005)
-            if STDERR_FORWARD_WAIT_SPENT >= STDERR_FORWARD_TOTAL_BUDGET_SEC:
-                STDERR_FORWARD_MUTED = True
 
 
 def kill_process_group(proc):
