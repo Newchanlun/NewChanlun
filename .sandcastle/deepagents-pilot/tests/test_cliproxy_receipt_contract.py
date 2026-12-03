@@ -1357,3 +1357,45 @@ def test_r236_receipt_reader_rejects_extended_acl_and_unverifiable_platform(tmp_
             expected_response_id_sha256=resp_sha,
             expected_output_sha256=out_sha,
         ) is not None
+    elif sys.platform.startswith("linux"):
+        import struct
+        acl_dir = struct.pack(
+            "<I" + "HHI" * 5, 2,
+            0x01, 7, 0xFFFFFFFF,
+            0x02, 4, 65534,
+            0x04, 0, 0xFFFFFFFF,
+            0x10, 0, 0xFFFFFFFF,
+            0x20, 0, 0xFFFFFFFF,
+        )
+        acl_file = struct.pack(
+            "<I" + "HHI" * 5, 2,
+            0x01, 6, 0xFFFFFFFF,
+            0x02, 4, 65534,
+            0x04, 0, 0xFFFFFFFF,
+            0x10, 0, 0xFFFFFFFF,
+            0x20, 0, 0xFFFFFFFF,
+        )
+        for target, blob in ((pf_path, acl_file), (pf_dir, acl_dir), (root, acl_dir)):
+            os.setxattr(target, "system.posix_acl_access", blob)
+            try:
+                assert log_mod.route_from_receipt(root, pf_session, since, 0) is None
+            finally:
+                os.removexattr(target, "system.posix_acl_access")
+            assert log_mod.route_from_receipt(root, pf_session, since, 0) == [("codex:gpt-6.2-sol", "chatgpt.com")]
+
+        os.setxattr(rev_path, "system.posix_acl_access", acl_file)
+        try:
+            assert log_mod.review_from_receipt(
+                root, rev_launch, rev_session, since, 0,
+                expected_receipt_sha256=rev_sha,
+                expected_response_id_sha256=resp_sha,
+                expected_output_sha256=out_sha,
+            ) is None
+        finally:
+            os.removexattr(rev_path, "system.posix_acl_access")
+        assert log_mod.review_from_receipt(
+            root, rev_launch, rev_session, since, 0,
+            expected_receipt_sha256=rev_sha,
+            expected_response_id_sha256=resp_sha,
+            expected_output_sha256=out_sha,
+        ) is not None

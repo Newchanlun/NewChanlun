@@ -13462,6 +13462,121 @@ index 8a29e48..1d47e33 100644
 +		t.Fatalf("unsupported ftp:// proxy transport did not fail closed: resp=%v err=%v", resp, errRT)
 +	}
 +}
+diff --git a/sdk/preflightreceipt/acl_test_darwin.go b/sdk/preflightreceipt/acl_test_darwin.go
+new file mode 100644
+index 0000000..0d477c6
+--- /dev/null
++++ b/sdk/preflightreceipt/acl_test_darwin.go
+@@ -0,0 +1,33 @@
++//go:build preflight_test_roots && darwin
++
++package preflightreceipt
++
++import (
++	"os/exec"
++	"testing"
++)
++
++func setTestAccessACL(t *testing.T, path string, _ bool) {
++	t.Helper()
++	if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read", path).CombinedOutput(); err != nil {
++		t.Fatalf("chmod +a on %s: %v (%s)", path, err, string(out))
++	}
++}
++
++func setTestInheritableParentACL(t *testing.T, dir string) {
++	t.Helper()
++	if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read,file_inherit,directory_inherit", dir).CombinedOutput(); err != nil {
++		t.Fatalf("chmod +a inheritable on %s: %v (%s)", dir, err, string(out))
++	}
++}
++
++func clearTestACL(t *testing.T, path string) {
++	t.Helper()
++	if out, err := exec.Command("/bin/chmod", "-N", path).CombinedOutput(); err != nil {
++		t.Fatalf("chmod -N on %s: %v (%s)", path, err, string(out))
++	}
++}
++
++func clearTestACLBestEffort(path string) {
++	_ = exec.Command("/bin/chmod", "-N", path).Run()
++}
+diff --git a/sdk/preflightreceipt/acl_test_linux.go b/sdk/preflightreceipt/acl_test_linux.go
+new file mode 100644
+index 0000000..55a5191
+--- /dev/null
++++ b/sdk/preflightreceipt/acl_test_linux.go
+@@ -0,0 +1,70 @@
++//go:build preflight_test_roots && linux
++
++package preflightreceipt
++
++import (
++	"encoding/binary"
++	"errors"
++	"testing"
++
++	"golang.org/x/sys/unix"
++)
++
++func buildLinuxPOSIXACLBlob(ownerPerm uint16) []byte {
++	// Linux POSIX_ACL_XATTR_VERSION = 2; 5 entries with ACL_MASK=0 keeps POSIX group mode bits 0
++	// (0700/0600 unchanged) while attaching a real extended ACL_USER entry for uid 65534 (nobody).
++	type entry struct {
++		tag  uint16
++		perm uint16
++		id   uint32
++	}
++	entries := []entry{
++		{tag: 0x01, perm: ownerPerm, id: 0xffffffff}, // ACL_USER_OBJ
++		{tag: 0x02, perm: 4, id: 65534},              // ACL_USER (nobody r--)
++		{tag: 0x04, perm: 0, id: 0xffffffff},         // ACL_GROUP_OBJ
++		{tag: 0x10, perm: 0, id: 0xffffffff},         // ACL_MASK (keeps mode 0700/0600)
++		{tag: 0x20, perm: 0, id: 0xffffffff},         // ACL_OTHER
++	}
++	buf := make([]byte, 4+len(entries)*8)
++	binary.LittleEndian.PutUint32(buf[0:4], 2)
++	for i, e := range entries {
++		off := 4 + i*8
++		binary.LittleEndian.PutUint16(buf[off:off+2], e.tag)
++		binary.LittleEndian.PutUint16(buf[off+2:off+4], e.perm)
++		binary.LittleEndian.PutUint32(buf[off+4:off+8], e.id)
++	}
++	return buf
++}
++
++func setTestAccessACL(t *testing.T, path string, isDir bool) {
++	t.Helper()
++	perm := uint16(6)
++	if isDir {
++		perm = 7
++	}
++	if err := unix.Setxattr(path, "system.posix_acl_access", buildLinuxPOSIXACLBlob(perm), 0); err != nil {
++		t.Fatalf("setxattr(system.posix_acl_access) on %s: %v", path, err)
++	}
++}
++
++func setTestInheritableParentACL(t *testing.T, dir string) {
++	t.Helper()
++	if err := unix.Setxattr(dir, "system.posix_acl_default", buildLinuxPOSIXACLBlob(7), 0); err != nil {
++		t.Fatalf("setxattr(system.posix_acl_default) on %s: %v", dir, err)
++	}
++}
++
++func clearTestACL(t *testing.T, path string) {
++	t.Helper()
++	for _, attr := range []string{"system.posix_acl_default", "system.posix_acl_access"} {
++		if err := unix.Removexattr(path, attr); err != nil && !errors.Is(err, unix.ENODATA) {
++			t.Fatalf("removexattr(%s) on %s: %v", attr, path, err)
++		}
++	}
++}
++
++func clearTestACLBestEffort(path string) {
++	for _, attr := range []string{"system.posix_acl_default", "system.posix_acl_access"} {
++		_ = unix.Removexattr(path, attr)
++	}
++}
 diff --git a/sdk/preflightreceipt/ancestor_flags_darwin.go b/sdk/preflightreceipt/ancestor_flags_darwin.go
 new file mode 100644
 index 0000000..a8a3016
@@ -15004,10 +15119,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..ff4e70e 100644
+index e69de29..ed6f909 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,25838 @@
+@@ -0,0 +1,25852 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -40232,6 +40347,20 @@ index e69de29..ff4e70e 100644
 +				closeBudgetedPinnedDirFD(e.boundDirFD)
 +				e.boundDirFD = nil
 +				return false, ErrUnavailable
++			}
++			// Sol R237 P1: Re-open and verify both committed files (receipt.json + seal.sha256)
++			// through the pinned launchRoot (ownership, 0600 mode, no extended ACL, exact sealed
++			// digest) BEFORE returning SealOK + receipt_sha256. On any post-rename mismatch,
++			// missing file, mode/ACL drift, or transient read error, return (true, ErrUnavailable)
++			// so SealReviewWithDigest never returns 200 sealed with a digest while preserving the
++			// irreversible committed seal boundary (repeat seals re-verify disk state).
++			recRaw, _, _, _, okRec, transRec := readPrivateRegularFileInSubdirWithLstatStatus(launchRoot, "receipt.json", maxReviewReceiptBytes, false, nil)
++			if transRec || !okRec || sha256Hex(string(recRaw)) != sealedDigest {
++				return true, ErrUnavailable
++			}
++			diskSealSHA, _, _, _, okSeal, transSeal := readVerifiedSealDigestWithIdentityFromRootStatus(launchRoot)
++			if transSeal || !okSeal || diskSealSHA != sealedDigest {
++				return true, ErrUnavailable
 +			}
 +		}
 +	} else {
@@ -76774,10 +76903,10 @@ index 0000000..6caaddd
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..f0d00b6
+index 0000000..ec706c6
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,4164 @@
+@@ -0,0 +1,4192 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -80720,58 +80849,32 @@ index 0000000..f0d00b6
 +		}
 +	})
 +
-+	// 2. Astra R235 P1 #1: Open-FD extended ACL verification rejects ACL-exposed 0700/0600 paths
-+	//    on macOS (fgetattrlist ATTR_CMN_EXTENDED_SECURITY) and verifies clean FDs on Linux.
++	// 2. Astra R235 P1 #1 + Sol R237 P2: Open-FD extended ACL verification rejects ACL-exposed
++	//    0700/0600 paths on BOTH macOS (fgetattrlist) and Linux (POSIX ACL fgetxattr).
 +	t.Run("extended-acl-rejected-on-root-launch-and-receipt", func(t *testing.T) {
 +		if ok, err := fdHasNoExtendedACL(-1); ok || err == nil {
 +			t.Fatalf("fdHasNoExtendedACL(-1) = (%v, %v), want (false, err)", ok, err)
 +		}
-+		if runtime.GOOS != "darwin" {
-+			// On Linux (e.g. Docker CI), verify normal 0700 dir and 0600 file pass fdHasNoExtendedACL.
-+			td := t.TempDir()
-+			if err := os.Chmod(td, 0700); err != nil {
-+				t.Fatal(err)
-+			}
-+			fp := filepath.Join(td, "clean.json")
-+			if err := os.WriteFile(fp, []byte("{}"), 0600); err != nil {
-+				t.Fatal(err)
-+			}
-+			for _, p := range []string{td, fp} {
-+				f, err := os.Open(p)
-+				if err != nil {
-+					t.Fatal(err)
-+				}
-+				ok, aclErr := fdHasNoExtendedACL(int(f.Fd()))
-+				_ = f.Close()
-+				if !ok || aclErr != nil {
-+					t.Fatalf("clean Linux path %s fdHasNoExtendedACL = (%v, %v), want (true, nil)", p, ok, aclErr)
-+				}
-+			}
-+			return
-+		}
 +
-+		// Real macOS APFS extended ACL tests via /bin/chmod +a / -N.
 +		// 2a. Existing 0700 root with extended ACL -> ValidateConfiguredRoot & ReserveReview reject.
 +		rootA := filepath.Join(t.TempDir(), "r270-acl-root")
 +		defer retireCachedRootLock(rootA)
 +		if err := os.Mkdir(rootA, 0700); err != nil {
 +			t.Fatal(err)
 +		}
-+		if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read", rootA).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod +a on root failed: %v (%s)", err, string(out))
-+		}
++		setTestAccessACL(t, rootA, true)
 +		if err := ValidateConfiguredRoot(rootA); err == nil {
-+			t.Fatalf("ValidateConfiguredRoot accepted 0700 root with macOS extended ACL")
++			clearTestACLBestEffort(rootA)
++			t.Fatalf("ValidateConfiguredRoot accepted 0700 root with extended ACL")
 +		}
 +		if res, err := ReserveReview(rootA, "review-e2700201-2222-4333-8444-555555550001"); err == nil {
 +			res.Release()
-+			t.Fatalf("ReserveReview accepted 0700 root with macOS extended ACL")
++			clearTestACLBestEffort(rootA)
++			t.Fatalf("ReserveReview accepted 0700 root with extended ACL")
 +		}
-+		if out, err := exec.Command("/bin/chmod", "-N", rootA).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod -N on root failed: %v (%s)", err, string(out))
-+		}
++		clearTestACL(t, rootA)
 +		if err := ValidateConfiguredRoot(rootA); err != nil {
-+			t.Fatalf("ValidateConfiguredRoot rejected clean root after chmod -N: %v", err)
++			t.Fatalf("ValidateConfiguredRoot rejected clean root after clearing ACL: %v", err)
 +		}
 +
 +		// 2b. Extended ACL added to a 0600 receipt.json inside a valid 0700 launch dir -> Seal rejects.
@@ -80781,62 +80884,47 @@ index 0000000..f0d00b6
 +		sessB := "11111111-2222-4333-8444-555555557002"
 +		runCompleteReviewTurnForTest(t, rootB, launchB, sessB, "resp_r270_acl")
 +		recB := filepath.Join(rootB, launchB, "receipt.json")
-+		if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read", recB).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod +a on receipt.json failed: %v (%s)", err, string(out))
-+		}
++		setTestAccessACL(t, recB, false)
 +		if st, dig := SealReviewWithDigest(rootB, launchB, sessB); st == SealOK || dig != "" {
-+			t.Fatalf("SealReviewWithDigest sealed receipt.json with macOS extended ACL: (%v, %q)", st, dig)
++			clearTestACLBestEffort(recB)
++			t.Fatalf("SealReviewWithDigest sealed receipt.json with extended ACL: (%v, %q)", st, dig)
 +		}
 +
-+		// 2c. Parent dir with inheritable ACL -> ReserveReview refuses to publish ACL-inherited root.
++		// 2c. Parent dir with inheritable ACL -> ValidateConfiguredRoot AND ReserveReview reject.
 +		inhParent := filepath.Join(t.TempDir(), "r270-inh-parent")
 +		if err := os.Mkdir(inhParent, 0700); err != nil {
 +			t.Fatal(err)
 +		}
-+		if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read,file_inherit,directory_inherit", inhParent).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod +a inheritable on parent failed: %v (%s)", err, string(out))
-+		}
-+		defer func() { _ = exec.Command("/bin/chmod", "-N", inhParent).Run() }()
++		setTestInheritableParentACL(t, inhParent)
++		defer clearTestACLBestEffort(inhParent)
 +		rootC := filepath.Join(inhParent, "inherited-root")
 +		defer retireCachedRootLock(rootC)
++		if err := ValidateConfiguredRoot(rootC); err == nil {
++			t.Fatalf("ValidateConfiguredRoot accepted nonexistent root under parent with inheritable ACL")
++		}
 +		if res, err := ReserveReview(rootC, "review-e2700203-2222-4333-8444-555555550003"); err == nil {
 +			res.Release()
-+			t.Fatalf("ReserveReview published root inheriting macOS extended ACL from parent")
++			t.Fatalf("ReserveReview published root inheriting extended ACL from parent")
 +		}
 +	})
 +}
 +
 +func TestR271CachedRootACLRevalidationStartupInitSlotAndParentInheritableACL(t *testing.T) {
-+	// 1. Astra R236 P1 #1: Cached root reuse (verifyRootStillBoundStatus) and final seal confirmation
-+	//    (syncSealAncestorsForSubRootWithBudget) MUST re-check extended ACLs on the pinned root and
-+	//    launch descriptors so adding an ACL after first seal NEVER yields repeat SealOK while
-+	//    keeping the single-writer flock held until the ACL is removed.
++	// 1. Astra R236 P1 #1 + Sol R237 P2: Cached root reuse (verifyRootStillBoundStatus) and final seal
++	//    confirmation (syncSealAncestorsForSubRootWithBudget) MUST re-check extended ACLs on the pinned
++	//    root and launch descriptors on BOTH Linux and macOS so adding an ACL after first seal NEVER
++	//    yields repeat SealOK while keeping the single-writer flock held until the ACL is removed.
 +	// 2. Sol R236 P2 + Astra R236 P2 #3: Startup ValidateConfiguredRoot when root does not yet exist
-+	//    MUST reject (a) a parent dir carrying an inheritable extended ACL (matching runtime refusal)
-+	//    and (b) a pre-existing empty init-slot dir carrying an extended ACL.
++	//    MUST reject (a) a parent dir carrying an inheritable ACL and (b) a pre-existing empty
++	//    init-slot dir carrying an extended ACL.
 +	t.Run("startup-and-cached-root-acl-revalidation", func(t *testing.T) {
-+		if runtime.GOOS != "darwin" {
-+			// On Linux (e.g. Docker CI), verify clean parent passes parentHasNoInheritableACL and
-+			// invalid negative FD fails closed.
-+			td := t.TempDir()
-+			f, err := os.Open(td)
-+			if err != nil {
-+				t.Fatal(err)
-+			}
-+			ok, pErr := parentHasNoInheritableACL(int(f.Fd()))
-+			_ = f.Close()
-+			if !ok || pErr != nil {
-+				t.Fatalf("clean Linux parent parentHasNoInheritableACL = (%v, %v), want (true, nil)", ok, pErr)
-+			}
-+			if okBad, errBad := parentHasNoInheritableACL(-1); okBad || errBad == nil {
-+				t.Fatalf("parentHasNoInheritableACL(-1) = (%v, %v), want (false, err)", okBad, errBad)
-+			}
-+			return
++		if okBad, errBad := parentHasNoInheritableACL(-1); okBad || errBad == nil {
++			t.Fatalf("parentHasNoInheritableACL(-1) = (%v, %v), want (false, err)", okBad, errBad)
 +		}
 +
 +		// 1. Cached root reuse + post-seal repeat SealReviewWithDigest MUST fail closed when an
 +		//    extended ACL is added to the root OR launch dir after first seal, while retaining the
-+		//    single-writer flock, and recover cleanly once chmod -N removes the ACL.
++		//    single-writer flock, and recover cleanly once the ACL is cleared.
 +		root := filepath.Join(t.TempDir(), "r271-cached-root-acl")
 +		defer retireCachedRootLock(root)
 +		launch := "review-e2710101-2222-4333-8444-555555550001"
@@ -80849,11 +80937,9 @@ index 0000000..f0d00b6
 +
 +		// Add extended ACL to cached root (mode stays 0700!): repeat seal MUST return SealUnavailable
 +		// without digest AND cached rootLock MUST stay held (not retired/unlocked).
-+		if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read", root).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod +a on cached root: %v (%s)", err, string(out))
-+		}
++		setTestAccessACL(t, root, true)
 +		if stACL, digACL := SealReviewWithDigest(root, launch, sess); stACL != SealUnavailable || digACL != "" {
-+			_ = exec.Command("/bin/chmod", "-N", root).Run()
++			clearTestACLBestEffort(root)
 +			t.Fatalf("repeat SealReviewWithDigest with ACL on cached root = (%v, %q), want (SealUnavailable, \"\")", stACL, digACL)
 +		}
 +		cleanRoot, _ := cleanPrivateRoot(root)
@@ -80861,62 +80947,63 @@ index 0000000..f0d00b6
 +		stillHeld := rootLocks[cleanRoot] != nil
 +		rootLockMu.Unlock()
 +		if !stillHeld {
-+			_ = exec.Command("/bin/chmod", "-N", root).Run()
++			clearTestACLBestEffort(root)
 +			t.Fatalf("cached root writer flock was unexpectedly retired on transient ACL failure")
 +		}
-+		if out, err := exec.Command("/bin/chmod", "-N", root).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod -N on cached root: %v (%s)", err, string(out))
-+		}
++		clearTestACL(t, root)
 +		if stRec, digRec := SealReviewWithDigest(root, launch, sess); stRec != SealOK || digRec != dig1 {
 +			t.Fatalf("repeat SealReviewWithDigest after clearing root ACL = (%v, %q), want (SealOK, %q)", stRec, digRec, dig1)
 +		}
 +
 +		// Also verify adding extended ACL to the launch dir itself rejects repeat seal and recovers.
 +		launchDir := filepath.Join(root, launch)
-+		if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read", launchDir).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod +a on launch dir: %v (%s)", err, string(out))
-+		}
++		setTestAccessACL(t, launchDir, true)
 +		if stL, digL := SealReviewWithDigest(root, launch, sess); stL == SealOK || digL != "" {
-+			_ = exec.Command("/bin/chmod", "-N", launchDir).Run()
++			clearTestACLBestEffort(launchDir)
 +			t.Fatalf("repeat SealReviewWithDigest with ACL on launch dir = (%v, %q), want non-SealOK", stL, digL)
 +		}
-+		if out, err := exec.Command("/bin/chmod", "-N", launchDir).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod -N on launch dir: %v (%s)", err, string(out))
-+		}
++		clearTestACL(t, launchDir)
 +		if stRec2, digRec2 := SealReviewWithDigest(root, launch, sess); stRec2 != SealOK || digRec2 != dig1 {
 +			t.Fatalf("repeat SealReviewWithDigest after clearing launch ACL = (%v, %q), want (SealOK, %q)", stRec2, digRec2, dig1)
 +		}
 +
-+		// 2a. Startup ValidateConfiguredRoot MUST reject nonexistent root whose parent has an inheritable ACL,
-+		//     while still accepting a parent with a non-inheritable ACL (does not propagate to new root).
++		// 2a. Startup ValidateConfiguredRoot MUST reject nonexistent root whose parent has an inheritable ACL.
 +		inhParent := filepath.Join(t.TempDir(), "r271-inh-parent")
 +		if err := os.Mkdir(inhParent, 0700); err != nil {
 +			t.Fatal(err)
 +		}
-+		if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read,directory_inherit", inhParent).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod +a dir_inherit on parent: %v (%s)", err, string(out))
-+		}
-+		defer func() { _ = exec.Command("/bin/chmod", "-N", inhParent).Run() }()
++		setTestInheritableParentACL(t, inhParent)
++		defer clearTestACLBestEffort(inhParent)
 +		if err := ValidateConfiguredRoot(filepath.Join(inhParent, "new-root")); err == nil {
-+			t.Fatalf("ValidateConfiguredRoot accepted nonexistent root under parent with directory_inherit ACL")
++			t.Fatalf("ValidateConfiguredRoot accepted nonexistent root under parent with inheritable ACL")
 +		}
-+		if out, err := exec.Command("/bin/chmod", "-N", inhParent).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod -N on inhParent: %v (%s)", err, string(out))
-+		}
-+		if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read,file_inherit", inhParent).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod +a file_inherit on parent: %v (%s)", err, string(out))
-+		}
-+		if err := ValidateConfiguredRoot(filepath.Join(inhParent, "new-root")); err == nil {
-+			t.Fatalf("ValidateConfiguredRoot accepted nonexistent root under parent with file_inherit ACL")
-+		}
-+		if out, err := exec.Command("/bin/chmod", "-N", inhParent).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod -N on inhParent: %v (%s)", err, string(out))
-+		}
-+		if out, err := exec.Command("/bin/chmod", "+a", "everyone allow list", inhParent).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod +a non-inheritable on parent: %v (%s)", err, string(out))
-+		}
++		clearTestACL(t, inhParent)
 +		if err := ValidateConfiguredRoot(filepath.Join(inhParent, "new-root")); err != nil {
-+			t.Fatalf("ValidateConfiguredRoot rejected parent with non-inheritable ACL: %v", err)
++			t.Fatalf("ValidateConfiguredRoot rejected clean parent after clearing inheritable ACL: %v", err)
++		}
++		if runtime.GOOS == "darwin" {
++			// On macOS, additionally distinguish directory_inherit, file_inherit, and non-inheritable parent ACLs.
++			if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read,directory_inherit", inhParent).CombinedOutput(); err != nil {
++				t.Fatalf("chmod +a dir_inherit on parent: %v (%s)", err, string(out))
++			}
++			if err := ValidateConfiguredRoot(filepath.Join(inhParent, "new-root")); err == nil {
++				t.Fatalf("ValidateConfiguredRoot accepted nonexistent root under parent with directory_inherit ACL")
++			}
++			clearTestACL(t, inhParent)
++			if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read,file_inherit", inhParent).CombinedOutput(); err != nil {
++				t.Fatalf("chmod +a file_inherit on parent: %v (%s)", err, string(out))
++			}
++			if err := ValidateConfiguredRoot(filepath.Join(inhParent, "new-root")); err == nil {
++				t.Fatalf("ValidateConfiguredRoot accepted nonexistent root under parent with file_inherit ACL")
++			}
++			clearTestACL(t, inhParent)
++			if out, err := exec.Command("/bin/chmod", "+a", "everyone allow list", inhParent).CombinedOutput(); err != nil {
++				t.Fatalf("chmod +a non-inheritable on parent: %v (%s)", err, string(out))
++			}
++			if err := ValidateConfiguredRoot(filepath.Join(inhParent, "new-root")); err != nil {
++				t.Fatalf("ValidateConfiguredRoot rejected parent with non-inheritable ACL: %v", err)
++			}
++			clearTestACL(t, inhParent)
 +		}
 +
 +		// 2b. Startup ValidateConfiguredRoot MUST reject a pre-existing empty init-slot dir carrying an ACL.
@@ -80928,17 +81015,87 @@ index 0000000..f0d00b6
 +		if err := os.Mkdir(slotDir, 0700); err != nil {
 +			t.Fatal(err)
 +		}
-+		if out, err := exec.Command("/bin/chmod", "+a", "everyone allow read", slotDir).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod +a on init slot: %v (%s)", err, string(out))
-+		}
++		setTestAccessACL(t, slotDir, true)
 +		if err := ValidateConfiguredRoot(filepath.Join(slotParent, "pending-root")); err == nil {
++			clearTestACLBestEffort(slotDir)
 +			t.Fatalf("ValidateConfiguredRoot accepted pre-existing empty init-slot dir with extended ACL")
 +		}
-+		if out, err := exec.Command("/bin/chmod", "-N", slotDir).CombinedOutput(); err != nil {
-+			t.Fatalf("chmod -N on init slot: %v (%s)", err, string(out))
-+		}
++		clearTestACL(t, slotDir)
 +		if err := ValidateConfiguredRoot(filepath.Join(slotParent, "pending-root")); err != nil {
-+			t.Fatalf("ValidateConfiguredRoot rejected clean init-slot dir after chmod -N: %v", err)
++			t.Fatalf("ValidateConfiguredRoot rejected clean init-slot dir after clearing ACL: %v", err)
++		}
++	})
++
++	// 3. Sol R237 P1: First-seal MUST re-open and verify both committed files (receipt.json and
++	//    seal.sha256) via the pinned launchRoot (mode, ACL, exact digest) BEFORE returning SealOK.
++	t.Run("first-seal-revalidates-committed-files-before-returning-digest", func(t *testing.T) {
++		oldSyncDirFn := syncDirFn
++		defer func() { syncDirFn = oldSyncDirFn }()
++
++		// 3a. Extended ACL attached to receipt.json right after final rename (during post-rename ancestor sync):
++		//     first SealReviewWithDigest MUST return SealUnavailable ("") and NEVER 200 sealed, then succeed
++		//     with SealOK once the ACL is cleared.
++		rootA := filepath.Join(t.TempDir(), "r271-postcommit-acl")
++		defer retireCachedRootLock(rootA)
++		launchA := "review-e2710301-2222-4333-8444-555555550001"
++		sessA := "11111111-2222-4333-8444-555555557102"
++		runCompleteReviewTurnForTest(t, rootA, launchA, sessA, "resp_r271_postcommit_acl")
++		launchDirA := filepath.Join(rootA, launchA)
++		recPathA := filepath.Join(launchDirA, "receipt.json")
++		var injectedA atomic.Bool
++		syncDirFn = func(dir string) error {
++			// Final ancestor sync calls syncPinnedDir(launchRoot, launchDirA) AFTER seal.pending.json -> receipt.json!
++			if dir == launchDirA {
++				if raw, rerr := os.ReadFile(recPathA); rerr == nil && strings.Contains(string(raw), `"sealed":true`) {
++					if injectedA.CompareAndSwap(false, true) {
++						setTestAccessACL(t, recPathA, false)
++					}
++				}
++			}
++			return nil
++		}
++		stA1, digA1 := SealReviewWithDigest(rootA, launchA, sessA)
++		syncDirFn = oldSyncDirFn
++		if !injectedA.Load() {
++			t.Fatalf("expected post-rename syncDirFn hook to inject ACL on receipt.json")
++		}
++		if stA1 != SealUnavailable || digA1 != "" {
++			clearTestACLBestEffort(recPathA)
++			t.Fatalf("first seal with post-rename ACL on receipt.json = (%v, %q), want (SealUnavailable, \"\")", stA1, digA1)
++		}
++		clearTestACL(t, recPathA)
++		stA2, digA2 := SealReviewWithDigest(rootA, launchA, sessA)
++		if stA2 != SealOK || !isSHA256Hex(digA2) {
++			t.Fatalf("repeat seal after clearing post-rename ACL = (%v, %q), want (SealOK, sha256)", stA2, digA2)
++		}
++
++		// 3b. seal.sha256 removed right after final rename -> first SealReviewWithDigest MUST NOT return SealOK.
++		rootB := filepath.Join(t.TempDir(), "r271-postcommit-missing-sha")
++		defer retireCachedRootLock(rootB)
++		launchB := "review-e2710302-2222-4333-8444-555555550002"
++		sessB := "11111111-2222-4333-8444-555555557103"
++		runCompleteReviewTurnForTest(t, rootB, launchB, sessB, "resp_r271_postcommit_sha")
++		launchDirB := filepath.Join(rootB, launchB)
++		recPathB := filepath.Join(launchDirB, "receipt.json")
++		sealSHAB := filepath.Join(launchDirB, "seal.sha256")
++		var injectedB atomic.Bool
++		syncDirFn = func(dir string) error {
++			if dir == launchDirB {
++				if raw, rerr := os.ReadFile(recPathB); rerr == nil && strings.Contains(string(raw), `"sealed":true`) {
++					if injectedB.CompareAndSwap(false, true) {
++						_ = os.Remove(sealSHAB)
++					}
++				}
++			}
++			return nil
++		}
++		stB1, digB1 := SealReviewWithDigest(rootB, launchB, sessB)
++		syncDirFn = oldSyncDirFn
++		if !injectedB.Load() {
++			t.Fatalf("expected post-rename syncDirFn hook to remove seal.sha256")
++		}
++		if stB1 != SealUnavailable || digB1 != "" {
++			t.Fatalf("first seal with missing post-rename seal.sha256 = (%v, %q), want (SealUnavailable, \"\")", stB1, digB1)
 +		}
 +	})
 +}
