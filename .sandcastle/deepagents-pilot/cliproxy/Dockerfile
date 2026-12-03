@@ -11,6 +11,13 @@ RUN --network=none mkdir -p /out/receipts && \
       -run 'TestPreflightReceipt|TestRoundTripperFor|TestPreflightRoundTripperFor' -v > /out/go-test.txt 2>&1 || (cat /out/go-test.txt; exit 1)
 RUN --network=none PREFLIGHT_FIXTURES=/out/receipts go test -tags preflight_test_roots -race -count=1 -timeout=120s \
       ./sdk/preflightreceipt -v >> /out/go-test.txt 2>&1 || (cat /out/go-test.txt; exit 1)
+RUN --network=none go test -tags preflight_test_roots -race -c -o /tmp/preflightreceipt.test ./sdk/preflightreceipt && \
+    mkdir -p /tmp/nonroot-test && chown 1000:1000 /tmp/nonroot-test && \
+    setpriv --reuid=1000 --regid=1000 --clear-groups \
+      env HOME=/tmp/nonroot-test TMPDIR=/tmp/nonroot-test PREFLIGHT_REQUIRE_NONROOT=1 \
+      /tmp/preflightreceipt.test -test.count=1 -test.timeout=120s -test.v \
+      -test.run 'TestR261|TestR262|TestR263' >> /out/go-test.txt 2>&1 || (cat /out/go-test.txt; exit 1) && \
+    rm -rf /tmp/preflightreceipt.test /tmp/nonroot-test
 RUN --network=none PREFLIGHT_FIXTURES=/out/receipts go test -tags preflight_test_roots -race -count=1 -timeout=120s \
       ./sdk/cliproxy/auth ./sdk/api/handlers ./internal/api ./internal/api/middleware ./internal/pluginhost ./internal/runtime/executor ./internal/runtime/executor/helps \
       -run 'TestPreflightReceipt|TestReviewReceipt|TestCodexSSEScanner' -v >> /out/go-test.txt 2>&1 || (cat /out/go-test.txt; exit 1)

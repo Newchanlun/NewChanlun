@@ -13924,10 +13924,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..4c99eb4 100644
+index e69de29..6c03557 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,25363 @@
+@@ -0,0 +1,25481 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -26565,23 +26565,41 @@ index e69de29..4c99eb4 100644
 +}
 +
 +func isVerifiedInterruptedSealSubdir(subRoot *os.Root, dirMod time.Time, launch string, disk ReviewReceipt) (time.Time, bool) {
++	lastMod, ok, _ := isVerifiedInterruptedSealSubdirStatus(subRoot, dirMod, launch, disk)
++	return lastMod, ok
++}
++
++// isVerifiedInterruptedSealSubdirStatus distinguishes confirmed content/shape mismatch
++// (ok=false, transientErr=false) from transient I/O/permission failures (ok=false,
++// transientErr=true) so cold-load and pre-write inspection return retryable ErrUnavailable
++// instead of caching foreignDisk=true.
++func isVerifiedInterruptedSealSubdirStatus(subRoot *os.Root, dirMod time.Time, launch string, disk ReviewReceipt) (time.Time, bool, bool) {
 +	if subRoot == nil || !ValidReviewLaunch(launch) || disk.Sealed {
-+		return time.Time{}, false
++		return time.Time{}, false, false
 +	}
 +	children, truncated, err := readDirCapped(subRoot, maxProducerLeafFiles)
-+	if err != nil || truncated {
-+		return time.Time{}, false
++	if err != nil {
++		return time.Time{}, false, true
++	}
++	if truncated {
++		return time.Time{}, false, false
 +	}
 +	lastMod := dirMod
 +	hasMarker, hasReceipt, hasPending, hasSeal := false, false, false, false
 +	for _, ch := range children {
 +		name := ch.Name()
 +		if !isProducerOwnedReceiptFile(name, true) {
-+			return time.Time{}, false
++			return time.Time{}, false, false
 +		}
 +		cfi, cerr := subRoot.Lstat(name)
-+		if cerr != nil || !cfi.Mode().IsRegular() || cfi.Mode()&os.ModeSymlink != 0 || cfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(cfi) {
-+			return time.Time{}, false
++		if cerr != nil {
++			if errors.Is(cerr, os.ErrNotExist) {
++				return time.Time{}, false, false
++			}
++			return time.Time{}, false, true
++		}
++		if !cfi.Mode().IsRegular() || cfi.Mode()&os.ModeSymlink != 0 || cfi.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(cfi) {
++			return time.Time{}, false, false
 +		}
 +		if cfi.ModTime().After(lastMod) {
 +			lastMod = cfi.ModTime()
@@ -26598,34 +26616,43 @@ index e69de29..4c99eb4 100644
 +		}
 +	}
 +	if !hasMarker || !hasReceipt || !hasPending {
-+		return time.Time{}, false
++		return time.Time{}, false, false
 +	}
-+	markerRaw, _, _, _, okM := readPrivateRegularFileInSubdir(subRoot, "producer.json", 4096)
++	markerRaw, _, _, _, okM, transM := readPrivateRegularFileInSubdirWithLstatStatus(subRoot, "producer.json", 4096, false, nil)
++	if transM {
++		return time.Time{}, false, true
++	}
 +	if !okM {
-+		return time.Time{}, false
++		return time.Time{}, false, false
 +	}
 +	var marker reviewReservationMarker
 +	if decodeExactReceiptJSON(markerRaw, reviewMarkerJSONKeys, &marker) != nil ||
 +		marker.Schema != ReviewSchema || marker.Launch != launch || marker.Started <= 0 {
-+		return time.Time{}, false
++		return time.Time{}, false, false
 +	}
 +	if ts := time.Unix(0, marker.Started); ts.After(lastMod) {
 +		lastMod = ts
 +	}
-+	pendingRaw, _, _, _, okP := readPrivateRegularFileInSubdir(subRoot, "seal.pending.json", maxReviewReceiptBytes)
++	pendingRaw, _, _, _, okP, transP := readPrivateRegularFileInSubdirWithLstatStatus(subRoot, "seal.pending.json", maxReviewReceiptBytes, false, nil)
++	if transP {
++		return time.Time{}, false, true
++	}
 +	if !okP {
-+		return time.Time{}, false
++		return time.Time{}, false, false
 +	}
 +	var pendingDisk ReviewReceipt
 +	if decodeExactReceiptJSON(pendingRaw, reviewReceiptJSONKeys, &pendingDisk) != nil ||
 +		!isValidProducerReviewReceipt(pendingDisk, launch) || !pendingDisk.Sealed ||
 +		!reviewSealPendingMatchesReceipt(disk, pendingDisk) {
-+		return time.Time{}, false
++		return time.Time{}, false, false
 +	}
 +	if hasSeal {
-+		savedDigest, okS := readVerifiedSealDigestFromRoot(subRoot)
++		savedDigest, _, _, _, okS, transS := readVerifiedSealDigestWithIdentityFromRootStatus(subRoot)
++		if transS {
++			return time.Time{}, false, true
++		}
 +		if !okS || savedDigest != sha256Hex(string(pendingRaw)) {
-+			return time.Time{}, false
++			return time.Time{}, false, false
 +		}
 +	}
 +	for _, ns := range []int64{disk.Started, disk.Finished, pendingDisk.Started, pendingDisk.Finished, pendingDisk.SealedAt} {
@@ -26635,7 +26662,7 @@ index e69de29..4c99eb4 100644
 +			}
 +		}
 +	}
-+	return lastMod, true
++	return lastMod, true, false
 +}
 +
 +func loadReviewEntryFromSubRoot(subRoot *os.Root, dirMod time.Time, dir, launch, session string, now time.Time) (*reviewEntry, bool, error) {
@@ -26742,7 +26769,11 @@ index e69de29..4c99eb4 100644
 +				return nil, true, ErrUnavailable
 +			}
 +			if sealErr == nil || pendErr == nil {
-+				if intLastMod, okInt := isVerifiedInterruptedSealSubdir(subRoot, dirMod, launch, disk); okInt {
++				intLastMod, okInt, transInt := isVerifiedInterruptedSealSubdirStatus(subRoot, dirMod, launch, disk)
++				if transInt {
++					return nil, true, ErrUnavailable
++				}
++				if okInt {
 +					taintedPersisted = true
 +					touched = intLastMod
 +				} else {
@@ -31602,10 +31633,21 @@ index e69de29..4c99eb4 100644
 +	return openRootInitSlotReadOnly(parentFD, tmpName, false)
 +}
 +
-+// openRootInitSlotReadOnly validates a root-init temporary directory slot. When createdThisCall
-+// is true (the caller just created tmpName via Mkdirat(0700)), owner permission bits stripped by
-+// a restrictive process umask (e.g. 0500) are tolerated so the caller can Fchmod(0700) after
-+// verifying directory type, UID ownership, zero group/other bits, and emptiness.
++// isRecoverableInitDirStat reports whether st is an owner-only private directory whose mode is
++// either exact 0700 or 0500 (e.g. a process interrupted between Mkdir(..., 0700) and Fchmod(0700)
++// under a restrictive umask 0277), with zero group/other bits. Callers MUST additionally verify
++// emptiness (and absence of .staging-key for .staging) before accepting or normalizing to 0700.
++func isRecoverableInitDirStat(st unix.Stat_t) bool {
++	return st.Mode&unix.S_IFMT == unix.S_IFDIR &&
++		st.Uid == uint32(os.Geteuid()) &&
++		st.Mode&0077 == 0 &&
++		(st.Mode&0777 == 0700 || st.Mode&0777 == 0500)
++}
++
++// openRootInitSlotReadOnly validates a root-init temporary directory slot. Both newly-created
++// slots and empty owner-only 0500/0700 slots left if a prior run crashed between Mkdirat(0700)
++// and Fchmod(0700) under umask 0277 are accepted when verified empty, while non-empty, symlink,
++// wrong-UID, or group/other-accessible entries always fail closed.
 +func openRootInitSlotReadOnly(parentFD *os.File, tmpName string, createdThisCall bool) (*os.File, unix.Stat_t, error) {
 +	var st unix.Stat_t
 +	tmpFD, openErr := unix.Openat(int(parentFD.Fd()), tmpName, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
@@ -31625,7 +31667,7 @@ index e69de29..4c99eb4 100644
 +		st.Mode&unix.S_IFMT != unix.S_IFDIR ||
 +		st.Uid != uint32(os.Geteuid()) ||
 +		st.Mode&0077 != 0 ||
-+		(!createdThisCall && st.Mode&0777 != 0700) {
++		(!createdThisCall && st.Mode&0777 != 0700 && st.Mode&0777 != 0500) {
 +		runtime.KeepAlive(tmpFile)
 +		_ = tmpFile.Close()
 +		return nil, unix.Stat_t{}, ErrUnavailable
@@ -31762,16 +31804,29 @@ index e69de29..4c99eb4 100644
 +		return rootHandle, nil
 +	}
 +	hasStaging := false
++	stagingExact0700 := false
 +	hasStagingKey := false
 +	var stagingKeyBytes []byte
 +	for _, name := range names {
 +		if name == ".staging" {
 +			var st unix.Stat_t
-+			if unix.Fstatat(rootFD, name, &st, unix.AT_SYMLINK_NOFOLLOW) != nil || !isExactPrivateRootStat(st) {
++			if unix.Fstatat(rootFD, name, &st, unix.AT_SYMLINK_NOFOLLOW) != nil {
 +				return fmt.Errorf("existing receipt root %q has invalid .staging entry (must be a 0700 directory owned by current effective user); migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
 +			}
-+			hasStaging = true
-+			continue
++			if isExactPrivateRootStat(st) {
++				hasStaging = true
++				stagingExact0700 = true
++				continue
++			}
++			if isRecoverableInitDirStat(st) {
++				// Tolerate an owner-only 0500 .staging ONLY if it is strictly empty AND .staging-key
++				// is absent (the exact crash window between Mkdir(".staging", 0700) and Fchmod(0700)
++				// under umask 0277); verified below once all root entries have been scanned.
++				hasStaging = true
++				stagingExact0700 = false
++				continue
++			}
++			return fmt.Errorf("existing receipt root %q has invalid .staging entry (must be a 0700 directory owned by current effective user); migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
 +		}
 +		if name == ".staging-key" {
 +			keyFD, kerr := unix.Openat(rootFD, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
@@ -31833,7 +31888,30 @@ index e69de29..4c99eb4 100644
 +	// (b) .staging is NOT already at/above maxStagingEntries (excluding at most one recoverable
 +	//     staging-key.tmp that ensureStagingKeyLockedWithBudget removes before checking quota),
 +	//     since runtime cannot sweep .staging without .staging-key.
-+	if hasStaging && !hasStagingKey {
++	if hasStaging && !stagingExact0700 {
++		if hasStagingKey {
++			return fmt.Errorf("existing receipt root %q has non-0700 .staging alongside .staging-key; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		}
++		rh, rhErr := openPinnedRootHandle()
++		if rhErr != nil {
++			return rhErr
++		}
++		stRoot, _, stErr := openVerifiedSubdir(rh, ".staging")
++		if stErr != nil {
++			return fmt.Errorf("existing receipt root %q cannot open .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		}
++		stDF, derr := stRoot.Open(".")
++		if derr != nil {
++			_ = stRoot.Close()
++			return fmt.Errorf("existing receipt root %q cannot inspect .staging during startup validation; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		}
++		stNames, rerr := stDF.Readdirnames(1)
++		_ = stDF.Close()
++		_ = stRoot.Close()
++		if rerr != io.EOF || len(stNames) != 0 {
++			return fmt.Errorf("existing receipt root %q has non-empty non-0700 .staging; migrate to a fresh empty 0700 receipt root: %w", cleanRoot, ErrUnavailable)
++		}
++	} else if hasStaging && !hasStagingKey {
 +		rh, rhErr := openPinnedRootHandle()
 +		if rhErr != nil {
 +			return rhErr
@@ -34859,9 +34937,45 @@ index e69de29..4c99eb4 100644
 +	} else if err != nil {
 +		return nil, ErrUnavailable
 +	}
-+	staging, _, err := openVerifiedSubdirWithLstat(rootHandle, ".staging", stFI)
++	staging, openedFI, err := openVerifiedSubdirWithLstat(rootHandle, ".staging", stFI)
 +	if err != nil {
 +		return nil, ErrUnavailable
++	}
++	if openedFI.Mode().Perm() != 0700 || openedFI.Mode()&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky) != 0 {
++		// Self-heal ONLY an empty owner-only 0500 .staging left without .staging-key (crash between
++		// Mkdir(".staging", 0700) and fchmodPinnedDir0700 under umask 0277); reject any non-empty or
++		// already-keyed non-0700 .staging without modifying it.
++		recoverable := openedFI.Mode().Perm() == 0500 || openedFI.Mode().Perm() == 0700
++		if recoverable {
++			_, _, _, kerr := readStagingKeyWithIdentityErr(rootHandle)
++			if !errors.Is(kerr, os.ErrNotExist) {
++				recoverable = false
++			}
++		}
++		if recoverable {
++			if stDF, derr := staging.Open("."); derr == nil {
++				ents, rerr := stDF.Readdirnames(1)
++				_ = stDF.Close()
++				if rerr != io.EOF || len(ents) != 0 {
++					recoverable = false
++				}
++			} else {
++				recoverable = false
++			}
++		}
++		if !recoverable {
++			_ = staging.Close()
++			return nil, ErrUnavailable
++		}
++		newFI, chErr := fchmodPinnedDir0700(staging)
++		if chErr != nil || newFI == nil || newFI.Mode().Perm() != 0700 {
++			_ = staging.Close()
++			return nil, ErrUnavailable
++		}
++		if syncErr := syncPinnedDir(rootHandle, root); syncErr != nil {
++			_ = staging.Close()
++			return nil, syncErr
++		}
 +	}
 +	if err := ensureStagingKeyLockedWithOptions(rootHandle, staging, root, inspectBudget, held); err != nil {
 +		_ = staging.Close()
@@ -37929,7 +38043,11 @@ index e69de29..4c99eb4 100644
 +			if okRec && sha256Hex(string(raw)) == e.lastPersistedSHA {
 +				var disk ReviewReceipt
 +				if decodeExactReceiptJSON(raw, reviewReceiptJSONKeys, &disk) == nil && isValidProducerReviewReceipt(disk, e.launch) && !disk.Sealed {
-+					if _, okInt := isVerifiedInterruptedSealSubdir(launchRoot, time.Time{}, e.launch, disk); okInt {
++					_, okInt, transInt := isVerifiedInterruptedSealSubdirStatus(launchRoot, time.Time{}, e.launch, disk)
++					if transInt {
++						return diskReceiptTransientUnavailable
++					}
++					if okInt {
 +						return diskReceiptInterruptedSeal
 +					}
 +				}
@@ -75163,10 +75281,10 @@ index 0000000..664f6de
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..d03bf34
+index 0000000..d31d880
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,2778 @@
+@@ -0,0 +1,3020 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -75188,6 +75306,20 @@ index 0000000..d03bf34
 +
 +	"github.com/router-for-me/CLIProxyAPI/v8/sdk/httptransport"
 +)
++
++// requireNonRoot checks whether the test is running under a non-root effective UID so real
++// kernel EACCES and umask assertions execute. When PREFLIGHT_REQUIRE_NONROOT=1 (set by the
++// isolated non-root UID 1000 stage in cliproxy/Dockerfile), running as root fails the test.
++func requireNonRoot(t *testing.T) bool {
++	t.Helper()
++	if os.Geteuid() == 0 {
++		if os.Getenv("PREFLIGHT_REQUIRE_NONROOT") == "1" {
++			t.Fatalf("PREFLIGHT_REQUIRE_NONROOT=1 requires non-root execution, got euid=0")
++		}
++		return false
++	}
++	return true
++}
 +
 +func TestReviewReceiptTaintDuringSealStagingWindowAbortsBeforeRename(t *testing.T) {
 +	// Sol P1 #1 (PR #2280 R75): if TaintExistingReview arrives AFTER SealReviewWithDigest has
@@ -77607,7 +77739,7 @@ index 0000000..d03bf34
 +		res.Release()
 +
 +		// On non-root hosts, verify real EACCES on receipt.json preserves retryable taint state until chmod 0600.
-+		if os.Geteuid() != 0 {
++		if requireNonRoot(t) {
 +			launch2 := "review-e2610302-2222-4333-8444-555555550002"
 +			sess2 := "22222222-2222-4333-8444-555555552612"
 +			ctx2, c2, err := BeginReview(context.Background(), root, launch2, sess2, "gpt-6.2-sol")
@@ -77682,7 +77814,7 @@ index 0000000..d03bf34
 +			t.Fatalf("root500 mode = (%v, %v), want 0700", fi, err)
 +		}
 +
-+		if os.Geteuid() != 0 {
++		if requireNonRoot(t) {
 +			root000 := filepath.Join(parent, "r261-umask-0777")
 +			slotPath := filepath.Join(parent, rootInitSlotName(filepath.Base(root000)))
 +			m2 := syscall.Umask(0777)
@@ -77747,7 +77879,7 @@ index 0000000..d03bf34
 +		runCompleteReviewTurn(t, root, launch, session, "resp_r262_1")
 +		defer retireCachedRootLock(root)
 +
-+		if os.Geteuid() != 0 {
++		if requireNonRoot(t) {
 +			// Wait until syncSealAncestors's final lstatTopLevel(rootLease.dir, launch) (AFTER final
 +			// rename has already committed sealed receipt.json + seal.sha256!) then make producer.json
 +			// temporarily unreadable (0000) so post-sync verifyReviewDirAllowedEntriesStatus gets EACCES.
@@ -77821,7 +77953,7 @@ index 0000000..d03bf34
 +		// On non-root, simulate cold restart + real EACCES on receipt.json / seal.sha256 / producer.json:
 +		// cold-load admission MUST NOT cache a foreignDisk ledger entry, and repeat seal MUST return
 +		// SealUnavailable (503) during EACCES and SealOK (200) once 0600 is restored.
-+		if os.Geteuid() != 0 {
++		if requireNonRoot(t) {
 +			key := filepath.Clean(root) + "\x00" + launch
 +			reviewMu.Lock()
 +			if e := reviewLedger[key]; e != nil {
@@ -77942,6 +78074,234 @@ index 0000000..d03bf34
 +		stRestart, digRestart := SealReviewWithDigest(root, launch, session)
 +		if stRestart != SealOK || digRestart != dig {
 +			t.Fatalf("cold-restart SealReviewWithDigest after umask 0277 = (%v, %q), want (SealOK, %q)", stRestart, digRestart, dig)
++		}
++	})
++}
++
++func TestR263InterruptedUmaskInitSlotStagingRecoveryAndInterruptedSealTransientIO(t *testing.T) {
++	// 1. Sol R226 P2 #1:
++	//    Process crash between Mkdirat(rootInitSlotName, 0700) and Fchmod(0700) under umask 0277
++	//    leaves an empty 0500 init slot. On restart, ValidateConfiguredRoot MUST accept it and
++	//    first admission MUST Fchmod(0700) & publish root cleanly, while non-empty 0500 fails closed.
++	t.Run("interrupted-0500-init-slot-recovers-on-restart-and-nonempty-rejected", func(t *testing.T) {
++		parent := t.TempDir()
++		root := filepath.Join(parent, "r263-init-slot-0500")
++		slot := filepath.Join(parent, rootInitSlotName(filepath.Base(root)))
++		if err := os.Mkdir(slot, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Chmod(slot, 0500); err != nil {
++			t.Fatal(err)
++		}
++		defer func() {
++			_ = os.Chmod(slot, 0700)
++			retireCachedRootLock(root)
++		}()
++
++		if err := ValidateConfiguredRoot(root); err != nil {
++			t.Fatalf("ValidateConfiguredRoot rejected empty 0500 init slot: %v", err)
++		}
++		res, err := ReserveReview(root, "review-e2630101-2222-4333-8444-555555550001")
++		if err != nil || res == nil {
++			t.Fatalf("ReserveReview after interrupted 0500 init slot failed: res=%v err=%v", res, err)
++		}
++		res.Release()
++		fi, err := os.Lstat(root)
++		if err != nil || fi.Mode().Perm() != 0700 {
++			t.Fatalf("published root mode = (%v, %v), want exact 0700", fi, err)
++		}
++
++		// Non-empty 0500 init slot MUST still be rejected without modification!
++		rootNE := filepath.Join(parent, "r263-init-slot-0500-nonempty")
++		slotNE := filepath.Join(parent, rootInitSlotName(filepath.Base(rootNE)))
++		if err := os.Mkdir(slotNE, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(filepath.Join(slotNE, "foreign.txt"), []byte("keep"), 0600); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Chmod(slotNE, 0500); err != nil {
++			t.Fatal(err)
++		}
++		defer func() { _ = os.Chmod(slotNE, 0700) }()
++		if err := ValidateConfiguredRoot(rootNE); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("ValidateConfiguredRoot on non-empty 0500 init slot = %v, want ErrUnavailable", err)
++		}
++		if err := ensurePrivateRoot(rootNE); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("ensurePrivateRoot on non-empty 0500 init slot = %v, want ErrUnavailable", err)
++		}
++	})
++
++	// 2. Sol R226 P2 #1 + Astra R226 P1:
++	//    Process crash between Mkdir(".staging", 0700) and fchmodPinnedDir0700 under umask 0277
++	//    leaves an empty 0500 .staging without .staging-key. Restart ValidateConfiguredRoot MUST
++	//    succeed, first admission MUST normalize .staging to 0700 and succeed, while non-empty 0500
++	//    .staging or 0500 .staging alongside .staging-key MUST still be rejected untouched.
++	t.Run("interrupted-0500-staging-recovers-on-restart-and-foreign-rejected", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r263-staging-0500")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatal(err)
++		}
++		stDir := filepath.Join(root, ".staging")
++		if err := os.Mkdir(stDir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Chmod(stDir, 0500); err != nil {
++			t.Fatal(err)
++		}
++		defer func() {
++			_ = os.Chmod(stDir, 0700)
++			retireCachedRootLock(root)
++		}()
++
++		if err := ValidateConfiguredRoot(root); err != nil {
++			t.Fatalf("ValidateConfiguredRoot rejected empty 0500 .staging without .staging-key: %v", err)
++		}
++		res, err := ReserveReview(root, "review-e2630201-2222-4333-8444-555555550001")
++		if err != nil || res == nil {
++			t.Fatalf("ReserveReview after interrupted 0500 .staging failed: res=%v err=%v", res, err)
++		}
++		res.Release()
++		fi, err := os.Lstat(stDir)
++		if err != nil || fi.Mode().Perm() != 0700 {
++			t.Fatalf("recovered .staging mode = (%v, %v), want exact 0700", fi, err)
++		}
++		if err := ValidateConfiguredRoot(root); err != nil {
++			t.Fatalf("ValidateConfiguredRoot after recovery failed: %v", err)
++		}
++
++		// Non-empty 0500 .staging MUST still be rejected!
++		rootNE := filepath.Join(t.TempDir(), "r263-staging-0500-nonempty")
++		if err := os.Mkdir(rootNE, 0700); err != nil {
++			t.Fatal(err)
++		}
++		stNE := filepath.Join(rootNE, ".staging")
++		if err := os.Mkdir(stNE, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(filepath.Join(stNE, "unexpected.txt"), []byte("x"), 0600); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.Chmod(stNE, 0500); err != nil {
++			t.Fatal(err)
++		}
++		defer func() {
++			_ = os.Chmod(stNE, 0700)
++			retireCachedRootLock(rootNE)
++		}()
++		if err := ValidateConfiguredRoot(rootNE); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("ValidateConfiguredRoot on non-empty 0500 .staging = %v, want ErrUnavailable", err)
++		}
++
++		// Empty 0500 .staging alongside existing .staging-key MUST still be rejected!
++		rootKeyed := filepath.Join(t.TempDir(), "r263-staging-0500-keyed")
++		resK, errK := ReserveReview(rootKeyed, "review-e2630202-2222-4333-8444-555555550002")
++		if errK != nil || resK == nil {
++			t.Fatalf("seed rootKeyed failed: res=%v err=%v", resK, errK)
++		}
++		resK.Release()
++		retireCachedRootLock(rootKeyed)
++		stKeyed := filepath.Join(rootKeyed, ".staging")
++		if err := os.Chmod(stKeyed, 0500); err != nil {
++			t.Fatal(err)
++		}
++		defer func() {
++			_ = os.Chmod(stKeyed, 0700)
++			retireCachedRootLock(rootKeyed)
++		}()
++		if err := ValidateConfiguredRoot(rootKeyed); !errors.Is(err, ErrUnavailable) {
++			t.Fatalf("ValidateConfiguredRoot on 0500 .staging with .staging-key = %v, want ErrUnavailable", err)
++		}
++	})
++
++	// 3. Astra R226 P2 #2:
++	//    Cold-loading an interrupted-seal directory when seal.pending.json hits transient EACCES/IO
++	//    MUST return ErrUnavailable (NOT cache foreignDisk=true in reviewLedger); once readable again,
++	//    cold-load classifies it as non-foreign interrupted seal (reclaimable after retention).
++	t.Run("interrupted-seal-transient-io-never-caches-foreignDisk", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r263-interrupted-seal-transient")
++		if err := ensurePrivateRoot(root); err != nil {
++			t.Fatal(err)
++		}
++		defer retireCachedRootLock(root)
++
++		launch := "review-e2630301-2222-4333-8444-555555550001"
++		sess := "33333333-2222-4333-8444-555555552631"
++		dir := filepath.Join(root, launch)
++		if err := os.Mkdir(dir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		started := time.Now().Add(-time.Minute).UnixNano()
++		ridSHA := sha256Hex("resp-r263-int")
++		baseRec := ReviewReceipt{
++			Schema: ReviewSchema, Launch: launch, Session: sess,
++			Started: started, Finished: started + int64(time.Second),
++			Complete: true, Sealed: false, Tainted: false, Requests: 1,
++			Routes: []string{"codex:gpt-6.2-sol@chatgpt.com"},
++			ResponseIDSHAs: []string{ridSHA}, LastResponseID: ridSHA, LastOutputSHA256: sha256Hex("ok"),
++		}
++		pendRec := baseRec
++		pendRec.Sealed = true
++		pendRec.SealedAt = started + 2*int64(time.Second)
++
++		rawM, _ := json.Marshal(reviewReservationMarker{Schema: ReviewSchema, Launch: launch, Started: started})
++		rawBase, _ := json.Marshal(baseRec)
++		rawPend, _ := json.Marshal(pendRec)
++		shaPend := sha256Hex(string(rawPend))
++		for fn, body := range map[string][]byte{
++			"producer.json":     rawM,
++			"receipt.json":      rawBase,
++			"seal.pending.json": rawPend,
++			"seal.sha256":       []byte(shaPend),
++		} {
++			if err := os.WriteFile(filepath.Join(dir, fn), body, 0600); err != nil {
++				t.Fatal(err)
++			}
++		}
++
++		// Deterministic closed-root check (works as root and non-root).
++		closedSub, err := os.OpenRoot(dir)
++		if err != nil {
++			t.Fatal(err)
++		}
++		_ = closedSub.Close()
++		if _, okI, transI := isVerifiedInterruptedSealSubdirStatus(closedSub, time.Now(), launch, baseRec); okI || !transI {
++			t.Fatalf("isVerifiedInterruptedSealSubdirStatus(closedSub) = (ok=%v, trans=%v), want (false, true)", okI, transI)
++		}
++
++		// Real non-root EACCES on seal.pending.json (verified under UID 1000 in Dockerfile!).
++		if requireNonRoot(t) {
++			pendPath := filepath.Join(dir, "seal.pending.json")
++			if err := os.Chmod(pendPath, 0000); err != nil {
++				t.Fatal(err)
++			}
++			defer func() { _ = os.Chmod(pendPath, 0600) }()
++
++			if rBad, errBad := ReserveReview(root, launch); errBad == nil || rBad != nil {
++				if rBad != nil {
++					rBad.Release()
++				}
++				t.Fatalf("ReserveReview on unreadable seal.pending.json unexpectedly succeeded")
++			}
++			key := filepath.Clean(root) + "\x00" + launch
++			reviewMu.Lock()
++			cached := reviewLedger[key]
++			reviewMu.Unlock()
++			if cached != nil {
++				t.Fatalf("transient EACCES on seal.pending.json poisoned reviewLedger with foreignDisk=%v!", cached.foreignDisk)
++			}
++
++			// Restore 0600 -> loadReviewEntryFromDisk MUST classify as non-foreign interrupted seal.
++			if err := os.Chmod(pendPath, 0600); err != nil {
++				t.Fatal(err)
++			}
++			loaded, onDisk, lerr := loadReviewEntryFromDisk(dir, launch, sess, time.Now())
++			if lerr != nil || !onDisk || loaded == nil {
++				t.Fatalf("loadReviewEntryFromDisk after recovery = (%v, %v, %v), want valid non-foreign entry", loaded, onDisk, lerr)
++			}
++			if loaded.foreignDisk || !loaded.taintedPersisted {
++				t.Fatalf("recovered interrupted seal = (foreignDisk=%v, taintedPersisted=%v), want (false, true)", loaded.foreignDisk, loaded.taintedPersisted)
++			}
 +		}
 +	})
 +}
