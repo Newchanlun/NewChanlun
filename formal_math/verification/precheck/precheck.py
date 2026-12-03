@@ -811,18 +811,57 @@ def _lift_pipe_fd(fd):
 
 
 def _close_nonstd_fds(keep_fd):
-    """仅关闭 >= 3 且非 keep_fd 的实际打开描述符；仅在 /proc/self/fd 经当前进程 keep_fd 的符号链接与 (st_dev, st_ino) 核验确属本进程实时表时遍历关闭（仅忽略 EBADF），否则回退内核 close_range(2) 覆盖至 UINT_MAX，仍不可用时闭环失败。"""
+    """仅关闭 >= 3 且非 keep_fd 的实际打开描述符：优先调用预热的内核 close_range(2) 直接按 [3, keep_fd-1] 与 [keep_fd+1, UINT_MAX] 关闭，不依赖可能不完整的 /proc/self/fd 视图；仅当运行环境缺少 close_range 或返回 ENOSYS/EPERM 时，回退到经 keep_fd 与在用标准描述符符号链接及 (st_dev, st_ino) 核验的 /proc/self/fd 遍历关闭（仅忽略 EBADF）；二者皆不可用或失败时闭环报错。"""
+    cr_err = None
+    fn = _get_libc_close_range()
+    if fn is None:
+        cr_err = errno.ENOSYS
+    else:
+        import ctypes
+        cr_ok = True
+        if keep_fd > 3:
+            ctypes.set_errno(0)
+            if fn(3, keep_fd - 1, 0) != 0:
+                cr_err = ctypes.get_errno() or errno.ENOSYS
+                if cr_err not in (errno.ENOSYS, errno.EPERM):
+                    raise OSError(cr_err, "close_range 关闭子进程非标准描述符失败：%s" % os.strerror(cr_err))
+                cr_ok = False
+        start_hi = max(3, keep_fd + 1)
+        if cr_ok and start_hi <= 0xFFFFFFFF:
+            ctypes.set_errno(0)
+            if fn(start_hi, 0xFFFFFFFF, 0) != 0:
+                cr_err = ctypes.get_errno() or errno.ENOSYS
+                if cr_err not in (errno.ENOSYS, errno.EPERM):
+                    raise OSError(cr_err, "close_range 关闭子进程非标准描述符失败：%s" % os.strerror(cr_err))
+                cr_ok = False
+        if cr_ok:
+            return
     names = None
     try:
         cand = os.listdir("/proc/self/fd")
-        keep_name = str(keep_fd)
-        if keep_name in cand:
-            keep_path = "/proc/self/fd/" + keep_name
-            st_k = os.fstat(keep_fd)
-            st_l = os.lstat(keep_path)
-            st_p = os.stat(keep_path)
-            if stat.S_ISLNK(st_l.st_mode) and (st_p.st_dev, st_p.st_ino) == (st_k.st_dev, st_k.st_ino):
-                names = cand
+        cand_set = set(cand)
+        check_fds = [keep_fd]
+        for sfd in (0, 1, 2):
+            try:
+                os.fstat(sfd)
+                check_fds.append(sfd)
+            except OSError:
+                pass
+        verified = True
+        for chk_fd in check_fds:
+            chk_name = str(chk_fd)
+            if chk_name not in cand_set:
+                verified = False
+                break
+            chk_path = "/proc/self/fd/" + chk_name
+            st_k = os.fstat(chk_fd)
+            st_l = os.lstat(chk_path)
+            st_p = os.stat(chk_path)
+            if not (stat.S_ISLNK(st_l.st_mode) and (st_p.st_dev, st_p.st_ino) == (st_k.st_dev, st_k.st_ino)):
+                verified = False
+                break
+        if verified:
+            names = cand
     except OSError:
         names = None
     if names is not None:
@@ -838,21 +877,7 @@ def _close_nonstd_fds(keep_fd):
                     if e.errno != errno.EBADF:
                         raise
         return
-    fn = _get_libc_close_range()
-    if fn is None:
-        raise OSError(errno.ENOSYS, "无法枚举 /proc/self/fd 且运行环境缺少 close_range，拒绝继续启动子进程")
-    import ctypes
-    if keep_fd > 3:
-        ctypes.set_errno(0)
-        if fn(3, keep_fd - 1, 0) != 0:
-            err = ctypes.get_errno() or errno.ENOSYS
-            raise OSError(err, "无法枚举 /proc/self/fd 且 close_range 失败：%s" % os.strerror(err))
-    start_hi = max(3, keep_fd + 1)
-    if start_hi <= 0xFFFFFFFF:
-        ctypes.set_errno(0)
-        if fn(start_hi, 0xFFFFFFFF, 0) != 0:
-            err = ctypes.get_errno() or errno.ENOSYS
-            raise OSError(err, "无法枚举 /proc/self/fd 且 close_range 失败：%s" % os.strerror(err))
+    raise OSError(cr_err, "close_range 不可用或失败（%s）且无法核验 /proc/self/fd，拒绝继续启动子进程" % os.strerror(cr_err))
 
 
 def spawn_process(argv, *, stderr=subprocess.PIPE, deadline=None):
@@ -2204,13 +2229,17 @@ def main(argv):
             fault = f.args
         except Exception as e:  # 意外一律归入无法判定，不落成 1
             fault = ("INTERNAL", b"-", type(e).__name__)
-        # 独立 CLI 进程在最终清理与结果写出全过程保持取消信号可送达（不恢复调用方 SIG_IGN 或阻塞掩码），
-        # 先在屏蔽期内完成活跃子进程清理并核验待决取消，再解除屏蔽写出判定，杜绝清理期或输出背压期间吞掉取消信号并报绿。
+        # 独立 CLI 进程在最终清理期间先屏蔽取消信号、清扫全部活跃子进程、排净屏蔽前已入队的 Python 取消回调并核验待决取消信号；
+        # 活跃子进程清理完成后仍在屏蔽期内将取消信号交回内核 SIG_DFL 再解除屏蔽，随后写出判定结果：
+        # 整个切换原子完成且无未屏蔽竞态窗口；若任一步失败则在写出任何绿行前即记为 GIT 故障并退 2；
+        # 解除屏蔽后直至输出背压、返回退出码与 atexit/解释器关闭全程由内核 SIG_DFL 直接按原信号终止，绝不吞信号退 0。
         cleanup_fault = None
+        block_ok = True
         if CANCEL_SIGNALS:
             try:
                 signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
             except (AttributeError, OSError) as e:
+                block_ok = False
                 cleanup_fault = Fault("GIT", b"sigmask", "清理前屏蔽取消信号失败（%s）" % (getattr(e, "strerror", None) or e))
         try:
             cleanup_active_procs()
@@ -2218,6 +2247,9 @@ def main(argv):
             if cleanup_fault is None:
                 cleanup_fault = f
         if CANCEL_SIGNALS:
+            if block_ok:
+                # 取消信号已屏蔽，不会再有新的 C 处理器触发；先排净屏蔽前已入队的 Python 取消回调。
+                time.monotonic()
             if not hasattr(signal, "sigpending"):
                 if cleanup_fault is None:
                     cleanup_fault = Fault("GIT", b"cancel", "运行环境缺少 sigpending，无法核验清理期取消信号")
@@ -2232,6 +2264,13 @@ def main(argv):
                         if sig in pending:
                             _IN_CANCEL_CLEANUP = True
                             raise CancelledBySignal(sig)
+            if block_ok:
+                for sig in CANCEL_SIGNALS:
+                    try:
+                        signal.signal(sig, signal.SIG_DFL)
+                    except (OSError, ValueError) as e:
+                        if cleanup_fault is None:
+                            cleanup_fault = Fault("GIT", b"cancel", "交回取消信号默认处置失败（%s）" % (getattr(e, "strerror", None) or e))
             try:
                 signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)
             except (AttributeError, OSError) as e:
@@ -2242,26 +2281,16 @@ def main(argv):
         for code, obj, msg in sorted(reds):
             if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:
                 break
-        rc = 1
         if fault is None and not reds:
             err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),
                        idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)
             if err is None:
-                rc = 0
-            else:
-                fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
+                return 0
+            fault = ("OUTPUT", b"stdout", "绿行写不出：%s" % (err.strerror or type(err).__name__))
         if fault:
             emit(ERR_FD, b"FAULT", *fault, idle_timeout=STDERR_FORWARD_TIMEOUT_SEC, leading_lf=STDERR_NEEDS_LF)
-            rc = 2
-        # 活跃子进程已全部清扫：先触发可能已入队的 Python 取消处理器，再交回内核 SIG_DFL，
-        # 避免 main 返回后在 atexit 或解释器关闭阶段收到取消信号被吞成原退出码或打成未捕获异常。
-        time.monotonic()
-        for sig in CANCEL_SIGNALS:
-            try:
-                signal.signal(sig, signal.SIG_DFL)
-            except (OSError, ValueError):
-                pass
-        return rc
+            return 2
+        return 1
     except CancelledBySignal as c:
         _IN_CANCEL_CLEANUP = True
         if CANCEL_SIGNALS:
