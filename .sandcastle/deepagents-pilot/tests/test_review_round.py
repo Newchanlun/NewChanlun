@@ -18,6 +18,7 @@ from test_external_review import (
     _CURRENT_REGISTRATION_DAMAGE,
     Gateway,
     _advance_main,
+    _bind_test_receipt,
     _damage_current_registration,
     _deep_json,
     _empty_pass_round,
@@ -346,21 +347,50 @@ def test_mismatched_reused_outcome_prevents_fallback_to_older_pass(lane, env, fi
     assert sorted(_launches(lane)) == sorted(review.MODELS * 2)
 
 
-@pytest.mark.parametrize("damage", ["工蜂目录丢失", "派发表损坏", "非法槽位路径", None])
-def test_reuse_checks_expected_receipts_even_for_older_stale_run(lane, env, damage):
+@pytest.mark.parametrize("damage", [
+    "工蜂目录丢失", "派发表损坏", "非法槽位路径", "空回执", "缺绑定字段", "派发ID不匹配", "非终态回执",
+    "无派发记录", "进程记录损坏", "监督仍活着", "仅PID在途", "空槽位监督仍活着", "进程表不可读", "悬空链接",
+    None, "已观察到监督退出但PID复用", "已完成但PID复用",
+])
+def test_reuse_checks_expected_receipts_even_for_older_stale_run(lane, env, monkeypatch, damage):
     earlier = lane.target(1810, 1)
     folder = lane.state_root / "runs" / earlier.key
     worker = folder / _VERIFIER
-    review._save(worker / "launch.json", {})
+    binding = _bind_test_receipt(worker, earlier)
     stale = {
         "run_id": earlier.run_id, "target": asdict(earlier), "verdict": "STALE",
         "dispatched_slots": {"派发表损坏": _VERIFIER, "非法槽位路径": ["../outside"]}.get(damage, [_VERIFIER]),
     }
-    review._save(folder / "outcome.json", stale)
-    if damage is None:
-        review._save(worker / "receipt.json", {"status": "failed"})
-    else:
+    live_pid = 4_000_000
+    live_rows = []
+    if damage in ("工蜂目录丢失", "派发表损坏", "非法槽位路径"):
         shutil.rmtree(worker)
+    elif damage == "空回执":
+        review._save(worker / "receipt.json", {})
+    elif damage == "缺绑定字段":
+        review._save(worker / "receipt.json", {"status": "failed"})
+    elif damage == "派发ID不匹配":
+        review._save(worker / "receipt.json", {**binding, "status": "failed", "launch_id": "另一轮派发"})
+    elif damage == "非终态回执":
+        review._save(worker / "receipt.json", {**binding, "status": "running"})
+    elif damage == "无派发记录":
+        (worker / "launch.json").unlink()
+    elif damage == "进程记录损坏":
+        (worker / "process.json").write_text("{")
+    elif damage in ("监督仍活着", "空槽位监督仍活着"):
+        active = worker if damage == "监督仍活着" else folder / "retired-worker"
+        live_rows.append((live_pid, 1, "S", f"node worker --output-dir {active}"))
+    elif damage in ("仅PID在途", "已观察到监督退出但PID复用", "已完成但PID复用"):
+        live_rows.append((live_pid, 1, "S", "unrelated-process"))
+        review._save(worker / "process.json", {**binding, "pid": live_pid})
+        if damage == "已观察到监督退出但PID复用":
+            review._save(worker / "receipt.json", {**binding, "status": "failed",
+                                                   "failure_reason": "SupervisorExitedWithoutReceipt"})
+        elif damage == "已完成但PID复用":
+            stale.update(stale_from_verdict="FAILED", state="error")
+    elif damage == "悬空链接":
+        (folder / "retired-worker").symlink_to(folder / "not-found", target_is_directory=True)
+    review._save(folder / "outcome.json", stale)
     passed = lane.review_pr(1810, 2)
     assert [r["verdict"] for r in passed["reviews"]] == ["PASS", "PASS"]
     _advance_main(lane, env)
@@ -368,16 +398,29 @@ def test_reuse_checks_expected_receipts_even_for_older_stale_run(lane, env, dama
     assert target.head_sha != earlier.head_sha
     assert target.patch_id == earlier.patch_id == passed["target"]["patch_id"]
 
-    assert lane._settled({"target": asdict(earlier), "outcome": stale}) is (damage is None)
-    assert lane._reuse_source(target) == (passed if damage is None else None)
-    result = lane.review_pr(1810)
+    real_ps = review._ps_rows
+
+    def rows():
+        if damage == "进程表不可读":
+            raise subprocess.TimeoutExpired(["ps"], 1)
+        return [*real_ps(), *live_rows]
+
+    reusable = damage in (None, "已观察到监督退出但PID复用", "已完成但PID复用")
+    # 进程表无法读取时不允许启动新工蜂。该用例验证历史判断，其余用例走完整替代路径。
+    with monkeypatch.context() as scoped:
+        scoped.setattr(review, "_ps_rows", rows)
+        assert lane._settled({"target": asdict(earlier), "outcome": stale}) is reusable
+        assert lane._reuse_source(target) == (passed if reusable else None)
+        if damage == "进程表不可读":
+            return
+        result = lane.review_pr(1810)
     assert result["publication"]["state"] == "success"
-    if damage is None:
+    if reusable:
         assert result["reused_from"]["run_id"] == passed["run_id"]
     else:
         assert "reused_from" not in result
         assert [r["verdict"] for r in result["reviews"]] == ["PASS", "PASS"]
-    assert sorted(_launches(lane)) == sorted(review.MODELS * (1 if damage is None else 2))
+    assert sorted(_launches(lane)) == sorted(review.MODELS * (1 if reusable else 2))
 
 
 def test_reuse_rejects_historical_row_not_matching_registered_directory(lane, env):

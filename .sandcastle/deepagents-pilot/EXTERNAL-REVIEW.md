@@ -46,7 +46,9 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 落后 PR 先追平，再审新 head。分支保护未启用 strict 或 enforce_admins、缺少必需检查，或审查检查未绑定审查专用 App 时，巡检不合入、不追平。追平既不占队首，也不发出写请求。分配队首前，巡检核对本地登记和当前契约最新 run 的终态。任一终态 journal 为 `pending`、失败或错误 journal 为 `done`，或已有终态写入记录却无法把 `outcome.json` 绑定到该 run 时，不追平，也不占队首。远端显示 `pending` 或 `success` 不改变这条规则。
 
-已发送或已发布的裁决只有原裁决为 `PASS` 且状态为 `success` 时才允许追平。`publication` 和 `done` journal 的 `result` 均须含正整数 ID，SHA、状态和描述须匹配登记的 run；两份记录并存时，ID 也须一致。沿用 PASS 的描述还须绑定 `reused_from` 的来源。若 journal 已记为 `reconciled_not_applied` 却仍有 `publication`，须先人工对账。归属有效、未发送终态且无 `publication` 的中途 `STALE` 不挡追平。登记、当前契约裁决或当前契约终态 journal 损坏时不追平，也不占队首。
+已发送或已发布的裁决只有原裁决为 `PASS` 且状态为 `success` 时才允许追平。`publication` 和 `done` journal 的 `result` 均须含正整数 ID，SHA、状态和描述须匹配登记的 run；两份记录并存时，ID 也须一致。沿用 PASS 的描述还须绑定 `reused_from` 的来源。若 journal 已记为 `reconciled_not_applied` 却仍有 `publication`，须先人工对账。
+
+未发送终态且无 `publication` 时，归属有效的中途 `STALE` 不挡追平。已有的 `verdict`、`stale_from_verdict` 和 `state` 必须有效且相容。当前分级契约下，如果 `STALE` 保留原 `PASS` 或 `BLOCK`，或裁决本身是 `PASS` 或 `BLOCK`，则须有完整自洽的 `graded_round`。非沿用裁决的分级明细还须与 `reviews` 和 `verifier` 重算的结果一致。未发布的沿用裁决仍须通过沿用证据校验。登记、当前契约裁决或当前契约终态 journal 损坏时，落后的 PR 不追平，也不占队首。
 
 读取绑定 App 的审查状态时，失败或在途的最新同名 check run 优先。若 check run 成功，则保留现有的 commit status（含 ID 和描述），无论该 status 成功或失败；没有 commit status 时，成功的 check run 不能代替合入所需的发布回执。同名 check run 有 `started_at` 时按开始时间取最新，同一时间按 ID 决胜；缺少有效 `started_at` 的记录中取最大 ID，若该记录仍在途或 ID 更新，就不让旧记录覆盖它。
 
@@ -56,7 +58,9 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 合入与追平使用同一套分级 PASS 校验；已发布 PASS 即使后来改记 `STALE`，追平也照此校验。认领当前契约的非沿用终态时，控制器从保存的 `reviews` 和 `verifier` 重算 PASS 或 BLOCK。工蜂结论缺失或重算结果与 `graded_round` 不一致时，保留 `outcome.json`，转人工对账，不发状态。重算沿用首次回执校验的格式：容器 ID 为 12–64 位小写十六进制，session ID 为 1–100 位 ASCII 字母、数字或连字符。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `graded_round.verified == {}`。沿用结果不能含本轮派发证据，判据与续发、终态认领和沿用来源核对相同（见「沿用旧 PASS」）。
 
-合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检先确认没有在途审查，再重读分支保护、`allow_auto_merge` 和审查 App 绑定。strict 或 enforce_admins 关闭、必需检查缺失，或审查 App 绑定不符时，巡检取消写入。分支保护或仓库设置读不到，或 `allow_auto_merge` 已打开时，巡检按证据不足处理，并尝试撤掉当前 PR 挂着的原生 auto-merge。复核读源超时则停止本轮后续写入，走失败关闭流程。写入门仍满足时，巡检使用新读到的绑定复核：
+计划阶段发现 `allow_auto_merge=true` 或无法确认该设置时，巡检本轮不合入、不追平。已挂原生 auto-merge 或挂载状态不明的 PR 在本轮安排撤销，包括只在等审查或 CI 的普通 PR。若计划中途超时，这些 PR 仍纳入失败关闭的撤销范围。
+
+合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检先确认没有在途审查，再重读分支保护、`allow_auto_merge` 和审查 App 绑定。strict 或 enforce_admins 关闭、必需检查缺失，或审查 App 绑定不符时，巡检取消写入。分支保护读取失败、仓库设置无法确认或 `allow_auto_merge` 已打开时，巡检按证据不足处理，并尝试撤掉当前 PR 的原生 auto-merge，即使计划时未挂。复核读源超时时，巡检先尽力撤当前 PR 的原生 auto-merge，在同条日志记录撤销结果，再中止后续合入和追平。外层失败关闭流程处理尚未确认安全的 PR。写入门仍满足时，巡检使用新读到的绑定复核：
 
 - 合入前，重读 `MERGE_CHECKS` 中全部绑定检查（`deepagents/review`、`ci-ok`、`DevSkim`）和审查 App 的 `deepagents/review` 状态明细。三项均须为 `success`，且状态明细须与本地当前契约的 PASS 一致。即使分支保护不要求 `DevSkim`，它仍须通过。
 - 追平前，重读绑定检查和一次 `review_status`，再核对本地登记和终态 journal。任一证据触发上述追平限制，就取消写入。
@@ -192,9 +196,13 @@ HOST 切换步骤：
 
 对未发送的沿用结果，控制器先核对当前 run，再重做部署准入，并持 PR 锁重验来源、复核当前 run。沿用结果的 `reviews` 须为空列表，`verifier` 须为 `null`，`dispatched_slots` 须缺省或为空列表，且不得有 `worker_digests`。如果任一槽位有派发痕迹或 `prepare.json`、run 目录有 `effects` 以外的符号链接，或该 run 有残留 checkout，控制器保留原 `outcome.json` 等待人工对账，不发布也不记 `STALE`。发现仍有活动监督时也停止续发。没有这些冲突时，只有裁决、分级明细和来源记录与重验一致，控制器才用本次准入记录发布 `success`；否则另存原裁决为 `outcome.reuse-invalidated-*.json`，并把当前结果记为 `STALE`。
 
-以下情况照常双审：当前 head 上已经有过别的 run（对同一 head 再发 attempt 就是要求重新独审）；补丁不同；原结论是 BLOCK、FAILED 或 STALE；当前 run 目录不是真实目录，或除 `target.json`、`owner.lock`、`effects` 外还有任何条目（包括退役槽位、链接和残留文件）；同一补丁的任何其他 run 尚未完结——先核对每份 `outcome.json` 的 run ID 和冻结目标是否匹配所在目录的 `target.json`，再检查所有已派发工蜂是否都有可读回执；outcome 存在本身不算完结，它可能写于另一位 reviewer 仍在运行时（包括在途的显式重审、STALE）；作为沿用来源的 PASS run 也必须已完结；按登记时间从新到旧查同补丁 run。第一条真实重审是唯一候选。其状态、合同或证据不符时退回双审，不回退到更早的 PASS；同一补丁的任何 run 里任一 reviewer 留下过 BLOCK 证据——不看整轮结论，逐个读 outcome 的逐位结论、各 worker 的 receipt 结果，以及 events 里的最终消息（receipt 未能消费结果或汇总前中断时 BLOCK 只在这里；能解析成结果对象就按 status 与 summary 首行判定，说明里引用「VERDICT: BLOCK」不算，解析不了才按整段文本匹配），证据读不了（含 `_read` 的权限、属主、符号链接拒绝）按 BLOCK 处理，退回双审，不影响登记；历史 outcome 读不了（JSON 损坏、权限）时不沿用，登记与双审照常；policy、模型、提示词或 controller 有变；部署准入不通过，或任一回执的镜像或隔离合同摘要缺失或不符；找不到可重算补丁身份的原 run；原 run 本身就是沿用来的。
+以下情况照常双审：同一 head 上已有其他 run；补丁不同或无法核实原补丁身份；policy、模型、提示词或 controller 有变；当前 run 目录不是真实目录，或除 `target.json`、`owner.lock`、`effects` 外还有其他条目；部署准入不通过，或回执的镜像或隔离合同摘要缺失或不符。
 
-`_settled()` 同时检查磁盘上的派发痕迹和 `outcome.json` 中登记的派发槽位。即使整个工蜂目录丢失，`dispatched_slots` 或历史裁决记录显示已派发的槽位仍须有可读的 `receipt.json`。派发记录格式损坏、槽位路径非法或缺少应有的回执时，不沿用同补丁 PASS。
+控制器核对同补丁的所有历史 `outcome.json`。run ID 和冻结目标必须匹配所在目录的 `target.json`。任何历史 run 尚未完结、裁决不可读或留下 BLOCK 证据时，新 head 退回双审。BLOCK 证据包括逐位裁决、工蜂回执结果和 `events.jsonl` 的最终消息。最终消息能解析成结果对象时，按 `status` 和 `summary` 首行判定，不把说明中引用的 `VERDICT: BLOCK` 当成结论。解析不了时按整段文本匹配。证据文件无法读取时按 BLOCK 处理，不影响登记。
+
+`_settled()` 根据磁盘派发痕迹、`dispatched_slots` 和历史裁决识别已派发槽位，包括退役发现者和核实器。每个槽位须有与本次派发绑定的终态 `receipt.json`，并通过监督退出核查。进程表读失败、仍有匹配该 run 的活动监督、存在 `effects` 以外的符号链接，或任一槽位的回执和派发记录损坏、缺失或冲突时，不沿用。中途 `STALE` 的绑定 PID 仍活跃时也不沿用，除非宿主已用 `SupervisorExitedWithoutReceipt` 确认监督退出。已结案且回执有效时，无关进程复用旧 PID 不影响判断。
+
+通过上述检查后，控制器按登记时间从新到旧查同补丁 run。第一条真实重审是唯一来源候选；沿用产物不能作来源。候选的状态、合同或证据不符时退回双审，不回退到更早的 PASS。
 
 原 run 的 `status-success.json` 须为 `done`，且不能同时有 `pending` 或 `done` 的 `status-failure.json` 或 `status-error.json`。原 run 和中间沿用 PASS 都要核对 `result` 与 `outcome.json` 的 `publication`：两者须有相同的正整数 ID，SHA、`success` 状态和描述都须匹配本 run。缺少记录或两份记录冲突时，新 head 双审，不回退到更早的 PASS。
 
@@ -221,9 +229,13 @@ HOST 切换步骤：
 
 等待或回收 checkout 时，控制器始终核对 `launch.json`、`process.json` 和 `supervisor.json`，不因 `launch.json` 已匹配而跳过其他记录。前两份记录的非空派发身份和已有的冻结目标字段不能冲突；若存在 `supervisor.json`，它必须可读，`launch_id` 必须匹配回执，`model` 必须匹配槽位，且上述六个冻结目标字段必须全部匹配。任一冲突或监督记录不完整时，拒绝回执；派发身份冲突或不明时转人工对账。三份记录任一可提供匹配绑定。没有记录能绑定派发且未见活动监督时，控制器可用原回执结束等待，但不凭该回执回收 checkout。缺少有效的 `launch.json` 仍记 `FAILED`，原回执保留。
 
-控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中的 Node 监督进程 PID，两者可以不同。存在 `supervisor.json` 时，记录必须可读，Node PID 必须为正整数并绑定派发、槽位和全部六个冻结目标字段；不满足就不能仅凭启动器 PID 确认退出。没有有效终态回执时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。身份冲突或无法确认退出时，转人工对账，不补记回执。回执无效且没有已绑定 PID 的槽位仍未完结：不派核实器、不写汇总，也不发布 `error`。
+控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中的 Node 监督进程 PID，两者可以不同。存在 `supervisor.json` 时，记录必须可读，Node PID 必须为正整数并绑定派发、槽位和全部六个冻结目标字段。不满足这些条件时，控制器不能仅凭启动器 PID 确认退出。回执文件缺失时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。身份冲突或无法确认退出时，转人工对账，不补记回执。
 
-确认退出且 `receipt.json` 不存在时，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。补记回执保存冻结目标、槽位 `model` 及已核对的 `launch_id`，下次续跑可识别该终态，即使原 PID 已被复用。回执或审阅日志的 JSON 嵌套过深时，控制器按无效证据处理。确认监督退出后，保留坏回执，整轮记 `FAILED` 并发布 `error`。
+确认退出且 `receipt.json` 不存在时，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。补记回执保存冻结目标、槽位 `model` 及已核对的 `launch_id`，下次续跑可识别该终态，即使原 PID 已被复用。
+
+若 `receipt.json` 已存在，但文件损坏、JSON 嵌套过深、状态非终态或无法通过 `_read_terminal_receipt` 的派发校验，即使监督已退出，控制器仍把该槽位判为未完成。控制器保留原回执和 `pending` 状态，等待人工对账，不汇总、不发布 `error`。
+
+若回执已绑定本次派发且到达终态，但其中的审查结果或审阅日志（`events.jsonl`、`session.jsonl`）格式无效、JSON 嵌套过深或隔离证据不符，控制器在确认监督退出后保留原证据，整轮记 `FAILED` 并发布 `error`。
 
 派核实器前、汇总前及恢复未发布裁决时，控制器重查已派发槽位的 `process.json`、`supervisor.json`、回执和监督进程。首次汇总和派核实器前，以已观察到的派发、校验结果补齐应查槽位。已派发槽位整目录丢失、派发身份冲突或监督仍活跃时，转人工对账，不派核实器、不写汇总或发布终态。已校验槽位的回执消失时，须有绑定 PID、这些 PID 均已退出，且未见活动监督或身份冲突，才按证据缺失处理。续发时已有 `outcome.json`，也用同一条件区分已退出与未确认退出：确认退出后，缺失回执使重验降为 `FAILED` 并发布 `error`；仍存活、身份冲突或没有绑定 PID 可供核实时，保留原结果并转人工对账，不发布终态。
 

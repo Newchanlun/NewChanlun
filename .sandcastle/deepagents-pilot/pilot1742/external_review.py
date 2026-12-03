@@ -1535,23 +1535,47 @@ class ExternalReview:
         return unfinished
 
     def _settled(self, row: dict, *, folder: Path | None = None) -> bool:
-        """可参与沿用判断的完结 run：顶层 outcome 存在，且所有已派发 reviewer 都有可读回执（证据完整）。
-        outcome 存在本身不算完结：它可能写于另一位 reviewer 仍在运行时（例如 STALE，或旧版本的恢复聚合）。"""
-        if not row["outcome"]:
+        """沿用前确认历史 run 的已派发槽位都有绑定终态回执，且监督已退出。"""
+        target = _target_from_record(row.get("target"))
+        outcome = row.get("outcome")
+        if target is None or not isinstance(outcome, dict) or not outcome:
+            return False
+        registered = self.state_root / "runs" / target.key
+        if folder is None:
+            folder = registered
+        if folder != registered:
             return False
         try:
-            expected = _expected_dispatched_slots(row["outcome"])
-        except EffectPending:
+            expected = _expected_dispatched_slots(outcome)
+            rows = _ps_rows()
+        except (EffectPending, OSError, subprocess.SubprocessError, ValueError):
             return False
-        if folder is None:
-            folder = self.state_root / "runs" / ReviewTarget(**row["target"]).key
-        slots = dict.fromkeys([*self._reviewers(folder), *expected])
+        live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
+        folder_prefix = f" --output-dir {folder}/"
+        if any(not state.startswith("Z") and folder_prefix in f" {command}" for _, _, state, command in rows):
+            return False
+        if any(entry.name != "effects" and entry.is_symlink() for entry in folder.iterdir()):
+            return False
+
+        verdict = outcome.get("verdict")
+        effective = outcome.get("stale_from_verdict") if verdict == "STALE" else verdict
+        finalized = effective in ("PASS", "BLOCK", "FAILED")
+        slots = dict.fromkeys([*self._reviewers(folder), _verifier_slot(), *expected])
         for model in slots:
             if Path(model).name != model or model == "..":
                 return False
             worker = folder / model
-            if (model in expected or _worker_dispatched(worker)) and _read_worker_record(worker / "receipt.json") is None:
+            if worker.is_symlink():
                 return False
+            if model in expected or _worker_dispatched(worker):
+                record = _read_terminal_receipt(worker, target, require_dispatch_binding=True, rows=rows)
+                if record is None or supervisor_alive(worker, rows):
+                    return False
+                pids, _ = _recorded_supervisor_pids(worker, target, _read_worker_record(worker / "launch.json"))
+                observed_exit = (record.get("status") == "failed"
+                                 and record.get("failure_reason") == "SupervisorExitedWithoutReceipt")
+                if pids is None or (not finalized and not observed_exit and live_pids.intersection(pids)):
+                    return False
         return True
 
     def _reviewer_blocked(self, row: dict, *, folder: Path | None = None) -> bool:

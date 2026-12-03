@@ -44,6 +44,14 @@ def _deep_json():
     return '{"nested":' + "[" * depth + "0" + "]" * depth + "}"
 
 
+def _bind_test_receipt(worker, target, **fields):
+    binding = {field: getattr(target, field) for field in module._TARGET_RECEIPT_FIELDS}
+    binding.update(model=module._slot_model(worker.name), launch_id=str(uuid.uuid4()))
+    module._save(worker / "launch.json", binding)
+    module._save(worker / "receipt.json", {**binding, "status": "failed", **fields})
+    return binding
+
+
 class Gateway:
     bot = "newchanlun-deepagents-1742[bot]"
     def __init__(self, env):
@@ -2106,24 +2114,31 @@ def test_block_run_with_unknown_patch_vetoes_reuse(lane, env, monkeypatch):
     saved = {**second, "target": registered}
     module._save(folder / "target.json", registered)
     module._save(folder / "outcome.json", saved)
+    for worker in (entry for entry in folder.iterdir() if entry.name != "effects" and entry.is_dir()):
+        for name in ("launch.json", "receipt.json", "process.json", "supervisor.json"):
+            path = worker / name
+            if path.exists():
+                module._save(path, {**module._read(path), "head_sha": legacy.head_sha})
     assert module._valid_target_contract(legacy) and lane._patch_of(registered) is None
-    assert lane._settled({"outcome": saved}, folder=folder) and saved["verdict"] == "BLOCK"
+    assert lane._settled({"target": registered, "outcome": saved}, folder=folder) and saved["verdict"] == "BLOCK"
     result = lane.review_pr(1810)
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
 
 
 def test_block_only_in_events_of_failed_receipt_vetoes_reuse(lane, env):
     """#1912 run 75aad755 的形状：receipt 停在 transcript 失败、result=None，BLOCK 只在 events 的最终消息里。"""
-    first = lane.review_pr(1810)
+    lane.review_pr(1810)
     second = lane.target(1810, 2)
-    worker = lane.state_root / "runs" / second.key / MODELS[1]
-    worker.mkdir(parents=True)
-    (worker / "receipt.json").write_text(json.dumps({"status": "failed", "phase": "transcript", "result": None}))
+    folder = lane.state_root / "runs" / second.key
+    worker = folder / MODELS[1]
+    _bind_test_receipt(worker, second, phase="transcript", result=None)
     message = "```json\n" + json.dumps({"status": "blocked", "summary": "VERDICT: BLOCK\nx"}) + "\n```"
     (worker / "events.jsonl").write_text(json.dumps({"type": "item.completed",
                                                      "item": {"type": "agent_message", "text": message}}) + "\n")
-    (lane.state_root / "runs" / second.key / "outcome.json").write_text(json.dumps(
-        {"run_id": second.run_id, "verdict": "FAILED", "state": "error", "target": first["target"], "reviews": []}))
+    outcome = {"run_id": second.run_id, "verdict": "FAILED", "state": "error", "target": asdict(second), "reviews": []}
+    module._save(folder / "outcome.json", outcome)
+    row = {"target": asdict(second), "outcome": outcome}
+    assert lane._settled(row, folder=folder) and lane._reviewer_blocked(row, folder=folder)
     _advance_main(lane, env)
     result = lane.review_pr(1810)
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)

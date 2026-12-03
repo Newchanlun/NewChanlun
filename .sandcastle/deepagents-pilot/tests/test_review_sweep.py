@@ -577,7 +577,8 @@ def test_merge_rereads_latest_status_under_head_lock(lane, monkeypatch, change):
         with pytest.raises(SourceUnreadable) as caught:
             sweep.tick()
         assert acts(caught.value.actions) == ["done", "evidence-insufficient"]
-        assert caught.value.actions[-1]["reason"] == str(caught.value) and not github.calls
+        assert caught.value.actions[-1]["reason"] == str(caught.value)
+        assert caught.value.actions[-1]["auto_merge_withdrawn"] and github.calls == [("disable", number)]
     else:
         actions = sweep.tick()
         if change == "另一张 PR 发布":
@@ -663,11 +664,81 @@ def test_locked_ps_failure_aborts_remaining_writes_and_calls_fail_closed(lane, m
     actions = failed.value.actions
     assert len(reads) == 1 + locked_read  # tick 的初始快照也用于计划。
     assert acts(actions, number)[-1] == "evidence-insufficient"
+    assert next(a for a in actions if a.get("pr") == number and a["action"] == "evidence-insufficient")[
+        "auto_merge_withdrawn"] is True
     assert not any(a["action"] == "write-unknown" for a in actions)
     assert acts(actions, 1811) == ["done"]
     assert any(a["pr"] == 1812 and a["action"] == "fail-closed-withdraw" and a["auto_merge_withdrawn"]
                for a in actions)
-    assert github.calls == [("disable", 1812)]
+    assert github.calls == [("disable", number), ("disable", 1812)]
+
+
+@pytest.mark.parametrize(("endpoint", "fault"), [
+    (endpoint, fault) for endpoint in ("required_checks", "allow_auto_merge")
+    for fault in ("读超时", "读和撤销均超时", "读取失败")
+] + [("allow_auto_merge", "设置开启")])
+def test_locked_gate_failure_withdraws_auto_merge_armed_after_planning(lane, monkeypatch, endpoint, fault):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    _more_pulls(lane, github, [1811, 1812])
+    first = published_pass(lane, github=github)
+    next_target = published_pass(lane, github._pr(1811), github)
+    for target in (first, next_target):
+        green(github, target.head_sha)
+    number, head = first.pr_number, first.head_sha
+    github.states[number] = {"mergeable_state": "behind"}
+    github.states[1812] = {"auto_merge": True}
+    files = github.pr_files
+
+    def read_files(n):
+        if n == 1812:
+            raise OSError("文件清单不可读")
+        return files(n)
+
+    gate = getattr(github, endpoint)
+    read_timeout = SourceUnreadable(endpoint, subprocess.TimeoutExpired([endpoint], 1))
+    withdraw_timeout = SourceUnreadable("disable_auto_merge", subprocess.TimeoutExpired(["disable_auto_merge"], 1))
+    reads = 0
+
+    def read_gate():
+        nonlocal reads
+        reads += 1
+        if reads != 2:
+            return gate()
+        _assert_review_write_locks_held(lane, number, head)
+        assert not github.pr(number)["auto_merge"]
+        github.states[number]["auto_merge"] = True  # 计划阶段没挂，持锁复核时才挂上。
+        if fault == "设置开启":
+            return True
+        if fault == "读取失败":
+            raise OSError("门禁读取失败")
+        raise read_timeout
+
+    disable = github.disable_auto_merge
+
+    def withdraw(n):
+        disable(n)
+        if n == number and fault == "读和撤销均超时":
+            raise withdraw_timeout
+
+    monkeypatch.setattr(github, endpoint, read_gate)
+    monkeypatch.setattr(github, "pr_files", read_files)
+    monkeypatch.setattr(github, "disable_auto_merge", withdraw)
+    if "超时" in fault:
+        with pytest.raises(SourceUnreadable) as caught:
+            sweep.tick()
+        assert caught.value is read_timeout
+        actions = caught.value.actions
+        assert acts(actions, 1811) == ["done"]
+        assert acts(actions, 1812)[-1] == "fail-closed-withdraw"
+        assert github.calls == [("disable", number), ("disable", 1812)]
+    else:
+        actions = sweep.tick()
+        assert github.calls[0] == ("disable", number)
+        assert ("update", number, head) not in github.calls
+    record = next(a for a in actions if a.get("pr") == number and a["action"] == "evidence-insufficient")
+    assert record["auto_merge_withdrawn"] is (fault != "读和撤销均超时")
+    if fault == "读和撤销均超时":
+        assert record["withdraw_error"] == str(withdraw_timeout)
 
 
 @pytest.mark.parametrize("command", _MIGRATE_COMMANDS)
@@ -878,6 +949,19 @@ def test_unpublished_stale_allows_catchup_only_after_supervisor_exit(
         outcome["state"] = {"PASS": "success", "BLOCK": "failure", "FAILED": "error"}[stale_from]
     else:
         outcome.pop("state")
+    if stale_from == "BLOCK":
+        _damage_saved_pass_round(outcome, "核实成立")
+        _, _, decision, _ = review._adjudicate_round(
+            [review.ReviewOutcome(**record) for record in outcome["reviews"]],
+            review.ReviewOutcome(**outcome["verifier"]),
+        )
+        assert decision is not None and decision.verdict == "BLOCK"
+        outcome["graded_round"] = review.serialize_graded_round(decision)
+        _settled_worker(path.parent, target, review._verifier_slot())
+    elif stale_from in (None, "FAILED"):
+        outcome["graded_round"] = None
+        if stale_from == "FAILED":
+            outcome["reviews"][0].update(verdict="FAILED", reason="审阅失败")
     review._save(path, outcome)
     worker, launch, row = _detached_supervisor(lane, target, MODELS[0], pid_only=not real_supervisor)
     receipt_path = worker / "receipt.json"
@@ -1073,7 +1157,8 @@ def test_merge_rereads_all_checks_under_both_locks(lane, monkeypatch, check, sta
         with pytest.raises(SourceUnreadable, match="合入前重读检查超时"):
             sweep.merge_actions(pulls, states, out=out)
         assert acts(out, number) == ["evidence-insufficient"]
-        assert acts(out, other.pr_number) == [] and github.calls == []
+        assert out[-1]["auto_merge_withdrawn"]
+        assert acts(out, other.pr_number) == [] and github.calls == [("disable", number)]
     else:
         sweep.merge_actions(pulls, states, out=out)
         assert acts(out, number) == ["waiting"]
@@ -1267,6 +1352,56 @@ def test_update_requires_same_graded_pass_evidence_in_plan_and_under_both_locks(
     actions = sweep.merge_actions(pulls, states)
     assert checked == [head, head] and not github.calls
     assert acts(actions, number) == ["behind-waiting"] and actions[0]["queue_head"] is False
+
+
+@pytest.mark.parametrize("damage", [
+    {"graded_round": {}}, {"graded_round": None}, {"reviews": []}, {"verdict": []}, {"state": {}},
+    {"state": "failure"}, {"stale_from_verdict": "error"}, {"stale_from_verdict": None},
+    {"verdict": "PASS"}, {"verdict": "STALE", "state": None, "stale_from_verdict": None},
+    "无分级裁决",
+])
+def test_damaged_unpublished_stale_cannot_claim_queue_or_update_under_locks(lane, monkeypatch, damage):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane)
+    number, head = target.pr_number, target.head_sha
+    path = lane.state_root / "runs" / target.key / "outcome.json"
+    valid = review._read(path)
+    del valid["publication"]
+    valid.update(verdict="STALE", stale_from_verdict="PASS")
+    invalid = copy.deepcopy(valid)
+    if damage == "无分级裁决":
+        del invalid["graded_round"]
+    else:
+        invalid.update(damage)
+    green(github, head, **{review.CONTEXT: "pending"})
+    github.review_statuses[head] = {"sha": head, "state": "pending"}
+    _more_pulls(lane, github, [1811])
+    github.states[number] = github.states[1811] = {"mergeable_state": "behind"}
+    pulls = github.open_pulls()
+    states = {pr["number"]: github.pr(pr["number"]) for pr in pulls}
+
+    review._save(path, valid)
+    assert sweep._can_update_branch(number, head, github.review_statuses[head])
+    read_status = github.review_status
+    reads = []
+
+    def damage_after_planning(sha, app_id):
+        reads.append(sha)
+        if len(reads) == 2:
+            _assert_review_write_locks_held(lane, number, head)
+            review._save(path, invalid)
+        return read_status(sha, app_id)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(github, "review_status", damage_after_planning)
+        actions = sweep.merge_actions(pulls, states)
+    assert reads == [head, head]
+    assert not github.calls and acts(actions, number) == ["behind-waiting"]
+    assert actions[0]["queue_head"] is False
+
+    actions = sweep.merge_actions(pulls, states)
+    assert acts(actions, number) == ["behind-waiting"] and actions[0]["queue_head"] is False
+    assert github.calls == [("update", 1811, github._pr(1811)["head"]["sha"])]
 
 
 @pytest.mark.parametrize("field", ["model", "verdict", "session_id", "reason", "findings", "container_id"])
@@ -2004,7 +2139,8 @@ def test_update_rereads_review_status_once_under_both_locks(lane, monkeypatch, c
                 "读取失败": "evidence-insufficient", "未变化": "update-branch"}
     assert acts(out) == [expected[change]]
     assert check_reads == status_reads == [head, head]
-    assert github.calls == ([("update", number, head)] if change == "未变化" else [])
+    expected_writes = {"未变化": [("update", number, head)], "读取超时": [("disable", number)]}
+    assert github.calls == expected_writes.get(change, [])
 
 
 @pytest.mark.parametrize("remote_state", ["pending", "success"])
@@ -2302,7 +2438,8 @@ def test_update_rechecks_local_and_remote_gate_under_both_locks(lane, monkeypatc
     if change == "复核超时":
         with pytest.raises(SourceUnreadable, match="追平前读取超时"):
             sweep.merge_actions(pulls, states, out=out)
-        assert acts(out) == ["evidence-insufficient"] and not github.calls
+        assert acts(out) == ["evidence-insufficient"]
+        assert out[-1]["auto_merge_withdrawn"] and github.calls == [("disable", number)]
     else:
         actions = sweep.merge_actions(pulls, states)
         assert acts(actions, other.pr_number) == ["merged"]
@@ -3153,7 +3290,8 @@ def test_actions_done_before_a_timeout_are_still_logged(lane, capsys):
     lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
     assert merges == [1805]
     assert any(a.get("pr") == 1805 and a["action"] == "merged" for a in lines)
-    assert any(a.get("pr") == 1810 and a["action"] == "write-unknown" for a in lines)
+    timed_out = next(a for a in lines if a.get("pr") == 1810 and a["action"] == "write-unknown")
+    assert timed_out["auto_merge_withdrawn"] and github.calls == [("disable", 1810)]
     assert lines[-1]["action"] == "round-skipped"
 
 
@@ -3273,6 +3411,39 @@ def test_repo_allowing_native_auto_merge_blocks_all_merges_and_updates(lane, set
     flagged = next(a for a in actions if a["action"] == "native-auto-merge-enabled")
     assert ("allow_auto_merge=true" in flagged["reason"]) == (setting == "enabled")
     assert github.calls == [("disable", 1810)]                     # 只撤，不合入、不追平
+
+
+@pytest.mark.parametrize("setting", ["enabled", "unreadable"])
+def test_initial_native_gate_withdraws_armed_waiting_pulls(lane, setting):
+    sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
+    _more_pulls(lane, github, [1811, 1812])
+    for number in (1810, 1811, 1812):
+        head = github._pr(number)["head"]["sha"]
+        green(github, head)
+        github.review_statuses[head] = {"sha": head, "state": "success", "description": "旧契约已通过"}
+    github.states[1810] = {"auto_merge": True}
+    github.states[1811] = {"auto_merge": True, "mergeable_state": "behind"}
+    github.allow_auto_merge = (lambda: True) if setting == "enabled" else _raise
+
+    actions = sweep.tick()
+    assert acts(actions, 1810) == ["queued", "waiting"]
+    assert acts(actions, 1811)[-1] == "behind-waiting"
+    assert github.calls == [("disable", 1810), ("disable", 1811)]
+    assert [a["pr"] for a in actions if a.get("auto_merge_withdrawn")] == [1810, 1811]
+
+
+def test_initial_native_gate_keeps_armed_waiting_pull_in_fail_closed(lane, monkeypatch):
+    sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
+    _more_pulls(lane, github, [1811])
+    github.states[1810] = {"auto_merge": True}
+    github.allow_auto_merge = lambda: True
+    files = github.pr_files
+    monkeypatch.setattr(github, "pr_files", lambda n: _hang() if n == 1811 else files(n))
+
+    with pytest.raises(SourceUnreadable) as caught:
+        sweep.tick()
+    assert acts(caught.value.actions, 1810)[-1] == "fail-closed-withdraw"
+    assert github.calls == [("disable", 1810)]
 
 
 def test_repo_with_native_auto_merge_disabled_merges_normally(lane):
@@ -3855,7 +4026,8 @@ def test_merge_gate_is_read_again_under_both_write_locks(lane, monkeypatch, behi
     if change == "gate timeout":
         with pytest.raises(SourceUnreadable):
             sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)}, out=out)
-        assert acts(out) == ["evidence-insufficient"] and not github.calls
+        assert acts(out) == ["evidence-insufficient"]
+        assert out[-1]["auto_merge_withdrawn"] and github.calls == [("disable", number)]
     else:
         actions = sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)})
         if change in ("native", "required unreadable", "native unreadable"):

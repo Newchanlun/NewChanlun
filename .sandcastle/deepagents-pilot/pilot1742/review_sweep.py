@@ -33,7 +33,7 @@ sync(number, base, head)，未注入报 needs-source-sync。
 唯一的自动合入路径是本模块带 sha 的 REST 合入：仓库设置 allow_auto_merge 已关（GET /repos/{owner}/{repo} 的
 allow_auto_merge=false，2026-11-09 由主控关闭），GitHub 原生 auto-merge 根本挂不上，所以有写权限的人也不能在两轮之间给
 触及两类的 PR 挂原生 auto-merge、等检查转绿由 GitHub 自己合入。sweep 每轮读这个设置：为 true 或读不到时本轮一律不合入、
-不追平，记 native-auto-merge-enabled；撤原生 auto-merge 的逻辑保留，作为纵深防御。
+不追平，记 native-auto-merge-enabled，并为已挂或状态不明的 PR 安排撤销，即使它只在等审查或 CI。
 合入在代码里默认关；只给 --review-sweep 时只派审。#1915 合入后（main 的合入不设人工批准），部署模板加了
 --review-sweep-auto-merge；关掉的方法见 EXECUTOR.md「附带正式审查」。
 完整清单：files 接口最多 3000 个且需与 changed_files 相符；否则用本地精确 diff；两者都拿不到报 evidence-insufficient
@@ -46,8 +46,8 @@ allow_auto_merge=false，2026-11-09 由主控关闭），GitHub 原生 auto-merg
 合入或追平前非阻塞地先取 PR 锁，再取发布者共用的 head 状态锁；任一锁被占用便跳过该 PR。
 持双锁读远端之前和发出写请求之前，均复核控制器及已登记的独立监督进程。ps 读取限时 PS_TIMEOUT_SECONDS。
 每个 gh 调用都有 GH_TIMEOUT_SECONDS 上限；超时按输入源读不到处理（SourceUnreadable），整轮作废、下轮重试，
-读阶段最多卡一个超时；之后 fail_closed 撤 auto-merge 时最多再卡一个，补对象的 fetch 另有自己的上限，
-所以一轮的耗时有界，不会无限期拖住 executor serve 的派票循环。
+读阶段遇到第一个超时就中止。写前复核超时时，先尽力撤当前 PR 的原生 auto-merge，再由 fail_closed 处理其余未确认的 PR。
+fail_closed 自身遇到第一个撤销超时便停下。补对象的 fetch 另有自己的上限。
 检查结论绑定发布来源：必需检查只认 main 分支保护为它绑定的 app_id（status 按该 App 的 bot 账号、check run 按
 app.id），DevSkim 不是必需检查，只认 GitHub Actions（GATED_APP_IDS）；同名但出自别的 App 的结论一律不算。
 分支保护须 strict 与 enforce_admins 都开、两项必需检查都绑定了 app，否则本轮不合入、不追平。
@@ -416,8 +416,45 @@ def reviewing(rows: Rows) -> set[int]:
             for number in _reviewer_pr_numbers(command)}
 
 
+def _unpublished_outcome_conflicts(folder: Path, target: ReviewTarget, outcome: dict, checkout_root: Path) -> bool:
+    """中途 STALE 可以追平，但已有的裁决和明细必须自洽。"""
+    reused = "reused_from" in outcome
+    if reused and _external_review._reuse_dispatch_conflict(outcome, folder, target, checkout_root) is not None:
+        return True
+    verdict = outcome.get("verdict")
+    if verdict not in ("PASS", "BLOCK", "FAILED", "STALE"):
+        return True
+    effective = verdict
+    if "stale_from_verdict" in outcome:
+        effective = outcome["stale_from_verdict"]
+        if verdict != "STALE" or effective not in ("PASS", "BLOCK", "FAILED"):
+            return True
+    elif verdict == "STALE":
+        effective = None
+    state = outcome.get("state")
+    state_verdict = _external_review._TERMINAL_VERDICTS.get(state) if isinstance(state, str) else None
+    if state is not None and (state_verdict is None or (effective is not None and effective != state_verdict)):
+        return True
+    graded = outcome.get("graded_round")
+    if graded is None:
+        current = _external_review._graded_contract(target)
+        return ((effective in ("PASS", "BLOCK") and (current or "graded_round" in outcome))
+                or (reused and (current or effective not in (None, "PASS"))))
+    check_verdict = effective or state_verdict
+    if check_verdict not in ("PASS", "BLOCK"):
+        return True
+    if reused:
+        return check_verdict != "PASS" or not _valid_graded_pass_outcome(outcome, folder, target, checkout_root)[0]
+    try:
+        normalized = normalize_graded_round(graded, check_verdict)
+    except ValueError:
+        return True
+    expected_state = "success" if check_verdict == "PASS" else "failure"
+    return not _external_review._saved_round_matches(outcome, check_verdict, expected_state, normalized)
+
+
 def _has_published_failure(folder: Path, target: ReviewTarget, outcome: dict | None, checkout_root: Path) -> bool:
-    """已发送的失败或需要人工对账的终态阻止追平。"""
+    """已发送的失败或需要人工对账的裁决阻止追平。"""
     sent = _external_review._sent_terminal_states(folder)
     if "failure" in sent or "error" in sent:
         return True
@@ -426,8 +463,7 @@ def _has_published_failure(folder: Path, target: ReviewTarget, outcome: dict | N
     if not isinstance(outcome, dict) or not _external_review._matches_registered_outcome(folder, target, outcome):
         return True
     if not sent and "publication" not in outcome:
-        return ("reused_from" in outcome
-                and _external_review._reuse_dispatch_conflict(outcome, folder, target, checkout_root) is not None)
+        return _unpublished_outcome_conflicts(folder, target, outcome, checkout_root)
     verdict = outcome.get("verdict")
     effective_verdict = outcome.get("stale_from_verdict") if verdict == "STALE" else verdict
     if effective_verdict != "PASS" or outcome.get("state") != "success":
@@ -1060,7 +1096,7 @@ class Sweep:
         clean = set() if clean is None else clean
         withdrawn = set() if withdrawn is None else withdrawn
         review_actions = review_actions or {}
-        gate_ok, evidence_ok, bindings, gate_actions, _ = self._read_merge_gate()
+        gate_ok, evidence_ok, bindings, gate_actions, native = self._read_merge_gate()
         actions.extend(gate_actions)
         plan: list[tuple[dict[str, Any], dict[str, Any], str | None, bool]] = []
         head_free = True
@@ -1081,7 +1117,9 @@ class Sweep:
                     pr, states[number], gate_ok, head_free and evidence_ok,
                     number in active_prs or sup_state == "live", review_actions.get(number), bindings,
                     supervisor_blocked=sup_state == "blocked")
-                if result["action"] not in ("head-moved", "needs-human-confirm"):
+                if native and armed and write is None:
+                    write = "disable"
+                if not native and result["action"] not in ("head-moved", "needs-human-confirm"):
                     clean.add(number)
             except SourceUnreadable:
                 raise
@@ -1104,9 +1142,9 @@ class Sweep:
                                 result = {"action": waiting, "queue_head": False,
                                           "review_contract": f"{operation}前复核发现新审查或状态变更"}
                                 if not self._pr_review_active(number, head, self._read_rows()):
-                                    latest_ok, latest_evidence, latest_bindings, latest_actions, native = self._read_merge_gate()
+                                    latest_ok, latest_evidence, latest_bindings, latest_actions, _ = self._read_merge_gate()
                                     if not latest_evidence:
-                                        armed = armed or native
+                                        armed = True  # 复核无法确认计划后是否挂上了原生 auto-merge。
                                         raise EvidenceInsufficient("；".join(action["reason"] for action in latest_actions))
                                     latest_app = latest_bindings.get(CONTEXT)
                                     if not latest_ok or latest_app is None:
@@ -1141,7 +1179,16 @@ class Sweep:
             except SourceUnreadable as error:
                 # 复核读超时时还未发写请求；写请求超时则结果不明。两种情况都停止后续写。
                 timeout = {"action": "write-unknown", "write": write} if write_started else {"action": "evidence-insufficient"}
-                actions.append({**entry, **timeout, "reason": str(error)})
+                record = {**entry, **timeout, "reason": str(error)}
+                if write != "disable":
+                    clean.discard(number)
+                    try:
+                        record.update(self._withdraw(number, True))
+                        if record.get("auto_merge_withdrawn"):
+                            withdrawn.add(number)
+                    except SourceUnreadable as withdraw_timeout:
+                        record.update(auto_merge_withdrawn=False, withdraw_error=str(withdraw_timeout))
+                actions.append(record)
                 raise
             except Exception as error:  # 写失败：不明即撤原生 auto-merge
                 result = ({"action": "evidence-insufficient", "reason": str(error)} if isinstance(error, EvidenceInsufficient)
