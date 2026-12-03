@@ -11942,10 +11942,10 @@ index 0000000..9187fd1
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport.go b/sdk/cliproxy/auth/preflight_transport.go
 new file mode 100644
-index 0000000..a485df5
+index 0000000..d6c1207
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport.go
-@@ -0,0 +1,510 @@
+@@ -0,0 +1,623 @@
 +package auth
 +
 +import (
@@ -11960,6 +11960,7 @@ index 0000000..a485df5
 +	"net"
 +	"net/http"
 +	"net/url"
++	"strconv"
 +	"strings"
 +	"sync"
 +	"sync/atomic"
@@ -11967,6 +11968,7 @@ index 0000000..a485df5
 +
 +	"github.com/router-for-me/CLIProxyAPI/v8/sdk/preflightreceipt"
 +	"github.com/router-for-me/CLIProxyAPI/v8/sdk/proxyutil"
++	"golang.org/x/net/http/httpproxy"
 +	"golang.org/x/net/proxy"
 +)
 +
@@ -12025,8 +12027,109 @@ index 0000000..a485df5
 +	maxControlledPreflightTransports = 64
 +	controlledTransportMu            sync.RWMutex
 +	controlledTransportByProxy       = make(map[[32]byte]*controlledPreflightTransport)
-+	envProxyFunc                     = http.ProxyFromEnvironment
++	envProxyFunc                     = strictEnvProxyFromEnvironment
 +)
++
++func parseStrictEnvProxyURL(raw string) (*url.URL, error) {
++	if raw == "" || strings.ContainsAny(raw, " \t\r\n") {
++		return nil, preflightreceipt.ErrUnavailable
++	}
++	var parsed *url.URL
++	var err error
++	if strings.Contains(raw, "://") {
++		parsed, err = url.Parse(raw)
++	} else {
++		// Mirror golang.org/x/net/http/httpproxy's host[:port] shorthand without silently
++		// accepting malformed schemes (e.g. "://bad", "http:host", "mailto:a@b").
++		if strings.ContainsAny(raw, "/?#@") {
++			return nil, preflightreceipt.ErrUnavailable
++		}
++		if strings.Contains(raw, ":") {
++			host, port, splitErr := net.SplitHostPort(raw)
++			if splitErr != nil || host == "" || port == "" {
++				return nil, preflightreceipt.ErrUnavailable
++			}
++			p, perr := strconv.Atoi(port)
++			if perr != nil || p < 1 || p > 65535 {
++				return nil, preflightreceipt.ErrUnavailable
++			}
++		}
++		parsed, err = url.Parse("http://" + raw)
++	}
++	if err != nil || parsed == nil || parsed.Opaque != "" {
++		return nil, preflightreceipt.ErrUnavailable
++	}
++	if parsed.Path != "" && parsed.Path != "/" {
++		return nil, preflightreceipt.ErrUnavailable
++	}
++	if parsed.RawQuery != "" || parsed.Fragment != "" {
++		return nil, preflightreceipt.ErrUnavailable
++	}
++	switch strings.ToLower(parsed.Scheme) {
++	case "http", "https", "socks5", "socks5h":
++	default:
++		return nil, preflightreceipt.ErrUnavailable
++	}
++	if parsed.Host == "" || parsed.Hostname() == "" || strings.HasSuffix(parsed.Host, ":") {
++		return nil, preflightreceipt.ErrUnavailable
++	}
++	if port := parsed.Port(); port != "" {
++		p, perr := strconv.Atoi(port)
++		if perr != nil || p < 1 || p > 65535 {
++			return nil, preflightreceipt.ErrUnavailable
++		}
++	}
++	return parsed, nil
++}
++
++// strictEnvProxyFromEnvironment resolves HTTP_PROXY/HTTPS_PROXY/NO_PROXY fail-closed.
++// Unlike net/http.ProxyFromEnvironment (which silently ignores unparseable proxy env values
++// and returns nil, nil), any configured but malformed/unsupported proxy value returns
++// preflightreceipt.ErrUnavailable instead of silently falling back to a direct connection.
++func strictEnvProxyFromEnvironment(req *http.Request) (*url.URL, error) {
++	if req == nil || req.URL == nil || req.URL.Hostname() == "" {
++		return nil, preflightreceipt.ErrUnavailable
++	}
++	scheme := strings.ToLower(req.URL.Scheme)
++	cfg := httpproxy.FromEnvironment()
++	var rawProxy string
++	switch scheme {
++	case "https":
++		rawProxy = cfg.HTTPSProxy
++	case "http":
++		rawProxy = cfg.HTTPProxy
++	default:
++		return nil, preflightreceipt.ErrUnavailable
++	}
++	if rawProxy == "" {
++		return nil, nil
++	}
++	if scheme == "http" && cfg.CGI {
++		return nil, preflightreceipt.ErrUnavailable
++	}
++	parsed, err := parseStrictEnvProxyURL(rawProxy)
++	if err != nil {
++		return nil, err
++	}
++	// Evaluate NO_PROXY and loopback exemptions using httpproxy's exact matcher on a
++	// lowercase-scheme clone of req.URL with a valid sentinel proxy URL.
++	probeURL := *req.URL
++	probeURL.Scheme = scheme
++	probeCfg := httpproxy.Config{
++		HTTPProxy:  "http://127.0.0.1:1",
++		HTTPSProxy: "http://127.0.0.1:1",
++		NoProxy:    cfg.NoProxy,
++		CGI:        cfg.CGI,
++	}
++	selected, probeErr := probeCfg.ProxyFunc()(&probeURL)
++	if probeErr != nil {
++		return nil, preflightreceipt.ErrUnavailable
++	}
++	if selected == nil {
++		return nil, nil
++	}
++	return parsed, nil
++}
 +
 +func strictEnvProxyFunc(req *http.Request) (*url.URL, error) {
 +	proxyURL, err := envProxyFunc(req)
@@ -12035,10 +12138,19 @@ index 0000000..a485df5
 +	}
 +	switch strings.ToLower(proxyURL.Scheme) {
 +	case "http", "https", "socks5", "socks5h":
-+		return proxyURL, nil
 +	default:
 +		return nil, preflightreceipt.ErrUnavailable
 +	}
++	if proxyURL.Host == "" || proxyURL.Hostname() == "" || strings.HasSuffix(proxyURL.Host, ":") {
++		return nil, preflightreceipt.ErrUnavailable
++	}
++	if port := proxyURL.Port(); port != "" {
++		p, perr := strconv.Atoi(port)
++		if perr != nil || p < 1 || p > 65535 {
++			return nil, preflightreceipt.ErrUnavailable
++		}
++	}
++	return proxyURL, nil
 +}
 +
 +type bufferedPrefixConn struct {
@@ -12055,14 +12167,15 @@ index 0000000..a485df5
 +		return "", preflightreceipt.ErrUnavailable
 +	}
 +	host := proxyURL.Hostname()
-+	if host == "" {
++	if host == "" || strings.HasSuffix(proxyURL.Host, ":") {
 +		return "", preflightreceipt.ErrUnavailable
 +	}
 +	port := proxyURL.Port()
 +	if port == "" {
 +		port = defaultPort
 +	}
-+	if port == "" {
++	p, perr := strconv.Atoi(port)
++	if perr != nil || p < 1 || p > 65535 {
 +		return "", preflightreceipt.ErrUnavailable
 +	}
 +	return net.JoinHostPort(host, port), nil
@@ -12458,10 +12571,10 @@ index 0000000..a485df5
 +}
 diff --git a/sdk/cliproxy/auth/preflight_transport_tls_test.go b/sdk/cliproxy/auth/preflight_transport_tls_test.go
 new file mode 100644
-index 0000000..fb9ce08
+index 0000000..96bb3cf
 --- /dev/null
 +++ b/sdk/cliproxy/auth/preflight_transport_tls_test.go
-@@ -0,0 +1,632 @@
+@@ -0,0 +1,785 @@
 +//go:build preflight_test_roots
 +
 +package auth
@@ -12475,6 +12588,7 @@ index 0000000..fb9ce08
 +	"crypto/tls"
 +	"crypto/x509"
 +	"crypto/x509/pkix"
++	"errors"
 +	"io"
 +	"math/big"
 +	"net"
@@ -13093,6 +13207,158 @@ index 0000000..fb9ce08
 +	if rerr != nil || resp.StatusCode != http.StatusOK || string(body) != "DIRECT_OK" {
 +		t.Fatalf("unexpected direct http response: status=%d err=%v body=%q", resp.StatusCode, rerr, string(body))
 +	}
++}
++
++func TestPreflightReceiptTransportStrictEnvProxyValidation(t *testing.T) {
++	// Sol R234 P1: strictEnvProxyFunc MUST distinguish unconfigured env proxy, explicit NO_PROXY
++	// exemption, and invalid/unparseable HTTP_PROXY/HTTPS_PROXY configuration, failing closed
++	// (refusing to dial) on invalid proxy env values instead of silently falling back to direct dial.
++	clearProxyEnv := func(t *testing.T) {
++		t.Helper()
++		for _, k := range []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", "REQUEST_METHOD"} {
++			t.Setenv(k, "")
++		}
++	}
++
++	t.Run("unconfigured-vs-noproxy-vs-valid-shorthand", func(t *testing.T) {
++		clearProxyEnv(t)
++		reqChatGPT, _ := http.NewRequest(http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", nil)
++		reqOther, _ := http.NewRequest(http.MethodPost, "https://api.openai.com/v1/responses", nil)
++
++		// Unconfigured -> (nil, nil)
++		if u, err := strictEnvProxyFunc(reqChatGPT); err != nil || u != nil {
++			t.Fatalf("unconfigured env proxy = (%v, %v), want (nil, nil)", u, err)
++		}
++
++		// Valid HTTPS_PROXY + explicit NO_PROXY exemption
++		t.Setenv("HTTPS_PROXY", "https://proxy.internal:8443")
++		t.Setenv("NO_PROXY", "chatgpt.com")
++		if u, err := strictEnvProxyFunc(reqChatGPT); err != nil || u != nil {
++			t.Fatalf("NO_PROXY exempted target = (%v, %v), want (nil, nil)", u, err)
++		}
++		if u, err := strictEnvProxyFunc(reqOther); err != nil || u == nil || u.String() != "https://proxy.internal:8443" {
++			t.Fatalf("non-exempted target = (%v, %v), want https://proxy.internal:8443", u, err)
++		}
++
++		// Valid host:port shorthand and socks5h:// URL
++		t.Setenv("NO_PROXY", "")
++		t.Setenv("HTTPS_PROXY", "proxy.internal:8080")
++		if u, err := strictEnvProxyFunc(reqChatGPT); err != nil || u == nil || u.String() != "http://proxy.internal:8080" {
++			t.Fatalf("host:port shorthand = (%v, %v), want http://proxy.internal:8080", u, err)
++		}
++		t.Setenv("HTTPS_PROXY", "socks5h://127.0.0.1:1080")
++		if u, err := strictEnvProxyFunc(reqChatGPT); err != nil || u == nil || u.String() != "socks5h://127.0.0.1:1080" {
++			t.Fatalf("socks5h env proxy = (%v, %v), want socks5h://127.0.0.1:1080", u, err)
++		}
++	})
++
++	t.Run("invalid-https-proxy-refuses-dial-and-never-falls-back-direct", func(t *testing.T) {
++		var upstreamHits atomic.Int32
++		upstreamCert, upstreamLeaf := generateTestTLSCert(t, "127.0.0.1")
++		upstreamSrv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++			upstreamHits.Add(1)
++			w.Header().Set("Content-Type", "text/event-stream")
++			_, _ = io.WriteString(w, "data: {\"type\":\"response.completed\"}\n\n")
++		}))
++		upstreamSrv.TLS = &tls.Config{
++			Certificates: []tls.Certificate{upstreamCert},
++			NextProtos:   []string{"http/1.1"},
++		}
++		upstreamSrv.StartTLS()
++		defer upstreamSrv.Close()
++		upstreamRoots := x509.NewCertPool()
++		upstreamRoots.AddCert(upstreamLeaf)
++		restoreRoots := RegisterControlledTestRootCAsForTest(upstreamRoots)
++		t.Cleanup(restoreRoots)
++
++		rt, err := ControlledTransportForProxy("")
++		if err != nil {
++			t.Fatalf("ControlledTransportForProxy(\"\"): %v", err)
++		}
++
++		badValues := []string{
++			"://bad",
++			"http://",
++			"http://proxy.internal:badport",
++			"http://proxy.internal:99999",
++			"http://proxy.internal:0",
++			"http://proxy.internal:",
++			"http://[::1",
++			"ftp://proxy.internal:21",
++			"socks4://proxy.internal:1080",
++			"   ",
++			"http:proxy.internal",
++			"http://proxy.internal:8080/unexpected",
++			"mailto:a@b",
++		}
++		for _, bad := range badValues {
++			clearProxyEnv(t)
++			t.Setenv("HTTPS_PROXY", bad)
++			reqExt, _ := http.NewRequest(http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", nil)
++			if u, perr := strictEnvProxyFunc(reqExt); !errors.Is(perr, preflightreceipt.ErrUnavailable) || u != nil {
++				t.Fatalf("HTTPS_PROXY=%q on chatgpt.com = (%v, %v), want (nil, ErrUnavailable)", bad, u, perr)
++			}
++			// End-to-end RoundTrip against a live reachable TLS server MUST fail closed with 0 hits.
++			reqLive, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, upstreamSrv.URL+"/v1/responses", strings.NewReader(`{}`))
++			if resp, rerr := rt.RoundTrip(reqLive); !errors.Is(rerr, preflightreceipt.ErrUnavailable) || resp != nil {
++				if resp != nil && resp.Body != nil {
++					_ = resp.Body.Close()
++				}
++				t.Fatalf("HTTPS_PROXY=%q RoundTrip unexpectedly dialed: resp=%v err=%v", bad, resp, rerr)
++			}
++		}
++		if got := upstreamHits.Load(); got != 0 {
++			t.Fatalf("invalid HTTPS_PROXY fell back to direct dial (%d upstream hits)", got)
++		}
++
++		// Once HTTPS_PROXY is cleared, direct TLS dial to the same server succeeds cleanly.
++		clearProxyEnv(t)
++		reqOK, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, upstreamSrv.URL+"/v1/responses", strings.NewReader(`{}`))
++		respOK, errOK := rt.RoundTrip(reqOK)
++		if errOK != nil {
++			t.Fatalf("direct RoundTrip after clearing HTTPS_PROXY failed: %v", errOK)
++		}
++		_, _ = io.ReadAll(respOK.Body)
++		_ = respOK.Body.Close()
++		if got := upstreamHits.Load(); got != 1 {
++			t.Fatalf("expected 1 upstream hit after clearing HTTPS_PROXY, got %d", got)
++		}
++	})
++
++	t.Run("invalid-http-proxy-and-cgi-refuse-dial", func(t *testing.T) {
++		var plainHits atomic.Int32
++		plainSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++			plainHits.Add(1)
++			_, _ = io.WriteString(w, "PLAIN_OK")
++		}))
++		defer plainSrv.Close()
++
++		rt, err := ControlledTransportForProxy("")
++		if err != nil {
++			t.Fatalf("ControlledTransportForProxy(\"\"): %v", err)
++		}
++
++		clearProxyEnv(t)
++		t.Setenv("HTTP_PROXY", "://broken-http-proxy")
++		reqBad, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, plainSrv.URL+"/ping", nil)
++		if resp, rerr := rt.RoundTrip(reqBad); !errors.Is(rerr, preflightreceipt.ErrUnavailable) || resp != nil {
++			if resp != nil && resp.Body != nil {
++				_ = resp.Body.Close()
++			}
++			t.Fatalf("invalid HTTP_PROXY RoundTrip = (%v, %v), want (nil, ErrUnavailable)", resp, rerr)
++		}
++
++		clearProxyEnv(t)
++		t.Setenv("HTTP_PROXY", "http://proxy.internal:8080")
++		t.Setenv("REQUEST_METHOD", "GET")
++		reqCGI, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://example.com/ping", nil)
++		if u, perr := strictEnvProxyFunc(reqCGI); !errors.Is(perr, preflightreceipt.ErrUnavailable) || u != nil {
++			t.Fatalf("CGI HTTP_PROXY = (%v, %v), want (nil, ErrUnavailable)", u, perr)
++		}
++		if got := plainHits.Load(); got != 0 {
++			t.Fatalf("invalid HTTP_PROXY fell back to direct dial (%d hits)", got)
++		}
++	})
 +}
 diff --git a/sdk/cliproxy/rtprovider.go b/sdk/cliproxy/rtprovider.go
 index ddbd342..8b39a1f 100644
