@@ -2864,10 +2864,10 @@ index 0000000..71013f4
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..ebc753a 100644
+index e69de29..ce91e53 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,2841 @@
+@@ -0,0 +1,3018 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -5709,8 +5709,185 @@ index e69de29..ebc753a 100644
 +		})
 +	}
 +}
++
++func TestPreflightReceiptOptionsStarBodyLimitAndPerRequestAuthBinding(t *testing.T) {
++	// 1. Sol R230 P2: Ordinary OPTIONS * MUST preserve Go net/http globalOptionsHandler's
++	//    4 KiB body drain limit + connection close on overflow BOTH when receipts are disabled
++	//    and when receipts are enabled.
++	t.Run("options-star-4kib-body-limit-and-close-preserved", func(t *testing.T) {
++		for _, tc := range []struct {
++			name        string
++			withReceipt bool
++		}{
++			{name: "receipts-disabled", withReceipt: false},
++			{name: "receipts-enabled", withReceipt: true},
++		} {
++			t.Run(tc.name, func(t *testing.T) {
++				if tc.withReceipt {
++					root := filepath.Join(t.TempDir(), "receipts-opt-body")
++					if err := os.Mkdir(root, 0700); err != nil {
++						t.Fatal(err)
++					}
++					t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++				} else {
++					t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", "")
++				}
++				srv := newTestServer(t)
++				if tc.withReceipt != srv.server.DisableGeneralOptionsHandler {
++					t.Fatalf("DisableGeneralOptionsHandler = %v, want %v", srv.server.DisableGeneralOptionsHandler, tc.withReceipt)
++				}
++				ln, err := net.Listen("tcp", "127.0.0.1:0")
++				if err != nil {
++					t.Fatalf("listen: %v", err)
++				}
++				done := make(chan error, 1)
++				go func() { done <- srv.server.Serve(ln) }()
++				t.Cleanup(func() {
++					_ = srv.server.Close()
++					<-done
++				})
++
++				// 1a. Small body (<= 4 KiB) drains cleanly and keeps HTTP/1.1 connection reusable.
++				connSmall, err := net.DialTimeout("tcp", ln.Addr().String(), 2*time.Second)
++				if err != nil {
++					t.Fatalf("dial small: %v", err)
++				}
++				defer connSmall.Close()
++				_ = connSmall.SetDeadline(time.Now().Add(2 * time.Second))
++				smallBody := strings.Repeat("a", 1024)
++				reqSmall := fmt.Sprintf("OPTIONS * HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: %d\r\n\r\n%s", len(smallBody), smallBody)
++				if _, err := io.WriteString(connSmall, reqSmall); err != nil {
++					t.Fatalf("write small OPTIONS *: %v", err)
++				}
++				brSmall := bufio.NewReader(connSmall)
++				resp1, err := http.ReadResponse(brSmall, &http.Request{Method: http.MethodOptions})
++				if err != nil {
++					t.Fatalf("read small OPTIONS * response: %v", err)
++				}
++				_, _ = io.ReadAll(resp1.Body)
++				_ = resp1.Body.Close()
++				if resp1.StatusCode != http.StatusOK || resp1.Close {
++					t.Fatalf("small OPTIONS * = (status=%d close=%v), want (200, false)", resp1.StatusCode, resp1.Close)
++				}
++				// Second request on same keep-alive connection MUST succeed.
++				if _, err := io.WriteString(connSmall, "GET /healthz HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"); err != nil {
++					t.Fatalf("write follow-up GET: %v", err)
++				}
++				respFollow, err := http.ReadResponse(brSmall, &http.Request{Method: http.MethodGet})
++				if err != nil {
++					t.Fatalf("follow-up GET after small OPTIONS * failed: %v", err)
++				}
++				_, _ = io.ReadAll(respFollow.Body)
++				_ = respFollow.Body.Close()
++				if respFollow.StatusCode != http.StatusOK {
++					t.Fatalf("follow-up GET status = %d, want 200", respFollow.StatusCode)
++				}
++
++				// 1b. Oversized body (> 4 KiB) MUST trigger connection close (matching globalOptionsHandler).
++				connBig, err := net.DialTimeout("tcp", ln.Addr().String(), 2*time.Second)
++				if err != nil {
++					t.Fatalf("dial big: %v", err)
++				}
++				defer connBig.Close()
++				_ = connBig.SetDeadline(time.Now().Add(2 * time.Second))
++				bigBody := strings.Repeat("b", 8192)
++				reqBig := fmt.Sprintf("OPTIONS * HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: %d\r\n\r\n%s", len(bigBody), bigBody)
++				if _, err := io.WriteString(connBig, reqBig); err != nil {
++					t.Fatalf("write big OPTIONS *: %v", err)
++				}
++				brBig := bufio.NewReader(connBig)
++				respBig, err := http.ReadResponse(brBig, &http.Request{Method: http.MethodOptions})
++				if err != nil {
++					t.Fatalf("read big OPTIONS * response: %v", err)
++				}
++				_, _ = io.ReadAll(respBig.Body)
++				_ = respBig.Body.Close()
++				if respBig.StatusCode != http.StatusOK || !respBig.Close {
++					t.Fatalf("oversized OPTIONS * = (status=%d close=%v), want (200, true)", respBig.StatusCode, respBig.Close)
++				}
++			})
++		}
++	})
++
++	// 2. Astra R230 P1: Receipt middleware and seal handler MUST bind to this request's actual
++	//    AuthMiddleware authentication result, not merely whether accessManager currently has
++	//    providers configured. If hot-reload restores providers AFTER AuthMiddleware let an
++	//    unauthenticated request pass under empty providers, preflightReceiptMiddleware and
++	//    sealReviewReceiptHandler MUST still abort 401 without tainting or sealing.
++	t.Run("per-request-auth-binding-blocks-hot-reload-race", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "receipts-auth-bind-race")
++		if err := os.Mkdir(root, 0700); err != nil {
++			t.Fatal(err)
++		}
++		t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++
++		srv := newTestServer(t)
++		savedProviders := srv.accessManager.Providers()
++		if len(savedProviders) == 0 {
++			t.Fatal("expected newTestServer to configure active auth providers")
++		}
++
++		launch := "review-e2670201-2222-4333-8444-555555550001"
++		sess := "11111111-2222-4333-8444-555555556702"
++		res, err := preflightreceipt.ReserveReview(root, launch)
++		if err != nil {
++			t.Fatalf("ReserveReview: %v", err)
++		}
++		res.Release()
++
++		// Build a minimal Gin pipeline mirroring v1 group order:
++		// AuthMiddleware (runs with empty providers) -> hot-reload restores providers ->
++		// srv.preflightReceiptMiddleware(root) -> srv.sealReviewReceiptHandler(root) / handler.
++		gin.SetMode(gin.TestMode)
++		r := gin.New()
++		r.Use(AuthMiddleware(srv.accessManager))
++		r.Use(func(c *gin.Context) {
++			// Simulate concurrent hot-reload restoring auth providers right after AuthMiddleware passed!
++			srv.accessManager.SetProviders(savedProviders)
++			c.Next()
++		})
++		r.Use(srv.preflightReceiptMiddleware(root))
++		var respHits atomic.Int32
++		r.POST("/v1/responses", func(c *gin.Context) {
++			respHits.Add(1)
++			c.Status(http.StatusOK)
++		})
++		r.POST("/v1/review-receipts/seal", srv.sealReviewReceiptHandler(root))
++
++		// 2a. Unauthenticated POST /v1/responses during empty->populated provider flip MUST abort 401!
++		srv.accessManager.SetProviders(nil)
++		reqResp := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"gpt-6.2-sol","stream":true}`))
++		reqResp.Header.Set("Content-Type", "application/json")
++		reqResp.Header.Set(preflightreceipt.ReviewHeader, launch)
++		reqResp.Header.Set("Session-Id", sess)
++		recResp := newDeadlineRecorder()
++		r.ServeHTTP(recResp, reqResp)
++		if recResp.Code != http.StatusUnauthorized || respHits.Load() != 0 {
++			t.Fatalf("hot-reload race /v1/responses = (code=%d hits=%d), want (401, 0)", recResp.Code, respHits.Load())
++		}
++
++		// 2b. Unauthenticated POST /v1/review-receipts/seal during empty->populated provider flip MUST abort 401!
++		srv.accessManager.SetProviders(nil)
++		reqSeal := httptest.NewRequest(http.MethodPost, "/v1/review-receipts/seal", nil)
++		reqSeal.Header.Set(preflightreceipt.ReviewHeader, launch)
++		reqSeal.Header.Set("Session-Id", sess)
++		recSeal := newDeadlineRecorder()
++		r.ServeHTTP(recSeal, reqSeal)
++		if recSeal.Code != http.StatusUnauthorized {
++			t.Fatalf("hot-reload race /v1/review-receipts/seal = %d, want 401", recSeal.Code)
++		}
++
++		// 2c. Seeded launch MUST remain completely untainted!
++		_, col, err := preflightreceipt.BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++		if err != nil {
++			t.Fatalf("hot-reload race tainted existing launch: BeginReview err = %v", err)
++		}
++		col.Complete(false)
++		col.HandlerDone(false)
++	})
++}
 diff --git a/internal/api/server.go b/internal/api/server.go
-index 099b5dd..c9a9f73 100644
+index 099b5dd..970ee20 100644
 --- a/internal/api/server.go
 +++ b/internal/api/server.go
 @@ -31,6 +31,7 @@ import (
@@ -5785,7 +5962,7 @@ index 099b5dd..c9a9f73 100644
 +		Addr:                         fmt.Sprintf("%s:%d", cfg.Host, cfg.Port),
 +		Handler:                      wrapUnconsumedRequestBodyHandler(s.wrapPreflightDisallowedHTTPHandler(engine)),
 +		ReadHeaderTimeout:            muxSniffDeadline,
-+		DisableGeneralOptionsHandler: true,
++		DisableGeneralOptionsHandler: s.effectivePreflightReceiptDir() != "",
  	}
  
  	return s
@@ -5831,17 +6008,28 @@ index 099b5dd..c9a9f73 100644
  	addr := s.server.Addr
  	listener, errListen := net.Listen("tcp", addr)
 diff --git a/internal/api/server_middleware.go b/internal/api/server_middleware.go
-index 9450038..30696f5 100644
+index 9450038..05b6c44 100644
 --- a/internal/api/server_middleware.go
 +++ b/internal/api/server_middleware.go
-@@ -485,6 +485,112 @@ func AuthMiddleware(manager *sdkaccess.Manager) gin.HandlerFunc {
+@@ -485,6 +485,131 @@ func AuthMiddleware(manager *sdkaccess.Manager) gin.HandlerFunc {
  	return accessAuthMiddleware(manager, false)
  }
  
++const preflightRequestAuthenticatedKey = "_cpa_preflight_request_authenticated"
++
++func requestAuthenticatedForPreflightReceipt(c *gin.Context) bool {
++	if c == nil {
++		return false
++	}
++	v, ok := c.Get(preflightRequestAuthenticatedKey)
++	authOK, _ := v.(bool)
++	return ok && authOK
++}
++
 +func (s *Server) preflightReceiptMiddleware(receiptRoot string) gin.HandlerFunc {
 +	inner := middleware.PreflightReceiptForRoot(receiptRoot)
 +	return func(c *gin.Context) {
-+		if receiptRoot != "" && c != nil && c.Request != nil && middleware.HasPreflightOrReviewHeader(c.Request.Header) && !s.hasActiveReceiptAuth() {
++		if receiptRoot != "" && c != nil && c.Request != nil && middleware.HasPreflightOrReviewHeader(c.Request.Header) && !requestAuthenticatedForPreflightReceipt(c) {
 +			closeUnconsumedRequestOnAbort(c)
 +			c.Header("Connection", "close")
 +			c.AbortWithStatus(http.StatusUnauthorized)
@@ -5854,7 +6042,7 @@ index 9450038..30696f5 100644
 +func (s *Server) sealReviewReceiptHandler(receiptRoot string) gin.HandlerFunc {
 +	inner := middleware.SealReviewReceiptHandlerForRoot(receiptRoot)
 +	return func(c *gin.Context) {
-+		if receiptRoot != "" && !s.hasActiveReceiptAuth() {
++		if receiptRoot != "" && !requestAuthenticatedForPreflightReceipt(c) {
 +			closeUnconsumedRequestOnAbort(c)
 +			c.Header("Connection", "close")
 +			c.AbortWithStatus(http.StatusUnauthorized)
@@ -5899,6 +6087,14 @@ index 9450038..30696f5 100644
 +	writeDefaultGeneralOptions := func(w http.ResponseWriter, r *http.Request) bool {
 +		if r != nil && r.Method == http.MethodOptions && r.RequestURI == "*" {
 +			w.Header().Set("Content-Length", "0")
++			if r.ContentLength != 0 && r.Body != nil {
++				// Preserve Go net/http globalOptionsHandler semantics: drain up to 4 KiB of
++				// OPTIONS * body and abort/close the connection if the body exceeds 4 KiB.
++				mb := http.MaxBytesReader(w, r.Body, 4<<10)
++				if _, err := io.Copy(io.Discard, mb); err != nil {
++					w.Header().Set("Connection", "close")
++				}
++			}
 +			w.WriteHeader(http.StatusOK)
 +			return true
 +		}
@@ -5947,8 +6143,24 @@ index 9450038..30696f5 100644
  func realtimeStandardAuthMiddleware(manager *sdkaccess.Manager) gin.HandlerFunc {
  	return accessAuthMiddleware(manager, true)
  }
+@@ -513,6 +638,7 @@ func accessAuthMiddleware(manager *sdkaccess.Manager, realtimeError bool) gin.Ha
+ 		result, err := manager.Authenticate(c.Request.Context(), c.Request)
+ 		if err == nil {
+ 			if result != nil {
++				c.Set(preflightRequestAuthenticatedKey, true)
+ 				c.Set("userApiKey", result.Principal)
+ 				c.Set("accessProvider", result.Provider)
+ 				if len(result.Metadata) > 0 {
+@@ -584,6 +710,7 @@ func realtimeAuthMiddleware(manager *sdkaccess.Manager, handler *codexlive.Handl
+ 		if provider == "" {
+ 			provider = "realtime-client-secret"
+ 		}
++		c.Set(preflightRequestAuthenticatedKey, true)
+ 		c.Set("userApiKey", principal)
+ 		c.Set("accessProvider", provider)
+ 		reqCtx := coreusage.WithAPIKey(c.Request.Context(), principal)
 diff --git a/internal/api/server_routes.go b/internal/api/server_routes.go
-index e2b039a..13bdfd8 100644
+index e2b039a..20fb9fe 100644
 --- a/internal/api/server_routes.go
 +++ b/internal/api/server_routes.go
 @@ -62,9 +62,11 @@ func (s *Server) setupRoutes() {
@@ -6055,7 +6267,7 @@ index e2b039a..13bdfd8 100644
  			middleware.CaptureAuthenticatedRequestBody(c)
  			if c.IsAborted() {
  				return
-@@ -598,14 +617,44 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
+@@ -598,14 +617,57 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
  			c.Next()
  			return
  		}
@@ -6068,9 +6280,13 @@ index e2b039a..13bdfd8 100644
 +			return
 +		}
 +		// Never re-read s.wsAuthEnabled here (hot reload can flip it between conditionalAuth
-+		// and conditionalPreflight): require active authentication providers whenever receipt
-+		// collection is enabled so unauthenticated callers (including nil/empty accessManager
-+		// configurations) can never enter state-mutating preflightMW or taint any launch.
++		// and conditionalPreflight): require this exact request to have authenticated against an
++		// active provider before entering state-mutating preflightMW so unauthenticated callers
++		// (including nil/empty accessManager or hot-reload races) can never taint any launch.
++		if requestAuthenticatedForPreflightReceipt(c) {
++			preflightMW(c)
++			return
++		}
 +		if !s.hasActiveReceiptAuth() {
 +			if receiptRoot != "" {
 +				closeUnconsumedRequestOnAbort(c)
@@ -6082,10 +6298,19 @@ index e2b039a..13bdfd8 100644
 +			return
 +		}
 +		if skipped, ok := c.Get(wsAuthSkippedContextKey); ok && skipped == false {
-+			preflightMW(c)
++			// AuthMiddleware ran without setting preflightRequestAuthenticatedKey (e.g. providers
++			// were temporarily empty during a hot reload): treat as unauthenticated.
++			if receiptRoot != "" {
++				closeUnconsumedRequestOnAbort(c)
++				c.Header("Connection", "close")
++				c.AbortWithStatus(http.StatusUnauthorized)
++				return
++			}
++			unauthWSGuard(c)
 +			return
 +		}
 +		if s.authenticateForPreflightReceipt(c.Request) {
++			c.Set(preflightRequestAuthenticatedKey, true)
 +			preflightMW(c)
 +			return
 +		}
@@ -14275,10 +14500,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..a1d6905 100644
+index e69de29..dc5aaee 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,25639 @@
+@@ -0,0 +1,25657 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -32873,8 +33098,14 @@ index e69de29..a1d6905 100644
 +		if err := syncPinnedDir(rootHandle, root); err != nil {
 +			return err
 +		}
-+		_, keyDev2, keyIno2, ok2 := readStagingKeyWithIdentity(rootHandle)
-+		if !ok2 || keyDev2 != keyDev || keyIno2 != keyIno {
++		_, keyDev2, keyIno2, rerr2 := readStagingKeyWithIdentityErr(rootHandle)
++		if rerr2 != nil {
++			if errors.Is(rerr2, errPreWriteTransientInspect) {
++				return rerr2
++			}
++			return ErrUnavailable
++		}
++		if keyDev2 != keyDev || keyIno2 != keyIno {
 +			return ErrUnavailable
 +		}
 +		rootMeta2 := statRootHandleMeta(rootHandle)
@@ -33171,8 +33402,11 @@ index e69de29..a1d6905 100644
 +}
 +
 +func createStagingFileWithOpts(rootHandle, stagingRoot *os.Root, root, prefix string, inspectBudget *int, held *heldReviewLock) (string, *os.File, func(), error) {
-+	stagingKey, okKey := readStagingKey(rootHandle)
-+	if !okKey {
++	stagingKey, _, _, keyErr := readStagingKeyWithIdentityErr(rootHandle)
++	if keyErr != nil {
++		if errors.Is(keyErr, errPreWriteTransientInspect) {
++			return "", nil, nil, keyErr
++		}
 +		return "", nil, nil, ErrUnavailable
 +	}
 +	return createStagingFileWithGenOpts(rootHandle, stagingRoot, root, func() (string, error) {
@@ -33206,8 +33440,11 @@ index e69de29..a1d6905 100644
 +	if inspectBudget != nil && *inspectBudget < reserve {
 +		return "", nil, nil, ErrUnavailable
 +	}
-+	stagingKey, okKey := readStagingKey(rootHandle)
-+	if !okKey {
++	stagingKey, _, _, keyErr := readStagingKeyWithIdentityErr(rootHandle)
++	if keyErr != nil {
++		if errors.Is(keyErr, errPreWriteTransientInspect) {
++			return "", nil, nil, keyErr
++		}
 +		return "", nil, nil, ErrUnavailable
 +	}
 +	qState, releaseQ := acquireStagingQuotaState(root)
@@ -39063,6 +39300,12 @@ index e69de29..a1d6905 100644
 +		// and (2) syncSealAncestorsForSubRootWithBudget's final lstatTopLevel(rootLease.dir, e.launch).
 +		sealDirName, sealStageRoot, releaseSealDir, err := createNamedStagingDirWithOpts(rootHandle, stagingRoot, root, "stage-seal", inspectBudget, heldSnapshot(), 2)
 +		if err != nil {
++			if errors.Is(err, errPreWriteTransientInspect) && e.sealed && !e.tainted {
++				e.sealed = false
++				e.sealedAt = 0
++				e.sealedReceiptSHA = ""
++				return false, errPreWriteTransientInspect
++			}
 +			return fail(false, err)
 +		}
 +		defer releaseSealDir()
@@ -75815,10 +76058,10 @@ index 0000000..6caaddd
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..cc3613f
+index 0000000..a635ea4
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,3474 @@
+@@ -0,0 +1,3541 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -79292,4 +79535,71 @@ index 0000000..cc3613f
 +			t.Fatalf("SealReviewWithDigest unexpectedly created init slot %s: err=%v", initSlot, slotErr)
 +		}
 +	})
++}
++
++func TestR267FirstSealSecondStagingKeyReadTransientIORetriesOK(t *testing.T) {
++	// Astra R230 P2:
++	// First SealReviewWithDigest reads .staging-key once in ensureStagingDirWithOptionsStatus
++	// and a second time inside createNamedStagingDirWithOpts BEFORE creating stage-seal-*.
++	// If the first read succeeds and the second read hits a transient EACCES/EIO, the error
++	// MUST stay errPreWriteTransientInspect so first seal returns retryable SealUnavailable (503)
++	// WITHOUT tainting the launch or invalidating receipt.json, and retrying after recovery
++	// succeeds with SealOK.
++	if !requireNonRoot(t) {
++		return
++	}
++	root := filepath.Join(t.TempDir(), "r267-second-staging-key-read")
++	defer retireCachedRootLock(root)
++	launch := "review-e2670101-2222-4333-8444-555555550001"
++	session := "11111111-2222-4333-8444-555555556701"
++	runCompleteReviewTurnForTest(t, root, launch, session, "resp_r267_1")
++
++	recPath := filepath.Join(root, launch, "receipt.json")
++	origRec, err := os.ReadFile(recPath)
++	if err != nil {
++		t.Fatalf("ReadFile(receipt.json): %v", err)
++	}
++	stagingKey := filepath.Join(root, ".staging-key")
++	defer func() { _ = os.Chmod(stagingKey, 0600) }()
++
++	// During SealReviewWithDigest:
++	// 1st lstatTopLevel(launch) = openVerifiedSubdirStatus(rootHandle, launch)
++	// 1st lstatTopLevel(".staging") = ensureStagingDirWithOptionsStatus (first .staging-key check succeeds!)
++	// 2nd lstatTopLevel(launch) = pre-commit verify right BEFORE createNamedStagingDirWithOpts!
++	// Flip .staging-key to 0000 on that 2nd lstatTopLevel(launch) so ONLY the second .staging-key
++	// read inside createNamedStagingDirWithOpts hits EACCES!
++	var launchLstats atomic.Int32
++	var flipped atomic.Bool
++	restore := setTopLevelLstatHook(func(name string) {
++		if name == launch {
++			if launchLstats.Add(1) == 2 && flipped.CompareAndSwap(false, true) {
++				_ = os.Chmod(stagingKey, 0000)
++			}
++		}
++	})
++	defer restore()
++
++	st1, dig1 := SealReviewWithDigest(root, launch, session)
++	restore()
++	if !flipped.Load() {
++		t.Fatalf("expected 2nd lstatTopLevel(%s) hook to fire after ensureStagingDirWithOptionsStatus", launch)
++	}
++	if st1 != SealUnavailable || dig1 != "" {
++		t.Fatalf("first seal when 2nd .staging-key read hits EACCES = (%v, %q), want (SealUnavailable, \"\")", st1, dig1)
++	}
++	if err := os.Chmod(stagingKey, 0600); err != nil {
++		t.Fatal(err)
++	}
++	afterRec, err := os.ReadFile(recPath)
++	if err != nil || string(afterRec) != string(origRec) {
++		t.Fatalf("receipt.json mutated after 2nd .staging-key read transient EACCES: err=%v changed=%v", err, string(afterRec) != string(origRec))
++	}
++	stOK, digOK := SealReviewWithDigest(root, launch, session)
++	if stOK != SealOK || !isSHA256Hex(digOK) {
++		t.Fatalf("retry SealReviewWithDigest after .staging-key recovery = (%v, %q), want (SealOK, sha256)", stOK, digOK)
++	}
++	sealedRaw, err := os.ReadFile(recPath)
++	if err != nil || sha256Hex(string(sealedRaw)) != digOK {
++		t.Fatalf("sealed receipt digest mismatch: err=%v got=%q want=%q", err, sha256Hex(string(sealedRaw)), digOK)
++	}
 +}

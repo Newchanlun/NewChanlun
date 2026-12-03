@@ -1555,6 +1555,44 @@ def test_receipt_container_backend_is_explicit_and_bounded(tmp_path, monkeypatch
     assert len(calls) == 1
 
 
+def test_receipt_container_backend_aligns_user_and_rejects_uid_mismatch(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    _receipt(tmp_path)
+    args = SimpleNamespace(proxy_docker_context="proxy-orbstack", proxy_receipt_container="fake-proxy",
+                           proxy_container_receipt_dir=str(tmp_path), proxy_container_user="1000:1000")
+    original = preflight.run_bounded
+    calls = []
+
+    def fake(cmd, timeout, **kwargs):
+        calls.append(cmd)
+        assert cmd[:8] == ["docker", "--context", "proxy-orbstack", "exec", "--user", "1000:1000", "fake-proxy", "python3"]
+        return original([sys.executable, *cmd[8:]], timeout, **kwargs)
+
+    monkeypatch.setattr(preflight, "run_bounded", fake)
+    actual = preflight.route_from_container(args, RECEIPT_SESSION, time.time() - 1, 1, preflight.Deadline(4))
+    assert actual == [("claude", "api.anthropic.com")] * 2
+    assert len(calls) == 1
+
+    # Invalid --proxy-container-user or standalone usage without container backend exits with usage code 3.
+    base_cli = ["--source", ".", "--base", "a" * 40, "--head", "b" * 40, "--merge-base", "c" * 40,
+                "--checkout-root", str(tmp_path)]
+    with pytest.raises(SystemExit) as bad_user:
+        preflight.main([*base_cli, "--proxy-receipt-container", "fake-proxy",
+                        "--proxy-docker-context", "orbstack", "--proxy-container-receipt-dir", "/tmp/r",
+                        "--proxy-container-user", "-bad"])
+    assert bad_user.value.code == 3
+    with pytest.raises(SystemExit) as orphan_user:
+        preflight.main([*base_cli, "--proxy-container-user", "1000:1000"])
+    assert orphan_user.value.code == 3
+
+    # Verify _review_preflight_log rejects receipts whose owner UID differs from reader euid
+    # (the exact failure mode when docker exec runs as root against a dropped-privilege proxy).
+    other_uid = 0 if os.geteuid() != 0 else 65534
+    monkeypatch.setattr(preflight._log_module.os, "geteuid", lambda: other_uid)
+    assert preflight._log_module.route_from_receipt(tmp_path, RECEIPT_SESSION, time.time() - 1, 0.2) is None
+
+
 @pytest.mark.parametrize("routes,ok", [
     (["claude@api.anthropic.com", "claude@api.anthropic.com"], True),
     (["claude@api.anthropic.com", "antigravity@daily-cloudcode-pa.googleapis.com"], False),

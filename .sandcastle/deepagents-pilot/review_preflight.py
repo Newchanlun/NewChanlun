@@ -442,7 +442,9 @@ def route_from_container(args, session: str, since: float, wait: float,
         return None
     labels = {"@".join(route): route for route in KNOWN_ROUTES}
     receipt = getattr(args, "proxy_receipt_container", None)
-    cmd = [*docker_command(args.proxy_docker_context), "exec", receipt or args.proxy_log_container,
+    user = getattr(args, "proxy_container_user", None)
+    user_args = ["--user", user] if user else []
+    cmd = [*docker_command(args.proxy_docker_context), "exec", *user_args, receipt or args.proxy_log_container,
            "python3", "-I", "-c", _LOG_READER.read_text(),
            *(["--receipt", args.proxy_container_receipt_dir] if receipt else [args.proxy_container_log_dir]),
            session, str(since), str(time.time() + budget), str(budget), json.dumps(sorted(KNOWN_ROUTES))]
@@ -545,6 +547,7 @@ def main(argv=None) -> int:
     logs.add_argument("--proxy-receipt-dir", help="宿主可信结构化收据目录；不接受旧文本日志")
     logs.add_argument("--proxy-receipt-container", help="在代理容器内读取可信收据；不读取状态卷")
     ap.add_argument("--proxy-container-receipt-dir", help="容器内收据目录绝对路径")
+    ap.add_argument("--proxy-container-user", help="容器内执行 docker exec --user 的显式 UID[:GID] 或用户名（须与代理进程有效 UID 一致）")
     ap.add_argument("--proxy-docker-context", help="容器日志后端的显式 Docker context")
     ap.add_argument("--proxy-container-log-dir", help="代理容器内日志目录的绝对路径")
     ap.add_argument("--review-docker-context", help="审阅挂载探针的 Docker context；默认沿用当前环境")
@@ -553,6 +556,11 @@ def main(argv=None) -> int:
     ap.add_argument("--codex-bin", default="codex", help="宿主使用的 codex 可执行文件，用于离线校验 provider 配置")
     ap.add_argument("--deadline", type=_deadline, default=55.0, help="总墙钟上限（秒，0 < x ≤ 60），超时的检查判失败")
     args = ap.parse_args(argv)
+    if args.proxy_container_user is not None:
+        if not (args.proxy_receipt_container or args.proxy_log_container):
+            ap.error("proxy-container-user 须与 proxy-receipt-container 或 proxy-log-container 一起使用")
+        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?::[A-Za-z0-9_][A-Za-z0-9_.-]*)?", args.proxy_container_user):
+            ap.error("proxy-container-user 必须是合法的 UID[:GID] 或用户名")
     if args.proxy_receipt_container:
         if (not args.proxy_docker_context or not args.proxy_container_receipt_dir
                 or not args.proxy_container_receipt_dir.startswith("/") or args.proxy_container_log_dir):
