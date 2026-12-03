@@ -2864,10 +2864,10 @@ index 0000000..71013f4
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29..02f759d 100644
+index e69de29..ebc753a 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,2727 @@
+@@ -0,0 +1,2841 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -2901,9 +2901,11 @@ index e69de29..02f759d 100644
 +
 +	"github.com/gin-gonic/gin"
 +	"github.com/router-for-me/CLIProxyAPI/v8/internal/api/middleware"
++	proxyconfig "github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 +	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginhost"
 +	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 +	runtimeexecutor "github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor"
++	sdkaccess "github.com/router-for-me/CLIProxyAPI/v8/sdk/access"
 +	openai "github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers/openai"
 +	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 +	coreexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
@@ -5595,8 +5597,120 @@ index e69de29..02f759d 100644
 +		t.Fatalf("srvEmpty.effectivePreflightReceiptDir() = %q, want empty", srvEmpty.effectivePreflightReceiptDir())
 +	}
 +}
++
++func TestPreflightReceiptRequiresActiveAuthAndNeverTaintsWithoutAccessManager(t *testing.T) {
++	// Sol R229 P1: When CLIPROXY_PREFLIGHT_RECEIPTS is enabled, Server.Start() MUST refuse
++	// servers without an active authentication provider (nil accessManager or empty providers),
++	// AND direct HTTP/Gin/WebSocket requests carrying review/preflight headers on such servers
++	// MUST reject with 401 WITHOUT tainting any existing review launch or writing to disk.
++	for _, tc := range []struct {
++		name        string
++		nilAccess   bool
++		wsAuthOn    bool
++	}{
++		{name: "nil-access-manager-ws-auth-off", nilAccess: true, wsAuthOn: false},
++		{name: "nil-access-manager-ws-auth-on", nilAccess: true, wsAuthOn: true},
++		{name: "empty-providers-ws-auth-off", nilAccess: false, wsAuthOn: false},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			root := filepath.Join(t.TempDir(), "receipts-no-auth")
++			if err := os.Mkdir(root, 0700); err != nil {
++				t.Fatal(err)
++			}
++			t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++
++			authDir := filepath.Join(t.TempDir(), "auth")
++			if err := os.MkdirAll(authDir, 0700); err != nil {
++				t.Fatal(err)
++			}
++			cfg := &proxyconfig.Config{
++				AuthDir: authDir,
++				Debug:   true,
++			}
++			cfg.Port = 0
++			cfg.WebsocketAuth = tc.wsAuthOn
++			authManager := auth.NewManager(nil, nil, nil)
++			var accMgr *sdkaccess.Manager
++			if !tc.nilAccess {
++				accMgr = sdkaccess.NewManager()
++			}
++			srv := NewServer(cfg, authManager, accMgr, filepath.Join(t.TempDir(), "config.yaml"))
++			srv.server.Addr = "127.0.0.1:0"
++
++			// 1. Server.Start() MUST fail fast when CLIPROXY_PREFLIGHT_RECEIPTS is enabled without active auth.
++			if err := srv.Start(); err == nil || !strings.Contains(err.Error(), "CLIPROXY_PREFLIGHT_RECEIPTS") {
++				t.Fatalf("Server.Start() without active auth = %v, want CLIPROXY_PREFLIGHT_RECEIPTS auth error", err)
++			}
++
++			// 2. Seed a clean unsealed review launch; unauthenticated requests to outer HTTP guard,
++			//    Gin engine disallowed endpoints, dynamic WS routes, /v1/responses, and /seal MUST all
++			//    return 401 and leave the existing launch completely untainted!
++			launch := "review-e2660401-2222-4333-8444-555555550001"
++			sess := "11111111-2222-4333-8444-555555556611"
++			res, err := preflightreceipt.ReserveReview(root, launch)
++			if err != nil {
++				t.Fatalf("ReserveReview: %v", err)
++			}
++			res.Release()
++
++			var wsHits atomic.Int32
++			srv.AttachWebsocketRoute("/v1/ws/no-auth-r266", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++				wsHits.Add(1)
++				w.WriteHeader(http.StatusOK)
++			}))
++
++			send := func(h http.Handler, method, target, body string) int {
++				var rdr io.Reader
++				if body != "" {
++					rdr = strings.NewReader(body)
++				}
++				req := httptest.NewRequest(method, target, rdr)
++				req.Header.Set(preflightreceipt.ReviewHeader, launch)
++				req.Header.Set("Session-Id", sess)
++				if body != "" {
++					req.Header.Set("Content-Type", "application/json")
++				}
++				rec := newDeadlineRecorder()
++				h.ServeHTTP(rec, req)
++				return rec.Code
++			}
++
++			for _, probe := range []struct {
++				desc   string
++				h      http.Handler
++				method string
++				target string
++				body   string
++			}{
++				{"outer-disallowed-chat", srv.Handler(), http.MethodPost, "/v1/chat/completions", `{"model":"gpt-6.2-sol"}`},
++				{"engine-disallowed-chat", srv.engine, http.MethodPost, "/v1/chat/completions", `{"model":"gpt-6.2-sol"}`},
++				{"outer-dynamic-ws", srv.Handler(), http.MethodGet, "/v1/ws/no-auth-r266", ""},
++				{"engine-dynamic-ws", srv.engine, http.MethodGet, "/v1/ws/no-auth-r266", ""},
++				{"outer-responses", srv.Handler(), http.MethodPost, "/v1/responses", `{"model":"gpt-6.2-sol","stream":true}`},
++				{"engine-responses", srv.engine, http.MethodPost, "/v1/responses", `{"model":"gpt-6.2-sol","stream":true}`},
++				{"outer-seal", srv.Handler(), http.MethodPost, "/v1/review-receipts/seal", ""},
++				{"engine-seal", srv.engine, http.MethodPost, "/v1/review-receipts/seal", ""},
++			} {
++				if code := send(probe.h, probe.method, probe.target, probe.body); code != http.StatusUnauthorized {
++					t.Fatalf("%s returned %d, want 401", probe.desc, code)
++				}
++			}
++			if wsHits.Load() != 0 {
++				t.Fatalf("dynamic WS handler ran %d times without auth, want 0", wsHits.Load())
++			}
++
++			// 3. Existing unsealed launch MUST remain completely untainted (BeginReview succeeds)!
++			_, col, err := preflightreceipt.BeginReview(context.Background(), root, launch, sess, "gpt-6.2-sol")
++			if err != nil {
++				t.Fatalf("unauthenticated request without active auth tainted existing launch: BeginReview err = %v", err)
++			}
++			col.Complete(false)
++			col.HandlerDone(false)
++		})
++	}
++}
 diff --git a/internal/api/server.go b/internal/api/server.go
-index 099b5dd..fcf3f2a 100644
+index 099b5dd..c9a9f73 100644
 --- a/internal/api/server.go
 +++ b/internal/api/server.go
 @@ -31,6 +31,7 @@ import (
@@ -5675,7 +5789,7 @@ index 099b5dd..fcf3f2a 100644
  	}
  
  	return s
-@@ -292,6 +304,13 @@ func (s *Server) Handler() http.Handler {
+@@ -292,6 +304,25 @@ func (s *Server) Handler() http.Handler {
  	return s.server.Handler
  }
  
@@ -5686,14 +5800,29 @@ index 099b5dd..fcf3f2a 100644
 +	return os.Getenv("CLIPROXY_PREFLIGHT_RECEIPTS")
 +}
 +
++func (s *Server) hasActiveReceiptAuth() bool {
++	return s != nil && s.accessManager != nil && len(s.accessManager.Providers()) > 0
++}
++
++func (s *Server) authenticateForPreflightReceipt(r *http.Request) bool {
++	if !s.hasActiveReceiptAuth() || r == nil {
++		return false
++	}
++	res, authErr := s.accessManager.Authenticate(r.Context(), r)
++	return authErr == nil && res != nil
++}
++
  // Start begins listening for and serving HTTP or HTTPS requests.
  // It's a blocking call and will only return on an unrecoverable error.
  //
-@@ -301,6 +320,11 @@ func (s *Server) Start() error {
+@@ -301,6 +332,14 @@ func (s *Server) Start() error {
  	if s == nil || s.server == nil {
  		return fmt.Errorf("failed to start HTTP server: server not initialized")
  	}
 +	if root := s.effectivePreflightReceiptDir(); root != "" {
++		if s.preflightReceiptDirConfigured && !s.hasActiveReceiptAuth() {
++			return fmt.Errorf("failed to start HTTP server: CLIPROXY_PREFLIGHT_RECEIPTS requires at least one configured authentication provider")
++		}
 +		if err := preflightreceipt.ValidateConfiguredRoot(root); err != nil {
 +			return fmt.Errorf("failed to start HTTP server: invalid CLIPROXY_PREFLIGHT_RECEIPTS %q: %w", root, err)
 +		}
@@ -5702,29 +5831,60 @@ index 099b5dd..fcf3f2a 100644
  	addr := s.server.Addr
  	listener, errListen := net.Listen("tcp", addr)
 diff --git a/internal/api/server_middleware.go b/internal/api/server_middleware.go
-index 9450038..69e9d08 100644
+index 9450038..30696f5 100644
 --- a/internal/api/server_middleware.go
 +++ b/internal/api/server_middleware.go
-@@ -485,6 +485,67 @@ func AuthMiddleware(manager *sdkaccess.Manager) gin.HandlerFunc {
+@@ -485,6 +485,112 @@ func AuthMiddleware(manager *sdkaccess.Manager) gin.HandlerFunc {
  	return accessAuthMiddleware(manager, false)
  }
  
++func (s *Server) preflightReceiptMiddleware(receiptRoot string) gin.HandlerFunc {
++	inner := middleware.PreflightReceiptForRoot(receiptRoot)
++	return func(c *gin.Context) {
++		if receiptRoot != "" && c != nil && c.Request != nil && middleware.HasPreflightOrReviewHeader(c.Request.Header) && !s.hasActiveReceiptAuth() {
++			closeUnconsumedRequestOnAbort(c)
++			c.Header("Connection", "close")
++			c.AbortWithStatus(http.StatusUnauthorized)
++			return
++		}
++		inner(c)
++	}
++}
++
++func (s *Server) sealReviewReceiptHandler(receiptRoot string) gin.HandlerFunc {
++	inner := middleware.SealReviewReceiptHandlerForRoot(receiptRoot)
++	return func(c *gin.Context) {
++		if receiptRoot != "" && !s.hasActiveReceiptAuth() {
++			closeUnconsumedRequestOnAbort(c)
++			c.Header("Connection", "close")
++			c.AbortWithStatus(http.StatusUnauthorized)
++			return
++		}
++		inner(c)
++	}
++}
++
 +func (s *Server) preflightDisallowedEndpointGuard() gin.HandlerFunc {
-+	guard := middleware.PreflightReceiptForRoot(s.effectivePreflightReceiptDir())
++	receiptRoot := s.effectivePreflightReceiptDir()
++	guard := middleware.PreflightReceiptForRoot(receiptRoot)
 +	return func(c *gin.Context) {
 +		if c == nil || c.Request == nil || !middleware.HasPreflightOrReviewHeader(c.Request.Header) {
 +			c.Next()
++			return
++		}
++		if receiptRoot != "" && !s.hasActiveReceiptAuth() {
++			closeUnconsumedRequestOnAbort(c)
++			c.Header("Connection", "close")
++			c.AbortWithStatus(http.StatusUnauthorized)
 +			return
 +		}
 +		if middleware.IsAllowedPreflightOrReviewEntry(c.Request) {
 +			c.Next()
 +			return
 +		}
-+		if s != nil && s.accessManager != nil {
-+			if _, authErr := s.accessManager.Authenticate(c.Request.Context(), c.Request); authErr != nil {
-+				c.Next()
-+				return
-+			}
++		if !s.authenticateForPreflightReceipt(c.Request) {
++			c.Next()
++			return
 +		}
 +		guard(c)
 +	}
@@ -5734,7 +5894,8 @@ index 9450038..69e9d08 100644
 +	if next == nil {
 +		return nil
 +	}
-+	reject := middleware.NewDisallowedPreflightOrReviewRejecterForRoot(s.effectivePreflightReceiptDir())
++	receiptRoot := s.effectivePreflightReceiptDir()
++	reject := middleware.NewDisallowedPreflightOrReviewRejecterForRoot(receiptRoot)
 +	writeDefaultGeneralOptions := func(w http.ResponseWriter, r *http.Request) bool {
 +		if r != nil && r.Method == http.MethodOptions && r.RequestURI == "*" {
 +			w.Header().Set("Content-Length", "0")
@@ -5744,21 +5905,34 @@ index 9450038..69e9d08 100644
 +		return false
 +	}
 +	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-+		if r == nil || !middleware.HasPreflightOrReviewHeader(r.Header) || middleware.IsAllowedPreflightOrReviewEntry(r) {
++		if r == nil || !middleware.HasPreflightOrReviewHeader(r.Header) {
 +			if writeDefaultGeneralOptions(w, r) {
 +				return
 +			}
 +			next.ServeHTTP(w, r)
 +			return
 +		}
-+		if s != nil && s.accessManager != nil {
-+			if _, authErr := s.accessManager.Authenticate(r.Context(), r); authErr != nil {
-+				if writeDefaultGeneralOptions(w, r) {
-+					return
-+				}
-+				next.ServeHTTP(w, r)
++		if receiptRoot != "" && !s.hasActiveReceiptAuth() {
++			rc := http.NewResponseController(w)
++			_ = rc.SetReadDeadline(time.Now())
++			_ = rc.SetWriteDeadline(time.Now().Add(5 * time.Second))
++			w.Header().Set("Connection", "close")
++			w.WriteHeader(http.StatusUnauthorized)
++			return
++		}
++		if middleware.IsAllowedPreflightOrReviewEntry(r) {
++			if writeDefaultGeneralOptions(w, r) {
 +				return
 +			}
++			next.ServeHTTP(w, r)
++			return
++		}
++		if !s.authenticateForPreflightReceipt(r) {
++			if writeDefaultGeneralOptions(w, r) {
++				return
++			}
++			next.ServeHTTP(w, r)
++			return
 +		}
 +		if reject(w, r) {
 +			return
@@ -5774,7 +5948,7 @@ index 9450038..69e9d08 100644
  	return accessAuthMiddleware(manager, true)
  }
 diff --git a/internal/api/server_routes.go b/internal/api/server_routes.go
-index e2b039a..7f18137 100644
+index e2b039a..13bdfd8 100644
 --- a/internal/api/server_routes.go
 +++ b/internal/api/server_routes.go
 @@ -62,9 +62,11 @@ func (s *Server) setupRoutes() {
@@ -5785,7 +5959,7 @@ index e2b039a..7f18137 100644
  	// OpenAI compatible API routes
  	v1 := s.engine.Group("/v1")
  	v1.Use(AuthMiddleware(s.accessManager))
-+	v1.Use(middleware.PreflightReceiptForRoot(receiptRoot))
++	v1.Use(s.preflightReceiptMiddleware(receiptRoot))
  	{
  		v1.GET("/models", s.unifiedModelsHandler(openaiHandlers, claudeCodeHandlers))
  		v1.GET("/models/*model", func(c *gin.Context) {
@@ -5793,7 +5967,7 @@ index e2b039a..7f18137 100644
  		v1.GET("/responses", openaiResponsesHandlers.ResponsesWebsocket)
  		v1.POST("/responses", openaiResponsesHandlers.Responses)
  		v1.POST("/responses/compact", openaiResponsesHandlers.Compact)
-+		v1.POST("/review-receipts/seal", middleware.SealReviewReceiptHandlerForRoot(receiptRoot))
++		v1.POST("/review-receipts/seal", s.sealReviewReceiptHandler(receiptRoot))
  		v1.POST("/alpha/search", s.codexAlphaSearch)
  		v1.POST("/live", s.codexLiveHandler.Handle)
  		v1.GET("/live/:call_id", s.codexLiveHandler.HandleSideband)
@@ -5815,7 +5989,7 @@ index e2b039a..7f18137 100644
 -	s.engine.POST("/v1/realtime/calls/:call_id/accept", standardAuth, s.codexLiveHandler.HandleSIPControl)
 -	s.engine.POST("/v1/realtime/calls/:call_id/reject", standardAuth, s.codexLiveHandler.HandleSIPControl)
 -	s.engine.POST("/v1/realtime/calls/:call_id/refer", standardAuth, s.codexLiveHandler.HandleSIPControl)
-+	preflightMW := middleware.PreflightReceiptForRoot(receiptRoot)
++	preflightMW := s.preflightReceiptMiddleware(receiptRoot)
 +	s.engine.GET("/v1/realtime", realtimeAuth, preflightMW, s.codexLiveHandler.HandleRealtimeWebsocket)
 +	s.engine.POST("/v1/realtime", realtimeAuth, preflightMW, s.codexLiveHandler.Handle)
 +	s.engine.POST("/v1/realtime/calls", realtimeAuth, preflightMW, s.codexLiveHandler.Handle)
@@ -5833,7 +6007,7 @@ index e2b039a..7f18137 100644
  
  	openaiV1 := s.engine.Group("/openai/v1")
  	openaiV1.Use(AuthMiddleware(s.accessManager))
-+	openaiV1.Use(middleware.PreflightReceiptForRoot(receiptRoot))
++	openaiV1.Use(s.preflightReceiptMiddleware(receiptRoot))
  	{
  		openaiV1.POST("/videos", openaiHandlers.VideosCreate)
  		openaiV1.GET("/videos/:video_id/content", openaiHandlers.VideosContent)
@@ -5841,7 +6015,7 @@ index e2b039a..7f18137 100644
  	// Codex CLI direct route aliases (chatgpt_base_url compatible)
  	codexDirect := s.engine.Group("/backend-api/codex")
  	codexDirect.Use(AuthMiddleware(s.accessManager))
-+	codexDirect.Use(middleware.PreflightReceiptForRoot(receiptRoot))
++	codexDirect.Use(s.preflightReceiptMiddleware(receiptRoot))
  	{
  		codexDirect.GET("/responses", openaiResponsesHandlers.ResponsesWebsocket)
  		codexDirect.POST("/responses", openaiResponsesHandlers.Responses)
@@ -5849,7 +6023,7 @@ index e2b039a..7f18137 100644
  	// Gemini compatible API routes
  	v1beta := s.engine.Group("/v1beta")
  	v1beta.Use(AuthMiddleware(s.accessManager))
-+	v1beta.Use(middleware.PreflightReceiptForRoot(receiptRoot))
++	v1beta.Use(s.preflightReceiptMiddleware(receiptRoot))
  	{
  		v1beta.GET("/models", s.geminiModelsHandler(geminiHandlers))
  		v1beta.POST("/interactions", geminiHandlers.Interactions)
@@ -5869,7 +6043,7 @@ index e2b039a..7f18137 100644
  
  	authMiddleware := AuthMiddleware(s.accessManager)
 +	receiptRoot := s.effectivePreflightReceiptDir()
-+	preflightMW := middleware.PreflightReceiptForRoot(receiptRoot)
++	preflightMW := s.preflightReceiptMiddleware(receiptRoot)
 +	unauthWSGuard := middleware.NewUnauthenticatedDisallowedPreflightOrReviewGuardForRoot(receiptRoot)
 +	const wsAuthSkippedContextKey = "_cpa_ws_auth_skipped"
  	conditionalAuth := func(c *gin.Context) {
@@ -5881,7 +6055,7 @@ index e2b039a..7f18137 100644
  			middleware.CaptureAuthenticatedRequestBody(c)
  			if c.IsAborted() {
  				return
-@@ -598,14 +617,39 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
+@@ -598,14 +617,44 @@ func (s *Server) AttachWebsocketRoute(path string, handler http.Handler) {
  			c.Next()
  			return
  		}
@@ -5894,19 +6068,24 @@ index e2b039a..7f18137 100644
 +			return
 +		}
 +		// Never re-read s.wsAuthEnabled here (hot reload can flip it between conditionalAuth
-+		// and conditionalPreflight): decide solely from whether this exact request actually
-+		// passed authentication. Only authenticated callers (or open servers without an
-+		// accessManager) may enter state-mutating preflightMW; unauthenticated callers are
-+		// rejected without tainting any launch or mutating ledger/disk state.
++		// and conditionalPreflight): require active authentication providers whenever receipt
++		// collection is enabled so unauthenticated callers (including nil/empty accessManager
++		// configurations) can never enter state-mutating preflightMW or taint any launch.
++		if !s.hasActiveReceiptAuth() {
++			if receiptRoot != "" {
++				closeUnconsumedRequestOnAbort(c)
++				c.Header("Connection", "close")
++				c.AbortWithStatus(http.StatusUnauthorized)
++				return
++			}
++			unauthWSGuard(c)
++			return
++		}
 +		if skipped, ok := c.Get(wsAuthSkippedContextKey); ok && skipped == false {
 +			preflightMW(c)
 +			return
 +		}
-+		if s.accessManager == nil {
-+			preflightMW(c)
-+			return
-+		}
-+		if _, authErr := s.accessManager.Authenticate(c.Request.Context(), c.Request); authErr == nil {
++		if s.authenticateForPreflightReceipt(c.Request) {
 +			preflightMW(c)
 +			return
 +		}
@@ -14096,10 +14275,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..7fc49ad 100644
+index e69de29..a1d6905 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,25600 @@
+@@ -0,0 +1,25639 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -29895,8 +30074,9 @@ index e69de29..7fc49ad 100644
 +		}
 +		return SealRejected, ""
 +	}
++	notifySealAfterRootCheck()
 +	remInspect := maxReclaimInspectPerCall
-+	rootLease, err := acquirePrivateRootLeaseWithBudget(root, &remInspect)
++	rootLease, err := acquireExistingPrivateRootLeaseWithBudget(root, &remInspect)
 +	if err != nil {
 +		return SealUnavailable, ""
 +	}
@@ -32503,17 +32683,30 @@ index e69de29..7fc49ad 100644
 +		if errors.Is(oerr, os.ErrNotExist) {
 +			return nil, 0, 0, os.ErrNotExist
 +		}
++		if !isConfirmedPathInvalidErr(oerr) {
++			return nil, 0, 0, errPreWriteTransientInspect
++		}
 +		return nil, 0, 0, ErrUnavailable
 +	}
 +	fStat, serr := f.Stat()
-+	if serr != nil || !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() <= 0 || fStat.Size() > 1024 {
++	if serr != nil {
++		_ = f.Close()
++		if !isConfirmedPathInvalidErr(serr) {
++			return nil, 0, 0, errPreWriteTransientInspect
++		}
++		return nil, 0, 0, ErrUnavailable
++	}
++	if !fStat.Mode().IsRegular() || fStat.Mode().Perm()&0077 != 0 || !ownedByCurrentUser(fStat) || fStat.Size() <= 0 || fStat.Size() > 1024 {
 +		_ = f.Close()
 +		return nil, 0, 0, ErrUnavailable
 +	}
 +	keyDev, keyIno, hasKeyID := statDevIno(fStat)
 +	raw, rerr := io.ReadAll(io.LimitReader(f, 1025))
 +	_ = f.Close()
-+	if rerr != nil || !hasKeyID || len(raw) == 0 || len(raw) > 1024 {
++	if rerr != nil {
++		return nil, 0, 0, errPreWriteTransientInspect
++	}
++	if !hasKeyID || len(raw) == 0 || len(raw) > 1024 {
 +		return nil, 0, 0, ErrUnavailable
 +	}
 +	var sk stagingKeyFile
@@ -35087,12 +35280,21 @@ index e69de29..7fc49ad 100644
 +}
 +
 +func ensureStagingDirWithOptions(rootHandle *os.Root, root string, inspectBudget *int, held *heldReviewLock) (*os.Root, error) {
++	staging, _, err := ensureStagingDirWithOptionsStatus(rootHandle, root, inspectBudget, held)
++	return staging, err
++}
++
++// ensureStagingDirWithOptionsStatus distinguishes transient read/open/stat I/O or permission
++// errors inspecting existing .staging / .staging-key (transientErr=true) from confirmed invalid
++// or write-failure states (transientErr=false) so pre-write first-seal checks never taint a clean
++// launch on temporary storage errors.
++func ensureStagingDirWithOptionsStatus(rootHandle *os.Root, root string, inspectBudget *int, held *heldReviewLock) (*os.Root, bool, error) {
 +	if rootHandle == nil {
-+		return nil, ErrUnavailable
++		return nil, false, ErrUnavailable
 +	}
 +	cleanRoot, ok := cleanPrivateRoot(root)
 +	if !ok {
-+		return nil, ErrUnavailable
++		return nil, false, ErrUnavailable
 +	}
 +	// Serialize shared .staging creation, parent fsync, and rollback per clean root across concurrent
 +	// quota buckets (preflight vs review) so a racing EEXIST caller never removes a .staging created
@@ -35101,7 +35303,7 @@ index e69de29..7fc49ad 100644
 +	defer unlockInit()
 +	if inspectBudget != nil {
 +		if *inspectBudget <= 0 {
-+			return nil, ErrUnavailable
++			return nil, true, ErrUnavailable
 +		}
 +		*inspectBudget--
 +	}
@@ -35109,7 +35311,7 @@ index e69de29..7fc49ad 100644
 +	if errors.Is(err, os.ErrNotExist) {
 +		if inspectBudget != nil {
 +			if *inspectBudget <= 0 {
-+				return nil, ErrUnavailable
++				return nil, true, ErrUnavailable
 +			}
 +			*inspectBudget--
 +		}
@@ -35118,7 +35320,7 @@ index e69de29..7fc49ad 100644
 +		})
 +		createdStaging := mkErr == nil
 +		if mkErr != nil && !os.IsExist(mkErr) {
-+			return nil, ErrUnavailable
++			return nil, false, ErrUnavailable
 +		}
 +		var createdDev, createdIno uint64
 +		var hasCreatedID bool
@@ -35136,7 +35338,7 @@ index e69de29..7fc49ad 100644
 +								return nil
 +							})
 +						}
-+						return nil, ErrUnavailable
++						return nil, false, ErrUnavailable
 +					}
 +					newFI, chErr := fchmodPinnedDir0700(stagingTmp)
 +					_ = stagingTmp.Close()
@@ -35147,7 +35349,7 @@ index e69de29..7fc49ad 100644
 +								return nil
 +							})
 +						}
-+						return nil, ErrUnavailable
++						return nil, false, ErrUnavailable
 +					}
 +					stFI = newFI
 +				}
@@ -35160,14 +35362,14 @@ index e69de29..7fc49ad 100644
 +					return nil
 +				})
 +			}
-+			return nil, syncErr
++			return nil, false, syncErr
 +		}
 +	} else if err != nil {
-+		return nil, ErrUnavailable
++		return nil, !isConfirmedPathInvalidErr(err), ErrUnavailable
 +	}
-+	staging, openedFI, err := openVerifiedSubdirWithLstat(rootHandle, ".staging", stFI)
++	staging, openedFI, transStage, err := openVerifiedSubdirWithLstatStatus(rootHandle, ".staging", stFI)
 +	if err != nil {
-+		return nil, ErrUnavailable
++		return nil, transStage, ErrUnavailable
 +	}
 +	if openedFI.Mode().Perm() != 0700 || openedFI.Mode()&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky) != 0 {
 +		// Self-heal ONLY an empty owner-only 0500 .staging left without .staging-key (crash between
@@ -35176,6 +35378,10 @@ index e69de29..7fc49ad 100644
 +		recoverable := openedFI.Mode().Perm() == 0500 || openedFI.Mode().Perm() == 0700
 +		if recoverable {
 +			_, _, _, kerr := readStagingKeyWithIdentityErr(rootHandle)
++			if errors.Is(kerr, errPreWriteTransientInspect) {
++				_ = staging.Close()
++				return nil, true, errPreWriteTransientInspect
++			}
 +			if !errors.Is(kerr, os.ErrNotExist) {
 +				recoverable = false
 +			}
@@ -35193,23 +35399,23 @@ index e69de29..7fc49ad 100644
 +		}
 +		if !recoverable {
 +			_ = staging.Close()
-+			return nil, ErrUnavailable
++			return nil, false, ErrUnavailable
 +		}
 +		newFI, chErr := fchmodPinnedDir0700(staging)
 +		if chErr != nil || newFI == nil || newFI.Mode().Perm() != 0700 {
 +			_ = staging.Close()
-+			return nil, ErrUnavailable
++			return nil, false, ErrUnavailable
 +		}
 +		if syncErr := syncPinnedDir(rootHandle, root); syncErr != nil {
 +			_ = staging.Close()
-+			return nil, syncErr
++			return nil, false, syncErr
 +		}
 +	}
 +	if err := ensureStagingKeyLockedWithOptions(rootHandle, staging, root, inspectBudget, held); err != nil {
 +		_ = staging.Close()
-+		return nil, err
++		return nil, errors.Is(err, errPreWriteTransientInspect), err
 +	}
-+	return staging, nil
++	return staging, false, nil
 +}
 +
 +func verifyMarkerInSubdir(subRoot *os.Root, dev, ino uint64, hasID bool, sha string) bool {
@@ -38791,13 +38997,25 @@ index e69de29..7fc49ad 100644
 +	if err != nil {
 +		return fail(false, err)
 +	}
-+	stagingRoot, err := ensureStagingDirWithOptions(rootHandle, root, inspectBudget, heldSnapshot())
++	stagingRoot, transStaging, err := ensureStagingDirWithOptionsStatus(rootHandle, root, inspectBudget, heldSnapshot())
 +	if err != nil {
++		if transStaging && e.sealed && !e.tainted {
++			e.sealed = false
++			e.sealedAt = 0
++			e.sealedReceiptSHA = ""
++			return false, errPreWriteTransientInspect
++		}
 +		return fail(false, err)
 +	}
 +	defer stagingRoot.Close()
-+	stagingDirFD, _, _, _, err := openPinnedDirFD(stagingRoot)
++	stagingDirFD, _, _, _, transSFD, err := openPinnedDirFDStatus(stagingRoot)
 +	if err != nil {
++		if transSFD && e.sealed && !e.tainted {
++			e.sealed = false
++			e.sealedAt = 0
++			e.sealedReceiptSHA = ""
++			return false, errPreWriteTransientInspect
++		}
 +		return fail(false, ErrUnavailable)
 +	}
 +	defer stagingDirFD.Close()
@@ -75482,23 +75700,25 @@ index e69de29..242a969 100644
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_disabled.go b/sdk/preflightreceipt/seal_hook_disabled.go
 new file mode 100644
-index 0000000..ce33b38
+index 0000000..05ebe65
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_disabled.go
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,9 @@
 +//go:build !preflight_test_roots
 +
 +package preflightreceipt
 +
 +func notifySealBeforeCommit() {}
 +
++func notifySealAfterRootCheck() {}
++
 +func observeTopLevelLstat(string) {}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled.go b/sdk/preflightreceipt/seal_hook_enabled.go
 new file mode 100644
-index 0000000..664f6de
+index 0000000..6caaddd
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled.go
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,94 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -75506,11 +75726,34 @@ index 0000000..664f6de
 +import "sync"
 +
 +var (
-+	beforeSealCommitMu sync.Mutex
-+	beforeSealCommitFn func()
-+	topLevelLstatMu    sync.Mutex
-+	topLevelLstatFn    func(string)
++	beforeSealCommitMu   sync.Mutex
++	beforeSealCommitFn   func()
++	afterSealRootCheckMu sync.Mutex
++	afterSealRootCheckFn func()
++	topLevelLstatMu      sync.Mutex
++	topLevelLstatFn      func(string)
 +)
++
++func setAfterSealRootCheckHook(fn func()) func() {
++	afterSealRootCheckMu.Lock()
++	prev := afterSealRootCheckFn
++	afterSealRootCheckFn = fn
++	afterSealRootCheckMu.Unlock()
++	return func() {
++		afterSealRootCheckMu.Lock()
++		afterSealRootCheckFn = prev
++		afterSealRootCheckMu.Unlock()
++	}
++}
++
++func notifySealAfterRootCheck() {
++	afterSealRootCheckMu.Lock()
++	fn := afterSealRootCheckFn
++	afterSealRootCheckMu.Unlock()
++	if fn != nil {
++		fn()
++	}
++}
 +
 +func setBeforeSealCommitHook(fn func()) func() {
 +	beforeSealCommitMu.Lock()
@@ -75572,10 +75815,10 @@ index 0000000..664f6de
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..0a07dcc
+index 0000000..cc3613f
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,3344 @@
+@@ -0,0 +1,3474 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -78917,6 +79160,136 @@ index 0000000..0a07dcc
 +		_ = rHandle.Close()
 +		if _, _, transClosed, cerr := openVerifiedSubdirStatus(rHandle, launchSwap); cerr == nil || !transClosed {
 +			t.Fatalf("openVerifiedSubdirStatus(closed root) = (trans=%v, err=%v), want (true, non-nil)", transClosed, cerr)
++		}
++	})
++}
++
++func TestR266FirstSealStagingTransientIOAndSealNeverRecreatesRemovedRoot(t *testing.T) {
++	// 1. Astra R229 P1 #1:
++	//    Transient read/open/stat errors inspecting .staging or .staging-key during first seal
++	//    (before any seal file or mutation is written) MUST return retryable SealUnavailable (503)
++	//    WITHOUT tainting the launch or invalidating receipt.json, so retrying once storage recovers
++	//    succeeds with SealOK. Confirmed insecure .staging mode (0755) still taints & rejects.
++	t.Run("first-seal-staging-and-key-transient-io-retries-ok", func(t *testing.T) {
++		root := filepath.Join(t.TempDir(), "r266-staging-transient")
++		defer retireCachedRootLock(root)
++		launch := "review-e2660101-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555556601"
++		runCompleteReviewTurnForTest(t, root, launch, session, "resp_r266_1")
++
++		// Deterministic closed-root Lstat(".staging") error check (runs as root and non-root).
++		closedRoot, err := os.OpenRoot(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		_ = closedRoot.Close()
++		if _, transSt, serr := ensureStagingDirWithOptionsStatus(closedRoot, root, nil, nil); serr == nil || !transSt {
++			t.Fatalf("ensureStagingDirWithOptionsStatus(closedRoot) = (trans=%v, err=%v), want (true, non-nil)", transSt, serr)
++		}
++
++		if requireNonRoot(t) {
++			recPath := filepath.Join(root, launch, "receipt.json")
++			origRec, err := os.ReadFile(recPath)
++			if err != nil {
++				t.Fatalf("ReadFile(receipt.json): %v", err)
++			}
++			stagingDir := filepath.Join(root, ".staging")
++			stagingKey := filepath.Join(root, ".staging-key")
++			defer func() {
++				_ = os.Chmod(stagingDir, 0700)
++				_ = os.Chmod(stagingKey, 0600)
++			}()
++
++			// 1a. chmod 0000 .staging -> transient EACCES -> SealUnavailable (503) without taint!
++			if err := os.Chmod(stagingDir, 0000); err != nil {
++				t.Fatal(err)
++			}
++			if st1, dig1 := SealReviewWithDigest(root, launch, session); st1 != SealUnavailable || dig1 != "" {
++				t.Fatalf("first seal with 0000 .staging = (%v, %q), want (SealUnavailable, \"\")", st1, dig1)
++			}
++			if err := os.Chmod(stagingDir, 0700); err != nil {
++				t.Fatal(err)
++			}
++
++			// 1b. chmod 0000 .staging-key -> transient EACCES -> SealUnavailable (503) without taint!
++			if err := os.Chmod(stagingKey, 0000); err != nil {
++				t.Fatal(err)
++			}
++			if st2, dig2 := SealReviewWithDigest(root, launch, session); st2 != SealUnavailable || dig2 != "" {
++				t.Fatalf("first seal with 0000 .staging-key = (%v, %q), want (SealUnavailable, \"\")", st2, dig2)
++			}
++			if err := os.Chmod(stagingKey, 0600); err != nil {
++				t.Fatal(err)
++			}
++
++			// Unsealed receipt.json MUST still be untouched, and retry MUST return SealOK!
++			afterRec, err := os.ReadFile(recPath)
++			if err != nil || string(afterRec) != string(origRec) {
++				t.Fatalf("receipt.json mutated after transient .staging/.staging-key EACCES: err=%v changed=%v", err, string(afterRec) != string(origRec))
++			}
++			stOK, digOK := SealReviewWithDigest(root, launch, session)
++			if stOK != SealOK || !isSHA256Hex(digOK) {
++				t.Fatalf("retry SealReviewWithDigest after .staging/.staging-key recovery = (%v, %q), want (SealOK, sha256)", stOK, digOK)
++			}
++			sealedRaw, err := os.ReadFile(recPath)
++			if err != nil || sha256Hex(string(sealedRaw)) != digOK {
++				t.Fatalf("sealed receipt digest mismatch: err=%v got=%q want=%q", err, sha256Hex(string(sealedRaw)), digOK)
++			}
++
++			// 1c. Confirmed insecure 0755 .staging still taints launch permanently (409 on retry).
++			launchBad := "review-e2660102-2222-4333-8444-555555550002"
++			sessBad := "11111111-2222-4333-8444-555555556602"
++			runCompleteReviewTurnForTest(t, root, launchBad, sessBad, "resp_r266_bad")
++			if err := os.Chmod(stagingDir, 0755); err != nil {
++				t.Fatal(err)
++			}
++			if stBad, digBad := SealReviewWithDigest(root, launchBad, sessBad); stBad == SealOK || digBad != "" {
++				t.Fatalf("first seal with 0755 .staging = (%v, %q), want non-SealOK", stBad, digBad)
++			}
++			if err := os.Chmod(stagingDir, 0700); err != nil {
++				t.Fatal(err)
++			}
++			if stBadRetry, digBadRetry := SealReviewWithDigest(root, launchBad, sessBad); stBadRetry != SealRejected || digBadRetry != "" {
++				t.Fatalf("retry seal after confirmed 0755 .staging = (%v, %q), want (SealRejected, \"\")", stBadRetry, digBadRetry)
++			}
++		}
++	})
++
++	// 2. Astra R229 P2 #2:
++	//    sealReviewWithDigestCore MUST use acquireExistingPrivateRootLeaseWithBudget so if root
++	//    is removed between checkPrivateDir(root, true) and acquiring the root lease, SealReview
++	//    returns SealUnavailable WITHOUT recreating an empty root directory or init slot.
++	t.Run("seal-never-recreates-root-removed-after-existence-check", func(t *testing.T) {
++		parent := t.TempDir()
++		root := filepath.Join(parent, "r266-removed-root")
++		defer retireCachedRootLock(root)
++		launch := "review-e2660201-2222-4333-8444-555555550001"
++		session := "11111111-2222-4333-8444-555555556603"
++		runCompleteReviewTurnForTest(t, root, launch, session, "resp_r266_2")
++
++		var fired atomic.Bool
++		restoreHook := setAfterSealRootCheckHook(func() {
++			if fired.CompareAndSwap(false, true) {
++				retireCachedRootLock(root)
++				_ = os.RemoveAll(root)
++			}
++		})
++		defer restoreHook()
++
++		st, dig := SealReviewWithDigest(root, launch, session)
++		restoreHook()
++		if !fired.Load() {
++			t.Fatal("expected afterSealRootCheck hook to fire")
++		}
++		if st != SealUnavailable || dig != "" {
++			t.Fatalf("SealReviewWithDigest when root removed mid-call = (%v, %q), want (SealUnavailable, \"\")", st, dig)
++		}
++		if _, statErr := os.Lstat(root); !errors.Is(statErr, os.ErrNotExist) {
++			t.Fatalf("SealReviewWithDigest unexpectedly recreated removed root %s: err=%v", root, statErr)
++		}
++		initSlot := filepath.Join(parent, rootInitSlotName(filepath.Base(root)))
++		if _, slotErr := os.Lstat(initSlot); !errors.Is(slotErr, os.ErrNotExist) {
++			t.Fatalf("SealReviewWithDigest unexpectedly created init slot %s: err=%v", initSlot, slotErr)
 +		}
 +	})
 +}
