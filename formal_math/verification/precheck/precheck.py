@@ -1186,9 +1186,9 @@ def _read_detached_head_oid(gitdir, oid_len=None):
         cand = raw[:-1]
     else:
         cand = raw
-    if not OID.fullmatch(cand) or (oid_len is not None and len(cand) != oid_len):
+    if not FULL_OID.fullmatch(cand) or (oid_len is not None and len(cand) != oid_len):
         raise Fault("GIT", b"HEAD", "分离 HEAD 内容无法解读")
-    return cand
+    return cand.lower()
 
 
 PER_WORKTREE_REFS = (b"refs/bisect/", b"refs/worktree/", b"refs/rewritten/")
