@@ -1386,7 +1386,14 @@ def resolve(repo, rev, git_ver=(2, 39, 0), oid_len=None):
         if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]) or (
                 oid_len is not None and len(out[:-1]) != oid_len):
             raise Fault("GIT", b"show-ref", "引用输出无法解读")
-        return out[:-1]
+        oid = out[:-1]
+        # 分离 HEAD 同样在采信前复核：仍处于分离态（未并发切换为符号分支）且 show-ref HEAD 仍指向同一提交快照，否则报 GIT 退 2。
+        if direct_head_target(repo, git_ver) is not None:
+            raise Fault("GIT", b"HEAD", "解析期间分离 HEAD 发生切换，拒绝采信不一致快照")
+        rc_h, out_h = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))
+        if rc_h or not out_h.endswith(b"\n") or out_h.count(b"\n") != 1 or out_h[:-1] != oid:
+            raise Fault("GIT", b"HEAD", "解析期间分离 HEAD 指向的提交发生变更，拒绝采信不一致快照")
+        return oid
     if rev.startswith(b"refs/"):
         return lookup_ref(repo, rev, rev, oid_len, git_ver)
     if FULL_OID.fullmatch(rev):
