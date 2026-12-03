@@ -1092,41 +1092,51 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
         sent_sigs = set()
         extra_err = []
         cleanup_io_errors = []
-        if not _terminate_owned_group(p, grace_sec=grace_sec, sent_sigs_out=sent_sigs, stderr_chunks_out=extra_err, stderr_scan_state=err_scan, stderr_io_errors_out=cleanup_io_errors, stderr_proto=err_proto_obj):
-            if extra_err:
-                err_b = err_b + b"".join(extra_err)
-            if cleanup_io_errors:
-                err_b = err_b + b"\nSELFTEST_FAULT: cleanup stderr I/O error: " + "; ".join(cleanup_io_errors).encode("utf-8", "replace") + b"\n"
-            return _RunResult(125, out_b, err_b + b"\nouter cleanup failed: descendants survived timeout", capture_fault="outer cleanup failed")
+        cleanup_ok = _terminate_owned_group(
+            p, grace_sec=grace_sec, sent_sigs_out=sent_sigs, stderr_chunks_out=extra_err,
+            stderr_scan_state=err_scan, stderr_io_errors_out=cleanup_io_errors, stderr_proto=err_proto_obj,
+        )
         if extra_err:
             err_b = err_b + b"".join(extra_err)
         if cleanup_io_errors:
             err_b = err_b + b"\nSELFTEST_FAULT: cleanup stderr I/O error: " + "; ".join(cleanup_io_errors).encode("utf-8", "replace") + b"\n"
+        err_proto_summary = None
         proto_bad = False
+        proto_fault_seen = False
         if err_proto_obj is not None:
             err_proto_obj.finish()
-            _, p_fault_lines, _, p_invalid = err_proto_obj.summary()
+            err_proto_summary = err_proto_obj.summary()
+            _, p_fault_lines, _, p_invalid = err_proto_summary
             proto_bad = bool(p_invalid or p_fault_lines > 1)
+            proto_fault_seen = bool(p_fault_lines > 0)
+        if not cleanup_ok:
+            return _RunResult(125, out_b, err_b + b"\nouter cleanup failed: descendants survived timeout",
+                              err_proto=err_proto_summary, capture_fault="outer cleanup failed")
         if pre_exited:
             # 主进程在超时前已退出，仅因遗留后代仍持有输出管道才触发超时：
             # 绝不伪装为 TIMEOUT 掩盖崩溃，也绝不按正常退出判通过，保留真实退出码与已收诊断归为 FAULT。
             detail = (b"main process exited before pipe timeout (rc=%r)\n" % (p.returncode,)) + err_b
-            return _RunResult(125, out_b, detail, timed_out=False, capture_fault="main process exited before pipe timeout")
+            return _RunResult(125, out_b, detail, timed_out=False, err_proto=err_proto_summary,
+                              capture_fault="main process exited before pipe timeout")
         if p.returncode is None or p.returncode >= 0 or (-p.returncode) not in sent_sigs:
             # 清理期间子进程以非监督器所发信号或非信号方式异常退出（如宽限期内崩溃），按 FAULT 上报，绝不误判为 TIMEOUT。
             detail = (b"process exited abnormally during timeout cleanup (rc=%r, sent=%r)\n" % (
                 p.returncode, sorted(sent_sigs))) + err_b
-            return _RunResult(125, out_b, detail, timed_out=False, capture_fault="process exited abnormally during timeout cleanup")
-        if err_scan[1] or exc.out_truncated or exc.io_fault or cleanup_io_errors or proto_bad or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
-            # 超时前或清理宽限期内子进程已输出未捕获 Traceback、SELFTEST_FAULT、畸形 PRECHECK 记录或采集 I/O 故障，归为 FAULT，绝不记为普通 TIMEOUT。
+            return _RunResult(125, out_b, detail, timed_out=False, err_proto=err_proto_summary,
+                              capture_fault="process exited abnormally during timeout cleanup")
+        if err_scan[1] or exc.out_truncated or exc.io_fault or cleanup_io_errors or proto_bad or proto_fault_seen or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+            # 超时前或清理宽限期内子进程已输出未捕获 Traceback、SELFTEST_FAULT、任何 PRECHECK FAULT、畸形 PRECHECK 记录或采集 I/O 故障，归为 FAULT，绝不记为普通 TIMEOUT。
             detail = b"process emitted fault diagnostic during timeout cleanup\n" + err_b
             if b"Traceback (most recent call last):" not in detail and b"SELFTEST_FAULT:" not in detail:
                 if proto_bad:
                     detail = detail + b"\nSELFTEST_FAULT: malformed PRECHECK record on stderr before timeout\n"
+                elif proto_fault_seen:
+                    detail = detail + b"\nSELFTEST_FAULT: PRECHECK FAULT emitted on stderr before timeout\n"
                 else:
                     detail = detail + b"\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\n"
-            return _RunResult(125, out_b, detail, timed_out=False, capture_fault="fault diagnostic or protocol violation during timeout")
-        return _RunResult(124, out_b, err_b, timed_out=True)
+            return _RunResult(125, out_b, detail, timed_out=False, err_proto=err_proto_summary,
+                              capture_fault="fault diagnostic or protocol violation during timeout")
+        return _RunResult(124, out_b, err_b, timed_out=True, err_proto=err_proto_summary)
     except BaseException:
         if p is not None:
             _terminate_owned_group(p, grace_sec=grace_sec)
@@ -1261,6 +1271,30 @@ def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_e
         return
     detail = b"CLI_FAULT(missing or invalid PRECHECK protocol, rc=%d): %s" % (rc, (got[2] or got[1])[:512])
     results.append((name, False, (125, got[1], detail), "FAULT"))
+
+
+def _combine_r47_results(name, got_closed, got_r47_c, r47_status, r47_green):
+    """独立分类 R47 的两次运行与金丝雀状态，按 FAULT > TIMEOUT > FAIL > PASS 汇总，避免任一次运行的信号终止/超时/故障被另一次非零退出掩盖。"""
+    parts = []
+    _record_cli_result(
+        parts, "r47_closed",
+        got_closed[0] == 0 and got_closed[1] == r47_green,
+        _repack_run(got_closed, stderr=b""),
+        allow_empty_fault=True,
+    )
+    _record_cli_result(
+        parts, "r47_canary",
+        got_r47_c[0] == 0 and got_r47_c[1] == r47_green and r47_status == b"CLEAN\n",
+        _repack_run(got_r47_c, stderr=b""),
+        allow_empty_fault=True,
+    )
+    if r47_status and not r47_status.startswith((b"CLEAN", b"LEAKED:")):
+        parts.append(("r47_canary_state", False, (125, got_r47_c[1], b"SELFTEST_FAULT: unexpected r47 canary state " + r47_status), "FAULT"))
+    elif got_r47_c[0] == 0 and not r47_status:
+        parts.append(("r47_canary_missing", False, (125, got_r47_c[1], b"SELFTEST_FAULT: r47 canary marker missing"), "FAULT"))
+    prio = {"FAULT": 3, "TIMEOUT": 2, "FAIL": 1, "PASS": 0}
+    worst = max(parts, key=lambda e: prio.get(e[3], 3))
+    return (name, worst[1], worst[2], worst[3])
 
 
 def _record_assert_script_result(results, name, got):
@@ -3072,7 +3106,7 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
     if pipe_io_errors:
         _probe_emit("FAULT", pid, f"sub-probe result pipe I/O error: {'; '.join(pipe_io_errors)}", log_path=log_path)
         return
-    if not timed_out and pipe_truncated[0]:
+    if pipe_truncated[0]:
         _probe_emit("FAULT", pid, "sub-probe result pipe output exceeded 64 KiB cap", log_path=log_path)
         return
     raw = b"".join(chunks).strip()
@@ -3289,6 +3323,7 @@ def _probe_fn_00c_old_head_single_hop():
                 raise AssertionError(f"old HEAD fallback accepted: {mode}")
         finally:
             builtins.open = real_open
+    g["os"].lstat = real_lstat
     # R121: resolve(HEAD) must re-verify direct HEAD target and show-ref --verify --hash HEAD snapshot consistency before accepting the resolved OID.
     orig_dht_121 = g["direct_head_target"]
     orig_lref_121 = g["lookup_ref"]
@@ -3322,35 +3357,51 @@ def _probe_fn_00c_old_head_single_hop():
         # (c) Consistent symbolic HEAD target and OID -> succeeds with want.
         g["git"] = lambda gd, *args, **kw: (0, want + b"\\n")
         assert m["resolve"](gitdir, b"HEAD", (2, 39, 0), len(want)) == want, "consistent HEAD snapshot failed resolve()"
-        # (d) R122: Detached HEAD switching to symbolic branch before post-check -> GIT fault.
-        det_calls = [0]
-        def _det_to_sym(repo_arg, gv):
-            det_calls[0] += 1
-            return None if det_calls[0] == 1 else b"refs/heads/switched"
-        g["direct_head_target"] = _det_to_sym
-        g["git"] = lambda gd, *args, **kw: (0, want + b"\\n")
-        try:
-            m["resolve"](gitdir, b"HEAD", (2, 39, 0), len(want))
-        except m["Fault"] as f_ds:
-            assert f_ds.args[0] == "GIT" and f_ds.args[1] == b"HEAD", f"unexpected fault on detached->sym HEAD switch (R122): {f_ds.args}"
-        else:
-            raise AssertionError("resolve(HEAD) accepted commit after detached HEAD switched to branch (R122)")
-        # (e) R122: Detached HEAD staying detached, but show-ref HEAD OID moved between reads -> GIT fault.
-        g["direct_head_target"] = lambda repo_arg, gv: None
-        sr_calls = [0]
-        def _det_oid_move(gd, *args, **kw):
-            sr_calls[0] += 1
-            return (0, (want if sr_calls[0] == 1 else other_oid) + b"\\n")
-        g["git"] = _det_oid_move
-        try:
-            m["resolve"](gitdir, b"HEAD", (2, 39, 0), len(want))
-        except m["Fault"] as f_dm:
-            assert f_dm.args[0] == "GIT" and f_dm.args[1] == b"HEAD", f"unexpected fault on detached HEAD OID move (R122): {f_dm.args}"
-        else:
-            raise AssertionError("resolve(HEAD) accepted commit after detached HEAD OID changed (R122)")
-        # (f) Consistent detached HEAD -> succeeds with want.
-        g["git"] = lambda gd, *args, **kw: (0, want + b"\\n")
-        assert m["resolve"](gitdir, b"HEAD", (2, 39, 0), len(want)) == want, "consistent detached HEAD snapshot failed resolve()"
+        # (d)-(g) R122: Detached HEAD must be read atomically once via O_NOFOLLOW (_read_detached_head_oid),
+        # so switching .git/HEAD to a symbolic ref or symlink (even pointing to the SAME commit) is rejected
+        # as GIT HEAD, and consistent detached HEAD only validates object existence via cat-file -e (never re-reads HEAD).
+        with tempfile.TemporaryDirectory(prefix="det-head-") as det_td:
+            det_gd = os.fsencode(det_td)
+            det_head = os.path.join(det_gd, b"HEAD")
+            g["direct_head_target"] = lambda repo_arg, gv: None
+            # (d) Detached HEAD concurrently replaced by symbolic ref pointing to the SAME commit want -> GIT fault.
+            with open(det_head, "wb") as _fh:
+                _fh.write(b"ref: refs/heads/switched\\n")
+            g["git"] = lambda gd, *args, **kw: (0, want + b"\\n") if b"show-ref" in args else (0, b"")
+            try:
+                m["resolve"](det_gd, b"HEAD", (2, 39, 0), len(want))
+            except m["Fault"] as f_ds:
+                assert f_ds.args[0] == "GIT" and f_ds.args[1] == b"HEAD", f"unexpected fault on detached->sym HEAD switch (R122): {f_ds.args}"
+            else:
+                raise AssertionError("resolve(HEAD) accepted commit after detached HEAD switched to branch pointing to same SHA (R122)")
+            # (e) Detached HEAD concurrently replaced by symlink pointing to a branch -> GIT fault (O_NOFOLLOW).
+            os.unlink(det_head)
+            os.symlink(b"refs/heads/switched", det_head)
+            try:
+                m["resolve"](det_gd, b"HEAD", (2, 39, 0), len(want))
+            except m["Fault"] as f_dl:
+                assert f_dl.args[0] == "GIT" and f_dl.args[1] == b"HEAD", f"unexpected fault on detached->symlink HEAD switch (R122): {f_dl.args}"
+            else:
+                raise AssertionError("resolve(HEAD) accepted commit after detached HEAD switched to symlink (R122)")
+            # (f) Consistent detached HEAD -> single atomic read + cat-file -e only (no show-ref HEAD second read).
+            os.unlink(det_head)
+            with open(det_head, "wb") as _fh:
+                _fh.write(want + b"\\n")
+            det_git_calls = []
+            def _det_cat_ok(gd, *args, **kw):
+                det_git_calls.append(args)
+                assert args == (b"cat-file", b"-e", want), f"detached HEAD made unexpected git call: {args!r}"
+                return (0, b"")
+            g["git"] = _det_cat_ok
+            assert m["resolve"](det_gd, b"HEAD", (2, 39, 0), len(want)) == want and det_git_calls == [(b"cat-file", b"-e", want)], f"consistent detached HEAD snapshot failed resolve(): calls={det_git_calls!r}"
+            # (g) Detached HEAD pointing to missing object (cat-file -e returns 1) -> GIT fault.
+            g["git"] = lambda gd, *args, **kw: (1, b"")
+            try:
+                m["resolve"](det_gd, b"HEAD", (2, 39, 0), len(want))
+            except m["Fault"] as f_dm:
+                assert f_dm.args[0] == "GIT" and f_dm.args[1] == b"HEAD", f"unexpected fault on missing detached HEAD object: {f_dm.args}"
+            else:
+                raise AssertionError("resolve(HEAD) accepted detached HEAD pointing to missing object")
     finally:
         g["direct_head_target"] = orig_dht_121
         g["lookup_ref"] = orig_lref_121
@@ -4085,6 +4136,24 @@ def _probe_fn_00e_probe_supervisor():
             )
             got_mft = st_mod_sp["run"]("-", [], py=("-c", c_mft), timeout=0.25, grace_sec=0.1)
             assert got_mft[0] == 125 and not getattr(got_mft, "timed_out", False) and b"SELFTEST_FAULT: malformed PRECHECK record" in got_mft[2], f"malformed PRECHECK before timeout masked as TIMEOUT: rc={got_mft[0]} to={getattr(got_mft, 'timed_out', None)} err={got_mft[2][:256]!r}"
+            ep_mft = getattr(got_mft, "err_proto", None)
+            assert ep_mft is not None and ep_mft[0] > 65536 and ep_mft[1:] == (0, None, True), f"malformed PRECHECK timeout dropped err_proto: {ep_mft!r}"
+            # (h) Single valid PRECHECK FAULT past 64 KiB followed by hang must also classify as FAULT (rc=125, timed_out=False, never TIMEOUT) and preserve err_proto; clean timeout must preserve clean err_proto.
+            c_vft = (
+                "import sys, time\\n"
+                "sys.stderr.buffer.write((b'warn' + bytes([10])) * 14000 + b'PRECHECK FAULT GIT obj late' + bytes([10]))\\n"
+                "sys.stderr.buffer.flush()\\n"
+                "time.sleep(10)\\n"
+            )
+            got_vft = st_mod_sp["run"]("-", [], py=("-c", c_vft), timeout=0.25, grace_sec=0.1)
+            assert got_vft[0] == 125 and not getattr(got_vft, "timed_out", False) and b"SELFTEST_FAULT: PRECHECK FAULT emitted on stderr before timeout" in got_vft[2], f"valid PRECHECK FAULT before timeout masked as TIMEOUT: rc={got_vft[0]} to={getattr(got_vft, 'timed_out', None)} err={got_vft[2][:256]!r}"
+            ep_vft = getattr(got_vft, "err_proto", None)
+            assert ep_vft is not None and ep_vft[0] > 65536 and ep_vft[1:] == (1, "GIT", False), f"valid PRECHECK FAULT timeout dropped err_proto: {ep_vft!r}"
+            vft_rec = []
+            st_mod_sp["_record_cli_result"](vft_rec, "c1", False, got_vft)
+            assert st_mod_sp["evaluate_mutant_result"](("c1",), ("c1",), *st_mod_sp["_classify_results"](vft_rec))[0] == "FAULT", f"valid PRECHECK FAULT before timeout counted as KILLED under allowed_timeouts: {vft_rec!r}"
+            got_cto = st_mod_sp["run"]("-", [], py=("-c", "import time\\ntime.sleep(10)\\n"), timeout=0.1, grace_sec=0.1)
+            assert got_cto[0] == 124 and getattr(got_cto, "timed_out", False) is True and getattr(got_cto, "err_proto", None) == (0, 0, None, False), f"clean timeout did not preserve clean err_proto: rc={got_cto[0]} to={getattr(got_cto, 'timed_out', None)} proto={getattr(got_cto, 'err_proto', None)!r}"
         _run_forked_probe("t_stderr_precheck_past_64k", _stderr_precheck_past_64k_check, limit=5.0, log_path=sub_log)
         # _communicate_inner must concurrently drain captured stderr=PIPE (>64 KiB without deadlock) while leaving intentional non-PIPE backpressure fds untouched,
         # detect late Traceback past 64 KiB, AND raise _ProbeFault (never returning early success) if a silent descendant holds stderr open past deadline.
@@ -4283,7 +4352,7 @@ def _probe_fn_00e_probe_supervisor():
             _run_forked_probe("t_forked_pipe_io_error_timeout", lambda: time.sleep(10), limit=0.1, log_path=sub_log)
         finally:
             globals()["_drain_nonblock_pipe"] = orig_dnp_io
-        # Sub-probe result pipe exceeding 64 KiB cap (e.g. valid PASS prefix + whitespace + trailing garbage past cap) must emit FAULT, never PASS.
+        # Sub-probe result pipe exceeding 64 KiB cap (whether exiting normally or hanging past timeout) must emit FAULT, never PASS or TIMEOUT.
         orig_waf_tr = globals()["_write_all_fd"]
         def _write_pass_plus_garbage(fd, data):
             orig_waf_tr(fd, data + b" " * 65536 + b"TRAILING_GARBAGE\\n")
@@ -4292,6 +4361,11 @@ def _probe_fn_00e_probe_supervisor():
             _run_forked_probe("t_forked_pipe_truncated_fault", lambda: None, limit=2.0, log_path=sub_log)
         finally:
             globals()["_write_all_fd"] = orig_waf_tr
+        def _write_over_cap_then_hang():
+            w_sup = sys._getframe(1).f_locals["w_fd"]
+            orig_waf_tr(w_sup, b"X" * 70000)
+            time.sleep(10)
+        _run_forked_probe("t_forked_pipe_truncated_timeout", _write_over_cap_then_hang, limit=0.2, log_path=sub_log)
         # Child probe that already wrote a complete JSON ["FAULT", ...] record to its result pipe before stalling past limit must emit FAULT, never TIMEOUT.
         orig_waf_ft = globals()["_write_all_fd"]
         def _stall_after_fault_write(fd, data):
@@ -4322,7 +4396,7 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_outer_cleanup", (None,))[0] == "PASS", f"unexpected t_outer_cleanup status: {sub_done.get('t_outer_cleanup')!r}"
         assert sub_done.get("t_cleanup_failed", (None,))[0] == "PASS", f"unexpected t_cleanup_failed status: {sub_done.get('t_cleanup_failed')!r}"
         assert sub_done.get("t_timeout_cleanup_fault", (None,))[0] == "FAULT", f"unexpected t_timeout_cleanup_fault status: {sub_done.get('t_timeout_cleanup_fault')!r}"
-        assert sub_done.get("t_pipe_flood", (None,))[0] == "TIMEOUT", f"unexpected t_pipe_flood status: {sub_done.get('t_pipe_flood')!r}"
+        assert sub_done.get("t_pipe_flood", (None,))[0] == "FAULT" and "exceeded 64 KiB cap" in str(sub_done.get("t_pipe_flood", (None, ""))[1]), f"unexpected t_pipe_flood status: {sub_done.get('t_pipe_flood')!r}"
         assert sub_done.get("t_inner_pipe_timeout_fault", (None,))[0] == "FAULT", f"unexpected t_inner_pipe_timeout_fault status: {sub_done.get('t_inner_pipe_timeout_fault')!r}"
         assert sub_done.get("t_inner_kill_race_crash", (None,))[0] == "FAULT" and f"rc={-signal.SIGUSR1}" in str(sub_done.get("t_inner_kill_race_crash", (None, ""))[1]), f"unexpected t_inner_kill_race_crash status: {sub_done.get('t_inner_kill_race_crash')!r}"
         assert sub_done.get("t_crash_at_deadline", (None,))[0] == "FAULT", f"unexpected t_crash_at_deadline status (non-SIGKILL exit masked as TIMEOUT): {sub_done.get('t_crash_at_deadline')!r}"
@@ -4344,6 +4418,7 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_forked_pipe_io_error", (None,))[0] == "FAULT", f"result pipe EIO after PASS was not classified as FAULT: {sub_done.get('t_forked_pipe_io_error')!r}"
         assert sub_done.get("t_forked_pipe_io_error_timeout", (None,))[0] == "FAULT", f"result pipe EIO before timeout was masked as TIMEOUT: {sub_done.get('t_forked_pipe_io_error_timeout')!r}"
         assert sub_done.get("t_forked_pipe_truncated_fault", (None,))[0] == "FAULT", f"truncated >64 KiB result pipe with PASS prefix was not classified as FAULT: {sub_done.get('t_forked_pipe_truncated_fault')!r}"
+        assert sub_done.get("t_forked_pipe_truncated_timeout", (None,))[0] == "FAULT", f"truncated >64 KiB result pipe before timeout was masked as TIMEOUT: {sub_done.get('t_forked_pipe_truncated_timeout')!r}"
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=25.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
@@ -4586,7 +4661,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     g["time"].monotonic = orig_mono_05
                     g["_write_bounded"] = orig_wb_05
                     g["STDERR_FORWARD_TIMEOUT_SEC"] = orig_fwd_to_05
-                # R120(b): Real page-sized pipe backpressure + recovery with explicit child-ready handshake (verifies real kernel pipe write succeeds when slow reader drains a full page slot).
+                # R120(b): Real page-sized pipe backpressure + recovery with explicit child-ready handshake and byte-exact payload verification (proves the full W chunk actually reached the reader, not a silent 1s timeout).
                 page_sz = os.sysconf("SC_PAGESIZE") if hasattr(os, "sysconf") else 4096
                 chunk_sz = max(4096, page_sz)
                 r_slow, w_slow = os.pipe()
@@ -4596,16 +4671,18 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 try:
                     fl_s = fcntl.fcntl(w_slow, fcntl.F_GETFL)
                     fcntl.fcntl(w_slow, fcntl.F_SETFL, fl_s | os.O_NONBLOCK)
+                    filled_s = 0
                     try:
                         while True:
-                            os.write(w_slow, b"S" * chunk_sz)
+                            filled_s += os.write(w_slow, b"S" * chunk_sz)
                     except BlockingIOError:
                         pass
                     fcntl.fcntl(w_slow, fcntl.F_SETFL, fl_s)
                     slow_reader_code = (
                         "import os, sys, time\\n"
-                        "sr, dr, rw, dsz = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])\\n"
-                        "os.write(rw, b'R'); os.close(rw)\\n"
+                        "sr, dr, rw, dsz, fsz = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])\\n"
+                        "os.write(rw, b'R')\\n"
+                        "got_b = bytearray()\\n"
                         "while True:\\n"
                         "    tok = os.read(sr, 1)\\n"
                         "    if not tok: break\\n"
@@ -4614,10 +4691,18 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         "    while rem > 0:\\n"
                         "        blk = os.read(dr, rem)\\n"
                         "        if not blk: break\\n"
+                        "        got_b.extend(blk)\\n"
                         "        rem -= len(blk)\\n"
+                        "while True:\\n"
+                        "    blk = os.read(dr, 65536)\\n"
+                        "    if not blk: break\\n"
+                        "    got_b.extend(blk)\\n"
+                        "ok_w = (len(got_b) == fsz + dsz and bytes(got_b[:fsz]) == b'S' * fsz and bytes(got_b[fsz:]) == b'W' * dsz)\\n"
+                        "os.write(rw, b'V' if ok_w else b'X')\\n"
+                        "os.close(rw)\\n"
                     )
                     p_slow = subprocess.Popen(
-                        [sys.executable, "-I", "-c", slow_reader_code, str(r_sync), str(r_slow), str(w_rdy), str(chunk_sz)],
+                        [sys.executable, "-I", "-c", slow_reader_code, str(r_sync), str(r_slow), str(w_rdy), str(chunk_sz), str(filled_s)],
                         pass_fds=(r_sync, r_slow, w_rdy),
                     )
                     os.close(r_sync); r_sync = None
@@ -4632,6 +4717,11 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     os.write(w_sync, b"G")
                     m["forward_stderr"](b"W" * chunk_sz)
                     assert g["STDERR_FORWARD_WAIT_SPENT"] > 0.0 and g["STDERR_FORWARD_MUTED"] is False, f"real slow-reader recovery did not accrue positive wait time cleanly: spent={g['STDERR_FORWARD_WAIT_SPENT']:.3f}s muted={g['STDERR_FORWARD_MUTED']}"
+                    g["ERR_FD"] = w_full
+                    os.close(w_slow); w_slow = None
+                    os.close(w_sync); w_sync = None
+                    ver_b = os.read(r_rdy, 1)
+                    assert ver_b == b"V", f"slow pipe reader did not receive complete W payload (got={ver_b!r}, spent={g['STDERR_FORWARD_WAIT_SPENT']:.3f}s)"
                 finally:
                     g["ERR_FD"] = w_full
                     g["STDERR_FORWARD_TIMEOUT_SEC"] = orig_fwd_to_05
@@ -4644,7 +4734,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     if w_rdy is not None:
                         os.close(w_rdy)
                     os.close(r_rdy)
-                    os.close(w_slow)
+                    if w_slow is not None:
+                        os.close(w_slow)
                     if p_slow is not None:
                         try:
                             p_slow.wait(timeout=1.0)
@@ -7795,32 +7886,11 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             os.unlink(r47_mark)
         except OSError:
             pass
-    r47_cap_fault = (
-        getattr(got_closed, "capture_fault", None)
-        or (b"SELFTEST_FAULT:" in got_closed[2])
-        or getattr(got_r47_c, "capture_fault", None)
-        or (b"SELFTEST_FAULT:" in got_r47_c[2])
-    )
-    r47_ok = (
-        not r47_cap_fault
-        and got_closed[0] == 0
-        and got_closed[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode()
-        and got_r47_c[0] == 0
-        and got_r47_c[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode()
-        and r47_status == b"CLEAN\n"
-    )
-    if r47_cap_fault:
-        bad_r47 = got_closed if (getattr(got_closed, "capture_fault", None) or b"SELFTEST_FAULT:" in got_closed[2]) else got_r47_c
-        bad_err = bad_r47[2] if b"SELFTEST_FAULT:" in bad_r47[2] else (bad_r47[2] + b"\nSELFTEST_FAULT: r47 capture fault\n")
-        r47_got = _RunResult(125, bad_r47[1], bad_err, capture_fault="r47 capture fault")
-    else:
-        r47_got = _repack_run(got_r47_c if got_closed[0] == 0 else got_closed, stderr=b"")
-        if r47_status and not r47_status.startswith((b"CLEAN", b"LEAKED:")):
-            r47_got = _RunResult(125, r47_got[1], b"SELFTEST_FAULT: unexpected r47 canary state " + r47_status, capture_fault="unexpected r47 canary state")
-        elif got_r47_c[0] == 0 and not r47_status:
-            r47_got = _RunResult(125, r47_got[1], b"SELFTEST_FAULT: r47 canary marker missing", capture_fault="r47 canary marker missing")
-    _record_cli_result(results, "R47 标准输入与标准错误均关闭时 Git 警告不写入复用的 fd 2 管道（绿例仍退 0）",
-                       r47_ok, r47_got, allow_empty_fault=True)
+    r47_green = b"PRECHECK GREEN OK %s role=proof\n" % green.encode()
+    results.append(_combine_r47_results(
+        "R47 标准输入与标准错误均关闭时 Git 警告不写入复用的 fd 2 管道（绿例仍退 0）",
+        got_closed, got_r47_c, r47_status, r47_green,
+    ))
     close_stdout = "import os, sys; os.close(1); os.execv(sys.executable, [sys.executable, '-I', *sys.argv[1:]])"
     got = run(script, [r, base, green, "proof/x"], env=RUN_ENV, py=("-c", close_stdout),
               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -7939,7 +8009,22 @@ def _verify_mutant_evaluator():
     _record_cli_result(rec_rc0_empty, "c1", False, (0, b"", b""), allow_empty_fault=True, allow_rcs=(0,))
     _record_cli_result(rec_rc2_closed, "c1", False, (2, b"", b""), allow_empty_fault=True)
     _record_cli_result(rec_rc2_badout, "c1", False, (2, b"garbage\n", b""), allow_empty_fault=True)
+    # R47 两次运行分别分类后按 FAULT > TIMEOUT > FAIL > PASS 汇总：首次退 2 + 二次被信号终止/超时绝不被首次 FAIL 掩盖。
+    r47_gline = b"PRECHECK GREEN OK " + b"0" * 40 + b" role=proof\n"
+    r47_fail_then_sig = [_combine_r47_results("c1", _RunResult(2, b"", b""), _RunResult(-9, b"", b""), b"", r47_gline)]
+    r47_fail_then_to = [_combine_r47_results("c1", _RunResult(2, b"", b""), _RunResult(124, b"", b"", timed_out=True), b"", r47_gline)]
+    r47_pass_then_leak = [_combine_r47_results("c1", _RunResult(0, r47_gline, b""), _RunResult(0, r47_gline, b""), b"LEAKED:warn\n", r47_gline)]
+    r47_both_ok = [_combine_r47_results("c1", _RunResult(0, r47_gline, b""), _RunResult(0, r47_gline, b""), b"CLEAN\n", r47_gline)]
+    r47_cap_err = [_combine_r47_results("c1", _RunResult(0, r47_gline, b"", capture_fault="io"), _RunResult(0, r47_gline, b""), b"CLEAN\n", r47_gline)]
     checks = [
+        _classify_results(r47_fail_then_sig) == ([], [], ["c1"], []),
+        evaluate_mutant_result(("c1",), (), *_classify_results(r47_fail_then_sig))[0] == "FAULT",
+        _classify_results(r47_fail_then_to) == (["c1"], ["c1"], [], []),
+        evaluate_mutant_result(("c1",), (), *_classify_results(r47_fail_then_to))[0] == "FAULT",
+        _classify_results(r47_pass_then_leak) == (["c1"], [], [], []),
+        evaluate_mutant_result(("c1",), (), *_classify_results(r47_pass_then_leak))[0] == "KILLED",
+        _classify_results(r47_both_ok) == ([], [], [], []),
+        _classify_results(r47_cap_err) == ([], [], ["c1"], []),
         _classify_results(rec_rc0_empty) == ([], [], ["c1"], []),
         evaluate_mutant_result(("c1",), (), *_classify_results(rec_rc0_empty))[0] == "FAULT",
         _classify_results(rec_rc2_closed) == (["c1"], [], [], []),
@@ -8712,13 +8797,13 @@ MUTANTS = [
      ('探针:05_full_stderr_pipe',),
      ()),
     ('R121 resolve(HEAD) 解析目标分支后未复核 HEAD 快照一致性导致并发切分支审错提交',
-     '            oid = lookup_ref(repo, target, rev, oid_len, git_ver)\n            # 防止两次读取间工作树切换 HEAD 且原分支前移导致审中从未成为该工作树 HEAD 的提交：\n            # 采信前复核 HEAD 直接目标与当前 show-ref --verify --hash HEAD 快照完全一致，否则报 GIT 退 2。\n            if direct_head_target(repo, git_ver) != target:\n                raise Fault("GIT", b"HEAD", "解析期间 HEAD 目标发生变更，拒绝采信不一致快照")\n            rc_h, out_h = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))\n            if rc_h or not out_h.endswith(b"\\n") or out_h.count(b"\\n") != 1 or out_h[:-1] != oid:\n                raise Fault("GIT", b"HEAD", "解析期间 HEAD 指向的提交发生变更，拒绝采信不一致快照")\n            return oid\n',
+     '            oid = lookup_ref(repo, target, rev, oid_len, git_ver)\n            # 尽最大努力复核符号 HEAD：先后核对直接目标与当前 show-ref --verify --hash HEAD 一致，\n            # 捕获可观测的并发切分支或目标前移；文件引用后端无锁跨文件读无法提供全原子快照，\n            # 严格快照隔离须由调用方传入不可变完整提交对象名（见 README）。\n            if direct_head_target(repo, git_ver) != target:\n                raise Fault("GIT", b"HEAD", "解析期间 HEAD 目标发生变更，拒绝采信不一致快照")\n            rc_h, out_h = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))\n            if rc_h or not out_h.endswith(b"\\n") or out_h.count(b"\\n") != 1 or out_h[:-1] != oid:\n                raise Fault("GIT", b"HEAD", "解析期间 HEAD 指向的提交发生变更，拒绝采信不一致快照")\n            return oid\n',
      '            return lookup_ref(repo, target, rev, oid_len, git_ver)\n',
      ('探针:00c_old_head_single_hop',),
      ()),
-    ('R122 resolve(HEAD) 解析分离 HEAD 后未复核快照一致性导致并发切分支绕过引用核验',
-     '        oid = out[:-1]\n        # 分离 HEAD 同样在采信前复核：仍处于分离态（未并发切换为符号分支）且 show-ref HEAD 仍指向同一提交快照，否则报 GIT 退 2。\n        if direct_head_target(repo, git_ver) is not None:\n            raise Fault("GIT", b"HEAD", "解析期间分离 HEAD 发生切换，拒绝采信不一致快照")\n        rc_h, out_h = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))\n        if rc_h or not out_h.endswith(b"\\n") or out_h.count(b"\\n") != 1 or out_h[:-1] != oid:\n            raise Fault("GIT", b"HEAD", "解析期间分离 HEAD 指向的提交发生变更，拒绝采信不一致快照")\n        return oid\n',
-     '        return out[:-1]\n',
+    ('R122 resolve(HEAD) 解析分离 HEAD 未单次原子读取 .git/HEAD 导致并发切分支绕过引用核验',
+     '        # 分离 HEAD 以 O_NOFOLLOW 单次读取 .git/HEAD 在同一快照内同时核验分离形态与完整对象名，\n        # 随后仅对不可变对象名执行 cat-file -e 核验存在性，不再二次读取 HEAD。\n        oid = _read_detached_head_oid(repo, oid_len)\n        rc_e, _ = git(repo, b"cat-file", b"-e", oid, ok=(0, 1))\n        if rc_e:\n            raise Fault("GIT", b"HEAD", "分离 HEAD 指向缺失对象或仓库损坏")\n        return oid\n',
+     '        rc, out = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))\n        if rc:\n            raise Fault("GIT", b"HEAD", "分离 HEAD 指向缺失对象或仓库损坏")\n        return out[:-1]\n',
      ('探针:00c_old_head_single_hop',),
      ()),
     ('R64 main 未注册 SIGTERM 清理处理器导致外部取消时残留 Git 进程组',

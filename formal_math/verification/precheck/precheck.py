@@ -1166,6 +1166,31 @@ def direct_head_target(gitdir, git_ver):
     raise Fault("GIT", b"HEAD", "无法核验 HEAD 单跳符号引用目标")
 
 
+def _read_detached_head_oid(gitdir, oid_len=None):
+    """以 O_NOFOLLOW 单次原子读取 .git/HEAD 普通文件，在同一快照内同时核验分离形态与完整对象名。"""
+    head_file = os.path.join(gitdir, b"HEAD")
+    try:
+        with open(head_file, "rb",
+                  opener=lambda p, f: _open_reg(p, f, nofollow=True, fault_obj=b"HEAD",
+                                                fault_msg="分离 HEAD 不是普通文件，无法核验")) as f:
+            raw = f.read(65537)
+    except OSError as e:
+        raise Fault("GIT", b"HEAD", "读取分离 HEAD 失败：%s" % (e.strerror or e))
+    if len(raw) > 65536 or b"\x00" in raw:
+        raise Fault("GIT", b"HEAD", "分离 HEAD 内容无法解读")
+    if raw.startswith(b"ref:"):
+        raise Fault("GIT", b"HEAD", "解析期间分离 HEAD 发生切换，拒绝采信不一致快照")
+    if raw.endswith(b"\r\n"):
+        cand = raw[:-2]
+    elif raw.endswith(b"\n"):
+        cand = raw[:-1]
+    else:
+        cand = raw
+    if not OID.fullmatch(cand) or (oid_len is not None and len(cand) != oid_len):
+        raise Fault("GIT", b"HEAD", "分离 HEAD 内容无法解读")
+    return cand
+
+
 PER_WORKTREE_REFS = (b"refs/bisect/", b"refs/worktree/", b"refs/rewritten/")
 MAX_SYMREF_HOPS = 16
 
@@ -1372,27 +1397,21 @@ def resolve(repo, rev, git_ver=(2, 39, 0), oid_len=None):
             if not target.startswith(b"refs/"):
                 raise Fault("BAD_REV", rev, "解析不出提交")
             oid = lookup_ref(repo, target, rev, oid_len, git_ver)
-            # 防止两次读取间工作树切换 HEAD 且原分支前移导致审中从未成为该工作树 HEAD 的提交：
-            # 采信前复核 HEAD 直接目标与当前 show-ref --verify --hash HEAD 快照完全一致，否则报 GIT 退 2。
+            # 尽最大努力复核符号 HEAD：先后核对直接目标与当前 show-ref --verify --hash HEAD 一致，
+            # 捕获可观测的并发切分支或目标前移；文件引用后端无锁跨文件读无法提供全原子快照，
+            # 严格快照隔离须由调用方传入不可变完整提交对象名（见 README）。
             if direct_head_target(repo, git_ver) != target:
                 raise Fault("GIT", b"HEAD", "解析期间 HEAD 目标发生变更，拒绝采信不一致快照")
             rc_h, out_h = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))
             if rc_h or not out_h.endswith(b"\n") or out_h.count(b"\n") != 1 or out_h[:-1] != oid:
                 raise Fault("GIT", b"HEAD", "解析期间 HEAD 指向的提交发生变更，拒绝采信不一致快照")
             return oid
-        rc, out = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))
-        if rc:
+        # 分离 HEAD 以 O_NOFOLLOW 单次读取 .git/HEAD 在同一快照内同时核验分离形态与完整对象名，
+        # 随后仅对不可变对象名执行 cat-file -e 核验存在性，不再二次读取 HEAD。
+        oid = _read_detached_head_oid(repo, oid_len)
+        rc_e, _ = git(repo, b"cat-file", b"-e", oid, ok=(0, 1))
+        if rc_e:
             raise Fault("GIT", b"HEAD", "分离 HEAD 指向缺失对象或仓库损坏")
-        if not out.endswith(b"\n") or out.count(b"\n") != 1 or not OID.fullmatch(out[:-1]) or (
-                oid_len is not None and len(out[:-1]) != oid_len):
-            raise Fault("GIT", b"show-ref", "引用输出无法解读")
-        oid = out[:-1]
-        # 分离 HEAD 同样在采信前复核：仍处于分离态（未并发切换为符号分支）且 show-ref HEAD 仍指向同一提交快照，否则报 GIT 退 2。
-        if direct_head_target(repo, git_ver) is not None:
-            raise Fault("GIT", b"HEAD", "解析期间分离 HEAD 发生切换，拒绝采信不一致快照")
-        rc_h, out_h = git(repo, b"show-ref", b"--verify", b"--hash", b"--", b"HEAD", ok=(0, 128))
-        if rc_h or not out_h.endswith(b"\n") or out_h.count(b"\n") != 1 or out_h[:-1] != oid:
-            raise Fault("GIT", b"HEAD", "解析期间分离 HEAD 指向的提交发生变更，拒绝采信不一致快照")
         return oid
     if rev.startswith(b"refs/"):
         return lookup_ref(repo, rev, rev, oid_len, git_ver)
