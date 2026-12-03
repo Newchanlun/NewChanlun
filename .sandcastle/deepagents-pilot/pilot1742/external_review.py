@@ -1595,7 +1595,10 @@ class ExternalReview:
                 return None
             if patch is not None and patch != target.patch_id:
                 continue
-            if not self._settled(row, folder=scanned_folder) or self._reviewer_blocked(row, folder=scanned_folder):
+            if (row["outcome"] is None
+                    or not _matches_registered_outcome(scanned_folder, old_target, row["outcome"])
+                    or not self._settled(row, folder=scanned_folder)
+                    or self._reviewer_blocked(row, folder=scanned_folder)):
                 return None
             same.append((scanned_folder, row, old_target))
         if len({old.registered_at_ns for _, _, old in same}) != len(same):
@@ -2069,10 +2072,20 @@ class ExternalReview:
         _save(folder / "outcome.json", result)
         return result
 
+    def _check_unpublished_reuse_activity(self, target: ReviewTarget, folder: Path, saved: dict) -> None:
+        if (_expected_dispatched_slots(saved)
+                or ("dispatched_slots" in saved and saved["dispatched_slots"] != [])
+                or "worker_digests" in saved):
+            raise EffectPending("沿用 PASS 记录存在工蜂派发或摘要证据，须人工对账，不发布")
+        if self._dispatched_slots(folder):
+            raise EffectPending("沿用目录存在已派发工蜂，须人工对账，不发布")
+        for slot in (*MODELS, _verifier_slot()):
+            self._check_untracked_slot_activity(target, folder, slot)
+
     def _resume_publication(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher, saved: dict) -> dict:
         """outcome 已存在时：终态已发布的只对账（不重新判定、不改写）；尚未发布的按来源分别过门——
-        真实双审重验工蜂证据和裁决后走 _publish_final；沿用结果重新做部署准入，并在 PR 锁内重读历史、确认来源未变，任何一项
-        失效都不发布 success，记 STALE（原 outcome 另存为历史），由新 attempt 接手。"""
+        真实双审重验工蜂证据和裁决后走 _publish_final；沿用结果重做准入，在 PR 锁内重验来源和本轮派发证据。
+        派发冲突保留原裁决待对账；准入、来源或裁决不符则记 STALE，原裁决另存。"""
         publication = publisher.claim_terminal(saved)
         if publication is not None:
             sent_state = publication["state"]
@@ -2103,30 +2116,32 @@ class ExternalReview:
                     _save(folder / "outcome.json", saved)
             return self._publish_final(target, folder, publisher, saved)
         reused = saved["reused_from"]
+        self._check_unpublished_reuse_activity(target, folder, saved)
         source_id = reused.get("run_id") if isinstance(reused, dict) else None
         source = self.reuse_source(target, saved_reuse=saved) if isinstance(source_id, str) and source_id else None
         admission = self.reuse_admission(target, source) if source is not None and source["run_id"] == source_id else None
-        if admission is not None:
-            with self._pr_lock(target.pr_number):
-                current = self.reuse_source(target, saved_reuse=saved)
-                if current is not None and current == source:
-                    expected = _reuse_outcome(target, current, admission)
-                    fields = ["run_id", "verdict", "state", "reviews", "verifier", "failure_reason", "target"]
-                    if _graded_contract(target):
-                        fields.append("graded_round")
-                    if (all(saved.get(k) == expected.get(k) for k in fields)
-                            and all(reused.get(k) == value for k, value in expected["reused_from"].items()
-                                    if k != "admission")):
-                        _save(folder / "outcome.json", expected)
-                        expected["publication"] = publisher.publish("success", current["run_id"])
-                        _save(folder / "outcome.json", expected)
-                        return expected
-        history = f"outcome.reuse-invalidated-{time.time_ns()}.json"
-        _save(folder / history, saved)
-        result = {**saved, "verdict": "STALE", "reason": "沿用在恢复时未通过准入、来源重验或裁决核对，未发布 success",
-                  "invalidated_reuse": {"history": history}}
-        _save(folder / "outcome.json", result)
-        return result
+        with self._pr_lock(target.pr_number):
+            current = self.reuse_source(target, saved_reuse=saved) if admission is not None else None
+            self._check_unpublished_reuse_activity(target, folder, saved)
+            if admission is not None and current is not None and current == source:
+                expected = _reuse_outcome(target, current, admission)
+                fields = ["run_id", "verdict", "state", "reviews", "verifier", "failure_reason", "target", "worker_digests"]
+                if _graded_contract(target):
+                    fields.append("graded_round")
+                if (all(saved.get(k) == expected.get(k) for k in fields)
+                        and saved.get("dispatched_slots", []) == expected.get("dispatched_slots", [])
+                        and all(reused.get(k) == value for k, value in expected["reused_from"].items()
+                                if k != "admission")):
+                    _save(folder / "outcome.json", expected)
+                    expected["publication"] = publisher.publish("success", current["run_id"])
+                    _save(folder / "outcome.json", expected)
+                    return expected
+            history = f"outcome.reuse-invalidated-{time.time_ns()}.json"
+            _save(folder / history, saved)
+            result = {**saved, "verdict": "STALE", "reason": "沿用在恢复时未通过准入、来源重验或裁决核对，未发布 success",
+                      "invalidated_reuse": {"history": history}}
+            _save(folder / "outcome.json", result)
+            return result
 
     def _publish_reuse(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher,
                        source: dict, admission: dict) -> dict:

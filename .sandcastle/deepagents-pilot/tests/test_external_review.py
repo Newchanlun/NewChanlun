@@ -2305,6 +2305,25 @@ def test_damaged_history_outcome_vetoes_reuse_but_registration_proceeds(lane, en
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
 
 
+def test_misfiled_earlier_outcome_vetoes_reuse_of_latest_pass(lane, env):
+    earlier = lane.target(1810, 1)
+    earlier_folder = lane.state_root / "runs" / earlier.key
+    source = lane.review_pr(1810, 2)
+    assert source["verdict"] == "PASS" and len(source["reviews"]) == len(MODELS)
+    wrong_target = replace(earlier, run_id=str(uuid.uuid4()))
+    misplaced = module._reuse_outcome(wrong_target, source, {})
+    module._save(earlier_folder / "outcome.json", misplaced)
+    _advance_main(lane, env)
+
+    target = lane.target(1810, 1)
+    assert target.patch_id == earlier.patch_id == source["target"]["patch_id"]
+    assert lane.reuse_source(target) is None
+    result = lane.review_pr(1810, 1)
+    assert result["verdict"] == "PASS" and "reused_from" not in result
+    assert [r["model"] for r in result["reviews"]] == list(MODELS)
+    assert _launches(lane) == 2 * len(MODELS)
+
+
 def test_registration_waits_for_inflight_reuse_publication(lane, env, monkeypatch):
     """并发合同：沿用从重读历史到发布 success 持有 PR 锁；期间另一实例的同 PR 登记必须等到发布之后。"""
     import threading

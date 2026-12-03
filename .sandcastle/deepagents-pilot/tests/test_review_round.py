@@ -3210,12 +3210,75 @@ def test_unpublished_reuse_rejects_changed_decision(lane, env, monkeypatch, fiel
     assert lane.gateway.sent == sent and _launches(lane) == launches
 
 
-def test_unpublished_reuse_publishes_normalized_outcome_with_current_admission(lane, env, monkeypatch):
+@pytest.mark.parametrize(("field", "value", "reason"), [
+    ("dispatched_slots", [review.MODELS[0]], "存在工蜂派发或摘要证据"),
+    ("dispatched_slots", "损坏", "dispatched_slots 格式无效"),
+    ("worker_digests", {}, "存在工蜂派发或摘要证据"),
+])
+def test_unpublished_reuse_preserves_conflicting_dispatch_evidence(lane, env, monkeypatch, field, value, reason):
+    folder = _interrupt_before_reuse_success(lane, env, monkeypatch)
+    path = folder / "outcome.json"
+    review._save(path, {**review._read(path), field: value})
+    assert not (folder / review.MODELS[0]).exists()
+    before, sent = path.read_bytes(), list(lane.gateway.sent)
+
+    with pytest.raises(EffectPending, match=reason):
+        lane.review_pr(1810)
+
+    assert path.read_bytes() == before and lane.gateway.sent == sent
+    assert not list(folder.glob("outcome.reuse-invalidated-*.json"))
+
+
+@pytest.mark.parametrize("late", [False, True], ids=["重验前", "持锁复核"])
+@pytest.mark.parametrize(("conflict", "slot", "reason"), [
+    ("派发记录", review.MODELS[0], "存在已派发工蜂"),
+    ("活动监督", review.MODELS[1], "活动监督进程"),
+    ("残留 checkout", review._verifier_slot(), "已有审阅 checkout"),
+])
+def test_unpublished_reuse_preserves_current_slot_conflicts(lane, env, monkeypatch, late, conflict, slot, reason):
+    folder = _interrupt_before_reuse_success(lane, env, monkeypatch)
+    path = folder / "outcome.json"
+    target = review.ReviewTarget(**review._read(path)["target"])
+    before, sent = path.read_bytes(), list(lane.gateway.sent)
+    worker = folder / slot
+
+    def add_conflict():
+        if conflict == "派发记录":
+            review._save(worker / "launch.json", {})
+        elif conflict == "活动监督":
+            monkeypatch.setattr(review, "_ps_rows", lambda: [(4200, 1, "S", f"监督替身 --output-dir {worker}")])
+        else:
+            (lane.checkout_root / target.run_id / slot).mkdir(parents=True)
+
+    if late:
+        admit = lane.reuse_admission
+
+        def admission_with_conflict(target, source):
+            admission = admit(target, source)
+            assert admission is not None
+            add_conflict()
+            return admission
+
+        monkeypatch.setattr(lane, "reuse_admission", admission_with_conflict)
+    else:
+        add_conflict()
+
+    with pytest.raises(EffectPending, match=reason):
+        lane.review_pr(1810)
+
+    assert path.read_bytes() == before and lane.gateway.sent == sent
+    assert not list(folder.glob("outcome.reuse-invalidated-*.json"))
+
+
+@pytest.mark.parametrize("record_empty_slots", [False, True], ids=["无槽位字段", "空槽位列表"])
+def test_unpublished_reuse_publishes_normalized_outcome_with_current_admission(lane, env, monkeypatch, record_empty_slots):
     folder = _interrupt_before_reuse_success(lane, env, monkeypatch)
     path = folder / "outcome.json"
     saved = review._read(path)
     original_admission = saved["reused_from"]["admission"]
     saved["reused_from"]["admission"] = {"旧记录": True}
+    if record_empty_slots:
+        saved["dispatched_slots"] = []
     review._save(path, saved)
     sent, launches = list(lane.gateway.sent), _launches(lane)
     publish = review.StatusPublisher.publish

@@ -284,7 +284,7 @@ class GhCli:
         return result
 
     def review_status(self, head: str, app_id: int) -> dict[str, Any] | None:
-        """读取绑定 App 的审查状态；同名 check run 优先，只有 commit status 带 run 绑定描述。"""
+        """失败或在途的同名 check run 优先；成功时保留带 run 绑定描述的 commit status。"""
         bot = self._bot(app_id)
         status = None
         if bot is not None:
@@ -298,8 +298,9 @@ class GhCli:
                     break
         run = self._bound_check_runs(head, {CONTEXT: app_id}).get(CONTEXT)
         if run is not None:
-            return {"id": run["id"], "sha": head, "state": self._check_run_state(run),
-                    "description": "", "source": "check_run"}
+            run_state = self._check_run_state(run)
+            if run_state != "success" or status is None:
+                return {"id": run["id"], "sha": head, "state": run_state, "description": "", "source": "check_run"}
         return status
 
     def required_checks(self) -> dict[str, int]:
@@ -849,6 +850,13 @@ class Sweep:
         path = folder / "outcome.json"
         return folder, target, _external_review._read(path) if os.path.lexists(path) else None
 
+    def _has_registration_conflict(self, number: int, head: str) -> bool:
+        try:
+            self._latest_current_run(self._registered_head_runs(number, head))
+        except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
+            return True
+        return False
+
     def _current_contract_passed(self, number: int, head: str, remote_status: dict[str, Any] | None) -> bool:
         """最新登记的当前契约 run 必须有与远端一致的已发布 PASS；未完结或证据不可读时不回退。"""
         try:
@@ -917,9 +925,12 @@ class Sweep:
         except Exception as error:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的检查失败：{type(error).__name__}: {error}") from None
 
-    def _can_update_branch(self, number: int, head: str, remote_status: dict[str, Any] | None) -> bool:
-        if remote_status is not None and remote_status.get("state") in ("failure", "error"):
+    def _can_update_branch(self, number: int, head: str, remote_status: dict[str, Any] | None, *,
+                           require_old_failure: bool = False) -> bool:
+        if require_old_failure or (remote_status is not None and remote_status.get("state") in ("failure", "error")):
             return self._is_old_contract_failure(number, head, remote_status)
+        if remote_status is not None and remote_status.get("source") == "check_run" and remote_status.get("state") == "pending":
+            return False
         try:
             latest = self._latest_current_run(self._registered_head_runs(number, head))
             if latest is None:
@@ -932,7 +943,8 @@ class Sweep:
     def _plan_one(self, pr: dict[str, Any], state: dict[str, Any], gate_ok: bool, head_free: bool,
                   reviewing_now: bool = False, review_action: str | None = None,
                   bindings: dict[str, int] | None = None, *,
-                  supervisor_blocked: bool = False) -> tuple[dict[str, Any], bool, str | None]:
+                  supervisor_blocked: bool = False,
+                  old_failure: set[int] | None = None) -> tuple[dict[str, Any], bool, str | None]:
         """只读、不写：返回（动作，是否占队首，要做的写：merge / update / disable / None）。
         只有 head_free（前面没有 PR 占队首）且本 PR 仍可能合入时才可能追平。"""
         number, head = pr["number"], pr["head"]["sha"]
@@ -965,6 +977,8 @@ class Sweep:
                 remote = self._read_review_status(head, app_id) if app_id is not None else None
                 # 检查报失败但读不到绑定的状态明细，不能证明可追平。
                 can_update = app_id is not None and self._is_old_contract_failure(number, head, remote)
+                if can_update and old_failure is not None:
+                    old_failure.add(number)
             else:
                 can_update = self._can_update_branch(number, head, None)
             candidate = can_update and review_action not in STUCK_REVIEW
@@ -1077,6 +1091,7 @@ class Sweep:
                 gate_ok = False
                 actions.append({"action": "auto-merge-unsafe", "reason": unsafe})
         plan: list[tuple[dict[str, Any], dict[str, Any], str | None, bool]] = []
+        old_failure: set[int] = set()
         head_free = True
         for pr in pulls:  # 与 tick 同序（PR 号升序）：队首是第一个仍可能合入的 PR
             number = pr["number"]
@@ -1091,10 +1106,11 @@ class Sweep:
             write: str | None
             try:
                 sup_state = self._supervisor_activity(number, entry["head"], rows)
+                blocked = sup_state == "blocked" or self._has_registration_conflict(number, entry["head"])
                 result, claimed, write = self._plan_one(
                     pr, states[number], gate_ok, head_free and evidence_ok,
                     number in active_prs or sup_state == "live", review_actions.get(number), bindings,
-                    supervisor_blocked=sup_state == "blocked")
+                    supervisor_blocked=blocked, old_failure=old_failure)
                 if result["action"] not in ("head-moved", "needs-human-confirm"):
                     clean.add(number)
             except SourceUnreadable:
@@ -1131,7 +1147,8 @@ class Sweep:
                                     elif write == "update":
                                         # 判断失败与旧契约豁免时使用同一条带来源的状态。
                                         latest_remote = self._read_review_status(head, app_id) if app_id is not None else None
-                                        if (self._can_update_branch(number, head, latest_remote)
+                                        if (self._can_update_branch(
+                                                number, head, latest_remote, require_old_failure=number in old_failure)
                                                 and not self._pr_review_active(number, head, self._read_rows())):
                                             write_started = True
                                             self.github.update_branch(number, head)

@@ -402,6 +402,26 @@ def test_tied_latest_registrations_fail_closed_in_plan_and_under_both_locks(lane
     assert sweep._is_old_contract_failure(number, head, old_failure)
 
 
+def test_running_pr_with_tied_registration_and_pending_ci_yields_queue_head(lane):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    target = lane.target(1810, 1)
+    tied = replace(target, attempt=2, run_id=str(uuid.uuid4()))
+    review._save(lane.state_root / "runs" / tied.key / "target.json", asdict(tied))
+    command = module.run_review_command(1810, 1, target.head_sha, "/k")
+    host.rows.append((4200, 1, "S", " ".join(command[1:])))
+    green(github, target.head_sha, **{"ci-ok": "pending"})
+    _more_pulls(lane, github, [1811])
+    github.states[1811] = {"mergeable_state": "behind"}
+
+    actions = sweep.tick()
+
+    assert acts(actions, 1810) == ["running", "waiting"] and not host.spawned
+    waiting = next(a for a in actions if a.get("pr") == 1810 and a["action"] == "waiting")
+    assert waiting["checks"]["ci-ok"] == "pending" and waiting["queue_head"] is False
+    assert acts(actions, 1811) == ["behind-awaiting-update", "update-branch"]
+    assert github.calls == [("update", 1811, github._pr(1811)["head"]["sha"])]
+
+
 @pytest.mark.parametrize(("status", "journal_state"), [
     *((status, journal) for status in ("failure", "error") for journal in ("pending", "done")),
     *(("success", journal) for journal in ("reconciled_not_applied", "pending", "ID 不符", "损坏", "符号链接", "done")),
@@ -2140,6 +2160,42 @@ def test_malformed_old_failure_blocks_update_in_plan_and_under_both_locks(lane, 
     assert actions[0]["review_contract"] == "追平前复核发现新审查或状态变更"
 
 
+@pytest.mark.parametrize("recheck", [None, "pending", "success", "check-failure", "check-pending", "failure"])
+def test_update_planned_on_old_failure_requires_old_failure_under_both_locks(lane, monkeypatch, recheck):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    pr = lane.gateway.pr
+    number, head = pr["number"], pr["head"]["sha"]
+    old = replace(lane.target(number, 1), review_contract=_OLD_CONTRACT)
+    review._save(lane.state_root / "runs" / old.key / "target.json", asdict(old))
+    github.states[number] = {"mergeable_state": "behind"}
+    green(github, head, **{review.CONTEXT: "failure"})
+    old_failure = {"id": 1001, "sha": head, "state": "failure",
+                   "description": review._status_description(old, "failure")}
+    reads = []
+
+    def read_status(sha, app_id):
+        reads.append((sha, app_id))
+        if len(reads) == 1:
+            return old_failure
+        _assert_review_write_locks_held(lane, number, head)
+        if recheck is None:
+            return None
+        if recheck.startswith("check-"):
+            return {"id": 1002, "sha": head, "state": recheck.removeprefix("check-"), "source": "check_run"}
+        return {**old_failure, "state": recheck}
+
+    monkeypatch.setattr(github, "review_status", read_status)
+    actions = sweep.merge_actions([pr], {number: github.pr(number)})
+
+    assert reads == [(head, github.required[review.CONTEXT])] * 2
+    if recheck == "failure":
+        assert acts(actions) == ["update-branch"]
+        assert github.calls == [("update", number, head)]
+    else:
+        assert acts(actions) == ["behind-waiting"] and actions[0]["queue_head"] is False
+        assert github.calls == []
+
+
 @pytest.mark.parametrize("remote_state", ["pending", "success", "failure"])
 @pytest.mark.parametrize(("state", "journal_state", "outcome_kind"), [
     *((state, journal_state, outcome_kind)
@@ -3496,6 +3552,48 @@ def test_gh_review_status_bound_check_run_overrides_commit_status(lane, monkeypa
     assert sweep._is_old_contract_failure(number, head, {k: v for k, v in old_status.items() if k != "source"})
     assert not sweep._is_old_contract_failure(number, head, old_status)
     assert not sweep._is_old_contract_failure(number, head, remote)
+
+
+@pytest.mark.parametrize(("run_state", "commit_state", "merge_ok", "update_ok"), [
+    ("success", "success", True, True),
+    ("failure", "success", False, False),
+    ("pending", "success", False, False),
+    ("success", "failure", False, False),
+    ("success", "error", False, False),
+    ("success", None, False, True),
+])
+def test_review_status_combines_bound_check_run_and_commit_receipt(
+        lane, monkeypatch, run_state, commit_state, merge_ok, update_ok):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    pr = lane.gateway.pr
+    number, head = target.pr_number, target.head_sha
+    app_id, slug = github.required[review.CONTEXT], "newchanlun-review-gate"
+    cli = module.GhCli("Newchanlun/NewChanlun")
+    commit = {**github.review_statuses[head], "state": commit_state}
+    statuses = [] if commit_state is None else [{**_status(review.CONTEXT, commit_state, f"{slug}[bot]"), **commit}]
+    run = _run(review.CONTEXT, run_state, app_id)
+    if run_state == "pending":
+        run.update(status="in_progress", conclusion=None)
+    runs = [run, _run("ci-ok", "success", 15368), _run("DevSkim", "success", 15368)]
+    monkeypatch.setattr(cli, "_gh", _gh_fake(statuses, runs, {slug: app_id}))
+    monkeypatch.setattr(github, "checks", cli.checks)
+    monkeypatch.setattr(github, "review_status", cli.review_status)
+
+    remote = cli.review_status(head, app_id)
+    if run_state != "success" or commit_state is None:
+        assert remote == {"id": run["id"], "sha": head, "state": run_state, "description": "", "source": "check_run"}
+    else:
+        assert remote == commit
+    actions = sweep.merge_actions([pr], {number: github.pr(number)})
+    assert acts(actions) == (["merged"] if merge_ok else ["waiting"])
+    assert github.calls == ([("merge", number, head)] if merge_ok else [])
+
+    github.calls.clear()
+    github.states[number] = {"mergeable_state": "behind"}
+    actions = sweep.merge_actions([pr], {number: github.pr(number)})
+    assert acts(actions) == (["update-branch"] if update_ok else ["behind-waiting"])
+    assert github.calls == ([("update", number, head)] if update_ok else [])
 
 
 def test_spoofed_same_name_checks_from_other_apps_do_not_count(monkeypatch):
