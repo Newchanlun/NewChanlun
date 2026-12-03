@@ -1,8 +1,8 @@
 diff --git a/internal/api/middleware/preflight_receipt.go b/internal/api/middleware/preflight_receipt.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..90fd9f48d141fa96e71a0bf49e0f840b796a13a5 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..db20f2d565d5a6a35308bee74c10e912fb0ee4a9 100644
 --- a/internal/api/middleware/preflight_receipt.go
 +++ b/internal/api/middleware/preflight_receipt.go
-@@ -0,0 +1,608 @@
+@@ -0,0 +1,627 @@
 +package middleware
 +
 +import (
@@ -32,6 +32,25 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..90fd9f48d141fa96e71a0bf49e0f840b
 +
 +func hasAnyHeaderValue(h http.Header, key string) bool {
 +	return len(h.Values(key)) > 0
++}
++
++// HasReviewHeader reports whether the request carries the formal review launch header.
++func HasReviewHeader(h http.Header) bool {
++	if h == nil {
++		return false
++	}
++	return len(h.Values(preflightreceipt.ReviewHeader)) > 0
++}
++
++// HasActivePreflightOrReviewHeader reports whether the request carries a header that
++// receipt guards actively enforce for root. When root == "", legacy Session-Id: preflight-*
++// passes straight through without extra pre-route authentication, while the formal review
++// launch header remains fail-closed.
++func HasActivePreflightOrReviewHeader(root string, h http.Header) bool {
++	if root == "" {
++		return HasReviewHeader(h)
++	}
++	return HasPreflightOrReviewHeader(h)
 +}
 +
 +// HasPreflightOrReviewHeader reports whether the request carries either the
@@ -2903,10 +2922,10 @@ index 0000000000000000000000000000000000000000..71013f42c6ea25586403bfac41b8601a
 +	}
 +}
 diff --git a/internal/api/preflight_receipt_test.go b/internal/api/preflight_receipt_test.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..baf3445cfdee3784b2ef36a04ab6b34a4eac613a 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4acfae711ae9d4e7de1d5392e17baa53c6e0b909 100644
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,3278 @@
+@@ -0,0 +1,3332 @@
 +//go:build preflight_test_roots
 +
 +package api
@@ -6185,6 +6204,60 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..baf3445cfdee3784b2ef36a04ab6b34a
 +		t.Fatalf("beta cold-restart corrupt launch disallowed endpoint = %d (body=%s), want 503", recCorruptDisallowed.Code, recCorruptDisallowed.Body.String())
 +	}
 +}
++
++type singleUseAccessProvider struct {
++	token string
++	calls atomic.Int32
++}
++
++func (p *singleUseAccessProvider) Identifier() string { return "single-use-test" }
++
++func (p *singleUseAccessProvider) Authenticate(_ context.Context, r *http.Request) (*sdkaccess.Result, *sdkaccess.AuthError) {
++	n := p.calls.Add(1)
++	if r == nil || strings.TrimSpace(r.Header.Get("Authorization")) != "Bearer "+p.token {
++		return nil, sdkaccess.NewInvalidCredentialError()
++	}
++	if n != 1 {
++		return nil, sdkaccess.NewInvalidCredentialError()
++	}
++	return &sdkaccess.Result{
++		Provider:  p.Identifier(),
++		Principal: "single-use-principal",
++	}, nil
++}
++
++// TestPreflightReceiptDisabledSingleUseAuthOnCompact verifies Astra R246 P2:
++// when CLIPROXY_PREFLIGHT_RECEIPTS is unset, a legacy Session-Id: preflight-* request
++// (without X-NewChanlun-Review-Launch) to POST /v1/responses/compact MUST bypass both
++// receipt guards without extra authentication calls so single-use credentials authenticate
++// exactly once on the route itself (never failing with 401 due to duplicate auth).
++func TestPreflightReceiptDisabledSingleUseAuthOnCompact(t *testing.T) {
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", "")
++	gin.SetMode(gin.TestMode)
++
++	cfg := &proxyconfig.Config{
++		Port: 0,
++	}
++	authManager := auth.NewManager(nil, nil, nil)
++	provider := &singleUseAccessProvider{token: "one-shot-secret"}
++	accMgr := sdkaccess.NewManager()
++	srv := NewServer(cfg, authManager, accMgr, filepath.Join(t.TempDir(), "config.yaml"))
++	accMgr.SetProviders([]sdkaccess.Provider{provider})
++
++	req := httptest.NewRequest(http.MethodPost, "/v1/responses/compact", strings.NewReader(`{"model":"gpt-6.2-sol","input":[]}`))
++	req.Header.Set("Content-Type", "application/json")
++	req.Header.Set("Authorization", "Bearer one-shot-secret")
++	req.Header.Set("Session-Id", "preflight-11111111-2222-4333-8444-555555550099")
++	rec := httptest.NewRecorder()
++	srv.Handler().ServeHTTP(rec, req)
++
++	if gotCalls := provider.calls.Load(); gotCalls != 1 {
++		t.Fatalf("single-use provider Authenticate calls = %d, want 1 (status=%d body=%s)", gotCalls, rec.Code, rec.Body.String())
++	}
++	if rec.Code == http.StatusUnauthorized {
++		t.Fatalf("POST /v1/responses/compact with single-use token + legacy preflight Session-Id returned 401 (body=%s)", rec.Body.String())
++	}
++}
 diff --git a/internal/api/server.go b/internal/api/server.go
 index 099b5dda52fed52946192f08d28c87f04e61b5b6..05a0a4ad5ebeca6c67aafa77e375dc3b771c8c73 100644
 --- a/internal/api/server.go
@@ -6314,7 +6387,7 @@ index 099b5dda52fed52946192f08d28c87f04e61b5b6..05a0a4ad5ebeca6c67aafa77e375dc3b
  	addr := s.server.Addr
  	listener, errListen := net.Listen("tcp", addr)
 diff --git a/internal/api/server_middleware.go b/internal/api/server_middleware.go
-index 945003859f4a01f3c529c1e451ddf9c5924d32da..5340c2f51a8cf23e757b134efe7f195dbf472454 100644
+index 945003859f4a01f3c529c1e451ddf9c5924d32da..aa9423adb7994f2b6fe360b852c153ef7775211e 100644
 --- a/internal/api/server_middleware.go
 +++ b/internal/api/server_middleware.go
 @@ -20,6 +20,7 @@ import (
@@ -6396,7 +6469,7 @@ index 945003859f4a01f3c529c1e451ddf9c5924d32da..5340c2f51a8cf23e757b134efe7f195d
 +	receiptRoot := s.effectivePreflightReceiptDir()
 +	guard := middleware.PreflightReceiptForRoot(receiptRoot)
 +	return func(c *gin.Context) {
-+		if c == nil || c.Request == nil || !middleware.HasPreflightOrReviewHeader(c.Request.Header) {
++		if c == nil || c.Request == nil || !middleware.HasActivePreflightOrReviewHeader(receiptRoot, c.Request.Header) {
 +			c.Next()
 +			return
 +		}
@@ -6443,7 +6516,7 @@ index 945003859f4a01f3c529c1e451ddf9c5924d32da..5340c2f51a8cf23e757b134efe7f195d
 +		return false
 +	}
 +	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-+		if r == nil || !middleware.HasPreflightOrReviewHeader(r.Header) {
++		if r == nil || !middleware.HasActivePreflightOrReviewHeader(receiptRoot, r.Header) {
 +			if writeDefaultGeneralOptions(w, r) {
 +				return
 +			}
@@ -6517,7 +6590,7 @@ index 945003859f4a01f3c529c1e451ddf9c5924d32da..5340c2f51a8cf23e757b134efe7f195d
  		c.Set("accessProvider", provider)
  		reqCtx := coreusage.WithAPIKey(c.Request.Context(), principal)
 diff --git a/internal/api/server_routes.go b/internal/api/server_routes.go
-index e2b039a85631bff4fbd2c54a4dacc7b3ce3f5ab8..acff5d920b8bbbd96457195c52ed3786167f7a4e 100644
+index e2b039a85631bff4fbd2c54a4dacc7b3ce3f5ab8..16b349183292530054c8b54874647576f1e8e964 100644
 --- a/internal/api/server_routes.go
 +++ b/internal/api/server_routes.go
 @@ -33,6 +33,7 @@ import (
@@ -6640,7 +6713,7 @@ index e2b039a85631bff4fbd2c54a4dacc7b3ce3f5ab8..acff5d920b8bbbd96457195c52ed3786
  		authMiddleware(c)
  	}
 +	conditionalPreflight := func(c *gin.Context) {
-+		if !middleware.HasPreflightOrReviewHeader(c.Request.Header) {
++		if !middleware.HasActivePreflightOrReviewHeader(receiptRoot, c.Request.Header) {
 +			c.Next()
 +			return
 +		}
@@ -15484,10 +15557,10 @@ index 0000000000000000000000000000000000000000..fe3799c195f558e0f338f55355a13538
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..08569535c64d5cca52ae08431cf3326bd59eaae4 100644
+index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..4212470f38e0a8a54f4a1d0ab7b62467c1e6e8e1 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,27235 @@
+@@ -0,0 +1,27303 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -16426,6 +16499,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..08569535c64d5cca52ae08431cf3326b
 +	countMeta         rootDirStatMeta
 +	entryCount        int
 +	gen               uint64
++	stagingKeySeen    bool
 +	stagingKeySynced  bool
 +	stagingKeyRootDev uint64
 +	stagingKeyRootIno uint64
@@ -32687,6 +32761,14 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..08569535c64d5cca52ae08431cf3326b
 +			if existingFD != nil {
 +				reviewMu.Unlock()
 +				if !verifyPinnedDirFDAlive(existingFD, existingDev, existingIno) {
++					reviewMu.Lock()
++					if reservedSlot {
++						delete(reservedBindingKeys, key)
++						reservedSlot = false
++					}
++					entry.sealing = false
++					entry.sealedFlag = true
++					reviewMu.Unlock()
 +					closeBudgetedPinnedDirFD(pinFD)
 +					return SealUnavailable, ""
 +				}
@@ -35296,6 +35378,53 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..08569535c64d5cca52ae08431cf3326b
 +	return ensureStagingKeyLockedWithOptions(rootHandle, stagingRoot, root, inspectBudget, nil)
 +}
 +
++func rootHasExistingOwnerTaggedReviewDir(rootHandle *os.Root) (bool, error) {
++	if rootHandle == nil {
++		return false, ErrUnavailable
++	}
++	dirFD, _, _, _, err := openPinnedDirFD(rootHandle)
++	if err != nil {
++		return false, ErrUnavailable
++	}
++	defer dirFD.Close()
++	for {
++		entries, rerr := dirFD.ReadDir(1024)
++		for _, de := range entries {
++			name := de.Name()
++			if !ValidReviewLaunch(name) {
++				continue
++			}
++			if !de.IsDir() {
++				continue
++			}
++			subRoot, oerr := rootHandle.OpenRoot(name)
++			if oerr != nil {
++				if isConfirmedPathInvalidErr(oerr) {
++					continue
++				}
++				if fi, lerr := rootHandle.Lstat(name); lerr == nil && !fi.IsDir() {
++					continue
++				}
++				return false, ErrUnavailable
++			}
++			marker, okMarker, transMarker := readVerifiedProducerMarkerFullInSubdirStatus(subRoot, name)
++			_ = subRoot.Close()
++			if transMarker {
++				return false, ErrUnavailable
++			}
++			if okMarker && marker.OwnerTag != "" {
++				return true, nil
++			}
++		}
++		if errors.Is(rerr, io.EOF) {
++			return false, nil
++		}
++		if rerr != nil {
++			return false, ErrUnavailable
++		}
++	}
++}
++
 +func ensureStagingKeyLockedWithOptions(rootHandle, stagingRoot *os.Root, root string, inspectBudget *int, held *heldReviewLock) error {
 +	if rootHandle == nil || stagingRoot == nil {
 +		return ErrUnavailable
@@ -35317,21 +35446,22 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..08569535c64d5cca52ae08431cf3326b
 +		if !rootMeta.valid {
 +			return errPreWriteTransientInspect
 +		}
-+		if !forceSync {
-+			qState.mu.Lock()
-+			alreadySynced := qState.stagingKeySynced &&
-+				qState.stagingKeyRootDev == rootMeta.dev &&
-+				qState.stagingKeyRootIno == rootMeta.ino &&
-+				qState.stagingKeyDev == keyDev &&
-+				qState.stagingKeyIno == keyIno
-+			qState.mu.Unlock()
-+			if alreadySynced {
-+				return nil
-+			}
-+		} else {
-+			qState.mu.Lock()
++		qState.mu.Lock()
++		sameRoot := qState.stagingKeyRootDev == rootMeta.dev && qState.stagingKeyRootIno == rootMeta.ino
++		alreadySynced := !forceSync &&
++			qState.stagingKeySynced &&
++			sameRoot &&
++			qState.stagingKeyDev == keyDev &&
++			qState.stagingKeyIno == keyIno
++		qState.stagingKeySeen = true
++		qState.stagingKeyRootDev = rootMeta.dev
++		qState.stagingKeyRootIno = rootMeta.ino
++		if forceSync || !sameRoot {
 +			qState.stagingKeySynced = false
-+			qState.mu.Unlock()
++		}
++		qState.mu.Unlock()
++		if alreadySynced {
++			return nil
 +		}
 +		if err := syncPinnedDir(rootHandle, root); err != nil {
 +			return err
@@ -35354,6 +35484,7 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..08569535c64d5cca52ae08431cf3326b
 +			return ErrUnavailable
 +		}
 +		qState.mu.Lock()
++		qState.stagingKeySeen = true
 +		qState.stagingKeySynced = true
 +		qState.stagingKeyRootDev = rootMeta2.dev
 +		qState.stagingKeyRootIno = rootMeta2.ino
@@ -35367,6 +35498,27 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..08569535c64d5cca52ae08431cf3326b
 +		return nil
 +	} else if !errors.Is(err, os.ErrNotExist) {
 +		return err
++	}
++	// Astra R246 P1: Distinguish first-ever initialization of a fresh root from runtime loss of
++	// an existing .staging-key. Regenerating a fresh random key on a root that already had a key
++	// (observed in-process OR evidenced by existing owner_tag review dirs on disk) would turn
++	// original owners' repeat seals into permanent 403s and orphan signed .staging entries.
++	// Fail closed with ErrUnavailable (503) and leave the directory untouched so the original
++	// .staging-key can be restored.
++	missingKeyRootMeta := statRootHandleMeta(rootHandle)
++	if !missingKeyRootMeta.valid {
++		return errPreWriteTransientInspect
++	}
++	qState.mu.Lock()
++	seenKeyBefore := qState.stagingKeySeen &&
++		qState.stagingKeyRootDev == missingKeyRootMeta.dev &&
++		qState.stagingKeyRootIno == missingKeyRootMeta.ino
++	qState.mu.Unlock()
++	if seenKeyBefore {
++		return ErrUnavailable
++	}
++	if hasOwnerTagged, scanErr := rootHasExistingOwnerTaggedReviewDir(rootHandle); scanErr != nil || hasOwnerTagged {
++		return ErrUnavailable
 +	}
 +	// Recover any single-slot interrupted staging-key.tmp left by a prior crash before .staging-key
 +	// was atomically published. Foreign or corrupted content fails closed and is preserved untouched.
@@ -42079,24 +42231,13 @@ index e69de29bb2d1d6434b8b29ae775ad8c2e48c5391..08569535c64d5cca52ae08431cf3326b
 +			return fail(true, err)
 +		}
 +		if sealed {
-+			if okDir, transDir := verifyReviewDirAllowedEntriesStatus(launchRoot, e.launch, e.started, true); !okDir {
-+				if transDir {
-+					// Final rename (seal.pending.json -> receipt.json) and ancestor fsyncs ALREADY
-+					// succeeded on disk. Preserve committed sealed state and return (true, ErrUnavailable)
-+					// so SealReviewWithDigest records the sealed binding and returns retryable 503
-+					// instead of tainting the launch as 409!
-+					return true, ErrUnavailable
-+				}
-+				e.tainted = true
-+				e.sealed = false
-+				e.sealedAt = 0
-+				e.sealedReceiptSHA = ""
-+				e.foreignDisk = true
-+				e.sealDecision.CompareAndSwap(sealDecisionOpen, sealDecisionTainted)
-+				e.markTaintedPersistedLocked()
-+				closeBudgetedPinnedDirFD(e.boundDirFD)
-+				e.boundDirFD = nil
-+				return false, ErrUnavailable
++			if okDir, _ := verifyReviewDirAllowedEntriesStatus(launchRoot, e.launch, e.started, true); !okDir {
++				// Sol R246 P1: Final rename (seal.pending.json -> receipt.json) and ancestor fsyncs
++				// ALREADY succeeded on disk. Preserve committed sealed state and return (true, ErrUnavailable)
++				// so SealReviewWithDigest records the sealed binding and returns retryable 503
++				// instead of clearing sealed state or tainting the launch as 409; once any extraneous
++				// entry is removed, a same-process retry re-verifies the directory and returns SealOK.
++				return true, ErrUnavailable
 +			}
 +			// Sol R237 P1 + Astra R238 P1 + Astra R241 P1 #2: Re-open and verify both committed files
 +			// (receipt.json + seal.sha256) AND producer.json owner_tag through the pinned launchRoot
@@ -78730,10 +78871,10 @@ index 0000000000000000000000000000000000000000..92bf4fe6a97031332843255a2121a9f1
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..5cad4d40f2cb276a3196a2bfb6d69e04940c6b06
+index 0000000000000000000000000000000000000000..fbd5a783da6ec446214f310c81179d19d76bd4d3
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,5511 @@
+@@ -0,0 +1,5613 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -84243,5 +84384,107 @@ index 0000000000000000000000000000000000000000..5cad4d40f2cb276a3196a2bfb6d69e04
 +	}
 +	if stAOnA2, digAOnA2 := SealReviewWithDigestContext(ctxA, spliceRoot, spliceLaunchA2, spliceSessA2); stAOnA2 != SealForbidden || digAOnA2 != "" {
 +		t.Fatalf("cold seal(ownerA) on A2 with tampered started_ns = (%v, %q), want (SealForbidden, \"\")", stAOnA2, digAOnA2)
++	}
++
++	// 5t. Sol R246 P1: If an extraneous file appears in the launch directory AFTER pre-commit checks
++	//     so first seal atomically commits receipt.json + seal.sha256 and finishes ancestor fsyncs
++	//     before post-sync verifyReviewDirAllowedEntriesStatus detects the extra file, first seal MUST
++	//     return retryable (SealUnavailable, "") (503, NOT SealRejected 409) and preserve the committed
++	//     sealed binding so removing the stray file lets a SAME-PROCESS retry succeed with SealOK!
++	strayPostRoot := filepath.Join(t.TempDir(), "r272-post-commit-stray-retry")
++	if err := os.Mkdir(strayPostRoot, 0o700); err != nil {
++		t.Fatalf("mkdir strayPostRoot: %v", err)
++	}
++	defer retireCachedRootLock(strayPostRoot)
++	strayPostLaunch := "review-e2720190-2222-4333-8444-555555550090"
++	strayPostSess := "11111111-2222-4333-8444-555555557290"
++	runCompleteReviewTurnOwnedForTest(t, ctxA, strayPostRoot, strayPostLaunch, strayPostSess, "resp_r272_stray_post")
++	strayFilePath := filepath.Join(strayPostRoot, strayPostLaunch, "stray-post-commit.tmp")
++	var dropStrayOnce atomic.Bool
++	restoreStrayCommitHook := setBeforeSealCommitHook(func() {
++		if dropStrayOnce.CompareAndSwap(false, true) {
++			_ = os.WriteFile(strayFilePath, []byte("stray"), 0o600)
++		}
++	})
++	stStray1, digStray1 := SealReviewWithDigestContext(ctxA, strayPostRoot, strayPostLaunch, strayPostSess)
++	restoreStrayCommitHook()
++	if stStray1 != SealUnavailable || digStray1 != "" {
++		t.Fatalf("first seal with post-commit stray file = (%v, %q), want (SealUnavailable, \"\")", stStray1, digStray1)
++	}
++	sealRawStray, rerrStray := os.ReadFile(filepath.Join(strayPostRoot, strayPostLaunch, "seal.sha256"))
++	if rerrStray != nil {
++		t.Fatalf("expected committed seal.sha256 after post-commit stray failure: %v", rerrStray)
++	}
++	wantStrayDigest := strings.TrimSpace(string(sealRawStray))
++	if err := os.Remove(strayFilePath); err != nil {
++		t.Fatalf("remove stray file: %v", err)
++	}
++	// Retry in the SAME process (no ResetReviewStateForTest!) -> MUST confirm SealOK + exact digest!
++	if stStray2, digStray2 := SealReviewWithDigestContext(ctxA, strayPostRoot, strayPostLaunch, strayPostSess); stStray2 != SealOK || digStray2 != wantStrayDigest {
++		t.Fatalf("same-process retry seal after removing stray file = (%v, %q), want (SealOK, %q)", stStray2, digStray2, wantStrayDigest)
++	}
++
++	// 5u. Astra R246 P1: Deleting .staging-key at runtime on a root with existing owner_tag receipts
++	//     MUST NOT cause subsequent launch admissions to regenerate a random new .staging-key (which
++	//     would turn prior owners' repeat seals into permanent 403s). Both warm in-process AND cold-qState
++	//     admissions MUST fail closed (ErrUnavailable / 503) leaving .staging-key absent, and restoring
++	//     the original .staging-key MUST restore both old-launch repeat seal (SealOK) and new admissions!
++	lostKeyRoot := filepath.Join(t.TempDir(), "r272-runtime-lost-staging-key")
++	if err := os.Mkdir(lostKeyRoot, 0o700); err != nil {
++		t.Fatalf("mkdir lostKeyRoot: %v", err)
++	}
++	defer retireCachedRootLock(lostKeyRoot)
++	lostKeyLaunch1 := "review-e2720191-2222-4333-8444-555555550091"
++	lostKeySess1 := "11111111-2222-4333-8444-555555557291"
++	runCompleteReviewTurnOwnedForTest(t, ctxA, lostKeyRoot, lostKeyLaunch1, lostKeySess1, "resp_r272_lost_key_1")
++	stLost1, digLost1 := SealReviewWithDigestContext(ctxA, lostKeyRoot, lostKeyLaunch1, lostKeySess1)
++	if stLost1 != SealOK || !isSHA256Hex(digLost1) {
++		t.Fatalf("seal lostKeyLaunch1 = (%v, %q), want (SealOK, sha256)", stLost1, digLost1)
++	}
++	lostKeyPath := filepath.Join(lostKeyRoot, ".staging-key")
++	origKeyBytes, kerr := os.ReadFile(lostKeyPath)
++	if kerr != nil {
++		t.Fatalf("backup .staging-key: %v", kerr)
++	}
++	if err := os.Remove(lostKeyPath); err != nil {
++		t.Fatalf("remove .staging-key at runtime: %v", err)
++	}
++	// Warm in-process new launch admission MUST fail closed (ErrUnavailable) and MUST NOT recreate .staging-key.
++	lostKeyLaunch2 := "review-e2720192-2222-4333-8444-555555550092"
++	if resWarm, errWarm := ReserveReviewContext(ctxA, lostKeyRoot, lostKeyLaunch2, 0); resWarm != nil || !errors.Is(errWarm, ErrUnavailable) {
++		if resWarm != nil {
++			resWarm.Release()
++		}
++		t.Fatalf("warm ReserveReviewContext after runtime .staging-key deletion = (%v, %v), want (nil, ErrUnavailable)", resWarm, errWarm)
++	}
++	if _, statErr := os.Lstat(lostKeyPath); !errors.Is(statErr, os.ErrNotExist) {
++		t.Fatalf("warm admission unexpectedly regenerated .staging-key: statErr=%v", statErr)
++	}
++	// Cold restart (clearing BOTH review state AND stagingQuotaMuMap) MUST ALSO detect the existing
++	// owner_tag review dir on disk, fail closed (ErrUnavailable), and leave .staging-key absent!
++	ResetReviewStateForTest(lostKeyRoot)
++	stagingQuotaMuMapLock.Lock()
++	delete(stagingQuotaMuMap, filepath.Clean(lostKeyRoot))
++	stagingQuotaMuMapLock.Unlock()
++	if resCold, errCold := ReserveReviewContext(ctxA, lostKeyRoot, lostKeyLaunch2, 0); resCold != nil || !errors.Is(errCold, ErrUnavailable) {
++		if resCold != nil {
++			resCold.Release()
++		}
++		t.Fatalf("cold ReserveReviewContext with owner_tag dir and missing .staging-key = (%v, %v), want (nil, ErrUnavailable)", resCold, errCold)
++	}
++	if _, statErr := os.Lstat(lostKeyPath); !errors.Is(statErr, os.ErrNotExist) {
++		t.Fatalf("cold admission unexpectedly regenerated .staging-key: statErr=%v", statErr)
++	}
++	// Restore the original .staging-key -> old launch repeat seal recovers SealOK (NOT 403!) AND new launch works!
++	if err := os.WriteFile(lostKeyPath, origKeyBytes, 0o600); err != nil {
++		t.Fatalf("restore original .staging-key: %v", err)
++	}
++	if stRecover, digRecover := SealReviewWithDigestContext(ctxA, lostKeyRoot, lostKeyLaunch1, lostKeySess1); stRecover != SealOK || digRecover != digLost1 {
++		t.Fatalf("cold repeat seal after restoring original .staging-key = (%v, %q), want (SealOK, %q)", stRecover, digRecover, digLost1)
++	}
++	lostKeySess2 := "11111111-2222-4333-8444-555555557292"
++	runCompleteReviewTurnOwnedForTest(t, ctxA, lostKeyRoot, lostKeyLaunch2, lostKeySess2, "resp_r272_lost_key_2")
++	if stLost2, digLost2 := SealReviewWithDigestContext(ctxA, lostKeyRoot, lostKeyLaunch2, lostKeySess2); stLost2 != SealOK || !isSHA256Hex(digLost2) {
++		t.Fatalf("new launch after restoring original .staging-key = (%v, %q), want (SealOK, sha256)", stLost2, digLost2)
 +	}
 +}
