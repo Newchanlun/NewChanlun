@@ -1,17 +1,47 @@
 // #1481 S1L：旧写入口必须在只读前缀拒绝 v3，不能先转 WAL 或授予补列资格。
 // 由 construction_tests 在 test+s_incremental+unix 下 include。
 
-fn h1_legacy_prepolicy_mainonly() -> H1AdmissionFixture {
-    let f = H1AdmissionFixture::new();
-    h1_admission_seed_three(&f);
-    // 留下一份真实冷重建的受管台账缓存，负例必须连它一起保持原字节。
-    drop(h1_admission_driver(&f, "1").unwrap());
-    assert!(h1_admission_ledger_path(&f.db).is_file());
-    f.conn()
-        .execute_batch(
-            "ALTER TABLE structure_deltas DROP COLUMN policy_records; PRAGMA journal_mode=DELETE",
+fn h1_legacy_prepolicy_mainonly_seed_bytes() -> &'static (Vec<u8>, Vec<u8>) {
+    static SEED: std::sync::OnceLock<(Vec<u8>, Vec<u8>)> = std::sync::OnceLock::new();
+    SEED.get_or_init(|| {
+        let f = H1AdmissionFixture::new();
+        h1_admission_seed_three(&f);
+        // 留下一份真实冷重建的受管台账缓存，负例必须连它一起保持原字节。
+        drop(h1_admission_driver(&f, "1").unwrap());
+        let ledger_path = h1_admission_ledger_path(&f.db);
+        assert!(ledger_path.is_file());
+        f.conn()
+            .execute_batch(
+                "ALTER TABLE structure_deltas DROP COLUMN policy_records; PRAGMA journal_mode=DELETE",
+            )
+            .unwrap();
+        h1_admission_assert_clean_close(&f.db);
+        h1_legacy_assert_prepolicy_delete(&f.db);
+        for suffix in ["-wal", "-shm", "-journal"] {
+            let mut side = ledger_path.as_os_str().to_os_string();
+            side.push(suffix);
+            assert!(
+                !Path::new(&side).exists(),
+                "台账种子不应残留 sidecar：{suffix}"
+            );
+        }
+        (
+            std::fs::read(&f.db).unwrap(),
+            std::fs::read(&ledger_path).unwrap(),
         )
-        .unwrap();
+    })
+}
+
+fn h1_legacy_prepolicy_mainonly() -> H1AdmissionFixture {
+    let (db_bytes, ledger_bytes) = h1_legacy_prepolicy_mainonly_seed_bytes();
+    let f = H1AdmissionFixture::new();
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let mut side = f.db.as_os_str().to_os_string();
+        side.push(suffix);
+        let _ = std::fs::remove_file(Path::new(&side));
+    }
+    std::fs::write(&f.db, db_bytes).unwrap();
+    std::fs::write(h1_admission_ledger_path(&f.db), ledger_bytes).unwrap();
     h1_admission_assert_clean_close(&f.db);
     h1_legacy_assert_prepolicy_delete(&f.db);
     f
