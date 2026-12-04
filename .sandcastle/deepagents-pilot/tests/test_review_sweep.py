@@ -2296,13 +2296,31 @@ def test_repo_with_native_auto_merge_disabled_merges_normally(lane):
     assert "native-auto-merge-enabled" not in [a["action"] for a in actions] and "merged" in acts(actions)
 
 
-@pytest.mark.parametrize(("payload", "allowed"), [({"allow_auto_merge": False}, False), ({"allow_auto_merge": True}, True),
-                                                  ({}, True), ({"allow_auto_merge": None}, True)])
-def test_gh_reads_allow_auto_merge_and_only_trusts_explicit_false(monkeypatch, payload, allowed):
+@pytest.mark.parametrize(
+    ("rest_payload", "gql_payload", "allowed"),
+    [
+        ({"allow_auto_merge": False}, None, False),
+        ({"allow_auto_merge": True}, None, True),
+        ({"allow_auto_merge": None}, None, True),
+        ({}, {"data": {"repository": {"nameWithOwner": "Newchanlun/NewChanlun", "autoMergeAllowed": False}}}, False),
+        ({}, {"data": {"repository": {"nameWithOwner": "Newchanlun/NewChanlun", "autoMergeAllowed": True}}}, True),
+        ({}, {"data": {"repository": {"nameWithOwner": "other/NewChanlun", "autoMergeAllowed": False}}}, True),
+        ({}, {"errors": [{"message": "forbidden"}]}, True),
+        ({}, {}, True),
+    ],
+)
+def test_gh_reads_allow_auto_merge_and_only_trusts_explicit_false(monkeypatch, rest_payload, gql_payload, allowed):
     cli = module.GhCli("Newchanlun/NewChanlun")
     calls = []
-    monkeypatch.setattr(cli, "_gh", lambda *args: calls.append(args) or json.dumps(payload))
-    assert cli.allow_auto_merge() is allowed and calls == [("api", "repos/Newchanlun/NewChanlun")]
+
+    def fake_gh(*args):
+        calls.append(args)
+        return json.dumps(rest_payload if args[:2] == ("api", "repos/Newchanlun/NewChanlun") else gql_payload)
+
+    monkeypatch.setattr(cli, "_gh", fake_gh)
+    assert cli.allow_auto_merge() is allowed
+    assert calls[0] == ("api", "repos/Newchanlun/NewChanlun")
+    assert (len(calls) == 2 and calls[1][:2] == ("api", "graphql")) == ("allow_auto_merge" not in rest_payload)
 
 
 def test_allow_auto_merge_timeout_skips_the_round(lane):
@@ -2824,6 +2842,7 @@ def test_phase2_update_branch_holds_exclusive_in_flight_lock_and_defers_on_late_
     assert github.calls == [("update", 1810, head)]
 
     # 场景 2：规划阶段尚无在途审查，在 Phase 1 结束后、Phase 2 获取锁前手动审查进入共享锁，追平必须退回 behind-waiting。
+    lane.clear_pending_update(1810)
     github.calls.clear()
     github.update_branch = real_update
     real_checks = github.checks
@@ -2904,6 +2923,13 @@ def test_update_branch_records_pending_update_blocking_old_head_review_until_hea
     assert github.calls == [("update", 1810, head)]
     assert lane.pending_update_blocks(1810, head) is True
 
+    # 连续第二轮仍为 behind 且同一 head：待完成标记未失效，不得重复发 update-branch。
+    github.calls.clear()
+    actions_still_behind = sweep.tick()
+    assert any(a.get("pr") == 1810 and a["action"] == "behind-waiting" and a.get("update_pending") is True
+               for a in actions_still_behind)
+    assert github.calls == []
+
     # 下一轮即使 mergeable_state 不再是 behind，只要 head 仍是旧 SHA，decide 与手动 review_pr 均不得对旧 head 派审。
     github.calls.clear()
     github.states[1810] = {"mergeable_state": "clean"}
@@ -2912,3 +2938,64 @@ def test_update_branch_records_pending_update_blocking_old_head_review_until_hea
     assert host.spawned == []
     with pytest.raises(module.EffectPending, match="update-branch"):
         lane.review_pr(1810, 1)
+
+
+def test_phase2_merge_rechecks_live_devskim_and_blocks_if_stale_or_failed(lane):
+    """规划阶段 DevSkim 为 success，但进入 Phase 2 写阶段前 DevSkim 重跑变为 failure（如 skipped/neutral），
+    即使 mergeable_state 仍为 clean/unstable，写阶段复核检查结论也必须取消合入并撤原生 auto-merge。"""
+    github = FakeGitHub(lane)
+    head = lane.gateway.pr["head"]["sha"]
+    seed_published_pass(lane, 1810, head, base=lane.gateway.pr["base"]["sha"], github=github)
+    green(github, head)
+    reads = []
+    real_checks = github.checks
+
+    def checks_turning_red(sha, bindings):
+        reads.append(sha)
+        res = real_checks(sha, bindings)
+        if len(reads) >= 2:  # Phase 2 锁内二次核对时 DevSkim 已不再是 success
+            res["DevSkim"] = "failure"
+        return res
+
+    github.checks = checks_turning_red
+    original_pr, pr_reads = github.pr, []
+
+    def pr_late_arm(number):
+        pr_reads.append(number)
+        st = original_pr(number)
+        if len(pr_reads) >= 3:
+            st["auto_merge"] = True
+        return st
+
+    github.pr = pr_late_arm
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert len(reads) == 2
+    assert any(a.get("pr") == 1810 and a["action"] == "waiting" and a.get("auto_merge_withdrawn") is True
+               for a in actions)
+    assert github.calls == [("disable", 1810)]
+
+
+def test_update_branch_keeps_pending_marker_on_unknown_error_and_clears_only_on_4xx(lane):
+    """update-branch 遇 5xx/断连等结果未知异常时必须保留待完成追平标记，仅明确收到 4xx 客户端拒绝才清除。"""
+    import subprocess
+
+    github = FakeGitHub(lane)
+    head = lane.gateway.pr["head"]["sha"]
+    github.states[1810] = {"mergeable_state": "behind"}
+
+    # 场景 1：HTTP 502（结果未知）-> 保留待完成追平标记。
+    github.update_branch = lambda n, h: (_ for _ in ()).throw(
+        subprocess.CalledProcessError(1, ["gh", "api"], stderr="gh: Bad Gateway (HTTP 502)")
+    )
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    sweep.tick()
+    assert lane.pending_update_blocks(1810, head) is True
+
+    # 场景 2：HTTP 422（明确客户端拒绝）-> 清除待完成追平标记。
+    lane.clear_pending_update(1810)
+    github.update_branch = lambda n, h: (_ for _ in ()).throw(
+        subprocess.CalledProcessError(1, ["gh", "api"], stderr="gh: expected_head_sha does not match (HTTP 422)")
+    )
+    sweep.tick()
+    assert lane.pending_update_blocks(1810, head) is False

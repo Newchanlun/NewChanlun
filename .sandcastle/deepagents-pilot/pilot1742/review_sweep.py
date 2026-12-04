@@ -300,9 +300,29 @@ class GhCli:
                 if type(c.get("app_id")) is int and c["app_id"] > 0}  # bool 是 int 的子类，排除
 
     def allow_auto_merge(self) -> bool:
-        """仓库设置：是否允许挂 GitHub 原生 auto-merge。只认明确的 false；字段缺失或不是布尔值都按开着算。"""
-        value = json.loads(self._gh("api", f"repos/{self.repository}")).get("allow_auto_merge")
-        return value is not False
+        """仓库设置：是否允许挂 GitHub 原生 auto-merge。先读 REST；低权限凭据的 REST 响应不含该字段时，
+        改用只读 GraphQL repository.autoMergeAllowed 复核（含 nameWithOwner 身份校验）。只认明确的 false；
+        字段缺失、非布尔值或查询返回错误都按开着算。"""
+        repo = json.loads(self._gh("api", f"repos/{self.repository}"))
+        if "allow_auto_merge" in repo:
+            return repo.get("allow_auto_merge") is not False
+        owner, name = self.repository.split("/", 1)
+        query = (
+            "query($owner: String!, $name: String!) { "
+            "repository(owner: $owner, name: $name) { nameWithOwner autoMergeAllowed } }"
+        )
+        payload = json.loads(self._gh(
+            "api", "graphql",
+            "-f", f"query={query}",
+            "-f", f"owner={owner}",
+            "-f", f"name={name}",
+        ))
+        if not isinstance(payload, dict) or payload.get("errors"):
+            return True
+        gql_repo = (payload.get("data") or {}).get("repository")
+        if not isinstance(gql_repo, dict) or gql_repo.get("nameWithOwner") != self.repository:
+            return True
+        return gql_repo.get("autoMergeAllowed") is not False
 
     def pr_files(self, number: int) -> list[dict[str, Any]]:
         return self._json_lines("api", "--paginate", f"repos/{self.repository}/pulls/{number}/files?per_page=100",
@@ -320,6 +340,16 @@ class GhCli:
 
     def disable_auto_merge(self, number: int) -> None:
         self._gh("pr", "merge", str(number), "-R", self.repository, "--disable-auto")
+
+
+def _is_definite_client_rejection(error: BaseException) -> bool:
+    """仅当 GitHub 明确返回 4xx 客户端拒绝（如 422 expected_head_sha 不符、403/404/409）时，
+    才能确认 update-branch 未被受理；5xx、断连或未知异常均按结果未知处理。"""
+    if not isinstance(error, subprocess.CalledProcessError):
+        return False
+    raw = error.stderr
+    text = raw.decode(errors="replace") if isinstance(raw, bytes) else str(raw or "")
+    return re.search(r"\bHTTP 4\d\d\b", text) is not None
 
 
 def run_review_command(number: int, attempt: int, head: str, private_key: Path) -> list[str]:
@@ -857,6 +887,9 @@ class Sweep:
                     **({} if review_ready else {"review_ready": False}),
                     **({} if gate_ok else {"gate": "ci-ok 未设为必需检查"})}, candidate, "disable"
         if behind:
+            if self.lane.pending_update_blocks(number, head):
+                return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
+                        "queue_head": is_head, "update_pending": True}, candidate, None
             if is_head and not reviewing_now:  # 本地有在途审查时不追平
                 return {"action": "update-branch"}, True, "update"
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
@@ -1174,9 +1207,33 @@ class Sweep:
                                         if result.get("auto_merge_withdrawn"):
                                             withdrawn.add(number)
                                 else:
-                                    write_started = True
-                                    self.github.merge(number, head)
-                                    clean.add(number)
+                                    live_checks = self.github.checks(head, bindings)
+                                    live_desc = self.github.review_description(head)
+                                    expected_desc = latest_pub.get("description")
+                                    if (not all(live_checks.get(name) == "success" for name in MERGE_CHECKS)
+                                            or not isinstance(expected_desc, str) or not expected_desc
+                                            or live_desc != expected_desc):
+                                        lock_stack.close()
+                                        reconcile_mismatch = (
+                                            live_checks.get(REVIEW_CONTEXT) == "success" and live_desc != expected_desc
+                                        )
+                                        result = {
+                                            "action": "needs-reconcile" if reconcile_mismatch else "waiting",
+                                            "checks": {name: live_checks.get(name) for name in MERGE_CHECKS},
+                                            "mergeable_state": live.get("mergeable_state"),
+                                            "queue_head": False,
+                                            "review_ready": not reconcile_mismatch and live_checks.get(REVIEW_CONTEXT) == "success",
+                                        }
+                                        if armed:
+                                            write = "disable"
+                                            write_started = True
+                                            result.update(self._withdraw(number, True))
+                                            if result.get("auto_merge_withdrawn"):
+                                                withdrawn.add(number)
+                                    else:
+                                        write_started = True
+                                        self.github.merge(number, head)
+                                        clean.add(number)
                 elif write == "update":
                     clean.discard(number)
                     with ExitStack() as lock_stack:
@@ -1294,17 +1351,34 @@ class Sweep:
                                     result.update(self._withdraw(number, True))
                                     if result.get("auto_merge_withdrawn"):
                                         withdrawn.add(number)
+                                elif self.lane.pending_update_blocks(number, head):
+                                    lock_stack.close()
+                                    result = {
+                                        "action": "behind-waiting",
+                                        "mergeable_state": live.get("mergeable_state"),
+                                        "queue_head": True,
+                                        "update_pending": True,
+                                        "review_ready": False,
+                                    }
+                                    if armed:
+                                        write = "disable"
+                                        write_started = True
+                                        result.update(self._withdraw(number, True))
+                                        if result.get("auto_merge_withdrawn"):
+                                            withdrawn.add(number)
                                 else:
                                     # 在持锁状态下先写待完成追平标记，再发异步 202 的 update-branch：
-                                    # 成功或写超时都保留标记阻止对旧 head 派审；确定失败（非超时异常）则清除。
+                                    # 仅在明确收到 4xx 客户端拒绝时清标；5xx、断连或超时均按结果未知保留标记，
+                                    # 等待远端 head 变化或 TTL 到期自动解除。
                                     self.lane.record_pending_update(number, head, states[number]["base"])
                                     write_started = True
                                     try:
                                         self.github.update_branch(number, head)
                                     except SourceUnreadable:
                                         raise
-                                    except Exception:
-                                        self.lane.clear_pending_update(number)
+                                    except Exception as error:
+                                        if _is_definite_client_rejection(error):
+                                            self.lane.clear_pending_update(number)
                                         raise
                                     clean.add(number)
                 elif write == "disable":
