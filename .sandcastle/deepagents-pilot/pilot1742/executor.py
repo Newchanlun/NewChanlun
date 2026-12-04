@@ -553,24 +553,57 @@ class TicketExecutor:
             return {"id": latest.get("id"), "context": STATUS_CONTEXT, "sha": head}
         return None
 
+    def _own_delivery_latest(self, head: Sha) -> dict[str, Any] | None:
+        return next(
+            (s for s in self.gateway.statuses(head)
+             if s.get("context") == STATUS_CONTEXT
+             and (s.get("creator") or {}).get("login") == self.gateway.bot
+             and not str(s.get("description") or "").startswith("run=")),
+            None,
+        )
+
     def _publish_status(self, journal: Journal, head: Sha, description: str) -> None:
         effect = f"status-{head}"
         with head_status(self.status_locks, self.gateway.client.identity.repository_id, head) as ownership:
             owner = ownership.owner()
-            latest = latest_status(self.gateway, head)
-            if latest is not None and latest.get("state") != "success":
-                raise Stale(f"status_latest:{latest.get('state')}")
             if owner is not None and owner["run_id"] != self.unit.run_id:
+                owner_bot = owner.get("bot")
+                has_v3_owner = isinstance(owner_bot, str) and bool(owner_bot)
+                formal = latest_status(self.gateway, head, creator=owner_bot) if has_v3_owner else None
+                if formal is not None and formal.get("state") != "success":
+                    raise Stale(f"status_latest:{formal.get('state')}")
+                formal_for_owner = (
+                    formal is not None
+                    and str(formal.get("description") or "").startswith(f"run={owner['run_id']} ")
+                )
+                if formal_for_owner and journal.done(effect):
+                    # 已有更新的 v3 正式审查（由接管本 head 锁的同一 run 与发布者发出）为 success 且本 run 已完成交付：
+                    # 旧上下文 deepagents/review 若仅留有历史审查非 success，不得把已成功的交付误判为 stale。
+                    own_latest = self._own_delivery_latest(head)
+                    if own_latest is None or own_latest.get("state") == "success":
+                        return
+                    raise Stale(f"status_latest:{own_latest.get('state')}")
+                if has_v3_owner:
+                    # 新 v3 owner 已接管 head 锁但远端尚未见该 run 的有效状态（可能 pending 尚未生效、远端仅剩旧 run success）：
+                    # 不得把旧 run 的 success 误认为当前 owner 的通过结果。
+                    raise Stale(f"status_owner:{owner['run_id']}")
+                latest = latest_status(self.gateway, head, context=STATUS_CONTEXT)
+                if latest is not None and latest.get("state") != "success":
+                    raise Stale(f"status_latest:{latest.get('state')}")
                 if latest is not None and journal.done(effect):
                     return
                 raise Stale(f"status_owner:{owner['run_id']}")
+            latest = latest_status(self.gateway, head, context=STATUS_CONTEXT)
+            if latest is not None and latest.get("state") != "success":
+                raise Stale(f"status_latest:{latest.get('state')}")
             if latest is not None and self._own_success(latest, head, description) is None:
                 raise Stale("status_latest:foreign_success")
             if owner is None:
                 ownership.take(self.unit.run_id, {"ticket": self.unit.ticket, "head_sha": head,
                                                   "registered_at_ns": time.time_ns()})
             journal.converge(
-                effect, lambda: self._own_success(latest_status(self.gateway, head), head, description),
+                effect,
+                lambda: self._own_success(latest_status(self.gateway, head, context=STATUS_CONTEXT), head, description),
                 lambda: self.gateway.create_status(head, STATUS_CONTEXT, description),
                 idempotent=False, what={"kind": "status", "sha": head, "context": STATUS_CONTEXT}, crash=self.crash)
 

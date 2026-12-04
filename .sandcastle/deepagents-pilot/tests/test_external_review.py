@@ -42,14 +42,22 @@ class Gateway:
     bot = "newchanlun-deepagents-1742[bot]"
     def __init__(self, env):
         self.client = SimpleNamespace(identity=SimpleNamespace(repository_id=1150335160))
-        self.pr = {"number": 1810, "state": "open", "draft": False, "user": {"login": "business-owner"},
+        self.pr = {"number": 1810, "state": "open", "draft": False, "auto_merge": None,
+                   "user": {"login": "business-owner"},
                    "base": {"repo": {"id": 1150335160}, "ref": "main", "sha": env.base},
                    "head": {"repo": {"id": 1150335160}, "ref": "feature/business", "sha": git(env.source, "rev-parse", "HEAD")}}
+        self.extra_pulls = []
+        self.repo_allow_auto_merge = False
+        self.commit_pulls_has_next = False
         self.rows, self.sent = [], []
         self.fault, self.hide, self.after_write = False, False, None
     def get_pr(self, number):
         assert number == 1810
         return copy.deepcopy(self.pr)
+    def allow_auto_merge(self):
+        return self.repo_allow_auto_merge
+    def commit_pulls(self, sha):
+        return copy.deepcopy([self.pr, *self.extra_pulls]), self.commit_pulls_has_next
     def statuses(self, sha):
         if self.hide:
             return []
@@ -1658,6 +1666,44 @@ def test_interleave_resume_adopts_dispatched_second_reviewer_after_first_failed(
     assert result["verdict"] == "FAILED" and (folder / MODELS[1] / "receipt.json").exists()
 
 
+def test_interleave_resume_adopts_only_dispatched_reviewers_and_skips_undispatched_third(lane):
+    """中断恢复时仅前两位已派发（首位 FAILED、次位有 launch 无回执、第三位从未派发）：
+    恢复逻辑只收养已派发的次位，不得启动未派发的第三位。"""
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    _modes(lane, **{MODELS[0]: "failed"})
+    lane.run_review(target, MODELS[0], folder)
+    _dispatched_without_receipt(folder, MODELS[1], target.run_id)
+    assert not (folder / MODELS[2]).exists()
+    result = lane.review_pr(1810)
+    assert [r["model"] for r in result["reviews"]] == list(MODELS[:2])
+    assert result["verdict"] == "FAILED" and (folder / MODELS[1] / "receipt.json").exists()
+    assert not (folder / MODELS[2]).exists()
+
+
+@pytest.mark.parametrize("auto_merge_value", [{"merge_method": "merge"}, "missing"])
+def test_publish_success_refused_when_pr_has_native_auto_merge_or_unknown_and_resumes_when_cleared(lane, auto_merge_value):
+    """共享的 success 发布入口在 PR 挂载原生 auto-merge 或缺少 auto_merge 字段时必须保留本地 PASS 结论、
+    暂不发布 success（抛出 EffectPending）；关闭原生 auto-merge 后用同一 attempt 重跑即补发，不重跑模型。"""
+    if auto_merge_value == "missing":
+        lane.gateway.pr.pop("auto_merge", None)
+    else:
+        lane.gateway.pr["auto_merge"] = auto_merge_value
+    with pytest.raises(module.EffectPending, match="auto-merge"):
+        lane.review_pr(1810, 1)
+    assert lane.gateway.sent == ["pending"]
+    launches_before = (lane.state_root / "runs" / "launches").read_text()
+    row = lane.status(1810)[-1]
+    assert row["outcome"]["verdict"] == "PASS" and "publication" not in row["outcome"]
+
+    # 关闭原生 auto-merge 后同一 attempt 恢复，只补发 success，不重跑模型。
+    lane.gateway.pr["auto_merge"] = None
+    resumed = lane.review_pr(1810, 1)
+    assert resumed["verdict"] == "PASS" and resumed["publication"]["state"] == "success"
+    assert lane.gateway.sent == ["pending", "success"]
+    assert (lane.state_root / "runs" / "launches").read_text() == launches_before
+
+
 def test_interleave_outcome_with_unfinished_dispatched_reviewer_never_counts_as_settled(lane, env):
     """旧聚合可能在次位仍运行时写出 outcome：这样的 run 不算完结，同补丁新 head 不沿用；次位之后补出 BLOCK 也不沿用。"""
     first = lane.review_pr(1810)
@@ -2234,21 +2280,25 @@ def test_prompt_asks_for_standalone_diff_that_patch_read_accepts():
 
 LEGACY_MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
 LEGACY_POLICY = "external-pr-v1-kimi"
+LEGACY_CONTEXT = "deepagents/review"
 
 
-def _contract(policy, models, base_instructions=None):
+def _contract(policy, models, base_instructions=None, context=None):
     instructions = module.CUSTOM_BASE_INSTRUCTIONS if base_instructions is None else base_instructions
+    ctx = module.CONTEXT if context is None else context
     return "sha256:" + hashlib.sha256(
-        json.dumps([policy, models, module.PROMPT, instructions], sort_keys=True).encode()
+        json.dumps([policy, ctx, models, module.PROMPT, instructions], sort_keys=True).encode()
     ).hexdigest()
 
 
-def _use_contract(monkeypatch, models, policy, base_instructions=None):
+def _use_contract(monkeypatch, models, policy, base_instructions=None, context=None):
+    ctx = module.CONTEXT if context is None else context
     monkeypatch.setattr(module, "MODELS", models)
     monkeypatch.setattr(module, "POLICY", policy)
+    monkeypatch.setattr(module, "CONTEXT", ctx)
     if base_instructions is not None:
         monkeypatch.setattr(module, "CUSTOM_BASE_INSTRUCTIONS", base_instructions)
-    monkeypatch.setattr(module, "REVIEW_CONTRACT", _contract(policy, models, base_instructions))
+    monkeypatch.setattr(module, "REVIEW_CONTRACT", _contract(policy, models, base_instructions, ctx))
 
 
 def test_formal_review_roster_spans_two_families_under_its_own_contract():
@@ -2256,9 +2306,11 @@ def test_formal_review_roster_spans_two_families_under_its_own_contract():
     assert len(set(MODELS)) == len(MODELS) == 3
     assert {model.split("-")[0] for model in MODELS} == {"gpt", "gemini"}
     assert module.POLICY == "external-pr-v3-gpt62-neon" != LEGACY_POLICY
+    assert module.CONTEXT == "deepagents/review/v3" != LEGACY_CONTEXT
     assert set(module.CUSTOM_BASE_INSTRUCTIONS) == {"gemini-4-neon-xhigh"}
-    assert module.REVIEW_CONTRACT == _contract(module.POLICY, MODELS) != _contract(LEGACY_POLICY, LEGACY_MODELS)
+    assert module.REVIEW_CONTRACT == _contract(module.POLICY, MODELS) != _contract(LEGACY_POLICY, LEGACY_MODELS, context=LEGACY_CONTEXT)
     assert module.REVIEW_CONTRACT != _contract(module.POLICY, MODELS, {"gemini-4-neon-xhigh": "changed\n"})
+    assert module.REVIEW_CONTRACT != _contract(module.POLICY, MODELS, context=LEGACY_CONTEXT)
 
 
 def test_custom_base_instructions_bound_in_launch_contract_and_migrate_stale(lane, env, monkeypatch):
@@ -2299,23 +2351,27 @@ def test_migrate_stale_rejects_mismatched_base_instructions(lane):
 
 
 def test_pass_under_legacy_contract_is_not_reused_after_switch(lane, env, monkeypatch):
-    current = (module.MODELS, module.POLICY)
-    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY)
+    current = (module.MODELS, module.POLICY, module.CONTEXT)
+    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY, context=LEGACY_CONTEXT)
+    first_head = lane.gateway.pr["head"]["sha"]
     first = lane.review_pr(1810)
     assert first["verdict"] == "PASS" and [r["model"] for r in first["reviews"]] == list(LEGACY_MODELS)
-    _use_contract(monkeypatch, *current)
+    assert {s["context"] for s in lane.gateway.statuses(first_head)} == {LEGACY_CONTEXT}
+    _use_contract(monkeypatch, current[0], current[1], context=current[2])
     _advance_main(lane, env)
+    second_head = lane.gateway.pr["head"]["sha"]
     result = lane.review_pr(1810)
     assert "reused_from" not in result and [r["model"] for r in result["reviews"]] == list(MODELS)
     assert result["target"]["policy_version"] == "external-pr-v3-gpt62-neon"
+    assert {s["context"] for s in lane.gateway.statuses(second_head)} == {"deepagents/review/v3"}
     assert sorted((lane.state_root / "runs" / "launches").read_text().splitlines()[len(LEGACY_MODELS):]) == sorted(MODELS)
 
 
 def test_same_attempt_under_changed_contract_is_rejected(lane, monkeypatch):
-    current = (module.MODELS, module.POLICY)
-    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY)
+    current = (module.MODELS, module.POLICY, module.CONTEXT)
+    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY, context=LEGACY_CONTEXT)
     lane.target(1810, 1)
-    _use_contract(monkeypatch, *current)
+    _use_contract(monkeypatch, current[0], current[1], context=current[2])
     with pytest.raises(IdentityError, match="旧合同占用"):
         lane.target(1810, 1)
     assert lane.target(1810, 2).policy_version == "external-pr-v3-gpt62-neon"
@@ -2323,14 +2379,14 @@ def test_same_attempt_under_changed_contract_is_rejected(lane, monkeypatch):
 
 @pytest.mark.parametrize("recorded_contract", [True, False])
 def test_legacy_contract_stale_is_not_migrated(lane, monkeypatch, recorded_contract):
-    current = (module.MODELS, module.POLICY)
-    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY)
+    current = (module.MODELS, module.POLICY, module.CONTEXT)
+    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY, context=LEGACY_CONTEXT)
     folder = _legacy_auth_stale(lane)
     if not recorded_contract:  # 旧 controller 登记的 target 未记合同
         target = json.loads((folder / "target.json").read_text())
         target["review_contract"] = ""
         (folder / "target.json").write_text(json.dumps(target))
-    _use_contract(monkeypatch, *current)
+    _use_contract(monkeypatch, current[0], current[1], context=current[2])
     git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed with fallback pair")
     sent = list(lane.gateway.sent)
     with pytest.raises(IdentityError, match="policy"):
@@ -2341,15 +2397,15 @@ def test_legacy_contract_stale_is_not_migrated(lane, monkeypatch, recorded_contr
 
 def test_block_left_by_retired_reviewer_still_vetoes_reuse(lane, env, monkeypatch):
     """换组合后，旧 run 里已退役 reviewer 留下的 BLOCK 证据仍算同补丁 BLOCK。"""
-    current = (module.MODELS, module.POLICY)
-    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY)
+    current = (module.MODELS, module.POLICY, module.CONTEXT)
+    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY, context=LEGACY_CONTEXT)
     _modes(lane, **{LEGACY_MODELS[0]: "BLOCK"})
     legacy = lane.review_pr(1810)
     _clear_modes(lane)
     folder = lane.state_root / "runs" / ReviewTarget(**legacy["target"]).key
     assert (folder / LEGACY_MODELS[0] / "receipt.json").exists()
     (folder / "outcome.json").write_text(json.dumps({**legacy, "verdict": "FAILED", "state": "error", "reviews": []}))
-    _use_contract(monkeypatch, *current)
+    _use_contract(monkeypatch, current[0], current[1], context=current[2])
     assert lane.review_pr(1810, 2)["verdict"] == "PASS"
     _advance_main(lane, env)
     result = lane.review_pr(1810)
@@ -2512,7 +2568,7 @@ def test_registered_at_ns_is_strictly_monotonic_in_pr_lock_order(lane, monkeypat
     a1 = raced["a1"]
     assert a1 is not None and a1["verdict"] == "PASS"
     assert a2.registered_at_ns > a1["target"]["registered_at_ns"]
-    assert max(lane.status(1810), key=lambda r: r["target"]["registered_at_ns"])["target"]["attempt"] == 2
+    assert module.latest_registered(lane.status(1810))["target"]["attempt"] == 2
     assert lane._superseded_on_head(ReviewTarget(**a1["target"])) is True
     assert lane._superseded_on_head(a2) is False
 
@@ -2543,28 +2599,169 @@ def test_migrate_and_recover_reject_launch_model_mismatch_for_directory(lane):
     assert recovered["verdict"] == "STALE" and "recovery_refused" in recovered
     assert "publication" not in recovered
 
-    # 新 controller 走 migrate_stale：同样拒绝迁移，不发布状态。
+    # 新 controller 走 migrate_stale：同样拒绝迁移，不得写出 verified_review_contract。
     git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed for model-mismatch check")
     with pytest.raises(IdentityError, match="模型、提示词或基础指令不同"):
         lane.migrate_stale(1810, 1)
     assert "publication" not in json.loads(outcome_path.read_text())
 
 
-def test_status_description_carries_contract_tag_within_140_chars(lane, env):
-    """正式审查与沿用发布的 success 状态描述都携带当前合同短签 c=<8 hex> 且不超过 140 字符。"""
-    first = lane.review_pr(1810)
-    assert first["verdict"] == "PASS"
-    first_desc = first["publication"]["description"]
-    assert module.status_contract_tag() in first_desc.split()
-    assert module.status_matches_contract(first_desc)
-    assert not module.status_matches_contract(first_desc, "sha256:" + "0" * 64)
-    assert len(first_desc) <= 140
+@pytest.mark.parametrize("reason", ["repo_true", "repo_error", "commit_pulls_error", "has_next_truncated", "peer_armed", "peer_missing"])
+def test_publish_success_refused_on_same_head_peer_pr_or_incomplete_list_and_resumes(lane, reason):
+    """仓库级 allow_auto_merge 未关闭或读取失败、同 head 的另一开放 PR 挂着原生 auto-merge/缺字段，
+    或单页关联 PR 列表读取失败/超过单页上限时，共享的 success 发布入口必须保留本地 PASS 结论、拒绝发送 success，
+    条件恢复后同一 attempt 补发且不重跑模型。"""
+    real_allow = lane.gateway.allow_auto_merge
+    real_commit_pulls = lane.gateway.commit_pulls
+    if reason == "repo_true":
+        lane.gateway.repo_allow_auto_merge = True
+    elif reason == "repo_error":
+        lane.gateway.allow_auto_merge = lambda: (_ for _ in ()).throw(RuntimeError("HTTP 502"))
+    elif reason == "commit_pulls_error":
+        lane.gateway.commit_pulls = lambda sha: (_ for _ in ()).throw(RuntimeError("HTTP 502"))
+    elif reason == "has_next_truncated":
+        lane.gateway.commit_pulls_has_next = True
+    elif reason == "peer_armed":
+        peer = copy.deepcopy(lane.gateway.pr)
+        peer["number"] = 1811
+        peer["auto_merge"] = {"merge_method": "merge"}
+        lane.gateway.extra_pulls.append(peer)
+    elif reason == "peer_missing":
+        peer = copy.deepcopy(lane.gateway.pr)
+        peer["number"] = 1811
+        peer.pop("auto_merge", None)
+        lane.gateway.extra_pulls.append(peer)
 
-    _advance_main(lane, env)
-    reused = lane.review_pr(1810)
-    assert "reused_from" in reused
-    reused_desc = reused["publication"]["description"]
-    assert module.status_contract_tag() in reused_desc.split()
-    assert module.status_matches_contract(reused_desc)
-    assert f"reuse={first['run_id']} p={first['target']['patch_id'][7:19]}" in reused_desc
-    assert len(reused_desc) <= 140
+    with pytest.raises(EffectPending):
+        lane.review_pr(1810, 1)
+    assert lane.gateway.sent == ["pending"]
+    launches_before = (lane.state_root / "runs" / "launches").read_text()
+    row = lane.status(1810)[-1]
+    assert row["outcome"]["verdict"] == "PASS" and "publication" not in row["outcome"]
+
+    # 恢复前置条件后同一 attempt 直接补发 success，不重跑模型。
+    lane.gateway.allow_auto_merge = real_allow
+    lane.gateway.repo_allow_auto_merge = False
+    lane.gateway.commit_pulls = real_commit_pulls
+    lane.gateway.commit_pulls_has_next = False
+    for peer in lane.gateway.extra_pulls:
+        peer["auto_merge"] = None
+    resumed = lane.review_pr(1810, 1)
+    assert resumed["verdict"] == "PASS" and resumed["publication"]["state"] == "success"
+    assert lane.gateway.sent == ["pending", "success"]
+    assert (lane.state_root / "runs" / "launches").read_text() == launches_before
+
+
+@pytest.mark.parametrize("stale_kind", ["absent_from_index", "stale_closed_in_index", "stale_head_in_index"])
+def test_publish_success_pauses_effect_pending_when_commit_pulls_index_conflicts_with_fresh_pr(lane, stale_kind):
+    """精确 PR 接口确认目标仍开放未漂移时，关联索引暂缺或返回过期状态/旧 head 只能判 EffectPending
+    保留本地 PASS 与原 attempt，不能误判为 STALE 导致重跑三审。"""
+    real_commit_pulls = lane.gateway.commit_pulls
+
+    def stale_index(sha):
+        if stale_kind == "absent_from_index":
+            return [], False
+        item = copy.deepcopy(lane.gateway.pr)
+        if stale_kind == "stale_closed_in_index":
+            item["state"] = "closed"
+        else:
+            item["head"]["sha"] = "e" * 40
+        return [item], False
+
+    lane.gateway.commit_pulls = stale_index
+    with pytest.raises(EffectPending, match="关联 PR 索引"):
+        lane.review_pr(1810, 1)
+    assert lane.gateway.sent == ["pending"]
+    launches_before = (lane.state_root / "runs" / "launches").read_text()
+    row = lane.status(1810)[-1]
+    assert row["outcome"]["verdict"] == "PASS" and "publication" not in row["outcome"]
+
+    lane.gateway.commit_pulls = real_commit_pulls
+    resumed = lane.review_pr(1810, 1)
+    assert resumed["verdict"] == "PASS" and resumed["publication"]["state"] == "success"
+    assert lane.gateway.sent == ["pending", "success"]
+    assert (lane.state_root / "runs" / "launches").read_text() == launches_before
+
+
+def test_publish_success_aborts_stale_before_write_when_exact_pr_closed(lane):
+    """发送 success 前若精确 PR 接口确认目标已关闭，必须判 STALE、绝不往旧 SHA 发出 v3 绿灯。"""
+    real_allow = lane.gateway.allow_auto_merge
+
+    def close_before_check():
+        lane.gateway.pr["state"] = "closed"
+        return False
+
+    lane.gateway.allow_auto_merge = close_before_check
+    result = lane.review_pr(1810, 1)
+    assert result["verdict"] == "STALE" and "publication" not in result
+    assert lane.gateway.sent == ["pending"]
+    lane.gateway.allow_auto_merge = real_allow
+
+
+def test_expect_head_validated_inside_target_without_registering_or_launching(lane):
+    """--expect-head 必须在进入在途锁并读取冻结目标时校验；head 已变化时直接抛 HeadMoved，不落 target.json、不派模型。"""
+    with pytest.raises(module.HeadMoved):
+        lane.review_pr(1810, 1, expect_head="e" * 40)
+    assert lane.status(1810) == [] and lane.gateway.sent == []
+
+    head = lane.gateway.pr["head"]["sha"]
+    result = lane.review_pr(1810, 1, expect_head=head)
+    assert result["verdict"] == "PASS" and result["target"]["head_sha"] == head
+
+
+def test_pending_update_blocks_review_on_old_head_and_clears_when_head_changes(lane, env):
+    """记录待完成追平标记后，旧 head 上的手动 review_pr 必须抛 EffectPending 不登记；head 变化后自动清理放行。"""
+    old_head = lane.gateway.pr["head"]["sha"]
+    lane.record_pending_update(1810, old_head, lane.gateway.pr["base"]["sha"])
+    with pytest.raises(EffectPending, match="update-branch"):
+        lane.review_pr(1810, 1)
+    assert lane.status(1810) == [] and lane.gateway.sent == []
+
+    # 模拟 GitHub 异步完成追平、产生新 head 后自动放行。
+    (env.source / "after-update.txt").write_text("updated")
+    git(env.source, "add", ".")
+    git(env.source, "commit", "-qm", "after-update")
+    lane.gateway.pr["head"]["sha"] = git(env.source, "rev-parse", "HEAD")
+    res = lane.review_pr(1810, 1)
+    assert res["verdict"] == "PASS" and lane.pending_update_blocks(1810, old_head) is False
+
+
+def test_publish_success_readback_adopts_applied_status_even_if_auto_merge_re_armed(lane):
+    """若上次发布 success 已送达 GitHub 但本地 journal 停在 pending（中断后未落 done），恢复时应先走只读 probe
+    认领远端已生效的 success，不受事后挂上的 PR auto_merge 阻断，且不重发写请求。"""
+    def fail_after_success():
+        if lane.gateway.sent[-1] == "success":
+            lane.gateway.hide = True  # 写后断连且读回未见效，使 status-success journal 停在 pending
+            raise OutcomeUnknown("写后断连")
+
+    lane.gateway.after_write = fail_after_success
+    with pytest.raises(EffectPending):
+        lane.review_pr(1810, 1)
+    assert lane.gateway.sent == ["pending", "success"]
+    row = lane.status(1810)[-1]
+    assert "publication" not in row["outcome"]
+
+    # 远端 success 已真实落地；即使此时 PR 挂上原生 auto-merge，恢复只做只读认领，不发新写请求。
+    lane.gateway.after_write = None
+    lane.gateway.hide = False
+    lane.gateway.pr["auto_merge"] = {"merge_method": "merge"}
+    recovered = lane.review_pr(1810, 1)
+    assert recovered["verdict"] == "PASS" and recovered["publication"]["state"] == "success"
+    assert lane.gateway.sent == ["pending", "success"]
+
+
+def test_in_flight_intent_shared_and_exclusive_flocks_are_mutually_exclusive(lane):
+    """单 PR 在途意图锁的共享锁支持并发 attempt 重叠，并与合入阶段持有的排他锁严格互斥。"""
+    assert lane.has_in_flight_review(1810) is False and lane.in_flight_reviews() == set()
+    with lane._in_flight_intent(1810):
+        assert lane.has_in_flight_review(1810) is True and lane.in_flight_reviews() == {1810}
+        with pytest.raises(BlockingIOError):
+            with lane.in_flight_exclusive_lock(1810, blocking=False):
+                pass
+        with lane._in_flight_intent(1810):
+            assert lane.has_in_flight_review(1810) is True
+        assert lane.has_in_flight_review(1810) is True
+    assert lane.has_in_flight_review(1810) is False and lane.in_flight_reviews() == set()
+    with lane.in_flight_exclusive_lock(1810, blocking=False):
+        assert lane.has_in_flight_review(1810) is True
+    assert lane.has_in_flight_review(1810) is False

@@ -235,6 +235,38 @@ class RepoGateway:
     def get_pr(self, number: int) -> dict[str, Any]:
         return self.client.api("GET", self._p(f"/pulls/{number}")).data
 
+    def allow_auto_merge(self) -> bool:
+        """通过 GraphQL 只读查询核验仓库级 autoMergeAllowed：GitHub REST GET /repos/{owner}/{repo}
+        对最小权限审查 App 不返回 allow_auto_merge，而 GraphQL repository.autoMergeAllowed 对同一
+        installation token 明确可读。只认严格为 False 且仓库身份匹配的读回，其余一律按允许处理（失败关闭）。"""
+        owner, name = self.repo.split("/", 1)
+        query = (
+            "query($owner: String!, $name: String!) { "
+            "repository(owner: $owner, name: $name) { databaseId nameWithOwner autoMergeAllowed } }"
+        )
+        payload = self.client._request(
+            "POST",
+            "/graphql",
+            self.client._ensure_token(),
+            json={"query": query, "variables": {"owner": owner, "name": name}},
+        )
+        if payload.get("errors"):
+            raise IdentityError("GraphQL 读取仓库 autoMergeAllowed 返回错误")
+        repo = (payload.get("data") or {}).get("repository")
+        if (not isinstance(repo, dict)
+                or repo.get("databaseId") != self.client.identity.repository_id
+                or repo.get("nameWithOwner") != self.repo):
+            raise IdentityError("GraphQL 仓库身份读回不符")
+        return repo.get("autoMergeAllowed") is not False
+
+    def commit_pulls(self, sha: str) -> tuple[list[dict[str, Any]], bool]:
+        """单页读取与指定 commit SHA 关联的 PR 列表，返回 (items, has_next)。
+        不跨页翻页：避免并发开关 PR 导致跨页漏项；若 has_next 为真由调用方按证据不完整失败关闭。"""
+        result = self.client.api("GET", self._p(f"/commits/{sha}/pulls"), params={"per_page": 100})
+        if not isinstance(result.data, list):
+            raise IdentityError("关联 PR 列表格式无效")
+        return result.data, result.has_next
+
     def statuses(self, sha: str) -> list[dict[str, Any]]:
         return self.client.paginate(self._p(f"/commits/{sha}/statuses"))
 
