@@ -645,7 +645,7 @@ def _scan_fault_chunk(scan_state, chunk):
 
 
 def _drain_stream_bounded(stream, chunks, kept_bytes, scan_state=None, max_keep=65536, max_read=262144, until_eof=False, io_errors_out=None, proto_scanner=None, truncated_out=None, stream_tag="stderr"):
-    """非阻塞排空子进程管道：保留不超过 max_keep 字节文本，同时对全部已读字节流式扫描跨块故障标记、PRECHECK 协议与超限截断；读取故障单独记录至 io_errors_out，永不因 ValueError/OSError 中断进程回收，亦不与正常 EOF 混同。"""
+    """非阻塞排空子进程管道：保留不超过 max_keep 字节文本，同时对全部已读字节流式扫描跨块故障标记、PRECHECK 协议与超限截断；until_eof=True 时必须读到真实 EOF，未达 EOF 或读取故障均单独记录至 io_errors_out，永不因 ValueError/OSError 中断进程回收，亦不与正常 EOF 混同。"""
     if stream is None:
         return kept_bytes
     if getattr(stream, "closed", False):
@@ -663,23 +663,40 @@ def _drain_stream_bounded(stream, chunks, kept_bytes, scan_state=None, max_keep=
             io_errors_out.append(f"cleanup {stream_tag} fileno failed: {exc}")
         return kept_bytes
     fl = None
+    sel = None
     total_read = 0
+    got_eof = False
+    had_io_err = False
     end_t = time.monotonic() + 0.5
     try:
         fl = fcntl.fcntl(fd, fcntl.F_GETFL)
         fcntl.fcntl(fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+        if until_eof:
+            sel = selectors.DefaultSelector()
+            sel.register(fd, selectors.EVENT_READ)
         while (until_eof or total_read < max_read) and time.monotonic() < end_t:
             try:
                 chunk = os.read(fd, 8192)
             except BlockingIOError:
-                break
+                if not until_eof:
+                    break
+                rem = end_t - time.monotonic()
+                if rem <= 0:
+                    break
+                try:
+                    sel.select(min(rem, 0.05))
+                except InterruptedError:
+                    pass
+                continue
             except InterruptedError:
                 continue
             except OSError as exc:
+                had_io_err = True
                 if io_errors_out is not None:
                     io_errors_out.append(f"cleanup {stream_tag} read failed: {exc}")
                 break
             if not chunk:
+                got_eof = True
                 break
             total_read += len(chunk)
             if scan_state is not None:
@@ -695,14 +712,22 @@ def _drain_stream_bounded(stream, chunks, kept_bytes, scan_state=None, max_keep=
             elif truncated_out is not None:
                 truncated_out[0] = True
     except (OSError, ValueError) as exc:
+        had_io_err = True
         if io_errors_out is not None:
             io_errors_out.append(f"cleanup {stream_tag} fcntl failed: {exc}")
     finally:
+        if sel is not None:
+            try:
+                sel.close()
+            except (OSError, ValueError):
+                pass
         if fl is not None:
             try:
                 fcntl.fcntl(fd, fcntl.F_SETFL, fl)
             except (OSError, ValueError):
                 pass
+    if until_eof and not got_eof and not had_io_err and io_errors_out is not None:
+        io_errors_out.append(f"cleanup {stream_tag} drain did not reach EOF before deadline")
     return kept_bytes
 
 
@@ -947,6 +972,29 @@ class _StderrProtocolScanner:
         return (self.total_bytes, self.fault_lines, self.fault_code, self.invalid_precheck)
 
 
+def _is_valid_stdout_protocol(out_b, *, allow_green=False, allow_red=True):
+    """核验 stdout 已捕获字节是否只含当前状态下允许的完整 PRECHECK 协议记录；任何 PRECHECK FAULT、畸形/未换行/超长、非协议文本或非法混出均返回 False。"""
+    if not out_b:
+        return True
+    if not out_b.endswith(b"\n"):
+        return False
+    green_lines = 0
+    red_lines = 0
+    for raw in out_b.splitlines(keepends=True):
+        if not raw.endswith(b"\n") or len(raw) > MAX_RECORD_BYTES:
+            return False
+        body = raw[:-1]
+        if allow_green and GREEN_LINE.fullmatch(body):
+            green_lines += 1
+        elif allow_red and RED_LINE.fullmatch(body):
+            red_lines += 1
+        else:
+            return False
+    if green_lines > 1 or (green_lines > 0 and red_lines > 0):
+        return False
+    return True
+
+
 class _BoundedTimeout(Exception):
     """限量流式采集超时：即使 stdout/stderr 已先关闭再在 wait() 超时，仍完整保留已读输出、流式故障扫描状态、全量 stderr 协议扫描器、stdout 上限进度与采集 I/O 故障标记。"""
 
@@ -1146,14 +1194,17 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
                 p.returncode, sorted(sent_sigs))) + err_b
             return _RunResult(125, out_b, detail, timed_out=False, err_proto=err_proto_summary,
                               capture_fault="process exited abnormally during timeout cleanup")
-        if err_scan[1] or out_trunc_state[0] or exc.io_fault or cleanup_io_errors or cleanup_out_io_errors or proto_bad or proto_fault_seen or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
-            # 超时前或清理宽限期内子进程已输出未捕获 Traceback、SELFTEST_FAULT、任何 PRECHECK FAULT、畸形 PRECHECK 记录或采集 I/O 故障，归为 FAULT，绝不记为普通 TIMEOUT。
+        out_proto_bad = not _is_valid_stdout_protocol(out_b, allow_green=False)
+        if err_scan[1] or out_trunc_state[0] or out_proto_bad or exc.io_fault or cleanup_io_errors or cleanup_out_io_errors or proto_bad or proto_fault_seen or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+            # 超时前或清理宽限期内子进程已输出未捕获 Traceback、SELFTEST_FAULT、任何 PRECHECK FAULT、畸形/错位 stdout 或 stderr 协议记录、未达 EOF 排空或采集 I/O 故障，归为 FAULT，绝不记为普通 TIMEOUT。
             detail = b"process emitted fault diagnostic during timeout cleanup\n" + err_b
             if b"Traceback (most recent call last):" not in detail and b"SELFTEST_FAULT:" not in detail:
                 if proto_bad:
                     detail = detail + b"\nSELFTEST_FAULT: malformed PRECHECK record on stderr before timeout\n"
                 elif proto_fault_seen:
                     detail = detail + b"\nSELFTEST_FAULT: PRECHECK FAULT emitted on stderr before timeout\n"
+                elif out_proto_bad:
+                    detail = detail + b"\nSELFTEST_FAULT: malformed or misplaced PRECHECK record on stdout before timeout\n"
                 else:
                     detail = detail + b"\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\n"
             return _RunResult(125, out_b, detail, timed_out=False, err_proto=err_proto_summary,
@@ -1284,6 +1335,22 @@ def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=Fals
     return False
 
 
+def _is_valid_timeout_cli_output(got):
+    """核验超时结果的已捕获 stdout/stderr：绝不允许把已写出 PRECHECK FAULT、终端 GREEN 或畸形/错位记录的挂起归为 TIMEOUT。"""
+    _, out_b, err_b = got
+    if not _is_valid_stdout_protocol(out_b, allow_green=False):
+        return False
+    err_proto = getattr(got, "err_proto", None)
+    if err_proto is not None:
+        _, p_fault_lines, _, p_invalid = err_proto
+    else:
+        sc = _StderrProtocolScanner()
+        sc.feed(err_b)
+        sc.finish()
+        _, p_fault_lines, _, p_invalid = sc.summary()
+    return not p_invalid and p_fault_lines == 0
+
+
 def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_empty_fault=False, allow_rcs=(), allow_unescaped_red_nl=False):
     if got is not None and (getattr(got, "capture_fault", None) or b"Traceback (most recent call last):" in got[2] or b"SELFTEST_FAULT:" in got[2]):
         detail = b"CLI_FAULT(uncaught Python Traceback, rc=%d): %s" % (got[0], got[2][:512])
@@ -1297,6 +1364,10 @@ def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_e
         return
     rc = got[0]
     if getattr(got, "timed_out", False):
+        if not _is_valid_timeout_cli_output(got):
+            detail = b"CLI_FAULT(invalid or misplaced PRECHECK protocol before timeout, rc=%d): %s" % (rc, (got[2] or got[1])[:512])
+            results.append((name, False, (125, got[1], detail), "FAULT"))
+            return
         results.append((name, False, got, "TIMEOUT"))
         return
     if rc < 0 or rc == 125:
@@ -1336,11 +1407,15 @@ def _combine_r47_results(name, got_closed, got_r47_c, r47_status, r47_green):
 
 def _record_assert_script_result(results, name, got):
     rc, out_b, err_b = got
-    if b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+    if getattr(got, "capture_fault", None) or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
         detail = b"SCRIPT_FAULT(crashed or faulted, rc=%d): %s" % (rc, (err_b or out_b)[:512])
         results.append((name, False, (125, out_b, detail), "FAULT"))
         return
     if getattr(got, "timed_out", False):
+        if out_b:
+            detail = b"SCRIPT_FAULT(unexpected stdout before timeout, rc=%d): %s" % (rc, out_b[:512])
+            results.append((name, False, (125, out_b, detail), "FAULT"))
+            return
         results.append((name, False, got, "TIMEOUT"))
         return
     if rc == 0 and out_b == b"SELFTEST_PASS\n":
@@ -1356,11 +1431,12 @@ def _record_assert_script_result(results, name, got):
 def _eval_combined_probe_runner(got_case, cleanup_confirmed, cleanup_failed_detail):
     """归整外层组合探针运行器终态：先拦截 stderr 故障诊断与超时，再核对退出码 0 与 CLEANUP_DONE。"""
     err_b = got_case[2] or b""
-    if (b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b
+    if (getattr(got_case, "capture_fault", None)
+            or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b
             or getattr(got_case, "timed_out", False)
             or got_case[0] != 0 or not cleanup_confirmed or cleanup_failed_detail is not None):
-        if b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
-            detail = err_b
+        if getattr(got_case, "capture_fault", None) or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+            detail = err_b or str(getattr(got_case, "capture_fault", "")).encode("utf-8", "replace")
         elif cleanup_failed_detail is not None:
             detail = cleanup_failed_detail.encode("utf-8")
         else:
@@ -2502,6 +2578,7 @@ _st_shared_spec = _pimportlib_util.spec_from_file_location("_selftest_shared", s
 _st_shared_mod = _pimportlib_util.module_from_spec(_st_shared_spec)
 _st_shared_spec.loader.exec_module(_st_shared_mod)
 _InnerStderrProtocolScanner = _st_shared_mod._StderrProtocolScanner
+_InnerStdoutProtocolValid = _st_shared_mod._is_valid_stdout_protocol
 class _ProbeTimeout(Exception):
     pass
 class _ProbeFault(Exception):
@@ -2703,10 +2780,12 @@ def _communicate_inner(proc, timeout, label, timeout_msg):
             reap_err = re_exc
         late_io_errors = []
         inner_out_trunc = [exc.out_truncated]
-        late_err = _read_nonblock_stream(proc.stderr, seed=err_b, scan_state=err_scan, io_errors_out=late_io_errors, proto_scanner=err_proto, stream_tag="stderr")
+        late_err = _read_nonblock_stream(proc.stderr, seed=err_b, scan_state=err_scan, io_errors_out=late_io_errors, proto_scanner=err_proto, stream_tag="stderr", require_eof=True)
         if late_err:
             err_b = err_b + late_err
-        _read_nonblock_stream(proc.stdout, max_keep=exc.max_out, kept_init=exc.out_kept, scan_fault=False, io_errors_out=late_io_errors, truncated_out=inner_out_trunc, stream_tag="stdout")
+        late_out = _read_nonblock_stream(proc.stdout, max_keep=exc.max_out, kept_init=exc.out_kept, scan_fault=False, io_errors_out=late_io_errors, truncated_out=inner_out_trunc, stream_tag="stdout", require_eof=True)
+        if late_out:
+            out_b = out_b + late_out
         proto_fault = False
         proto_summary = None
         if err_proto is not None:
@@ -2714,6 +2793,7 @@ def _communicate_inner(proc, timeout, label, timeout_msg):
             proto_summary = err_proto.summary()
             _, p_fault_lines, _, p_invalid = proto_summary
             proto_fault = bool(p_invalid or p_fault_lines > 0)
+        out_proto_bad = not _InnerStdoutProtocolValid(out_b, allow_green=False)
         if pre_exited:
             raise _ProbeFault(f"{label} inner process exited before pipe timeout rc={proc.returncode} stderr={err_b[:256]!r}")
         if not kill_sent:
@@ -2722,10 +2802,10 @@ def _communicate_inner(proc, timeout, label, timeout_msg):
             raise _ProbeFault(f"{label} inner process reap failed after timeout kill err={reap_err!r} rc={proc.returncode} stderr={err_b[:256]!r}")
         if proc.returncode != -signal.SIGKILL:
             raise _ProbeFault(f"{label} inner process exited abnormally before/during timeout kill rc={proc.returncode} stderr={err_b[:256]!r}")
-        if err_scan[1] or inner_out_trunc[0] or exc.io_fault or late_io_errors or proto_fault or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
-            raise _ProbeFault(f"{label} inner process faulted before/during timeout proto={proto_summary!r} out_trunc={inner_out_trunc[0]} stderr={err_b[:256]!r}")
+        if err_scan[1] or inner_out_trunc[0] or out_proto_bad or exc.io_fault or late_io_errors or proto_fault or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+            raise _ProbeFault(f"{label} inner process faulted before/during timeout proto={proto_summary!r} out_trunc={inner_out_trunc[0]} out_bad={out_proto_bad} io_err={late_io_errors!r} stderr={err_b[:256]!r}")
         raise _ProbeTimeout(timeout_msg)
-def _read_nonblock_stream(stream, max_keep=65536, *, seed=b"", scan_fault=True, scan_state=None, io_errors_out=None, proto_scanner=None, kept_init=0, truncated_out=None, stream_tag="stderr"):
+def _read_nonblock_stream(stream, max_keep=65536, *, seed=b"", scan_fault=True, scan_state=None, io_errors_out=None, proto_scanner=None, kept_init=0, truncated_out=None, stream_tag="stderr", require_eof=False):
     if stream is None:
         return b""
     local_io_errors = []
@@ -2749,21 +2829,38 @@ def _read_nonblock_stream(stream, max_keep=65536, *, seed=b"", scan_fault=True, 
         tail = seed[-_INNER_FAULT_OVERLAP:] if (scan_fault and _INNER_FAULT_OVERLAP) else b""
         st = [tail, bool(scan_fault and any(mk in seed for mk in _INNER_FAULT_MARKERS))]
     fl = None
+    sel = None
+    got_eof = False
+    had_io_err = False
     end_t = time.monotonic() + 0.5
     try:
         fl = fcntl.fcntl(fd, fcntl.F_GETFL)
         fcntl.fcntl(fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+        if require_eof:
+            sel = _pselectors.DefaultSelector()
+            sel.register(fd, _pselectors.EVENT_READ)
         while time.monotonic() < end_t:
             try:
                 chunk = os.read(fd, 8192)
             except BlockingIOError:
-                break
+                if not require_eof:
+                    break
+                rem = end_t - time.monotonic()
+                if rem <= 0:
+                    break
+                try:
+                    sel.select(min(rem, 0.05))
+                except InterruptedError:
+                    pass
+                continue
             except InterruptedError:
                 continue
             except OSError as exc:
+                had_io_err = True
                 local_io_errors.append(f"cleanup {stream_tag} read failed: {exc}")
                 break
             if not chunk:
+                got_eof = True
                 break
             if scan_fault:
                 _scan_inner_fault_chunk(st, chunk)
@@ -2778,13 +2875,21 @@ def _read_nonblock_stream(stream, max_keep=65536, *, seed=b"", scan_fault=True, 
             elif truncated_out is not None:
                 truncated_out[0] = True
     except (OSError, ValueError) as exc:
+        had_io_err = True
         local_io_errors.append(f"cleanup {stream_tag} fcntl failed: {exc}")
     finally:
+        if sel is not None:
+            try:
+                sel.close()
+            except (OSError, ValueError):
+                pass
         if fl is not None:
             try:
                 fcntl.fcntl(fd, fcntl.F_SETFL, fl)
             except (OSError, ValueError):
                 pass
+    if require_eof and not got_eof and not had_io_err and not local_io_errors:
+        local_io_errors.append(f"cleanup {stream_tag} drain did not reach EOF before deadline")
     out = b"".join(chunks)
     if scan_fault and st[1] and not any(mk in out for mk in _INNER_FAULT_MARKERS) and not any(mk in seed for mk in _INNER_FAULT_MARKERS):
         out = out + b"\\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\\n"
@@ -2849,7 +2954,7 @@ def _verify_assert_res(rc, label, res_path, tok, err_bytes=b""):
         msg = txt[len(tok) + 6:] if txt.startswith(f"{tok}:FAIL:") else "(empty assertion message)"
         raise AssertionError(f"{label} failed: {msg}")
     raise _ProbeFault(f"{label} exited without valid assertion marker rc={rc} res={txt!r} stderr={err_bytes[:256]!r}")
-def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=None, require_armed=False, require_enter=False, err_bytes=b"", allowed_sigs=(), allow_direct_exit_rcs=(), allow_atexit_cancel_tb=False, expected_fault_code=None, allow_empty_fault=False):
+def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=None, require_armed=False, require_enter=False, err_bytes=b"", out_bytes=None, allowed_sigs=(), allow_direct_exit_rcs=(), allow_atexit_cancel_tb=False, expected_fault_code=None, allow_empty_fault=False):
     _check_inner_rc(rc, label, expected_sig=expected_sig, allowed_sigs=allowed_sigs, allowed_rcs=(0, 1, 2))
     if b"SELFTEST_FAULT:" in err_bytes or (
         b"Traceback (most recent call last):" in err_bytes
@@ -2862,7 +2967,7 @@ def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=
         _sc_r.feed(err_bytes)
         _sc_r.finish()
         err_proto = _sc_r.summary()
-    _, p_fault_lines, p_fault_code, p_invalid = err_proto
+    p_err_total, p_fault_lines, p_fault_code, p_invalid = err_proto
     if p_invalid:
         raise _ProbeFault(f"{label} inner runner emitted malformed PRECHECK record on stderr proto={err_proto!r} stderr={err_bytes[:256]!r}")
     if p_fault_lines > 1:
@@ -2875,30 +2980,35 @@ def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=
         raise _ProbeFault(f"{label} exited (rc={rc}) before entering main lines={lines!r} stderr={err_bytes[:256]!r}")
     if require_armed and f"{tok}:ARMED" not in lines:
         raise _ProbeFault(f"{label} exited (rc={rc}) before trigger armed lines={lines!r} stderr={err_bytes[:256]!r}")
+    if rc < 0:
+        if p_fault_lines > 0:
+            raise _ProbeFault(f"{label} emitted contradictory PRECHECK FAULT (count={p_fault_lines}, code={p_fault_code}) on signal {rc} proto={err_proto!r}")
+        if out_bytes is not None and not _InnerStdoutProtocolValid(out_bytes, allow_green=True, allow_red=True):
+            raise _ProbeFault(f"{label} emitted malformed or misplaced stdout record on signal {rc} stdout={out_bytes[:256]!r}")
+    else:
+        if f"{tok}:MAIN_RC:{rc}" not in lines:
+            if not (rc in set(allow_direct_exit_rcs) and f"{tok}:ENTER" in lines):
+                raise _ProbeFault(f"{label} exited without valid main() marker rc={rc} lines={lines!r} stderr={err_bytes[:256]!r}")
+        if rc == 2:
+            if p_fault_lines != 1 and not (allow_empty_fault and p_fault_lines == 0 and p_err_total == 0):
+                raise _ProbeFault(f"{label} invalid rc=2 protocol: expected 1 PRECHECK FAULT, got {p_fault_lines} (proto={err_proto!r}) stderr={err_bytes[:256]!r}")
+            if out_bytes is not None and not _InnerStdoutProtocolValid(out_bytes, allow_green=False, allow_red=True):
+                raise _ProbeFault(f"{label} invalid rc=2 stdout protocol stdout={out_bytes[:256]!r}")
+        else:
+            if p_fault_lines > 0:
+                raise _ProbeFault(f"{label} emitted unexpected PRECHECK FAULT on rc={rc} proto={err_proto!r}")
+            if out_bytes is not None and not _InnerStdoutProtocolValid(out_bytes, allow_green=(rc == 0), allow_red=(rc == 1)):
+                raise _ProbeFault(f"{label} invalid rc={rc} stdout protocol stdout={out_bytes[:256]!r}")
     if expected_sig is not None:
         if rc == -expected_sig:
-            if p_fault_lines > 0:
-                raise AssertionError(f"{label} emitted contradictory PRECHECK FAULT (count={p_fault_lines}, code={p_fault_code}) on signal {-expected_sig}")
             return
         if rc < 0 and (-rc) in set(allowed_sigs):
             raise AssertionError(f"{label} expected signal {-expected_sig}, terminated by signal {rc}")
-        if f"{tok}:MAIN_RC:{rc}" in lines:
-            raise AssertionError(f"{label} expected signal {-expected_sig}, main() returned {rc}")
-        raise _ProbeFault(f"{label} exited without valid main() marker rc={rc} lines={lines!r} stderr={err_bytes[:256]!r}")
-    if f"{tok}:MAIN_RC:{rc}" not in lines:
-        if rc in set(allow_direct_exit_rcs) and f"{tok}:ENTER" in lines:
-            pass
-        else:
-            raise _ProbeFault(f"{label} exited without valid main() marker rc={rc} lines={lines!r} stderr={err_bytes[:256]!r}")
+        raise AssertionError(f"{label} expected signal {-expected_sig}, main() returned {rc}")
     if expected_rc is not None:
         assert rc == expected_rc, f"{label} expected rc={expected_rc}, got {rc}"
-    if rc == 2:
-        if not allow_empty_fault and p_fault_lines != 1:
-            raise AssertionError(f"{label} expected exactly 1 PRECHECK FAULT on rc=2, got {p_fault_lines} (proto={err_proto!r})")
-        if expected_fault_code is not None and p_fault_lines == 1 and p_fault_code != expected_fault_code:
-            raise AssertionError(f"{label} expected PRECHECK FAULT {expected_fault_code}, got {p_fault_code} (proto={err_proto!r})")
-    elif p_fault_lines > 0:
-        raise _ProbeFault(f"{label} emitted unexpected PRECHECK FAULT on rc={rc} proto={err_proto!r}")
+    if rc == 2 and expected_fault_code is not None and p_fault_lines == 1 and p_fault_code != expected_fault_code:
+        raise AssertionError(f"{label} expected PRECHECK FAULT {expected_fault_code}, got {p_fault_code} (proto={err_proto!r})")
 def _block_cancel():
     sigs = g["CANCEL_SIGNALS"] if "g" in globals() else ()
     if sigs and hasattr(signal, "pthread_sigmask"):
@@ -3024,35 +3134,57 @@ def _write_all_fd(fd, data):
         if n <= 0:
             break
         off += n
-def _drain_nonblock_pipe(fd, chunks, kept_bytes, max_keep=65536, max_read=262144, deadline=None, io_errors=None, truncated_out=None):
+def _drain_nonblock_pipe(fd, chunks, kept_bytes, max_keep=65536, max_read=262144, deadline=None, io_errors=None, truncated_out=None, until_eof=False):
     eof = False
     read_total = 0
-    while read_total < max_read:
-        if deadline is not None and time.monotonic() >= deadline:
-            break
-        try:
-            blk = os.read(fd, min(65536, max_read - read_total))
-        except BlockingIOError:
-            break
-        except InterruptedError:
-            continue
-        except OSError as exc:
-            if io_errors is not None:
-                io_errors.append(f"result pipe read failed: {exc}")
-            eof = True
-            break
-        if not blk:
-            eof = True
-            break
-        read_total += len(blk)
-        if kept_bytes < max_keep:
-            take = blk[:max_keep - kept_bytes]
-            chunks.append(take)
-            kept_bytes += len(take)
-            if len(take) < len(blk) and truncated_out is not None:
+    sel = None
+    try:
+        if until_eof:
+            sel = _pselectors.DefaultSelector()
+            sel.register(fd, _pselectors.EVENT_READ)
+        while until_eof or read_total < max_read:
+            if deadline is not None and time.monotonic() >= deadline:
+                break
+            try:
+                blk = os.read(fd, 65536 if until_eof else min(65536, max_read - read_total))
+            except BlockingIOError:
+                if not until_eof:
+                    break
+                if deadline is None:
+                    break
+                rem = deadline - time.monotonic()
+                if rem <= 0:
+                    break
+                try:
+                    sel.select(min(rem, 0.05))
+                except InterruptedError:
+                    pass
+                continue
+            except InterruptedError:
+                continue
+            except OSError as exc:
+                if io_errors is not None:
+                    io_errors.append(f"result pipe read failed: {exc}")
+                eof = True
+                break
+            if not blk:
+                eof = True
+                break
+            read_total += len(blk)
+            if kept_bytes < max_keep:
+                take = blk[:max_keep - kept_bytes]
+                chunks.append(take)
+                kept_bytes += len(take)
+                if len(take) < len(blk) and truncated_out is not None:
+                    truncated_out[0] = True
+            elif truncated_out is not None:
                 truncated_out[0] = True
-        elif truncated_out is not None:
-            truncated_out[0] = True
+    finally:
+        if sel is not None:
+            try:
+                sel.close()
+            except (OSError, ValueError):
+                pass
     return kept_bytes, eof
 def _kill_and_reap_child(child_pid, wait_sec=2.0):
     state = _probe_owned_child(child_pid)
@@ -3219,7 +3351,7 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
             if child is not None and child != 0:
                 drained = _drain_descendants()
             if not pipe_eof:
-                kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept, deadline=time.monotonic() + 0.2, io_errors=pipe_io_errors, truncated_out=pipe_truncated)
+                kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept, deadline=time.monotonic() + 0.5, io_errors=pipe_io_errors, truncated_out=pipe_truncated, until_eof=True)
             try:
                 os.close(r_fd)
             except OSError:
@@ -3234,6 +3366,9 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
         return
     if pipe_truncated[0]:
         _probe_emit("FAULT", pid, "sub-probe result pipe output exceeded 64 KiB cap", log_path=log_path)
+        return
+    if not pipe_eof:
+        _probe_emit("FAULT", pid, "sub-probe result pipe drain did not reach EOF", log_path=log_path)
         return
     raw_bytes = b"".join(chunks)
     raw = raw_bytes.strip()
@@ -4103,6 +4238,40 @@ def _probe_fn_00e_probe_supervisor():
                 raise AssertionError("_verify_runner_res accepted armed MAIN_RC:0 when SIGTERM expected")
             except AssertionError as _ae_ar:
                 assert "main() returned 0" in str(_ae_ar), f"unexpected AssertionError on armed MAIN_RC:0: {_ae_ar}"
+            # Protocol validity for actual rc must be checked BEFORE expected_rc/expected_sig comparison:
+            # - actual rc=1 + PRECHECK FAULT on stderr (even when expected_rc=2) -> _ProbeFault (never AssertionError/KILLED);
+            # - actual rc=2 + MAIN_RC:2 + missing PRECHECK FAULT (writable stderr, allow_empty_fault=False) -> _ProbeFault (never AssertionError/KILLED);
+            # - actual rc=2 + misplaced PRECHECK FAULT on stdout -> _ProbeFault;
+            # - actual rc=2 + valid PRECHECK FAULT with wrong code -> AssertionError.
+            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:1\\n")
+            try:
+                _verify_runner_res(1, "t_verify_runner_rc1_with_fault", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x wrong\\n")
+                raise AssertionError("_verify_runner_res accepted rc=1 with stderr PRECHECK FAULT instead of raising _ProbeFault")
+            except _ProbeFault:
+                pass
+            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2\\n")
+            try:
+                _verify_runner_res(2, "t_verify_runner_rc2_missing_fault", rp_tb, tk_tb, expected_rc=2, err_bytes=b"")
+                raise AssertionError("_verify_runner_res accepted rc=2 with empty writable stderr instead of raising _ProbeFault")
+            except _ProbeFault:
+                pass
+            try:
+                _verify_runner_res(2, "t_verify_runner_sig_rc2_missing_fault", rp_tb, tk_tb, expected_sig=signal.SIGTERM, err_bytes=b"")
+                raise AssertionError("_verify_runner_res accepted rc=2 missing PRECHECK FAULT under expected_sig instead of raising _ProbeFault")
+            except _ProbeFault:
+                pass
+            try:
+                _verify_runner_res(2, "t_verify_runner_rc2_misplaced_out", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x ok\\n", out_bytes=b"PRECHECK FAULT GIT x wrong\\n")
+                raise AssertionError("_verify_runner_res accepted misplaced PRECHECK FAULT on stdout instead of raising _ProbeFault")
+            except _ProbeFault:
+                pass
+            try:
+                _verify_runner_res(2, "t_verify_runner_rc2_wrong_code", rp_tb, tk_tb, expected_rc=2, expected_fault_code="GIT", err_bytes=b"PRECHECK FAULT OUTPUT x wrong_code\\n", out_bytes=b"")
+                raise AssertionError("_verify_runner_res accepted wrong fault code OUTPUT when GIT expected")
+            except AssertionError as _ae_wc:
+                assert "expected PRECHECK FAULT GIT" in str(_ae_wc), f"unexpected AssertionError on wrong fault code: {_ae_wc}"
         finally:
             _unlink_quiet(rp_tb)
         cpr_tb = st_mod_tb["_eval_combined_probe_runner"]((0, b"", b"Error in atexit:\\nTraceback (most recent call last):\\nRuntimeError: boom\\n"), True, None)
@@ -4440,7 +4609,7 @@ def _probe_fn_00e_probe_supervisor():
                     p_in_p.stdout.close()
                     p_in_p.stderr.close()
             # (j) Non-timeout inner _communicate_inner() must preserve full-stream err_proto past 64 KiB for _verify_runner_res:
-            # - expected_sig=SIGTERM + >64 KiB + late PRECHECK FAULT -> AssertionError (contradictory FAULT, never PASS);
+            # - expected_sig=SIGTERM + >64 KiB + late PRECHECK FAULT -> _ProbeFault (contradictory protocol violation, never PASS or AssertionError);
             # - expected_rc=2 + >64 KiB + duplicate PRECHECK FAULT or malformed PRECHECK -> _ProbeFault (never PASS);
             # - expected_rc=2 + >64 KiB + single valid PRECHECK FAULT GIT -> PASS.
             rp_nt, tk_nt = _make_inner_res(td, "nt_proto")
@@ -4456,14 +4625,14 @@ def _probe_fn_00e_probe_supervisor():
                 )
                 p_sf = subprocess.Popen([sys.executable, "-I", "-c", c_sig_fault], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 try:
-                    _, err_sf = _communicate_inner(p_sf, 3.0, "t_inner_nontimeout_sig_fault", "nontimeout sig fault hung")
+                    out_sf, err_sf = _communicate_inner(p_sf, 3.0, "t_inner_nontimeout_sig_fault", "nontimeout sig fault hung")
                     ep_sf = getattr(err_sf, "err_proto", None)
                     assert ep_sf is not None and ep_sf[0] > 65536 and ep_sf[1:] == (1, "GIT", False), f"non-timeout inner capture dropped err_proto: {ep_sf!r}"
                     try:
-                        _verify_runner_res(p_sf.returncode, "t_inner_nontimeout_sig_fault", rp_nt, tk_nt, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_sf)
+                        _verify_runner_res(p_sf.returncode, "t_inner_nontimeout_sig_fault", rp_nt, tk_nt, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_sf, out_bytes=out_sf)
                         raise AssertionError("_verify_runner_res accepted contradictory late PRECHECK FAULT on SIGTERM")
-                    except AssertionError as _ae_sf:
-                        assert "contradictory PRECHECK FAULT" in str(_ae_sf), f"unexpected AssertionError: {_ae_sf}"
+                    except _ProbeFault as _pf_sf:
+                        assert "contradictory PRECHECK FAULT" in str(_pf_sf), f"unexpected _ProbeFault: {_pf_sf}"
                 finally:
                     if p_sf.poll() is None:
                         p_sf.kill()
@@ -4480,15 +4649,15 @@ def _probe_fn_00e_probe_supervisor():
                     c_rc2 = f"import sys\\nsys.stderr.buffer.write((b'warn' + bytes([10])) * 14000 + {tail_b!r})\\nsys.stderr.buffer.flush()\\nraise SystemExit(2)\\n"
                     p_r2 = subprocess.Popen([sys.executable, "-I", "-c", c_rc2], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                     try:
-                        _, err_r2 = _communicate_inner(p_r2, 3.0, f"t_inner_nontimeout_{tag_rc2}", f"nontimeout {tag_rc2} hung")
+                        out_r2, err_r2 = _communicate_inner(p_r2, 3.0, f"t_inner_nontimeout_{tag_rc2}", f"nontimeout {tag_rc2} hung")
                         if want_exc is not None:
                             try:
-                                _verify_runner_res(p_r2.returncode, f"t_inner_nontimeout_{tag_rc2}", rp_nt, tk_nt, expected_rc=2, expected_fault_code="GIT", err_bytes=err_r2)
+                                _verify_runner_res(p_r2.returncode, f"t_inner_nontimeout_{tag_rc2}", rp_nt, tk_nt, expected_rc=2, expected_fault_code="GIT", err_bytes=err_r2, out_bytes=out_r2)
                                 raise AssertionError(f"_verify_runner_res accepted {tag_rc2} past 64 KiB on rc=2")
                             except want_exc:
                                 pass
                         else:
-                            _verify_runner_res(p_r2.returncode, f"t_inner_nontimeout_{tag_rc2}", rp_nt, tk_nt, expected_rc=2, expected_fault_code="GIT", err_bytes=err_r2)
+                            _verify_runner_res(p_r2.returncode, f"t_inner_nontimeout_{tag_rc2}", rp_nt, tk_nt, expected_rc=2, expected_fault_code="GIT", err_bytes=err_r2, out_bytes=out_r2)
                     finally:
                         if p_r2.poll() is None:
                             p_r2.kill()
@@ -4497,6 +4666,119 @@ def _probe_fn_00e_probe_supervisor():
                         p_r2.stderr.close()
             finally:
                 _unlink_quiet(rp_nt)
+            # (k) Misplaced PRECHECK FAULT or terminal PRECHECK GREEN on stdout before timeout must classify as FAULT (never TIMEOUT) in both outer run() and inner _communicate_inner(); valid RED before hang remains TIMEOUT.
+            for tag_so, out_payload, expect_fault in (
+                ("fault_on_stdout", b"PRECHECK FAULT GIT obj wrong_stream\\n", True),
+                ("green_on_stdout", green_ln, True),
+                ("valid_red_on_stdout", b"PRECHECK RED PATH_SCOPE x bad\\n", False),
+            ):
+                so_rdy = os.path.join(td, f"so-rdy-{tag_so}-{os.getpid()}.ok")
+                _unlink_quiet(so_rdy)
+                c_so = (
+                    "import sys, time\\n"
+                    f"sys.stdout.buffer.write({out_payload!r})\\n"
+                    "sys.stdout.buffer.flush()\\n"
+                    f"with open({so_rdy!r}, 'w', encoding='ascii') as _f: _f.write('R')\\n"
+                    "time.sleep(10)\\n"
+                )
+                orig_po_so = st_mod_sp["subprocess"].Popen
+                def _so_ready_popen(*a, _orig=orig_po_so, _rdy=so_rdy, **kw):
+                    pt = _orig(*a, **kw)
+                    we = time.monotonic() + 3.0
+                    while time.monotonic() < we:
+                        if os.path.exists(_rdy) or pt.poll() is not None:
+                            break
+                        time.sleep(0.005)
+                    assert os.path.exists(_rdy), f"stdout timeout child {tag_so} not ready"
+                    return pt
+                st_mod_sp["subprocess"].Popen = _so_ready_popen
+                try:
+                    got_so = st_mod_sp["run"]("-", [], py=("-c", c_so), timeout=0.1, grace_sec=0.25)
+                finally:
+                    st_mod_sp["subprocess"].Popen = orig_po_so
+                    _unlink_quiet(so_rdy)
+                if expect_fault:
+                    assert got_so[0] == 125 and not getattr(got_so, "timed_out", False) and b"SELFTEST_FAULT: malformed or misplaced PRECHECK record on stdout before timeout" in got_so[2], f"{tag_so} masked as TIMEOUT in run(): rc={got_so[0]} to={getattr(got_so, 'timed_out', None)} err={got_so[2][:256]!r}"
+                else:
+                    assert got_so[0] == 124 and getattr(got_so, "timed_out", False) is True, f"{tag_so} should remain TIMEOUT in run(): rc={got_so[0]} to={getattr(got_so, 'timed_out', None)} err={got_so[2][:256]!r}"
+            so_in_rdy = os.path.join(td, f"so-in-rdy-{os.getpid()}.ok")
+            _unlink_quiet(so_in_rdy)
+            c_so_in = (
+                "import sys, time\\n"
+                "sys.stdout.buffer.write(b'PRECHECK FAULT GIT obj wrong_stream' + bytes([10]))\\n"
+                "sys.stdout.buffer.flush()\\n"
+                f"with open({so_in_rdy!r}, 'w', encoding='ascii') as _f: _f.write('R')\\n"
+                "time.sleep(10)\\n"
+            )
+            p_soi = subprocess.Popen([sys.executable, "-I", "-c", c_so_in], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                we_soi = time.monotonic() + 3.0
+                while time.monotonic() < we_soi:
+                    if os.path.exists(so_in_rdy) or p_soi.poll() is not None:
+                        break
+                    time.sleep(0.005)
+                assert os.path.exists(so_in_rdy), "inner stdout-fault child not ready"
+                try:
+                    _communicate_inner(p_soi, 0.15, "t_inner_fault_on_stdout_timeout", "unexpected inner timeout on stdout fault")
+                    raise AssertionError("_communicate_inner returned instead of raising _ProbeFault on stdout PRECHECK FAULT")
+                except _ProbeFault:
+                    pass
+            finally:
+                _unlink_quiet(so_in_rdy)
+                if p_soi.poll() is None:
+                    p_soi.kill()
+                    p_soi.wait()
+                p_soi.stdout.close()
+                p_soi.stderr.close()
+            # (l) Descendant holding stderr write end open past timeout cleanup must prevent EOF and raise _ProbeFault (never _ProbeTimeout); outer _drain_stream_bounded(until_eof=True) must likewise record non-EOF error.
+            gc_pid_file = os.path.join(td, f"noeof-gc-{os.getpid()}.pid")
+            _unlink_quiet(gc_pid_file)
+            c_noeof = (
+                "import os, subprocess, sys, time\\n"
+                f"gc = subprocess.Popen([sys.executable, '-I', '-c', 'import time; time.sleep(30)'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=None, start_new_session=True)\\n"
+                f"with open({gc_pid_file!r}, 'w', encoding='ascii') as _f: _f.write(str(gc.pid))\\n"
+                "time.sleep(30)\\n"
+            )
+            p_ne = subprocess.Popen([sys.executable, "-I", "-c", c_noeof], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                we_ne = time.monotonic() + 3.0
+                while time.monotonic() < we_ne:
+                    if os.path.exists(gc_pid_file) and open(gc_pid_file, encoding="ascii").read().strip().isdigit():
+                        break
+                    if p_ne.poll() is not None:
+                        break
+                    time.sleep(0.005)
+                assert os.path.exists(gc_pid_file), "no-EOF grandchild did not start"
+                try:
+                    _communicate_inner(p_ne, 0.1, "t_inner_cleanup_no_eof", "unexpected inner timeout when descendant holds stderr open")
+                    raise AssertionError("_communicate_inner returned instead of raising _ProbeFault when stderr never reached EOF")
+                except _ProbeFault as _pf_ne:
+                    assert "did not reach EOF" in str(_pf_ne), f"expected non-EOF _ProbeFault, got: {_pf_ne}"
+            finally:
+                try:
+                    if os.path.exists(gc_pid_file):
+                        _gpid = int(open(gc_pid_file, encoding="ascii").read().strip())
+                        try:
+                            os.kill(_gpid, signal.SIGKILL)
+                        except OSError:
+                            pass
+                except (OSError, ValueError):
+                    pass
+                _unlink_quiet(gc_pid_file)
+                if p_ne.poll() is None:
+                    p_ne.kill()
+                    p_ne.wait()
+                p_ne.stdout.close()
+                p_ne.stderr.close()
+            r_oe, w_oe = os.pipe()
+            f_oe = os.fdopen(r_oe, "rb", buffering=0)
+            try:
+                oe_errs = []
+                st_mod_sp["_drain_stream_bounded"](f_oe, [], 0, until_eof=True, io_errors_out=oe_errs, stream_tag="stderr")
+                assert any("did not reach EOF" in e for e in oe_errs), f"outer _drain_stream_bounded(until_eof=True) failed to report missing EOF: {oe_errs!r}"
+            finally:
+                f_oe.close()
+                os.close(w_oe)
         _run_forked_probe("t_stderr_precheck_past_64k", _stderr_precheck_past_64k_check, limit=10.0, log_path=sub_log)
         # _communicate_inner must concurrently drain captured stderr=PIPE (>64 KiB without deadlock) while leaving intentional non-PIPE backpressure fds untouched,
         # detect late Traceback past 64 KiB, AND raise _ProbeFault (never returning early success) if a silent descendant holds stderr open past deadline.
@@ -5255,8 +5537,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     rc_early = p_term.poll()
                     raise _ProbeFault(f"06_sigterm_cleanup inner process not ready before SIGTERM rc={rc_early}")
                 p_term.terminate()
-                _, term_err = _communicate_inner(p_term, 3.0, "06_sigterm_cleanup", "06_sigterm_cleanup inner process hung")
-                _verify_runner_res(p_term.returncode, "06_sigterm_cleanup", res_term, tok_term, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=term_err)
+                term_out, term_err = _communicate_inner(p_term, 3.0, "06_sigterm_cleanup", "06_sigterm_cleanup inner process hung")
+                _verify_runner_res(p_term.returncode, "06_sigterm_cleanup", res_term, tok_term, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=term_err, out_bytes=term_out)
                 wait_dead(pid_term, "sigterm-git-group")
             finally:
                 _stop_inner(p_term)
@@ -5300,8 +5582,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, init_err = _communicate_inner(p_init, 3.0, "06_sigterm_init", "06_sigterm_init inner process hung")
-                _verify_runner_res(p_init.returncode, "06_sigterm_init", res_init, tok_init, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=init_err)
+                init_out, init_err = _communicate_inner(p_init, 3.0, "06_sigterm_init", "06_sigterm_init inner process hung")
+                _verify_runner_res(p_init.returncode, "06_sigterm_init", res_init, tok_init, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=init_err, out_bytes=init_out)
             finally:
                 _stop_inner(p_init)
                 _unlink_quiet(res_init)
@@ -5343,7 +5625,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             )
             try:
                 ub_out, ub_err = _communicate_inner(p_ub, 3.0, "06_sigterm_unblock_fail", "06_sigterm_unblock_fail hung")
-                _verify_runner_res(p_ub.returncode, "06_sigterm_unblock_fail", res_ub, tok_ub, expected_rc=2, expected_fault_code="GIT", err_bytes=ub_err)
+                _verify_runner_res(p_ub.returncode, "06_sigterm_unblock_fail", res_ub, tok_ub, expected_rc=2, expected_fault_code="GIT", err_bytes=ub_err, out_bytes=ub_out)
                 assert ub_out == b"", f"unexpected stdout on SIG_UNBLOCK cancel fallback: {ub_out!r}"
                 assert b"PRECHECK FAULT GIT cancel " in ub_err, f"missing GIT cancel FAULT on SIG_UNBLOCK failure: {ub_err!r}"
             finally:
@@ -5528,7 +5810,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 )
                 try:
                     co, ce = _communicate_inner(p_cl, 3.0, f"06_r97_{mode}", f"06_r97_{mode} subprocess hung")
-                    _verify_runner_res(p_cl.returncode, f"06_r97_{mode}", res_cl, tok_cl, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=ce)
+                    _verify_runner_res(p_cl.returncode, f"06_r97_{mode}", res_cl, tok_cl, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=ce, out_bytes=co)
                     assert co == b"", f"cleanup pending SIGTERM ({mode}) leaked stdout (R97): {co!r}"
                 finally:
                     _stop_inner(p_cl)
@@ -5621,7 +5903,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             )
             try:
                 o112, e112 = _communicate_inner(p_112, 4.0, "06_r112_dual_cancel", "06_r112_dual_cancel subprocess hung")
-                _verify_runner_res(p_112.returncode, "06_r112_dual_cancel", res_112, tok_112, expected_sig=signal.SIGTERM, allowed_sigs=(signal.SIGINT,), require_enter=True, err_bytes=e112)
+                _verify_runner_res(p_112.returncode, "06_r112_dual_cancel", res_112, tok_112, expected_sig=signal.SIGTERM, allowed_sigs=(signal.SIGINT,), require_enter=True, err_bytes=e112, out_bytes=o112)
                 assert o112 == b"", f"R112 leaked stdout: {o112!r}"
                 assert os.path.exists(pid_112), "R112 child never started active subprocess"
                 wait_dead(pid_112, "r112-dual-cancel")
@@ -5942,8 +6224,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             )
                             try:
-                                _, err_k1 = _communicate_inner(p_k1, 3.0, f"07_r109_{stage_k1}", f"R109 {stage_k1} subprocess hung")
-                                _verify_runner_res(p_k1.returncode, f"07_r109_{stage_k1}", res_k1, tok_k1, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_k1)
+                                out_k1, err_k1 = _communicate_inner(p_k1, 3.0, f"07_r109_{stage_k1}", f"R109 {stage_k1} subprocess hung")
+                                _verify_runner_res(p_k1.returncode, f"07_r109_{stage_k1}", res_k1, tok_k1, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_k1, out_bytes=out_k1)
                                 assert b"PRECHECK FAULT" not in err_k1, f"post-write SIGTERM ({stage_k1}) emitted contradictory FAULT: {err_k1!r}"
                             finally:
                                 _stop_inner(p_k1)
@@ -6040,7 +6322,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         )
                         try:
                             out_k3, err_k3 = _communicate_inner(p_k3, 3.0, "07_r109_writable_prewrite", "R109 pre-write subprocess hung")
-                            _verify_runner_res(p_k3.returncode, "07_r109_writable_prewrite", res_k3, tok_k3, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_k3)
+                            _verify_runner_res(p_k3.returncode, "07_r109_writable_prewrite", res_k3, tok_k3, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_k3, out_bytes=out_k3)
                             assert out_k3 == b"", f"pre-write SIGTERM on writable pipe leaked GREEN (R109 k3): {out_k3!r}"
                         finally:
                             _stop_inner(p_k3)
@@ -6067,8 +6349,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                         )
                         try:
-                            _, err_k4 = _communicate_inner(p_k4, 3.0, "07_r115_atexit_sigdfl", "R115 atexit subprocess hung")
-                            _verify_runner_res(p_k4.returncode, "07_r115_atexit_sigdfl", res_k4, tok_k4, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_k4, allow_atexit_cancel_tb=True)
+                            out_k4, err_k4 = _communicate_inner(p_k4, 3.0, "07_r115_atexit_sigdfl", "R115 atexit subprocess hung")
+                            _verify_runner_res(p_k4.returncode, "07_r115_atexit_sigdfl", res_k4, tok_k4, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_k4, out_bytes=out_k4, allow_atexit_cancel_tb=True)
                             assert b"NOT_SIG_DFL" not in err_k4 and b"atexit" not in err_k4 and b"PRECHECK FAULT" not in err_k4, f"atexit SIGTERM handler handoff failed (R115): err={err_k4!r}"
                         finally:
                             _stop_inner(p_k4)
@@ -6096,7 +6378,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         )
                         try:
                             out_k4b, err_k4b = _communicate_inner(p_k4b, 3.0, "07_r116_sigdfl_fail", "R116 SIG_DFL failure subprocess hung")
-                            _verify_runner_res(p_k4b.returncode, "07_r116_sigdfl_fail", res_k4b, tok_k4b, expected_rc=2, expected_fault_code="GIT", err_bytes=err_k4b)
+                            _verify_runner_res(p_k4b.returncode, "07_r116_sigdfl_fail", res_k4b, tok_k4b, expected_rc=2, expected_fault_code="GIT", err_bytes=err_k4b, out_bytes=out_k4b)
                             assert out_k4b == b"", f"SIG_DFL handoff failure emitted GREEN/stdout (R116): {out_k4b!r}"
                             assert b"PRECHECK FAULT GIT cancel " in err_k4b, f"missing GIT cancel FAULT on SIG_DFL handoff failure (R116): {err_k4b!r}"
                         finally:
@@ -6131,7 +6413,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         )
                         try:
                             out_k4c, err_k4c = _communicate_inner(p_k4c, 3.0, "07_r116_blocked_switch", "R116 blocked switch subprocess hung")
-                            _verify_runner_res(p_k4c.returncode, "07_r116_blocked_switch", res_k4c, tok_k4c, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_k4c)
+                            _verify_runner_res(p_k4c.returncode, "07_r116_blocked_switch", res_k4c, tok_k4c, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_k4c, out_bytes=out_k4c)
                             assert b"UNBLOCKED_SIG_DFL" not in err_k4c, f"SIG_DFL handoff ran while SIGTERM was unblocked (R116): err={err_k4c!r}"
                             assert out_k4c == b"", f"SIGTERM queued during blocked SIG_DFL switch leaked stdout (R116): {out_k4c!r}"
                         finally:
@@ -6221,11 +6503,11 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     stdout=subprocess.PIPE, stderr=w_cli,
                 )
                 try:
-                    _, cli_err = _communicate_inner(p_cli, 3.0, "08_cli_fault_full_stderr", "08_cli_fault_full_stderr hung on full stderr pipe")
+                    cli_out, cli_err = _communicate_inner(p_cli, 3.0, "08_cli_fault_full_stderr", "08_cli_fault_full_stderr hung on full stderr pipe")
                 finally:
                     _stop_inner(p_cli)
                     p_cli.stdout.close()
-                _verify_runner_res(p_cli.returncode, "08_cli_fault_full_stderr", res_cli, tok_cli, expected_rc=2, allow_empty_fault=True, err_bytes=cli_err)
+                _verify_runner_res(p_cli.returncode, "08_cli_fault_full_stderr", res_cli, tok_cli, expected_rc=2, allow_empty_fault=True, err_bytes=cli_err, out_bytes=cli_out)
                 assert (fcntl.fcntl(w_cli, fcntl.F_GETFL) & os.O_NONBLOCK) == 0, "CLI modified O_NONBLOCK on stderr"
             finally:
                 _unlink_quiet(res_cli)
@@ -6282,8 +6564,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, win_err = _communicate_inner(p_win, 3.0, "09a_sigterm_popen_race", "09a_sigterm_popen_race inner process hung")
-                _verify_runner_res(p_win.returncode, "09a_sigterm_popen_race", res_win, tok_win, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=win_err)
+                win_out, win_err = _communicate_inner(p_win, 3.0, "09a_sigterm_popen_race", "09a_sigterm_popen_race inner process hung")
+                _verify_runner_res(p_win.returncode, "09a_sigterm_popen_race", res_win, tok_win, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=win_err, out_bytes=win_out)
                 wait_dead(pid_win, "sigterm-spawn-window")
             finally:
                 _stop_inner(p_win)
@@ -6347,8 +6629,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, lock_err = _communicate_inner(p_lock, 3.0, "09b_sigterm_waitpid_lock", "09b_sigterm_waitpid_lock inner process hung")
-                _verify_runner_res(p_lock.returncode, "09b_sigterm_waitpid_lock", res_lock, tok_lock, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=lock_err)
+                lock_out, lock_err = _communicate_inner(p_lock, 3.0, "09b_sigterm_waitpid_lock", "09b_sigterm_waitpid_lock inner process hung")
+                _verify_runner_res(p_lock.returncode, "09b_sigterm_waitpid_lock", res_lock, tok_lock, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=lock_err, out_bytes=lock_out)
                 wait_dead(pid_lock, "sigterm-waitpid-lock")
             finally:
                 _stop_inner(p_lock)
@@ -6408,8 +6690,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, tc_err = _communicate_inner(p_tc, 3.0, "09c_sigterm_timeout_cleanup", "09c_sigterm_timeout_cleanup inner process hung")
-                _verify_runner_res(p_tc.returncode, "09c_sigterm_timeout_cleanup", res_tc, tok_tc, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=tc_err)
+                tc_out, tc_err = _communicate_inner(p_tc, 3.0, "09c_sigterm_timeout_cleanup", "09c_sigterm_timeout_cleanup inner process hung")
+                _verify_runner_res(p_tc.returncode, "09c_sigterm_timeout_cleanup", res_tc, tok_tc, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=tc_err, out_bytes=tc_out)
                 wait_dead(pid_tc, "sigterm-timeout-overlap")
             finally:
                 _stop_inner(p_tc)
@@ -6557,8 +6839,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     time.sleep(0.02)
                 assert ready_st, "pre-execve stalled child did not reach execve hook (R102)"
                 os.kill(p_st.pid, signal.SIGTERM)
-                _, st_err = _communicate_inner(p_st, 3.0, "09e2_r102_spawn_startup_sigterm", "09e2_r102_spawn_startup_sigterm inner process hung")
-                _verify_runner_res(p_st.returncode, "09e2_r102_spawn_startup_sigterm", res_st, tok_st, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=st_err)
+                st_out, st_err = _communicate_inner(p_st, 3.0, "09e2_r102_spawn_startup_sigterm", "09e2_r102_spawn_startup_sigterm inner process hung")
+                _verify_runner_res(p_st.returncode, "09e2_r102_spawn_startup_sigterm", res_st, tok_st, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=st_err, out_bytes=st_out)
                 wait_dead(pid_term, "spawn-stall-sigterm")
             finally:
                 _stop_inner(p_st)
@@ -8523,7 +8805,18 @@ def _verify_mutant_evaluator():
     _record_cli_result(nl_valid, "c1", False, (1, b"PRECHECK RED PATH_GRAMMAR formal_math/A\nB bad\n", b""), allow_unescaped_red_nl=True)
     _record_cli_result(nl_trunc, "c1", False, (1, b"PRECHECK ", b""), allow_unescaped_red_nl=True)
     _record_cli_result(nl_bad_err, "c1", False, (1, b"PRECHECK RED PATH_GRAMMAR formal_math/A\nB bad\n", b"PRECHECK FAULT GIT x wrong\n"), allow_unescaped_red_nl=True)
+    # TIMEOUT 结果同样先核验已捕获 stdout/stderr 协议：错位 PRECHECK FAULT、终端 GREEN 或 stderr PRECHECK FAULT 挂起必须归 FAULT，仅合法 RED 挂起保留 TIMEOUT。
+    to_fault_out, to_fault_err, to_valid_red = [], [], []
+    _record_cli_result(to_fault_out, "c1", False, _RunResult(124, b"PRECHECK FAULT GIT x wrong\n", b"", timed_out=True))
+    _record_cli_result(to_fault_err, "c1", False, _RunResult(124, b"", b"PRECHECK FAULT GIT x wrong\n", timed_out=True))
+    _record_cli_result(to_valid_red, "c1", False, _RunResult(124, b"PRECHECK RED PATH_SCOPE x bad\n", b"", timed_out=True))
     checks = [
+        _classify_results(to_fault_out) == ([], [], ["c1"], []),
+        evaluate_mutant_result(("c1",), ("c1",), *_classify_results(to_fault_out))[0] == "FAULT",
+        _classify_results(to_fault_err) == ([], [], ["c1"], []),
+        evaluate_mutant_result(("c1",), ("c1",), *_classify_results(to_fault_err))[0] == "FAULT",
+        _classify_results(to_valid_red) == (["c1"], ["c1"], [], []),
+        evaluate_mutant_result(("c1",), ("c1",), *_classify_results(to_valid_red))[0] == "KILLED",
         _classify_results(nl_valid) == (["c1"], [], [], []),
         _classify_results(nl_trunc) == ([], [], ["c1"], []),
         _classify_results(nl_bad_err) == ([], [], ["c1"], []),
@@ -9473,7 +9766,7 @@ MUTANTS = [
      '        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n',
      '        for code, obj, msg in sorted(reds):\n            emit(OUT_FD, b"RED", code, obj, msg)\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))\n',
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2',),
-     ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:13e_setitimer_pkill_fallback')),
+     ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:13e_setitimer_pkill_fallback', '探针:13g3_r113_watchdog_dual_fail')),
     ('R117 _close_nonstd_fds 优先采信可能不完整的 /proc/self/fd 而跳过内核 close_range',
      '    fn = _get_libc_close_range()\n    if fn is None:\n        raise OSError(errno.ENOSYS, "运行环境缺少内核 close_range(2)，无法保证完整关闭子进程非标准描述符，拒绝继续启动子进程")\n',
      '    try:\n        cand0 = os.listdir("/proc/self/fd")\n        if str(keep_fd) in cand0:\n            for n0 in cand0:\n                try:\n                    fd0 = int(n0)\n                except ValueError:\n                    continue\n                if fd0 >= 3 and fd0 != keep_fd:\n                    try:\n                        os.close(fd0)\n                    except OSError as e0:\n                        if e0.errno != errno.EBADF:\n                            raise\n            return\n    except OSError:\n        pass\n    fn = _get_libc_close_range()\n    if fn is None:\n        raise OSError(errno.ENOSYS, "运行环境缺少内核 close_range(2)，无法保证完整关闭子进程非标准描述符，拒绝继续启动子进程")\n',
@@ -9598,7 +9891,7 @@ MUTANTS = [
      '    if not sigalrm_free:\n        # 对阻塞描述符缺乏可用信号中断原语或调用方已占用 SIGALRM 时（无论管道、终端还是阻塞普通文件），一律拒绝进入无保护阻塞写且不触碰调用方信号状态。\n        return 0, OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n',
      '    if not sigalrm_free:\n        return os.write(fd, data), None\n',
      ('探针:13d_no_sigalrm_full_stderr',),
-     ('探针:07_blocking_pipe_sigalrm', '探针:13d_no_sigalrm_full_stderr')),
+     ('探针:07_blocking_pipe_sigalrm', '探针:07b_r85_sigalrm_blocked_pending', '探针:13d_no_sigalrm_full_stderr')),
     ('R76 无可用中断原语时仍允许对阻塞普通文件直写绕过超时拒绝',
      '                        if not probe_ok[0]:\n                            can_pkill = False\n                            result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n                            break\n',
      '                        if not probe_ok[0]:\n                            can_pkill = False\n                            if stat.S_ISREG(os.fstat(fd).st_mode):\n                                return total + os.write(fd, data[total:]), None\n                            result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n                            break\n',
