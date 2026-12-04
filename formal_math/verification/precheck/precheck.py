@@ -128,6 +128,7 @@ ERR_FD = open_std_fd(2)
 STDERR_FORWARD_TIMEOUT_SEC = 0.05
 STDERR_FORWARD_TOTAL_BUDGET_SEC = 0.25
 STDOUT_WRITE_TIMEOUT_SEC = 1.0
+RED_EMIT_TOTAL_BUDGET_SEC = 5.0
 KILL_WAIT_TIMEOUT_SEC = 1.0
 MAX_RECORD_BYTES = 4096
 GIT_TIMEOUT_SEC = 30
@@ -149,6 +150,9 @@ class CancelledBySignal(BaseException):
 _WRITE_ALARM_REPEAT_SEC = 0.02
 _LIBC_WRITE = False
 _LIBC_CLOSE_RANGE = False
+_LIBC_PRCTL = False
+_PR_SET_PDEATHSIG = 1
+_KILLPG_VERIFIED = False
 
 
 def _get_libc_write():
@@ -179,6 +183,35 @@ def _get_libc_close_range():
         except (AttributeError, ImportError, OSError):
             _LIBC_CLOSE_RANGE = None
     return _LIBC_CLOSE_RANGE
+
+
+def _get_libc_prctl():
+    """惰性解析带线程局部 errno 的 libc prctl(2)，供子进程在 execve 前绑定 PR_SET_PDEATHSIG(SIGKILL)。"""
+    global _LIBC_PRCTL
+    if _LIBC_PRCTL is False:
+        try:
+            import ctypes
+            fn = ctypes.CDLL(None, use_errno=True).prctl
+            fn.argtypes = (ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong)
+            fn.restype = ctypes.c_int
+            _LIBC_PRCTL = fn
+        except (AttributeError, ImportError, OSError):
+            _LIBC_PRCTL = None
+    return _LIBC_PRCTL
+
+
+def _set_pdeathsig_sigkill(parent_pid):
+    """在子进程 execve 前绑定内核 PR_SET_PDEATHSIG(SIGKILL) 并复核父进程未先退出，防止清理受阻或父进程退出时遗留子进程。"""
+    fn = _get_libc_prctl()
+    if fn is None:
+        raise OSError(errno.ENOSYS, "运行环境缺少内核 prctl(PR_SET_PDEATHSIG)，拒绝启动子进程")
+    import ctypes
+    ctypes.set_errno(0)
+    if fn(_PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0) != 0:
+        err = ctypes.get_errno() or errno.ENOSYS
+        raise OSError(err, "内核 prctl(PR_SET_PDEATHSIG) 绑定失败：%s" % os.strerror(err))
+    if os.getppid() != parent_pid:
+        os._exit(255)
 
 
 def _raise_cancel(signum, _frame):
@@ -542,7 +575,11 @@ def kill_process_group(proc):
                             elif cleanup_err is None:
                                 cleanup_err = Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (e3.strerror or e3))
                     else:
-                        # 进程组尚未确认清空时不回收组长、不注销登记，保持组长 PID 钉死以便后续有界重试安全核验归属。
+                        # 进程组尚未确认清空时不回收组长、不注销登记，保持组长 PID 钉死以便后续有界重试安全核验归属；仍尽最大努力终止组长本身以免退出前继续运行。
+                        try:
+                            proc.kill()
+                        except OSError:
+                            pass
                         cleanup_err = Fault("GIT", b"git", "清理 Git 进程组失败：%s" % (e.strerror or e))
                 if pg_cleared:
                     try:
@@ -753,6 +790,156 @@ def _require_waitid():
         raise Fault("GIT", b"waitid", "运行环境拒绝 waitid(WNOWAIT)（%s），拒绝启动 Git 子进程" % (e.strerror or e))
 
 
+def _require_killpg(deadline=None):
+    """启动任何 Git 工作负载前，以零外部命令的受控探针子进程实测 setsid + PR_SET_PDEATHSIG + killpg(SIGKILL) + waitpid 清理能力；拒绝或未按 SIGKILL 终止即关闭控制管道促其自退并回收，绝不启动 Git 或遗留进程。"""
+    global _KILLPG_VERIFIED
+    if _KILLPG_VERIFIED:
+        return
+    if not hasattr(os, "killpg"):
+        raise Fault("GIT", b"killpg", "运行环境缺少 killpg 能力，拒绝启动 Git 子进程")
+    try:
+        os.killpg(os.getpgrp(), 0)
+    except OSError as e:
+        raise Fault("GIT", b"killpg", "运行环境拒绝 killpg（%s），拒绝启动 Git 子进程" % (e.strerror or e))
+    if deadline is not None and deadline - time.monotonic() <= 0:
+        raise subprocess.TimeoutExpired(b"killpg-probe", GIT_TIMEOUT_SEC)
+    _get_libc_prctl()
+    r_r = r_w = p_r = p_w = None
+    old_mask = None
+    restore_err = None
+    probe_pid = None
+    probe_reaped = False
+    probe_st = None
+    kill_err = None
+    try:
+        try:
+            r_r, r_w = os.pipe()
+            r_r = _lift_pipe_fd(r_r)
+            r_w = _lift_pipe_fd(r_w)
+            p_r, p_w = os.pipe()
+            p_r = _lift_pipe_fd(p_r)
+            p_w = _lift_pipe_fd(p_w)
+        except OSError as e:
+            raise Fault("GIT", b"killpg", "创建 killpg 预检管道失败：%s" % (e.strerror or e))
+        if CANCEL_SIGNALS:
+            try:
+                old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)
+            except OSError as e:
+                raise Fault("GIT", b"sigmask", "killpg 预检阶段拒绝屏蔽取消信号（%s），拒绝启动 Git 子进程" % (e.strerror or e))
+        parent_pid = os.getpid()
+        try:
+            probe_pid = os.fork()
+        except OSError as e:
+            raise Fault("GIT", b"killpg", "创建 killpg 预检子进程失败：%s" % (e.strerror or e))
+        if probe_pid == 0:
+            try:
+                _close_fd_quiet(r_r)
+                _close_fd_quiet(p_w)
+                os.setsid()
+                _set_pdeathsig_sigkill(parent_pid)
+                os.write(r_w, b"1")
+                _close_fd_quiet(r_w)
+                while True:
+                    try:
+                        if not os.read(p_r, 1):
+                            break
+                    except InterruptedError:
+                        continue
+                os._exit(0)
+            except BaseException:
+                os._exit(255)
+        _close_fd_quiet(r_w); r_w = None
+        _close_fd_quiet(p_r); p_r = None
+        probe_end = time.monotonic() + KILL_WAIT_TIMEOUT_SEC
+        if deadline is not None:
+            probe_end = min(probe_end, deadline)
+        ready = b""
+        sel = selectors.DefaultSelector()
+        try:
+            sel.register(r_r, selectors.EVENT_READ)
+            while not ready:
+                rem = probe_end - time.monotonic()
+                if rem <= 0:
+                    break
+                if sel.select(min(rem, 0.05)):
+                    try:
+                        ch = os.read(r_r, 1)
+                    except InterruptedError:
+                        continue
+                    if not ch:
+                        break
+                    ready += ch
+        finally:
+            sel.close()
+        if ready != b"1":
+            kill_err = Fault("GIT", b"killpg", "killpg 预检子进程未能完成 setsid/PR_SET_PDEATHSIG 就绪，拒绝启动 Git 子进程")
+        else:
+            try:
+                os.killpg(probe_pid, signal.SIGKILL)
+            except OSError as e:
+                kill_err = Fault("GIT", b"killpg", "运行环境拒绝 killpg(SIGKILL)（%s），拒绝启动 Git 子进程" % (e.strerror or e))
+            else:
+                wait_end = time.monotonic() + KILL_WAIT_TIMEOUT_SEC
+                sleep_s = 0.002
+                while True:
+                    try:
+                        wpid, st = os.waitpid(probe_pid, os.WNOHANG)
+                    except InterruptedError:
+                        continue
+                    except ChildProcessError:
+                        probe_reaped = True
+                        break
+                    if wpid == probe_pid:
+                        probe_reaped = True
+                        probe_st = st
+                        break
+                    rem = wait_end - time.monotonic()
+                    if rem <= 0:
+                        break
+                    time.sleep(min(sleep_s, rem))
+                    sleep_s = min(sleep_s * 2, 0.01)
+                if not (probe_reaped and probe_st is not None and os.WIFSIGNALED(probe_st) and os.WTERMSIG(probe_st) == signal.SIGKILL):
+                    kill_err = Fault("GIT", b"killpg", "killpg(SIGKILL) 未能终止预检进程组，拒绝启动 Git 子进程")
+    finally:
+        _close_fd_quiet(p_w)
+        _close_fd_quiet(r_r)
+        _close_fd_quiet(r_w)
+        _close_fd_quiet(p_r)
+        if probe_pid is not None and probe_pid != 0 and not probe_reaped:
+            try:
+                os.kill(probe_pid, signal.SIGKILL)
+            except OSError:
+                pass
+            reap_end = time.monotonic() + KILL_WAIT_TIMEOUT_SEC
+            sleep_s = 0.002
+            while True:
+                try:
+                    wpid, _ = os.waitpid(probe_pid, os.WNOHANG)
+                except InterruptedError:
+                    continue
+                except ChildProcessError:
+                    probe_reaped = True
+                    break
+                if wpid == probe_pid:
+                    probe_reaped = True
+                    break
+                rem = reap_end - time.monotonic()
+                if rem <= 0:
+                    break
+                time.sleep(min(sleep_s, rem))
+                sleep_s = min(sleep_s * 2, 0.01)
+        if old_mask is not None:
+            try:
+                signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+            except (AttributeError, OSError) as e:
+                restore_err = e
+    if restore_err is not None:
+        raise Fault("GIT", b"sigmask", "恢复取消信号掩码失败（%s）" % (getattr(restore_err, "strerror", None) or restore_err))
+    if kill_err is not None:
+        raise kill_err
+    _KILLPG_VERIFIED = True
+
+
 def _waitstatus_to_exitcode(st):
     """兼容 Python 3.8（无 os.waitstatus_to_exitcode）将 waitpid 原始状态解码为返回码。"""
     if hasattr(os, "waitstatus_to_exitcode"):
@@ -867,8 +1054,10 @@ def spawn_process(argv, *, stderr=subprocess.PIPE, deadline=None):
         raise Fault("GIT", b"sigmask", "运行环境缺少 pthread_sigmask，拒绝启动 Git 子进程")
     if deadline is not None and deadline - time.monotonic() <= 0:
         raise subprocess.TimeoutExpired(argv, GIT_TIMEOUT_SEC)
-    # 在 fork 前预热 libc close_range 与 ctypes，避免子进程在 fork 后加载动态库。
+    # 在 fork 前预热 libc close_range / prctl 与 ctypes，并实测 killpg(SIGKILL) 清理能力，避免子进程 fork 后加载动态库或在无清理权限环境下启动 Git。
     _get_libc_close_range()
+    _get_libc_prctl()
+    _require_killpg(deadline=deadline)
     argv_bytes = [os.fsencode(a) for a in argv]
     exe = argv_bytes[0]
     exec_paths = (exe,) if b"/" in exe else tuple(os.path.join(os.fsencode(d), exe) for d in os.get_exec_path(GIT_ENV))
@@ -899,6 +1088,7 @@ def spawn_process(argv, *, stderr=subprocess.PIPE, deadline=None):
             except OSError as e:
                 raise Fault("GIT", b"sigmask", "运行环境拒绝屏蔽取消信号（%s），拒绝启动 Git 子进程" % (e.strerror or e))
         restore_err = None
+        parent_pid = os.getpid()
         try:
             try:
                 pid = os.fork()
@@ -908,6 +1098,7 @@ def spawn_process(argv, *, stderr=subprocess.PIPE, deadline=None):
                 try:
                     try:
                         os.setsid()
+                        _set_pdeathsig_sigkill(parent_pid)
                         for rsig in (signal.SIGPIPE, getattr(signal, "SIGXCPU", None), getattr(signal, "SIGXFSZ", None),
                                      getattr(signal, "SIGALRM", None), *CANCEL_SIGNALS):
                             if rsig is not None:
@@ -2155,21 +2346,21 @@ def format_record(kind, code, obj, msg, *, leading_lf=False):
     return prefix + b"".join(parts) + suffix
 
 
-def emit(fd, kind, code, obj, msg, *, idle_timeout=None, leading_lf=False, commit_on_full_write=False):
-    """构造完整单行记录（<= PIPE_BUF）并按无进展等待上限一次性原子写出；写不出或超时返回精确 OSError。"""
+def emit(fd, kind, code, obj, msg, *, idle_timeout=None, deadline=None, leading_lf=False, commit_on_full_write=False):
+    """构造完整单行记录（<= PIPE_BUF）并按无进展等待上限或总截止时间一次性原子写出；写不出或超时返回精确 OSError。"""
     if fd is None:
         return OSError(errno.EBADF, os.strerror(errno.EBADF))
     record = format_record(kind, code, obj, msg, leading_lf=leading_lf)
-    if idle_timeout is not None:
+    if idle_timeout is not None or deadline is not None:
         if commit_on_full_write:
             try:
-                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout, single_write=True)
+                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout, deadline=deadline, single_write=True)
             except Exception as e:
                 return OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))
             if written == len(record):
                 return None
             return err or OSError(errno.EIO, os.strerror(errno.EIO))
-        return write_bounded_fd(fd, record, idle_timeout=idle_timeout)
+        return write_bounded_fd(fd, record, idle_timeout=idle_timeout, deadline=deadline)
     try:
         while record:
             record = record[os.write(fd, record):]
@@ -2282,9 +2473,14 @@ def main(argv):
                     cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号可送达状态失败（%s）" % (getattr(e, "strerror", None) or e))
         if cleanup_fault is not None and fault is None:
             fault = cleanup_fault.args
-        for code, obj, msg in sorted(reds):
-            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:
-                break
+        if reds:
+            red_deadline = time.monotonic() + RED_EMIT_TOTAL_BUDGET_SEC
+            for code, obj, msg in sorted(reds):
+                if time.monotonic() >= red_deadline:
+                    break
+                if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC,
+                        deadline=red_deadline) is not None:
+                    break
         if fault is None and not reds:
             err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),
                        idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)
