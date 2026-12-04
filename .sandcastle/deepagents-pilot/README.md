@@ -22,9 +22,9 @@
 
 v2 新执行器（登记、持有、运行、精确发布与释放）用法见 [用新执行器交付一张首证专用票](EXECUTOR.md)。它接首证专用票和切流后的 Queued 队列，交付到 `awaiting_merge` 为止，不改变下文 v1 run 与批准账本。Queued 的 SPEC 授权改消费可信编排账号的当前正文非作者裁定，不调用人工 signer；具体边界与恢复见 EXECUTOR.md。
 
-## 为已有业务 PR 提供独审状态
+## 合入已交付的 PR
 
-外部 PR 入口见 [审阅已有 PR 并发布 App 状态](EXTERNAL-REVIEW.md)。它接同仓库、以 main 为目标的 open PR，独立运行两家族 Docker 只读审阅，再发布 `deepagents/review`；不接管原票或实施器。启用前仍需当前部署 head 的 Docker 验收和 App 来源负控。
+主控按 [Shipping](../../.agents/playbooks/shipping.md) 派非作者验证者并合入。旧的 [外部 PR 审查入口](EXTERNAL-REVIEW.md) 已退出合入流程，等待 #2433 Wave 2 移除。
 
 ## 准备环境
 

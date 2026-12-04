@@ -12,9 +12,9 @@
 | 验收面 | `harvest.sh`（#1660 PR 模式） | 15 分钟 | 评审完成的分支推远端、基于 main 开 PR、票面登记；不合入（合入见下文「main 的合入」） |
 | 观测面 | `health-monitor` + 进度页（新） | 5 分钟 / 1 分钟 | 停摆即 _red_、自愈、进度 |
 
-**main 的合入**：不设人工批准。main 分支保护强制两项必需检查，`deepagents/review`（正式非作者双审 success）与 `ci-ok`（适用 CI 全绿），并要求分支先追平 main（strict）；工蜂、执行器派票 run 与 Sandcastle 实施者只开 PR，不合入。执行器交付的 PR 以 draft 开出并保持 draft，review_sweep 不审、不合 draft；主控、代理或主图验收后把它标为 ready for review，sweep 才审查它并按下面的规则合入。标 ready 后，执行器下一轮对账按交付合同把这次持有转 halted（`not_draft`），不再写这个 PR；合入后由主控释放持有。`executor serve` 内的 review_sweep 循环只在 PR 精确 head 上 `deepagents/review`（审查 App 发出）与 `ci-ok` 都为 success 时合入，合入请求带 `sha=<head>`；触及人工确认两类（实盘下单或资金、密钥或凭证）的 PR 它不合入。代理也可按同一规则手动合入。授权边界在分支保护，review_sweep 只是按它执行（用户裁定留痕 https://github.com/Newchanlun/NewChanlun/issues/1742#issuecomment-6719202631）。
+**main 的合入。** 工蜂和执行器只开 PR。主控验收执行器交付的 draft PR 后，将其标为 ready for review。执行器下一轮对账将持有转为 halted（`not_draft`），停止写该 PR。主控按 [Shipping](../../.agents/playbooks/shipping.md) 合入，再释放持有。
 
-**人工确认只保留两类**：实盘下单与资金（含账户/交易激活，按 ADR 0041「授权来源与生效边界」交还用户签署，见「1. 分级」的资金与权限硬门）、密钥与凭证。CI 与分支保护配置由代理决定、事后报告，不需要人工确认（2026-11-08 用户裁定，原话与范围见 [#1742 裁定留痕](https://github.com/Newchanlun/NewChanlun/issues/1742#issuecomment-6719202631)）。授权范围的边界：代理可以改 CI 与分支保护的配置，但不能借此关闭或放宽必需检查 `deepagents/review`、`ci-ok`，不能取消 strict，也不能用管理员权限绕过；这是「合入前有非作者独审」这条底线的执行机制。其余普通研发流程不设等人批准的门。spec 与 P 类决策同 T 类一样，起草后经非作者独审 PASS 由代理裁定并记账（#1909，用户直接授权）；BLOCK 返修，缺有效独审不放行。
+**人工确认只保留两类。** PR 涉及实盘下单与资金、密钥与凭证时，路径以 [Shipping](../../.agents/playbooks/shipping.md) 为准。资金、账户或交易激活的签署仍按 ADR 0041 和下文「资金与权限硬门」执行。CI 与分支保护配置的授权见 [AGENTS.md](../../AGENTS.md#合入与人工确认)。普通 T/P 决策与 SPEC 经非作者独审 PASS 后由代理裁定并记账。BLOCK 返修，缺有效独审不放行。
 
 ### #1742 执行面依赖（PR #1915）
 
@@ -186,7 +186,7 @@ GitHub 不提供跨评论读取与写操作的原子事务，最后一次读取�
 
 > **N-1 技术类决策预授权**（用户 2026-10-18 原话：「其实很多技术的东西 完全不需要我来做 我完全信任你的判断」）：本图 T 类 grilling 票由代理起草、独立审查通过后直接裁定。依此判定的 resolution 首行注明「本条依 #1323 Notes N-1 预授权判定」。
 
-**#1909 扩展**（用户直接授权本次流程改变）：P 类与 SPEC 同样经起草与非作者独审 PASS 由代理裁定并记账，删除普通用户审批门与 `/graph-approve`（真实资金与权限边界见 ADR 0041）；P 类 resolution 首行「本条依 #1909 代理独审裁定」。main 的合入与人工确认范围见上文「main 的合入」「人工确认只保留两类」。
+**#1909 扩展。** P 类与 SPEC 经非作者独审 PASS 后由代理裁定并记账。P 类 resolution 首行写「本条依 #1909 代理独审裁定」。实际资金与权限见 ADR 0041。
 
 `wayfinder-workflow.md` 的「不碰决策票（v1）」只约束 wayfinder_engine 本体，裁决面是独立组件；该文同步加一行指向本文。
 
@@ -220,7 +220,7 @@ Sandcastle 宿主 `NewChanlun-sandcastle-host` 开启 `SANDCASTLE_HOST_AUTO_UPDA
 2. 裁决面 live：一张 T 类票走完分级、起草、独审、分支落文档、PR。
 3. 执行面：claim-loop 派出的实施工蜂实际产生输出（上下文非 0、有 commit 或明确 blocked 结论）。
 4. health-monitor 发现停摆能变 _red_ 并自愈，进度页可看。
-5. 以上改动经 PR 合入 main（分支保护的 `deepagents/review` 与 `ci-ok` 满足后由代理合入）。
+5. 由代理按 [Shipping](../../.agents/playbooks/shipping.md) 将 PR 合入 `main`。
 
 ### Codex 单票阶段交付（#1617，2026-10-25）
 
@@ -236,7 +236,7 @@ Codex 的受管提交提示使用 codex-implement-prompt.md / codex-review-promp
 
 - **实施交付**：resolution 绑定实际落地提交；已进入 origin/main 后才按已交付关票。关票评论只写当时已经成立的结果，附主线 SHA 与对应 CI run。纯决策票沿 wayfinder 的关票口径，不能用纯裁定豁免实施交付。
 - **验证与独审**：最终交付满足票面验收，评审覆盖最终产品差异；评审后新增代码必须补审，不能以“大头已评”放过尾部。纯文档/机械收据尾部能否复用旧证据，按 CODEX-CHILD 的实际产品字节与扫描差异核对。多提交交付仍须交代各提交的可构建性；纯文档豁免编译但不豁免适用检查。合入时用可构建的 squash 提交（#1394/#1488），不能借 squash 掩盖未验证的最终产物。
-- **CI 门**：沿本文「main 的合入」，非作者正式审查、ci-ok 与 strict 不能降低。红灯如实记录缺陷与承接票，不缩测试范围、不加 ignore、不改触发分支来伪造绿灯；已交付声明须指向实际主线，不拿其他树的绿色 CI 作证。
+- **CI 门。** 按 [Shipping](../../.agents/playbooks/shipping.md) 核对必需检查。红灯写明缺陷和承接票。不缩测试范围、不加 ignore、不改触发分支来伪造绿灯。已交付声明须指向实际主线。
 - **实体与恢复**：报告存在且可读，manifest 绑定 ticket、base/head 和实体摘要；新证据仓外，旧仓内合法调用继续验证 Git blob。无实体报告就写「无报告」。关票前处置本票未交付在制品；工位仅按 ADR 0004 的容器判据清理，保留其他 owner、在途工作及恢复入口，不再执行“关票即删工位”。
 - **验收声明**：对照型验收给出可定位的版本、文件或测试。缺对照时补齐或明确降级为不可按对照独立验收，并写可直接验证的条件；不能把缺口记成通过。豁免须有命题、命令及关键输出，覆盖不到的要求标未检验，不能越过票面明写的 AC。多票共用提交导致某项无法按票独验时，逐项记录该限制。
 - **编号**：`#N` 只指 GitHub 对应票，内部课题用谱系号或日期标签。
