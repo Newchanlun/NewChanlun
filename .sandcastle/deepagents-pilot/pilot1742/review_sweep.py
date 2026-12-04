@@ -661,11 +661,12 @@ class Sweep:
         latest = self._latest_current_run(all_targets)
         latest_target, outcome = latest[1:] if latest is not None else (None, None)
         final = outcome if outcome and outcome.get("verdict") != "STALE" else None
-        if final and "publication" in final:
+        if final and "publication" in final and latest_target is not None and latest_target.base_sha == base:
             return "done", None
         if running >= self.max_running:
             return "queued", None
-        if latest_target is not None and final:  # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
+        if latest_target is not None and final and "publication" not in final:
+            # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
             if latest_target.base_sha != base:
                 return "needs-reconcile", None
             return self._resume_once(number, head, latest_target.attempt, "publish")
@@ -954,7 +955,7 @@ class Sweep:
         return (state.get("head") == pr["head"]["sha"] and state.get("base") == base
                 and state.get("base_ref") == pr["base"]["ref"] == "main"
                 and state.get("base_repo_id") == repo_id and state.get("head_repo_id") == repo_id
-                and state.get("draft") is not True)
+                and state.get("draft") is False)
 
     def _read_review_status(self, head: str, app_id: int) -> dict[str, Any] | None:
         try:
@@ -1046,7 +1047,7 @@ class Sweep:
         is_head = candidate and head_free
         merge_ready = gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green
         if (candidate and merge_ready and not reviewing_now and app_id is not None
-                and self._current_contract_passed(number, head, remote_status)):
+                and self._current_contract_passed(number, head, remote_status, live=state)):
             return {"action": "merged"}, candidate, "merge"
         review_pending = reviewing_now or review_action in ("queued", "launch", "resume-review", "resume-publish", "running")
         if merge_ready and not review_pending:
@@ -1279,7 +1280,12 @@ class Sweep:
                                             armed = states[number]["auto_merge"] = True
                                             raise
                                         if live.get("auto_merge") is not False:
+                                            native_recheck = True
+                                            clean.clear()
                                             armed = states[number]["auto_merge"] = True
+                                            reason = f"{operation}前复核发现 PR #{number} 原生 auto-merge 已挂载或状态不明"
+                                            actions.append({"action": "native-auto-merge-enabled", "reason": reason})
+                                            raise EvidenceInsufficient(reason)
                                         allowed_mergeable = ("clean", "unstable") if write == "merge" else ("behind",)
                                         if (not self._matches_pr_target(pr, live, states[number]["base"])
                                                 or live.get("state", "open") != "open"

@@ -204,12 +204,22 @@ def _graded_contract(target: ReviewTarget) -> bool:
 
 def _valid_target_contract(target: ReviewTarget) -> bool:
     """登记字段有效后，才可把不匹配的契约视为历史契约。"""
-    return (isinstance(target.policy_version, str) and bool(target.policy_version)
+    ids = (target.repository_id, target.pr_number, target.base_repository_id, target.head_repository_id)
+    refs = (target.base_ref, target.head_ref)
+    shas = (target.base_sha, target.head_sha, target.merge_base_sha, target.controller_code_head)
+    return (all(type(value) is int and value > 0 for value in ids)
+            and all(isinstance(ref, str) and bool(ref) for ref in refs)
+            and all(isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha, re.ASCII) is not None for sha in shas)
+            and isinstance(target.policy_version, str) and bool(target.policy_version)
             and isinstance(target.review_contract, str)
             and (re.fullmatch(r"sha256:[0-9a-f]{64}", target.review_contract, re.ASCII) is not None
                  or (target.policy_version != POLICY and target.review_contract == ""))
+            and isinstance(target.patch_id, str)
+            and (re.fullmatch(r"sha256:[0-9a-f]{64}", target.patch_id, re.ASCII) is not None
+                 or (not _graded_contract(target) and target.patch_id == ""))
             and type(target.attempt) is int and target.attempt > 0
             and type(target.registered_at_ns) is int and target.registered_at_ns > 0
+            and type(target.reuse_planned) is bool
             and isinstance(target.run_id, str) and bool(target.run_id))
 
 
@@ -675,7 +685,7 @@ def _read_valid_registered_target(folder: Path) -> ReviewTarget | None:
     except (OSError, RuntimeError):
         return None
     if (target is not None and _valid_target_contract(target) and target.repository_id == REPOSITORY_ID
-            and type(target.pr_number) is int and target.pr_number > 0 and folder.name == target.key):
+            and folder.name == target.key):
         return target
     return None
 
@@ -1030,8 +1040,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         # 执行层的专用补丁读取工具见 #1971。
         if not patch_read:
             if role == "verifier":
-                return failed("核实器未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），"
-                              "核实结论不采信")
+                return failed("核实器未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），核实结论不采信")
             return failed("审查员未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），"
                           "PASS/BLOCK 均不采信")
         output = receipt["result"]

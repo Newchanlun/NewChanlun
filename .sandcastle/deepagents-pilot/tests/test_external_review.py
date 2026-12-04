@@ -1033,8 +1033,19 @@ def test_reaper_requires_bound_supervisor_exit(lane, monkeypatch, vm_trims, scen
     ("attempt", 0),
     ("repository_id", module.REPOSITORY_ID + 1),
     ("pr_number", 0),
+    ("base_repository_id", True),
+    ("head_repository_id", 0),
+    ("base_ref", ""),
+    ("head_ref", None),
+    ("merge_base_sha", None),
+    ("controller_code_head", "x"),
+    ("base_sha", "A" * 40),
+    ("head_sha", "e" * 39),
+    ("patch_id", ""),
+    ("patch_id", "sha256:" + "f" * 63),
+    ("reuse_planned", 1),
 ])
-def test_reaper_retains_bound_resources_when_registration_is_invalid(lane, monkeypatch, vm_trims, field, value):
+def test_cleanup_and_reaper_retain_volumes_when_registration_is_invalid(lane, monkeypatch, vm_trims, field, value):
     target = lane.target(1810, 1)
     invalid = replace(target, **{field: value})
     folder = lane.state_root / "runs" / invalid.key
@@ -1046,9 +1057,19 @@ def test_reaper_retains_bound_resources_when_registration_is_invalid(lane, monke
     module._save(folder / "target.json", asdict(invalid))
     module._save(worker / "launch.json", launch)
     module._save(worker / "process.json", {"pid": 4100, "launch_id": launch_id})
+    checkout = lane.checkout_root / invalid.run_id / worker.name
+    checkout.mkdir(parents=True)
+    module._save(worker / "prepare.json", {"run_id": invalid.run_id, "checkout": str(checkout)})
+    module._save(worker / "receipt.json", {**launch, "status": "completed", "container_closed": True,
+                                          "volume": volume, "volume_removed": False})
     monkeypatch.setattr(module, "_ps_rows", list)
     lane.docker = FakeDocker({volume: launch_id}, {"reviewer": (launch_id, volume)})
 
+    assert not (folder / "outcome.json").exists()
+    assert lane.cleanup_checkout(invalid, worker.name, folder) and not checkout.exists()
+    cleanup = module._read(worker / "checkout-cleanup.json")
+    assert (cleanup["volume_state"], cleanup["volume_reason"]) == ("retained", "target_registration_unverified")
+    assert not lane.docker.calls
     assert module._reaper_supervisor_state(worker, launch, set()) == "supervisor_state_unknown"
     entries = lane.reap_review_volumes()
 
@@ -1833,14 +1854,18 @@ def test_reviewer_block_hidden_by_stale_run_still_vetoes_reuse(lane, env, monkey
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
 
 
-def test_block_on_run_without_patch_id_still_vetoes_reuse(lane, env, monkeypatch):
+def test_current_block_registration_without_patch_id_requires_reconciliation(lane, env, monkeypatch):
     _, second = _second_opinion(lane, env, monkeypatch, ["BLOCK", "BLOCK"])
     path = lane.state_root / "runs" / ReviewTarget(**second["target"]).key / "target.json"
-    legacy = json.loads(path.read_text())
-    del legacy["patch_id"]
-    path.write_text(json.dumps(legacy))
-    result = lane.review_pr(1810)
-    assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
+    damaged = json.loads(path.read_text())
+    del damaged["patch_id"]
+    module._save(path, damaged)
+    target = lane.target(1810, 1)
+    assert not target.reuse_planned
+    before = (list(lane.gateway.sent), _launches(lane))
+    with pytest.raises(EffectPending, match="同 PR 存在无效或错放的 run 登记"):
+        lane.review_pr(1810)
+    assert (lane.gateway.sent, _launches(lane)) == before
 
 
 def test_interrupted_registration_without_target_json_is_still_admitted(lane, monkeypatch):
@@ -2091,12 +2116,15 @@ def test_unrelated_patch_registration_cannot_hide_a_later_block(lane, env, fault
     assert [r["model"] for r in result["reviews"]] == list(MODELS)
 
 
-@pytest.mark.parametrize("record_patch", [True, False])
-def test_verified_different_patch_does_not_veto_reuse(lane, env, record_patch):
+@pytest.mark.parametrize("record_patch", [True, False], ids=["当前契约有摘要", "历史契约无摘要"])
+def test_verified_different_patch_does_not_veto_reuse(lane, env, monkeypatch, record_patch):
     first = lane.review_pr(1810)
     _advance_main(lane, env, rewrite="另一份补丁\n")
     _modes(lane, **{model: "BLOCK" for model in MODELS})
-    blocked = lane.review_pr(1810)
+    with monkeypatch.context() as contract:
+        if not record_patch:
+            _use_contract(contract, MODELS, LEGACY_POLICY)
+        blocked = lane.review_pr(1810)
     old = ReviewTarget(**blocked["target"])
     assert blocked["verdict"] == "BLOCK"
     assert old.patch_id == module.patch_identity(lane.source, old.merge_base_sha, old.head_sha)

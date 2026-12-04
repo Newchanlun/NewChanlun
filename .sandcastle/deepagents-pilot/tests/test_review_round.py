@@ -568,7 +568,9 @@ def test_verifier_rejects_missing_or_forged_patch_read(lane, command):
         _put(lane, "fake-verifier-stdout", patch_output)
     result = lane.review_pr(1810)
     assert (result["verdict"], result["state"], result["graded_round"]) == ("FAILED", "error", None)
-    assert "核实器未读取冻结候选补丁" in result["verifier"]["reason"]
+    assert result["verifier"]["reason"] == (
+        "核实器未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），核实结论不采信"
+    )
     assert lane.gateway.sent == ["pending", "error"]
 
 

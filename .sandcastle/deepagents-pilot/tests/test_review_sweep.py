@@ -141,7 +141,7 @@ def published_pass(lane, pr=None, github=None, *, reused=False, attempt=1):
         head_repository_id=head["repo"]["id"], head_ref=head["ref"], head_sha=head["sha"],
         merge_base_sha=base["sha"], run_id=str(uuid.uuid4()), attempt=attempt,
         policy_version=review.POLICY, controller_code_head=base["sha"],
-        registered_at_ns=time.time_ns(), review_contract=review.REVIEW_CONTRACT,
+        registered_at_ns=time.time_ns(), patch_id="sha256:" + "a" * 64, review_contract=review.REVIEW_CONTRACT,
     )
     folder = lane.state_root / "runs" / target.key
     source_id = str(uuid.uuid4()) if reused else None
@@ -1819,18 +1819,15 @@ def test_new_head_after_push_gets_its_own_review(lane):
     assert len(host.spawned) == 2
 
 
-def test_main_advance_does_not_rereview_the_same_head(lane):
-    """F4：「已审完」按 head 判定；main 前进不把同一 head 拉回 pending、不重开双审。"""
+def test_review_only_sweep_uses_new_base_for_same_head(lane):
+    """仅派审的巡检不读落后状态；同一 head 的旧 base 终态不能代替新 base 审查。"""
     sweep, host, _ = make(lane)
-    sweep.tick()
-    git(lane.source, "checkout", "-q", "-b", "main-next", lane.gateway.pr["base"]["sha"])
-    (lane.source / "unrelated").write_text("main moved\n")
-    git(lane.source, "add", ".")
-    git(lane.source, "commit", "-qm", "main moved")
-    lane.gateway.pr["base"]["sha"] = git(lane.source, "rev-parse", "HEAD")
-    git(lane.source, "checkout", "-q", lane.gateway.pr["head"]["sha"])
+    assert acts(sweep.tick()) == ["launch"]
+    _advance_main_mid_flight(lane)
+    assert acts(sweep.tick()) == ["launch"]
     assert acts(sweep.tick()) == ["done"]
-    assert len(host.spawned) == 1 and lane.gateway.sent == ["pending", "success"]
+    assert host.spawned == [(1810, 1, lane.gateway.pr["head"]["sha"])] * 2
+    assert lane.gateway.sent == ["pending", "success", "pending", "success"]
 
 
 def test_only_stale_on_head_is_reviewed_again_with_next_attempt(lane):
@@ -2699,7 +2696,7 @@ def test_main_advance_then_catch_up_costs_no_extra_model_calls(lane, env):
     lane.gateway.pr["head"]["sha"] = first               # update 落地前：PR 仍是旧 head，落后
     github.states[1810] = {"mergeable_state": "behind"}
     actions = sweep.tick()
-    assert acts(actions) == ["done", "update-branch"]    # 不重审旧 head；先追平
+    assert acts(actions) == ["behind-awaiting-update", "update-branch"]  # 不重审旧 head；先追平
     lane.gateway.pr["head"]["sha"] = caught_up
     github.states[1810] = {"mergeable_state": "clean"}
     actions = sweep.tick()
@@ -4408,7 +4405,8 @@ def test_merge_gate_is_read_again_under_both_write_locks(lane, monkeypatch, behi
     target = published_pass(lane, github=github)
     number, head = target.pr_number, target.head_sha
     green(github, head)
-    github.states[number] = {"mergeable_state": "behind" if behind else "clean", "auto_merge": change != "native"}
+    github.states[number] = {"mergeable_state": "behind" if behind else "clean",
+                             "auto_merge": change in ("required unreadable", "native unreadable", "gate timeout")}
     required, checks, status, plan_one = github.required_checks, github.checks, github.review_status, sweep._plan_one
     ready = False
 
@@ -4536,6 +4534,55 @@ def test_locked_native_gate_rechecks_previously_withdrawn_peer(lane, monkeypatch
         assert github.calls == expected + ([("disable", peer)] if peer_state == "rearmed" else [])
 
 
+@pytest.mark.parametrize("write", ["merge", "update"])
+@pytest.mark.parametrize("mount", ["armed", "null", "missing"])
+def test_locked_pr_auto_merge_invalidates_repository_gate(lane, monkeypatch, write, mount):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    number, peer, later = 1810, 1811, 1812
+    _more_pulls(lane, github, [peer, later])
+    target = published_pass(lane, github=github)
+    next_target = published_pass(lane, github._pr(later), github)
+    green(github, target.head_sha)
+    green(github, next_target.head_sha)
+    github.states[number] = {"mergeable_state": "behind" if write == "update" else "clean"}
+    github.files[peer] = [{"filename": "rust/src/trading/order.rs"}]
+    read_pr = github.pr
+    gate_reads, pr_reads = [], []
+
+    def read_gate():
+        gate_reads.append(None)
+        if len(gate_reads) == 2:
+            _assert_review_write_locks_held(lane, number, target.head_sha)
+        return False
+
+    def read_live(n):
+        live = read_pr(n)
+        if len(gate_reads) >= 2:
+            pr_reads.append(n)
+            if n == number:
+                _assert_review_write_locks_held(lane, number, target.head_sha)
+                # 人工确认类同伴在初读和计划时均未挂载。
+                github.states[peer] = {"auto_merge": True}
+                if mount == "missing":
+                    live.pop("auto_merge")
+                else:
+                    live["auto_merge"] = True if mount == "armed" else None
+        return live
+
+    pulls = github.open_pulls()
+    monkeypatch.setattr(github, "allow_auto_merge", read_gate)
+    monkeypatch.setattr(github, "pr", read_live)
+    actions = sweep.merge_actions(pulls, {pr["number"]: github.pr(pr["number"]) for pr in pulls})
+
+    assert github.calls == [("disable", number), ("disable", peer)]
+    assert len(gate_reads) == 2 and pr_reads == [number, peer, later]
+    assert [a["action"] for a in actions if a.get("pr") is None] == ["native-auto-merge-enabled"]
+    assert acts(actions, number) == ["evidence-insufficient"]
+    assert acts(actions, peer) == ["native-auto-merge-withdraw", "needs-human-confirm"]
+    assert acts(actions, later) == ["waiting"]
+    assert [a["pr"] for a in actions if a.get("auto_merge_withdrawn")] == [number, peer]
+
+
 @pytest.mark.parametrize("setting", ["enabled", "unreadable"])
 @pytest.mark.parametrize("stage", ["pr_files", "pr"])
 @pytest.mark.parametrize("timeout", [False, True])
@@ -4590,7 +4637,8 @@ def test_gh_pr_reads_target_binding_from_single_response(monkeypatch):
 @pytest.mark.parametrize(("after_files", "change"), [
     (after_files, change)
     for after_files in (False, True)
-    for change in ({"base_ref": "other"}, {"base_repo_id": 42}, {"head_repo_id": 42}, {"draft": True},
+    for change in ({"base_ref": "other"}, {"base_repo_id": 42}, {"head_repo_id": 42},
+                   {"draft": True}, {"draft": None},
                    {"state": "closed"}, {"head": "e" * 40})
 ] + [
     (True, {"base": "e" * 40}),
@@ -4615,15 +4663,17 @@ def test_planning_rejects_pr_target_change(lane, after_files, change):
 @pytest.mark.parametrize("write", ["merge", "update"])
 @pytest.mark.parametrize("change", [
     {"base_ref": "other"}, {"base": "e" * 40}, {"base_repo_id": 42}, {"head_repo_id": 42},
-    {"draft": True}, {"state": "closed"}, {"state": None}, {"head": "e" * 40}, {"mergeable_state": "blocked"},
-    "read error", "read timeout", "unchanged",
+    {"draft": True}, {"draft": None}, {"state": "closed"}, {"state": None}, {"head": "e" * 40},
+    {"mergeable_state": "blocked"}, "missing draft", "read error", "read timeout", "unchanged",
 ])
 def test_write_rechecks_live_pr_binding_under_both_locks(lane, monkeypatch, write, change):
     sweep, _, github = make(lane, run=False, auto_merge=True)
     target = published_pass(lane, github=github)
     number, head = target.pr_number, target.head_sha
     green(github, head)
-    github.states[number] = {"mergeable_state": "behind" if write == "update" else "clean"}
+    planned_armed = isinstance(change, dict) or change == "missing draft"
+    github.states[number] = {"mergeable_state": "behind" if write == "update" else "clean",
+                             "auto_merge": planned_armed}
     pulls = github.open_pulls()
     states = {number: github.pr(number)}
     plan_one, read = sweep._plan_one, github.pr
@@ -4647,7 +4697,13 @@ def test_write_rechecks_live_pr_binding_under_both_locks(lane, monkeypatch, writ
             _hang()
         if change == "read error":
             raise OSError("PR 状态不可读")
-        return {**live, **change, "auto_merge": True} if isinstance(change, dict) else live
+        # 实时挂载已撤，单独检验实时目标校验；取消写入时仍按初读的挂载状态再尝试撤销。
+        live["auto_merge"] = False
+        if change == "missing draft":
+            live.pop("draft")
+        elif isinstance(change, dict):
+            live.update(change)
+        return live
 
     monkeypatch.setattr(sweep, "_plan_one", plan)
     monkeypatch.setattr(github, "pr", read_live)
@@ -4655,19 +4711,78 @@ def test_write_rechecks_live_pr_binding_under_both_locks(lane, monkeypatch, writ
         with pytest.raises(SourceUnreadable):
             sweep.merge_actions(pulls, states)
     else:
-        sweep.merge_actions(pulls, states)
+        actions = sweep.merge_actions(pulls, states)
+        if planned_armed:
+            assert acts(actions, number) == ["evidence-insufficient"]
+            assert "PR 目标或可合入状态已变化" in actions[-1]["reason"]
     assert read_locked == [number]
     assert github.calls == ([(write, number, head)] if change == "unchanged" else [("disable", number)])
 
 
-def test_merge_cannot_use_current_contract_pass_for_different_base(lane):
-    sweep, _, github = make(lane, run=False, auto_merge=True)
-    target = published_pass(lane, github=github)
+@pytest.mark.parametrize("mode", ["launch", "backoff", "queued", "unpublished"])
+def test_merge_cannot_use_current_contract_pass_for_different_base(lane, monkeypatch, mode):
+    sweep, host, github = make(lane, run=True, auto_merge=True)
+    target = ReviewTarget(**lane.review_pr(1810)["target"])
     green(github, target.head_sha)
     pr = lane.gateway.pr
-    pr["base"]["sha"] = "e" * 40
-    sweep.merge_actions([pr], {target.pr_number: github.pr(target.pr_number)})
-    assert not github.calls
+    number, head = target.pr_number, target.head_sha
+    new_base = git(lane.source, "rev-parse", f"{head}^")
+    assert target.base_sha != new_base
+    pr["base"]["sha"] = new_base  # main 前移到候选已有的首个提交；head 不变，PR 仍为 clean。
+    if mode == "backoff":
+        _more_pulls(lane, github, [1811])
+        github.states[1811] = {"mergeable_state": "behind"}
+        monkeypatch.setattr(sweep, "rate_limit_backoff", lambda: {"action": "rate-limit-backoff"})
+    elif mode == "queued":
+        sweep.max_running = 0
+    elif mode == "unpublished":
+        path = lane.state_root / "runs" / target.key / "outcome.json"
+        outcome = review._read(path)
+        outcome.pop("publication")
+        review._save(path, outcome)
+
+    actions = sweep.tick()
+
+    expected = {"backoff": "review-backoff", "queued": "queued", "unpublished": "needs-reconcile"}
+    assert acts(actions, number) == [expected.get(mode, "launch"), "waiting"]
+    waiting = next(a for a in actions if a.get("pr") == number and a["action"] == "waiting")
+    assert waiting["queue_head"] is (mode in ("launch", "queued"))
+    assert waiting["review_contract"] == ("审查仍在进行" if mode == "launch" else "当前审查契约未通过")
+    if mode == "launch":
+        assert host.spawned == [(number, 1, head)] and not github.calls
+        _, latest, outcome = sweep._latest_current_run(sweep._registered_head_runs(number, head))
+        assert latest.base_sha == new_base and outcome["publication"]["state"] == "success"
+        assert acts(sweep.tick(), number) == ["done", "merged"]
+        assert github.calls == [("merge", number, head)]
+    else:
+        assert not host.spawned
+        if mode == "backoff":
+            assert acts(actions, 1811)[-1] == "update-branch"
+            assert github.calls == [("update", 1811, github._pr(1811)["head"]["sha"])]
+        else:
+            assert not github.calls
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("merge_base_sha", None), ("controller_code_head", "x"), ("base_ref", ""),
+    ("base_repository_id", True), ("head_repository_id", 0),
+])
+def test_invalid_registration_without_outcome_yields_catchup_queue(lane, field, value):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    assert not (folder / "outcome.json").exists()
+    review._save(folder / "target.json", {**asdict(target), field: value})
+    _more_pulls(lane, github, [1811])
+    github.states.update({1810: {"mergeable_state": "behind"}, 1811: {"mergeable_state": "behind"}})
+    pulls = github.open_pulls()
+
+    with pytest.raises(ValueError, match="登记字段无效"):
+        sweep._registered_head_runs(1810, target.head_sha)
+    assert sweep._supervisor_activity(1810, target.head_sha, []) == "blocked"
+    actions = sweep.merge_actions(pulls, {pr["number"]: github.pr(pr["number"]) for pr in pulls})
+    assert acts(actions) == ["behind-waiting"] and actions[0]["queue_head"] is False
+    assert github.calls == [("update", 1811, github._pr(1811)["head"]["sha"])]
 
 
 @pytest.mark.parametrize("unsafe", ["missing ci-ok", "unsafe app"])
