@@ -1428,7 +1428,7 @@ def _combine_r47_results(name, got_closed, got_r47_c, r47_status, r47_green):
 
 
 def _is_clean_selftest_fail(got):
-    """严格核验外层断言脚本退出 10 的失败协议：零 stdout、无捕获/协议故障、无 Traceback/SELFTEST_FAULT/SELFTEST_PASS、完整换行且每行均为合法 UTF-8 的 SELFTEST_FAIL: 记录。"""
+    """严格核验外层断言脚本退出 10 的失败协议：零 stdout、stderr 未被 64 KiB 上限截断、无捕获/协议故障、无 Traceback/SELFTEST_FAULT/SELFTEST_PASS、完整换行且每行均为合法 UTF-8 的 SELFTEST_FAIL: 记录。"""
     rc, out_b, err_b = got
     if rc != 10 or out_b != b"":
         return False
@@ -1440,8 +1440,8 @@ def _is_clean_selftest_fail(got):
         sc.feed(err_b)
         sc.finish()
         err_proto = sc.summary()
-    _, p_fault_lines, _, p_invalid = err_proto
-    if p_invalid or p_fault_lines > 0:
+    p_err_total, p_fault_lines, _, p_invalid = err_proto
+    if p_invalid or p_fault_lines > 0 or p_err_total != len(err_b):
         return False
     if b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b or b"SELFTEST_PASS" in err_b:
         return False
@@ -1463,19 +1463,19 @@ def _record_assert_script_result(results, name, got):
         sc.feed(err_b)
         sc.finish()
         err_proto = sc.summary()
-    _, p_fault_lines, _, p_invalid = err_proto
-    if getattr(got, "capture_fault", None) or p_invalid or p_fault_lines > 0 or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
-        detail = b"SCRIPT_FAULT(crashed or faulted, rc=%d): %s" % (rc, (err_b or out_b)[:512])
+    p_err_total, p_fault_lines, _, p_invalid = err_proto
+    if getattr(got, "capture_fault", None) or p_invalid or p_fault_lines > 0 or p_err_total != len(err_b) or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+        detail = b"SCRIPT_FAULT(crashed, truncated stderr, or faulted, rc=%d): %s" % (rc, (err_b or out_b)[:512])
         results.append((name, False, (125, out_b, detail), "FAULT"))
         return
     if getattr(got, "timed_out", False):
-        if out_b or err_b:
+        if out_b or err_b or p_err_total > 0:
             detail = b"SCRIPT_FAULT(unexpected output before timeout, rc=%d): %s" % (rc, (err_b or out_b)[:512])
             results.append((name, False, (125, out_b, detail), "FAULT"))
             return
         results.append((name, False, got, "TIMEOUT"))
         return
-    if rc == 0 and out_b == b"SELFTEST_PASS\n" and err_b == b"":
+    if rc == 0 and out_b == b"SELFTEST_PASS\n" and err_b == b"" and p_err_total == 0:
         results.append((name, True, got, "PASS"))
         return
     if _is_clean_selftest_fail(got):
@@ -3168,6 +3168,8 @@ def _verify_assert_res(rc, label, res_path, tok, err_bytes=b"", out_bytes=None, 
         _sc_a.feed(err_bytes)
         _sc_a.finish()
         err_proto = _sc_a.summary()
+    if err_proto[0] != len(err_bytes):
+        raise _ProbeFault(f"{label} inner script stderr exceeded retained cap proto={err_proto!r} kept={len(err_bytes)}")
     if err_proto[3]:
         raise _ProbeFault(f"{label} inner script emitted malformed PRECHECK record on stderr proto={err_proto!r} stderr={err_bytes[:256]!r}")
     if err_proto[1] > allow_fault_lines:
@@ -3175,7 +3177,7 @@ def _verify_assert_res(rc, label, res_path, tok, err_bytes=b"", out_bytes=None, 
     txt = _read_inner_res(res_path).strip()
     if rc == 0 and txt == f"{tok}:PASS":
         return
-    if rc == 10 and (txt == f"{tok}:FAIL" or txt.startswith(f"{tok}:FAIL:")):
+    if rc == 10 and (txt == f"{tok}:FAIL" or txt.startswith(f"{tok}:FAIL:")) and f"{tok}:PASS" not in txt and f"{tok}:FAULT:" not in txt:
         msg = txt[len(tok) + 6:] if txt.startswith(f"{tok}:FAIL:") else "(empty assertion message)"
         raise AssertionError(f"{label} failed: {msg}")
     raise _ProbeFault(f"{label} exited without valid assertion marker rc={rc} res={txt!r} stderr={err_bytes[:256]!r}")
@@ -3205,7 +3207,13 @@ def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=
         raise _ProbeFault(f"{label} exited (rc={rc}) before entering main lines={lines!r} stderr={err_bytes[:256]!r}")
     if require_armed and f"{tok}:ARMED" not in lines:
         raise _ProbeFault(f"{label} exited (rc={rc}) before trigger armed lines={lines!r} stderr={err_bytes[:256]!r}")
+    main_rcs = [ln[len(tok) + 9:] for ln in lines if ln.startswith(f"{tok}:MAIN_RC:")]
     if rc < 0:
+        if allow_atexit_cancel_tb:
+            if main_rcs != ["0"]:
+                raise _ProbeFault(f"{label} atexit signal exit missing unique MAIN_RC:0 main_rcs={main_rcs!r} on signal {rc} lines={lines!r}")
+        elif main_rcs:
+            raise _ProbeFault(f"{label} emitted contradictory MAIN_RC={main_rcs!r} on signal {rc} lines={lines!r}")
         if p_fault_lines > 0:
             raise _ProbeFault(f"{label} emitted contradictory PRECHECK FAULT (count={p_fault_lines}, code={p_fault_code}) on signal {rc} proto={err_proto!r}")
         if out_bytes is not None and not _InnerStdoutProtocolValid(out_bytes, allow_green=True, allow_red=True):
@@ -3215,10 +3223,10 @@ def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=
         if rc in direct_rcs:
             if f"{tok}:ENTER" not in lines:
                 raise _ProbeFault(f"{label} exited (rc={rc}) before entering main lines={lines!r} stderr={err_bytes[:256]!r}")
-            if f"{tok}:MAIN_RC:{rc}" in lines:
-                raise AssertionError(f"{label} returned normally from main() with MAIN_RC:{rc} instead of direct exit lines={lines!r}")
-        elif f"{tok}:MAIN_RC:{rc}" not in lines:
-            raise _ProbeFault(f"{label} exited without valid main() marker rc={rc} lines={lines!r} stderr={err_bytes[:256]!r}")
+            if main_rcs:
+                raise AssertionError(f"{label} returned normally from main() with MAIN_RC={main_rcs!r} instead of direct exit lines={lines!r}")
+        elif main_rcs != [str(rc)]:
+            raise _ProbeFault(f"{label} exited without unique matching main() marker rc={rc} main_rcs={main_rcs!r} lines={lines!r} stderr={err_bytes[:256]!r}")
         if rc == 2:
             if p_fault_lines != 1 and not (allow_empty_fault and p_fault_lines == 0 and p_err_total == 0):
                 raise _ProbeFault(f"{label} invalid rc=2 protocol: expected 1 PRECHECK FAULT, got {p_fault_lines} (proto={err_proto!r}) stderr={err_bytes[:256]!r}")
@@ -4556,14 +4564,36 @@ def _probe_fn_00e_probe_supervisor():
                 raise AssertionError("_verify_runner_res accepted wrong fault code OUTPUT when GIT expected")
             except AssertionError as _ae_wc:
                 assert "expected PRECHECK FAULT GIT" in str(_ae_wc), f"unexpected AssertionError on wrong fault code: {_ae_wc}"
-            # require_direct_exit_rcs=(2,) must reject normal MAIN_RC:2 return and accept direct os._exit(2) only when ENTER+ARMED are recorded.
+            # require_direct_exit_rcs=(2,) must reject ANY MAIN_RC:* (including MAIN_RC:0 or MAIN_RC:2), normal exit must require unique matching MAIN_RC, and signal exit must reject MAIN_RC.
+            for _bad_mrc in ("MAIN_RC:2", "MAIN_RC:0"):
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:{_bad_mrc}\\n")
+                try:
+                    _verify_runner_res(2, "t_verify_direct_exit_rejects_main_rc", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
+                    raise AssertionError(f"_verify_runner_res accepted {_bad_mrc} when direct exit was required")
+                except AssertionError as _ae_de:
+                    assert "instead of direct exit" in str(_ae_de), f"unexpected AssertionError on direct exit check: {_ae_de}"
             with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:2\\n")
+                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:0\\n{tk_tb}:MAIN_RC:2\\n")
             try:
-                _verify_runner_res(2, "t_verify_direct_exit_rejects_main_rc", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
-                raise AssertionError("_verify_runner_res accepted MAIN_RC:2 when direct exit was required")
-            except AssertionError as _ae_de:
-                assert "instead of direct exit" in str(_ae_de), f"unexpected AssertionError on direct exit check: {_ae_de}"
+                _verify_runner_res(2, "t_verify_dup_main_rc", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x ok\\n", out_bytes=b"")
+                raise AssertionError("_verify_runner_res accepted duplicate MAIN_RC records on normal exit")
+            except _ProbeFault:
+                pass
+            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:0\\n")
+            try:
+                _verify_runner_res(-signal.SIGTERM, "t_verify_sig_with_main_rc", rp_tb, tk_tb, expected_sig=signal.SIGTERM, err_bytes=b"", out_bytes=b"")
+                raise AssertionError("_verify_runner_res accepted MAIN_RC on signal exit")
+            except _ProbeFault:
+                pass
+            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                _f_tb.write(f"{tk_tb}:FAIL:bad\\n{tk_tb}:PASS\\n")
+            try:
+                _verify_assert_res(10, "t_verify_assert_contradictory", rp_tb, tk_tb, b"", out_bytes=b"")
+                raise AssertionError("_verify_assert_res accepted contradictory FAIL+PASS result file")
+            except _ProbeFault:
+                pass
             with open(rp_tb, "w", encoding="utf-8") as _f_tb:
                 _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n")
             _verify_runner_res(2, "t_verify_direct_exit_ok", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
@@ -6076,6 +6106,14 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "orig_fork = g['os'].fork\\n"
                 "orig_open_std = g['open_std_fd']\\n"
                 "orig_check = g['check']\\n"
+                "def _drain_eof(fd):\\n"
+                "    buf = []\\n"
+                "    while True:\\n"
+                "        ch = os.read(fd, 4096)\\n"
+                "        if not ch: break\\n"
+                "        buf.append(ch)\\n"
+                "    return b''.join(buf)\\n"
+                "want_green_s = b'PRECHECK GREEN OK ' + want_s + b' role=proof' + bytes([10])\\n"
                 "# (0) R118: Linux PID 1 (os.getpid() == 1) must fail closed with GIT pid1 FAULT (rc=2), 0 forks, 0 stdout.\\n"
                 "orig_getpid = g['os'].getpid\\n"
                 "fork_p1 = [0]\\n"
@@ -6087,14 +6125,14 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    g['open_std_fd'] = lambda fd: wp1o if fd == 1 else (wp1e if fd == 2 else orig_open_std(fd))\\n"
                 "    rc_p1 = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
                 "    os.close(wp1o); wp1o = None; os.close(wp1e); wp1e = None\\n"
-                "    out_p1 = os.read(rp1o, 4096); err_p1 = os.read(rp1e, 4096)\\n"
+                "    out_p1 = _drain_eof(rp1o); err_p1 = _drain_eof(rp1e)\\n"
                 "    assert rc_p1 == 2 and fork_p1[0] == 0 and out_p1 == b'' and b'PRECHECK FAULT GIT pid1 ' in err_p1, f'PID 1 was not rejected (R118): rc={rc_p1} fork={fork_p1[0]} out={out_p1!r} err={err_p1!r}'\\n"
                 "finally:\\n"
                 "    g['os'].getpid = orig_getpid; g['os'].fork = orig_fork; g['open_std_fd'] = orig_open_std\\n"
                 "    os.close(rp1o); os.close(rp1e)\\n"
                 "    if wp1o is not None: os.close(wp1o)\\n"
                 "    if wp1e is not None: os.close(wp1e)\\n"
-                "# (1) Inherited SIGTERM=SIG_IGN: green run must install _raise_cancel during check().\\n"
+                "# (1) Inherited SIGTERM=SIG_IGN: green run must install _raise_cancel during check(), emit exact GREEN line and empty stderr.\\n"
                 "seen_hdl = []\\n"
                 "signal.signal(signal.SIGTERM, signal.SIG_IGN)\\n"
                 "r1o, w1o = os.pipe(); r1e, w1e = os.pipe()\\n"
@@ -6105,13 +6143,18 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    g['check'] = check_seen_hdl\\n"
                 "    g['open_std_fd'] = lambda fd: w1o if fd == 1 else (w1e if fd == 2 else orig_open_std(fd))\\n"
                 "    rc1 = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
-                "    assert rc1 == 0, f'inherited SIG_IGN green run failed: rc={rc1}'\\n"
+                "    os.close(w1o); w1o = None; os.close(w1e); w1e = None\\n"
+                "    out1 = _drain_eof(r1o); err1 = _drain_eof(r1e)\\n"
+                "    assert rc1 == 0, f'inherited SIG_IGN green run failed: rc={rc1} out={out1!r} err={err1!r}'\\n"
+                "    assert out1 == want_green_s and err1 == b'', f'inherited SIG_IGN unexpected output (R95): out={out1!r} err={err1!r}'\\n"
                 "    assert seen_hdl == [g['_raise_cancel']], f'SIGTERM=SIG_IGN skipped cancel handler registration (R95): {seen_hdl!r}'\\n"
                 "finally:\\n"
                 "    g['check'] = orig_check; g['open_std_fd'] = orig_open_std\\n"
                 "    signal.signal(signal.SIGTERM, signal.SIG_DFL)\\n"
-                "    os.close(r1o); os.close(w1o); os.close(r1e); os.close(w1e)\\n"
-                "# (2) Inherited blocked SIGTERM: check() must run with SIGTERM unblocked; startup SIG_UNBLOCK EPERM must fail closed with 0 forks.\\n"
+                "    os.close(r1o); os.close(r1e)\\n"
+                "    if w1o is not None: os.close(w1o)\\n"
+                "    if w1e is not None: os.close(w1e)\\n"
+                "# (2) Inherited blocked SIGTERM: check() must run with SIGTERM unblocked, emit exact GREEN line and empty stderr; startup SIG_UNBLOCK EPERM must fail closed with 0 forks.\\n"
                 "seen_blk = []\\n"
                 "saved_m = orig_pm(signal.SIG_BLOCK, {signal.SIGTERM})\\n"
                 "r2o, w2o = os.pipe(); r2e, w2e = os.pipe()\\n"
@@ -6122,12 +6165,17 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    g['check'] = check_unblocked\\n"
                 "    g['open_std_fd'] = lambda fd: w2o if fd == 1 else (w2e if fd == 2 else orig_open_std(fd))\\n"
                 "    rc2 = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
-                "    assert rc2 == 0, f'inherited blocked SIGTERM green run failed: rc={rc2}'\\n"
+                "    os.close(w2o); w2o = None; os.close(w2e); w2e = None\\n"
+                "    out2 = _drain_eof(r2o); err2 = _drain_eof(r2e)\\n"
+                "    assert rc2 == 0, f'inherited blocked SIGTERM green run failed: rc={rc2} out={out2!r} err={err2!r}'\\n"
+                "    assert out2 == want_green_s and err2 == b'', f'inherited blocked SIGTERM unexpected output (R96): out={out2!r} err={err2!r}'\\n"
                 "    assert seen_blk == [False], f'SIGTERM stayed blocked during check() (R96): {seen_blk!r}'\\n"
                 "finally:\\n"
                 "    g['check'] = orig_check; g['open_std_fd'] = orig_open_std\\n"
                 "    orig_pm(signal.SIG_SETMASK, saved_m)\\n"
-                "    os.close(r2o); os.close(w2o); os.close(r2e); os.close(w2e)\\n"
+                "    os.close(r2o); os.close(r2e)\\n"
+                "    if w2o is not None: os.close(w2o)\\n"
+                "    if w2e is not None: os.close(w2e)\\n"
                 "fork_u = [0]\\n"
                 "def count_fork_u(): fork_u[0] += 1; return orig_fork()\\n"
                 "def deny_start_unblock(how, sigs):\\n"
@@ -6141,7 +6189,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    g['open_std_fd'] = lambda fd: w3o if fd == 1 else (w3e if fd == 2 else orig_open_std(fd))\\n"
                 "    rc3 = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
                 "    os.close(w3o); w3o = None; os.close(w3e); w3e = None\\n"
-                "    out3 = os.read(r3o, 4096); err3 = os.read(r3e, 4096)\\n"
+                "    out3 = _drain_eof(r3o); err3 = _drain_eof(r3e)\\n"
                 "    assert rc3 == 2 and fork_u[0] == 0 and out3 == b'' and b'PRECHECK FAULT GIT cancel ' in err3, f'startup SIG_UNBLOCK EPERM did not fail closed: rc={rc3} fork={fork_u[0]} out={out3!r} err={err3!r}'\\n"
                 "finally:\\n"
                 "    g['signal'].pthread_sigmask = orig_pm; g['os'].fork = orig_fork; g['open_std_fd'] = orig_open_std\\n"
@@ -6553,8 +6601,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                             os.close(w_g3); w_g3 = None
                             os.close(w_ge3); w_ge3 = None
                             out_g3 = os.read(r_g3, 4096)
-                            assert rc_g3 == 2, f"occupied SIGALRM before GREEN emit did not exit 2 (R105): rc={rc_g3} out={out_g3!r}"
-                            assert out_g3 == b"", f"occupied SIGALRM wrote stdout bytes before failing (R105): {out_g3!r}"
+                            err_g3 = os.read(r_ge3, 4096)
+                            assert rc_g3 == 2, f"occupied SIGALRM before GREEN emit did not exit 2 (R105): rc={rc_g3} out={out_g3!r} err={err_g3!r}"
+                            assert out_g3 == b"" and err_g3 == b"", f"occupied SIGALRM wrote unexpected output before failing (R105): out={out_g3!r} err={err_g3!r}"
                         finally:
                             signal.signal(signal.SIGALRM, signal.SIG_IGN)
                             os.close(r_g3)
@@ -8562,18 +8611,24 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "threading.Thread.start = fail_tstart\\n"
                 "try:\\n"
                 "    g['check'] = lambda *a, **kw: (b'0' * 40, b'proof')\\n"
-                "    r_rt, w_rt = os.pipe()\\n"
+                "    r_rto, w_rto = os.pipe()\\n"
+                "    r_rte, w_rte = os.pipe()\\n"
+                "    orig_open_std = g['open_std_fd']\\n"
                 "    try:\\n"
-                "        orig_open_std = g['open_std_fd']\\n"
-                "        g['open_std_fd'] = lambda fd: w_rt if fd in (1, 2) else orig_open_std(fd)\\n"
+                "        g['open_std_fd'] = lambda fd: w_rto if fd == 1 else (w_rte if fd == 2 else orig_open_std(fd))\\n"
                 "        try:\\n"
                 "            rc_rt = m['main']([sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[3], 'proof/x'])\\n"
                 "        except RuntimeError as e_rt:\\n"
                 "            raise AssertionError(f'Thread.start RuntimeError escaped main(): {e_rt}')\\n"
-                "        assert rc_rt == 2, f'expected rc=2 on Thread.start RuntimeError, got {rc_rt}'\\n"
+                "        os.close(w_rto); w_rto = None; os.close(w_rte); w_rte = None\\n"
+                "        out_rt = os.read(r_rto, 4096); err_rt = os.read(r_rte, 4096)\\n"
+                "        assert rc_rt == 2 and out_rt == b'' and err_rt == b'', f'expected rc=2 with empty output on Thread.start RuntimeError, got rc={rc_rt} out={out_rt!r} err={err_rt!r}'\\n"
                 "        assert tstart_cnt[0] >= 1, 'Thread.start hook did not fire'\\n"
                 "    finally:\\n"
-                "        os.close(r_rt); os.close(w_rt)\\n"
+                "        g['open_std_fd'] = orig_open_std\\n"
+                "        os.close(r_rto); os.close(r_rte)\\n"
+                "        if w_rto is not None: os.close(w_rto)\\n"
+                "        if w_rte is not None: os.close(w_rte)\\n"
                 "finally:\\n"
                 "    threading.Thread.start = orig_tstart\\n"
             )
@@ -8862,13 +8917,14 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         def _probe_fn_11b_steady_red_lines():
             # 11b) Steady writable stdout emitting many red lines beyond STDOUT_WRITE_TIMEOUT_SEC total wall time must NOT drop trailing lines.
             r_st, w_st = os.pipe()
+            r_ste, w_ste = os.pipe()
             orig_out_timeout = g["STDOUT_WRITE_TIMEOUT_SEC"]
             orig_check = g["check"]
             orig_raw_w11 = g["_raw_write_once"]
             orig_open_std = g["open_std_fd"]
             try:
                 g["STDOUT_WRITE_TIMEOUT_SEC"] = 0.2
-                g["open_std_fd"] = lambda fd: w_st if fd == 1 else orig_open_std(fd)
+                g["open_std_fd"] = lambda fd: w_st if fd == 1 else (w_ste if fd == 2 else orig_open_std(fd))
                 def fake_check(repo_a, base_a, head_a, br_a, app_a, red_cb):
                     for i in range(6):
                         red_cb("PATH_SCOPE", f"formal_math/Chan/Thm/F{i}.lean".encode("ascii"), "bad")
@@ -8881,18 +8937,29 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 g["_raw_write_once"] = slow_writable_write
                 rc_st = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
                 assert rc_st == 1, f"expected rc=1 for steady reds, got {rc_st}"
-                os.close(w_st)
-                w_st = None
-                out_data = os.read(r_st, 65536)
-                assert len(out_data.splitlines()) == 6, f"dropped red lines on steady writable stdout: {len(out_data.splitlines())}"
+                os.close(w_st); w_st = None
+                os.close(w_ste); w_ste = None
+                out_chunks, err_chunks = [], []
+                while True:
+                    ch = os.read(r_st, 65536)
+                    if not ch: break
+                    out_chunks.append(ch)
+                while True:
+                    ch = os.read(r_ste, 65536)
+                    if not ch: break
+                    err_chunks.append(ch)
+                want_reds = b"".join(f"PRECHECK RED PATH_SCOPE formal_math/Chan/Thm/F{i}.lean bad".encode("ascii") + bytes([10]) for i in range(6))
+                assert b"".join(out_chunks) == want_reds and b"".join(err_chunks) == b"", f"unexpected steady red output: out={b''.join(out_chunks)!r} err={b''.join(err_chunks)!r}"
             finally:
                 g["STDOUT_WRITE_TIMEOUT_SEC"] = orig_out_timeout
                 g["check"] = orig_check
                 g["_raw_write_once"] = orig_raw_w11
                 g["open_std_fd"] = orig_open_std
-                os.close(r_st)
+                os.close(r_st); os.close(r_ste)
                 if w_st is not None:
                     os.close(w_st)
+                if w_ste is not None:
+                    os.close(w_ste)
         _run_forked_probe('11b_steady_red_lines', _probe_fn_11b_steady_red_lines)
     finally:
         g["GIT_TIMEOUT_SEC"], g["git_argv"] = orig_timeout, orig_argv
@@ -9384,6 +9451,8 @@ def _verify_mutant_evaluator():
     _record_assert_script_result(as_recs, "f_stray_out", (10, b"extra\n", b"SELFTEST_FAIL: boom\n"))
     _record_assert_script_result(as_recs, "f_mixed_err", (10, b"", b"noise\nSELFTEST_FAIL: boom\n"))
     _record_assert_script_result(as_recs, "f_bad_utf8", (10, b"", b"SELFTEST_FAIL: \xff\n"))
+    _record_assert_script_result(as_recs, "f_trunc_err", _RunResult(10, b"", b"SELFTEST_FAIL: boom\n", err_proto=(70000, 0, None, False)))
+    _record_assert_script_result(as_recs, "p_trunc_err", _RunResult(0, b"SELFTEST_PASS\n", b"", err_proto=(70000, 0, None, False)))
     as_map = {e[0]: (e[1], e[3]) for e in as_recs}
     # allow_unescaped_red_obj 仅放行已知单个对象名内部的未转义换行且拒绝额外记录、其他对象与不良 stderr。
     _nl_obj = F + b"Chan/Thm/A\nB.lean"
@@ -9426,6 +9495,8 @@ def _verify_mutant_evaluator():
             "f_stray_out": (False, "FAULT"),
             "f_mixed_err": (False, "FAULT"),
             "f_bad_utf8": (False, "FAULT"),
+            "f_trunc_err": (False, "FAULT"),
+            "p_trunc_err": (False, "FAULT"),
         },
         _classify_results(to_fault_out) == ([], [], ["c1"], []),
         evaluate_mutant_result(("c1",), ("c1",), *_classify_results(to_fault_out))[0] == "FAULT",
