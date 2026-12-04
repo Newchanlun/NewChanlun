@@ -460,6 +460,121 @@ def test_merge_defers_without_blocking_when_pr_lock_is_held(lane):
     assert github.calls == [("merge", 1810, head)]
 
 
+def test_native_auto_merge_withdrawn_when_old_success_or_diverged_and_ci_pending(lane, monkeypatch):
+    """即使仓库开了 allow_auto_merge 且 CI 尚未完成，只要远端挂着旧合同/不匹配的 success 而本地未在当前合同下放行，
+    PR 挂着的 GitHub 原生 auto-merge 必须立即撤销，防止 CI 转绿后被 GitHub 自行合入。"""
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    github.allow_auto_merge = lambda: True
+    github.states[1810] = {"auto_merge": True}
+    # 场景 A：旧双审已发 success，ci-ok 仍在 pending，PR 已挂原生 auto-merge。
+    with monkeypatch.context() as legacy:
+        _external_review._use_contract(legacy, _external_review.LEGACY_MODELS, _external_review.LEGACY_POLICY)
+        a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS" and a1["publication"]["state"] == "success"
+    green(github, head, **{"ci-ok": "pending"})
+    github.review_descriptions[head] = a1["publication"]["description"]
+
+    sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert acts(actions, 1810) == ["launch", "waiting"]
+    assert ("disable", 1810) in github.calls and ("merge", 1810, head) not in github.calls
+    waiting = next(a for a in actions if a.get("pr") == 1810 and a["action"] == "waiting")
+    assert waiting["review_ready"] is False and waiting["auto_merge_withdrawn"] is True
+
+    # 场景 B：当前合同 A2 已发布 PASS，但远端仍保留 A1 的旧 description（needs-reconcile），CI 仍在 pending，PR 挂原生 auto-merge。
+    a2 = lane.review_pr(1810, 2)
+    assert a2["verdict"] == "PASS"
+    github.calls.clear()
+    host.rows.clear()
+    github.review_descriptions[head] = a1["publication"]["description"]
+    actions_b = sweep.tick()
+    assert acts(actions_b, 1810) == ["done", "needs-reconcile"]
+    rec = next(a for a in actions_b if a.get("pr") == 1810 and a["action"] == "needs-reconcile")
+    assert rec["queue_head"] is False and rec["review_ready"] is False and rec["auto_merge_withdrawn"] is True
+    assert github.calls == [("disable", 1810)]
+
+
+def test_second_pr_recheck_timeout_aborts_before_any_merge_in_round(lane, capsys):
+    """同轮两个 PR 都计划合入时，第二个 PR 在锁内二次复核检查时超时：本轮一个 PR 也不得合入（读超时在首次写之前），
+    写 round-skipped 并释放第一个 PR 已拿的锁。"""
+    import fcntl
+
+    github = FakeGitHub(lane)
+    _more_pulls(lane, github, [1805])
+    head_1805 = f"{1805:040d}"
+    head_1810 = lane.gateway.pr["head"]["sha"]
+    green(github, head_1805)
+    green(github, head_1810)
+    seed_published_pass(lane, 1805, head_1805, github=github)
+    a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS"
+
+    seen_1810 = {"n": 0}
+    original_checks = github.checks
+
+    def checks_timeout_on_second_1810(h, bindings):
+        if h == head_1810:
+            seen_1810["n"] += 1
+            if seen_1810["n"] == 2:
+                _hang()
+        return original_checks(h, bindings)
+
+    github.checks = checks_timeout_on_second_1810
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    assert ServeRound(sweep, clock=Clock())() is None
+    assert [c for c in github.calls if c[0] == "merge"] == []
+    lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
+    assert lines[-1]["action"] == "round-skipped"
+    # 第一个 PR 1805 在复核阶段拿过的 PR 锁与 head 状态锁在异常退出时必须已全部释放。
+    for lock_path in (
+        lane.state_root / "pr-locks" / "p1805.lock",
+        lane.state_root / "status-locks" / f"r1150335160-{head_1805}" / "owner.lock",
+    ):
+        fd = os.open(lock_path, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        finally:
+            os.close(fd)
+
+
+def test_merge_serializes_with_same_head_peer_pr_status_publication(lane):
+    """两个 PR 共享同一 head SHA 时，合入前复核与 github.merge 必须共同持有 (repo, head) 状态锁：
+    对端 PR 持状态锁发布时本 PR 不合入也不阻塞；本 PR 合入期间，对端 PR 无法拿到同一 head 的状态锁覆写描述。"""
+    from pilot1742.external_review import EffectPending
+
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    _same_head_pulls(lane, github, [1811])
+    a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS"
+    green(github, head)
+    repo_id = a1["target"]["repository_id"]
+
+    # 对端 PR 1811 正在发布同一 head 的状态（持有 head_status_lock）时，PR 1810 非阻塞推迟合入。
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    with lane.head_status_lock(repo_id, head):
+        actions = sweep.tick()
+    assert acts(actions, 1810) == ["done", "waiting"]
+    assert ("merge", 1810, head) not in github.calls
+
+    # 放锁后，PR 1810 合入期间必须同时持有 PR 锁和 (repo, head) 状态锁，阻断同 head 对端发布。
+    peer_blocked = {"ok": False}
+
+    def merge_checking_head_status_lock(number, sha):
+        with pytest.raises(EffectPending):
+            with lane.head_status_lock(repo_id, sha):
+                pass
+        peer_blocked["ok"] = True
+        github.calls.append(("merge", number, sha))
+
+    github.merge = merge_checking_head_status_lock
+    actions_after = sweep.tick()
+    assert acts(actions_after, 1810) == ["done", "merged"]
+    assert peer_blocked["ok"] is True
+    assert ("merge", 1810, head) in github.calls
+
+
 def test_auto_merge_fails_closed_when_no_local_review_run_exists(lane):
     """远端 commit status 已有 deepagents/review=success（例如来自同 SHA 的旧 PR 或旧状态目录），
     但本状态目录下缺少本 PR、本 head 的当前合同已发布 PASS 时，自动合入必须 fail-closed 不合入。"""

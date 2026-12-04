@@ -623,6 +623,13 @@ class ExternalReview:
 
     _pr_lock = pr_lock
 
+    @contextmanager
+    def head_status_lock(self, repository_id: int, head_sha: str) -> Iterator[HeadOwnership]:
+        """与 StatusPublisher.publish 共用同一按 (repository_id, head_sha) 划分的非阻塞状态锁。
+        合入前复核与 github.merge() 持有本锁，防止同 head 的其他 PR 在复核后、合入前覆写远端 commit status。"""
+        with head_status(self.state_root / "status-locks", repository_id, head_sha) as ownership:
+            yield ownership
+
     def recent_input_tokens(self, window_seconds: int = 86400) -> int:
         """近 window 内结束的 reviewer 回执里记下的输入 token 合计（worker 写入 receipt.usage）。读不了的回执跳过；
         没有 usage 字段的旧回执（本闸上线前）记 0。用量未报的（usage.reported 为 false：被关停的独审）按命令数估算，

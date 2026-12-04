@@ -1,5 +1,5 @@
 // #1456：原生 Codex 子代理管理一个外部 Sandcastle/Codex 工蜂；一次运行，不取票、不合入。
-import { useScheduler } from "./scheduler-config.mts";
+import { EXTERNAL_REVIEW_ONLY_MODELS, useScheduler } from "./scheduler-config.mts";
 import type { AgentProvider, NoSandboxHandle } from "@ai-hero/sandcastle";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
@@ -20,8 +20,8 @@ export const MODEL = MAIN_MODEL;
 /** deepagents/review 的正式审查员，与 deepagents-pilot/pilot1742/external_review.py 的 MODELS 相同（测试核对）。
  *  单列出来，主模型被 SANDCASTLE_MAIN_MODEL 换成别的值时审查员仍能派发。 */
 export const EXTERNAL_REVIEW_MODELS: readonly string[] = ["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh"];
-/** 仅在正式独审入口配置了专属基础指令的模型，不向通用工蜂入口开放。 */
-export const EXTERNAL_REVIEW_ONLY_MODELS: ReadonlySet<string> = new Set(["gemini-4-neon-xhigh"]);
+/** 仅在正式独审入口配置了专属基础指令的模型，不向通用工蜂入口开放（唯一来源见 scheduler-config.mts）。 */
+export { EXTERNAL_REVIEW_ONLY_MODELS };
 const PILOT_ALLOWED_MODELS = ["gpt-6.2-sol", "gpt-6.2-astra", "claude-fable-5-2", "claude-sonnet-5-5"] as const;
 /** #1742：通用工蜂可显式选的模型；缺省仍是 MODEL。保留历史显式模型，仅限独审的模型不进本表。 */
 export const ALLOWED_MODELS: readonly string[] = [

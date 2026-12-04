@@ -75,6 +75,7 @@ import sys
 import time
 import traceback
 from collections.abc import Callable
+from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Protocol
@@ -85,6 +86,7 @@ from .external_review import (
     POLICY,
     REVIEW_CONTRACT,
     STATE_ROOT,
+    EffectPending,
     ExternalReview,
     _git,
     git_environment,
@@ -634,6 +636,16 @@ class Sweep:
     def _latest_review_ready(self, number: int, head: str, remote_review: str | None = "success") -> bool:
         return self._latest_review_state(number, head, remote_review) == "ready"
 
+    def _latest_repo_id(self, number: int, head: str, pr: dict[str, Any]) -> int | None:
+        runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
+        latest = latest_registered(runs)
+        if latest is not None:
+            repo_id = latest["target"].get("repository_id")
+            if type(repo_id) is int:
+                return repo_id
+        fallback = ((pr.get("base") or {}).get("repo") or {}).get("id")
+        return fallback if type(fallback) is int else None
+
     def _plan_one(self, pr: dict[str, Any], state: dict[str, Any], gate_ok: bool, head_free: bool,
                   reviewing_now: bool = False, review_action: str | None = None,
                   bindings: dict[str, int] | None = None) -> tuple[dict[str, Any], bool, str | None]:
@@ -651,13 +663,14 @@ class Sweep:
             raise
         except Exception as error:
             raise EvidenceInsufficient(f"复核 head 失败：{type(error).__name__}: {error}") from None
+        armed = bool(state["auto_merge"] or again["auto_merge"])
         if again["head"] != head:
             return ({"action": "head-moved", "classified": head, "now": again["head"]}, False,
-                    "disable" if state["auto_merge"] or again["auto_merge"] else None)
+                    "disable" if armed else None)
         gated = human_gated(files)
         if gated:
             return ({"action": "needs-human-confirm", "gated": gated}, False,
-                    "disable" if state["auto_merge"] or again["auto_merge"] else None)
+                    "disable" if armed else None)
         try:
             checks = self.github.checks(head, bindings or {})
         except SourceUnreadable:
@@ -670,12 +683,12 @@ class Sweep:
         review_ready = review_state == "ready"
         if review_action == "done" and review_state == "reconcile":
             # 本 head 本地审查已发布终态（decide 返回 done，不会再自动派审），但远端状态或描述与本地记录不一致：
-            # 标为待对账并释放队首，既不合入也不阻塞后续 PR 追平。
+            # 标为待对账并释放队首，若挂着 GitHub 原生 auto-merge 必须撤销，避免旧 success 绕过当前审查合同。
             return {"action": "needs-reconcile",
                     "reason": "本地审查已终态，但远端 deepagents/review 状态或描述与本地当前合同发布记录不一致",
                     "checks": {name: checks.get(name) for name in MERGE_CHECKS},
                     "mergeable_state": state["mergeable_state"],
-                    "queue_head": False, "review_ready": False}, False, None
+                    "queue_head": False, "review_ready": False}, False, ("disable" if armed else None)
         all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS) and review_ready
         # 本 head 已发布失败结论（BLOCK/error）时追平只会换来注定被拦的重审；落后时其余检查失败可能是旧 base 造成的，
         # 追平给一次新 CI；不落后时检查失败要作者处理；不落后、三项全绿却不可合入（blocked/unknown 等）的也不占队首。
@@ -683,6 +696,15 @@ class Sweep:
                      and (behind or not any(checks.get(name) == "failure" for name in MERGE_CHECKS))
                      and (behind or not all_green or state["mergeable_state"] in ("clean", "unstable")))
         is_head = candidate and head_free
+        if not review_ready and armed:
+            # 本地审查未在当前合同下放行而 PR 仍挂着 GitHub 原生 auto-merge：先撤掉原生 auto-merge，
+            # 防止远端残留旧 attempt/其他 PR 的 success 在其余 CI 转绿后被 GitHub 自行合入。
+            if behind:
+                return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
+                        "queue_head": is_head, "review_ready": False}, candidate, "disable"
+            return {"action": "waiting", "checks": {name: checks.get(name) for name in MERGE_CHECKS},
+                    "mergeable_state": state["mergeable_state"], "queue_head": is_head, "review_ready": False,
+                    **({} if gate_ok else {"gate": "ci-ok 未设为必需检查"})}, candidate, "disable"
         if behind:
             if is_head and not reviewing_now:  # 本地有在途审查时不追平
                 return {"action": "update-branch"}, True, "update"
@@ -776,13 +798,13 @@ class Sweep:
             if unsafe:  # 执行器自写的 success 会满足必需检查，正式审查可能还没跑完就合入：本轮不合入
                 gate_ok = False
                 actions.append({"action": "auto-merge-unsafe", "reason": unsafe})
-        plan: list[tuple[dict[str, Any], dict[str, Any], str | None, bool]] = []
+        plan: list[tuple[dict[str, Any], dict[str, Any], str | None, bool, int | None]] = []
         head_free = True
         for pr in pulls:  # 与 tick 同序（PR 号升序）：队首是第一个仍可能合入的 PR
             number = pr["number"]
             entry = {"pr": number, "head": pr["head"]["sha"]}
             if number in unreadable:  # 状态读不到，不知道挂没挂原生 auto-merge：照撤
-                plan.append((entry, {"action": "evidence-insufficient", "reason": "读取 PR 状态失败"}, "disable", True))
+                plan.append((entry, {"action": "evidence-insufficient", "reason": "读取 PR 状态失败"}, "disable", True, None))
                 continue
             if number not in states:
                 continue
@@ -792,7 +814,8 @@ class Sweep:
             try:
                 result, claimed, write = self._plan_one(pr, states[number], gate_ok, head_free and evidence_ok,
                                                         number in reviewing_now, review_actions.get(number), bindings)
-                if result["action"] not in ("head-moved", "needs-human-confirm"):
+                if (result["action"] not in ("head-moved", "needs-human-confirm", "needs-reconcile")
+                        and result.get("review_ready", True)):
                     clean.add(number)
             except SourceUnreadable:
                 raise
@@ -801,70 +824,113 @@ class Sweep:
                 reason = str(error) if kind == "evidence-insufficient" else f"{type(error).__name__}: {error}"
                 result, write = {"action": kind, "reason": reason}, ("disable" if armed else None)
             head_free = head_free and not claimed
-            plan.append((entry, result, write, armed))
-        for entry, result, write, armed in plan:
-            number, head = entry["pr"], entry["head"]
-            write_started = False
-            try:
-                if write == "merge":
-                    try:
-                        with self.lane.pr_lock(number, blocking=False):
-                            live_checks = self.github.checks(head, bindings)
-                            live_state = self._latest_review_state(number, head, live_checks.get("deepagents/review"))
-                            live_ready = live_state == "ready"
-                            if live_state == "reconcile":
-                                result = {
-                                    "action": "needs-reconcile",
-                                    "reason": "合入前复核发现远端 deepagents/review 状态或描述与本地当前合同发布记录不一致",
-                                    "checks": {name: live_checks.get(name) for name in MERGE_CHECKS},
-                                    "mergeable_state": states[number]["mergeable_state"],
-                                    "queue_head": False,
-                                    "review_ready": False,
-                                }
-                            elif not all(live_checks.get(name) == "success" for name in MERGE_CHECKS) or not live_ready:
-                                result = {
-                                    "action": "waiting",
-                                    "checks": {name: live_checks.get(name) for name in MERGE_CHECKS},
-                                    "mergeable_state": states[number]["mergeable_state"],
-                                    "queue_head": True,
-                                    **({} if live_ready else {"review_ready": False}),
-                                }
-                            else:
-                                write_started = True
-                                self.github.merge(number, head)
-                    except BlockingIOError:
-                        if write_started:
+            repo_id = self._latest_repo_id(number, entry["head"], pr) if write == "merge" else None
+            plan.append((entry, result, write, armed, repo_id))
+        # 仍在只读阶段：先为所有待合入 PR 拿非阻塞 PR 锁 + head 状态锁并在锁内复核远端检查与本地记录，
+        # 全部复核完成后才进入写循环，确保任何复核读超时都发生在首次写之前，且双锁一直持到合入结束。
+        with ExitStack() as round_locks:
+            held: dict[int, ExitStack] = {}
+            prepared: list[tuple[dict[str, Any], dict[str, Any], str | None, bool]] = []
+            for entry, result, write, armed, repo_id in plan:
+                if write != "merge":
+                    prepared.append((entry, result, write, armed))
+                    continue
+                number, head = entry["pr"], entry["head"]
+                if repo_id is None:
+                    clean.discard(number)
+                    prepared.append((entry, {
+                        "action": "evidence-insufficient",
+                        "reason": "缺少仓库 ID，无法获取 head 状态锁进行合入前复核",
+                        "review_ready": False,
+                    }, "disable" if armed else None, armed))
+                    continue
+                pr_stack = ExitStack()
+                try:
+                    pr_stack.enter_context(self.lane.pr_lock(number, blocking=False))
+                    pr_stack.enter_context(self.lane.head_status_lock(repo_id, head))
+                except (BlockingIOError, EffectPending):
+                    pr_stack.close()
+                    clean.discard(number)
+                    prepared.append((entry, {
+                        "action": "waiting",
+                        "reason": "PR 审查锁或 head 状态锁正被其他进程持有，下一轮再复核合入",
+                        "checks": {name: "success" for name in MERGE_CHECKS},
+                        "mergeable_state": states[number]["mergeable_state"],
+                        "queue_head": True,
+                        "review_ready": False,
+                    }, "disable" if armed else None, armed))
+                    continue
+                try:
+                    live_checks = self.github.checks(head, bindings)
+                    live_state = self._latest_review_state(number, head, live_checks.get("deepagents/review"))
+                except SourceUnreadable:
+                    pr_stack.close()
+                    raise
+                except Exception as error:
+                    pr_stack.close()
+                    clean.discard(number)
+                    prepared.append((entry, {"action": "error", "reason": f"{type(error).__name__}: {error}"},
+                                     "disable" if armed else None, armed))
+                    continue
+                live_ready = live_state == "ready"
+                if live_state == "reconcile":
+                    pr_stack.close()
+                    clean.discard(number)
+                    prepared.append((entry, {
+                        "action": "needs-reconcile",
+                        "reason": "合入前复核发现远端 deepagents/review 状态或描述与本地当前合同发布记录不一致",
+                        "checks": {name: live_checks.get(name) for name in MERGE_CHECKS},
+                        "mergeable_state": states[number]["mergeable_state"],
+                        "queue_head": False,
+                        "review_ready": False,
+                    }, "disable" if armed else None, armed))
+                elif not all(live_checks.get(name) == "success" for name in MERGE_CHECKS) or not live_ready:
+                    pr_stack.close()
+                    if not live_ready:
+                        clean.discard(number)
+                    prepared.append((entry, {
+                        "action": "waiting",
+                        "checks": {name: live_checks.get(name) for name in MERGE_CHECKS},
+                        "mergeable_state": states[number]["mergeable_state"],
+                        "queue_head": True,
+                        **({} if live_ready else {"review_ready": False}),
+                    }, "disable" if (armed and not live_ready) else None, armed))
+                else:
+                    round_locks.push(pr_stack)
+                    held[number] = pr_stack
+                    prepared.append((entry, result, write, armed))
+            for entry, result, write, armed in prepared:
+                number, head = entry["pr"], entry["head"]
+                write_started = False
+                try:
+                    if write == "merge":
+                        write_started = True
+                        self.github.merge(number, head)
+                    elif write == "update":
+                        write_started = True
+                        self.github.update_branch(number, head)
+                    elif write == "disable":
+                        write_started = True
+                        result = {**result, **self._withdraw(number, True)}
+                        if result.get("auto_merge_withdrawn"):
+                            withdrawn.add(number)
+                except SourceUnreadable as error:  # 写超时：结果不明，本轮余下的写不再做
+                    if write_started:
+                        actions.append({**entry, "action": "write-unknown", "write": write, "reason": str(error)})
+                    raise
+                except Exception as error:  # 写失败：不明即撤原生 auto-merge
+                    result = {"action": "error", "reason": f"{type(error).__name__}: {error}"}
+                    if write != "disable":
+                        try:
+                            result.update(self._withdraw(number, armed))
+                        except SourceUnreadable as timeout:  # 撤销也超时：这一行先记下再整轮作废
+                            actions.append({**entry, **result, "auto_merge_withdrawn": False,
+                                            "withdraw_error": str(timeout)})
                             raise
-                        result = {
-                            "action": "waiting",
-                            "reason": "PR 审查锁正被其他进程持有，下一轮再复核合入",
-                            "checks": {name: "success" for name in MERGE_CHECKS},
-                            "mergeable_state": states[number]["mergeable_state"],
-                            "queue_head": True,
-                            "review_ready": False,
-                        }
-                elif write == "update":
-                    write_started = True
-                    self.github.update_branch(number, head)
-                elif write == "disable":
-                    write_started = True
-                    result = {**result, **self._withdraw(number, True)}
-                    if result.get("auto_merge_withdrawn"):
-                        withdrawn.add(number)
-            except SourceUnreadable as error:  # 写超时：结果不明，本轮余下的写不再做
-                if write_started:
-                    actions.append({**entry, "action": "write-unknown", "write": write, "reason": str(error)})
-                raise
-            except Exception as error:  # 写失败：不明即撤原生 auto-merge
-                result = {"action": "error", "reason": f"{type(error).__name__}: {error}"}
-                if write != "disable":
-                    try:
-                        result.update(self._withdraw(number, armed))
-                    except SourceUnreadable as timeout:  # 撤销也超时：这一行先记下再整轮作废
-                        actions.append({**entry, **result, "auto_merge_withdrawn": False,
-                                        "withdraw_error": str(timeout)})
-                        raise
-            actions.append({**entry, **result})
+                finally:
+                    if number in held:
+                        held.pop(number).close()
+                actions.append({**entry, **result})
         return actions
 
 
