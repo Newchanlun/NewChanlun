@@ -6,17 +6,19 @@
 
 NewChanlun 是以缠论为核心的量化交易系统。四大支柱与里程碑见 `docs/ROADMAP.md`；结构引擎和回测在 `rust/`，Lean 形式化在 `formal/`，词汇在 `CONTEXT.md`，架构决策在 `docs/adr/`。
 
-沿用三条开发基础设施，不另造同用途平台：
+沿用两条开发基础设施：
 
-- **pstack** 提供工作方法，仓内适配在 `.agents/skills/pstack-*`。持续优化走 Hillclimb，先立可重复基线，一次验证一项改动。
+- **pstack** 提供工作方法、Babysit 和 Shipping。PR 合入使用仓内 [Shipping 扩展](.agents/playbooks/shipping.md)。持续优化走 Hillclimb，先立可重复基线，一次验证一项改动。
 - **Matt 的 wayfinder / Sandcastle** 管票、图与隔离实施。入口为 `docs/agents/wayfinder-workflow.md`、`.sandcastle/README.md`；巡航用 `/graph-run <图号>`，决策流程见 `.sandcastle/docs/graph-engineering.md`。
-- **LangChain Deep Agents** 提供执行 loop 与正式 PR 审查。入口为 `.sandcastle/deepagents-pilot/README.md`，实施合同见同目录 `EXECUTOR.md`，`deepagents/review` 见 `EXTERNAL-REVIEW.md`。
+
+Deep Agents 保留[队列执行](.sandcastle/deepagents-pilot/EXECUTOR.md)。#2433 已退役 `deepagents/review` 和 `review_sweep` 的合入职责。
 
 ## 合入与人工确认
 
 - 普通 T/P 决策与 SPEC 均经起草、非作者独审 PASS 后由代理裁定并记账。BLOCK 返修，缺有效独审不放行，不设人工批准门。
-- 合入 main 要求精确 head 上 `deepagents/review` 和 `ci-ok` 通过，并满足 strict 追平。`executor serve` 的 review_sweep 带 `sha=<head>` 合入；代理可按同一规则合入。工蜂与执行器派票 run 只开 PR。draft 须验收后标 ready for review，才进入 sweep。
-- 人工确认仅保留实盘下单与资金、密钥与凭证，硬门签署见 graph-engineering「2. 考古」。代理可改 CI 和分支保护配置并报告，但不得放宽必需检查、取消 strict 或绕过保护。
+- 合入 `main` 走 pstack Babysit 和 [Shipping](.agents/playbooks/shipping.md)。分支须追平 `main`（`strict: true`），精确 head 上的 `ci-ok` 和 `DevSkim`（GitHub Actions App `15368`）须通过。非作者独审须给出绑定 `head_sha`、`base_sha`、`base_branch` 和 `git patch-id --stable` 的 `PASS` 或 `PASS+NOTES`。
+- 工蜂与执行器只开 PR，不合入。代理执行 `gh pr merge <pr> --repo Newchanlun/NewChanlun --squash --match-head-commit <SHA>`，再读回 PR 的合入状态并确认 squash 提交已进入 `origin/main`。
+- 人工确认只适用于实盘下单与资金、密钥与凭证。精确路径见 [Shipping](.agents/playbooks/shipping.md)。代理可按授权更新 CI 和分支保护配置，但不得降低必需检查、关闭 strict 或使用 `--admin` 绕过保护。
 
 ## 底线
 
@@ -36,7 +38,7 @@ NewChanlun 是以缠论为核心的量化交易系统。四大支柱与里程碑
 
 ## 派发与开工纪律
 
-- 主控使用当前会话模型，负责规划、执行或委派、整合和验收。子代理默认继承模型；有明确独立收益才拆分。Sandcastle 模型配置见 `.sandcastle/main-model.mts`，正式审查配置见 `.sandcastle/deepagents-pilot/pilot1742/external_review.py`。
+- 主控使用当前会话模型，负责规划、执行或委派、整合和验收。子代理默认继承模型；有明确独立收益才拆分。Sandcastle 模型配置见 `.sandcastle/main-model.mts`。合入由 pstack 的独立验证者验收。
 - 用户已常驻授权派发，无需逐次询问；当前任务明确禁派或限制角色时遵从该限制。派发写清职责、边界和验收，不覆盖其他 owner 的工作。
 - 实质工作承接已有 ticket 和授权。同范围已获执行授权不再等点头；新工作缺授权时先准备建议。读文件、查状态、回答已知事实和单条配置修改不必挂票。
 - **开之前先搜（两路，缺一不可）**：建票前查 `gh issue list --search "<关键词>" --state all`，再查 `rg -n "<关键词>" analysis/ docs/ .chanlun/`；同一工作复用已有票。tracker 为 `Newchanlun/NewChanlun`，操作和票型见 `docs/agents/issue-tracker.md`。

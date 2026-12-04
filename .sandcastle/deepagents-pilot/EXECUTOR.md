@@ -1,6 +1,6 @@
 # 用新执行器交付一张首证专用票
 
-新执行器把专用票或切流后的引擎放行票从持有跑到 `awaiting_merge`。Deep Agents 主控按 poteto-mode 派 Sandcastle 工蜂，作者与异家族独审都经现役 `codex-child`。独审对某个 head 判 PASS 后，执行器用 GitHub App 身份把这个冻结 SHA 发布到 `codex/deepagents/t<票号>`，开目标为 main 的 draft PR，写 `deepagents/review` 状态和票面交付标记。派票 run 不合入 main。main 的合入不设人工批准：main 分支保护要求 `deepagents/review` 与 `ci-ok` 两项必需检查通过并追平 main，满足后由 `serve` 内的 review_sweep 带 `sha=<head>` 合入（见下文「附带正式审查」），代理也可按同一规则手动合入。交付 PR 保持 draft，sweep 跳过 draft；主控、代理或主图验收后把它标为 ready for review，sweep 才审查并合入它。标 ready 后，下一轮对账按交付合同把持有转 halted（`not_draft`，见「读懂结果」），执行器不再写这个 PR；合入后由主控释放持有（口径见 `.sandcastle/docs/graph-engineering.md`「main 的合入」）。
+执行器将专用票或队列票交付到 `awaiting_merge`。作者和非作者独审分别通过 `codex-child` 运行。交付独审对冻结 head 给出 PASS 后，执行器用 GitHub App 发布该 SHA，开目标为 `main` 的 draft PR，并写交付标记。主控验收后将 draft 标为 ready for review。执行器下一轮将持有转为 halted（`not_draft`），不再写该 PR。主控按 [Shipping](../../.agents/playbooks/shipping.md) 验证完整 PR 并合入，随后释放持有。
 
 `register` 保留首证专用票入口。`serve` 接收切流后的引擎放行队列，见文末。接管旧 owner 手里的票仍一律拒绝。
 
@@ -41,7 +41,7 @@ git fetch origin <已推送的分支>
 BASE=$(git rev-parse origin/<已推送的分支>)
 ```
 
-基线是任一已在 GitHub 上的提交的 40 位 SHA，不限于 main。登记器核本地与远端都有这个提交对象，否则拒绝。基线不在 main 上时，目标为 main 的 draft PR 的 diff 会包含 main 到基线之间的提交；本 run 的作者、独审和 `deepagents/review` 状态只覆盖基线到冻结 head 的部分。
+基线可以是已在 GitHub 上的任一 40 位 SHA。登记器核对提交是否同时在本地与远端。基线不在 main 上时，交付独审只覆盖该基线到冻结 head 的改动，不能替代对 PR 完整差异的 Shipping 验证。
 
 **登记。** 只读 GitHub，写本机 WorkUnit。同一参数重复登记返回同一单元，票面变化后再登记同一 run 被拒。
 
@@ -178,7 +178,7 @@ deepagents-scope: rust/src/example/ rust/tests/example/
 
 工蜂原始封包与当前 target 不符时，原有 `execution_unknown`、取消、排空、换代规则不变。发布独审封包不符仍返回 `review_spec_mismatch`，不能重派同 head 独审。push 后裁定撤销会停在 PR 前；恢复同一 run 时 Journal 读回已完成上传，不重复推送或建 PR。
 
-普通 Queued 默认 `candidate_approval=false`，不调用人工 SPEC signer。显式候选批准仍绑定确切 head；Takeover 继续拒绝。DedicatedPilot 与 v1 原合同不变。队列只发布 draft PR 到 `awaiting_merge(h)`。已有独审入口为 `python -m pilot1742.external_review review-pr`，需其部署验收有效；本队列不自动调用该入口，也没有 hillclimb 自动审查或合入消费者。
+普通 Queued 默认 `candidate_approval=false`，不调用人工 SPEC signer。显式候选批准仍绑定确切 head。Takeover 继续拒绝。DedicatedPilot 与 v1 的交付合同不变。队列只发布 draft PR 到 `awaiting_merge(h)`。合入由主控按 [Shipping](../../.agents/playbooks/shipping.md) 执行。
 
 ### 运行队列
 
@@ -207,8 +207,6 @@ launchd 模板在 `.sandcastle/launchd/com.newchanlun.deepagents-executor.plist`
 
 从 `.sandcastle/deepagents-pilot` 运行 `python -m pytest -q tests/test_spec_ruling.py tests/test_queue.py`。队列测试保留 SIGKILL 后同 run 恢复与精确交付断言；运行记录须注明生产者 SHA、消费者 SHA 和共享策略来源。
 
-### 附带正式审查（review_sweep）
+### 退役的附带审查
 
-`serve --review-sweep` 在每轮派票之前附带跑一次 `pilot1742.review_sweep`，两轮至少相隔 180 秒，时间记在审查状态根的 `sweep/serve-round.last`。它给指向 main、非 draft 的开放 PR 派正式审查（`deepagents/review`）；draft 一律跳过，执行器交付的 draft PR 要先标 ready for review。HOST 上同时在跑的审查不超过 `--review-sweep-max-running`（代码默认 1，部署模板给 3），操作员手动起的 `external_review review-pr` 也算在内；按 PR 号从小到大派，名额满了的报 `queued`，下一轮再派。计数看本机进程表里活着的 `run-review` 与 `review-pr` 进程，同一 PR 有活进程就报 `running`、不再派第二个。每个审查子进程照常各自过空间准入与每日额度准入：空间准入在登记前，被拒时不登记 attempt、不写状态，sweep 对同一 attempt 退避 10 分钟；额度准入被拒时不派模型。运行目录按 PR、base、head、策略版本与 attempt 分开，各持一把非阻塞文件锁；同一 PR 的登记另有一把按 PR 号的锁。两道准入都按单个 run 算，不是总量：空间准入按单个 run 现查剩余空间，不给同时在跑、还没铺开快照的其他 run 预留。上限 N 时最多 N 个 run（每个 2 个模型）同时铺快照，可能集体超占外盘。把上限调高前先用 `df -h /Volumes/AgentStorage` 查外盘剩余空间，确认够 N 个 run 同时铺快照。每日额度准入只统计已结束 run 的回执，同时在跑的 run 的用量要等它们结束才计入，所以并发时实际用量可能超过上限。要改上限，改已安装 plist 里 `--review-sweep-max-running` 后面的数，按本节末尾的方法重新加载。base、head 不在本机对象库时只 fetch 到 `FETCH_HEAD`，不动 HEAD 与工作区。每个动作写一行 `review-sweep {…}` 到 serve 的标准输出；GitHub 读不到或 `gh` 调用超时（60 秒）时写一行 `round-skipped` 并注明读不到的源，serve 不退出。sweep 用宿主 `gh` 登录，不用 App 私钥，私钥路径只转交审查子进程。派票子进程同步运行，票在跑时 sweep 等这一轮结束；没有有效切流记录时 serve 退出，sweep 也随之停。
-
-部署模板同时开 `--review-sweep` 与 `--review-sweep-auto-merge`：sweep 派审查，追平队首，并在精确 head 双门全绿时带 `sha=<head>` 合入。`--review-sweep-auto-merge` 在代码里仍默认关，只给 `--review-sweep` 时只派审、不追平、不合入。模板打开它的依据是 #1915 已合入（https://github.com/Newchanlun/NewChanlun/pull/1915）：main 的合入不设人工批准，由分支保护的必需检查 `deepagents/review` 与 `ci-ok` 把关（口径见 `.sandcastle/docs/graph-engineering.md`「main 的合入」）；只剩实盘下单或资金、密钥或凭证两类要人确认（用户裁定留痕 https://github.com/Newchanlun/NewChanlun/issues/1742#issuecomment-6719202631）；证据读不到或超时时不合入、不追平，并撤掉相关 PR 的 GitHub 原生 auto-merge。必需检查 `deepagents/review` 必须绑定审查身份文件（`external_review.IDENTITY_CONFIG`）配的审查专用 App，且不能是执行器 App 5486877：执行器交付时会用执行器 App 在冻结 head 上自写 `deepagents/review=success`，绑定它时 draft 一标 ready，sweep 刚派出的正式审查还没发 pending 就可能被合入。绑定不符、身份文件缺失或读不了时，sweep 每轮记 `auto-merge-unsafe`，本轮不合入。唯一的自动合入路径是 sweep 带 `sha=<head>` 的 REST 合入：仓库设置 `allow_auto_merge` 已关（`gh api repos/Newchanlun/NewChanlun --jq .allow_auto_merge` 为 `false`），GitHub 原生 auto-merge 挂不上，有写权限的人也无法在两轮之间给触及两类的 PR 挂上、等检查转绿由 GitHub 合入。sweep 每轮读这个设置，为 `true` 或读不到时本轮不合入、不追平并记 `native-auto-merge-enabled`；撤原生 auto-merge 的逻辑保留作纵深防御。已接受的风险：改 CI 的 PR 在自己的合并 ref 上运行自己定义的 `ci-ok` 与 DevSkim，能把它们改成恒成功或放宽 DevSkim 基线；审查提示词没有针对这一点的专门条款，所以这类 PR 只受通用的双模型独审约束。规则全文见 `pilot1742/review_sweep.py` 模块说明。审查私钥单独给：`--review-private-key`（模板占位符 `__REVIEW_PRIVATE_KEY_PATH__`，由 HOST 部署填仓外绝对路径），不复用 serve 自己的 `--private-key`。没给时，若 `external_review.IDENTITY_CONFIG` 不存在，审查沿用执行器 App 并记一行 `review-key-fallback`；若它存在（已换审查专用 App），serve 记一行 `refused-no-review-key` 并以退出码 2 退出。换用审查专用 App 时：把 `__REVIEW_PRIVATE_KEY_PATH__` 填成审查 App 私钥再重新加载 serve；不要同时跑 serve 的 sweep 和独立的 `review_sweep` 循环，两者共用审查状态根下的 `sweep/*.launched` 标记，一边派出的必败子进程会让另一边对同一 attempt 退避 10 分钟。只关自动合入、保留派审：删掉已安装 plist（`~/Library/LaunchAgents/com.newchanlun.deepagents-executor.plist`）里的 `--review-sweep-auto-merge` 一行，按下面的方法重新加载；sweep 从下一轮起只派审查，不追平、不合入。关掉审查就删掉 `--review-sweep` 一行；最好把 `--review-sweep-auto-merge` 与 `--review-sweep-max-running 3` 也一起删掉。漏删时 serve 照常派票，只在启动时记一行 `review-sweep {"action": "ignored-without-review-sweep", …}` 点名被忽略的参数，不会退出。改完再 `launchctl bootout gui/$UID/com.newchanlun.deepagents-executor` 与 `launchctl bootstrap gui/$UID ~/Library/LaunchAgents/com.newchanlun.deepagents-executor.plist` 重新加载（`kickstart -k` 不重读 plist）。
+#2433 取消了 `review_sweep` 的合入职责。不要为新 PR 启用 `--review-sweep` 或 `--review-sweep-auto-merge`。旧代码和部署配置留待 Wave 2 移除。旧收据的读法见 [外部 PR 审查记录](EXTERNAL-REVIEW.md)，现行流程见 [Shipping](../../.agents/playbooks/shipping.md)。

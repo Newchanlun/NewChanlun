@@ -1,17 +1,10 @@
-"""#1984：本 PR 改过的每个文件都不得再写「合入 main 要等人」。
-
-口径以 #1742 裁定为准（https://github.com/Newchanlun/NewChanlun/issues/1742#issuecomment-6719202631）：
-合入 main 不设人工批准步骤，由分支保护的必需检查 deepagents/review 与 ci-ok 把关；
-人确认只剩实盘下单/资金与密钥/凭证两类。代码里的单一来源是 pilot1742/domain.py 的 MERGE_GATE。
-
-FILES 是 #1984 相对 main 仍改动、仍存在的文本文件。#1915 已重写的文件（graph-engineering.md、EXECUTOR.md、
-wayfinder_engine.mts、codex/swarm 工蜂提示、deepagents-queue/README.md）以及 harvest.sh、wayfinder-workflow.md、
-review_sweep.py 等都归 #1915，本测试不管。
-"""
+"""校验执行器交付合同和 #1984 已覆盖的人工合入回归。"""
 import re
 from pathlib import Path
 
 import pytest
+
+from pilot1742.domain import MERGE_GATE
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -21,7 +14,9 @@ FILES = (
     ".github/workflows/ci.yml",
     ".sandcastle/CODING_STANDARDS.md",
     ".sandcastle/codex-review-prompt.md",
+    ".sandcastle/deepagents-pilot/EXECUTOR.md",
     ".sandcastle/deepagents-pilot/EXTERNAL-REVIEW.md",
+    ".sandcastle/deepagents-pilot/README.md",
     ".sandcastle/deepagents-pilot/pilot1742/agent.py",
     ".sandcastle/deepagents-pilot/pilot1742/domain.py",
     ".sandcastle/deepagents-pilot/pilot1742/executor.py",
@@ -48,7 +43,7 @@ def human_merge_lines(text: str) -> list[tuple[int, str]]:
 @pytest.mark.parametrize("path", FILES)
 def test_pr_files_do_not_say_a_human_merges_main(path):
     hits = human_merge_lines((REPO / path).read_text(encoding="utf-8"))
-    assert not hits, f"{path} 仍写人工合入（改用 MERGE_GATE 口径，见 #1742 裁定）：{hits}"
+    assert not hits, f"{path} 仍写人工合入（见 .agents/playbooks/shipping.md）：{hits}"
 
 
 @pytest.mark.parametrize("line", [
@@ -65,12 +60,20 @@ def test_detector_catches_known_human_merge_sentences(line):
 
 @pytest.mark.parametrize("line", [
     "拒绝 `sandcastle`、`agent:*`、`wayfinder:grilling`、所有人闸标签、有负责人",
-    "合入 main 不设人工批准步骤，由必需检查 `deepagents/review` 与 `ci-ok` 把关；涉及实盘下单/资金或密钥/凭证的改动仍须人确认。",
+    "普通 PR 无须人工批准。仅实盘下单与资金、密钥与凭证类路径需要人工确认。",
 ])
 def test_detector_ignores_unrelated_human_gates(line):
     assert not human_merge_lines(line)
 
 
-def test_merge_gate_constant_names_both_required_checks():
-    from pilot1742.domain import MERGE_GATE
-    assert "deepagents/review" in MERGE_GATE and "ci-ok" in MERGE_GATE and not human_merge_lines(MERGE_GATE)
+def test_merge_gate_constant_matches_shipping():
+    for term in (
+        "ci-ok", "DevSkim", "--squash", "--match-head-commit", "非作者独审",
+        "head_sha", "base_sha", "base_branch", "git patch-id --stable",
+        "工蜂与执行器只开 PR，不合入", "普通 PR 无须人工批准",
+        "仅实盘下单与资金、密钥与凭证类路径需要人工确认",
+    ):
+        assert term in MERGE_GATE
+    assert "deepagents/review" not in MERGE_GATE
+    assert "review_sweep" not in MERGE_GATE
+    assert not human_merge_lines(MERGE_GATE)
