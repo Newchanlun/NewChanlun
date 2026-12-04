@@ -37,7 +37,7 @@ def wait_for(predicate, timeout=20):
     while time.time() < deadline:
         if predicate():
             return
-        time.sleep(0.1)
+        time.sleep(0.01)
     raise AssertionError("条件未在时限内出现")
 
 
@@ -91,7 +91,7 @@ def test_repeated_tool_calls_adopt_instead_of_redispatching(env):
 
 def test_controller_sigkill_while_worker_runs_then_resume_adopts_same_dispatch(env):
     env.create().release()
-    env.control({"author": {"sleep": 4, "write": DEMO}})
+    env.control({"author": {"sleep": 1.0, "write": DEMO}})
     out = env.home / "runs" / "r1" / "workers" / f"author-{env.base}"
     driver = env.driver("author")
     wait_for(lambda: (out / "state.json").exists())
@@ -136,7 +136,7 @@ def test_crash_after_intent_before_spawn_dispatches_same_key_once(env):
 def test_crash_after_spawn_before_launch_record_adopts_the_detached_worker(env):
     run = env.create()
     run.release()
-    env.control({"author": {"sleep": 2, "write": DEMO}})
+    env.control({"author": {"sleep": 0.8, "write": DEMO}})
     assert env.driver("author", crash="after_spawn_before_launch_record").wait() == -signal.SIGKILL
     assert not list((env.home / "runs" / "r1" / "launch").glob("*.json"))
     assert env.reopen().run_worker("author", "恢复").status == "completed"
@@ -327,7 +327,7 @@ def test_design_crash_between_the_two_intents_dispatches_each_slot_once(env):
 
 def test_controller_sigkill_during_design_fan_out_adopts_both_runners(env):
     env.create(task=DESIGN_TASK).release()
-    env.control({slot: {**step, "sleep": 4} for slot, step in DESIGNS.items()})
+    env.control({slot: {**step, "sleep": 1.0} for slot, step in DESIGNS.items()})
     workers = env.home / "runs" / "r1" / "workers"
     driver = env.driver("design")
     wait_for(lambda: all((workers / f"{slot}-{env.base}" / "state.json").exists() for slot in ("design-a", "design-b")))

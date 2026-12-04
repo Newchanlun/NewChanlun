@@ -1,7 +1,11 @@
+import atexit
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 from pathlib import Path
 
 import pytest
@@ -22,19 +26,35 @@ def git(root, *args):
     return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
+_SOURCE_TEMPLATE_LOCK = threading.Lock()
+_SOURCE_TEMPLATE: tuple[Path, str] | None = None
+
+
+def _source_template() -> tuple[Path, str]:
+    global _SOURCE_TEMPLATE
+    with _SOURCE_TEMPLATE_LOCK:
+        if _SOURCE_TEMPLATE is None:
+            root = Path(tempfile.mkdtemp(prefix="pilot1742-env-template-"))
+            atexit.register(shutil.rmtree, root, True)
+            source = root / "source"
+            source.mkdir()
+            git(source, "init", "-q", "-b", "main")
+            git(source, "config", "user.name", "Fixture")
+            git(source, "config", "user.email", "fixture@example.invalid")
+            (source / "README").write_text("x\n")
+            (source / ".gitignore").write_text("__pycache__/\n")
+            git(source, "add", ".")
+            git(source, "commit", "-qm", "base")
+            _SOURCE_TEMPLATE = (source, parse_sha(git(source, "rev-parse", "HEAD")))
+        return _SOURCE_TEMPLATE
+
+
 class Env:
     def __init__(self, tmp: Path):
         self.home = tmp / "home"
         self.source = tmp / "source"
-        self.source.mkdir()
-        git(self.source, "init", "-q", "-b", "main")
-        git(self.source, "config", "user.name", "Fixture")
-        git(self.source, "config", "user.email", "fixture@example.invalid")
-        (self.source / "README").write_text("x\n")
-        (self.source / ".gitignore").write_text("__pycache__/\n")
-        git(self.source, "add", ".")
-        git(self.source, "commit", "-qm", "base")
-        self.base = parse_sha(git(self.source, "rev-parse", "HEAD"))
+        template, self.base = _source_template()
+        shutil.copytree(template, self.source)
         self.home.mkdir()
         self.control({})
 

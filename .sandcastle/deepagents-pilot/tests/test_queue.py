@@ -1,4 +1,9 @@
+import atexit
+import copy
 import json
+import shutil
+import tempfile
+from pathlib import Path
 
 import pytest
 from approval_signing.protocol import Decision
@@ -527,13 +532,36 @@ def test_queue_post_check_conflict_halts_and_withdraws_own_mirror(queued):
     assert 'deepagents' not in v2.github.issues[TICKET]['labels']
 
 
-@pytest.fixture
-def delivered(queued):
+_DELIVERED_TEMPLATE = None
+
+
+def _build_delivered_template(monkeypatch):
+    global _DELIVERED_TEMPLATE
+    if _DELIVERED_TEMPLATE is not None:
+        return _DELIVERED_TEMPLATE
     from conftest import FAKE, MODELS
 
     from pilot1742.executor import load_unit, open_v2_run
 
-    v2, cutover, intake, signer = queued
+    root = Path(tempfile.mkdtemp(prefix='pilot1742-delivered-tpl-')).resolve()
+    atexit.register(shutil.rmtree, root, True)
+    monkeypatch.setattr('pilot1742.cutover.container_inventory', lambda: ())
+    v2 = V2Env(root)
+    v2.workers_log.write_text('')
+    drain = root / 'drain'
+    drain.mkdir()
+    (drain / 'state.json').write_text('{"v":1,"mode":"draining","generation":1}')
+    cutover = CutoverStore(v2.home, drain, v2.workers_log)
+    cutover.record(cutover.verify(FrozenSnapshot(1, 'fixture', (), 0, str(v2.workers_log.resolve())),
+                                  RemoteBarrier(True, '1', ('com.newchanlun.sandcastle-claimer',
+                                                           'com.newchanlun.sandcastle-harvest')), (), v2.base))
+    v2.github.add_issue(SPEC, body='# SPEC\ndeepagents-scope: demo/\n')
+    issue = v2.github.issues[TICKET]
+    issue.update(body=f'Part of [SPEC #{SPEC}](https://github.com/xy7365527-lang/NewChanlun/issues/{SPEC})',
+                 parent=SPEC, labels=['ready-for-agent', 'deepagents:queue'], assignees=[])
+    signer = Signer(root / 'approval-receipts')
+    v2.approvals = signer.protect(monkeypatch)
+    intake = QueueIntake(v2.home, v2.gateway(), ClaimStore(v2.claims_root), cutover, v2.source)
     unit = intake.register(TICKET)
     authorize(v2, cutover, unit, signer)
     task = load_unit(v2.home, unit.run_id)[1]
@@ -544,7 +572,66 @@ def delivered(queued):
         assert run.publish_candidate()['phase'] == 'awaiting_merge'
     finally:
         run.release()
-    return v2, intake, unit, head, run.dir
+    old_prefix = str(root)
+    path_files = [
+        p.relative_to(root)
+        for p in root.rglob('*')
+        if p.is_file() and old_prefix in p.read_bytes().decode('utf-8', errors='ignore')
+    ]
+    gh_state = (
+        copy.deepcopy(v2.github.issues),
+        copy.deepcopy(v2.github.pulls),
+        copy.deepcopy(v2.github.statuses),
+        list(v2.github.requests),
+        set(v2.github.hidden),
+        copy.deepcopy(v2.github.tokens),
+        v2.github.next_number,
+        v2.github.next_id,
+    )
+    _DELIVERED_TEMPLATE = (root, v2.base, unit, head, signer, path_files, gh_state)
+    return _DELIVERED_TEMPLATE
+
+
+@pytest.fixture
+def delivered(tmp_path, monkeypatch):
+    from fake_github import FakeGitHub
+
+    from pilot1742.github_app import AppIdentity
+
+    tpl_root, base, unit, head, signer, path_files, gh_state = _build_delivered_template(monkeypatch)
+    monkeypatch.setattr('pilot1742.cutover.container_inventory', lambda: ())
+    dst = tmp_path.resolve()
+    shutil.copytree(tpl_root, dst, dirs_exist_ok=True)
+    old_s, new_s = str(tpl_root), str(dst)
+    for rel in path_files:
+        p = dst / rel
+        p.write_text(p.read_text().replace(old_s, new_s))
+    v2 = object.__new__(V2Env)
+    v2.tmp = dst
+    v2.home = dst / 'home'
+    v2.source = dst / 'source'
+    v2.base = base
+    v2.bare = dst / 'origin.git'
+    pem = dst / 'app.pem'
+    pem.chmod(0o600)
+    v2.identity = AppIdentity(5486877, 179444545, 1150335160, 'Newchanlun/NewChanlun',
+                              'newchanlun-deepagents-1742', pem)
+    v2.github = FakeGitHub(v2.identity, v2.bare)
+    (v2.github.issues, v2.github.pulls, v2.github.statuses, v2.github.requests,
+     v2.github.hidden, v2.github.tokens, v2.github.next_number, v2.github.next_id) = (
+        copy.deepcopy(gh_state[0]), copy.deepcopy(gh_state[1]), copy.deepcopy(gh_state[2]),
+        list(gh_state[3]), set(gh_state[4]), copy.deepcopy(gh_state[5]), gh_state[6], gh_state[7],
+    )
+    v2.claims_root = dst / 'claims'
+    v2.workers_log = dst / 'workers.jsonl'
+    signer_copy = Signer(dst / 'approval-receipts')
+    signer_copy.private = signer.private
+    signer_copy.key_id = signer.key_id
+    signer_copy.trust = signer.trust
+    v2.approvals = signer_copy.protect(monkeypatch)
+    cutover = CutoverStore(v2.home, dst / 'drain', v2.workers_log)
+    intake = QueueIntake(v2.home, v2.gateway(), ClaimStore(v2.claims_root), cutover, v2.source)
+    return v2, intake, unit, head, PilotRun.run_dir(v2.home, unit.run_id)
 
 
 @pytest.mark.parametrize('change', ['closed', 'draft', 'head'])

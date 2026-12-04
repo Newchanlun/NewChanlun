@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { execFileSync } from "node:child_process";
-import { test } from "node:test";
+import { after, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -48,6 +48,7 @@ const joint = (cls: string, arch: string) => {
   return a && typeof a === "object" ? fence({ ...obj(c), ...obj(a) }) : `${cls}\n${arch}`;
 };
 
+describe("decision-claimer", { concurrency: 6 }, () => {
 test("parseArgs 默认 dry-run，--live 才写", () => {
   assert.equal(parseArgs([]).mode, "dry-run");
   const a = parseArgs(["--live", "--ticket", "#1531,1532", "--concurrency", "9"]);
@@ -199,8 +200,11 @@ test("selectCandidates：只取 open、grilling、未认领、无 blocker 的票
   assert.deepEqual(selectCandidates(kids, new Set([7])), [1, 4]);
 });
 
-function gitFixture() {
-  const root = mkdtempSync(join(tmpdir(), "decision-git-"));
+let gitFixtureTemplate: { root: string; repo: string; remote: string } | undefined;
+after(() => { if (gitFixtureTemplate) rmSync(gitFixtureTemplate.root, { recursive: true, force: true }); });
+function getGitFixtureTemplate() {
+  if (gitFixtureTemplate) return gitFixtureTemplate;
+  const root = mkdtempSync(join(tmpdir(), "decision-git-tpl-"));
   const repo = join(root, "repo");
   const remote = join(root, "remote.git");
   mkdirSync(repo);
@@ -215,6 +219,18 @@ function gitFixture() {
   git(repo, ["init", "--bare", remote]);
   git(repo, ["push", remote, "main"]);
   git(repo, ["update-ref", MAIN_REF, "HEAD"]);
+  gitFixtureTemplate = { root, repo, remote };
+  return gitFixtureTemplate;
+}
+
+function gitFixture() {
+  const tpl = getGitFixtureTemplate();
+  const root = mkdtempSync(join(tmpdir(), "decision-git-"));
+  const repo = join(root, "repo");
+  const remote = join(root, "remote.git");
+  cpSync(tpl.repo, repo, { recursive: true });
+  cpSync(tpl.remote, remote, { recursive: true });
+  const git = (cwd: string, args: string[]) => execFileSync("git", ["-C", cwd, ...args.map(a => a === FETCH_URL ? remote : a)], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   return { repo, remote, git };
 }
 
@@ -3478,4 +3494,6 @@ test("资金与权限硬门：分级、起草、独审三处提示同口径，�
   assert.match(rp, /R2 [^\n]*草稿给硬门事项写出签署值（不是照引票上编排账号首行「退回：签署」评论里的签署），或把代理裁定记成 UserSigned，判 BLOCK/);
   assert.ok(tri.includes(SIGN_LINE_FORMAT), "分级提示写出签署行的固定格式");
   assert.match(rp, /R8 [^\n]*硬门事项交还用户签署是正确结论，不判 BLOCK/);
+});
+
 });
