@@ -4,11 +4,11 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { codexWorker } from "./codex-route.mts";
+import { codexWorker, externalReviewCodexWorker } from "./codex-route.mts";
 import { contractDigest } from "./docker-acceptance.mts";
-import { PROMPT_JSON_INSTRUCTION, REVIEW_IMAGE, REVIEW_VOLUME_LABEL, VM_SPACE_RESERVE, VOLUME_SNAPSHOT, checkReviewAdmission, dockerReviewVolumes, rateLimitSignal, readLaunch, trimVmDisk, VM_TRIM_SCRIPT, reviewMounts, reviewSandbox, reviewVolumeName, runExternalReview, snapshot, verifyReviewAdmission, withVolumeAdmissionLock, type ReviewLaunch, type ReviewVolumes, type WorkerDependencies } from "./external-review-worker.mts";
+import { CUSTOM_INSTRUCTIONS_MODELS, PROMPT_JSON_INSTRUCTION, REVIEW_BASE_INSTRUCTIONS, REVIEW_IMAGE, REVIEW_VOLUME_LABEL, VM_SPACE_RESERVE, VOLUME_SNAPSHOT, checkReviewAdmission, dockerReviewVolumes, rateLimitSignal, readLaunch, trimVmDisk, VM_TRIM_SCRIPT, reviewMounts, reviewSandbox, reviewVolumeName, runExternalReview, snapshot, verifyReviewAdmission, withVolumeAdmissionLock, type ReviewLaunch, type ReviewVolumes, type WorkerDependencies } from "./external-review-worker.mts";
 import type { BindMountSandboxHandle } from "@ai-hero/sandcastle";
 
 const image = "sha256:" + "1".repeat(64);
@@ -22,7 +22,8 @@ function fixture(model = "gpt-6.1-sol") {
   git("checkout", "--detach", "-q");
   const head = git("rev-parse", "HEAD");
   const launch: ReviewLaunch = { run_id: randomUUID(), launch_id: randomUUID(), pr_number: 1810, model,
-    head_sha: head, base_sha: head, merge_base_sha: head, controller_code_head: "b".repeat(40), checkout, prompt: "完整 PR 独审", mode: "review" };
+    head_sha: head, base_sha: head, merge_base_sha: head, controller_code_head: "b".repeat(40), checkout, prompt: "完整 PR 独审", mode: "review",
+    ...(CUSTOM_INSTRUCTIONS_MODELS.has(model) ? { base_instructions: REVIEW_BASE_INSTRUCTIONS } : {}) };
   writeFileSync(join(folder, "launch.json"), JSON.stringify(launch), { mode: 0o600 });
   return { root, checkout, folder, launch };
 }
@@ -212,15 +213,21 @@ test("准入锁：持有者活着时后来者等到超时，超时不释放别�
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test("显式两家族模型保留旧默认并拒绝路由外模型", () => {
-  for (const model of ["gpt-6.1-sol", "claude-opus-5-5"] as const) {
-    const a = codexWorker({ docker: true, model });
-    const b = codexWorker({ docker: true, model });
+test("正式三审模型独立建会话；历史显式模型仍可用", () => {
+  assert.throws(() => codexWorker({ model: "gemini-4-neon-xhigh" }), /仅限正式独审入口使用/);
+  assert.throws(() => codexWorker({ docker: true, model: "gemini-4-neon-xhigh" }), /仅限正式独审入口使用/);
+  assert.throws(() => externalReviewCodexWorker({ model: "gemini-4-neon-xhigh" }), /专属基础指令文件/);
+  for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh", "gpt-6.1-sol", "claude-opus-5-5"] as const) {
+    const baseInstructionsFile = CUSTOM_INSTRUCTIONS_MODELS.has(model) ? "/tmp/external-review-instructions.md" : undefined;
+    const a = externalReviewCodexWorker({ model, baseInstructionsFile });
+    const b = externalReviewCodexWorker({ model, baseInstructionsFile });
     const options = { prompt: "只审不修", dangerouslySkipPermissions: false };
     const command = a.buildPrintCommand(options);
     assert.match(command.command, new RegExp(model));
     assert.match(command.command, /host.docker.internal:8318/);
+    assert.doesNotMatch(command.command, /workspace-write/);
     assert.doesNotMatch(command.command, /--skip-git-repo-check/);
+    assert.equal(command.command.includes('model_instructions_file="/tmp/external-review-instructions.md"'), CUSTOM_INSTRUCTIONS_MODELS.has(model));
     assert.notEqual(command.command, b.buildPrintCommand(options).command);
     assert.equal(command.stdin, options.prompt);
   }
@@ -234,17 +241,21 @@ const modes = ["PASS", "BLOCK", "failed", "missing-log", "missing-completed", "w
   "reconnect-429-recovers"] as const;
 const RECONNECT_429 = "Reconnecting... 1/5 (exceeded retry limit, last status: 429 Too Many Requests)";
 for (const [mode, model] of [...modes.map((m) => [m, "gpt-6.1-sol"] as const),
+  ["PASS", "gpt-6.2-sol"], ["PASS", "gpt-6.2-astra"],
+  ["PASS", "gemini-4-neon-xhigh"], ["BLOCK", "gemini-4-neon-xhigh"], ["mismatched-instructions", "gemini-4-neon-xhigh"],
   ["PASS", "grok-4.7"],
   ["PASS", "kimi-k3.1-pro"], ["BLOCK", "kimi-k3.1-pro"], ["PASS", "claude-opus-5-5"]] as const) {
   test(`宿主监督 ${model} ${mode} 不把缺证据转为通过`, async () => {
     const f = fixture(model); const session = randomUUID();
     const schemaless = model === "kimi-k3.1-pro" || model === "grok-4.7";
+    const customInst = model === "gemini-4-neon-xhigh";
+    const copiedIn: Record<string, string> = {};
     let closed = false, creates = 0;
     let modelCommand = "";
     const fake = fakeVolumes({ removeFails: mode === "volume-remove-fails", mismatch: mode === "volume-mismatch" });
     const trims: string[] = [];
     const volume = reviewVolumeName(f.launch.launch_id);
-    const output = { status: mode === "BLOCK" ? "blocked" : "completed", summary: `VERDICT: ${mode}`, findings: [], validation: [] };
+    const output = { status: mode === "BLOCK" ? "blocked" : "completed", summary: `VERDICT: ${mode === "mismatched-instructions" ? "PASS" : mode}`, findings: [], validation: [] };
     const handle: BindMountSandboxHandle = {
       worktreePath: "/review",
       async exec(command, options) {
@@ -256,6 +267,8 @@ for (const [mode, model] of [...modes.map((m) => [m, "gpt-6.1-sol"] as const),
         }
         modelCommand = command;
         assert.equal(command.includes("--output-schema"), !schemaless);
+        assert.equal(command.includes('model_instructions_file="/tmp/external-review-instructions.md"'), customInst);
+        assert.equal(copiedIn["/tmp/external-review-instructions.md"], customInst ? REVIEW_BASE_INSTRUCTIONS : undefined);
         assert(command.includes("--disable multi_agent"));
         assert.equal(options?.stdin, schemaless ? f.launch.prompt + PROMPT_JSON_INSTRUCTION : f.launch.prompt);
         if (mode === "timeout-reject") {
@@ -313,11 +326,18 @@ for (const [mode, model] of [...modes.map((m) => [m, "gpt-6.1-sol"] as const),
         if (mode === "write") writeFileSync(join(f.checkout, "changed"), "write simulated");
         return { stdout: "", stderr: "", exitCode: mode === "failed" ? 1 : 0 };
       },
-      async copyFileIn() {},
+      async copyFileIn(src, dest) { copiedIn[dest] = readFileSync(src, "utf8"); },
       async copyFileOut(_src, dest) {
         if (mode === "missing-log") throw new Error("missing session");
         mkdirSync(dirname(dest), { recursive: true });
-        writeFileSync(dest, JSON.stringify({ type: "session_meta", payload: { id: session, cwd: "/review" } }) + "\n");
+        const sessionPayload: Record<string, unknown> = { id: session, cwd: "/review" };
+        if (customInst) {
+          sessionPayload.base_instructions = {
+            text: mode === "mismatched-instructions" ? "codex ignored model_instructions_file" : REVIEW_BASE_INSTRUCTIONS,
+            provenance: { type: "custom" },
+          };
+        }
+        writeFileSync(dest, JSON.stringify({ type: "session_meta", payload: sessionPayload }) + "\n");
       },
       async close() { closed = true; },
     };
@@ -350,6 +370,9 @@ for (const [mode, model] of [...modes.map((m) => [m, "gpt-6.1-sol"] as const),
       const elapsed = Date.now() - started;
       const receipt = JSON.parse(readFileSync(join(f.folder, "receipt.json"), "utf8"));
       assert.equal(receipt.isolation_contract, contractDigest());
+      assert.equal(receipt.base_instructions, undefined);
+      assert.equal(receipt.base_instructions_sha256,
+        customInst && mode !== "mismatched-instructions" ? createHash("sha256").update(REVIEW_BASE_INSTRUCTIONS).digest("hex") : undefined);
       assert.equal(creates, mode === "volume-mismatch" ? 0 : 1); assert.equal(closed, mode !== "volume-mismatch");
       assert.equal(receipt.status, ["PASS", "BLOCK", "reconnect-429-recovers", "volume-remove-fails"].includes(mode) ? "completed" : "failed");
       // 每次 launch 恰灌一个卷；容器关闭后删卷，删不掉只记 volume_removed=false，不改结论。
@@ -584,4 +607,46 @@ elif sys.argv[1] == "ps":
       rmSync(trace);
     }
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("自定义基础指令与 Python 审查合同逐字节一致，且 launch.base_instructions 严格 fail-closed", () => {
+  const pyPath = join(dirname(new URL(import.meta.url).pathname), "deepagents-pilot", "pilot1742", "external_review.py");
+  const pyJson = execFileSync("python3", ["-c",
+    "import ast, json, pathlib, sys; tree = ast.parse(pathlib.Path(sys.argv[1]).read_text()); "
+    + "val = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.AnnAssign) "
+    + "and isinstance(n.target, ast.Name) and n.target.id == 'CUSTOM_BASE_INSTRUCTIONS'); "
+    + "print(json.dumps(val, sort_keys=True))",
+    pyPath], { encoding: "utf8" }).trim();
+  const pyMap = JSON.parse(pyJson) as Record<string, string>;
+  assert.deepEqual(Object.keys(pyMap).sort(), [...CUSTOM_INSTRUCTIONS_MODELS].sort());
+  for (const model of CUSTOM_INSTRUCTIONS_MODELS) {
+    assert.equal(pyMap[model], REVIEW_BASE_INSTRUCTIONS);
+  }
+  const fNeon = fixture("gemini-4-neon-xhigh");
+  const fSol = fixture("gpt-6.2-sol");
+  try {
+    assert.equal(readLaunch(fNeon.folder).base_instructions, REVIEW_BASE_INSTRUCTIONS);
+    const { base_instructions: _omitted, ...withoutInstructions } = fNeon.launch;
+    writeFileSync(join(fNeon.folder, "launch.json"), JSON.stringify(withoutInstructions), { mode: 0o600 });
+    assert.throws(() => readLaunch(fNeon.folder), /基础指令缺失或与 worker 合同不一致/);
+    writeFileSync(join(fNeon.folder, "launch.json"), JSON.stringify({ ...fNeon.launch, base_instructions: "drifted\n" }), { mode: 0o600 });
+    assert.throws(() => readLaunch(fNeon.folder), /基础指令缺失或与 worker 合同不一致/);
+    writeFileSync(join(fNeon.folder, "launch.json"), JSON.stringify({ ...fNeon.launch, base_instructions_sha256: "a".repeat(64) }), { mode: 0o600 });
+    assert.throws(() => readLaunch(fNeon.folder), /不得预填 base_instructions_sha256/);
+    writeFileSync(join(fSol.folder, "launch.json"), JSON.stringify({ ...fSol.launch, base_instructions: REVIEW_BASE_INSTRUCTIONS }), { mode: 0o600 });
+    assert.throws(() => readLaunch(fSol.folder), /不得携带 base_instructions/);
+    const { model: _missingModel, ...withoutModel } = fSol.launch;
+    writeFileSync(join(fSol.folder, "launch.json"), JSON.stringify(withoutModel), { mode: 0o600 });
+    const prevMain = process.env.SANDCASTLE_MAIN_MODEL;
+    process.env.SANDCASTLE_MAIN_MODEL = "gemini-4-neon-xhigh";
+    try {
+      assert.throws(() => readLaunch(fSol.folder), /缺少 model/);
+    } finally {
+      if (prevMain === undefined) delete process.env.SANDCASTLE_MAIN_MODEL;
+      else process.env.SANDCASTLE_MAIN_MODEL = prevMain;
+    }
+  } finally {
+    rmSync(fNeon.root, { recursive: true, force: true });
+    rmSync(fSol.root, { recursive: true, force: true });
+  }
 });

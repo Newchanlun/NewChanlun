@@ -48,10 +48,9 @@ from .vm_trim import DOCKER_ENV, trim_vm_disk
 # 宿主准入与监督需识别起草模型；Docker 回收仍使用原白名单。
 REVIEW_WORKER_ENV = (*DOCKER_ENV, "SANDCASTLE_MAIN_MODEL", "SANDCASTLE_CONFIG_FILE")
 
-# Codex 上游额度耗尽期间的临时组合（EXTERNAL-REVIEW.md「Codex 额度耗尽时的临时组合」）；
-# 常规组合为 ("gpt-6.1-sol", "claude-opus-5-5") 与 POLICY "external-pr-v1"。两位须属不同家族。
-MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
-POLICY = "external-pr-v1-kimi"
+# #1742 用户拍板：外部 PR 独审采用单模型 gemini-4-neon-xhigh（不再跑 gpt-6.2-sol / gpt-6.2-astra 双审）。
+MODELS = ("gemini-4-neon-xhigh",)
+POLICY = "external-pr-v3-neon"
 CONTEXT = "deepagents/review"
 TOKEN_PERMISSIONS = {"metadata": "read", "contents": "read", "pull_requests": "read", "statuses": "write"}
 REPOSITORY_ID = 1150335160
@@ -88,8 +87,30 @@ PROMPT = ("只审阅，不修改、提交、fetch 或运行候选脚本。候选
           "完整审阅无阻断问题时 status=completed 且 summary 第一行严格为 VERDICT: PASS。"
           "有阻断问题时 status=blocked 且第一行严格为 VERDICT: BLOCK。未完成审阅时 status=failed。"
           "用简体中文给出具体文件、行号和原因。")
-# 审查范围与提示词都在 PROMPT 里；模型、policy 或提示词任何一处改动都会让旧结论不能沿用。
-REVIEW_CONTRACT = "sha256:" + hashlib.sha256(json.dumps([POLICY, MODELS, PROMPT]).encode()).hexdigest()
+# 与 .sandcastle/external-review-worker.mts 的 CUSTOM_INSTRUCTIONS_MODELS / REVIEW_BASE_INSTRUCTIONS 保持逐字节一致（测试核对）。
+CUSTOM_BASE_INSTRUCTIONS: dict[str, str] = {
+    "gemini-4-neon-xhigh": (
+        "You are a read-only code reviewer. Use shell commands to inspect git diff "
+        "and relevant source files, then return the requested JSON object."
+    ),
+}
+_LAUNCH_BINDING_KEYS = ("run_id", "launch_id", "pr_number", "model", "head_sha", "base_sha",
+                        "merge_base_sha", "controller_code_head", "checkout", "mode")
+
+
+def _launch_binding(launch: dict[str, Any]) -> dict[str, Any]:
+    return {k: launch[k] for k in _LAUNCH_BINDING_KEYS if k in launch}
+
+
+def review_contract(policy: str, models: tuple[str, ...], prompt: str = PROMPT) -> str:
+    """审查范围、提示词与现役模型基础指令都进合同；无自定义基础指令模型时与既有合同逐字节一致。"""
+    active = {m: CUSTOM_BASE_INSTRUCTIONS[m] for m in models if m in CUSTOM_BASE_INSTRUCTIONS}
+    payload: list[Any] = [policy, models, prompt, active] if active else [policy, models, prompt]
+    return "sha256:" + hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+# 审查范围与提示词都在 PROMPT 里；模型、policy、提示词或现役基础指令任何一处改动都会让旧结论不能沿用。
+REVIEW_CONTRACT = review_contract(POLICY, MODELS, PROMPT)
 
 
 @dataclass(frozen=True)
@@ -318,9 +339,17 @@ def prepare_review(target: ReviewTarget, source: Path, checkout: Path) -> Frozen
     merge_base = _git(checkout, "merge-base", target.base_sha, target.head_sha).decode().strip()
     if merge_base != target.merge_base_sha:
         raise IdentityError("merge-base 不符")
-    names = tuple(x.decode() for x in _git(checkout, "diff", "--name-only", "-z", "--no-ext-diff",
-                                          target.merge_base_sha, target.head_sha).split(b"\0") if x)
+    names = _changed_names(checkout, target)
     return FrozenReviewInput(checkout, names, review_prompt(target, names))
+
+
+def _changed_names(repo: Path, target: ReviewTarget) -> tuple[str, ...]:
+    """生成与仓库本地 diff.* 配置无关的变更文件清单，确保派发与复核的审查提示词逐字一致。"""
+    raw = _git(repo, "-c", "diff.renames=true", "-c", "diff.renameLimit=0",
+               "-c", "diff.submodule=short", "-c", "diff.relative=false",
+               "diff", f"-O{os.devnull}", "--name-only", "-z", "--no-ext-diff", "--no-textconv",
+               target.merge_base_sha, target.head_sha)
+    return tuple(x.decode() for x in raw.split(b"\0") if x)
 
 
 def _review_worker_env(extra: tuple[str, ...] = ()) -> dict[str, str]:
@@ -359,27 +388,46 @@ def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
 
 
 def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: Path, source: Path) -> ReviewOutcome:
+    if not isinstance(launch, dict) or not isinstance(launch.get("model"), str):
+        return ReviewOutcome("", "FAILED", None, "launch intent 格式无效")
     model = launch["model"]
     def failed(reason: str) -> ReviewOutcome:
         return ReviewOutcome(model, "FAILED", None, reason)
+    if not isinstance(receipt, dict):
+        return failed("监督回执格式无效")
+    launch_id = launch.get("launch_id")
+    if not isinstance(launch_id, str) or not launch_id.strip():
+        return failed("launch intent 缺少有效 launch_id")
     binding = {"run_id": target.run_id, "model": model, "head_sha": target.head_sha,
                "base_sha": target.base_sha, "merge_base_sha": target.merge_base_sha,
-               "controller_code_head": target.controller_code_head, "launch_id": launch["launch_id"]}
+               "controller_code_head": target.controller_code_head, "launch_id": launch_id}
     if any(receipt.get(k) != v for k, v in binding.items()):
         return failed("监督回执与本次 launch intent 不符")
+    expected_instructions = launch.get("base_instructions")
+    if expected_instructions != CUSTOM_BASE_INSTRUCTIONS.get(model):
+        return failed("launch 基础指令与当前审查合同不符")
+    image_id = receipt.get("image_id")
+    container_id = receipt.get("container_id")
     if (receipt.get("status") != "completed" or receipt.get("mode") != "review"
             or receipt.get("sandbox") != "docker-read-only" or receipt.get("exit_code") != 0
-            or not receipt.get("turn_completed") or not re.fullmatch(r"sha256:[a-f0-9]{64}", receipt.get("image_id", ""))
-            or not re.fullmatch(r"[a-f0-9]{12,64}", receipt.get("container_id", ""))):
+            or not receipt.get("turn_completed")
+            or not isinstance(image_id, str) or not re.fullmatch(r"sha256:[a-f0-9]{64}", image_id)
+            or not isinstance(container_id, str) or not re.fullmatch(r"[a-f0-9]{12,64}", container_id)):
         code = receipt.get("failure_code")
         return failed("监督失败、取消或证据不完整" + (f"（failure_code={code}）" if isinstance(code, str) else ""))
+    if expected_instructions is not None:
+        expected_digest = hashlib.sha256(expected_instructions.encode("utf-8")).hexdigest()
+        if receipt.get("base_instructions_sha256") != expected_digest:
+            return failed("监督回执基础指令摘要与 launch intent 不符")
+    elif receipt.get("base_instructions_sha256") is not None:
+        return failed("监督回执携带未声明的基础指令摘要")
     for phase in ("before", "after"):
-        snapshot = receipt.get(phase) or {}
-        if (snapshot.get("head") != target.head_sha or snapshot.get("status") != ""
-                or snapshot.get("branch") != "HEAD"):
+        snapshot = receipt.get(phase)
+        if (not isinstance(snapshot, dict) or snapshot.get("head") != target.head_sha
+                or snapshot.get("status") != "" or snapshot.get("branch") != "HEAD"):
             return failed("review checkout 发生漂移或写入")
-    fs = receipt.get("filesystem") or {}
-    if (fs.get("source_write") != "EROFS" or fs.get("git_write") != "EROFS"
+    fs = receipt.get("filesystem")
+    if (not isinstance(fs, dict) or fs.get("source_write") != "EROFS" or fs.get("git_write") != "EROFS"
             or fs.get("host_read") not in ("ENOENT", "EACCES")
             or fs.get("state_write") not in ("ENOENT", "EACCES", "EROFS")):
         return failed("文件隔离物理探针缺失或未通过")
@@ -389,11 +437,20 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
     try:
         with open(folder / "session.jsonl", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW)) as stream:
             first = json.loads(stream.readline())
-        if first.get("type") != "session_meta" or first.get("payload", {}).get("id") != session:
+        if not isinstance(first, dict):
+            return failed("session 日志首行格式无效")
+        payload = first.get("payload")
+        if first.get("type") != "session_meta" or not isinstance(payload, dict) or payload.get("id") != session:
             return failed("session 日志与 stdout 身份不符")
+        if expected_instructions is not None:
+            effective = payload.get("base_instructions")
+            if not isinstance(effective, dict) or effective.get("text") != expected_instructions:
+                return failed("session 实际生效基础指令与 launch intent 不符")
         if not (folder / "events.jsonl").is_file() or (folder / "events.jsonl").is_symlink():
             return failed("缺少宿主 stdout 日志")
         events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines() if line.strip()]
+        if any(not isinstance(event, dict) for event in events):
+            return failed("stdout 日志含非对象记录")
         turn_completed = False
         final_text = None
         patch_reads = 0
@@ -401,9 +458,12 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         for event in events:
             kind = event.get("type")
             if kind == "error":
+                msg = event.get("message", "")
+                if not isinstance(msg, str):
+                    return failed("stdout 有失败终态")
                 reconnect = re.fullmatch(
                     r"Reconnecting\.\.\. ([1-9]\d*)/([1-9]\d*) \([^\r\n]+\)",  # 原因可为限流、401 等（#1913 run f19adb21）
-                    event.get("message", ""), re.ASCII)
+                    msg, re.ASCII)
                 if not reconnect or int(reconnect[1]) > int(reconnect[2]):
                     return failed("stdout 有失败终态")
                 turn_completed, final_text = False, None
@@ -411,14 +471,17 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                 return failed("stdout 有失败终态")
             elif kind == "turn.completed":
                 turn_completed = True
-            elif kind == "item.completed" and event.get("item", {}).get("type") == "agent_message":
-                text = event["item"].get("text")
-                final_text = text if isinstance(text, str) else None  # 非字符串最终消息不可比对，按不符失败
-            elif kind == "item.completed" and event.get("item", {}).get("type") == "command_execution":
-                item = event["item"]
-                patch_reads += (item.get("status") == "completed" and item.get("exit_code") == 0
-                                and reads_candidate_patch(str(item.get("command", "")),
-                                                          str(item.get("aggregated_output") or ""), patch))
+            elif kind == "item.completed":
+                item = event.get("item")
+                if not isinstance(item, dict):
+                    return failed("stdout item.completed 缺少有效 item 对象")
+                if item.get("type") == "agent_message":
+                    text = item.get("text")
+                    final_text = text if isinstance(text, str) else None  # 非字符串最终消息不可比对，按不符失败
+                elif item.get("type") == "command_execution":
+                    patch_reads += (item.get("status") == "completed" and item.get("exit_code") == 0
+                                    and reads_candidate_patch(str(item.get("command", "")),
+                                                              str(item.get("aggregated_output") or ""), patch))
         if not turn_completed:
             return failed("stdout 缺少重连后 turn.completed")
         sessions = {e.get("thread_id") for e in events if e.get("type") == "thread.started"}
@@ -431,7 +494,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
             return failed("审查员未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），"
                           "PASS/BLOCK 均不采信")
         output = receipt["result"]
-        if final_text is None or json.loads(unwrap_json_fence(final_text)) != output:
+        if not isinstance(output, dict) or final_text is None or json.loads(unwrap_json_fence(final_text)) != output:
             return failed("结果与监督 stdout 不符")
         if (set(output) != {"status", "summary", "findings", "validation"}
                 or not isinstance(output["summary"], str)
@@ -717,12 +780,41 @@ class ExternalReview:
         except (OSError, ValueError, KeyError, TypeError, AttributeError, IdentityError):
             return None
 
+    def _expected_prompt(self, target: ReviewTarget) -> str:
+        return review_prompt(target, _changed_names(self.source, target))
+
+    def _launch_matches_contract(self, launch: object, model: str, expected_prompt: str) -> bool:
+        return (isinstance(launch, dict)
+                and launch.get("model") == model
+                and launch.get("prompt") == expected_prompt
+                and launch.get("base_instructions") == CUSTOM_BASE_INSTRUCTIONS.get(model))
+
+    @staticmethod
+    def _prelaunch_error_path(folder: Path, model: str) -> Path:
+        return folder / f"prelaunch-error-{model}.json"
+
+    def _record_prelaunch_error(self, target: ReviewTarget, folder: Path, model: str, reason: str) -> None:
+        worker = folder / model
+        if worker.is_dir() and not worker.is_symlink() and (worker / "launch.json").exists():
+            return
+        _save(self._prelaunch_error_path(folder, model),
+              {"run_id": target.run_id, "model": model, "reason": reason})
+
     def _reuse_source(self, target: ReviewTarget) -> dict | None:
         if not target.patch_id or target.review_contract != REVIEW_CONTRACT:
             return None
         # 本 run 已有任何 worker 状态：双审已经开始，只能恢复双审，不能改走沿用。
-        if any((self.state_root / "runs" / target.key / model).exists() for model in MODELS):
+        run_folder = self.state_root / "runs" / target.key
+        if any((run_folder / model).exists() or self._prelaunch_error_path(run_folder, model).exists()
+               for model in MODELS):
             return None
+        # 校验扫描目录名与 target.json 声明的键及 PR 号一致，防止错放他 PR 的 target+outcome 被当作本 PR 历史。
+        for p in sorted((self.state_root / "runs").glob(f"r*-p{target.pr_number}-*/target.json")):
+            raw = _read(p)
+            if not isinstance(raw, dict) or raw.get("pr_number") != target.pr_number:
+                return None
+            if ReviewTarget(**raw).key != p.parent.name:
+                return None
         rows = self.status(target.pr_number)
         # 当前 head 上已有别的 run，说明这是对同一 head 的再次 attempt，即要求重新独审，不沿用。
         if any(row["target"].get("head_sha") == target.head_sha and row["target"].get("run_id") != target.run_id
@@ -735,13 +827,24 @@ class ExternalReview:
         if any(not self._settled(row) or self._reviewer_blocked(row) for row in same):
             return None
         # 最新有效裁定：来源只能是同补丁最晚登记的那次真实双 PASS；在它之后登记的同补丁 run
-        # （例如以 FAILED、STALE 收场的显式重审）只要不是 PASS，旧 PASS 就已被取代，不得复活。
+        # （例如以 FAILED、STALE 收场的显式重审）只要不是与自身 target 绑定的 PASS，旧 PASS 就已被取代，不得复活。
         def registered(row: dict) -> int:
             return int(row["target"].get("registered_at_ns", 0))
+
+        def bound_pass(entry: dict) -> bool:
+            out, tgt = entry.get("outcome"), entry.get("target")
+            return (isinstance(out, dict) and isinstance(tgt, dict)
+                    and out.get("verdict") == "PASS"
+                    and out.get("run_id") == tgt.get("run_id")
+                    and out.get("target") == tgt)
+
         for row in sorted(rows, key=registered, reverse=True):
             saved, old = row["outcome"], row["target"]
-            if (not saved or not self._settled(row) or old["run_id"] == target.run_id
+            if (not isinstance(saved, dict) or not self._settled(row) or old["run_id"] == target.run_id
                     or old["repository_id"] != target.repository_id
+                    or old.get("pr_number") != target.pr_number
+                    or saved.get("run_id") != old.get("run_id")
+                    or saved.get("target") != old
                     or saved.get("verdict") != "PASS" or saved.get("state") != "success" or "reused_from" in saved
                     or "migrated" in saved
                     or (saved.get("publication") or {}).get("state") != "success"
@@ -757,8 +860,7 @@ class ExternalReview:
                     continue
             except subprocess.CalledProcessError:
                 continue
-            if any(registered(other) > registered(row) and (other["outcome"] or {}).get("verdict") != "PASS"
-                   for other in same):
+            if any(registered(other) > registered(row) and not bound_pass(other) for other in same):
                 return None
             return saved
         return None
@@ -788,16 +890,48 @@ class ExternalReview:
         return {"controller_code_head": controller, "image_id": admission["image_id"], "isolation_contract": contract}
 
     def reuse_admission(self, target: ReviewTarget, source: dict) -> dict | None:
-        """沿用前重做部署准入：原 run 两份回执的镜像和隔离合同都须一致，缺失或不符则照常双审。"""
+        """沿用前重做部署准入与逐模型证据复核：原 run 各模型回执的镜像、隔离合同、launch 模型、
+        基础指令摘要与会话证据都须通过与正式复核相同的 validate_review，缺失或不符则照常重审。"""
         admission = self._deployment_admission(target.controller_code_head)
         if admission is None:
             return None
         try:
-            old_folder = self.state_root / "runs" / ReviewTarget(**source["target"]).key
-            receipts = [_read(old_folder / model / "receipt.json") for model in MODELS]
-            images = {receipt.get("image_id") for receipt in receipts}
-            contracts = {receipt.get("isolation_contract") for receipt in receipts}
-        except (OSError, ValueError, TypeError, IdentityError):
+            raw_target = source.get("target") if isinstance(source, dict) else None
+            if not isinstance(raw_target, dict):
+                return None
+            old_target = ReviewTarget(**raw_target)
+            if (source.get("run_id") != old_target.run_id
+                    or old_target.repository_id != target.repository_id
+                    or old_target.pr_number != target.pr_number
+                    or old_target.controller_code_head != target.controller_code_head
+                    or old_target.policy_version != target.policy_version
+                    or old_target.review_contract != target.review_contract
+                    or old_target.patch_id != target.patch_id):
+                return None
+            old_folder = self.state_root / "runs" / old_target.key
+            if _read(old_folder / "target.json") != raw_target:
+                return None
+            expected_prompt = self._expected_prompt(old_target)
+            images: set[Any] = set()
+            contracts: set[Any] = set()
+            sessions: list[str] = []
+            for model in MODELS:
+                worker = old_folder / model
+                old_launch = _read(worker / "launch.json")
+                if not self._launch_matches_contract(old_launch, model, expected_prompt):
+                    return None
+                old_receipt = _read(worker / "receipt.json")
+                if not isinstance(old_receipt, dict):
+                    return None
+                outcome = validate_review(old_target, old_launch, old_receipt, worker, self.source)
+                if outcome.verdict != "PASS" or not outcome.session_id:
+                    return None
+                sessions.append(outcome.session_id)
+                images.add(old_receipt.get("image_id"))
+                contracts.add(old_receipt.get("isolation_contract"))
+        except (OSError, ValueError, TypeError, KeyError, IdentityError, subprocess.CalledProcessError):
+            return None
+        if len(sessions) != len(set(sessions)):
             return None
         if images != {admission["image_id"]} or contracts != {admission["isolation_contract"]}:
             return None
@@ -940,13 +1074,16 @@ class ExternalReview:
                       "model": model, "head_sha": target.head_sha, "base_sha": target.base_sha,
                       "merge_base_sha": target.merge_base_sha, "controller_code_head": target.controller_code_head,
                       "checkout": str(checkout), "prompt": frozen.prompt, "mode": "review"}
+            if model in CUSTOM_BASE_INSTRUCTIONS:
+                launch["base_instructions"] = CUSTOM_BASE_INSTRUCTIONS[model]
+            self._prelaunch_error_path(folder, model).unlink(missing_ok=True)
             _save(worker / "launch.json", launch)
             with open(worker / "supervisor.log", "ab", opener=lambda p, f: os.open(p, f, 0o600)) as log:
                 try:
                     process = subprocess.Popen([*self.launcher, "--output-dir", str(worker)], env=env,
                                                stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
                 except OSError:
-                    _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
+                    _save(worker / "receipt.json", {**_launch_binding(launch), "prompt": None, "status": "failed",
                           "failure_reason": "SupervisorNotStarted", "container_closed": True})
                     raise
             _save(worker / "process.json", {"pid": process.pid, "launch_id": launch["launch_id"]})
@@ -967,13 +1104,22 @@ class ExternalReview:
                 exited = process is not None and process.returncode is not None
                 if exited or (recorded and not any(p == recorded["pid"] and not state.startswith("Z")
                                                   for p, _, state, _ in rows)):
-                    _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
+                    binding = _launch_binding(launch) if isinstance(launch, dict) else {}
+                    _save(worker / "receipt.json", {**binding, "prompt": None, "status": "failed",
                           "failure_reason": "SupervisorExitedWithoutReceipt", "container_closed": False})
                     break
                 raise EffectPending("监督进程未见终态，请核本次 launch；重试使用新 attempt")
             time.sleep(self.poll_seconds)
         if process is not None:
             process.wait()
+        try:
+            expected_prompt = self._expected_prompt(target)
+        except subprocess.CalledProcessError:
+            self.cleanup_checkout(target, model, folder)
+            return ReviewOutcome(model, "FAILED", None, "无法重建审查提示词以核对 launch 合同")
+        if not self._launch_matches_contract(launch, model, expected_prompt):
+            self.cleanup_checkout(target, model, folder)
+            return ReviewOutcome(model, "FAILED", None, "launch.json 与审查合同不符")
         outcome = validate_review(target, launch, _read(worker / "receipt.json"), worker, self.source)
         self.cleanup_checkout(target, model, folder)
         return outcome
@@ -1015,6 +1161,54 @@ class ExternalReview:
             _save(folder / "outcome.json", saved)
             return saved
         if not reused:
+            if (not isinstance(saved, dict) or saved.get("run_id") != target.run_id
+                    or saved.get("target") != asdict(target)):
+                raise Stale("未发布的 outcome.json 与当前 run 身份不符，拒绝发布")
+            try:
+                expected_prompt = self._expected_prompt(target)
+            except subprocess.CalledProcessError as error:
+                raise Stale("无法重建审查提示词以重验未发布结论，拒绝发布") from error
+            outcomes: list[ReviewOutcome] = []
+            for model in MODELS:
+                worker = folder / model
+                is_link = worker.is_symlink()
+                has_launch = not is_link and (worker / "launch.json").exists()
+                has_receipt = not is_link and (worker / "receipt.json").exists()
+                if not has_launch and not has_receipt:
+                    pre_path = self._prelaunch_error_path(folder, model)
+                    if pre_path.exists():
+                        try:
+                            pre = _read(pre_path)
+                        except (OSError, ValueError, IdentityError) as error:
+                            raise Stale(f"未发布 outcome.json 的 {model} 启动前错误证据不可读，拒绝发布") from error
+                        if (not isinstance(pre, dict) or pre.get("run_id") != target.run_id
+                                or pre.get("model") != model
+                                or not isinstance(pre.get("reason"), str) or not pre["reason"].strip()):
+                            raise Stale(f"未发布 outcome.json 的 {model} 启动前错误证据无效，拒绝发布")
+                        outcomes.append(ReviewOutcome(model, "FAILED", None, pre["reason"]))
+                        continue
+                    if any(o.verdict == "FAILED" for o in outcomes) and saved.get("verdict") == "FAILED":
+                        continue
+                    raise Stale(f"未发布 outcome.json 缺少 {model} 的 launch.json 与 receipt.json，拒绝发布")
+                if not has_launch or not has_receipt:
+                    raise Stale(f"未发布 outcome.json 缺少 {model} 的完整回执证据，拒绝发布")
+                try:
+                    launch_data = _read(worker / "launch.json")
+                    receipt_data = _read(worker / "receipt.json")
+                except (OSError, ValueError, IdentityError) as error:
+                    raise Stale(f"未发布 outcome.json 的 {model} 证据不可读，拒绝发布") from error
+                if not self._launch_matches_contract(launch_data, model, expected_prompt):
+                    outcomes.append(ReviewOutcome(model, "FAILED", None, "launch.json 与审查合同不符"))
+                else:
+                    outcomes.append(validate_review(target, launch_data, receipt_data, worker, self.source))
+            sessions = [o.session_id for o in outcomes if o.session_id]
+            if len(sessions) != len(set(sessions)):
+                outcomes = [ReviewOutcome(o.model, "FAILED", o.session_id, "两独审复用了 session") for o in outcomes]
+            verdict = ("FAILED" if any(o.verdict == "FAILED" for o in outcomes) else
+                       "BLOCK" if any(o.verdict == "BLOCK" for o in outcomes) else "PASS")
+            state = {"PASS": "success", "BLOCK": "failure", "FAILED": "error"}[verdict]
+            if saved.get("verdict") != verdict or saved.get("state") != state:
+                raise Stale("未发布的 outcome.json 裁定与逐模型重验结果不符，拒绝发布")
             return self._publish_final(target, folder, publisher, saved)
         source = self.reuse_source(target)
         admission = self.reuse_admission(target, source) if source is not None else None
@@ -1053,17 +1247,21 @@ class ExternalReview:
         已有任何 worker 状态即为恢复，按原顺序串行：第一位 FAILED 后不再派发新的 reviewer，但已派发的照样收养到终态
         （否则会在另一位仍在运行时写出 outcome）；待对账立即上抛。"""
         self._stop.clear()  # 同一实例上次被中断后，恢复不能卡在旧的停止标志上
-        if any((folder / model).exists() for model in MODELS):
+        if any((folder / model).exists() or self._prelaunch_error_path(folder, model).exists() for model in MODELS):
             outcomes: list[ReviewOutcome] = []
             for model in MODELS:
-                if any(o.verdict == "FAILED" for o in outcomes) and not (folder / model / "launch.json").exists():
+                worker = folder / model
+                has_launch = not worker.is_symlink() and (worker / "launch.json").exists()
+                if any(o.verdict == "FAILED" for o in outcomes) and not has_launch:
                     continue
                 try:
                     outcomes.append(self.run_review(target, model, folder))
                 except EffectPending:
                     raise
                 except Exception as error:
-                    outcomes.append(ReviewOutcome(model, "FAILED", None, str(error)))
+                    reason = str(error).strip() or type(error).__name__
+                    self._record_prelaunch_error(target, folder, model, reason)
+                    outcomes.append(ReviewOutcome(model, "FAILED", None, reason))
             return outcomes
         with ThreadPoolExecutor(max_workers=len(MODELS)) as pool:
             futures = [pool.submit(self.run_review, target, model, folder) for model in MODELS]
@@ -1079,7 +1277,12 @@ class ExternalReview:
             failure = future.exception()
             if isinstance(failure, EffectPending) or (failure is not None and not isinstance(failure, Exception)):
                 raise failure  # 与串行一致：待对账和中断不折算成 FAILED。
-            outcomes.append(future.result() if failure is None else ReviewOutcome(model, "FAILED", None, str(failure)))
+            if failure is not None:
+                reason = str(failure).strip() or type(failure).__name__
+                self._record_prelaunch_error(target, folder, model, reason)
+                outcomes.append(ReviewOutcome(model, "FAILED", None, reason))
+            else:
+                outcomes.append(future.result())
         return outcomes
 
     def review_pr(self, number: int, attempt: int = 1) -> dict:
@@ -1160,15 +1363,28 @@ class ExternalReview:
             publisher.check_current()  # 精确 head、base、目标与 controller；认证仍坏会上抛 EffectPending
         except Stale as error:
             return refuse(str(error))
-        recorded = [(r.get("model"), r.get("verdict")) for r in saved.get("reviews", [])]
+        raw_reviews = saved.get("reviews", [])
+        if not isinstance(raw_reviews, list) or any(not isinstance(r, dict) for r in raw_reviews):
+            return refuse("原记录审查明细格式无效，无法重验")
+        recorded = [(r.get("model"), r.get("verdict")) for r in raw_reviews]
+        try:
+            expected_prompt = self._expected_prompt(target)
+        except subprocess.CalledProcessError:
+            return refuse("无法重建审查提示词，无法重验")
         outcomes = []
         for model in MODELS:
             worker = folder / model
             if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
                 return refuse(f"{model} 缺少 launch.json 或 receipt.json，无法重验")
-            outcomes.append(validate_review(target, _read(worker / "launch.json"), _read(worker / "receipt.json"), worker,
-                                            self.source))
-        if [(o.model, o.verdict) for o in outcomes] != recorded:
+            try:
+                launch_data = _read(worker / "launch.json")
+                receipt_data = _read(worker / "receipt.json")
+            except (OSError, ValueError, IdentityError):
+                return refuse(f"{model} 的 launch.json 或 receipt.json 不可读，无法重验")
+            if not self._launch_matches_contract(launch_data, model, expected_prompt):
+                return refuse(f"{model} 的 launch.json 与当前审查合同不符，无法重验")
+            outcomes.append(validate_review(target, launch_data, receipt_data, worker, self.source))
+        if [o.model for o in outcomes] != list(MODELS) or [(o.model, o.verdict) for o in outcomes] != recorded:
             return refuse("重验结果与原记录不一致")
         sessions = [o.session_id for o in outcomes if o.session_id]
         if len(sessions) != len(set(sessions)):
@@ -1205,13 +1421,11 @@ class ExternalReview:
             raise IdentityError("当前发布者未通过部署准入，不迁移")
         if target.policy_version != POLICY or target.review_contract not in ("", REVIEW_CONTRACT):
             raise IdentityError("审查 policy 或合同已变更，须新审，不迁移")
-        names = tuple(x.decode() for x in _git(self.source, "diff", "--name-only", "-z", "--no-ext-diff",
-                                              target.merge_base_sha, target.head_sha).split(b"\0") if x)
-        expected_prompt = review_prompt(target, names)
-        for model in MODELS:  # 合同 = policy + 模型 + 提示词；旧 run 的 target 未记合同，以实际派发的提示词为准
+        expected_prompt = self._expected_prompt(target)
+        for model in MODELS:  # 合同 = policy + 模型 + 提示词 + 基础指令；旧 run 的 target 未记合同时逐项核对实际派发内容
             launch = folder / model / "launch.json"
-            if not launch.exists() or _read(launch).get("prompt") != expected_prompt:
-                raise IdentityError("原审查不是在当前审查合同下产生（模型或提示词不同），须新审，不迁移")
+            if not launch.exists() or not self._launch_matches_contract(_read(launch), model, expected_prompt):
+                raise IdentityError("原审查不是在当前审查合同下产生（模型、提示词或基础指令不同），须新审，不迁移")
         with _lock(folder):
             saved = _read(folder / "outcome.json") if (folder / "outcome.json").exists() else {}
             if saved.get("migrated") and "publication" not in saved:

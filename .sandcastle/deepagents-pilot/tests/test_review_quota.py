@@ -106,7 +106,7 @@ def test_recovery_with_worker_dir_but_no_launch_still_passes_quota_gate(lane, mo
     """恢复路径：worker 目录在（prepare 中断）不等于已派发；本 run 仍要派新模型，必须先过额度闸。"""
     target = lane.target(1810, 1)
     (lane.state_root / "runs" / target.key / MODELS[0]).mkdir()
-    _receipt(lane.state_root, "r-earlier", MODELS[1], 9_000_000)
+    _receipt(lane.state_root, "r-earlier", MODELS[-1], 9_000_000)
     monkeypatch.setenv(DAILY_INPUT_CAP_ENV, "1000000")
     with pytest.raises(EffectPending, match="quota-paused"):
         lane.review_pr(1810)
@@ -117,26 +117,29 @@ def test_recovery_with_worker_dir_but_no_launch_still_passes_quota_gate(lane, mo
 
 
 def test_recovery_after_first_reviewer_dispatched_pauses_second(lane, monkeypatch):
-    """第一位已派发并完成、第二位尚未派发：额度触顶时不派第二位（kimi 回执的场景）。"""
+    """第一位已派发并完成、第二位尚未派发：额度触顶时不派第二位（双审串行恢复场景）。"""
+    pair = ("kimi-k3.1-pro", "claude-opus-5-5")
+    monkeypatch.setattr(module, "MODELS", pair)
+    monkeypatch.setattr(module, "REVIEW_CONTRACT", module.review_contract(module.POLICY, pair))
     real = lane.run_review
     def first_only(target, model, folder):
-        if model == MODELS[1]:
+        if model == pair[1]:
             raise KeyboardInterrupt("中断在第二位派发前")
         return real(target, model, folder)
     monkeypatch.setattr(lane, "run_review", first_only)
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
-    (folder / MODELS[0]).mkdir(parents=True)  # 以恢复（串行）方式跑，第一位真实派发
+    (folder / pair[0]).mkdir(parents=True)  # 以恢复（串行）方式跑，第一位真实派发
     with pytest.raises(KeyboardInterrupt):
         lane.review_pr(1810)
-    assert _launches(lane) == [MODELS[0]]
-    assert (folder / MODELS[0] / "launch.json").exists() and not (folder / MODELS[1] / "launch.json").exists()
+    assert _launches(lane) == [pair[0]]
+    assert (folder / pair[0] / "launch.json").exists() and not (folder / pair[1] / "launch.json").exists()
     monkeypatch.setattr(lane, "run_review", real)
-    _receipt(lane.state_root, "r-earlier", MODELS[1], 9_000_000)
+    _receipt(lane.state_root, "r-earlier", pair[1], 9_000_000)
     monkeypatch.setenv(DAILY_INPUT_CAP_ENV, "1000000")
     with pytest.raises(EffectPending, match="quota-paused"):
         lane.review_pr(1810)
-    assert _launches(lane) == [MODELS[0]]  # 第二位没有被派发
+    assert _launches(lane) == [pair[0]]  # 第二位没有被派发
 
 
 def test_failure_code_is_visible_in_review_outcome(lane):
