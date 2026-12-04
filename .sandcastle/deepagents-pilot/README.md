@@ -24,7 +24,7 @@ v2 新执行器（登记、持有、运行、精确发布与释放）用法见 [
 
 ## 为已有业务 PR 提供独审状态
 
-外部 PR 入口见 [审阅已有 PR 并发布 App 状态](EXTERNAL-REVIEW.md)。它接同仓库、以 main 为目标的 open PR，独立运行两家族三模型 Docker 只读审阅，再发布 `deepagents/review/v3`；不接管原票或实施器。启用前仍需当前部署 head 的 Docker 验收和 App 来源负控。
+外部 PR 入口见 [审阅已有 PR 并发布 App 状态](EXTERNAL-REVIEW.md)。它接同仓库、以 main 为目标的 open PR，独立运行两家族 Docker 只读审阅，再发布 `deepagents/review`；不接管原票或实施器。启用前仍需当前部署 head 的 Docker 验收和 App 来源负控。
 
 ## 准备环境
 

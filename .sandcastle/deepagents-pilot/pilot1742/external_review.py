@@ -26,7 +26,7 @@ import tempfile
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
@@ -51,8 +51,7 @@ REVIEW_WORKER_ENV = (*DOCKER_ENV, "SANDCASTLE_MAIN_MODEL", "SANDCASTLE_CONFIG_FI
 # 正式多模型独审（EXTERNAL-REVIEW.md）：Sol、Astra 与 Neon（跨 OpenAI / Google 家族），各自独立 checkout、进程与 session。
 MODELS = ("gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh")
 POLICY = "external-pr-v3-gpt62-neon"
-# 新审查合同使用版本化状态名，避免历史旧双审（deepagents/review）的绿灯在分支保护下满足新合同（含重开旧 PR）。
-CONTEXT = "deepagents/review/v3"
+CONTEXT = "deepagents/review"
 TOKEN_PERMISSIONS = {"metadata": "read", "contents": "read", "pull_requests": "read", "statuses": "write"}
 REPOSITORY_ID = 1150335160
 REPOSITORY = "Newchanlun/NewChanlun"
@@ -66,12 +65,6 @@ IDENTITY_CONFIG = STATE_ROOT / "app-identity.json"
 STATUS_LOCKS = STATE_ROOT / "status-locks"
 CHECKOUT_ROOT = DEFAULT_HOME / "checkouts" / "external-review"
 SPACE_RESERVE = 256 * 1024 * 1024
-# GitHub update-branch 接口异步返回 202 Accepted：记录待完成的追平操作，在远端 head 变化前或超时前阻止对旧 head 派审。
-PENDING_UPDATE_TTL_SECONDS = 120.0
-
-
-class HeadMoved(IdentityError):
-    """PR 当前 head 与调用方 --expect-head 不符，未登记、未派发。"""
 # #1986：监督把 checkout 经 docker cp 灌进 VM 内的命名卷再只读挂载（不经 virtiofs），卷名与 worker 的 reviewVolumeName 一致。
 REVIEW_VOLUME_PREFIX = "newchanlun-external-review-"
 # worker 给每次 launch 起的卷和容器（辅助、快照、df）都打这个标签，值是 launch_id；reaper 按它回收孤儿。
@@ -101,9 +94,9 @@ CUSTOM_BASE_INSTRUCTIONS: dict[str, str] = {
         "and relevant source files, then return the requested JSON object.\n"
     ),
 }
-# 审查范围、状态名、提示词与模型基础指令都进合同；模型、policy、状态名、提示词或基础指令任何一处改动都会让旧结论不能沿用。
+# 审查范围、提示词与模型基础指令都进合同；模型、policy、提示词或基础指令任何一处改动都会让旧结论不能沿用。
 REVIEW_CONTRACT = "sha256:" + hashlib.sha256(
-    json.dumps([POLICY, CONTEXT, MODELS, PROMPT, CUSTOM_BASE_INSTRUCTIONS], sort_keys=True).encode()
+    json.dumps([POLICY, MODELS, PROMPT, CUSTOM_BASE_INSTRUCTIONS], sort_keys=True).encode()
 ).hexdigest()
 
 
@@ -212,11 +205,8 @@ class HeadOwnership:
     def owner(self) -> dict | None:
         return _read(self.path) if self.path.exists() else None
 
-    def take(self, run_id: str, target: dict, *, bot: str | None = None) -> None:
-        record: dict[str, Any] = {"run_id": run_id, "target": target}
-        if bot is not None:
-            record["bot"] = bot
-        _save(self.path, record)
+    def take(self, run_id: str, target: dict) -> None:
+        _save(self.path, {"run_id": run_id, "target": target})
 
 
 @contextmanager
@@ -226,22 +216,9 @@ def head_status(locks: Path, repository_id: int, head_sha: str) -> Iterator[Head
         yield HeadOwnership(folder / "publisher.json")
 
 
-def latest_status(gateway: RepoGateway, sha: str, *, context: str | None = None,
-                  creator: str | None = None) -> dict | None:
-    """GitHub 返回最新在前。未指定 context 时按当前正式审查状态名 CONTEXT 过滤；
-    指定 creator 时只认该发布者（若含 creator.type 则须为 Bot）发出的最新状态。"""
-    expected = CONTEXT if context is None else context
-    for item in gateway.statuses(sha):
-        if item.get("context") != expected:
-            continue
-        if creator is not None:
-            author = item.get("creator") or {}
-            if author.get("login") != creator:
-                continue
-            if "type" in author and author.get("type") != "Bot":
-                continue
-        return item
-    return None
+def latest_status(gateway: RepoGateway, sha: str) -> dict | None:
+    """GitHub 返回最新在前。"""
+    return next((s for s in gateway.statuses(sha) if s.get("context") == CONTEXT), None)
 
 
 def git_environment() -> dict[str, str]:
@@ -499,7 +476,7 @@ class StatusPublisher:
         self.gateway, self.target, self.folder, self.locks = gateway, target, folder, locks
         self.controller = controller or target.controller_code_head
 
-    def check_current(self) -> dict[str, Any]:
+    def check_current(self) -> None:
         try:
             check_controller(self.controller)
         except IdentityError as error:
@@ -515,7 +492,6 @@ class StatusPublisher:
             raise Stale(str(error)) from error
         if any(getattr(self.target, key) != value for key, value in current.items()):
             raise Stale("PR base、head 或目标已漂移")
-        return pr
 
     def publish(self, state: str, reused_from: str | None = None) -> dict:
         target = self.target
@@ -540,77 +516,16 @@ class StatusPublisher:
                         or owner["target"]["registered_at_ns"] >= target.registered_at_ns):
                     raise Stale("同一 head 已由更新的独审 run 接管，旧 run 不能覆盖其状态")
             if state == "pending" and (not owner or owner["run_id"] != target.run_id):
-                ownership.take(target.run_id, asdict(target), bot=self.gateway.bot)
+                ownership.take(target.run_id, asdict(target))
             if journal.done(effect):
                 found = probe()
                 if found is None:
                     raise EffectPending("该 run 的状态已被覆盖，不能复用旧 done 或重写")
                 result = found
             else:
-                def verify_no_native_auto_merge() -> None:
-                    # 1. 强制核验仓库级 allow_auto_merge 已明确关闭（经 GraphQL repository.autoMergeAllowed，
-                    #    对最小权限审查 App 明确可读；失败或非 False 一律保留本地 PASS、暂停发布）。
-                    try:
-                        repo_allows = self.gateway.allow_auto_merge()
-                    except Exception as error:
-                        raise EffectPending(
-                            f"发布 success 前读取仓库 allow_auto_merge 失败：{type(error).__name__}: {error}"
-                        ) from None
-                    if repo_allows is not False:
-                        raise EffectPending(
-                            "仓库设置 allow_auto_merge 未明确关闭，保留本地 PASS 结论、暂不发布 success；"
-                            "请关闭仓库 allow_auto_merge 后用同一 attempt 恢复发布"
-                        )
-                    # 2. 按精确 PR 接口核对冻结目标未漂移/未关闭（仅此精确读回可判 STALE）。
-                    fresh_pr = self.check_current()
-                    # 3. 纵深防御：单页核验同 commit 关联开放 PR 均未挂原生 auto-merge；关联索引若暂缺、
-                    #    超过单页上限或与精确 PR 读数冲突，一律判 EffectPending（保留本地 PASS 与原 attempt）。
-                    try:
-                        associated, has_next = self.gateway.commit_pulls(target.head_sha)
-                    except Exception as error:
-                        raise EffectPending(
-                            f"发布 success 前读取同 SHA 关联 PR 失败：{type(error).__name__}: {error}"
-                        ) from None
-                    if has_next:
-                        raise EffectPending(
-                            "发布 success 前同 commit 关联 PR 超过单页上限，无法证明同 head 集合完整，暂不发布 success"
-                        )
-                    if not isinstance(associated, list) or not all(isinstance(item, dict) for item in associated):
-                        raise EffectPending("发布 success 前关联 PR 列表格式无效，暂不发布 success")
-                    matched_self: list[dict[str, Any]] = []
-                    same_head: list[dict[str, Any]] = []
-                    for item in associated:
-                        head_info = item.get("head")
-                        state_val = item.get("state")
-                        if (not isinstance(head_info, dict) or not isinstance(head_info.get("sha"), str)
-                                or not isinstance(state_val, str)):
-                            raise EffectPending("发布 success 前关联 PR 缺少有效 head.sha 或 state，暂不发布 success")
-                        if item.get("number") == target.pr_number:
-                            matched_self.append(item)
-                        if state_val == "open" and head_info["sha"] == target.head_sha:
-                            same_head.append(item)
-                    if not matched_self or any(
-                        item.get("state") != "open" or item["head"]["sha"] != target.head_sha
-                        for item in matched_self
-                    ):
-                        raise EffectPending(
-                            "发布 success 前同 commit 关联 PR 索引与当前 PR 读数不一致或暂缺，保留本地 PASS、暂不发布 success"
-                        )
-                    for item in (fresh_pr, *same_head):
-                        if "auto_merge" not in item or item["auto_merge"] is not None:
-                            raise EffectPending(
-                                f"PR #{item.get('number')}（同 head {target.head_sha[:12]}）已挂载 GitHub 原生 auto-merge 或状态无法确认，"
-                                "保留本地 PASS 结论、暂不发布 success；请关闭原生 auto-merge 后用同一 attempt 恢复发布"
-                            )
-
-                result = journal.converge(
-                    effect,
-                    probe,
+                result = journal.converge(effect, probe,
                     lambda: self.gateway.set_status(target.head_sha, CONTEXT, state, description),
-                    idempotent=False,
-                    what={"target": asdict(target), "context": CONTEXT, "state": state},
-                    prepare=verify_no_native_auto_merge if state == "success" else None,
-                )
+                    idempotent=False, what={"target": asdict(target), "context": CONTEXT, "state": state})
             self.check_current()
             return result
 
@@ -631,19 +546,12 @@ class ExternalReview:
         self.poll_seconds = poll_seconds
         self._stop = threading.Event()
 
-    def target(self, number: int, attempt: int, *, expect_head: str | None = None) -> ReviewTarget:
+    def target(self, number: int, attempt: int) -> ReviewTarget:
         if type(attempt) is not int or attempt <= 0:
             raise ValueError("attempt 必须为正整数")
         if self.gateway is None:
             raise IdentityError("在线独审需要宿主 App 客户端")
-        data = load_target(self.gateway, number)
-        if expect_head is not None and data["head_sha"] != str(parse_sha(expect_head)):
-            raise HeadMoved(f"PR #{number} head 已变更（期望 {expect_head}，实际 {data['head_sha']}），不登记不派发")
-        if self.pending_update_blocks(number, data["head_sha"]):
-            raise EffectPending(
-                f"PR #{number} 在旧 head {data['head_sha'][:12]} 上有刚受理的 update-branch 追平请求，等待远端 head 更新后再审查"
-            )
-        target = self._frozen(data, attempt)
+        target = self._frozen(load_target(self.gateway, number), attempt)
         folder = self.state_root / "runs" / target.key
         # 以有效 target.json 判断是否已登记：_lock 会先建目录，建目录后、写 target.json 前中断时仍须准入。
         if not (folder / "target.json").exists():
@@ -659,11 +567,7 @@ class ExternalReview:
                 if previous.review_contract != target.review_contract:
                     raise IdentityError("审查合同已变更，请用新 attempt 保留旧证据")
                 return previous
-            with self.pr_lock(target.pr_number):
-                if self.pending_update_blocks(target.pr_number, target.head_sha):
-                    raise EffectPending(
-                        f"PR #{target.pr_number} 在旧 head {target.head_sha[:12]} 上有刚受理的 update-branch 追平请求，等待远端 head 更新后再审查"
-                    )
+            with self._pr_lock(target.pr_number):
                 used = (self.state_root / "runs").glob(
                     f"r{target.repository_id}-p{target.pr_number}-{target.base_sha}-{target.head_sha}-*-a{attempt}/target.json")
                 if any(used):
@@ -674,13 +578,7 @@ class ExternalReview:
                         prev_max = max(prev_max, int(_read(existing).get("registered_at_ns", 0)))
                     except (OSError, ValueError, TypeError, IdentityError):
                         continue
-                try:
-                    owner = self.head_status_owner(target.repository_id, target.head_sha)
-                    if isinstance(owner, dict) and isinstance(owner.get("target"), dict):
-                        prev_max = max(prev_max, int(owner["target"].get("registered_at_ns", 0)))
-                except (OSError, ValueError, TypeError, IdentityError):
-                    pass
-                # 登记顺序必须在 PR 锁内实际落盘前分配并严格递增，确保与 _superseded_on_head / latest_registered 一致。
+                # 登记顺序在 PR 锁内实际落盘前分配并严格递增，确保与 _superseded_on_head 一致。
                 target = replace(target, registered_at_ns=max(time.time_ns(), prev_max + 1))
                 _save(folder / "target.json", asdict(target))
         return target
@@ -710,199 +608,17 @@ class ExternalReview:
             return False
 
     @contextmanager
-    def pr_lock(self, number: int, *, blocking: bool = True) -> Iterator[None]:
-        """同一 PR 的登记、沿用发布与合入前复核串行化（跨进程、跨 head）。
-        blocking=True（默认）阻塞等待；blocking=False 时锁被占用立即抛出 BlockingIOError，供同步巡检循环避免阻塞。"""
+    def _pr_lock(self, number: int) -> Iterator[None]:
+        """同一 PR 的登记与沿用发布串行化（跨进程、跨 head、阻塞等待）。
+        合同：发布沿用 success 时，所依据的历史读于本锁内，读后到发布前不可能再有同 PR 的新登记。"""
         folder = self.state_root / "pr-locks"
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd = os.open(folder / f"p{number}.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX if blocking else (fcntl.LOCK_EX | fcntl.LOCK_NB))
+            fcntl.flock(fd, fcntl.LOCK_EX)
             yield
         finally:
             os.close(fd)
-
-    _pr_lock = pr_lock
-
-    def _pending_update_path(self, number: int) -> Path:
-        return self.state_root / "pr-locks" / f"p{number}.pending-update.json"
-
-    def record_pending_update(self, number: int, head_sha: str, base_sha: str) -> None:
-        """在 pr_lock 内记录刚受理（HTTP 202 异步）的 update-branch 追平请求，阻止在远端 head 更新前对旧 head 派审。"""
-        _save(self._pending_update_path(number), {
-            "pr_number": number,
-            "head_sha": head_sha,
-            "base_sha": base_sha,
-            "requested_at": time.time(),
-        })
-
-    def clear_pending_update(self, number: int) -> None:
-        self._pending_update_path(number).unlink(missing_ok=True)
-
-    def pending_update_blocks(self, number: int, head_sha: str) -> bool:
-        """检查该 PR 在当前 head 上是否仍有未到期的待完成追平请求；head 已变或超时自动清理。"""
-        path = self._pending_update_path(number)
-        if not os.path.lexists(path):
-            return False
-        data = _read(path)
-        recorded_head = data.get("head_sha")
-        requested_at = data.get("requested_at")
-        if (recorded_head != head_sha
-                or not isinstance(requested_at, (int, float))
-                or time.time() - float(requested_at) >= PENDING_UPDATE_TTL_SECONDS):
-            path.unlink(missing_ok=True)
-            return False
-        return True
-
-    @contextmanager
-    def head_status_lock(self, repository_id: int, head_sha: str) -> Iterator[HeadOwnership]:
-        """与 StatusPublisher.publish 共用同一按 (repository_id, head_sha) 划分的非阻塞状态锁。"""
-        with head_status(self.state_root / "status-locks", repository_id, head_sha) as ownership:
-            yield ownership
-
-    def _in_flight_dir(self, *, create: bool) -> Path | None:
-        folder = self.state_root / "in-flight"
-        if create:
-            folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-        elif not os.path.lexists(folder):
-            return None
-        if folder.is_symlink() or folder.resolve() != folder.absolute():
-            raise IdentityError("在途审查目录不能经过符号链接")
-        info = folder.stat()
-        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-            raise IdentityError("在途审查目录必须归当前用户且权限为 0700")
-        return folder
-
-    @contextmanager
-    def _in_flight_intent(self, number: int) -> Iterator[None]:
-        """在空间准入与 target.json 落盘之前登记单 PR 共享 flock（与合入排他锁互斥）及按进程区分的
-        预加锁令牌（先锁隐藏临时文件再原子 rename 为可见锁文件，退出时先 unlink 再 close，全程无未加锁可见窗口），
-        供 review_sweep 精确互斥与按进程计数。"""
-        folder = self._in_flight_dir(create=True)
-        assert folder is not None
-        pr_path = folder / f"p{number}.lock"
-        pr_fd = os.open(pr_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-        proc_fd: int | None = None
-        proc_path: Path | None = None
-        tmp_path: Path | None = None
-        try:
-            info = os.fstat(pr_fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-                raise IdentityError("在途审查锁文件必须是当前用户私有的普通文件")
-            fcntl.flock(pr_fd, fcntl.LOCK_SH)
-            nonce = uuid.uuid4().hex[:8]
-            tmp_path = folder / f".tmp.{os.getpid()}.{nonce}"
-            proc_fd = os.open(tmp_path, os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-            fcntl.flock(proc_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            proc_path = folder / f"p{number}.{os.getpid()}.{nonce}.lock"
-            os.replace(tmp_path, proc_path)
-            tmp_path = None
-            yield
-        finally:
-            if tmp_path is not None:
-                tmp_path.unlink(missing_ok=True)
-            if proc_path is not None:
-                proc_path.unlink(missing_ok=True)
-            if proc_fd is not None:
-                os.close(proc_fd)
-            os.close(pr_fd)
-
-    @contextmanager
-    def in_flight_exclusive_lock(self, number: int, *, blocking: bool = False) -> Iterator[None]:
-        """以排他 flock 锁定单 PR 在途审查锁并持续持有至上下文结束，与 review_pr/migrate_stale 的共享锁互斥：
-        若任一在途审查已进入（含空间准入、尚未写 target.json 阶段）则立即抛出 BlockingIOError；持有期间新重审
-        将在进入 _in_flight_intent 时阻塞，无法在合入复核与 merge 之间插入。"""
-        folder = self._in_flight_dir(create=True)
-        assert folder is not None
-        path = folder / f"p{number}.lock"
-        fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-        try:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-                raise IdentityError("在途审查锁文件必须是当前用户私有的普通文件")
-            fcntl.flock(fd, fcntl.LOCK_EX if blocking else (fcntl.LOCK_EX | fcntl.LOCK_NB))
-            yield
-        finally:
-            os.close(fd)
-
-    def _probe_lock_file(self, path: Path) -> bool:
-        if path.is_symlink():
-            raise IdentityError("在途审查锁文件不能是符号链接")
-        fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
-        try:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-                raise IdentityError("在途审查锁文件必须是当前用户私有的普通文件")
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return True
-        finally:
-            os.close(fd)
-        return False
-
-    def has_in_flight_review(self, number: int) -> bool:
-        """非阻塞试探单 PR 在途审查共享锁：只要任一进程持有 LOCK_SH，LOCK_EX|LOCK_NB 返回 BlockingIOError（在途）。"""
-        folder = self._in_flight_dir(create=False)
-        if folder is None:
-            return False
-        path = folder / f"p{number}.lock"
-        if not os.path.lexists(path):
-            return False
-        try:
-            return self._probe_lock_file(path)
-        except FileNotFoundError:
-            return False
-
-    def in_flight_processes(self) -> tuple[list[tuple[int, int]], set[int], set[int]]:
-        """扫描在途审查锁目录，返回 (active_procs, lock_only_prs, broken_prs)：
-        - active_procs：按可见预加锁令牌识别的活进程列表 [(pid, pr_number), ...]（同一 PR 多个并发 attempt 各计一条）；
-        - lock_only_prs：仅持有单 PR 共享锁 p<n>.lock 而无进程令牌的 PR 号集合；
-        - broken_prs：单个锁文件权限/属主/符号链接异常的 PR 号集合（逐 PR 隔离，不中断其他 PR 的巡检）。"""
-        folder = self._in_flight_dir(create=False)
-        if folder is None:
-            return [], set(), set()
-        active_procs: list[tuple[int, int]] = []
-        pr_locks: set[int] = set()
-        broken_prs: set[int] = set()
-        for path in sorted(folder.iterdir(), key=lambda p: p.name):
-            proc_match = re.fullmatch(r"p([1-9][0-9]*)\.([1-9][0-9]*)\.[0-9a-f]+\.lock", path.name)
-            if proc_match is not None:
-                number, pid = int(proc_match.group(1)), int(proc_match.group(2))
-                try:
-                    if self._probe_lock_file(path):
-                        active_procs.append((pid, number))
-                    else:
-                        path.unlink(missing_ok=True)
-                except FileNotFoundError:
-                    continue
-                except (OSError, IdentityError):
-                    broken_prs.add(number)
-                continue
-            pr_match = re.fullmatch(r"p([1-9][0-9]*)\.lock", path.name)
-            if pr_match is not None:
-                number = int(pr_match.group(1))
-                try:
-                    if self._probe_lock_file(path):
-                        pr_locks.add(number)
-                except FileNotFoundError:
-                    continue
-                except (OSError, IdentityError):
-                    broken_prs.add(number)
-        covered_prs = {number for _, number in active_procs}
-        return active_procs, pr_locks - covered_prs, broken_prs
-
-    def in_flight_reviews(self) -> set[int]:
-        """返回本机当前存在在途审查锁的 PR 号集合（含共享锁与进程令牌）。"""
-        procs, lock_only, _ = self.in_flight_processes()
-        return {number for _, number in procs} | lock_only
-
-    def head_status_owner(self, repository_id: int, head_sha: str) -> dict | None:
-        """只读查看该 (repository_id, head_sha) 当前持久化的状态归属（publisher.json）；不创建目录。"""
-        folder = self.state_root / "status-locks" / f"r{repository_id}-{head_sha}"
-        path = folder / "publisher.json"
-        if not path.exists():
-            return None
-        return _read(path)
 
     def recent_input_tokens(self, window_seconds: int = 86400) -> int:
         """近 window 内结束的 reviewer 回执里记下的输入 token 合计（worker 写入 receipt.usage）。读不了的回执跳过；
@@ -1339,7 +1055,7 @@ class ExternalReview:
         admission = self.reuse_admission(target, source) if source is not None else None
         valid = source is not None and admission is not None and source["run_id"] == reused.get("run_id")
         if valid:
-            with self.pr_lock(target.pr_number):
+            with self._pr_lock(target.pr_number):
                 current = self.reuse_source(target)
                 if current is not None and current["run_id"] == reused.get("run_id"):
                     saved["publication"] = publisher.publish("success", reused["run_id"])
@@ -1401,12 +1117,8 @@ class ExternalReview:
             outcomes.append(future.result() if failure is None else ReviewOutcome(model, "FAILED", None, str(failure)))
         return outcomes
 
-    def review_pr(self, number: int, attempt: int = 1, *, expect_head: str | None = None) -> dict:
-        with self._in_flight_intent(number):
-            return self._review_pr_in_flight(number, attempt, expect_head=expect_head)
-
-    def _review_pr_in_flight(self, number: int, attempt: int = 1, *, expect_head: str | None = None) -> dict:
-        target = self.target(number, attempt, expect_head=expect_head)
+    def review_pr(self, number: int, attempt: int = 1) -> dict:
+        target = self.target(number, attempt)
         assert self.gateway is not None
         folder = self.state_root / "runs" / target.key
         with _lock(folder):
@@ -1422,7 +1134,7 @@ class ExternalReview:
                 reuse = self.reusable(target) if target.reuse_planned else None
                 if reuse is not None:
                     source, admission = reuse
-                    with self.pr_lock(target.pr_number):
+                    with self._pr_lock(target.pr_number):
                         # 部署准入在锁外，可能耗时；锁内重读历史，来源仍是同一个才发布。
                         current = self.reuse_source(target)
                         if current is not None and current["run_id"] == source["run_id"]:
@@ -1515,10 +1227,6 @@ class ExternalReview:
         """显式受管迁移：新部署的 controller 补发旧 controller 下双审完整却未发布终态的 STALE run。
         发布者身份取正在执行的代码（干净、已通过部署准入），与原审查 controller 分开记录，不冒充旧 controller；
         重验全部回执、当前 PR 与取代关系后补发，不重跑模型。迁移出的结论不作为沿用来源。"""
-        with self._in_flight_intent(number):
-            return self._migrate_stale_in_flight(number, attempt)
-
-    def _migrate_stale_in_flight(self, number: int, attempt: int) -> dict:
         assert self.gateway is not None
         current = load_target(self.gateway, number)
         matches = [p for p in (self.state_root / "runs").glob(
@@ -1529,7 +1237,7 @@ class ExternalReview:
         target = ReviewTarget(**_read(folder / "target.json"))
         publisher_head = check_controller()
         if publisher_head == target.controller_code_head:
-            return self._review_pr_in_flight(number, attempt)  # controller 未变：同进程已在 _in_flight_intent 内，直接走常规恢复
+            return self.review_pr(number, attempt)  # controller 未变：普通的同 controller 恢复
         admission = self._deployment_admission(publisher_head)
         if admission is None:
             raise IdentityError("当前发布者未通过部署准入，不迁移")
@@ -1557,8 +1265,7 @@ class ExternalReview:
             publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks",
                                         controller=publisher_head)
             migration = {"review_controller": target.controller_code_head, "publisher_controller": publisher_head,
-                         "publisher_admission": admission,
-                         "verified_policy_version": POLICY, "verified_review_contract": REVIEW_CONTRACT}
+                         "publisher_admission": admission}
             try:
                 return self.recover_stale(target, folder, publisher, saved, migration)
             except Stale as error:
@@ -1586,11 +1293,6 @@ class ExternalReview:
             if len(pending) != 1:
                 raise EffectPending("没有唯一待对账的状态写")
             return journal.reconcile_not_applied(pending[0], note)
-
-
-def latest_registered(runs: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
-    """同一 head 上按 registered_at_ns 选出最新登记的 run；与 _superseded_on_head 共用同一先后规则。"""
-    return max(runs, key=lambda row: int(row["target"].get("registered_at_ns", 0)), default=None)
 
 
 def load_identity(config: Path, private_key: Path) -> AppIdentity:
@@ -1628,7 +1330,6 @@ def main(argv: list[str] | None = None) -> int:
     review = sub.add_parser("review-pr")
     review.add_argument("--pr", required=True, type=_positive)
     review.add_argument("--attempt", type=_positive, default=1)
-    review.add_argument("--expect-head", default=None)
     review.add_argument("--private-key", required=True, type=Path)
     migrate = sub.add_parser("migrate-stale", help="新部署补发旧 controller 下双审完整却未发布终态的 STALE run")
     migrate.add_argument("--pr", required=True, type=_positive)
@@ -1647,18 +1348,13 @@ def main(argv: list[str] | None = None) -> int:
             with GitHubAppClient(identity, permissions=TOKEN_PERMISSIONS) as client:
                 client.verify()
                 lane = ExternalReview(RepoGateway(client))
-                result = (lane.review_pr(args.pr, args.attempt, expect_head=args.expect_head)
-                          if args.command == "review-pr"
+                result = (lane.review_pr(args.pr, args.attempt) if args.command == "review-pr"
                           else lane.migrate_stale(args.pr, args.attempt))
         else:
             lane = ExternalReview(None)  # 本地 status、对账不获取或读取任何凭据。
             result = lane.status(args.pr) if args.command == "status" else lane.reconcile(args.run_id, args.note)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if not isinstance(result, dict) or result.get("verdict", "PASS") == "PASS" else 1
-    except HeadMoved as error:
-        print(json.dumps({"pr": args.pr, "action": "head-moved-not-reviewed",
-                          "expected": args.expect_head, "reason": str(error)}, ensure_ascii=False))
-        return 3
     except (IdentityError, EffectPending, ValueError, OSError) as error:
         print(str(error), file=sys.stderr)
         return 2

@@ -99,7 +99,6 @@ class FakeGitHub:
     def _pr_json(self, pr: dict[str, Any]) -> dict[str, Any]:
         head = self.ref(pr["branch"]) if pr["state"] == "open" else pr["frozen_head"]
         return {"number": pr["number"], "state": pr["state"], "merged": pr["merged"], "draft": pr["draft"],
-                "auto_merge": pr.get("auto_merge"),
                 "html_url": f"https://github.com/{self.repo}/pull/{pr['number']}", "title": pr["title"],
                 "body": pr["body"], "user": pr["user"], "head": {"ref": pr["branch"], "sha": head,
                                                                  "repo": {"full_name": self.repo}},
@@ -166,7 +165,7 @@ class FakeGitHub:
             assert claims["iss"] == str(self.identity.app_id)
             return
         permissions = self.tokens[bearer]
-        if method != "GET" and path != "/graphql":
+        if method != "GET":
             area = ("contents" if "/git/" in path else "pull_requests" if "/pulls" in path
                     else "statuses" if "/statuses/" in path else "issues")
             assert permissions.get(area) == "write", f"token lacks {area}:write"
@@ -190,12 +189,6 @@ class FakeGitHub:
         if path == "/installation/repositories":
             return httpx.Response(200, json={"total_count": 1, "repositories": [
                 {"id": ident.repository_id, "full_name": self.repo}]})
-        if method == "POST" and path == "/graphql":
-            return httpx.Response(200, json={"data": {"repository": {
-                "databaseId": ident.repository_id,
-                "nameWithOwner": self.repo,
-                "autoMergeAllowed": getattr(self, "allow_auto_merge", False),
-            }}})
         prefix = f"/repos/{self.repo}"
         if path == prefix:
             return httpx.Response(200, json={"id": ident.repository_id, "full_name": self.repo})
@@ -227,7 +220,6 @@ class FakeGitHub:
             (r"GET /pulls/(\d+)", self._get_pull),
             (r"POST /statuses/([0-9a-f]{40})", self._create_status),
             (r"GET /commits/([0-9a-f]{40})/statuses", self._list_statuses),
-            (r"GET /commits/([0-9a-f]{40})/pulls", self._commit_pulls),
         ]
 
     def _issue(self, number: str) -> dict[str, Any] | None:
@@ -331,13 +323,8 @@ class FakeGitHub:
         return httpx.Response(201, json={"ref": ref, "object": {"sha": sha, "type": "commit"}})
 
     def _list_pulls(self, request, body):
-        state = request.url.params.get("state", "open")
-        if "head" not in request.url.params:
-            assert state in ("open", "all")
-            return self._paged(request, [self._pr_json(p) for p in self.pulls.values()
-                                         if state == "all" or p["state"] == state])
         owner, _, branch = request.url.params["head"].partition(":")
-        assert owner == self.repo.split("/")[0] and state == "all"
+        assert owner == self.repo.split("/")[0] and request.url.params["state"] == "all"
         return self._paged(request, [self._pr_json(p) for p in self.pulls.values() if p["branch"] == branch])
 
     def _create_pull(self, request, body):
@@ -363,7 +350,3 @@ class FakeGitHub:
 
     def _list_statuses(self, request, body, sha):
         return self._paged(request, self.statuses.get(sha, []))
-
-    def _commit_pulls(self, request, body, sha):
-        matched = [self._pr_json(p) for p in self.pulls.values() if self._pr_json(p)["head"]["sha"] == sha]
-        return self._paged(request, matched)
