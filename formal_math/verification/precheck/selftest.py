@@ -1328,8 +1328,8 @@ def _expect_codes(rc, want):
     raise ValueError("不支持的退出码期望：%r" % (rc,))
 
 
-def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=False, allow_rcs=(), allow_unescaped_red_obj=None):
-    """区分有效预检协议输出（或显式声明的非 0/1/2 预期异常退出）与进程崩溃/无记录退出；退出码 0/1/2 始终校验协议，不得被 allow_rcs 或前缀绕过。"""
+def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=False, allow_rcs=(), allow_unescaped_red_obj=None, allow_internal=False):
+    """区分有效预检协议输出（或显式声明的非 0/1/2 预期异常退出）与进程崩溃/无记录退出；退出码 0/1/2 始终校验协议，且非预期 INTERNAL 异常一律归为自测故障而非有效检出。"""
     if got is None:
         return True
     rc, out_b, err_b = got
@@ -1338,8 +1338,11 @@ def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=Fals
     if rc not in (0, 1, 2):
         return rc in allow_rcs
     err_proto = getattr(got, "err_proto", None)
-    if codes(rc, out_b, err_b, allow_empty_red=allow_empty_red, allow_empty_fault=allow_empty_fault,
-             err_proto=err_proto) is not None:
+    parsed = codes(rc, out_b, err_b, allow_empty_red=allow_empty_red, allow_empty_fault=allow_empty_fault,
+                   err_proto=err_proto)
+    if parsed is not None:
+        if rc == 2 and parsed[1] == "INTERNAL" and not allow_internal:
+            return False
         return True
     if allow_unescaped_red_obj is not None and rc == 1 and out_b.endswith(b"\n") and len(out_b) <= MAX_RECORD_BYTES:
         # 仅放行夹具中已知单个对象名内部的未转义换行（单条完整红行，绝不放行额外记录或跳过 stderr 协议校验）。
@@ -2763,6 +2766,8 @@ def _read_inner_res(path):
         raw = open(path, "rb").read()
     except OSError:
         return ""
+    if raw and not raw.endswith(b"\\n"):
+        raise _ProbeFault(f"inner result file {path} truncated or missing trailing newline: {raw[:256]!r}")
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -3126,7 +3131,8 @@ def _wrap_assert_script(body_code, res_path, tok):
         "            _rf.write(_RES_TOK + ':' + tag + (':' + msg if (msg or tag in ('FAIL', 'FAULT')) else '') + chr(10))\\n"
         "            _rf.flush()\\n"
         "    except BaseException:\\n"
-        "        pass\\n"
+        "        import os as _os_res\\n"
+        "        _os_res._exit(125)\\n"
         "try:\\n"
         + indented + "\\n"
         "    _write_res('PASS')\\n"
@@ -3148,7 +3154,8 @@ def _wrap_main_runner(res_path, tok, setup_lines, argv_expr="[sys.argv[1], sys.a
         "            _rf.write(_RES_TOK + ':' + tag + (':' + val if val != '' else '') + chr(10))\\n"
         "            _rf.flush()\\n"
         "    except BaseException:\\n"
-        "        pass\\n"
+        "        import os as _os_res\\n"
+        "        _os_res._exit(125)\\n"
         "try:\\n"
         + indented + "\\n"
         "    _w_res('ENTER')\\n"
@@ -3178,13 +3185,15 @@ def _verify_assert_res(rc, label, res_path, tok, err_bytes=b"", out_bytes=None, 
         raise _ProbeFault(f"{label} inner script emitted malformed PRECHECK record on stderr proto={err_proto!r} stderr={err_bytes[:256]!r}")
     if err_proto[1] > allow_fault_lines:
         raise _ProbeFault(f"{label} inner script emitted unexpected PRECHECK FAULT on stderr (count={err_proto[1]}, allowed={allow_fault_lines}) proto={err_proto!r} stderr={err_bytes[:256]!r}")
-    txt = _read_inner_res(res_path).strip()
-    if rc == 0 and txt == f"{tok}:PASS":
+    raw_txt = _read_inner_res(res_path)
+    if rc == 0 and raw_txt == f"{tok}:PASS\\n":
         return
-    if rc == 10 and (txt == f"{tok}:FAIL" or txt.startswith(f"{tok}:FAIL:")) and f"{tok}:PASS" not in txt and f"{tok}:FAULT:" not in txt:
-        msg = txt[len(tok) + 6:] if txt.startswith(f"{tok}:FAIL:") else "(empty assertion message)"
-        raise AssertionError(f"{label} failed: {msg}")
-    raise _ProbeFault(f"{label} exited without valid assertion marker rc={rc} res={txt!r} stderr={err_bytes[:256]!r}")
+    if rc == 10 and raw_txt.endswith("\\n"):
+        body = raw_txt[:-1]
+        if (body == f"{tok}:FAIL" or body.startswith(f"{tok}:FAIL:")) and f"{tok}:PASS" not in body and f"{tok}:FAULT:" not in body:
+            msg = body[len(tok) + 6:] if body.startswith(f"{tok}:FAIL:") else "(empty assertion message)"
+            raise AssertionError(f"{label} failed: {msg}")
+    raise _ProbeFault(f"{label} exited without valid assertion marker rc={rc} res={raw_txt!r} stderr={err_bytes[:256]!r}")
 def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=None, require_armed=False, require_enter=False, err_bytes=b"", out_bytes=None, allowed_sigs=(), require_direct_exit_rcs=(), allow_atexit_cancel_tb=False, expected_fault_code=None, allow_empty_fault=False):
     _check_inner_rc(rc, label, expected_sig=expected_sig, allowed_sigs=allowed_sigs, allowed_rcs=(0, 1, 2))
     if b"SELFTEST_FAULT:" in err_bytes or (
@@ -3238,6 +3247,8 @@ def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=
         if rc == 2:
             if p_fault_lines != 1 and not (allow_empty_fault and p_fault_lines == 0 and p_err_total == 0):
                 raise _ProbeFault(f"{label} invalid rc=2 protocol: expected 1 PRECHECK FAULT, got {p_fault_lines} (proto={err_proto!r}) stderr={err_bytes[:256]!r}")
+            if p_fault_lines == 1 and p_fault_code == "INTERNAL" and expected_fault_code != "INTERNAL":
+                raise _ProbeFault(f"{label} unexpected PRECHECK FAULT INTERNAL (proto={err_proto!r}) stderr={err_bytes[:256]!r}")
             if out_bytes is not None and not _InnerStdoutProtocolValid(out_bytes, allow_green=False, allow_red=True):
                 raise _ProbeFault(f"{label} invalid rc=2 stdout protocol stdout={out_bytes[:256]!r}")
         else:
@@ -4635,6 +4646,37 @@ def _probe_fn_00e_probe_supervisor():
                 raise AssertionError("_verify_assert_res accepted contradictory FAIL+PASS result file")
             except _ProbeFault:
                 pass
+            # Missing trailing newline, extra whitespace, or unwritable result file must raise _ProbeFault, never PASS; unexpected INTERNAL fault in runner must raise _ProbeFault, never AssertionError.
+            for _bad_pass_raw in (f"{tk_tb}:PASS", f" {tk_tb}:PASS\\n", f"{tk_tb}:PASS\\n\\n"):
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(_bad_pass_raw)
+                try:
+                    _verify_assert_res(0, "t_verify_assert_trunc_pass", rp_tb, tk_tb, b"", out_bytes=b"")
+                    raise AssertionError(f"_verify_assert_res accepted malformed PASS result file: {_bad_pass_raw!r}")
+                except _ProbeFault:
+                    pass
+            p_unw = subprocess.Popen([sys.executable, "-I", "-c", _wrap_assert_script("pass", td, "UNW_TOK")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                unw_out, unw_err = _communicate_inner(p_unw, 2.0, "t_assert_res_write_fail", "unwritable res hung")
+                assert p_unw.returncode == 125, f"_write_res swallowed write error instead of exiting 125: rc={p_unw.returncode}"
+                try:
+                    _verify_assert_res(p_unw.returncode, "t_assert_res_write_fail", td, "UNW_TOK", unw_err, out_bytes=unw_out)
+                    raise AssertionError("_verify_assert_res accepted unwritable result file")
+                except _ProbeFault:
+                    pass
+            finally:
+                if p_unw.poll() is None:
+                    p_unw.kill()
+                    p_unw.wait()
+                p_unw.stdout.close()
+                p_unw.stderr.close()
+            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2\\n")
+            try:
+                _verify_runner_res(2, "t_verify_runner_rc2_internal", rp_tb, tk_tb, expected_rc=2, expected_fault_code="GIT", err_bytes=b"PRECHECK FAULT INTERNAL - RuntimeError\\n", out_bytes=b"")
+                raise AssertionError("_verify_runner_res accepted unexpected INTERNAL fault instead of raising _ProbeFault")
+            except _ProbeFault:
+                pass
             with open(rp_tb, "w", encoding="utf-8") as _f_tb:
                 _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n")
             _verify_runner_res(2, "t_verify_direct_exit_ok", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
@@ -5967,7 +6009,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    try:\\n"
                 "        with open(_RP, 'a', encoding='utf-8') as _f:\\n"
                 "            _f.write(_TK + ':' + tag + (':' + msg if msg else '') + chr(10)); _f.flush()\\n"
-                "    except BaseException: pass\\n"
+                "    except BaseException:\\n"
+                "        import os as _os_res\\n"
+                "        _os_res._exit(125)\\n"
                 "try:\\n"
                 "    import os, runpy, sys\\n"
                 "    m = runpy.run_path(sys.argv[1])\\n"
@@ -6016,7 +6060,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    try:\\n"
                 "        with open(_RP, 'a', encoding='utf-8') as _f:\\n"
                 "            _f.write(_TK + ':' + tag + (':' + msg if msg else '') + chr(10)); _f.flush()\\n"
-                "    except BaseException: pass\\n"
+                "    except BaseException:\\n"
+                "        import os as _os_res\\n"
+                "        _os_res._exit(125)\\n"
                 "try:\\n"
                 "    import os, runpy, signal, sys\\n"
                 "    m = runpy.run_path(sys.argv[1])\\n"
@@ -6068,7 +6114,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    try:\\n"
                 "        with open(_RP, 'a', encoding='utf-8') as _f:\\n"
                 "            _f.write(_TK + ':' + tag + (':' + msg if msg else '') + chr(10)); _f.flush()\\n"
-                "    except BaseException: pass\\n"
+                "    except BaseException:\\n"
+                "        import os as _os_res\\n"
+                "        _os_res._exit(125)\\n"
                 "try:\\n"
                 "    import errno, os, runpy, signal, sys\\n"
                 "    m = runpy.run_path(sys.argv[1])\\n"
@@ -7028,7 +7076,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     "    try:\\n"
                     "        with open(_RP, 'a', encoding='utf-8') as _f:\\n"
                     "            _f.write(_TK + ':' + tag + (':' + msg if msg else '') + chr(10)); _f.flush()\\n"
-                    "    except BaseException: pass\\n"
+                    "    except BaseException:\\n"
+                    "        import os as _os_res\\n"
+                    "        _os_res._exit(125)\\n"
                     "try:\\n"
                     "    import runpy, sys\\n"
                     "    m = runpy.run_path(sys.argv[1])\\n"
@@ -7078,7 +7128,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    try:\\n"
                 "        with open(_RP, 'a', encoding='utf-8') as _f:\\n"
                 "            _f.write(_TK + ':' + tag + (':' + msg if msg else '') + chr(10)); _f.flush()\\n"
-                "    except BaseException: pass\\n"
+                "    except BaseException:\\n"
+                "        import os as _os_res\\n"
+                "        _os_res._exit(125)\\n"
                 "try:\\n"
                 "    import os, runpy, signal, subprocess, sys, time\\n"
                 "    m = runpy.run_path(sys.argv[1])\\n"
@@ -7137,7 +7189,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    try:\\n"
                 "        with open(_RP, 'a', encoding='utf-8') as _f:\\n"
                 "            _f.write(_TK + ':' + tag + (':' + msg if msg else '') + chr(10)); _f.flush()\\n"
-                "    except BaseException: pass\\n"
+                "    except BaseException:\\n"
+                "        import os as _os_res\\n"
+                "        _os_res._exit(125)\\n"
                 "try:\\n"
                 "    import os, runpy, signal, subprocess, sys, threading, time\\n"
                 "    m = runpy.run_path(sys.argv[1])\\n"
@@ -7202,7 +7256,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    try:\\n"
                 "        with open(_RP, 'a', encoding='utf-8') as _f:\\n"
                 "            _f.write(_TK + ':' + tag + (':' + msg if msg else '') + chr(10)); _f.flush()\\n"
-                "    except BaseException: pass\\n"
+                "    except BaseException:\\n"
+                "        import os as _os_res\\n"
+                "        _os_res._exit(125)\\n"
                 "try:\\n"
                 "    import os, runpy, signal, sys, time\\n"
                 "    m = runpy.run_path(sys.argv[1])\\n"
@@ -7354,7 +7410,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    try:\\n"
                 "        with open(_RP, 'a', encoding='utf-8') as _f:\\n"
                 "            _f.write(_TK + ':' + tag + (':' + msg if msg else '') + chr(10)); _f.flush()\\n"
-                "    except BaseException: pass\\n"
+                "    except BaseException:\\n"
+                "        import os as _os_res\\n"
+                "        _os_res._exit(125)\\n"
                 "try:\\n"
                 "    import os, runpy, signal, sys, time\\n"
                 "    m = runpy.run_path(sys.argv[1])\\n"
@@ -7776,6 +7834,38 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 os.close(r_bp)
                 if w_bp is not None:
                     os.close(w_bp)
+            # R90: Positive short write on final GREEN line (e.g., regular file quota limit) must NOT loop and commit GREEN; must fail with PRECHECK FAULT OUTPUT and rc=2.
+            r_swo, w_swo = os.pipe()
+            r_swe, w_swe = os.pipe()
+            orig_raw_sw = g["_raw_write_once"]
+            orig_chk_sw = g["check"]
+            orig_std_sw = g["open_std_fd"]
+            sw_calls = [0]
+            try:
+                g["check"] = lambda *a, **kw: (want, b"proof")
+                g["open_std_fd"] = lambda fd: w_swo if fd == 1 else (w_swe if fd == 2 else orig_std_sw(fd))
+                def _short_write_once(fd, buf):
+                    if fd == w_swo:
+                        sw_calls[0] += 1
+                        if sw_calls[0] == 1:
+                            return orig_raw_sw(fd, buf[:10])
+                    return orig_raw_sw(fd, buf)
+                g["_raw_write_once"] = _short_write_once
+                rc_sw = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
+                os.close(w_swo); w_swo = None
+                os.close(w_swe); w_swe = None
+                out_sw = os.read(r_swo, 4096)
+                err_sw = os.read(r_swe, 4096)
+                assert rc_sw == 2, f"positive short write on GREEN exited {rc_sw} instead of 2 (R90): out={out_sw!r} err={err_sw!r}"
+                assert sw_calls[0] == 1 and len(out_sw) == 10, f"GREEN short write continued writing remainder (R90): calls={sw_calls[0]} out={out_sw!r}"
+                assert b"PRECHECK FAULT OUTPUT stdout " in err_sw, f"missing OUTPUT FAULT after GREEN short write (R90): {err_sw!r}"
+            finally:
+                g["_raw_write_once"] = orig_raw_sw
+                g["check"] = orig_chk_sw
+                g["open_std_fd"] = orig_std_sw
+                os.close(r_swo); os.close(r_swe)
+                if w_swo is not None: os.close(w_swo)
+                if w_swe is not None: os.close(w_swe)
 
         _run_forked_probe('11a_pipe_buf_atomic', _probe_fn_11a_pipe_buf_atomic)
         def _probe_fn_11c_pollout_page_slot():
@@ -9383,10 +9473,12 @@ def _verify_mutant_evaluator():
     cli_red_cls = _classify_results([("c1", False, (1, b"PRECHECK RED PATH_SCOPE x bad\n", b""))])
     cli_green_cls = _classify_results([("c1", False, (0, b"PRECHECK GREEN OK " + b"0" * 40 + b" role=proof\n", b""))])
     cli_fault_cls = _classify_results([("c1", False, (2, b"", b"PRECHECK FAULT GIT x boom\n"))])
-    rec_norec, rec_120_ok, rec_red, rec_red_tb, rec_fake124, rec_real_to = [], [], [], [], [], []
+    rec_norec, rec_120_ok, rec_red, rec_red_tb, rec_fake124, rec_real_to, rec_internal = [], [], [], [], [], [], []
     _record_cli_result(rec_norec, "c1", False, (1, b"", b""))
     _record_cli_result(rec_120_ok, "c1", False, (120, b"", b""), allow_rcs=(120,))
     _record_cli_result(rec_red, "c1", False, (1, b"PRECHECK RED PATH_SCOPE x bad\n", b""))
+    # 非预期 PRECHECK FAULT INTERNAL（未捕获 Python 异常被 main() 兜底转换）必须归为 FAULT，绝不得在弱化测试中计为 KILLED。
+    _record_cli_result(rec_internal, "c1", False, (2, b"", b"PRECHECK FAULT INTERNAL - RuntimeError\n"))
     # 正确红行后因未捕获异常崩溃退 1（stderr 含 Traceback）：即使 ok=True 也必须记为 FAULT，绝不判 PASS 或 KILLED。
     _record_cli_result(rec_red_tb, "c1", True, (1, b"PRECHECK RED PATH_SCOPE x bad\n",
                                                 b"Traceback (most recent call last):\nRuntimeError: boom\n"))
@@ -9644,6 +9736,8 @@ def _verify_mutant_evaluator():
         evaluate_mutant_result(("c1",), (), *_classify_results(rec_120_ok))[0] == "KILLED",
         _classify_results(rec_red) == (["c1"], [], [], []),
         evaluate_mutant_result(("c1",), (), *_classify_results(rec_red))[0] == "KILLED",
+        _classify_results(rec_internal) == ([], [], ["c1"], []),
+        evaluate_mutant_result(("c1",), (), *_classify_results(rec_internal))[0] == "FAULT",
         evaluate_mutant_result(("c1",), (), ["c2"], ["c2"])[0] == "FAULT",
         evaluate_mutant_result(("c1",), (), ["c1", "c2"], ["c2"])[0] == "FAULT",
         evaluate_mutant_result(("c1",), (), ["c1"], ["c1"])[0] == "FAULT",
@@ -10586,8 +10680,13 @@ MUTANTS = [
      ('探针:10a_nonzero_git_bg',),
      ()),
     ('R67 emit 拆成多段写入导致管道中途背压留下半截残行',
-     '    record = format_record(kind, code, obj, msg, leading_lf=leading_lf)\n    if idle_timeout is not None:\n        if commit_on_full_write:\n            try:\n                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout)\n            except Exception as e:\n                return OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))\n            if written == len(record):\n                return None\n            return err or OSError(errno.EIO, os.strerror(errno.EIO))\n        return write_bounded_fd(fd, record, idle_timeout=idle_timeout)\n',
+     '    record = format_record(kind, code, obj, msg, leading_lf=leading_lf)\n    if idle_timeout is not None:\n        if commit_on_full_write:\n            try:\n                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout, single_write=True)\n            except Exception as e:\n                return OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))\n            if written == len(record):\n                return None\n            return err or OSError(errno.EIO, os.strerror(errno.EIO))\n        return write_bounded_fd(fd, record, idle_timeout=idle_timeout)\n',
      '    record = format_record(kind, code, obj, msg, leading_lf=leading_lf)\n    if idle_timeout is not None:\n        for pos in range(0, len(record), 200):\n            err = write_bounded_fd(fd, record[pos:pos + 200], idle_timeout=idle_timeout)\n            if err is not None:\n                return err\n        return None\n',
+     ('探针:11a_pipe_buf_atomic',),
+     ()),
+    ('R90 绿行短写后续写补齐误按完整单次写退 0',
+     '                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout, single_write=True)\n',
+     '                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout, single_write=False)\n',
      ('探针:11a_pipe_buf_atomic',),
      ()),
     ('R67 stdout 红行共用固定墙钟上限导致持续可写时静默丢弃余下红行',

@@ -207,7 +207,7 @@ def _raw_write_once(fd, chunk):
     return n
 
 
-def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblock=False):
+def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblock=False, single_write=False):
     """在不修改共享 fd O_NONBLOCK 标志且不误信 poll(POLLOUT) 的前提下，以无异常周期性 SIGALRM + 单次内核 write(2) 中断阻塞写、对非阻塞 EAGAIN 退避重试，返回 (已写字节数, None或OSError)；仅预检独占的私有非阻塞管道可走免定时快路径。"""
     if not data:
         return 0, None
@@ -415,6 +415,9 @@ def _write_bounded(fd, data, *, idle_timeout=None, deadline=None, private_nonblo
                         wd_pair[1].join()
             if written > 0:
                 total += written
+                if single_write and written < len(chunk):
+                    result_err = OSError(errno.EIO, "短写（%d/%d 字节），拒绝分片提交" % (written, len(data)))
+                    break
                 retry_sleep = 0.002
                 if idle_timeout is not None:
                     idle_limit = time.monotonic() + idle_timeout
@@ -2160,7 +2163,7 @@ def emit(fd, kind, code, obj, msg, *, idle_timeout=None, leading_lf=False, commi
     if idle_timeout is not None:
         if commit_on_full_write:
             try:
-                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout)
+                written, err = _write_bounded(fd, record, idle_timeout=idle_timeout, single_write=True)
             except Exception as e:
                 return OSError(errno.EIO, "%s: %s" % (type(e).__name__, e))
             if written == len(record):
