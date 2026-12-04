@@ -301,6 +301,7 @@ _LEX_FAST = re.compile(
     re.VERBOSE | re.DOTALL,
 )
 _STR_BODY_FAST = re.compile(r'[^"\\]*(?:\\.[^"\\]*)*"', re.DOTALL)
+_BLK_CMT_TOK = re.compile(r"/\*|\*/")
 _IDENT_FAST = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _WS_RUN = re.compile(r"\s+")
 _PATH_ATTR_RE = re.compile(r'#\[path = "')
@@ -316,6 +317,7 @@ def _lex_fast(text: str, unescape_fn) -> list[tuple[str, object]]:
     index, size = 0, len(text)
     tok_match = _LEX_FAST.match
     str_match = _STR_BODY_FAST.match
+    blk_search = _BLK_CMT_TOK.search
     ident_match = _IDENT_FAST.match
     while index < size:
         m = tok_match(text, index)
@@ -325,17 +327,12 @@ def _lex_fast(text: str, unescape_fn) -> list[tuple[str, object]]:
         elif kind == "blk_cmt":
             depth, index = 1, m.end()
             while depth and index < size:
-                o = text.find("/*", index)
-                c = text.find("*/", index)
-                if c < 0:
+                cm = blk_search(text, index)
+                if cm is None:
                     index = size
                     break
-                if 0 <= o < c:
-                    depth += 1
-                    index = o + 2
-                else:
-                    depth -= 1
-                    index = c + 2
+                depth += 1 if cm.group() == "/*" else -1
+                index = cm.end()
         elif kind == "attr":
             start = index
             index = m.end()

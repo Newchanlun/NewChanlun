@@ -224,41 +224,6 @@ jobs:
           key: uv-${{ runner.os }}-py313-${{ hashFiles('pyproject.toml') }}
           restore-keys: uv-${{ runner.os }}-py313-
 
-      - name: Compute newchan_rust wheel cache key
-        if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        id: newchan-rust-wheel-key
-        run: |
-          fp=$(printf '%s\n%s\n' "$(rustc -vV)" "$(python --version)" | sha256sum | cut -c1-16)
-          echo "env_fp=$fp" >> "$GITHUB_OUTPUT"
-          # 绑定 rust/ 目录的 Git tree OID（含所有文件名、权限与内容），避免 include_str! 文件改名命中旧 wheel。
-          echo "rust_tree=$(git rev-parse HEAD:rust)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache newchan_rust wheel (main only)
-        if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        id: newchan-rust-wheel-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/newchan-rust-wheel
-          key: newchan-rust-wheel-v2-${{ runner.os }}-py313-${{ steps.newchan-rust-wheel-key.outputs.env_fp }}-pep517-release-${{ steps.newchan-rust-wheel-key.outputs.rust_tree }}
-
-      # #297：newchan_rust 是本仓 rust/ 的 PyO3 扩展（maturin PEP 517 release backend，
-      #   rust/Cargo.toml crate-type = ["cdylib","rlib"]）。默认 feature 的依赖树只有
-      #   28 个 crate（nautilus-* 全是 optional，仅 nautilus/backtest_bin feature 才拉）。
-      #   main push 仅在 wheel 缓存未命中时恢复 cargo target 缓存；PR 始终按原 PEP 517 release 路径从源码重建。
-      #   前提：GitHub 托管 ubuntu runner 镜像自带 Rust 工具链（cargo/rustc stable），
-      #   本步不另装；若某天镜像去掉 Rust，这里需补 rust-toolchain 安装步。
-      - name: Cache cargo (registry + third-party deps target, main only)
-        if: needs.changes.outputs.formal_math_only != 'true' && steps.newchan-rust-wheel-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cache/newchan-rust-target
-          key: cargo-release-deps-main-v3-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
-          restore-keys: |
-            cargo-release-deps-main-v3-${{ runner.os }}-
-
       - name: Install dependencies
         if: needs.changes.outputs.formal_math_only != 'true'
         # #297 collection error 双真因（票体误并为一因，这里分列）：
@@ -279,10 +244,61 @@ jobs:
         #      CI 上分钟级到十分钟级，无收益。
         #   版本锁 1.229.0：对齐本机上游克隆 ~/Projects/NewChanlun/nautilus_trader 的版本，
         #   避免 CI 随 PyPI 最新版（现 1.230.0）漂移。requires-python <3.15,>=3.12 与本 job 的 3.13 相容。
+        #   同步安装 rust/pyproject.toml 声明的 [build-system].requires，使 PR 与 main 均以同一已解析
+        #   构建后端版本执行 `--no-build-isolation` 构建，且 main wheel 缓存键能绑定实际后端版本。
         run: |
           export UV_CACHE_DIR="$HOME/.cache/uv"
           command -v uv >/dev/null 2>&1 || python -m pip install -q uv
-          uv pip install --system --python "$(command -v python)" -e ".[test]" pytest-xdist "nautilus_trader==1.229.0"
+          rust_build_reqs_raw=$(python -c 'import tomllib
+          reqs = tomllib.load(open("rust/pyproject.toml", "rb"))["build-system"]["requires"]
+          assert reqs, "rust/pyproject.toml build-system.requires 为空"
+          for req in reqs:
+              print(req)')
+          mapfile -t rust_build_reqs <<< "$rust_build_reqs_raw"
+          uv pip install --system --python "$(command -v python)" -e ".[test]" pytest-xdist "nautilus_trader==1.229.0" "${rust_build_reqs[@]}"
+
+      - name: Compute newchan_rust wheel cache key
+        if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: newchan-rust-wheel-key
+        run: |
+          build_env=$(python -c '
+          import importlib.metadata, tomllib
+          from packaging.requirements import Requirement
+          reqs = [Requirement(r) for r in tomllib.load(open("rust/pyproject.toml", "rb"))["build-system"]["requires"]]
+          names = sorted({r.name for r in reqs if r.marker is None or r.marker.evaluate()})
+          for name in names:
+              print(f"{name}=={importlib.metadata.version(name)}")
+          ')
+          fp=$(printf '%s\n%s\n%s\n%s\n' "$(rustc -vV)" "$(python --version)" "$(python -m pip --version)" "$build_env" | sha256sum | cut -c1-16)
+          echo "env_fp=$fp" >> "$GITHUB_OUTPUT"
+          # 绑定 rust/ 目录的 Git tree OID（含所有文件名、权限与内容），避免 include_str! 文件改名命中旧 wheel。
+          echo "rust_tree=$(git rev-parse HEAD:rust)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache newchan_rust wheel (main only)
+        if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: newchan-rust-wheel-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/newchan-rust-wheel
+          key: newchan-rust-wheel-v3-${{ runner.os }}-py313-${{ steps.newchan-rust-wheel-key.outputs.env_fp }}-pep517-release-${{ steps.newchan-rust-wheel-key.outputs.rust_tree }}
+
+      # #297：newchan_rust 是本仓 rust/ 的 PyO3 扩展（maturin PEP 517 release backend，
+      #   rust/Cargo.toml crate-type = ["cdylib","rlib"]）。默认 feature 的依赖树只有
+      #   28 个 crate（nautilus-* 全是 optional，仅 nautilus/backtest_bin feature 才拉）。
+      #   main push 仅在 wheel 缓存未命中时恢复 cargo target 缓存；PR 始终按原 PEP 517 release 路径从源码重建。
+      #   前提：GitHub 托管 ubuntu runner 镜像自带 Rust 工具链（cargo/rustc stable），
+      #   本步不另装；若某天镜像去掉 Rust，这里需补 rust-toolchain 安装步。
+      - name: Cache cargo (registry + third-party deps target, main only)
+        if: needs.changes.outputs.formal_math_only != 'true' && steps.newchan-rust-wheel-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/newchan-rust-target
+          key: cargo-release-deps-main-v3-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            cargo-release-deps-main-v3-${{ runner.os }}-
 
       - name: Build and install newchan_rust extension
         if: needs.changes.outputs.formal_math_only != 'true'
@@ -296,7 +312,7 @@ jobs:
               CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml -p newchan_rust
               CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml --release -p newchan_rust
             fi
-            CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" python -m pip wheel --no-deps --wheel-dir "$HOME/.cache/newchan-rust-wheel" ./rust
+            CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" python -m pip wheel --no-build-isolation --no-deps --wheel-dir "$HOME/.cache/newchan-rust-wheel" ./rust
             # 缓存保存前清理本仓 crate 产物，确保 target 缓存仅含第三方依赖。
             CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml -p newchan_rust
             CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml --release -p newchan_rust
@@ -1044,7 +1060,7 @@ jobs:
           cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
           mkdir -p "$(dirname "$cfg")"
           flock "$cfg.lock" bash -c 'grep -qF "[profile.dev.package.\"*\"]" "$1" 2>/dev/null || printf "[profile.dev.package.\"*\"]\nopt-level = 2\n" >> "$1"' _ "$cfg"
-          cat "$cfg" 2>/dev/null || echo "(no $cfg yet)"
+          echo "configured [profile.dev.package.\"*\"] opt-level = 2"
       - name: Run sequence API, real memo, oracle and nonempty source locks (#1488)
         run: |
           set -euo pipefail
@@ -1299,7 +1315,7 @@ jobs:
           cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
           mkdir -p "$(dirname "$cfg")"
           flock "$cfg.lock" bash -c 'grep -qF "[profile.dev.package.\"*\"]" "$1" 2>/dev/null || printf "[profile.dev.package.\"*\"]\nopt-level = 2\n" >> "$1"' _ "$cfg"
-          cat "$cfg" 2>/dev/null || echo "(no $cfg yet)"
+          echo "configured [profile.dev.package.\"*\"] opt-level = 2"
       - name: Compute third-party dependency cache key (#1488 Native)
         id: deps-cache-key
         if: runner.environment != 'self-hosted'
@@ -1321,7 +1337,7 @@ jobs:
           path: |
             ~/1488-native-target/debug/deps/lib*
             ~/1488-native-target/debug/build
-            ~/1488-native-target/debug/.fingerprint
+            ~/1488-native-target/debug/.fingerprint/*
             !~/1488-native-target/debug/deps/libnewchan_rust*
             !~/1488-native-target/debug/.fingerprint/newchan_rust-*
             !~/1488-native-target/debug/.fingerprint/newchan_rust-*/**

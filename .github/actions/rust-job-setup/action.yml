@@ -185,7 +185,7 @@ runs:
         path: |
           rust/target/debug/deps/lib*
           rust/target/debug/build
-          rust/target/debug/.fingerprint
+          rust/target/debug/.fingerprint/*
           !rust/target/debug/deps/libnewchan_rust*
           !rust/target/debug/.fingerprint/newchan_rust-*
           !rust/target/debug/.fingerprint/newchan_rust-*/**
@@ -199,7 +199,7 @@ runs:
         path: |
           rust/target/debug/deps/lib*
           rust/target/debug/build
-          rust/target/debug/.fingerprint
+          rust/target/debug/.fingerprint/*
           !rust/target/debug/deps/libnewchan_rust*
           !rust/target/debug/.fingerprint/newchan_rust-*
           !rust/target/debug/.fingerprint/newchan_rust-*/**
@@ -213,7 +213,7 @@ runs:
         path: |
           rust/target/release/deps/lib*
           rust/target/release/build
-          rust/target/release/.fingerprint
+          rust/target/release/.fingerprint/*
           !rust/target/release/deps/libnewchan_rust*
           !rust/target/release/.fingerprint/newchan_rust-*
           !rust/target/release/.fingerprint/newchan_rust-*/**

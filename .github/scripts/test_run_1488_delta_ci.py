@@ -168,10 +168,6 @@ class ParallelRunTest(unittest.TestCase):
         self.assertEqual([n for n in saved if n not in names], [])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class EaccesRetryLogTest(unittest.TestCase):
     """#2025：cargo-eacces-retry.sh 重试成功后，构建日志里先失败、后成功；只认重试标记之后那次。"""
 
@@ -269,3 +265,7 @@ class SameBinaryFailClosedTest(unittest.TestCase):
                 ok = MODULE.run_target(root, root, out, "bin", "Native", report)
             self.assertFalse(ok)
             self.assertIn("已改变", report["targets"]["bin"].get("error", ""))
+
+
+if __name__ == "__main__":
+    unittest.main()
