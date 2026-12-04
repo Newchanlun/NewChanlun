@@ -546,10 +546,12 @@ _SUBREAPER_ARMED = False
 
 
 def _arm_subreaper():
-    """在 Linux 上把外层自测进程设为 PR_SET_CHILD_SUBREAPER，确保子进程或探针监督进程被中止时，跨进程组/跨会话后代仍回挂本进程而非逃逸给 PID 1。"""
+    """在 Linux 上把外层自测进程设为 PR_SET_CHILD_SUBREAPER，确保子进程或探针监督进程被中止时，跨进程组/跨会话后代仍回挂本进程而非逃逸给 PID 1；拒绝 Linux PID 1。"""
     global _SUBREAPER_ARMED
-    if _SUBREAPER_ARMED or sys.platform != "linux":
-        return _SUBREAPER_ARMED
+    if sys.platform != "linux" or os.getpid() == 1:
+        return False
+    if _SUBREAPER_ARMED:
+        return True
     try:
         if ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) == 0:
             _SUBREAPER_ARMED = True
@@ -608,8 +610,8 @@ def _list_outer_direct_children():
 
 
 def _drain_outer_descendants(timeout_sec=3.0):
-    """在启用 subreaper 后清扫并回收全部直接与回挂后代（含独立进程组与独立会话后代），直至 ECHILD；未启用 subreaper 时不得虚报已清理。"""
-    if not _SUBREAPER_ARMED:
+    """在启用 subreaper 后清扫并回收全部直接与回挂后代（含独立进程组与独立会话后代），直至 ECHILD；未启用 subreaper 或处于 Linux PID 1 时不得清扫或虚报已清理。"""
+    if not _SUBREAPER_ARMED or os.getpid() == 1:
         return False
     end = time.monotonic() + timeout_sec
     while True:
@@ -3127,8 +3129,9 @@ def _wrap_assert_script(body_code, res_path, tok):
         f"_RES_TOK = {tok!r}\\n"
         "def _write_res(tag, msg=''):\\n"
         "    try:\\n"
+        "        safe = str(msg).replace(chr(92), chr(92) * 2).replace(chr(10), chr(92) + 'n').replace(chr(13), chr(92) + 'r')\\n"
         "        with open(_RES_PATH, 'w', encoding='utf-8') as _rf:\\n"
-        "            _rf.write(_RES_TOK + ':' + tag + (':' + msg if (msg or tag in ('FAIL', 'FAULT')) else '') + chr(10))\\n"
+        "            _rf.write(_RES_TOK + ':' + tag + (':' + safe if (safe or tag in ('FAIL', 'FAULT')) else '') + chr(10))\\n"
         "            _rf.flush()\\n"
         "    except BaseException:\\n"
         "        import os as _os_res\\n"
@@ -3188,11 +3191,12 @@ def _verify_assert_res(rc, label, res_path, tok, err_bytes=b"", out_bytes=None, 
     raw_txt = _read_inner_res(res_path)
     if rc == 0 and raw_txt == f"{tok}:PASS\\n":
         return
-    if rc == 10 and raw_txt.endswith("\\n"):
+    if rc == 10 and raw_txt.endswith("\\n") and "\\n" not in raw_txt[:-1] and "\\r" not in raw_txt[:-1]:
         body = raw_txt[:-1]
-        if (body == f"{tok}:FAIL" or body.startswith(f"{tok}:FAIL:")) and f"{tok}:PASS" not in body and f"{tok}:FAULT:" not in body:
+        if body == f"{tok}:FAIL" or body.startswith(f"{tok}:FAIL:"):
             msg = body[len(tok) + 6:] if body.startswith(f"{tok}:FAIL:") else "(empty assertion message)"
-            raise AssertionError(f"{label} failed: {msg}")
+            if f"{tok}:FAIL" not in msg and f"{tok}:PASS" not in msg and f"{tok}:FAULT:" not in msg:
+                raise AssertionError(f"{label} failed: {msg}")
     raise _ProbeFault(f"{label} exited without valid assertion marker rc={rc} res={raw_txt!r} stderr={err_bytes[:256]!r}")
 def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=None, require_armed=False, require_enter=False, err_bytes=b"", out_bytes=None, allowed_sigs=(), require_direct_exit_rcs=(), allow_atexit_cancel_tb=False, expected_fault_code=None, allow_empty_fault=False):
     _check_inner_rc(rc, label, expected_sig=expected_sig, allowed_sigs=allowed_sigs, allowed_rcs=(0, 1, 2))
@@ -3296,6 +3300,8 @@ def _probe_owned_child(pid):
                 return "unowned"
     return "unowned"
 _PR_SET_CHILD_SUBREAPER = 36
+if os.getpid() == 1:
+    raise RuntimeError("refusing to run probe supervisor as Linux PID 1")
 _libc = ctypes.CDLL(None)
 if _libc.prctl(_PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
     raise RuntimeError("PR_SET_CHILD_SUBREAPER failed")
@@ -3630,15 +3636,16 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
         _probe_emit("FAULT", pid, "sub-probe result pipe drain did not reach EOF", log_path=log_path)
         return
     raw_bytes = b"".join(chunks)
-    raw = raw_bytes.strip()
     parsed = None
-    if raw:
-        try:
-            _obj = _pjson.loads(raw.decode("utf-8"))
-            if isinstance(_obj, list) and len(_obj) == 2 and isinstance(_obj[0], str) and isinstance(_obj[1], str):
-                parsed = (_obj[0], _obj[1])
-        except Exception:
-            parsed = None
+    if raw_bytes and raw_bytes.endswith(b"\\n") and b"\\n" not in raw_bytes[:-1]:
+        line_b = raw_bytes[:-1]
+        if line_b == line_b.strip():
+            try:
+                _obj = _pjson.loads(line_b.decode("utf-8"))
+                if isinstance(_obj, list) and len(_obj) == 2 and isinstance(_obj[0], str) and isinstance(_obj[1], str):
+                    parsed = (_obj[0], _obj[1])
+            except Exception:
+                parsed = None
     if parsed is not None and parsed[0] == "FAULT":
         _probe_emit("FAULT", pid, parsed[1], log_path=log_path)
         return
@@ -3658,11 +3665,11 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
     if wait_st is None or not os.WIFEXITED(wait_st) or os.WEXITSTATUS(wait_st) != 0:
         _probe_emit("FAULT", pid, f"sub-probe exited abnormally wait_status={wait_st}", log_path=log_path)
         return
-    if not raw:
+    if not raw_bytes:
         _probe_emit("FAULT", pid, "sub-probe produced no status", log_path=log_path)
         return
     if parsed is None or parsed[0] not in ("PASS", "FAIL", "TIMEOUT", "FAULT"):
-        _probe_emit("FAULT", pid, f"sub-probe status malformed: {raw[:200]!r}", log_path=log_path)
+        _probe_emit("FAULT", pid, f"sub-probe status malformed: {raw_bytes[:200]!r}", log_path=log_path)
         return
     _probe_emit(parsed[0], pid, parsed[1], log_path=log_path)
 m = runpy.run_path(sys.argv[1])
@@ -4646,6 +4653,31 @@ def _probe_fn_00e_probe_supervisor():
                 raise AssertionError("_verify_assert_res accepted contradictory FAIL+PASS result file")
             except _ProbeFault:
                 pass
+            for _dup_fail_raw in (f"{tk_tb}:FAIL:a\\n{tk_tb}:FAIL:b\\n", f"{tk_tb}:FAIL:a\\nEXTRA\\n", f"{tk_tb}:FAIL:a{tk_tb}:FAIL:b\\n"):
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(_dup_fail_raw)
+                try:
+                    _verify_assert_res(10, "t_verify_assert_dup_fail", rp_tb, tk_tb, b"", out_bytes=b"")
+                    raise AssertionError(f"_verify_assert_res accepted duplicate/trailing FAIL result file: {_dup_fail_raw!r}")
+                except _ProbeFault:
+                    pass
+            # Self-test harness must refuse Linux PID 1 in main(), _arm_subreaper(), and _drain_outer_descendants().
+            st_g_tb = st_mod_tb["main"].__globals__
+            orig_st_getpid = st_g_tb["os"].getpid
+            orig_st_armed = st_g_tb["_SUBREAPER_ARMED"]
+            orig_st_out = st_g_tb["out"]
+            _pid1_msgs = []
+            st_g_tb["os"].getpid = lambda: 1
+            st_g_tb["_SUBREAPER_ARMED"] = False
+            st_g_tb["out"] = _pid1_msgs.append
+            try:
+                assert st_mod_tb["_arm_subreaper"]() is False, "_arm_subreaper accepted Linux PID 1"
+                assert st_mod_tb["_drain_outer_descendants"]() is False, "_drain_outer_descendants ran under Linux PID 1"
+                assert st_mod_tb["main"](["selftest.py"]) == 2 and any("PID 1" in _m for _m in _pid1_msgs), f"selftest.main did not reject Linux PID 1 cleanly: {_pid1_msgs!r}"
+            finally:
+                st_g_tb["os"].getpid = orig_st_getpid
+                st_g_tb["_SUBREAPER_ARMED"] = orig_st_armed
+                st_g_tb["out"] = orig_st_out
             # Missing trailing newline, extra whitespace, or unwritable result file must raise _ProbeFault, never PASS; unexpected INTERNAL fault in runner must raise _ProbeFault, never AssertionError.
             for _bad_pass_raw in (f"{tk_tb}:PASS", f" {tk_tb}:PASS\\n", f"{tk_tb}:PASS\\n\\n"):
                 with open(rp_tb, "w", encoding="utf-8") as _f_tb:
@@ -5515,6 +5547,16 @@ def _probe_fn_00e_probe_supervisor():
             orig_waf_tr(w_sup, bytes([0xFF, 0xFE]) + b"\\n")
             open(rdy_f, "w", encoding="ascii").write("R")
         _run_sync_timeout_probe("t_probe_bad_utf8_before_timeout", _w_bad_utf8)
+        # Missing trailing LF on result pipe (exiting 0 or stalling past limit) must emit FAULT, never PASS or TIMEOUT.
+        def _write_no_lf_then_exit():
+            w_sup = sys._getframe(1).f_locals["w_fd"]
+            orig_waf_tr(w_sup, b'["PASS", ""]')
+            os._exit(0)
+        _run_forked_probe("t_forked_pipe_no_lf_fault", _write_no_lf_then_exit, limit=2.0, log_path=sub_log)
+        def _w_no_lf(w_sup, rdy_f):
+            orig_waf_tr(w_sup, b'["PASS", ""]')
+            open(rdy_f, "w", encoding="ascii").write("R")
+        _run_sync_timeout_probe("t_probe_no_lf_before_timeout", _w_no_lf)
         # Child probe that already wrote a complete JSON ["FAULT", ...] record to its result pipe before stalling past limit must emit FAULT, never TIMEOUT.
         orig_waf_ft = globals()["_write_all_fd"]
         rdy_ft = os.path.join(td, f"sync-ft-{os.getpid()}.ok")
@@ -5591,6 +5633,8 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_probe_corrupt_json_before_timeout", (None,))[0] == "FAULT", f"corrupt JSON record before timeout was masked as TIMEOUT: {sub_done.get('t_probe_corrupt_json_before_timeout')!r}"
         assert sub_done.get("t_forked_pipe_bad_utf8_fault", (None,))[0] == "FAULT", f"invalid UTF-8 result pipe was not classified as FAULT: {sub_done.get('t_forked_pipe_bad_utf8_fault')!r}"
         assert sub_done.get("t_probe_bad_utf8_before_timeout", (None,))[0] == "FAULT", f"invalid UTF-8 result pipe before timeout was masked as TIMEOUT: {sub_done.get('t_probe_bad_utf8_before_timeout')!r}"
+        assert sub_done.get("t_forked_pipe_no_lf_fault", (None,))[0] == "FAULT", f"missing trailing LF on result pipe was not classified as FAULT: {sub_done.get('t_forked_pipe_no_lf_fault')!r}"
+        assert sub_done.get("t_probe_no_lf_before_timeout", (None,))[0] == "FAULT", f"missing trailing LF before timeout was masked as TIMEOUT: {sub_done.get('t_probe_no_lf_before_timeout')!r}"
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=25.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
@@ -6093,11 +6137,11 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             try:
                 init_out, init_err = _communicate_inner(p_init, 3.0, "06_sigterm_init", "06_sigterm_init inner process hung")
                 if p_init.returncode == 10:
-                    _ilines = [ln.strip() for ln in _read_inner_res(res_init).splitlines() if ln.strip()]
+                    _ilines = _read_inner_res(res_init).splitlines()
                     _iep = getattr(init_err, "err_proto", None)
-                    if (f"{tok_init}:ARMED" in _ilines and f"{tok_init}:FAIL_CANCEL" in _ilines
-                            and not init_out and b"Traceback (most recent call last):" not in init_err and b"SELFTEST_FAULT:" not in init_err
-                            and (_iep is None or (_iep[1] == 0 and not _iep[3]))):
+                    if (_ilines == [f"{tok_init}:ARMED", f"{tok_init}:FAIL_CANCEL"]
+                            and not init_out and not init_err
+                            and (_iep is None or _iep == (0, 0, None, False))):
                         raise AssertionError("06_sigterm_init: CancelledBySignal escaped main() during init (R90)")
                     raise _ProbeFault(f"06_sigterm_init exited rc=10 without valid FAIL_CANCEL state lines={_ilines!r} out={init_out[:128]!r} err={init_err[:256]!r}")
                 _verify_runner_res(p_init.returncode, "06_sigterm_init", res_init, tok_init, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=init_err, out_bytes=init_out)
@@ -6148,11 +6192,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             try:
                 ub_out, ub_err = _communicate_inner(p_ub, 3.0, "06_sigterm_unblock_fail", "06_sigterm_unblock_fail hung")
                 if p_ub.returncode == 10:
-                    _ulines = [ln.strip() for ln in _read_inner_res(res_ub).splitlines() if ln.strip()]
+                    _ulines = _read_inner_res(res_ub).splitlines()
                     _uep = getattr(ub_err, "err_proto", None)
-                    if (f"{tok_ub}:FAIL_NONE" in _ulines and not ub_out
-                            and b"Traceback (most recent call last):" not in ub_err and b"SELFTEST_FAULT:" not in ub_err
-                            and (_uep is None or (_uep[1] == 0 and not _uep[3]))):
+                    if (_ulines == [f"{tok_ub}:FAIL_NONE"] and not ub_out and not ub_err
+                            and (_uep is None or _uep == (0, 0, None, False))):
                         raise AssertionError("06_sigterm_unblock_fail: main() returned implicit None on SIG_UNBLOCK failure (R91)")
                     raise _ProbeFault(f"06_sigterm_unblock_fail exited rc=10 without valid FAIL_NONE state lines={_ulines!r} out={ub_out[:128]!r} err={ub_err[:256]!r}")
                 _verify_runner_res(p_ub.returncode, "06_sigterm_unblock_fail", res_ub, tok_ub, expected_rc=2, expected_fault_code="GIT", err_bytes=ub_err, out_bytes=ub_out)
@@ -7010,6 +7053,61 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                             _unlink_quiet(res_k4c)
                             p_k4c.stdout.close()
                             p_k4c.stderr.close()
+                        # (k4d) R91: When final cleanup_active_procs() fails leaving live ACTIVE_PROCS, main() MUST NOT hand CANCEL_SIGNALS to SIG_DFL;
+                        # SIGTERM arriving during emit() must still invoke except CancelledBySignal -> retry cleanup_active_procs() and kill the surviving child group.
+                        pid_k4d = os.path.join(pg_dir, "k4d-active.pid")
+                        _unlink_quiet(pid_k4d)
+                        res_k4d, tok_k4d = _make_inner_res(pg_dir, "07_r91_active")
+                        k4d_child = f"import os, time; open({pid_k4d!r}, 'w').write(str(os.getpid())); time.sleep(30)"
+                        k4d_code = _wrap_main_runner(res_k4d, tok_k4d, [
+                            "import os, runpy, signal, sys, time",
+                            "m = runpy.run_path(sys.argv[1])",
+                            "g = m['main'].__globals__",
+                            "want_c = os.fsencode(sys.argv[3])",
+                            f"child_py = {k4d_child!r}",
+                            f"pid_file = {pid_k4d!r}",
+                            "live_holder = []",
+                            "def check_spawn_live(*a, **kw):",
+                            "    p_lv = m['spawn_process']([os.fsencode(sys.executable), b'-I', b'-c', child_py.encode('utf-8')])",
+                            "    live_holder.append(p_lv)",
+                            "    for _ in range(100):",
+                            "        if os.path.exists(pid_file) and open(pid_file).read().strip().isdigit(): break",
+                            "        time.sleep(0.01)",
+                            "    return want_c, b'proof'",
+                            "g['check'] = check_spawn_live",
+                            "orig_cap = g['cleanup_active_procs']",
+                            "cap_calls = [0]",
+                            "def fail_first_cap():",
+                            "    cap_calls[0] += 1",
+                            "    if cap_calls[0] == 1:",
+                            "        raise m['Fault']('GIT', b'git', 'simulated first cleanup failure')",
+                            "    return orig_cap()",
+                            "g['cleanup_active_procs'] = fail_first_cap",
+                            "orig_emit = g['emit']",
+                            "em_hit = [False]",
+                            "def cancel_on_emit(*a, **kw):",
+                            "    if not em_hit[0]:",
+                            "        em_hit[0] = True",
+                            "        _w_res('ARMED')",
+                            "        os.kill(os.getpid(), signal.SIGTERM)",
+                            "    return orig_emit(*a, **kw)",
+                            "g['emit'] = cancel_on_emit",
+                        ])
+                        p_k4d = subprocess.Popen(
+                            [sys.executable, "-I", "-c", k4d_code, sys.argv[1], sys.argv[2], sys.argv[4]],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        )
+                        try:
+                            out_k4d, err_k4d = _communicate_inner(p_k4d, 3.0, "07_r91_active_procs_keep_cancel", "R91 active procs cancel retry hung")
+                            _verify_runner_res(p_k4d.returncode, "07_r91_active_procs_keep_cancel", res_k4d, tok_k4d, expected_sig=signal.SIGTERM, require_enter=True, require_armed=True, err_bytes=err_k4d, out_bytes=out_k4d)
+                            assert out_k4d == b"", f"R91 active procs cancel leaked stdout: {out_k4d!r}"
+                            wait_dead(pid_k4d, "r91-active-procs-sigdfl-bypass")
+                        finally:
+                            _stop_inner(p_k4d)
+                            _unlink_quiet(res_k4d)
+                            _unlink_quiet(pid_k4d)
+                            p_k4d.stdout.close()
+                            p_k4d.stderr.close()
                     finally:
                         g["check"] = orig_chk_105
                         g["open_std_fd"] = orig_std_105
@@ -7854,11 +7952,23 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 rc_sw = m["main"]([sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"])
                 os.close(w_swo); w_swo = None
                 os.close(w_swe); w_swe = None
-                out_sw = os.read(r_swo, 4096)
-                err_sw = os.read(r_swe, 4096)
+                def _drain_sw(fd):
+                    buf = []
+                    while True:
+                        ch = os.read(fd, 65536)
+                        if not ch:
+                            break
+                        buf.append(ch)
+                    return b"".join(buf)
+                out_sw = _drain_sw(r_swo)
+                err_sw = _drain_sw(r_swe)
+                want_green_sw = b"PRECHECK GREEN OK " + want + b" role=proof\\n"
+                _sc_sw = _InnerStderrProtocolScanner()
+                _sc_sw.feed(err_sw)
+                _sc_sw.finish()
                 assert rc_sw == 2, f"positive short write on GREEN exited {rc_sw} instead of 2 (R90): out={out_sw!r} err={err_sw!r}"
-                assert sw_calls[0] == 1 and len(out_sw) == 10, f"GREEN short write continued writing remainder (R90): calls={sw_calls[0]} out={out_sw!r}"
-                assert b"PRECHECK FAULT OUTPUT stdout " in err_sw, f"missing OUTPUT FAULT after GREEN short write (R90): {err_sw!r}"
+                assert sw_calls[0] == 1 and out_sw == want_green_sw[:10], f"GREEN short write continued or wrote wrong prefix (R90): calls={sw_calls[0]} out={out_sw!r} want={want_green_sw[:10]!r}"
+                assert _sc_sw.summary() == (len(err_sw), 1, "OUTPUT", False) and err_sw.startswith(b"PRECHECK FAULT OUTPUT stdout ") and err_sw.endswith(b"\\n") and err_sw.count(b"\\n") == 1, f"invalid OUTPUT FAULT after GREEN short write (R90): proto={_sc_sw.summary()!r} err={err_sw!r}"
             finally:
                 g["_raw_write_once"] = orig_raw_sw
                 g["check"] = orig_chk_sw
@@ -10525,13 +10635,18 @@ MUTANTS = [
      ('探针:07_blocking_pipe_sigalrm',),
      ()),
     ('R115 main 清理后未将取消信号交回 SIG_DFL 导致 atexit 期间 SIGTERM 被吞成退 0',
-     '            if block_ok:\n                for sig in CANCEL_SIGNALS:\n                    try:\n                        signal.signal(sig, signal.SIG_DFL)\n                    except (OSError, ValueError) as e:\n                        if cleanup_fault is None:\n                            cleanup_fault = Fault("GIT", b"cancel", "交回取消信号默认处置失败（%s）" % (getattr(e, "strerror", None) or e))\n',
+     '            if block_ok and not ACTIVE_PROCS:\n                for sig in CANCEL_SIGNALS:\n                    try:\n                        signal.signal(sig, signal.SIG_DFL)\n                    except (OSError, ValueError) as e:\n                        if cleanup_fault is None:\n                            cleanup_fault = Fault("GIT", b"cancel", "交回取消信号默认处置失败（%s）" % (getattr(e, "strerror", None) or e))\n',
      '            pass\n',
      ('探针:07_blocking_pipe_sigalrm',),
      ()),
     ('R116 main 在解除屏蔽后才切回 SIG_DFL 且吞掉切换失败引入竞态与误退 0',
-     '            if block_ok:\n                for sig in CANCEL_SIGNALS:\n                    try:\n                        signal.signal(sig, signal.SIG_DFL)\n                    except (OSError, ValueError) as e:\n                        if cleanup_fault is None:\n                            cleanup_fault = Fault("GIT", b"cancel", "交回取消信号默认处置失败（%s）" % (getattr(e, "strerror", None) or e))\n            try:\n                signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n            except (AttributeError, OSError) as e:\n                if cleanup_fault is None:\n                    cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号可送达状态失败（%s）" % (getattr(e, "strerror", None) or e))\n',
+     '            if block_ok and not ACTIVE_PROCS:\n                for sig in CANCEL_SIGNALS:\n                    try:\n                        signal.signal(sig, signal.SIG_DFL)\n                    except (OSError, ValueError) as e:\n                        if cleanup_fault is None:\n                            cleanup_fault = Fault("GIT", b"cancel", "交回取消信号默认处置失败（%s）" % (getattr(e, "strerror", None) or e))\n            try:\n                signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n            except (AttributeError, OSError) as e:\n                if cleanup_fault is None:\n                    cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号可送达状态失败（%s）" % (getattr(e, "strerror", None) or e))\n',
      '            try:\n                signal.pthread_sigmask(signal.SIG_UNBLOCK, CANCEL_SIGNALS)\n            except (AttributeError, OSError) as e:\n                if cleanup_fault is None:\n                    cleanup_fault = Fault("GIT", b"sigmask", "恢复取消信号可送达状态失败（%s）" % (getattr(e, "strerror", None) or e))\n            for sig in CANCEL_SIGNALS:\n                try:\n                    signal.signal(sig, signal.SIG_DFL)\n                except (OSError, ValueError):\n                    pass\n',
+     ('探针:07_blocking_pipe_sigalrm',),
+     ()),
+    ('R91 清理失败残留活跃进程组时仍将取消信号交回 SIG_DFL 导致跳过取消清理重试',
+     '            if block_ok and not ACTIVE_PROCS:\n                for sig in CANCEL_SIGNALS:\n',
+     '            if block_ok:\n                for sig in CANCEL_SIGNALS:\n',
      ('探针:07_blocking_pipe_sigalrm',),
      ()),
     ('R94 main 吞掉取消信号处理器注册失败仍继续启动 Git 子进程',
@@ -10933,6 +11048,9 @@ def main(argv):
         return 2
     if sys.platform != "linux":
         out("precheck 自测须在具备 /usr/bin/prlimit 内存硬限额的 Linux 环境运行\n")
+        return 2
+    if os.getpid() == 1:
+        out("precheck 自测拒绝以 Linux PID 1 运行（PID 1 会收养无关孤儿进程，无法安全清扫直接子进程）\n")
         return 2
     if not _arm_subreaper():
         out("precheck 自测需要 Linux PR_SET_CHILD_SUBREAPER 能力以保证后代进程回收，当前环境拒绝启用\n")

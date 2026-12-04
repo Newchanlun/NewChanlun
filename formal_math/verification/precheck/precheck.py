@@ -2268,7 +2268,7 @@ def main(argv):
                         if sig in pending:
                             _IN_CANCEL_CLEANUP = True
                             raise CancelledBySignal(sig)
-            if block_ok:
+            if block_ok and not ACTIVE_PROCS:
                 for sig in CANCEL_SIGNALS:
                     try:
                         signal.signal(sig, signal.SIG_DFL)
