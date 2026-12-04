@@ -19,6 +19,7 @@ from conftest import git
 from pilot1742 import external_review as review
 from pilot1742 import review_sweep as module
 from pilot1742.external_review import MODELS, ReviewTarget
+from pilot1742.github_app import RequestNotSent
 from pilot1742.review_sweep import (
     ServeRound,
     SourceUnreadable,
@@ -147,7 +148,11 @@ def published_pass(lane, pr=None, github=None, *, reused=False, attempt=1):
         registered_at_ns=time.time_ns(), patch_id="sha256:" + "a" * 64, review_contract=review.REVIEW_CONTRACT,
     )
     folder = lane.state_root / "runs" / target.key
-    source_id = str(uuid.uuid4()) if reused else None
+    source_id = None
+    if reused:
+        old_pr = copy.deepcopy(pr)
+        old_pr["head"]["sha"] = ("0" if target.head_sha[0] != "0" else "1") + target.head_sha[1:]
+        source_id = published_pass(lane, old_pr).run_id
     publication = {"id": 10_001, "sha": target.head_sha, "state": "success",
                    "description": review._status_description(target, "success", source_id)}
     review._save(folder / "target.json", asdict(target))
@@ -1257,19 +1262,70 @@ def test_missing_registered_slot_yields_queue_and_blocks_write(lane, monkeypatch
 
 
 @pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
-def test_reused_pass_without_worker_directories_can_write(lane, behind):
-    sweep, _, github = make(lane, run=False, auto_merge=True)
-    target = published_pass(lane, github=github, reused=True)
+@pytest.mark.parametrize("damage", [
+    "无损坏", "裁决损坏", "裁决丢失", "裁决身份不符", "裁决未发布", "派发绑定丢失", "回执丢失",
+    "监督仍活跃", "来源未登记", "来源重复", "来源同 head", "来源 ID 非法",
+])
+def test_cross_head_reuse_requires_settled_source(lane, env, behind, damage):
+    first = lane.review_pr(1810)
+    source = ReviewTarget(**first["target"])
+    source_folder = lane.state_root / "runs" / source.key
+    _external_review._advance_main(lane, env)
+    reused = lane.review_pr(1810)
+    assert reused["verdict"] == "PASS" and reused["reused_from"]["run_id"] == source.run_id
+    target = ReviewTarget(**reused["target"])
+    assert source.head_sha != target.head_sha and _external_review._launches(lane) == len(MODELS)
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    _more_pulls(lane, github, [1811])
+    github.states[1811] = {"mergeable_state": "behind"}
     number, head = target.pr_number, target.head_sha
     folder = lane.state_root / "runs" / target.key
-    assert not any(entry.is_dir() for entry in folder.iterdir())
-    assert review._expected_dispatched_slots(review._read(folder / "outcome.json")) == set()
+    assert review._expected_dispatched_slots(reused) == set()
+    path = source_folder / "outcome.json"
+    worker = source_folder / MODELS[0]
+    if damage == "裁决损坏":
+        path.write_text("{")
+    elif damage == "裁决丢失":
+        path.unlink()
+    elif damage == "裁决身份不符":
+        review._save(path, {**first, "target": reused["target"]})
+    elif damage == "裁决未发布":
+        first.pop("publication")
+        (source_folder / "effects" / "status-success.json").unlink()
+        review._save(path, first)
+    elif damage == "派发绑定丢失":
+        for name in ("launch.json", "process.json", "supervisor.json"):
+            (worker / name).unlink(missing_ok=True)
+    elif damage == "回执丢失":
+        (worker / "receipt.json").unlink()
+    elif damage == "监督仍活跃":
+        host.rows.append((4201, 4201, "S", f"node supervisor --output-dir {worker}"))
+    elif damage == "来源未登记":
+        shutil.rmtree(source_folder)
+    elif damage in ("来源重复", "来源同 head"):
+        extra = replace(source, attempt=2, head_sha=head if damage == "来源同 head" else source.head_sha)
+        if damage == "来源同 head":
+            shutil.rmtree(source_folder)
+        review._save(folder.parent / extra.key / "target.json", asdict(extra))
+    elif damage == "来源 ID 非法":
+        review._save(folder / "outcome.json", {**reused, "reused_from": {"run_id": "非法 ID"}})
+
     green(github, head)
     if behind:
         github.states[number] = {"mergeable_state": "behind"}
-    actions = sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)})
-    assert acts(actions, number) == ["update-branch" if behind else "merged"]
-    assert github.calls == [("update" if behind else "merge", number, head)]
+    healthy = damage == "无损坏"
+    expected = "none" if healthy else "live" if damage == "监督仍活跃" else "blocked"
+    assert sweep._supervisor_activity(number, head, host.rows) == expected
+    pulls = github.open_pulls()
+    actions = sweep.merge_actions(pulls, {p["number"]: github.pr(p["number"]) for p in pulls})
+    if healthy:
+        assert acts(actions, number) == ["update-branch" if behind else "merged"]
+        assert github.calls == [("update" if behind else "merge", number, head)]
+    else:
+        assert acts(actions, number) == ["behind-waiting" if behind else "waiting"]
+        assert next(a for a in actions if a.get("pr") == number)["queue_head"] is False
+        assert acts(actions, 1811) == ["update-branch"]
+        assert github.calls == [("update", 1811, github.pr(1811)["head"])]
 
 
 @pytest.mark.parametrize("bad_outcome", ["空对象", "非对象", "其他 run"])
@@ -1944,6 +2000,67 @@ def test_resume_publish_waits_for_git_objects(lane, tmp_path, terminal, missing,
     assert host.spawned == [(target.pr_number, target.attempt, head)]
     assert host.bindings == [(base, target.run_id)]
     assert len(sync_calls) == {"未注入": 0, "首次失败": 2, "当轮补齐": 1}[sync_result]
+
+
+@pytest.mark.parametrize("stage", ["launch", "resume-publish"])
+@pytest.mark.parametrize("missing", ["共同祖先", "补丁 blob"])
+def test_decide_preserves_dispatch_opportunity_until_patch_is_readable(lane, tmp_path, monkeypatch, stage, missing):
+    _advance_main_mid_flight(lane)
+    number, base, head = 1810, lane.gateway.pr["base"]["sha"], lane.gateway.pr["head"]["sha"]
+    if stage == "resume-publish":
+        send = lane.gateway.set_status
+
+        def withhold_success(sha, context, state, description):
+            if state == "success":
+                raise RequestNotSent("暂未发布")
+            return send(sha, context, state, description)
+
+        with monkeypatch.context() as scoped:
+            scoped.setattr(lane.gateway, "set_status", withhold_success)
+            with pytest.raises(RequestNotSent):
+                lane.review_pr(number)
+        assert lane.gateway.sent == ["pending"]
+
+    source = lane.source
+    if missing == "共同祖先":
+        local = tmp_path / "浅历史"
+        git(tmp_path, "init", "-q", str(local))
+        git(local, "fetch", "-q", "--depth=1", str(source), base, head)
+        lane.source = local
+
+        def restore():
+            git(local, "fetch", "-q", "--unshallow", str(source), base, head)
+
+        with pytest.raises(subprocess.CalledProcessError):
+            git(local, "merge-base", base, head)
+    else:
+        blob = _external_review._loose_patch_blob(source, head)
+        backup = blob.read_bytes()
+        blob.unlink()
+        ancestor = git(source, "merge-base", base, head)
+        review.patch_identity(source, ancestor, head)  # 两个提交、祖先及树完整，只缺内容对象。
+
+        def restore():
+            blob.write_bytes(backup)
+
+    sweep, host, _ = make(lane)
+    assert sweep._has_commits(base, head)
+    assert sweep.decide(lane.gateway.pr, set(), 0, False) == ("needs-source-sync", None)
+    assert not list(sweep.folder.glob("*.resumes")) and not list(sweep.folder.glob("*.launched"))
+    assert not host.spawned
+    sync_calls = []
+
+    def sync(pr, expected_base, expected_head):
+        assert (pr, expected_base, expected_head) == (number, base, head)
+        assert not list(sweep.folder.glob("*.resumes"))
+        sync_calls.append(pr)
+        restore()
+
+    sweep.sync = sync
+    assert sweep.decide(lane.gateway.pr, set(), 0, False)[0] == stage
+    assert sync_calls == [number] and host.spawned == [(number, 1, head)]
+    assert len(list(sweep.folder.glob("*.resumes"))) == (stage == "resume-publish")
+    assert lane.gateway.sent == ["pending", "success"] and _external_review._launches(lane) == len(MODELS)
 
 
 @pytest.mark.parametrize("new_base", [False, True], ids=["同一 base", "新 base"])
@@ -5017,7 +5134,7 @@ def test_manual_loop_logs_actions_taken_before_a_timeout(lane, monkeypatch, caps
 
 @pytest.mark.parametrize("condition", [
     "clean exit", "mismatched outcome", "live pid", "live command", "bad process", "bad launch", "wrong receipt",
-    "no pid or receipt", "symlink", "bad current outcome", "damaged reused source",
+    "no pid or receipt", "symlink", "bad current outcome",
 ])
 @pytest.mark.parametrize("current_contract", [False, True], ids=["退役契约", "较早当前契约"])
 @pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
@@ -5025,12 +5142,10 @@ def test_superseded_outcome_damage_is_not_supervisor_damage(lane, condition, cur
     sweep, host, github = make(lane, run=False, auto_merge=True)
     pr = lane.gateway.pr
     number, head = pr["number"], pr["head"]["sha"]
-    current = published_pass(lane, github=github, attempt=2, reused=condition == "damaged reused source")
+    current = published_pass(lane, github=github, attempt=2)
     current_path = lane.state_root / "runs" / current.key / "outcome.json"
-    source_id = (review._read(current_path)["reused_from"]["run_id"] if condition == "damaged reused source"
-                 else str(uuid.uuid4()))
     old = replace(current, attempt=1, review_contract=review.REVIEW_CONTRACT if current_contract else _OLD_CONTRACT,
-                  run_id=source_id,
+                  run_id=str(uuid.uuid4()),
                   registered_at_ns=current.registered_at_ns - 1)
     folder = lane.state_root / "runs" / old.key
     review._save(folder / "target.json", asdict(old))

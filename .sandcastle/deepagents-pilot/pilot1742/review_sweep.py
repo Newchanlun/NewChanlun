@@ -17,8 +17,8 @@ head 提交早于 48 小时的垫底；只改先后，不改派不派。合入�
 （launch、resume-review），每轮记一行 rate-limit-backoff；发布续跑、追平、合入与撤原生 auto-merge 照常。
 派发绑定决策时的 head 和 base；续跑另绑定已登记的 run ID。冻结登记时再次核对，不符就不审。
 启用合入时，strict 下落后的 PR 通常先追平、再审新 head；有未发布终态则保留原 head。
-发起前 base、head 提交须已在宿主对象库（EXTERNAL-REVIEW.md：入口和 reviewer 都不 fetch）；缺失时调用 owner 注入的
-sync(number, base, head)，未注入报 needs-source-sync。
+发起前确认宿主对象库能读取 base、head、共同祖先及冻结补丁所需对象；缺对象时调用 owner 注入的
+sync(number, base, head)，未注入或同步后仍不全则报 needs-source-sync，不占用续跑机会。
 
 合入（--auto-merge，用宿主 gh 凭据；本模块不构造 App 身份，审查身份归 external_review）：不预先挂 auto-merge。
 只有同时满足下列条件才合入，用 REST PUT /pulls/{n}/merge 并带 sha=<该 head>，由 GitHub 服务端拒绝 head 不符（409）：
@@ -693,8 +693,25 @@ class Sweep:
             return False
         return True
 
+    def _has_source_objects(self, base: str, head: str) -> bool:
+        if not self._has_commits(base, head):
+            return False
+        source = self.lane.source
+        try:
+            ancestors = _git(source, "merge-base", "--all", base, head).decode().splitlines()
+            if not ancestors:
+                return False
+            if len(ancestors) == 1:
+                ancestor = ancestors[0]
+                _external_review.patch_identity(source, ancestor, head)
+                _git(source, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--src-prefix=a/",
+                     "--dst-prefix=b/", ancestor, head)
+        except subprocess.CalledProcessError:
+            return False
+        return True  # 共同祖先不唯一由冻结入口判定，fetch 不能解决歧义。
+
     def _ensure_commits(self, number: int, base: str, head: str) -> tuple[str, dict | None] | None:
-        if self._has_commits(base, head):
+        if self._has_source_objects(base, head):
             return None
         if self.sync is None:
             return "needs-source-sync", None
@@ -709,7 +726,7 @@ class Sweep:
             detail = detail.decode(errors="replace") if isinstance(detail, bytes) else str(detail)
             return "source-unreadable", {"unreadable": source,
                                          "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
-        return None if self._has_commits(base, head) else ("needs-source-sync", None)
+        return None if self._has_source_objects(base, head) else ("needs-source-sync", None)
 
     def _launch(self, number: int, head: str, attempt: int, base: str, run_id: str | None = None) -> int:
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -884,7 +901,7 @@ class Sweep:
                                        "本地也缺对象") from None
         return sorted(p for p in raw.decode().split("\0") if p)
 
-    def _registered_head_runs(self, number: int, head: str) -> list[tuple[Path, ReviewTarget]]:
+    def _registered_pr_runs(self, number: int) -> list[tuple[Path, ReviewTarget]]:
         self.lane._check_run_registrations(number)
         runs = self.lane.state_root / "runs"
         entries = []
@@ -898,27 +915,46 @@ class Sweep:
                     or not _valid_target_contract(target)
                     or path.parent != runs / target.key):
                 raise ValueError("run 登记与目录不符或登记字段无效")
-            if target.head_sha == head:
-                entries.append((path.parent, target))
+            entries.append((path.parent, target))
         return entries
 
-    def _supervisor_activity(self, number: int, head: str, rows: Rows) -> Literal["none", "live", "blocked"]:
+    def _registered_head_runs(self, number: int, head: str) -> list[tuple[Path, ReviewTarget]]:
+        return [(folder, target) for folder, target in self._registered_pr_runs(number) if target.head_sha == head]
+
+    def _supervisor_activity(self, number: int, head: str, rows: Rows, *,
+                             for_queue: bool = False) -> Literal["none", "live", "blocked"]:
         """区分已退出、仍在运行和证据受损的独立监督进程。"""
         try:
-            entries = self._registered_head_runs(number, head)
+            pr_entries = self._registered_pr_runs(number)
+            entries = [(folder, target) for folder, target in pr_entries if target.head_sha == head]
             latest = self._latest_current_run(entries)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return "blocked"
         latest_folder, _, latest_outcome = latest if latest is not None else (None, None, None)
-        reused_from = latest_outcome.get("reused_from") if latest_outcome is not None else None
-        reused_source_id = reused_from.get("run_id") if isinstance(reused_from, dict) else None
+        source_folder = None
+        if latest_outcome is not None and "reused_from" in latest_outcome:
+            reused_from = latest_outcome["reused_from"]
+            source_id = reused_from.get("run_id") if isinstance(reused_from, dict) else None
+            if not isinstance(source_id, str) or not source_id:
+                return "blocked"
+            try:
+                parse_run_id(source_id)
+            except ValueError:
+                return "blocked"
+            sources = [entry for entry in pr_entries if entry[1].run_id == source_id]
+            if len(sources) != 1 or sources[0][1].head_sha == head:
+                return "blocked"
+            source_folder, _ = sources[0]
+            entries.extend(sources)
+        # 有在途监督的沿用结果不能占队首；普通在途审查仍按原规则排队。
+        live: Literal["live", "blocked"] = "blocked" if for_queue and source_folder is not None else "live"
         blocked = False
         live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
         for folder, target in entries:
             # 进程表上的本 run 监督仍在运行，槽位即使已丢失也不能写。
             folder_prefix = f" --output-dir {folder}/"
             if any(not state.startswith("Z") and folder_prefix in f" {command}" for _, _, state, command in rows):
-                return "live"
+                return live
             try:
                 if any(path.is_symlink() for path in folder.iterdir() if path.name != "effects"):
                     blocked = True
@@ -926,13 +962,20 @@ class Sweep:
                 blocked = True
                 continue
             finalized = False
-            outcome_invalid = False
+            is_source = folder == source_folder
+            outcome_invalid = is_source  # 沿用来源必须有可核对的裁决。
             expected_dispatched: set[str] = set()
             outcome_path = folder / "outcome.json"
             if os.path.lexists(outcome_path):
                 try:
                     outcome = _external_review._read(outcome_path)
-                    if _external_review._matches_registered_outcome(folder, target, outcome):
+                    if is_source:
+                        valid = ("reused_from" not in outcome and outcome.get("verdict") == "PASS"
+                                 and _run_disposition(folder, target, outcome, self.lane.checkout_root) == "published")
+                    else:
+                        valid = _external_review._matches_registered_outcome(folder, target, outcome)
+                    if valid:
+                        outcome_invalid = False
                         expected_dispatched = _external_review._expected_dispatched_slots(outcome)
                         verdict = outcome.get("verdict")
                         effective_verdict = outcome.get("stale_from_verdict") if verdict == "STALE" else verdict
@@ -942,7 +985,7 @@ class Sweep:
                 except (EffectPending, OSError, ValueError, RuntimeError):
                     outcome_invalid = True
             # 已被取代的裁决不再作门，但其派发身份、监督和回执仍须逐个核查。
-            blocked |= outcome_invalid and (folder == latest_folder or target.run_id == reused_source_id)
+            blocked |= outcome_invalid and (folder == latest_folder or is_source)
             try:
                 slots = dict.fromkeys([*self.lane._reviewers(folder), _external_review._verifier_slot(),
                                        *expected_dispatched])
@@ -955,7 +998,7 @@ class Sweep:
                     continue
                 worker = folder / slot
                 if supervisor_alive(worker, rows):
-                    return "live"
+                    return live
                 if worker.is_symlink():
                     blocked = True
                     continue
@@ -976,7 +1019,9 @@ class Sweep:
                 observed_exit = not outcome_invalid and _external_review._host_observed_exit(record)
                 # 已结案且回执完整时，旧 PID 单独出现不等于监督仍在运行。
                 if (record is None or not finalized) and not observed_exit and live_pids.intersection(pids):
-                    return "live"
+                    return live
+                if is_source and record is None:
+                    blocked = True
         return "blocked" if blocked else "none"
 
     def _pr_review_active(self, number: int, head: str, rows: Rows) -> bool:
@@ -1329,7 +1374,7 @@ class Sweep:
             claimed = False
             write: str | None
             try:
-                sup_state = self._supervisor_activity(number, head, rows)
+                sup_state = self._supervisor_activity(number, head, rows, for_queue=True)
                 result, claimed, write = self._plan_one(
                     pr, states[number], gate_ok, head_free and evidence_ok,
                     number in active_prs or sup_state == "live", review_actions.get(number), bindings,

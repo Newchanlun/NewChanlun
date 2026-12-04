@@ -143,6 +143,11 @@ def test_missing_source_objects_fail_before_pending(lane):
     assert not lane.gateway.sent
 
 
+def _loose_patch_blob(source, head):
+    oid = git(source, "rev-parse", f"{head}:changed-1")
+    return source / ".git" / "objects" / oid[:2] / oid[2:]
+
+
 @pytest.mark.parametrize("field", ["head", "base"])
 def test_expected_pr_identity_must_match_before_registration(lane, field):
     pr = lane.gateway.pr

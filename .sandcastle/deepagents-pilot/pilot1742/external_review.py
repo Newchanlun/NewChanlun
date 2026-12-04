@@ -628,6 +628,10 @@ class _ProcessTableUnavailable(EffectPending):
     """进程表不可读时保留本轮 checkout，交由后续对账。"""
 
 
+class _SourceObjectsMissing(IdentityError):
+    """源对象不全时保留原裁决，补齐对象后重试。"""
+
+
 def _checked_ps_rows() -> list[tuple[int, int, str, str]]:
     try:
         return _ps_rows()
@@ -1033,12 +1037,19 @@ def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
                                  diff.decode(errors="replace"))
 
 
+def _require_frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
+    try:
+        return frozen_patch(source, target)
+    except subprocess.CalledProcessError:
+        raise _SourceObjectsMissing("needs_source_sync") from None
+
+
 def _jsonl_lines(raw: bytes) -> list[str]:
     return [line for line in io.StringIO(raw.decode(), newline=None) if line.strip()]
 
 
 def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: Path, source: Path, *,
-                    role: ReviewRole = "finder") -> ReviewOutcome:
+                    role: ReviewRole = "finder", patch: FrozenPatch | None = None) -> ReviewOutcome:
     model = VERIFIER_MODEL if role == "verifier" else ""
 
     def failed(reason: str) -> ReviewOutcome:
@@ -1092,7 +1103,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         turn_completed = False
         final_text = None
         patch_read = False
-        patch = frozen_patch(source, target)
+        patch_evidence = frozen_patch(source, target) if patch is None else patch
         for event in events:
             kind = event.get("type")
             if kind == "error":
@@ -1114,7 +1125,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                 command, output = item.get("command"), item.get("aggregated_output")
                 if (item.get("status") == "completed" and item.get("exit_code") == 0
                         and isinstance(command, str) and isinstance(output, str)):
-                    patch_read = patch_read or reads_candidate_patch(command, output, patch)
+                    patch_read = patch_read or reads_candidate_patch(command, output, patch_evidence)
         if not turn_completed:
             return failed("stdout 缺少重连后 turn.completed")
         sessions = {e.get("thread_id") for e in events if e.get("type") == "thread.started"}
@@ -1152,6 +1163,8 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
             return ReviewOutcome(model, "BLOCK", session, output["summary"], findings, container_id, evidence_digests)
         return failed("审阅未完成或 VERDICT 不符")
     except subprocess.CalledProcessError:
+        if patch is not None:  # 重验时，连文件清单也读不到不能归咎于工蜂证据。
+            raise _SourceObjectsMissing("needs_source_sync") from None
         # 来源对象库取不出冻结补丁（如旧 run 的 head 已被 gc）：证不了审查员读过补丁，记 FAILED，不中断流程
         return failed("取不出冻结候选补丁，无法核验审查员是否读取")
     except (OSError, KeyError, ValueError, RecursionError, TypeError, IndexError, AttributeError, IdentityError):
@@ -1517,11 +1530,13 @@ class ExternalReview:
             _git(self.source, "cat-file", "-e", f'{data["head_sha"]}^{{commit}}')
             patch = patch_identity(self.source, merge_base[0], data["head_sha"])
         except subprocess.CalledProcessError:
-            raise IdentityError("needs_source_sync") from None
+            raise _SourceObjectsMissing("needs_source_sync") from None
         head = check_controller()
-        return ReviewTarget(**data, merge_base_sha=str(parse_sha(merge_base[0])), run_id=str(uuid.uuid4()),
-                            attempt=attempt, policy_version=POLICY, controller_code_head=head,
-                            registered_at_ns=time.time_ns(), patch_id=patch, review_contract=REVIEW_CONTRACT)
+        target = ReviewTarget(**data, merge_base_sha=str(parse_sha(merge_base[0])), run_id=str(uuid.uuid4()),
+                              attempt=attempt, policy_version=POLICY, controller_code_head=head,
+                              registered_at_ns=time.time_ns(), patch_id=patch, review_contract=REVIEW_CONTRACT)
+        _require_frozen_patch(self.source, target)
+        return target
 
     def would_reuse(self, data: dict[str, Any], *, rows: Sequence[tuple[int, int, str, str]] | None = None) -> bool:
         """这个 head 现在登记新 attempt 时，reuse_source 能否找到可沿用的 PASS（同 patch_id、policy、contract）。
@@ -1758,6 +1773,10 @@ class ExternalReview:
                     or not _matches_registered_outcome(folder, target, saved_reuse)):
                 return None
             return self._reuse_source_from_history(target, folder, rows=rows)
+        except _SourceObjectsMissing:
+            if saved_reuse is not None:
+                raise
+            return None
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return None
 
@@ -2117,7 +2136,8 @@ class ExternalReview:
                                 prompt=self._verifier_prompt(target, important), pre_launch_check=pre_launch_check)
 
     def _validate_worker(self, target: ReviewTarget, model: str, worker: Path, *,
-                         role: ReviewRole = "finder", prompt: str | None = None) -> ReviewOutcome:
+                         role: ReviewRole = "finder", prompt: str | None = None,
+                         patch: FrozenPatch | None = None) -> ReviewOutcome:
         try:
             if worker.resolve() != worker.absolute():
                 raise IdentityError("宿主回执目录含符号链接")
@@ -2130,7 +2150,7 @@ class ExternalReview:
             return ReviewOutcome(model, "FAILED", None, "缺日志、解析失败或日志不符")
         if launch.get("model") != model or (role == "verifier" and (prompt is None or launch.get("prompt") != prompt)):
             return ReviewOutcome(model, "FAILED", None, "模型或核实提示词与本次派发不符")
-        outcome = validate_review(target, launch, receipt, worker, self.source, role=role)
+        outcome = validate_review(target, launch, receipt, worker, self.source, role=role, patch=patch)
         if outcome.verdict == "FAILED":
             return outcome
         if (_read_terminal_receipt(worker, target, require_dispatch_binding=True) != receipt
@@ -2529,6 +2549,8 @@ class ExternalReview:
                 dispatched_finders = {o.model for o in outcomes if o.verdict != "FAILED" or o.session_id or o.container_id}
                 expected_slots.update(self._dispatched_slots(folder))
                 dispatched_finders.update(expected_slots.intersection(MODELS))
+                if verifier_dispatched:
+                    dispatched_finders.update(MODELS)
                 validated_finders = _validated_slots(outcomes)
                 expected_slots.update(dispatched_finders | validated_finders)
                 if self._dispatched_unfinished(folder, MODELS, target=target,
@@ -2647,6 +2669,7 @@ class ExternalReview:
                     and _recorded_supervisor_pids(worker, target, _read_worker_record(launch))[0] is not None)
 
         try:
+            patch = _require_frozen_patch(self.source, target)
             recorded_digests = saved.get("worker_digests")
             if not recorded_digests or self._worker_digests(folder) != recorded_digests:
                 return None
@@ -2655,7 +2678,7 @@ class ExternalReview:
                 worker = folder / model
                 if not dispatch_records_consistent(worker):
                     return None
-                outcomes.append(self._validate_worker(target, model, worker))
+                outcomes.append(self._validate_worker(target, model, worker, patch=patch))
             important = _important_for_verifier(outcomes)
             worker = folder / _verifier_slot()
             verifier = None
@@ -2663,7 +2686,7 @@ class ExternalReview:
                 if not dispatch_records_consistent(worker):
                     return None
                 verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
-                                                 prompt=self._verifier_prompt(target, important))
+                                                 prompt=self._verifier_prompt(target, important), patch=patch)
             elif _worker_dispatched(worker):
                 return None
             digests = self._worker_digests(folder, _validated_slots(outcomes, verifier))
@@ -2673,6 +2696,8 @@ class ExternalReview:
             recorded = {k: saved[k] for k in ("reviews", "verifier", "graded_round", "failure_reason", "worker_digests")
                         if k in saved}
             return (verdict, state, evidence) if evidence == recorded else None
+        except _SourceObjectsMissing:
+            raise
         except Exception:
             return None  # 不能完整重验就不采用原裁决。
 
