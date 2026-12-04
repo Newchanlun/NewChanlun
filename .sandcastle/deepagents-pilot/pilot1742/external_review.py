@@ -100,6 +100,7 @@ CHECKOUT_ROOT = DEFAULT_HOME / "checkouts" / "external-review"
 SPACE_RESERVE = 256 * 1024 * 1024
 ADOPTED_EXIT_GRACE_SECONDS = 90.0
 PS_TIMEOUT_SECONDS = 15.0
+GIT_CHECK_TIMEOUT_SECONDS = 15.0
 # #1986：监督把 checkout 经 docker cp 灌进 VM 内的命名卷再只读挂载（不经 virtiofs），卷名与 worker 的 reviewVolumeName 一致。
 REVIEW_VOLUME_PREFIX = "newchanlun-external-review-"
 # worker 给每次 launch 起的卷和容器（辅助、快照、df）都打这个标签，值是 launch_id；reaper 按它回收孤儿。
@@ -895,16 +896,16 @@ def git_environment() -> dict[str, str]:
     return env
 
 
-def _git(root: Path, *args: str, data: bytes | None = None) -> bytes:
+def _git(root: Path, *args: str, data: bytes | None = None, timeout: float | None = None) -> bytes:
     return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
                            "-C", str(root), *args], env=git_environment(), input=data,
-                          check=True, capture_output=True).stdout
+                          check=True, capture_output=True, timeout=timeout).stdout
 
 
-def check_controller(expected: str | None = None) -> str:
+def check_controller(expected: str | None = None, *, timeout: float | None = None) -> str:
     """正在执行的 controller 代码身份：本模块所在仓库的 HEAD，且 .sandcastle 干净。不可由参数替换。"""
-    head = _git(SOURCE_REPO, "rev-parse", "HEAD").decode().strip()
-    if _git(SOURCE_REPO, "status", "--porcelain", "--", ".sandcastle").strip():
+    head = _git(SOURCE_REPO, "rev-parse", "HEAD", timeout=timeout).decode().strip()
+    if _git(SOURCE_REPO, "status", "--porcelain", "--", ".sandcastle", timeout=timeout).strip():
         raise IdentityError("controller .sandcastle 有未提交改动")
     if expected is not None and head != expected:
         raise IdentityError("controller 代码 head 已漂移")
@@ -937,10 +938,34 @@ def parse_target(gateway: RepoGateway, pr: dict[str, Any], pr_number: int) -> di
         raise IdentityError("PR 身份、分支或 SHA 字段不完整") from None
 
 
-def patch_identity(source: Path, merge_base: str, head: str) -> str:
+def _patch_metadata(source: Path, merge_base: str, head: str, timeout: float | None) -> tuple[bytes, str]:
     # plumbing：不受 diff.ignoreSubmodules、diff.orderFile 等本地配置影响。
-    raw = _git(source, "diff-tree", "-r", "--raw", "-z", "--no-renames", "--no-abbrev", merge_base, head)
-    return "sha256:" + hashlib.sha256(raw).hexdigest()
+    raw = _git(source, "diff-tree", "-r", "--raw", "-z", "--no-renames", "--no-abbrev",
+               merge_base, head, timeout=timeout)
+    return raw, "sha256:" + hashlib.sha256(raw).hexdigest()
+
+
+def patch_identity(source: Path, merge_base: str, head: str, *, timeout: float | None = None) -> str:
+    return _patch_metadata(source, merge_base, head, timeout)[1]
+
+
+def _patch_identity_and_check_blobs(source: Path, merge_base: str, head: str, *,
+                                    timeout: float | None = None) -> str:
+    """按改动清单批量检查对象类型，不读取 blob 内容。"""
+    raw, identity = _patch_metadata(source, merge_base, head, timeout)
+    fields = iter(raw.split(b"\0")[:-1])
+    blobs = set()
+    for entry, _ in zip(fields, fields, strict=True):
+        old_mode, new_mode, old_oid, new_oid, _ = entry[1:].split()
+        for mode, oid in ((old_mode, old_oid), (new_mode, new_oid)):
+            if mode != b"160000" and oid != b"0" * 40:
+                blobs.add(oid)
+    if blobs:
+        types = _git(source, "cat-file", "--batch-check=%(objecttype)",
+                     data=b"\n".join(blobs) + b"\n", timeout=timeout).splitlines()
+        if types != [b"blob"] * len(blobs):
+            raise _SourceObjectsMissing("needs_source_sync")
+    return identity
 
 
 def snapshot_plan(source: Path, target: ReviewTarget) -> tuple[bytes, int]:
@@ -1199,6 +1224,19 @@ def _matching_success_publication(target: ReviewTarget, publication: Any, record
     description = _status_description(target, "success", reused_from)
     published_id = _success_publication_id(target, publication, description)
     return published_id is not None and published_id == _success_publication_id(target, recorded, description)
+
+
+def _has_valid_reuse_source_journal(folder: Path, target: ReviewTarget, saved: dict,
+                                    reused_from: str | None = None) -> bool:
+    """沿用历史只认唯一已发送的 success，其 done 回执须与裁决里的发布记录相符。"""
+    try:
+        if _sent_terminal_states(folder) != ["success"]:
+            return False
+        journal = _load_journal_record(folder, "status-success")
+    except EffectPending:
+        return False
+    return (journal is not None and journal["state"] == "done"
+            and _matching_success_publication(target, saved.get("publication"), journal.get("result"), reused_from))
 
 
 def _head_owner_registered_at(owner: dict, target: ReviewTarget) -> int:
@@ -1521,30 +1559,43 @@ class ExternalReview:
                 _save(registration, asdict(target))
         return target
 
-    def _frozen(self, data: dict[str, Any], attempt: int) -> ReviewTarget:
+    def _frozen(self, data: dict[str, Any], attempt: int, *, verify_blobs: bool = True,
+                timeout: float | None = None) -> ReviewTarget:
         """按 load_target 的结果冻结出 ReviewTarget（merge-base、补丁身份、controller 身份），不登记。"""
         try:
-            merge_base = _git(self.source, "merge-base", "--all", data["base_sha"], data["head_sha"]).decode().splitlines()
+            merge_base = _git(self.source, "merge-base", "--all", data["base_sha"], data["head_sha"],
+                              timeout=timeout).decode().splitlines()
             if len(merge_base) != 1:
                 raise IdentityError("merge-base 不唯一")
-            _git(self.source, "cat-file", "-e", f'{data["head_sha"]}^{{commit}}')
-            patch = patch_identity(self.source, merge_base[0], data["head_sha"])
+            identify = _patch_identity_and_check_blobs if verify_blobs else patch_identity
+            patch = identify(self.source, merge_base[0], data["head_sha"], timeout=timeout)
         except subprocess.CalledProcessError:
             raise _SourceObjectsMissing("needs_source_sync") from None
-        head = check_controller()
-        target = ReviewTarget(**data, merge_base_sha=str(parse_sha(merge_base[0])), run_id=str(uuid.uuid4()),
-                              attempt=attempt, policy_version=POLICY, controller_code_head=head,
-                              registered_at_ns=time.time_ns(), patch_id=patch, review_contract=REVIEW_CONTRACT)
-        _require_frozen_patch(self.source, target)
-        return target
+        head = check_controller(timeout=timeout)
+        return ReviewTarget(**data, merge_base_sha=str(parse_sha(merge_base[0])), run_id=str(uuid.uuid4()),
+                            attempt=attempt, policy_version=POLICY, controller_code_head=head,
+                            registered_at_ns=time.time_ns(), patch_id=patch, review_contract=REVIEW_CONTRACT)
 
     def would_reuse(self, data: dict[str, Any], *, rows: Sequence[tuple[int, int, str, str]] | None = None) -> bool:
-        """这个 head 现在登记新 attempt 时，reuse_source 能否找到可沿用的 PASS（同 patch_id、policy、contract）。
-        只读：不登记、不跑部署准入，供 sweep 排派发先后；沿不沿用仍由子进程登记与发布时判定。
-        对象不在本机库、controller 不干净或任何读失败都返回 False。"""
+        """只为派发排序筛选沿用候选。正式沿用仍由子进程重验，不在这里解析补丁。"""
         try:
-            return self.reuse_source(self._frozen(data, 0), rows=rows) is not None  # attempt 0 从不登记
-        except (OSError, ValueError, KeyError, TypeError, IdentityError, subprocess.CalledProcessError):
+            number = data["pr_number"]
+            runs = self.state_root / "runs"
+            candidate = False
+            for path in runs.glob(f"r*-p{number}-*/target.json"):
+                registered = _read(path)
+                if registered["head_sha"] == data["head_sha"]:
+                    return False
+                if (registered.get("policy_version") == POLICY and registered.get("review_contract") == REVIEW_CONTRACT
+                        and os.path.lexists(path.with_name("outcome.json"))):
+                    candidate = True
+            if not candidate:
+                return False
+            target = self._frozen(data, 0, verify_blobs=False, timeout=GIT_CHECK_TIMEOUT_SECONDS)
+            folder = runs / target.key  # 排序使用的 attempt 0 从不登记。
+            return (self._allows_reuse(folder)
+                    and self._reuse_source_from_history(target, folder, rows=rows, verify_evidence=False) is not None)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError, subprocess.SubprocessError):
             return False
 
     @contextmanager
@@ -1751,10 +1802,11 @@ class ExternalReview:
                 return True  # 证据读不了（含 _read 的权限、属主、符号链接拒绝）按 BLOCK 处理
         return False
 
-    def _patch_of(self, old: dict) -> str | None:
+    def _patch_of(self, old: dict, *, timeout: float | None = None) -> str | None:
         """按冻结 SHA 重算旧 run 的补丁身份。算不出或与登记冲突时返回 None。"""
         try:
-            computed = patch_identity(self.source, parse_sha(old["merge_base_sha"]), parse_sha(old["head_sha"]))
+            computed = patch_identity(self.source, parse_sha(old["merge_base_sha"]), parse_sha(old["head_sha"]),
+                                      timeout=timeout)
         except (subprocess.CalledProcessError, KeyError, TypeError, ValueError):
             return None
         recorded = old.get("patch_id")
@@ -1824,8 +1876,28 @@ class ExternalReview:
             return None
         return self._reuse_source_from_history(target, current_folder, rows=rows)
 
+    def _matches_direct_reuse_source(self, folder: Path, source: ReviewTarget, saved: dict,
+                                     target: ReviewTarget) -> bool:
+        """正式沿用和巡检共用原件的裁决、契约及槽位约束。"""
+        if ("reused_from" in saved or "migrated" in saved or saved.get("verdict") != "PASS"
+                or saved.get("state") != "success"
+                or source.controller_code_head != target.controller_code_head
+                or source.policy_version != target.policy_version
+                or source.review_contract != target.review_contract
+                or source.patch_id != target.patch_id):
+            return False
+        try:
+            graded = _reuse_graded_round(saved)
+        except PolicyProtocolError:
+            return False
+        return (_saved_round_matches(saved, "PASS", "success", graded)
+                and [(r["model"], r["verdict"]) for r in saved["reviews"]] == [(m, "PASS") for m in MODELS]
+                and set(MODELS).issuperset(_expected_dispatched_slots(saved))
+                and all(slot in MODELS for slot in self._dispatched_slots(folder)))
+
     def _reuse_source_from_history(self, target: ReviewTarget, current_folder: Path, *,
-                                   rows: Sequence[tuple[int, int, str, str]] | None = None) -> dict | None:
+                                   rows: Sequence[tuple[int, int, str, str]] | None = None,
+                                   verify_evidence: bool = True) -> dict | None:
         if not target.patch_id or target.review_contract != REVIEW_CONTRACT:
             return None
         runs = current_folder.parent
@@ -1844,10 +1916,11 @@ class ExternalReview:
             return None
         # 只排除已证实不同的补丁。已登记的摘要无法核实则拒绝沿用；无摘要的旧 run 按同补丁处理。
         same = []
+        timeout = None if verify_evidence else GIT_CHECK_TIMEOUT_SECONDS
         for scanned_folder, row, old_target in entries:
             if scanned_folder == current_folder:
                 continue
-            patch = self._patch_of(row["target"])
+            patch = self._patch_of(row["target"], timeout=timeout)
             if patch is None and old_target.patch_id:
                 return None
             if patch is not None and patch != target.patch_id:
@@ -1866,44 +1939,28 @@ class ExternalReview:
             if (saved.get("verdict") != "PASS" or saved.get("state") != "success"
                     or not _matches_registered_outcome(old_folder, old_target, saved)):
                 return None
-            try:
-                if _sent_terminal_states(old_folder) != ["success"]:
-                    return None
-                success_journal = _load_journal_record(old_folder, "status-success")
-            except EffectPending:
-                return None
-            if success_journal is None or success_journal["state"] != "done":
-                return None
             reused_from = None
             if "reused_from" in saved:
                 reused = saved["reused_from"]
                 reused_from = _valid_id(reused.get("run_id")) if isinstance(reused, dict) else None
                 if reused_from is None:
                     return None
-            if not _matching_success_publication(old_target, saved.get("publication"),
-                                                 success_journal.get("result"), reused_from):
-                return None
-            try:
-                _reuse_graded_round(saved)
-            except PolicyProtocolError:
+            if not _has_valid_reuse_source_journal(old_folder, old_target, saved, reused_from):
                 return None
             if reused_from is not None:
+                try:
+                    _reuse_graded_round(saved)
+                except PolicyProtocolError:
+                    return None
                 if _reuse_dispatch_conflict(saved, old_folder, old_target, self.checkout_root) is None:
                     continue
                 return None
-            if ("migrated" in saved
-                    or [(r["model"], r["verdict"]) for r in saved.get("reviews", [])]
-                    != [(m, "PASS") for m in MODELS]
-                    or old_target.controller_code_head != target.controller_code_head
-                    or old_target.policy_version != target.policy_version
-                    or old_target.review_contract != target.review_contract
-                    or old_target.patch_id != target.patch_id):
+            if not self._matches_direct_reuse_source(old_folder, old_target, saved, target):
                 return None
-            if any(slot not in MODELS for slot in self._dispatched_slots(old_folder)):
-                return None
-            verified = self._reverify_graded(old_target, old_folder, saved)
-            if verified is None or verified[:2] != ("PASS", "success"):
-                return None
+            if verify_evidence:
+                verified = self._reverify_graded(old_target, old_folder, saved)
+                if verified is None or verified[:2] != ("PASS", "success"):
+                    return None
             return saved
         return None
 

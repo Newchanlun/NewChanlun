@@ -90,6 +90,7 @@ from .domain import parse_run_id
 from .external_review import (
     CONTEXT,
     DEFAULT_IDENTITY,
+    GIT_CHECK_TIMEOUT_SECONDS,
     IDENTITY_CONFIG,
     STATE_ROOT,
     EffectPending,
@@ -623,7 +624,7 @@ class Sweep:
     def launch_order(self, pulls: list[dict[str, Any]], busy: set[int], *,
                      rows: Rows | None = None) -> list[dict[str, Any]]:
         """审查派发的先后（并发上限内谁先拿到名额）。只改先后，不改每个 PR 派不派、怎么审。
-        1. 当前 head 能沿用同 patch_id/policy/contract 的已发布 PASS 的（ExternalReview.would_reuse，约 1 分钟、不调模型）；
+        1. 当前 head 有希望沿用同 patch_id/policy/contract 的已发布 PASS 的（仅筛查，不重验工蜂证据）；
         2. 其余按 head 提交的 committer 时间从新到旧；
         3. head 提交早于 STALE_PUSH（48 小时）或时间读不到的排最后，组内同样从新到旧。
         同组同时间按 PR 号升序。不进活动窗的 PR 本轮跳过，不读接口，排在末尾；已在审的 PR 不探沿用。
@@ -688,7 +689,7 @@ class Sweep:
     def _has_commits(self, *shas: str) -> bool:
         try:
             for sha in shas:
-                _git(self.lane.source, "cat-file", "-e", f"{sha}^{{commit}}")
+                _git(self.lane.source, "cat-file", "-e", f"{sha}^{{commit}}", timeout=GIT_CHECK_TIMEOUT_SECONDS)
         except subprocess.CalledProcessError:
             return False
         return True
@@ -698,35 +699,37 @@ class Sweep:
             return False
         source = self.lane.source
         try:
-            ancestors = _git(source, "merge-base", "--all", base, head).decode().splitlines()
+            ancestors = _git(source, "merge-base", "--all", base, head,
+                             timeout=GIT_CHECK_TIMEOUT_SECONDS).decode().splitlines()
             if not ancestors:
                 return False
             if len(ancestors) == 1:
-                ancestor = ancestors[0]
-                _external_review.patch_identity(source, ancestor, head)
-                _git(source, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--src-prefix=a/",
-                     "--dst-prefix=b/", ancestor, head)
-        except subprocess.CalledProcessError:
+                _external_review._patch_identity_and_check_blobs(
+                    source, ancestors[0], head, timeout=GIT_CHECK_TIMEOUT_SECONDS)
+        except (subprocess.CalledProcessError, _external_review._SourceObjectsMissing):
             return False
         return True  # 共同祖先不唯一由冻结入口判定，fetch 不能解决歧义。
 
     def _ensure_commits(self, number: int, base: str, head: str) -> tuple[str, dict | None] | None:
-        if self._has_source_objects(base, head):
-            return None
-        if self.sync is None:
-            return "needs-source-sync", None
-        source = f"git fetch {REPO} main pull/{number}/head"
-        if self._sync_failed:  # 一轮里 fetch 失败过就不再试，免得超时逐个累加
-            return "source-unreadable", {"unreadable": source, "reason": "本轮 fetch 已失败过，下轮再试"}
         try:
-            self.sync(number, base, head)
-        except Exception as error:
-            self._sync_failed = True
-            detail = getattr(error, "stderr", b"") or b""
-            detail = detail.decode(errors="replace") if isinstance(detail, bytes) else str(detail)
-            return "source-unreadable", {"unreadable": source,
-                                         "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
-        return None if self._has_source_objects(base, head) else ("needs-source-sync", None)
+            if self._has_source_objects(base, head):
+                return None
+            if self.sync is None:
+                return "needs-source-sync", None
+            source = f"git fetch {REPO} main pull/{number}/head"
+            if self._sync_failed:  # 一轮里 fetch 失败过就不再试，免得超时逐个累加
+                return "source-unreadable", {"unreadable": source, "reason": "本轮 fetch 已失败过，下轮再试"}
+            try:
+                self.sync(number, base, head)
+            except Exception as error:
+                self._sync_failed = True
+                detail = getattr(error, "stderr", b"") or b""
+                detail = detail.decode(errors="replace") if isinstance(detail, bytes) else str(detail)
+                return "source-unreadable", {"unreadable": source,
+                                             "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
+            return None if self._has_source_objects(base, head) else ("needs-source-sync", None)
+        except subprocess.TimeoutExpired:
+            return "source-unreadable", {"unreadable": "本地 Git 对象", "reason": "Git 对象检查超时"}
 
     def _launch(self, number: int, head: str, attempt: int, base: str, run_id: str | None = None) -> int:
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -894,8 +897,12 @@ class Sweep:
         if len(entries) < FILES_CAP and len(names) == state["changed_files"]:
             return sorted(names | {e["previous_filename"] for e in entries if e.get("previous_filename")})
         try:  # 截断或数目不符：本地精确 diff（--no-renames 同时列出改名两端）
-            merge_base = _git(self.lane.source, "merge-base", state["base"], state["head"]).decode().strip()
-            raw = _git(self.lane.source, "diff", "--name-only", "-z", "--no-renames", merge_base, state["head"])
+            merge_base = _git(self.lane.source, "merge-base", state["base"], state["head"],
+                              timeout=GIT_CHECK_TIMEOUT_SECONDS).decode().strip()
+            raw = _git(self.lane.source, "diff-tree", "-r", "--name-only", "-z", "--no-renames",
+                       merge_base, state["head"], timeout=GIT_CHECK_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            raise EvidenceInsufficient("文件清单不全，本地 Git 检查超时") from None
         except subprocess.CalledProcessError:
             raise EvidenceInsufficient(f"文件清单不全（接口 {len(entries)} 条，changed_files={state['changed_files']}），"
                                        "本地也缺对象") from None
@@ -930,7 +937,7 @@ class Sweep:
             latest = self._latest_current_run(entries)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return "blocked"
-        latest_folder, _, latest_outcome = latest if latest is not None else (None, None, None)
+        latest_folder, latest_target, latest_outcome = latest if latest is not None else (None, None, None)
         source_folder = None
         if latest_outcome is not None and "reused_from" in latest_outcome:
             reused_from = latest_outcome["reused_from"]
@@ -970,8 +977,10 @@ class Sweep:
                 try:
                     outcome = _external_review._read(outcome_path)
                     if is_source:
-                        valid = ("reused_from" not in outcome and outcome.get("verdict") == "PASS"
-                                 and _run_disposition(folder, target, outcome, self.lane.checkout_root) == "published")
+                        valid = (latest_target is not None
+                                 and self.lane._matches_direct_reuse_source(folder, target, outcome, latest_target)
+                                 and _run_disposition(folder, target, outcome, self.lane.checkout_root) == "published"
+                                 and _external_review._has_valid_reuse_source_journal(folder, target, outcome))
                     else:
                         valid = _external_review._matches_registered_outcome(folder, target, outcome)
                     if valid:

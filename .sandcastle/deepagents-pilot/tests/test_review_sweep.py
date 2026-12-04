@@ -152,7 +152,11 @@ def published_pass(lane, pr=None, github=None, *, reused=False, attempt=1):
     if reused:
         old_pr = copy.deepcopy(pr)
         old_pr["head"]["sha"] = ("0" if target.head_sha[0] != "0" else "1") + target.head_sha[1:]
-        source_id = published_pass(lane, old_pr).run_id
+        source = published_pass(lane, old_pr)
+        source_id = source.run_id
+        source_folder = lane.state_root / "runs" / source.key
+        record = review._read(source_folder / "outcome.json")["publication"]
+        review._save(source_folder / "effects" / "status-success.json", {"state": "done", "result": record})
     publication = {"id": 10_001, "sha": target.head_sha, "state": "success",
                    "description": review._status_description(target, "success", source_id)}
     review._save(folder / "target.json", asdict(target))
@@ -1264,9 +1268,9 @@ def test_missing_registered_slot_yields_queue_and_blocks_write(lane, monkeypatch
 @pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
 @pytest.mark.parametrize("damage", [
     "无损坏", "裁决损坏", "裁决丢失", "裁决身份不符", "裁决未发布", "派发绑定丢失", "回执丢失",
-    "监督仍活跃", "来源未登记", "来源重复", "来源同 head", "来源 ID 非法",
+    "监督仍活跃", "来源未登记", "来源重复", "来源同 head", "来源 ID 非法", "终态 journal 丢失", "双锁内终态 journal 丢失",
 ])
-def test_cross_head_reuse_requires_settled_source(lane, env, behind, damage):
+def test_cross_head_reuse_requires_settled_source(lane, env, monkeypatch, behind, damage):
     first = lane.review_pr(1810)
     source = ReviewTarget(**first["target"])
     source_folder = lane.state_root / "runs" / source.key
@@ -1293,6 +1297,8 @@ def test_cross_head_reuse_requires_settled_source(lane, env, behind, damage):
         first.pop("publication")
         (source_folder / "effects" / "status-success.json").unlink()
         review._save(path, first)
+    elif damage == "终态 journal 丢失":
+        (source_folder / "effects" / "status-success.json").unlink()
     elif damage == "派发绑定丢失":
         for name in ("launch.json", "process.json", "supervisor.json"):
             (worker / name).unlink(missing_ok=True)
@@ -1314,10 +1320,34 @@ def test_cross_head_reuse_requires_settled_source(lane, env, behind, damage):
     if behind:
         github.states[number] = {"mergeable_state": "behind"}
     healthy = damage == "无损坏"
-    expected = "none" if healthy else "live" if damage == "监督仍活跃" else "blocked"
+    late = damage == "双锁内终态 journal 丢失"
+    expected = "none" if healthy or late else "live" if damage == "监督仍活跃" else "blocked"
     assert sweep._supervisor_activity(number, head, host.rows) == expected
     pulls = github.open_pulls()
-    actions = sweep.merge_actions(pulls, {p["number"]: github.pr(p["number"]) for p in pulls})
+    states = {pr["number"]: github.pr(pr["number"]) for pr in pulls}
+    if late:
+        status = github.review_status
+        reads = []
+
+        def remove_at_locked_read(sha, app):
+            if sha == head:
+                reads.append(sha)
+                if len(reads) == 2:
+                    _assert_review_write_locks_held(lane, number, head)
+                    (source_folder / "effects" / "status-success.json").unlink()
+            return status(sha, app)
+
+        monkeypatch.setattr(github, "review_status", remove_at_locked_read)
+
+    actions = sweep.merge_actions(pulls, states)
+    if late:
+        assert len(reads) == 2
+        assert not any(call[1] == number for call in github.calls)
+        assert next(a for a in actions if a.get("pr") == number)["review_contract"].startswith(
+            "追平前复核" if behind else "合入前复核")
+        assert sweep._supervisor_activity(number, head, host.rows) == "blocked"
+        github.calls.clear()
+        actions = sweep.merge_actions(pulls, states)
     if healthy:
         assert acts(actions, number) == ["update-branch" if behind else "merged"]
         assert github.calls == [("update" if behind else "merge", number, head)]
@@ -2045,7 +2075,10 @@ def test_decide_preserves_dispatch_opportunity_until_patch_is_readable(lane, tmp
 
     sweep, host, _ = make(lane)
     assert sweep._has_commits(base, head)
-    assert sweep.decide(lane.gateway.pr, set(), 0, False) == ("needs-source-sync", None)
+    with monkeypatch.context() as scoped:
+        calls = _watch_host_git(scoped)
+        assert sweep.decide(lane.gateway.pr, set(), 0, False) == ("needs-source-sync", None)
+        assert calls
     assert not list(sweep.folder.glob("*.resumes")) and not list(sweep.folder.glob("*.launched"))
     assert not host.spawned
     sync_calls = []
@@ -2061,6 +2094,54 @@ def test_decide_preserves_dispatch_opportunity_until_patch_is_readable(lane, tmp
     assert sync_calls == [number] and host.spawned == [(number, 1, head)]
     assert len(list(sweep.folder.glob("*.resumes"))) == (stage == "resume-publish")
     assert lane.gateway.sent == ["pending", "success"] and _external_review._launches(lane) == len(MODELS)
+
+
+@pytest.mark.parametrize("phase", ["同步前", "同步后"])
+def test_source_object_probe_timeout_does_not_spend_resume(lane, monkeypatch, phase):
+    def withhold_success(sha, context, state, description):
+        if state == "success":
+            raise RequestNotSent("暂未发布")
+        return send(sha, context, state, description)
+
+    send = lane.gateway.set_status
+    with monkeypatch.context() as scoped:
+        scoped.setattr(lane.gateway, "set_status", withhold_success)
+        with pytest.raises(RequestNotSent):
+            lane.review_pr(1810)
+
+    number = lane.gateway.pr["number"]
+    base, head = lane.gateway.pr["base"]["sha"], lane.gateway.pr["head"]["sha"]
+    sync_calls = []
+    sweep, host, _ = make(lane, run=False, sync=lambda *args: sync_calls.append(args))
+
+    def source_git(root, *args, timeout=None):
+        assert timeout == 15.0
+        if phase == "同步后" and not sync_calls:
+            raise subprocess.CalledProcessError(1, args)
+        raise subprocess.TimeoutExpired(args, timeout)
+
+    monkeypatch.setattr(module, "_git", source_git)
+    action, detail = sweep.decide(lane.gateway.pr, set(), 0, False)
+    assert action == "source-unreadable" and "超时" in detail["reason"]
+    assert not list(sweep.folder.glob("*.resumes")) and not host.spawned
+    assert sync_calls == ([(number, base, head)] if phase == "同步后" else [])
+
+
+def test_source_object_probe_skips_gitlinks_and_checks_packed_blobs(lane, monkeypatch):
+    source = lane.source
+    base = git(source, "rev-parse", "HEAD")
+    missing_gitlink = "f" * 40
+    git(source, "update-index", "--add", "--cacheinfo", f"160000,{missing_gitlink},子模块")
+    (source / "带\n换行.txt").write_text("需要核验的内容")
+    git(source, "add", "带\n换行.txt")
+    git(source, "commit", "-qm", "变更 gitlink 与普通文件")
+    head = git(source, "rev-parse", "HEAD")
+    git(source, "repack", "-ad")
+    sweep, _, _ = make(lane, run=False)
+    calls = _watch_host_git(monkeypatch)
+    assert sweep._has_source_objects(base, head)
+    assert [args[0] for args in calls].count("diff-tree") == 1
+    assert ("cat-file", "--batch-check=%(objecttype)") in calls
 
 
 @pytest.mark.parametrize("new_base", [False, True], ids=["同一 base", "新 base"])
@@ -3805,6 +3886,56 @@ def launched(actions):
     return [a["pr"] for a in actions if a["action"] == "launch"]
 
 
+def _watch_host_git(monkeypatch):
+    real_git = review._git
+    calls = []
+
+    def bounded_plumbing(root, *args, **kwargs):
+        calls.append(args)
+        assert args[0] != "diff", "宿主巡检不能生成文本补丁"
+        assert kwargs.get("timeout") == 15.0, "宿主 Git 检查须限时"
+        return real_git(root, *args, **kwargs)
+
+    def full_patch_forbidden(*args, **kwargs):
+        pytest.fail("宿主巡检不能解析完整补丁或重验工蜂证据")
+
+    monkeypatch.setattr(review, "_git", bounded_plumbing)
+    monkeypatch.setattr(module, "_git", bounded_plumbing)
+    monkeypatch.setattr(review, "frozen_patch", full_patch_forbidden)
+    monkeypatch.setattr(review.ExternalReview, "_reverify_graded", full_patch_forbidden)
+    return calls
+
+
+def test_launch_order_skips_git_for_registered_head_or_no_history(lane, monkeypatch):
+    sweep, _, github = make(lane, run=False)
+    _more_pulls(lane, github, [1811])
+    published_pass(lane, github=github)
+    calls = _watch_host_git(monkeypatch)
+
+    assert [pr["number"] for pr in sweep.launch_order(github.open_pulls(), set())] == [1810, 1811]
+    assert calls == []
+
+
+def test_launch_order_falls_back_to_push_time_on_git_timeout(lane, env, monkeypatch):
+    lane.review_pr(1810)
+    _external_review._advance_main(lane, env)
+    sweep, _, github = make(lane, run=False)
+    other = copy.deepcopy(lane.gateway.pr)
+    other["number"], other["head"]["sha"] = 1811, "f" * 40
+    github.extra_pulls.append(other)
+    github.committed = {other["head"]["sha"]: _ago(1), lane.gateway.pr["head"]["sha"]: _ago(10)}
+    calls = []
+
+    def git_timeout(root, *args, timeout=None):
+        calls.append(args[0])
+        assert timeout == 15.0
+        raise subprocess.TimeoutExpired(args, timeout)
+
+    monkeypatch.setattr(review, "_git", git_timeout)
+    assert [pr["number"] for pr in sweep.launch_order(github.open_pulls(), set())] == [1811, 1810]
+    assert calls == ["merge-base"]
+
+
 @pytest.mark.skipif(not hasattr(_external_review, "_advance_main"), reason="需要 #1913 的补丁沿用与 _advance_main")
 @pytest.mark.parametrize("entry", ["tick", "launch_order"])
 @pytest.mark.parametrize("supervisor_live", [False, True])
@@ -3834,6 +3965,7 @@ def test_reuse_eligible_pr_launches_before_fresh_full_review(lane, env, monkeypa
 
     monkeypatch.setattr(sweep, "rows", read_rows)
     monkeypatch.setattr(review, "_ps_rows", unbounded_ps)
+    calls = _watch_host_git(monkeypatch)
     order = [1809, 1810] if supervisor_live else [1810, 1809]
     if entry == "tick":
         actions = sweep.tick()
@@ -3842,6 +3974,7 @@ def test_reuse_eligible_pr_launches_before_fresh_full_review(lane, env, monkeypa
     else:
         assert [pr["number"] for pr in sweep.launch_order(github.open_pulls(), set())] == order
     assert len(reads) == 1
+    assert any(args[0] == "diff-tree" for args in calls)
 
 
 def test_launch_order_propagates_process_table_timeout(lane, monkeypatch):

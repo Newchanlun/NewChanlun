@@ -3775,12 +3775,19 @@ def test_missing_patch_blob_keeps_unpublished_verdict(lane, monkeypatch, stage):
     blob = _loose_patch_blob(lane.source, target.head_sha)
     backup = blob.read_bytes()
     reverify = lane._reverify_graded
+    frozen_patch = review.frozen_patch
+    parsed = []
+
+    def track_full_patch(source, registered):
+        parsed.append(registered)
+        return frozen_patch(source, registered)
 
     def lose_after_freeze(*args):
         blob.unlink()
         return reverify(*args)
 
     with monkeypatch.context() as scoped:
+        scoped.setattr(review, "frozen_patch", track_full_patch)
         if stage == "冻结":
             blob.unlink()
             assert git(lane.source, "merge-base", target.base_sha, target.head_sha) == target.merge_base_sha
@@ -3789,6 +3796,7 @@ def test_missing_patch_blob_keeps_unpublished_verdict(lane, monkeypatch, stage):
             scoped.setattr(lane, "_reverify_graded", lose_after_freeze)
         with pytest.raises(IdentityError, match="^needs_source_sync$"):
             lane.review_pr(1810)
+    assert parsed == ([] if stage == "冻结" else [target])
     assert not blob.exists() and path.read_bytes() == original
     assert not list(folder.glob("outcome.*.json")) and lane.gateway.sent == ["pending"]
     blob.write_bytes(backup)
