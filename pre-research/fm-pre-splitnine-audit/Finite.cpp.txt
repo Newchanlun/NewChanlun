@@ -1,0 +1,150 @@
+// Independent finite evaluator over raw endpoints; no author enumeration code is included.
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+#include <thread>
+#include <atomic>
+using std::array; using std::min; using std::max;
+struct I {int lo,hi;};
+I cap(I a,I b){return {max(a.lo,b.lo),min(a.hi,b.hi)};}
+I cup(I a,I b){return {min(a.lo,b.lo),max(a.hi,b.hi)};}
+bool hit(I a,I b){return a.lo<=b.hi && b.lo<=a.hi;}
+bool ok(I a){return a.lo<=a.hi;}
+struct Edge{I v; bool up;}; using E=array<Edge,15>; using Row=std::vector<int>;
+struct StageData{
+  E x{}; int n; array<int,16> stop{},first{}; array<I,16> core{};
+  StageData(E val,int len):x(val),n(len){
+    first[n]=n;
+    for(int i=n-1;i>=0;--i){
+      first[i]=first[i+1];
+      if(i+3>n)continue;
+      core[i]=cap(cap(x[i].v,x[i+1].v),x[i+2].v);
+      if(!ok(core[i]))continue;
+      int j=i+3;while(j<n && hit(x[j].v,core[i]))++j;
+      stop[i]=j;first[i]=i;
+    }
+  }
+  bool win(int s,int e)const{return e>=s+3 && e<=stop[s];}
+  I hull(int a,int b,bool zOnly=false)const{
+    I h=x[a].v;for(int t=a+1;t<b;t++) if(!zOnly || x[t].up==x[a].up)h=cup(h,x[t].v);
+    return h;
+  }
+  bool common(int s,int a,int b,int e)const{return ok(cap(cap(hull(s,a),hull(a,b)),hull(b,e)));}
+  bool seedIn(int a,int b)const{return first[a]+3<=b;}
+  int depart(int s,int e,int j,bool up)const{
+    auto C=core[s];
+    for(int k=e-1;k<=e;k++){
+      if(k+1>=j)continue;
+      auto leave=x[k].v,back=x[k+1].v;
+      bool gap=up?leave.lo>C.hi:leave.hi<C.lo;
+      bool cross=up?leave.hi>C.hi:leave.lo<C.lo;
+      bool backOut=up?back.lo>C.hi:back.hi<C.lo;
+      if((k+1==e || gap) && cross && x[k+1].up!=up && backOut)
+        return k>=s+3?k:-1;
+    }
+    return -1;
+  }
+  bool path2(int i,int s,int j)const{
+    for(int e=s+3;e<=min(min(j,stop[s]),s+9);++e){
+      int k=depart(s,e,j,true);if(k<0) k=depart(s,e,j,false);
+      if(k<0)continue;
+      int m=first[k+1];if(!win(m,j) || j-m>9)continue;
+      if(hit(core[s],core[m]) || !hit(hull(s,e,true),hull(m,j,true))) continue;
+      bool bound=true;for(int h=i;h+9<j;++h)if(stop[h]>h+9){bound=false;break;}
+      if(bound)return true;
+    }
+    return false;
+  }
+};
+// At a fresh start return the ordered block ends. No row is computed by deriving it from the other rule.
+enum Mode {Carry, Split, Regroup, NoGroupSeed};
+Row pieces(const StageData &a,int i,Mode m){
+  int s=a.first[i];if(s==a.n)return {};
+  int cap9=s+9;
+  if(m==Regroup || m==NoGroupSeed){
+    for(int e=cap9;e<=a.stop[s];e+=2)
+      for(int p=s+3;p+6<=e;p+=2)
+        for(int q=p+3;q+3<=e;q+=2)
+          if((m==NoGroupSeed || (a.seedIn(s,p)&&a.seedIn(p,q)&&a.seedIn(q,e))) && a.common(s,p,q,e))
+            return {p,q,e};
+  }
+  if(m==Split && a.win(s,cap9) && a.common(s,s+3,s+6,cap9))return {s+3,s+6,cap9};
+  // Test every candidate; ordinary is a fallback, not an override of any upgrade.
+  int ordinary=-1;
+  for(int j=s+3;j<=a.n;++j){
+    if((m==Carry || m==Split) && j>=cap9 && a.win(s,cap9)){
+      if(j==cap9){
+        if(m==Carry && a.common(s,s+3,s+6,cap9))return {j};
+        ordinary=j;
+      }
+    } else if(a.path2(i,s,j))return {j};
+    else if((m==Regroup || m==NoGroupSeed || j<cap9) && j==a.stop[s] && j<a.n)ordinary=j;
+  }
+  return ordinary<0?Row{}:Row{ordinary};
+}
+struct Walk{Row row;bool badThird=false,badOther=false;};
+Walk walk(const StageData&a, Mode m){
+  Walk w{{0}};int i=0;
+  while(i+3<=a.n){
+    auto ends=pieces(a,i,m);if(ends.empty())break;
+    for(size_t k=0;k<ends.size();++k){
+      int j=ends[k];
+      if(!a.seedIn(i,j)){if(k==2)w.badThird=true;else w.badOther=true;}
+      w.row.push_back(j);i=j;
+    }
+  }
+  if(w.row.size()==1)w.row.clear();return w;
+}
+struct Tower{Row l0,l1;int dep;bool seed,bad,other;};
+Tower calc(const StageData&a,Mode m){
+  auto w=walk(a,m);E upper{};int len=max(0,int(w.row.size())-1);
+  for(int t=0;t<len;++t){int i=w.row[t],j=w.row[t+1];upper[t]={a.hull(i,j),a.x[i].up};}
+  StageData b(upper,len);auto top=walk(b,m);
+  Row raw;for(auto idx:top.row)raw.push_back(w.row.at(idx));
+  if(raw.size()>=4)std::abort(); // With <=13 base segments L2 cannot contain 3 items.
+  return {w.row,raw,int(!w.row.empty())+int(!raw.empty()),b.seedIn(0,len),w.badThird,w.badOther};
+}
+Row collapse(const StageData&a,const Row&r){
+  Row z;for(size_t k=0;k<r.size();){
+    int i=r[k];z.push_back(i);int s=a.first[i];
+    if(k+3<r.size() && s+9<=a.n && a.win(s,s+9) && a.common(s,s+3,s+6,s+9)
+       && r[k+1]==s+3 && r[k+2]==s+6 && r[k+3]==s+9)k+=3;else ++k;
+  }return z;
+}
+enum Col{N,C0,C1,C2,S0,S1,S2,CSeed,SSeed,SOnly,COnly,Bad,ExtraBad,OtherBad,L0diff,L1C,L1S,L1diff,L1onlyS,RegDiff,Xor,NoGateDiff,Cols};
+using Count=array<long long,Cols>;using Bins=array<Count,14>;
+void visit(E &x,int n,Count &z){
+  StageData a(x,n);auto c=calc(a,Carry),s=calc(a,Split),r=calc(a,Regroup),u=calc(a,NoGroupSeed);
+  bool delta=r.l0!=s.l0 || r.l1!=s.l1;
+  z[N]++;z[C0+c.dep]++;z[S0+s.dep]++;z[CSeed]+=c.seed;z[SSeed]+=s.seed;
+  z[SOnly]+=s.seed&&!c.seed;z[COnly]+=c.seed&&!s.seed;z[Bad]+=s.bad;z[ExtraBad]+=s.bad&&s.seed&&!c.seed;
+  z[OtherBad]+=s.other;z[L0diff]+=collapse(a,s.l0)!=c.l0;
+  z[L1C]+=!c.l1.empty();z[L1S]+=!s.l1.empty();z[L1diff]+=s.l1!=c.l1;
+  z[L1onlyS]+=c.l1.empty()&&!s.l1.empty();
+  z[RegDiff]+=delta;z[Xor]+=(delta!=s.bad);z[NoGateDiff]+=(s.l0!=u.l0 || s.l1!=u.l1);
+}
+void descend(E&x,int n,int cur,bool up,int vmax,int limit,Bins&z){
+  if(n>=9)visit(x,n,z[n]);if(n==limit)return;
+  for(int q=0;q<=vmax;q++)if(up?q<cur:q>cur){
+    x[n]={{min(cur,q),max(cur,q)},q>cur};descend(x,n+1,q,q>cur,vmax,limit,z);
+  }
+}
+#ifndef FINITE_AS_LIBRARY
+int main(int argc,char**argv){
+  int v=std::atoi(argv[1]),limit=std::atoi(argv[2]),workers=std::atoi(argv[3]);
+  std::vector<std::pair<int,int>> edges;
+  for(int a=0;a<=v;a++)for(int b=0;b<=v;b++)if(a!=b)edges.push_back({a,b});
+  std::atomic<size_t> next{0};std::vector<Bins> all(edges.size());std::vector<std::thread> ts;
+  for(int t=0;t<workers;t++)ts.emplace_back([&]{
+    for(size_t id=next++;id<edges.size();id=next++){
+      auto [a,b]=edges[id];E x{};x[0]={{min(a,b),max(a,b)},a<b};
+      descend(x,1,b,a<b,v,limit,all[id]);
+    }
+  });for(auto&t:ts)t.join();
+  puts("v n N C0 C1 C2 S0 S1 S2 Cseed Sseed Sonly Conly badThird extraBad otherBad collapseDiff C_L1row S_L1row L1diff L1onlyS regDiff XOR noGateDiff");
+  for(int n=9;n<=limit;n++){printf("%d %d",v,n);
+    for(int col=0;col<Cols;col++){long long sum=0;for(auto& b:all)sum+=b[n][col];printf(" %lld",sum);}puts("");}
+}
+#endif

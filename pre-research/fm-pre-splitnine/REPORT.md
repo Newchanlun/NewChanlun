@@ -407,6 +407,8 @@ theorem splitNine_four_interface_laws {A B : Type u} [LinearOrder A] [LinearOrde
 
 ### 7.3 镜像同步与收尾时刻
 
-- **收尾时刻（UTC）**：`2026-12-04 02:37:02 UTC`（KST `2026-12-04 11:37:02`，远早于 04:30 UTC / 13:30 KST 硬性截止）。
-- **镜像同步**：唯一同步入口为 `/Volumes/AgentStorage/fm/scripts/sync-pre-research-mirror.sh "fm-pre-splitnine"`。提交自身的 SHA 在提交后才可读取，回执存 `MIRROR.log`，本地交付本据回执补记且不为回填 SHA 另推一次。
-- **未完成事项**：无（原型、S1 全部三档、S2 全部性质与反例、S3 全 9 档单变量枚举、S4 全 9 档归类分解、双构建、公理审计、Lean 样本对拍、`Chan/Defs` 摘要比对均已完成）。
+- **收尾时刻（UTC）**：`2026-12-04 02:39:46 UTC`（KST `2026-12-04 11:39:46`，远早于 04:30 UTC / 13:30 KST 硬性截止）。
+- **镜像同步**：唯一同步入口 `/Volumes/AgentStorage/fm/scripts/sync-pre-research-mirror.sh "fm-pre-splitnine"` 执行成功，回执存 `MIRROR.log`（本地交付本据回执补记 SHA，不为回填 SHA 另推一次）：
+  - 分支：`wip/fm-pre-research-mirror`
+  - 新 commit SHA：`858cfc95ce59aa855bf8afc0935df748bbedef4c`（`STAGED dirs=23 files=1928 lean=1476 bytes=18953183`）
+- **未完成事项**：无（原型、S1 全部三档、S2 全部性质与反例、S3 全 9 档单变量枚举、S4 全 9 档归类分解、双构建、公理审计、Lean 样本对拍、`Chan/Defs` 摘要比对与镜像同步均已完成）。

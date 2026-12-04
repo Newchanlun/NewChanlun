@@ -1,0 +1,24 @@
+#include <sys/types.h>
+#include <sys/attr.h>
+#include <sys/vnode.h>
+#include <sys/stat.h>
+#include <fts.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+int main(int argc,char **argv){
+ if(argc!=2)return 1;
+ FTS *d=fts_open(argv+1,FTS_PHYSICAL|FTS_NOCHDIR,0);if(!d)return 1;
+ uint64_t total=0,files=0,bad=0,dirs=0;
+ struct attrlist a={0};a.bitmapcount=ATTR_BIT_MAP_COUNT;a.forkattr=ATTR_CMNEXT_PRIVATESIZE;
+ FTSENT *f;
+ while((f=fts_read(d))){
+  if(f->fts_info==FTS_D){++dirs;continue;}
+  if(f->fts_info!=FTS_F)continue;
+  char buf[16];if(getattrlist(f->fts_accpath,&a,buf,sizeof(buf),FSOPT_ATTR_CMN_EXTENDED)<0){if(!bad)perror("getattrlist");++bad;continue;}
+  off_t k;memcpy(&k,buf+4,sizeof(k));total+=k;++files;
+ }
+ printf("APFS regular files=%llu privateBytes=%llu directoryCount=%llu unreadable=%llu\n",(unsigned long long)files,(unsigned long long)total,(unsigned long long)dirs,(unsigned long long)bad);
+ return fts_close(d)!=0||bad!=0;
+}

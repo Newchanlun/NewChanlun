@@ -1,0 +1,36 @@
+'ChanExplore.SplitNine.carryClass_of_window9' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.evalSplitNineState_cons' depends on axioms: [propext]
+'ChanExplore.SplitNine.stepSplitNineState_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.walkSplitNineState_valid_append' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.evalSplitNineState_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.evalSplitNineState_of_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.splitNineClass_eq_carryClass_of_fresh_not_upgrade' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanExplore.SplitNine.s1a_splitNine_eq_carry_of_fresh_not_upgrade' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanExplore.SplitNine.s1a_splitNine_eq_carry_nil_past' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.s1b_splitNine_at_nine_upgrade' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.splitNine_walk_of_carry_walk' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.s1c_local_row_collapse_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.s1c_topZero_tower_l0_collapse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.splitNine_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.splitNine_minThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.splitNine_topZeroUnique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.splitNine_contracts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.splitNine_seeded_false_witness' depends on axioms: [propext, Quot.sound]
+'ChanExplore.SplitNine.splitNine_not_interfaceLaws' depends on axioms: [propext, Quot.sound]
+'ChanExplore.SplitNine.splitNine_zigzag_first_two_blocks_seeded' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanExplore.SplitNine.splitNine_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.splitNine_confirm_simultaneous_at_nine' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanExplore.SplitNine.splitNine_representative_eval_check' depends on axioms: [propext, Quot.sound]
+'ChanExplore.SplitNine.splitNine_orderInvariant' depends on axioms: [propext, Quot.sound]
+'ChanExplore.SplitNine.splitNine_mirrorInvariant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.splitNine_four_interface_laws' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.splitNine_depth2_witness_13' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SplitNine.splitNine_nonZigzag_mid_unseeded_witness' depends on axioms: [propext, Quot.sound]

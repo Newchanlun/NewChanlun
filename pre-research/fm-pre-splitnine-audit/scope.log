@@ -1,0 +1,10 @@
+twoSeeds L0=[[0, 3, 6, 9, 12]] L1SeedPositions=[0, 1] topNonZero=false
+afterSplit i=9,j=12 fresh=true upgrade=false carry=((some 0), false) split=((some 0), false)
+open carry=[[0, 9]] split=[[0, 3, 6, 9]] regroup=[]
+lateCut carry=[[0, 9]] split=[[0, 3, 6, 9]] regroup=[[0, 10]]
+long carry=[[0, 9]] split=[[0, 3, 6, 9]] regroup=[[0, 3, 6, 11]]
+nonGlued carry=[[0, 9]] split=[[0, 9]] regroup=[]
+lead carry=[[0, 10]] split=[[0, 4, 7, 10]] regroup=[[0, 4, 7, 10]]
+prefix=8 confirmed=[false, false, false]
+prefix=9 confirmed=[true, true, true]
+prefix=10 confirmed=[true, true, true]

@@ -1,0 +1,19 @@
+("seven", ([], [], true), ("invalid", false, (some 0, false), none, false), "fresh", false, (some 0, false), some 0,
+  false)
+("ordinaryCap", some 1, false, ("fresh", false, (some 0, true), some 0, true),
+  ("invalid", false, (some 0, true), none, false), true)
+("freshCanHaveIllegalPast", "fresh", none)
+("reachable",
+  [("fresh", true, (none, false), some 2, true), ("mid(6,9)", false, (none, false), some 2, true),
+    ("last(9)", false, (none, false), some 2, true), ("fresh", false, (none, false), none, false)])
+("overlapping", ("mid(6,9)", true, (none, false), some 2, true), ("mid(6,9)", true, (some 2, true), none, false),
+  "last(9)", "fresh")
+("seedWitness", ([[0, 3, 6, 9]], [[(0, 2), (0, 3), (0, 3)]], false), ("last(9)", false, (none, false), some 2, true),
+  [true, false, true, true, true, false], [true, true, true, true, true, true], [0, 1, 2, 3, 4, 5])
+("nonGlued",
+  [(true, 767, 0, [[0, 10]], [[0, 10]], true, true), (true, 790, 0, [[0, 3, 6]], [[0, 3, 6]], true, true),
+    (true, 216, 0, [[0, 9]], [[0, 3, 6, 9]], true, true)])
+("nonGluedMid", false, "mid(6,9)", false, (none, false), some 2, true)
+("outsideGrid4", ([[0, 9, 12]], [[(0, 5), (2, 5)]], false), [[0, 3, 6, 9, 12], [0, 9]],
+  [[(0, 1), (0, 1), (0, 5), (2, 5)], [(0, 5)]], false)
+("inZigzagNotInGridWalk", [[0, 3, 6, 9]], [[(0, 0), (0, 0), (0, 0)]], false)

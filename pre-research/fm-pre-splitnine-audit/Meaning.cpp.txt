@@ -1,0 +1,27 @@
+#define FINITE_AS_LIBRARY
+#include "Finite.cpp.txt"
+struct Found { bool two=false,notLast=false; } found;
+void scan(E &x,std::vector<int> &p,bool up,int v,int maxN){
+  if(found.two&&found.notLast)return;
+  int n=(int)p.size()-1;
+  if(n>=9){
+    StageData a(x,n);auto w=walk(a,Split);
+    int m=(int)w.row.size()-1;
+    if(m>=3){
+      E y{};for(int j=0;j<m;j++){int l=w.row[j];y[j]={a.hull(l,w.row[j+1]),a.x[l].up};}
+      StageData b(y,m);int k=0;for(int i=0;i+3<=m;++i)if(b.win(i,i+3))k++;
+      bool misplaced=w.badThird&&a.seedIn(w.row[m-1],w.row[m]);
+      if((k>1&&!found.two)||(misplaced&&!found.notLast)){
+        printf("v=%d n=%d positions=%d unseededThird=%d finalSeeded=%d ps=",v,n,k,w.badThird,a.seedIn(w.row[m-1],w.row[m]));
+        for(int i:p)printf("%d,",i);printf(" row=");for(int i:w.row)printf("%d,",i);puts("");
+        found.two|=k>1;found.notLast|=misplaced;
+      }
+    }
+  }
+  if(n>=maxN)return;
+  for(int t=0;t<=v;t++)if(n==0?t!=p.back():(up?t<p.back():t>p.back())){
+    int prev=p.back();x[n]={{min(prev,t),max(prev,t)},prev<t};p.push_back(t);
+    scan(x,p,prev<t,v,maxN);p.pop_back();
+  }
+}
+int main(){for(int v:{4,5})for(int a=0;a<=v;a++){E x{};std::vector<int> p{a};scan(x,p,false,v,v==4?13:12);}}

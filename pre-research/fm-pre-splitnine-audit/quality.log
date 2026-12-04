@@ -1,0 +1,4 @@
+axioms: 28/28 allowed; {'Classical.choice,Quot.sound,propext': 22, 'propext': 1, 'Quot.sound,propext': 5}
+authors sample records: 120; distinct input prices: 48
+build default: 3652 jobs, warning diagnostics=0
+build wfail: 3652 jobs, warning diagnostics=0
