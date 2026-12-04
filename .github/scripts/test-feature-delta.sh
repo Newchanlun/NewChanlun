@@ -42,12 +42,15 @@ list_tests() {
 #   「新增集合为空即失败」仍按完整集合判定。不设或 0/1 时执行全部。
 run_delta() {
   local target="$1"; shift
-  local sel part=() i n k
+  local sel part=() part_count=0 i n k
   if [[ "$target" == lib ]]; then sel=(--lib); else sel=(--bin s_structure_session); fi
   IFS=/ read -r i n <<<"${CI_TEST_PART:-0/1}"
-  for (( k = i; k < $#; k += n )); do part+=("${@:k+1:1}"); done
-  echo "feature_delta target=$target part=$i/$n run=${#part[@]} of $#"
-  (( ${#part[@]} == 0 )) && return 0
+  for (( k = i; k < $#; k += n )); do
+    part+=("${@:k+1:1}")
+    part_count=$((part_count + 1))
+  done
+  echo "feature_delta target=$target part=$i/$n run=$part_count of $#"
+  (( part_count == 0 )) && return 0
   local cmd=(env)
   if [[ "$target" == bin ]]; then
     cmd+=(CARGO_PROFILE_DEV_OPT_LEVEL=1)
