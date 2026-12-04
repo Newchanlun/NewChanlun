@@ -781,7 +781,7 @@ def _drain_stream_bounded(stream, chunks, kept_bytes, scan_state=None, max_keep=
     return kept_bytes
 
 
-def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_out=None, stderr_scan_state=None, stderr_io_errors_out=None, stderr_proto=None, stdout_chunks_out=None, stdout_kept_init=0, stdout_max_keep=4 * 1024 * 1024, stdout_truncated_out=None, stdout_io_errors_out=None):
+def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_out=None, stderr_kept_init=0, stderr_max_keep=65536, stderr_scan_state=None, stderr_io_errors_out=None, stderr_proto=None, stdout_chunks_out=None, stdout_kept_init=0, stdout_max_keep=4 * 1024 * 1024, stdout_truncated_out=None, stdout_io_errors_out=None):
     """在屏蔽取消信号的不可打断临界区内，先以 waitid(WNOWAIT) 核验子进程归属再发 SIGTERM 等待其完成清理，超时后强杀并由外层 subreaper 兜底清扫跨进程组后代；遇 ECHILD 或 waitid 失败绝不向未核验 PGID 发信号。"""
     old_mask = None
     if _CANCEL_SIGS and hasattr(signal, "pthread_sigmask"):
@@ -789,7 +789,7 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_o
             old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, _CANCEL_SIGS)
         except (AttributeError, OSError):
             old_mask = None
-    err_kept = 0
+    err_kept = stderr_kept_init
     out_kept = stdout_kept_init
     try:
         has_waitid = hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT")
@@ -832,7 +832,7 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_o
                 grace_end = time.monotonic() + grace_sec
                 while time.monotonic() < grace_end:
                     if stderr_chunks_out is not None:
-                        err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept, scan_state=stderr_scan_state, io_errors_out=stderr_io_errors_out, proto_scanner=stderr_proto, stream_tag="stderr")
+                        err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept, scan_state=stderr_scan_state, max_keep=stderr_max_keep, io_errors_out=stderr_io_errors_out, proto_scanner=stderr_proto, stream_tag="stderr")
                     if stdout_chunks_out is not None:
                         out_kept = _drain_stream_bounded(p.stdout, stdout_chunks_out, out_kept, max_keep=stdout_max_keep, io_errors_out=stdout_io_errors_out, truncated_out=stdout_truncated_out, stream_tag="stdout")
                     try:
@@ -872,7 +872,7 @@ def _terminate_owned_group(p, grace_sec=6.0, sent_sigs_out=None, stderr_chunks_o
         reaped = (p.returncode is not None) or (not owned and not verify_failed)
         drained = _drain_outer_descendants()
         if stderr_chunks_out is not None:
-            err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept, scan_state=stderr_scan_state, until_eof=(reaped and drained), io_errors_out=stderr_io_errors_out, proto_scanner=stderr_proto, stream_tag="stderr")
+            err_kept = _drain_stream_bounded(p.stderr, stderr_chunks_out, err_kept, scan_state=stderr_scan_state, max_keep=stderr_max_keep, until_eof=(reaped and drained), io_errors_out=stderr_io_errors_out, proto_scanner=stderr_proto, stream_tag="stderr")
         if stdout_chunks_out is not None:
             out_kept = _drain_stream_bounded(p.stdout, stdout_chunks_out, out_kept, max_keep=stdout_max_keep, until_eof=(reaped and drained), io_errors_out=stdout_io_errors_out, truncated_out=stdout_truncated_out, stream_tag="stdout")
         for stream in (p.stdout, p.stderr):
@@ -1049,18 +1049,21 @@ def _is_valid_stdout_protocol(out_b, *, allow_green=False, allow_red=True, requi
 
 
 class _BoundedTimeout(Exception):
-    """限量流式采集超时：即使 stdout/stderr 已先关闭再在 wait() 超时，仍完整保留已读输出、流式故障扫描状态、全量 stderr 协议扫描器、stdout 上限进度与采集 I/O 故障标记。"""
+    """限量流式采集超时：即使 stdout/stderr 已先关闭再在 wait() 超时，仍完整保留已读输出、流式故障扫描状态、全量 stderr 协议扫描器、stdout/stderr 上限进度与采集 I/O 故障标记。"""
 
-    def __init__(self, out_b, err_b, err_scan, out_truncated=False, io_fault=False, err_proto=None, out_kept=0, max_out=4 * 1024 * 1024):
+    def __init__(self, out_b, err_b, err_scan, out_truncated=False, io_fault=False, err_proto=None, out_kept=0, max_out=4 * 1024 * 1024, err_kept=0, max_err=65536, io_errors=None):
         super().__init__("bounded communicate timeout")
         self.out_b = out_b
         self.err_b = err_b
         self.err_scan = err_scan
         self.out_truncated = out_truncated
-        self.io_fault = io_fault
+        self.io_errors = list(io_errors) if io_errors is not None else []
+        self.io_fault = bool(io_fault or self.io_errors)
         self.err_proto = err_proto
         self.out_kept = out_kept
         self.max_out = max_out
+        self.err_kept = err_kept
+        self.max_err = max_err
 
 
 def _communicate_bounded(p, timeout, *, max_out=4 * 1024 * 1024, max_err=65536):
@@ -1103,7 +1106,7 @@ def _communicate_bounded(p, timeout, *, max_out=4 * 1024 * 1024, max_err=65536):
         while sel.get_map():
             rem = deadline - time.monotonic()
             if rem <= 0:
-                raise _BoundedTimeout(b"".join(out_chunks), _build_err_b(), err_scan, out_truncated, bool(io_errors), err_proto, out_kept=out_kept, max_out=max_out)
+                raise _BoundedTimeout(b"".join(out_chunks), b"".join(err_chunks), err_scan, out_truncated, bool(io_errors), err_proto, out_kept=out_kept, max_out=max_out, err_kept=err_kept, max_err=max_err, io_errors=io_errors)
             try:
                 events = sel.select(min(rem, 0.05))
             except InterruptedError:
@@ -1160,7 +1163,7 @@ def _communicate_bounded(p, timeout, *, max_out=4 * 1024 * 1024, max_err=65536):
     try:
         p.wait(timeout=rem)
     except subprocess.TimeoutExpired:
-        raise _BoundedTimeout(b"".join(out_chunks), _build_err_b(), err_scan, out_truncated, bool(io_errors), err_proto, out_kept=out_kept, max_out=max_out)
+        raise _BoundedTimeout(b"".join(out_chunks), b"".join(err_chunks), err_scan, out_truncated, bool(io_errors), err_proto, out_kept=out_kept, max_out=max_out, err_kept=err_kept, max_err=max_err, io_errors=io_errors)
     err_proto.finish()
     return b"".join(out_chunks), _build_err_b(), err_proto.summary()
 
@@ -1209,6 +1212,7 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
         out_trunc_state = [exc.out_truncated]
         cleanup_ok = _terminate_owned_group(
             p, grace_sec=grace_sec, sent_sigs_out=sent_sigs, stderr_chunks_out=extra_err,
+            stderr_kept_init=exc.err_kept, stderr_max_keep=exc.max_err,
             stderr_scan_state=err_scan, stderr_io_errors_out=cleanup_io_errors, stderr_proto=err_proto_obj,
             stdout_chunks_out=extra_out, stdout_kept_init=exc.out_kept, stdout_max_keep=exc.max_out,
             stdout_truncated_out=out_trunc_state, stdout_io_errors_out=cleanup_out_io_errors,
@@ -1217,8 +1221,12 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
             out_b = out_b + b"".join(extra_out)
         if extra_err:
             err_b = err_b + b"".join(extra_err)
-        if out_trunc_state[0] and b"SELFTEST_FAULT: stdout exceeded bounded capture cap" not in err_b:
+        if err_scan[1] and not any(mk in err_b for mk in _OUTER_FAULT_MARKERS):
+            err_b = err_b + b"\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\n"
+        if out_trunc_state[0]:
             err_b = err_b + b"\nSELFTEST_FAULT: stdout exceeded bounded capture cap\n"
+        if exc.io_errors:
+            err_b = err_b + b"\nSELFTEST_FAULT: capture I/O error: " + "; ".join(exc.io_errors).encode("utf-8", "replace") + b"\n"
         if cleanup_io_errors:
             err_b = err_b + b"\nSELFTEST_FAULT: cleanup stderr I/O error: " + "; ".join(cleanup_io_errors).encode("utf-8", "replace") + b"\n"
         if cleanup_out_io_errors:
@@ -1248,7 +1256,7 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
             return _RunResult(125, out_b, detail, timed_out=False, err_proto=err_proto_summary,
                               capture_fault="process exited abnormally during timeout cleanup")
         out_proto_bad = not _is_valid_stdout_protocol(out_b, allow_green=False)
-        if err_scan[1] or out_trunc_state[0] or out_proto_bad or exc.io_fault or cleanup_io_errors or cleanup_out_io_errors or proto_bad or proto_fault_seen or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+        if err_scan[1] or out_trunc_state[0] or out_proto_bad or exc.io_fault or cleanup_io_errors or cleanup_out_io_errors or proto_bad or proto_fault_seen:
             # 超时前或清理宽限期内子进程已输出未捕获 Traceback、SELFTEST_FAULT、任何 PRECHECK FAULT、畸形/错位 stdout 或 stderr 协议记录、未达 EOF 排空或采集 I/O 故障，归为 FAULT，绝不记为普通 TIMEOUT。
             detail = b"process emitted fault diagnostic during timeout cleanup\n" + err_b
             if b"Traceback (most recent call last):" not in detail and b"SELFTEST_FAULT:" not in detail:
@@ -2928,16 +2936,19 @@ class _InnerErrBytes(bytes):
         obj.err_proto = err_proto
         return obj
 class _BoundedInnerTimeout(Exception):
-    def __init__(self, out_b, err_b, err_scan, out_truncated=False, io_fault=False, err_proto=None, out_kept=0, max_out=4 * 1024 * 1024):
+    def __init__(self, out_b, err_b, err_scan, out_truncated=False, io_fault=False, err_proto=None, out_kept=0, max_out=4 * 1024 * 1024, err_kept=0, max_err=65536, io_errors=None):
         super().__init__("bounded inner communicate timeout")
         self.out_b = out_b
         self.err_b = err_b
         self.err_scan = err_scan
         self.out_truncated = out_truncated
-        self.io_fault = io_fault
+        self.io_errors = list(io_errors) if io_errors is not None else []
+        self.io_fault = bool(io_fault or self.io_errors)
         self.err_proto = err_proto
         self.out_kept = out_kept
         self.max_out = max_out
+        self.err_kept = err_kept
+        self.max_err = max_err
 def _communicate_bounded_inner(proc, timeout, *, max_out=4 * 1024 * 1024, max_err=65536):
     out_chunks, err_chunks = [], []
     out_kept, err_kept = 0, 0
@@ -2976,7 +2987,7 @@ def _communicate_bounded_inner(proc, timeout, *, max_out=4 * 1024 * 1024, max_er
         while sel.get_map():
             rem = deadline - time.monotonic()
             if rem <= 0:
-                raise _BoundedInnerTimeout(b"".join(out_chunks), _build_err_b(), err_scan, out_truncated, bool(io_errors), err_proto=err_proto, out_kept=out_kept, max_out=max_out)
+                raise _BoundedInnerTimeout(b"".join(out_chunks), b"".join(err_chunks), err_scan, out_truncated, bool(io_errors), err_proto=err_proto, out_kept=out_kept, max_out=max_out, err_kept=err_kept, max_err=max_err, io_errors=io_errors)
             try:
                 events = sel.select(min(rem, 0.05))
             except InterruptedError:
@@ -3033,7 +3044,7 @@ def _communicate_bounded_inner(proc, timeout, *, max_out=4 * 1024 * 1024, max_er
     try:
         proc.wait(timeout=rem)
     except subprocess.TimeoutExpired:
-        raise _BoundedInnerTimeout(b"".join(out_chunks), _build_err_b(), err_scan, out_truncated, bool(io_errors), err_proto=err_proto, out_kept=out_kept, max_out=max_out)
+        raise _BoundedInnerTimeout(b"".join(out_chunks), b"".join(err_chunks), err_scan, out_truncated, bool(io_errors), err_proto=err_proto, out_kept=out_kept, max_out=max_out, err_kept=err_kept, max_err=max_err, io_errors=io_errors)
     err_proto.finish()
     return b"".join(out_chunks), _InnerErrBytes(_build_err_b(), err_proto=err_proto.summary())
 def _communicate_inner(proc, timeout, label, timeout_msg):
@@ -3076,7 +3087,7 @@ def _communicate_inner(proc, timeout, label, timeout_msg):
             reap_err = re_exc
         late_io_errors = []
         inner_out_trunc = [exc.out_truncated]
-        late_err = _read_nonblock_stream(proc.stderr, seed=err_b, scan_state=err_scan, io_errors_out=late_io_errors, proto_scanner=err_proto, stream_tag="stderr", require_eof=True)
+        late_err = _read_nonblock_stream(proc.stderr, max_keep=exc.max_err, kept_init=exc.err_kept, seed=err_b, scan_state=err_scan, io_errors_out=late_io_errors, proto_scanner=err_proto, stream_tag="stderr", require_eof=True)
         if late_err:
             err_b = err_b + late_err
         late_out = _read_nonblock_stream(proc.stdout, max_keep=exc.max_out, kept_init=exc.out_kept, scan_fault=False, io_errors_out=late_io_errors, truncated_out=inner_out_trunc, stream_tag="stdout", require_eof=True)
@@ -3098,8 +3109,8 @@ def _communicate_inner(proc, timeout, label, timeout_msg):
             raise _ProbeFault(f"{label} inner process reap failed after timeout kill err={reap_err!r} rc={proc.returncode} stderr={err_b[:256]!r}")
         if proc.returncode != -signal.SIGKILL:
             raise _ProbeFault(f"{label} inner process exited abnormally before/during timeout kill rc={proc.returncode} stderr={err_b[:256]!r}")
-        if err_scan[1] or inner_out_trunc[0] or out_proto_bad or exc.io_fault or late_io_errors or proto_fault or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
-            raise _ProbeFault(f"{label} inner process faulted before/during timeout proto={proto_summary!r} out_trunc={inner_out_trunc[0]} out_bad={out_proto_bad} io_err={late_io_errors!r} stderr={err_b[:256]!r}")
+        if err_scan[1] or inner_out_trunc[0] or out_proto_bad or exc.io_fault or late_io_errors or proto_fault:
+            raise _ProbeFault(f"{label} inner process faulted before/during timeout proto={proto_summary!r} out_trunc={inner_out_trunc[0]} out_bad={out_proto_bad} io_err={exc.io_errors + late_io_errors!r} stderr={err_b[:256]!r}")
         raise _ProbeTimeout(timeout_msg)
 def _read_nonblock_stream(stream, max_keep=65536, *, seed=b"", scan_fault=True, scan_state=None, io_errors_out=None, proto_scanner=None, kept_init=0, truncated_out=None, stream_tag="stderr", require_eof=False):
     if stream is None:
@@ -4122,6 +4133,7 @@ def _probe_fn_00e_probe_supervisor():
     # P00e: Verify probe supervisor cleans detached new-session descendants on timeout, handles >64KiB diagnostics without pipe deadlock, and turns unexpected inner SIGKILL into FAULT.
     with tempfile.TemporaryDirectory(prefix="probe-sup-") as td:
         sub_log = os.path.join(td, "sub.jsonl")
+        inline_fails = []
         det_pid_file = os.path.join(td, "detached.pid")
         def _hang_detached():
             subprocess.Popen(
@@ -4131,13 +4143,16 @@ def _probe_fn_00e_probe_supervisor():
             )
             time.sleep(30)
         _run_forked_probe("t_detached", _hang_detached, limit=0.8, log_path=sub_log)
-        assert os.path.exists(det_pid_file), "detached grandchild did not start before timeout"
-        g_pid = int(open(det_pid_file, "r", encoding="ascii").read().strip())
-        try:
-            os.kill(g_pid, 0)
-            raise AssertionError(f"detached grandchild pid={g_pid} survived probe timeout cleanup")
-        except ProcessLookupError:
-            pass
+        if not os.path.exists(det_pid_file):
+            inline_fails.append("detached grandchild did not start before timeout")
+        else:
+            with open(det_pid_file, "r", encoding="ascii") as _f_det:
+                g_pid = int(_f_det.read().strip())
+            try:
+                os.kill(g_pid, 0)
+                inline_fails.append(f"detached grandchild pid={g_pid} survived probe timeout cleanup")
+            except ProcessLookupError:
+                pass
         def _fail_big_diag():
             raise AssertionError("D" * 131072)
         _run_forked_probe("t_big_diag", _fail_big_diag, limit=2.0, log_path=sub_log)
@@ -4364,7 +4379,8 @@ def _probe_fn_00e_probe_supervisor():
                 os.write(w_sup, chunk)
         t_fl0 = time.monotonic()
         _run_forked_probe("t_pipe_flood", _flood_result_pipe, limit=0.4, log_path=sub_log)
-        assert time.monotonic() - t_fl0 < 2.5, "supervisor hung draining continuous result-pipe writer"
+        if time.monotonic() - t_fl0 >= 2.5:
+            inline_fails.append("supervisor hung draining continuous result-pipe writer")
         def _inner_pipe_timeout_fault():
             # Inner process spawns a descendant holding stderr open and then crashes: _communicate_inner must classify as _ProbeFault (FAULT), never _ProbeTimeout.
             crash_inner = (
@@ -4664,389 +4680,392 @@ def _probe_fn_00e_probe_supervisor():
             _run_forked_probe("t_forked_ext_sigkill_before_kill", _forked_sleep_ext, limit=0.1, log_path=sub_log)
         finally:
             globals()["_kill_and_reap_child"] = orig_kr_ext
-        assert "TMPDIR" in os.environ and os.path.realpath(tempfile.gettempdir()) == os.path.realpath(os.environ["TMPDIR"]), f"probe did not inherit TMPDIR: env={os.environ.get('TMPDIR')!r} tempdir={tempfile.gettempdir()!r}"
-        # rc=0 + PASS marker with stderr Traceback or SELFTEST_FAULT: (e.g., atexit crash) must classify as FAULT, never PASS.
         st_mod_tb = runpy.run_path(sys.argv[7])
-        tb_res = []
-        st_mod_tb["_record_assert_script_result"](tb_res, "t_pass_with_tb", (0, b"SELFTEST_PASS\\n", b"Error in atexit:\\nTraceback (most recent call last):\\nRuntimeError: boom\\n"))
-        st_mod_tb["_record_assert_script_result"](tb_res, "t_pass_with_sf", (0, b"SELFTEST_PASS\\n", b"SELFTEST_FAULT: late error\\n"))
-        assert len(tb_res) == 2 and all(r[3] == "FAULT" and r[1] is False for r in tb_res), f"_record_assert_script_result accepted PASS despite stderr fault: {tb_res!r}"
-        rp_tb, tk_tb = _make_inner_res(td, "tb")
         try:
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:PASS\\n")
+            assert "TMPDIR" in os.environ and os.path.realpath(tempfile.gettempdir()) == os.path.realpath(os.environ["TMPDIR"]), f"probe did not inherit TMPDIR: env={os.environ.get('TMPDIR')!r} tempdir={tempfile.gettempdir()!r}"
+            # rc=0 + PASS marker with stderr Traceback or SELFTEST_FAULT: (e.g., atexit crash) must classify as FAULT, never PASS.
+            tb_res = []
+            st_mod_tb["_record_assert_script_result"](tb_res, "t_pass_with_tb", (0, b"SELFTEST_PASS\\n", b"Error in atexit:\\nTraceback (most recent call last):\\nRuntimeError: boom\\n"))
+            st_mod_tb["_record_assert_script_result"](tb_res, "t_pass_with_sf", (0, b"SELFTEST_PASS\\n", b"SELFTEST_FAULT: late error\\n"))
+            assert len(tb_res) == 2 and all(r[3] == "FAULT" and r[1] is False for r in tb_res), f"_record_assert_script_result accepted PASS despite stderr fault: {tb_res!r}"
+            rp_tb, tk_tb = _make_inner_res(td, "tb")
             try:
-                _verify_assert_res(0, "t_verify_pass_with_tb", rp_tb, tk_tb, b"Traceback (most recent call last):\\nRuntimeError: boom\\n")
-                raise AssertionError("_verify_assert_res accepted PASS despite stderr Traceback")
-            except _ProbeFault:
-                pass
-            try:
-                _verify_assert_res(0, "t_verify_pass_with_pfault", rp_tb, tk_tb, b"PRECHECK FAULT GIT x unexpected\\n")
-                raise AssertionError("_verify_assert_res accepted PASS despite stderr PRECHECK FAULT")
-            except _ProbeFault:
-                pass
-            try:
-                _verify_assert_res(0, "t_verify_pass_with_out", rp_tb, tk_tb, b"", out_bytes=b"unexpected stdout\\n")
-                raise AssertionError("_verify_assert_res accepted PASS despite unexpected stdout")
-            except _ProbeFault:
-                pass
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:FAIL:some assert\\n")
-            try:
-                _verify_assert_res(10, "t_verify_fail_with_pfault", rp_tb, tk_tb, b"PRECHECK FAULT GIT x unexpected\\n")
-                raise AssertionError("_verify_assert_res accepted FAIL despite stderr PRECHECK FAULT")
-            except _ProbeFault:
-                pass
-            try:
-                _verify_assert_res(10, "t_verify_fail_with_out", rp_tb, tk_tb, b"", out_bytes=b"unexpected stdout\\n")
-                raise AssertionError("_verify_assert_res accepted FAIL despite unexpected stdout")
-            except _ProbeFault:
-                pass
-            with open(rp_tb, "wb") as _f_tb:
-                _f_tb.write(tk_tb.encode("ascii") + b":PASS:" + bytes([0xFF, 0xFE]) + b"\\n")
-            try:
-                _read_inner_res(rp_tb)
-                raise AssertionError("_read_inner_res silently replaced invalid UTF-8 instead of raising _ProbeFault")
-            except _ProbeFault:
-                pass
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:MAIN_RC:2\\n")
-            try:
-                _verify_runner_res(2, "t_verify_runner_rc2_with_tb", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x msg\\nTraceback (most recent call last):\\nRuntimeError: atexit\\n")
-                raise AssertionError("_verify_runner_res accepted MAIN_RC:2 despite stderr Traceback")
-            except _ProbeFault:
-                pass
-            try:
-                _verify_runner_res(2, "t_verify_runner_rc2_with_sf", rp_tb, tk_tb, expected_rc=2, err_bytes=b"SELFTEST_FAULT: late error\\n")
-                raise AssertionError("_verify_runner_res accepted MAIN_RC:2 despite stderr SELFTEST_FAULT")
-            except _ProbeFault:
-                pass
-            # require_armed=True must raise _ProbeFault (never AssertionError/KILLED) when main() returns MAIN_RC:2 BEFORE writing ARMED; with ARMED written, MAIN_RC:0 raises AssertionError.
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2\\n")
-            try:
-                _verify_runner_res(2, "t_verify_runner_unarmed_rc2", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=b"PRECHECK FAULT GIT x startup\\n")
-                raise AssertionError("_verify_runner_res accepted unarmed MAIN_RC:2 instead of raising _ProbeFault")
-            except _ProbeFault:
-                pass
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:0\\n")
-            _green_ok_tb = b"PRECHECK GREEN OK " + want + b" role=proof\\n"
-            try:
-                _verify_runner_res(0, "t_verify_runner_armed_rc0", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_armed=True, out_bytes=_green_ok_tb)
-                raise AssertionError("_verify_runner_res accepted armed MAIN_RC:0 when SIGTERM expected")
-            except AssertionError as _ae_ar:
-                assert "main() returned 0" in str(_ae_ar), f"unexpected AssertionError on armed MAIN_RC:0: {_ae_ar}"
-            # Captured empty stdout on rc=0 or rc=1 violates README protocol and must raise _ProbeFault (never AssertionError/KILLED);
-            # misplaced or truncated stdout on signal termination must also raise _ProbeFault.
-            try:
-                _verify_runner_res(0, "t_verify_runner_rc0_empty_out", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_armed=True, out_bytes=b"")
-                raise AssertionError("_verify_runner_res accepted rc=0 with captured empty stdout instead of raising _ProbeFault")
-            except _ProbeFault:
-                pass
-            try:
-                _verify_runner_res(-signal.SIGTERM, "t_verify_runner_sig_misplaced_out", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_enter=True, out_bytes=b"PRECHECK FAULT GIT x wrong\\n")
-                raise AssertionError("_verify_runner_res accepted misplaced PRECHECK FAULT on stdout for -SIGTERM")
-            except _ProbeFault:
-                pass
-            try:
-                _verify_runner_res(-signal.SIGTERM, "t_verify_runner_sig_trunc_out", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_enter=True, out_bytes=b"PRECHECK GREEN OK partial")
-                raise AssertionError("_verify_runner_res accepted truncated stdout for -SIGTERM")
-            except _ProbeFault:
-                pass
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:1\\n")
-            try:
-                _verify_runner_res(1, "t_verify_runner_rc1_empty_out", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_enter=True, out_bytes=b"")
-                raise AssertionError("_verify_runner_res accepted rc=1 with captured empty stdout instead of raising _ProbeFault")
-            except _ProbeFault:
-                pass
-            # Protocol validity for actual rc must be checked BEFORE expected_rc/expected_sig comparison:
-            # - actual rc=1 + PRECHECK FAULT on stderr (even when expected_rc=2) -> _ProbeFault (never AssertionError/KILLED);
-            # - actual rc=2 + MAIN_RC:2 + missing PRECHECK FAULT (writable stderr, allow_empty_fault=False) -> _ProbeFault (never AssertionError/KILLED);
-            # - actual rc=2 + misplaced PRECHECK FAULT on stdout -> _ProbeFault;
-            # - actual rc=2 + valid PRECHECK FAULT with wrong code -> AssertionError.
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:1\\n")
-            try:
-                _verify_runner_res(1, "t_verify_runner_rc1_with_fault", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x wrong\\n")
-                raise AssertionError("_verify_runner_res accepted rc=1 with stderr PRECHECK FAULT instead of raising _ProbeFault")
-            except _ProbeFault:
-                pass
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2\\n")
-            try:
-                _verify_runner_res(2, "t_verify_runner_rc2_missing_fault", rp_tb, tk_tb, expected_rc=2, err_bytes=b"")
-                raise AssertionError("_verify_runner_res accepted rc=2 with empty writable stderr instead of raising _ProbeFault")
-            except _ProbeFault:
-                pass
-            try:
-                _verify_runner_res(2, "t_verify_runner_sig_rc2_missing_fault", rp_tb, tk_tb, expected_sig=signal.SIGTERM, err_bytes=b"")
-                raise AssertionError("_verify_runner_res accepted rc=2 missing PRECHECK FAULT under expected_sig instead of raising _ProbeFault")
-            except _ProbeFault:
-                pass
-            try:
-                _verify_runner_res(2, "t_verify_runner_rc2_misplaced_out", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x ok\\n", out_bytes=b"PRECHECK FAULT GIT x wrong\\n")
-                raise AssertionError("_verify_runner_res accepted misplaced PRECHECK FAULT on stdout instead of raising _ProbeFault")
-            except _ProbeFault:
-                pass
-            try:
-                _verify_runner_res(2, "t_verify_runner_rc2_wrong_code", rp_tb, tk_tb, expected_rc=2, expected_fault_code="GIT", err_bytes=b"PRECHECK FAULT OUTPUT x wrong_code\\n", out_bytes=b"")
-                raise AssertionError("_verify_runner_res accepted wrong fault code OUTPUT when GIT expected")
-            except AssertionError as _ae_wc:
-                assert "expected PRECHECK FAULT GIT" in str(_ae_wc), f"unexpected AssertionError on wrong fault code: {_ae_wc}"
-            # require_direct_exit_rcs=(2,) must check protocol & marker consistency BEFORE raising AssertionError:
-            # - MAIN_RC:2 + valid protocol -> AssertionError;
-            # - MAIN_RC:2 + malformed stdout or MAIN_RC:0 with rc=2 -> _ProbeFault;
-            # - atexit signal exit with empty or RED-only stdout -> _ProbeFault.
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:2\\n")
-            try:
-                _verify_runner_res(2, "t_verify_direct_exit_rejects_main_rc", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
-                raise AssertionError("_verify_runner_res accepted MAIN_RC:2 when direct exit was required")
-            except AssertionError as _ae_de:
-                assert "instead of direct exit" in str(_ae_de), f"unexpected AssertionError on direct exit check: {_ae_de}"
-            try:
-                _verify_runner_res(2, "t_verify_direct_exit_bad_stdout_fault", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"GARBAGE\\n")
-                raise AssertionError("_verify_runner_res failed to raise _ProbeFault on MAIN_RC:2 with malformed stdout")
-            except _ProbeFault:
-                pass
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:0\\n")
-            try:
-                _verify_runner_res(2, "t_verify_direct_exit_mismatched_main_rc", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
-                raise AssertionError("_verify_runner_res failed to raise _ProbeFault on rc=2 with MAIN_RC:0")
-            except _ProbeFault:
-                pass
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:0\\n")
-            for _atexit_bad_out in (b"", b"PRECHECK RED PATH_SCOPE x bad\\n"):
-                try:
-                    _verify_runner_res(-signal.SIGTERM, "t_verify_atexit_missing_green", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=b"", out_bytes=_atexit_bad_out, allow_atexit_cancel_tb=True)
-                    raise AssertionError(f"_verify_runner_res accepted atexit signal exit with non-GREEN stdout: {_atexit_bad_out!r}")
-                except _ProbeFault:
-                    pass
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:0\\n{tk_tb}:MAIN_RC:2\\n")
-            try:
-                _verify_runner_res(2, "t_verify_dup_main_rc", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x ok\\n", out_bytes=b"")
-                raise AssertionError("_verify_runner_res accepted duplicate MAIN_RC records on normal exit")
-            except _ProbeFault:
-                pass
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:0\\n")
-            try:
-                _verify_runner_res(-signal.SIGTERM, "t_verify_sig_with_main_rc", rp_tb, tk_tb, expected_sig=signal.SIGTERM, err_bytes=b"", out_bytes=b"")
-                raise AssertionError("_verify_runner_res accepted MAIN_RC on signal exit")
-            except _ProbeFault:
-                pass
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:FAIL:bad\\n{tk_tb}:PASS\\n")
-            try:
-                _verify_assert_res(10, "t_verify_assert_contradictory", rp_tb, tk_tb, b"", out_bytes=b"")
-                raise AssertionError("_verify_assert_res accepted contradictory FAIL+PASS result file")
-            except _ProbeFault:
-                pass
-            for _dup_fail_raw in (f"{tk_tb}:FAIL:a\\n{tk_tb}:FAIL:b\\n", f"{tk_tb}:FAIL:a\\nEXTRA\\n", f"{tk_tb}:FAIL:a{tk_tb}:FAIL:b\\n"):
                 with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                    _f_tb.write(_dup_fail_raw)
+                    _f_tb.write(f"{tk_tb}:PASS\\n")
                 try:
-                    _verify_assert_res(10, "t_verify_assert_dup_fail", rp_tb, tk_tb, b"", out_bytes=b"")
-                    raise AssertionError(f"_verify_assert_res accepted duplicate/trailing FAIL result file: {_dup_fail_raw!r}")
+                    _verify_assert_res(0, "t_verify_pass_with_tb", rp_tb, tk_tb, b"Traceback (most recent call last):\\nRuntimeError: boom\\n")
+                    raise AssertionError("_verify_assert_res accepted PASS despite stderr Traceback")
                 except _ProbeFault:
                     pass
-            # Self-test harness must refuse Linux PID 1 in main(), _arm_subreaper(), and _drain_outer_descendants().
-            st_g_tb = st_mod_tb["main"].__globals__
-            orig_st_getpid = st_g_tb["os"].getpid
-            orig_st_armed = st_g_tb["_SUBREAPER_ARMED"]
-            orig_st_out = st_g_tb["out"]
-            _pid1_msgs = []
-            st_g_tb["os"].getpid = lambda: 1
-            st_g_tb["_SUBREAPER_ARMED"] = False
-            st_g_tb["out"] = _pid1_msgs.append
-            try:
-                assert st_mod_tb["_arm_subreaper"]() is False, "_arm_subreaper accepted Linux PID 1"
-                assert st_mod_tb["_drain_outer_descendants"]() is False, "_drain_outer_descendants ran under Linux PID 1"
-                assert st_mod_tb["main"](["selftest.py"]) == 2 and any("PID 1" in _m for _m in _pid1_msgs), f"selftest.main did not reject Linux PID 1 cleanly: {_pid1_msgs!r}"
-            finally:
-                st_g_tb["os"].getpid = orig_st_getpid
-                st_g_tb["_SUBREAPER_ARMED"] = orig_st_armed
-                st_g_tb["out"] = orig_st_out
-            # Self-test harness must verify TMPDIR is executable (not noexec) before building git wrapper fixtures.
-            _noexec_td = os.path.join(td, "noexec-probe-dir")
-            os.makedirs(_noexec_td, exist_ok=True)
-            assert st_mod_tb["_check_tmp_exec"](_noexec_td) is True and not os.listdir(_noexec_td), "_check_tmp_exec failed on executable tmpdir or left probe file"
-            orig_st_subrun = st_g_tb["subprocess"].run
-            orig_st_mkdtemp = st_g_tb["tempfile"].mkdtemp
-            _noexec_msgs = []
-            _noexec_created = []
-            def _deny_exec_run(*a, **kw):
-                import errno as _errno_ne
-                raise PermissionError(_errno_ne.EACCES, "Permission denied")
-            def _track_mkdtemp(*a, **kw):
-                d_ne = orig_st_mkdtemp(dir=_noexec_td)
-                _noexec_created.append(d_ne)
-                return d_ne
-            st_g_tb["subprocess"].run = _deny_exec_run
-            st_g_tb["tempfile"].mkdtemp = _track_mkdtemp
-            st_g_tb["out"] = _noexec_msgs.append
-            try:
-                assert st_mod_tb["_check_tmp_exec"](_noexec_td) is False and not os.listdir(_noexec_td), "_check_tmp_exec did not reject EACCES or left probe file"
-                assert st_mod_tb["main"](["selftest.py"]) == 2 and any("noexec" in _m for _m in _noexec_msgs), f"selftest.main did not fail cleanly on noexec TMPDIR: {_noexec_msgs!r}"
-                assert _noexec_created and not os.path.exists(_noexec_created[0]), f"selftest.main leaked tmpdir on noexec rejection: {_noexec_created!r}"
                 try:
-                    st_mod_tb["build"](os.path.join(_noexec_td, "b-noexec"))
-                    raise AssertionError("selftest.build did not reject noexec tmpdir")
-                except RuntimeError as _re_ne:
-                    assert "noexec" in str(_re_ne), f"unexpected RuntimeError from build() on noexec: {_re_ne}"
-            finally:
-                st_g_tb["subprocess"].run = orig_st_subrun
-                st_g_tb["tempfile"].mkdtemp = orig_st_mkdtemp
-                st_g_tb["out"] = orig_st_out
-                import shutil as _sh_ne
-                _sh_ne.rmtree(_noexec_td, ignore_errors=True)
-            # R94/R95: _read_private_marker, _read_inner_res, _read_combined_probe_log, and _combine_r47_results must reject FIFOs, symlinks, oversized files/lines, and malformed R47 markers as FAULT (never hang or count as KILLED).
-            _mk_td = os.path.join(td, "marker-probe-dir")
-            os.makedirs(_mk_td, exist_ok=True)
-            try:
-                _mk_reg = os.path.join(_mk_td, "reg.mark")
-                open(_mk_reg, "wb").write(b"CLEAN\\n")
-                assert st_mod_tb["_read_private_marker"](_mk_reg) == b"CLEAN\\n", "_read_private_marker failed on regular file"
-                assert st_mod_tb["_read_private_marker"](os.path.join(_mk_td, "missing.mark")) == b"", "_read_private_marker failed on missing file"
-                _mk_fifo = os.path.join(_mk_td, "fifo.mark")
-                os.mkfifo(_mk_fifo)
-                _fifo_res = st_mod_tb["_read_private_marker"](_mk_fifo)
-                assert _fifo_res.startswith(b"SELFTEST_FAULT: marker non-regular"), f"_read_private_marker did not reject FIFO without blocking: {_fifo_res!r}"
-                _mk_sym = os.path.join(_mk_td, "sym.mark")
-                os.symlink(_mk_reg, _mk_sym)
-                _sym_res = st_mod_tb["_read_private_marker"](_mk_sym)
-                assert _sym_res.startswith(b"SELFTEST_FAULT: marker open failed"), f"_read_private_marker followed symlink: {_sym_res!r}"
-                _mk_big = os.path.join(_mk_td, "big.mark")
-                open(_mk_big, "wb").write(b"X" * 9000)
-                _big_res = st_mod_tb["_read_private_marker"](_mk_big, max_bytes=8192)
-                assert _big_res.startswith(b"SELFTEST_FAULT: marker exceeded"), f"_read_private_marker did not cap oversized file: {_big_res!r}"
-                _r47_ok_g = b"PRECHECK GREEN OK " + (b"a" * 40) + b" role=proof\\n"
-                for _bad_r47_m in (_fifo_res, b"CLEAN", b"CLEAN\\nextra", b"CLEAN_CORRUPT", b"LEAKED:", b""):
-                    _r47_bad_eval = st_mod_tb["_combine_r47_results"]("r47_bad_test", (0, _r47_ok_g, b""), (0, _r47_ok_g, b""), _bad_r47_m, _r47_ok_g)
-                    assert _r47_bad_eval[3] == "FAULT" and _r47_bad_eval[1] is False, f"_combine_r47_results did not classify malformed marker {_bad_r47_m!r} as FAULT: {_r47_bad_eval!r}"
-                _r47_leak_eval = st_mod_tb["_combine_r47_results"]("r47_leak_test", (0, _r47_ok_g, b""), (0, _r47_ok_g, b""), b"LEAKED:warning\\n", _r47_ok_g)
-                assert _r47_leak_eval[3] == "FAIL" and _r47_leak_eval[1] is False, f"_combine_r47_results did not classify real non-empty LEAKED as FAIL: {_r47_leak_eval!r}"
-                for _miss_rc in (1, 2):
-                    _r47_miss_eval = st_mod_tb["_combine_r47_results"](f"r47_rc{_miss_rc}_missing", (0, _r47_ok_g, b""), (_miss_rc, b"", b""), b"", _r47_ok_g)
-                    assert _r47_miss_eval[3] == "FAULT" and _r47_miss_eval[1] is False, f"_combine_r47_results did not classify rc={_miss_rc} missing marker as FAULT: {_r47_miss_eval!r}"
-                # _read_inner_res must reject FIFO, symlink, and >cap files immediately as _ProbeFault.
-                _mk_big_res = os.path.join(_mk_td, "big-res.txt")
-                open(_mk_big_res, "wb").write(b"A" * 70000 + b"\\n")
-                for _bad_ir_p in (_mk_fifo, _mk_sym, _mk_big_res):
+                    _verify_assert_res(0, "t_verify_pass_with_pfault", rp_tb, tk_tb, b"PRECHECK FAULT GIT x unexpected\\n")
+                    raise AssertionError("_verify_assert_res accepted PASS despite stderr PRECHECK FAULT")
+                except _ProbeFault:
+                    pass
+                try:
+                    _verify_assert_res(0, "t_verify_pass_with_out", rp_tb, tk_tb, b"", out_bytes=b"unexpected stdout\\n")
+                    raise AssertionError("_verify_assert_res accepted PASS despite unexpected stdout")
+                except _ProbeFault:
+                    pass
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:FAIL:some assert\\n")
+                try:
+                    _verify_assert_res(10, "t_verify_fail_with_pfault", rp_tb, tk_tb, b"PRECHECK FAULT GIT x unexpected\\n")
+                    raise AssertionError("_verify_assert_res accepted FAIL despite stderr PRECHECK FAULT")
+                except _ProbeFault:
+                    pass
+                try:
+                    _verify_assert_res(10, "t_verify_fail_with_out", rp_tb, tk_tb, b"", out_bytes=b"unexpected stdout\\n")
+                    raise AssertionError("_verify_assert_res accepted FAIL despite unexpected stdout")
+                except _ProbeFault:
+                    pass
+                with open(rp_tb, "wb") as _f_tb:
+                    _f_tb.write(tk_tb.encode("ascii") + b":PASS:" + bytes([0xFF, 0xFE]) + b"\\n")
+                try:
+                    _read_inner_res(rp_tb)
+                    raise AssertionError("_read_inner_res silently replaced invalid UTF-8 instead of raising _ProbeFault")
+                except _ProbeFault:
+                    pass
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:MAIN_RC:2\\n")
+                try:
+                    _verify_runner_res(2, "t_verify_runner_rc2_with_tb", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x msg\\nTraceback (most recent call last):\\nRuntimeError: atexit\\n")
+                    raise AssertionError("_verify_runner_res accepted MAIN_RC:2 despite stderr Traceback")
+                except _ProbeFault:
+                    pass
+                try:
+                    _verify_runner_res(2, "t_verify_runner_rc2_with_sf", rp_tb, tk_tb, expected_rc=2, err_bytes=b"SELFTEST_FAULT: late error\\n")
+                    raise AssertionError("_verify_runner_res accepted MAIN_RC:2 despite stderr SELFTEST_FAULT")
+                except _ProbeFault:
+                    pass
+                # require_armed=True must raise _ProbeFault (never AssertionError/KILLED) when main() returns MAIN_RC:2 BEFORE writing ARMED; with ARMED written, MAIN_RC:0 raises AssertionError.
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2\\n")
+                try:
+                    _verify_runner_res(2, "t_verify_runner_unarmed_rc2", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=b"PRECHECK FAULT GIT x startup\\n")
+                    raise AssertionError("_verify_runner_res accepted unarmed MAIN_RC:2 instead of raising _ProbeFault")
+                except _ProbeFault:
+                    pass
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:0\\n")
+                _green_ok_tb = b"PRECHECK GREEN OK " + want + b" role=proof\\n"
+                try:
+                    _verify_runner_res(0, "t_verify_runner_armed_rc0", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_armed=True, out_bytes=_green_ok_tb)
+                    raise AssertionError("_verify_runner_res accepted armed MAIN_RC:0 when SIGTERM expected")
+                except AssertionError as _ae_ar:
+                    assert "main() returned 0" in str(_ae_ar), f"unexpected AssertionError on armed MAIN_RC:0: {_ae_ar}"
+                # Captured empty stdout on rc=0 or rc=1 violates README protocol and must raise _ProbeFault (never AssertionError/KILLED);
+                # misplaced or truncated stdout on signal termination must also raise _ProbeFault.
+                try:
+                    _verify_runner_res(0, "t_verify_runner_rc0_empty_out", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_armed=True, out_bytes=b"")
+                    raise AssertionError("_verify_runner_res accepted rc=0 with captured empty stdout instead of raising _ProbeFault")
+                except _ProbeFault:
+                    pass
+                try:
+                    _verify_runner_res(-signal.SIGTERM, "t_verify_runner_sig_misplaced_out", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_enter=True, out_bytes=b"PRECHECK FAULT GIT x wrong\\n")
+                    raise AssertionError("_verify_runner_res accepted misplaced PRECHECK FAULT on stdout for -SIGTERM")
+                except _ProbeFault:
+                    pass
+                try:
+                    _verify_runner_res(-signal.SIGTERM, "t_verify_runner_sig_trunc_out", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_enter=True, out_bytes=b"PRECHECK GREEN OK partial")
+                    raise AssertionError("_verify_runner_res accepted truncated stdout for -SIGTERM")
+                except _ProbeFault:
+                    pass
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:1\\n")
+                try:
+                    _verify_runner_res(1, "t_verify_runner_rc1_empty_out", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_enter=True, out_bytes=b"")
+                    raise AssertionError("_verify_runner_res accepted rc=1 with captured empty stdout instead of raising _ProbeFault")
+                except _ProbeFault:
+                    pass
+                # Protocol validity for actual rc must be checked BEFORE expected_rc/expected_sig comparison:
+                # - actual rc=1 + PRECHECK FAULT on stderr (even when expected_rc=2) -> _ProbeFault (never AssertionError/KILLED);
+                # - actual rc=2 + MAIN_RC:2 + missing PRECHECK FAULT (writable stderr, allow_empty_fault=False) -> _ProbeFault (never AssertionError/KILLED);
+                # - actual rc=2 + misplaced PRECHECK FAULT on stdout -> _ProbeFault;
+                # - actual rc=2 + valid PRECHECK FAULT with wrong code -> AssertionError.
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:1\\n")
+                try:
+                    _verify_runner_res(1, "t_verify_runner_rc1_with_fault", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x wrong\\n")
+                    raise AssertionError("_verify_runner_res accepted rc=1 with stderr PRECHECK FAULT instead of raising _ProbeFault")
+                except _ProbeFault:
+                    pass
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2\\n")
+                try:
+                    _verify_runner_res(2, "t_verify_runner_rc2_missing_fault", rp_tb, tk_tb, expected_rc=2, err_bytes=b"")
+                    raise AssertionError("_verify_runner_res accepted rc=2 with empty writable stderr instead of raising _ProbeFault")
+                except _ProbeFault:
+                    pass
+                try:
+                    _verify_runner_res(2, "t_verify_runner_sig_rc2_missing_fault", rp_tb, tk_tb, expected_sig=signal.SIGTERM, err_bytes=b"")
+                    raise AssertionError("_verify_runner_res accepted rc=2 missing PRECHECK FAULT under expected_sig instead of raising _ProbeFault")
+                except _ProbeFault:
+                    pass
+                try:
+                    _verify_runner_res(2, "t_verify_runner_rc2_misplaced_out", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x ok\\n", out_bytes=b"PRECHECK FAULT GIT x wrong\\n")
+                    raise AssertionError("_verify_runner_res accepted misplaced PRECHECK FAULT on stdout instead of raising _ProbeFault")
+                except _ProbeFault:
+                    pass
+                try:
+                    _verify_runner_res(2, "t_verify_runner_rc2_wrong_code", rp_tb, tk_tb, expected_rc=2, expected_fault_code="GIT", err_bytes=b"PRECHECK FAULT OUTPUT x wrong_code\\n", out_bytes=b"")
+                    raise AssertionError("_verify_runner_res accepted wrong fault code OUTPUT when GIT expected")
+                except AssertionError as _ae_wc:
+                    assert "expected PRECHECK FAULT GIT" in str(_ae_wc), f"unexpected AssertionError on wrong fault code: {_ae_wc}"
+                # require_direct_exit_rcs=(2,) must check protocol & marker consistency BEFORE raising AssertionError:
+                # - MAIN_RC:2 + valid protocol -> AssertionError;
+                # - MAIN_RC:2 + malformed stdout or MAIN_RC:0 with rc=2 -> _ProbeFault;
+                # - atexit signal exit with empty or RED-only stdout -> _ProbeFault.
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:2\\n")
+                try:
+                    _verify_runner_res(2, "t_verify_direct_exit_rejects_main_rc", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
+                    raise AssertionError("_verify_runner_res accepted MAIN_RC:2 when direct exit was required")
+                except AssertionError as _ae_de:
+                    assert "instead of direct exit" in str(_ae_de), f"unexpected AssertionError on direct exit check: {_ae_de}"
+                try:
+                    _verify_runner_res(2, "t_verify_direct_exit_bad_stdout_fault", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"GARBAGE\\n")
+                    raise AssertionError("_verify_runner_res failed to raise _ProbeFault on MAIN_RC:2 with malformed stdout")
+                except _ProbeFault:
+                    pass
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:0\\n")
+                try:
+                    _verify_runner_res(2, "t_verify_direct_exit_mismatched_main_rc", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
+                    raise AssertionError("_verify_runner_res failed to raise _ProbeFault on rc=2 with MAIN_RC:0")
+                except _ProbeFault:
+                    pass
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:0\\n")
+                for _atexit_bad_out in (b"", b"PRECHECK RED PATH_SCOPE x bad\\n"):
                     try:
-                        _read_inner_res(_bad_ir_p)
-                        raise AssertionError(f"_read_inner_res accepted invalid/oversized path: {_bad_ir_p}")
+                        _verify_runner_res(-signal.SIGTERM, "t_verify_atexit_missing_green", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=b"", out_bytes=_atexit_bad_out, allow_atexit_cancel_tb=True)
+                        raise AssertionError(f"_verify_runner_res accepted atexit signal exit with non-GREEN stdout: {_atexit_bad_out!r}")
                     except _ProbeFault:
                         pass
-                # _read_combined_probe_log must reject FIFO, symlink, oversized total, oversized line, truncated no-LF, and bad UTF-8 as cleanup_failed_detail (FAULT).
-                _pl_nolf = os.path.join(_mk_td, "nolf.jsonl")
-                open(_pl_nolf, "wb").write(b'["START","p1",""]')
-                _pl_badutf8 = os.path.join(_mk_td, "badutf8.jsonl")
-                open(_pl_badutf8, "wb").write(bytes([0xFF, 0xFE]) + b"\\n")
-                _pl_longln = os.path.join(_mk_td, "longln.jsonl")
-                open(_pl_longln, "wb").write(b'["PASS","p1","' + b"A" * 20000 + b'"]\\n')
-                for _pl_p in (_mk_fifo, _mk_sym, _pl_nolf, _pl_badutf8, _pl_longln):
-                    _pd_x, _cc_x, _cfd_x = st_mod_tb["_read_combined_probe_log"](_pl_p, ("p1",))
-                    assert _cc_x is False and _cfd_x is not None, f"_read_combined_probe_log failed to flag {_pl_p}: {(_pd_x, _cc_x, _cfd_x)!r}"
-                _pd_big, _cc_big, _cfd_big = st_mod_tb["_read_combined_probe_log"](_mk_big_res, ("p1",), max_total_bytes=4096)
-                assert _cc_big is False and _cfd_big is not None, f"_read_combined_probe_log failed to enforce max_total_bytes: {(_pd_big, _cc_big, _cfd_big)!r}"
-                _pl_part = os.path.join(_mk_td, "partial.jsonl")
-                open(_pl_part, "wb").write(b'["START","p1",""]\\n["PASS","p1",""]\\n["START","p2",""]\\n["PARTIAL')
-                _ps_part = set()
-                _pd_part, _cc_part, _cfd_part = st_mod_tb["_read_combined_probe_log"](_pl_part, ("p1", "p2", "p3"), started_out=_ps_part)
-                assert _cc_part is False and _cfd_part is not None and _pd_part == {"p1": ("PASS", "")} and _ps_part == {"p1", "p2"}, f"partial probe log lost completed/started distinction: {(_pd_part, _ps_part, _cc_part, _cfd_part)!r}"
-            finally:
-                import shutil as _sh_mk
-                _sh_mk.rmtree(_mk_td, ignore_errors=True)
-            # Missing trailing newline, extra whitespace, or unwritable result file must raise _ProbeFault, never PASS; unexpected INTERNAL fault in runner must raise _ProbeFault, never AssertionError.
-            for _bad_pass_raw in (f"{tk_tb}:PASS", f" {tk_tb}:PASS\\n", f"{tk_tb}:PASS\\n\\n"):
                 with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                    _f_tb.write(_bad_pass_raw)
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:0\\n{tk_tb}:MAIN_RC:2\\n")
                 try:
-                    _verify_assert_res(0, "t_verify_assert_trunc_pass", rp_tb, tk_tb, b"", out_bytes=b"")
-                    raise AssertionError(f"_verify_assert_res accepted malformed PASS result file: {_bad_pass_raw!r}")
+                    _verify_runner_res(2, "t_verify_dup_main_rc", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x ok\\n", out_bytes=b"")
+                    raise AssertionError("_verify_runner_res accepted duplicate MAIN_RC records on normal exit")
                 except _ProbeFault:
                     pass
-            p_unw = subprocess.Popen([sys.executable, "-I", "-c", _wrap_assert_script("pass", td, "UNW_TOK")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            try:
-                unw_out, unw_err = _communicate_inner(p_unw, 2.0, "t_assert_res_write_fail", "unwritable res hung")
-                assert p_unw.returncode == 125, f"_write_res swallowed write error instead of exiting 125: rc={p_unw.returncode}"
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:0\\n")
                 try:
-                    _verify_assert_res(p_unw.returncode, "t_assert_res_write_fail", td, "UNW_TOK", unw_err, out_bytes=unw_out)
-                    raise AssertionError("_verify_assert_res accepted unwritable result file")
+                    _verify_runner_res(-signal.SIGTERM, "t_verify_sig_with_main_rc", rp_tb, tk_tb, expected_sig=signal.SIGTERM, err_bytes=b"", out_bytes=b"")
+                    raise AssertionError("_verify_runner_res accepted MAIN_RC on signal exit")
+                except _ProbeFault:
+                    pass
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:FAIL:bad\\n{tk_tb}:PASS\\n")
+                try:
+                    _verify_assert_res(10, "t_verify_assert_contradictory", rp_tb, tk_tb, b"", out_bytes=b"")
+                    raise AssertionError("_verify_assert_res accepted contradictory FAIL+PASS result file")
+                except _ProbeFault:
+                    pass
+                for _dup_fail_raw in (f"{tk_tb}:FAIL:a\\n{tk_tb}:FAIL:b\\n", f"{tk_tb}:FAIL:a\\nEXTRA\\n", f"{tk_tb}:FAIL:a{tk_tb}:FAIL:b\\n"):
+                    with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                        _f_tb.write(_dup_fail_raw)
+                    try:
+                        _verify_assert_res(10, "t_verify_assert_dup_fail", rp_tb, tk_tb, b"", out_bytes=b"")
+                        raise AssertionError(f"_verify_assert_res accepted duplicate/trailing FAIL result file: {_dup_fail_raw!r}")
+                    except _ProbeFault:
+                        pass
+                # Self-test harness must refuse Linux PID 1 in main(), _arm_subreaper(), and _drain_outer_descendants().
+                st_g_tb = st_mod_tb["main"].__globals__
+                orig_st_getpid = st_g_tb["os"].getpid
+                orig_st_armed = st_g_tb["_SUBREAPER_ARMED"]
+                orig_st_out = st_g_tb["out"]
+                _pid1_msgs = []
+                st_g_tb["os"].getpid = lambda: 1
+                st_g_tb["_SUBREAPER_ARMED"] = False
+                st_g_tb["out"] = _pid1_msgs.append
+                try:
+                    assert st_mod_tb["_arm_subreaper"]() is False, "_arm_subreaper accepted Linux PID 1"
+                    assert st_mod_tb["_drain_outer_descendants"]() is False, "_drain_outer_descendants ran under Linux PID 1"
+                    assert st_mod_tb["main"](["selftest.py"]) == 2 and any("PID 1" in _m for _m in _pid1_msgs), f"selftest.main did not reject Linux PID 1 cleanly: {_pid1_msgs!r}"
+                finally:
+                    st_g_tb["os"].getpid = orig_st_getpid
+                    st_g_tb["_SUBREAPER_ARMED"] = orig_st_armed
+                    st_g_tb["out"] = orig_st_out
+                # Self-test harness must verify TMPDIR is executable (not noexec) before building git wrapper fixtures.
+                _noexec_td = os.path.join(td, "noexec-probe-dir")
+                os.makedirs(_noexec_td, exist_ok=True)
+                assert st_mod_tb["_check_tmp_exec"](_noexec_td) is True and not os.listdir(_noexec_td), "_check_tmp_exec failed on executable tmpdir or left probe file"
+                orig_st_subrun = st_g_tb["subprocess"].run
+                orig_st_mkdtemp = st_g_tb["tempfile"].mkdtemp
+                _noexec_msgs = []
+                _noexec_created = []
+                def _deny_exec_run(*a, **kw):
+                    import errno as _errno_ne
+                    raise PermissionError(_errno_ne.EACCES, "Permission denied")
+                def _track_mkdtemp(*a, **kw):
+                    d_ne = orig_st_mkdtemp(dir=_noexec_td)
+                    _noexec_created.append(d_ne)
+                    return d_ne
+                st_g_tb["subprocess"].run = _deny_exec_run
+                st_g_tb["tempfile"].mkdtemp = _track_mkdtemp
+                st_g_tb["out"] = _noexec_msgs.append
+                try:
+                    assert st_mod_tb["_check_tmp_exec"](_noexec_td) is False and not os.listdir(_noexec_td), "_check_tmp_exec did not reject EACCES or left probe file"
+                    assert st_mod_tb["main"](["selftest.py"]) == 2 and any("noexec" in _m for _m in _noexec_msgs), f"selftest.main did not fail cleanly on noexec TMPDIR: {_noexec_msgs!r}"
+                    assert _noexec_created and not os.path.exists(_noexec_created[0]), f"selftest.main leaked tmpdir on noexec rejection: {_noexec_created!r}"
+                    try:
+                        st_mod_tb["build"](os.path.join(_noexec_td, "b-noexec"))
+                        raise AssertionError("selftest.build did not reject noexec tmpdir")
+                    except RuntimeError as _re_ne:
+                        assert "noexec" in str(_re_ne), f"unexpected RuntimeError from build() on noexec: {_re_ne}"
+                finally:
+                    st_g_tb["subprocess"].run = orig_st_subrun
+                    st_g_tb["tempfile"].mkdtemp = orig_st_mkdtemp
+                    st_g_tb["out"] = orig_st_out
+                    import shutil as _sh_ne
+                    _sh_ne.rmtree(_noexec_td, ignore_errors=True)
+                # R94/R95: _read_private_marker, _read_inner_res, _read_combined_probe_log, and _combine_r47_results must reject FIFOs, symlinks, oversized files/lines, and malformed R47 markers as FAULT (never hang or count as KILLED).
+                _mk_td = os.path.join(td, "marker-probe-dir")
+                os.makedirs(_mk_td, exist_ok=True)
+                try:
+                    _mk_reg = os.path.join(_mk_td, "reg.mark")
+                    open(_mk_reg, "wb").write(b"CLEAN\\n")
+                    assert st_mod_tb["_read_private_marker"](_mk_reg) == b"CLEAN\\n", "_read_private_marker failed on regular file"
+                    assert st_mod_tb["_read_private_marker"](os.path.join(_mk_td, "missing.mark")) == b"", "_read_private_marker failed on missing file"
+                    _mk_fifo = os.path.join(_mk_td, "fifo.mark")
+                    os.mkfifo(_mk_fifo)
+                    _fifo_res = st_mod_tb["_read_private_marker"](_mk_fifo)
+                    assert _fifo_res.startswith(b"SELFTEST_FAULT: marker non-regular"), f"_read_private_marker did not reject FIFO without blocking: {_fifo_res!r}"
+                    _mk_sym = os.path.join(_mk_td, "sym.mark")
+                    os.symlink(_mk_reg, _mk_sym)
+                    _sym_res = st_mod_tb["_read_private_marker"](_mk_sym)
+                    assert _sym_res.startswith(b"SELFTEST_FAULT: marker open failed"), f"_read_private_marker followed symlink: {_sym_res!r}"
+                    _mk_big = os.path.join(_mk_td, "big.mark")
+                    open(_mk_big, "wb").write(b"X" * 9000)
+                    _big_res = st_mod_tb["_read_private_marker"](_mk_big, max_bytes=8192)
+                    assert _big_res.startswith(b"SELFTEST_FAULT: marker exceeded"), f"_read_private_marker did not cap oversized file: {_big_res!r}"
+                    _r47_ok_g = b"PRECHECK GREEN OK " + (b"a" * 40) + b" role=proof\\n"
+                    for _bad_r47_m in (_fifo_res, b"CLEAN", b"CLEAN\\nextra", b"CLEAN_CORRUPT", b"LEAKED:", b""):
+                        _r47_bad_eval = st_mod_tb["_combine_r47_results"]("r47_bad_test", (0, _r47_ok_g, b""), (0, _r47_ok_g, b""), _bad_r47_m, _r47_ok_g)
+                        assert _r47_bad_eval[3] == "FAULT" and _r47_bad_eval[1] is False, f"_combine_r47_results did not classify malformed marker {_bad_r47_m!r} as FAULT: {_r47_bad_eval!r}"
+                    _r47_leak_eval = st_mod_tb["_combine_r47_results"]("r47_leak_test", (0, _r47_ok_g, b""), (0, _r47_ok_g, b""), b"LEAKED:warning\\n", _r47_ok_g)
+                    assert _r47_leak_eval[3] == "FAIL" and _r47_leak_eval[1] is False, f"_combine_r47_results did not classify real non-empty LEAKED as FAIL: {_r47_leak_eval!r}"
+                    for _miss_rc in (1, 2):
+                        _r47_miss_eval = st_mod_tb["_combine_r47_results"](f"r47_rc{_miss_rc}_missing", (0, _r47_ok_g, b""), (_miss_rc, b"", b""), b"", _r47_ok_g)
+                        assert _r47_miss_eval[3] == "FAULT" and _r47_miss_eval[1] is False, f"_combine_r47_results did not classify rc={_miss_rc} missing marker as FAULT: {_r47_miss_eval!r}"
+                    # _read_inner_res must reject FIFO, symlink, and >cap files immediately as _ProbeFault.
+                    _mk_big_res = os.path.join(_mk_td, "big-res.txt")
+                    open(_mk_big_res, "wb").write(b"A" * 70000 + b"\\n")
+                    for _bad_ir_p in (_mk_fifo, _mk_sym, _mk_big_res):
+                        try:
+                            _read_inner_res(_bad_ir_p)
+                            raise AssertionError(f"_read_inner_res accepted invalid/oversized path: {_bad_ir_p}")
+                        except _ProbeFault:
+                            pass
+                    # _read_combined_probe_log must reject FIFO, symlink, oversized total, oversized line, truncated no-LF, and bad UTF-8 as cleanup_failed_detail (FAULT).
+                    _pl_nolf = os.path.join(_mk_td, "nolf.jsonl")
+                    open(_pl_nolf, "wb").write(b'["START","p1",""]')
+                    _pl_badutf8 = os.path.join(_mk_td, "badutf8.jsonl")
+                    open(_pl_badutf8, "wb").write(bytes([0xFF, 0xFE]) + b"\\n")
+                    _pl_longln = os.path.join(_mk_td, "longln.jsonl")
+                    open(_pl_longln, "wb").write(b'["PASS","p1","' + b"A" * 20000 + b'"]\\n')
+                    for _pl_p in (_mk_fifo, _mk_sym, _pl_nolf, _pl_badutf8, _pl_longln):
+                        _pd_x, _cc_x, _cfd_x = st_mod_tb["_read_combined_probe_log"](_pl_p, ("p1",))
+                        assert _cc_x is False and _cfd_x is not None, f"_read_combined_probe_log failed to flag {_pl_p}: {(_pd_x, _cc_x, _cfd_x)!r}"
+                    _pd_big, _cc_big, _cfd_big = st_mod_tb["_read_combined_probe_log"](_mk_big_res, ("p1",), max_total_bytes=4096)
+                    assert _cc_big is False and _cfd_big is not None, f"_read_combined_probe_log failed to enforce max_total_bytes: {(_pd_big, _cc_big, _cfd_big)!r}"
+                    _pl_part = os.path.join(_mk_td, "partial.jsonl")
+                    open(_pl_part, "wb").write(b'["START","p1",""]\\n["PASS","p1",""]\\n["START","p2",""]\\n["PARTIAL')
+                    _ps_part = set()
+                    _pd_part, _cc_part, _cfd_part = st_mod_tb["_read_combined_probe_log"](_pl_part, ("p1", "p2", "p3"), started_out=_ps_part)
+                    assert _cc_part is False and _cfd_part is not None and _pd_part == {"p1": ("PASS", "")} and _ps_part == {"p1", "p2"}, f"partial probe log lost completed/started distinction: {(_pd_part, _ps_part, _cc_part, _cfd_part)!r}"
+                finally:
+                    import shutil as _sh_mk
+                    _sh_mk.rmtree(_mk_td, ignore_errors=True)
+                # Missing trailing newline, extra whitespace, or unwritable result file must raise _ProbeFault, never PASS; unexpected INTERNAL fault in runner must raise _ProbeFault, never AssertionError.
+                for _bad_pass_raw in (f"{tk_tb}:PASS", f" {tk_tb}:PASS\\n", f"{tk_tb}:PASS\\n\\n"):
+                    with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                        _f_tb.write(_bad_pass_raw)
+                    try:
+                        _verify_assert_res(0, "t_verify_assert_trunc_pass", rp_tb, tk_tb, b"", out_bytes=b"")
+                        raise AssertionError(f"_verify_assert_res accepted malformed PASS result file: {_bad_pass_raw!r}")
+                    except _ProbeFault:
+                        pass
+                p_unw = subprocess.Popen([sys.executable, "-I", "-c", _wrap_assert_script("pass", td, "UNW_TOK")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                try:
+                    unw_out, unw_err = _communicate_inner(p_unw, 2.0, "t_assert_res_write_fail", "unwritable res hung")
+                    assert p_unw.returncode == 125, f"_write_res swallowed write error instead of exiting 125: rc={p_unw.returncode}"
+                    try:
+                        _verify_assert_res(p_unw.returncode, "t_assert_res_write_fail", td, "UNW_TOK", unw_err, out_bytes=unw_out)
+                        raise AssertionError("_verify_assert_res accepted unwritable result file")
+                    except _ProbeFault:
+                        pass
+                finally:
+                    if p_unw.poll() is None:
+                        p_unw.kill()
+                        p_unw.wait()
+                    p_unw.stdout.close()
+                    p_unw.stderr.close()
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2\\n")
+                try:
+                    _verify_runner_res(2, "t_verify_runner_rc2_internal", rp_tb, tk_tb, expected_rc=2, expected_fault_code="GIT", err_bytes=b"PRECHECK FAULT INTERNAL - RuntimeError\\n", out_bytes=b"")
+                    raise AssertionError("_verify_runner_res accepted unexpected INTERNAL fault instead of raising _ProbeFault")
+                except _ProbeFault:
+                    pass
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n")
+                _verify_runner_res(2, "t_verify_direct_exit_ok", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
+                # R92: _verify_runner_res must validate raw lines, tags, and ordering strictly without strip() or skipping blank lines.
+                for _bad_rr_name, _bad_rr_txt, _bad_rr_kw in (
+                    ("leading_space_main_rc", f"{tk_tb}:ENTER\\n {tk_tb}:MAIN_RC:2\\n", {}),
+                    ("trailing_space_main_rc", f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2 \\n", {}),
+                    ("blank_line", f"{tk_tb}:ENTER\\n\\n{tk_tb}:MAIN_RC:2\\n", {}),
+                    ("cr_in_line", f"{tk_tb}:ENTER\\r\\n{tk_tb}:MAIN_RC:2\\n", {}),
+                    ("unknown_tag", f"{tk_tb}:ENTER\\n{tk_tb}:BOGUS\\n{tk_tb}:MAIN_RC:2\\n", {}),
+                    ("unrequired_armed", f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:2\\n", {}),
+                    ("undeclared_wd_tag", f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:WD_PK_FAIL\\n{tk_tb}:MAIN_RC:2\\n", {"require_armed": True}),
+                    ("record_after_main_rc", f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2\\n{tk_tb}:ARMED\\n", {"require_armed": True}),
+                    ("enter_after_armed", f"{tk_tb}:ARMED\\n{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2\\n", {"require_armed": True}),
+                    ("tag_before_armed", f"{tk_tb}:ENTER\\n{tk_tb}:WD_PK_FAIL\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:2\\n", {"require_armed": True, "allowed_tags": ("WD_PK_FAIL",)}),
+                ):
+                    with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                        _f_tb.write(_bad_rr_txt)
+                    try:
+                        _verify_runner_res(2, f"t_verify_runner_{_bad_rr_name}", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x ok\\n", out_bytes=b"", **_bad_rr_kw)
+                        raise AssertionError(f"_verify_runner_res accepted malformed runner record ({_bad_rr_name}): {_bad_rr_txt!r}")
+                    except _ProbeFault:
+                        pass
+                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:WD_PK_FAIL\\n{tk_tb}:MAIN_RC:2\\n")
+                _verify_runner_res(2, "t_verify_runner_allowed_tag_ok", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, allowed_tags=("WD_PK_FAIL",), err_bytes=b"PRECHECK FAULT GIT x ok\\n", out_bytes=b"")
+            finally:
+                _unlink_quiet(rp_tb)
+            cpr_tb = st_mod_tb["_eval_combined_probe_runner"]((0, b"", b"Error in atexit:\\nTraceback (most recent call last):\\nRuntimeError: boom\\n"), True, None)
+            cpr_sf = st_mod_tb["_eval_combined_probe_runner"]((0, b"", b"SELFTEST_FAULT: late error\\n"), True, None)
+            assert cpr_tb[3] == "FAULT" and cpr_tb[1] is False and cpr_sf[3] == "FAULT" and cpr_sf[1] is False, f"_eval_combined_probe_runner accepted PASS despite stderr fault: tb={cpr_tb!r} sf={cpr_sf!r}"
+            # _verify_runner_res and _verify_assert_res must reject unapproved exit codes (e.g. rc=124) and unexpected signals as _ProbeFault (never AssertionError).
+            rp_rc, tk_rc = _make_inner_res(td, "rc124")
+            try:
+                with open(rp_rc, "w", encoding="utf-8") as _f_rc:
+                    _f_rc.write(f"{tk_rc}:MAIN_RC:124\\n")
+                try:
+                    _verify_runner_res(124, "t_runner_rc124", rp_rc, tk_rc, expected_sig=signal.SIGTERM)
+                    raise AssertionError("_verify_runner_res accepted unapproved rc=124 instead of raising _ProbeFault")
+                except _ProbeFault:
+                    pass
+                try:
+                    _verify_runner_res(-signal.SIGSEGV, "t_runner_sigsegv", rp_rc, tk_rc, expected_sig=signal.SIGTERM)
+                    raise AssertionError("_verify_runner_res accepted unexpected -SIGSEGV instead of raising _ProbeFault")
+                except _ProbeFault:
+                    pass
+                try:
+                    _verify_assert_res(124, "t_assert_rc124", rp_rc, tk_rc)
+                    raise AssertionError("_verify_assert_res accepted unapproved rc=124 instead of raising _ProbeFault")
                 except _ProbeFault:
                     pass
             finally:
-                if p_unw.poll() is None:
-                    p_unw.kill()
-                    p_unw.wait()
-                p_unw.stdout.close()
-                p_unw.stderr.close()
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2\\n")
-            try:
-                _verify_runner_res(2, "t_verify_runner_rc2_internal", rp_tb, tk_tb, expected_rc=2, expected_fault_code="GIT", err_bytes=b"PRECHECK FAULT INTERNAL - RuntimeError\\n", out_bytes=b"")
-                raise AssertionError("_verify_runner_res accepted unexpected INTERNAL fault instead of raising _ProbeFault")
-            except _ProbeFault:
-                pass
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n")
-            _verify_runner_res(2, "t_verify_direct_exit_ok", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
-            # R92: _verify_runner_res must validate raw lines, tags, and ordering strictly without strip() or skipping blank lines.
-            for _bad_rr_name, _bad_rr_txt, _bad_rr_kw in (
-                ("leading_space_main_rc", f"{tk_tb}:ENTER\\n {tk_tb}:MAIN_RC:2\\n", {}),
-                ("trailing_space_main_rc", f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2 \\n", {}),
-                ("blank_line", f"{tk_tb}:ENTER\\n\\n{tk_tb}:MAIN_RC:2\\n", {}),
-                ("cr_in_line", f"{tk_tb}:ENTER\\r\\n{tk_tb}:MAIN_RC:2\\n", {}),
-                ("unknown_tag", f"{tk_tb}:ENTER\\n{tk_tb}:BOGUS\\n{tk_tb}:MAIN_RC:2\\n", {}),
-                ("unrequired_armed", f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:2\\n", {}),
-                ("undeclared_wd_tag", f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:WD_PK_FAIL\\n{tk_tb}:MAIN_RC:2\\n", {"require_armed": True}),
-                ("record_after_main_rc", f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2\\n{tk_tb}:ARMED\\n", {"require_armed": True}),
-                ("enter_after_armed", f"{tk_tb}:ARMED\\n{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:2\\n", {"require_armed": True}),
-                ("tag_before_armed", f"{tk_tb}:ENTER\\n{tk_tb}:WD_PK_FAIL\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:2\\n", {"require_armed": True, "allowed_tags": ("WD_PK_FAIL",)}),
-            ):
-                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                    _f_tb.write(_bad_rr_txt)
-                try:
-                    _verify_runner_res(2, f"t_verify_runner_{_bad_rr_name}", rp_tb, tk_tb, expected_rc=2, err_bytes=b"PRECHECK FAULT GIT x ok\\n", out_bytes=b"", **_bad_rr_kw)
-                    raise AssertionError(f"_verify_runner_res accepted malformed runner record ({_bad_rr_name}): {_bad_rr_txt!r}")
-                except _ProbeFault:
-                    pass
-            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:WD_PK_FAIL\\n{tk_tb}:MAIN_RC:2\\n")
-            _verify_runner_res(2, "t_verify_runner_allowed_tag_ok", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, allowed_tags=("WD_PK_FAIL",), err_bytes=b"PRECHECK FAULT GIT x ok\\n", out_bytes=b"")
-        finally:
-            _unlink_quiet(rp_tb)
-        cpr_tb = st_mod_tb["_eval_combined_probe_runner"]((0, b"", b"Error in atexit:\\nTraceback (most recent call last):\\nRuntimeError: boom\\n"), True, None)
-        cpr_sf = st_mod_tb["_eval_combined_probe_runner"]((0, b"", b"SELFTEST_FAULT: late error\\n"), True, None)
-        assert cpr_tb[3] == "FAULT" and cpr_tb[1] is False and cpr_sf[3] == "FAULT" and cpr_sf[1] is False, f"_eval_combined_probe_runner accepted PASS despite stderr fault: tb={cpr_tb!r} sf={cpr_sf!r}"
-        # _verify_runner_res and _verify_assert_res must reject unapproved exit codes (e.g. rc=124) and unexpected signals as _ProbeFault (never AssertionError).
-        rp_rc, tk_rc = _make_inner_res(td, "rc124")
-        try:
-            with open(rp_rc, "w", encoding="utf-8") as _f_rc:
-                _f_rc.write(f"{tk_rc}:MAIN_RC:124\\n")
-            try:
-                _verify_runner_res(124, "t_runner_rc124", rp_rc, tk_rc, expected_sig=signal.SIGTERM)
-                raise AssertionError("_verify_runner_res accepted unapproved rc=124 instead of raising _ProbeFault")
-            except _ProbeFault:
-                pass
-            try:
-                _verify_runner_res(-signal.SIGSEGV, "t_runner_sigsegv", rp_rc, tk_rc, expected_sig=signal.SIGTERM)
-                raise AssertionError("_verify_runner_res accepted unexpected -SIGSEGV instead of raising _ProbeFault")
-            except _ProbeFault:
-                pass
-            try:
-                _verify_assert_res(124, "t_assert_rc124", rp_rc, tk_rc)
-                raise AssertionError("_verify_assert_res accepted unapproved rc=124 instead of raising _ProbeFault")
-            except _ProbeFault:
-                pass
-        finally:
-            _unlink_quiet(rp_rc)
+                _unlink_quiet(rp_rc)
+        except AssertionError as _ie_u:
+            inline_fails.append(str(_ie_u))
         # Outer run() must drain cleanup-phase stderr (even past the 64 KiB cap and across chunk boundaries) and classify Traceback/SELFTEST_FAULT written during SIGTERM grace before SIGKILL as FAULT (rc=125, timed_out=False), never TIMEOUT;
         # when a child writes Traceback (>64 KiB) then closes fd 1 & 2 before hanging past timeout, both outer run() and inner _communicate_inner() must preserve the buffered stderr fault diagnostic and classify as FAULT (never TIMEOUT);
         # and when a child closes stderr cleanly without fault before hanging, both must kill, reap, and return TIMEOUT without raising ValueError.
@@ -5138,7 +5157,71 @@ def _probe_fn_00e_probe_supervisor():
                     p_ce.wait()
                 p_ce.stdout.close()
                 p_ce.stderr.close()
-        _run_forked_probe("t_run_cleanup_fault_not_timeout", _run_cleanup_fault_check, limit=5.0, log_path=sub_log)
+            # R98: Timeout cleanup must share the pre-timeout stderr retention cap and judge fault markers strictly via the continuous raw-stream scanner:
+            # (a) Outer run(): 1016*'x' + 'SELFTEST' + 64*'y' (exceeding max_err=1024) before timeout + '_FAULT: spliced_fake' + LF during SIGTERM grace must NOT splice across dropped bytes -> stays TIMEOUT (rc=124, len(stderr)==1024);
+            # (b) Outer run() positive control: 1016*'x' + 'SELFTEST' (no gap) before timeout + '_FAULT: real_split' + LF during SIGTERM grace MUST be caught by err_scan -> FAULT (rc=125);
+            # (c) Inner _communicate_inner(): same shared-cap false-splice negative (_ProbeTimeout) and contiguous cross-phase split positive control (_ProbeFault).
+            st_g_cf = st_mod_cf["run"].__globals__
+            orig_cb_cf = st_g_cf["_communicate_bounded"]
+            sp_rdy = os.path.join(td, f"sp-err-rdy-{os.getpid()}.ok")
+            st_g_cf["_communicate_bounded"] = lambda proc, to, **kw: orig_cb_cf(proc, to, max_err=1024, **kw)
+            st_mod_cf["subprocess"].Popen = _make_ready_popen(sp_rdy)
+            try:
+                for _sp_tag, _gap_bytes, _want_fault_sp in (("false_splice", b"y" * 64, False), ("real_split", b"", True)):
+                    _unlink_quiet(sp_rdy)
+                    _pre_err = b"x" * (1024 - 8) + b"SELFTEST" + _gap_bytes
+                    _sp_code = (
+                        "import signal, sys, time\\n"
+                        "def _on_term(_s, _f):\\n"
+                        f"    sys.stderr.buffer.write(b'_FAULT: {_sp_tag}' + bytes([10]))\\n"
+                        "    sys.stderr.buffer.flush()\\n"
+                        "signal.signal(signal.SIGTERM, _on_term)\\n"
+                        f"sys.stderr.buffer.write({_pre_err!r})\\n"
+                        "sys.stderr.buffer.flush()\\n"
+                        f"with open({sp_rdy!r}, 'w', encoding='ascii') as _f: _f.write('R')\\n"
+                        "time.sleep(10)\\n"
+                    )
+                    got_sp = st_mod_cf["run"]("-", [], py=("-c", _sp_code), timeout=0.15, grace_sec=0.25)
+                    if _want_fault_sp:
+                        assert got_sp[0] == 125 and not getattr(got_sp, "timed_out", False) and b"SELFTEST_FAULT:" in got_sp[2], f"outer contiguous cross-phase split masked as TIMEOUT: rc={got_sp[0]} to={getattr(got_sp, 'timed_out', None)} err={got_sp[2][:256]!r}"
+                    else:
+                        assert got_sp[0] == 124 and getattr(got_sp, "timed_out", False) is True, f"outer dropped-byte stderr splice misclassified TIMEOUT as FAULT: rc={got_sp[0]} to={getattr(got_sp, 'timed_out', None)} err={got_sp[2][-128:]!r}"
+                        assert len(got_sp[2]) == 1024 and b"SELFTEST_FAULT:" not in got_sp[2], f"outer cleanup exceeded shared stderr retention cap or spliced marker: len={len(got_sp[2])} tail={got_sp[2][-64:]!r}"
+            finally:
+                st_g_cf["_communicate_bounded"] = orig_cb_cf
+                st_mod_cf["subprocess"].Popen = orig_cf_popen
+                _unlink_quiet(sp_rdy)
+            orig_cbi_cf = globals()["_communicate_bounded_inner"]
+            for _in_tag, _scan_tail, _want_fault_in in (
+                ("false_splice", b"y" * _INNER_FAULT_OVERLAP, False),
+                ("real_split", b"x" * (_INNER_FAULT_OVERLAP - 8) + b"SELFTEST", True),
+            ):
+                _in_pre_err = b"x" * (1024 - 8) + b"SELFTEST"
+                def _sim_inner_err_cap(proc, to, _tail=_scan_tail, _pre=_in_pre_err, **kw):
+                    raise _BoundedInnerTimeout(b"", _pre, [_tail, False], out_truncated=False, io_fault=False, err_proto=_InnerStderrProtocolScanner(), out_kept=0, max_out=4 * 1024 * 1024, err_kept=1024, max_err=1024)
+                _in_late_code = f"import sys, time\\nsys.stderr.buffer.write(b'_FAULT: {_in_tag}' + bytes([10]))\\nsys.stderr.buffer.flush()\\ntime.sleep(10)\\n"
+                p_in_sp = subprocess.Popen([sys.executable, "-I", "-c", _in_late_code], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                globals()["_communicate_bounded_inner"] = _sim_inner_err_cap
+                try:
+                    rd_in_sp, _, _ = _pselect.select([p_in_sp.stderr.fileno()], [], [], 3.0)
+                    assert rd_in_sp, f"inner {_in_tag} child failed to emit late stderr before timeout"
+                    try:
+                        _communicate_inner(p_in_sp, 0.1, f"t_inner_err_cap_{_in_tag}", f"inner {_in_tag} timeout")
+                        raise AssertionError(f"_communicate_inner unexpectedly returned on {_in_tag}")
+                    except _ProbeFault:
+                        if not _want_fault_in:
+                            raise AssertionError("inner dropped-byte stderr splice misclassified TIMEOUT as _ProbeFault")
+                    except _ProbeTimeout:
+                        if _want_fault_in:
+                            raise AssertionError("inner contiguous cross-phase stderr split masked as _ProbeTimeout")
+                finally:
+                    globals()["_communicate_bounded_inner"] = orig_cbi_cf
+                    if p_in_sp.poll() is None:
+                        p_in_sp.kill()
+                        p_in_sp.wait()
+                    p_in_sp.stdout.close()
+                    p_in_sp.stderr.close()
+        _run_forked_probe("t_run_cleanup_fault_not_timeout", _run_cleanup_fault_check, limit=8.0, log_path=sub_log)
         # Bounded stdout capture must pass exact cap without truncation and immediately flag a final chunk crossing cap by 1 byte in both outer and inner communicators.
         def _stdout_cap_boundary_check():
             st_mod_sc = runpy.run_path(sys.argv[7])
@@ -5845,7 +5928,8 @@ def _probe_fn_00e_probe_supervisor():
         finally:
             time.monotonic = orig_mono_tr
             globals()["_drain_nonblock_pipe"] = orig_dnp_tr
-        assert seen_trunc_tr[0], "t_forked_pipe_truncated_timeout never observed >64 KiB pipe truncation before timeout"
+        if not seen_trunc_tr[0]:
+            inline_fails.append("t_forked_pipe_truncated_timeout never observed >64 KiB pipe truncation before timeout")
         # Child probe writing a complete invalid/corrupt status record to result pipe before stalling past limit must emit FAULT, never TIMEOUT.
         def _w_invalid_status(w_sup, rdy_f):
             orig_waf_tr(w_sup, b'["WEIRD", "corrupt"]\\n')
@@ -5932,83 +6016,133 @@ def _probe_fn_00e_probe_supervisor():
                 if spid in sub_done:
                     raise _ProbeFault(f"duplicate terminal record in sub_log for {spid}: {sub_done[spid]!r} vs {(kind, dt)!r}")
                 sub_done[spid] = (kind, dt)
-        def _expect_sub(spid, want_kind, detail_substr=None, *, _table=None):
-            tbl = sub_done if _table is None else _table
-            rec = tbl.get(spid)
-            if rec is None:
-                raise _ProbeFault(f"sub-probe {spid} did not produce a terminal record")
-            got_kind, got_dt = rec
-            if want_kind == "PASS":
-                if got_kind == "FAIL":
-                    raise AssertionError(f"sub-probe {spid} failed: {got_dt}")
-                if got_kind != "PASS":
-                    raise _ProbeFault(f"sub-probe {spid} ended with {got_kind}: {got_dt}")
-                return
-            if got_kind != want_kind:
-                if got_kind in ("FAULT", "TIMEOUT"):
-                    raise _ProbeFault(f"sub-probe {spid} expected {want_kind}, got {got_kind}: {got_dt}")
-                raise AssertionError(f"sub-probe {spid} expected {want_kind}, got {got_kind}: {got_dt}")
-            if detail_substr is not None and detail_substr not in got_dt:
-                raise AssertionError(f"sub-probe {spid} missing expected diagnostic {detail_substr!r}: {got_dt!r}")
-        # Verify _expect_sub preserves unexpected FAULT/TIMEOUT/missing (including FAULT-expected getting TIMEOUT and TIMEOUT-expected getting FAULT) as _ProbeFault (never AssertionError),
-        # so mutant evaluation returns FAULT rather than KILLED even if another target failed.
-        for _sim_want, _sim_tbl in (
-            ("PASS", {}),
-            ("PASS", {"x": ("FAULT", "boom")}),
-            ("PASS", {"x": ("TIMEOUT", "hung")}),
-            ("FAULT", {"x": ("TIMEOUT", "hung")}),
-            ("TIMEOUT", {"x": ("FAULT", "boom")}),
-        ):
+        def _evaluate_sub_expectations(specs, table, *, started=None, extra_fails=()):
+            faults = []
+            fails = list(extra_fails)
+            expected_ids = set()
+            for spid, want_kind, detail_substr in specs:
+                expected_ids.add(spid)
+                rec = table.get(spid)
+                if rec is None:
+                    faults.append(f"sub-probe {spid} did not produce a terminal record")
+                    continue
+                got_kind, got_dt = rec
+                if want_kind == "PASS":
+                    if got_kind == "FAIL":
+                        fails.append(f"sub-probe {spid} failed: {got_dt}")
+                    elif got_kind != "PASS":
+                        faults.append(f"sub-probe {spid} ended with {got_kind}: {got_dt}")
+                    continue
+                if got_kind != want_kind:
+                    if got_kind in ("FAULT", "TIMEOUT") or got_kind not in ("PASS", "FAIL"):
+                        faults.append(f"sub-probe {spid} expected {want_kind}, got {got_kind}: {got_dt}")
+                    else:
+                        fails.append(f"sub-probe {spid} expected {want_kind}, got {got_kind}: {got_dt}")
+                elif detail_substr is not None and detail_substr not in got_dt:
+                    fails.append(f"sub-probe {spid} missing expected diagnostic {detail_substr!r}: {got_dt!r}")
+            if started is not None:
+                for spid in sorted(started - set(table)):
+                    if spid not in expected_ids:
+                        faults.append(f"unexpected started sub-probe {spid} without terminal record")
+            for spid in sorted(set(table) - expected_ids):
+                faults.append(f"unexpected extra sub-probe record {spid}: {table[spid]!r}")
+            if faults:
+                raise _ProbeFault("; ".join(faults))
+            if fails:
+                raise AssertionError("; ".join(fails))
+        # Verify _evaluate_sub_expectations classifies ALL sub-probes before aggregating with FAULT > FAIL priority:
+        # single unexpected FAULT/TIMEOUT/missing AND mixed-order earlier FAIL + later unexpected TIMEOUT/FAULT (or extra_fails + unexpected TIMEOUT) must all raise _ProbeFault (never short-circuit on AssertionError),
+        # while pure FAIL without any FAULT/TIMEOUT still raises AssertionError, and evaluate_mutant_result returns FAULT rather than KILLED even if another target failed.
+        try:
+            for _sim_want, _sim_tbl in (
+                ("PASS", {}),
+                ("PASS", {"x": ("FAULT", "boom")}),
+                ("PASS", {"x": ("TIMEOUT", "hung")}),
+                ("FAULT", {"x": ("TIMEOUT", "hung")}),
+                ("TIMEOUT", {"x": ("FAULT", "boom")}),
+            ):
+                try:
+                    _evaluate_sub_expectations((("x", _sim_want, None),), _sim_tbl)
+                    raise AssertionError(f"_evaluate_sub_expectations accepted {_sim_tbl!r} for want={_sim_want}")
+                except _ProbeFault:
+                    pass
+            _mix_specs = (("t_outer_cleanup", "PASS", None), ("t_run_grace_crash", "PASS", None))
+            for _mix_label, _mix_tbl, _mix_extra in (
+                ("earlier_fail_then_later_timeout", {"t_outer_cleanup": ("FAIL", "AssertionError: boom"), "t_run_grace_crash": ("TIMEOUT", "sub-probe exceeded 4.0s")}, ()),
+                ("earlier_fail_then_later_fault", {"t_outer_cleanup": ("FAIL", "AssertionError: boom"), "t_run_grace_crash": ("FAULT", "crash")}, ()),
+                ("earlier_fail_then_later_missing", {"t_outer_cleanup": ("FAIL", "AssertionError: boom")}, ()),
+                ("inline_fail_with_later_timeout", {"t_outer_cleanup": ("PASS", ""), "t_run_grace_crash": ("TIMEOUT", "sub-probe exceeded 4.0s")}, ("inline check failed",)),
+            ):
+                try:
+                    _evaluate_sub_expectations(_mix_specs, _mix_tbl, extra_fails=_mix_extra)
+                    raise AssertionError(f"_evaluate_sub_expectations accepted mixed scenario {_mix_label}")
+                except _ProbeFault as _pf_mix:
+                    assert "t_run_grace_crash" in str(_pf_mix), f"mixed scenario {_mix_label} raised _ProbeFault without later sub-probe detail: {_pf_mix}"
+                except AssertionError as _ae_mix:
+                    raise AssertionError(f"mixed scenario {_mix_label} short-circuited on earlier FAIL instead of raising _ProbeFault: {_ae_mix}")
             try:
-                _expect_sub("x", _sim_want, _table=_sim_tbl)
-                raise AssertionError(f"_expect_sub accepted {_sim_tbl!r} for want={_sim_want}")
-            except _ProbeFault:
-                pass
-        assert st_mod_tb["evaluate_mutant_result"](
-            ("c_target",), (), ["c_target"], [], fault_names=["探针:00e_probe_supervisor"]
-        )[0] == "FAULT", "evaluate_mutant_result returned non-FAULT despite sub-probe unexpected-timeout FAULT alongside target failure"
-        _expect_sub("t_detached", "TIMEOUT", "sub-probe exceeded")
-        _expect_sub("t_big_diag", "FAIL", "AssertionError:")
-        _expect_sub("t_sigkill_inner", "FAULT", f"t_sigkill_inner killed by unexpected signal {-signal.SIGKILL}")
-        _expect_sub("t_oserror_eagain", "FAULT", "Resource temporarily unavailable")
-        _expect_sub("t_inner_exit1_no_marker", "FAULT", "t_inner_exit1_no_marker exited with unexpected rc=1")
-        _expect_sub("t_runner_exit1_no_marker", "FAULT", "t_runner_exit1_no_marker exited (rc=1) before trigger armed")
-        _expect_sub("t_early_sigkill_ready", "FAULT", f"inner process exited before ready rc={-signal.SIGKILL}")
-        _expect_sub("t_outer_cleanup", "PASS")
-        _expect_sub("t_cleanup_failed", "PASS")
-        _expect_sub("t_timeout_cleanup_fault", "FAULT", "cleanup RuntimeError: cleanup boom after timeout")
-        _expect_sub("t_pipe_flood", "FAULT", "exceeded 64 KiB cap")
-        _expect_sub("t_inner_pipe_timeout_fault", "FAULT", "t_inner_pipe_timeout_fault inner process exited before pipe timeout rc=1")
-        _expect_sub("t_inner_kill_race_crash", "FAULT", f"rc={-signal.SIGUSR1}")
-        _expect_sub("t_crash_at_deadline", "FAULT", f"sub-probe timeout kill failed wait_status={int(signal.SIGUSR1)}")
-        _expect_sub("t_run_grace_crash", "PASS")
-        _expect_sub("t_run_send_fail_fault", "PASS")
-        _expect_sub("t_empty_assert_fail", "FAIL", "AssertionError:")
-        _expect_sub("t_inner_kill_send_fail", "FAULT", "t_inner_kill_send_fail inner timeout kill failed err=PermissionError")
-        _expect_sub("t_inner_ext_sigkill_before_poll", "FAULT", f"t_inner_ext_sigkill_before_poll inner process exited before pipe timeout rc={-signal.SIGKILL}")
-        _expect_sub("t_inner_kill_noop_preexited", "FAULT", f"t_inner_kill_noop_preexited inner process exited before pipe timeout rc={-signal.SIGKILL}")
-        _expect_sub("t_forked_kill_send_fail", "FAULT", f"sub-probe timeout kill failed wait_status={int(signal.SIGKILL)}")
-        _expect_sub("t_forked_ext_sigkill_before_kill", "FAULT", f"sub-probe timeout kill failed wait_status={int(signal.SIGKILL)}")
-        _expect_sub("t_raw_timeout_expired_fault", "FAULT", "TimeoutExpired:")
-        _expect_sub("t_probe_fault_before_timeout", "FAULT", "injected pre-timeout probe fault")
-        _expect_sub("t_run_cleanup_fault_not_timeout", "PASS")
-        _expect_sub("t_stdout_cap_exact_and_plus1", "PASS")
-        _expect_sub("t_stderr_precheck_past_64k", "PASS")
-        _expect_sub("t_comm_inner_stderr_flood", "PASS")
-        _expect_sub("t_capture_io_error_fault", "PASS")
-        _expect_sub("t_forked_pipe_io_error", "FAULT", "sub-probe result pipe I/O error")
-        _expect_sub("t_forked_pipe_io_error_timeout", "FAULT", "sub-probe result pipe I/O error")
-        _expect_sub("t_forked_pipe_truncated_fault", "FAULT", "exceeded 64 KiB cap")
-        _expect_sub("t_forked_pipe_truncated_timeout", "FAULT", "exceeded 64 KiB cap")
-        _expect_sub("t_probe_invalid_record_before_timeout", "FAULT", "sub-probe status malformed")
-        _expect_sub("t_probe_corrupt_json_before_timeout", "FAULT", "sub-probe status malformed")
-        _expect_sub("t_forked_pipe_bad_utf8_fault", "FAULT", "sub-probe status malformed")
-        _expect_sub("t_probe_bad_utf8_before_timeout", "FAULT", "sub-probe status malformed")
-        _expect_sub("t_forked_pipe_no_lf_fault", "FAULT", "sub-probe status malformed")
-        _expect_sub("t_probe_no_lf_before_timeout", "FAULT", "sub-probe status malformed")
-        _expect_sub("t_probe_pass_before_timeout", "FAULT", "sub-probe emitted status 'PASS' before SIGKILL timeout")
-        _expect_sub("t_probe_fail_before_timeout", "FAULT", "sub-probe emitted status 'FAIL' before SIGKILL timeout")
-_run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=25.0)
+                _evaluate_sub_expectations(
+                    (("t_big_diag", "FAIL", "AssertionError:"), ("t_run_grace_crash", "PASS", None)),
+                    {"t_big_diag": ("FAIL", "wrong_diag"), "t_run_grace_crash": ("TIMEOUT", "sub-probe exceeded 4.0s")},
+                )
+                raise AssertionError("_evaluate_sub_expectations accepted diag-mismatch FAIL + later TIMEOUT")
+            except _ProbeFault as _pf_dm:
+                assert "t_run_grace_crash" in str(_pf_dm), f"diag-mismatch + timeout missing later detail: {_pf_dm}"
+            try:
+                _evaluate_sub_expectations(_mix_specs, {"t_outer_cleanup": ("FAIL", "AssertionError: boom"), "t_run_grace_crash": ("PASS", "")})
+                raise AssertionError("_evaluate_sub_expectations accepted pure FAIL")
+            except AssertionError as _ae_pure:
+                assert "t_outer_cleanup" in str(_ae_pure), f"pure FAIL missing failing sub-probe detail: {_ae_pure}"
+            assert st_mod_tb["evaluate_mutant_result"](
+                ("c_target",), (), ["c_target"], [], fault_names=["探针:00e_probe_supervisor"]
+            )[0] == "FAULT", "evaluate_mutant_result returned non-FAULT despite sub-probe unexpected-timeout FAULT alongside target failure"
+        except AssertionError as _ie_eval:
+            inline_fails.append(str(_ie_eval))
+        _sub_specs = (
+            ("t_detached", "TIMEOUT", "sub-probe exceeded"),
+            ("t_big_diag", "FAIL", "AssertionError:"),
+            ("t_sigkill_inner", "FAULT", f"t_sigkill_inner killed by unexpected signal {-signal.SIGKILL}"),
+            ("t_oserror_eagain", "FAULT", "Resource temporarily unavailable"),
+            ("t_inner_exit1_no_marker", "FAULT", "t_inner_exit1_no_marker exited with unexpected rc=1"),
+            ("t_runner_exit1_no_marker", "FAULT", "t_runner_exit1_no_marker exited (rc=1) before trigger armed"),
+            ("t_early_sigkill_ready", "FAULT", f"inner process exited before ready rc={-signal.SIGKILL}"),
+            ("t_outer_cleanup", "PASS", None),
+            ("t_cleanup_failed", "PASS", None),
+            ("t_timeout_cleanup_fault", "FAULT", "cleanup RuntimeError: cleanup boom after timeout"),
+            ("t_pipe_flood", "FAULT", "exceeded 64 KiB cap"),
+            ("t_inner_pipe_timeout_fault", "FAULT", "t_inner_pipe_timeout_fault inner process exited before pipe timeout rc=1"),
+            ("t_inner_kill_race_crash", "FAULT", f"rc={-signal.SIGUSR1}"),
+            ("t_crash_at_deadline", "FAULT", f"sub-probe timeout kill failed wait_status={int(signal.SIGUSR1)}"),
+            ("t_run_grace_crash", "PASS", None),
+            ("t_run_send_fail_fault", "PASS", None),
+            ("t_empty_assert_fail", "FAIL", "AssertionError:"),
+            ("t_inner_kill_send_fail", "FAULT", "t_inner_kill_send_fail inner timeout kill failed err=PermissionError"),
+            ("t_inner_ext_sigkill_before_poll", "FAULT", f"t_inner_ext_sigkill_before_poll inner process exited before pipe timeout rc={-signal.SIGKILL}"),
+            ("t_inner_kill_noop_preexited", "FAULT", f"t_inner_kill_noop_preexited inner process exited before pipe timeout rc={-signal.SIGKILL}"),
+            ("t_forked_kill_send_fail", "FAULT", f"sub-probe timeout kill failed wait_status={int(signal.SIGKILL)}"),
+            ("t_forked_ext_sigkill_before_kill", "FAULT", f"sub-probe timeout kill failed wait_status={int(signal.SIGKILL)}"),
+            ("t_raw_timeout_expired_fault", "FAULT", "TimeoutExpired:"),
+            ("t_probe_fault_before_timeout", "FAULT", "injected pre-timeout probe fault"),
+            ("t_run_cleanup_fault_not_timeout", "PASS", None),
+            ("t_stdout_cap_exact_and_plus1", "PASS", None),
+            ("t_stderr_precheck_past_64k", "PASS", None),
+            ("t_comm_inner_stderr_flood", "PASS", None),
+            ("t_capture_io_error_fault", "PASS", None),
+            ("t_forked_pipe_io_error", "FAULT", "sub-probe result pipe I/O error"),
+            ("t_forked_pipe_io_error_timeout", "FAULT", "sub-probe result pipe I/O error"),
+            ("t_forked_pipe_truncated_fault", "FAULT", "exceeded 64 KiB cap"),
+            ("t_forked_pipe_truncated_timeout", "FAULT", "exceeded 64 KiB cap"),
+            ("t_probe_invalid_record_before_timeout", "FAULT", "sub-probe status malformed"),
+            ("t_probe_corrupt_json_before_timeout", "FAULT", "sub-probe status malformed"),
+            ("t_forked_pipe_bad_utf8_fault", "FAULT", "sub-probe status malformed"),
+            ("t_probe_bad_utf8_before_timeout", "FAULT", "sub-probe status malformed"),
+            ("t_forked_pipe_no_lf_fault", "FAULT", "sub-probe status malformed"),
+            ("t_probe_no_lf_before_timeout", "FAULT", "sub-probe status malformed"),
+            ("t_probe_pass_before_timeout", "FAULT", "sub-probe emitted status 'PASS' before SIGKILL timeout"),
+            ("t_probe_fail_before_timeout", "FAULT", "sub-probe emitted status 'FAIL' before SIGKILL timeout"),
+        )
+        _evaluate_sub_expectations(_sub_specs, sub_done, started=sub_started, extra_fails=inline_fails)
+_run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=30.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
 with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
