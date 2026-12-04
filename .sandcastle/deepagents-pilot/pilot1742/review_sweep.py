@@ -435,9 +435,21 @@ class Sweep:
             return "queued", None
         if final:  # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
             row = max(final, key=lambda r: r["target"]["registered_at_ns"])
-            if row["target"].get("base_sha") != base or not self._resumable(row):
-                return "needs-reconcile", None
-            return self._resume_once(number, head, row["target"]["attempt"], "publish")
+            superseded = (
+                row["target"].get("base_sha") == base
+                and any(
+                    r["target"].get("base_sha") == base
+                    and (
+                        r["target"]["attempt"] > row["target"]["attempt"]
+                        or r["target"]["registered_at_ns"] > row["target"]["registered_at_ns"]
+                    )
+                    for r in runs
+                )
+            )
+            if not superseded:
+                if row["target"].get("base_sha") != base or not self._resumable(row):
+                    return "needs-reconcile", None
+                return self._resume_once(number, head, row["target"]["attempt"], "publish")
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
             return "behind-awaiting-update", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志

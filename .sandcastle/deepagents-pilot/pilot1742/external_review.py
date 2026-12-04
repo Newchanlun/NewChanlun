@@ -87,8 +87,17 @@ PROMPT = ("只审阅，不修改、提交、fetch 或运行候选脚本。候选
           "完整审阅无阻断问题时 status=completed 且 summary 第一行严格为 VERDICT: PASS。"
           "有阻断问题时 status=blocked 且第一行严格为 VERDICT: BLOCK。未完成审阅时 status=failed。"
           "用简体中文给出具体文件、行号和原因。")
-# 审查范围与提示词都在 PROMPT 里；模型、policy 或提示词任何一处改动都会让旧结论不能沿用。
-REVIEW_CONTRACT = "sha256:" + hashlib.sha256(json.dumps([POLICY, MODELS, PROMPT]).encode()).hexdigest()
+# 与 .sandcastle/external-review-worker.mts 的 CUSTOM_INSTRUCTIONS_MODELS / REVIEW_BASE_INSTRUCTIONS 保持逐字节一致（测试核对）。
+CUSTOM_BASE_INSTRUCTIONS: dict[str, str] = {
+    "gemini-4-neon-xhigh": (
+        "You are a read-only code reviewer. Use shell commands to inspect git diff "
+        "and relevant source files, then return the requested JSON object.\n"
+    ),
+}
+# 审查范围、提示词与模型基础指令都进合同；模型、policy、提示词或基础指令任何一处改动都会让旧结论不能沿用。
+REVIEW_CONTRACT = "sha256:" + hashlib.sha256(
+    json.dumps([POLICY, MODELS, PROMPT, CUSTOM_BASE_INSTRUCTIONS], sort_keys=True).encode()
+).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -945,6 +954,8 @@ class ExternalReview:
                       "model": model, "head_sha": target.head_sha, "base_sha": target.base_sha,
                       "merge_base_sha": target.merge_base_sha, "controller_code_head": target.controller_code_head,
                       "checkout": str(checkout), "prompt": frozen.prompt, "mode": "review"}
+            if model in CUSTOM_BASE_INSTRUCTIONS:
+                launch["base_instructions"] = CUSTOM_BASE_INSTRUCTIONS[model]
             _save(worker / "launch.json", launch)
             with open(worker / "supervisor.log", "ab", opener=lambda p, f: os.open(p, f, 0o600)) as log:
                 try:
@@ -1213,10 +1224,14 @@ class ExternalReview:
         names = tuple(x.decode() for x in _git(self.source, "diff", "--name-only", "-z", "--no-ext-diff",
                                               target.merge_base_sha, target.head_sha).split(b"\0") if x)
         expected_prompt = review_prompt(target, names)
-        for model in MODELS:  # 合同 = policy + 模型 + 提示词；旧 run 的 target 未记合同，以实际派发的提示词为准
+        for model in MODELS:  # 合同 = policy + 模型 + 提示词 + 基础指令；旧 run 的 target 未记合同时逐项核对实际派发内容
             launch = folder / model / "launch.json"
-            if not launch.exists() or _read(launch).get("prompt") != expected_prompt:
-                raise IdentityError("原审查不是在当前审查合同下产生（模型或提示词不同），须新审，不迁移")
+            if not launch.exists():
+                raise IdentityError("原审查不是在当前审查合同下产生（模型、提示词或基础指令不同），须新审，不迁移")
+            launch_data = _read(launch)
+            if (launch_data.get("prompt") != expected_prompt
+                    or launch_data.get("base_instructions") != CUSTOM_BASE_INSTRUCTIONS.get(model)):
+                raise IdentityError("原审查不是在当前审查合同下产生（模型、提示词或基础指令不同），须新审，不迁移")
         with _lock(folder):
             saved = _read(folder / "outcome.json") if (folder / "outcome.json").exists() else {}
             if saved.get("migrated") and "publication" not in saved:

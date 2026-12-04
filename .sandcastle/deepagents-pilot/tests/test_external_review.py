@@ -2236,14 +2236,19 @@ LEGACY_MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
 LEGACY_POLICY = "external-pr-v1-kimi"
 
 
-def _contract(policy, models):
-    return "sha256:" + hashlib.sha256(json.dumps([policy, models, module.PROMPT]).encode()).hexdigest()
+def _contract(policy, models, base_instructions=None):
+    instructions = module.CUSTOM_BASE_INSTRUCTIONS if base_instructions is None else base_instructions
+    return "sha256:" + hashlib.sha256(
+        json.dumps([policy, models, module.PROMPT, instructions], sort_keys=True).encode()
+    ).hexdigest()
 
 
-def _use_contract(monkeypatch, models, policy):
+def _use_contract(monkeypatch, models, policy, base_instructions=None):
     monkeypatch.setattr(module, "MODELS", models)
     monkeypatch.setattr(module, "POLICY", policy)
-    monkeypatch.setattr(module, "REVIEW_CONTRACT", _contract(policy, models))
+    if base_instructions is not None:
+        monkeypatch.setattr(module, "CUSTOM_BASE_INSTRUCTIONS", base_instructions)
+    monkeypatch.setattr(module, "REVIEW_CONTRACT", _contract(policy, models, base_instructions))
 
 
 def test_formal_review_roster_spans_two_families_under_its_own_contract():
@@ -2251,7 +2256,46 @@ def test_formal_review_roster_spans_two_families_under_its_own_contract():
     assert len(set(MODELS)) == len(MODELS) == 3
     assert {model.split("-")[0] for model in MODELS} == {"gpt", "gemini"}
     assert module.POLICY == "external-pr-v3-gpt62-neon" != LEGACY_POLICY
+    assert set(module.CUSTOM_BASE_INSTRUCTIONS) == {"gemini-4-neon-xhigh"}
     assert module.REVIEW_CONTRACT == _contract(module.POLICY, MODELS) != _contract(LEGACY_POLICY, LEGACY_MODELS)
+    assert module.REVIEW_CONTRACT != _contract(module.POLICY, MODELS, {"gemini-4-neon-xhigh": "changed\n"})
+
+
+def test_custom_base_instructions_bound_in_launch_contract_and_migrate_stale(lane, env, monkeypatch):
+    first = lane.review_pr(1810)
+    assert first["verdict"] == "PASS"
+    folder = lane.state_root / "runs" / ReviewTarget(**first["target"]).key
+    for model in MODELS:
+        launch = json.loads((folder / model / "launch.json").read_text())
+        if model in module.CUSTOM_BASE_INSTRUCTIONS:
+            assert launch["base_instructions"] == module.CUSTOM_BASE_INSTRUCTIONS[model]
+        else:
+            assert "base_instructions" not in launch
+
+    # 修改基础指令会改变 REVIEW_CONTRACT，旧 PASS 不得沿用
+    _advance_main(lane, env)
+    changed = {"gemini-4-neon-xhigh": module.CUSTOM_BASE_INSTRUCTIONS["gemini-4-neon-xhigh"] + "extra\n"}
+    with monkeypatch.context() as mp:
+        _use_contract(mp, MODELS, module.POLICY, changed)
+        second = lane.review_pr(1810)
+    assert "reused_from" not in second
+
+
+def test_migrate_stale_rejects_mismatched_base_instructions(lane):
+    # 无 review_contract 的旧 STALE 若缺少或不匹配基础指令，migrate_stale 必须拒绝
+    stale_folder = _legacy_auth_stale(lane)
+    target = json.loads((stale_folder / "target.json").read_text())
+    target["review_contract"] = ""
+    (stale_folder / "target.json").write_text(json.dumps(target))
+    neon_launch_path = stale_folder / "gemini-4-neon-xhigh" / "launch.json"
+    neon_launch = json.loads(neon_launch_path.read_text())
+    neon_launch["base_instructions"] = "stale-instructions\n"
+    neon_launch_path.write_text(json.dumps(neon_launch))
+    git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed with updated neon instructions")
+    sent = list(lane.gateway.sent)
+    with pytest.raises(IdentityError, match="基础指令"):
+        lane.migrate_stale(1810, target["attempt"])
+    assert lane.gateway.sent == sent
 
 
 def test_pass_under_legacy_contract_is_not_reused_after_switch(lane, env, monkeypatch):

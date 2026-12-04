@@ -4,11 +4,11 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { codexWorker } from "./codex-route.mts";
 import { contractDigest } from "./docker-acceptance.mts";
-import { PROMPT_JSON_INSTRUCTION, REVIEW_IMAGE, REVIEW_VOLUME_LABEL, VM_SPACE_RESERVE, VOLUME_SNAPSHOT, checkReviewAdmission, dockerReviewVolumes, rateLimitSignal, readLaunch, trimVmDisk, VM_TRIM_SCRIPT, reviewMounts, reviewSandbox, reviewVolumeName, runExternalReview, snapshot, verifyReviewAdmission, withVolumeAdmissionLock, type ReviewLaunch, type ReviewVolumes, type WorkerDependencies } from "./external-review-worker.mts";
+import { CUSTOM_INSTRUCTIONS_MODELS, PROMPT_JSON_INSTRUCTION, REVIEW_BASE_INSTRUCTIONS, REVIEW_IMAGE, REVIEW_VOLUME_LABEL, VM_SPACE_RESERVE, VOLUME_SNAPSHOT, checkReviewAdmission, dockerReviewVolumes, rateLimitSignal, readLaunch, trimVmDisk, VM_TRIM_SCRIPT, reviewMounts, reviewSandbox, reviewVolumeName, runExternalReview, snapshot, verifyReviewAdmission, withVolumeAdmissionLock, type ReviewLaunch, type ReviewVolumes, type WorkerDependencies } from "./external-review-worker.mts";
 import type { BindMountSandboxHandle } from "@ai-hero/sandcastle";
 
 const image = "sha256:" + "1".repeat(64);
@@ -355,6 +355,9 @@ for (const [mode, model] of [...modes.map((m) => [m, "gpt-6.1-sol"] as const),
       const elapsed = Date.now() - started;
       const receipt = JSON.parse(readFileSync(join(f.folder, "receipt.json"), "utf8"));
       assert.equal(receipt.isolation_contract, contractDigest());
+      assert.equal(receipt.base_instructions, undefined);
+      assert.equal(receipt.base_instructions_sha256,
+        customInst ? createHash("sha256").update(REVIEW_BASE_INSTRUCTIONS).digest("hex") : undefined);
       assert.equal(creates, mode === "volume-mismatch" ? 0 : 1); assert.equal(closed, mode !== "volume-mismatch");
       assert.equal(receipt.status, ["PASS", "BLOCK", "reconnect-429-recovers", "volume-remove-fails"].includes(mode) ? "completed" : "failed");
       // 每次 launch 恰灌一个卷；容器关闭后删卷，删不掉只记 volume_removed=false，不改结论。
@@ -589,4 +592,32 @@ elif sys.argv[1] == "ps":
       rmSync(trace);
     }
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("自定义基础指令与 Python 审查合同逐字节一致，且 launch.base_instructions 严格 fail-closed", () => {
+  const pyPath = join(dirname(new URL(import.meta.url).pathname), "deepagents-pilot", "pilot1742", "external_review.py");
+  const pyJson = execFileSync("python3", ["-c",
+    "import ast, json, pathlib, sys; tree = ast.parse(pathlib.Path(sys.argv[1]).read_text()); "
+    + "val = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.AnnAssign) "
+    + "and isinstance(n.target, ast.Name) and n.target.id == 'CUSTOM_BASE_INSTRUCTIONS'); "
+    + "print(json.dumps(val, sort_keys=True))",
+    pyPath], { encoding: "utf8" }).trim();
+  const pyMap = JSON.parse(pyJson) as Record<string, string>;
+  assert.deepEqual(Object.keys(pyMap).sort(), [...CUSTOM_INSTRUCTIONS_MODELS].sort());
+  for (const model of CUSTOM_INSTRUCTIONS_MODELS) {
+    assert.equal(pyMap[model], REVIEW_BASE_INSTRUCTIONS);
+  }
+  const fNeon = fixture("gemini-4-neon-xhigh");
+  const fSol = fixture("gpt-6.2-sol");
+  try {
+    writeFileSync(join(fNeon.folder, "launch.json"), JSON.stringify({ ...fNeon.launch, base_instructions: REVIEW_BASE_INSTRUCTIONS }), { mode: 0o600 });
+    assert.equal(readLaunch(fNeon.folder).base_instructions, REVIEW_BASE_INSTRUCTIONS);
+    writeFileSync(join(fNeon.folder, "launch.json"), JSON.stringify({ ...fNeon.launch, base_instructions: "drifted\n" }), { mode: 0o600 });
+    assert.throws(() => readLaunch(fNeon.folder), /基础指令与 worker 合同不一致/);
+    writeFileSync(join(fSol.folder, "launch.json"), JSON.stringify({ ...fSol.launch, base_instructions: REVIEW_BASE_INSTRUCTIONS }), { mode: 0o600 });
+    assert.throws(() => readLaunch(fSol.folder), /不得携带 base_instructions/);
+  } finally {
+    rmSync(fNeon.root, { recursive: true, force: true });
+    rmSync(fSol.root, { recursive: true, force: true });
+  }
 });

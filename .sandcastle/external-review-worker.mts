@@ -1,7 +1,7 @@
 import type { BindMountSandboxHandle, SandboxProvider } from "@ai-hero/sandcastle";
 import { execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, lstatSync, openSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CodexTranscript, OUTPUT_SCHEMA, PROMPT_JSON_MODELS, assertRoute, type ChildModel } from "./codex-child.ts";
@@ -15,7 +15,7 @@ import { gitEnvironment } from "./git-environment.ts";
 export interface ReviewLaunch {
   run_id: string; launch_id: string; pr_number: number; model: ChildModel;
   base_sha: string; merge_base_sha: string; head_sha: string; controller_code_head: string;
-  checkout: string; prompt: string; mode: "review";
+  checkout: string; prompt: string; mode: "review"; base_instructions?: string;
 }
 export const REVIEW_IMAGE = "sandcastle:newchanlun";
 /** #1968：kimi 在 codex exec --output-schema 下把开场白当成终答、零工具调用就结束（PR #1966 实测 3/3）；
@@ -40,7 +40,17 @@ export function readLaunch(folder: string): ReviewLaunch {
   }
   if (!/^[a-f0-9-]{36}$/.test(launch.run_id) || !/^[a-f0-9-]{36}$/.test(launch.launch_id)
     || !Number.isSafeInteger(launch.pr_number) || launch.pr_number <= 0 || launch.mode !== "review"
-    || typeof launch.prompt !== "string" || !launch.prompt.trim()) throw new Error("launch intent 不完整");
+    || typeof launch.prompt !== "string" || !launch.prompt.trim()
+    || (launch.base_instructions !== undefined && (typeof launch.base_instructions !== "string" || !launch.base_instructions.trim()))) {
+    throw new Error("launch intent 不完整");
+  }
+  const expectsCustomInstructions = CUSTOM_INSTRUCTIONS_MODELS.has(launch.model);
+  if (expectsCustomInstructions && launch.base_instructions !== undefined && launch.base_instructions !== REVIEW_BASE_INSTRUCTIONS) {
+    throw new Error("launch 基础指令与 worker 合同不一致");
+  }
+  if (!expectsCustomInstructions && launch.base_instructions !== undefined) {
+    throw new Error("非自定义基础指令模型不得携带 base_instructions");
+  }
   if (realpathSync(launch.checkout) !== launch.checkout || !lstatSync(join(launch.checkout, ".git")).isDirectory()) {
     throw new Error("只接受独立无凭据 clone，不接受 linked worktree");
   }
@@ -311,7 +321,7 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
   process.once("SIGTERM", cancel); process.once("SIGINT", cancel);
   try {
     launch = readLaunch(folder);
-    Object.assign(record, launch, { prompt: undefined });
+    Object.assign(record, launch, { prompt: undefined, base_instructions: undefined });
     record.phase = "lock";
     const lock = openSync(join(folder, "supervisor.lock"), "wx", 0o600);
     ownsLock = true;
@@ -369,9 +379,11 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
     if (cancelled) throw new Error("监督已取消");
     const customInstructions = CUSTOM_INSTRUCTIONS_MODELS.has(launch.model);
     if (customInstructions) {
+      const instructionsText = launch.base_instructions ?? REVIEW_BASE_INSTRUCTIONS;
       const instructions = join(folder, "review-instructions.md");
-      writeFileSync(instructions, REVIEW_BASE_INSTRUCTIONS, { mode: 0o600 });
+      writeFileSync(instructions, instructionsText, { mode: 0o600 });
       await handle.copyFileIn(instructions, "/tmp/external-review-instructions.md");
+      record.base_instructions_sha256 = createHash("sha256").update(instructionsText).digest("hex");
       if (cancelled) throw new Error("监督已取消");
     }
     const promptJson = PROMPT_JSON_MODELS.has(launch.model);

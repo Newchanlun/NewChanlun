@@ -212,6 +212,29 @@ def test_old_contract_is_never_dispatched_as_current_resume(lane, monkeypatch, p
     assert external_review.POLICY == "external-pr-v3-gpt62-neon"
 
 
+def test_old_contract_unpublished_a1_does_not_shadow_resumable_new_contract_a2(lane, monkeypatch):
+    import test_external_review as _external_review
+
+    sweep, host, _ = make(lane, run=False)
+    with monkeypatch.context() as legacy:
+        _external_review._use_contract(legacy, _external_review.LEGACY_MODELS, _external_review.LEGACY_POLICY)
+        a1 = lane.target(1810, 1)
+    a1_folder = lane.state_root / "runs" / a1.key
+    a1_outcome = {"verdict": "FAILED", "reviews": [{"model": _external_review.LEGACY_MODELS[0], "verdict": "FAILED"}]}
+    (a1_folder / "outcome.json").write_text(json.dumps(a1_outcome))
+    a1_target_before = (a1_folder / "target.json").read_text()
+    a1_outcome_before = (a1_folder / "outcome.json").read_text()
+
+    a2 = lane.target(1810, 2)
+    assert a2.attempt == 2 and a2.base_sha == a1.base_sha and a2.head_sha == a1.head_sha
+
+    actions = sweep.tick()
+    assert acts(actions) == ["resume-review"]
+    assert [(n, a) for n, a, _ in host.spawned] == [(1810, 2)]
+    assert (a1_folder / "target.json").read_text() == a1_target_before
+    assert (a1_folder / "outcome.json").read_text() == a1_outcome_before
+
+
 def test_explicit_reattempt_by_operator_is_left_alone(lane):
     sweep, host, _ = make(lane)
     sweep.tick()
