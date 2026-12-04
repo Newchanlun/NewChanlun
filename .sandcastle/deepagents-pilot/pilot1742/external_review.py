@@ -1143,7 +1143,8 @@ def _jsonl_lines(raw: bytes) -> list[str]:
 
 
 def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: Path, source: Path, *,
-                    role: ReviewRole = "finder", patch: FrozenPatch | None = None) -> ReviewOutcome:
+                    role: ReviewRole = "finder", patch: FrozenPatch | None = None,
+                    raise_missing: bool = False) -> ReviewOutcome:
     model = VERIFIER_MODEL if role == "verifier" else ""
 
     def failed(reason: str) -> ReviewOutcome:
@@ -1259,9 +1260,9 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
     except _SourceObjectsMissing:
         raise  # 文件清单读不到是源对象问题，不能归咎于已派发工蜂。
     except subprocess.CalledProcessError:
-        if patch is not None:
+        if patch is not None or raise_missing:
             raise _SourceObjectsMissing("needs_source_sync") from None
-        # 来源对象库取不出冻结补丁（如旧 run 的 head 已被 gc）：证不了审查员读过补丁，记 FAILED，不中断流程
+        # 直接校验（含旧契约恢复）保留取不到冻结补丁时的 FAILED 语义。
         return failed("取不出冻结候选补丁，无法核验审查员是否读取")
     except (OSError, KeyError, ValueError, RecursionError, TypeError, IndexError, AttributeError, IdentityError):
         return failed("缺日志、解析失败或日志不符")
@@ -2280,7 +2281,7 @@ class ExternalReview:
             return ReviewOutcome(model, "FAILED", None, "缺日志、解析失败或日志不符")
         if launch.get("model") != model or (role == "verifier" and (prompt is None or launch.get("prompt") != prompt)):
             return ReviewOutcome(model, "FAILED", None, "模型或核实提示词与本次派发不符")
-        outcome = validate_review(target, launch, receipt, worker, self.source, role=role, patch=patch)
+        outcome = validate_review(target, launch, receipt, worker, self.source, role=role, patch=patch, raise_missing=True)
         if outcome.verdict == "FAILED":
             return outcome
         if (_read_terminal_receipt(worker, target, require_dispatch_binding=True) != receipt

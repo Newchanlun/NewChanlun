@@ -17,8 +17,9 @@ head 提交早于 48 小时的垫底；只改先后，不改派不派。合入�
 （launch、resume-review），每轮记一行 rate-limit-backoff；发布续跑、追平、合入与撤原生 auto-merge 照常。
 派发绑定决策时的 head 和 base；续跑另绑定已登记的 run ID。冻结登记时再次核对，不符就不审。
 启用合入时，strict 下落后的 PR 通常先追平、再审新 head；有未发布终态则保留原 head。
-发起前确认宿主对象库能读取 base、head、共同祖先及冻结补丁所需对象；派发审查前还检查完整快照。缺对象时调用 owner 注入的
-sync(number, base, head)，未注入或同步后仍不全则报 needs-source-sync，不占用续跑机会。
+发起前确认宿主对象库能读取 base、head、共同祖先及冻结补丁所需对象；派发审查前还检查完整快照，续发尚未发布的沿用结论前
+还检查历史重验所需对象。缺对象时调用 owner 注入的 sync(number, base, head)，未注入或同步后仍不全则报
+needs-source-sync，不占用续跑机会。
 
 合入（--auto-merge，用宿主 gh 凭据；本模块不构造 App 身份，审查身份归 external_review）：不预先挂 auto-merge。
 只有同时满足下列条件才合入，用 REST PUT /pulls/{n}/merge 并带 sha=<该 head>，由 GitHub 服务端拒绝 head 不符（409）：
@@ -81,6 +82,7 @@ import time
 import traceback
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from itertools import pairwise
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -738,10 +740,37 @@ class Sweep:
             return False
         return True  # 共同祖先不唯一由冻结入口判定，fetch 不能解决歧义。
 
-    def _ensure_commits(self, number: int, base: str, head: str, *,
-                        full_snapshot: bool = False) -> tuple[str, dict | None] | None:
+    def _has_reuse_publish_objects(self, entries: list[tuple[Path, ReviewTarget]], folder: Path,
+                                   target: ReviewTarget, outcome: dict) -> bool:
+        if any(old.head_sha == target.head_sha and (old_folder != folder or old.run_id != target.run_id)
+               for old_folder, old in entries):
+            return True  # 同 head 另有登记时，子进程不读历史补丁，直接拒绝沿用。
+        reused = outcome.get("reused_from")
+        source_id = reused.get("run_id") if isinstance(reused, dict) else None
+        source = self.lane.source
         try:
-            if self._has_source_objects(base, head, full_snapshot=full_snapshot):
+            for old_folder, old in entries:
+                if old_folder == folder:
+                    continue
+                base, head = old.merge_base_sha, old.head_sha
+                if not self._has_commits(base, head):
+                    return False
+                computed = _external_review.patch_identity(source, base, head, timeout=GIT_CHECK_TIMEOUT_SECONDS)
+                if old.run_id == source_id or computed == target.patch_id:
+                    _external_review._patch_identity_and_check_blobs(source, base, head, timeout=GIT_CHECK_TIMEOUT_SECONDS)
+        except (subprocess.CalledProcessError, _external_review._SourceObjectsMissing):
+            return False
+        return True
+
+    def _ensure_commits(self, number: int, base: str, head: str, *,
+                        full_snapshot: bool = False,
+                        additional_objects: Callable[[], bool] | None = None) -> tuple[str, dict | None] | None:
+        def has_objects() -> bool:
+            return (self._has_source_objects(base, head, full_snapshot=full_snapshot)
+                    and (additional_objects is None or additional_objects()))
+
+        try:
+            if has_objects():
                 return None
             if self.sync is None:
                 return "needs-source-sync", None
@@ -756,7 +785,7 @@ class Sweep:
                 detail = detail.decode(errors="replace") if isinstance(detail, bytes) else str(detail)
                 return "source-unreadable", {"unreadable": source,
                                              "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
-            return None if self._has_source_objects(base, head, full_snapshot=full_snapshot) else ("needs-source-sync", None)
+            return None if has_objects() else ("needs-source-sync", None)
         except subprocess.TimeoutExpired:
             return "source-unreadable", {"unreadable": "本地 Git 对象", "reason": "Git 对象检查超时"}
 
@@ -785,7 +814,8 @@ class Sweep:
             base = pr["base"]["sha"]
         if number in busy:
             return "running", None
-        all_targets = self._registered_head_runs(number, head)
+        pr_entries = self._registered_pr_runs(number)
+        all_targets = [(folder, target) for folder, target in pr_entries if target.head_sha == head]
         try:
             latest = self._latest_current_run(all_targets)
         except EffectPending:
@@ -808,8 +838,11 @@ class Sweep:
                     return "needs-reconcile", None
                 if running >= self.max_running:
                     return "queued", None
-                # 子进程认领终态前仍须冻结补丁；缺对象时不能消耗唯一的续跑机会。
-                if (source_problem := self._ensure_commits(number, base, head)) is not None:
+                # 认领已发终态只冻结当前补丁；未发的沿用结论还要重验历史来源。
+                reuse_objects = (partial(self._has_reuse_publish_objects, pr_entries, folder, latest_target, outcome)
+                                 if disposition == "unpublished" and outcome is not None and "reused_from" in outcome
+                                 else None)
+                if (source_problem := self._ensure_commits(number, base, head, additional_objects=reuse_objects)) is not None:
                     return source_problem
                 return self._resume_once(latest_target, "publish")
         if running >= self.max_running:

@@ -2152,6 +2152,132 @@ def test_resume_publish_waits_for_git_objects(lane, tmp_path, terminal, missing,
     assert len(sync_calls) == {"未注入": 0, "首次失败": 2, "当轮补齐": 1}[sync_result]
 
 
+def _interrupted_rebased_reuse(lane, env, monkeypatch, tmp_path):
+    _external_review._separate_controller(monkeypatch, tmp_path)
+    folder = _external_review._interrupt_before_reuse_success(
+        lane, env, monkeypatch, advance=_external_review._rebase_without_old_head)
+    target = ReviewTarget(**review._read(folder / "target.json"))
+    return folder, target
+
+
+@pytest.mark.parametrize("missing", ["source-head", "source-tree", "source-blob", "other-head"])
+def test_unpublished_reuse_preflights_historical_objects_before_resume(lane, env, monkeypatch, tmp_path, missing):
+    other_head = None
+    if missing == "other-head":
+        pr = lane.gateway.pr
+        source_head = pr["head"]["sha"]
+        tree = git(lane.source, "rev-parse", f"{env.base}^{{tree}}")
+        other_head = git(lane.source, "commit-tree", tree, "-p", env.base, "-m", "unrelated historical run")
+        pr["head"]["sha"] = other_head
+        lane.target(1810, 1)
+        pr["head"]["sha"] = source_head
+
+    folder, target = _interrupted_rebased_reuse(lane, env, monkeypatch, tmp_path)
+    path = folder / "outcome.json"
+    saved = review._read(path)
+    original = path.read_bytes()
+    source_head = saved["reused_from"]["head_sha"]
+    rev = {"source-head": source_head, "source-tree": f"{source_head}^{{tree}}",
+           "source-blob": f"{source_head}:changed-1", "other-head": other_head}[missing]
+    obj = _external_review._loose_object(lane.source, rev)
+    backup = obj.read_bytes()
+    sweep, host, _ = make(lane, run=False)
+    marker = sweep._resumes(target)
+    current_objects = sweep._has_source_objects
+    sent = lane.gateway.sent.copy()
+
+    def lose_blob_after_current_probe(*args, **kwargs):
+        # 同补丁共享改动 blob；在当前对象检查通过之后、历史检查之前模拟丢失。
+        assert current_objects(*args, **kwargs)
+        obj.unlink()
+        return True
+
+    with monkeypatch.context() as scoped:
+        if missing == "source-blob":
+            scoped.setattr(sweep, "_has_source_objects", lose_blob_after_current_probe)
+        else:
+            obj.unlink()
+            assert current_objects(target.base_sha, target.head_sha)
+        calls = _watch_host_git(scoped)
+        assert sweep.decide(lane.gateway.pr, set(), 0, False) == ("needs-source-sync", None)
+        if missing == "source-blob":
+            assert calls.count(("cat-file", "--batch-check=%(objecttype)")) == 2
+
+    assert not marker.exists() and not host.spawned
+    assert path.read_bytes() == original and lane.gateway.sent == sent
+    sync_calls = []
+
+    def sync(*args):
+        assert not marker.exists()
+        sync_calls.append(args)
+        obj.write_bytes(backup)
+
+    if missing == "source-head":
+        sweep.sync = sync  # 当前对象已齐，旧对象缺失也须触发同步并当轮复查。
+    else:
+        obj.write_bytes(backup)
+    host.run = True
+    assert sweep.decide(lane.gateway.pr, set(), 0, False)[0] == "resume-publish"
+    assert marker.is_file() and host.spawned == [(1810, target.attempt, target.head_sha)]
+    assert host.bindings == [(target.base_sha, target.run_id)]
+    assert sync_calls == ([(1810, target.base_sha, target.head_sha)] if sweep.sync else [])
+    result = review._read(path)
+    assert result["run_id"] == target.run_id and result["reused_from"] == saved["reused_from"]
+    assert result["verdict"] == "PASS" and result["publication"]["state"] == "success"
+    assert lane.gateway.sent == [*sent, "success"] and _external_review._launches(lane) == len(MODELS)
+
+
+def test_unpublished_reuse_history_timeout_preserves_resume(lane, env, monkeypatch, tmp_path):
+    folder, target = _interrupted_rebased_reuse(lane, env, monkeypatch, tmp_path)
+    source_head = review._read(folder / "outcome.json")["reused_from"]["head_sha"]
+    sweep, host, _ = make(lane, run=False, sync=lambda *_: pytest.fail("超时不是缺对象，不同步"))
+    real_git = review._git
+
+    def timeout_history(root, *args, **kwargs):
+        if args[0] == "diff-tree" and args[-1] == source_head:
+            assert kwargs.get("timeout") == module.GIT_CHECK_TIMEOUT_SECONDS
+            raise subprocess.TimeoutExpired(args, module.GIT_CHECK_TIMEOUT_SECONDS)
+        return real_git(root, *args, **kwargs)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(review, "_git", timeout_history)
+        assert sweep.decide(lane.gateway.pr, set(), 0, False) == (
+            "source-unreadable", {"unreadable": "本地 Git 对象", "reason": "Git 对象检查超时"})
+    assert not sweep._resumes(target).exists() and not host.spawned
+    host.run = True
+    assert sweep.decide(lane.gateway.pr, set(), 0, False)[0] == "resume-publish"
+    assert review._read(folder / "outcome.json")["publication"]["state"] == "success"
+
+
+@pytest.mark.parametrize("reason", ["superseded", "patch-id", "claimable"])
+def test_reuse_resume_does_not_treat_stale_or_claimable_as_missing_source(lane, env, monkeypatch, tmp_path, reason):
+    folder, target = _interrupted_rebased_reuse(lane, env, monkeypatch, tmp_path)
+    path = folder / "outcome.json"
+    saved = review._read(path)
+    reused = saved["reused_from"]
+    if reason == "superseded":
+        newer = lane.target(1810, 2)
+        # 本轮仍是最新当前契约裁决，但任何同 head 的其他登记都会拒绝沿用。
+        review._save(folder.parent / newer.key / "target.json", asdict(replace(newer, review_contract=_OLD_CONTRACT)))
+    elif reason == "patch-id":
+        source = next(p for p in folder.parent.glob("*/target.json") if review._read(p)["run_id"] == reused["run_id"])
+        review._save(source, {**review._read(source), "patch_id": "sha256:" + "f" * 64})
+    else:
+        sent = lane.review_pr(1810, expect_run_id=target.run_id)
+        sent.pop("publication")  # success journal 已完成，只缺 outcome 的发布回填。
+        review._save(path, sent)
+    if reason != "patch-id":
+        _external_review._loose_object(lane.source, reused["head_sha"]).unlink()
+
+    sweep, host, _ = make(lane)
+    states = lane.gateway.sent.copy()
+    assert sweep.decide(lane.gateway.pr, set(), 0, False)[0] == "resume-publish"
+    assert host.bindings == [(target.base_sha, target.run_id)]
+    result = review._read(path)
+    assert result["verdict"] == ("PASS" if reason == "claimable" else "STALE")
+    assert lane.gateway.sent == states and _external_review._launches(lane) == len(MODELS)
+
+
 @pytest.mark.parametrize("stage", ["launch", "resume-publish"])
 @pytest.mark.parametrize("missing", ["共同祖先", "补丁 blob"])
 def test_decide_preserves_dispatch_opportunity_until_patch_is_readable(lane, tmp_path, monkeypatch, stage, missing):

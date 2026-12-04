@@ -7,6 +7,7 @@ import sys
 import uuid
 from dataclasses import asdict, replace
 from pathlib import Path
+from threading import Barrier
 from types import SimpleNamespace
 
 import httpx
@@ -150,6 +151,64 @@ def _loose_object(source, rev):
 
 def _loose_patch_blob(source, head):
     return _loose_object(source, f"{head}:changed-1")
+
+
+@pytest.mark.parametrize("phase", ["finder", "verifier", "adopted-verifier", "fallback-verifier"])
+def test_completed_worker_patch_loss_preserves_attempt_and_receipts(lane, monkeypatch, phase):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    verifier = module._verifier_slot()
+    slots = MODELS if phase == "finder" else (*MODELS, verifier)
+    if phase != "finder":
+        _modes(lane, **{MODELS[0]: "BLOCK"})
+    blob = _loose_patch_blob(lane.source, target.head_sha)
+    backup = blob.read_bytes()
+    settle = lane._settle_dispatched
+    receipts = {}
+
+    def read_receipts():
+        return {slot: (folder / slot / "receipt.json").read_bytes() for slot in slots}
+
+    def lose_blob():
+        receipts.update(read_receipts())
+        blob.unlink()
+
+    both_finders_done = Barrier(len(MODELS), action=lose_blob)
+
+    def interrupt_or_lose_blob(target, slot, folder, process=None):
+        settle(target, slot, folder, process)
+        if phase == "finder":
+            both_finders_done.wait(timeout=30)
+        elif slot == verifier:
+            if phase == "adopted-verifier" and process is not None:
+                receipts.update(read_receipts())
+                raise KeyboardInterrupt
+            if receipts:
+                assert read_receipts() == receipts
+            lose_blob()
+            if phase == "fallback-verifier":
+                raise RuntimeError("核实监督观察中断")
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(lane, "_settle_dispatched", interrupt_or_lose_blob)
+        if phase == "adopted-verifier":
+            with pytest.raises(KeyboardInterrupt):
+                lane.review_pr(1810)
+        with pytest.raises(IdentityError, match="^needs_source_sync$"):
+            lane.review_pr(1810)
+
+    assert lane.gateway.sent == ["pending"] and not (folder / "outcome.json").exists()
+    assert not (folder / "effects" / "status-error.json").exists()
+    assert _launches(lane) == len(slots)
+    assert read_receipts() == receipts
+    assert all(json.loads(raw)["status"] == "completed" for raw in receipts.values())
+
+    blob.write_bytes(backup)
+    result = lane.review_pr(1810, expect_run_id=target.run_id)
+    expected = ("PASS", "success") if phase == "finder" else ("BLOCK", "failure")
+    assert (result["verdict"], result["state"]) == expected and result["run_id"] == target.run_id
+    assert lane.gateway.sent == ["pending", expected[1]]
+    assert _launches(lane) == len(slots) and read_receipts() == receipts
 
 
 @pytest.mark.parametrize("phase", ["并发发现者", "串行恢复", "核实器"])
@@ -3217,21 +3276,25 @@ def test_resumed_reuse_does_not_publish_after_newer_same_head_attempt(lane, env,
     assert result["verdict"] != "PASS" and "success" not in lane.gateway.sent[len(sent):]
 
 
-@pytest.mark.parametrize("object_kind", ["历史提交", "历史树", "补丁摘要冲突"])
-def test_unpublished_reuse_waits_for_historical_objects(lane, env, monkeypatch, tmp_path, object_kind):
+def _separate_controller(monkeypatch, tmp_path):
     controller = tmp_path / "controller"
     git(tmp_path, "init", "-q", str(controller))
     git(controller, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
         "commit", "--allow-empty", "-qm", "审查控制器")
     monkeypatch.setattr(module, "SOURCE_REPO", controller)
 
-    def advance_without_old_head(lane, env):
-        _advance_main(lane, env)
-        pr = lane.gateway.pr
-        tree = git(lane.source, "rev-parse", pr["head"]["sha"] + "^{tree}")
-        pr["head"]["sha"] = git(lane.source, "commit-tree", tree, "-p", pr["base"]["sha"], "-m", "rebase")
 
-    folder = _interrupt_before_reuse_success(lane, env, monkeypatch, advance=advance_without_old_head)
+def _rebase_without_old_head(lane, env):
+    _advance_main(lane, env)
+    pr = lane.gateway.pr
+    tree = git(lane.source, "rev-parse", pr["head"]["sha"] + "^{tree}")
+    pr["head"]["sha"] = git(lane.source, "commit-tree", tree, "-p", pr["base"]["sha"], "-m", "rebase")
+
+
+@pytest.mark.parametrize("object_kind", ["历史提交", "历史树", "补丁摘要冲突"])
+def test_unpublished_reuse_waits_for_historical_objects(lane, env, monkeypatch, tmp_path, object_kind):
+    _separate_controller(monkeypatch, tmp_path)
+    folder = _interrupt_before_reuse_success(lane, env, monkeypatch, advance=_rebase_without_old_head)
     path = folder / "outcome.json"
     original = path.read_bytes()
     saved = module._read(path)
