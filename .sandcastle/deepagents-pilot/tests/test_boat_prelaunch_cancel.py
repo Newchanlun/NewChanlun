@@ -246,22 +246,16 @@ def test_agent_status_resumes_preparation_through_dispatch_without_new_vm(env, l
     monkeypatch.setattr(boat_execution, "BoatCLI", lambda: cli)
     resumed = env.reopen()
     engine = resumed.execution
-    monkeypatch.setattr(engine, "_build", lambda *_: resumed.dir / "boat/packages" / binding.package_id)
+    monkeypatch.setattr(engine, "_build", lambda *_: resumed.dir / "pkg")
     provisioned = []
     monkeypatch.setattr(engine, "_provision_key", lambda b: provisioned.append(b.sandbox_id))
     engine.fork_api = SimpleNamespace(fork=lambda _: pytest.fail("恢复创建了新 VM"))
     files = [{"path": "demo/resumed.txt", "mode": "100644", "content": base64.b64encode(b"done").decode()}]
     receipt = payload(resumed, engine, key, files)
     receipt["record"]["result"]["status"] = "completed"
-    import hashlib
-
-    req_file = resumed.dir / "boat/packages" / binding.package_id / "request.json"
     cli.handlers["exec"] = lambda command: (
-        {"request_sha256": hashlib.sha256(req_file.read_bytes()).hexdigest()}
-        if "request_sha256" in command
-        else ({"identity": binding.identity, "package_id": binding.package_id, "state": "receipt"}
-              if " observe " in command else {})
-    )
+        {"identity": binding.identity, "package_id": binding.package_id, "state": "receipt"}
+        if " observe " in command else {})
 
     def scp(source, target):
         if source.endswith("/claim/receipt.json"):

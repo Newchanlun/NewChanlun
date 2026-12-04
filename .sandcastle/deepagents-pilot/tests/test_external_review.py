@@ -2735,3 +2735,80 @@ def test_corrupted_null_item_completed_after_pass_is_rejected(lane):
     ev_path.write_text("\n".join(lines) + "\n")
     outcome = validate_review(target, launch, receipt, worker, lane.source)
     assert outcome.verdict == "FAILED" and "item.completed" in outcome.reason
+
+
+def test_run_review_adoption_and_recover_stale_reject_mismatched_prompt(lane):
+    """收养已有 reviewer 与 STALE 恢复都必须与 _resume_publication 共用 launch 提示词合同校验。"""
+    first = lane.review_pr(1810, 1)
+    assert first["verdict"] == "PASS"
+    target = ReviewTarget(**first["target"])
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / MODELS[0]
+    launch_path = worker / "launch.json"
+    tampered = json.loads(launch_path.read_text())
+    tampered["prompt"] = "只审一个文件"
+    launch_path.write_text(json.dumps(tampered))
+
+    # 1. 收养路径（receipt 已在、run_review 重新进入收养）：不得判 PASS
+    adopted = lane.run_review(target, MODELS[0], folder)
+    assert adopted.verdict == "FAILED" and "审查合同" in adopted.reason
+
+    # 2. 未发布 PASS 先被 _resume_publication 拒为 STALE；再次恢复进入 recover_stale 仍须拒绝、不得发 success
+    unpublished = dict(first)
+    unpublished.pop("publication", None)
+    (folder / "outcome.json").write_text(json.dumps(unpublished))
+    (folder / "effects" / "status-success.json").unlink(missing_ok=True)
+    sent_before = list(lane.gateway.sent)
+    first_resume = lane.review_pr(1810, 1)
+    assert first_resume["verdict"] == "STALE"
+    second_resume = lane.review_pr(1810, 1)
+    assert second_resume["verdict"] == "STALE"
+    assert "审查合同" in second_resume.get("recovery_refused", "")
+    assert lane.gateway.sent == sent_before
+
+
+def test_resume_publication_publishes_error_for_first_reviewer_prelaunch_failure(lane, monkeypatch):
+    """首位 reviewer 在写入 launch.json 前因空间不足等合法失败、并在发布 error 前中断时，
+    恢复必须凭启动前错误证据补发 error 而非误判 STALE；且伪造 PASS 仍被拒绝。"""
+    orig_prepare = module.prepare_review
+
+    def fail_first(target, source, checkout):
+        if checkout.name == MODELS[0]:
+            raise IdentityError("空间不足：模拟首位 reviewer 启动前失败")
+        return orig_prepare(target, source, checkout)
+
+    monkeypatch.setattr(module, "prepare_review", fail_first)
+    orig_publish = lane.gateway.set_status
+    fail_once = {"done": False}
+
+    def fail_error_publish(sha, context, state, desc):
+        if state == "error" and not fail_once["done"]:
+            fail_once["done"] = True
+            raise EffectPending("模拟写 outcome 后、发 error 前中断")
+        return orig_publish(sha, context, state, desc)
+
+    monkeypatch.setattr(lane.gateway, "set_status", fail_error_publish)
+    with pytest.raises(EffectPending):
+        lane.review_pr(1810, 1)
+
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    assert not (folder / MODELS[0] / "launch.json").exists()
+    assert (folder / MODELS[0] / "prelaunch_error.json").exists()
+    # 清除挂起 effect 模拟崩溃发生在请求发出前，然后恢复发布
+    (folder / "effects" / "status-error.json").unlink(missing_ok=True)
+    resumed = lane.review_pr(1810, 1)
+    assert resumed["verdict"] == "FAILED" and resumed["state"] == "error"
+    assert resumed["publication"]["state"] == "error"
+
+    # 若篡改未发布 outcome.json 为 PASS，含 prelaunch_error.json 时必须拒绝为 STALE
+    forged = dict(resumed)
+    forged.pop("publication", None)
+    forged["verdict"] = "PASS"
+    forged["state"] = "success"
+    (folder / "outcome.json").write_text(json.dumps(forged))
+    (folder / "effects" / "status-success.json").unlink(missing_ok=True)
+    sent_before = list(lane.gateway.sent)
+    rejected = lane.review_pr(1810, 1)
+    assert rejected["verdict"] == "STALE"
+    assert lane.gateway.sent == sent_before

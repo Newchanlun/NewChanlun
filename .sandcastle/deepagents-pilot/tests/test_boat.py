@@ -1,5 +1,4 @@
 import base64
-import hashlib
 import io
 import json
 import os
@@ -345,23 +344,9 @@ def stamp(seconds):
 def prepared_engine(env, monkeypatch, cli, submission='creating', sandbox_id=None):
     run, engine, key, binding = adapter(env, cli, submission)
     engine._store(key, replace(binding, sandbox_id=sandbox_id, deadline=None))
-    package = run.dir / 'boat/packages' / binding.package_id
-    package.mkdir(parents=True, exist_ok=True)
-    (package / '.complete.json').write_text(json.dumps(binding.identity))
-    req_path = package / 'request.json'
-    req_path.write_text(json.dumps({
-        'identity': binding.identity, 'package_id': binding.package_id,
-        'model': str(run.spec.model_for(key.role)),
-    }))
-    if hasattr(cli, 'handlers'):
-        prev_exec = cli.handlers.get('exec')
-        def wrapped_exec(command):
-            if 'request_sha256' in command:
-                return {'request_sha256': hashlib.sha256(req_path.read_bytes()).hexdigest()}
-            if callable(prev_exec):
-                return prev_exec(command)
-            return prev_exec if prev_exec is not None else {}
-        cli.handlers['exec'] = wrapped_exec
+    package = run.dir / 'pkg'
+    package.mkdir()
+    (package / 'request.json').write_text('{}')
     monkeypatch.setattr(engine, '_build', lambda key, binding: package)
     provisioned = []
     monkeypatch.setattr(engine, '_provision_key', lambda binding: provisioned.append(binding.sandbox_id))
@@ -413,10 +398,6 @@ def test_package_unpack_gets_bounded_long_timeout_and_timed_out_unpack_replays_s
             return SimpleNamespace(returncode=0, stdout=json.dumps(row), stderr='')
         if '--detach' in args:
             return SimpleNamespace(returncode=0, stdout=json.dumps({'commandId': 'cmd_x', 'processId': 7}), stderr='')
-        if 'request_sha256' in args[-1]:
-            req_bytes = (run.dir / 'boat/packages' / engine.load(key).package_id / 'request.json').read_bytes()
-            payload_out = json.dumps({'request_sha256': hashlib.sha256(req_bytes).hexdigest()})
-            return SimpleNamespace(returncode=0, stdout=json.dumps({'exitCode': 0, 'stdout': payload_out, 'status': 'exited'}), stderr='')
         code = unpack_codes.pop(0) if 'tar -xzf' in args[-1] else 0
         row = {'exitCode': code, 'stdout': '{}', 'signal': 'SIGTERM' if code else None,
                'status': 'timed_out' if code else 'exited'}
@@ -439,7 +420,7 @@ def test_package_unpack_gets_bounded_long_timeout_and_timed_out_unpack_replays_s
     assert not any('--detach' in c for c in argv)
 
     engine.submit(key)
-    replay = [item for item in timeouts()[len(first):] if 'request_sha256' not in item[1]]
+    replay = timeouts()[len(first):]
     assert [t for t, _ in replay] == ['30', '600'] and replay == first
     assert engine.load(key).submission == 'submitted' and provisioned == ['bx_abc']
     assert sum('--detach' in c for c in argv) == 1
@@ -480,8 +461,7 @@ def test_submit_records_process_id_and_deadline(env, monkeypatch):
     assert binding.submission == 'submitted' and binding.command_id == 'cmd_x' and binding.process_id == 7
     assert 1700 - 130 < binding.deadline - time.time() < 1700 - 110
     assert provisioned == ['bx_abc'] and launched[0][1] == '--detach'
-    req_sha = hashlib.sha256((run.dir / 'boat/packages' / binding.package_id / 'request.json').read_bytes()).hexdigest()
-    assert launched[0][-1].endswith(f' {int(binding.deadline)} {req_sha}')
+    assert launched[0][-1].endswith(' ' + str(int(binding.deadline)))
     run.release()
 
 
@@ -490,19 +470,7 @@ def history_engine(env, submission, history):
     cli = FakeBoat(info={'state': 'running'}, history=[{'commands': history}],
                    detach=lambda *a: launches.append(a) or [{'commandId': 'cmd_new', 'processId': 9}])
     run, engine, key, binding = adapter(env, cli, submission)
-    package = run.dir / 'boat/packages' / binding.package_id
-    package.mkdir(parents=True, exist_ok=True)
-    (package / '.complete.json').write_text(json.dumps(binding.identity))
-    req_path = package / 'request.json'
-    req_path.write_text(json.dumps({
-        'identity': binding.identity, 'package_id': binding.package_id,
-        'model': str(run.spec.model_for(key.role)),
-    }))
-    cli.handlers['exec'] = lambda command: (
-        {'request_sha256': hashlib.sha256(req_path.read_bytes()).hexdigest()}
-        if 'request_sha256' in command
-        else {'identity': binding.identity, 'package_id': 'p1', 'state': 'unclaimed'}
-    )
+    cli.handlers['exec'] = lambda command: {'identity': binding.identity, 'package_id': 'p1', 'state': 'unclaimed'}
     return run, engine, key, binding, launches
 
 

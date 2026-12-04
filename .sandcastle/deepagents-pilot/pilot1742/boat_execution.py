@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import os
 import re
@@ -30,15 +29,7 @@ from .cloud_package import (
     git,
     safe_path,
 )
-from .domain import (
-    EffectUnknown,
-    NotStarted,
-    Running,
-    Terminal,
-    WorkerFact,
-    WorkerKey,
-    parse_model,
-)
+from .domain import EffectUnknown, NotStarted, Running, Terminal, WorkerFact, WorkerKey
 
 ADMISSION_SECONDS = 900
 CONTROL_EXEC_SECONDS = 30
@@ -335,9 +326,7 @@ class BoatExecution(WorkerExecution):
             self._upload(key, binding)
             binding = self._store(key, replace(binding, submission="prepared"))
         self._require_package_spec(binding)
-        request_sha = self._require_package_model(key, binding)
         deadline = self._admit(cast(str, binding.sandbox_id))
-        self._verify_remote_request(binding, request_sha)
         self._provision_key(binding)
         self._launch(key, self._store(key, replace(binding, submission="submitting", deadline=deadline)))
 
@@ -432,21 +421,11 @@ class BoatExecution(WorkerExecution):
         raise ExecutionUnknown("Boat VM等待hydrated超时，保留原sandbox")
 
     def _build(self, key: WorkerKey, binding: BoatBinding) -> Path:
-        expected_model = str(self.run.spec.model_for(key.role))
         local = self.run.dir / "boat/packages" / binding.package_id
         if (local / ".complete.json").exists():
-            self._require_package_model(key, binding)
+            if json.loads((local / ".complete.json").read_text()) != binding.identity:
+                raise ExecutionUnknown("完整工蜂包身份不符")
             return local
-        intent = json.loads((self.run.dir / "intents" / f"{key.name}.json").read_text())
-        if not isinstance(intent, dict):
-            raise ExecutionUnknown("Boat intent 格式无效，拒绝封包")
-        raw_model = intent.get("model")
-        try:
-            intent_model = str(parse_model(raw_model)) if isinstance(raw_model, str) else ""
-        except ValueError as exc:
-            raise ExecutionUnknown(f"Boat 封包拒绝非法 intent 模型：{exc}") from None
-        if not intent_model or intent_model != expected_model:
-            raise ExecutionUnknown(f"Boat intent 模型 {raw_model!r} 与冻结角色模型 {expected_model!r} 不符，拒绝封包")
         if local.exists():
             shutil.rmtree(local)
         staging = local.with_name(f".{local.name}.{uuid4()}.tmp")
@@ -474,6 +453,7 @@ class BoatExecution(WorkerExecution):
                     runtime_sources[name] = show(".sandcastle/" + name)
             for name, source in runtime_sources.items():
                 (staging / "runtime/.sandcastle" / name).write_bytes(source)
+            intent = json.loads((self.run.dir / "intents" / f"{key.name}.json").read_text())
             prompt = (Path(intent["prompt_file"]).read_text().replace(self.config.pstack_source, "/opt/newchanlun/pstack")
                       .replace(str(self.run.source_repo), "/workspace/repo"))
             spec = self.run.signed_spec()
@@ -558,62 +538,13 @@ class BoatExecution(WorkerExecution):
         if problem is not None:
             raise ExecutionUnknown(problem)
 
-    def _require_package_model(self, key: WorkerKey, binding: BoatBinding) -> str:
-        """封包请求中的身份与模型必须匹配当前绑定及冻结角色模型；返回已核验 request.json 的 sha256。"""
-        expected_model = str(self.run.spec.model_for(key.role))
-        local = self.run.dir / "boat/packages" / binding.package_id
-        complete = local / ".complete.json"
-        if not complete.is_file() or complete.is_symlink():
-            raise ExecutionUnknown("Boat 已封包缺少 .complete.json，拒绝复用或派工")
-        try:
-            complete_identity = json.loads(complete.read_text())
-        except (OSError, json.JSONDecodeError) as exc:
-            raise ExecutionUnknown(f"Boat 已封包 .complete.json 不可读：{exc}") from None
-        if complete_identity != binding.identity:
-            raise ExecutionUnknown("完整工蜂包身份不符")
-        request_path = local / "request.json"
-        if not request_path.is_file() or request_path.is_symlink():
-            raise ExecutionUnknown("Boat 已封包缺少 request.json，拒绝复用或派工")
-        try:
-            raw_bytes = request_path.read_bytes()
-            cached_req = json.loads(raw_bytes)
-        except (OSError, json.JSONDecodeError) as exc:
-            raise ExecutionUnknown(f"Boat 已封包 request.json 不可读：{exc}") from None
-        if not isinstance(cached_req, dict):
-            raise ExecutionUnknown("Boat 已封包 request.json 格式无效，拒绝复用或派工")
-        if cached_req.get("identity") != binding.identity or cached_req.get("package_id") != binding.package_id:
-            raise ExecutionUnknown("Boat 已封包 request.json 身份或包 ID 不符，拒绝复用或派工")
-        req_model = cached_req.get("model")
-        try:
-            parsed_req = str(parse_model(req_model)) if isinstance(req_model, str) else ""
-        except ValueError as exc:
-            raise ExecutionUnknown(f"Boat 已封包请求含非法模型：{exc}") from None
-        if not parsed_req or parsed_req != expected_model:
-            raise ExecutionUnknown(f"Boat 已封包模型 {req_model!r} 与冻结角色模型 {expected_model!r} 不符，拒绝复用或派工")
-        return hashlib.sha256(raw_bytes).hexdigest()
-
-    def _verify_remote_request(self, binding: BoatBinding, expected_sha: str) -> None:
-        """发放模型凭据及启动远端监督前，核对 VM 上实际 request.json 摘要与本地已核验封包逐字节一致。"""
-        probe = (
-            "python3 -c 'import hashlib, json, pathlib, sys; "
-            "p = pathlib.Path(sys.argv[1]); "
-            "print(json.dumps({\"request_sha256\": hashlib.sha256(p.read_bytes()).hexdigest()}))' "
-            + shlex.quote(binding.request)
-        )
-        remote = self.cli.exec(cast(str, binding.sandbox_id), probe)
-        if not isinstance(remote, dict) or remote.get("request_sha256") != expected_sha:
-            raise ExecutionUnknown("远端 request.json 摘要与控制端已核验封包不符，拒绝发放模型凭据与派工")
-
     def _launch(self, key: WorkerKey, binding: BoatBinding) -> None:
         from .run import require_free_space
 
         require_free_space(self.run.dir)
         self._require_package_spec(binding)
-        request_sha = self._require_package_model(key, binding)
-        self._verify_remote_request(binding, request_sha)
         launch = self.cli.call("exec", cast(str, binding.sandbox_id), "--detach", "--", "bash", "-lc",
-                               self._command(binding, "submit") + " " + str(int(cast(float, binding.deadline)))
-                               + " " + shlex.quote(request_sha))[-1]
+                               self._command(binding, "submit") + " " + str(int(cast(float, binding.deadline))))[-1]
         self.run._crash("after_boat_submit_before_record")
         self._store(key, replace(binding, submission="submitted", command_id=launch.get("commandId"),
                                  process_id=launch.get("processId")))
