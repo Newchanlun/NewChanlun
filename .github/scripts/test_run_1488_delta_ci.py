@@ -65,12 +65,13 @@ class ParallelRunTest(unittest.TestCase):
         self.lock = threading.Lock()
         self.failing = set()
         self.saved = {k: getattr(MODULE, k, None) for k in
-                      ("required_locks", "select_binary", "same_binary", "sha256", "run_logged", "ESTIMATED_SECONDS")}
+                      ("required_locks", "select_binary", "same_binary", "sha256", "_hash_and_stat", "run_logged", "ESTIMATED_SECONDS")}
         self.env = os.environ.get("CI_1488_TEST_JOBS")
         MODULE.required_locks = lambda mode, target: list(self.LOCKS)
         MODULE.select_binary = lambda *a: {"path": "/fake/bin"}
         MODULE.same_binary = lambda binary: None
         MODULE.sha256 = lambda path: "0" * 64
+        MODULE._hash_and_stat = lambda path: ("0" * 64, (1, 1, 1, 1, 1))
         MODULE.ESTIMATED_SECONDS = {"m::c_long": 600, "m::d_mid": 100}
 
         def fake_run_logged(argv, cwd, log_path, receipts):
@@ -167,10 +168,6 @@ class ParallelRunTest(unittest.TestCase):
         self.assertEqual([n for n in saved if n not in names], [])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class EaccesRetryLogTest(unittest.TestCase):
     """#2025：cargo-eacces-retry.sh 重试成功后，构建日志里先失败、后成功；只认重试标记之后那次。"""
 
@@ -202,3 +199,73 @@ class EaccesRetryLogTest(unittest.TestCase):
         rust, target, failed, ok = self._fixture()
         with self.assertRaisesRegex(ValueError, "未唯一声明成功完成"):
             SELECT_BINARY("\n".join([failed, ok]), rust, target, "bin", "Plain")
+
+
+class SameBinaryFailClosedTest(unittest.TestCase):
+    """#1875：散列期间路径被替换或身份不稳定（sig is None）时必须拒绝继续，而非跳过缓存放行。"""
+
+    def test_same_binary_rejects_unstable_identity_even_when_fd_digest_matches(self):
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = pathlib.Path(tmp) / "s_structure_session"
+            exe.write_bytes(b"original-binary")
+            expected = MODULE.sha256(exe)
+            binary = {"path": str(exe), "sha256": expected}
+            MODULE._VERIFIED_BINARY_STATS.clear()
+            with mock.patch.object(MODULE, "_hash_and_stat", return_value=(expected, None)):
+                with self.assertRaisesRegex(ValueError, "已改变"):
+                    MODULE.same_binary(binary)
+            self.assertNotIn((str(exe), expected), MODULE._VERIFIED_BINARY_STATS)
+
+    def test_same_binary_caches_stable_identity_and_rechecks_on_change(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = pathlib.Path(tmp) / "s_structure_session"
+            exe.write_bytes(b"original-binary")
+            expected = MODULE.sha256(exe)
+            binary = {"path": str(exe), "sha256": expected}
+            MODULE._VERIFIED_BINARY_STATS.clear()
+            MODULE.same_binary(binary)
+            self.assertIn((str(exe), expected), MODULE._VERIFIED_BINARY_STATS)
+            # 替换文件内容：stat 变化触发重新散列并拒绝
+            exe.write_bytes(b"replaced-binary-different-len")
+            with self.assertRaisesRegex(ValueError, "已改变"):
+                MODULE.same_binary(binary)
+            self.assertNotIn((str(exe), expected), MODULE._VERIFIED_BINARY_STATS)
+
+    def test_final_receipt_rejects_unstable_identity_even_when_fd_digest_matches(self):
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            out = root / "out"
+            out.mkdir()
+            exe = root / "s_structure_session"
+            exe.write_bytes(b"original-binary")
+            expected = MODULE.sha256(exe)
+            report = {"targets": {}}
+            lock = {"name": "m::only", "lane": "L", "target": "bin", "modes": ["Native"]}
+            with (
+                mock.patch.object(MODULE, "required_locks", return_value=[lock]),
+                mock.patch.object(MODULE, "run_logged", side_effect=lambda argv, cwd, log_path, receipts: (
+                    log_path.write_text(
+                        "m::only: test\n" if "--list" in argv
+                        else "test m::only ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n"
+                    ) if "--no-run" not in argv else log_path.write_text(""),
+                    0,
+                )[1]),
+                mock.patch.object(MODULE, "select_binary", return_value={"path": str(exe), "sha256": expected}),
+                mock.patch.object(MODULE, "same_binary", return_value=None),
+                mock.patch.object(MODULE, "_hash_and_stat", return_value=(expected, None)),
+            ):
+                ok = MODULE.run_target(root, root, out, "bin", "Native", report)
+            self.assertFalse(ok)
+            self.assertIn("已改变", report["targets"]["bin"].get("error", ""))
+
+
+if __name__ == "__main__":
+    unittest.main()

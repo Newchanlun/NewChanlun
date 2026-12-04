@@ -27,7 +27,13 @@ trap 'rm -rf "$work"' EXIT
 list_tests() {
   local features="$1" out="$2"
   shift 2
-  cargo test --locked --features "$features" "$@" --jobs "${CI_CARGO_JOBS:-1}" -- --list >"$out.raw"
+  local cmd=(env)
+  # 仅对带特性的 S bin 局部开 opt-level=1（debug_assertions/overflow_checks 保持 dev 默认 true，
+  # 其余仅 --list 或零耗时 lib 步保持 -O0，第三方依赖复用 opt-level=2 缓存）。
+  if [[ "$features" != "$base_features" && " $* " == *" --bin "* ]]; then
+    cmd+=(CARGO_PROFILE_DEV_OPT_LEVEL=1)
+  fi
+  "${cmd[@]}" cargo test --locked --features "$features" "$@" --jobs "${CI_CARGO_JOBS:-1}" -- --list >"$out.raw"
   sed -n 's/: test$//p' "$out.raw" | LC_ALL=C sort >"$out"
 }
 
@@ -36,14 +42,25 @@ list_tests() {
 #   「新增集合为空即失败」仍按完整集合判定。不设或 0/1 时执行全部。
 run_delta() {
   local target="$1"; shift
-  local sel part=() i n k
+  local sel part=() part_count=0 i n k
   if [[ "$target" == lib ]]; then sel=(--lib); else sel=(--bin s_structure_session); fi
   IFS=/ read -r i n <<<"${CI_TEST_PART:-0/1}"
-  for (( k = i; k < $#; k += n )); do part+=("${@:k+1:1}"); done
-  echo "feature_delta target=$target part=$i/$n run=${#part[@]} of $#"
-  (( ${#part[@]} == 0 )) && return 0
-  cargo test --locked --features "$base_features,$feature" "${sel[@]}" --jobs "${CI_CARGO_JOBS:-1}" -- --exact "${part[@]}"
+  for (( k = i; k < $#; k += n )); do
+    part+=("${@:k+1:1}")
+    part_count=$((part_count + 1))
+  done
+  echo "feature_delta target=$target part=$i/$n run=$part_count of $#"
+  (( part_count == 0 )) && return 0
+  local cmd=(env)
+  if [[ "$target" == bin ]]; then
+    cmd+=(CARGO_PROFILE_DEV_OPT_LEVEL=1)
+  fi
+  "${cmd[@]}" cargo test --locked --features "$base_features,$feature" "${sel[@]}" --jobs "${CI_CARGO_JOBS:-1}" -- --exact "${part[@]}"
 }
+
+# #1875：基准 s_session 的 --lib 与 S bin 并行预编译（同一次 cargo 调度重叠前端/链接，
+#   随后 --list 直接复用产物，输出逐行不变；CI_CARGO_JOBS=1 时自动退回串行）。
+cargo test --locked --features "$base_features" --lib --bin s_structure_session --jobs "${CI_CARGO_JOBS:-1}" --no-run
 
 total=0
 for target in lib bin; do
@@ -73,7 +90,7 @@ for target in lib bin; do
       names+=("$name")
     done <"$work/$target.delta"
     echo "feature_delta target=$target skipped_elsewhere=$skipped"
-    run_delta "$target" "${names[@]}"
+    run_delta "$target" "${names[@]+"${names[@]}"}"
   fi
   total=$(( total + count ))
 done

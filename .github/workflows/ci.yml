@@ -212,29 +212,17 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          # #297：nautilus_trader 的 manylinux wheel 单体 182.5 MB，冷装占安装段大头。
-          #   pip 的 HTTP cache 兜住它 ⟹ 二次跑起该 wheel 不再走网络。
-          cache: pip
-          cache-dependency-path: pyproject.toml
 
-      # #297：newchan_rust 是本仓 rust/ 的 PyO3 扩展（maturin backend，
-      #   rust/Cargo.toml crate-type = ["cdylib","rlib"]）。默认 feature 的依赖树只有
-      #   28 个 crate（nautilus-* 全是 optional，仅 nautilus/backtest_bin feature 才拉），
-      #   本机 macOS arm64 实测冷编译（registry 已暖）11.7s、target 产物 92 MB。
-      #   ⟹ 缓存 registry + target 后二次跑接近零成本；CI ubuntu 2 核未实测，
-      #   照实预估首跑 1.5–3 min（含 crates.io 下载 + maturin wheel 拉取）。
-      #   前提：GitHub 托管 ubuntu runner 镜像自带 Rust 工具链（cargo/rustc stable），
-      #   本步不另装；若某天镜像去掉 Rust，这里需补 rust-toolchain 安装步。
-      - name: Cache cargo (registry + newchan_rust target)
-        if: needs.changes.outputs.formal_math_only != 'true'
+      # 仅 main push 读写编译/wheel 缓存；PR 作业不在 PR 缓存作用域恢复可执行产物，避免同 PR 历史提交污染后续提交。
+      - name: Cache uv (main only)
+        if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # #297：nautilus_trader 的 manylinux wheel 单体 182.5 MB，冷装占安装段大头。
+        #   uv cache 兜住所有 wheel 并在同盘硬链安装，二次跑起安装段从 ~52 s 降到数秒。
         uses: actions/cache@v4
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cache/newchan-rust-target
-          key: cargo-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-py313-${{ hashFiles('pyproject.toml') }}
+          restore-keys: uv-${{ runner.os }}-py313-
 
       - name: Install dependencies
         if: needs.changes.outputs.formal_math_only != 'true'
@@ -250,34 +238,74 @@ jobs:
         #
         # 装法取舍（两案，取 A）：
         #   A. 预编 wheel（本步采用）——PyPI 已发 cp313 manylinux_2_35_x86_64 wheel
-        #      （1.229.0，182.5 MB；ubuntu-latest glibc ≥ 2.35 满足），一行 pip install
+        #      （1.229.0，182.5 MB；ubuntu-latest glibc ≥ 2.35 满足），一行安装
         #      即可，**完全绕开 nautilus 的 Rust 源码编译**。
         #   B. 源码编译（未采用）——sdist 9 MB，但要拉 nautilus 全 Rust workspace，
         #      CI 上分钟级到十分钟级，无收益。
         #   版本锁 1.229.0：对齐本机上游克隆 ~/Projects/NewChanlun/nautilus_trader 的版本，
         #   避免 CI 随 PyPI 最新版（现 1.230.0）漂移。requires-python <3.15,>=3.12 与本 job 的 3.13 相容。
-        #
-        # 本机实测耗时（macOS arm64 / Python 3.13.9 / pip cache 暖；CI ubuntu 2 核会更慢）：
-        #   pip install -e ".[test]"            1m16s
-        #   pip install nautilus_trader==1.229  17.7s（含 156 MB macOS wheel 下载）
-        #   pip install ./rust（maturin 冷编）   11.7s
+        #   同步安装 rust/pyproject.toml 声明的 [build-system].requires，使 PR 与 main 均以同一已解析
+        #   构建后端版本执行 `--no-build-isolation` 构建。
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[test]" pytest-xdist
-          pip install "nautilus_trader==1.229.0"
-          CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" pip install ./rust
+          export UV_CACHE_DIR="$HOME/.cache/uv"
+          command -v uv >/dev/null 2>&1 || python -m pip install -q uv
+          rust_build_reqs_raw=$(python -c 'import tomllib
+          reqs = tomllib.load(open("rust/pyproject.toml", "rb"))["build-system"]["requires"]
+          assert reqs, "rust/pyproject.toml build-system.requires 为空"
+          for req in reqs:
+              print(req)')
+          mapfile -t rust_build_reqs <<< "$rust_build_reqs_raw"
+          uv pip install --system --python "$(command -v python)" -e ".[test]" pytest-xdist "nautilus_trader==1.229.0" "${rust_build_reqs[@]}"
+
+      # #297：newchan_rust 是本仓 rust/ 的 PyO3 扩展（maturin PEP 517 release backend，
+      #   rust/Cargo.toml crate-type = ["cdylib","rlib"]）。默认 feature 的依赖树只有
+      #   28 个 crate（nautilus-* 全是 optional，仅 nautilus/backtest_bin feature 才拉）。
+      #   main push 仅缓存第三方依赖编译产物；本仓 newchan_rust crate 在 PR 与 main 上均始终从当前源码重建。
+      #   前提：GitHub 托管 ubuntu runner 镜像自带 Rust 工具链（cargo/rustc stable），
+      #   本步不另装；若某天镜像去掉 Rust，这里需补 rust-toolchain 安装步。
+      - name: Compute cargo deps cache key (main only)
+        if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: cargo-deps-key
+        run: |
+          echo "rustc_fp=$(rustc -vV | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache cargo (registry + third-party deps target, main only)
+        if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/newchan-rust-target
+          key: cargo-release-deps-main-v4-${{ runner.os }}-${{ steps.cargo-deps-key.outputs.rustc_fp }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            cargo-release-deps-main-v4-${{ runner.os }}-${{ steps.cargo-deps-key.outputs.rustc_fp }}-
 
       - name: Build and install newchan_rust extension
         if: needs.changes.outputs.formal_math_only != 'true'
-        run: pip install ./rust
+        run: |
+          export UV_CACHE_DIR="$HOME/.cache/uv"
+          wheel_dir="$RUNNER_TEMP/newchan-rust-wheel"
+          rm -rf "$wheel_dir"
+          mkdir -p "$wheel_dir"
+          if [ -d "$HOME/.cache/newchan-rust-target" ]; then
+            # 只复用第三方依赖编译产物，强制从当前源码重编本仓 crate。
+            CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml -p newchan_rust
+            CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml --release -p newchan_rust
+          fi
+          CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" python -m pip wheel --no-build-isolation --no-deps --wheel-dir "$wheel_dir" ./rust
+          # 缓存保存前清理本仓 crate 产物，确保 target 缓存仅含第三方依赖。
+          CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml -p newchan_rust
+          CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml --release -p newchan_rust
+          uv pip install --system --python "$(command -v python)" --no-deps "$wheel_dir"/newchan_rust-*.whl
 
       - name: Run tests with coverage
         if: needs.changes.outputs.formal_math_only != 'true'
         # -rs 是 #324 的 090 要求：显式打印 skip 原因。
-        # #1875：-n 4 与托管 runner 4 核一致。Belay 同机：串行 100.7 s，-n 4 两轮 72.8 / 79.1 s，
-        #   通过数与失败集合逐项相同（4926 passed，3 个环境错误一致）。只改 .sandcastle 的 PR 与同 PR 复用命中的
-        #   run 不跑 Rust，CI 下限取决于本作业和 deepagents-pilot。pytest-cov 支持 xdist，覆盖率在各进程合并。
-        run: pytest -m "not slow" -n 4 --tb=short -q -rs --cov=newchan --cov-report=term-missing --cov-report=xml:coverage.xml
+        # #1875：-n 4 与托管 runner 4 核一致；--dist=worksteal 消除慢用例集中在单 worker 的长尾。
+        #   Boat 4 核实测 -n 4（73.88 s）→ -n 4 --dist=worksteal（38.24 s，1.93×），通过/跳过/失败集合逐项相同。
+        #   只改 .sandcastle 的 PR 与同 PR 复用命中的 run 不跑 Rust，CI 下限取决于本作业和 deepagents-pilot。
+        run: pytest -m "not slow" -n 4 --dist=worksteal --tb=short -q -rs --cov=newchan --cov-report=term-missing --cov-report=xml:coverage.xml
 
       - name: Upload coverage report
         if: ${{ !cancelled() && needs.changes.outputs.formal_math_only != 'true' }}
@@ -346,6 +374,9 @@ jobs:
     timeout-minutes: 30
     env:
       CARGO_INCREMENTAL: "0"
+      # #1875：rust-check 只执行 cargo check + fmt + 脚本检查，从不运行编译产物；跳过第三方依赖 opt-level=2，
+      #   避免给 libsqlite3-sys (C) 与 proc-macro 做无用的优化编译，不改变任何警告或检查覆盖。
+      CI_SKIP_DEP_OPT2: "1"
     defaults:
       run:
         working-directory: rust
@@ -390,7 +421,7 @@ jobs:
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
-          cargo check --all-targets
+          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
@@ -403,7 +434,7 @@ jobs:
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
-          cargo check --all-targets --features backtest_bin
+          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features backtest_bin
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
@@ -416,7 +447,7 @@ jobs:
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
-          cargo check --all-targets --features s_session
+          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
@@ -425,13 +456,13 @@ jobs:
       - name: cargo check — s_session,s_incremental 生产增量构建（#1640）
         env:
           RUSTFLAGS: "-D warnings"
-        run: cargo check --all-targets --features s_session,s_incremental
+        run: cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_incremental
 
       # #1640：testonly 对照臂（增量 + 测试钩子）同样以 -D warnings 设门；Native 作业只编译测试、不设告警门。
       - name: cargo check — s_session,s_capture_native_testonly 对照臂（#1640）
         env:
           RUSTFLAGS: "-D warnings"
-        run: cargo check --all-targets --features s_session,s_capture_native_testonly
+        run: cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_capture_native_testonly
 
       # #1640 §2.3 第 2 层：生产增量构建不含测试钩子（源码机检，不编译）。
       - name: 生产增量构建无测试钩子（#1640）
@@ -604,18 +635,18 @@ jobs:
       #   单次 CI 托管作业峰值 21 → 22，仍在 20 并发上限内排队消化。下面是 R12 的原注释。
       # Boat 上五组同时开工；退回 ubuntu-latest 时取 4（#1875 R12：3 槽时 release-locks 要排队约 19 分钟，任何顺序下界都约 48 分钟；
       #   4 槽按实测时长模拟约 40 分钟，单次 CI 托管 Linux 作业峰值 20，不超过 20，见 run 42019882083）。
-      max-parallel: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 8 || 5 }}
+      max-parallel: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 8 || 6 }}
       matrix:
         # 按托管路径实测时长从长到短排，空出的槽先给长的（#1875 R12）。
         # #1875 P353-5/7：Boat 上把 owned 的 release 档 H1 各步拆到 owned-h1；native 的测试按名字分成 a/b 两份
         #   （CI_TEST_PART），各占一台机器，同机负载与不拆时相同。托管路径只拆 owned/owned-h1，native 不拆（20 并发上限）。
         #   economic 开 opt-level 1 后不再拆：run 42452395669（9950X）a/b 各编译约 90 s、测试 182/267 s，合并后估约 10 min，
         #   仍短于 release-locks（13.0 min，run 42454217164）；每轮少 1 次 Boat 启动和 1 次重复编译。
-        #   content 并入 owned-h1（两条路径都是）：两组都是 opt-level 0，hc-ci-slim 上 content 3.5 min、owned-h1 4.9 min
-        #   （run 42462233357），合并约 8.4 min，仍短于 release-locks 12.4 min，Boat 每轮少 1 次启动；托管机上两组合计
-        #   12–17 min，短于同轮最长作业 22–31 min（11-08 五轮）。content 步骤只看 matrix.group，不再按 runner 重新判定：
-        #   单个作业重跑时 runner 判定会重新求值，而矩阵不会重新展开，按 runner 判定会让 content 被整组跳过（#2005 独审）。
-        group: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '["native-a","native-b","release-locks","owned","owned-h1","economic"]' || '["native","release-locks","owned","owned-h1","economic"]') }}
+        #   content 独立成组（两条路径都排在末尾）：owned-h1 在托管慢机上合跑 content + 两次 H1 release 构建达 16.4 min
+        #   （run 44701996953：981 s），其中 content 四步（debug）占 240–320 s；独立后 5 个重型组在 t=0 优先占位，content
+        #   随 fixture-drift（~85 s）释放的槽位并行跑完（总约 5–6 min），owned-h1 直降 4–5 min。两条路径统一按 matrix.group
+        #   判定，避免单个作业重跑时 runner 表达式重求值跳过步骤（#2005 独审）。
+        group: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '["native-a","native-b","release-locks","owned","owned-h1","economic","content"]' || '["native","release-locks","owned","owned-h1","economic","content"]') }}
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: ${{ startsWith(matrix.group, 'native') && 90 || 60 }}
     env:
@@ -635,26 +666,28 @@ jobs:
       - *rust-checkout
 
       - uses: ./.github/actions/rust-job-setup
+        with:
+          cache-release: ${{ (matrix.group == 'release-locks' || matrix.group == 'owned-h1') && 'true' || 'false' }}
 
       # #1404：成员来源回归单列先执行，避免已登记的默认域失败使本片新锁被跳过。
       #   #1588：该用例同时在 S bin 分片里执行（拆前即两处执行），本步保留其独立可见的信号。
       - name: cargo test — TB-02-C member source binding
-        if: ${{ !cancelled() && matrix.group == 'owned-h1' }}
+        if: ${{ !cancelled() && matrix.group == 'content' }}
         run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --bin s_structure_session tb02c_member_relations_bind_only_the_member_sources --jobs "${CI_CARGO_JOBS:-1}"
 
       # #1608：#1394 的两个编译负例只在 --cfg 下编译；此处断言它们仍被类型边界拒绝（E0308 落在负例块内）。
       #   放在 TB-02-C 单测之后复用已编好的 s_session 依赖；负例在类型检查阶段即失败，不做代码生成。
       - name: 编译负例 — #1394 类型边界仍拒绝旧写法（#1608）
-        if: ${{ !cancelled() && matrix.group == 'owned-h1' }}
+        if: ${{ !cancelled() && matrix.group == 'content' }}
         run: ../.github/scripts/check-compile-negatives-1394.sh
 
       # #1394 C：内容编码在 s_session feature 下供多个 owner 共用；只测 S bin 不会执行库测试。
       - name: cargo test — 完整内容编码与共享图校验（#1394）
-        if: ${{ !cancelled() && matrix.group == 'owned-h1' }}
+        if: ${{ !cancelled() && matrix.group == 'content' }}
         run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --lib --jobs "${CI_CARGO_JOBS:-1}" s_content
 
       - name: cargo test — 内容向量、持久序列与累计资源（#1394）
-        if: ${{ !cancelled() && matrix.group == 'owned-h1' }}
+        if: ${{ !cancelled() && matrix.group == 'content' }}
         run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --jobs "${CI_CARGO_JOBS:-1}"
 
       # #1394 G-1：economic_session（含 P-14 读法锁、finance、content_store、store、finance_transport）
@@ -686,10 +719,15 @@ jobs:
 
       # #1640：生产增量构建的编译期模式、`/2` 资源档与出生锁在无测试钩子 feature 下另跑一遍（env 选择臂只在 testonly）。
       #   D-A：pager_probe 锁在此步设缓存实验输入执行，生产构建须不读、不生效（requested_cache_kib 为 null）。
+      # #1875：仅对本步与下方 H1 Native debug 锁共用的 s_session,s_incremental bin 局部开 opt-level=1
+      #   （debug-assertions/overflow-checks 保持 true），s_allocation_json_testonly 仍维持 -O0，第三方依赖复用。
       - name: cargo test — s_incremental 生产增量构建（#1640）
         if: ${{ !cancelled() && matrix.group == 'owned' }}
         env:
           S_NATIVE_SQLITE_CACHE_KIB: "262144"
+          CARGO_PROFILE_DEV_OPT_LEVEL: "1"
+          CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: "true"
+          CARGO_PROFILE_DEV_OVERFLOW_CHECKS: "true"
         run: '../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_incremental --bin s_structure_session --jobs "${CI_CARGO_JOBS:-1}" -- s_allocation:: s3_serve incremental_build_full_branch_only_at_birth build_profile pager_probe history_layout_multicut_ layout_object_index_ b2_native_owner_restore_ r9a_new_cut_manifest_ bounded_layout_cc007_ layout1_generation_'
 
       - name: H1 私有 FD/WAL 授权边界锁（#1481 S1D）
@@ -774,6 +812,10 @@ jobs:
 
       - name: H1 Native debug source suffix and receipt expiry locks（#1481 S1K）
         if: ${{ !cancelled() && matrix.group == 'owned' }}
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: "1"
+          CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: "true"
+          CARGO_PROFILE_DEV_OVERFLOW_CHECKS: "true"
         run: |
           set -o pipefail
           cargo test --locked --features s_session,s_incremental --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" -- --test-threads 1 --show-output --format pretty --color never v3::driver::tests::audit_owner_incremental_normal_writes_full_oracle_and_suffix v3::source_audit::source_receipt::tests::p6_raw_receipt_expired_ 2>&1 | tee "$RUNNER_TEMP/1481-native-debug.log"
@@ -841,18 +883,6 @@ jobs:
           cat ../locks.tsv
           exit $fail
 
-      # #1640 §2.3 第 3 层（产物机检）：不 strip 的生产增量 release 构建，nm 子串与禁串（固定＋自动抽取清单）零命中。
-      #   Cargo.toml 的 release profile 不设 strip，符号表保留。
-      # #1875：产物机检原在 release-locks 里与 S4 后台并行（R5，当时 S4 单线程、构建被锁的时长盖住）。#2041 让 S4 冷臂
-      #   用上第二个核后，后台构建（rustc/LLVM 代码生成多线程）与它争 CPU：Boat 同机 S4 并行版独占 490–502 s，带后台构建
-      #   599–626 s。改在 economic 组前台构建（该组中位 4.3 min，加上构建仍远短于 release-locks），用满核数。
-      - name: 生产增量 release 产物无测试钩子（#1640）
-        if: ${{ !cancelled() && startsWith(matrix.group, 'economic') }}
-        timeout-minutes: 30
-        run: |
-          ../.github/scripts/run-cargo-with-telemetry.sh cargo build --release --locked --features s_session,s_incremental --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}"
-          ../.github/scripts/check-prod-artifact-hooks.sh target/release/s_structure_session
-
       - name: Upload release-only lock logs（#1640）
         if: ${{ always() && matrix.group == 'release-locks' }}
         uses: actions/upload-artifact@v4
@@ -882,11 +912,17 @@ jobs:
 
       - uses: ./.github/actions/rust-job-setup
         id: setup
+        with:
+          cache-release: "true"
 
       # production_session_testonly：入口测试显式走 S 的 TestOnly 诊断 theta 臂（P0 未签期间正式配置必拒，
       #   由 unsigned_p0_refuses_s_serve_* 两条测试锁住）；生产构建不含该臂，遇开关即拒绝启动。
       - name: cargo test — production_session_entry
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        env:
+          # 保持 --release（debug_assertions=false 生产语义不变），跳过两轮 290s+ LLVM -O3 优化（实测 348s -> 182s，-166s / 1.92x）。
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "0"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "256"
         run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --features production_session_testonly --test production_session_entry --jobs "${CI_CARGO_JOBS:-1}" -- --test-threads 1
 
       # 纯生产构建（只开 production_session，#1769 返修 M-3/M-4）：编译生产 launcher、X 骨架与 S bin 的生产 cfg
@@ -897,6 +933,18 @@ jobs:
       - name: cargo test — production_session_entry / history_simulation_entry（纯生产构建）
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --features production_session --test production_session_entry --test history_simulation_entry --jobs "${CI_CARGO_JOBS:-1}" -- --test-threads 1
+
+      # #1640 §2.3 第 3 层（产物机检）：不 strip 的生产增量 release 构建，nm 子串与禁串（固定＋自动抽取清单）零命中。
+      #   Cargo.toml 的 release profile 不设 strip，符号表保留。
+      # #1875：原在 economic 组（dev opt-level 1）从零冷编 release（约 190 s）；迁到本作业紧随纯生产 --release 步之后
+      #   （本步保持 Cargo.toml 默认 release opt-level=3 产物以匹配真实生产二进制，不沿用第 1 步的 opt-level=0 覆盖），
+      #   将 economic 组缩短约 190 s，并与 extras 共享同一 changes.outputs.rust 门控，同入 ci-ok / rust-green。
+      - name: 生产增量 release 产物无测试钩子（#1640）
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        timeout-minutes: 30
+        run: |
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo build --release --locked --features s_session,s_incremental --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}"
+          ../.github/scripts/check-prod-artifact-hooks.sh target/release/s_structure_session
 
       # #1875：原 rust-test-backtest-bin 作业并入本作业（各约 2 min，Boat 上每轮少起 1 台机器）。三个测试步都带
       #   `!cancelled() && steps.setup.outcome == 'success'`：前一个测试步失败不跳过后面的（失败照样使本作业失败），
@@ -918,12 +966,14 @@ jobs:
             "$tel" cargo test "${args[@]}"
             exit 0
           fi
-          "$tel" cargo test "${args[@]}" --no-run
-          cargo test "${args[@]}" -- --list theta_v0::nautilus:: > "$RUNNER_TEMP/backtest-list"
+          # #1875：窄通道只执行 nautilus 具名锁；依赖编译用 Opt0，完整回退仍用原档。
+          scoped=(--config 'profile.dev.package."*".opt-level=0' test "${args[@]}")
+          "$tel" cargo "${scoped[@]}" --no-run
+          cargo "${scoped[@]}" -- --list theta_v0::nautilus:: > "$RUNNER_TEMP/backtest-list"
           n=$(grep -c ': test$' "$RUNNER_TEMP/backtest-list" || true)
           echo "backtest_bin nautilus tests: $n"
           [ "$n" -gt 0 ] || { echo "::error title=Empty backtest_bin scope::no theta_v0::nautilus tests listed" >&2; exit 1; }
-          "$tel" cargo test "${args[@]}" -- theta_v0::nautilus::
+          "$tel" cargo "${scoped[@]}" -- theta_v0::nautilus::
 
   # #1488：独立运行两种构建的序列与真实 memo 锁，不等待 rust-check 的完整回归。
   # 依赖预取单列为联网步骤；后续 --offline 只约束测试阶段，不代表全程离线。
@@ -948,6 +998,8 @@ jobs:
       # #1875：具名锁 4 路并行（run-1488-delta-ci.py 每条仍是独立进程、--exact，逐条核对哈希与日志、结果按计划顺序）。
       #   托管 runner 也取 4，与同类 4 核托管机上 extras 的 RUST_TEST_THREADS=4 同口径；串行时 A/B/C 锁曾是托管路径的关键路径（run 42373511176：22.1 min）。
       CI_1488_TEST_JOBS: "4"
+      # #1875：与 rust-job-setup 同口径，关闭 dev 档冗余 DWARF，保留断言/溢出检查与全部锁覆盖。
+      CARGO_PROFILE_DEV_DEBUG: "0"
     defaults:
       run:
         shell: bash
@@ -985,6 +1037,12 @@ jobs:
           echo "features=$FEATURES target=$HOME/1488-sequence-target"
       - name: Fetch locked dependencies (network allowed, #1488)
         run: cargo fetch --locked
+      - name: Optimize third-party dependencies in test builds (#1875)
+        run: |
+          cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+          mkdir -p "$(dirname "$cfg")"
+          flock "$cfg.lock" bash -c 'grep -qF "[profile.dev.package.\"*\"]" "$1" 2>/dev/null || printf "[profile.dev.package.\"*\"]\nopt-level = 2\n" >> "$1"' _ "$cfg"
+          echo "configured [profile.dev.package.\"*\"] opt-level = 2"
       - name: Run sequence API, real memo, oracle and nonempty source locks (#1488)
         run: |
           set -euo pipefail
@@ -1191,6 +1249,13 @@ jobs:
       # #1875：具名锁 4 路并行（run-1488-delta-ci.py 每条仍是独立进程、--exact，逐条核对哈希与日志、结果按计划顺序）。
       #   托管 runner 也取 4，与同类 4 核托管机上 extras 的 RUST_TEST_THREADS=4 同口径；串行时 A/B/C 锁曾是托管路径的关键路径（run 42373511176：22.1 min）。
       CI_1488_TEST_JOBS: "4"
+      # #1875：开本仓 dev opt-level=1 + debug=0（debug-assertions 与 overflow-checks 显式保持开启，
+      #   第三方依赖由下方 [profile.dev.package."*"] opt-level=2 覆盖并缓存，0 重编），使 b2_native_warm_cold
+      #   等 103 条锁从 O0 的 ~200s 降至 ~25s。
+      CARGO_PROFILE_DEV_OPT_LEVEL: "1"
+      CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: "true"
+      CARGO_PROFILE_DEV_OVERFLOW_CHECKS: "true"
+      CARGO_PROFILE_DEV_DEBUG: "0"
     defaults:
       run:
         shell: bash
@@ -1227,6 +1292,38 @@ jobs:
           echo "features=$FEATURES target=$HOME/1488-native-target"
       - name: Fetch locked dependencies (network allowed, #1488 Native)
         run: cargo fetch --locked
+      - name: Optimize third-party dependencies in test builds (#1875)
+        run: |
+          cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+          mkdir -p "$(dirname "$cfg")"
+          flock "$cfg.lock" bash -c 'grep -qF "[profile.dev.package.\"*\"]" "$1" 2>/dev/null || printf "[profile.dev.package.\"*\"]\nopt-level = 2\n" >> "$1"' _ "$cfg"
+          echo "configured [profile.dev.package.\"*\"] opt-level = 2"
+      - name: Compute third-party dependency cache key (#1488 Native)
+        id: deps-cache-key
+        if: runner.environment != 'self-hosted'
+        run: |
+          cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+          fp=$(
+            {
+              rustc -vV
+              python3 -V 2>&1
+              printf 'dev_debug=%s\n' "${CARGO_PROFILE_DEV_DEBUG:-default}"
+              cat "$cfg" 2>/dev/null || true
+            } | sha256sum | cut -c1-16
+          )
+          echo "fp=$fp" >> "$GITHUB_OUTPUT"
+      - name: Cache compiled third-party Cargo dependencies (#1488 Native, main only)
+        if: runner.environment != 'self-hosted' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/1488-native-target/debug/deps/lib*
+            ~/1488-native-target/debug/build
+            ~/1488-native-target/debug/.fingerprint/*
+            !~/1488-native-target/debug/deps/libnewchan_rust*
+            !~/1488-native-target/debug/.fingerprint/newchan_rust-*
+            !~/1488-native-target/debug/.fingerprint/newchan_rust-*/**
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
       - name: Run Native candidate fields, union and shared path locks (#1488)
         run: |
           set -euo pipefail
@@ -1287,6 +1384,8 @@ jobs:
               }
             done
           }
+          # #1875：并行预编 --lib 与 --bin s_structure_session，避免后续 --lib 串行重跑 ~54s。
+          run_logged prebuild ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --no-run --lib --bin s_structure_session
           run_suite native-fields native_candidate_fields --bin s_structure_session
           require_passed native-fields \
             v3::object_index::tests::native_candidate_fields_component_exact_metadata_slot_and_late_null_gates \
@@ -1441,6 +1540,23 @@ jobs:
           fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
+      - name: Compute formal Lake cache key (#1875)
+        id: formal-lake-key
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          # VersionedSelectorTests / VersionedTangencyTests 在编译期按文件名读取 rust/src/theta_v0/policy_records/*.json；
+          # 绑定目录的 Git tree OID（含文件名、权限与内容），确保改名或改动都不会恢复旧 .olean 跳过编译期断言。
+          echo "policy_tree=$(git rev-parse HEAD:rust/src/theta_v0/policy_records)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache formal Lake build (#1875, main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: formal/.lake/build
+          key: formal-lake-v3-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-${{ steps.formal-lake-key.outputs.policy_tree }}-${{ hashFiles('formal/**/*.lean') }}
+          restore-keys: |
+            formal-lake-v3-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-${{ steps.formal-lake-key.outputs.policy_tree }}-
+
       - name: Build formal (lake build)
         # formal/lean-toolchain 固定 leanprover/lean4:v4.31.0，elan 首次调用自动装该工具链
         run: lake build
@@ -1470,7 +1586,8 @@ jobs:
         run: npm run typecheck
       - name: node:test — Sandcastle + wayfinder
         # #1915：wayfinder_engine 的测试按通配纳入（含 split-publication、action-recheck 等交错测试），新增同类测试无需再改这里。
-        run: npx tsx --test .sandcastle/*.test.ts .sandcastle/*.test.mts scripts/wayfinder_engine*.test.mts
+        # #1875：显式 --test-concurrency=4 用满 4 核托管机，并将长尾文件提前，避免末尾单文件空等其余 3 核。
+        run: npx tsx --test --test-concurrency=4 scripts/wayfinder_engine*.test.mts .sandcastle/*.test.ts .sandcastle/*.test.mts
 
   deepagents-pilot:
     needs: changes
@@ -1495,26 +1612,39 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            .sandcastle/deepagents-pilot/requirements.lock
-            .sandcastle/deepagents-pilot/requirements*.txt
-            .sandcastle/approval-signing/pyproject.toml
+      - name: Cache uv (deepagents-pilot, main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-deepagents-${{ runner.os }}-py312-${{ hashFiles('.sandcastle/deepagents-pilot/requirements.lock', '.sandcastle/deepagents-pilot/requirements*.txt', '.sandcastle/approval-signing/pyproject.toml') }}
+          restore-keys: uv-deepagents-${{ runner.os }}-py312-
+      - name: Cache mypy (deepagents-pilot, main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: .sandcastle/deepagents-pilot/.mypy_cache
+          key: mypy-deepagents-${{ runner.os }}-py312-${{ hashFiles('.sandcastle/deepagents-pilot/requirements.lock', '.sandcastle/deepagents-pilot/requirements*.txt', '.sandcastle/deepagents-pilot/pilot1742/**') }}
+          restore-keys: mypy-deepagents-${{ runner.os }}-py312-
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Install frozen pilot, Studio, and check tools
-        run: python -m pip install -r requirements-ci.txt
+        run: |
+          export UV_CACHE_DIR="$HOME/.cache/uv"
+          command -v uv >/dev/null 2>&1 || python -m pip install -q uv
+          uv pip install --system --python "$(command -v python)" -r requirements-ci.txt
       - name: Check dependency compatibility
         run: python -m pip check
       - name: Ruff
         run: python -m ruff check --select F,E9,B,I .
       - name: Mypy
         run: python -m mypy pilot1742
-      # #1875：本步串行约 9.3 min，是只改 .sandcastle 的 PR 的 CI 下限。-n 4 与托管 runner 4 核一致；
-      #   Belay 上串行与两轮 -n 4 的失败/错误集合逐项相同（84 项，均为环境依赖），耗时 655 → 252/209 s。
+      # #1875：本步串行约 9.3 min，是只改 .sandcastle 的 PR 的 CI 下限。实测包含大量子进程/sleep 等待，
+      #   4 核下 -n 4 平均仅占 1.27 核（31.7% CPU）；改用 -n 8 --dist=worksteal 后 4 核 Boat 同机实测
+      #   wall 降幅 46%（1.85x），通过/失败/跳过集合逐项相同、总 CPU 耗时不变。
       - name: Test pilot and Studio without external workers
-        run: python -m pytest -q -n 4 tests
+        run: python -m pytest -q -n 8 --dist=worksteal tests
       - name: Test approval-signing reader
         working-directory: .sandcastle/approval-signing
         run: python -m pytest -q tests
