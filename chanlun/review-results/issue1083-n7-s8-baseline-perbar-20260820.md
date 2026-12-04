@@ -137,10 +137,10 @@ cargo check
 cargo test --lib e2eo                              # 含新的异构 closed_at 幂等回归锁
 cargo test --lib e2eo_assembly_incremental_equals_full_replay
 
-cargo run --bin p985_s8_consume_baseline -- \
+cargo run --features research_probes --bin p985_s8_consume_baseline -- \
   ../analysis/data_cache/btc_1m_full.json 20000    # 20k 窗
-cargo run --bin p985_s8_consume_baseline -- \
+cargo run --features research_probes --bin p985_s8_consume_baseline -- \
   ../analysis/data_cache/btc_1m_full.json 100000   # 100k 窗
-cargo run --bin p985_s8_consume_baseline -- \
+cargo run --features research_probes --bin p985_s8_consume_baseline -- \
   ../analysis/data_cache/btc_1m_full.json 300000   # 300k 窗（debug 约 4.5 分钟）
 ```

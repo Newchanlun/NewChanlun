@@ -425,10 +425,15 @@ jobs:
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
-          cargo check --all-targets --features research_probes
+          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
+
+      - name: cargo check — research_probes feature（#1875：校验独立开启研究探针门控无告警）
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features research_probes
 
       - name: cargo check — backtest_bin,research_probes feature（#438/#1875：闭合 required-features 及双特性探针盲区）
         env:
@@ -438,7 +443,7 @@ jobs:
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
-          cargo check --all-targets --features backtest_bin,research_probes
+          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features backtest_bin,research_probes
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
@@ -451,7 +456,7 @@ jobs:
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
-          cargo check --all-targets --features s_session
+          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
@@ -460,13 +465,13 @@ jobs:
       - name: cargo check — s_session,s_incremental 生产增量构建（#1640）
         env:
           RUSTFLAGS: "-D warnings"
-        run: cargo check --all-targets --features s_session,s_incremental
+        run: cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_incremental
 
       # #1640：testonly 对照臂（增量 + 测试钩子）同样以 -D warnings 设门；Native 作业只编译测试、不设告警门。
       - name: cargo check — s_session,s_capture_native_testonly 对照臂（#1640）
         env:
           RUSTFLAGS: "-D warnings"
-        run: cargo check --all-targets --features s_session,s_capture_native_testonly
+        run: cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_capture_native_testonly
 
       # #1640 §2.3 第 2 层：生产增量构建不含测试钩子（源码机检，不编译）。
       - name: 生产增量构建无测试钩子（#1640）
@@ -530,7 +535,11 @@ jobs:
       # #1563：--no-fail-fast——lib 目标的既有红（m3_partition_synthetic_holds，归 #1487/#1493）
       # 不再让其后的 bin / tests 目标被跳过；本步仍按任一失败判红，不掩盖。
       - name: cargo test — default targets
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --all-targets --features research_probes --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}"
+        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --all-targets --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}"
+
+      # #1875：research_probes 门控的 38 个历史探针中仅这 2 个 bin 含 #[test]；默认测试后单独跑它们，保持零覆盖损失且不替换默认特性门禁。
+      - name: cargo test — research_probes unit-tested probe bins (#1875)
+        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --features research_probes --bin issue550_event_battery --bin p124_shard_replay --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}"
 
   # #1370：s_session 的 required-features 不在 default/backtest_bin 中启用。
   # 运行正式 S bin 的回归测试，不能只编译或以默认目标的通过代替。
@@ -670,6 +679,8 @@ jobs:
       - *rust-checkout
 
       - uses: ./.github/actions/rust-job-setup
+        with:
+          cache-release: ${{ (matrix.group == 'release-locks' || matrix.group == 'owned-h1') && 'true' || 'false' }}
 
       # #1404：成员来源回归单列先执行，避免已登记的默认域失败使本片新锁被跳过。
       #   #1588：该用例同时在 S bin 分片里执行（拆前即两处执行），本步保留其独立可见的信号。
@@ -912,6 +923,8 @@ jobs:
 
       - uses: ./.github/actions/rust-job-setup
         id: setup
+        with:
+          cache-release: "true"
 
       # production_session_testonly：入口测试显式走 S 的 TestOnly 诊断 theta 臂（P0 未签期间正式配置必拒，
       #   由 unsigned_p0_refuses_s_serve_* 两条测试锁住）；生产构建不含该臂，遇开关即拒绝启动。
