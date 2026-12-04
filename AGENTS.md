@@ -18,7 +18,7 @@ Deep Agents 保留[队列执行](.sandcastle/deepagents-pilot/EXECUTOR.md)。#24
 - 普通 T/P 决策与 SPEC 均经起草、非作者独审 PASS 后由代理裁定并记账。BLOCK 返修，缺有效独审不放行，不设人工批准门。
 - 合入 `main` 走 pstack Babysit 和 [Shipping](.agents/playbooks/shipping.md)。分支须追平 `main`（`strict: true`），精确 head 上的 `ci-ok` 和 `DevSkim`（GitHub Actions App `15368`）须通过。非作者独审须给出绑定 `head_sha`、`base_sha`、`base_branch` 和 `git patch-id --stable` 的 `PASS` 或 `PASS+NOTES`。
 - 工蜂与执行器只开 PR，不合入。代理执行 `gh pr merge <pr> --repo Newchanlun/NewChanlun --squash --match-head-commit <SHA>`，再读回 PR 的合入状态并确认 squash 提交已进入 `origin/main`。
-- 人工确认只适用于实盘下单与资金、密钥与凭证。精确路径见 [Shipping](.agents/playbooks/shipping.md)。代理可按授权更新 CI 和分支保护配置，但不得降低必需检查、关闭 strict 或使用 `--admin` 绕过保护。
+- 人工确认只适用于实盘下单与资金、密钥与凭证。精确路径见 [Shipping](.agents/playbooks/shipping.md)。代理可按授权更新 CI 和分支保护配置并报告，但不得降低必需检查、关闭 strict 或使用 `--admin` 绕过保护。
 
 ## 底线
 

@@ -24,6 +24,8 @@ ACTIVE_FILES = (
     ".sandcastle/harvest.sh",
     ".sandcastle/main.mts",
     ".sandcastle/main-swarm.mts",
+    ".sandcastle/deepagents-pilot/EXECUTOR.md",
+    ".sandcastle/deepagents-pilot/README.md",
     "scripts/wayfinder_engine.mts",
 )
 
@@ -34,10 +36,30 @@ SHIPPING_STEP_EXCERPTS = (
     "Land bottom-up, one PR at a time.",
     "On GitHub, use `gh pr merge <pr> --repo <owner/repo> --squash --match-head-commit <verified-head>`",
 )
+LIVE_TRADING_PATTERNS = (
+    r"^rust/src/bin/(x_|e_|b_|production_)[^/]*session[^/]*\.rs$",
+    r"^rust/src/(economic_session|trading|funding_record)/",
+    r"^rust/src/funding_record\.rs$",
+    r"^trading_system/(live|execution)/",
+    r"^trading_system/config/broker_config\.py$",
+    r"^src/newchan/trading/",
+    r"^tws_margin_check\.py$",
+    r"^analysis/buy_28316_warrant\.py$",
+)
+SECRET_PATTERNS = (
+    r"\.(pem|key|p12|pfx|p8)$",
+    r"(^|/)\.env(\.[^/]*)?$",
+    r"(^|/)\.(envrc|netrc|npmrc|pypirc)$",
+    r"(^|/)id_(rsa|ed25519|ecdsa|dsa)$",
+    r"(^|/)(secrets?|credentials?)\.(json|ya?ml|toml|ini)$",
+)
 DIRECTIVE = r"\*\*(?:After|Before|Replace|In)\*\*"
 ANCHOR = re.compile(rf'^ {{0,3}}(?:[-*]|\d+\.) +{DIRECTIVE} +"([^"]+)"(?:\s|$)')
 RETIRED = re.compile(r"deepagents/review|review[_-]sweep", re.I)
-RETIREMENT = re.compile(r"已退役\s+`deepagents/review` 和 `review_sweep` 的合入职责$")
+RETIREMENT = re.compile(
+    r"(?:#2433\s*)?(?:已退役|已取消|取消了)\s*(?:`deepagents/review`\s*和\s*)?`review_sweep`\s*的合入职责|"
+    r"(?:不要为新 PR 启用|不再使用旧的)\s*`--review-sweep`"
+)
 MERGING = re.compile(r"合入|合并|(?<![-\w])merg(?:e[ds]?|ing)(?![-\w])", re.I)
 HUMAN_APPROVAL = re.compile(
     r"人工(?:批准|审批|确认|签批|闸|合入|合并)|人(?:闸|批|审|签|工同意)|人类(?:批准|确认|合入|合并)|"
@@ -87,6 +109,31 @@ def assert_shipping_structure(document: str) -> None:
     ):
         assert term in body, f"Shipping 缺少 {term}"
 
+    live_block = re.search(
+        r"^[ \t]*-[ \t]+\*\*实盘下单与资金\*\*[：:]\s*\n((?:[ \t]+-[ \t]+`[^`]+`\s*\n)+)",
+        body,
+        re.M,
+    )
+    assert live_block, "Shipping 缺少实盘下单与资金路径规则列表"
+    live_found = tuple(re.findall(r"^[ \t]+-[ \t]+`([^`]+)`\s*$", live_block[1], re.M))
+    assert live_found == LIVE_TRADING_PATTERNS, (
+        f"Shipping 实盘下单与资金路径规则漂移: {live_found!r} != {LIVE_TRADING_PATTERNS!r}"
+    )
+
+    secret_block = re.search(
+        r"^[ \t]*-[ \t]+\*\*密钥与凭证\*\*（忽略大小写）[：:]\s*\n((?:[ \t]+-[ \t]+`[^`]+`\s*\n)+)",
+        body,
+        re.M,
+    )
+    assert secret_block, "Shipping 缺少带忽略大小写声明的密钥与凭证路径规则列表"
+    secret_found = tuple(re.findall(r"^[ \t]+-[ \t]+`([^`]+)`\s*$", secret_block[1], re.M))
+    assert secret_found == SECRET_PATTERNS, (
+        f"Shipping 密钥与凭证路径规则漂移: {secret_found!r} != {SECRET_PATTERNS!r}"
+    )
+
+    for pattern in (*live_found, *secret_found):
+        re.compile(pattern)
+
 
 def assert_merge_wording(document: str) -> None:
     for number, line in enumerate(document.splitlines(), 1):
@@ -122,6 +169,7 @@ def test_repository_merge_contract():
     "Main requires `deepagents/review` and `ci-ok`.",
     "由 review_sweep 自动合入 main。",
     "旧检查已取消。合入 main 仍须通过 deepagents/review。",
+    "main 分支保护要求 `deepagents/review` 与 `ci-ok` 两项必需检查通过并追平 main，满足后由 `serve` 内的 review_sweep 带 `sha=<head>` 合入。",
 ])
 def test_rejects_retired_merge_gates(line):
     with pytest.raises(AssertionError, match="已退役合入条件"):
@@ -170,3 +218,23 @@ def test_rejects_empty_playbook_when():
     document = (ROOT / PLAYBOOK).read_text(encoding="utf-8")
     with pytest.raises(AssertionError, match="缺少 when"):
         assert_shipping_structure(re.sub(r"^when:.*$", "when: # 待补", document, flags=re.M))
+
+
+@pytest.mark.parametrize(("pattern", "error"), [
+    (LIVE_TRADING_PATTERNS[0], "实盘下单与资金路径规则漂移"),
+    (SECRET_PATTERNS[0], "密钥与凭证路径规则漂移"),
+])
+def test_rejects_missing_human_confirmation_pattern(pattern, error):
+    document = (ROOT / PLAYBOOK).read_text(encoding="utf-8")
+    mutated = document.replace(f"    - `{pattern}`\n", "")
+    assert mutated != document
+    with pytest.raises(AssertionError, match=error):
+        assert_shipping_structure(mutated)
+
+
+def test_rejects_missing_case_insensitive_secret_clause():
+    document = (ROOT / PLAYBOOK).read_text(encoding="utf-8")
+    mutated = document.replace("**密钥与凭证**（忽略大小写）", "**密钥与凭证**")
+    assert mutated != document
+    with pytest.raises(AssertionError, match="忽略大小写"):
+        assert_shipping_structure(mutated)

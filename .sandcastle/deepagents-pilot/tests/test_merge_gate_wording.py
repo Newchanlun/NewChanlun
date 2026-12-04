@@ -34,16 +34,63 @@ HUMAN_MERGE = (
     re.compile(r"\bhuman[- ]gate\b[^.\n]{0,40}merg", re.I),
 )
 
+ACTIVE_MERGE_DOCS = (
+    ".sandcastle/deepagents-pilot/EXECUTOR.md",
+    ".sandcastle/deepagents-pilot/README.md",
+    ".sandcastle/deepagents-pilot/pilot1742/domain.py",
+    "CLAUDE.md",
+)
+
+RETIRED_GATE = re.compile(r"deepagents/review|review[_-]sweep", re.I)
+RETIREMENT_NOTE = re.compile(
+    r"(?:#2433\s*)?(?:已退役|已取消|取消了)\s*(?:`deepagents/review`\s*和\s*)?`review_sweep`\s*的合入职责|"
+    r"(?:不要为新 PR 启用|不再使用旧的)\s*`--review-sweep`"
+)
+
 
 def human_merge_lines(text: str) -> list[tuple[int, str]]:
     return [(n, line.strip()) for n, line in enumerate(text.splitlines(), 1)
             if any(p.search(line) for p in HUMAN_MERGE)]
 
 
+def retired_merge_gate_lines(text: str) -> list[tuple[int, str]]:
+    hits = []
+    for n, line in enumerate(text.splitlines(), 1):
+        prose = re.sub(r"\]\([^)]+\)", "]", line)
+        for clause in re.split(r"[。；;！!？?]|\.\s", prose):
+            if RETIRED_GATE.search(clause) and not RETIREMENT_NOTE.search(clause.strip()):
+                hits.append((n, line.strip()))
+                break
+    return hits
+
+
 @pytest.mark.parametrize("path", FILES)
 def test_pr_files_do_not_say_a_human_merges_main(path):
     hits = human_merge_lines((REPO / path).read_text(encoding="utf-8"))
     assert not hits, f"{path} 仍写人工合入（见 .agents/playbooks/shipping.md）：{hits}"
+
+
+@pytest.mark.parametrize("path", ACTIVE_MERGE_DOCS)
+def test_active_pilot_docs_do_not_require_retired_merge_gates(path):
+    hits = retired_merge_gate_lines((REPO / path).read_text(encoding="utf-8"))
+    assert not hits, f"{path} 仍要求已退役合入条件（见 .agents/playbooks/shipping.md）：{hits}"
+
+
+@pytest.mark.parametrize("line", [
+    "main 分支保护要求 `deepagents/review` 与 `ci-ok` 两项必需检查通过并追平 main，满足后由 `serve` 内的 review_sweep 带 `sha=<head>` 合入。",
+    "合入 main 前必须通过 deepagents/review。",
+    "由 review_sweep 自动合入 main。",
+])
+def test_detector_catches_retired_merge_gate_sentences(line):
+    assert retired_merge_gate_lines(line)
+
+
+@pytest.mark.parametrize("line", [
+    "#2433 取消了 `review_sweep` 的合入职责。不要为新 PR 启用 `--review-sweep` 或 `--review-sweep-auto-merge`。",
+    "#2433 已退役 `deepagents/review` 和 `review_sweep` 的合入职责。",
+])
+def test_detector_allows_explicit_retirement_notices(line):
+    assert not retired_merge_gate_lines(line)
 
 
 @pytest.mark.parametrize("line", [

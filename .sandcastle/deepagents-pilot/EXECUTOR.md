@@ -144,7 +144,7 @@ executor run --run-id t<票号>-1 --private-key "$PEM"
 
 ## 身份与发布方式
 
-执行器只用 App installation token，权限为 metadata 读，contents、issues、pull_requests、statuses 写，限定到本仓库。token 只在控制进程内存，工蜂的环境是白名单，不含任何 GitHub 凭据。队列、准入和发布不调用 gh、git 凭据、SSH 或 keychain。`cutover verify/record` 的运维屏障单独调用只读 `gh variable get` 核对冻结变量，记录来源为 `user-token-readonly`，不生成批准、不执行 GitHub 写，也不在 App 失败时改用用户身份。`serve --review-sweep` 是第二个例外：sweep 用宿主 `gh` 登录读开放 PR、PR 状态、检查与分支保护，并经 `gh auth git-credential` 把缺失对象 fetch 到 `FETCH_HEAD`；只读、不在 App 失败时改用用户身份。只有开了 `--review-sweep-auto-merge`（代码默认关，部署模板已开）才用同一登录写：带 sha 合入、带 expected_head_sha 追平、撤原生 auto-merge。
+执行器只用 App installation token，权限为 metadata 读，contents、issues、pull_requests、statuses 写，限定到本仓库。token 只在控制进程内存，工蜂的环境是白名单，不含任何 GitHub 凭据。队列、准入和发布不调用 gh、git 凭据、SSH 或 keychain。`cutover verify/record` 的运维屏障单独调用只读 `gh variable get` 核对冻结变量，记录来源为 `user-token-readonly`，不生成批准、不执行 GitHub 写，也不在 App 失败时改用用户身份。#2433 已退役 `review_sweep` 的合入职责，不再使用旧的 `--review-sweep` 或 `--review-sweep-auto-merge` 路径（待 Wave 2 移除）。
 
 推送不走 `git push`。执行器经 GitHub git 数据 API 逐个重建 `base..h` 的 blob、tree 与 commit，每个返回的 SHA 必须等于本地 SHA，全部对上才非强推地创建分支 ref。v2 的本地提交用 UTC 时间且不签名，以便原样重建。重建对不上时不创建任何 ref，报 `Unpublishable`。
 
