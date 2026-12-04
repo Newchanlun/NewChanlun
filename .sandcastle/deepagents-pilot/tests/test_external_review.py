@@ -2492,3 +2492,26 @@ def test_validate_review_verifies_base_instructions_and_receipt_digest(lane):
     assert validate_review(target, sol_launch, sol_receipt, sol_folder, lane.source).verdict == "PASS"
     extra_digest = {**sol_receipt, "base_instructions_sha256": "a" * 64}
     assert validate_review(target, sol_launch, extra_digest, sol_folder, lane.source).verdict == "FAILED"
+
+
+def test_registered_at_ns_is_strictly_monotonic_in_pr_lock_order(lane, monkeypatch):
+    """A2 先冻结但在 admit_space 暂停，期间 A1 先拿 PR 锁登记并结束；即使时钟停滞或回拨，
+    A2 在 PR 锁内实际落盘时获得的 registered_at_ns 也必须严格大于 A1，与取代关系完全一致。"""
+    real_admit_space = lane.admit_space
+    raced = {"a1": None}
+
+    def admit_space_with_race(target):
+        real_admit_space(target)
+        if target.attempt == 2 and raced["a1"] is None:
+            raced["a1"] = lane.review_pr(1810, 1)
+
+    lane.admit_space = admit_space_with_race
+    # 同时模拟 wall-clock 停滞（time_ns 恒定），验证 prev_max + 1 在 PR 锁内仍能保证严格递增。
+    monkeypatch.setattr(module.time, "time_ns", lambda: 1_700_000_000_000_000_000)
+    a2 = lane.target(1810, 2)
+    a1 = raced["a1"]
+    assert a1 is not None and a1["verdict"] == "PASS"
+    assert a2.registered_at_ns > a1["target"]["registered_at_ns"]
+    assert module.latest_registered(lane.status(1810))["target"]["attempt"] == 2
+    assert lane._superseded_on_head(ReviewTarget(**a1["target"])) is True
+    assert lane._superseded_on_head(a2) is False

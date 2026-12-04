@@ -567,11 +567,19 @@ class ExternalReview:
                 if previous.review_contract != target.review_contract:
                     raise IdentityError("审查合同已变更，请用新 attempt 保留旧证据")
                 return previous
-            with self._pr_lock(target.pr_number):
+            with self.pr_lock(target.pr_number):
                 used = (self.state_root / "runs").glob(
                     f"r{target.repository_id}-p{target.pr_number}-{target.base_sha}-{target.head_sha}-*-a{attempt}/target.json")
                 if any(used):
                     raise IdentityError("同一 base/head 的 attempt 已由旧合同占用，请用新 attempt 保留旧证据")
+                prev_max = 0
+                for existing in (self.state_root / "runs").glob(f"r*-p{target.pr_number}-*/target.json"):
+                    try:
+                        prev_max = max(prev_max, int(_read(existing).get("registered_at_ns", 0)))
+                    except (OSError, ValueError, TypeError, IdentityError):
+                        continue
+                # 登记顺序必须在 PR 锁内实际落盘前分配并严格递增，确保与 _superseded_on_head / latest_registered 一致。
+                target = replace(target, registered_at_ns=max(time.time_ns(), prev_max + 1))
                 _save(folder / "target.json", asdict(target))
         return target
 
@@ -1253,7 +1261,8 @@ class ExternalReview:
             publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks",
                                         controller=publisher_head)
             migration = {"review_controller": target.controller_code_head, "publisher_controller": publisher_head,
-                         "publisher_admission": admission}
+                         "publisher_admission": admission,
+                         "verified_policy_version": POLICY, "verified_review_contract": REVIEW_CONTRACT}
             try:
                 return self.recover_stale(target, folder, publisher, saved, migration)
             except Stale as error:

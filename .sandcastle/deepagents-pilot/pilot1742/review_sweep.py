@@ -433,6 +433,19 @@ class Sweep:
         target = row["target"]
         return target.get("policy_version") == POLICY and target.get("review_contract") == REVIEW_CONTRACT
 
+    @classmethod
+    def _matches_current_contract(cls, row: dict) -> bool:
+        """原生当前合同 run，或经 migrate_stale 按当前合同逐项重验并发布的无合同旧 run。"""
+        if cls._resumable(row):
+            return True
+        outcome = row.get("outcome") or {}
+        migrated = outcome.get("migrated")
+        return (
+            isinstance(migrated, dict)
+            and migrated.get("verified_policy_version") == POLICY
+            and migrated.get("verified_review_contract") == REVIEW_CONTRACT
+        )
+
     def decide(self, pr: dict[str, Any], busy: set[int], running: int, behind: bool) -> tuple[str, dict | None]:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy:
@@ -441,7 +454,7 @@ class Sweep:
         latest = latest_registered(runs)
         if latest is not None and latest["outcome"] and latest["outcome"].get("verdict") != "STALE":
             if "publication" in latest["outcome"]:
-                if self._resumable(latest) or latest["outcome"].get("verdict") != "PASS":
+                if self._matches_current_contract(latest) or latest["outcome"].get("verdict") != "PASS":
                     return "done", None
                 # 旧合同下已发布的 PASS 不能替代当前审查合同：保留旧证据，进入下方为当前合同派发新 attempt。
             else:
@@ -590,12 +603,10 @@ class Sweep:
         return sorted(p for p in raw.decode().split("\0") if p)
 
     def _latest_review_ready(self, number: int, head: str) -> bool:
-        """若本 head 存在本地登记 run，确认最新登记的那一轮属于当前审查合同、已发布 PASS 且与远端状态描述一致。"""
+        """确认本 PR、本 head 上最新登记的 run 属于当前审查合同、已发布 PASS 且与远端状态描述一致；缺少本地证据时 fail-closed。"""
         runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
         latest = latest_registered(runs)
-        if latest is None:
-            return True
-        if not self._resumable(latest):
+        if latest is None or not self._matches_current_contract(latest):
             return False
         outcome = latest["outcome"]
         if not outcome or outcome.get("verdict") != "PASS":
@@ -775,14 +786,14 @@ class Sweep:
                 if write == "merge":
                     with self.lane.pr_lock(number):
                         live_checks = self.github.checks(head, bindings)
-                        if (not all(live_checks.get(name) == "success" for name in MERGE_CHECKS)
-                                or not self._latest_review_ready(number, head)):
+                        live_ready = self._latest_review_ready(number, head)
+                        if not all(live_checks.get(name) == "success" for name in MERGE_CHECKS) or not live_ready:
                             result = {
                                 "action": "waiting",
                                 "checks": {name: live_checks.get(name) for name in MERGE_CHECKS},
                                 "mergeable_state": states[number]["mergeable_state"],
                                 "queue_head": True,
-                                "review_ready": False,
+                                **({} if live_ready else {"review_ready": False}),
                             }
                         else:
                             write_started = True
