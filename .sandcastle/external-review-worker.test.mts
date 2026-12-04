@@ -22,7 +22,8 @@ function fixture(model = "gpt-6.1-sol") {
   git("checkout", "--detach", "-q");
   const head = git("rev-parse", "HEAD");
   const launch: ReviewLaunch = { run_id: randomUUID(), launch_id: randomUUID(), pr_number: 1810, model,
-    head_sha: head, base_sha: head, merge_base_sha: head, controller_code_head: "b".repeat(40), checkout, prompt: "完整 PR 独审", mode: "review" };
+    head_sha: head, base_sha: head, merge_base_sha: head, controller_code_head: "b".repeat(40), checkout, prompt: "完整 PR 独审", mode: "review",
+    ...(CUSTOM_INSTRUCTIONS_MODELS.has(model) ? { base_instructions: REVIEW_BASE_INSTRUCTIONS } : {}) };
   writeFileSync(join(folder, "launch.json"), JSON.stringify(launch), { mode: 0o600 });
   return { root, checkout, folder, launch };
 }
@@ -213,9 +214,10 @@ test("准入锁：持有者活着时后来者等到超时，超时不释放别�
 });
 
 test("正式三审模型独立建会话；历史显式模型仍可用", () => {
+  assert.throws(() => codexWorker({ docker: true, model: "gemini-4-neon-xhigh" }), /仅限正式独审入口使用/);
   for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh", "gpt-6.1-sol", "claude-opus-5-5"] as const) {
-    const a = codexWorker({ docker: true, model });
-    const b = codexWorker({ docker: true, model });
+    const a = codexWorker({ docker: true, model, externalReview: true });
+    const b = codexWorker({ docker: true, model, externalReview: true });
     const options = { prompt: "只审不修", dangerouslySkipPermissions: false };
     const command = a.buildPrintCommand(options);
     assert.match(command.command, new RegExp(model));
@@ -610,10 +612,12 @@ test("自定义基础指令与 Python 审查合同逐字节一致，且 launch.b
   const fNeon = fixture("gemini-4-neon-xhigh");
   const fSol = fixture("gpt-6.2-sol");
   try {
-    writeFileSync(join(fNeon.folder, "launch.json"), JSON.stringify({ ...fNeon.launch, base_instructions: REVIEW_BASE_INSTRUCTIONS }), { mode: 0o600 });
     assert.equal(readLaunch(fNeon.folder).base_instructions, REVIEW_BASE_INSTRUCTIONS);
+    const { base_instructions: _omitted, ...withoutInstructions } = fNeon.launch;
+    writeFileSync(join(fNeon.folder, "launch.json"), JSON.stringify(withoutInstructions), { mode: 0o600 });
+    assert.throws(() => readLaunch(fNeon.folder), /基础指令缺失或与 worker 合同不一致/);
     writeFileSync(join(fNeon.folder, "launch.json"), JSON.stringify({ ...fNeon.launch, base_instructions: "drifted\n" }), { mode: 0o600 });
-    assert.throws(() => readLaunch(fNeon.folder), /基础指令与 worker 合同不一致/);
+    assert.throws(() => readLaunch(fNeon.folder), /基础指令缺失或与 worker 合同不一致/);
     writeFileSync(join(fSol.folder, "launch.json"), JSON.stringify({ ...fSol.launch, base_instructions: REVIEW_BASE_INSTRUCTIONS }), { mode: 0o600 });
     assert.throws(() => readLaunch(fSol.folder), /不得携带 base_instructions/);
   } finally {

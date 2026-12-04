@@ -26,7 +26,7 @@ import tempfile
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
@@ -375,6 +375,15 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                "controller_code_head": target.controller_code_head, "launch_id": launch["launch_id"]}
     if any(receipt.get(k) != v for k, v in binding.items()):
         return failed("监督回执与本次 launch intent 不符")
+    expected_instructions = launch.get("base_instructions")
+    if expected_instructions != CUSTOM_BASE_INSTRUCTIONS.get(model):
+        return failed("launch 基础指令与当前审查合同不符")
+    if expected_instructions is not None:
+        expected_digest = hashlib.sha256(expected_instructions.encode("utf-8")).hexdigest()
+        if receipt.get("base_instructions_sha256") != expected_digest:
+            return failed("监督回执基础指令摘要与 launch intent 不符")
+    elif receipt.get("base_instructions_sha256") is not None:
+        return failed("监督回执携带未声明的基础指令摘要")
     if (receipt.get("status") != "completed" or receipt.get("mode") != "review"
             or receipt.get("sandbox") != "docker-read-only" or receipt.get("exit_code") != 0
             or not receipt.get("turn_completed") or not re.fullmatch(r"sha256:[a-f0-9]{64}", receipt.get("image_id", ""))
@@ -1270,6 +1279,11 @@ class ExternalReview:
             if len(pending) != 1:
                 raise EffectPending("没有唯一待对账的状态写")
             return journal.reconcile_not_applied(pending[0], note)
+
+
+def latest_registered(runs: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
+    """同一 head 上按 registered_at_ns 选出最新登记的 run；与 _superseded_on_head 共用同一先后规则。"""
+    return max(runs, key=lambda row: int(row["target"].get("registered_at_ns", 0)), default=None)
 
 
 def load_identity(config: Path, private_key: Path) -> AppIdentity:

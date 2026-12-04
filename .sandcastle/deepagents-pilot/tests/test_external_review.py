@@ -2468,3 +2468,27 @@ runpy.run_path({lane.launcher[1]!r}, run_name="__main__")
     assert bool(destructive) == (context != "missing-context")
     if destructive:
         assert [row["args"] for row in destructive] == [["rm", "-f", "a" * 64], ["volume", "rm", volume]]
+
+
+def test_validate_review_verifies_base_instructions_and_receipt_digest(lane):
+    """自定义基础指令模型必须携带精确 launch.base_instructions 及匹配的回执 sha256；普通模型不得携带。"""
+    result = lane.review_pr(1810)
+    target = ReviewTarget(**result["target"])
+    neon_folder = lane.state_root / "runs" / target.key / "gemini-4-neon-xhigh"
+    neon_launch = json.loads((neon_folder / "launch.json").read_text())
+    neon_receipt = json.loads((neon_folder / "receipt.json").read_text())
+    assert validate_review(target, neon_launch, neon_receipt, neon_folder, lane.source).verdict == "PASS"
+
+    missing_digest = {k: v for k, v in neon_receipt.items() if k != "base_instructions_sha256"}
+    assert validate_review(target, neon_launch, missing_digest, neon_folder, lane.source).verdict == "FAILED"
+    wrong_digest = {**neon_receipt, "base_instructions_sha256": "0" * 64}
+    assert validate_review(target, neon_launch, wrong_digest, neon_folder, lane.source).verdict == "FAILED"
+    missing_launch_inst = {k: v for k, v in neon_launch.items() if k != "base_instructions"}
+    assert validate_review(target, missing_launch_inst, neon_receipt, neon_folder, lane.source).verdict == "FAILED"
+
+    sol_folder = lane.state_root / "runs" / target.key / "gpt-6.2-sol"
+    sol_launch = json.loads((sol_folder / "launch.json").read_text())
+    sol_receipt = json.loads((sol_folder / "receipt.json").read_text())
+    assert validate_review(target, sol_launch, sol_receipt, sol_folder, lane.source).verdict == "PASS"
+    extra_digest = {**sol_receipt, "base_instructions_sha256": "a" * 64}
+    assert validate_review(target, sol_launch, extra_digest, sol_folder, lane.source).verdict == "FAILED"

@@ -134,11 +134,15 @@ test("路由门：模型不得带 mf/、yd/ 等中转前缀，provider 只能是
   assert.ok(providerOverrides().every((item) => !item.includes(fixtureKey)));
 });
 
-test("#2334 现役模型可显式派发，不重复且不改变固定独审名单", () => {
-  for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh", "claude-fable-5-2", "claude-sonnet-5-5", "grok-4.7"]) {
+test("#2334 现役模型可显式派发，不重复且不改变固定独审名单", async () => {
+  for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "claude-fable-5-2", "claude-sonnet-5-5", "grok-4.7"]) {
     assert.ok(ALLOWED_MODELS.includes(model), model);
     assert.doesNotThrow(() => assertRoute(model));
   }
+  assert.ok(!ALLOWED_MODELS.includes("gemini-4-neon-xhigh"));
+  assert.throws(() => assertRoute("gemini-4-neon-xhigh"), /仅限正式独审入口使用/);
+  await assert.rejects(() => boundedCodex("review", "/tmp/schema.json", undefined, "gemini-4-neon-xhigh"), /仅限正式独审入口使用/);
+  assert.doesNotThrow(() => assertRoute("gemini-4-neon-xhigh", undefined, { externalReview: true }));
   assert.equal(ALLOWED_MODELS.length, new Set(ALLOWED_MODELS).size);
   assert.deepEqual(EXTERNAL_REVIEW_MODELS, ["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh"]);
 });
@@ -155,12 +159,13 @@ test("deepagents/review 审查员与控制器 MODELS 相同、跨 OpenAI/Google 
     import {codexWorker} from "./.sandcastle/codex-route.mts";
     import {modelFamily} from "./.sandcastle/docker-acceptance.mts";
     assert.deepEqual(["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh"].map(modelFamily), ["openai", "openai", "google"]);
+    assert.throws(() => codexWorker({docker: true, model: "gemini-4-neon-xhigh"}), /仅限正式独审入口使用/);
     for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh", MODEL]) {
-      assert.doesNotThrow(() => assertRoute(model));
-      const built = codexWorker({docker: true, model}).buildPrintCommand({prompt: "x", dangerouslySkipPermissions: true});
+      assert.doesNotThrow(() => assertRoute(model, undefined, {externalReview: true}));
+      const built = codexWorker({docker: true, model, externalReview: true}).buildPrintCommand({prompt: "x", dangerouslySkipPermissions: true});
       assert.ok(built.command.includes(" -m '" + model + "'") && built.command.includes('model_provider="cliproxy-local"'));
     }
-    for (const model of ["mf/gpt-6.2-sol", "yd/gemini-4-neon-xhigh", "ag/gemini-4-neon-xhigh"]) assert.throws(() => assertRoute(model), /中转前缀/);
+    for (const model of ["mf/gpt-6.2-sol", "yd/gemini-4-neon-xhigh", "ag/gemini-4-neon-xhigh"]) assert.throws(() => assertRoute(model, undefined, {externalReview: true}), /中转前缀/);
     for (const provider of ["openai", "kimi", "google"]) assert.throws(() => assertRoute("gpt-6.2-sol", provider), /cliproxy-local/);
     assert.throws(() => assertRoute("kimi-k3.1-pro-highspeed"), /模型只能是/);
     console.log(MODEL);

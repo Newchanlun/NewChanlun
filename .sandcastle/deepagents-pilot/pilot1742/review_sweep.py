@@ -88,6 +88,7 @@ from .external_review import (
     ExternalReview,
     _git,
     git_environment,
+    latest_registered,
 )
 from .run import _ps_rows
 from .workunit import REPO
@@ -198,6 +199,7 @@ class GhCli:
         self.repository, self.timeout = repository, timeout
         self._bots: dict[int, str | None] = {}
         self._committed: dict[str, str] = {}
+        self._review_descriptions: dict[str, str] = {}
 
     def committed_at(self, head: str) -> str:
         """head 提交的 committer 时间（ISO 8601）。同一 SHA 的提交不可变，按 SHA 缓存，每个新 head 只读一次接口。"""
@@ -239,6 +241,7 @@ class GhCli:
         """该 head 上每个受绑定检查名的最新结论（success / failure / pending），只认 bindings 给出的来源 App；
         同名但出自别的 App 的 status 或 check run 不算，没有绑定 App 的结论就当没有。"""
         result: dict[str, str] = {}
+        self._review_descriptions.pop(head, None)
         statuses = self._json_lines("api", "--paginate", f"repos/{self.repository}/commits/{head}/statuses?per_page=100",
                                     "--jq", ".[] | @json")
         for item in statuses:  # 列表接口新的在前：每个名字只取绑定 App 发的最新一条
@@ -246,6 +249,8 @@ class GhCli:
             if name in bindings and name not in result and \
                     (item.get("creator") or {}).get("login") == self._bot(bindings[name]):
                 result[name] = {"success": "success", "pending": "pending"}.get(item["state"], "failure")
+                if name == "deepagents/review":
+                    self._review_descriptions[head] = str(item.get("description") or "")
         runs = self._json_lines("api", "--paginate", f"repos/{self.repository}/commits/{head}/check-runs?per_page=100",
                                 "--jq", ".check_runs[] | @json")
         for run in sorted(runs, key=lambda r: (r.get("started_at") or "", r["id"])):  # 重跑时后者覆盖前者
@@ -253,7 +258,12 @@ class GhCli:
                 continue
             result[run["name"]] = ("pending" if run["status"] != "completed" else
                                    "success" if run["conclusion"] in ("success", "skipped", "neutral") else "failure")
+            if run["name"] == "deepagents/review":
+                self._review_descriptions[head] = ""
         return result
+
+    def review_description(self, head: str) -> str | None:
+        return self._review_descriptions.get(head)
 
     def required_checks(self) -> dict[str, int]:
         """main 上可信的必需检查及其绑定的来源 app_id。strict（要求 PR 先与 base 追平）或 enforce_admins 关着就
@@ -428,28 +438,17 @@ class Sweep:
         if number in busy:
             return "running", None
         runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
-        final = [r for r in runs if r["outcome"] and r["outcome"].get("verdict") != "STALE"]
-        if any("publication" in r["outcome"] for r in final):
-            return "done", None
+        latest = latest_registered(runs)
+        if latest is not None and latest["outcome"] and latest["outcome"].get("verdict") != "STALE":
+            if "publication" in latest["outcome"]:
+                return "done", None
+            if running >= self.max_running:
+                return "queued", None
+            if latest["target"].get("base_sha") != base or not self._resumable(latest):
+                return "needs-reconcile", None
+            return self._resume_once(number, head, latest["target"]["attempt"], "publish")
         if running >= self.max_running:
             return "queued", None
-        if final:  # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
-            row = max(final, key=lambda r: r["target"]["registered_at_ns"])
-            superseded = (
-                row["target"].get("base_sha") == base
-                and any(
-                    r["target"].get("base_sha") == base
-                    and (
-                        r["target"]["attempt"] > row["target"]["attempt"]
-                        or r["target"]["registered_at_ns"] > row["target"]["registered_at_ns"]
-                    )
-                    for r in runs
-                )
-            )
-            if not superseded:
-                if row["target"].get("base_sha") != base or not self._resumable(row):
-                    return "needs-reconcile", None
-                return self._resume_once(number, head, row["target"]["attempt"], "publish")
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
             return "behind-awaiting-update", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
@@ -471,12 +470,10 @@ class Sweep:
             if not self._has_commits(base, head):
                 return "needs-source-sync", None
         current = [r for r in runs if r["target"].get("base_sha") == base]
-        live = [r for r in current if not r["outcome"]]
-        if live:  # 中断：同一 attempt 续跑一次
-            row = max(live, key=lambda r: r["target"]["attempt"])
-            if not self._resumable(row):
+        if latest is not None and latest["outcome"] is None and latest["target"].get("base_sha") == base:
+            if not self._resumable(latest):
                 return "needs-operator", None
-            return self._resume_once(number, head, row["target"]["attempt"], "review")
+            return self._resume_once(number, head, latest["target"]["attempt"], "review")
         attempt = max((r["target"]["attempt"] for r in current), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
@@ -589,6 +586,24 @@ class Sweep:
                                        "本地也缺对象") from None
         return sorted(p for p in raw.decode().split("\0") if p)
 
+    def _latest_review_ready(self, number: int, head: str) -> bool:
+        """若本 head 存在本地登记 run，确认远端 deepagents/review=success 属于最新登记的那一轮。"""
+        runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
+        latest = latest_registered(runs)
+        if latest is None:
+            return True
+        outcome = latest["outcome"]
+        if not outcome or outcome.get("verdict") != "PASS":
+            return False
+        publication = outcome.get("publication")
+        if not isinstance(publication, dict) or publication.get("state") != "success":
+            return False
+        desc_getter = getattr(self.github, "review_description", None)
+        remote_desc = desc_getter(head) if callable(desc_getter) else None
+        if remote_desc is not None and remote_desc != publication.get("description"):
+            return False
+        return True
+
     def _plan_one(self, pr: dict[str, Any], state: dict[str, Any], gate_ok: bool, head_free: bool,
                   reviewing_now: bool = False, review_action: str | None = None,
                   bindings: dict[str, int] | None = None) -> tuple[dict[str, Any], bool, str | None]:
@@ -621,7 +636,8 @@ class Sweep:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的检查失败：{type(error).__name__}: {error}") from None
         review = checks.get("deepagents/review")
         behind = state["mergeable_state"] == "behind"
-        all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS)
+        review_ready = self._latest_review_ready(number, head)
+        all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS) and review_ready
         # 本 head 已发布失败结论（BLOCK/error）时追平只会换来注定被拦的重审；落后时其余检查失败可能是旧 base 造成的，
         # 追平给一次新 CI；不落后时检查失败要作者处理；不落后、三项全绿却不可合入（blocked/unknown 等）的也不占队首。
         candidate = (review != "failure" and state["mergeable_state"] != "dirty" and review_action not in STUCK_REVIEW
@@ -637,6 +653,7 @@ class Sweep:
             return {"action": "merged"}, candidate, "merge"
         return {"action": "waiting", "checks": {name: checks.get(name) for name in MERGE_CHECKS},
                 "mergeable_state": state["mergeable_state"], "queue_head": is_head,
+                **({} if review_ready else {"review_ready": False}),
                 **({} if gate_ok else {"gate": "ci-ok 未设为必需检查"})}, candidate, None
 
     def _withdraw(self, number: int, armed: bool) -> dict[str, Any]:

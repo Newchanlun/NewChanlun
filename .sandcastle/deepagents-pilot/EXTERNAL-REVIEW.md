@@ -20,7 +20,7 @@ export PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot
 
 正式 reviewer 固定请求 `external_review.MODELS` 中的三个模型（`gpt-6.2-sol`、`gpt-6.2-astra`、`gemini-4-neon-xhigh`，`POLICY = "external-pr-v3-gpt62-neon"`，跨 OpenAI 与 Google 两个家族），各自独立 checkout、进程和新 session，全部 PASS 才发 `success`，不要求作者自报模型。模型字段记录 launcher 所选路由；实际上游模型身份仍须由独立路由证据确认。
 
-`gemini-4-neon-xhigh` 在 Antigravity 后端上收到 Codex 默认约 17 KB 的 base instructions 时会返回 `429 RESOURCE_EXHAUSTED`。`external-review-worker.mts` 通过 `CUSTOM_INSTRUCTIONS_MODELS` 为表内模型写入精简只读审阅指令 `/tmp/external-review-instructions.md` 并附加 `-c 'model_instructions_file="/tmp/external-review-instructions.md"'`，照常带 `--output-schema` 与只读工具调用。
+`gemini-4-neon-xhigh` 在 Antigravity 后端上收到 Codex 默认约 17 KB 的 base instructions 时会返回 `429 RESOURCE_EXHAUSTED`。本仓将其限定在正式独审入口（`EXTERNAL_REVIEW_ONLY_MODELS`，不向通用 `codex-child` 开放）：控制器将其精简只读审阅指令写入 `REVIEW_CONTRACT` 与 `launch.json`，`external-review-worker.mts` 严格校验后写入 `/tmp/external-review-instructions.md`、附加 `-c 'model_instructions_file="/tmp/external-review-instructions.md"'` 并在回执记录 `base_instructions_sha256` 供控制器复核，照常带 `--output-schema` 与只读工具调用。
 
 ## 指定 Docker context
 

@@ -235,6 +235,60 @@ def test_old_contract_unpublished_a1_does_not_shadow_resumable_new_contract_a2(l
     assert (a1_folder / "outcome.json").read_text() == a1_outcome_before
 
 
+def test_old_contract_published_a1_does_not_shadow_or_auto_merge_before_new_a2(lane, monkeypatch):
+    """旧双审 A1 已发 success，新三审 A2 登记后在发 pending 前中断：
+    sweep 必须恢复 A2，且自动合入在 A2 发布 success 前不得按 A1 的旧 success 合入。"""
+    import test_external_review as _external_review
+
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    green(github, head)
+    with monkeypatch.context() as legacy:
+        _external_review._use_contract(legacy, _external_review.LEGACY_MODELS, _external_review.LEGACY_POLICY)
+        a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS" and a1["publication"]["state"] == "success"
+    a1_desc = a1["publication"]["description"]
+    github.review_description = lambda h: a1_desc if h == head else None
+
+    a2 = lane.target(1810, 2)
+    assert a2.registered_at_ns > a1["target"]["registered_at_ns"]
+
+    sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert acts(actions) == ["resume-review", "waiting"]
+    assert [(n, a) for n, a, _ in host.spawned] == [(1810, 2)]
+    assert github.calls == []
+    waiting = next(a for a in actions if a["action"] == "waiting")
+    assert waiting["review_ready"] is False
+
+    # 即使 A2 最终落盘 PASS 但远端状态仍是 A1 的旧 description，也不合入；匹配 A2 的 description 后才合入。
+    a2_done = lane.review_pr(1810, 2)
+    assert a2_done["verdict"] == "PASS"
+    host.rows.clear()
+    actions = sweep.tick()
+    assert acts(actions) == ["done", "waiting"] and github.calls == []
+
+    a2_desc = a2_done["publication"]["description"]
+    github.review_description = lambda h: a2_desc if h == head else None
+    actions = sweep.tick()
+    assert acts(actions) == ["done", "merged"]
+    assert github.calls == [("merge", 1810, head)]
+
+
+def test_superseding_follows_registered_at_ns_even_when_attempt_number_is_smaller(lane):
+    """先登记 A3（未完成）、后登记 A2（已有未发布结论）：sweep 与发布端统一按 registered_at_ns 选 A2 补发。"""
+    a3 = lane.target(1810, 3)
+    a2 = lane.target(1810, 2)
+    assert a2.registered_at_ns > a3.registered_at_ns
+    a2_folder = lane.state_root / "runs" / a2.key
+    (a2_folder / "outcome.json").write_text(json.dumps({"run_id": a2.run_id, "verdict": "PASS", "state": "success"}))
+
+    sweep, host, _ = make(lane, run=False)
+    actions = sweep.tick()
+    assert acts(actions) == ["resume-publish"]
+    assert [(n, a) for n, a, _ in host.spawned] == [(1810, 2)]
+
+
 def test_explicit_reattempt_by_operator_is_left_alone(lane):
     sweep, host, _ = make(lane)
     sweep.tick()

@@ -20,10 +20,20 @@ export const MODEL = MAIN_MODEL;
 /** deepagents/review 的正式审查员，与 deepagents-pilot/pilot1742/external_review.py 的 MODELS 相同（测试核对）。
  *  单列出来，主模型被 SANDCASTLE_MAIN_MODEL 换成别的值时审查员仍能派发。 */
 export const EXTERNAL_REVIEW_MODELS: readonly string[] = ["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh"];
+/** 仅在正式独审入口配置了专属基础指令的模型，不向通用工蜂入口开放。 */
+export const EXTERNAL_REVIEW_ONLY_MODELS: ReadonlySet<string> = new Set(["gemini-4-neon-xhigh"]);
 const PILOT_ALLOWED_MODELS = ["gpt-6.2-sol", "gpt-6.2-astra", "claude-fable-5-2", "claude-sonnet-5-5"] as const;
-/** #1742：调用者可显式选的模型；缺省仍是 MODEL。保留历史显式模型，正式新审按 EXTERNAL_REVIEW_MODELS 派发。 */
+/** #1742：通用工蜂可显式选的模型；缺省仍是 MODEL。保留历史显式模型，仅限独审的模型不进本表。 */
 export const ALLOWED_MODELS: readonly string[] = [
-  ...new Set([MODEL, scheduler.opusModel, "kimi-k3.1-pro", "claude-opus-5-5", ...EXTERNAL_REVIEW_MODELS, ...PILOT_ALLOWED_MODELS, "grok-4.7"]),
+  ...new Set([
+    MODEL,
+    scheduler.opusModel,
+    "kimi-k3.1-pro",
+    "claude-opus-5-5",
+    ...EXTERNAL_REVIEW_MODELS,
+    ...PILOT_ALLOWED_MODELS,
+    "grok-4.7",
+  ].filter((model) => !EXTERNAL_REVIEW_ONLY_MODELS.has(model))),
 ];
 export type ChildModel = string;
 export const EFFORT = scheduler.childEffort;
@@ -244,11 +254,20 @@ export function preflightCheckout(options: ChildOptions): CheckoutSnapshot {
 }
 
 /** 失败即停：模型不得带中转前缀，provider 只能是本机 CLIProxy。 */
-export function assertRoute(model: string = MODEL, provider: string = MODEL_PROVIDER): void {
+export function assertRoute(model: string = MODEL, provider: string = MODEL_PROVIDER,
+  options?: { externalReview?: boolean }): void {
   if (model.includes("/")) throw new Error("模型名不得含 /：禁止 mf/、yd/ 等中转前缀，只接受 CLIProxy 的 OAuth 直连模型名");
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(model)) throw new Error("模型名格式无效");
   if (provider !== "cliproxy-local") throw new Error("model_provider 只能是 cliproxy-local");
-  if (!(ALLOWED_MODELS as readonly string[]).includes(model)) throw new Error(`模型只能是 ${ALLOWED_MODELS.join("、")}`);
+  const allowed = options?.externalReview
+    ? [...new Set([...ALLOWED_MODELS, ...EXTERNAL_REVIEW_MODELS])]
+    : ALLOWED_MODELS;
+  if (!allowed.includes(model)) {
+    if (!options?.externalReview && EXTERNAL_REVIEW_ONLY_MODELS.has(model)) {
+      throw new Error(`模型 ${model} 仅限正式独审入口使用`);
+    }
+    throw new Error(`模型只能是 ${allowed.join("、")}`);
+  }
 }
 
 /** --ignore-user-config 下给 Codex 的 provider 覆盖项；只含变量名，不含密钥值。 */

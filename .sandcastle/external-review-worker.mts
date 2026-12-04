@@ -34,7 +34,7 @@ export function readLaunch(folder: string): ReviewLaunch {
   const path = join(folder, "launch.json");
   if (!lstatSync(path).isFile() || lstatSync(path).isSymbolicLink()) throw new Error("launch intent 不是普通文件");
   const launch = JSON.parse(readFileSync(path, "utf8")) as ReviewLaunch;
-  assertRoute(launch.model);
+  assertRoute(launch.model, undefined, { externalReview: true });
   for (const sha of [launch.base_sha, launch.merge_base_sha, launch.head_sha, launch.controller_code_head]) {
     if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("launch SHA 无效");
   }
@@ -45,10 +45,11 @@ export function readLaunch(folder: string): ReviewLaunch {
     throw new Error("launch intent 不完整");
   }
   const expectsCustomInstructions = CUSTOM_INSTRUCTIONS_MODELS.has(launch.model);
-  if (expectsCustomInstructions && launch.base_instructions !== undefined && launch.base_instructions !== REVIEW_BASE_INSTRUCTIONS) {
-    throw new Error("launch 基础指令与 worker 合同不一致");
-  }
-  if (!expectsCustomInstructions && launch.base_instructions !== undefined) {
+  if (expectsCustomInstructions) {
+    if (launch.base_instructions !== REVIEW_BASE_INSTRUCTIONS) {
+      throw new Error("launch 基础指令缺失或与 worker 合同不一致");
+    }
+  } else if (launch.base_instructions !== undefined) {
     throw new Error("非自定义基础指令模型不得携带 base_instructions");
   }
   if (realpathSync(launch.checkout) !== launch.checkout || !lstatSync(join(launch.checkout, ".git")).isDirectory()) {
@@ -372,18 +373,20 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
     record.filesystem = await probeReviewFilesystem(handle, folder);
     save(folder, "supervisor.json", record);
     record.phase = "provider";
-    const provider = codexWorker({ docker: true, model: launch.model, effort: "xhigh" });
+    const provider = codexWorker({ docker: true, model: launch.model, effort: "xhigh", externalReview: true });
     const schema = join(folder, "output-schema.json");
     writeFileSync(schema, JSON.stringify(OUTPUT_SCHEMA), { mode: 0o600 });
     await handle.copyFileIn(schema, "/tmp/external-review-schema.json");
     if (cancelled) throw new Error("监督已取消");
     const customInstructions = CUSTOM_INSTRUCTIONS_MODELS.has(launch.model);
     if (customInstructions) {
-      const instructionsText = launch.base_instructions ?? REVIEW_BASE_INSTRUCTIONS;
+      if (launch.base_instructions !== REVIEW_BASE_INSTRUCTIONS) {
+        throw new Error("launch 基础指令缺失或与 worker 合同不一致");
+      }
       const instructions = join(folder, "review-instructions.md");
-      writeFileSync(instructions, instructionsText, { mode: 0o600 });
+      writeFileSync(instructions, launch.base_instructions, { mode: 0o600 });
       await handle.copyFileIn(instructions, "/tmp/external-review-instructions.md");
-      record.base_instructions_sha256 = createHash("sha256").update(instructionsText).digest("hex");
+      record.base_instructions_sha256 = createHash("sha256").update(launch.base_instructions).digest("hex");
       if (cancelled) throw new Error("监督已取消");
     }
     const promptJson = PROMPT_JSON_MODELS.has(launch.model);
