@@ -6037,8 +6037,11 @@ def _probe_fn_00e_probe_supervisor():
         orig_mono_r99 = time.monotonic
         rdy_r99 = os.path.join(td, f"r99-race-{os.getpid()}.ok")
         _unlink_quiet(rdy_r99)
+        mono_calls_r99 = [0]
         def _mono_jump_after_ready():
-            return orig_mono_r99() + (10.0 if os.path.exists(rdy_r99) else 0.0)
+            mono_calls_r99[0] += 1
+            base_t = orig_mono_r99()
+            return base_t + (10.0 if mono_calls_r99[0] > 1 and os.path.exists(rdy_r99) else 0.0)
         def _race_exit0_kill(cpid, wait_sec=2.0):
             end_r99 = orig_mono_r99() + 3.0
             while orig_mono_r99() < end_r99:
