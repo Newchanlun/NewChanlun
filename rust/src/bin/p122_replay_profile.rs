@@ -7,7 +7,7 @@
 //! 不改任何判定/账本/钟位；不落盘、不进真值。探针定位：只测量，只读。
 //!
 //! 用法：
-//! `cargo run --release --bin p122_replay_profile -- <btc_1m_full.json>`
+//! `cargo run --release --features research_probes --bin p122_replay_profile -- <btc_1m_full.json>`
 //! env：`P116_MAX_BARS`（优先，沿用 p116 协议）→ `P122_MAX_BARS`（回退）→ 默认 500_000。
 //!
 //! ── Phase 0 插桩（p123 §6.1，2026-07-18，只加计数/计时，不动任何判定与账本）──

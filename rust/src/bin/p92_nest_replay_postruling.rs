@@ -7,7 +7,7 @@
 //! 落盘读数引用时须注记「级别移位前口径」（T4 裁决5）。
 //!
 //! 用法：
-//! `cargo run --release --bin p92_nest_replay_postruling -- <btc_1m_full.json>`
+//! `cargo run --release --features research_probes --bin p92_nest_replay_postruling -- <btc_1m_full.json>`
 
 use newchan_rust::theta_v0::classifier;
 use newchan_rust::theta_v0::classifier::decompose;

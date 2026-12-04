@@ -55,7 +55,7 @@
 //! 点类拆开报 reference/produced/missing/extra/cmp，两侧同为 0 时显式标注该类空域、cmp 无
 //! 信息量，不与真正验过的一类混在一起数。
 //!
-//! 用法：`cargo run --release --bin p_issue668_bsp_bridge_battery -- <btc_1m_full.json> [max_bars]`
+//! 用法：`cargo run --release --features research_probes --bin p_issue668_bsp_bridge_battery -- <btc_1m_full.json> [max_bars]`
 
 use std::collections::BTreeSet;
 use std::path::Path;

@@ -2,7 +2,7 @@
 //! Pending(MissingDivergencePair) 做 fail-closed 缺口分型。
 //!
 //! 只读消费生产塔、投影、分解与 level-view seam；不修改生产对象、不执行语义裁决。
-//! 用法：`cargo run --release --bin p84_failclosed_audit -- <btc_1m_full.json>`
+//! 用法：`cargo run --release --features research_probes --bin p84_failclosed_audit -- <btc_1m_full.json>`
 
 use newchan_rust::theta_v0::classifier::center::{
     center_from_segments, center_from_window, dir_alternates, UnitRange,

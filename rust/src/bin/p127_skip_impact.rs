@@ -4,7 +4,7 @@
 //! 均为既有生产/诊断路径，本 bin 零改动它们）。产出格式仿 `issue550_event_battery` /
 //! `ISSUE641_CHAIN*` 先例：每行一个 `P127_*` 标签，纯分桶计数，不重写任何判据。
 //!
-//! 用法：`cargo run --release --bin p127_skip_impact -- <btc_1m_full.json>`
+//! 用法：`cargo run --release --features research_probes --bin p127_skip_impact -- <btc_1m_full.json>`
 //!
 //! ## 口径（票面要求的两题）
 //!

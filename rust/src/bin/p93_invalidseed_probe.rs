@@ -8,7 +8,7 @@
 //!    turn_source 的交集（同级/跨级分列），并记录相邻合法 run 拓扑（收复是否触发 run 合并）。
 //!
 //! 只读消费生产塔与 provider seam；不修改生产对象、不执行语义裁决、不提出收复方案。
-//! 用法：`cargo run --release --bin p93_invalidseed_probe -- <btc_1m_full.json>`
+//! 用法：`cargo run --release --features research_probes --bin p93_invalidseed_probe -- <btc_1m_full.json>`
 
 use newchan_rust::theta_v0::classifier::classify;
 use newchan_rust::theta_v0::classifier::decompose;

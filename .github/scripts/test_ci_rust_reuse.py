@@ -219,6 +219,19 @@ class ReuseTest(unittest.TestCase):
         d = M.decide(api, R, "M", "br", 20, SKIP)
         self.assertEqual(d, {"rust": "false", "rust_key": self.key, "reuse": "u/18"})
 
+    def test_concurrent_mode_multi_pr_branch_uses_daemon_pool(self):
+        """同分支存在多条 PR 历史时，并发校验使用 _DaemonPool 正常放行/拒绝，不触发 NameError。"""
+        fake_ok = self.fake(prs=[pr(1), pr(2)])
+        api_ok = M.deadline_api(call=fake_ok)
+        api_ok._concurrent_ok = True
+        self.assertEqual(M.decide(api_ok, R, "M", "br", 20, SKIP),
+                         {"rust": "false", "rust_key": self.key, "reuse": "u/7"})
+
+        fake_bad = self.fake(prs=[pr(1), pr(2)], events={2: [{"event": "base_ref_changed"}]})
+        api_bad = M.deadline_api(call=fake_bad)
+        api_bad._concurrent_ok = True
+        self.assertEqual(M.decide(api_bad, R, "M", "br", 20, SKIP)["rust"], "true")
+
     def test_concurrent_mode_falls_back_promptly_on_deadline(self):
         """并发查询超时时直接回退全跑，不因线程池等待卡死 changes 作业。"""
         import threading

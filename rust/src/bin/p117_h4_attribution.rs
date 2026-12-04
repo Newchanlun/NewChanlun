@@ -34,7 +34,7 @@
 //!   汇总：ATTR_REPLICA_TSTAR / ATTR_REPLICA_JUDGE / ATTR_SEAL_CHECK /
 //!   ATTR_Q1..Q4_SUMMARY / ATTR_FORK（任何复刻失真告警，预期 0 行）。
 //!
-//! 用法：`cargo run --release --bin p117_h4_attribution -- <btc_1m_full.json>`
+//! 用法：`cargo run --release --features research_probes --bin p117_h4_attribution -- <btc_1m_full.json>`
 
 use newchan_rust::theta_v0::classifier;
 use newchan_rust::theta_v0::classifier::bsp::BspPoint;

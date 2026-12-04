@@ -8,7 +8,7 @@
 //!
 //! 输出：per-level/per-kind 漏斗计数 + unconfirmed 面积比直方图 + A/C 段长（close idx 域）
 //! 分位数。只读消费 provider seam；不修改生产对象、不做语义裁决。
-//! 用法：`cargo run --release --bin p104_trend_div_funnel -- <btc_1m_full.json>`
+//! 用法：`cargo run --release --features research_probes --bin p104_trend_div_funnel -- <btc_1m_full.json>`
 
 use newchan_rust::theta_v0::classifier::classify;
 use newchan_rust::theta_v0::classifier::decompose;

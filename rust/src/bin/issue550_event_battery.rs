@@ -1,7 +1,7 @@
 //! #550 真实数据事件通道电池。
 //!
 //! 用法：
-//! `cargo run --release --bin issue550_event_battery -- <btc_1m_full.json> [max_bars] [chain_every]`
+//! `cargo run --release --features research_probes --bin issue550_event_battery -- <btc_1m_full.json> [max_bars] [chain_every]`
 //!
 //! `chain_every` = #641（N3）链簿推进节拍（默认 5000，`.max(1)` 兜底）：链的覆盖边计算是
 //! O(n²)，逐 bar 推进在 10 万级窗口上不可行。该节拍是**显式声明**的口径，随读数一并印出

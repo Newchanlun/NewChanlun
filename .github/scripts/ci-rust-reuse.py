@@ -273,14 +273,14 @@ def branch_only_targets_main(api, repo: str, branch: str) -> bool:
         if pr["base"]["ref"] != "main" or pr["base"]["repo"]["id"] != pr["head"]["repo"]["id"]:
             return False
     if _concurrent_ok(api) and len(prs) > 1:
-        pool = ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(prs)))
+        pool = _DaemonPool(max_workers=min(MAX_WORKERS, len(prs)))
         try:
             futs = [pool.submit(pages, api, f"repos/{repo}/issues/{pr['number']}/events") for pr in prs]
             for fut in futs:
                 if any(e.get("event") in BASE_CHANGE_EVENTS for e in _await_future(api, fut)):
                     return False
         finally:
-            pool.shutdown(wait=False, cancel_futures=True)
+            pool.cancel()
         return True
     for pr in prs:
         if any(e.get("event") in BASE_CHANGE_EVENTS for e in pages(api, f"repos/{repo}/issues/{pr['number']}/events")):

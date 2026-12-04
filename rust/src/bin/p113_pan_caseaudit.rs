@@ -32,7 +32,7 @@
 //!   4. 面积对账：!confirmed 事件的混合柱面积 C<A 计数 == 0（与 confirmed=false 逐位一致）。
 //!
 //! 用法：
-//! `cargo run --release --features backtest_bin --bin p113_pan_caseaudit -- <btc_1m_full.json>`
+//! `cargo run --release --features backtest_bin,research_probes --bin p113_pan_caseaudit -- <btc_1m_full.json>`
 //! 冒烟：`P113_MAX_BARS=250000 ...`
 
 use newchan_rust::theta_v0::classifier::classify;

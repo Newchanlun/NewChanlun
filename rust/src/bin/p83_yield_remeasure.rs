@@ -1,7 +1,7 @@
 //! task #83：D1-D7 闭环后，BTC 1m 全量严格 C2 产量与跨级嵌套结构重测。
 //!
 //! 只读消费生产 `assemble_level_view` seam；不改塔、不生成信号、不执行裁决。
-//! 用法：`cargo run --release --bin p83_yield_remeasure -- <btc_1m_full.json>`
+//! 用法：`cargo run --release --features research_probes --bin p83_yield_remeasure -- <btc_1m_full.json>`
 
 use newchan_rust::theta_v0::classifier::classify;
 use newchan_rust::theta_v0::classifier::decompose;

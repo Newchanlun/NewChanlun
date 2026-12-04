@@ -23,7 +23,7 @@
 //! - 幂等/只收 Closed 的机器锁在模块单测（`e2eo::tests`），本 bin 只印读数 + 二次 consume
 //!   零增量验收门。
 //!
-//! 用法：`cargo run --release --features backtest_bin --bin p985_s8_consume_baseline -- \
+//! 用法：`cargo run --release --features backtest_bin,research_probes --bin p985_s8_consume_baseline -- \
 //!   <btc_1m_full.json> [max_bars]`
 
 use std::collections::BTreeSet;

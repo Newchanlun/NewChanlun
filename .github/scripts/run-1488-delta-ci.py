@@ -1407,8 +1407,8 @@ def run_target(rust: Path, target_dir: Path, output: Path, target: str, mode: st
                 for future in [pool.submit(run_one, *item) for item in submission_order(planned)]:
                     future.result()
         failures.sort(key=[lock["name"] for lock in locks].index)
-        after_hash = sha256(Path(binary["path"]))
-        if "sha256" in binary and after_hash != binary["sha256"]:
+        after_hash, after_sig = _hash_and_stat(Path(binary["path"]))
+        if after_sig is None or ("sha256" in binary and after_hash != binary["sha256"]):
             raise ValueError("列举/执行之间测试二进制已改变")
         result["binary_hash_after_run"] = after_hash
         if failures:

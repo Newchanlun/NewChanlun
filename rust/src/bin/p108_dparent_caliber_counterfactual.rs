@@ -21,7 +21,7 @@
 //!   （证明本地 DFS 与 `nest.rs:524-583` 逐语义一致），随后才允许跑 V1/V2。
 //!
 //! 用法：
-//! `cargo run --release --features backtest_bin --bin p108_dparent_caliber_counterfactual -- <btc_1m_full.json> [p92_ckpt_dump.txt]`
+//! `cargo run --release --features backtest_bin,research_probes --bin p108_dparent_caliber_counterfactual -- <btc_1m_full.json> [p92_ckpt_dump.txt]`
 //! 冒烟：`P108_MAX_BARS=250000`（复现 dump 首检查点 A=7/B=4）。
 //!
 //! 纪律：只读探针；生产源码零改动；未改 Cargo.toml（bin 自动发现）；无 git mutation。

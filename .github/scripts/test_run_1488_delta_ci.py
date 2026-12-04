@@ -65,12 +65,13 @@ class ParallelRunTest(unittest.TestCase):
         self.lock = threading.Lock()
         self.failing = set()
         self.saved = {k: getattr(MODULE, k, None) for k in
-                      ("required_locks", "select_binary", "same_binary", "sha256", "run_logged", "ESTIMATED_SECONDS")}
+                      ("required_locks", "select_binary", "same_binary", "sha256", "_hash_and_stat", "run_logged", "ESTIMATED_SECONDS")}
         self.env = os.environ.get("CI_1488_TEST_JOBS")
         MODULE.required_locks = lambda mode, target: list(self.LOCKS)
         MODULE.select_binary = lambda *a: {"path": "/fake/bin"}
         MODULE.same_binary = lambda binary: None
         MODULE.sha256 = lambda path: "0" * 64
+        MODULE._hash_and_stat = lambda path: ("0" * 64, (1, 1, 1, 1, 1))
         MODULE.ESTIMATED_SECONDS = {"m::c_long": 600, "m::d_mid": 100}
 
         def fake_run_logged(argv, cwd, log_path, receipts):
@@ -238,3 +239,33 @@ class SameBinaryFailClosedTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "已改变"):
                 MODULE.same_binary(binary)
             self.assertNotIn((str(exe), expected), MODULE._VERIFIED_BINARY_STATS)
+
+    def test_final_receipt_rejects_unstable_identity_even_when_fd_digest_matches(self):
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            out = root / "out"
+            out.mkdir()
+            exe = root / "s_structure_session"
+            exe.write_bytes(b"original-binary")
+            expected = MODULE.sha256(exe)
+            report = {"targets": {}}
+            lock = {"name": "m::only", "lane": "L", "target": "bin", "modes": ["Native"]}
+            with (
+                mock.patch.object(MODULE, "required_locks", return_value=[lock]),
+                mock.patch.object(MODULE, "run_logged", side_effect=lambda argv, cwd, log_path, receipts: (
+                    log_path.write_text(
+                        "m::only: test\n" if "--list" in argv
+                        else "test m::only ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n"
+                    ) if "--no-run" not in argv else log_path.write_text(""),
+                    0,
+                )[1]),
+                mock.patch.object(MODULE, "select_binary", return_value={"path": str(exe), "sha256": expected}),
+                mock.patch.object(MODULE, "same_binary", return_value=None),
+                mock.patch.object(MODULE, "_hash_and_stat", return_value=(expected, None)),
+            ):
+                ok = MODULE.run_target(root, root, out, "bin", "Native", report)
+            self.assertFalse(ok)
+            self.assertIn("已改变", report["targets"]["bin"].get("error", ""))

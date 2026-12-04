@@ -213,15 +213,7 @@ jobs:
         with:
           python-version: "3.13"
 
-      # 仅 main push 写缓存；PR 作业只读恢复 main 产出的可信缓存，避免 PR 污染编译/依赖产物。
-      - name: Restore uv cache (read-only)
-        if: needs.changes.outputs.formal_math_only != 'true' && (github.event_name != 'push' || github.ref != 'refs/heads/main')
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.cache/uv
-          key: uv-${{ runner.os }}-py313-${{ hashFiles('pyproject.toml') }}
-          restore-keys: uv-${{ runner.os }}-py313-
-
+      # 仅 main push 读写编译/wheel 缓存；PR 作业不在 PR 缓存作用域恢复可执行产物，避免同 PR 历史提交污染后续提交。
       - name: Cache uv (main only)
         if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         # #297：nautilus_trader 的 manylinux wheel 单体 182.5 MB，冷装占安装段大头。
@@ -233,19 +225,11 @@ jobs:
           restore-keys: uv-${{ runner.os }}-py313-
 
       - name: Compute newchan_rust wheel cache key
-        if: needs.changes.outputs.formal_math_only != 'true'
+        if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         id: newchan-rust-wheel-key
         run: |
           fp=$(printf '%s\n%s\n' "$(rustc -vV)" "$(python --version)" | sha256sum | cut -c1-16)
           echo "env_fp=$fp" >> "$GITHUB_OUTPUT"
-
-      - name: Restore newchan_rust wheel (read-only)
-        if: needs.changes.outputs.formal_math_only != 'true' && (github.event_name != 'push' || github.ref != 'refs/heads/main')
-        id: newchan-rust-wheel-restore
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.cache/newchan-rust-wheel
-          key: newchan-rust-wheel-${{ runner.os }}-py313-${{ steps.newchan-rust-wheel-key.outputs.env_fp }}-pep517-release-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/pyproject.toml', 'rust/build.rs', 'rust/src/**') }}
 
       - name: Cache newchan_rust wheel (main only)
         if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -258,34 +242,20 @@ jobs:
       # #297：newchan_rust 是本仓 rust/ 的 PyO3 扩展（maturin PEP 517 release backend，
       #   rust/Cargo.toml crate-type = ["cdylib","rlib"]）。默认 feature 的依赖树只有
       #   28 个 crate（nautilus-* 全是 optional，仅 nautilus/backtest_bin feature 才拉）。
-      #   仅在 wheel 缓存未命中（rust/ 变动或冷启动）时恢复 cargo 缓存并以原 PEP 517 release 路径编 wheel。
+      #   main push 仅在 wheel 缓存未命中时恢复 cargo target 缓存；PR 始终按原 PEP 517 release 路径从源码重建。
       #   前提：GitHub 托管 ubuntu runner 镜像自带 Rust 工具链（cargo/rustc stable），
       #   本步不另装；若某天镜像去掉 Rust，这里需补 rust-toolchain 安装步。
-      - name: Restore cargo (registry + newchan_rust target, read-only)
-        if: needs.changes.outputs.formal_math_only != 'true' && steps.newchan-rust-wheel-restore.outputs.cache-hit != 'true' && steps.newchan-rust-wheel-cache.outputs.cache-hit != 'true' && (github.event_name != 'push' || github.ref != 'refs/heads/main')
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cache/newchan-rust-target
-          key: cargo-release-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
-          restore-keys: |
-            cargo-release-${{ runner.os }}-
-            cargo-${{ runner.os }}-
-
       - name: Cache cargo (registry + newchan_rust target, main only)
-        if: needs.changes.outputs.formal_math_only != 'true' && steps.newchan-rust-wheel-restore.outputs.cache-hit != 'true' && steps.newchan-rust-wheel-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: needs.changes.outputs.formal_math_only != 'true' && steps.newchan-rust-wheel-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cache/newchan-rust-target
-          key: cargo-release-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+          key: cargo-release-main-v2-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
           restore-keys: |
-            cargo-release-${{ runner.os }}-
-            cargo-${{ runner.os }}-
+            cargo-release-main-v2-${{ runner.os }}-
 
       - name: Install dependencies
         if: needs.changes.outputs.formal_math_only != 'true'
@@ -1333,18 +1303,6 @@ jobs:
             } | sha256sum | cut -c1-16
           )
           echo "fp=$fp" >> "$GITHUB_OUTPUT"
-      - name: Restore compiled third-party Cargo dependencies (#1488 Native, read-only)
-        if: runner.environment != 'self-hosted' && (github.event_name != 'push' || github.ref != 'refs/heads/main')
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/1488-native-target/debug/deps/lib*
-            ~/1488-native-target/debug/build
-            ~/1488-native-target/debug/.fingerprint
-            !~/1488-native-target/debug/deps/libnewchan_rust*
-            !~/1488-native-target/debug/.fingerprint/newchan_rust-*
-            !~/1488-native-target/debug/.fingerprint/newchan_rust-*/**
-          key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
       - name: Cache compiled third-party Cargo dependencies (#1488 Native, main only)
         if: runner.environment != 'self-hosted' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache@v4
@@ -1573,25 +1531,22 @@ jobs:
           fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      - name: Restore formal Lake build (#1875, read-only)
-        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
-        uses: actions/cache/restore@v4
-        with:
-          path: formal/.lake/build
-          # VersionedSelectorTests / VersionedTangencyTests 在编译期读取 rust/src/theta_v0/policy_records/*.json，
-          # 须纳入主键与全部 restore-keys 前缀，确保策略 JSON 变动时绝不恢复旧 .olean 跳过编译期断言。
-          key: formal-lake-v2-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json', 'rust/src/theta_v0/policy_records/**/*.json') }}-${{ hashFiles('formal/**/*.lean') }}
-          restore-keys: |
-            formal-lake-v2-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json', 'rust/src/theta_v0/policy_records/**/*.json') }}-
+      - name: Compute formal Lake cache key (#1875)
+        id: formal-lake-key
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          # VersionedSelectorTests / VersionedTangencyTests 在编译期按文件名读取 rust/src/theta_v0/policy_records/*.json；
+          # 绑定目录的 Git tree OID（含文件名、权限与内容），确保改名或改动都不会恢复旧 .olean 跳过编译期断言。
+          echo "policy_tree=$(git rev-parse HEAD:rust/src/theta_v0/policy_records)" >> "$GITHUB_OUTPUT"
 
       - name: Cache formal Lake build (#1875, main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache@v4
         with:
           path: formal/.lake/build
-          key: formal-lake-v2-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json', 'rust/src/theta_v0/policy_records/**/*.json') }}-${{ hashFiles('formal/**/*.lean') }}
+          key: formal-lake-v3-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-${{ steps.formal-lake-key.outputs.policy_tree }}-${{ hashFiles('formal/**/*.lean') }}
           restore-keys: |
-            formal-lake-v2-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json', 'rust/src/theta_v0/policy_records/**/*.json') }}-
+            formal-lake-v3-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-${{ steps.formal-lake-key.outputs.policy_tree }}-
 
       - name: Build formal (lake build)
         # formal/lean-toolchain 固定 leanprover/lean4:v4.31.0，elan 首次调用自动装该工具链
@@ -1648,13 +1603,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Restore uv (deepagents-pilot, read-only)
-        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.cache/uv
-          key: uv-deepagents-${{ runner.os }}-py312-${{ hashFiles('.sandcastle/deepagents-pilot/requirements.lock', '.sandcastle/deepagents-pilot/requirements*.txt', '.sandcastle/approval-signing/pyproject.toml') }}
-          restore-keys: uv-deepagents-${{ runner.os }}-py312-
       - name: Cache uv (deepagents-pilot, main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache@v4
@@ -1662,13 +1610,6 @@ jobs:
           path: ~/.cache/uv
           key: uv-deepagents-${{ runner.os }}-py312-${{ hashFiles('.sandcastle/deepagents-pilot/requirements.lock', '.sandcastle/deepagents-pilot/requirements*.txt', '.sandcastle/approval-signing/pyproject.toml') }}
           restore-keys: uv-deepagents-${{ runner.os }}-py312-
-      - name: Restore mypy (deepagents-pilot, read-only)
-        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
-        uses: actions/cache/restore@v4
-        with:
-          path: .sandcastle/deepagents-pilot/.mypy_cache
-          key: mypy-deepagents-${{ runner.os }}-py312-${{ hashFiles('.sandcastle/deepagents-pilot/requirements.lock', '.sandcastle/deepagents-pilot/requirements*.txt', '.sandcastle/deepagents-pilot/pilot1742/**') }}
-          restore-keys: mypy-deepagents-${{ runner.os }}-py312-
       - name: Cache mypy (deepagents-pilot, main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache@v4

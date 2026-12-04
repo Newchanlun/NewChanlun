@@ -33,7 +33,7 @@
 //!    退出码三分：`episode_owned_many>0` ⟹ **FAIL**（撞键，退出码 1）；`domain_size==0` ⟹
 //!    **EMPTY_DOMAIN**（检验域为空，退出码 2，不冒充 PASS）；否则 **PASS**（退出码 0）。
 //!
-//! 用法：`cargo run --release --bin p_issue668_bsp_key_truth -- <btc_1m_full.json> [max_bars]`
+//! 用法：`cargo run --release --features research_probes --bin p_issue668_bsp_key_truth -- <btc_1m_full.json> [max_bars]`
 
 use newchan_rust::theta_v0::classifier::bsp::{bsp_bit_at, OwnerRef};
 use newchan_rust::theta_v0::classifier::cand_event::{

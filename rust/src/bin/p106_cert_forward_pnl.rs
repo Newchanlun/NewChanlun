@@ -31,7 +31,7 @@
 //!
 //! ## 用法
 //! ```text
-//! cargo run --release --bin p106_cert_forward_pnl -- \
+//! cargo run --release --features research_probes --bin p106_cert_forward_pnl -- \
 //!   <btc_1m_full.json> <P92_DUMP路径> <trades.jsonl路径>
 //! ```
 

@@ -1,7 +1,7 @@
 //! task #107 检测聋度审计：L0–L5 逐级漏斗（结构候选→背驰确认→终端确认→入链）。
 //!
 //! 用法：
-//! `cargo run --release --bin p107_level_funnel_audit -- <btc_1m_full.json> <p92_ckpt_dump.txt>`
+//! `cargo run --release --features research_probes --bin p107_level_funnel_audit -- <btc_1m_full.json> <p92_ckpt_dump.txt>`
 //!
 //! 只读复核，不改任何生产源码。终态事件集与证书装配管线和 p92/p102 逐字同源
 //! （644 meta-rule：探针必走生产路径，无影子分叉）：

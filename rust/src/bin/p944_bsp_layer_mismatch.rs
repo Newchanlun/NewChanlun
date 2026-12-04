@@ -2,7 +2,7 @@
 //!
 //! 用法：
 //! ```text
-//! cargo run --release --bin p944_bsp_layer_mismatch -- \
+//! cargo run --release --features research_probes --bin p944_bsp_layer_mismatch -- \
 //!     ../.chanlun/review-results/data/issue940_inputs.json \
 //!     ../.chanlun/review-results/issue944-bsp-metrics-20260808.json
 //! ```
