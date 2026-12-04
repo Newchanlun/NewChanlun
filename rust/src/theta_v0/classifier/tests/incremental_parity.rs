@@ -219,6 +219,80 @@ fn classify_tower_depth_ge1_true_nesting() {
 }
 
 /// #550 主缝②：修订富集的逐段因果重放，全历史重建与跨步增量事件簿逐字段相等。
+static REPLAY_BURST_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn parity_replay_workers() -> usize {
+    std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .clamp(1, 4)
+}
+
+fn chain_fixture_120_full_replay_books() -> &'static [chain_cert::ChainCertificateBook] {
+    static BOOKS: std::sync::OnceLock<Vec<chain_cert::ChainCertificateBook>> =
+        std::sync::OnceLock::new();
+    BOOKS.get_or_init(|| {
+        let _burst = REPLAY_BURST_GATE.lock().unwrap_or_else(|e| e.into_inner());
+        let cfg = ThetaConfig::default();
+        let (segments, closes) = chain_fixture(120);
+        let all_bars = bars_from_closes(&closes);
+        let n_steps = segments.len();
+        let ends: Vec<usize> = (1..=n_steps)
+            .map(|n| segments[n - 1].end_index.min(closes.len() - 1))
+            .collect();
+        let workers = parity_replay_workers();
+        let cursor = std::sync::atomic::AtomicUsize::new(0);
+        let parts: Vec<Vec<(usize, chain_cert::ChainCertificateBook)>> = std::thread::scope(|s| {
+            let handles: Vec<_> = (0..workers)
+                .map(|_| {
+                    s.spawn(|| {
+                        let local_prefixes: Vec<(ParseLayer, usize)> = (1..=n_steps)
+                            .map(|n| {
+                                let end = ends[n - 1];
+                                (
+                                    ParseLayer {
+                                        segments: Rc::new(segments[..n].to_vec()),
+                                        merged_bars: Rc::new(all_bars[..=end].to_vec()),
+                                        ..Default::default()
+                                    },
+                                    end,
+                                )
+                            })
+                            .collect();
+                        let mut out = Vec::new();
+                        loop {
+                            let claim = cursor.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            if claim >= n_steps {
+                                break;
+                            }
+                            let step_index = n_steps - 1 - claim;
+                            let prefix_len = step_index + 1;
+                            let mut replay_cache = TowerCache::new();
+                            let mut replay_book = chain_cert::ChainCertificateBook::default();
+                            for (layer, end) in local_prefixes.iter().take(prefix_len) {
+                                let streams =
+                                    classify_incremental(layer, &cfg, &mut replay_cache, &[])
+                                        .candidate_streams;
+                                replay_book.advance(&streams, *end);
+                            }
+                            out.push((step_index, replay_book));
+                        }
+                        out
+                    })
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        let mut books: Vec<Option<chain_cert::ChainCertificateBook>> =
+            (0..n_steps).map(|_| None).collect();
+        for chunk in parts {
+            for (idx, book) in chunk {
+                books[idx] = Some(book);
+            }
+        }
+        books.into_iter().map(Option::unwrap).collect()
+    })
+}
+
 #[test]
 fn candidate_event_stream_per_segment_full_replay_equals_incremental() {
     let cfg = ThetaConfig::default();
@@ -226,6 +300,7 @@ fn candidate_event_stream_per_segment_full_replay_equals_incremental() {
     let closes: Vec<i64> = (0..=(all_segments.last().unwrap().end_index + 16))
         .map(|i| 100 + if i % 8 < 4 { 35 } else { -35 } + (i as i64 / 16))
         .collect();
+    let all_bars = bars_from_closes(&closes);
     let mut steps = Vec::new();
     for n in 1..=all_segments.len() {
         let prefix = all_segments[..n].to_vec();
@@ -241,39 +316,83 @@ fn candidate_event_stream_per_segment_full_replay_equals_incremental() {
             steps.push(extended);
         }
     }
+    let ends: Vec<usize> = steps
+        .iter()
+        .map(|segments| segments.last().unwrap().end_index.min(closes.len() - 1))
+        .collect();
+
     let mut incremental_cache = TowerCache::new();
     let mut terminal = std::rc::Rc::new(Vec::new());
+    let mut expected_terminals: Vec<Vec<Vec<cand_event::CandidateEvent>>> =
+        Vec::with_capacity(steps.len());
 
-    for (step_idx, segments) in steps.iter().enumerate() {
-        let end = segments.last().unwrap().end_index.min(closes.len() - 1);
+    for (segments, &end) in steps.iter().zip(&ends) {
         let layer = ParseLayer {
             segments: Rc::new(segments.clone()),
-            merged_bars: Rc::new(bars_from_closes(&closes[..=end])),
+            merged_bars: Rc::new(all_bars[..=end].to_vec()),
             ..Default::default()
         };
         terminal =
             classify_incremental(&layer, &cfg, &mut incremental_cache, &[]).candidate_streams;
+        expected_terminals.push(terminal.iter().map(|stream| (**stream).clone()).collect());
+    }
 
-        let mut replay_cache = TowerCache::new();
-        let mut replay_terminal = std::rc::Rc::new(Vec::new());
-        for replay_segments in &steps[..=step_idx] {
-            let replay_end = replay_segments
-                .last()
-                .unwrap()
-                .end_index
-                .min(closes.len() - 1);
-            let replay_layer = ParseLayer {
-                segments: Rc::new(replay_segments.clone()),
-                merged_bars: Rc::new(bars_from_closes(&closes[..=replay_end])),
-                ..Default::default()
-            };
-            replay_terminal =
-                classify_incremental(&replay_layer, &cfg, &mut replay_cache, &[]).candidate_streams;
-        }
-        assert_eq!(
-            terminal, replay_terminal,
-            "step={step_idx}: 全历史重建≡增量事件簿"
-        );
+    let n_steps = steps.len();
+    let workers = parity_replay_workers();
+    let cursor = std::sync::atomic::AtomicUsize::new(0);
+    {
+        let _burst = REPLAY_BURST_GATE.lock().unwrap_or_else(|e| e.into_inner());
+        std::thread::scope(|s| {
+            let handles: Vec<_> = (0..workers)
+                .map(|_| {
+                    s.spawn(|| {
+                        let local_layers: Vec<ParseLayer> = steps
+                            .iter()
+                            .zip(&ends)
+                            .map(|(replay_segments, &replay_end)| ParseLayer {
+                                segments: Rc::new(replay_segments.clone()),
+                                merged_bars: Rc::new(all_bars[..=replay_end].to_vec()),
+                                ..Default::default()
+                            })
+                            .collect();
+                        loop {
+                            let claim = cursor.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            if claim >= n_steps {
+                                break;
+                            }
+                            let step_idx = n_steps - 1 - claim;
+                            let mut replay_cache = TowerCache::new();
+                            let mut replay_terminal = std::rc::Rc::new(Vec::new());
+                            for replay_layer in &local_layers[..=step_idx] {
+                                replay_terminal = classify_incremental(
+                                    replay_layer,
+                                    &cfg,
+                                    &mut replay_cache,
+                                    &[],
+                                )
+                                .candidate_streams;
+                            }
+                            let expected = &expected_terminals[step_idx];
+                            assert_eq!(
+                                expected.len(),
+                                replay_terminal.len(),
+                                "step={step_idx}: 全历史重建≡增量事件簿"
+                            );
+                            for (exp, got) in expected.iter().zip(replay_terminal.iter()) {
+                                assert_eq!(
+                                    exp.as_slice(),
+                                    got.as_slice(),
+                                    "step={step_idx}: 全历史重建≡增量事件簿"
+                                );
+                            }
+                        }
+                    })
+                })
+                .collect();
+            for h in handles {
+                h.join().unwrap();
+            }
+        });
     }
     let identities: std::collections::BTreeSet<_> = terminal
         .iter()
@@ -398,17 +517,11 @@ fn chain_certificate_book_incremental_equals_full_replay() {
     }
 
     // 全量路径：每个前缀从 ∅ 起，fresh cache 全程重放 + fresh 簿从第一步重建。
+    let replay_books = chain_fixture_120_full_replay_books();
     for (step_index, snapshot_a) in snapshots.iter().enumerate() {
         let prefix_len = step_index + 1;
-        let mut replay_cache = TowerCache::new();
-        let mut replay_book = chain_cert::ChainCertificateBook::default();
-        for (layer, end) in prefixes.iter().take(prefix_len) {
-            let streams =
-                classify_incremental(layer, &cfg, &mut replay_cache, &[]).candidate_streams;
-            replay_book.advance(&streams, *end);
-        }
         assert_eq!(
-                snapshot_a, &replay_book,
+                snapshot_a, &replay_books[step_index],
                 "prefix={prefix_len}: 增量（共享 cache + 驻留簿）≡ 全量自 ∅ 重放（fresh cache + fresh 簿）"
             );
     }
@@ -1426,6 +1539,7 @@ fn forest_epoch_stable_on_no_change() {
 /// closes.len()-1（全量入口持空 cache，证书不惠及它 ⟹ 仍每步全扫）。always-run（无需真实数据）。
 #[test]
 fn incremental_tower_scaling_dominates_full_synthetic() {
+    let _burst = REPLAY_BURST_GATE.lock().unwrap_or_else(|e| e.into_inner());
     let cfg = ThetaConfig::default();
     let sizes = [100usize, 200, 400];
     let mut full_times = Vec::new();
@@ -1649,16 +1763,11 @@ fn e2eo_assembly_incremental_equals_full_replay() {
     }
 
     // 全量侧：每个前缀从 ∅ 起，fresh cache 全程重放 + fresh 链簿从第一步重建。
+    let replay_books = chain_fixture_120_full_replay_books();
     for (step_index, snapshot) in snapshots.iter().enumerate() {
         let prefix_len = step_index + 1;
-        let mut replay_cache = TowerCache::new();
-        let mut replay_book = chain_cert::ChainCertificateBook::default();
-        for (layer, end) in prefixes.iter().take(prefix_len) {
-            let out = classify_incremental(layer, &cfg, &mut replay_cache, &[]);
-            replay_book.advance(&out.candidate_streams, *end);
-        }
         assert_eq!(
-            snapshot, &replay_book,
+            snapshot, &replay_books[step_index],
             "prefix={prefix_len}: E2E-O 增量装配（共享 cache + 增量索引/DAG）≡ 全量自 ∅ 重放"
         );
     }
